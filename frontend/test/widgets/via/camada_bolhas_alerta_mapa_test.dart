@@ -118,8 +118,11 @@ void main() {
       expect(find.byType(BolhaEmojiAlertaVia), findsOneWidget);
       expect(find.text('🐝'), findsOneWidget);
 
-      // A ponta da cauda (0.24 * largura, base inferior) aponta para a borda superior-direita do nó (200, 200) sem cobri-lo
+      // A ponta da cauda (0.24 * largura, base inferior) aponta para a borda superior-direita do nó (200, 200) sem cobri-lo,
+      // mantendo dimensão compacta (~1/3 do tamanho legado).
       final retanguloBolha = tester.getRect(find.byType(BolhaEmojiAlertaVia));
+      expect(retanguloBolha.width, lessThanOrEqualTo(16.0));
+      expect(retanguloBolha.height, lessThanOrEqualTo(16.0));
       final pontaCaudaX = retanguloBolha.left + retanguloBolha.width * 0.24;
       final pontaCaudaY = retanguloBolha.bottom;
       expect(pontaCaudaX, closeTo(205.0, 2.0));

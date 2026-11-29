@@ -123,6 +123,10 @@ void main() {
       expect(find.text('VER NO CROQUI INTERATIVO'), findsOneWidget);
       expect(find.text('7b (+1)'), findsOneWidget);
       expect(find.byType(BolhaEmojiAlertaVia), findsOneWidget);
+      expect(
+        tester.getSize(find.byType(BolhaEmojiAlertaVia)).height,
+        lessThanOrEqualTo(16.0),
+      );
 
       await tester.tap(find.text('VER NO CROQUI INTERATIVO'));
       expect(clicouCroqui, isTrue);
@@ -149,6 +153,10 @@ void main() {
         ),
       );
       expect(find.byType(BolhaEmojiAlertaVia), findsOneWidget);
+      final tamanhoHeroiSemGrau = tester.getSize(
+        find.byType(AreaHeroiTopoGrauVia),
+      );
+      expect(tamanhoHeroiSemGrau.height, lessThanOrEqualTo(20.0));
 
       // Miniatura direta com rótulo da linha e CartaoGrauVia sem consenso
       await tester.pumpWidget(

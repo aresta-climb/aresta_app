@@ -14,10 +14,10 @@ const Alignment _alinhamentoPontaCauda = Alignment(-0.52, 1.0);
 const double _deslocamentoTelaCaudaX = 5.0;
 const double _deslocamentoTelaCaudaY = -10.0;
 
-/// Caixa envolvente centrada na proporção `0.24` (`24 / 100`) para preservar área integral de toque em qualquer zoom.
-const double _larguraCaixaAncora = 100.0;
-const double _alturaCaixaAncora = 60.0;
-const double _ancoraHorizontalPonta = 24.0;
+/// Caixa envolvente compacta centrada na proporção `0.24` (`8.64 / 36.0`) para ancorar a bolha em qualquer zoom.
+const double _larguraCaixaAncora = 36.0;
+const double _alturaCaixaAncora = 22.0;
+const double _ancoraHorizontalPonta = 8.64;
 
 /// Camada reativa (Dumb UI) que renderiza bolhas de alerta estilo Waze sobre o `MapaInterativoPage`,
 /// compensando inversamente o fator de zoom para manter tamanho constante de toque na tela.

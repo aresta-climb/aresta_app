@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/data/modelos/interacao_via.dart';
 import 'package:frontend/theme/cores_app.dart';
@@ -45,6 +47,9 @@ void main() {
     );
     expect(find.text('🐝'), findsOneWidget);
     expect(find.text('1'), findsNothing);
+    final tamanhoSimples = tester.getSize(find.byType(BolhaEmojiAlertaVia));
+    expect(tamanhoSimples.width, lessThanOrEqualTo(16.0));
+    expect(tamanhoSimples.height, lessThanOrEqualTo(16.0));
 
     final alertaAbelhas = alertaInicial.copyWith(confirmacoesAtivas: 3);
 
@@ -59,23 +64,91 @@ void main() {
 
     expect(find.text('🐝'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
+    final tamanhoComContador = tester.getSize(find.byType(BolhaEmojiAlertaVia));
+    expect(tamanhoComContador.width, lessThanOrEqualTo(23.0));
+    expect(tamanhoComContador.height, lessThanOrEqualTo(16.0));
 
     await tester.tap(find.byKey(const Key('bolha_alerta_FAUNA')));
     expect(selecionado?.uid, 'alertaAbelha01');
 
-    // A silhueta da bolha de alerta é um contorno único contínuo (sem costura interna cilindro+triângulo)
-    // mantendo a ponta da cauda ancorada exatamente em (0.24 * largura, altura).
-    const tamanhoBolha = Size(54, 40);
+    // A silhueta compacta (~1/3 do tamanho anterior) mantém contorno único contínuo
+    // com a ponta da cauda ancorada exatamente em (0.24 * largura, altura).
+    const tamanhoBolha = Size(14, 14);
     final caminhoSilhueta = construirCaminhoBolhaAlerta(tamanhoBolha);
     final metricas = caminhoSilhueta.computeMetrics().toList();
     expect(metricas, hasLength(1));
     final limites = caminhoSilhueta.getBounds();
     expect(limites.bottom, closeTo(tamanhoBolha.height, 0.5));
     expect(
-      caminhoSilhueta.contains(Offset(tamanhoBolha.width * 0.24, tamanhoBolha.height - 1.5)),
+      caminhoSilhueta.contains(
+        Offset(tamanhoBolha.width * 0.24, tamanhoBolha.height - 0.6),
+      ),
       isTrue,
     );
   });
+
+  testWidgets(
+    'BolhaEmojiAlertaVia renderiza preenchimento fosco uniforme sem reflexo especular brilhante',
+    (tester) async {
+      final chaveCaptura = GlobalKey();
+      final alerta = AlertaSegurancaVia.criar(
+        uid: 'alertaFosco001',
+        escaladaUid: 'x8siJek3FiG3aB',
+        categoria: CategoriaAlertaSeguranca.fauna,
+      );
+
+      await tester.pumpWidget(
+        envolverComTema(
+          Center(
+            child: RepaintBoundary(
+              key: chaveCaptura,
+              child: BolhaEmojiAlertaVia(alerta: alerta, aoTocar: () {}),
+            ),
+          ),
+        ),
+      );
+
+      final render = chaveCaptura.currentContext!.findRenderObject()!
+          as RenderRepaintBoundary;
+      final bytesELargura = await tester.runAsync(() async {
+        final imagem = await render.toImage(pixelRatio: 6.0);
+        try {
+          final bytes = (await imagem.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          ))!;
+          return (
+            bytes: bytes,
+            largura: imagem.width,
+            altura: imagem.height,
+          );
+        } finally {
+          imagem.dispose();
+        }
+      });
+      final bytes = bytesELargura!.bytes;
+      final larguraImg = bytesELargura.largura;
+      final alturaImg = bytesELargura.altura;
+
+      int canal(int px, int py, int offset) =>
+          bytes.getUint8((py * larguraImg + px) * 4 + offset);
+
+      final xAmostra = (larguraImg * 0.14).round();
+      final yTopoCorpo = (alturaImg * 0.26).round();
+      final yBaseCorpo = (alturaImg * 0.58).round();
+
+      final rTopo = canal(xAmostra, yTopoCorpo, 0);
+      final gTopo = canal(xAmostra, yTopoCorpo, 1);
+      final bTopo = canal(xAmostra, yTopoCorpo, 2);
+      final rBase = canal(xAmostra, yBaseCorpo, 0);
+      final gBase = canal(xAmostra, yBaseCorpo, 1);
+      final bBase = canal(xAmostra, yBaseCorpo, 2);
+
+      expect(rTopo, greaterThan(150));
+      expect((rTopo - rBase).abs(), lessThanOrEqualTo(2));
+      expect((gTopo - gBase).abs(), lessThanOrEqualTo(2));
+      expect((bTopo - bBase).abs(), lessThanOrEqualTo(2));
+    },
+  );
 
   testWidgets('exibirModalConfirmacaoAlertaVia exibe detalhes e dispara confirmação positiva ou resolução', (tester) async {
     bool? respostaConfirmada;

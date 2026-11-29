@@ -11,10 +11,10 @@ import 'modais_edicao_interacao_via.dart';
 
 export 'modais_edicao_interacao_via.dart';
 
-/// Cor vermelha de alta visibilidade usada nas bolhas de alerta estilo Waze sobre rocha e cartões escuros.
-const Color _corVermelhoAlerta = Color(0xFFD93829);
+/// Cor vermelha fosca usada nas bolhas compactas de alerta sobre rocha e cartões escuros.
+const Color _corVermelhoAlerta = Color(0xFFC93628);
 
-/// Conjunto compacto de bolhas vermelhas em formato de balão de fala com emojis de risco (`🐝`, `🪨`, `🔩`, `⚠️`),
+/// Conjunto compacto de bolhas vermelhas foscas em formato de balão de fala com emojis de risco (`🐝`, `🪨`, `🔩`, `⚠️`),
 /// posicionado sobre o canto superior direito da área de croqui/grau da `ViaPage`.
 class BolhasFlutuantesAlertaVia extends StatelessWidget {
   /// Lista de alertas ativos a exibir como bolhas clicáveis.
@@ -36,8 +36,8 @@ class BolhasFlutuantesAlertaVia extends StatelessWidget {
       return const SizedBox.shrink();
     }
     return Wrap(
-      spacing: 8,
-      runSpacing: 8,
+      spacing: 4,
+      runSpacing: 4,
       alignment: WrapAlignment.end,
       children: alertas
           .map(
@@ -52,7 +52,7 @@ class BolhasFlutuantesAlertaVia extends StatelessWidget {
   }
 }
 
-/// Balão vermelho estilo chat/Waze contendo o emoji da categoria de risco e contador de confirmações.
+/// Balão vermelho fosco compacto contendo o emoji da categoria de risco e contador de confirmações.
 class BolhaEmojiAlertaVia extends StatelessWidget {
   /// Alerta de segurança associado a esta bolha.
   final AlertaSegurancaVia alerta;
@@ -76,34 +76,29 @@ class BolhaEmojiAlertaVia extends StatelessWidget {
         {'rotulo': alerta.categoria.rotulo},
       ),
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: aoTocar,
         child: CustomPaint(
           // ignore: prefer_const_constructors
           painter: _PintorBolhaChatVermelha(),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(11, 7, 11, 14),
+            padding: const EdgeInsets.fromLTRB(3.7, 2.3, 3.7, 4.7),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   alerta.categoria.emoji,
-                  style: const TextStyle(fontSize: 18, height: 1.1),
+                  style: const TextStyle(fontSize: 6.0, height: 1.1),
                 ),
                 if (alerta.confirmacoesAtivas > 1) ...[
-                  const SizedBox(width: 4),
+                  const SizedBox(width: 1.5),
                   Text(
                     '${alerta.confirmacoesAtivas}',
                     style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.w800,
-                      fontSize: 12,
-                      shadows: [
-                        Shadow(
-                          color: Color(0x66000000),
-                          blurRadius: 3,
-                          offset: Offset(0, 1),
-                        ),
-                      ],
+                      fontSize: 4.5,
+                      height: 1.0,
                     ),
                   ),
                 ],
@@ -117,11 +112,11 @@ class BolhaEmojiAlertaVia extends StatelessWidget {
 }
 
 /// Constrói a silhueta unificada de balão de fala (`PathOperation.union`) da bolha de alerta,
-/// fundindo corpo arredondado e cauda curva orgânica sem costura interna, com ponta exata em `(0.24 * w, h)`.
+/// escalando proporcionalmente o corpo arredondado e a cauda curva com ponta exata em `(0.24 * w, h)`.
 Path construirCaminhoBolhaAlerta(Size size) {
-  const alturaCauda = 7.5;
-  final alturaCorpo = math.max(14.0, size.height - alturaCauda);
-  final raioCanto = math.min(13.0, alturaCorpo * 0.42);
+  final alturaCauda = (size.height * 0.185).clamp(2.2, 7.5).toDouble();
+  final alturaCorpo = math.max(4.0, size.height - alturaCauda);
+  final raioCanto = math.min(alturaCorpo * 0.40, size.width * 0.30);
 
   final caminhoCorpo = Path()
     ..addRRect(
@@ -133,25 +128,33 @@ Path construirCaminhoBolhaAlerta(Size size) {
 
   final pontaX = size.width * 0.24;
   final pontaY = size.height;
-  final esqBaseX = (pontaX - 3.5).clamp(raioCanto * 0.55, size.width - 12.0);
-  final dirBaseX =
-      (pontaX + 11.5).clamp(esqBaseX + 6.0, size.width - raioCanto * 0.45);
-  final topoInsercaoY = alturaCorpo - 4.0;
+  final minEsq = math.min(raioCanto * 0.55, size.width * 0.18);
+  final maxDir = math.max(
+    minEsq + size.width * 0.22,
+    size.width - raioCanto * 0.45,
+  );
+  final esqBaseX = (pontaX - size.width * 0.065)
+      .clamp(minEsq, math.max(minEsq, maxDir - size.width * 0.18))
+      .toDouble();
+  final dirBaseX = (pontaX + size.width * 0.21)
+      .clamp(esqBaseX + size.width * 0.16, maxDir)
+      .toDouble();
+  final topoInsercaoY = alturaCorpo * 0.68;
 
   final caminhoCauda = Path()
     ..moveTo(esqBaseX, topoInsercaoY)
-    ..lineTo(esqBaseX, alturaCorpo - 0.5)
+    ..lineTo(esqBaseX, alturaCorpo - alturaCauda * 0.06)
     ..quadraticBezierTo(
-      esqBaseX + 0.4,
+      esqBaseX + size.width * 0.01,
       alturaCorpo + alturaCauda * 0.55,
       pontaX,
       pontaY,
     )
     ..quadraticBezierTo(
-      pontaX + 5.2,
+      pontaX + (dirBaseX - pontaX) * 0.45,
       alturaCorpo + alturaCauda * 0.42,
       dirBaseX,
-      alturaCorpo - 0.5,
+      alturaCorpo - alturaCauda * 0.06,
     )
     ..lineTo(dirBaseX, topoInsercaoY)
     ..close();
@@ -164,52 +167,24 @@ class _PintorBolhaChatVermelha extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const alturaCauda = 7.5;
-    final alturaCorpo = math.max(14.0, size.height - alturaCauda);
     final caminho = construirCaminhoBolhaAlerta(size);
-    final retanguloTotal = Offset.zero & size;
 
-    canvas.drawShadow(caminho, Colors.black.withValues(alpha: 0.72), 7.0, true);
-    canvas.drawPath(
-      caminho.shift(const Offset(0, 1.5)),
-      Paint()..color = Colors.black.withValues(alpha: 0.25),
+    canvas.drawShadow(
+      caminho,
+      Colors.black.withValues(alpha: 0.28),
+      1.5,
+      false,
     );
 
     final preenchimento = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          Color(0xFFF44D3B),
-          Color(0xFFD93223),
-          Color(0xFFB91E12),
-        ],
-        stops: [0.0, 0.62, 1.0],
-      ).createShader(retanguloTotal)
+      ..color = _corVermelhoAlerta
       ..style = PaintingStyle.fill;
     canvas.drawPath(caminho, preenchimento);
 
-    canvas.save();
-    canvas.clipPath(caminho);
-    final retBrilho = Rect.fromLTWH(0, 0, size.width, alturaCorpo * 0.52);
-    canvas.drawRect(
-      retBrilho,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Colors.white.withValues(alpha: 0.26),
-            Colors.white.withValues(alpha: 0.0),
-          ],
-        ).createShader(retBrilho),
-    );
-    canvas.restore();
-
     final borda = Paint()
-      ..color = Colors.white.withValues(alpha: 0.95)
+      ..color = Colors.white.withValues(alpha: 0.72)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.8
+      ..strokeWidth = 0.65
       ..strokeJoin = StrokeJoin.round
       ..strokeCap = StrokeCap.round;
     canvas.drawPath(caminho, borda);

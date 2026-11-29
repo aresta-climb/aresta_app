@@ -236,7 +236,7 @@ class AreaHeroiTopoGrauVia extends StatelessWidget {
           padding: EdgeInsets.only(
             top: estadoCroqui.mapasMiniatura.isNotEmpty
                 ? 0
-                : (exibirCartaoGrau ? 14 : 44),
+                : (exibirCartaoGrau ? 5 : 16),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -244,8 +244,8 @@ class AreaHeroiTopoGrauVia extends StatelessWidget {
           ),
         ),
         Positioned(
-          top: estadoCroqui.mapasMiniatura.isNotEmpty ? 10 : 0,
-          right: estadoCroqui.mapasMiniatura.isNotEmpty ? 10 : 4,
+          top: estadoCroqui.mapasMiniatura.isNotEmpty ? 8 : 0,
+          right: estadoCroqui.mapasMiniatura.isNotEmpty ? 8 : 4,
           child: BolhasFlutuantesAlertaVia(
             alertas: alertasAtivos,
             aoSelecionarAlerta: aoTocarAlerta,
