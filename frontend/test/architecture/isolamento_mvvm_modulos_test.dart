@@ -151,7 +151,7 @@ void main() {
         'lib/services/autenticacao',
         'lib/services/caderneta',
         'lib/services/clima/servico_malha_viaria_offline.dart',
-        'lib/services/clima/servico_tiles_elevacao_terrarium.dart',
+        'lib/services/clima/servico_elevacao_offline.dart',
         'lib/services/comunidade',
         'lib/idioma/controlador_idioma_app.dart',
         'lib/idioma/tradutor_app.dart',

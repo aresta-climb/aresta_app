@@ -6,14 +6,14 @@ import '../../data/modelos/modelos_clima_pico.dart';
 /// Calculadora determinística e sem estado da janela conservadora de 4 dias dos picos
 /// (reiniciada sempre que há chuva sobre a região) e da elegibilidade das bolhas ao vivo no mapa.
 abstract final class CalculadoraUmidadePico {
-  /// Validade máxima de um snapshot de radar ao vivo antes de expirar em modo offline prolongado.
-  static const Duration validadeMaximaRadarAoVivo = Duration(hours: 6);
+  /// Validade máxima de um snapshot de radar ao vivo antes de expirar, evitando bolhas defasadas à noite.
+  static const Duration validadeMaximaRadarAoVivo = Duration(hours: 2);
 
   /// Validade máxima de focos termais de satélite (`VIIRS`/`MODIS` diários) em modo offline.
   static const Duration validadeMaximaIncendioAoVivo = Duration(hours: 24);
 
-  /// Taxa mínima (`mm/h`) para considerar precipitação ativa em curso no radar do globo.
-  static const double limiarChuvaAoVivoMmHora = 0.15;
+  /// Taxa mínima (`mm/h`) equivalente a eco de radar real (`~18 dBZ`), filtrando garoa/neblina de modelo NWP.
+  static const double limiarChuvaAoVivoMmHora = 0.55;
 
   /// Limiar mínimo diário (`mm`) para que qualquer chuva na região reinicie o contador de 4 dias.
   static const double limiarChuvaRegionalMm = 0.2;

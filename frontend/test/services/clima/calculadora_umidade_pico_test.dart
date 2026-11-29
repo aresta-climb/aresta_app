@@ -157,12 +157,21 @@ void main() {
             contornoExterno: contornoPadrao,
           ),
           BolhaChuvaRegional(
-            id: 'leve',
+            id: 'leve_valida',
             latitude: -19.2,
             longitude: -43.6,
-            intensidadeMmHora: 0.4,
+            intensidadeMmHora: 0.72,
             ventoRumoGraus: 75.0,
             ventoVelocidadeKmh: 12.0,
+            contornoExterno: contornoPadrao,
+          ),
+          BolhaChuvaRegional(
+            id: 'garoa_modelo_descartada',
+            latitude: -19.5,
+            longitude: -43.8,
+            intensidadeMmHora: 0.42,
+            ventoRumoGraus: 75.0,
+            ventoVelocidadeKmh: 10.0,
             contornoExterno: contornoPadrao,
           ),
           BolhaChuvaRegional(
@@ -184,7 +193,7 @@ void main() {
 
         expect(
           bolhasAtivas.map((b) => b.bolha.id),
-          ['extrema', 'forte', 'moderada', 'leve'],
+          ['extrema', 'forte', 'moderada', 'leve_valida'],
         );
         expect(
           bolhasAtivas[0].nivelIntensidade,
@@ -203,12 +212,12 @@ void main() {
           equals(NivelIntensidadeChuva.fraca),
         );
 
-        final expiradas = CalculadoraUmidadePico.filtrarBolhasAtivas(
+        final expiradasApos2h = CalculadoraUmidadePico.filtrarBolhasAtivas(
           bolhas: listaBolhas,
           geradoEm: geradoEm,
-          dataReferencia: DateTime.utc(2026, 11, 26, 2, 0),
+          dataReferencia: DateTime.utc(2026, 11, 25, 20, 15),
         );
-        expect(expiradas, isEmpty);
+        expect(expiradasApos2h, isEmpty);
 
         const incendio = BolhaIncendioRegional(
           id: 'fogo_1',

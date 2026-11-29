@@ -344,13 +344,13 @@ GRANT EXECUTE ON FUNCTION public.rotacionar_snapshot_altimetria_picos(TIMESTAMPT
 GRANT EXECUTE ON FUNCTION public.rotacionar_snapshot_malha_viaria_picos(TIMESTAMPTZ, TEXT, JSONB) TO service_role;
 
 -- ============================================================================
--- 4. REFERÊNCIA DE AGENDAMENTO PG_CRON (A CADA 3 HORAS) PARA A EDGE FUNCTION
+-- 4. REFERÊNCIA DE AGENDAMENTO PG_CRON (A CADA 30 MINUTOS) PARA A EDGE FUNCTION
 -- Requer extensões pg_cron e pg_net habilitadas no projeto Supabase e segredo
 -- 'service_role_key' configurado no Vault caso acionado diretamente via SQL.
 -- ============================================================================
 -- SELECT cron.schedule(
---     'sincronizar-clima-altimetria-picos-3h',
---     '0 */3 * * *',
+--     'sincronizar-clima-altimetria-picos-30m',
+--     '*/30 * * * *',
 --     $$
 --     SELECT net.http_post(
 --         url := 'https://yzkhiaoqtxvvcyyuwmqg.supabase.co/functions/v1/sincronizar-clima-picos',

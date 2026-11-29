@@ -28,7 +28,7 @@ Esta arquitetura unifica as duas frentes em uma **única superfície na aba `Exp
 ┌─────────────────────────┐   ┌──────────────────────────┐   ┌─────────────────────────┐
 │  GEOMETRIA & RELEVO     │   │  CATÁLOGO & FILTROS      │   │  CLIMA & ALTIMETRIA     │
 │  - Malha IBGE (<400 KB) │   │  - SQLite catalogo.db    │   │  - NASA SRTM/NASADEM 30m│
-│  - Projeção Contínua    │   │  - Graus Via (1º–12a)    │   │  - Open-Meteo (Cron 3h) │
+│  - Projeção Contínua    │   │  - Graus Via (1º–12a)    │   │  - Radar + Meteo (30min)│
 │  - 4 LODs + Chave 3D/2D │   │  - Graus Boulder (V0–V15)│   │  - Bolhas + Curva 5 dias│
 │  - Cópia de Segurança   │   │  - Tag Paredão / Modalid.│   │  - Slots: Atual + Segur.│
 └────────────┬────────────┘   └────────────┬─────────────┘   └────────────┬────────────┘
@@ -138,7 +138,7 @@ Todas as animações operam exclusivamente sobre transformações e parâmetros 
 |---|---|---|---|
 | **Divisas Estaduais e Costa Brasileira** (`LOD 0–1`) | **API de Malhas do IBGE** (`servicodados.ibge.gov.br/api/v3/malhas`) + Natural Earth | Tempo de build / atualização de release | O IBGE fornece os contornos políticos oficiais das 27 UFs em GeoJSON. *(Nota: as APIs altimétricas do IBGE como `BDG`/`hgeoHNOR` atendem apenas marcos geodésicos de estrada, não oferecendo grade DEM contínua).* |
 | **Altimetria de Base e Cume dos Picos** (`Alt. <N>m` e `LOD 3`) | **NASA NASADEM / SRTM GL1 (`30m`)** via *OpenTopography* / *Registry of Open Data Terrain Tiles* | **1x por pico inédito** (dado geográfico estático) | Resolução espacial de **30 metros** (`3x` superior a grades meteorológicas de `90m+`). Evita achatar monólitos estreitos (Pão de Açúcar, Pedra do Baú, Quixadá) e permite medir uma janela de `~2,5 km` ao redor do estacionamento para separar `altitude_base_m` de `altitude_pico_m`. |
-| **Precipitação Diária e Bolhas Regionais** (`RainTracker`) | **Open-Meteo Forecast API** (`past_days=5`, `daily=precipitation_sum`) via Cron no Supabase | **A cada 3 horas** (agregado no servidor) | Zero atraso temporal (inclui chuva da madrugada/hoje) e consulta até 100 pontos por requisição sem chave paga. *(A API pública `NASA POWER PRECTOTCORR` possui 2 a 3 dias de latência de calibração satelital e grade de `55 km`, o que ocultaria tempestades da véspera).* |
+| **Precipitação Diária e Bolhas Regionais** (`RainTracker`) | **RainViewer Doppler Radar (`z=6` + `coverage z=5`) + Open-Meteo Forecast API** via Cron no Supabase | **A cada 30 minutos** (agregado no servidor) | Fusão *radar-first* que respeita `0 mm/h` de radares terrestres (`DECEA/REDEMET`) dentro de sua cobertura e filtra garoa/nebulosidade de modelos NWP em zonas cegas, mantendo zero chamadas externas diretas nos celulares. |
 
 ---
 

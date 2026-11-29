@@ -48,44 +48,8 @@ void main() {
     });
   });
 
-  group('TileElevacaoTerrarium, CurvaNivelMundo e ConjuntoCurvasNivelMundo', () {
-    test('projeta coordenadas Web Mercator, converte RGBA Terrarium e interpola cotas locais', () {
-      final rgba = Uint8List(256 * 256 * 4);
-      // Codifica 920 m em todos os pixels: 920 + 32768 = 33688 -> R = 131, G = 152, B = 0
-      for (var i = 0; i < 256 * 256; i++) {
-        rgba[i * 4] = 131;
-        rgba[i * 4 + 1] = 152;
-        rgba[i * 4 + 2] = 0;
-        rgba[i * 4 + 3] = 255;
-      }
-
-      final proj = TileElevacaoTerrarium.projetarWebMercator(
-        latitude: -18.9186,
-        longitude: -48.2772,
-        zoom: 10,
-      );
-      final tile = TileElevacaoTerrarium.deRgba256(
-        zoom: 10,
-        x: proj.tileX,
-        y: proj.tileY,
-        rgba: rgba,
-      );
-
-      expect(
-        tile.chave,
-        equals(TileElevacaoTerrarium.calcularChave(10, proj.tileX, proj.tileY)),
-      );
-      expect(tile.amostrarLocal(proj.localX, proj.localY), closeTo(920.0, 1e-6));
-      expect(
-        () => TileElevacaoTerrarium.deRgba256(
-          zoom: 8,
-          x: 0,
-          y: 0,
-          rgba: Uint8List(16),
-        ),
-        throwsFormatException,
-      );
-
+  group('CurvaNivelMundo e ConjuntoCurvasNivelMundo', () {
+    test('mantém lote imutável de isolinhas ancoradas em coordenadas fixas do mundo', () {
       const curva = CurvaNivelMundo(
         cotaMetros: 1000,
         ehMestra: true,

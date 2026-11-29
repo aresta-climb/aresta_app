@@ -165,14 +165,15 @@ class BrowseViewModel extends ChangeNotifier {
   void _aoAtualizarDataset() {
     _cacheProximidadePorId = null;
     _cacheReferenciasRelevoCatalogo = null;
-    if (_servicoClima.inicializado && !_descartado) {
-      unawaited(
-        _servicoClima.sincronizarSeNecessario(
-          idsPicosCatalogo: _idsPicosComCoordenada,
-        ),
-      );
-    }
+    _dispararSincronizacaoClimaOportunista();
     _notificarSeAtivo();
+  }
+
+  void _dispararSincronizacaoClimaOportunista() {
+    if (!_servicoClima.inicializado || _descartado) return;
+    unawaited(
+      _servicoClima.sincronizarSeNecessario(idsPicosCatalogo: _idsPicosComCoordenada),
+    );
   }
 
   void _aoAtualizarClima() {
@@ -214,23 +215,18 @@ class BrowseViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  ValueListenable<Map<String, double>> get downloadingCrags =>
-      syncService.downloadingCrags;
-
-  ValueListenable<int> get solicitacaoScrollSetimoPico =>
-      _solicitacaoScrollSetimoPico;
+  ValueListenable<Map<String, double>> get downloadingCrags => syncService.downloadingCrags;
+  ValueListenable<int> get solicitacaoScrollSetimoPico => _solicitacaoScrollSetimoPico;
 
   /// Notificador incrementado quando um toque no mapa exige auto-scroll animado na lista da gaveta.
-  ValueListenable<int> get solicitacaoAutoScrollPicoSelecionado =>
-      _solicitacaoAutoScrollPicoSelecionado;
+  ValueListenable<int> get solicitacaoAutoScrollPicoSelecionado => _solicitacaoAutoScrollPicoSelecionado;
 
   /// Notificador incrementado ao clicar em uma sugestão da busca com GPS ativo (força modo dividido + auto-scroll).
-  ValueListenable<int> get solicitacaoModoDivididoAutoScroll =>
-      _solicitacaoModoDivididoAutoScroll;
+  ValueListenable<int> get solicitacaoModoDivididoAutoScroll => _solicitacaoModoDivididoAutoScroll;
 
   /// Evento reativo disparado ao selecionar um croqui específico na busca enquanto compartilha localização.
-  ValueListenable<({String picoId, int sequencia})?>
-      get solicitacaoRotaBuscaUsuario => _solicitacaoRotaBuscaUsuario;
+  ValueListenable<({String picoId, int sequencia})?> get solicitacaoRotaBuscaUsuario =>
+      _solicitacaoRotaBuscaUsuario;
 
   String? get picoSelecionadoId => _picoSelecionadoId;
   double? get latitudeUsuario => _userLat;
@@ -346,10 +342,12 @@ class BrowseViewModel extends ChangeNotifier {
   /// Indica se o botão opcional de bolhas de chuva/fogo na seção `Mapa` está ligado (inicia sempre desligado).
   bool get radarClimaMapaAtivo => _radarClimaMapaAtivo;
 
-  /// Liga ou desliga a visualização opcional das bolhas de chuva e incêndio sobre o mapa.
+  /// Liga ou desliga a visualização opcional das bolhas de chuva e incêndio sobre o mapa,
+  /// disparando atualização oportunista do snapshot no Supabase ao ativar.
   void definirRadarClimaMapaAtivo(bool ativo) {
     if (_radarClimaMapaAtivo == ativo) return;
     _radarClimaMapaAtivo = ativo;
+    if (ativo) _dispararSincronizacaoClimaOportunista();
     notifyListeners();
   }
 

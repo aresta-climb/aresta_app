@@ -7,14 +7,12 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/data/modelos/modelos_clima_pico.dart';
+import 'package:frontend/services/clima/servico_elevacao_offline.dart';
 import 'package:frontend/services/clima/servico_malha_viaria_offline.dart';
-import 'package:frontend/services/clima/servico_tiles_elevacao_terrarium.dart';
 import 'package:frontend/view/view_models/cena_globo_explorar_view_model.dart';
 import 'package:frontend/widgets/explorar/componentes_marcador_globo.dart';
 import 'package:frontend/widgets/explorar/controlador_camera_globo.dart';
 import 'package:frontend/widgets/explorar/malha_relevo_lod.dart';
-
-import '../../fakes/fonte_tiles_elevacao_fake.dart';
 
 class _FonteMalhaViariaDeterministica implements FonteRemotaMalhaViaria {
   String? versaoRemota;
@@ -94,10 +92,8 @@ void main() {
       final completerMalha = Completer<MalhaGeograficaGlobo>();
       final completerTextura = Completer<ui.Image>();
 
-      final servicoTiles = ServicoTilesElevacaoTerrarium(
-        fonteRemota: FonteTilesElevacaoFake(altitudePadraoMetros: 1050),
-      );
-      addTearDown(servicoTiles.dispose);
+      final servicoElevacao = ServicoElevacaoOffline();
+      addTearDown(servicoElevacao.dispose);
 
       final tempViario = await Directory.systemTemp.createTemp('cena_vm_viario_');
       addTearDown(() => tempViario.delete(recursive: true));
@@ -114,7 +110,7 @@ void main() {
         lodInicialCamera: 2.0,
         carregarMalha: () => completerMalha.future,
         carregarTextura: () => completerTextura.future,
-        servicoElevacao: servicoTiles,
+        servicoElevacao: servicoElevacao,
         servicoMalhaViaria: servicoViario,
       );
       addTearDown(vm.dispose);
@@ -592,6 +588,9 @@ void main() {
         controlador: ctrl,
       );
       expect(vm.modoRotaUsuarioAtivo, isFalse);
+
+      final vmPadrao = CenaGloboExplorarViewModel(lodInicialCamera: 0.0);
+      vmPadrao.dispose();
     });
   });
 }

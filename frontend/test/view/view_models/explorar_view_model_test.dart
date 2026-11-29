@@ -470,6 +470,32 @@ void main() {
         viewModel.definirRadarClimaMapaAtivo(false);
         expect(viewModel.bolhasChuvaAtivas, isEmpty);
 
+        var relogioRadar = DateTime.utc(2026, 11, 25, 13, 0);
+        final fakeRadarOportunista = ClienteClimaAltimetriaFake(
+          snapshotInicial: fakeClima.snapshotAtual,
+        );
+        final servicoRadarOportunista = ServicoClimaAltimetria(
+          armazenamento: ArmazenamentoClimaLocal(
+            provedorDiretorioBase: () async => '${tempDir.path}/radar_oportunista',
+          ),
+          fonteRemota: fakeRadarOportunista,
+          relogioUtc: () => relogioRadar,
+        );
+        final vmRadarOportunista = BrowseViewModel(
+          datasetRepo: repositorio,
+          syncService: servicoSync,
+          telemetria: mockTelemetria,
+          servicoClima: servicoRadarOportunista,
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        final chamadasAntesBotaoRadar = fakeRadarOportunista.totalChamadas;
+        relogioRadar = DateTime.utc(2026, 11, 25, 13, 16);
+        vmRadarOportunista.definirRadarClimaMapaAtivo(true);
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        expect(fakeRadarOportunista.totalChamadas, greaterThan(chamadasAntesBotaoRadar));
+        vmRadarOportunista.dispose();
+        servicoRadarOportunista.dispose();
+
         // 8. Selecao sincronizada Mapa <-> Lista (auto-scroll dispara apenas quando origemMapa=true!)
         expect(viewModel.solicitacaoAutoScrollPicoSelecionado.value, equals(0));
         viewModel.selecionarPico('p_urca', origemMapa: false);

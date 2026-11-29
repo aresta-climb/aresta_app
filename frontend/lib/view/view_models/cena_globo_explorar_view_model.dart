@@ -8,8 +8,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 
 import '../../data/modelos/modelos_relevo_topografico.dart';
+import '../../services/clima/servico_elevacao_offline.dart';
 import '../../services/clima/servico_malha_viaria_offline.dart';
-import '../../services/clima/servico_tiles_elevacao_terrarium.dart';
 import '../../utils/construtor_rede_viaria_aresta.dart';
 import '../../utils/extrator_curvas_nivel_mundo.dart';
 import '../../utils/geometria_clipping_mapa.dart';
@@ -32,7 +32,7 @@ class CenaGloboExplorarViewModel extends ChangeNotifier {
 
   final Future<MalhaGeograficaGlobo> Function() _carregarMalha;
   final Future<ui.Image> Function() _carregarTextura;
-  final ServicoTilesElevacaoTerrarium _servicoElevacao;
+  final ServicoElevacaoOffline _servicoElevacao;
   final ServicoMalhaViariaOffline _servicoMalhaViaria;
 
   MalhaGeograficaGlobo? _malha;
@@ -69,14 +69,14 @@ class CenaGloboExplorarViewModel extends ChangeNotifier {
     required double lodInicialCamera,
     Future<MalhaGeograficaGlobo> Function()? carregarMalha,
     Future<ui.Image> Function()? carregarTextura,
-    ServicoTilesElevacaoTerrarium? servicoElevacao,
+    ServicoElevacaoOffline? servicoElevacao,
     ServicoMalhaViariaOffline? servicoMalhaViaria,
   })  : _carregarMalha =
             carregarMalha ?? MalhaGeograficaGlobo.carregarDoAssetBundle,
         _carregarTextura =
             carregarTextura ?? TexturaGloboNasa.carregarDoAssetBundle,
         _servicoElevacao =
-            servicoElevacao ?? ServicoTilesElevacaoTerrarium.instancia,
+            servicoElevacao ?? ServicoElevacaoOffline.instancia,
         _servicoMalhaViaria =
             servicoMalhaViaria ?? ServicoMalhaViariaOffline.instancia {
     if (lodInicialCamera >= ControladorCameraGlobo.limiarAtivacaoLuzViaria) {
@@ -302,15 +302,13 @@ class CenaGloboExplorarViewModel extends ChangeNotifier {
       fatorMargem: 1.08,
     );
 
-    _servicoElevacao.solicitarTilesVisiveis(
-      minLat: janela.minLat,
-      maxLat: janela.maxLat,
-      minLon: janela.minLon,
-      maxLon: janela.maxLon,
-      lod: lod,
-      latitudeCentral: controlador.latitudeCentral,
-      longitudeCentral: controlador.longitudeCentral,
-    );
+    for (final p in picosReferencia) {
+      _servicoElevacao.registrarCoordenadaPicoReferencia(
+        id: p.id,
+        latitude: p.latitude,
+        longitude: p.longitude,
+      );
+    }
 
     final nivel = ExtratorCurvasNivelMundo.resolverNivelDetalhe(lod);
     final versao = _servicoElevacao.versaoDados;

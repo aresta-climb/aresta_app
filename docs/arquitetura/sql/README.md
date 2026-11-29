@@ -9,7 +9,7 @@ Este diretório contém os arquivos de banco de dados para contas de escaladores
 | Arquivo | Finalidade |
 | :--- | :--- |
 | `supabase_contas_cadenas_interacoes.sql` | Script DDL e RLS idempotente para execução no **SQL Editor** do Supabase (`perfis`, `cadenas`, `fila_interacoes`, bucket `avatars`, função `excluir_minha_conta` e publicação `powersync`). |
-| `supabase_clima_e_altimetria_picos.sql` | Script DDL, RLS e `pg_cron` (3h) para `estado_clima_picos` (precipitação Open-Meteo e bolhas regionais de chuva), `snapshots_altimetria_picos` (cotas NASA SRTM/NASADEM 30m) e `snapshots_malha_viaria_picos` (malha hierárquica pavimentada OpenStreetMap em 3 níveis), com rotação atômica de dois slots (`atual` e `copia_seguranca`) que atualiza a cópia de segurança e descarta dados antigos. |
+| `supabase_clima_e_altimetria_picos.sql` | Script DDL, RLS e `pg_cron` (30min) para `estado_clima_picos` (radar Doppler RainViewer + Open-Meteo e bolhas regionais de chuva/fogo), `snapshots_altimetria_picos` (cotas NASA SRTM/NASADEM 30m) e `snapshots_malha_viaria_picos` (malha hierárquica pavimentada OpenStreetMap em 3 níveis), com rotação atômica de dois slots (`atual` e `copia_seguranca`) que atualiza a cópia de segurança e descarta dados antigos. |
 | `powersync_sync_rules.yaml` | Regras de sincronização (`bucket_usuario`) para configuração no PowerSync. |
 
 ---
@@ -36,11 +36,11 @@ Caso `supabase_clima_e_altimetria_picos.sql` já tenha sido executado no **SQL E
    supabase functions deploy sincronizar-clima-picos --no-verify-jwt
    ```
    *(A função valida diretamente o `SUPABASE_SERVICE_ROLE_KEY` ou um `CRON_SECRET` opcional no cabeçalho `Authorization`, aceitando chaves novas `sb_secret_...` e JWTs).*
-2. No **SQL Editor** do Supabase (com as extensões `pg_cron` e `pg_net` habilitadas em **Database → Extensions**), agende o disparo único a cada 3 horas:
+2. No **SQL Editor** do Supabase (com as extensões `pg_cron` e `pg_net` habilitadas em **Database → Extensions**), agende o disparo único a cada 30 minutos:
    ```sql
    SELECT cron.schedule(
-       'sincronizar-clima-altimetria-picos-3h',
-       '0 */3 * * *',
+       'sincronizar-clima-altimetria-picos-30m',
+       '*/30 * * * *',
        $$
        SELECT net.http_post(
            url := 'https://yzkhiaoqtxvvcyyuwmqg.supabase.co/functions/v1/sincronizar-clima-picos',
@@ -53,8 +53,8 @@ Caso `supabase_clima_e_altimetria_picos.sql` já tenha sido executado no **SQL E
        $$
    );
    ```
-   * Na primeira execução, a função extrai a altimetria real `NASA SRTM 30m` de todos os picos do `indice.binarypb` (`~52 KB`); nas execuções seguintes a cada 3 horas, consulta o SRTM **apenas se surgir um pico novo** no índice e atualiza somente `estado_clima_picos` (`~3 KB`) via Open-Meteo.
-   * No aplicativo Flutter, `ClienteClimaAltimetriaSupabase` consulta apenas `estado_clima_picos` a cada 3 horas e só requisita `snapshots_altimetria_picos` quando detecta um pico novo ausente da semente offline local.
+   * Na primeira execução, a função extrai a altimetria real `NASA SRTM 30m` de todos os picos do `indice.binarypb` (`~63 KB`); nas execuções seguintes a cada 30 minutos, consulta o SRTM **apenas se surgir um pico novo** no índice e atualiza somente `estado_clima_picos` via RainViewer Doppler + Open-Meteo.
+   * No aplicativo Flutter, `ClienteClimaAltimetriaSupabase` consulta apenas `estado_clima_picos` (TTL de `15 min`, ou oportunisticamente ao ligar **Chuva e Fogo**) e só requisita `snapshots_altimetria_picos` quando detecta um pico novo ausente da semente offline local.
 
 ---
 

@@ -4,6 +4,7 @@
 import {
   type RegiaoSinotica,
   URL_RAINVIEWER_MAPAS,
+  ZOOM_MASCARA_COBERTURA_RADAR,
   ZOOM_RADAR_RAINVIEWER,
 } from "./tipos_clima.ts";
 
@@ -13,22 +14,30 @@ export interface MetadadosRadarAoVivo {
   caminhoQuadroAtual: string;
 }
 
-/** Mosaico regional decodificado de refletividade de precipitação (`mm/h`) em tiles `256x256`. */
+/** Mosaico regional decodificado de refletividade (`mm/h`) e máscara física de alcance de radares Doppler. */
 export interface MosaicoRadarRegiao {
   zoom: number;
+  zoomCobertura: number;
   tilesMmHora: Map<string, Float32Array>;
+  tilesCoberturaAlfa: Map<string, Uint8Array>;
+}
+
+/** Amostra pontual combinando a taxa real de radar (`mm/h`) e se o ponto está sob alcance físico de radar Doppler. */
+export interface AmostraRadarComCobertura {
+  mmHora: number;
+  cobertoPorRadar: boolean;
 }
 
 /**
  * Consulta o catálogo público `weather-maps.json` do RainViewer para obter o quadro mais recente
- * do composto global de radares meteorológicos + satélite infravermelho (atualizado a cada 10 min).
+ * do composto global de radares meteorológicos (atualizado a cada 10 min).
  */
-export async function carregarMetadadosRadarRainViewer(): Promise<
-  MetadadosRadarAoVivo | null
-> {
+export async function carregarMetadadosRadarRainViewer(
+  urlMapas: string = URL_RAINVIEWER_MAPAS,
+): Promise<MetadadosRadarAoVivo | null> {
   try {
-    const resp = await fetch(URL_RAINVIEWER_MAPAS, {
-      headers: { "User-Agent": "ArestaSupabaseClimaSync/2.1" },
+    const resp = await fetch(urlMapas, {
+      headers: { "User-Agent": "ArestaSupabaseClimaSync/2.2" },
     });
     if (!resp.ok) return null;
     const json = await resp.json();
@@ -49,11 +58,15 @@ export async function carregarMetadadosRadarRainViewer(): Promise<
   }
 }
 
-/** Baixa e decodifica em paralelo os tiles PNG `z=6` (`~2,2 km/px`) que cobrem `regiao`. */
+/**
+ * Baixa e decodifica em paralelo os tiles de refletividade `z=6` (`~2,2 km/px`) e a máscara
+ * leve `z=5` de cobertura física das estações de radar (`DECEA/REDEMET` + `CEMADEN`).
+ */
 export async function carregarMosaicoRadarRegiao(
   meta: MetadadosRadarAoVivo,
   regiao: RegiaoSinotica,
   cacheCompartilhado: Map<string, Float32Array>,
+  cacheCoberturaCompartilhado: Map<string, Uint8Array> = new Map(),
 ): Promise<MosaicoRadarRegiao | null> {
   const z = ZOOM_RADAR_RAINVIEWER;
   const maxTile = (1 << z) - 1;
@@ -62,22 +75,40 @@ export async function carregarMosaicoRadarRegiao(
   const tyMin = Math.max(0, Math.min(maxTile, latParaTileY(regiao.maxLat, z)));
   const tyMax = Math.max(0, Math.min(maxTile, latParaTileY(regiao.minLat, z)));
 
-  const chavesPendentes: Array<{ chave: string; tx: number; ty: number }> = [];
+  const chavesRadarPendentes: Array<{ chave: string; tx: number; ty: number }> =
+    [];
   for (let ty = tyMin; ty <= tyMax; ty++) {
     for (let tx = txMin; tx <= txMax; tx++) {
       const chave = `${z}/${tx}/${ty}`;
       if (!cacheCompartilhado.has(chave)) {
-        chavesPendentes.push({ chave, tx, ty });
+        chavesRadarPendentes.push({ chave, tx, ty });
       }
     }
   }
 
-  await Promise.all(
-    chavesPendentes.map(async ({ chave, tx, ty }) => {
+  const zCov = ZOOM_MASCARA_COBERTURA_RADAR;
+  const maxCov = (1 << zCov) - 1;
+  const cxMin = Math.max(0, Math.min(maxCov, lonParaTileX(regiao.minLon, zCov)));
+  const cxMax = Math.max(0, Math.min(maxCov, lonParaTileX(regiao.maxLon, zCov)));
+  const cyMin = Math.max(0, Math.min(maxCov, latParaTileY(regiao.maxLat, zCov)));
+  const cyMax = Math.max(0, Math.min(maxCov, latParaTileY(regiao.minLat, zCov)));
+
+  const chavesCovPendentes: Array<{ chave: string; tx: number; ty: number }> = [];
+  for (let ty = cyMin; ty <= cyMax; ty++) {
+    for (let tx = cxMin; tx <= cxMax; tx++) {
+      const chave = `${zCov}/${tx}/${ty}`;
+      if (!cacheCoberturaCompartilhado.has(chave)) {
+        chavesCovPendentes.push({ chave, tx, ty });
+      }
+    }
+  }
+
+  await Promise.all([
+    ...chavesRadarPendentes.map(async ({ chave, tx, ty }) => {
       try {
         const url = `${meta.host}${meta.caminhoQuadroAtual}/256/${z}/${tx}/${ty}/2/1_0.png`;
         const resp = await fetch(url, {
-          headers: { "User-Agent": "ArestaSupabaseClimaSync/2.1" },
+          headers: { "User-Agent": "ArestaSupabaseClimaSync/2.2" },
         });
         if (!resp.ok) return;
         const bytes = new Uint8Array(await resp.arrayBuffer());
@@ -87,43 +118,96 @@ export async function carregarMosaicoRadarRegiao(
         // Falha pontual em um tile isolado não interrompe o mosaico regional
       }
     }),
-  );
+    ...chavesCovPendentes.map(async ({ chave, tx, ty }) => {
+      try {
+        const url = `${meta.host}/v2/coverage/0/256/${zCov}/${tx}/${ty}/0/0_0.png`;
+        const resp = await fetch(url, {
+          headers: { "User-Agent": "ArestaSupabaseClimaSync/2.2" },
+        });
+        if (!resp.ok) return;
+        const bytes = new Uint8Array(await resp.arrayBuffer());
+        const alfa = await decodificarPngMascaraAlfa256(bytes);
+        if (alfa) cacheCoberturaCompartilhado.set(chave, alfa);
+      } catch (_) {
+        // Sem máscara de cobertura, trata conservadoramente como zona sem confirmação
+      }
+    }),
+  ]);
 
   if (cacheCompartilhado.size === 0) return null;
-  return { zoom: z, tilesMmHora: cacheCompartilhado };
+  return {
+    zoom: z,
+    zoomCobertura: zCov,
+    tilesMmHora: cacheCompartilhado,
+    tilesCoberturaAlfa: cacheCoberturaCompartilhado,
+  };
 }
 
 /**
- * Amostra a intensidade representativa de chuva (`mm/h`) dentro de uma célula geográfica,
- * preservando pequenos bolsões convectivos locais (`5–25 km`) via max-pooling ponderado `3x3`.
+ * Amostra a refletividade real (`mm/h`) sem dilatar bordas secas e informa se `(latCentro, lonCentro)`
+ * está coberto por radar Doppler terrestre (`alfa >= 90` na máscara `v2/coverage`).
  */
-export function amostrarCelulaRadarMmHora(
+export function amostrarRadarComCobertura(
   mosaico: MosaicoRadarRegiao,
   latCentro: number,
   lonCentro: number,
   meioPassoLat: number,
   meioPassoLon: number,
-): number {
+): AmostraRadarComCobertura {
+  const cobertoPorRadar = lerCoberturaRadar(
+    mosaico,
+    latCentro,
+    lonCentro,
+  );
+
   let pico = 0;
-  let somaAtivos = 0;
-  let qtdAtivos = 0;
+  let soma = 0;
+  let totalAmostras = 0;
 
   for (let sy = -1; sy <= 1; sy++) {
-    const lat = Math.max(-85, Math.min(85, latCentro + sy * meioPassoLat * 0.68));
+    const lat = Math.max(-85, Math.min(85, latCentro + sy * meioPassoLat * 0.42));
     for (let sx = -1; sx <= 1; sx++) {
-      const lon = lonCentro + sx * meioPassoLon * 0.68;
+      const lon = lonCentro + sx * meioPassoLon * 0.42;
       const val = lerPixelRadarMmHora(mosaico, lat, lon);
       if (val > pico) pico = val;
-      if (val >= 0.12) {
-        somaAtivos += val;
-        qtdAtivos++;
-      }
+      soma += val;
+      totalAmostras++;
     }
   }
 
-  if (qtdAtivos === 0) return 0;
-  const mediaAtivos = somaAtivos / qtdAtivos;
-  return pico * 0.65 + mediaAtivos * 0.35;
+  if (pico < 0.35) {
+    return { mmHora: 0, cobertoPorRadar };
+  }
+  const media = soma / Math.max(1, totalAmostras);
+  return {
+    mmHora: pico * 0.55 + media * 0.45,
+    cobertoPorRadar,
+  };
+}
+
+function lerCoberturaRadar(
+  mosaico: MosaicoRadarRegiao,
+  lat: number,
+  lon: number,
+): boolean {
+  if (mosaico.tilesCoberturaAlfa.size === 0) return false;
+  const z = mosaico.zoomCobertura;
+  const escalaMundo = 256 * (1 << z);
+  const pxGlobal = ((lon + 180) / 360) * escalaMundo;
+  const latRad = (lat * Math.PI) / 180;
+  const pyGlobal =
+    ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) * 0.5) *
+    escalaMundo;
+
+  const maxTile = (1 << z) - 1;
+  const tx = Math.max(0, Math.min(maxTile, Math.floor(pxGlobal / 256)));
+  const ty = Math.max(0, Math.min(maxTile, Math.floor(pyGlobal / 256)));
+  const tile = mosaico.tilesCoberturaAlfa.get(`${z}/${tx}/${ty}`);
+  if (!tile) return false;
+
+  const lx = Math.max(0, Math.min(255, Math.floor(pxGlobal - tx * 256)));
+  const ly = Math.max(0, Math.min(255, Math.floor(pyGlobal - ty * 256)));
+  return tile[ly * 256 + lx] >= 90;
 }
 
 function lerPixelRadarMmHora(
@@ -161,14 +245,13 @@ function latParaTileY(lat: number, zoom: number): number {
   );
 }
 
-/**
- * Decodifica PNG `256x256` (RGBA `6`, RGB `2` ou paleta indexada `3` com `PLTE`/`tRNS`)
- * convertendo a escala cromática Universal Blue (`color=2`) em `mm/h`.
- */
-export async function decodificarPngRadarParaMmHora(
+interface ImagemPngRgba256 {
+  rgba: Uint8Array;
+}
+
+async function decodificarPngBrutoRgba256(
   bytesPng: Uint8Array,
-): Promise<Float32Array> {
-  const resultadoVazio = new Float32Array(256 * 256);
+): Promise<ImagemPngRgba256 | null> {
   if (
     bytesPng.length < 33 ||
     bytesPng[0] !== 0x89 ||
@@ -176,7 +259,7 @@ export async function decodificarPngRadarParaMmHora(
     bytesPng[2] !== 0x4e ||
     bytesPng[3] !== 0x47
   ) {
-    return resultadoVazio;
+    return null;
   }
 
   const view = new DataView(
@@ -225,7 +308,7 @@ export async function decodificarPngRadarParaMmHora(
   }
 
   if (largura !== 256 || altura !== 256 || totalIdat === 0) {
-    return resultadoVazio;
+    return null;
   }
 
   const idatUnido = new Uint8Array(totalIdat);
@@ -250,7 +333,7 @@ export async function decodificarPngRadarParaMmHora(
   const stride = Math.ceil((largura * bitsPorPixel) / 8);
   const linhaAtual = new Uint8Array(stride);
   const linhaAnterior = new Uint8Array(stride);
-  const gradeMm = new Float32Array(largura * altura);
+  const rgba = new Uint8Array(largura * altura * 4);
 
   const paeth = (a: number, b: number, c: number): number => {
     const p = a + b - c;
@@ -283,7 +366,7 @@ export async function decodificarPngRadarParaMmHora(
       let r = 0,
         g = 0,
         b = 0,
-        a = 0;
+        a = 255;
       if (tipoCor === 6 && bits === 8) {
         const idx = x * 4;
         r = linhaAtual[idx];
@@ -295,7 +378,10 @@ export async function decodificarPngRadarParaMmHora(
         r = linhaAtual[idx];
         g = linhaAtual[idx + 1];
         b = linhaAtual[idx + 2];
-        a = 255;
+      } else if (tipoCor === 4 && bits === 8) {
+        const idx = x * 2;
+        r = g = b = linhaAtual[idx];
+        a = linhaAtual[idx + 1];
       } else if (tipoCor === 3 && paletaRgb) {
         const pixelsPorByte = 8 / bits;
         const byteIdx = Math.floor(x / pixelsPorByte);
@@ -309,40 +395,77 @@ export async function decodificarPngRadarParaMmHora(
           paletaAlfa && indicePaleta < paletaAlfa.length
             ? paletaAlfa[indicePaleta]
             : 255;
+      } else if (tipoCor === 0 && bits === 8) {
+        r = g = b = linhaAtual[x];
       }
-      gradeMm[y * largura + x] = converterUniversalBlueParaMmHora(r, g, b, a);
+      const dst = (y * largura + x) * 4;
+      rgba[dst] = r;
+      rgba[dst + 1] = g;
+      rgba[dst + 2] = b;
+      rgba[dst + 3] = a;
     }
     linhaAnterior.set(linhaAtual);
   }
-
-  return gradeMm;
+  return { rgba };
 }
 
-/** Converte um pixel RGBA da paleta Universal Blue (`RainViewer color=2`) em taxa `mm/h`. */
+/** Decodifica o canal alfa `256x256` da máscara `v2/coverage` (`>= 90` = coberto por radar). */
+export async function decodificarPngMascaraAlfa256(
+  bytesPng: Uint8Array,
+): Promise<Uint8Array | null> {
+  const img = await decodificarPngBrutoRgba256(bytesPng);
+  if (!img) return null;
+  const alfa = new Uint8Array(256 * 256);
+  for (let i = 0; i < 256 * 256; i++) {
+    alfa[i] = img.rgba[i * 4 + 3];
+  }
+  return alfa;
+}
+
+/** Decodifica PNG `256x256` convertendo a escala cromática Universal Blue (`color=2`) em `mm/h`. */
+export async function decodificarPngRadarParaMmHora(
+  bytesPng: Uint8Array,
+): Promise<Float32Array> {
+  const resultadoVazio = new Float32Array(256 * 256);
+  const img = await decodificarPngBrutoRgba256(bytesPng);
+  if (!img) return resultadoVazio;
+
+  for (let i = 0; i < 256 * 256; i++) {
+    const idx = i * 4;
+    resultadoVazio[i] = converterUniversalBlueParaMmHora(
+      img.rgba[idx],
+      img.rgba[idx + 1],
+      img.rgba[idx + 2],
+      img.rgba[idx + 3],
+    );
+  }
+  return resultadoVazio;
+}
+
+/** Converte um pixel RGBA da paleta Universal Blue (`RainViewer color=2`) em taxa `mm/h`, descartando névoa fraca (`a < 52`). */
 function converterUniversalBlueParaMmHora(
   r: number,
   g: number,
   b: number,
   a: number,
 ): number {
-  if (a < 28) return 0;
-  // Ignora tons neutros puros de neve/gelo de alta latitude (`#ffff` acinzentado sem matiz azul/quente)
+  if (a < 52) return 0;
   const sat = Math.max(r, g, b) - Math.min(r, g, b);
   if (sat < 14 && r > 185 && g > 185 && b > 185) return 0;
 
   // Núcleos severos convectivos (amarelo, laranja, vermelho, magenta: dBZ >= 40)
   if (r > b + 16 && r >= 150) {
-    return 5.2 + Math.min(9.0, ((r - b) / 140) * 6.5);
+    return 5.5 + Math.min(9.0, ((r - b) / 140) * 6.5);
   }
 
   // Chuva moderada a forte em azul royal / cobalto profundo (dBZ 26..39)
   const dominanciaAzul = b - Math.min(r, g);
   if (b >= 135 && dominanciaAzul >= 48) {
     const tForte = Math.min(1, (dominanciaAzul - 48) / 140);
-    return 1.55 + tForte * 3.4;
+    return 1.65 + tForte * 3.4;
   }
 
-  // Bolsões convectivos leves a moderados (ciano claro / azul celeste: dBZ 12..25)
-  const pesoAlfa = Math.min(1, (a - 28) / 190);
-  return 0.22 + pesoAlfa * 1.18;
+  // Chuva leve real (dBZ 18..25)
+  const pesoAlfa = Math.min(1, (a - 52) / 180);
+  return 0.45 + pesoAlfa * 1.1;
 }

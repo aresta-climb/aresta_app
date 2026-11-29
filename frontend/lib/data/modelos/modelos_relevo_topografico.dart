@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:convert';
-import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
@@ -110,114 +109,6 @@ class GradeElevacaoRegionalOffline {
             (-p0 + p2) * t +
             (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 +
             (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3);
-  }
-}
-
-/// Tile Web Mercator `256x256` decodificado do formato público AWS Open Data Terrarium (`SRTM`/`GMTED`).
-class TileElevacaoTerrarium {
-  static const int dimensao = 256;
-
-  final int zoom;
-  final int x;
-  final int y;
-  final Int16List cotasMetros;
-
-  const TileElevacaoTerrarium({
-    required this.zoom,
-    required this.x,
-    required this.y,
-    required this.cotasMetros,
-  });
-
-  /// Chave inteira compacta `(zoom, x, y)` livre de alocações de `String`.
-  static int calcularChave(int zoom, int x, int y) =>
-      (zoom << 42) | (x << 21) | y;
-
-  int get chave => calcularChave(zoom, x, y);
-
-  /// Converte `(latitude, longitude)` em coordenadas globais de pixel Web Mercator no nível [zoom].
-  static ({int tileX, int tileY, double localX, double localY})
-      projetarWebMercator({
-    required double latitude,
-    required double longitude,
-    required int zoom,
-  }) {
-    final nTiles = 1 << zoom;
-    final escalaPx = dimensao * nTiles.toDouble();
-    final lonNorm = (((longitude + 180.0) % 360.0) + 360.0) % 360.0 / 360.0;
-    final latClamped = latitude.clamp(-85.0511, 85.0511);
-    final latRad = latClamped * (math.pi / 180.0);
-    final mercY =
-        (1.0 - math.log(math.tan(latRad) + 1.0 / math.cos(latRad)) / math.pi) *
-            0.5;
-
-    final pxGlobal = (lonNorm * escalaPx).clamp(0.0, escalaPx - 1e-4);
-    final pyGlobal = (mercY * escalaPx).clamp(0.0, escalaPx - 1e-4);
-    final tx = (pxGlobal ~/ dimensao).clamp(0, nTiles - 1);
-    final ty = (pyGlobal ~/ dimensao).clamp(0, nTiles - 1);
-    return (
-      tileX: tx,
-      tileY: ty,
-      localX: (pxGlobal - tx * dimensao).clamp(0.0, 255.0),
-      localY: (pyGlobal - ty * dimensao).clamp(0.0, 255.0),
-    );
-  }
-
-  /// Constrói o tile a partir de bytes RGBA brutos `256x256` na fórmula Terrarium `(R*256 + G + B/256) - 32768`.
-  factory TileElevacaoTerrarium.deRgba256({
-    required int zoom,
-    required int x,
-    required int y,
-    required Uint8List rgba,
-  }) {
-    if (rgba.length < dimensao * dimensao * 4) {
-      throw const FormatException('Buffer RGBA insuficiente para tile 256x256.');
-    }
-    final cotas = Int16List(dimensao * dimensao);
-    for (var i = 0; i < cotas.length; i++) {
-      final idx = i * 4;
-      final r = rgba[idx];
-      final g = rgba[idx + 1];
-      final b = rgba[idx + 2];
-      final metros = (r * 256.0 + g + b / 256.0 - 32768.0).round();
-      cotas[i] = metros.clamp(-11000, 9000);
-    }
-    return TileElevacaoTerrarium(
-      zoom: zoom,
-      x: x,
-      y: y,
-      cotasMetros: cotas,
-    );
-  }
-
-  /// Interpola bicubicamente (`Catmull-Rom C¹`) a cota em metros nas coordenadas locais `[0..255]` do tile.
-  double amostrarLocal(double localX, double localY) {
-    final x1 = localX.floor().clamp(0, dimensao - 1);
-    final y1 = localY.floor().clamp(0, dimensao - 1);
-    final fx = (localX - x1).clamp(0.0, 1.0);
-    final fy = (localY - y1).clamp(0.0, 1.0);
-
-    double px(int y, int x) {
-      final yy = y.clamp(0, dimensao - 1);
-      final xx = x.clamp(0, dimensao - 1);
-      return cotasMetros[yy * dimensao + xx].toDouble();
-    }
-
-    double cr(double p0, double p1, double p2, double p3, double t) {
-      final t2 = t * t;
-      final t3 = t2 * t;
-      return 0.5 *
-          ((2.0 * p1) +
-              (-p0 + p2) * t +
-              (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 +
-              (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3);
-    }
-
-    final r0 = cr(px(y1 - 1, x1 - 1), px(y1 - 1, x1), px(y1 - 1, x1 + 1), px(y1 - 1, x1 + 2), fx);
-    final r1 = cr(px(y1, x1 - 1), px(y1, x1), px(y1, x1 + 1), px(y1, x1 + 2), fx);
-    final r2 = cr(px(y1 + 1, x1 - 1), px(y1 + 1, x1), px(y1 + 1, x1 + 1), px(y1 + 1, x1 + 2), fx);
-    final r3 = cr(px(y1 + 2, x1 - 1), px(y1 + 2, x1), px(y1 + 2, x1 + 1), px(y1 + 2, x1 + 2), fx);
-    return cr(r0, r1, r2, r3, fy);
   }
 }
 

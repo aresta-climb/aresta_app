@@ -157,8 +157,8 @@ void main() {
           equals('fogo_cipo'),
         );
 
-        // Dentro do TTL de 30min sem pico novo -> nao refaz requisicao
-        relogio = relogio.add(const Duration(minutes: 15));
+        // Dentro do TTL de 15min sem pico novo -> nao refaz requisicao
+        relogio = relogio.add(const Duration(minutes: 10));
         expect(
           await servico.sincronizarSeNecessario(
             idsPicosCatalogo: const ['br_mg_igarape_pedra_grande'],

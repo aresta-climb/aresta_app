@@ -12,7 +12,7 @@ import {
   suavizarChaikin,
 } from "./geometria_contornos.ts";
 import {
-  amostrarCelulaRadarMmHora,
+  amostrarRadarComCobertura,
   carregarMetadadosRadarRainViewer,
   carregarMosaicoRadarRegiao,
 } from "./radar_chuva_rainviewer.ts";
@@ -25,12 +25,18 @@ import {
   type ParLonLat,
   type PicoCoordenada,
   URL_OPEN_METEO_FORECAST,
+  URL_RAINVIEWER_MAPAS,
 } from "./tipos_clima.ts";
 
 interface AmostraGradeClima {
   mmHora: number;
   ventoWx: number;
   ventoWy: number;
+}
+
+export interface OpcoesColetaTempestades {
+  urlRainViewerMapas?: string;
+  urlOpenMeteoForecast?: string;
 }
 
 /**
@@ -50,7 +56,7 @@ export async function coletarHistoricoChuvaPicosOpenMeteo(
     const url = `${URL_OPEN_METEO_FORECAST}?latitude=${lats}&longitude=${lons}&hourly=precipitation&current=precipitation&past_days=5&forecast_days=1&timezone=auto`;
 
     const resp = await fetch(url, {
-      headers: { "User-Agent": "ArestaSupabaseClimaSync/2.1" },
+      headers: { "User-Agent": "ArestaSupabaseClimaSync/2.2" },
     });
     if (!resp.ok) {
       throw new Error(`Open-Meteo (histórico) retornou HTTP ${resp.status}`);
@@ -74,7 +80,6 @@ export async function coletarHistoricoChuvaPicosOpenMeteo(
       for (let h = 0; h < horas.length; h++) {
         const carimboHora = horas[h];
         if (!carimboHora || carimboHora.length < 10) continue;
-        // Soma estritamente horas já transcorridas no fuso civil local do pico (nunca previsão futura)
         if (horaAtualLocal.length >= 13 && carimboHora > horaAtualLocal) {
           continue;
         }
@@ -107,16 +112,23 @@ export async function coletarHistoricoChuvaPicosOpenMeteo(
 }
 
 /**
- * Funde o composto global de radar em tempo real (`RainViewer z=6`, `~2,2 km/px`) com o campo
- * mesoescala de vento e precipitação do `Open-Meteo` sobre uma malha fina (`~0,14° ≈ 15 km`),
- * preservando tanto grandes frentes multi-celulares quanto pequenos bolsões de chuva nos estados.
+ * Extrai contornos precisos de chuva ao vivo priorizando o radar Doppler físico (`Radar-First`):
+ * - Onde há alcance de radar terrestre (`DECEA/REDEMET` + `CEMADEN` via máscara `v2/coverage`),
+ *   usa exclusivamente a refletividade real do radar (zeros do radar jamais são sobrescritos por garoa de modelo NWP).
+ * - Apenas em zonas cegas sem cobertura de radar recorre ao `Open-Meteo`, exigindo precipitação
+ *   convectiva confirmada (`weather_code >= 51`, `cloud_cover >= 65%` e `>= 0,65 mm/h`).
  */
 export async function coletarTempestadesAoVivoContornosOpenMeteo(
   picos: PicoCoordenada[],
+  opcoes: OpcoesColetaTempestades = {},
 ): Promise<BolhaChuvaJson[]> {
+  const urlMapasRadar = opcoes.urlRainViewerMapas ?? URL_RAINVIEWER_MAPAS;
+  const urlOpenMeteo = opcoes.urlOpenMeteoForecast ?? URL_OPEN_METEO_FORECAST;
+
   const regioes = agruparRegioesSinoticas(picos);
-  const metadadosRadar = await carregarMetadadosRadarRainViewer();
+  const metadadosRadar = await carregarMetadadosRadarRainViewer(urlMapasRadar);
   const cacheTilesRadar = new Map<string, Float32Array>();
+  const cacheCoberturaRadar = new Map<string, Uint8Array>();
   const candidatosGlobais: Array<{
     bolha: Omit<BolhaChuvaJson, "id">;
     relevancia: number;
@@ -126,9 +138,9 @@ export async function coletarTempestadesAoVivoContornosOpenMeteo(
     const spanLat = regiao.maxLat - regiao.minLat;
     const spanLon = regiao.maxLon - regiao.minLon;
 
-    // 1. Malha mesoescala Open-Meteo (até 22x22 = 484 pontos em lotes paralelos) para vento real 10m + chuva NWP
-    const rowsMeteo = Math.max(10, Math.min(22, Math.round(spanLat / 0.55) + 1));
-    const colsMeteo = Math.max(10, Math.min(22, Math.round(spanLon / 0.55) + 1));
+    // 1. Malha mesoescala Open-Meteo (~0,40° ≈ 44 km, até 24x24) para vento real 10m + fallback em zonas cegas
+    const rowsMeteo = Math.max(10, Math.min(24, Math.round(spanLat / 0.40) + 1));
+    const colsMeteo = Math.max(10, Math.min(24, Math.round(spanLon / 0.40) + 1));
     const passoLatMeteo = spanLat / (rowsMeteo - 1);
     const passoLonMeteo = spanLon / (colsMeteo - 1);
 
@@ -167,17 +179,22 @@ export async function coletarTempestadesAoVivoContornosOpenMeteo(
     }
 
     const mosaicoRadarPromessa = metadadosRadar
-      ? carregarMosaicoRadarRegiao(metadadosRadar, regiao, cacheTilesRadar)
+      ? carregarMosaicoRadarRegiao(
+          metadadosRadar,
+          regiao,
+          cacheTilesRadar,
+          cacheCoberturaRadar,
+        )
       : Promise.resolve(null);
 
     const [, mosaicoRadar] = await Promise.all([
       executarEmConcorrenciaLimitada(lotesMeteo, 3, async (lote) => {
         const latsStr = lote.map((p) => p.lat.toFixed(3)).join(",");
         const lonsStr = lote.map((p) => p.lon.toFixed(3)).join(",");
-        const url = `${URL_OPEN_METEO_FORECAST}?latitude=${latsStr}&longitude=${lonsStr}&current=precipitation,rain,showers,wind_speed_10m,wind_direction_10m&timezone=UTC`;
+        const url = `${urlOpenMeteo}?latitude=${latsStr}&longitude=${lonsStr}&current=precipitation,rain,showers,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m&timezone=UTC`;
 
         const resp = await fetch(url, {
-          headers: { "User-Agent": "ArestaSupabaseClimaSync/2.1" },
+          headers: { "User-Agent": "ArestaSupabaseClimaSync/2.2" },
         });
         if (!resp.ok) {
           throw new Error(
@@ -196,11 +213,18 @@ export async function coletarTempestadesAoVivoContornosOpenMeteo(
           const cur = entradas[k]?.current ?? {};
           const precip = Number(cur.precipitation ?? 0);
           const chuva = Number(cur.rain ?? 0) + Number(cur.showers ?? 0);
-          const taxaMmH = Math.max(
+          const codigoWmo = Number(cur.weather_code ?? 0);
+          const coberturaNuvens = Number(cur.cloud_cover ?? 100);
+          const taxaBruta = Math.max(
             0,
             Number.isFinite(precip) ? precip : 0,
             Number.isFinite(chuva) ? chuva : 0,
           );
+          // Filtra garoa convectiva parametrizada de modelo quando não há código WMO de chuva real (>= 51)
+          const chuvaConfirmadaModelo =
+            codigoWmo >= 51 && coberturaNuvens >= 65 && taxaBruta >= 0.65;
+          const taxaMmH = chuvaConfirmadaModelo ? taxaBruta : 0;
+
           const velKmh = Math.max(0, Number(cur.wind_speed_10m ?? 12));
           const dirDe = Number(cur.wind_direction_10m ?? 225);
           const rumoParaRad = (((dirDe + 180) % 360) * Math.PI) / 180;
@@ -216,9 +240,9 @@ export async function coletarTempestadesAoVivoContornosOpenMeteo(
       mosaicoRadarPromessa,
     ]);
 
-    // 2. Malha fina (~0,14° ≈ 15 km) para capturar todos os bolsões locais e recortes reais da frente
-    const rowsInt = Math.max(24, Math.min(88, Math.round(spanLat / 0.14) + 1));
-    const colsInt = Math.max(24, Math.min(88, Math.round(spanLon / 0.14) + 1));
+    // 2. Malha fina (~0,10° ≈ 11 km, até 96x96) sem dilatação externa de células secas
+    const rowsInt = Math.max(28, Math.min(96, Math.round(spanLat / 0.10) + 1));
+    const colsInt = Math.max(28, Math.min(96, Math.round(spanLon / 0.10) + 1));
     const passoLat = spanLat / (rowsInt - 1);
     const passoLon = spanLon / (colsInt - 1);
 
@@ -246,49 +270,47 @@ export async function coletarTempestadesAoVivoContornosOpenMeteo(
           lat,
           lon,
         );
-        const radarMmH = mosaicoRadar
-          ? amostrarCelulaRadarMmHora(
-              mosaicoRadar,
-              lat,
-              lon,
-              passoLat * 0.5,
-              passoLon * 0.5,
-            )
-          : 0;
-        const mmCombinado = mosaicoRadar
-          ? Math.max(radarMmH, interp.mmHora * 0.82)
-          : interp.mmHora;
-        campoFino[r][c] = {
-          mmHora: mmCombinado,
-          ventoWx: interp.ventoWx,
-          ventoWy: interp.ventoWy,
-        };
+        if (mosaicoRadar) {
+          const amostraRadar = amostrarRadarComCobertura(
+            mosaicoRadar,
+            lat,
+            lon,
+            passoLat * 0.5,
+            passoLon * 0.5,
+          );
+          // Radar-First: dentro da cobertura de radar Doppler, o radar é a verdade terrestre (0 = seco!)
+          const mmFinal = amostraRadar.cobertoPorRadar
+            ? amostraRadar.mmHora
+            : Math.max(amostraRadar.mmHora, interp.mmHora * 0.85);
+          campoFino[r][c] = {
+            mmHora: mmFinal,
+            ventoWx: interp.ventoWx,
+            ventoWy: interp.ventoWy,
+          };
+        } else {
+          campoFino[r][c] = interp;
+        }
       }
     }
 
-    // Suavização preservadora de picos (não apaga células convectivas isoladas!)
+    // Suavização anti-serrilhado contida (jamais espalha chuva para células onde campoFino é seco!)
     const matrizSuave: number[][] = Array.from({ length: R }, () =>
       new Array<number>(C).fill(0),
     );
     for (let r = 1; r < R - 1; r++) {
       for (let c = 1; c < C - 1; c++) {
-        const mediaVizinhos =
-          (campoFino[r][c].mmHora * 4 +
-            (campoFino[r - 1][c].mmHora +
-              campoFino[r + 1][c].mmHora +
-              campoFino[r][c - 1].mmHora +
-              campoFino[r][c + 1].mmHora) *
-              1.5 +
-            (campoFino[r - 1][c - 1].mmHora +
-              campoFino[r - 1][c + 1].mmHora +
-              campoFino[r + 1][c - 1].mmHora +
-              campoFino[r + 1][c + 1].mmHora) *
-              0.5) /
-          12;
-        matrizSuave[r][c] = Math.max(
-          campoFino[r][c].mmHora * 0.94,
-          mediaVizinhos,
-        );
+        const centro = campoFino[r][c].mmHora;
+        if (centro <= 0.05) {
+          matrizSuave[r][c] = 0;
+          continue;
+        }
+        const mediaCardinais =
+          (campoFino[r - 1][c].mmHora +
+            campoFino[r + 1][c].mmHora +
+            campoFino[r][c - 1].mmHora +
+            campoFino[r][c + 1].mmHora) *
+          0.25;
+        matrizSuave[r][c] = centro * 0.75 + mediaCardinais * 0.25;
       }
     }
 
@@ -315,11 +337,11 @@ export async function coletarTempestadesAoVivoContornosOpenMeteo(
 
     for (const anelBruto of contornosExternos) {
       const areaAbs = Math.abs(calcularAreaAssinada(anelBruto));
-      if (areaAbs < 0.0016) continue;
+      if (areaAbs < 0.0012) continue;
 
       const iteracoesChaikin = areaAbs < 0.08 || areaAbs >= 0.75 ? 1 : 2;
       const orcamentoVertices =
-        areaAbs >= 0.75 ? 76 : areaAbs >= 0.08 ? 40 : 20;
+        areaAbs >= 0.75 ? 72 : areaAbs >= 0.08 ? 38 : 20;
       const contornoSuave = simplificarAnelUniforme(
         suavizarChaikin(anelBruto, iteracoesChaikin),
         orcamentoVertices,
@@ -409,7 +431,7 @@ export async function coletarTempestadesAoVivoContornosOpenMeteo(
       const nucleosInternos: ParLonLat[][] = [];
       for (const nucBruto of contornosNucleos) {
         const areaNuc = Math.abs(calcularAreaAssinada(nucBruto));
-        if (areaNuc < 0.0012) continue;
+        if (areaNuc < 0.001) continue;
         const cNuc = calcularCentroideAnel(nucBruto);
         if (
           cNuc[0] < minLonAnel ||

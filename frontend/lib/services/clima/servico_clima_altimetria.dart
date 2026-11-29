@@ -109,7 +109,7 @@ class ClienteClimaAltimetriaSupabase implements FonteRemotaClimaAltimetria {
 /// Serviço reativo que coordena a semente offline de altimetria, o cache rotativo local
 /// e a avaliação instantânea da curva de secagem de 5 dias para a aba `Explorar` e `PicoDetailsPage`.
 class ServicoClimaAltimetria extends ChangeNotifier {
-  static const Duration ttlSincronizacao = Duration(minutes: 30);
+  static const Duration ttlSincronizacao = Duration(minutes: 15);
   static const String caminhoAssetSementeAltimetria =
       'assets/dados/altimetria_picos_inicial.bin';
 

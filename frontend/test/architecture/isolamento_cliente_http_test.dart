@@ -135,5 +135,37 @@ void main() {
         );
       },
     );
+
+    test(
+      'Nenhum arquivo em lib/ deve fazer requisições diretas a provedores externos de terreno ou clima (AWS S3, Open-Meteo, RainViewer, Overpass)',
+      () {
+        final arquivos = listarArquivosDartEmLib();
+        final violacoes = <String>[];
+        final regexHostTerceiroProibido = RegExp(
+          r'(s3\.amazonaws\.com|elevation-tiles-prod|api\.open-meteo\.com|rainviewer\.com|overpass-api\.de)',
+          caseSensitive: false,
+        );
+
+        for (final file in arquivos) {
+          final normalizedPath = file.path.replaceAll('\\', '/');
+          final lines = file.readAsLinesSync();
+          for (var i = 0; i < lines.length; i++) {
+            final line = lines[i];
+            if (ehLinhaDeComentario(line)) continue;
+            if (regexHostTerceiroProibido.hasMatch(line)) {
+              violacoes.add('$normalizedPath:${i + 1}: ${line.trim()}');
+            }
+          }
+        }
+
+        expect(
+          violacoes,
+          isEmpty,
+          reason:
+              'Todo dado geográfico, altimétrico e meteorológico deve vir pré-processado no bundle offline ou do nosso Supabase, sem chamadas diretas dos celulares a provedores externos:\n'
+              '${violacoes.join('\n')}',
+        );
+      },
+    );
   });
 }
