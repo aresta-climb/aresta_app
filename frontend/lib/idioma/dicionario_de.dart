@@ -288,7 +288,7 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
       'Wir haben Vergleichsdaten ab 2024 aus denselben Regionen unserer 29 Felsen geprüft — von der Nullhypothese bis zur Z-Tabelle ergaben sich 83% bis 87% Trefferquote (~85% im Schnitt).',
   ChaveTexto.estatClimaSecaoComposicaoTitulo: '1. DATENABGLEICH AB 2024',
   ChaveTexto.estatClimaComposicaoChuvaMapa:
-      'Regionale Regenblasen (≥ 0,2 mm/Tag)',
+      'Live-Dopplerradarzellen (≥ 0,6 mm/h)',
   ChaveTexto.estatClimaComposicaoUmidade4d:
       'Konservatives 4-Tage-Nässefenster am Fels',
   ChaveTexto.estatClimaComposicaoIncendioNasa:
@@ -336,13 +336,13 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
   ChaveTexto.estatClimaFonteOpenMeteoDesc:
       'Numerische Modelle NOAA GFS, DWD ICON und ECMWF IFS für 5-Tage-Niederschlag, Sturmfronten und 10-m-Wind.',
   ChaveTexto.estatClimaFonteRainViewerDesc:
-      'Globales Live-Dopplerradar-Mosaik zur Ortung konvektiver Regenzellen und Starkregenkernen.',
+      'Priorisiertes Bodendopplerradar-Mosaik (z=7, ~1,1 km/px) und Abdeckungsmaske für reale Regenzellen.',
   ChaveTexto.estatClimaFonteInpeDesc:
       'INPE-BDQueimadas-Programm zur täglichen Überwachung von Hitzepunkten in Brasilien.',
   ChaveTexto.estatClimaFonteFirmsDesc:
       'Orbitale Thermalsensoren VIIRS (375 m) und MODIS (1 km) der Missionen Suomi NPP, NOAA-20 und Aqua/Terra.',
   ChaveTexto.estatClimaFonteSrtmDesc:
-      'Shuttle Radar Topography Mission (30 m über AWS Terrarium) für reale Geländehöhen und Höhenlinien.',
+      'Shuttle Radar Topography Mission (30 m offline + Supabase vorverarbeitet) für reale Geländehöhen und Höhenlinien.',
   ChaveTexto.estatClimaFonteBlueMarbleDesc:
       'NASA Blue Marble Next Generation Satellitenmosaik für die Globus-Basiskarte.',
   ChaveTexto.estatClimaAvisoFinal:

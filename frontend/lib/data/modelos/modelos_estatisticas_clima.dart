@@ -209,7 +209,7 @@ abstract final class EstudoEstatisticoClimaAresta {
     FonteDadosClimaMapa(
       id: 'rainviewer',
       nome: 'RainViewer',
-      resolucaoEspacial: '~2 km / 10min',
+      resolucaoEspacial: '~1,1 km / 10min',
       categoria: CategoriaFonteClimaMapa.meteorologiaRadar,
       chaveDescricao: ChaveTexto.estatClimaFonteRainViewerDesc,
     ),

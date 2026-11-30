@@ -286,7 +286,7 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
       'Cruzamos datos desde 2024 en las mismas regiones de nuestras 29 zonas para poner el algoritmo a prueba — desde la hipótesis nula hasta la Tabla Z, logrando entre 83% y 87% de efectividad (~85% promedio).',
   ChaveTexto.estatClimaSecaoComposicaoTitulo: '1. CRUCE DE DATOS DESDE 2024',
   ChaveTexto.estatClimaComposicaoChuvaMapa:
-      'Burbujas regionales de lluvia (≥ 0,2 mm/día)',
+      'Células Doppler en vivo (≥ 0,6 mm/h)',
   ChaveTexto.estatClimaComposicaoUmidade4d:
       'Ventana conservadora de 4 días en la roca',
   ChaveTexto.estatClimaComposicaoIncendioNasa:
@@ -334,13 +334,13 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
   ChaveTexto.estatClimaFonteOpenMeteoDesc:
       'Modelos numéricos NOAA GFS, DWD ICON y ECMWF IFS para lluvia horaria observada de 5 días, frentes activos y viento a 10 m.',
   ChaveTexto.estatClimaFonteRainViewerDesc:
-      'Mosaico global de radar Doppler en vivo para ubicar células convectivas y núcleos de lluvia intensa.',
+      'Mosaico prioritario de radares Doppler terrestres (z=7, ~1,1 km/px) y máscara de alcance para ubicar células convectivas reales.',
   ChaveTexto.estatClimaFonteInpeDesc:
       'Programa BDQueimadas del INPE para monitoreo diario de focos de calor en biomas brasileños.',
   ChaveTexto.estatClimaFonteFirmsDesc:
       'Sensores térmicos orbitales VIIRS (375 m) y MODIS (1 km) de las misiones Suomi NPP, NOAA-20 y Aqua/Terra.',
   ChaveTexto.estatClimaFonteSrtmDesc:
-      'Shuttle Radar Topography Mission (30 m vía AWS Terrarium) para altimetría real, sombreado y curvas de nivel.',
+      'Shuttle Radar Topography Mission (30 m preprocesado offline + Supabase) para altimetría real, sombreado y curvas de nivel.',
   ChaveTexto.estatClimaFonteBlueMarbleDesc:
       'Mosaico satelital terrestre Next Generation de la NASA empleado en el globo.',
   ChaveTexto.estatClimaAvisoFinal:

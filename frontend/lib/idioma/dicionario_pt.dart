@@ -288,7 +288,7 @@ const Map<ChaveTexto, String> dicionarioPortugues = {
       'Cruzamos dados reais de 2024 em diante nas regiões dos nossos 29 picos para pôr o algoritmo à prova — da hipótese nula até a Tabela Z, chegando entre 83% e 87% de efetividade (~85% na média).',
   ChaveTexto.estatClimaSecaoComposicaoTitulo: '1. DADOS CRUZADOS DESDE 2024',
   ChaveTexto.estatClimaComposicaoChuvaMapa:
-      'Bolhas regionais de chuva (≥ 0,2 mm/dia)',
+      'Células Doppler ao vivo (≥ 0,6 mm/h)',
   ChaveTexto.estatClimaComposicaoUmidade4d:
       'Janela conservadora de 4 dias no pico',
   ChaveTexto.estatClimaComposicaoIncendioNasa:
@@ -334,15 +334,15 @@ const Map<ChaveTexto, String> dicionarioPortugues = {
   ChaveTexto.estatClimaGrupoFontesNasa:
       '3 RECURSOS PÚBLICOS DE MISSÕES DA NASA',
   ChaveTexto.estatClimaFonteOpenMeteoDesc:
-      'Modelos numéricos NOAA GFS, DWD ICON e ECMWF IFS para chuva horária observada de 5 dias, frentes ativas e vento a 10 m.',
+      'Modelos numéricos NOAA GFS, DWD ICON e ECMWF IFS para chuva horária observada de 5 dias (filtrada por código WMO), zonas sem radar e vento a 10 m.',
   ChaveTexto.estatClimaFonteRainViewerDesc:
-      'Mosaico global de radar meteorológico Doppler ao vivo para detecção de células convectivas e chuva intensa.',
+      'Mosaico prioritário de radares Doppler terrestres (z=7, ~1,1 km/px) e máscara oficial de alcance para células convectivas reais.',
   ChaveTexto.estatClimaFonteInpeDesc:
       'Programa BDQueimadas do INPE para monitoramento diário de focos de calor nos biomas brasileiros.',
   ChaveTexto.estatClimaFonteFirmsDesc:
       'Sensores termais orbitais VIIRS (375 m) e MODIS (1 km) das missões Suomi NPP, NOAA-20 e Aqua/Terra.',
   ChaveTexto.estatClimaFonteSrtmDesc:
-      'Shuttle Radar Topography Mission (30 m via AWS Terrarium) para altimetria real, sombreamento e curvas de nível.',
+      'Shuttle Radar Topography Mission (30 m pré-processado offline + Supabase) para altimetria real, sombreamento e curvas de nível.',
   ChaveTexto.estatClimaFonteBlueMarbleDesc:
       'Mosaico orbital terrestre Next Generation da NASA empregado na textura satelital do globo.',
   ChaveTexto.estatClimaAvisoFinal:

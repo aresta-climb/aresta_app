@@ -283,7 +283,7 @@ const Map<ChaveTexto, String> dicionarioIngles = {
       'We took cross-reference data from 2024 onward across our 29 crag regions to put the algorithm to the test — from a null hypothesis check into a Z-table, landing at 83% to 87% effectiveness (~85% avg).',
   ChaveTexto.estatClimaSecaoComposicaoTitulo: '1. CROSS-REFERENCING 2024+ DATA',
   ChaveTexto.estatClimaComposicaoChuvaMapa:
-      'Regional rain bubbles (≥ 0.2 mm/day)',
+      'Live Doppler rain cells (≥ 0.6 mm/h)',
   ChaveTexto.estatClimaComposicaoUmidade4d:
       '4-day conservative crag wetness window',
   ChaveTexto.estatClimaComposicaoIncendioNasa:
@@ -329,15 +329,15 @@ const Map<ChaveTexto, String> dicionarioIngles = {
   ChaveTexto.estatClimaGrupoFontesNasa:
       '3 PUBLIC NASA MISSION RESOURCES',
   ChaveTexto.estatClimaFonteOpenMeteoDesc:
-      'NOAA GFS, DWD ICON, and ECMWF IFS numerical models for 5-day observed hourly rainfall, storm fronts, and 10 m winds.',
+      'NOAA GFS, DWD ICON, and ECMWF IFS numerical models for WMO-filtered 5-day observed rainfall, radar blind spots, and 10 m winds.',
   ChaveTexto.estatClimaFonteRainViewerDesc:
-      'Live global Doppler weather radar mosaic pinpointing convective rain cells and heavy precipitation cores.',
+      'Radar-first ground Doppler weather mosaic (z=7, ~1.1 km/px) and station coverage mask pinpointing real convective rain cells.',
   ChaveTexto.estatClimaFonteInpeDesc:
       'INPE BDQueimadas satellite monitoring program tracking daily wildfire hotspots across Brazilian biomes.',
   ChaveTexto.estatClimaFonteFirmsDesc:
       'VIIRS (375 m) and MODIS (1 km) orbital thermal sensors aboard Suomi NPP, NOAA-20, and Aqua/Terra missions.',
   ChaveTexto.estatClimaFonteSrtmDesc:
-      'Shuttle Radar Topography Mission (30 m via AWS Terrarium) powering real crag elevation, hillshading, and contours.',
+      'Shuttle Radar Topography Mission (30 m preprocessed offline + Supabase) powering real crag elevation, hillshading, and contours.',
   ChaveTexto.estatClimaFonteBlueMarbleDesc:
       'NASA Blue Marble Next Generation Earth observation imagery powering the orbital satellite globe.',
   ChaveTexto.estatClimaAvisoFinal:

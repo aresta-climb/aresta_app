@@ -289,7 +289,7 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
       'We vergeleken referentiedata vanaf 2024 in dezelfde regio’s als onze 29 gebieden — van nulhypothese tot Z-tabel kwamen we uit op 83% tot 87% effectiviteit (~85% gemiddeld).',
   ChaveTexto.estatClimaSecaoComposicaoTitulo: '1. DATAVERGELEIJKING VANAF 2024',
   ChaveTexto.estatClimaComposicaoChuvaMapa:
-      'Regionale regenbubbels (≥ 0,2 mm/dag)',
+      'Live Doppler-regencellen (≥ 0,6 mm/u)',
   ChaveTexto.estatClimaComposicaoUmidade4d:
       'Conservatief 4-daags vochtvenster op de rots',
   ChaveTexto.estatClimaComposicaoIncendioNasa:
@@ -337,13 +337,13 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
   ChaveTexto.estatClimaFonteOpenMeteoDesc:
       'Numerieke modellen NOAA GFS, DWD ICON en ECMWF IFS voor 5-daagse neerslag, buienfronten en 10 m wind.',
   ChaveTexto.estatClimaFonteRainViewerDesc:
-      'Live wereldwijd Doppler-radarmozaïek voor convectieve buien en zware neerslagkernen.',
+      'Radar-first grond-Dopplermozaïek (z=7, ~1,1 km/px) en dekkingsmasker voor echte convectieve buien.',
   ChaveTexto.estatClimaFonteInpeDesc:
       'INPE BDQueimadas-satellietprogramma voor dagelijkse detectie van natuurbranden in Brazilië.',
   ChaveTexto.estatClimaFonteFirmsDesc:
       'Orbitale thermische sensoren VIIRS (375 m) en MODIS (1 km) aan boord van Suomi NPP, NOAA-20 en Aqua/Terra.',
   ChaveTexto.estatClimaFonteSrtmDesc:
-      'Shuttle Radar Topography Mission (30 m via AWS Terrarium) voor echte rotshoogte, reliëf en hoogtelijnen.',
+      'Shuttle Radar Topography Mission (30 m offline + Supabase voorbewerkt) voor echte rotshoogte, reliëf en hoogtelijnen.',
   ChaveTexto.estatClimaFonteBlueMarbleDesc:
       'NASA Blue Marble Next Generation satellietbeeld op de wereldbol.',
   ChaveTexto.estatClimaAvisoFinal:
