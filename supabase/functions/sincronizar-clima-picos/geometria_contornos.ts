@@ -14,7 +14,7 @@ export function agruparRegioesSinoticas(
   const visitado = new Uint8Array(picos.length);
   const regioes: RegiaoSinotica[] = [];
   const limiarUniaoGraus = 11.0;
-  const margemGraus = 5.2;
+  const margemGraus = 2.4;
 
   for (let i = 0; i < picos.length; i++) {
     if (visitado[i]) continue;

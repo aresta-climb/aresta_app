@@ -4,9 +4,12 @@
 import assert from "node:assert/strict";
 import http from "node:http";
 import test from "node:test";
-import { pontoEmPoligono } from "./geometria_contornos.ts";
-import { coletarTempestadesAoVivoContornosOpenMeteo } from "./tempestades_open_meteo.ts";
-import type { PicoCoordenada } from "./tipos_clima.ts";
+import { calcularAreaAssinada, pontoEmPoligono } from "./geometria_contornos.ts";
+import {
+  coletarHistoricoChuvaPicosOpenMeteo,
+  coletarTempestadesAoVivoContornosOpenMeteo,
+} from "./tempestades_open_meteo.ts";
+import { type PicoCoordenada, ZOOM_RADAR_RAINVIEWER } from "./tipos_clima.ts";
 
 function crc32(buf: Uint8Array): number {
   let c = 0xffffffff;
@@ -86,15 +89,16 @@ function lonLatParaPixelTile(lon: number, lat: number, zoom: number) {
 }
 
 test(
-  "Radar-first: dentro da cobertura de radar, Open-Meteo não inventa chuva sobre SP/BH/RJ quando só Juiz de Fora tem eco real",
+  "Radar-first z=7 (~1,1 km/px): célula real em Juiz de Fora permanece nítida e compacta sem inventar chuva em SP/BH/RJ",
   async () => {
-    const jfZ6 = lonLatParaPixelTile(-43.35, -21.76, 6);
+    assert.equal(ZOOM_RADAR_RAINVIEWER, 7);
+    const jfZ7 = lonLatParaPixelTile(-43.35, -21.76, 7);
     const pngCoberto = await gerarPngRgba256(() => [0, 0, 0, 255]);
     const pngRadarVazio = await gerarPngRgba256(() => [0, 0, 0, 0]);
     const pngRadarJuizDeFora = await gerarPngRgba256((x, y) => {
-      const dist = Math.hypot(x - jfZ6.lx, y - jfZ6.ly);
-      // Célula localizada real apenas em Juiz de Fora (~15 km)
-      if (dist <= 3.2) return [30, 90, 235, 235];
+      const dist = Math.hypot(x - jfZ7.lx, y - jfZ7.ly);
+      // Célula localizada real apenas em Juiz de Fora (~10 km em z=7)
+      if (dist <= 5.0) return [30, 90, 235, 235];
       return [0, 0, 0, 0];
     });
 
@@ -118,11 +122,14 @@ test(
       }
       if (u.pathname.startsWith("/v2/radar/agora/")) {
         const partes = u.pathname.split("/");
+        const z = Number(partes[5]);
         const tx = Number(partes[6]);
         const ty = Number(partes[7]);
         res.writeHead(200, { "content-type": "image/png" });
         res.end(
-          tx === jfZ6.tx && ty === jfZ6.ty ? pngRadarJuizDeFora : pngRadarVazio,
+          z === 7 && tx === jfZ7.tx && ty === jfZ7.ty
+            ? pngRadarJuizDeFora
+            : pngRadarVazio,
         );
         return;
       }
@@ -166,8 +173,15 @@ test(
         1,
         `Esperava apenas a célula real de Juiz de Fora, mas recebeu ${bolhas.length} bolhas`,
       );
-      assert.ok(Math.abs(bolhas[0].lat - -21.76) < 0.45);
-      assert.ok(Math.abs(bolhas[0].lon - -43.35) < 0.45);
+      assert.ok(Math.abs(bolhas[0].lat - -21.76) < 0.25);
+      assert.ok(Math.abs(bolhas[0].lon - -43.35) < 0.25);
+      const areaCelulaJf = Math.abs(
+        calcularAreaAssinada(bolhas[0].contorno_externo),
+      );
+      assert.ok(
+        areaCelulaJf < 0.055,
+        `Célula de Juiz de Fora ficou inflada (${areaCelulaJf.toFixed(4)} deg²); malha precisa ser fina!`,
+      );
 
       // São Paulo (-46.63, -23.55) e Belo Horizonte (-43.94, -19.92) NÃO podem estar cobertos pela bolha!
       assert.equal(
@@ -280,6 +294,73 @@ test(
       );
       assert.equal(bolhasReais.length, 1);
       assert.ok(bolhasReais[0].intensidade_mm_h >= 2.0);
+    } finally {
+      servidor.close();
+    }
+  },
+);
+
+test(
+  "Histórico 5 dias por pico: descarta condensação NWP sem código WMO de chuva (6x 0,25 mm em céu nublado) e registra chuva real",
+  async () => {
+    const servidor = http.createServer((req, res) => {
+      const u = new URL(req.url ?? "/", "http://127.0.0.1");
+      if (u.pathname === "/v1/forecast") {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(
+          JSON.stringify([
+            {
+              current: { time: "2026-11-30T18:00" },
+              hourly: {
+                time: [
+                  "2026-11-29T12:00",
+                  "2026-11-29T13:00",
+                  "2026-11-29T14:00",
+                  "2026-11-29T15:00",
+                  "2026-11-29T16:00",
+                  "2026-11-29T17:00",
+                ],
+                // 6 horas de 0,25 mm/h = 1,5 mm de viés de condensação NWP em tarde nublada (weather_code = 3)
+                precipitation: [0.25, 0.25, 0.25, 0.25, 0.25, 0.25],
+                weather_code: [3, 3, 3, 3, 3, 3],
+              },
+            },
+            {
+              current: { time: "2026-11-30T18:00" },
+              hourly: {
+                time: [
+                  "2026-11-29T15:00",
+                  "2026-11-29T16:00",
+                ],
+                precipitation: [2.4, 1.8],
+                weather_code: [61, 80],
+              },
+            },
+          ]),
+        );
+        return;
+      }
+      res.writeHead(404).end();
+    });
+
+    await new Promise<void>((resolve) => servidor.listen(0, "127.0.0.1", resolve));
+    const porta = (servidor.address() as { port: number }).port;
+
+    try {
+      const chuvaPorPico = await coletarHistoricoChuvaPicosOpenMeteo(
+        [
+          { id: "ferros_seco_nublado", latitude: -19.23, longitude: -43.02 },
+          { id: "cipo_chuva_real", latitude: -19.34, longitude: -43.62 },
+        ],
+        `http://127.0.0.1:${porta}/v1/forecast`,
+      );
+      assert.equal(
+        chuvaPorPico["ferros_seco_nublado"],
+        undefined,
+        "Não deve marcar pico como molhado por 6x 0,25 mm de condensação NWP em céu nublado (WMO 3)",
+      );
+      assert.equal(chuvaPorPico["cipo_chuva_real"]?.length, 1);
+      assert.equal(chuvaPorPico["cipo_chuva_real"]?.[0].mm, 4.2);
     } finally {
       servidor.close();
     }

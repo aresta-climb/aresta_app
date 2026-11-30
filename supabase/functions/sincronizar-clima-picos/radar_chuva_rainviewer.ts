@@ -59,8 +59,8 @@ export async function carregarMetadadosRadarRainViewer(
 }
 
 /**
- * Baixa e decodifica em paralelo os tiles de refletividade `z=6` (`~2,2 km/px`) e a máscara
- * leve `z=5` de cobertura física das estações de radar (`DECEA/REDEMET` + `CEMADEN`).
+ * Baixa e decodifica com concorrência controlada os tiles de refletividade `z=7` (`~1,1 km/px`)
+ * e a máscara leve `z=5` de cobertura física das estações de radar (`DECEA/REDEMET` + `CEMADEN`).
  */
 export async function carregarMosaicoRadarRegiao(
   meta: MetadadosRadarAoVivo,
@@ -103,12 +103,12 @@ export async function carregarMosaicoRadarRegiao(
     }
   }
 
-  await Promise.all([
-    ...chavesRadarPendentes.map(async ({ chave, tx, ty }) => {
+  const tarefasDownload: Array<() => Promise<void>> = [
+    ...chavesRadarPendentes.map(({ chave, tx, ty }) => async () => {
       try {
         const url = `${meta.host}${meta.caminhoQuadroAtual}/256/${z}/${tx}/${ty}/2/1_0.png`;
         const resp = await fetch(url, {
-          headers: { "User-Agent": "ArestaSupabaseClimaSync/2.2" },
+          headers: { "User-Agent": "ArestaSupabaseClimaSync/2.3" },
         });
         if (!resp.ok) return;
         const bytes = new Uint8Array(await resp.arrayBuffer());
@@ -118,11 +118,11 @@ export async function carregarMosaicoRadarRegiao(
         // Falha pontual em um tile isolado não interrompe o mosaico regional
       }
     }),
-    ...chavesCovPendentes.map(async ({ chave, tx, ty }) => {
+    ...chavesCovPendentes.map(({ chave, tx, ty }) => async () => {
       try {
         const url = `${meta.host}/v2/coverage/0/256/${zCov}/${tx}/${ty}/0/0_0.png`;
         const resp = await fetch(url, {
-          headers: { "User-Agent": "ArestaSupabaseClimaSync/2.2" },
+          headers: { "User-Agent": "ArestaSupabaseClimaSync/2.3" },
         });
         if (!resp.ok) return;
         const bytes = new Uint8Array(await resp.arrayBuffer());
@@ -132,7 +132,17 @@ export async function carregarMosaicoRadarRegiao(
         // Sem máscara de cobertura, trata conservadoramente como zona sem confirmação
       }
     }),
-  ]);
+  ];
+
+  let idxTarefa = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(12, tarefasDownload.length) }, async () => {
+      while (idxTarefa < tarefasDownload.length) {
+        const executar = tarefasDownload[idxTarefa++];
+        await executar();
+      }
+    }),
+  );
 
   if (cacheCompartilhado.size === 0) return null;
   return {

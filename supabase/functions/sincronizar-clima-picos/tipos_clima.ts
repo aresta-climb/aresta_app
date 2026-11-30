@@ -17,7 +17,7 @@ export const URL_INPE_FOCOS_DIARIO_BR =
 export const DIMENSAO_GRADE_DEM = 13;
 export const RAIO_GRADE_DEM_GRAUS = 0.024;
 export const ZOOM_TERRARIUM = 12;
-export const ZOOM_RADAR_RAINVIEWER = 6;
+export const ZOOM_RADAR_RAINVIEWER = 7;
 export const ZOOM_MASCARA_COBERTURA_RADAR = 5;
 
 export const LIMIAR_FRENTE_AO_VIVO_MM_H = 0.60;

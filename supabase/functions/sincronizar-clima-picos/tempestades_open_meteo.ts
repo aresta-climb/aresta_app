@@ -41,10 +41,12 @@ export interface OpcoesColetaTempestades {
 
 /**
  * Consulta o histórico horário observado dos últimos 5 dias até o instante civil local atual
- * (`timezone=auto`) de cada pico, evitando virada prematura de data em UTC e descartando horas futuras.
+ * (`timezone=auto`) de cada pico, descartando horas futuras e filtrando condensação de modelo NWP
+ * em céu nublado sem código WMO de precipitação real (`weather_code < 51`).
  */
 export async function coletarHistoricoChuvaPicosOpenMeteo(
   picos: PicoCoordenada[],
+  urlOpenMeteo: string = URL_OPEN_METEO_FORECAST,
 ): Promise<Record<string, EventoChuvaJson[]>> {
   const tamanhoLote = 40;
   const chuvaPorPico: Record<string, EventoChuvaJson[]> = {};
@@ -53,10 +55,10 @@ export async function coletarHistoricoChuvaPicosOpenMeteo(
     const lote = picos.slice(ini, ini + tamanhoLote);
     const lats = lote.map((p) => p.latitude.toFixed(5)).join(",");
     const lons = lote.map((p) => p.longitude.toFixed(5)).join(",");
-    const url = `${URL_OPEN_METEO_FORECAST}?latitude=${lats}&longitude=${lons}&hourly=precipitation&current=precipitation&past_days=5&forecast_days=1&timezone=auto`;
+    const url = `${urlOpenMeteo}?latitude=${lats}&longitude=${lons}&hourly=precipitation,weather_code&current=precipitation&past_days=5&forecast_days=1&timezone=auto`;
 
     const resp = await fetch(url, {
-      headers: { "User-Agent": "ArestaSupabaseClimaSync/2.2" },
+      headers: { "User-Agent": "ArestaSupabaseClimaSync/2.3" },
     });
     if (!resp.ok) {
       throw new Error(`Open-Meteo (histórico) retornou HTTP ${resp.status}`);
@@ -75,6 +77,8 @@ export async function coletarHistoricoChuvaPicosOpenMeteo(
       const horas: string[] = entrada?.hourly?.time ?? [];
       const precipitacoes: Array<number | null> =
         entrada?.hourly?.precipitation ?? [];
+      const codigosWmo: Array<number | null> =
+        entrada?.hourly?.weather_code ?? [];
 
       const acumuladoPorDiaLocal = new Map<string, number>();
       for (let h = 0; h < horas.length; h++) {
@@ -84,7 +88,14 @@ export async function coletarHistoricoChuvaPicosOpenMeteo(
           continue;
         }
         const mm = Number(precipitacoes[h] ?? 0);
-        if (!Number.isFinite(mm) || mm <= 0) continue;
+        if (!Number.isFinite(mm) || mm < 0.20) continue;
+        const wmoBruto = codigosWmo[h];
+        if (wmoBruto !== undefined && wmoBruto !== null) {
+          const codigoWmo = Number(wmoBruto);
+          if (Number.isFinite(codigoWmo) && codigoWmo < 51 && mm < 0.80) {
+            continue;
+          }
+        }
         const diaLocal = carimboHora.slice(0, 10);
         acumuladoPorDiaLocal.set(
           diaLocal,
@@ -94,7 +105,7 @@ export async function coletarHistoricoChuvaPicosOpenMeteo(
 
       const eventosValidos: EventoChuvaJson[] = [];
       for (const [dataLocal, somaMm] of acumuladoPorDiaLocal.entries()) {
-        if (somaMm >= 1.0) {
+        if (somaMm >= 1.5) {
           eventosValidos.push({
             data: dataLocal,
             mm: Math.round(somaMm * 10) / 10,
@@ -240,9 +251,9 @@ export async function coletarTempestadesAoVivoContornosOpenMeteo(
       mosaicoRadarPromessa,
     ]);
 
-    // 2. Malha fina (~0,10° ≈ 11 km, até 96x96) sem dilatação externa de células secas
-    const rowsInt = Math.max(28, Math.min(96, Math.round(spanLat / 0.10) + 1));
-    const colsInt = Math.max(28, Math.min(96, Math.round(spanLon / 0.10) + 1));
+    // 2. Malha fina (~0,075° ≈ 8,3 km, até 136x136) sem dilatação externa de células secas
+    const rowsInt = Math.max(32, Math.min(136, Math.round(spanLat / 0.075) + 1));
+    const colsInt = Math.max(32, Math.min(136, Math.round(spanLon / 0.075) + 1));
     const passoLat = spanLat / (rowsInt - 1);
     const passoLon = spanLon / (colsInt - 1);
 
@@ -310,7 +321,10 @@ export async function coletarTempestadesAoVivoContornosOpenMeteo(
             campoFino[r][c - 1].mmHora +
             campoFino[r][c + 1].mmHora) *
           0.25;
-        matrizSuave[r][c] = centro * 0.75 + mediaCardinais * 0.25;
+        matrizSuave[r][c] = Math.max(
+          centro * 0.92,
+          centro * 0.75 + mediaCardinais * 0.25,
+        );
       }
     }
 
