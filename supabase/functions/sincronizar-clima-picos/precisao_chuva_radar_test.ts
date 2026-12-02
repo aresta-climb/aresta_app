@@ -5,7 +5,9 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import test from "node:test";
 import { calcularAreaAssinada, pontoEmPoligono } from "./geometria_contornos.ts";
+import { extrairFocosDeCsv } from "./incendios_satelite.ts";
 import {
+  associarPicosAsTempestadesAtivas,
   coletarHistoricoChuvaPicosOpenMeteo,
   coletarTempestadesAoVivoContornosOpenMeteo,
 } from "./tempestades_open_meteo.ts";
@@ -93,7 +95,8 @@ test(
   async () => {
     assert.equal(ZOOM_RADAR_RAINVIEWER, 7);
     const jfZ7 = lonLatParaPixelTile(-43.35, -21.76, 7);
-    const pngCoberto = await gerarPngRgba256(() => [0, 0, 0, 255]);
+    // No RainViewer /v2/coverage, alpha == 0 (transparente) = COBERTO por radar Doppler!
+    const pngCoberto = await gerarPngRgba256(() => [0, 0, 0, 0]);
     const pngRadarVazio = await gerarPngRgba256(() => [0, 0, 0, 0]);
     const pngRadarJuizDeFora = await gerarPngRgba256((x, y) => {
       const dist = Math.hypot(x - jfZ7.lx, y - jfZ7.ly);
@@ -199,9 +202,10 @@ test(
 );
 
 test(
-  "Zona cega sem cobertura de radar: rejeita garoa/nublado NWP e só aceita chuva convectiva confirmada por weather_code >= 51",
+  "Zona cega sem cobertura de radar (alpha == 255): rejeita garoa/nublado NWP e só aceita chuva convectiva confirmada por weather_code >= 51",
   async () => {
-    const pngSemCobertura = await gerarPngRgba256(() => [255, 255, 255, 0]);
+    // No RainViewer /v2/coverage, alpha == 255 (máscara escura) = ZONA CEGA / OCEANO sem radar!
+    const pngSemCobertura = await gerarPngRgba256(() => [0, 0, 0, 255]);
     const pngRadarVazio = await gerarPngRgba256(() => [0, 0, 0, 0]);
     let modoMeteo: "nublado_garoa_falsa" | "tempestade_real_zona_cega" =
       "nublado_garoa_falsa";
@@ -364,5 +368,61 @@ test(
     } finally {
       servidor.close();
     }
+  },
+);
+
+test(
+  "Fusão radar -> pico e deduplicação de incêndios GOES/VIIRS: grava chuva de radar local no pico e elimina inflação de FRP por varreduras repetidas",
+  () => {
+    const picos: PicoCoordenada[] = [
+      { id: "cipo_local", latitude: -19.32, longitude: -43.61 },
+    ];
+    const associado = associarPicosAsTempestadesAtivas(
+      picos,
+      {},
+      [
+        {
+          id: "tempestade_1",
+          lat: -19.32,
+          lon: -43.61,
+          intensidade_mm_h: 4.8,
+          vento_rumo_graus: 180,
+          vento_kmh: 20,
+          contorno_externo: [
+            [-43.75, -19.45],
+            [-43.45, -19.45],
+            [-43.45, -19.20],
+            [-43.75, -19.20],
+          ],
+        },
+      ],
+      "2026-12-01",
+    );
+    assert.equal(associado["cipo_local"]?.length, 1);
+    assert.equal(associado["cipo_local"]?.[0].bolha_id, "tempestade_1");
+    assert.ok((associado["cipo_local"]?.[0].mm ?? 0) >= 2.0);
+
+    const csvInpe = [
+      "lat,lon,frp,satelite,confidence,id_area_industrial,precipitacao,risco_fogo",
+      // Reflexo solar fraco isolado do GOES-19 (4km, < 8 MW) -> deve ser descartado
+      "-19.5000,-43.8000,4.2,GOES-19,80,0,0.0,0.8",
+      // 3 varreduras repetidas de 10 min do GOES-19 sobre o MESMO incêndio intenso -> não pode somar 3x 80 = 240 MW!
+      "-19.3100,-43.6000,78.0,GOES-19,90,0,0.0,0.9",
+      "-19.3108,-43.6005,84.0,GOES-19,90,0,0.0,0.9",
+      "-19.3102,-43.5998,81.0,GOES-19,90,0,0.0,0.9",
+      // Foco polar de alta resolução NASA VIIRS 375m (NPP-375) de 5.5 MW -> preservado!
+      "-19.4200,-43.7100,5.5,NPP-375,nominal,0,0.0,0.9",
+    ].join("\n");
+
+    const focos = extrairFocosDeCsv(
+      csvInpe,
+      "lat",
+      "lon",
+      "frp",
+      "INPE_NASA_VIIRS",
+    );
+    assert.equal(focos.length, 2, "Deve restar apenas 1 célula deduplicada GOES + 1 foco polar VIIRS");
+    const somaFrp = focos.reduce((acc, f) => acc + f.frpMw, 0);
+    assert.equal(somaFrp, 89.5);
   },
 );

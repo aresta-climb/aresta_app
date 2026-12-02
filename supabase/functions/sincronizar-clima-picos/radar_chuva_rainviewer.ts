@@ -155,7 +155,8 @@ export async function carregarMosaicoRadarRegiao(
 
 /**
  * Amostra a refletividade real (`mm/h`) sem dilatar bordas secas e informa se `(latCentro, lonCentro)`
- * está coberto por radar Doppler terrestre (`alfa >= 90` na máscara `v2/coverage`).
+ * está coberto por radar Doppler terrestre (`alfa < 90` transparente na máscara `v2/coverage`;
+ * `alfa >= 90` representa a máscara escura pintada sobre zonas cegas e oceanos sem radar).
  */
 export function amostrarRadarComCobertura(
   mosaico: MosaicoRadarRegiao,
@@ -217,7 +218,7 @@ function lerCoberturaRadar(
 
   const lx = Math.max(0, Math.min(255, Math.floor(pxGlobal - tx * 256)));
   const ly = Math.max(0, Math.min(255, Math.floor(pyGlobal - ty * 256)));
-  return tile[ly * 256 + lx] >= 90;
+  return tile[ly * 256 + lx] < 90;
 }
 
 function lerPixelRadarMmHora(

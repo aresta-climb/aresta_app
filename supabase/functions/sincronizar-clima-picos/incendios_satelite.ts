@@ -252,8 +252,9 @@ export async function coletarIncendiosFlorestaisContornos(
       rumoGraus: 270,
       velKmh: 14,
       precipMmH: 0,
+      codigoWmo: 0,
     };
-    if (cond.precipMmH >= 0.15) continue;
+    if (cond.precipMmH >= 0.60 && cond.codigoWmo >= 51) continue;
 
     const bolhaFogo: BolhaIncendioJson = {
       id: `incendio_${contadorFogo++}`,
@@ -349,10 +350,15 @@ async function buscarFocosInpeBdQueimadas(
       if (dentro) focos.push(f);
     }
   }
-  return focos;
+  return deduplicarFocosPorCelula650m(focos);
 }
 
-function extrairFocosDeCsv(
+/**
+ * Extrai focos termais válidos filtrando áreas industriais, baixa confiança e reflexo solar
+ * de baixa potência em satélites geoestacionários (`GOES`), deduplicando múltiplas varreduras
+ * de 10 minutos na mesma célula de `~650 m` (`0,006°`) pelo pico real de `FRP (MW)`.
+ */
+export function extrairFocosDeCsv(
   csv: string,
   colLat: string,
   colLon: string,
@@ -369,6 +375,10 @@ function extrairFocosDeCsv(
   const iIndustrial = cabecalho.indexOf("id_area_industrial");
   const iPrecip = cabecalho.indexOf("precipitacao");
   const iRisco = cabecalho.indexOf("risco_fogo");
+  const iSat =
+    cabecalho.indexOf("satelite") >= 0
+      ? cabecalho.indexOf("satelite")
+      : cabecalho.indexOf("satellite");
   if (iLat < 0 || iLon < 0) return [];
 
   const saida: FocoCalorSatelite[] = [];
@@ -408,43 +418,112 @@ function extrairFocosDeCsv(
     const frpMw = Number(textoFrp);
     if (!Number.isFinite(frpMw) || frpMw < 2.5) continue;
 
+    if (iSat >= 0 && iSat < cols.length) {
+      const sat = cols[iSat].trim().toUpperCase();
+      if (sat.length > 0) {
+        const ehPolar =
+          sat.includes("NPP") ||
+          sat.includes("NOAA") ||
+          sat.includes("VIIRS") ||
+          sat.includes("MODIS") ||
+          sat.includes("AQUA") ||
+          sat.includes("TERRA") ||
+          sat === "N" ||
+          sat === "N20" ||
+          sat === "N21";
+        if (!ehPolar && frpMw < 8.0) continue;
+      }
+    }
+
     saida.push({ lat, lon, frpMw, fonte });
   }
-  return saida;
+  return deduplicarFocosPorCelula650m(saida);
+}
+
+function deduplicarFocosPorCelula650m(
+  focos: FocoCalorSatelite[],
+): FocoCalorSatelite[] {
+  const porCelula = new Map<string, FocoCalorSatelite>();
+  for (const f of focos) {
+    const chave = `${Math.round(f.lat / 0.006)}:${Math.round(f.lon / 0.006)}`;
+    const existente = porCelula.get(chave);
+    if (!existente || f.frpMw > existente.frpMw) {
+      porCelula.set(chave, f);
+    }
+  }
+  return Array.from(porCelula.values());
 }
 
 async function consultarCondicoesAtuaisCentroidesIncendioOpenMeteo(
   pontos: Array<{ lat: number; lon: number }>,
-): Promise<Array<{ rumoGraus: number; velKmh: number; precipMmH: number }>> {
+): Promise<
+  Array<{
+    rumoGraus: number;
+    velKmh: number;
+    precipMmH: number;
+    codigoWmo: number;
+  }>
+> {
   if (pontos.length === 0) return [];
-  const lats = pontos.map((p) => p.lat.toFixed(3)).join(",");
-  const lons = pontos.map((p) => p.lon.toFixed(3)).join(",");
-  const url = `${URL_OPEN_METEO_FORECAST}?latitude=${lats}&longitude=${lons}&current=wind_speed_10m,wind_direction_10m,precipitation,rain,showers&timezone=UTC`;
-  try {
-    const resp = await fetch(url, {
-      headers: { "User-Agent": "ArestaSupabaseClimaSync/2.0" },
-    });
-    if (!resp.ok) {
-      return pontos.map(() => ({ rumoGraus: 270, velKmh: 14, precipMmH: 0 }));
-    }
-    const json = await resp.json();
-    const lista = Array.isArray(json) ? json : [json];
-    return lista.map((item) => {
-      const cur = item?.current ?? {};
-      const velKmh = Math.max(4, Number(cur.wind_speed_10m ?? 14));
-      const dirDe = Number(cur.wind_direction_10m ?? 90);
-      const precipMmH = Math.max(
-        Number(cur.precipitation ?? 0),
-        Number(cur.rain ?? 0),
-        Number(cur.showers ?? 0),
+  const tamanhoLote = 60;
+  const resultado: Array<{
+    rumoGraus: number;
+    velKmh: number;
+    precipMmH: number;
+    codigoWmo: number;
+  }> = [];
+
+  for (let ini = 0; ini < pontos.length; ini += tamanhoLote) {
+    const lote = pontos.slice(ini, ini + tamanhoLote);
+    const lats = lote.map((p) => p.lat.toFixed(3)).join(",");
+    const lons = lote.map((p) => p.lon.toFixed(3)).join(",");
+    const url = `${URL_OPEN_METEO_FORECAST}?latitude=${lats}&longitude=${lons}&current=wind_speed_10m,wind_direction_10m,precipitation,rain,showers,weather_code&timezone=UTC`;
+    try {
+      const resp = await fetch(url, {
+        headers: { "User-Agent": "ArestaSupabaseClimaSync/2.4" },
+      });
+      if (!resp.ok) {
+        resultado.push(
+          ...lote.map(() => ({
+            rumoGraus: 270,
+            velKmh: 14,
+            precipMmH: 0,
+            codigoWmo: 0,
+          })),
+        );
+        continue;
+      }
+      const json = await resp.json();
+      const lista = Array.isArray(json) ? json : [json];
+      resultado.push(
+        ...lista.map((item) => {
+          const cur = item?.current ?? {};
+          const velKmh = Math.max(4, Number(cur.wind_speed_10m ?? 14));
+          const dirDe = Number(cur.wind_direction_10m ?? 90);
+          const codigoWmo = Number(cur.weather_code ?? 0);
+          const precipMmH = Math.max(
+            Number(cur.precipitation ?? 0),
+            Number(cur.rain ?? 0),
+            Number(cur.showers ?? 0),
+          );
+          return {
+            rumoGraus: (dirDe + 180) % 360,
+            velKmh,
+            precipMmH: Number.isFinite(precipMmH) ? precipMmH : 0,
+            codigoWmo: Number.isFinite(codigoWmo) ? codigoWmo : 0,
+          };
+        }),
       );
-      return {
-        rumoGraus: (dirDe + 180) % 360,
-        velKmh,
-        precipMmH: Number.isFinite(precipMmH) ? precipMmH : 0,
-      };
-    });
-  } catch (_) {
-    return pontos.map(() => ({ rumoGraus: 270, velKmh: 14, precipMmH: 0 }));
+    } catch (_) {
+      resultado.push(
+        ...lote.map(() => ({
+          rumoGraus: 270,
+          velKmh: 14,
+          precipMmH: 0,
+          codigoWmo: 0,
+        })),
+      );
+    }
   }
+  return resultado;
 }

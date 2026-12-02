@@ -145,10 +145,15 @@ Deno.serve(async (req: Request): Promise<Response> => {
       bolhasChuva,
     );
 
+    // Data civil local (America/Sao_Paulo), alinhada ao histórico horário `timezone=auto` dos picos
+    const dataLocalHoje = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Sao_Paulo",
+    }).format(new Date());
     const chuvaPorPico = associarPicosAsTempestadesAtivas(
       picos,
       chuvaPorPicoBruta,
       bolhasChuva,
+      dataLocalHoje,
     );
 
     await chamarRpcSupabase(

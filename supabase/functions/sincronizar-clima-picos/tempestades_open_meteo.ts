@@ -30,6 +30,7 @@ import {
 
 interface AmostraGradeClima {
   mmHora: number;
+  tempestadeSeveraMmHora: number;
   ventoWx: number;
   ventoWy: number;
 }
@@ -81,6 +82,7 @@ export async function coletarHistoricoChuvaPicosOpenMeteo(
         entrada?.hourly?.weather_code ?? [];
 
       const acumuladoPorDiaLocal = new Map<string, number>();
+      const picoHoraPorDiaLocal = new Map<string, number>();
       for (let h = 0; h < horas.length; h++) {
         const carimboHora = horas[h];
         if (!carimboHora || carimboHora.length < 10) continue;
@@ -88,11 +90,11 @@ export async function coletarHistoricoChuvaPicosOpenMeteo(
           continue;
         }
         const mm = Number(precipitacoes[h] ?? 0);
-        if (!Number.isFinite(mm) || mm < 0.20) continue;
+        if (!Number.isFinite(mm) || mm < 0.12) continue;
         const wmoBruto = codigosWmo[h];
         if (wmoBruto !== undefined && wmoBruto !== null) {
           const codigoWmo = Number(wmoBruto);
-          if (Number.isFinite(codigoWmo) && codigoWmo < 51 && mm < 0.80) {
+          if (Number.isFinite(codigoWmo) && codigoWmo < 51 && mm < 0.40) {
             continue;
           }
         }
@@ -101,11 +103,14 @@ export async function coletarHistoricoChuvaPicosOpenMeteo(
           diaLocal,
           (acumuladoPorDiaLocal.get(diaLocal) ?? 0) + mm,
         );
+        const picoAnt = picoHoraPorDiaLocal.get(diaLocal) ?? 0;
+        if (mm > picoAnt) picoHoraPorDiaLocal.set(diaLocal, mm);
       }
 
       const eventosValidos: EventoChuvaJson[] = [];
       for (const [dataLocal, somaMm] of acumuladoPorDiaLocal.entries()) {
-        if (somaMm >= 1.5) {
+        const picoHora = picoHoraPorDiaLocal.get(dataLocal) ?? 0;
+        if (somaMm >= 1.6 || (somaMm >= 1.0 && picoHora >= 0.55)) {
           eventosValidos.push({
             data: dataLocal,
             mm: Math.round(somaMm * 10) / 10,
@@ -178,6 +183,7 @@ export async function coletarTempestadesAoVivoContornosOpenMeteo(
       () =>
         Array.from({ length: colsMeteo }, () => ({
           mmHora: 0,
+          tempestadeSeveraMmHora: 0,
           ventoWx: 0,
           ventoWy: 0,
         })),
@@ -234,6 +240,8 @@ export async function coletarTempestadesAoVivoContornosOpenMeteo(
           // Filtra garoa convectiva parametrizada de modelo quando não há código WMO de chuva real (>= 51)
           const chuvaConfirmadaModelo =
             codigoWmo >= 51 && coberturaNuvens >= 65 && taxaBruta >= 0.65;
+          const tempestadeSevera =
+            codigoWmo >= 63 && coberturaNuvens >= 85 && taxaBruta >= 2.5;
           const taxaMmH = chuvaConfirmadaModelo ? taxaBruta : 0;
 
           const velKmh = Math.max(0, Number(cur.wind_speed_10m ?? 12));
@@ -243,6 +251,7 @@ export async function coletarTempestadesAoVivoContornosOpenMeteo(
           const pt = lote[k];
           gradeMeteo[pt.r][pt.c] = {
             mmHora: taxaMmH,
+            tempestadeSeveraMmHora: tempestadeSevera ? taxaBruta : 0,
             ventoWx: Math.sin(rumoParaRad) * velKmh,
             ventoWy: Math.cos(rumoParaRad) * velKmh,
           };
@@ -265,7 +274,12 @@ export async function coletarTempestadesAoVivoContornosOpenMeteo(
     for (let c = 0; c < C; c++) lonsGrade.push(regiao.minLon + (c - 1) * passoLon);
 
     const campoFino: AmostraGradeClima[][] = Array.from({ length: R }, () =>
-      Array.from({ length: C }, () => ({ mmHora: 0, ventoWx: 0, ventoWy: 0 })),
+      Array.from({ length: C }, () => ({
+        mmHora: 0,
+        tempestadeSeveraMmHora: 0,
+        ventoWx: 0,
+        ventoWy: 0,
+      })),
     );
 
     for (let r = 1; r <= rowsInt; r++) {
@@ -289,12 +303,18 @@ export async function coletarTempestadesAoVivoContornosOpenMeteo(
             passoLat * 0.5,
             passoLon * 0.5,
           );
-          // Radar-First: dentro da cobertura de radar Doppler, o radar é a verdade terrestre (0 = seco!)
+          // Radar-First: dentro da cobertura ativa (alfa < 90), o radar Doppler é soberano (0 = seco!),
+          // com válvula de segurança apenas para tempestade severa confirmada (WMO >= 63, >= 2,5 mm/h) caso radar esteja em manutenção/bloqueado por serra.
           const mmFinal = amostraRadar.cobertoPorRadar
-            ? amostraRadar.mmHora
+            ? amostraRadar.mmHora > 0
+              ? amostraRadar.mmHora
+              : interp.tempestadeSeveraMmHora >= 2.2
+                ? interp.tempestadeSeveraMmHora * 0.80
+                : 0
             : Math.max(amostraRadar.mmHora, interp.mmHora * 0.85);
           campoFino[r][c] = {
             mmHora: mmFinal,
+            tempestadeSeveraMmHora: interp.tempestadeSeveraMmHora,
             ventoWx: interp.ventoWx,
             ventoWy: interp.ventoWy,
           };
@@ -490,29 +510,52 @@ export async function coletarTempestadesAoVivoContornosOpenMeteo(
   }));
 }
 
-/** Vincula eventos recentes de precipitação ao ID da tempestade ao vivo que cobre a coordenada do pico. */
+/**
+ * Vincula eventos recentes de precipitação ao ID da tempestade ao vivo que cobre a coordenada do pico,
+ * registrando também pancadas convectivas locais detectadas pelo radar Doppler `z=7` mesmo quando
+ * a grade sinótica de `25 km` do Open-Meteo não tiver acusado chuva no ponto.
+ */
 export function associarPicosAsTempestadesAtivas(
   picos: PicoCoordenada[],
   chuvaPorPico: Record<string, EventoChuvaJson[]>,
   bolhas: BolhaChuvaJson[],
+  dataReferenciaIso: string,
 ): Record<string, EventoChuvaJson[]> {
   if (bolhas.length === 0) return chuvaPorPico;
-  const mapaPicos = new Map<string, PicoCoordenada>();
-  for (const p of picos) mapaPicos.set(p.id, p);
 
-  const resultado: Record<string, EventoChuvaJson[]> = {};
-  for (const [idPico, eventos] of Object.entries(chuvaPorPico)) {
-    const coord = mapaPicos.get(idPico);
-    let bolhaAssociada: string | undefined;
-    if (coord) {
-      const encontrada = bolhas.find((b) =>
-        pontoEmPoligono(coord.longitude, coord.latitude, b.contorno_externo),
-      );
-      bolhaAssociada = encontrada?.id;
+  const resultado: Record<string, EventoChuvaJson[]> = { ...chuvaPorPico };
+  for (const pico of picos) {
+    const encontrada = bolhas.find((b) =>
+      pontoEmPoligono(pico.longitude, pico.latitude, b.contorno_externo),
+    );
+    if (!encontrada) continue;
+
+    const existentes = resultado[pico.id] ? [...resultado[pico.id]] : [];
+    const mmRadarEstimado = arredondar(
+      Math.max(1.5, encontrada.intensidade_mm_h * 0.5),
+      1,
+    );
+    let atualizouHoje = false;
+    for (let i = 0; i < existentes.length; i++) {
+      if (existentes[i].data === dataReferenciaIso) {
+        existentes[i] = {
+          ...existentes[i],
+          mm: Math.max(existentes[i].mm, mmRadarEstimado),
+          bolha_id: encontrada.id,
+        };
+        atualizouHoje = true;
+      } else if (!existentes[i].bolha_id) {
+        existentes[i] = { ...existentes[i], bolha_id: encontrada.id };
+      }
     }
-    resultado[idPico] = bolhaAssociada
-      ? eventos.map((ev) => ({ ...ev, bolha_id: bolhaAssociada }))
-      : eventos;
+    if (!atualizouHoje) {
+      existentes.push({
+        data: dataReferenciaIso,
+        mm: mmRadarEstimado,
+        bolha_id: encontrada.id,
+      });
+    }
+    resultado[pico.id] = existentes;
   }
   return resultado;
 }
@@ -554,6 +597,12 @@ function interpolarGradeMeteo(
 
   return {
     mmHora: bilerp(a00.mmHora, a01.mmHora, a10.mmHora, a11.mmHora),
+    tempestadeSeveraMmHora: bilerp(
+      a00.tempestadeSeveraMmHora,
+      a01.tempestadeSeveraMmHora,
+      a10.tempestadeSeveraMmHora,
+      a11.tempestadeSeveraMmHora,
+    ),
     ventoWx: bilerp(a00.ventoWx, a01.ventoWx, a10.ventoWx, a11.ventoWx),
     ventoWy: bilerp(a00.ventoWy, a01.ventoWy, a10.ventoWy, a11.ventoWy),
   };
