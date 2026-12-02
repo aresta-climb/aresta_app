@@ -12,6 +12,7 @@ import '../../services/firebase/app_logger.dart';
 import '../../theme/cores_app.dart';
 import '../../idioma/tradutor_app.dart';
 import '../../widgets/idioma/botao_bolha_idioma.dart';
+import '../../widgets/home/secao_guia_rapido_home.dart';
 import '../../widgets/carrossel_picos_proximos.dart';
 import '../../widgets/busca_global.dart';
 import '../../services/http/sync_service.dart';
@@ -325,7 +326,7 @@ Widget buildHomeBody(
                     ? () => switchTabCallback(1)
                     : null,
               ),
-              _buildGuiaRapido(context),
+              const SecaoGuiaRapidoHome(),
               _buildConservacao(context),
               const SizedBox(height: 30),
             ],
@@ -436,212 +437,6 @@ Widget _buildSearchBar(BuildContext context, HomeViewModel viewModel) {
           ],
         ),
       ),
-    ),
-  );
-}
-
-/// Constrói o card explicativo do "Guia Rápido do Aresta" apresentando as principais
-/// ferramentas do aplicativo (Globo 3D/clima, exploração online/offline, croqui com alertas,
-/// caderneta/consenso/betas sem spoiler, atalho segurando voltar para o Início e compartilhamento).
-Widget _buildGuiaRapido(BuildContext context) {
-  return Padding(
-    padding: const EdgeInsets.fromLTRB(24, 40, 24, 24),
-    child: Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(
-          color: context.colors.graniteEdge.withValues(alpha: 0.8),
-        ),
-      ),
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: context.colors.rustIron.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Text(
-              context.tr(ChaveTexto.homeComoFunciona),
-              style: TextStyle(
-                color: context.colors.rustIron,
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 1.5,
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            context.tr(ChaveTexto.homeGuiaRapidoTitulo),
-            style: TextStyle(
-              color: context.colors.chalkWhite,
-              fontSize: 20,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 0.5,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            context.tr(ChaveTexto.homeGuiaRapidoSubtitulo),
-            style: TextStyle(
-              color: context.colors.ashGrey,
-              fontSize: 14,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 24),
-          _buildStepItem(
-            context,
-            num: '01',
-            icon: Icons.search,
-            title: context.tr(ChaveTexto.homePasso1Titulo),
-            desc: context.tr(ChaveTexto.homePasso1Desc),
-            iconColor: const Color(0xFFE25844),
-          ),
-          _buildStepItem(
-            context,
-            num: '02',
-            icon: Icons.download_outlined,
-            title: context.tr(ChaveTexto.homePasso2Titulo),
-            desc: context.tr(ChaveTexto.homePasso2Desc),
-            iconColor: const Color(0xFF6D9578),
-          ),
-          _buildStepItem(
-            context,
-            num: '03',
-            icon: Icons.menu_book_outlined,
-            title: context.tr(ChaveTexto.homePasso3Titulo),
-            desc: context.tr(ChaveTexto.homePasso3Desc),
-            iconColor: const Color(0xFFBCA646),
-          ),
-          _buildStepItem(
-            context,
-            num: '04',
-            icon: Icons.emoji_events_outlined,
-            title: context.tr(ChaveTexto.homePasso4Titulo),
-            desc: context.tr(ChaveTexto.homePasso4Desc),
-            iconColor: const Color(0xFFA855F7),
-          ),
-          _buildStepItem(
-            context,
-            num: '05',
-            icon: Icons.home_rounded,
-            title: context.tr(ChaveTexto.homePasso5Titulo),
-            desc: context.tr(ChaveTexto.homePasso5Desc),
-            iconColor: const Color(0xFFE27D60),
-          ),
-          _buildStepItem(
-            context,
-            num: '06',
-            icon: Icons.share_outlined,
-            title: context.tr(ChaveTexto.homePasso6Titulo),
-            desc: context.tr(ChaveTexto.homePasso6Desc),
-            iconColor: const Color(0xFF5B81A7),
-            isLast: true,
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-Widget _buildStepItem(
-  BuildContext context, {
-  required String num,
-  required IconData icon,
-  required String title,
-  required String desc,
-  required Color iconColor,
-  bool isLast = false,
-}) {
-  return Padding(
-    padding: EdgeInsets.only(bottom: isLast ? 0 : 16),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: iconColor.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: iconColor.withValues(alpha: 0.5),
-                  width: 1.2,
-                ),
-              ),
-              child: Icon(icon, color: iconColor, size: 22),
-            ),
-            Positioned(
-              top: -6,
-              right: -6,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 4,
-                  vertical: 1.5,
-                ),
-                decoration: BoxDecoration(
-                  color: context.colors.deepBasalt,
-                  borderRadius: BorderRadius.circular(5),
-                  border: Border.all(color: iconColor.withValues(alpha: 0.6)),
-                ),
-                child: Text(
-                  num,
-                  style: TextStyle(
-                    color: iconColor,
-                    fontSize: 9,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Container(
-            decoration: BoxDecoration(
-              color: context.colors.caveShadow,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: context.colors.graniteEdge.withValues(alpha: 0.8),
-              ),
-            ),
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    color: context.colors.chalkWhite,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  desc,
-                  style: TextStyle(
-                    color: context.colors.ashGrey,
-                    fontSize: 12.5,
-                    height: 1.4,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
     ),
   );
 }

@@ -996,5 +996,38 @@ void main() {
         expect(mockTelemetry.recordedEvents.length, equals(5));
       },
     );
+
+    test(
+      'compararPicosPorProximidade prioriza picos com duracaoMinutos e desempata por distância quando minutos empatam',
+      () {
+        final comTempoCurto = PicoProximo(
+          pico: {'id': 'a', 'nome': 'Alfa'},
+          distanciaKm: 25.0,
+          duracaoMinutos: 30,
+        );
+        final comTempoEmpatadoMaisPerto = PicoProximo(
+          pico: {'id': 'b', 'nome': 'Beta'},
+          distanciaKm: 18.0,
+          duracaoMinutos: 30,
+        );
+        final comTempoLongo = PicoProximo(
+          pico: {'id': 'c', 'nome': 'Gama'},
+          distanciaKm: 12.0,
+          duracaoMinutos: 55,
+        );
+        final semTempo = PicoProximo(
+          pico: {'id': 'd', 'nome': 'Delta'},
+          distanciaKm: 5.0,
+        );
+
+        expect(compararPicosPorProximidade(comTempoCurto, semTempo), lessThan(0));
+        expect(compararPicosPorProximidade(semTempo, comTempoCurto), greaterThan(0));
+        expect(compararPicosPorProximidade(comTempoCurto, comTempoLongo), lessThan(0));
+        expect(
+          compararPicosPorProximidade(comTempoEmpatadoMaisPerto, comTempoCurto),
+          lessThan(0),
+        );
+      },
+    );
   });
 }
