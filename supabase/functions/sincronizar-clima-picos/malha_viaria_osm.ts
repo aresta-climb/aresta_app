@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import { agruparRegioesSinoticas } from "./geometria_contornos.ts";
+import type { RegistroSaudeFontes } from "./saude_fontes.ts";
 import type { PicoCoordenada } from "./tipos_clima.ts";
 
 export interface RodoviaHierarquicaOsm {
@@ -10,9 +12,16 @@ export interface RodoviaHierarquicaOsm {
   poligono: [number, number][];
 }
 
-const ENDPOINTS_OVERPASS = [
+export interface OpcoesMalhaViariaOsm {
+  endpointsOverpass?: string[];
+  saude?: RegistroSaudeFontes;
+  timeoutMsPorEspelho?: number;
+}
+
+const ENDPOINTS_OVERPASS_PADRAO = [
+  "https://overpass.private.coffee/api/interpreter",
+  "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
   "https://overpass-api.de/api/interpreter",
-  "https://lz4.overpass-api.de/api/interpreter",
 ];
 
 const REGEX_RODOVIA_FEDERAL_BR = /\bBR-\s*(\d{2,3})\b/i;
@@ -80,51 +89,96 @@ function simplificarRdp(
 
 async function consultarOverpass(
   query: string,
-): Promise<Record<string, unknown>[]> {
+  endpoints: string[],
+  timeoutMs: number,
+): Promise<{ elementos: Record<string, unknown>[]; espelho: string }> {
   const corpo = new URLSearchParams({ data: query }).toString();
-  for (const url of ENDPOINTS_OVERPASS) {
-    const resp = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        "User-Agent": "ArestaClimbSupabaseSync/2.2",
-      },
-      body: corpo,
-    });
-    if (resp.ok) {
+  const falhas: string[] = [];
+
+  for (const url of endpoints) {
+    let host = url;
+    try {
+      host = new URL(url).host;
+    } catch {
+      // mantém URL literal se inválida
+    }
+    try {
+      const resp = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Accept": "application/json",
+          "Content-Type": "application/x-www-form-urlencoded",
+          "User-Agent": "ArestaClimbSupabaseSync/2.6",
+        },
+        body: corpo,
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (!resp.ok) {
+        falhas.push(`${host}: HTTP ${resp.status}`);
+        continue;
+      }
       const json = await resp.json();
-      return Array.isArray(json?.elements) ? json.elements : [];
+      if (
+        typeof json?.remark === "string" &&
+        (!Array.isArray(json?.elements) || json.elements.length === 0)
+      ) {
+        falhas.push(`${host}: ${json.remark}`);
+        continue;
+      }
+      if (Array.isArray(json?.elements)) {
+        return { elementos: json.elements, espelho: host };
+      }
+      falhas.push(`${host}: resposta sem lista elements`);
+    } catch (erro) {
+      const msg = erro instanceof Error ? erro.message : String(erro);
+      falhas.push(`${host}: ${msg}`);
     }
   }
-  throw new Error("Falha ao consultar endpoints Overpass para rodovias BR.");
+  throw new Error(
+    `Falha ao consultar espelhos Overpass para rodovias BR (${falhas.join("; ")}).`,
+  );
 }
 
-/** Extrai exclusivamente as rodovias federais principais (`BR-xxx`) na região de escalada. */
+/** Extrai exclusivamente as rodovias federais principais (`BR-xxx`) nas regiões sinóticas dos picos. */
 export async function coletarMalhaViariaHierarquicaOsm(
   picos: PicoCoordenada[],
+  opcoes: OpcoesMalhaViariaOsm = {},
 ): Promise<RodoviaHierarquicaOsm[]> {
-  let minLat = -20.5,
-    maxLat = -14.85,
-    minLon = -44.6,
-    maxLon = -43.2;
-  for (const p of picos) {
-    minLat = Math.min(minLat, p.latitude - 0.6);
-    maxLat = Math.max(maxLat, p.latitude + 0.6);
-    minLon = Math.min(minLon, p.longitude - 0.6);
-    maxLon = Math.max(maxLon, p.longitude + 0.6);
-  }
+  const regioes = agruparRegioesSinoticas(picos);
+  const clausulasPorRegiao = regioes
+    .map((r) => {
+      const caixa = `${r.minLat.toFixed(2)},${r.minLon.toFixed(2)},${r.maxLat.toFixed(2)},${r.maxLon.toFixed(2)}`;
+      // Chaves exatas ("highway"="motorway"/"trunk") usam o índice B-tree do Overpass em segundos
+      return [
+        `way["highway"="motorway"]["ref"~"BR-"](${caixa});`,
+        `way["highway"="trunk"]["ref"~"BR-"](${caixa});`,
+        `way["highway"="motorway"]["nat_ref"~"BR-"](${caixa});`,
+        `way["highway"="trunk"]["nat_ref"~"BR-"](${caixa});`,
+      ].join("\n      ");
+    })
+    .join("\n      ");
 
-  const caixa = `${minLat.toFixed(3)},${minLon.toFixed(3)},${maxLat.toFixed(3)},${maxLon.toFixed(3)}`;
   const query = `
-    [out:json][timeout:60];
+    [out:json][timeout:30];
     (
-      way["highway"~"^(motorway|trunk|primary)$"]["ref"~"BR-"](${caixa});
-      way["highway"~"^(motorway|trunk|primary)$"]["nat_ref"~"BR-"](${caixa});
+      ${clausulasPorRegiao}
     );
     out geom;
   `;
 
-  const elementos = await consultarOverpass(query);
+  const endpoints = opcoes.endpointsOverpass ?? ENDPOINTS_OVERPASS_PADRAO;
+  const timeoutMs = opcoes.timeoutMsPorEspelho ?? 25_000;
+
+  let elementos: Record<string, unknown>[];
+  let espelho: string;
+  try {
+    const consulta = await consultarOverpass(query, endpoints, timeoutMs);
+    elementos = consulta.elementos;
+    espelho = consulta.espelho;
+  } catch (erro) {
+    opcoes.saude?.registrarFalha("overpass_osm", erro);
+    throw erro;
+  }
   const saida: RodoviaHierarquicaOsm[] = [];
 
   for (const el of elementos) {
@@ -157,5 +211,9 @@ export async function coletarMalhaViariaHierarquicaOsm(
       });
     }
   }
+  opcoes.saude?.registrarSucesso(
+    "overpass_osm",
+    `${saida.length} rodovias via ${espelho}`,
+  );
   return saida;
 }

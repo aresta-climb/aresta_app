@@ -26,6 +26,18 @@ import {
 } from "./tipos_clima.ts";
 import type { RegistroSaudeFontes } from "./saude_fontes.ts";
 
+export const SENSORES_NASA_FIRMS_VIIRS = [
+  "VIIRS_SNPP_NRT",
+  "VIIRS_NOAA20_NRT",
+  "VIIRS_NOAA21_NRT",
+] as const;
+
+export interface OpcoesColetaIncendios {
+  urlBaseNasaFirms?: string;
+  urlBaseInpe?: string;
+  urlOpenMeteoForecast?: string;
+}
+
 interface FocoCalorSatelite {
   lat: number;
   lon: number;
@@ -34,15 +46,16 @@ interface FocoCalorSatelite {
 }
 
 /**
- * Coleta focos termais orbitais (`NASA FIRMS VIIRS 375m` -> `INPE BDQueimadas`),
+ * Coleta focos termais orbitais (`NASA FIRMS VIIRS 375m` em 3 satélites -> `INPE BDQueimadas`),
  * filtra anomalias industriais e zonas chuvosas, agrupa clusters genuínos de incêndio
- * e extrai perímetros suavizados orientados pelo vento de `10m`.
+ * e extrai perímetros suavizados orientados pelo vento de `10m` (ou sem direção se o vento falhar).
  */
 export async function coletarIncendiosFlorestaisContornos(
   picos: PicoCoordenada[],
   chaveNasaFirms: string,
   bolhasChuvaAtivas: BolhaChuvaJson[],
   saude?: RegistroSaudeFontes,
+  opcoes: OpcoesColetaIncendios = {},
 ): Promise<BolhaIncendioJson[]> {
   const regioes = agruparRegioesSinoticas(picos);
   let focosBrutos: FocoCalorSatelite[] = [];
@@ -51,8 +64,12 @@ export async function coletarIncendiosFlorestaisContornos(
 
   if (chaveNasaFirms.length > 0) {
     try {
-      focosBrutos = await buscarFocosNasaFirmsViirs(regioes, chaveNasaFirms);
-      saude?.registrarSucesso("nasa_firms", `${focosBrutos.length} focos VIIRS`);
+      focosBrutos = await buscarFocosNasaFirmsViirs(
+        regioes,
+        chaveNasaFirms,
+        opcoes.urlBaseNasaFirms ?? URL_NASA_FIRMS_AREA_CSV,
+        saude,
+      );
       usarInpe = false;
     } catch (erroNasa) {
       saude?.registrarFalha("nasa_firms", erroNasa);
@@ -66,7 +83,11 @@ export async function coletarIncendiosFlorestaisContornos(
 
   if (usarInpe) {
     fontePrimaria = "INPE_BDQUEIMADAS_NASA_VIIRS_MODIS";
-    focosBrutos = await buscarFocosInpeBdQueimadas(regioes, saude);
+    focosBrutos = await buscarFocosInpeBdQueimadas(
+      regioes,
+      saude,
+      opcoes.urlBaseInpe ?? URL_INPE_FOCOS_DIARIO_BR,
+    );
   }
 
   const focos = focosBrutos.filter(
@@ -250,6 +271,7 @@ export async function coletarIncendiosFlorestaisContornos(
     await consultarCondicoesAtuaisCentroidesIncendioOpenMeteo(
       candidatos.map((c) => ({ lat: c.latCentro, lon: c.lonCentro })),
       saude,
+      opcoes.urlOpenMeteoForecast ?? URL_OPEN_METEO_FORECAST,
     );
 
   const todasBolhasFogo: BolhaIncendioJson[] = [];
@@ -257,21 +279,22 @@ export async function coletarIncendiosFlorestaisContornos(
   for (let idx = 0; idx < candidatos.length; idx++) {
     const cand = candidatos[idx];
     const cond = condicoesAtuais[idx] ?? {
-      rumoGraus: 270,
-      velKmh: 14,
+      rumoGraus: 0,
+      velKmh: 0,
       precipMmH: 0,
       codigoWmo: 0,
     };
     if (cond.precipMmH >= 0.60 && cond.codigoWmo >= 51) continue;
 
+    const possuiVentoConhecido = cond.velKmh > 0;
     const bolhaFogo: BolhaIncendioJson = {
       id: `incendio_${contadorFogo++}`,
       lat: cand.latCentro,
       lon: cand.lonCentro,
       potencia_frp_mw: cand.potenciaTotalMw,
       total_focos: cand.totalFocosInternos,
-      vento_rumo_graus: arredondar(cond.rumoGraus, 1),
-      vento_kmh: arredondar(Math.max(5, cond.velKmh), 1),
+      vento_rumo_graus: possuiVentoConhecido ? arredondar(cond.rumoGraus, 1) : 0,
+      vento_kmh: possuiVentoConhecido ? arredondar(cond.velKmh, 1) : 0,
       fonte_satelite: fontePrimaria,
       contorno_externo: cand.contornoSuave,
     };
@@ -303,28 +326,70 @@ function pontoSobChuvaAtiva(
 async function buscarFocosNasaFirmsViirs(
   regioes: RegiaoSinotica[],
   chaveNasaFirms: string,
+  urlBaseNasaFirms: string,
+  saude?: RegistroSaudeFontes,
 ): Promise<FocoCalorSatelite[]> {
   const focos: FocoCalorSatelite[] = [];
+  const falhas: string[] = [];
+  let consultasTotais = 0;
+
   for (const reg of regioes) {
     const bbox = `${reg.minLon.toFixed(2)},${reg.minLat.toFixed(2)},${reg.maxLon.toFixed(2)},${reg.maxLat.toFixed(2)}`;
-    const url = `${URL_NASA_FIRMS_AREA_CSV}/${encodeURIComponent(chaveNasaFirms)}/VIIRS_SNPP_NRT/${bbox}/1`;
-    const resp = await fetch(url, {
-      headers: { "User-Agent": "ArestaSupabaseClimaSync/2.0" },
-    });
-    if (!resp.ok) {
-      throw new Error(`NASA FIRMS HTTP ${resp.status}`);
+    const resultados = await Promise.allSettled(
+      SENSORES_NASA_FIRMS_VIIRS.map(async (sensor) => {
+        const url = `${urlBaseNasaFirms}/${encodeURIComponent(chaveNasaFirms)}/${sensor}/${bbox}/1`;
+        const resp = await fetch(url, {
+          headers: { "User-Agent": "ArestaSupabaseClimaSync/2.5" },
+        });
+        if (!resp.ok) {
+          throw new Error(`${sensor} HTTP ${resp.status}`);
+        }
+        const csv = await resp.text();
+        return extrairFocosDeCsv(
+          csv,
+          "latitude",
+          "longitude",
+          "frp",
+          `NASA_FIRMS_${sensor}`,
+        );
+      }),
+    );
+    consultasTotais += SENSORES_NASA_FIRMS_VIIRS.length;
+    for (let i = 0; i < resultados.length; i++) {
+      const res = resultados[i];
+      if (res.status === "fulfilled") {
+        focos.push(...res.value);
+      } else {
+        const msg =
+          res.reason instanceof Error ? res.reason.message : String(res.reason);
+        falhas.push(msg);
+      }
     }
-    const csv = await resp.text();
-    focos.push(
-      ...extrairFocosDeCsv(csv, "latitude", "longitude", "frp", "NASA_FIRMS"),
+  }
+
+  if (consultasTotais > 0 && falhas.length === consultasTotais) {
+    throw new Error(`NASA FIRMS indisponível (${falhas.join("; ")})`);
+  }
+
+  const deduplicados = deduplicarFocosPorCelula650m(focos);
+  if (falhas.length > 0) {
+    saude?.registrarParcial(
+      "nasa_firms",
+      `${deduplicados.length} focos VIIRS (${falhas.join("; ")})`,
+    );
+  } else {
+    saude?.registrarSucesso(
+      "nasa_firms",
+      `${deduplicados.length} focos VIIRS (SNPP+NOAA20+NOAA21)`,
     );
   }
-  return focos;
+  return deduplicados;
 }
 
 async function buscarFocosInpeBdQueimadas(
   regioes: RegiaoSinotica[],
   saude?: RegistroSaudeFontes,
+  urlBaseInpe = URL_INPE_FOCOS_DIARIO_BR,
 ): Promise<FocoCalorSatelite[]> {
   const agora = new Date();
   const datasUtc = [agora];
@@ -337,7 +402,7 @@ async function buscarFocosInpeBdQueimadas(
   const focos: FocoCalorSatelite[] = [];
   const falhas: string[] = [];
   for (const d of datasUtc) {
-    const url = `${URL_INPE_FOCOS_DIARIO_BR}/focos_diario_br_${formatarDia(d)}.csv`;
+    const url = `${urlBaseInpe}/focos_diario_br_${formatarDia(d)}.csv`;
     let resp: Response;
     try {
       resp = await fetch(url, {
@@ -486,6 +551,7 @@ function deduplicarFocosPorCelula650m(
 async function consultarCondicoesAtuaisCentroidesIncendioOpenMeteo(
   pontos: Array<{ lat: number; lon: number }>,
   saude?: RegistroSaudeFontes,
+  urlOpenMeteoForecast = URL_OPEN_METEO_FORECAST,
 ): Promise<
   Array<{
     rumoGraus: number;
@@ -507,21 +573,21 @@ async function consultarCondicoesAtuaisCentroidesIncendioOpenMeteo(
     const lote = pontos.slice(ini, ini + tamanhoLote);
     const lats = lote.map((p) => p.lat.toFixed(3)).join(",");
     const lons = lote.map((p) => p.lon.toFixed(3)).join(",");
-    const url = `${URL_OPEN_METEO_FORECAST}?latitude=${lats}&longitude=${lons}&current=wind_speed_10m,wind_direction_10m,precipitation,rain,showers,weather_code&timezone=UTC`;
+    const url = `${urlOpenMeteoForecast}?latitude=${lats}&longitude=${lons}&current=wind_speed_10m,wind_direction_10m,precipitation,rain,showers,weather_code&timezone=UTC`;
     try {
       const resp = await fetch(url, {
-        headers: { "User-Agent": "ArestaSupabaseClimaSync/2.4" },
+        headers: { "User-Agent": "ArestaSupabaseClimaSync/2.5" },
       });
       if (!resp.ok) {
-        // Vento padrão só orienta a pluma visual; a falha fica registrada para o app sinalizar
+        // Sem vento medido, NÃO inventa direção 270°: registra velKmh = 0 (direção desconhecida)
         saude?.registrarParcial(
           "open_meteo_vento_incendio",
-          `HTTP ${resp.status}; vento padrão aplicado a ${lote.length} focos`,
+          `HTTP ${resp.status}; direção do vento desconhecida em ${lote.length} focos`,
         );
         resultado.push(
           ...lote.map(() => ({
-            rumoGraus: 270,
-            velKmh: 14,
+            rumoGraus: 0,
+            velKmh: 0,
             precipMmH: 0,
             codigoWmo: 0,
           })),
@@ -533,8 +599,18 @@ async function consultarCondicoesAtuaisCentroidesIncendioOpenMeteo(
       resultado.push(
         ...lista.map((item) => {
           const cur = item?.current ?? {};
-          const velKmh = Math.max(4, Number(cur.wind_speed_10m ?? 14));
-          const dirDe = Number(cur.wind_direction_10m ?? 90);
+          const velBruta =
+            cur.wind_speed_10m == null ? NaN : Number(cur.wind_speed_10m);
+          const dirBruta =
+            cur.wind_direction_10m == null
+              ? NaN
+              : Number(cur.wind_direction_10m);
+          const ventoValido =
+            Number.isFinite(velBruta) &&
+            velBruta > 0 &&
+            Number.isFinite(dirBruta);
+          const velKmh = ventoValido ? velBruta : 0;
+          const rumoGraus = ventoValido ? (dirBruta + 180) % 360 : 0;
           const codigoWmo = Number(cur.weather_code ?? 0);
           const precipMmH = Math.max(
             Number(cur.precipitation ?? 0),
@@ -542,7 +618,7 @@ async function consultarCondicoesAtuaisCentroidesIncendioOpenMeteo(
             Number(cur.showers ?? 0),
           );
           return {
-            rumoGraus: (dirDe + 180) % 360,
+            rumoGraus,
             velKmh,
             precipMmH: Number.isFinite(precipMmH) ? precipMmH : 0,
             codigoWmo: Number.isFinite(codigoWmo) ? codigoWmo : 0,
@@ -552,12 +628,12 @@ async function consultarCondicoesAtuaisCentroidesIncendioOpenMeteo(
     } catch (erro) {
       saude?.registrarParcial(
         "open_meteo_vento_incendio",
-        `${erro}; vento padrão aplicado a ${lote.length} focos`,
+        `${erro}; direção do vento desconhecida em ${lote.length} focos`,
       );
       resultado.push(
         ...lote.map(() => ({
-          rumoGraus: 270,
-          velKmh: 14,
+          rumoGraus: 0,
+          velKmh: 0,
           precipMmH: 0,
           codigoWmo: 0,
         })),

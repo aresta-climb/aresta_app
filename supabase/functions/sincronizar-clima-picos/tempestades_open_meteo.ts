@@ -239,7 +239,7 @@ export async function coletarTempestadesAoVivoContornosOpenMeteo(
           const precip = Number(cur.precipitation ?? 0);
           const chuva = Number(cur.rain ?? 0) + Number(cur.showers ?? 0);
           const codigoWmo = Number(cur.weather_code ?? 0);
-          const coberturaNuvens = Number(cur.cloud_cover ?? 100);
+          const coberturaNuvens = Number(cur.cloud_cover ?? 0);
           const taxaBruta = Math.max(
             0,
             Number.isFinite(precip) ? precip : 0,

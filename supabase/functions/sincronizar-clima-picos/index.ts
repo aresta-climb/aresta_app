@@ -129,13 +129,19 @@ Deno.serve(async (req: Request): Promise<Response> => {
         supabaseUrl,
         chaveServiceRole,
       );
+      saude.registrarSucesso(
+        "leitura_malha_viaria_supabase",
+        hashViarioAtual ?? "slot vazio",
+      );
     } catch (erroLeitura) {
       leituraMalhaOk = false;
       saude.registrarFalha("leitura_malha_viaria_supabase", erroLeitura);
     }
     if (leituraMalhaOk && hashViarioAtual !== hashViarioAlvo) {
       try {
-        const rodoviasOsm = await coletarMalhaViariaHierarquicaOsm(picos);
+        const rodoviasOsm = await coletarMalhaViariaHierarquicaOsm(picos, {
+          saude,
+        });
         if (rodoviasOsm.length > 0) {
           await chamarRpcSupabase(
             supabaseUrl,
@@ -155,6 +161,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
           `[sincronizar-clima-picos] Malha viária mantida no slot anterior: ${erroOsm}`,
         );
       }
+    } else if (leituraMalhaOk) {
+      saude.registrarSucesso(
+        "overpass_osm",
+        `malha já atualizada (${hashViarioAtual})`,
+      );
     }
 
     // 2. Curva hídrica de 5 dias + tempestades ao vivo + incêndios florestais filtrados contra chuva ativa
