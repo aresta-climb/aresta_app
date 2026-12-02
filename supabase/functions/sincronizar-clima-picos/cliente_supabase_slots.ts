@@ -8,6 +8,7 @@ export async function lerAltimetriaExistenteSupabase(
   supabaseUrl: string,
   chaveServiceRole: string,
 ): Promise<Record<string, CotaAltimetricaDem>> {
+  const tabela = "snapshots_altimetria_picos";
   for (const slot of ["atual", "copia_seguranca"]) {
     const resp = await fetch(
       `${supabaseUrl}/rest/v1/snapshots_altimetria_picos?slot=eq.${slot}&select=altimetria_por_pico&limit=1`,
@@ -19,7 +20,13 @@ export async function lerAltimetriaExistenteSupabase(
         },
       },
     );
-    if (!resp.ok) continue;
+    if (!resp.ok) {
+      // Erro de leitura (ex.: 403 sem GRANT ao service_role) não pode virar "sem dados":
+      // isso fazia a altimetria ser reextraída e a malha viária refeita a cada execução.
+      throw new Error(
+        `Leitura de ${tabela} (${slot}) falhou: HTTP ${resp.status} ${await resp.text()}`,
+      );
+    }
     const linhas = await resp.json();
     if (
       Array.isArray(linhas) &&
@@ -41,6 +48,7 @@ export async function lerVersaoMalhaViariaSupabase(
   supabaseUrl: string,
   chaveServiceRole: string,
 ): Promise<string | null> {
+  const tabela = "snapshots_malha_viaria_picos";
   for (const slot of ["atual", "copia_seguranca"]) {
     const resp = await fetch(
       `${supabaseUrl}/rest/v1/snapshots_malha_viaria_picos?slot=eq.${slot}&select=versao_hash&limit=1`,
@@ -52,7 +60,13 @@ export async function lerVersaoMalhaViariaSupabase(
         },
       },
     );
-    if (!resp.ok) continue;
+    if (!resp.ok) {
+      // Erro de leitura (ex.: 403 sem GRANT ao service_role) não pode virar "sem dados":
+      // isso fazia a altimetria ser reextraída e a malha viária refeita a cada execução.
+      throw new Error(
+        `Leitura de ${tabela} (${slot}) falhou: HTTP ${resp.status} ${await resp.text()}`,
+      );
+    }
     const linhas = await resp.json();
     if (
       Array.isArray(linhas) &&

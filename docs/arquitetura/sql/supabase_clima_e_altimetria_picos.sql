@@ -93,6 +93,11 @@ REVOKE INSERT, UPDATE, DELETE ON public.snapshots_malha_viaria_picos FROM anon, 
 GRANT SELECT ON public.estado_clima_picos TO anon, authenticated;
 GRANT SELECT ON public.snapshots_altimetria_picos TO anon, authenticated;
 GRANT SELECT ON public.snapshots_malha_viaria_picos TO anon, authenticated;
+-- A Edge Function lê os snapshots existentes com service_role para decidir o que reextrair.
+-- Sem este GRANT a leitura retorna 403 e a altimetria/malha eram refeitas a cada execução.
+GRANT SELECT ON public.estado_clima_picos TO service_role;
+GRANT SELECT ON public.snapshots_altimetria_picos TO service_role;
+GRANT SELECT ON public.snapshots_malha_viaria_picos TO service_role;
 
 -- ============================================================================
 -- 3. FUNÇÕES TRANSACIONAIS DE ROTAÇÃO ATÔMICA (ATUAL -> COPIA_SEGURANCA)

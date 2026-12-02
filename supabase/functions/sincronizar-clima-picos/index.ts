@@ -72,19 +72,33 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const geradoEm = new Date().toISOString();
     const saude = new RegistroSaudeFontes();
 
-    // 1. Altimetria incremental (só baixa tiles SRTM 30m quando surgir pico novo no índice)
-    const altimetriaExistente = await lerAltimetriaExistenteSupabase(
-      supabaseUrl,
-      chaveServiceRole,
-    );
-    const picosSemAltimetria = picos.filter((p) => {
-      const atual = altimetriaExistente[p.id];
-      return (
-        !atual ||
-        !Array.isArray(atual.grade_dem_m) ||
-        atual.grade_dem_m.length === 0
+    // 1. Altimetria incremental (só baixa tiles SRTM 30m quando surgir pico novo no índice).
+    // Se a leitura do snapshot falhar, NÃO reextrai tudo: registra a falha e pula a etapa.
+    let altimetriaExistente: Record<string, CotaAltimetricaDem> = {};
+    let leituraAltimetriaOk = true;
+    try {
+      altimetriaExistente = await lerAltimetriaExistenteSupabase(
+        supabaseUrl,
+        chaveServiceRole,
       );
-    });
+      saude.registrarSucesso(
+        "leitura_altimetria_supabase",
+        `${Object.keys(altimetriaExistente).length} picos já gravados`,
+      );
+    } catch (erroLeitura) {
+      leituraAltimetriaOk = false;
+      saude.registrarFalha("leitura_altimetria_supabase", erroLeitura);
+    }
+    const picosSemAltimetria = leituraAltimetriaOk
+      ? picos.filter((p) => {
+          const atual = altimetriaExistente[p.id];
+          return (
+            !atual ||
+            !Array.isArray(atual.grade_dem_m) ||
+            atual.grade_dem_m.length === 0
+          );
+        })
+      : [];
 
     let altimetriaRotacionada = false;
     if (picosSemAltimetria.length > 0) {
@@ -108,11 +122,18 @@ Deno.serve(async (req: Request): Promise<Response> => {
     // 1b. Malha viária hierárquica OSM incremental (só regera quando o conjunto de picos muda)
     let malhaViariaRotacionada = false;
     const hashViarioAlvo = calcularHashCatalogoViario(picos);
-    const hashViarioAtual = await lerVersaoMalhaViariaSupabase(
-      supabaseUrl,
-      chaveServiceRole,
-    );
-    if (hashViarioAtual !== hashViarioAlvo) {
+    let hashViarioAtual: string | null = null;
+    let leituraMalhaOk = true;
+    try {
+      hashViarioAtual = await lerVersaoMalhaViariaSupabase(
+        supabaseUrl,
+        chaveServiceRole,
+      );
+    } catch (erroLeitura) {
+      leituraMalhaOk = false;
+      saude.registrarFalha("leitura_malha_viaria_supabase", erroLeitura);
+    }
+    if (leituraMalhaOk && hashViarioAtual !== hashViarioAlvo) {
       try {
         const rodoviasOsm = await coletarMalhaViariaHierarquicaOsm(picos);
         if (rodoviasOsm.length > 0) {
