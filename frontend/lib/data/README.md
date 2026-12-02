@@ -15,7 +15,7 @@ lib/data/
     ├── item_fila_interacao.dart     - Item da tabela `public.fila_interacoes` e funções de consolidação
     ├── metadados_feedback.dart          - Metadados de dispositivo, navegação e hashes para feedback
     ├── modelos_clima_pico.dart          - Eventos de chuva, cotas altimétricas DEM 30m, estado de umidade e snapshot consolidado
-    ├── modelos_estatisticas_clima.dart  - Estudo estatístico de ~85% (hindcast ERA5 vs GFS, matriz 2x2, Tabela Z padrão Φ(Z) e 6 fontes)
+    ├── modelos_estatisticas_clima.dart  - Catálogo das 6 fontes da camada de clima e fogo (sem índice de precisão até haver validação reprodutível)
     ├── modelos_fenomenos_clima.dart     - Isoietas de tempestades (4 níveis), rastros passados e perímetros orbitais de incêndios florestais (4 níveis)
     ├── modelos_rede_viaria_aresta.dart  - Polígonos geográficos, localidades IBGE, rodovias hierárquicas OSM (3 níveis), snapshot viário offline e modelo imutável da rede viária Aresta
     ├── modelos_relevo_topografico.dart  - Grade offline DEM com interpolação bicúbica Catmull-Rom (C¹), fusão com malhas locais 30m do Supabase e isolinhas diádicas aditivas do mundo (400/200/100/50m)

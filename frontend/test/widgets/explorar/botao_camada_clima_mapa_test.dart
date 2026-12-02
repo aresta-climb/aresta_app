@@ -45,7 +45,7 @@ void main() {
 
   group('BotaoCamadaClimaMapa e DialogoAvisoPrecisaoClima', () {
     testWidgets(
-      'inicia desligado, navega pela árvore de nós ao tocar em Ver estatísticas e exige confirmação (~85%) para ativar',
+      'inicia desligado, navega pela árvore de nós ao tocar em Ver estatísticas e exige confirmação (sem percentual não auditável) para ativar',
       (tester) async {
         var ativo = false;
         final treeController = TreeNavigationController(
@@ -82,12 +82,12 @@ void main() {
         expect(find.byIcon(Icons.thunderstorm_outlined), findsOneWidget);
         expect(ativo, isFalse);
 
-        // 1. Primeiro clique abre o aviso de ~85% com as 6 fontes específicas
+        // 1. Primeiro clique abre o aviso com as 6 fontes específicas e nenhum percentual não auditável
         await tester.tap(find.byKey(const Key('botao_camada_clima_mapa')));
         await tester.pumpAndSettle();
 
         expect(find.byKey(const Key('dialogo_aviso_precisao_clima')), findsOneWidget);
-        expect(find.text('~85%'), findsOneWidget);
+        expect(find.textContaining('%'), findsNothing);
         expect(find.textContaining('Open-Meteo'), findsOneWidget);
         expect(find.textContaining('RainViewer'), findsOneWidget);
         expect(find.textContaining('INPE BDQueimadas'), findsOneWidget);
@@ -97,7 +97,7 @@ void main() {
         expect(
           dicionarioIngles[ChaveTexto.explorarAvisoClimaCorpo],
           allOf(
-            contains('~85%'),
+            isNot(contains('%')),
             contains('Open-Meteo'),
             contains('RainViewer'),
             contains('INPE BDQueimadas'),

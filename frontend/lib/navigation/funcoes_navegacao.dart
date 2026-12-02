@@ -369,7 +369,7 @@ abstract final class AppNav {
     }
   }
 
-  /// Navega para a página dedicada à lógica matemática e Tabela Z do índice climático (~85%)
+  /// Navega para a página de fontes e estado da validação da camada de clima e fogo
   /// estritamente através da árvore de nós ([EstatisticasClimaNode]).
   static void toEstatisticasClima(BuildContext context) {
     final ctrl = _ctrl(context);

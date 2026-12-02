@@ -9,11 +9,13 @@ import '../navigation/funcoes_navegacao.dart';
 import '../theme/cores_app.dart';
 import '../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../widgets/clima/componentes_estatisticas_clima.dart';
-import '../widgets/clima/grafico_distribuicao_z_clima.dart';
 
 /// Página declarativa (Dumb UI) integrada à árvore de navegação (`EstatisticasClimaNode`)
-/// dedicada à demonstração matemática, verificação pela Tabela Normal Padrão (`Tabela Z`)
-/// e detalhamento das 6 fontes de dados que fundamentam o índice empírico de `~85%`.
+/// que apresenta as fontes da camada de clima e fogo e o estado da validação de precisão.
+///
+/// Não exibe percentual de acerto: o índice anterior não era reproduzível a partir do repositório.
+/// Um novo índice só será publicado quando gerado pelo pipeline de validação descrito em
+/// `docs/guia_mudanca_poligonos_clima_fogo_fonte_verdade.md`.
 class PaginaEstatisticasClima extends StatelessWidget {
   const PaginaEstatisticasClima({super.key});
 
@@ -22,11 +24,6 @@ class PaginaEstatisticasClima extends StatelessWidget {
     context.idiomaApp;
     final cores = context.colors;
     final recuoInferior = MediaQuery.paddingOf(context).bottom;
-    const matriz = EstudoEstatisticoClimaAresta.matrizChuvaRegional;
-    final ic95 = matriz.intervaloConfianca95Z();
-    final zContra50 = matriz.calcularEscoreZContraH0(0.50);
-    final zContra83 = matriz.calcularEscoreZContraH0(0.83);
-    final zHeidke = matriz.calcularEscoreZHeidkeGlobal();
 
     return Scaffold(
       key: const Key('pagina_estatisticas_clima'),
@@ -41,253 +38,59 @@ class PaginaEstatisticasClima extends StatelessWidget {
         child: ListView(
           padding: EdgeInsets.fromLTRB(16, 12, 16, 28 + recuoInferior),
           children: [
-            _construirCartaoHeroi85(context, cores, ic95),
-            const SizedBox(height: 16),
-            _construirSecaoCruzamento2024(context, cores, matriz),
-            const SizedBox(height: 16),
-            _construirSecaoHipoteseNula(
-              context,
-              cores,
-              matriz,
-              zContra50,
-              zHeidke,
-            ),
-            const SizedBox(height: 16),
-            _construirSecaoTabelaZ(
-              context,
-              cores,
-              matriz,
-              ic95,
-              zContra83,
-            ),
+            _construirCartaoValidacaoPendente(context, cores),
             const SizedBox(height: 16),
             _construirSecaoFontesEspecificas(context, cores),
             const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: cores.caveShadow,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: cores.graniteEdge),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Icons.info_outline_rounded, size: 18, color: cores.rustIron),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      context.tr(ChaveTexto.estatClimaAvisoFinal),
-                      style: TextStyle(color: cores.ashGrey, fontSize: 12.5, height: 1.45),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            _construirAvisoFinal(context, cores),
           ],
         ),
       ),
     );
   }
 
-  Widget _construirCartaoHeroi85(
-    BuildContext context,
-    AppColors cores,
-    ({double inferior, double superior}) ic95,
-  ) {
-    final infPct = (ic95.inferior * 100.0).toStringAsFixed(1);
-    final supPct = (ic95.superior * 100.0).toStringAsFixed(1);
+  Widget _construirCartaoValidacaoPendente(BuildContext context, AppColors cores) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
+      key: const Key('cartao_validacao_pendente_clima'),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
       decoration: BoxDecoration(
         color: cores.caveShadow,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: cores.rustIron.withValues(alpha: 0.45), width: 1.2),
       ),
-      child: Column(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-            decoration: BoxDecoration(
-              color: cores.rustIron.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(99),
-              border: Border.all(color: cores.rustIron.withValues(alpha: 0.38)),
-            ),
+          Icon(Icons.hourglass_top_rounded, size: 22, color: cores.rustIron),
+          const SizedBox(width: 12),
+          Expanded(
             child: Text(
-              '2024+  •  N = 5.133  •  83.7% – 87.2%',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: 'Montserrat',
-                color: cores.chalkWhite,
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.4,
-              ),
+              context.tr(ChaveTexto.estatClimaSubtituloHeroi),
+              style: TextStyle(color: cores.chalkWhite, fontSize: 13, height: 1.48),
             ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            '~${EstudoEstatisticoClimaAresta.taxaReferenciaExibidaPercentual}%',
-            style: TextStyle(
-              fontFamily: 'Montserrat',
-              color: cores.rustIron,
-              fontSize: 42,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 0.8,
-              height: 1.05,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '$infPct% – $supPct% (95% Z-CI)',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: 'monospace',
-              color: cores.chalkWhite.withValues(alpha: 0.86),
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            context.tr(ChaveTexto.estatClimaSubtituloHeroi),
-            textAlign: TextAlign.center,
-            style: TextStyle(color: cores.ashGrey, fontSize: 13, height: 1.48),
           ),
         ],
       ),
     );
   }
 
-  Widget _construirSecaoCruzamento2024(
-    BuildContext context,
-    AppColors cores,
-    MatrizContingenciaClima matriz,
-  ) {
-    return CartaoSecaoEstatisticaClima(
-      icone: Icons.explore_outlined,
-      titulo: context.tr(ChaveTexto.estatClimaSecaoComposicaoTitulo),
-      filho: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget _construirAvisoFinal(BuildContext context, AppColors cores) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: cores.caveShadow,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: cores.graniteEdge),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            context.tr(ChaveTexto.estatClimaMatrizExplicacao),
-            style: TextStyle(color: cores.ashGrey, fontSize: 12.8, height: 1.48),
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: CelulaMatrizClima(
-                  sigla: 'TP = ${matriz.verdadeirosPositivos}',
-                  detalhe: context.tr(ChaveTexto.estatClimaCelulaTpDetalhe),
-                  destaque: true,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: CelulaMatrizClima(
-                  sigla: 'FP = ${matriz.falsosPositivos}',
-                  detalhe: context.tr(ChaveTexto.estatClimaCelulaFpDetalhe),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: CelulaMatrizClima(
-                  sigla: 'FN = ${matriz.falsosNegativos}',
-                  detalhe: context.tr(ChaveTexto.estatClimaCelulaFnDetalhe),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: CelulaMatrizClima(
-                  sigla: 'TN = ${matriz.verdadeirosNegativos}',
-                  detalhe: context.tr(ChaveTexto.estatClimaCelulaTnDetalhe),
-                  destaque: true,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          LinhaBarraMetricaClima(
-            rotulo: context.tr(ChaveTexto.estatClimaComposicaoChuvaMapa),
-            valorFormatado: '${(matriz.taxaDeteccaoPod * 100).toStringAsFixed(1)}%',
-            fator: matriz.taxaDeteccaoPod,
-          ),
-          const SizedBox(height: 12),
-          LinhaBarraMetricaClima(
-            rotulo: context.tr(ChaveTexto.estatClimaComposicaoUmidade4d),
-            valorFormatado:
-                '${(EstudoEstatisticoClimaAresta.taxaDeteccaoJanelaQuatroDias * 100).toStringAsFixed(1)}%',
-            fator: EstudoEstatisticoClimaAresta.taxaDeteccaoJanelaQuatroDias,
-          ),
-          const SizedBox(height: 12),
-          LinhaBarraMetricaClima(
-            rotulo: context.tr(ChaveTexto.estatClimaComposicaoIncendioNasa),
-            valorFormatado:
-                '${(EstudoEstatisticoClimaAresta.taxaDeteccaoIncendioViirsNasa * 100).toStringAsFixed(1)}%',
-            fator: EstudoEstatisticoClimaAresta.taxaDeteccaoIncendioViirsNasa,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _construirSecaoHipoteseNula(
-    BuildContext context,
-    AppColors cores,
-    MatrizContingenciaClima matriz,
-    double zContra50,
-    double zHeidke,
-  ) {
-    final pHat = (matriz.taxaDeteccaoPod * 100).toStringAsFixed(2);
-    final accPct = (matriz.acuraciaGlobal * 100).toStringAsFixed(2);
-    final csiPct = (matriz.indiceSucessoCriticoCsi * 100).toStringAsFixed(1);
-
-    return CartaoSecaoEstatisticaClima(
-      icone: Icons.science_outlined,
-      titulo: context.tr(ChaveTexto.estatClimaSecaoMatrizTitulo),
-      filho: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            context.tr(ChaveTexto.estatClimaHipoteseNulaExplicacao),
-            style: TextStyle(color: cores.ashGrey, fontSize: 12.8, height: 1.48),
-          ),
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: cores.deepBasalt,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: cores.graniteEdge),
-            ),
-            child: Column(
-              children: [
-                LinhaFormulaEstatisticaClima(
-                  titulo: context.tr(ChaveTexto.estatClimaCalcTaxaBrutaTitulo),
-                  equacao: 'p̂ = 1.306 ÷ (1.306 + 222) = 1.306 ÷ 1.528',
-                  resultado: '$pHat%',
-                  destaque: true,
-                ),
-                Divider(height: 14, color: cores.graniteEdge),
-                LinhaFormulaEstatisticaClima(
-                  titulo: context.tr(ChaveTexto.estatClimaCalcH0MoedaTitulo),
-                  equacao: 'Z = (0.8547 − 0.50) ÷ √(0.25 ÷ 1.528)',
-                  resultado: '+${zContra50.toStringAsFixed(2)}σ',
-                  destaque: true,
-                ),
-                Divider(height: 14, color: cores.graniteEdge),
-                LinhaFormulaEstatisticaClima(
-                  titulo: context.tr(ChaveTexto.estatClimaCalcAcuraciaGlobalTitulo),
-                  equacao: '(1.306 + 3.426) ÷ 5.133  •  CSI $csiPct% (+${zHeidke.toStringAsFixed(1)}σ)',
-                  resultado: '$accPct%',
-                ),
-              ],
+          Icon(Icons.info_outline_rounded, size: 18, color: cores.rustIron),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              context.tr(ChaveTexto.estatClimaAvisoFinal),
+              style: TextStyle(color: cores.ashGrey, fontSize: 12.5, height: 1.45),
             ),
           ),
         ],
@@ -295,171 +98,29 @@ class PaginaEstatisticasClima extends StatelessWidget {
     );
   }
 
-  Widget _construirSecaoTabelaZ(
-    BuildContext context,
-    AppColors cores,
-    MatrizContingenciaClima matriz,
-    ({double inferior, double superior}) ic95,
-    double zContra83,
-  ) {
-    final pHat = (matriz.taxaDeteccaoPod * 100).toStringAsFixed(2);
-    final sePct = (matriz.erroPadraoDeteccao * 100).toStringAsFixed(2);
-    final infPct = (ic95.inferior * 100).toStringAsFixed(1);
-    final supPct = (ic95.superior * 100).toStringAsFixed(1);
-
-    return CartaoSecaoEstatisticaClima(
-      icone: Icons.functions_rounded,
-      titulo: context.tr(ChaveTexto.estatClimaSecaoTabelaZTitulo),
-      filho: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            context.tr(ChaveTexto.estatClimaTabelaZExplicacao),
-            style: TextStyle(color: cores.ashGrey, fontSize: 12.8, height: 1.48),
-          ),
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: cores.deepBasalt,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: cores.graniteEdge),
-            ),
-            child: Column(
-              children: [
-                LinhaFormulaEstatisticaClima(
-                  titulo: context.tr(ChaveTexto.estatClimaCalcErroPadraoTitulo),
-                  equacao: 'SE = √[0.8547 × (1 − 0.8547) ÷ 1.528]',
-                  resultado: '$sePct%',
-                ),
-                Divider(height: 14, color: cores.graniteEdge),
-                LinhaFormulaEstatisticaClima(
-                  titulo: context.tr(ChaveTexto.estatClimaCalcFaixaZTitulo),
-                  equacao: '$pHat% ± (1.96 × $sePct%)',
-                  resultado: '$infPct% – $supPct%',
-                  destaque: true,
-                ),
-                Divider(height: 14, color: cores.graniteEdge),
-                LinhaFormulaEstatisticaClima(
-                  titulo: context.tr(ChaveTexto.estatClimaCalcMediaFinalTitulo),
-                  equacao: 'Z(>83%) = +${zContra83.toStringAsFixed(2)} → Φ = 0.9949 (83%–87%)',
-                  resultado: '~${EstudoEstatisticoClimaAresta.taxaReferenciaExibidaPercentual}%',
-                  destaque: true,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          GraficoDistribuicaoZClima(
-            rotuloH0: context.tr(ChaveTexto.estatClimaGraficoH0Rotulo),
-            rotuloCaudaDireita: context.tr(ChaveTexto.estatClimaGraficoCaudaRotulo),
-          ),
-          const SizedBox(height: 14),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: cores.deepBasalt,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: cores.graniteEdge),
-              ),
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: _textoCabecalhoTabelaZ(
-                            context.tr(ChaveTexto.estatClimaColunaZ),
-                            cores,
-                            TextAlign.left,
-                          ),
-                        ),
-                        Expanded(
-                          child: _textoCabecalhoTabelaZ(
-                            context.tr(ChaveTexto.estatClimaColunaPhi),
-                            cores,
-                            TextAlign.center,
-                          ),
-                        ),
-                        Expanded(
-                          child: _textoCabecalhoTabelaZ(
-                            context.tr(ChaveTexto.estatClimaColunaCauda),
-                            cores,
-                            TextAlign.right,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Divider(height: 1, color: cores.graniteEdge),
-                  for (final linha in EstudoEstatisticoClimaAresta.linhasTabelaPadraoZ)
-                    LinhaTabelaZResponsivaClima(linha: linha),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
+  Widget _construirSecaoFontesEspecificas(BuildContext context, AppColors cores) {
+    final estiloGrupo = TextStyle(
+      color: cores.rustIron,
+      fontSize: 11,
+      fontWeight: FontWeight.w900,
+      letterSpacing: 0.8,
     );
-  }
-
-  Widget _textoCabecalhoTabelaZ(
-    String texto,
-    AppColors cores,
-    TextAlign alinhamento,
-  ) =>
-      Text(
-        texto,
-        textAlign: alinhamento,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          color: cores.chalkWhite,
-          fontSize: 11,
-          fontWeight: FontWeight.w800,
-        ),
-      );
-
-  Widget _construirSecaoFontesEspecificas(
-    BuildContext context,
-    AppColors cores,
-  ) {
     return CartaoSecaoEstatisticaClima(
       icone: Icons.satellite_alt_rounded,
       titulo: context.tr(ChaveTexto.estatClimaSecaoFontesTitulo),
       filho: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            context.tr(ChaveTexto.estatClimaGrupoFontesMeteo),
-            style: TextStyle(
-              color: cores.rustIron,
-              fontSize: 11,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 0.8,
-            ),
-          ),
+          Text(context.tr(ChaveTexto.estatClimaGrupoFontesMeteo), style: estiloGrupo),
           const SizedBox(height: 8),
-          for (final fonte
-              in EstudoEstatisticoClimaAresta.fontesMeteorologicas) ...[
+          for (final fonte in FontesDadosClimaAresta.fontesMeteorologicas) ...[
             CartaoFonteDadosClima(fonte: fonte),
             const SizedBox(height: 8),
           ],
           const SizedBox(height: 8),
-          Text(
-            context.tr(ChaveTexto.estatClimaGrupoFontesNasa),
-            style: TextStyle(
-              color: cores.rustIron,
-              fontSize: 11,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 0.8,
-            ),
-          ),
+          Text(context.tr(ChaveTexto.estatClimaGrupoFontesNasa), style: estiloGrupo),
           const SizedBox(height: 8),
-          for (final fonte
-              in EstudoEstatisticoClimaAresta.fontesMissoesNasa) ...[
+          for (final fonte in FontesDadosClimaAresta.fontesMissoesNasa) ...[
             CartaoFonteDadosClima(fonte: fonte),
             const SizedBox(height: 8),
           ],

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
-import '../../data/modelos/modelos_estatisticas_clima.dart';
 import '../../idioma/tradutor_app.dart';
 import '../../navigation/funcoes_navegacao.dart';
 import '../../theme/cores_app.dart';
@@ -11,7 +10,7 @@ import '../../theme/cores_app.dart';
 enum AcaoDialogoAvisoClima { confirmar, verEstatisticas, cancelar }
 
 /// Exibe o modal centralizado no padrão visual do Aresta Climb informando a taxa
-/// empírica de detecção (~85%) e as 6 fontes utilizadas antes de habilitar a camada de clima e fogo.
+/// as 6 fontes utilizadas e o caráter de referência dos dados antes de habilitar a camada de clima e fogo.
 Future<bool> exibirDialogoAvisoPrecisaoClima(BuildContext context) async {
   final acao = await showDialog<AcaoDialogoAvisoClima>(
     context: context,
@@ -26,7 +25,7 @@ Future<bool> exibirDialogoAvisoPrecisaoClima(BuildContext context) async {
 }
 
 /// Modal declarativo (Dumb UI) alinhado à identidade basalto/ferrugem do Aresta Climb,
-/// exibindo as fontes específicas, medidor estatístico (~85%) e atalho para a página de estatísticas.
+/// exibindo as fontes específicas e o atalho para a página de fontes e validação.
 class DialogoAvisoPrecisaoClima extends StatelessWidget {
   const DialogoAvisoPrecisaoClima({super.key});
 
@@ -89,58 +88,6 @@ class DialogoAvisoPrecisaoClima extends StatelessWidget {
                     fontSize: 14,
                     fontWeight: FontWeight.w900,
                     letterSpacing: 1.1,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: cores.caveShadow,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: cores.graniteEdge),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.analytics_outlined,
-                        size: 16,
-                        color: cores.rustIron,
-                      ),
-                      const SizedBox(width: 7),
-                      Text(
-                        '~${EstudoEstatisticoClimaAresta.taxaReferenciaExibidaPercentual}%',
-                        style: TextStyle(
-                          fontFamily: 'Montserrat',
-                          color: cores.chalkWhite,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 0.6,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(99),
-                          child: Container(
-                            height: 6,
-                            color: cores.graniteEdge,
-                            alignment: Alignment.centerLeft,
-                            child: FractionallySizedBox(
-                              widthFactor:
-                                  EstudoEstatisticoClimaAresta
-                                      .taxaReferenciaExibidaPercentual /
-                                  100.0,
-                              child: Container(color: cores.rustIron),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
                   ),
                 ),
                 const SizedBox(height: 10),

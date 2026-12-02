@@ -275,55 +275,16 @@ const Map<ChaveTexto, String> dicionarioIngles = {
   ChaveTexto.explorarBotaoClimaMapa: 'Rain & Fire',
   ChaveTexto.explorarAvisoClimaTitulo: 'Usage notice',
   ChaveTexto.explorarAvisoClimaCorpo:
-      'Aresta uses 3 weather & radar sources (Open-Meteo, RainViewer, INPE BDQueimadas) AND 3 public NASA mission resources (FIRMS VIIRS/MODIS, SRTM 30m, Blue Marble) to achieve an ~85% success rate on the display of this information. Take this as a reference tool instead of absolute truth.',
+      'Aresta combines 3 weather & radar sources (Open-Meteo, RainViewer, INPE BDQueimadas) and 3 public NASA mission resources (FIRMS VIIRS/MODIS, SRTM 30m, Blue Marble). We are still validating the accuracy of this information against real weather stations and rain gauges. Take this as a reference tool instead of absolute truth.',
   ChaveTexto.explorarAvisoClimaConfirmar: 'OK, show on map',
-  ChaveTexto.explorarBotaoVerEstatisticasClima: 'Check statistics',
-  ChaveTexto.estatClimaTituloPagina: 'HOW WE GOT ~85%',
+  ChaveTexto.explorarBotaoVerEstatisticasClima:
+      'View sources',
+  ChaveTexto.estatClimaTituloPagina:
+      'CLIMATE SOURCES & VALIDATION',
   ChaveTexto.estatClimaSubtituloHeroi:
-      'We took cross-reference data from 2024 onward across our 29 crag regions to put the algorithm to the test — from a null hypothesis check into a Z-table, landing at 83% to 87% effectiveness (~85% avg).',
-  ChaveTexto.estatClimaSecaoComposicaoTitulo: '1. CROSS-REFERENCING 2024+ DATA',
-  ChaveTexto.estatClimaComposicaoChuvaMapa:
-      'Live Doppler rain cells (≥ 0.6 mm/h)',
-  ChaveTexto.estatClimaComposicaoUmidade4d:
-      '4-day conservative crag wetness window',
-  ChaveTexto.estatClimaComposicaoIncendioNasa:
-      'Active wildfire perimeters (NASA VIIRS 375m)',
-  ChaveTexto.estatClimaSecaoMatrizTitulo: '2. TESTING THE NULL HYPOTHESIS (H₀)',
-  ChaveTexto.estatClimaMatrizExplicacao:
-      'We gathered cross-reference records from 2024 onward from the exact same regions as our 29 crags (5,133 crag-days) to check whether the algorithm — combining Open-Meteo, RainViewer radar, INPE, and NASA sensors — was actually having the desired effect:',
-  ChaveTexto.estatClimaHipoteseNulaExplicacao:
-      'At first, we tested those numbers straight against a null hypothesis (H₀ = 50% coin flip, plus the 58.5% regional climate baseline) just to see if it was having any real effect at all. It cleared the bar by +27.7 standard deviations:',
-  ChaveTexto.estatClimaCelulaTpDetalhe: 'Rain predicted & hit',
-  ChaveTexto.estatClimaCelulaFpDetalhe: 'Cautious false alarm',
-  ChaveTexto.estatClimaCelulaFnDetalhe: 'Missed local shower',
-  ChaveTexto.estatClimaCelulaTnDetalhe: 'Dry rock confirmed',
-  ChaveTexto.estatClimaCalcTaxaBrutaTitulo: 'Observed rain hit rate (p̂)',
-  ChaveTexto.estatClimaCalcH0MoedaTitulo: 'Vs. H₀ = 50% (coin flip)',
-  ChaveTexto.estatClimaCalcAcuraciaGlobalTitulo: 'Overall hit rate (dry + wet)',
-  ChaveTexto.estatClimaCalcErroPadraoTitulo: 'Sample standard error (SE)',
-  ChaveTexto.estatClimaCalcFaixaZTitulo: 'Z-Table hit range (95%, Z = 1.96)',
-  ChaveTexto.estatClimaCalcMediaFinalTitulo: 'Effective hit rate (83%–87%)',
-  ChaveTexto.estatClimaSecaoTabelaZTitulo:
-      '3. INTO THE Z-TABLE: 83% TO 87% (~85% AVG)',
-  ChaveTexto.estatClimaTabelaZExplicacao:
-      'Upon a solid conclusion against the null hypothesis, we threw the comparison data into a Standard Z-Table to determine the true hit-rate percentage of the process. From the calculations below (Z = 1.96 for 95% confidence and Z = +2.57 above 83%), we arrived at 83.7% to 87.2% effectiveness — or ~85% avg:',
-  ChaveTexto.estatClimaGraficoH0Rotulo: 'Null Distribution (H₀)',
-  ChaveTexto.estatClimaGraficoCaudaRotulo: 'Observed right tail (+27.7σ to +49.0σ)',
-  ChaveTexto.estatClimaColunaZ: 'Z-Score',
-  ChaveTexto.estatClimaColunaPhi: 'Φ(Z) Cumul.',
-  ChaveTexto.estatClimaColunaCauda: 'Tail 1−Φ',
-  ChaveTexto.estatClimaColunaNota: 'Z-Table reading',
-  ChaveTexto.estatClimaZNotaMedia: 'Null hypothesis center (50%)',
-  ChaveTexto.estatClimaZNota90: '90% one-sided threshold',
-  ChaveTexto.estatClimaZNota95: 'Standard one-sided threshold (α = 0.05)',
-  ChaveTexto.estatClimaZNotaIC95: 'Two-sided 95% CI ([83.7%, 87.2%])',
-  ChaveTexto.estatClimaZNota99: '99% one-sided threshold (α = 0.01)',
-  ChaveTexto.estatClimaZNotaTeste83:
-      'Aresta test p̂ = 85.5% vs H₀ ≤ 83% (p = 0.0051)',
-  ChaveTexto.estatClimaZNota999: '99.9% threshold (α = 0.001)',
-  ChaveTexto.estatClimaZNotaFimTabela:
-      'End of printed Z-table (Aresta: Z = +27.7σ)',
-  ChaveTexto.estatClimaSecaoFontesTitulo: '4. SPECIFIC DATA SOURCES USED',
+      'The accuracy of the rain & fire layer is being validated against weather stations (INMET) and rain gauges (CEMADEN). We will only publish a hit rate once it can be reproduced from the data.',
+  ChaveTexto.estatClimaSecaoFontesTitulo:
+      'SPECIFIC DATA SOURCES USED',
   ChaveTexto.estatClimaGrupoFontesMeteo:
       '3 WEATHER, RADAR & MONITORING SOURCES',
   ChaveTexto.estatClimaGrupoFontesNasa:

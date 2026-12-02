@@ -174,7 +174,7 @@ class CadernetaNode extends NavNode {
   String toString() => 'CadernetaNode';
 }
 
-/// Nó que representa a página dedicada à demonstração estatística e Tabela Z do clima (~85%).
+/// Nó que representa a página de fontes e estado da validação da camada de clima e fogo.
 class EstatisticasClimaNode extends NavNode {
   const EstatisticasClimaNode(NavNode parent) : super(parent: parent);
 

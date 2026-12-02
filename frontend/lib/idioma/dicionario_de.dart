@@ -280,55 +280,16 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
   ChaveTexto.explorarBotaoClimaMapa: 'Regen & Feuer',
   ChaveTexto.explorarAvisoClimaTitulo: 'Nutzungshinweis',
   ChaveTexto.explorarAvisoClimaCorpo:
-      'Aresta nutzt 3 Wetter- und Radarquellen (Open-Meteo, RainViewer, INPE BDQueimadas) SOWIE 3 öffentliche Ressourcen aus NASA-Missionen (FIRMS VIIRS/MODIS, SRTM 30m, Blue Marble), um eine Trefferquote von ~85% bei der Anzeige dieser Daten zu erreichen. Nutze dieses Werkzeug als Orientierungshilfe statt als absolute Wahrheit.',
+      'Aresta kombiniert 3 Wetter- und Radarquellen (Open-Meteo, RainViewer, INPE BDQueimadas) und 3 öffentliche Ressourcen aus NASA-Missionen (FIRMS VIIRS/MODIS, SRTM 30m, Blue Marble). Die Genauigkeit dieser Daten wird noch mit echten Wetterstationen und Regenmessern überprüft. Nutze dieses Werkzeug als Orientierungshilfe statt als absolute Wahrheit.',
   ChaveTexto.explorarAvisoClimaConfirmar: 'OK, auf Karte zeigen',
-  ChaveTexto.explorarBotaoVerEstatisticasClima: 'Statistik prüfen',
-  ChaveTexto.estatClimaTituloPagina: 'WIE WIR AUF ~85% KAMEN',
+  ChaveTexto.explorarBotaoVerEstatisticasClima:
+      'Quellen ansehen',
+  ChaveTexto.estatClimaTituloPagina:
+      'KLIMAQUELLEN & VALIDIERUNG',
   ChaveTexto.estatClimaSubtituloHeroi:
-      'Wir haben Vergleichsdaten ab 2024 aus denselben Regionen unserer 29 Felsen geprüft — von der Nullhypothese bis zur Z-Tabelle ergaben sich 83% bis 87% Trefferquote (~85% im Schnitt).',
-  ChaveTexto.estatClimaSecaoComposicaoTitulo: '1. DATENABGLEICH AB 2024',
-  ChaveTexto.estatClimaComposicaoChuvaMapa:
-      'Live-Dopplerradarzellen (≥ 0,6 mm/h)',
-  ChaveTexto.estatClimaComposicaoUmidade4d:
-      'Konservatives 4-Tage-Nässefenster am Fels',
-  ChaveTexto.estatClimaComposicaoIncendioNasa:
-      'Aktive Waldbrandperimeter (NASA VIIRS 375m)',
-  ChaveTexto.estatClimaSecaoMatrizTitulo: '2. TEST GEGEN DIE NULLHYPOTHESE (H₀)',
-  ChaveTexto.estatClimaMatrizExplicacao:
-      'Wir nahmen Referenzdaten ab 2024 aus genau denselben Regionen unserer 29 Gebiete (5.133 Gebietstage), um zu prüfen, ob der Algorithmus — mit Open-Meteo, RainViewer-Radar, INPE und NASA-Sensoren — die gewünschte Wirkung erzielt:',
-  ChaveTexto.estatClimaHipoteseNulaExplicacao:
-      'Zuerst testeten wir direkt gegen eine Nullhypothese (H₀ = 50% Münzwurf sowie 58,5% Klimabasis), um zu sehen, ob überhaupt ein echter Effekt vorliegt. Das Signal lag +27,7 Standardabweichungen über dem Zufall:',
-  ChaveTexto.estatClimaCelulaTpDetalhe: 'Regen erkannt & echt',
-  ChaveTexto.estatClimaCelulaFpDetalhe: 'Vorsorglicher Alarm',
-  ChaveTexto.estatClimaCelulaFnDetalhe: 'Lokaler Schauer verpasst',
-  ChaveTexto.estatClimaCelulaTnDetalhe: 'Trockener Fels bestätigt',
-  ChaveTexto.estatClimaCalcTaxaBrutaTitulo: 'Trefferquote bei Regen (p̂)',
-  ChaveTexto.estatClimaCalcH0MoedaTitulo: 'Gegen H₀ = 50% (Münzwurf)',
-  ChaveTexto.estatClimaCalcAcuraciaGlobalTitulo: 'Gesamtquote (trocken + nass)',
-  ChaveTexto.estatClimaCalcErroPadraoTitulo: 'Standardfehler (SE)',
-  ChaveTexto.estatClimaCalcFaixaZTitulo: 'Z-Tabellen-Spanne (95%, Z = 1,96)',
-  ChaveTexto.estatClimaCalcMediaFinalTitulo: 'Mittlere Trefferquote (83%–87%)',
-  ChaveTexto.estatClimaSecaoTabelaZTitulo:
-      '3. IN DER Z-TABELLE: 83% BIS 87% (~85%)',
-  ChaveTexto.estatClimaTabelaZExplicacao:
-      'Nach diesem klaren Befund legten wir die Vergleichsdaten in eine Z-Tabelle, um den genauen Prozentsatz korrekter Treffer zu bestimmen. Mit den Berechnungen unten (Z = 1,96 für 95% und Z = +2,57 über 83%) kamen wir auf 83,7% bis 87,2% Wirksamkeit — rund ~85% im Mittel:',
-  ChaveTexto.estatClimaGraficoH0Rotulo: 'Nullverteilung (H₀)',
-  ChaveTexto.estatClimaGraficoCaudaRotulo: 'Rechter Rand (+27,7σ bis +49,0σ)',
-  ChaveTexto.estatClimaColunaZ: 'Z-Wert',
-  ChaveTexto.estatClimaColunaPhi: 'Φ(Z) Kumul.',
-  ChaveTexto.estatClimaColunaCauda: 'Rand 1−Φ',
-  ChaveTexto.estatClimaColunaNota: 'Z-Tabellenwert',
-  ChaveTexto.estatClimaZNotaMedia: 'Zentrum der Nullhypothese (50%)',
-  ChaveTexto.estatClimaZNota90: 'Einseitige 90%-Schwelle',
-  ChaveTexto.estatClimaZNota95: 'Einseitige Standardschwelle (α = 0,05)',
-  ChaveTexto.estatClimaZNotaIC95: 'Zweiseitiges 95%-KI ([83,7%, 87,2%])',
-  ChaveTexto.estatClimaZNota99: 'Einseitige 99%-Schwelle (α = 0,01)',
-  ChaveTexto.estatClimaZNotaTeste83:
-      'Aresta-Test p̂ = 85,5% vs H₀ ≤ 83% (p = 0,0051)',
-  ChaveTexto.estatClimaZNota999: '99,9%-Schwelle (α = 0,001)',
-  ChaveTexto.estatClimaZNotaFimTabela:
-      'Ende gedruckter Z-Tabellen (Aresta: Z = +27,7σ)',
-  ChaveTexto.estatClimaSecaoFontesTitulo: '4. VERWENDETE DATENQUELLEN',
+      'Die Genauigkeit der Regen- und Feuerebene wird mit Wetterstationen (INMET) und Regenmessern (CEMADEN) überprüft. Eine Trefferquote veröffentlichen wir erst, wenn sie aus den Daten reproduzierbar ist.',
+  ChaveTexto.estatClimaSecaoFontesTitulo:
+      'VERWENDETE DATENQUELLEN',
   ChaveTexto.estatClimaGrupoFontesMeteo:
       '3 WETTER-, RADAR- & UMWELTQUELLEN',
   ChaveTexto.estatClimaGrupoFontesNasa:

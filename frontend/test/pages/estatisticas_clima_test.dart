@@ -77,35 +77,11 @@ void main() {
         await tester.pump(const Duration(milliseconds: 300));
 
         expect(find.byKey(const Key('pagina_estatisticas_clima')), findsOneWidget);
-        expect(find.textContaining('85%'), findsWidgets);
-        expect(find.textContaining('2024'), findsWidgets);
-        expect(find.textContaining('5.133'), findsWidgets);
-
-        // Rola até a seção da Hipótese Nula e confere os cálculos explícitos (+27.73σ)
-        await tester.scrollUntilVisible(
-          find.text('+27.73σ'),
-          200.0,
-          scrollable: find.descendant(
-            of: find.byKey(const Key('pagina_estatisticas_clima')),
-            matching: find.byType(Scrollable),
-          ),
-        );
-        expect(find.text('+27.73σ'), findsOneWidget);
-
-        // Rola até a Tabela Z e verifica faixa 83.7% – 87.2% + entradas canônicas (1.96 -> 0.9750, 2.57 -> 0.9949)
-        await tester.scrollUntilVisible(
-          find.text('+2.57'),
-          220.0,
-          scrollable: find.descendant(
-            of: find.byKey(const Key('pagina_estatisticas_clima')),
-            matching: find.byType(Scrollable),
-          ),
-        );
-        expect(find.text('83.7% – 87.2%'), findsOneWidget);
-        expect(find.text('+1.96'), findsOneWidget);
-        expect(find.text('0.9750'), findsOneWidget);
-        expect(find.text('+2.57'), findsOneWidget);
-        expect(find.text('0.9949'), findsOneWidget);
+        // Sem resultado de validação reprodutível, nenhum percentual ou estudo não verificável é exibido
+        expect(find.byKey(const Key('cartao_validacao_pendente_clima')), findsOneWidget);
+        expect(find.textContaining('%'), findsNothing);
+        expect(find.textContaining('5.133'), findsNothing);
+        expect(find.textContaining('σ'), findsNothing);
 
         // Rola até a seção das 6 fontes específicas (3 meteorológicas + 3 NASA)
         await tester.scrollUntilVisible(

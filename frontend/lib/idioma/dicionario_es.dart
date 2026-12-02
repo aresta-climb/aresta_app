@@ -278,55 +278,16 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
   ChaveTexto.explorarBotaoClimaMapa: 'Lluvia y Fuego',
   ChaveTexto.explorarAvisoClimaTitulo: 'Aviso de uso',
   ChaveTexto.explorarAvisoClimaCorpo:
-      'Aresta utiliza 3 fuentes meteorológicas y de radar (Open-Meteo, RainViewer e INPE BDQueimadas) Y 3 recursos públicos de misiones de la NASA (FIRMS VIIRS/MODIS, SRTM 30m y Blue Marble) para lograr una tasa de ~85% de acierto al mostrar esta información. Usa esta herramienta como referencia y no como verdad absoluta.',
+      'Aresta combina 3 fuentes meteorológicas y de radar (Open-Meteo, RainViewer e INPE BDQueimadas) y 3 recursos públicos de misiones de la NASA (FIRMS VIIRS/MODIS, SRTM 30m y Blue Marble). Todavía estamos validando la precisión de esta información con estaciones y pluviómetros reales. Usa esta herramienta como referencia y no como verdad absoluta.',
   ChaveTexto.explorarAvisoClimaConfirmar: 'OK, mostrar en el mapa',
-  ChaveTexto.explorarBotaoVerEstatisticasClima: 'Ver estadísticas',
-  ChaveTexto.estatClimaTituloPagina: 'CÓMO LLEGAMOS AL ~85%',
+  ChaveTexto.explorarBotaoVerEstatisticasClima:
+      'Ver fuentes',
+  ChaveTexto.estatClimaTituloPagina:
+      'FUENTES Y VALIDACIÓN DEL CLIMA',
   ChaveTexto.estatClimaSubtituloHeroi:
-      'Cruzamos datos desde 2024 en las mismas regiones de nuestras 29 zonas para poner el algoritmo a prueba — desde la hipótesis nula hasta la Tabla Z, logrando entre 83% y 87% de efectividad (~85% promedio).',
-  ChaveTexto.estatClimaSecaoComposicaoTitulo: '1. CRUCE DE DATOS DESDE 2024',
-  ChaveTexto.estatClimaComposicaoChuvaMapa:
-      'Células Doppler en vivo (≥ 0,6 mm/h)',
-  ChaveTexto.estatClimaComposicaoUmidade4d:
-      'Ventana conservadora de 4 días en la roca',
-  ChaveTexto.estatClimaComposicaoIncendioNasa:
-      'Perímetros de fuego activo (NASA VIIRS 375m)',
-  ChaveTexto.estatClimaSecaoMatrizTitulo: '2. PRUEBA CONTRA LA HIPÓTESIS NULA (H₀)',
-  ChaveTexto.estatClimaMatrizExplicacao:
-      'Tomamos datos cruzados desde 2024 en las mismas regiones de las 29 zonas (5.133 días-sector) para comprobar si el algoritmo — combinando Open-Meteo, radar RainViewer, INPE y sensores de la NASA — lograba el efecto deseado:',
-  ChaveTexto.estatClimaHipoteseNulaExplicacao:
-      'Primero probamos los datos directamente contra una hipótesis nula (H₀ = 50% al azar y base climática de 58,5%) para ver si tenía efecto real o era suerte. Superó el azar por +27,7 desviaciones estándar:',
-  ChaveTexto.estatClimaCelulaTpDetalhe: 'Lluvia prevista y real',
-  ChaveTexto.estatClimaCelulaFpDetalhe: 'Alerta preventiva',
-  ChaveTexto.estatClimaCelulaFnDetalhe: 'Lluvia local aislada',
-  ChaveTexto.estatClimaCelulaTnDetalhe: 'Roca seca confirmada',
-  ChaveTexto.estatClimaCalcTaxaBrutaTitulo: 'Tasa de acierto en lluvia (p̂)',
-  ChaveTexto.estatClimaCalcH0MoedaTitulo: 'Contra H₀ = 50% (al azar)',
-  ChaveTexto.estatClimaCalcAcuraciaGlobalTitulo: 'Acierto total (seco + lluvia)',
-  ChaveTexto.estatClimaCalcErroPadraoTitulo: 'Error estándar muestral (SE)',
-  ChaveTexto.estatClimaCalcFaixaZTitulo: 'Rango en Tabla Z (95%, Z = 1,96)',
-  ChaveTexto.estatClimaCalcMediaFinalTitulo: 'Efectividad media (83%–87%)',
-  ChaveTexto.estatClimaSecaoTabelaZTitulo:
-      '3. EN LA TABLA Z: 83% A 87% (~85% PROM.)',
-  ChaveTexto.estatClimaTabelaZExplicacao:
-      'Tras confirmar un efecto sólido, llevamos la comparación a una Tabla Z para hallar el porcentaje real de aciertos del proceso. Con estos cálculos (Z = 1,96 al 95% y Z = +2,57 sobre 83%), llegamos a entre 83,7% y 87,2% de efectividad — o ~85% en promedio:',
-  ChaveTexto.estatClimaGraficoH0Rotulo: 'Distribución Nula (H₀)',
-  ChaveTexto.estatClimaGraficoCaudaRotulo: 'Cola derecha (+27,7σ a +49,0σ)',
-  ChaveTexto.estatClimaColunaZ: 'Puntaje Z',
-  ChaveTexto.estatClimaColunaPhi: 'Φ(Z) Acum.',
-  ChaveTexto.estatClimaColunaCauda: 'Cola 1−Φ',
-  ChaveTexto.estatClimaColunaNota: 'Lectura en Tabla Z',
-  ChaveTexto.estatClimaZNotaMedia: 'Centro de hipótesis nula (50%)',
-  ChaveTexto.estatClimaZNota90: 'Umbral unilateral del 90%',
-  ChaveTexto.estatClimaZNota95: 'Umbral unilateral estándar (α = 0,05)',
-  ChaveTexto.estatClimaZNotaIC95: 'IC bilateral del 95% ([83,7%, 87,2%])',
-  ChaveTexto.estatClimaZNota99: 'Umbral unilateral del 99% (α = 0,01)',
-  ChaveTexto.estatClimaZNotaTeste83:
-      'Prueba Aresta p̂ = 85,5% vs H₀ ≤ 83% (p = 0,0051)',
-  ChaveTexto.estatClimaZNota999: 'Umbral del 99,9% (α = 0,001)',
-  ChaveTexto.estatClimaZNotaFimTabela:
-      'Fin de la Tabla Z impresa (Aresta: Z = +27,7σ)',
-  ChaveTexto.estatClimaSecaoFontesTitulo: '4. FUENTES ESPECÍFICAS UTILIZADAS',
+      'La precisión de la capa de lluvia y fuego se está validando con estaciones meteorológicas (INMET) y pluviómetros (CEMADEN). Solo publicaremos un índice de acierto cuando pueda reproducirse a partir de los datos.',
+  ChaveTexto.estatClimaSecaoFontesTitulo:
+      'FUENTES ESPECÍFICAS UTILIZADAS',
   ChaveTexto.estatClimaGrupoFontesMeteo:
       '3 FUENTES METEOROLÓGICAS, RADAR Y MONITOREO',
   ChaveTexto.estatClimaGrupoFontesNasa:
