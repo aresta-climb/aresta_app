@@ -7,6 +7,7 @@ import {
   ZOOM_MASCARA_COBERTURA_RADAR,
   ZOOM_RADAR_RAINVIEWER,
 } from "./tipos_clima.ts";
+import type { RegistroSaudeFontes } from "./saude_fontes.ts";
 
 /** Metadados do mosaico global de radar meteorológico em tempo real (`RainViewer`). */
 export interface MetadadosRadarAoVivo {
@@ -34,25 +35,29 @@ export interface AmostraRadarComCobertura {
  */
 export async function carregarMetadadosRadarRainViewer(
   urlMapas: string = URL_RAINVIEWER_MAPAS,
+  saude?: RegistroSaudeFontes,
 ): Promise<MetadadosRadarAoVivo | null> {
   try {
     const resp = await fetch(urlMapas, {
-      headers: { "User-Agent": "ArestaSupabaseClimaSync/2.2" },
+      headers: { "User-Agent": "ArestaSupabaseClimaSync/2.4" },
     });
-    if (!resp.ok) return null;
+    if (!resp.ok) throw new Error(`Catálogo RainViewer HTTP ${resp.status}`);
     const json = await resp.json();
     const host = String(json?.host ?? "").replace(/\/+$/, "");
     const quadrosPassados = Array.isArray(json?.radar?.past)
       ? json.radar.past
       : [];
-    if (!host || quadrosPassados.length === 0) return null;
+    if (!host || quadrosPassados.length === 0) {
+      throw new Error("Catálogo RainViewer sem quadros de radar");
+    }
     const ultimo = quadrosPassados[quadrosPassados.length - 1];
     const caminho = String(ultimo?.path ?? "");
-    if (!caminho) return null;
+    if (!caminho) throw new Error("Quadro de radar sem caminho");
     return { host, caminhoQuadroAtual: caminho };
   } catch (erro) {
+    saude?.registrarFalha("radar_rainviewer", erro);
     console.warn(
-      `[sincronizar-clima-picos] Catálogo RainViewer indisponível (${erro}); prosseguindo com malha mesoescala Open-Meteo.`,
+      `[sincronizar-clima-picos] Radar RainViewer indisponível (${erro}); falha registrada em saude_fontes.`,
     );
     return null;
   }
@@ -67,6 +72,7 @@ export async function carregarMosaicoRadarRegiao(
   regiao: RegiaoSinotica,
   cacheCompartilhado: Map<string, Float32Array>,
   cacheCoberturaCompartilhado: Map<string, Uint8Array> = new Map(),
+  saude?: RegistroSaudeFontes,
 ): Promise<MosaicoRadarRegiao | null> {
   const z = ZOOM_RADAR_RAINVIEWER;
   const maxTile = (1 << z) - 1;
@@ -103,33 +109,37 @@ export async function carregarMosaicoRadarRegiao(
     }
   }
 
+  let falhasRadar = 0;
+  let falhasCobertura = 0;
   const tarefasDownload: Array<() => Promise<void>> = [
     ...chavesRadarPendentes.map(({ chave, tx, ty }) => async () => {
       try {
         const url = `${meta.host}${meta.caminhoQuadroAtual}/256/${z}/${tx}/${ty}/2/1_0.png`;
         const resp = await fetch(url, {
-          headers: { "User-Agent": "ArestaSupabaseClimaSync/2.3" },
+          headers: { "User-Agent": "ArestaSupabaseClimaSync/2.4" },
         });
-        if (!resp.ok) return;
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const bytes = new Uint8Array(await resp.arrayBuffer());
         const gradeMm = await decodificarPngRadarParaMmHora(bytes);
         cacheCompartilhado.set(chave, gradeMm);
       } catch (_) {
-        // Falha pontual em um tile isolado não interrompe o mosaico regional
+        // Tile ausente vira "sem dado" (não "seco") na amostragem; a falha é contabilizada abaixo
+        falhasRadar++;
       }
     }),
     ...chavesCovPendentes.map(({ chave, tx, ty }) => async () => {
       try {
         const url = `${meta.host}/v2/coverage/0/256/${zCov}/${tx}/${ty}/0/0_0.png`;
         const resp = await fetch(url, {
-          headers: { "User-Agent": "ArestaSupabaseClimaSync/2.3" },
+          headers: { "User-Agent": "ArestaSupabaseClimaSync/2.4" },
         });
-        if (!resp.ok) return;
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const bytes = new Uint8Array(await resp.arrayBuffer());
         const alfa = await decodificarPngMascaraAlfa256(bytes);
-        if (alfa) cacheCoberturaCompartilhado.set(chave, alfa);
+        if (!alfa) throw new Error("PNG de cobertura inválido");
+        cacheCoberturaCompartilhado.set(chave, alfa);
       } catch (_) {
-        // Sem máscara de cobertura, trata conservadoramente como zona sem confirmação
+        falhasCobertura++;
       }
     }),
   ];
@@ -143,6 +153,39 @@ export async function carregarMosaicoRadarRegiao(
       }
     }),
   );
+
+  const totalRadar = chavesRadarPendentes.length;
+  if (totalRadar > 0) {
+    if (falhasRadar === 0) {
+      saude?.registrarSucesso("radar_rainviewer", `${totalRadar} tiles z=${z}`);
+    } else if (falhasRadar < totalRadar) {
+      saude?.registrarParcial(
+        "radar_rainviewer",
+        `${falhasRadar} de ${totalRadar} tiles de radar falharam`,
+      );
+    } else {
+      saude?.registrarFalha(
+        "radar_rainviewer",
+        `todos os ${totalRadar} tiles de radar falharam`,
+      );
+    }
+  }
+  const totalCobertura = chavesCovPendentes.length;
+  if (totalCobertura > 0) {
+    if (falhasCobertura === 0) {
+      saude?.registrarSucesso("cobertura_radar", `${totalCobertura} tiles z=${zCov}`);
+    } else if (falhasCobertura < totalCobertura) {
+      saude?.registrarParcial(
+        "cobertura_radar",
+        `${falhasCobertura} de ${totalCobertura} tiles de cobertura falharam`,
+      );
+    } else {
+      saude?.registrarFalha(
+        "cobertura_radar",
+        `todos os ${totalCobertura} tiles de cobertura falharam`,
+      );
+    }
+  }
 
   if (cacheCompartilhado.size === 0) return null;
   return {
@@ -165,11 +208,9 @@ export function amostrarRadarComCobertura(
   meioPassoLat: number,
   meioPassoLon: number,
 ): AmostraRadarComCobertura {
-  const cobertoPorRadar = lerCoberturaRadar(
-    mosaico,
-    latCentro,
-    lonCentro,
-  );
+  const cobertoPorRadar =
+    lerCoberturaRadar(mosaico, latCentro, lonCentro) &&
+    possuiTileRadar(mosaico, latCentro, lonCentro);
 
   let pico = 0;
   let soma = 0;
@@ -219,6 +260,27 @@ function lerCoberturaRadar(
   const lx = Math.max(0, Math.min(255, Math.floor(pxGlobal - tx * 256)));
   const ly = Math.max(0, Math.min(255, Math.floor(pyGlobal - ty * 256)));
   return tile[ly * 256 + lx] < 90;
+}
+
+/**
+ * Indica se o tile de radar que contém o ponto foi baixado com sucesso. Sem ele, o ponto não pode
+ * ser declarado "seco pelo radar" — ausência de dado não é ausência de chuva.
+ */
+function possuiTileRadar(
+  mosaico: MosaicoRadarRegiao,
+  lat: number,
+  lon: number,
+): boolean {
+  const escalaMundo = 256 * (1 << mosaico.zoom);
+  const pxGlobal = ((lon + 180) / 360) * escalaMundo;
+  const latRad = (lat * Math.PI) / 180;
+  const pyGlobal =
+    ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) * 0.5) *
+    escalaMundo;
+  const maxTile = (1 << mosaico.zoom) - 1;
+  const tx = Math.max(0, Math.min(maxTile, Math.floor(pxGlobal / 256)));
+  const ty = Math.max(0, Math.min(maxTile, Math.floor(pyGlobal / 256)));
+  return mosaico.tilesMmHora.has(`${mosaico.zoom}/${tx}/${ty}`);
 }
 
 function lerPixelRadarMmHora(

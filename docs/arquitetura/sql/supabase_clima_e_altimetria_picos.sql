@@ -31,6 +31,10 @@ CREATE TABLE IF NOT EXISTS public.estado_clima_picos (
 ALTER TABLE public.estado_clima_picos
     ADD COLUMN IF NOT EXISTS bolhas_incendio JSONB NOT NULL DEFAULT '[]'::jsonb;
 
+-- Saúde e proveniência das fontes externas da execução (radar, cobertura, FIRMS/INPE, Open-Meteo, OSM)
+ALTER TABLE public.estado_clima_picos
+    ADD COLUMN IF NOT EXISTS saude_fontes JSONB NOT NULL DEFAULT '{}'::jsonb;
+
 CREATE TABLE IF NOT EXISTS public.snapshots_altimetria_picos (
     slot TEXT PRIMARY KEY,
     gerado_em TIMESTAMPTZ NOT NULL,
@@ -97,12 +101,14 @@ GRANT SELECT ON public.snapshots_malha_viaria_picos TO anon, authenticated;
 -- ============================================================================
 
 DROP FUNCTION IF EXISTS public.rotacionar_estado_clima_picos(TIMESTAMPTZ, JSONB, JSONB);
+DROP FUNCTION IF EXISTS public.rotacionar_estado_clima_picos(TIMESTAMPTZ, JSONB, JSONB, JSONB);
 
 CREATE OR REPLACE FUNCTION public.rotacionar_estado_clima_picos(
     p_gerado_em TIMESTAMPTZ,
     p_bolhas_chuva JSONB,
     p_chuva_por_pico JSONB,
-    p_bolhas_incendio JSONB DEFAULT '[]'::jsonb
+    p_bolhas_incendio JSONB DEFAULT '[]'::jsonb,
+    p_saude_fontes JSONB DEFAULT '{}'::jsonb
 ) RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -121,6 +127,10 @@ BEGIN
         RAISE EXCEPTION 'chuva_por_pico inválido: esperado objeto JSONB';
     END IF;
 
+    IF p_saude_fontes IS NULL OR jsonb_typeof(p_saude_fontes) <> 'object' THEN
+        RAISE EXCEPTION 'saude_fontes inválido: esperado objeto JSONB';
+    END IF;
+
     -- 1. Atualiza a cópia única de segurança com o 'atual' vigente (descartando a cópia antiga)
     INSERT INTO public.estado_clima_picos (
         slot,
@@ -128,6 +138,7 @@ BEGIN
         bolhas_chuva,
         bolhas_incendio,
         chuva_por_pico,
+        saude_fontes,
         atualizado_em
     )
     SELECT
@@ -136,6 +147,7 @@ BEGIN
         bolhas_chuva,
         bolhas_incendio,
         chuva_por_pico,
+        saude_fontes,
         now()
     FROM public.estado_clima_picos
     WHERE slot = 'atual'
@@ -144,6 +156,7 @@ BEGIN
         bolhas_chuva = EXCLUDED.bolhas_chuva,
         bolhas_incendio = EXCLUDED.bolhas_incendio,
         chuva_por_pico = EXCLUDED.chuva_por_pico,
+        saude_fontes = EXCLUDED.saude_fontes,
         atualizado_em = now();
 
     -- 2. Grava os dados recém-validados em 'atual'
@@ -153,6 +166,7 @@ BEGIN
         bolhas_chuva,
         bolhas_incendio,
         chuva_por_pico,
+        saude_fontes,
         atualizado_em
     )
     VALUES (
@@ -161,6 +175,7 @@ BEGIN
         p_bolhas_chuva,
         p_bolhas_incendio,
         p_chuva_por_pico,
+        p_saude_fontes,
         now()
     )
     ON CONFLICT (slot) DO UPDATE SET
@@ -168,6 +183,7 @@ BEGIN
         bolhas_chuva = EXCLUDED.bolhas_chuva,
         bolhas_incendio = EXCLUDED.bolhas_incendio,
         chuva_por_pico = EXCLUDED.chuva_por_pico,
+        saude_fontes = EXCLUDED.saude_fontes,
         atualizado_em = now();
 
     -- Se ainda não existia 'copia_seguranca' (primeira execução histórica), espelha 'atual'
@@ -177,6 +193,7 @@ BEGIN
         bolhas_chuva,
         bolhas_incendio,
         chuva_por_pico,
+        saude_fontes,
         atualizado_em
     )
     VALUES (
@@ -185,6 +202,7 @@ BEGIN
         p_bolhas_chuva,
         p_bolhas_incendio,
         p_chuva_por_pico,
+        p_saude_fontes,
         now()
     )
     ON CONFLICT (slot) DO NOTHING;
@@ -336,10 +354,10 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.rotacionar_estado_clima_picos(TIMESTAMPTZ, JSONB, JSONB, JSONB) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.rotacionar_estado_clima_picos(TIMESTAMPTZ, JSONB, JSONB, JSONB, JSONB) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.rotacionar_snapshot_altimetria_picos(TIMESTAMPTZ, JSONB) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.rotacionar_snapshot_malha_viaria_picos(TIMESTAMPTZ, TEXT, JSONB) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.rotacionar_estado_clima_picos(TIMESTAMPTZ, JSONB, JSONB, JSONB) TO service_role;
+GRANT EXECUTE ON FUNCTION public.rotacionar_estado_clima_picos(TIMESTAMPTZ, JSONB, JSONB, JSONB, JSONB) TO service_role;
 GRANT EXECUTE ON FUNCTION public.rotacionar_snapshot_altimetria_picos(TIMESTAMPTZ, JSONB) TO service_role;
 GRANT EXECUTE ON FUNCTION public.rotacionar_snapshot_malha_viaria_picos(TIMESTAMPTZ, TEXT, JSONB) TO service_role;
 

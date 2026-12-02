@@ -24,6 +24,7 @@ import {
   URL_NASA_FIRMS_AREA_CSV,
   URL_OPEN_METEO_FORECAST,
 } from "./tipos_clima.ts";
+import type { RegistroSaudeFontes } from "./saude_fontes.ts";
 
 interface FocoCalorSatelite {
   lat: number;
@@ -41,25 +42,31 @@ export async function coletarIncendiosFlorestaisContornos(
   picos: PicoCoordenada[],
   chaveNasaFirms: string,
   bolhasChuvaAtivas: BolhaChuvaJson[],
+  saude?: RegistroSaudeFontes,
 ): Promise<BolhaIncendioJson[]> {
   const regioes = agruparRegioesSinoticas(picos);
   let focosBrutos: FocoCalorSatelite[] = [];
   let fontePrimaria = "NASA_FIRMS_VIIRS_375M";
+  let usarInpe = true;
 
   if (chaveNasaFirms.length > 0) {
     try {
       focosBrutos = await buscarFocosNasaFirmsViirs(regioes, chaveNasaFirms);
+      saude?.registrarSucesso("nasa_firms", `${focosBrutos.length} focos VIIRS`);
+      usarInpe = false;
     } catch (erroNasa) {
+      saude?.registrarFalha("nasa_firms", erroNasa);
       console.warn(
-        `[sincronizar-clima-picos] NASA FIRMS indisponível (${erroNasa}); alternando para INPE BDQueimadas (sensores NASA MODIS/VIIRS).`,
+        `[sincronizar-clima-picos] NASA FIRMS indisponível (${erroNasa}); usando INPE BDQueimadas (registrado em saude_fontes).`,
       );
-      focosBrutos = [];
     }
+  } else {
+    saude?.registrarFalha("nasa_firms", "NASA_FIRMS_MAP_KEY não configurada");
   }
 
-  if (focosBrutos.length === 0) {
+  if (usarInpe) {
     fontePrimaria = "INPE_BDQUEIMADAS_NASA_VIIRS_MODIS";
-    focosBrutos = await buscarFocosInpeBdQueimadas(regioes);
+    focosBrutos = await buscarFocosInpeBdQueimadas(regioes, saude);
   }
 
   const focos = focosBrutos.filter(
@@ -242,6 +249,7 @@ export async function coletarIncendiosFlorestaisContornos(
   const condicoesAtuais =
     await consultarCondicoesAtuaisCentroidesIncendioOpenMeteo(
       candidatos.map((c) => ({ lat: c.latCentro, lon: c.lonCentro })),
+      saude,
     );
 
   const todasBolhasFogo: BolhaIncendioJson[] = [];
@@ -316,6 +324,7 @@ async function buscarFocosNasaFirmsViirs(
 
 async function buscarFocosInpeBdQueimadas(
   regioes: RegiaoSinotica[],
+  saude?: RegistroSaudeFontes,
 ): Promise<FocoCalorSatelite[]> {
   const agora = new Date();
   const datasUtc = [agora];
@@ -326,12 +335,22 @@ async function buscarFocosInpeBdQueimadas(
     `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, "0")}${String(d.getUTCDate()).padStart(2, "0")}`;
 
   const focos: FocoCalorSatelite[] = [];
+  const falhas: string[] = [];
   for (const d of datasUtc) {
     const url = `${URL_INPE_FOCOS_DIARIO_BR}/focos_diario_br_${formatarDia(d)}.csv`;
-    const resp = await fetch(url, {
-      headers: { "User-Agent": "ArestaSupabaseClimaSync/2.0" },
-    });
-    if (!resp.ok) continue;
+    let resp: Response;
+    try {
+      resp = await fetch(url, {
+        headers: { "User-Agent": "ArestaSupabaseClimaSync/2.4" },
+      });
+    } catch (erro) {
+      falhas.push(`${formatarDia(d)}: ${erro}`);
+      continue;
+    }
+    if (!resp.ok) {
+      falhas.push(`${formatarDia(d)}: HTTP ${resp.status}`);
+      continue;
+    }
     const csv = await resp.text();
     for (const f of extrairFocosDeCsv(
       csv,
@@ -349,6 +368,16 @@ async function buscarFocosInpeBdQueimadas(
       );
       if (dentro) focos.push(f);
     }
+  }
+  if (falhas.length === datasUtc.length) {
+    // Sem nenhum arquivo do dia, "zero focos" seria uma mentira: aborta para preservar os slots
+    saude?.registrarFalha("inpe_bdqueimadas", falhas.join("; "));
+    throw new Error(`INPE BDQueimadas indisponível (${falhas.join("; ")})`);
+  }
+  if (falhas.length > 0) {
+    saude?.registrarParcial("inpe_bdqueimadas", falhas.join("; "));
+  } else {
+    saude?.registrarSucesso("inpe_bdqueimadas", `${focos.length} focos na região`);
   }
   return deduplicarFocosPorCelula650m(focos);
 }
@@ -456,6 +485,7 @@ function deduplicarFocosPorCelula650m(
 
 async function consultarCondicoesAtuaisCentroidesIncendioOpenMeteo(
   pontos: Array<{ lat: number; lon: number }>,
+  saude?: RegistroSaudeFontes,
 ): Promise<
   Array<{
     rumoGraus: number;
@@ -483,6 +513,11 @@ async function consultarCondicoesAtuaisCentroidesIncendioOpenMeteo(
         headers: { "User-Agent": "ArestaSupabaseClimaSync/2.4" },
       });
       if (!resp.ok) {
+        // Vento padrão só orienta a pluma visual; a falha fica registrada para o app sinalizar
+        saude?.registrarParcial(
+          "open_meteo_vento_incendio",
+          `HTTP ${resp.status}; vento padrão aplicado a ${lote.length} focos`,
+        );
         resultado.push(
           ...lote.map(() => ({
             rumoGraus: 270,
@@ -514,7 +549,11 @@ async function consultarCondicoesAtuaisCentroidesIncendioOpenMeteo(
           };
         }),
       );
-    } catch (_) {
+    } catch (erro) {
+      saude?.registrarParcial(
+        "open_meteo_vento_incendio",
+        `${erro}; vento padrão aplicado a ${lote.length} focos`,
+      );
       resultado.push(
         ...lote.map(() => ({
           rumoGraus: 270,

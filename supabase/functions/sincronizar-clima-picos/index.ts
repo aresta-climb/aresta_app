@@ -18,6 +18,7 @@ import {
 } from "./cliente_supabase_slots.ts";
 import { buscarPicosDoIndiceProtobuf } from "./decodificador_indice_protobuf.ts";
 import { coletarIncendiosFlorestaisContornos } from "./incendios_satelite.ts";
+import { RegistroSaudeFontes } from "./saude_fontes.ts";
 import {
   calcularHashCatalogoViario,
   coletarMalhaViariaHierarquicaOsm,
@@ -69,6 +70,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
 
     const geradoEm = new Date().toISOString();
+    const saude = new RegistroSaudeFontes();
 
     // 1. Altimetria incremental (só baixa tiles SRTM 30m quando surgir pico novo no índice)
     const altimetriaExistente = await lerAltimetriaExistenteSupabase(
@@ -127,6 +129,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
           malhaViariaRotacionada = true;
         }
       } catch (erroOsm) {
+        saude.registrarFalha("overpass_osm", erroOsm);
         console.warn(
           `[sincronizar-clima-picos] Malha viária mantida no slot anterior: ${erroOsm}`,
         );
@@ -137,12 +140,14 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const chaveNasaFirms = (Deno.env.get("NASA_FIRMS_MAP_KEY") ?? "").trim();
     const [chuvaPorPicoBruta, bolhasChuva] = await Promise.all([
       coletarHistoricoChuvaPicosOpenMeteo(picos),
-      coletarTempestadesAoVivoContornosOpenMeteo(picos),
+      coletarTempestadesAoVivoContornosOpenMeteo(picos, { saude }),
     ]);
+    saude.registrarSucesso("open_meteo_historico", `${picos.length} picos`);
     const bolhasIncendio = await coletarIncendiosFlorestaisContornos(
       picos,
       chaveNasaFirms,
       bolhasChuva,
+      saude,
     );
 
     // Data civil local (America/Sao_Paulo), alinhada ao histórico horário `timezone=auto` dos picos
@@ -165,6 +170,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         p_bolhas_chuva: bolhasChuva,
         p_chuva_por_pico: chuvaPorPico,
         p_bolhas_incendio: bolhasIncendio,
+        p_saude_fontes: saude.paraJson(),
       },
     );
 
@@ -178,6 +184,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
       bolhas_ativas: bolhasChuva.length,
       bolhas_incendio_ativas: bolhasIncendio.length,
       picos_com_chuva_recente: Object.keys(chuvaPorPico).length,
+      fontes_degradadas: saude.fontesDegradadas(),
+      saude_fontes: saude.paraJson(),
     });
   } catch (erro) {
     const mensagem = erro instanceof Error ? erro.message : String(erro);

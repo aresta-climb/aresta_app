@@ -27,6 +27,7 @@ import {
   URL_OPEN_METEO_FORECAST,
   URL_RAINVIEWER_MAPAS,
 } from "./tipos_clima.ts";
+import type { RegistroSaudeFontes } from "./saude_fontes.ts";
 
 interface AmostraGradeClima {
   mmHora: number;
@@ -38,6 +39,8 @@ interface AmostraGradeClima {
 export interface OpcoesColetaTempestades {
   urlRainViewerMapas?: string;
   urlOpenMeteoForecast?: string;
+  /** Registro de saúde das fontes; falhas de radar e de malha ficam gravadas no snapshot. */
+  saude?: RegistroSaudeFontes;
 }
 
 /**
@@ -142,7 +145,11 @@ export async function coletarTempestadesAoVivoContornosOpenMeteo(
   const urlOpenMeteo = opcoes.urlOpenMeteoForecast ?? URL_OPEN_METEO_FORECAST;
 
   const regioes = agruparRegioesSinoticas(picos);
-  const metadadosRadar = await carregarMetadadosRadarRainViewer(urlMapasRadar);
+  const saude = opcoes.saude;
+  const metadadosRadar = await carregarMetadadosRadarRainViewer(
+    urlMapasRadar,
+    saude,
+  );
   const cacheTilesRadar = new Map<string, Float32Array>();
   const cacheCoberturaRadar = new Map<string, Uint8Array>();
   const candidatosGlobais: Array<{
@@ -201,6 +208,7 @@ export async function coletarTempestadesAoVivoContornosOpenMeteo(
           regiao,
           cacheTilesRadar,
           cacheCoberturaRadar,
+          saude,
         )
       : Promise.resolve(null);
 
@@ -259,6 +267,10 @@ export async function coletarTempestadesAoVivoContornosOpenMeteo(
       }),
       mosaicoRadarPromessa,
     ]);
+    saude?.registrarSucesso(
+      "open_meteo_malha",
+      `${pontosMeteo.length} pontos (vento e zonas cegas)`,
+    );
 
     // 2. Malha fina (~0,075° ≈ 8,3 km, até 136x136) sem dilatação externa de células secas
     const rowsInt = Math.max(32, Math.min(136, Math.round(spanLat / 0.075) + 1));

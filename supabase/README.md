@@ -14,6 +14,7 @@ Coletor modular servidor-a-servidor acionado periodicamente a cada **30 minutos*
 | Módulo | Responsabilidade |
 |---|---|
 | `index.ts` | Ponto de entrada `Deno.serve`: autentica o disparo (`service_role` ou `CRON_SECRET`) e orquestra as etapas transacionais. |
+| `saude_fontes.ts` | Registro de saúde por execução (`ok` / `parcial` / `falha`, horário e detalhe) de cada fonte externa, gravado em `estado_clima_picos.saude_fontes` para eliminar degradações silenciosas. |
 | `tipos_clima.ts` | Constantes físicas/endpoints (`limiarTempestadeAoVivoMmHora = 0,60 mm/h`) e contratos tipados de altimetria, tempestades e incêndios. |
 | `decodificador_indice_protobuf.ts` | Leitor zero-dependência de `indice.binarypb` (`Varint` + `ZigZag`). |
 | `altimetria_srtm.ts` | Extração incremental de base, cume e malha DEM `13×13` (`30m`) a partir de *tiles* PNG `Terrarium z=12` (`NASA SRTM`) exclusivamente no servidor. |

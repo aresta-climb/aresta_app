@@ -12,6 +12,96 @@ import {
   coletarTempestadesAoVivoContornosOpenMeteo,
 } from "./tempestades_open_meteo.ts";
 import { type PicoCoordenada, ZOOM_RADAR_RAINVIEWER } from "./tipos_clima.ts";
+import { RegistroSaudeFontes } from "./saude_fontes.ts";
+
+test(
+  "Saúde das fontes: catálogo RainViewer fora do ar e tiles com falha ficam registrados em vez de engolidos",
+  async () => {
+    let modo: "catalogo_fora" | "tiles_falhando" = "catalogo_fora";
+    const pngVazio = await gerarPngRgba256(() => [0, 0, 0, 0]);
+    const servidor = http.createServer((req, res) => {
+      const u = new URL(req.url ?? "/", "http://127.0.0.1");
+      const base = `http://127.0.0.1:${(servidor.address() as { port: number }).port}`;
+      if (u.pathname === "/public/weather-maps.json") {
+        if (modo === "catalogo_fora") {
+          res.writeHead(500).end();
+          return;
+        }
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(
+          JSON.stringify({
+            host: base,
+            radar: { past: [{ time: 1795900000, path: "/v2/radar/agora" }] },
+          }),
+        );
+        return;
+      }
+      if (u.pathname.startsWith("/v2/coverage/")) {
+        res.writeHead(500).end();
+        return;
+      }
+      if (u.pathname.startsWith("/v2/radar/agora/")) {
+        const partes = u.pathname.split("/");
+        // Falha determinística em metade dos tiles (tx par)
+        if (Number(partes[6]) % 2 === 0) {
+          res.writeHead(502).end();
+          return;
+        }
+        res.writeHead(200, { "content-type": "image/png" });
+        res.end(pngVazio);
+        return;
+      }
+      if (u.pathname === "/v1/forecast") {
+        const lats = (u.searchParams.get("latitude") ?? "").split(",");
+        const payload = lats.map(() => ({
+          current: {
+            precipitation: 0,
+            rain: 0,
+            showers: 0,
+            weather_code: 1,
+            cloud_cover: 10,
+            wind_speed_10m: 10,
+            wind_direction_10m: 90,
+          },
+        }));
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify(lats.length === 1 ? payload[0] : payload));
+        return;
+      }
+      res.writeHead(404).end();
+    });
+    await new Promise<void>((resolve) => servidor.listen(0, "127.0.0.1", resolve));
+    const base = `http://127.0.0.1:${(servidor.address() as { port: number }).port}`;
+    const picos: PicoCoordenada[] = [
+      { id: "cipo", latitude: -19.32, longitude: -43.61 },
+    ];
+
+    try {
+      const saudeCatalogo = new RegistroSaudeFontes();
+      await coletarTempestadesAoVivoContornosOpenMeteo(picos, {
+        urlRainViewerMapas: `${base}/public/weather-maps.json`,
+        urlOpenMeteoForecast: `${base}/v1/forecast`,
+        saude: saudeCatalogo,
+      });
+      assert.equal(saudeCatalogo.possuiFalha("radar_rainviewer"), true);
+      assert.equal(saudeCatalogo.paraJson()["open_meteo_malha"].status, "ok");
+
+      modo = "tiles_falhando";
+      const saudeTiles = new RegistroSaudeFontes();
+      await coletarTempestadesAoVivoContornosOpenMeteo(picos, {
+        urlRainViewerMapas: `${base}/public/weather-maps.json`,
+        urlOpenMeteoForecast: `${base}/v1/forecast`,
+        saude: saudeTiles,
+      });
+      const json = saudeTiles.paraJson();
+      assert.equal(json["radar_rainviewer"].status, "parcial");
+      assert.match(json["radar_rainviewer"].detalhe, /tiles de radar falharam/);
+      assert.equal(json["cobertura_radar"].status, "falha");
+    } finally {
+      servidor.close();
+    }
+  },
+);
 
 function crc32(buf: Uint8Array): number {
   let c = 0xffffffff;
