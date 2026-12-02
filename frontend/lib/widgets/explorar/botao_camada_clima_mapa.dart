@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
+import '../../data/modelos/modelos_estatisticas_clima.dart';
 import '../../idioma/tradutor_app.dart';
 import '../../navigation/funcoes_navegacao.dart';
 import '../../theme/cores_app.dart';
@@ -112,7 +113,7 @@ class DialogoAvisoPrecisaoClima extends StatelessWidget {
                       ),
                       const SizedBox(width: 7),
                       Text(
-                        '~85%',
+                        '~${EstudoEstatisticoClimaAresta.taxaReferenciaExibidaPercentual}%',
                         style: TextStyle(
                           fontFamily: 'Montserrat',
                           color: cores.chalkWhite,
@@ -130,7 +131,10 @@ class DialogoAvisoPrecisaoClima extends StatelessWidget {
                             color: cores.graniteEdge,
                             alignment: Alignment.centerLeft,
                             child: FractionallySizedBox(
-                              widthFactor: 0.85,
+                              widthFactor:
+                                  EstudoEstatisticoClimaAresta
+                                      .taxaReferenciaExibidaPercentual /
+                                  100.0,
                               child: Container(color: cores.rustIron),
                             ),
                           ),
