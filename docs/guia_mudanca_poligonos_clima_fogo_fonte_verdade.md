@@ -153,7 +153,7 @@ flowchart LR
 
 ### 7.2. Próximos Objetivos (em ordem)
 
-1. **Confirmar a correção da altimetria em produção** — após o `GRANT`, a execução deve reportar `novos_picos_altimetria: 0` e `leitura_altimetria_supabase: ok`.
+1. ✅ **Correção da altimetria confirmada em produção** (05:30 UTC de 02/12/2026): `GRANT` aplicado às 3 tabelas, `novos_picos_altimetria: 0`, `leitura_altimetria_supabase: ok (31 picos já gravados)`, job `5` com `200` em `net._http_response`.
 2. **Configurar `NASA_FIRMS_MAP_KEY`** e consultar também `VIIRS_NOAA20_NRT` e `VIIRS_NOAA21_NRT` (hoje só `VIIRS_SNPP_NRT`, o satélite mais antigo).
 3. **Malha viária**: o snapshot `snapshots_malha_viaria_picos` nunca foi preenchido. Testar servidores Overpass alternativos ou mover a etapa para o job Python da Fase 2.
 4. **Fase 1 no app**: ler `saude_fontes` em `SnapshotClimaAltimetria` e exibir no mapa a idade dos dados e "radar indisponível desde HH:MM"; tratar `vento padrão` da pluma de fogo como "direção desconhecida" em vez de desenhar `270°`.
