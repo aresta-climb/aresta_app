@@ -49,7 +49,11 @@ class FakeSyncService extends Fake implements SyncService {
   Future<bool> isNetworkDisabled() async => isNetworkDisabledResult;
 
   @override
-  Future<bool> downloadCrag(ResumoCroqui resumo) async {
+  Future<bool> downloadCrag(
+    ResumoCroqui resumo, {
+    Future<void> Function()? antesDeIniciar,
+  }) async {
+    await antesDeIniciar?.call();
     downloadedResumo = resumo;
     return downloadSuccess;
   }

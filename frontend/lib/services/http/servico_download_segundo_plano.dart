@@ -20,7 +20,8 @@ class ServicoDownloadSegundoPlano {
 
   /// Executa o download de um croqui específico utilizando o [SyncService] e atualizando as notificações nativas.
   ///
-  /// Retorna `true` se o download e a verificação atômica de arquivos forem bem sucedidos.
+  /// Chamadas concorrentes para o mesmo `resumo.id` são coalescidas atomicamente pelo [SyncService],
+  /// mantendo o indicador em `downloadingCrags` desde antes do diálogo de permissões até o `rename` final.
   Future<bool> executarDownload(ResumoCroqui resumo) async {
     final picoId = resumo.id;
     final nomePico = resumo.nome.isNotEmpty ? resumo.nome : picoId;
@@ -32,16 +33,18 @@ class ServicoDownloadSegundoPlano {
       }
     }
 
+    AppLogger.instance.logInfo(
+      '[ServicoDownloadSegundoPlano] Iniciando download do croqui $picoId ($nomePico)...',
+    );
+    syncService.downloadingCrags.addListener(atualizarNotificacaoProgresso);
+
     try {
-      AppLogger.instance.logInfo(
-        '[ServicoDownloadSegundoPlano] Iniciando download do croqui $picoId ($nomePico)...',
+      final sucesso = await syncService.downloadCrag(
+        resumo,
+        antesDeIniciar: () async {
+          await gerenciadorNotificacao.solicitarPermissoes();
+        },
       );
-
-      await gerenciadorNotificacao.solicitarPermissoes();
-
-      syncService.downloadingCrags.addListener(atualizarNotificacaoProgresso);
-
-      final sucesso = await syncService.downloadCrag(resumo);
 
       if (sucesso) {
         await gerenciadorNotificacao.notificarConclusao(picoId, nomePico);
@@ -56,18 +59,6 @@ class ServicoDownloadSegundoPlano {
         '[ServicoDownloadSegundoPlano] Download de $picoId finalizado com status: $sucesso',
       );
       return sucesso;
-    } catch (e, stack) {
-      AppLogger.instance.logFalhaSyncOuDownload(
-        'Exceção ao baixar croqui $picoId ($nomePico) em segundo plano',
-        error: e,
-        stackTrace: stack,
-      );
-      await gerenciadorNotificacao.notificarFalha(
-        picoId,
-        nomePico,
-        'Erro inesperado ao baixar croqui.',
-      );
-      return false;
     } finally {
       syncService.downloadingCrags.removeListener(atualizarNotificacaoProgresso);
     }

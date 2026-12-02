@@ -17,7 +17,7 @@ lib/view/
 │   ├── setor_functions.dart              - Itens de vias e rótulos de setor
 │   ├── via_functions.dart                - CorpoDetalhesVia e conversão de graus/proteções
 │   ├── meus_croquis_functions.dart       - Lista de croquis baixados
-│   ├── comunidade_functions.dart         - Cartões e links da aba Comunidade
+│   ├── comunidade_functions.dart         - Cartões e abertura resiliente de links externos da aba Comunidade (`LaunchMode.platformDefault` + `SnackBar`)
 │   ├── funcoes_hub_perfil_caderneta.dart - Cabeçalho com avatar/câmera, métricas e menu do Perfil
 │   ├── funcoes_caderneta.dart            - Histórico de ascensões e confirmação de exclusão
 │   ├── funcoes_configuracoes.dart        - Tema, preferências e conexão com Editor Desktop
@@ -41,7 +41,7 @@ lib/view/
     ├── registro_cadena_view_model.dart   - Registro/edição de cadena, voto de grau e nota pública opcional
     ├── home_view_model.dart              - Estado da Home e picos próximos
     ├── explorar_view_model.dart          - Busca, ordenação, clima/incêndios e downloads da aba Explorar
-    ├── cena_globo_explorar_view_model.dart - Estado interativo do Globo/Mapa (hidratação de assets, memoização de instância da rede viária Aresta, luz viária bidirecional, sonar e foco de câmera)
+    ├── cena_globo_explorar_view_model.dart - Estado interativo do Globo/Mapa (hidratação de assets, sincronização silenciosa de referências de relevo fora do build, memoização de curvas e rede viária Aresta, luz viária bidirecional, sonar e foco de câmera)
     ├── meus_croquis_view_model.dart      - Listagem e exclusão de croquis locais
     ├── pico_view_model.dart              - Estado online/offline, polling ETag e ações do Pico
     ├── mapa_global_view_model.dart       - Marcadores e estado do Mapa Global

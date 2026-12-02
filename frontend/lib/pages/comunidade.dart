@@ -73,7 +73,11 @@ class ComunidadePage extends StatelessWidget {
                     subtitle: vm.whatsapp.subtitulo,
                     iconData: Icons.chat_bubble_outline,
                     iconBgColor: const Color(0xFF128C7E), // WhatsApp Green
-                    onTap: vm.whatsapp.executar,
+                    onTap: () => acionarLinkComunidade(
+                      context,
+                      url: vm.whatsapp.url,
+                      nomeServico: vm.whatsapp.rotulo,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   buildActionCard(
@@ -82,7 +86,11 @@ class ComunidadePage extends StatelessWidget {
                     subtitle: vm.instagram.subtitulo,
                     iconData: Icons.camera_alt_outlined,
                     iconBgColor: const Color(0xFFE1306C), // Instagram Pink/Red
-                    onTap: vm.instagram.executar,
+                    onTap: () => acionarLinkComunidade(
+                      context,
+                      url: vm.instagram.url,
+                      nomeServico: vm.instagram.rotulo,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   buildActionCard(
@@ -91,7 +99,11 @@ class ComunidadePage extends StatelessWidget {
                     subtitle: vm.linkedin.subtitulo,
                     iconData: Icons.work_outline,
                     iconBgColor: const Color(0xFF0A66C2), // LinkedIn Blue
-                    onTap: vm.linkedin.executar,
+                    onTap: () => acionarLinkComunidade(
+                      context,
+                      url: vm.linkedin.url,
+                      nomeServico: vm.linkedin.rotulo,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   buildActionCard(
@@ -100,7 +112,11 @@ class ComunidadePage extends StatelessWidget {
                     subtitle: vm.discord.subtitulo,
                     iconData: Icons.discord,
                     iconBgColor: const Color(0xFF5865F2), // Discord Blurple
-                    onTap: vm.discord.executar,
+                    onTap: () => acionarLinkComunidade(
+                      context,
+                      url: vm.discord.url,
+                      nomeServico: vm.discord.rotulo,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   buildActionCard(
@@ -109,7 +125,11 @@ class ComunidadePage extends StatelessWidget {
                     subtitle: vm.github.subtitulo,
                     iconData: Icons.code,
                     iconBgColor: const Color(0xFF333333), // GitHub Dark Gray
-                    onTap: vm.github.executar,
+                    onTap: () => acionarLinkComunidade(
+                      context,
+                      url: vm.github.url,
+                      nomeServico: vm.github.rotulo,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   buildTermsCard(context),

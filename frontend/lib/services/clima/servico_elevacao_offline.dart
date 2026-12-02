@@ -114,26 +114,63 @@ class ServicoElevacaoOffline extends ChangeNotifier {
     }
   }
 
+  /// Sincroniza em lote as coordenadas geográficas dos picos do catálogo para fusão da malha `30m`
+  /// sincronizada via Supabase, coalescendo o incremento de [versaoDados] e a notificação opcional.
+  ///
+  /// Quando [notificar] é `false` (ex.: preparação ou leitura pura durante fases de ciclo de vida/build),
+  /// incorpora imediatamente as cotas já disponíveis em memória sem disparar [notifyListeners] síncrono.
+  void sincronizarCoordenadasPicosReferencia(
+    Iterable<({String id, double latitude, double longitude})> picos, {
+    bool notificar = true,
+  }) {
+    var alterou = false;
+    for (final p in picos) {
+      if (_registrarCoordenadaInterna(
+        id: p.id,
+        latitude: p.latitude,
+        longitude: p.longitude,
+      )) {
+        alterou = true;
+      }
+    }
+    if (alterou) {
+      _versaoDados++;
+      if (notificar && !_descartado) notifyListeners();
+    }
+  }
+
   /// Registra a coordenada geográfica de um pico do catálogo para fusão da malha `30m` sincronizada via Supabase.
   void registrarCoordenadaPicoReferencia({
     required String id,
     required double latitude,
     required double longitude,
+    bool notificar = true,
   }) {
-    if (id.isEmpty) return;
+    sincronizarCoordenadasPicosReferencia(
+      [(id: id, latitude: latitude, longitude: longitude)],
+      notificar: notificar,
+    );
+  }
+
+  bool _registrarCoordenadaInterna({
+    required String id,
+    required double latitude,
+    required double longitude,
+  }) {
+    if (id.isEmpty) return false;
     final atual = _coordenadasPorPico[id];
     if (atual != null &&
         (atual.lat - latitude).abs() < 1e-6 &&
         (atual.lon - longitude).abs() < 1e-6) {
-      return;
+      return false;
     }
     _coordenadasPorPico[id] = (lat: latitude, lon: longitude);
     final cotaRemota = _servicoClima.obterCotaAltimetrica(id);
     if (cotaRemota != null && cotaRemota.gradeDemMetros.isNotEmpty) {
       _cotasLocaisPorPico[id] = cotaRemota;
-      _versaoDados++;
-      if (!_descartado) notifyListeners();
+      return true;
     }
+    return false;
   }
 
   /// Amostra sincronamente em `O(1)` a cota SRTM real (100% offline e invariante ao `LOD`).

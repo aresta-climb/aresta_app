@@ -280,6 +280,19 @@ class CenaGloboExplorarViewModel extends ChangeNotifier {
     _modoRotaUsuarioAtivo = false;
   }
 
+  /// Sincroniza em lote as coordenadas de referência do catálogo sem disparar notificações síncronas em `build`.
+  void sincronizarReferenciasRelevo(
+    List<PicoRelevoReferencia> picosReferencia, {
+    bool notificar = false,
+  }) {
+    _servicoElevacao.sincronizarCoordenadasPicosReferencia(
+      picosReferencia.map(
+        (p) => (id: p.id, latitude: p.latitude, longitude: p.longitude),
+      ),
+      notificar: notificar,
+    );
+  }
+
   /// Obtém as curvas de nível ancoradas em coordenadas fixas do mundo para a região visível,
   /// solicitando tiles Terrarium sob demanda e reutilizando o cache `O(1)` durante o movimento da câmera.
   ConjuntoCurvasNivelMundo? obterCurvasNivelVisiveis({
@@ -302,13 +315,7 @@ class CenaGloboExplorarViewModel extends ChangeNotifier {
       fatorMargem: 1.08,
     );
 
-    for (final p in picosReferencia) {
-      _servicoElevacao.registrarCoordenadaPicoReferencia(
-        id: p.id,
-        latitude: p.latitude,
-        longitude: p.longitude,
-      );
-    }
+    sincronizarReferenciasRelevo(picosReferencia, notificar: false);
 
     final nivel = ExtratorCurvasNivelMundo.resolverNivelDetalhe(lod);
     final versao = _servicoElevacao.versaoDados;

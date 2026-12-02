@@ -12,7 +12,7 @@ Este diretório contém os testes unitários dos serviços de `lib/services/` e 
 | `comunidade/` | `ArmazenamentoFilaInteracoes`, `ClienteFilaInteracoesSupabase`, `ClienteFilaInteracoesFake`, `RepositorioInteracoesViaMemoria` e `RepositorioInteracoesViaFake` |
 | `catalogo/` | `RepositorioCatalogo` (`catalogo.db` em SQLite, sincronização incremental e buscas por texto/UID) |
 | `dataset/` e `repositorio_dataset_test.dart` | `DatasetRepository`, `GerenciadorArquivosLocais`, `GerenciadorSessaoOnline`, `NormalizadorCroqui` e `ExtratorMetadadosCroqui` |
-| `http/` e `sync_*_test.dart` | `ClienteHttpAresta`, `SyncService`, `SyncIsolate`, `SyncNetwork`, `SyncStorage`, `ServicoCroquiOnline` e `ServicoDownloadSegundoPlano` |
+| `http/` e `sync_*_test.dart` | `ClienteHttpAresta`, `SyncService` (incluindo coalescência atômica por `picoId`), `SyncIsolate`, `SyncNetwork`, `SyncStorage`, `ServicoCroquiOnline` e `ServicoDownloadSegundoPlano` (com `HttpServer` local + `GerenciadorNotificacaoDownloadFake`) |
 | `editor_croqui_test.dart` e `experimental_mode_test.dart` | Alternância entre modo oficial e experimental, caminhos em disco e limpeza de sessão (`nukeExperimentalData`) |
 | `feedback/` | Fila local, coleta de metadados, auditoria de hashes SHA-256 e envio multipart |
 | `firebase/` | `AppLogger`, `RemoteConfigService`, `TelemetryService`, `ServicoPerformance`, `ClassificadorDispositivo` e `ValidadorApp` |

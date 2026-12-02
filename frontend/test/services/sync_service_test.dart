@@ -6,6 +6,7 @@
 /// indiretamente via regex equivalente aplicada a JSONs de Croqui.
 library;
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
@@ -2844,6 +2845,157 @@ void main() {
             .where((t) => t.nome == 'sync_index_fase1')
             .last;
         expect(traceFase1Offline.atributos['status_http'], equals('offline'));
+      },
+    );
+
+    test(
+      'coalescia downloads concorrentes do mesmo picoId evitando colisao PathNotFoundException errno=2 e mantem downloadingCrags continuo (Issue #41)',
+      () async {
+        final tempDir = Directory.systemTemp.createTempSync('sync_41_');
+        addTearDown(() => tempDir.deleteSync(recursive: true));
+        PathProviderPlatform.instance = MockPathProviderPlatform(tempDir.path);
+
+        final croqui = Croqui(id: 'gravata', nome: 'Pedreira Dr. Gravatá');
+        final croquiBytes = croqui.writeToBuffer();
+        final croquiHash = sha256.convert(croquiBytes).toString();
+        final resumo = ResumoCroqui(
+          id: 'gravata',
+          nome: 'Pedreira Dr. Gravatá',
+          caminhoRelativo: 'gravata/compilado.binarypb',
+          checksumSha256Croqui: croquiHash,
+        );
+        final indice = Indice(croquis: [resumo]);
+        final fakeClient = FakeClient(
+          indice,
+          {'gravata/compilado.binarypb': croquiBytes},
+          '"etag-41"',
+        );
+
+        final sync = SyncService(
+          datasetRepository: repo,
+          client: ClienteHttpAresta.paraTestes(fakeClient),
+        )..mockIsolateSpawn = (mainFunc, args) async {
+            await downloadIsolateMain(args);
+          };
+
+        // Rastreia transições de downloadingCrags: não pode remover 'gravata' prematuramente no meio da operação!
+        var transicoesParaVazio = 0;
+        sync.downloadingCrags.addListener(() {
+          if (!sync.downloadingCrags.value.containsKey('gravata')) {
+            transicoesParaVazio++;
+          }
+        });
+
+        requestedPaths.clear();
+        final resultados = await Future.wait([
+          sync.downloadCrag(resumo),
+          sync.downloadCrag(resumo),
+        ]);
+
+        expect(resultados, equals([true, true]));
+        // Deve ter baixado o binarypb no servidor HTTP apenas 1 vez (coalescido)
+        final downloadsBinaryPb = requestedPaths
+            .where((u) => u.contains('gravata/compilado.binarypb'))
+            .length;
+        expect(downloadsBinaryPb, equals(1));
+        // E deve ter saído de downloadingCrags exatamente 1 única vez ao final completo (não 2 vezes por causa do finally interno!)
+        expect(transicoesParaVazio, equals(1));
+      },
+    );
+
+    test(
+      'coordena Fase 2 do syncIndex com downloadCrag manual ativo para o mesmo picoId tanto em sucesso quanto em falha',
+      () async {
+        final tempDir = Directory.systemTemp.createTempSync('sync_41_fase2_');
+        addTearDown(() => tempDir.deleteSync(recursive: true));
+        PathProviderPlatform.instance = MockPathProviderPlatform(tempDir.path);
+
+        final croquiNovo = Croqui(id: 'gravata_f2', nome: 'Gravatá Fase 2');
+        final croquiBytes = croquiNovo.writeToBuffer();
+        final croquiHash = sha256.convert(croquiBytes).toString();
+
+        final oldIndice = Indice(
+          croquis: [
+            ResumoCroqui(
+              id: 'gravata_f2',
+              nome: 'Gravatá Fase 2',
+              caminhoRelativo: 'gravata_f2/compilado.binarypb',
+              checksumSha256Croqui: 'hash_antigo',
+            ),
+          ],
+        );
+        final newResumo = ResumoCroqui(
+          id: 'gravata_f2',
+          nome: 'Gravatá Fase 2',
+          caminhoRelativo: 'gravata_f2/compilado.binarypb',
+          checksumSha256Croqui: croquiHash,
+        );
+        final newIndice = Indice(croquis: [newResumo]);
+
+        // Prepara índice e arquivo antigo no disco para que _updateDownloadedPicos detecte needsUpdate == true
+        final indiceFile = File(editor.indicePath(tempDir.path));
+        await indiceFile.parent.create(recursive: true);
+        await indiceFile.writeAsBytes(oldIndice.writeToBuffer());
+        final picoAntigo = File(
+          '${editor.downloadsPath(tempDir.path)}/gravata_f2/compilado.binarypb',
+        );
+        await picoAntigo.parent.create(recursive: true);
+        await picoAntigo.writeAsBytes(
+          Croqui(id: 'gravata_f2', nome: 'Antigo').writeToBuffer(),
+        );
+
+        // Caso 1: downloadCrag manual em voo (pausado em antesDeIniciar) conclui com sucesso
+        final fakeClientOk = FakeClient(
+          newIndice,
+          {'gravata_f2/compilado.binarypb': croquiBytes},
+          '"etag-f2-ok"',
+        );
+        final syncOk = SyncService(
+          datasetRepository: repo,
+          client: ClienteHttpAresta.paraTestes(fakeClientOk),
+        )..mockIsolateSpawn = (mainFunc, args) async {
+            await downloadIsolateMain(args);
+          };
+
+        final gateOk = Completer<void>();
+        final manualOk = syncOk.downloadCrag(
+          newResumo,
+          antesDeIniciar: () => gateOk.future,
+        );
+        final syncIndexOk = syncOk.syncIndex(auto: false);
+        await syncIndexOk;
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        gateOk.complete();
+        expect(await manualOk, isTrue);
+        expect(await syncOk.tarefaMidiasEmSegundoPlano, isEmpty);
+
+        // Caso 2: downloadCrag manual em voo falha em antesDeIniciar -> Fase 2 registra falha sem duplicar isolate
+        await indiceFile.writeAsBytes(oldIndice.writeToBuffer());
+        final fakeClientFail = FakeClient(
+          newIndice,
+          {'gravata_f2/compilado.binarypb': croquiBytes},
+          '"etag-f2-fail"',
+        );
+        final syncFail = SyncService(
+          datasetRepository: repo,
+          client: ClienteHttpAresta.paraTestes(fakeClientFail),
+        )..mockIsolateSpawn = (mainFunc, args) async {
+            await downloadIsolateMain(args);
+          };
+
+        final gateFail = Completer<void>();
+        final manualFail = syncFail.downloadCrag(
+          newResumo,
+          antesDeIniciar: () => gateFail.future,
+        );
+        await syncFail.syncIndex(auto: false, forceBypassCache: true);
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        gateFail.completeError(const SocketException('Sem rede'));
+        expect(await manualFail, isFalse);
+        expect(
+          await syncFail.tarefaMidiasEmSegundoPlano,
+          contains('Gravatá Fase 2'),
+        );
       },
     );
   });

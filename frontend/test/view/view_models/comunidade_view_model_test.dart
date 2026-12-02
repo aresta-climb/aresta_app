@@ -77,23 +77,26 @@ void main() {
       expect(vm.github.url, contains('github.com/aresta-climb'));
     });
 
-    test('executar em cada canal dispara a URL esperada via launcher', () {
+    test('executar em cada canal dispara a URL esperada via launcher e retorna Future<bool>', () async {
       final vm = ComunidadeViewModel.doServico(servico: fakeRemoteConfig);
 
-      vm.whatsapp.executar();
+      expect(await vm.whatsapp.executar(), isTrue);
       expect(mockLauncher.lastLaunchedUrl, fakeRemoteConfig.whatsappCommunityUrl);
 
-      vm.instagram.executar();
+      expect(await vm.instagram.executar(), isTrue);
       expect(mockLauncher.lastLaunchedUrl, 'https://www.instagram.com/arestaclimb/');
 
-      vm.linkedin.executar();
+      expect(await vm.linkedin.executar(), isTrue);
       expect(mockLauncher.lastLaunchedUrl, 'https://www.linkedin.com/company/arestaclimb/');
 
-      vm.discord.executar();
+      expect(await vm.discord.executar(), isTrue);
       expect(mockLauncher.lastLaunchedUrl, fakeRemoteConfig.discordCommunityUrl);
 
-      vm.github.executar();
+      expect(await vm.github.executar(), isTrue);
       expect(mockLauncher.lastLaunchedUrl, 'https://github.com/aresta-climb');
+
+      mockLauncher.shouldFail = true;
+      expect(await vm.instagram.executar(), isFalse);
     });
   });
 }

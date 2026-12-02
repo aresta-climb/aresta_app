@@ -262,19 +262,46 @@ class SyncService {
     }
   }
 
+  final Map<String, Future<bool>> _downloadsPorPicoAtivos = {};
+
   /// Realiza o download completo de um Crag e seus arquivos associados para o armazenamento local.
   ///
-  /// Retorna [true] se as operações de download e salvamento forem bem-sucedidas.
-  Future<bool> downloadCrag(ResumoCroqui resumo) async {
+  /// Chamadas concorrentes para o mesmo `resumo.id` são coalescidas em uma única execução em voo,
+  /// prevenindo escrita e `rename` concorrentes sobre arquivos `.tmp`.
+  /// [antesDeIniciar] permite executar pré-etapas assíncronas (ex.: solicitação de permissão de
+  /// notificações) já com o pico reservado em [downloadingCrags] e sob exclusão mútua.
+  Future<bool> downloadCrag(
+    ResumoCroqui resumo, {
+    Future<void> Function()? antesDeIniciar,
+  }) {
+    final String id = resumo.id;
+    if (id.isNotEmpty) {
+      final emVoo = _downloadsPorPicoAtivos[id];
+      if (emVoo != null) {
+        return emVoo;
+      }
+    }
+
+    final futuro = _executarDownloadCrag(
+      resumo,
+      antesDeIniciar: antesDeIniciar,
+    );
+    if (id.isNotEmpty) {
+      _downloadsPorPicoAtivos[id] = futuro;
+    }
+    return futuro.whenComplete(() {
+      if (_downloadsPorPicoAtivos[id] == futuro) {
+        _downloadsPorPicoAtivos.remove(id);
+      }
+    });
+  }
+
+  Future<bool> _executarDownloadCrag(
+    ResumoCroqui resumo, {
+    Future<void> Function()? antesDeIniciar,
+  }) async {
     final String id = resumo.id;
     final String url = resumo.caminhoRelativo;
-
-    if (await isNetworkDisabled()) {
-      AppLogger.instance.logAviso(
-        'Download abortado: O aplicativo está em uma versão descontinuada.',
-      );
-      return false;
-    }
 
     if (url.isEmpty || id.isEmpty) {
       AppLogger.instance.logError(
@@ -283,8 +310,20 @@ class SyncService {
       );
       return false;
     }
+
     downloadingCrags.value = {...downloadingCrags.value, id: 0.0};
     try {
+      if (await isNetworkDisabled()) {
+        AppLogger.instance.logAviso(
+          'Download abortado: O aplicativo está em uma versão descontinuada.',
+        );
+        return false;
+      }
+
+      if (antesDeIniciar != null) {
+        await antesDeIniciar();
+      }
+
       AppLogger.instance.logInfo('Baixando pico $id de $url...');
 
       // Garanta que temos o indice local sincronizado com o remoto antes de
@@ -296,7 +335,11 @@ class SyncService {
         datasetRepository.editorDeCroqui.downloadsPath(directory.path),
       );
 
-      _SyncUpdates updates = await _downloadOrUpdatePico(resumo, downloadsDir);
+      _SyncUpdates updates = await _downloadOrUpdatePico(
+        resumo,
+        downloadsDir,
+        limparProgressoAoConcluir: false,
+      );
       bool success = !updates.hasErrors;
 
       if (!success) {
@@ -319,6 +362,7 @@ class SyncService {
             updates = await _downloadOrUpdatePico(
               updatedResumoList.first,
               downloadsDir,
+              limparProgressoAoConcluir: false,
             );
             success = !updates.hasErrors;
           }
@@ -957,6 +1001,17 @@ class SyncService {
           }
 
           if (needsUpdate) {
+            final downloadManualAtivo = _downloadsPorPicoAtivos[newResumo.id];
+            if (downloadManualAtivo != null) {
+              final concluiuManual = await downloadManualAtivo;
+              if (concluiuManual) {
+                updates.picosAtualizadosComSucesso.add(newResumo.id);
+              } else {
+                updates.failedPicos.add(newResumo.nome);
+                updates.hasErrors = true;
+              }
+              continue;
+            }
             AppLogger.instance.logInfo(
               'Pico ${newResumo.id} requires update (outdated or fallback). Updating...',
             );
@@ -1098,8 +1153,9 @@ class SyncService {
   /// NOTA: Essa função deve ser chamada após garantir que o índice já está atualizado.
   Future<_SyncUpdates> _downloadOrUpdatePico(
     ResumoCroqui newResumo,
-    Directory downloadsDir,
-  ) async {
+    Directory downloadsDir, {
+    bool limparProgressoAoConcluir = true,
+  }) async {
     final updates = _SyncUpdates();
     final currentIndice = datasetRepository.indiceData.value;
     if (currentIndice == null) {
@@ -1196,7 +1252,9 @@ class SyncService {
       updates.hasErrors = true;
       return updates;
     } finally {
-      downloadingCrags.value = {...downloadingCrags.value}..remove(id);
+      if (limparProgressoAoConcluir) {
+        downloadingCrags.value = {...downloadingCrags.value}..remove(id);
+      }
     }
   }
 

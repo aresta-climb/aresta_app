@@ -7,12 +7,16 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/data/modelos/modelos_clima_pico.dart';
+import 'package:frontend/services/clima/armazenamento_clima_local.dart';
+import 'package:frontend/services/clima/servico_clima_altimetria.dart';
 import 'package:frontend/services/clima/servico_elevacao_offline.dart';
 import 'package:frontend/services/clima/servico_malha_viaria_offline.dart';
 import 'package:frontend/view/view_models/cena_globo_explorar_view_model.dart';
 import 'package:frontend/widgets/explorar/componentes_marcador_globo.dart';
 import 'package:frontend/widgets/explorar/controlador_camera_globo.dart';
 import 'package:frontend/widgets/explorar/malha_relevo_lod.dart';
+
+import '../../fakes/cliente_clima_altimetria_fake.dart';
 
 class _FonteMalhaViariaDeterministica implements FonteRemotaMalhaViaria {
   String? versaoRemota;
@@ -592,5 +596,79 @@ void main() {
       final vmPadrao = CenaGloboExplorarViewModel(lodInicialCamera: 0.0);
       vmPadrao.dispose();
     });
+
+    test(
+      'obterCurvasNivelVisiveis permanece puro sem disparar notifyListeners quando cota DEM 30m ja esta em memoria (Issue #42)',
+      () async {
+        final dirTemp = await Directory.systemTemp.createTemp('cena_elev_42_');
+        addTearDown(() => dirTemp.delete(recursive: true));
+
+        final servicoClima = ServicoClimaAltimetria(
+          armazenamento: ArmazenamentoClimaLocal(
+            provedorDiretorioBase: () async => dirTemp.path,
+          ),
+          fonteRemota: ClienteClimaAltimetriaFake(
+            snapshotInicial: SnapshotClimaAltimetria(
+              geradoEm: DateTime.utc(2026, 12, 1, 12, 30),
+              bolhasChuva: const [],
+              chuvaPorPico: const {},
+              altimetriaPorPico: {
+                'igarape': CotaAltimetricaPico(
+                  altitudeBaseMetros: 980,
+                  altitudePicoMetros: 1430,
+                  altitudePontoMetros: 1410,
+                  dimensaoGradeDem: 3,
+                  raioGradeDemGraus: 0.024,
+                  gradeDemMetros: List<int>.filled(9, 1410),
+                ),
+              },
+            ),
+          ),
+        );
+        addTearDown(servicoClima.dispose);
+        await servicoClima.sincronizarSeNecessario(
+          forcar: true,
+          idsPicosCatalogo: const ['igarape'],
+        );
+
+        final servicoElevacao = ServicoElevacaoOffline(
+          servicoClima: servicoClima,
+        );
+        addTearDown(servicoElevacao.dispose);
+
+        final vm = CenaGloboExplorarViewModel(
+          lodInicialCamera: 3.10,
+          servicoElevacao: servicoElevacao,
+        );
+        addTearDown(vm.dispose);
+
+        var notificacoesDuranteConsulta = 0;
+        vm.addListener(() => notificacoesDuranteConsulta++);
+
+        final ctrl = ControladorCameraGlobo(
+          latitudeInicial: -20.07,
+          longitudeInicial: -44.32,
+          lodInicial: 3.10,
+        );
+        addTearDown(ctrl.dispose);
+
+        final curvas = vm.obterCurvasNivelVisiveis(
+          controlador: ctrl,
+          tamanhoTela: const ui.Size(400, 800),
+          picosReferencia: const [
+            PicoRelevoReferencia(
+              id: 'igarape',
+              latitude: -20.07,
+              longitude: -44.32,
+              altitudeBaseMetros: 980,
+              altitudePicoMetros: 1430,
+            ),
+          ],
+        );
+
+        expect(curvas, isNotNull);
+        expect(notificacoesDuranteConsulta, equals(0));
+      },
+    );
   });
 }

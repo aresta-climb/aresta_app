@@ -18,12 +18,14 @@ class MockUrlLauncherPlatform extends Fake
     with MockPlatformInterfaceMixin
     implements UrlLauncherPlatform {
   String? lastLaunchedUrl;
+  LaunchOptions? lastLaunchOptions;
   bool shouldFail = false;
   bool shouldThrow = false;
 
   @override
   Future<bool> launchUrl(String url, LaunchOptions options) async {
     lastLaunchedUrl = url;
+    lastLaunchOptions = options;
     if (shouldThrow) {
       throw Exception('Falha ao abrir URL nativa');
     }
@@ -255,29 +257,36 @@ void main() {
       expect(mockTelemetria.recordedParams['abrir_politica_privacidade']?['origem'], 'comunidade');
     });
 
-    group('abrirLinkExterno', () {
-      test('abre URL e registra telemetria de link_externo com sucesso', () async {
+    group('abrirLinkExterno e acionarCanalComunidade (Issue #26)', () {
+      test('abre URL com LaunchMode.platformDefault, retorna true e registra telemetria', () async {
         const url = 'https://instagram.com/arestaclimb';
         const servico = 'Instagram';
 
-        await abrirLinkExterno(url, servico);
+        final abriu = await abrirLinkExterno(url, servico);
 
+        expect(abriu, isTrue);
         expect(mockLauncher.lastLaunchedUrl, equals(url));
+        expect(
+          mockLauncher.lastLaunchOptions?.mode,
+          equals(PreferredLaunchMode.platformDefault),
+        );
         expect(mockTelemetria.recordedEvents, contains('link_externo'));
         final params = mockTelemetria.recordedParams['link_externo']!;
         expect(params['acao'], equals('abrir_link_externo'));
         expect(params['origem'], equals('comunidade'));
         expect(params['detalhe'], equals(url));
         expect(mockLogger.recordedErrors, isEmpty);
+        expect(mockLogger.recordedWarnings, isEmpty);
       });
 
-      test('captura falha ao abrir link e registra contexto no AppLogger', () async {
+      test('retorna false e registra erro no AppLogger quando launchUrl lanca excecao', () async {
         mockLauncher.shouldThrow = true;
         const url = 'https://chat.whatsapp.com/invalido';
         const servico = 'WhatsApp';
 
-        await abrirLinkExterno(url, servico);
+        final abriu = await abrirLinkExterno(url, servico);
 
+        expect(abriu, isFalse);
         expect(mockTelemetria.recordedEvents, contains('link_externo'));
         expect(
           mockLogger.recordedErrors.any(
@@ -287,19 +296,53 @@ void main() {
         );
       });
 
-      test('registra erro no AppLogger quando launchUrl retorna false sem lancar excecao', () async {
+      test('retorna false e registra apenas logAviso (sem logError) quando o SO recusa abrir o link', () async {
         mockLauncher.shouldFail = true;
-        const url = 'https://chat.whatsapp.com/semApp';
-        const servico = 'WhatsApp';
+        const url = 'https://www.instagram.com/arestaclimb/';
+        const servico = 'Instagram';
 
-        await abrirLinkExterno(url, servico);
+        final abriu = await abrirLinkExterno(url, servico);
 
+        expect(abriu, isFalse);
         expect(mockTelemetria.recordedEvents, contains('link_externo'));
+        expect(mockLogger.recordedErrors, isEmpty);
         expect(
-          mockLogger.recordedErrors.any(
-            (e) => e['contextMessage'].contains('Falha ao abrir link do WhatsApp ($url)'),
+          mockLogger.recordedWarnings.any(
+            (aviso) => aviso.contains('Instagram') && aviso.contains(url),
           ),
           isTrue,
+        );
+      });
+
+      testWidgets('acionarLinkComunidade exibe SnackBar com a URL somente quando a abertura retorna false', (WidgetTester tester) async {
+        await tester.pumpWidget(
+          buildTestableWidget(
+            Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => acionarLinkComunidade(
+                  context,
+                  url: 'https://www.instagram.com/arestaclimb/',
+                  nomeServico: 'Instagram',
+                ),
+                child: const Text('Abrir Instagram'),
+              ),
+            ),
+          ),
+        );
+
+        // Sucesso: nenhum SnackBar
+        await tester.tap(find.text('Abrir Instagram'));
+        await tester.pumpAndSettle();
+        expect(find.byType(SnackBar), findsNothing);
+
+        // Recusa do SO: exibe SnackBar com a URL
+        mockLauncher.shouldFail = true;
+        await tester.tap(find.text('Abrir Instagram'));
+        await tester.pumpAndSettle();
+        expect(find.byType(SnackBar), findsOneWidget);
+        expect(
+          find.textContaining('https://www.instagram.com/arestaclimb/'),
+          findsOneWidget,
         );
       });
     });

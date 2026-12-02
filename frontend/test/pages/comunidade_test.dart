@@ -29,14 +29,18 @@ class MockUrlLauncherPlatform extends Fake
     with MockPlatformInterfaceMixin
     implements UrlLauncherPlatform {
   bool shouldThrow = false;
+  bool shouldFail = false;
   String? lastLaunchedUrl;
+  LaunchOptions? lastLaunchOptions;
 
   @override
   Future<bool> launchUrl(String url, LaunchOptions options) async {
     lastLaunchedUrl = url;
+    lastLaunchOptions = options;
     if (shouldThrow) {
       throw Exception('Falha ao abrir URL nativa');
     }
+    if (shouldFail) return false;
     return true;
   }
 }
@@ -393,5 +397,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(mockLauncher.lastLaunchedUrl, 'https://chat.whatsapp.com/custom');
   });
+
+  testWidgets(
+    'ComunidadePage usa LaunchMode.platformDefault e exibe SnackBar com URL registrando logAviso quando o SO recusa abrir link (Issue #26)',
+    (WidgetTester tester) async {
+      setScreenSize(tester);
+      await tester.pumpWidget(createTestWidget());
+      await tester.pumpAndSettle();
+
+      mockLauncher.shouldFail = true;
+      await tester.tap(find.text('INSTAGRAM OFICIAL'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+
+      expect(
+        mockLauncher.lastLaunchOptions?.mode,
+        equals(PreferredLaunchMode.platformDefault),
+      );
+      expect(mockLogger.recordedErrors, isEmpty);
+      expect(mockLogger.recordedWarnings, isNotEmpty);
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(
+        find.textContaining('https://www.instagram.com/arestaclimb/'),
+        findsOneWidget,
+      );
+    },
+  );
 }
 

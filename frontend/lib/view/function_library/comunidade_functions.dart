@@ -889,11 +889,11 @@ class _PrivacyBottomSheetContentState
   }
 }
 
-/// Abre uma URL externa no navegador do dispositivo, registrando telemetria de visualização
-/// e tratando exceções para garantir a resiliência da interface e observabilidade via [AppLogger].
-///
-/// Dispara evento [logLinkExterno] com origem `'comunidade'` para auditoria de engajamento do usuário.
-Future<void> abrirLinkExterno(String url, String nomeServico) async {
+/// Abre uma URL externa utilizando o modo padrão da plataforma ([LaunchMode.platformDefault]),
+/// registrando telemetria de engajamento (`link_externo`), rebaixando recusas silenciosas do
+/// sistema operacional (`launched == false`) para [AppLogger.logAviso] e reservando [AppLogger.logError]
+/// apenas para exceções inesperadas da plataforma.
+Future<bool> abrirLinkExterno(String url, String nomeServico) async {
   TelemetryService.instance.logLinkExterno(
     url,
     'comunidade',
@@ -902,19 +902,40 @@ Future<void> abrirLinkExterno(String url, String nomeServico) async {
   try {
     final launched = await launchUrl(
       Uri.parse(url),
-      mode: LaunchMode.externalApplication,
+      mode: LaunchMode.platformDefault,
     );
     if (!launched) {
-      AppLogger.instance.logError(
-        'Falha ao abrir link do $nomeServico ($url)',
-        stackTrace: StackTrace.current,
+      AppLogger.instance.logAviso(
+        'Falha ao abrir link do $nomeServico ($url): recusado pelo sistema operacional.',
       );
+      return false;
     }
+    return true;
   } catch (e, stackTrace) {
     AppLogger.instance.logError(
       'Erro ao abrir link do $nomeServico ($url)',
       error: e,
       stackTrace: stackTrace,
     );
+    return false;
+  }
+}
+
+/// Aciona a abertura de um link externo da Comunidade e exibe um [SnackBar] informativo
+/// contendo o endereço de destino caso o sistema operacional recuse ou falhe ao abri-lo.
+Future<void> acionarLinkComunidade(
+  BuildContext context, {
+  required String url,
+  required String nomeServico,
+}) async {
+  final abriu = await abrirLinkExterno(url, nomeServico);
+  if (!abriu && context.mounted) {
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('${context.tr(ChaveTexto.comumErroAbrirLink)} ($url)'),
+        ),
+      );
   }
 }

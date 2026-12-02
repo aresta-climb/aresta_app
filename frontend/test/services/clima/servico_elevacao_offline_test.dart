@@ -188,5 +188,91 @@ void main() {
         );
       },
     );
+
+    test(
+      'sincroniza lote de coordenadas silenciosamente quando notificar=false e coalescia notificacao unica quando notificar=true',
+      () async {
+        final dirTemp = await Directory.systemTemp.createTemp('elev_lote_');
+        addTearDown(() => dirTemp.delete(recursive: true));
+
+        final fakeRemoto = ClienteClimaAltimetriaFake(
+          snapshotInicial: SnapshotClimaAltimetria(
+            geradoEm: DateTime.utc(2026, 12, 1, 12, 0),
+            bolhasChuva: const [],
+            chuvaPorPico: const {},
+            altimetriaPorPico: {
+              'p1': CotaAltimetricaPico(
+                altitudeBaseMetros: 900,
+                altitudePicoMetros: 1400,
+                altitudePontoMetros: 1380,
+                dimensaoGradeDem: 3,
+                raioGradeDemGraus: 0.024,
+                gradeDemMetros: List<int>.filled(9, 1380),
+              ),
+              'p2': CotaAltimetricaPico(
+                altitudeBaseMetros: 850,
+                altitudePicoMetros: 1250,
+                altitudePontoMetros: 1240,
+                dimensaoGradeDem: 3,
+                raioGradeDemGraus: 0.024,
+                gradeDemMetros: List<int>.filled(9, 1240),
+              ),
+              'p3': CotaAltimetricaPico(
+                altitudeBaseMetros: 800,
+                altitudePicoMetros: 1180,
+                altitudePontoMetros: 1170,
+                dimensaoGradeDem: 3,
+                raioGradeDemGraus: 0.024,
+                gradeDemMetros: List<int>.filled(9, 1170),
+              ),
+            },
+          ),
+        );
+        final servicoClima = ServicoClimaAltimetria(
+          armazenamento: ArmazenamentoClimaLocal(
+            provedorDiretorioBase: () async => dirTemp.path,
+          ),
+          fonteRemota: fakeRemoto,
+        );
+        addTearDown(servicoClima.dispose);
+        await servicoClima.sincronizarSeNecessario(
+          forcar: true,
+          idsPicosCatalogo: const ['p1', 'p2', 'p3'],
+        );
+
+        final servico = ServicoElevacaoOffline(
+          assetBundle: _AssetBundleTotalmenteFalho(),
+          servicoClima: servicoClima,
+        );
+        addTearDown(servico.dispose);
+
+        var notificacoes = 0;
+        servico.addListener(() => notificacoes++);
+
+        final versaoInicial = servico.versaoDados;
+        servico.sincronizarCoordenadasPicosReferencia(
+          const [
+            (id: 'p1', latitude: -20.10, longitude: -44.10),
+          ],
+          notificar: false,
+        );
+        expect(notificacoes, equals(0));
+        expect(servico.versaoDados, equals(versaoInicial + 1));
+        expect(
+          servico.amostrarElevacaoReal(latitude: -20.10, longitude: -44.10),
+          closeTo(1380.0, 1.0),
+        );
+
+        // Quando notificar=true com múltiplos picos inéditos, coalescia em 1 única notificação
+        servico.sincronizarCoordenadasPicosReferencia(
+          const [
+            (id: 'p2', latitude: -20.40, longitude: -43.50),
+            (id: 'p3', latitude: -19.30, longitude: -43.60),
+          ],
+        );
+        expect(notificacoes, equals(1));
+        expect(servico.versaoDados, equals(versaoInicial + 2));
+      },
+    );
   });
 }

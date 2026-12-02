@@ -1,123 +1,279 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
-import 'package:flutter/foundation.dart';
+import 'dart:async';
+import 'dart:io';
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:frontend/services/http/servico_download_segundo_plano.dart';
-import 'package:frontend/services/notificacoes/gerenciador_notificacao_download.dart';
+import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
-import 'package:mocktail/mocktail.dart';
-import 'package:frontend/services/http/sync_service.dart';
+import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
+import 'package:frontend/services/firebase/telemetria.dart';
+import 'package:frontend/services/http/cliente_http_aresta.dart';
+import 'package:frontend/services/http/servico_download_segundo_plano.dart';
+import 'package:frontend/services/http/sync_isolate.dart';
+import 'package:frontend/services/http/sync_service.dart';
+import 'package:frontend/services/repositorio_dataset.dart';
+import 'package:http/http.dart' as http;
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../fakes/gerenciador_notificacao_download_fake.dart';
 import '../../mocks/mock_app_logger.dart';
+import '../../mocks/mock_telemetria.dart';
 
-class MockSyncService extends Mock implements SyncService {}
+class _CaminhoTemporarioPlatform extends PathProviderPlatform
+    with MockPlatformInterfaceMixin {
+  final String caminho;
+  _CaminhoTemporarioPlatform(this.caminho);
 
-class MockGerenciadorNotificacaoDownload extends Mock
-    implements GerenciadorNotificacaoDownload {}
+  @override
+  Future<String?> getApplicationDocumentsPath() async => caminho;
+  @override
+  Future<String?> getApplicationSupportPath() async => caminho;
+  @override
+  Future<String?> getTemporaryPath() async => '$caminho/tmp';
+}
+
+class _ClienteRedeOffline extends http.BaseClient {
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    throw const SocketException('Sem conexão com a internet');
+  }
+}
 
 void main() {
-  setUpAll(() {
-    registerFallbackValue(ResumoCroqui());
-  });
+  TestWidgetsFlutterBinding.ensureInitialized();
+  HttpOverrides.global = null;
 
-  group('ServicoDownloadSegundoPlano com GerenciadorNotificacaoDownload', () {
-    late MockSyncService mockSyncService;
-    late MockGerenciadorNotificacaoDownload mockNotificador;
-    late MockAppLogger mockLogger;
-    late ServicoDownloadSegundoPlano servico;
-    late ValueNotifier<Map<String, double>> downloadingCragsNotifier;
+  group('ServicoDownloadSegundoPlano (SyncService real + HttpServer local)', () {
+    late Directory dirTemp;
+    late HttpServer servidorLocal;
+    late Map<String, List<int>> respostasServidor;
+    late Map<String, int> contagemRequisicoesPorCaminho;
+    late EditorDeCroqui editor;
+    late DatasetRepository repositorio;
+    late SyncService syncService;
+    late GerenciadorNotificacaoDownloadFake notificadorFake;
+    late MockAppLogger logger;
 
-    setUp(() {
-      mockLogger = MockAppLogger();
-      AppLogger.instance = mockLogger;
-      mockSyncService = MockSyncService();
-      mockNotificador = MockGerenciadorNotificacaoDownload();
-      downloadingCragsNotifier = ValueNotifier({});
+    setUp(() async {
+      dirTemp = await Directory.systemTemp.createTemp('dl_bg_test_');
+      PathProviderPlatform.instance = _CaminhoTemporarioPlatform(dirTemp.path);
+      SharedPreferences.setMockInitialValues({});
 
-      when(() => mockSyncService.downloadingCrags)
-          .thenReturn(downloadingCragsNotifier);
+      logger = MockAppLogger();
+      AppLogger.instance = logger;
+      TelemetryService.instance = MockTelemetryService();
 
-      when(() => mockNotificador.solicitarPermissoes())
-          .thenAnswer((_) async => true);
-      when(() => mockNotificador.atualizarProgresso(any(), any(), any()))
-          .thenAnswer((_) async {});
-      when(() => mockNotificador.notificarConclusao(any(), any()))
-          .thenAnswer((_) async {});
-      when(() => mockNotificador.notificarFalha(any(), any(), any()))
-          .thenAnswer((_) async {});
-
-      servico = ServicoDownloadSegundoPlano(
-        syncService: mockSyncService,
-        gerenciadorNotificacao: mockNotificador,
-      );
-    });
-
-    test('executarDownload solicita permissões, executa download e notifica conclusão', () async {
-      final resumo = ResumoCroqui(id: 'crag_1', nome: 'Pedra Grande');
-
-      when(() => mockSyncService.downloadCrag(any())).thenAnswer((_) async {
-        downloadingCragsNotifier.value = {'crag_1': 0.5};
-        return true;
+      respostasServidor = {};
+      contagemRequisicoesPorCaminho = {};
+      servidorLocal = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      servidorLocal.listen((HttpRequest req) {
+        final caminho = req.uri.path;
+        contagemRequisicoesPorCaminho[caminho] =
+            (contagemRequisicoesPorCaminho[caminho] ?? 0) + 1;
+        for (final entrada in respostasServidor.entries) {
+          if (caminho.endsWith(entrada.key)) {
+            req.response.add(entrada.value);
+            req.response.close();
+            return;
+          }
+        }
+        req.response.statusCode = 404;
+        req.response.close();
       });
 
-      final sucesso = await servico.executarDownload(resumo);
-
-      expect(sucesso, isTrue);
-      verify(() => mockNotificador.solicitarPermissoes()).called(1);
-      verify(() => mockSyncService.downloadCrag(resumo)).called(1);
-      verify(() => mockNotificador.atualizarProgresso('crag_1', 'Pedra Grande', 0.5)).called(1);
-      verify(() => mockNotificador.notificarConclusao('crag_1', 'Pedra Grande')).called(1);
+      final urlBase =
+          'http://${servidorLocal.address.address}:${servidorLocal.port}/v4';
+      editor = EditorDeCroqui()..editorUrl.value = urlBase;
+      SyncService.baseUrlOverride = urlBase;
+      repositorio = DatasetRepository(editorDeCroqui: editor);
+      syncService = SyncService(datasetRepository: repositorio)
+        ..mockIsolateSpawn = (mainFunc, args) async {
+          await downloadIsolateMain(args);
+        };
+      notificadorFake = GerenciadorNotificacaoDownloadFake();
     });
 
-    test('executarDownload notifica falha e registra apenas logAviso (sem crash fatal duplicado) quando syncService retorna false', () async {
-      final resumo = ResumoCroqui(id: 'crag_2', nome: 'Falha Baú');
-
-      when(() => mockSyncService.downloadCrag(any())).thenAnswer((_) async => false);
-
-      final sucesso = await servico.executarDownload(resumo);
-
-      expect(sucesso, isFalse);
-      verify(() => mockNotificador.solicitarPermissoes()).called(1);
-      verify(() => mockNotificador.notificarFalha('crag_2', 'Falha Baú', any())).called(1);
-
-      expect(mockLogger.recordedErrors, isEmpty);
-      expect(mockLogger.recordedWarnings, isNotEmpty);
-      expect(mockLogger.recordedWarnings.first, contains('crag_2'));
+    tearDown(() async {
+      SyncService.baseUrlOverride = null;
+      await servidorLocal.close(force: true);
+      if (await dirTemp.exists()) {
+        await dirTemp.delete(recursive: true);
+      }
     });
 
-    test('executarDownload captura exceção de rede e registra como logAviso sem abrir issue fatal', () async {
-      final resumo = ResumoCroqui(id: 'crag_3', nome: 'Erro Rede');
+    (ResumoCroqui, List<int>) prepararPicoNoServidor({
+      required String id,
+      required String nome,
+    }) {
+      final croqui = Croqui(id: id, nome: nome);
+      final croquiBytes = croqui.writeToBuffer();
+      final croquiHash = sha256.convert(croquiBytes).toString();
+      final resumo = ResumoCroqui(
+        id: id,
+        nome: nome,
+        caminhoRelativo: '$id/compilado.binarypb',
+        checksumSha256Croqui: croquiHash,
+      );
+      final indice = Indice(croquis: [resumo]);
+      respostasServidor['indice.binarypb'] = indice.writeToBuffer();
+      respostasServidor['$id/compilado.binarypb'] = croquiBytes;
+      return (resumo, croquiBytes);
+    }
 
-      when(() => mockSyncService.downloadCrag(any())).thenThrow(Exception('Falha de rede'));
+    test(
+      'executarDownload solicita permissoes, acompanha progresso real, persiste compilado.binarypb e notifica conclusao',
+      () async {
+        final (resumo, _) = prepararPicoNoServidor(
+          id: 'crag_1',
+          nome: 'Pedra Grande',
+        );
+        final servicoPadrao = ServicoDownloadSegundoPlano(
+          syncService: syncService,
+        );
+        expect(servicoPadrao.gerenciadorNotificacao, isNotNull);
 
-      final sucesso = await servico.executarDownload(resumo);
+        final servico = ServicoDownloadSegundoPlano(
+          syncService: syncService,
+          gerenciadorNotificacao: notificadorFake,
+        );
 
-      expect(sucesso, isFalse);
-      verify(() => mockNotificador.notificarFalha('crag_3', 'Erro Rede', any())).called(1);
+        final sucesso = await servico.executarDownload(resumo);
 
-      // Não deve ter gerado erro no recordedErrors, pois falhas de rede viram avisos contextuais (breadcrumbs)
-      expect(mockLogger.recordedErrors, isEmpty);
+        expect(sucesso, isTrue);
+        expect(notificadorFake.chamadasSolicitarPermissoes, equals(1));
+        expect(notificadorFake.progressosRegistrados, isNotEmpty);
+        expect(
+          notificadorFake.conclusoesRegistradas,
+          equals([(picoId: 'crag_1', nomePico: 'Pedra Grande')]),
+        );
+        expect(
+          File('${dirTemp.path}/downloads/crag_1/compilado.binarypb')
+              .existsSync(),
+          isTrue,
+        );
+      },
+    );
 
-      // Deve ter sido registrado como aviso
-      expect(mockLogger.recordedWarnings, isNotEmpty);
-      expect(mockLogger.recordedWarnings.first, contains('crag_3'));
-    });
+    test(
+      'executarDownload notifica falha e registra apenas logAviso quando o download falha por falta de rede',
+      () async {
+        final resumo = ResumoCroqui(
+          id: 'crag_offline',
+          nome: '',
+          caminhoRelativo: 'crag_offline/compilado.binarypb',
+          checksumSha256Croqui: 'abc123',
+        );
+        await servidorLocal.close(force: true);
+        final syncOffline = SyncService(
+          datasetRepository: repositorio,
+          client: ClienteHttpAresta.paraTestes(_ClienteRedeOffline()),
+        );
+        final servico = ServicoDownloadSegundoPlano(
+          syncService: syncOffline,
+          gerenciadorNotificacao: notificadorFake,
+        );
 
-    test('executarDownload captura erro de integridade e DEVE gerar crash fatal', () async {
-      final resumo = ResumoCroqui(id: 'crag_4', nome: 'Erro Hash');
+        final sucesso = await servico.executarDownload(resumo);
 
-      when(() => mockSyncService.downloadCrag(any()))
-          .thenThrow(Exception('Checksum SHA-256 mismatch'));
+        expect(sucesso, isFalse);
+        expect(notificadorFake.falhasRegistradas, hasLength(1));
+        expect(
+          notificadorFake.falhasRegistradas.single.nomePico,
+          equals('crag_offline'),
+        );
+        expect(logger.recordedErrors, isEmpty);
+        expect(logger.recordedWarnings, isNotEmpty);
+      },
+    );
 
-      final sucesso = await servico.executarDownload(resumo);
+    test(
+      'executarDownload captura excecao inesperada na permissao e registra falha critica ou de rede apropriadamente',
+      () async {
+        final (resumo, _) = prepararPicoNoServidor(
+          id: 'crag_erro_perm',
+          nome: 'Pedra Falha',
+        );
+        final servicoRede = ServicoDownloadSegundoPlano(
+          syncService: syncService,
+          gerenciadorNotificacao: _NotificadorErroPermissaoFake(
+            Exception('Falha de rede na permissao'),
+          ),
+        );
+        expect(await servicoRede.executarDownload(resumo), isFalse);
+        expect(logger.recordedErrors, isEmpty);
 
-      expect(sucesso, isFalse);
-      verify(() => mockNotificador.notificarFalha('crag_4', 'Erro Hash', any())).called(1);
+        final servicoCritico = ServicoDownloadSegundoPlano(
+          syncService: syncService,
+          gerenciadorNotificacao: _NotificadorErroPermissaoFake(
+            StateError('Canal de permissao corrompido'),
+          ),
+        );
+        expect(await servicoCritico.executarDownload(resumo), isFalse);
+        expect(
+          logger.recordedErrors.where((e) => e['fatal'] == true),
+          isNotEmpty,
+        );
+      },
+    );
 
-      final crashErrors = mockLogger.recordedErrors.where((e) => e['fatal'] == true).toList();
-      expect(crashErrors, isNotEmpty);
-      expect(crashErrors.first['contextMessage'], contains('crag_4'));
-    });
+    test(
+      'coalescia acionamentos concorrentes do mesmo picoId durante solicitacao de permissao sem duplicar download nem causar errno=2 (Issue #41)',
+      () async {
+        final (resumo, _) = prepararPicoNoServidor(
+          id: 'br_mg_betim_pedreira_dr_gravata',
+          nome: 'Pedreira Dr. Gravatá',
+        );
+        final bloqueador = Completer<bool>();
+        notificadorFake.bloqueadorPermissao = bloqueador;
+
+        final servico1 = ServicoDownloadSegundoPlano(
+          syncService: syncService,
+          gerenciadorNotificacao: notificadorFake,
+        );
+        final servico2 = ServicoDownloadSegundoPlano(
+          syncService: syncService,
+          gerenciadorNotificacao: notificadorFake,
+        );
+
+        // Primeiro clique fica aguardando resposta do diálogo nativo de permissão
+        final f1 = servico1.executarDownload(resumo);
+        await Future<void>.delayed(Duration.zero);
+
+        // O pico já deve constar imediatamente em downloadingCrags mesmo durante o diálogo de permissão!
+        expect(
+          syncService.downloadingCrags.value
+              .containsKey('br_mg_betim_pedreira_dr_gravata'),
+          isTrue,
+        );
+
+        // Segundo clique concorrente chega enquanto o primeiro ainda aguarda permissão
+        final f2 = servico2.executarDownload(resumo);
+        await Future<void>.delayed(Duration.zero);
+
+        bloqueador.complete(true);
+        final resultados = await Future.wait([f1, f2]);
+
+        expect(resultados, equals([true, true]));
+        expect(logger.recordedErrors, isEmpty);
+        expect(
+          contagemRequisicoesPorCaminho[
+              '/v4/br_mg_betim_pedreira_dr_gravata/compilado.binarypb'],
+          equals(1),
+        );
+        expect(syncService.downloadingCrags.value, isEmpty);
+      },
+    );
   });
+}
+
+class _NotificadorErroPermissaoFake extends GerenciadorNotificacaoDownloadFake {
+  final Object erro;
+  _NotificadorErroPermissaoFake(this.erro);
+
+  @override
+  Future<bool> solicitarPermissoes() async => throw erro;
 }

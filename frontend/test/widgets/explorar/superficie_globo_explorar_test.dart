@@ -1,16 +1,22 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/data/modelos/modelos_clima_pico.dart';
+import 'package:frontend/services/clima/armazenamento_clima_local.dart';
+import 'package:frontend/services/clima/servico_clima_altimetria.dart';
+import 'package:frontend/services/clima/servico_elevacao_offline.dart';
 import 'package:frontend/view/view_models/cena_globo_explorar_view_model.dart';
 import 'package:frontend/widgets/explorar/controlador_camera_globo.dart';
 import 'package:frontend/widgets/explorar/malha_relevo_lod.dart';
 import 'package:frontend/widgets/explorar/superficie_globo_explorar.dart';
+
+import '../../fakes/cliente_clima_altimetria_fake.dart';
 
 void main() {
   final picosTeste = <MarcadorPicoGlobo>[
@@ -883,6 +889,123 @@ void main() {
         ctrl.definirLod(0.90);
         await tester.pump();
         expect(ctrl.fatorModoViario, equals(0.0));
+      },
+    );
+
+    testWidgets(
+      'nao lanca FlutterError de setState durante build no LayoutBuilder quando malha DEM 30m ja esta em memoria (Issue #42)',
+      (WidgetTester tester) async {
+        await tester.binding.setSurfaceSize(const Size(400, 760));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final dirTemp = await tester.runAsync(
+          () => Directory.systemTemp.createTemp('globo_42_'),
+        );
+        addTearDown(() => dirTemp!.deleteSync(recursive: true));
+
+        final servicoClima = ServicoClimaAltimetria(
+          armazenamento: ArmazenamentoClimaLocal(
+            provedorDiretorioBase: () async => dirTemp!.path,
+          ),
+          fonteRemota: ClienteClimaAltimetriaFake(
+            snapshotInicial: SnapshotClimaAltimetria(
+              geradoEm: DateTime.utc(2026, 12, 1, 12, 37),
+              bolhasChuva: const [],
+              chuvaPorPico: const {},
+              altimetriaPorPico: {
+                'igarape': CotaAltimetricaPico(
+                  altitudeBaseMetros: 980,
+                  altitudePicoMetros: 1430,
+                  altitudePontoMetros: 1410,
+                  dimensaoGradeDem: 3,
+                  raioGradeDemGraus: 0.024,
+                  gradeDemMetros: List<int>.filled(9, 1410),
+                ),
+                'ouro_preto': CotaAltimetricaPico(
+                  altitudeBaseMetros: 1120,
+                  altitudePicoMetros: 1580,
+                  altitudePontoMetros: 1560,
+                  dimensaoGradeDem: 3,
+                  raioGradeDemGraus: 0.024,
+                  gradeDemMetros: List<int>.filled(9, 1560),
+                ),
+              },
+            ),
+          ),
+        );
+        addTearDown(servicoClima.dispose);
+        await tester.runAsync(
+          () => servicoClima.sincronizarSeNecessario(
+            forcar: true,
+            idsPicosCatalogo: const ['igarape', 'ouro_preto'],
+          ),
+        );
+
+        final servicoElevacao = ServicoElevacaoOffline(
+          servicoClima: servicoClima,
+        );
+        addTearDown(servicoElevacao.dispose);
+        await tester.runAsync(servicoElevacao.inicializar);
+
+        final ctrl = ControladorCameraGlobo(
+          latitudeInicial: -20.07,
+          longitudeInicial: -44.32,
+          lodInicial: 0.50,
+        );
+        addTearDown(ctrl.dispose);
+
+        final cena = CenaGloboExplorarViewModel(
+          lodInicialCamera: ctrl.lod,
+          servicoElevacao: servicoElevacao,
+        );
+        addTearDown(cena.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SuperficieGloboExplorar(
+                controlador: ctrl,
+                cenaViewModel: cena,
+                picos: [picosTeste.first],
+                bolhasAtivas: const [],
+                picoSelecionadoId: 'igarape',
+                aoSelecionarPicoNoMapa: (_) {},
+              ),
+            ),
+          ),
+        );
+        // Aguarda hidratação de malha e textura NASA finalizar (_hidratandoAssets = false)
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 150)),
+        );
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 150)),
+        );
+        await tester.pump();
+
+        // Aproxima câmera para LOD >= 2.70 (ativa curvas de nível no LayoutBuilder durante flushLayout!)
+        ctrl.definirLod(3.15);
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+
+        // Entrada de novo pico em didUpdateWidget com cota DEM já presente em memória
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SuperficieGloboExplorar(
+                controlador: ctrl,
+                cenaViewModel: cena,
+                picos: picosTeste.take(2).toList(),
+                bolhasAtivas: const [],
+                picoSelecionadoId: 'igarape',
+                aoSelecionarPicoNoMapa: (_) {},
+              ),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
       },
     );
   });

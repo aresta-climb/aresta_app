@@ -170,6 +170,10 @@ class _SuperficieGloboExplorarState extends State<SuperficieGloboExplorar>
       widget.bolhasAtivas.isNotEmpty || widget.incendiosAtivos.isNotEmpty;
 
   void _sincronizarCena({bool agendarRebuild = true}) {
+    _cena.sincronizarReferenciasRelevo(
+      _obterReferenciasRelevo(),
+      notificar: false,
+    );
     _cena.sincronizarSelecaoPicoAtivo(widget.picoSelecionadoId);
     _cena.sincronizarEstadoCena(
       controlador: widget.controlador,
