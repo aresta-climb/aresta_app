@@ -9,7 +9,8 @@ context: |
 rules:
   proposal:
     - OBRIGATÓRIO estar escrito em português brasileiro (PT-BR).
-    - Considerar integralmente os 9 princípios do AGENTS.md em qualquer
+    - Considerar integralmente os 11 princípios do AGENTS.md (incluindo a
+      proibição absoluta de dados mockados ou inventados em produção) em qualquer
       proposição.
   tasks:
     - OBRIGATÓRIO estar escrito em português brasileiro (PT-BR).
