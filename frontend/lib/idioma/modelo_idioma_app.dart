@@ -804,4 +804,8 @@ enum ChaveTexto {
   notifFalhaBaixarCroqui,
   feedbackRecebidoObrigado,
   sistemaMigracaoTentarNovamente,
+  explorarClimaAtualizadoAgora,
+  explorarClimaAtualizadoHaMin,
+  explorarClimaDadosAntigosHaMin,
+  explorarClimaRadarIndisponivelDesde,
 }

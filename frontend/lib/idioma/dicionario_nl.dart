@@ -870,4 +870,9 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
   ChaveTexto.feedbackRecebidoObrigado:
       'Feedback ontvangen! Heel erg bedankt voor het helpen verbeteren van de app.',
   ChaveTexto.sistemaMigracaoTentarNovamente: 'Opnieuw proberen',
+  ChaveTexto.explorarClimaAtualizadoAgora: 'Zojuist bijgewerkt',
+  ChaveTexto.explorarClimaAtualizadoHaMin: '{min} min geleden bijgewerkt',
+  ChaveTexto.explorarClimaDadosAntigosHaMin: 'Verouderde gegevens ({min} min)',
+  ChaveTexto.explorarClimaRadarIndisponivelDesde:
+      'Radar niet beschikbaar sinds {hora}',
 };

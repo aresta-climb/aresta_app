@@ -239,5 +239,112 @@ void main() {
         throwsFormatException,
       );
     });
+
+    test(
+      'serializa saude_fontes por fonte, avalia EstadoObservabilidadeClimaMapa e identifica vento desconhecido na pluma de incendio',
+      () {
+        final snapshotComSaude = SnapshotClimaAltimetria.deMapa({
+          'gerado_em': '2026-12-02T05:30:00Z',
+          'bolhas_chuva': const [],
+          'bolhas_incendio': const [
+            {
+              'id': 'fogo_sem_vento',
+              'lat': -19.34,
+              'lon': -43.62,
+              'potencia_frp_mw': 28.0,
+              'total_focos': 3,
+              'vento_rumo_graus': 0.0,
+              'vento_kmh': 0.0,
+              'contorno_externo': [
+                [-43.7, -19.4],
+                [-43.5, -19.4],
+                [-43.6, -19.2],
+              ],
+            },
+          ],
+          'chuva_por_pico': const {},
+          'altimetria_por_pico': const {},
+          'saude_fontes': {
+            'radar_rainviewer': {
+              'status': 'falha',
+              'verificado_em': '2026-12-02T05:29:00Z',
+              'detalhe': 'HTTP 503',
+            },
+            'cobertura_radar': {
+              'status': 'parcial',
+              'verificado_em': '2026-12-02T05:29:10Z',
+              'detalhe': '1 tile ausente',
+            },
+            'open_meteo_historico': {
+              'status': 'ok',
+              'verificado_em': '2026-12-02T05:29:20Z',
+              'detalhe': '31 picos',
+            },
+          },
+        });
+
+        expect(
+          snapshotComSaude.bolhasIncendio.single.possuiVentoConhecido,
+          isFalse,
+        );
+        expect(
+          snapshotComSaude.saudeFontes['radar_rainviewer']?.status,
+          equals(StatusSaudeFonteClima.falha),
+        );
+        expect(
+          snapshotComSaude.saudeFontes['cobertura_radar']?.status,
+          equals(StatusSaudeFonteClima.parcial),
+        );
+        expect(
+          snapshotComSaude.saudeFontes['open_meteo_historico']?.status,
+          equals(StatusSaudeFonteClima.ok),
+        );
+
+        final restaurado =
+            SnapshotClimaAltimetria.deMapa(snapshotComSaude.paraMapa());
+        expect(
+          restaurado.saudeFontes['radar_rainviewer']?.detalhe,
+          equals('HTTP 503'),
+        );
+
+        final obsDegradada = EstadoObservabilidadeClimaMapa.avaliar(
+          geradoEmUtc: snapshotComSaude.geradoEm,
+          agoraUtc: DateTime.utc(2026, 12, 2, 5, 45),
+          saudeFontes: snapshotComSaude.saudeFontes,
+        );
+        expect(obsDegradada.idadeDados, equals(const Duration(minutes: 15)));
+        expect(obsDegradada.dadosDesatualizados, isFalse);
+        expect(obsDegradada.radarIndisponivel, isTrue);
+        expect(obsDegradada.possuiAlertaDegradacao, isTrue);
+        expect(
+          obsDegradada.radarFalhouEmUtc,
+          equals(DateTime.utc(2026, 12, 2, 5, 29)),
+        );
+
+        final obsDefasada = EstadoObservabilidadeClimaMapa.avaliar(
+          geradoEmUtc: DateTime.utc(2026, 12, 2, 4, 0),
+          agoraUtc: DateTime.utc(2026, 12, 2, 5, 10),
+          saudeFontes: const {},
+        );
+        expect(obsDefasada.dadosDesatualizados, isTrue);
+        expect(obsDefasada.radarIndisponivel, isFalse);
+        expect(obsDefasada.possuiAlertaDegradacao, isTrue);
+
+        expect(
+          () => EstadoSaudeFonteClima.deMapa({
+            'status': 'desconhecido',
+            'verificado_em': '2026-12-02T05:29:00Z',
+          }),
+          throwsFormatException,
+        );
+        expect(
+          () => EstadoSaudeFonteClima.deMapa({
+            'status': 'ok',
+            'verificado_em': 'data-invalida',
+          }),
+          throwsFormatException,
+        );
+      },
+    );
   });
 }

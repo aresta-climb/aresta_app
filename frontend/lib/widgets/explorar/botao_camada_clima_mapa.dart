@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
+import '../../data/modelos/modelos_clima_pico.dart';
 import '../../idioma/tradutor_app.dart';
 import '../../navigation/funcoes_navegacao.dart';
 import '../../theme/cores_app.dart';
@@ -205,10 +206,14 @@ class BotaoCamadaClimaMapa extends StatelessWidget {
   /// Callback acionado quando o usuário ativa (após confirmar o aviso) ou desativa a camada.
   final ValueChanged<bool> aoAlterarAtivo;
 
+  /// Diagnóstico opcional de frescura do snapshot e disponibilidade do radar Doppler.
+  final EstadoObservabilidadeClimaMapa? observabilidade;
+
   const BotaoCamadaClimaMapa({
     super.key,
     required this.ativo,
     required this.aoAlterarAtivo,
+    this.observabilidade,
   });
 
   Future<void> _aoTocar(BuildContext context) async {
@@ -220,6 +225,34 @@ class BotaoCamadaClimaMapa extends StatelessWidget {
     if (confirmado) {
       aoAlterarAtivo(true);
     }
+  }
+
+  static String _formatarHoraLocal(DateTime utc) {
+    final local = utc.toLocal();
+    final h = local.hour.toString().padLeft(2, '0');
+    final m = local.minute.toString().padLeft(2, '0');
+    return '$h:$m';
+  }
+
+  String _rotuloObservabilidade(EstadoObservabilidadeClimaMapa obs) {
+    if (obs.radarIndisponivel) {
+      final hora = _formatarHoraLocal(obs.radarFalhouEmUtc ?? obs.geradoEmUtc);
+      return tr(ChaveTexto.explorarClimaRadarIndisponivelDesde, {'hora': hora});
+    }
+    final minutos = obs.idadeDados.inMinutes;
+    if (obs.dadosDesatualizados) {
+      return tr(
+        ChaveTexto.explorarClimaDadosAntigosHaMin,
+        {'min': minutos.toString()},
+      );
+    }
+    if (minutos < 2) {
+      return tr(ChaveTexto.explorarClimaAtualizadoAgora);
+    }
+    return tr(
+      ChaveTexto.explorarClimaAtualizadoHaMin,
+      {'min': minutos.toString()},
+    );
   }
 
   @override
@@ -234,53 +267,105 @@ class BotaoCamadaClimaMapa extends StatelessWidget {
         : const Color(0xCC10141A);
     final corIcone = ativo ? cores.rustIron : const Color(0xFF9CA3AF);
     final corTexto = ativo ? cores.chalkWhite : const Color(0xFFD1D5DB);
+    final obs = ativo ? observabilidade : null;
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        key: const Key('botao_camada_clima_mapa'),
-        borderRadius: BorderRadius.circular(20),
-        onTap: () => _aoTocar(context),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: corFundo,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Material(
+          color: Colors.transparent,
+          child: InkWell(
+            key: const Key('botao_camada_clima_mapa'),
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: corBorda, width: ativo ? 1.25 : 1.0),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                ativo
-                    ? Icons.thunderstorm_rounded
-                    : Icons.thunderstorm_outlined,
-                size: 14,
-                color: corIcone,
+            onTap: () => _aoTocar(context),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: corFundo,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: corBorda, width: ativo ? 1.25 : 1.0),
               ),
-              const SizedBox(width: 6),
-              Text(
-                tr(ChaveTexto.explorarBotaoClimaMapa),
-                style: TextStyle(
-                  color: corTexto,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    ativo
+                        ? Icons.thunderstorm_rounded
+                        : Icons.thunderstorm_outlined,
+                    size: 14,
+                    color: corIcone,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    tr(ChaveTexto.explorarBotaoClimaMapa),
+                    style: TextStyle(
+                      color: corTexto,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: ativo ? cores.rustIron : const Color(0xFF6B7280),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 6),
-              Container(
-                width: 6,
-                height: 6,
-                decoration: BoxDecoration(
-                  color: ativo ? cores.rustIron : const Color(0xFF6B7280),
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
-      ),
+        if (obs != null) ...[
+          const SizedBox(height: 5),
+          IgnorePointer(
+            child: Container(
+              key: const Key('pilula_saude_clima_mapa'),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+              decoration: BoxDecoration(
+                color: obs.possuiAlertaDegradacao
+                    ? const Color(0xE6281812)
+                    : const Color(0xCC10141A),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: obs.possuiAlertaDegradacao
+                      ? const Color(0xFFD97706).withValues(alpha: 0.72)
+                      : Colors.white12,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    obs.possuiAlertaDegradacao
+                        ? Icons.warning_amber_rounded
+                        : Icons.schedule_rounded,
+                    size: 11,
+                    color: obs.possuiAlertaDegradacao
+                        ? const Color(0xFFF59E0B)
+                        : const Color(0xFF9CA3AF),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    _rotuloObservabilidade(obs),
+                    style: TextStyle(
+                      color: obs.possuiAlertaDegradacao
+                          ? const Color(0xFFFDE68A)
+                          : const Color(0xFFD1D5DB),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

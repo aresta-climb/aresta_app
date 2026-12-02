@@ -382,6 +382,10 @@ class BolhaIncendioRegional {
     this.nucleosIntensos = const [],
   });
 
+  /// Verdadeiro quando o vento local em `10m` foi efetivamente obtido (`> 0 km/h`);
+  /// quando falso, a pluma de fumaça dispersa verticalmente sem inventar direção.
+  bool get possuiVentoConhecido => ventoVelocidadeKmh > 0;
+
   /// Determina o nível visual (`1..4`) combinando potência radiativa (`FRP`), contagem de focos e núcleos internos.
   NivelSeveridadeIncendio get nivelSeveridade {
     if (potenciaFrpMw >= 75.0 ||

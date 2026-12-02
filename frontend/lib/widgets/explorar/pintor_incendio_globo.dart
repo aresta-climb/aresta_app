@@ -91,10 +91,13 @@ abstract final class PintorIncendioGlobo {
       if (centroSobChuva) continue;
 
       final severidade = f.nivelSeveridade;
+      final temVento = f.possuiVentoConhecido;
       final rumoRad = f.ventoRumoGraus * _grausParaRad;
-      final uLon = math.sin(rumoRad);
-      final uLat = math.cos(rumoRad);
-      final fatorVel = (f.ventoVelocidadeKmh / 20.0).clamp(0.45, 2.20);
+      final uLon = temVento ? math.sin(rumoRad) : 0.0;
+      final uLat = temVento ? math.cos(rumoRad) : 0.0;
+      final fatorVel = temVento
+          ? (f.ventoVelocidadeKmh / 20.0).clamp(0.45, 2.20)
+          : 0.45;
 
       final projBruta = _projetarAnel(
         anel: f.contornoExterno,
@@ -158,13 +161,15 @@ abstract final class PintorIncendioGlobo {
       );
       final centroMundoFogo = Offset(ptCentroFogo.x, ptCentroFogo.y);
 
-      final dirVentoTela = _estimarVetorVentoTela(
-        incendio: f,
-        uLon: uLon,
-        uLat: uLat,
-        tamanhoTela: tamanhoTela,
-        controlador: controlador,
-      );
+      final dirVentoTela = temVento
+          ? _estimarVetorVentoTela(
+              incendio: f,
+              uLon: uLon,
+              uLat: uLat,
+              tamanhoTela: tamanhoTela,
+              controlador: controlador,
+            )
+          : Offset.zero;
 
       // 1. Coluna volumétrica de fumaça e reverberação térmica externa ancoradas ao centro geográfico do foco
       if (ptCentroFogo.visivel) {

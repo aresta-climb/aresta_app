@@ -359,6 +359,10 @@ class BrowseViewModel extends ChangeNotifier {
   List<BolhaIncendioAtivaRenderizavel> get bolhasIncendioAtivas =>
       _radarClimaMapaAtivo ? _servicoClima.bolhasIncendioAtivas : const [];
 
+  /// Idade do snapshot e integridade do radar Doppler para exibição declarativa junto ao botão do mapa.
+  EstadoObservabilidadeClimaMapa? get observabilidadeClimaMapa =>
+      _servicoClima.observabilidadeMapa;
+
   void atualizarLocalizacaoUsuario(double lat, double lon) {
     _userLat = lat;
     _userLon = lon;

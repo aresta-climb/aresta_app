@@ -269,6 +269,13 @@ void main() {
                       },
                     ],
                   },
+                  'saude_fontes': {
+                    'radar_rainviewer': {
+                      'status': 'falha',
+                      'verificado_em': '2026-11-25T11:58:00Z',
+                      'detalhe': 'Catálogo RainViewer HTTP 503',
+                    },
+                  },
                 },
               ]));
             }
@@ -303,6 +310,10 @@ void main() {
         final snapApenasClima = await cliente.buscarSnapshotRemoto();
         expect(authRecebido, equals('Bearer eyJhbGciOiJIUzI1NiJ9.teste'));
         expect(snapApenasClima.bolhasChuva.single.id, equals('frente_cipo'));
+        expect(
+          snapApenasClima.saudeFontes['radar_rainviewer']?.status,
+          equals(StatusSaudeFonteClima.falha),
+        );
         expect(snapApenasClima.altimetriaPorPico, isEmpty);
         expect(requisicoesAltimetria, equals(0));
 
@@ -412,8 +423,10 @@ void main() {
           fonteRemota: fake,
         );
         addTearDown(servicoRelogiosPadrao.dispose);
+        expect(servicoRelogiosPadrao.observabilidadeMapa, isNull);
         await servicoRelogiosPadrao.sincronizarSeNecessario(forcar: true);
         expect(servicoRelogiosPadrao.temSnapshotClima, isTrue);
+        expect(servicoRelogiosPadrao.observabilidadeMapa, isNotNull);
       },
     );
   });

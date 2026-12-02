@@ -71,6 +71,7 @@ class ClienteClimaAltimetriaSupabase implements FonteRemotaClimaAltimetria {
           linhaClima['chuva_por_pico'] ?? const <String, dynamic>{},
       'altimetria_por_pico':
           linhaAlt?['altimetria_por_pico'] ?? const <String, dynamic>{},
+      'saude_fontes': linhaClima['saude_fontes'] ?? const <String, dynamic>{},
     });
   }
 
@@ -134,6 +135,7 @@ class ServicoClimaAltimetria extends ChangeNotifier {
 
   final Map<String, CotaAltimetricaPico> _altimetriaPorPico = {};
   final Map<String, List<EventoChuvaPico>> _chuvaPorPico = {};
+  Map<String, EstadoSaudeFonteClima> _saudeFontes = const {};
   List<BolhaChuvaRegional> _bolhasBrutas = const [];
   List<BolhaIncendioRegional> _incendiosBrutos = const [];
   DateTime? _geradoEmClimaUtc;
@@ -250,12 +252,20 @@ class ServicoClimaAltimetria extends ChangeNotifier {
         bolhasIncendio: remoto.bolhasIncendio,
         chuvaPorPico: remoto.chuvaPorPico,
         altimetriaPorPico: altMesclada,
+        saudeFontes: remoto.saudeFontes,
       );
 
       await _armazenamento.salvarSnapshot(consolidado);
       if (_descartado) return false;
       _aplicarSnapshotEmMemoria(consolidado);
       _ultimaSincronizacaoUtc = agora;
+      final obs = observabilidadeMapa;
+      if (obs != null && obs.possuiAlertaDegradacao) {
+        AppLogger.instance.logAviso(
+          '[ServicoClimaAltimetria] Observabilidade degradada no snapshot ${remoto.geradoEm.toIso8601String()} '
+          '(radarIndisponivel=${obs.radarIndisponivel}, idadeMin=${obs.idadeDados.inMinutes}).',
+        );
+      }
       notifyListeners();
       return true;
     } catch (e) {
@@ -273,7 +283,19 @@ class ServicoClimaAltimetria extends ChangeNotifier {
       ..addAll(snap.chuvaPorPico);
     _bolhasBrutas = snap.bolhasChuva;
     _incendiosBrutos = snap.bolhasIncendio;
+    _saudeFontes = snap.saudeFontes;
     _geradoEmClimaUtc = snap.geradoEm;
+  }
+
+  /// Diagnóstico atual da idade do snapshot e saúde do radar Doppler (ou `null` antes do primeiro carregamento).
+  EstadoObservabilidadeClimaMapa? get observabilidadeMapa {
+    final gerado = _geradoEmClimaUtc;
+    if (gerado == null) return null;
+    return EstadoObservabilidadeClimaMapa.avaliar(
+      geradoEmUtc: gerado,
+      agoraUtc: _relogioUtc(),
+      saudeFontes: _saudeFontes,
+    );
   }
 
   /// Retorna a altitude máxima do maciço em metros (ou `null` quando desconhecida).

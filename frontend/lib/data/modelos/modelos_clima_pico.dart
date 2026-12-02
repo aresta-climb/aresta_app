@@ -191,13 +191,114 @@ class EstadoUmidadePico {
   }
 }
 
-/// Estado consolidado de clima regional, incêndios florestais e altimetria persistido localmente com cópia de segurança.
+/// Status reportado por cada fonte externa em `estado_clima_picos.saude_fontes`.
+enum StatusSaudeFonteClima {
+  ok('ok'),
+  parcial('parcial'),
+  falha('falha');
+
+  /// Identificador literal gravado no JSON do Supabase.
+  final String codigo;
+
+  const StatusSaudeFonteClima(this.codigo);
+
+  /// Converte o texto do JSON validando estritamente os 3 estados do contrato.
+  static StatusSaudeFonteClima deTexto(Object? valor) => switch (valor) {
+        'ok' => StatusSaudeFonteClima.ok,
+        'parcial' => StatusSaudeFonteClima.parcial,
+        'falha' => StatusSaudeFonteClima.falha,
+        _ => throw const FormatException(
+            'Status inválido em EstadoSaudeFonteClima.',
+          ),
+      };
+}
+
+/// Diagnóstico de disponibilidade e proveniência de uma fonte externa em uma execução do coletor.
+class EstadoSaudeFonteClima {
+  final StatusSaudeFonteClima status;
+  final DateTime verificadoEm;
+  final String detalhe;
+
+  const EstadoSaudeFonteClima({
+    required this.status,
+    required this.verificadoEm,
+    this.detalhe = '',
+  });
+
+  factory EstadoSaudeFonteClima.deMapa(Map<String, dynamic> mapa) {
+    final status = StatusSaudeFonteClima.deTexto(mapa['status']);
+    final verificadoTxt = mapa['verificado_em'];
+    final verificado =
+        verificadoTxt is String ? DateTime.tryParse(verificadoTxt) : null;
+    if (verificado == null) {
+      throw const FormatException(
+        'Timestamp verificado_em inválido em EstadoSaudeFonteClima.',
+      );
+    }
+    final det = mapa['detalhe'];
+    return EstadoSaudeFonteClima(
+      status: status,
+      verificadoEm: verificado.toUtc(),
+      detalhe: det is String ? det : '',
+    );
+  }
+
+  Map<String, dynamic> paraMapa() => <String, dynamic>{
+        'status': status.codigo,
+        'verificado_em': verificadoEm.toUtc().toIso8601String(),
+        'detalhe': detalhe,
+      };
+}
+
+/// Projeção imutável da idade dos dados e integridade do radar Doppler para exibição honesta no mapa.
+class EstadoObservabilidadeClimaMapa {
+  static const Duration limiteDefasagem = Duration(minutes: 60);
+
+  final DateTime geradoEmUtc;
+  final Duration idadeDados;
+  final bool radarIndisponivel;
+  final DateTime? radarFalhouEmUtc;
+
+  const EstadoObservabilidadeClimaMapa({
+    required this.geradoEmUtc,
+    required this.idadeDados,
+    this.radarIndisponivel = false,
+    this.radarFalhouEmUtc,
+  });
+
+  /// Avalia a frescura do snapshot e eventual falha da fonte `radar_rainviewer` no instante [agoraUtc].
+  factory EstadoObservabilidadeClimaMapa.avaliar({
+    required DateTime geradoEmUtc,
+    required DateTime agoraUtc,
+    required Map<String, EstadoSaudeFonteClima> saudeFontes,
+  }) {
+    final diferenca = agoraUtc.toUtc().difference(geradoEmUtc.toUtc());
+    final idade = diferenca.isNegative ? Duration.zero : diferenca;
+    final radar = saudeFontes['radar_rainviewer'];
+    final falhou = radar?.status == StatusSaudeFonteClima.falha;
+    return EstadoObservabilidadeClimaMapa(
+      geradoEmUtc: geradoEmUtc.toUtc(),
+      idadeDados: idade,
+      radarIndisponivel: falhou,
+      radarFalhouEmUtc: falhou ? radar?.verificadoEm : null,
+    );
+  }
+
+  /// Verdadeiro quando o snapshot tem mais de 60 minutos sem atualização no servidor ou cache.
+  bool get dadosDesatualizados => idadeDados > limiteDefasagem;
+
+  /// Verdadeiro quando há falha no radar Doppler ou defasagem superior a 60 minutos.
+  bool get possuiAlertaDegradacao => radarIndisponivel || dadosDesatualizados;
+}
+
+/// Estado consolidado de clima regional, incêndios florestais, altimetria e saúde das fontes.
 class SnapshotClimaAltimetria {
   final DateTime geradoEm;
   final List<BolhaChuvaRegional> bolhasChuva;
   final List<BolhaIncendioRegional> bolhasIncendio;
   final Map<String, List<EventoChuvaPico>> chuvaPorPico;
   final Map<String, CotaAltimetricaPico> altimetriaPorPico;
+  final Map<String, EstadoSaudeFonteClima> saudeFontes;
 
   const SnapshotClimaAltimetria({
     required this.geradoEm,
@@ -205,6 +306,7 @@ class SnapshotClimaAltimetria {
     this.bolhasIncendio = const [],
     required this.chuvaPorPico,
     required this.altimetriaPorPico,
+    this.saudeFontes = const {},
   });
 
   factory SnapshotClimaAltimetria.deMapa(Map<String, dynamic> mapa) {
@@ -230,26 +332,45 @@ class SnapshotClimaAltimetria {
         )
         .toList();
 
-    final chuvaBruta =
-        mapa['chuva_por_pico'] as Map<String, dynamic>? ?? const {};
+    final chuvaBruta = mapa['chuva_por_pico'];
     final chuvaMap = <String, List<EventoChuvaPico>>{};
-    for (final entry in chuvaBruta.entries) {
-      final lista = entry.value as List<dynamic>;
-      chuvaMap[entry.key] = lista
-          .map(
-            (item) =>
-                EventoChuvaPico.deMapa(Map<String, dynamic>.from(item as Map)),
-          )
-          .toList();
+    if (chuvaBruta is Map) {
+      for (final entry in chuvaBruta.entries) {
+        if (entry.key is String && entry.value is List) {
+          final lista = entry.value as List<dynamic>;
+          chuvaMap[entry.key as String] = lista
+              .map(
+                (item) => EventoChuvaPico.deMapa(
+                  Map<String, dynamic>.from(item as Map),
+                ),
+              )
+              .toList();
+        }
+      }
     }
 
-    final altBruta =
-        mapa['altimetria_por_pico'] as Map<String, dynamic>? ?? const {};
+    final altBruta = mapa['altimetria_por_pico'];
     final altMap = <String, CotaAltimetricaPico>{};
-    for (final entry in altBruta.entries) {
-      altMap[entry.key] = CotaAltimetricaPico.deMapa(
-        Map<String, dynamic>.from(entry.value as Map),
-      );
+    if (altBruta is Map) {
+      for (final entry in altBruta.entries) {
+        if (entry.key is String && entry.value is Map) {
+          altMap[entry.key as String] = CotaAltimetricaPico.deMapa(
+            Map<String, dynamic>.from(entry.value as Map),
+          );
+        }
+      }
+    }
+
+    final saudeBruta = mapa['saude_fontes'];
+    final saudeMap = <String, EstadoSaudeFonteClima>{};
+    if (saudeBruta is Map) {
+      for (final entry in saudeBruta.entries) {
+        if (entry.key is String && entry.value is Map) {
+          saudeMap[entry.key as String] = EstadoSaudeFonteClima.deMapa(
+            Map<String, dynamic>.from(entry.value as Map),
+          );
+        }
+      }
     }
 
     return SnapshotClimaAltimetria(
@@ -258,6 +379,7 @@ class SnapshotClimaAltimetria {
       bolhasIncendio: incendios,
       chuvaPorPico: chuvaMap,
       altimetriaPorPico: altMap,
+      saudeFontes: Map<String, EstadoSaudeFonteClima>.unmodifiable(saudeMap),
     );
   }
 
@@ -272,6 +394,10 @@ class SnapshotClimaAltimetria {
         'altimetria_por_pico': altimetriaPorPico.map(
           (k, v) => MapEntry(k, v.paraMapa()),
         ),
+        if (saudeFontes.isNotEmpty)
+          'saude_fontes': saudeFontes.map(
+            (k, v) => MapEntry(k, v.paraMapa()),
+          ),
       };
 }
 

@@ -211,6 +211,7 @@ class _BrowsePageState extends State<BrowsePage> {
                         viewModel.referenciasRelevoCatalogo,
                     bolhasAtivas: viewModel.bolhasChuvaAtivas,
                     incendiosAtivos: viewModel.bolhasIncendioAtivas,
+                    observabilidadeClima: viewModel.observabilidadeClimaMapa,
                     camadaClimaAtiva: viewModel.radarClimaMapaAtivo,
                     aoAlterarCamadaClima: viewModel.definirRadarClimaMapaAtivo,
                     picoSelecionadoId: viewModel.picoSelecionadoId,

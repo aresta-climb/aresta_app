@@ -24,7 +24,7 @@ Hoje os polígonos de chuva e fogo exibidos no mapa da aba `Explorar` são uma *
 | Polaridade invertida da máscara RainViewer `/v2/coverage` | Pixels sobre SP, RJ, BH, Juiz de Fora e NYC têm `alpha = 0`; oceano e Saara têm `alpha = 255`. Ou seja, **transparente = coberto por radar** | ✅ Corrigido e implantado (02/12/2026) |
 | Inflação de FRP por varreduras repetidas do `GOES-19` | CSV INPE de 02/12/2026: `312,5 MW` somados vs `166,0 MW` reais após deduplicação em células de `650 m` | ✅ Corrigido e implantado (02/12/2026) |
 | Filtros WMO de garoa reduziram o CSI | Benchmark NWP-only (`N = 5.133`, GFS vs ERA5): CSI caiu de `73,4%` (antigo) para `70,6%` (corte `1,0 mm`) e `64,6%` (corte `1,5 mm`) | Limiares de produção atuais nunca foram medidos isoladamente |
-| Fallbacks silenciosos | RainViewer indisponível → usa modelo sem avisar; tile com falha → área aparece seca; vento falha → `270° / 14 km/h` inventado; FIRMS falha → INPE sem registro | ✅ Removidos na Edge Function; falhas gravadas em `saude_fontes` (vento padrão da pluma ainda inventado, porém registrado) |
+| Fallbacks silenciosos | RainViewer indisponível → usa modelo sem avisar; tile com falha → área aparece seca; vento falha → `270° / 14 km/h` inventado; FIRMS falha → INPE sem registro | ✅ Removidos na Edge Function e no app (`saude_fontes` exibido na UI e vento `0 km/h` sem direção inventada na pluma) |
 | Risco de limite de CPU da Edge Function | Decodificação PNG em JavaScript puro de tiles `z=7` + grade `136×136` por região | Não medido em produção |
 | ERA5 não é verdade terrestre | Reanálise de `~31 km`, suaviza exatamente as células convectivas que importam | Validação precisa de pluviômetros/satélite observacional |
 
@@ -124,7 +124,7 @@ flowchart LR
 | Fase | Entregas | Critério de conclusão | Status |
 |---|---|---|---|
 | **0. Correção imediata** | Remover percentual não auditável; implantar polaridade RainViewer e deduplicação GOES | App sem número não auditável; Edge Function correta em produção | ✅ Concluída |
-| **1. Observabilidade** | `saude_fontes` no snapshot; remoção dos fallbacks silenciosos; exibição no app; alerta quando radar > 60 min sem atualizar | Toda falha de fonte visível no app e no alerta | 🟡 Servidor concluído; app e alerta pendentes |
+| **1. Observabilidade** | `saude_fontes` no snapshot; remoção dos fallbacks silenciosos; exibição no app; alerta quando radar > 60 min sem atualizar | Toda falha de fonte visível no app e no alerta | 🟡 Servidor e app concluídos; alerta externo (Sentry/ntfy) pendente |
 | **2. Arquivo bruto** | Job Python estágio A; tabela `observacoes_picos`; captura de todos os quadros de radar | 7 dias contínuos sem lacunas | ⏳ Pendente |
 | **3. Polígonos-verdade** | Estágio B; polígonos na resolução nativa; zonas cegas hachuradas; fogo por pegada VIIRS + 2 passagens; Open-Meteo restrito a vento | Princípios da seção 3 verificados por testes | ⏳ Pendente |
 | **4. Umidade por polígono** | Estado do pico derivado do histórico de polígonos; evidência no cartão | Mapa e cartão concordam em 100% dos casos de teste | ⏳ Pendente |
@@ -137,27 +137,29 @@ flowchart LR
 - Deduplicação de focos `GOES-19` em células de `650 m`; FIRMS só cede lugar ao INPE em **falha**, não quando retorna zero focos; falha do INPE aborta a rotação em vez de publicar "nenhum foco".
 - Chuva de radar gravada no pico usando a **data civil local** (`America/Sao_Paulo`), não UTC.
 - `RegistroSaudeFontes` (`saude_fontes.ts`) com status `ok` / `parcial` / `falha` por fonte, gravado em `estado_clima_picos.saude_fontes` e devolvido na resposta da função.
-- Leituras de snapshots falham explicitamente (antes um `403` virava "sem dados" e a altimetria dos 31 picos era reextraída a cada execução); `GRANT SELECT ... TO service_role` adicionado ao SQL.
+- Leituras de snapshots falham explicitamente (antes um `403` virava "sem dados" e a altimetria dos 31 picos era reextraída a cada execução); `GRANT SELECT ... TO anon, authenticated, service_role` sincronizado no SQL e aplicado em produção.
+- Malha viária (`snapshots_malha_viaria_picos`) corrigida e preenchida em produção (`osm-br-v5-31-c92ec835`): failover automático entre espelhos Overpass (`overpass.private.coffee`, `maps.mail.ru`, `overpass-api.de`) com recorte por região sinótica e chaves indexadas `highway=motorway/trunk`, reduzindo o tempo total da Edge Function para `~3 s` nas execuções incrementais.
+- Coleta multi-satélite VIIRS (`VIIRS_SNPP_NRT`, `VIIRS_NOAA20_NRT` e `VIIRS_NOAA21_NRT`) pronta na Edge Function, deduplicada em células de `650 m`; quando o vento do Open-Meteo falha, grava `vento_kmh: 0` em vez de inventar `270° / 14 km/h`, e `cloud_cover` ausente passa a valer `0%` (não `100%`).
 - Agendamento único (`*/30 * * * *`, job `sincronizar-clima-altimetria-picos-30m`) autenticado por `CRON_SECRET`, com `timeout_milliseconds := 120000` para registrar o resultado real em `net._http_response`.
-- App: percentual e estudo estatístico removidos; página `PaginaEstatisticasClima` exibe "validação em andamento" + 6 fontes nos 5 idiomas.
+- App: percentual e estudo estatístico removidos; página `PaginaEstatisticasClima` exibe "validação em andamento" + 6 fontes nos 5 idiomas; `SnapshotClimaAltimetria` lê `saude_fontes`, o botão de clima no mapa exibe a pílula de idade/integridade (`Atualizado há X min`, `Dados defasados` `> 60 min` ou `Radar indisponível desde HH:MM`), e `PintorIncendioGlobo` dispersa a fumaça verticalmente quando `vento_kmh == 0`.
 
-**Saúde das fontes na primeira execução observada (05:00 UTC)**
+**Saúde das fontes verificada em produção (13:03 UTC de 02/12/2026)**
 
 | Fonte | Status |
 |---|---|
-| RainViewer (radar e cobertura) | ✅ ok |
-| Open-Meteo (malha e histórico) | ✅ ok |
-| INPE BDQueimadas | ✅ ok |
-| NASA FIRMS | ❌ `NASA_FIRMS_MAP_KEY` não configurada |
-| Overpass / OSM | ❌ conexão recusada a partir da infraestrutura Supabase |
+| RainViewer (`radar_rainviewer` e `cobertura_radar`) | ✅ ok (`24 tiles z=7`, `4 tiles z=5`) |
+| Open-Meteo (`open_meteo_malha` e `open_meteo_historico`) | ✅ ok (`576 pontos`, `31 picos`) |
+| INPE BDQueimadas (`inpe_bdqueimadas`) | ✅ ok |
+| Altimetria e Malha Viária Supabase (`leitura_*` e `overpass_osm`) | ✅ ok (`31 picos`, `osm-br-v5-31-c92ec835`) |
+| NASA FIRMS (`nasa_firms`) | ❌ aguardando segredo `NASA_FIRMS_MAP_KEY` (código multi-satélite já implantado) |
 
 ### 7.2. Próximos Objetivos (em ordem)
 
 1. ✅ **Correção da altimetria confirmada em produção** (05:30 UTC de 02/12/2026): `GRANT` aplicado às 3 tabelas, `novos_picos_altimetria: 0`, `leitura_altimetria_supabase: ok (31 picos já gravados)`, job `5` com `200` em `net._http_response`.
-2. **Configurar `NASA_FIRMS_MAP_KEY`** e consultar também `VIIRS_NOAA20_NRT` e `VIIRS_NOAA21_NRT` (hoje só `VIIRS_SNPP_NRT`, o satélite mais antigo).
-3. **Malha viária**: o snapshot `snapshots_malha_viaria_picos` nunca foi preenchido. Testar servidores Overpass alternativos ou mover a etapa para o job Python da Fase 2.
-4. **Fase 1 no app**: ler `saude_fontes` em `SnapshotClimaAltimetria` e exibir no mapa a idade dos dados e "radar indisponível desde HH:MM"; tratar `vento padrão` da pluma de fogo como "direção desconhecida" em vez de desenhar `270°`.
-5. **Fase 1 — alerta**: notificar via Sentry/ntfy quando `radar_rainviewer` estiver em `falha` ou quando o snapshot `atual` tiver mais de 60 min.
+2. 🟡 **Configurar `NASA_FIRMS_MAP_KEY` no Supabase**: ingestão paralela de `VIIRS_SNPP_NRT`, `VIIRS_NOAA20_NRT` e `VIIRS_NOAA21_NRT` já implementada e implantada; falta apenas cadastrar a chave gratuita da NASA (`npx supabase secrets set NASA_FIRMS_MAP_KEY=...`).
+3. ✅ **Malha viária preenchida em produção** (13:00 UTC de 02/12/2026): failover entre espelhos Overpass + consulta regional indexada gravou `osm-br-v5-31-c92ec835` em `snapshots_malha_viaria_picos`.
+4. ✅ **Fase 1 no app concluída**: `saude_fontes` lido em `SnapshotClimaAltimetria`, idade dos dados / defasagem `> 60 min` / `Radar indisponível desde HH:MM` exibidos junto ao botão do mapa nos 5 idiomas, e pluma de incêndio vertical sem direção inventada quando `vento_kmh == 0`.
+5. **Fase 1 — alerta externo**: notificar via Sentry/ntfy no coletor quando `radar_rainviewer` estiver em `falha` ou quando o snapshot `atual` tiver mais de 60 min.
 6. **Fase 2 — arquivo bruto**: tabela `observacoes_picos` e job Python (GitHub Actions) capturando os `~13` quadros de radar por execução.
 7. **Fases 3–5** conforme a tabela acima. Só após 3–4 semanas de histórico observado publicar um novo índice de precisão.
 
@@ -166,7 +168,7 @@ flowchart LR
 | Item | Impacto | Fase |
 |---|---|---|
 | Chuva de radar gravada no pico é estimada (`intensidade × 0,5`, mínimo `1,5 mm`), não medida | Umidade do pico superestimada ou subestimada após tempestade | 4 (acúmulo real de quadros) |
-| `cloud_cover` ausente é tratado como `100%` | Infla levemente a chuva de modelo em zonas cegas | 3 (modelo sai dos polígonos) |
+| ~~`cloud_cover` ausente é tratado como `100%`~~ | ✅ Corrigido em 02/12/2026 (`cloud_cover ?? 0`) | Concluído |
 | Limiares do filtro WMO em produção (`0,12` / `0,40` / `1,6 mm`) nunca foram medidos isoladamente | Precisão desconhecida do histórico de 5 dias | 5 |
 | Possível estouro do limite de CPU da Edge Function (PNG `z=7` em JavaScript) | Execuções abortadas sem aviso | 2 (ingestão em Python) |
 | Validação comparou contra ERA5 (`~31 km`) e foi parcialmente circular | Nenhum número de precisão confiável hoje | 5 |

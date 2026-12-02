@@ -872,4 +872,9 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
   ChaveTexto.feedbackRecebidoObrigado:
       '¡Comentarios recibidos! Muchas gracias por ayudar a mejorar la app.',
   ChaveTexto.sistemaMigracaoTentarNovamente: 'Reintentar',
+  ChaveTexto.explorarClimaAtualizadoAgora: 'Actualizado ahora',
+  ChaveTexto.explorarClimaAtualizadoHaMin: 'Actualizado hace {min} min',
+  ChaveTexto.explorarClimaDadosAntigosHaMin: 'Datos desfasados ({min} min)',
+  ChaveTexto.explorarClimaRadarIndisponivelDesde:
+      'Radar no disponible desde {hora}',
 };

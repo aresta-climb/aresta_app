@@ -875,4 +875,9 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
   ChaveTexto.feedbackRecebidoObrigado:
       'Feedback erhalten! Vielen Dank für deine Hilfe zur Verbesserung der App.',
   ChaveTexto.sistemaMigracaoTentarNovamente: 'Erneut versuchen',
+  ChaveTexto.explorarClimaAtualizadoAgora: 'Gerade aktualisiert',
+  ChaveTexto.explorarClimaAtualizadoHaMin: 'Vor {min} Min. aktualisiert',
+  ChaveTexto.explorarClimaDadosAntigosHaMin: 'Veraltete Daten ({min} Min.)',
+  ChaveTexto.explorarClimaRadarIndisponivelDesde:
+      'Radar nicht verfügbar seit {hora}',
 };

@@ -4,6 +4,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/data/modelos/modelos_clima_pico.dart';
 import 'package:frontend/idioma/dicionario_en.dart';
 import 'package:frontend/idioma/modelo_idioma_app.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
@@ -139,6 +140,84 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('dialogo_aviso_precisao_clima')), findsNothing);
         expect(ativo, isFalse);
+      },
+    );
+
+    testWidgets(
+      'exibe pílula de idade dos dados quando ativo e sinaliza explicitamente radar indisponível ou dados defasados (> 60 min)',
+      (tester) async {
+        Future<void> montarCom(
+          EstadoObservabilidadeClimaMapa? obs, {
+          bool ativo = true,
+        }) async {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+              home: Scaffold(
+                body: Center(
+                  child: BotaoCamadaClimaMapa(
+                    ativo: ativo,
+                    observabilidade: obs,
+                    aoAlterarAtivo: (_) {},
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
+
+        // Desligado -> não exibe pílula secundária de observabilidade
+        await montarCom(
+          EstadoObservabilidadeClimaMapa(
+            geradoEmUtc: DateTime.utc(2026, 12, 2, 5, 30),
+            idadeDados: const Duration(minutes: 8),
+          ),
+          ativo: false,
+        );
+        expect(find.byKey(const Key('pilula_saude_clima_mapa')), findsNothing);
+
+        // Ativo com dados recém-atualizados (< 2 min)
+        await montarCom(
+          EstadoObservabilidadeClimaMapa(
+            geradoEmUtc: DateTime.utc(2026, 12, 2, 5, 30),
+            idadeDados: const Duration(seconds: 40),
+          ),
+        );
+        expect(find.byKey(const Key('pilula_saude_clima_mapa')), findsOneWidget);
+        expect(find.text('Atualizado agora'), findsOneWidget);
+
+        // Ativo com idade normal (12 min)
+        await montarCom(
+          EstadoObservabilidadeClimaMapa(
+            geradoEmUtc: DateTime.utc(2026, 12, 2, 5, 30),
+            idadeDados: const Duration(minutes: 12),
+          ),
+        );
+        expect(find.text('Atualizado há 12 min'), findsOneWidget);
+
+        // Ativo com snapshot defasado (> 60 min)
+        await montarCom(
+          EstadoObservabilidadeClimaMapa(
+            geradoEmUtc: DateTime.utc(2026, 12, 2, 4, 0),
+            idadeDados: const Duration(minutes: 75),
+          ),
+        );
+        expect(find.text('Dados defasados (75 min)'), findsOneWidget);
+
+        // Ativo com falha de radar Doppler -> prioridade máxima ("Radar indisponível desde HH:MM")
+        final instanteFalha = DateTime(2026, 12, 2, 18, 20).toUtc();
+        await montarCom(
+          EstadoObservabilidadeClimaMapa(
+            geradoEmUtc: DateTime.utc(2026, 12, 2, 21, 30),
+            idadeDados: const Duration(minutes: 10),
+            radarIndisponivel: true,
+            radarFalhouEmUtc: instanteFalha,
+          ),
+        );
+        expect(
+          find.text('Radar indisponível desde 18:20'),
+          findsOneWidget,
+        );
       },
     );
   });

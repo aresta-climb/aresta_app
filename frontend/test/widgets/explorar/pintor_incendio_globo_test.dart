@@ -175,7 +175,7 @@ void main() {
         );
         expect(q2d.any((b) => b > 0), isTrue);
 
-        // No lado oposto do planeta em 3D (Japao), retorna 0 incendios desenhados
+        // No lado oposto do planeta em 3D (Japao), tanto em LOD planetario (0.3) quanto em LOD de relevo (>= 1.65), retorna 0 incendios desenhados
         final ctrlOposto = ControladorCameraGlobo(
           latitudeInicial: 35.0,
           longitudeInicial: 139.0,
@@ -193,6 +193,19 @@ void main() {
         );
         gravador.endRecording().dispose();
         expect(desenhados, equals(0));
+
+        ctrlOposto.definirLod(2.1);
+        final gravadorRecorte3d = ui.PictureRecorder();
+        final desenhadosRecorte3d = PintorIncendioGlobo.desenharIncendios(
+          canvas: ui.Canvas(gravadorRecorte3d),
+          tamanhoTela: const ui.Size(220, 220),
+          controlador: ctrlOposto,
+          incendiosAtivos: lista,
+          picosReferencia: const [],
+          faseSegundos: 0.0,
+        );
+        gravadorRecorte3d.endRecording().dispose();
+        expect(desenhadosRecorte3d, equals(0));
 
         // Jamais desenha fogo dentro de zona de chuva ativa (suprime centroide sob chuva e recorta bordas sobrepostas)
         ctrl.definirModo3D(true);
@@ -316,6 +329,93 @@ void main() {
             (ptFogoDepois.y.round() * 220 + ptFogoDepois.x.round()) * 4;
         expect(qFogoB[idxDepois], closeTo(qFogoA[idxAntes], 6));
         expect(qFogoB[idxDepois], greaterThan(qFogoB[idxAntes] + 40));
+      },
+    );
+
+    test(
+      'dispersa fumaca verticalmente sem deriva lateral falsa quando a direcao do vento do incendio e desconhecida (ventoVelocidadeKmh == 0)',
+      () async {
+        final ctrl = ControladorCameraGlobo(
+          latitudeInicial: -19.35,
+          longitudeInicial: -43.60,
+          lodInicial: 1.35,
+          modo3DInicial: false,
+        );
+        addTearDown(ctrl.dispose);
+
+        const incendioSemVento = BolhaIncendioRegional(
+          id: 'incendio_sem_vento',
+          latitude: -19.35,
+          longitude: -43.60,
+          potenciaFrpMw: 48.0,
+          totalFocos: 6,
+          ventoRumoGraus: 0.0,
+          ventoVelocidadeKmh: 0.0,
+          contornoExterno: [
+            PontoContornoGeo(longitude: -43.75, latitude: -19.50),
+            PontoContornoGeo(longitude: -43.45, latitude: -19.50),
+            PontoContornoGeo(longitude: -43.45, latitude: -19.20),
+            PontoContornoGeo(longitude: -43.75, latitude: -19.20),
+          ],
+        );
+        const incendioVentoOesteForte = BolhaIncendioRegional(
+          id: 'incendio_sem_vento',
+          latitude: -19.35,
+          longitude: -43.60,
+          potenciaFrpMw: 48.0,
+          totalFocos: 6,
+          ventoRumoGraus: 270.0,
+          ventoVelocidadeKmh: 38.0,
+          contornoExterno: [
+            PontoContornoGeo(longitude: -43.75, latitude: -19.50),
+            PontoContornoGeo(longitude: -43.45, latitude: -19.50),
+            PontoContornoGeo(longitude: -43.45, latitude: -19.20),
+            PontoContornoGeo(longitude: -43.75, latitude: -19.20),
+          ],
+        );
+
+        final quadroSemVento = await _renderizarIncendios(
+          ctrl: ctrl,
+          incendios: const [
+            BolhaIncendioAtivaRenderizavel(incendio: incendioSemVento),
+          ],
+          faseSegundos: 1.5,
+        );
+        final quadroVentoOeste = await _renderizarIncendios(
+          ctrl: ctrl,
+          incendios: const [
+            BolhaIncendioAtivaRenderizavel(incendio: incendioVentoOesteForte),
+          ],
+          faseSegundos: 1.5,
+        );
+
+        const incendioSemVentoRumo90 = BolhaIncendioRegional(
+          id: 'incendio_sem_vento',
+          latitude: -19.35,
+          longitude: -43.60,
+          potenciaFrpMw: 48.0,
+          totalFocos: 6,
+          ventoRumoGraus: 90.0,
+          ventoVelocidadeKmh: 0.0,
+          contornoExterno: [
+            PontoContornoGeo(longitude: -43.75, latitude: -19.50),
+            PontoContornoGeo(longitude: -43.45, latitude: -19.50),
+            PontoContornoGeo(longitude: -43.45, latitude: -19.20),
+            PontoContornoGeo(longitude: -43.75, latitude: -19.20),
+          ],
+        );
+
+        final quadroSemVentoRumo90 = await _renderizarIncendios(
+          ctrl: ctrl,
+          incendios: const [
+            BolhaIncendioAtivaRenderizavel(incendio: incendioSemVentoRumo90),
+          ],
+          faseSegundos: 1.5,
+        );
+
+        // Com vento 0 km/h (desconhecido), ignora qualquer rumo residual e não arrasta a pluma para oeste
+        expect(quadroSemVento, equals(quadroSemVentoRumo90));
+        expect(quadroSemVento, isNot(equals(quadroVentoOeste)));
       },
     );
   });

@@ -33,6 +33,7 @@ class SuperficieGloboExplorar extends StatefulWidget {
   final List<PicoRelevoReferencia>? referenciasRelevoCatalogo;
   final List<BolhaAtivaRenderizavel> bolhasAtivas;
   final List<BolhaIncendioAtivaRenderizavel> incendiosAtivos;
+  final EstadoObservabilidadeClimaMapa? observabilidadeClima;
   final String? picoSelecionadoId;
   final ValueListenable<double>? alturaGavetaNotificador;
   final ValueChanged<String?> aoSelecionarPicoNoMapa;
@@ -51,6 +52,7 @@ class SuperficieGloboExplorar extends StatefulWidget {
     this.referenciasRelevoCatalogo,
     required this.bolhasAtivas,
     this.incendiosAtivos = const [],
+    this.observabilidadeClima,
     required this.picoSelecionadoId,
     required this.aoSelecionarPicoNoMapa,
     this.alturaGavetaNotificador,
@@ -390,6 +392,7 @@ class _SuperficieGloboExplorarState extends State<SuperficieGloboExplorar>
                 left: 12,
                 child: BotaoCamadaClimaMapa(
                   ativo: widget.camadaClimaAtiva,
+                  observabilidade: widget.observabilidadeClima,
                   aoAlterarAtivo: widget.aoAlterarCamadaClima!,
                 ),
               ),
