@@ -1,0 +1,133 @@
+{
+  "membros": [
+    {
+      "id": "eduardo",
+      "nome": "Eduardo Utsch",
+      "foto": "assets/team/eduardo.webp",
+      "linkedin": "https://www.linkedin.com/in/eduardo-utsch-205745350/",
+      "github": "https://github.com/eduardoutsch",
+      "emails_git": ["utscheduardo@gmail.com"],
+      "contribuicoes": []
+    },
+    {
+      "id": "evandro",
+      "nome": "Evandro Jaconi",
+      "foto": "assets/team/evandro.webp",
+      "linkedin": "https://www.linkedin.com/in/evandrojaconi/",
+      "github": "",
+      "emails_git": ["evandrobpjaconi@gmail.com"],
+      "contribuicoes": [
+        {
+          "fonte": "registro_equipe",
+          "data": "2026-09-02",
+          "precisao": "dia",
+          "area": "marketing",
+          "textos": {
+            "pt": "Criou a landing page arestaclimb.com e conduziu os ajustes de identidade visual e textos.",
+            "en": "Created the arestaclimb.com landing page and led the visual identity and copy adjustments.",
+            "es": "Creó la landing page arestaclimb.com y condujo los ajustes de identidad visual y textos.",
+            "de": "Hat die Landingpage arestaclimb.com erstellt und die Anpassungen an Corporate Design und Texten geleitet.",
+            "nl": "Maakte de landingspagina arestaclimb.com en leidde de aanpassingen aan huisstijl en teksten."
+          }
+        },
+        {
+          "fonte": "registro_equipe",
+          "data": null,
+          "precisao": "sem_data",
+          "area": "growth",
+          "textos": {
+            "pt": "Escreveu o Aresta Intelligence, documento de 93 páginas sobre perfis de usuário e perspectivas de investimento para o futuro do projeto.",
+            "en": "Wrote Aresta Intelligence, a 93-page document on user profiles and future investment prospects for the project.",
+            "es": "Escribió Aresta Intelligence, un documento de 93 páginas sobre perfiles de usuario y perspectivas de inversión para el futuro del proyecto.",
+            "de": "Hat Aresta Intelligence geschrieben, ein 93-seitiges Dokument über Nutzerprofile und künftige Investitionsperspektiven des Projekts.",
+            "nl": "Schreef Aresta Intelligence, een document van 93 pagina's over gebruikersprofielen en toekomstige investeringsperspectieven voor het project."
+          }
+        },
+        {
+          "fonte": "registro_equipe",
+          "data": null,
+          "precisao": "sem_data",
+          "area": "growth",
+          "textos": {
+            "pt": "Documentou a direção do projeto e os tipos de usuário (Produto, Dados & Growth).",
+            "en": "Documented the project's direction and user types (Product, Data & Growth).",
+            "es": "Documentó la dirección del proyecto y los tipos de usuario (Producto, Datos y Growth).",
+            "de": "Hat die Ausrichtung des Projekts und die Nutzertypen dokumentiert (Produkt, Daten & Growth).",
+            "nl": "Documenteerde de richting van het project en de gebruikerstypen (Product, Data & Growth)."
+          }
+        },
+        {
+          "fonte": "registro_equipe",
+          "data": null,
+          "precisao": "sem_data",
+          "area": "marketing",
+          "textos": {
+            "pt": "Gerenciou o Instagram e o LinkedIn do Aresta e foi a principal pessoa por trás de toda a divulgação do projeto.",
+            "en": "Managed Aresta's Instagram and LinkedIn and was the main person behind all of the project's publicity.",
+            "es": "Gestionó el Instagram y el LinkedIn de Aresta y fue la persona principal detrás de toda la difusión del proyecto.",
+            "de": "Hat Instagram und LinkedIn von Aresta betreut und war die treibende Kraft hinter der gesamten Öffentlichkeitsarbeit des Projekts.",
+            "nl": "Beheerde Instagram en LinkedIn van Aresta en was de drijvende kracht achter alle publiciteit van het project."
+          }
+        }
+      ]
+    },
+    {
+      "id": "lorena",
+      "nome": "Lorena Carla",
+      "foto": "assets/team/lorena.webp",
+      "linkedin": "https://www.linkedin.com/in/lorenamelor/",
+      "github": "",
+      "emails_git": [],
+      "contribuicoes": [
+        {
+          "fonte": "registro_equipe",
+          "data": "2026-06-22",
+          "precisao": "dia",
+          "area": "design",
+          "textos": {
+            "pt": "Definiu a paleta de cores e prototipou o design atual do app.",
+            "en": "Defined the color palette and prototyped the app's current design.",
+            "es": "Definió la paleta de colores y prototipó el diseño actual de la app.",
+            "de": "Hat die Farbpalette festgelegt und das aktuelle App-Design als Prototyp entworfen.",
+            "nl": "Bepaalde het kleurenpalet en maakte het prototype van het huidige app-ontwerp."
+          }
+        },
+        {
+          "fonte": "registro_equipe",
+          "data": "2026-11",
+          "precisao": "mes_aproximado",
+          "area": "design",
+          "textos": {
+            "pt": "Segunda rodada de prototipação, com melhorias no design do app.",
+            "en": "Second round of prototyping, with improvements to the app's design.",
+            "es": "Segunda ronda de prototipado, con mejoras en el diseño de la app.",
+            "de": "Zweite Prototyping-Runde mit Verbesserungen am App-Design.",
+            "nl": "Tweede prototyperonde, met verbeteringen aan het app-ontwerp."
+          }
+        },
+        {
+          "fonte": "registro_equipe",
+          "data": null,
+          "precisao": "sem_data",
+          "area": "design",
+          "textos": {
+            "pt": "Muitas, muitas sugestões de design em todo o app.",
+            "en": "Many, many design suggestions across the whole app.",
+            "es": "Muchísimas sugerencias de diseño en toda la app.",
+            "de": "Sehr, sehr viele Designvorschläge für die gesamte App.",
+            "nl": "Heel, heel veel ontwerpsuggesties voor de hele app."
+          }
+        }
+      ]
+    },
+    {
+      "id": "renato",
+      "nome": "Renato Utsch",
+      "foto": "assets/team/renato.webp",
+      "linkedin": "",
+      "github": "https://github.com/renatoutsch",
+      "emails_git": ["renatoutsch@gmail.com"],
+      "contribuicoes": []
+    }
+  ]
+}

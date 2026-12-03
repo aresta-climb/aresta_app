@@ -1,198 +1,219 @@
 ﻿// SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
+import 'package:frontend/navigation/arvore_navegacao.dart';
+import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
 import 'package:frontend/pages/sobre_time.dart';
+import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/firebase/remote_config.dart';
+import 'package:frontend/services/http/sync_service.dart';
+import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/theme/cores_app.dart';
+import 'package:frontend/widgets/fundo_campo_estrelas.dart';
 import '../mocks/mock_telemetria.dart';
 
-class FakeRemoteConfigService extends Fake implements RemoteConfigService {
-  String discordUrl = 'https://discord.gg/NT9uSKJWYs';
-
+class _RemoteConfigFake extends Fake implements RemoteConfigService {
   @override
-  String get discordCommunityUrl => discordUrl;
+  String get discordCommunityUrl => 'https://discord.gg/NT9uSKJWYs';
 }
 
-class MockUrlLauncherPlatform extends Fake
+class _UrlLauncherFake extends Fake
     with MockPlatformInterfaceMixin
     implements UrlLauncherPlatform {
-  String? lastLaunchedUrl;
+  String? ultimaUrl;
 
   @override
   Future<bool> launchUrl(String url, LaunchOptions options) async {
-    lastLaunchedUrl = url;
+    ultimaUrl = url;
     return true;
   }
 }
 
 void main() {
-  late MockTelemetryService mockTelemetria;
-  late MockUrlLauncherPlatform mockLauncher;
-  late FakeRemoteConfigService fakeRemoteConfig;
+  late MockTelemetryService telemetria;
+  late _UrlLauncherFake launcher;
 
   setUp(() {
-    mockTelemetria = MockTelemetryService();
-    TelemetryService.instance = mockTelemetria;
-    mockLauncher = MockUrlLauncherPlatform();
-    UrlLauncherPlatform.instance = mockLauncher;
-    fakeRemoteConfig = FakeRemoteConfigService();
-    RemoteConfigService.instance = fakeRemoteConfig;
+    telemetria = MockTelemetryService();
+    TelemetryService.instance = telemetria;
+    launcher = _UrlLauncherFake();
+    UrlLauncherPlatform.instance = launcher;
+    RemoteConfigService.instance = _RemoteConfigFake();
   });
-  Widget createTestWidget() {
-    return MaterialApp(
-      home: Theme(
-        data: ThemeData(
-          extensions: [
-            AppColors.dark,
-          ],
-        ),
-        child: const SobreTimePage(),
-      ),
-    );
-  }
 
-  void setScreenSize(WidgetTester tester) {
+  /// Monta a página com movimento reduzido para que o céu estrelado não impeça o `pumpAndSettle`.
+  Future<void> montar(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
-    tester.view.devicePixelRatio = 3.0; // Typical mobile density (360x800 logical)
+    tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(extensions: const [AppColors.dark]),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
+        home: const SobreTimePage(),
+      ),
+    );
+    await tester.pumpAndSettle();
   }
 
-  testWidgets('SobreTimePage renders initial state correctly', (WidgetTester tester) async {
-    setScreenSize(tester);
-    await tester.pumpWidget(createTestWidget());
-    await tester.pumpAndSettle();
+  testWidgets(
+    'mostra as 4 pessoas em ordem alfabética sobre o céu estrelado, sem cargos',
+    (tester) async {
+      await montar(tester);
 
-    expect(find.text('SOBRE O TIME'), findsOneWidget);
-    expect(find.text('CONHEÇA QUEM FAZ O ARESTA'), findsOneWidget);
+      expect(find.text('SOBRE O TIME'), findsOneWidget);
+      expect(find.text('TODAS AS PESSOAS QUE CONSTRUÍRAM O ARESTA'), findsOneWidget);
+      expect(find.byType(FundoCampoEstrelas), findsOneWidget);
+      final nomes = ['Eduardo', 'Evandro', 'Lorena', 'Renato'];
+      for (final nome in nomes) {
+        expect(find.text(nome), findsOneWidget);
+      }
+      final posicoes = nomes.map((n) => tester.getTopLeft(find.text(n))).toList();
+      for (var i = 1; i < posicoes.length; i++) {
+        final antes = posicoes[i - 1];
+        final depois = posicoes[i];
+        expect(
+          depois.dy > antes.dy || (depois.dy == antes.dy && depois.dx > antes.dx),
+          isTrue,
+        );
+      }
+      expect(find.text('Designer'), findsNothing);
+      expect(find.text('Frontend'), findsNothing);
+    },
+  );
 
-    // Initial state: collapsed content should be visible
-    expect(find.text('Designer'), findsOneWidget);
-    expect(find.text('Produto/\nMarketing'), findsOneWidget);
-    expect(find.text('Backend'), findsOneWidget);
-    expect(find.text('Frontend'), findsOneWidget);
-  });
+  testWidgets(
+    'tocar na foto abre a linha do tempo real e fechar por X, fundo escurecido ou voltar não sai da página',
+    (tester) async {
+      await montar(tester);
 
-  testWidgets('Tapping a quadrant expands to show detailed content without description', (WidgetTester tester) async {
-    setScreenSize(tester);
-    await tester.pumpWidget(createTestWidget());
-    await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('avatar_contribuidor_lorena')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('painel_linha_tempo_contribuidor')), findsOneWidget);
+      expect(find.text('Lorena Carla'), findsOneWidget);
+      expect(find.text('22 jun 2026'), findsOneWidget);
+      expect(find.text('≈ nov 2026'), findsOneWidget);
+      expect(find.text('Ao longo do projeto'), findsOneWidget);
 
-    // Tap on Eduardo (Frontend)
-    await tester.tap(find.text('Frontend'), warnIfMissed: false);
-    await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('botao_fechar_linha_tempo')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('painel_linha_tempo_contribuidor')), findsNothing);
 
-    // After expanding, it should show GitHub and LinkedIn buttons if available
-    expect(find.text('GitHub'), findsWidgets);
-    expect(find.text('LinkedIn'), findsWidgets);
-    
-    // The name text should be visible in detail view
-    expect(find.text('EDUARDO UTSCH'), findsWidgets);
+      await tester.tap(find.byKey(const Key('avatar_contribuidor_evandro')));
+      await tester.pumpAndSettle();
+      expect(find.text('Evandro Jaconi'), findsOneWidget);
+      final topoEscurecido = tester.getTopLeft(
+        find.byKey(const Key('fundo_escurecido_linha_tempo')),
+      );
+      await tester.tapAt(topoEscurecido + const Offset(180, 20));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('painel_linha_tempo_contribuidor')), findsNothing);
 
-    // Description paragraph should no longer be displayed
-    expect(find.textContaining('Desenvolvimento da interface'), findsNothing);
-  });
+      await tester.tap(find.byKey(const Key('avatar_contribuidor_renato')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('painel_linha_tempo_contribuidor')), findsNothing);
+      expect(find.text('Renato'), findsOneWidget);
 
-  testWidgets('Tapping background when expanded collapses the quadrant', (WidgetTester tester) async {
-    setScreenSize(tester);
-    await tester.pumpWidget(createTestWidget());
-    await tester.pumpAndSettle();
+      // Sem linha do tempo aberta, o voltar delega à navegação em árvore
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.pumpAndSettle();
+      expect(find.byType(SobreTimePage), findsOneWidget);
+    },
+  );
 
-    // Expand Eduardo
-    await tester.tap(find.text('Frontend'), warnIfMissed: false);
-    await tester.pumpAndSettle();
+  testWidgets(
+    'abre os links de cada pessoa e o Discord registrando telemetria de origem sobre_time',
+    (tester) async {
+      await montar(tester);
 
-    // Verify it expanded (GitHub/LinkedIn buttons visible)
-    expect(find.text('LinkedIn'), findsWidgets);
+      await tester.tap(find.text('O ARESTA É OPEN SOURCE'));
+      await tester.pumpAndSettle();
+      expect(launcher.ultimaUrl, 'https://discord.gg/NT9uSKJWYs');
+      expect(telemetria.recordedParams['link_externo']!['origem'], 'sobre_time');
 
-    // Tap background (the topmost GestureDetector)
-    // We can tap the title text which is in the SafeArea but outside the quadrant
-    await tester.tap(find.text('CONHEÇA QUEM FAZ O ARESTA'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('avatar_contribuidor_eduardo')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('GitHub'));
+      await tester.pumpAndSettle();
+      expect(launcher.ultimaUrl, 'https://github.com/eduardoutsch');
+    },
+  );
 
-    // Detailed buttons should not be visible anymore since it collapsed back to phase 1
-    // Wait, pumpAndSettle should finish the reverse animation
-    expect(find.text('GitHub'), findsNothing);
-    expect(find.text('LinkedIn'), findsNothing);
-  });
-  testWidgets('Pressing AppBar back button when expanded collapses the quadrant', (WidgetTester tester) async {
-    setScreenSize(tester);
-    await tester.pumpWidget(createTestWidget());
-    await tester.pumpAndSettle();
+  testWidgets(
+    'o voltar do sistema na navegação em árvore fecha primeiro a linha do tempo e libera o interceptor ao sair',
+    (tester) async {
+      sqfliteFfiInit();
+      final tempDir = await tester.runAsync(
+        () => Directory.systemTemp.createTemp('sobre_time_nav_test_'),
+      );
+      addTearDown(() => tempDir!.deleteSync(recursive: true));
+      SharedPreferences.setMockInitialValues({});
+      final repo = DatasetRepository(
+        editorDeCroqui: EditorDeCroqui(),
+        repositorioCatalogo: RepositorioCatalogo(
+          provedorCaminhoBanco: () async => '${tempDir!.path}/catalogo.db',
+          fabricaBanco: databaseFactoryFfi,
+        ),
+      );
+      final arvore = TreeNavigationController(
+        estadoInicial: const ArvoreNavegacao(
+          noAtual: SobreTimeNode(ComunidadeNode(HomeNode())),
+        ),
+      );
+      final mostrarPagina = ValueNotifier<bool>(true);
 
-    // Expand Lorena
-    await tester.tap(find.text('Designer'), warnIfMissed: false);
-    await tester.pumpAndSettle();
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(extensions: const [AppColors.dark]),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
+          home: TreeNavigationWrapper(
+            key: TreeNavigationWrapper.navKey,
+            datasetRepo: repo,
+            syncService: SyncService(datasetRepository: repo),
+            treeController: arvore,
+            child: ValueListenableBuilder<bool>(
+              valueListenable: mostrarPagina,
+              builder: (_, mostrar, _) =>
+                  mostrar ? const SobreTimePage() : const SizedBox(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('LORENA CARLA'), findsWidgets);
+      await tester.tap(find.byKey(const Key('avatar_contribuidor_lorena')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('painel_linha_tempo_contribuidor')), findsOneWidget);
 
-    // Tap AppBar back button
-    await tester.tap(find.byIcon(Icons.arrow_back));
-    await tester.pumpAndSettle();
+      arvore.goBack();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('painel_linha_tempo_contribuidor')), findsNothing);
+      expect(arvore.currentNode, isA<SobreTimeNode>());
 
-    // Verify it collapsed instead of popping
-    expect(find.text('LORENA CARLA'), findsNothing);
-    expect(find.text('Designer'), findsOneWidget);
-  });
-
-  testWidgets('SobreTimePage dispara logLinkExterno ao tocar no Discord e links dos membros', (WidgetTester tester) async {
-    setScreenSize(tester);
-    await tester.pumpWidget(createTestWidget());
-    await tester.pumpAndSettle();
-
-    // 1. Toca no card do Discord no rodapé
-    mockTelemetria.clear();
-    await tester.tap(find.text('O ARESTA É OPEN SOURCE'));
-    await tester.pumpAndSettle();
-
-    expect(mockTelemetria.recordedEvents, contains('link_externo'));
-    var params = mockTelemetria.recordedParams['link_externo']!;
-    expect(params['acao'], 'abrir_link_externo');
-    expect(params['origem'], 'sobre_time');
-    expect(params['detalhe'], fakeRemoteConfig.discordCommunityUrl);
-
-    // 2. Expande o quadrante Frontend (Eduardo)
-    await tester.tap(find.text('Frontend'), warnIfMissed: false);
-    await tester.pumpAndSettle();
-
-    // 3. Toca em LinkedIn
-    mockTelemetria.clear();
-    await tester.tap(find.text('LinkedIn'), warnIfMissed: false);
-    await tester.pumpAndSettle();
-
-    expect(mockTelemetria.recordedEvents, contains('link_externo'));
-    params = mockTelemetria.recordedParams['link_externo']!;
-    expect(params['acao'], 'abrir_link_externo');
-    expect(params['origem'], 'sobre_time');
-    expect(params['detalhe'], 'https://www.linkedin.com/in/eduardo-utsch-205745350/');
-
-    // 4. Toca em GitHub
-    mockTelemetria.clear();
-    await tester.tap(find.text('GitHub'), warnIfMissed: false);
-    await tester.pumpAndSettle();
-
-    expect(mockTelemetria.recordedEvents, contains('link_externo'));
-    params = mockTelemetria.recordedParams['link_externo']!;
-    expect(params['acao'], 'abrir_link_externo');
-    expect(params['origem'], 'sobre_time');
-    expect(params['detalhe'], 'https://github.com/eduardoutsch');
-  });
-
-  testWidgets('Ao clicar no banner inferior de contribuição, abre o link do Discord via RemoteConfigService', (WidgetTester tester) async {
-    setScreenSize(tester);
-    fakeRemoteConfig.discordUrl = 'https://discord.gg/NT9uSKJWYs';
-    await tester.pumpWidget(createTestWidget());
-    await tester.pumpAndSettle();
-
-    await tester.ensureVisible(find.text('O ARESTA É OPEN SOURCE'));
-    await tester.tap(find.text('O ARESTA É OPEN SOURCE'));
-    await tester.pumpAndSettle();
-
-    expect(mockLauncher.lastLaunchedUrl, 'https://discord.gg/NT9uSKJWYs');
-  });
+      mostrarPagina.value = false;
+      await tester.pumpAndSettle();
+      expect(arvore.onBackInterceptor, isNull);
+    },
+  );
 }

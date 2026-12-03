@@ -80,6 +80,7 @@ flutter:
     - assets/geometria/malha_globo_brasil.bin
     - assets/geometria/textura_globo_nasa.jpg
     - assets/dados/altimetria_picos_inicial.bin
+    - assets/dados/contribuicoes_time.json
 
   fonts:
     - family: BebasNeue

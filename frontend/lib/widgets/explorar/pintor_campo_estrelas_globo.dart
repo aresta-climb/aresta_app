@@ -37,6 +37,9 @@ class PintorCampoEstrelasGlobo extends CustomPainter {
   }) : super(repaint: Listenable.merge([controlador, tempoSegundosListenable]));
 
   /// Calcula as estrelas visíveis fora do disco planetário com deriva orbital leve, paralaxe sutil e cintilação lenta.
+  ///
+  /// [fracaoAlturaCampo] limita a faixa vertical do céu (o globo reserva o rodapé para a gaveta);
+  /// fundos de página inteira usam `1.0`. Com [raioGloboPx] igual a `0` nenhuma estrela é ocultada.
   static List<EstrelaProjetadaCampo> calcularEstrelasVisiveis({
     required Size tamanho,
     required Offset centroGlobo,
@@ -44,6 +47,7 @@ class PintorCampoEstrelasGlobo extends CustomPainter {
     required double tempoSegundos,
     double longitudeCameraGraus = 0.0,
     double latitudeCameraGraus = 0.0,
+    double fracaoAlturaCampo = 0.86,
   }) {
     final alfaBase =
         (1.0 - ControladorCameraGlobo.smoothstep(280.0, 740.0, raioGloboPx)) *
@@ -52,7 +56,7 @@ class PintorCampoEstrelasGlobo extends CustomPainter {
 
     const margem = 8.0;
     final larguraEnv = tamanho.width + margem * 2.0;
-    final alturaEnv = tamanho.height * 0.86 + margem * 2.0;
+    final alturaEnv = tamanho.height * fracaoAlturaCampo + margem * 2.0;
     final rMin2 = (raioGloboPx * 1.04) * (raioGloboPx * 1.04);
     final resultado = <EstrelaProjetadaCampo>[];
 
@@ -107,6 +111,19 @@ class PintorCampoEstrelasGlobo extends CustomPainter {
     return resultado;
   }
 
+  /// Desenha [estrelas] com o mesmo halo suave usado no céu do globo (compartilhado com outros fundos).
+  static void desenharEstrelas(Canvas canvas, List<EstrelaProjetadaCampo> estrelas) {
+    final paintEstrela = Paint()..style = PaintingStyle.fill;
+    for (final e in estrelas) {
+      if (e.possuiHaloSuave) {
+        paintEstrela.color = e.cor.withValues(alpha: e.cor.a * 0.24);
+        canvas.drawCircle(e.posicao, e.raioPx * 2.35, paintEstrela);
+      }
+      paintEstrela.color = e.cor;
+      canvas.drawCircle(e.posicao, e.raioPx, paintEstrela);
+    }
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     final lod = controlador.lod;
@@ -138,15 +155,7 @@ class PintorCampoEstrelasGlobo extends CustomPainter {
         latitudeCameraGraus: controlador.latitudeCentral,
       );
 
-      final paintEstrela = Paint()..style = PaintingStyle.fill;
-      for (final e in estrelas) {
-        if (e.possuiHaloSuave) {
-          paintEstrela.color = e.cor.withValues(alpha: e.cor.a * 0.24);
-          canvas.drawCircle(e.posicao, e.raioPx * 2.35, paintEstrela);
-        }
-        paintEstrela.color = e.cor;
-        canvas.drawCircle(e.posicao, e.raioPx, paintEstrela);
-      }
+      desenharEstrelas(canvas, estrelas);
 
       final caminhoHaloGeoide =
           controlador.construirCaminhoSilhuetaGeoide(size, escalaExtra: 1.20);

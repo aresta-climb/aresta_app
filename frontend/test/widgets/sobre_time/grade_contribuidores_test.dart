@@ -1,0 +1,52 @@
+// SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+// SPDX-License-Identifier: MPL-2.0
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/data/modelos/modelos_contribuicoes_time.dart';
+import 'package:frontend/theme/cores_app.dart';
+import 'package:frontend/widgets/sobre_time/grade_contribuidores.dart';
+
+MembroContribuidor _membro(String id, String nome) => MembroContribuidor(
+      id: id,
+      nome: nome,
+      foto: 'assets/team/$id.webp',
+      linkedin: '',
+      github: '',
+      contribuicoes: const [],
+    );
+
+void main() {
+  testWidgets(
+    'mostra todas as pessoas com fotos do mesmo tamanho e só o primeiro nome, sem cargos, e avisa qual foto foi tocada',
+    (tester) async {
+      final tocados = <String>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(extensions: const [AppColors.dark]),
+          home: Scaffold(
+            body: GradeContribuidores(
+              membros: [
+                _membro('lorena', 'Lorena Carla'),
+                _membro('renato', 'Renato Utsch'),
+              ],
+              aoTocarMembro: tocados.add,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Lorena'), findsOneWidget);
+      expect(find.text('Renato'), findsOneWidget);
+      expect(find.bySemanticsLabel('Lorena Carla'), findsOneWidget);
+      final raios = tester
+          .widgetList<CircleAvatar>(find.byType(CircleAvatar))
+          .map((a) => a.radius)
+          .toSet();
+      expect(raios, {34.0});
+
+      await tester.tap(find.byKey(const Key('avatar_contribuidor_renato')));
+      expect(tocados, ['renato']);
+    },
+  );
+}
