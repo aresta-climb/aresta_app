@@ -9,29 +9,25 @@ import 'package:frontend/widgets/sobre_time/secao_creditos_mantenedores_croqui.d
 
 void main() {
   testWidgets(
-    'exibe cada croqui com seus mantenedores reais e aciona o link de reivindicação de autoria',
+    'exibe cada croqui com seus mantenedores reais, anima expansão quando há mais de 6 croquis e aciona o link de autoria',
     (tester) async {
       final linksAbertos = <(String, String)>[];
+      final creditos = List<CreditoCroqui>.generate(
+        8,
+        (i) => CreditoCroqui(
+          id: 'br_mg_pico_$i',
+          nomeCroqui: 'Pico Catalogado $i',
+          mantenedores: ['Mantenedor $i', 'Associação $i'],
+        ),
+      );
+
       await tester.pumpWidget(
         MaterialApp(
           theme: ThemeData(extensions: const [AppColors.dark]),
           home: Scaffold(
             body: SingleChildScrollView(
               child: SecaoCreditosMantenedoresCroqui(
-                creditos: const [
-                  CreditoCroqui(
-                    id: 'br_mg_cipo',
-                    nomeCroqui: 'Serra do Cipó - Setor Rock Master',
-                    mantenedores: [
-                      'Associação de Escaladores da Serra do Cipó (AESC)',
-                    ],
-                  ),
-                  CreditoCroqui(
-                    id: 'br_mg_pedra_branca',
-                    nomeCroqui: 'Pedra Branca',
-                    mantenedores: ['Mauricio Juntolli', 'Danilo Stehling'],
-                  ),
-                ],
+                creditos: creditos,
                 aoAbrirLink: (url, servico) => linksAbertos.add((url, servico)),
               ),
             ),
@@ -39,27 +35,43 @@ void main() {
         ),
       );
 
-      expect(
-        find.text('MANTENEDORES E AUTORES DE CROQUIS'),
-        findsOneWidget,
+      expect(find.text('MANTENEDORES E AUTORES DE CROQUIS'), findsOneWidget);
+      expect(find.text('Pico Catalogado 0'), findsOneWidget);
+      expect(find.text('Mantenedor 0 • Associação 0'), findsOneWidget);
+      expect(find.text('Pico Catalogado 5'), findsOneWidget);
+      expect(find.text('Pico Catalogado 7'), findsNothing);
+      expect(find.text('Ver todos os 8 croquis'), findsOneWidget);
+
+      // Expande animadamente para revelar todos os 8 croquis
+      await tester.tap(
+        find.byKey(const Key('botao_alternar_expansao_mantenedores')),
       );
-      expect(
-        find.text('Serra do Cipó - Setor Rock Master'),
-        findsOneWidget,
+      await tester.pump(const Duration(milliseconds: 140));
+      await tester.pumpAndSettle();
+      expect(find.text('Pico Catalogado 7'), findsOneWidget);
+      expect(find.text('Mostrar menos'), findsOneWidget);
+
+      // Recolhe novamente com animação suave
+      await tester.tap(
+        find.byKey(const Key('botao_alternar_expansao_mantenedores')),
       );
-      expect(
-        find.text('Associação de Escaladores da Serra do Cipó (AESC)'),
-        findsOneWidget,
+      await tester.pumpAndSettle();
+      expect(find.text('Pico Catalogado 7'), findsNothing);
+
+      // Pressiona o botão de reivindicação (exercitando press-bounce e cancelamento)
+      final gesto = await tester.startGesture(
+        tester.getCenter(
+          find.byKey(const Key('botao_reivindicar_autoria_croqui')),
+        ),
       );
-      expect(find.text('Pedra Branca'), findsOneWidget);
-      expect(
-        find.text('Mauricio Juntolli • Danilo Stehling'),
-        findsOneWidget,
-      );
+      await tester.pump(const Duration(milliseconds: 60));
+      await gesto.cancel();
+      await tester.pumpAndSettle();
 
       await tester.tap(
         find.byKey(const Key('botao_reivindicar_autoria_croqui')),
       );
+      await tester.pumpAndSettle();
       expect(linksAbertos, [
         (
           SecaoCreditosMantenedoresCroqui.urlGuiaAutoresArestaDb,
@@ -69,9 +81,32 @@ void main() {
     },
   );
 
-  testWidgets('omite a listagem quando a lista de créditos está vazia', (
+  testWidgets('oculta botão de expansão quando há até 6 croquis e omite seção quando vazia', (
     tester,
   ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(extensions: const [AppColors.dark]),
+        home: Scaffold(
+          body: SecaoCreditosMantenedoresCroqui(
+            creditos: const [
+              CreditoCroqui(
+                id: 'br_mg_cipo',
+                nomeCroqui: 'Serra do Cipó',
+                mantenedores: ['AESC'],
+              ),
+            ],
+            aoAbrirLink: (_, _) {},
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Serra do Cipó'), findsOneWidget);
+    expect(
+      find.byKey(const Key('botao_alternar_expansao_mantenedores')),
+      findsNothing,
+    );
+
     await tester.pumpWidget(
       MaterialApp(
         theme: ThemeData(extensions: const [AppColors.dark]),
@@ -83,7 +118,6 @@ void main() {
         ),
       ),
     );
-    expect(find.byType(SecaoCreditosMantenedoresCroqui), findsOneWidget);
     expect(find.text('MANTENEDORES E AUTORES DE CROQUIS'), findsNothing);
   });
 }
