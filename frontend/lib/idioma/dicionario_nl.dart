@@ -765,6 +765,8 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
       'Routebouwers, auteurs en lokale klimverenigingen die de gebieden in Aresta in kaart brengen, behaken en onderhouden.',
   ChaveTexto.timeMantenedoresReivindicar:
       'Ben jij auteur van een topo? Lees hoe je het officiële beheer claimt',
+  ChaveTexto.timeMantenedoresVerTodos: 'Bekijk alle {n} topo\'s',
+  ChaveTexto.timeMantenedoresMostrarMenos: 'Minder tonen',
   ChaveTexto.legalTermosTitulo: 'Gebruiksvoorwaarden',
   ChaveTexto.legalPoliticaTitulo: 'Privacybeleid',
   ChaveTexto.legalErroTermos:

@@ -767,6 +767,8 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
       'Erschließer, Autoren und lokale Klettervereine, die die in Aresta erfassten Gebiete kartieren, einrichten und pflegen.',
   ChaveTexto.timeMantenedoresReivindicar:
       'Bist du Autor eines Topos? So übernimmst du die offizielle Freigabe',
+  ChaveTexto.timeMantenedoresVerTodos: 'Alle {n} Topos anzeigen',
+  ChaveTexto.timeMantenedoresMostrarMenos: 'Weniger anzeigen',
   ChaveTexto.legalTermosTitulo: 'Nutzungsbedingungen',
   ChaveTexto.legalPoliticaTitulo: 'Datenschutzerklärung',
   ChaveTexto.legalErroTermos:

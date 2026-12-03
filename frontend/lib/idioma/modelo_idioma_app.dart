@@ -722,6 +722,8 @@ enum ChaveTexto {
   timeMantenedoresTitulo,
   timeMantenedoresSubtitulo,
   timeMantenedoresReivindicar,
+  timeMantenedoresVerTodos,
+  timeMantenedoresMostrarMenos,
   legalTermosTitulo,
   legalPoliticaTitulo,
   legalErroTermos,

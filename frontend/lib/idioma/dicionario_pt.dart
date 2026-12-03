@@ -771,6 +771,8 @@ const Map<ChaveTexto, String> dicionarioPortugues = {
       'Conquistadores, autores e associações locais que mapeiam, equipam e cuidam dos picos catalogados no Aresta.',
   ChaveTexto.timeMantenedoresReivindicar:
       'É autor de um croqui? Saiba como assumir a revisão oficial',
+  ChaveTexto.timeMantenedoresVerTodos: 'Ver todos os {n} croquis',
+  ChaveTexto.timeMantenedoresMostrarMenos: 'Mostrar menos',
   ChaveTexto.legalTermosTitulo: 'Termos de Uso',
   ChaveTexto.legalPoliticaTitulo: 'Política de Privacidade',
   ChaveTexto.legalErroTermos:

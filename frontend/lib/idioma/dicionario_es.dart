@@ -767,6 +767,8 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
       'Equipadores, autores y asociaciones locales que mapean, equipan y cuidan las zonas catalogadas en Aresta.',
   ChaveTexto.timeMantenedoresReivindicar:
       '¿Eres autor de un croquis? Descubre cómo asumir la revisión oficial',
+  ChaveTexto.timeMantenedoresVerTodos: 'Ver los {n} croquis',
+  ChaveTexto.timeMantenedoresMostrarMenos: 'Mostrar menos',
   ChaveTexto.legalTermosTitulo: 'Términos de Uso',
   ChaveTexto.legalPoliticaTitulo: 'Política de Privacidad',
   ChaveTexto.legalErroTermos:
