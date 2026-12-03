@@ -18,10 +18,18 @@ MembroContribuidor _membro(String id, String nome) => MembroContribuidor(
 
 void main() {
   testWidgets(
-    'mostra todas as pessoas com fotos do mesmo tamanho, anima o toque e destaca sutilmente a pessoa selecionada',
+    'anima entrada escalonada, flutuação sutil em fase alternada e onda de pulso ao tocar na foto',
     (tester) async {
       final tocados = <String>[];
       String? selecionado;
+      final entrada = AnimationController(
+        vsync: tester,
+        duration: const Duration(milliseconds: 500),
+      );
+      final faseFlutuacao = ValueNotifier<double>(0.0);
+      addTearDown(entrada.dispose);
+      addTearDown(faseFlutuacao.dispose);
+
       await tester.pumpWidget(
         MaterialApp(
           theme: ThemeData(extensions: const [AppColors.dark]),
@@ -33,6 +41,8 @@ void main() {
                   _membro('renato', 'Renato Utsch'),
                 ],
                 membroSelecionadoId: selecionado,
+                animacaoEntrada: entrada,
+                faseFlutuacao: faseFlutuacao,
                 aoTocarMembro: (id) {
                   tocados.add(id);
                   setState(() => selecionado = id);
@@ -43,6 +53,11 @@ void main() {
         ),
       );
 
+      // No início da entrada escalonada (t = 0), avatares partem recolhidos e se revelam progressivamente
+      entrada.forward();
+      await tester.pump(const Duration(milliseconds: 180));
+      await tester.pumpAndSettle();
+
       expect(find.text('Lorena'), findsOneWidget);
       expect(find.text('Renato'), findsOneWidget);
       expect(find.bySemanticsLabel('Lorena Carla'), findsOneWidget);
@@ -52,15 +67,27 @@ void main() {
           .toSet();
       expect(raios, {34.0});
 
-      // Exercita press/cancel e toque completo com animação de escala
+      // Avança a fase de flutuação sutil sem reconstruir a árvore inteira
+      final yAntes = tester
+          .getCenter(find.byKey(const Key('avatar_contribuidor_lorena')))
+          .dy;
+      faseFlutuacao.value = 1.6;
+      await tester.pump();
+      final yDepois = tester
+          .getCenter(find.byKey(const Key('avatar_contribuidor_lorena')))
+          .dy;
+      expect(yDepois, isNot(equals(yAntes)));
+
+      // Exercita press/cancel e toque completo com onda expansiva (sonar)
       final gesto = await tester.startGesture(
         tester.getCenter(find.byKey(const Key('avatar_contribuidor_lorena'))),
       );
       await tester.pump(const Duration(milliseconds: 60));
       await gesto.cancel();
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 250));
 
       await tester.tap(find.byKey(const Key('avatar_contribuidor_renato')));
+      await tester.pump(const Duration(milliseconds: 120));
       await tester.pumpAndSettle();
       expect(tocados, ['renato']);
     },
