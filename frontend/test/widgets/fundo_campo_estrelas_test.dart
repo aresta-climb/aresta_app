@@ -20,8 +20,11 @@ Future<Uint8List> _renderizarQuadro(double tempo) async {
 
 void main() {
   testWidgets(
-    'as estrelas se movem com o tempo e ficam paradas quando o sistema pede movimento reduzido',
+    'move as estrelas bem devagarzinho com o tempo e fica parado quando o sistema pede movimento reduzido',
     (tester) async {
+      expect(FundoCampoEstrelas.fatorVelocidadePadrao, lessThanOrEqualTo(0.22));
+      expect(FundoCampoEstrelas.fatorVelocidadePadrao, greaterThan(0.0));
+
       final q0 = await tester.runAsync(() => _renderizarQuadro(0.0));
       final q8 = await tester.runAsync(() => _renderizarQuadro(8.0));
       expect(q0!.any((b) => b > 0), isTrue);
@@ -42,9 +45,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('fundo_campo_estrelas')), findsOneWidget);
 
-      // Movimento normal: o ticker roda continuamente
+      // Movimento normal: o ticker roda continuamente em velocidade reduzida
       await montar(movimentoReduzido: false);
-      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(seconds: 2));
       expect(tester.hasRunningAnimations, isTrue);
 
       // Voltar a reduzir movimento para o ticker

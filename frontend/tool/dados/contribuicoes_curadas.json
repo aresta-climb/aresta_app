@@ -32,8 +32,10 @@
         },
         {
           "fonte": "registro_equipe",
-          "data": null,
-          "precisao": "sem_data",
+          "data": "2026-03",
+          "precisao": "mes",
+          "data_fim": "2026-11",
+          "precisao_fim": "mes_aproximado",
           "area": "growth",
           "textos": {
             "pt": "Escreveu o Aresta Intelligence, documento de 93 páginas sobre perfis de usuário e perspectivas de investimento para o futuro do projeto.",
@@ -45,8 +47,10 @@
         },
         {
           "fonte": "registro_equipe",
-          "data": null,
-          "precisao": "sem_data",
+          "data": "2026-03",
+          "precisao": "mes",
+          "data_fim": "2026-11",
+          "precisao_fim": "mes_aproximado",
           "area": "growth",
           "textos": {
             "pt": "Documentou a direção do projeto e os tipos de usuário (Produto, Dados & Growth).",
@@ -58,8 +62,10 @@
         },
         {
           "fonte": "registro_equipe",
-          "data": null,
-          "precisao": "sem_data",
+          "data": "2026-03",
+          "precisao": "mes",
+          "data_fim": "2026-11",
+          "precisao_fim": "mes_aproximado",
           "area": "marketing",
           "textos": {
             "pt": "Gerenciou o Instagram e o LinkedIn do Aresta e foi a principal pessoa por trás de toda a divulgação do projeto.",

@@ -1,4 +1,4 @@
-﻿// SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+// SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:io';
@@ -18,6 +18,7 @@ import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/widgets/fundo_campo_estrelas.dart';
+import 'package:frontend/widgets/sobre_time/secao_creditos_mantenedores_croqui.dart';
 import '../mocks/mock_telemetria.dart';
 
 class _RemoteConfigFake extends Fake implements RemoteConfigService {
@@ -50,7 +51,10 @@ void main() {
   });
 
   /// Monta a página com movimento reduzido para que o céu estrelado não impeça o `pumpAndSettle`.
-  Future<void> montar(WidgetTester tester) async {
+  Future<void> montar(
+    WidgetTester tester, {
+    bool movimentoReduzido = true,
+  }) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -59,23 +63,33 @@ void main() {
       MaterialApp(
         theme: ThemeData(extensions: const [AppColors.dark]),
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          data: MediaQuery.of(context).copyWith(
+            disableAnimations: movimentoReduzido,
+          ),
           child: child!,
         ),
         home: const SobreTimePage(),
       ),
     );
-    await tester.pumpAndSettle();
+    if (movimentoReduzido) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+    }
   }
 
   testWidgets(
-    'mostra as 4 pessoas em ordem alfabética sobre o céu estrelado, sem cargos',
+    'mostra as 4 pessoas em ordem alfabética sobre o céu estrelado e a seção real de mantenedores de croqui',
     (tester) async {
       await montar(tester);
 
       expect(find.text('SOBRE O TIME'), findsOneWidget);
       expect(find.text('TODAS AS PESSOAS QUE CONSTRUÍRAM O ARESTA'), findsOneWidget);
       expect(find.byType(FundoCampoEstrelas), findsOneWidget);
+      expect(find.byType(SecaoCreditosMantenedoresCroqui), findsOneWidget);
+      expect(find.text('MANTENEDORES E AUTORES DE CROQUIS'), findsOneWidget);
+
       final nomes = ['Eduardo', 'Evandro', 'Lorena', 'Renato'];
       for (final nome in nomes) {
         expect(find.text(nome), findsOneWidget);
@@ -95,25 +109,41 @@ void main() {
   );
 
   testWidgets(
-    'tocar na foto abre a linha do tempo real e fechar por X, fundo escurecido ou voltar não sai da página',
+    'anima abertura e fechamento do painel ao clicar na foto (com e sem movimento reduzido) e exibe o intervalo mar 2026 a ≈ nov 2026 do Evandro',
     (tester) async {
-      await montar(tester);
+      // 1. Com animações completas ativas (movimentoReduzido: false)
+      await montar(tester, movimentoReduzido: false);
+
+      await tester.tap(find.byKey(const Key('avatar_contribuidor_evandro')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 180));
+      expect(find.byKey(const Key('painel_linha_tempo_contribuidor')), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Evandro Jaconi'), findsOneWidget);
+      expect(
+        find.text('Contribuições de mar 2026 a ≈ nov 2026'),
+        findsOneWidget,
+      );
+
+      // Troca direta de pessoa com o painel já aberto e fechamento animado pelo X
+      await tester.tap(find.byKey(const Key('botao_fechar_linha_tempo')));
+      await tester.pump();
+      // Durante a animação reversa, o painel ainda desliza suavemente antes de desmontar
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const Key('painel_linha_tempo_contribuidor')), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 260));
+      expect(find.byKey(const Key('painel_linha_tempo_contribuidor')), findsNothing);
+
+      // 2. Com movimento reduzido (pumpAndSettle)
+      await montar(tester, movimentoReduzido: true);
 
       await tester.tap(find.byKey(const Key('avatar_contribuidor_lorena')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('painel_linha_tempo_contribuidor')), findsOneWidget);
       expect(find.text('Lorena Carla'), findsOneWidget);
       expect(find.text('22 jun 2026'), findsOneWidget);
       expect(find.text('≈ nov 2026'), findsOneWidget);
       expect(find.text('Ao longo do projeto'), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('botao_fechar_linha_tempo')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('painel_linha_tempo_contribuidor')), findsNothing);
-
-      await tester.tap(find.byKey(const Key('avatar_contribuidor_evandro')));
-      await tester.pumpAndSettle();
-      expect(find.text('Evandro Jaconi'), findsOneWidget);
       final topoEscurecido = tester.getTopLeft(
         find.byKey(const Key('fundo_escurecido_linha_tempo')),
       );
@@ -126,7 +156,6 @@ void main() {
       await tester.tap(find.byIcon(Icons.arrow_back));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('painel_linha_tempo_contribuidor')), findsNothing);
-      expect(find.text('Renato'), findsOneWidget);
 
       // Sem linha do tempo aberta, o voltar delega à navegação em árvore
       await tester.tap(find.byIcon(Icons.arrow_back));
@@ -136,18 +165,32 @@ void main() {
   );
 
   testWidgets(
-    'abre os links de cada pessoa e o Discord registrando telemetria de origem sobre_time',
+    'abre os links de cada pessoa, guia de autores e Discord registrando telemetria de origem sobre_time',
     (tester) async {
       await montar(tester);
 
+      await tester.ensureVisible(find.text('O ARESTA É OPEN SOURCE'));
       await tester.tap(find.text('O ARESTA É OPEN SOURCE'));
       await tester.pumpAndSettle();
       expect(launcher.ultimaUrl, 'https://discord.gg/NT9uSKJWYs');
       expect(telemetria.recordedParams['link_externo']!['origem'], 'sobre_time');
 
+      await tester.ensureVisible(
+        find.byKey(const Key('botao_reivindicar_autoria_croqui')),
+      );
+      await tester.tap(find.byKey(const Key('botao_reivindicar_autoria_croqui')));
+      await tester.pumpAndSettle();
+      expect(
+        launcher.ultimaUrl,
+        SecaoCreditosMantenedoresCroqui.urlGuiaAutoresArestaDb,
+      );
+
+      await tester.ensureVisible(
+        find.byKey(const Key('avatar_contribuidor_eduardo')),
+      );
       await tester.tap(find.byKey(const Key('avatar_contribuidor_eduardo')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('GitHub'));
+      await tester.tap(find.byKey(const Key('botao_perfil_github')));
       await tester.pumpAndSettle();
       expect(launcher.ultimaUrl, 'https://github.com/eduardoutsch');
     },

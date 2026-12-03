@@ -8,7 +8,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test(
-    'carrega contribuidores do asset real, abre e fecha a linha do tempo notificando a UI',
+    'carrega contribuidores e créditos de croqui do asset real, abre e fecha a linha do tempo notificando a UI',
     () async {
       final vm = SobreTimeViewModel();
       addTearDown(vm.dispose);
@@ -17,12 +17,14 @@ void main() {
 
       expect(vm.carregando, isTrue);
       expect(vm.membros, isEmpty);
+      expect(vm.creditosCroquis, isEmpty);
       expect(vm.membroSelecionado, isNull);
       expect(vm.fecharLinhaTempo(), isFalse);
 
       await vm.carregar();
       expect(vm.carregando, isFalse);
       expect(vm.membros, hasLength(4));
+      expect(vm.creditosCroquis, isNotEmpty);
 
       vm.selecionarMembro('lorena');
       expect(vm.membroSelecionado!.nome, 'Lorena Carla');

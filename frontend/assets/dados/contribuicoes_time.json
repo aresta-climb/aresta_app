@@ -1,5 +1,5 @@
 {
-  "gerado_em": "2026-12-02T23:22:34.925211Z",
+  "gerado_em": "2026-12-03T04:47:33.292242Z",
   "membros": [
     {
       "id": "eduardo",
@@ -89,7 +89,7 @@
           "data": "2026-12",
           "precisao": "mes",
           "repositorio": "aresta_app",
-          "total_commits": 12,
+          "total_commits": 13,
           "escopos": [
             "clima",
             "supabase",
@@ -141,8 +141,10 @@
         },
         {
           "fonte": "registro_equipe",
-          "data": null,
-          "precisao": "sem_data",
+          "data": "2026-03",
+          "precisao": "mes",
+          "data_fim": "2026-11",
+          "precisao_fim": "mes_aproximado",
           "area": "growth",
           "textos": {
             "pt": "Escreveu o Aresta Intelligence, documento de 93 páginas sobre perfis de usuário e perspectivas de investimento para o futuro do projeto.",
@@ -154,8 +156,10 @@
         },
         {
           "fonte": "registro_equipe",
-          "data": null,
-          "precisao": "sem_data",
+          "data": "2026-03",
+          "precisao": "mes",
+          "data_fim": "2026-11",
+          "precisao_fim": "mes_aproximado",
           "area": "growth",
           "textos": {
             "pt": "Documentou a direção do projeto e os tipos de usuário (Produto, Dados & Growth).",
@@ -167,8 +171,10 @@
         },
         {
           "fonte": "registro_equipe",
-          "data": null,
-          "precisao": "sem_data",
+          "data": "2026-03",
+          "precisao": "mes",
+          "data_fim": "2026-11",
+          "precisao_fim": "mes_aproximado",
           "area": "marketing",
           "textos": {
             "pt": "Gerenciou o Instagram e o LinkedIn do Aresta e foi a principal pessoa por trás de toda a divulgação do projeto.",
@@ -597,6 +603,238 @@
             "explorar,sync,comunidade"
           ]
         }
+      ]
+    }
+  ],
+  "creditos_croquis": [
+    {
+      "id": "br_mg_arcos_novo_mundo",
+      "nome_croqui": "Afloramento Novo Mundo",
+      "mantenedores": [
+        "alexsandro martins",
+        "Grupo de Trabalho"
+      ]
+    },
+    {
+      "id": "br_mg_arcos_rastro",
+      "nome_croqui": "Afloramento Rastro",
+      "mantenedores": [
+        "Alexsandro"
+      ]
+    },
+    {
+      "id": "br_mg_arcos_bombonera",
+      "nome_croqui": "Arcos - Bombonera",
+      "mantenedores": [
+        "Alexsandro Martins"
+      ]
+    },
+    {
+      "id": "br_mg_arcos_corumba",
+      "nome_croqui": "Arcos - Corumbá",
+      "mantenedores": [
+        "alexsandro martins"
+      ]
+    },
+    {
+      "id": "br_mg_sao_joao_del_rei_serra_do_lenheiro_boulders_ave_maria_2017",
+      "nome_croqui": "Boulders da Ave Maria - Serra do Lenheiro",
+      "mantenedores": [
+        "Flora Kesselring Zugaib",
+        "Klauss Castanheira",
+        "Thomás Alexandre Kämpf (Tomi)",
+        "Webert Resende (Beto)"
+      ]
+    },
+    {
+      "id": "br_mg_diamantina_diamaboulder",
+      "nome_croqui": "Diamaboulder (Cerrado Groove)",
+      "mantenedores": [
+        "Danilo Barbosa"
+      ]
+    },
+    {
+      "id": "br_mg_ferros_ferros",
+      "nome_croqui": "Ferros",
+      "mantenedores": [
+        "Pedro Bugim Ruel Vergnano",
+        "Antonio Carlos Magalhães",
+        "Celso José Ferreira Gomes"
+      ]
+    },
+    {
+      "id": "br_mg_conceicao_do_mato_dentro_festboulder",
+      "nome_croqui": "Fest Boulder",
+      "mantenedores": [
+        "Gabriel Vargas Mendonça",
+        "Carlos Oliveira",
+        "Filipe Madeira",
+        "Alexandre Vasconcelos Levy",
+        "Nayara Meireles",
+        "Alexandre Fei"
+      ]
+    },
+    {
+      "id": "br_mg_lagoa_santa_gruta_da_lapinha",
+      "nome_croqui": "Gruta da Lapinha",
+      "mantenedores": [
+        "Eustáquio Macedo Melo Júnior",
+        "Daniel Ferreira Mariano",
+        "ACEC-MG",
+        "Rupestre da Lapa Aventuras"
+      ]
+    },
+    {
+      "id": "br_mg_passa_vinte_gruta",
+      "nome_croqui": "Gruta de Passa Vinte",
+      "mantenedores": [
+        "Jobson Pereira",
+        "Juliano Magalhães"
+      ]
+    },
+    {
+      "id": "br_mg_pedro_leopoldo_gruta_do_bau",
+      "nome_croqui": "Gruta do Baú",
+      "mantenedores": [
+        "Christian Costa"
+      ]
+    },
+    {
+      "id": "br_mg_igarape_pedra_grande",
+      "nome_croqui": "Igarameca - Complexo Pedra Grande",
+      "mantenedores": [
+        "Equipe Igarameca",
+        "Alexsandro"
+      ]
+    },
+    {
+      "id": "br_mg_caete_monte_alvao",
+      "nome_croqui": "Monte Alvão - Caeté",
+      "mantenedores": [
+        "Gabriel Franco Ferreira"
+      ]
+    },
+    {
+      "id": "br_mg_santa_luzia_morro_do_carrapato_setor_covide",
+      "nome_croqui": "Morro do Carrapato - Setor Covide",
+      "mantenedores": [
+        "Rubens Weil"
+      ]
+    },
+    {
+      "id": "br_mg_ouro_preto_ouroboulder_sunset",
+      "nome_croqui": "OuroBoulder Sunset",
+      "mantenedores": [
+        "OuroBoulder 2020"
+      ]
+    },
+    {
+      "id": "br_mg_ouro_preto_andorinhas",
+      "nome_croqui": "Parque Natural Municipal das Andorinhas",
+      "mantenedores": [
+        "ATM 2018"
+      ]
+    },
+    {
+      "id": "br_mg_caete_pedra_branca",
+      "nome_croqui": "Pedra Branca",
+      "mantenedores": [
+        "Mauricio Juntolli",
+        "Danilo Stehling"
+      ]
+    },
+    {
+      "id": "br_mg_sabara_pedra_rachada",
+      "nome_croqui": "Pedra Rachada Bouldering",
+      "mantenedores": [
+        "Luca Portilho",
+        "Nathalia Daneliczin"
+      ]
+    },
+    {
+      "id": "br_mg_paraisopolis_pedra_da_divisa",
+      "nome_croqui": "Pedra da Divisa - Face MG",
+      "mantenedores": [
+        "Ana Fujita",
+        "Eliseu Frechou"
+      ]
+    },
+    {
+      "id": "br_mg_luminosa_pedra_do_ze",
+      "nome_croqui": "Pedra do Zé",
+      "mantenedores": [
+        "Bruno Matta (Kbeça)"
+      ]
+    },
+    {
+      "id": "br_mg_januaria_salao_encantado",
+      "nome_croqui": "Salão Encantado",
+      "mantenedores": [
+        "ACEC-MG",
+        "AENMG",
+        "Equilíbrio Natural"
+      ]
+    },
+    {
+      "id": "br_mg_santa_luzia_santuario",
+      "nome_croqui": "Santuário de Santa Luzia",
+      "mantenedores": [
+        "Felipe Alvares",
+        "Júlia Lima",
+        "Lucas Rocha"
+      ]
+    },
+    {
+      "id": "br_mg_santana_do_riacho_serra_do_cipo_rock_master",
+      "nome_croqui": "Serra do Cipó - Setor Rock Master",
+      "mantenedores": [
+        "Associação de Escaladores da Serra do Cipó (AESC)"
+      ]
+    },
+    {
+      "id": "br_mg_montes_claros_tia_tina",
+      "nome_croqui": "Setor Tia Tina (Montes Claros)",
+      "mantenedores": [
+        "AENMG - Associação de Escaladores do Norte de Minas Gerais"
+      ]
+    },
+    {
+      "id": "br_mg_pocos_de_caldas_veu",
+      "nome_croqui": "Setor Véu das Noivas",
+      "mantenedores": [
+        "ACEC-MG",
+        "Serras Montanhismo"
+      ]
+    },
+    {
+      "id": "br_mg_sete_lagoas_sinuosa",
+      "nome_croqui": "Sinuosa",
+      "mantenedores": [
+        "Jean Carlos",
+        "Luciana dos Anjos",
+        "Yuri Vieira",
+        "Hugo Aguiar",
+        "Henrique Barcelos",
+        "Ricardo \"Animal\"",
+        "Tadeu Rassi",
+        "Michel Ângelo",
+        "Carlos Souza"
+      ]
+    },
+    {
+      "id": "br_mg_lagoa_santa_sitio_do_rod",
+      "nome_croqui": "Sítio do Rod",
+      "mantenedores": [
+        "Marcus Vinicius de Souza"
+      ]
+    },
+    {
+      "id": "br_mg_ipatinga_ipaba_vale_verde",
+      "nome_croqui": "Vale Verde",
+      "mantenedores": [
+        "Renato Miranda (Toba)",
+        "Gustavo Soares (Poul)",
+        "João Santana (TG)"
       ]
     }
   ]

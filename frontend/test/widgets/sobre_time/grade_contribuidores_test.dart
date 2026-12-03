@@ -18,19 +18,26 @@ MembroContribuidor _membro(String id, String nome) => MembroContribuidor(
 
 void main() {
   testWidgets(
-    'mostra todas as pessoas com fotos do mesmo tamanho e só o primeiro nome, sem cargos, e avisa qual foto foi tocada',
+    'mostra todas as pessoas com fotos do mesmo tamanho, anima o toque e destaca sutilmente a pessoa selecionada',
     (tester) async {
       final tocados = <String>[];
+      String? selecionado;
       await tester.pumpWidget(
         MaterialApp(
           theme: ThemeData(extensions: const [AppColors.dark]),
-          home: Scaffold(
-            body: GradeContribuidores(
-              membros: [
-                _membro('lorena', 'Lorena Carla'),
-                _membro('renato', 'Renato Utsch'),
-              ],
-              aoTocarMembro: tocados.add,
+          home: StatefulBuilder(
+            builder: (context, setState) => Scaffold(
+              body: GradeContribuidores(
+                membros: [
+                  _membro('lorena', 'Lorena Carla'),
+                  _membro('renato', 'Renato Utsch'),
+                ],
+                membroSelecionadoId: selecionado,
+                aoTocarMembro: (id) {
+                  tocados.add(id);
+                  setState(() => selecionado = id);
+                },
+              ),
             ),
           ),
         ),
@@ -45,7 +52,16 @@ void main() {
           .toSet();
       expect(raios, {34.0});
 
+      // Exercita press/cancel e toque completo com animação de escala
+      final gesto = await tester.startGesture(
+        tester.getCenter(find.byKey(const Key('avatar_contribuidor_lorena'))),
+      );
+      await tester.pump(const Duration(milliseconds: 60));
+      await gesto.cancel();
+      await tester.pumpAndSettle();
+
       await tester.tap(find.byKey(const Key('avatar_contribuidor_renato')));
+      await tester.pumpAndSettle();
       expect(tocados, ['renato']);
     },
   );

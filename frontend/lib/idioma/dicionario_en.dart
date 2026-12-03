@@ -746,6 +746,11 @@ const Map<ChaveTexto, String> dicionarioIngles = {
   ChaveTexto.timeOpenSourceTitulo: 'ARESTA IS OPEN SOURCE',
   ChaveTexto.timeOpenSourceCorpo:
       'Want to contribute? Hop into our Discord and send us a message!',
+  ChaveTexto.timeMantenedoresTitulo: 'TOPO MAINTAINERS & AUTHORS',
+  ChaveTexto.timeMantenedoresSubtitulo:
+      'Route-setters, authors, and local climbing associations who map, bolt, and care for the crags cataloged on Aresta.',
+  ChaveTexto.timeMantenedoresReivindicar:
+      'Are you a topo author? Learn how to claim official review',
   ChaveTexto.legalTermosTitulo: 'Terms of Use',
   ChaveTexto.legalPoliticaTitulo: 'Privacy Policy',
   ChaveTexto.legalErroTermos:

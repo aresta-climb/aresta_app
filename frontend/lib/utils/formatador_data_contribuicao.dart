@@ -27,22 +27,43 @@ const Map<IdiomaApp, List<String>> _mesesAbreviados = {
   ],
 };
 
-/// Formata a data de uma contribuição respeitando a precisão registrada.
-///
-/// Uma data aproximada recebe o prefixo `≈` para nunca aparentar mais certeza do que
-/// a fonte tem (Princípio XI do `AGENTS.md`). Contribuições sem data não são formatadas.
-String formatarDataContribuicao(ContribuicaoTime contribuicao, IdiomaApp idioma) {
-  final data = contribuicao.data;
-  if (data == null) {
-    throw StateError('Contribuição sem data não possui rótulo de data.');
-  }
+/// Formata um marco temporal `(data, precisao)` preservando o grau real de certeza (`≈`).
+String formatarMarcoTemporalContribuicao(
+  DateTime data,
+  PrecisaoDataContribuicao precisao,
+  IdiomaApp idioma,
+) {
   final mes = _mesesAbreviados[idioma]![data.month - 1];
-  if (contribuicao.precisao == PrecisaoDataContribuicao.dia) {
+  if (precisao == PrecisaoDataContribuicao.dia) {
     return idioma == IdiomaApp.ingles
         ? '$mes ${data.day}, ${data.year}'
         : '${data.day} $mes ${data.year}';
   }
   final prefixo =
-      contribuicao.precisao == PrecisaoDataContribuicao.mesAproximado ? '≈ ' : '';
+      precisao == PrecisaoDataContribuicao.mesAproximado ? '≈ ' : '';
   return '$prefixo$mes ${data.year}';
+}
+
+/// Formata a data (ou intervalo `início – fim`) de uma contribuição respeitando a precisão registrada.
+String formatarDataContribuicao(
+  ContribuicaoTime contribuicao,
+  IdiomaApp idioma,
+) {
+  final data = contribuicao.data;
+  if (data == null) {
+    throw StateError('Contribuição sem data não possui rótulo de data.');
+  }
+  final inicio = formatarMarcoTemporalContribuicao(
+    data,
+    contribuicao.precisao,
+    idioma,
+  );
+  final fim = contribuicao.dataFim;
+  if (fim == null) return inicio;
+  final rotuloFim = formatarMarcoTemporalContribuicao(
+    fim,
+    contribuicao.precisaoFim!,
+    idioma,
+  );
+  return '$inicio – $rotuloFim';
 }

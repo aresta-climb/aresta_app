@@ -5,10 +5,10 @@
 
 /// Gera `assets/dados/contribuicoes_time.json` para a página "Sobre o Time".
 ///
-/// Existe para que a linha do tempo de cada pessoa venha **somente** de fontes reais
-/// (Princípio XI do `AGENTS.md`): o histórico `git` dos repositórios do Aresta e as
-/// contribuições não versionadas registradas pela equipe em `tool/dados/contribuicoes_curadas.json`.
-/// Nenhuma data ou contribuição é estimada por este script.
+/// Existe para que a linha do tempo de cada pessoa e os créditos dos mantenedores de
+/// croquis venham **somente** de fontes reais (Princípio XI do `AGENTS.md`): o histórico
+/// `git` dos repositórios do Aresta, o registro curado em `tool/dados/contribuicoes_curadas.json`
+/// e os campos `creditos` de `aresta_db/database/*/croqui.yaml`.
 ///
 /// Uso (a partir de `frontend/`):
 /// `dart run tool/gerar_contribuicoes_time.dart`
@@ -16,6 +16,7 @@ library;
 
 import 'dart:convert';
 import 'dart:io';
+import 'package:yaml/yaml.dart';
 
 /// Repositórios do ecossistema Aresta lidos por padrão (relativos a `frontend/`).
 const List<String> kRepositoriosPadrao = <String>[
@@ -26,9 +27,17 @@ const List<String> kRepositoriosPadrao = <String>[
   '../../arestaclimb.com',
 ];
 
-const Set<String> _precisoesValidas = {'dia', 'mes', 'mes_aproximado', 'sem_data'};
+const Set<String> _precisoesValidas = {
+  'dia',
+  'mes',
+  'mes_aproximado',
+  'sem_data',
+};
 const Set<String> _areasValidas = {'design', 'marketing', 'growth', 'codigo'};
 const List<String> _idiomasObrigatorios = ['pt', 'en', 'es', 'de', 'nl'];
+const Set<String> _placeholdersCreditosIgnorados = {
+  'autores do croqui original',
+};
 const int _maximoEscoposPorMes = 4;
 
 final RegExp _regexEscopo = RegExp(r'^[a-zA-Z]+\(([^)]+)\)!?:');
@@ -69,11 +78,62 @@ List<CommitBruto> analisarLogGit(String saida, String repositorio) {
   return commits;
 }
 
-/// Mescla o arquivo curado com os commits reais, produzindo o JSON consumido pelo app.
+/// Extrai os créditos reais de mantenedores e autores de `database/*/croqui.yaml`.
+List<Map<String, dynamic>> extrairCreditosCroquisArestaDb(
+  Directory diretorioDatabase,
+) {
+  if (!diretorioDatabase.existsSync()) return const [];
+  final saida = <Map<String, dynamic>>[];
+
+  final pastas = diretorioDatabase
+      .listSync()
+      .whereType<Directory>()
+      .toList()
+    ..sort((a, b) => a.path.compareTo(b.path));
+
+  for (final pasta in pastas) {
+    final arquivoYaml = File('${pasta.path}/croqui.yaml');
+    if (!arquivoYaml.existsSync()) continue;
+    final doc = loadYaml(arquivoYaml.readAsStringSync());
+    if (doc is! YamlMap) continue;
+
+    final nome = (doc['nome'] as Object?)?.toString().trim() ?? '';
+    final creditosBrutos = doc['creditos'];
+    if (nome.isEmpty || creditosBrutos is! YamlList) continue;
+
+    final vistosMinusculo = <String>{};
+    final mantenedores = <String>[];
+    for (final item in creditosBrutos) {
+      final texto = item?.toString().trim() ?? '';
+      final chave = texto.toLowerCase();
+      if (texto.isEmpty ||
+          _placeholdersCreditosIgnorados.contains(chave) ||
+          !vistosMinusculo.add(chave)) {
+        continue;
+      }
+      mantenedores.add(texto);
+    }
+    if (mantenedores.isEmpty) continue;
+
+    saida.add(<String, dynamic>{
+      'id': _nomeRepositorio(pasta),
+      'nome_croqui': nome,
+      'mantenedores': mantenedores,
+    });
+  }
+
+  saida.sort(
+    (a, b) => (a['nome_croqui'] as String).compareTo(b['nome_croqui'] as String),
+  );
+  return saida;
+}
+
+/// Mescla o arquivo curado, commits reais e créditos de croquis no JSON final.
 Map<String, dynamic> gerarContribuicoesTime({
   required Map<String, dynamic> curado,
   required List<CommitBruto> commits,
   required DateTime geradoEm,
+  List<Map<String, dynamic>> creditosCroquis = const [],
 }) {
   final membrosSaida = <Map<String, dynamic>>[];
   for (final membroBruto in curado['membros'] as List) {
@@ -82,7 +142,9 @@ Map<String, dynamic> gerarContribuicoesTime({
         .map((e) => (e as String).toLowerCase())
         .toSet();
     final curadas = (membro['contribuicoes'] as List)
-        .map((c) => _validarContribuicaoCurada(Map<String, dynamic>.from(c as Map)))
+        .map(
+          (c) => _validarContribuicaoCurada(Map<String, dynamic>.from(c as Map)),
+        )
         .toList();
 
     membrosSaida.add(<String, dynamic>{
@@ -102,6 +164,7 @@ Map<String, dynamic> gerarContribuicoesTime({
   return <String, dynamic>{
     'gerado_em': geradoEm.toUtc().toIso8601String(),
     'membros': membrosSaida,
+    'creditos_croquis': creditosCroquis,
   };
 }
 
@@ -120,7 +183,9 @@ List<Map<String, dynamic>> _agruparCommitsPorMesERepositorio(
         final frequencia = <String, int>{};
         for (final c in lista) {
           final escopo = c.escopo;
-          if (escopo != null) frequencia[escopo] = (frequencia[escopo] ?? 0) + 1;
+          if (escopo != null) {
+            frequencia[escopo] = (frequencia[escopo] ?? 0) + 1;
+          }
         }
         final escopos = frequencia.keys.toList()
           ..sort((a, b) {
@@ -139,9 +204,23 @@ List<Map<String, dynamic>> _agruparCommitsPorMesERepositorio(
   ];
 }
 
+bool _validarParDataPrecisao(Object? data, Object? precisao) {
+  if (!_precisoesValidas.contains(precisao)) return false;
+  return switch (precisao) {
+    'dia' => data is String && _regexDia.hasMatch(data),
+    'sem_data' => data == null,
+    _ => data is String && _regexMes.hasMatch(data),
+  };
+}
+
+DateTime _converterDataCurada(String texto, String precisao) =>
+    DateTime.parse(precisao == 'dia' ? texto : '$texto-01');
+
 Map<String, dynamic> _validarContribuicaoCurada(Map<String, dynamic> c) {
   final precisao = c['precisao'];
   final data = c['data'];
+  final dataFim = c['data_fim'];
+  final precisaoFim = c['precisao_fim'];
   final area = c['area'];
   if (!_precisoesValidas.contains(precisao)) {
     throw FormatException('Precisão inválida na contribuição curada: $precisao');
@@ -149,14 +228,29 @@ Map<String, dynamic> _validarContribuicaoCurada(Map<String, dynamic> c) {
   if (!_areasValidas.contains(area)) {
     throw FormatException('Área inválida na contribuição curada: $area');
   }
-  final dataValida = switch (precisao) {
-    'dia' => data is String && _regexDia.hasMatch(data),
-    'sem_data' => data == null,
-    _ => data is String && _regexMes.hasMatch(data),
-  };
-  if (!dataValida) {
+  if (!_validarParDataPrecisao(data, precisao)) {
     throw FormatException('Data "$data" incompatível com a precisão "$precisao".');
   }
+
+  final temFim = dataFim != null || precisaoFim != null;
+  if (temFim) {
+    if (precisao == 'sem_data' ||
+        precisaoFim == 'sem_data' ||
+        !_validarParDataPrecisao(dataFim, precisaoFim)) {
+      throw FormatException(
+        'Intervalo final inválido: data_fim="$dataFim", precisao_fim="$precisaoFim".',
+      );
+    }
+    final dtIni = _converterDataCurada(data as String, precisao as String);
+    final dtFim =
+        _converterDataCurada(dataFim as String, precisaoFim as String);
+    if (dtFim.isBefore(dtIni)) {
+      throw FormatException(
+        'data_fim ($dataFim) anterior à data inicial ($data).',
+      );
+    }
+  }
+
   final textos = c['textos'];
   if (textos is! Map ||
       _idiomasObrigatorios.any((i) => (textos[i] as String? ?? '').isEmpty)) {
@@ -168,12 +262,14 @@ Map<String, dynamic> _validarContribuicaoCurada(Map<String, dynamic> c) {
     'fonte': 'registro_equipe',
     'data': data,
     'precisao': precisao,
+    if (temFim) 'data_fim': dataFim,
+    if (temFim) 'precisao_fim': precisaoFim,
     'area': area,
     'textos': Map<String, String>.from(textos),
   };
 }
 
-/// Lê os repositórios, mescla com o arquivo curado e grava o asset final.
+/// Lê os repositórios, extrai os créditos de croquis e grava o asset final.
 Future<void> executarGeracaoContribuicoesTime({
   required List<String> caminhosRepositorios,
   required File arquivoCurado,
@@ -181,11 +277,14 @@ Future<void> executarGeracaoContribuicoesTime({
   required DateTime geradoEm,
 }) async {
   final commits = <CommitBruto>[];
+  var creditosCroquis = const <Map<String, dynamic>>[];
+
   for (final caminho in caminhosRepositorios) {
     final diretorio = Directory(caminho);
     if (!diretorio.existsSync()) {
       throw FileSystemException('Repositório não encontrado', caminho);
     }
+    final nomeRepo = _nomeRepositorio(diretorio);
     final resultado = await Process.run(
       'git',
       ['log', '--no-merges', '--format=%ae|%ad|%s', '--date=short', 'HEAD'],
@@ -193,11 +292,19 @@ Future<void> executarGeracaoContribuicoesTime({
       stdoutEncoding: utf8,
     );
     if (resultado.exitCode != 0) {
-      throw ProcessException('git', ['log'], '${resultado.stderr}', resultado.exitCode);
+      throw ProcessException(
+        'git',
+        ['log'],
+        '${resultado.stderr}',
+        resultado.exitCode,
+      );
     }
-    commits.addAll(
-      analisarLogGit(resultado.stdout as String, _nomeRepositorio(diretorio)),
-    );
+    commits.addAll(analisarLogGit(resultado.stdout as String, nomeRepo));
+
+    final dirDatabase = Directory('${diretorio.path}/database');
+    if (nomeRepo == 'aresta_db' && dirDatabase.existsSync()) {
+      creditosCroquis = extrairCreditosCroquisArestaDb(dirDatabase);
+    }
   }
 
   final curado =
@@ -206,6 +313,7 @@ Future<void> executarGeracaoContribuicoesTime({
     curado: curado,
     commits: commits,
     geradoEm: geradoEm,
+    creditosCroquis: creditosCroquis,
   );
   arquivoSaida.parent.createSync(recursive: true);
   arquivoSaida.writeAsStringSync(

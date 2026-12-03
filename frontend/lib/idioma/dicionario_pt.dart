@@ -766,6 +766,11 @@ const Map<ChaveTexto, String> dicionarioPortugues = {
   ChaveTexto.timeOpenSourceTitulo: 'O ARESTA É OPEN SOURCE',
   ChaveTexto.timeOpenSourceCorpo:
       'Tem interesse em contribuir? Entre no nosso Discord e nos envie uma mensagem!',
+  ChaveTexto.timeMantenedoresTitulo: 'MANTENEDORES E AUTORES DE CROQUIS',
+  ChaveTexto.timeMantenedoresSubtitulo:
+      'Conquistadores, autores e associações locais que mapeiam, equipam e cuidam dos picos catalogados no Aresta.',
+  ChaveTexto.timeMantenedoresReivindicar:
+      'É autor de um croqui? Saiba como assumir a revisão oficial',
   ChaveTexto.legalTermosTitulo: 'Termos de Uso',
   ChaveTexto.legalPoliticaTitulo: 'Política de Privacidade',
   ChaveTexto.legalErroTermos:

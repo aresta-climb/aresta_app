@@ -11,15 +11,18 @@ import '../../utils/formatador_data_contribuicao.dart';
 /// Painel com a linha do tempo vertical de todas as contribuições de uma pessoa.
 ///
 /// Exibe o período real de atividade (primeira a última contribuição datada) em vez de
-/// rótulos como "ex-membro", e identifica a fonte de cada item (`git` ou registro da equipe).
+/// rótulos como "ex-membro", identifica a fonte de cada item (`git` ou registro da equipe)
+/// e anima em cascata a entrada da foto, cabeçalho e marcos temporais.
 class PainelLinhaTempoContribuidor extends StatelessWidget {
   final MembroContribuidor membro;
+  final Animation<double> animacaoEntrada;
   final VoidCallback aoFechar;
   final void Function(String url, String rede) aoAbrirLink;
 
   const PainelLinhaTempoContribuidor({
     super.key,
     required this.membro,
+    this.animacaoEntrada = kAlwaysCompleteAnimation,
     required this.aoFechar,
     required this.aoAbrirLink,
   });
@@ -30,6 +33,7 @@ class PainelLinhaTempoContribuidor extends StatelessWidget {
     final cores = context.colors;
     final nos = _agruparNosDatados(membro.contribuicoesDatadas);
     final semData = membro.contribuicoesSemData;
+    final totalBlocos = nos.length + (semData.isNotEmpty ? 1 : 0);
 
     return Container(
       key: const Key('painel_linha_tempo_contribuidor'),
@@ -37,12 +41,20 @@ class PainelLinhaTempoContribuidor extends StatelessWidget {
         color: cores.deepBasalt.withValues(alpha: 0.97),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         border: Border.all(color: cores.graniteEdge),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0xBD000000),
+            blurRadius: 28,
+            offset: Offset(0, -8),
+          ),
+        ],
       ),
       child: Column(
         children: [
           _Cabecalho(
             membro: membro,
             idioma: idioma,
+            animacaoEntrada: animacaoEntrada,
             aoFechar: aoFechar,
             aoAbrirLink: aoAbrirLink,
           ),
@@ -53,19 +65,29 @@ class PainelLinhaTempoContribuidor extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
               children: [
                 for (var i = 0; i < nos.length; i++)
-                  _NoLinhaTempo(
-                    rotuloData: formatarDataContribuicao(nos[i].first, idioma),
-                    contribuicoes: nos[i],
-                    idioma: idioma,
-                    ultimo: i == nos.length - 1 && semData.isEmpty,
+                  _EntradaCascata(
+                    animacao: animacaoEntrada,
+                    indice: i,
+                    total: totalBlocos,
+                    child: _NoLinhaTempo(
+                      rotuloData: formatarDataContribuicao(nos[i].first, idioma),
+                      contribuicoes: nos[i],
+                      idioma: idioma,
+                      ultimo: i == nos.length - 1 && semData.isEmpty,
+                    ),
                   ),
                 if (semData.isNotEmpty)
-                  _NoLinhaTempo(
-                    rotuloData: tr(ChaveTexto.timeAoLongoDoProjeto),
-                    contribuicoes: semData,
-                    idioma: idioma,
-                    ultimo: true,
-                    pontoVazado: true,
+                  _EntradaCascata(
+                    animacao: animacaoEntrada,
+                    indice: nos.length,
+                    total: totalBlocos,
+                    child: _NoLinhaTempo(
+                      rotuloData: tr(ChaveTexto.timeAoLongoDoProjeto),
+                      contribuicoes: semData,
+                      idioma: idioma,
+                      ultimo: true,
+                      pontoVazado: true,
+                    ),
                   ),
               ],
             ),
@@ -75,18 +97,21 @@ class PainelLinhaTempoContribuidor extends StatelessWidget {
     );
   }
 
-  /// Junta os repositórios do mesmo mês em um único nó; registros da equipe ficam em nós próprios.
+  /// Agrupa contribuições adjacentes com a mesma chave temporal (mesmo mês `git` ou mesmo intervalo curado).
   static List<List<ContribuicaoTime>> _agruparNosDatados(
     List<ContribuicaoTime> datadas,
   ) {
     final nos = <List<ContribuicaoTime>>[];
     for (final c in datadas) {
-      final anterior = nos.isEmpty ? null : nos.last;
-      if (c is ContribuicaoGit &&
-          anterior != null &&
-          anterior.last is ContribuicaoGit &&
-          anterior.last.data == c.data) {
-        anterior.add(c);
+      final anterior = nos.isEmpty ? null : nos.last.last;
+      final mesmaJanela = anterior != null &&
+          anterior.runtimeType == c.runtimeType &&
+          anterior.data == c.data &&
+          anterior.precisao == c.precisao &&
+          anterior.dataFim == c.dataFim &&
+          anterior.precisaoFim == c.precisaoFim;
+      if (mesmaJanela) {
+        nos.last.add(c);
       } else {
         nos.add([c]);
       }
@@ -95,94 +120,202 @@ class PainelLinhaTempoContribuidor extends StatelessWidget {
   }
 }
 
+class _EntradaCascata extends StatelessWidget {
+  final Animation<double> animacao;
+  final int indice;
+  final int total;
+  final Widget child;
+
+  const _EntradaCascata({
+    required this.animacao,
+    required this.indice,
+    required this.total,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final atraso = (indice * 0.08).clamp(0.0, 0.52);
+    final fim = (atraso + 0.48).clamp(0.0, 1.0);
+    return AnimatedBuilder(
+      animation: animacao,
+      child: child,
+      builder: (context, filho) {
+        final t = Interval(
+          atraso,
+          fim,
+          curve: Curves.easeOutCubic,
+        ).transform(animacao.value.clamp(0.0, 1.0));
+        return Opacity(
+          opacity: t,
+          child: Transform.translate(
+            offset: Offset(0, (1.0 - t) * 18.0),
+            child: filho,
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _Cabecalho extends StatelessWidget {
   final MembroContribuidor membro;
   final IdiomaApp idioma;
+  final Animation<double> animacaoEntrada;
   final VoidCallback aoFechar;
   final void Function(String url, String rede) aoAbrirLink;
 
   const _Cabecalho({
     required this.membro,
     required this.idioma,
+    required this.animacaoEntrada,
     required this.aoFechar,
     required this.aoAbrirLink,
   });
 
   String? _rotuloPeriodo() {
-    final primeira = membro.primeiraContribuicaoDatada;
-    final ultima = membro.ultimaContribuicaoDatada;
-    if (primeira == null || ultima == null) return null;
-    final inicio = formatarDataContribuicao(primeira, idioma);
-    final fim = formatarDataContribuicao(ultima, idioma);
-    return inicio == fim
-        ? tr(ChaveTexto.timePeriodoAtividadeUnico, {'periodo': inicio})
-        : tr(ChaveTexto.timePeriodoAtividade, {'inicio': inicio, 'fim': fim});
+    final inicio = membro.inicioAtividade;
+    final fim = membro.fimAtividade;
+    if (inicio == null || fim == null) return null;
+    final txtIni = formatarMarcoTemporalContribuicao(
+      inicio.data,
+      inicio.precisao,
+      idioma,
+    );
+    final txtFim = formatarMarcoTemporalContribuicao(
+      fim.data,
+      fim.precisao,
+      idioma,
+    );
+    return txtIni == txtFim
+        ? tr(ChaveTexto.timePeriodoAtividadeUnico, {'periodo': txtIni})
+        : tr(
+            ChaveTexto.timePeriodoAtividade,
+            {'inicio': txtIni, 'fim': txtFim},
+          );
   }
 
   @override
   Widget build(BuildContext context) {
     final cores = context.colors;
     final periodo = _rotuloPeriodo();
+    final temRedes = membro.linkedin.isNotEmpty || membro.github.isNotEmpty;
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 18, 8, 16),
-      child: Row(
+      padding: const EdgeInsets.fromLTRB(20, 16, 8, 16),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          CircleAvatar(
-            radius: 30,
-            backgroundColor: cores.slateBlue,
-            backgroundImage: AssetImage(membro.foto),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  membro.nome,
-                  style: TextStyle(
-                    color: cores.chalkWhite,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                if (periodo != null) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    periodo,
-                    style: TextStyle(color: cores.ashGrey, fontSize: 12),
-                  ),
-                ],
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final area in membro.areas)
-                      _Etiqueta(texto: area.rotulo, cor: _corArea(area)),
-                    if (membro.linkedin.isNotEmpty)
-                      _BotaoLink(
-                        rotulo: 'LinkedIn',
-                        icone: Icons.work_outline,
-                        aoTocar: () => aoAbrirLink(membro.linkedin, 'LinkedIn'),
-                      ),
-                    if (membro.github.isNotEmpty)
-                      _BotaoLink(
-                        rotulo: 'GitHub',
-                        icone: Icons.code,
-                        aoTocar: () => aoAbrirLink(membro.github, 'GitHub'),
-                      ),
-                  ],
-                ),
-              ],
+          Center(
+            child: Container(
+              width: 38,
+              height: 4,
+              margin: const EdgeInsets.only(right: 12, bottom: 14),
+              decoration: BoxDecoration(
+                color: cores.graniteEdge,
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
           ),
-          IconButton(
-            key: const Key('botao_fechar_linha_tempo'),
-            tooltip: tr(ChaveTexto.timeFecharLinhaTempo),
-            onPressed: aoFechar,
-            icon: Icon(Icons.close_rounded, color: cores.ashGrey),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AnimatedBuilder(
+                animation: animacaoEntrada,
+                builder: (context, filho) {
+                  final t = Curves.easeOutBack.transform(
+                    animacaoEntrada.value.clamp(0.0, 1.0),
+                  );
+                  return Transform.scale(
+                    scale: 0.76 + 0.24 * t,
+                    child: filho,
+                  );
+                },
+                child: Container(
+                  padding: const EdgeInsets.all(2.5),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: cores.dryMoss.withValues(alpha: 0.65),
+                      width: 1.6,
+                    ),
+                  ),
+                  child: CircleAvatar(
+                    radius: 30,
+                    backgroundColor: cores.slateBlue,
+                    backgroundImage: AssetImage(membro.foto),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      membro.nome,
+                      style: TextStyle(
+                        color: cores.chalkWhite,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    if (periodo != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        periodo,
+                        style: TextStyle(color: cores.ashGrey, fontSize: 12),
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final area in membro.areas)
+                          _Etiqueta(texto: area.rotulo, cor: _corArea(area)),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                key: const Key('botao_fechar_linha_tempo'),
+                tooltip: tr(ChaveTexto.timeFecharLinhaTempo),
+                onPressed: aoFechar,
+                icon: Icon(Icons.close_rounded, color: cores.ashGrey),
+              ),
+            ],
           ),
+          if (temRedes) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                if (membro.linkedin.isNotEmpty)
+                  _BotaoRedeSocialDestacado(
+                    chave: const Key('botao_perfil_linkedin'),
+                    rotulo: 'LinkedIn',
+                    icone: Icons.work_outline_rounded,
+                    corFundo: const Color(0xFF0A66C2),
+                    corTexto: Colors.white,
+                    corBorda: const Color(0xFF3B82F6),
+                    aoTocar: () => aoAbrirLink(membro.linkedin, 'LinkedIn'),
+                  ),
+                if (membro.github.isNotEmpty)
+                  _BotaoRedeSocialDestacado(
+                    chave: const Key('botao_perfil_github'),
+                    rotulo: 'GitHub',
+                    icone: Icons.code_rounded,
+                    corFundo: const Color(0xFFF1F5F9),
+                    corTexto: const Color(0xFF0F172A),
+                    corBorda: Colors.white,
+                    aoTocar: () => aoAbrirLink(membro.github, 'GitHub'),
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -331,7 +464,11 @@ class _ConteudoRegistro extends StatelessWidget {
       children: [
         Text(
           contribuicao.textoNoIdioma(idioma),
-          style: TextStyle(color: cores.chalkWhite, fontSize: 13.5, height: 1.35),
+          style: TextStyle(
+            color: cores.chalkWhite,
+            fontSize: 13.5,
+            height: 1.35,
+          ),
         ),
         const SizedBox(height: 4),
         Wrap(
@@ -394,39 +531,64 @@ class _Etiqueta extends StatelessWidget {
   }
 }
 
-class _BotaoLink extends StatelessWidget {
+class _BotaoRedeSocialDestacado extends StatelessWidget {
+  final Key chave;
   final String rotulo;
   final IconData icone;
+  final Color corFundo;
+  final Color corTexto;
+  final Color corBorda;
   final VoidCallback aoTocar;
 
-  const _BotaoLink({
+  const _BotaoRedeSocialDestacado({
+    required this.chave,
     required this.rotulo,
     required this.icone,
+    required this.corFundo,
+    required this.corTexto,
+    required this.corBorda,
     required this.aoTocar,
   });
 
   @override
   Widget build(BuildContext context) {
-    final cores = context.colors;
-    return InkWell(
-      onTap: aoTocar,
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: cores.chalkWhite.withValues(alpha: 0.35)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icone, size: 12, color: cores.chalkWhite),
-            const SizedBox(width: 4),
-            Text(
-              rotulo,
-              style: TextStyle(color: cores.chalkWhite, fontSize: 11),
-            ),
-          ],
+    return Material(
+      color: corFundo,
+      borderRadius: BorderRadius.circular(14),
+      elevation: 3,
+      shadowColor: Colors.black54,
+      child: InkWell(
+        key: chave,
+        onTap: aoTocar,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8.5),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: corBorda.withValues(alpha: 0.55)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icone, size: 16, color: corTexto),
+              const SizedBox(width: 7),
+              Text(
+                rotulo,
+                style: TextStyle(
+                  color: corTexto,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.2,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Icon(
+                Icons.open_in_new_rounded,
+                size: 13,
+                color: corTexto.withValues(alpha: 0.80),
+              ),
+            ],
+          ),
         ),
       ),
     );

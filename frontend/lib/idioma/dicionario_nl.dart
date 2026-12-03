@@ -760,6 +760,11 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
   ChaveTexto.timeOpenSourceTitulo: 'ARESTA IS OPEN SOURCE',
   ChaveTexto.timeOpenSourceCorpo:
       'Wil je bijdragen? Kom naar onze Discord en stuur ons een bericht!',
+  ChaveTexto.timeMantenedoresTitulo: 'TOPO-BEHEERDERS & AUTEURS',
+  ChaveTexto.timeMantenedoresSubtitulo:
+      'Routebouwers, auteurs en lokale klimverenigingen die de gebieden in Aresta in kaart brengen, behaken en onderhouden.',
+  ChaveTexto.timeMantenedoresReivindicar:
+      'Ben jij auteur van een topo? Lees hoe je het officiële beheer claimt',
   ChaveTexto.legalTermosTitulo: 'Gebruiksvoorwaarden',
   ChaveTexto.legalPoliticaTitulo: 'Privacybeleid',
   ChaveTexto.legalErroTermos:

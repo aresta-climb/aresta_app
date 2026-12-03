@@ -7,14 +7,22 @@ import 'package:flutter/scheduler.dart';
 
 import 'explorar/pintor_campo_estrelas_globo.dart';
 
-/// Fundo animado com o mesmo campo de estrelas em deriva lenta do globo da aba `Explorar`.
+/// Fundo animado com o mesmo campo de estrelas do globo da aba `Explorar`, em deriva bem lenta.
 ///
 /// O `Ticker` só atualiza um [ValueNotifier] observado pelo pintor dentro de um
 /// `RepaintBoundary`, sem reconstruir a árvore de widgets (Princípio IX do `AGENTS.md`).
 /// Quando o sistema pede movimento reduzido (`MediaQuery.disableAnimations`), as estrelas
 /// ficam paradas.
 class FundoCampoEstrelas extends StatefulWidget {
-  const FundoCampoEstrelas({super.key});
+  /// Multiplicador temporal reduzido (`~0,09 px/s`) para deriva serena e quase imperceptível.
+  static const double fatorVelocidadePadrao = 0.18;
+
+  final double fatorVelocidade;
+
+  const FundoCampoEstrelas({
+    super.key,
+    this.fatorVelocidade = fatorVelocidadePadrao,
+  });
 
   @override
   State<FundoCampoEstrelas> createState() => _FundoCampoEstrelasState();
@@ -24,7 +32,8 @@ class _FundoCampoEstrelasState extends State<FundoCampoEstrelas>
     with SingleTickerProviderStateMixin {
   final ValueNotifier<double> _tempoSegundos = ValueNotifier<double>(0.0);
   late final Ticker _ticker = createTicker(
-    (decorrido) => _tempoSegundos.value = decorrido.inMicroseconds / 1e6,
+    (decorrido) => _tempoSegundos.value =
+        (decorrido.inMicroseconds / 1e6) * widget.fatorVelocidade,
   );
 
   @override

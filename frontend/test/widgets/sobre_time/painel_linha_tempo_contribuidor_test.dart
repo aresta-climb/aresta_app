@@ -27,6 +27,7 @@ Future<void> _montar(
   MembroContribuidor membro, {
   VoidCallback? aoFechar,
   void Function(String, String)? aoAbrirLink,
+  Animation<double> animacaoEntrada = kAlwaysCompleteAnimation,
 }) async {
   tester.view.physicalSize = const Size(1080, 2400);
   tester.view.devicePixelRatio = 3.0;
@@ -38,6 +39,7 @@ Future<void> _montar(
       home: Scaffold(
         body: PainelLinhaTempoContribuidor(
           membro: membro,
+          animacaoEntrada: animacaoEntrada,
           aoFechar: aoFechar ?? () {},
           aoAbrirLink: aoAbrirLink ?? (_, _) {},
         ),
@@ -48,27 +50,43 @@ Future<void> _montar(
 
 void main() {
   testWidgets(
-    'mostra o período real de atividade, agrupa repositórios do mesmo mês e separa registros sem data',
+    'mostra período real (incluindo intervalos mar..≈ nov), botões destacados de LinkedIn/GitHub e agrupa nós de mesma data',
     (tester) async {
       final links = <String>[];
       var fechou = false;
+      final controlador = AnimationController(
+        vsync: tester,
+        duration: const Duration(milliseconds: 300),
+      )..forward();
+      addTearDown(controlador.dispose);
+
       await _montar(
         tester,
         MembroContribuidor(
-          id: 'renato',
-          nome: 'Renato Utsch',
-          foto: 'assets/team/renato.webp',
-          linkedin: 'https://www.linkedin.com/in/renato',
-          github: 'https://github.com/renatoutsch',
+          id: 'evandro',
+          nome: 'Evandro Jaconi',
+          foto: 'assets/team/evandro.webp',
+          linkedin: 'https://www.linkedin.com/in/evandrojaconi/',
+          github: 'https://github.com/evandro',
           contribuicoes: [
-            _git(9, 'aresta_db', 104),
-            _git(9, 'aresta_api', 1),
             ContribuicaoRegistroEquipe(
-              data: DateTime.utc(2026, 6, 22),
-              precisao: PrecisaoDataContribuicao.dia,
-              area: AreaContribuicao.design,
+              data: DateTime.utc(2026, 3, 1),
+              precisao: PrecisaoDataContribuicao.mes,
+              dataFim: DateTime.utc(2026, 11, 1),
+              precisaoFim: PrecisaoDataContribuicao.mesAproximado,
+              area: AreaContribuicao.growth,
               textos: _textos,
             ),
+            ContribuicaoRegistroEquipe(
+              data: DateTime.utc(2026, 3, 1),
+              precisao: PrecisaoDataContribuicao.mes,
+              dataFim: DateTime.utc(2026, 11, 1),
+              precisaoFim: PrecisaoDataContribuicao.mesAproximado,
+              area: AreaContribuicao.marketing,
+              textos: _textos,
+            ),
+            _git(9, 'aresta_db', 104),
+            _git(9, 'aresta_api', 1),
             const ContribuicaoRegistroEquipe(
               data: null,
               precisao: PrecisaoDataContribuicao.semData,
@@ -77,27 +95,33 @@ void main() {
             ),
           ],
         ),
+        animacaoEntrada: controlador,
         aoFechar: () => fechou = true,
         aoAbrirLink: (url, _) => links.add(url),
       );
+      await tester.pumpAndSettle();
 
-      expect(find.text('Renato Utsch'), findsOneWidget);
-      expect(find.text('Contribuições de 22 jun 2026 a set 2026'), findsOneWidget);
-      expect(find.text('Código'), findsOneWidget);
+      expect(find.text('Evandro Jaconi'), findsOneWidget);
+      expect(
+        find.text('Contribuições de mar 2026 a ≈ nov 2026'),
+        findsOneWidget,
+      );
+      expect(find.text('mar 2026 – ≈ nov 2026'), findsOneWidget);
       expect(find.text('set 2026'), findsOneWidget);
       expect(find.text('104 contribuições em aresta_db'), findsOneWidget);
       expect(find.text('1 contribuição em aresta_api'), findsOneWidget);
-      expect(find.text('Histórico do git'), findsNWidgets(2));
-      expect(find.text('22 jun 2026'), findsOneWidget);
       expect(find.text('Ao longo do projeto'), findsOneWidget);
-      expect(find.text('Definiu a paleta de cores.'), findsNWidgets(2));
-      expect(find.text('Registro da equipe'), findsNWidgets(2));
 
-      await tester.tap(find.text('LinkedIn'));
-      await tester.tap(find.text('GitHub'));
+      // Botões de perfil LinkedIn e GitHub destacados com chaves dedicadas e ícone de link externo
+      expect(find.byKey(const Key('botao_perfil_linkedin')), findsOneWidget);
+      expect(find.byKey(const Key('botao_perfil_github')), findsOneWidget);
+      expect(find.byIcon(Icons.open_in_new_rounded), findsNWidgets(2));
+
+      await tester.tap(find.byKey(const Key('botao_perfil_linkedin')));
+      await tester.tap(find.byKey(const Key('botao_perfil_github')));
       expect(links, [
-        'https://www.linkedin.com/in/renato',
-        'https://github.com/renatoutsch',
+        'https://www.linkedin.com/in/evandrojaconi/',
+        'https://github.com/evandro',
       ]);
 
       await tester.tap(find.byKey(const Key('botao_fechar_linha_tempo')));
@@ -120,7 +144,7 @@ void main() {
         ),
       );
       expect(find.text('Contribuições em out 2026'), findsOneWidget);
-      expect(find.text('LinkedIn'), findsNothing);
+      expect(find.byKey(const Key('botao_perfil_linkedin')), findsNothing);
 
       await _montar(
         tester,

@@ -71,6 +71,7 @@ void main() {
         );
 
         expect(saida['gerado_em'], '2026-12-02T00:00:00.000Z');
+        expect(saida['creditos_croquis'], isEmpty);
         final renato = (saida['membros'] as List).first as Map<String, dynamic>;
         expect(renato.containsKey('emails_git'), isFalse);
         final contribs = renato['contribuicoes'] as List;
@@ -89,7 +90,7 @@ void main() {
     );
 
     test(
-      'mescla contribuições registradas pela equipe e falha explicitamente em datas, precisões ou traduções inválidas',
+      'mescla contribuições curadas com data simples, intervalo data..data_fim e sem data, falhando em formatos inválidos',
       () {
         final valida = gerarContribuicoesTime(
           curado: _curadoMinimo(
@@ -99,6 +100,15 @@ void main() {
                 'data': '2026-06-22',
                 'precisao': 'dia',
                 'area': 'design',
+                'textos': _textosCompletos,
+              },
+              {
+                'fonte': 'registro_equipe',
+                'data': '2026-03',
+                'precisao': 'mes',
+                'data_fim': '2026-11',
+                'precisao_fim': 'mes_aproximado',
+                'area': 'growth',
                 'textos': _textosCompletos,
               },
               {
@@ -114,7 +124,10 @@ void main() {
           geradoEm: DateTime.utc(2026, 12, 2),
         );
         final lorena = (valida['membros'] as List)[1] as Map<String, dynamic>;
-        expect(lorena['contribuicoes'], hasLength(2));
+        final listaLorena = lorena['contribuicoes'] as List;
+        expect(listaLorena, hasLength(3));
+        expect((listaLorena[1] as Map)['data_fim'], '2026-11');
+        expect((listaLorena[1] as Map)['precisao_fim'], 'mes_aproximado');
 
         Map<String, dynamic> invalida(Map<String, dynamic> c) => _curadoMinimo(
               contribuicoesLorena: [
@@ -137,6 +150,23 @@ void main() {
           {
             'data': '2026-06',
             'precisao': 'mes',
+            'data_fim': '2026-11',
+          },
+          {
+            'data': '2026-06',
+            'precisao': 'mes',
+            'data_fim': '2026-03',
+            'precisao_fim': 'mes',
+          },
+          {
+            'data': null,
+            'precisao': 'sem_data',
+            'data_fim': '2026-11',
+            'precisao_fim': 'mes',
+          },
+          {
+            'data': '2026-06',
+            'precisao': 'mes',
             'textos': {'pt': 'só português'},
           },
         ]) {
@@ -154,23 +184,35 @@ void main() {
     );
 
     test(
-      'lê o histórico de repositórios git reais e grava o asset JSON, falhando quando um repositório não existe',
+      'lê repositórios git reais e extrai mantenedores de croqui.yaml do aresta_db descartando placeholders genéricos',
       () async {
         final tempDir =
             await Directory.systemTemp.createTemp('contribuicoes_time_test_');
         addTearDown(() => tempDir.deleteSync(recursive: true));
 
-        final repo = Directory('${tempDir.path}/aresta_teste')..createSync();
+        final repo = Directory('${tempDir.path}/aresta_db')..createSync();
         Future<void> git(List<String> args) async {
           final r = await Process.run('git', args, workingDirectory: repo.path);
           expect(r.exitCode, 0, reason: '${r.stderr}');
         }
 
+        final dirCipo = Directory('${repo.path}/database/br_mg_cipo')
+          ..createSync(recursive: true);
+        File('${dirCipo.path}/croqui.yaml').writeAsStringSync(
+          'nome: Serra do Cipó\n'
+          'creditos:\n'
+          '  - Associação de Escaladores da Serra do Cipó (AESC)\n'
+          '  - Autores do Croqui Original\n',
+        );
+        final dirSemCredito = Directory('${repo.path}/database/br_mg_vazio')
+          ..createSync(recursive: true);
+        File('${dirSemCredito.path}/croqui.yaml')
+            .writeAsStringSync('nome: Pico Sem Crédito\n');
+
         await git(['init', '-q']);
         await git(['config', 'user.email', 'renato@exemplo.com']);
         await git(['config', 'user.name', 'Renato']);
         await git(['config', 'commit.gpgsign', 'false']);
-        File('${repo.path}/a.txt').writeAsStringSync('a');
         await git(['add', '.']);
         await git([
           'commit',
@@ -194,9 +236,20 @@ void main() {
         final json = jsonDecode(saida.readAsStringSync()) as Map;
         final renato = (json['membros'] as List).first as Map;
         final contrib = (renato['contribuicoes'] as List).single as Map;
-        expect(contrib['repositorio'], 'aresta_teste');
+        expect(contrib['repositorio'], 'aresta_db');
         expect(contrib['data'], '2026-08');
         expect(contrib['escopos'], ['globo']);
+
+        final creditosCroquis = json['creditos_croquis'] as List;
+        expect(creditosCroquis, [
+          {
+            'id': 'br_mg_cipo',
+            'nome_croqui': 'Serra do Cipó',
+            'mantenedores': [
+              'Associação de Escaladores da Serra do Cipó (AESC)',
+            ],
+          },
+        ]);
 
         await expectLater(
           executarGeracaoContribuicoesTime(

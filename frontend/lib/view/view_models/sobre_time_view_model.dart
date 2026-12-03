@@ -23,6 +23,10 @@ class SobreTimeViewModel extends ChangeNotifier {
   /// Contribuidores em ordem alfabética (vazio enquanto carrega).
   List<MembroContribuidor> get membros => _conjunto?.membros ?? const [];
 
+  /// Créditos reais de autoria e manutenção dos croquis do `aresta_db` em ordem alfabética.
+  List<CreditoCroqui> get creditosCroquis =>
+      _conjunto?.creditosCroquis ?? const [];
+
   /// Pessoa cuja linha do tempo está aberta (`null` quando fechada).
   MembroContribuidor? get membroSelecionado {
     final id = _membroSelecionadoId;

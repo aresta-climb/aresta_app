@@ -53,22 +53,56 @@ enum AreaContribuicao {
       };
 }
 
+/// Par imutável `(data, precisao)` usado nos extremos do período de atividade.
+typedef MarcoTemporalContribuicao = ({
+  DateTime data,
+  PrecisaoDataContribuicao precisao,
+});
+
 /// Contribuição individual na linha do tempo de uma pessoa.
 sealed class ContribuicaoTime {
   /// Primeiro instante coberto pela contribuição (`null` quando não há data registrada).
   final DateTime? data;
   final PrecisaoDataContribuicao precisao;
+
+  /// Instante final opcional quando a contribuição cobriu um intervalo contínuo.
+  final DateTime? dataFim;
+  final PrecisaoDataContribuicao? precisaoFim;
   final AreaContribuicao area;
 
   const ContribuicaoTime({
     required this.data,
     required this.precisao,
+    this.dataFim,
+    this.precisaoFim,
     required this.area,
   });
+
+  /// Instante usado para ordenar a linha do tempo da mais recente para a mais antiga.
+  DateTime? get dataOrdenacao => dataFim ?? data;
 
   factory ContribuicaoTime.deMapa(Map<String, dynamic> mapa) {
     final precisao = PrecisaoDataContribuicao.deTexto(mapa['precisao']);
     final data = _lerData(mapa['data'], precisao);
+    final brutoFim = mapa['data_fim'];
+    final brutoPrecisaoFim = mapa['precisao_fim'];
+    DateTime? dataFim;
+    PrecisaoDataContribuicao? precisaoFim;
+    if (brutoFim != null || brutoPrecisaoFim != null) {
+      if (data == null || brutoFim == null || brutoPrecisaoFim == null) {
+        throw const FormatException(
+          'Intervalo final incompleto em ContribuicaoTime.',
+        );
+      }
+      precisaoFim = PrecisaoDataContribuicao.deTexto(brutoPrecisaoFim);
+      dataFim = _lerData(brutoFim, precisaoFim);
+      if (dataFim == null || dataFim.isBefore(data)) {
+        throw const FormatException(
+          'data_fim anterior à data inicial em ContribuicaoTime.',
+        );
+      }
+    }
+
     return switch (mapa['fonte']) {
       'git' => ContribuicaoGit(
           data: data!,
@@ -79,6 +113,8 @@ sealed class ContribuicaoTime {
       'registro_equipe' => ContribuicaoRegistroEquipe(
           data: data,
           precisao: precisao,
+          dataFim: dataFim,
+          precisaoFim: precisaoFim,
           area: AreaContribuicao.deTexto(mapa['area']),
           textos: Map<String, String>.unmodifiable(
             Map<String, String>.from(mapa['textos'] as Map),
@@ -131,6 +167,8 @@ final class ContribuicaoRegistroEquipe extends ContribuicaoTime {
   const ContribuicaoRegistroEquipe({
     required super.data,
     required super.precisao,
+    super.dataFim,
+    super.precisaoFim,
     required super.area,
     required this.textos,
   });
@@ -186,12 +224,14 @@ class MembroContribuidor {
     ContribuicaoTime a,
     ContribuicaoTime b,
   ) {
-    final da = a.data;
-    final db = b.data;
+    final da = a.dataOrdenacao;
+    final db = b.dataOrdenacao;
     if (da == null || db == null) {
       return (da == null ? 1 : 0) - (db == null ? 1 : 0);
     }
-    return db.compareTo(da);
+    final cmpFim = db.compareTo(da);
+    if (cmpFim != 0) return cmpFim;
+    return b.data!.compareTo(a.data!);
   }
 
   /// Contribuições com data registrada (mais recente primeiro).
@@ -202,16 +242,29 @@ class MembroContribuidor {
   List<ContribuicaoTime> get contribuicoesSemData =>
       contribuicoes.where((c) => c.data == null).toList(growable: false);
 
-  /// Primeira contribuição datada (`null` se não houver nenhuma).
-  ContribuicaoTime? get primeiraContribuicaoDatada {
-    final datadas = contribuicoesDatadas;
-    return datadas.isEmpty ? null : datadas.last;
+  /// Marco mais antigo de contribuição datada (`null` quando não há datas).
+  MarcoTemporalContribuicao? get inicioAtividade {
+    MarcoTemporalContribuicao? menor;
+    for (final c in contribuicoesDatadas) {
+      final d = c.data!;
+      if (menor == null || d.isBefore(menor.data)) {
+        menor = (data: d, precisao: c.precisao);
+      }
+    }
+    return menor;
   }
 
-  /// Contribuição datada mais recente (`null` se não houver nenhuma).
-  ContribuicaoTime? get ultimaContribuicaoDatada {
-    final datadas = contribuicoesDatadas;
-    return datadas.isEmpty ? null : datadas.first;
+  /// Marco mais recente de contribuição datada, considerando `dataFim` quando houver intervalo.
+  MarcoTemporalContribuicao? get fimAtividade {
+    MarcoTemporalContribuicao? maior;
+    for (final c in contribuicoesDatadas) {
+      final d = c.dataFim ?? c.data!;
+      final p = c.dataFim != null ? c.precisaoFim! : c.precisao;
+      if (maior == null || d.isAfter(maior.data)) {
+        maior = (data: d, precisao: p);
+      }
+    }
+    return maior;
   }
 
   /// Áreas em que a pessoa contribuiu, na ordem declarada em [AreaContribuicao].
@@ -221,16 +274,52 @@ class MembroContribuidor {
   }
 }
 
-/// Conjunto completo de contribuidores lido de `assets/dados/contribuicoes_time.json`.
+/// Crédito real de autoria e manutenção comunitária de um croqui em `aresta_db`.
+class CreditoCroqui {
+  final String id;
+  final String nomeCroqui;
+  final List<String> mantenedores;
+
+  const CreditoCroqui({
+    required this.id,
+    required this.nomeCroqui,
+    required this.mantenedores,
+  });
+
+  factory CreditoCroqui.deMapa(Map<String, dynamic> mapa) {
+    final id = (mapa['id'] as String? ?? '').trim();
+    final nome = (mapa['nome_croqui'] as String? ?? '').trim();
+    final listaBruta = mapa['mantenedores'];
+    if (id.isEmpty ||
+        nome.isEmpty ||
+        listaBruta is! List ||
+        listaBruta.isEmpty) {
+      throw const FormatException('CreditoCroqui inválido.');
+    }
+    return CreditoCroqui(
+      id: id,
+      nomeCroqui: nome,
+      mantenedores: List<String>.unmodifiable(
+        listaBruta.map((e) => (e as String).trim()),
+      ),
+    );
+  }
+}
+
+/// Conjunto completo de contribuidores e créditos de croquis lido do asset embarcado.
 class ConjuntoContribuicoesTime {
   final DateTime geradoEm;
 
   /// Pessoas em ordem alfabética, sem destaque individual.
   final List<MembroContribuidor> membros;
 
+  /// Croquis com mantenedores/autores registrados no `aresta_db`, em ordem alfabética.
+  final List<CreditoCroqui> creditosCroquis;
+
   const ConjuntoContribuicoesTime({
     required this.geradoEm,
     required this.membros,
+    this.creditosCroquis = const [],
   });
 
   factory ConjuntoContribuicoesTime.deMapa(Map<String, dynamic> mapa) {
@@ -242,15 +331,22 @@ class ConjuntoContribuicoesTime {
         .map((m) => MembroContribuidor.deMapa(Map<String, dynamic>.from(m as Map)))
         .toList()
       ..sort((a, b) => a.nome.compareTo(b.nome));
+
+    final creditosBrutos = (mapa['creditos_croquis'] as List?) ?? const [];
+    final creditos = creditosBrutos
+        .map((c) => CreditoCroqui.deMapa(Map<String, dynamic>.from(c as Map)))
+        .toList()
+      ..sort((a, b) => a.nomeCroqui.compareTo(b.nomeCroqui));
+
     return ConjuntoContribuicoesTime(
       geradoEm: gerado.toUtc(),
       membros: List<MembroContribuidor>.unmodifiable(membros),
+      creditosCroquis: List<CreditoCroqui>.unmodifiable(creditos),
     );
   }
 
   /// Retorna o membro com [id] (falha explicitamente se não existir).
-  MembroContribuidor membroPorId(String id) =>
-      membros.firstWhere(
+  MembroContribuidor membroPorId(String id) => membros.firstWhere(
         (m) => m.id == id,
         orElse: () => throw StateError('Contribuidor inexistente: $id'),
       );

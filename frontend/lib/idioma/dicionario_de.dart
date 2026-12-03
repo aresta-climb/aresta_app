@@ -762,6 +762,11 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
   ChaveTexto.timeOpenSourceTitulo: 'ARESTA IST OPEN SOURCE',
   ChaveTexto.timeOpenSourceCorpo:
       'Möchtest du mitwirken? Komm auf unseren Discord und schreib uns!',
+  ChaveTexto.timeMantenedoresTitulo: 'TOPO-PFLEGER & AUTOREN',
+  ChaveTexto.timeMantenedoresSubtitulo:
+      'Erschließer, Autoren und lokale Klettervereine, die die in Aresta erfassten Gebiete kartieren, einrichten und pflegen.',
+  ChaveTexto.timeMantenedoresReivindicar:
+      'Bist du Autor eines Topos? So übernimmst du die offizielle Freigabe',
   ChaveTexto.legalTermosTitulo: 'Nutzungsbedingungen',
   ChaveTexto.legalPoliticaTitulo: 'Datenschutzerklärung',
   ChaveTexto.legalErroTermos:
