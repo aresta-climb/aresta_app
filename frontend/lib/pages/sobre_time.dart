@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../data/modelos/modelos_contribuicoes_time.dart';
 import '../idioma/tradutor_app.dart';
@@ -19,6 +20,9 @@ import '../widgets/sobre_time/secao_creditos_mantenedores_croqui.dart';
 
 /// Página "Sobre o Time": todas as pessoas que já contribuíram com o Aresta e os
 /// mantenedores/autores de croquis, sobre o campo de estrelas com paralaxe e deriva lenta.
+///
+/// Orquestra entrada em cascata das seções, flutuação sutil dos avatares e abertura,
+/// fechamento e arrasto vertical interativo da linha do tempo.
 class SobreTimePage extends StatefulWidget {
   const SobreTimePage({super.key});
 
@@ -31,6 +35,7 @@ class _SobreTimePageState extends State<SobreTimePage>
   final SobreTimeViewModel _viewModel = SobreTimeViewModel();
   final ScrollController _controladorRolagem = ScrollController();
   final ValueNotifier<double> _deslocamentoScrollPx = ValueNotifier<double>(0.0);
+  final ValueNotifier<double> _faseFlutuacao = ValueNotifier<double>(0.0);
 
   late final AnimationController _controladorPainel = AnimationController(
     vsync: this,
@@ -41,6 +46,10 @@ class _SobreTimePageState extends State<SobreTimePage>
   late final AnimationController _controladorEntradaPagina = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 680),
+  );
+
+  late final Ticker _tickerFlutuacao = createTicker(
+    (decorrido) => _faseFlutuacao.value = decorrido.inMicroseconds / 1e6,
   );
 
   MembroContribuidor? _membroEmExibicao;
@@ -57,6 +66,17 @@ class _SobreTimePageState extends State<SobreTimePage>
     _viewModel.carregar();
     TreeNavigationWrapper.currentTreeController?.onBackInterceptor =
         _viewModel.fecharLinhaTempo;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final movimentoReduzido = MediaQuery.disableAnimationsOf(context);
+    if (movimentoReduzido && _tickerFlutuacao.isActive) {
+      _tickerFlutuacao.stop();
+    } else if (!movimentoReduzido && !_tickerFlutuacao.isActive) {
+      _tickerFlutuacao.start();
+    }
   }
 
   void _aoMudarStatusAnimacao(AnimationStatus status) {
@@ -99,6 +119,22 @@ class _SobreTimePageState extends State<SobreTimePage>
     }
   }
 
+  void _atualizarArrastoPainel(DragUpdateDetails detalhes, double alturaTela) {
+    final delta = detalhes.primaryDelta ?? 0.0;
+    _controladorPainel.value =
+        (_controladorPainel.value - delta / (alturaTela * 0.75))
+            .clamp(0.0, 1.0);
+  }
+
+  void _finalizarArrastoPainel(DragEndDetails detalhes) {
+    final velocidade = detalhes.primaryVelocity ?? 0.0;
+    if (velocidade > 620.0 || _controladorPainel.value < 0.75) {
+      _viewModel.fecharLinhaTempo();
+    } else {
+      _controladorPainel.forward();
+    }
+  }
+
   @override
   void dispose() {
     final tree = TreeNavigationWrapper.currentTreeController;
@@ -106,10 +142,12 @@ class _SobreTimePageState extends State<SobreTimePage>
       tree?.onBackInterceptor = null;
     }
     _viewModel.removeListener(_sincronizarEstadoViewModel);
+    _tickerFlutuacao.dispose();
     _controladorPainel.dispose();
     _controladorEntradaPagina.dispose();
     _controladorRolagem.dispose();
     _deslocamentoScrollPx.dispose();
+    _faseFlutuacao.dispose();
     _viewModel.dispose();
     super.dispose();
   }
@@ -197,6 +235,9 @@ class _SobreTimePageState extends State<SobreTimePage>
                           animacaoEntrada: _controladorPainel,
                           aoFechar: _viewModel.fecharLinhaTempo,
                           aoAbrirLink: abrirLinkSobreTime,
+                          aoArrastarVertical: (d) =>
+                              _atualizarArrastoPainel(d, alturaTela),
+                          aoSoltarArrastoVertical: _finalizarArrastoPainel,
                         ),
                       ),
                     ),
@@ -259,6 +300,7 @@ class _SobreTimePageState extends State<SobreTimePage>
               membros: _viewModel.membros,
               membroSelecionadoId: _viewModel.membroSelecionado?.id,
               animacaoEntrada: _controladorEntradaPagina,
+              faseFlutuacao: _faseFlutuacao,
               aoTocarMembro: _viewModel.selecionarMembro,
             ),
           ),

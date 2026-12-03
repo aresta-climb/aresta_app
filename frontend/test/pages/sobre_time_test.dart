@@ -125,10 +125,33 @@ void main() {
         findsOneWidget,
       );
 
-      // Troca direta de pessoa com o painel já aberto e fechamento animado pelo X
+      // Troca direta de pessoa com o painel já aberto e gesto de arrasto vertical interativo
+      // Arrasto curto retorna suavemente para aberto (bounce-back)
+      await tester.drag(
+        find.byKey(const Key('alca_arrasto_linha_tempo')),
+        const Offset(0, 36),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const Key('painel_linha_tempo_contribuidor')), findsOneWidget);
+
+      // Arrasto longo para baixo recolhe o painel animadamente
+      await tester.drag(
+        find.byKey(const Key('alca_arrasto_linha_tempo')),
+        const Offset(0, 320),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const Key('painel_linha_tempo_contribuidor')), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const Key('painel_linha_tempo_contribuidor')), findsNothing);
+
+      // Reabre e fecha pelo X com animação reversa
+      await tester.tap(find.byKey(const Key('avatar_contribuidor_evandro')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 420));
       await tester.tap(find.byKey(const Key('botao_fechar_linha_tempo')));
       await tester.pump();
-      // Durante a animação reversa, o painel ainda desliza suavemente antes de desmontar
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.byKey(const Key('painel_linha_tempo_contribuidor')), findsOneWidget);
       await tester.pump(const Duration(milliseconds: 260));
