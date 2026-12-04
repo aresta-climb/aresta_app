@@ -5,71 +5,60 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/data/modelos/modelos_contribuicoes_time.dart';
 import 'package:frontend/idioma/tradutor_app.dart';
 
-const Map<String, String> _textos = {
-  'pt': 'Prototipou o app.',
-  'en': 'Prototyped the app.',
-  'es': 'Prototipó la app.',
-  'de': 'Hat die App prototypisiert.',
-  'nl': 'Maakte een prototype van de app.',
+const Map<String, String> _resumo = {
+  'pt': 'Definiu a identidade visual e prototipou o aplicativo.',
+  'en': 'Defined the visual identity and prototyped the app.',
+  'es': 'Definió la identidad visual y prototipó la aplicación.',
+  'de': 'Hat das visuelle Erscheinungsbild definiert und die App prototypisiert.',
+  'nl': 'Bepaalde de visuele identiteit en maakte het prototype van de app.',
 };
 
-Map<String, dynamic> _membro(
-  String id,
-  String nome,
-  List<Map<String, dynamic>> c,
-) =>
+Map<String, dynamic> _membro({
+  required String id,
+  required String nome,
+  List<String> areas = const ['design'],
+  String? dataInicio = '2026-03',
+  String? precisaoInicio = 'mes_aproximado',
+  Object? dataFim = '2026-11',
+  Object? precisaoFim = 'mes_aproximado',
+  Map<String, String> resumo = _resumo,
+}) =>
     {
       'id': id,
       'nome': nome,
       'foto': 'assets/team/$id.webp',
       'linkedin': '',
       'github': '',
-      'contribuicoes': c,
+      'areas': areas,
+      'data_inicio': dataInicio,
+      'precisao_inicio': precisaoInicio,
+      'data_fim': dataFim,
+      'precisao_fim': precisaoFim,
+      'resumo': resumo,
     };
 
 void main() {
   group('ConjuntoContribuicoesTime', () {
     test(
-      'ordena pessoas e créditos de croqui alfabeticamente, calcula início e fim considerando intervalos data..data_fim e ordena contribuições',
+      'ordena pessoas e créditos alfabeticamente e representa períodos concluídos e em atividade com resumo multilíngue',
       () {
         final conjunto = ConjuntoContribuicoesTime.deMapa({
-          'gerado_em': '2026-12-02T00:00:00Z',
+          'gerado_em': '2026-12-03T00:00:00Z',
           'membros': [
-            _membro('evandro', 'Evandro', [
-              {
-                'fonte': 'git',
-                'data': '2026-10',
-                'precisao': 'mes',
-                'repositorio': 'aresta_db',
-                'total_commits': 4,
-                'escopos': ['betim'],
-              },
-              {
-                'fonte': 'registro_equipe',
-                'data': '2026-03',
-                'precisao': 'mes',
-                'data_fim': '2026-11',
-                'precisao_fim': 'mes_aproximado',
-                'area': 'growth',
-                'textos': _textos,
-              },
-            ]),
-            _membro('lorena', 'Lorena', [
-              {
-                'fonte': 'registro_equipe',
-                'data': null,
-                'precisao': 'sem_data',
-                'area': 'design',
-                'textos': _textos,
-              },
-              {
-                'fonte': 'registro_equipe',
-                'data': '2026-06-22',
-                'precisao': 'dia',
-                'area': 'design',
-                'textos': _textos,
-              },
-            ]),
+            _membro(
+              id: 'renato',
+              nome: 'Renato Utsch',
+              areas: const ['codigo'],
+              dataInicio: '2026-01',
+              precisaoInicio: 'mes',
+              dataFim: null,
+              precisaoFim: null,
+            ),
+            _membro(
+              id: 'evandro',
+              nome: 'Evandro Jaconi',
+              areas: const ['growth', 'marketing'],
+            ),
           ],
           'creditos_croquis': [
             {
@@ -85,43 +74,41 @@ void main() {
           ],
         });
 
-        expect(conjunto.geradoEm, DateTime.utc(2026, 12, 2));
-        expect(conjunto.membros.map((m) => m.nome), ['Evandro', 'Lorena']);
+        expect(conjunto.geradoEm, DateTime.utc(2026, 12, 3));
+        expect(
+          conjunto.membros.map((m) => m.nome),
+          ['Evandro Jaconi', 'Renato Utsch'],
+        );
         expect(
           conjunto.creditosCroquis.map((c) => c.nomeCroqui),
           ['AESC Cipó', 'Sinuosa'],
         );
 
         final evandro = conjunto.membroPorId('evandro');
-        expect(evandro.inicioAtividade!.data, DateTime.utc(2026, 3, 1));
-        expect(evandro.inicioAtividade!.precisao, PrecisaoDataContribuicao.mes);
-        expect(evandro.fimAtividade!.data, DateTime.utc(2026, 11, 1));
+        expect(evandro.emAtividade, isFalse);
+        expect(evandro.inicioProjeto.data, DateTime.utc(2026, 3, 1));
         expect(
-          evandro.fimAtividade!.precisao,
+          evandro.inicioProjeto.precisao,
           PrecisaoDataContribuicao.mesAproximado,
         );
-        expect(evandro.areas, [AreaContribuicao.codigo, AreaContribuicao.growth]);
-
-        final lorena = conjunto.membroPorId('lorena');
-        expect(lorena.contribuicoesDatadas, hasLength(1));
-        expect(lorena.contribuicoesSemData, hasLength(1));
+        expect(evandro.fimProjeto!.data, DateTime.utc(2026, 11, 1));
         expect(
-          (lorena.contribuicoes.first as ContribuicaoRegistroEquipe)
-              .textoNoIdioma(IdiomaApp.alemao),
-          'Hat die App prototypisiert.',
+          evandro.fimProjeto!.precisao,
+          PrecisaoDataContribuicao.mesAproximado,
+        );
+        expect(
+          evandro.areas,
+          [AreaContribuicao.marketing, AreaContribuicao.growth],
+        );
+        expect(
+          evandro.resumoNoIdioma(IdiomaApp.alemao),
+          'Hat das visuelle Erscheinungsbild definiert und die App prototypisiert.',
         );
 
-        final semDatas = MembroContribuidor.deMapa(_membro('x', 'X', [
-          {
-            'fonte': 'registro_equipe',
-            'data': null,
-            'precisao': 'sem_data',
-            'area': 'growth',
-            'textos': _textos,
-          },
-        ]));
-        expect(semDatas.inicioAtividade, isNull);
-        expect(semDatas.fimAtividade, isNull);
+        final renato = conjunto.membroPorId('renato');
+        expect(renato.emAtividade, isTrue);
+        expect(renato.inicioProjeto.data, DateTime.utc(2026, 1, 1));
+        expect(renato.fimProjeto, isNull);
 
         expect(() => conjunto.membroPorId('inexistente'), throwsStateError);
       },
@@ -134,29 +121,21 @@ void main() {
       expect(AreaContribuicao.growth.rotulo, 'Growth');
     });
 
-    test('falha explicitamente em fontes, precisões, áreas, intervalos ou créditos inválidos', () {
-      Map<String, dynamic> contribuicao(Map<String, dynamic> extra) => {
-            'fonte': 'registro_equipe',
-            'data': '2026-06',
-            'precisao': 'mes',
-            'area': 'design',
-            'textos': _textos,
-            ...extra,
-          };
-
-      for (final caso in <Map<String, dynamic>>[
-        {'fonte': 'whatsapp'},
-        {'precisao': 'semana'},
-        {'area': 'vendas'},
-        {'data': 'ontem'},
-        {'data': '2026-06', 'precisao': 'sem_data'},
-        {'data_fim': '2026-11'},
-        {'data_fim': '2026-03', 'precisao_fim': 'mes'},
+    test('falha explicitamente em precisões, áreas, datas, resumos ou créditos inválidos', () {
+      for (final invalido in <Map<String, dynamic>>[
+        _membro(id: 'x', nome: 'X', precisaoInicio: 'semana'),
+        _membro(id: 'x', nome: 'X', areas: const ['vendas']),
+        _membro(id: 'x', nome: 'X', areas: const []),
+        _membro(id: 'x', nome: 'X', dataInicio: 'ontem'),
+        _membro(id: 'x', nome: 'X', dataInicio: null),
+        _membro(id: 'x', nome: 'X', dataFim: '2026-11', precisaoFim: null),
+        _membro(id: 'x', nome: 'X', dataFim: '2026-01', precisaoFim: 'mes'),
+        _membro(id: 'x', nome: 'X', resumo: const {}),
       ]) {
         expect(
-          () => ContribuicaoTime.deMapa(contribuicao(caso)),
+          () => MembroContribuidor.deMapa(invalido),
           throwsFormatException,
-          reason: '$caso',
+          reason: '$invalido',
         );
       }
 
@@ -174,10 +153,10 @@ void main() {
         throwsFormatException,
       );
 
-      final semIngles = ContribuicaoTime.deMapa(
-        contribuicao({'textos': {'pt': 'Só português'}}),
-      ) as ContribuicaoRegistroEquipe;
-      expect(() => semIngles.textoNoIdioma(IdiomaApp.ingles), throwsStateError);
+      final semIngles = MembroContribuidor.deMapa(
+        _membro(id: 'x', nome: 'X', resumo: const {'pt': 'Só português'}),
+      );
+      expect(() => semIngles.resumoNoIdioma(IdiomaApp.ingles), throwsStateError);
     });
   });
 }

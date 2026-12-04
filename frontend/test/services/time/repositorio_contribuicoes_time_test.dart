@@ -3,6 +3,7 @@
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/idioma/tradutor_app.dart';
 import 'package:frontend/services/time/repositorio_contribuicoes_time.dart';
 
 /// Fronteira externa (bundle de assets) com conteúdo determinístico corrompido.
@@ -19,7 +20,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test(
-    'carrega o asset real embarcado com as 4 pessoas, links HTTPS válidos e contribuições do git e da equipe',
+    'carrega o asset real embarcado com as 4 pessoas, períodos corretos, resumos nos 5 idiomas e links HTTPS válidos',
     () async {
       final conjunto = await RepositorioContribuicoesTime().carregar();
 
@@ -28,13 +29,18 @@ void main() {
         ['eduardo', 'evandro', 'lorena', 'renato'],
       );
       for (final m in conjunto.membros) {
-        expect(m.contribuicoes, isNotEmpty, reason: m.nome);
+        expect(m.areas, isNotEmpty, reason: m.nome);
+        for (final idioma in IdiomaApp.values) {
+          expect(m.resumoNoIdioma(idioma), isNotEmpty, reason: m.nome);
+        }
         for (final url in [m.linkedin, m.github].where((u) => u.isNotEmpty)) {
           expect(Uri.parse(url).scheme, 'https', reason: url);
         }
       }
-      expect(conjunto.membroPorId('eduardo').contribuicoesDatadas, isNotEmpty);
-      expect(conjunto.membroPorId('lorena').contribuicoesSemData, isNotEmpty);
+      expect(conjunto.membroPorId('eduardo').emAtividade, isTrue);
+      expect(conjunto.membroPorId('renato').emAtividade, isTrue);
+      expect(conjunto.membroPorId('evandro').emAtividade, isFalse);
+      expect(conjunto.membroPorId('lorena').emAtividade, isFalse);
     },
   );
 

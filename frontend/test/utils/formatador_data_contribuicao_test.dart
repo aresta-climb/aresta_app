@@ -6,58 +6,89 @@ import 'package:frontend/data/modelos/modelos_contribuicoes_time.dart';
 import 'package:frontend/idioma/tradutor_app.dart';
 import 'package:frontend/utils/formatador_data_contribuicao.dart';
 
-ContribuicaoRegistroEquipe _registro(
-  DateTime? data,
-  PrecisaoDataContribuicao p, {
-  DateTime? dataFim,
-  PrecisaoDataContribuicao? precisaoFim,
-}) =>
-    ContribuicaoRegistroEquipe(
-      data: data,
-      precisao: p,
-      dataFim: dataFim,
-      precisaoFim: precisaoFim,
-      area: AreaContribuicao.design,
-      textos: const {},
-    );
-
 void main() {
   test(
-    'formata dia, mês, mês aproximado e intervalo início–fim em cada idioma sem aparentar mais precisão que a fonte',
+    'formata marcos exatos e aproximados e descreve períodos ativos e encerrados nos idiomas suportados',
     () {
-      final dia = _registro(DateTime.utc(2026, 6, 22), PrecisaoDataContribuicao.dia);
-      final mes = ContribuicaoGit(
-        data: DateTime.utc(2026, 9, 1),
-        repositorio: 'aresta_app',
-        totalCommits: 3,
-        escopos: const [],
-      );
-      final aproximado = _registro(
-        DateTime.utc(2026, 11, 1),
-        PrecisaoDataContribuicao.mesAproximado,
-      );
-      final intervalo = _registro(
-        DateTime.utc(2026, 3, 1),
-        PrecisaoDataContribuicao.mes,
-        dataFim: DateTime.utc(2026, 11, 1),
-        precisaoFim: PrecisaoDataContribuicao.mesAproximado,
-      );
-
-      expect(formatarDataContribuicao(dia, IdiomaApp.portugues), '22 jun 2026');
-      expect(formatarDataContribuicao(dia, IdiomaApp.ingles), 'Jun 22, 2026');
-      expect(formatarDataContribuicao(mes, IdiomaApp.espanhol), 'sep 2026');
-      expect(formatarDataContribuicao(mes, IdiomaApp.alemao), 'Sep 2026');
-      expect(formatarDataContribuicao(aproximado, IdiomaApp.holandes), '≈ nov 2026');
       expect(
-        formatarDataContribuicao(intervalo, IdiomaApp.portugues),
-        'mar 2026 – ≈ nov 2026',
-      );
-      expect(
-        () => formatarDataContribuicao(
-          _registro(null, PrecisaoDataContribuicao.semData),
+        formatarMarcoTemporalContribuicao(
+          DateTime.utc(2026, 1, 1),
+          PrecisaoDataContribuicao.mes,
           IdiomaApp.portugues,
         ),
-        throwsStateError,
+        'jan 2026',
+      );
+      expect(
+        formatarMarcoTemporalContribuicao(
+          DateTime.utc(2026, 3, 1),
+          PrecisaoDataContribuicao.mesAproximado,
+          IdiomaApp.ingles,
+        ),
+        '≈ Mar 2026',
+      );
+      expect(
+        formatarMarcoTemporalContribuicao(
+          DateTime.utc(2026, 9, 1),
+          PrecisaoDataContribuicao.mes,
+          IdiomaApp.espanhol,
+        ),
+        'sep 2026',
+      );
+      expect(
+        formatarMarcoTemporalContribuicao(
+          DateTime.utc(2026, 3, 1),
+          PrecisaoDataContribuicao.mes,
+          IdiomaApp.alemao,
+        ),
+        'Mär 2026',
+      );
+      expect(
+        formatarMarcoTemporalContribuicao(
+          DateTime.utc(2026, 11, 1),
+          PrecisaoDataContribuicao.mesAproximado,
+          IdiomaApp.holandes,
+        ),
+        '≈ nov 2026',
+      );
+
+      final ativo = MembroContribuidor(
+        id: 'eduardo',
+        nome: 'Eduardo Utsch',
+        foto: 'assets/team/eduardo.webp',
+        linkedin: '',
+        github: '',
+        areas: const [AreaContribuicao.codigo],
+        inicioProjeto: (
+          data: DateTime.utc(2026, 1, 1),
+          precisao: PrecisaoDataContribuicao.mes,
+        ),
+        resumo: const {'pt': 'App'},
+      );
+      final encerrado = MembroContribuidor(
+        id: 'lorena',
+        nome: 'Lorena Carla',
+        foto: 'assets/team/lorena.webp',
+        linkedin: '',
+        github: '',
+        areas: const [AreaContribuicao.design],
+        inicioProjeto: (
+          data: DateTime.utc(2026, 3, 1),
+          precisao: PrecisaoDataContribuicao.mesAproximado,
+        ),
+        fimProjeto: (
+          data: DateTime.utc(2026, 11, 1),
+          precisao: PrecisaoDataContribuicao.mesAproximado,
+        ),
+        resumo: const {'pt': 'Design'},
+      );
+
+      expect(
+        formatarPeriodoNoProjeto(ativo, IdiomaApp.portugues),
+        'No projeto desde jan 2026 até o presente',
+      );
+      expect(
+        formatarPeriodoNoProjeto(encerrado, IdiomaApp.portugues),
+        'No projeto de ≈ mar 2026 a ≈ nov 2026',
       );
     },
   );
