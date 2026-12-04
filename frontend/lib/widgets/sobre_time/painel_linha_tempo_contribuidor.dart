@@ -6,14 +6,12 @@ import 'package:flutter/material.dart';
 import '../../data/modelos/modelos_contribuicoes_time.dart';
 import '../../idioma/tradutor_app.dart';
 import '../../theme/cores_app.dart';
-import '../../utils/formatador_data_contribuicao.dart';
-import 'item_no_linha_tempo_contribuidor.dart';
+import 'barra_periodo_contribuidor.dart';
 
-/// Painel com a linha do tempo vertical de todas as contribuições de uma pessoa.
+/// Painel inferior animado exibindo o período no projeto e o resumo geral de uma pessoa.
 ///
-/// Exibe o período real de atividade (primeira a última contribuição datada) em vez de
-/// rótulos como "ex-membro", identifica a fonte de cada item (`git` ou registro da equipe),
-/// permite arrasto vertical pelo cabeçalho e anima em cascata foto, nós e eixo vertical.
+/// Sem contadores de commits nem destaque hierárquico: apresenta o nome, as áreas,
+/// os links de perfil, a barra de tempo no projeto e um único parágrafo descritivo.
 class PainelLinhaTempoContribuidor extends StatelessWidget {
   final MembroContribuidor membro;
   final Animation<double> animacaoEntrada;
@@ -32,18 +30,19 @@ class PainelLinhaTempoContribuidor extends StatelessWidget {
     this.aoSoltarArrastoVertical,
   });
 
-  static Animation<double> _intervaloNo(Animation<double> base, int indice) {
-    final atraso = (indice * 0.08).clamp(0.0, 0.52);
-    final fim = (atraso + 0.48).clamp(0.0, 1.0);
-    return base.drive(CurveTween(curve: Interval(atraso, fim)));
-  }
+  static Animation<double> _intervalo(
+    Animation<double> base,
+    double inicio,
+    double fim,
+  ) =>
+      base.drive(CurveTween(curve: Interval(inicio, fim)));
 
   @override
   Widget build(BuildContext context) {
     final idioma = context.idiomaApp;
     final cores = context.colors;
-    final nos = _agruparNosDatados(membro.contribuicoesDatadas);
-    final semData = membro.contribuicoesSemData;
+    final animacaoBarra = _intervalo(animacaoEntrada, 0.08, 0.72);
+    final animacaoResumo = _intervalo(animacaoEntrada, 0.22, 0.92);
 
     return Container(
       key: const Key('painel_linha_tempo_contribuidor'),
@@ -68,7 +67,6 @@ class PainelLinhaTempoContribuidor extends StatelessWidget {
             onVerticalDragEnd: aoSoltarArrastoVertical,
             child: _Cabecalho(
               membro: membro,
-              idioma: idioma,
               animacaoEntrada: animacaoEntrada,
               aoFechar: aoFechar,
               aoAbrirLink: aoAbrirLink,
@@ -78,60 +76,42 @@ class PainelLinhaTempoContribuidor extends StatelessWidget {
           Expanded(
             child: ListView(
               key: const Key('lista_linha_tempo_contribuidor'),
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 32),
               children: [
-                for (var i = 0; i < nos.length; i++)
-                  _EntradaCascata(
-                    progresso: _intervaloNo(animacaoEntrada, i),
-                    child: NoLinhaTempoContribuidor(
-                      rotuloData: formatarDataContribuicao(nos[i].first, idioma),
-                      contribuicoes: nos[i],
-                      idioma: idioma,
-                      progressoEntrada: _intervaloNo(animacaoEntrada, i),
-                      ultimo: i == nos.length - 1 && semData.isEmpty,
+                _EntradaCascata(
+                  progresso: animacaoBarra,
+                  child: BarraPeriodoContribuidor(
+                    membro: membro,
+                    idioma: idioma,
+                    progressoEntrada: animacaoBarra,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _EntradaCascata(
+                  progresso: animacaoResumo,
+                  child: Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      color: cores.deepBasalt,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: cores.graniteEdge),
+                    ),
+                    child: Text(
+                      membro.resumoNoIdioma(idioma),
+                      style: TextStyle(
+                        color: cores.chalkWhite.withValues(alpha: 0.92),
+                        fontSize: 14,
+                        height: 1.55,
+                      ),
                     ),
                   ),
-                if (semData.isNotEmpty)
-                  _EntradaCascata(
-                    progresso: _intervaloNo(animacaoEntrada, nos.length),
-                    child: NoLinhaTempoContribuidor(
-                      rotuloData: tr(ChaveTexto.timeAoLongoDoProjeto),
-                      contribuicoes: semData,
-                      idioma: idioma,
-                      progressoEntrada:
-                          _intervaloNo(animacaoEntrada, nos.length),
-                      ultimo: true,
-                      pontoVazado: true,
-                    ),
-                  ),
+                ),
               ],
             ),
           ),
         ],
       ),
     );
-  }
-
-  /// Agrupa contribuições adjacentes com a mesma chave temporal (mesmo mês `git` ou mesmo intervalo curado).
-  static List<List<ContribuicaoTime>> _agruparNosDatados(
-    List<ContribuicaoTime> datadas,
-  ) {
-    final nos = <List<ContribuicaoTime>>[];
-    for (final c in datadas) {
-      final anterior = nos.isEmpty ? null : nos.last.last;
-      final mesmaJanela = anterior != null &&
-          anterior.runtimeType == c.runtimeType &&
-          anterior.data == c.data &&
-          anterior.precisao == c.precisao &&
-          anterior.dataFim == c.dataFim &&
-          anterior.precisaoFim == c.precisaoFim;
-      if (mesmaJanela) {
-        nos.last.add(c);
-      } else {
-        nos.add([c]);
-      }
-    }
-    return nos;
   }
 }
 
@@ -165,45 +145,20 @@ class _EntradaCascata extends StatelessWidget {
 
 class _Cabecalho extends StatelessWidget {
   final MembroContribuidor membro;
-  final IdiomaApp idioma;
   final Animation<double> animacaoEntrada;
   final VoidCallback aoFechar;
   final void Function(String url, String rede) aoAbrirLink;
 
   const _Cabecalho({
     required this.membro,
-    required this.idioma,
     required this.animacaoEntrada,
     required this.aoFechar,
     required this.aoAbrirLink,
   });
 
-  String? _rotuloPeriodo() {
-    final inicio = membro.inicioAtividade;
-    final fim = membro.fimAtividade;
-    if (inicio == null || fim == null) return null;
-    final txtIni = formatarMarcoTemporalContribuicao(
-      inicio.data,
-      inicio.precisao,
-      idioma,
-    );
-    final txtFim = formatarMarcoTemporalContribuicao(
-      fim.data,
-      fim.precisao,
-      idioma,
-    );
-    return txtIni == txtFim
-        ? tr(ChaveTexto.timePeriodoAtividadeUnico, {'periodo': txtIni})
-        : tr(
-            ChaveTexto.timePeriodoAtividade,
-            {'inicio': txtIni, 'fim': txtFim},
-          );
-  }
-
   @override
   Widget build(BuildContext context) {
     final cores = context.colors;
-    final periodo = _rotuloPeriodo();
     final temRedes = membro.linkedin.isNotEmpty || membro.github.isNotEmpty;
 
     return Padding(
@@ -265,13 +220,6 @@ class _Cabecalho extends StatelessWidget {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    if (periodo != null) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        periodo,
-                        style: TextStyle(color: cores.ashGrey, fontSize: 12),
-                      ),
-                    ],
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 6,
