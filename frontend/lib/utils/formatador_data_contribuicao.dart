@@ -27,43 +27,36 @@ const Map<IdiomaApp, List<String>> _mesesAbreviados = {
   ],
 };
 
-/// Formata um marco temporal `(data, precisao)` preservando o grau real de certeza (`≈`).
+/// Formata um marco mensal `(data, precisao)` preservando o grau real de certeza (`≈`).
 String formatarMarcoTemporalContribuicao(
   DateTime data,
   PrecisaoDataContribuicao precisao,
   IdiomaApp idioma,
 ) {
   final mes = _mesesAbreviados[idioma]![data.month - 1];
-  if (precisao == PrecisaoDataContribuicao.dia) {
-    return idioma == IdiomaApp.ingles
-        ? '$mes ${data.day}, ${data.year}'
-        : '${data.day} $mes ${data.year}';
-  }
   final prefixo =
       precisao == PrecisaoDataContribuicao.mesAproximado ? '≈ ' : '';
   return '$prefixo$mes ${data.year}';
 }
 
-/// Formata a data (ou intervalo `início – fim`) de uma contribuição respeitando a precisão registrada.
-String formatarDataContribuicao(
-  ContribuicaoTime contribuicao,
-  IdiomaApp idioma,
-) {
-  final data = contribuicao.data;
-  if (data == null) {
-    throw StateError('Contribuição sem data não possui rótulo de data.');
-  }
+/// Formata a frase localizada de quanto tempo a pessoa esteve ou está no projeto.
+String formatarPeriodoNoProjeto(MembroContribuidor membro, IdiomaApp idioma) {
   final inicio = formatarMarcoTemporalContribuicao(
-    data,
-    contribuicao.precisao,
+    membro.inicioProjeto.data,
+    membro.inicioProjeto.precisao,
     idioma,
   );
-  final fim = contribuicao.dataFim;
-  if (fim == null) return inicio;
+  final fim = membro.fimProjeto;
+  if (fim == null) {
+    return tr(ChaveTexto.timePeriodoAtePresente, {'inicio': inicio});
+  }
   final rotuloFim = formatarMarcoTemporalContribuicao(
-    fim,
-    contribuicao.precisaoFim!,
+    fim.data,
+    fim.precisao,
     idioma,
   );
-  return '$inicio – $rotuloFim';
+  return tr(
+    ChaveTexto.timePeriodoAtividade,
+    {'inicio': inicio, 'fim': rotuloFim},
+  );
 }

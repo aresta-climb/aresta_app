@@ -3,15 +3,13 @@
 
 import '../../idioma/tradutor_app.dart';
 
-/// Grau de certeza da data de uma contribuição, preservado do registro original.
+/// Grau de certeza de um marco mensal do período de participação no projeto.
 ///
-/// Existe para nunca fabricar precisão (Princípio XI do `AGENTS.md`): uma contribuição
-/// lembrada como "mês passado" é exibida como aproximada, e uma sem data fica sem data.
+/// Existe para nunca fabricar precisão (Princípio XI do `AGENTS.md`): meses lembrados
+/// de forma aproximada (`≈ mar 2026`) permanecem explícitos.
 enum PrecisaoDataContribuicao {
-  dia('dia'),
   mes('mes'),
-  mesAproximado('mes_aproximado'),
-  semData('sem_data');
+  mesAproximado('mes_aproximado');
 
   final String codigo;
 
@@ -26,7 +24,7 @@ enum PrecisaoDataContribuicao {
       );
 }
 
-/// Área de atuação de uma contribuição, exibida como etiqueta neutra (sem cargos).
+/// Área de atuação em que a pessoa contribuiu, exibida como etiqueta neutra (sem cargos).
 enum AreaContribuicao {
   codigo('codigo'),
   design('design'),
@@ -53,148 +51,25 @@ enum AreaContribuicao {
       };
 }
 
-/// Par imutável `(data, precisao)` usado nos extremos do período de atividade.
+/// Par imutável `(data, precisao)` usado nos extremos do período no projeto.
 typedef MarcoTemporalContribuicao = ({
   DateTime data,
   PrecisaoDataContribuicao precisao,
 });
 
-/// Contribuição individual na linha do tempo de uma pessoa.
-sealed class ContribuicaoTime {
-  /// Primeiro instante coberto pela contribuição (`null` quando não há data registrada).
-  final DateTime? data;
-  final PrecisaoDataContribuicao precisao;
+final RegExp _regexAnoMes = RegExp(r'^\d{4}-\d{2}$');
 
-  /// Instante final opcional quando a contribuição cobriu um intervalo contínuo.
-  final DateTime? dataFim;
-  final PrecisaoDataContribuicao? precisaoFim;
-  final AreaContribuicao area;
-
-  const ContribuicaoTime({
-    required this.data,
-    required this.precisao,
-    this.dataFim,
-    this.precisaoFim,
-    required this.area,
-  });
-
-  /// Instante usado para ordenar a linha do tempo da mais recente para a mais antiga.
-  DateTime? get dataOrdenacao => dataFim ?? data;
-
-  factory ContribuicaoTime.deMapa(Map<String, dynamic> mapa) {
-    final precisao = PrecisaoDataContribuicao.deTexto(mapa['precisao']);
-    final data = _lerData(mapa['data'], precisao);
-    final brutoFim = mapa['data_fim'];
-    final brutoPrecisaoFim = mapa['precisao_fim'];
-    DateTime? dataFim;
-    PrecisaoDataContribuicao? precisaoFim;
-    if (brutoFim != null || brutoPrecisaoFim != null) {
-      if (data == null || brutoFim == null || brutoPrecisaoFim == null) {
-        throw const FormatException(
-          'Intervalo final incompleto em ContribuicaoTime.',
-        );
-      }
-      precisaoFim = PrecisaoDataContribuicao.deTexto(brutoPrecisaoFim);
-      dataFim = _lerData(brutoFim, precisaoFim);
-      if (dataFim == null || dataFim.isBefore(data)) {
-        throw const FormatException(
-          'data_fim anterior à data inicial em ContribuicaoTime.',
-        );
-      }
-    }
-
-    return switch (mapa['fonte']) {
-      'git' => ContribuicaoGit(
-          data: data!,
-          repositorio: mapa['repositorio'] as String,
-          totalCommits: (mapa['total_commits'] as num).toInt(),
-          escopos: List<String>.unmodifiable(mapa['escopos'] as List),
-        ),
-      'registro_equipe' => ContribuicaoRegistroEquipe(
-          data: data,
-          precisao: precisao,
-          dataFim: dataFim,
-          precisaoFim: precisaoFim,
-          area: AreaContribuicao.deTexto(mapa['area']),
-          textos: Map<String, String>.unmodifiable(
-            Map<String, String>.from(mapa['textos'] as Map),
-          ),
-        ),
-      final fonte =>
-        throw FormatException('Fonte de contribuição inválida: $fonte'),
-    };
-  }
-
-  static DateTime? _lerData(Object? bruto, PrecisaoDataContribuicao precisao) {
-    if (precisao == PrecisaoDataContribuicao.semData) {
-      if (bruto != null) {
-        throw const FormatException('Contribuição sem data não pode ter data.');
-      }
-      return null;
-    }
-    final texto = bruto is String ? bruto : '';
-    final completo =
-        precisao == PrecisaoDataContribuicao.dia ? texto : '$texto-01';
-    final data = DateTime.tryParse(completo);
-    if (data == null) {
-      throw FormatException('Data de contribuição inválida: $bruto');
-    }
-    return DateTime.utc(data.year, data.month, data.day);
-  }
-}
-
-/// Atividade real agregada de um mês em um repositório `git` do Aresta.
-final class ContribuicaoGit extends ContribuicaoTime {
-  final String repositorio;
-  final int totalCommits;
-  final List<String> escopos;
-
-  ContribuicaoGit({
-    required DateTime super.data,
-    required this.repositorio,
-    required this.totalCommits,
-    required this.escopos,
-  }) : super(
-          precisao: PrecisaoDataContribuicao.mes,
-          area: AreaContribuicao.codigo,
-        );
-}
-
-/// Contribuição não versionada (design, marketing, growth) registrada pela equipe.
-final class ContribuicaoRegistroEquipe extends ContribuicaoTime {
-  final Map<String, String> textos;
-
-  const ContribuicaoRegistroEquipe({
-    required super.data,
-    required super.precisao,
-    super.dataFim,
-    super.precisaoFim,
-    required super.area,
-    required this.textos,
-  });
-
-  /// Texto da contribuição no idioma informado (todos os idiomas são obrigatórios no asset).
-  String textoNoIdioma(IdiomaApp idioma) {
-    final texto = textos[idioma.codigoIso];
-    if (texto == null) {
-      throw StateError(
-        'Contribuição sem tradução para ${idioma.codigoIso}.',
-      );
-    }
-    return texto;
-  }
-}
-
-/// Pessoa que contribuiu com o Aresta, sem hierarquia de cargos.
+/// Pessoa que contribuiu com o Aresta, sem hierarquia de cargos nem contadores de commits.
 class MembroContribuidor {
   final String id;
   final String nome;
   final String foto;
   final String linkedin;
   final String github;
-
-  /// Contribuições datadas da mais recente para a mais antiga, seguidas das sem data.
-  final List<ContribuicaoTime> contribuicoes;
+  final List<AreaContribuicao> areas;
+  final MarcoTemporalContribuicao inicioProjeto;
+  final MarcoTemporalContribuicao? fimProjeto;
+  final Map<String, String> resumo;
 
   const MembroContribuidor({
     required this.id,
@@ -202,75 +77,79 @@ class MembroContribuidor {
     required this.foto,
     required this.linkedin,
     required this.github,
-    required this.contribuicoes,
+    required this.areas,
+    required this.inicioProjeto,
+    this.fimProjeto,
+    required this.resumo,
   });
 
+  /// Verdadeiro quando a pessoa segue ativa no projeto até o presente (`fimProjeto == null`).
+  bool get emAtividade => fimProjeto == null;
+
+  /// Parágrafo geral sobre a participação da pessoa no idioma selecionado.
+  String resumoNoIdioma(IdiomaApp idioma) {
+    final texto = resumo[idioma.codigoIso];
+    if (texto == null) {
+      throw StateError('Resumo sem tradução para ${idioma.codigoIso}.');
+    }
+    return texto;
+  }
+
   factory MembroContribuidor.deMapa(Map<String, dynamic> mapa) {
-    final contribuicoes = (mapa['contribuicoes'] as List)
-        .map((c) => ContribuicaoTime.deMapa(Map<String, dynamic>.from(c as Map)))
-        .toList()
-      ..sort(_compararMaisRecentePrimeiro);
+    final areasBrutas = mapa['areas'];
+    if (areasBrutas is! List || areasBrutas.isEmpty) {
+      throw const FormatException('MembroContribuidor exige ao menos uma área.');
+    }
+    final conjuntoAreas = areasBrutas.map(AreaContribuicao.deTexto).toSet();
+    final areasOrdenadas =
+        AreaContribuicao.values.where(conjuntoAreas.contains).toList();
+
+    final inicio = _lerMarco(mapa['data_inicio'], mapa['precisao_inicio']);
+
+    final brutoFim = mapa['data_fim'];
+    final brutoPrecisaoFim = mapa['precisao_fim'];
+    MarcoTemporalContribuicao? fim;
+    if (brutoFim != null || brutoPrecisaoFim != null) {
+      fim = _lerMarco(brutoFim, brutoPrecisaoFim);
+      if (fim.data.isBefore(inicio.data)) {
+        throw const FormatException(
+          'data_fim anterior à data_inicio em MembroContribuidor.',
+        );
+      }
+    }
+
+    final resumoBruto = mapa['resumo'];
+    if (resumoBruto is! Map || resumoBruto.isEmpty) {
+      throw const FormatException('MembroContribuidor exige resumo multilíngue.');
+    }
+
     return MembroContribuidor(
       id: mapa['id'] as String,
       nome: mapa['nome'] as String,
       foto: mapa['foto'] as String,
       linkedin: mapa['linkedin'] as String,
       github: mapa['github'] as String,
-      contribuicoes: List<ContribuicaoTime>.unmodifiable(contribuicoes),
+      areas: List<AreaContribuicao>.unmodifiable(areasOrdenadas),
+      inicioProjeto: inicio,
+      fimProjeto: fim,
+      resumo: Map<String, String>.unmodifiable(
+        Map<String, String>.from(resumoBruto),
+      ),
     );
   }
 
-  static int _compararMaisRecentePrimeiro(
-    ContribuicaoTime a,
-    ContribuicaoTime b,
+  static MarcoTemporalContribuicao _lerMarco(
+    Object? brutoData,
+    Object? brutoPrecisao,
   ) {
-    final da = a.dataOrdenacao;
-    final db = b.dataOrdenacao;
-    if (da == null || db == null) {
-      return (da == null ? 1 : 0) - (db == null ? 1 : 0);
+    final precisao = PrecisaoDataContribuicao.deTexto(brutoPrecisao);
+    if (brutoData is! String || !_regexAnoMes.hasMatch(brutoData)) {
+      throw FormatException('Data mensal inválida: $brutoData');
     }
-    final cmpFim = db.compareTo(da);
-    if (cmpFim != 0) return cmpFim;
-    return b.data!.compareTo(a.data!);
-  }
-
-  /// Contribuições com data registrada (mais recente primeiro).
-  List<ContribuicaoTime> get contribuicoesDatadas =>
-      contribuicoes.where((c) => c.data != null).toList(growable: false);
-
-  /// Contribuições registradas sem data ("ao longo do projeto").
-  List<ContribuicaoTime> get contribuicoesSemData =>
-      contribuicoes.where((c) => c.data == null).toList(growable: false);
-
-  /// Marco mais antigo de contribuição datada (`null` quando não há datas).
-  MarcoTemporalContribuicao? get inicioAtividade {
-    MarcoTemporalContribuicao? menor;
-    for (final c in contribuicoesDatadas) {
-      final d = c.data!;
-      if (menor == null || d.isBefore(menor.data)) {
-        menor = (data: d, precisao: c.precisao);
-      }
-    }
-    return menor;
-  }
-
-  /// Marco mais recente de contribuição datada, considerando `dataFim` quando houver intervalo.
-  MarcoTemporalContribuicao? get fimAtividade {
-    MarcoTemporalContribuicao? maior;
-    for (final c in contribuicoesDatadas) {
-      final d = c.dataFim ?? c.data!;
-      final p = c.dataFim != null ? c.precisaoFim! : c.precisao;
-      if (maior == null || d.isAfter(maior.data)) {
-        maior = (data: d, precisao: p);
-      }
-    }
-    return maior;
-  }
-
-  /// Áreas em que a pessoa contribuiu, na ordem declarada em [AreaContribuicao].
-  List<AreaContribuicao> get areas {
-    final presentes = contribuicoes.map((c) => c.area).toSet();
-    return AreaContribuicao.values.where(presentes.contains).toList();
+    final partes = brutoData.split('-');
+    final ano = int.parse(partes[0]);
+    final mes = int.parse(partes[1]);
+    return (data: DateTime.utc(ano, mes, 1), precisao: precisao);
   }
 }
 
