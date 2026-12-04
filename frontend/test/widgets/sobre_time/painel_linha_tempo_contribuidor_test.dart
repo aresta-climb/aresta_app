@@ -7,20 +7,13 @@ import 'package:frontend/data/modelos/modelos_contribuicoes_time.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/widgets/sobre_time/painel_linha_tempo_contribuidor.dart';
 
-const Map<String, String> _textos = {
-  'pt': 'Definiu a paleta de cores.',
-  'en': 'Defined the color palette.',
-  'es': 'Definió la paleta de colores.',
-  'de': 'Hat die Farbpalette festgelegt.',
-  'nl': 'Bepaalde het kleurenpalet.',
+const Map<String, String> _resumoEvandro = {
+  'pt': 'Conduziu o marketing, o growth e a divulgação do Aresta.',
+  'en': 'Led marketing, growth, and publicity for Aresta.',
+  'es': 'Lideró el marketing, el growth y la difusión de Aresta.',
+  'de': 'Leitete Marketing, Growth und Öffentlichkeitsarbeit für Aresta.',
+  'nl': 'Leidde marketing, growth en publiciteit voor Aresta.',
 };
-
-ContribuicaoGit _git(int mes, String repo, int total) => ContribuicaoGit(
-      data: DateTime.utc(2026, mes),
-      repositorio: repo,
-      totalCommits: total,
-      escopos: const ['sync'],
-    );
 
 Future<void> _montar(
   WidgetTester tester,
@@ -50,7 +43,7 @@ Future<void> _montar(
 
 void main() {
   testWidgets(
-    'mostra período real (incluindo intervalos mar..≈ nov), botões destacados de LinkedIn/GitHub e agrupa nós de mesma data',
+    'mostra a linha de tempo no projeto, o parágrafo geral sem contagem de commits e os botões de LinkedIn e GitHub',
     (tester) async {
       final links = <String>[];
       var fechou = false;
@@ -68,32 +61,21 @@ void main() {
           foto: 'assets/team/evandro.webp',
           linkedin: 'https://www.linkedin.com/in/evandrojaconi/',
           github: 'https://github.com/evandro',
-          contribuicoes: [
-            ContribuicaoRegistroEquipe(
-              data: DateTime.utc(2026, 3, 1),
-              precisao: PrecisaoDataContribuicao.mes,
-              dataFim: DateTime.utc(2026, 11, 1),
-              precisaoFim: PrecisaoDataContribuicao.mesAproximado,
-              area: AreaContribuicao.growth,
-              textos: _textos,
-            ),
-            ContribuicaoRegistroEquipe(
-              data: DateTime.utc(2026, 3, 1),
-              precisao: PrecisaoDataContribuicao.mes,
-              dataFim: DateTime.utc(2026, 11, 1),
-              precisaoFim: PrecisaoDataContribuicao.mesAproximado,
-              area: AreaContribuicao.marketing,
-              textos: _textos,
-            ),
-            _git(9, 'aresta_db', 104),
-            _git(9, 'aresta_api', 1),
-            const ContribuicaoRegistroEquipe(
-              data: null,
-              precisao: PrecisaoDataContribuicao.semData,
-              area: AreaContribuicao.design,
-              textos: _textos,
-            ),
+          areas: const [
+            AreaContribuicao.codigo,
+            AreaContribuicao.design,
+            AreaContribuicao.marketing,
+            AreaContribuicao.growth,
           ],
+          inicioProjeto: (
+            data: DateTime.utc(2026, 3, 1),
+            precisao: PrecisaoDataContribuicao.mesAproximado,
+          ),
+          fimProjeto: (
+            data: DateTime.utc(2026, 11, 1),
+            precisao: PrecisaoDataContribuicao.mesAproximado,
+          ),
+          resumo: _resumoEvandro,
         ),
         animacaoEntrada: controlador,
         aoFechar: () => fechou = true,
@@ -103,16 +85,14 @@ void main() {
 
       expect(find.text('Evandro Jaconi'), findsOneWidget);
       expect(
-        find.text('Contribuições de mar 2026 a ≈ nov 2026'),
+        find.text('No projeto de ≈ mar 2026 a ≈ nov 2026'),
         findsOneWidget,
       );
-      expect(find.text('mar 2026 – ≈ nov 2026'), findsOneWidget);
-      expect(find.text('set 2026'), findsOneWidget);
-      expect(find.text('104 contribuições em aresta_db'), findsOneWidget);
-      expect(find.text('1 contribuição em aresta_api'), findsOneWidget);
-      expect(find.text('Ao longo do projeto'), findsOneWidget);
-
-      // Botões de perfil LinkedIn e GitHub destacados com chaves dedicadas e ícone de link externo
+      expect(
+        find.text('Conduziu o marketing, o growth e a divulgação do Aresta.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('commits'), findsNothing);
       expect(find.byKey(const Key('botao_perfil_linkedin')), findsOneWidget);
       expect(find.byKey(const Key('botao_perfil_github')), findsOneWidget);
       expect(find.byIcon(Icons.open_in_new_rounded), findsNWidgets(2));
@@ -130,42 +110,32 @@ void main() {
   );
 
   testWidgets(
-    'mostra período único quando há só um mês datado e omite período quando nada tem data',
+    'mostra período até o presente quando em atividade e omite botões sociais vazios',
     (tester) async {
       await _montar(
         tester,
         MembroContribuidor(
-          id: 'evandro',
-          nome: 'Evandro Jaconi',
-          foto: 'assets/team/evandro.webp',
+          id: 'eduardo',
+          nome: 'Eduardo Utsch',
+          foto: 'assets/team/eduardo.webp',
           linkedin: '',
           github: '',
-          contribuicoes: [_git(10, 'aresta_db', 4)],
+          areas: const [AreaContribuicao.codigo],
+          inicioProjeto: (
+            data: DateTime.utc(2026, 1, 1),
+            precisao: PrecisaoDataContribuicao.mes,
+          ),
+          resumo: _resumoEvandro,
         ),
       );
-      expect(find.text('Contribuições em out 2026'), findsOneWidget);
-      expect(find.byKey(const Key('botao_perfil_linkedin')), findsNothing);
 
-      await _montar(
-        tester,
-        const MembroContribuidor(
-          id: 'lorena',
-          nome: 'Lorena Carla',
-          foto: 'assets/team/lorena.webp',
-          linkedin: '',
-          github: '',
-          contribuicoes: [
-            ContribuicaoRegistroEquipe(
-              data: null,
-              precisao: PrecisaoDataContribuicao.semData,
-              area: AreaContribuicao.design,
-              textos: _textos,
-            ),
-          ],
-        ),
+      expect(
+        find.text('No projeto desde jan 2026 até o presente'),
+        findsOneWidget,
       );
-      expect(find.textContaining('Contribuições'), findsNothing);
-      expect(find.text('Ao longo do projeto'), findsOneWidget);
+      expect(find.text('presente'), findsOneWidget);
+      expect(find.byKey(const Key('botao_perfil_linkedin')), findsNothing);
+      expect(find.byKey(const Key('botao_perfil_github')), findsNothing);
     },
   );
 }

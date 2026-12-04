@@ -13,7 +13,12 @@ MembroContribuidor _membro(String id, String nome) => MembroContribuidor(
       foto: 'assets/team/$id.webp',
       linkedin: '',
       github: '',
-      contribuicoes: const [],
+      areas: const [AreaContribuicao.codigo],
+      inicioProjeto: (
+        data: DateTime.utc(2026, 1, 1),
+        precisao: PrecisaoDataContribuicao.mes,
+      ),
+      resumo: const {'pt': 'Resumo'},
     );
 
 void main() {

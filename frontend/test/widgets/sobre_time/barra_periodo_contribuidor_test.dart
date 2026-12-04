@@ -6,11 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/data/modelos/modelos_contribuicoes_time.dart';
 import 'package:frontend/idioma/tradutor_app.dart';
 import 'package:frontend/theme/cores_app.dart';
-import 'package:frontend/widgets/sobre_time/item_no_linha_tempo_contribuidor.dart';
+import 'package:frontend/widgets/sobre_time/barra_periodo_contribuidor.dart';
 
 void main() {
   testWidgets(
-    'anima o desenho progressivo do eixo vertical, o pulso do ponto e o clique elástico nos botões sociais',
+    'anima a linha de período no projeto (ativo e encerrado) e o clique elástico nos botões sociais',
     (tester) async {
       final controlador = AnimationController(
         vsync: tester,
@@ -18,6 +18,37 @@ void main() {
       );
       addTearDown(controlador.dispose);
       var tocouSocial = false;
+
+      final ativo = MembroContribuidor(
+        id: 'eduardo',
+        nome: 'Eduardo Utsch',
+        foto: 'assets/team/eduardo.webp',
+        linkedin: '',
+        github: '',
+        areas: const [AreaContribuicao.codigo],
+        inicioProjeto: (
+          data: DateTime.utc(2026, 1, 1),
+          precisao: PrecisaoDataContribuicao.mes,
+        ),
+        resumo: const {'pt': 'Construiu o app.'},
+      );
+      final encerrado = MembroContribuidor(
+        id: 'lorena',
+        nome: 'Lorena Carla',
+        foto: 'assets/team/lorena.webp',
+        linkedin: '',
+        github: '',
+        areas: const [AreaContribuicao.design],
+        inicioProjeto: (
+          data: DateTime.utc(2026, 3, 1),
+          precisao: PrecisaoDataContribuicao.mesAproximado,
+        ),
+        fimProjeto: (
+          data: DateTime.utc(2026, 11, 1),
+          precisao: PrecisaoDataContribuicao.mesAproximado,
+        ),
+        resumo: const {'pt': 'Definiu o design.'},
+      );
 
       await tester.pumpWidget(
         MaterialApp(
@@ -34,19 +65,15 @@ void main() {
                   corBorda: Colors.white,
                   aoTocar: () => tocouSocial = true,
                 ),
-                NoLinhaTempoContribuidor(
-                  rotuloData: 'set 2026',
-                  contribuicoes: [
-                    ContribuicaoGit(
-                      data: DateTime.utc(2026, 9),
-                      repositorio: 'aresta_app',
-                      totalCommits: 12,
-                      escopos: const ['explorar'],
-                    ),
-                  ],
+                BarraPeriodoContribuidor(
+                  membro: ativo,
                   idioma: IdiomaApp.portugues,
                   progressoEntrada: controlador,
-                  ultimo: false,
+                ),
+                BarraPeriodoContribuidor(
+                  membro: encerrado,
+                  idioma: IdiomaApp.portugues,
+                  progressoEntrada: controlador,
                 ),
               ],
             ),
@@ -58,10 +85,19 @@ void main() {
       await tester.pump(const Duration(milliseconds: 160));
       await tester.pumpAndSettle();
 
-      expect(find.text('set 2026'), findsOneWidget);
-      expect(find.text('12 contribuições em aresta_app'), findsOneWidget);
+      expect(
+        find.text('No projeto desde jan 2026 até o presente'),
+        findsOneWidget,
+      );
+      expect(find.text('jan 2026'), findsOneWidget);
+      expect(find.text('presente'), findsOneWidget);
+      expect(
+        find.text('No projeto de ≈ mar 2026 a ≈ nov 2026'),
+        findsOneWidget,
+      );
+      expect(find.text('≈ mar 2026'), findsOneWidget);
+      expect(find.text('≈ nov 2026'), findsOneWidget);
 
-      // Exercita press/cancel e toque completo no botão social destacado
       final gesto = await tester.startGesture(
         tester.getCenter(find.byKey(const Key('btn_social_teste'))),
       );

@@ -121,7 +121,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Evandro Jaconi'), findsOneWidget);
       expect(
-        find.text('Contribuições de mar 2026 a ≈ nov 2026'),
+        find.text('No projeto de ≈ mar 2026 a ≈ nov 2026'),
         findsOneWidget,
       );
 
@@ -163,9 +163,12 @@ void main() {
       await tester.tap(find.byKey(const Key('avatar_contribuidor_lorena')));
       await tester.pumpAndSettle();
       expect(find.text('Lorena Carla'), findsOneWidget);
-      expect(find.text('22 jun 2026'), findsOneWidget);
+      expect(
+        find.text('No projeto de ≈ mar 2026 a ≈ nov 2026'),
+        findsOneWidget,
+      );
+      expect(find.text('≈ mar 2026'), findsOneWidget);
       expect(find.text('≈ nov 2026'), findsOneWidget);
-      expect(find.text('Ao longo do projeto'), findsOneWidget);
 
       final topoEscurecido = tester.getTopLeft(
         find.byKey(const Key('fundo_escurecido_linha_tempo')),
@@ -176,6 +179,10 @@ void main() {
 
       await tester.tap(find.byKey(const Key('avatar_contribuidor_renato')));
       await tester.pumpAndSettle();
+      expect(
+        find.text('No projeto desde jan 2026 até o presente'),
+        findsOneWidget,
+      );
       await tester.tap(find.byIcon(Icons.arrow_back));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('painel_linha_tempo_contribuidor')), findsNothing);
