@@ -6,8 +6,18 @@
       "foto": "assets/team/eduardo.webp",
       "linkedin": "https://www.linkedin.com/in/eduardo-utsch-205745350/",
       "github": "https://github.com/eduardoutsch",
-      "emails_git": ["utscheduardo@gmail.com"],
-      "contribuicoes": []
+      "areas": ["codigo"],
+      "data_inicio": "2026-01",
+      "precisao_inicio": "mes",
+      "data_fim": null,
+      "precisao_fim": null,
+      "resumo": {
+        "pt": "Desenvolveu a experiência do aplicativo Aresta — incluindo o globo interativo 3D/2D e mapas offline de exploração, a navegação por picos, setores e croquis, o perfil e a caderneta do escalador, os alertas comunitários de segurança, o suporte multilíngue e as camadas de clima e fogo.",
+        "en": "Built the Aresta mobile app experience — including the interactive 3D/2D exploration globe and offline maps, crag, sector, and topo navigation, the climber profile and logbook, community safety alerts, multi-language support, and the weather and fire layers.",
+        "es": "Desarrolló la experiencia de la aplicación Aresta — incluyendo el globo interactivo 3D/2D y mapas offline de exploración, la navegación por zonas, sectores y croquis, el perfil y la libreta del escalador, las alertas comunitarias de seguridad, el soporte multilingüe y las capas de clima y fuego.",
+        "de": "Entwickelte das App-Erlebnis von Aresta — darunter den interaktiven 3D/2D-Globus und Offline-Karten, die Navigation durch Gebiete, Sektoren und Topos, Kletterprofil und Tourenbuch, Sicherheitswarnungen der Community, Mehrsprachigkeit sowie die Wetter- und Feuer-Ebenen.",
+        "nl": "Bouwde de Aresta-appervaring — waaronder de interactieve 3D/2D-wereldbol en offline kaarten, navigatie door gebieden, sectoren en topo's, het klimmersprofiel en logboek, veiligheidswaarschuwingen van de community, meertalige ondersteuning en de weer- en vuurlagen."
+      }
     },
     {
       "id": "evandro",
@@ -15,67 +25,18 @@
       "foto": "assets/team/evandro.webp",
       "linkedin": "https://www.linkedin.com/in/evandrojaconi/",
       "github": "",
-      "emails_git": ["evandrobpjaconi@gmail.com"],
-      "contribuicoes": [
-        {
-          "fonte": "registro_equipe",
-          "data": "2026-09-02",
-          "precisao": "dia",
-          "area": "marketing",
-          "textos": {
-            "pt": "Criou a landing page arestaclimb.com e conduziu os ajustes de identidade visual e textos.",
-            "en": "Created the arestaclimb.com landing page and led the visual identity and copy adjustments.",
-            "es": "Creó la landing page arestaclimb.com y condujo los ajustes de identidad visual y textos.",
-            "de": "Hat die Landingpage arestaclimb.com erstellt und die Anpassungen an Corporate Design und Texten geleitet.",
-            "nl": "Maakte de landingspagina arestaclimb.com en leidde de aanpassingen aan huisstijl en teksten."
-          }
-        },
-        {
-          "fonte": "registro_equipe",
-          "data": "2026-03",
-          "precisao": "mes",
-          "data_fim": "2026-11",
-          "precisao_fim": "mes_aproximado",
-          "area": "growth",
-          "textos": {
-            "pt": "Escreveu o Aresta Intelligence, documento de 93 páginas sobre perfis de usuário e perspectivas de investimento para o futuro do projeto.",
-            "en": "Wrote Aresta Intelligence, a 93-page document on user profiles and future investment prospects for the project.",
-            "es": "Escribió Aresta Intelligence, un documento de 93 páginas sobre perfiles de usuario y perspectivas de inversión para el futuro del proyecto.",
-            "de": "Hat Aresta Intelligence geschrieben, ein 93-seitiges Dokument über Nutzerprofile und künftige Investitionsperspektiven des Projekts.",
-            "nl": "Schreef Aresta Intelligence, een document van 93 pagina's over gebruikersprofielen en toekomstige investeringsperspectieven voor het project."
-          }
-        },
-        {
-          "fonte": "registro_equipe",
-          "data": "2026-03",
-          "precisao": "mes",
-          "data_fim": "2026-11",
-          "precisao_fim": "mes_aproximado",
-          "area": "growth",
-          "textos": {
-            "pt": "Documentou a direção do projeto e os tipos de usuário (Produto, Dados & Growth).",
-            "en": "Documented the project's direction and user types (Product, Data & Growth).",
-            "es": "Documentó la dirección del proyecto y los tipos de usuario (Producto, Datos y Growth).",
-            "de": "Hat die Ausrichtung des Projekts und die Nutzertypen dokumentiert (Produkt, Daten & Growth).",
-            "nl": "Documenteerde de richting van het project en de gebruikerstypen (Product, Data & Growth)."
-          }
-        },
-        {
-          "fonte": "registro_equipe",
-          "data": "2026-03",
-          "precisao": "mes",
-          "data_fim": "2026-11",
-          "precisao_fim": "mes_aproximado",
-          "area": "marketing",
-          "textos": {
-            "pt": "Gerenciou o Instagram e o LinkedIn do Aresta e foi a principal pessoa por trás de toda a divulgação do projeto.",
-            "en": "Managed Aresta's Instagram and LinkedIn and was the main person behind all of the project's publicity.",
-            "es": "Gestionó el Instagram y el LinkedIn de Aresta y fue la persona principal detrás de toda la difusión del proyecto.",
-            "de": "Hat Instagram und LinkedIn von Aresta betreut und war die treibende Kraft hinter der gesamten Öffentlichkeitsarbeit des Projekts.",
-            "nl": "Beheerde Instagram en LinkedIn van Aresta en was de drijvende kracht achter alle publiciteit van het project."
-          }
-        }
-      ]
+      "areas": ["marketing", "growth"],
+      "data_inicio": "2026-03",
+      "precisao_inicio": "mes_aproximado",
+      "data_fim": "2026-11",
+      "precisao_fim": "mes_aproximado",
+      "resumo": {
+        "pt": "Conduziu o marketing, a divulgação e a frente de growth do Aresta — gerenciando o Instagram e o LinkedIn do projeto, criando a landing page em arestaclimb.com, documentando o direcionamento de produto e perfis de escaladores e escrevendo o estudo Aresta Intelligence sobre tipos de usuário e perspectivas futuras.",
+        "en": "Led Aresta's marketing, publicity, and growth direction — managing the project's Instagram and LinkedIn, creating the arestaclimb.com landing page, documenting product direction and climber profiles, and authoring the Aresta Intelligence study on user types and future prospects.",
+        "es": "Lideró el marketing, la difusión y el área de growth de Aresta — gestionando el Instagram y el LinkedIn del proyecto, creando la landing page en arestaclimb.com, documentando la dirección del producto y los perfiles de escaladores y redactando el estudio Aresta Intelligence sobre tipos de usuario y perspectivas futuras.",
+        "de": "Leitete Marketing, Öffentlichkeitsarbeit und Growth von Aresta — betreute Instagram und LinkedIn des Projekts, erstellte die Landingpage unter arestaclimb.com, dokumentierte Produktausrichtung und Kletterprofile und verfasste die Studie Aresta Intelligence über Nutzertypen und Zukunftsperspektiven.",
+        "nl": "Leidde de marketing, publiciteit en growth-richting van Aresta — beheerde het Instagram- en LinkedIn-kanaal van het project, maakte de landingspagina op arestaclimb.com, documenteerde de productrichting en klimmersprofielen en schreef de Aresta Intelligence-studie over gebruikerstypen en toekomstperspectieven."
+      }
     },
     {
       "id": "lorena",
@@ -83,48 +44,18 @@
       "foto": "assets/team/lorena.webp",
       "linkedin": "https://www.linkedin.com/in/lorenamelor/",
       "github": "",
-      "emails_git": [],
-      "contribuicoes": [
-        {
-          "fonte": "registro_equipe",
-          "data": "2026-06-22",
-          "precisao": "dia",
-          "area": "design",
-          "textos": {
-            "pt": "Definiu a paleta de cores e prototipou o design atual do app.",
-            "en": "Defined the color palette and prototyped the app's current design.",
-            "es": "Definió la paleta de colores y prototipó el diseño actual de la app.",
-            "de": "Hat die Farbpalette festgelegt und das aktuelle App-Design als Prototyp entworfen.",
-            "nl": "Bepaalde het kleurenpalet en maakte het prototype van het huidige app-ontwerp."
-          }
-        },
-        {
-          "fonte": "registro_equipe",
-          "data": "2026-11",
-          "precisao": "mes_aproximado",
-          "area": "design",
-          "textos": {
-            "pt": "Segunda rodada de prototipação, com melhorias no design do app.",
-            "en": "Second round of prototyping, with improvements to the app's design.",
-            "es": "Segunda ronda de prototipado, con mejoras en el diseño de la app.",
-            "de": "Zweite Prototyping-Runde mit Verbesserungen am App-Design.",
-            "nl": "Tweede prototyperonde, met verbeteringen aan het app-ontwerp."
-          }
-        },
-        {
-          "fonte": "registro_equipe",
-          "data": null,
-          "precisao": "sem_data",
-          "area": "design",
-          "textos": {
-            "pt": "Muitas, muitas sugestões de design em todo o app.",
-            "en": "Many, many design suggestions across the whole app.",
-            "es": "Muchísimas sugerencias de diseño en toda la app.",
-            "de": "Sehr, sehr viele Designvorschläge für die gesamte App.",
-            "nl": "Heel, heel veel ontwerpsuggesties voor de hele app."
-          }
-        }
-      ]
+      "areas": ["design"],
+      "data_inicio": "2026-03",
+      "precisao_inicio": "mes_aproximado",
+      "data_fim": "2026-11",
+      "precisao_fim": "mes_aproximado",
+      "resumo": {
+        "pt": "Deu forma à identidade visual e ao design de interface do Aresta — definindo a paleta de cores, criando o protótipo que estabeleceu o visual atual do aplicativo, conduzindo uma segunda rodada de prototipação com refinamentos de usabilidade e contribuindo com sugestões constantes de design por todo o app.",
+        "en": "Shaped Aresta's visual identity and interface design — defining the color palette, creating the prototype that established the app's current look and feel, leading a second prototyping round of usability refinements, and contributing ongoing design suggestions across the whole app.",
+        "es": "Dio forma a la identidad visual y al diseño de interfaz de Aresta — definiendo la paleta de colores, creando el prototipo que estableció el aspecto actual de la aplicación, liderando una segunda ronda de prototipado con mejoras de usabilidad y aportando sugerencias constantes de diseño en toda la app.",
+        "de": "Prägte das visuelle Erscheinungsbild und das Interface-Design von Aresta — legte die Farbpalette fest, entwarf den Prototyp für das aktuelle Aussehen der App, leitete eine zweite Prototyping-Runde mit Usability-Verbesserungen und brachte laufend Designvorschläge für die gesamte App ein.",
+        "nl": "Gaf vorm aan de visuele identiteit en het interface-ontwerp van Aresta — bepaalde het kleurenpalet, ontwierp het prototype dat het huidige uiterlijk van de app vastlegde, leidde een tweede prototyperonde met gebruiksvriendelijkheidsverbeteringen en droeg doorlopend ontwerpsuggesties bij voor de hele app."
+      }
     },
     {
       "id": "renato",
@@ -132,8 +63,18 @@
       "foto": "assets/team/renato.webp",
       "linkedin": "",
       "github": "https://github.com/renatoutsch",
-      "emails_git": ["renatoutsch@gmail.com"],
-      "contribuicoes": []
+      "areas": ["codigo"],
+      "data_inicio": "2026-01",
+      "precisao_inicio": "mes",
+      "data_fim": null,
+      "precisao_fim": null,
+      "resumo": {
+        "pt": "Arquitetou a base técnica ponta a ponta do ecossistema Aresta — desenvolvendo o motor de sincronização offline-first, os contratos de dados e APIs, os serviços de backend, o editor de croquis para desktop e web e as esteiras automatizadas do catálogo de escaladas e de integração contínua.",
+        "en": "Architected the end-to-end technical foundation of the Aresta ecosystem — building the offline-first sync engine, data contracts and APIs, backend services, the desktop and web topo editor, and the automated climbing catalog and continuous integration pipelines.",
+        "es": "Arquitectó la base técnica de extremo a extremo del ecosistema Aresta — desarrollando el motor de sincronización offline-first, los contratos de datos y APIs, los servicios de backend, el editor de croquis para escritorio y web y los flujos automatizados del catálogo de escalada e integración continua.",
+        "de": "Entwarf das durchgängige technische Fundament des Aresta-Ökosystems — entwickelte die Offline-First-Synchronisations-Engine, Datenverträge und APIs, Backend-Dienste, den Topo-Editor für Desktop und Web sowie die automatisierten Katalog- und CI-Pipelines.",
+        "nl": "Ontwierp het end-to-end technische fundament van het Aresta-ecosysteem — bouwde de offline-first synchronisatie-engine, datacontracten en API's, backendservices, de desktop- en web-topo-editor en de geautomatiseerde klimcatalogus- en CI-pijplijnen."
+      }
     }
   ]
 }
