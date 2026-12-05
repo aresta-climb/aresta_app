@@ -4,10 +4,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/data/modelos/interacao_via.dart';
+import 'package:frontend/idioma/tradutor_app.dart';
+import 'package:frontend/pages/caderneta.dart';
+import 'package:frontend/pages/explorar.dart';
+import 'package:frontend/pages/home.dart';
+import 'package:frontend/pages/login.dart';
+import 'package:frontend/pages/mapa_interativo.dart';
+import 'package:frontend/pages/via.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
+import 'package:frontend/services/clima/servico_clima_altimetria.dart';
 import 'package:frontend/services/comunidade/repositorio_interacoes_via.dart';
+import 'package:frontend/services/midia/seletor_foto_perfil.dart';
 import 'package:frontend/utils/gerador_uid.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
+import '../fakes/seletor_foto_perfil_fake.dart';
+import '../services/plataforma_lancador_url_fake.dart';
 import 'fabrica_dataset_caos.dart';
 import 'receita_crash_robo.dart';
 
@@ -33,6 +45,15 @@ void main() {
         final setor = primeiroPico.pico!.setoresOuGrupos.first.setor.conteudo;
         expect(validarUid(setor.uid), isTrue);
         expect(setor.escaladas.every((e) => validarUid(e.uid)), isTrue);
+        expect(setor.mapas, isNotEmpty);
+        final mapaNormal = setor.mapas.first;
+        expect(mapaNormal.pontosDeInteresse, isNotEmpty);
+        expect(mapaNormal.referencias, isNotEmpty);
+        expect(primeiroPico.croqui!.arquivosExternos, isNotEmpty);
+        expect(
+          estado.interacoesIniciais.any((i) => i.autorAvatarUrl != null),
+          isTrue,
+        );
       },
     );
 
@@ -86,6 +107,13 @@ void main() {
           categoriasPresentes,
           containsAll(CategoriaAlertaSeguranca.values),
         );
+        final setorTextoExtremo = picoTextoExtremo
+            .pico!
+            .setoresOuGrupos
+            .last
+            .setor
+            .conteudo;
+        expect(setorTextoExtremo.mapas, isNotEmpty);
       },
     );
 
@@ -143,6 +171,94 @@ void main() {
         );
         expect(resAutenticada.teveFalha, isFalse);
         expect(ServicoAutenticacaoLocal.instancia.estaAutenticado, isTrue);
+      },
+    );
+
+    testWidgets(
+      'AmbienteAppCaos isola SeletorFotoPerfilFake, Clima, UrlLauncher e envolve em EscopoIdiomaApp ciclando os 5 idiomas por seed',
+      (tester) async {
+        final ambiente = await AmbienteAppCaos.inicializar();
+        addTearDown(ambiente.limpar);
+
+        expect(
+          UrlLauncherPlatform.instance,
+          isA<PlataformaLancadorUrlFake>(),
+        );
+
+        final motor = ambiente.criarMotor(tester: tester);
+        final idiomasObservados = <IdiomaApp>{};
+
+        for (var seed = 0; seed < 5; seed++) {
+          final res = await motor.executarSessao(
+            seed: seed + 1,
+            dataset: TipoDatasetCaos.normal,
+            maxPassos: 0,
+          );
+          expect(res.teveFalha, isFalse);
+
+          final elemento = tester.element(find.byType(Scaffold).first);
+          expect(
+            elemento.dependOnInheritedWidgetOfExactType<EscopoIdiomaApp>(),
+            isNotNull,
+          );
+          idiomasObservados.add(EscopoIdiomaApp.observar(elemento));
+        }
+
+        expect(idiomasObservados, containsAll(IdiomaApp.values));
+        expect(SeletorFotoPerfilNativo.instancia, isA<SeletorFotoPerfilFake>());
+        expect(
+          await ServicoClimaAltimetria.instancia.sincronizarSeNecessario(
+            forcar: true,
+          ),
+          isTrue,
+        );
+      },
+    );
+
+    testWidgets(
+      'AmbienteAppCaos varia deterministicamente a tela inicial por seed (Home, Login, Via, MapaInterativo, Caderneta e Explorar) com imagens e bolhas válidas',
+      (tester) async {
+        final ambiente = await AmbienteAppCaos.inicializar();
+        addTearDown(ambiente.limpar);
+
+        final motor = ambiente.criarMotor(tester: tester);
+        var viuHome = false;
+        var viuLogin = false;
+        var viuVia = false;
+        var viuMapa = false;
+        var viuCaderneta = false;
+        var viuExplorar = false;
+
+        for (var seed = 1; seed <= 12; seed++) {
+          final res = await motor.executarSessao(
+            seed: seed,
+            dataset: TipoDatasetCaos.normal,
+            maxPassos: 0,
+          );
+          expect(res.teveFalha, isFalse, reason: 'Falha na montagem da seed $seed: ${res.excecao}');
+          await tester.pump(const Duration(milliseconds: 50));
+
+          if (find.byType(ViaPage, skipOffstage: true).evaluate().isNotEmpty) {
+            viuVia = true;
+          } else if (find.byType(MapaInterativoPage, skipOffstage: true).evaluate().isNotEmpty) {
+            viuMapa = true;
+          } else if (find.byType(LoginPage, skipOffstage: true).evaluate().isNotEmpty) {
+            viuLogin = true;
+          } else if (find.byType(CadernetaPage, skipOffstage: true).evaluate().isNotEmpty) {
+            viuCaderneta = true;
+          } else if (find.byType(BrowsePage, skipOffstage: true).evaluate().isNotEmpty) {
+            viuExplorar = true;
+          } else if (find.byType(HomePage, skipOffstage: true).evaluate().isNotEmpty) {
+            viuHome = true;
+          }
+        }
+
+        expect(viuHome, isTrue);
+        expect(viuLogin, isTrue);
+        expect(viuVia, isTrue);
+        expect(viuMapa, isTrue);
+        expect(viuCaderneta, isTrue);
+        expect(viuExplorar, isTrue);
       },
     );
   });

@@ -13,6 +13,7 @@ import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:frontend/application_managers/feedback/orquestrador_feedback.dart';
 import 'package:frontend/data/modelos/perfil_escalador.dart';
+import 'package:frontend/idioma/tradutor_app.dart';
 import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
 import 'package:frontend/services/autenticacao/autenticador_nativo.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
@@ -23,10 +24,13 @@ import 'package:frontend/services/comunidade/cliente_fila_interacoes_supabase.da
 import 'package:frontend/services/comunidade/repositorio_interacoes_via.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/http/sync_service.dart';
+import 'package:frontend/services/midia/seletor_foto_perfil.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/smoke_ci/configuracao_smoke_ci.dart';
 import 'package:frontend/services/smoke_ci/executor_jornada_smoke.dart';
 import 'package:frontend/theme/temas.dart';
+import '../../fakes/cliente_clima_altimetria_fake.dart';
+import '../../fakes/seletor_foto_perfil_fake.dart';
 import '../../mocks/mock_geolocator_platform.dart';
 import '../autenticacao/servico_autenticacao_fake.dart';
 import '../../../tool/release_tools/servidor_smoke_ci.dart';
@@ -56,6 +60,8 @@ void main() {
     AutenticadorNativoCanal.redefinirParaTestes();
     ServicoAutenticacaoLocal.redefinirParaTestes();
     RepositorioInteracoesViaMemoria.redefinirParaTestes();
+    SeletorFotoPerfilNativo.redefinirParaTestes();
+    ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
     tempDir = Directory.systemTemp.createTempSync('smoke_executor_aresta_');
     PathProviderPlatform.instance = _PathProviderTemp(tempDir.path);
     GeolocatorPlatform.instance = MockGeolocatorPlatform();
@@ -67,12 +73,19 @@ void main() {
           const MethodChannel(AutenticadorNativoCanal.nomeCanal),
           null,
         );
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('app.escalada.croquis/seletor_midia'),
+          null,
+        );
     SyncService.baseUrlOverride = null;
     FeedbackOrchestrator.debugIsConfiguredOverride = null;
     AutenticadorNativoCanal.redefinirParaTestes();
     ServicoAutenticacaoLocal.redefinirParaTestes();
     RepositorioInteracoesViaMemoria.redefinirParaTestes();
     RepositorioCadernetaLocal.instancia = null;
+    SeletorFotoPerfilNativo.redefinirParaTestes();
+    ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
     ServicoClimaAltimetria.redefinirParaTestes();
     try {
       if (tempDir.existsSync()) {
@@ -136,6 +149,14 @@ void main() {
       }
       return null;
     });
+    const canalMidia = MethodChannel('app.escalada.croquis/seletor_midia');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(canalMidia, (MethodCall call) async {
+      if (call.method == 'selecionarFotoPerfil') {
+        return SeletorFotoPerfilFake.webpMinimoValido;
+      }
+      return null;
+    });
   }
 
   Future<void> executarEVerificarJornadaCompleta({
@@ -167,6 +188,13 @@ void main() {
         final editor = EditorDeCroqui();
         final datasetRepo = DatasetRepository(editorDeCroqui: editor);
         final syncService = SyncService(datasetRepository: datasetRepo);
+        ServicoClimaAltimetria.instancia = ServicoClimaAltimetria(
+          armazenamento: ArmazenamentoClimaMemoriaFake(),
+          fonteRemota: ClienteClimaAltimetriaSupabase(
+            urlBaseSupabase: cfg.uriBase.toString(),
+            chaveAnonima: 'smoke-anon-key',
+          ),
+        );
         repoCaderneta = RepositorioCadernetaLocal(
           clienteCadenas: ClienteCadenasSupabase(
             resolvedorBaseUrl: () => cfg.uriBase.toString(),
@@ -193,15 +221,23 @@ void main() {
         RepositorioInteracoesViaMemoria.instancia = repoInteracoes;
 
         await tester.pumpWidget(
-          BetterFeedback(
-            child: MaterialApp(
-              themeMode: ThemeMode.dark,
-              theme: construirTemaClaro().copyWith(platform: plataforma),
-              darkTheme: construirTemaEscuro().copyWith(platform: plataforma),
-              home: TreeNavigationWrapper(
-                key: TreeNavigationWrapper.navKey,
-                datasetRepo: datasetRepo,
-                syncService: syncService,
+          ValueListenableBuilder<IdiomaApp>(
+            valueListenable: ControladorIdiomaApp.instancia.notificadorIdioma,
+            builder: (context, idiomaAtual, _) => BetterFeedback(
+              localeOverride: idiomaAtual.localeFeedbackCompativel,
+              child: MaterialApp(
+                themeMode: ThemeMode.dark,
+                theme: construirTemaClaro().copyWith(platform: plataforma),
+                darkTheme: construirTemaEscuro().copyWith(platform: plataforma),
+                builder: (context, child) => EscopoIdiomaApp(
+                  notificador: ControladorIdiomaApp.instancia.notificadorIdioma,
+                  child: child!,
+                ),
+                home: TreeNavigationWrapper(
+                  key: TreeNavigationWrapper.navKey,
+                  datasetRepo: datasetRepo,
+                  syncService: syncService,
+                ),
               ),
             ),
           ),
@@ -243,14 +279,22 @@ void main() {
       containsAll(<String>[
         'termos_legais_aceitos',
         'croqui_protobuf_aberto',
+        'atalho_configuracoes_e_idioma_login_ui',
         'login_magic_code_otp_ui_concluido',
         'login_apple_ui_validado',
         'login_google_nativo_ui_concluido',
+        'foto_perfil_upload_storage_ui',
         'perfil_editado_modal_ui_sincronizado',
         'arvore_ui_navegada',
         'cadena_voto_e_beta_modal_ui_registrados',
+        'voto_direto_pilula_grau_via_ui',
         'comentario_editado_modal_ui',
+        'comentario_excluido_pelo_autor_ui',
+        'alerta_editado_pelo_autor_ui',
+        'alerta_resolucao_desfeita_snackbar_ui',
         'alerta_waze_outbox_e_confirmacao_ui',
+        'bolha_alerta_mapa_interativo_confirmada_ui',
+        'meu_alerta_excluido_caderneta_ui',
         'caderneta_alertas_refresh_e_exclusao_ui',
       ]),
     );

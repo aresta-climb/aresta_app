@@ -120,6 +120,15 @@ class ServicoClimaAltimetria extends ChangeNotifier {
   static ServicoClimaAltimetria get instancia =>
       _instanciaCompartilhada ??= ServicoClimaAltimetria();
 
+  /// Permite substituir a instância compartilhada em testes de integração e smoke local.
+  @visibleForTesting
+  static set instancia(ServicoClimaAltimetria? valor) {
+    if (!identical(_instanciaCompartilhada, valor)) {
+      _instanciaCompartilhada?.dispose();
+    }
+    _instanciaCompartilhada = valor;
+  }
+
   /// Restaura a instância compartilhada entre testes.
   @visibleForTesting
   static void redefinirParaTestes() {

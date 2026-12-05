@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:io';
+import 'package:crypto/crypto.dart';
 import 'package:feedback/feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,21 +15,32 @@ import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/data/modelos/cadena.dart';
 import 'package:frontend/data/modelos/interacao_via.dart';
 import 'package:frontend/data/modelos/item_fila_interacao.dart';
+import 'package:frontend/data/modelos/modelos_clima_pico.dart';
 import 'package:frontend/data/modelos/perfil_escalador.dart';
 import 'package:frontend/data/modelos/tipo_ascensao.dart';
 import 'package:frontend/data/modelos/tipo_escalada.dart';
+import 'package:frontend/idioma/tradutor_app.dart';
+import 'package:frontend/navigation/arvore_navegacao.dart';
+import 'package:frontend/navigation/funcoes_navegacao.dart';
 import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
+import 'package:frontend/services/clima/servico_clima_altimetria.dart';
 import 'package:frontend/services/comunidade/repositorio_interacoes_via.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/http/sync_service.dart';
+import 'package:frontend/services/midia/seletor_foto_perfil.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/theme/temas.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
+import '../fakes/cliente_clima_altimetria_fake.dart';
+import '../fakes/seletor_foto_perfil_fake.dart';
+import '../fakes/servico_compartilhamento_fake.dart';
 import '../mocks/mock_geolocator_platform.dart';
 import '../services/autenticacao/servico_autenticacao_fake.dart';
 import '../services/caderneta/cliente_cadenas_supabase_fake.dart';
 import '../services/comunidade/cliente_fila_interacoes_supabase_fake.dart';
+import '../services/plataforma_lancador_url_fake.dart';
 import 'motor_robo_caotico.dart';
 import 'receita_crash_robo.dart';
 
@@ -64,6 +76,61 @@ abstract final class FabricaDatasetCaos {
   /// Identificador público NanoID 14c de um segundo escalador para testar confirmações (`+1`).
   static const String autorIdOutroCaos = 'autCaosOut0002';
 
+  static final String _sha256PngMapaSintetico = sha256
+      .convert(ServicoCompartilhamentoFake.pngMinimoValido)
+      .toString();
+
+  static Mapa _construirMapaSintetico({
+    required String caminhoImagem,
+    required String poiPoligonoUid,
+    required String escaladaPoligonoUid,
+    String? poiLinhaUid,
+    String? escaladaLinhaUid,
+  }) {
+    final poiPoligono = Mapa_PontoDeInteresse(
+      id: '1',
+      uid: poiPoligonoUid,
+      poligono: BoundingPoligono(
+        coordenadas: <int>[220, 320, 300, 320, 300, 420, 220, 420],
+      ),
+    );
+    final refPoligono = Mapa_Referencia()
+      ..alvoUid = escaladaPoligonoUid
+      ..pontosUids.add(poiPoligonoUid);
+
+    final mapa = Mapa()
+      ..caminhoImagemMapa = caminhoImagem
+      ..larguraMapa = 1000
+      ..alturaMapa = 1000
+      ..pontosDeInteresse.add(poiPoligono)
+      ..referencias.add(refPoligono);
+
+    if (poiLinhaUid != null && escaladaLinhaUid != null) {
+      final poiLinha = Mapa_PontoDeInteresse(
+        id: '2',
+        uid: poiLinhaUid,
+        linha: LinhaTrajeto(
+          estilo: LinhaTrajeto_EstiloTraco.SOLIDO,
+          compilado: DadosCompiladosLinha(
+            caminhoSvg: 'M 520 750 L 560 280',
+            caixaDelimitadora: BoundingRetangulo(
+              x: 540,
+              y: 515,
+              comprimento: 80,
+              largura: 470,
+            ),
+          ),
+        ),
+      );
+      final refLinha = Mapa_Referencia()
+        ..alvoUid = escaladaLinhaUid
+        ..pontosUids.add(poiLinhaUid);
+      mapa.pontosDeInteresse.add(poiLinha);
+      mapa.referencias.add(refLinha);
+    }
+    return mapa;
+  }
+
   /// Constrói o [EstadoDatasetCaos] correspondente ao [tipo] informado.
   static EstadoDatasetCaos construir(TipoDatasetCaos tipo) {
     switch (tipo) {
@@ -96,10 +163,20 @@ abstract final class FabricaDatasetCaos {
       ..destaque = true
       ..descricao = 'Saída sentado em regletes.';
 
+    const caminhoMapaNormal = 'mapas/setor_principal.png';
+    final mapaNormal = _construirMapaSintetico(
+      caminhoImagem: caminhoMapaNormal,
+      poiPoligonoUid: 'poiNormVia0001',
+      escaladaPoligonoUid: 'viaNormCaos001',
+      poiLinhaUid: 'poiNormVia0002',
+      escaladaLinhaUid: 'viaNormCaos002',
+    );
+
     final setorPrincipal = Setor()
       ..uid = 'setNormCaos001'
       ..nome = 'Setor Principal'
       ..descricao = 'Acesso por trilha de 10 minutos.'
+      ..mapas.add(mapaNormal)
       ..escaladas.addAll([
         Escalada()
           ..uid = 'viaNormCaos001'
@@ -124,6 +201,11 @@ abstract final class FabricaDatasetCaos {
     final croquiBaixado = Croqui()
       ..id = 'serra_do_cipo'
       ..uid = 'crqNormCaos001'
+      ..arquivosExternos.add(
+        ArquivoExterno()
+          ..caminho = caminhoMapaNormal
+          ..checksumSha256 = _sha256PngMapaSintetico,
+      )
       ..picos.add(picoBaixado);
 
     final resumoBaixado = ResumoPico(
@@ -204,6 +286,7 @@ abstract final class FabricaDatasetCaos {
         id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
         autorIdPublico: autorIdOutroCaos,
         autorNomePublico: 'Clara Rocha',
+        autorAvatarUrl: SeletorFotoPerfilFake.dataUriWebpPadrao,
         escaladaUid: 'viaNormCaos001',
         textoComentario: 'Levar costura longa para o teto.',
         tipoAscensao: TipoAscensao.flash,
@@ -213,6 +296,7 @@ abstract final class FabricaDatasetCaos {
         id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2',
         autorIdPublico: autorIdPublicoCaos,
         autorNomePublico: 'Escalador Caos',
+        autorAvatarUrl: SeletorFotoPerfilFake.dataUriWebpPadrao,
         escaladaUid: 'viaNormCaos001',
         textoComentario: 'Crux bem protegido com peça média.',
         tipoAscensao: TipoAscensao.aVista,
@@ -273,10 +357,18 @@ abstract final class FabricaDatasetCaos {
       ..extensao = 9999
       ..descricao = descricaoMarkdownLimite;
 
+    const caminhoMapaToxico = 'mapas/setor_toxico.png';
+    final mapaToxico = _construirMapaSintetico(
+      caminhoImagem: caminhoMapaToxico,
+      poiPoligonoUid: 'poiToxVia00001',
+      escaladaPoligonoUid: 'viaToxTexto001',
+    );
+
     final setorTextoExtremo = Setor()
       ..uid = 'setToxTexto001'
       ..nome = 'Setor_${'Z' * 250}'
       ..descricao = descricaoMarkdownLimite
+      ..mapas.add(mapaToxico)
       ..escaladas.add(
         Escalada()
           ..uid = 'viaToxTexto001'
@@ -296,6 +388,11 @@ abstract final class FabricaDatasetCaos {
     final croquiTextoExtremo = Croqui()
       ..id = 'pico_toxico_texto_extremo'
       ..uid = 'crqToxTexto001'
+      ..arquivosExternos.add(
+        ArquivoExterno()
+          ..caminho = caminhoMapaToxico
+          ..checksumSha256 = _sha256PngMapaSintetico,
+      )
       ..picos.add(picoTextoExtremo);
 
     final resumoTextoExtremo = ResumoPico(
@@ -490,6 +587,7 @@ abstract final class FabricaDatasetCaos {
         id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
         autorIdPublico: autorIdPublicoCaos,
         autorNomePublico: 'Escalador Caos',
+        autorAvatarUrl: SeletorFotoPerfilFake.dataUriWebpPadrao,
         escaladaUid: 'viaToxTexto001',
         textoComentario: comentarioLimite,
         tipoAscensao: TipoAscensao.flash,
@@ -537,6 +635,7 @@ class _FakePathProviderCaos extends PathProviderPlatform
 class AmbienteAppCaos {
   /// Diretório temporário isolado usado pelos serviços de armazenamento durante a sessão.
   final Directory diretorioTemporario;
+  final UrlLauncherPlatform _urlLauncherOriginal;
 
   DatasetRepository? _repoAtual;
   SyncService? _syncAtual;
@@ -545,16 +644,18 @@ class AmbienteAppCaos {
   ClienteCadenasFake? _clienteCadenasAtual;
   ClienteFilaInteracoesFake? _clienteFilaAtual;
 
-  AmbienteAppCaos._(this.diretorioTemporario);
+  AmbienteAppCaos._(this.diretorioTemporario, this._urlLauncherOriginal);
 
-  /// Inicializa os fakes de fronteira de plataforma (`PathProvider`, `Geolocator`, `SharedPreferences`).
+  /// Inicializa os fakes de fronteira de plataforma (`PathProvider`, `Geolocator`, `UrlLauncher`, `SharedPreferences`).
   static Future<AmbienteAppCaos> inicializar() async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     FeedbackOrchestrator.debugIsConfiguredOverride = false;
     final tempDir = Directory.systemTemp.createTempSync('aresta_caos_app_');
     PathProviderPlatform.instance = _FakePathProviderCaos(tempDir.path);
     GeolocatorPlatform.instance = MockGeolocatorPlatform();
-    return AmbienteAppCaos._(tempDir);
+    final urlLauncherAnterior = UrlLauncherPlatform.instance;
+    UrlLauncherPlatform.instance = PlataformaLancadorUrlFake();
+    return AmbienteAppCaos._(tempDir, urlLauncherAnterior);
   }
 
   /// Constrói um [MotorRoboCaotico] conectado à árvore real do aplicativo (`TreeNavigationWrapper`).
@@ -572,6 +673,31 @@ class AmbienteAppCaos {
         SharedPreferences.setMockInitialValues(<String, Object>{});
         final prefs = await SharedPreferences.getInstance();
 
+        final idiomaAlvo = IdiomaApp.values[seed.abs() % IdiomaApp.values.length];
+        await ControladorIdiomaApp.instancia.definirIdioma(
+          idiomaAlvo,
+          prefsInjetado: prefs,
+        );
+
+        SeletorFotoPerfilNativo.instancia = SeletorFotoPerfilFake(
+          cancelarProximaSelecao: seed % 7 == 0,
+          cancelarApenasUmaVez: true,
+        );
+
+        ServicoClimaAltimetria.instancia = ServicoClimaAltimetria(
+          armazenamento: ArmazenamentoClimaMemoriaFake(),
+          fonteRemota: ClienteClimaAltimetriaFake(
+            snapshotInicial: SnapshotClimaAltimetria(
+              geradoEm: seed.isEven
+                  ? DateTime.now().toUtc()
+                  : DateTime.utc(2026, 11, 25),
+              bolhasChuva: const [],
+              chuvaPorPico: const {},
+              altimetriaPorPico: const {},
+            ),
+          ),
+        );
+
         final clienteCadenas = ClienteCadenasFake();
         final repoCaderneta = RepositorioCadernetaLocal(
           preferencias: prefs,
@@ -584,6 +710,9 @@ class AmbienteAppCaos {
           PerfilEscalador(
             autorIdPublico: FabricaDatasetCaos.autorIdPublicoCaos,
             autorNomePublico: 'Escalador Caos',
+            fotoUrl: iniciaAutenticado
+                ? SeletorFotoPerfilFake.dataUriWebpPadrao
+                : null,
             userId: iniciaAutenticado ? 'usr_caos_$seed' : null,
             accessToken: iniciaAutenticado ? 'jwt_caos_$seed' : null,
             refreshToken: iniciaAutenticado ? 'refresh_caos_$seed' : null,
@@ -620,7 +749,22 @@ class AmbienteAppCaos {
         await repoInteracoes.sincronizarMeusAlertasContribuidos();
 
         final editor = EditorDeCroqui();
+        final raizDownloads = editor.downloadsPath(diretorioTemporario.path);
         final repo = DatasetRepository(editorDeCroqui: editor);
+        for (final resumo in estado.conjuntoDados.picosBaixados) {
+          final croqui = resumo.croqui;
+          if (croqui == null) continue;
+          for (final ext in croqui.arquivosExternos) {
+            final arqImg = File('$raizDownloads/${resumo.id}/${ext.caminho}');
+            if (!arqImg.existsSync()) {
+              arqImg.parent.createSync(recursive: true);
+              arqImg.writeAsBytesSync(
+                ServicoCompartilhamentoFake.pngMinimoValido,
+              );
+            }
+          }
+          repo.indexarMidiasDoCroqui(resumo.id, croqui);
+        }
         repo.activeDataset.value = estado.conjuntoDados;
 
         final syncService = SyncService(datasetRepository: repo);
@@ -638,22 +782,41 @@ class AmbienteAppCaos {
             : TargetPlatform.android;
 
         await tester.pumpWidget(
-          BetterFeedback(
-            child: MaterialApp(
-              themeMode: ThemeMode.dark,
-              theme: construirTemaClaro().copyWith(platform: plataformaAlvo),
-              darkTheme: construirTemaEscuro().copyWith(
-                platform: plataformaAlvo,
-              ),
-              home: TreeNavigationWrapper(
-                key: TreeNavigationWrapper.navKey,
-                datasetRepo: repo,
-                syncService: syncService,
-              ),
-            ),
+          ValueListenableBuilder<IdiomaApp>(
+            valueListenable: ControladorIdiomaApp.instancia.notificadorIdioma,
+            builder: (context, idiomaAtual, _) {
+              return BetterFeedback(
+                localizationsDelegates: [GlobalFeedbackLocalizationsDelegate()],
+                localeOverride: idiomaAtual.localeFeedbackCompativel,
+                child: MaterialApp(
+                  themeMode: ThemeMode.dark,
+                  theme: construirTemaClaro().copyWith(
+                    platform: plataformaAlvo,
+                  ),
+                  darkTheme: construirTemaEscuro().copyWith(
+                    platform: plataformaAlvo,
+                  ),
+                  builder: (context, child) => EscopoIdiomaApp(
+                    notificador:
+                        ControladorIdiomaApp.instancia.notificadorIdioma,
+                    child: child!,
+                  ),
+                  home: TreeNavigationWrapper(
+                    key: TreeNavigationWrapper.navKey,
+                    datasetRepo: repo,
+                    syncService: syncService,
+                  ),
+                ),
+              );
+            },
           ),
         );
         await tester.pump();
+        await _aplicarPontoDePartidaPorSeed(
+          tester: tester,
+          estado: estado,
+          seed: seed,
+        );
       },
       aoDispararEventoSync: () async {
         final sync = _syncAtual;
@@ -689,14 +852,135 @@ class AmbienteAppCaos {
     );
   }
 
+  static Future<void> _aplicarPontoDePartidaPorSeed({
+    required WidgetTester tester,
+    required EstadoDatasetCaos estado,
+    required int seed,
+  }) async {
+    final ctx = TreeNavigationWrapper.navKey.currentContext;
+    if (ctx == null || !ctx.mounted) return;
+
+    final modoInicial = seed.abs() % 7;
+    switch (modoInicial) {
+      case 1:
+        AppNav.toLogin(ctx);
+      case 2:
+        final alvo = _primeiroSetorComEscalada(estado);
+        if (alvo != null) {
+          AppNav.toPico(
+            ctx,
+            pico: alvo.pico,
+            croqui: alvo.croqui,
+            cragId: alvo.id,
+          );
+          await tester.pump();
+          final ctxPico = TreeNavigationWrapper.navKey.currentContext;
+          if (ctxPico != null && ctxPico.mounted) {
+            AppNav.toSetor(ctxPico, setor: alvo.setor, cragId: alvo.id);
+            await tester.pump();
+            final ctxSetor = TreeNavigationWrapper.navKey.currentContext;
+            if (ctxSetor != null && ctxSetor.mounted) {
+              AppNav.toVia(
+                ctxSetor,
+                escalada: alvo.setor.escaladas.first,
+                setor: alvo.setor,
+                cragId: alvo.id,
+              );
+            }
+          }
+        }
+      case 3:
+        final alvoMapa = _primeiroSetorComMapa(estado);
+        if (alvoMapa != null) {
+          AppNav.toPico(
+            ctx,
+            pico: alvoMapa.pico,
+            croqui: alvoMapa.croqui,
+            cragId: alvoMapa.id,
+          );
+          await tester.pump();
+          final ctxPico = TreeNavigationWrapper.navKey.currentContext;
+          if (ctxPico != null && ctxPico.mounted) {
+            final mapa = alvoMapa.setor.mapas.first;
+            AppNav.toMapas(
+              ctxPico,
+              cragId: alvoMapa.id,
+              mapas: <CarrosselItemData>[
+                CarrosselItemData(
+                  mapaCaminhoImagem: mapa.caminhoImagemMapa,
+                  setorContextNome: alvoMapa.setor.nome,
+                ),
+              ],
+            );
+          }
+        }
+      case 4:
+        AppNav.toCaderneta(ctx);
+      case 5:
+        TreeNavigationWrapper.switchTab(1);
+      default:
+        return;
+    }
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+  }
+
+  static ({String id, Pico pico, Croqui croqui, Setor setor})?
+  _primeiroSetorComEscalada(EstadoDatasetCaos estado) {
+    for (final r in estado.conjuntoDados.picosBaixados) {
+      final pico = r.pico;
+      final croqui = r.croqui;
+      if (pico == null || croqui == null) continue;
+      for (final sg in pico.setoresOuGrupos) {
+        if (sg.hasSetor() && sg.setor.conteudo.escaladas.isNotEmpty) {
+          return (
+            id: r.id,
+            pico: pico,
+            croqui: croqui,
+            setor: sg.setor.conteudo,
+          );
+        }
+      }
+    }
+    return null;
+  }
+
+  static ({String id, Pico pico, Croqui croqui, Setor setor})?
+  _primeiroSetorComMapa(EstadoDatasetCaos estado) {
+    for (final r in estado.conjuntoDados.picosBaixados) {
+      final pico = r.pico;
+      final croqui = r.croqui;
+      if (pico == null || croqui == null) continue;
+      for (final sg in pico.setoresOuGrupos) {
+        if (sg.hasSetor() && sg.setor.conteudo.mapas.isNotEmpty) {
+          return (
+            id: r.id,
+            pico: pico,
+            croqui: croqui,
+            setor: sg.setor.conteudo,
+          );
+        }
+      }
+    }
+    return null;
+  }
+
   /// Remove o diretório temporário criado e restaura singletons globais após a sessão.
   Future<void> limpar() async {
     FeedbackOrchestrator.debugIsConfiguredOverride = null;
+    UrlLauncherPlatform.instance = _urlLauncherOriginal;
+    ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
+    SeletorFotoPerfilNativo.redefinirParaTestes();
+    ServicoClimaAltimetria.redefinirParaTestes();
     ServicoAutenticacaoLocal.redefinirParaTestes();
     RepositorioInteracoesViaMemoria.redefinirParaTestes();
     RepositorioCadernetaLocal.instancia = null;
     if (diretorioTemporario.existsSync()) {
-      diretorioTemporario.deleteSync(recursive: true);
+      try {
+        diretorioTemporario.deleteSync(recursive: true);
+      } on FileSystemException {
+        // Ignora bloqueio transitório de handle do Windows durante limpeza de diretório temporário.
+      }
     }
   }
 }

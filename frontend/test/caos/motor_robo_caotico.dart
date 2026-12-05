@@ -8,7 +8,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:frontend/main.dart' show kSentryDsn;
 import 'package:frontend/navigation/funcoes_navegacao.dart';
+import 'package:frontend/pages/caderneta.dart';
+import 'package:frontend/pages/mapa_interativo.dart';
+import 'package:frontend/pages/via.dart';
+import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
+import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
+import 'package:frontend/services/comunidade/repositorio_interacoes_via.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
+import 'package:frontend/widgets/explorar/superficie_globo_explorar.dart';
 import 'package:frontend/widgets/navegacao/botao_voltar_com_retorno_inicio.dart';
 import 'package:frontend/widgets/via/bolha_alerta_seguranca_via.dart';
 import 'encolhedor_caminho_crash.dart';
@@ -61,6 +68,76 @@ class ResultadoSessaoRobo {
   });
 }
 
+/// Métricas acumuladas de visitação e mutações funcionais ao longo de uma campanha do Robô Caótico.
+class MetricasCoberturaCampanha {
+  /// Quantidade de autenticações Magic Code OTP concluídas com sucesso na campanha.
+  final int loginOtpConcluido;
+
+  /// Quantidade de sessões/passos que montaram `ViaPage` visível.
+  final int viaVisitada;
+
+  /// Quantidade de sessões/passos que montaram `MapaInterativoPage` visível.
+  final int mapaInterativoVisitado;
+
+  /// Quantidade de sessões/passos que montaram `CadernetaPage` visível.
+  final int cadernetaVisitada;
+
+  /// Quantidade de mutações efetivas disparadas em cadenas ou interações comunitárias.
+  final int interacoesMutadas;
+
+  /// Cria o snapshot imutável de métricas de cobertura da campanha.
+  const MetricasCoberturaCampanha({
+    this.loginOtpConcluido = 0,
+    this.viaVisitada = 0,
+    this.mapaInterativoVisitado = 0,
+    this.cadernetaVisitada = 0,
+    this.interacoesMutadas = 0,
+  });
+
+  /// Retorna os identificadores dos marcos obrigatórios que permaneceram zerados.
+  List<String> get marcosPendentes => <String>[
+    if (loginOtpConcluido <= 0) 'loginOtpConcluido',
+    if (viaVisitada <= 0) 'viaVisitada',
+    if (mapaInterativoVisitado <= 0) 'mapaInterativoVisitado',
+    if (cadernetaVisitada <= 0) 'cadernetaVisitada',
+    if (interacoesMutadas <= 0) 'interacoesMutadas',
+  ];
+
+  /// Indica se todos os cinco marcos obrigatórios de campanhas longas foram atingidos.
+  bool get cumpriuMetasCampanhaLonga => marcosPendentes.isEmpty;
+}
+
+class _AcumuladorCoberturaCaos {
+  int loginOtpConcluido = 0;
+  int viaVisitada = 0;
+  int mapaInterativoVisitado = 0;
+  int cadernetaVisitada = 0;
+  int interacoesMutadas = 0;
+
+  void inspecionarTelasVisiveis() {
+    if (find.byType(ViaPage, skipOffstage: true).evaluate().isNotEmpty) {
+      viaVisitada++;
+    }
+    if (find
+        .byType(MapaInterativoPage, skipOffstage: true)
+        .evaluate()
+        .isNotEmpty) {
+      mapaInterativoVisitado++;
+    }
+    if (find.byType(CadernetaPage, skipOffstage: true).evaluate().isNotEmpty) {
+      cadernetaVisitada++;
+    }
+  }
+
+  MetricasCoberturaCampanha consolidar() => MetricasCoberturaCampanha(
+    loginOtpConcluido: loginOtpConcluido,
+    viaVisitada: viaVisitada,
+    mapaInterativoVisitado: mapaInterativoVisitado,
+    cadernetaVisitada: cadernetaVisitada,
+    interacoesMutadas: interacoesMutadas,
+  );
+}
+
 /// Relatório consolidado ao término de uma campanha de testes caóticos por tempo.
 class RelatorioCampanhaRobo {
   /// Número total de sessões exploratórias completas ou interrompidas por falha.
@@ -75,21 +152,48 @@ class RelatorioCampanhaRobo {
   /// Contagem de ocorrências agrupada por `assinaturaFalha`.
   final Map<String, int> contagemPorAssinatura;
 
+  /// Contadores funcionais acumulados durante toda a campanha.
+  final MetricasCoberturaCampanha cobertura;
+
+  /// Indica se esta campanha exigiu o cumprimento das metas mínimas de cobertura (`>= 60s`).
+  final bool exigiuMetasCobertura;
+
   /// Constrói o relatório consolidado da campanha.
   const RelatorioCampanhaRobo({
     required this.totalSessoesExecutadas,
     required this.duracaoTotal,
     required this.falhasUnicas,
     required this.contagemPorAssinatura,
+    this.cobertura = const MetricasCoberturaCampanha(),
+    this.exigiuMetasCobertura = false,
   });
 
-  /// Formata um resumo legível com todas as falhas encontradas para exibição em console/CI.
+  /// Indica se a campanha encontrou algum crash ou deixou marcos obrigatórios sem cobertura.
+  bool get teveInconformidade =>
+      falhasUnicas.isNotEmpty ||
+      (exigiuMetasCobertura && !cobertura.cumpriuMetasCampanhaLonga);
+
+  /// Formata um resumo legível com todas as falhas e métricas de cobertura para console/CI.
   String formatarResumoConsolidado() {
     final buffer = StringBuffer()
       ..writeln('=== RELATÓRIO DA CAMPANHA DO ROBÔ CAÓTICO ===')
       ..writeln('Sessões executadas: $totalSessoesExecutadas')
       ..writeln('Duração exploratória: ${duracaoTotal.inMilliseconds}ms')
+      ..writeln(
+        'Cobertura: OTP=${cobertura.loginOtpConcluido} | '
+        'Via=${cobertura.viaVisitada} | '
+        'Mapa=${cobertura.mapaInterativoVisitado} | '
+        'Caderneta=${cobertura.cadernetaVisitada} | '
+        'Mutações=${cobertura.interacoesMutadas}',
+      )
       ..writeln('Falhas únicas encontradas: ${falhasUnicas.length}');
+
+    if (exigiuMetasCobertura && !cobertura.cumpriuMetasCampanhaLonga) {
+      buffer.writeln(
+        'Marcos pendentes (cobertura mínima não atingida): '
+        '${cobertura.marcosPendentes.join(", ")}',
+      );
+    }
 
     for (final receita in falhasUnicas) {
       final ocorrencias = contagemPorAssinatura[receita.assinaturaFalha] ?? 1;
@@ -161,6 +265,7 @@ class MotorRoboCaotico {
 
   /// Tipos de widgets interativos priorizados para ações de toque (`tap`).
   static final List<Type> _tiposInterativosTap = <Type>[
+    SnackBarAction,
     FilledButton,
     ElevatedButton,
     TextButton,
@@ -209,9 +314,37 @@ class MotorRoboCaotico {
     required TipoDatasetCaos dataset,
     int maxPassos = 25,
     bool encolherAoFalhar = true,
+  }) => _executarSessaoInterna(
+    seed: seed,
+    dataset: dataset,
+    maxPassos: maxPassos,
+    encolherAoFalhar: encolherAoFalhar,
+  );
+
+  static (bool, int, int) _capturarSnapshotMutavelSeguro() {
+    var autenticado = false;
+    var versaoInteracoes = 0;
+    var qtdCadenas = 0;
+    try {
+      autenticado = ServicoAutenticacaoLocal.instancia.estaAutenticado;
+      versaoInteracoes =
+          RepositorioInteracoesViaMemoria.instancia.alteracoesListenable.value;
+      qtdCadenas =
+          RepositorioCadernetaLocal.instancia.cadenasNotifier.value.length;
+    } catch (_) {}
+    return (autenticado, versaoInteracoes, qtdCadenas);
+  }
+
+  Future<ResultadoSessaoRobo> _executarSessaoInterna({
+    required int seed,
+    required TipoDatasetCaos dataset,
+    required int maxPassos,
+    required bool encolherAoFalhar,
+    _AcumuladorCoberturaCaos? acumuladorCobertura,
   }) async {
     final random = math.Random(seed);
     final historicoPassos = <PassoRobo>[];
+    final filaPassosPlanejados = <PassoRobo>[];
 
     final falhaMontagem = await _executarCapturandoErro(() async {
       await tester.pumpWidget(const SizedBox.shrink());
@@ -239,9 +372,15 @@ class MotorRoboCaotico {
       );
     }
 
+    acumuladorCobertura?.inspecionarTelasVisiveis();
+
     for (var indicePasso = 0; indicePasso < maxPassos; indicePasso++) {
-      final passo = _sortearProximoPasso(random);
+      final passo = _sortearProximoPasso(random, filaPassosPlanejados);
       historicoPassos.add(passo);
+
+      final antes = acumuladorCobertura != null
+          ? _capturarSnapshotMutavelSeguro()
+          : null;
 
       final falhaPasso = await _executarPasso(passo);
       if (falhaPasso != null) {
@@ -265,6 +404,19 @@ class MotorRoboCaotico {
           receitaGerada: receita,
         );
       }
+
+      if (acumuladorCobertura != null && antes != null) {
+        acumuladorCobertura.inspecionarTelasVisiveis();
+        final depois = _capturarSnapshotMutavelSeguro();
+        if (!antes.$1 &&
+            depois.$1 &&
+            passo.alvo?.valorKey == 'btn_confirmar_codigo_otp') {
+          acumuladorCobertura.loginOtpConcluido++;
+        }
+        if (depois.$2 != antes.$2 || depois.$3 != antes.$3) {
+          acumuladorCobertura.interacoesMutadas++;
+        }
+      }
     }
 
     return ResultadoSessaoRobo(
@@ -278,17 +430,21 @@ class MotorRoboCaotico {
   /// Executa uma campanha exploratória contínua até atingir [duracaoMaxima].
   ///
   /// Percorre todo o orçamento de tempo alternando seeds e datasets (`normal` e `toxico`),
-  /// deduplica falhas repetidas pela assinatura para evitar shrinking redundante e retorna
-  /// um [RelatorioCampanhaRobo] consolidado ao final.
+  /// deduplica falhas repetidas pela assinatura para evitar shrinking redundante, coleta
+  /// métricas de cobertura funcional e retorna um [RelatorioCampanhaRobo] consolidado ao final.
   Future<RelatorioCampanhaRobo> executarCampanhaPorTempo({
     required Duration duracaoMaxima,
     int maxPassosPorSessao = 25,
     int seedInicial = 0,
+    bool? exigirMetasCobertura,
   }) async {
     final seedBase = resolverSeedInicialCampanha(seedInicial);
     final cronometro = Stopwatch()..start();
     final falhasUnicas = <ReceitaCrashRobo>[];
     final contagemPorAssinatura = <String, int>{};
+    final acumuladorCobertura = _AcumuladorCoberturaCaos();
+    final validacaoCoberturaAtiva =
+        exigirMetasCobertura ?? (duracaoMaxima >= const Duration(seconds: 60));
     var sessoesExecutadas = 0;
 
     while (cronometro.elapsed < duracaoMaxima || sessoesExecutadas < 2) {
@@ -300,11 +456,12 @@ class MotorRoboCaotico {
           ? TipoDatasetCaos.normal
           : TipoDatasetCaos.toxico;
 
-      final resultado = await executarSessao(
+      final resultado = await _executarSessaoInterna(
         seed: seedAtual,
         dataset: datasetAtual,
         maxPassos: maxPassosPorSessao,
         encolherAoFalhar: false,
+        acumuladorCobertura: acumuladorCobertura,
       );
       sessoesExecutadas++;
 
@@ -344,6 +501,8 @@ class MotorRoboCaotico {
       contagemPorAssinatura: Map<String, int>.unmodifiable(
         contagemPorAssinatura,
       ),
+      cobertura: acumuladorCobertura.consolidar(),
+      exigiuMetasCobertura: validacaoCoberturaAtiva,
     );
   }
 
@@ -515,11 +674,74 @@ class MotorRoboCaotico {
     });
   }
 
+  static bool _existeChaveVisivel(String valorKey) => find
+      .byKey(ValueKey<String>(valorKey), skipOffstage: true)
+      .evaluate()
+      .isNotEmpty;
+
   /// Inspeciona os widgets visíveis e sorteia o próximo [PassoRobo] de forma determinística.
-  PassoRobo _sortearProximoPasso(math.Random random) {
-    final candidatos = <PassoRobo>[];
+  PassoRobo _sortearProximoPasso(
+    math.Random random, [
+    List<PassoRobo>? filaPassosPlanejados,
+  ]) {
+    if (filaPassosPlanejados != null && filaPassosPlanejados.isNotEmpty) {
+      return filaPassosPlanejados.removeAt(0);
+    }
+
     final usarPumpAndSettle = random.nextDouble() >= 0.45;
     final pumpMs = usarPumpAndSettle ? null : (50 + random.nextInt(301));
+
+    // Enfileira sequência coordenada de passos elementares para Magic Code OTP quando na LoginPage
+    if (filaPassosPlanejados != null) {
+      if (_existeChaveVisivel('campo_login_email') &&
+          _existeChaveVisivel('btn_enviar_codigo_otp') &&
+          random.nextDouble() < 0.45) {
+        final codigoSorteado = random.nextDouble() < 0.80 ? '123456' : '000000';
+        filaPassosPlanejados.addAll(<PassoRobo>[
+          const PassoRobo(
+            acao: TipoAcaoRobo.digitarTexto,
+            alvo: SeletorAlvoRobo.porKey('campo_login_email'),
+            textoDigitado: 'escalador@arestaclimb.com',
+          ),
+          const PassoRobo(
+            acao: TipoAcaoRobo.tap,
+            alvo: SeletorAlvoRobo.porKey('btn_enviar_codigo_otp'),
+          ),
+          PassoRobo(
+            acao: TipoAcaoRobo.digitarTexto,
+            alvo: const SeletorAlvoRobo.porKey('campo_login_codigo_otp'),
+            textoDigitado: codigoSorteado,
+          ),
+          PassoRobo(
+            acao: TipoAcaoRobo.tap,
+            alvo: const SeletorAlvoRobo.porKey('btn_confirmar_codigo_otp'),
+            pumpAndSettle: usarPumpAndSettle,
+            pumpMs: pumpMs,
+          ),
+        ]);
+        return filaPassosPlanejados.removeAt(0);
+      }
+      if (_existeChaveVisivel('campo_login_codigo_otp') &&
+          _existeChaveVisivel('btn_confirmar_codigo_otp') &&
+          random.nextDouble() < 0.55) {
+        filaPassosPlanejados.addAll(<PassoRobo>[
+          const PassoRobo(
+            acao: TipoAcaoRobo.digitarTexto,
+            alvo: SeletorAlvoRobo.porKey('campo_login_codigo_otp'),
+            textoDigitado: '123456',
+          ),
+          PassoRobo(
+            acao: TipoAcaoRobo.tap,
+            alvo: const SeletorAlvoRobo.porKey('btn_confirmar_codigo_otp'),
+            pumpAndSettle: usarPumpAndSettle,
+            pumpMs: pumpMs,
+          ),
+        ]);
+        return filaPassosPlanejados.removeAt(0);
+      }
+    }
+
+    final candidatos = <PassoRobo>[];
 
     // 1. Descobre widgets clicáveis visíveis
     final seletoresTap = _descobrirSeletoresInterativosTap();
@@ -550,7 +772,7 @@ class MotorRoboCaotico {
       );
     }
 
-    // 3. Descobre listas/scrollables visíveis
+    // 3. Descobre listas/scrollables visíveis e superfícies bidimensionais (Mapa / Globo)
     final seletoresScroll = _descobrirSeletoresPorTipo(Scrollable);
     for (final seletor in seletoresScroll) {
       final dy = (random.nextBool() ? -1.0 : 1.0) * (120 + random.nextInt(300));
@@ -559,6 +781,25 @@ class MotorRoboCaotico {
           acao: TipoAcaoRobo.scroll,
           alvo: seletor,
           deslocamentoDx: 0.0,
+          deslocamentoDy: dy,
+          pumpAndSettle: usarPumpAndSettle,
+          pumpMs: pumpMs,
+        ),
+      );
+    }
+
+    final superficies2d = <SeletorAlvoRobo>[
+      ..._descobrirSeletoresPorTipo(InteractiveViewer),
+      ..._descobrirSeletoresPorTipo(SuperficieGloboExplorar),
+    ];
+    for (final seletor2d in superficies2d) {
+      final dx = (random.nextBool() ? -1.0 : 1.0) * (80 + random.nextInt(180));
+      final dy = (random.nextBool() ? -1.0 : 1.0) * (80 + random.nextInt(180));
+      candidatos.add(
+        PassoRobo(
+          acao: TipoAcaoRobo.scroll,
+          alvo: seletor2d,
+          deslocamentoDx: dx,
           deslocamentoDy: dy,
           pumpAndSettle: usarPumpAndSettle,
           pumpMs: pumpMs,
@@ -611,8 +852,43 @@ class MotorRoboCaotico {
     for (final tipo in _tiposInterativosTap) {
       resultado.addAll(_descobrirSeletoresPorTipo(tipo));
     }
+    resultado.addAll(_descobrirPopupMenusVisiveis());
     resultado.addAll(_descobrirGestureDetectorsIdentificados());
     return resultado;
+  }
+
+  /// Descobre instâncias visíveis de [PopupMenuButton] independente do tipo genérico `<T>`.
+  List<SeletorAlvoRobo> _descobrirPopupMenusVisiveis() {
+    final finder = find.byElementPredicate(
+      (el) => el.widget is PopupMenuButton,
+      skipOffstage: true,
+    );
+    final elementos = finder.evaluate().toList();
+    final seletores = <SeletorAlvoRobo>[];
+    final contagemPorKey = <String, int>{};
+    final contagemPorTipo = <String, int>{};
+
+    for (final el in elementos) {
+      final key = el.widget.key;
+      if (key is ValueKey<String>) {
+        final ocorrencia = contagemPorKey[key.value] ?? 0;
+        contagemPorKey[key.value] = ocorrencia + 1;
+        seletores.add(
+          SeletorAlvoRobo.porKey(key.value, ocorrencia: ocorrencia),
+        );
+        continue;
+      }
+      final nomeTipo = el.widget.runtimeType.toString();
+      final indice = contagemPorTipo[nomeTipo] ?? 0;
+      contagemPorTipo[nomeTipo] = indice + 1;
+      seletores.add(
+        SeletorAlvoRobo.porTipoEIndice(
+          tipoWidget: nomeTipo,
+          ocorrencia: indice,
+        ),
+      );
+    }
+    return seletores;
   }
 
   /// Descobre [GestureDetector]s visíveis com `ValueKey<String>` própria e `onTap` ativo.
@@ -859,6 +1135,10 @@ class MotorRoboCaotico {
   }
 
   static String? _extrairPrimeiroTextoDescendente(Element raiz) {
+    final wRaiz = raiz.widget;
+    if (wRaiz is SnackBarAction && wRaiz.label.trim().isNotEmpty) {
+      return wRaiz.label.trim();
+    }
     String? encontrado;
     void visitar(Element el) {
       if (encontrado != null) return;

@@ -12,6 +12,8 @@ import '../../data/modelos/cadena.dart';
 import '../../data/modelos/interacao_via.dart';
 import '../../data/modelos/tipo_ascensao.dart';
 import '../../data/modelos/tipo_escalada.dart';
+import '../../idioma/tradutor_app.dart';
+import '../../navigation/arvore_navegacao.dart';
 import '../../navigation/funcoes_navegacao.dart';
 import '../../navigation/wrapper_navegacao_arvore.dart';
 import '../autenticacao/servico_autenticacao.dart';
@@ -206,9 +208,27 @@ class ExecutorJornadaSmoke {
     final setor = pico.setoresOuGrupos.first.setor.conteudo;
     final escalada = setor.escaladas.first;
 
-    // 3. Login Magic Code OTP (6 dígitos) + Logout pela UI real
-    AppLogger.instance.logInfo('[SmokeCI] 3. Validando Magic Code OTP na UI real...');
+    // 3. Atalho de Configurações/Idioma sem conta + Login Magic Code OTP (6 dígitos) + Logout pela UI real
+    AppLogger.instance.logInfo(
+      '[SmokeCI] 3. Validando atalho de configurações/idioma e Magic Code OTP na UI real...',
+    );
     await pilotoUi.tocarPorKey('btn_home_perfil');
+    await pilotoUi.tocarPorKey('btn_abrir_configuracoes_login');
+    await pilotoUi.aguardarElementoPorKey('cartao_preferencia_idioma');
+    await pilotoUi.tocarPorKey('chip_config_idioma_en');
+    _exigirInvariante(
+      ControladorIdiomaApp.instancia.idiomaAtual == IdiomaApp.ingles,
+      'Alternância para idioma inglês nas Configurações não atualizou ControladorIdiomaApp.',
+    );
+    await pilotoUi.tocarPorKey('chip_config_idioma_pt');
+    _exigirInvariante(
+      ControladorIdiomaApp.instancia.idiomaAtual == IdiomaApp.portugues,
+      'Retorno para idioma português nas Configurações falhou.',
+    );
+    _executarSeContextoMontado(AppNav.back);
+    await pilotoUi.aguardarElementoPorKey('campo_login_email');
+    etapas.add('atalho_configuracoes_e_idioma_login_ui');
+
     await pilotoUi.digitarPorKey(
       'campo_login_email',
       'smoke.otp@arestaclimb.com',
@@ -265,9 +285,9 @@ class ExecutorJornadaSmoke {
     }
     etapas.add('login_apple_ui_validado');
 
-    // 5. Login Google Nativo (Android id_token / iOS PKCE) + Edição de Perfil
+    // 5. Login Google Nativo (Android id_token / iOS PKCE) + Upload de Foto + Edição de Perfil
     AppLogger.instance.logInfo(
-      '[SmokeCI] 5. Executando login Google nativo e edição de perfil na UI...',
+      '[SmokeCI] 5. Executando login Google nativo, upload de foto e edição de perfil na UI...',
     );
     await pilotoUi.tocarPorKey('btn_login_google');
     await pilotoUi.aguardarElementoPorKey('btn_editar_perfil_hub');
@@ -278,6 +298,23 @@ class ExecutorJornadaSmoke {
     etapas.add('login_google_nativo_ui_concluido');
 
     await pilotoUi.tocarPorKey('btn_editar_perfil_hub');
+    await pilotoUi.tocarPorKey('btn_alterar_foto_dialogo');
+    final limiteFoto = DateTime.now().add(const Duration(seconds: 5));
+    while (DateTime.now().isBefore(limiteFoto) &&
+        !(servicoAutenticacao.obterPerfil().fotoUrl ?? '').contains(
+          '/storage/v1/object/public/avatars/',
+        )) {
+      await pilotoUi.avancarQuadro();
+      await Future<void>.delayed(const Duration(milliseconds: 16));
+    }
+    _exigirInvariante(
+      (servicoAutenticacao.obterPerfil().fotoUrl ?? '').contains(
+        '/storage/v1/object/public/avatars/',
+      ),
+      'Upload de foto de perfil via DialogoEditarPerfil não gerou URL pública no Storage.',
+    );
+    etapas.add('foto_perfil_upload_storage_ui');
+
     await pilotoUi.digitarPorKey(
       'campo_editar_perfil_nome',
       'Escalador Smoke Validado',
@@ -294,9 +331,9 @@ class ExecutorJornadaSmoke {
     await pilotoUi.aguardarElementoPorKey('btn_home_perfil');
     etapas.add('perfil_editado_modal_ui_sincronizado');
 
-    // 6. Navegação declarativa até ViaPage + Registro de Cadena, Voto e Beta no Modal real
+    // 6. Navegação declarativa até ViaPage + Registro de Cadena, Voto e Beta + Voto Direto em Pílula
     AppLogger.instance.logInfo(
-      '[SmokeCI] 6. Navegando (Pico -> Setor -> Via) e abrindo ModalRegistroCadena...',
+      '[SmokeCI] 6. Navegando (Pico -> Setor -> Via), abrindo ModalRegistroCadena e votando em pílula...',
     );
     _executarSeContextoMontado(
       (ctx) => AppNav.toPico(ctx, pico: pico, croqui: croqui, cragId: croqui.id),
@@ -354,8 +391,33 @@ class ExecutorJornadaSmoke {
     );
     etapas.add('cadena_voto_e_beta_modal_ui_registrados');
 
-    // 7. Expansão e Edição do Comentário Público na ViaPage
-    AppLogger.instance.logInfo('[SmokeCI] 7. Editando comentário público na ViaPage...');
+    await pilotoUi.tocarPorKey('pilula_voto_grau_-1');
+    final limiteVotoDireto = DateTime.now().add(const Duration(seconds: 3));
+    while (DateTime.now().isBefore(limiteVotoDireto) &&
+        (repositorioInteracoes
+                    .obterDadosEscalada(escalada.uid)
+                    .consensoGrau
+                    .distribuicaoDeltas[-1] ??
+                0) <
+            1) {
+      await pilotoUi.avancarQuadro();
+      await Future<void>.delayed(const Duration(milliseconds: 16));
+    }
+    _exigirInvariante(
+      (repositorioInteracoes
+                  .obterDadosEscalada(escalada.uid)
+                  .consensoGrau
+                  .distribuicaoDeltas[-1] ??
+              0) ==
+          1,
+      'Voto direto de 1 toque na pílula de grau da ViaPage não substituiu o voto do autor.',
+    );
+    etapas.add('voto_direto_pilula_grau_via_ui');
+
+    // 7. Expansão, Edição e Exclusão do Comentário Público na ViaPage
+    AppLogger.instance.logInfo(
+      '[SmokeCI] 7. Editando e excluindo comentário público na ViaPage...',
+    );
     final comentarioUid = dadosAposCadena.comentarios.first.uid;
     await pilotoUi.tocarPorKey('cabecalho_betas_comunidade_via');
     await pilotoUi.tocarPorKey('btn_editar_comentario_$comentarioUid');
@@ -376,10 +438,48 @@ class ExecutorJornadaSmoke {
     );
     etapas.add('comentario_editado_modal_ui');
 
-    // 8. Alerta Waze com retenção Offline (503) + Drenagem + Confirmação (+1)
-    AppLogger.instance.logInfo(
-      '[SmokeCI] 8. Testando alerta Waze com fila offline 503 e confirmação +1...',
+    final comentarioEditadoUid = dadosAposEdicao.comentarios.first.uid;
+    await pilotoUi.tocarPorKey('btn_excluir_comentario_$comentarioEditadoUid');
+    await pilotoUi.tocarPorKey('btn_confirmar_exclusao_interacao_via');
+    await pilotoUi.aguardarAusenciaPorKey(
+      'btn_confirmar_exclusao_interacao_via',
     );
+    _exigirInvariante(
+      repositorioInteracoes.obterDadosEscalada(escalada.uid).comentarios.isEmpty,
+      'Exclusão do comentário público pelo autor não removeu a nota da ViaPage.',
+    );
+    etapas.add('comentario_excluido_pelo_autor_ui');
+
+    // 8. Alerta Waze: MapaInterativoPage (+1 em FAUNA) + retenção Offline (503) + Drenagem + Edição + Desfazer
+    AppLogger.instance.logInfo(
+      '[SmokeCI] 8. Testando bolha no MapaInterativoPage (+1) e alerta Waze (outbox 503, edição e Desfazer)...',
+    );
+    _executarSeContextoMontado(
+      (ctx) => AppNav.toMapas(
+        ctx,
+        cragId: croqui.id,
+        mapas: <CarrosselItemData>[
+          CarrosselItemData(
+            mapaCaminhoImagem: setor.mapas.first.caminhoImagemMapa,
+            setorContextNome: setor.nome,
+            escaladaContextNome: escalada.viaEsportiva.nome,
+          ),
+        ],
+      ),
+    );
+    await _aguardarFrameUi();
+    await pilotoUi.aguardarElementoPorKey('bolha_mapa_${escalada.uid}_FAUNA');
+    await pilotoUi.bombarDurante(const Duration(milliseconds: 200));
+    await pilotoUi.tocarPorKey('bolha_mapa_${escalada.uid}_FAUNA');
+    await pilotoUi.tocarPorKey('btn_confirmar_alerta_ativo');
+    await pilotoUi.aguardarAusenciaPorKey('btn_confirmar_alerta_ativo');
+    etapas.add('bolha_alerta_mapa_interativo_confirmada_ui');
+
+    _executarSeContextoMontado(AppNav.back);
+    await _aguardarFrameUi();
+    await pilotoUi.aguardarElementoPorKey('btn_reportar_alerta_via');
+    await pilotoUi.bombarDurante(const Duration(milliseconds: 450));
+
     final respFalha = await ClienteHttpAresta.instancia.post(
       configuracao.uriBase.replace(path: '/__smoke__/falhar-proxima-escrita-fila'),
       headers: const <String, String>{'Content-Type': 'application/json'},
@@ -404,10 +504,29 @@ class ExecutorJornadaSmoke {
     await repositorioInteracoes.sincronizarEscalada(escalada.uid);
     await pilotoUi.bombarDurante(const Duration(milliseconds: 120));
 
-    // Confirma (+1) o alerta FAUNA semeado pelo terceiro
-    await pilotoUi.tocarPorKey('bolha_alerta_FAUNA');
-    await pilotoUi.tocarPorKey('btn_confirmar_alerta_ativo');
-    await pilotoUi.aguardarAusenciaPorKey('btn_confirmar_alerta_ativo');
+    // Edita o próprio alerta recém-criado para ROCHA_AGARRA_INSTAVEL
+    await pilotoUi.tocarPorKey('bolha_alerta_PROTECAO_PRECARIA');
+    await pilotoUi.tocarPorKey('btn_editar_alerta_modal');
+    await pilotoUi.tocarPorKey('opcao_alerta_ROCHA_AGARRA_INSTAVEL');
+    await pilotoUi.digitarPorKey(
+      'campo_detalhe_alerta_via',
+      'Laca oca no crux',
+    );
+    await pilotoUi.tocarPorKey('btn_enviar_alerta_via');
+    await pilotoUi.aguardarAusenciaPorKey('btn_enviar_alerta_via');
+    await pilotoUi.aguardarElementoPorKey('bolha_alerta_ROCHA_AGARRA_INSTAVEL');
+    etapas.add('alerta_editado_pelo_autor_ui');
+
+    // Resolve otimistamente e aciona "Desfazer" na SnackBar antes do fim da janela
+    await pilotoUi.tocarPorKey('bolha_alerta_ROCHA_AGARRA_INSTAVEL');
+    await pilotoUi.tocarPorKey(
+      'btn_confirmar_alerta_resolvido',
+      esperaPosToque: const Duration(milliseconds: 180),
+    );
+    await pilotoUi.tocarAcaoSnackBarVisivel();
+    await pilotoUi.aguardarElementoPorKey('bolha_alerta_ROCHA_AGARRA_INSTAVEL');
+    etapas.add('alerta_resolucao_desfeita_snackbar_ui');
+
     final alertasFinais = repositorioInteracoes
         .obterDadosEscalada(escalada.uid)
         .alertasAtivos;
@@ -417,15 +536,15 @@ class ExecutorJornadaSmoke {
     _exigirInvariante(
       alertaFauna.confirmacoesAtivas == 2 &&
           alertasFinais.any(
-            (a) => a.categoria == CategoriaAlertaSeguranca.protecaoPrecaria,
+            (a) => a.categoria == CategoriaAlertaSeguranca.rochaAgarraInstavel,
           ),
-      'Ciclo de confirmação +1 ou drenagem da outbox de alertas falhou.',
+      'Ciclo de confirmação +1 no MapaInterativoPage ou preservação do alerta após Desfazer falhou.',
     );
     etapas.add('alerta_waze_outbox_e_confirmacao_ui');
 
-    // 9. CadernetaPage (Meus Alertas + Cadenas) + Refresh Token + Exclusão Definitiva de Conta
+    // 9. CadernetaPage (Meus Alertas + Exclusão pelo Autor + Cadenas) + Refresh Token + Exclusão de Conta
     AppLogger.instance.logInfo(
-      '[SmokeCI] 9. Validando CadernetaPage, refresh_token e exclusão de conta...',
+      '[SmokeCI] 9. Validando CadernetaPage, exclusão de alerta próprio, refresh_token e exclusão de conta...',
     );
     _executarSeContextoMontado(AppNav.home);
     await pilotoUi.aguardarElementoPorKey('btn_home_perfil');
@@ -433,6 +552,27 @@ class ExecutorJornadaSmoke {
     await pilotoUi.tocarPorKey('btn_home_perfil');
     await pilotoUi.tocarPorKey('item_menu_minha_caderneta');
     await pilotoUi.aguardarElementoPorKey('item_meu_alerta_altFaunaSmk001');
+
+    final alertaProprioUid = alertasFinais
+        .firstWhere(
+          (a) => a.categoria == CategoriaAlertaSeguranca.rochaAgarraInstavel,
+        )
+        .uid;
+    await pilotoUi.aguardarElementoPorKey('item_meu_alerta_$alertaProprioUid');
+    await pilotoUi.tocarPorKey('btn_excluir_meu_alerta_$alertaProprioUid');
+    await pilotoUi.tocarPorKey('btn_confirmar_exclusao_interacao_via');
+    await pilotoUi.aguardarAusenciaPorKey(
+      'btn_confirmar_exclusao_interacao_via',
+    );
+    await pilotoUi.aguardarAusenciaPorKey('item_meu_alerta_$alertaProprioUid');
+    _exigirInvariante(
+      !repositorioInteracoes
+          .obterDadosEscalada(escalada.uid)
+          .alertasAtivos
+          .any((a) => a.uid == alertaProprioUid),
+      'Exclusão do próprio alerta na CadernetaPage não removeu o alerta ativo.',
+    );
+    etapas.add('meu_alerta_excluido_caderneta_ui');
 
     final perfilRenovado = await servicoAutenticacao
         .garantirSessaoEPerfilSincronizados(forcarRenovacaoToken: true);

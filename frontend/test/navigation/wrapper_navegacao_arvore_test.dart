@@ -27,6 +27,7 @@ import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/widgets/bottom_sheets/modal_croqui_sem_conexao.dart';
+import 'package:frontend/widgets/explorar/gaveta_deslizante_explorar.dart';
 import '../mocks/mock_telemetria.dart';
 import '../mocks/mock_geolocator_platform.dart';
 
@@ -289,10 +290,15 @@ void main() {
         // Deve ter mudado para a aba Explorar (BrowseNode)
         expect(controller.currentNode, isA<BrowseNode>());
 
-        // O 7º pico (PICO INTEGRADO 6) está visível na tela após o auto-scroll e a rolagem vertical foi avançada
+        // O 7º pico (PICO INTEGRADO 6) está visível na tela após o auto-scroll e a rolagem vertical da gaveta avançou
         expect(find.text('PICO INTEGRADO 6'), findsOneWidget);
-        final scrollableState = tester.state<ScrollableState>(find.byType(Scrollable).last);
-        expect(scrollableState.position.pixels, greaterThan(1000.0));
+        final scrollableGaveta = tester.state<ScrollableState>(
+          find.descendant(
+            of: find.byType(GavetaDeslizanteExplorar),
+            matching: find.byType(Scrollable),
+          ),
+        );
+        expect(scrollableGaveta.position.pixels, greaterThan(500.0));
       },
     );
 

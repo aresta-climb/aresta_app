@@ -14,11 +14,11 @@ O motor de testes exploratórios SHALL executar sequências de interações sobr
 
 #### Scenario: Descoberta e sorteio de ações interativas e assíncronas
 - **WHEN** o robô caótico executa um passo da caminhada exploratória
-- **THEN** o motor DEVE inspecionar os widgets visíveis e atingíveis (`hitTestable`) na tela atual — incluindo botões padrão, bolhas de alerta (`BolhaEmojiAlertaVia`) e controles `GestureDetector` com `ValueKey<String>` e `onTap` ativo — e sortear entre ações de toque, rolagem, digitação de texto fuzz, acionamento de retorno (`AppNav.back` ou rota do sistema) e eventos externos simulados.
+- **THEN** o motor DEVE inspecionar os widgets visíveis e atingíveis (`hitTestable`) na tela atual — incluindo botões padrão, ações de barra de aviso (`SnackBarAction` como *"Desfazer"*), menus (`PopupMenuButton`), bolhas de alerta (`BolhaEmojiAlertaVia`) e controles `GestureDetector` com `ValueKey<String>` e `onTap` ativo — e sortear entre toque, rolagem vertical, arrastos bidimensionais (`dx, dy`) em mapas/globo, digitação de texto fuzz, retorno (`AppNav.back` ou sistema) e eventos externos simulados.
 
 #### Scenario: Entradas de fuzzing para travessia de Magic Code OTP
-- **WHEN** o robô caótico sorteia digitação de texto em campos da tela de autenticação sem senha
-- **THEN** o conjunto de entradas fuzz DEVE incluir um endereço de e-mail válido, o código OTP numérico válido de 6 dígitos aceito pelo fake e um código inválido de 6 dígitos para exercitar tanto o avanço completo até a sessão autenticada quanto a exibição amigável de erro sem acionar `AppLogger.logError`.
+- **WHEN** o robô caótico encontra o formulário de autenticação sem senha visível e sorteia exercitar o fluxo de Magic Code OTP
+- **THEN** o motor DEVE emitir passos elementares individuais (`PassoRobo` de digitação e toque) usando tanto credenciais válidas (e-mail válido + código OTP numérico de 6 dígitos aceito pelo fake) quanto códigos inválidos de 6 dígitos, preservando compatibilidade integral com o encolhedor `ddmin` e alcançando efetivamente a sessão autenticada sem acionar `AppLogger.logError`.
 
 ### Requirement: Caos Temporal durante Transições e Animações
 O motor de testes exploratórios SHALL alternar determinísticamente, com base na `seed`, entre aguardar a estabilização completa de quadros (`pumpAndSettle`) e avançar o relógio por durações parciais (`pump` de 50ms a 350ms), permitindo que ações subsequentes ocorram durante transições de rota, aberturas de modais e desmontagens de `State` (`dispose`).
@@ -28,15 +28,15 @@ O motor de testes exploratórios SHALL alternar determinísticamente, com base n
 - **THEN** o passo seguinte DEVE ser executado após a duração parcial sorteada sem aguardar `pumpAndSettle`, expondo eventuais acessos inválidos a `State.context` ou widgets desativados.
 
 ### Requirement: Alimentação por Dataset Normal e Dataset Tóxico de Estresse
-A infraestrutura de caos SHALL disponibilizar dois perfis determinísticos de dados iniciais (`normal` e `toxico`) com identificadores NanoID Base62 de 14 caracteres válidos para croquis, setores e escaladas, injetando efetivamente na montagem do cenário tanto `cadenasIniciais` na caderneta local quanto `interacoesIniciais` (alertas de segurança, votos de grau e comentários públicos).
+A infraestrutura de caos SHALL disponibilizar dois perfis determinísticos de dados iniciais (`normal` e `toxico`) com identificadores NanoID Base62 de 14 caracteres válidos, mapas topográficos com pontos de interesse e referências vinculadas às vias, avatares de perfil e injeção inicial de `cadenasIniciais` e `interacoesIniciais`.
 
 #### Scenario: Execução exploratória sob Dataset Tóxico
 - **WHEN** o robô é inicializado com o perfil `TipoDatasetCaos.toxico`
-- **THEN** o estado inicial DEVE incluir picos sem setores, setores sem escaladas ou sem imagens, textos longos (300+ caracteres) com emojis e sintaxe Markdown limite, graus de escalada exóticos ou vazios, picos com alto volume de vias e registros de cadenas órfãs na Caderneta.
+- **THEN** o estado inicial DEVE incluir picos sem setores, setores sem escaladas ou sem imagens, textos longos (300+ caracteres) com emojis e sintaxe Markdown limite, graus de escalada exóticos ou vazios, mapas topográficos com polígonos/traçados vetoriais e alertas ativos, picos com alto volume de vias e registros de cadenas órfãs na Caderneta.
 
 #### Scenario: Injeção real de cadenas e interações comunitárias iniciais na montagem do cenário
 - **WHEN** o ambiente do robô monta o cenário inicial de qualquer perfil (`normal` ou `toxico`)
-- **THEN** as cadenas de `cadenasIniciais` DEVEM estar persistidas no repositório da caderneta e os alertas de segurança, votos de grau e comentários de `interacoesIniciais` (próprios e de terceiros) DEVEM estar sincronizados no repositório de interações desde o primeiro quadro.
+- **THEN** as imagens sintéticas dos croquis topográficos DEVEM existir no diretório temporário isolado permitindo abrir o mapa interativo com bolhas flutuantes de alerta, as cadenas de `cadenasIniciais` DEVEM estar persistidas na caderneta e os alertas de segurança, votos de grau e comentários com avatar de `interacoesIniciais` DEVEM estar sincronizados no repositório de interações desde o primeiro quadro.
 
 ### Requirement: Detecção de Falhas e Encolhimento por Busca Binária (Shrinking)
 Ao detectar uma exceção não tratada, erro do framework (`FlutterError`) ou violação de invariante de árvore durante uma sessão exploratória, o sistema SHALL executar um algoritmo de encolhimento por busca binária (*Delta Debugging* / `ddmin`) que remove iterativamente subconjuntos de passos até encontrar a menor subsequência capaz de reproduzir a mesma falha.
@@ -60,11 +60,15 @@ O motor do robô caótico SHALL operar exclusivamente sobre o contrato `WidgetTe
 - **THEN** o motor DEVE executar o ciclo de exploração utilizando a instância de `WidgetTester` fornecida sem exigir duplicação da lógica de descoberta de widgets ou de avaliação de invariantes.
 
 ### Requirement: Campanha Exploratória por Orçamento de Tempo com Deduplicação e Gate de Release
-O executor de campanha caótica SHALL suportar execução contínua por um orçamento de tempo configurável (`DURACAO_CAMPANHA_CAOS_SEGUNDOS`, padrão de 300 segundos / 5 minutos no pipeline de release) sem interromper na primeira falha, sorteando por padrão uma semente inicial via `Random.secure()` (`/dev/urandom` / CSPRNG do sistema operacional) quando `SEED_INICIAL_CAOS` não for fixada. Durante a janela de tempo, o sistema SHALL deduplicar falhas por assinatura (`tipoExcecao + framePrincipal`), executar o shrinking e o envio ao Sentry apenas para falhas inéditas, e ao término do período reportar todas as falhas encontradas e interromper o workflow de release (`release_new_app_version.yml`) antes da criação de commits ou tags.
+O executor de campanha caótica SHALL suportar execução contínua por orçamento de tempo (`DURACAO_CAMPANHA_CAOS_SEGUNDOS`, 300s no release) com semente `Random.secure()` por padrão, deduplicando falhas por assinatura, encolhendo/reportando ao Sentry apenas falhas inéditas, rastreando marcos funcionais e interrompendo o release em caso de falhas ou metas de cobertura não cumpridas.
 
 #### Scenario: Campanha de 5 minutos encontra múltiplas falhas durante o job de release
 - **WHEN** a campanha do robô caótico roda no job `prepare_release` por 5 minutos e encontra falhas em múltiplas sementes
 - **THEN** o executor DEVE continuar explorando até completar o orçamento de tempo, encolher e salvar a receita JSON de cada falha única, reportar cada falha inédita ao Sentry e, ao final, emitir o resumo consolidado de todas as falhas e falhar o job impedindo a criação da tag de release e o deploy nas lojas.
+
+#### Scenario: Verificação de metas mínimas de cobertura funcional em campanhas longas
+- **WHEN** uma campanha exploratória é executada com orçamento igual ou superior a 60 segundos sem encontrar crashes
+- **THEN** o relatório consolidado DEVE comprovar que os marcos críticos (`loginOtpConcluido`, `viaVisitada`, `mapaInterativoVisitado`, `cadernetaVisitada` e `interacoesMutadas`) foram exercitados ao menos uma vez, falhando explicitamente caso qualquer módulo crítico tenha permanecido inalcançado.
 
 ### Requirement: Documentação de Diagnóstico Sentry via MCP em Todos os Repositórios
 Os repositórios conectados ao Sentry (`aresta_app`, `aresta_db`, `aresta_backend` e `arestaclimb.com`) SHALL incluir a skill `diagnosticar-issue-sentry` documentando como agentes de IA devem extrair o identificador da issue do Sentry a partir de uma Issue do GitHub, inspecionar o evento via servidor MCP do Sentry (incluindo instruções de configuração caso não esteja ativo) e, no `aresta_app`, converter o contexto `receita_robo_caotico` em teste de regressão permanente.
@@ -74,12 +78,19 @@ Os repositórios conectados ao Sentry (`aresta_app`, `aresta_db`, `aresta_backen
 - **THEN** a skill `diagnosticar-issue-sentry` DEVE guiar o agente a consultar a issue e o evento correspondente no Sentry via MCP, ler os breadcrumbs normais e contextos anexados e, se houver `receita_robo_caotico`, salvar o JSON em `frontend/test/caos/caminhos_regressao/` para reproduzir e validar a correção.
 
 ### Requirement: Isolamento de Estado e Alternância Multiplataforma por Semente
-O ambiente do robô caótico SHALL reiniciar integralmente a sessão autenticada, a caderneta local, a fila de interações comunitárias e as preferências em memória a cada sessão, alternando deterministicamente a plataforma alvo (`TargetPlatform.android` ou `TargetPlatform.iOS`) e o estado inicial de autenticação conforme a `seed`.
+O ambiente do robô caótico SHALL reiniciar a sessão autenticada, caderneta, fila comunitária, seletor de foto, clima, idioma e preferências a cada sessão, alternando deterministicamente plataforma (`Android`/`iOS`), idioma inicial (entre os 5 suportados) e autenticação conforme a `seed`, sem tráfego HTTP externo.
 
 #### Scenario: Alternância determinística entre Android e iOS por semente
 - **WHEN** o robô caótico monta o cenário para sementes distintas
-- **THEN** o ambiente DEVE alternar a plataforma do tema entre Android e iOS conforme a `seed`, tornando o botão de login com a Apple visível nas sessões iOS e oculto nas sessões Android sem vazar estado da sessão anterior.
+- **THEN** o ambiente DEVE envolver a árvore no escopo reativo de idioma sorteando entre `pt`, `es`, `en`, `de` e `nl` e alternar a plataforma do tema entre Android e iOS conforme a `seed`, tornando o botão de login com a Apple visível nas sessões iOS e oculto nas sessões Android sem vazar estado da sessão anterior.
 
 #### Scenario: Simulação de cancelamento OAuth e falhas de rede na fila comunitária
-- **WHEN** a sessão sorteia cancelamento voluntário do seletor OAuth ou aciona `alternarConectividade` para modo offline
-- **THEN** o fake de autenticação DEVE simular cancelamento silencioso uma única vez sem impedir tentativas subsequentes e a fila comunitária DEVE reter mutações offline sem gerar falsos positivos de crash até o restabelecimento da conexão.
+- **WHEN** a sessão aciona troca de foto de perfil, consulta clima/altimetria, sorteia cancelamento voluntário OAuth ou alterna conectividade para offline
+- **THEN** os fakes determinísticos de fronteira DEVEM responder localmente em memória (incluindo retorno de avatar `256x256` WebP ou cancelamento por `seed`), o fake de autenticação DEVE simular cancelamento silencioso uma única vez e a fila comunitária DEVE reter mutações offline sem tráfego externo e sem gerar falsos positivos de crash.
+
+### Requirement: Variação Determinística de Ponto de Partida Profundo por Semente
+O ambiente do robô caótico SHALL variar deterministicamente a tela inicial de cada sessão com base na `seed`, distribuindo as sessões entre a tela inicial (`HomePage`), tela de autenticação (`LoginPage`), página de detalhes da escalada (`ViaPage`), mapa topográfico interativo (`MapaInterativoPage`), caderneta esportiva (`CadernetaPage`) e aba de exploração geográfica (`Explorar`).
+
+#### Scenario: Sessões iniciadas diretamente em telas profundas de escalada, mapa, login e caderneta
+- **WHEN** um conjunto consecutivo de sementes é executado pelo ambiente do robô caótico
+- **THEN** as sessões DEVEM posicionar deterministicamente a árvore de navegação inicial nas respectivas telas profundas antes do primeiro passo sorteado, mantendo replay 100% reproduzível pela mesma `seed` durante o shrinking `ddmin`.

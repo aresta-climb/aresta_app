@@ -4,11 +4,13 @@
 import 'dart:async';
 import 'package:feedback/feedback.dart';
 import 'package:flutter/material.dart';
+import '../../idioma/tradutor_app.dart';
 import '../../navigation/wrapper_navegacao_arvore.dart';
 import '../../theme/temas.dart';
 import '../autenticacao/servico_autenticacao.dart';
 import '../caderneta/cliente_cadenas_supabase.dart';
 import '../caderneta/repositorio_caderneta.dart';
+import '../clima/servico_clima_altimetria.dart';
 import '../comunidade/cliente_fila_interacoes_supabase.dart';
 import '../comunidade/repositorio_interacoes_via.dart';
 import '../editor_croqui.dart';
@@ -32,9 +34,22 @@ Future<void> iniciarSmokeCi() async {
   final configuracao = await ConfiguracaoSmokeCi.exigirDoCanalNativo();
 
   final editor = EditorDeCroqui();
-  await editor.loadFromDisk();
+  await Future.wait(<Future<void>>[
+    editor.loadFromDisk(),
+    ControladorIdiomaApp.instancia.carregarDoDisco(),
+  ]);
   final datasetRepo = DatasetRepository(editorDeCroqui: editor);
   final syncService = SyncService(datasetRepository: datasetRepo);
+
+  final servicoClima = ServicoClimaAltimetria(
+    fonteRemota: ClienteClimaAltimetriaSupabase(
+      urlBaseSupabase: configuracao.uriBase.toString(),
+      chaveAnonima: 'smoke-anon-key-ci',
+    ),
+  );
+  // ignore: invalid_use_of_visible_for_testing_member
+  ServicoClimaAltimetria.instancia = servicoClima;
+
   final repoCaderneta = RepositorioCadernetaLocal(
     clienteCadenas: ClienteCadenasSupabase(
       resolvedorBaseUrl: () => configuracao.uriBase.toString(),
@@ -63,19 +78,29 @@ Future<void> iniciarSmokeCi() async {
   RepositorioInteracoesViaMemoria.instancia = repoInteracoes;
 
   runApp(
-    BetterFeedback(
-      child: MaterialApp(
-        title: 'Aresta Climb Smoke CI',
-        debugShowCheckedModeBanner: false,
-        themeMode: ThemeMode.dark,
-        theme: construirTemaClaro(),
-        darkTheme: construirTemaEscuro(),
-        home: TreeNavigationWrapper(
-          key: TreeNavigationWrapper.navKey,
-          datasetRepo: datasetRepo,
-          syncService: syncService,
-        ),
-      ),
+    ValueListenableBuilder<IdiomaApp>(
+      valueListenable: ControladorIdiomaApp.instancia.notificadorIdioma,
+      builder: (context, idiomaAtual, _) {
+        return BetterFeedback(
+          localeOverride: idiomaAtual.localeFeedbackCompativel,
+          child: MaterialApp(
+            title: 'Aresta Climb Smoke CI',
+            debugShowCheckedModeBanner: false,
+            themeMode: ThemeMode.dark,
+            theme: construirTemaClaro(),
+            darkTheme: construirTemaEscuro(),
+            builder: (context, child) => EscopoIdiomaApp(
+              notificador: ControladorIdiomaApp.instancia.notificadorIdioma,
+              child: child!,
+            ),
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: datasetRepo,
+              syncService: syncService,
+            ),
+          ),
+        );
+      },
     ),
   );
 

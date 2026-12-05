@@ -113,5 +113,67 @@ void main() {
         });
       },
     );
+
+    testWidgets(
+      'tocarAcaoSnackBarVisivel localiza SnackBarAction ativa e aciona seu callback sem descartar a SnackBar prematuramente',
+      (WidgetTester tester) async {
+        var desfazerAcionado = false;
+        final piloto = PilotoArvoreUiSmoke();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  key: const Key('btn_exibir_snackbar_piloto'),
+                  onPressed: () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        behavior: SnackBarBehavior.floating,
+                        content: const Text('Alerta resolvido.'),
+                        action: SnackBarAction(
+                          label: 'Desfazer',
+                          onPressed: () {
+                            desfazerAcionado = true;
+                          },
+                        ),
+                      ),
+                    );
+                  },
+                  child: const Text('Exibir SnackBar'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        await tester.runAsync(() async {
+          await piloto.tocarPorKey('btn_exibir_snackbar_piloto');
+          await piloto.tocarAcaoSnackBarVisivel();
+          expect(desfazerAcionado, isTrue);
+        });
+      },
+    );
+
+    testWidgets(
+      'tocarAcaoSnackBarVisivel lança StateError quando nenhuma SnackBarAction aparece dentro do timeout',
+      (WidgetTester tester) async {
+        final piloto = PilotoArvoreUiSmoke();
+        await tester.pumpWidget(
+          const MaterialApp(home: Scaffold(body: Text('Sem snackbar'))),
+        );
+        await tester.pump();
+
+        await tester.runAsync(() async {
+          await expectLater(
+            () => piloto.tocarAcaoSnackBarVisivel(
+              timeout: const Duration(milliseconds: 90),
+            ),
+            throwsStateError,
+          );
+        });
+      },
+    );
   });
 }

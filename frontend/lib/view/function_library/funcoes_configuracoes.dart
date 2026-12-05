@@ -582,16 +582,18 @@ Widget buildEditorCard({
                                       color: Color(0xFFC04F34),
                                     ),
                                     const SizedBox(width: 4),
-                                    Text(
-                                      context.tr(
-                                        ChaveTexto.configComoFazerSaibaMais,
-                                      ),
-                                      style: const TextStyle(
-                                        color: Color(0xFFC04F34),
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
-                                        decoration: TextDecoration.underline,
-                                        decorationColor: Color(0xFFC04F34),
+                                    Flexible(
+                                      child: Text(
+                                        context.tr(
+                                          ChaveTexto.configComoFazerSaibaMais,
+                                        ),
+                                        style: const TextStyle(
+                                          color: Color(0xFFC04F34),
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          decoration: TextDecoration.underline,
+                                          decorationColor: Color(0xFFC04F34),
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -710,6 +712,7 @@ Widget buildEditorCard({
                                       width: double.infinity,
                                       padding: const EdgeInsets.symmetric(
                                         vertical: 14,
+                                        horizontal: 12,
                                       ),
                                       decoration: BoxDecoration(
                                         color: Colors.transparent,
@@ -729,15 +732,18 @@ Widget buildEditorCard({
                                             size: 18,
                                           ),
                                           const SizedBox(width: 8),
-                                          Text(
-                                            context.tr(
-                                              ChaveTexto.configReativarExpBtn,
-                                            ),
-                                            style: TextStyle(
-                                              color: context.colors.ashGrey,
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w900,
-                                              letterSpacing: 0.5,
+                                          Flexible(
+                                            child: Text(
+                                              context.tr(
+                                                ChaveTexto.configReativarExpBtn,
+                                              ),
+                                              textAlign: TextAlign.center,
+                                              style: TextStyle(
+                                                color: context.colors.ashGrey,
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w900,
+                                                letterSpacing: 0.5,
+                                              ),
                                             ),
                                           ),
                                         ],
@@ -826,7 +832,10 @@ Widget buildEditorCard({
                             },
                             child: Container(
                               width: double.infinity,
-                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 14,
+                                horizontal: 12,
+                              ),
                               decoration: BoxDecoration(
                                 color: Colors.transparent,
                                 border: Border.all(
@@ -844,13 +853,16 @@ Widget buildEditorCard({
                                     size: 18,
                                   ),
                                   const SizedBox(width: 8),
-                                  Text(
-                                    context.tr(ChaveTexto.configLimparExpBtn),
-                                    style: TextStyle(
-                                      color: Colors.red.withValues(alpha: 0.8),
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w900,
-                                      letterSpacing: 0.5,
+                                  Flexible(
+                                    child: Text(
+                                      context.tr(ChaveTexto.configLimparExpBtn),
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: Colors.red.withValues(alpha: 0.8),
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: 0.5,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -869,7 +881,10 @@ Widget buildEditorCard({
                             },
                             child: Container(
                               width: double.infinity,
-                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 14,
+                                horizontal: 12,
+                              ),
                               decoration: BoxDecoration(
                                 color: Colors.transparent,
                                 border: Border.all(
@@ -887,17 +902,20 @@ Widget buildEditorCard({
                                     size: 18,
                                   ),
                                   const SizedBox(width: 8),
-                                  Text(
-                                    context.tr(
-                                      ChaveTexto.configTestarObsolescenciaBtn,
-                                    ),
-                                    style: TextStyle(
-                                      color: Colors.orange.withValues(
-                                        alpha: 0.8,
+                                  Flexible(
+                                    child: Text(
+                                      context.tr(
+                                        ChaveTexto.configTestarObsolescenciaBtn,
                                       ),
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w900,
-                                      letterSpacing: 0.5,
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: Colors.orange.withValues(
+                                          alpha: 0.8,
+                                        ),
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: 0.5,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -920,7 +938,10 @@ Widget buildEditorCard({
                             },
                             child: Container(
                               width: double.infinity,
-                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 14,
+                                horizontal: 12,
+                              ),
                               decoration: BoxDecoration(
                                 color: Colors.transparent,
                                 border: Border.all(
@@ -942,17 +963,20 @@ Widget buildEditorCard({
                                     size: 18,
                                   ),
                                   const SizedBox(width: 8),
-                                  Text(
-                                    context.tr(
-                                      ChaveTexto.configTestarBloqueioBtn,
-                                    ),
-                                    style: TextStyle(
-                                      color: Colors.red.shade900.withValues(
-                                        alpha: 0.8,
+                                  Flexible(
+                                    child: Text(
+                                      context.tr(
+                                        ChaveTexto.configTestarBloqueioBtn,
                                       ),
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w900,
-                                      letterSpacing: 0.5,
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: Colors.red.shade900.withValues(
+                                          alpha: 0.8,
+                                        ),
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: 0.5,
+                                      ),
                                     ),
                                   ),
                                 ],

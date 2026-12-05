@@ -46,11 +46,12 @@ void main() {
 
         final relatorio = await motor.executarCampanhaPorTempo(
           duracaoMaxima: const Duration(seconds: kDuracaoDispositivoSegundos),
-          maxPassosPorSessao: 25,
+          maxPassosPorSessao: 45,
           seedInicial: seedInicial,
         );
 
-        if (relatorio.falhasUnicas.isNotEmpty) {
+        debugPrint(relatorio.formatarResumoConsolidado());
+        if (relatorio.teveInconformidade) {
           fail(relatorio.formatarResumoConsolidado());
         }
       } finally {

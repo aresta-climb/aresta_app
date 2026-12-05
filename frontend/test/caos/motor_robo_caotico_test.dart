@@ -367,5 +367,201 @@ void main() {
         expect(recebeuOtpValido, isTrue);
       },
     );
+
+    testWidgets(
+      'Descobre SnackBarAction (Desfazer), PopupMenuButton genérico e executa arrasto 2D em InteractiveViewer',
+      (tester) async {
+        var acionouDesfazer = false;
+        var abriuMenuPopup = false;
+        var arrastouMapa2d = false;
+        final transformController = TransformationController();
+        addTearDown(transformController.dispose);
+
+        transformController.addListener(() {
+          final m = transformController.value.storage;
+          if (m[12].abs() > 0.5 && m[13].abs() > 0.5) {
+            arrastouMapa2d = true;
+          }
+        });
+
+        final motor = MotorRoboCaotico(
+          tester: tester,
+          montarCenario: (_) async {
+            transformController.value = Matrix4.identity();
+            await tester.pumpWidget(
+              MaterialApp(
+                home: Scaffold(
+                  appBar: AppBar(
+                    actions: [
+                      PopupMenuButton<String>(
+                        onOpened: () => abriuMenuPopup = true,
+                        itemBuilder: (_) => const [
+                          PopupMenuItem<String>(
+                            value: 'editar',
+                            child: Text('Editar'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  body: Column(
+                    children: [
+                      Builder(
+                        builder: (ctx) => FilledButton(
+                          key: const ValueKey<String>('btn_mostrar_snack'),
+                          onPressed: () {
+                            ScaffoldMessenger.of(ctx).showSnackBar(
+                              SnackBar(
+                                content: const Text('Alerta resolvido'),
+                                action: SnackBarAction(
+                                  label: 'Desfazer',
+                                  onPressed: () => acionouDesfazer = true,
+                                ),
+                              ),
+                            );
+                          },
+                          child: const Text('Resolver'),
+                        ),
+                      ),
+                      Expanded(
+                        child: InteractiveViewer(
+                          transformationController: transformController,
+                          constrained: false,
+                          boundaryMargin: const EdgeInsets.all(400),
+                          child: const SizedBox(width: 1200, height: 1200),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+            await tester.pump();
+          },
+        );
+
+        final resultado = await motor.executarSessao(
+          seed: 91,
+          dataset: TipoDatasetCaos.normal,
+          maxPassos: 80,
+        );
+
+        expect(resultado.teveFalha, isFalse);
+        expect(acionouDesfazer, isTrue);
+        expect(abriuMenuPopup, isTrue);
+        expect(arrastouMapa2d, isTrue);
+      },
+    );
+
+    testWidgets(
+      'Emite sequência elementar coordenada de Magic Code OTP concluindo autenticação em poucos passos mantendo shrinking compatível',
+      (tester) async {
+        var enviouEmailValido = false;
+        var autenticouOtp = false;
+
+        final motor = MotorRoboCaotico(
+          tester: tester,
+          montarCenario: (_) async {
+            var etapaCodigo = false;
+            var emailAtual = '';
+            var codigoAtual = '';
+            await tester.pumpWidget(
+              MaterialApp(
+                home: StatefulBuilder(
+                  builder: (ctx, setModalState) => Scaffold(
+                    body: !etapaCodigo
+                        ? Column(
+                            children: [
+                              TextField(
+                                key: const ValueKey<String>(
+                                  'campo_login_email',
+                                ),
+                                onChanged: (v) => emailAtual = v,
+                              ),
+                              ElevatedButton(
+                                key: const ValueKey<String>(
+                                  'btn_enviar_codigo_otp',
+                                ),
+                                onPressed: () {
+                                  if (emailAtual.contains('@')) {
+                                    enviouEmailValido = true;
+                                    setModalState(() => etapaCodigo = true);
+                                  }
+                                },
+                                child: const Text('Enviar código'),
+                              ),
+                            ],
+                          )
+                        : Column(
+                            children: [
+                              TextField(
+                                key: const ValueKey<String>(
+                                  'campo_login_codigo_otp',
+                                ),
+                                onChanged: (v) => codigoAtual = v,
+                              ),
+                              ElevatedButton(
+                                key: const ValueKey<String>(
+                                  'btn_confirmar_codigo_otp',
+                                ),
+                                onPressed: () {
+                                  if (codigoAtual == '123456') {
+                                    autenticouOtp = true;
+                                  }
+                                },
+                                child: const Text('Confirmar'),
+                              ),
+                            ],
+                          ),
+                  ),
+                ),
+              ),
+            );
+            await tester.pump();
+          },
+        );
+
+        for (var seed = 1; seed <= 12 && !autenticouOtp; seed++) {
+          final res = await motor.executarSessao(
+            seed: seed,
+            dataset: TipoDatasetCaos.normal,
+            maxPassos: 12,
+          );
+          expect(res.teveFalha, isFalse);
+        }
+
+        expect(enviouEmailValido, isTrue);
+        expect(autenticouOtp, isTrue);
+      },
+    );
+
+    testWidgets(
+      'RelatorioCampanhaRobo contabiliza marcos funcionais e sinaliza inconformidade quando metas mínimas são exigidas e não cumpridas',
+      (tester) async {
+        final motor = MotorRoboCaotico(
+          tester: tester,
+          montarCenario: (_) async {
+            await tester.pumpWidget(const _AppBancadaTesteCaos());
+            await tester.pump();
+          },
+        );
+
+        final relatorioIncompleto = await motor.executarCampanhaPorTempo(
+          duracaoMaxima: const Duration(milliseconds: 40),
+          maxPassosPorSessao: 4,
+          seedInicial: 10,
+          exigirMetasCobertura: true,
+        );
+
+        expect(relatorioIncompleto.falhasUnicas, isEmpty);
+        expect(relatorioIncompleto.exigiuMetasCobertura, isTrue);
+        expect(relatorioIncompleto.cobertura.marcosPendentes, isNotEmpty);
+        expect(relatorioIncompleto.teveInconformidade, isTrue);
+        expect(
+          relatorioIncompleto.formatarResumoConsolidado(),
+          contains('Marcos pendentes'),
+        );
+      },
+    );
   });
 }

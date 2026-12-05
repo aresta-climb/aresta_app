@@ -197,6 +197,74 @@ class PilotoArvoreUiSmoke {
     await bombarDurante(esperaPosToque);
   }
 
+  /// Aguarda uma [SnackBarAction] visível na árvore (ex.: botão *"Desfazer"*) e dispara um toque físico em seu centro.
+  ///
+  /// Utiliza checagem de tipo compilada (`el.widget is SnackBarAction`), permanecendo 100% funcional
+  /// em binários compilados com `--release --obfuscate`, e não remove a `SnackBar` antes do toque.
+  Future<void> tocarAcaoSnackBarVisivel({
+    Duration timeout = const Duration(seconds: 5),
+    Duration esperaPosToque = const Duration(milliseconds: 380),
+  }) async {
+    final limite = DateTime.now().add(timeout);
+    Element? elementoAcao;
+    while (DateTime.now().isBefore(limite)) {
+      elementoAcao = _encontrarElementoSnackBarActionVisivel();
+      if (elementoAcao != null) {
+        break;
+      }
+      await avancarQuadro();
+      await Future<void>.delayed(const Duration(milliseconds: 16));
+    }
+    if (elementoAcao == null) {
+      throw StateError(
+        'Nenhuma SnackBarAction visível encontrada na árvore após ${timeout.inMilliseconds}ms.',
+      );
+    }
+
+    final caixa = _encontrarRenderBox(elementoAcao)!;
+    final centroGlobal = caixa.localToGlobal(caixa.size.center(Offset.zero));
+    final pointerId = _proximoPonteiro++;
+    GestureBinding.instance.handlePointerEvent(
+      PointerAddedEvent(pointer: pointerId, position: centroGlobal),
+    );
+    GestureBinding.instance.handlePointerEvent(
+      PointerDownEvent(pointer: pointerId, position: centroGlobal),
+    );
+    await avancarQuadro();
+    GestureBinding.instance.handlePointerEvent(
+      PointerUpEvent(pointer: pointerId, position: centroGlobal),
+    );
+    await bombarDurante(esperaPosToque);
+  }
+
+  Element? _encontrarElementoSnackBarActionVisivel() {
+    final raiz = WidgetsBinding.instance.rootElement;
+    if (raiz == null) return null;
+
+    Element? encontrado;
+    void visitar(Element el) {
+      if (encontrado != null) return;
+      final widget = el.widget;
+      if (widget is Offstage && widget.offstage) {
+        return;
+      }
+      if (widget is TickerMode && !widget.enabled) {
+        return;
+      }
+      if (widget is SnackBarAction) {
+        final box = _encontrarRenderBox(el);
+        if (box != null && box.hasSize && !box.size.isEmpty) {
+          encontrado = el;
+          return;
+        }
+      }
+      el.visitChildren(visitar);
+    }
+
+    visitar(raiz);
+    return encontrado;
+  }
+
   /// Localiza o campo de texto [valorKey] e insere [texto] passando pelos `inputFormatters` do `EditableText`.
   Future<void> digitarPorKey(
     String valorKey,

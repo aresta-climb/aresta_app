@@ -78,6 +78,27 @@ class MainActivity : FlutterActivity() {
             CANAL_SELETOR_MIDIA
         ).setMethodCallHandler { call, result ->
             if (call.method == "selecionarFotoPerfil") {
+                if (BuildConfig.ARESTA_SMOKE_CI &&
+                    ehEmuladorAndroid() &&
+                    extrairConfiguracaoSmokeValida() != null
+                ) {
+                    val bmp = Bitmap.createBitmap(
+                        TAMANHO_AVATAR_PX,
+                        TAMANHO_AVATAR_PX,
+                        Bitmap.Config.ARGB_8888
+                    )
+                    bmp.eraseColor(0xFFE05A47.toInt())
+                    val saida = ByteArrayOutputStream()
+                    val formatoWebp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        Bitmap.CompressFormat.WEBP_LOSSY
+                    } else {
+                        @Suppress("DEPRECATION")
+                        Bitmap.CompressFormat.WEBP
+                    }
+                    bmp.compress(formatoWebp, 82, saida)
+                    result.success(saida.toByteArray())
+                    return@setMethodCallHandler
+                }
                 resultadoPendenteFoto?.success(null)
                 resultadoPendenteFoto = result
                 try {

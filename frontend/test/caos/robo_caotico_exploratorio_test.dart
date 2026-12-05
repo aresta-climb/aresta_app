@@ -69,13 +69,14 @@ void main() {
 
         final relatorio = await motor.executarCampanhaPorTempo(
           duracaoMaxima: const Duration(seconds: kDuracaoCampanhaCaosSegundos),
-          maxPassosPorSessao: 20,
+          maxPassosPorSessao: 45,
           seedInicial: seedInicialEfetiva,
         );
 
+        debugPrint(relatorio.formatarResumoConsolidado());
         expect(relatorio.totalSessoesExecutadas, greaterThanOrEqualTo(2));
 
-        if (relatorio.falhasUnicas.isNotEmpty) {
+        if (relatorio.teveInconformidade) {
           fail(relatorio.formatarResumoConsolidado());
         }
       },

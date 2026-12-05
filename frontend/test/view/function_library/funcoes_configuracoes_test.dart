@@ -20,9 +20,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
-import 'package:mocktail/mocktail.dart';
+import 'package:frontend/idioma/tradutor_app.dart';
 import 'package:frontend/services/notificacoes/gerenciador_notificacao_download.dart';
+import 'package:frontend/theme/cores_app.dart';
 import 'package:geolocator/geolocator.dart';
+import '../../fakes/gerenciador_notificacao_download_fake.dart';
 import '../../mocks/mock_geolocator_platform.dart';
 import '../../mocks/mock_telemetria.dart';
 
@@ -40,9 +42,6 @@ class FakePathProviderPlatform extends PathProviderPlatform
   @override
   Future<String?> getLibraryPath() async => tempPath;
 }
-
-class MockGerenciadorNotificacaoDownload extends Mock
-    implements GerenciadorNotificacaoDownload {}
 
 void main() {
   setUpAll(() {
@@ -464,12 +463,7 @@ void main() {
     setUp(() async {
       tempDir = await Directory.systemTemp.createTemp('settings_dialog_test_');
       PathProviderPlatform.instance = FakePathProviderPlatform(tempDir.path);
-      final mockNotificador = MockGerenciadorNotificacaoDownload();
-      when(() => mockNotificador.solicitarPermissoes()).thenAnswer((_) async => true);
-      when(() => mockNotificador.atualizarProgresso(any(), any(), any())).thenAnswer((_) async {});
-      when(() => mockNotificador.notificarConclusao(any(), any())).thenAnswer((_) async {});
-      when(() => mockNotificador.notificarFalha(any(), any())).thenAnswer((_) async {});
-      GerenciadorNotificacaoDownload.instancia = mockNotificador;
+      GerenciadorNotificacaoDownload.instancia = GerenciadorNotificacaoDownloadFake();
       GeolocatorPlatform.instance = MockGeolocatorPlatform();
 
       configService = EditorDeCroqui();
@@ -939,6 +933,60 @@ void main() {
           find.widgetWithText(TextField, 'http://editor.falha.local:8000'),
           findsOneWidget,
         );
+      },
+    );
+
+    testWidgets(
+      'buildEditorCard renderiza nos 5 idiomas sem overflow em telas estreitas (320px e 412px) nos modos oficial e experimental',
+      (WidgetTester tester) async {
+        addTearDown(() {
+          ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        for (final larguraLogica in const <double>[320, 412]) {
+          tester.view.devicePixelRatio = 1.0;
+          tester.view.physicalSize = Size(larguraLogica, 915);
+
+          await tester.pumpWidget(
+            EscopoIdiomaApp(
+              notificador: ControladorIdiomaApp.instancia.notificadorIdioma,
+              child: MaterialApp(
+                theme: ThemeData.dark().copyWith(
+                  extensions: const [AppColors.dark],
+                ),
+                home: Scaffold(
+                  body: ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      Builder(
+                        builder: (ctx) => buildEditorCard(
+                          context: ctx,
+                          datasetRepo: datasetRepo,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+
+          for (final modoExperimental in const <bool>[false, true]) {
+            configService.isExperimentalMode.value = modoExperimental;
+            for (final idioma in IdiomaApp.values) {
+              await ControladorIdiomaApp.instancia.definirIdioma(idioma);
+              await tester.pumpAndSettle();
+              expect(
+                tester.takeException(),
+                isNull,
+                reason:
+                    'Overflow em largura=${larguraLogica}px, experimental=$modoExperimental, idioma=${idioma.codigoIso}',
+              );
+            }
+          }
+        }
       },
     );
   });

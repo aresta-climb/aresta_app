@@ -414,7 +414,7 @@ void main() {
           equals(800),
         );
 
-        // Exercita singleton compartilhado, redefinirParaTestes e relógios padrão (UTC + local)
+        // Exercita singleton compartilhado, substituição de instância, redefinirParaTestes e relógios padrão
         expect(ServicoClimaAltimetria.instancia, isNotNull);
         ServicoClimaAltimetria.redefinirParaTestes();
 
@@ -422,7 +422,9 @@ void main() {
           armazenamento: armazenamento,
           fonteRemota: fake,
         );
-        addTearDown(servicoRelogiosPadrao.dispose);
+        ServicoClimaAltimetria.instancia = servicoRelogiosPadrao;
+        expect(identical(ServicoClimaAltimetria.instancia, servicoRelogiosPadrao), isTrue);
+        addTearDown(ServicoClimaAltimetria.redefinirParaTestes);
         expect(servicoRelogiosPadrao.observabilidadeMapa, isNull);
         await servicoRelogiosPadrao.sincronizarSeNecessario(forcar: true);
         expect(servicoRelogiosPadrao.temSnapshotClima, isTrue);

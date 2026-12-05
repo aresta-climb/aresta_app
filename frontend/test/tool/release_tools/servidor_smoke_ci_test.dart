@@ -410,5 +410,127 @@ void main() {
         expect(restantesAutor, isEmpty);
       },
     );
+
+    test(
+      'serve Mapa Protobuf com imagem PNG SHA-256 consistente, Storage de avatares, avatar_url em perfis e snapshots de clima/altimetria',
+      () async {
+        final client = HttpClient();
+        addTearDown(client.close);
+
+        // 1. Verifica Mapa Protobuf + ArquivoExterno + GET da imagem PNG
+        final reqCroqui = await client.getUrl(
+          servidor.uriLocalHost.replace(
+            path: '/croquis/serra_smoke_ci/compilado.binarypb',
+          ),
+        );
+        final respCroqui = await reqCroqui.close();
+        final bytesCroqui = await respCroqui.fold<List<int>>(
+          <int>[],
+          (acc, c) => acc..addAll(c),
+        );
+        final croqui = Croqui.fromBuffer(bytesCroqui);
+        final setor = croqui.picos.first.setoresOuGrupos.first.setor.conteudo;
+        expect(setor.mapas, isNotEmpty);
+        final mapa = setor.mapas.first;
+        expect(mapa.pontosDeInteresse, isNotEmpty);
+        expect(mapa.referencias.first.alvoUid, ServidorSmokeCi.uidEscaladaSmoke);
+        expect(croqui.arquivosExternos, isNotEmpty);
+        final extMapa = croqui.arquivosExternos.first;
+
+        final reqImg = await client.getUrl(
+          servidor.uriLocalHost.replace(
+            path: '/croquis/serra_smoke_ci/${extMapa.caminho}',
+          ),
+        );
+        final respImg = await reqImg.close();
+        expect(respImg.statusCode, 200);
+        final bytesImg = await respImg.fold<List<int>>(
+          <int>[],
+          (acc, c) => acc..addAll(c),
+        );
+        expect(
+          sha256.convert(bytesImg).toString(),
+          equals(extMapa.checksumSha256),
+        );
+
+        // 2. Upload e GET público de avatar no Supabase Storage + avatar_url em perfis
+        final bytesAvatar = <int>[0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4];
+        final reqUpload = await client.postUrl(
+          servidor.uriLocalHost.replace(
+            path: '/storage/v1/object/avatars/usr_smoke_ci/avatar.webp',
+          ),
+        );
+        reqUpload.headers.set('Content-Type', 'image/webp');
+        reqUpload.add(bytesAvatar);
+        final respUpload = await reqUpload.close();
+        await respUpload.drain<void>();
+        expect(respUpload.statusCode, 200);
+
+        final reqGetAvatar = await client.getUrl(
+          servidor.uriLocalHost.replace(
+            path: '/storage/v1/object/public/avatars/usr_smoke_ci/avatar.webp',
+          ),
+        );
+        final respGetAvatar = await reqGetAvatar.close();
+        expect(respGetAvatar.statusCode, 200);
+        final bytesBaixados = await respGetAvatar.fold<List<int>>(
+          <int>[],
+          (acc, c) => acc..addAll(c),
+        );
+        expect(bytesBaixados, equals(bytesAvatar));
+
+        final urlPublicaAvatar =
+            '${servidor.uriLocalHost}/storage/v1/object/public/avatars/usr_smoke_ci/avatar.webp';
+        final reqUpsertPerfil = await client.postUrl(
+          servidor.uriLocalHost.replace(path: '/rest/v1/perfis'),
+        );
+        reqUpsertPerfil.headers.contentType = ContentType.json;
+        reqUpsertPerfil.write(jsonEncode(<String, dynamic>{
+          'user_id': 'usr_smoke_ci',
+          'autor_id_publico': 'autSmokeCi0001',
+          'autor_nome_publico': 'Escalador Com Foto',
+          'avatar_url': urlPublicaAvatar,
+        }));
+        final respUpsertPerfil = await reqUpsertPerfil.close();
+        await respUpsertPerfil.drain<void>();
+        expect(respUpsertPerfil.statusCode, 200);
+
+        final reqGetPerfil = await client.getUrl(
+          servidor.uriLocalHost.replace(path: '/rest/v1/perfis'),
+        );
+        final respGetPerfil = await reqGetPerfil.close();
+        final listaPerfis = jsonDecode(
+          await utf8.decoder.bind(respGetPerfil).join(),
+        ) as List<dynamic>;
+        expect(listaPerfis.first['avatar_url'], equals(urlPublicaAvatar));
+
+        // 3. Snapshots de clima e altimetria em loopback
+        for (final rotaClima in const <String>[
+          '/rest/v1/estado_clima_picos',
+          '/rest/v1/snapshots_altimetria_picos',
+        ]) {
+          final reqClima = await client.getUrl(
+            servidor.uriLocalHost.replace(
+              path: rotaClima,
+              query: 'slot=eq.atual&limit=1',
+            ),
+          );
+          final respClima = await reqClima.close();
+          expect(respClima.statusCode, 200);
+            final listaClima = jsonDecode(
+              await utf8.decoder.bind(respClima).join(),
+            ) as List<dynamic>;
+            expect(listaClima, isNotEmpty);
+            if (rotaClima.endsWith('snapshots_altimetria_picos')) {
+              final altPorPico =
+                  listaClima.first['altimetria_por_pico'] as Map<String, dynamic>;
+              final cotaSmoke =
+                  altPorPico[ServidorSmokeCi.idCroquiSmoke] as Map<String, dynamic>;
+              expect(cotaSmoke['altitude_base_m'], equals(820));
+              expect(cotaSmoke['altitude_pico_m'], equals(1150));
+            }
+          }
+      },
+    );
   });
 }

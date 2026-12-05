@@ -11,13 +11,17 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:frontend/application_managers/feedback/orquestrador_feedback.dart';
+import 'package:frontend/idioma/tradutor_app.dart';
 import 'package:frontend/services/autenticacao/autenticador_nativo.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
+import 'package:frontend/services/clima/servico_clima_altimetria.dart';
 import 'package:frontend/services/comunidade/repositorio_interacoes_via.dart';
 import 'package:frontend/services/http/sync_service.dart';
+import 'package:frontend/services/midia/seletor_foto_perfil.dart';
 import 'package:frontend/services/smoke_ci/configuracao_smoke_ci.dart';
 import 'package:frontend/services/smoke_ci/main_smoke_ci.dart' as smoke_entry;
+import '../../fakes/seletor_foto_perfil_fake.dart';
 import '../../mocks/mock_geolocator_platform.dart';
 import '../../../tool/release_tools/servidor_smoke_ci.dart';
 
@@ -46,6 +50,8 @@ void main() {
     AutenticadorNativoCanal.redefinirParaTestes();
     ServicoAutenticacaoLocal.redefinirParaTestes();
     RepositorioInteracoesViaMemoria.redefinirParaTestes();
+    SeletorFotoPerfilNativo.redefinirParaTestes();
+    ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
     tempDir = Directory.systemTemp.createTempSync('main_smoke_ci_aresta_');
     PathProviderPlatform.instance = _PathProviderTemp(tempDir.path);
     GeolocatorPlatform.instance = MockGeolocatorPlatform();
@@ -62,12 +68,20 @@ void main() {
           const MethodChannel(AutenticadorNativoCanal.nomeCanal),
           null,
         );
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('app.escalada.croquis/seletor_midia'),
+          null,
+        );
     SyncService.baseUrlOverride = null;
     FeedbackOrchestrator.debugIsConfiguredOverride = null;
     AutenticadorNativoCanal.redefinirParaTestes();
     ServicoAutenticacaoLocal.redefinirParaTestes();
     RepositorioInteracoesViaMemoria.redefinirParaTestes();
     RepositorioCadernetaLocal.instancia = null;
+    SeletorFotoPerfilNativo.redefinirParaTestes();
+    ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
+    ServicoClimaAltimetria.redefinirParaTestes();
     try {
       if (tempDir.existsSync()) {
         tempDir.deleteSync(recursive: true);
@@ -119,10 +133,37 @@ void main() {
             return mapa;
           });
 
+          const canalMidia = MethodChannel('app.escalada.croquis/seletor_midia');
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(canalMidia, (MethodCall call) async {
+            if (call.method == 'selecionarFotoPerfil') {
+              return SeletorFotoPerfilFake.webpMinimoValido;
+            }
+            return null;
+          });
+
           final futuroRelatorio = servidor.aguardarRelatorio();
           smoke_entry.main();
           final relatorio = await futuroRelatorio;
-          expect(relatorio['sucesso'], isTrue);
+          expect(
+            relatorio['sucesso'],
+            isTrue,
+            reason: 'Erros em main_smoke_ci: ${relatorio['erros']}',
+          );
+          expect(
+            relatorio['etapas'],
+            containsAll(<String>[
+              'atalho_configuracoes_e_idioma_login_ui',
+              'foto_perfil_upload_storage_ui',
+              'voto_direto_pilula_grau_via_ui',
+              'comentario_excluido_pelo_autor_ui',
+              'alerta_editado_pelo_autor_ui',
+              'alerta_resolucao_desfeita_snackbar_ui',
+              'bolha_alerta_mapa_interativo_confirmada_ui',
+              'meu_alerta_excluido_caderneta_ui',
+            ]),
+          );
+          expect(ServicoClimaAltimetria.instancia.temSnapshotClima, isTrue);
           await Future<void>.delayed(const Duration(milliseconds: 30));
         } finally {
           await servidor.encerrar();

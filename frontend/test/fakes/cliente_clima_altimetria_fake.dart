@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:frontend/data/modelos/modelos_clima_pico.dart';
+import 'package:frontend/services/clima/armazenamento_clima_local.dart';
 import 'package:frontend/services/clima/servico_clima_altimetria.dart';
 
 /// Biblioteca `test-only` de Fake determinístico em memória para a fronteira remota
@@ -46,4 +47,29 @@ class ClienteClimaAltimetriaFake implements FonteRemotaClimaAltimetria {
     }
     return snapshotAtual;
   }
+}
+
+/// Biblioteca `test-only` de armazenamento de clima em memória compatível com `FakeAsync`
+/// (`testWidgets` e campanhas do Robô Caótico), evitando bloqueio de handles de arquivo no SO.
+class ArmazenamentoClimaMemoriaFake extends ArmazenamentoClimaLocal {
+  SnapshotClimaAltimetria? _atual;
+  SnapshotClimaAltimetria? _seguranca;
+
+  /// Cria uma instância em memória de [ArmazenamentoClimaMemoriaFake].
+  ArmazenamentoClimaMemoriaFake({SnapshotClimaAltimetria? snapshotInicial})
+    : _atual = snapshotInicial,
+      _seguranca = snapshotInicial,
+      super(provedorDiretorioBase: () async => '');
+
+  @override
+  Future<void> salvarSnapshot(SnapshotClimaAltimetria snapshot) async {
+    _seguranca = _atual ?? snapshot;
+    _atual = snapshot;
+  }
+
+  @override
+  Future<SnapshotClimaAltimetria?> lerSnapshot() async => _atual ?? _seguranca;
+
+  @override
+  Future<SnapshotClimaAltimetria?> lerCopiaSeguranca() async => _seguranca;
 }

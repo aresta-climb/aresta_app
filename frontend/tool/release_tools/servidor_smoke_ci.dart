@@ -28,8 +28,23 @@ class ServidorSmokeCi {
   /// Identificador público do terceiro autor do alerta semeado inicialmente.
   static const String autorIdOutroSmoke = 'autOutroSmk001';
 
+  /// Caminho relativo da imagem PNG sintética do mapa do setor no croqui de smoke.
+  static const String caminhoImagemMapaSmoke = 'mapas/setor_smoke.png';
+
+  /// PNG 1x1 válido decodificável pelo codec gráfico nativo usado em croqui e fallback de avatar.
+  static final Uint8List bytesPngMapaSmoke = Uint8List.fromList(const <int>[
+    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
+    0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+    0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
+    0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+    0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
+    0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+  ]);
+
   static const String _caminhoRelativoCroqui =
       'croquis/serra_smoke_ci/compilado.binarypb';
+  static const String _caminhoRelativoImagemMapa =
+      'croquis/serra_smoke_ci/$caminhoImagemMapaSmoke';
 
   final HttpServer _servidor;
 
@@ -44,6 +59,8 @@ class ServidorSmokeCi {
 
   String _nomePerfilAtual = 'Escalador Smoke CI';
   String _autorIdPublicoAtual = 'autSmokeCi0001';
+  String? _avatarUrlAtual;
+  final Map<String, Uint8List> _avataresPorCaminho = <String, Uint8List>{};
   final Map<String, Map<String, dynamic>> _cadenasPorId =
       <String, Map<String, dynamic>>{};
   final List<Map<String, dynamic>> _filaInteracoes = <Map<String, dynamic>>[];
@@ -92,10 +109,28 @@ class ServidorSmokeCi {
       ..extensao = 22
       ..descricao = 'Via esportiva determinística para validação de smoke pós-build.';
 
+    final poiVia = Mapa_PontoDeInteresse(
+      id: '1',
+      uid: 'poiSmokeVia001',
+      poligono: BoundingPoligono(
+        coordenadas: <int>[300, 350, 420, 350, 420, 480, 300, 480],
+      ),
+    );
+    final refVia = Mapa_Referencia()
+      ..alvoUid = uidEscaladaSmoke
+      ..pontosUids.add('poiSmokeVia001');
+    final mapaSetor = Mapa()
+      ..caminhoImagemMapa = caminhoImagemMapaSmoke
+      ..larguraMapa = 1000
+      ..alturaMapa = 1000
+      ..pontosDeInteresse.add(poiVia)
+      ..referencias.add(refVia);
+
     final setor = Setor()
       ..uid = 'setSmokeCi0001'
       ..nome = 'Setor Principal Smoke'
       ..descricao = 'Trilha plana de 5 minutos.'
+      ..mapas.add(mapaSetor)
       ..escaladas.add(
         Escalada()
           ..uid = uidEscaladaSmoke
@@ -111,10 +146,16 @@ class ServidorSmokeCi {
         SetorOuGrupo()..setor = (ArquivoSetor()..conteudo = setor),
       );
 
+    final checksumMapa = sha256.convert(bytesPngMapaSmoke).toString();
     final croqui = Croqui()
       ..id = idCroquiSmoke
       ..uid = 'crqSmokeCi0001'
       ..nome = 'Serra do Smoke'
+      ..arquivosExternos.add(
+        ArquivoExterno()
+          ..caminho = caminhoImagemMapaSmoke
+          ..checksumSha256 = checksumMapa,
+      )
       ..picos.add(pico);
 
     final bytesCroqui = croqui.writeToBuffer();
@@ -218,6 +259,7 @@ class ServidorSmokeCi {
           'autor_id_publico': _autorIdPublicoAtual,
           'autor_nome_publico': _nomePerfilAtual,
           'full_name': _nomePerfilAtual,
+          if (_avatarUrlAtual != null) 'avatar_url': _avatarUrlAtual,
         },
       },
     };
@@ -267,6 +309,77 @@ class ServidorSmokeCi {
         req.response.headers.contentType = ContentType.binary;
         req.response.add(_bytesCroqui);
         await req.response.close();
+        return;
+      }
+
+      if (req.method == 'GET' && caminho == '/$_caminhoRelativoImagemMapa') {
+        await req.drain<void>();
+        req.response.statusCode = 200;
+        req.response.headers.contentType = ContentType('image', 'png');
+        req.response.add(bytesPngMapaSmoke);
+        await req.response.close();
+        return;
+      }
+
+      if (req.method == 'POST' &&
+          caminho.startsWith('/storage/v1/object/avatars/')) {
+        final chaveRelativa = caminho.substring(
+          '/storage/v1/object/avatars/'.length,
+        );
+        final bytes = await req.fold<List<int>>(
+          <int>[],
+          (acc, c) => acc..addAll(c),
+        );
+        _avataresPorCaminho[chaveRelativa] = Uint8List.fromList(bytes);
+        await _responderJson(req.response, 200, <String, dynamic>{
+          'Key': 'avatars/$chaveRelativa',
+        });
+        return;
+      }
+
+      if (req.method == 'GET' &&
+          caminho.startsWith('/storage/v1/object/public/avatars/')) {
+        await req.drain<void>();
+        final chaveRelativa = caminho.substring(
+          '/storage/v1/object/public/avatars/'.length,
+        );
+        final bytes = _avataresPorCaminho[chaveRelativa] ?? bytesPngMapaSmoke;
+        req.response.statusCode = 200;
+        req.response.headers.contentType = ContentType('image', 'webp');
+        req.response.add(bytes);
+        await req.response.close();
+        return;
+      }
+
+      if (req.method == 'GET' && caminho == '/rest/v1/estado_clima_picos') {
+        await req.drain<void>();
+        await _responderJson(req.response, 200, <Map<String, dynamic>>[
+          <String, dynamic>{
+            'slot': 'atual',
+            'gerado_em': DateTime.now().toUtc().toIso8601String(),
+            'bolhas_chuva': const <dynamic>[],
+            'bolhas_incendio': const <dynamic>[],
+            'chuva_por_pico': const <String, dynamic>{},
+          },
+        ]);
+        return;
+      }
+
+      if (req.method == 'GET' &&
+          caminho == '/rest/v1/snapshots_altimetria_picos') {
+        await req.drain<void>();
+        await _responderJson(req.response, 200, <Map<String, dynamic>>[
+          <String, dynamic>{
+            'slot': 'atual',
+            'gerado_em': DateTime.now().toUtc().toIso8601String(),
+            'altimetria_por_pico': <String, dynamic>{
+              idCroquiSmoke: const <String, int>{
+                'altitude_base_m': 820,
+                'altitude_pico_m': 1150,
+              },
+            },
+          },
+        ]);
         return;
       }
 
@@ -468,6 +581,7 @@ class ServidorSmokeCi {
               'user_id': 'usr_smoke_ci',
               'autor_id_publico': _autorIdPublicoAtual,
               'autor_nome_publico': _nomePerfilAtual,
+              'avatar_url': _avatarUrlAtual,
             },
           ]);
           return;
@@ -475,11 +589,15 @@ class ServidorSmokeCi {
         final corpo = await _lerJsonCorpo(req);
         final novoNome = (corpo['autor_nome_publico'] as String?)?.trim();
         final novoAutorId = (corpo['autor_id_publico'] as String?)?.trim();
+        final novoAvatar = (corpo['avatar_url'] as String?)?.trim();
         if (novoNome != null && novoNome.isNotEmpty) {
           _nomePerfilAtual = novoNome;
         }
         if (novoAutorId != null && novoAutorId.isNotEmpty) {
           _autorIdPublicoAtual = novoAutorId;
+        }
+        if (novoAvatar != null && novoAvatar.isNotEmpty) {
+          _avatarUrlAtual = novoAvatar;
         }
         await _responderJson(req.response, 200, <dynamic>[]);
         return;
@@ -613,6 +731,8 @@ class ServidorSmokeCi {
           return;
         }
         _cadenasPorId.clear();
+        _avataresPorCaminho.clear();
+        _avatarUrlAtual = null;
         _filaInteracoes.removeWhere(
           (i) => i['autor_id_publico'] == _autorIdPublicoAtual,
         );
@@ -628,11 +748,15 @@ class ServidorSmokeCi {
         if (data is Map<String, dynamic>) {
           final nome = (data['autor_nome_publico'] as String?)?.trim();
           final autorId = (data['autor_id_publico'] as String?)?.trim();
+          final avatar = (data['avatar_url'] as String?)?.trim();
           if (nome != null && nome.isNotEmpty) {
             _nomePerfilAtual = nome;
           }
           if (autorId != null && autorId.isNotEmpty) {
             _autorIdPublicoAtual = autorId;
+          }
+          if (avatar != null && avatar.isNotEmpty) {
+            _avatarUrlAtual = avatar;
           }
         }
         await _responderJson(req.response, 200, <String, dynamic>{

@@ -40,6 +40,20 @@ import workmanager
         return
       }
       if call.method == "selecionarFotoPerfil" {
+#if targetEnvironment(simulator)
+        if self.obterConfiguracaoSmokeSimulator() != nil {
+          let tamanho = CGSize(width: 256, height: 256)
+          UIGraphicsBeginImageContextWithOptions(tamanho, true, 1.0)
+          UIColor(red: 0.88, green: 0.35, blue: 0.28, alpha: 1.0).setFill()
+          UIRectFill(CGRect(origin: .zero, size: tamanho))
+          let sintetica = UIGraphicsGetImageFromCurrentImageContext()
+          UIGraphicsEndImageContext()
+          if let dados = sintetica?.jpegData(compressionQuality: 0.88) {
+            result(FlutterStandardTypedData(bytes: dados))
+            return
+          }
+        }
+#endif
         self.apresentarSeletorFoto(result: result)
       } else {
         result(FlutterMethodNotImplemented)

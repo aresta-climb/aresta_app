@@ -9,6 +9,7 @@ import '../services/editor_croqui.dart';
 import '../services/firebase/app_logger.dart';
 import '../services/firebase/remote_config.dart';
 import '../services/http/cliente_http_aresta.dart';
+import '../services/http/sync_service.dart';
 import 'imagem_arquivo_aresta.dart';
 
 /// Provedor unificado e em camadas para resolução de imagens do ecossistema Aresta.
@@ -226,10 +227,15 @@ class ProvedorImagemAresta {
             }
           }
           if (serverBase.isEmpty) {
-            try {
-              serverBase = EditorDeCroqui.instance.activeBaseUrl;
-            } on AssertionError {
-              serverBase = RemoteConfigService.instance.officialServerUrl;
+            final overrideSync = SyncService.baseUrlOverride?.trim() ?? '';
+            if (overrideSync.isNotEmpty) {
+              serverBase = overrideSync.replaceAll(RegExp(r'/+$'), '');
+            } else {
+              try {
+                serverBase = EditorDeCroqui.instance.activeBaseUrl;
+              } on AssertionError {
+                serverBase = RemoteConfigService.instance.officialServerUrl;
+              }
             }
           }
         }

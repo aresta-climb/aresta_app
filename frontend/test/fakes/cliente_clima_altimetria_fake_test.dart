@@ -58,4 +58,36 @@ void main() {
       },
     );
   });
+
+  group('ArmazenamentoClimaMemoriaFake', () {
+    test(
+      'persiste snapshot em memória mantendo rotação da cópia de segurança sem I/O de disco',
+      () async {
+        final arm = ArmazenamentoClimaMemoriaFake();
+        expect(await arm.lerSnapshot(), isNull);
+        expect(await arm.lerCopiaSeguranca(), isNull);
+
+        final s1 = SnapshotClimaAltimetria(
+          geradoEm: DateTime.utc(2026, 11, 25, 10),
+          bolhasChuva: const [],
+          chuvaPorPico: const {},
+          altimetriaPorPico: const {},
+        );
+        final s2 = SnapshotClimaAltimetria(
+          geradoEm: DateTime.utc(2026, 11, 25, 14),
+          bolhasChuva: const [],
+          chuvaPorPico: const {},
+          altimetriaPorPico: const {},
+        );
+
+        await arm.salvarSnapshot(s1);
+        expect((await arm.lerSnapshot())!.geradoEm, equals(s1.geradoEm));
+        expect((await arm.lerCopiaSeguranca())!.geradoEm, equals(s1.geradoEm));
+
+        await arm.salvarSnapshot(s2);
+        expect((await arm.lerSnapshot())!.geradoEm, equals(s2.geradoEm));
+        expect((await arm.lerCopiaSeguranca())!.geradoEm, equals(s1.geradoEm));
+      },
+    );
+  });
 }

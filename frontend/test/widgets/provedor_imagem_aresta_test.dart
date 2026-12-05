@@ -13,6 +13,7 @@ import 'package:frontend/services/repositorio_dataset.dart';
 
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
+import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/widgets/provedor_imagem_aresta.dart';
 import 'package:frontend/widgets/imagem_arquivo_aresta.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
@@ -48,6 +49,7 @@ void main() {
   });
 
   tearDown(() async {
+    SyncService.baseUrlOverride = null;
     AppLogger.resetForTesting();
     try {
       if (await tempDownloadsDir.exists()) {
@@ -114,6 +116,26 @@ void main() {
       expect(
         cliente.urlsRequisitadas.first.toString(),
         equals('https://cdn.arestaclimb.com/picos/pico_1/imagens/setor.webp?v=abc123hash'),
+      );
+    });
+
+    test('prioriza SyncService.baseUrlOverride quando baseUrl não é informada explicitamente', () async {
+      SyncService.baseUrlOverride = 'http://127.0.0.1:45678/';
+      final cliente = _ClienteHttpEspiao();
+
+      final provedor = await ProvedorImagemAresta.resolver(
+        picoId: 'pico_smoke',
+        caminho: 'mapas/setor_smoke.png',
+        checksumSha256: 'sha_smoke_map',
+        caminhoDownloads: tempDownloadsDir.path,
+        caminhoCacheVolatil: tempCacheDir.path,
+        clienteHttp: ClienteHttpAresta.paraTestes(cliente),
+      );
+
+      expect(provedor, isA<ImagemArquivoAresta>());
+      expect(
+        cliente.urlsRequisitadas.first.toString(),
+        equals('http://127.0.0.1:45678/picos/pico_smoke/mapas/setor_smoke.png?v=sha_smoke_map'),
       );
     });
 
