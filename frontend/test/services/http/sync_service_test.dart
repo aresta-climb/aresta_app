@@ -437,6 +437,7 @@ void main() {
               error:
                   'Falha ao baixar binarypb de https://serving.arestaclimb.com/croquis/$picoId/compilado.binarypb: Exceção ao baixar https://serving.arestaclimb.com/croquis/$picoId/compilado.binarypb (tentativa 2): ClientException with SocketException: Connection timed out',
               rastreamentoPilha: 'sync_isolate.dart:218',
+              teveFalhaConectividade: true,
             ),
           );
         };
@@ -460,12 +461,13 @@ void main() {
         );
         expect(
           mockLogger.recordedWarnings.any(
-            (w) => w.contains(
-              '[SyncService] Falha definitiva na sincronização após tentativa de bypass de cache.',
-            ),
+            (w) => w.contains('forçando bypass de cache'),
           ),
-          isTrue,
+          isFalse,
+          reason:
+              'Queda de rede pura não deve acionar segunda rodada com forceBypassCache',
         );
+        expect(testSyncService.syncStatus.value, equals(SyncStatus.offline));
       },
     );
   });
@@ -1000,6 +1002,329 @@ void main() {
           datasetRepository.gerenciadorSessaoOnline.obterChecksum(picoId),
           equals(checksumV2),
         );
+      },
+    );
+
+    test(
+      'syncThumbnails deve limitar concorrencia a 4 downloads simultaneos e abortar fila em queda de rede preservando .tmp validos sem forceBypassCache',
+      () async {
+        final servidorLocal = await HttpServer.bind(
+          InternetAddress.loopbackIPv4,
+          0,
+        );
+        addTearDown(() async => await servidorLocal.close(force: true));
+
+        final urlBase = 'http://127.0.0.1:${servidorLocal.port}';
+        SyncService.baseUrlOverride = urlBase;
+
+        final indiceDezThumbs = Indice();
+        final bytesPorId = <String, List<int>>{};
+        for (int i = 0; i < 10; i++) {
+          final id = 'pico_thumb_$i';
+          final bytes = utf8.encode('thumb_conteudo_$i');
+          bytesPorId[id] = bytes;
+          indiceDezThumbs.croquis.add(
+            ResumoCroqui()
+              ..id = id
+              ..nome = 'Pico $i'
+              ..checksumSha256Thumbnail = sha256.convert(bytes).toString(),
+          );
+        }
+
+        int thumbsEmVoo = 0;
+        int picoThumbsEmVoo = 0;
+        bool simularQuedaRedeAposPrimeira = false;
+        final thumbsRequisitadas = <String>{};
+        final queriesIndice = <String>[];
+
+        servidorLocal.listen((HttpRequest req) async {
+          if (req.uri.path.endsWith('indice.binarypb')) {
+            queriesIndice.add(req.uri.query);
+            req.response.statusCode = 200;
+            req.response.headers.set('etag', 'ETAG_THUMBS');
+            req.response.add(indiceDezThumbs.writeToBuffer());
+            await req.response.close();
+            return;
+          }
+          if (req.uri.path.contains('/thumbnails/')) {
+            final nomeArq = req.uri.pathSegments.last; // pico_thumb_X.webp
+            final id = nomeArq.replaceAll('.webp', '');
+            thumbsRequisitadas.add(id);
+
+            if (simularQuedaRedeAposPrimeira && id != 'pico_thumb_0') {
+              await Future<void>.delayed(const Duration(milliseconds: 20));
+              req.response.statusCode = 503;
+              await req.response.close();
+              return;
+            }
+
+            thumbsEmVoo++;
+            if (thumbsEmVoo > picoThumbsEmVoo) {
+              picoThumbsEmVoo = thumbsEmVoo;
+            }
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+            thumbsEmVoo--;
+            req.response.statusCode = 200;
+            req.response.add(bytesPorId[id]!);
+            await req.response.close();
+            return;
+          }
+          req.response.statusCode = 404;
+          await req.response.close();
+        });
+
+        final clienteLocal = ClienteHttpAresta.paraTestes(http.Client());
+        syncService = SyncService(
+          datasetRepository: datasetRepository,
+          storage: storage,
+          client: clienteLocal,
+          network: SyncNetwork(clienteLocal, Duration.zero),
+        );
+
+        // 1. Lote saudável: respeita limite máximo de 4 conexões simultâneas
+        await syncService.syncIndex(auto: true);
+        await syncService.tarefaMidiasEmSegundoPlano;
+
+        expect(picoThumbsEmVoo, equals(4));
+        final downloadsPath = datasetRepository.editorDeCroqui.downloadsPath(
+          tempDir.path,
+        );
+        expect(
+          File('$downloadsPath/thumbnails/pico_thumb_9.webp').existsSync(),
+          isTrue,
+        );
+
+        // 2. Lote com queda de rede: remove arquivos locais, ativa falha e valida curto-circuito + sem bypass
+        await Directory('$downloadsPath/thumbnails').delete(recursive: true);
+        await File('${datasetRepository.editorDeCroqui.indicePath(tempDir.path)}.etag')
+            .delete();
+        thumbsRequisitadas.clear();
+        queriesIndice.clear();
+        simularQuedaRedeAposPrimeira = true;
+
+        await syncService.syncIndex(auto: true);
+        await syncService.tarefaMidiasEmSegundoPlano;
+
+        expect(
+          thumbsRequisitadas.length,
+          lessThan(8),
+          reason: 'Deve abortar a fila restante de thumbnails ao detectar queda de rede',
+        );
+        expect(
+          File('$downloadsPath/thumbnails/pico_thumb_0.webp.tmp').existsSync(),
+          isTrue,
+          reason: 'A thumbnail já validada antes da queda deve ser preservada em .tmp',
+        );
+        expect(
+          queriesIndice.where((q) => q.contains('t=')).isEmpty,
+          isTrue,
+          reason: 'Não deve disparar syncIndex(forceBypassCache: true) em queda de rede',
+        );
+        expect(syncService.syncStatus.value, equals(SyncStatus.offline));
+
+        // 3. Quando a rede volta, reaproveita pico_thumb_0.webp.tmp sem novo GET HTTP para pico_thumb_0
+        thumbsRequisitadas.clear();
+        simularQuedaRedeAposPrimeira = false;
+
+        await syncService.syncIndex(auto: true);
+        await syncService.tarefaMidiasEmSegundoPlano;
+
+        expect(
+          thumbsRequisitadas.contains('pico_thumb_0'),
+          isFalse,
+          reason: 'O .tmp já validado antes da queda deve ser retomado sem rebaixar da CDN',
+        );
+        expect(
+          File('$downloadsPath/thumbnails/pico_thumb_0.webp').existsSync(),
+          isTrue,
+        );
+      },
+    );
+
+    test(
+      'syncService deve rejeitar SHA-256 divergente em memoria sem gravar .tmp e acionar forceBypassCache apenas em divergencia de integridade',
+      () async {
+        final servidorLocal = await HttpServer.bind(
+          InternetAddress.loopbackIPv4,
+          0,
+        );
+        addTearDown(() async => await servidorLocal.close(force: true));
+
+        final urlBase = 'http://127.0.0.1:${servidorLocal.port}';
+        SyncService.baseUrlOverride = urlBase;
+
+        final bytesReaisCdn = utf8.encode('thumbnail_nova_na_cdn');
+        final hashRealCdn = sha256.convert(bytesReaisCdn).toString();
+
+        final indiceObsoletoCache = Indice()
+          ..croquis.add(
+            ResumoCroqui()
+              ..id = 'pico_stale'
+              ..nome = 'Pico Stale'
+              ..checksumSha256Thumbnail = 'hash_antigo_invalido',
+          );
+
+        final indiceFrescoBypass = Indice()
+          ..croquis.add(
+            ResumoCroqui()
+              ..id = 'pico_stale'
+              ..nome = 'Pico Stale'
+              ..checksumSha256Thumbnail = hashRealCdn,
+          );
+
+        bool entregarIndiceCorrigidoNoBypass = false;
+        bool responderThumbCom404 = false;
+        final queriesIndice = <String>[];
+
+        servidorLocal.listen((HttpRequest req) async {
+          if (req.uri.path.endsWith('indice.binarypb')) {
+            queriesIndice.add(req.uri.query);
+            final ehBypass = req.uri.query.contains('t=');
+            final indiceResposta =
+                (ehBypass && entregarIndiceCorrigidoNoBypass)
+                ? indiceFrescoBypass
+                : indiceObsoletoCache;
+            req.response.statusCode = 200;
+            req.response.add(indiceResposta.writeToBuffer());
+            await req.response.close();
+            return;
+          }
+          if (req.uri.path.endsWith('pico_stale.webp')) {
+            if (responderThumbCom404 && !entregarIndiceCorrigidoNoBypass) {
+              req.response.statusCode = 404;
+              await req.response.close();
+              return;
+            }
+            req.response.statusCode = 200;
+            req.response.add(bytesReaisCdn);
+            await req.response.close();
+            return;
+          }
+          req.response.statusCode = 404;
+          await req.response.close();
+        });
+
+        final clienteLocal = ClienteHttpAresta.paraTestes(http.Client());
+        syncService = SyncService(
+          datasetRepository: datasetRepository,
+          storage: storage,
+          client: clienteLocal,
+          network: SyncNetwork(clienteLocal, Duration.zero),
+        );
+
+        final downloadsPath = datasetRepository.editorDeCroqui.downloadsPath(
+          tempDir.path,
+        );
+
+        // Caso 1: Hash diverge tanto antes quanto após o bypass -> aciona bypass 1 vez, falha com SyncStatus.error e NÃO deixa .tmp corrompido
+        await syncService.syncIndex(auto: true);
+        await syncService.tarefaMidiasEmSegundoPlano;
+
+        expect(queriesIndice.length, equals(2));
+        expect(queriesIndice.last, startsWith('t='));
+        expect(
+          File('$downloadsPath/thumbnails/pico_stale.webp.tmp').existsSync(),
+          isFalse,
+          reason: 'Não deve gravar nem deixar arquivo .tmp quando o SHA-256 em memória diverge',
+        );
+        expect(syncService.syncStatus.value, equals(SyncStatus.error));
+
+        // Caso 2: HTTP 404 em thumbnail referenciada pelo índice também aciona bypass 1 vez
+        queriesIndice.clear();
+        responderThumbCom404 = true;
+
+        await syncService.syncIndex(auto: true);
+        await syncService.tarefaMidiasEmSegundoPlano;
+
+        expect(queriesIndice.length, equals(2));
+        expect(queriesIndice.last, startsWith('t='));
+        expect(syncService.syncStatus.value, equals(SyncStatus.error));
+
+        // Caso 3: O bypass traz o índice fresco com o hash correto -> recupera e aplica a thumbnail!
+        queriesIndice.clear();
+        responderThumbCom404 = false;
+        entregarIndiceCorrigidoNoBypass = true;
+
+        await syncService.syncIndex(auto: true);
+        await syncService.tarefaMidiasEmSegundoPlano;
+
+        expect(queriesIndice.length, equals(2));
+        expect(
+          File('$downloadsPath/thumbnails/pico_stale.webp').existsSync(),
+          isTrue,
+        );
+      },
+    );
+
+    test(
+      'downloadCrag nao deve acionar forceBypassCache em falha de conectividade, mas deve acionar em divergencia de integridade',
+      () async {
+        final queriesIndice = <String>[];
+        final resumo = ResumoCroqui()
+          ..id = 'pico_dl_seletivo'
+          ..nome = 'Pico Seletivo'
+          ..caminhoRelativo = 'croquis/pico_dl_seletivo/compilado.binarypb'
+          ..checksumSha256Croqui = 'hash_v1';
+        final indice = Indice()..croquis.add(resumo);
+
+        final servidorLocal = await HttpServer.bind(
+          InternetAddress.loopbackIPv4,
+          0,
+        );
+        addTearDown(() async => await servidorLocal.close(force: true));
+        SyncService.baseUrlOverride = 'http://127.0.0.1:${servidorLocal.port}';
+
+        servidorLocal.listen((HttpRequest req) async {
+          if (req.uri.path.endsWith('indice.binarypb')) {
+            queriesIndice.add(req.uri.query);
+            req.response.statusCode = 200;
+            req.response.add(indice.writeToBuffer());
+          } else {
+            req.response.statusCode = 404;
+          }
+          await req.response.close();
+        });
+
+        final clienteLocal = ClienteHttpAresta.paraTestes(http.Client());
+        syncService = SyncService(
+          datasetRepository: datasetRepository,
+          storage: storage,
+          client: clienteLocal,
+          network: SyncNetwork(clienteLocal, Duration.zero),
+        );
+
+        int chamadasIsolate = 0;
+        bool simularDivergencia = false;
+        syncService.mockIsolateSpawn = (mainFunc, args) async {
+          chamadasIsolate++;
+          args.sendPort.send(
+            DownloadIsolateResult(
+              filesToDelete: [],
+              filesToRename: {},
+              error: 'Falha simulada',
+              teveFalhaConectividade: !simularDivergencia,
+              teveDivergenciaIntegridade: simularDivergencia,
+            ),
+          );
+        };
+
+        // 1. Falha de conectividade -> 1 sync normal, 1 tentativa de isolate, ZERO forceBypassCache
+        final okRede = await syncService.downloadCrag(resumo);
+        await syncService.tarefaMidiasEmSegundoPlano;
+        expect(okRede, isFalse);
+        expect(chamadasIsolate, equals(1));
+        expect(queriesIndice.where((q) => q.contains('t=')).isEmpty, isTrue);
+
+        // 2. Divergência de integridade -> aciona forceBypassCache e 2ª tentativa de isolate
+        chamadasIsolate = 0;
+        queriesIndice.clear();
+        simularDivergencia = true;
+
+        final okIntegridade = await syncService.downloadCrag(resumo);
+        await syncService.tarefaMidiasEmSegundoPlano;
+        expect(okIntegridade, isFalse);
+        expect(chamadasIsolate, equals(2));
+        expect(queriesIndice.any((q) => q.contains('t=')), isTrue);
       },
     );
   });

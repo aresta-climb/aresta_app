@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:io';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../aresta_api/openapi/generated/dart/catalogo.dart';
@@ -33,6 +34,8 @@ class _SyncUpdates {
   final List<String> failedPicos = [];
   final List<String> picosAtualizadosComSucesso = [];
   bool hasErrors = false;
+  bool teveDivergenciaIntegridade = false;
+  bool teveFalhaConectividade = false;
 
   /// Combina as operações pendentes de outro [other] com este agregador.
   void merge(_SyncUpdates other) {
@@ -42,6 +45,8 @@ class _SyncUpdates {
     failedPicos.addAll(other.failedPicos);
     picosAtualizadosComSucesso.addAll(other.picosAtualizadosComSucesso);
     if (other.hasErrors) hasErrors = true;
+    if (other.teveDivergenciaIntegridade) teveDivergenciaIntegridade = true;
+    if (other.teveFalhaConectividade) teveFalhaConectividade = true;
   }
 }
 
@@ -263,6 +268,8 @@ class SyncService {
   }
 
   final Map<String, Future<bool>> _downloadsPorPicoAtivos = {};
+  final Map<String, ({bool divergenciaIntegridade, bool falhaConectividade})>
+      _diagnosticoDownloadManualPorPico = {};
 
   /// Realiza o download completo de um Crag e seus arquivos associados para o armazenamento local.
   ///
@@ -342,9 +349,9 @@ class SyncService {
       );
       bool success = !updates.hasErrors;
 
-      if (!success) {
-        // Se falhou, pode ser devido a um Hash Mismatch (nosso índice local está obsoleto
-        // e a CDN buscou um arquivo novo). Vamos forçar uma atualização do índice e tentar de novo.
+      if (!success && updates.teveDivergenciaIntegridade) {
+        // Se falhou por divergência de integridade (SHA-256 ou HTTP 4xx), nosso índice local pode estar
+        // obsoleto em relação à CDN. Forçamos uma atualização do índice ignorando cache e tentamos de novo.
         AppLogger.instance.logAviso(
           '🛑 [SyncService] Tentativa 1 de download de $id falhou. Forçando atualização do índice ignorando o cache...',
         );
@@ -373,6 +380,10 @@ class SyncService {
             '[SyncService] Falha definitiva no download do croqui $id após retentativa.',
           );
         }
+      } else if (!success) {
+        AppLogger.instance.logAviso(
+          '[SyncService] Falha no download do croqui $id por indisponibilidade de rede.',
+        );
       }
 
       if (success) {
@@ -390,8 +401,16 @@ class SyncService {
         TelemetryService.instance.logAcaoExplorar(id, 'baixar');
       }
 
+      _diagnosticoDownloadManualPorPico[id] = (
+        divergenciaIntegridade: updates.teveDivergenciaIntegridade,
+        falhaConectividade: updates.teveFalhaConectividade,
+      );
       return success;
     } catch (e, stack) {
+      _diagnosticoDownloadManualPorPico[id] = (
+        divergenciaIntegridade: false,
+        falhaConectividade: AppLogger.isFalhaConexaoOuTimeout(e),
+      );
       AppLogger.instance.logFalhaSyncOuDownload(
         'Erro ao baixar croqui $id',
         error: e,
@@ -742,7 +761,7 @@ class SyncService {
       AppLogger.instance.logAviso(
         '[SyncService] Falha na atualização de ${failedPicos.length} picos ou nas thumbnails. O índice não será sobrescrito.',
       );
-      if (!forceBypassCache) {
+      if (!forceBypassCache && globalUpdates.teveDivergenciaIntegridade) {
         AppLogger.instance.logAviso(
           '[SyncService] Falha na atualização de picos possivelmente devido a cache stale. Tentando novamente forçando bypass de cache...',
         );
@@ -754,10 +773,17 @@ class SyncService {
         failedPicos.clear();
         failedPicos.addAll(fallbackFailedPicos);
       } else {
-        AppLogger.instance.logAviso(
-          '[SyncService] Falha definitiva na sincronização após tentativa de bypass de cache.',
-        );
-        syncStatus.value = SyncStatus.error;
+        if (forceBypassCache) {
+          AppLogger.instance.logAviso(
+            '[SyncService] Falha definitiva na sincronização após tentativa de bypass de cache.',
+          );
+        }
+        final bool somenteFalhaConectividade =
+            globalUpdates.teveFalhaConectividade &&
+            !globalUpdates.teveDivergenciaIntegridade;
+        syncStatus.value = somenteFalhaConectividade
+            ? SyncStatus.offline
+            : SyncStatus.error;
         TelemetryService.instance.logResultadoSincronizacao('erro');
         cronometroFase2.stop();
         await ServicoPerformance.instancia.registrarSyncIndexFase2(
@@ -1009,6 +1035,14 @@ class SyncService {
               } else {
                 updates.failedPicos.add(newResumo.nome);
                 updates.hasErrors = true;
+                final diag = _diagnosticoDownloadManualPorPico[newResumo.id];
+                if (diag != null) {
+                  updates.teveDivergenciaIntegridade =
+                      updates.teveDivergenciaIntegridade ||
+                      diag.divergenciaIntegridade;
+                  updates.teveFalhaConectividade =
+                      updates.teveFalhaConectividade || diag.falhaConectividade;
+                }
               }
               continue;
             }
@@ -1022,6 +1056,12 @@ class SyncService {
             if (picoUpdates.hasErrors) {
               updates.failedPicos.add(newResumo.nome);
               updates.hasErrors = true;
+              if (picoUpdates.teveDivergenciaIntegridade) {
+                updates.teveDivergenciaIntegridade = true;
+              }
+              if (picoUpdates.teveFalhaConectividade) {
+                updates.teveFalhaConectividade = true;
+              }
             } else {
               updates.picosAtualizadosComSucesso.add(newResumo.id);
               updates.merge(picoUpdates);
@@ -1093,7 +1133,8 @@ class SyncService {
         }
       }
 
-      final List<Future<bool>> downloadTasks = [];
+      final List<({String url, String thumbPath, String tmpPath, String newHash})>
+          thumbnailsPendentes = [];
 
       for (var newResumo in newIndice.croquis) {
         if (newResumo.checksumSha256Thumbnail.isEmpty) continue;
@@ -1115,25 +1156,44 @@ class SyncService {
         }
 
         if (needsDownload) {
-          final url = '$baseUrl/thumbnails/$id.webp';
-          final tmpPath = '$thumbPath.tmp';
-
-          downloadTasks.add(
-            _downloadFileAtomic(url, tmpPath, newHash).then((success) {
-              if (success) {
-                updates.filesToRename[tmpPath] = thumbPath;
-              }
-              return success;
-            }),
-          );
+          thumbnailsPendentes.add((
+            url: '$baseUrl/thumbnails/$id.webp',
+            thumbPath: thumbPath,
+            tmpPath: '$thumbPath.tmp',
+            newHash: newHash,
+          ));
         }
       }
 
-      // Aguarda todos os downloads de thumbnails completarem paralelamente
-      if (downloadTasks.isNotEmpty) {
-        AppLogger.instance.logInfo('Baixando ${downloadTasks.length} thumbnails...');
-        final results = await Future.wait(downloadTasks);
-        if (results.any((success) => !success)) {
+      // Executa os downloads de thumbnails com concorrência limitada e curto-circuito em queda de rede
+      if (thumbnailsPendentes.isNotEmpty) {
+        AppLogger.instance.logInfo(
+          'Baixando ${thumbnailsPendentes.length} thumbnails...',
+        );
+        final results = await executarLoteComConcorrenciaLimitada(
+          itens: thumbnailsPendentes,
+          limiteConcorrencia: kLimiteConcorrenciaDownloads,
+          deveAbortarFila: () => updates.teveFalhaConectividade,
+          executarItem: (item) async {
+            final res = await _downloadFileAtomic(
+              item.url,
+              item.tmpPath,
+              item.newHash,
+            );
+            if (res.sucesso) {
+              updates.filesToRename[item.tmpPath] = item.thumbPath;
+            }
+            if (res.divergenciaIntegridade) {
+              updates.teveDivergenciaIntegridade = true;
+            }
+            if (res.falhaConectividade) {
+              updates.teveFalhaConectividade = true;
+            }
+            return res.sucesso;
+          },
+        );
+        if (results.length < thumbnailsPendentes.length ||
+            results.any((success) => !success)) {
           updates.hasErrors = true;
         }
       }
@@ -1222,6 +1282,12 @@ class SyncService {
           if (message.error != null) {
             tratarErroDownloadIsolate(id, message);
             updates.hasErrors = true;
+            if (message.teveDivergenciaIntegridade) {
+              updates.teveDivergenciaIntegridade = true;
+            }
+            if (message.teveFalhaConectividade) {
+              updates.teveFalhaConectividade = true;
+            }
             return updates;
           }
 
@@ -1296,9 +1362,10 @@ class SyncService {
     }
   }
 
-  /// Realiza o download atômico de um arquivo, validando seu hash logo
-  /// após salvar no disco em formato `.tmp`.
-  Future<bool> _downloadFileAtomic(
+  /// Realiza o download atômico de um arquivo, validando seu hash SHA-256 em memória
+  /// antes de gravar no disco em formato `.tmp` e classificando a causa em caso de falha.
+  Future<({bool sucesso, bool divergenciaIntegridade, bool falhaConectividade})>
+      _downloadFileAtomic(
     String fileUrl,
     String tmpFilePath,
     String expectedHash,
@@ -1310,8 +1377,14 @@ class SyncService {
       );
 
       if (isTmpValid) {
-        AppLogger.instance.logInfo('Resumed existing .tmp file for $fileUrl (hash matches).');
-        return true;
+        AppLogger.instance.logInfo(
+          'Resumed existing .tmp file for $fileUrl (hash matches).',
+        );
+        return (
+          sucesso: true,
+          divergenciaIntegridade: false,
+          falhaConectividade: false,
+        );
       }
 
       // Furador de cache (Cache-Busting) para CDNs (Cloudflare/GitHub Pages)
@@ -1322,33 +1395,61 @@ class SyncService {
           : '$fileUrl?v=$expectedHash';
 
       AppLogger.instance.logInfo('Downloading file: $cacheBustingUrl to .tmp');
-      final bytes = await _network.downloadFile(cacheBustingUrl);
+      final resultado = await _network.baixarArquivoComDiagnostico(
+        cacheBustingUrl,
+      );
 
-      if (bytes == null) {
-        AppLogger.instance.logAviso(
-          'Failed to download $fileUrl (null returned)',
-        );
-        return false;
+      switch (resultado) {
+        case DownloadArquivoFalhaConectividade():
+          AppLogger.instance.logAviso(
+            'Failed to download $fileUrl (null returned)',
+          );
+          return (
+            sucesso: false,
+            divergenciaIntegridade: false,
+            falhaConectividade: true,
+          );
+        case DownloadArquivoFalhaServidor(:final statusCode):
+          AppLogger.instance.logAviso(
+            'Failed to download $fileUrl (null returned)',
+          );
+          return (
+            sucesso: false,
+            divergenciaIntegridade: statusCode >= 400 && statusCode < 500,
+            falhaConectividade: false,
+          );
+        case DownloadArquivoSucesso(:final bytes):
+          final hashCalculado = sha256.convert(bytes).toString();
+          if (expectedHash.isEmpty || hashCalculado != expectedHash) {
+            AppLogger.instance.logError(
+              'Hash mismatch for $fileUrl.',
+              stackTrace: StackTrace.current,
+            );
+            return (
+              sucesso: false,
+              divergenciaIntegridade: true,
+              falhaConectividade: false,
+            );
+          }
+
+          await _storage.saveTmpFile(tmpFilePath, bytes);
+          return (
+            sucesso: true,
+            divergenciaIntegridade: false,
+            falhaConectividade: false,
+          );
       }
-
-      await _storage.saveTmpFile(tmpFilePath, bytes);
-
-      if (!await _storage.validateExistingTmpFile(tmpFilePath, expectedHash)) {
-        AppLogger.instance.logError(
-          'Hash mismatch for $fileUrl.',
-          stackTrace: StackTrace.current,
-        );
-        return false;
-      }
-
-      return true;
     } catch (e, stackTrace) {
       AppLogger.instance.logFalhaSyncOuDownload(
         'Exception downloading file $fileUrl',
         error: e,
         stackTrace: stackTrace,
       );
-      return false;
+      return (
+        sucesso: false,
+        divergenciaIntegridade: false,
+        falhaConectividade: AppLogger.isFalhaConexaoOuTimeout(e),
+      );
     }
   }
 

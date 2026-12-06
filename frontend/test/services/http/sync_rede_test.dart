@@ -258,4 +258,118 @@ void main() {
       expect(respJsonInvalido, isNull);
     });
   });
+
+  group('SyncNetwork - baixarArquivoComDiagnostico e concorrencia limitada', () {
+    test('deve retornar DownloadArquivoSucesso quando o servidor responder HTTP 200 com bytes', () async {
+      tratadorRequisicao = (request) async {
+        request.response.statusCode = 200;
+        request.response.add([10, 20, 30]);
+        await request.response.close();
+      };
+
+      final rede = SyncNetwork(null, Duration.zero);
+      final resultado = await rede.baixarArquivoComDiagnostico('$urlBase/thumb.webp');
+
+      expect(resultado, isA<DownloadArquivoSucesso>());
+      expect((resultado as DownloadArquivoSucesso).bytes, equals([10, 20, 30]));
+    });
+
+    test('deve retornar DownloadArquivoFalhaConectividade em SocketException ou status transitorio 503/429', () async {
+      final clienteSemRede = ClienteHttpAresta.paraTestes(
+        MockClient((_) async => throw const SocketException('Rede indisponivel')),
+      );
+      final redeOffline = SyncNetwork(clienteSemRede, Duration.zero);
+      final resSocket = await redeOffline.baixarArquivoComDiagnostico(
+        '$urlBase/thumb.webp',
+        retries: 2,
+      );
+      expect(resSocket, isA<DownloadArquivoFalhaConectividade>());
+
+      int statusServidor = 503;
+      tratadorRequisicao = (request) async {
+        request.response.statusCode = statusServidor;
+        await request.response.close();
+      };
+
+      final rede = SyncNetwork(null, Duration.zero);
+      expect(
+        await rede.baixarArquivoComDiagnostico('$urlBase/thumb.webp', retries: 1),
+        isA<DownloadArquivoFalhaConectividade>(),
+      );
+
+      statusServidor = 429;
+      expect(
+        await rede.baixarArquivoComDiagnostico('$urlBase/thumb.webp', retries: 1),
+        isA<DownloadArquivoFalhaConectividade>(),
+      );
+    });
+
+    test('deve retornar DownloadArquivoFalhaServidor com statusCode quando o servidor responder 404 ou 500', () async {
+      int statusServidor = 404;
+      tratadorRequisicao = (request) async {
+        request.response.statusCode = statusServidor;
+        await request.response.close();
+      };
+
+      final rede = SyncNetwork(null, Duration.zero);
+      final res404 = await rede.baixarArquivoComDiagnostico('$urlBase/ausente.webp');
+      expect(res404, isA<DownloadArquivoFalhaServidor>());
+      expect((res404 as DownloadArquivoFalhaServidor).statusCode, equals(404));
+
+      statusServidor = 500;
+      final res500 = await rede.baixarArquivoComDiagnostico('$urlBase/erro500.webp');
+      expect(res500, isA<DownloadArquivoFalhaServidor>());
+      expect((res500 as DownloadArquivoFalhaServidor).statusCode, equals(500));
+    });
+
+    test('deve limitar a concorrencia maxima a 4 tarefas simultaneas em executarLoteComConcorrenciaLimitada', () async {
+      int emVooAtual = 0;
+      int picoEmVoo = 0;
+      final processados = <int>[];
+
+      final resultados = await executarLoteComConcorrenciaLimitada<int, int>(
+        itens: List<int>.generate(12, (i) => i),
+        limiteConcorrencia: 4,
+        executarItem: (item) async {
+          emVooAtual++;
+          if (emVooAtual > picoEmVoo) {
+            picoEmVoo = emVooAtual;
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 15));
+          processados.add(item);
+          emVooAtual--;
+          return item * 2;
+        },
+      );
+
+      expect(picoEmVoo, equals(4));
+      expect(processados.length, equals(12));
+      expect(resultados, equals(List<int>.generate(12, (i) => i * 2)));
+    });
+
+    test('deve abortar itens restantes na fila imediatamente quando deveAbortarFila sinalizar falha de rede', () async {
+      bool redeCaiu = false;
+      final iniciados = <int>[];
+
+      final resultados = await executarLoteComConcorrenciaLimitada<int, bool>(
+        itens: List<int>.generate(10, (i) => i),
+        limiteConcorrencia: 2,
+        deveAbortarFila: () => redeCaiu,
+        executarItem: (item) async {
+          iniciados.add(item);
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+          if (item == 1) {
+            redeCaiu = true;
+            return false;
+          }
+          return true;
+        },
+      );
+
+      // Com 2 workers e aborto disparado no item 1, nao deve iniciar os itens do fim da fila
+      expect(iniciados.length, lessThan(6));
+      expect(resultados.length, equals(iniciados.length));
+      expect(resultados, contains(false));
+    });
+  });
 }

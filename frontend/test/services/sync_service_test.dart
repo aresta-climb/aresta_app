@@ -1089,8 +1089,9 @@ void main() {
         );
         expect(
           syncService.syncStatus.value,
-          SyncStatus.error,
-          reason: 'Status deve refletir o erro do syncIndex',
+          SyncStatus.offline,
+          reason:
+              'Como o download da thumbnail falhou por SocketException, o status final deve refletir indisponibilidade de rede (offline)',
         );
         expect(
           mockTelemetry.recordedEvents,

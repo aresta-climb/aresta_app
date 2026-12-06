@@ -457,5 +457,249 @@ void main() {
         );
       },
     );
+
+    test(
+      'downloadIsolateMain deve respeitar limite maximo de 4 downloads simultaneos de midias externas',
+      () async {
+        final downloadsDir = Directory('${tempDir.path}/downloads')
+          ..createSync(recursive: true);
+
+        final croqui = Croqui()
+          ..id = 'pico_concorrencia'
+          ..nome = 'Pico Concorrencia';
+        final conteudosPorNome = <String, List<int>>{};
+
+        for (int i = 0; i < 10; i++) {
+          final nome = 'foto_$i.webp';
+          final bytes = utf8.encode('conteudo_foto_$i');
+          conteudosPorNome[nome] = bytes;
+          croqui.arquivosExternos.add(
+            ArquivoExterno()
+              ..caminho = nome
+              ..checksumSha256 = sha256.convert(bytes).toString(),
+          );
+        }
+
+        final croquiBytes = croqui.writeToBuffer();
+        final croquiHash = sha256.convert(croquiBytes).toString();
+
+        int fotosEmVoo = 0;
+        int picoFotosEmVoo = 0;
+
+        localServer.listen((request) async {
+          if (request.uri.path.endsWith('compilado.binarypb')) {
+            request.response.statusCode = 200;
+            request.response.add(croquiBytes);
+            await request.response.close();
+            return;
+          }
+          final segmento = request.uri.pathSegments.last;
+          fotosEmVoo++;
+          if (fotosEmVoo > picoFotosEmVoo) {
+            picoFotosEmVoo = fotosEmVoo;
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 25));
+          fotosEmVoo--;
+          request.response.statusCode = 200;
+          request.response.add(conteudosPorNome[segmento]!);
+          await request.response.close();
+        });
+
+        final resumo = ResumoCroqui()
+          ..id = 'pico_concorrencia'
+          ..nome = 'Pico Concorrencia'
+          ..caminhoRelativo = 'picos/pico_concorrencia/compilado.binarypb'
+          ..checksumSha256Croqui = croquiHash;
+
+        final receivePort = ReceivePort();
+        final resultCompleter = Completer<DownloadIsolateResult>();
+        receivePort.listen((msg) {
+          if (msg is DownloadIsolateResult) {
+            resultCompleter.complete(msg);
+            receivePort.close();
+          }
+        });
+
+        await downloadIsolateMain(
+          DownloadIsolateArgs(
+            newResumoBytes: resumo.writeToBuffer(),
+            downloadsDirPath: downloadsDir.path,
+            baseUrl: 'http://${localServer.address.address}:${localServer.port}',
+            sendPort: receivePort.sendPort,
+          ),
+        );
+
+        final result = await resultCompleter.future.timeout(
+          const Duration(seconds: 5),
+        );
+        expect(result.error, isNull);
+        expect(picoFotosEmVoo, equals(4));
+        expect(result.filesToRename.length, equals(11)); // 1 binarypb + 10 fotos
+      },
+    );
+
+    test(
+      'downloadIsolateMain deve rejeitar SHA-256 divergente ou HTTP 404 sem gravar .tmp invalido e marcando teveDivergenciaIntegridade',
+      () async {
+        final downloadsDir = Directory('${tempDir.path}/downloads')
+          ..createSync(recursive: true);
+
+        final croqui = Croqui()
+          ..id = 'pico_hash_errado'
+          ..nome = 'Pico Hash Errado'
+          ..arquivosExternos.add(
+            ArquivoExterno()
+              ..caminho = 'foto_adulterada.webp'
+              ..checksumSha256 = 'hash_esperado_diferente',
+          );
+        final croquiBytes = croqui.writeToBuffer();
+        final croquiHash = sha256.convert(croquiBytes).toString();
+
+        int statusFoto = 200;
+        localServer.listen((request) async {
+          if (request.uri.path.endsWith('compilado.binarypb')) {
+            request.response.statusCode = 200;
+            request.response.add(croquiBytes);
+            await request.response.close();
+          } else {
+            request.response.statusCode = statusFoto;
+            if (statusFoto == 200) {
+              request.response.add(utf8.encode('bytes_adulterados'));
+            }
+            await request.response.close();
+          }
+        });
+
+        final resumo = ResumoCroqui()
+          ..id = 'pico_hash_errado'
+          ..nome = 'Pico Hash Errado'
+          ..caminhoRelativo = 'picos/pico_hash_errado/compilado.binarypb'
+          ..checksumSha256Croqui = croquiHash;
+
+        Future<DownloadIsolateResult> executar() async {
+          final receivePort = ReceivePort();
+          final completer = Completer<DownloadIsolateResult>();
+          receivePort.listen((msg) {
+            if (msg is DownloadIsolateResult) {
+              completer.complete(msg);
+              receivePort.close();
+            }
+          });
+          await downloadIsolateMain(
+            DownloadIsolateArgs(
+              newResumoBytes: resumo.writeToBuffer(),
+              downloadsDirPath: downloadsDir.path,
+              baseUrl:
+                  'http://${localServer.address.address}:${localServer.port}',
+              sendPort: receivePort.sendPort,
+            ),
+          );
+          return completer.future.timeout(const Duration(seconds: 5));
+        }
+
+        final resHash = await executar();
+        expect(resHash.error, isNotNull);
+        expect(resHash.teveDivergenciaIntegridade, isTrue);
+        expect(resHash.teveFalhaConectividade, isFalse);
+        expect(
+          File(
+            '${downloadsDir.path}/pico_hash_errado/foto_adulterada.webp.tmp',
+          ).existsSync(),
+          isFalse,
+        );
+
+        statusFoto = 404;
+        final res404 = await executar();
+        expect(res404.error, isNotNull);
+        expect(res404.teveDivergenciaIntegridade, isTrue);
+        expect(res404.teveFalhaConectividade, isFalse);
+      },
+    );
+
+    test(
+      'downloadIsolateMain deve abortar fila restante em queda de conectividade preservando .tmp validos e marcando teveFalhaConectividade',
+      () async {
+        final downloadsDir = Directory('${tempDir.path}/downloads')
+          ..createSync(recursive: true);
+
+        final croqui = Croqui()
+          ..id = 'pico_curto_circuito'
+          ..nome = 'Pico Curto Circuito';
+        final bytesFoto0 = utf8.encode('foto_0_valida');
+
+        for (int i = 0; i < 12; i++) {
+          final bytes = i == 0 ? bytesFoto0 : utf8.encode('foto_$i');
+          croqui.arquivosExternos.add(
+            ArquivoExterno()
+              ..caminho = 'foto_$i.webp'
+              ..checksumSha256 = sha256.convert(bytes).toString(),
+          );
+        }
+
+        final croquiBytes = croqui.writeToBuffer();
+        final croquiHash = sha256.convert(croquiBytes).toString();
+        final fotosSolicitadas = <String>{};
+
+        localServer.listen((request) async {
+          if (request.uri.path.endsWith('compilado.binarypb')) {
+            request.response.statusCode = 200;
+            request.response.add(croquiBytes);
+            await request.response.close();
+            return;
+          }
+          final nome = request.uri.pathSegments.last;
+          fotosSolicitadas.add(nome);
+          if (nome == 'foto_0.webp') {
+            request.response.statusCode = 200;
+            request.response.add(bytesFoto0);
+            await request.response.close();
+          } else {
+            // Simula queda de conectividade / timeout nas demais fotos em voo
+            await Future<void>.delayed(const Duration(milliseconds: 250));
+            request.response.statusCode = 503;
+            await request.response.close();
+          }
+        });
+
+        final resumo = ResumoCroqui()
+          ..id = 'pico_curto_circuito'
+          ..nome = 'Pico Curto Circuito'
+          ..caminhoRelativo = 'picos/pico_curto_circuito/compilado.binarypb'
+          ..checksumSha256Croqui = croquiHash;
+
+        final receivePort = ReceivePort();
+        final completer = Completer<DownloadIsolateResult>();
+        receivePort.listen((msg) {
+          if (msg is DownloadIsolateResult) {
+            completer.complete(msg);
+            receivePort.close();
+          }
+        });
+
+        await downloadIsolateMain(
+          DownloadIsolateArgs(
+            newResumoBytes: resumo.writeToBuffer(),
+            downloadsDirPath: downloadsDir.path,
+            baseUrl: 'http://${localServer.address.address}:${localServer.port}',
+            sendPort: receivePort.sendPort,
+            timeoutDuration: const Duration(milliseconds: 60),
+          ),
+        );
+
+        final res = await completer.future.timeout(const Duration(seconds: 5));
+        expect(res.error, isNotNull);
+        expect(res.teveFalhaConectividade, isTrue);
+        expect(res.teveDivergenciaIntegridade, isFalse);
+        // Com limite 4 e falha de rede nos workers iniciais, nao deve disparar todas as 12 fotos
+        expect(fotosSolicitadas.length, lessThan(8));
+        // A foto_0 que ja havia concluido permanece salva como .tmp para retomada futura
+        expect(
+          File(
+            '${downloadsDir.path}/pico_curto_circuito/foto_0.webp.tmp',
+          ).existsSync(),
+          isTrue,
+        );
+      },
+    );
   });
 }

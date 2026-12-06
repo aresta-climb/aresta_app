@@ -3,11 +3,13 @@
 
 import 'dart:io';
 import 'dart:isolate';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import '../../aresta_api/proto/generated/indice.pb.dart';
 import '../firebase/app_logger.dart';
 import 'cliente_http_aresta.dart';
 import 'sync_armazenamento.dart';
+import 'sync_rede.dart';
 
 /// Argumentos necessários para instanciar o [downloadIsolateMain].
 ///
@@ -45,12 +47,21 @@ class DownloadIsolateResult {
   final String? error;
   final String? rastreamentoPilha;
 
+  /// Indica se a falha foi causada por divergência de SHA-256 ou recurso ausente (`HTTP 4xx`),
+  /// sinalizando que o índice local pode estar obsoleto em relação à CDN.
+  final bool teveDivergenciaIntegridade;
+
+  /// Indica se a falha decorreu de queda de rede, socket abortado, timeout ou gateway transitório (`5xx`/`429`).
+  final bool teveFalhaConectividade;
+
   DownloadIsolateResult({
     required this.filesToDelete,
     required this.filesToRename,
     this.newPicoDataBytes,
     this.error,
     this.rastreamentoPilha,
+    this.teveDivergenciaIntegridade = false,
+    this.teveFalhaConectividade = false,
   });
 }
 
@@ -91,6 +102,8 @@ Future<void> downloadIsolateMain(DownloadIsolateArgs args) async {
 
     final List<String> errosDownloads = [];
     String? ultimoRastreamentoPilha;
+    bool teveDivergenciaIntegridade = false;
+    bool teveFalhaConectividade = false;
 
     // Auxiliar para download atômico com aproveitamento do cache volátil (temp_cache) e retentativas resilientes.
     Future<bool> downloadAtomic(
@@ -163,10 +176,15 @@ Future<void> downloadIsolateMain(DownloadIsolateArgs args) async {
                 'HTTP ${response.statusCode} ao baixar $cacheBustingUrl';
             AppLogger.instance.logAviso('🛑 [SyncIsolate] $erroMsg (tentativa $tentativa/$maxTentativas)');
 
-            if (ehStatusTransitorio(response.statusCode) &&
-                tentativa < maxTentativas) {
-              await Future.delayed(Duration(milliseconds: 150 * tentativa));
-              continue;
+            if (ehStatusTransitorio(response.statusCode)) {
+              if (tentativa < maxTentativas) {
+                await Future.delayed(Duration(milliseconds: 150 * tentativa));
+                continue;
+              }
+              teveFalhaConectividade = true;
+            } else if (response.statusCode >= 400 &&
+                response.statusCode < 500) {
+              teveDivergenciaIntegridade = true;
             }
 
             errosDownloads.add(erroMsg);
@@ -174,17 +192,19 @@ Future<void> downloadIsolateMain(DownloadIsolateArgs args) async {
             return false;
           }
 
-          await storage.saveTmpFile(tmpPath, response.bodyBytes);
-          final valido =
-              await storage.validateExistingTmpFile(tmpPath, expectedHash);
-          if (!valido) {
+          final hashCalculado = sha256.convert(response.bodyBytes).toString();
+          if (expectedHash.isEmpty || hashCalculado != expectedHash) {
             final erroMsg =
                 'Checksum SHA-256 inválido para $tmpPath. Esperado: $expectedHash';
             AppLogger.instance.logAviso('🛑 [SyncIsolate] $erroMsg');
             errosDownloads.add(erroMsg);
             ultimoRastreamentoPilha = StackTrace.current.toString();
+            teveDivergenciaIntegridade = true;
+            return false;
           }
-          return valido;
+
+          await storage.saveTmpFile(tmpPath, response.bodyBytes);
+          return true;
         } catch (e, stack) {
           final erroMsg = 'Exceção ao baixar $fileUrl: $e';
           AppLogger.instance.logAviso(
@@ -196,6 +216,9 @@ Future<void> downloadIsolateMain(DownloadIsolateArgs args) async {
             continue;
           }
 
+          if (AppLogger.isFalhaConexaoOuTimeout(e)) {
+            teveFalhaConectividade = true;
+          }
           errosDownloads.add(erroMsg);
           ultimoRastreamentoPilha = stack.toString();
           return false;
@@ -222,6 +245,8 @@ Future<void> downloadIsolateMain(DownloadIsolateArgs args) async {
           error: 'Falha ao baixar binarypb de $url$detalhe',
           rastreamentoPilha:
               ultimoRastreamentoPilha ?? StackTrace.current.toString(),
+          teveDivergenciaIntegridade: teveDivergenciaIntegridade,
+          teveFalhaConectividade: teveFalhaConectividade,
         ),
       );
       return;
@@ -235,6 +260,7 @@ Future<void> downloadIsolateMain(DownloadIsolateArgs args) async {
           filesToRename: {},
           error: 'Falha ao ler dados do croqui baixado em $tmpPicoFilePath',
           rastreamentoPilha: StackTrace.current.toString(),
+          teveDivergenciaIntegridade: true,
         ),
       );
       return;
@@ -306,7 +332,8 @@ Future<void> downloadIsolateMain(DownloadIsolateArgs args) async {
       args.sendPort.send(1.0);
     }
 
-    final List<Future<bool>> downloadFutures = [];
+    final List<({String remotePath, String localPath, String checksum})>
+        midiasPendentes = [];
     for (var newExt in newPicoData.arquivosExternos) {
       String localPath = newExt.caminho;
       if (localPath.startsWith('/')) localPath = localPath.substring(1);
@@ -327,35 +354,41 @@ Future<void> downloadIsolateMain(DownloadIsolateArgs args) async {
             (baseDir.isNotEmpty && !localPath.startsWith(baseDir))
             ? '$baseDir/$localPath'
             : localPath;
-        downloadFutures.add(
-          downloadAtomic(
-            '${args.baseUrl}/$remotePath',
-            '$picoDirPath/$localPath.tmp',
-            newExt.checksumSha256,
-            caminhoRelativo: localPath,
-          ).then((success) {
-            if (success) {
-              filesToRename['$picoDirPath/$localPath.tmp'] =
-                  '$picoDirPath/$localPath';
-            }
-            processedFiles++;
-            args.sendPort.send(0.05 + (0.95 * (processedFiles / totalFiles)));
-            return success;
-          }).catchError((_) {
-            processedFiles++;
-            args.sendPort.send(0.05 + (0.95 * (processedFiles / totalFiles)));
-            return false;
-          }),
-        );
+        midiasPendentes.add((
+          remotePath: remotePath,
+          localPath: localPath,
+          checksum: newExt.checksumSha256,
+        ));
       } else {
         processedFiles++;
         args.sendPort.send(0.05 + (0.95 * (processedFiles / totalFiles)));
       }
     }
 
-    if (downloadFutures.isNotEmpty) {
-      final results = await Future.wait(downloadFutures);
-      if (results.any((success) => !success)) {
+    if (midiasPendentes.isNotEmpty) {
+      final results = await executarLoteComConcorrenciaLimitada(
+        itens: midiasPendentes,
+        limiteConcorrencia: kLimiteConcorrenciaDownloads,
+        deveAbortarFila: () => teveFalhaConectividade,
+        executarItem: (midia) async {
+          final success = await downloadAtomic(
+            '${args.baseUrl}/${midia.remotePath}',
+            '$picoDirPath/${midia.localPath}.tmp',
+            midia.checksum,
+            caminhoRelativo: midia.localPath,
+          );
+          if (success) {
+            filesToRename['$picoDirPath/${midia.localPath}.tmp'] =
+                '$picoDirPath/${midia.localPath}';
+          }
+          processedFiles++;
+          args.sendPort.send(0.05 + (0.95 * (processedFiles / totalFiles)));
+          return success;
+        },
+      );
+
+      if (results.length < midiasPendentes.length ||
+          results.any((success) => !success)) {
         final detalhe = errosDownloads.isNotEmpty
             ? ': ${errosDownloads.join("; ")}'
             : '';
@@ -367,6 +400,8 @@ Future<void> downloadIsolateMain(DownloadIsolateArgs args) async {
             error: 'Falha em downloads de imagens$detalhe',
             rastreamentoPilha:
                 ultimoRastreamentoPilha ?? StackTrace.current.toString(),
+            teveDivergenciaIntegridade: teveDivergenciaIntegridade,
+            teveFalhaConectividade: teveFalhaConectividade,
           ),
         );
         return;
