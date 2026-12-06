@@ -81,17 +81,16 @@ class _CadernetaPageState extends State<CadernetaPage> {
       return;
     }
     final despachanteSnack = capturarDespachanteSnackBarSeguro(context);
-    final vmEdicao = _viewModel.criarViewModelEdicao(cadena);
     exibirModalRegistroCadena(
       context,
-      viewModel: vmEdicao,
+      construtorViewModel: () => _viewModel.criarViewModelEdicao(cadena),
       onSalvo: (_) {
         despachanteSnack.exibir(
           texto: tr(ChaveTexto.cadAscensaoAtualizadaToast),
           duracao: const Duration(seconds: 2),
         );
       },
-    ).whenComplete(vmEdicao.dispose);
+    );
   }
 
   void _navegarParaEscaladaUid(String escaladaUid) {

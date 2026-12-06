@@ -53,6 +53,7 @@ void main() {
           final assinaturaFalha = await motor.reproduzirCaminho(
             dataset: receita.dataset,
             passos: receita.passosMinimos,
+            seed: receita.seed,
           );
 
           expect(

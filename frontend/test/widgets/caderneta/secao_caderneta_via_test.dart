@@ -113,5 +113,49 @@ void main() {
         await tester.pumpWidget(const SizedBox.shrink());
       },
     );
+
+    testWidgets(
+      'fechar modal de registro da SecaoCadernetaVia enquanto teclado recolhe na animação de saída não usa ViewModel descartado',
+      (tester) async {
+        addTearDown(tester.view.resetViewInsets);
+        final escalada = Escalada()
+          ..uid = 'via_ciclo_vida_secao'
+          ..viaEsportiva = (ViaEsportiva()..nome = 'Via Ciclo Secao');
+        final vm = SecaoCadernetaViaViewModel(
+          escalada: escalada,
+          repositorio: repositorio,
+        );
+        addTearDown(vm.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: Scaffold(
+              body: SecaoCadernetaVia(escalada: escalada, viewModel: vm),
+            ),
+          ),
+        );
+
+        await tester.tap(find.byKey(const Key('btn_registrar_cadena')));
+        await tester.pumpAndSettle();
+        expect(find.text('Registrar Ascensão'), findsOneWidget);
+
+        tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+        await tester.pump();
+
+        Navigator.of(
+          tester.element(find.text('Registrar Ascensão')),
+        ).pop();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        tester.view.viewInsets = FakeViewPadding.zero;
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Registrar Ascensão'), findsNothing);
+      },
+    );
   });
 }

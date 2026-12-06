@@ -54,10 +54,9 @@ class _SecaoCadernetaViaState extends State<SecaoCadernetaVia> {
   }
 
   void _abrirRegistro(BuildContext context) {
-    final registroVm = _viewModel.criarViewModelRegistro();
     exibirModalRegistroCadena(
       context,
-      viewModel: registroVm,
+      construtorViewModel: _viewModel.criarViewModelRegistro,
       onSalvo: (cadenaSalva) {
         if (!context.mounted) return;
         final mensagem = cadenaSalva.isCadena
@@ -70,7 +69,7 @@ class _SecaoCadernetaViaState extends State<SecaoCadernetaVia> {
           ),
         );
       },
-    ).whenComplete(registroVm.dispose);
+    );
   }
 
   @override

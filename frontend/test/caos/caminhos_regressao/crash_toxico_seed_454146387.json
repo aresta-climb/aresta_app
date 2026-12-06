@@ -1,0 +1,276 @@
+{
+  "seed": 454146387,
+  "dataset": "toxico",
+  "assinatura_falha": "FlutterError|binding.dart:309",
+  "resumo_erro": "A RegistroCadenaViewModel was used after being disposed.\nOnce you have called dispose() on a RegistroCadenaViewModel, it can no longer be used.",
+  "instrucoes_regressao": "1. Salve este JSON em frontend/test/caos/caminhos_regressao/crash_toxico_seed_454146387.json\n2. Reproduza localmente com: flutter test test/caos/regressao_caminhos_test.dart\n3. Corrija a causa raiz e mantenha o arquivo JSON commitado para evitar regressão.",
+  "passos_minimos": [
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoEIcone",
+        "tipoWidget": "InkWell",
+        "iconeCodePoint": 57415,
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoEIcone",
+        "tipoWidget": "IconButton",
+        "iconeCodePoint": 62328,
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "bolha_alerta_EXPOSICAO_E4_MAIS",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "InkWell",
+        "texto": "Grado Justo (0)",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoEIcone",
+        "tipoWidget": "InkWell",
+        "iconeCodePoint": 61563,
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 57
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "bolha_alerta_FAUNA",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "scroll",
+      "alvo": {
+        "tipo": "porTipoEIndice",
+        "tipoWidget": "Scrollable",
+        "ocorrencia": 2
+      },
+      "deslocamentoDx": 0.0,
+      "deslocamentoDy": 347.0,
+      "pumpAndSettle": false,
+      "pumpMs": 75
+    }
+  ],
+  "passos_originais": [
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "pilula_voto_grau_-2",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "btn_reportar_alerta_via",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "scroll",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "Scrollable",
+        "texto": "Reportar Alerta en la Vía",
+        "ocorrencia": 0
+      },
+      "deslocamentoDx": 0.0,
+      "deslocamentoDy": 349.0,
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "btn_registrar_cadena",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 311
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "btn_incrementar_tentativas",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 131
+    },
+    {
+      "acao": "alternarConectividade",
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoEIcone",
+        "tipoWidget": "InkWell",
+        "iconeCodePoint": 57415,
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoEIcone",
+        "tipoWidget": "IconButton",
+        "iconeCodePoint": 62328,
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "bolha_alerta_EXPOSICAO_E4_MAIS",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 173
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "InkWell",
+        "texto": "+2",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "bolha_alerta_ROCHA_AGARRA_INSTAVEL",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 99
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "bolha_alerta_EXPOSICAO_E4_MAIS",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "btn_incrementar_tentativas",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 328
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "InkWell",
+        "texto": "Grado Justo (0)",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoEIcone",
+        "tipoWidget": "InkWell",
+        "iconeCodePoint": 61563,
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 57
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "pilula_voto_grau_1",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "bolha_alerta_FAUNA",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "InkWell",
+        "texto": "A Vista",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 171
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "btn_selecionar_data",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "scroll",
+      "alvo": {
+        "tipo": "porTipoEIndice",
+        "tipoWidget": "Scrollable",
+        "ocorrencia": 2
+      },
+      "deslocamentoDx": 0.0,
+      "deslocamentoDy": 347.0,
+      "pumpAndSettle": false,
+      "pumpMs": 75
+    }
+  ]
+}

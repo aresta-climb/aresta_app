@@ -3,9 +3,12 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
+import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/view/function_library/via_functions.dart';
 import 'package:frontend/widgets/mapa_thumbnail.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   group('getGrauString', () {
@@ -661,6 +664,55 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('Via Substituída no Corpo'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'fechar modal de registro aberto pelo dock da via enquanto teclado recolhe na animação de saída não usa ViewModel descartado',
+      (tester) async {
+        addTearDown(tester.view.resetViewInsets);
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final repoCaderneta = RepositorioCadernetaLocal(preferencias: prefs);
+        await repoCaderneta.inicializar();
+        RepositorioCadernetaLocal.instancia = repoCaderneta;
+
+        final esc = Escalada(
+          uid: 'via-modal-ciclo-vida',
+          viaEsportiva: ViaEsportiva(nome: 'Via Ciclo de Vida'),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => buildViaBody(context, esc, 'crag1'),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('btn_registrar_cadena')));
+        await tester.pumpAndSettle();
+        expect(find.text('Registrar Ascensão'), findsOneWidget);
+
+        tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+        await tester.pump();
+
+        Navigator.of(
+          tester.element(find.text('Registrar Ascensão')),
+        ).pop();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        tester.view.viewInsets = FakeViewPadding.zero;
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Registrar Ascensão'), findsNothing);
       },
     );
   });

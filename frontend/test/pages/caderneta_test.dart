@@ -156,6 +156,48 @@ void main() {
       expect(repositorio.cadenasNotifier.value.first.tipoAscensao, TipoAscensao.trabalhado);
     });
 
+    testWidgets(
+      'fechar modal de edição de ascensão enquanto teclado recolhe na animação de saída não usa ViewModel descartado',
+      (tester) async {
+        addTearDown(tester.view.resetViewInsets);
+        final c1 = Cadena(
+          id: 'cadena-edicao-saida',
+          escaladaUid: 'via-1',
+          dataAscensao: DateTime(2026, 9, 20),
+          tipoAscensao: TipoAscensao.tentativa,
+          tipoEscalada: TipoEscalada.guiado,
+        );
+        await repositorio.salvarCadena(c1);
+
+        await tester.pumpWidget(criarCadernetaWidget());
+        await tester.pumpAndSettle();
+
+        final btnEditar = find.byKey(
+          const Key('btn_editar_cadena_cadena-edicao-saida'),
+        );
+        await tester.ensureVisible(btnEditar);
+        await tester.tap(btnEditar);
+        await tester.pumpAndSettle();
+
+        tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+        await tester.pump();
+
+        Navigator.of(
+          tester.element(find.text('Editar Ascensão')),
+        ).pop();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        // Simula o teclado recolhendo enquanto o BottomSheet ainda anima a saída
+        tester.view.viewInsets = FakeViewPadding.zero;
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Editar Ascensão'), findsNothing);
+      },
+    );
+
     testWidgets('delega ações de edição, exclusão e toque na via para callbacks customizados do PerfilViewModel', (tester) async {
       final c1 = Cadena(
         id: 'cadena-cb-1',

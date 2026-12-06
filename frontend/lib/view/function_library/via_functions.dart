@@ -287,10 +287,9 @@ class _CorpoDetalhesViaState extends State<CorpoDetalhesVia> {
       context,
       recuoExtraInferior: _recuoDockInferior,
     );
-    final registroVm = _cadernetaViewModel.criarViewModelRegistro();
     exibirModalRegistroCadena(
       context,
-      viewModel: registroVm,
+      construtorViewModel: _cadernetaViewModel.criarViewModelRegistro,
       onSalvo: (cadenaSalva) {
         final mensagem = cadenaSalva.isCadena
             ? tr(ChaveTexto.cadCadenaSalvaToast)
@@ -312,7 +311,7 @@ class _CorpoDetalhesViaState extends State<CorpoDetalhesVia> {
               : null,
         );
       },
-    ).whenComplete(registroVm.dispose);
+    );
   }
 
   void _abrirConfirmacaoAlerta(

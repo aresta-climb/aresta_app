@@ -96,6 +96,7 @@ class ModalRegistroCadena extends StatefulWidget {
 
 class _ModalRegistroCadenaState extends State<ModalRegistroCadena> {
   late final RegistroCadenaViewModel _viewModel;
+  late final Listenable _escutaCombinada;
   late final TextEditingController _notasController;
   late final TextEditingController _comentarioPublicoController;
   bool _criouViewModelInterno = false;
@@ -116,6 +117,10 @@ class _ModalRegistroCadenaState extends State<ModalRegistroCadena> {
           );
       _criouViewModelInterno = true;
     }
+    _escutaCombinada = Listenable.merge([
+      _viewModel,
+      ControladorIdiomaApp.instancia.notificadorIdioma,
+    ]);
 
     _notasController = TextEditingController(text: _viewModel.notasPrivadas);
     _notasController.addListener(() {
@@ -176,10 +181,7 @@ class _ModalRegistroCadenaState extends State<ModalRegistroCadena> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([
-        _viewModel,
-        ControladorIdiomaApp.instancia.notificadorIdioma,
-      ]),
+      listenable: _escutaCombinada,
       builder: (context, _) {
         return SafeArea(
           top: false,
