@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:io';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/catalogo.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
@@ -54,7 +53,7 @@ void main() {
   late MockTelemetryService mockTelemetria;
   late ServicoClimaAltimetria servicoClima;
   late ClienteClimaAltimetriaFake fakeClima;
-  late BrowseViewModel viewModel;
+  late ExplorarViewModel viewModel;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -116,9 +115,9 @@ void main() {
       relogioUtc: () => DateTime.utc(2026, 11, 25, 14),
     );
 
-    viewModel = BrowseViewModel(
-      datasetRepo: repositorio,
-      syncService: servicoSync,
+    viewModel = ExplorarViewModel(
+      repositorioDataset: repositorio,
+      servicoSincronizacao: servicoSync,
       telemetria: mockTelemetria,
       servicoClima: servicoClima,
     );
@@ -135,7 +134,7 @@ void main() {
     }
   });
 
-  group('BrowseViewModel', () {
+  group('ExplorarViewModel', () {
     test('carregando é true quando dataset é null', () {
       repositorio.activeDataset.value = null;
       expect(viewModel.carregando, isTrue);
@@ -438,9 +437,9 @@ void main() {
         expect(viewModel.apenasSalvosOffline, isTrue);
         expect(viewModel.picosFiltrados.map((p) => p.id).toList(), equals(['p_igarape']));
 
-        final vmPadraoClima = BrowseViewModel(
-          datasetRepo: repositorio,
-          syncService: servicoSync,
+        final vmPadraoClima = ExplorarViewModel(
+          repositorioDataset: repositorio,
+          servicoSincronizacao: servicoSync,
           telemetria: mockTelemetria,
         );
         vmPadraoClima.dispose();
@@ -465,6 +464,7 @@ void main() {
 
         viewModel.definirRadarClimaMapaAtivo(true);
         expect(viewModel.radarClimaMapaAtivo, isTrue);
+        expect(viewModel.observabilidadeClimaMapa, isNotNull);
         expect(viewModel.bolhasChuvaAtivas.single.bolha.id, equals('bolha_igarape'));
 
         viewModel.definirRadarClimaMapaAtivo(false);
@@ -481,18 +481,27 @@ void main() {
           fonteRemota: fakeRadarOportunista,
           relogioUtc: () => relogioRadar,
         );
-        final vmRadarOportunista = BrowseViewModel(
-          datasetRepo: repositorio,
-          syncService: servicoSync,
+        final vmRadarOportunista = ExplorarViewModel(
+          repositorioDataset: repositorio,
+          servicoSincronizacao: servicoSync,
           telemetria: mockTelemetria,
           servicoClima: servicoRadarOportunista,
+          intervaloAtualizacaoClima: const Duration(milliseconds: 40),
         );
         await Future<void>.delayed(const Duration(milliseconds: 30));
         final chamadasAntesBotaoRadar = fakeRadarOportunista.totalChamadas;
-        relogioRadar = DateTime.utc(2026, 11, 25, 13, 16);
+        relogioRadar = DateTime.utc(2026, 11, 25, 13, 11);
         vmRadarOportunista.definirRadarClimaMapaAtivo(true);
-        await Future<void>.delayed(const Duration(milliseconds: 30));
-        expect(fakeRadarOportunista.totalChamadas, greaterThan(chamadasAntesBotaoRadar));
+        await Future<void>.delayed(const Duration(milliseconds: 95));
+        // Dispara sincronização imediata ao ativar + atualização periódica automática
+        expect(
+          fakeRadarOportunista.totalChamadas,
+          greaterThanOrEqualTo(chamadasAntesBotaoRadar + 2),
+        );
+        vmRadarOportunista.definirRadarClimaMapaAtivo(false);
+        final chamadasAposDesligar = fakeRadarOportunista.totalChamadas;
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+        expect(fakeRadarOportunista.totalChamadas, equals(chamadasAposDesligar));
         vmRadarOportunista.dispose();
         servicoRadarOportunista.dispose();
 
@@ -532,15 +541,15 @@ void main() {
           datasetRepository: repositorio,
           client: ClienteHttpAresta.instancia,
         );
-        final vmLocal = BrowseViewModel(
-          datasetRepo: repositorio,
-          syncService: syncLocal,
+        final vmLocal = ExplorarViewModel(
+          repositorioDataset: repositorio,
+          servicoSincronizacao: syncLocal,
           telemetria: mockTelemetria,
           servicoClima: servicoClima,
         );
         addTearDown(vmLocal.dispose);
 
-        expect(vmLocal.downloadingCrags, same(syncLocal.downloadingCrags));
+        expect(vmLocal.picosEmDownload, same(syncLocal.downloadingCrags));
 
         repositorio.activeDataset.value = TopoDataset(
           availablePicos: [
@@ -580,11 +589,6 @@ void main() {
           ],
         );
 
-        await tester.pumpWidget(
-          const MaterialApp(home: Scaffold(body: SizedBox())),
-        );
-        final context = tester.element(find.byType(Scaffold));
-
         await tester.runAsync(() async {
           await vmLocal.baixarPico(MetadadosIndice(id: 'p_a'));
           await vmLocal.baixarPico(
@@ -602,21 +606,9 @@ void main() {
 
           await vmLocal.baixarPicoPorId('p_a');
           expect(await vmLocal.baixarPicoPorId('inexistente'), isFalse);
-
-          final ds = repositorio.activeDataset.value;
-          repositorio.activeDataset.value = null;
-          await vmLocal.abrirPico(context, 'p_a');
-          repositorio.activeDataset.value = ds;
-          await vmLocal.abrirPico(context, 'p_a');
-          await vmLocal.abrirPico(context, 'inexistente');
-
-          await vmLocal.sincronizarServing(context);
+          await vmLocal.sincronizarClimaForcado();
         });
         await tester.pump();
-
-        vmLocal.trocarServing(context);
-        await tester.pump();
-        expect(find.text('Trocar serving'), findsOneWidget);
       },
     );
 
@@ -631,9 +623,9 @@ void main() {
           'last_known_longitude': -43.94,
         });
 
-        final vmGps = BrowseViewModel(
-          datasetRepo: repositorio,
-          syncService: servicoSync,
+        final vmGps = ExplorarViewModel(
+          repositorioDataset: repositorio,
+          servicoSincronizacao: servicoSync,
           telemetria: mockTelemetria,
           servicoClima: servicoClima,
         );
@@ -650,9 +642,9 @@ void main() {
 
         // 2. GPS desligado sem cache -> retorna coordenada nula e aviso
         SharedPreferences.setMockInitialValues({});
-        final vmSemCache = BrowseViewModel(
-          datasetRepo: repositorio,
-          syncService: servicoSync,
+        final vmSemCache = ExplorarViewModel(
+          repositorioDataset: repositorio,
+          servicoSincronizacao: servicoSync,
           telemetria: mockTelemetria,
           servicoClima: servicoClima,
         );
@@ -713,9 +705,9 @@ void main() {
         expect(vmSemCache.latitudeUsuario, closeTo(-20.12, 0.001));
 
         // Instancia padrao compartilhada de ServicoClimaAltimetria
-        final vmInstanciaPadrao = BrowseViewModel(
-          datasetRepo: repositorio,
-          syncService: servicoSync,
+        final vmInstanciaPadrao = ExplorarViewModel(
+          repositorioDataset: repositorio,
+          servicoSincronizacao: servicoSync,
         );
         expect(vmInstanciaPadrao.obterUmidadePico('inexistente').nivel, NivelUmidadePico.seco);
         vmInstanciaPadrao.dispose();
