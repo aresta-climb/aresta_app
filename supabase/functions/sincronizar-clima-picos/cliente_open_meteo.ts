@@ -126,3 +126,85 @@ export async function coletarHistoricoChuvaPicosOpenMeteo(
   return chuvaPorPico;
 }
 
+/** Cria uma malha mesoescala zerada (sem vento ou chuva sintéticos) quando o Open-Meteo está indisponível. */
+export function criarGradeMesoescalaZerada(
+  regiao: EnvelopeRegiaoMeteo,
+): GradeMesoescalaOpenMeteo {
+  const spanLat = regiao.maxLat - regiao.minLat;
+  const spanLon = regiao.maxLon - regiao.minLon;
+  const rows = Math.max(10, Math.min(18, Math.round(spanLat / 0.42) + 1));
+  const cols = Math.max(10, Math.min(18, Math.round(spanLon / 0.42) + 1));
+  return {
+    minLat: regiao.minLat,
+    minLon: regiao.minLon,
+    passoLat: spanLat / (rows - 1),
+    passoLon: spanLon / (cols - 1),
+    grade: Array.from({ length: rows }, () =>
+      Array.from({ length: cols }, () => ({
+        mmHora: 0,
+        tempestadeSeveraMmHora: 0,
+        ventoWx: 0,
+        ventoWy: 0,
+      })),
+    ),
+  };
+}
+
+/**
+ * Coleta a malha mesoescala (`~0,42° ≈ 46 km`, até `18×18`) do Open-Meteo para vento real a 10m
+ * e precipitação convectiva em zonas cegas sem radar, convertendo `current.interval` (`900 s`) em `mm/h`.
+
+export function interpolarGradeMesoescalaOpenMeteo(
+  malha: GradeMesoescalaOpenMeteo,
+  lat: number,
+  lon: number,
+): AmostraGradeClima {
+  const { grade, minLat, minLon, passoLat, passoLon } = malha;
+  const rows = grade.length;
+  const cols = grade[0].length;
+  const rf = Math.max(0, Math.min(rows - 1.0001, (lat - minLat) / passoLat));
+  const cf = Math.max(0, Math.min(cols - 1.0001, (lon - minLon) / passoLon));
+  const r0 = Math.floor(rf);
+  const c0 = Math.floor(cf);
+  const r1 = Math.min(rows - 1, r0 + 1);
+  const c1 = Math.min(cols - 1, c0 + 1);
+  const tr = rf - r0;
+  const tc = cf - c0;
+
+  const a00 = grade[r0][c0];
+  const a01 = grade[r0][c1];
+  const a10 = grade[r1][c0];
+  const a11 = grade[r1][c1];
+  const bilerp = (v00: number, v01: number, v10: number, v11: number): number =>
+    v00 + (v01 - v00) * tc + (v10 + (v11 - v10) * tc - (v00 + (v01 - v00) * tc)) * tr;
+
+  return {
+    mmHora: bilerp(a00.mmHora, a01.mmHora, a10.mmHora, a11.mmHora),
+    tempestadeSeveraMmHora: bilerp(
+      a00.tempestadeSeveraMmHora,
+      a01.tempestadeSeveraMmHora,
+      a10.tempestadeSeveraMmHora,
+      a11.tempestadeSeveraMmHora,
+    ),
+    ventoWx: bilerp(a00.ventoWx, a01.ventoWx, a10.ventoWx, a11.ventoWx),
+    ventoWy: bilerp(a00.ventoWy, a01.ventoWy, a10.ventoWy, a11.ventoWy),
+  };
+}
+
+async function executarEmConcorrenciaLimitada<T>(
+  itens: T[],
+  limite: number,
+  tarefa: (item: T) => Promise<void>,
+): Promise<void> {
+  let proximoIndice = 0;
+  const trabalhadores = Array.from(
+    { length: Math.min(limite, itens.length) },
+    async () => {
+      while (proximoIndice < itens.length) {
+        const atual = itens[proximoIndice++];
+        await tarefa(atual);
+      }
+    },
+  );
+  await Promise.all(trabalhadores);
+}
