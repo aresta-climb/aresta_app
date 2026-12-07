@@ -18,7 +18,7 @@ export 'modal_filtros_ordenacao_explorar.dart';
 /// Reúne pesquisa difusa textual, botão de abertura do modal `Filtros e Ordenação`
 /// com contador de recortes ativos e fileira horizontal de chips removíveis.
 class BarraBuscaFiltrosExplorar extends StatefulWidget {
-  final BrowseViewModel viewModel;
+  final ExplorarViewModel viewModel;
   final VoidCallback? aoSincronizar;
   final VoidCallback? aoTrocarServing;
 
@@ -366,7 +366,7 @@ class _BarraBuscaFiltrosExplorarState extends State<BarraBuscaFiltrosExplorar> {
     );
   }
 
-  List<Widget> _construirChipsAtivos(BuildContext context, BrowseViewModel vm) {
+  List<Widget> _construirChipsAtivos(BuildContext context, ExplorarViewModel vm) {
     final chips = <Widget>[];
     for (final mod in vm.modalidadesAtivas) {
       chips.add(

@@ -5,7 +5,10 @@ import 'package:flutter/material.dart';
 
 import '../idioma/tradutor_app.dart';
 import '../theme/cores_app.dart';
+import '../view/function_library/biblioteca_funcoes_comuns.dart';
+import '../view/function_library/funcoes_configuracoes.dart';
 import '../view/function_library/funcoes_explorar.dart';
+import '../view/function_library/funcoes_home.dart';
 import '../view/view_models/cena_globo_explorar_view_model.dart';
 import '../view/view_models/explorar_view_model.dart';
 import '../widgets/explorar/barra_busca_filtros_explorar.dart';
@@ -13,27 +16,27 @@ import '../widgets/explorar/controlador_camera_globo.dart';
 import '../widgets/explorar/gaveta_deslizante_explorar.dart';
 import '../widgets/explorar/superficie_globo_explorar.dart';
 
-/// Re-exportação de [OrdemOrdenacaoPico] para compatibilidade de tipos.
-typedef SortOrder = OrdemOrdenacaoPico;
-
 /// Página unificada da aba `Explorar` integrando Globo 3D/2D em 4 LODs,
 /// busca com seletor rápido de croquis e gaveta deslizante sincronizada (Dumb UI).
 ///
 /// Toda a resolução de filtros, marcadores geográficos, alvos de voo, rotas viárias
-/// e downloads fica concentrada em [BrowseViewModel] e [CenaGloboExplorarViewModel],
+/// e downloads fica concentrada em [ExplorarViewModel] e [CenaGloboExplorarViewModel],
 /// mantendo esta página puramente declarativa.
-class BrowsePage extends StatefulWidget {
-  final BrowseViewModel viewModel;
+class ExplorarPage extends StatefulWidget {
+  final ExplorarViewModel viewModel;
 
-  const BrowsePage({
+  const ExplorarPage({
     super.key,
     required this.viewModel,
   });
 
   /// Aciona o download dos dados binários de um pico (`.binarypb`) com feedback visual.
   @visibleForTesting
-  Future<void> handleDownload(BuildContext context, dynamic crag) async {
-    final alvo = viewModel.resolverAlvoDownload(crag);
+  Future<void> baixarPicoComFeedback(
+    BuildContext context,
+    Object? alvoPico,
+  ) async {
+    final alvo = viewModel.resolverAlvoDownload(alvoPico);
 
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
@@ -61,10 +64,10 @@ class BrowsePage extends StatefulWidget {
   }
 
   @override
-  State<BrowsePage> createState() => _BrowsePageState();
+  State<ExplorarPage> createState() => _ExplorarPageState();
 }
 
-class _BrowsePageState extends State<BrowsePage> {
+class _ExplorarPageState extends State<ExplorarPage> {
   final ControladorCameraGlobo _controladorCamera = ControladorCameraGlobo();
   final ValueNotifier<double> _alturaGavetaPx = ValueNotifier<double>(340.0);
   late final CenaGloboExplorarViewModel _cenaGlobo = CenaGloboExplorarViewModel(
@@ -79,7 +82,7 @@ class _BrowsePageState extends State<BrowsePage> {
   }
 
   @override
-  void didUpdateWidget(covariant BrowsePage oldWidget) {
+  void didUpdateWidget(covariant ExplorarPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.viewModel != widget.viewModel) {
       oldWidget.viewModel.solicitacaoRotaBuscaUsuario
@@ -228,7 +231,12 @@ class _BrowsePageState extends State<BrowsePage> {
                   viewModel: viewModel,
                   alturaGavetaPx: _alturaGavetaPx,
                   posicaoInicial: PosicaoEncaixeGaveta.dividir,
-                  aoAbrirPico: (card) => viewModel.abrirPico(context, card.id),
+                  aoAbrirPico: (card) => handlePicoSelection(
+                    context,
+                    viewModel.repositorioDataset,
+                    card.id,
+                    source: 'explorar',
+                  ),
                   aoFocarPicoNaLista: _voarAtePicoSelecionadoNaLista,
                 ),
                 Positioned(
@@ -252,10 +260,20 @@ class _BrowsePageState extends State<BrowsePage> {
                       },
                       child: BarraBuscaFiltrosExplorar(
                         viewModel: viewModel,
-                        aoSincronizar: () async =>
-                            await viewModel.sincronizarServing(context),
+                        aoSincronizar: () async {
+                          await handleSyncServing(
+                            context,
+                            viewModel.repositorioDataset,
+                            viewModel.servicoSincronizacao,
+                          );
+                          await viewModel.sincronizarClimaForcado();
+                        },
                         aoTrocarServing: viewModel.modoEditorAtivo
-                            ? () => viewModel.trocarServing(context)
+                            ? () => mostrarDialogConexao(
+                                  context,
+                                  viewModel.repositorioDataset,
+                                  titulo: tr(ChaveTexto.explorarTrocarServing),
+                                )
                             : null,
                       ),
                     ),

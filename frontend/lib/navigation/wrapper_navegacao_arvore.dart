@@ -88,7 +88,7 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
   late final DeepLinkNavigatorService deepLinkNavigator;
   late final GerenciadorDeepLinks gerenciadorDeepLinks;
   late final HomeViewModel _homeViewModel;
-  late final BrowseViewModel _browseViewModel;
+  late final ExplorarViewModel _explorarViewModel;
   late final MeusCroquisViewModel _meusCroquisViewModel;
   FeedbackController? _feedbackController;
   bool _ultimoFeedbackAberto = false;
@@ -102,18 +102,18 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
   @override
   void initState() {
     super.initState();
-    _browseViewModel = BrowseViewModel(
-      datasetRepo: widget.datasetRepo,
-      syncService: widget.syncService,
+    _explorarViewModel = ExplorarViewModel(
+      repositorioDataset: widget.datasetRepo,
+      servicoSincronizacao: widget.syncService,
     );
     _homeViewModel = HomeViewModel(
       datasetRepo: widget.datasetRepo,
       syncService: widget.syncService,
       aoAtualizarLocalizacao: (lat, lon) {
-        _browseViewModel.atualizarLocalizacaoUsuario(lat, lon);
+        _explorarViewModel.atualizarLocalizacaoUsuario(lat, lon);
       },
       aoVerMaisProximos: () {
-        _browseViewModel.focarSetimoPicoProximo();
+        _explorarViewModel.focarSetimoPicoProximo();
       },
     );
     _meusCroquisViewModel = MeusCroquisViewModel(
@@ -219,7 +219,7 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
   @override
   void dispose() {
     _homeViewModel.dispose();
-    _browseViewModel.dispose();
+    _explorarViewModel.dispose();
     _meusCroquisViewModel.dispose();
     gerenciadorDeepLinks.dispose();
     _feedbackController?.removeListener(_onFeedbackChanged);
@@ -371,8 +371,8 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
                 )
               : const SizedBox.shrink(),
           _abasVisitadas.contains(1)
-              ? BrowsePage(
-                  viewModel: _browseViewModel,
+              ? ExplorarPage(
+                  viewModel: _explorarViewModel,
                 )
               : const SizedBox.shrink(),
           _abasVisitadas.contains(2)

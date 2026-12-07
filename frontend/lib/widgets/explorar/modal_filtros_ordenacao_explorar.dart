@@ -45,7 +45,7 @@ String formatarResumoGrauExplorar(
 /// Abre o painel modal deslizante completo de `Filtros e Ordenação` da aba `Explorar`.
 Future<void> exibirModalFiltrosOrdenacaoExplorar({
   required BuildContext context,
-  required BrowseViewModel viewModel,
+  required ExplorarViewModel viewModel,
 }) async {
   await showModalBottomSheet<void>(
     context: context,
@@ -64,7 +64,7 @@ Future<void> exibirModalFiltrosOrdenacaoExplorar({
 
 /// Seção de controles `RangeSlider` para filtragem por grau de Via (sistema brasileiro) e Boulder (`V`).
 class SecaoSlidersGrauExplorar extends StatelessWidget {
-  final BrowseViewModel viewModel;
+  final ExplorarViewModel viewModel;
 
   const SecaoSlidersGrauExplorar({super.key, required this.viewModel});
 
@@ -197,7 +197,7 @@ class SecaoSlidersGrauExplorar extends StatelessWidget {
 
 /// Painel modal declarativo de `Filtros e Ordenação` da aba `Explorar` (Dumb UI).
 class ModalFiltrosOrdenacaoExplorar extends StatelessWidget {
-  final BrowseViewModel viewModel;
+  final ExplorarViewModel viewModel;
 
   const ModalFiltrosOrdenacaoExplorar({super.key, required this.viewModel});
 
