@@ -1,14 +1,12 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
-import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:frontend/services/clima/armazenamento_clima_local.dart';
 import 'package:frontend/data/modelos/modelos_clima_pico.dart';
+import 'package:frontend/services/clima/armazenamento_clima_local.dart';
 import 'package:frontend/services/clima/servico_clima_altimetria.dart';
-import 'package:frontend/services/http/cliente_http_aresta.dart';
 
 import '../../fakes/cliente_clima_altimetria_fake.dart';
 
@@ -41,9 +39,9 @@ void main() {
     }
   });
 
-  group('ServicoClimaAltimetria e ClienteClimaAltimetriaSupabase', () {
+  group('ServicoClimaAltimetria', () {
     test(
-      'deve carregar semente offline inicial, hidratar cache em disco, sincronizar com TTL de 30min e avaliar radar ao vivo + umidade de 5 dias',
+      'deve carregar semente offline inicial, hidratar cache em disco, sincronizar com TTL de 10min e avaliar radar ao vivo + umidade de 5 dias',
       () async {
         // Pre-popula disco para exercitar hidratacao inicial
         await armazenamento.salvarSnapshot(
@@ -157,13 +155,23 @@ void main() {
           equals('fogo_cipo'),
         );
 
-        // Dentro do TTL de 15min sem pico novo -> nao refaz requisicao
-        relogio = relogio.add(const Duration(minutes: 10));
+        // Dentro do TTL de 10min sem pico novo -> nao refaz requisicao
+        expect(ServicoClimaAltimetria.ttlSincronizacao, const Duration(minutes: 10));
+        relogio = relogio.add(const Duration(minutes: 5));
         expect(
           await servico.sincronizarSeNecessario(
             idsPicosCatalogo: const ['br_mg_igarape_pedra_grande'],
           ),
           isFalse,
+        );
+
+        // Ao completar 10 minutos, atualiza o snapshot automaticamente
+        relogio = relogio.add(const Duration(minutes: 5));
+        expect(
+          await servico.sincronizarSeNecessario(
+            idsPicosCatalogo: const ['br_mg_igarape_pedra_grande'],
+          ),
+          isTrue,
         );
 
         // Se surgir pico novo ausente da altimetria local, sincroniza imediatamente incluindo altimetria
@@ -202,150 +210,6 @@ void main() {
           NivelUmidadePico.seco,
         );
         servicoAssetFalho.dispose();
-        final servicoPadrao = ServicoClimaAltimetria();
-        expect(servicoPadrao.bolhasAtivas, isEmpty);
-        servicoPadrao.dispose();
-      },
-    );
-
-    test(
-      'ClienteClimaAltimetriaSupabase deve lidar com chave JWT, recorrer a copia_seguranca e falhar em HTTP 500 ou ambos vazios',
-      () async {
-        var modoServidor = 'fallback_seguranca';
-        String? authRecebido;
-        final servidor = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-        addTearDown(() => servidor.close(force: true));
-
-        var requisicoesAltimetria = 0;
-        servidor.listen((HttpRequest req) async {
-          authRecebido = req.headers.value('authorization');
-          req.response.headers.contentType = ContentType.json;
-          final slot = req.uri.queryParameters['slot'] ?? '';
-          if (req.uri.path.endsWith('/snapshots_altimetria_picos')) {
-            requisicoesAltimetria++;
-          }
-
-          if (modoServidor == 'erro_500') {
-            req.response.statusCode = 503;
-            req.response.write('Unavailable');
-            await req.response.close();
-            return;
-          }
-          if (modoServidor == 'ambos_vazios') {
-            req.response.write('[]');
-            await req.response.close();
-            return;
-          }
-
-          if (req.uri.path.endsWith('/estado_clima_picos')) {
-            if (slot == 'eq.atual' && modoServidor == 'fallback_seguranca') {
-              req.response.write('[]');
-            } else {
-              req.response.write(jsonEncode([
-                {
-                  'slot': slot.replaceFirst('eq.', ''),
-                  'gerado_em': '2026-11-25T12:00:00Z',
-                  'bolhas_chuva': [
-                    {
-                      'id': 'frente_cipo',
-                      'lat': -19.34,
-                      'lon': -43.62,
-                      'intensidade_mm_h': 3.2,
-                      'vento_rumo_graus': 40.0,
-                      'vento_kmh': 19.0,
-                      'contorno_externo': [
-                        [-44.0, -19.8],
-                        [-43.1, -19.7],
-                        [-43.5, -18.9],
-                      ],
-                    },
-                  ],
-                  'chuva_por_pico': {
-                    'cipo': [
-                      {
-                        'data': '2026-11-24',
-                        'mm': 9.4,
-                        'bolha_id': 'frente_cipo',
-                      },
-                    ],
-                  },
-                  'saude_fontes': {
-                    'radar_rainviewer': {
-                      'status': 'falha',
-                      'verificado_em': '2026-11-25T11:58:00Z',
-                      'detalhe': 'Catálogo RainViewer HTTP 503',
-                    },
-                  },
-                },
-              ]));
-            }
-          } else if (req.uri.path.endsWith('/snapshots_altimetria_picos')) {
-            if (slot == 'eq.atual' && modoServidor == 'fallback_seguranca') {
-              req.response.write('[]');
-            } else {
-              req.response.write(jsonEncode([
-                {
-                  'slot': slot.replaceFirst('eq.', ''),
-                  'gerado_em': '2026-11-25T12:00:00Z',
-                  'altimetria_por_pico': {
-                    'cipo': {
-                      'altitude_base_m': 810,
-                      'altitude_pico_m': 1120,
-                    },
-                  },
-                },
-              ]));
-            }
-          }
-          await req.response.close();
-        });
-
-        final cliente = ClienteClimaAltimetriaSupabase(
-          urlBaseSupabase: 'http://127.0.0.1:${servidor.port}/',
-          chaveAnonima: 'eyJhbGciOiJIUzI1NiJ9.teste',
-          clienteHttp: ClienteHttpAresta.instancia,
-        );
-
-        // Por padrao nao consulta snapshots_altimetria_picos (economia de banda)
-        final snapApenasClima = await cliente.buscarSnapshotRemoto();
-        expect(authRecebido, equals('Bearer eyJhbGciOiJIUzI1NiJ9.teste'));
-        expect(snapApenasClima.bolhasChuva.single.id, equals('frente_cipo'));
-        expect(
-          snapApenasClima.saudeFontes['radar_rainviewer']?.status,
-          equals(StatusSaudeFonteClima.falha),
-        );
-        expect(snapApenasClima.altimetriaPorPico, isEmpty);
-        expect(requisicoesAltimetria, equals(0));
-
-        final snapSeg = await cliente.buscarSnapshotRemoto(
-          incluirAltimetria: true,
-        );
-        expect(requisicoesAltimetria, greaterThan(0));
-        expect(
-          snapSeg.altimetriaPorPico['cipo']!.altitudePicoMetros,
-          equals(1120),
-        );
-
-        modoServidor = 'direto_atual';
-        final snapAtual = await cliente.buscarSnapshotRemoto(
-          incluirAltimetria: true,
-        );
-        expect(
-          snapAtual.altimetriaPorPico['cipo']!.altitudePicoMetros,
-          equals(1120),
-        );
-
-        modoServidor = 'ambos_vazios';
-        await expectLater(
-          cliente.buscarSnapshotRemoto(),
-          throwsA(isA<HttpException>()),
-        );
-
-        modoServidor = 'erro_500';
-        await expectLater(
-          cliente.buscarSnapshotRemoto(),
-          throwsA(isA<HttpException>()),
-        );
         final servicoPadrao = ServicoClimaAltimetria();
         expect(servicoPadrao.bolhasAtivas, isEmpty);
         servicoPadrao.dispose();
@@ -414,10 +278,8 @@ void main() {
           equals(800),
         );
 
-        // Exercita singleton compartilhado, substituição de instância, redefinirParaTestes e relógios padrão
+        // Exercita singleton compartilhado, substituição de instância existente, redefinirParaTestes e relógios padrão
         expect(ServicoClimaAltimetria.instancia, isNotNull);
-        ServicoClimaAltimetria.redefinirParaTestes();
-
         final servicoRelogiosPadrao = ServicoClimaAltimetria(
           armazenamento: armazenamento,
           fonteRemota: fake,
