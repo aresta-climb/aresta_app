@@ -7,7 +7,7 @@ import test from "node:test";
 import { coletarIncendiosFlorestaisContornos } from "./incendios_satelite.ts";
 import { coletarMalhaViariaHierarquicaOsm } from "./malha_viaria_osm.ts";
 import { RegistroSaudeFontes } from "./saude_fontes.ts";
-import { coletarTempestadesAoVivoContornosOpenMeteo } from "./tempestades_open_meteo.ts";
+import { coletarContornosChuvaAoVivo } from "./fusao_contornos_chuva.ts";
 import type { PicoCoordenada } from "./tipos_clima.ts";
 
 const PICOS_MG: PicoCoordenada[] = [
@@ -201,7 +201,7 @@ test(
     const base = `http://127.0.0.1:${(servidor.address() as { port: number }).port}`;
 
     try {
-      const bolhas = await coletarTempestadesAoVivoContornosOpenMeteo(PICOS_MG, {
+      const bolhas = await coletarContornosChuvaAoVivo(PICOS_MG, {
         urlRainViewerMapas: `${base}/public/weather-maps.json`,
         urlOpenMeteoForecast: `${base}/v1/forecast`,
       });
