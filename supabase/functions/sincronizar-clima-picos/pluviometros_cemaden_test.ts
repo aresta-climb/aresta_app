@@ -240,3 +240,57 @@ test(
     }
   },
 );
+
+test(
+  "Conversão física Open-Meteo current.interval=900s: 0,25 mm em 15 min equivale a 1,0 mm/h reais em borda de alcance de radar",
+  async () => {
+    const servidor = http.createServer((req, res) => {
+      const u = new URL(req.url ?? "/", "http://127.0.0.1");
+      if (u.pathname === "/public/weather-maps.json") {
+        res.writeHead(500).end();
+        return;
+      }
+      if (u.pathname === "/v1/forecast") {
+        const lats = (u.searchParams.get("latitude") ?? "").split(",").map(Number);
+        const lons = (u.searchParams.get("longitude") ?? "").split(",").map(Number);
+        const payload = lats.map((lat, idx) => {
+          const emBh = Math.hypot(lat - -19.92, lons[idx] - -43.94) < 0.42;
+          return {
+            current: {
+              interval: 900, // 15 minutos!
+              // 0,30 mm em 15 min = 1,20 mm/h reais (antes era lido erroneamente como 0,30 < 0,65 e descartado!)
+              precipitation: emBh ? 0.30 : 0,
+              rain: emBh ? 0.30 : 0,
+              showers: 0,
+              weather_code: emBh ? 53 : 2,
+              cloud_cover: emBh ? 98 : 30,
+              wind_speed_10m: 12,
+              wind_direction_10m: 90,
+            },
+          };
+        });
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify(lats.length === 1 ? payload[0] : payload));
+        return;
+      }
+      res.writeHead(404).end();
+    });
+
+    await new Promise<void>((r) => servidor.listen(0, "127.0.0.1", r));
+    const base = `http://127.0.0.1:${(servidor.address() as { port: number }).port}`;
+
+    try {
+      const bolhas = await coletarContornosChuvaAoVivo(
+        [{ id: "bh", latitude: -19.92, longitude: -43.94 }],
+        {
+          urlRainViewerMapas: `${base}/public/weather-maps.json`,
+          urlOpenMeteoForecast: `${base}/v1/forecast`,
+        },
+      );
+      assert.equal(bolhas.length, 1);
+      assert.ok(bolhas[0].intensidade_mm_h >= 0.9);
+    } finally {
+      servidor.close();
+    }
+  },
+);
