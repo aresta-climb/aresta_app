@@ -294,3 +294,143 @@ test(
     }
   },
 );
+
+test(
+  "Franja externa do radar (~215–250 km, feixe alto acima de BH): permite chuva confirmada quando o feixe passa por cima das nuvens rasas",
+  async () => {
+    // Cria máscara z=5 onde BH (-19.92) tem alpha=0 (coberto), mas 0.34° ao sul (-20.26) já é zona cega (alpha=255)
+    const escalaZ5 = 256 * (1 << 5);
+    const pyLimite =
+      ((1 -
+        Math.log(
+          Math.tan((-20.12 * Math.PI) / 180) +
+            1 / Math.cos((-20.12 * Math.PI) / 180),
+        ) /
+          Math.PI) *
+        0.5) *
+      escalaZ5;
+    const tyAlvo = Math.floor(pyLimite / 256);
+    const lyLimite = Math.floor(pyLimite) % 256;
+
+    const { CompressionStream: CS } = globalThis;
+    async function pngMascara(alfaFn: (x: number, y: number, ty: number) => number, ty: number) {
+      const bruto = new Uint8Array(256 * (1 + 256 * 4));
+      let p = 0;
+      for (let y = 0; y < 256; y++) {
+        bruto[p++] = 0;
+        for (let x = 0; x < 256; x++) {
+          bruto[p++] = 0;
+          bruto[p++] = 0;
+          bruto[p++] = 0;
+          bruto[p++] = alfaFn(x, y, ty);
+        }
+      }
+      const idat = new Uint8Array(
+        await new Response(new Blob([bruto]).stream().pipeThrough(new CS("deflate"))).arrayBuffer(),
+      );
+      const crc = (b: Uint8Array) => {
+        let c = 0xffffffff;
+        for (let i = 0; i < b.length; i++) {
+          c ^= b[i];
+          for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (c & 1 ? 0xedb88320 : 0);
+        }
+        return (c ^ 0xffffffff) >>> 0;
+      };
+      const mk = (t: string, d: Uint8Array) => {
+        const o = new Uint8Array(12 + d.length);
+        const dv = new DataView(o.buffer);
+        dv.setUint32(0, d.length, false);
+        for (let i = 0; i < 4; i++) o[4 + i] = t.charCodeAt(i);
+        o.set(d, 8);
+        dv.setUint32(8 + d.length, crc(o.subarray(4, 8 + d.length)), false);
+        return o;
+      };
+      const sig = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+      const ihdr = new Uint8Array(13);
+      new DataView(ihdr.buffer).setUint32(0, 256, false);
+      new DataView(ihdr.buffer).setUint32(4, 256, false);
+      ihdr[8] = 8;
+      ihdr[9] = 6;
+      const c1 = mk("IHDR", ihdr), c2 = mk("IDAT", idat), c3 = mk("IEND", new Uint8Array(0));
+      const out = new Uint8Array(sig.length + c1.length + c2.length + c3.length);
+      out.set(sig, 0);
+      out.set(c1, sig.length);
+      out.set(c2, sig.length + c1.length);
+      out.set(c3, sig.length + c1.length + c2.length);
+      return out;
+    }
+
+    const pngRadarZero = await pngMascara(() => 0, 0);
+    const cacheCov = new Map<number, Uint8Array>();
+
+    const servidor = http.createServer(async (req, res) => {
+      const u = new URL(req.url ?? "/", "http://127.0.0.1");
+      const base = `http://127.0.0.1:${(servidor.address() as { port: number }).port}`;
+      if (u.pathname === "/public/weather-maps.json") {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ host: base, radar: { past: [{ time: 1796513400, path: "/v2/radar/q" }] } }));
+        return;
+      }
+      if (u.pathname.startsWith("/v2/coverage/")) {
+        const ty = Number(u.pathname.split("/")[7]);
+        if (!cacheCov.has(ty)) {
+          cacheCov.set(
+            ty,
+            await pngMascara(
+              (_x, y, t) => (t < tyAlvo || (t === tyAlvo && y <= lyLimite) ? 0 : 255),
+              ty,
+            ),
+          );
+        }
+        res.writeHead(200, { "content-type": "image/png" });
+        res.end(cacheCov.get(ty));
+        return;
+      }
+      if (u.pathname.startsWith("/v2/radar/q/")) {
+        res.writeHead(200, { "content-type": "image/png" });
+        res.end(pngRadarZero);
+        return;
+      }
+      if (u.pathname === "/v1/forecast") {
+        const lats = (u.searchParams.get("latitude") ?? "").split(",").map(Number);
+        const lons = (u.searchParams.get("longitude") ?? "").split(",").map(Number);
+        const payload = lats.map((lat, i) => {
+          const emBh = Math.hypot(lat - -19.92, lons[i] - -43.94) < 0.35;
+          return {
+            current: {
+              interval: 900,
+              precipitation: emBh ? 0.35 : 0, // 1,4 mm/h reais
+              rain: emBh ? 0.35 : 0,
+              showers: 0,
+              weather_code: emBh ? 61 : 1,
+              cloud_cover: emBh ? 100 : 15,
+              wind_speed_10m: 11,
+              wind_direction_10m: 90,
+            },
+          };
+        });
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify(lats.length === 1 ? payload[0] : payload));
+        return;
+      }
+      res.writeHead(404).end();
+    });
+
+    await new Promise<void>((r) => servidor.listen(0, "127.0.0.1", r));
+    const base = `http://127.0.0.1:${(servidor.address() as { port: number }).port}`;
+
+    try {
+      const bolhas = await coletarContornosChuvaAoVivo(
+        [{ id: "bh_curral", latitude: -19.92, longitude: -43.94 }],
+        {
+          urlRainViewerMapas: `${base}/public/weather-maps.json`,
+          urlOpenMeteoForecast: `${base}/v1/forecast`,
+        },
+      );
+      assert.equal(bolhas.length, 1);
+      assert.equal(pontoEmPoligono(-43.94, -19.92, bolhas[0].contorno_externo), true);
+    } finally {
+      servidor.close();
+    }
+  },
+);
