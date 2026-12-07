@@ -28,7 +28,7 @@ void main() {
   late DatasetRepository repo;
   late SyncService sync;
   late ServicoClimaAltimetria servicoClima;
-  late BrowseViewModel viewModel;
+  late ExplorarViewModel viewModel;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -116,9 +116,9 @@ void main() {
     await servicoClima.inicializar();
     await servicoClima.sincronizarSeNecessario(forcar: true);
 
-    viewModel = BrowseViewModel(
-      datasetRepo: repo,
-      syncService: sync,
+    viewModel = ExplorarViewModel(
+      repositorioDataset: repo,
+      servicoSincronizacao: sync,
       servicoClima: servicoClima,
     )..atualizarLocalizacaoUsuario(-20.0, -44.0);
   });
@@ -287,11 +287,11 @@ void main() {
         expect(find.text('Nenhum pico encontrado.'), findsOneWidget);
 
         // Troca de ViewModel ja com solicitacaoScrollSetimoPico > 0 em didUpdateWidget + initState
-        late BrowseViewModel vm2;
+        late ExplorarViewModel vm2;
         await tester.runAsync(() async {
-          vm2 = BrowseViewModel(
-            datasetRepo: repo,
-            syncService: sync,
+          vm2 = ExplorarViewModel(
+            repositorioDataset: repo,
+            servicoSincronizacao: sync,
             servicoClima: servicoClima,
           )
             ..atualizarLocalizacaoUsuario(-20.0, -44.0)

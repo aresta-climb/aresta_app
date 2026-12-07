@@ -52,7 +52,7 @@ void main() {
       late Directory dirTemp;
       late RepositorioCatalogo catalogo;
       late ServicoClimaAltimetria servicoClima;
-      late BrowseViewModel vm;
+      late ExplorarViewModel vm;
 
       await tester.runAsync(() async {
         dirTemp = await Directory.systemTemp.createTemp('modal_filtros_test_');
@@ -96,9 +96,9 @@ void main() {
           ),
         );
         await servicoClima.inicializar();
-        vm = BrowseViewModel(
-          datasetRepo: repo,
-          syncService: sync,
+        vm = ExplorarViewModel(
+          repositorioDataset: repo,
+          servicoSincronizacao: sync,
           servicoClima: servicoClima,
         );
       });

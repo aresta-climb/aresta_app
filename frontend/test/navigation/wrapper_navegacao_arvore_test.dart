@@ -349,7 +349,7 @@ void main() {
         await tester.pump();
 
         expect(find.byType(HomePage, skipOffstage: false), findsOneWidget);
-        expect(find.byType(BrowsePage, skipOffstage: false), findsNothing);
+        expect(find.byType(ExplorarPage, skipOffstage: false), findsNothing);
         expect(find.byType(MeusCroquisPage, skipOffstage: false), findsNothing);
         expect(find.byType(ComunidadePage, skipOffstage: false), findsNothing);
 
@@ -357,16 +357,16 @@ void main() {
         TreeNavigationWrapper.switchTab(1);
         await tester.pump();
 
-        expect(find.byType(BrowsePage, skipOffstage: false), findsOneWidget);
+        expect(find.byType(ExplorarPage, skipOffstage: false), findsOneWidget);
         expect(find.byType(MeusCroquisPage, skipOffstage: false), findsNothing);
         expect(find.byType(ComunidadePage, skipOffstage: false), findsNothing);
 
-        // Retorna para Home (índice 0): BrowsePage permanece montada
+        // Retorna para Home (índice 0): ExplorarPage permanece montada
         TreeNavigationWrapper.switchTab(0);
         await tester.pump();
 
         expect(find.byType(HomePage, skipOffstage: false), findsOneWidget);
-        expect(find.byType(BrowsePage, skipOffstage: false), findsOneWidget);
+        expect(find.byType(ExplorarPage, skipOffstage: false), findsOneWidget);
         expect(find.byType(MeusCroquisPage, skipOffstage: false), findsNothing);
       },
     );

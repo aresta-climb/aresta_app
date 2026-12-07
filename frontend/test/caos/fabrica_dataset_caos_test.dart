@@ -246,7 +246,7 @@ void main() {
             viuLogin = true;
           } else if (find.byType(CadernetaPage, skipOffstage: true).evaluate().isNotEmpty) {
             viuCaderneta = true;
-          } else if (find.byType(BrowsePage, skipOffstage: true).evaluate().isNotEmpty) {
+          } else if (find.byType(ExplorarPage, skipOffstage: true).evaluate().isNotEmpty) {
             viuExplorar = true;
           } else if (find.byType(HomePage, skipOffstage: true).evaluate().isNotEmpty) {
             viuHome = true;

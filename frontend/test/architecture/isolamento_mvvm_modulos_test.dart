@@ -151,8 +151,7 @@ void main() {
         'lib/utils/extrator_detalhes_tecnicos_via.dart',
         'lib/services/autenticacao',
         'lib/services/caderneta',
-        'lib/services/clima/servico_malha_viaria_offline.dart',
-        'lib/services/clima/servico_elevacao_offline.dart',
+        'lib/services/clima',
         'lib/services/comunidade',
         'lib/idioma/controlador_idioma_app.dart',
         'lib/idioma/tradutor_app.dart',
@@ -208,6 +207,18 @@ void main() {
             'Arquivos excedendo limite modular de responsabilidade única:\n'
             '${monolitos.join('\n')}',
       );
+    },
+  );
+
+  test(
+    'ExplorarViewModel permanece puro (sem importar material.dart nem depender de BuildContext)',
+    () {
+      final linhasCodigo = File('lib/view/view_models/explorar_view_model.dart')
+          .readAsLinesSync()
+          .where((l) => !l.trimLeft().startsWith('//'))
+          .join('\n');
+      expect(linhasCodigo.contains('package:flutter/material.dart'), isFalse);
+      expect(RegExp(r'\bBuildContext\b').hasMatch(linhasCodigo), isFalse);
     },
   );
 }

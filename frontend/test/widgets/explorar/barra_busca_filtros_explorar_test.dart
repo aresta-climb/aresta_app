@@ -28,7 +28,7 @@ void main() {
   late DatasetRepository repo;
   late SyncService sync;
   late ServicoClimaAltimetria servicoClima;
-  late BrowseViewModel viewModel;
+  late ExplorarViewModel viewModel;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -121,9 +121,9 @@ void main() {
     await servicoClima.inicializar();
     await servicoClima.sincronizarSeNecessario();
 
-    viewModel = BrowseViewModel(
-      datasetRepo: repo,
-      syncService: sync,
+    viewModel = ExplorarViewModel(
+      repositorioDataset: repo,
+      servicoSincronizacao: sync,
       servicoClima: servicoClima,
     )..atualizarLocalizacaoUsuario(-19.9, -43.9);
     await viewModel.recarregarPerfisGrauCatalogo();
@@ -232,12 +232,12 @@ void main() {
         expect(sincronizou, isTrue);
         expect(trocouServing, isTrue);
 
-        // Troca de instancia de BrowseViewModel em didUpdateWidget sincroniza o texto
-        late BrowseViewModel vmAlternativo;
+        // Troca de instancia de ExplorarViewModel em didUpdateWidget sincroniza o texto
+        late ExplorarViewModel vmAlternativo;
         await tester.runAsync(() async {
-          vmAlternativo = BrowseViewModel(
-            datasetRepo: repo,
-            syncService: sync,
+          vmAlternativo = ExplorarViewModel(
+            repositorioDataset: repo,
+            servicoSincronizacao: sync,
             servicoClima: servicoClima,
           );
           await Future<void>.delayed(const Duration(milliseconds: 30));
