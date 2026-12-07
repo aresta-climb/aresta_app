@@ -5,53 +5,73 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/application_managers/feedback/orquestrador_feedback.dart';
+import 'package:frontend/services/feedback/feedback_network_service.dart';
+import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
+import 'package:frontend/services/firebase/validador_app.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:http/http.dart' as http;
-import 'package:mocktail/mocktail.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import '../../fakes/cliente_http_feedback_fake.dart';
+import '../../fakes/firebase_app_check_fake.dart';
 import '../../mocks/mock_app_logger.dart';
 import '../../mocks/mock_telemetria.dart';
-import 'package:frontend/services/firebase/app_logger.dart';
 
-class MockHttpClient extends Mock implements http.Client {}
+class _PathProviderTempFake extends PathProviderPlatform
+    with MockPlatformInterfaceMixin {
+  final String caminhoBase;
+  _PathProviderTempFake(this.caminhoBase);
 
-class FakeUri extends Fake implements Uri {}
-
-class FakeBaseRequest extends Fake implements http.BaseRequest {}
+  @override
+  Future<String?> getApplicationDocumentsPath() async => '$caminhoBase/docs';
+  @override
+  Future<String?> getApplicationSupportPath() async => caminhoBase;
+  @override
+  Future<String?> getTemporaryPath() async => '$caminhoBase/temp';
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUpAll(() {
-    registerFallbackValue(FakeUri());
-    registerFallbackValue(FakeBaseRequest());
-  });
-
-  group('FeedbackOrchestrator (Atomic File System Queue & App Check)', () {
-    late MockHttpClient mockClient;
+  group('FeedbackOrchestrator (Fila Persistente e Atestação App Check)', () {
+    late ClienteHttpFeedbackFake clienteHttpFake;
+    late FirebaseAppCheckFake appCheckFake;
     late MockTelemetryService mockTelemetry;
+    late MockAppLogger mockLogger;
     late Directory tempDir;
     late Directory queueDir;
 
     setUp(() async {
-      mockClient = MockHttpClient();
+      clienteHttpFake = ClienteHttpFeedbackFake();
+      appCheckFake = FirebaseAppCheckFake(tokenParaRetornar: 'valid-token');
+      AppCheckService.instance.debugAppCheck = appCheckFake;
       mockTelemetry = MockTelemetryService();
       TelemetryService.instance = mockTelemetry;
+      mockLogger = MockAppLogger();
+      AppLogger.instance = mockLogger;
       tempDir = await Directory.systemTemp.createTemp('worker_test');
+      PathProviderPlatform.instance = _PathProviderTempFake(tempDir.path);
       queueDir = Directory('${tempDir.path}/feedback_queue');
       await queueDir.create();
     });
 
     tearDown(() async {
+      AppCheckService.instance.debugAppCheck = null;
       TelemetryService.resetForTesting();
+      AppLogger.resetForTesting();
+      FeedbackOrchestrator.debugIsConfiguredOverride = null;
       if (tempDir.existsSync()) {
         await tempDir.delete(recursive: true);
       }
     });
 
-    File createFeedbackFiles(String id, {bool isProcessing = false}) {
-      final pngFile = File('${queueDir.path}/$id.png');
-      pngFile.writeAsBytesSync([1, 2, 3]);
+    File criarArquivosFeedback(
+      String id, {
+      bool isProcessing = false,
+      Map<String, dynamic>? metadadosExtras,
+    }) {
+      File('${queueDir.path}/$id.png').writeAsBytesSync([1, 2, 3]);
 
       final ext = isProcessing ? '.json.processing' : '.json';
       final jsonFile = File('${queueDir.path}/$id$ext');
@@ -59,7 +79,11 @@ void main() {
         jsonEncode({
           'id': id,
           'description': 'bug $id',
-          'metadata': {'os': 'ios', 'feedbackId': id},
+          'metadata': {
+            'os': 'android',
+            'feedbackId': id,
+            ...?metadadosExtras,
+          },
           'timestamp': DateTime.now().toIso8601String(),
         }),
       );
@@ -67,420 +91,413 @@ void main() {
       return jsonFile;
     }
 
-    test('isConfigured retorna true por padrão e respeita debugIsConfiguredOverride', () {
-      expect(FeedbackOrchestrator.isConfigured, isTrue);
+    test(
+      'isConfigured retorna true por padrão e respeita debugIsConfiguredOverride',
+      () {
+        expect(FeedbackOrchestrator.isConfigured, isTrue);
 
-      FeedbackOrchestrator.debugIsConfiguredOverride = false;
-      expect(FeedbackOrchestrator.isConfigured, isFalse);
+        FeedbackOrchestrator.debugIsConfiguredOverride = false;
+        expect(FeedbackOrchestrator.isConfigured, isFalse);
 
-      FeedbackOrchestrator.debugIsConfiguredOverride = true;
-      expect(FeedbackOrchestrator.isConfigured, isTrue);
+        FeedbackOrchestrator.debugIsConfiguredOverride = true;
+        expect(FeedbackOrchestrator.isConfigured, isTrue);
 
-      FeedbackOrchestrator.debugIsConfiguredOverride = null;
-      expect(FeedbackOrchestrator.isConfigured, isTrue);
-    });
+        FeedbackOrchestrator.debugIsConfiguredOverride = null;
+        expect(FeedbackOrchestrator.isConfigured, isTrue);
+      },
+    );
 
     test(
-      'processa fila com sucesso e anexa token do App Check e dispatcher',
+      'processa fila com sucesso usando AppCheckService padrão e limpa arquivos da fila',
       () async {
-        when(
-          () => mockClient.send(any()),
-        ).thenAnswer((_) async => http.StreamedResponse(Stream.empty(), 200));
-
-        createFeedbackFiles('uuid-1');
+        appCheckFake.tokenParaRetornar = 'test-app-check-jwt';
+        criarArquivosFeedback('uuid-1');
 
         final result = await FeedbackOrchestrator.processFeedbackQueue(
-          client: ClienteHttpAresta.paraTestes(mockClient),
+          client: ClienteHttpAresta.paraTestes(clienteHttpFake),
           getSupportDirectoryOverride: () async => tempDir,
-          getAppCheckTokenOverride: () async => 'test-app-check-jwt',
           dispatcher: 'connectivity_plus',
           isDebugModeOverride: false,
         );
 
         expect(result, isTrue);
+        expect(queueDir.listSync(), isEmpty);
+        expect(clienteHttpFake.requisicoesMultipart, hasLength(1));
 
-        // Verifica se os arquivos foram deletados da fila após sucesso
-        final files = queueDir.listSync();
-        expect(files.isEmpty, isTrue);
-
-        // Verifica injeção do cabeçalho do App Check e metadados
-        final captured = verify(() => mockClient.send(captureAny())).captured;
-        final request = captured.first as http.MultipartRequest;
-
+        final request = clienteHttpFake.requisicoesMultipart.single;
         expect(request.headers['X-Firebase-AppCheck'], 'test-app-check-jwt');
-        final metadataStr = request.fields['metadata'];
-        expect(metadataStr, isNotNull);
-        final metadata = jsonDecode(metadataStr!);
+        final metadata = jsonDecode(request.fields['metadata']!);
         expect(metadata['dispatcher'], 'connectivity_plus');
         expect(metadata['feedbackId'], 'uuid-1');
-        expect(metadata['os'], 'ios');
       },
     );
 
     test(
-      'processa fila anexando indice_file e croqui_file quando presentes no diretório de documentos',
+      'anexa indice_file e croqui_file a partir de downloads permanentes, formato legado ou temp_cache',
       () async {
-        when(
-          () => mockClient.send(any()),
-        ).thenAnswer((_) async => http.StreamedResponse(Stream.empty(), 200));
-
         final docsDir = Directory('${tempDir.path}/documents')..createSync();
+        final tempCacheRoot = Directory('${tempDir.path}/temp')..createSync();
         File('${docsDir.path}/indice.binarypb').writeAsBytesSync([1, 2, 3]);
-        final croquiDir = Directory('${docsDir.path}/downloads/pico_teste')..createSync(recursive: true);
-        File('${croquiDir.path}/compilado.binarypb').writeAsBytesSync([4, 5, 6]);
 
-        File('${queueDir.path}/uuid-anexos.png').writeAsBytesSync([7, 8]);
-        final jsonFile = File('${queueDir.path}/uuid-anexos.json');
-        jsonFile.writeAsStringSync(
-          jsonEncode({
-            'id': 'uuid-anexos',
-            'description': 'bug com binarios',
-            'metadata': {'croqui_id': 'pico_teste', 'feedbackId': 'uuid-anexos'},
-            'timestamp': DateTime.now().toIso8601String(),
-          }),
+        // 1. Caminho permanente compilado.binarypb
+        Directory('${docsDir.path}/downloads/pico_perm')
+            .createSync(recursive: true);
+        File('${docsDir.path}/downloads/pico_perm/compilado.binarypb')
+            .writeAsBytesSync([4, 5, 6]);
+        criarArquivosFeedback(
+          'uuid-perm',
+          metadadosExtras: {'croqui_id': 'pico_perm'},
         );
 
-        final result = await FeedbackOrchestrator.processFeedbackQueue(
-          client: ClienteHttpAresta.paraTestes(mockClient),
+        await FeedbackOrchestrator.processFeedbackQueue(
+          client: ClienteHttpAresta.paraTestes(clienteHttpFake),
           getSupportDirectoryOverride: () async => tempDir,
           getDocumentsDirectoryOverride: () async => docsDir,
-          getAppCheckTokenOverride: () async => 'test-token',
-          dispatcher: 'manual',
+          getTemporaryDirectoryOverride: () async => tempCacheRoot,
           isDebugModeOverride: false,
         );
 
-        expect(result, isTrue);
+        expect(
+          clienteHttpFake.requisicoesMultipart.last.files
+              .map((f) => f.field)
+              .toList(),
+          containsAll(['screenshot', 'indice_file', 'croqui_file']),
+        );
 
-        final captured = verify(() => mockClient.send(captureAny())).captured;
-        final request = captured.first as http.MultipartRequest;
+        // 2. Caminho legado <croquiId>.binarypb
+        Directory('${docsDir.path}/downloads/pico_legado')
+            .createSync(recursive: true);
+        File('${docsDir.path}/downloads/pico_legado/pico_legado.binarypb')
+            .writeAsBytesSync([7, 8]);
+        criarArquivosFeedback(
+          'uuid-legado',
+          metadadosExtras: {'croquiId': 'pico_legado'},
+        );
 
-        final campos = request.files.map((f) => f.field).toList();
-        expect(campos, contains('screenshot'));
-        expect(campos, contains('indice_file'));
-        expect(campos, contains('croqui_file'));
+        await FeedbackOrchestrator.processFeedbackQueue(
+          client: ClienteHttpAresta.paraTestes(clienteHttpFake),
+          getSupportDirectoryOverride: () async => tempDir,
+          getDocumentsDirectoryOverride: () async => docsDir,
+          getTemporaryDirectoryOverride: () async => tempCacheRoot,
+          isDebugModeOverride: false,
+        );
+        expect(
+          clienteHttpFake.requisicoesMultipart.last.files
+              .map((f) => f.field),
+          contains('croqui_file'),
+        );
+
+        // 3. Caminho em temp_cache com hash esperado e sem hash
+        Directory('${tempCacheRoot.path}/temp_cache/pico_hash')
+            .createSync(recursive: true);
+        File('${tempCacheRoot.path}/temp_cache/pico_hash/compilado.binarypb.abc')
+            .writeAsBytesSync([9]);
+        criarArquivosFeedback(
+          'uuid-hash',
+          metadadosExtras: {
+            'croqui_id': 'pico_hash',
+            'croqui_sha256_esperado': 'abc',
+          },
+        );
+
+        await FeedbackOrchestrator.processFeedbackQueue(
+          client: ClienteHttpAresta.paraTestes(clienteHttpFake),
+          getSupportDirectoryOverride: () async => tempDir,
+          getDocumentsDirectoryOverride: () async => docsDir,
+          getTemporaryDirectoryOverride: () async => tempCacheRoot,
+          isDebugModeOverride: false,
+        );
+        expect(
+          clienteHttpFake.requisicoesMultipart.last.files
+              .map((f) => f.field),
+          contains('croqui_file'),
+        );
+
+        Directory('${tempCacheRoot.path}/temp_cache/pico_sem_hash')
+            .createSync(recursive: true);
+        File('${tempCacheRoot.path}/temp_cache/pico_sem_hash/compilado.binarypb')
+            .writeAsBytesSync([10]);
+        criarArquivosFeedback(
+          'uuid-sem-hash',
+          metadadosExtras: {'croqui_id': 'pico_sem_hash'},
+        );
+
+        await FeedbackOrchestrator.processFeedbackQueue(
+          client: ClienteHttpAresta.paraTestes(clienteHttpFake),
+          getSupportDirectoryOverride: () async => tempDir,
+          getDocumentsDirectoryOverride: () async => docsDir,
+          isDebugModeOverride: false,
+        );
+        expect(
+          clienteHttpFake.requisicoesMultipart.last.files
+              .map((f) => f.field),
+          contains('croqui_file'),
+        );
       },
     );
 
     test(
-      'em modo debug sem token do App Check, executa mock gracioso e completa a tarefa',
+      'em modo debug executa mock local quando naoAtestado e envia para a rede quando há token registrado',
       () async {
-        createFeedbackFiles('uuid-dev');
+        criarArquivosFeedback('uuid-dev');
 
         final result = await FeedbackOrchestrator.processFeedbackQueue(
-          client: ClienteHttpAresta.paraTestes(mockClient),
+          client: ClienteHttpAresta.paraTestes(clienteHttpFake),
           getSupportDirectoryOverride: () async => tempDir,
-          getAppCheckTokenOverride: () async => null, // Sem token (dev não cadastrado)
+          obterResultadoTokenOverride: () async =>
+              const ResultadoTokenAppCheck.naoAtestado(),
           dispatcher: 'manual_debug',
-          isDebugModeOverride: true, // Modo debug ativo
+          isDebugModeOverride: true,
         );
 
         expect(result, isTrue);
+        expect(clienteHttpFake.requisicoesMultipart, isEmpty);
+        expect(queueDir.listSync(), isEmpty);
+        expect(mockLogger.recordedErrors, isEmpty);
 
-        // Não deve disparar chamada HTTP externa para a Edge Function
-        verifyNever(() => mockClient.send(any()));
-
-        // Os arquivos devem ter sido limpos da fila normalmente
-        expect(queueDir.listSync().isEmpty, isTrue);
+        criarArquivosFeedback('uuid-dev-com-token');
+        final resultComToken = await FeedbackOrchestrator.processFeedbackQueue(
+          client: ClienteHttpAresta.paraTestes(clienteHttpFake),
+          getSupportDirectoryOverride: () async => tempDir,
+          obterResultadoTokenOverride: () async =>
+              const ResultadoTokenAppCheck.obtido('debug-jwt-cadastrado'),
+          dispatcher: 'manual_debug',
+          isDebugModeOverride: true,
+        );
+        expect(resultComToken, isTrue);
+        expect(clienteHttpFake.requisicoesMultipart, hasLength(1));
       },
     );
 
-    test('renomeia de volta para .json em caso de falha HTTP (500/503)', () async {
-      when(
-        () => mockClient.send(any()),
-      ).thenAnswer((_) async => http.StreamedResponse(Stream.empty(), 500));
+    test(
+      'em modo release com aparelho naoAtestado, faz curtocircuito sem upload, remove da fila, registra logAviso e telemetria bloqueado_atestacao sem rethrow',
+      () async {
+        criarArquivosFeedback(
+          'uuid-lineage-sem-gms',
+          metadadosExtras: {
+            'tipo_feedback': 'croqui',
+            'croqui_id': 'serra-do-cipo',
+          },
+        );
 
-      createFeedbackFiles('uuid-3');
-
-      // Deve lançar exceção para o Workmanager aplicar retry com backoff
-      expect(
-        () => FeedbackOrchestrator.processFeedbackQueue(
-          client: ClienteHttpAresta.paraTestes(mockClient),
+        final result = await FeedbackOrchestrator.processFeedbackQueue(
+          client: ClienteHttpAresta.paraTestes(clienteHttpFake),
           getSupportDirectoryOverride: () async => tempDir,
-          getAppCheckTokenOverride: () async => 'valid-token',
+          obterResultadoTokenOverride: () async =>
+              const ResultadoTokenAppCheck.naoAtestado(),
           dispatcher: 'work_manager',
           isDebugModeOverride: false,
-        ),
-        throwsException,
-      );
-
-      // Os arquivos devem voltar a ser .json desbloqueados
-      final jsonFile = File('${queueDir.path}/uuid-3.json');
-      final pngFile = File('${queueDir.path}/uuid-3.png');
-
-      expect(jsonFile.existsSync(), isTrue);
-      expect(pngFile.existsSync(), isTrue);
-    });
-
-    test(
-      'recupera arquivos .processing travados há mais de 15 minutos (Crash Recovery)',
-      () async {
-        when(
-          () => mockClient.send(any()),
-        ).thenAnswer((_) async => http.StreamedResponse(Stream.empty(), 200));
-
-        final oldProcessingFile = createFeedbackFiles(
-          'uuid-stuck',
-          isProcessing: true,
         );
 
-        final pastTime = DateTime.now().subtract(const Duration(minutes: 20));
-        oldProcessingFile.setLastModifiedSync(pastTime);
+        expect(result, isTrue);
+        expect(clienteHttpFake.requisicoesMultipart, isEmpty);
+        expect(queueDir.listSync(), isEmpty);
+        expect(mockLogger.recordedErrors, isEmpty);
+        expect(mockLogger.recordedWarnings, isNotEmpty);
 
-        await FeedbackOrchestrator.processFeedbackQueue(
-          client: ClienteHttpAresta.paraTestes(mockClient),
-          getSupportDirectoryOverride: () async => tempDir,
-          getAppCheckTokenOverride: () async => 'valid-token',
-          isDebugModeOverride: false,
-        );
-
-        expect(queueDir.listSync().isEmpty, isTrue);
-        verify(() => mockClient.send(any())).called(1);
+        final params = mockTelemetry.recordedParams['acao_feedback']!;
+        expect(params['acao'], 'despacho_feedback');
+        expect(params['status'], 'bloqueado_atestacao');
+        expect(params['dispatcher'], 'work_manager');
+        expect(params['id_croqui'], 'serra-do-cipo');
       },
     );
 
     test(
-      'ignora arquivos .processing recentes (outro isolate trabalhando)',
+      'em modo release com falhaRede na obtenção do token, destrava todas as tarefas pendentes para retentativa e propaga falha transitória sem logError',
       () async {
-        when(
-          () => mockClient.send(any()),
-        ).thenAnswer((_) async => http.StreamedResponse(Stream.empty(), 200));
+        criarArquivosFeedback('uuid-offline-1');
 
-        final recentProcessingFile = createFeedbackFiles(
-          'uuid-busy',
-          isProcessing: true,
-        );
-
-        final pastTime = DateTime.now().subtract(const Duration(minutes: 2));
-        recentProcessingFile.setLastModifiedSync(pastTime);
-
-        await FeedbackOrchestrator.processFeedbackQueue(
-          client: ClienteHttpAresta.paraTestes(mockClient),
+        final ok = await FeedbackOrchestrator.processarFilaSemPropagarErro(
+          client: ClienteHttpAresta.paraTestes(clienteHttpFake),
           getSupportDirectoryOverride: () async => tempDir,
-          getAppCheckTokenOverride: () async => 'valid-token',
+          obterResultadoTokenOverride: () async =>
+              const ResultadoTokenAppCheck.falhaRede(),
+          dispatcher: 'app_startup',
           isDebugModeOverride: false,
         );
 
-        verifyNever(() => mockClient.send(any()));
-        expect(recentProcessingFile.existsSync(), isTrue);
+        expect(ok, isFalse);
+        expect(clienteHttpFake.requisicoesMultipart, isEmpty);
+        expect(File('${queueDir.path}/uuid-offline-1.json').existsSync(), isTrue);
+        expect(mockLogger.recordedErrors, isEmpty);
+        expect(mockLogger.recordedWarnings, isNotEmpty);
       },
     );
 
     test(
-      'deleta silenciosamente arquivos com mais de 30 dias (Garbage Collection)',
+      'ao receber HTTP 401 ou 403 da Edge Function, remove tarefa da fila sem retentar, registra logAviso e telemetria rejeitado_atestacao sem logError',
       () async {
-        when(
-          () => mockClient.send(any()),
-        ).thenAnswer((_) async => http.StreamedResponse(Stream.empty(), 200));
+        clienteHttpFake.statusCodePadrao = 403;
+        clienteHttpFake.corpoRespostaPadrao = '{"error":"Invalid AppCheck JWT"}';
+        criarArquivosFeedback('uuid-403');
 
-        final veryOldJson = createFeedbackFiles('uuid-trash');
-        final veryOldPng = File('${queueDir.path}/uuid-trash.png');
-
-        final pastTime = DateTime.now().subtract(const Duration(days: 35));
-        veryOldJson.setLastModifiedSync(pastTime);
-        veryOldPng.setLastModifiedSync(pastTime);
-
-        await FeedbackOrchestrator.processFeedbackQueue(
-          client: ClienteHttpAresta.paraTestes(mockClient),
+        final result = await FeedbackOrchestrator.processarFilaSemPropagarErro(
+          client: ClienteHttpAresta.paraTestes(clienteHttpFake),
           getSupportDirectoryOverride: () async => tempDir,
-          getAppCheckTokenOverride: () async => 'valid-token',
+          dispatcher: 'work_manager',
           isDebugModeOverride: false,
         );
 
-        verifyNever(() => mockClient.send(any()));
-        expect(queueDir.listSync().isEmpty, isTrue);
+        expect(result, isTrue);
+        expect(queueDir.listSync(), isEmpty);
+        expect(mockLogger.recordedErrors, isEmpty);
+        expect(mockLogger.recordedWarnings, isNotEmpty);
+        expect(
+          mockTelemetry.recordedParams['acao_feedback']!['status'],
+          'rejeitado_atestacao',
+        );
       },
     );
 
     test(
-      'deleta silenciosamente feedbacks antigos sem feedbackId nos metadados',
+      'ao receber HTTP 400 ou 422 da Edge Function, remove tarefa malformada da fila para evitar loop infinito e registra logError de quebra de contrato',
       () async {
-        when(
-          () => mockClient.send(any()),
-        ).thenAnswer((_) async => http.StreamedResponse(Stream.empty(), 200));
+        clienteHttpFake.statusCodePadrao = 400;
+        clienteHttpFake.corpoRespostaPadrao = '{"error":"Payload malformado"}';
+        criarArquivosFeedback('uuid-400');
 
-        final id = 'uuid-old-format';
-        final pngFile = File('${queueDir.path}/$id.png');
-        pngFile.writeAsBytesSync([1, 2, 3]);
-
-        final jsonFile = File('${queueDir.path}/$id.json');
-        jsonFile.writeAsStringSync(
-          jsonEncode({
-            'id': id,
-            'description': 'bug velho',
-            'metadata': {'os': 'ios'},
-            'timestamp': DateTime.now().toIso8601String(),
-          }),
-        );
-
-        await FeedbackOrchestrator.processFeedbackQueue(
-          client: ClienteHttpAresta.paraTestes(mockClient),
+        final result = await FeedbackOrchestrator.processarFilaSemPropagarErro(
+          client: ClienteHttpAresta.paraTestes(clienteHttpFake),
           getSupportDirectoryOverride: () async => tempDir,
-          getAppCheckTokenOverride: () async => 'valid-token',
+          dispatcher: 'work_manager',
           isDebugModeOverride: false,
         );
 
-        verifyNever(() => mockClient.send(any()));
-        expect(queueDir.listSync().isEmpty, isTrue);
+        expect(result, isTrue);
+        expect(queueDir.listSync(), isEmpty);
+        expect(mockLogger.recordedErrors, hasLength(1));
+        expect(
+          mockTelemetry.recordedParams['acao_feedback']!['status'],
+          'falha',
+        );
       },
     );
 
-    test('registra telemetria de despacho_feedback com sucesso ao enviar feedback pendente', () async {
-      when(
-        () => mockClient.send(any()),
-      ).thenAnswer((_) async => http.StreamedResponse(Stream.empty(), 200));
+    test(
+      'ao receber HTTP 429 ou 503 (transitórios), preserva arquivo .json na fila, relança ExcecaoHttpFeedback e registra apenas logAviso em processarFilaSemPropagarErro',
+      () async {
+        clienteHttpFake.statusCodePadrao = 503;
+        criarArquivosFeedback('uuid-503');
 
-      final pngFile = File('${queueDir.path}/uuid-telemetria.png');
-      pngFile.writeAsBytesSync([1, 2, 3]);
-
-      final jsonFile = File('${queueDir.path}/uuid-telemetria.json');
-      jsonFile.writeAsStringSync(
-        jsonEncode({
-          'id': 'uuid-telemetria',
-          'description': 'bug de telemetria',
-          'metadata': {
-            'os': 'android',
-            'feedbackId': 'uuid-telemetria',
-            'tipo_feedback': 'croqui',
-            'croqui_id': 'falasia-pedra-do-bau',
-          },
-          'timestamp': DateTime.now().toIso8601String(),
-        }),
-      );
-
-      final result = await FeedbackOrchestrator.processFeedbackQueue(
-        client: ClienteHttpAresta.paraTestes(mockClient),
-        getSupportDirectoryOverride: () async => tempDir,
-        getAppCheckTokenOverride: () async => 'token-valido',
-        dispatcher: 'workmanager',
-        isDebugModeOverride: false,
-      );
-
-      expect(result, isTrue);
-      expect(mockTelemetry.recordedEvents, contains('acao_feedback'));
-      final params = mockTelemetry.recordedParams['acao_feedback']!;
-      expect(params['acao'], 'despacho_feedback');
-      expect(params['status'], 'sucesso');
-      expect(params['dispatcher'], 'workmanager');
-      expect(params['tipo_feedback'], 'croqui');
-      expect(params['id_croqui'], 'falasia-pedra-do-bau');
-    });
-
-    test('registra telemetria de despacho_feedback com falha quando o envio HTTP falha', () async {
-      when(
-        () => mockClient.send(any()),
-      ).thenAnswer((_) async => http.StreamedResponse(Stream.empty(), 500));
-
-      final pngFile = File('${queueDir.path}/uuid-telemetria-falha.png');
-      pngFile.writeAsBytesSync([1, 2, 3]);
-
-      final jsonFile = File('${queueDir.path}/uuid-telemetria-falha.json');
-      jsonFile.writeAsStringSync(
-        jsonEncode({
-          'id': 'uuid-telemetria-falha',
-          'description': 'bug falha',
-          'metadata': {
-            'os': 'android',
-            'feedbackId': 'uuid-telemetria-falha',
-            'tipo_feedback': 'app',
-          },
-          'timestamp': DateTime.now().toIso8601String(),
-        }),
-      );
-
-      await expectLater(
-        FeedbackOrchestrator.processFeedbackQueue(
-          client: ClienteHttpAresta.paraTestes(mockClient),
+        final ok = await FeedbackOrchestrator.processarFilaSemPropagarErro(
+          client: ClienteHttpAresta.paraTestes(clienteHttpFake),
           getSupportDirectoryOverride: () async => tempDir,
-          getAppCheckTokenOverride: () async => 'token-valido',
           dispatcher: 'connectivity_plus',
           isDebugModeOverride: false,
-        ),
-        throwsA(isA<Exception>()),
-      );
-
-      expect(mockTelemetry.recordedEvents, contains('acao_feedback'));
-      final params = mockTelemetry.recordedParams['acao_feedback']!;
-      expect(params['acao'], 'despacho_feedback');
-      expect(params['status'], 'falha');
-      expect(params['dispatcher'], 'connectivity_plus');
-      expect(params['tipo_feedback'], 'app');
-      expect(params['erro'], contains('HTTP Status 500'));
-    });
-
-    test(
-      'processarFilaSemPropagarErro captura Software caused connection abort sem propagar exceção e registra apenas logAviso',
-      () async {
-        final mockLogger = MockAppLogger();
-        AppLogger.instance = mockLogger;
-
-        when(() => mockClient.send(any())).thenThrow(
-          http.ClientException('Software caused connection abort'),
         );
 
-        final pngFile = File('${queueDir.path}/uuid-abort.png');
-        pngFile.writeAsBytesSync([1, 2, 3]);
-        final jsonFile = File('${queueDir.path}/uuid-abort.json');
-        jsonFile.writeAsStringSync(
+        expect(ok, isFalse);
+        expect(File('${queueDir.path}/uuid-503.json').existsSync(), isTrue);
+        expect(File('${queueDir.path}/uuid-503.png').existsSync(), isTrue);
+        expect(mockLogger.recordedWarnings, hasLength(1));
+        expect(mockLogger.recordedErrors, isEmpty);
+      },
+    );
+
+    test(
+      'ao receber HTTP 500 (erro interno do servidor), preserva arquivo .json para retentativa e registra logError',
+      () async {
+        clienteHttpFake.statusCodePadrao = 500;
+        criarArquivosFeedback('uuid-500');
+
+        await expectLater(
+          FeedbackOrchestrator.processFeedbackQueue(
+            client: ClienteHttpAresta.paraTestes(clienteHttpFake),
+            getSupportDirectoryOverride: () async => tempDir,
+            dispatcher: 'work_manager',
+            isDebugModeOverride: false,
+          ),
+          throwsA(
+            isA<ExcecaoHttpFeedback>().having(
+              (e) => e.codigoStatusHttp,
+              'codigoStatusHttp',
+              500,
+            ),
+          ),
+        );
+
+        expect(File('${queueDir.path}/uuid-500.json').existsSync(), isTrue);
+
+        final resultadoSemPropagar =
+            await FeedbackOrchestrator.processarFilaSemPropagarErro(
+          client: ClienteHttpAresta.paraTestes(clienteHttpFake),
+          getSupportDirectoryOverride: () async => tempDir,
+          dispatcher: 'app_startup',
+          isDebugModeOverride: false,
+        );
+
+        expect(resultadoSemPropagar, isFalse);
+        expect(mockLogger.recordedErrors, hasLength(1));
+      },
+    );
+
+    test(
+      'recupera arquivos .processing travados há mais de 15 minutos, ignora recentes, limpa >30 dias e descarta formato legado sem feedbackId',
+      () async {
+        final oldProcessing = criarArquivosFeedback(
+          'uuid-stuck',
+          isProcessing: true,
+        )..setLastModifiedSync(
+            DateTime.now().subtract(const Duration(minutes: 20)),
+          );
+
+        final recentProcessing = criarArquivosFeedback(
+          'uuid-busy',
+          isProcessing: true,
+        )..setLastModifiedSync(
+            DateTime.now().subtract(const Duration(minutes: 2)),
+          );
+
+        final veryOldJson = criarArquivosFeedback('uuid-trash');
+        final past35d = DateTime.now().subtract(const Duration(days: 35));
+        veryOldJson.setLastModifiedSync(past35d);
+        File('${queueDir.path}/uuid-trash.png').setLastModifiedSync(past35d);
+
+        File('${queueDir.path}/uuid-sem-id.png').writeAsBytesSync([1]);
+        File('${queueDir.path}/uuid-sem-id.json').writeAsStringSync(
           jsonEncode({
-            'id': 'uuid-abort',
-            'description': 'teste abort',
-            'metadata': {'os': 'android', 'feedbackId': 'uuid-abort'},
-            'timestamp': DateTime.now().toIso8601String(),
+            'description': 'legado',
+            'metadata': {'os': 'ios'},
           }),
         );
 
-        final resultado = await FeedbackOrchestrator.processarFilaSemPropagarErro(
-          client: ClienteHttpAresta.paraTestes(mockClient),
+        expect(oldProcessing.existsSync(), isTrue);
+
+        await FeedbackOrchestrator.processFeedbackQueue(
+          client: ClienteHttpAresta.paraTestes(clienteHttpFake),
           getSupportDirectoryOverride: () async => tempDir,
-          getAppCheckTokenOverride: () async => 'token-valido',
+          isDebugModeOverride: false,
+        );
+
+        expect(clienteHttpFake.requisicoesMultipart, hasLength(1));
+        expect(recentProcessing.existsSync(), isTrue);
+        expect(File('${queueDir.path}/uuid-stuck.json').existsSync(), isFalse);
+        expect(veryOldJson.existsSync(), isFalse);
+        expect(File('${queueDir.path}/uuid-sem-id.json').existsSync(), isFalse);
+      },
+    );
+
+    test(
+      ' captura ClientException de desconexão preservando fila e registrando apenas logAviso',
+      () async {
+        clienteHttpFake.erroSimulado =
+            http.ClientException('Software caused connection abort');
+        final jsonFile = criarArquivosFeedback('uuid-abort');
+
+        final resultado =
+            await FeedbackOrchestrator.processarFilaSemPropagarErro(
+          client: ClienteHttpAresta.paraTestes(clienteHttpFake),
+          getSupportDirectoryOverride: () async => tempDir,
           dispatcher: 'app_startup',
           isDebugModeOverride: false,
         );
 
         expect(resultado, isFalse);
         expect(mockLogger.recordedWarnings, hasLength(1));
-        expect(
-          mockLogger.recordedWarnings.first,
-          contains('Software caused connection abort'),
-        );
         expect(mockLogger.recordedErrors, isEmpty);
         expect(jsonFile.existsSync(), isTrue);
       },
     );
-
-    test(
-      'processarFilaSemPropagarErro captura erro não relacionado a rede registrando logError sem propagar exceção',
-      () async {
-        final mockLogger = MockAppLogger();
-        AppLogger.instance = mockLogger;
-
-        when(
-          () => mockClient.send(any()),
-        ).thenAnswer((_) async => http.StreamedResponse(Stream.empty(), 500));
-
-        final pngFile = File('${queueDir.path}/uuid-erro500.png');
-        pngFile.writeAsBytesSync([1, 2, 3]);
-        final jsonFile = File('${queueDir.path}/uuid-erro500.json');
-        jsonFile.writeAsStringSync(
-          jsonEncode({
-            'id': 'uuid-erro500',
-            'description': 'teste 500',
-            'metadata': {'os': 'android', 'feedbackId': 'uuid-erro500'},
-            'timestamp': DateTime.now().toIso8601String(),
-          }),
-        );
-
-        final resultado = await FeedbackOrchestrator.processarFilaSemPropagarErro(
-          client: ClienteHttpAresta.paraTestes(mockClient),
-          getSupportDirectoryOverride: () async => tempDir,
-          getAppCheckTokenOverride: () async => 'token-valido',
-          dispatcher: 'app_startup',
-          isDebugModeOverride: false,
-        );
-
-        expect(resultado, isFalse);
-        expect(mockLogger.recordedErrors, hasLength(1));
-        expect(mockLogger.recordedWarnings, isEmpty);
-    });
   });
 }

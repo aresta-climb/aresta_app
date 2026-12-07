@@ -3,7 +3,7 @@
 
 /// Este arquivo é o Gerente/Coordenador acionado por ações do Usuário (UseCase).
 /// Quando o usuário clica em 'Enviar', esta classe orquestra a coleta de metadados,
-/// registro de telemetria e o enfileiramento do feedback, sem se importar como esses serviços são implementados.
+/// avaliação de integridade em release, registro de telemetria e o enfileiramento do feedback.
 library;
 
 import 'package:flutter/material.dart';
@@ -11,48 +11,56 @@ import 'package:feedback/feedback.dart';
 import '../../data/modelos/tipo_feedback.dart';
 import '../../idioma/tradutor_app.dart';
 import '../../main.dart';
+import '../../services/firebase/app_logger.dart';
 import '../../services/firebase/telemetria.dart';
+import '../../services/firebase/validador_app.dart';
 import '../../services/feedback/feedback_metadata_collector.dart';
 import '../../services/feedback/feedback_queue_service.dart';
 import '../../theme/cores_app.dart';
 
+/// Caso de uso responsável pela submissão do feedback do usuário a partir da folha [BetterFeedback].
 class SubmitFeedbackUseCase {
   static final ValueNotifier<bool> isFeedbackOpen = ValueNotifier<bool>(false);
 
-  /// Indica se o fechamento mais recente da folha de feedback ocorreu por submissão com sucesso.
+  /// Indica se o fechamento mais recente da folha de feedback ocorreu por submissão concluída.
   static bool ultimoEnvioConcluido = false;
 
   final FeedbackMetadataCollector _metadataCollector;
   final FeedbackQueueService _queueService;
   final TelemetryService _telemetryService;
+  final AppCheckService _appCheckService;
+  final bool _emModoRelease;
 
   SubmitFeedbackUseCase({
     FeedbackMetadataCollector? metadataCollector,
     FeedbackQueueService? queueService,
     TelemetryService? telemetryService,
-  })  : _metadataCollector = metadataCollector ?? FeedbackMetadataCollector(),
-        _queueService = queueService ?? FeedbackQueueService(),
-        _telemetryService = telemetryService ?? TelemetryService.instance;
+    AppCheckService? appCheckService,
+    bool? emModoReleaseOverride,
+  }) : _metadataCollector = metadataCollector ?? FeedbackMetadataCollector(),
+       _queueService = queueService ?? FeedbackQueueService(),
+       _telemetryService = telemetryService ?? TelemetryService.instance,
+       _appCheckService = appCheckService ?? AppCheckService.instance,
+       _emModoRelease = emModoReleaseOverride ?? kModoReleaseOficial;
 
   /// Executa o fluxo completo de envio de feedback: oculta a interface do [BetterFeedback],
-  /// coleta metadados de diagnóstico, registra telemetria, persiste na fila local e exibe confirmação.
+  /// coleta metadados de diagnóstico, valida a elegibilidade de atestação em release
+  /// (preservando o enfileiramento quando offline), persiste na fila local e exibe confirmação.
   ///
   /// Caso o [context] de origem tenha sido desmontado (por exemplo, quando o feedback foi
   /// aberto a partir de um modal que se fechou), utiliza [appNavigatorKey.currentContext]
-  /// como fallback seguro para fechar a folha e exibir o [SnackBar].
+  /// como referência segura para fechar a folha e exibir o [SnackBar].
   Future<void> execute(BuildContext context, UserFeedback feedback) async {
     final contextoAtivo = context.mounted
         ? context
         : appNavigatorKey.currentContext;
 
-    // 1. Oculta a interface de feedback utilizando um contexto montado
     if (contextoAtivo != null && contextoAtivo.mounted) {
       BetterFeedback.of(contextoAtivo).hide();
     }
     isFeedbackOpen.value = false;
     ultimoEnvioConcluido = true;
 
-    // 2. Coleta os metadados de domínio
     final rawMetadata = await _metadataCollector.collect(
       context: contextoAtivo,
     );
@@ -60,24 +68,46 @@ class SubmitFeedbackUseCase {
       feedback.extra?['tipo_feedback'] as String?,
     );
     final metadata = rawMetadata.copyWith(tipoFeedback: tipoSelecionado);
+    final temCroqui =
+        metadata.croquiId != null && metadata.croquiId!.isNotEmpty;
+    final qtdCaracteres = feedback.text.trim().length;
 
-    // 3. Registra telemetria enriquecida
-    _telemetryService.logAcaoFeedback(
+    if (_emModoRelease) {
+      final resultadoToken = await _appCheckService.obterResultadoToken();
+      if (resultadoToken.status == StatusTokenAppCheck.naoAtestado) {
+        await _telemetryService.logAcaoFeedback(
+          'bloqueado_atestacao',
+          tipoFeedback: tipoSelecionado.valor,
+          idCroqui: metadata.croquiId,
+          temCroqui: temCroqui,
+          qtdCaracteres: qtdCaracteres,
+        );
+        if (contextoAtivo != null && contextoAtivo.mounted) {
+          ScaffoldMessenger.of(contextoAtivo).showSnackBar(
+            SnackBar(
+              content: Text(tr(ChaveTexto.feedbackIndisponivelSemAtestacao)),
+              backgroundColor: AppColors.light.rustIron,
+            ),
+          );
+        }
+        return;
+      }
+    }
+
+    await _telemetryService.logAcaoFeedback(
       'enviar_feedback',
       tipoFeedback: tipoSelecionado.valor,
       idCroqui: metadata.croquiId,
-      temCroqui: metadata.croquiId != null && metadata.croquiId!.isNotEmpty,
-      qtdCaracteres: feedback.text.trim().length,
+      temCroqui: temCroqui,
+      qtdCaracteres: qtdCaracteres,
     );
 
-    // 4. Enfileira no armazenamento local para processamento em segundo plano
     await _queueService.enqueueFeedback(
       description: feedback.text,
       screenshot: feedback.screenshot,
       metadata: metadata,
     );
 
-    // 5. Exibe mensagem de sucesso para o usuário
     if (contextoAtivo != null && contextoAtivo.mounted) {
       ScaffoldMessenger.of(contextoAtivo).showSnackBar(
         SnackBar(

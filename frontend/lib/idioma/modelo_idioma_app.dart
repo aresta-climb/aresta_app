@@ -812,6 +812,7 @@ enum ChaveTexto {
   notifCroquiSalvoOffline,
   notifFalhaBaixarCroqui,
   feedbackRecebidoObrigado,
+  feedbackIndisponivelSemAtestacao,
   sistemaMigracaoTentarNovamente,
   explorarClimaAtualizadoAgora,
   explorarClimaAtualizadoHaMin,

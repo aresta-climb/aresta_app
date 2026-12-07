@@ -9,7 +9,31 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:http_parser/http_parser.dart';
 import '../../data/modelos/metadados_feedback.dart';
+import '../firebase/app_logger.dart';
 import '../http/cliente_http_aresta.dart';
+
+/// Exceção tipada lançada quando a Edge Function `app-feedback` responde com código fora da faixa `2xx`.
+///
+/// Implementa [ExcecaoComStatusHttp] para permitir distinção determinística entre indisponibilidades
+/// transitórias (`408`, `429`, `502`, `503`, `504`), rejeições permanentes de atestação (`401`, `403`)
+/// e falhas de contrato ou servidor (`400`, `422`, `500`).
+class ExcecaoHttpFeedback implements Exception, ExcecaoComStatusHttp {
+  @override
+  final int codigoStatusHttp;
+
+  /// Corpo textual retornado pela Edge Function para diagnóstico.
+  final String corpoResposta;
+
+  /// Cria uma [ExcecaoHttpFeedback] com o [codigoStatusHttp] e o [corpoResposta] recebidos.
+  const ExcecaoHttpFeedback({
+    required this.codigoStatusHttp,
+    required this.corpoResposta,
+  });
+
+  @override
+  String toString() =>
+      'HTTP Status $codigoStatusHttp - Resposta: $corpoResposta';
+}
 
 /// Serviço de comunicação HTTP para despacho de feedbacks dos usuários.
 ///
@@ -33,8 +57,9 @@ class FeedbackNetworkService {
 
   /// Envia o feedback através de uma requisição HTTP multipart/form-data.
   ///
-  /// Lança [Exception] caso o servidor retorne um status code fora da faixa 2xx (ex: 403, 429, 503),
-  /// permitindo que a fila persistente local e o Workmanager apliquem a política de retentativa com backoff.
+  /// Lança [ExcecaoHttpFeedback] caso o servidor retorne um status code fora da faixa 2xx
+  /// (ex: 400, 403, 429, 500, 503), permitindo que o orquestrador diferencie rejeições
+  /// terminais de falhas elegíveis a retentativa com backoff.
   Future<void> sendFeedback({
     required String description,
     required dynamic metadata,
@@ -62,7 +87,9 @@ class FeedbackNetworkService {
     final arquivoImagem = screenshotFile ?? pngFile;
     if (arquivoImagem != null && arquivoImagem.existsSync()) {
       final isWebp = arquivoImagem.path.toLowerCase().endsWith('.webp');
-      final contentType = isWebp ? MediaType('image', 'webp') : MediaType('image', 'png');
+      final contentType = isWebp
+          ? MediaType('image', 'webp')
+          : MediaType('image', 'png');
       final filename = isWebp ? 'screenshot.webp' : 'screenshot.png';
 
       request.files.add(
@@ -97,14 +124,15 @@ class FeedbackNetworkService {
 
     // Envia a requisição com Timeout longo (120s) para não gerar falsos-positivos
     // (timeouts) em conexões muito lentas de montanha, o que causaria reenvio duplicado.
-    final response = await httpClient.send(request).timeout(
-      const Duration(seconds: 120),
-    );
+    final response = await httpClient
+        .send(request)
+        .timeout(const Duration(seconds: 120));
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final responseBody = await response.stream.bytesToString();
-      throw Exception(
-        'HTTP Status ${response.statusCode} - Resposta: $responseBody',
+      throw ExcecaoHttpFeedback(
+        codigoStatusHttp: response.statusCode,
+        corpoResposta: responseBody,
       );
     }
   }

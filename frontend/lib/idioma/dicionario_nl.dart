@@ -881,6 +881,8 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
       'Downloaden van topo mislukt. Controleer je verbinding.',
   ChaveTexto.feedbackRecebidoObrigado:
       'Feedback ontvangen! Heel erg bedankt voor het helpen verbeteren van de app.',
+  ChaveTexto.feedbackIndisponivelSemAtestacao:
+      'Automatische verificatie is niet beschikbaar op dit aangepaste Android-systeem. Stuur je melding via onze communitykanalen (WhatsApp of GitHub)!',
   ChaveTexto.sistemaMigracaoTentarNovamente: 'Opnieuw proberen',
   ChaveTexto.explorarClimaAtualizadoAgora: 'Zojuist bijgewerkt',
   ChaveTexto.explorarClimaAtualizadoHaMin: '{min} min geleden bijgewerkt',

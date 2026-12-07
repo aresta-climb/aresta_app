@@ -14,6 +14,8 @@ import 'package:frontend/application_managers/feedback/caso_uso_enviar_feedback.
 import 'package:frontend/main.dart';
 import 'package:frontend/services/feedback/feedback_metadata_collector.dart';
 import 'package:frontend/services/feedback/feedback_queue_service.dart';
+import 'package:frontend/services/firebase/validador_app.dart';
+import '../../fakes/firebase_app_check_fake.dart';
 import '../../mocks/mock_telemetria.dart';
 
 void main() {
@@ -237,6 +239,113 @@ void main() {
         );
         expect(arquivoJson.existsSync(), isTrue);
         expect(find.textContaining('Feedback recebido!'), findsOneWidget);
+
+        final instanciaPadrao = SubmitFeedbackUseCase();
+        expect(instanciaPadrao, isA<SubmitFeedbackUseCase>());
+      },
+    );
+
+    testWidgets(
+      'em modo release oficial quando o aparelho retorna naoAtestado, não enfileira tarefa, registra telemetria bloqueado_atestacao e exibe SnackBar orientativo',
+      (tester) async {
+        final appCheckFake = FirebaseAppCheckFake(
+          erroNoGetToken: Exception('403 App attestation failed'),
+        );
+        AppCheckService.instance.debugAppCheck = appCheckFake;
+        addTearDown(() => AppCheckService.instance.debugAppCheck = null);
+
+        final useCaseRelease = SubmitFeedbackUseCase(
+          metadataCollector: coletorMetadados,
+          queueService: servicoFila,
+          telemetryService: mockTelemetryService,
+          emModoReleaseOverride: true,
+        );
+
+        late BuildContext contextoTeste;
+        await tester.pumpWidget(
+          BetterFeedback(
+            child: MaterialApp(
+              home: Builder(
+                builder: (context) {
+                  contextoTeste = context;
+                  return const Scaffold(body: Text('Tela Inicial'));
+                },
+              ),
+            ),
+          ),
+        );
+
+        await useCaseRelease.execute(
+          contextoTeste,
+          UserFeedback(
+            text: 'Relato em LineageOS sem GMS',
+            screenshot: Uint8List.fromList([1, 2, 3]),
+            extra: {'tipo_feedback': 'app'},
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final pastaFila = Directory('${diretorioTemp.path}/feedback_queue');
+        expect(pastaFila.existsSync(), isFalse);
+        expect(
+          find.textContaining('Verificação automática indisponível'),
+          findsOneWidget,
+        );
+        expect(
+          mockTelemetryService.recordedParams['acao_feedback']!['acao'],
+          'bloqueado_atestacao',
+        );
+      },
+    );
+
+    testWidgets(
+      'em modo release oficial quando offline (falhaRede), preserva o enfileiramento local normalmente',
+      (tester) async {
+        final appCheckFake = FirebaseAppCheckFake(
+          erroNoGetToken: const SocketException('Network is unreachable'),
+        );
+        AppCheckService.instance.debugAppCheck = appCheckFake;
+        addTearDown(() => AppCheckService.instance.debugAppCheck = null);
+
+        final useCaseRelease = SubmitFeedbackUseCase(
+          metadataCollector: coletorMetadados,
+          queueService: servicoFila,
+          telemetryService: mockTelemetryService,
+          emModoReleaseOverride: true,
+        );
+
+        late BuildContext contextoTeste;
+        await tester.pumpWidget(
+          BetterFeedback(
+            child: MaterialApp(
+              home: Builder(
+                builder: (context) {
+                  contextoTeste = context;
+                  return const Scaffold(body: Text('Tela Offline na Rocha'));
+                },
+              ),
+            ),
+          ),
+        );
+
+        await useCaseRelease.execute(
+          contextoTeste,
+          UserFeedback(
+            text: 'Relato offline na falésia',
+            screenshot: Uint8List.fromList([4, 5, 6]),
+            extra: {'tipo_feedback': 'croqui'},
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final arquivoJson = File(
+          '${diretorioTemp.path}/feedback_queue/uuid-123.json',
+        );
+        expect(arquivoJson.existsSync(), isTrue);
+        expect(find.textContaining('Feedback recebido!'), findsOneWidget);
+
+        final instanciaPadrao = SubmitFeedbackUseCase();
+        expect(instanciaPadrao, isA<SubmitFeedbackUseCase>());
       },
     );
   });

@@ -67,9 +67,9 @@ O método `AppLogger.isFalhaConexaoOuTimeout` SHALL reconhecer exceções e mens
 - **WHEN** `AppLogger.isFalhaConexaoOuTimeout` for invocado com uma `FirebaseException` de código `unavailable`, `network-request-failed`, `network_error` ou `network-error`, ou mensagem contendo `the client had an error while calling the backend`, `unable to connect to the server`, `fetch failed`, `the internet connection appears to be offline`, `the network connection was lost`, `could not connect to the server`, `specified hostname could not be found`, `cannot find host` ou `data connection is not currently allowed`
 - **THEN** o método DEVE retornar `true`.
 
-#### Scenario: Falha de rede ao obter token do App Check
-- **WHEN** `AppCheckService.instance.getToken()` capturar uma exceção de rede ou indisponibilidade reconhecida por `AppLogger.isFalhaConexaoOuTimeout`
-- **THEN** o serviço DEVE registrar a ocorrência via `AppLogger.instance.logAviso` (breadcrumb) em vez de `logError`, retornando `null` sem abrir issue não-fatal no Crashlytics.
+#### Scenario: Falha de rede ou recusa de integridade ao obter token do App Check
+- **WHEN** `AppCheckService.instance.obterResultadoToken()` capturar uma exceção de rede/indisponibilidade reconhecida como transitória ou uma recusa de atestação de integridade do dispositivo
+- **THEN** o serviço DEVE registrar a ocorrência via `AppLogger.instance.logAviso` (breadcrumb) em vez de `logError`, retornando o estado tipado correspondente (`falhaRede` ou `naoAtestado`) sem abrir issue não-fatal no Crashlytics ou no Sentry.
 
 ### Requirement: Prevenção de Falsos Crashes Fatais por Omissão da Exceção de Rede Original
 Os serviços e orquestradores de UI (`handlePicoSelection`, `SyncService.downloadCrag`, `ServicoDownloadSegundoPlano.executarDownload` e `ServicoCroquiOnline.recarregarCroquiOnline`) SHALL preservar a classificação de falhas de conectividade realizada pela camada de transporte inferior, sendo proibido invocar `AppLogger.instance.logFalhaSyncOuDownload` ou `AppLogger.instance.logCrash` sem o objeto de erro original (`error: null`) ou com exceções sintéticas genéricas quando uma operação retornar `null` ou `false` em decorrência de falha de rede já registrada.

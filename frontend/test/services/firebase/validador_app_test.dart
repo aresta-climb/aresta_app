@@ -1,67 +1,37 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
-// ignore_for_file: deprecated_member_use
-
 import 'package:firebase_app_check/firebase_app_check.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/validador_app.dart';
+import '../../fakes/firebase_app_check_fake.dart';
 import '../../mocks/mock_app_logger.dart';
-
-class FakeFirebaseAppCheck extends Fake implements FirebaseAppCheck {
-  AndroidAppCheckProvider? ultimoProviderAndroid;
-  AppleAppCheckProvider? ultimoProviderApple;
-  bool? ultimoForceRefresh;
-  String? tokenParaRetornar = 'fake-jwt-app-check-token';
-  Object? erroNoActivate;
-  Object? erroNoGetToken;
-
-  @override
-  Future<void> activate({
-    ReCaptchaV3Provider? webProvider,
-    AndroidProvider? androidProvider,
-    AppleProvider? appleProvider,
-    AndroidAppCheckProvider? providerAndroid,
-    AppleAppCheckProvider? providerApple,
-    dynamic providerWeb,
-    dynamic providerWindows,
-  }) async {
-    if (erroNoActivate != null) {
-      throw erroNoActivate!;
-    }
-    ultimoProviderAndroid = providerAndroid;
-    ultimoProviderApple = providerApple;
-  }
-
-  @override
-  Future<String?> getToken([bool? forceRefresh]) async {
-    ultimoForceRefresh = forceRefresh;
-    if (erroNoGetToken != null) {
-      throw erroNoGetToken!;
-    }
-    return tokenParaRetornar;
-  }
-}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late FakeFirebaseAppCheck fakeFirebaseAppCheck;
+  late FirebaseAppCheckFake fakeFirebaseAppCheck;
   late AppCheckService service;
   late MockAppLogger mockLogger;
 
   setUp(() {
-    fakeFirebaseAppCheck = FakeFirebaseAppCheck();
+    fakeFirebaseAppCheck = FirebaseAppCheckFake();
     service = AppCheckService.instance;
     service.debugAppCheck = fakeFirebaseAppCheck;
     mockLogger = MockAppLogger();
     AppLogger.instance = mockLogger;
   });
 
+  tearDown(() {
+    service.debugAppCheck = null;
+    AppLogger.resetForTesting();
+  });
+
   group('AppCheckService', () {
     test(
-      'activate usa DebugProvider fora do modo release (debug e profile) e PlayIntegrity/AppAttest em release',
+      'activate usa DebugProvider fora do modo release e PlayIntegrity/AppAttest em release',
       () async {
         await service.activate(emModoRelease: false);
         expect(
@@ -94,37 +64,81 @@ void main() {
       expect(mockLogger.recordedErrors, hasLength(1));
     });
 
-    test('getToken retorna o token com sucesso quando disponível', () async {
-      final token = await service.getToken();
-
-      expect(token, 'fake-jwt-app-check-token');
-      expect(fakeFirebaseAppCheck.ultimoForceRefresh, isFalse);
-    });
-
-    test('getToken com forceRefresh passa true para o SDK', () async {
-      fakeFirebaseAppCheck.tokenParaRetornar = 'refreshed-jwt-token';
-
-      final token = await service.getToken(true);
-
-      expect(token, 'refreshed-jwt-token');
-      expect(fakeFirebaseAppCheck.ultimoForceRefresh, isTrue);
-    });
-
     test(
-      'getToken retorna null e registra logError quando o SDK lança exceção não relacionada a rede',
+      'obterResultadoToken retorna status obtido e o JWT quando disponível',
       () async {
-        fakeFirebaseAppCheck.erroNoGetToken = Exception('Token fetch error');
+        final resultado = await service.obterResultadoToken();
 
-        final token = await service.getToken();
-
-        expect(token, isNull);
-        expect(mockLogger.recordedErrors, hasLength(1));
+        expect(resultado.status, StatusTokenAppCheck.obtido);
+        expect(resultado.token, 'fake-jwt-app-check-token');
+        expect(fakeFirebaseAppCheck.ultimoForceRefresh, isFalse);
         expect(mockLogger.recordedWarnings, isEmpty);
+        expect(mockLogger.recordedErrors, isEmpty);
       },
     );
 
     test(
-      'getToken retorna null e registra logAviso (sem logError) quando a falha for de rede ou indisponibilidade',
+      'obterResultadoToken repassa forcarAtualizacao true ao SDK nativo',
+      () async {
+        fakeFirebaseAppCheck.tokenParaRetornar = 'refreshed-jwt-token';
+
+        final resultado = await service.obterResultadoToken(true);
+
+        expect(resultado.status, StatusTokenAppCheck.obtido);
+        expect(resultado.token, 'refreshed-jwt-token');
+        expect(fakeFirebaseAppCheck.ultimoForceRefresh, isTrue);
+      },
+    );
+
+    test(
+      'obterResultadoToken retorna naoAtestado com logAviso quando o SDK devolve token nulo ou vazio',
+      () async {
+        fakeFirebaseAppCheck.tokenParaRetornar = '';
+
+        final resultado = await service.obterResultadoToken();
+
+        expect(resultado.status, StatusTokenAppCheck.naoAtestado);
+        expect(resultado.token, isNull);
+        expect(mockLogger.recordedWarnings, hasLength(1));
+        expect(mockLogger.recordedErrors, isEmpty);
+      },
+    );
+
+    test(
+      'obterResultadoToken classifica recusa de Play Integrity (403 App attestation failed) ou ausência de GMS como naoAtestado com logAviso sem logError',
+      () async {
+        fakeFirebaseAppCheck.erroNoGetToken = FirebaseException(
+          plugin: 'firebase_app_check',
+          code: 'unknown',
+          message:
+              'Error returned from API. code: 403 body: {"error":{"message":"App attestation failed."}}',
+        );
+
+        final resultado = await service.obterResultadoToken();
+
+        expect(resultado.status, StatusTokenAppCheck.naoAtestado);
+        expect(resultado.token, isNull);
+        expect(mockLogger.recordedWarnings, hasLength(1));
+        expect(mockLogger.recordedWarnings.first, contains('AppCheck'));
+        expect(mockLogger.recordedErrors, isEmpty);
+
+        mockLogger.recordedWarnings.clear();
+        fakeFirebaseAppCheck.erroNoGetToken = PlatformException(
+          code: 'PLAY_SERVICES_NOT_FOUND',
+          message: 'Google Play Services ausente no LineageOS',
+        );
+
+        final resultadoSemGms = await service.obterResultadoToken();
+
+        expect(resultadoSemGms.status, StatusTokenAppCheck.naoAtestado);
+        expect(resultadoSemGms.token, isNull);
+        expect(mockLogger.recordedWarnings, hasLength(1));
+        expect(mockLogger.recordedErrors, isEmpty);
+      },
+    );
+
+    test(
+      'obterResultadoToken classifica falhas de rede e códigos transitórios da Play Integrity API como falhaRede com logAviso',
       () async {
         fakeFirebaseAppCheck.erroNoGetToken = FirebaseException(
           plugin: 'firebase_app_check',
@@ -132,11 +146,23 @@ void main() {
           message: 'Unable to connect to the server.',
         );
 
-        final token = await service.getToken();
+        final resultadoOffline = await service.obterResultadoToken();
 
-        expect(token, isNull);
+        expect(resultadoOffline.status, StatusTokenAppCheck.falhaRede);
+        expect(resultadoOffline.token, isNull);
         expect(mockLogger.recordedWarnings, hasLength(1));
-        expect(mockLogger.recordedWarnings.first, contains('AppCheck'));
+        expect(mockLogger.recordedErrors, isEmpty);
+
+        mockLogger.recordedWarnings.clear();
+        fakeFirebaseAppCheck.erroNoGetToken = Exception(
+          'IntegrityServiceException: -12 GOOGLE_SERVER_UNAVAILABLE',
+        );
+
+        final resultadoServidorGoogle = await service.obterResultadoToken();
+
+        expect(resultadoServidorGoogle.status, StatusTokenAppCheck.falhaRede);
+        expect(resultadoServidorGoogle.token, isNull);
+        expect(mockLogger.recordedWarnings, hasLength(1));
         expect(mockLogger.recordedErrors, isEmpty);
       },
     );

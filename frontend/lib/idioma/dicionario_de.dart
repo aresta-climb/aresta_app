@@ -886,6 +886,8 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
       'Topo-Download fehlgeschlagen. Verbindung prüfen.',
   ChaveTexto.feedbackRecebidoObrigado:
       'Feedback erhalten! Vielen Dank für deine Hilfe zur Verbesserung der App.',
+  ChaveTexto.feedbackIndisponivelSemAtestacao:
+      'Automatische Überprüfung auf diesem angepassten Android-System nicht verfügbar. Bitte sende deinen Bericht über unsere Community-Kanäle (WhatsApp oder GitHub)!',
   ChaveTexto.sistemaMigracaoTentarNovamente: 'Erneut versuchen',
   ChaveTexto.explorarClimaAtualizadoAgora: 'Gerade aktualisiert',
   ChaveTexto.explorarClimaAtualizadoHaMin: 'Vor {min} Min. aktualisiert',

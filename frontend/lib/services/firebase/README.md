@@ -27,7 +27,7 @@ Abstração sobre `firebase_remote_config` com valores locais padrão e cache de
 Abstração sobre `firebase_app_check`:
 - Em `kModoReleaseOficial`, usa Play Integrity (Android) e App Attest (iOS).
 - Em `kModoDesenvolvimento` (`--debug`, `--profile` ou `--dart-define=RELEASE_LOCAL=true`), usa `AndroidDebugProvider` / `AppleDebugProvider`.
-- Falhas de conexão ao obter token são tratadas como `logAviso`.
+- `obterResultadoToken` retorna `ResultadoTokenAppCheck` (`obtido`, `falhaRede` ou `naoAtestado`), registrando tanto indisponibilidades de rede quanto recusas de integridade em ROMs customizadas via `logAviso` (sem gerar falsos erros no Sentry/Crashlytics).
 
 ### 5. `app_logger.dart`
 Serviço único de logging do projeto (`test/architecture/isolamento_logs_arquitetura_test.dart` proíbe `print` e `debugPrint` fora deste arquivo):

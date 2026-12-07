@@ -887,6 +887,8 @@ const Map<ChaveTexto, String> dicionarioPortugues = {
       'Falha ao baixar croqui. Verifique sua conexão.',
   ChaveTexto.feedbackRecebidoObrigado:
       'Feedback recebido! Muito obrigado por ajudar a melhorar o app.',
+  ChaveTexto.feedbackIndisponivelSemAtestacao:
+      'Verificação automática indisponível neste sistema Android modificado. Envie seu relato pelos canais da nossa comunidade (WhatsApp ou GitHub)!',
   ChaveTexto.sistemaMigracaoTentarNovamente: 'Tentar Novamente',
   ChaveTexto.explorarClimaAtualizadoAgora: 'Atualizado agora',
   ChaveTexto.explorarClimaAtualizadoHaMin: 'Atualizado há {min} min',

@@ -884,6 +884,8 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
       'Error al descargar el croquis. Verifica tu conexión.',
   ChaveTexto.feedbackRecebidoObrigado:
       '¡Comentarios recibidos! Muchas gracias por ayudar a mejorar la app.',
+  ChaveTexto.feedbackIndisponivelSemAtestacao:
+      'La verificación automática no está disponible en este sistema Android modificado. ¡Envía tu reporte por los canales de nuestra comunidad (WhatsApp o GitHub)!',
   ChaveTexto.sistemaMigracaoTentarNovamente: 'Reintentar',
   ChaveTexto.explorarClimaAtualizadoAgora: 'Actualizado ahora',
   ChaveTexto.explorarClimaAtualizadoHaMin: 'Actualizado hace {min} min',

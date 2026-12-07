@@ -865,6 +865,8 @@ const Map<ChaveTexto, String> dicionarioIngles = {
       'Failed to download topo. Check your connection.',
   ChaveTexto.feedbackRecebidoObrigado:
       'Feedback received! Thank you so much for helping improve the app.',
+  ChaveTexto.feedbackIndisponivelSemAtestacao:
+      'Automatic verification is unavailable on this custom Android system. Please share your report through our community channels (WhatsApp or GitHub)!',
   ChaveTexto.sistemaMigracaoTentarNovamente: 'Try Again',
   ChaveTexto.explorarClimaAtualizadoAgora: 'Updated just now',
   ChaveTexto.explorarClimaAtualizadoHaMin: 'Updated {min} min ago',

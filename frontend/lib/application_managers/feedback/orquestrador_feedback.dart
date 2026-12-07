@@ -36,13 +36,15 @@ class FeedbackOrchestrator {
   }
 
   /// Dispara o processamento da fila de feedbacks capturando falhas transitórias de rede
-  /// (como `Software caused connection abort` ou timeouts) como aviso/breadcrumb (`logAviso`),
-  /// evitando exceções assíncronas não tratadas quando acionado no `initState` do app ou por listeners de conectividade.
+  /// ou de gateway (`SocketException`, timeouts, HTTP `408`/`429`/`502`/`503`/`504`) como
+  /// aviso/breadcrumb (`logAviso`), evitando exceções assíncronas não tratadas no `initState`
+  /// ou em listeners de conectividade.
   static Future<bool> processarFilaSemPropagarErro({
     ClienteHttpAresta? client,
     Future<Directory> Function()? getSupportDirectoryOverride,
     Future<Directory> Function()? getDocumentsDirectoryOverride,
-    Future<String?> Function()? getAppCheckTokenOverride,
+    Future<Directory> Function()? getTemporaryDirectoryOverride,
+    Future<ResultadoTokenAppCheck> Function()? obterResultadoTokenOverride,
     String dispatcher = 'app_startup',
     bool? isDebugModeOverride,
     TelemetryService? telemetryService,
@@ -52,7 +54,8 @@ class FeedbackOrchestrator {
         client: client,
         getSupportDirectoryOverride: getSupportDirectoryOverride,
         getDocumentsDirectoryOverride: getDocumentsDirectoryOverride,
-        getAppCheckTokenOverride: getAppCheckTokenOverride,
+        getTemporaryDirectoryOverride: getTemporaryDirectoryOverride,
+        obterResultadoTokenOverride: obterResultadoTokenOverride,
         dispatcher: dispatcher,
         isDebugModeOverride: isDebugModeOverride,
         telemetryService: telemetryService,
@@ -73,20 +76,23 @@ class FeedbackOrchestrator {
     }
   }
 
-  /// Processa a fila de feedbacks utilizando Clean Architecture.
+  /// Processa a fila de feedbacks distinguindo falhas transitórias de rejeições permanentes.
   ///
-  /// **1. Cleanup & Crash Recovery:** Remove arquivos antigos e destrava itens zumbis via [FeedbackLocalRepository].
-  /// **2. Lock Atômico:** Busca e trava as tarefas pendentes através de renomeação atômica no sistema de arquivos.
-  /// **3. Atestação de Integridade:** Obtém o token JWT dinâmico do [AppCheckService].
-  /// **4. Mock Gracioso em Debug:** Se estiver em modo de desenvolvimento ([kModoDesenvolvimento]) e não houver token cadastrado,
-  ///    imprime os dados amigavelmente no console e finaliza a tarefa sem travar o aplicativo.
-  /// **5. Despacho de Rede:** Envia o payload via [FeedbackNetworkService] para a Edge Function `app-feedback`,
-  ///    anexando os arquivos binários locais `indice.binarypb` e `compilado.binarypb` quando disponíveis.
+  /// 1. Remove arquivos expirados e destrava itens órfãos via [FeedbackLocalRepository].
+  /// 2. Busca e trava as tarefas pendentes atomicamente no sistema de arquivos.
+  /// 3. Avalia a integridade do dispositivo via [AppCheckService.obterResultadoToken]:
+  ///    - Em `naoAtestado` (modo release): descarta a tarefa sem upload e sem retentativa (`bloqueado_atestacao`).
+  ///    - Em `falhaRede` (modo release): destrava as tarefas e propaga falha transitória de rede.
+  ///    - Em modo de desenvolvimento sem token: registra os dados localmente no console e conclui a tarefa.
+  /// 4. Despacha para a Edge Function `app-feedback`, tratando `HTTP 401`/`403` e `400`/`422`
+  ///    como falhas terminais (removendo da fila sem loop infinito no `Workmanager`) e preservando
+  ///    a fila para retentativa apenas em indisponibilidades transitórias ou erros `5xx`.
   static Future<bool> processFeedbackQueue({
     ClienteHttpAresta? client,
     Future<Directory> Function()? getSupportDirectoryOverride,
     Future<Directory> Function()? getDocumentsDirectoryOverride,
-    Future<String?> Function()? getAppCheckTokenOverride,
+    Future<Directory> Function()? getTemporaryDirectoryOverride,
+    Future<ResultadoTokenAppCheck> Function()? obterResultadoTokenOverride,
     String dispatcher = 'unknown',
     bool? isDebugModeOverride,
     TelemetryService? telemetryService,
@@ -102,40 +108,63 @@ class FeedbackOrchestrator {
     final isDebug = isDebugModeOverride ?? kModoDesenvolvimento;
     final edgeFunctionUrl =
         RemoteConfigService.instance.feedbackEdgeFunctionUrl;
+    final telemetria = telemetryService ?? TelemetryService.instance;
 
     try {
-      // 1. Limpeza de lixo e destravamento de crashes anteriores
       await localRepository.performGarbageCollection();
 
-      // 2. Busca e travamento atômico das tarefas pendentes
       final pendingTasks = await localRepository.lockAndGetPendingTasks();
       if (pendingTasks.isEmpty) return true;
 
-      // 3. Obtenção do token de atestação do App Check
-      final appCheckToken = getAppCheckTokenOverride != null
-          ? await getAppCheckTokenOverride()
-          : await AppCheckService.instance.getToken();
+      final resultadoToken = obterResultadoTokenOverride != null
+          ? await obterResultadoTokenOverride()
+          : await AppCheckService.instance.obterResultadoToken();
 
+      if (!isDebug && resultadoToken.status == StatusTokenAppCheck.falhaRede) {
+        for (final task in pendingTasks) {
+          localRepository.unlockTask(task.processingFile);
+        }
+        throw const SocketException(
+          'Indisponibilidade transitória de rede ao obter token do App Check',
+        );
+      }
+
+      if (!isDebug &&
+          resultadoToken.status == StatusTokenAppCheck.naoAtestado) {
+        for (final task in pendingTasks) {
+          AppLogger.instance.logAviso(
+            '[FeedbackOrchestrator] Descartando feedback ${task.metadata.feedbackId} em dispositivo não atestado pelo App Check ($dispatcher).',
+          );
+          localRepository.completeTask(task);
+          await telemetria.logAcaoFeedback(
+            'despacho_feedback',
+            status: 'bloqueado_atestacao',
+            dispatcher: dispatcher,
+            tipoFeedback: task.metadata.tipoFeedback.valor,
+            idCroqui: task.metadata.croquiId,
+          );
+        }
+        return true;
+      }
+
+      final appCheckToken = resultadoToken.token;
       final networkService = FeedbackNetworkService(
         httpClient: httpClient,
         edgeFunctionUrl: edgeFunctionUrl,
         appCheckToken: appCheckToken,
       );
 
-      Directory? docsDir;
-      try {
-        docsDir = getDocumentsDirectoryOverride != null
-            ? await getDocumentsDirectoryOverride()
-            : await getApplicationDocumentsDirectory();
-      } catch (_) {}
+      final docsDir = getDocumentsDirectoryOverride != null
+          ? await getDocumentsDirectoryOverride()
+          : await getApplicationDocumentsDirectory();
 
-      // 4. Processamento sequencial de cada tarefa travada
-      for (final task in pendingTasks) {
+      for (var i = 0; i < pendingTasks.length; i++) {
+        final task = pendingTasks[i];
         try {
           File? indiceFile;
           File? croquiFile;
 
-          if (docsDir != null && docsDir.existsSync()) {
+          if (docsDir.existsSync()) {
             final fileIndice = File('${docsDir.path}/indice.binarypb');
             if (fileIndice.existsSync()) {
               indiceFile = fileIndice;
@@ -143,44 +172,20 @@ class FeedbackOrchestrator {
 
             final metadataMap =
                 task.jsonContent['metadata'] as Map<String, dynamic>? ?? {};
-            final croquiId = (metadataMap['croqui_id'] ?? metadataMap['croquiId'])
-                as String?;
+            final croquiId =
+                (metadataMap['croqui_id'] ?? metadataMap['croquiId'])
+                    as String?;
             if (croquiId != null && croquiId.isNotEmpty) {
-              final caminhoPermanente =
-                  File('${docsDir.path}/downloads/$croquiId/compilado.binarypb');
-              final caminhoLegado =
-                  File('${docsDir.path}/downloads/$croquiId/$croquiId.binarypb');
-              if (caminhoPermanente.existsSync()) {
-                croquiFile = caminhoPermanente;
-              } else if (caminhoLegado.existsSync()) {
-                croquiFile = caminhoLegado;
-              } else {
-                try {
-                  final tempDir = await getTemporaryDirectory();
-                  final hashEsperado = (metadataMap['croqui_sha256_esperado'] ??
-                      metadataMap['croquiSha256Esperado']) as String?;
-                  if (hashEsperado != null) {
-                    final cacheHash = File(
-                        '${tempDir.path}/temp_cache/$croquiId/compilado.binarypb.$hashEsperado');
-                    if (cacheHash.existsSync()) {
-                      croquiFile = cacheHash;
-                    }
-                  }
-                  if (croquiFile == null) {
-                    final cacheSemHash = File(
-                        '${tempDir.path}/temp_cache/$croquiId/compilado.binarypb');
-                    if (cacheSemHash.existsSync()) {
-                      croquiFile = cacheSemHash;
-                    }
-                  }
-                } catch (_) {}
-              }
+              croquiFile = await _resolverArquivoCroquiLocal(
+                docsDir: docsDir,
+                croquiId: croquiId,
+                metadataMap: metadataMap,
+                getTemporaryDirectoryOverride: getTemporaryDirectoryOverride,
+              );
             }
           }
 
-          // Em modo de depuração/profile sem token do App Check registrado no Firebase Console,
-          // realizamos um mock gracioso para não impedir contribuidores externos de testar o app.
-          if (isDebug && (appCheckToken == null || appCheckToken.isEmpty)) {
+          if (isDebug && appCheckToken == null) {
             AppLogger.instance.logInfo(
               '📝 [DEBUG MOCK] Feedback concluído localmente (App Check não registrado em dev):\n'
               '   Descrição: ${task.description}\n'
@@ -198,18 +203,53 @@ class FeedbackOrchestrator {
             );
           }
 
-          // Se a entrega foi confirmada (status 2xx), limpa os arquivos locais da tarefa
           localRepository.completeTask(task);
 
-          await (telemetryService ?? TelemetryService.instance).logAcaoFeedback(
+          await telemetria.logAcaoFeedback(
             'despacho_feedback',
             status: 'sucesso',
             dispatcher: dispatcher,
             tipoFeedback: task.metadata.tipoFeedback.valor,
             idCroqui: task.metadata.croquiId,
           );
-        } catch (e) {
-          await (telemetryService ?? TelemetryService.instance).logAcaoFeedback(
+        } catch (e, st) {
+          if (e is ExcecaoHttpFeedback &&
+              (e.codigoStatusHttp == 401 || e.codigoStatusHttp == 403)) {
+            AppLogger.instance.logAviso(
+              '[FeedbackOrchestrator] Feedback rejeitado por atestação (${e.codigoStatusHttp}) em $dispatcher. Removendo da fila.',
+            );
+            localRepository.completeTask(task);
+            await telemetria.logAcaoFeedback(
+              'despacho_feedback',
+              status: 'rejeitado_atestacao',
+              dispatcher: dispatcher,
+              tipoFeedback: task.metadata.tipoFeedback.valor,
+              idCroqui: task.metadata.croquiId,
+              erro: e.toString(),
+            );
+            continue;
+          }
+
+          if (e is ExcecaoHttpFeedback &&
+              (e.codigoStatusHttp == 400 || e.codigoStatusHttp == 422)) {
+            AppLogger.instance.logError(
+              '[FeedbackOrchestrator] Quebra de contrato (${e.codigoStatusHttp}) ao enviar feedback ($dispatcher). Tarefa descartada.',
+              error: e,
+              stackTrace: st,
+            );
+            localRepository.completeTask(task);
+            await telemetria.logAcaoFeedback(
+              'despacho_feedback',
+              status: 'falha',
+              dispatcher: dispatcher,
+              tipoFeedback: task.metadata.tipoFeedback.valor,
+              idCroqui: task.metadata.croquiId,
+              erro: e.toString(),
+            );
+            continue;
+          }
+
+          await telemetria.logAcaoFeedback(
             'despacho_feedback',
             status: 'falha',
             dispatcher: dispatcher,
@@ -218,10 +258,10 @@ class FeedbackOrchestrator {
             erro: e.toString(),
           );
 
-          // Se falhou (timeout, rate limit 429 ou erro 503), destrava o arquivo para retentativa posterior
-          localRepository.unlockTask(task.processingFile);
+          for (var j = i; j < pendingTasks.length; j++) {
+            localRepository.unlockTask(pendingTasks[j].processingFile);
+          }
 
-          // Relança a exceção para que o Workmanager aplique sua política de Backoff exponencial
           rethrow;
         }
       }
@@ -230,5 +270,51 @@ class FeedbackOrchestrator {
     } finally {
       _isProcessing = false;
     }
+  }
+
+  static Future<File?> _resolverArquivoCroquiLocal({
+    required Directory docsDir,
+    required String croquiId,
+    required Map<String, dynamic> metadataMap,
+    Future<Directory> Function()? getTemporaryDirectoryOverride,
+  }) async {
+    final caminhoPermanente = File(
+      '${docsDir.path}/downloads/$croquiId/compilado.binarypb',
+    );
+    if (caminhoPermanente.existsSync()) {
+      return caminhoPermanente;
+    }
+
+    final caminhoLegado = File(
+      '${docsDir.path}/downloads/$croquiId/$croquiId.binarypb',
+    );
+    if (caminhoLegado.existsSync()) {
+      return caminhoLegado;
+    }
+
+    final tempDir = getTemporaryDirectoryOverride != null
+        ? await getTemporaryDirectoryOverride()
+        : await getTemporaryDirectory();
+    final hashEsperado =
+        (metadataMap['croqui_sha256_esperado'] ??
+                metadataMap['croquiSha256Esperado'])
+            as String?;
+    if (hashEsperado != null) {
+      final cacheHash = File(
+        '${tempDir.path}/temp_cache/$croquiId/compilado.binarypb.$hashEsperado',
+      );
+      if (cacheHash.existsSync()) {
+        return cacheHash;
+      }
+    }
+
+    final cacheSemHash = File(
+      '${tempDir.path}/temp_cache/$croquiId/compilado.binarypb',
+    );
+    if (cacheSemHash.existsSync()) {
+      return cacheSemHash;
+    }
+
+    return null;
   }
 }
