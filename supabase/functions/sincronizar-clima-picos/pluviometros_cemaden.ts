@@ -57,6 +57,124 @@ const ENVELOPES_UF: ReadonlyArray<{
   { uf: "MS", minLat: -24.10, maxLat: -17.15, minLon: -58.20, maxLon: -50.90 },
 ];
 
+/**
+ * Coleta as leituras telemétricas de 10 min dos pluviômetros oficiais do CEMADEN nas UFs próximas
+ * aos picos, descartando estações inativas, defasadas (`> 75 min`) ou com ruído elétrico de báscula.
+ */
+export async function coletarPluviometrosCemadenAoVivo(
+  picos: PicoCoordenada[],
+  opcoes: OpcoesColetaCemaden = {},
+): Promise<EstacaoPluviometricaCemaden[]> {
+  const urlCadastro = opcoes.urlCadastroJsonp ?? URL_CEMADEN_CADASTRO_JSONP;
+  const urlUfBase = opcoes.urlLeiturasUfBase ?? URL_CEMADEN_LEITURAS_UF_BASE;
+  const agoraMs = (opcoes.agoraUtc ?? new Date()).getTime();
+  const saude = opcoes.saude;
+
+  const ufsAlvo = selecionarUfsProximas(picos);
+  if (ufsAlvo.length === 0) return [];
+
+  try {
+    const respCad = await fetch(urlCadastro, {
+      headers: { "User-Agent": "ArestaSupabaseClimaSync/2.5" },
+      signal: AbortSignal.timeout(7500),
+    });
+    if (!respCad.ok) {
+      throw new Error(`Cadastro CEMADEN HTTP ${respCad.status}`);
+    }
+    const textoJsonp = (await respCad.text()).trim();
+    const coordsPorId = extrairCadastroJsonp(textoJsonp);
+
+    let falhasUf = 0;
+    const leiturasBrutas: Array<Record<string, unknown>> = [];
+    await Promise.all(
+      ufsAlvo.map(async (uf) => {
+        try {
+          const separador = urlUfBase.includes("?") ? "&" : "?";
+          const respUf = await fetch(`${urlUfBase}${separador}uf=${uf}`, {
+            headers: { "User-Agent": "ArestaSupabaseClimaSync/2.5" },
+            signal: AbortSignal.timeout(7000),
+          });
+          if (!respUf.ok) throw new Error(`UF ${uf} HTTP ${respUf.status}`);
+          const jsonUf = await respUf.json();
+          if (Array.isArray(jsonUf)) {
+            for (const item of jsonUf) {
+              if (item && typeof item === "object") {
+                leiturasBrutas.push(item as Record<string, unknown>);
+              }
+            }
+          }
+        } catch (_) {
+          falhasUf++;
+        }
+      }),
+    );
+
+    if (falhasUf === ufsAlvo.length) {
+      throw new Error(`Todas as ${ufsAlvo.length} UFs do CEMADEN falharam`);
+    }
+
+    const validas: EstacaoPluviometricaCemaden[] = [];
+    const idsVistos = new Set<number>();
+    for (const item of leiturasBrutas) {
+      const id = Number(item.idestacao);
+      if (!Number.isFinite(id) || idsVistos.has(id)) continue;
+      idsVistos.add(id);
+      const cad = coordsPorId.get(id);
+      if (!cad) continue;
+
+      const instanteMs = analisarDataHoraCemadenUtc(
+        String(item.datahoraUltimovalor ?? ""),
+      );
+      if (instanteMs === null) continue;
+      const idadeMinutos = (agoraMs - instanteMs) / 60000;
+      // Rejeita estações offline/congeladas (> 75 min) ou com relógio irreconciliável (> 45 min no futuro)
+      if (idadeMinutos < -45 || idadeMinutos > 75) continue;
+
+      const ult10m = lerMilimetrosValidos(item.ultimovalor, 50);
+      const acc1h = lerMilimetrosValidos(item.acc1hr, 180);
+      const acc24h = lerMilimetrosValidos(item.acc24hr, 450);
+      if (ult10m === null) continue;
+
+      const taxa10m = ult10m >= 0.2 ? ult10m * 6.0 : 0;
+      const taxa1h =
+        ult10m === 0 && acc1h !== null && acc1h >= 0.8 && idadeMinutos <= 35
+          ? acc1h * 0.65
+          : 0;
+      const mmHoraAoVivo = Math.max(taxa10m, taxa1h);
+
+      validas.push({
+        idEstacao: id,
+        uf: String(item.uf ?? cad.uf),
+        cidade: String(item.cidade ?? ""),
+        nomeEstacao: String(item.nomeestacao ?? ""),
+        latitude: cad.latitude,
+        longitude: cad.longitude,
+        mmHoraAoVivo: arredondar(mmHoraAoVivo, 2),
+        acumulado1hMm: acc1h ?? 0,
+        acumulado24hMm: acc24h ?? 0,
+        idadeMinutos: arredondar(idadeMinutos, 1),
+      });
+    }
+
+    const chovendoAgora = validas.filter((e) => e.mmHoraAoVivo > 0).length;
+    const resumo = `${validas.length} PCDs ativas (${chovendoAgora} com chuva agora)`;
+    if (falhasUf > 0) {
+      saude?.registrarParcial(
+        "cemaden_pluviometros",
+        `${resumo}; ${falhasUf}/${ufsAlvo.length} UFs falharam`,
+      );
+    } else {
+      saude?.registrarSucesso("cemaden_pluviometros", resumo);
+    }
+    return validas;
+  } catch (erro) {
+    saude?.registrarFalha("cemaden_pluviometros", erro);
+    console.warn(
+      `[sincronizar-clima-picos] Pluviômetros CEMADEN indisponíveis (${erro}).`,
+    );
+    return [];
+  }
+}
 
 function selecionarUfsProximas(picos: PicoCoordenada[]): string[] {
   const margem = 1.2;
