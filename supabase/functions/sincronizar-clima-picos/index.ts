@@ -6,14 +6,16 @@
 // Orquestrador declarativo do pipeline servidor-a-servidor de clima, incêndios e altimetria:
 // 1. Lê as coordenadas oficiais de `indice.binarypb` (`decodificador_indice_protobuf.ts`).
 // 2. Amostra incrementalmente a altimetria real de 30m (`altimetria_srtm.ts`) apenas para picos novos.
-// 3. Coleta precipitação diária de 5 dias + frentes de tempestade ao vivo (`tempestades_open_meteo.ts`)
+// 3. Coleta precipitação diária de 5 dias (`cliente_open_meteo.ts`) + contornos de chuva ao vivo (`fusao_contornos_chuva.ts`)
 //    e perímetros orbitais de incêndios florestais (`incendios_satelite.ts`).
 // 4. Rotaciona atomicamente os slots `atual` -> `copia_seguranca` via RPCs PostgREST (`cliente_supabase_slots.ts`).
 
 import { extrairCotasSrtm30m } from "./altimetria_srtm.ts";
 import {
   chamarRpcSupabase,
+  type EstadoClimaPersistido,
   lerAltimetriaExistenteSupabase,
+  lerEstadoClimaExistenteSupabase,
   lerVersaoMalhaViariaSupabase,
 } from "./cliente_supabase_slots.ts";
 import { buscarPicosDoIndiceProtobuf } from "./decodificador_indice_protobuf.ts";
@@ -24,10 +26,14 @@ import {
   coletarMalhaViariaHierarquicaOsm,
 } from "./malha_viaria_osm.ts";
 import {
+  coletarPluviometrosCemadenAoVivo,
+  mesclarPluviometrosCemadenNosPicos,
+} from "./pluviometros_cemaden.ts";
+import { coletarHistoricoChuvaPicosOpenMeteo } from "./cliente_open_meteo.ts";
+import {
   associarPicosAsTempestadesAtivas,
-  coletarHistoricoChuvaPicosOpenMeteo,
-  coletarTempestadesAoVivoContornosOpenMeteo,
-} from "./tempestades_open_meteo.ts";
+  coletarContornosChuvaAoVivo,
+} from "./fusao_contornos_chuva.ts";
 import {
   type CotaAltimetricaDem,
   URL_PADRAO_INDICE_BINARYPB,
@@ -168,13 +174,61 @@ Deno.serve(async (req: Request): Promise<Response> => {
       );
     }
 
-    // 2. Curva hídrica de 5 dias + tempestades ao vivo + incêndios florestais filtrados contra chuva ativa
+    // 2. Pluviômetros físicos de 10 min (CEMADEN) + radar Doppler de 10 min + histórico horário (renovado a cada >= 55 min)
     const chaveNasaFirms = (Deno.env.get("NASA_FIRMS_MAP_KEY") ?? "").trim();
-    const [chuvaPorPicoBruta, bolhasChuva] = await Promise.all([
-      coletarHistoricoChuvaPicosOpenMeteo(picos),
-      coletarTempestadesAoVivoContornosOpenMeteo(picos, { saude }),
-    ]);
-    saude.registrarSucesso("open_meteo_historico", `${picos.length} picos`);
+    let estadoClimaAnterior: EstadoClimaPersistido = {
+      chuvaPorPico: {},
+      ultimoHistoricoMeteoEm: null,
+    };
+    try {
+      estadoClimaAnterior = await lerEstadoClimaExistenteSupabase(
+        supabaseUrl,
+        chaveServiceRole,
+      );
+    } catch (erroLeituraClima) {
+      saude.registrarFalha("leitura_clima_supabase", erroLeituraClima);
+    }
+
+    const idadeHistoricoMin = estadoClimaAnterior.ultimoHistoricoMeteoEm
+      ? (Date.now() -
+          Date.parse(estadoClimaAnterior.ultimoHistoricoMeteoEm)) /
+        60000
+      : Infinity;
+    const historicoFrescoDisponivel =
+      Number.isFinite(idadeHistoricoMin) &&
+      idadeHistoricoMin >= 0 &&
+      idadeHistoricoMin < 55 &&
+      Object.keys(estadoClimaAnterior.chuvaPorPico).length > 0;
+
+    const estacoesCemadenPromessa = coletarPluviometrosCemadenAoVivo(picos, {
+      saude,
+    });
+    let chuvaPorPicoBruta = estadoClimaAnterior.chuvaPorPico;
+    if (historicoFrescoDisponivel && estadoClimaAnterior.ultimoHistoricoMeteoEm) {
+      saude.registrarSucessoPreservado(
+        "open_meteo_historico",
+        estadoClimaAnterior.ultimoHistoricoMeteoEm,
+        `reutilizado (${Math.round(idadeHistoricoMin)} min < 55 min)`,
+      );
+    } else {
+      try {
+        chuvaPorPicoBruta = await coletarHistoricoChuvaPicosOpenMeteo(picos);
+        saude.registrarSucesso("open_meteo_historico", `${picos.length} picos`);
+      } catch (erroHist) {
+        if (Object.keys(estadoClimaAnterior.chuvaPorPico).length === 0) {
+          throw erroHist;
+        }
+        saude.registrarFalha("open_meteo_historico", erroHist);
+        console.warn(
+          `[sincronizar-clima-picos] Histórico Open-Meteo indisponível (${erroHist}); preservando base de 5 dias anterior.`,
+        );
+      }
+    }
+    const estacoesCemaden = await estacoesCemadenPromessa;
+    const bolhasChuva = await coletarContornosChuvaAoVivo(
+      picos,
+      { saude, estacoesCemaden },
+    );
     const bolhasIncendio = await coletarIncendiosFlorestaisContornos(
       picos,
       chaveNasaFirms,
@@ -186,9 +240,15 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const dataLocalHoje = new Intl.DateTimeFormat("en-CA", {
       timeZone: "America/Sao_Paulo",
     }).format(new Date());
-    const chuvaPorPico = associarPicosAsTempestadesAtivas(
+    const chuvaComPluviometros = mesclarPluviometrosCemadenNosPicos(
       picos,
       chuvaPorPicoBruta,
+      estacoesCemaden,
+      dataLocalHoje,
+    );
+    const chuvaPorPico = associarPicosAsTempestadesAtivas(
+      picos,
+      chuvaComPluviometros,
       bolhasChuva,
       dataLocalHoje,
     );
