@@ -92,4 +92,4 @@ O projeto utiliza o **[Sentry](https://sentry.io/?utm_source=github&utm_medium=r
 
 ## Contribuindo
 
-Adotamos o **Developer Certificate of Origin (DCO v1.1)**. Ao abrir um Pull Request, assine seus commits com `-s` (`Signed-off-by`) atestando o direito de licenciar o código sob MPL 2.0. Consulte [CONTRIBUTING.md](CONTRIBUTING.md).
+Consulte o portal unificado em **[https://arestaclimb.com/contribuir](https://arestaclimb.com/contribuir)** e as diretrizes deste repositório em [CONTRIBUTING.md](CONTRIBUTING.md). Funcionalidades novas exigem uma **PEA** aprovada em [`aresta_api/peas/`](https://github.com/aresta-climb/aresta_api/tree/main/peas), toda alteração entra via Pull Request e todos os commits devem ser assinados com `-s` (**DCO v1.1** / MPL 2.0).

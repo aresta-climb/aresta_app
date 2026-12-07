@@ -1,6 +1,6 @@
 # Princípios de Engenharia Aresta (`aresta_app`)
 
-Para garantir que o nosso código, seja ele escrito por humanos ou por agentes autônomos de IA (como Google Antigravity e OPSX), se mantenha coeso, testável, sustentável e simples, adotamos onze princípios basilares e inegociáveis.
+Para garantir que o nosso código, seja ele escrito por humanos ou por agentes autônomos de IA (como Google Antigravity e OPSX), se mantenha coeso, testável, sustentável e simples, adotamos doze princípios basilares e inegociáveis.
 
 Estes princípios devem guiar toda e qualquer nova implementação, revisão ou refatoração no repositório do aplicativo.
 
@@ -64,6 +64,11 @@ O Isolate principal de interface gráfica (UI Isolate do Flutter) **JAMAIS** dev
 É **terminantemente proibido** incluir dados mockados, sintéticos, simulados, estimativas inventadas à mão ou *placeholders* disfarçados de dados reais em qualquer código de produção (`frontend/lib/`, `supabase/functions/`, pipelines, assets ou banco de dados).
 - **Zero Mock Data fora de Testes**: Nenhum percentual, métrica estatística, coordenada, leitura meteorológica, vetor físico (ex.: direção/velocidade de vento padrão quando a fonte falha), lista de exemplo ou estado de UI em produção pode ser fabricado, *hardcoded* ou simulado. Se o dado real ainda não foi medido por uma fonte auditável ou se a coleta falhou, o código de produção DEVE omitir o valor ou exibir explicitamente o estado real de indisponibilidade/pendência (em conjunto com o Princípio VIII — *Fail-Fast*).
 - **Restrição Estrita a Ambientes de Teste**: Dados simulados, *fixtures* sintéticas e bibliotecas de Fakes determinísticos (`*_fake.dart`) são permitidos **exclusivamente** dentro de diretórios e ambientes isolados de teste (`frontend/test/`, `*_test.ts`), jamais podendo ser importados, embarcados ou referenciados pelo código de produção.
+
+## XII. Governança de Propostas de Evolução do Aresta (PEAs) e Pull Requests
+- **PEA Aprovada antes de Funcionalidades Novas**: é proibido iniciar mudanças OpenSpec ou código de funcionalidades novas ou alterações de contratos sem uma `PEA-NNNN` com `Status: Aprovada` em `frontend/lib/aresta_api/peas/`. Caso não exista PEA aprovada, interrompa imediatamente e conduza `/explorar-pea` (seguido de `/grill-me` e `/propor-pea`).
+- **OpenSpec antes de Código de Funcionalidades Novas**: após a aprovação da PEA, é obrigatório detalhar a mudança no `openspec/` local deste repositório antes de escrever código de produção.
+- **Via Rápida para Correções**: bugfixes, issues do Sentry / Robô Caótico, otimizações internas e refatorações sem alterar produto dispensam PEA (sendo o OpenSpec técnico opcional), mas exigem TDD e envio via Pull Request (sem `git push` direto na `main`).
 
 ---
 > **Nota para Agentes Autônomos**: Vocês estão estritamente obrigados a considerar este documento como diretriz de mais alta prioridade ao planejar arquitetura, sugerir refatorações, ou implementar novas rotinas (incluindo o uso do OpenSpec).

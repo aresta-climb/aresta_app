@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+name: Validador de Código e Governança (Pull Request)
+
+on:
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  governanca:
+    uses: aresta-climb/.github/.github/workflows/validar-governanca-pea.yml@main
+
+  testes-flutter:
+    name: Flutter Analyze e Testes Unitários/Widget
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout do Repositório
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Configurar Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.0"
+          channel: "stable"
+          cache: true
+
+      - name: Validar Flutter Analyze (Zero Warnings/Errors)
+        working-directory: ./frontend
+        run: |
+          flutter pub get
+          flutter analyze --fatal-infos --fatal-warnings
+
+      - name: Executar Suíte de Testes (TDD e Conformidade SPDX)
+        working-directory: ./frontend
+        run: flutter test

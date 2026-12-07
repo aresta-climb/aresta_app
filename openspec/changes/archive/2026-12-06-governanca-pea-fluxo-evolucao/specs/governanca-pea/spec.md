@@ -1,0 +1,69 @@
+# Spec Delta
+
+## Purpose
+
+Estabelecer o fluxo transversal de Propostas de Evolução do Aresta (PEAs), conectando exploração multi-repositório, aprovação prévia de produto e arquitetura, portal público de orientação a contribuidores e validação automatizada em Pull Requests antes da especificação OpenSpec e da codificação TDD.
+
+## ADDED Requirements
+
+### Requirement: Repositório Central e Modelo em Duas Camadas para PEAs
+O repositório canônico de contratos (`aresta_api`) DEVE (MUST) manter no diretório `peas/` o índice do processo, a proposta inaugural e o modelo `PEA-modelo.md` dividido em duas camadas separadas por linha de corte explícita: Camada 1 voltada a produto e experiência do usuário (incluindo operação offline e escopo excluído) e Camada 2 voltada à arquitetura técnica e contratos impactados.
+
+#### Scenario: Contribuidor redige proposta focada apenas em visão de produto
+- **WHEN** um contribuidor cria uma nova PEA copiando `peas/PEA-modelo.md` e preenche integralmente o cabeçalho e a Camada 1 (Resumo, Problema, Experiência do Usuário e Fora de Escopo) até a linha de corte
+- **THEN** o documento mantém estrutura válida de revisão inicial de produto, permitindo que os mantenedores complementem a Camada 2 técnica antes da aprovação final.
+
+#### Scenario: Validação estrutural de metadados obrigatórios da PEA
+- **WHEN** um Pull Request adiciona ou altera um arquivo `peas/PEA-NNNN-<slug>.md` sem os campos obrigatórios de cabeçalho (`Status`, `Autor`, `Data`, `Repositórios Impactados`) ou sem as seções da Camada 1
+- **THEN** a verificação automatizada do Pull Request no `aresta_api` falha apontando exatamente a seção ou metadado ausente.
+
+### Requirement: Numeração Sem Colisão e Revisão Obrigatória de PEAs
+Toda nova PEA submetida ao `aresta_api` DEVE (MUST) ser revisada via Pull Request com aprovação obrigatória de um mantenedor designado e receber identificador numérico correspondente ao número do Pull Request (`PEA-NNNN-<slug>.md`), transicionando para `Status: Aprovada` na integração à branch principal.
+
+#### Scenario: Abertura de duas propostas simultâneas por autores distintos
+- **WHEN** dois autores abrem Pull Requests concorrentes propondo novas PEAs no `aresta_api` (por exemplo, PR `#41` e PR `#42`)
+- **THEN** cada proposta recebe o número exclusivo do seu respectivo Pull Request (`PEA-0041` e `PEA-0042`), eliminando conflitos de numeração na branch `main`.
+
+#### Scenario: Exigência de revisão cruzada na aprovação de PEA
+- **WHEN** um autor abre um Pull Request em `peas/` ou nos contratos do `aresta_api`
+- **THEN** a integração à branch `main` exige aprovação explícita de um mantenedor distinto do autor conforme definido em `CODEOWNERS`.
+
+### Requirement: Exploração Multi-Repositório Pré-PEA e Abertura Assistida
+O ecossistema DEVE (MUST) disponibilizar skills compartilhadas a partir do `aresta_api` sem duplicação entre repositórios: uma skill somente-leitura para explorar ideias inspecionando especificações OpenSpec, contratos e código-fonte de todos os repositórios do ecossistema (recomendando sabatina prévia com `/grill-me`), e uma skill de proposição que abre o Pull Request numerado no `aresta_api`.
+
+#### Scenario: Exploração transversal com repositórios clonados localmente
+- **WHEN** o usuário aciona `/explorar-pea` a partir de qualquer repositório do ecossistema onde os demais repositórios existem como pastas irmãs locais
+- **THEN** o agente permanece em modo somente-leitura, consulta as PEAs vigentes, contratos do `aresta_api`, especificações `openspec/specs/` e código-fonte relevante dos repositórios irmãos, e ao final recomenda executar `/grill-me` antes de `/propor-pea`.
+
+#### Scenario: Exploração transversal por contribuidor externo com clone único
+- **WHEN** o usuário aciona `/explorar-pea` em uma máquina que possui apenas um repositório clonado localmente
+- **THEN** o agente consulta o submódulo `aresta_api` local e lê especificações e arquivos públicos dos demais repositórios da organização no GitHub em modo somente-leitura, informando quais fontes foram lidas localmente e quais foram consultadas remotamente.
+
+### Requirement: Trava Obrigatória de PEA Aprovada para Funcionalidades Novas
+Os repositórios do ecossistema DEVEM (MUST) exigir uma PEA com `Status: Aprovada` antes de iniciar artefatos OpenSpec ou implementação de código para qualquer funcionalidade nova ou alteração de contrato compartilhado, permitindo via rápida direta via Pull Request apenas para correções de bugs, incidentes, otimizações internas, dados de croquis e refatorações que preservem o comportamento observável.
+
+#### Scenario: Tentativa de iniciar funcionalidade nova sem PEA aprovada
+- **WHEN** um desenvolvedor ou usuário solicita a criação de uma mudança OpenSpec ou implementação direta de uma funcionalidade nova que não possui `PEA-NNNN` com `Status: Aprovada` em `aresta_api/peas/`
+- **THEN** o agente recusa iniciar o OpenSpec ou a codificação e orienta iniciar o alinhamento via `/explorar-pea` ou `/propor-pea`.
+
+#### Scenario: Planejamento técnico opcional com OpenSpec em refatoração interna
+- **WHEN** um desenvolvedor inicia uma refatoração técnica complexa ou correção estrutural de bug que não introduz nova funcionalidade de produto nem altera contratos públicos
+- **THEN** o fluxo permite o uso opcional do OpenSpec local para planejamento técnico e execução direta via Pull Request com dispensa explícita de PEA.
+
+### Requirement: Validação Automatizada de Governança e Qualidade em Pull Requests
+Todo repositório de código do ecossistema DEVE (MUST) apresentar template de Pull Request com declaração explícita de governança PEA e executar workflow automatizado em cada Pull Request validando suíte de testes, análise estática, conformidade de licenças e a existência real da `PEA-NNNN` aprovada quando a mudança declarar nova funcionalidade ou alteração de contrato.
+
+#### Scenario: Pull Request de nova funcionalidade referenciando PEA aprovada
+- **WHEN** um Pull Request marca a opção de nova funcionalidade informando `PEA-0001` e todos os testes e análises estáticas passam
+- **THEN** o validador confirma que `peas/PEA-0001-*.md` existe na branch `main` do `aresta_api` com `Status: Aprovada` e aprova a checagem de governança.
+
+#### Scenario: Pull Request sem declaração de governança ou com PEA inexistente
+- **WHEN** um Pull Request omite a marcação de governança PEA no corpo da descrição ou referencia um identificador `PEA-9999` inexistente ou não aprovado
+- **THEN** o workflow de validação do Pull Request falha imediatamente com mensagem explícita orientando como corrigir a declaração ou aguardar a aprovação da PEA.
+
+### Requirement: Portal Público Unificado de Contribuição
+O portal institucional DEVE (MUST) publicar em `https://arestaclimb.com/contribuir` uma página estática indexável documentando o fluxo completo de participação aberta (edição de croquis, ideias no GitHub Discussions, submissão de PEAs e Pull Requests de código), referenciada pelos documentos de entrada dos repositórios e da organização.
+
+#### Scenario: Acesso ao guia unificado de contribuição
+- **WHEN** um visitante ou potencial colaborador acessa `https://arestaclimb.com/contribuir` ou segue o link de contribuição no `README.md` de qualquer repositório do ecossistema
+- **THEN** visualiza a página pré-renderizada com instruções claras para sugerir ideias no GitHub Discussions, propor uma PEA em duas camadas, enviar croquis pelo Aresta Editor e submeter Pull Requests de código.

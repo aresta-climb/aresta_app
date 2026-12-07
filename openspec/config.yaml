@@ -5,13 +5,14 @@ context: |
   Domínio: Aresta Climb App - Guia digital de escalada offline-first com sincronização delta atômica e live reload com o Editor Desktop.
 
   IMPORTANTE: Você DEVE seguir rigorosamente os princípios de engenharia definidos no arquivo `AGENTS.md` na raiz do repositório. Leia este arquivo antes de tomar decisões arquiteturais, propor mudanças ou implementar código e testes.
+  GOVERNANÇA PEA: É PROIBIDO criar uma mudança OpenSpec para funcionalidade nova ou alteração de contrato sem referenciar uma `PEA-NNNN` já com `Status: Aprovada` em `frontend/lib/aresta_api/peas/`. Se não houver PEA aprovada, pare e oriente `/explorar-pea` -> `/grill-me` -> `/propor-pea`. Bugfixes e refatorações técnicas internas podem usar OpenSpec opcionalmente declarando dispensa explícita de PEA.
 
 rules:
   proposal:
     - OBRIGATÓRIO estar escrito em português brasileiro (PT-BR).
-    - Considerar integralmente os 11 princípios do AGENTS.md (incluindo a
-      proibição absoluta de dados mockados ou inventados em produção) em qualquer
-      proposição.
+    - Considerar integralmente os 12 princípios do AGENTS.md (incluindo a
+      proibição absoluta de dados mockados em produção e a exigência de informar
+      a `PEA-NNNN` aprovada para funcionalidades novas ou dispensa explícita).
   tasks:
     - OBRIGATÓRIO estar escrito em português brasileiro (PT-BR).
     - Seguir a arquitetura modular, TDD com espelhamento 1:1, testes orientados

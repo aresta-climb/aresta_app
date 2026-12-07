@@ -1,73 +1,69 @@
 # Contribuindo com o Aresta Climb App
 
-Obrigado pelo interesse em contribuir com o Aresta! Este documento orienta como colaborar com o projeto mantendo a alta qualidade técnica, conformidade legal e respeito aos nossos princípios de engenharia.
+Obrigado pelo interesse em contribuir com o Aresta! Confira também o **portal unificado de contribuição do ecossistema em [https://arestaclimb.com/contribuir](https://arestaclimb.com/contribuir)**.
 
 ---
 
-## 1. Princípios de Engenharia (Obrigatório)
+## 1. Governança PEA → OpenSpec → Código (Obrigatório)
 
-Antes de propor alterações ou escrever qualquer linha de código, leia atentamente nossos [Princípios de Engenharia](AGENTS.md). 
-Eles são a diretriz máxima do projeto e incluem regras inegociáveis:
+Para evitar retrabalho e alinhar produto e arquitetura antes de programar, adotamos um fluxo claro conforme a natureza da contribuição:
+
+- **Funcionalidades novas, novos fluxos de UX ou mudanças em contratos compartilhados**:
+  1. Exigem uma **PEA (*Proposta de Evolução do Aresta*)** previamente discutida e com `Status: Aprovada` em [`aresta_api/peas/`](https://github.com/aresta-climb/aresta_api/tree/main/peas) (use `/explorar-pea` → `/grill-me` → `/propor-pea`, ou preencha a Camada 1 de `PEA-modelo.md`).
+  2. Com a PEA aprovada, elabore o planejamento técnico local em `openspec/changes/` referenciando `PEA-NNNN`.
+  3. Implemente via TDD e abra o Pull Request informando o código `PEA-NNNN` na descrição.
+- **Bugfixes, issues do Sentry / Robô Caótico, otimizações de performance e refatorações internas**:
+  - Seguem **via rápida direta** por Pull Request marcando **Dispensa PEA** no template do PR (o uso do OpenSpec para planejamento técnico nesses casos é opcional).
+
+---
+
+## 2. Princípios de Engenharia (`AGENTS.md`)
+
+Antes de propor alterações ou escrever código, leia atentamente nossos [Princípios de Engenharia](AGENTS.md), que incluem regras inegociáveis:
 - **Tudo em Português Brasileiro**: Código, documentação, variáveis, nomes de widgets, commits e comentários.
-- **TDD (Test-Driven Development)**: Os testes devem ser escritos e rodados (falhando inicialmente) antes de qualquer implementação.
-- **100% de Cobertura de Testes**: Qualquer novo recurso ou correção deve alcançar cobertura total de testes unitários ou de widget.
-- **Simplicidade e Anti-Abstração**: Prefira código claro, direto e declarativo.
-- **Documentação Contínua**: Toda implementação deve conter docstrings (`///` no Dart) explicando a intenção.
+- **TDD (*Red-Green-Refactor*) e 100% de Cobertura 1:1**: Os testes devem ser escritos e vistos falhar antes da implementação, mantendo 100% de cobertura comportamental sem mocks para código interno.
+- **Zero Dados Mockados em Produção**: Jamais inclua placeholders inventados ou estimativas fabricadas no código de produção.
+- **Simplicidade e Documentação Contínua**: Prefira código claro e declarativo, com docstrings (`///`) explicando a intenção.
 
 ---
 
-## 2. Developer Certificate of Origin (DCO) e Sign-off
+## 3. Developer Certificate of Origin (DCO) e Sign-off
 
-Para mantermos o projeto ágil e sem a necessidade de contratos complexos (CLA), adotamos o **Developer Certificate of Origin (DCO v1.1)**.
-
-Ao contribuir com o projeto, você declara formalmente que:
-1. A contribuição foi criada por você, no todo ou em parte, e você tem o direito de submetê-la sob a licença de código aberto indicada (MPL 2.0); ou
-2. O trabalho é baseado em trabalho prévio coberto por uma licença de código aberto apropriada; e
-3. Você compreende e concorda que este projeto e a sua contribuição são públicos e que um registro da contribuição (incluindo todas as informações pessoais que você enviar com ela, como nome e e-mail) é mantido indefinidamente e pode ser redistribuído.
-
-### Como assinar seus commits
-Para certificar seu commit, basta adicionar a flag `-s` ou `--signoff` ao comando de commit do Git:
+Adotamos o **Developer Certificate of Origin (DCO v1.1)**. Ao contribuir, assine todos os seus commits com `-s` ou `--signoff` atestando o direito de submeter a contribuição sob a licença **MPL 2.0**:
 
 ```bash
 git commit -s -m "feat(mapa): adiciona suporte a zoom em carrossel"
 ```
 
-Isso anexará automaticamente a linha de assinatura no final da sua mensagem de commit:
+Isso anexará automaticamente a assinatura ao final da mensagem de commit:
 ```text
 Signed-off-by: Seu Nome <seu.email@exemplo.com>
 ```
 
 ---
 
-## 3. Identificadores SPDX nos Arquivos
+## 4. Identificadores SPDX nos Arquivos
 
-Todo e qualquer novo arquivo de código-fonte Dart (`.dart`) adicionado ao projeto DEVE conter o cabeçalho padronizado de identificação SPDX nas suas duas primeiras linhas:
+Todo arquivo Dart (`.dart`) de autoria do projeto DEVE conter o cabeçalho padronizado SPDX nas duas primeiras linhas:
 
 ```dart
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 ```
 
-Nossa suíte de testes valida automaticamente a presença e a exatidão desse cabeçalho em todos os arquivos de autoria do projeto.
+Nossa suíte (`frontend/test/legal/conformidade_spdx_test.dart`) valida automaticamente esse cabeçalho em 100% dos arquivos Dart.
 
 ---
 
-## 4. Como Submeter um Pull Request (PR)
+## 5. Como Submeter um Pull Request (PR)
 
-1. Faça um Fork do repositório.
-2. Crie uma branch específica para sua funcionalidade ou correção:
-   ```bash
-   git checkout -b feat/minha-melhoria
-   ```
-3. Implemente as alterações seguindo TDD (escreva os testes primeiro).
-4. Garanta que a suíte completa de testes passe com 100% de sucesso:
+Não realizamos pushes diretos na branch `main`. Toda alteração entra via Pull Request:
+
+1. Crie uma branch específica a partir da `main` atualizada (`git checkout -b feat/minha-melhoria` ou `fix/minha-correcao`).
+2. Implemente seguindo TDD e valide localmente em `frontend/`:
    ```bash
    cd frontend
+   flutter analyze --fatal-infos --fatal-warnings
    flutter test --coverage
    ```
-5. Envie seus commits assinados com `-s`:
-   ```bash
-   git commit -s -m "feat: implementa nova funcionalidade"
-   git push origin feat/minha-melhoria
-   ```
-6. Abra o Pull Request descrevendo claramente o objetivo, os testes incluídos e as motivações da mudança.
+3. Envie seus commits assinados com `-s` e abra o Pull Request preenchendo a seção **Governança PEA** (`PEA-NNNN` aprovada ou *Dispensa PEA*).
