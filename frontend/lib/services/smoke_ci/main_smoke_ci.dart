@@ -10,6 +10,7 @@ import '../../theme/temas.dart';
 import '../autenticacao/servico_autenticacao.dart';
 import '../caderneta/cliente_cadenas_supabase.dart';
 import '../caderneta/repositorio_caderneta.dart';
+import '../clima/cliente_clima_altimetria_supabase.dart';
 import '../clima/servico_clima_altimetria.dart';
 import '../comunidade/cliente_fila_interacoes_supabase.dart';
 import '../comunidade/repositorio_interacoes_via.dart';

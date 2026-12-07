@@ -3,7 +3,7 @@
 
 import 'package:frontend/data/modelos/modelos_clima_pico.dart';
 import 'package:frontend/services/clima/armazenamento_clima_local.dart';
-import 'package:frontend/services/clima/servico_clima_altimetria.dart';
+import 'package:frontend/services/clima/cliente_clima_altimetria_supabase.dart';
 
 /// Biblioteca `test-only` de Fake determinístico em memória para a fronteira remota
 /// de clima regional (RainTracker) e altimetria externa.

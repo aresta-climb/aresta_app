@@ -19,6 +19,7 @@ import 'package:frontend/services/autenticacao/autenticador_nativo.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/cliente_cadenas_supabase.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
+import 'package:frontend/services/clima/cliente_clima_altimetria_supabase.dart';
 import 'package:frontend/services/clima/servico_clima_altimetria.dart';
 import 'package:frontend/services/comunidade/cliente_fila_interacoes_supabase.dart';
 import 'package:frontend/services/comunidade/repositorio_interacoes_via.dart';
