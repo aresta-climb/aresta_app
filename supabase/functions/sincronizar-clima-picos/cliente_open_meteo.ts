@@ -153,7 +153,111 @@ export function criarGradeMesoescalaZerada(
 /**
  * Coleta a malha mesoescala (`~0,42° ≈ 46 km`, até `18×18`) do Open-Meteo para vento real a 10m
  * e precipitação convectiva em zonas cegas sem radar, convertendo `current.interval` (`900 s`) em `mm/h`.
+ */
+export async function coletarGradeMesoescalaOpenMeteo(
+  regiao: EnvelopeRegiaoMeteo,
+  opcoes: OpcoesMalhaOpenMeteo = {},
+): Promise<GradeMesoescalaOpenMeteo> {
+  const urlOpenMeteo = opcoes.urlOpenMeteoForecast ?? URL_OPEN_METEO_FORECAST;
+  const atraso429Ms = opcoes.atrasoRetentativa429Ms ?? 900;
+  const malha = criarGradeMesoescalaZerada(regiao);
+  const rows = malha.grade.length;
+  const cols = malha.grade[0].length;
 
+  const pontos: Array<{ r: number; c: number; lat: number; lon: number }> = [];
+  for (let r = 0; r < rows; r++) {
+    const lat = malha.minLat + r * malha.passoLat;
+    for (let c = 0; c < cols; c++) {
+      pontos.push({ r, c, lat, lon: malha.minLon + c * malha.passoLon });
+    }
+  }
+
+  const tamanhoLote = 90;
+  const lotes: Array<typeof pontos> = [];
+  for (let ini = 0; ini < pontos.length; ini += tamanhoLote) {
+    lotes.push(pontos.slice(ini, ini + tamanhoLote));
+  }
+
+  await executarEmConcorrenciaLimitada(lotes, 2, async (lote) => {
+    const latsStr = lote.map((p) => p.lat.toFixed(3)).join(",");
+    const lonsStr = lote.map((p) => p.lon.toFixed(3)).join(",");
+    const url = `${urlOpenMeteo}?latitude=${latsStr}&longitude=${lonsStr}&current=precipitation,rain,showers,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m&timezone=UTC`;
+
+    let resp = await fetch(url, {
+      headers: { "User-Agent": "ArestaSupabaseClimaSync/2.5" },
+    });
+    if (resp.status === 429 && atraso429Ms > 0) {
+      await new Promise((r) => setTimeout(r, atraso429Ms));
+      resp = await fetch(url, {
+        headers: { "User-Agent": "ArestaSupabaseClimaSync/2.5" },
+      });
+    }
+    if (!resp.ok) {
+      throw new Error(`Open-Meteo (malha ao vivo) retornou HTTP ${resp.status}`);
+    }
+    const json = await resp.json();
+    const entradas = Array.isArray(json) ? json : [json];
+    if (entradas.length !== lote.length) {
+      throw new Error(
+        `Contagem da malha Open-Meteo inesperada (${entradas.length} != ${lote.length}).`,
+      );
+    }
+
+    for (let k = 0; k < lote.length; k++) {
+      const cur = entradas[k]?.current ?? {};
+      const intervaloSeg = Number(cur.interval);
+      const fatorParaMmHora =
+        Number.isFinite(intervaloSeg) && intervaloSeg > 0
+          ? 3600 / Math.max(60, intervaloSeg)
+          : 1;
+      const precip = Number(cur.precipitation ?? 0) * fatorParaMmHora;
+      const chuva =
+        (Number(cur.rain ?? 0) + Number(cur.showers ?? 0)) * fatorParaMmHora;
+      const codigoWmo = Number(cur.weather_code ?? 0);
+      const coberturaNuvens = Number(cur.cloud_cover ?? 0);
+      const taxaBruta = Math.max(
+        0,
+        Number.isFinite(precip) ? precip : 0,
+        Number.isFinite(chuva) ? chuva : 0,
+      );
+      const chuvaConfirmadaModelo =
+        codigoWmo >= 51 && coberturaNuvens >= 65 && taxaBruta >= 0.65;
+      const tempestadeSevera =
+        codigoWmo >= 63 && coberturaNuvens >= 85 && taxaBruta >= 2.5;
+
+      const velBruta = Number(cur.wind_speed_10m);
+      const dirBruta = Number(cur.wind_direction_10m);
+      const temVentoReal =
+        cur.wind_speed_10m !== undefined &&
+        cur.wind_speed_10m !== null &&
+        Number.isFinite(velBruta) &&
+        velBruta > 0 &&
+        cur.wind_direction_10m !== undefined &&
+        cur.wind_direction_10m !== null &&
+        Number.isFinite(dirBruta);
+      const velKmh = temVentoReal ? Math.max(0, velBruta) : 0;
+      const rumoParaRad = temVentoReal
+        ? (((dirBruta + 180) % 360) * Math.PI) / 180
+        : 0;
+
+      const pt = lote[k];
+      malha.grade[pt.r][pt.c] = {
+        mmHora: chuvaConfirmadaModelo ? taxaBruta : 0,
+        tempestadeSeveraMmHora: tempestadeSevera ? taxaBruta : 0,
+        ventoWx: temVentoReal ? Math.sin(rumoParaRad) * velKmh : 0,
+        ventoWy: temVentoReal ? Math.cos(rumoParaRad) * velKmh : 0,
+      };
+    }
+  });
+
+  opcoes.saude?.registrarSucesso(
+    "open_meteo_malha",
+    `${pontos.length} pontos (vento e zonas cegas)`,
+  );
+  return malha;
+}
+
+/** Interpola bilinearmente precipitação e componentes vetoriais de vento sobre [malha]. */
 export function interpolarGradeMesoescalaOpenMeteo(
   malha: GradeMesoescalaOpenMeteo,
   lat: number,
