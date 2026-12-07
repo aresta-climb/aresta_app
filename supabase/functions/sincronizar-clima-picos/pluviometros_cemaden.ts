@@ -176,6 +176,108 @@ export async function coletarPluviometrosCemadenAoVivo(
   }
 }
 
+/**
+ * Interpola por inverso do quadrado da distância (Shepard IDW, `raio <= 0,16° ≈ 17,5 km`)
+ * a taxa real de chuva medida em solo pelos pluviômetros telemétricos próximos.
+ * Estações secas (`0 mm/h`) entram no denominador para conter a mancha onde não chove.
+ */
+export function interpolarChuvaPluviometrosCemaden(
+  estacoes: ReadonlyArray<EstacaoPluviometricaCemaden>,
+  lat: number,
+  lon: number,
+): number {
+  if (estacoes.length === 0) return 0;
+  const raioMaxGraus = 0.16;
+  const eps2 = 0.022 * 0.022;
+  const cosLat = Math.cos((lat * Math.PI) / 180);
+
+  let menorDistMolhada = Infinity;
+  let somaPesos = 0;
+  let somaValores = 0;
+
+  for (const e of estacoes) {
+    const dy = lat - e.latitude;
+    if (Math.abs(dy) > raioMaxGraus) continue;
+    const dx = (lon - e.longitude) * cosLat;
+    if (Math.abs(dx) > raioMaxGraus) continue;
+    const d2 = dx * dx + dy * dy;
+    if (d2 > raioMaxGraus * raioMaxGraus) continue;
+
+    if (e.mmHoraAoVivo > 0) {
+      const d = Math.sqrt(d2);
+      if (d < menorDistMolhada) menorDistMolhada = d;
+    }
+    const peso = 1 / (d2 + eps2);
+    somaPesos += peso;
+    somaValores += e.mmHoraAoVivo * peso;
+  }
+
+  if (!Number.isFinite(menorDistMolhada) || somaPesos <= 0) return 0;
+  const idw = somaValores / somaPesos;
+  const decaimentoBorda = Math.max(
+    0,
+    1 - Math.pow(menorDistMolhada / raioMaxGraus, 2),
+  );
+  return arredondar(idw * decaimentoBorda, 2);
+}
+
+/**
+ * Incorpora o acumulado físico medido nas últimas 24h por pluviômetros CEMADEN a até `~12 km`
+ * de cada pico para que pancadas locais reais não passem despercebidas nos cards de umidade.
+ */
+export function mesclarPluviometrosCemadenNosPicos(
+  picos: ReadonlyArray<PicoCoordenada>,
+  chuvaPorPico: Record<string, EventoChuvaJson[]>,
+  estacoes: ReadonlyArray<EstacaoPluviometricaCemaden>,
+  dataReferenciaIso: string,
+): Record<string, EventoChuvaJson[]> {
+  if (estacoes.length === 0) return chuvaPorPico;
+  const raioPicoGraus = 0.11;
+  const resultado: Record<string, EventoChuvaJson[]> = { ...chuvaPorPico };
+
+  for (const pico of picos) {
+    const cosLat = Math.cos((pico.latitude * Math.PI) / 180);
+    let menorDist = Infinity;
+    let mmMedidoMaisProximo = 0;
+
+    for (const e of estacoes) {
+      const mmEstacao = Math.max(e.acumulado24hMm, e.acumulado1hMm);
+      if (mmEstacao < 1.0 && e.mmHoraAoVivo < 0.6) continue;
+      const d = Math.hypot(
+        (pico.longitude - e.longitude) * cosLat,
+        pico.latitude - e.latitude,
+      );
+      if (d <= raioPicoGraus && d < menorDist) {
+        menorDist = d;
+        mmMedidoMaisProximo = arredondar(
+          Math.max(mmEstacao, e.mmHoraAoVivo * 0.5),
+          1,
+        );
+      }
+    }
+
+    if (mmMedidoMaisProximo < 1.0) continue;
+
+    const existentes = resultado[pico.id] ? [...resultado[pico.id]] : [];
+    let atualizouHoje = false;
+    for (let i = 0; i < existentes.length; i++) {
+      if (existentes[i].data === dataReferenciaIso) {
+        existentes[i] = {
+          ...existentes[i],
+          mm: Math.max(existentes[i].mm, mmMedidoMaisProximo),
+        };
+        atualizouHoje = true;
+      }
+    }
+    if (!atualizouHoje) {
+      existentes.push({ data: dataReferenciaIso, mm: mmMedidoMaisProximo });
+    }
+    resultado[pico.id] = existentes;
+  }
+
+  return resultado;
+}
+
 function selecionarUfsProximas(picos: PicoCoordenada[]): string[] {
   const margem = 1.2;
   const ufs = new Set<string>();
