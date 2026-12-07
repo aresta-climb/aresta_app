@@ -338,6 +338,7 @@ enum ChaveTexto {
   estatClimaGrupoFontesNasa,
   estatClimaFonteOpenMeteoDesc,
   estatClimaFonteRainViewerDesc,
+  estatClimaFonteCemadenDesc,
   estatClimaFonteInpeDesc,
   estatClimaFonteFirmsDesc,
   estatClimaFonteSrtmDesc,

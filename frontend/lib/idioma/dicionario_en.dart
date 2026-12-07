@@ -275,7 +275,7 @@ const Map<ChaveTexto, String> dicionarioIngles = {
   ChaveTexto.explorarBotaoClimaMapa: 'Rain & Fire',
   ChaveTexto.explorarAvisoClimaTitulo: 'Usage notice',
   ChaveTexto.explorarAvisoClimaCorpo:
-      'Aresta combines 3 weather & radar sources (Open-Meteo, RainViewer, INPE BDQueimadas) and 3 public NASA mission resources (FIRMS VIIRS/MODIS, SRTM 30m, Blue Marble). We are still validating the accuracy of this information against real weather stations and rain gauges. Take this as a reference tool instead of absolute truth.',
+      'Aresta combines 4 weather, rain-gauge & radar sources (RainViewer, CEMADEN, Open-Meteo, INPE BDQueimadas) and 3 public NASA mission resources (FIRMS VIIRS/MODIS, SRTM 30m, Blue Marble), refreshed every 10 minutes. We are still validating the accuracy of this information against independent stations. Take this as a reference tool instead of absolute truth.',
   ChaveTexto.explorarAvisoClimaConfirmar: 'OK, show on map',
   ChaveTexto.explorarBotaoVerEstatisticasClima:
       'View sources',
@@ -286,13 +286,15 @@ const Map<ChaveTexto, String> dicionarioIngles = {
   ChaveTexto.estatClimaSecaoFontesTitulo:
       'SPECIFIC DATA SOURCES USED',
   ChaveTexto.estatClimaGrupoFontesMeteo:
-      '3 WEATHER, RADAR & MONITORING SOURCES',
+      '4 WEATHER, RAIN-GAUGE, RADAR & MONITORING SOURCES',
   ChaveTexto.estatClimaGrupoFontesNasa:
       '3 PUBLIC NASA MISSION RESOURCES',
   ChaveTexto.estatClimaFonteOpenMeteoDesc:
       'NOAA GFS, DWD ICON, and ECMWF IFS numerical models for WMO-filtered 5-day observed rainfall, radar blind spots, and 10 m winds.',
   ChaveTexto.estatClimaFonteRainViewerDesc:
       'Radar-first ground Doppler weather mosaic (z=7, ~1.1 km/px) and station coverage mask pinpointing real convective rain cells.',
+  ChaveTexto.estatClimaFonteCemadenDesc:
+      'Brazilian national network of ground tipping-bucket rain gauges reporting physical 10-minute rainfall, capturing shallow rain beneath high radar beams.',
   ChaveTexto.estatClimaFonteInpeDesc:
       'INPE BDQueimadas satellite monitoring program tracking daily wildfire hotspots across Brazilian biomes.',
   ChaveTexto.estatClimaFonteFirmsDesc:

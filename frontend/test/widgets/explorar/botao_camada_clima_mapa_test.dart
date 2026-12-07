@@ -91,6 +91,7 @@ void main() {
         expect(find.textContaining('%'), findsNothing);
         expect(find.textContaining('Open-Meteo'), findsOneWidget);
         expect(find.textContaining('RainViewer'), findsOneWidget);
+        expect(find.textContaining('CEMADEN'), findsOneWidget);
         expect(find.textContaining('INPE BDQueimadas'), findsOneWidget);
         expect(find.textContaining('FIRMS'), findsOneWidget);
         expect(find.textContaining('SRTM'), findsOneWidget);
@@ -101,6 +102,7 @@ void main() {
             isNot(contains('%')),
             contains('Open-Meteo'),
             contains('RainViewer'),
+            contains('CEMADEN'),
             contains('INPE BDQueimadas'),
             contains('public NASA mission resources'),
             contains('reference tool instead of absolute truth'),

@@ -278,7 +278,7 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
   ChaveTexto.explorarBotaoClimaMapa: 'Lluvia y Fuego',
   ChaveTexto.explorarAvisoClimaTitulo: 'Aviso de uso',
   ChaveTexto.explorarAvisoClimaCorpo:
-      'Aresta combina 3 fuentes meteorológicas y de radar (Open-Meteo, RainViewer e INPE BDQueimadas) y 3 recursos públicos de misiones de la NASA (FIRMS VIIRS/MODIS, SRTM 30m y Blue Marble). Todavía estamos validando la precisión de esta información con estaciones y pluviómetros reales. Usa esta herramienta como referencia y no como verdad absoluta.',
+      'Aresta combina 4 fuentes meteorológicas, pluviométricas y de radar (RainViewer, CEMADEN, Open-Meteo e INPE BDQueimadas) y 3 recursos públicos de misiones de la NASA (FIRMS VIIRS/MODIS, SRTM 30m y Blue Marble), actualizados cada 10 minutos. Todavía estamos validando la precisión de esta información con estaciones independientes. Usa esta herramienta como referencia y no como verdad absoluta.',
   ChaveTexto.explorarAvisoClimaConfirmar: 'OK, mostrar en el mapa',
   ChaveTexto.explorarBotaoVerEstatisticasClima:
       'Ver fuentes',
@@ -289,13 +289,15 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
   ChaveTexto.estatClimaSecaoFontesTitulo:
       'FUENTES ESPECÍFICAS UTILIZADAS',
   ChaveTexto.estatClimaGrupoFontesMeteo:
-      '3 FUENTES METEOROLÓGICAS, RADAR Y MONITOREO',
+      '4 FUENTES METEOROLÓGICAS, PLUVIÓMETROS, RADAR Y MONITOREO',
   ChaveTexto.estatClimaGrupoFontesNasa:
       '3 RECURSOS PÚBLICOS DE MISIONES DE LA NASA',
   ChaveTexto.estatClimaFonteOpenMeteoDesc:
       'Modelos numéricos NOAA GFS, DWD ICON y ECMWF IFS para lluvia horaria observada de 5 días, frentes activos y viento a 10 m.',
   ChaveTexto.estatClimaFonteRainViewerDesc:
       'Mosaico prioritario de radares Doppler terrestres (z=7, ~1,1 km/px) y máscara de alcance para ubicar células convectivas reales.',
+  ChaveTexto.estatClimaFonteCemadenDesc:
+      'Red nacional de pluviómetros automáticos en tierra con lecturas físicas cada 10 minutos, cubriendo lluvia baja bajo el haz del radar.',
   ChaveTexto.estatClimaFonteInpeDesc:
       'Programa BDQueimadas del INPE para monitoreo diario de focos de calor en biomas brasileños.',
   ChaveTexto.estatClimaFonteFirmsDesc:

@@ -280,7 +280,7 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
   ChaveTexto.explorarBotaoClimaMapa: 'Regen & Feuer',
   ChaveTexto.explorarAvisoClimaTitulo: 'Nutzungshinweis',
   ChaveTexto.explorarAvisoClimaCorpo:
-      'Aresta kombiniert 3 Wetter- und Radarquellen (Open-Meteo, RainViewer, INPE BDQueimadas) und 3 öffentliche Ressourcen aus NASA-Missionen (FIRMS VIIRS/MODIS, SRTM 30m, Blue Marble). Die Genauigkeit dieser Daten wird noch mit echten Wetterstationen und Regenmessern überprüft. Nutze dieses Werkzeug als Orientierungshilfe statt als absolute Wahrheit.',
+      'Aresta kombiniert 4 Wetter-, Regenmesser- und Radarquellen (RainViewer, CEMADEN, Open-Meteo, INPE BDQueimadas) und 3 öffentliche Ressourcen aus NASA-Missionen (FIRMS VIIRS/MODIS, SRTM 30m, Blue Marble), aktualisiert alle 10 Minuten. Die Genauigkeit dieser Daten wird noch mit unabhängigen Stationen überprüft. Nutze dieses Werkzeug als Orientierungshilfe statt als absolute Wahrheit.',
   ChaveTexto.explorarAvisoClimaConfirmar: 'OK, auf Karte zeigen',
   ChaveTexto.explorarBotaoVerEstatisticasClima:
       'Quellen ansehen',
@@ -291,13 +291,15 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
   ChaveTexto.estatClimaSecaoFontesTitulo:
       'VERWENDETE DATENQUELLEN',
   ChaveTexto.estatClimaGrupoFontesMeteo:
-      '3 WETTER-, RADAR- & UMWELTQUELLEN',
+      '4 WETTER-, REGENMESSER-, RADAR- & UMWELTQUELLEN',
   ChaveTexto.estatClimaGrupoFontesNasa:
       '3 ÖFFENTLICHE RESSOURCEN AUS NASA-MISSIONEN',
   ChaveTexto.estatClimaFonteOpenMeteoDesc:
       'Numerische Modelle NOAA GFS, DWD ICON und ECMWF IFS für 5-Tage-Niederschlag, Sturmfronten und 10-m-Wind.',
   ChaveTexto.estatClimaFonteRainViewerDesc:
       'Priorisiertes Bodendopplerradar-Mosaik (z=7, ~1,1 km/px) und Abdeckungsmaske für reale Regenzellen.',
+  ChaveTexto.estatClimaFonteCemadenDesc:
+      'Brasilianisches Bodenregenmesser-Messnetz mit physischen 10-Minuten-Messwerten, auch für flachen Regen unterhalb des Radarstrahls.',
   ChaveTexto.estatClimaFonteInpeDesc:
       'INPE-BDQueimadas-Programm zur täglichen Überwachung von Hitzepunkten in Brasilien.',
   ChaveTexto.estatClimaFonteFirmsDesc:

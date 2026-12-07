@@ -10,8 +10,8 @@ import '../../theme/cores_app.dart';
 /// Resultado da interação do usuário com o modal [DialogoAvisoPrecisaoClima].
 enum AcaoDialogoAvisoClima { confirmar, verEstatisticas, cancelar }
 
-/// Exibe o modal centralizado no padrão visual do Aresta Climb informando a taxa
-/// as 6 fontes utilizadas e o caráter de referência dos dados antes de habilitar a camada de clima e fogo.
+/// Exibe o modal centralizado no padrão visual do Aresta Climb informando
+/// as 7 fontes utilizadas e o caráter de referência dos dados antes de habilitar a camada de clima e fogo.
 Future<bool> exibirDialogoAvisoPrecisaoClima(BuildContext context) async {
   final acao = await showDialog<AcaoDialogoAvisoClima>(
     context: context,

@@ -281,7 +281,7 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
   ChaveTexto.explorarBotaoClimaMapa: 'Regen & Vuur',
   ChaveTexto.explorarAvisoClimaTitulo: 'Gebruikswaarschuwing',
   ChaveTexto.explorarAvisoClimaCorpo:
-      'Aresta combineert 3 weer- en radarbronnen (Open-Meteo, RainViewer, INPE BDQueimadas) en 3 openbare bronnen van NASA-missies (FIRMS VIIRS/MODIS, SRTM 30m, Blue Marble). We valideren de nauwkeurigheid van deze informatie nog met echte weerstations en regenmeters. Gebruik dit hulpmiddel als referentie in plaats van absolute waarheid.',
+      'Aresta combineert 4 weer-, regenmeter- en radarbronnen (RainViewer, CEMADEN, Open-Meteo, INPE BDQueimadas) en 3 openbare bronnen van NASA-missies (FIRMS VIIRS/MODIS, SRTM 30m, Blue Marble), elke 10 minuten bijgewerkt. We valideren de nauwkeurigheid van deze informatie nog met onafhankelijke stations. Gebruik dit hulpmiddel als referentie in plaats van absolute waarheid.',
   ChaveTexto.explorarAvisoClimaConfirmar: 'OK, toon op kaart',
   ChaveTexto.explorarBotaoVerEstatisticasClima:
       'Bronnen bekijken',
@@ -292,13 +292,15 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
   ChaveTexto.estatClimaSecaoFontesTitulo:
       'SPECIFIEKE DATABRONNEN',
   ChaveTexto.estatClimaGrupoFontesMeteo:
-      '3 WEER-, RADAR- & MONITORINGBRONNEN',
+      '4 WEER-, REGENMETER-, RADAR- & MONITORINGBRONNEN',
   ChaveTexto.estatClimaGrupoFontesNasa:
       '3 OPENBARE BRONNEN VAN NASA-MISSIES',
   ChaveTexto.estatClimaFonteOpenMeteoDesc:
       'Numerieke modellen NOAA GFS, DWD ICON en ECMWF IFS voor 5-daagse neerslag, buienfronten en 10 m wind.',
   ChaveTexto.estatClimaFonteRainViewerDesc:
       'Radar-first grond-Dopplermozaïek (z=7, ~1,1 km/px) en dekkingsmasker voor echte convectieve buien.',
+  ChaveTexto.estatClimaFonteCemadenDesc:
+      'Braziliaans netwerk van automatische grondregenmeters met fysieke 10-minutenmetingen, ook voor lage regen onder de radarbundel.',
   ChaveTexto.estatClimaFonteInpeDesc:
       'INPE BDQueimadas-satellietprogramma voor dagelijkse detectie van natuurbranden in Brazilië.',
   ChaveTexto.estatClimaFonteFirmsDesc:

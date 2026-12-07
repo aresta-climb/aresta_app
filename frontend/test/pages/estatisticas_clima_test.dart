@@ -92,8 +92,9 @@ void main() {
             matching: find.byType(Scrollable),
           ),
         );
-        expect(find.text('Open-Meteo'), findsOneWidget);
         expect(find.text('RainViewer'), findsOneWidget);
+        expect(find.text('CEMADEN'), findsOneWidget);
+        expect(find.text('Open-Meteo'), findsOneWidget);
         expect(find.text('INPE BDQueimadas'), findsOneWidget);
         expect(find.text('NASA FIRMS (VIIRS 375m / MODIS)'), findsOneWidget);
         expect(find.text('NASA SRTM (30m)'), findsOneWidget);
