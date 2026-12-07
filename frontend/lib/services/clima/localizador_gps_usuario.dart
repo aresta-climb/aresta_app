@@ -14,7 +14,7 @@ typedef ResultadoLocalizacaoGps = ({
 /// Serviço modular responsável por hidratar o cache de última coordenada conhecida
 /// (`SharedPreferences`) e negociar permissões/leitura do GPS nativo (`Geolocator`).
 ///
-/// Desacopla o `BrowseViewModel` de detalhes de plataforma e chaves de armazenamento local.
+/// Desacopla o `ExplorarViewModel` de detalhes de plataforma e chaves de armazenamento local.
 class LocalizadorGpsUsuario {
   static const String chaveCacheLatitude = 'last_known_latitude';
   static const String chaveCacheLongitude = 'last_known_longitude';
