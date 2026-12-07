@@ -434,3 +434,103 @@ test(
     }
   },
 );
+
+test(
+  "Resiliência 10 min contra HTTP 429 do Open-Meteo e relógio RTC +25 min: preserva polígonos físicos do CEMADEN com vento zero (sem inventar dados) e registra falha em saude_fontes",
+  async () => {
+    const cadastroJsonp =
+      "estacoes(" +
+      JSON.stringify([
+        {
+          estacao: [
+            {
+              idestacao: 3168,
+              uf: "MG",
+              cidade: "BELO HORIZONTE",
+              nomeestacao: "AC Jaragua",
+              latitude: -19.866,
+              longitude: -43.938,
+              status: 0,
+            },
+          ],
+        },
+      ]) +
+      ");";
+
+    const leiturasMg = [
+      {
+        idestacao: 3168,
+        uf: "MG",
+        cidade: "BELO HORIZONTE",
+        nomeestacao: "AC Jaragua",
+        ultimovalor: 0.6, // 3,6 mm/h reais
+        acc1hr: 3.6,
+        acc24hr: 18.0,
+        // Relógio interno da PCD 25 min adiantado em relação ao UTC real (comum em campo!)
+        datahoraUltimovalor: "06/12/26 20:55",
+      },
+    ];
+
+    const servidor = http.createServer((req, res) => {
+      const u = new URL(req.url ?? "/", "http://127.0.0.1");
+      if (u.pathname === "/dados/311_24.json") {
+        res.writeHead(200, { "content-type": "application/javascript" });
+        res.end(cadastroJsonp);
+        return;
+      }
+      if (u.pathname === "/graficos/interativo/getJson2.php") {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify(leiturasMg));
+        return;
+      }
+      if (u.pathname === "/public/weather-maps.json") {
+        res.writeHead(500).end();
+        return;
+      }
+      if (u.pathname === "/v1/forecast") {
+        res.writeHead(429, { "content-type": "application/json" });
+        res.end(JSON.stringify({ error: true, reason: "Too Many Requests" }));
+        return;
+      }
+      res.writeHead(404).end();
+    });
+
+    await new Promise<void>((r) => servidor.listen(0, "127.0.0.1", r));
+    const base = `http://127.0.0.1:${(servidor.address() as { port: number }).port}`;
+
+    try {
+      const picos: PicoCoordenada[] = [
+        { id: "bh_jaragua", latitude: -19.866, longitude: -43.938 },
+      ];
+      const saude = new RegistroSaudeFontes();
+      const estacoes = await coletarPluviometrosCemadenAoVivo(picos, {
+        urlCadastroJsonp: `${base}/dados/311_24.json`,
+        urlLeiturasUfBase: `${base}/graficos/interativo/getJson2.php`,
+        agoraUtc: new Date("2026-12-06T20:30:00Z"),
+        saude,
+      });
+      assert.equal(estacoes.length, 1);
+
+      const bolhas = await coletarContornosChuvaAoVivo(picos, {
+        urlRainViewerMapas: `${base}/public/weather-maps.json`,
+        urlOpenMeteoForecast: `${base}/v1/forecast`,
+        estacoesCemaden: estacoes,
+        atrasoRetentativa429Ms: 5,
+        saude,
+      });
+
+      assert.equal(bolhas.length, 1);
+      assert.equal(
+        pontoEmPoligono(-43.938, -19.866, bolhas[0].contorno_externo),
+        true,
+      );
+      // Princípio XI: vento indisponível DEVE ser 0 (jamais 6 km/h ou 45° inventados!)
+      assert.equal(bolhas[0].vento_kmh, 0);
+      assert.equal(bolhas[0].vento_rumo_graus, 0);
+      // Princípio VIII: falha de cota do Open-Meteo fica explicitamente auditável em saude_fontes
+      assert.equal(saude.paraJson()["open_meteo_malha"]?.status, "falha");
+    } finally {
+      servidor.close();
+    }
+  },
+);
