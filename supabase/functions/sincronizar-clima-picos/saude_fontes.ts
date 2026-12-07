@@ -32,6 +32,21 @@ export class RegistroSaudeFontes {
     this.registrar(fonte, "ok", detalhe);
   }
 
+  /** Preserva o instante real de uma coleta anterior reutilizada dentro da janela de frescor. */
+  registrarSucessoPreservado(
+    fonte: string,
+    verificadoEmIso: string,
+    detalhe = "",
+  ): void {
+    const anterior = this.estados.get(fonte);
+    if (anterior && PESO_STATUS[anterior.status] >= PESO_STATUS.ok) return;
+    this.estados.set(fonte, {
+      status: "ok",
+      verificado_em: verificadoEmIso,
+      detalhe,
+    });
+  }
+
   registrarParcial(fonte: string, detalhe: string): void {
     this.registrar(fonte, "parcial", detalhe);
   }

@@ -27,6 +27,12 @@ export interface MosaicoRadarRegiao {
 export interface AmostraRadarComCobertura {
   mmHora: number;
   cobertoPorRadar: boolean;
+  /**
+   * Verdadeiro quando o ponto está bem no interior do alcance do radar (`>= 38 km` longe da borda cega),
+   * onde o feixe passa baixo e enxerga chuva rasa; falso na franja externa (`~215–250 km`, como BH em relação a Três Marias),
+   * onde a curvatura da Terra eleva o feixe acima de `~4,8 km` de altitude.
+   */
+  coberturaBaixaAltitude: boolean;
 }
 
 /**
@@ -211,6 +217,13 @@ export function amostrarRadarComCobertura(
   const cobertoPorRadar =
     lerCoberturaRadar(mosaico, latCentro, lonCentro) &&
     possuiTileRadar(mosaico, latCentro, lonCentro);
+  const deltaBorda = 0.34;
+  const coberturaBaixaAltitude =
+    cobertoPorRadar &&
+    lerCoberturaRadar(mosaico, latCentro + deltaBorda, lonCentro) &&
+    lerCoberturaRadar(mosaico, latCentro - deltaBorda, lonCentro) &&
+    lerCoberturaRadar(mosaico, latCentro, lonCentro + deltaBorda) &&
+    lerCoberturaRadar(mosaico, latCentro, lonCentro - deltaBorda);
 
   let pico = 0;
   let soma = 0;
@@ -228,12 +241,13 @@ export function amostrarRadarComCobertura(
   }
 
   if (pico < 0.35) {
-    return { mmHora: 0, cobertoPorRadar };
+    return { mmHora: 0, cobertoPorRadar, coberturaBaixaAltitude };
   }
   const media = soma / Math.max(1, totalAmostras);
   return {
     mmHora: pico * 0.55 + media * 0.45,
     cobertoPorRadar,
+    coberturaBaixaAltitude,
   };
 }
 

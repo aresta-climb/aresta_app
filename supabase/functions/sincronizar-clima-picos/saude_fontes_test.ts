@@ -17,6 +17,16 @@ test(
     registro.registrarSucesso("inpe_bdqueimadas", "fallback de nasa_firms");
     // Um sucesso posterior na mesma fonte não apaga a falha já registrada na execução
     registro.registrarSucesso("nasa_firms", "ignorado");
+    registro.registrarSucessoPreservado(
+      "open_meteo_historico",
+      "2026-12-02T03:30:00.000Z",
+      "reutilizado (30 min < 55 min)",
+    );
+    registro.registrarSucessoPreservado(
+      "nasa_firms",
+      "2026-12-02T03:30:00.000Z",
+      "ignorado por falha prévia",
+    );
 
     const json = registro.paraJson();
     assert.deepEqual(json["radar_rainviewer"], {
@@ -27,6 +37,11 @@ test(
     assert.equal(json["cobertura_radar"].status, "parcial");
     assert.equal(json["nasa_firms"].status, "falha");
     assert.equal(json["nasa_firms"].detalhe, "HTTP 503");
+    assert.deepEqual(json["open_meteo_historico"], {
+      status: "ok",
+      verificado_em: "2026-12-02T03:30:00.000Z",
+      detalhe: "reutilizado (30 min < 55 min)",
+    });
     assert.equal(json["inpe_bdqueimadas"].detalhe, "fallback de nasa_firms");
 
     assert.equal(registro.possuiFalha("nasa_firms"), true);
