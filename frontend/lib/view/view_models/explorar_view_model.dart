@@ -14,6 +14,7 @@ import '../../services/dataset/modelos/metadados_indice.dart';
 import '../../services/firebase/telemetria.dart';
 import '../../services/http/servico_download_segundo_plano.dart';
 import '../../services/http/sync_service.dart';
+import '../../services/preferencias/controlador_exploracao_clima_beta.dart';
 import '../../services/repositorio_dataset.dart';
 import '../../widgets/carrossel_picos_proximos.dart';
 import '../../widgets/explorar/componentes_marcador_globo.dart';
@@ -58,6 +59,7 @@ class ExplorarViewModel extends ChangeNotifier {
   final TelemetryService? telemetria;
   final ServicoClimaAltimetria _servicoClima;
   final LocalizadorGpsUsuario _localizadorGps;
+  final ControladorExploracaoClimaBeta _preferenciaBeta;
   final Duration _intervaloAtualizacaoClima;
 
   String _termoBusca = '';
@@ -95,9 +97,12 @@ class ExplorarViewModel extends ChangeNotifier {
     this.telemetria,
     ServicoClimaAltimetria? servicoClima,
     LocalizadorGpsUsuario localizadorGps = const LocalizadorGpsUsuario(),
+    ControladorExploracaoClimaBeta? preferenciaBeta,
     Duration intervaloAtualizacaoClima = intervaloAtualizacaoClimaPadrao,
   })  : _servicoClima = servicoClima ?? ServicoClimaAltimetria.instancia,
         _localizadorGps = localizadorGps,
+        _preferenciaBeta =
+            preferenciaBeta ?? ControladorExploracaoClimaBeta.instancia,
         _intervaloAtualizacaoClima = intervaloAtualizacaoClima {
     repositorioDataset.activeDataset.addListener(_aoAtualizarDataset);
     repositorioDataset.calculadoraDistanciaEstrada.addListener(_aoAtualizarDataset);
@@ -105,9 +110,13 @@ class ExplorarViewModel extends ChangeNotifier {
     repositorioDataset.editorDeCroqui.editorUrl.addListener(_aoAtualizarDataset);
     repositorioDataset.repositorioCatalogo.versaoNotificador.addListener(_aoMudarCatalogo);
     ControladorIdiomaApp.instancia.notificadorIdioma.addListener(_notificarSeAtivo);
+    _preferenciaBeta.notificadorAtivo.addListener(_aoAlterarPreferenciaBeta);
     _servicoClima.addListener(_aoAtualizarClima);
     unawaited(_inicializarDadosAuxiliares());
   }
+
+  /// Indica se o usuário habilitou nas Configurações o novo modo Globo 3D + Clima Beta.
+  bool get globoClimaBetaAtivo => _preferenciaBeta.ativo;
 
   Iterable<String> get _idsPicosComCoordenada {
     final lista = repositorioDataset.activeDataset.value?.metadadosDisponiveis;
@@ -121,12 +130,28 @@ class ExplorarViewModel extends ChangeNotifier {
     await _hidratarLocalizacaoCache();
     if (_descartado) return;
     await recarregarPerfisGrauCatalogo();
-    if (_descartado) return;
+    if (_descartado || !_preferenciaBeta.ativo) return;
+    await _hidratarClimaSeBetaAtivo();
+  }
+
+  Future<void> _hidratarClimaSeBetaAtivo() async {
     await _servicoClima.inicializar();
-    if (_descartado) return;
+    if (_descartado || !_preferenciaBeta.ativo) return;
     await _servicoClima.sincronizarSeNecessario(
       idsPicosCatalogo: _idsPicosComCoordenada,
     );
+  }
+
+  void _aoAlterarPreferenciaBeta() {
+    if (_descartado) return;
+    if (!_preferenciaBeta.ativo) {
+      _timerAtualizacaoClima?.cancel();
+      _timerAtualizacaoClima = null;
+      _radarClimaMapaAtivo = false;
+    } else {
+      unawaited(_hidratarClimaSeBetaAtivo());
+    }
+    notifyListeners();
   }
 
   Future<void> _hidratarLocalizacaoCache() async {
@@ -169,13 +194,11 @@ class ExplorarViewModel extends ChangeNotifier {
   }
 
   void _dispararSincronizacaoClimaOportunista({bool forcar = false}) {
-    if (!_servicoClima.inicializado || _descartado) return;
-    unawaited(
-      _servicoClima.sincronizarSeNecessario(
-        forcar: forcar,
-        idsPicosCatalogo: _idsPicosComCoordenada,
-      ),
-    );
+    if (!_preferenciaBeta.ativo || !_servicoClima.inicializado || _descartado) return;
+    unawaited(_servicoClima.sincronizarSeNecessario(
+      forcar: forcar,
+      idsPicosCatalogo: _idsPicosComCoordenada,
+    ));
   }
 
   void _aoAtualizarClima() {
@@ -202,6 +225,7 @@ class ExplorarViewModel extends ChangeNotifier {
     repositorioDataset.editorDeCroqui.editorUrl.removeListener(_aoAtualizarDataset);
     repositorioDataset.repositorioCatalogo.versaoNotificador.removeListener(_aoMudarCatalogo);
     ControladorIdiomaApp.instancia.notificadorIdioma.removeListener(_notificarSeAtivo);
+    _preferenciaBeta.notificadorAtivo.removeListener(_aoAlterarPreferenciaBeta);
     _servicoClima.removeListener(_aoAtualizarClima);
     super.dispose();
   }
@@ -215,25 +239,16 @@ class ExplorarViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  ValueListenable<Map<String, double>> get picosEmDownload =>
-      servicoSincronizacao.downloadingCrags;
+  ValueListenable<Map<String, double>> get picosEmDownload => servicoSincronizacao.downloadingCrags;
   ValueListenable<int> get solicitacaoScrollSetimoPico => _solicitacaoScrollSetimoPico;
-
-  /// Notificador incrementado quando um toque no mapa exige auto-scroll animado na lista da gaveta.
   ValueListenable<int> get solicitacaoAutoScrollPicoSelecionado => _solicitacaoAutoScrollPicoSelecionado;
-
-  /// Notificador incrementado ao clicar em uma sugestão da busca com GPS ativo (força modo dividido + auto-scroll).
   ValueListenable<int> get solicitacaoModoDivididoAutoScroll => _solicitacaoModoDivididoAutoScroll;
-
-  /// Evento reativo disparado ao selecionar um croqui específico na busca enquanto compartilha localização.
-  ValueListenable<({String picoId, int sequencia})?> get solicitacaoRotaBuscaUsuario =>
-      _solicitacaoRotaBuscaUsuario;
+  ValueListenable<({String picoId, int sequencia})?> get solicitacaoRotaBuscaUsuario => _solicitacaoRotaBuscaUsuario;
 
   String? get picoSelecionadoId => _picoSelecionadoId;
   double? get latitudeUsuario => _latitudeUsuario;
   double? get longitudeUsuario => _longitudeUsuario;
 
-  /// Coordenada geográfica consolidada do usuário quando latitude e longitude estão disponíveis.
   ({double latitude, double longitude})? get localizacaoUsuarioAtiva =>
       (_latitudeUsuario != null && _longitudeUsuario != null)
           ? (latitude: _latitudeUsuario!, longitude: _longitudeUsuario!)
@@ -241,18 +256,15 @@ class ExplorarViewModel extends ChangeNotifier {
 
   String get termoBusca => _termoBusca;
   OrdemOrdenacaoPico get ordem => _ordem;
-  Set<ModalidadeExploracaoPico> get modalidadesAtivas =>
-      Set<ModalidadeExploracaoPico>.unmodifiable(_modalidadesAtivas);
+  Set<ModalidadeExploracaoPico> get modalidadesAtivas => Set<ModalidadeExploracaoPico>.unmodifiable(_modalidadesAtivas);
   int? get minGrauVia => _minGrauVia;
   int? get maxGrauVia => _maxGrauVia;
   int? get minGrauBoulder => _minGrauBoulder;
   int? get maxGrauBoulder => _maxGrauBoulder;
   double? get raioMaximoKm => _raioMaximoKm;
   bool get apenasSalvosOffline => _apenasSalvosOffline;
-
   bool get temFiltroGrauVia => _minGrauVia != null || _maxGrauVia != null;
-  bool get temFiltroGrauBoulder =>
-      _minGrauBoulder != null || _maxGrauBoulder != null;
+  bool get temFiltroGrauBoulder => _minGrauBoulder != null || _maxGrauBoulder != null;
 
   /// Quantidade de critérios de filtragem/ordenação não-padrão ativos para exibição de badge.
   int get totalFiltrosAtivos {
@@ -316,10 +328,7 @@ class ExplorarViewModel extends ChangeNotifier {
 
   void _limparFiltrosInterno() {
     _modalidadesAtivas.clear();
-    _minGrauVia = null;
-    _maxGrauVia = null;
-    _minGrauBoulder = null;
-    _maxGrauBoulder = null;
+    _minGrauVia = _maxGrauVia = _minGrauBoulder = _maxGrauBoulder = null;
     _raioMaximoKm = null;
     _apenasSalvosOffline = false;
   }
@@ -340,7 +349,7 @@ class ExplorarViewModel extends ChangeNotifier {
   /// Liga ou desliga a visualização opcional das bolhas de chuva e incêndio sobre o mapa,
   /// sincronizando imediatamente ao ativar e renovando automaticamente a cada 10 minutos.
   void definirRadarClimaMapaAtivo(bool ativo) {
-    if (_radarClimaMapaAtivo == ativo) return;
+    if (_radarClimaMapaAtivo == ativo || (ativo && !_preferenciaBeta.ativo)) return;
     _radarClimaMapaAtivo = ativo;
     _timerAtualizacaoClima?.cancel();
     _timerAtualizacaoClima = null;
@@ -551,10 +560,14 @@ class ExplorarViewModel extends ChangeNotifier {
     }).toList();
   }
 
-  /// Sugestões rápidas clicáveis na barra de pesquisa (exibidas apenas quando o usuário compartilha localização).
+  /// Sugestões rápidas clicáveis na barra de pesquisa (exibidas apenas com Globo Beta e localização ativos).
   List<MetadadosIndice> get sugestoesBuscaComLocalizacao {
     final dataset = repositorioDataset.activeDataset.value;
-    if (localizacaoUsuarioAtiva == null || dataset == null) return const [];
+    if (!_preferenciaBeta.ativo ||
+        localizacaoUsuarioAtiva == null ||
+        dataset == null) {
+      return const [];
+    }
     return FiltradorCatalogoExplorar.sugerirCroquisPorBuscaProximidade(
       todos: dataset.metadadosDisponiveis,
       termoBusca: _termoBusca,
@@ -627,9 +640,8 @@ class ExplorarViewModel extends ChangeNotifier {
         .executarDownload(resumos.first);
   }
 
-  /// Força uma sincronização imediata do snapshot meteorológico e altimétrico.
-  Future<bool> sincronizarClimaForcado() => _servicoClima.sincronizarSeNecessario(
-        forcar: true,
-        idsPicosCatalogo: _idsPicosComCoordenada,
-      );
+  /// Força uma sincronização imediata do snapshot meteorológico e altimétrico (apenas com modo experimental ativo).
+  Future<bool> sincronizarClimaForcado() => !_preferenciaBeta.ativo
+      ? Future<bool>.value(false)
+      : _servicoClima.sincronizarSeNecessario(forcar: true, idsPicosCatalogo: _idsPicosComCoordenada);
 }

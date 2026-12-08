@@ -12,6 +12,7 @@ import 'package:frontend/services/clima/servico_clima_altimetria.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/http/sync_service.dart';
+import 'package:frontend/services/preferencias/controlador_exploracao_clima_beta.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/view/view_models/explorar_view_model.dart';
 import 'package:frontend/widgets/explorar/barra_busca_filtros_explorar.dart';
@@ -125,6 +126,9 @@ void main() {
       repositorioDataset: repo,
       servicoSincronizacao: sync,
       servicoClima: servicoClima,
+      preferenciaBeta: ControladorExploracaoClimaBeta.criarIsolado(
+        ativoInicial: true,
+      ),
     )..atualizarLocalizacaoUsuario(-19.9, -43.9);
     await viewModel.recarregarPerfisGrauCatalogo();
   });
