@@ -18,9 +18,11 @@ import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/pages/comunidade.dart';
 import 'package:frontend/pages/explorar.dart';
 import 'package:frontend/pages/home.dart';
+import 'package:frontend/pages/hub_perfil_caderneta.dart';
 import 'package:frontend/pages/meus_croquis.dart';
 import 'package:frontend/pages/pico.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
+import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/editor_croqui.dart';
@@ -29,6 +31,7 @@ import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/widgets/bottom_sheets/modal_croqui_sem_conexao.dart';
 import '../mocks/mock_telemetria.dart';
 import '../mocks/mock_geolocator_platform.dart';
+import '../services/autenticacao/servico_autenticacao_fake.dart';
 
 class _FakePathProviderPlatform extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
@@ -727,8 +730,18 @@ void main() {
     testWidgets(
       'fluxo Home -> Login -> Abrir configurações do app -> Configurações (pulando Perfil na ida e na volta)',
       (tester) async {
-        ServicoAutenticacaoLocal.redefinirParaTestes();
-        addTearDown(ServicoAutenticacaoLocal.redefinirParaTestes);
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final repoCaderneta = RepositorioCadernetaLocal(preferencias: prefs);
+        await repoCaderneta.inicializar();
+        RepositorioCadernetaLocal.instancia = repoCaderneta;
+        final servicoAuth = ServicoAutenticacaoFake(
+          repositorio: repoCaderneta,
+        );
+        ServicoAutenticacaoLocal.instancia = servicoAuth;
+        addTearDown(() {
+          ServicoAutenticacaoLocal.redefinirParaTestes();
+        });
 
         final controller = TreeNavigationController();
         repo.loadEmpty();
@@ -746,8 +759,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // 1. Toca no botão de perfil na HomePage enquanto deslogado -> LoginNode(HomeNode)
-        await tester.tap(find.byKey(const Key('btn_home_perfil')));
+        // 1. Toca na 5ª aba (Perfil) na barra inferior enquanto deslogado -> LoginNode(HomeNode)
+        await tester.tap(find.byKey(const Key('btn_nav_perfil')));
         await tester.pumpAndSettle();
         expect(controller.currentNode, isA<LoginNode>());
 
@@ -771,7 +784,123 @@ void main() {
         controller.goBack();
         await tester.pumpAndSettle();
         expect(controller.currentNode, isA<HomeNode>());
-        expect(find.byKey(const Key('btn_home_perfil')), findsOneWidget);
+        expect(find.byKey(const Key('btn_nav_perfil')), findsOneWidget);
+
+        // 4. Toque longo em btn_nav_perfil abre SettingsNode diretamente mesmo deslogado
+        await tester.longPress(find.byKey(const Key('btn_nav_perfil')));
+        await tester.pumpAndSettle();
+        expect(controller.currentNode, isA<SettingsNode>());
+        controller.goBack();
+        await tester.pumpAndSettle();
+        expect(controller.currentNode, isA<HomeNode>());
+
+        // 5. Quando autenticado, tocar na 5ª aba exibe HubPerfilCadernetaPage integrada ao IndexedStack (selectedIndex = 4)
+        await servicoAuth.entrarComGoogle();
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('btn_nav_perfil')));
+        await tester.pumpAndSettle();
+        expect(controller.currentNode, isA<PerfilNode>());
+        final bottomNav = tester.widget<BottomNavigationBar>(
+          find.byType(BottomNavigationBar),
+        );
+        expect(bottomNav.currentIndex, equals(4));
+      },
+    );
+
+    testWidgets(
+      'autenticar a partir de aba secundária (Explorar -> Login -> Perfil) mantém barra inferior ativa na 5ª aba, atualiza avatar reativamente e desmonta Perfil ao sair',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final repoCaderneta = RepositorioCadernetaLocal(preferencias: prefs);
+        await repoCaderneta.inicializar();
+        RepositorioCadernetaLocal.instancia = repoCaderneta;
+        final servicoAuth = ServicoAutenticacaoFake(
+          repositorio: repoCaderneta,
+        );
+        ServicoAutenticacaoLocal.instancia = servicoAuth;
+        addTearDown(() {
+          ServicoAutenticacaoLocal.redefinirParaTestes();
+        });
+
+        final controller = TreeNavigationController();
+        repo.loadEmpty();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: repo,
+              syncService: syncService,
+              treeController: controller,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 1. Navega para a aba Explorar (BrowseNode)
+        TreeNavigationWrapper.switchTab(1);
+        await tester.pumpAndSettle();
+        expect(controller.currentNode, isA<BrowseNode>());
+
+        // 2. Deslogado em Explorar, toca na 5ª aba (Perfil) -> abre LoginNode(BrowseNode)
+        await tester.tap(find.byKey(const Key('btn_nav_perfil')));
+        await tester.pumpAndSettle();
+        expect(controller.currentNode, isA<LoginNode>());
+        expect(controller.currentNode.parent, isA<BrowseNode>());
+
+        // 3. Conclui login e navega via AppNav.toPerfil (como LoginPage faz):
+        // PerfilNode(BrowseNode) DEVE ser reconhecido como aba base na barra inferior!
+        await servicoAuth.entrarComGoogle();
+        final contextoNav = TreeNavigationWrapper.navKey.currentContext!;
+        AppNav.toPerfil(contextoNav);
+        await tester.pumpAndSettle();
+
+        expect(controller.currentNode, isA<PerfilNode>());
+        expect(controller.currentNode.parent, isA<BrowseNode>());
+        expect(find.byType(BottomNavigationBar), findsOneWidget);
+        final barra = tester.widget<BottomNavigationBar>(
+          find.byType(BottomNavigationBar),
+        );
+        expect(barra.currentIndex, equals(4));
+        expect(find.byType(HubPerfilCadernetaPage), findsOneWidget);
+
+        // 4. Quando o perfil recebe fotoUrl válida, o ícone da 5ª aba troca reativamente para o CircleAvatar 24x24
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('btn_nav_perfil')),
+            matching: find.byIcon(Icons.person_rounded),
+          ),
+          findsOneWidget,
+        );
+        const pngTransparente1x1 =
+            'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+        await repoCaderneta.salvarPerfil(
+          repoCaderneta.obterPerfil().copyWith(fotoUrl: pngTransparente1x1),
+        );
+        await tester.pump();
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('btn_nav_perfil')),
+            matching: find.byType(CircleAvatar),
+          ),
+          findsOneWidget,
+        );
+
+        // 5. Voltar a partir de PerfilNode(BrowseNode) retorna para BrowseNode (Explorar)
+        controller.goBack();
+        await tester.pumpAndSettle();
+        expect(controller.currentNode, isA<BrowseNode>());
+
+        // 6. Ao encerrar sessão fora da aba Perfil, HubPerfilCadernetaPage é desmontada da memória do IndexedStack
+        await servicoAuth.encerrarSessao();
+        await tester.pumpAndSettle();
+        expect(
+          find.byType(HubPerfilCadernetaPage, skipOffstage: false),
+          findsNothing,
+        );
       },
     );
   });
