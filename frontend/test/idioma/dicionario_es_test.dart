@@ -42,8 +42,9 @@ void main() {
     test('traduz termos essenciais de escalada e navegação para o espanhol', () {
       expect(dicionarioEspanhol[ChaveTexto.navInicio], 'INICIO');
       expect(dicionarioEspanhol[ChaveTexto.navExplorar], 'EXPLORAR');
-      expect(dicionarioEspanhol[ChaveTexto.navMeusCroquis], 'MIS CROQUIS');
+      expect(dicionarioEspanhol[ChaveTexto.navMeusCroquis], 'CROQUIS');
       expect(dicionarioEspanhol[ChaveTexto.navComunidade], 'COMUNIDAD');
+      expect(dicionarioEspanhol[ChaveTexto.navPerfil], 'PERFIL');
       expect(dicionarioEspanhol[ChaveTexto.configTitulo], 'Ajustes');
     });
   });

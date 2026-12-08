@@ -26,8 +26,19 @@ void main() {
     test('mantém chaves de navegação e ações principais fiéis ao português brasileiro', () {
       expect(dicionarioPortugues[ChaveTexto.navInicio], 'INÍCIO');
       expect(dicionarioPortugues[ChaveTexto.navExplorar], 'EXPLORAR');
-      expect(dicionarioPortugues[ChaveTexto.navMeusCroquis], 'MEUS CROQUIS');
+      expect(dicionarioPortugues[ChaveTexto.navMeusCroquis], 'CROQUIS');
       expect(dicionarioPortugues[ChaveTexto.navComunidade], 'COMUNIDADE');
+      expect(dicionarioPortugues[ChaveTexto.navPerfil], 'PERFIL');
+      expect(dicionarioPortugues[ChaveTexto.cadVerNaCaderneta], 'Ver na caderneta');
+      expect(dicionarioPortugues[ChaveTexto.viaConsensoEmFormacao], 'Em formação');
+      expect(
+        dicionarioPortugues[ChaveTexto.viaMinimoVotosConsenso],
+        'Mínimo de {minimo} votos ({atual}/{minimo})',
+      );
+      expect(
+        dicionarioPortugues[ChaveTexto.cadVotoGrauSomenteCadena],
+        contains('cadena'),
+      );
       expect(dicionarioPortugues[ChaveTexto.configTitulo], 'Configurações');
     });
   });

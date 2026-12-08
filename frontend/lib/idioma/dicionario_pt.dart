@@ -15,8 +15,9 @@ const Map<ChaveTexto, String> dicionarioPortugues = {
   // Navegação e ações globais
   ChaveTexto.navInicio: 'INÍCIO',
   ChaveTexto.navExplorar: 'EXPLORAR',
-  ChaveTexto.navMeusCroquis: 'MEUS CROQUIS',
+  ChaveTexto.navMeusCroquis: 'CROQUIS',
   ChaveTexto.navComunidade: 'COMUNIDADE',
+  ChaveTexto.navPerfil: 'PERFIL',
   ChaveTexto.navInicioCurto: 'Início',
   ChaveTexto.navGps: 'GPS',
   ChaveTexto.comumVoltar: 'Voltar',
@@ -143,7 +144,6 @@ const Map<ChaveTexto, String> dicionarioPortugues = {
       'Esta nova versão do aplicativo inclui atualizações estruturais no catálogo de croquis e precisa sincronizar pela internet uma única vez.',
 
   // Página Inicial (Home) e Busca Global
-  ChaveTexto.homeMeuPerfilTooltip: 'Meu Perfil',
   ChaveTexto.homeConfiguracoesTooltip: 'Configurações',
   ChaveTexto.homeSincronizarTooltip: 'Sincronizar catálogo e croquis',
   ChaveTexto.homeBoasVindas: 'BEM VINDO!',
@@ -496,9 +496,6 @@ const Map<ChaveTexto, String> dicionarioPortugues = {
   ChaveTexto.viaEntreParaReportarToast:
       'Entre na sua conta na aba Perfil para reportar alertas de segurança.',
   ChaveTexto.viaAlertaRegistradoToast: 'Alerta de segurança registrado!',
-  ChaveTexto.viaEntreParaVotarToast:
-      'Entre na sua conta na aba Perfil para votar no grau da via.',
-  ChaveTexto.viaVotoAtualizadoToast: 'Voto de grau atualizado!',
   ChaveTexto.viaComentarioAtualizadoToast: 'Comentário atualizado!',
   ChaveTexto.viaComentarioExcluidoToast: 'Comentário excluído.',
   ChaveTexto.viaAncoragemPrefixo: 'Ancoragem: {tipo}',
@@ -902,4 +899,10 @@ const Map<ChaveTexto, String> dicionarioPortugues = {
   ChaveTexto.explorarClimaDadosAntigosHaMin: 'Dados defasados ({min} min)',
   ChaveTexto.explorarClimaRadarIndisponivelDesde:
       'Radar indisponível desde {hora}',
+  ChaveTexto.cadVerNaCaderneta: 'Ver na caderneta',
+  ChaveTexto.viaConsensoEmFormacao: 'Em formação',
+  ChaveTexto.viaMinimoVotosConsenso:
+      'Mínimo de {minimo} votos ({atual}/{minimo})',
+  ChaveTexto.cadVotoGrauSomenteCadena:
+      'Registre uma cadena (À Vista, Flash ou Trabalhado) para votar na dificuldade da via.',
 };

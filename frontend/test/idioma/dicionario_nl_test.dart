@@ -44,8 +44,9 @@ void main() {
       () {
         expect(dicionarioHolandes[ChaveTexto.navInicio], 'HOME');
         expect(dicionarioHolandes[ChaveTexto.navExplorar], 'ONTDEKKEN');
-        expect(dicionarioHolandes[ChaveTexto.navMeusCroquis], 'MIJN TOPO\'S');
+        expect(dicionarioHolandes[ChaveTexto.navMeusCroquis], 'TOPO\'S');
         expect(dicionarioHolandes[ChaveTexto.navComunidade], 'COMMUNITY');
+        expect(dicionarioHolandes[ChaveTexto.navPerfil], 'PROFIEL');
         expect(dicionarioHolandes[ChaveTexto.configTitulo], 'Instellingen');
       },
     );

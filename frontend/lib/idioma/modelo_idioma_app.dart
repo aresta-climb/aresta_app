@@ -105,6 +105,7 @@ enum ChaveTexto {
   navExplorar,
   navMeusCroquis,
   navComunidade,
+  navPerfil,
   navInicioCurto,
   navGps,
   comumVoltar,
@@ -209,7 +210,6 @@ enum ChaveTexto {
   sistemaMigracaoCorpo,
 
   // Página Inicial (Home) e Busca Global
-  homeMeuPerfilTooltip,
   homeConfiguracoesTooltip,
   homeSincronizarTooltip,
   homeBoasVindas,
@@ -502,8 +502,6 @@ enum ChaveTexto {
   viaReportarAlertaTooltip,
   viaEntreParaReportarToast,
   viaAlertaRegistradoToast,
-  viaEntreParaVotarToast,
-  viaVotoAtualizadoToast,
   viaComentarioAtualizadoToast,
   viaComentarioExcluidoToast,
   viaAncoragemPrefixo,
@@ -822,4 +820,8 @@ enum ChaveTexto {
   explorarClimaAtualizadoHaMin,
   explorarClimaDadosAntigosHaMin,
   explorarClimaRadarIndisponivelDesde,
+  cadVerNaCaderneta,
+  viaConsensoEmFormacao,
+  viaMinimoVotosConsenso,
+  cadVotoGrauSomenteCadena,
 }

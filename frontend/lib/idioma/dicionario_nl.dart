@@ -15,8 +15,9 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
   // Navegação e ações globais
   ChaveTexto.navInicio: 'HOME',
   ChaveTexto.navExplorar: 'ONTDEKKEN',
-  ChaveTexto.navMeusCroquis: "MIJN TOPO'S",
+  ChaveTexto.navMeusCroquis: "TOPO'S",
   ChaveTexto.navComunidade: 'COMMUNITY',
+  ChaveTexto.navPerfil: 'PROFIEL',
   ChaveTexto.navInicioCurto: 'Home',
   ChaveTexto.navGps: 'GPS',
   ChaveTexto.comumVoltar: 'Terug',
@@ -143,7 +144,6 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
       'Deze nieuwe versie bevat structurele verbeteringen aan de topocatalogus en moet eenmalig online synchroniseren.',
 
   // Página Inicial (Home) e Busca Global
-  ChaveTexto.homeMeuPerfilTooltip: 'Mijn Profiel',
   ChaveTexto.homeConfiguracoesTooltip: 'Instellingen',
   ChaveTexto.homeSincronizarTooltip: "Catalogus en topo's synchroniseren",
   ChaveTexto.homeBoasVindas: 'WELKOM!',
@@ -492,9 +492,6 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
   ChaveTexto.viaEntreParaReportarToast:
       'Log in bij Profiel om veiligheidswaarschuwingen te melden.',
   ChaveTexto.viaAlertaRegistradoToast: 'Veiligheidswaarschuwing opgeslagen!',
-  ChaveTexto.viaEntreParaVotarToast:
-      'Log in bij Profiel om op de graad te stemmen.',
-  ChaveTexto.viaVotoAtualizadoToast: 'Graadstem bijgewerkt!',
   ChaveTexto.viaComentarioAtualizadoToast: 'Opmerking bijgewerkt!',
   ChaveTexto.viaComentarioExcluidoToast: 'Opmerking verwijderd.',
   ChaveTexto.viaAncoragemPrefixo: 'Relais: {tipo}',
@@ -896,4 +893,10 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
   ChaveTexto.explorarClimaDadosAntigosHaMin: 'Verouderde gegevens ({min} min)',
   ChaveTexto.explorarClimaRadarIndisponivelDesde:
       'Radar niet beschikbaar sinds {hora}',
+  ChaveTexto.cadVerNaCaderneta: 'Bekijk in logboek',
+  ChaveTexto.viaConsensoEmFormacao: 'In opbouw',
+  ChaveTexto.viaMinimoVotosConsenso:
+      'Minimaal {minimo} stemmen ({atual}/{minimo})',
+  ChaveTexto.cadVotoGrauSomenteCadena:
+      'Registreer een beklimming (Onsight, Flash of Redpoint) om op de moeilijkheidsgraad te stemmen.',
 };

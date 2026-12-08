@@ -14,8 +14,9 @@ const Map<ChaveTexto, String> dicionarioIngles = {
   // Navegação e ações globais
   ChaveTexto.navInicio: 'HOME',
   ChaveTexto.navExplorar: 'EXPLORE',
-  ChaveTexto.navMeusCroquis: 'MY TOPOS',
+  ChaveTexto.navMeusCroquis: 'TOPOS',
   ChaveTexto.navComunidade: 'COMMUNITY',
+  ChaveTexto.navPerfil: 'PROFILE',
   ChaveTexto.navInicioCurto: 'Home',
   ChaveTexto.navGps: 'GPS',
   ChaveTexto.comumVoltar: 'Back',
@@ -139,7 +140,6 @@ const Map<ChaveTexto, String> dicionarioIngles = {
       'This new app version includes structural updates to the topo catalog and needs to sync online once.',
 
   // Página Inicial (Home) e Busca Global
-  ChaveTexto.homeMeuPerfilTooltip: 'My Profile',
   ChaveTexto.homeConfiguracoesTooltip: 'Settings',
   ChaveTexto.homeSincronizarTooltip: 'Sync catalog and topos',
   ChaveTexto.homeBoasVindas: 'WELCOME!',
@@ -484,9 +484,6 @@ const Map<ChaveTexto, String> dicionarioIngles = {
   ChaveTexto.viaEntreParaReportarToast:
       'Sign in on the Profile tab to report safety hazards.',
   ChaveTexto.viaAlertaRegistradoToast: 'Safety hazard reported!',
-  ChaveTexto.viaEntreParaVotarToast:
-      'Sign in on the Profile tab to vote on route grades.',
-  ChaveTexto.viaVotoAtualizadoToast: 'Grade vote updated!',
   ChaveTexto.viaComentarioAtualizadoToast: 'Comment updated!',
   ChaveTexto.viaComentarioExcluidoToast: 'Comment deleted.',
   ChaveTexto.viaAncoragemPrefixo: 'Anchor: {tipo}',
@@ -880,4 +877,10 @@ const Map<ChaveTexto, String> dicionarioIngles = {
   ChaveTexto.explorarClimaDadosAntigosHaMin: 'Stale data ({min} min)',
   ChaveTexto.explorarClimaRadarIndisponivelDesde:
       'Radar unavailable since {hora}',
+  ChaveTexto.cadVerNaCaderneta: 'View in logbook',
+  ChaveTexto.viaConsensoEmFormacao: 'Forming',
+  ChaveTexto.viaMinimoVotosConsenso:
+      'Minimum {minimo} votes ({atual}/{minimo})',
+  ChaveTexto.cadVotoGrauSomenteCadena:
+      'Log a proper send (Onsight, Flash, or Redpoint) to vote on route difficulty.',
 };

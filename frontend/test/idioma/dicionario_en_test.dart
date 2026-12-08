@@ -39,8 +39,9 @@ void main() {
     test('traduz termos essenciais de escalada e navegação para o inglês', () {
       expect(dicionarioIngles[ChaveTexto.navInicio], 'HOME');
       expect(dicionarioIngles[ChaveTexto.navExplorar], 'EXPLORE');
-      expect(dicionarioIngles[ChaveTexto.navMeusCroquis], 'MY TOPOS');
+      expect(dicionarioIngles[ChaveTexto.navMeusCroquis], 'TOPOS');
       expect(dicionarioIngles[ChaveTexto.navComunidade], 'COMMUNITY');
+      expect(dicionarioIngles[ChaveTexto.navPerfil], 'PROFILE');
       expect(dicionarioIngles[ChaveTexto.configTitulo], 'Settings');
     });
   });

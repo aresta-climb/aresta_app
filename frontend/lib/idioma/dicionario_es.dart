@@ -14,8 +14,9 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
   // Navegação e ações globais
   ChaveTexto.navInicio: 'INICIO',
   ChaveTexto.navExplorar: 'EXPLORAR',
-  ChaveTexto.navMeusCroquis: 'MIS CROQUIS',
+  ChaveTexto.navMeusCroquis: 'CROQUIS',
   ChaveTexto.navComunidade: 'COMUNIDAD',
+  ChaveTexto.navPerfil: 'PERFIL',
   ChaveTexto.navInicioCurto: 'Inicio',
   ChaveTexto.navGps: 'GPS',
   ChaveTexto.comumVoltar: 'Volver',
@@ -141,7 +142,6 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
       'Esta nueva versión incluye mejoras estructurales en el catálogo y necesita sincronizar por internet una sola vez.',
 
   // Página Inicial (Home) e Busca Global
-  ChaveTexto.homeMeuPerfilTooltip: 'Mi Perfil',
   ChaveTexto.homeConfiguracoesTooltip: 'Ajustes',
   ChaveTexto.homeSincronizarTooltip: 'Sincronizar catálogo y croquis',
   ChaveTexto.homeBoasVindas: '¡BIENVENIDO!',
@@ -493,9 +493,6 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
   ChaveTexto.viaEntreParaReportarToast:
       'Inicia sesión en Perfil para reportar alertas de seguridad.',
   ChaveTexto.viaAlertaRegistradoToast: '¡Alerta de seguridad registrada!',
-  ChaveTexto.viaEntreParaVotarToast:
-      'Inicia sesión en Perfil para votar el grado de la vía.',
-  ChaveTexto.viaVotoAtualizadoToast: '¡Voto de grado actualizado!',
   ChaveTexto.viaComentarioAtualizadoToast: '¡Comentario actualizado!',
   ChaveTexto.viaComentarioExcluidoToast: 'Comentario eliminado.',
   ChaveTexto.viaAncoragemPrefixo: 'Descuelgue: {tipo}',
@@ -899,4 +896,10 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
   ChaveTexto.explorarClimaDadosAntigosHaMin: 'Datos desfasados ({min} min)',
   ChaveTexto.explorarClimaRadarIndisponivelDesde:
       'Radar no disponible desde {hora}',
+  ChaveTexto.cadVerNaCaderneta: 'Ver en libreta',
+  ChaveTexto.viaConsensoEmFormacao: 'En formación',
+  ChaveTexto.viaMinimoVotosConsenso:
+      'Mínimo de {minimo} votos ({atual}/{minimo})',
+  ChaveTexto.cadVotoGrauSomenteCadena:
+      'Registra un encadene (A Vista, Flash o Ensayado) para votar la dificultad de la vía.',
 };

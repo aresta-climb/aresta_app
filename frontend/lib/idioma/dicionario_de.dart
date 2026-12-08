@@ -14,8 +14,9 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
   // Navegação e ações globais
   ChaveTexto.navInicio: 'START',
   ChaveTexto.navExplorar: 'ENTDECKEN',
-  ChaveTexto.navMeusCroquis: 'MEINE TOPOS',
+  ChaveTexto.navMeusCroquis: 'TOPOS',
   ChaveTexto.navComunidade: 'COMMUNITY',
+  ChaveTexto.navPerfil: 'PROFIL',
   ChaveTexto.navInicioCurto: 'Start',
   ChaveTexto.navGps: 'GPS',
   ChaveTexto.comumVoltar: 'Zurück',
@@ -142,7 +143,6 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
       'Diese neue Version enthält strukturelle Verbesserungen am Topo-Katalog und muss einmalig online synchronisiert werden.',
 
   // Página Inicial (Home) e Busca Global
-  ChaveTexto.homeMeuPerfilTooltip: 'Mein Profil',
   ChaveTexto.homeConfiguracoesTooltip: 'Einstellungen',
   ChaveTexto.homeSincronizarTooltip: 'Katalog und Topos synchronisieren',
   ChaveTexto.homeBoasVindas: 'WILLKOMMEN!',
@@ -492,9 +492,6 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
   ChaveTexto.viaEntreParaReportarToast:
       'Melde dich im Profil an, um Sicherheitswarnungen zu senden.',
   ChaveTexto.viaAlertaRegistradoToast: 'Sicherheitswarnung gespeichert!',
-  ChaveTexto.viaEntreParaVotarToast:
-      'Melde dich im Profil an, um über den Grad abzustimmen.',
-  ChaveTexto.viaVotoAtualizadoToast: 'Gradbewertung aktualisiert!',
   ChaveTexto.viaComentarioAtualizadoToast: 'Kommentar aktualisiert!',
   ChaveTexto.viaComentarioExcluidoToast: 'Kommentar gelöscht.',
   ChaveTexto.viaAncoragemPrefixo: 'Umlenkung: {tipo}',
@@ -901,4 +898,10 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
   ChaveTexto.explorarClimaDadosAntigosHaMin: 'Veraltete Daten ({min} Min.)',
   ChaveTexto.explorarClimaRadarIndisponivelDesde:
       'Radar nicht verfügbar seit {hora}',
+  ChaveTexto.cadVerNaCaderneta: 'Im Routenbuch ansehen',
+  ChaveTexto.viaConsensoEmFormacao: 'Im Aufbau',
+  ChaveTexto.viaMinimoVotosConsenso:
+      'Mindestens {minimo} Stimmen ({atual}/{minimo})',
+  ChaveTexto.cadVotoGrauSomenteCadena:
+      'Trage eine Begehung (Onsight, Flash oder Rotpunkt) ein, um den Schwierigkeitsgrad zu bewerten.',
 };
