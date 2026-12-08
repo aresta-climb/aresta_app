@@ -11,6 +11,7 @@ import 'package:frontend/utils/extrator_detalhes_tecnicos_via.dart';
 import 'package:frontend/widgets/mapa_thumbnail.dart';
 import 'package:frontend/widgets/via/bolha_alerta_seguranca_via.dart';
 import 'package:frontend/widgets/via/cabecalho_e_heroi_via.dart';
+import 'package:frontend/widgets/via/grafico_consenso_grau_via.dart';
 
 void main() {
   Widget envolver(Widget filho) {
@@ -218,6 +219,78 @@ void main() {
           .getTopLeft(find.text('Registre sua ascensão para avaliar'))
           .dy;
       expect((topoSubOficialY - topoSubComunidadeY).abs(), lessThanOrEqualTo(2.0));
+    },
+  );
+
+  testWidgets(
+    'CartaoGrauVia permanece 100% estático sem pílulas de voto, ocultando consenso com < 3 votos e revelando anel e barras a partir de 3 votos',
+    (tester) async {
+      final apresentacaoDoisVotos =
+          ExtratorDetalhesTecnicosVia.construirApresentacaoConsenso(
+            const ConsensoGrauVia(
+              grauSugerido: '7b',
+              totalVotos: 2,
+              distribuicaoDeltas: {1: 2},
+            ),
+            codigoGrauOficial: GrauVia_GrauVia.BR_7A.value,
+            ehBoulder: false,
+          );
+
+      await tester.pumpWidget(
+        envolver(
+          SizedBox(
+            width: 360,
+            child: CartaoGrauVia(
+              rotuloGrauOficial: 'GRAU OFICIAL',
+              grauOficial: '7a',
+              complementoGrauOficial: 'Guia Oficial / Conquistador',
+              apresentacaoConsenso: apresentacaoDoisVotos,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Em formação'), findsOneWidget);
+      expect(find.text('Mínimo de 3 votos (2/3)'), findsOneWidget);
+      expect(find.text('7b'), findsNothing);
+      expect(find.byType(AnelConsensoGrauVia), findsNothing);
+      expect(find.byType(BarrasDistribuicaoGrauVia), findsNothing);
+      for (final delta in [-2, -1, 0, 1, 2]) {
+        expect(find.byKey(Key('pilula_voto_grau_$delta')), findsNothing);
+      }
+
+      final apresentacaoTresVotos =
+          ExtratorDetalhesTecnicosVia.construirApresentacaoConsenso(
+            const ConsensoGrauVia(
+              grauSugerido: '7b',
+              totalVotos: 3,
+              distribuicaoDeltas: {1: 2, 0: 1},
+            ),
+            codigoGrauOficial: GrauVia_GrauVia.BR_7A.value,
+            ehBoulder: false,
+          );
+
+      await tester.pumpWidget(
+        envolver(
+          SizedBox(
+            width: 360,
+            child: CartaoGrauVia(
+              rotuloGrauOficial: 'GRAU OFICIAL',
+              grauOficial: '7a',
+              complementoGrauOficial: 'Guia Oficial / Conquistador',
+              apresentacaoConsenso: apresentacaoTresVotos,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Em formação'), findsNothing);
+      expect(find.text('7b'), findsOneWidget);
+      expect(find.byType(AnelConsensoGrauVia), findsOneWidget);
+      expect(find.byType(BarrasDistribuicaoGrauVia), findsOneWidget);
+      for (final delta in [-2, -1, 0, 1, 2]) {
+        expect(find.byKey(Key('pilula_voto_grau_$delta')), findsNothing);
+      }
     },
   );
 }
