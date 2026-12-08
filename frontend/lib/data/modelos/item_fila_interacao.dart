@@ -439,10 +439,12 @@ DadosComunidadeVia consolidarItensFilaEmDadosComunidade(
   for (final item in ordenados) {
     switch (item.tipo) {
       case TipoFilaInteracao.votoGrau:
-        votosPorAutor[item.autorIdPublico] = (
-          deltaGrau: item.deltaGrau,
-          grauSugerido: item.grauSugerido,
-        );
+        if (item.tipoAscensao == null || item.tipoAscensao!.isCadena) {
+          votosPorAutor[item.autorIdPublico] = (
+            deltaGrau: item.deltaGrau,
+            grauSugerido: item.grauSugerido,
+          );
+        }
       case TipoFilaInteracao.comentario:
         final texto = item.textoComentario?.trim();
         if (texto != null && texto.isNotEmpty) {

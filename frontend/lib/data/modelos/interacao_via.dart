@@ -307,6 +307,9 @@ class AlertaContribuidoCaderneta {
 /// coexistindo lado a lado com o grau oficial atribuído pelo conquistador.
 @immutable
 class ConsensoGrauVia {
+  /// Quórum mínimo de avaliações comunitárias exigido antes de exibir o grau sugerido.
+  static const int minimoVotosParaExibicao = 3;
+
   /// Grau sugerido pela mediana/moda dos votos comunitários (ex.: `'7b'`, `'v5'`).
   final String? grauSugerido;
 
@@ -329,9 +332,13 @@ class ConsensoGrauVia {
       totalVotos = 0,
       distribuicaoDeltas = const {};
 
-  /// Indica se há ao menos um voto comunitário registrado para exibição estatística.
+  /// Indica se há ao menos um voto comunitário contabilizado na escalada.
   bool get possuiVotos =>
       totalVotos > 0 && grauSugerido != null && grauSugerido!.isNotEmpty;
+
+  /// Indica se a escalada atingiu o quórum mínimo ([minimoVotosParaExibicao]) para exibir o grau comunitário.
+  bool get possuiConsensoMinimo =>
+      possuiVotos && totalVotos >= minimoVotosParaExibicao;
 
   /// Texto sintético destacando a tendência majoritária (ex.: `'75% sugerem +1'`).
   String? get resumoTendencia {
