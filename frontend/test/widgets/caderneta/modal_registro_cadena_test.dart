@@ -422,5 +422,58 @@ void main() {
         expect(dados.comentarios.single.texto, 'Crux mais técnico que parece.');
       },
     );
+
+    testWidgets(
+      'ao selecionar Tentativa no modal, oculta chips de percepção de grau e salva sem computar voto comunitário',
+      (tester) async {
+        final interacoesFake = RepositorioInteracoesViaFake();
+        await repositorio.salvarPerfil(
+          PerfilEscalador(
+            autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+            autorNomePublico: 'Mariana Silva',
+            userId: 'uuid-mariana',
+            accessToken: 'jwt-mariana',
+          ),
+        );
+
+        final vm = RegistroCadenaViewModel(
+          escaladaUid: 'viaTentModal01',
+          nomeEscalada: 'Via Limite',
+          codigoGrauOficial: GrauVia_GrauVia.BR_7A.value,
+          exibirContribuicaoPublica: true,
+          repositorio: repositorio,
+          repositorioInteracoes: interacoesFake,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: Scaffold(body: ModalRegistroCadena(viewModel: vm)),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('chip_delta_grau_0')), findsOneWidget);
+
+        await tester.tap(find.text('Tentativa'));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('chip_delta_grau_0')), findsNothing);
+        expect(
+          find.byKey(const Key('aviso_voto_somente_cadena')),
+          findsOneWidget,
+        );
+
+        final btnSalvar = find.byKey(const Key('btn_salvar_cadena'));
+        await tester.ensureVisible(btnSalvar);
+        await tester.tap(btnSalvar);
+        await tester.pumpAndSettle();
+
+        expect(
+          interacoesFake.obterDadosEscalada('viaTentModal01').consensoGrau.totalVotos,
+          0,
+        );
+      },
+    );
   });
 }
