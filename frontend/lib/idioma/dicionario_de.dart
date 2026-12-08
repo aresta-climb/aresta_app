@@ -14,8 +14,9 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
   // Navegação e ações globais
   ChaveTexto.navInicio: 'START',
   ChaveTexto.navExplorar: 'ENTDECKEN',
-  ChaveTexto.navMeusCroquis: 'MEINE TOPOS',
+  ChaveTexto.navMeusCroquis: 'TOPOS',
   ChaveTexto.navComunidade: 'COMMUNITY',
+  ChaveTexto.navPerfil: 'PROFIL',
   ChaveTexto.navInicioCurto: 'Start',
   ChaveTexto.navGps: 'GPS',
   ChaveTexto.comumVoltar: 'Zurück',
@@ -142,7 +143,6 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
       'Diese neue Version enthält strukturelle Verbesserungen am Topo-Katalog und muss einmalig online synchronisiert werden.',
 
   // Página Inicial (Home) e Busca Global
-  ChaveTexto.homeMeuPerfilTooltip: 'Mein Profil',
   ChaveTexto.homeConfiguracoesTooltip: 'Einstellungen',
   ChaveTexto.homeSincronizarTooltip: 'Katalog und Topos synchronisieren',
   ChaveTexto.homeBoasVindas: 'WILLKOMMEN!',
@@ -280,7 +280,7 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
   ChaveTexto.explorarBotaoClimaMapa: 'Regen & Feuer',
   ChaveTexto.explorarAvisoClimaTitulo: 'Nutzungshinweis',
   ChaveTexto.explorarAvisoClimaCorpo:
-      'Aresta kombiniert 3 Wetter- und Radarquellen (Open-Meteo, RainViewer, INPE BDQueimadas) und 3 öffentliche Ressourcen aus NASA-Missionen (FIRMS VIIRS/MODIS, SRTM 30m, Blue Marble). Die Genauigkeit dieser Daten wird noch mit echten Wetterstationen und Regenmessern überprüft. Nutze dieses Werkzeug als Orientierungshilfe statt als absolute Wahrheit.',
+      'Aresta kombiniert 4 Wetter-, Regenmesser- und Radarquellen (RainViewer, CEMADEN, Open-Meteo, INPE BDQueimadas) und 3 öffentliche Ressourcen aus NASA-Missionen (FIRMS VIIRS/MODIS, SRTM 30m, Blue Marble), aktualisiert alle 10 Minuten. Die Genauigkeit dieser Daten wird noch mit unabhängigen Stationen überprüft. Nutze dieses Werkzeug als Orientierungshilfe statt als absolute Wahrheit.',
   ChaveTexto.explorarAvisoClimaConfirmar: 'OK, auf Karte zeigen',
   ChaveTexto.explorarBotaoVerEstatisticasClima:
       'Quellen ansehen',
@@ -291,13 +291,15 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
   ChaveTexto.estatClimaSecaoFontesTitulo:
       'VERWENDETE DATENQUELLEN',
   ChaveTexto.estatClimaGrupoFontesMeteo:
-      '3 WETTER-, RADAR- & UMWELTQUELLEN',
+      '4 WETTER-, REGENMESSER-, RADAR- & UMWELTQUELLEN',
   ChaveTexto.estatClimaGrupoFontesNasa:
       '3 ÖFFENTLICHE RESSOURCEN AUS NASA-MISSIONEN',
   ChaveTexto.estatClimaFonteOpenMeteoDesc:
       'Numerische Modelle NOAA GFS, DWD ICON und ECMWF IFS für 5-Tage-Niederschlag, Sturmfronten und 10-m-Wind.',
   ChaveTexto.estatClimaFonteRainViewerDesc:
       'Priorisiertes Bodendopplerradar-Mosaik (z=7, ~1,1 km/px) und Abdeckungsmaske für reale Regenzellen.',
+  ChaveTexto.estatClimaFonteCemadenDesc:
+      'Brasilianisches Bodenregenmesser-Messnetz mit physischen 10-Minuten-Messwerten, auch für flachen Regen unterhalb des Radarstrahls.',
   ChaveTexto.estatClimaFonteInpeDesc:
       'INPE-BDQueimadas-Programm zur täglichen Überwachung von Hitzepunkten in Brasilien.',
   ChaveTexto.estatClimaFonteFirmsDesc:
@@ -490,9 +492,6 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
   ChaveTexto.viaEntreParaReportarToast:
       'Melde dich im Profil an, um Sicherheitswarnungen zu senden.',
   ChaveTexto.viaAlertaRegistradoToast: 'Sicherheitswarnung gespeichert!',
-  ChaveTexto.viaEntreParaVotarToast:
-      'Melde dich im Profil an, um über den Grad abzustimmen.',
-  ChaveTexto.viaVotoAtualizadoToast: 'Gradbewertung aktualisiert!',
   ChaveTexto.viaComentarioAtualizadoToast: 'Kommentar aktualisiert!',
   ChaveTexto.viaComentarioExcluidoToast: 'Kommentar gelöscht.',
   ChaveTexto.viaAncoragemPrefixo: 'Umlenkung: {tipo}',
@@ -792,6 +791,11 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
   ChaveTexto.configPerfilCadernetaSub:
       'Profil und Tourenbuch ein- oder ausblenden, ohne lokale Daten zu löschen.',
   ChaveTexto.configExibirPerfilSwitch: 'Profil & Tourenbuch anzeigen',
+  ChaveTexto.configExploracaoClimaBetaTitulo: '3D-KARTE & WETTER (EXPERIMENTELL)',
+  ChaveTexto.configExploracaoClimaBetaSub:
+      'Aktiviert die experimentelle 3D/2D-Karte mit Regen- und Feuerradar im Entdecken-Tab sowie die Felsfeuchte-Anzeige auf Gebietsseiten.',
+  ChaveTexto.configExploracaoClimaBetaSwitch:
+      'Neues Entdecken & Feuchteanzeige aktivieren',
   ChaveTexto.configConectarEditorTitulo: 'Editor verbinden',
   ChaveTexto.configConectarEditorInstrucao:
       'Gib den 8-stelligen Code aus dem Desktop-Editor ein oder scanne den QR-Code.',
@@ -896,4 +900,10 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
   ChaveTexto.explorarClimaDadosAntigosHaMin: 'Veraltete Daten ({min} Min.)',
   ChaveTexto.explorarClimaRadarIndisponivelDesde:
       'Radar nicht verfügbar seit {hora}',
+  ChaveTexto.cadVerNaCaderneta: 'Im Routenbuch ansehen',
+  ChaveTexto.viaConsensoEmFormacao: 'Im Aufbau',
+  ChaveTexto.viaMinimoVotosConsenso:
+      'Mindestens {minimo} Stimmen ({atual}/{minimo})',
+  ChaveTexto.cadVotoGrauSomenteCadena:
+      'Trage eine Begehung (Onsight, Flash oder Rotpunkt) ein, um den Schwierigkeitsgrad zu bewerten.',
 };

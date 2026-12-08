@@ -10,6 +10,7 @@ import 'package:frontend/idioma/tradutor_app.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/view/view_models/secao_caderneta_via_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../services/comunidade/repositorio_interacoes_via_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -153,6 +154,62 @@ void main() {
         );
         registroBoulder.dispose();
         vmBoulder.dispose();
+      },
+    );
+
+    test(
+      'criarViewModelRegistro pré-carrega delta existente do usuário e desabilita contribuição pública em Highline ou via sem UID',
+      () async {
+        final interacoesFake = RepositorioInteracoesViaFake();
+        await interacoesFake.registrarAvaliacaoAscensao(
+          escaladaUid: 'viaComVotoPrev',
+          deltaGrau: -1,
+          codigoGrauOficial: GrauVia_GrauVia.BR_7B.value,
+          estiloAscensao: TipoAscensao.aVista,
+        );
+
+        final viaComVoto = Escalada()
+          ..uid = 'viaComVotoPrev'
+          ..viaEsportiva = (ViaEsportiva()
+            ..nome = 'Fissura Limpa'
+            ..dificuldade = GrauVia_GrauVia.BR_7B);
+        final vmComVoto = SecaoCadernetaViaViewModel(
+          escalada: viaComVoto,
+          repositorio: repositorio,
+          repositorioInteracoes: interacoesFake,
+        );
+        final regComVoto = vmComVoto.criarViewModelRegistro();
+        expect(regComVoto.deltaGrau, equals(-1));
+        expect(regComVoto.grauSugerido, equals(GrauVia_GrauVia.BR_7A.value));
+        expect(regComVoto.exibirContribuicaoPublica, isTrue);
+        regComVoto.dispose();
+        vmComVoto.dispose();
+
+        final highline = Escalada()
+          ..uid = 'highlineUid001'
+          ..highline = (Highline()..nome = 'Travessia Aérea');
+        final vmHighline = SecaoCadernetaViaViewModel(
+          escalada: highline,
+          repositorio: repositorio,
+          repositorioInteracoes: interacoesFake,
+        );
+        final regHighline = vmHighline.criarViewModelRegistro();
+        expect(regHighline.exibirContribuicaoPublica, isFalse);
+        regHighline.dispose();
+        vmHighline.dispose();
+
+        final semUid = Escalada()
+          ..viaEsportiva = (ViaEsportiva()..nome = 'Rascunho Local');
+        final vmSemUid = SecaoCadernetaViaViewModel(
+          escalada: semUid,
+          repositorio: repositorio,
+          repositorioInteracoes: interacoesFake,
+        );
+        final regSemUid = vmSemUid.criarViewModelRegistro();
+        expect(regSemUid.exibirContribuicaoPublica, isFalse);
+        expect(regSemUid.deltaGrau, equals(0));
+        regSemUid.dispose();
+        vmSemUid.dispose();
       },
     );
   });

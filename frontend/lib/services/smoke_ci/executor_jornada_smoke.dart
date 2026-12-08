@@ -212,7 +212,7 @@ class ExecutorJornadaSmoke {
     AppLogger.instance.logInfo(
       '[SmokeCI] 3. Validando atalho de configurações/idioma e Magic Code OTP na UI real...',
     );
-    await pilotoUi.tocarPorKey('btn_home_perfil');
+    await pilotoUi.tocarPorKey('btn_nav_perfil');
     await pilotoUi.tocarPorKey('btn_abrir_configuracoes_login');
     await pilotoUi.aguardarElementoPorKey('cartao_preferencia_idioma');
     await pilotoUi.tocarPorKey('chip_config_idioma_en');
@@ -225,6 +225,7 @@ class ExecutorJornadaSmoke {
       ControladorIdiomaApp.instancia.idiomaAtual == IdiomaApp.portugues,
       'Retorno para idioma português nas Configurações falhou.',
     );
+    await pilotoUi.tocarPorKey('switch_exploracao_clima_beta');
     _executarSeContextoMontado(AppNav.back);
     await pilotoUi.aguardarElementoPorKey('campo_login_email');
     etapas.add('atalho_configuracoes_e_idioma_login_ui');
@@ -245,7 +246,7 @@ class ExecutorJornadaSmoke {
     await pilotoUi.tocarPorKey('item_menu_sair');
     await pilotoUi.tocarPorKey('btn_confirmar_saida');
     await pilotoUi.aguardarAusenciaPorKey('item_menu_sair');
-    await pilotoUi.aguardarElementoPorKey('btn_home_perfil');
+    await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');
     _exigirInvariante(
       !servicoAutenticacao.estaAutenticado,
       'Sessão continuou ativa após confirmar saída no diálogo.',
@@ -254,7 +255,7 @@ class ExecutorJornadaSmoke {
 
     // 4. Validação Apple por plataforma + Logout (no iOS)
     AppLogger.instance.logInfo('[SmokeCI] 4. Validando provedor Apple por plataforma...');
-    await pilotoUi.tocarPorKey('btn_home_perfil');
+    await pilotoUi.tocarPorKey('btn_nav_perfil');
     await pilotoUi.aguardarElementoPorKey('btn_login_google');
     var ehIos = false;
     _executarSeContextoMontado((ctx) {
@@ -274,8 +275,8 @@ class ExecutorJornadaSmoke {
       await pilotoUi.tocarPorKey('item_menu_sair');
       await pilotoUi.tocarPorKey('btn_confirmar_saida');
       await pilotoUi.aguardarAusenciaPorKey('item_menu_sair');
-      await pilotoUi.aguardarElementoPorKey('btn_home_perfil');
-      await pilotoUi.tocarPorKey('btn_home_perfil');
+      await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');
+      await pilotoUi.tocarPorKey('btn_nav_perfil');
       await pilotoUi.aguardarElementoPorKey('btn_login_google');
     } else {
       _exigirInvariante(
@@ -327,13 +328,12 @@ class ExecutorJornadaSmoke {
       'Falha ao atualizar nome público remoto pelo DialogoEditarPerfil.',
     );
     await pilotoUi.tocarPorKey('btn_voltar_hub_perfil');
-    await pilotoUi.aguardarAusenciaPorKey('btn_voltar_hub_perfil');
-    await pilotoUi.aguardarElementoPorKey('btn_home_perfil');
+    await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');
     etapas.add('perfil_editado_modal_ui_sincronizado');
 
-    // 6. Navegação declarativa até ViaPage + Registro de Cadena, Voto e Beta + Voto Direto em Pílula
+    // 6. Navegação declarativa até ViaPage + Registro de Cadena, Voto e Beta + Cartão Estático
     AppLogger.instance.logInfo(
-      '[SmokeCI] 6. Navegando (Pico -> Setor -> Via), abrindo ModalRegistroCadena e votando em pílula...',
+      '[SmokeCI] 6. Navegando (Pico -> Setor -> Via), abrindo ModalRegistroCadena e validando consenso estático...',
     );
     _executarSeContextoMontado(
       (ctx) => AppNav.toPico(ctx, pico: pico, croqui: croqui, cragId: croqui.id),
@@ -391,28 +391,12 @@ class ExecutorJornadaSmoke {
     );
     etapas.add('cadena_voto_e_beta_modal_ui_registrados');
 
-    await pilotoUi.tocarPorKey('pilula_voto_grau_-1');
-    final limiteVotoDireto = DateTime.now().add(const Duration(seconds: 3));
-    while (DateTime.now().isBefore(limiteVotoDireto) &&
-        (repositorioInteracoes
-                    .obterDadosEscalada(escalada.uid)
-                    .consensoGrau
-                    .distribuicaoDeltas[-1] ??
-                0) <
-            1) {
-      await pilotoUi.avancarQuadro();
-      await Future<void>.delayed(const Duration(milliseconds: 16));
-    }
     _exigirInvariante(
-      (repositorioInteracoes
-                  .obterDadosEscalada(escalada.uid)
-                  .consensoGrau
-                  .distribuicaoDeltas[-1] ??
-              0) ==
-          1,
-      'Voto direto de 1 toque na pílula de grau da ViaPage não substituiu o voto do autor.',
+      !pilotoUi.existeElementoVisivelPorKey('pilula_voto_grau_0') &&
+          !pilotoUi.existeElementoVisivelPorKey('pilula_voto_grau_-1'),
+      'Cartão de grau na ViaPage deve permanecer estático sem pílulas de voto direto.',
     );
-    etapas.add('voto_direto_pilula_grau_via_ui');
+    etapas.add('consenso_estatico_sem_pilulas_via_ui');
 
     // 7. Expansão, Edição e Exclusão do Comentário Público na ViaPage
     AppLogger.instance.logInfo(
@@ -547,9 +531,9 @@ class ExecutorJornadaSmoke {
       '[SmokeCI] 9. Validando CadernetaPage, exclusão de alerta próprio, refresh_token e exclusão de conta...',
     );
     _executarSeContextoMontado(AppNav.home);
-    await pilotoUi.aguardarElementoPorKey('btn_home_perfil');
+    await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');
     await pilotoUi.bombarDurante(const Duration(milliseconds: 400));
-    await pilotoUi.tocarPorKey('btn_home_perfil');
+    await pilotoUi.tocarPorKey('btn_nav_perfil');
     await pilotoUi.tocarPorKey('item_menu_minha_caderneta');
     await pilotoUi.aguardarElementoPorKey('item_meu_alerta_altFaunaSmk001');
 
@@ -588,7 +572,7 @@ class ExecutorJornadaSmoke {
     await pilotoUi.tocarPorKey('item_menu_excluir_conta');
     await pilotoUi.tocarPorKey('btn_confirmar_exclusao_conta');
     await pilotoUi.aguardarAusenciaPorKey('item_menu_excluir_conta');
-    await pilotoUi.aguardarElementoPorKey('btn_home_perfil');
+    await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');
     await pilotoUi.bombarDurante(const Duration(milliseconds: 400));
     _exigirInvariante(
       !servicoAutenticacao.estaAutenticado &&

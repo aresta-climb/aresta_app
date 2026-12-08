@@ -107,9 +107,13 @@ class ArmazenamentoMalhaViariaLocal {
     if (!arquivo.existsSync()) return null;
     try {
       final bruto = await arquivo.readAsBytes();
-      return await Isolate.run(
+      final decodificado = await Isolate.run(
         () => CodificadorMalhaBinaria.decodificarSnapshotViario(bruto),
       );
+      if (decodificado.versaoHash.startsWith('osm-br-v5-')) {
+        return null;
+      }
+      return decodificado;
     } catch (_) {
       return null;
     }

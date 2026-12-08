@@ -17,6 +17,9 @@ class SecaoContribuicaoPublicaAscensao extends StatelessWidget {
   /// Callback acionado quando o escalador escolhe um delta de grau.
   final ValueChanged<int> aoSelecionarDelta;
 
+  /// Indica se a percepção de grau está habilitada (somente em cadenas reais, oculta em tentativas).
+  final bool permiteVotarGrau;
+
   /// Indica se o escalador está autenticado para publicar voto e comentário no guia comunitário.
   final bool estaAutenticado;
 
@@ -37,6 +40,7 @@ class SecaoContribuicaoPublicaAscensao extends StatelessWidget {
     super.key,
     required this.opcoesDelta,
     required this.aoSelecionarDelta,
+    this.permiteVotarGrau = true,
     required this.estaAutenticado,
     required this.controladorComentario,
     required this.contadorComentarioTexto,
@@ -84,35 +88,46 @@ class SecaoContribuicaoPublicaAscensao extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: opcoesDelta.map((opcao) {
-              final selecionado = opcao.selecionado;
-              return ChoiceChip(
-                key: Key('chip_delta_grau_${opcao.delta}'),
-                label: Text(
-                  opcao.rotulo,
-                  style: TextStyle(
-                    color: selecionado ? cores.chalkWhite : cores.ashGrey,
-                    fontWeight: selecionado
-                        ? FontWeight.bold
-                        : FontWeight.normal,
-                    fontSize: 12,
+          if (permiteVotarGrau)
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: opcoesDelta.map((opcao) {
+                final selecionado = opcao.selecionado;
+                return ChoiceChip(
+                  key: Key('chip_delta_grau_${opcao.delta}'),
+                  label: Text(
+                    opcao.rotulo,
+                    style: TextStyle(
+                      color: selecionado ? cores.chalkWhite : cores.ashGrey,
+                      fontWeight: selecionado
+                          ? FontWeight.bold
+                          : FontWeight.normal,
+                      fontSize: 12,
+                    ),
                   ),
-                ),
-                selected: selecionado,
-                selectedColor: cores.rustIron,
-                backgroundColor: cores.deepBasalt,
-                side: BorderSide(
-                  color: selecionado ? cores.rustIron : cores.graniteEdge,
-                ),
-                onSelected: (ativo) {
-                  if (ativo) aoSelecionarDelta(opcao.delta);
-                },
-              );
-            }).toList(),
-          ),
+                  selected: selecionado,
+                  selectedColor: cores.rustIron,
+                  backgroundColor: cores.deepBasalt,
+                  side: BorderSide(
+                    color: selecionado ? cores.rustIron : cores.graniteEdge,
+                  ),
+                  onSelected: (ativo) {
+                    if (ativo) aoSelecionarDelta(opcao.delta);
+                  },
+                );
+              }).toList(),
+            )
+          else
+            Text(
+              context.tr(ChaveTexto.cadVotoGrauSomenteCadena),
+              key: const Key('aviso_voto_somente_cadena'),
+              style: TextStyle(
+                color: cores.ashGrey,
+                fontSize: 12,
+                height: 1.35,
+              ),
+            ),
           const SizedBox(height: 14),
           if (estaAutenticado) ...[
             Row(

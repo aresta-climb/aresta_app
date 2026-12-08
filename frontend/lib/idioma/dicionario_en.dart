@@ -14,8 +14,9 @@ const Map<ChaveTexto, String> dicionarioIngles = {
   // Navegação e ações globais
   ChaveTexto.navInicio: 'HOME',
   ChaveTexto.navExplorar: 'EXPLORE',
-  ChaveTexto.navMeusCroquis: 'MY TOPOS',
+  ChaveTexto.navMeusCroquis: 'TOPOS',
   ChaveTexto.navComunidade: 'COMMUNITY',
+  ChaveTexto.navPerfil: 'PROFILE',
   ChaveTexto.navInicioCurto: 'Home',
   ChaveTexto.navGps: 'GPS',
   ChaveTexto.comumVoltar: 'Back',
@@ -139,7 +140,6 @@ const Map<ChaveTexto, String> dicionarioIngles = {
       'This new app version includes structural updates to the topo catalog and needs to sync online once.',
 
   // Página Inicial (Home) e Busca Global
-  ChaveTexto.homeMeuPerfilTooltip: 'My Profile',
   ChaveTexto.homeConfiguracoesTooltip: 'Settings',
   ChaveTexto.homeSincronizarTooltip: 'Sync catalog and topos',
   ChaveTexto.homeBoasVindas: 'WELCOME!',
@@ -275,7 +275,7 @@ const Map<ChaveTexto, String> dicionarioIngles = {
   ChaveTexto.explorarBotaoClimaMapa: 'Rain & Fire',
   ChaveTexto.explorarAvisoClimaTitulo: 'Usage notice',
   ChaveTexto.explorarAvisoClimaCorpo:
-      'Aresta combines 3 weather & radar sources (Open-Meteo, RainViewer, INPE BDQueimadas) and 3 public NASA mission resources (FIRMS VIIRS/MODIS, SRTM 30m, Blue Marble). We are still validating the accuracy of this information against real weather stations and rain gauges. Take this as a reference tool instead of absolute truth.',
+      'Aresta combines 4 weather, rain-gauge & radar sources (RainViewer, CEMADEN, Open-Meteo, INPE BDQueimadas) and 3 public NASA mission resources (FIRMS VIIRS/MODIS, SRTM 30m, Blue Marble), refreshed every 10 minutes. We are still validating the accuracy of this information against independent stations. Take this as a reference tool instead of absolute truth.',
   ChaveTexto.explorarAvisoClimaConfirmar: 'OK, show on map',
   ChaveTexto.explorarBotaoVerEstatisticasClima:
       'View sources',
@@ -286,13 +286,15 @@ const Map<ChaveTexto, String> dicionarioIngles = {
   ChaveTexto.estatClimaSecaoFontesTitulo:
       'SPECIFIC DATA SOURCES USED',
   ChaveTexto.estatClimaGrupoFontesMeteo:
-      '3 WEATHER, RADAR & MONITORING SOURCES',
+      '4 WEATHER, RAIN-GAUGE, RADAR & MONITORING SOURCES',
   ChaveTexto.estatClimaGrupoFontesNasa:
       '3 PUBLIC NASA MISSION RESOURCES',
   ChaveTexto.estatClimaFonteOpenMeteoDesc:
       'NOAA GFS, DWD ICON, and ECMWF IFS numerical models for WMO-filtered 5-day observed rainfall, radar blind spots, and 10 m winds.',
   ChaveTexto.estatClimaFonteRainViewerDesc:
       'Radar-first ground Doppler weather mosaic (z=7, ~1.1 km/px) and station coverage mask pinpointing real convective rain cells.',
+  ChaveTexto.estatClimaFonteCemadenDesc:
+      'Brazilian national network of ground tipping-bucket rain gauges reporting physical 10-minute rainfall, capturing shallow rain beneath high radar beams.',
   ChaveTexto.estatClimaFonteInpeDesc:
       'INPE BDQueimadas satellite monitoring program tracking daily wildfire hotspots across Brazilian biomes.',
   ChaveTexto.estatClimaFonteFirmsDesc:
@@ -482,9 +484,6 @@ const Map<ChaveTexto, String> dicionarioIngles = {
   ChaveTexto.viaEntreParaReportarToast:
       'Sign in on the Profile tab to report safety hazards.',
   ChaveTexto.viaAlertaRegistradoToast: 'Safety hazard reported!',
-  ChaveTexto.viaEntreParaVotarToast:
-      'Sign in on the Profile tab to vote on route grades.',
-  ChaveTexto.viaVotoAtualizadoToast: 'Grade vote updated!',
   ChaveTexto.viaComentarioAtualizadoToast: 'Comment updated!',
   ChaveTexto.viaComentarioExcluidoToast: 'Comment deleted.',
   ChaveTexto.viaAncoragemPrefixo: 'Anchor: {tipo}',
@@ -776,6 +775,11 @@ const Map<ChaveTexto, String> dicionarioIngles = {
   ChaveTexto.configPerfilCadernetaSub:
       'Show or hide your profile and ascent logging on routes without erasing local data.',
   ChaveTexto.configExibirPerfilSwitch: 'Show Profile & Logbook on screens',
+  ChaveTexto.configExploracaoClimaBetaTitulo: '3D MAP & WEATHER (EXPERIMENTAL)',
+  ChaveTexto.configExploracaoClimaBetaSub:
+      'Enables the experimental 3D/2D map with rain & fire radar on the Explore tab and the rock wetness indicator on crag pages.',
+  ChaveTexto.configExploracaoClimaBetaSwitch:
+      'Enable new Explore & wetness indicator',
   ChaveTexto.configConectarEditorTitulo: 'Connect Editor',
   ChaveTexto.configConectarEditorInstrucao:
       'Enter the 8-character code from Desktop Editor or scan the QR Code.',
@@ -875,4 +879,10 @@ const Map<ChaveTexto, String> dicionarioIngles = {
   ChaveTexto.explorarClimaDadosAntigosHaMin: 'Stale data ({min} min)',
   ChaveTexto.explorarClimaRadarIndisponivelDesde:
       'Radar unavailable since {hora}',
+  ChaveTexto.cadVerNaCaderneta: 'View in logbook',
+  ChaveTexto.viaConsensoEmFormacao: 'Forming',
+  ChaveTexto.viaMinimoVotosConsenso:
+      'Minimum {minimo} votes ({atual}/{minimo})',
+  ChaveTexto.cadVotoGrauSomenteCadena:
+      'Log a proper send (Onsight, Flash, or Redpoint) to vote on route difficulty.',
 };

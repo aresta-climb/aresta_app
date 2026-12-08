@@ -10,11 +10,13 @@ import '../../theme/temas.dart';
 import '../autenticacao/servico_autenticacao.dart';
 import '../caderneta/cliente_cadenas_supabase.dart';
 import '../caderneta/repositorio_caderneta.dart';
+import '../clima/cliente_clima_altimetria_supabase.dart';
 import '../clima/servico_clima_altimetria.dart';
 import '../comunidade/cliente_fila_interacoes_supabase.dart';
 import '../comunidade/repositorio_interacoes_via.dart';
 import '../editor_croqui.dart';
 import '../http/sync_service.dart';
+import '../preferencias/controlador_exploracao_clima_beta.dart';
 import '../repositorio_dataset.dart';
 import 'configuracao_smoke_ci.dart';
 import 'executor_jornada_smoke.dart';
@@ -37,6 +39,7 @@ Future<void> iniciarSmokeCi() async {
   await Future.wait(<Future<void>>[
     editor.loadFromDisk(),
     ControladorIdiomaApp.instancia.carregarDoDisco(),
+    ControladorExploracaoClimaBeta.instancia.carregarDoDisco(),
   ]);
   final datasetRepo = DatasetRepository(editorDeCroqui: editor);
   final syncService = SyncService(datasetRepository: datasetRepo);

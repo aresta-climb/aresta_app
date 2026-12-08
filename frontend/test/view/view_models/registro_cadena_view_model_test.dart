@@ -299,5 +299,119 @@ void main() {
         expect(dadosVia.comentarios.single.texto, 'Chapeleta 3 longa, levar fita.');
       },
     );
+
+    test(
+      'bloqueia voto de grau quando estilo é Tentativa, permitindo apenas nota privada e beta opcional',
+      () async {
+        final interacoesFake = RepositorioInteracoesViaFake();
+        await repositorio.salvarPerfil(
+          PerfilEscalador(
+            autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+            autorNomePublico: 'Mariana Silva',
+            userId: 'uuid-mariana',
+            accessToken: 'jwt-mariana',
+          ),
+        );
+
+        final vm = RegistroCadenaViewModel(
+          escaladaUid: 'viaTentativa01',
+          nomeEscalada: 'Projeto Duro',
+          codigoGrauOficial: GrauVia_GrauVia.BR_8A.value,
+          deltaGrauInicial: 1,
+          exibirContribuicaoPublica: true,
+          repositorio: repositorio,
+          repositorioInteracoes: interacoesFake,
+        );
+
+        expect(vm.permiteVotarGrau, isTrue);
+        expect(vm.grauSugerido, GrauVia_GrauVia.BR_8B.value);
+
+        // Ao alternar para Tentativa, desabilita voto de grau, zera grauSugerido e ajusta rótulo do botão sem contribuição pública vazia
+        vm.definirTipoAscensao(TipoAscensao.tentativa);
+        expect(vm.permiteVotarGrau, isFalse);
+        expect(vm.deltaGrau, 0);
+        expect(vm.grauSugerido, isNull);
+        expect(vm.rotuloBotaoSalvar, 'Salvar na Caderneta');
+
+        // Ignora tentativas de alterar deltaGrau enquanto for Tentativa
+        vm.definirDeltaGrau(2);
+        expect(vm.deltaGrau, 0);
+        expect(vm.grauSugerido, isNull);
+
+        // Salvar Tentativa sem comentário público não registra voto nem comentário comunitário
+        final tentativaSemBeta = await vm.salvar();
+        expect(tentativaSemBeta.grauSugerido, isNull);
+        expect(
+          interacoesFake.obterDadosEscalada('viaTentativa01').consensoGrau.totalVotos,
+          0,
+        );
+        expect(
+          interacoesFake.obterDadosEscalada('viaTentativa01').comentarios,
+          isEmpty,
+        );
+
+        // Salvar Tentativa COM comentário público registra apenas o beta textual, sem voto de grau
+        final vmComBeta = RegistroCadenaViewModel(
+          escaladaUid: 'viaTentativa01',
+          nomeEscalada: 'Projeto Duro',
+          tipoAscensaoPadrao: TipoAscensao.tentativa,
+          codigoGrauOficial: GrauVia_GrauVia.BR_8A.value,
+          exibirContribuicaoPublica: true,
+          repositorio: repositorio,
+          repositorioInteracoes: interacoesFake,
+        );
+        expect(vmComBeta.permiteVotarGrau, isFalse);
+        expect(vmComBeta.grauSugerido, isNull);
+        expect(vmComBeta.rotuloBotaoSalvar, 'Salvar na Caderneta');
+        vmComBeta.definirComentarioPublico('   ');
+        expect(vmComBeta.rotuloBotaoSalvar, 'Salvar na Caderneta');
+        vmComBeta.definirComentarioPublico('Crux úmido hoje.');
+        expect(vmComBeta.rotuloBotaoSalvar, 'Salvar Cadena & Contribuir');
+        await vmComBeta.salvar();
+
+        final dados = interacoesFake.obterDadosEscalada('viaTentativa01');
+        expect(dados.consensoGrau.totalVotos, 0);
+        expect(dados.comentarios.single.texto, 'Crux úmido hoje.');
+
+        // Ao voltar de Tentativa para Trabalhado, restaura capacidade de votar e grau oficial base
+        vmComBeta.definirComentarioPublico('');
+        vmComBeta.definirTipoAscensao(TipoAscensao.trabalhado);
+        expect(vmComBeta.permiteVotarGrau, isTrue);
+        expect(vmComBeta.grauSugerido, GrauVia_GrauVia.BR_8A.value);
+        expect(vmComBeta.rotuloBotaoSalvar, 'Salvar Cadena & Contribuir');
+      },
+    );
+
+    test(
+      'desloca graus de boulder na escala V e respeita fronteiras mínima e máxima sem estourar índice',
+      () {
+        final vmBoulder = RegistroCadenaViewModel(
+          escaladaUid: 'boulderV0Uid01',
+          nomeEscalada: 'Saída Baixa',
+          tipoEscaladaPadrao: TipoEscalada.boulder,
+          ehBoulder: true,
+          codigoGrauOficial: GrauBoulder_GrauBoulder.V0.value,
+          exibirContribuicaoPublica: true,
+          repositorio: repositorio,
+        );
+
+        expect(vmBoulder.grauSugerido, GrauBoulder_GrauBoulder.V0.value);
+        expect(
+          vmBoulder.opcoesDeltaGrau.firstWhere((o) => o.delta == 0).rotulo,
+          'Justo (v0)',
+        );
+        expect(
+          vmBoulder.opcoesDeltaGrau.firstWhere((o) => o.delta == 2).rotulo,
+          '+2 (v2)',
+        );
+
+        // Delta negativo no menor grau da escala mantém o piso V_B / limite inferior válido
+        vmBoulder.definirDeltaGrau(-2);
+        expect(vmBoulder.grauSugerido, isNotNull);
+
+        vmBoulder.definirDeltaGrau(2);
+        expect(vmBoulder.grauSugerido, GrauBoulder_GrauBoulder.V2.value);
+      },
+    );
   });
 }

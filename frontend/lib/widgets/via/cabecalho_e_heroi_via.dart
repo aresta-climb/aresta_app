@@ -173,9 +173,6 @@ class AreaHeroiTopoGrauVia extends StatelessWidget {
   /// Apresentação pré-calculada do consenso de grau da comunidade.
   final ApresentacaoConsensoGrauVia? apresentacaoConsenso;
 
-  /// Callback opcional para voto direto em uma das 5 pílulas de grau (`-2` a `+2`).
-  final ValueChanged<int>? aoVotarGrau;
-
   /// Alertas ativos exibidos como bolhas vermelhas flutuantes no canto superior direito.
   final List<AlertaSegurancaVia> alertasAtivos;
 
@@ -196,7 +193,6 @@ class AreaHeroiTopoGrauVia extends StatelessWidget {
     required this.grauOficial,
     required this.complementoGrauOficial,
     required this.apresentacaoConsenso,
-    this.aoVotarGrau,
     required this.alertasAtivos,
     required this.aoTocarAlerta,
   });
@@ -218,7 +214,6 @@ class AreaHeroiTopoGrauVia extends StatelessWidget {
           grauOficial: grauOficial,
           complementoGrauOficial: complementoGrauOficial,
           apresentacaoConsenso: apresentacaoConsenso,
-          aoVotarGrau: aoVotarGrau,
         ),
     ];
 
@@ -256,8 +251,8 @@ class AreaHeroiTopoGrauVia extends StatelessWidget {
   }
 }
 
-/// Cartão declarativo (Dumb UI) exibindo o Grau Oficial, o Consenso da Comunidade,
-/// o gráfico de distribuição e as 5 pílulas interativas de votação (Opção 2).
+/// Cartão declarativo estático (Dumb UI) exibindo o Grau Oficial, o Consenso da Comunidade
+/// (a partir do quórum mínimo de 3 votos) e o gráfico somente leitura de distribuição.
 class CartaoGrauVia extends StatelessWidget {
   /// Rótulo superior da coluna oficial (`'GRAU OFICIAL'` ou `'GRAU MÁXIMO'`).
   final String rotuloGrauOficial;
@@ -271,9 +266,6 @@ class CartaoGrauVia extends StatelessWidget {
   /// Apresentação pré-calculada do consenso comunitário (quando habilitado).
   final ApresentacaoConsensoGrauVia? apresentacaoConsenso;
 
-  /// Callback opcional para votação direta nas 5 pílulas de percepção de grau.
-  final ValueChanged<int>? aoVotarGrau;
-
   /// Cria uma instância de [CartaoGrauVia].
   const CartaoGrauVia({
     super.key,
@@ -281,7 +273,6 @@ class CartaoGrauVia extends StatelessWidget {
     required this.grauOficial,
     required this.complementoGrauOficial,
     this.apresentacaoConsenso,
-    this.aoVotarGrau,
   });
 
   @override
@@ -391,13 +382,6 @@ class CartaoGrauVia extends StatelessWidget {
             Divider(color: cores.graniteEdge, height: 20),
             BarrasDistribuicaoGrauVia(apresentacao: consenso),
           ],
-          if (aoVotarGrau != null && consenso.pilulasVoto.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            SeletorPilulasVotoGrauVia(
-              pilulas: consenso.pilulasVoto,
-              aoSelecionarDelta: aoVotarGrau!,
-            ),
-          ],
         ],
       ),
     );
@@ -461,7 +445,7 @@ class _BlocoConsensoComunidade extends StatelessWidget {
                   ],
                 )
               : Text(
-                  context.tr(ChaveTexto.viaSemVotos),
+                  apresentacao.rotuloEstadoSemConsenso,
                   style: TextStyle(
                     color: cores.ashGrey,
                     fontSize: 17,

@@ -121,4 +121,28 @@ void main() {
     expect(find.byKey(const Key('campo_comentario_publico_cadena')), findsNothing);
     expect(find.textContaining('Conecte sua conta'), findsOneWidget);
   });
+
+  testWidgets('oculta chips de votação de grau e exibe aviso quando permiteVotarGrau é falso (Tentativa)', (tester) async {
+    final controlador = TextEditingController();
+    addTearDown(controlador.dispose);
+
+    await tester.pumpWidget(
+      envolver(
+        SecaoContribuicaoPublicaAscensao(
+          opcoesDelta: opcoesPadrao,
+          aoSelecionarDelta: (_) {},
+          permiteVotarGrau: false,
+          estaAutenticado: true,
+          controladorComentario: controlador,
+          contadorComentarioTexto: '0/280',
+          atingiuLimiteComentario: false,
+          limiteCaracteresComentario: 280,
+        ),
+      ),
+    );
+
+    expect(find.byKey(const Key('chip_delta_grau_0')), findsNothing);
+    expect(find.byKey(const Key('aviso_voto_somente_cadena')), findsOneWidget);
+    expect(find.byKey(const Key('campo_comentario_publico_cadena')), findsOneWidget);
+  });
 }

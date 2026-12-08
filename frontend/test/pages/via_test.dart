@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/proto/generated/beta.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/data/modelos/cadena.dart';
+import 'package:frontend/data/modelos/interacao_via.dart';
 import 'package:frontend/data/modelos/perfil_escalador.dart';
 import 'package:frontend/data/modelos/tipo_ascensao.dart';
 import 'package:frontend/pages/via.dart';
@@ -189,7 +190,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     expect(repoFake.obterDadosEscalada('via-uid-alerta1').alertasAtivos, isEmpty);
 
-    // 5. Sem conta autenticada: tanto voto direto quanto reporte de alerta orientam login na aba Perfil
+    // 5. Sem conta autenticada: reporte de alerta orienta login na aba Perfil e não há pílulas de voto direto
     repoFake.autenticadoSimulado = false;
     await tester.tap(find.byKey(const Key('btn_reportar_alerta_via')));
     await tester.pumpAndSettle();
@@ -197,10 +198,7 @@ void main() {
       find.textContaining('Entre na sua conta na aba Perfil para reportar alertas'),
       findsOneWidget,
     );
-    await tester.ensureVisible(find.byKey(const Key('pilula_voto_grau_0')));
-    await tester.tap(find.byKey(const Key('pilula_voto_grau_0')));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Entre na sua conta'), findsOneWidget);
+    expect(find.byKey(const Key('pilula_voto_grau_0')), findsNothing);
   });
 
   testWidgets('ViaPage abre modal de caderneta, exibe selo Flash, copia chave Pix, abre vídeo beta e compartilha via', (tester) async {
@@ -557,14 +555,16 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
 
-    // ViaPage reflete consenso de grau (7b), gráfico de votos e beta da comunidade imediatamente
+    // Com apenas 1 voto (< 3), oculta o grau comunitário e exibe estado estático Em formação (1/3)
     expect(find.text('7a'), findsWidgets);
-    expect(find.text('7b'), findsWidgets);
-    expect(find.text('100% sugerem +1'), findsOneWidget);
-    expect(find.byKey(const Key('anel_consenso_grau_via')), findsOneWidget);
-    expect(find.byKey(const Key('grafico_distribuicao_grau_via')), findsOneWidget);
-    expect(find.byKey(const Key('pilula_voto_grau_1')), findsOneWidget);
-    expect(find.text('7b (+1)'), findsOneWidget);
+    expect(find.text('Em formação'), findsOneWidget);
+    expect(find.text('Mínimo de 3 votos (1/3)'), findsOneWidget);
+    expect(find.byKey(const Key('anel_consenso_grau_via')), findsNothing);
+    expect(find.byKey(const Key('grafico_distribuicao_grau_via')), findsNothing);
+    expect(find.byKey(const Key('pilula_voto_grau_1')), findsNothing);
+    expect(find.byKey(const Key('btn_ver_caderneta_via')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('btn_ver_caderneta_via')));
+    await tester.pump();
     expect(find.text('BETAS DA COMUNIDADE (1)'), findsOneWidget);
     expect(find.text('Clipar a 3ª da orelha esquerda.'), findsNothing);
 
@@ -574,11 +574,24 @@ void main() {
     expect(find.text('Clipar a 3ª da orelha esquerda.'), findsOneWidget);
     expect(find.text('FLASH ★'), findsOneWidget);
 
-    // Voto direto na pílula Opção 2 (-1 -> 6ºsup) atualiza o consenso na hora
-    await tester.ensureVisible(find.byKey(const Key('pilula_voto_grau_-1')));
-    await tester.tap(find.byKey(const Key('pilula_voto_grau_-1')));
+    // Quando a via acumula 3 votos válidos, revela o grau comunitário estático (7b) e o gráfico
+    repoFake.semearDados(
+      'x8siJek3FiG3aB',
+      DadosComunidadeVia(
+        consensoGrau: const ConsensoGrauVia(
+          grauSugerido: '7b',
+          totalVotos: 3,
+          distribuicaoDeltas: {1: 3},
+        ),
+        comentarios: repoFake.obterDadosEscalada('x8siJek3FiG3aB').comentarios,
+      ),
+    );
     await tester.pumpAndSettle();
-    expect(repoFake.obterDeltaVotoUsuario('x8siJek3FiG3aB'), -1);
+    expect(find.text('7b'), findsWidgets);
+    expect(find.text('100% sugerem +1'), findsOneWidget);
+    expect(find.byKey(const Key('anel_consenso_grau_via')), findsOneWidget);
+    expect(find.byKey(const Key('grafico_distribuicao_grau_via')), findsOneWidget);
+    expect(find.text('7b (+1)'), findsOneWidget);
   });
 
   testWidgets('ViaPage exibe selo de Tentativa clicável no Passaporte e permite voltar pelo botão do AppBar', (tester) async {

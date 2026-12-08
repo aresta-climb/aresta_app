@@ -100,14 +100,18 @@ class RegistroCadenaViewModel extends ChangeNotifier {
        _notasPrivadas = notasIniciais.length > limiteNotasPrivadas
            ? notasIniciais.substring(0, limiteNotasPrivadas)
            : notasIniciais,
-       _deltaGrau = deltaGrauInicial.clamp(-2, 2),
-       _grauSugerido = deltaGrauInicial != 0 && codigoGrauOficial != null
-           ? deslocarCodigoGrau(
-               codigoGrauOficial,
-               deltaGrauInicial.clamp(-2, 2),
-               ehBoulder: ehBoulder ?? tipoEscaladaPadrao.isBoulder,
-             )
-           : (grauSugerido ?? codigoGrauOficial),
+       _deltaGrau = tipoAscensaoPadrao.isCadena
+           ? deltaGrauInicial.clamp(-2, 2)
+           : 0,
+       _grauSugerido = !tipoAscensaoPadrao.isCadena && cadenaOriginal == null
+           ? null
+           : (deltaGrauInicial != 0 && codigoGrauOficial != null
+                 ? deslocarCodigoGrau(
+                     codigoGrauOficial,
+                     deltaGrauInicial.clamp(-2, 2),
+                     ehBoulder: ehBoulder ?? tipoEscaladaPadrao.isBoulder,
+                   )
+                 : (grauSugerido ?? codigoGrauOficial)),
        ehBoulder = ehBoulder ?? tipoEscaladaPadrao.isBoulder,
        repositorio = repositorio ?? RepositorioCadernetaLocal.instancia,
        repositorioInteracoes =
@@ -162,7 +166,11 @@ class RegistroCadenaViewModel extends ChangeNotifier {
   /// Rótulo contextual exibido no botão principal de salvamento.
   String get rotuloBotaoSalvar {
     if (editando) return tr(ChaveTexto.comumSalvarAlteracoes);
-    if (exibirContribuicaoPublica && estaAutenticadoParaComunidade) {
+    final possuiContribuicaoAtiva =
+        permiteVotarGrau || _comentarioPublico.trim().isNotEmpty;
+    if (exibirContribuicaoPublica &&
+        estaAutenticadoParaComunidade &&
+        possuiContribuicaoAtiva) {
       return tr(ChaveTexto.cadSalvarEContribuir);
     }
     return tr(ChaveTexto.cadSalvarNaCaderneta);
@@ -170,6 +178,9 @@ class RegistroCadenaViewModel extends ChangeNotifier {
 
   /// Estilo esportivo de ascensão atualmente selecionado.
   TipoAscensao get tipoAscensao => _tipoAscensao;
+
+  /// Indica se o estilo atual corresponde a uma cadena real (`À Vista`, `Flash` ou `Trabalhado`), habilitando voto de grau.
+  bool get permiteVotarGrau => _tipoAscensao.isCadena;
 
   /// Modalidade da escalada (guiado, boulder, etc.).
   TipoEscalada get tipoEscalada => _tipoEscalada;
@@ -252,6 +263,20 @@ class RegistroCadenaViewModel extends ChangeNotifier {
   void definirTipoAscensao(TipoAscensao novoTipo) {
     if (_tipoAscensao != novoTipo) {
       _tipoAscensao = novoTipo;
+      if (!editando) {
+        if (!novoTipo.isCadena) {
+          _deltaGrau = 0;
+          _grauSugerido = null;
+        } else {
+          _grauSugerido ??=
+              deslocarCodigoGrau(
+                codigoGrauOficial,
+                _deltaGrau,
+                ehBoulder: ehBoulder,
+              ) ??
+              codigoGrauOficial;
+        }
+      }
       notifyListeners();
     }
   }
@@ -281,8 +306,9 @@ class RegistroCadenaViewModel extends ChangeNotifier {
     }
   }
 
-  /// Atualiza a percepção de grau (`-2` a `+2`) recalculando [grauSugerido] quando há grau oficial.
+  /// Atualiza a percepção de grau (`-2` a `+2`) recalculando [grauSugerido] quando há cadena real e grau oficial.
   void definirDeltaGrau(int novoDelta) {
+    if (!permiteVotarGrau) return;
     final limitado = novoDelta < -2 ? -2 : (novoDelta > 2 ? 2 : novoDelta);
     if (_deltaGrau == limitado) return;
     _deltaGrau = limitado;
@@ -335,15 +361,18 @@ class RegistroCadenaViewModel extends ChangeNotifier {
         exibirContribuicaoPublica &&
         estaAutenticadoParaComunidade &&
         escaladaUid.trim().isNotEmpty) {
-      await repositorioInteracoes.registrarAvaliacaoAscensao(
-        escaladaUid: escaladaUid,
-        deltaGrau: _deltaGrau,
-        codigoGrauOficial: codigoGrauOficial,
-        grauSugerido: _grauSugerido,
-        ehBoulder: ehBoulder,
-        estiloAscensao: _tipoAscensao,
-        comentarioPublico: _comentarioPublico,
-      );
+      final temComentario = _comentarioPublico.trim().isNotEmpty;
+      if (permiteVotarGrau || temComentario) {
+        await repositorioInteracoes.registrarAvaliacaoAscensao(
+          escaladaUid: escaladaUid,
+          deltaGrau: permiteVotarGrau ? _deltaGrau : null,
+          codigoGrauOficial: permiteVotarGrau ? codigoGrauOficial : null,
+          grauSugerido: permiteVotarGrau ? _grauSugerido : null,
+          ehBoulder: ehBoulder,
+          estiloAscensao: _tipoAscensao,
+          comentarioPublico: _comentarioPublico,
+        );
+      }
     }
 
     return cadena;

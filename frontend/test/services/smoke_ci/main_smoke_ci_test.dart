@@ -155,7 +155,7 @@ void main() {
             containsAll(<String>[
               'atalho_configuracoes_e_idioma_login_ui',
               'foto_perfil_upload_storage_ui',
-              'voto_direto_pilula_grau_via_ui',
+              'consenso_estatico_sem_pilulas_via_ui',
               'comentario_excluido_pelo_autor_ui',
               'alerta_editado_pelo_autor_ui',
               'alerta_resolucao_desfeita_snackbar_ui',

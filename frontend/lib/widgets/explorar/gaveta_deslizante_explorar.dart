@@ -41,7 +41,7 @@ enum PosicaoEncaixeGaveta {
 /// óptico da câmera 3D/2D e realiza auto-scroll animado até o card correspondente quando um
 /// pino é tocado no mapa.
 class GavetaDeslizanteExplorar extends StatefulWidget {
-  final BrowseViewModel viewModel;
+  final ExplorarViewModel viewModel;
   final ValueNotifier<double> alturaGavetaPx;
   final void Function(CardCroquiViewModel card) aoAbrirPico;
   final void Function(String picoId)? aoFocarPicoNaLista;
@@ -156,7 +156,7 @@ class _GavetaDeslizanteExplorarState extends State<GavetaDeslizanteExplorar>
     super.dispose();
   }
 
-  void _registrarOuvintes(BrowseViewModel vm) {
+  void _registrarOuvintes(ExplorarViewModel vm) {
     vm.solicitacaoAutoScrollPicoSelecionado
         .addListener(_aoSolicitarAutoScrollMapa);
     vm.solicitacaoModoDivididoAutoScroll
@@ -164,7 +164,7 @@ class _GavetaDeslizanteExplorarState extends State<GavetaDeslizanteExplorar>
     vm.solicitacaoScrollSetimoPico.addListener(_aoSolicitarScrollSetimoPico);
   }
 
-  void _removerOuvintes(BrowseViewModel vm) {
+  void _removerOuvintes(ExplorarViewModel vm) {
     vm.solicitacaoAutoScrollPicoSelecionado
         .removeListener(_aoSolicitarAutoScrollMapa);
     vm.solicitacaoModoDivididoAutoScroll
@@ -373,7 +373,7 @@ class _GavetaDeslizanteExplorarState extends State<GavetaDeslizanteExplorar>
                                         emPulsoDestaque:
                                             _picoComPulsoDestaque ==
                                                 cards[i].id,
-                                        downloadingCrags: vm.downloadingCrags,
+                                        downloadingCrags: vm.picosEmDownload,
                                         aoAbrir: () =>
                                             widget.aoAbrirPico(cards[i]),
                                         aoFocarNoGlobo: () {
@@ -521,7 +521,7 @@ class _GavetaDeslizanteExplorarState extends State<GavetaDeslizanteExplorar>
   }
 
   Widget _construirPilulasModalidadeRapida(
-    BrowseViewModel vm,
+    ExplorarViewModel vm,
     AppColors colors,
   ) {
     return Wrap(

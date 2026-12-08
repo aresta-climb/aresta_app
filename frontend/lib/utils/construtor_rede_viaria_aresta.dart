@@ -19,7 +19,7 @@ typedef _ArestaGrafoViario = ({
 /// operando em `O(N log N)` via grade espacial `O(1)` sem cordas aéreas sobre serras.
 abstract final class ConstrutorRedeViariaAresta {
   static const double _grausParaRad = math.pi / 180.0;
-  static const double _passoCelulaEspacial = 0.016;
+  static const double _passoCelulaEspacial = 0.022;
 
   /// Constrói deterministicamente [RedeViariaArestaGlobo] a partir de [rodovias], [localidades] e [picos],
   /// priorizando as rodovias federais principais (`BR-xxx`).
@@ -47,7 +47,8 @@ abstract final class ConstrutorRedeViariaAresta {
       );
     }
 
-    final grafo = _construirGrafoTopologico(rodoviasNormalizadas);
+    // Constrói o grafo topológico sobre os vértices originais (antes da triplicação Chaikin de cantos visuais)
+    final grafo = _construirGrafoTopologico(rodovias);
     if (grafo == null) {
       return _construirSemCorredores(
         rodovias: rodoviasNormalizadas,
@@ -302,19 +303,35 @@ abstract final class ConstrutorRedeViariaAresta {
     }
 
     final adj = <List<_ArestaGrafoViario>>[];
-    void garantirAdj(int n) {
+    final viaOrigemNo = <int>[];
+    void garantirAdj(int n, int indiceVia) {
       while (adj.length <= n) {
         adj.add(<_ArestaGrafoViario>[]);
+        viaOrigemNo.add(indiceVia);
       }
     }
 
-    for (final via in rodovias) {
+    for (var idxVia = 0; idxVia < rodovias.length; idxVia++) {
+      final via = rodovias[idxVia];
       if (via.nivelViario > 2) continue;
       final verts = via.verticesLonLat;
       if (verts.length < 2) continue;
       final penalidadeNivel = via.nivelViario == 1 ? 1.00 : 1.15;
-      final ids = verts.map(obterOuCriarNo).toList(growable: false);
-      garantirAdj(nos.length - 1);
+      final ids = <int>[obterOuCriarNo(verts.first)];
+      for (var k = 0; k < verts.length - 1; k++) {
+        final a = verts[k];
+        final b = verts[k + 1];
+        final dSegKm = _distanciaKm(a, b);
+        final passos = math.max(1, (dSegKm / 1.50).ceil());
+        for (var s = 1; s <= passos; s++) {
+          final t = s / passos;
+          final pt = s == passos
+              ? b
+              : Offset(a.dx + (b.dx - a.dx) * t, a.dy + (b.dy - a.dy) * t);
+          ids.add(obterOuCriarNo(pt));
+        }
+      }
+      garantirAdj(nos.length - 1, idxVia);
       pontasPolilinhas
         ..add(ids.first)
         ..add(ids.last);
@@ -335,7 +352,12 @@ abstract final class ConstrutorRedeViariaAresta {
 
     if (nos.length < 2) return null;
 
-    for (final u in pontasPolilinhas) {
+    // 1. Pontas de polilinhas conectam-se a até 2,20 km;
+    // 2. Trevos/viadutos em meio de segmento (densificados a <= 1,50 km) conectam-se a até 1,25 km.
+    for (var u = 0; u < nos.length; u++) {
+      final ehPonta = pontasPolilinhas.contains(u);
+      final limiteGraus = ehPonta ? 0.021 : 0.0120;
+      final limiteKm = ehPonta ? 2.20 : 1.25;
       final pu = nos[u];
       final cx0 = (pu.dx / _passoCelulaEspacial).floor();
       final cy0 = (pu.dy / _passoCelulaEspacial).floor();
@@ -345,14 +367,17 @@ abstract final class ConstrutorRedeViariaAresta {
           if (candidatos == null) continue;
           for (final v in candidatos) {
             if (u == v) continue;
+            if (!ehPonta && (v <= u || viaOrigemNo[u] == viaOrigemNo[v])) {
+              continue;
+            }
             final pv = nos[v];
-            if ((pu.dx - pv.dx).abs() > 0.017 ||
-                (pu.dy - pv.dy).abs() > 0.017) {
+            if ((pu.dx - pv.dx).abs() > limiteGraus ||
+                (pu.dy - pv.dy).abs() > limiteGraus) {
               continue;
             }
             final d = _distanciaKm(pu, pv);
-            if (d <= 1.80) {
-              final custoVirtual = d * 1.38;
+            if (d <= limiteKm) {
+              final custoVirtual = math.max(0.08, d) * (ehPonta ? 1.38 : 1.45);
               adj[u].add((
                 vizinho: v,
                 custoPondKm: custoVirtual,

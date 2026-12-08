@@ -7,12 +7,15 @@ import 'package:frontend/idioma/modelo_idioma_app.dart';
 
 void main() {
   test(
-    'FontesDadosClimaAresta lista as 3 fontes meteorológicas e as 3 missões NASA com resolução e descrição traduzível',
+    'FontesDadosClimaAresta lista as 4 fontes meteorológicas e as 3 missões NASA com resolução e descrição traduzível',
     () {
       final meteo = FontesDadosClimaAresta.fontesMeteorologicas;
       final nasa = FontesDadosClimaAresta.fontesMissoesNasa;
 
-      expect(meteo.map((f) => f.id), ['open_meteo', 'rainviewer', 'inpe_bdqueimadas']);
+      expect(
+        meteo.map((f) => f.id),
+        ['rainviewer', 'cemaden', 'open_meteo', 'inpe_bdqueimadas'],
+      );
       expect(nasa.map((f) => f.id), ['nasa_firms', 'nasa_srtm', 'nasa_blue_marble']);
       expect(
         meteo.every((f) => f.categoria == CategoriaFonteClimaMapa.meteorologiaRadar),
@@ -26,7 +29,8 @@ void main() {
         [...meteo, ...nasa].every((f) => f.resolucaoEspacial.isNotEmpty),
         isTrue,
       );
-      expect(meteo[1].chaveDescricao, ChaveTexto.estatClimaFonteRainViewerDesc);
+      expect(meteo[0].chaveDescricao, ChaveTexto.estatClimaFonteRainViewerDesc);
+      expect(meteo[1].chaveDescricao, ChaveTexto.estatClimaFonteCemadenDesc);
     },
   );
 }

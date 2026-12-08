@@ -3,6 +3,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/data/modelos/interacao_via.dart';
+import 'package:frontend/data/modelos/tipo_ascensao.dart';
 import 'repositorio_interacoes_via_fake.dart';
 
 void main() {
@@ -104,6 +105,24 @@ void main() {
       comentarioUid: comUid,
     );
     expect(fake.obterDadosEscalada('x8siJek3FiG3aB').comentarios, isEmpty);
+
+    // Tentativa sem comentário não muta votos; Tentativa com comentário grava apenas o comentário
+    await fake.registrarAvaliacaoAscensao(
+      escaladaUid: 'viaSemVotoTent',
+      deltaGrau: 1,
+      estiloAscensao: TipoAscensao.tentativa,
+    );
+    expect(fake.obterDadosEscalada('viaSemVotoTent').consensoGrau.totalVotos, 0);
+    await fake.registrarAvaliacaoAscensao(
+      escaladaUid: 'viaSemVotoTent',
+      estiloAscensao: TipoAscensao.tentativa,
+      comentarioPublico: 'Beta em tentativa',
+    );
+    expect(fake.obterDadosEscalada('viaSemVotoTent').consensoGrau.totalVotos, 0);
+    expect(
+      fake.obterDadosEscalada('viaSemVotoTent').comentarios.single.texto,
+      'Beta em tentativa',
+    );
 
     // Editar e excluir alerta tanto em via já carregada quanto apenas semeada em Meus Alertas
     final alertaCaderneta = AlertaSegurancaVia.criar(

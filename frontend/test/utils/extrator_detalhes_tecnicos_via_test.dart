@@ -147,8 +147,8 @@ void main() {
           ExtratorDetalhesTecnicosVia.construirApresentacaoConsenso(
             const ConsensoGrauVia(
               grauSugerido: 'v3',
-              totalVotos: 2,
-              distribuicaoDeltas: {0: 2},
+              totalVotos: 3,
+              distribuicaoDeltas: {0: 3},
             ),
             codigoGrauOficial: null,
             ehBoulder: true,

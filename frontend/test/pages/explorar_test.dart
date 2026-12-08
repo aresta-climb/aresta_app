@@ -13,11 +13,14 @@ import 'package:frontend/services/clima/servico_clima_altimetria.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/http/sync_service.dart';
+import 'package:frontend/services/preferencias/controlador_exploracao_clima_beta.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/view/view_models/card_croqui_view_model.dart';
 import 'package:frontend/view/view_models/explorar_view_model.dart';
+import 'package:frontend/widgets/card_pico.dart';
 import 'package:frontend/widgets/explorar/barra_busca_filtros_explorar.dart';
 import 'package:frontend/widgets/explorar/gaveta_deslizante_explorar.dart';
+import 'package:frontend/widgets/explorar/lista_catalogo_explorar_classica.dart';
 import 'package:frontend/widgets/explorar/malha_relevo_lod.dart';
 import 'package:frontend/widgets/explorar/superficie_globo_explorar.dart';
 import 'package:geolocator/geolocator.dart';
@@ -156,31 +159,138 @@ void main() {
     }
   });
 
-  BrowseViewModel criarVm() => BrowseViewModel(
-        datasetRepo: mockRepo,
-        syncService: mockSync,
+  ExplorarViewModel criarVm({bool betaAtivo = true}) => ExplorarViewModel(
+        repositorioDataset: mockRepo,
+        servicoSincronizacao: mockSync,
         telemetria: mockTelemetry,
         servicoClima: servicoClima,
+        preferenciaBeta: ControladorExploracaoClimaBeta.criarIsolado(
+          ativoInicial: betaAtivo,
+        ),
       );
 
-  Future<BrowseViewModel> criarVmAssincrono(WidgetTester tester) async {
-    late BrowseViewModel vm;
+  Future<ExplorarViewModel> criarVmAssincrono(
+    WidgetTester tester, {
+    bool betaAtivo = true,
+  }) async {
+    late ExplorarViewModel vm;
     await tester.runAsync(() async {
-      vm = criarVm();
+      vm = criarVm(betaAtivo: betaAtivo);
       await Future<void>.delayed(const Duration(milliseconds: 25));
     });
     addTearDown(vm.dispose);
     return vm;
   }
 
-  testWidgets('BrowsePage exibe estado carregando quando dataset e nulo e SnackBars de download (Map, Card e String)', (
+  testWidgets(
+    'ExplorarPage inicia por padrao na lista classica com a nova barra de filtros (beta=false) e aciona callbacks de abrir, baixar, sincronizar e trocar serving',
+    (WidgetTester tester) async {
+      mockEditor.isExperimentalMode.value = true;
+      mockRepo.activeDataset.value = ConjuntoDadosCroqui(
+        metadadosDisponiveis: [
+          ResumoCroqui(id: 'pico_1', nome: 'Pico Classico'),
+        ],
+        croquisBaixados: [
+          Croqui(
+            id: 'pico_1',
+            nome: 'Pico Classico',
+          ),
+        ],
+      );
+      mockRepo.indiceData.value = Indice()
+        ..croquis.add(
+          ResumoCroqui()
+            ..id = 'pico_1'
+            ..nome = 'Pico Classico',
+        );
+
+      final vmClassico = await criarVmAssincrono(tester, betaAtivo: false);
+      await tester.pumpWidget(MaterialApp(home: ExplorarPage(viewModel: vmClassico)));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ListaCatalogoExplorarClassica), findsOneWidget);
+      expect(find.byType(SuperficieGloboExplorar), findsNothing);
+      expect(find.byType(GavetaDeslizanteExplorar), findsNothing);
+      expect(find.byType(BarraBuscaFiltrosExplorar), findsOneWidget);
+
+      mockSync.mockResult = true;
+      final card = tester.widget<CragCard>(find.byType(CragCard).first);
+      card.onDownload();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(mockSync.downloadCragCalled, isTrue);
+      expect(find.textContaining('baixado'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Sincronizar com serving'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Trocar serving'));
+      await tester.pumpAndSettle();
+      expect(find.text('Trocar serving'), findsWidgets);
+      Navigator.of(tester.element(find.byType(AlertDialog))).pop();
+      await tester.pumpAndSettle();
+
+      vmClassico.atualizarLocalizacaoUsuario(-19.92, -43.94);
+      vmClassico.selecionarCroquiNaBuscaComLocalizacao('pico_1');
+      await tester.pumpAndSettle();
+
+      card.onOpen?.call();
+      await tester.pumpAndSettle();
+
+      // Alternar o toggle beta em tempo real monta o Globo 3D e, ao desligar novamente, descarta a cena 3D e volta para a lista clássica
+      final prefCompartilhada = ControladorExploracaoClimaBeta.criarIsolado(
+        ativoInicial: false,
+      );
+      late ExplorarViewModel vmAlternancia;
+      await tester.runAsync(() async {
+        await MalhaGeograficaGlobo.carregarDoAssetBundle();
+        await TexturaGloboNasa.carregarDoAssetBundle();
+        vmAlternancia = ExplorarViewModel(
+          repositorioDataset: mockRepo,
+          servicoSincronizacao: mockSync,
+          telemetria: mockTelemetry,
+          servicoClima: servicoClima,
+          preferenciaBeta: prefCompartilhada,
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+      });
+      addTearDown(vmAlternancia.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(home: ExplorarPage(viewModel: vmAlternancia)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(ListaCatalogoExplorarClassica), findsOneWidget);
+      expect(find.byType(SuperficieGloboExplorar), findsNothing);
+
+      await tester.runAsync(() async {
+        await prefCompartilhada.definirAtivo(true);
+      });
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 60)),
+      );
+      await tester.pump();
+      expect(find.byType(SuperficieGloboExplorar), findsOneWidget);
+      expect(find.byType(ListaCatalogoExplorarClassica), findsNothing);
+
+      await tester.runAsync(() async {
+        await prefCompartilhada.definirAtivo(false);
+      });
+      await tester.pumpAndSettle();
+      expect(find.byType(ListaCatalogoExplorarClassica), findsOneWidget);
+      expect(find.byType(SuperficieGloboExplorar), findsNothing);
+    },
+  );
+
+  testWidgets('ExplorarPage exibe estado carregando quando dataset e nulo e SnackBars de download (Map, Card e String)', (
     WidgetTester tester,
   ) async {
     await tester.runAsync(() => MalhaGeograficaGlobo.carregarDoAssetBundle());
     mockRepo.activeDataset.value = null;
     final vm = await criarVmAssincrono(tester);
 
-    await tester.pumpWidget(MaterialApp(home: BrowsePage(viewModel: vm)));
+    await tester.pumpWidget(MaterialApp(home: ExplorarPage(viewModel: vm)));
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
     mockRepo.activeDataset.value = TopoDataset(
@@ -201,18 +311,18 @@ void main() {
     expect(find.byType(GavetaDeslizanteExplorar), findsOneWidget);
     expect(find.byType(BarraBuscaFiltrosExplorar), findsOneWidget);
 
-    final browse = tester.widget<BrowsePage>(find.byType(BrowsePage));
-    final element = tester.element(find.byType(BrowsePage));
+    final browse = tester.widget<ExplorarPage>(find.byType(ExplorarPage));
+    final element = tester.element(find.byType(ExplorarPage));
 
     // Sucesso via Map
     mockSync.mockResult = true;
-    await browse.handleDownload(element, {'id': 'pico_1', 'nome': 'Pico Teste'});
+    await browse.baixarPicoComFeedback(element, {'id': 'pico_1', 'nome': 'Pico Teste'});
     await tester.pumpAndSettle();
     expect(find.text('Pico Teste baixado'), findsOneWidget);
 
     // Falha via CardCroquiViewModel e via String
     mockSync.mockResult = false;
-    await browse.handleDownload(
+    await browse.baixarPicoComFeedback(
       element,
       const CardCroquiViewModel.deValores(
         id: 'pico_1',
@@ -224,12 +334,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Falha ao baixar Pico'), findsOneWidget);
 
-    await browse.handleDownload(element, 'pico_1');
+    await browse.baixarPicoComFeedback(element, 'pico_1');
     await tester.pumpAndSettle();
     expect(find.text('Falha ao baixar Pico'), findsOneWidget);
   });
 
-  testWidgets('BrowsePage filtra por busca, abre croqui baixado e voa no globo ao focar pico na lista ou tocar no mapa', (
+  testWidgets('ExplorarPage filtra por busca, abre croqui baixado e voa no globo ao focar pico na lista ou tocar no mapa', (
     WidgetTester tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(800, 820));
@@ -254,7 +364,7 @@ void main() {
 
     final vm = await criarVmAssincrono(tester);
 
-    await tester.pumpWidget(MaterialApp(home: BrowsePage(viewModel: vm)));
+    await tester.pumpWidget(MaterialApp(home: ExplorarPage(viewModel: vm)));
     await tester.pumpAndSettle();
 
     expect(find.text('PEDRA GRANDE'), findsOneWidget);
@@ -300,7 +410,7 @@ void main() {
       find.textContaining('ainda não está salvo offline'),
       findsOneWidget,
     );
-    ScaffoldMessenger.of(tester.element(find.byType(BrowsePage)))
+    ScaffoldMessenger.of(tester.element(find.byType(ExplorarPage)))
         .clearSnackBars();
     await tester.pumpAndSettle();
 
@@ -321,7 +431,7 @@ void main() {
   });
 
   testWidgets(
-    'BrowsePage ordena por Mais proximos, Alfabetico (A-Z) e Mais escaladas pelo modal unificado e exibe badges de distancia',
+    'ExplorarPage ordena por Mais proximos, Alfabetico (A-Z) e Mais escaladas pelo modal unificado e exibe badges de distancia',
     (WidgetTester tester) async {
       await tester.binding.setSurfaceSize(const Size(800, 860));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -358,7 +468,7 @@ void main() {
       final vm = (await criarVmAssincrono(tester))
         ..atualizarLocalizacaoUsuario(-20.0, -44.0);
 
-      await tester.pumpWidget(MaterialApp(home: BrowsePage(viewModel: vm)));
+      await tester.pumpWidget(MaterialApp(home: ExplorarPage(viewModel: vm)));
       await tester.pumpAndSettle();
 
       // Expande a gaveta para Lista para inspecionar os 3 cards simultaneamente
@@ -398,7 +508,7 @@ void main() {
   );
 
   testWidgets(
-    'BrowsePage rola ate o 7o pico, sincroniza serving e expoe botao de trocar serving em modo experimental',
+    'ExplorarPage rola ate o 7o pico, sincroniza serving e expoe botao de trocar serving em modo experimental',
     (WidgetTester tester) async {
       await tester.binding.setSurfaceSize(const Size(800, 820));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -426,7 +536,7 @@ void main() {
       );
       mockRepo.indiceData.value = Indice();
 
-      await tester.pumpWidget(MaterialApp(home: BrowsePage(viewModel: vm)));
+      await tester.pumpWidget(MaterialApp(home: ExplorarPage(viewModel: vm)));
       await tester.pumpAndSettle();
 
       // Toque no cluster MG no globo aciona selecionarPico(origemMapa: true)
@@ -474,7 +584,7 @@ void main() {
   );
 
   testWidgets(
-    'BrowsePage forca modo Dividir, faz auto-scroll ate o croqui clicado na busca e anima rota BR (ignorando rota se usuario estiver em outro estado distante)',
+    'ExplorarPage forca modo Dividir, faz auto-scroll ate o croqui clicado na busca e anima rota BR (ignorando rota se usuario estiver em outro estado distante)',
     (WidgetTester tester) async {
       await tester.binding.setSurfaceSize(const Size(420, 820));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -499,7 +609,7 @@ void main() {
       final vmPerto = (await criarVmAssincrono(tester))
         ..atualizarLocalizacaoUsuario(-19.9191, -43.9386);
 
-      await tester.pumpWidget(MaterialApp(home: BrowsePage(viewModel: vmPerto)));
+      await tester.pumpWidget(MaterialApp(home: ExplorarPage(viewModel: vmPerto)));
       await tester.pumpAndSettle();
 
       // Entra no modo Lista (tela cheia) antes de pesquisar
@@ -545,7 +655,7 @@ void main() {
       // 2. Troca ViewModel para usuário em outro estado distante (Salvador/BA): força Dividir + scroll sem quebrar
       final vmLonge = (await criarVmAssincrono(tester))
         ..atualizarLocalizacaoUsuario(-12.9714, -38.5014);
-      await tester.pumpWidget(MaterialApp(home: BrowsePage(viewModel: vmLonge)));
+      await tester.pumpWidget(MaterialApp(home: ExplorarPage(viewModel: vmLonge)));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('encaixe_gaveta_mapa')));

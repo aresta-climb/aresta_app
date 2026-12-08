@@ -6,7 +6,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/data/modelos/cadena.dart';
 import 'package:frontend/data/modelos/tipo_ascensao.dart';
+import 'package:frontend/navigation/arvore_navegacao.dart';
+import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
+import 'package:frontend/services/editor_croqui.dart';
+import 'package:frontend/services/http/sync_service.dart';
+import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/view/view_models/secao_caderneta_via_view_model.dart';
 import 'package:frontend/widgets/caderneta/secao_caderneta_via.dart';
@@ -109,6 +114,7 @@ void main() {
 
         expect(find.text('Tentativa em 10/08'), findsOneWidget);
         expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
+        expect(find.byKey(const Key('btn_ver_caderneta_via')), findsOneWidget);
 
         await tester.pumpWidget(const SizedBox.shrink());
       },
@@ -155,6 +161,55 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(find.text('Registrar Ascensão'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'atalho Ver na caderneta no cartão e na ação do SnackBar navegam para CadernetaNode',
+      (tester) async {
+        RepositorioCadernetaLocal.instancia = repositorio;
+        final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
+        final syncService = SyncService(datasetRepository: datasetRepo);
+        final treeController = TreeNavigationController();
+
+        final escalada = Escalada()
+          ..uid = 'via_atalho_caderneta'
+          ..viaEsportiva = (ViaEsportiva()..nome = 'Via Atalho');
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: datasetRepo,
+              syncService: syncService,
+              treeController: treeController,
+              child: Scaffold(body: SecaoCadernetaVia(escalada: escalada)),
+            ),
+          ),
+        );
+
+        await tester.tap(find.byKey(const Key('btn_registrar_cadena')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('btn_salvar_cadena')));
+        await tester.pumpAndSettle();
+
+        // Aciona a SnackBarAction "Ver na caderneta"
+        final acaoSnack = tester.widget<SnackBarAction>(
+          find.byType(SnackBarAction),
+        );
+        acaoSnack.onPressed();
+        await tester.pump();
+        expect(treeController.currentNode, isA<CadernetaNode>());
+
+        // Volta e aciona o botão direto btn_ver_caderneta_via no cartão
+        treeController.goBack();
+        await tester.pump();
+        expect(treeController.currentNode, isA<HomeNode>());
+
+        await tester.tap(find.byKey(const Key('btn_ver_caderneta_via')));
+        await tester.pump();
+        expect(treeController.currentNode, isA<CadernetaNode>());
       },
     );
   });

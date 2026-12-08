@@ -12,6 +12,7 @@ import 'package:frontend/services/clima/servico_clima_altimetria.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/http/sync_service.dart';
+import 'package:frontend/services/preferencias/controlador_exploracao_clima_beta.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/view/view_models/explorar_view_model.dart';
 import 'package:frontend/widgets/explorar/barra_busca_filtros_explorar.dart';
@@ -28,7 +29,7 @@ void main() {
   late DatasetRepository repo;
   late SyncService sync;
   late ServicoClimaAltimetria servicoClima;
-  late BrowseViewModel viewModel;
+  late ExplorarViewModel viewModel;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -121,10 +122,13 @@ void main() {
     await servicoClima.inicializar();
     await servicoClima.sincronizarSeNecessario();
 
-    viewModel = BrowseViewModel(
-      datasetRepo: repo,
-      syncService: sync,
+    viewModel = ExplorarViewModel(
+      repositorioDataset: repo,
+      servicoSincronizacao: sync,
       servicoClima: servicoClima,
+      preferenciaBeta: ControladorExploracaoClimaBeta.criarIsolado(
+        ativoInicial: true,
+      ),
     )..atualizarLocalizacaoUsuario(-19.9, -43.9);
     await viewModel.recarregarPerfisGrauCatalogo();
   });
@@ -232,12 +236,12 @@ void main() {
         expect(sincronizou, isTrue);
         expect(trocouServing, isTrue);
 
-        // Troca de instancia de BrowseViewModel em didUpdateWidget sincroniza o texto
-        late BrowseViewModel vmAlternativo;
+        // Troca de instancia de ExplorarViewModel em didUpdateWidget sincroniza o texto
+        late ExplorarViewModel vmAlternativo;
         await tester.runAsync(() async {
-          vmAlternativo = BrowseViewModel(
-            datasetRepo: repo,
-            syncService: sync,
+          vmAlternativo = ExplorarViewModel(
+            repositorioDataset: repo,
+            servicoSincronizacao: sync,
             servicoClima: servicoClima,
           );
           await Future<void>.delayed(const Duration(milliseconds: 30));

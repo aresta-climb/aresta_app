@@ -39,8 +39,9 @@ void main() {
     test('traduz termos essenciais de escalada e navegação para o alemão', () {
       expect(dicionarioAlemao[ChaveTexto.navInicio], 'START');
       expect(dicionarioAlemao[ChaveTexto.navExplorar], 'ENTDECKEN');
-      expect(dicionarioAlemao[ChaveTexto.navMeusCroquis], 'MEINE TOPOS');
+      expect(dicionarioAlemao[ChaveTexto.navMeusCroquis], 'TOPOS');
       expect(dicionarioAlemao[ChaveTexto.navComunidade], 'COMMUNITY');
+      expect(dicionarioAlemao[ChaveTexto.navPerfil], 'PROFIL');
       expect(dicionarioAlemao[ChaveTexto.configTitulo], 'Einstellungen');
     });
   });

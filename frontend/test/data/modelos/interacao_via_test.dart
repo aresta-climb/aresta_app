@@ -333,6 +333,25 @@ void main() {
         () => alertaParaLimpar.copyWith(detalhe: 'z' * 101),
         throwsArgumentError,
       );
+
+      expect(ConsensoGrauVia.minimoVotosParaExibicao, 3);
+      expect(const ConsensoGrauVia.vazio().possuiConsensoMinimo, isFalse);
+      expect(
+        const ConsensoGrauVia(
+          grauSugerido: '7a',
+          totalVotos: 2,
+          distribuicaoDeltas: {0: 2},
+        ).possuiConsensoMinimo,
+        isFalse,
+      );
+      expect(
+        const ConsensoGrauVia(
+          grauSugerido: '7a',
+          totalVotos: 3,
+          distribuicaoDeltas: {0: 3},
+        ).possuiConsensoMinimo,
+        isTrue,
+      );
     });
   });
 }

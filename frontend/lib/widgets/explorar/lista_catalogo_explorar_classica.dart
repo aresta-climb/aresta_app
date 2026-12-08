@@ -1,0 +1,210 @@
+// SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+// SPDX-License-Identifier: MPL-2.0
+
+import 'package:flutter/material.dart';
+import '../../idioma/tradutor_app.dart';
+import '../../theme/cores_app.dart';
+import '../../view/view_models/card_croqui_view_model.dart';
+import '../../view/view_models/explorar_view_model.dart';
+import '../card_pico.dart';
+import 'barra_busca_filtros_explorar.dart';
+
+/// Listagem clássica em tela cheia de `CragCard`s na aba `Explorar` (Dumb UI),
+/// equipada com a nova barra de pesquisa difusa, pílulas rápidas de modalidade e
+/// modal unificado de filtros/ordenação, sem o Globo 3D nem indicadores de clima/altimetria.
+class ListaCatalogoExplorarClassica extends StatefulWidget {
+  final ExplorarViewModel viewModel;
+  final ValueChanged<CardCroquiViewModel> aoAbrirPico;
+  final ValueChanged<CardCroquiViewModel> aoBaixarPico;
+  final VoidCallback? aoSincronizar;
+  final VoidCallback? aoTrocarServing;
+
+  const ListaCatalogoExplorarClassica({
+    super.key,
+    required this.viewModel,
+    required this.aoAbrirPico,
+    required this.aoBaixarPico,
+    this.aoSincronizar,
+    this.aoTrocarServing,
+  });
+
+  @override
+  State<ListaCatalogoExplorarClassica> createState() =>
+      _ListaCatalogoExplorarClassicaState();
+}
+
+class _ListaCatalogoExplorarClassicaState
+    extends State<ListaCatalogoExplorarClassica> {
+  final ScrollController _scrollController = ScrollController();
+  final GlobalKey _chaveSetimoPico = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.viewModel.solicitacaoScrollSetimoPico
+        .addListener(_aoSolicitarScrollSetimoPico);
+    if (widget.viewModel.solicitacaoScrollSetimoPico.value > 0) {
+      _aoSolicitarScrollSetimoPico();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant ListaCatalogoExplorarClassica oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.viewModel != widget.viewModel) {
+      oldWidget.viewModel.solicitacaoScrollSetimoPico
+          .removeListener(_aoSolicitarScrollSetimoPico);
+      widget.viewModel.solicitacaoScrollSetimoPico
+          .addListener(_aoSolicitarScrollSetimoPico);
+      if (widget.viewModel.solicitacaoScrollSetimoPico.value > 0) {
+        _aoSolicitarScrollSetimoPico();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.viewModel.solicitacaoScrollSetimoPico
+        .removeListener(_aoSolicitarScrollSetimoPico);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _aoSolicitarScrollSetimoPico() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final ctx = _chaveSetimoPico.currentContext;
+      if (ctx != null) {
+        Scrollable.ensureVisible(
+          ctx,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic,
+          alignment: 0.0,
+        );
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final vm = widget.viewModel;
+    final cores = context.colors;
+
+    return ListenableBuilder(
+      listenable: vm,
+      builder: (context, _) {
+        final cards = vm.picosCards;
+        final ativas = vm.modalidadesAtivas;
+
+        return Column(
+          key: const Key('lista_catalogo_explorar_classica'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            BarraBuscaFiltrosExplorar(
+              viewModel: vm,
+              aoSincronizar: widget.aoSincronizar,
+              aoTrocarServing: widget.aoTrocarServing,
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                key: const Key('scroll_vertical_lista_classica_explorar'),
+                controller: _scrollController,
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final mod in ModalidadeExploracaoPico.values)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: _PilulaModalidadeClassica(
+                                modalidade: mod,
+                                selecionada: ativas.contains(mod),
+                                cores: cores,
+                                aoTocar: () => vm.alternarModalidade(mod),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    if (cards.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 32),
+                        child: Center(
+                          child: Text(
+                            context.tr(ChaveTexto.explorarNenhumPicoEncontrado),
+                            style: TextStyle(color: cores.ashGrey, fontSize: 15),
+                          ),
+                        ),
+                      )
+                    else
+                      for (var i = 0; i < cards.length; i++)
+                        Padding(
+                          key: i == 6
+                              ? _chaveSetimoPico
+                              : ValueKey<String>('card_classico_${cards[i].id}'),
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: CragCard(
+                            dados: cards[i],
+                            downloadingCrags: vm.picosEmDownload,
+                            onDownload: () => widget.aoBaixarPico(cards[i]),
+                            onOpen: () => widget.aoAbrirPico(cards[i]),
+                          ),
+                        ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _PilulaModalidadeClassica extends StatelessWidget {
+  final ModalidadeExploracaoPico modalidade;
+  final bool selecionada;
+  final AppColors cores;
+  final VoidCallback aoTocar;
+
+  const _PilulaModalidadeClassica({
+    required this.modalidade,
+    required this.selecionada,
+    required this.cores,
+    required this.aoTocar,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      key: Key('pilula_classica_modalidade_${modalidade.name}'),
+      onTap: aoTocar,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+        decoration: BoxDecoration(
+          color: selecionada
+              ? cores.rustIron.withValues(alpha: 0.22)
+              : const Color(0x881B212A),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selecionada ? cores.rustIron : Colors.white12,
+          ),
+        ),
+        child: Text(
+          modalidade.rotulo,
+          style: TextStyle(
+            color: selecionada ? cores.rustIron : cores.chalkWhite,
+            fontSize: 11.5,
+            fontWeight: selecionada ? FontWeight.w800 : FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
+}

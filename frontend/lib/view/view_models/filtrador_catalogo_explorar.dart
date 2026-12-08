@@ -11,7 +11,7 @@ import '../function_library/funcoes_home.dart';
 import 'explorar_view_model.dart';
 
 /// Utilitário puro e sem estado para filtragem difusa, critérios de modalidade/grau
-/// e ordenação do catálogo de picos em [BrowseViewModel].
+/// e ordenação do catálogo de picos em [ExplorarViewModel].
 abstract final class FiltradorCatalogoExplorar {
   /// Avalia se o pico [metadados] possui ao menos uma das [modalidadesAtivas] selecionadas.
   static bool atendeModalidades(

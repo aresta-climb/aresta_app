@@ -213,6 +213,7 @@ class _ModalRegistroCadenaState extends State<ModalRegistroCadena> {
                           SecaoContribuicaoPublicaAscensao(
                             opcoesDelta: _viewModel.opcoesDeltaGrau,
                             aoSelecionarDelta: _viewModel.definirDeltaGrau,
+                            permiteVotarGrau: _viewModel.permiteVotarGrau,
                             estaAutenticado:
                                 _viewModel.estaAutenticadoParaComunidade,
                             controladorComentario: _comentarioPublicoController,

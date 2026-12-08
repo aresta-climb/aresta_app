@@ -525,7 +525,7 @@ void main() {
     repoFake.semearDados(uidVia, const DadosComunidadeVia.vazio());
   });
 
-  test('suporta voto direto nas pílulas de grau e janela de desfazer na resolução de alerta', () async {
+  test('exige quórum mínimo de 3 votos para consenso comunitário e suporta janela de desfazer em alerta', () async {
     const uidVia = 'viaInterativa01';
 
     final vm = ViaViewModel(
@@ -540,28 +540,36 @@ void main() {
       duracaoJanelaDesfazer: const Duration(milliseconds: 60),
     );
 
-    // 1. Sem autenticação, votar retorna requerAutenticacao
-    repoFake.autenticadoSimulado = false;
-    expect(
-      await vm.votarGrauComunidade(1),
-      ResultadoVotoGrauVia.requerAutenticacao,
+    // 1. Com menos de 3 votos, apresentacaoConsenso oculta o grau sugerido
+    repoFake.semearDados(
+      uidVia,
+      const DadosComunidadeVia(
+        consensoGrau: ConsensoGrauVia(
+          grauSugerido: '7b',
+          totalVotos: 2,
+          distribuicaoDeltas: {1: 2},
+        ),
+      ),
     );
+    expect(vm.apresentacaoConsenso?.possuiVotos, isFalse);
+    expect(vm.apresentacaoConsenso?.grauSugerido, isNull);
+    expect(vm.apresentacaoConsenso?.rotuloEstadoSemConsenso, 'Em formação');
 
-    // 2. Autenticado, registra voto +1 (7b) e destaca pílula selecionada
-    repoFake.autenticadoSimulado = true;
-    expect(await vm.votarGrauComunidade(1), ResultadoVotoGrauVia.registrado);
-    expect(vm.apresentacaoConsenso?.deltaVotoUsuario, 1);
-    expect(
-      vm.apresentacaoConsenso?.pilulasVoto.firstWhere((p) => p.delta == 1).selecionada,
-      isTrue,
+    // 2. Ao atingir 3 votos, revela o grau comunitário consolidado
+    repoFake.semearDados(
+      uidVia,
+      const DadosComunidadeVia(
+        consensoGrau: ConsensoGrauVia(
+          grauSugerido: '7b',
+          totalVotos: 3,
+          distribuicaoDeltas: {1: 3},
+        ),
+      ),
     );
+    expect(vm.apresentacaoConsenso?.possuiVotos, isTrue);
+    expect(vm.apresentacaoConsenso?.grauSugerido, '7b');
 
-    // 3. Falha determinística ao votar retorna ResultadoVotoGrauVia.falha
-    repoFake.erroSimulado = StateError('Erro de voto');
-    expect(await vm.votarGrauComunidade(0), ResultadoVotoGrauVia.falha);
-    repoFake.erroSimulado = null;
-
-    // 4. Resolver alerta com janela de Desfazer: ocultar imediatamente e restaurar ao desfazer
+    // 3. Resolver alerta com janela de Desfazer: ocultar imediatamente e restaurar ao desfazer
     await vm.reportarAlerta(CategoriaAlertaSeguranca.fauna);
     final alertaId = vm.alertasAtivos.single.uid;
 

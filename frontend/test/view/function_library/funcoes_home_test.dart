@@ -108,8 +108,8 @@ void main() {
       await tester.pumpWidget(buildTestableWidget());
       await tester.pump();
 
-      // No modo de desenvolvimento, perfilHabilitado é true por padrão (exibe botão de Perfil e oculta Settings direto)
-      expect(find.byKey(const Key('btn_home_perfil')), findsOneWidget);
+      // O acesso ao Perfil vive exclusivamente na 5ª aba da barra inferior (sem duplicidade no topo da Home)
+      expect(find.byKey(const Key('btn_home_perfil')), findsNothing);
       expect(find.byIcon(Icons.settings), findsNothing);
       expect(find.byIcon(Icons.sync), findsOneWidget);
       expect(find.byIcon(Icons.search), findsNWidgets(2));
@@ -178,14 +178,8 @@ void main() {
       await tester.pumpWidget(buildTestableWidget());
       await tester.pump();
 
-      // Os botões e marca da appbar NÃO devem ser descendentes de SingleChildScrollView
-      expect(
-        find.descendant(
-          of: find.byType(SingleChildScrollView),
-          matching: find.byKey(const Key('btn_home_perfil')),
-        ),
-        findsNothing,
-      );
+      // A AppBar permanece fixa fora de SingleChildScrollView sem botão redundante de perfil
+      expect(find.byKey(const Key('btn_home_perfil')), findsNothing);
       expect(
         find.descendant(
           of: find.byType(SingleChildScrollView),
@@ -206,7 +200,7 @@ void main() {
       await tester.pump();
 
       // A AppBar continua visível na tela
-      expect(find.byKey(const Key('btn_home_perfil')), findsOneWidget);
+      expect(find.byKey(const Key('btn_home_perfil')), findsNothing);
       expect(find.byIcon(Icons.settings), findsNothing);
       expect(find.byIcon(Icons.sync), findsOneWidget);
       expect(find.text('ARESTA CLIMB'), findsOneWidget);

@@ -17,6 +17,10 @@ import 'package:frontend/pages/explorar.dart';
 import 'package:frontend/pages/comunidade.dart';
 import 'package:frontend/pages/home.dart';
 import 'package:frontend/pages/meus_croquis.dart';
+import 'package:frontend/pages/perfil.dart';
+import 'package:frontend/data/modelos/perfil_escalador.dart';
+import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
+import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/idioma/tradutor_app.dart';
@@ -88,7 +92,7 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
   late final DeepLinkNavigatorService deepLinkNavigator;
   late final GerenciadorDeepLinks gerenciadorDeepLinks;
   late final HomeViewModel _homeViewModel;
-  late final BrowseViewModel _browseViewModel;
+  late final ExplorarViewModel _explorarViewModel;
   late final MeusCroquisViewModel _meusCroquisViewModel;
   FeedbackController? _feedbackController;
   bool _ultimoFeedbackAberto = false;
@@ -102,18 +106,18 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
   @override
   void initState() {
     super.initState();
-    _browseViewModel = BrowseViewModel(
-      datasetRepo: widget.datasetRepo,
-      syncService: widget.syncService,
+    _explorarViewModel = ExplorarViewModel(
+      repositorioDataset: widget.datasetRepo,
+      servicoSincronizacao: widget.syncService,
     );
     _homeViewModel = HomeViewModel(
       datasetRepo: widget.datasetRepo,
       syncService: widget.syncService,
       aoAtualizarLocalizacao: (lat, lon) {
-        _browseViewModel.atualizarLocalizacaoUsuario(lat, lon);
+        _explorarViewModel.atualizarLocalizacaoUsuario(lat, lon);
       },
       aoVerMaisProximos: () {
-        _browseViewModel.focarSetimoPicoProximo();
+        _explorarViewModel.focarSetimoPicoProximo();
       },
     );
     _meusCroquisViewModel = MeusCroquisViewModel(
@@ -219,7 +223,7 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
   @override
   void dispose() {
     _homeViewModel.dispose();
-    _browseViewModel.dispose();
+    _explorarViewModel.dispose();
     _meusCroquisViewModel.dispose();
     gerenciadorDeepLinks.dispose();
     _feedbackController?.removeListener(_onFeedbackChanged);
@@ -347,8 +351,26 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
       if (treeController.currentNode is! ComunidadeNode) {
         treeController.navigateTo(ComunidadeNode(const HomeNode()));
       }
+    } else if (index == 4) {
+      if (ServicoAutenticacaoLocal.instancia.estaAutenticado) {
+        if (treeController.currentNode is! PerfilNode) {
+          treeController.navigateTo(const PerfilNode(HomeNode()));
+        }
+      } else {
+        AppNav.abrirPerfilOuLogin(context);
+      }
     }
   }
+
+  static bool _ehAbaPrimariaSemPerfil(NavNode? n) =>
+      n is HomeNode ||
+      n is MeusCroquisNode ||
+      n is BrowseNode ||
+      n is ComunidadeNode;
+
+  static bool _ehAbaBase(NavNode n) =>
+      _ehAbaPrimariaSemPerfil(n) ||
+      (n is PerfilNode && _ehAbaPrimariaSemPerfil(n.parent));
 
   /// Constrói o alicerce principal do aplicativo (Tabs).
   /// Esta tela fica perpetuamente na base do Navigator para preservar o estado de rolagem
@@ -358,38 +380,54 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
     if (node is BrowseNode) tabIndex = 1;
     if (node is MeusCroquisNode) tabIndex = 2;
     if (node is ComunidadeNode) tabIndex = 3;
+    if (node is PerfilNode) tabIndex = 4;
     _abasVisitadas.add(tabIndex);
 
-    return Scaffold(
-      body: IndexedStack(
-        index: tabIndex,
-        children: [
-          _abasVisitadas.contains(0)
-              ? _HomePageWrapper(
-                  viewModel: _homeViewModel,
-                  onSwitchTab: _onItemTapped,
-                )
-              : const SizedBox.shrink(),
-          _abasVisitadas.contains(1)
-              ? BrowsePage(
-                  viewModel: _browseViewModel,
-                )
-              : const SizedBox.shrink(),
-          _abasVisitadas.contains(2)
-              ? MeusCroquisPage(
-                  viewModel: _meusCroquisViewModel,
-                )
-              : const SizedBox.shrink(),
-          _abasVisitadas.contains(3)
-              ? const ComunidadePage()
-              : const SizedBox.shrink(),
-        ],
-      ),
-      bottomNavigationBar: buildPrimaryBottomNav(
-        context,
-        tabIndex,
-        _onItemTapped,
-      ),
+    return ValueListenableBuilder<PerfilEscalador>(
+      valueListenable: RepositorioCadernetaLocal.instancia.perfilNotifier,
+      builder: (context, perfil, _) {
+        final estaAutenticado = perfil.estaAutenticado;
+        if (tabIndex != 4 && !estaAutenticado) {
+          _abasVisitadas.remove(4);
+        }
+        return Scaffold(
+          body: IndexedStack(
+            index: tabIndex,
+            children: [
+              _abasVisitadas.contains(0)
+                  ? _HomePageWrapper(
+                      viewModel: _homeViewModel,
+                      onSwitchTab: _onItemTapped,
+                    )
+                  : const SizedBox.shrink(),
+              _abasVisitadas.contains(1)
+                  ? ExplorarPage(
+                      viewModel: _explorarViewModel,
+                    )
+                  : const SizedBox.shrink(),
+              _abasVisitadas.contains(2)
+                  ? MeusCroquisPage(
+                      viewModel: _meusCroquisViewModel,
+                    )
+                  : const SizedBox.shrink(),
+              _abasVisitadas.contains(3)
+                  ? const ComunidadePage()
+                  : const SizedBox.shrink(),
+              (_abasVisitadas.contains(4) && (tabIndex == 4 || estaAutenticado))
+                  ? const PerfilPage()
+                  : const SizedBox.shrink(),
+            ],
+          ),
+          bottomNavigationBar: buildPrimaryBottomNav(
+            context,
+            tabIndex,
+            _onItemTapped,
+            estaAutenticado: estaAutenticado,
+            avatarPerfilUrl: perfil.fotoUrl,
+            aoPressionarLongoPerfil: () => AppNav.toSettings(context),
+          ),
+        );
+      },
     );
   }
 
@@ -402,28 +440,15 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
       // 1. Extraímos o caminho completo da raiz até o nó atual
       final fullPath = treeController.currentNode.path;
 
-      // 2. A página base é estritamente a nossa aba (Home, Settings, Browse).
+      // 2. A página base é estritamente a nossa aba (Home, Browse, Croquis, Comunidade, Perfil).
       // Como ela contém um IndexedStack, evitamos desmontá-la para preservar scrolls infinitos e abas de usuário.
-      final baseNode = fullPath.lastWhere(
-        (n) =>
-            n is HomeNode ||
-            n is MeusCroquisNode ||
-            n is BrowseNode ||
-            n is ComunidadeNode,
-      );
+      final baseNode = fullPath.lastWhere(_ehAbaBase);
 
       // 3. Todo o resto dos nós (croquis, setores, mapas, modais) que vêm após a aba principal são separados...
       // Nós que representam overlays locais (como ControlesNode, gerenciado pelo modal bottom sheet de PainelFiltrosIndice)
       // não devem gerar uma rota de página isolada no Navigator declarativo.
       final pushedNodes = fullPath
-          .where(
-            (n) =>
-                !(n is HomeNode ||
-                    n is MeusCroquisNode ||
-                    n is BrowseNode ||
-                    n is ComunidadeNode ||
-                    n is ControlesNode),
-          )
+          .where((n) => !_ehAbaBase(n) && n is! ControlesNode)
           .toList();
 
       // 4. ... e empilhados por cima da aba base de forma declarativa,

@@ -5,9 +5,12 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import test from "node:test";
 import { coletarIncendiosFlorestaisContornos } from "./incendios_satelite.ts";
-import { coletarMalhaViariaHierarquicaOsm } from "./malha_viaria_osm.ts";
+import {
+  calcularHashCatalogoViario,
+  coletarMalhaViariaHierarquicaOsm,
+} from "./malha_viaria_osm.ts";
 import { RegistroSaudeFontes } from "./saude_fontes.ts";
-import { coletarTempestadesAoVivoContornosOpenMeteo } from "./tempestades_open_meteo.ts";
+import { coletarContornosChuvaAoVivo } from "./fusao_contornos_chuva.ts";
 import type { PicoCoordenada } from "./tipos_clima.ts";
 
 const PICOS_MG: PicoCoordenada[] = [
@@ -32,24 +35,51 @@ test(
       );
     });
 
-    const espelhoValido = http.createServer((_req, res) => {
+    let queryRecebida = "";
+    const espelhoValido = http.createServer((req, res) => {
       requisicoesEspelhoValido++;
-      res.writeHead(200, { "content-type": "application/json" });
-      res.end(
-        JSON.stringify({
-          elements: [
-            {
-              type: "way",
-              tags: { highway: "trunk", ref: "BR-040" },
-              geometry: [
-                { lon: -43.95, lat: -19.92 },
-                { lon: -43.80, lat: -20.15 },
-                { lon: -43.65, lat: -20.38 },
-              ],
-            },
-          ],
-        }),
-      );
+      const chunks: Buffer[] = [];
+      req.on("data", (c) => chunks.push(c));
+      req.on("end", () => {
+        queryRecebida = new URLSearchParams(
+          Buffer.concat(chunks).toString("utf-8"),
+        ).get("data") ?? "";
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(
+          JSON.stringify({
+            elements: [
+              {
+                type: "relation",
+                id: 9001,
+                tags: { type: "route", route: "road", ref: "BR-040" },
+                members: [
+                  { type: "way", ref: 101, role: "" },
+                  { type: "way", ref: 102, role: "" },
+                ],
+              },
+              {
+                type: "way",
+                id: 101,
+                tags: { highway: "trunk", ref: "BR-040" },
+                geometry: [
+                  { lon: -43.95, lat: -19.92 },
+                  { lon: -43.80, lat: -20.15 },
+                ],
+              },
+              {
+                type: "way",
+                id: 102,
+                // Sem tags.ref próprio: herda BR-040 da relation pai mesmo em highway=primary!
+                tags: { highway: "primary" },
+                geometry: [
+                  { lon: -43.80, lat: -20.15 },
+                  { lon: -43.65, lat: -20.38 },
+                ],
+              },
+            ],
+          }),
+        );
+      });
     });
 
     // Porta fechada simula ECONNREFUSED (os error 111 do overpass-api.de em nuvem)
@@ -74,8 +104,23 @@ test(
 
       assert.equal(requisicoesEspelhoTimeout, 1);
       assert.equal(requisicoesEspelhoValido, 1);
+      assert.ok(
+        calcularHashCatalogoViario(PICOS_MG).startsWith("osm-br-v6-"),
+        "Hash deve avançar para v6 para substituir cache truncado v5 nos clientes",
+      );
+      assert.ok(
+        queryRecebida.includes('relation["route"="road"]["ref"~"BR-"]'),
+        "Deve consultar relações de rota BR-xxx em O(1) para cobrir motorway, trunk e primary sem varredura lenta",
+      );
+      // Dois fragmentos colineares contíguos da BR-040 devem ser costurados em 1 polilinha contínua
       assert.equal(rodovias.length, 1);
       assert.equal(rodovias[0].codigo, "BR-040");
+      assert.ok(rodovias[0].poligono.length >= 2);
+      assert.deepEqual(rodovias[0].poligono[0], [-43.95, -19.92]);
+      assert.deepEqual(
+        rodovias[0].poligono[rodovias[0].poligono.length - 1],
+        [-43.65, -20.38],
+      );
       assert.equal(saude.paraJson()["overpass_osm"]?.status, "ok");
     } finally {
       espelhoTimeout.close();
@@ -201,7 +246,7 @@ test(
     const base = `http://127.0.0.1:${(servidor.address() as { port: number }).port}`;
 
     try {
-      const bolhas = await coletarTempestadesAoVivoContornosOpenMeteo(PICOS_MG, {
+      const bolhas = await coletarContornosChuvaAoVivo(PICOS_MG, {
         urlRainViewerMapas: `${base}/public/weather-maps.json`,
         urlOpenMeteoForecast: `${base}/v1/forecast`,
       });

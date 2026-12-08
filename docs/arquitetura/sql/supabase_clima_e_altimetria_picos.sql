@@ -362,13 +362,25 @@ GRANT EXECUTE ON FUNCTION public.rotacionar_snapshot_altimetria_picos(TIMESTAMPT
 GRANT EXECUTE ON FUNCTION public.rotacionar_snapshot_malha_viaria_picos(TIMESTAMPTZ, TEXT, JSONB) TO service_role;
 
 -- ============================================================================
--- 4. REFERÊNCIA DE AGENDAMENTO PG_CRON (A CADA 30 MINUTOS) PARA A EDGE FUNCTION
--- Requer extensões pg_cron e pg_net habilitadas no projeto Supabase e segredo
--- 'service_role_key' configurado no Vault caso acionado diretamente via SQL.
+-- 4. REFERÊNCIA DE AGENDAMENTO PG_CRON (A CADA 10 MINUTOS) PARA A EDGE FUNCTION
+-- Alinhado à cadência nativa de 10 minutos do radar Doppler (RainViewer) e dos
+-- pluviômetros telemétricos (CEMADEN).
 -- ============================================================================
+-- DO $cron$
+-- BEGIN
+--     PERFORM cron.unschedule(jobid)
+--     FROM cron.job
+--     WHERE jobname IN (
+--         'sincronizar-clima-altimetria-picos-30m',
+--         'sincronizar-clima-altimetria-picos-10m'
+--     );
+-- END $cron$;
+--
+-- -- Disparo a cada 10 minutos no minuto +3 (03, 13, 23, 33, 43, 53), logo após a publicação
+-- -- das leituras de 10 min do CEMADEN/RainViewer e fora do pico global de minuto cheio (:00/:10):
 -- SELECT cron.schedule(
---     'sincronizar-clima-altimetria-picos-30m',
---     '*/30 * * * *',
+--     'sincronizar-clima-altimetria-picos-10m',
+--     '3-59/10 * * * *',
 --     $$
 --     SELECT net.http_post(
 --         url := 'https://yzkhiaoqtxvvcyyuwmqg.supabase.co/functions/v1/sincronizar-clima-picos',
@@ -376,7 +388,8 @@ GRANT EXECUTE ON FUNCTION public.rotacionar_snapshot_malha_viaria_picos(TIMESTAM
 --             'Content-Type', 'application/json',
 --             'Authorization', 'Bearer ' || current_setting('app.settings.service_role_key', true)
 --         ),
---         body := '{}'::jsonb
+--         body := '{}'::jsonb,
+--         timeout_milliseconds := 120000
 --     );
 --     $$
 -- );

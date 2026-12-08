@@ -201,42 +201,21 @@ class FaixaDistribuicaoGrauApresentacao {
   });
 }
 
-/// Modelo imutável de uma pílula interativa (`-2` a `+2`) para votação direta no grau comunitário.
-@immutable
-class OpcaoPilulaVotoGrauVia {
-  /// Deslocamento relativo ao grau oficial (`-2` a `+2`).
-  final int delta;
-
-  /// Grau principal exibido no topo da pílula (ex.: `'7b'`, ou `'+1'` sem grau oficial).
-  final String grauExibicao;
-
-  /// Subtítulo curto do deslocamento (`'-2'`, `'-1'`, `'Justo'`, `'+1'`, `'+2'`).
-  final String subtituloDelta;
-
-  /// Indica se esta pílula corresponde ao voto ativo do escalador.
-  final bool selecionada;
-
-  /// Cria uma instância constante de [OpcaoPilulaVotoGrauVia].
-  const OpcaoPilulaVotoGrauVia({
-    required this.delta,
-    required this.grauExibicao,
-    required this.subtituloDelta,
-    required this.selecionada,
-  });
-}
-
-/// Estado visual pré-calculado do bloco, gráfico e pílulas de Consenso da Comunidade na `ViaPage`.
+/// Estado visual estático pré-calculado do bloco e gráfico de Consenso da Comunidade na `ViaPage`.
 @immutable
 class ApresentacaoConsensoGrauVia {
   static const List<int> _deltasOrdenados = [-2, -1, 0, 1, 2];
 
-  /// Indica se já há votos contabilizados na escalada.
+  /// Indica se a escalada já atingiu o quórum mínimo (`>= 3` votos) para revelar o grau comunitário.
   final bool possuiVotos;
 
   /// Grau sugerido consolidado (quando [possuiVotos] for `true`).
   final String? grauSugerido;
 
-  /// Subtítulo contextual de tendência ou convite inicial para votação.
+  /// Título exibido na coluna de consenso quando [possuiVotos] for `false` (`'Sem votos'` ou `'Em formação'`).
+  final String rotuloEstadoSemConsenso;
+
+  /// Subtítulo contextual de tendência, progresso rumo ao mínimo de 3 votos ou convite inicial.
   final String subtituloTendencia;
 
   /// Título pré-formatado do gráfico de barras (`'DISTRIBUIÇÃO DE VOTOS (10)'`).
@@ -251,33 +230,27 @@ class ApresentacaoConsensoGrauVia {
   /// Total de votos mais duros (`delta > 0`) para o anel vetorial.
   final int votosDuros;
 
-  /// Delta atualmente votado pelo escalador (`-2` a `+2`), ou `null` quando ainda não votou.
-  final int? deltaVotoUsuario;
-
-  /// Faixas ordenadas (`-2` a `+2`) prontas para renderização do gráfico.
+  /// Faixas ordenadas (`-2` a `+2`) prontas para renderização do gráfico estático.
   final List<FaixaDistribuicaoGrauApresentacao> faixasDistribuicao;
-
-  /// Cinco pílulas explícitas (`-2` a `+2`) para votação direta em 1 toque no cartão.
-  final List<OpcaoPilulaVotoGrauVia> pilulasVoto;
 
   /// Cria uma instância constante de [ApresentacaoConsensoGrauVia].
   const ApresentacaoConsensoGrauVia({
     required this.possuiVotos,
     required this.grauSugerido,
+    this.rotuloEstadoSemConsenso = '',
     required this.subtituloTendencia,
     required this.tituloDistribuicao,
     required this.votosSuaves,
     required this.votosJustos,
     required this.votosDuros,
     required this.faixasDistribuicao,
-    this.deltaVotoUsuario,
-    this.pilulasVoto = const [],
   });
 
   /// Cria o estado inicial sem votos localizado para vias ainda não avaliadas.
   factory ApresentacaoConsensoGrauVia.semVotos() => ApresentacaoConsensoGrauVia(
     possuiVotos: false,
     grauSugerido: null,
+    rotuloEstadoSemConsenso: tr(ChaveTexto.viaSemVotos),
     subtituloTendencia: tr(ChaveTexto.viaRegistreParaAvaliar),
     tituloDistribuicao: '',
     votosSuaves: 0,
@@ -286,36 +259,31 @@ class ApresentacaoConsensoGrauVia {
     faixasDistribuicao: const [],
   );
 
-  /// Constrói a apresentação completa (gráfico + 5 pílulas de voto) a partir de [ConsensoGrauVia].
+  /// Constrói a apresentação estática a partir de [ConsensoGrauVia], exigindo ao menos
+  /// [ConsensoGrauVia.minimoVotosParaExibicao] votos antes de exibir o grau sugerido.
   factory ApresentacaoConsensoGrauVia.deConsenso(
     ConsensoGrauVia consenso, {
     required int? codigoGrauOficial,
     required bool ehBoulder,
-    int? deltaVotoUsuario,
   }) {
-    final pilulas = List<OpcaoPilulaVotoGrauVia>.unmodifiable(
-      _deltasOrdenados.map(
-        (delta) => _construirPilula(
-          delta,
-          codigoGrauOficial: codigoGrauOficial,
-          ehBoulder: ehBoulder,
-          deltaVotoUsuario: deltaVotoUsuario,
-        ),
-      ),
-    );
-
     if (!consenso.possuiVotos) {
+      return ApresentacaoConsensoGrauVia.semVotos();
+    }
+
+    if (!consenso.possuiConsensoMinimo) {
       return ApresentacaoConsensoGrauVia(
         possuiVotos: false,
         grauSugerido: null,
-        subtituloTendencia: tr(ChaveTexto.viaRegistreParaAvaliar),
+        rotuloEstadoSemConsenso: tr(ChaveTexto.viaConsensoEmFormacao),
+        subtituloTendencia: tr(ChaveTexto.viaMinimoVotosConsenso, {
+          'atual': '${consenso.totalVotos}',
+          'minimo': '${ConsensoGrauVia.minimoVotosParaExibicao}',
+        }),
         tituloDistribuicao: '',
         votosSuaves: 0,
         votosJustos: 0,
         votosDuros: 0,
-        deltaVotoUsuario: deltaVotoUsuario,
         faixasDistribuicao: const [],
-        pilulasVoto: pilulas,
       );
     }
 
@@ -370,32 +338,7 @@ class ApresentacaoConsensoGrauVia {
       votosSuaves: votosSuaves,
       votosJustos: votosJustos,
       votosDuros: votosDuros,
-      deltaVotoUsuario: deltaVotoUsuario,
       faixasDistribuicao: List.unmodifiable(faixas),
-      pilulasVoto: pilulas,
-    );
-  }
-
-  static OpcaoPilulaVotoGrauVia _construirPilula(
-    int delta, {
-    required int? codigoGrauOficial,
-    required bool ehBoulder,
-    required int? deltaVotoUsuario,
-  }) {
-    final textoDelta = delta == 0
-        ? tr(ChaveTexto.viaGrauJustoCurto)
-        : (delta > 0 ? '+$delta' : '$delta');
-    final codigo = deslocarCodigoGrau(
-      codigoGrauOficial,
-      delta,
-      ehBoulder: ehBoulder,
-    );
-    final grau = formatarGrauPorCodigo(codigo, ehBoulder: ehBoulder);
-    return OpcaoPilulaVotoGrauVia(
-      delta: delta,
-      grauExibicao: grau ?? (delta == 0 ? '0' : textoDelta),
-      subtituloDelta: textoDelta,
-      selecionada: deltaVotoUsuario == delta,
     );
   }
 

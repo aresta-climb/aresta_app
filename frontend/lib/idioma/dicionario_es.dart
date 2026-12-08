@@ -14,8 +14,9 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
   // Navegação e ações globais
   ChaveTexto.navInicio: 'INICIO',
   ChaveTexto.navExplorar: 'EXPLORAR',
-  ChaveTexto.navMeusCroquis: 'MIS CROQUIS',
+  ChaveTexto.navMeusCroquis: 'CROQUIS',
   ChaveTexto.navComunidade: 'COMUNIDAD',
+  ChaveTexto.navPerfil: 'PERFIL',
   ChaveTexto.navInicioCurto: 'Inicio',
   ChaveTexto.navGps: 'GPS',
   ChaveTexto.comumVoltar: 'Volver',
@@ -141,7 +142,6 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
       'Esta nueva versión incluye mejoras estructurales en el catálogo y necesita sincronizar por internet una sola vez.',
 
   // Página Inicial (Home) e Busca Global
-  ChaveTexto.homeMeuPerfilTooltip: 'Mi Perfil',
   ChaveTexto.homeConfiguracoesTooltip: 'Ajustes',
   ChaveTexto.homeSincronizarTooltip: 'Sincronizar catálogo y croquis',
   ChaveTexto.homeBoasVindas: '¡BIENVENIDO!',
@@ -278,7 +278,7 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
   ChaveTexto.explorarBotaoClimaMapa: 'Lluvia y Fuego',
   ChaveTexto.explorarAvisoClimaTitulo: 'Aviso de uso',
   ChaveTexto.explorarAvisoClimaCorpo:
-      'Aresta combina 3 fuentes meteorológicas y de radar (Open-Meteo, RainViewer e INPE BDQueimadas) y 3 recursos públicos de misiones de la NASA (FIRMS VIIRS/MODIS, SRTM 30m y Blue Marble). Todavía estamos validando la precisión de esta información con estaciones y pluviómetros reales. Usa esta herramienta como referencia y no como verdad absoluta.',
+      'Aresta combina 4 fuentes meteorológicas, pluviométricas y de radar (RainViewer, CEMADEN, Open-Meteo e INPE BDQueimadas) y 3 recursos públicos de misiones de la NASA (FIRMS VIIRS/MODIS, SRTM 30m y Blue Marble), actualizados cada 10 minutos. Todavía estamos validando la precisión de esta información con estaciones independientes. Usa esta herramienta como referencia y no como verdad absoluta.',
   ChaveTexto.explorarAvisoClimaConfirmar: 'OK, mostrar en el mapa',
   ChaveTexto.explorarBotaoVerEstatisticasClima:
       'Ver fuentes',
@@ -289,13 +289,15 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
   ChaveTexto.estatClimaSecaoFontesTitulo:
       'FUENTES ESPECÍFICAS UTILIZADAS',
   ChaveTexto.estatClimaGrupoFontesMeteo:
-      '3 FUENTES METEOROLÓGICAS, RADAR Y MONITOREO',
+      '4 FUENTES METEOROLÓGICAS, PLUVIÓMETROS, RADAR Y MONITOREO',
   ChaveTexto.estatClimaGrupoFontesNasa:
       '3 RECURSOS PÚBLICOS DE MISIONES DE LA NASA',
   ChaveTexto.estatClimaFonteOpenMeteoDesc:
       'Modelos numéricos NOAA GFS, DWD ICON y ECMWF IFS para lluvia horaria observada de 5 días, frentes activos y viento a 10 m.',
   ChaveTexto.estatClimaFonteRainViewerDesc:
       'Mosaico prioritario de radares Doppler terrestres (z=7, ~1,1 km/px) y máscara de alcance para ubicar células convectivas reales.',
+  ChaveTexto.estatClimaFonteCemadenDesc:
+      'Red nacional de pluviómetros automáticos en tierra con lecturas físicas cada 10 minutos, cubriendo lluvia baja bajo el haz del radar.',
   ChaveTexto.estatClimaFonteInpeDesc:
       'Programa BDQueimadas del INPE para monitoreo diario de focos de calor en biomas brasileños.',
   ChaveTexto.estatClimaFonteFirmsDesc:
@@ -491,9 +493,6 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
   ChaveTexto.viaEntreParaReportarToast:
       'Inicia sesión en Perfil para reportar alertas de seguridad.',
   ChaveTexto.viaAlertaRegistradoToast: '¡Alerta de seguridad registrada!',
-  ChaveTexto.viaEntreParaVotarToast:
-      'Inicia sesión en Perfil para votar el grado de la vía.',
-  ChaveTexto.viaVotoAtualizadoToast: '¡Voto de grado actualizado!',
   ChaveTexto.viaComentarioAtualizadoToast: '¡Comentario actualizado!',
   ChaveTexto.viaComentarioExcluidoToast: 'Comentario eliminado.',
   ChaveTexto.viaAncoragemPrefixo: 'Descuelgue: {tipo}',
@@ -793,6 +792,11 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
   ChaveTexto.configPerfilCadernetaSub:
       'Muestra u oculta tu perfil y registro de encadenes sin borrar tus datos locales.',
   ChaveTexto.configExibirPerfilSwitch: 'Mostrar Perfil y Libreta en pantallas',
+  ChaveTexto.configExploracaoClimaBetaTitulo: 'MAPA 3D Y CLIMA (EXPERIMENTAL)',
+  ChaveTexto.configExploracaoClimaBetaSub:
+      'Activa el mapa 3D/2D experimental con radar de lluvia y fuego en Explorar y el indicador de humedad en la página del sector.',
+  ChaveTexto.configExploracaoClimaBetaSwitch:
+      'Activar nuevo Explorar e indicador de humedad',
   ChaveTexto.configConectarEditorTitulo: 'Conectar Editor',
   ChaveTexto.configConectarEditorInstrucao:
       'Ingresa el código de 8 caracteres del Editor o escanea el código QR.',
@@ -894,4 +898,10 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
   ChaveTexto.explorarClimaDadosAntigosHaMin: 'Datos desfasados ({min} min)',
   ChaveTexto.explorarClimaRadarIndisponivelDesde:
       'Radar no disponible desde {hora}',
+  ChaveTexto.cadVerNaCaderneta: 'Ver en libreta',
+  ChaveTexto.viaConsensoEmFormacao: 'En formación',
+  ChaveTexto.viaMinimoVotosConsenso:
+      'Mínimo de {minimo} votos ({atual}/{minimo})',
+  ChaveTexto.cadVotoGrauSomenteCadena:
+      'Registra un encadene (A Vista, Flash o Ensayado) para votar la dificultad de la vía.',
 };

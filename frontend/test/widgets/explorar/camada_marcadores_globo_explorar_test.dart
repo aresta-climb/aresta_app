@@ -63,6 +63,7 @@ void main() {
         ehPrincipal: true,
         codigo: 'BR-381',
         verticesLonLat: [
+          Offset(-43.94, -19.92),
           Offset(-44.08, -19.72),
           Offset(-44.20, -20.05),
         ],

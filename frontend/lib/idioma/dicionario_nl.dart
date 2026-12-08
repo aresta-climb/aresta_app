@@ -15,8 +15,9 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
   // Navegação e ações globais
   ChaveTexto.navInicio: 'HOME',
   ChaveTexto.navExplorar: 'ONTDEKKEN',
-  ChaveTexto.navMeusCroquis: "MIJN TOPO'S",
+  ChaveTexto.navMeusCroquis: "TOPO'S",
   ChaveTexto.navComunidade: 'COMMUNITY',
+  ChaveTexto.navPerfil: 'PROFIEL',
   ChaveTexto.navInicioCurto: 'Home',
   ChaveTexto.navGps: 'GPS',
   ChaveTexto.comumVoltar: 'Terug',
@@ -143,7 +144,6 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
       'Deze nieuwe versie bevat structurele verbeteringen aan de topocatalogus en moet eenmalig online synchroniseren.',
 
   // Página Inicial (Home) e Busca Global
-  ChaveTexto.homeMeuPerfilTooltip: 'Mijn Profiel',
   ChaveTexto.homeConfiguracoesTooltip: 'Instellingen',
   ChaveTexto.homeSincronizarTooltip: "Catalogus en topo's synchroniseren",
   ChaveTexto.homeBoasVindas: 'WELKOM!',
@@ -281,7 +281,7 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
   ChaveTexto.explorarBotaoClimaMapa: 'Regen & Vuur',
   ChaveTexto.explorarAvisoClimaTitulo: 'Gebruikswaarschuwing',
   ChaveTexto.explorarAvisoClimaCorpo:
-      'Aresta combineert 3 weer- en radarbronnen (Open-Meteo, RainViewer, INPE BDQueimadas) en 3 openbare bronnen van NASA-missies (FIRMS VIIRS/MODIS, SRTM 30m, Blue Marble). We valideren de nauwkeurigheid van deze informatie nog met echte weerstations en regenmeters. Gebruik dit hulpmiddel als referentie in plaats van absolute waarheid.',
+      'Aresta combineert 4 weer-, regenmeter- en radarbronnen (RainViewer, CEMADEN, Open-Meteo, INPE BDQueimadas) en 3 openbare bronnen van NASA-missies (FIRMS VIIRS/MODIS, SRTM 30m, Blue Marble), elke 10 minuten bijgewerkt. We valideren de nauwkeurigheid van deze informatie nog met onafhankelijke stations. Gebruik dit hulpmiddel als referentie in plaats van absolute waarheid.',
   ChaveTexto.explorarAvisoClimaConfirmar: 'OK, toon op kaart',
   ChaveTexto.explorarBotaoVerEstatisticasClima:
       'Bronnen bekijken',
@@ -292,13 +292,15 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
   ChaveTexto.estatClimaSecaoFontesTitulo:
       'SPECIFIEKE DATABRONNEN',
   ChaveTexto.estatClimaGrupoFontesMeteo:
-      '3 WEER-, RADAR- & MONITORINGBRONNEN',
+      '4 WEER-, REGENMETER-, RADAR- & MONITORINGBRONNEN',
   ChaveTexto.estatClimaGrupoFontesNasa:
       '3 OPENBARE BRONNEN VAN NASA-MISSIES',
   ChaveTexto.estatClimaFonteOpenMeteoDesc:
       'Numerieke modellen NOAA GFS, DWD ICON en ECMWF IFS voor 5-daagse neerslag, buienfronten en 10 m wind.',
   ChaveTexto.estatClimaFonteRainViewerDesc:
       'Radar-first grond-Dopplermozaïek (z=7, ~1,1 km/px) en dekkingsmasker voor echte convectieve buien.',
+  ChaveTexto.estatClimaFonteCemadenDesc:
+      'Braziliaans netwerk van automatische grondregenmeters met fysieke 10-minutenmetingen, ook voor lage regen onder de radarbundel.',
   ChaveTexto.estatClimaFonteInpeDesc:
       'INPE BDQueimadas-satellietprogramma voor dagelijkse detectie van natuurbranden in Brazilië.',
   ChaveTexto.estatClimaFonteFirmsDesc:
@@ -490,9 +492,6 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
   ChaveTexto.viaEntreParaReportarToast:
       'Log in bij Profiel om veiligheidswaarschuwingen te melden.',
   ChaveTexto.viaAlertaRegistradoToast: 'Veiligheidswaarschuwing opgeslagen!',
-  ChaveTexto.viaEntreParaVotarToast:
-      'Log in bij Profiel om op de graad te stemmen.',
-  ChaveTexto.viaVotoAtualizadoToast: 'Graadstem bijgewerkt!',
   ChaveTexto.viaComentarioAtualizadoToast: 'Opmerking bijgewerkt!',
   ChaveTexto.viaComentarioExcluidoToast: 'Opmerking verwijderd.',
   ChaveTexto.viaAncoragemPrefixo: 'Relais: {tipo}',
@@ -790,6 +789,11 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
   ChaveTexto.configPerfilCadernetaSub:
       'Toon of verberg je profiel en klimlogboek zonder lokale gegevens te wissen.',
   ChaveTexto.configExibirPerfilSwitch: 'Profiel & Logboek tonen',
+  ChaveTexto.configExploracaoClimaBetaTitulo: '3D-KAART & WEER (EXPERIMENTEEL)',
+  ChaveTexto.configExploracaoClimaBetaSub:
+      'Schakelt de experimentele 3D/2D-kaart met regen- en vuurradar op het tabblad Ontdekken en de rotsvochtindicator in.',
+  ChaveTexto.configExploracaoClimaBetaSwitch:
+      'Nieuw Ontdekken & vochtindicator inschakelen',
   ChaveTexto.configConectarEditorTitulo: 'Editor verbinden',
   ChaveTexto.configConectarEditorInstrucao:
       'Voer de 8-cijferige code uit de Desktop Editor in of scan de QR-code.',
@@ -891,4 +895,10 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
   ChaveTexto.explorarClimaDadosAntigosHaMin: 'Verouderde gegevens ({min} min)',
   ChaveTexto.explorarClimaRadarIndisponivelDesde:
       'Radar niet beschikbaar sinds {hora}',
+  ChaveTexto.cadVerNaCaderneta: 'Bekijk in logboek',
+  ChaveTexto.viaConsensoEmFormacao: 'In opbouw',
+  ChaveTexto.viaMinimoVotosConsenso:
+      'Minimaal {minimo} stemmen ({atual}/{minimo})',
+  ChaveTexto.cadVotoGrauSomenteCadena:
+      'Registreer een beklimming (Onsight, Flash of Redpoint) om op de moeilijkheidsgraad te stemmen.',
 };

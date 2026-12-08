@@ -670,5 +670,89 @@ void main() {
         expect(notificacoesDuranteConsulta, equals(0));
       },
     );
+
+    test(
+      'delega construcao de malhas densas (> 64 polilinhas) para Isolate.run sem bloquear o frame de pintura e notifica ao concluir',
+      () async {
+        final img = await _criarImagem1x1();
+        addTearDown(img.dispose);
+
+        final rodoviasDensas = List<RodoviaRegionalMapa>.generate(
+          80,
+          (i) => RodoviaRegionalMapa(
+            ehPrincipal: true,
+            codigo: 'BR-040',
+            verticesLonLat: [
+              ui.Offset(-43.9386, -19.9191 - i * 0.002),
+              ui.Offset(-43.6135, -19.3156),
+            ],
+          ),
+        );
+        final malhaDensa = MalhaGeograficaGlobo(
+          continentes: const [],
+          brasil: const [],
+          estados: const [],
+          rodoviasProximas: rodoviasDensas,
+        );
+
+        final servicoElevacao = ServicoElevacaoOffline();
+        addTearDown(servicoElevacao.dispose);
+        final tempViario =
+            await Directory.systemTemp.createTemp('cena_vm_bg_viario_');
+        addTearDown(() => tempViario.delete(recursive: true));
+        final servicoViario = ServicoMalhaViariaOffline(
+          armazenamento: ArmazenamentoMalhaViariaLocal(
+            provedorDiretorioBase: () async => tempViario.path,
+          ),
+          fonteRemota: _FonteMalhaViariaDeterministica(),
+        );
+        addTearDown(servicoViario.dispose);
+
+        final vm = CenaGloboExplorarViewModel(
+          lodInicialCamera: 2.2,
+          carregarMalha: () async => malhaDensa,
+          carregarTextura: () async => img,
+          servicoElevacao: servicoElevacao,
+          servicoMalhaViaria: servicoViario,
+        );
+        addTearDown(vm.dispose);
+        await vm.inicializarAssetsSeNecessario();
+
+        final concluido = Completer<void>();
+        vm.addListener(() {
+          if (!concluido.isCompleted &&
+              vm.obterRedeViaria(picosReferencia) != null) {
+            concluido.complete();
+          }
+        });
+
+        // Primeira chamada durante paint() não bloqueia o UI Isolate: agenda em background e retorna null
+        expect(vm.obterRedeViaria(picosReferencia), isNull);
+        // Chamada repetida enquanto Isolate está em voo não duplica trabalho
+        expect(vm.obterRedeViaria(picosReferencia), isNull);
+
+        await concluido.future.timeout(const Duration(seconds: 5));
+        final redePronta = vm.obterRedeViaria(picosReferencia);
+        expect(redePronta, isNotNull);
+        expect(redePronta!.trechosCorredorAresta, isNotEmpty);
+
+        // Se uma nova instância for descartada enquanto o Isolate.run ainda está em voo,
+        // o retorno tardio é ignorado sem lançar erro pós-dispose
+        final vmDescartadoEmVoo = CenaGloboExplorarViewModel(
+          lodInicialCamera: 2.2,
+          carregarMalha: () async => malhaDensa,
+          carregarTextura: () async => img,
+          servicoElevacao: servicoElevacao,
+          servicoMalhaViaria: servicoViario,
+        );
+        await vmDescartadoEmVoo.inicializarAssetsSeNecessario();
+        var notificouAposDispose = false;
+        vmDescartadoEmVoo.addListener(() => notificouAposDispose = true);
+        expect(vmDescartadoEmVoo.obterRedeViaria(picosReferencia), isNull);
+        vmDescartadoEmVoo.dispose();
+        await Future<void>.delayed(const Duration(milliseconds: 180));
+        expect(notificouAposDispose, isFalse);
+      },
+    );
   });
 }

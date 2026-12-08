@@ -6,11 +6,11 @@ import http from "node:http";
 import test from "node:test";
 import { calcularAreaAssinada, pontoEmPoligono } from "./geometria_contornos.ts";
 import { extrairFocosDeCsv } from "./incendios_satelite.ts";
+import { coletarHistoricoChuvaPicosOpenMeteo } from "./cliente_open_meteo.ts";
 import {
   associarPicosAsTempestadesAtivas,
-  coletarHistoricoChuvaPicosOpenMeteo,
-  coletarTempestadesAoVivoContornosOpenMeteo,
-} from "./tempestades_open_meteo.ts";
+  coletarContornosChuvaAoVivo,
+} from "./fusao_contornos_chuva.ts";
 import { type PicoCoordenada, ZOOM_RADAR_RAINVIEWER } from "./tipos_clima.ts";
 import { RegistroSaudeFontes } from "./saude_fontes.ts";
 
@@ -78,7 +78,7 @@ test(
 
     try {
       const saudeCatalogo = new RegistroSaudeFontes();
-      await coletarTempestadesAoVivoContornosOpenMeteo(picos, {
+      await coletarContornosChuvaAoVivo(picos, {
         urlRainViewerMapas: `${base}/public/weather-maps.json`,
         urlOpenMeteoForecast: `${base}/v1/forecast`,
         saude: saudeCatalogo,
@@ -88,7 +88,7 @@ test(
 
       modo = "tiles_falhando";
       const saudeTiles = new RegistroSaudeFontes();
-      await coletarTempestadesAoVivoContornosOpenMeteo(picos, {
+      await coletarContornosChuvaAoVivo(picos, {
         urlRainViewerMapas: `${base}/public/weather-maps.json`,
         urlOpenMeteoForecast: `${base}/v1/forecast`,
         saude: saudeTiles,
@@ -256,7 +256,7 @@ test(
         { id: "bh_cipo", latitude: -19.92, longitude: -43.94 },
         { id: "jf_mantiqueira", latitude: -21.76, longitude: -43.35 },
       ];
-      const bolhas = await coletarTempestadesAoVivoContornosOpenMeteo(picos, {
+      const bolhas = await coletarContornosChuvaAoVivo(picos, {
         urlRainViewerMapas: `${base}/public/weather-maps.json`,
         urlOpenMeteoForecast: `${base}/v1/forecast`,
       });
@@ -369,7 +369,7 @@ test(
       const picos: PicoCoordenada[] = [
         { id: "diamantina", latitude: -18.24, longitude: -43.6 },
       ];
-      const bolhasFalsas = await coletarTempestadesAoVivoContornosOpenMeteo(
+      const bolhasFalsas = await coletarContornosChuvaAoVivo(
         picos,
         {
           urlRainViewerMapas: `${base}/public/weather-maps.json`,
@@ -379,7 +379,7 @@ test(
       assert.equal(bolhasFalsas.length, 0);
 
       modoMeteo = "tempestade_real_zona_cega";
-      const bolhasReais = await coletarTempestadesAoVivoContornosOpenMeteo(
+      const bolhasReais = await coletarContornosChuvaAoVivo(
         picos,
         {
           urlRainViewerMapas: `${base}/public/weather-maps.json`,

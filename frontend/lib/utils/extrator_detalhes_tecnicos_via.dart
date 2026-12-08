@@ -327,17 +327,15 @@ abstract final class ExtratorDetalhesTecnicosVia {
     return chave.isNotEmpty ? chave : null;
   }
 
-  /// Constrói o modelo visual completo [ApresentacaoConsensoGrauVia] para os gráficos da `ViaPage`.
+  /// Constrói o modelo visual estático [ApresentacaoConsensoGrauVia] para os gráficos da `ViaPage`.
   static ApresentacaoConsensoGrauVia construirApresentacaoConsenso(
     ConsensoGrauVia consenso, {
     required int? codigoGrauOficial,
     required bool ehBoulder,
-    int? deltaVotoUsuario,
   }) => ApresentacaoConsensoGrauVia.deConsenso(
     consenso,
     codigoGrauOficial: codigoGrauOficial,
     ehBoulder: ehBoulder,
-    deltaVotoUsuario: deltaVotoUsuario,
   );
 
   /// Formata comentários públicos em [NotaComunidadeApresentacao] para Dumb UI.

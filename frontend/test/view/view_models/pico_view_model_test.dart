@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import 'package:frontend/constants/constantes_rede.dart';
+import 'package:frontend/data/modelos/modelos_clima_pico.dart';
+import 'package:frontend/services/clima/armazenamento_clima_local.dart';
 import 'package:frontend/services/clima/servico_clima_altimetria.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
@@ -14,6 +16,7 @@ import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:frontend/services/http/sync_rede.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/notificacoes/gerenciador_notificacao_download.dart';
+import 'package:frontend/services/preferencias/controlador_exploracao_clima_beta.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/view/view_models/pico_view_model.dart';
 import 'package:http/http.dart' as http;
@@ -22,6 +25,7 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fakes/cliente_clima_altimetria_fake.dart';
 import '../../mocks/mock_telemetria.dart';
 
 class _FakePathProviderPlatform extends Fake
@@ -677,5 +681,58 @@ void main() {
       expect(vm.urlGoogleMaps, 'https://maps.app.goo.gl/teste');
       vm.dispose();
     });
+
+    test(
+      'exibirStatusUmidade permanece oculto e sem sincronizar clima quando toggle beta esta desligado e hidrata ao ativar',
+      () async {
+        final fakeClima = ClienteClimaAltimetriaFake(
+          snapshotInicial: SnapshotClimaAltimetria(
+            geradoEm: DateTime.utc(2026, 12, 6, 12),
+            bolhasChuva: const [],
+            chuvaPorPico: {
+              cragId: [
+                EventoChuvaPico(
+                  data: DateTime.utc(2026, 12, 6),
+                  milimetros: 15.0,
+                ),
+              ],
+            },
+            altimetriaPorPico: const {},
+          ),
+        );
+        final srvClima = ServicoClimaAltimetria(
+          armazenamento: ArmazenamentoClimaLocal(
+            provedorDiretorioBase: () async => '${tempDir.path}/clima_pico_beta',
+          ),
+          fonteRemota: fakeClima,
+          relogioUtc: () => DateTime.utc(2026, 12, 6, 14),
+        );
+        addTearDown(srvClima.dispose);
+
+        final prefBeta = ControladorExploracaoClimaBeta.criarIsolado();
+        final vm = PicoViewModel(
+          pico: pico,
+          croqui: croqui,
+          cragId: cragId,
+          datasetRepo: repositorio,
+          servicoClima: srvClima,
+          preferenciaBeta: prefBeta,
+        );
+        addTearDown(vm.dispose);
+
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+        expect(vm.exibirStatusUmidade, isFalse);
+        expect(fakeClima.totalChamadas, equals(0));
+
+        await prefBeta.definirAtivo(true);
+        await Future<void>.delayed(const Duration(milliseconds: 35));
+        expect(fakeClima.totalChamadas, equals(1));
+        expect(vm.exibirStatusUmidade, isTrue);
+        expect(vm.umidadePico.nivel, NivelUmidadePico.possivelmenteUmido);
+
+        await prefBeta.definirAtivo(false);
+        expect(vm.exibirStatusUmidade, isFalse);
+      },
+    );
   });
 }

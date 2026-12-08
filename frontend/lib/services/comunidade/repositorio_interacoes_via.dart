@@ -49,10 +49,10 @@ abstract interface class RepositorioInteracoesVia {
   /// Drena a fila offline e sincroniza em lote os alertas e interações de múltiplas vias de um mapa/setor.
   Future<void> sincronizarEscaladasEmLote(Iterable<String> escaladaUids);
 
-  /// Registra a avaliação de grau (`-2` a `+2`) e eventual dica pública submetida junto a uma ascensão.
+  /// Registra a avaliação de grau (`-2` a `+2`, exclusiva para cadenas) e eventual dica pública submetida junto a uma ascensão.
   Future<void> registrarAvaliacaoAscensao({
     required String escaladaUid,
-    required int deltaGrau,
+    int? deltaGrau,
     int? codigoGrauOficial,
     int? grauSugerido,
     bool ehBoulder = false,
@@ -234,7 +234,8 @@ class RepositorioInteracoesViaMemoria implements RepositorioInteracoesVia {
       ]);
       _votosLocaisPorAutor[uidVia] = {
         for (final i in combinados)
-          if (i.tipo == TipoFilaInteracao.votoGrau)
+          if (i.tipo == TipoFilaInteracao.votoGrau &&
+              (i.tipoAscensao == null || i.tipoAscensao!.isCadena))
             i.autorIdPublico: (
               deltaGrau: i.deltaGrau,
               grauSugerido: i.grauSugerido,
@@ -324,7 +325,7 @@ class RepositorioInteracoesViaMemoria implements RepositorioInteracoesVia {
   @override
   Future<void> registrarAvaliacaoAscensao({
     required String escaladaUid,
-    required int deltaGrau,
+    int? deltaGrau,
     int? codigoGrauOficial,
     int? grauSugerido,
     bool ehBoulder = false,
@@ -332,24 +333,30 @@ class RepositorioInteracoesViaMemoria implements RepositorioInteracoesVia {
     String? comentarioPublico,
   }) async {
     final uidVia = _exigirEscaladaUidNaoVazio(escaladaUid);
-    if (deltaGrau < -2 || deltaGrau > 2) {
+    final registrarVoto =
+        deltaGrau != null && (estiloAscensao == null || estiloAscensao.isCadena);
+    if (registrarVoto && (deltaGrau < -2 || deltaGrau > 2)) {
       throw ArgumentError.value(deltaGrau, 'deltaGrau', 'Esperado -2..+2.');
     }
 
     final perfil = _repositorioCaderneta.obterPerfil();
-    final codEfetivo =
-        grauSugerido ??
-        deslocarCodigoGrau(codigoGrauOficial, deltaGrau, ehBoulder: ehBoulder);
-
     final atual = obterDadosEscalada(uidVia);
-    final votosPorAutor =
-        Map<String, ({int? deltaGrau, int? grauSugerido})>.from(
-          _votosLocaisPorAutor[uidVia] ?? const {},
-        )..[perfil.autorIdPublico] = (
-          deltaGrau: deltaGrau,
-          grauSugerido: codEfetivo,
-        );
-    _votosLocaisPorAutor[uidVia] = votosPorAutor;
+    int? codEfetivo;
+    var novoConsenso = atual.consensoGrau;
+    if (registrarVoto) {
+      codEfetivo =
+          grauSugerido ??
+          deslocarCodigoGrau(codigoGrauOficial, deltaGrau, ehBoulder: ehBoulder);
+      final votos = Map<String, ({int? deltaGrau, int? grauSugerido})>.from(
+        _votosLocaisPorAutor[uidVia] ?? const {},
+      )..[perfil.autorIdPublico] = (deltaGrau: deltaGrau, grauSugerido: codEfetivo);
+      _votosLocaisPorAutor[uidVia] = votos;
+      novoConsenso = consolidarConsensoDeVotos(
+        votos: votos.values.toList(growable: false),
+        codigoGrauOficial: codigoGrauOficial,
+        ehBoulder: ehBoulder,
+      );
+    }
 
     final comentarios = List<ComentarioComunidadeVia>.from(atual.comentarios);
     final textoLimpo = comentarioPublico?.trim();
@@ -366,13 +373,10 @@ class RepositorioInteracoesViaMemoria implements RepositorioInteracoesVia {
       );
       comentarios.insert(0, novoComentario);
     }
+    if (!registrarVoto && novoComentario == null) return;
 
     _dadosPorEscalada[uidVia] = atual.copyWith(
-      consensoGrau: consolidarConsensoDeVotos(
-        votos: votosPorAutor.values.toList(growable: false),
-        codigoGrauOficial: codigoGrauOficial,
-        ehBoulder: ehBoulder,
-      ),
+      consensoGrau: novoConsenso,
       comentarios: List.unmodifiable(comentarios),
     );
     _versaoNotifier.value++;
@@ -383,14 +387,15 @@ class RepositorioInteracoesViaMemoria implements RepositorioInteracoesVia {
         validarUid(uidVia) &&
         validarUid(perfil.autorIdPublico)) {
       await _despachante.enfileirarEDespachar(cliente, [
-        ItemFilaInteracao.votoGrau(
-          autorIdPublico: perfil.autorIdPublico,
-          autorNomePublico: perfil.autorNomePublico,
-          escaladaUid: uidVia,
-          deltaGrau: deltaGrau,
-          grauSugerido: codEfetivo,
-          tipoAscensao: estiloAscensao,
-        ),
+        if (registrarVoto)
+          ItemFilaInteracao.votoGrau(
+            autorIdPublico: perfil.autorIdPublico,
+            autorNomePublico: perfil.autorNomePublico,
+            escaladaUid: uidVia,
+            deltaGrau: deltaGrau,
+            grauSugerido: codEfetivo,
+            tipoAscensao: estiloAscensao,
+          ),
         if (novoComentario != null)
           ItemFilaInteracao.comentario(
             id: novoComentario.uid,

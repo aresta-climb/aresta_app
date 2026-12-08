@@ -6,6 +6,7 @@ import http from "node:http";
 import test from "node:test";
 import {
   lerAltimetriaExistenteSupabase,
+  lerEstadoClimaExistenteSupabase,
   lerVersaoMalhaViariaSupabase,
 } from "./cliente_supabase_slots.ts";
 
@@ -29,7 +30,22 @@ test(
         JSON.stringify(
           url.includes("snapshots_altimetria_picos")
             ? [{ altimetria_por_pico: { cipo: { grade_dem_m: [1, 2, 3] } } }]
-            : [{ versao_hash: "abc123" }],
+            : url.includes("estado_clima_picos")
+              ? [
+                  {
+                    chuva_por_pico: {
+                      cipo: [{ data: "2026-12-06", mm: 14.2 }],
+                    },
+                    saude_fontes: {
+                      open_meteo_historico: {
+                        status: "ok",
+                        verificado_em: "2026-12-06T20:00:00.000Z",
+                        detalhe: "31 picos",
+                      },
+                    },
+                  },
+                ]
+              : [{ versao_hash: "abc123" }],
         ),
       );
     });
@@ -45,16 +61,28 @@ test(
         lerVersaoMalhaViariaSupabase(base, "chave"),
         /snapshots_malha_viaria_picos.*403/,
       );
+      await assert.rejects(
+        lerEstadoClimaExistenteSupabase(base, "chave"),
+        /estado_clima_picos.*403/,
+      );
 
       // Tabela legitimamente vazia continua sendo "sem dados", não erro
       modo = "vazio";
       assert.deepEqual(await lerAltimetriaExistenteSupabase(base, "chave"), {});
       assert.equal(await lerVersaoMalhaViariaSupabase(base, "chave"), null);
+      assert.deepEqual(await lerEstadoClimaExistenteSupabase(base, "chave"), {
+        chuvaPorPico: {},
+        ultimoHistoricoMeteoEm: null,
+      });
 
       modo = "com_dados";
       const alt = await lerAltimetriaExistenteSupabase(base, "chave");
       assert.deepEqual(Object.keys(alt), ["cipo"]);
       assert.equal(await lerVersaoMalhaViariaSupabase(base, "chave"), "abc123");
+      assert.deepEqual(await lerEstadoClimaExistenteSupabase(base, "chave"), {
+        chuvaPorPico: { cipo: [{ data: "2026-12-06", mm: 14.2 }] },
+        ultimoHistoricoMeteoEm: "2026-12-06T20:00:00.000Z",
+      });
     } finally {
       servidor.close();
     }

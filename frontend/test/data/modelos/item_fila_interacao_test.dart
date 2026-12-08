@@ -406,10 +406,21 @@ void main() {
       expect(comEditado.id, comAuto.id);
       expect(comEditado.textoComentario, 'Editado');
       final consolidadoCom = consolidarItensFilaEmDadosComunidade(
-        [comEditado],
+        [
+          comEditado,
+          ItemFilaInteracao.votoGrau(
+            autorIdPublico: eu,
+            autorNomePublico: 'Mariana',
+            escaladaUid: 'viaCriadaPorMi',
+            deltaGrau: 1,
+            grauSugerido: 10,
+            tipoAscensao: TipoAscensao.tentativa,
+          ),
+        ],
         ehBoulder: false,
       );
       expect(consolidadoCom.comentarios.single.uid, comAuto.id);
+      expect(consolidadoCom.consensoGrau.totalVotos, 0);
 
       expect(() => comAuto.comTextoComentario('   '), throwsArgumentError);
       expect(

@@ -427,25 +427,6 @@ class _CorpoDetalhesViaState extends State<CorpoDetalhesVia> {
     }
   }
 
-  Future<void> _votarGrauDireto(BuildContext context, int delta) async {
-    final despachanteSnack = capturarDespachanteSnackBarSeguro(
-      context,
-      recuoExtraInferior: _recuoDockInferior,
-    );
-    final resultado = await _viewModel.votarGrauComunidade(delta);
-    if (resultado == ResultadoVotoGrauVia.requerAutenticacao) {
-      despachanteSnack.exibir(
-        texto: tr(ChaveTexto.viaEntreParaVotarToast),
-        duracao: const Duration(seconds: 3),
-      );
-    } else if (resultado == ResultadoVotoGrauVia.registrado) {
-      despachanteSnack.exibir(
-        texto: tr(ChaveTexto.viaVotoAtualizadoToast),
-        duracao: const Duration(seconds: 2),
-      );
-    }
-  }
-
   void _abrirCroquiInterativo(
     BuildContext context,
     EstadoCroquiVia estadoCroqui,
@@ -617,6 +598,49 @@ class _CorpoDetalhesViaState extends State<CorpoDetalhesVia> {
                                         ),
                                       ),
                                     ],
+                                    const SizedBox(height: 6),
+                                    Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: InkWell(
+                                        key: const Key('btn_ver_caderneta_via'),
+                                        borderRadius: BorderRadius.circular(8),
+                                        onTap: () => AppNav.toCaderneta(context),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 2,
+                                            horizontal: 4,
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(
+                                                context.tr(
+                                                  ChaveTexto.cadVerNaCaderneta,
+                                                ),
+                                                style: TextStyle(
+                                                  color:
+                                                      _cadernetaViewModel
+                                                          .isCadena
+                                                      ? cores.fernGreen
+                                                      : cores.beastHide,
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 2),
+                                              Icon(
+                                                Icons.chevron_right_rounded,
+                                                size: 16,
+                                                color:
+                                                    _cadernetaViewModel.isCadena
+                                                    ? cores.fernGreen
+                                                    : cores.beastHide,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
                                   ],
                                 ),
                               ),
@@ -641,9 +665,6 @@ class _CorpoDetalhesViaState extends State<CorpoDetalhesVia> {
                                   _viewModel.complementoGrauOficial,
                               apresentacaoConsenso:
                                   _viewModel.apresentacaoConsenso,
-                              aoVotarGrau: _viewModel.possuiUid
-                                  ? (delta) => _votarGrauDireto(context, delta)
-                                  : null,
                               alertasAtivos: _viewModel.alertasAtivos,
                               aoTocarAlerta: (alerta) =>
                                   _abrirConfirmacaoAlerta(context, alerta),
