@@ -42,18 +42,21 @@ abstract final class PintorTerrenoVetoresGlobo {
       raioAparentePx: controlador.raioAparentePx,
       escala2D: controlador.modo3D ? 1.0 : controlador.calcularEscala2D(size),
       tamanhoTela: size,
-      fatorMargem: 1.06,
+      fatorMargem: 1.24,
     );
 
-    // Passo fixo no mundo por faixa discreta de LOD cobrindo 100% da janela visível sem cortes
+    // Passo fixo no mundo por faixa discreta de LOD alinhado ao teto da malha (zero truncamento norte/leste)
+    const maxDivisoesMalha = 32;
     final passoBase = lod >= 3.55
         ? 0.0032
         : (lod >= 2.72 ? 0.0105 : (lod >= 1.95 ? 0.0350 : 0.1100));
-    final spanLatBruto = (janela.maxLat - janela.minLat).clamp(0.02, 18.0);
-    final spanLonBruto = (janela.maxLon - janela.minLon).clamp(0.02, 22.0);
+    final spanLatBruto = math.max(0.02, janela.maxLat - janela.minLat);
+    final spanLonBruto = math.max(0.02, janela.maxLon - janela.minLon);
     final multPasso = math.max(
       1,
-      (math.max(spanLatBruto, spanLonBruto) / (passoBase * 52.0)).ceil(),
+      (math.max(spanLatBruto, spanLonBruto) /
+              (passoBase * (maxDivisoesMalha - 2)))
+          .ceil(),
     );
     final passoMundo = passoBase * multPasso;
 
@@ -61,8 +64,8 @@ abstract final class PintorTerrenoVetoresGlobo {
     final jMax = (janela.maxLat / passoMundo).ceil();
     final iMin = (janela.minLon / passoMundo).floor();
     final iMax = (janela.maxLon / passoMundo).ceil();
-    final rows = (jMax - jMin).clamp(2, 28);
-    final cols = (iMax - iMin).clamp(2, 28);
+    final rows = math.max(2, jMax - jMin);
+    final cols = math.max(2, iMax - iMin);
     final latMax = (jMin + rows) * passoMundo;
     final latMin = jMin * passoMundo;
     final lonMin = iMin * passoMundo;
