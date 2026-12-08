@@ -2,6 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>CLIENT_ID</key>
+	<string>737982062809-ctpcrb4vrv67es39kaqi83sfgp8mk11k.apps.googleusercontent.com</string>
+	<key>REVERSED_CLIENT_ID</key>
+	<string>com.googleusercontent.apps.737982062809-ctpcrb4vrv67es39kaqi83sfgp8mk11k</string>
+	<key>ANDROID_CLIENT_ID</key>
+	<string>737982062809-116kt4stgt7qqdo70br8mrj61nvomofk.apps.googleusercontent.com</string>
 	<key>API_KEY</key>
 	<string>AIzaSyBEN0WNF_d3mo1NSNyz1INq_YDedDDIhpo</string>
 	<key>GCM_SENDER_ID</key>
@@ -15,15 +21,15 @@
 	<key>STORAGE_BUCKET</key>
 	<string>app-escalada-croquis.firebasestorage.app</string>
 	<key>IS_ADS_ENABLED</key>
-	<false/>
+	<false></false>
 	<key>IS_ANALYTICS_ENABLED</key>
-	<false/>
+	<false></false>
 	<key>IS_APPINVITE_ENABLED</key>
-	<true/>
+	<true></true>
 	<key>IS_GCM_ENABLED</key>
-	<true/>
+	<true></true>
 	<key>IS_SIGNIN_ENABLED</key>
-	<true/>
+	<true></true>
 	<key>GOOGLE_APP_ID</key>
 	<string>1:737982062809:ios:0402933638e489bcd5dec8</string>
 </dict>

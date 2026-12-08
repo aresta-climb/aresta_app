@@ -607,6 +607,7 @@ enum ChaveTexto {
   authErroEnviarCodigo,
   authErroValidarCodigo,
   authErroGoogle,
+  authSemContaGoogleDispositivo,
   authErroApple,
   authSemConexao,
   authSrvChaveInvalida,

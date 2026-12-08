@@ -34,6 +34,10 @@ class ExcecaoAutenticacao implements Exception, ExcecaoComStatusHttp {
   /// código OTP incorreto/expirado ou limite de frequência) e portanto não deve abrir erro no Sentry.
   final bool ehErroUsuario;
 
+  /// Indica se a falha decorre da ausência de conta Google cadastrada no dispositivo Android (`NoCredentialException`),
+  /// devendo registrar apenas aviso operacional (`logAviso`) sem gerar issue de erro no Sentry.
+  final bool semCredencialDispositivo;
+
   /// Detalhe técnico interno para diagnóstico em observabilidade (nunca exibido cru na interface).
   final String? causaTecnica;
 
@@ -42,6 +46,7 @@ class ExcecaoAutenticacao implements Exception, ExcecaoComStatusHttp {
     this.mensagem, {
     this.codigoStatusHttp,
     this.ehErroUsuario = true,
+    this.semCredencialDispositivo = false,
     this.causaTecnica,
   });
 

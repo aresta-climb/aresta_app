@@ -10,14 +10,14 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.graphics.drawable.ColorDrawable
 import android.media.ExifInterface
-import android.net.Uri
 import android.os.Build
-import android.os.Bundle
 import android.provider.Settings
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import io.flutter.embedding.android.FlutterActivity
@@ -35,6 +35,7 @@ import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
+import java.security.MessageDigest
 import java.util.UUID
 import kotlin.math.min
 
@@ -48,9 +49,6 @@ class MainActivity : FlutterActivity() {
     }
 
     private var resultadoPendenteFoto: MethodChannel.Result? = null
-    private var resultadoPendenteOAuthPkce: MethodChannel.Result? = null
-    private var esquemaCallbackOAuthPendente: String = "aresta"
-    private var jaSaiuParaNavegadorOAuth: Boolean = false
     private val escopoPrincipal = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     /**
@@ -132,24 +130,31 @@ class MainActivity : FlutterActivity() {
             when (call.method) {
                 "solicitarIdTokenGoogle" -> {
                     val webClientId = call.argument<String>("webClientId")?.trim().orEmpty()
-                    val urlAutorizacaoPkce = call.argument<String>("urlAutorizacaoPkce")?.trim().orEmpty()
-                    val esquemaCallback = call.argument<String>("esquemaCallback")?.trim()
-                        ?.takeIf { it.isNotEmpty() } ?: "aresta"
-                    if (webClientId.isEmpty() && urlAutorizacaoPkce.isEmpty()) {
-                        result.success(mapOf("erro" to "webClientId ausente"))
+                    val rawNonce = call.argument<String>("rawNonce")?.trim().orEmpty()
+                    if (webClientId.isEmpty()) {
+                        result.success(
+                            mapOf(
+                                "erroCodigo" to "configuracao_invalida",
+                                "erroMensagem" to "webClientId ausente"
+                            )
+                        )
                         return@setMethodCallHandler
                     }
                     if (BuildConfig.ARESTA_SMOKE_CI && ehEmuladorAndroid()) {
                         val cfgSmoke = extrairConfiguracaoSmokeValida()
                         if (cfgSmoke != null) {
-                            solicitarIdTokenLoopbackSmoke(cfgSmoke.first, webClientId, result)
+                            solicitarIdTokenLoopbackSmoke(
+                                servidorUrl = cfgSmoke.first,
+                                webClientId = webClientId,
+                                rawNonceParam = rawNonce,
+                                result = result
+                            )
                             return@setMethodCallHandler
                         }
                     }
                     iniciarLoginNativoGoogle(
                         webClientId = webClientId,
-                        urlAutorizacaoPkce = urlAutorizacaoPkce,
-                        esquemaCallback = esquemaCallback,
+                        rawNonce = rawNonce,
                         result = result
                     )
                 }
@@ -186,48 +191,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onNewIntent(intent: Intent) {
-        val uri = intent.data
-        val callbackOAuth = resultadoPendenteOAuthPkce
-        if (callbackOAuth != null &&
-            uri != null &&
-            uri.scheme.equals(esquemaCallbackOAuthPendente, ignoreCase = true)
-        ) {
-            limparEstadoOAuthPkce()
-            callbackOAuth.success(
-                mapOf(
-                    "callbackUrl" to uri.toString(),
-                    "cancelado" to false
-                )
-            )
-            return
-        }
         super.onNewIntent(intent)
         setIntent(intent)
-    }
-
-    override fun onPause() {
-        super.onPause()
-        if (resultadoPendenteOAuthPkce != null) {
-            jaSaiuParaNavegadorOAuth = true
-        }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        if (resultadoPendenteOAuthPkce != null && jaSaiuParaNavegadorOAuth) {
-            window.decorView.postDelayed({
-                val pendente = resultadoPendenteOAuthPkce
-                if (pendente != null && jaSaiuParaNavegadorOAuth) {
-                    limparEstadoOAuthPkce()
-                    pendente.success(mapOf("cancelado" to true))
-                }
-            }, 250L)
-        }
-    }
-
-    private fun limparEstadoOAuthPkce() {
-        resultadoPendenteOAuthPkce = null
-        jaSaiuParaNavegadorOAuth = false
     }
 
     private fun ehEmuladorAndroid(): Boolean {
@@ -260,12 +225,16 @@ class MainActivity : FlutterActivity() {
     private fun solicitarIdTokenLoopbackSmoke(
         servidorUrl: String,
         webClientId: String,
+        rawNonceParam: String,
         result: MethodChannel.Result
     ) {
         escopoPrincipal.launch {
             try {
                 val mapa = withContext(Dispatchers.IO) {
-                    val rawNonce = UUID.randomUUID().toString().replace("-", "")
+                    val rawNonce = rawNonceParam.ifEmpty {
+                        UUID.randomUUID().toString().replace("-", "")
+                    }
+                    val nonceHash = sha256Hex(rawNonce)
                     val url = URL("$servidorUrl/__smoke__/oidc-token")
                     val conn = (url.openConnection() as HttpURLConnection).apply {
                         requestMethod = "POST"
@@ -276,7 +245,9 @@ class MainActivity : FlutterActivity() {
                     }
                     val payloadReq = JSONObject().apply {
                         put("rawNonce", rawNonce)
+                        put("nonceHash", nonceHash)
                         put("webClientId", webClientId)
+                        put("provedor", "google")
                     }.toString()
                     conn.outputStream.use { it.write(payloadReq.toByteArray(Charsets.UTF_8)) }
                     val codigo = conn.responseCode
@@ -285,12 +256,16 @@ class MainActivity : FlutterActivity() {
                         ?.use { it.readText() }
                         .orEmpty()
                     if (codigo !in 200..299) {
-                        mapOf("erro" to "HTTP $codigo: $texto")
+                        mapOf(
+                            "erroCodigo" to "smoke_http_$codigo",
+                            "erroMensagem" to "HTTP $codigo: $texto"
+                        )
                     } else {
                         val json = JSONObject(texto)
                         mapOf(
                             "idToken" to json.optString("idToken"),
                             "nonce" to json.optString("nonce", rawNonce),
+                            "email" to json.optString("email", ""),
                             "nomeExibicao" to json.optString("nomeExibicao", "Escalador Smoke CI"),
                             "cancelado" to false
                         )
@@ -298,28 +273,33 @@ class MainActivity : FlutterActivity() {
                 }
                 result.success(mapa)
             } catch (e: Exception) {
-                result.success(mapOf("erro" to (e.message ?: e.javaClass.simpleName)))
+                result.success(
+                    mapOf(
+                        "erroCodigo" to e.javaClass.simpleName,
+                        "erroMensagem" to (e.message ?: e.javaClass.simpleName)
+                    )
+                )
             }
         }
     }
 
     private fun iniciarLoginNativoGoogle(
         webClientId: String,
-        urlAutorizacaoPkce: String,
-        esquemaCallback: String,
+        rawNonce: String,
         result: MethodChannel.Result
     ) {
         val contexto = this
         escopoPrincipal.launch {
             try {
-                if (webClientId.isEmpty()) {
-                    throw IllegalStateException("webClientId ausente")
-                }
-                val opcaoGoogle = GetGoogleIdOption.Builder()
+                val nonceHash = if (rawNonce.isNotEmpty()) sha256Hex(rawNonce) else null
+                val construtorOpcao = GetGoogleIdOption.Builder()
                     .setFilterByAuthorizedAccounts(false)
                     .setServerClientId(webClientId)
                     .setAutoSelectEnabled(false)
-                    .build()
+                if (nonceHash != null) {
+                    construtorOpcao.setNonce(nonceHash)
+                }
+                val opcaoGoogle = construtorOpcao.build()
                 val requisicao = GetCredentialRequest.Builder()
                     .addCredentialOption(opcaoGoogle)
                     .build()
@@ -338,56 +318,52 @@ class MainActivity : FlutterActivity() {
                     result.success(
                         mapOf(
                             "idToken" to tokenGoogle.idToken,
+                            "nonce" to rawNonce.ifEmpty { null },
+                            "email" to tokenGoogle.id,
                             "nomeExibicao" to tokenGoogle.displayName,
                             "fotoUrl" to tokenGoogle.profilePictureUri?.toString(),
                             "cancelado" to false
                         )
                     )
                 } else {
-                    result.success(mapOf("erro" to "Credencial inesperada: ${credencial.type}"))
+                    result.success(
+                        mapOf(
+                            "erroCodigo" to "credencial_inesperada",
+                            "erroMensagem" to "Credencial inesperada: ${credencial.type}"
+                        )
+                    )
                 }
             } catch (_: GetCredentialCancellationException) {
                 result.success(mapOf("cancelado" to true))
-            } catch (e: Exception) {
-                // Em emuladores sem conta Google no SO, ROMs sem Play Services ou builds locais de debug
-                // sem SHA-1 cadastrado no Google Cloud Console, realiza fluxo OAuth PKCE via Custom Tabs.
-                if (urlAutorizacaoPkce.isNotEmpty()) {
-                    iniciarSessaoWebGooglePkce(
-                        urlAutorizacaoPkce = urlAutorizacaoPkce,
-                        esquemaCallback = esquemaCallback,
-                        erroAnterior = e,
-                        result = result
+            } catch (e: NoCredentialException) {
+                result.success(
+                    mapOf(
+                        "erroCodigo" to "sem_credencial_dispositivo",
+                        "erroMensagem" to (e.message ?: "No credentials available")
                     )
-                } else {
-                    result.success(mapOf("erro" to (e.message ?: e.javaClass.simpleName)))
-                }
+                )
+            } catch (e: GetCredentialException) {
+                result.success(
+                    mapOf(
+                        "erroCodigo" to e.type,
+                        "erroMensagem" to (e.message ?: e.javaClass.simpleName)
+                    )
+                )
+            } catch (e: Exception) {
+                result.success(
+                    mapOf(
+                        "erroCodigo" to e.javaClass.simpleName,
+                        "erroMensagem" to (e.message ?: e.javaClass.simpleName)
+                    )
+                )
             }
         }
     }
 
-    private fun iniciarSessaoWebGooglePkce(
-        urlAutorizacaoPkce: String,
-        esquemaCallback: String,
-        erroAnterior: Exception,
-        result: MethodChannel.Result
-    ) {
-        try {
-            resultadoPendenteOAuthPkce?.success(mapOf("cancelado" to true))
-            resultadoPendenteOAuthPkce = result
-            esquemaCallbackOAuthPendente = esquemaCallback
-            jaSaiuParaNavegadorOAuth = false
-
-            val uriAuth = Uri.parse(urlAutorizacaoPkce)
-            val intentCustomTab = Intent(Intent.ACTION_VIEW, uriAuth).apply {
-                val extras = Bundle()
-                extras.putBinder("android.support.customtabs.extra.SESSION", null)
-                putExtras(extras)
-            }
-            startActivity(intentCustomTab)
-        } catch (_: Exception) {
-            limparEstadoOAuthPkce()
-            result.success(mapOf("erro" to (erroAnterior.message ?: erroAnterior.javaClass.simpleName)))
-        }
+    private fun sha256Hex(texto: String): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val bytes = digest.digest(texto.toByteArray(Charsets.UTF_8))
+        return bytes.joinToString("") { "%02x".format(it) }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {

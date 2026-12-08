@@ -70,43 +70,44 @@ import workmanager
         return
       }
       let args = call.arguments as? [String: Any]
+      let rawNonce = (args?["rawNonce"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
       switch call.method {
       case "solicitarIdTokenApple":
 #if targetEnvironment(simulator)
         if let cfgSmoke = self.obterConfiguracaoSmokeSimulator() {
           self.solicitarIdTokenLoopbackSmoke(
             servidorUrl: cfgSmoke.servidorUrl,
-            webClientId: "smoke-apple-client",
+            provedor: "apple",
+            webClientId: "app.escalada.croquis",
+            rawNonce: rawNonce,
             result: result
           )
           return
         }
 #endif
-        self.iniciarLoginNativoApple(result: result)
+        self.iniciarLoginNativoApple(rawNonce: rawNonce, result: result)
       case "solicitarIdTokenGoogle":
+        let iosClientIdArg = (args?["iosClientId"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let iosClientId = !iosClientIdArg.isEmpty
+          ? iosClientIdArg
+          : ((Bundle.main.object(forInfoDictionaryKey: "GIDClientID") as? String)
+              ?? "737982062809-ctpcrb4vrv67es39kaqi83sfgp8mk11k.apps.googleusercontent.com")
 #if targetEnvironment(simulator)
         if let cfgSmoke = self.obterConfiguracaoSmokeSimulator() {
-          let urlAutorizacao = (args?["urlAutorizacaoPkce"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-          if !urlAutorizacao.isEmpty {
-            self.solicitarCallbackPkceLoopbackSmoke(
-              urlAutorizacaoPkce: urlAutorizacao,
-              result: result
-            )
-            return
-          }
+          let webClientId = (args?["webClientId"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
           self.solicitarIdTokenLoopbackSmoke(
             servidorUrl: cfgSmoke.servidorUrl,
-            webClientId: (args?["webClientId"] as? String) ?? "smoke-google-client",
+            provedor: "google",
+            webClientId: !webClientId.isEmpty ? webClientId : iosClientId,
+            rawNonce: rawNonce,
             result: result
           )
           return
         }
 #endif
-        let urlAutorizacao = (args?["urlAutorizacaoPkce"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let esquemaCallback = (args?["esquemaCallback"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "aresta"
-        self.iniciarSessaoWebGooglePkce(
-          urlAutorizacao: urlAutorizacao,
-          esquemaCallback: esquemaCallback,
+        self.iniciarLoginNativoGoogle(
+          rawNonce: rawNonce,
+          iosClientId: iosClientId,
           result: result
         )
       default:
@@ -160,84 +161,60 @@ import workmanager
     return ("http://\(host):\(port)", tokBruto)
   }
 
-  private func solicitarCallbackPkceLoopbackSmoke(
-    urlAutorizacaoPkce: String,
-    result: @escaping FlutterResult
-  ) {
-    guard let url = URL(string: urlAutorizacaoPkce),
-          let comps = URLComponents(url: url, resolvingAgainstBaseURL: false),
-          comps.scheme == "http",
-          let host = comps.host?.lowercased(),
-          ["127.0.0.1", "localhost", "10.0.2.2"].contains(host) else {
-      result(["erro": "URL PKCE de smoke fora de loopback local."])
-      return
-    }
-
-    var requisicao = URLRequest(url: url)
-    requisicao.httpMethod = "GET"
-    requisicao.timeoutInterval = 10
-
-    URLSession.shared.dataTask(with: requisicao) { dados, resposta, erro in
-      DispatchQueue.main.async {
-        if let erro = erro {
-          result(["erro": erro.localizedDescription])
-          return
-        }
-        guard let http = resposta as? HTTPURLResponse,
-              (200...299).contains(http.statusCode),
-              let dados = dados,
-              let json = (try? JSONSerialization.jsonObject(with: dados)) as? [String: Any],
-              let callbackUrl = json["callbackUrl"] as? String else {
-          result(["erro": "Falha ao obter callbackUrl PKCE do servidor local de smoke."])
-          return
-        }
-        result([
-          "callbackUrl": callbackUrl,
-          "cancelado": false
-        ])
-      }
-    }.resume()
-  }
-
   private func solicitarIdTokenLoopbackSmoke(
     servidorUrl: String,
+    provedor: String,
     webClientId: String,
+    rawNonce: String?,
     result: @escaping FlutterResult
   ) {
     guard let url = URL(string: "\(servidorUrl)/__smoke__/oidc-token") else {
-      result(["erro": "URL inválida do servidor smoke."])
+      result([
+        "erroCodigo": "smoke_url_invalida",
+        "erroMensagem": "URL inválida do servidor smoke."
+      ])
       return
     }
-    let rawNonce = gerarNonceAleatorio()
-    let nonceHash = sha256Hex(rawNonce)
+    let nonceEfetivo = (rawNonce != nil && !rawNonce!.isEmpty) ? rawNonce! : gerarNonceAleatorio()
+    let nonceHash = sha256Hex(nonceEfetivo)
     var requisicao = URLRequest(url: url)
     requisicao.httpMethod = "POST"
     requisicao.timeoutInterval = 10
     requisicao.setValue("application/json", forHTTPHeaderField: "Content-Type")
     let payload: [String: Any] = [
-      "rawNonce": rawNonce,
+      "rawNonce": nonceEfetivo,
       "nonceHash": nonceHash,
-      "webClientId": webClientId
+      "webClientId": webClientId,
+      "provedor": provedor
     ]
     requisicao.httpBody = try? JSONSerialization.data(withJSONObject: payload)
 
     URLSession.shared.dataTask(with: requisicao) { dados, resposta, erro in
       DispatchQueue.main.async {
         if let erro = erro {
-          result(["erro": erro.localizedDescription])
+          let nsError = erro as NSError
+          result([
+            "erroCodigo": "\(nsError.domain):\(nsError.code)",
+            "erroMensagem": nsError.localizedDescription
+          ])
           return
         }
         guard let http = resposta as? HTTPURLResponse,
               (200...299).contains(http.statusCode),
               let dados = dados,
               let json = (try? JSONSerialization.jsonObject(with: dados)) as? [String: Any],
-              let idToken = json["idToken"] as? String else {
-          result(["erro": "Falha ao obter idToken do servidor local de smoke."])
+              let idToken = json["idToken"] as? String,
+              !idToken.isEmpty else {
+          result([
+            "erroCodigo": "smoke_resposta_invalida",
+            "erroMensagem": "Falha ao obter idToken do servidor local de smoke."
+          ])
           return
         }
         result([
           "idToken": idToken,
-          "nonce": rawNonce,
+          "nonce": nonceEfetivo,
+          "email": (json["email"] as? String) ?? "",
           "nomeExibicao": (json["nomeExibicao"] as? String) ?? "Escalador Smoke CI",
           "cancelado": false
         ])
@@ -246,15 +223,39 @@ import workmanager
   }
 #endif
 
-  private func iniciarSessaoWebGooglePkce(
-    urlAutorizacao: String,
-    esquemaCallback: String,
+  private func iniciarLoginNativoGoogle(
+    rawNonce: String?,
+    iosClientId: String,
     result: @escaping FlutterResult
   ) {
-    guard !urlAutorizacao.isEmpty,
-          let urlAuth = URL(string: urlAutorizacao),
-          !esquemaCallback.isEmpty else {
-      result(["erro": "URL de autorização PKCE ausente ou inválida."])
+    let prefixoId = iosClientId.replacingOccurrences(of: ".apps.googleusercontent.com", with: "")
+    let esquemaCallback = "com.googleusercontent.apps.\(prefixoId)"
+    let redirectUri = "\(esquemaCallback):/oauth2redirect"
+    let nonceBruto = (rawNonce != nil && !rawNonce!.isEmpty) ? rawNonce! : self.gerarNonceAleatorio()
+    let nonceHash = self.sha256Hex(nonceBruto)
+    let codeVerifier = self.gerarNonceAleatorio(tamanho: 64)
+    let codeChallenge = Data(SHA256.hash(data: Data(codeVerifier.utf8)))
+      .base64EncodedString()
+      .replacingOccurrences(of: "+", with: "-")
+      .replacingOccurrences(of: "/", with: "_")
+      .replacingOccurrences(of: "=", with: "")
+
+    var componentes = URLComponents(string: "https://accounts.google.com/o/oauth2/v2/auth")!
+    componentes.queryItems = [
+      URLQueryItem(name: "client_id", value: iosClientId),
+      URLQueryItem(name: "redirect_uri", value: redirectUri),
+      URLQueryItem(name: "response_type", value: "code"),
+      URLQueryItem(name: "scope", value: "openid email profile"),
+      URLQueryItem(name: "nonce", value: nonceHash),
+      URLQueryItem(name: "code_challenge", value: codeChallenge),
+      URLQueryItem(name: "code_challenge_method", value: "S256")
+    ]
+
+    guard let urlAuth = componentes.url else {
+      result([
+        "erroCodigo": "url_oauth_invalida",
+        "erroMensagem": "Não foi possível construir URL OAuth do Google."
+      ])
       return
     }
 
@@ -271,33 +272,110 @@ import workmanager
           return
         }
         if let error = error {
-          result(["erro": error.localizedDescription])
+          let nsError = error as NSError
+          result([
+            "erroCodigo": "\(nsError.domain):\(nsError.code)",
+            "erroMensagem": nsError.localizedDescription
+          ])
           return
         }
-        guard let callbackURL = callbackURL else {
-          result(["erro": "Retorno vazio na sessão web de autenticação."])
+        guard let callbackURL = callbackURL,
+              let itens = URLComponents(url: callbackURL, resolvingAgainstBaseURL: false)?.queryItems,
+              let codigo = itens.first(where: { $0.name == "code" })?.value else {
+          result([
+            "erroCodigo": "callback_invalido",
+            "erroMensagem": "URL de retorno OAuth sem código de autorização."
+          ])
           return
         }
-        result([
-          "callbackUrl": callbackURL.absoluteString,
-          "cancelado": false
-        ])
+        self?.trocarCodigoGooglePorIdToken(
+          codigo: codigo,
+          iosClientId: iosClientId,
+          redirectUri: redirectUri,
+          codeVerifier: codeVerifier,
+          nonceBruto: nonceBruto,
+          result: result
+        )
       }
       sessao.presentationContextProvider = self
       sessao.prefersEphemeralWebBrowserSession = false
       self.sessaoWebAuthGoogle = sessao
       if !sessao.start() {
         self.sessaoWebAuthGoogle = nil
-        result(["erro": "Não foi possível iniciar ASWebAuthenticationSession."])
+        result([
+          "erroCodigo": "sessao_web_nao_iniciada",
+          "erroMensagem": "Não foi possível iniciar ASWebAuthenticationSession."
+        ])
       }
     }
   }
 
-  private func iniciarLoginNativoApple(result: @escaping FlutterResult) {
+  private func trocarCodigoGooglePorIdToken(
+    codigo: String,
+    iosClientId: String,
+    redirectUri: String,
+    codeVerifier: String,
+    nonceBruto: String,
+    result: @escaping FlutterResult
+  ) {
+    guard let urlToken = URL(string: "https://oauth2.googleapis.com/token") else {
+      result([
+        "erroCodigo": "url_token_invalida",
+        "erroMensagem": "Endpoint oauth2.googleapis.com inválido."
+      ])
+      return
+    }
+    var req = URLRequest(url: urlToken)
+    req.httpMethod = "POST"
+    req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+    var form = URLComponents()
+    form.queryItems = [
+      URLQueryItem(name: "client_id", value: iosClientId),
+      URLQueryItem(name: "code", value: codigo),
+      URLQueryItem(name: "code_verifier", value: codeVerifier),
+      URLQueryItem(name: "grant_type", value: "authorization_code"),
+      URLQueryItem(name: "redirect_uri", value: redirectUri)
+    ]
+    req.httpBody = form.percentEncodedQuery?.data(using: .utf8)
+
+    URLSession.shared.dataTask(with: req) { data, _, error in
+      if let error = error {
+        let nsError = error as NSError
+        DispatchQueue.main.async {
+          result([
+            "erroCodigo": "\(nsError.domain):\(nsError.code)",
+            "erroMensagem": nsError.localizedDescription
+          ])
+        }
+        return
+      }
+      guard let data = data,
+            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let idToken = json["id_token"] as? String,
+            !idToken.isEmpty else {
+        DispatchQueue.main.async {
+          result([
+            "erroCodigo": "troca_token_invalida",
+            "erroMensagem": "Resposta sem id_token ao trocar código Google OAuth."
+          ])
+        }
+        return
+      }
+      DispatchQueue.main.async {
+        result([
+          "idToken": idToken,
+          "nonce": nonceBruto,
+          "cancelado": false
+        ])
+      }
+    }.resume()
+  }
+
+  private func iniciarLoginNativoApple(rawNonce: String?, result: @escaping FlutterResult) {
     DispatchQueue.main.async {
       self.resultadoPendenteApple?(nil)
       self.resultadoPendenteApple = result
-      let nonceBruto = self.gerarNonceAleatorio()
+      let nonceBruto = (rawNonce != nil && !rawNonce!.isEmpty) ? rawNonce! : self.gerarNonceAleatorio()
       self.nonceBrutoAppleAtual = nonceBruto
 
       let provedor = ASAuthorizationAppleIDProvider()
@@ -332,7 +410,10 @@ import workmanager
     guard let credencial = authorization.credential as? ASAuthorizationAppleIDCredential,
           let dadosToken = credencial.identityToken,
           let idToken = String(data: dadosToken, encoding: .utf8) else {
-      callback?(["erro": "Credencial Apple sem identityToken válido."])
+      callback?([
+        "erroCodigo": "apple_token_ausente",
+        "erroMensagem": "Credencial Apple sem identityToken válido."
+      ])
       return
     }
 
@@ -364,7 +445,11 @@ import workmanager
     if let erroAuth = error as? ASAuthorizationError, erroAuth.code == .canceled {
       callback?(["cancelado": true])
     } else {
-      callback?(["erro": error.localizedDescription])
+      let nsError = error as NSError
+      callback?([
+        "erroCodigo": "\(nsError.domain):\(nsError.code)",
+        "erroMensagem": nsError.localizedDescription
+      ])
     }
   }
 

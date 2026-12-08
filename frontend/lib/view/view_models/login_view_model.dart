@@ -258,7 +258,9 @@ class LoginViewModel extends ChangeNotifier {
     } on ExcecaoAutenticacao catch (e, stackTrace) {
       _carregando = false;
       _mensagemErro = e.mensagem;
-      if (!e.ehErroUsuario) {
+      if (e.semCredencialDispositivo) {
+        AppLogger.instance.logAviso('$contextoLogErro ($e)');
+      } else if (!e.ehErroUsuario) {
         if (AppLogger.isFalhaConexaoOuTimeout(e)) {
           AppLogger.instance.logAviso('$contextoLogErro ($e)');
         } else {

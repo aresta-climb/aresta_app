@@ -16,8 +16,22 @@
 		<string>Este aplicativo precisa de acesso à localização para recursos de mapeamento e distâncias.</string>
 		<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 		<string>Este aplicativo precisa de acesso à localização para recursos de mapeamento e distâncias.</string>
+		<key>GIDClientID</key>
+		<string>737982062809-ctpcrb4vrv67es39kaqi83sfgp8mk11k.apps.googleusercontent.com</string>
+		<key>GIDServerClientID</key>
+		<string>737982062809-8tsnq2eb3a8c30rsiolfrl75f1u6h8tr.apps.googleusercontent.com</string>
 		<key>CFBundleURLTypes</key>
 		<array>
+			<dict>
+				<key>CFBundleTypeRole</key>
+				<string>Editor</string>
+				<key>CFBundleURLName</key>
+				<string>app.escalada.croquis.google</string>
+				<key>CFBundleURLSchemes</key>
+				<array>
+					<string>com.googleusercontent.apps.737982062809-ctpcrb4vrv67es39kaqi83sfgp8mk11k</string>
+				</array>
+			</dict>
 			<dict>
 				<key>CFBundleTypeRole</key>
 				<string>Editor</string>

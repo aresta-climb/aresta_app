@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/services/autenticacao/autenticador_nativo.dart';
 import 'package:frontend/services/autenticacao/cliente_supabase_autenticacao.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
+import 'package:frontend/services/autenticacao/tradutor_erros_autenticacao.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
@@ -13,21 +14,33 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+String _jwtTesteComNonce(String rawNonce) {
+  final h = base64UrlEncode(utf8.encode('{"alg":"RS256","typ":"JWT"}'))
+      .replaceAll('=', '');
+  final p = base64UrlEncode(
+    utf8.encode(jsonEncode({'sub': 'u1', 'nonce': calcularSha256Hex(rawNonce)})),
+  ).replaceAll('=', '');
+  return '$h.$p.sig';
+}
+
 class _FakeAutenticadorNativo implements AutenticadorNativo {
-  CredencialNativaOAuth? google;
-  CredencialNativaOAuth? apple;
-
-  _FakeAutenticadorNativo({this.google, this.apple});
-
   @override
   Future<CredencialNativaOAuth?> solicitarCredencialGoogle({
+    required String rawNonce,
     required String webClientId,
-    Uri? uriAutorizacaoPkce,
-    String esquemaCallback = 'aresta',
-  }) async => google;
+    required String iosClientId,
+  }) async => CredencialNativaOAuth(
+    idToken: _jwtTesteComNonce(rawNonce),
+    nonce: rawNonce,
+  );
 
   @override
-  Future<CredencialNativaOAuth?> solicitarCredencialApple() async => apple;
+  Future<CredencialNativaOAuth?> solicitarCredencialApple({
+    required String rawNonce,
+  }) async => CredencialNativaOAuth(
+    idToken: _jwtTesteComNonce(rawNonce),
+    nonce: rawNonce,
+  );
 }
 
 void main() {
@@ -223,13 +236,7 @@ void main() {
         }),
       );
 
-      final fakeNativo = _FakeAutenticadorNativo(
-        google: const CredencialNativaOAuth(idToken: 'tok-google'),
-        apple: const CredencialNativaOAuth(
-          idToken: 'tok-apple',
-          nonce: 'nonce-1',
-        ),
-      );
+      final fakeNativo = _FakeAutenticadorNativo();
       final clienteSupabase = ClienteSupabaseAutenticacao(
         clienteHttp: clienteFake,
         obterUrlSupabase: () => 'https://yzkhiaoqtxvvcyyuwmqg.supabase.co',

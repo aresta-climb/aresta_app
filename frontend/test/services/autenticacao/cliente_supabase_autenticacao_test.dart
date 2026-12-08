@@ -6,32 +6,54 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/services/autenticacao/autenticador_nativo.dart';
 import 'package:frontend/services/autenticacao/cliente_supabase_autenticacao.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
+import 'package:frontend/services/autenticacao/tradutor_erros_autenticacao.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-class _FakeAutenticadorNativo implements AutenticadorNativo {
-  CredencialNativaOAuth? respostaGoogle;
-  CredencialNativaOAuth? respostaApple;
-  Uri? ultimaUriPkceGoogle;
-  String? ultimoEsquemaGoogle;
+String _construirJwtComNonce(String sub, String rawNonce) {
+  final header = base64UrlEncode(utf8.encode('{"alg":"RS256","typ":"JWT"}'))
+      .replaceAll('=', '');
+  final payload = base64UrlEncode(
+    utf8.encode(
+      jsonEncode({
+        'sub': sub,
+        'nonce': calcularSha256Hex(rawNonce),
+      }),
+    ),
+  ).replaceAll('=', '');
+  return '$header.$payload.assinatura';
+}
 
-  _FakeAutenticadorNativo({this.respostaGoogle, this.respostaApple});
+class _FakeAutenticadorNativo implements AutenticadorNativo {
+  CredencialNativaOAuth? Function(String rawNonce)? geradorGoogle;
+  CredencialNativaOAuth? Function(String rawNonce)? geradorApple;
+  String? ultimoRawNonceGoogle;
+  String? ultimoWebClientIdGoogle;
+  String? ultimoIosClientIdGoogle;
+  String? ultimoRawNonceApple;
+
+  _FakeAutenticadorNativo({this.geradorGoogle, this.geradorApple});
 
   @override
   Future<CredencialNativaOAuth?> solicitarCredencialGoogle({
+    required String rawNonce,
     required String webClientId,
-    Uri? uriAutorizacaoPkce,
-    String esquemaCallback = 'aresta',
+    required String iosClientId,
   }) async {
-    ultimaUriPkceGoogle = uriAutorizacaoPkce;
-    ultimoEsquemaGoogle = esquemaCallback;
-    return respostaGoogle;
+    ultimoRawNonceGoogle = rawNonce;
+    ultimoWebClientIdGoogle = webClientId;
+    ultimoIosClientIdGoogle = iosClientId;
+    return geradorGoogle?.call(rawNonce);
   }
 
   @override
-  Future<CredencialNativaOAuth?> solicitarCredencialApple() async =>
-      respostaApple;
+  Future<CredencialNativaOAuth?> solicitarCredencialApple({
+    required String rawNonce,
+  }) async {
+    ultimoRawNonceApple = rawNonce;
+    return geradorApple?.call(rawNonce);
+  }
 }
 
 void main() {
@@ -231,13 +253,16 @@ void main() {
       expect(resOtp.autorIdPublicoRemoto, equals(idPublicoLocal));
     });
 
-    test('autenticarGoogleOAuth suporta id_token nativo (Android) e callbackUri PKCE in-app (iOS) sem navegador externo', () async {
+    test('autenticarGoogleOAuth unifica Android e iOS em id_token com validação de nonce SHA-256 e classifica sem_credencial_dispositivo', () async {
+      Map<String, dynamic>? ultimoCorpoIdToken;
+      var rejeitarAudience = false;
       final clienteHttp = ClienteHttpAresta.paraTestes(
         MockClient((request) async {
           if (request.url.path.endsWith('/auth/v1/token') &&
               request.url.queryParameters['grant_type'] == 'id_token') {
-            final body = jsonDecode(request.body) as Map<String, dynamic>;
-            if (body['id_token'] == 'token-invalido') {
+            ultimoCorpoIdToken =
+                jsonDecode(request.body) as Map<String, dynamic>;
+            if (rejeitarAudience) {
               return http.Response(
                 jsonEncode({'message': 'Unacceptable audience in id_token'}),
                 400,
@@ -245,33 +270,10 @@ void main() {
             }
             return http.Response(
               jsonEncode({
-                'access_token': 'jwt-google-android',
+                'access_token': 'jwt-google-unificado',
                 'user': {
-                  'id': 'uuid-google-android',
+                  'id': 'uuid-google-unificado',
                   'user_metadata': <String, dynamic>{},
-                },
-              }),
-              200,
-            );
-          }
-          if (request.url.path.endsWith('/auth/v1/token') &&
-              request.url.queryParameters['grant_type'] == 'pkce') {
-            final body = jsonDecode(request.body) as Map<String, dynamic>;
-            if (body['auth_code'] == 'codigo-expirado') {
-              return http.Response(
-                jsonEncode({'error_description': 'Código PKCE expirado.'}),
-                400,
-              );
-            }
-            return http.Response(
-              jsonEncode({
-                'access_token': 'jwt-google-ios-pkce',
-                'user': {
-                  'id': 'uuid-google-ios',
-                  'user_metadata': {
-                    'full_name': 'Atleta iOS PKCE',
-                    'avatar_url': 'https://lh3.googleusercontent.com/a/ios.jpg',
-                  },
                 },
               }),
               200,
@@ -285,9 +287,10 @@ void main() {
       );
 
       final fakeNativo = _FakeAutenticadorNativo(
-        respostaGoogle: const CredencialNativaOAuth(
-          idToken: 'id-token-google-valido',
-          nomeExibicao: 'Eduardo Android',
+        geradorGoogle: (rawNonce) => CredencialNativaOAuth(
+          idToken: _construirJwtComNonce('sub-google', rawNonce),
+          nonce: rawNonce,
+          nomeExibicao: 'Eduardo Google',
           fotoUrl: 'https://lh3.googleusercontent.com/a/android.jpg',
         ),
       );
@@ -297,39 +300,35 @@ void main() {
         autenticadorNativo: fakeNativo,
       );
 
-      // 1. Android: id_token via CredentialManager
-      final resAndroid = await cliente.autenticarGoogleOAuth(
+      // 1. Sucesso com id_token e validação criptográfica de nonce (Android e iOS)
+      final resGoogle = await cliente.autenticarGoogleOAuth(
         autorIdPublicoLocal: idPublicoLocal,
         anonKey: anonKey,
       );
-      expect(resAndroid.userId, equals('uuid-google-android'));
-      expect(resAndroid.nomeExibicao, equals('Eduardo Android'));
+      expect(resGoogle.userId, equals('uuid-google-unificado'));
+      expect(resGoogle.nomeExibicao, equals('Eduardo Google'));
       expect(
-        resAndroid.fotoUrl,
+        resGoogle.fotoUrl,
         equals('https://lh3.googleusercontent.com/a/android.jpg'),
       );
+      expect(fakeNativo.ultimoRawNonceGoogle, isNotEmpty);
       expect(
-        fakeNativo.ultimaUriPkceGoogle?.queryParameters['provider'],
-        equals('google'),
+        fakeNativo.ultimoWebClientIdGoogle,
+        equals(AutenticadorNativoCanal.idClienteWebGooglePadrao),
       );
-      expect(fakeNativo.ultimoEsquemaGoogle, equals('aresta'));
+      expect(
+        fakeNativo.ultimoIosClientIdGoogle,
+        equals(AutenticadorNativoCanal.idClienteIosGooglePadrao),
+      );
+      expect(ultimoCorpoIdToken?['provider'], equals('google'));
+      expect(
+        ultimoCorpoIdToken?['nonce'],
+        equals(fakeNativo.ultimoRawNonceGoogle),
+      );
 
-      // 2. iOS: callbackUri via ASWebAuthenticationSession + PKCE
-      fakeNativo.respostaGoogle = CredencialNativaOAuth(
-        callbackUri: Uri.parse(
-          'aresta://app.arestaclimb.com/auth-callback?code=codigo-ios-ok',
-        ),
-      );
-      final resIos = await cliente.autenticarGoogleOAuth(
-        autorIdPublicoLocal: idPublicoLocal,
-        anonKey: anonKey,
-      );
-      expect(resIos.userId, equals('uuid-google-ios'));
-      expect(resIos.nomeExibicao, equals('Atleta iOS PKCE'));
-      expect(resIos.accessToken, equals('jwt-google-ios-pkce'));
-
-      // 3. Cancelamento voluntário (cancelado: true ou access_denied no callback) -> ExcecaoAutenticacaoCancelada
-      fakeNativo.respostaGoogle = const CredencialNativaOAuth(cancelado: true);
+      // 2. Cancelamento voluntário -> ExcecaoAutenticacaoCancelada
+      fakeNativo.geradorGoogle = (_) =>
+          const CredencialNativaOAuth(cancelado: true);
       await expectLater(
         () => cliente.autenticarGoogleOAuth(
           autorIdPublicoLocal: idPublicoLocal,
@@ -338,62 +337,80 @@ void main() {
         throwsA(isA<ExcecaoAutenticacaoCancelada>()),
       );
 
-      fakeNativo.respostaGoogle = CredencialNativaOAuth(
-        callbackUri: Uri.parse(
-          'aresta://app.arestaclimb.com/auth-callback?error=access_denied',
-        ),
+      // 3. Dispositivo Android sem conta Google -> semCredencialDispositivo: true
+      fakeNativo.geradorGoogle = (_) => const CredencialNativaOAuth(
+        codigoErroNativo: 'sem_credencial_dispositivo',
+        erroNativo: 'sem_credencial_dispositivo: No credentials available',
+        semCredencialDispositivo: true,
       );
       await expectLater(
         () => cliente.autenticarGoogleOAuth(
           autorIdPublicoLocal: idPublicoLocal,
           anonKey: anonKey,
         ),
-        throwsA(isA<ExcecaoAutenticacaoCancelada>()),
+        throwsA(
+          isA<ExcecaoAutenticacao>()
+              .having(
+                (e) => e.semCredencialDispositivo,
+                'semCredencialDispositivo',
+                isTrue,
+              )
+              .having((e) => e.mensagem, 'mensagem', contains('conta Google')),
+        ),
       );
 
-      // 4. Erros operacionais: canal nulo, erroNativo, callback com erro, callback vazio, erro PKCE e erro id_token
-      for (final credencialFalha in <CredencialNativaOAuth?>[
-        null,
-        const CredencialNativaOAuth(erroNativo: 'Play Services indisponível'),
-        CredencialNativaOAuth(
-          callbackUri: Uri.parse(
-            'aresta://app.arestaclimb.com/auth-callback?error_description=Server+error',
-          ),
+      // 4. Erros operacionais: canal nulo, erroNativo, nonce inválido no JWT e erro HTTP 400 do GoTrue
+      for (final gerador in <CredencialNativaOAuth? Function(String)>[
+        (_) => null,
+        (_) => const CredencialNativaOAuth(
+          erroNativo: 'GetCredentialProviderConfigurationException',
         ),
-        CredencialNativaOAuth(
-          callbackUri: Uri.parse('aresta://app.arestaclimb.com/auth-callback'),
+        (_) => const CredencialNativaOAuth(
+          idToken: 'a.eyJzdWIiOiIxIiwibm9uY2UiOiJlcnJhZG8ifQ.c',
         ),
-        CredencialNativaOAuth(
-          callbackUri: Uri.parse(
-            'aresta://app.arestaclimb.com/auth-callback?code=codigo-expirado',
-          ),
-        ),
-        const CredencialNativaOAuth(idToken: 'token-invalido'),
       ]) {
-        fakeNativo.respostaGoogle = credencialFalha;
+        fakeNativo.geradorGoogle = gerador;
         await expectLater(
           () => cliente.autenticarGoogleOAuth(
             autorIdPublicoLocal: idPublicoLocal,
             anonKey: anonKey,
           ),
           throwsA(
-            isA<ExcecaoAutenticacao>().having(
-              (e) => e.ehErroUsuario,
-              'ehErroUsuario',
-              isFalse,
-            ),
+            isA<ExcecaoAutenticacao>()
+                .having((e) => e.ehErroUsuario, 'ehErroUsuario', isFalse)
+                .having(
+                  (e) => e.semCredencialDispositivo,
+                  'semCredencialDispositivo',
+                  isFalse,
+                ),
           ),
         );
       }
+
+      rejeitarAudience = true;
+      fakeNativo.geradorGoogle = (rawNonce) => CredencialNativaOAuth(
+        idToken: _construirJwtComNonce('sub-google', rawNonce),
+      );
+      await expectLater(
+        () => cliente.autenticarGoogleOAuth(
+          autorIdPublicoLocal: idPublicoLocal,
+          anonKey: anonKey,
+        ),
+        throwsA(
+          isA<ExcecaoAutenticacao>()
+              .having((e) => e.codigoStatusHttp, 'codigoStatusHttp', 400)
+              .having((e) => e.ehErroUsuario, 'ehErroUsuario', isFalse),
+        ),
+      );
     });
 
-    test('autenticarAppleOAuth valida id_token nativo + nonce, trata cancelamento silencioso e falha rápido sem navegador', () async {
+    test('autenticarAppleOAuth valida id_token nativo + nonce SHA-256, trata cancelamento silencioso e falha rápido sem navegador', () async {
+      var desabilitarProvedor = false;
       final clienteHttp = ClienteHttpAresta.paraTestes(
         MockClient((request) async {
           if (request.url.path.endsWith('/auth/v1/token') &&
               request.url.queryParameters['grant_type'] == 'id_token') {
-            final body = jsonDecode(request.body) as Map<String, dynamic>;
-            if (body['id_token'] == 'apple-provider-disabled') {
+            if (desabilitarProvedor) {
               return http.Response(
                 jsonEncode({
                   'code': 400,
@@ -423,9 +440,9 @@ void main() {
       );
 
       final fakeNativo = _FakeAutenticadorNativo(
-        respostaApple: const CredencialNativaOAuth(
-          idToken: 'id-token-apple-valido',
-          nonce: 'nonce-apple-123',
+        geradorApple: (rawNonce) => CredencialNativaOAuth(
+          idToken: _construirJwtComNonce('sub-apple', rawNonce),
+          nonce: rawNonce,
           nomeExibicao: 'Escalador Apple',
         ),
       );
@@ -441,9 +458,11 @@ void main() {
       );
       expect(resApple.userId, equals('uuid-apple-nativo'));
       expect(resApple.nomeExibicao, equals('Escalador Apple'));
+      expect(fakeNativo.ultimoRawNonceApple, isNotEmpty);
 
       // Cancelamento voluntário no Face ID
-      fakeNativo.respostaApple = const CredencialNativaOAuth(cancelado: true);
+      fakeNativo.geradorApple = (_) =>
+          const CredencialNativaOAuth(cancelado: true);
       await expectLater(
         () => cliente.autenticarAppleOAuth(
           autorIdPublicoLocal: idPublicoLocal,
@@ -452,13 +471,13 @@ void main() {
         throwsA(isA<ExcecaoAutenticacaoCancelada>()),
       );
 
-      // Canal nulo, erroNativo e provider_disabled 400 -> ExcecaoAutenticacao(ehErroUsuario: false)
-      for (final credencialFalha in <CredencialNativaOAuth?>[
-        null,
-        const CredencialNativaOAuth(erroNativo: 'AuthorizationError 1000'),
-        const CredencialNativaOAuth(idToken: 'apple-provider-disabled'),
+      // Canal nulo, erroNativo, nonce inválido e provider_disabled 400 -> ExcecaoAutenticacao(ehErroUsuario: false)
+      for (final gerador in <CredencialNativaOAuth? Function(String)>[
+        (_) => null,
+        (_) => const CredencialNativaOAuth(erroNativo: 'AuthorizationError 1000'),
+        (_) => const CredencialNativaOAuth(idToken: 'token-apple-sem-nonce'),
       ]) {
-        fakeNativo.respostaApple = credencialFalha;
+        fakeNativo.geradorApple = gerador;
         await expectLater(
           () => cliente.autenticarAppleOAuth(
             autorIdPublicoLocal: idPublicoLocal,
@@ -473,6 +492,22 @@ void main() {
           ),
         );
       }
+
+      desabilitarProvedor = true;
+      fakeNativo.geradorApple = (rawNonce) => CredencialNativaOAuth(
+        idToken: _construirJwtComNonce('sub-apple', rawNonce),
+      );
+      await expectLater(
+        () => cliente.autenticarAppleOAuth(
+          autorIdPublicoLocal: idPublicoLocal,
+          anonKey: anonKey,
+        ),
+        throwsA(
+          isA<ExcecaoAutenticacao>()
+              .having((e) => e.codigoStatusHttp, 'codigoStatusHttp', 400)
+              .having((e) => e.ehErroUsuario, 'ehErroUsuario', isFalse),
+        ),
+      );
     });
 
     test('sincronizarPerfilAtualizado delega ao SincronizadorPerfilSupabase e construtor padrão inicializa dependências', () async {

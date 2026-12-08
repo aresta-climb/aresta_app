@@ -616,6 +616,8 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
       'Zugangscode konnte nicht geprüft werden. Bitte erneut versuchen.',
   ChaveTexto.authErroGoogle:
       'Google-Anmeldung fehlgeschlagen. Bitte erneut versuchen.',
+  ChaveTexto.authSemContaGoogleDispositivo:
+      'Kein Google-Konto auf diesem Gerät gefunden. Füge in den Geräteeinstellungen ein Google-Konto hinzu oder melde dich per E-Mail-Code an.',
   ChaveTexto.authErroApple:
       'Apple-Anmeldung fehlgeschlagen. Bitte erneut versuchen.',
   ChaveTexto.authSemConexao:

@@ -132,28 +132,46 @@ bool ehErroEntradaUsuarioServidor(Map<String, dynamic> mapa) {
   return false;
 }
 
-/// Gera um `code_verifier` criptograficamente seguro de 56 caracteres para o fluxo OAuth 2.0 PKCE.
-String gerarCodeVerifierPkce() {
+/// Gera um `rawNonce` criptograficamente seguro para vinculação de sessões OIDC (`id_token`).
+String gerarRawNonceOidc([int tamanho = 32]) {
   const caracteres =
       'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
   final random = Random.secure();
   return List.generate(
-    56,
+    tamanho,
     (_) => caracteres[random.nextInt(caracteres.length)],
   ).join();
 }
 
-/// Calcula o `code_challenge` SHA-256 em Base64URL sem padding (`S256`) a partir do [codeVerifier].
-String calcularCodeChallengeS256(String codeVerifier) {
-  final digest = sha256.convert(utf8.encode(codeVerifier));
-  return base64UrlEncode(digest.bytes).replaceAll('=', '');
-}
+/// Calcula o resumo SHA-256 em representação hexadecimal minúscula de [texto].
+String calcularSha256Hex(String texto) =>
+    sha256.convert(utf8.encode(texto)).toString();
 
-/// Extrai parâmetros combinados de query string (`?code=...`) e fragmento (`#access_token=...`) de uma URI de retorno OAuth.
-Map<String, String> extrairParametrosCallbackOAuth(Uri uri) {
-  final resultado = <String, String>{...uri.queryParameters};
-  if (uri.fragment.contains('=')) {
-    resultado.addAll(Uri.splitQueryString(uri.fragment));
+/// Valida que o JWT [idTokenOidc] contém o claim `nonce` correspondente a [rawNonceEsperado]
+/// (em texto plano ou sob hash `sha256([rawNonceEsperado])`).
+bool validarNonceNoIdToken({
+  required String idTokenOidc,
+  required String rawNonceEsperado,
+}) {
+  final partes = idTokenOidc.trim().split('.');
+  if (partes.length != 3) {
+    return false;
   }
-  return resultado;
+  try {
+    final payloadJson = utf8.decode(
+      base64Url.decode(base64Url.normalize(partes[1])),
+    );
+    final mapa = jsonDecode(payloadJson);
+    if (mapa is! Map<String, dynamic>) {
+      return false;
+    }
+    final nonceClaim = mapa['nonce'] as String?;
+    if (nonceClaim == null || nonceClaim.isEmpty) {
+      return false;
+    }
+    return nonceClaim == rawNonceEsperado ||
+        nonceClaim == calcularSha256Hex(rawNonceEsperado);
+  } catch (_) {
+    return false;
+  }
 }
