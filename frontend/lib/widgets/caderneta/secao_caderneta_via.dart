@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../idioma/tradutor_app.dart';
+import '../../navigation/funcoes_navegacao.dart';
 import '../../theme/cores_app.dart';
 import '../../view/view_models/secao_caderneta_via_view_model.dart';
 import 'modal_registro_cadena.dart';
@@ -65,7 +66,11 @@ class _SecaoCadernetaViaState extends State<SecaoCadernetaVia> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(mensagem),
-            duration: const Duration(seconds: 2),
+            duration: const Duration(seconds: 3),
+            action: SnackBarAction(
+              label: tr(ChaveTexto.cadVerNaCaderneta),
+              onPressed: () => AppNav.toCaderneta(context),
+            ),
           ),
         );
       },
@@ -121,6 +126,28 @@ class _SecaoCadernetaViaState extends State<SecaoCadernetaVia> {
                           color: cores.chalkWhite,
                           fontWeight: FontWeight.bold,
                           fontSize: 14,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      key: const Key('btn_ver_caderneta_via'),
+                      onPressed: () => AppNav.toCaderneta(context),
+                      style: TextButton.styleFrom(
+                        foregroundColor: isCadena
+                            ? cores.fernGreen
+                            : cores.beastHide,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: Text(
+                        context.tr(ChaveTexto.cadVerNaCaderneta),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ),
