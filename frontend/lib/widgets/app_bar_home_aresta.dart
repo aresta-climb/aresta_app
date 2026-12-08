@@ -5,16 +5,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../idioma/tradutor_app.dart';
 import '../theme/cores_app.dart';
-import '../view/view_models/home_view_model.dart';
-import '../navigation/funcoes_navegacao.dart';
 import '../view/function_library/biblioteca_funcoes_comuns.dart';
+import '../view/view_models/home_view_model.dart';
 import 'micro_badge_beta.dart';
 import 'modal_beta_aberto.dart';
 
 /// Barra de aplicativo superior dedicada da página inicial do Aresta Climb (Dumb UI).
 ///
 /// Apresenta o logotipo vetorizado, a marca com selo interativo [MicroBadgeBeta]
-/// e os botões de ação para sincronização manual, feedback e acesso ao Perfil/Login.
+/// e os botões de ação para sincronização manual e feedback (o acesso ao Perfil vive
+/// na 5ª aba da barra de navegação inferior principal).
 class ArestaHomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   /// ViewModel da tela inicial para sincronização manual.
   final HomeViewModel? viewModel;
@@ -22,14 +22,10 @@ class ArestaHomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   /// Callback executado ao pressionar o botão de sincronização.
   final VoidCallback? onSync;
 
-  /// Callback executado ao pressionar o botão de perfil do escalador.
-  final VoidCallback? onProfile;
-
   const ArestaHomeAppBar({
     super.key,
     this.viewModel,
     this.onSync,
-    this.onProfile,
   });
 
   @override
@@ -40,14 +36,6 @@ class ArestaHomeAppBar extends StatelessWidget implements PreferredSizeWidget {
       onSync!();
     } else {
       viewModel?.sincronizarManual(context);
-    }
-  }
-
-  void _executarPerfil(BuildContext context) {
-    if (onProfile != null) {
-      onProfile!();
-    } else {
-      AppNav.abrirPerfilOuLogin(context);
     }
   }
 
@@ -114,15 +102,6 @@ class ArestaHomeAppBar extends StatelessWidget implements PreferredSizeWidget {
                 onPressed: () => _executarSincronizacao(context),
               ),
               buildFeedbackButton(context, color: context.colors.ashGrey),
-              IconButton(
-                key: const Key('btn_home_perfil'),
-                icon: Icon(
-                  Icons.person_outline,
-                  color: context.colors.ashGrey,
-                ),
-                tooltip: context.tr(ChaveTexto.homeMeuPerfilTooltip),
-                onPressed: () => _executarPerfil(context),
-              ),
             ],
           ),
         ],
