@@ -261,5 +261,66 @@ void main() {
         isNull,
       );
     });
+
+    test(
+      'conecta viadutos e trevos em meio de segmento mesmo em retas simplificadas por Douglas-Peucker sem vertices intermediarios',
+      () {
+        // BR-040 reta simplificada (apenas 2 vértices distantes 55 km, passando por BH sem vértice em BH nem no viaduto!)
+        // BR-381 reta simplificada (apenas 2 vértices distantes 95 km, cruzando a BR-040 em (-43.9386, -20.0500) sem vértice no cruzamento!)
+        final redeViaduto = ConstrutorRedeViariaAresta.construir(
+          rodovias: const [
+            RodoviaRegionalMapa(
+              ehPrincipal: true,
+              nivelViario: 1,
+              codigo: 'BR-040',
+              verticesLonLat: [
+                Offset(-43.9386, -19.7000),
+                Offset(-43.9386, -20.2000),
+              ],
+            ),
+            RodoviaRegionalMapa(
+              ehPrincipal: true,
+              nivelViario: 1,
+              codigo: 'BR-381',
+              verticesLonLat: [
+                Offset(-44.3000, -20.0500),
+                Offset(-43.4000, -20.0500),
+              ],
+            ),
+          ],
+          localidades: const [],
+          picos: const [
+            PicoRelevoReferencia(
+              id: 'pico_leste_br381',
+              latitude: -20.0500,
+              longitude: -43.4050,
+              altitudeBaseMetros: 750,
+              altitudePicoMetros: 1100,
+            ),
+          ],
+        );
+
+        final alcancouLeste = redeViaduto.trechosCorredorAresta.any(
+          (t) => t.verticesLonLat.any((v) => v.dx > -43.50),
+        );
+        expect(alcancouLeste, isTrue);
+
+        // Rota dedicada Usuário -> Pico também atravessa o viaduto em meio de segmento sem vértice explícito
+        final rotaUsuarioViaduto =
+            ConstrutorRedeViariaAresta.construirRotaUsuarioNaRede(
+          redeBase: redeViaduto,
+          origemUsuarioLonLat: const Offset(-43.9386, -19.8000),
+          destinoPicoLonLat: const Offset(-43.4050, -20.0500),
+        );
+        expect(rotaUsuarioViaduto, isNotNull);
+        expect(rotaUsuarioViaduto, isNotEmpty);
+        expect(
+          rotaUsuarioViaduto!.any(
+            (t) => t.verticesLonLat.any((v) => v.dx > -43.50),
+          ),
+          isTrue,
+        );
+      },
+    );
   });
 }

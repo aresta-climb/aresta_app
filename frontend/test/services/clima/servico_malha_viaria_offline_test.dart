@@ -224,6 +224,17 @@ void main() {
       expect(await servicoOffline.sincronizarSeDisponivel(forcar: true), isFalse);
 
       expect(ServicoMalhaViariaOffline.instancia, isNotNull);
+
+      // 6. Rejeita snapshot legado osm-br-v5-* salvo em disco (corte limpo para osm-br-v6 sem primary truncada)
+      final dirLegado = Directory.systemTemp.createTempSync('malha_legada_v5_');
+      addTearDown(() => dirLegado.deleteSync(recursive: true));
+      final armLegado = ArmazenamentoMalhaViariaLocal(
+        provedorDiretorioBase: () async => dirLegado.path,
+      );
+      await armLegado.salvarSnapshot(
+        _criarSnapshotViario('osm-br-v5-31-c92ec835', 'BR-040'),
+      );
+      expect(await armLegado.lerSnapshot(), isNull);
     });
   });
 }
