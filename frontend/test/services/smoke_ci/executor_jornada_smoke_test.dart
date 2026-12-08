@@ -288,7 +288,7 @@ void main() {
         'perfil_editado_modal_ui_sincronizado',
         'arvore_ui_navegada',
         'cadena_voto_e_beta_modal_ui_registrados',
-        'voto_direto_pilula_grau_via_ui',
+        'consenso_estatico_sem_pilulas_via_ui',
         'comentario_editado_modal_ui',
         'comentario_excluido_pelo_autor_ui',
         'alerta_editado_pelo_autor_ui',
