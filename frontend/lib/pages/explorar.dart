@@ -14,6 +14,7 @@ import '../view/view_models/explorar_view_model.dart';
 import '../widgets/explorar/barra_busca_filtros_explorar.dart';
 import '../widgets/explorar/controlador_camera_globo.dart';
 import '../widgets/explorar/gaveta_deslizante_explorar.dart';
+import '../widgets/explorar/lista_catalogo_explorar_classica.dart';
 import '../widgets/explorar/superficie_globo_explorar.dart';
 
 /// Página unificada da aba `Explorar` integrando Globo 3D/2D em 4 LODs,
@@ -70,13 +71,17 @@ class ExplorarPage extends StatefulWidget {
 class _ExplorarPageState extends State<ExplorarPage> {
   final ControladorCameraGlobo _controladorCamera = ControladorCameraGlobo();
   final ValueNotifier<double> _alturaGavetaPx = ValueNotifier<double>(340.0);
-  late final CenaGloboExplorarViewModel _cenaGlobo = CenaGloboExplorarViewModel(
-    lodInicialCamera: _controladorCamera.lod,
-  );
+  CenaGloboExplorarViewModel? _cenaGlobo;
+
+  CenaGloboExplorarViewModel _obterCenaGlobo() =>
+      _cenaGlobo ??= CenaGloboExplorarViewModel(
+        lodInicialCamera: _controladorCamera.lod,
+      );
 
   @override
   void initState() {
     super.initState();
+    widget.viewModel.addListener(_sincronizarCicloVidaCenaGlobo);
     widget.viewModel.solicitacaoRotaBuscaUsuario
         .addListener(_aoSolicitarRotaBuscaUsuario);
   }
@@ -85,24 +90,36 @@ class _ExplorarPageState extends State<ExplorarPage> {
   void didUpdateWidget(covariant ExplorarPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.viewModel != widget.viewModel) {
+      oldWidget.viewModel.removeListener(_sincronizarCicloVidaCenaGlobo);
       oldWidget.viewModel.solicitacaoRotaBuscaUsuario
           .removeListener(_aoSolicitarRotaBuscaUsuario);
+      widget.viewModel.addListener(_sincronizarCicloVidaCenaGlobo);
       widget.viewModel.solicitacaoRotaBuscaUsuario
           .addListener(_aoSolicitarRotaBuscaUsuario);
+      _sincronizarCicloVidaCenaGlobo();
     }
   }
 
   @override
   void dispose() {
+    widget.viewModel.removeListener(_sincronizarCicloVidaCenaGlobo);
     widget.viewModel.solicitacaoRotaBuscaUsuario
         .removeListener(_aoSolicitarRotaBuscaUsuario);
-    _cenaGlobo.dispose();
+    _cenaGlobo?.dispose();
     _controladorCamera.dispose();
     _alturaGavetaPx.dispose();
     super.dispose();
   }
 
+  void _sincronizarCicloVidaCenaGlobo() {
+    if (!widget.viewModel.globoClimaBetaAtivo && _cenaGlobo != null) {
+      _cenaGlobo!.dispose();
+      _cenaGlobo = null;
+    }
+  }
+
   void _aoSolicitarRotaBuscaUsuario() {
+    if (!widget.viewModel.globoClimaBetaAtivo) return;
     final evento = widget.viewModel.solicitacaoRotaBuscaUsuario.value;
     if (evento == null) return;
     final picoId = evento.picoId;
@@ -113,7 +130,7 @@ class _ExplorarPageState extends State<ExplorarPage> {
     );
     if (locUsuario == null || destino == null) return;
 
-    final ativouRota = _cenaGlobo.acionarRotaViariaUsuarioAtePico(
+    final ativouRota = _obterCenaGlobo().acionarRotaViariaUsuarioAtePico(
       origemUsuarioLonLat: Offset(locUsuario.longitude, locUsuario.latitude),
       picoId: picoId,
       destinoPicoLonLat: Offset(destino.longitude, destino.latitude),
@@ -202,13 +219,39 @@ class _ExplorarPageState extends State<ExplorarPage> {
               );
             }
 
+            if (!viewModel.globoClimaBetaAtivo) {
+              return ListaCatalogoExplorarClassica(
+                viewModel: viewModel,
+                aoAbrirPico: (card) => handlePicoSelection(
+                  context,
+                  viewModel.repositorioDataset,
+                  card.id,
+                  source: 'explorar',
+                ),
+                aoBaixarPico: (card) =>
+                    widget.baixarPicoComFeedback(context, card),
+                aoSincronizar: () => handleSyncServing(
+                  context,
+                  viewModel.repositorioDataset,
+                  viewModel.servicoSincronizacao,
+                ),
+                aoTrocarServing: viewModel.modoEditorAtivo
+                    ? () => mostrarDialogConexao(
+                          context,
+                          viewModel.repositorioDataset,
+                          titulo: tr(ChaveTexto.explorarTrocarServing),
+                        )
+                    : null,
+              );
+            }
+
             return Stack(
               fit: StackFit.expand,
               children: [
                 RepaintBoundary(
                   child: SuperficieGloboExplorar(
                     controlador: _controladorCamera,
-                    cenaViewModel: _cenaGlobo,
+                    cenaViewModel: _obterCenaGlobo(),
                     picos: viewModel.marcadoresGlobo,
                     referenciasRelevoCatalogo:
                         viewModel.referenciasRelevoCatalogo,
