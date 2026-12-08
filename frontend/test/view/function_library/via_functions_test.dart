@@ -3,12 +3,16 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/data/modelos/interacao_via.dart';
+import 'package:frontend/data/modelos/perfil_escalador.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
+import 'package:frontend/services/comunidade/repositorio_interacoes_via.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/view/function_library/via_functions.dart';
 import 'package:frontend/widgets/mapa_thumbnail.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../services/comunidade/repositorio_interacoes_via_fake.dart';
 
 void main() {
   group('getGrauString', () {
@@ -713,6 +717,152 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(find.text('Registrar Ascensão'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'CorpoDetalhesVia registra Tentativa sem voto, trata falha de edição e exclusão de alerta próprio e retorna ao croqui quando fromMapaPage é true',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final repoCaderneta = RepositorioCadernetaLocal(preferencias: prefs);
+        await repoCaderneta.inicializar();
+        await repoCaderneta.salvarPerfil(
+          PerfilEscalador(
+            autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+            autorNomePublico: 'Mariana Silva',
+            userId: 'uuid-mariana',
+            accessToken: 'jwt-mariana',
+          ),
+        );
+        RepositorioCadernetaLocal.instancia = repoCaderneta;
+
+        final repoFake = RepositorioInteracoesViaFake();
+        final alertaProprio = AlertaSegurancaVia.criar(
+          uid: 'alertaProp0001',
+          escaladaUid: 'viaCompleta001',
+          categoria: CategoriaAlertaSeguranca.fauna,
+          autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+          autorNomePublico: 'Mariana Silva',
+        );
+        repoFake.semearDados(
+          'viaCompleta001',
+          DadosComunidadeVia(alertasAtivos: [alertaProprio]),
+        );
+        RepositorioInteracoesViaMemoria.instancia = repoFake;
+        addTearDown(RepositorioInteracoesViaMemoria.redefinirParaTestes);
+
+        final esc = Escalada(
+          uid: 'viaCompleta001',
+          viaEsportiva: ViaEsportiva(
+            nome: 'Via do Mapa',
+            dificuldade: GrauVia_GrauVia.BR_7A,
+          ),
+        );
+        final mapaSetor = Mapa(
+          caminhoImagemMapa: 'mapas/setor.png',
+          larguraMapa: 800,
+          alturaMapa: 600,
+          referencias: [
+            Mapa_Referencia(alvoUid: 'viaCompleta001', pontosUids: ['p1']),
+          ],
+        );
+        final setor = Setor(
+          uid: 'setMapa01',
+          nome: 'Setor Mapa',
+          escaladas: [esc],
+          mapas: [mapaSetor],
+        );
+        final pico = Pico(
+          nome: 'Pico Mapa',
+          setoresOuGrupos: [
+            SetorOuGrupo(setor: ArquivoSetor(conteudo: setor)),
+          ],
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: ElevatedButton(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (rotaCtx) => Scaffold(
+                          body: buildViaBody(
+                            rotaCtx,
+                            esc,
+                            'crag1',
+                            pico: pico,
+                            setor: setor,
+                            fromMapaPage: true,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                  child: const Text('Ir para Via do Mapa'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Ir para Via do Mapa'));
+        await tester.pumpAndSettle();
+
+        // 1. Registra Tentativa pelo dock inferior -> exibe toast de tentativa sem voto
+        await tester.tap(find.byKey(const Key('btn_registrar_cadena')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Tentativa'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byKey(const Key('btn_salvar_cadena')));
+        await tester.tap(find.byKey(const Key('btn_salvar_cadena')));
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 4));
+        await tester.pumpAndSettle();
+        expect(
+          repoFake.obterDadosEscalada('viaCompleta001').consensoGrau.totalVotos,
+          0,
+        );
+
+        // 2. Falha ao editar alerta próprio exibe toast de erro e mantém alerta
+        repoFake.erroSimulado = StateError('Erro simulado de rede');
+        await tester.tap(find.byKey(const Key('bolha_alerta_FAUNA')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('btn_editar_alerta_modal')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('btn_enviar_alerta_via')));
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pumpAndSettle();
+        expect(
+          repoFake.obterDadosEscalada('viaCompleta001').alertasAtivos,
+          hasLength(1),
+        );
+
+        // 3. Exclusão confirmada do alerta próprio remove a bolha da via
+        repoFake.erroSimulado = null;
+        await tester.tap(find.byKey(const Key('bolha_alerta_FAUNA')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('btn_excluir_alerta_modal')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('btn_confirmar_exclusao_interacao_via')),
+        );
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pumpAndSettle();
+        expect(
+          repoFake.obterDadosEscalada('viaCompleta001').alertasAtivos,
+          isEmpty,
+        );
+
+        // 4. Quando fromMapaPage == true, tocar em Abrir Mapa Interativo volta para a tela anterior
+        await tester.tap(find.text('Abrir Mapa Interativo'));
+        await tester.pumpAndSettle();
+        expect(find.text('Ir para Via do Mapa'), findsOneWidget);
       },
     );
   });
