@@ -121,6 +121,18 @@ void main() {
     ),
   ];
 
+  Future<void> aguardarElementoDeIsolate(
+    WidgetTester tester,
+    Finder finder,
+  ) async {
+    for (var i = 0; i < 60 && finder.evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+    }
+  }
+
   group('SuperficieGloboExplorar', () {
     testWidgets(
       'carrega malha assincronamente quando cache frio e renderiza clusters separados por UF no LOD 0',
@@ -250,6 +262,7 @@ void main() {
         for (var i = 0; i < 32; i++) {
           await tester.pump(const Duration(milliseconds: 45));
         }
+        await aguardarElementoDeIsolate(tester, find.text('Igarapé'));
         expect(find.text('Base / Trilha'), findsNothing);
         expect(find.text('Igarapé'), findsOneWidget);
 
@@ -832,8 +845,9 @@ void main() {
           ),
         );
         await tester.pump();
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 120)),
+        await aguardarElementoDeIsolate(
+          tester,
+          find.byKey(const Key('cidade_aresta_Belo Horizonte')),
         );
         await tester.pumpAndSettle();
         expect(
@@ -894,6 +908,10 @@ void main() {
         );
         ctrl.definirLod(1.90);
         await tester.pump();
+        await aguardarElementoDeIsolate(
+          tester,
+          find.byKey(const Key('cidade_aresta_Belo Horizonte')),
+        );
         expect(
           find.byKey(const Key('cidade_aresta_Belo Horizonte')),
           findsOneWidget,
