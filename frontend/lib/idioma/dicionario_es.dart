@@ -793,6 +793,11 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
   ChaveTexto.configPerfilCadernetaSub:
       'Muestra u oculta tu perfil y registro de encadenes sin borrar tus datos locales.',
   ChaveTexto.configExibirPerfilSwitch: 'Mostrar Perfil y Libreta en pantallas',
+  ChaveTexto.configExploracaoClimaBetaTitulo: 'MAPA 3D Y CLIMA (EXPERIMENTAL)',
+  ChaveTexto.configExploracaoClimaBetaSub:
+      'Activa el mapa 3D/2D experimental con radar de lluvia y fuego en Explorar y el indicador de humedad en la página del sector.',
+  ChaveTexto.configExploracaoClimaBetaSwitch:
+      'Activar nuevo Explorar e indicador de humedad',
   ChaveTexto.configConectarEditorTitulo: 'Conectar Editor',
   ChaveTexto.configConectarEditorInstrucao:
       'Ingresa el código de 8 caracteres del Editor o escanea el código QR.',

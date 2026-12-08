@@ -792,6 +792,11 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
   ChaveTexto.configPerfilCadernetaSub:
       'Profil und Tourenbuch ein- oder ausblenden, ohne lokale Daten zu löschen.',
   ChaveTexto.configExibirPerfilSwitch: 'Profil & Tourenbuch anzeigen',
+  ChaveTexto.configExploracaoClimaBetaTitulo: '3D-KARTE & WETTER (EXPERIMENTELL)',
+  ChaveTexto.configExploracaoClimaBetaSub:
+      'Aktiviert die experimentelle 3D/2D-Karte mit Regen- und Feuerradar im Entdecken-Tab sowie die Felsfeuchte-Anzeige auf Gebietsseiten.',
+  ChaveTexto.configExploracaoClimaBetaSwitch:
+      'Neues Entdecken & Feuchteanzeige aktivieren',
   ChaveTexto.configConectarEditorTitulo: 'Editor verbinden',
   ChaveTexto.configConectarEditorInstrucao:
       'Gib den 8-stelligen Code aus dem Desktop-Editor ein oder scanne den QR-Code.',

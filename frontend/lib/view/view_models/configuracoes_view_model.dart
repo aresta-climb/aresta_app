@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import '../../idioma/tradutor_app.dart';
 import '../../services/editor_croqui.dart';
+import '../../services/preferencias/controlador_exploracao_clima_beta.dart';
 import '../../services/repositorio_dataset.dart';
 import '../function_library/funcoes_configuracoes.dart';
 
@@ -18,12 +19,17 @@ class SettingsViewModel extends ChangeNotifier {
   /// Gerenciador de configurações de editor e URLs de serving.
   final EditorDeCroqui editorDeCroqui;
 
+  final ControladorExploracaoClimaBeta _preferenciaBeta;
+
   SettingsViewModel({
     required this.datasetRepo,
     required this.editorDeCroqui,
-  }) {
+    ControladorExploracaoClimaBeta? preferenciaBeta,
+  }) : _preferenciaBeta =
+           preferenciaBeta ?? ControladorExploracaoClimaBeta.instancia {
     editorDeCroqui.isExperimentalMode.addListener(_aoAtualizar);
     editorDeCroqui.editorUrl.addListener(_aoAtualizar);
+    _preferenciaBeta.notificadorAtivo.addListener(_aoAtualizar);
     ControladorIdiomaApp.instancia.notificadorIdioma.addListener(_aoAtualizar);
   }
 
@@ -33,11 +39,19 @@ class SettingsViewModel extends ChangeNotifier {
   void dispose() {
     editorDeCroqui.isExperimentalMode.removeListener(_aoAtualizar);
     editorDeCroqui.editorUrl.removeListener(_aoAtualizar);
+    _preferenciaBeta.notificadorAtivo.removeListener(_aoAtualizar);
     ControladorIdiomaApp.instancia.notificadorIdioma.removeListener(
       _aoAtualizar,
     );
     super.dispose();
   }
+
+  /// Indica se o novo modo Explorar (Globo 3D) e o indicador de umidade estão ativos.
+  bool get exploracaoClimaBetaAtiva => _preferenciaBeta.ativo;
+
+  /// Persiste e notifica a alteração do novo modo Explorar e indicador de umidade.
+  Future<void> alterarExploracaoClimaBeta(bool ativado) =>
+      _preferenciaBeta.definirAtivo(ativado);
 
   /// Indica se o modo experimental está habilitado.
   bool get modoExperimental => editorDeCroqui.isExperimentalMode.value;

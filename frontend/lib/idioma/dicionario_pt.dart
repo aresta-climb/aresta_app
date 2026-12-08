@@ -796,6 +796,11 @@ const Map<ChaveTexto, String> dicionarioPortugues = {
   ChaveTexto.configPerfilCadernetaSub:
       'Exiba ou oculte seu perfil e o registro de cadenas nas vias sem apagar seus dados locais.',
   ChaveTexto.configExibirPerfilSwitch: 'Exibir Perfil e Caderneta nas telas',
+  ChaveTexto.configExploracaoClimaBetaTitulo: 'MAPA 3D E CLIMA (EXPERIMENTAL)',
+  ChaveTexto.configExploracaoClimaBetaSub:
+      'Ativa o mapa 3D/2D experimental com radar de clima e fogo na aba Explorar e o indicador de umidade na tela do pico.',
+  ChaveTexto.configExploracaoClimaBetaSwitch:
+      'Ativar novo Explorar e indicador de umidade',
   ChaveTexto.configConectarEditorTitulo: 'Conectar Editor',
   ChaveTexto.configConectarEditorInstrucao:
       'Digite o código de 8 caracteres gerado no Editor ou escaneie o QR Code.',

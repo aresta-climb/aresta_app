@@ -37,17 +37,23 @@ void main() {
   });
 
   group('SettingsViewModel', () {
-    test('reflete estado de modoExperimental, editorUrl e activeBaseUrl notificando ouvintes', () {
+    test('reflete estado de modoExperimental, editorUrl, activeBaseUrl e exploracaoClimaBetaAtiva notificando ouvintes', () async {
       var notificacoes = 0;
       viewModel.addListener(() => notificacoes++);
 
       expect(viewModel.modoExperimental, isFalse);
+      expect(viewModel.exploracaoClimaBetaAtiva, isFalse);
       expect(viewModel.editorUrl, isNull);
       expect(viewModel.activeBaseUrl, isNotEmpty);
 
       viewModel.alterarModoExperimental(true);
       expect(viewModel.modoExperimental, isTrue);
       expect(notificacoes, greaterThanOrEqualTo(1));
+
+      await viewModel.alterarExploracaoClimaBeta(true);
+      expect(viewModel.exploracaoClimaBetaAtiva, isTrue);
+      await viewModel.alterarExploracaoClimaBeta(false);
+      expect(viewModel.exploracaoClimaBetaAtiva, isFalse);
 
       viewModel.alterarEditorUrl('http://192.168.1.10:8080');
       expect(viewModel.editorUrl, equals('http://192.168.1.10:8080'));

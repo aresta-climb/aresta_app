@@ -776,6 +776,11 @@ const Map<ChaveTexto, String> dicionarioIngles = {
   ChaveTexto.configPerfilCadernetaSub:
       'Show or hide your profile and ascent logging on routes without erasing local data.',
   ChaveTexto.configExibirPerfilSwitch: 'Show Profile & Logbook on screens',
+  ChaveTexto.configExploracaoClimaBetaTitulo: '3D MAP & WEATHER (EXPERIMENTAL)',
+  ChaveTexto.configExploracaoClimaBetaSub:
+      'Enables the experimental 3D/2D map with rain & fire radar on the Explore tab and the rock wetness indicator on crag pages.',
+  ChaveTexto.configExploracaoClimaBetaSwitch:
+      'Enable new Explore & wetness indicator',
   ChaveTexto.configConectarEditorTitulo: 'Connect Editor',
   ChaveTexto.configConectarEditorInstrucao:
       'Enter the 8-character code from Desktop Editor or scan the QR Code.',

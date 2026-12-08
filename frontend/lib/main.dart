@@ -26,6 +26,7 @@ import 'package:frontend/services/firebase/remote_config.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/inicializacao_app.dart';
 import 'package:frontend/services/notificacoes/gerenciador_notificacao_download.dart';
+import 'package:frontend/services/preferencias/controlador_exploracao_clima_beta.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/theme/temas.dart';
 import 'package:frontend/theme/gerenciador_tema.dart';
@@ -82,6 +83,7 @@ void main() async {
     initFirebase(),
     ThemeController().loadTheme(),
     ControladorIdiomaApp.instancia.carregarDoDisco(),
+    ControladorExploracaoClimaBeta.instancia.carregarDoDisco(),
     SharedPreferences.getInstance().then((prefs) async {
       acceptedLegalVersion = await migrarTermosLegais(prefs);
     }),

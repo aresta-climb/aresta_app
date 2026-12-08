@@ -790,6 +790,11 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
   ChaveTexto.configPerfilCadernetaSub:
       'Toon of verberg je profiel en klimlogboek zonder lokale gegevens te wissen.',
   ChaveTexto.configExibirPerfilSwitch: 'Profiel & Logboek tonen',
+  ChaveTexto.configExploracaoClimaBetaTitulo: '3D-KAART & WEER (EXPERIMENTEEL)',
+  ChaveTexto.configExploracaoClimaBetaSub:
+      'Schakelt de experimentele 3D/2D-kaart met regen- en vuurradar op het tabblad Ontdekken en de rotsvochtindicator in.',
+  ChaveTexto.configExploracaoClimaBetaSwitch:
+      'Nieuw Ontdekken & vochtindicator inschakelen',
   ChaveTexto.configConectarEditorTitulo: 'Editor verbinden',
   ChaveTexto.configConectarEditorInstrucao:
       'Voer de 8-cijferige code uit de Desktop Editor in of scan de QR-code.',
