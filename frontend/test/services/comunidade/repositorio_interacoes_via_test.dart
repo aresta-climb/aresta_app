@@ -575,6 +575,24 @@ void main() {
     expect(repo.usuarioEstaAutenticado, isTrue);
     expect(repo.obterDeltaVotoUsuario('x8siJek3FiG3aB'), 1);
     expect(repo.obterDeltaVotoUsuario('outraViaNaoVotada'), isNull);
+
+    // Tentativa sem comentário é ignorada sem criar voto; Tentativa com comentário publica apenas o comentário
+    await repo.registrarAvaliacaoAscensao(
+      escaladaUid: 'outraViaNaoVotada',
+      deltaGrau: 1,
+      estiloAscensao: TipoAscensao.tentativa,
+    );
+    expect(repo.obterDadosEscalada('outraViaNaoVotada').consensoGrau.totalVotos, 0);
+    await repo.registrarAvaliacaoAscensao(
+      escaladaUid: 'outraViaNaoVotada',
+      estiloAscensao: TipoAscensao.tentativa,
+      comentarioPublico: 'Beta de tentativa sem voto',
+    );
+    expect(repo.obterDadosEscalada('outraViaNaoVotada').consensoGrau.totalVotos, 0);
+    expect(
+      repo.obterDadosEscalada('outraViaNaoVotada').comentarios.single.texto,
+      'Beta de tentativa sem voto',
+    );
     expect(prefs.getString(RepositorioInteracoesViaMemoria.chaveFilaPendente), isNotNull);
 
     // 6. Alerta de segurança reportado após falha HTTP 500 no voto anterior NÃO sofre bloqueio de fila (chega para todos os usuários!)
@@ -670,4 +688,87 @@ void main() {
       'Bloco solto na saída',
     );
   });
+
+  test(
+    'sincronizarEscalada ignora votos remotos de tentativa na hidratação local e respeita quórum mínimo de 3 autores distintos',
+    () async {
+      final prefs = await SharedPreferences.getInstance();
+      final repoCaderneta = RepositorioCadernetaLocal(preferencias: prefs);
+      await repoCaderneta.inicializar();
+      await repoCaderneta.salvarPerfil(
+        PerfilEscalador(
+          autorIdPublico: 'a1Tentativa999',
+          autorNomePublico: 'Autor Tentativa',
+          userId: 'uuid-tentativa',
+          accessToken: 'jwt-tentativa',
+        ),
+      );
+
+      final clienteFake = ClienteFilaInteracoesFake()
+        ..semearItens([
+          ItemFilaInteracao.votoGrau(
+            autorIdPublico: 'a1Tentativa999',
+            autorNomePublico: 'Autor Tentativa',
+            escaladaUid: 'v3QuorumCadena',
+            deltaGrau: 2,
+            grauSugerido: GrauVia_GrauVia.BR_8A.value,
+            tipoAscensao: TipoAscensao.tentativa,
+          ),
+        ]);
+
+      final repo = RepositorioInteracoesViaMemoria(
+        repositorioCaderneta: repoCaderneta,
+        clienteFila: clienteFake,
+        preferencias: prefs,
+      );
+      await repo.sincronizarEscalada(
+        'v3QuorumCadena',
+        codigoGrauOficial: GrauVia_GrauVia.BR_7B.value,
+      );
+
+      // O evento de tentativa não pode contar no consenso nem vazar em obterDeltaVotoUsuario
+      expect(
+        repo.obterDadosEscalada('v3QuorumCadena').consensoGrau.totalVotos,
+        0,
+      );
+      expect(
+        repo.obterDadosEscalada('v3QuorumCadena').consensoGrau.possuiConsensoMinimo,
+        isFalse,
+      );
+      expect(repo.obterDeltaVotoUsuario('v3QuorumCadena'), isNull);
+
+      // Agora 3 escaladores distintos registram cadenas reais -> transição 1 -> 2 -> 3 votos
+      final autores = [
+        ('b2CadenaAutor1', 'Escalador 1', 1),
+        ('c3CadenaAutor2', 'Escalador 2', 1),
+        ('d4CadenaAutor3', 'Escalador 3', 0),
+      ];
+      for (var idx = 0; idx < autores.length; idx++) {
+        final (autorId, nome, delta) = autores[idx];
+        await repoCaderneta.salvarPerfil(
+          PerfilEscalador(
+            autorIdPublico: autorId,
+            autorNomePublico: nome,
+            userId: 'uuid-$idx',
+            accessToken: 'jwt-$idx',
+          ),
+        );
+        await repo.registrarAvaliacaoAscensao(
+          escaladaUid: 'v3QuorumCadena',
+          deltaGrau: delta,
+          codigoGrauOficial: GrauVia_GrauVia.BR_7B.value,
+          estiloAscensao: TipoAscensao.trabalhado,
+        );
+        final consenso = repo.obterDadosEscalada('v3QuorumCadena').consensoGrau;
+        expect(consenso.totalVotos, idx + 1);
+        expect(consenso.possuiConsensoMinimo, (idx + 1) >= 3);
+      }
+
+      final consensoFinal =
+          repo.obterDadosEscalada('v3QuorumCadena').consensoGrau;
+      expect(consensoFinal.totalVotos, 3);
+      expect(consensoFinal.possuiConsensoMinimo, isTrue);
+      expect(consensoFinal.grauSugerido, '7c');
+    },
+  );
 }
