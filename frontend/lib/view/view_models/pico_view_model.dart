@@ -7,9 +7,10 @@ import '../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../idioma/tradutor_app.dart';
 import '../../data/modelos/modelos_clima_pico.dart';
 import '../../services/clima/servico_clima_altimetria.dart';
-import '../../services/repositorio_dataset.dart';
-import '../../services/http/sync_service.dart';
 import '../../services/http/servico_download_segundo_plano.dart';
+import '../../services/http/sync_service.dart';
+import '../../services/preferencias/controlador_exploracao_clima_beta.dart';
+import '../../services/repositorio_dataset.dart';
 import '../../utils/categorizacao_pico.dart';
 import '../function_library/pico_functions.dart';
 
@@ -33,6 +34,7 @@ class PicoViewModel extends ChangeNotifier {
 
   final ServicoCroquiOnline _servicoCroquiOnline;
   final ServicoClimaAltimetria _servicoClima;
+  final ControladorExploracaoClimaBeta _preferenciaBeta;
   final PicoCategorizedData _categorias;
   bool _isInitiallyDownloaded;
   bool _disposed = false;
@@ -44,6 +46,7 @@ class PicoViewModel extends ChangeNotifier {
     required this.datasetRepo,
     ServicoCroquiOnline? servicoCroquiOnline,
     ServicoClimaAltimetria? servicoClima,
+    ControladorExploracaoClimaBeta? preferenciaBeta,
   })  : _categorias = PicoCategorizedData(croqui),
         _servicoCroquiOnline = servicoCroquiOnline ??
             ServicoCroquiOnline(
@@ -51,19 +54,32 @@ class PicoViewModel extends ChangeNotifier {
               verificarPicoBaixado: (id) => datasetRepo.isPicoDownloaded(id),
             ),
         _servicoClima = servicoClima ?? ServicoClimaAltimetria.instancia,
+        _preferenciaBeta =
+            preferenciaBeta ?? ControladorExploracaoClimaBeta.instancia,
         _isInitiallyDownloaded = datasetRepo.isPicoDownloaded(cragId) {
     datasetRepo.activeDataset.addListener(_verificarStatusDownload);
     _servicoClima.addListener(notifyListeners);
+    _preferenciaBeta.notificadorAtivo.addListener(_aoAlterarPreferenciaBeta);
     ControladorIdiomaApp.instancia.notificadorIdioma
         .addListener(notifyListeners);
     iniciarPollingOnlineSeNecessario();
-    unawaited(_inicializarClimaPico());
+    if (_preferenciaBeta.ativo) {
+      unawaited(_inicializarClimaPico());
+    }
   }
 
   Future<void> _inicializarClimaPico() async {
     await _servicoClima.inicializar();
-    if (_disposed || cragId.isEmpty) return;
+    if (_disposed || cragId.isEmpty || !_preferenciaBeta.ativo) return;
     await _servicoClima.sincronizarSeNecessario(idsPicosCatalogo: [cragId]);
+  }
+
+  void _aoAlterarPreferenciaBeta() {
+    if (_disposed) return;
+    if (_preferenciaBeta.ativo) {
+      unawaited(_inicializarClimaPico());
+    }
+    notifyListeners();
   }
 
   void _verificarStatusDownload() {
@@ -83,6 +99,7 @@ class PicoViewModel extends ChangeNotifier {
     ControladorIdiomaApp.instancia.notificadorIdioma
         .removeListener(notifyListeners);
     datasetRepo.activeDataset.removeListener(_verificarStatusDownload);
+    _preferenciaBeta.notificadorAtivo.removeListener(_aoAlterarPreferenciaBeta);
     _servicoClima.removeListener(notifyListeners);
     _servicoCroquiOnline.cancelarPolling(cragId);
     super.dispose();
@@ -104,7 +121,8 @@ class PicoViewModel extends ChangeNotifier {
 
   /// Indica se a tarja de condição hídrica deve ser exibida na `PicoDetailsPage`.
   bool get exibirStatusUmidade =>
-      umidadePico.nivel.estaUmido || _servicoClima.temSnapshotClima;
+      _preferenciaBeta.ativo &&
+      (umidadePico.nivel.estaUmido || _servicoClima.temSnapshotClima);
 
   /// Indica se o pico está atualmente salvo no armazenamento offline.
   bool get isDownloaded => datasetRepo.isPicoDownloaded(cragId);

@@ -24,6 +24,7 @@ import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:frontend/services/http/sync_rede.dart';
 import 'package:frontend/services/notificacoes/gerenciador_notificacao_download.dart';
+import 'package:frontend/services/preferencias/controlador_exploracao_clima_beta.dart';
 import 'package:frontend/widgets/banner_modo_online.dart';
 import 'package:frontend/widgets/linha_credito_autor.dart';
 import 'package:frontend/widgets/modal_confirmacao_saida.dart';
@@ -2242,6 +2243,7 @@ void main() {
     });
 
     tearDown(() async {
+      ControladorExploracaoClimaBeta.instancia.restaurarPadraoEmMemoria();
       servicoClima.dispose();
       ServicoClimaAltimetria.redefinirParaTestes();
       if (dirClima.existsSync()) {
@@ -2255,6 +2257,28 @@ void main() {
       'exibe o cartão conservador de 4 dias na página do pico (hoje, há 1 dia, reinício por chuva recente e estado seco)',
       (tester) async {
         final repo = _FakeDatasetRepository();
+        // Por padrao (beta desligado), o indicador de umidade fica oculto na PicoDetailsPage
+        final vmDesligado = PicoViewModel(
+          pico: Pico()
+            ..nome = 'Sinuosa'
+            ..estado = 'MG',
+          croqui: Croqui(),
+          cragId: 'pico_muito_molhado',
+          datasetRepo: repo,
+          servicoClima: servicoClima,
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: construirTemaEscuro(),
+            home: PicoDetailsPage(viewModel: vmDesligado),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('barra_janela_secagem_pico')), findsNothing);
+
+        await ControladorExploracaoClimaBeta.instancia.definirAtivo(true);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('barra_janela_secagem_pico')), findsOneWidget);
 
         Future<void> montarPico(String id, String nome) async {
           final vm = PicoViewModel(
@@ -2317,6 +2341,7 @@ void main() {
       'exibe bolha de idioma na página inicial do pico e traduz abas e selo climático ao alternar idioma',
       (tester) async {
         SharedPreferences.setMockInitialValues({});
+        await ControladorExploracaoClimaBeta.instancia.definirAtivo(true);
         addTearDown(ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria);
         final repo = _FakeDatasetRepository();
         final vm = PicoViewModel(
