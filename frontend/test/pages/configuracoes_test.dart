@@ -58,16 +58,32 @@ void main() {
     }
   });
 
-  testWidgets('SettingsPage deve renderizar o título de configurações', (tester) async {
+  testWidgets('SettingsPage deve renderizar o título de configurações e alternar switch de Globo 3D e Clima Beta', (tester) async {
+    final vm = SettingsViewModel(
+      datasetRepo: mockRepo,
+      editorDeCroqui: mockEditor,
+    );
+    addTearDown(vm.dispose);
+
     await tester.pumpWidget(MaterialApp(
-      home: SettingsPage(
-        viewModel: SettingsViewModel(
-          datasetRepo: mockRepo,
-          editorDeCroqui: mockEditor,
-        ),
-      ),
+      theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+      home: SettingsPage(viewModel: vm),
     ));
     expect(find.text('Configurações'), findsOneWidget);
+    expect(vm.exploracaoClimaBetaAtiva, isFalse);
+
+    final switchBeta = find.byKey(const Key('switch_exploracao_clima_beta'));
+    await tester.ensureVisible(switchBeta);
+    await tester.pumpAndSettle();
+    await tester.tap(switchBeta);
+    await tester.pumpAndSettle();
+    expect(vm.exploracaoClimaBetaAtiva, isTrue);
+
+    await tester.ensureVisible(switchBeta);
+    await tester.pumpAndSettle();
+    await tester.tap(switchBeta);
+    await tester.pumpAndSettle();
+    expect(vm.exploracaoClimaBetaAtiva, isFalse);
   });
 
   testWidgets('SettingsPage deve exibir a versão com (Beta Aberto) e abrir o modal ao tocar', (tester) async {

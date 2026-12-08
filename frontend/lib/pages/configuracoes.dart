@@ -6,6 +6,7 @@ import '../idioma/tradutor_app.dart';
 import '../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../view/function_library/funcoes_configuracoes.dart';
 import '../view/view_models/configuracoes_view_model.dart';
+import '../widgets/configuracoes/cartao_exploracao_clima_beta.dart';
 import '../widgets/configuracoes/cartao_preferencia_idioma.dart';
 
 /// Página de Configurações do aplicativo (Dumb UI).
@@ -39,6 +40,11 @@ class SettingsPage extends StatelessWidget {
                     const CartaoPreferenciaIdioma(),
                     const SizedBox(height: 16),
                     buildThemeSelectionCard(context),
+                    CartaoExploracaoClimaBeta(
+                      ativo: viewModel.exploracaoClimaBetaAtiva,
+                      aoAlterar: (ativo) =>
+                          viewModel.alterarExploracaoClimaBeta(ativo),
+                    ),
                     const SizedBox(height: 16),
                     buildEditorCard(
                       context: context,
