@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/data/modelos/modelos_clima_pico.dart';
+import 'package:frontend/services/clima/servico_elevacao_offline.dart';
 import 'package:frontend/utils/construtor_rede_viaria_aresta.dart';
 import 'package:frontend/widgets/explorar/componentes_marcador_globo.dart';
 import 'package:frontend/widgets/explorar/controlador_camera_globo.dart';
@@ -35,6 +36,7 @@ Future<ui.Image> _criarTexturaTeste16x8() async {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   const malhaTeste = MalhaGeograficaGlobo(
     continentes: [
       PoligonoGeografico(
@@ -296,5 +298,93 @@ void main() {
 
       gravador.endRecording().dispose();
     });
+
+    test(
+      'PintorPlanetaGlobo com assets reais (NASA + malha IBGE + SRTM regional) não vaza filtro azul nem degrau horizontal em nenhum LOD regional/local 3D ou 2D',
+      () async {
+        final malhaReal = await MalhaGeograficaGlobo.carregarDoAssetBundle();
+        final texturaReal = await TexturaGloboNasa.carregarDoAssetBundle(
+          usarCache: false,
+          larguraAlvo: 512,
+        );
+        final elevacaoReal = ServicoElevacaoOffline();
+        await elevacaoReal.inicializar();
+        addTearDown(() {
+          texturaReal.dispose();
+          elevacaoReal.dispose();
+        });
+
+        const picosReais = <PicoRelevoReferencia>[
+          PicoRelevoReferencia(
+            id: 'igarape',
+            latitude: -20.07,
+            longitude: -44.32,
+            altitudeBaseMetros: 960,
+            altitudePicoMetros: 1430,
+          ),
+          PicoRelevoReferencia(
+            id: 'diamantina',
+            latitude: -18.24,
+            longitude: -43.60,
+            altitudeBaseMetros: 1150,
+            altitudePicoMetros: 1450,
+          ),
+          PicoRelevoReferencia(
+            id: 'januaria',
+            latitude: -15.48,
+            longitude: -44.36,
+            altitudeBaseMetros: 480,
+            altitudePicoMetros: 780,
+          ),
+        ];
+
+        const tela = ui.Size(400, 820);
+        for (final modo3D in [true, false]) {
+          for (final lod in [1.68, 1.85, 2.05, 2.65]) {
+            final ctrl = ControladorCameraGlobo(
+              latitudeInicial: -18.6,
+              longitudeInicial: -44.3,
+              lodInicial: lod,
+              modo3DInicial: modo3D,
+            )..atualizarAlturaGaveta(56.0);
+
+            final gravador = ui.PictureRecorder();
+            final canvas = ui.Canvas(gravador);
+            PintorPlanetaGlobo(
+              controlador: ctrl,
+              malha: malhaReal,
+              texturaNasa: texturaReal,
+              picosReferencia: picosReais,
+              amostradorElevacaoReal: (lat, lon) => elevacaoReal
+                  .amostrarElevacaoReal(latitude: lat, longitude: lon),
+              sonarPico: null,
+              progressoSonar: 1.0,
+              progressoLuzViaria: 0.0,
+            ).paint(canvas, tela);
+            ctrl.dispose();
+
+            final picture = gravador.endRecording();
+            final img = await picture.toImage(400, 820);
+            picture.dispose();
+            final rgba =
+                (await img.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+            img.dispose();
+
+            for (final y in [60, 140, 220, 320, 460, 620, 740]) {
+              final off = (y * 400 + 200) * 4;
+              final r = rgba.getUint8(off);
+              final g = rgba.getUint8(off + 1);
+              final b = rgba.getUint8(off + 2);
+              expect(
+                b - r,
+                lessThan(16),
+                reason:
+                    'Vazamento azulado em modo3D=$modo3D lod=$lod y=$y -> RGB($r,$g,$b)',
+              );
+            }
+          }
+        }
+      },
+    );
   });
 }
