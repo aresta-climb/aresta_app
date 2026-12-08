@@ -43,6 +43,9 @@ export 'package:frontend/services/inicializacao_app.dart'
         ResultadoResolucaoColdStart,
         configurarExibicaoPontaAPonta,
         configurarGestaoMemoria,
+        configurarOpcoesInicializacaoSentry,
+        detectarExecucaoFirebaseTestLab,
+        kCanalCicloVidaNativo,
         registrarOuvintesLiveReload,
         resolverDestinoInicialColdStart,
         setupAppServices;
@@ -70,6 +73,7 @@ void main() async {
 
   final editorDeCroqui = EditorDeCroqui();
   int? acceptedLegalVersion;
+  bool emRoboLoja = false;
 
   // Executa tarefas independentes de inicialização em paralelo para acelerar o Cold Start
   await Future.wait([
@@ -82,6 +86,9 @@ void main() async {
       acceptedLegalVersion = await migrarTermosLegais(prefs);
     }),
     editorDeCroqui.loadFromDisk(),
+    detectarExecucaoFirebaseTestLab().then((valor) {
+      emRoboLoja = valor;
+    }),
   ]);
 
   // Instancia e inicializa o repositório
@@ -127,11 +134,11 @@ void main() async {
   // Inicializa o Sentry encadeando os handlers globais do Crashlytics e executando o appRunner
   if (kSentryDsn.isNotEmpty) {
     await SentryFlutter.init(
-      (options) {
-        options.dsn = kSentryDsn;
-        options.sendDefaultPii = false;
-        options.maxBreadcrumbs = 100;
-      },
+      (options) => configurarOpcoesInicializacaoSentry(
+        options,
+        dsn: kSentryDsn,
+        emRoboLoja: emRoboLoja,
+      ),
       appRunner: iniciarAplicativo,
     );
   } else {

@@ -13,6 +13,7 @@ import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
@@ -65,11 +66,16 @@ class MainActivity : FlutterActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             CANAL_CICLO_VIDA
         ).setMethodCallHandler { call, result ->
-            if (call.method == "minimizarTarefa") {
-                val movido = moveTaskToBack(true)
-                result.success(movido)
-            } else {
-                result.notImplemented()
+            when (call.method) {
+                "minimizarTarefa" -> {
+                    val movido = moveTaskToBack(true)
+                    result.success(movido)
+                }
+                "estaEmFirebaseTestLab" -> {
+                    val valor = Settings.System.getString(contentResolver, "firebase.test.lab")
+                    result.success("true".equals(valor, ignoreCase = true))
+                }
+                else -> result.notImplemented()
             }
         }
 

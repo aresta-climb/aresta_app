@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:app_links/app_links.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 
@@ -245,4 +246,56 @@ Future<ResultadoResolucaoColdStart> resolverDestinoInicialColdStart(
     mensagemAvisoInicial: mensagemAviso,
     itemSemConexaoInicial: itemSemConexao,
   );
+}
+
+/// Canal nativo de ciclo de vida e introspecção de ambiente Android (`MainActivity.kt`).
+const MethodChannel kCanalCicloVidaNativo = MethodChannel(
+  'app.escalada.croquis/ciclo_vida',
+);
+
+/// Consulta o sistema Android (`Settings.System("firebase.test.lab")`) para identificar
+/// execuções automatizadas em dispositivos físicos do Firebase Test Lab / Google Play Pre-Launch Report.
+///
+/// Em plataformas sem esse canal nativo (iOS, desktop ou testes sem handler), retorna `false`.
+Future<bool> detectarExecucaoFirebaseTestLab({
+  MethodChannel canal = kCanalCicloVidaNativo,
+}) async {
+  try {
+    final resposta = await canal.invokeMethod<bool>('estaEmFirebaseTestLab');
+    return resposta == true;
+  } on MissingPluginException {
+    return false;
+  } on PlatformException {
+    return false;
+  }
+}
+
+/// Configura as opções de inicialização do [SentryFlutter] aplicando o ambiente operacional
+/// (`development`, `pre_launch_report` ou `production`) e a tag `robo_loja: "true"` quando
+/// o aplicativo está sendo exercitado pelo Firebase Test Lab / Relatório de Pré-lançamento.
+void configurarOpcoesInicializacaoSentry(
+  SentryFlutterOptions options, {
+  required String dsn,
+  required bool emRoboLoja,
+  bool emModoDesenvolvimento = kModoDesenvolvimento,
+}) {
+  options.dsn = dsn;
+  options.sendDefaultPii = false;
+  options.maxBreadcrumbs = 100;
+  if (emModoDesenvolvimento) {
+    options.environment = 'development';
+  } else if (emRoboLoja) {
+    options.environment = 'pre_launch_report';
+  } else {
+    options.environment = 'production';
+  }
+  if (emRoboLoja) {
+    options.beforeSend = (SentryEvent event, Hint hint) {
+      event.tags = <String, String>{
+        ...?event.tags,
+        'robo_loja': 'true',
+      };
+      return event;
+    };
+  }
 }

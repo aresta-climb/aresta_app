@@ -11,6 +11,7 @@ import 'package:http/http.dart' as http;
 import 'package:mocktail/mocktail.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:workmanager/workmanager.dart';
@@ -754,4 +755,91 @@ void main() {
       );
     },
   );
+
+  group('Detecção Firebase Test Lab e Configuração de Ambiente Sentry', () {
+    tearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(kCanalCicloVidaNativo, null);
+    });
+
+    test(
+      'detectarExecucaoFirebaseTestLab retorna false sem handler, sob PlatformException ou resposta falsa e true quando ativo',
+      () async {
+        // 1. Sem handler nativo registrado (MissingPluginException)
+        expect(await detectarExecucaoFirebaseTestLab(), isFalse);
+
+        // 2. Handler retornando false
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(kCanalCicloVidaNativo, (call) async {
+          if (call.method == 'estaEmFirebaseTestLab') return false;
+          return null;
+        });
+        expect(await detectarExecucaoFirebaseTestLab(), isFalse);
+
+        // 3. Handler lançando PlatformException
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(kCanalCicloVidaNativo, (call) async {
+          throw PlatformException(code: 'ERRO_SETTINGS');
+        });
+        expect(await detectarExecucaoFirebaseTestLab(), isFalse);
+
+        // 4. Handler retornando true (dispositivo físico no Firebase Test Lab)
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(kCanalCicloVidaNativo, (call) async {
+          if (call.method == 'estaEmFirebaseTestLab') return true;
+          return null;
+        });
+        expect(await detectarExecucaoFirebaseTestLab(), isTrue);
+      },
+    );
+
+    test(
+      'configurarOpcoesInicializacaoSentry define environment correto e injeta tag robo_loja em eventos do Test Lab',
+      () async {
+        // 1. Modo desenvolvimento / RELEASE_LOCAL
+        final opcoesDev = SentryFlutterOptions();
+        configurarOpcoesInicializacaoSentry(
+          opcoesDev,
+          dsn: 'https://pub@o1.ingest.sentry.io/1',
+          emRoboLoja: false,
+          emModoDesenvolvimento: true,
+        );
+        expect(opcoesDev.dsn, equals('https://pub@o1.ingest.sentry.io/1'));
+        expect(opcoesDev.environment, equals('development'));
+        expect(opcoesDev.sendDefaultPii, isFalse);
+        expect(opcoesDev.maxBreadcrumbs, equals(100));
+        expect(opcoesDev.beforeSend, isNull);
+
+        // 2. Modo release oficial em aparelho real de usuário final
+        final opcoesProd = SentryFlutterOptions();
+        configurarOpcoesInicializacaoSentry(
+          opcoesProd,
+          dsn: 'https://pub@o1.ingest.sentry.io/1',
+          emRoboLoja: false,
+          emModoDesenvolvimento: false,
+        );
+        expect(opcoesProd.environment, equals('production'));
+        expect(opcoesProd.beforeSend, isNull);
+
+        // 3. Modo release oficial em aparelho físico do Firebase Test Lab
+        final opcoesRobo = SentryFlutterOptions();
+        configurarOpcoesInicializacaoSentry(
+          opcoesRobo,
+          dsn: 'https://pub@o1.ingest.sentry.io/1',
+          emRoboLoja: true,
+          emModoDesenvolvimento: false,
+        );
+        expect(opcoesRobo.environment, equals('pre_launch_report'));
+        expect(opcoesRobo.beforeSend, isNotNull);
+
+        final eventoOriginal = SentryEvent(tags: const {'existente': 'ok'});
+        final eventoProcessado = await opcoesRobo.beforeSend!(
+          eventoOriginal,
+          Hint(),
+        );
+        expect(eventoProcessado?.tags?['existente'], equals('ok'));
+        expect(eventoProcessado?.tags?['robo_loja'], equals('true'));
+      },
+    );
+  });
 }
