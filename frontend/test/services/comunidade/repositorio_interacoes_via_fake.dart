@@ -101,7 +101,7 @@ class RepositorioInteracoesViaFake implements RepositorioInteracoesVia {
   @override
   Future<void> registrarAvaliacaoAscensao({
     required String escaladaUid,
-    required int deltaGrau,
+    int? deltaGrau,
     int? codigoGrauOficial,
     int? grauSugerido,
     bool ehBoulder = false,
@@ -112,23 +112,34 @@ class RepositorioInteracoesViaFake implements RepositorioInteracoesVia {
       throw erroSimulado!;
     }
     final atual = obterDadosEscalada(escaladaUid);
-    final dist = Map<int, int>.from(atual.consensoGrau.distribuicaoDeltas);
-    final votoAnterior = _votosUsuario[escaladaUid];
-    if (votoAnterior != null && (dist[votoAnterior] ?? 0) > 0) {
-      dist[votoAnterior] = dist[votoAnterior]! - 1;
+    final registrarVoto =
+        deltaGrau != null && (estiloAscensao == null || estiloAscensao.isCadena);
+    ConsensoGrauVia novoConsenso = atual.consensoGrau;
+
+    if (registrarVoto) {
+      final dist = Map<int, int>.from(atual.consensoGrau.distribuicaoDeltas);
+      final votoAnterior = _votosUsuario[escaladaUid];
+      if (votoAnterior != null && (dist[votoAnterior] ?? 0) > 0) {
+        dist[votoAnterior] = dist[votoAnterior]! - 1;
+      }
+      dist[deltaGrau] = (dist[deltaGrau] ?? 0) + 1;
+      _votosUsuario[escaladaUid] = deltaGrau;
+      final total = votoAnterior != null
+          ? atual.consensoGrau.totalVotos
+          : atual.consensoGrau.totalVotos + 1;
+      final codEfetivo =
+          grauSugerido ??
+          deslocarCodigoGrau(codigoGrauOficial, deltaGrau, ehBoulder: ehBoulder);
+      final textoGrau =
+          formatarGrauPorCodigo(codEfetivo, ehBoulder: ehBoulder) ??
+          atual.consensoGrau.grauSugerido ??
+          '—';
+      novoConsenso = ConsensoGrauVia(
+        grauSugerido: textoGrau,
+        totalVotos: total,
+        distribuicaoDeltas: Map.unmodifiable(dist),
+      );
     }
-    dist[deltaGrau] = (dist[deltaGrau] ?? 0) + 1;
-    _votosUsuario[escaladaUid] = deltaGrau;
-    final total = votoAnterior != null
-        ? atual.consensoGrau.totalVotos
-        : atual.consensoGrau.totalVotos + 1;
-    final codEfetivo =
-        grauSugerido ??
-        deslocarCodigoGrau(codigoGrauOficial, deltaGrau, ehBoulder: ehBoulder);
-    final textoGrau =
-        formatarGrauPorCodigo(codEfetivo, ehBoulder: ehBoulder) ??
-        atual.consensoGrau.grauSugerido ??
-        '—';
 
     final comentarios = List<ComentarioComunidadeVia>.from(atual.comentarios);
     final comentarioLimpo = comentarioPublico?.trim();
@@ -146,12 +157,12 @@ class RepositorioInteracoesViaFake implements RepositorioInteracoesVia {
       );
     }
 
+    if (!registrarVoto && (comentarioLimpo == null || comentarioLimpo.isEmpty)) {
+      return;
+    }
+
     _dados[escaladaUid] = atual.copyWith(
-      consensoGrau: ConsensoGrauVia(
-        grauSugerido: textoGrau,
-        totalVotos: total,
-        distribuicaoDeltas: Map.unmodifiable(dist),
-      ),
+      consensoGrau: novoConsenso,
       comentarios: List.unmodifiable(comentarios),
     );
     _versao.value++;
