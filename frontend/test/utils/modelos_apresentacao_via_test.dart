@@ -8,12 +8,12 @@ import 'package:frontend/utils/modelos_apresentacao_via.dart';
 
 void main() {
   test(
-    'ApresentacaoConsensoGrauVia.deConsenso computa proporções do anel, faixas e 5 pílulas de voto (-2..+2)',
+    'ApresentacaoConsensoGrauVia.deConsenso exige mínimo de 3 votos para exibir grau comunitário e faixas estáticas',
     () {
       // ignore: prefer_const_constructors
       final semVotos = ApresentacaoConsensoGrauVia.semVotos();
       expect(semVotos.possuiVotos, isFalse);
-      expect(semVotos.pilulasVoto, isEmpty);
+      expect(semVotos.rotuloEstadoSemConsenso, 'Sem votos');
 
       final vazio = ApresentacaoConsensoGrauVia.deConsenso(
         const ConsensoGrauVia.vazio(),
@@ -21,11 +21,58 @@ void main() {
         ehBoulder: false,
       );
       expect(vazio.possuiVotos, isFalse);
-      expect(vazio.pilulasVoto, hasLength(5));
-      expect(vazio.pilulasVoto[2].grauExibicao, '7a');
-      expect(vazio.pilulasVoto[2].subtituloDelta, 'Justo');
-      expect(vazio.pilulasVoto.any((p) => p.selecionada), isFalse);
+      expect(vazio.grauSugerido, isNull);
+      expect(vazio.rotuloEstadoSemConsenso, 'Sem votos');
+      expect(vazio.subtituloTendencia, 'Registre sua ascensão para avaliar');
+      expect(vazio.faixasDistribuicao, isEmpty);
 
+      // Com 1 ou 2 votos (< 3), oculta o grau sugerido e exibe consenso em formação
+      final apenasUmVoto = ApresentacaoConsensoGrauVia.deConsenso(
+        const ConsensoGrauVia(
+          grauSugerido: '7b',
+          totalVotos: 1,
+          distribuicaoDeltas: {1: 1},
+        ),
+        codigoGrauOficial: GrauVia_GrauVia.BR_7A.value,
+        ehBoulder: false,
+      );
+      expect(apenasUmVoto.possuiVotos, isFalse);
+      expect(apenasUmVoto.grauSugerido, isNull);
+      expect(apenasUmVoto.rotuloEstadoSemConsenso, 'Em formação');
+      expect(apenasUmVoto.subtituloTendencia, 'Mínimo de 3 votos (1/3)');
+      expect(apenasUmVoto.faixasDistribuicao, isEmpty);
+
+      final apenasDoisVotos = ApresentacaoConsensoGrauVia.deConsenso(
+        const ConsensoGrauVia(
+          grauSugerido: '7b',
+          totalVotos: 2,
+          distribuicaoDeltas: {1: 2},
+        ),
+        codigoGrauOficial: GrauVia_GrauVia.BR_7A.value,
+        ehBoulder: false,
+      );
+      expect(apenasDoisVotos.possuiVotos, isFalse);
+      expect(apenasDoisVotos.grauSugerido, isNull);
+      expect(apenasDoisVotos.rotuloEstadoSemConsenso, 'Em formação');
+      expect(apenasDoisVotos.subtituloTendencia, 'Mínimo de 3 votos (2/3)');
+      expect(apenasDoisVotos.faixasDistribuicao, isEmpty);
+
+      // Exatamente no limiar de 3 votos, desbloqueia grau sugerido e barras de distribuição
+      final exatamenteTresVotos = ApresentacaoConsensoGrauVia.deConsenso(
+        const ConsensoGrauVia(
+          grauSugerido: '7a',
+          totalVotos: 3,
+          distribuicaoDeltas: {0: 3},
+        ),
+        codigoGrauOficial: GrauVia_GrauVia.BR_7A.value,
+        ehBoulder: false,
+      );
+      expect(exatamenteTresVotos.possuiVotos, isTrue);
+      expect(exatamenteTresVotos.grauSugerido, '7a');
+      expect(exatamenteTresVotos.rotuloEstadoSemConsenso, isEmpty);
+      expect(exatamenteTresVotos.faixasDistribuicao, hasLength(5));
+
+      // A partir de 3 votos, revela o grau sugerido e a distribuição estática
       final apresentacao = ApresentacaoConsensoGrauVia.deConsenso(
         const ConsensoGrauVia(
           grauSugerido: '7b',
@@ -34,22 +81,27 @@ void main() {
         ),
         codigoGrauOficial: GrauVia_GrauVia.BR_7A.value,
         ehBoulder: false,
-        deltaVotoUsuario: 1,
       );
 
+      expect(apresentacao.possuiVotos, isTrue);
+      expect(apresentacao.grauSugerido, '7b');
+      expect(apresentacao.rotuloEstadoSemConsenso, isEmpty);
       expect(apresentacao.votosSuaves, 1);
       expect(apresentacao.votosJustos, 2);
       expect(apresentacao.votosDuros, 7);
-      expect(apresentacao.deltaVotoUsuario, 1);
       expect(apresentacao.faixasDistribuicao, hasLength(5));
       expect(
         apresentacao.faixasDistribuicao.firstWhere((f) => f.delta == 1).ehModa,
         isTrue,
       );
-      expect(
-        apresentacao.pilulasVoto.firstWhere((p) => p.delta == 1).selecionada,
-        isTrue,
+
+      final semDeltas = ApresentacaoConsensoGrauVia.deConsenso(
+        const ConsensoGrauVia(grauSugerido: '7b', totalVotos: 3),
+        codigoGrauOficial: null,
+        ehBoulder: false,
       );
+      expect(semDeltas.possuiVotos, isTrue);
+      expect(semDeltas.subtituloTendencia, '3 avaliações');
     },
   );
 
