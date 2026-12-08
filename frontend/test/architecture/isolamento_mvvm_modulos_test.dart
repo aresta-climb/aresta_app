@@ -218,6 +218,10 @@ void main() {
       const arquivosPuros = <String>[
         'lib/view/view_models/explorar_view_model.dart',
         'lib/view/view_models/cena_globo_explorar_view_model.dart',
+        'lib/view/view_models/via_view_model.dart',
+        'lib/view/view_models/registro_cadena_view_model.dart',
+        'lib/view/view_models/secao_caderneta_via_view_model.dart',
+        'lib/view/view_models/hub_perfil_caderneta_view_model.dart',
         'lib/services/preferencias/controlador_exploracao_clima_beta.dart',
       ];
       for (final caminho in arquivosPuros) {
