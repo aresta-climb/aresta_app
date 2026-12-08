@@ -3,6 +3,7 @@
 
 import 'dart:async';
 import 'dart:collection';
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
@@ -40,6 +41,8 @@ class CenaGloboExplorarViewModel extends ChangeNotifier {
   MalhaGeograficaGlobo? _malhaMemoizada;
   int _assinaturaPicosMemoizada = -1;
   RedeViariaArestaGlobo? _redeViariaMemoizada;
+  MalhaGeograficaGlobo? _malhaEmConstrucaoBg;
+  int _assinaturaEmConstrucaoBg = -1;
 
   String? _picoRotaUsuarioId;
   RedeViariaArestaGlobo? _redeRotaUsuarioAtiva;
@@ -162,18 +165,22 @@ class CenaGloboExplorarViewModel extends ChangeNotifier {
 
   /// Amostra sincronamente em `O(1)` a altitude SRTM real (100% invariante ao zoom da câmera).
   double? amostrarElevacaoReal(double latitude, double longitude) =>
-      _servicoElevacao.amostrarElevacaoReal(
-        latitude: latitude,
-        longitude: longitude,
-      );
+      _servicoElevacao.amostrarElevacaoReal(latitude: latitude, longitude: longitude);
 
-  RedeViariaArestaGlobo? _obterRedeViariaBase(List<PicoRelevoReferencia> picos) {
+  RedeViariaArestaGlobo? _obterRedeViariaBase(
+    List<PicoRelevoReferencia> picos, {
+    bool permitirBackground = false,
+  }) {
     final malhaAtual = _malha;
     if (malhaAtual == null) return null;
     final assinatura = ConstrutorRedeViariaAresta.calcularAssinaturaPicos(picos);
     if (_redeViariaMemoizada != null &&
         identical(_malhaMemoizada, malhaAtual) &&
         _assinaturaPicosMemoizada == assinatura) {
+      return _redeViariaMemoizada;
+    }
+    if (permitirBackground && malhaAtual.rodoviasProximas.length > 64) {
+      _agendarConstrucaoRedeViariaBackground(malhaAtual, picos, assinatura);
       return _redeViariaMemoizada;
     }
     final construida = ConstrutorRedeViariaAresta.construir(
@@ -187,18 +194,44 @@ class CenaGloboExplorarViewModel extends ChangeNotifier {
     return construida;
   }
 
-  /// Obtém em `O(1)` a [RedeViariaArestaGlobo] ativa (malha regional completa, rede em retração
-  /// rápida para o ponto 0 ou linha única Usuário -> Pico).
+  static Future<RedeViariaArestaGlobo> _construirRedeEmIsolate(
+    List<RodoviaRegionalMapa> rodovias,
+    List<LocalidadeRegionalMapa> localidades,
+    List<PicoRelevoReferencia> picos,
+  ) =>
+      Isolate.run(() => ConstrutorRedeViariaAresta.construir(
+            rodovias: rodovias,
+            localidades: localidades,
+            picos: picos,
+          ));
+
+  void _agendarConstrucaoRedeViariaBackground(
+    MalhaGeograficaGlobo malhaAlvo,
+    List<PicoRelevoReferencia> picosAlvo,
+    int assinatura,
+  ) {
+    if (identical(_malhaEmConstrucaoBg, malhaAlvo) && _assinaturaEmConstrucaoBg == assinatura) return;
+    _malhaEmConstrucaoBg = malhaAlvo;
+    _assinaturaEmConstrucaoBg = assinatura;
+    unawaited(_construirRedeEmIsolate(
+      malhaAlvo.rodoviasProximas,
+      malhaAlvo.localidadesProximas,
+      List<PicoRelevoReferencia>.unmodifiable(picosAlvo),
+    ).then((construida) {
+      if (_descartado || !identical(_malha, malhaAlvo)) return;
+      _malhaMemoizada = malhaAlvo;
+      _assinaturaPicosMemoizada = assinatura;
+      _redeViariaMemoizada = construida;
+      notifyListeners();
+    }));
+  }
+
+  /// Obtém em `O(1)` a [RedeViariaArestaGlobo] ativa sem bloquear o Isolate de UI em malhas densas.
   RedeViariaArestaGlobo? obterRedeViaria(List<PicoRelevoReferencia> picos) {
-    final base = _obterRedeViariaBase(picos);
+    final base = _obterRedeViariaBase(picos, permitirBackground: true);
     if (base == null) return null;
-    if (_retraindoRapidoParaRotaUsuario &&
-        _redeDuranteRetracaoRapida != null) {
-      return _redeDuranteRetracaoRapida;
-    }
-    if (_modoRotaUsuarioAtivo && _redeRotaUsuarioAtiva != null) {
-      return _redeRotaUsuarioAtiva;
-    }
+    if (_retraindoRapidoParaRotaUsuario && _redeDuranteRetracaoRapida != null) return _redeDuranteRetracaoRapida;
+    if (_modoRotaUsuarioAtivo && _redeRotaUsuarioAtiva != null) return _redeRotaUsuarioAtiva;
     return base;
   }
 
@@ -601,13 +634,8 @@ class CenaGloboExplorarViewModel extends ChangeNotifier {
   }
 
   /// Retorna a câmera para a visão orbital padrão sobre o Brasil/Minas Gerais.
-  void resetarVisaoGlobo(ControladorCameraGlobo controlador) {
-    controlador.iniciarVooParabolico(
-      destinoLat: -18.5,
-      destinoLon: -44.5,
-      destinoLod: 0.22,
-    );
-  }
+  void resetarVisaoGlobo(ControladorCameraGlobo controlador) =>
+      controlador.iniciarVooParabolico(destinoLat: -18.5, destinoLon: -44.5, destinoLod: 0.22);
 
   @override
   void dispose() {
