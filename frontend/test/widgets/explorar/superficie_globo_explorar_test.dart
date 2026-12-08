@@ -200,6 +200,10 @@ void main() {
           ),
         );
         await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 120)),
+        );
+        await tester.pump();
         expect(
           find.byKey(const Key('marcador_localizacao_usuario')),
           findsOneWidget,
@@ -827,6 +831,10 @@ void main() {
             ),
           ),
         );
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 120)),
+        );
         await tester.pumpAndSettle();
         expect(
           find.byKey(const Key('cidade_aresta_Belo Horizonte')),
@@ -859,6 +867,10 @@ void main() {
               ),
             ),
           ),
+        );
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 120)),
         );
         await tester.pump();
 
