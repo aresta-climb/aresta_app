@@ -605,6 +605,8 @@ const Map<ChaveTexto, String> dicionarioIngles = {
   ChaveTexto.authErroValidarCodigo:
       'Could not verify the login code. Please try again.',
   ChaveTexto.authErroGoogle: 'Could not sign in with Google. Please try again.',
+  ChaveTexto.authSemContaGoogleDispositivo:
+      'No Google account found on this device. Add a Google account in your device settings or sign in with an email code.',
   ChaveTexto.authErroApple: 'Could not sign in with Apple. Please try again.',
   ChaveTexto.authSemConexao:
       'No internet connection. Check your signal and try again.',

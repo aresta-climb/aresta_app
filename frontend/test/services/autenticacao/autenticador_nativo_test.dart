@@ -17,9 +17,18 @@ void main() {
   });
 
   group('AutenticadorNativoCanal', () {
-    test('gerencia singleton configurável e redefinição para testes', () {
+    test('gerencia singleton configurável, redefinição para testes e Client IDs padrão do projeto 737982062809', () {
       final padrao = AutenticadorNativoCanal.instancia;
       final customizado = AutenticadorNativoCanal();
+
+      expect(
+        AutenticadorNativoCanal.idClienteWebGooglePadrao,
+        startsWith('737982062809-8tsnq2eb'),
+      );
+      expect(
+        AutenticadorNativoCanal.idClienteIosGooglePadrao,
+        startsWith('737982062809-ctpcrb4v'),
+      );
 
       AutenticadorNativoCanal.instancia = customizado;
       expect(identical(AutenticadorNativoCanal.instancia, customizado), isTrue);
@@ -29,76 +38,67 @@ void main() {
       expect(padrao, isA<AutenticadorNativo>());
     });
 
-    test('solicitarCredencialGoogle envia webClientId, urlAutorizacaoPkce e esquemaCallback e interpreta idToken ou callbackUrl', () async {
+    test('solicitarCredencialGoogle envia rawNonce, webClientId e iosClientId e retorna idToken com nonce preservado', () async {
       MethodCall? chamadaRecebida;
-      var modoRetorno = 'id_token';
+      var incluirNonceNaResposta = true;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(canal, (call) async {
             chamadaRecebida = call;
-            if (modoRetorno == 'id_token') {
-              return <String, dynamic>{
-                'idToken': 'jwt-google-nativo-123',
-                'nomeExibicao': 'Eduardo Utsch',
-                'fotoUrl': 'https://lh3.googleusercontent.com/a/eduardo.jpg',
-                'cancelado': false,
-              };
-            }
             return <String, dynamic>{
-              'callbackUrl':
-                  'aresta://app.arestaclimb.com/auth-callback?code=pkce-ios-999',
+              'idToken': 'jwt-google-nativo-123',
+              if (incluirNonceNaResposta) 'nonce': 'nonce-google-canal',
+              'email': 'eduardo@aresta.com',
+              'nomeExibicao': 'Eduardo Utsch',
+              'fotoUrl': 'https://lh3.googleusercontent.com/a/eduardo.jpg',
               'cancelado': false,
             };
           });
 
       final autenticador = AutenticadorNativoCanal();
-      final uriPkce = Uri.parse(
-        'https://yzkhiaoqtxvvcyyuwmqg.supabase.co/auth/v1/authorize?provider=google',
-      );
-      final credencialAndroid = await autenticador.solicitarCredencialGoogle(
+      final credencial = await autenticador.solicitarCredencialGoogle(
+        rawNonce: 'nonce-solicitado-1',
         webClientId: 'client-id-web.apps.googleusercontent.com',
-        uriAutorizacaoPkce: uriPkce,
-        esquemaCallback: 'aresta',
+        iosClientId: 'client-id-ios.apps.googleusercontent.com',
       );
 
       expect(chamadaRecebida?.method, equals('solicitarIdTokenGoogle'));
       expect(
         chamadaRecebida?.arguments,
         equals({
+          'rawNonce': 'nonce-solicitado-1',
           'webClientId': 'client-id-web.apps.googleusercontent.com',
-          'urlAutorizacaoPkce': uriPkce.toString(),
-          'esquemaCallback': 'aresta',
+          'iosClientId': 'client-id-ios.apps.googleusercontent.com',
         }),
       );
-      expect(credencialAndroid, isNotNull);
-      expect(credencialAndroid!.possuiIdToken, isTrue);
-      expect(credencialAndroid.possuiCallbackUri, isFalse);
-      expect(credencialAndroid.idToken, equals('jwt-google-nativo-123'));
-      expect(credencialAndroid.nomeExibicao, equals('Eduardo Utsch'));
+      expect(credencial, isNotNull);
+      expect(credencial!.possuiIdToken, isTrue);
+      expect(credencial.idToken, equals('jwt-google-nativo-123'));
+      expect(credencial.nonce, equals('nonce-google-canal'));
+      expect(credencial.email, equals('eduardo@aresta.com'));
+      expect(credencial.nomeExibicao, equals('Eduardo Utsch'));
       expect(
-        credencialAndroid.fotoUrl,
+        credencial.fotoUrl,
         equals('https://lh3.googleusercontent.com/a/eduardo.jpg'),
       );
-      expect(credencialAndroid.cancelado, isFalse);
+      expect(credencial.semCredencialDispositivo, isFalse);
+      expect(credencial.cancelado, isFalse);
 
-      modoRetorno = 'callback_pkce';
-      final credencialIos = await autenticador.solicitarCredencialGoogle(
+      // Se a camada nativa omitir nonce no mapa, preserva o rawNonce solicitado
+      incluirNonceNaResposta = false;
+      final credencialFallbackNonce = await autenticador.solicitarCredencialGoogle(
+        rawNonce: 'nonce-solicitado-2',
         webClientId: 'client-id-web.apps.googleusercontent.com',
-        uriAutorizacaoPkce: uriPkce,
+        iosClientId: 'client-id-ios.apps.googleusercontent.com',
       );
-      expect(credencialIos, isNotNull);
-      expect(credencialIos!.possuiIdToken, isFalse);
-      expect(credencialIos.possuiCallbackUri, isTrue);
-      expect(
-        credencialIos.callbackUri?.queryParameters['code'],
-        equals('pkce-ios-999'),
-      );
-      expect(credencialIos.cancelado, isFalse);
+      expect(credencialFallbackNonce?.nonce, equals('nonce-solicitado-2'));
     });
 
-    test('solicitarCredencialApple retorna CredencialNativaOAuth com nonce quando o canal nativo responde com sucesso ou cancelamento', () async {
+    test('solicitarCredencialApple envia rawNonce e interpreta sucesso ou cancelamento voluntário', () async {
+      MethodCall? chamadaApple;
       var retornarCancelado = false;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(canal, (call) async {
+            chamadaApple = call;
             if (call.method == 'solicitarIdTokenApple') {
               if (retornarCancelado) {
                 return <String, dynamic>{'cancelado': true};
@@ -114,7 +114,10 @@ void main() {
           });
 
       final autenticador = AutenticadorNativoCanal();
-      final credencialSucesso = await autenticador.solicitarCredencialApple();
+      final credencialSucesso = await autenticador.solicitarCredencialApple(
+        rawNonce: 'nonce-bruto-123',
+      );
+      expect(chamadaApple?.arguments, equals({'rawNonce': 'nonce-bruto-123'}));
       expect(credencialSucesso, isNotNull);
       expect(credencialSucesso!.possuiIdToken, isTrue);
       expect(credencialSucesso.idToken, equals('jwt-apple-nativo-456'));
@@ -123,60 +126,128 @@ void main() {
       expect(credencialSucesso.cancelado, isFalse);
 
       retornarCancelado = true;
-      final credencialCancelada = await autenticador.solicitarCredencialApple();
+      final credencialCancelada = await autenticador.solicitarCredencialApple(
+        rawNonce: 'nonce-bruto-123',
+      );
       expect(credencialCancelada, isNotNull);
       expect(credencialCancelada!.possuiIdToken, isFalse);
       expect(credencialCancelada.cancelado, isTrue);
     });
 
-    test('propaga erroNativo quando informado pelo canal ou PlatformException e retorna null em resposta vazia ou MissingPluginException', () async {
+    test('interpreta sem_credencial_dispositivo, erroCodigo/erroMensagem, PlatformException, resposta nula/vazia e MissingPluginException', () async {
       var modo = 'nulo';
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(canal, (call) async {
-            if (modo == 'nulo') return null;
-            if (modo == 'vazio') return <String, dynamic>{'idToken': '   '};
-            if (modo == 'erro_mapa') {
-              return <String, dynamic>{'erro': 'Entitlement Sign in with Apple ausente'};
+            switch (modo) {
+              case 'nulo':
+                return null;
+              case 'vazio':
+                return <String, dynamic>{'idToken': '   '};
+              case 'sem_conta':
+                return <String, dynamic>{
+                  'erroCodigo': 'sem_credencial_dispositivo',
+                  'erroMensagem': 'No credentials available',
+                };
+              case 'sem_conta_por_mensagem':
+                return <String, dynamic>{
+                  'erroMensagem': 'Cannot find credential: No credentials available',
+                };
+              case 'apenas_codigo':
+                return <String, dynamic>{
+                  'erroCodigo': 'GetCredentialProviderConfigurationException',
+                };
+              case 'platform_exception':
+                throw PlatformException(
+                  code: 'FALHA_CREDENTIAL_MANAGER',
+                  message: 'Play Services desatualizado',
+                );
+              case 'platform_exception_sem_msg':
+                throw PlatformException(code: 'CODIGO_PURO');
+              default:
+                throw MissingPluginException('Canal não registrado');
             }
-            if (modo == 'platform_exception') {
-              throw PlatformException(
-                code: 'FALHA_CREDENTIAL_MANAGER',
-                message: 'Play Services desatualizado',
-              );
-            }
-            throw MissingPluginException('Canal não registrado');
           });
 
       final autenticador = AutenticadorNativoCanal();
       expect(
-        await autenticador.solicitarCredencialGoogle(webClientId: 'id'),
+        await autenticador.solicitarCredencialGoogle(
+          rawNonce: 'n',
+          webClientId: 'w',
+          iosClientId: 'i',
+        ),
         isNull,
       );
 
       modo = 'vazio';
       expect(
-        await autenticador.solicitarCredencialGoogle(webClientId: 'id'),
+        await autenticador.solicitarCredencialGoogle(
+          rawNonce: 'n',
+          webClientId: 'w',
+          iosClientId: 'i',
+        ),
         isNull,
       );
 
-      modo = 'erro_mapa';
-      final comErroMapa = await autenticador.solicitarCredencialApple();
-      expect(comErroMapa?.erroNativo, equals('Entitlement Sign in with Apple ausente'));
+      modo = 'sem_conta';
+      final semConta = await autenticador.solicitarCredencialGoogle(
+        rawNonce: 'n',
+        webClientId: 'w',
+        iosClientId: 'i',
+      );
+      expect(semConta?.semCredencialDispositivo, isTrue);
+      expect(semConta?.codigoErroNativo, equals('sem_credencial_dispositivo'));
+      expect(
+        semConta?.erroNativo,
+        equals('sem_credencial_dispositivo: No credentials available'),
+      );
+
+      modo = 'sem_conta_por_mensagem';
+      final semContaMsg = await autenticador.solicitarCredencialGoogle(
+        rawNonce: 'n',
+        webClientId: 'w',
+        iosClientId: 'i',
+      );
+      expect(semContaMsg?.semCredencialDispositivo, isTrue);
+      expect(semContaMsg?.codigoErroNativo, isNull);
+
+      modo = 'apenas_codigo';
+      final apenasCodigo = await autenticador.solicitarCredencialApple(
+        rawNonce: 'n',
+      );
+      expect(apenasCodigo?.semCredencialDispositivo, isFalse);
+      expect(
+        apenasCodigo?.erroNativo,
+        equals('GetCredentialProviderConfigurationException'),
+      );
 
       modo = 'platform_exception';
       final comErroPlatGoogle = await autenticador.solicitarCredencialGoogle(
-        webClientId: 'id',
+        rawNonce: 'n',
+        webClientId: 'w',
+        iosClientId: 'i',
       );
+      expect(comErroPlatGoogle?.codigoErroNativo, equals('FALHA_CREDENTIAL_MANAGER'));
       expect(comErroPlatGoogle?.erroNativo, contains('Play Services desatualizado'));
-      final comErroPlatApple = await autenticador.solicitarCredencialApple();
-      expect(comErroPlatApple?.erroNativo, contains('Play Services desatualizado'));
+
+      modo = 'platform_exception_sem_msg';
+      final comErroPlatApple = await autenticador.solicitarCredencialApple(
+        rawNonce: 'n',
+      );
+      expect(comErroPlatApple?.erroNativo, equals('CODIGO_PURO'));
 
       modo = 'missing';
       expect(
-        await autenticador.solicitarCredencialGoogle(webClientId: 'id'),
+        await autenticador.solicitarCredencialGoogle(
+          rawNonce: 'n',
+          webClientId: 'w',
+          iosClientId: 'i',
+        ),
         isNull,
       );
-      expect(await autenticador.solicitarCredencialApple(), isNull);
+      expect(
+        await autenticador.solicitarCredencialApple(rawNonce: 'n'),
+        isNull,
+      );
     });
   });
 }

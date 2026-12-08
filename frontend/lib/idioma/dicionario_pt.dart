@@ -620,6 +620,8 @@ const Map<ChaveTexto, String> dicionarioPortugues = {
       'Não foi possível validar o código de acesso. Tente novamente.',
   ChaveTexto.authErroGoogle:
       'Não foi possível entrar com o Google. Tente novamente.',
+  ChaveTexto.authSemContaGoogleDispositivo:
+      'Nenhuma conta Google encontrada neste aparelho. Adicione uma conta Google nas configurações do dispositivo ou entre com código por e-mail.',
   ChaveTexto.authErroApple:
       'Não foi possível entrar com a Apple. Tente novamente.',
   ChaveTexto.authSemConexao:

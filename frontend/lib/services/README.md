@@ -35,8 +35,8 @@ Este diretório concentra os repositórios, clientes de rede, persistência loca
    - Executa `solicitarCodigoOtpEmail`, `verificarCodigoOtpEmail`, `entrarComGoogle`, `entrarComApple`, `atualizarPerfilRemoto`, `encerrarSessao` e `excluirContaPermanentemente`.
    - Mantém o `autorIdPublico` (NanoID 14c) e as cadenas locais ao autenticar ou encerrar sessão.
 2. **`ClienteSupabaseAutenticacao`**:
-   - Envia e verifica códigos OTP (`/auth/v1/otp` e `/auth/v1/verify`) e autentica sessões OAuth (`grant_type=id_token` ou `grant_type=pkce`).
-   - No Android, usa `CredentialManager` com fallback PKCE em Custom Tabs quando não há credencial Google configurada no aparelho/emulador; no iOS, usa `ASWebAuthenticationSession` (Google) e `ASAuthorizationAppleIDProvider` (Apple).
+   - Envia e verifica códigos OTP (`/auth/v1/otp` e `/auth/v1/verify`) e autentica sessões OIDC sociais exclusivamente via `grant_type=id_token` com geração e verificação criptográfica de `nonce` SHA-256.
+   - No Android, usa `CredentialManager` (`GetGoogleIdOption.setNonce`) sem fallback de navegador externo (tratando `NoCredentialException` como aviso amigável sem poluir o Sentry); no iOS, usa `ASWebAuthenticationSession` direto em `accounts.google.com` + `oauth2.googleapis.com/token` (Google) e `ASAuthorizationAppleIDProvider` (Apple).
    - Suporta chaves públicas Supabase nos formatos JWT (`eyJ...`) e opaco (`sb_publishable_...`), omitindo `Authorization: Bearer` quando a chave não é um JWT de sessão.
 3. **`SincronizadorPerfilSupabase`**:
    - Lê e grava `public.perfis` (`/rest/v1/perfis?on_conflict=user_id`), envia avatares WebP para `avatars/<userId>/avatar.webp` e atualiza metadados em `/auth/v1/user`.

@@ -3,6 +3,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import '../../idioma/tradutor_app.dart';
 import '../firebase/remote_config.dart';
 import '../http/cliente_http_aresta.dart';
 import 'autenticador_nativo.dart';
@@ -10,21 +11,18 @@ import 'servico_autenticacao.dart';
 import 'sincronizador_perfil_supabase.dart';
 import 'tradutor_erros_autenticacao.dart';
 
-/// Cliente modular dedicado à comunicação HTTP sem senha (OTP de 6 dígitos e OAuth in-app `id_token`/PKCE) com o Supabase GoTrue.
+/// Cliente modular dedicado à comunicação HTTP sem senha (OTP de 6 dígitos e OIDC in-app `id_token` com `nonce`) com o Supabase GoTrue.
 ///
 /// Isola os protocolos de autenticação do GoTrue (`/auth/v1`), delegando a sincronização
 /// de perfil e avatar ao [SincronizadorPerfilSupabase] e a tradução/classificação de erros ao
 /// módulo `tradutor_erros_autenticacao.dart`.
 class ClienteSupabaseAutenticacao {
-  /// URL oficial de redirecionamento OAuth registrada para sessão PKCE in-app (`ASWebAuthenticationSession`).
-  static const String urlRedirecionamentoOAuth =
-      'aresta://app.arestaclimb.com/auth-callback';
-
   final ClienteHttpAresta _clienteHttp;
   final SincronizadorPerfilSupabase _sincronizadorPerfil;
   final String Function() _obterUrlSupabase;
   final AutenticadorNativo _autenticadorNativo;
   final String _idClienteWebGoogle;
+  final String _idClienteIosGoogle;
 
   /// Cria uma instância de [ClienteSupabaseAutenticacao].
   ClienteSupabaseAutenticacao({
@@ -34,6 +32,8 @@ class ClienteSupabaseAutenticacao {
     AutenticadorNativo? autenticadorNativo,
     String idClienteWebGoogle =
         AutenticadorNativoCanal.idClienteWebGooglePadrao,
+    String idClienteIosGoogle =
+        AutenticadorNativoCanal.idClienteIosGooglePadrao,
   }) : _clienteHttp = clienteHttp ?? ClienteHttpAresta.instancia,
        _sincronizadorPerfil =
            sincronizadorPerfil ??
@@ -44,7 +44,8 @@ class ClienteSupabaseAutenticacao {
            obterUrlSupabase ?? (() => RemoteConfigService.instance.supabaseUrl),
        _autenticadorNativo =
            autenticadorNativo ?? AutenticadorNativoCanal.instancia,
-       _idClienteWebGoogle = idClienteWebGoogle;
+       _idClienteWebGoogle = idClienteWebGoogle,
+       _idClienteIosGoogle = idClienteIosGoogle;
 
   String get _baseUrl =>
       _obterUrlSupabase().trim().replaceAll(RegExp(r'/+$'), '');
@@ -102,7 +103,7 @@ class ClienteSupabaseAutenticacao {
       throw ExcecaoAutenticacao(
         extrairMensagemErroAutenticacao(
           mapa,
-          'Não foi possível enviar o código de acesso.',
+          tr(ChaveTexto.authErroEnviarCodigo),
         ),
         codigoStatusHttp: resposta.statusCode,
         ehErroUsuario: ehErroEntradaUsuarioServidor(mapa),
@@ -136,7 +137,7 @@ class ClienteSupabaseAutenticacao {
       throw ExcecaoAutenticacao(
         extrairMensagemErroAutenticacao(
           mapa,
-          'O código de acesso expirou ou é inválido.',
+          tr(ChaveTexto.authSrvCodigoExpirado),
         ),
         codigoStatusHttp: resposta.statusCode,
         ehErroUsuario: ehErroEntradaUsuarioServidor(mapa),
@@ -159,33 +160,22 @@ class ClienteSupabaseAutenticacao {
     );
   }
 
-  /// Autentica com o Google 100% dentro do aplicativo:
-  /// - No Android: recebe `id_token` emitido pelo `CredentialManager` (`grant_type=id_token`).
-  /// - No iOS: recebe `callbackUri` capturada em `ASWebAuthenticationSession` com PKCE (`grant_type=pkce`).
+  /// Autentica com o Google 100% dentro do aplicativo via `id_token` OIDC com `nonce` SHA-256:
+  /// - No Android: `CredentialManager` (`GetGoogleIdOption.setNonce(sha256(rawNonce))`).
+  /// - No iOS: `ASWebAuthenticationSession` direto em `accounts.google.com` + `oauth2.googleapis.com/token`.
   Future<ResultadoProvedorAutenticacao> autenticarGoogleOAuth({
     required String autorIdPublicoLocal,
     required String anonKey,
   }) async {
-    final baseUrl = _baseUrl;
-    final codeVerifier = gerarCodeVerifierPkce();
-    final codeChallenge = calcularCodeChallengeS256(codeVerifier);
-    final uriAutorizacao = Uri.parse('$baseUrl/auth/v1/authorize').replace(
-      queryParameters: {
-        'provider': 'google',
-        'redirect_to': urlRedirecionamentoOAuth,
-        'code_challenge': codeChallenge,
-        'code_challenge_method': 's256',
-      },
-    );
-
+    final rawNonce = gerarRawNonceOidc();
     final credencial = await _autenticadorNativo.solicitarCredencialGoogle(
+      rawNonce: rawNonce,
       webClientId: _idClienteWebGoogle,
-      uriAutorizacaoPkce: uriAutorizacao,
-      esquemaCallback: 'aresta',
+      iosClientId: _idClienteIosGoogle,
     );
     if (credencial == null) {
-      throw const ExcecaoAutenticacao(
-        'Não foi possível iniciar o login com o Google neste dispositivo.',
+      throw ExcecaoAutenticacao(
+        tr(ChaveTexto.authErroGoogle),
         ehErroUsuario: false,
         causaTecnica: 'Canal nativo Google retornou nulo',
       );
@@ -193,27 +183,39 @@ class ClienteSupabaseAutenticacao {
     if (credencial.cancelado) {
       throw const ExcecaoAutenticacaoCancelada();
     }
+    if (credencial.semCredencialDispositivo) {
+      throw ExcecaoAutenticacao(
+        tr(ChaveTexto.authSemContaGoogleDispositivo),
+        ehErroUsuario: false,
+        semCredencialDispositivo: true,
+        causaTecnica:
+            'Canal nativo Google sem conta cadastrada: ${credencial.erroNativo}',
+      );
+    }
     if (credencial.erroNativo != null) {
       throw ExcecaoAutenticacao(
-        'Não foi possível entrar com o Google. Tente novamente.',
+        tr(ChaveTexto.authErroGoogle),
         ehErroUsuario: false,
         causaTecnica: 'Canal nativo Google: ${credencial.erroNativo}',
       );
     }
-    if (credencial.possuiCallbackUri) {
-      return _processarRetornoPkceInApp(
-        uriRetorno: credencial.callbackUri!,
-        baseUrl: baseUrl,
-        anonKey: anonKey,
-        codeVerifier: codeVerifier,
-        autorIdPublicoLocal: autorIdPublicoLocal,
-        nomeFallback: 'Escalador Google',
+
+    final nonceEsperado = credencial.nonce ?? rawNonce;
+    if (!validarNonceNoIdToken(
+      idTokenOidc: credencial.idToken!,
+      rawNonceEsperado: nonceEsperado,
+    )) {
+      throw ExcecaoAutenticacao(
+        tr(ChaveTexto.authSrvCredencialInvalida),
+        ehErroUsuario: false,
+        causaTecnica: 'id_token OIDC Google sem claim nonce correspondente',
       );
     }
+
     return autenticarComIdToken(
       provedor: 'google',
       idToken: credencial.idToken!,
-      nonce: credencial.nonce,
+      nonce: nonceEsperado,
       nomeSugeridoNativo: credencial.nomeExibicao,
       fotoSugeridaNativa: credencial.fotoUrl,
       nomeFallback: 'Escalador Google',
@@ -223,15 +225,18 @@ class ClienteSupabaseAutenticacao {
   }
 
   /// Autentica com a Apple exclusivamente pelo modal nativo do iOS (`ASAuthorizationAppleIDProvider`
-  /// via `grant_type=id_token`), sem fallback de navegador externo.
+  /// via `grant_type=id_token` com `nonce` SHA-256), sem fallback de navegador externo.
   Future<ResultadoProvedorAutenticacao> autenticarAppleOAuth({
     required String autorIdPublicoLocal,
     required String anonKey,
   }) async {
-    final credencial = await _autenticadorNativo.solicitarCredencialApple();
+    final rawNonce = gerarRawNonceOidc();
+    final credencial = await _autenticadorNativo.solicitarCredencialApple(
+      rawNonce: rawNonce,
+    );
     if (credencial == null) {
-      throw const ExcecaoAutenticacao(
-        'Não foi possível iniciar o login com a Apple neste dispositivo.',
+      throw ExcecaoAutenticacao(
+        tr(ChaveTexto.authErroApple),
         ehErroUsuario: false,
         causaTecnica: 'Canal nativo Apple retornou nulo',
       );
@@ -241,15 +246,28 @@ class ClienteSupabaseAutenticacao {
     }
     if (credencial.erroNativo != null) {
       throw ExcecaoAutenticacao(
-        'Não foi possível entrar com a Apple. Tente novamente.',
+        tr(ChaveTexto.authErroApple),
         ehErroUsuario: false,
         causaTecnica: 'Canal nativo Apple: ${credencial.erroNativo}',
       );
     }
+
+    final nonceEsperado = credencial.nonce ?? rawNonce;
+    if (!validarNonceNoIdToken(
+      idTokenOidc: credencial.idToken!,
+      rawNonceEsperado: nonceEsperado,
+    )) {
+      throw ExcecaoAutenticacao(
+        tr(ChaveTexto.authSrvCredencialInvalida),
+        ehErroUsuario: false,
+        causaTecnica: 'id_token OIDC Apple sem claim nonce correspondente',
+      );
+    }
+
     return autenticarComIdToken(
       provedor: 'apple',
       idToken: credencial.idToken!,
-      nonce: credencial.nonce,
+      nonce: nonceEsperado,
       nomeSugeridoNativo: credencial.nomeExibicao,
       fotoSugeridaNativa: credencial.fotoUrl,
       nomeFallback: 'Escalador Apple',
@@ -286,7 +304,7 @@ class ClienteSupabaseAutenticacao {
       throw ExcecaoAutenticacao(
         extrairMensagemErroAutenticacao(
           mapa,
-          'Falha ao validar credencial nativa.',
+          tr(ChaveTexto.authSrvCredencialInvalida),
         ),
         codigoStatusHttp: resposta.statusCode,
         ehErroUsuario: false,
@@ -323,75 +341,6 @@ class ClienteSupabaseAutenticacao {
     );
   }
 
-  Future<ResultadoProvedorAutenticacao> _processarRetornoPkceInApp({
-    required Uri uriRetorno,
-    required String baseUrl,
-    required String anonKey,
-    required String codeVerifier,
-    required String autorIdPublicoLocal,
-    required String nomeFallback,
-  }) async {
-    final params = extrairParametrosCallbackOAuth(uriRetorno);
-    final codigoErro = (params['error'] ?? '').toLowerCase();
-    if (codigoErro == 'access_denied' || codigoErro == 'user_cancelled') {
-      throw const ExcecaoAutenticacaoCancelada();
-    }
-
-    final erroOAuth = params['error_description'] ?? params['error'];
-    if (erroOAuth != null && erroOAuth.trim().isNotEmpty) {
-      throw ExcecaoAutenticacao(
-        traduzirMensagemServidorAutenticacao(
-          erroOAuth.replaceAll('+', ' '),
-          'Não foi possível concluir a autenticação.',
-        ),
-        ehErroUsuario: false,
-        causaTecnica: 'Callback OAuth in-app com erro: $erroOAuth',
-      );
-    }
-
-    final codigoPkce = params['code'];
-    if (codigoPkce == null || codigoPkce.isEmpty) {
-      throw const ExcecaoAutenticacao(
-        'Resposta de autenticação OAuth incompleta.',
-        ehErroUsuario: false,
-        causaTecnica: 'Callback OAuth in-app sem parâmetro code',
-      );
-    }
-
-    final resposta = await _clienteHttp.post(
-      Uri.parse('$baseUrl/auth/v1/token?grant_type=pkce'),
-      headers: _cabecalhosPublicosAuth(anonKey),
-      body: jsonEncode({
-        'auth_code': codigoPkce,
-        'code_verifier': codeVerifier,
-      }),
-    );
-
-    final mapa = _decodificarJsonSeguro(resposta.body);
-    if (resposta.statusCode < 200 || resposta.statusCode >= 300) {
-      throw ExcecaoAutenticacao(
-        extrairMensagemErroAutenticacao(mapa, 'Falha ao validar login OAuth.'),
-        codigoStatusHttp: resposta.statusCode,
-        ehErroUsuario: false,
-        causaTecnica:
-            'HTTP ${resposta.statusCode} /auth/v1/token?grant_type=pkce: ${resposta.body}',
-      );
-    }
-
-    final accessToken = mapa['access_token'] as String?;
-    final refreshToken = mapa['refresh_token'] as String?;
-    final usuario = (mapa['user'] as Map<String, dynamic>?) ?? mapa;
-    return _sincronizadorPerfil.extrairESincronizarUsuario(
-      baseUrl: baseUrl,
-      anonKey: anonKey,
-      accessToken: accessToken,
-      refreshToken: refreshToken,
-      usuario: usuario,
-      autorIdPublicoLocal: autorIdPublicoLocal,
-      nomeFallback: nomeFallback,
-    );
-  }
-
   /// Renova a sessão JWT expirada no GoTrue (`/auth/v1/token?grant_type=refresh_token`)
   /// e reconcilia os metadados do escalador em `public.perfis`.
   Future<ResultadoProvedorAutenticacao> renovarSessaoComRefreshToken({
@@ -413,7 +362,7 @@ class ClienteSupabaseAutenticacao {
       throw ExcecaoAutenticacao(
         extrairMensagemErroAutenticacao(
           mapa,
-          'Não foi possível renovar a sessão autenticada.',
+          tr(ChaveTexto.authSrvSessaoExpirada),
         ),
         codigoStatusHttp: resposta.statusCode,
         ehErroUsuario: false,

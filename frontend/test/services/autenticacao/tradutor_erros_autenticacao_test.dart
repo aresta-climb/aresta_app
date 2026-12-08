@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/services/autenticacao/tradutor_erros_autenticacao.dart';
 
@@ -195,33 +196,83 @@ void main() {
       expect(ehErroEntradaUsuarioServidor(<String, dynamic>{}), isFalse);
     });
 
-    test('gera code_verifier PKCE de 56 caracteres, calcula code_challenge S256 (vetor RFC 7636) e extrai parâmetros de callback OAuth', () {
-      final verifier1 = gerarCodeVerifierPkce();
-      final verifier2 = gerarCodeVerifierPkce();
-      expect(verifier1.length, equals(56));
-      expect(verifier2.length, equals(56));
-      expect(verifier1, isNot(equals(verifier2)));
-      expect(RegExp(r'^[A-Za-z0-9._~-]+$').hasMatch(verifier1), isTrue);
+    test('gera rawNonce OIDC seguro, calcula SHA-256 hex e valida claim nonce no JWT id_token', () {
+      final nonce1 = gerarRawNonceOidc();
+      final nonce2 = gerarRawNonceOidc(48);
+      expect(nonce1.length, equals(32));
+      expect(nonce2.length, equals(48));
+      expect(nonce1, isNot(equals(nonce2)));
+      expect(RegExp(r'^[A-Za-z0-9._~-]+$').hasMatch(nonce1), isTrue);
 
+      final hashEsperado = calcularSha256Hex('nonce-teste-123');
+      expect(hashEsperado.length, equals(64));
+
+      String construirJwt(Object payload) {
+        final headerB64 = base64UrlEncode(
+          '{"alg":"RS256","typ":"JWT"}'.codeUnits,
+        ).replaceAll('=', '');
+        final payloadTexto = payload is String ? payload : payload.toString();
+        final payloadB64 = base64UrlEncode(
+          payloadTexto.codeUnits,
+        ).replaceAll('=', '');
+        return '$headerB64.$payloadB64.assinatura';
+      }
+
+      // Aceita claim nonce igual a sha256Hex(rawNonce) ou ao próprio rawNonce
+      final jwtComHash = construirJwt('{"sub":"u1","nonce":"$hashEsperado"}');
       expect(
-        calcularCodeChallengeS256('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk'),
-        equals('E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM'),
+        validarNonceNoIdToken(
+          idTokenOidc: jwtComHash,
+          rawNonceEsperado: 'nonce-teste-123',
+        ),
+        isTrue,
       );
 
-      final uriCallback = Uri.parse(
-        'aresta://app.arestaclimb.com/auth-callback?code=abc123#access_token=jwt999&token_type=bearer',
+      final jwtComRaw = construirJwt('{"sub":"u1","nonce":"nonce-teste-123"}');
+      expect(
+        validarNonceNoIdToken(
+          idTokenOidc: jwtComRaw,
+          rawNonceEsperado: 'nonce-teste-123',
+        ),
+        isTrue,
       );
-      final params = extrairParametrosCallbackOAuth(uriCallback);
-      expect(params['code'], equals('abc123'));
-      expect(params['access_token'], equals('jwt999'));
-      expect(params['token_type'], equals('bearer'));
 
-      final uriSemParFragmento = Uri.parse(
-        'aresta://app.arestaclimb.com/auth-callback?error=access_denied#ancora',
+      // Rejeita JWT malformado, payload não-objeto, sem claim nonce ou com nonce divergente
+      expect(
+        validarNonceNoIdToken(
+          idTokenOidc: 'apenas.duas',
+          rawNonceEsperado: 'nonce-teste-123',
+        ),
+        isFalse,
       );
-      final paramsSemFragmento = extrairParametrosCallbackOAuth(uriSemParFragmento);
-      expect(paramsSemFragmento['error'], equals('access_denied'));
-      expect(paramsSemFragmento.containsKey('ancora'), isFalse);
+      expect(
+        validarNonceNoIdToken(
+          idTokenOidc: 'a.%%%invalido%%%.c',
+          rawNonceEsperado: 'nonce-teste-123',
+        ),
+        isFalse,
+      );
+      expect(
+        validarNonceNoIdToken(
+          idTokenOidc: construirJwt('["lista"]'),
+          rawNonceEsperado: 'nonce-teste-123',
+        ),
+        isFalse,
+      );
+      expect(
+        validarNonceNoIdToken(
+          idTokenOidc: construirJwt('{"sub":"u1"}'),
+          rawNonceEsperado: 'nonce-teste-123',
+        ),
+        isFalse,
+      );
+      expect(
+        validarNonceNoIdToken(
+          idTokenOidc: construirJwt('{"sub":"u1","nonce":"outro"}'),
+          rawNonceEsperado: 'nonce-teste-123',
+        ),
+        isFalse,
+      );
     });
   });
 }

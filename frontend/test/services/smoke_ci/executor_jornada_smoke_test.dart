@@ -107,7 +107,6 @@ void main() {
   void registrarMockCanalAutenticacaoOidc(
     ServidorSmokeCi servidor, {
     bool falhar = false,
-    bool simularPkceGoogle = false,
   }) {
     const canalAuth = MethodChannel(AutenticadorNativoCanal.nomeCanal);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -115,31 +114,26 @@ void main() {
       if (call.method == 'solicitarIdTokenGoogle' ||
           call.method == 'solicitarIdTokenApple') {
         if (falhar) {
-          return <String, dynamic>{'erro': 'Falha simulada no canal nativo'};
+          return <String, dynamic>{
+            'erroCodigo': 'falha_simulada',
+            'erroMensagem': 'Falha simulada no canal nativo',
+          };
         }
         final args = call.arguments as Map<dynamic, dynamic>?;
-        final urlPkce = args?['urlAutorizacaoPkce'] as String?;
-        if (call.method == 'solicitarIdTokenGoogle' &&
-            simularPkceGoogle &&
-            urlPkce != null &&
-            urlPkce.isNotEmpty) {
-          final client = HttpClient();
-          final req = await client.getUrl(Uri.parse(urlPkce));
-          final resp = await req.close();
-          final mapa = jsonDecode(
-            await utf8.decoder.bind(resp).join(),
-          ) as Map<String, dynamic>;
-          client.close(force: true);
-          return mapa;
-        }
+        final rawNonce =
+            (args?['rawNonce'] as String?)?.trim() ?? 'nonce_canal_nativo';
+        final webClientId =
+            (args?['webClientId'] as String?)?.trim() ?? 'smoke-web-client';
         final client = HttpClient();
         final req = await client.postUrl(
           servidor.uriLocalHost.replace(path: '/__smoke__/oidc-token'),
         );
         req.headers.contentType = ContentType.json;
         req.write(jsonEncode(<String, dynamic>{
-          'rawNonce': 'nonce_canal_nativo',
-          'webClientId': 'smoke-web-client',
+          'rawNonce': rawNonce,
+          'webClientId': webClientId,
+          'provedor':
+              call.method == 'solicitarIdTokenApple' ? 'apple' : 'google',
         }));
         final resp = await req.close();
         final mapa = jsonDecode(
@@ -163,7 +157,6 @@ void main() {
   Future<void> executarEVerificarJornadaCompleta({
     required WidgetTester tester,
     required TargetPlatform plataforma,
-    required bool simularPkceGoogle,
     required String tokenSmoke,
   }) async {
     HttpOverrides.global = null;
@@ -177,10 +170,7 @@ void main() {
     await tester.runAsync(() async {
       final servidor = await ServidorSmokeCi.iniciar(tokenEsperado: tokenSmoke);
       try {
-        registrarMockCanalAutenticacaoOidc(
-          servidor,
-          simularPkceGoogle: simularPkceGoogle,
-        );
+        registrarMockCanalAutenticacaoOidc(servidor);
         final cfg = ConfiguracaoSmokeCi.validar(
           servidorUrl: servidor.uriLocalHost.toString(),
           token: tokenSmoke,
@@ -304,24 +294,22 @@ void main() {
   }
 
   testWidgets(
-    'executa jornada completa Android via UI real: OTP, ocultação Apple, Google OIDC, perfil, modal cadena/voto/beta, alerta Waze offline/+1, Caderneta e exclusão',
+    'executa jornada completa Android via UI real: OTP, ocultação Apple, Google OIDC id_token, perfil, modal cadena/voto/beta, alerta Waze offline/+1, Caderneta e exclusão',
     (WidgetTester tester) async {
       await executarEVerificarJornadaCompleta(
         tester: tester,
         plataforma: TargetPlatform.android,
-        simularPkceGoogle: false,
         tokenSmoke: 'tok_exec_android',
       );
     },
   );
 
   testWidgets(
-    'executa jornada completa iOS via UI real: OTP, Apple OIDC nativo, Google PKCE S256, perfil, modais de interação e exclusão',
+    'executa jornada completa iOS via UI real: OTP, Apple OIDC nativo, Google OIDC id_token com nonce, perfil, modais de interação e exclusão',
     (WidgetTester tester) async {
       await executarEVerificarJornadaCompleta(
         tester: tester,
         plataforma: TargetPlatform.iOS,
-        simularPkceGoogle: true,
         tokenSmoke: 'tok_exec_ios',
       );
     },

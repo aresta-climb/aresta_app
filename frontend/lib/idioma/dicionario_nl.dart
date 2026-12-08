@@ -615,6 +615,8 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
       'Kan toegangscode niet verifiëren. Probeer het opnieuw.',
   ChaveTexto.authErroGoogle:
       'Inloggen met Google mislukt. Probeer het opnieuw.',
+  ChaveTexto.authSemContaGoogleDispositivo:
+      'Geen Google-account gevonden op dit apparaat. Voeg een Google-account toe in de apparaatinstellingen of log in met een e-mailcode.',
   ChaveTexto.authErroApple: 'Inloggen met Apple mislukt. Probeer het opnieuw.',
   ChaveTexto.authSemConexao:
       'Geen internetverbinding. Controleer je bereik en probeer opnieuw.',

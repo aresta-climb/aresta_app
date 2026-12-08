@@ -616,6 +616,8 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
       'No se pudo validar el código de acceso. Inténtalo de nuevo.',
   ChaveTexto.authErroGoogle:
       'No se pudo iniciar sesión con Google. Inténtalo de nuevo.',
+  ChaveTexto.authSemContaGoogleDispositivo:
+      'No se encontró ninguna cuenta de Google en este dispositivo. Agrega una cuenta de Google en los ajustes del dispositivo o inicia sesión con código por correo.',
   ChaveTexto.authErroApple:
       'No se pudo iniciar sesión con Apple. Inténtalo de nuevo.',
   ChaveTexto.authSemConexao:

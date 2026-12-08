@@ -10,7 +10,7 @@ import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 
 /// Micro-servidor HTTP local vinculado exclusivamente ao loopback (`127.0.0.1`)
-/// para orquestrar OTP, OIDC, PKCE, Refresh Token, Supabase PostgREST (`perfis`,
+/// para orquestrar OTP, OIDC `id_token` com `nonce` SHA-256, Refresh Token, Supabase PostgREST (`perfis`,
 /// `cadenas`, `fila_interacoes`), catálogo Protobuf v5 e coleta de evidências do Smoke Test no CI.
 class ServidorSmokeCi {
   /// Identificador determinístico do croqui Protobuf servido localmente durante o smoke test.
@@ -64,10 +64,8 @@ class ServidorSmokeCi {
   final Map<String, Map<String, dynamic>> _cadenasPorId =
       <String, Map<String, dynamic>>{};
   final List<Map<String, dynamic>> _filaInteracoes = <Map<String, dynamic>>[];
-  final Map<String, String> _codigosPkcePendentes = <String, String>{};
   final Set<String> _emailsOtpSolicitados = <String>{};
 
-  int _contadorPkce = 0;
   int _contadorRenovacoes = 0;
   int _contadorFilaIds = 10;
   int _falhasEscritaFilaRestantes = 0;
@@ -210,12 +208,6 @@ class ServidorSmokeCi {
   static String _codificarBase64UrlSemPadding(Map<String, dynamic> jsonMap) {
     return base64Url
         .encode(utf8.encode(jsonEncode(jsonMap)))
-        .replaceAll('=', '');
-  }
-
-  static String _sha256Base64UrlSemPadding(String texto) {
-    return base64Url
-        .encode(sha256.convert(utf8.encode(texto)).bytes)
         .replaceAll('=', '');
   }
 
@@ -470,51 +462,9 @@ class ServidorSmokeCi {
         return;
       }
 
-      if (req.method == 'GET' && caminho == '/auth/v1/authorize') {
-        await req.drain<void>();
-        final redirectTo = req.uri.queryParameters['redirect_to'] ??
-            'aresta://app.arestaclimb.com/auth-callback';
-        final codeChallenge = req.uri.queryParameters['code_challenge'] ?? '';
-        final authCode = 'pkce-smoke-code-${++_contadorPkce}';
-        _codigosPkcePendentes[authCode] = codeChallenge;
-        final uriCallback = Uri.parse(redirectTo).replace(
-          queryParameters: <String, String>{'code': authCode},
-        );
-        await _responderJson(req.response, 200, <String, dynamic>{
-          'callbackUrl': uriCallback.toString(),
-          'cancelado': false,
-        });
-        return;
-      }
-
       if (req.method == 'POST' && caminho == '/auth/v1/token') {
         final grantType = req.uri.queryParameters['grant_type'] ?? 'id_token';
         final corpo = await _lerJsonCorpo(req);
-
-        if (grantType == 'pkce') {
-          final authCode = (corpo['auth_code'] as String?)?.trim() ?? '';
-          final verifier = (corpo['code_verifier'] as String?)?.trim() ?? '';
-          final challengeEsperado = _codigosPkcePendentes[authCode];
-          if (challengeEsperado == null ||
-              verifier.isEmpty ||
-              _sha256Base64UrlSemPadding(verifier) != challengeEsperado) {
-            await _responderJson(req.response, 401, <String, dynamic>{
-              'error_code': 'bad_code_verifier',
-              'msg': 'both auth code and code verifier should be non-empty',
-            });
-            return;
-          }
-          _codigosPkcePendentes.remove(authCode);
-          await _responderJson(
-            req.response,
-            200,
-            _montarPayloadSessao(
-              accessToken: 'jwt-supabase-smoke-pkce',
-              refreshToken: 'refresh-smoke-pkce-001',
-            ),
-          );
-          return;
-        }
 
         if (grantType == 'refresh_token') {
           final refresh = (corpo['refresh_token'] as String?)?.trim() ?? '';
@@ -536,6 +486,14 @@ class ServidorSmokeCi {
           return;
         }
 
+        if (grantType != 'id_token') {
+          await _responderJson(req.response, 400, <String, dynamic>{
+            'error_code': 'unsupported_grant_type',
+            'msg': 'Grant type não suportado: $grantType',
+          });
+          return;
+        }
+
         final idToken = (corpo['id_token'] as String?)?.trim() ?? '';
         final rawNonce = (corpo['nonce'] as String?)?.trim() ?? '';
         final partes = idToken.split('.');
@@ -550,16 +508,20 @@ class ServidorSmokeCi {
           utf8.decode(base64Url.decode(base64Url.normalize(partes[1]))),
         ) as Map<String, dynamic>;
         final nonceClaim = (payload['nonce'] as String?) ?? '';
-        if (rawNonce.isNotEmpty) {
-          final hashEsperado = sha256.convert(utf8.encode(rawNonce)).toString();
-          if (nonceClaim.isEmpty ||
-              (nonceClaim != rawNonce && nonceClaim != hashEsperado)) {
-            await _responderJson(req.response, 401, <String, dynamic>{
-              'error_code': 'bad_jwt',
-              'msg': 'Vínculo criptográfico de nonce inválido.',
-            });
-            return;
-          }
+        if (rawNonce.isEmpty || nonceClaim.isEmpty) {
+          await _responderJson(req.response, 401, <String, dynamic>{
+            'error_code': 'bad_jwt',
+            'msg': 'Nonce obrigatório ausente na validação de id_token.',
+          });
+          return;
+        }
+        final hashEsperado = sha256.convert(utf8.encode(rawNonce)).toString();
+        if (nonceClaim != rawNonce && nonceClaim != hashEsperado) {
+          await _responderJson(req.response, 401, <String, dynamic>{
+            'error_code': 'bad_jwt',
+            'msg': 'Vínculo criptográfico de nonce inválido.',
+          });
+          return;
         }
 
         await _responderJson(

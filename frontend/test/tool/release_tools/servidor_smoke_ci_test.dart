@@ -47,22 +47,24 @@ void main() {
         final idToken = jsonOidc['idToken'] as String;
         expect(idToken.split('.').length, 3);
 
-        // 2. Rejeita nonce divergente em /auth/v1/token
-        final reqInvalido = await client.postUrl(
-          servidor.uriLocalHost.replace(
-            path: '/auth/v1/token',
-            query: 'grant_type=id_token',
-          ),
-        );
-        reqInvalido.headers.contentType = ContentType.json;
-        reqInvalido.write(jsonEncode(<String, dynamic>{
-          'provider': 'google',
-          'id_token': idToken,
-          'nonce': 'nonce_errado',
-        }));
-        final respInvalido = await reqInvalido.close();
-        await respInvalido.drain<void>();
-        expect(respInvalido.statusCode, 401);
+        // 2. Rejeita nonce ausente ou divergente em /auth/v1/token?grant_type=id_token
+        for (final nonceInvalido in <String?>[null, '', 'nonce_errado']) {
+          final reqInvalido = await client.postUrl(
+            servidor.uriLocalHost.replace(
+              path: '/auth/v1/token',
+              query: 'grant_type=id_token',
+            ),
+          );
+          reqInvalido.headers.contentType = ContentType.json;
+          reqInvalido.write(jsonEncode(<String, dynamic>{
+            'provider': 'google',
+            'id_token': idToken,
+            'nonce': ?nonceInvalido,
+          }));
+          final respInvalido = await reqInvalido.close();
+          await respInvalido.drain<void>();
+          expect(respInvalido.statusCode, 401);
+        }
 
         // 3. Aceita nonce válido em /auth/v1/token
         final reqToken = await client.postUrl(
@@ -177,7 +179,7 @@ void main() {
     );
 
     test(
-      'suporta Magic Code OTP, OAuth PKCE S256, refresh_token, fila_interacoes com falha 503 e excluir_minha_conta',
+      'suporta Magic Code OTP, rejeita grant_type legado, suporta refresh_token, fila_interacoes com falha 503 e excluir_minha_conta',
       () async {
         final client = HttpClient();
         addTearDown(client.close);
@@ -225,65 +227,24 @@ void main() {
         expect(jsonOtp['access_token'], isNotEmpty);
         expect(jsonOtp['refresh_token'], isNotEmpty);
 
-        // 2. OAuth PKCE S256 (/auth/v1/authorize e /auth/v1/token?grant_type=pkce)
-        const verifier = 'verificador_pkce_smoke_ci_seguro_123456';
-        final challenge = base64Url
-            .encode(sha256.convert(utf8.encode(verifier)).bytes)
-            .replaceAll('=', '');
-
-        final reqAuth = await client.getUrl(
-          servidor.uriLocalHost.replace(
-            path: '/auth/v1/authorize',
-            queryParameters: <String, String>{
-              'provider': 'google',
-              'redirect_to': 'aresta://app.arestaclimb.com/auth-callback',
-              'code_challenge': challenge,
-              'code_challenge_method': 's256',
-            },
-          ),
-        );
-        final respAuth = await reqAuth.close();
-        expect(respAuth.statusCode, 200);
-        final jsonAuth = jsonDecode(
-          await utf8.decoder.bind(respAuth).join(),
-        ) as Map<String, dynamic>;
-        final callbackUri = Uri.parse(jsonAuth['callbackUrl'] as String);
-        final authCode = callbackUri.queryParameters['code'];
-        expect(authCode, isNotNull);
-
-        final reqPkceErrado = await client.postUrl(
-          servidor.uriLocalHost.replace(
-            path: '/auth/v1/token',
-            query: 'grant_type=pkce',
-          ),
-        );
-        reqPkceErrado.headers.contentType = ContentType.json;
-        reqPkceErrado.write(jsonEncode(<String, dynamic>{
-          'auth_code': authCode,
-          'code_verifier': 'verifier_invalido',
-        }));
-        final respPkceErrado = await reqPkceErrado.close();
-        await respPkceErrado.drain<void>();
-        expect(respPkceErrado.statusCode, 401);
-
-        final reqPkceOk = await client.postUrl(
-          servidor.uriLocalHost.replace(
-            path: '/auth/v1/token',
-            query: 'grant_type=pkce',
-          ),
-        );
-        reqPkceOk.headers.contentType = ContentType.json;
-        reqPkceOk.write(jsonEncode(<String, dynamic>{
-          'auth_code': authCode,
-          'code_verifier': verifier,
-        }));
-        final respPkceOk = await reqPkceOk.close();
-        expect(respPkceOk.statusCode, 200);
-        final jsonPkce = jsonDecode(
-          await utf8.decoder.bind(respPkceOk).join(),
-        ) as Map<String, dynamic>;
-        final refreshToken = jsonPkce['refresh_token'] as String;
+        final refreshToken = jsonOtp['refresh_token'] as String;
         expect(refreshToken, isNotEmpty);
+
+        // 2. Rejeita grant_type legado não suportado (ex.: pkce) com HTTP 400
+        final reqGrantInvalido = await client.postUrl(
+          servidor.uriLocalHost.replace(
+            path: '/auth/v1/token',
+            query: 'grant_type=pkce',
+          ),
+        );
+        reqGrantInvalido.headers.contentType = ContentType.json;
+        reqGrantInvalido.write(jsonEncode(<String, dynamic>{
+          'auth_code': 'qualquer',
+          'code_verifier': 'qualquer',
+        }));
+        final respGrantInvalido = await reqGrantInvalido.close();
+        await respGrantInvalido.drain<void>();
+        expect(respGrantInvalido.statusCode, 400);
 
         // 3. Renovação via refresh_token
         final reqRefresh = await client.postUrl(

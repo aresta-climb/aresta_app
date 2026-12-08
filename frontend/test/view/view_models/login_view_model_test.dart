@@ -213,6 +213,22 @@ void main() {
       expect(mockLogger.recordedWarnings, isNotEmpty);
       expect(mockLogger.recordedErrors.length, equals(1));
 
+      // 4b. Dispositivo Android sem conta Google cadastrada (semCredencialDispositivo: true): logAviso sem poluir Sentry
+      mockLogger.recordedWarnings.clear();
+      servicoFake.erroNoLoginSocial = const ExcecaoAutenticacao(
+        'Nenhuma conta Google encontrada neste aparelho.',
+        ehErroUsuario: false,
+        semCredencialDispositivo: true,
+        causaTecnica: 'sem_credencial_dispositivo: No credentials available',
+      );
+      expect(await vm.entrarComGoogle(), isFalse);
+      expect(
+        vm.mensagemErro,
+        equals('Nenhuma conta Google encontrada neste aparelho.'),
+      );
+      expect(mockLogger.recordedWarnings, isNotEmpty);
+      expect(mockLogger.recordedErrors.length, equals(1));
+
       // 5. Exceção inesperada genérica: registra logError com StackTrace e exibe mensagem genérica
       servicoFake.erroNoLoginSocial = StateError('Falha inesperada');
       expect(await vm.entrarComGoogle(), isFalse);

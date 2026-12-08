@@ -12,7 +12,12 @@
           "package_name": "app.escalada.croquis"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "737982062809-8tsnq2eb3a8c30rsiolfrl75f1u6h8tr.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyCjd3zB7EP0VR5G5RXb3s6u0GKRXlTs9i8"
@@ -20,7 +25,20 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "737982062809-8tsnq2eb3a8c30rsiolfrl75f1u6h8tr.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "737982062809-ctpcrb4vrv67es39kaqi83sfgp8mk11k.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "app.escalada.croquis",
+                "app_store_id": "6776467893"
+              }
+            }
+          ]
         }
       }
     }
