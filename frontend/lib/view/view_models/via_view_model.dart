@@ -19,20 +19,8 @@ import '../../utils/formatador_escalada.dart';
 
 export '../../utils/extrator_detalhes_tecnicos_via.dart';
 
-/// Resultado semântico de uma tentativa de votação direta nas pílulas de grau comunitário.
-enum ResultadoVotoGrauVia {
-  /// Voto computado localmente e enfileirado com sucesso.
-  registrado,
-
-  /// O escalador precisa entrar em sua conta antes de publicar votos comunitários.
-  requerAutenticacao,
-
-  /// Falha inesperada ao persistir o voto.
-  falha,
-}
-
 /// ViewModel (MVVM) responsável pelo estado reativo, comandos de negócio (compartilhamento,
-/// Pix, voto direto de grau, janela de desfazer em alertas e telemetria de croqui) e modelos
+/// Pix, janela de desfazer em alertas e telemetria de croqui) e modelos
 /// de apresentação imutáveis consumidos pela Dumb UI da `ViaPage`.
 class ViaViewModel extends ChangeNotifier {
   /// Escalada Protobuf exibida na página.
@@ -172,7 +160,7 @@ class ViaViewModel extends ChangeNotifier {
     return repositorioInteracoes.obterDadosEscalada(escalada.uid).consensoGrau;
   }
 
-  /// Modelo visual imutável do consenso comunitário pronto para renderização na Dumb UI.
+  /// Modelo visual imutável do consenso comunitário pronto para renderização estática na Dumb UI.
   ApresentacaoConsensoGrauVia? get apresentacaoConsenso {
     final consenso = consensoGrau;
     if (consenso == null) return null;
@@ -180,7 +168,6 @@ class ViaViewModel extends ChangeNotifier {
       consenso,
       codigoGrauOficial: codigoGrauOficial,
       ehBoulder: ehBoulder,
-      deltaVotoUsuario: repositorioInteracoes.obterDeltaVotoUsuario(escalada.uid),
     );
   }
 
@@ -337,29 +324,6 @@ class ViaViewModel extends ChangeNotifier {
       nomeSetor: nomeSetor ?? nomeGrupo ?? 'Geral',
       nomePico: nomePico ?? cragId,
     );
-  }
-
-  /// Registra o voto direto do escalador em uma das 5 pílulas de percepção de grau (`-2` a `+2`).
-  Future<ResultadoVotoGrauVia> votarGrauComunidade(int delta) async {
-    if (!repositorioInteracoes.usuarioEstaAutenticado) {
-      return ResultadoVotoGrauVia.requerAutenticacao;
-    }
-    try {
-      await repositorioInteracoes.registrarAvaliacaoAscensao(
-        escaladaUid: escalada.uid,
-        deltaGrau: delta,
-        codigoGrauOficial: codigoGrauOficial,
-        ehBoulder: ehBoulder,
-      );
-      return ResultadoVotoGrauVia.registrado;
-    } catch (e, stackTrace) {
-      AppLogger.instance.logError(
-        'Falha ao registrar voto direto de grau na via ${escalada.uid}',
-        error: e,
-        stackTrace: stackTrace,
-      );
-      return ResultadoVotoGrauVia.falha;
-    }
   }
 
   /// Oculta imediatamente [alertaUid] na UI e agenda sua resolução definitiva após [duracaoJanelaDesfazer].
