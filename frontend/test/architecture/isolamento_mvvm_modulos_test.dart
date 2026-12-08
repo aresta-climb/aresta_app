@@ -153,6 +153,7 @@ void main() {
         'lib/services/caderneta',
         'lib/services/clima',
         'lib/services/comunidade',
+        'lib/services/preferencias',
         'lib/idioma/controlador_idioma_app.dart',
         'lib/idioma/tradutor_app.dart',
         'lib/widgets/autenticacao',
@@ -169,6 +170,7 @@ void main() {
         'lib/view/view_models',
         'lib/pages/login.dart',
         'lib/pages/caderneta.dart',
+        'lib/pages/configuracoes.dart',
         'lib/pages/hub_perfil_caderneta.dart',
         'lib/pages/explorar.dart',
         'lib/pages/estatisticas_clima.dart',
@@ -211,14 +213,29 @@ void main() {
   );
 
   test(
-    'ExplorarViewModel permanece puro (sem importar material.dart nem depender de BuildContext)',
+    'ViewModels e controladores de preferência sem acoplamento de árvore permanecem puros (sem material.dart nem BuildContext)',
     () {
-      final linhasCodigo = File('lib/view/view_models/explorar_view_model.dart')
-          .readAsLinesSync()
-          .where((l) => !l.trimLeft().startsWith('//'))
-          .join('\n');
-      expect(linhasCodigo.contains('package:flutter/material.dart'), isFalse);
-      expect(RegExp(r'\bBuildContext\b').hasMatch(linhasCodigo), isFalse);
+      const arquivosPuros = <String>[
+        'lib/view/view_models/explorar_view_model.dart',
+        'lib/view/view_models/cena_globo_explorar_view_model.dart',
+        'lib/services/preferencias/controlador_exploracao_clima_beta.dart',
+      ];
+      for (final caminho in arquivosPuros) {
+        final linhasCodigo = File(caminho)
+            .readAsLinesSync()
+            .where((l) => !l.trimLeft().startsWith('//'))
+            .join('\n');
+        expect(
+          linhasCodigo.contains('package:flutter/material.dart'),
+          isFalse,
+          reason: '$caminho não deve importar material.dart',
+        );
+        expect(
+          RegExp(r'\bBuildContext\b').hasMatch(linhasCodigo),
+          isFalse,
+          reason: '$caminho não deve depender de BuildContext',
+        );
+      }
     },
   );
 }
