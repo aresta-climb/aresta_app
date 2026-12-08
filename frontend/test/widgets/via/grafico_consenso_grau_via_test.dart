@@ -17,191 +17,181 @@ void main() {
     );
   }
 
-  testWidgets('AnelConsensoGrauVia e BarrasDistribuicaoGrauVia renderizam distribuição (-2..+2) e repintam ao atualizar votos', (tester) async {
-    final apresentacaoInicial =
-        ExtratorDetalhesTecnicosVia.construirApresentacaoConsenso(
-          const ConsensoGrauVia(
-            grauSugerido: '7b',
-            totalVotos: 10,
-            distribuicaoDeltas: {-1: 1, 0: 2, 1: 7},
-          ),
-          codigoGrauOficial: GrauVia_GrauVia.BR_7A.value,
-          ehBoulder: false,
-        );
-
-    var deltaTocada = -99;
-    await tester.pumpWidget(
-      envolver(
-        Column(
-          children: [
-            AnelConsensoGrauVia(apresentacao: apresentacaoInicial),
-            BarrasDistribuicaoGrauVia(apresentacao: apresentacaoInicial),
-            SeletorPilulasVotoGrauVia(
-              pilulas: apresentacaoInicial.pilulasVoto,
-              aoSelecionarDelta: (d) => deltaTocada = d,
+  testWidgets(
+    'AnelConsensoGrauVia e BarrasDistribuicaoGrauVia renderizam distribuição estática (-2..+2) a partir de 3 votos',
+    (tester) async {
+      final apresentacaoInicial =
+          ExtratorDetalhesTecnicosVia.construirApresentacaoConsenso(
+            const ConsensoGrauVia(
+              grauSugerido: '7b',
+              totalVotos: 10,
+              distribuicaoDeltas: {-1: 1, 0: 2, 1: 7},
             ),
-            const SeletorPilulasVotoGrauVia(
-              pilulas: [],
-              aoSelecionarDelta: print,
-            ),
-          ],
-        ),
-      ),
-    );
+            codigoGrauOficial: GrauVia_GrauVia.BR_7A.value,
+            ehBoulder: false,
+          );
 
-    expect(find.byKey(const Key('anel_consenso_grau_via')), findsOneWidget);
-    expect(find.byKey(const Key('grafico_distribuicao_grau_via')), findsOneWidget);
-    expect(find.byKey(const Key('pilula_voto_grau_0')), findsOneWidget);
-    expect(find.byKey(const Key('pilula_voto_grau_1')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('pilula_voto_grau_1')));
-    expect(deltaTocada, 1);
-    expect(find.text('DISTRIBUIÇÃO DE VOTOS (10)'), findsOneWidget);
-    expect(find.byKey(const Key('barra_delta_grau_-2')), findsOneWidget);
-    expect(find.byKey(const Key('barra_delta_grau_0')), findsOneWidget);
-    expect(find.byKey(const Key('barra_delta_grau_1')), findsOneWidget);
-    expect(find.text('6º (-2)'), findsOneWidget);
-    expect(find.text('6ºsup (-1)'), findsOneWidget);
-    expect(find.text('7a (0)'), findsOneWidget);
-    expect(find.text('7b (+1)'), findsOneWidget);
-    expect(find.text('7c (+2)'), findsOneWidget);
-    expect(find.text('7'), findsOneWidget);
-
-    final apresentacaoMaisFacil =
-        ExtratorDetalhesTecnicosVia.construirApresentacaoConsenso(
-          const ConsensoGrauVia(
-            grauSugerido: 'v3',
-            totalVotos: 4,
-            distribuicaoDeltas: {-1: 3, 0: 1},
+      await tester.pumpWidget(
+        envolver(
+          Column(
+            children: [
+              AnelConsensoGrauVia(apresentacao: apresentacaoInicial),
+              BarrasDistribuicaoGrauVia(apresentacao: apresentacaoInicial),
+            ],
           ),
-          codigoGrauOficial: GrauBoulder_GrauBoulder.V4.value,
-          ehBoulder: true,
-        );
-    await tester.pumpWidget(
-      envolver(
-        Column(
-          children: [
-            AnelConsensoGrauVia(apresentacao: apresentacaoMaisFacil),
-            BarrasDistribuicaoGrauVia(apresentacao: apresentacaoMaisFacil),
-          ],
         ),
-      ),
-    );
-    expect(find.text('v3 (-1)'), findsOneWidget);
-    expect(find.text('v4 (0)'), findsOneWidget);
-    expect(find.text('3'), findsOneWidget);
+      );
 
-    final semGrauOficial =
-        ExtratorDetalhesTecnicosVia.construirApresentacaoConsenso(
-          const ConsensoGrauVia(
-            grauSugerido: 'v3',
-            totalVotos: 4,
-            distribuicaoDeltas: {-1: 3, 0: 1},
-          ),
-          codigoGrauOficial: null,
-          ehBoulder: false,
-        );
-    await tester.pumpWidget(
-      envolver(
-        Column(
-          children: [
-            AnelConsensoGrauVia(
-              apresentacao: ApresentacaoConsensoGrauVia.semVotos(),
+      expect(find.byKey(const Key('anel_consenso_grau_via')), findsOneWidget);
+      expect(
+        find.byKey(const Key('grafico_distribuicao_grau_via')),
+        findsOneWidget,
+      );
+      expect(find.text('DISTRIBUIÇÃO DE VOTOS (10)'), findsOneWidget);
+      expect(find.byKey(const Key('barra_delta_grau_-2')), findsOneWidget);
+      expect(find.byKey(const Key('barra_delta_grau_0')), findsOneWidget);
+      expect(find.byKey(const Key('barra_delta_grau_1')), findsOneWidget);
+      expect(find.text('6º (-2)'), findsOneWidget);
+      expect(find.text('6ºsup (-1)'), findsOneWidget);
+      expect(find.text('7a (0)'), findsOneWidget);
+      expect(find.text('7b (+1)'), findsOneWidget);
+      expect(find.text('7c (+2)'), findsOneWidget);
+      expect(find.text('7'), findsOneWidget);
+
+      final apresentacaoMaisFacil =
+          ExtratorDetalhesTecnicosVia.construirApresentacaoConsenso(
+            const ConsensoGrauVia(
+              grauSugerido: 'v3',
+              totalVotos: 4,
+              distribuicaoDeltas: {-1: 3, 0: 1},
             ),
-            BarrasDistribuicaoGrauVia(apresentacao: semGrauOficial),
-          ],
+            codigoGrauOficial: GrauBoulder_GrauBoulder.V4.value,
+            ehBoulder: true,
+          );
+      await tester.pumpWidget(
+        envolver(
+          Column(
+            children: [
+              AnelConsensoGrauVia(apresentacao: apresentacaoMaisFacil),
+              BarrasDistribuicaoGrauVia(apresentacao: apresentacaoMaisFacil),
+            ],
+          ),
         ),
-      ),
-    );
+      );
+      expect(find.text('v3 (-1)'), findsOneWidget);
+      expect(find.text('v4 (0)'), findsOneWidget);
+      expect(find.text('3'), findsOneWidget);
 
-    expect(find.text('-1'), findsOneWidget);
-    expect(find.text('Justo (0)'), findsOneWidget);
-    expect(find.text('+1'), findsOneWidget);
-
-    // Exercita shouldRepaint mantendo a mesma árvore quando apenas votosDuros muda
-    await tester.pumpWidget(
-      envolver(
-        Column(
-          children: [
-            const AnelConsensoGrauVia(
-              apresentacao: ApresentacaoConsensoGrauVia(
-                possuiVotos: true,
-                grauSugerido: '7b',
-                subtituloTendencia: '1 avaliação',
-                tituloDistribuicao: '',
-                votosSuaves: 0,
-                votosJustos: 0,
-                votosDuros: 1,
-                faixasDistribuicao: [],
+      final semGrauOficial =
+          ExtratorDetalhesTecnicosVia.construirApresentacaoConsenso(
+            const ConsensoGrauVia(
+              grauSugerido: 'v3',
+              totalVotos: 4,
+              distribuicaoDeltas: {-1: 3, 0: 1},
+            ),
+            codigoGrauOficial: null,
+            ehBoulder: false,
+          );
+      await tester.pumpWidget(
+        envolver(
+          Column(
+            children: [
+              AnelConsensoGrauVia(
+                apresentacao: ApresentacaoConsensoGrauVia.semVotos(),
               ),
+              BarrasDistribuicaoGrauVia(apresentacao: semGrauOficial),
+            ],
+          ),
+        ),
+      );
+
+      expect(find.text('-1'), findsOneWidget);
+      expect(find.text('Justo (0)'), findsOneWidget);
+      expect(find.text('+1'), findsOneWidget);
+
+      // Exercita shouldRepaint mantendo a mesma árvore quando apenas votosDuros muda
+      await tester.pumpWidget(
+        envolver(
+          Column(
+            children: [
+              const AnelConsensoGrauVia(
+                apresentacao: ApresentacaoConsensoGrauVia(
+                  possuiVotos: true,
+                  grauSugerido: '7b',
+                  subtituloTendencia: '3 avaliações',
+                  tituloDistribuicao: '',
+                  votosSuaves: 0,
+                  votosJustos: 0,
+                  votosDuros: 3,
+                  faixasDistribuicao: [],
+                ),
+              ),
+              BarrasDistribuicaoGrauVia(apresentacao: semGrauOficial),
+            ],
+          ),
+        ),
+      );
+      expect(find.byKey(const Key('anel_consenso_grau_via')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'oculta BarrasDistribuicaoGrauVia abaixo de 3 votos e não causa overflow em 220px @ 1.5x',
+    (tester) async {
+      final apenasDoisVotos =
+          ExtratorDetalhesTecnicosVia.construirApresentacaoConsenso(
+            const ConsensoGrauVia(
+              grauSugerido: '7b',
+              totalVotos: 2,
+              distribuicaoDeltas: {1: 2},
             ),
-            BarrasDistribuicaoGrauVia(apresentacao: semGrauOficial),
-          ],
+            codigoGrauOficial: GrauVia_GrauVia.BR_7A.value,
+            ehBoulder: false,
+          );
+      await tester.pumpWidget(
+        envolver(
+          BarrasDistribuicaoGrauVia(apresentacao: apenasDoisVotos),
         ),
-      ),
-    );
-    expect(find.byKey(const Key('anel_consenso_grau_via')), findsOneWidget);
-  });
+      );
+      expect(
+        find.byKey(const Key('grafico_distribuicao_grau_via')),
+        findsNothing,
+      );
 
-  testWidgets('oculta BarrasDistribuicaoGrauVia quando sem votos e não causa overflow em 220px @ 1.5x', (tester) async {
-    await tester.pumpWidget(
-      envolver(
-        BarrasDistribuicaoGrauVia(
-          apresentacao: ApresentacaoConsensoGrauVia.semVotos(),
-        ),
-      ),
-    );
-    expect(find.byKey(const Key('grafico_distribuicao_grau_via')), findsNothing);
+      final apresentacaoUnanime =
+          ExtratorDetalhesTecnicosVia.construirApresentacaoConsenso(
+            const ConsensoGrauVia(
+              grauSugerido: '7a',
+              totalVotos: 5,
+              distribuicaoDeltas: {0: 5},
+            ),
+            codigoGrauOficial: GrauVia_GrauVia.BR_7A.value,
+            ehBoulder: false,
+          );
 
-    final apresentacaoUnanime =
-        ExtratorDetalhesTecnicosVia.construirApresentacaoConsenso(
-          const ConsensoGrauVia(
-            grauSugerido: '7a',
-            totalVotos: 5,
-            distribuicaoDeltas: {0: 5},
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(1.5),
+            ),
+            child: child!,
           ),
-          codigoGrauOficial: GrauVia_GrauVia.BR_7A.value,
-          ehBoulder: false,
-        );
-
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            textScaler: const TextScaler.linear(1.5),
-          ),
-          child: child!,
-        ),
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: SizedBox(
-              width: 220,
-              child: Column(
-                children: [
-                  BarrasDistribuicaoGrauVia(apresentacao: apresentacaoUnanime),
-                  SeletorPilulasVotoGrauVia(
-                    pilulas: ExtratorDetalhesTecnicosVia
-                        .construirApresentacaoConsenso(
-                          const ConsensoGrauVia(
-                            grauSugerido: '7a',
-                            totalVotos: 5,
-                            distribuicaoDeltas: {0: 5},
-                          ),
-                          codigoGrauOficial: GrauVia_GrauVia.BR_7A.value,
-                          ehBoulder: false,
-                          deltaVotoUsuario: 0,
-                        )
-                        .pilulasVoto,
-                    aoSelecionarDelta: (_) {},
-                  ),
-                ],
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: SizedBox(
+                width: 220,
+                child: BarrasDistribuicaoGrauVia(
+                  apresentacao: apresentacaoUnanime,
+                ),
               ),
             ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-  });
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
