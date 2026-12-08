@@ -14,6 +14,7 @@ import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import '../../widgets/feedback/construtor_feedback_usuario.dart';
 import '../../widgets/navegacao/botao_voltar_com_retorno_inicio.dart';
+import '../../widgets/navegacao/icone_aba_perfil.dart';
 
 // Paleta de Cores Compartilhada (Dinâmica por Tema)
 bool get _isLight {
@@ -435,8 +436,11 @@ bool isBoulderArea(List<Escalada> escaladas) {
 Widget buildPrimaryBottomNav(
   BuildContext context,
   int selectedIndex,
-  Function(int) onItemTapped,
-) {
+  Function(int) onItemTapped, {
+  bool estaAutenticado = false,
+  String? avatarPerfilUrl,
+  VoidCallback? aoPressionarLongoPerfil,
+}) {
   return Theme(
     data: Theme.of(context).copyWith(canvasColor: context.colors.deepBasalt),
     child: BottomNavigationBar(
@@ -461,13 +465,30 @@ Widget buildPrimaryBottomNav(
           activeIcon: const Icon(Icons.people_alt_rounded),
           label: context.tr(ChaveTexto.navComunidade),
         ),
+        BottomNavigationBarItem(
+          icon: IconeAbaPerfil(
+            key: const Key('btn_nav_perfil'),
+            ativo: false,
+            estaAutenticado: estaAutenticado,
+            avatarUrl: avatarPerfilUrl,
+            aoPressionarLongo: aoPressionarLongoPerfil,
+          ),
+          activeIcon: IconeAbaPerfil(
+            key: const Key('btn_nav_perfil'),
+            ativo: true,
+            estaAutenticado: estaAutenticado,
+            avatarUrl: avatarPerfilUrl,
+            aoPressionarLongo: aoPressionarLongoPerfil,
+          ),
+          label: context.tr(ChaveTexto.navPerfil),
+        ),
       ],
       currentIndex: selectedIndex,
       selectedItemColor: AppColors.brandColor,
       unselectedItemColor: context.colors.ashGrey,
       backgroundColor: context.colors.deepBasalt,
       onTap: (index) {
-        final abas = ['home', 'explorar', 'meus_croquis', 'comunidade'];
+        const abas = ['home', 'explorar', 'meus_croquis', 'comunidade', 'perfil'];
         final aba = index < abas.length ? abas[index] : 'desconhecida';
         TelemetryService.instance.logNavegarAba(aba);
         onItemTapped(index);

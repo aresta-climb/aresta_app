@@ -198,7 +198,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('ARESTA CLIMB'), findsOneWidget);
-    expect(find.byKey(const Key('btn_home_perfil')), findsOneWidget);
+    expect(find.byKey(const Key('btn_home_perfil')), findsNothing);
     expect(find.byIcon(Icons.settings), findsNothing);
     expect(find.byIcon(Icons.sync), findsOneWidget);
   });

@@ -649,6 +649,49 @@ group('handleManualSync', () {
       expect(tree.currentNode, isA<HomeNode>());
     },
   );
+
+  testWidgets(
+    'buildPrimaryBottomNav renderiza 5 abas (com CROQUIS e PERFIL), registra telemetria e aciona toque longo na aba Perfil',
+    (WidgetTester tester) async {
+      final mockTelemetry = MockTelemetryService();
+      TelemetryService.instance = mockTelemetry;
+      int? abaTocada;
+      var acionouLongoPerfil = false;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+          home: Scaffold(
+            bottomNavigationBar: Builder(
+              builder: (context) => buildPrimaryBottomNav(
+                context,
+                0,
+                (idx) => abaTocada = idx,
+                estaAutenticado: false,
+                aoPressionarLongoPerfil: () => acionouLongoPerfil = true,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('INÍCIO'), findsOneWidget);
+      expect(find.text('EXPLORAR'), findsOneWidget);
+      expect(find.text('CROQUIS'), findsOneWidget);
+      expect(find.text('COMUNIDADE'), findsOneWidget);
+      expect(find.text('PERFIL'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('btn_nav_perfil')));
+      await tester.pump();
+      expect(abaTocada, 4);
+      expect(mockTelemetry.recordedParams['navegar_aba']?['acao'], 'perfil');
+
+      await tester.longPress(find.byKey(const Key('btn_nav_perfil')));
+      await tester.pump();
+      expect(acionouLongoPerfil, isTrue);
+    },
+  );
 });
 
 }

@@ -84,8 +84,9 @@ void main() {
     );
     await tester.pump();
 
-    // Verifica se a página inicial está presente (no modo dev o botão de Perfil é exibido por padrão no Header)
-    expect(find.byKey(const Key('btn_home_perfil')), findsOneWidget);
+    // Verifica se a página inicial e a 5ª aba de Perfil na barra inferior estão presentes (sem botão redundante no topo)
+    expect(find.byKey(const Key('btn_home_perfil')), findsNothing);
+    expect(find.byKey(const Key('btn_nav_perfil')), findsOneWidget);
   });
 
   testWidgets(
