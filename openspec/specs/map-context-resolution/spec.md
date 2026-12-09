@@ -1,4 +1,10 @@
-## ADDED Requirements
+# map-context-resolution Specification
+
+## Purpose
+
+Define a resolução contextual de referências de entidades em mapas interativos e a resiliência visual diante de referências quebradas.
+
+## Requirements
 
 ### Requirement: Map context resolution
 The system SHALL resolve map references by merging the explicit reference data with the current navigation context.

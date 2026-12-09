@@ -3,6 +3,7 @@
 
 import 'dart:convert';
 import 'dart:io';
+import '../../aresta_api/openapi/generated/dart/perfil.dart';
 import '../../data/modelos/perfil_escalador.dart';
 import '../../utils/gerador_uid.dart';
 import '../firebase/app_logger.dart';
@@ -153,7 +154,7 @@ class SincronizadorPerfilSupabase {
     var nomeFinal = nomePublico;
     var fotoFinal = fotoUrl;
     final uri = Uri.parse(
-      '$baseUrl/rest/v1/perfis?user_id=eq.$userId&select=autor_id_publico,autor_nome_publico,avatar_url',
+      '$baseUrl$rotaConsultarPerfis?user_id=eq.$userId&select=autor_id_publico,autor_nome_publico,avatar_url',
     );
 
     try {
@@ -168,10 +169,21 @@ class SincronizadorPerfilSupabase {
       if (consulta.statusCode >= 200 && consulta.statusCode < 300) {
         final lista = jsonDecode(consulta.body) as List<dynamic>;
         if (lista.isNotEmpty) {
-          final linha = lista.first as Map<String, dynamic>;
-          final idBanco = linha['autor_id_publico'] as String?;
-          final nomeBanco = linha['autor_nome_publico'] as String?;
-          final fotoBanco = linha['avatar_url'] as String?;
+          final linhaBruta = lista.first as Map<String, dynamic>;
+          final String? idBanco;
+          final String? nomeBanco;
+          final String? fotoBanco;
+          if (linhaBruta['autor_id_publico'] is String &&
+              linhaBruta['autor_nome_publico'] is String) {
+            final dto = LinhaPerfilPublico.fromJson(linhaBruta);
+            idBanco = dto.autorIdPublico;
+            nomeBanco = dto.autorNomePublico;
+            fotoBanco = dto.avatarUrl;
+          } else {
+            idBanco = linhaBruta['autor_id_publico'] as String?;
+            nomeBanco = linhaBruta['autor_nome_publico'] as String?;
+            fotoBanco = linhaBruta['avatar_url'] as String?;
+          }
           if (validarUid(idBanco)) {
             idFinal = idBanco!;
           }
@@ -226,7 +238,15 @@ class SincronizadorPerfilSupabase {
     final indiceVirgula = dataUri.indexOf(',');
     if (indiceVirgula == -1) return null;
     final caminhoObjeto = '$userId/avatar.webp';
-    final uri = Uri.parse('$baseUrl/storage/v1/object/avatars/$caminhoObjeto');
+    final rotaUpload = rotaEnviarAvatarStorage.replaceFirst(
+      '{caminho}',
+      caminhoObjeto,
+    );
+    final rotaPublica = rotaObterAvatarPublicoStorage.replaceFirst(
+      '{caminho}',
+      caminhoObjeto,
+    );
+    final uri = Uri.parse('$baseUrl$rotaUpload');
     try {
       final bytesImagem = base64Decode(dataUri.substring(indiceVirgula + 1));
       final respStorage = await _clienteHttp.post(
@@ -240,7 +260,7 @@ class SincronizadorPerfilSupabase {
         body: bytesImagem,
       );
       if (respStorage.statusCode >= 200 && respStorage.statusCode < 300) {
-        return '$baseUrl/storage/v1/object/public/avatars/$caminhoObjeto?t=${DateTime.now().millisecondsSinceEpoch}';
+        return '$baseUrl$rotaPublica?t=${DateTime.now().millisecondsSinceEpoch}';
       }
       throw HttpException(
         'HTTP ${respStorage.statusCode}: ${respStorage.body}',
@@ -265,21 +285,22 @@ class SincronizadorPerfilSupabase {
     required String nomePublico,
     required String? fotoUrl,
   }) async {
-    final uri = Uri.parse('$baseUrl/auth/v1/user');
+    final uri = Uri.parse('$baseUrl$rotaAtualizarUsuarioAuth');
     try {
+      final payload = RequisicaoAtualizarUsuarioAuth(
+        data: MetadadosUsuarioAuth(
+          autorIdPublico: autorIdPublico,
+          autorNomePublico: nomePublico,
+          avatarUrl: fotoUrl,
+        ),
+      );
       final reqPut = Request('PUT', uri)
         ..headers.addAll({
           'apikey': anonKey,
           'Authorization': 'Bearer $accessToken',
           'Content-Type': 'application/json',
         })
-        ..body = jsonEncode({
-          'data': {
-            'autor_id_publico': autorIdPublico,
-            'autor_nome_publico': nomePublico,
-            'avatar_url': ?fotoUrl,
-          },
-        });
+        ..body = jsonEncode(payload.toJson());
       final resposta = await _clienteHttp.send(reqPut);
       final corpo = await resposta.stream.bytesToString();
       if (resposta.statusCode < 200 || resposta.statusCode >= 300) {
@@ -304,8 +325,14 @@ class SincronizadorPerfilSupabase {
     required String nomePublico,
     required String? fotoUrl,
   }) async {
-    final uri = Uri.parse('$baseUrl/rest/v1/perfis?on_conflict=user_id');
+    final uri = Uri.parse('$baseUrl$rotaUpsertPerfil?on_conflict=user_id');
     try {
+      final payload = LinhaPerfilPublico(
+        userId: userId,
+        autorIdPublico: autorIdPublico,
+        autorNomePublico: nomePublico,
+        avatarUrl: fotoUrl,
+      );
       final resposta = await _clienteHttp.post(
         uri,
         headers: {
@@ -314,12 +341,7 @@ class SincronizadorPerfilSupabase {
           'Content-Type': 'application/json',
           'Prefer': 'resolution=merge-duplicates',
         },
-        body: jsonEncode({
-          'user_id': userId,
-          'autor_id_publico': autorIdPublico,
-          'autor_nome_publico': nomePublico,
-          'avatar_url': ?fotoUrl,
-        }),
+        body: jsonEncode(payload.toJson()),
       );
       if (resposta.statusCode < 200 || resposta.statusCode >= 300) {
         throw HttpException(

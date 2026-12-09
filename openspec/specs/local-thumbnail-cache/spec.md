@@ -1,4 +1,10 @@
-## ADDED Requirements
+# local-thumbnail-cache Specification
+
+## Purpose
+
+Garante o download proativo em background e a decodificação com downsampling em memória das miniaturas locais de croquis e setores.
+
+## Requirements
 
 ### Requirement: Sincronização de Thumbnails em Background
 O sistema DEVE baixar as thumbnails proativamente para todos os crags disponíveis durante o processo de sincronização do índice.

@@ -2,14 +2,16 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/aresta_api/openapi/generated/dart/feedback.dart';
+import 'package:frontend/aresta_api/openapi/generated/dart/perfil.dart';
 import 'package:frontend/constants/constantes_rede.dart';
 
 void main() {
   group('NetworkConstants', () {
-    test('possui valores padrão estáticos consistentes e imutáveis', () {
+    test('possui valores padrão estáticos consistentes e derivados do aresta_api', () {
       expect(
         NetworkConstants.kDefaultSupabaseUrl,
-        'https://yzkhiaoqtxvvcyyuwmqg.supabase.co',
+        urlServidorPadraoPerfil,
       );
       expect(
         NetworkConstants.kDefaultSupabaseAnonKey,
@@ -26,7 +28,11 @@ void main() {
       );
       expect(
         NetworkConstants.kDefaultFeedbackEdgeFunctionUrl,
-        'https://gawgqiqzptckwghgqypt.supabase.co/functions/v1/app-feedback',
+        '$urlServidorPadraoFeedback$rotaEnviarFeedbackApp',
+      );
+      expect(
+        NetworkConstants.kDefaultFeedbackEdgeFunctionUrl,
+        'https://yzkhiaoqtxvvcyyuwmqg.supabase.co/functions/v1/app-feedback',
       );
       expect(
         NetworkConstants.kDefaultWhatsappCommunityUrl,
@@ -64,13 +70,13 @@ void main() {
         expect(uri.pathSegments.last, 'v${NetworkConstants.kDataVersion}');
       });
 
-      test('kDefaultFeedbackEdgeFunctionUrl é uma URL HTTPS válida da Edge Function no Supabase', () {
+      test('kDefaultFeedbackEdgeFunctionUrl é uma URL HTTPS válida da Edge Function no Supabase canônico', () {
         validarUriHttps(
           NetworkConstants.kDefaultFeedbackEdgeFunctionUrl,
-          expectedHost: 'gawgqiqzptckwghgqypt.supabase.co',
+          expectedHost: 'yzkhiaoqtxvvcyyuwmqg.supabase.co',
         );
         final uri = Uri.parse(NetworkConstants.kDefaultFeedbackEdgeFunctionUrl);
-        expect(uri.path, '/functions/v1/app-feedback');
+        expect(uri.path, rotaEnviarFeedbackApp);
       });
 
       test('kDefaultWhatsappCommunityUrl é um link HTTPS de convite do WhatsApp válido', () {

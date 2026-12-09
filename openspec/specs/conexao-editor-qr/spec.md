@@ -1,4 +1,6 @@
-# conexao-editor-qr
+# conexao-editor-qr Specification
+
+## Purpose
 
 Fluxo de conexão com o Editor Desktop via leitura de QR Code em tela cheia com auto-conexão imediata e suporte a cancelamento.
 

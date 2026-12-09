@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/remote_config.dart';
 import 'package:yaml/yaml.dart';
+import '../aresta_api/openapi/generated/dart/previa.dart';
 import 'editor_croqui/modelos/configuracao_editor.dart';
 import 'editor_croqui/modelos/metadados_previa.dart';
 import 'http/cliente_http_aresta.dart';
@@ -57,7 +58,7 @@ class EditorDeCroqui {
   static String get _officialBaseUrl =>
       RemoteConfigService.instance.officialServerUrl;
   static const String _configFileName = 'editor_config.yaml';
-  static const String dominioPrevia = 'previa.arestaclimb.com';
+  static final String dominioPrevia = Uri.parse(urlServidorPadraoPrevia).host;
 
   static EditorDeCroqui? _instance;
   static EditorDeCroqui get instance {

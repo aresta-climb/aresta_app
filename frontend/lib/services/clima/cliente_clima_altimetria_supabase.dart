@@ -4,6 +4,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../../aresta_api/openapi/generated/dart/clima.dart';
 import '../../constants/constantes_rede.dart';
 import '../../data/modelos/modelos_clima_pico.dart';
 import '../firebase/app_logger.dart';
@@ -53,53 +54,56 @@ class ClienteClimaAltimetriaSupabase implements FonteRemotaClimaAltimetria {
   Future<SnapshotClimaAltimetria> buscarSnapshotRemoto({
     bool incluirAltimetria = false,
   }) async {
-    final linhaClima = await _consultarComFallbackSlot('estado_clima_picos');
+    final mapaClima = await _consultarComFallbackSlot(
+      rotaConsultarEstadoClimaPicos,
+    );
+    final linhaClima = LinhaEstadoClimaPicos.fromJson(mapaClima);
     final linhaAlt = incluirAltimetria
-        ? await _consultarComFallbackSlot('snapshots_altimetria_picos')
+        ? LinhaSnapshotAltimetriaPicos.fromJson(
+            await _consultarComFallbackSlot(
+              rotaConsultarSnapshotsAltimetriaPicos,
+            ),
+          )
         : null;
 
-    return SnapshotClimaAltimetria.deMapa(<String, dynamic>{
-      'gerado_em': linhaClima['gerado_em'] ?? linhaAlt?['gerado_em'],
-      'bolhas_chuva': linhaClima['bolhas_chuva'] ?? const <dynamic>[],
-      'bolhas_incendio': linhaClima['bolhas_incendio'] ?? const <dynamic>[],
-      'chuva_por_pico':
-          linhaClima['chuva_por_pico'] ?? const <String, dynamic>{},
-      'altimetria_por_pico':
-          linhaAlt?['altimetria_por_pico'] ?? const <String, dynamic>{},
-      'saude_fontes': linhaClima['saude_fontes'] ?? const <String, dynamic>{},
-    });
+    return SnapshotClimaAltimetria.deContratos(
+      estadoClima: linhaClima,
+      altimetria: linhaAlt,
+    );
   }
 
-  Future<Map<String, dynamic>> _consultarComFallbackSlot(String tabela) async {
-    final atual = await _consultarSlot(tabela, 'atual');
+  Future<Map<String, dynamic>> _consultarComFallbackSlot(
+    String rotaTabela,
+  ) async {
+    final atual = await _consultarSlot(rotaTabela, 'atual');
     if (atual != null) return atual;
 
-    final seguranca = await _consultarSlot(tabela, 'copia_seguranca');
+    final seguranca = await _consultarSlot(rotaTabela, 'copia_seguranca');
     if (seguranca != null) {
       AppLogger.instance.logAviso(
-        '[ClienteClimaAltimetriaSupabase] Slot atual vazio em $tabela; utilizando slot copia_seguranca.',
+        '[ClienteClimaAltimetriaSupabase] Slot atual vazio em $rotaTabela; utilizando slot copia_seguranca.',
       );
       return seguranca;
     }
 
     throw HttpException(
-      'Nenhum registro encontrado em $tabela (atual/copia_seguranca).',
+      'Nenhum registro encontrado em $rotaTabela (atual/copia_seguranca).',
     );
   }
 
   Future<Map<String, dynamic>?> _consultarSlot(
-    String tabela,
+    String rotaTabela,
     String slot,
   ) async {
     final uri = Uri.parse(
-      '$urlBaseSupabase/rest/v1/$tabela?slot=eq.$slot&limit=1',
+      '$urlBaseSupabase$rotaTabela?slot=eq.$slot&limit=1',
     );
     final resp = await _clienteHttp
         .get(uri, headers: _cabecalhos)
         .timeout(timeoutRequisicao);
     if (resp.statusCode < 200 || resp.statusCode >= 300) {
       throw HttpException(
-        'Erro HTTP ${resp.statusCode} ao consultar $tabela ($slot).',
+        'Erro HTTP ${resp.statusCode} ao consultar $rotaTabela ($slot).',
         uri: uri,
       );
     }

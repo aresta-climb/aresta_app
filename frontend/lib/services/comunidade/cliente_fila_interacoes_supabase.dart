@@ -3,6 +3,7 @@
 
 import 'dart:convert';
 import 'dart:io';
+import '../../aresta_api/openapi/generated/dart/interacoes_comunidade.dart';
 import '../../data/modelos/interacao_via.dart';
 import '../../data/modelos/item_fila_interacao.dart';
 import '../firebase/app_logger.dart';
@@ -138,7 +139,7 @@ class ClienteFilaInteracoesSupabase implements ClienteFilaInteracoes {
     }
 
     final uri = Uri.parse(
-      '$_baseUrl/rest/v1/fila_interacoes'
+      '$_baseUrl$rotaListarFilaInteracoes'
       '?escalada_uid=eq.$uidLimpo'
       '&status=eq.PENDENTE'
       '&order=criado_em.asc'
@@ -161,7 +162,7 @@ class ClienteFilaInteracoesSupabase implements ClienteFilaInteracoes {
     }
 
     final uri = Uri.parse(
-      '$_baseUrl/rest/v1/fila_interacoes'
+      '$_baseUrl$rotaListarFilaInteracoes'
       '?escalada_uid=in.(${uidsUnicos.join(',')})'
       '&status=eq.PENDENTE'
       '&order=criado_em.asc'
@@ -180,7 +181,7 @@ class ClienteFilaInteracoesSupabase implements ClienteFilaInteracoes {
     }
 
     final uriAutor = Uri.parse(
-      '$_baseUrl/rest/v1/fila_interacoes'
+      '$_baseUrl$rotaListarFilaInteracoes'
       '?autor_id_publico=eq.$autorLimpo'
       '&status=eq.PENDENTE'
       '&order=criado_em.asc'
@@ -218,7 +219,7 @@ class ClienteFilaInteracoesSupabase implements ClienteFilaInteracoes {
     final decodificado = jsonDecode(resposta.body) as List<dynamic>;
     return decodificado
         .whereType<Map<String, dynamic>>()
-        .map(ItemFilaInteracao.fromJson)
+        .map((m) => ItemFilaInteracao.deContrato(LinhaFilaInteracaoPostgrest.fromJson(m)))
         .toList(growable: false);
   }
 
@@ -227,8 +228,9 @@ class ClienteFilaInteracoesSupabase implements ClienteFilaInteracoes {
     ItemFilaInteracao item, {
     String? accessToken,
   }) async {
-    final uri = Uri.parse('$_baseUrl/rest/v1/fila_interacoes');
+    final uri = Uri.parse('$_baseUrl$rotaInserirFilaInteracao');
     final incluirUuidProprio = ItemFilaInteracao.ehUuidValido(item.id);
+    final dto = item.paraContrato(incluirId: incluirUuidProprio);
 
     final resposta = await _clienteHttp.post(
       uri,
@@ -236,7 +238,7 @@ class ClienteFilaInteracoesSupabase implements ClienteFilaInteracoes {
         accessToken: accessToken,
         comCorpoJson: true,
       ),
-      body: jsonEncode(item.toJson(incluirId: incluirUuidProprio)),
+      body: jsonEncode(dto.toJson()),
     );
 
     if (resposta.statusCode < 200 || resposta.statusCode >= 300) {
@@ -256,17 +258,20 @@ class ClienteFilaInteracoesSupabase implements ClienteFilaInteracoes {
     String? accessToken,
   }) {
     final uri = Uri.parse(
-      '$_baseUrl/rest/v1/fila_interacoes'
+      '$_baseUrl$rotaAtualizarFilaInteracao'
       '?id=eq.${Uri.encodeQueryComponent(comentarioId.trim())}'
       '&autor_id_publico=eq.${Uri.encodeQueryComponent(autorIdPublico.trim())}'
       '&tipo=eq.COMENTARIO'
       '&status=eq.PENDENTE',
     );
+    final payload = AtualizacaoComentarioFilaPostgrest(
+      textoComentario: novoTexto.trim(),
+    );
     return _enviarMutacaoRest(
       metodo: 'PATCH',
       uri: uri,
       accessToken: accessToken,
-      corpoJson: <String, dynamic>{'texto_comentario': novoTexto.trim()},
+      corpoJson: payload.toJson(),
     );
   }
 
@@ -277,7 +282,7 @@ class ClienteFilaInteracoesSupabase implements ClienteFilaInteracoes {
     String? accessToken,
   }) {
     final uri = Uri.parse(
-      '$_baseUrl/rest/v1/fila_interacoes'
+      '$_baseUrl$rotaExcluirFilaInteracao'
       '?id=eq.${Uri.encodeQueryComponent(comentarioId.trim())}'
       '&autor_id_publico=eq.${Uri.encodeQueryComponent(autorIdPublico.trim())}'
       '&tipo=eq.COMENTARIO'
@@ -299,22 +304,23 @@ class ClienteFilaInteracoesSupabase implements ClienteFilaInteracoes {
     String? accessToken,
   }) {
     final uri = Uri.parse(
-      '$_baseUrl/rest/v1/fila_interacoes'
+      '$_baseUrl$rotaAtualizarFilaInteracao'
       '?alerta_alvo_uid=eq.${Uri.encodeQueryComponent(alertaAlvoUid.trim())}'
       '&autor_id_publico=eq.${Uri.encodeQueryComponent(autorIdPublico.trim())}'
       '&tipo=eq.ALERTA_SEGURANCA'
       '&status=eq.PENDENTE',
     );
     final detalheLimpo = detalhe?.trim();
+    final payload = AtualizacaoAlertaFilaPostgrest(
+      categoriaAlerta: categoria.codigoBanco,
+      textoComentario:
+          (detalheLimpo != null && detalheLimpo.isNotEmpty) ? detalheLimpo : null,
+    );
     return _enviarMutacaoRest(
       metodo: 'PATCH',
       uri: uri,
       accessToken: accessToken,
-      corpoJson: <String, dynamic>{
-        'categoria_alerta': categoria.codigoBanco,
-        'texto_comentario':
-            (detalheLimpo != null && detalheLimpo.isNotEmpty) ? detalheLimpo : null,
-      },
+      corpoJson: payload.toJson(),
     );
   }
 
@@ -325,7 +331,7 @@ class ClienteFilaInteracoesSupabase implements ClienteFilaInteracoes {
     String? accessToken,
   }) {
     final uri = Uri.parse(
-      '$_baseUrl/rest/v1/fila_interacoes'
+      '$_baseUrl$rotaExcluirFilaInteracao'
       '?alerta_alvo_uid=eq.${Uri.encodeQueryComponent(alertaAlvoUid.trim())}'
       '&autor_id_publico=eq.${Uri.encodeQueryComponent(autorIdPublico.trim())}'
       '&tipo=eq.ALERTA_SEGURANCA'

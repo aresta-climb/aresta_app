@@ -1,4 +1,6 @@
-# reactive-sync-ui
+# reactive-sync-ui Specification
+
+## Purpose
 
 Interface de sincronização reativa em segundo plano e bloqueio de commit enquanto o croqui estiver aberto.
 

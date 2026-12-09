@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:math' as math;
+import '../../aresta_api/openapi/generated/dart/clima.dart';
 import 'modelos_fenomenos_clima.dart';
 
 export 'modelos_fenomenos_clima.dart';
@@ -308,6 +309,34 @@ class SnapshotClimaAltimetria {
     required this.altimetriaPorPico,
     this.saudeFontes = const {},
   });
+
+  /// Constrói o snapshot de domínio a partir dos DTOs canônicos gerados em `aresta_api`.
+  factory SnapshotClimaAltimetria.deContratos({
+    required LinhaEstadoClimaPicos estadoClima,
+    LinhaSnapshotAltimetriaPicos? altimetria,
+  }) {
+    return SnapshotClimaAltimetria.deMapa(<String, dynamic>{
+      'gerado_em': estadoClima.geradoEm,
+      'bolhas_chuva':
+          estadoClima.bolhasChuva?.map((b) => b.toJson()).toList() ??
+              const <dynamic>[],
+      'bolhas_incendio':
+          estadoClima.bolhasIncendio?.map((b) => b.toJson()).toList() ??
+              const <dynamic>[],
+      'chuva_por_pico': estadoClima.chuvaPorPico?.map(
+            (k, v) => MapEntry(k, v.map((ev) => ev.toJson()).toList()),
+          ) ??
+          const <String, dynamic>{},
+      'altimetria_por_pico': altimetria?.altimetriaPorPico?.map(
+            (k, v) => MapEntry(k, v.toJson()),
+          ) ??
+          const <String, dynamic>{},
+      'saude_fontes': estadoClima.saudeFontes?.map(
+            (k, v) => MapEntry(k, v.toJson()),
+          ) ??
+          const <String, dynamic>{},
+    });
+  }
 
   factory SnapshotClimaAltimetria.deMapa(Map<String, dynamic> mapa) {
     final geradoTxt = mapa['gerado_em'];
