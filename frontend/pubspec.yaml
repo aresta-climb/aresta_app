@@ -40,7 +40,7 @@ dependencies:
   google_fonts: ^9.0.0
   geolocator: ^14.0.3
   firebase_app_check: ^0.5.1
-  flutter_local_notifications: ^22.3.0
+  flutter_local_notifications: ^23.0.4
   fixnum: ^1.1.0
   flutter_svg: ^2.3.0
   app_links: ^7.2.1
