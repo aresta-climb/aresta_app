@@ -75,11 +75,29 @@ void main() {
         final settingsGradle =
             File('android/settings.gradle.kts').readAsStringSync();
         expect(
-          settingsGradle.contains('version "9.0.1"'),
+          settingsGradle.contains('version "9.0.1"') ||
+              settingsGradle.contains('version "9.1.1"'),
           isFalse,
-          reason: 'Flutter 3.50.0 exige Android Gradle Plugin >= 9.1.1.',
+          reason:
+              'Flutter 3.50.2 recomenda Android Gradle Plugin >= 9.3.1.',
         );
-        expect(settingsGradle, contains('id("com.android.application") version "9.1.1"'));
+        expect(
+          settingsGradle,
+          contains('id("com.android.application") version "9.3.1"'),
+        );
+        expect(
+          settingsGradle,
+          contains('id("org.jetbrains.kotlin.android") version "2.4.20"'),
+        );
+
+        final appBuildGradle =
+            File('android/app/build.gradle.kts').readAsStringSync();
+        expect(
+          appBuildGradle,
+          contains('compileSdk = maxOf(37, flutter.compileSdkVersion)'),
+          reason:
+              'Dependências Android (ex.: flutter_local_notifications 23+ e androidx.core 1.19.0) exigem compileSdk >= 37.',
+        );
       },
     );
   });
