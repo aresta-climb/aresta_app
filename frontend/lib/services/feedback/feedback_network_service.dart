@@ -8,6 +8,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 import 'package:http_parser/http_parser.dart';
+import '../../aresta_api/openapi/generated/dart/feedback.dart';
 import '../../data/modelos/metadados_feedback.dart';
 import '../firebase/app_logger.dart';
 import '../http/cliente_http_aresta.dart';
@@ -76,13 +77,19 @@ class FeedbackNetworkService {
       request.headers['X-Firebase-AppCheck'] = appCheckToken!;
     }
 
-    request.fields['description'] = description;
-
-    final Map<String, dynamic> finalMetadata = metadata is FeedbackMetadata
-        ? metadata.toJson()
-        : Map<String, dynamic>.from(metadata as Map);
+    final Map<String, dynamic> finalMetadata = switch (metadata) {
+      final MetadadosFeedbackApp dto => dto.toJson(),
+      final FeedbackMetadata dominio => dominio.toJson(),
+      final Map mapa => Map<String, dynamic>.from(mapa),
+      _ => throw ArgumentError('Tipo de metadados de feedback inválido: ${metadata.runtimeType}'),
+    };
     finalMetadata['dispatcher'] = dispatcher;
-    request.fields['metadata'] = jsonEncode(finalMetadata);
+    final camposTexto = RequisicaoMultipartFeedbackApp(
+      description: description,
+      metadata: jsonEncode(finalMetadata),
+    ).toJson();
+    request.fields['description'] = camposTexto['description'] as String;
+    request.fields['metadata'] = camposTexto['metadata'] as String;
 
     final arquivoImagem = screenshotFile ?? pngFile;
     if (arquivoImagem != null && arquivoImagem.existsSync()) {

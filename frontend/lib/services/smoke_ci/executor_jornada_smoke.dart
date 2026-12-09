@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../aresta_api/openapi/generated/dart/perfil.dart';
 import '../../constants/constantes_rede.dart';
 import '../../constants/legal_version.g.dart';
 import '../../data/modelos/cadena.dart';
@@ -300,17 +301,21 @@ class ExecutorJornadaSmoke {
 
     await pilotoUi.tocarPorKey('btn_editar_perfil_hub');
     await pilotoUi.tocarPorKey('btn_alterar_foto_dialogo');
+    final prefixoAvatarPublico = rotaObterAvatarPublicoStorage.replaceFirst(
+      '{caminho}',
+      '',
+    );
     final limiteFoto = DateTime.now().add(const Duration(seconds: 5));
     while (DateTime.now().isBefore(limiteFoto) &&
         !(servicoAutenticacao.obterPerfil().fotoUrl ?? '').contains(
-          '/storage/v1/object/public/avatars/',
+          prefixoAvatarPublico,
         )) {
       await pilotoUi.avancarQuadro();
       await Future<void>.delayed(const Duration(milliseconds: 16));
     }
     _exigirInvariante(
       (servicoAutenticacao.obterPerfil().fotoUrl ?? '').contains(
-        '/storage/v1/object/public/avatars/',
+        prefixoAvatarPublico,
       ),
       'Upload de foto de perfil via DialogoEditarPerfil não gerou URL pública no Storage.',
     );

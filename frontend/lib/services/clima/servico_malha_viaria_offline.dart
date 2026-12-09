@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../aresta_api/openapi/generated/dart/clima.dart';
 import '../../constants/constantes_rede.dart';
 import '../../data/modelos/modelos_rede_viaria_aresta.dart';
 import '../../utils/codificador_malha_binaria.dart';
@@ -162,8 +163,10 @@ class ClienteMalhaViariaSupabase implements FonteRemotaMalhaViaria {
 
   @override
   Future<String?> consultarVersaoRemota() async {
-    final meta = await _consultarComFallbackSlot(colunas: 'slot,versao_hash');
-    final versao = (meta['versao_hash'] as String?)?.trim() ?? '';
+    final meta = LinhaSnapshotMalhaViariaPicos.fromJson(
+      await _consultarComFallbackSlot(colunas: 'slot,versao_hash'),
+    );
+    final versao = meta.versaoHash?.trim() ?? '';
     return versao.isEmpty ? null : versao;
   }
 
@@ -175,7 +178,8 @@ class ClienteMalhaViariaSupabase implements FonteRemotaMalhaViaria {
     return Isolate.run(() {
       final lista = jsonDecode(textoBruto) as List<dynamic>;
       final primeiro = Map<String, dynamic>.from(lista.first as Map);
-      return SnapshotMalhaViariaOffline.deMapa(primeiro);
+      final dto = LinhaSnapshotMalhaViariaPicos.fromJson(primeiro);
+      return SnapshotMalhaViariaOffline.deContrato(dto);
     });
   }
 
@@ -214,7 +218,7 @@ class ClienteMalhaViariaSupabase implements FonteRemotaMalhaViaria {
     required String colunas,
   }) async {
     final uri = Uri.parse(
-      '$urlBaseSupabase/rest/v1/$nomeTabela?select=$colunas&slot=eq.$slot&limit=1',
+      '$urlBaseSupabase$rotaConsultarSnapshotsMalhaViariaPicos?select=$colunas&slot=eq.$slot&limit=1',
     );
     final resp =
         await _clienteHttp.get(uri, headers: _cabecalhos).timeout(timeoutRequisicao);

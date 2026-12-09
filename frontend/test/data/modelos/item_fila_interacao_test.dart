@@ -231,7 +231,7 @@ void main() {
       expect(dados.alertasAtivos.single.detalhe, 'Continua ativo');
     });
 
-    test('deduplica +1 repetido do mesmo autor, consolida alertas da Caderneta e valida SQL de deploy Supabase', () {
+    test('deduplica +1 repetido do mesmo autor, consolida alertas da Caderneta e valida contrato canônico em aresta_api', () {
       final t1 = DateTime.utc(2026, 11, 20, 9, 0);
       final t2 = DateTime.utc(2026, 11, 20, 10, 0);
       final t3 = DateTime.utc(2026, 11, 20, 11, 0);
@@ -348,51 +348,22 @@ void main() {
         isEmpty,
       );
 
-      final sql = File(
-        '../docs/arquitetura/sql/supabase_contas_cadenas_interacoes.sql',
+      final contratoYaml = File(
+        'lib/aresta_api/openapi/interacoes_comunidade.yaml',
       ).readAsStringSync().replaceAll('\r\n', '\n');
-      expect(
-        sql,
-        contains('DROP POLICY IF EXISTS "fila_interacoes_seguranca_anonima"'),
+      expect(contratoYaml, contains('/rest/v1/fila_interacoes:'));
+      for (final cat in CategoriaAlertaSeguranca.values) {
+        expect(contratoYaml, contains(cat.codigoBanco));
+      }
+      expect(contratoYaml.contains('VIA_MOLHADA'), isFalse);
+      expect(contratoYaml, contains('AtualizacaoComentarioFilaPostgrest'));
+      expect(contratoYaml, contains('AtualizacaoAlertaFilaPostgrest'));
+
+      final dtoRoundTrip = ItemFilaInteracao.deContrato(
+        eventos.first.paraContrato(),
       );
-      expect(
-        sql.contains('CREATE POLICY "fila_interacoes_seguranca_anonima"'),
-        isFalse,
-      );
-      expect(
-        sql,
-        contains('REVOKE ALL ON public.fila_interacoes FROM anon;'),
-      );
-      expect(
-        sql,
-        contains('idx_fila_confirmacao_positiva_unica_por_autor'),
-      );
-      expect(sql, contains("'FAUNA'"));
-      expect(sql, contains("'EXPOSICAO_E4_MAIS'"));
-      expect(
-        sql,
-        contains("SET categoria_alerta = 'FAUNA'"),
-      );
-      expect(
-        sql,
-        contains("SET categoria_alerta = 'EXPOSICAO_E4_MAIS'"),
-      );
-      expect(
-        sql,
-        contains("DELETE FROM public.fila_interacoes\nWHERE categoria_alerta = 'VIA_MOLHADA';"),
-      );
-      expect(
-        sql,
-        contains('CREATE POLICY "fila_interacoes_atualizacao_proprio_autor"'),
-      );
-      expect(
-        sql,
-        contains('CREATE POLICY "fila_interacoes_exclusao_proprio_autor"'),
-      );
-      expect(
-        sql,
-        contains('proteger_campos_imutaveis_fila_interacoes'),
-      );
+      expect(dtoRoundTrip.alertaAlvoUid, eventos.first.alertaAlvoUid);
+      expect(dtoRoundTrip.categoriaAlerta, CategoriaAlertaSeguranca.fauna);
 
       final comAuto = ItemFilaInteracao.comentario(
         autorIdPublico: eu,

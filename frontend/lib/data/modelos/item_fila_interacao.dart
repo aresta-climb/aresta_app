@@ -3,6 +3,7 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
+import '../../aresta_api/openapi/generated/dart/interacoes_comunidade.dart';
 import '../../utils/calculadora_delta_grau.dart';
 import '../../utils/gerador_uid.dart';
 import 'interacao_via.dart';
@@ -241,6 +242,19 @@ class ItemFilaInteracao {
       criadoEm: (criadoEm ?? DateTime.now()).toUtc(),
     );
   }
+
+  /// Reconstrói [ItemFilaInteracao] a partir do DTO canônico [LinhaFilaInteracaoPostgrest].
+  factory ItemFilaInteracao.deContrato(LinhaFilaInteracaoPostgrest contrato) =>
+      ItemFilaInteracao.fromJson(contrato.toJson());
+
+  /// Converte para o DTO canônico [LinhaFilaInteracaoPostgrest] do `aresta_api`.
+  LinhaFilaInteracaoPostgrest paraContrato({
+    bool incluirId = true,
+    bool incluirAvatarLocal = false,
+  }) =>
+      LinhaFilaInteracaoPostgrest.fromJson(
+        toJson(incluirId: incluirId, incluirAvatarLocal: incluirAvatarLocal),
+      );
 
   /// Reconstrói [ItemFilaInteracao] a partir de JSON PostgREST ou cache local.
   factory ItemFilaInteracao.fromJson(Map<String, dynamic> json) {

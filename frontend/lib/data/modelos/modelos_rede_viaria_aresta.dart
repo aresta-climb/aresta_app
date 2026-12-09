@@ -4,6 +4,8 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import '../../aresta_api/openapi/generated/dart/clima.dart';
+
 /// Polígono vetorial nomeado em coordenadas geográficas `(longitude, latitude)`.
 class PoligonoGeografico {
   final String id;
@@ -152,6 +154,13 @@ class SnapshotMalhaViariaOffline {
     required this.versaoHash,
     required this.rodovias,
   });
+
+  /// Constrói [SnapshotMalhaViariaOffline] a partir do DTO canônico gerado em `aresta_api`.
+  factory SnapshotMalhaViariaOffline.deContrato(
+    LinhaSnapshotMalhaViariaPicos contrato,
+  ) {
+    return SnapshotMalhaViariaOffline.deMapa(contrato.toJson());
+  }
 
   /// Constrói [SnapshotMalhaViariaOffline] validando o payload JSON persistido ou remoto.
   factory SnapshotMalhaViariaOffline.deMapa(Map<String, dynamic> mapa) {

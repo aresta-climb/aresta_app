@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import '../aresta_api/openapi/generated/dart/feedback.dart';
+import '../aresta_api/openapi/generated/dart/perfil.dart';
+
 /// Constantes globais de rede e servidores do Aresta Climb.
 class NetworkConstants {
   /// Versão atual dos dados embutidos. Alterar isso forçará um hard update em aparelhos atualizados.
@@ -13,14 +16,14 @@ class NetworkConstants {
   static const String kDefaultOfficialServerUrl =
       '$kDefaultServingBaseUrl/v$kDataVersion';
 
-  /// URL padrão do endpoint seguro de feedback do aplicativo (Edge Function Supabase).
+  /// URL padrão do endpoint seguro de feedback do aplicativo (derivada do contrato canônico em `aresta_api`).
   static const String kDefaultFeedbackEdgeFunctionUrl =
-      'https://gawgqiqzptckwghgqypt.supabase.co/functions/v1/app-feedback';
+      '$urlServidorPadraoFeedback$rotaEnviarFeedbackApp';
 
   /// URL base padrão do projeto Supabase (sobrescritível via `--dart-define=SUPABASE_URL=...` ou Remote Config).
   static const String kDefaultSupabaseUrl = String.fromEnvironment(
     'SUPABASE_URL',
-    defaultValue: 'https://yzkhiaoqtxvvcyyuwmqg.supabase.co',
+    defaultValue: urlServidorPadraoPerfil,
   );
 
   /// Chave pública anônima (`anon` key) padrão do Supabase (provida via Remote Config `supabase_anon_key` ou `--dart-define=SUPABASE_ANON_KEY=...`).

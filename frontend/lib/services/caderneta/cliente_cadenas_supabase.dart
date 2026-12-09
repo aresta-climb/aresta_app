@@ -3,6 +3,7 @@
 
 import 'dart:convert';
 import 'dart:io';
+import '../../aresta_api/openapi/generated/dart/caderneta.dart';
 import '../../data/modelos/cadena.dart';
 import '../firebase/app_logger.dart';
 import '../firebase/remote_config.dart';
@@ -103,7 +104,7 @@ class ClienteCadenasSupabase implements ClienteCadenas {
     required String accessToken,
   }) async {
     final uri = Uri.parse(
-      '$_baseUrl/rest/v1/cadenas'
+      '$_baseUrl$rotaListarCadenas'
       '?user_id=eq.${userId.trim()}'
       '&order=data_ascensao.desc,criado_em.desc'
       '&select=$_colunasSelecao',
@@ -125,7 +126,7 @@ class ClienteCadenasSupabase implements ClienteCadenas {
     final decodificado = jsonDecode(resposta.body) as List<dynamic>;
     return decodificado
         .whereType<Map<String, dynamic>>()
-        .map(Cadena.fromMap)
+        .map((m) => Cadena.deContrato(LinhaCadenaPostgrest.fromJson(m)))
         .toList(growable: false);
   }
 
@@ -137,9 +138,9 @@ class ClienteCadenasSupabase implements ClienteCadenas {
   }) async {
     if (cadenas.isEmpty) return;
 
-    final uri = Uri.parse('$_baseUrl/rest/v1/cadenas?on_conflict=id');
+    final uri = Uri.parse('$_baseUrl$rotaUpsertCadenas?on_conflict=id');
     final payload = cadenas
-        .map((c) => c.toPayloadSupabase(userId: userId.trim()))
+        .map((c) => c.paraContrato(userId: userId.trim()).toJson())
         .toList(growable: false);
 
     final resposta = await _clienteHttp.post(
@@ -168,7 +169,7 @@ class ClienteCadenasSupabase implements ClienteCadenas {
     required String accessToken,
   }) async {
     final uri = Uri.parse(
-      '$_baseUrl/rest/v1/cadenas'
+      '$_baseUrl$rotaExcluirCadena'
       '?id=eq.${cadenaId.trim()}'
       '&user_id=eq.${userId.trim()}',
     );

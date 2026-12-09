@@ -4,6 +4,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/aresta_api/openapi/generated/dart/feedback.dart';
 import 'package:frontend/data/modelos/metadados_feedback.dart';
 import 'package:frontend/data/modelos/tipo_feedback.dart';
 import 'package:frontend/services/feedback/feedback_network_service.dart';
@@ -231,6 +232,39 @@ void main() {
         expect(screenshotUpload.field, 'screenshot');
         expect(screenshotUpload.filename, 'screenshot.webp');
         expect(screenshotUpload.contentType.mimeType, 'image/webp');
+      },
+    );
+
+    test(
+      'sendFeedback aceita DTO gerado MetadadosFeedbackApp e rejeita tipo desconhecido',
+      () async {
+        const dto = MetadadosFeedbackApp(
+          feedbackId: 'uuid-dto-canonico',
+          tipoFeedback: 'app',
+          os: 'ios',
+          isDarkMode: true,
+        );
+
+        await service.sendFeedback(
+          description: 'Feedback via contrato canônico',
+          metadata: dto,
+          dispatcher: 'manual',
+        );
+
+        final req = clienteHttpFake.requisicoesMultipart.single;
+        final meta = jsonDecode(req.fields['metadata']!) as Map<String, dynamic>;
+        expect(meta['feedbackId'], 'uuid-dto-canonico');
+        expect(meta['tipo_feedback'], 'app');
+        expect(meta['dispatcher'], 'manual');
+
+        await expectLater(
+          service.sendFeedback(
+            description: 'Tipo inválido',
+            metadata: 42,
+            dispatcher: 'manual',
+          ),
+          throwsArgumentError,
+        );
       },
     );
   });

@@ -3,6 +3,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import '../../aresta_api/openapi/generated/dart/perfil.dart';
 import '../../idioma/tradutor_app.dart';
 import '../firebase/remote_config.dart';
 import '../http/cliente_http_aresta.dart';
@@ -89,13 +90,14 @@ class ClienteSupabaseAutenticacao {
     required String anonKey,
   }) async {
     final baseUrl = _baseUrl;
+    final payload = RequisicaoOtpEmailAuth(
+      email: email.trim(),
+      createUser: true,
+    );
     final resposta = await _clienteHttp.post(
-      Uri.parse('$baseUrl/auth/v1/otp'),
+      Uri.parse('$baseUrl$rotaSolicitarOtpAuth'),
       headers: _cabecalhosPublicosAuth(anonKey),
-      body: jsonEncode({
-        'email': email.trim(),
-        'create_user': true,
-      }),
+      body: jsonEncode(payload.toJson()),
     );
 
     if (resposta.statusCode < 200 || resposta.statusCode >= 300) {
@@ -107,7 +109,8 @@ class ClienteSupabaseAutenticacao {
         ),
         codigoStatusHttp: resposta.statusCode,
         ehErroUsuario: ehErroEntradaUsuarioServidor(mapa),
-        causaTecnica: 'HTTP ${resposta.statusCode} /auth/v1/otp: ${resposta.body}',
+        causaTecnica:
+            'HTTP ${resposta.statusCode} $rotaSolicitarOtpAuth: ${resposta.body}',
       );
     }
   }
@@ -122,14 +125,15 @@ class ClienteSupabaseAutenticacao {
   }) async {
     final baseUrl = _baseUrl;
     final emailLimpo = email.trim();
+    final payload = RequisicaoVerificarOtpEmailAuth(
+      type: 'email',
+      email: emailLimpo,
+      token: codigo.trim(),
+    );
     final resposta = await _clienteHttp.post(
-      Uri.parse('$baseUrl/auth/v1/verify'),
+      Uri.parse('$baseUrl$rotaVerificarOtpAuth'),
       headers: _cabecalhosPublicosAuth(anonKey),
-      body: jsonEncode({
-        'type': 'email',
-        'email': emailLimpo,
-        'token': codigo.trim(),
-      }),
+      body: jsonEncode(payload.toJson()),
     );
 
     final mapa = _decodificarJsonSeguro(resposta.body);
@@ -142,7 +146,7 @@ class ClienteSupabaseAutenticacao {
         codigoStatusHttp: resposta.statusCode,
         ehErroUsuario: ehErroEntradaUsuarioServidor(mapa),
         causaTecnica:
-            'HTTP ${resposta.statusCode} /auth/v1/verify: ${resposta.body}',
+            'HTTP ${resposta.statusCode} $rotaVerificarOtpAuth: ${resposta.body}',
       );
     }
 
@@ -289,14 +293,15 @@ class ClienteSupabaseAutenticacao {
     required String anonKey,
   }) async {
     final baseUrl = _baseUrl;
+    final payload = RequisicaoIdTokenOidcAuth(
+      provider: provedor,
+      idToken: idToken,
+      nonce: nonce,
+    );
     final resposta = await _clienteHttp.post(
-      Uri.parse('$baseUrl/auth/v1/token?grant_type=id_token'),
+      Uri.parse('$baseUrl$rotaTrocarTokenAuth?grant_type=id_token'),
       headers: _cabecalhosPublicosAuth(anonKey),
-      body: jsonEncode({
-        'provider': provedor,
-        'id_token': idToken,
-        'nonce': ?nonce,
-      }),
+      body: jsonEncode(payload.toJson()),
     );
 
     final mapa = _decodificarJsonSeguro(resposta.body);
@@ -309,7 +314,7 @@ class ClienteSupabaseAutenticacao {
         codigoStatusHttp: resposta.statusCode,
         ehErroUsuario: false,
         causaTecnica:
-            'HTTP ${resposta.statusCode} /auth/v1/token?grant_type=id_token ($provedor): ${resposta.body}',
+            'HTTP ${resposta.statusCode} $rotaTrocarTokenAuth?grant_type=id_token ($provedor): ${resposta.body}',
       );
     }
 
@@ -351,10 +356,11 @@ class ClienteSupabaseAutenticacao {
   }) async {
     final baseUrl = _baseUrl;
     final tokenLimpo = refreshToken.trim();
+    final payload = RequisicaoRefreshTokenAuth(refreshToken: tokenLimpo);
     final resposta = await _clienteHttp.post(
-      Uri.parse('$baseUrl/auth/v1/token?grant_type=refresh_token'),
+      Uri.parse('$baseUrl$rotaTrocarTokenAuth?grant_type=refresh_token'),
       headers: _cabecalhosPublicosAuth(anonKey),
-      body: jsonEncode({'refresh_token': tokenLimpo}),
+      body: jsonEncode(payload.toJson()),
     );
 
     final mapa = _decodificarJsonSeguro(resposta.body);
@@ -367,7 +373,7 @@ class ClienteSupabaseAutenticacao {
         codigoStatusHttp: resposta.statusCode,
         ehErroUsuario: false,
         causaTecnica:
-            'HTTP ${resposta.statusCode} /auth/v1/token?grant_type=refresh_token: ${resposta.body}',
+            'HTTP ${resposta.statusCode} $rotaTrocarTokenAuth?grant_type=refresh_token: ${resposta.body}',
       );
     }
 
@@ -436,7 +442,7 @@ class ClienteSupabaseAutenticacao {
   }) async {
     final baseUrl = _baseUrl;
     final resposta = await _clienteHttp.post(
-      Uri.parse('$baseUrl/rest/v1/rpc/excluir_minha_conta'),
+      Uri.parse('$baseUrl$rotaExcluirMinhaConta'),
       headers: {
         'apikey': anonKey,
         'Authorization': 'Bearer $accessToken',
@@ -455,7 +461,7 @@ class ClienteSupabaseAutenticacao {
         codigoStatusHttp: resposta.statusCode,
         ehErroUsuario: false,
         causaTecnica:
-            'HTTP ${resposta.statusCode} /rest/v1/rpc/excluir_minha_conta: ${resposta.body}',
+            'HTTP ${resposta.statusCode} $rotaExcluirMinhaConta: ${resposta.body}',
       );
     }
   }

@@ -27,3 +27,9 @@ Verifica nos módulos migrados:
 - Ausência de importações de `services/` em páginas e widgets declarativos (`login`, `caderneta`, `hub_perfil_caderneta`, `via`, `widgets/autenticacao`, `widgets/caderneta`, `widgets/navegacao`, `widgets/perfil`, `widgets/via` e funções visuais associadas).
 - Ausência de dependências de `services/`, `view/`, `widgets/` ou `pages/` em `lib/data/modelos/`.
 - Espelhamento 1:1 de arquivos `_test.dart` e limite de até 650 linhas por arquivo.
+
+### 8. `fronteiras_contratos_aresta_api_test.dart`
+Garante o cumprimento do Princípio XIII:
+- Proíbe diretórios `supabase/`, `cloudflare/` ou `docs/arquitetura/sql/` em `aresta_app` (restritos ao `aresta_backend`).
+- Proíbe arquivos `.proto` fora do submódulo `lib/aresta_api/`.
+- Proíbe hosts e rotas REST próprios do ecossistema (`*.supabase.co`, `catalogo.arestaclimb.com`, `previa.arestaclimb.com`, `feedback.arestaclimb.com`, `/rest/v1/`, `/functions/v1/`, `/auth/v1/`, `/storage/v1/`) hardcoded fora de `lib/aresta_api/openapi/generated/dart/`.
