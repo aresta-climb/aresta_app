@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import 'package:frontend/aresta_api/openapi/generated/dart/identidade_perfil.dart';
 import 'package:frontend/data/modelos/perfil_escalador.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
@@ -13,8 +15,18 @@ import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 class ServicoAutenticacaoFake implements ServicoAutenticacao {
   final RepositorioCaderneta _repositorio;
 
-  /// Código OTP numérico de 6 dígitos aceito como válido neste Fake.
+  /// Código OTP numérico de 6 a 8 dígitos aceito como válido neste Fake.
   String codigoOtpEsperado;
+
+  /// Quando `true`, simula uma conta recém-criada sem linha em `public.perfis`
+  /// (`perfilRemotoConfirmado = false`, exigindo onboarding no 1º login).
+  bool simularPrimeiroLoginSemPerfil;
+
+  /// Nome sugerido opcionalmente por provedores OAuth (Google/Apple) no 1º login.
+  String? nomeSugeridoOAuth;
+
+  /// URL de foto sugerida opcionalmente por provedores OAuth (Google/Apple) no 1º login.
+  String? fotoSugeridaOAuth;
 
   /// Quando `true`, lança [ExcecaoAutenticacaoCancelada] na próxima chamada a Google ou Apple.
   bool cancelarProximoLoginSocial;
@@ -56,6 +68,9 @@ class ServicoAutenticacaoFake implements ServicoAutenticacao {
   ServicoAutenticacaoFake({
     RepositorioCaderneta? repositorio,
     this.codigoOtpEsperado = '123456',
+    this.simularPrimeiroLoginSemPerfil = false,
+    this.nomeSugeridoOAuth,
+    this.fotoSugeridaOAuth,
     this.cancelarProximoLoginSocial = false,
     this.cancelarApenasUmaVez = false,
     this.erroAoSolicitarOtp,
@@ -92,7 +107,9 @@ class ServicoAutenticacaoFake implements ServicoAutenticacao {
     required String codigo,
   }) async {
     final emailLimpo = ServicoAutenticacaoLocal.validarFormatoEmail(email);
-    final codigoLimpo = ServicoAutenticacaoLocal.validarFormatoCodigoOtp(codigo);
+    final codigoLimpo = ServicoAutenticacaoLocal.validarFormatoCodigoOtp(
+      codigo,
+    );
     if (erroAoVerificarOtp != null) {
       Error.throwWithStackTrace(erroAoVerificarOtp!, StackTrace.current);
     }
@@ -103,15 +120,18 @@ class ServicoAutenticacaoFake implements ServicoAutenticacao {
       );
     }
     final atual = _repositorio.obterPerfil();
-    final nomeFinal = atual.autorNomePublico == PerfilEscalador.apelidoPadrao
-        ? emailLimpo.split('@').first
-        : atual.autorNomePublico;
+    final nomeFinal = simularPrimeiroLoginSemPerfil
+        ? ''
+        : (atual.autorNomePublico.isEmpty
+              ? emailLimpo.split('@').first
+              : atual.autorNomePublico);
     await _repositorio.salvarPerfil(
       atual.copyWith(
         userId: 'usr_fake_otp',
         autorNomePublico: nomeFinal,
         accessToken: 'jwt_fake_otp',
         refreshToken: 'refresh_fake_otp',
+        perfilRemotoConfirmado: !simularPrimeiroLoginSemPerfil,
       ),
     );
     return _repositorio.obterPerfil();
@@ -119,15 +139,15 @@ class ServicoAutenticacaoFake implements ServicoAutenticacao {
 
   @override
   Future<PerfilEscalador> entrarComGoogle() => _entrarSocial(
-        userId: 'usr_fake_google',
-        nomePadrao: 'Escalador Google',
-      );
+    userId: 'usr_fake_google',
+    nomePadrao: 'Escalador Google',
+  );
 
   @override
   Future<PerfilEscalador> entrarComApple() => _entrarSocial(
-        userId: 'usr_fake_apple',
-        nomePadrao: 'Escalador Apple',
-      );
+    userId: 'usr_fake_apple',
+    nomePadrao: 'Escalador Apple',
+  );
 
   Future<PerfilEscalador> _entrarSocial({
     required String userId,
@@ -143,15 +163,21 @@ class ServicoAutenticacaoFake implements ServicoAutenticacao {
       Error.throwWithStackTrace(erroNoLoginSocial!, StackTrace.current);
     }
     final atual = _repositorio.obterPerfil();
-    final nomeFinal = atual.autorNomePublico == PerfilEscalador.apelidoPadrao
-        ? nomePadrao
-        : atual.autorNomePublico;
+    final nomeResolvido = simularPrimeiroLoginSemPerfil
+        ? (nomeSugeridoOAuth ?? nomePadrao)
+        : (atual.autorNomePublico.isEmpty
+              ? (nomeSugeridoOAuth ?? nomePadrao)
+              : atual.autorNomePublico);
+    final fotoResolvida = fotoSugeridaOAuth ?? atual.fotoUrl;
     await _repositorio.salvarPerfil(
       atual.copyWith(
         userId: userId,
-        autorNomePublico: nomeFinal,
+        autorNomePublico: nomeResolvido,
+        fotoUrl: fotoResolvida,
+        limparFotoUrl: fotoResolvida == null,
         accessToken: 'jwt_$userId',
         refreshToken: 'refresh_$userId',
+        perfilRemotoConfirmado: !simularPrimeiroLoginSemPerfil,
       ),
     );
     return _repositorio.obterPerfil();
@@ -188,16 +214,46 @@ class ServicoAutenticacaoFake implements ServicoAutenticacao {
   Future<PerfilEscalador> atualizarPerfilRemoto({
     String? novoNome,
     String? novaFotoUrl,
+    Uint8List? novosBytesFotoWebp,
+    bool removerFoto = false,
+    String? novoClubeAssociacao,
+    bool atualizarClubeAssociacao = false,
   }) async {
     final atual = _repositorio.obterPerfil();
+    final nomeFinal = (novoNome != null && novoNome.trim().isNotEmpty)
+        ? novoNome.trim()
+        : atual.autorNomePublico;
+    final clubeFinal = atualizarClubeAssociacao
+        ? normalizarClubeAssociacao(novoClubeAssociacao)
+        : atual.clubeAssociacao;
+
+    String? fotoFinal;
+    if (removerFoto) {
+      fotoFinal = null;
+    } else if (novosBytesFotoWebp != null && novosBytesFotoWebp.isNotEmpty) {
+      final hashHex = sha256.convert(novosBytesFotoWebp).toString();
+      fotoFinal = construirUrlPublicaMidiaPerfil(
+        atual.autorIdPublico,
+        hashHex,
+      );
+    } else if (novaFotoUrl != null && novaFotoUrl.trim().isNotEmpty) {
+      fotoFinal = novaFotoUrl.trim();
+    } else {
+      fotoFinal = atual.fotoUrl;
+    }
+
+    final confirmouRemoto = atual.estaAutenticado && nomeFinal.isNotEmpty
+        ? true
+        : atual.perfilRemotoConfirmado;
+
     await _repositorio.salvarPerfil(
       atual.copyWith(
-        autorNomePublico: (novoNome != null && novoNome.trim().isNotEmpty)
-            ? novoNome.trim()
-            : atual.autorNomePublico,
-        fotoUrl: (novaFotoUrl != null && novaFotoUrl.trim().isNotEmpty)
-            ? novaFotoUrl.trim()
-            : atual.fotoUrl,
+        autorNomePublico: nomeFinal,
+        fotoUrl: fotoFinal,
+        limparFotoUrl: fotoFinal == null,
+        clubeAssociacao: clubeFinal,
+        limparClubeAssociacao: clubeFinal == null,
+        perfilRemotoConfirmado: confirmouRemoto,
       ),
     );
     return _repositorio.obterPerfil();

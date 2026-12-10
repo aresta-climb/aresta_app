@@ -3,6 +3,7 @@
 
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import '../../aresta_api/openapi/generated/dart/identidade_perfil.dart';
 import '../../data/modelos/perfil_escalador.dart';
 import '../../idioma/tradutor_app.dart';
 import '../caderneta/repositorio_caderneta.dart';
@@ -30,15 +31,17 @@ class ExcecaoAutenticacao implements Exception, ExcecaoComStatusHttp {
   @override
   final int? codigoStatusHttp;
 
-  /// Indica se a falha decorre de entrada inválida do usuário (ex.: formato de e-mail,
-  /// código OTP incorreto/expirado ou limite de frequência) e portanto não deve abrir erro no Sentry.
+  /// Indica se a falha decorre de entrada inválida do usuário (formato de e-mail,
+  /// código OTP incorreto/expirado ou limite de frequência) e não deve abrir erro no Sentry.
   final bool ehErroUsuario;
 
-  /// Indica se a falha decorre da ausência de conta Google cadastrada no dispositivo Android (`NoCredentialException`),
-  /// devendo registrar apenas aviso operacional (`logAviso`) sem gerar issue de erro no Sentry.
+  /// Segundos exatos de bloqueio informados pelo servidor em rate-limit de OTP, quando disponível.
+  final int? segundosCooldownServidor;
+
+  /// Indica se a falha decorre da ausência de conta Google cadastrada no dispositivo Android (`NoCredentialException`).
   final bool semCredencialDispositivo;
 
-  /// Detalhe técnico interno para diagnóstico em observabilidade (nunca exibido cru na interface).
+  /// Detalhe técnico interno para diagnóstico em observabilidade.
   final String? causaTecnica;
 
   /// Cria uma instância imutável de [ExcecaoAutenticacao].
@@ -46,6 +49,7 @@ class ExcecaoAutenticacao implements Exception, ExcecaoComStatusHttp {
     this.mensagem, {
     this.codigoStatusHttp,
     this.ehErroUsuario = true,
+    this.segundosCooldownServidor,
     this.semCredencialDispositivo = false,
     this.causaTecnica,
   });
@@ -61,11 +65,14 @@ class ResultadoProvedorAutenticacao {
   /// Identificador único do usuário retornado pelo Supabase Auth.
   final String userId;
 
-  /// Nome de exibição retornado pelo provedor ou tabela `public.perfis`, quando disponível.
+  /// Nome de exibição retornado por `public.perfis` ou sugerido por provedor OAuth, quando disponível.
   final String? nomeExibicao;
 
-  /// URL ou Data URI da foto de perfil retornada pelo provedor, quando disponível.
+  /// URL da foto de perfil retornada por `public.perfis` ou sugerida por provedor OAuth, quando disponível.
   final String? fotoUrl;
+
+  /// Clube ou associação recuperado de `public.perfis`, quando disponível.
+  final String? clubeAssociacao;
 
   /// Token JWT de sessão do Supabase Auth, quando disponível.
   final String? accessToken;
@@ -76,14 +83,19 @@ class ResultadoProvedorAutenticacao {
   /// Identificador público NanoID 14c recuperado do banco remoto, quando existente.
   final String? autorIdPublicoRemoto;
 
+  /// Indica se o usuário já possui registro persistido em `public.perfis` (`false` no 1º login).
+  final bool perfilExisteNoServidor;
+
   /// Cria uma instância imutável de [ResultadoProvedorAutenticacao].
   const ResultadoProvedorAutenticacao({
     required this.userId,
     this.nomeExibicao,
     this.fotoUrl,
+    this.clubeAssociacao,
     this.accessToken,
     this.refreshToken,
     this.autorIdPublicoRemoto,
+    this.perfilExisteNoServidor = false,
   });
 }
 
@@ -98,10 +110,10 @@ abstract class ServicoAutenticacao {
   /// Indica se há um usuário autenticado vinculado ao perfil atual.
   bool get estaAutenticado;
 
-  /// Solicita o envio de um código OTP numérico de 6 dígitos para o [email] informado.
+  /// Solicita o envio de um código OTP numérico de 6 a 8 dígitos para o [email] informado.
   Future<void> solicitarCodigoOtpEmail({required String email});
 
-  /// Valida o [codigo] OTP numérico de 6 dígitos enviado para [email] e vincula a sessão ao perfil local.
+  /// Valida o [codigo] OTP numérico de 6 a 8 dígitos enviado para [email] e vincula a sessão ao perfil local.
   Future<PerfilEscalador> verificarCodigoOtpEmail({
     required String email,
     required String codigo,
@@ -113,34 +125,33 @@ abstract class ServicoAutenticacao {
   /// Autentica o escalador utilizando sua conta Apple (Apple ID) nativa via Supabase.
   Future<PerfilEscalador> entrarComApple();
 
-  /// Garante que a sessão autenticada possua JWT válido (renovando via `refreshToken`
-  /// quando ausente ou quando [forcarRenovacaoToken] for `true`) e que a linha do escalador
-  /// esteja sincronizada em `public.perfis` para escritas protegidas por RLS.
+  /// Garante que a sessão autenticada possua JWT válido e reconcilie `public.perfis`.
   Future<PerfilEscalador> garantirSessaoEPerfilSincronizados({
     bool forcarRenovacaoToken = false,
   });
 
-  /// Atualiza o nome e/ou a foto de perfil localmente e sincroniza com o Supabase (Auth, Storage e `public.perfis`).
+  /// Conclui o onboarding inicial ou atualiza nome, foto (`512x512` WebP no R2 ou avatar padrão)
+  /// e clube/associação em `public.perfis`, R2 e GoTrue.
   Future<PerfilEscalador> atualizarPerfilRemoto({
     String? novoNome,
     String? novaFotoUrl,
+    Uint8List? novosBytesFotoWebp,
+    bool removerFoto = false,
+    String? novoClubeAssociacao,
+    bool atualizarClubeAssociacao = false,
   });
 
   /// Encerra a sessão autenticada, limpando o `userId` e preservando os dados offline locais.
   Future<void> encerrarSessao();
 
-  /// Exclui irreversivelmente a conta autenticada no Supabase (`auth.users`, `perfis`,
-  /// `cadenas` e avatares) e limpa a caderneta e o perfil do dispositivo.
+  /// Limpa os avatares no Cloudflare R2 (*Fail-Fast*), exclui irreversivelmente a conta
+  /// autenticada no Supabase (`auth.users`, `perfis`, `cadenas`) e limpa os dados locais.
   Future<void> excluirConta();
 }
 
-/// Implementação de produção de [ServicoAutenticacao] integrada ao [RepositorioCaderneta] e ao Supabase.
-///
-/// Mantém o `autorIdPublico` (NanoID 14c) e as cadenas registradas offline intactos ao
-/// vincular ou desvincular uma conta Google, Apple ou código OTP de e-mail, operando sob
-/// filosofia *Fail-Fast* (sem contas fictícias de fallback em produção).
+/// Implementação de produção de [ServicoAutenticacao] integrada ao [RepositorioCaderneta], Supabase e Cloudflare R2.
 class ServicoAutenticacaoLocal implements ServicoAutenticacao {
-  static final RegExp _regexCodigoSeisDigitos = RegExp(r'^\d{6}$');
+  static final RegExp _regexCodigoOtp = RegExp(r'^\d{6,8}$');
 
   static ServicoAutenticacao? _instanciaCompartilhada;
 
@@ -168,6 +179,7 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
     ClienteSupabaseAutenticacao? clienteSupabase,
     ClienteHttpAresta? clienteHttp,
     String Function()? obterUrlSupabase,
+    String Function()? obterUrlMidiaPerfil,
     String Function()? obterAnonKeySupabase,
   }) : _repositorio = repositorio ?? RepositorioCadernetaLocal.instancia,
        _clienteSupabase =
@@ -175,6 +187,7 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
            ClienteSupabaseAutenticacao(
              clienteHttp: clienteHttp,
              obterUrlSupabase: obterUrlSupabase,
+             obterUrlMidiaPerfil: obterUrlMidiaPerfil,
            ),
        _obterAnonKeySupabase =
            obterAnonKeySupabase ??
@@ -207,10 +220,10 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
     return emailLimpo;
   }
 
-  /// Normaliza e valida um [codigo] OTP numérico de 6 dígitos.
+  /// Normaliza e valida um [codigo] OTP numérico de 6 a 8 dígitos.
   static String validarFormatoCodigoOtp(String codigo) {
     final normalizado = codigo.replaceAll(RegExp(r'\s+'), '');
-    if (!_regexCodigoSeisDigitos.hasMatch(normalizado)) {
+    if (!_regexCodigoOtp.hasMatch(normalizado)) {
       throw ExcecaoAutenticacao(
         tr(ChaveTexto.authValidacaoCodigo6Digitos),
         ehErroUsuario: true,
@@ -231,42 +244,34 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
     return anonKey;
   }
 
-  String _selecionarNomeExibicao({
-    required PerfilEscalador perfilAtual,
-    required String? nomeDoProvedor,
-    required String? nomeFallbackGenerico,
-  }) {
-    if (nomeDoProvedor == null || nomeDoProvedor.trim().isEmpty) {
-      return perfilAtual.autorNomePublico;
-    }
-    final ehApelidoPadraoLocal =
-        perfilAtual.autorNomePublico == PerfilEscalador.apelidoPadrao;
-    final ehApenasFallbackGenerico =
-        nomeFallbackGenerico != null && nomeDoProvedor == nomeFallbackGenerico;
-    if (!ehApelidoPadraoLocal && ehApenasFallbackGenerico) {
-      return perfilAtual.autorNomePublico;
-    }
-    return nomeDoProvedor;
-  }
-
   Future<PerfilEscalador> _salvarPerfilAutenticado({
     required PerfilEscalador perfilAtual,
     required ResultadoProvedorAutenticacao resultado,
-    required String? nomeFallbackGenerico,
   }) async {
-    final nomeFinal = _selecionarNomeExibicao(
-      perfilAtual: perfilAtual,
-      nomeDoProvedor: resultado.nomeExibicao,
-      nomeFallbackGenerico: nomeFallbackGenerico,
-    );
+    final nomeResolvido =
+        (resultado.nomeExibicao != null &&
+            resultado.nomeExibicao!.trim().isNotEmpty)
+        ? resultado.nomeExibicao!.trim()
+        : perfilAtual.autorNomePublico;
+    final fotoResolvida = resultado.perfilExisteNoServidor
+        ? resultado.fotoUrl
+        : (resultado.fotoUrl ?? perfilAtual.fotoUrl);
+    final clubeResolvido = resultado.perfilExisteNoServidor
+        ? resultado.clubeAssociacao
+        : (resultado.clubeAssociacao ?? perfilAtual.clubeAssociacao);
+
     final novoPerfil = perfilAtual.copyWith(
       autorIdPublico:
           resultado.autorIdPublicoRemoto ?? perfilAtual.autorIdPublico,
       userId: resultado.userId,
-      autorNomePublico: nomeFinal,
-      fotoUrl: resultado.fotoUrl ?? perfilAtual.fotoUrl,
+      autorNomePublico: nomeResolvido,
+      fotoUrl: fotoResolvida,
+      limparFotoUrl: fotoResolvida == null,
+      clubeAssociacao: clubeResolvido,
+      limparClubeAssociacao: clubeResolvido == null,
       accessToken: resultado.accessToken,
       refreshToken: resultado.refreshToken ?? perfilAtual.refreshToken,
+      perfilRemotoConfirmado: resultado.perfilExisteNoServidor,
     );
     await _repositorio.salvarPerfil(novoPerfil);
     await _repositorio.sincronizarComNuvem();
@@ -292,7 +297,6 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
     final codigoLimpo = validarFormatoCodigoOtp(codigo);
     final anonKey = _exigirAnonKey();
     final atual = _repositorio.obterPerfil();
-    final prefixoEmail = emailLimpo.split('@').first;
 
     final resultado = await _clienteSupabase.verificarCodigoOtpEmail(
       email: emailLimpo,
@@ -301,11 +305,7 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
       anonKey: anonKey,
     );
 
-    return _salvarPerfilAutenticado(
-      perfilAtual: atual,
-      resultado: resultado,
-      nomeFallbackGenerico: prefixoEmail,
-    );
+    return _salvarPerfilAutenticado(perfilAtual: atual, resultado: resultado);
   }
 
   @override
@@ -316,11 +316,7 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
       autorIdPublicoLocal: atual.autorIdPublico,
       anonKey: anonKey,
     );
-    return _salvarPerfilAutenticado(
-      perfilAtual: atual,
-      resultado: resultado,
-      nomeFallbackGenerico: 'Escalador Google',
-    );
+    return _salvarPerfilAutenticado(perfilAtual: atual, resultado: resultado);
   }
 
   @override
@@ -331,11 +327,7 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
       autorIdPublicoLocal: atual.autorIdPublico,
       anonKey: anonKey,
     );
-    return _salvarPerfilAutenticado(
-      perfilAtual: atual,
-      resultado: resultado,
-      nomeFallbackGenerico: 'Escalador Apple',
-    );
+    return _salvarPerfilAutenticado(perfilAtual: atual, resultado: resultado);
   }
 
   @override
@@ -356,11 +348,7 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
         nomeFallback: atual.autorNomePublico,
         anonKey: anonKey,
       );
-      return _salvarPerfilAutenticado(
-        perfilAtual: atual,
-        resultado: renovado,
-        nomeFallbackGenerico: atual.autorNomePublico,
-      );
+      return _salvarPerfilAutenticado(perfilAtual: atual, resultado: renovado);
     }
 
     if (atual.accessToken != null) {
@@ -372,12 +360,18 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
             autorIdPublico: atual.autorIdPublico,
             nomePublico: atual.autorNomePublico,
             fotoUrl: atual.fotoUrl,
+            clubeAssociacao: atual.clubeAssociacao,
           );
       await _repositorio.salvarPerfil(
         atual.copyWith(
           autorIdPublico: sincronizado.autorIdPublico,
           autorNomePublico: sincronizado.nomePublico,
           fotoUrl: sincronizado.fotoUrl,
+          limparFotoUrl: sincronizado.fotoUrl == null,
+          clubeAssociacao: sincronizado.clubeAssociacao,
+          limparClubeAssociacao: sincronizado.clubeAssociacao == null,
+          perfilRemotoConfirmado:
+              sincronizado.existeNoServidor || atual.perfilRemotoConfirmado,
         ),
       );
       return _repositorio.obterPerfil();
@@ -390,21 +384,33 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
   Future<PerfilEscalador> atualizarPerfilRemoto({
     String? novoNome,
     String? novaFotoUrl,
+    Uint8List? novosBytesFotoWebp,
+    bool removerFoto = false,
+    String? novoClubeAssociacao,
+    bool atualizarClubeAssociacao = false,
   }) async {
     final atual = _repositorio.obterPerfil();
     final nomeFinal = (novoNome != null && novoNome.trim().isNotEmpty)
         ? novoNome.trim()
         : atual.autorNomePublico;
-    var fotoFinal = (novaFotoUrl != null && novaFotoUrl.trim().isNotEmpty)
-        ? novaFotoUrl.trim()
-        : atual.fotoUrl;
+    final clubeFinal = atualizarClubeAssociacao
+        ? normalizarClubeAssociacao(novoClubeAssociacao)
+        : atual.clubeAssociacao;
+    var fotoFinal = removerFoto
+        ? null
+        : ((novaFotoUrl != null && novaFotoUrl.trim().isNotEmpty)
+              ? novaFotoUrl.trim()
+              : atual.fotoUrl);
 
     final anonKey = _obterAnonKeySupabase().trim();
     final accessToken = atual.accessToken;
+    var confirmouRemoto = atual.perfilRemotoConfirmado;
+
     if (atual.estaAutenticado &&
         accessToken != null &&
         accessToken.isNotEmpty &&
-        anonKey.isNotEmpty) {
+        anonKey.isNotEmpty &&
+        nomeFinal.isNotEmpty) {
       fotoFinal = await _clienteSupabase.sincronizarPerfilAtualizado(
         anonKey: anonKey,
         accessToken: accessToken,
@@ -412,12 +418,20 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
         autorIdPublico: atual.autorIdPublico,
         nomeFinal: nomeFinal,
         fotoFinal: fotoFinal,
+        bytesFotoWebp: novosBytesFotoWebp,
+        removerFoto: removerFoto,
+        clubeFinal: clubeFinal,
       );
+      confirmouRemoto = true;
     }
 
     final atualizado = atual.copyWith(
       autorNomePublico: nomeFinal,
       fotoUrl: fotoFinal,
+      limparFotoUrl: fotoFinal == null,
+      clubeAssociacao: clubeFinal,
+      limparClubeAssociacao: clubeFinal == null,
+      perfilRemotoConfirmado: confirmouRemoto,
     );
     await _repositorio.salvarPerfil(atualizado);
     return _repositorio.obterPerfil();
@@ -451,6 +465,9 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
       );
     }
 
+    final limparMidiaR2 =
+        atual.perfilRemotoConfirmado || (atual.fotoUrl != null);
+
     try {
       if (tokenInicial == null) {
         throw const ExcecaoAutenticacao('', codigoStatusHttp: 401);
@@ -458,6 +475,7 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
       await _clienteSupabase.excluirContaAutenticada(
         anonKey: anonKey,
         accessToken: tokenInicial,
+        limparMidiaR2: limparMidiaR2,
       );
     } on ExcecaoAutenticacao catch (e) {
       if (e.codigoStatusHttp == 401 && atual.refreshToken != null) {
@@ -467,6 +485,7 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
         await _clienteSupabase.excluirContaAutenticada(
           anonKey: anonKey,
           accessToken: renovado.accessToken!,
+          limparMidiaR2: limparMidiaR2,
         );
       } else {
         rethrow;

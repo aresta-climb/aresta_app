@@ -335,8 +335,15 @@ class CartaoCodigoEmailLogin extends StatelessWidget {
               key: const Key('campo_login_email'),
               controller: emailController,
               keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.send,
+              autofillHints: const [AutofillHints.email],
               autocorrect: false,
               onChanged: aoAlterarEmail,
+              onSubmitted: (_) {
+                if (!bloqueadoReenvio) {
+                  aoSolicitarCodigo();
+                }
+              },
               style: TextStyle(color: cores.chalkWhite, fontSize: 14),
               decoration: _decoracaoCampo(
                 cores: cores,
@@ -379,11 +386,18 @@ class CartaoCodigoEmailLogin extends StatelessWidget {
               key: const Key('campo_login_codigo_otp'),
               controller: codigoController,
               keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.done,
+              autofillHints: const [AutofillHints.oneTimeCode],
               inputFormatters: [
                 FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(6),
+                LengthLimitingTextInputFormatter(8),
               ],
               onChanged: aoAlterarCodigo,
+              onSubmitted: (_) {
+                if (!carregando) {
+                  aoConfirmarCodigo();
+                }
+              },
               style: TextStyle(
                 color: cores.chalkWhite,
                 fontSize: 16,

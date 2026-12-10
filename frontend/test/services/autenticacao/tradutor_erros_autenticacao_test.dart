@@ -274,5 +274,26 @@ void main() {
         isFalse,
       );
     });
+
+    test('extrairSegundosCooldownServidor extrai segundos exatos de rate-limit do GoTrue ou retorna null', () {
+      expect(
+        extrairSegundosCooldownServidor({
+          'msg': 'For security purposes, you can only request this after 37 seconds.',
+        }),
+        equals(37),
+      );
+      expect(
+        extrairSegundosCooldownServidor({
+          'error_description':
+              'For security purposes, you can only request this once every 60 seconds.',
+        }),
+        equals(60),
+      );
+      expect(
+        extrairSegundosCooldownServidor({'msg': 'Token has expired or is invalid'}),
+        isNull,
+      );
+      expect(extrairSegundosCooldownServidor(const <String, dynamic>{}), isNull);
+    });
   });
 }

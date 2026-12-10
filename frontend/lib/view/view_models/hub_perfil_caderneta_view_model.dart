@@ -13,17 +13,18 @@ import '../../services/caderneta/repositorio_caderneta.dart';
 import '../../services/firebase/app_logger.dart';
 import '../../services/midia/seletor_foto_perfil.dart';
 import '../../services/repositorio_dataset.dart';
+import 'edicao_perfil_view_model.dart';
 
 /// Modelo de apresentação para a tela de Hub do Perfil do Escalador e Caderneta.
 ///
 /// Centraliza o estado reativo de identidade esportiva, o cálculo de métricas rápidas
 /// (cadenas, tentativas, picos e vias) e os comandos de negócio do perfil
-/// (edição de nome, troca de foto, cópia do ID público e encerramento de sessão).
+/// (edição de nome, clube e foto no Cloudflare R2, cópia do ID público e encerramento de sessão).
 class HubPerfilCadernetaViewModel extends ChangeNotifier {
   /// Repositório de persistência e consulta da caderneta.
   final RepositorioCaderneta repositorio;
 
-  /// Serviço de autenticação e sincronização remota com o Supabase.
+  /// Serviço de autenticação e sincronização remota com o Supabase e Cloudflare R2.
   final ServicoAutenticacao _servicoAutenticacao;
 
   /// Seletor nativo de foto de perfil.
@@ -32,9 +33,11 @@ class HubPerfilCadernetaViewModel extends ChangeNotifier {
   /// Rótulo esportivo customizado do escalador, quando explicitamente fornecido.
   final String? _funcaoAtletaFixa;
 
-  /// Rótulo esportivo localizado do escalador (ex.: "Escalador", "Climber", "Kletterer", "Klimmer").
+  /// Clube/associação cadastrado do escalador, ou rótulo esportivo localizado padrão quando não associado.
   String get funcaoAtleta =>
-      _funcaoAtletaFixa ?? tr(ChaveTexto.perfilEscaladorPadrao);
+      _funcaoAtletaFixa ??
+      perfil.clubeAssociacao ??
+      tr(ChaveTexto.perfilEscaladorPadrao);
 
   /// Função customizada opcional para apuração do total de picos.
   final int Function()? _obterTotalPicos;
@@ -130,11 +133,13 @@ class HubPerfilCadernetaViewModel extends ChangeNotifier {
   /// Indica se o perfil atual está vinculado a uma conta autenticada.
   bool get estaAutenticado => perfil.estaAutenticado;
 
-  /// Nome público esportivo do atleta (localizando o apelido padrão quando ainda não personalizado).
-  String get nomeAtleta =>
-      perfil.autorNomePublico == PerfilEscalador.apelidoPadrao
-      ? tr(ChaveTexto.perfilEscaladorAresta)
+  /// Nome público esportivo do atleta (exibindo rótulo genérico localizado apenas em modo offline antes da definição do nome).
+  String get nomeAtleta => perfil.autorNomePublico.isEmpty
+      ? tr(ChaveTexto.perfilEscaladorPadrao)
       : perfil.autorNomePublico;
+
+  /// Clube ou associação opcional cadastrada no perfil.
+  String? get clubeAssociacao => perfil.clubeAssociacao;
 
   /// URL ou Data URI da foto de perfil do escalador.
   String? get fotoUrl => perfil.fotoUrl;
@@ -168,16 +173,29 @@ class HubPerfilCadernetaViewModel extends ChangeNotifier {
     return cadenas.map((c) => c.escaladaUid).toSet().length;
   }
 
+  /// Persiste atomicamente nome, foto (`512x512` WebP no R2 ou retorno ao avatar padrão) e clube/associação.
+  Future<void> salvarEdicaoPerfil(ResultadoEdicaoPerfil resultado) async {
+    final nomeTratado = resultado.nome.trim();
+    if (nomeTratado.isEmpty) return;
+    await _servicoAutenticacao.atualizarPerfilRemoto(
+      novoNome: nomeTratado,
+      novaFotoUrl: resultado.removerFoto ? null : resultado.fotoUrl,
+      removerFoto: resultado.removerFoto,
+      novoClubeAssociacao: resultado.clubeAssociacao,
+      atualizarClubeAssociacao: true,
+    );
+  }
+
   /// Atualiza o nome público esportivo do atleta de forma persistente e sincroniza com o Supabase.
   Future<void> atualizarNome(String novoNome) async {
     final nomeTratado = novoNome.trim();
-    if (nomeTratado.isEmpty || nomeTratado == nomeAtleta) {
+    if (nomeTratado.isEmpty || nomeTratado == perfil.autorNomePublico) {
       return;
     }
     await _servicoAutenticacao.atualizarPerfilRemoto(novoNome: nomeTratado);
   }
 
-  /// Atualiza a foto de perfil do atleta de forma persistente e sincroniza com o Supabase.
+  /// Atualiza a foto de perfil do atleta de forma persistente e sincroniza com o Cloudflare R2 e Supabase.
   Future<void> atualizarFotoPerfil(String novaFotoUrl) async {
     final fotoTratada = novaFotoUrl.trim();
     if (fotoTratada.isEmpty || fotoTratada == fotoUrl) {
@@ -186,9 +204,11 @@ class HubPerfilCadernetaViewModel extends ChangeNotifier {
     await _servicoAutenticacao.atualizarPerfilRemoto(novaFotoUrl: fotoTratada);
   }
 
-  /// Abre a galeria do dispositivo para selecionar uma nova foto e atualiza o perfil no Supabase.
-  ///
-  /// Retorna `true` quando uma nova foto foi selecionada e salva.
+  /// Seleciona uma foto na galeria como Data URI WebP para pré-visualização no diálogo antes de salvar.
+  Future<String?> selecionarFotoParaPrevia() =>
+      _seletorFotoPerfil.selecionarFotoComoDataUri();
+
+  /// Abre a galeria do dispositivo para selecionar uma nova foto e atualiza o perfil imediatamente.
   Future<bool> selecionarEAtualizarFoto() async {
     final dataUri = await _seletorFotoPerfil.selecionarFotoComoDataUri();
     if (dataUri == null || dataUri.isEmpty) {
@@ -214,10 +234,7 @@ class HubPerfilCadernetaViewModel extends ChangeNotifier {
     await _servicoAutenticacao.encerrarSessao();
   }
 
-  /// Exclui irreversivelmente a conta autenticada no Supabase e limpa os dados locais.
-  ///
-  /// Retorna `true` quando a exclusão remota e local conclui com sucesso, ou `false`
-  /// populando [mensagemErroExclusao] em caso de falha de rede ou servidor.
+  /// Exclui irreversivelmente a conta autenticada no Cloudflare R2 e Supabase e limpa os dados locais.
   Future<bool> excluirConta() async {
     _mensagemErroExclusao = null;
     try {

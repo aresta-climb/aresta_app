@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../../idioma/tradutor_app.dart';
 import '../../services/autenticacao/servico_autenticacao.dart';
 import '../../services/firebase/app_logger.dart';
+import 'edicao_perfil_view_model.dart';
 
 /// ViewModel responsável pelo estado e regras de negócio da tela de Login sem senha (MVVM).
 ///
@@ -20,6 +21,9 @@ class LoginViewModel extends ChangeNotifier {
   /// Duração da janela móvel de controle de frequência para reenvio de código OTP.
   static const Duration duracaoJanelaOtp = Duration(seconds: 60);
 
+  /// Cooldown mínimo anti-duplo-toque aplicado imediatamente após enviar código OTP.
+  static const Duration duracaoCooldownMinimoOtp = Duration(seconds: 3);
+
   /// Serviço de autenticação subjacente.
   final ServicoAutenticacao servicoAutenticacao;
 
@@ -31,6 +35,8 @@ class LoginViewModel extends ChangeNotifier {
 
   final DateTime Function() _obterAgora;
   final List<DateTime> _historicoEnviosOtp = <DateTime>[];
+  DateTime? _cooldownMinimoAte;
+  DateTime? _bloqueioServidorAte;
   Timer? _timerContagemRegressiva;
 
   bool _descartado = false;
@@ -79,16 +85,39 @@ class LoginViewModel extends ChangeNotifier {
   /// Subtítulo explicativo exibido abaixo do título principal.
   String get subtituloCabecalho => tr(ChaveTexto.authEntrarSubtitulo);
 
+  /// Indica se a sessão recém-autenticada ainda não possui perfil confirmado em `public.perfis`.
+  bool get precisaCompletarPerfil =>
+      servicoAutenticacao.obterPerfil().precisaCompletarPerfil;
+
   /// Segundos restantes até liberar um novo envio de código OTP quando o limite de
   /// [limiteEnviosPorJanela] em [duracaoJanelaOtp] foi atingido (`0` quando liberado).
   int get segundosRestantesReenvio {
     final agora = _obterAgora();
     _podarHistoricoJanelaOtp(agora);
-    if (_historicoEnviosOtp.length < limiteEnviosPorJanela) {
-      return 0;
+    var restanteMs = 0;
+
+    if (_cooldownMinimoAte != null) {
+      final diff = _cooldownMinimoAte!.difference(agora).inMilliseconds;
+      if (diff > restanteMs) {
+        restanteMs = diff;
+      }
     }
-    final liberacao = _historicoEnviosOtp.first.add(duracaoJanelaOtp);
-    final restanteMs = liberacao.difference(agora).inMilliseconds;
+
+    if (_bloqueioServidorAte != null) {
+      final diff = _bloqueioServidorAte!.difference(agora).inMilliseconds;
+      if (diff > restanteMs) {
+        restanteMs = diff;
+      }
+    }
+
+    if (_historicoEnviosOtp.length >= limiteEnviosPorJanela) {
+      final liberacao = _historicoEnviosOtp.first.add(duracaoJanelaOtp);
+      final diff = liberacao.difference(agora).inMilliseconds;
+      if (diff > restanteMs) {
+        restanteMs = diff;
+      }
+    }
+
     if (restanteMs <= 0) {
       return 0;
     }
@@ -151,8 +180,10 @@ class LoginViewModel extends ChangeNotifier {
   void alterarEmailOtp() {
     _aguardandoCodigoOtp = false;
     _codigoOtp = '';
+    _cooldownMinimoAte = null;
     _mensagemErro = null;
     _mensagemInfoOtp = null;
+    _iniciarMonitoramentoContagemSeNecessario();
     _notificarOuvintes();
   }
 
@@ -170,7 +201,9 @@ class LoginViewModel extends ChangeNotifier {
     return _executarOperacaoAssincrona(
       acao: () async {
         await servicoAutenticacao.solicitarCodigoOtpEmail(email: _email);
-        _historicoEnviosOtp.add(_obterAgora());
+        final agora = _obterAgora();
+        _historicoEnviosOtp.add(agora);
+        _cooldownMinimoAte = agora.add(duracaoCooldownMinimoOtp);
         _iniciarMonitoramentoContagemSeNecessario();
         _aguardandoCodigoOtp = true;
         _codigoOtp = '';
@@ -199,6 +232,9 @@ class LoginViewModel extends ChangeNotifier {
         _aguardandoCodigoOtp = false;
         _codigoOtp = '';
         _mensagemInfoOtp = null;
+        _cooldownMinimoAte = null;
+        _timerContagemRegressiva?.cancel();
+        _timerContagemRegressiva = null;
         return true;
       },
       notificarAutenticacaoConcluida: true,
@@ -233,6 +269,31 @@ class LoginViewModel extends ChangeNotifier {
     );
   }
 
+  /// Conclui o onboarding obrigatório do 1º login persistindo nome público, avatar e clube opcional.
+  Future<bool> concluirOnboardingPerfil(ResultadoEdicaoPerfil resultado) {
+    return _executarOperacaoAssincrona(
+      acao: () async {
+        await servicoAutenticacao.atualizarPerfilRemoto(
+          novoNome: resultado.nome,
+          novaFotoUrl: resultado.removerFoto ? null : resultado.fotoUrl,
+          removerFoto: resultado.removerFoto,
+          novoClubeAssociacao: resultado.clubeAssociacao,
+          atualizarClubeAssociacao: true,
+        );
+        return true;
+      },
+      notificarAutenticacaoConcluida: true,
+      contextoLogErro: 'Erro inesperado ao concluir cadastro de perfil público',
+      mensagemErroGenerico: tr(ChaveTexto.authServicoIndisponivel),
+    );
+  }
+
+  /// Cancela o onboarding do 1º login encerrando a sessão recém-iniciada sem perfil público.
+  Future<void> cancelarOnboardingPerfil() async {
+    await servicoAutenticacao.encerrarSessao();
+    _notificarOuvintes();
+  }
+
   Future<bool> _executarOperacaoAssincrona({
     required Future<bool> Function() acao,
     required bool notificarAutenticacaoConcluida,
@@ -247,7 +308,10 @@ class LoginViewModel extends ChangeNotifier {
       final sucesso = await acao();
       _carregando = false;
       _notificarOuvintes();
-      if (sucesso && notificarAutenticacaoConcluida && !_descartado) {
+      if (sucesso &&
+          notificarAutenticacaoConcluida &&
+          !precisaCompletarPerfil &&
+          !_descartado) {
         aoAutenticarComSucesso?.call();
       }
       return sucesso;
@@ -258,6 +322,13 @@ class LoginViewModel extends ChangeNotifier {
     } on ExcecaoAutenticacao catch (e, stackTrace) {
       _carregando = false;
       _mensagemErro = e.mensagem;
+      if (e.segundosCooldownServidor != null &&
+          e.segundosCooldownServidor! > 0) {
+        _bloqueioServidorAte = _obterAgora().add(
+          Duration(seconds: e.segundosCooldownServidor!),
+        );
+        _iniciarMonitoramentoContagemSeNecessario();
+      }
       if (e.semCredencialDispositivo) {
         AppLogger.instance.logAviso('$contextoLogErro ($e)');
       } else if (!e.ehErroUsuario) {

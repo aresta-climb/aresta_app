@@ -89,6 +89,27 @@ String traduzirMensagemServidorAutenticacao(
   return limpo;
 }
 
+/// Extrai os segundos exatos de bloqueio informados pelo GoTrue em respostas de rate-limit
+/// (`after X seconds` / `once every X seconds`), ou `null` quando não especificado.
+int? extrairSegundosCooldownServidor(Map<String, dynamic> mapa) {
+  final candidatos = [
+    mapa['error_description'],
+    mapa['msg'],
+    mapa['message'],
+  ];
+  for (final candidato in candidatos) {
+    final texto = candidato?.toString().trim() ?? '';
+    if (texto.isEmpty) continue;
+    final match =
+        _regexCooldownAposSegundos.firstMatch(texto) ??
+        _regexCooldownCadaSegundos.firstMatch(texto);
+    if (match != null) {
+      return int.tryParse(match.group(1)!);
+    }
+  }
+  return null;
+}
+
 /// Extrai e traduz a mensagem de erro de um payload JSON do GoTrue (`error_description`, `msg`, `message`, `error_code` ou `error`).
 String extrairMensagemErroAutenticacao(
   Map<String, dynamic> mapa,

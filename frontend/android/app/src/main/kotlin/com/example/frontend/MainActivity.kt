@@ -45,7 +45,8 @@ class MainActivity : FlutterActivity() {
         private const val CANAL_SELETOR_MIDIA = "app.escalada.croquis/seletor_midia"
         private const val CANAL_AUTENTICACAO_NATIVA = "app.escalada.croquis/autenticacao_nativa"
         private const val CODIGO_SELECIONAR_FOTO = 9401
-        private const val TAMANHO_AVATAR_PX = 256
+        private const val TAMANHO_AVATAR_PX = 512
+        private const val QUALIDADE_AVATAR_WEBP = 80
     }
 
     private var resultadoPendenteFoto: MethodChannel.Result? = null
@@ -99,7 +100,7 @@ class MainActivity : FlutterActivity() {
                         @Suppress("DEPRECATION")
                         Bitmap.CompressFormat.WEBP
                     }
-                    bmp.compress(formatoWebp, 82, saida)
+                    bmp.compress(formatoWebp, QUALIDADE_AVATAR_WEBP, saida)
                     result.success(saida.toByteArray())
                     return@setMethodCallHandler
                 }
@@ -375,46 +376,54 @@ class MainActivity : FlutterActivity() {
                 callback?.success(null)
                 return
             }
-            try {
-                val uri = data.data!!
-                val bytesOriginais = contentResolver.openInputStream(uri)?.use { stream ->
-                    stream.readBytes()
+            val uri = data.data!!
+            escopoPrincipal.launch {
+                val bytesProcessados = withContext(Dispatchers.Default) {
+                    try {
+                        val bytesOriginais = contentResolver.openInputStream(uri)?.use { stream ->
+                            stream.readBytes()
+                        }
+                        if (bytesOriginais == null || bytesOriginais.isEmpty()) {
+                            null
+                        } else {
+                            val bitmapDecodificado = BitmapFactory.decodeByteArray(
+                                bytesOriginais,
+                                0,
+                                bytesOriginais.size
+                            )
+                            if (bitmapDecodificado == null) {
+                                null
+                            } else {
+                                val bitmapOrientado = corrigirOrientacaoExif(
+                                    bytesOriginais,
+                                    bitmapDecodificado
+                                )
+                                val lado = min(bitmapOrientado.width, bitmapOrientado.height)
+                                val x = (bitmapOrientado.width - lado) / 2
+                                val y = (bitmapOrientado.height - lado) / 2
+                                val quadrado = Bitmap.createBitmap(bitmapOrientado, x, y, lado, lado)
+                                val redimensionado = Bitmap.createScaledBitmap(
+                                    quadrado,
+                                    TAMANHO_AVATAR_PX,
+                                    TAMANHO_AVATAR_PX,
+                                    true
+                                )
+                                val saida = ByteArrayOutputStream()
+                                val formatoWebp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                    Bitmap.CompressFormat.WEBP_LOSSY
+                                } else {
+                                    @Suppress("DEPRECATION")
+                                    Bitmap.CompressFormat.WEBP
+                                }
+                                redimensionado.compress(formatoWebp, QUALIDADE_AVATAR_WEBP, saida)
+                                saida.toByteArray()
+                            }
+                        }
+                    } catch (_: Exception) {
+                        null
+                    }
                 }
-                if (bytesOriginais == null || bytesOriginais.isEmpty()) {
-                    callback?.success(null)
-                    return
-                }
-                val bitmapDecodificado = BitmapFactory.decodeByteArray(
-                    bytesOriginais,
-                    0,
-                    bytesOriginais.size
-                )
-                if (bitmapDecodificado == null) {
-                    callback?.success(null)
-                    return
-                }
-                val bitmapOrientado = corrigirOrientacaoExif(bytesOriginais, bitmapDecodificado)
-                val lado = min(bitmapOrientado.width, bitmapOrientado.height)
-                val x = (bitmapOrientado.width - lado) / 2
-                val y = (bitmapOrientado.height - lado) / 2
-                val quadrado = Bitmap.createBitmap(bitmapOrientado, x, y, lado, lado)
-                val redimensionado = Bitmap.createScaledBitmap(
-                    quadrado,
-                    TAMANHO_AVATAR_PX,
-                    TAMANHO_AVATAR_PX,
-                    true
-                )
-                val saida = ByteArrayOutputStream()
-                val formatoWebp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    Bitmap.CompressFormat.WEBP_LOSSY
-                } else {
-                    @Suppress("DEPRECATION")
-                    Bitmap.CompressFormat.WEBP
-                }
-                redimensionado.compress(formatoWebp, 82, saida)
-                callback?.success(saida.toByteArray())
-            } catch (_: Exception) {
-                callback?.success(null)
+                callback?.success(bytesProcessados)
             }
         }
     }

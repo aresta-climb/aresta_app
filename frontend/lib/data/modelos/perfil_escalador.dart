@@ -2,31 +2,34 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:convert';
+import '../../aresta_api/openapi/generated/dart/identidade_perfil.dart';
 import '../../utils/gerador_uid.dart';
 
-/// Representa a identidade esportiva pública do escalador no ecossistema Aresta.
+/// Representa a identidade esportiva pública unificada do escalador no ecossistema Aresta.
 ///
-/// Espelha o esquema da tabela `perfis`:
+/// Espelha o esquema da tabela `public.perfis` sem fabricar defaults fictícios:
 /// * [autorIdPublico]: Identificador público universal (NanoID 14c Base62) do atleta.
-/// * [autorNomePublico]: Apelido ou nome esportivo público (máximo 50 caracteres).
+/// * [autorNomePublico]: Nome ou apelido público de exibição (`1..50` caracteres; vazio `''` enquanto não definido).
+/// * [clubeAssociacao]: Federação, associação ou clube opcional (`<= 160` caracteres; `null` quando não associado).
 /// * [userId]: Identificador UUID de autenticação do usuário (opcional em modo offline puro).
-/// * [fotoUrl]: URL remota (`https://...`) ou Data URI (`data:image/jpeg;base64,...`) da foto de perfil.
+/// * [fotoUrl]: URL remota no Cloudflare R2 (`https://serving.arestaclimb.com/perfil/...`) ou `null` para avatar padrão.
 /// * [accessToken]: Token JWT de sessão do Supabase Auth (quando autenticado).
 /// * [refreshToken]: Token de renovação da sessão GoTrue para revalidar JWTs expirados.
+/// * [perfilRemotoConfirmado]: Indica se a linha do usuário já existe/foi confirmada em `public.perfis`.
 class PerfilEscalador {
-  /// Apelido esportivo padrão adotado quando o usuário não especificar um nome.
-  static const String apelidoPadrao = 'Escalador Aresta';
-
   /// Identificador público estável em NanoID 14c Base62.
   final String autorIdPublico;
 
-  /// Nome ou apelido de exibição esportivo do atleta (máximo 50 caracteres).
+  /// Nome ou apelido de exibição esportivo do atleta (máximo 50 caracteres; `''` quando ainda não configurado).
   final String autorNomePublico;
+
+  /// Federação, associação de acesso ou clube de escalada opcional (máximo 160 caracteres).
+  final String? clubeAssociacao;
 
   /// UUID do usuário vinculado no serviço de autenticação (se logado).
   final String? userId;
 
-  /// URL remota ou Data URI (`data:image/...;base64,...`) da foto de perfil do escalador.
+  /// URL remota ou Data URI temporária da foto de perfil (`null` usa o avatar padrão do Aresta).
   final String? fotoUrl;
 
   /// Token de acesso JWT ativo da sessão do Supabase Auth.
@@ -35,47 +38,73 @@ class PerfilEscalador {
   /// Token opaco de renovação emitido pelo GoTrue (`/auth/v1/token?grant_type=refresh_token`).
   final String? refreshToken;
 
+  /// Indica se a linha deste usuário autenticado já foi persistida/confirmada em `public.perfis`.
+  final bool perfilRemotoConfirmado;
+
   /// Indica se este perfil está atualmente vinculado a uma conta autenticada.
   bool get estaAutenticado => userId != null && userId!.trim().isNotEmpty;
 
-  /// Cria uma instância imutável de [PerfilEscalador], validando limites e campos.
+  /// Indica se a conta autenticada está no primeiro login pendente de conclusão do perfil público.
+  bool get precisaCompletarPerfil =>
+      estaAutenticado && (!perfilRemotoConfirmado || autorNomePublico.isEmpty);
+
+  /// Cria uma instância imutável de [PerfilEscalador], sanitizando limites sem defaults sintéticos.
   PerfilEscalador({
     required this.autorIdPublico,
-    String autorNomePublico = apelidoPadrao,
+    String autorNomePublico = '',
+    String? clubeAssociacao,
     this.userId,
     String? fotoUrl,
     String? accessToken,
     String? refreshToken,
+    this.perfilRemotoConfirmado = false,
   }) : autorNomePublico = _sanitizarNome(autorNomePublico),
+       clubeAssociacao = _sanitizarClube(clubeAssociacao),
        fotoUrl = _sanitizarOpcional(fotoUrl),
        accessToken = _sanitizarOpcional(accessToken),
        refreshToken = _sanitizarOpcional(refreshToken);
 
-  /// Cria uma nova identidade de perfil gerando um [autorIdPublico] NanoID 14c automaticamente.
+  /// Cria uma nova identidade local gerando um [autorIdPublico] NanoID 14c automaticamente.
   factory PerfilEscalador.criarPadrao({
     String? autorNomePublico,
+    String? clubeAssociacao,
     String? userId,
     String? fotoUrl,
     String? accessToken,
     String? refreshToken,
+    bool perfilRemotoConfirmado = false,
   }) {
     return PerfilEscalador(
       autorIdPublico: gerarUid(),
-      autorNomePublico: autorNomePublico ?? apelidoPadrao,
+      autorNomePublico: autorNomePublico ?? '',
+      clubeAssociacao: clubeAssociacao,
       userId: userId,
       fotoUrl: fotoUrl,
       accessToken: accessToken,
       refreshToken: refreshToken,
+      perfilRemotoConfirmado: perfilRemotoConfirmado,
     );
   }
 
-  /// Sanitiza o nome do atleta, garantindo fallback e limite de 50 caracteres.
   static String _sanitizarNome(String nome) {
     final aparado = nome.trim();
     if (aparado.isEmpty) {
-      return apelidoPadrao;
+      return '';
     }
-    return aparado.length > 50 ? aparado.substring(0, 50) : aparado;
+    return aparado.length > limiteCaracteresNomePublico
+        ? aparado.substring(0, limiteCaracteresNomePublico)
+        : aparado;
+  }
+
+  static String? _sanitizarClube(String? valor) {
+    if (valor == null) return null;
+    final aparado = valor.trim();
+    if (aparado.isEmpty || aparado == opcaoNaoAssociado) {
+      return null;
+    }
+    return aparado.length > limiteCaracteresClubeAssociacao
+        ? aparado.substring(0, limiteCaracteresClubeAssociacao)
+        : aparado;
   }
 
   static String? _sanitizarOpcional(String? valor) {
@@ -84,15 +113,17 @@ class PerfilEscalador {
     return aparado.isEmpty ? null : aparado;
   }
 
-  /// Converte a instância em um mapa compatível com persistência local e banco de dados.
+  /// Converte a instância em um mapa compatível com persistência local.
   Map<String, dynamic> toMap() {
     return {
       'autor_id_publico': autorIdPublico,
       'autor_nome_publico': autorNomePublico,
+      'clube_associacao': clubeAssociacao,
       'user_id': userId,
       'foto_url': fotoUrl,
       'access_token': accessToken,
       'refresh_token': refreshToken,
+      'perfil_remoto_confirmado': perfilRemotoConfirmado,
     };
   }
 
@@ -102,12 +133,14 @@ class PerfilEscalador {
     final idValido = validarUid(idRecebido) ? idRecebido! : gerarUid();
     return PerfilEscalador(
       autorIdPublico: idValido,
-      autorNomePublico:
-          map['autor_nome_publico'] as String? ?? apelidoPadrao,
+      autorNomePublico: map['autor_nome_publico'] as String? ?? '',
+      clubeAssociacao: map['clube_associacao'] as String?,
       userId: map['user_id'] as String?,
       fotoUrl: (map['foto_url'] ?? map['avatar_url']) as String?,
       accessToken: map['access_token'] as String?,
       refreshToken: map['refresh_token'] as String?,
+      perfilRemotoConfirmado:
+          (map['perfil_remoto_confirmado'] as bool?) ?? false,
     );
   }
 
@@ -119,25 +152,27 @@ class PerfilEscalador {
       PerfilEscalador.fromMap(json.decode(source) as Map<String, dynamic>);
 
   /// Cria uma cópia da instância permitindo a substituição seletiva de campos.
-  ///
-  /// Quando [limparUserId] é `true`, remove o vínculo de autenticação (`userId: null`,
-  /// `accessToken: null` e `refreshToken: null`), preservando [autorIdPublico],
-  /// [autorNomePublico] e [fotoUrl] locais.
   PerfilEscalador copyWith({
     String? autorIdPublico,
     String? autorNomePublico,
+    String? clubeAssociacao,
     String? userId,
     String? fotoUrl,
     String? accessToken,
     String? refreshToken,
+    bool? perfilRemotoConfirmado,
     bool limparUserId = false,
     bool limparFotoUrl = false,
+    bool limparClubeAssociacao = false,
     bool limparAccessToken = false,
     bool limparRefreshToken = false,
   }) {
     return PerfilEscalador(
       autorIdPublico: autorIdPublico ?? this.autorIdPublico,
       autorNomePublico: autorNomePublico ?? this.autorNomePublico,
+      clubeAssociacao: limparClubeAssociacao
+          ? null
+          : (clubeAssociacao ?? this.clubeAssociacao),
       userId: limparUserId ? null : (userId ?? this.userId),
       fotoUrl: limparFotoUrl ? null : (fotoUrl ?? this.fotoUrl),
       accessToken: (limparUserId || limparAccessToken)
@@ -146,6 +181,9 @@ class PerfilEscalador {
       refreshToken: (limparUserId || limparRefreshToken)
           ? null
           : (refreshToken ?? this.refreshToken),
+      perfilRemotoConfirmado: limparUserId
+          ? false
+          : (perfilRemotoConfirmado ?? this.perfilRemotoConfirmado),
     );
   }
 
@@ -155,24 +193,28 @@ class PerfilEscalador {
     return other is PerfilEscalador &&
         other.autorIdPublico == autorIdPublico &&
         other.autorNomePublico == autorNomePublico &&
+        other.clubeAssociacao == clubeAssociacao &&
         other.userId == userId &&
         other.fotoUrl == fotoUrl &&
         other.accessToken == accessToken &&
-        other.refreshToken == refreshToken;
+        other.refreshToken == refreshToken &&
+        other.perfilRemotoConfirmado == perfilRemotoConfirmado;
   }
 
   @override
   int get hashCode => Object.hash(
     autorIdPublico,
     autorNomePublico,
+    clubeAssociacao,
     userId,
     fotoUrl,
     accessToken,
     refreshToken,
+    perfilRemotoConfirmado,
   );
 
   @override
   String toString() {
-    return 'PerfilEscalador(autorIdPublico: $autorIdPublico, autorNomePublico: $autorNomePublico, userId: $userId, fotoUrl: $fotoUrl)';
+    return 'PerfilEscalador(autorIdPublico: $autorIdPublico, autorNomePublico: $autorNomePublico, clubeAssociacao: $clubeAssociacao, userId: $userId, fotoUrl: $fotoUrl)';
   }
 }

@@ -42,7 +42,7 @@ import workmanager
       if call.method == "selecionarFotoPerfil" {
 #if targetEnvironment(simulator)
         if self.obterConfiguracaoSmokeSimulator() != nil {
-          let tamanho = CGSize(width: 256, height: 256)
+          let tamanho = CGSize(width: 512, height: 512)
           UIGraphicsBeginImageContextWithOptions(tamanho, true, 1.0)
           UIColor(red: 0.88, green: 0.35, blue: 0.28, alpha: 1.0).setFill()
           UIRectFill(CGRect(origin: .zero, size: tamanho))
@@ -517,23 +517,31 @@ import workmanager
     }
     let origemX = (largura - lado) / 2.0
     let origemY = (altura - lado) / 2.0
-    let escala = 256.0 / lado
-    let tamanho = CGSize(width: 256, height: 256)
-    UIGraphicsBeginImageContextWithOptions(tamanho, true, 1.0)
-    img.draw(
-      in: CGRect(
-        x: -origemX * escala,
-        y: -origemY * escala,
-        width: largura * escala,
-        height: altura * escala
-      )
-    )
-    let redimensionada = UIGraphicsGetImageFromCurrentImageContext()
-    UIGraphicsEndImageContext()
-    if let dados = redimensionada?.jpegData(compressionQuality: 0.88) {
-      callback?(FlutterStandardTypedData(bytes: dados))
-    } else {
-      callback?(nil)
+    let escala = 512.0 / lado
+    let tamanho = CGSize(width: 512, height: 512)
+    DispatchQueue.global(qos: .userInitiated).async {
+      let formato = UIGraphicsImageRendererFormat()
+      formato.scale = 1.0
+      formato.opaque = true
+      let renderer = UIGraphicsImageRenderer(size: tamanho, format: formato)
+      let redimensionada = renderer.image { _ in
+        img.draw(
+          in: CGRect(
+            x: -origemX * escala,
+            y: -origemY * escala,
+            width: largura * escala,
+            height: altura * escala
+          )
+        )
+      }
+      let dados = redimensionada.jpegData(compressionQuality: 0.90)
+      DispatchQueue.main.async {
+        if let dados = dados {
+          callback?(FlutterStandardTypedData(bytes: dados))
+        } else {
+          callback?(nil)
+        }
+      }
     }
   }
 

@@ -604,7 +604,7 @@ const Map<ChaveTexto, String> dicionarioPortugues = {
   ChaveTexto.authEmailLabel: 'E-mail',
   ChaveTexto.authAguardeSegundos: 'Aguarde {s}s',
   ChaveTexto.authReceberCodigoEmail: 'Receber código por e-mail',
-  ChaveTexto.authCodigo6DigitosLabel: 'Código de 6 dígitos',
+  ChaveTexto.authCodigo6DigitosLabel: 'Código de acesso',
   ChaveTexto.authConfirmarCodigo: 'Confirmar código',
   ChaveTexto.authReenviarComSegundos: 'Reenviar código ({s}s)',
   ChaveTexto.authReenviarCodigo: 'Reenviar código',
@@ -613,7 +613,7 @@ const Map<ChaveTexto, String> dicionarioPortugues = {
   ChaveTexto.authLimiteTemporario:
       'Limite temporário atingido. Aguarde {s}s para solicitar outro código.',
   ChaveTexto.authCodigoEnviadoPara:
-      'Enviamos um código de 6 dígitos para {email}. Verifique sua caixa de entrada e spam.',
+      'Enviamos um código de acesso para {email}. Verifique sua caixa de entrada e spam.',
   ChaveTexto.authErroEnviarCodigo:
       'Não foi possível enviar o código de acesso. Tente novamente.',
   ChaveTexto.authErroValidarCodigo:
@@ -649,7 +649,6 @@ const Map<ChaveTexto, String> dicionarioPortugues = {
   ChaveTexto.authSrvCooldownCadaVarios:
       'Por motivos de segurança, você só pode solicitar um novo código a cada {s} segundos.',
   ChaveTexto.perfilEscaladorPadrao: 'Escalador',
-  ChaveTexto.perfilEscaladorAresta: 'Escalador Aresta',
   ChaveTexto.perfilEditarBtn: 'Editar perfil',
   ChaveTexto.perfilMetricaCadenas: 'CADENAS',
   ChaveTexto.perfilMetricaTentativas: 'TENTATIVAS',
@@ -882,7 +881,7 @@ const Map<ChaveTexto, String> dicionarioPortugues = {
   ChaveTexto.modHighlineMinusculo: 'highline',
   ChaveTexto.comumFecharCaixaAlta: 'FECHAR',
   ChaveTexto.authValidacaoCodigo6Digitos:
-      'Informe o código numérico de 6 dígitos enviado por e-mail.',
+      'Informe o código numérico de 6 a 8 dígitos enviado por e-mail.',
   ChaveTexto.authServicoIndisponivel:
       'Serviço de autenticação indisponível no momento.',
   ChaveTexto.configTestarObsolescenciaBtn: 'TESTAR ALERTA DE OBSOLESCÊNCIA',
@@ -907,4 +906,14 @@ const Map<ChaveTexto, String> dicionarioPortugues = {
       'Mínimo de {minimo} votos ({atual}/{minimo})',
   ChaveTexto.cadVotoGrauSomenteCadena:
       'Registre uma cadena (À Vista, Flash ou Trabalhado) para votar na dificuldade da via.',
+  ChaveTexto.perfilCompletarTitulo: 'Completar Perfil',
+  ChaveTexto.perfilAvisoNomePublico:
+      'Outros usuários poderão ver este nome nas suas contribuições, comentários e votos.',
+  ChaveTexto.perfilUsarAvatarPadrao: 'Usar avatar padrão do Aresta',
+  ChaveTexto.perfilClubeAssociacaoLabel: 'Clube ou associação (opcional)',
+  ChaveTexto.perfilClubeOutroLabel: 'Nome do clube ou associação',
+  ChaveTexto.perfilClubePesquisarHint: 'Filtrar clube ou associação...',
+  ChaveTexto.perfilNomeObrigatorioErro:
+      'Informe seu nome público de exibição (até 50 caracteres).',
+  ChaveTexto.perfilConcluirCadastroBtn: 'Salvar e continuar',
 };

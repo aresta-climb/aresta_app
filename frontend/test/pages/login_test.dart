@@ -91,12 +91,15 @@ void main() {
       expect(find.byKey(const Key('banner_erro_login')), findsNothing);
     });
 
-    testWidgets('realiza fluxo completo de Magic Code OTP de 6 dígitos por e-mail e exibe erros globais no BannerAvisoLogin', (tester) async {
+    testWidgets('realiza fluxo completo de Magic Code OTP de 6 a 8 dígitos por e-mail e exibe erros globais no BannerAvisoLogin', (tester) async {
       var autenticadoCallback = false;
+      var relogio = DateTime.utc(2026, 12, 9, 12, 0, 0);
       final vm = LoginViewModel(
         servicoAutenticacao: servicoFake,
         aoAutenticarComSucesso: () => autenticadoCallback = true,
+        obterAgora: () => relogio,
       );
+      addTearDown(vm.dispose);
 
       await tester.pumpWidget(criarLoginWidget(viewModel: vm));
       await tester.pumpAndSettle();
@@ -121,17 +124,20 @@ void main() {
       expect(find.byKey(const Key('banner_info_otp_login')), findsOneWidget);
       expect(find.byKey(const Key('campo_login_codigo_otp')), findsOneWidget);
 
-      // Reenvia o código e testa retorno à Etapa 1 ("Usar outro e-mail") antes de confirmar
+      // Reenvia o código após cooldown mínimo anti-duplo-toque e testa retorno à Etapa 1 ("Usar outro e-mail")
       await tester.enterText(
         find.byKey(const Key('campo_login_codigo_otp')),
         '999',
       );
+      relogio = relogio.add(const Duration(seconds: 4));
+      await tester.pump(const Duration(seconds: 4));
       await tester.tap(find.byKey(const Key('btn_reenviar_codigo_otp')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('btn_alterar_email_otp')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('campo_login_codigo_otp')), findsNothing);
 
+      relogio = relogio.add(const Duration(seconds: 4));
       await tester.tap(find.byKey(const Key('btn_enviar_codigo_otp')));
       await tester.pumpAndSettle();
 
@@ -281,6 +287,7 @@ void main() {
       });
 
       final vm = LoginViewModel(servicoAutenticacao: servicoFake);
+      addTearDown(vm.dispose);
       await tester.pumpWidget(
         MaterialApp(
           theme: ThemeData.dark().copyWith(
@@ -304,6 +311,47 @@ void main() {
       await vm.confirmarCodigoEmail();
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('exibe diálogo obrigatório de Completar perfil no 1º login sem public.perfis e encerra sessão se cancelado', (tester) async {
+      servicoFake.simularPrimeiroLoginSemPerfil = true;
+      servicoFake.nomeSugeridoOAuth = 'Tonico';
+      var callbackSucesso = 0;
+      final vm = LoginViewModel(
+        servicoAutenticacao: servicoFake,
+        aoAutenticarComSucesso: () => callbackSucesso++,
+      );
+      addTearDown(vm.dispose);
+
+      await tester.pumpWidget(criarLoginWidget(viewModel: vm));
+      await tester.pumpAndSettle();
+
+      // 1. Login Google em 1º acesso abre diálogo Completar Perfil pré-preenchido; cancelar/sair encerra sessão
+      await tester.tap(find.byKey(const Key('btn_login_google')));
+      await tester.pumpAndSettle();
+      expect(find.text('Completar Perfil'), findsOneWidget);
+      expect(find.text('Tonico'), findsOneWidget);
+      expect(callbackSucesso, 0);
+
+      await tester.tap(find.text('Sair'));
+      await tester.pumpAndSettle();
+      expect(servicoFake.estaAutenticado, isFalse);
+      expect(callbackSucesso, 0);
+
+      // 2. Confirmar onboarding persiste nome e clube e conclui a autenticação
+      await tester.tap(find.byKey(const Key('btn_login_google')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('campo_editar_perfil_nome')),
+        'Tonico Cipó',
+      );
+      await tester.tap(find.byKey(const Key('btn_salvar_editar_perfil')));
+      await tester.pumpAndSettle();
+
+      expect(servicoFake.estaAutenticado, isTrue);
+      expect(servicoFake.obterPerfil().autorNomePublico, 'Tonico Cipó');
+      expect(servicoFake.obterPerfil().precisaCompletarPerfil, isFalse);
+      expect(callbackSucesso, 1);
     });
   });
 }

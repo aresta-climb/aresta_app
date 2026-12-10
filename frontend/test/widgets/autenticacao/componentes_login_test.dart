@@ -232,5 +232,76 @@ void main() {
       );
       expect(find.text('Aguarde 15s'), findsOneWidget);
     });
+
+    testWidgets('CartaoCodigoEmailLogin aceita até 8 dígitos, expõe AutofillHints e submete via teclado (onSubmitted)', (tester) async {
+      final emailCtrl = TextEditingController();
+      final codigoCtrl = TextEditingController();
+      addTearDown(() {
+        emailCtrl.dispose();
+        codigoCtrl.dispose();
+      });
+
+      var solicitacoes = 0;
+      var confirmacoes = 0;
+
+      await tester.pumpWidget(
+        envolverComTema(
+          CartaoCodigoEmailLogin(
+            aguardandoCodigoOtp: false,
+            carregando: false,
+            segundosRestantesReenvio: 0,
+            emailController: emailCtrl,
+            codigoController: codigoCtrl,
+            aoAlterarEmail: (_) {},
+            aoAlterarCodigo: (_) {},
+            aoSolicitarCodigo: () => solicitacoes++,
+            aoConfirmarCodigo: () => confirmacoes++,
+            aoReenviarCodigo: () {},
+            aoAlterarEmailOtp: () {},
+          ),
+        ),
+      );
+
+      final campoEmail = tester.widget<TextField>(
+        find.byKey(const Key('campo_login_email')),
+      );
+      expect(campoEmail.autofillHints, contains(AutofillHints.email));
+      await tester.tap(find.byKey(const Key('campo_login_email')));
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await tester.pump();
+      expect(solicitacoes, equals(1));
+
+      await tester.pumpWidget(
+        envolverComTema(
+          CartaoCodigoEmailLogin(
+            aguardandoCodigoOtp: true,
+            carregando: false,
+            segundosRestantesReenvio: 0,
+            emailController: emailCtrl,
+            codigoController: codigoCtrl,
+            aoAlterarEmail: (_) {},
+            aoAlterarCodigo: (_) {},
+            aoSolicitarCodigo: () => solicitacoes++,
+            aoConfirmarCodigo: () => confirmacoes++,
+            aoReenviarCodigo: () {},
+            aoAlterarEmailOtp: () {},
+          ),
+        ),
+      );
+
+      final campoOtp = tester.widget<TextField>(
+        find.byKey(const Key('campo_login_codigo_otp')),
+      );
+      expect(campoOtp.autofillHints, contains(AutofillHints.oneTimeCode));
+      await tester.enterText(
+        find.byKey(const Key('campo_login_codigo_otp')),
+        '123456789',
+      );
+      expect(codigoCtrl.text, equals('12345678'));
+
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      expect(confirmacoes, equals(1));
+    });
   });
 }

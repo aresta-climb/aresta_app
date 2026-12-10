@@ -4,9 +4,11 @@
 import 'package:flutter/material.dart';
 import '../idioma/tradutor_app.dart';
 import '../navigation/funcoes_navegacao.dart';
+import '../services/midia/seletor_foto_perfil.dart';
 import '../theme/cores_app.dart';
 import '../view/view_models/login_view_model.dart';
 import '../widgets/autenticacao/componentes_login.dart';
+import '../widgets/perfil/dialogos_hub_perfil.dart';
 
 /// Página de autenticação sem senha do escalador (Dumb UI / MVVM).
 ///
@@ -60,17 +62,42 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
+  Future<void> _concluirFluxoPosAutenticacao() async {
+    if (!mounted) return;
+    if (_vm.precisaCompletarPerfil) {
+      final perfilSugerido = _vm.servicoAutenticacao.obterPerfil();
+      final resultado = await exibirDialogoEditarPerfil(
+        context,
+        nomeAtual: perfilSugerido.autorNomePublico,
+        fotoUrlAtual: perfilSugerido.fotoUrl,
+        clubeAtual: perfilSugerido.clubeAssociacao,
+        modoOnboardingPrimeiroLogin: true,
+        aoSelecionarNovaFoto:
+            SeletorFotoPerfilNativo.instancia.selecionarFotoComoDataUri,
+      );
+      if (resultado == null) {
+        await _vm.cancelarOnboardingPerfil();
+        return;
+      }
+      final concluido = await _vm.concluirOnboardingPerfil(resultado);
+      if (!concluido || !mounted) return;
+    }
+    if (mounted && _vm.aoAutenticarComSucesso == null) {
+      AppNav.toPerfil(context);
+    }
+  }
+
   Future<void> _executarLoginGoogle() async {
     final autenticado = await _vm.entrarComGoogle();
-    if (autenticado && mounted && _vm.aoAutenticarComSucesso == null) {
-      AppNav.toPerfil(context);
+    if (autenticado) {
+      await _concluirFluxoPosAutenticacao();
     }
   }
 
   Future<void> _executarLoginApple() async {
     final autenticado = await _vm.entrarComApple();
-    if (autenticado && mounted && _vm.aoAutenticarComSucesso == null) {
-      AppNav.toPerfil(context);
+    if (autenticado) {
+      await _concluirFluxoPosAutenticacao();
     }
   }
 
@@ -90,8 +117,8 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<void> _executarConfirmacaoCodigoOtp() async {
     final autenticado = await _vm.confirmarCodigoEmail();
-    if (autenticado && mounted && _vm.aoAutenticarComSucesso == null) {
-      AppNav.toPerfil(context);
+    if (autenticado) {
+      await _concluirFluxoPosAutenticacao();
     }
   }
 

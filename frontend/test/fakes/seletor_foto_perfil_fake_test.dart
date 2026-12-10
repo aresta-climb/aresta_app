@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:convert';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter_test/flutter_test.dart';
 import 'seletor_foto_perfil_fake.dart';
@@ -11,16 +12,31 @@ void main() {
 
   group('SeletorFotoPerfilFake', () {
     test(
-      'retorna Data URI WebP decodificável pela engine gráfica do Flutter por padrão e incrementa contador',
+      'retorna bytes WebP e Data URI WebP decodificáveis pela engine gráfica do Flutter e converte bytes arbitrários',
       () async {
         final fake = SeletorFotoPerfilFake();
 
         final dataUri = await fake.selecionarFotoComoDataUri();
-
         expect(dataUri, isNotNull);
         expect(dataUri, startsWith('data:image/webp;base64,'));
         expect(fake.totalSelecoesConcluidas, 1);
         expect(fake.totalChamadas, 1);
+
+        final bytesDiretos = await fake.selecionarFotoWebpBytes();
+        expect(bytesDiretos, equals(SeletorFotoPerfilFake.webpMinimoValido));
+
+        final convertido = await fake.converterBytesParaWebp(
+          Uint8List.fromList([1, 2, 3]),
+        );
+        expect(convertido, equals(SeletorFotoPerfilFake.webpMinimoValido));
+
+        final fakeUriSemBase64 = SeletorFotoPerfilFake(
+          dataUriRetorno: 'https://exemplo.com/foto.webp',
+        );
+        expect(
+          await fakeUriSemBase64.selecionarFotoWebpBytes(),
+          equals(SeletorFotoPerfilFake.webpMinimoValido),
+        );
 
         final base64Parte = dataUri!.split(',').last;
         final bytes = base64Decode(base64Parte);
@@ -39,7 +55,7 @@ void main() {
           cancelarApenasUmaVez: true,
         );
 
-        final primeira = await fake.selecionarFotoComoDataUri();
+        final primeira = await fake.selecionarFotoWebpBytes();
         final segunda = await fake.selecionarFotoComoDataUri();
 
         expect(primeira, isNull);
@@ -69,6 +85,10 @@ void main() {
 
         await expectLater(
           fake.selecionarFotoComoDataUri(),
+          throwsA(isA<StateError>()),
+        );
+        await expectLater(
+          () => fake.converterBytesParaWebp(Uint8List.fromList([1])),
           throwsA(isA<StateError>()),
         );
         expect(fake.totalChamadas, 1);

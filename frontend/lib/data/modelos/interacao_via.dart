@@ -4,7 +4,6 @@
 import 'package:flutter/foundation.dart';
 import '../../idioma/tradutor_app.dart';
 import '../../utils/gerador_uid.dart';
-import 'perfil_escalador.dart';
 import 'tipo_ascensao.dart';
 
 /// Categorias canônicas de alerta de segurança estilo Waze nas vias e setores.
@@ -201,7 +200,7 @@ class AlertaSegurancaVia {
       autorIdPublico: autorIdEfetivo,
       autorNomePublico: (nomeLimpo != null && nomeLimpo.isNotEmpty)
           ? nomeLimpo
-          : PerfilEscalador.apelidoPadrao,
+          : '',
       criadoEm: criadoEm ?? DateTime.now(),
       confirmacoesAtivas: confirmacoesAtivas,
       confirmadoresUids: Set.unmodifiable(conjuntoConfirmadores),

@@ -599,7 +599,7 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
   ChaveTexto.authEmailLabel: 'E-mailadres',
   ChaveTexto.authAguardeSegundos: 'Wacht {s}s',
   ChaveTexto.authReceberCodigoEmail: 'Code per e-mail sturen',
-  ChaveTexto.authCodigo6DigitosLabel: '6-cijferige code',
+  ChaveTexto.authCodigo6DigitosLabel: 'Toegangscode',
   ChaveTexto.authConfirmarCodigo: 'Code bevestigen',
   ChaveTexto.authReenviarComSegundos: 'Opnieuw sturen ({s}s)',
   ChaveTexto.authReenviarCodigo: 'Code opnieuw sturen',
@@ -608,7 +608,7 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
   ChaveTexto.authLimiteTemporario:
       'Tijdelijke limiet bereikt. Wacht {s}s voordat je een nieuwe code aanvraagt.',
   ChaveTexto.authCodigoEnviadoPara:
-      'We hebben een 6-cijferige code gestuurd naar {email}. Controleer je inbox en spam.',
+      'We hebben een toegangscode gestuurd naar {email}. Controleer je inbox en spam.',
   ChaveTexto.authErroEnviarCodigo:
       'Kan toegangscode niet verzenden. Probeer het opnieuw.',
   ChaveTexto.authErroValidarCodigo:
@@ -643,7 +643,6 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
   ChaveTexto.authSrvCooldownCadaVarios:
       'Om veiligheidsredenen kun je elke {s} seconden een nieuwe code aanvragen.',
   ChaveTexto.perfilEscaladorPadrao: 'Klimmer',
-  ChaveTexto.perfilEscaladorAresta: 'Aresta-klimmer',
   ChaveTexto.perfilEditarBtn: 'Profiel bewerken',
   ChaveTexto.perfilMetricaCadenas: 'TOPS',
   ChaveTexto.perfilMetricaTentativas: 'POGINGEN',
@@ -876,7 +875,7 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
   ChaveTexto.modHighlineMinusculo: 'highline',
   ChaveTexto.comumFecharCaixaAlta: 'SLUITEN',
   ChaveTexto.authValidacaoCodigo6Digitos:
-      'Voer de 6-cijferige code in die per e-mail is verzonden.',
+      'Voer de 6- tot 8-cijferige code in die per e-mail is verzonden.',
   ChaveTexto.authServicoIndisponivel:
       'Authenticatieservice is momenteel niet beschikbaar.',
   ChaveTexto.configTestarObsolescenciaBtn: 'VEROUDERINGSWAARSCHUWING TESTEN',
@@ -901,4 +900,14 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
       'Minimaal {minimo} stemmen ({atual}/{minimo})',
   ChaveTexto.cadVotoGrauSomenteCadena:
       'Registreer een beklimming (Onsight, Flash of Redpoint) om op de moeilijkheidsgraad te stemmen.',
+  ChaveTexto.perfilCompletarTitulo: 'Profiel voltooien',
+  ChaveTexto.perfilAvisoNomePublico:
+      'Andere gebruikers kunnen deze naam zien bij je bijdragen, opmerkingen en stemmen.',
+  ChaveTexto.perfilUsarAvatarPadrao: 'Standaard Aresta-avatar gebruiken',
+  ChaveTexto.perfilClubeAssociacaoLabel: 'Klimclub of vereniging (optioneel)',
+  ChaveTexto.perfilClubeOutroLabel: 'Naam van club of vereniging',
+  ChaveTexto.perfilClubePesquisarHint: 'Filter club of vereniging...',
+  ChaveTexto.perfilNomeObrigatorioErro:
+      'Voer je openbare weergavenaam in (maximaal 50 tekens).',
+  ChaveTexto.perfilConcluirCadastroBtn: 'Opslaan en doorgaan',
 };

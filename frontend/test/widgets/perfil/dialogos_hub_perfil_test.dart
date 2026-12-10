@@ -3,6 +3,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/aresta_api/openapi/generated/dart/identidade_perfil.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/view/view_models/edicao_perfil_view_model.dart';
 import 'package:frontend/widgets/perfil/dialogos_hub_perfil.dart';
@@ -19,9 +20,9 @@ void main() {
 
   group('exibirDialogoEditarPerfil', () {
     testWidgets(
-      'pré-preenche nome atual, permite alterar foto e retorna novo nome normalizado ao salvar',
+      'pré-preenche nome/foto/clube, exibe aviso público, permite trocar ou voltar ao avatar padrão e selecionar clube pesquisável ou Outro',
       (tester) async {
-        String? resultado;
+        ResultadoEdicaoPerfil? resultado;
         var selecionouFoto = false;
 
         await tester.pumpWidget(
@@ -32,6 +33,8 @@ void main() {
                   resultado = await exibirDialogoEditarPerfil(
                     context,
                     nomeAtual: 'Fernanda Rocha',
+                    fotoUrlAtual:
+                        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
                     aoSelecionarNovaFoto: () async {
                       selecionouFoto = true;
                       return 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
@@ -48,12 +51,56 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Editar Perfil'), findsOneWidget);
+        expect(
+          find.byKey(const Key('aviso_visibilidade_nome_publico')),
+          findsOneWidget,
+        );
         final campoFinder = find.byKey(const Key('campo_editar_perfil_nome'));
-        expect(tester.widget<TextField>(campoFinder).controller?.text, 'Fernanda Rocha');
+        expect(
+          tester.widget<TextField>(campoFinder).controller?.text,
+          'Fernanda Rocha',
+        );
 
+        // Troca foto e depois reverte ao avatar padrão do Aresta
         await tester.tap(find.byKey(const Key('btn_alterar_foto_dialogo')));
         await tester.pumpAndSettle();
         expect(selecionouFoto, isTrue);
+
+        await tester.tap(
+          find.byKey(const Key('btn_usar_avatar_padrao_dialogo')),
+        );
+        await tester.pumpAndSettle();
+
+        // Abre seletor pesquisável de clubes, pesquisa FEMERJ e seleciona o ListTile
+        await tester.tap(find.byKey(const Key('btn_selecionar_clube_perfil')));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('campo_pesquisar_clube_perfil')),
+          'FEMERJ',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.widgetWithText(
+            ListTile,
+            'FEMERJ — Federação de Esportes de Montanha do Estado do Rio de Janeiro',
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Troca para "Outro" filtrando a lista e informa clube personalizado
+        await tester.tap(find.byKey(const Key('btn_selecionar_clube_perfil')));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('campo_pesquisar_clube_perfil')),
+          'zzz_nenhum_clube',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(ListTile, opcaoOutroClube));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('campo_clube_outro_perfil')),
+          '  Clube Cipó  ',
+        );
 
         await tester.enterText(campoFinder, '  Roberta Rocha  ');
         await tester.pumpAndSettle();
@@ -61,14 +108,19 @@ void main() {
         await tester.tap(find.byKey(const Key('btn_salvar_editar_perfil')));
         await tester.pumpAndSettle();
 
-        expect(resultado, equals('Roberta Rocha'));
+        expect(resultado, isNotNull);
+        expect(resultado!.nome, equals('Roberta Rocha'));
+        expect(resultado!.removerFoto, isTrue);
+        expect(resultado!.fotoUrl, isNull);
+        expect(resultado!.clubeAssociacao, equals('Clube Cipó'));
       },
     );
 
     testWidgets(
-      'retorna null ao tentar salvar nome em branco ou ao cancelar o diálogo',
+      'bloqueia salvamento com nome em branco exibindo erro explícito, suporta modoOnboardingPrimeiroLogin e cancelamento limpo',
       (tester) async {
-        String? resultado = 'inicial';
+        ResultadoEdicaoPerfil? resultado;
+        var fechouDialogo = false;
 
         await tester.pumpWidget(
           envolverComTema(
@@ -77,36 +129,40 @@ void main() {
                 onPressed: () async {
                   resultado = await exibirDialogoEditarPerfil(
                     context,
-                    nomeAtual: 'Fernanda Rocha',
+                    nomeAtual: '',
+                    modoOnboardingPrimeiroLogin: true,
                   );
+                  fechouDialogo = true;
                 },
-                child: const Text('Abrir'),
+                child: const Text('Abrir Onboarding'),
               ),
             ),
           ),
         );
 
-        // Caso 1: Salvar com espaços em branco retorna null
-        await tester.tap(find.text('Abrir'));
+        await tester.tap(find.text('Abrir Onboarding'));
         await tester.pumpAndSettle();
-        await tester.enterText(
-          find.byKey(const Key('campo_editar_perfil_nome')),
-          '   ',
-        );
+
+        expect(find.text('Completar Perfil'), findsOneWidget);
+        expect(find.text('Salvar e continuar'), findsOneWidget);
+
+        // Tentar salvar em branco mantém o diálogo aberto e exibe erro obrigatório
         await tester.tap(find.byKey(const Key('btn_salvar_editar_perfil')));
         await tester.pumpAndSettle();
-        expect(resultado, isNull);
+        expect(fechouDialogo, isFalse);
+        expect(
+          find.text('Informe seu nome público de exibição (até 50 caracteres).'),
+          findsOneWidget,
+        );
 
-        // Caso 2: Cancelar retorna null sem exceções de controlador descartado
-        resultado = 'inicial';
-        await tester.tap(find.text('Abrir'));
+        // Cancelar/Sair retorna null sem exceções de controlador descartado
+        await tester.tap(find.text('Sair'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Cancelar'));
-        await tester.pumpAndSettle();
+        expect(fechouDialogo, isTrue);
         expect(resultado, isNull);
         expect(tester.takeException(), isNull);
 
-        // Caso 3: Suporta EdicaoPerfilViewModel injetado externamente sem descartá-lo
+        // Suporta EdicaoPerfilViewModel injetado externamente sem descartá-lo
         final vmExterno = EdicaoPerfilViewModel(nomeInicial: 'Injetado');
         addTearDown(vmExterno.dispose);
         await tester.pumpWidget(

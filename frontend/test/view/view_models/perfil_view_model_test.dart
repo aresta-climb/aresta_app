@@ -35,7 +35,7 @@ void main() {
       final viewModel = PerfilViewModel(repositorio: repositorio);
 
       expect(viewModel.perfil.autorIdPublico.length, 14);
-      expect(viewModel.perfil.autorNomePublico, 'Escalador Aresta');
+      expect(viewModel.perfil.autorNomePublico, '');
       expect(viewModel.modoVias, isTrue);
       expect(viewModel.historicoCadenas, isEmpty);
       expect(viewModel.estatisticas.totalCadenas, 0);

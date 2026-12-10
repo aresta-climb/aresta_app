@@ -34,10 +34,12 @@ void main() {
     'catalogo.arestaclimb.com',
     'previa.arestaclimb.com',
     'feedback.arestaclimb.com',
+    'serving.arestaclimb.com/perfil/',
     '/rest/v1/',
     '/functions/v1/',
     '/auth/v1/',
     '/storage/v1/',
+    '/api/v1/perfil/',
   ];
 
   group('Fronteiras de Repositório e Contratos Canônicos (aresta_api)', () {

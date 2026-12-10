@@ -414,24 +414,43 @@ void main() {
           equals(extMapa.checksumSha256),
         );
 
-        // 2. Upload e GET público de avatar no Supabase Storage + avatar_url em perfis
-        final bytesAvatar = <int>[0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4];
-        final reqUpload = await client.postUrl(
+        // 2. Upload PUT, GET público e DELETE de avatar WebP no endpoint R2 + avatar_url/clube em perfis
+        final bytesAvatar = <int>[
+          0x52, 0x49, 0x46, 0x46, 0x10, 0x00, 0x00, 0x00,
+          0x57, 0x45, 0x42, 0x50, 1, 2, 3, 4,
+        ];
+        final reqUpsertInicial = await client.postUrl(
+          servidor.uriLocalHost.replace(path: '/rest/v1/perfis'),
+        );
+        reqUpsertInicial.headers.contentType = ContentType.json;
+        reqUpsertInicial.write(jsonEncode(<String, dynamic>{
+          'user_id': 'usr_smoke_ci',
+          'autor_id_publico': 'autSmokeCi0001',
+          'autor_nome_publico': 'Escalador Com Foto',
+          'avatar_url': null,
+          'clube_associacao': 'ACEMG',
+        }));
+        final respUpsertInicial = await reqUpsertInicial.close();
+        await respUpsertInicial.drain<void>();
+        expect(respUpsertInicial.statusCode, 200);
+
+        final reqUpload = await client.putUrl(
           servidor.uriLocalHost.replace(
-            path: '/storage/v1/object/avatars/usr_smoke_ci/avatar.webp',
+            path: '/api/v1/perfil/midia/avatar.webp',
           ),
         );
+        reqUpload.headers.set('Authorization', 'Bearer token-smoke');
         reqUpload.headers.set('Content-Type', 'image/webp');
         reqUpload.add(bytesAvatar);
         final respUpload = await reqUpload.close();
-        await respUpload.drain<void>();
         expect(respUpload.statusCode, 200);
+        final jsonUpload = jsonDecode(
+          await utf8.decoder.bind(respUpload).join(),
+        ) as Map<String, dynamic>;
+        final urlPublicaAvatar = jsonUpload['avatar_url'] as String;
+        expect(urlPublicaAvatar, contains('/perfil/autSmokeCi0001/avatar.webp?v='));
 
-        final reqGetAvatar = await client.getUrl(
-          servidor.uriLocalHost.replace(
-            path: '/storage/v1/object/public/avatars/usr_smoke_ci/avatar.webp',
-          ),
-        );
+        final reqGetAvatar = await client.getUrl(Uri.parse(urlPublicaAvatar));
         final respGetAvatar = await reqGetAvatar.close();
         expect(respGetAvatar.statusCode, 200);
         final bytesBaixados = await respGetAvatar.fold<List<int>>(
@@ -440,8 +459,6 @@ void main() {
         );
         expect(bytesBaixados, equals(bytesAvatar));
 
-        final urlPublicaAvatar =
-            '${servidor.uriLocalHost}/storage/v1/object/public/avatars/usr_smoke_ci/avatar.webp';
         final reqUpsertPerfil = await client.postUrl(
           servidor.uriLocalHost.replace(path: '/rest/v1/perfis'),
         );
@@ -451,6 +468,7 @@ void main() {
           'autor_id_publico': 'autSmokeCi0001',
           'autor_nome_publico': 'Escalador Com Foto',
           'avatar_url': urlPublicaAvatar,
+          'clube_associacao': 'ACEMG',
         }));
         final respUpsertPerfil = await reqUpsertPerfil.close();
         await respUpsertPerfil.drain<void>();
@@ -464,6 +482,15 @@ void main() {
           await utf8.decoder.bind(respGetPerfil).join(),
         ) as List<dynamic>;
         expect(listaPerfis.first['avatar_url'], equals(urlPublicaAvatar));
+        expect(listaPerfis.first['clube_associacao'], equals('ACEMG'));
+
+        final reqDelMidia = await client.deleteUrl(
+          servidor.uriLocalHost.replace(path: '/api/v1/perfil/midia'),
+        );
+        reqDelMidia.headers.set('Authorization', 'Bearer token-smoke');
+        final respDelMidia = await reqDelMidia.close();
+        await respDelMidia.drain<void>();
+        expect(respDelMidia.statusCode, 200);
 
         // 3. Snapshots de clima e altimetria em loopback
         for (final rotaClima in const <String>[

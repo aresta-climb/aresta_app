@@ -36,6 +36,7 @@ class HubPerfilCadernetaPage extends StatefulWidget {
 class _HubPerfilCadernetaPageState extends State<HubPerfilCadernetaPage> {
   late final HubPerfilCadernetaViewModel _viewModel;
   bool _gerenciaCicloVida = false;
+  bool _onboardingEmAndamento = false;
 
   @override
   void initState() {
@@ -48,6 +49,11 @@ class _HubPerfilCadernetaPageState extends State<HubPerfilCadernetaPage> {
           HubPerfilCadernetaViewModel.comCatalogo();
       _gerenciaCicloVida = true;
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _viewModel.perfil.precisaCompletarPerfil) {
+        _concluirOnboardingPendente();
+      }
+    });
   }
 
   @override
@@ -56,6 +62,32 @@ class _HubPerfilCadernetaPageState extends State<HubPerfilCadernetaPage> {
       _viewModel.dispose();
     }
     super.dispose();
+  }
+
+  Future<void> _concluirOnboardingPendente() async {
+    if (_onboardingEmAndamento || !mounted) return;
+    _onboardingEmAndamento = true;
+    try {
+      final atual = _viewModel.perfil;
+      final resultado = await exibirDialogoEditarPerfil(
+        context,
+        nomeAtual: atual.autorNomePublico,
+        fotoUrlAtual: atual.fotoUrl,
+        clubeAtual: atual.clubeAssociacao,
+        modoOnboardingPrimeiroLogin: true,
+        aoSelecionarNovaFoto: _viewModel.selecionarFotoParaPrevia,
+      );
+      if (resultado != null) {
+        await _viewModel.salvarEdicaoPerfil(resultado);
+      } else {
+        await _viewModel.encerrarSessao();
+        if (mounted) {
+          AppNav.back(context);
+        }
+      }
+    } finally {
+      _onboardingEmAndamento = false;
+    }
   }
 
   Future<void> _abrirDadosPrivacidade(BuildContext context) async {
@@ -112,15 +144,17 @@ class _HubPerfilCadernetaPageState extends State<HubPerfilCadernetaPage> {
   }
 
   Future<void> _editarPerfil(BuildContext context) async {
-    final novoNome = await exibirDialogoEditarPerfil(
+    final atual = _viewModel.perfil;
+    final resultado = await exibirDialogoEditarPerfil(
       context,
-      nomeAtual: _viewModel.nomeAtleta,
-      fotoUrlAtual: _viewModel.fotoUrl,
-      aoSelecionarNovaFoto: _viewModel.selecionarEObterNovaFoto,
+      nomeAtual: atual.autorNomePublico,
+      fotoUrlAtual: atual.fotoUrl,
+      clubeAtual: atual.clubeAssociacao,
+      aoSelecionarNovaFoto: _viewModel.selecionarFotoParaPrevia,
     );
 
-    if (novoNome != null && novoNome.isNotEmpty) {
-      await _viewModel.atualizarNome(novoNome);
+    if (resultado != null) {
+      await _viewModel.salvarEdicaoPerfil(resultado);
     }
   }
 

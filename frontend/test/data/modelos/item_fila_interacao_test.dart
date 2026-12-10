@@ -136,7 +136,7 @@ void main() {
         'tipo': 'VOTO_GRAU',
         'delta_grau': 0,
       });
-      expect(semCriadoEm.autorNomePublico, 'Escalador Aresta');
+      expect(semCriadoEm.autorNomePublico, '');
     });
 
     test('consolidarItensFilaEmDadosComunidade agrega votos, comentários reversos e ciclo de alertas Waze', () {

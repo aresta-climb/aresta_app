@@ -13,19 +13,13 @@ import 'package:frontend/idioma/tradutor_app.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/editor_croqui.dart';
-import 'package:frontend/services/midia/seletor_foto_perfil.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
+import 'package:frontend/view/view_models/edicao_perfil_view_model.dart';
 import 'package:frontend/view/view_models/hub_perfil_caderneta_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import '../../fakes/seletor_foto_perfil_fake.dart';
 import '../../services/autenticacao/servico_autenticacao_fake.dart';
-
-class _SeletorFotoPerfilFake implements SeletorFotoPerfil {
-  String? proximaFoto;
-
-  @override
-  Future<String?> selecionarFotoComoDataUri() async => proximaFoto;
-}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -44,7 +38,8 @@ void main() {
     test('expõe dados padrão do perfil e métricas zeradas quando não há cadenas', () {
       final vm = HubPerfilCadernetaViewModel(repositorio: repositorio);
 
-      expect(vm.nomeAtleta, 'Escalador Aresta');
+      expect(vm.nomeAtleta, 'Escalador');
+      expect(vm.clubeAssociacao, isNull);
       expect(vm.autorIdPublico.length, 14);
       expect(vm.funcaoAtleta, 'Escalador');
       expect(vm.estaAutenticado, isFalse);
@@ -111,19 +106,20 @@ void main() {
       vm.dispose();
     });
 
-    test('atualiza o nome e a foto de perfil do atleta e notifica os ouvintes', () async {
-      final seletorFake = _SeletorFotoPerfilFake();
+    test('atualiza o nome, clube e foto de perfil do atleta (incluindo remoção para avatar padrão) e notifica os ouvintes', () async {
+      final seletorFake = SeletorFotoPerfilFake(cancelarProximaSelecao: true);
+      final authFake = ServicoAutenticacaoFake(repositorio: repositorio);
       final vm = HubPerfilCadernetaViewModel(
         repositorio: repositorio,
+        servicoAutenticacao: authFake,
         seletorFotoPerfil: seletorFake,
       );
 
       var notificou = false;
       vm.addListener(() => notificou = true);
 
-      // Ignora atualização vazia ou igual ao nome atual
+      // Ignora atualização vazia
       await vm.atualizarNome('   ');
-      await vm.atualizarNome('Escalador Aresta');
 
       await vm.atualizarNome('Fernanda Rocha');
 
@@ -133,14 +129,15 @@ void main() {
       expect(vm.fotoUrl, isNull);
 
       // Seleção cancelada pelo usuário retorna false e null
-      seletorFake.proximaFoto = null;
       expect(await vm.selecionarEAtualizarFoto(), isFalse);
       expect(await vm.selecionarEObterNovaFoto(), isNull);
+      expect(await vm.selecionarFotoParaPrevia(), isNull);
       expect(vm.fotoUrl, isNull);
 
       // Seleção bem-sucedida atualiza fotoUrl e persiste no repositório
-      const dataUriTeste = 'data:image/jpeg;base64,/9j/4AAQ';
-      seletorFake.proximaFoto = dataUriTeste;
+      const dataUriTeste = 'data:image/webp;base64,UklGRg==';
+      seletorFake.cancelarProximaSelecao = false;
+      seletorFake.dataUriRetorno = dataUriTeste;
       expect(await vm.selecionarEObterNovaFoto(), equals(dataUriTeste));
       expect(vm.fotoUrl, equals(dataUriTeste));
       expect(repositorio.obterPerfil().fotoUrl, equals(dataUriTeste));
@@ -149,6 +146,19 @@ void main() {
       await vm.atualizarFotoPerfil('   ');
       await vm.atualizarFotoPerfil(dataUriTeste);
       expect(vm.fotoUrl, equals(dataUriTeste));
+
+      // salvarEdicaoPerfil persiste nome, clube e remoção de foto atomicamente
+      await vm.salvarEdicaoPerfil(
+        const ResultadoEdicaoPerfil(
+          nome: 'Fernanda Cipó',
+          removerFoto: true,
+          clubeAssociacao: 'ACEMG',
+        ),
+      );
+      expect(vm.nomeAtleta, equals('Fernanda Cipó'));
+      expect(vm.fotoUrl, isNull);
+      expect(vm.clubeAssociacao, equals('ACEMG'));
+      expect(vm.funcaoAtleta, equals('ACEMG'));
 
       vm.dispose();
     });
@@ -345,16 +355,16 @@ void main() {
         var notificacoes = 0;
         vm.addListener(() => notificacoes++);
 
-        expect(vm.nomeAtleta, 'Escalador Aresta');
+        expect(vm.nomeAtleta, 'Escalador');
         expect(vm.funcaoAtleta, 'Escalador');
 
         await ControladorIdiomaApp.instancia.definirIdioma(IdiomaApp.ingles);
         expect(notificacoes, 1);
-        expect(vm.nomeAtleta, 'Aresta Climber');
+        expect(vm.nomeAtleta, 'Climber');
         expect(vm.funcaoAtleta, 'Climber');
 
         await ControladorIdiomaApp.instancia.definirIdioma(IdiomaApp.holandes);
-        expect(vm.nomeAtleta, 'Aresta-klimmer');
+        expect(vm.nomeAtleta, 'Klimmer');
         expect(vm.funcaoAtleta, 'Klimmer');
 
         await vm.atualizarNome('Marina Pedra');

@@ -24,7 +24,7 @@ void main() {
         final perfilGerado = await armazenamento.carregarOuCriarPerfil();
 
         expect(perfilGerado.autorIdPublico.length, 14);
-        expect(perfilGerado.autorNomePublico, 'Escalador Aresta');
+        expect(perfilGerado.autorNomePublico, '');
 
         final prefs = await SharedPreferences.getInstance();
         final outroArmazenamento = ArmazenamentoLocalCaderneta(
@@ -63,7 +63,7 @@ void main() {
           '{json_corrompido',
         );
         final recuperado = await armazenamento.carregarOuCriarPerfil();
-        expect(recuperado.autorNomePublico, equals('Escalador Aresta'));
+        expect(recuperado.autorNomePublico, equals(''));
       },
     );
 

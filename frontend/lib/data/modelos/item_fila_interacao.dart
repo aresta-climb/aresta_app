@@ -7,7 +7,6 @@ import '../../aresta_api/openapi/generated/dart/interacoes_comunidade.dart';
 import '../../utils/calculadora_delta_grau.dart';
 import '../../utils/gerador_uid.dart';
 import 'interacao_via.dart';
-import 'perfil_escalador.dart';
 import 'tipo_ascensao.dart';
 
 /// Tipos canônicos de eventos na tabela `public.fila_interacoes` do Supabase.
@@ -430,7 +429,7 @@ class ItemFilaInteracao {
   static String _normalizarNome(String? bruto) {
     final limpo = bruto?.trim();
     if (limpo == null || limpo.isEmpty) {
-      return PerfilEscalador.apelidoPadrao;
+      return '';
     }
     return limpo.length > 50 ? limpo.substring(0, 50) : limpo;
   }

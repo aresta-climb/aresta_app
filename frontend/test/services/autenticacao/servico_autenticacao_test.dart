@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/services/autenticacao/autenticador_nativo.dart';
 import 'package:frontend/services/autenticacao/cliente_supabase_autenticacao.dart';
@@ -62,6 +63,9 @@ void main() {
   });
 
   group('ServicoAutenticacaoLocal', () {
+    const hashValido =
+        'a1b2c3d4e5f60123456789abcdefa1b2c3d4e5f60123456789abcdef01234567';
+
     test('expõe instância singleton configurável, ExcecaoAutenticacao implementa ExcecaoComStatusHttp e ExcecaoAutenticacaoCancelada formata texto', () async {
       final servico = ServicoAutenticacaoLocal.instancia;
       expect(servico.estaAutenticado, isFalse);
@@ -74,15 +78,20 @@ void main() {
         'Mensagem amigável',
         codigoStatusHttp: 400,
         ehErroUsuario: false,
+        segundosCooldownServidor: 30,
         causaTecnica: 'HTTP 400 provider_disabled',
       );
       expect(erroComCausa, isA<ExcecaoComStatusHttp>());
       expect(erroComCausa.codigoStatusHttp, equals(400));
+      expect(erroComCausa.segundosCooldownServidor, equals(30));
       expect(erroComCausa.toString(), contains('HTTP 400 provider_disabled'));
       expect(AppLogger.isFalhaConexaoOuTimeout(erroComCausa), isFalse);
 
       const erroSemCausa = ExcecaoAutenticacao('Informe e-mail válido.');
-      expect(erroSemCausa.toString(), equals('ExcecaoAutenticacao: Informe e-mail válido.'));
+      expect(
+        erroSemCausa.toString(),
+        equals('ExcecaoAutenticacao: Informe e-mail válido.'),
+      );
 
       const cancelada = ExcecaoAutenticacaoCancelada();
       expect(cancelada.toString(), contains('ExcecaoAutenticacaoCancelada'));
@@ -104,9 +113,9 @@ void main() {
       for (final acao in <Future<Object?> Function()>[
         () => servicoSemChave.solicitarCodigoOtpEmail(email: 'ana@aresta.com'),
         () => servicoSemChave.verificarCodigoOtpEmail(
-              email: 'ana@aresta.com',
-              codigo: '123456',
-            ),
+          email: 'ana@aresta.com',
+          codigo: '123456',
+        ),
         servicoSemChave.entrarComGoogle,
         servicoSemChave.entrarComApple,
       ]) {
@@ -123,13 +132,20 @@ void main() {
       expect(repositorio.obterPerfil().userId, isNull);
     });
 
-    test('valida formato de e-mail e código numérico de 6 dígitos marcando ehErroUsuario = true', () async {
+    test('valida formato de e-mail e aceita código numérico de 6 a 8 dígitos rejeitando fora da faixa com ehErroUsuario = true', () async {
       final servico = ServicoAutenticacaoLocal(
         repositorio: repositorio,
         obterAnonKeySupabase: () => 'sb_publishable_teste',
       );
 
-      for (final emailInvalido in ['', 'invalido', '@dominio.com', 'a@.com', 'a@b.', 'a@b']) {
+      for (final emailInvalido in [
+        '',
+        'invalido',
+        '@dominio.com',
+        'a@.com',
+        'a@b.',
+        'a@b',
+      ]) {
         await expectLater(
           () => servico.solicitarCodigoOtpEmail(email: emailInvalido),
           throwsA(
@@ -144,7 +160,7 @@ void main() {
         );
       }
 
-      for (final codigoInvalido in ['', '12345', '1234567', '12a456']) {
+      for (final codigoInvalido in ['', '12345', '123456789', '12a456']) {
         await expectLater(
           () => servico.verificarCodigoOtpEmail(
             email: 'ana@aresta.com',
@@ -156,36 +172,25 @@ void main() {
                 .having(
                   (e) => e.mensagem,
                   'mensagem',
-                  'Informe o código numérico de 6 dígitos enviado por e-mail.',
+                  'Informe o código numérico de 6 a 8 dígitos enviado por e-mail.',
                 ),
           ),
         );
       }
       expect(servico.estaAutenticado, isFalse);
+      expect(ServicoAutenticacaoLocal.validarFormatoCodigoOtp('123456'), '123456');
+      expect(ServicoAutenticacaoLocal.validarFormatoCodigoOtp('1234567'), '1234567');
+      expect(ServicoAutenticacaoLocal.validarFormatoCodigoOtp('1234 5678'), '12345678');
     });
 
-    test('fluxo OTP de 6 dígitos, Google e Apple preservam NanoID local, adotam nome remoto ou mantêm apelido personalizado e encerram sessão', () async {
-      final requisicoes = <http.Request>[];
+    test('fluxo OTP de 6 a 8 dígitos, Google e Apple distinguem 1º login sem perfil remoto (precisaCompletarPerfil) de conta existente', () async {
+      var possuiLinhaPerfis = false;
       final clienteFake = ClienteHttpAresta.paraTestes(
         MockClient((request) async {
-          requisicoes.add(request);
           if (request.url.path.endsWith('/auth/v1/otp')) {
             return http.Response('{}', 200);
           }
           if (request.url.path.endsWith('/auth/v1/verify')) {
-            final body = jsonDecode(request.body) as Map<String, dynamic>;
-            if (body['email'] == 'vazio@aresta.com') {
-              return http.Response(
-                jsonEncode({
-                  'access_token': 'jwt-otp-vazio',
-                  'user': {
-                    'id': 'uuid-otp-vazio',
-                    'user_metadata': {'autor_nome_publico': '   '},
-                  },
-                }),
-                200,
-              );
-            }
             return http.Response(
               jsonEncode({
                 'access_token': 'jwt-otp-ok',
@@ -219,7 +224,8 @@ void main() {
                   'id': 'uuid-google-ok',
                   'user_metadata': {
                     'full_name': 'Marina Google',
-                    'avatar_url': 'https://lh3.googleusercontent.com/a/marina.jpg',
+                    'avatar_url':
+                        'https://lh3.googleusercontent.com/a/marina.jpg',
                   },
                 },
               }),
@@ -227,20 +233,29 @@ void main() {
             );
           }
           if (request.url.path.endsWith('/rest/v1/perfis')) {
-            if (request.method == 'GET') {
-              return http.Response(jsonEncode([]), 200);
+            if (possuiLinhaPerfis) {
+              return http.Response(
+                jsonEncode([
+                  {
+                    'autor_id_publico': 'z9Yx8Wv7Ut6Sr5',
+                    'autor_nome_publico': 'Marina Oficial',
+                    'avatar_url': null,
+                    'clube_associacao': 'ACEMG',
+                  },
+                ]),
+                200,
+              );
             }
-            return http.Response(jsonEncode([{}]), 201);
+            return http.Response(jsonEncode([]), 200);
           }
           return http.Response('{}', 200);
         }),
       );
 
-      final fakeNativo = _FakeAutenticadorNativo();
       final clienteSupabase = ClienteSupabaseAutenticacao(
         clienteHttp: clienteFake,
         obterUrlSupabase: () => 'https://yzkhiaoqtxvvcyyuwmqg.supabase.co',
-        autenticadorNativo: fakeNativo,
+        autenticadorNativo: _FakeAutenticadorNativo(),
       );
       final servico = ServicoAutenticacaoLocal(
         repositorio: repositorio,
@@ -250,19 +265,20 @@ void main() {
 
       final idPublicoOriginal = repositorio.obterPerfil().autorIdPublico;
 
-      // 1. OTP com perfil usando apelido padrão -> adota prefixo do e-mail
+      // 1. 1º login via OTP sem public.perfis -> nome vazio e precisaCompletarPerfil = true
       await servico.solicitarCodigoOtpEmail(email: '  lucas.rocha@aresta.com ');
       final perfilOtp = await servico.verificarCodigoOtpEmail(
         email: '  lucas.rocha@aresta.com ',
-        codigo: ' 123 456 ',
+        codigo: ' 1234 5678 ',
       );
       expect(servico.estaAutenticado, isTrue);
       expect(perfilOtp.userId, equals('uuid-otp-ok'));
       expect(perfilOtp.autorIdPublico, equals(idPublicoOriginal));
-      expect(perfilOtp.autorNomePublico, equals('lucas.rocha'));
-      expect(perfilOtp.accessToken, equals('jwt-otp-ok'));
+      expect(perfilOtp.autorNomePublico, isEmpty);
+      expect(perfilOtp.perfilRemotoConfirmado, isFalse);
+      expect(perfilOtp.precisaCompletarPerfil, isTrue);
 
-      // 2. Se o escalador já personalizou o apelido local e o provedor Apple só tem fallback genérico, preserva o apelido personalizado
+      // 2. Se o escalador já personalizou o apelido offline antes de entrar com Apple, preserva a sugestão local no onboarding
       await repositorio.salvarPerfil(
         perfilOtp.copyWith(
           autorNomePublico: 'Lucas Montanha',
@@ -272,33 +288,66 @@ void main() {
       final perfilApple = await servico.entrarComApple();
       expect(perfilApple.userId, equals('uuid-apple-ok'));
       expect(perfilApple.autorNomePublico, equals('Lucas Montanha'));
+      expect(perfilApple.precisaCompletarPerfil, isTrue);
 
-      // 3. Google trazendo nome real do provedor atualiza quando solicitado
+      // 3. 1º login via Google pré-preenche sugestão do provedor mantendo precisaCompletarPerfil = true
       await servico.encerrarSessao();
       expect(servico.estaAutenticado, isFalse);
-      expect(repositorio.obterPerfil().userId, isNull);
 
-      await repositorio.salvarPerfil(
-        repositorio.obterPerfil().copyWith(autorNomePublico: 'Escalador Aresta'),
-      );
       final perfilGoogle = await servico.entrarComGoogle();
       expect(perfilGoogle.userId, equals('uuid-google-ok'));
       expect(perfilGoogle.autorNomePublico, equals('Marina Google'));
-      // Nome em branco nos metadados remotos preserva o nome atual do perfil local
-      final perfilNomeBranco = await servico.verificarCodigoOtpEmail(
-        email: 'vazio@aresta.com',
+      expect(
+        perfilGoogle.fotoUrl,
+        equals('https://lh3.googleusercontent.com/a/marina.jpg'),
+      );
+      expect(perfilGoogle.precisaCompletarPerfil, isTrue);
+
+      // 4. Conta já existente em public.perfis entra direto com perfilRemotoConfirmado = true
+      await servico.encerrarSessao();
+      possuiLinhaPerfis = true;
+      final perfilExistente = await servico.verificarCodigoOtpEmail(
+        email: 'marina@aresta.com',
         codigo: '123456',
       );
-      expect(perfilNomeBranco.autorNomePublico, equals('Marina Google'));
+      expect(perfilExistente.autorIdPublico, equals('z9Yx8Wv7Ut6Sr5'));
+      expect(perfilExistente.autorNomePublico, equals('Marina Oficial'));
+      expect(perfilExistente.clubeAssociacao, equals('ACEMG'));
+      expect(perfilExistente.fotoUrl, isNull);
+      expect(perfilExistente.perfilRemotoConfirmado, isTrue);
+      expect(perfilExistente.precisaCompletarPerfil, isFalse);
     });
 
-    test('atualizarPerfilRemoto persiste nome e foto localmente e sincroniza com Supabase Storage, Auth e public.perfis', () async {
+    test('atualizarPerfilRemoto persiste nome, clube e foto no Cloudflare R2, GoTrue e public.perfis e suporta removerFoto', () async {
       final requisicoes = <http.Request>[];
+      final idLocal = repositorio.obterPerfil().autorIdPublico;
+      final urlR2 =
+          'https://serving.arestaclimb.com/perfil/$idLocal/avatar.webp?v=$hashValido';
+
       final clienteFake = ClienteHttpAresta.paraTestes(
         MockClient((request) async {
           requisicoes.add(request);
-          if (request.url.path.contains('/storage/v1/object/avatars/')) {
-            return http.Response('{"Key":"avatars/usr-1/avatar.webp"}', 200);
+          if (request.url.path == '/api/v1/perfil/midia/avatar.webp' &&
+              request.method == 'PUT') {
+            return http.Response(
+              jsonEncode({
+                'autor_id_publico': idLocal,
+                'avatar_url': urlR2,
+                'sha256': hashValido,
+                'tamanho_bytes': 12,
+              }),
+              200,
+            );
+          }
+          if (request.url.path == '/api/v1/perfil/midia' &&
+              request.method == 'DELETE') {
+            return http.Response(
+              jsonEncode({
+                'autor_id_publico': idLocal,
+                'arquivos_removidos': 1,
+              }),
+              200,
+            );
           }
           return http.Response('{}', 200);
         }),
@@ -307,7 +356,6 @@ void main() {
       await repositorio.salvarPerfil(
         repositorio.obterPerfil().copyWith(
           userId: 'usr-1',
-          autorNomePublico: 'Nome Antigo',
           accessToken: 'jwt-ativo-1',
         ),
       );
@@ -316,30 +364,45 @@ void main() {
         repositorio: repositorio,
         clienteHttp: clienteFake,
         obterUrlSupabase: () => 'https://yzkhiaoqtxvvcyyuwmqg.supabase.co',
+        obterUrlMidiaPerfil: () => 'https://serving.arestaclimb.com',
         obterAnonKeySupabase: () => 'anon-key-1',
       );
 
-      final dataUri = 'data:image/webp;base64,${base64Encode([1, 2, 3])}';
+      final bytesWebp = Uint8List.fromList([
+        0x52, 0x49, 0x46, 0x46, 0x10, 0x00, 0x00, 0x00,
+        0x57, 0x45, 0x42, 0x50,
+      ]);
       final atualizado = await servico.atualizarPerfilRemoto(
-        novoNome: 'Novo Nome Supabase',
-        novaFotoUrl: dataUri,
+        novoNome: 'Tonico',
+        novosBytesFotoWebp: bytesWebp,
+        novoClubeAssociacao: 'FEMERJ',
+        atualizarClubeAssociacao: true,
       );
-      expect(atualizado.autorNomePublico, equals('Novo Nome Supabase'));
+      expect(atualizado.autorNomePublico, equals('Tonico'));
+      expect(atualizado.clubeAssociacao, equals('FEMERJ'));
+      expect(atualizado.fotoUrl, equals(urlR2));
+      expect(atualizado.perfilRemotoConfirmado, isTrue);
+      expect(atualizado.precisaCompletarPerfil, isFalse);
       expect(
-        atualizado.fotoUrl,
-        startsWith(
-          'https://yzkhiaoqtxvvcyyuwmqg.supabase.co/storage/v1/object/public/avatars/usr-1/avatar.webp',
+        requisicoes.any(
+          (r) => r.url.path.endsWith('/auth/v1/user') && r.method == 'PUT',
         ),
-      );
-      expect(
-        requisicoes.any((r) => r.url.path.endsWith('/auth/v1/user') && r.method == 'PUT'),
         isTrue,
       );
 
-      final apenasNome = await servico.atualizarPerfilRemoto(
-        novoNome: 'Apenas Nome',
+      final semFotoEClube = await servico.atualizarPerfilRemoto(
+        novaFotoUrl: 'https://ignorado-quando-remover-foto.com/a.webp',
+        removerFoto: true,
+        novoClubeAssociacao: 'Não sou associado',
+        atualizarClubeAssociacao: true,
       );
-      expect(apenasNome.autorNomePublico, equals('Apenas Nome'));
+      expect(semFotoEClube.fotoUrl, isNull);
+      expect(semFotoEClube.clubeAssociacao, isNull);
+
+      final comNovaUrl = await servico.atualizarPerfilRemoto(
+        novaFotoUrl: urlR2,
+      );
+      expect(comNovaUrl.fotoUrl, equals(urlR2));
     });
 
     test('garantirSessaoEPerfilSincronizados renova JWT expirado via refreshToken e reconcilia public.perfis', () async {
@@ -364,19 +427,18 @@ void main() {
           }
           if (request.url.path.endsWith('/rest/v1/perfis')) {
             chamadasPerfis++;
-            if (request.method == 'GET') {
-              return http.Response(
-                jsonEncode([
-                  {
-                    'autor_id_publico': 'z9Yx8Wv7Ut6Sr5',
-                    'autor_nome_publico': 'Atleta Canônico',
-                    'avatar_url': 'https://cdn.aresta.cc/avatar.webp',
-                  },
-                ]),
-                200,
-              );
-            }
-            return http.Response('[]', 201);
+            return http.Response(
+              jsonEncode([
+                {
+                  'autor_id_publico': 'z9Yx8Wv7Ut6Sr5',
+                  'autor_nome_publico': 'Atleta Canônico',
+                  'avatar_url':
+                      'https://serving.arestaclimb.com/perfil/z9Yx8Wv7Ut6Sr5/avatar.webp',
+                  'clube_associacao': 'FEMESP',
+                },
+              ]),
+              200,
+            );
           }
           return http.Response('{}', 200);
         }),
@@ -389,12 +451,10 @@ void main() {
         obterAnonKeySupabase: () => 'anon-key-1',
       );
 
-      // 1. Perfil não autenticado -> retorna sem chamadas de rede
       final semConta = await servico.garantirSessaoEPerfilSincronizados();
       expect(semConta.estaAutenticado, isFalse);
       expect(chamadasRefresh, 0);
 
-      // 2. Perfil autenticado sem tokens -> retorna inalterado
       await repositorio.salvarPerfil(
         repositorio.obterPerfil().copyWith(userId: 'usr-reconciliado'),
       );
@@ -402,7 +462,6 @@ void main() {
       expect(semTokens.accessToken, isNull);
       expect(chamadasRefresh, 0);
 
-      // 3. Perfil com accessToken ativo -> reconcilia linha em public.perfis sem renovar token
       await repositorio.salvarPerfil(
         repositorio.obterPerfil().copyWith(
           userId: 'usr-reconciliado',
@@ -415,21 +474,44 @@ void main() {
       expect(chamadasPerfis, 1);
       expect(reconciliado.autorIdPublico, 'z9Yx8Wv7Ut6Sr5');
       expect(reconciliado.autorNomePublico, 'Atleta Canônico');
-      expect(reconciliado.fotoUrl, 'https://cdn.aresta.cc/avatar.webp');
+      expect(reconciliado.clubeAssociacao, 'FEMESP');
+      expect(reconciliado.perfilRemotoConfirmado, isTrue);
 
-      // 4. Renovação forçada após HTTP 401 -> obtém novo accessToken e refreshToken
       final renovado = await servico.garantirSessaoEPerfilSincronizados(
         forcarRenovacaoToken: true,
       );
       expect(chamadasRefresh, 1);
       expect(renovado.accessToken, 'jwt-renovado-1');
       expect(renovado.refreshToken, 'refresh-renovado-1');
+
+      final servicoVazio = ServicoAutenticacaoLocal(
+        repositorio: repositorio,
+        clienteHttp: ClienteHttpAresta.paraTestes(
+          MockClient((_) async => http.Response('[]', 200)),
+        ),
+        obterUrlSupabase: () => 'https://yzkhiaoqtxvvcyyuwmqg.supabase.co',
+        obterAnonKeySupabase: () => 'anon-key-1',
+      );
+      final preservado = await servicoVazio.garantirSessaoEPerfilSincronizados();
+      expect(preservado.perfilRemotoConfirmado, isTrue);
     });
 
-    test('excluirConta falha rápido sem sessão/token, renova JWT em 401 e limpa caderneta e perfil local', () async {
+    test('excluirConta falha rápido sem sessão/token, limpa R2 quando perfil confirmado, renova JWT em 401 e limpa caderneta local', () async {
       var tentativasRpc = 0;
+      var chamadasDeleteR2 = 0;
       final clienteFake = ClienteHttpAresta.paraTestes(
         MockClient((request) async {
+          if (request.url.path == '/api/v1/perfil/midia' &&
+              request.method == 'DELETE') {
+            chamadasDeleteR2++;
+            if (request.headers['Authorization'] == 'Bearer jwt-expirado') {
+              return http.Response('{"erro":"JWT expired"}', 401);
+            }
+            return http.Response(
+              '{"autor_id_publico":"x8siJek3FiG3aB","arquivos_removidos":1}',
+              200,
+            );
+          }
           if (request.url.path.endsWith('/auth/v1/token') &&
               request.url.queryParameters['grant_type'] == 'refresh_token') {
             return http.Response(
@@ -462,16 +544,15 @@ void main() {
         repositorio: repositorio,
         clienteHttp: clienteFake,
         obterUrlSupabase: () => 'https://yzkhiaoqtxvvcyyuwmqg.supabase.co',
+        obterUrlMidiaPerfil: () => 'https://serving.arestaclimb.com',
         obterAnonKeySupabase: () => 'anon-key-1',
       );
 
-      // 1. Sem conta autenticada -> Fail-Fast
       await expectLater(
         servico.excluirConta,
         throwsA(isA<ExcecaoAutenticacao>()),
       );
 
-      // 2. Autenticado sem accessToken nem refreshToken -> Fail-Fast
       await repositorio.salvarPerfil(
         repositorio.obterPerfil().copyWith(userId: 'usr-del-1'),
       );
@@ -480,7 +561,6 @@ void main() {
         throwsA(isA<ExcecaoAutenticacao>()),
       );
 
-      // 3. Erro 500 definitivo no RPC é propagado (Fail-Fast sem apagar caderneta local)
       await repositorio.salvarPerfil(
         repositorio.obterPerfil().copyWith(
           userId: 'usr-del-1',
@@ -492,28 +572,31 @@ void main() {
         throwsA(isA<ExcecaoAutenticacao>()),
       );
 
-      // 4. Autenticado sem accessToken em cache mas com refreshToken -> renova e exclui
       await repositorio.salvarPerfil(
         repositorio.obterPerfil().copyWith(
           userId: 'usr-del-1',
           limparAccessToken: true,
           refreshToken: 'refresh-valido',
+          perfilRemotoConfirmado: true,
         ),
       );
       await servico.excluirConta();
       expect(servico.estaAutenticado, isFalse);
+      expect(chamadasDeleteR2, 1);
 
-      // 5. Autenticado com JWT expirado + refreshToken -> renova sessão em 401, executa RPC e apaga dados locais
       tentativasRpc = 0;
+      chamadasDeleteR2 = 0;
       await repositorio.salvarPerfil(
         repositorio.obterPerfil().copyWith(
           userId: 'usr-del-1',
           accessToken: 'jwt-expirado',
           refreshToken: 'refresh-valido',
+          perfilRemotoConfirmado: true,
         ),
       );
       await servico.excluirConta();
-      expect(tentativasRpc, 2);
+      expect(chamadasDeleteR2, 2);
+      expect(tentativasRpc, 1);
       expect(servico.estaAutenticado, isFalse);
       expect(repositorio.cadenasNotifier.value, isEmpty);
     });

@@ -43,7 +43,7 @@ O roteamento utiliza uma **Árvore de Navegação** (`NavNode` / `TreeNavigation
 |---|---|
 | **[`docs/recursos/README.md`](docs/recursos/README.md)** | **Inventário central de recursos, APIs externas, fontes científicas/cartográficas, serviços em nuvem, ativos e licenças** |
 | [`frontend/README.md`](frontend/README.md) | Funcionalidades, dependências, estrutura de pastas, execução e release |
-| [`supabase/README.md`](supabase/README.md) | Edge Function `sincronizar-clima-picos` (Open-Meteo + NASA SRTM 30m e rotação de snapshots) |
+| [`frontend/lib/aresta_api/README.md`](frontend/lib/aresta_api/README.md) | Contratos canônicos OpenAPI (`perfil`, `midia_perfil`, etc.), Protobuf e catálogos compartilhados |
 | [`frontend/lib/README.md`](frontend/lib/README.md) | Arquitetura de `lib/`: serviços, páginas, navegação, `view`, `widgets` e `utils` |
 | [`frontend/lib/idioma/README.md`](frontend/lib/idioma/README.md) | Motor multilíngue reativo offline e dicionários (`PT`, `EN`, `ES`, `DE`, `NL`) |
 | [`frontend/lib/view/README.md`](frontend/lib/view/README.md) | Camada de apresentação: `function_library` e `view_models` |
@@ -54,7 +54,6 @@ O roteamento utiliza uma **Árvore de Navegação** (`NavNode` / `TreeNavigation
 | [`frontend/test/README.md`](frontend/test/README.md) | Estrutura da suíte de testes e comandos de execução |
 | [`docs/arquitetura/mds/arquitetura_unificada_contas_cadenas_uids.md`](docs/arquitetura/mds/arquitetura_unificada_contas_cadenas_uids.md) | Especificação de NanoID 14c, Supabase, PowerSync, contas e licença ODbL |
 | [`docs/arquitetura/mds/arquitetura_unificada_explorar_globo_lods_e_clima.md`](docs/arquitetura/mds/arquitetura_unificada_explorar_globo_lods_e_clima.md) | Arquitetura do globo vetorial em 4 LODs, altimetria NASA 30m e motor `RainTracker` |
-| [`docs/arquitetura/sql/README.md`](docs/arquitetura/sql/README.md) | Scripts SQL e políticas RLS para `perfis`, `cadenas`, `fila_interacoes`, clima/altimetria e `avatars` |
 | [`docs/arquitetura/pdfs/oficial/`](docs/arquitetura/pdfs/oficial/) | Documentos de arquitetura em PDF |
 | [`docs/sistema_de_acesso.md`](docs/sistema_de_acesso.md) | Regras e fluxos de acesso a croquis |
 | [`docs/guia_configuracao_observabilidade_e_alertas.md`](docs/guia_configuracao_observabilidade_e_alertas.md) | Configuração de Sentry, GitHub Issues, `ntfy`, Discord, WAHA e Resend |

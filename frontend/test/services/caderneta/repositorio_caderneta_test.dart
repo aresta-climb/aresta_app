@@ -30,7 +30,7 @@ void main() {
       expect(repositorio.cadenasNotifier.value, isEmpty);
       final perfil = repositorio.obterPerfil();
       expect(perfil.autorIdPublico.length, 14);
-      expect(perfil.autorNomePublico, 'Escalador Aresta');
+      expect(perfil.autorNomePublico, '');
       expect(repositorio.perfilNotifier.value, equals(perfil));
     });
 
@@ -254,7 +254,7 @@ void main() {
 
         expect(
           repoCorrompido.obterPerfil().autorNomePublico,
-          'Escalador Aresta',
+          '',
         );
         expect(repoCorrompido.cadenasNotifier.value, isEmpty);
       },

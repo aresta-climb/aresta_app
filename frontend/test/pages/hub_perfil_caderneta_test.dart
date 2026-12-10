@@ -69,8 +69,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Cabeçalho
-      expect(find.text('Escalador Aresta'), findsOneWidget);
-      expect(find.text('Escalador'), findsOneWidget);
+      expect(find.text('Escalador'), findsNWidgets(2));
       expect(find.text('Editar perfil'), findsOneWidget);
 
       // 4 métricas específicas
@@ -235,7 +234,11 @@ void main() {
       });
 
       await repositorio.salvarPerfil(
-        repositorio.obterPerfil().copyWith(userId: 'usr-logado-99'),
+        repositorio.obterPerfil().copyWith(
+          userId: 'usr-logado-99',
+          autorNomePublico: 'Escalador Logado',
+          perfilRemotoConfirmado: true,
+        ),
       );
       final vm = HubPerfilCadernetaViewModel(repositorio: repositorio);
       expect(vm.estaAutenticado, isTrue);
@@ -455,6 +458,76 @@ void main() {
 
         expect(find.byType(HubPerfilCadernetaPage), findsNothing);
         expect(repositorio.obterPerfil().estaAutenticado, isFalse);
+      },
+    );
+
+    testWidgets(
+      'aciona onboarding obrigatório ao abrir com sessão pendente de perfil e encerra sessão se cancelado',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 1000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final authFake = ServicoAutenticacaoFake(
+          repositorio: repositorio,
+          simularPrimeiroLoginSemPerfil: true,
+        );
+        await authFake.verificarCodigoOtpEmail(
+          email: 'novo@aresta.com',
+          codigo: '123456',
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => HubPerfilCadernetaPage(
+                        viewModel: HubPerfilCadernetaViewModel(
+                          repositorio: repositorio,
+                          servicoAutenticacao: authFake,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Abrir Hub Pendente'),
+              ),
+            ),
+          ),
+        );
+
+        // 1. Cancelar/Sair encerra sessão e desempilha o Hub
+        await tester.tap(find.text('Abrir Hub Pendente'));
+        await tester.pumpAndSettle();
+        expect(find.text('Completar Perfil'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('btn_cancelar_editar_perfil')));
+        await tester.pumpAndSettle();
+        expect(authFake.estaAutenticado, isFalse);
+        expect(find.byType(HubPerfilCadernetaPage), findsNothing);
+
+        // 2. Confirmar cadastro salva perfil e permanece no Hub
+        await authFake.verificarCodigoOtpEmail(
+          email: 'novo@aresta.com',
+          codigo: '123456',
+        );
+        await tester.tap(find.text('Abrir Hub Pendente'));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('campo_editar_perfil_nome')),
+          'Tonico Hub',
+        );
+        await tester.tap(find.byKey(const Key('btn_salvar_editar_perfil')));
+        await tester.pumpAndSettle();
+        expect(find.text('Tonico Hub'), findsOneWidget);
+        expect(authFake.obterPerfil().precisaCompletarPerfil, isFalse);
       },
     );
   });

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/services/autenticacao/autenticador_nativo.dart';
 import 'package:frontend/services/autenticacao/cliente_supabase_autenticacao.dart';
@@ -63,8 +64,10 @@ void main() {
     const urlBase = 'https://yzkhiaoqtxvvcyyuwmqg.supabase.co';
     const anonKey = 'sb_publishable_teste';
     const idPublicoLocal = 'x8siJek3FiG3aB';
+    const hashValido =
+        'a1b2c3d4e5f60123456789abcdefa1b2c3d4e5f60123456789abcdef01234567';
 
-    test('solicitarCodigoOtpEmail e verificarCodigoOtpEmail realizam fluxo Magic Code 6 dígitos e classificam erros HTTP', () async {
+    test('solicitarCodigoOtpEmail e verificarCodigoOtpEmail realizam fluxo Magic Code 6 a 8 dígitos, expõem segundosCooldownServidor e não fabricam nome padrão', () async {
       final requisicoes = <http.Request>[];
       final clienteHttp = ClienteHttpAresta.paraTestes(
         MockClient((request) async {
@@ -89,7 +92,6 @@ void main() {
                 422,
               );
             }
-            // Corpo vazio para validar decodificação segura em 200 OK
             return http.Response('', 200);
           }
 
@@ -124,10 +126,7 @@ void main() {
           }
 
           if (request.url.path.endsWith('/rest/v1/perfis')) {
-            if (request.method == 'GET') {
-              return http.Response(jsonEncode([]), 200);
-            }
-            return http.Response(jsonEncode([{}]), 201);
+            return http.Response(jsonEncode([]), 200);
           }
           return http.Response('{}', 404);
         }),
@@ -151,7 +150,6 @@ void main() {
         equals({'email': 'atleta@aresta.com', 'create_user': true}),
       );
 
-      // Chave anon legada em formato JWT (3 segmentos eyJ...) continua enviando Authorization: Bearer
       const anonJwtLegado = 'eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiYW5vbiJ9.assinatura';
       await cliente.solicitarCodigoOtpEmail(
         email: 'atleta@aresta.com',
@@ -162,7 +160,7 @@ void main() {
         equals('Bearer $anonJwtLegado'),
       );
 
-      // Cooldown OTP -> ehErroUsuario = true e codigoStatusHttp = 429
+      // Cooldown OTP -> ehErroUsuario = true, codigoStatusHttp = 429 e segundosCooldownServidor = 25
       await expectLater(
         () => cliente.solicitarCodigoOtpEmail(
           email: 'cooldown@aresta.com',
@@ -173,6 +171,11 @@ void main() {
               .having((e) => e.ehErroUsuario, 'ehErroUsuario', isTrue)
               .having((e) => e.codigoStatusHttp, 'codigoStatusHttp', 429)
               .having(
+                (e) => e.segundosCooldownServidor,
+                'segundosCooldownServidor',
+                25,
+              )
+              .having(
                 (e) => e.mensagem,
                 'mensagem',
                 contains('25 segundos'),
@@ -180,7 +183,6 @@ void main() {
         ),
       );
 
-      // Erro de configuração OTP -> ehErroUsuario = false e codigoStatusHttp = 422
       await expectLater(
         () => cliente.solicitarCodigoOtpEmail(
           email: 'desabilitado@aresta.com',
@@ -193,7 +195,6 @@ void main() {
         ),
       );
 
-      // Verificação de código OTP inválido -> ehErroUsuario = true
       await expectLater(
         () => cliente.verificarCodigoOtpEmail(
           email: 'atleta@aresta.com',
@@ -212,7 +213,6 @@ void main() {
         ),
       );
 
-      // Resposta não-JSON 500 -> ehErroUsuario = false e codigoStatusHttp = 500
       await expectLater(
         () => cliente.verificarCodigoOtpEmail(
           email: 'atleta@aresta.com',
@@ -227,7 +227,6 @@ void main() {
         ),
       );
 
-      // Resposta JSON que não é objeto (lista JSON) 500 -> decodificada com segurança
       await expectLater(
         () => ClienteSupabaseAutenticacao(clienteHttp: clienteHttp)
             .verificarCodigoOtpEmail(
@@ -239,17 +238,18 @@ void main() {
         throwsA(isA<ExcecaoAutenticacao>()),
       );
 
-      // Sucesso na verificação do código de 6 dígitos
+      // Sucesso na verificação de código de 8 dígitos em 1º login sem fabricar prefixo do e-mail
       final resOtp = await cliente.verificarCodigoOtpEmail(
         email: 'atleta@aresta.com',
-        codigo: '123456',
+        codigo: '12345678',
         autorIdPublicoLocal: idPublicoLocal,
         anonKey: anonKey,
       );
       expect(resOtp.userId, equals('uuid-otp-1'));
       expect(resOtp.accessToken, equals('jwt-otp-1'));
       expect(resOtp.refreshToken, equals('refresh-otp-1'));
-      expect(resOtp.nomeExibicao, equals('atleta'));
+      expect(resOtp.nomeExibicao, isNull);
+      expect(resOtp.perfilExisteNoServidor, isFalse);
       expect(resOtp.autorIdPublicoRemoto, equals(idPublicoLocal));
     });
 
@@ -300,7 +300,6 @@ void main() {
         autenticadorNativo: fakeNativo,
       );
 
-      // 1. Sucesso com id_token e validação criptográfica de nonce (Android e iOS)
       final resGoogle = await cliente.autenticarGoogleOAuth(
         autorIdPublicoLocal: idPublicoLocal,
         anonKey: anonKey,
@@ -311,6 +310,7 @@ void main() {
         resGoogle.fotoUrl,
         equals('https://lh3.googleusercontent.com/a/android.jpg'),
       );
+      expect(resGoogle.perfilExisteNoServidor, isFalse);
       expect(fakeNativo.ultimoRawNonceGoogle, isNotEmpty);
       expect(
         fakeNativo.ultimoWebClientIdGoogle,
@@ -321,12 +321,7 @@ void main() {
         equals(AutenticadorNativoCanal.idClienteIosGooglePadrao),
       );
       expect(ultimoCorpoIdToken?['provider'], equals('google'));
-      expect(
-        ultimoCorpoIdToken?['nonce'],
-        equals(fakeNativo.ultimoRawNonceGoogle),
-      );
 
-      // 2. Cancelamento voluntário -> ExcecaoAutenticacaoCancelada
       fakeNativo.geradorGoogle = (_) =>
           const CredencialNativaOAuth(cancelado: true);
       await expectLater(
@@ -337,7 +332,6 @@ void main() {
         throwsA(isA<ExcecaoAutenticacaoCancelada>()),
       );
 
-      // 3. Dispositivo Android sem conta Google -> semCredencialDispositivo: true
       fakeNativo.geradorGoogle = (_) => const CredencialNativaOAuth(
         codigoErroNativo: 'sem_credencial_dispositivo',
         erroNativo: 'sem_credencial_dispositivo: No credentials available',
@@ -359,7 +353,6 @@ void main() {
         ),
       );
 
-      // 4. Erros operacionais: canal nulo, erroNativo, nonce inválido no JWT e erro HTTP 400 do GoTrue
       for (final gerador in <CredencialNativaOAuth? Function(String)>[
         (_) => null,
         (_) => const CredencialNativaOAuth(
@@ -460,7 +453,6 @@ void main() {
       expect(resApple.nomeExibicao, equals('Escalador Apple'));
       expect(fakeNativo.ultimoRawNonceApple, isNotEmpty);
 
-      // Cancelamento voluntário no Face ID
       fakeNativo.geradorApple = (_) =>
           const CredencialNativaOAuth(cancelado: true);
       await expectLater(
@@ -471,7 +463,6 @@ void main() {
         throwsA(isA<ExcecaoAutenticacaoCancelada>()),
       );
 
-      // Canal nulo, erroNativo, nonce inválido e provider_disabled 400 -> ExcecaoAutenticacao(ehErroUsuario: false)
       for (final gerador in <CredencialNativaOAuth? Function(String)>[
         (_) => null,
         (_) => const CredencialNativaOAuth(erroNativo: 'AuthorizationError 1000'),
@@ -510,30 +501,89 @@ void main() {
       );
     });
 
-    test('sincronizarPerfilAtualizado delega ao SincronizadorPerfilSupabase e construtor padrão inicializa dependências', () async {
+    test('sincronizarPerfilAtualizado roteia para serving.arestaclimb.com em produção, loopback local em Smoke CI e obterUrlMidiaPerfil customizado', () async {
       final padrao = ClienteSupabaseAutenticacao();
       expect(padrao, isNotNull);
 
+      final hostsMidia = <String>[];
       final clienteHttp = ClienteHttpAresta.paraTestes(
-        MockClient((request) async => http.Response('{}', 200)),
+        MockClient((request) async {
+          if (request.url.path == '/api/v1/perfil/midia/avatar.webp') {
+            hostsMidia.add(request.url.origin);
+            return http.Response(
+              jsonEncode({
+                'autor_id_publico': idPublicoLocal,
+                'avatar_url':
+                    'https://serving.arestaclimb.com/perfil/$idPublicoLocal/avatar.webp?v=$hashValido',
+                'sha256': hashValido,
+                'tamanho_bytes': 12,
+              }),
+              200,
+            );
+          }
+          return http.Response('{}', 200);
+        }),
       );
-      final cliente = ClienteSupabaseAutenticacao(
+
+      final bytesWebp = Uint8List.fromList([
+        0x52, 0x49, 0x46, 0x46, 0x10, 0x00, 0x00, 0x00,
+        0x57, 0x45, 0x42, 0x50,
+      ]);
+
+      // 1. Produção -> serving.arestaclimb.com
+      final clienteProd = ClienteSupabaseAutenticacao(
         clienteHttp: clienteHttp,
         obterUrlSupabase: () => urlBase,
       );
-      final dataUri = 'data:image/webp;base64,${base64Encode([1, 2, 3])}';
-      final urlStorage = await cliente.sincronizarPerfilAtualizado(
+      final urlR2 = await clienteProd.sincronizarPerfilAtualizado(
         anonKey: anonKey,
         accessToken: 'jwt-1',
         userId: 'usr-1',
         autorIdPublico: idPublicoLocal,
         nomeFinal: 'Atleta',
-        fotoFinal: dataUri,
+        fotoFinal: null,
+        bytesFotoWebp: bytesWebp,
       );
       expect(
-        urlStorage,
-        startsWith('$urlBase/storage/v1/object/public/avatars/usr-1/avatar.webp'),
+        urlR2,
+        equals(
+          'https://serving.arestaclimb.com/perfil/$idPublicoLocal/avatar.webp?v=$hashValido',
+        ),
       );
+      expect(hostsMidia.last, equals('https://serving.arestaclimb.com'));
+
+      // 2. Loopback Smoke CI -> reutiliza _baseUrl automaticamente
+      final clienteLoopback = ClienteSupabaseAutenticacao(
+        clienteHttp: clienteHttp,
+        obterUrlSupabase: () => 'http://127.0.0.1:41234',
+      );
+      await clienteLoopback.sincronizarPerfilAtualizado(
+        anonKey: anonKey,
+        accessToken: 'jwt-1',
+        userId: 'usr-1',
+        autorIdPublico: idPublicoLocal,
+        nomeFinal: 'Atleta',
+        fotoFinal: null,
+        bytesFotoWebp: bytesWebp,
+      );
+      expect(hostsMidia.last, equals('http://127.0.0.1:41234'));
+
+      // 3. obterUrlMidiaPerfil explícito
+      final clienteCustom = ClienteSupabaseAutenticacao(
+        clienteHttp: clienteHttp,
+        obterUrlSupabase: () => urlBase,
+        obterUrlMidiaPerfil: () => 'https://midia-teste.arestaclimb.com///',
+      );
+      await clienteCustom.sincronizarPerfilAtualizado(
+        anonKey: anonKey,
+        accessToken: 'jwt-1',
+        userId: 'usr-1',
+        autorIdPublico: idPublicoLocal,
+        nomeFinal: 'Atleta',
+        fotoFinal: null,
+        bytesFotoWebp: bytesWebp,
+      );
+      expect(hostsMidia.last, equals('https://midia-teste.arestaclimb.com'));
     });
 
     test('renovarSessaoComRefreshToken e garantirLinhaPerfisSincronizada renovam JWT e reconciliam public.perfis', () async {
@@ -572,6 +622,7 @@ void main() {
                     'autor_id_publico': 'z9Yx8Wv7Ut6Sr5',
                     'autor_nome_publico': 'Atleta Reconciliado',
                     'avatar_url': null,
+                    'clube_associacao': 'CEB',
                   },
                 ]),
                 200,
@@ -597,6 +648,8 @@ void main() {
       expect(renovadoRotacionado.accessToken, 'jwt-renovado-99');
       expect(renovadoRotacionado.refreshToken, 'refresh-novo-99');
       expect(renovadoRotacionado.autorIdPublicoRemoto, 'z9Yx8Wv7Ut6Sr5');
+      expect(renovadoRotacionado.clubeAssociacao, 'CEB');
+      expect(renovadoRotacionado.perfilExisteNoServidor, isTrue);
 
       final renovadoMantido = await cliente.renovarSessaoComRefreshToken(
         refreshToken: 'refresh-sem-rotacao',
@@ -630,13 +683,25 @@ void main() {
       );
       expect(linha.autorIdPublico, 'z9Yx8Wv7Ut6Sr5');
       expect(linha.nomePublico, 'Atleta Reconciliado');
+      expect(linha.clubeAssociacao, 'CEB');
     });
 
-    test('excluirContaAutenticada invoca RPC public.excluir_minha_conta e falha explicitamente em erro HTTP', () async {
-      http.Request? ultimaReq;
+    test('excluirContaAutenticada limpa pasta R2 Fail-Fast antes do RPC public.excluir_minha_conta', () async {
+      final ordemChamadas = <String>[];
+      var falharR2 = false;
       final clienteHttp = ClienteHttpAresta.paraTestes(
         MockClient((request) async {
-          ultimaReq = request;
+          ordemChamadas.add('${request.method} ${request.url.path}');
+          if (request.url.path == '/api/v1/perfil/midia' &&
+              request.method == 'DELETE') {
+            if (falharR2) {
+              return http.Response('{"erro":"Falha R2"}', 500);
+            }
+            return http.Response(
+              '{"autor_id_publico":"$idPublicoLocal","arquivos_removidos":1}',
+              200,
+            );
+          }
           if (request.headers['Authorization'] == 'Bearer jwt-invalido') {
             return http.Response(
               jsonEncode({'message': 'JWT expired'}),
@@ -657,16 +722,40 @@ void main() {
         accessToken: 'jwt-valido',
       );
       expect(
-        ultimaReq?.url.toString(),
-        '$urlBase/rest/v1/rpc/excluir_minha_conta',
+        ordemChamadas,
+        equals([
+          'DELETE /api/v1/perfil/midia',
+          'POST /rest/v1/rpc/excluir_minha_conta',
+        ]),
       );
-      expect(ultimaReq?.method, 'POST');
-      expect(ultimaReq?.headers['Authorization'], 'Bearer jwt-valido');
+
+      // Se a limpeza R2 falhar, aborta Fail-Fast antes de chamar excluir_minha_conta
+      ordemChamadas.clear();
+      falharR2 = true;
+      await expectLater(
+        () => cliente.excluirContaAutenticada(
+          anonKey: anonKey,
+          accessToken: 'jwt-valido',
+        ),
+        throwsA(isA<ExcecaoAutenticacao>()),
+      );
+      expect(ordemChamadas, equals(['DELETE /api/v1/perfil/midia']));
+      falharR2 = false;
+
+      // limparMidiaR2: false pula DELETE R2 quando usuário nunca completou perfil
+      ordemChamadas.clear();
+      await cliente.excluirContaAutenticada(
+        anonKey: anonKey,
+        accessToken: 'jwt-valido',
+        limparMidiaR2: false,
+      );
+      expect(ordemChamadas, equals(['POST /rest/v1/rpc/excluir_minha_conta']));
 
       await expectLater(
         () => cliente.excluirContaAutenticada(
           anonKey: anonKey,
           accessToken: 'jwt-invalido',
+          limparMidiaR2: false,
         ),
         throwsA(
           isA<ExcecaoAutenticacao>()

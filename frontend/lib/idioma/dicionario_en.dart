@@ -590,7 +590,7 @@ const Map<ChaveTexto, String> dicionarioIngles = {
   ChaveTexto.authEmailLabel: 'Email',
   ChaveTexto.authAguardeSegundos: 'Wait {s}s',
   ChaveTexto.authReceberCodigoEmail: 'Send email code',
-  ChaveTexto.authCodigo6DigitosLabel: '6-digit code',
+  ChaveTexto.authCodigo6DigitosLabel: 'Access code',
   ChaveTexto.authConfirmarCodigo: 'Verify code',
   ChaveTexto.authReenviarComSegundos: 'Resend code ({s}s)',
   ChaveTexto.authReenviarCodigo: 'Resend code',
@@ -599,7 +599,7 @@ const Map<ChaveTexto, String> dicionarioIngles = {
   ChaveTexto.authLimiteTemporario:
       'Temporary rate limit reached. Wait {s}s before requesting another code.',
   ChaveTexto.authCodigoEnviadoPara:
-      'We sent a 6-digit code to {email}. Check your inbox and spam folder.',
+      'We sent an access code to {email}. Check your inbox and spam folder.',
   ChaveTexto.authErroEnviarCodigo:
       'Could not send the login code. Please try again.',
   ChaveTexto.authErroValidarCodigo:
@@ -631,7 +631,6 @@ const Map<ChaveTexto, String> dicionarioIngles = {
   ChaveTexto.authSrvCooldownCadaVarios:
       'For security purposes, you can request a new code once every {s} seconds.',
   ChaveTexto.perfilEscaladorPadrao: 'Climber',
-  ChaveTexto.perfilEscaladorAresta: 'Aresta Climber',
   ChaveTexto.perfilEditarBtn: 'Edit profile',
   ChaveTexto.perfilMetricaCadenas: 'SENDS',
   ChaveTexto.perfilMetricaTentativas: 'ATTEMPTS',
@@ -860,7 +859,7 @@ const Map<ChaveTexto, String> dicionarioIngles = {
   ChaveTexto.modHighlineMinusculo: 'highline',
   ChaveTexto.comumFecharCaixaAlta: 'CLOSE',
   ChaveTexto.authValidacaoCodigo6Digitos:
-      'Enter the 6-digit numeric code sent by email.',
+      'Enter the 6 to 8-digit numeric code sent by email.',
   ChaveTexto.authServicoIndisponivel:
       'Authentication service is currently unavailable.',
   ChaveTexto.configTestarObsolescenciaBtn: 'TEST DEPRECATION NOTICE',
@@ -885,4 +884,14 @@ const Map<ChaveTexto, String> dicionarioIngles = {
       'Minimum {minimo} votes ({atual}/{minimo})',
   ChaveTexto.cadVotoGrauSomenteCadena:
       'Log a proper send (Onsight, Flash, or Redpoint) to vote on route difficulty.',
+  ChaveTexto.perfilCompletarTitulo: 'Complete Profile',
+  ChaveTexto.perfilAvisoNomePublico:
+      'Other users will see this display name on your contributions, comments, and votes.',
+  ChaveTexto.perfilUsarAvatarPadrao: 'Use default Aresta avatar',
+  ChaveTexto.perfilClubeAssociacaoLabel: 'Climbing club or association (optional)',
+  ChaveTexto.perfilClubeOutroLabel: 'Club or association name',
+  ChaveTexto.perfilClubePesquisarHint: 'Filter club or association...',
+  ChaveTexto.perfilNomeObrigatorioErro:
+      'Enter your public display name (up to 50 characters).',
+  ChaveTexto.perfilConcluirCadastroBtn: 'Save and continue',
 };

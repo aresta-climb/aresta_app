@@ -6,7 +6,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../aresta_api/openapi/generated/dart/perfil.dart';
+import '../../aresta_api/openapi/generated/dart/identidade_perfil.dart';
 import '../../constants/constantes_rede.dart';
 import '../../constants/legal_version.g.dart';
 import '../../data/modelos/cadena.dart';
@@ -239,6 +239,12 @@ class ExecutorJornadaSmoke {
     await pilotoUi.aguardarElementoPorKey('campo_login_codigo_otp');
     await pilotoUi.digitarPorKey('campo_login_codigo_otp', codigoOtpSmoke);
     await pilotoUi.tocarPorKey('btn_confirmar_codigo_otp');
+    await pilotoUi.aguardarElementoPorKey('campo_editar_perfil_nome');
+    await pilotoUi.digitarPorKey(
+      'campo_editar_perfil_nome',
+      'Escalador Smoke CI',
+    );
+    await pilotoUi.tocarPorKey('btn_salvar_editar_perfil');
     await pilotoUi.aguardarElementoPorKey('item_menu_sair');
     _exigirInvariante(
       servicoAutenticacao.estaAutenticado,
@@ -301,32 +307,21 @@ class ExecutorJornadaSmoke {
 
     await pilotoUi.tocarPorKey('btn_editar_perfil_hub');
     await pilotoUi.tocarPorKey('btn_alterar_foto_dialogo');
-    final prefixoAvatarPublico = rotaObterAvatarPublicoStorage.replaceFirst(
-      '{caminho}',
-      '',
-    );
-    final limiteFoto = DateTime.now().add(const Duration(seconds: 5));
-    while (DateTime.now().isBefore(limiteFoto) &&
-        !(servicoAutenticacao.obterPerfil().fotoUrl ?? '').contains(
-          prefixoAvatarPublico,
-        )) {
-      await pilotoUi.avancarQuadro();
-      await Future<void>.delayed(const Duration(milliseconds: 16));
-    }
-    _exigirInvariante(
-      (servicoAutenticacao.obterPerfil().fotoUrl ?? '').contains(
-        prefixoAvatarPublico,
-      ),
-      'Upload de foto de perfil via DialogoEditarPerfil não gerou URL pública no Storage.',
-    );
-    etapas.add('foto_perfil_upload_storage_ui');
-
     await pilotoUi.digitarPorKey(
       'campo_editar_perfil_nome',
       'Escalador Smoke Validado',
     );
     await pilotoUi.tocarPorKey('btn_salvar_editar_perfil');
     await pilotoUi.aguardarAusenciaPorKey('btn_salvar_editar_perfil');
+    _exigirInvariante(
+      extrairEnderecoMidiaPerfilDeUrl(
+            servicoAutenticacao.obterPerfil().fotoUrl ?? '',
+          ) !=
+          null,
+      'Upload de foto de perfil via DialogoEditarPerfil não gerou URL pública válida no Cloudflare R2.',
+    );
+    etapas.add('foto_perfil_upload_storage_ui');
+
     _exigirInvariante(
       servicoAutenticacao.obterPerfil().autorNomePublico ==
           'Escalador Smoke Validado',

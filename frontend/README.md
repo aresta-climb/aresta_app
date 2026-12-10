@@ -9,8 +9,8 @@ Aplicativo Flutter para Android e iOS. Guia de escalada com leitura offline, map
 - **Sincronização em Isolate**: Downloads e atualizações de croquis rodam em background via `Isolate`, validando hashes SHA-256 e baixando apenas arquivos alterados. No Android, downloads em segundo plano usam Foreground Service com notificação de progresso.
 - **Autenticação Sem Senha, Perfil e Caderneta**:
   - Registro local de ascensões (`Cadena`) por estilo (*À Vista*, *Flash*, *Trabalhado*, *Tentativa*), pirâmide de graus, estatísticas, acompanhamento dos alertas criados ou confirmados pelo usuário e identificador público NanoID de 14 caracteres (`autorIdPublico`).
-  - Login sem senha via **Google** (Android e iOS), **Apple** (iOS) ou **código OTP de 6 dígitos por e-mail** no **Supabase Auth**, preservando o `autorIdPublico` e as cadenas locais. Inclui atalho direto para abrir as configurações sem exigir login.
-  - Seleção nativa de foto de perfil (`app.escalada.croquis/seletor_midia`) com correção EXIF, recorte quadrado `256x256` em WebP e envio ao bucket `avatars` no Supabase Storage.
+  - Login sem senha via **Google** (Android e iOS), **Apple** (iOS) ou **código OTP de 6 a 8 dígitos por e-mail** no **Supabase Auth**, preservando o `autorIdPublico`, conduzindo onboarding unificado em `public.perfis` no 1º acesso (nome público, avatar e clube/associação opcional) e sincronizando as cadenas locais. Inclui atalho direto para abrir as configurações sem exigir login.
+  - Seleção nativa de foto de perfil (`app.escalada.croquis/seletor_midia`) com correção EXIF, recorte quadrado `512x512` em WebP (`q=80`, `<= 512 KB`) fora da thread de UI e envio autenticado ao Cloudflare R2 (`serving.arestaclimb.com/perfil/<autor_id_publico>/avatar.webp?v=<sha256>`), com opção de avatar padrão Aresta e limpeza *Fail-Fast* na exclusão de conta.
 - **Interações Comunitárias e Alertas nas Vias**:
   - Votação de consenso de grau (`-2` a `+2`), comentários públicos de beta e alertas de segurança (`Fauna` `🐝`, `Rocha ou Agarra Instável` `🪨`, `Proteção Precária` `🔩`, `Exposição E4+` `⚠️`) exibidos na página da via e sobre os marcadores do croqui interativo, com confirmação *"Ainda está lá?"* limitada a uma contribuição positiva por perfil.
 - **Home e Busca Global (`catalogo.db`)**: Carrossel de croquis salvos e busca aproximada (*fuzzy*, sem diferenciar acentos) sobre o banco SQLite local (`catalogo.db`), cobrindo picos, grupos, setores e escaladas.
@@ -32,7 +32,7 @@ Aplicativo Flutter para Android e iOS. Guia de escalada com leitura offline, map
 | **`sqflite`** (`^2.4.1`) | Catálogo relacional local (`catalogo.db`) e busca textual |
 | **`share_plus`** (`^13.3.1`) | Compartilhamento nativo de links (`aresta.cc`) e cartões PNG (`image/png`) para Stories |
 | **`app_links` / `url_launcher`** | Recebimento de deep links e abertura de links externos |
-| **`http`** | Downloads, sincronização e comunicação REST/Auth/Storage com o Supabase (isolado em `ClienteHttpAresta`) |
+| **`http`** | Downloads, sincronização e comunicação REST/Auth com o Supabase e Cloudflare R2 (isolado em `ClienteHttpAresta`) |
 | **`path_provider`** | Diretórios locais de documentos e cache |
 | **`shared_preferences`** | Preferências locais, cache de perfil, caderneta e filas offline |
 | **`fuzzy`** | Busca aproximada na pesquisa global e busca interna de pico |

@@ -33,13 +33,13 @@ class SeletorFotoPerfilFake implements SeletorFotoPerfil {
   /// Quando `true`, consome [cancelarProximaSelecao] após o primeiro cancelamento.
   final bool cancelarApenasUmaVez;
 
-  /// Exceção determinística opcional lançada ao acionar [selecionarFotoComoDataUri].
+  /// Exceção determinística opcional lançada ao acionar o seletor.
   Object? erroSimulado;
 
-  /// Total de vezes que [selecionarFotoComoDataUri] foi invocado.
+  /// Total de vezes que o seletor foi invocado.
   int totalChamadas = 0;
 
-  /// Total de seleções que devolveram uma Data URI não nula.
+  /// Total de seleções que devolveram uma foto não nula.
   int totalSelecoesConcluidas = 0;
 
   /// Cria uma instância configurável de [SeletorFotoPerfilFake].
@@ -49,6 +49,28 @@ class SeletorFotoPerfilFake implements SeletorFotoPerfil {
     this.cancelarApenasUmaVez = false,
     this.erroSimulado,
   }) : dataUriRetorno = dataUriRetorno ?? dataUriWebpPadrao;
+
+  @override
+  Future<Uint8List> converterBytesParaWebp(Uint8List bytesOriginais) async {
+    final erro = erroSimulado;
+    if (erro != null) {
+      Error.throwWithStackTrace(erro, StackTrace.current);
+    }
+    return webpMinimoValido;
+  }
+
+  @override
+  Future<Uint8List?> selecionarFotoWebpBytes() async {
+    final uri = await selecionarFotoComoDataUri();
+    if (uri == null) return null;
+    final indiceVirgula = uri.indexOf(',');
+    if (indiceVirgula != -1) {
+      try {
+        return base64Decode(uri.substring(indiceVirgula + 1));
+      } catch (_) {}
+    }
+    return webpMinimoValido;
+  }
 
   @override
   Future<String?> selecionarFotoComoDataUri() async {

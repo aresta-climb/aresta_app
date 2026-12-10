@@ -599,7 +599,7 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
   ChaveTexto.authEmailLabel: 'E-Mail',
   ChaveTexto.authAguardeSegundos: 'Warte {s}s',
   ChaveTexto.authReceberCodigoEmail: 'Code per E-Mail senden',
-  ChaveTexto.authCodigo6DigitosLabel: '6-stelliger Code',
+  ChaveTexto.authCodigo6DigitosLabel: 'Zugangscode',
   ChaveTexto.authConfirmarCodigo: 'Code bestätigen',
   ChaveTexto.authReenviarComSegundos: 'Erneut senden ({s}s)',
   ChaveTexto.authReenviarCodigo: 'Code erneut senden',
@@ -608,7 +608,7 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
   ChaveTexto.authLimiteTemporario:
       'Zeitlimit erreicht. Bitte warte {s}s für einen neuen Code.',
   ChaveTexto.authCodigoEnviadoPara:
-      'Wir haben einen 6-stelligen Code an {email} gesendet. Prüfe Posteingang und Spam.',
+      'Wir haben einen Zugangscode an {email} gesendet. Prüfe Posteingang und Spam.',
   ChaveTexto.authErroEnviarCodigo:
       'Zugangscode konnte nicht gesendet werden. Bitte erneut versuchen.',
   ChaveTexto.authErroValidarCodigo:
@@ -645,7 +645,6 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
   ChaveTexto.authSrvCooldownCadaVarios:
       'Aus Sicherheitsgründen ist nur alle {s} Sekunden ein neuer Code möglich.',
   ChaveTexto.perfilEscaladorPadrao: 'Kletterer',
-  ChaveTexto.perfilEscaladorAresta: 'Aresta-Kletterer',
   ChaveTexto.perfilEditarBtn: 'Profil bearbeiten',
   ChaveTexto.perfilMetricaCadenas: 'BEGEHUNGEN',
   ChaveTexto.perfilMetricaTentativas: 'VERSUCHE',
@@ -880,7 +879,7 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
   ChaveTexto.modHighlineMinusculo: 'Highline',
   ChaveTexto.comumFecharCaixaAlta: 'SCHLIESSEN',
   ChaveTexto.authValidacaoCodigo6Digitos:
-      'Gib den per E-Mail gesendeten 6-stelligen Zahlencode ein.',
+      'Gib den per E-Mail gesendeten 6- bis 8-stelligen Zahlencode ein.',
   ChaveTexto.authServicoIndisponivel:
       'Authentifizierungsdienst ist derzeit nicht verfügbar.',
   ChaveTexto.configTestarObsolescenciaBtn: 'VERALTUNGSHINWEIS TESTEN',
@@ -906,4 +905,14 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
       'Mindestens {minimo} Stimmen ({atual}/{minimo})',
   ChaveTexto.cadVotoGrauSomenteCadena:
       'Trage eine Begehung (Onsight, Flash oder Rotpunkt) ein, um den Schwierigkeitsgrad zu bewerten.',
+  ChaveTexto.perfilCompletarTitulo: 'Profil vervollständigen',
+  ChaveTexto.perfilAvisoNomePublico:
+      'Andere Nutzer können diesen Namen bei deinen Beiträgen, Kommentaren und Bewertungen sehen.',
+  ChaveTexto.perfilUsarAvatarPadrao: 'Standard-Aresta-Avatar verwenden',
+  ChaveTexto.perfilClubeAssociacaoLabel: 'Verein oder Verband (optional)',
+  ChaveTexto.perfilClubeOutroLabel: 'Name des Vereins oder Verbands',
+  ChaveTexto.perfilClubePesquisarHint: 'Verein oder Verband filtern...',
+  ChaveTexto.perfilNomeObrigatorioErro:
+      'Gib deinen öffentlichen Anzeigenamen ein (bis zu 50 Zeichen).',
+  ChaveTexto.perfilConcluirCadastroBtn: 'Speichern und weiter',
 };

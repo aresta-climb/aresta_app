@@ -90,7 +90,7 @@ void main() {
         confirmadoresUids: {'  confirmadorExtra1  ', ''},
       );
       expect(semDetalhe.detalhe, isNull);
-      expect(semDetalhe.autorNomePublico, 'Escalador Aresta');
+      expect(semDetalhe.autorNomePublico, '');
       expect(semDetalhe.autorIdPublico, 'c3Lk9P1x4Vw8Mn');
       expect(semDetalhe.foiCriadoPor('c3Lk9P1x4Vw8Mn'), isTrue);
       expect(semDetalhe.foiCriadoPor('outroAutor0001'), isFalse);

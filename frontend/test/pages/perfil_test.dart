@@ -42,7 +42,7 @@ void main() {
 
       expect(find.byType(PerfilPage), findsOneWidget);
       expect(find.byType(HubPerfilCadernetaPage), findsOneWidget);
-      expect(find.text('Escalador Aresta'), findsOneWidget);
+      expect(find.text('Escalador'), findsNWidgets(2));
       expect(find.text('Minha caderneta'), findsOneWidget);
     });
   });

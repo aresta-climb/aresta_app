@@ -262,5 +262,65 @@ void main() {
       await expectLater(futuroApple, completes);
       expect(notificacoes, equals(1));
     });
+
+    test('aceita códigos OTP de 6 a 8 dígitos, aplica cooldown mínimo anti-duplo-toque de 3s e sincroniza rate-limit do servidor', () {
+      expect(ServicoAutenticacaoLocal.validarFormatoCodigoOtp('123456'), equals('123456'));
+      expect(ServicoAutenticacaoLocal.validarFormatoCodigoOtp('1234567'), equals('1234567'));
+      expect(ServicoAutenticacaoLocal.validarFormatoCodigoOtp(' 1234 5678 '), equals('12345678'));
+      expect(
+        () => ServicoAutenticacaoLocal.validarFormatoCodigoOtp('12345'),
+        throwsA(isA<ExcecaoAutenticacao>()),
+      );
+      expect(
+        () => ServicoAutenticacaoLocal.validarFormatoCodigoOtp('123456789'),
+        throwsA(isA<ExcecaoAutenticacao>()),
+      );
+
+      fakeAsync((async) {
+        var agora = DateTime.utc(2026, 12, 9, 12, 0, 0);
+        servicoFake.codigoOtpEsperado = '12345678';
+        final vm = LoginViewModel(
+          servicoAutenticacao: servicoFake,
+          obterAgora: () => agora,
+        );
+        vm.definirEmail('otp8@aresta.com');
+
+        bool? enviado1;
+        vm.solicitarCodigoEmail().then((v) => enviado1 = v);
+        async.flushMicrotasks();
+        expect(enviado1, isTrue);
+
+        // Cooldown mínimo anti-duplo-toque de 3s ativo imediatamente após o envio
+        expect(vm.segundosRestantesReenvio, equals(3));
+        expect(vm.podeSolicitarCodigoOtp, isFalse);
+
+        agora = agora.add(const Duration(seconds: 3));
+        async.elapse(const Duration(seconds: 3));
+        expect(vm.segundosRestantesReenvio, equals(0));
+        expect(vm.podeSolicitarCodigoOtp, isTrue);
+
+        // Quando o servidor responde rate-limit com segundosCooldownServidor, sincroniza o contador
+        servicoFake.erroAoSolicitarOtp = const ExcecaoAutenticacao(
+          'Por motivos de segurança, você só pode solicitar um novo código após 42 segundos.',
+          codigoStatusHttp: 429,
+          ehErroUsuario: true,
+          segundosCooldownServidor: 42,
+        );
+        bool? bloqueadoSrv;
+        vm.reenviarCodigoEmail().then((v) => bloqueadoSrv = v);
+        async.flushMicrotasks();
+        expect(bloqueadoSrv, isFalse);
+        expect(vm.segundosRestantesReenvio, equals(42));
+
+        servicoFake.erroAoSolicitarOtp = null;
+        vm.definirCodigoOtp('12345678');
+        bool? confirmado8;
+        vm.confirmarCodigoEmail().then((v) => confirmado8 = v);
+        async.flushMicrotasks();
+        expect(confirmado8, isTrue);
+
+        vm.dispose();
+      });
+    });
   });
 }

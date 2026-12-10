@@ -600,7 +600,7 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
   ChaveTexto.authEmailLabel: 'Correo electrónico',
   ChaveTexto.authAguardeSegundos: 'Espera {s}s',
   ChaveTexto.authReceberCodigoEmail: 'Recibir código por correo',
-  ChaveTexto.authCodigo6DigitosLabel: 'Código de 6 dígitos',
+  ChaveTexto.authCodigo6DigitosLabel: 'Código de acceso',
   ChaveTexto.authConfirmarCodigo: 'Confirmar código',
   ChaveTexto.authReenviarComSegundos: 'Reenviar código ({s}s)',
   ChaveTexto.authReenviarCodigo: 'Reenviar código',
@@ -609,7 +609,7 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
   ChaveTexto.authLimiteTemporario:
       'Límite temporal alcanzado. Espera {s}s para solicitar otro código.',
   ChaveTexto.authCodigoEnviadoPara:
-      'Enviamos un código de 6 dígitos a {email}. Revisa tu bandeja de entrada y spam.',
+      'Enviamos un código de acceso a {email}. Revisa tu bandeja de entrada y spam.',
   ChaveTexto.authErroEnviarCodigo:
       'No se pudo enviar el código de acceso. Inténtalo de nuevo.',
   ChaveTexto.authErroValidarCodigo:
@@ -645,7 +645,6 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
   ChaveTexto.authSrvCooldownCadaVarios:
       'Por seguridad, solo puedes solicitar un nuevo código cada {s} segundos.',
   ChaveTexto.perfilEscaladorPadrao: 'Escalador',
-  ChaveTexto.perfilEscaladorAresta: 'Escalador Aresta',
   ChaveTexto.perfilEditarBtn: 'Editar perfil',
   ChaveTexto.perfilMetricaCadenas: 'ENCADENES',
   ChaveTexto.perfilMetricaTentativas: 'PEGUES',
@@ -879,7 +878,7 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
   ChaveTexto.modHighlineMinusculo: 'highline',
   ChaveTexto.comumFecharCaixaAlta: 'CERRAR',
   ChaveTexto.authValidacaoCodigo6Digitos:
-      'Ingresa el código numérico de 6 dígitos enviado por correo.',
+      'Ingresa el código numérico de 6 a 8 dígitos enviado por correo.',
   ChaveTexto.authServicoIndisponivel:
       'Servicio de autenticación no disponible en este momento.',
   ChaveTexto.configTestarObsolescenciaBtn: 'PROBAR AVISO DE OBSOLESCENCIA',
@@ -904,4 +903,14 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
       'Mínimo de {minimo} votos ({atual}/{minimo})',
   ChaveTexto.cadVotoGrauSomenteCadena:
       'Registra un encadene (A Vista, Flash o Ensayado) para votar la dificultad de la vía.',
+  ChaveTexto.perfilCompletarTitulo: 'Completar Perfil',
+  ChaveTexto.perfilAvisoNomePublico:
+      'Otros usuarios podrán ver este nombre en tus contribuciones, comentarios y votos.',
+  ChaveTexto.perfilUsarAvatarPadrao: 'Usar avatar predeterminado de Aresta',
+  ChaveTexto.perfilClubeAssociacaoLabel: 'Club o asociación (opcional)',
+  ChaveTexto.perfilClubeOutroLabel: 'Nombre del club o asociación',
+  ChaveTexto.perfilClubePesquisarHint: 'Filtrar club o asociación...',
+  ChaveTexto.perfilNomeObrigatorioErro:
+      'Ingresa tu nombre público para mostrar (hasta 50 caracteres).',
+  ChaveTexto.perfilConcluirCadastroBtn: 'Guardar y continuar',
 };

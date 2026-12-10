@@ -3,6 +3,8 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
+import '../../aresta_api/openapi/generated/dart/midia_perfil.dart';
 import '../../aresta_api/openapi/generated/dart/perfil.dart';
 import '../../idioma/tradutor_app.dart';
 import '../firebase/remote_config.dart';
@@ -12,15 +14,12 @@ import 'servico_autenticacao.dart';
 import 'sincronizador_perfil_supabase.dart';
 import 'tradutor_erros_autenticacao.dart';
 
-/// Cliente modular dedicado à comunicação HTTP sem senha (OTP de 6 dígitos e OIDC in-app `id_token` com `nonce`) com o Supabase GoTrue.
-///
-/// Isola os protocolos de autenticação do GoTrue (`/auth/v1`), delegando a sincronização
-/// de perfil e avatar ao [SincronizadorPerfilSupabase] e a tradução/classificação de erros ao
-/// módulo `tradutor_erros_autenticacao.dart`.
+/// Cliente modular dedicado à comunicação HTTP sem senha (OTP de 6 a 8 dígitos e OIDC in-app `id_token` com `nonce`) com o Supabase GoTrue.
 class ClienteSupabaseAutenticacao {
   final ClienteHttpAresta _clienteHttp;
   final SincronizadorPerfilSupabase _sincronizadorPerfil;
   final String Function() _obterUrlSupabase;
+  final String Function()? _obterUrlMidiaPerfil;
   final AutenticadorNativo _autenticadorNativo;
   final String _idClienteWebGoogle;
   final String _idClienteIosGoogle;
@@ -30,6 +29,7 @@ class ClienteSupabaseAutenticacao {
     ClienteHttpAresta? clienteHttp,
     SincronizadorPerfilSupabase? sincronizadorPerfil,
     String Function()? obterUrlSupabase,
+    String Function()? obterUrlMidiaPerfil,
     AutenticadorNativo? autenticadorNativo,
     String idClienteWebGoogle =
         AutenticadorNativoCanal.idClienteWebGooglePadrao,
@@ -43,6 +43,7 @@ class ClienteSupabaseAutenticacao {
            ),
        _obterUrlSupabase =
            obterUrlSupabase ?? (() => RemoteConfigService.instance.supabaseUrl),
+       _obterUrlMidiaPerfil = obterUrlMidiaPerfil,
        _autenticadorNativo =
            autenticadorNativo ?? AutenticadorNativoCanal.instancia,
        _idClienteWebGoogle = idClienteWebGoogle,
@@ -51,10 +52,19 @@ class ClienteSupabaseAutenticacao {
   String get _baseUrl =>
       _obterUrlSupabase().trim().replaceAll(RegExp(r'/+$'), '');
 
-  /// Monta os cabeçalhos de chamadas públicas do GoTrue (`/auth/v1/otp`, `/verify`, `/token`).
-  ///
-  /// Chaves opacas `sb_publishable_...` não são JWTs e devem ser enviadas apenas em `apikey`;
-  /// o cabeçalho `Authorization: Bearer` só é incluído quando a chave pública é um JWT legado (`eyJ...`).
+  String get _urlMidiaPerfil {
+    if (_obterUrlMidiaPerfil != null) {
+      return _obterUrlMidiaPerfil().trim().replaceAll(RegExp(r'/+$'), '');
+    }
+    final supa = _baseUrl;
+    if (supa.startsWith('http://127.0.0.1') ||
+        supa.startsWith('http://10.0.2.2') ||
+        supa.startsWith('http://localhost')) {
+      return supa;
+    }
+    return urlServidorPadraoMidiaPerfil;
+  }
+
   static Map<String, String> _cabecalhosPublicosAuth(String anonKey) {
     final chave = anonKey.trim();
     return {
@@ -83,8 +93,7 @@ class ClienteSupabaseAutenticacao {
     }
   }
 
-  /// Solicita ao Supabase Auth (`/auth/v1/otp`) o envio de um código OTP numérico de 6 dígitos
-  /// via Resend SMTP para [email] (criando a conta automaticamente quando inexistente).
+  /// Solicita ao Supabase Auth (`/auth/v1/otp`) o envio de um código OTP numérico de 6 a 8 dígitos.
   Future<void> solicitarCodigoOtpEmail({
     required String email,
     required String anonKey,
@@ -109,14 +118,15 @@ class ClienteSupabaseAutenticacao {
         ),
         codigoStatusHttp: resposta.statusCode,
         ehErroUsuario: ehErroEntradaUsuarioServidor(mapa),
+        segundosCooldownServidor: extrairSegundosCooldownServidor(mapa),
         causaTecnica:
             'HTTP ${resposta.statusCode} $rotaSolicitarOtpAuth: ${resposta.body}',
       );
     }
   }
 
-  /// Valida o código numérico de 6 dígitos [codigo] informado para [email] em `/auth/v1/verify`
-  /// (`type: "email"`) e sincroniza os metadados do escalador com `public.perfis`.
+  /// Valida o código numérico de 6 a 8 dígitos [codigo] informado para [email] em `/auth/v1/verify`
+  /// (`type: "email"`) e consulta `public.perfis` sem fabricar nome padrão sintético.
   Future<ResultadoProvedorAutenticacao> verificarCodigoOtpEmail({
     required String email,
     required String codigo,
@@ -160,13 +170,10 @@ class ClienteSupabaseAutenticacao {
       refreshToken: refreshToken,
       usuario: usuario,
       autorIdPublicoLocal: autorIdPublicoLocal,
-      nomeFallback: emailLimpo.split('@').first,
     );
   }
 
-  /// Autentica com o Google 100% dentro do aplicativo via `id_token` OIDC com `nonce` SHA-256:
-  /// - No Android: `CredentialManager` (`GetGoogleIdOption.setNonce(sha256(rawNonce))`).
-  /// - No iOS: `ASWebAuthenticationSession` direto em `accounts.google.com` + `oauth2.googleapis.com/token`.
+  /// Autentica com o Google 100% dentro do aplicativo via `id_token` OIDC com `nonce` SHA-256.
   Future<ResultadoProvedorAutenticacao> autenticarGoogleOAuth({
     required String autorIdPublicoLocal,
     required String anonKey,
@@ -222,14 +229,12 @@ class ClienteSupabaseAutenticacao {
       nonce: nonceEsperado,
       nomeSugeridoNativo: credencial.nomeExibicao,
       fotoSugeridaNativa: credencial.fotoUrl,
-      nomeFallback: 'Escalador Google',
       autorIdPublicoLocal: autorIdPublicoLocal,
       anonKey: anonKey,
     );
   }
 
-  /// Autentica com a Apple exclusivamente pelo modal nativo do iOS (`ASAuthorizationAppleIDProvider`
-  /// via `grant_type=id_token` com `nonce` SHA-256), sem fallback de navegador externo.
+  /// Autentica com a Apple exclusivamente pelo modal nativo do iOS (`ASAuthorizationAppleIDProvider`).
   Future<ResultadoProvedorAutenticacao> autenticarAppleOAuth({
     required String autorIdPublicoLocal,
     required String anonKey,
@@ -274,21 +279,19 @@ class ClienteSupabaseAutenticacao {
       nonce: nonceEsperado,
       nomeSugeridoNativo: credencial.nomeExibicao,
       fotoSugeridaNativa: credencial.fotoUrl,
-      nomeFallback: 'Escalador Apple',
       autorIdPublicoLocal: autorIdPublicoLocal,
       anonKey: anonKey,
     );
   }
 
-  /// Autentica diretamente no GoTrue (`/auth/v1/token?grant_type=id_token`) utilizando
-  /// um `id_token` emitido pelo modal nativo do sistema operacional.
+  /// Autentica diretamente no GoTrue (`/auth/v1/token?grant_type=id_token`).
   Future<ResultadoProvedorAutenticacao> autenticarComIdToken({
     required String provedor,
     required String idToken,
     String? nonce,
     String? nomeSugeridoNativo,
     String? fotoSugeridaNativa,
-    required String nomeFallback,
+    String nomeFallback = '',
     required String autorIdPublicoLocal,
     required String anonKey,
   }) async {
@@ -346,12 +349,11 @@ class ClienteSupabaseAutenticacao {
     );
   }
 
-  /// Renova a sessão JWT expirada no GoTrue (`/auth/v1/token?grant_type=refresh_token`)
-  /// e reconcilia os metadados do escalador em `public.perfis`.
+  /// Renova a sessão JWT expirada no GoTrue (`/auth/v1/token?grant_type=refresh_token`).
   Future<ResultadoProvedorAutenticacao> renovarSessaoComRefreshToken({
     required String refreshToken,
     required String autorIdPublicoLocal,
-    required String nomeFallback,
+    String nomeFallback = '',
     required String anonKey,
   }) async {
     final baseUrl = _baseUrl;
@@ -392,29 +394,29 @@ class ClienteSupabaseAutenticacao {
     );
   }
 
-  /// Garante que a linha do escalador exista em `public.perfis` e devolve a identidade reconciliada.
-  Future<({String autorIdPublico, String nomePublico, String? fotoUrl})>
-  garantirLinhaPerfisSincronizada({
+  /// Consulta e reconcilia a linha do escalador em `public.perfis`.
+  Future<DadosLinhaPerfilRemoto> garantirLinhaPerfisSincronizada({
     required String anonKey,
     required String accessToken,
     required String userId,
     required String autorIdPublico,
     required String nomePublico,
     required String? fotoUrl,
+    String? clubeAssociacao,
   }) {
-    return _sincronizadorPerfil.sincronizarLinhaPerfis(
+    return _sincronizadorPerfil.consultarLinhaPerfis(
       baseUrl: _baseUrl,
       anonKey: anonKey,
       accessToken: accessToken,
       userId: userId,
-      autorIdPublico: autorIdPublico,
-      nomePublico: nomePublico,
-      fotoUrl: fotoUrl,
+      autorIdPublicoSugerido: autorIdPublico,
+      nomeSugerido: nomePublico,
+      fotoUrlSugerida: fotoUrl,
+      clubeSugerido: clubeAssociacao,
     );
   }
 
-  /// Sincroniza alterações de nome e foto de perfil com o Supabase Storage (`avatars`),
-  /// GoTrue (`PUT /auth/v1/user`) e PostgREST (`public.perfis`).
+  /// Sincroniza alterações de nome, foto e clube com `public.perfis`, Cloudflare R2 e GoTrue.
   Future<String?> sincronizarPerfilAtualizado({
     required String anonKey,
     required String accessToken,
@@ -422,24 +424,39 @@ class ClienteSupabaseAutenticacao {
     required String autorIdPublico,
     required String nomeFinal,
     required String? fotoFinal,
+    Uint8List? bytesFotoWebp,
+    bool removerFoto = false,
+    String? clubeFinal,
   }) {
     return _sincronizadorPerfil.sincronizarPerfilAtualizado(
       baseUrl: _baseUrl,
+      urlMidiaPerfil: _urlMidiaPerfil,
       anonKey: anonKey,
       accessToken: accessToken,
       userId: userId,
       autorIdPublico: autorIdPublico,
       nomeFinal: nomeFinal,
       fotoFinal: fotoFinal,
+      bytesFotoWebp: bytesFotoWebp,
+      removerFoto: removerFoto,
+      clubeFinal: clubeFinal,
     );
   }
 
-  /// Executa a exclusão irreversível da conta autenticada via RPC `public.excluir_minha_conta`
-  /// (`SECURITY DEFINER`), removendo avatares no Storage e cascateando `perfis` e `cadenas`.
+  /// Limpa a pasta do usuário no Cloudflare R2 (*Fail-Fast*) quando há perfil remoto confirmado
+  /// e em seguida executa a exclusão irreversível da conta via RPC `public.excluir_minha_conta`.
   Future<void> excluirContaAutenticada({
     required String anonKey,
     required String accessToken,
+    bool limparMidiaR2 = true,
   }) async {
+    if (limparMidiaR2) {
+      await _sincronizadorPerfil.removerMidiaPerfilR2(
+        urlMidiaPerfil: _urlMidiaPerfil,
+        accessToken: accessToken,
+      );
+    }
+
     final baseUrl = _baseUrl;
     final resposta = await _clienteHttp.post(
       Uri.parse('$baseUrl$rotaExcluirMinhaConta'),

@@ -6,6 +6,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
+import 'package:frontend/aresta_api/openapi/generated/dart/identidade_perfil.dart';
+import 'package:frontend/aresta_api/openapi/generated/dart/midia_perfil.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 
@@ -57,9 +59,11 @@ class ServidorSmokeCi {
   final Completer<Map<String, dynamic>> _completerRelatorio =
       Completer<Map<String, dynamic>>();
 
+  bool _possuiPerfilRemoto = false;
   String _nomePerfilAtual = 'Escalador Smoke CI';
   String _autorIdPublicoAtual = 'autSmokeCi0001';
   String? _avatarUrlAtual;
+  String? _clubeAssociacaoAtual;
   final Map<String, Uint8List> _avataresPorCaminho = <String, Uint8List>{};
   final Map<String, Map<String, dynamic>> _cadenasPorId =
       <String, Map<String, dynamic>>{};
@@ -247,12 +251,16 @@ class ServidorSmokeCi {
       'user': <String, dynamic>{
         'id': 'usr_smoke_ci',
         'email': email,
-        'user_metadata': <String, dynamic>{
-          'autor_id_publico': _autorIdPublicoAtual,
-          'autor_nome_publico': _nomePerfilAtual,
-          'full_name': _nomePerfilAtual,
-          if (_avatarUrlAtual != null) 'avatar_url': _avatarUrlAtual,
-        },
+        'user_metadata': _possuiPerfilRemoto
+            ? <String, dynamic>{
+                'autor_id_publico': _autorIdPublicoAtual,
+                'autor_nome_publico': _nomePerfilAtual,
+                'full_name': _nomePerfilAtual,
+                if (_avatarUrlAtual != null) 'avatar_url': _avatarUrlAtual,
+                if (_clubeAssociacaoAtual != null)
+                  'clube_associacao': _clubeAssociacaoAtual,
+              }
+            : const <String, dynamic>{},
       },
     };
   }
@@ -313,28 +321,50 @@ class ServidorSmokeCi {
         return;
       }
 
-      if (req.method == 'POST' &&
-          caminho.startsWith('/storage/v1/object/avatars/')) {
-        final chaveRelativa = caminho.substring(
-          '/storage/v1/object/avatars/'.length,
-        );
+      if (req.method == 'PUT' && caminho == rotaEnviarAvatarMidiaPerfil) {
         final bytes = await req.fold<List<int>>(
           <int>[],
           (acc, c) => acc..addAll(c),
         );
-        _avataresPorCaminho[chaveRelativa] = Uint8List.fromList(bytes);
+        final dados = Uint8List.fromList(bytes);
+        final hashHex = sha256.convert(dados).toString();
+        final chaveR2 = construirChaveR2MidiaPerfil(_autorIdPublicoAtual);
+        _avataresPorCaminho[chaveR2] = dados;
+        final hostReq =
+            req.headers.value(HttpHeaders.hostHeader) ?? '127.0.0.1:$porta';
+        final urlPublica = construirUrlPublicaMidiaPerfil(
+          _autorIdPublicoAtual,
+          hashHex,
+          baseUrl: 'http://$hostReq',
+        );
         await _responderJson(req.response, 200, <String, dynamic>{
-          'Key': 'avatars/$chaveRelativa',
+          'autor_id_publico': _autorIdPublicoAtual,
+          'avatar_url': urlPublica,
+          'sha256': hashHex,
+          'tamanho_bytes': dados.length,
         });
         return;
       }
 
-      if (req.method == 'GET' &&
-          caminho.startsWith('/storage/v1/object/public/avatars/')) {
+      if (req.method == 'DELETE' && caminho == rotaRemoverMidiaPerfil) {
         await req.drain<void>();
-        final chaveRelativa = caminho.substring(
-          '/storage/v1/object/public/avatars/'.length,
-        );
+        final prefixo = construirPrefixoR2MidiaPerfil(_autorIdPublicoAtual);
+        final chaves = _avataresPorCaminho.keys
+            .where((k) => k.startsWith(prefixo))
+            .toList();
+        for (final k in chaves) {
+          _avataresPorCaminho.remove(k);
+        }
+        await _responderJson(req.response, 200, <String, dynamic>{
+          'autor_id_publico': _autorIdPublicoAtual,
+          'arquivos_removidos': chaves.length,
+        });
+        return;
+      }
+
+      if (req.method == 'GET' && caminho.startsWith('/perfil/')) {
+        await req.drain<void>();
+        final chaveRelativa = caminho.substring(1);
         final bytes = _avataresPorCaminho[chaveRelativa] ?? bytesPngMapaSmoke;
         req.response.statusCode = 200;
         req.response.headers.contentType = ContentType('image', 'webp');
@@ -538,12 +568,17 @@ class ServidorSmokeCi {
       if (caminho == '/rest/v1/perfis') {
         if (req.method == 'GET') {
           await req.drain<void>();
+          if (!_possuiPerfilRemoto) {
+            await _responderJson(req.response, 200, const <dynamic>[]);
+            return;
+          }
           await _responderJson(req.response, 200, <Map<String, dynamic>>[
             <String, dynamic>{
               'user_id': 'usr_smoke_ci',
               'autor_id_publico': _autorIdPublicoAtual,
               'autor_nome_publico': _nomePerfilAtual,
               'avatar_url': _avatarUrlAtual,
+              'clube_associacao': _clubeAssociacaoAtual,
             },
           ]);
           return;
@@ -551,15 +586,22 @@ class ServidorSmokeCi {
         final corpo = await _lerJsonCorpo(req);
         final novoNome = (corpo['autor_nome_publico'] as String?)?.trim();
         final novoAutorId = (corpo['autor_id_publico'] as String?)?.trim();
-        final novoAvatar = (corpo['avatar_url'] as String?)?.trim();
         if (novoNome != null && novoNome.isNotEmpty) {
           _nomePerfilAtual = novoNome;
+          _possuiPerfilRemoto = true;
         }
         if (novoAutorId != null && novoAutorId.isNotEmpty) {
           _autorIdPublicoAtual = novoAutorId;
         }
-        if (novoAvatar != null && novoAvatar.isNotEmpty) {
-          _avatarUrlAtual = novoAvatar;
+        if (corpo.containsKey('avatar_url')) {
+          final novoAvatar = (corpo['avatar_url'] as String?)?.trim();
+          _avatarUrlAtual =
+              (novoAvatar != null && novoAvatar.isNotEmpty) ? novoAvatar : null;
+        }
+        if (corpo.containsKey('clube_associacao')) {
+          final novoClube = (corpo['clube_associacao'] as String?)?.trim();
+          _clubeAssociacaoAtual =
+              (novoClube != null && novoClube.isNotEmpty) ? novoClube : null;
         }
         await _responderJson(req.response, 200, <dynamic>[]);
         return;
@@ -695,6 +737,8 @@ class ServidorSmokeCi {
         _cadenasPorId.clear();
         _avataresPorCaminho.clear();
         _avatarUrlAtual = null;
+        _clubeAssociacaoAtual = null;
+        _possuiPerfilRemoto = false;
         _filaInteracoes.removeWhere(
           (i) => i['autor_id_publico'] == _autorIdPublicoAtual,
         );
