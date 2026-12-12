@@ -232,6 +232,8 @@ class ExecutorJornadaSmoke {
     AppLogger.instance.logInfo(
       '[SmokeCI] 3. Validando atalho de configurações/idioma e Magic Code OTP na UI real...',
     );
+    await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');
+    await pilotoUi.bombarDurante(const Duration(milliseconds: 250));
     await pilotoUi.tocarPorKey('btn_nav_perfil');
     await pilotoUi.tocarPorKey('btn_abrir_configuracoes_login');
     await pilotoUi.aguardarElementoPorKey('cartao_preferencia_idioma');
