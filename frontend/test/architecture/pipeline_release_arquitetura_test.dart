@@ -70,6 +70,15 @@ void main() {
         );
 
         expect(iosYaml, contains('ios-staging-archive.tar.gz'));
+        expect(
+          iosYaml,
+          contains('runs-on: xcode-27'),
+          reason:
+              'Apple ITMS-90725 exige compilação com iOS 27 SDK ou superior (disponível no runner GA xcode-27 do GitHub Actions).',
+        );
+        expect(iosYaml.contains('runs-on: macos-latest'), isFalse);
+        expect(iosYaml, contains("xcode-version: '^27.0.0'"));
+        expect(iosYaml, contains('DTSDKName'));
         expect(iosYaml.contains('HABILITAR_PERFIL'), isFalse);
         expect(iosYaml, contains('smoke_test_pacote.dart'));
         expect(iosYaml, contains('--simulator'));
