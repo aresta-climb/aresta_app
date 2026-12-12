@@ -84,6 +84,7 @@ Future<bool> conectarEditor(
             client: httpClient,
           );
       await servicoSync.syncIndex(auto: false, forceBypassCache: true);
+      await servicoSync.tarefaMidiasEmSegundoPlano;
       await datasetRepo.init();
 
       // Auto-download imediato se houver exatamente 1 croqui no índice

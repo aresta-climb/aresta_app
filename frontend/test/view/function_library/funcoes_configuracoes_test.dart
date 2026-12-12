@@ -232,6 +232,7 @@ void main() {
 
         late bool sucesso;
         late bool arquivoCatalogoExiste;
+        late bool arquivoIndiceExiste;
         late List<int> bytesGravados;
         await tester.runAsync(() async {
           sucesso = await conectarEditor(
@@ -244,7 +245,11 @@ void main() {
           final arquivoCatalogoExp = File(
             '${dirTemp.path}/editor/experimental/catalogo.db',
           );
+          final arquivoIndiceExp = File(
+            '${dirTemp.path}/editor/experimental/indice.binarypb',
+          );
           arquivoCatalogoExiste = arquivoCatalogoExp.existsSync();
+          arquivoIndiceExiste = arquivoIndiceExp.existsSync();
           bytesGravados = arquivoCatalogoExiste
               ? arquivoCatalogoExp.readAsBytesSync()
               : <int>[];
@@ -256,6 +261,7 @@ void main() {
         await tester.pump(const Duration(seconds: 5));
 
         expect(sucesso, isTrue);
+        expect(arquivoIndiceExiste, isTrue);
         expect(SyncService.instance, same(syncSingleton));
         expect(requisicoesCatalogo, greaterThanOrEqualTo(1));
         expect(substituicoesBanco, greaterThanOrEqualTo(1));

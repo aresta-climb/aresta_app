@@ -652,7 +652,7 @@ void main() {
       expect(okUnico, isTrue);
       expect(treeController.currentNode, isA<PicoNode>());
 
-      // Múltiplos croquis no índice
+      // Múltiplos croquis no índice (garante persistência completa em disco antes de concluir processarLink)
       final indiceMulti = Indice()
         ..croquis.addAll([
           ResumoCroqui()..id = 'c1',
@@ -676,6 +676,14 @@ void main() {
       );
       expect(okMulti, isTrue);
       expect(treeController.currentNode, isA<BrowseNode>());
+      final arquivoIndiceExperimental = File(
+        '${dirTemp.path}/editor/experimental/indice.binarypb',
+      );
+      expect(arquivoIndiceExperimental.existsSync(), isTrue);
+      final indicePersistido = Indice.fromBuffer(
+        arquivoIndiceExperimental.readAsBytesSync(),
+      );
+      expect(indicePersistido.croquis.map((c) => c.id), equals(['c1', 'c2']));
 
       // Erro 404 no indice.binarypb e exceção de rede
       final cliente404 = ClienteHttpAresta.paraTestes(
