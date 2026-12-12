@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
@@ -692,16 +693,20 @@ void main() {
       );
 
       bool callbackChamado = false;
+      final completerCallback = Completer<void>();
       servico.iniciarPollingEtag(
         'pico_timer',
         'https://servidor.com/croqui.binarypb',
         intervalo: const Duration(milliseconds: 20),
         aoAtualizar: (id, croqui) {
           callbackChamado = true;
+          if (!completerCallback.isCompleted) {
+            completerCallback.complete();
+          }
         },
       );
 
-      await Future<void>.delayed(const Duration(milliseconds: 60));
+      await completerCallback.future.timeout(const Duration(seconds: 5));
       expect(callbackChamado, isTrue);
       servico.cancelarPolling('pico_timer');
       await Future<void>.delayed(const Duration(milliseconds: 50));
