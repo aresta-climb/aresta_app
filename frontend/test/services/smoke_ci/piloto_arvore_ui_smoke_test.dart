@@ -175,5 +175,81 @@ void main() {
         });
       },
     );
+
+    testWidgets(
+      'tocarPorKey dispara toque curto (onTap) sem acionar onLongPress mesmo sob frame VSync lento (>500ms em SwiftShader)',
+      (WidgetTester tester) async {
+        var tocouCurto = false;
+        var tocouLongo = false;
+        final piloto = PilotoArvoreUiSmoke(
+          usarVsyncNativo: true,
+          timeoutVsyncNativo: const Duration(milliseconds: 540),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: InkWell(
+                  onTap: () => tocouCurto = true,
+                  child: GestureDetector(
+                    key: const Key('btn_duplo_gesto_piloto'),
+                    behavior: HitTestBehavior.opaque,
+                    onLongPress: () => tocouLongo = true,
+                    child: const SizedBox(width: 64, height: 64),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        await tester.runAsync(() async {
+          await piloto.tocarPorKey(
+            'btn_duplo_gesto_piloto',
+            esperaPosToque: const Duration(milliseconds: 40),
+          );
+        });
+        await tester.pump();
+
+        expect(tocouLongo, isFalse);
+        expect(tocouCurto, isTrue);
+      },
+    );
+
+    testWidgets(
+      'aguardarAusenciaPorKey, digitarPorKey sem campo editável e bombarDurante multi-quadro VSync cumprem contratos de erro e tempo',
+      (WidgetTester tester) async {
+        final piloto = PilotoArvoreUiSmoke(
+          usarVsyncNativo: true,
+          timeoutVsyncNativo: const Duration(milliseconds: 12),
+        );
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: Scaffold(
+              body: Text('Rótulo estático', key: Key('rotulo_sem_editable')),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        await tester.runAsync(() async {
+          await piloto.bombarDurante(const Duration(milliseconds: 35));
+          await expectLater(
+            () => piloto.aguardarAusenciaPorKey(
+              'rotulo_sem_editable',
+              timeout: const Duration(milliseconds: 40),
+            ),
+            throwsStateError,
+          );
+          await expectLater(
+            () => piloto.digitarPorKey('rotulo_sem_editable', 'abc'),
+            throwsStateError,
+          );
+        });
+      },
+    );
   });
 }

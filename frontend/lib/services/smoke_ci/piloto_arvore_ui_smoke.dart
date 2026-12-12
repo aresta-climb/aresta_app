@@ -14,11 +14,20 @@ import 'package:flutter/scheduler.dart';
 /// diretamente no `EditableTextState` respeitando os `inputFormatters` configurados.
 class PilotoArvoreUiSmoke {
   int _proximoPonteiro = 9000;
-  bool _vsyncNativoAtivo = false;
-  int _tentativasSemVsync = 0;
+  final bool _usarVsyncNativo;
+  final Duration _timeoutVsyncNativo;
 
   /// Cria uma instância de [PilotoArvoreUiSmoke].
-  PilotoArvoreUiSmoke();
+  ///
+  /// Por padrão, detecta deterministicamente o motor nativo (`WidgetsBinding.instance is WidgetsFlutterBinding`)
+  /// para nunca invocar `handleBeginFrame`/`handleDrawFrame` manualmente sobre o Choreographer/CADisplayLink real.
+  PilotoArvoreUiSmoke({
+    bool? usarVsyncNativo,
+    Duration timeoutVsyncNativo = const Duration(milliseconds: 1200),
+  }) : _usarVsyncNativo =
+           usarVsyncNativo ??
+           (WidgetsBinding.instance is WidgetsFlutterBinding),
+       _timeoutVsyncNativo = timeoutVsyncNativo;
 
   /// Avança um ciclo de quadro de interface compatível tanto com VSync nativo (Android/iOS)
   /// quanto com o ambiente de `tester.runAsync` em testes unitários.
@@ -32,41 +41,37 @@ class PilotoArvoreUiSmoke {
     });
     scheduler.scheduleFrame();
 
-    final esperaVsync = _vsyncNativoAtivo
-        ? const Duration(milliseconds: 150)
-        : (_tentativasSemVsync == 0
-              ? const Duration(milliseconds: 80)
-              : const Duration(milliseconds: 2));
+    if (_usarVsyncNativo) {
+      await Future.any<void>([
+        completer.future,
+        Future<void>.delayed(_timeoutVsyncNativo),
+      ]);
+      await Future<void>.delayed(Duration.zero);
+      return;
+    }
 
     await Future.any<void>([
       completer.future,
-      Future<void>.delayed(esperaVsync),
+      Future<void>.delayed(const Duration(milliseconds: 2)),
     ]);
 
-    if (completer.isCompleted) {
-      _vsyncNativoAtivo = true;
-    } else {
-      _tentativasSemVsync++;
-      if (!_vsyncNativoAtivo && scheduler.hasScheduledFrame) {
-        final proximo =
-            scheduler.currentSystemFrameTimeStamp +
-            const Duration(milliseconds: 25);
-        scheduler.handleBeginFrame(proximo);
-        scheduler.handleDrawFrame();
-      }
+    if (!completer.isCompleted && scheduler.hasScheduledFrame) {
+      final proximo =
+          scheduler.currentSystemFrameTimeStamp +
+          const Duration(milliseconds: 25);
+      scheduler.handleBeginFrame(proximo);
+      scheduler.handleDrawFrame();
     }
     await Future<void>.delayed(Duration.zero);
   }
 
   /// Avança múltiplos quadros ao longo de [duracao] para concluir transições de rotas e modais.
   Future<void> bombarDurante(Duration duracao) async {
-    if (_vsyncNativoAtivo) {
+    if (_usarVsyncNativo) {
       final limite = DateTime.now().add(duracao);
-      final quadrosMin = (duracao.inMilliseconds / 20).ceil().clamp(2, 60);
-      var quadros = 0;
-      while (quadros < quadrosMin || DateTime.now().isBefore(limite)) {
+      await avancarQuadro();
+      while (DateTime.now().isBefore(limite)) {
         await avancarQuadro();
-        quadros++;
       }
       return;
     }
@@ -175,13 +180,7 @@ class PilotoArvoreUiSmoke {
       elemento = await aguardarElementoPorKey(valorKey);
     }
 
-    final caixa = _encontrarRenderBox(elemento);
-    if (caixa == null || !caixa.hasSize || caixa.size.isEmpty) {
-      throw StateError(
-        'RenderBox inválido ou sem dimensões para Key("$valorKey").',
-      );
-    }
-
+    final caixa = _encontrarRenderBox(elemento)!;
     final centroGlobal = caixa.localToGlobal(caixa.size.center(Offset.zero));
     final pointerId = _proximoPonteiro++;
     GestureBinding.instance.handlePointerEvent(
@@ -190,7 +189,6 @@ class PilotoArvoreUiSmoke {
     GestureBinding.instance.handlePointerEvent(
       PointerDownEvent(pointer: pointerId, position: centroGlobal),
     );
-    await avancarQuadro();
     GestureBinding.instance.handlePointerEvent(
       PointerUpEvent(pointer: pointerId, position: centroGlobal),
     );
@@ -230,7 +228,6 @@ class PilotoArvoreUiSmoke {
     GestureBinding.instance.handlePointerEvent(
       PointerDownEvent(pointer: pointerId, position: centroGlobal),
     );
-    await avancarQuadro();
     GestureBinding.instance.handlePointerEvent(
       PointerUpEvent(pointer: pointerId, position: centroGlobal),
     );
@@ -339,20 +336,7 @@ class PilotoArvoreUiSmoke {
 
   RenderBox? _encontrarRenderBox(Element raiz) {
     final ro = raiz.renderObject;
-    if (ro is RenderBox) return ro;
-
-    RenderBox? encontrado;
-    void visitar(Element el) {
-      if (encontrado != null) return;
-      if (el.renderObject is RenderBox) {
-        encontrado = el.renderObject! as RenderBox;
-        return;
-      }
-      el.visitChildren(visitar);
-    }
-
-    raiz.visitChildren(visitar);
-    return encontrado;
+    return ro is RenderBox ? ro : null;
   }
 
   EditableTextState? _encontrarEditableTextState(Element raiz) {
