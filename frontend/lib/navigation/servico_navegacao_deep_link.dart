@@ -95,6 +95,7 @@ class DeepLinkNavigatorService {
         client: _httpClient,
       );
       await servicoSync.syncIndex(auto: false, forceBypassCache: true);
+      await servicoSync.tarefaMidiasEmSegundoPlano;
       await datasetRepo.init();
 
       final croquis = datasetRepo.indiceData.value?.croquis ?? [];
