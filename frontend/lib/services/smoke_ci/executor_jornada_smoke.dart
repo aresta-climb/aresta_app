@@ -53,6 +53,7 @@ class ExecutorJornadaSmoke {
   final RepositorioInteracoesVia repositorioInteracoes;
   final PilotoArvoreUiSmoke pilotoUi;
   final Future<void> Function() _aguardarFrameUi;
+  final Duration timeoutInvarianteAssincrona;
 
   ExecutorJornadaSmoke({
     required this.configuracao,
@@ -63,6 +64,7 @@ class ExecutorJornadaSmoke {
     RepositorioInteracoesVia? repositorioInteracoes,
     PilotoArvoreUiSmoke? pilotoUi,
     Future<void> Function()? aguardarFrameUi,
+    this.timeoutInvarianteAssincrona = const Duration(seconds: 8),
   }) : repositorioInteracoes =
            repositorioInteracoes ?? RepositorioInteracoesViaMemoria.instancia,
        pilotoUi = pilotoUi ?? PilotoArvoreUiSmoke(),
@@ -88,6 +90,23 @@ class ExecutorJornadaSmoke {
     if (!condicao) {
       throw StateError(mensagem);
     }
+  }
+
+  Future<void> _aguardarInvarianteAssincrona(
+    bool Function() condicao,
+    String mensagem,
+  ) async {
+    if (condicao()) {
+      return;
+    }
+    final limite = DateTime.now().add(timeoutInvarianteAssincrona);
+    while (DateTime.now().isBefore(limite)) {
+      await _aguardarFrameUi();
+      if (condicao()) {
+        return;
+      }
+    }
+    throw StateError(mensagem);
   }
 
   /// Executa todas as etapas e envia o relatório final para `/__smoke__/relatorio`.
@@ -307,14 +326,16 @@ class ExecutorJornadaSmoke {
 
     await pilotoUi.tocarPorKey('btn_editar_perfil_hub');
     await pilotoUi.tocarPorKey('btn_alterar_foto_dialogo');
+    await pilotoUi.aguardarElementoPorKey('btn_usar_avatar_padrao_dialogo');
     await pilotoUi.digitarPorKey(
       'campo_editar_perfil_nome',
       'Escalador Smoke Validado',
     );
     await pilotoUi.tocarPorKey('btn_salvar_editar_perfil');
     await pilotoUi.aguardarAusenciaPorKey('btn_salvar_editar_perfil');
-    _exigirInvariante(
-      extrairEnderecoMidiaPerfilDeUrl(
+    await _aguardarInvarianteAssincrona(
+      () =>
+          extrairEnderecoMidiaPerfilDeUrl(
             servicoAutenticacao.obterPerfil().fotoUrl ?? '',
           ) !=
           null,
@@ -322,8 +343,9 @@ class ExecutorJornadaSmoke {
     );
     etapas.add('foto_perfil_upload_storage_ui');
 
-    _exigirInvariante(
-      servicoAutenticacao.obterPerfil().autorNomePublico ==
+    await _aguardarInvarianteAssincrona(
+      () =>
+          servicoAutenticacao.obterPerfil().autorNomePublico ==
           'Escalador Smoke Validado',
       'Falha ao atualizar nome público remoto pelo DialogoEditarPerfil.',
     );
@@ -411,14 +433,15 @@ class ExecutorJornadaSmoke {
     );
     await pilotoUi.tocarPorKey('btn_salvar_comentario_editado_via');
     await pilotoUi.aguardarAusenciaPorKey('btn_salvar_comentario_editado_via');
+    await _aguardarInvarianteAssincrona(
+      () => repositorioInteracoes
+          .obterDadosEscalada(escalada.uid)
+          .comentarios
+          .any((c) => c.texto == 'Beta revisado na rocha pelo Smoke CI.'),
+      'Edição do comentário público não foi refletida no estado da via.',
+    );
     final dadosAposEdicao = repositorioInteracoes.obterDadosEscalada(
       escalada.uid,
-    );
-    _exigirInvariante(
-      dadosAposEdicao.comentarios.any(
-        (c) => c.texto == 'Beta revisado na rocha pelo Smoke CI.',
-      ),
-      'Edição do comentário público não foi refletida no estado da via.',
     );
     etapas.add('comentario_editado_modal_ui');
 
@@ -428,8 +451,11 @@ class ExecutorJornadaSmoke {
     await pilotoUi.aguardarAusenciaPorKey(
       'btn_confirmar_exclusao_interacao_via',
     );
-    _exigirInvariante(
-      repositorioInteracoes.obterDadosEscalada(escalada.uid).comentarios.isEmpty,
+    await _aguardarInvarianteAssincrona(
+      () => repositorioInteracoes
+          .obterDadosEscalada(escalada.uid)
+          .comentarios
+          .isEmpty,
       'Exclusão do comentário público pelo autor não removeu a nota da ViaPage.',
     );
     etapas.add('comentario_excluido_pelo_autor_ui');

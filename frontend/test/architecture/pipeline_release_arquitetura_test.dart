@@ -49,6 +49,13 @@ void main() {
             File('../.github/workflows/build_ios.yml').readAsStringSync();
 
         expect(androidYaml, contains('android-staging-archive.tar.gz'));
+        expect(
+          androidYaml,
+          contains("java-version: '21'"),
+          reason:
+              'O Android Lint embutido no AGP 9.3+ utiliza java.util.List.removeLast() (JDK 21+), exigindo Temurin 21 em build_android.yml.',
+        );
+        expect(androidYaml.contains("java-version: '17'"), isFalse);
         expect(androidYaml.contains('HABILITAR_PERFIL'), isFalse);
         expect(androidYaml, contains('smoke_test_pacote.dart'));
         expect(androidYaml, contains('ORG_GRADLE_PROJECT_arestaSmokeCi=true'));

@@ -4,6 +4,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:feedback/feedback.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -107,6 +108,7 @@ void main() {
   void registrarMockCanalAutenticacaoOidc(
     ServidorSmokeCi servidor, {
     bool falhar = false,
+    Duration atrasoSelecaoFoto = Duration.zero,
   }) {
     const canalAuth = MethodChannel(AutenticadorNativoCanal.nomeCanal);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -148,6 +150,9 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(canalMidia, (MethodCall call) async {
       if (call.method == 'selecionarFotoPerfil') {
+        if (atrasoSelecaoFoto > Duration.zero) {
+          await Future<void>.delayed(atrasoSelecaoFoto);
+        }
         return SeletorFotoPerfilFake.webpMinimoValido;
       }
       return null;
@@ -158,19 +163,26 @@ void main() {
     required WidgetTester tester,
     required TargetPlatform plataforma,
     required String tokenSmoke,
+    Duration atrasoSelecaoFoto = Duration.zero,
+    Duration atrasoAtualizacaoPerfil = Duration.zero,
+    Duration timeoutInvarianteAssincrona = const Duration(seconds: 8),
+    bool esperarSucesso = true,
   }) async {
     HttpOverrides.global = null;
     configurarViewportMovel(tester);
 
     late Map<String, dynamic> resultadoLocal;
     late Map<String, dynamic> relatorioServidor;
-    late ServicoAutenticacaoLocal servicoAuth;
+    late ServicoAutenticacao servicoAuth;
     late RepositorioCadernetaLocal repoCaderneta;
 
     await tester.runAsync(() async {
       final servidor = await ServidorSmokeCi.iniciar(tokenEsperado: tokenSmoke);
       try {
-        registrarMockCanalAutenticacaoOidc(servidor);
+        registrarMockCanalAutenticacaoOidc(
+          servidor,
+          atrasoSelecaoFoto: atrasoSelecaoFoto,
+        );
         final cfg = ConfiguracaoSmokeCi.validar(
           servidorUrl: servidor.uriLocalHost.toString(),
           token: tokenSmoke,
@@ -194,11 +206,17 @@ void main() {
         );
         RepositorioCadernetaLocal.instancia = repoCaderneta;
 
-        servicoAuth = ServicoAutenticacaoLocal(
+        final servicoBase = ServicoAutenticacaoLocal(
           repositorio: repoCaderneta,
           obterUrlSupabase: () => cfg.uriBase.toString(),
           obterAnonKeySupabase: () => 'smoke-anon-key',
         );
+        servicoAuth = atrasoAtualizacaoPerfil > Duration.zero
+            ? _ServicoAutenticacaoComLatenciaUpload(
+                servicoBase,
+                atrasoAtualizacaoPerfil,
+              )
+            : servicoBase;
         ServicoAutenticacaoLocal.instancia = servicoAuth;
 
         final repoInteracoes = RepositorioInteracoesViaMemoria(
@@ -243,6 +261,7 @@ void main() {
           repositorioCaderneta: repoCaderneta,
           servicoAutenticacao: servicoAuth,
           repositorioInteracoes: repoInteracoes,
+          timeoutInvarianteAssincrona: timeoutInvarianteAssincrona,
           aguardarFrameUi: () => Future<void>.delayed(
             const Duration(milliseconds: 5),
           ),
@@ -258,6 +277,18 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 12));
     await tester.pump(const Duration(seconds: 12));
+
+    if (!esperarSucesso) {
+      expect(resultadoLocal['sucesso'], isFalse);
+      expect(relatorioServidor['sucesso'], isFalse);
+      expect(
+        (relatorioServidor['erros'] as List<dynamic>).join('\n'),
+        contains(
+          'Upload de foto de perfil via DialogoEditarPerfil não gerou URL pública válida no Cloudflare R2.',
+        ),
+      );
+      return;
+    }
 
     expect(
       resultadoLocal['sucesso'],
@@ -305,13 +336,92 @@ void main() {
   );
 
   testWidgets(
-    'executa jornada completa iOS via UI real: OTP, Apple OIDC nativo, Google OIDC id_token com nonce, perfil, modais de interação e exclusão',
+    'executa jornada completa iOS via UI real: OTP, Apple OIDC nativo, Google OIDC id_token com nonce, perfil com latência assíncrona de transcodificação/upload R2, modais de interação e exclusão',
     (WidgetTester tester) async {
       await executarEVerificarJornadaCompleta(
         tester: tester,
         plataforma: TargetPlatform.iOS,
         tokenSmoke: 'tok_exec_ios',
+        atrasoSelecaoFoto: const Duration(milliseconds: 520),
+        atrasoAtualizacaoPerfil: const Duration(milliseconds: 450),
       );
+    },
+  );
+
+  testWidgets(
+    'reporta falha de invariante quando upload de avatar excede timeoutInvarianteAssincrona',
+    (WidgetTester tester) async {
+      await executarEVerificarJornadaCompleta(
+        tester: tester,
+        plataforma: TargetPlatform.android,
+        tokenSmoke: 'tok_exec_timeout_r2',
+        atrasoAtualizacaoPerfil: const Duration(milliseconds: 350),
+        timeoutInvarianteAssincrona: const Duration(milliseconds: 40),
+        esperarSucesso: false,
+      );
+    },
+  );
+
+  testWidgets(
+    'executa jornada headless sem árvore montada e registra cadena com sucesso',
+    (WidgetTester tester) async {
+      HttpOverrides.global = null;
+      late Map<String, dynamic> resultado;
+      late Map<String, dynamic> recebido;
+      late RepositorioCadernetaLocal repoCaderneta;
+
+      await tester.runAsync(() async {
+        final servidor = await ServidorSmokeCi.iniciar(
+          tokenEsperado: 'tok_exec_headless',
+        );
+        try {
+          registrarMockCanalAutenticacaoOidc(servidor);
+          final cfg = ConfiguracaoSmokeCi.validar(
+            servidorUrl: servidor.uriLocalHost.toString(),
+            token: 'tok_exec_headless',
+          );
+          final editor = EditorDeCroqui();
+          final datasetRepo = DatasetRepository(editorDeCroqui: editor);
+          final syncService = SyncService(datasetRepository: datasetRepo);
+          repoCaderneta = RepositorioCadernetaLocal(
+            clienteCadenas: ClienteCadenasSupabase(
+              resolvedorBaseUrl: () => cfg.uriBase.toString(),
+              resolvedorAnonKey: () => 'smoke-anon-key',
+            ),
+          );
+          final servicoAuth = ServicoAutenticacaoLocal(
+            repositorio: repoCaderneta,
+            obterUrlSupabase: () => cfg.uriBase.toString(),
+            obterAnonKeySupabase: () => 'smoke-anon-key',
+          );
+
+          final futuroRelatorio = servidor.aguardarRelatorio();
+          final executor = ExecutorJornadaSmoke(
+            configuracao: cfg,
+            datasetRepo: datasetRepo,
+            syncService: syncService,
+            repositorioCaderneta: repoCaderneta,
+            servicoAutenticacao: servicoAuth,
+          );
+          resultado = await executor.executarEEnviarRelatorio();
+          recebido = await futuroRelatorio;
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        } finally {
+          await servidor.encerrar();
+        }
+      });
+
+      expect(resultado['sucesso'], isTrue);
+      expect(recebido['sucesso'], isTrue);
+      expect(
+        recebido['etapas'],
+        containsAll(<String>[
+          'login_google_nativo_ui_concluido',
+          'perfil_editado_modal_ui_sincronizado',
+          'cadena_voto_e_beta_modal_ui_registrados',
+        ]),
+      );
+      expect(repoCaderneta.calcularEstatisticas().totalCadenas, 1);
     },
   );
 
@@ -414,4 +524,70 @@ class _ServicoAutenticacaoSemVinculo extends ServicoAutenticacaoFake {
 
   @override
   Future<PerfilEscalador> entrarComGoogle() async => obterPerfil();
+}
+
+class _ServicoAutenticacaoComLatenciaUpload implements ServicoAutenticacao {
+  final ServicoAutenticacao _delegado;
+  final Duration _atraso;
+
+  _ServicoAutenticacaoComLatenciaUpload(this._delegado, this._atraso);
+
+  @override
+  ValueListenable<PerfilEscalador> get perfilListenable =>
+      _delegado.perfilListenable;
+
+  @override
+  PerfilEscalador obterPerfil() => _delegado.obterPerfil();
+
+  @override
+  bool get estaAutenticado => _delegado.estaAutenticado;
+
+  @override
+  Future<void> solicitarCodigoOtpEmail({required String email}) =>
+      _delegado.solicitarCodigoOtpEmail(email: email);
+
+  @override
+  Future<PerfilEscalador> verificarCodigoOtpEmail({
+    required String email,
+    required String codigo,
+  }) => _delegado.verificarCodigoOtpEmail(email: email, codigo: codigo);
+
+  @override
+  Future<PerfilEscalador> entrarComGoogle() => _delegado.entrarComGoogle();
+
+  @override
+  Future<PerfilEscalador> entrarComApple() => _delegado.entrarComApple();
+
+  @override
+  Future<PerfilEscalador> garantirSessaoEPerfilSincronizados({
+    bool forcarRenovacaoToken = false,
+  }) => _delegado.garantirSessaoEPerfilSincronizados(
+    forcarRenovacaoToken: forcarRenovacaoToken,
+  );
+
+  @override
+  Future<PerfilEscalador> atualizarPerfilRemoto({
+    String? novoNome,
+    String? novaFotoUrl,
+    Uint8List? novosBytesFotoWebp,
+    bool removerFoto = false,
+    String? novoClubeAssociacao,
+    bool atualizarClubeAssociacao = false,
+  }) async {
+    await Future<void>.delayed(_atraso);
+    return _delegado.atualizarPerfilRemoto(
+      novoNome: novoNome,
+      novaFotoUrl: novaFotoUrl,
+      novosBytesFotoWebp: novosBytesFotoWebp,
+      removerFoto: removerFoto,
+      novoClubeAssociacao: novoClubeAssociacao,
+      atualizarClubeAssociacao: atualizarClubeAssociacao,
+    );
+  }
+
+  @override
+  Future<void> encerrarSessao() => _delegado.encerrarSessao();
+
+  @override
+  Future<void> excluirConta() => _delegado.excluirConta();
 }
