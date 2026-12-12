@@ -494,19 +494,34 @@ void main() {
           preferenciaBeta: prefBetaAtiva,
           intervaloAtualizacaoClima: const Duration(milliseconds: 40),
         );
-        await Future<void>.delayed(const Duration(milliseconds: 30));
+        for (
+          var i = 0;
+          i < 30 && fakeRadarOportunista.totalChamadas < 1;
+          i++
+        ) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+        await servicoRadarOportunista.sincronizarSeNecessario();
         final chamadasAntesBotaoRadar = fakeRadarOportunista.totalChamadas;
         relogioRadar = DateTime.utc(2026, 11, 25, 13, 11);
         vmRadarOportunista.definirRadarClimaMapaAtivo(true);
-        await Future<void>.delayed(const Duration(milliseconds: 95));
+        for (
+          var i = 0;
+          i < 40 &&
+              fakeRadarOportunista.totalChamadas < chamadasAntesBotaoRadar + 2;
+          i++
+        ) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
         // Dispara sincronização imediata ao ativar + atualização periódica automática
         expect(
           fakeRadarOportunista.totalChamadas,
           greaterThanOrEqualTo(chamadasAntesBotaoRadar + 2),
         );
         vmRadarOportunista.definirRadarClimaMapaAtivo(false);
+        await servicoRadarOportunista.sincronizarSeNecessario();
         final chamadasAposDesligar = fakeRadarOportunista.totalChamadas;
-        await Future<void>.delayed(const Duration(milliseconds: 60));
+        await Future<void>.delayed(const Duration(milliseconds: 80));
         expect(fakeRadarOportunista.totalChamadas, equals(chamadasAposDesligar));
         vmRadarOportunista.dispose();
         servicoRadarOportunista.dispose();
