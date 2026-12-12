@@ -11,6 +11,7 @@ import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/view/view_models/login_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fakes/seletor_foto_perfil_fake.dart';
 import '../../mocks/mock_app_logger.dart';
 import '../../services/autenticacao/servico_autenticacao_fake.dart';
 
@@ -318,9 +319,25 @@ void main() {
         vm.confirmarCodigoEmail().then((v) => confirmado8 = v);
         async.flushMicrotasks();
         expect(confirmado8, isTrue);
+        expect(vm.obterPerfilSugerido().autorIdPublico, isNotEmpty);
 
         vm.dispose();
       });
+    });
+
+    test('selecionarNovaFotoOnboarding delega ao SeletorFotoPerfil injetado', () async {
+      final seletorFake = SeletorFotoPerfilFake(
+        dataUriRetorno: 'data:image/webp;base64,UklGRg==',
+      );
+      final vmFoto = LoginViewModel(
+        servicoAutenticacao: servicoFake,
+        seletorFotoPerfil: seletorFake,
+      );
+      expect(
+        await vmFoto.selecionarNovaFotoOnboarding(),
+        equals('data:image/webp;base64,UklGRg=='),
+      );
+      vmFoto.dispose();
     });
   });
 }

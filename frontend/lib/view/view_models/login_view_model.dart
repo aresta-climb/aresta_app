@@ -3,9 +3,11 @@
 
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import '../../data/modelos/perfil_escalador.dart';
 import '../../idioma/tradutor_app.dart';
 import '../../services/autenticacao/servico_autenticacao.dart';
 import '../../services/firebase/app_logger.dart';
+import '../../services/midia/seletor_foto_perfil.dart';
 import 'edicao_perfil_view_model.dart';
 
 /// ViewModel responsável pelo estado e regras de negócio da tela de Login sem senha (MVVM).
@@ -26,6 +28,9 @@ class LoginViewModel extends ChangeNotifier {
 
   /// Serviço de autenticação subjacente.
   final ServicoAutenticacao servicoAutenticacao;
+
+  /// Seletor de foto de perfil utilizado durante o onboarding do 1º login.
+  final SeletorFotoPerfil seletorFotoPerfil;
 
   /// Callback opcional invocado após autenticação bem-sucedida.
   final VoidCallback? aoAutenticarComSucesso;
@@ -50,11 +55,14 @@ class LoginViewModel extends ChangeNotifier {
   /// Cria uma instância de [LoginViewModel].
   LoginViewModel({
     ServicoAutenticacao? servicoAutenticacao,
+    SeletorFotoPerfil? seletorFotoPerfil,
     this.aoAutenticarComSucesso,
     this.aoAbrirConfiguracoes,
     DateTime Function()? obterAgora,
   }) : servicoAutenticacao =
            servicoAutenticacao ?? ServicoAutenticacaoLocal.instancia,
+       seletorFotoPerfil =
+           seletorFotoPerfil ?? SeletorFotoPerfilNativo.instancia,
        _obterAgora = obterAgora ?? DateTime.now {
     ControladorIdiomaApp.instancia.notificadorIdioma.addListener(
       _notificarOuvintes,
@@ -268,6 +276,13 @@ class LoginViewModel extends ChangeNotifier {
       mensagemErroGenerico: tr(ChaveTexto.authErroApple),
     );
   }
+
+  /// Retorna o perfil sugerido pelo provedor após autenticação para pré-preenchimento do onboarding.
+  PerfilEscalador obterPerfilSugerido() => servicoAutenticacao.obterPerfil();
+
+  /// Seleciona uma nova foto de perfil convertida para Data URI WebP durante o onboarding.
+  Future<String?> selecionarNovaFotoOnboarding() =>
+      seletorFotoPerfil.selecionarFotoComoDataUri();
 
   /// Conclui o onboarding obrigatório do 1º login persistindo nome público, avatar e clube opcional.
   Future<bool> concluirOnboardingPerfil(ResultadoEdicaoPerfil resultado) {

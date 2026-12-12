@@ -4,7 +4,6 @@
 import 'package:flutter/material.dart';
 import '../idioma/tradutor_app.dart';
 import '../navigation/funcoes_navegacao.dart';
-import '../services/midia/seletor_foto_perfil.dart';
 import '../theme/cores_app.dart';
 import '../view/view_models/login_view_model.dart';
 import '../widgets/autenticacao/componentes_login.dart';
@@ -65,15 +64,14 @@ class _LoginPageState extends State<LoginPage> {
   Future<void> _concluirFluxoPosAutenticacao() async {
     if (!mounted) return;
     if (_vm.precisaCompletarPerfil) {
-      final perfilSugerido = _vm.servicoAutenticacao.obterPerfil();
+      final perfilSugerido = _vm.obterPerfilSugerido();
       final resultado = await exibirDialogoEditarPerfil(
         context,
         nomeAtual: perfilSugerido.autorNomePublico,
         fotoUrlAtual: perfilSugerido.fotoUrl,
         clubeAtual: perfilSugerido.clubeAssociacao,
         modoOnboardingPrimeiroLogin: true,
-        aoSelecionarNovaFoto:
-            SeletorFotoPerfilNativo.instancia.selecionarFotoComoDataUri,
+        aoSelecionarNovaFoto: _vm.selecionarNovaFotoOnboarding,
       );
       if (resultado == null) {
         await _vm.cancelarOnboardingPerfil();

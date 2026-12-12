@@ -561,43 +561,11 @@ class DialogoConfirmarSaida extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cores = context.colors;
-
-    return AlertDialog(
-      backgroundColor: cores.deepBasalt,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: cores.graniteEdge),
-      ),
-      title: Text(
-        context.tr(ChaveTexto.perfilSairPergunta),
-        style: TextStyle(
-          color: cores.chalkWhite,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-      content: Text(
-        context.tr(ChaveTexto.perfilSairCorpo),
-        style: TextStyle(color: cores.ashGrey, fontSize: 13),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text(
-            context.tr(ChaveTexto.comumCancelar),
-            style: const TextStyle(color: Color(0xFF94A3B8)),
-          ),
-        ),
-        ElevatedButton(
-          key: const Key('btn_confirmar_saida'),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFFEF4444),
-            foregroundColor: cores.chalkWhite,
-          ),
-          onPressed: () => Navigator.of(context).pop(true),
-          child: Text(context.tr(ChaveTexto.perfilSair)),
-        ),
-      ],
+    return _DialogoConfirmacaoDestrutivaHub(
+      chaveBotaoConfirmar: const Key('btn_confirmar_saida'),
+      titulo: context.tr(ChaveTexto.perfilSairPergunta),
+      corpo: context.tr(ChaveTexto.perfilSairCorpo),
+      rotuloConfirmar: context.tr(ChaveTexto.perfilSair),
     );
   }
 }
@@ -618,8 +586,31 @@ class DialogoConfirmarExclusaoConta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cores = context.colors;
+    return _DialogoConfirmacaoDestrutivaHub(
+      chaveBotaoConfirmar: const Key('btn_confirmar_exclusao_conta'),
+      titulo: context.tr(ChaveTexto.perfilExcluirPergunta),
+      corpo: context.tr(ChaveTexto.perfilExcluirCorpo),
+      rotuloConfirmar: context.tr(ChaveTexto.perfilExcluirConta),
+    );
+  }
+}
 
+class _DialogoConfirmacaoDestrutivaHub extends StatelessWidget {
+  final Key chaveBotaoConfirmar;
+  final String titulo;
+  final String corpo;
+  final String rotuloConfirmar;
+
+  const _DialogoConfirmacaoDestrutivaHub({
+    required this.chaveBotaoConfirmar,
+    required this.titulo,
+    required this.corpo,
+    required this.rotuloConfirmar,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cores = context.colors;
     return AlertDialog(
       backgroundColor: cores.deepBasalt,
       shape: RoundedRectangleBorder(
@@ -627,14 +618,11 @@ class DialogoConfirmarExclusaoConta extends StatelessWidget {
         side: BorderSide(color: cores.graniteEdge),
       ),
       title: Text(
-        context.tr(ChaveTexto.perfilExcluirPergunta),
-        style: TextStyle(
-          color: cores.chalkWhite,
-          fontWeight: FontWeight.bold,
-        ),
+        titulo,
+        style: TextStyle(color: cores.chalkWhite, fontWeight: FontWeight.bold),
       ),
       content: Text(
-        context.tr(ChaveTexto.perfilExcluirCorpo),
+        corpo,
         style: TextStyle(color: cores.ashGrey, fontSize: 13, height: 1.4),
       ),
       actions: [
@@ -646,13 +634,13 @@ class DialogoConfirmarExclusaoConta extends StatelessWidget {
           ),
         ),
         ElevatedButton(
-          key: const Key('btn_confirmar_exclusao_conta'),
+          key: chaveBotaoConfirmar,
           style: ElevatedButton.styleFrom(
             backgroundColor: const Color(0xFFEF4444),
             foregroundColor: cores.chalkWhite,
           ),
           onPressed: () => Navigator.of(context).pop(true),
-          child: Text(context.tr(ChaveTexto.perfilExcluirConta)),
+          child: Text(rotuloConfirmar),
         ),
       ],
     );
