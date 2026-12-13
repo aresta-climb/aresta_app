@@ -128,6 +128,11 @@ void main() {
       expect(home.obterCaminhoCurto(), 'Início');
       expect(browse.obterCaminhoCurto(), 'Início -> Buscar');
       expect(pico.obterCaminhoCurto(), 'Início -> Pico (pedra_grande)');
+      const regras = RegrasPicoNode(cragId: 'pedra_grande', parent: pico);
+      expect(regras.rotuloAmigavel, 'Regras e recomendações');
+      expect(regras.obterCaminhoCurto(), 'Início -> Pico (pedra_grande) -> Regras');
+      expect(regras.toString(), 'RegrasPicoNode');
+      expect(regras.copyWithMergedAncestor(regras).parent, equals(pico));
       expect(setor.obterCaminhoCurto(), 'Início -> Pico (pedra_grande) -> Setor (Falésia)');
       expect(via.obterCaminhoCurto(), 'Início -> Pico (pedra_grande) -> Setor (Falésia) -> Via (Via Láctea)');
       expect(texto.obterCaminhoCurto(), 'Início -> Pico (pedra_grande) -> Setor (Falésia) -> Via (Via Láctea) -> Texto (Beta da Via)');

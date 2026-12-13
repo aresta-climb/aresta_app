@@ -1,6 +1,6 @@
 # Subpáginas do Pico (`lib/pages/pico_subpages/`)
 
-Este diretório contém as subpáginas abertas a partir de `PicoDetailsPage`. Todas utilizam `buildCommonAppBar` com `BotaoVoltarComRetornoInicio`.
+Este diretório contém as subpáginas abertas a partir de `PicoDetailsPage`. Todas utilizam `buildCommonAppBar` com `BotaoVoltarComRetornoInicio` e renderizam diretamente as páginas estruturadas de `Croqui.paginas` na ordem declarada no Protobuf (sem heurísticas textuais nem carrossel lateral multi-página).
 
 ---
 
@@ -26,7 +26,8 @@ Tela de consulta de setores e escaladas de um pico (atende `SetoresNode` e `Indi
 ## 2. Demais Subpáginas
 
 | Arquivo | Responsabilidade |
-|---|---|
-| `explorar_local_page.dart` | Acesso, infraestrutura, época de escalada, mapas de aproximação e botão `"Abrir no Google Maps"` (usando `urlGoogleMaps` ou coordenadas `localizacao`). |
-| `comunidade_pico_page.dart` | Contatos locais, associações, guias e canais de comunicação do pico. |
+| :--- | :--- |
+| `regras_pico_page.dart` | Submenu ordenado de `Croqui.paginas.regras` exibido quando há 2 ou mais páginas de regras (quando há apenas 1, o Hub abre o `TextNode` diretamente). |
+| `explorar_local_page.dart` | Capa inline opcional (`Croqui.paginas.capa`), botão `"Abrir no Google Maps"` em primeiro lugar (usando `urlGoogleMaps` ou coordenadas `localizacao`), seguido pelos cards de `Croqui.paginas.explorar` na ordem do Protobuf. |
+| `comunidade_pico_page.dart` | Páginas de `Croqui.paginas.comunidade` na ordem do Protobuf (incluindo créditos e patrocinadores) e card estruturado de associação local quando configurado (quando há apenas 1 página e sem associação local, o Hub abre o `TextNode` diretamente). |
 | `apoie_pico_page.dart` | Chaves Pix e informações de manutenção de vias e acessos do pico. |

@@ -99,7 +99,7 @@ void main() {
             picos: [
               Pico(
                 estado: 'Amazonas',
-                precomputados: PrecomputadosPico(totalSetores: 2, totalEscaladas: 10),
+                precomputados: PrecomputadosCroqui(totalSetores: 2, totalEscaladas: 10),
               ),
             ],
           ),

@@ -214,7 +214,7 @@ void main() {
           Pico(
             nome: 'Baú',
             estado: 'São Paulo',
-            precomputados: PrecomputadosPico(
+            precomputados: PrecomputadosCroqui(
               totalSetores: 5,
               totalEscaladas: 42,
             ),

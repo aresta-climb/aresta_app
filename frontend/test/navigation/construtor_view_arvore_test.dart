@@ -372,6 +372,19 @@ void main() {
       expect(setorPage.scrollToEscalada?.viaEsportiva.nome, equals('Via Alvo'));
     });
 
+    testWidgets('resolve RegrasPicoNode para RegrasPicoPage dentro de PageListenableBuilder', (tester) async {
+      final widget = construirPaginaParaNo(
+        node: const RegrasPicoNode(
+          cragId: 'pico_1',
+          parent: PicoNode(cragId: 'pico_1', parent: HomeNode()),
+        ),
+        datasetRepo: repo,
+        syncService: syncService,
+      );
+
+      expect(widget, isA<PageListenableBuilder>());
+    });
+
     testWidgets('resolve ControlesNode para widget defensivo sem Unknown Node', (tester) async {
       final widget = construirPaginaParaNo(
         node: const ControlesNode(cragId: 'pico_1', parent: HomeNode()),
@@ -402,22 +415,6 @@ void main() {
         content: 'Conteúdo explicativo',
         cragId: 'pico_1',
         parent: HomeNode(),
-      );
-
-      final page = construirPaginaModalParaNo(node);
-      expect(page, isNotNull);
-    });
-
-    testWidgets('cria página modal para TextCarouselNode', (tester) async {
-      final node = TextCarouselNode(
-        texts: const [
-          TextCarouselData(
-            title: 'Página 1',
-            content: 'Item 1',
-          ),
-        ],
-        cragId: 'pico_1',
-        parent: const HomeNode(),
       );
 
       final page = construirPaginaModalParaNo(node);

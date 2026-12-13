@@ -310,10 +310,6 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
         currentCragId = node.cragId;
         break;
       }
-      if (node is TextCarouselNode) {
-        currentCragId = node.cragId;
-        break;
-      }
       if (node is MapasCarrosselNode) {
         currentCragId = node.cragId;
         break;

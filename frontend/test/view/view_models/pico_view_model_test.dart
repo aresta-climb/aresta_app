@@ -244,9 +244,9 @@ void main() {
         datasetRepo: repositorio,
       );
 
-      expect(vm.categorias, isNotNull);
+      expect(vm.temRegras, isFalse);
       expect(vm.regras, isEmpty);
-      expect(vm.creditos, isEmpty);
+      expect(vm.comunidade, isEmpty);
       expect(vm.totalSetores, 2);
       expect(
         vm.subtitulo,
@@ -615,6 +615,37 @@ void main() {
   });
 
   group('PicoViewModel - Visibilidade de Subpáginas e URL Google Maps', () {
+    test('temRegras e regras refletem páginas de Croqui.paginas.regras', () {
+      final picoVazio = Pico();
+      final vmVazio = PicoViewModel(
+        pico: picoVazio,
+        croqui: Croqui(),
+        cragId: cragId,
+        datasetRepo: repositorio,
+      );
+      expect(vmVazio.temRegras, isFalse);
+      expect(vmVazio.regras, isEmpty);
+      vmVazio.dispose();
+
+      final paginaRegra = PaginaTexto(
+        uid: 'r1',
+        titulo: 'Conduta',
+        conteudo: ArquivoMarkdown(conteudo: 'Respeite a rocha.'),
+      );
+      final croquiComRegras = Croqui(
+        paginas: PaginasCroqui(regras: [paginaRegra]),
+      );
+      final vmComRegras = PicoViewModel(
+        pico: picoVazio,
+        croqui: croquiComRegras,
+        cragId: cragId,
+        datasetRepo: repositorio,
+      );
+      expect(vmComRegras.temRegras, isTrue);
+      expect(vmComRegras.regras, equals([paginaRegra]));
+      vmComRegras.dispose();
+    });
+
     test('temExplorarLocal reflete conteúdo existente ou ausente', () {
       final picoVazio = Pico();
       final croquiVazio = Croqui();
@@ -639,9 +670,23 @@ void main() {
       );
       expect(vmComCoord.temExplorarLocal, isTrue);
       vmComCoord.dispose();
+
+      final croquiComCapa = Croqui(
+        paginas: PaginasCroqui(
+          capa: ArquivoMarkdown(conteudo: '# Capa do Pico'),
+        ),
+      );
+      final vmComCapa = PicoViewModel(
+        pico: picoVazio,
+        croqui: croquiComCapa,
+        cragId: cragId,
+        datasetRepo: repositorio,
+      );
+      expect(vmComCapa.temExplorarLocal, isTrue);
+      vmComCapa.dispose();
     });
 
-    test('temComunidade reflete conteúdo existente ou ausente', () {
+    test('temComunidade e comunidade refletem conteúdo existente ou ausente', () {
       final picoVazio = Pico();
       final croquiVazio = Croqui();
       final vmVazio = PicoViewModel(
@@ -651,15 +696,18 @@ void main() {
         datasetRepo: repositorio,
       );
       expect(vmVazio.temComunidade, isFalse);
+      expect(vmVazio.comunidade, isEmpty);
+      expect(vmVazio.temAssociacaoLocal, isFalse);
       vmVazio.dispose();
 
-      final croquiComComunidade = Croqui()
-        ..botoes.add(
-          Botao(
-            texto: 'Comunidade e Contato',
-            destino: DestinoBotao(secaoTextual: ArquivoMarkdown()),
-          ),
-        );
+      final paginaComunidade = PaginaTexto(
+        uid: 'c1',
+        titulo: 'Comunidade e Contato',
+        conteudo: ArquivoMarkdown(conteudo: 'Grupo local'),
+      );
+      final croquiComComunidade = Croqui(
+        paginas: PaginasCroqui(comunidade: [paginaComunidade]),
+      );
       final vmComComunidade = PicoViewModel(
         pico: picoVazio,
         croqui: croquiComComunidade,
@@ -667,6 +715,7 @@ void main() {
         datasetRepo: repositorio,
       );
       expect(vmComComunidade.temComunidade, isTrue);
+      expect(vmComComunidade.comunidade, equals([paginaComunidade]));
       vmComComunidade.dispose();
     });
 

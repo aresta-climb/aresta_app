@@ -230,6 +230,27 @@ class ViaNode extends PicoContextNode {
       'ViaNode($cragId, $setorNome, $grupoNome, $escaladaNome)';
 }
 
+/// Nó que representa o submenu de regras e recomendações do pico quando há múltiplas páginas.
+class RegrasPicoNode extends PicoContextNode {
+  const RegrasPicoNode({
+    required super.cragId,
+    required super.parent,
+  });
+
+  @override
+  NavNode copyWithMergedAncestor(covariant RegrasPicoNode matchingAncestor) =>
+      RegrasPicoNode(cragId: cragId, parent: matchingAncestor.parent);
+
+  @override
+  String get rotuloAmigavel => 'Regras e recomendações';
+
+  @override
+  String obterCaminhoCurto() => 'Início -> Pico ($cragId) -> Regras';
+
+  @override
+  String toString() => 'RegrasPicoNode';
+}
+
 /// Nó que representa a página de exploração do local (como chegar, clima, etc.).
 class ExplorarLocalNode extends PicoContextNode {
   const ExplorarLocalNode({

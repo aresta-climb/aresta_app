@@ -137,19 +137,14 @@ void main() {
     );
 
     test(
-      'extrairCapaPathFromMarkdown extrai e normaliza caminho relativo de imagem em botão de capa',
+      'extrairCapaPathFromMarkdown extrai e normaliza caminho relativo de imagem em paginas.capa',
       () {
         final croqui = Croqui(
-          botoes: [
-            Botao(
-              texto: 'Capa Principal',
-              destino: DestinoBotao(
-                secaoTextual: ArquivoMarkdown(
-                  conteudo: '# Bem-vindo\n![Foto da Capa](./imagens/capa.jpg)\nMais texto',
-                ),
-              ),
+          paginas: PaginasCroqui(
+            capa: ArquivoMarkdown(
+              conteudo: '# Bem-vindo\n![Foto da Capa](./imagens/capa.jpg)\nMais texto',
             ),
-          ],
+          ),
         );
 
         expect(
@@ -162,16 +157,11 @@ void main() {
         );
 
         final croquiComBarra = Croqui(
-          botoes: [
-            Botao(
-              texto: 'Capa',
-              destino: DestinoBotao(
-                secaoTextual: ArquivoMarkdown(
-                  conteudo: '![Capa](/mg_bau/imagens/capa.jpg)',
-                ),
-              ),
+          paginas: PaginasCroqui(
+            capa: ArquivoMarkdown(
+              conteudo: '![Capa](/mg_bau/imagens/capa.jpg)',
             ),
-          ],
+          ),
         );
         expect(
           extrator.extrairCapaPathFromMarkdown(croquiComBarra, 'mg_bau'),
@@ -181,19 +171,14 @@ void main() {
     );
 
     test(
-      'extrairCapaPathFromMarkdown retorna null quando botão capa contém URL http ou não existe',
+      'extrairCapaPathFromMarkdown retorna null quando paginas.capa contém URL http ou está ausente',
       () {
         final croquiHttp = Croqui(
-          botoes: [
-            Botao(
-              texto: 'Capa Remota',
-              destino: DestinoBotao(
-                secaoTextual: ArquivoMarkdown(
-                  conteudo: '![Capa](https://exemplo.com/capa.jpg)',
-                ),
-              ),
+          paginas: PaginasCroqui(
+            capa: ArquivoMarkdown(
+              conteudo: '![Capa](https://exemplo.com/capa.jpg)',
             ),
-          ],
+          ),
         );
 
         expect(extrator.extrairCapaPathFromMarkdown(croquiHttp, 'mg_bau'), isNull);

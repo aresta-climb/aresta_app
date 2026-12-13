@@ -364,13 +364,13 @@ class LocalizadorDestinoUid {
           nomeEntidade: entidade.grupo!.nome,
         );
 
-      case TipoEntidadeResolved.botao:
-        // Botões operam no contexto do pico
+      case TipoEntidadeResolved.pagina:
+        // Páginas textuais operam no contexto do pico
         return DestinoUidLocalizado(
           noNavegacao: picoNode,
           idCroqui: idCroqui,
           tipoDestino: 'pico',
-          nomeEntidade: entidade.botao?.texto ?? idCroqui,
+          nomeEntidade: entidade.pagina?.titulo ?? idCroqui,
         );
     }
   }

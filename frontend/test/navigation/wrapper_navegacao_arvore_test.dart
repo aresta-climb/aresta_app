@@ -585,7 +585,7 @@ void main() {
         await tester.pump();
         expect(repo.homeResetTrigger.value, equals(resetAntes + 1));
 
-        // 2. _sincronizarPicoAbertoId para TextNode, TextCarouselNode e MapasCarrosselNode
+        // 2. _sincronizarPicoAbertoId para TextNode e MapasCarrosselNode
         controller.navigateTo(
           const TextNode(
             title: 'Aviso',
@@ -596,16 +596,6 @@ void main() {
         );
         await tester.pump();
         expect(syncService.picoAbertoId.value, equals('pico_txt'));
-
-        controller.navigateTo(
-          const TextCarouselNode(
-            cragId: 'pico_carrossel_txt',
-            texts: [TextCarouselData(title: 'T1', content: 'C1')],
-            parent: HomeNode(),
-          ),
-        );
-        await tester.pump();
-        expect(syncService.picoAbertoId.value, equals('pico_carrossel_txt'));
 
         controller.navigateTo(
           const MapasCarrosselNode(

@@ -82,7 +82,7 @@ void main() {
         picos: [
           Pico(
             estado: 'Serra do Cipó',
-            precomputados: PrecomputadosPico(totalSetores: 3, totalEscaladas: 15),
+            precomputados: PrecomputadosCroqui(totalSetores: 3, totalEscaladas: 15),
           ),
         ],
       );
@@ -245,7 +245,7 @@ void main() {
         picos: [
           Pico(
             estado: 'Minas Gerais',
-            precomputados: PrecomputadosPico(
+            precomputados: PrecomputadosCroqui(
               totalSetores: 3,
               totalEscaladas: 25,
             ),
@@ -282,7 +282,7 @@ void main() {
           Pico(
             nome: 'Baú Principal',
             estado: 'São Paulo',
-            precomputados: PrecomputadosPico(
+            precomputados: PrecomputadosCroqui(
               totalSetores: 4,
               totalEscaladas: 50,
             ),

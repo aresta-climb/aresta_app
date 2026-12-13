@@ -55,7 +55,7 @@ void main() {
         picos: [
           Pico(
             estado: 'Minas Gerais',
-            precomputados: PrecomputadosPico(totalSetores: 4, totalEscaladas: 28),
+            precomputados: PrecomputadosCroqui(totalSetores: 4, totalEscaladas: 28),
           ),
         ],
       );

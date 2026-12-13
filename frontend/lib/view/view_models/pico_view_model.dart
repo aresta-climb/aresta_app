@@ -11,7 +11,7 @@ import '../../services/http/servico_download_segundo_plano.dart';
 import '../../services/http/sync_service.dart';
 import '../../services/preferencias/controlador_exploracao_clima_beta.dart';
 import '../../services/repositorio_dataset.dart';
-import '../../utils/categorizacao_pico.dart';
+import '../../utils/paginas_croqui.dart' as paginas_croqui;
 import '../function_library/pico_functions.dart';
 
 /// Modelo de apresentação e gerenciador de estado para a tela [PicoDetailsPage] (MVVM).
@@ -35,7 +35,6 @@ class PicoViewModel extends ChangeNotifier {
   final ServicoCroquiOnline _servicoCroquiOnline;
   final ServicoClimaAltimetria _servicoClima;
   final ControladorExploracaoClimaBeta _preferenciaBeta;
-  final PicoCategorizedData _categorias;
   bool _isInitiallyDownloaded;
   bool _disposed = false;
 
@@ -47,8 +46,7 @@ class PicoViewModel extends ChangeNotifier {
     ServicoCroquiOnline? servicoCroquiOnline,
     ServicoClimaAltimetria? servicoClima,
     ControladorExploracaoClimaBeta? preferenciaBeta,
-  })  : _categorias = PicoCategorizedData(croqui),
-        _servicoCroquiOnline = servicoCroquiOnline ??
+  })  : _servicoCroquiOnline = servicoCroquiOnline ??
             ServicoCroquiOnline(
               sessaoOnline: datasetRepo.gerenciadorSessaoOnline,
               verificarPicoBaixado: (id) => datasetRepo.isPicoDownloaded(id),
@@ -130,23 +128,28 @@ class PicoViewModel extends ChangeNotifier {
   /// Indica se o pico já estava baixado no momento em que a tela foi aberta.
   bool get isInitiallyDownloaded => _isInitiallyDownloaded;
 
-  /// Categorias extraídas dos botões do croqui (regras, créditos, etc.).
-  PicoCategorizedData get categorias => _categorias;
+  /// Indica se a seção "Regras e recomendações" possui páginas cadastradas.
+  bool get temRegras => paginas_croqui.temConteudoRegras(croqui);
+
+  /// Lista de páginas de regras declaradas em `Croqui.paginas.regras`.
+  List<PaginaTexto> get regras => paginas_croqui.obterPaginasRegras(croqui);
 
   /// Indica se a subpágina "Explorar Local" possui conteúdo para ser exibido.
-  bool get temExplorarLocal => _categorias.temConteudoExplorarLocal(pico);
+  bool get temExplorarLocal =>
+      paginas_croqui.temConteudoExplorarLocal(croqui, pico);
 
-  /// Indica se a subpágina "Comunidade" possui conteúdo para ser exibido.
-  bool get temComunidade => _categorias.temConteudoComunidade(pico);
+  /// Indica se o pico possui dados estruturados completos de associação local.
+  bool get temAssociacaoLocal => paginas_croqui.temAssociacaoLocal(pico);
+
+  /// Indica se a seção "Comunidade" possui conteúdo para ser exibido.
+  bool get temComunidade => paginas_croqui.temConteudoComunidade(croqui, pico);
+
+  /// Lista de páginas de comunidade declaradas em `Croqui.paginas.comunidade`.
+  List<PaginaTexto> get comunidade =>
+      paginas_croqui.obterPaginasComunidade(croqui);
 
   /// Resolve a URL do Google Maps associada ao pico, priorizando link direto e usando coordenadas como fallback.
-  String? get urlGoogleMaps => resolverUrlGoogleMapsPico(pico);
-
-  /// Lista de regras extraídas do croqui.
-  List<Botao> get regras => _categorias.regras;
-
-  /// Lista de botões de créditos e agradecimentos.
-  List<Botao> get creditos => _categorias.creditos;
+  String? get urlGoogleMaps => paginas_croqui.resolverUrlGoogleMapsPico(pico);
 
   /// Tamanho formatado em bytes vindo do catálogo disponível.
   String get tamanhoFormatado {

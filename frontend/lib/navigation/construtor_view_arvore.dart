@@ -14,6 +14,7 @@ import 'package:frontend/pages/pico.dart';
 import 'package:frontend/pages/pico_subpages/apoie_pico_page.dart';
 import 'package:frontend/pages/pico_subpages/comunidade_pico_page.dart';
 import 'package:frontend/pages/pico_subpages/explorar_local_page.dart';
+import 'package:frontend/pages/pico_subpages/regras_pico_page.dart';
 import 'package:frontend/pages/pico_subpages/setores_page.dart';
 import 'package:frontend/pages/setor.dart';
 import 'package:frontend/pages/configuracoes.dart';
@@ -26,15 +27,14 @@ import 'package:frontend/pages/via.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/theme/cores_app.dart';
+import 'package:frontend/utils/paginas_croqui.dart';
 import 'package:frontend/utils/utilitarios_markdown.dart';
-import 'package:frontend/utils/categorizacao_pico.dart';
 import 'package:frontend/view/function_library/biblioteca_funcoes_comuns.dart';
 import 'package:frontend/view/function_library/markdown_offline.dart';
 import 'package:frontend/view/view_models/pico_view_model.dart';
 import 'package:frontend/view/view_models/configuracoes_view_model.dart';
 import 'package:frontend/view/view_models/hub_perfil_caderneta_view_model.dart';
 import 'package:frontend/view/view_models/perfil_view_model.dart';
-import 'package:frontend/widgets/conteudo_modal_carrossel.dart';
 
 /// Constrói e resolve a página ([Widget]) correspondente a um nó ([NavNode]) da árvore de navegação.
 ///
@@ -48,6 +48,7 @@ Widget construirPaginaParaNo({
   if (node is PicoNode ||
       node is SetoresNode ||
       node is IndiceEscaladasNode ||
+      node is RegrasPicoNode ||
       node is ExplorarLocalNode ||
       node is ComunidadePicoNode ||
       node is ApoiePicoNode ||
@@ -55,7 +56,6 @@ Widget construirPaginaParaNo({
       node is GrupoNode ||
       node is ViaNode ||
       node is TextNode ||
-      node is TextCarouselNode ||
       node is MapasCarrosselNode) {
     String cragId = '';
     String? setorNome;
@@ -64,7 +64,6 @@ Widget construirPaginaParaNo({
 
     if (node is PicoContextNode) cragId = node.cragId;
     if (node is TextNode) cragId = node.cragId;
-    if (node is TextCarouselNode) cragId = node.cragId;
     if (node is MapasCarrosselNode) cragId = node.cragId;
 
     if (node is SetorNode) {
@@ -118,23 +117,28 @@ Widget construirPaginaParaNo({
             croqui: croqui,
             modalidadeInicial: node.modalidadeInicial,
           );
+        } else if (node is RegrasPicoNode) {
+          return RegrasPicoPage(
+            pico: pico,
+            cragId: cragId,
+            paginas: obterPaginasRegras(croqui),
+          );
         } else if (node is ExplorarLocalNode) {
           return ExplorarLocalPage(
             pico: pico,
             cragId: cragId,
-            categories: PicoCategorizedData(croqui),
+            croqui: croqui,
           );
         } else if (node is ComunidadePicoNode) {
           return ComunidadePicoPage(
             pico: pico,
             cragId: cragId,
-            categories: PicoCategorizedData(croqui),
+            croqui: croqui,
           );
         } else if (node is ApoiePicoNode) {
           return ApoiePicoPage(
             pico: pico,
             cragId: cragId,
-            categories: PicoCategorizedData(croqui),
           );
         } else if (node is MapasCarrosselNode) {
           return MapasCarrosselPage(
@@ -233,8 +237,8 @@ Widget construirPaginaParaNo({
 
 /// Constrói uma página de bottom sheet modal declarativa ([Page]) para nós modais da árvore.
 ///
-/// Trata nós do tipo [TextNode] (documentos de texto e avisos em Markdown) e [TextCarouselNode]
-/// (carrosséis deslizantes de modais informativos). Retorna `null` se o nó não for modal.
+/// Trata nós do tipo [TextNode] (documentos de texto e avisos em Markdown).
+/// Retorna `null` se o nó não for modal.
 Page? construirPaginaModalParaNo(NavNode node) {
   if (node is TextNode) {
     return ModalBottomSheetPage(
@@ -317,27 +321,6 @@ Page? construirPaginaModalParaNo(NavNode node) {
                   },
                 ),
               ],
-            );
-          },
-        );
-      },
-    );
-  }
-
-  if (node is TextCarouselNode) {
-    return ModalBottomSheetPage(
-      key: ValueKey(node.toString()),
-      isScrollControlled: true,
-      builder: (context) {
-        return DraggableScrollableSheet(
-          initialChildSize: 0.6,
-          minChildSize: 0.4,
-          maxChildSize: 0.9,
-          expand: false,
-          builder: (context, scrollController) {
-            return TextCarouselModalContent(
-              node: node,
-              scrollController: scrollController,
             );
           },
         );

@@ -563,7 +563,7 @@ class RepositorioCatalogo {
   }
 
   /// Resolve em $O(1)$ os metadados enriquecidos ([ItemCatalogoBusca]) de uma entidade
-  /// (`escalada`, `setor`, `grupo`, `botao` ou `pico`) a partir do seu [uid] ou `id_slug`.
+  /// (`escalada`, `setor`, `grupo`, `pagina` ou `pico`) a partir do seu [uid] ou `id_slug`.
   ///
   /// Retorna `null` caso o banco `catalogo.db` ainda não exista ou o [uid] não conste no catálogo.
   Future<ItemCatalogoBusca?> obterItemPorUid(String uid) {

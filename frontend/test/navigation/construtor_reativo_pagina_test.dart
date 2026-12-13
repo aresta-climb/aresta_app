@@ -428,12 +428,12 @@ void main() {
     testWidgets(
       'Deve fornecer DatasetResolver compartilhado do Pico e Croqui via PageListenableBuilder.resolverOf',
       (WidgetTester tester) async {
-        final botao = Botao()
-          ..uid = 'btn_apoie_1'
-          ..texto = 'Apoie';
+        final pagina = PaginaTexto()
+          ..uid = 'pg_apoie_1'
+          ..titulo = 'Apoie';
         final croqui = Croqui()
           ..id = 'pico_compartilhado'
-          ..botoes.add(botao);
+          ..paginas = PaginasCroqui(comunidade: [pagina]);
         final pico = Pico()..nome = 'Pico Compartilhado';
         croqui.picos.add(pico);
 
@@ -466,7 +466,7 @@ void main() {
 
         expect(resolverDoContexto, isNotNull);
         expect(identical(resolverDoContexto, DatasetResolver(pico: pico)), isTrue);
-        expect(resolverDoContexto!.obterPorUid('btn_apoie_1')?.botao?.texto, equals('Apoie'));
+        expect(resolverDoContexto!.obterPorUid('pg_apoie_1')?.pagina?.titulo, equals('Apoie'));
       },
     );
 

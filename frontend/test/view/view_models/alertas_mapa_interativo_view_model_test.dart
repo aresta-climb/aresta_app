@@ -103,7 +103,7 @@ void main() {
         uid: 'poi_grupo_n',
         quadrado: BoundingQuadrado(x: 800, y: 200, lado: 50),
       );
-      final refBotao = Mapa_Referencia(alvoUid: 'btn1', pontosUids: ['poi_inex']);
+      final refPagina = Mapa_Referencia(alvoUid: 'pg1', pontosUids: ['poi_inex']);
 
       final refVia = Mapa_Referencia(
         alvoUid: uidFarao,
@@ -123,7 +123,7 @@ void main() {
         larguraMapa: 1000,
         alturaMapa: 1000,
         pontosDeInteresse: [poiLinha, poiSetor, poiGrupo],
-        referencias: [refVia, refSetor, refGrupo, refBotao],
+        referencias: [refVia, refSetor, refGrupo, refPagina],
       );
 
       final vm = AlertasMapaInterativoViewModel(
@@ -141,7 +141,7 @@ void main() {
             tipo: TipoEntidadeResolved.grupo,
             grupo: grupoNorte,
           ),
-          refBotao: ResolvedDataset(tipo: TipoEntidadeResolved.botao),
+          refPagina: ResolvedDataset(tipo: TipoEntidadeResolved.pagina),
         },
         repositorioInteracoes: repoFake,
         duracaoJanelaDesfazer: const Duration(milliseconds: 50),

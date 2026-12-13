@@ -116,7 +116,7 @@ void main() {
             nome: 'Itacolomi Principal',
             estado: 'Minas Gerais',
             localizacao: Coordenada(latitude: -204000000, longitude: -435000000),
-            precomputados: PrecomputadosPico(
+            precomputados: PrecomputadosCroqui(
               totalEscaladas: 15,
               totalSetores: 3,
               totalEsportivas: 10,
