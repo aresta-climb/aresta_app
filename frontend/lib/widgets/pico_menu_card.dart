@@ -18,7 +18,7 @@ class PicoMenuCard extends StatelessWidget {
   const PicoMenuCard({
     super.key,
     required this.title,
-    required this.subtitle,
+    this.subtitle = '',
     required this.icon,
     required this.iconColor,
     required this.backgroundColor,
@@ -30,6 +30,7 @@ class PicoMenuCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final temSubtitulo = subtitle.trim().isNotEmpty;
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -80,17 +81,19 @@ class PicoMenuCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        subtitle,
-                        style: TextStyle(
-                          color: subtitleColor,
-                          fontSize: 11,
-                          height: 1.3,
+                      if (temSubtitulo) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          subtitle,
+                          style: TextStyle(
+                            color: subtitleColor,
+                            fontSize: 11,
+                            height: 1.3,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                      ],
                     ],
                   ),
                 ],
@@ -120,15 +123,17 @@ class PicoMenuCard extends StatelessWidget {
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          subtitle,
-                          style: TextStyle(
-                            color: subtitleColor,
-                            fontSize: 12,
-                            height: 1.3,
+                        if (temSubtitulo) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            subtitle,
+                            style: TextStyle(
+                              color: subtitleColor,
+                              fontSize: 12,
+                              height: 1.3,
+                            ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),

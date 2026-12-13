@@ -1,22 +1,20 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
-import '../../main.dart';
 import 'package:flutter/material.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../idioma/tradutor_app.dart';
+import '../../main.dart';
+import '../../navigation/arvore_navegacao.dart';
+import '../../theme/cores_app.dart';
+import '../../utils/paginas_croqui.dart';
 import '../../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../../view/function_library/comunidade_functions.dart';
 import '../../view/function_library/markdown_offline.dart';
-import '../../utils/categorizacao_pico.dart';
 import '../../widgets/pico_menu_card.dart';
-import '../../theme/cores_app.dart';
-import '../../navigation/arvore_navegacao.dart';
 
-/// Subpágina dedicada a apresentar dados de acesso, contexto e exploração do pico.
-///
-/// Exibe seções de introdução, sobre o local, instruções de como chegar e atalho
-/// direto para abertura no Google Maps com rota predefinida.
+/// Subpágina dedicada a apresentar a capa opcional, atalho para o Google Maps
+/// e as páginas informativas de `Croqui.paginas.explorar` na ordem declarada no Protobuf.
 class ExplorarLocalPage extends StatelessWidget {
   /// Dados gerais do pico.
   final Pico pico;
@@ -24,8 +22,8 @@ class ExplorarLocalPage extends StatelessWidget {
   /// Identificador do croqui/crag.
   final String cragId;
 
-  /// Categorias semânticas extraídas dos botões e textos do croqui.
-  final PicoCategorizedData categories;
+  /// Objeto completo do croqui com `Croqui.paginas`.
+  final Croqui croqui;
 
   /// Callback opcional para abertura de link externo, facilitando testes e injeção de dependência.
   final Future<void> Function(String url, String nomeServico)? aoAbrirLinkExterno;
@@ -34,12 +32,17 @@ class ExplorarLocalPage extends StatelessWidget {
     super.key,
     required this.pico,
     required this.cragId,
-    required this.categories,
+    required this.croqui,
     this.aoAbrirLinkExterno,
   });
 
-  void _pushTextNode(BuildContext context, String title, String content, {IconData? icon}) {
-    final treeNav = TreeNavigationWrapper.currentTreeController;
+  void _abrirTextoUnico(
+    BuildContext context,
+    String title,
+    String content, {
+    IconData? icon,
+  }) {
+    final treeNav = TreeNavigationWrapper.maybeOf(context)?.treeController;
     if (treeNav != null) {
       treeNav.navigateTo(
         TextNode(
@@ -56,13 +59,14 @@ class ExplorarLocalPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final urlMaps = resolverUrlGoogleMapsPico(pico);
+    final paginasExplorar = obterPaginasExplorar(croqui);
+    final exibirCapa = temCapaCroqui(croqui);
 
     return ValueListenableBuilder<IdiomaApp>(
       valueListenable: ControladorIdiomaApp.instancia.notificadorIdioma,
       builder: (context, _, _) {
         final tituloSobre = context.tr(ChaveTexto.picoSubSobreLocal);
         final subSobre = context.tr(ChaveTexto.picoSubSobreLocalSubtitulo);
-        final tituloChegar = context.tr(ChaveTexto.picoSubComoChegar);
 
         return Scaffold(
           backgroundColor: context.colors.deepBasalt,
@@ -82,137 +86,13 @@ class ExplorarLocalPage extends StatelessWidget {
             ),
             child: Column(
               children: [
-                if (categories.capa.isNotEmpty) ...[
+                if (exibirCapa) ...[
                   OfflineMarkdown(
-                    data: categories.capa.first.destino.secaoTextual.conteudo,
+                    data: croqui.paginas.capa.conteudo,
                     cragId: cragId,
                   ),
                   const SizedBox(height: 24),
                 ],
-                if (categories.introducao.isNotEmpty)
-                  ...categories.introducao.map(
-                    (b) => PicoMenuCard(
-                      title: b.texto,
-                      subtitle: context.tr(ChaveTexto.picoSubIntroSubtitulo),
-                      icon: Icons.info_outline,
-                      iconColor: context.colors.ashGrey,
-                      backgroundColor: context.colors.caveShadow,
-                      titleColor: context.colors.chalkWhite,
-                      subtitleColor: context.colors.fishBone,
-                      onTap: () => _pushTextNode(
-                        context,
-                        b.texto,
-                        b.destino.secaoTextual.conteudo,
-                        icon: Icons.info_outline,
-                      ),
-                    ),
-                  ),
-
-                if (categories.sobre.isNotEmpty)
-                  PicoMenuCard(
-                    title: tituloSobre,
-                    subtitle: categories.sobre.length == 1
-                        ? categories.sobre.first.texto
-                        : subSobre,
-                    icon: Icons.menu_book,
-                    iconColor: context.colors.dryMoss,
-                    backgroundColor: context.colors.caveShadow,
-                    titleColor: context.colors.chalkWhite,
-                    subtitleColor: context.colors.fishBone,
-                    onTap: () {
-                      if (categories.sobre.length == 1) {
-                        _pushTextNode(
-                          context,
-                          tituloSobre,
-                          categories.sobre.first.destino.secaoTextual.conteudo,
-                          icon: Icons.menu_book,
-                        );
-                      } else {
-                        final carouselData = categories.sobre
-                            .map(
-                              (b) => TextCarouselData(
-                                title: b.texto,
-                                content: b.destino.secaoTextual.conteudo,
-                                icon: Icons.menu_book,
-                              ),
-                            )
-                            .toList();
-                        final treeNav =
-                            TreeNavigationWrapper.currentTreeController;
-                        if (treeNav != null) {
-                          treeNav.navigateTo(
-                            TextCarouselNode(
-                              cragId: cragId,
-                              texts: carouselData,
-                              parent: treeNav.currentNode,
-                            ),
-                          );
-                        }
-                      }
-                    },
-                  ),
-                if (categories.sobre.isEmpty && pico.descricao.isNotEmpty)
-                  PicoMenuCard(
-                    title: tituloSobre,
-                    subtitle: subSobre,
-                    icon: Icons.menu_book,
-                    iconColor: context.colors.dryMoss,
-                    backgroundColor: context.colors.caveShadow,
-                    titleColor: context.colors.chalkWhite,
-                    subtitleColor: context.colors.fishBone,
-                    onTap: () => _pushTextNode(
-                      context,
-                      tituloSobre,
-                      pico.descricao,
-                      icon: Icons.menu_book,
-                    ),
-                  ),
-
-                if (categories.comoChegar.isNotEmpty)
-                  PicoMenuCard(
-                    title: tituloChegar,
-                    subtitle: categories.comoChegar.length == 1
-                        ? categories.comoChegar.first.texto
-                        : context.tr(ChaveTexto.picoSubComoChegarSubtitulo),
-                    icon: Icons.near_me,
-                    iconColor: context.colors.rustIron,
-                    backgroundColor: context.colors.caveShadow,
-                    titleColor: context.colors.chalkWhite,
-                    subtitleColor: context.colors.fishBone,
-                    onTap: () {
-                      if (categories.comoChegar.length == 1) {
-                        _pushTextNode(
-                          context,
-                          tituloChegar,
-                          categories
-                              .comoChegar.first.destino.secaoTextual.conteudo,
-                          icon: Icons.near_me,
-                        );
-                      } else {
-                        final carouselData = categories.comoChegar
-                            .map(
-                              (b) => TextCarouselData(
-                                title: b.texto,
-                                content: b.destino.secaoTextual.conteudo,
-                                icon: Icons.near_me,
-                              ),
-                            )
-                            .toList();
-                        final treeNav =
-                            TreeNavigationWrapper.currentTreeController;
-                        if (treeNav != null) {
-                          treeNav.navigateTo(
-                            TextCarouselNode(
-                              cragId: cragId,
-                              texts: carouselData,
-                              parent: treeNav.currentNode,
-                            ),
-                          );
-                        }
-                      }
-                    },
-                  ),
-
                 if (urlMaps != null)
                   PicoMenuCard(
                     title: context.tr(ChaveTexto.picoSubAbrirMaps),
@@ -230,23 +110,36 @@ class ExplorarLocalPage extends StatelessWidget {
                       }
                     },
                   ),
-
-                if (categories.outros.isNotEmpty)
-                  ...categories.outros.map(
-                    (b) => PicoMenuCard(
-                      title: b.texto,
-                      subtitle: context.tr(ChaveTexto.picoSubExtrasSubtitulo),
-                      icon: Icons.info_outline,
-                      iconColor: context.colors.ashGrey,
-                      backgroundColor: context.colors.caveShadow,
-                      titleColor: context.colors.chalkWhite,
-                      subtitleColor: context.colors.fishBone,
-                      onTap: () => _pushTextNode(
-                        context,
-                        b.texto,
-                        b.destino.secaoTextual.conteudo,
-                        icon: Icons.info_outline,
-                      ),
+                for (final pagina in paginasExplorar)
+                  PicoMenuCard(
+                    title: pagina.titulo,
+                    subtitle: pagina.subtitulo,
+                    icon: Icons.explore_outlined,
+                    iconColor: context.colors.beastHide,
+                    backgroundColor: context.colors.caveShadow,
+                    titleColor: context.colors.chalkWhite,
+                    subtitleColor: context.colors.fishBone,
+                    onTap: () => _abrirTextoUnico(
+                      context,
+                      pagina.titulo,
+                      pagina.conteudo.conteudo,
+                      icon: Icons.explore_outlined,
+                    ),
+                  ),
+                if (pico.descricao.trim().isNotEmpty)
+                  PicoMenuCard(
+                    title: tituloSobre,
+                    subtitle: subSobre,
+                    icon: Icons.menu_book,
+                    iconColor: context.colors.dryMoss,
+                    backgroundColor: context.colors.caveShadow,
+                    titleColor: context.colors.chalkWhite,
+                    subtitleColor: context.colors.fishBone,
+                    onTap: () => _abrirTextoUnico(
+                      context,
+                      tituloSobre,
+                      pico.descricao,
+                      icon: Icons.menu_book,
                     ),
                   ),
               ],

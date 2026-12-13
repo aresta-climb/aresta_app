@@ -4211,10 +4211,12 @@ void main() {
             );
           final croqui = Croqui()
             ..id = 'pico_reuso'
-            ..botoes.add(
-              Botao()
-                ..uid = 'btn_1'
-                ..texto = 'Botao 1',
+            ..paginas = PaginasCroqui(
+              explorar: [
+                PaginaTexto()
+                  ..uid = 'pg_1'
+                  ..titulo = 'Pagina 1',
+              ],
             );
 
           final resolverPreexistente = DatasetResolver(pico: pico, croqui: croqui);
@@ -4263,7 +4265,7 @@ void main() {
 
           final resolverAposMapa = DatasetResolver(pico: pico);
           expect(identical(resolverPreexistente, resolverAposMapa), isTrue);
-          expect(resolverAposMapa.obterPorUid('btn_1')?.botao?.texto, equals('Botao 1'));
+          expect(resolverAposMapa.obterPorUid('pg_1')?.pagina?.titulo, equals('Pagina 1'));
         },
       );
 

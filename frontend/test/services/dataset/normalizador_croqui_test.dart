@@ -32,11 +32,11 @@ void main() {
         SetorOuGrupo(setor: ArquivoSetor(conteudo: setorDireto)),
       );
 
-      // Botão no croqui
-      final botao = Botao()..texto = 'Regras de Acesso';
+      // Página textual no croqui
+      final pagina = PaginaTexto()..titulo = 'Regras de Acesso';
       final croqui = Croqui()
         ..picos.add(pico)
-        ..botoes.add(botao);
+        ..paginas = (PaginasCroqui()..regras.add(pagina));
 
       NormalizadorCroqui.normalizarCroqui(croqui);
 
@@ -56,8 +56,8 @@ void main() {
         equals('sintetico:escalada::Bloco Isolado:Fenda da Lua'),
       );
 
-      // Botões legados não devem receber UID sintético
-      expect(botao.uid, isEmpty);
+      // Páginas textuais sem UID não recebem UID sintético
+      expect(pagina.uid, isEmpty);
     });
 
     test('normaliza pontos de interesse e referências em mapas de setor com grupo', () {

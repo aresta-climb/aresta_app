@@ -836,7 +836,7 @@ void main() {
   );
 
   testWidgets(
-    'PicoDetailsPage dispara telemetria ao tocar nos cards de Setores & Escaladas, Explorar Local, Regras e Comunidade',
+    'PicoDetailsPage renderiza cards na ordem canônica (Regras -> Setores -> Explorar -> Comunidade) e dispara telemetria ao tocar',
     (tester) async {
       tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1.0;
@@ -856,18 +856,36 @@ void main() {
         ),
       );
 
-      final croqui = Croqui()
-        ..botoes.addAll([
-          Botao()
-            ..texto = 'Como chegar'
-            ..destino = (DestinoBotao()..secaoTextual = ArquivoMarkdown(conteudo: 'Texto acesso')),
-          Botao()
-            ..texto = 'Comunidade local'
-            ..destino = (DestinoBotao()..secaoTextual = ArquivoMarkdown(conteudo: 'Texto comunidade')),
-          Botao()
-            ..texto = 'Créditos e Autores'
-            ..destino = (DestinoBotao()..secaoTextual = ArquivoMarkdown(conteudo: 'Texto autores')),
-        ]);
+      final croqui = Croqui(
+        paginas: PaginasCroqui(
+          regras: [
+            PaginaTexto(
+              uid: 'reg1',
+              titulo: 'Regras de Conduta',
+              conteudo: ArquivoMarkdown(conteudo: 'Texto regras'),
+            ),
+          ],
+          explorar: [
+            PaginaTexto(
+              uid: 'exp1',
+              titulo: 'Como chegar',
+              conteudo: ArquivoMarkdown(conteudo: 'Texto acesso'),
+            ),
+          ],
+          comunidade: [
+            PaginaTexto(
+              uid: 'com1',
+              titulo: 'Comunidade local',
+              conteudo: ArquivoMarkdown(conteudo: 'Texto comunidade'),
+            ),
+            PaginaTexto(
+              uid: 'com2',
+              titulo: 'Créditos e Autores',
+              conteudo: ArquivoMarkdown(conteudo: 'Texto autores'),
+            ),
+          ],
+        ),
+      );
 
       await tester.pumpWidget(
         MaterialApp(
@@ -890,44 +908,55 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      // Ordem vertical canônica: Regras -> Setores -> Explorar -> Comunidade (sem card avulso de Créditos)
+      final posRegras = tester.getTopLeft(find.text('Regras e recomendações')).dy;
+      final posSetores = tester.getTopLeft(find.text('Setores & Escaladas')).dy;
+      final posExplorar = tester.getTopLeft(find.text('Explorar Local')).dy;
+      final posComunidade = tester.getTopLeft(find.text('Comunidade')).dy;
+
+      expect(posRegras, lessThan(posSetores));
+      expect(posSetores, lessThan(posExplorar));
+      expect(posExplorar, lessThan(posComunidade));
+      expect(find.text('Créditos e Autores'), findsNothing);
+
+      // Teste Regras (1 item -> abre TextNode direto)
+      mockTelemetry.clear();
+      await tester.tap(find.text('Regras e recomendações'));
+      await tester.pumpAndSettle();
+      expect(mockTelemetry.recordedEvents, contains('navegacao_pico_hub'));
+      expect(mockTelemetry.recordedParams['navegacao_pico_hub']!['acao'], 'abrir_regras');
+      expect(tree.currentNode, isA<TextNode>());
+      expect((tree.currentNode as TextNode).title, equals('Regras de Conduta'));
+      tree.goBack();
+      await tester.pumpAndSettle();
+
       // Teste Setores & Escaladas
       mockTelemetry.clear();
       await tester.tap(find.text('Setores & Escaladas'));
       await tester.pumpAndSettle();
       expect(mockTelemetry.recordedEvents, contains('navegacao_pico_hub'));
       expect(mockTelemetry.recordedParams['navegacao_pico_hub']!['acao'], 'abrir_setores_e_escaladas');
+      expect(tree.currentNode, isA<SetoresNode>());
+      tree.goBack();
+      await tester.pumpAndSettle();
 
-      // Teste Explorar Local
+      // Teste Explorar Local (sempre abre submenu ExplorarLocalNode)
       mockTelemetry.clear();
       await tester.tap(find.text('Explorar Local'));
       await tester.pumpAndSettle();
       expect(mockTelemetry.recordedEvents, contains('navegacao_pico_hub'));
       expect(mockTelemetry.recordedParams['navegacao_pico_hub']!['acao'], 'abrir_explorar_local');
-
-      // Teste Regras
-      mockTelemetry.clear();
-      await tester.tap(find.text('Regras e recomendações'));
-      await tester.pumpAndSettle();
-      expect(mockTelemetry.recordedEvents, contains('navegacao_pico_hub'));
-      expect(mockTelemetry.recordedParams['navegacao_pico_hub']!['acao'], 'abrir_regras');
-
-      // Fecha o bottom sheet de regras
-      Navigator.of(tester.element(find.byType(BottomSheet))).pop();
+      expect(tree.currentNode, isA<ExplorarLocalNode>());
+      tree.goBack();
       await tester.pumpAndSettle();
 
-      // Teste Comunidade
+      // Teste Comunidade (2 itens -> abre submenu ComunidadePicoNode)
       mockTelemetry.clear();
       await tester.tap(find.text('Comunidade'));
       await tester.pumpAndSettle();
       expect(mockTelemetry.recordedEvents, contains('navegacao_pico_hub'));
       expect(mockTelemetry.recordedParams['navegacao_pico_hub']!['acao'], 'abrir_comunidade');
-
-      // Teste Créditos
-      mockTelemetry.clear();
-      await tester.tap(find.text('Créditos e Autores'));
-      await tester.pumpAndSettle();
-      expect(mockTelemetry.recordedEvents, contains('navegacao_pico_hub'));
-      expect(mockTelemetry.recordedParams['navegacao_pico_hub']!['acao'], 'abrir_creditos');
+      expect(tree.currentNode, isA<ComunidadePicoNode>());
     },
   );
 
@@ -1234,9 +1263,9 @@ void main() {
     },
   );
 
-  group('PicoDetailsPage - Visibilidade condicional de subpáginas e regras', () {
+  group('PicoDetailsPage - Visibilidade condicional e abertura direta de subpáginas', () {
     testWidgets(
-      'oculta cards de Explorar Local e Comunidade quando não há conteúdo, mas mantém Regras e recomendações',
+      'oculta Regras, Explorar Local e Comunidade quando vazias, mantendo Setores & Escaladas',
       (tester) async {
         final datasetRepo = _FakeDatasetRepository();
         final pico = Pico()..nome = 'Pico Sem Detalhes'..estado = 'MG';
@@ -1255,17 +1284,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        expect(find.text('Regras e recomendações'), findsNothing);
         expect(find.text('Explorar Local'), findsNothing);
         expect(find.text('Comunidade'), findsNothing);
-        expect(find.text('Regras e recomendações'), findsOneWidget);
-
-        await tester.tap(find.text('Regras e recomendações'));
-        await tester.pumpAndSettle();
-
-        expect(
-          find.textContaining('Nenhuma regra específica cadastrada para este local'),
-          findsOneWidget,
-        );
+        expect(find.text('Setores & Escaladas'), findsOneWidget);
       },
     );
 
@@ -1295,42 +1317,95 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Explorar Local'), findsOneWidget);
+        expect(find.text('Regras e recomendações'), findsNothing);
         expect(find.text('Comunidade'), findsNothing);
       },
     );
 
     testWidgets(
-      'exibe card Comunidade quando croqui possui botão de comunidade',
+      'abre RegrasPicoNode quando há múltiplas páginas de regras e abre TextNode direto quando Comunidade tem 1 página sem associação',
       (tester) async {
-        final datasetRepo = _FakeDatasetRepository();
-        final pico = Pico()
-          ..nome = 'Pico com Comunidade'
-          ..estado = 'MG';
-        final croqui = Croqui()
-          ..botoes.add(
-            Botao(
-              texto: 'Comunidade Local',
-              destino: DestinoBotao(
-                secaoTextual: ArquivoMarkdown()..conteudo = 'Grupo WhatsApp',
-              ),
+        tester.view.physicalSize = const Size(800, 2400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
+        final syncService = SyncService(datasetRepository: datasetRepo);
+        final tree = TreeNavigationController(
+          estadoInicial: ArvoreNavegacao(
+            noAtual: const PicoNode(
+              cragId: 'br_mg_comunidade',
+              parent: HomeNode(),
             ),
-          );
+          ),
+        );
+
+        final pico = Pico()
+          ..nome = 'Pico com Submenus'
+          ..estado = 'MG';
+        final croqui = Croqui(
+          paginas: PaginasCroqui(
+            regras: [
+              PaginaTexto(
+                uid: 'r1',
+                titulo: 'Regra Ambiental',
+                conteudo: ArquivoMarkdown(conteudo: 'Não deixe lixo.'),
+              ),
+              PaginaTexto(
+                uid: 'r2',
+                titulo: 'Regra de Acesso',
+                conteudo: ArquivoMarkdown(conteudo: 'Feche a porteira.'),
+              ),
+            ],
+            comunidade: [
+              PaginaTexto(
+                uid: 'c1',
+                titulo: 'Comunidade Local',
+                conteudo: ArquivoMarkdown(conteudo: 'Grupo WhatsApp'),
+              ),
+            ],
+          ),
+        );
 
         await tester.pumpWidget(
           MaterialApp(
             theme: construirTemaEscuro(),
-            home: _criarPicoDetailsPage(
-              pico: pico,
-              croqui: croqui,
-              cragId: 'br_mg_comunidade',
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
               datasetRepo: datasetRepo,
+              syncService: syncService,
+              treeController: tree,
+              child: Scaffold(
+                body: _criarPicoDetailsPage(
+                  pico: pico,
+                  croqui: croqui,
+                  cragId: 'br_mg_comunidade',
+                  datasetRepo: datasetRepo,
+                ),
+              ),
             ),
           ),
         );
         await tester.pumpAndSettle();
 
+        expect(find.text('Regras e recomendações'), findsOneWidget);
         expect(find.text('Comunidade'), findsOneWidget);
         expect(find.text('Explorar Local'), findsNothing);
+
+        // Múltiplas regras -> abre submenu RegrasPicoNode
+        await tester.tap(find.text('Regras e recomendações'));
+        await tester.pumpAndSettle();
+        expect(tree.currentNode, isA<RegrasPicoNode>());
+        tree.goBack();
+        await tester.pumpAndSettle();
+
+        // 1 item em Comunidade (sem associação local) -> abre TextNode direto
+        await tester.tap(find.text('Comunidade'));
+        await tester.pumpAndSettle();
+        expect(tree.currentNode, isA<TextNode>());
+        final nodeCom = tree.currentNode as TextNode;
+        expect(nodeCom.title, equals('Comunidade Local'));
+        expect(nodeCom.content, equals('Grupo WhatsApp'));
       },
     );
 

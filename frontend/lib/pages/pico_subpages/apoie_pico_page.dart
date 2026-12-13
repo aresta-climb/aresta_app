@@ -1,45 +1,26 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
-import '../../main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../idioma/tradutor_app.dart';
-import '../../view/function_library/biblioteca_funcoes_comuns.dart';
-import '../../utils/categorizacao_pico.dart';
-import '../../widgets/pico_menu_card.dart';
-import '../../theme/cores_app.dart';
-import '../../navigation/arvore_navegacao.dart';
 import '../../services/firebase/telemetria.dart';
-import 'package:url_launcher/url_launcher.dart';
+import '../../theme/cores_app.dart';
+import '../../view/function_library/biblioteca_funcoes_comuns.dart';
+import '../../widgets/pico_menu_card.dart';
 
+/// Subpágina dedicada às ações de apoio, doação via PIX e contato de manutenção do pico.
 class ApoiePicoPage extends StatelessWidget {
   final Pico pico;
   final String cragId;
-  final PicoCategorizedData categories;
 
   const ApoiePicoPage({
     super.key,
     required this.pico,
     required this.cragId,
-    required this.categories,
   });
-
-  void _pushTextNode(BuildContext context, String title, String content, {IconData? icon}) {
-    final treeNav = TreeNavigationWrapper.currentTreeController;
-    if (treeNav != null) {
-      treeNav.navigateTo(
-        TextNode(
-          title: title,
-          content: content,
-          cragId: cragId,
-          icon: icon,
-          parent: treeNav.currentNode,
-        ),
-      );
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -90,28 +71,6 @@ class ApoiePicoPage extends StatelessWidget {
                       );
                     },
                   ),
-
-                if (categories.apoioProdutos.isNotEmpty)
-                  ...categories.apoioProdutos.map(
-                    (b) => PicoMenuCard(
-                      title: context.tr(ChaveTexto.picoSubProdutos),
-                      subtitle: b.texto,
-                      icon: Icons.layers,
-                      iconColor: context.colors.beastHide,
-                      backgroundColor: context.colors.caveShadow,
-                      titleColor: context.colors.chalkWhite,
-                      subtitleColor: context.colors.chalkWhite.withValues(
-                        alpha: 0.7,
-                      ),
-                      onTap: () => _pushTextNode(
-                        context,
-                        context.tr(ChaveTexto.picoSubProdutos),
-                        b.destino.secaoTextual.conteudo,
-                        icon: Icons.shopping_bag,
-                      ),
-                    ),
-                  ),
-
                 if (pico.patrocinadores.isNotEmpty)
                   PicoMenuCard(
                     title: context.tr(ChaveTexto.picoSubPatrocinador),
@@ -132,7 +91,6 @@ class ApoiePicoPage extends StatelessWidget {
                       );
                     },
                   ),
-
                 PicoMenuCard(
                   title: context.tr(ChaveTexto.picoSubEnviarInfo),
                   subtitle: context.tr(ChaveTexto.picoSubEnviarInfoSubtitulo),

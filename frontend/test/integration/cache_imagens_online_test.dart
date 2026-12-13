@@ -10,7 +10,6 @@ import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/pages/pico_subpages/explorar_local_page.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/editor_croqui.dart';
-import 'package:frontend/utils/categorizacao_pico.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
@@ -109,19 +108,13 @@ void main() {
             ..caminho = 'capa.png'
             ..checksumSha256 = hashSha256Capa,
         )
-        ..botoes.add(
-          Botao()
-            ..texto = 'Capa'
-            ..destino = (DestinoBotao()
-              ..secaoTextual = (ArquivoMarkdown()
-                ..conteudo = '![Capa do Local](capa.png)')),
+        ..paginas = PaginasCroqui(
+          capa: ArquivoMarkdown(conteudo: '![Capa do Local](capa.png)'),
         );
 
       // Indexa o checksum SHA-256 no DatasetRepository para resolução automática
       repositorioDataset.indexarMidiasDoCroqui(idPico, croqui);
       repositorioDataset.gerenciadorSessaoOnline.registrarCroquiOnline(idPico, croqui);
-
-      final categorias = PicoCategorizedData(croqui);
 
       // 1. Abre a página ExplorarLocalPage pela primeira vez dentro do contexto assíncrono real
       await tester.runAsync(() async {
@@ -133,7 +126,7 @@ void main() {
                   builder: (context) => ExplorarLocalPage(
                     pico: pico,
                     cragId: idPico,
-                    categories: categorias,
+                    croqui: croqui,
                   ),
                 );
               },
@@ -170,7 +163,7 @@ void main() {
                         builder: (_) => ExplorarLocalPage(
                           pico: pico,
                           cragId: idPico,
-                          categories: categorias,
+                          croqui: croqui,
                         ),
                       ),
                     );

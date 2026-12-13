@@ -12,7 +12,7 @@ import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 /// - Cópia de `id` para `uid` e `label` para `rotulo` em [Mapa_PontoDeInteresse].
 /// - Cópia de `ids` para `pontosUids` e síntese de `alvoUid` em [Mapa_Referencia].
 ///
-/// Botões legados não recebem UID sintético pois não são alvos de referências em croquis antigos.
+/// Páginas textuais de `Croqui.paginas` preservam seus UIDs originais sem síntese adicional.
 abstract final class NormalizadorCroqui {
   /// Rastreia via referências fracas quais instâncias já foram normalizadas in-place,
   /// garantindo idempotência em O(1) sem impedir a coleta de lixo (GC).

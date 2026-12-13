@@ -4,181 +4,17 @@
 import 'package:flutter/material.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../idioma/tradutor_app.dart';
-import 'package:frontend/navigation/arvore_navegacao.dart';
-import 'package:frontend/main.dart';
 import 'biblioteca_funcoes_comuns.dart';
-import 'markdown_offline.dart';
 import 'package:fuzzy/fuzzy.dart';
 import 'via_functions.dart';
 import '../../navigation/funcoes_navegacao.dart';
 import '../../services/firebase/performance_telemetria.dart';
 import '../../services/firebase/telemetria.dart';
 import '../../services/repositorio_dataset.dart';
-import '../../widgets/mapa_thumbnail.dart';
 import '../../theme/cores_app.dart';
 import '../../widgets/badges_modalidades.dart';
 import '../../widgets/navegacao/botao_voltar_com_retorno_inicio.dart';
 import '../../utils/consolidador_modalidades.dart';
-
-/// Filtra e retorna apenas os botões que possuem destino do tipo seção textual.
-List<Botao> getSecaoBotoes(Croqui croqui) {
-  return croqui.botoes
-      .where((b) => b.hasDestino() && b.destino.hasSecaoTextual())
-      .toList();
-}
-
-/// Retorna os botões de seção textual que são considerados de "capa" (contêm "capa" no texto).
-List<Botao> getCapaBotoes(List<Botao> botoes) {
-  return botoes.where((b) => b.texto.toLowerCase().contains('capa')).toList();
-}
-
-/// Retorna os botões de seção textual que não são de capa.
-List<Botao> getOtherBotoes(List<Botao> botoes) {
-  return botoes.where((b) => !b.texto.toLowerCase().contains('capa')).toList();
-}
-
-/// Constrói o corpo rolável principal da página do Pico.
-///
-/// Ele extrai a descrição e itera por todos os setores disponíveis para renderizá-los.
-Widget buildPicoBody(
-  BuildContext context,
-  Pico pico,
-  Croqui croqui,
-  String cragId, [
-  GlobalKey? mapaKey,
-]) {
-  final secaoBotoes = getSecaoBotoes(croqui);
-  final capaBotoes = getCapaBotoes(secaoBotoes);
-  final otherBotoes = getOtherBotoes(secaoBotoes);
-
-  return SingleChildScrollView(
-    padding: const EdgeInsets.all(20),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildHeader(context.tr(ChaveTexto.picoInfoLocal)),
-        _buildInfoRow(context.tr(ChaveTexto.picoCampoNome), pico.nome),
-        if (pico.descricao.isNotEmpty) ...[
-          const SizedBox(height: 10),
-          OfflineMarkdown(data: pico.descricao, cragId: cragId),
-          const SizedBox(height: 10),
-        ],
-        if (pico.estado.isNotEmpty)
-          _buildInfoRow(context.tr(ChaveTexto.picoCampoEstado), pico.estado),
-        const SizedBox(height: 20),
-
-        if (capaBotoes.isNotEmpty) ...[
-          ...capaBotoes.map((b) {
-            final md = b.destino.secaoTextual;
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 20),
-              child: OfflineMarkdown(data: md.conteudo, cragId: cragId),
-            );
-          }),
-          const SizedBox(height: 10),
-        ],
-
-        if (otherBotoes.isNotEmpty) ...[
-          _buildHeader(context.tr(ChaveTexto.picoMaisInfoSecao)),
-          ...otherBotoes.map((b) => buildBotaoTile(context, b, cragId)),
-          const SizedBox(height: 20),
-        ],
-
-        if (pico.hasMapasGerais() &&
-            pico.mapasGerais.hasConteudo() &&
-            pico.mapasGerais.conteudo.mapas.isNotEmpty) ...[
-          (() {
-            final validMapas = pico.mapasGerais.conteudo.mapas
-                .where(
-                  (m) =>
-                      m.caminhoImagemMapa.isNotEmpty &&
-                      m.larguraMapa > 0 &&
-                      m.alturaMapa > 0,
-                )
-                .toList();
-            if (validMapas.isNotEmpty) {
-              return KeyedSubtree(
-                key: mapaKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildHeader(context.tr(ChaveTexto.picoMapasGerais)),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 15),
-                      child: MapaThumbnail(mapas: validMapas, cragId: cragId),
-                    ),
-                  ],
-                ),
-              );
-            }
-            return const SizedBox.shrink();
-          })(),
-          const SizedBox(height: 10),
-        ],
-        _buildHeader(context.tr(ChaveTexto.buscaSetores)),
-        if (pico.setoresOuGrupos.isEmpty)
-          Text(
-            context.tr(ChaveTexto.picoNenhumElemento),
-            style: TextStyle(color: fishBone),
-          )
-        else
-          ...pico.setoresOuGrupos.map((setorOuGrupo) {
-            if (setorOuGrupo.whichTipo() == SetorOuGrupo_Tipo.setor &&
-                setorOuGrupo.setor.hasConteudo()) {
-              return buildSectorTile(
-                context,
-                setorOuGrupo.setor.conteudo,
-                cragId,
-              );
-            } else if (setorOuGrupo.whichTipo() == SetorOuGrupo_Tipo.grupo &&
-                setorOuGrupo.grupo.hasConteudo()) {
-              return buildGrupoTile(
-                context,
-                setorOuGrupo.grupo.conteudo,
-                cragId,
-              );
-            }
-            return const SizedBox.shrink();
-          }),
-      ],
-    ),
-  );
-}
-
-Widget _buildHeader(String title) {
-  return Padding(
-    padding: const EdgeInsets.symmetric(vertical: 10),
-    child: Text(
-      title,
-      style: TextStyle(
-        color: beastHide,
-        fontSize: 20,
-        fontWeight: FontWeight.bold,
-      ),
-    ),
-  );
-}
-
-Widget _buildInfoRow(String label, String value) {
-  if (value.isEmpty) return const SizedBox.shrink();
-  return Padding(
-    padding: const EdgeInsets.symmetric(vertical: 4),
-    child: RichText(
-      text: TextSpan(
-        children: [
-          TextSpan(
-            text: '$label: ',
-            style: TextStyle(color: beastHide, fontWeight: FontWeight.bold),
-          ),
-          TextSpan(
-            text: value,
-            style: TextStyle(color: fishBone),
-          ),
-        ],
-      ),
-    ),
-  );
-}
 
 /// Constrói o cartão de exibição de um setor na listagem de setores.
 ///
@@ -608,48 +444,6 @@ class PicoSearchDelegate extends SearchDelegate<Object?> {
       ),
     );
   }
-}
-
-Widget buildBotaoTile(BuildContext context, Botao botao, String cragId) {
-  return Padding(
-    padding: const EdgeInsets.only(bottom: 15),
-    child: Material(
-      color: Colors.white.withValues(alpha: 0.05),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: beastHide.withValues(alpha: 0.3)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: ListTile(
-        leading: Icon(Icons.info_outline, color: beastHide),
-        title: Text(
-          botao.texto,
-          style: TextStyle(
-            color: fishBone,
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        trailing: Icon(Icons.chevron_right, color: beastHide),
-        onTap: () {
-          if (botao.hasDestino() && botao.destino.hasSecaoTextual()) {
-            final md = botao.destino.secaoTextual;
-            final treeNav = TreeNavigationWrapper.currentTreeController;
-            if (treeNav != null) {
-              treeNav.navigateTo(
-                TextNode(
-                  title: botao.texto,
-                  content: md.conteudo,
-                  cragId: cragId,
-                  parent: treeNav.currentNode,
-                ),
-              );
-            }
-          }
-        },
-      ),
-    ),
-  );
 }
 
 /// Formata a data e hora da última atualização para exibição no rodapé da página do croqui.

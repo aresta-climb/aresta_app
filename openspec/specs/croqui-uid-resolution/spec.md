@@ -7,12 +7,12 @@ Fornece normalização in-place de croquis legados no carregamento e um catálog
 ## Requirements
 
 ### Requirement: Normalização In-Place de Croquis no Carregamento
-O sistema MUST normalizar qualquer instância de `Croqui` ou `Pico` uma única vez na entrada de dados (carregamento local ou download), convertendo dados legados in-place de forma idempotente para que o restante da aplicação consuma unicamente os campos v5 sem repetir varreduras de normalização em transições de tela.
+O sistema MUST normalizar qualquer instância de `Croqui` ou `Pico` uma única vez na entrada de dados (carregamento local ou download), convertendo dados legados in-place de forma idempotente para que o restante da aplicação consuma unicamente os campos estruturais atuais sem repetir varreduras de normalização em transições de tela.
 
 #### Scenario: Normalização de entidades estruturais legadas
 - **WHEN** um `Pico` legado é carregado onde `Grupo`, `Setor` ou `Escalada` não possuem `uid` preenchido
 - **THEN** o normalizador popula o campo `uid` com um identificador sintético determinístico baseado em seu tipo e caminho hierárquico
-- **AND** os botões legados mantêm seu estado sem obrigatoriedade de UID sintético
+- **AND** páginas textuais de `Croqui.paginas` mantêm seus UIDs originais sem geração sintética adicional.
 
 #### Scenario: Normalização de referências e pontos de interesse legados
 - **WHEN** um mapa possui pontos de interesse com `label` ou referências com `ids`/`escalada`/`setor`/`grupo`
@@ -22,8 +22,8 @@ O sistema MUST normalizar qualquer instância de `Croqui` ou `Pico` uma única v
 - **WHEN** `NormalizadorCroqui.normalizarCroqui` ou `NormalizadorCroqui.normalizarPico` for invocado para uma instância de `Croqui` ou `Pico` que já foi normalizada em memória
 - **THEN** o sistema reconhece que a instância já está normalizada e retorna em tempo constante O(1) sem percorrer novamente a árvore de grupos, setores, escaladas e mapas
 
-### Requirement: Indexação e Resolução O(1) por UID de Entidades Estruturais
-O sistema MUST indexar em uma única passada O(N) durante o carregamento do `Pico` todas as entidades estruturais portadoras de identificadores únicos (`Botao`, `Grupo`, `Setor` e `Escalada`), disponibilizando consultas em tempo constante O(1) por UID através do `DatasetResolver`.
+### Requirement: Indexação e Resolução O(1) por UID de Páginas, Grupos, Setores e Escaladas
+O sistema MUST indexar em uma única passada O(N) durante o carregamento do `Pico` todas as entidades estruturais portadoras de identificadores únicos (`PaginaTexto` de `Croqui.paginas`, `Grupo`, `Setor` e `Escalada`), disponibilizando consultas em tempo constante O(1) por UID através do `DatasetResolver`.
 
 #### Scenario: Resolução direta de Escalada por UID
 - **WHEN** o `DatasetResolver` consulta um UID correspondente a uma `Escalada`
@@ -37,9 +37,9 @@ O sistema MUST indexar em uma única passada O(N) durante o carregamento do `Pic
 - **WHEN** o `DatasetResolver` consulta um UID correspondente a um `Grupo`
 - **THEN** ele retorna imediatamente o `ResolvedDataset` com o `Grupo` e o `tipo` igual a `grupo`
 
-#### Scenario: Resolução direta de Botão por UID
-- **WHEN** o `DatasetResolver` consulta um UID correspondente a um `Botao`
-- **THEN** ele retorna imediatamente o `ResolvedDataset` com o `Botao` e o `tipo` igual a `botao`
+#### Scenario: Resolução direta de Página Textual por UID
+- **WHEN** o `DatasetResolver` consulta um UID correspondente a uma `PaginaTexto` em `paginas.regras`, `paginas.explorar` ou `paginas.comunidade`
+- **THEN** ele retorna imediatamente o `ResolvedDataset` com a `PaginaTexto` e o `tipo` igual a `pagina`
 
 ### Requirement: Associação Direta de Ocorrências em Mapas ao ResolvedDataset
 O `DatasetResolver` MUST associar a cada `ResolvedDataset` uma lista de referências em mapas (`ReferenciaNoMapa`) onde a entidade foi desenhada, populada na carga inicial do croqui.

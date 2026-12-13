@@ -7,15 +7,15 @@ import 'package:frontend/utils/consulta_dataset.dart';
 
 void main() {
   group('ResolvedDataset', () {
-    test('deve armazenar e recuperar entidade do tipo botão com ancestrais corretos', () {
-      final botao = Botao(uid: 'btn-1', texto: 'Regras do Pico');
+    test('deve armazenar e recuperar entidade do tipo página com ancestrais corretos', () {
+      final pagina = PaginaTexto(uid: 'pg-1', titulo: 'Regras do Pico');
       final resolved = ResolvedDataset(
-        tipo: TipoEntidadeResolved.botao,
-        botao: botao,
+        tipo: TipoEntidadeResolved.pagina,
+        pagina: pagina,
       );
 
-      expect(resolved.tipo, TipoEntidadeResolved.botao);
-      expect(resolved.botao, botao);
+      expect(resolved.tipo, TipoEntidadeResolved.pagina);
+      expect(resolved.pagina, pagina);
       expect(resolved.grupo, isNull);
       expect(resolved.setor, isNull);
       expect(resolved.escalada, isNull);
@@ -34,7 +34,7 @@ void main() {
       expect(resolved.grupo, grupo);
       expect(resolved.setor, isNull);
       expect(resolved.escalada, isNull);
-      expect(resolved.botao, isNull);
+      expect(resolved.pagina, isNull);
       expect(resolved.nome, 'Falésia Principal');
     });
 
@@ -230,7 +230,9 @@ void main() {
   group('DatasetResolver - Resolução O(1) por UID', () {
     late Pico pico;
     late Croqui croqui;
-    late Botao botaoCapa;
+    late PaginaTexto paginaRegra;
+    late PaginaTexto paginaExplorar;
+    late PaginaTexto paginaComunidade;
     late Grupo grupoFalesia;
     late Setor setorComGrupo;
     late Setor setorDireto;
@@ -240,8 +242,18 @@ void main() {
     late Mapa mapaSetor;
 
     setUp(() {
-      botaoCapa = Botao(uid: 'btn-capa', texto: 'Capa do Pico');
-      croqui = Croqui(uid: 'crq-1', nome: 'Croqui Itatiaia', botoes: [botaoCapa]);
+      paginaRegra = PaginaTexto(uid: 'pg-regra', titulo: 'Regras do Pico');
+      paginaExplorar = PaginaTexto(uid: 'pg-explorar', titulo: 'Como chegar');
+      paginaComunidade = PaginaTexto(uid: 'pg-comunidade', titulo: 'Créditos');
+      croqui = Croqui(
+        uid: 'crq-1',
+        nome: 'Croqui Itatiaia',
+        paginas: PaginasCroqui(
+          regras: [paginaRegra],
+          explorar: [paginaExplorar],
+          comunidade: [paginaComunidade],
+        ),
+      );
 
       viaNoGrupo = Escalada(
         uid: 'esc-grupo-1',
@@ -294,14 +306,26 @@ void main() {
       );
     });
 
-    test('deve indexar e resolver Botao por UID em O(1)', () {
+    test('deve indexar e resolver PaginaTexto de regras, explorar e comunidade por UID em O(1)', () {
       final resolver = DatasetResolver(pico: pico, croqui: croqui);
-      final resolved = resolver.obterPorUid('btn-capa');
 
-      expect(resolved, isNotNull);
-      expect(resolved!.tipo, TipoEntidadeResolved.botao);
-      expect(resolved.botao, botaoCapa);
-      expect(resolved.nome, 'Capa do Pico');
+      final resRegra = resolver.obterPorUid('pg-regra');
+      expect(resRegra, isNotNull);
+      expect(resRegra!.tipo, TipoEntidadeResolved.pagina);
+      expect(resRegra.pagina, paginaRegra);
+      expect(resRegra.nome, 'Regras do Pico');
+
+      final resExplorar = resolver.obterPorUid('pg-explorar');
+      expect(resExplorar, isNotNull);
+      expect(resExplorar!.tipo, TipoEntidadeResolved.pagina);
+      expect(resExplorar.pagina, paginaExplorar);
+      expect(resExplorar.nome, 'Como chegar');
+
+      final resComunidade = resolver.obterPorUid('pg-comunidade');
+      expect(resComunidade, isNotNull);
+      expect(resComunidade!.tipo, TipoEntidadeResolved.pagina);
+      expect(resComunidade.pagina, paginaComunidade);
+      expect(resComunidade.nome, 'Créditos');
     });
 
     test('deve indexar e resolver Grupo por UID com suas referências mapeadas', () {
@@ -477,16 +501,16 @@ void main() {
       final r1 = DatasetResolver(pico: picoSemCroqui);
       final r2 = DatasetResolver(pico: picoSemCroqui);
       expect(identical(r1, r2), isTrue);
-      expect(r1.obterPorUid('btn-capa'), isNull);
+      expect(r1.obterPorUid('pg-regra'), isNull);
 
-      // Se agora chamarmos passando o croqui com botões para o mesmo Pico, deve enriquecer/atualizar o cache
-      final rComBotoes = DatasetResolver(pico: picoSemCroqui, croqui: croqui);
-      expect(rComBotoes.obterPorUid('btn-capa')?.botao, equals(botaoCapa));
+      // Se agora chamarmos passando o croqui com páginas para o mesmo Pico, deve enriquecer/atualizar o cache
+      final rComPaginas = DatasetResolver(pico: picoSemCroqui, croqui: croqui);
+      expect(rComPaginas.obterPorUid('pg-regra')?.pagina, equals(paginaRegra));
 
       // Chamadas subsequentes (mesmo sem passar croqui novamente) preservam a instância completa cacheada
       final r3 = DatasetResolver(pico: picoSemCroqui);
-      expect(identical(rComBotoes, r3), isTrue);
-      expect(r3.obterPorUid('btn-capa')?.botao, equals(botaoCapa));
+      expect(identical(rComPaginas, r3), isTrue);
+      expect(r3.obterPorUid('pg-regra')?.pagina, equals(paginaRegra));
 
       // Uma nova instância de Pico (ex: após Live Reload) deve produzir um novo DatasetResolver independente
       final novoPico = Pico(

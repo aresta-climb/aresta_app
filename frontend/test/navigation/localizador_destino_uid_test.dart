@@ -46,7 +46,7 @@ void main() {
   late Setor setorNoGrupo;
   late Escalada viaNoSetorDireto;
   late Escalada viaNoSetorDoGrupo;
-  late Botao botaoTeste;
+  late PaginaTexto paginaTeste;
 
   const String uidCroqui = 'pQ9mRt2Kx1Vw8L';
   const String uidGrupo = 'g8Rk2L1x9Y7zWq';
@@ -54,7 +54,7 @@ void main() {
   const String uidSetorNoGrupo = 's2Lk9P1x4Vw8Mn';
   const String uidViaSetorDireto = 'v1siJek3FiG3aB';
   const String uidViaSetorDoGrupo = 'v2siJek3FiG3aB';
-  const String uidBotao = 'b1siJek3FiG3aB';
+  const String uidPagina = 'b1siJek3FiG3aB';
   const String uidInexistente = 'z9zzZzZzZzZzZz';
 
   setUp(() async {
@@ -113,10 +113,10 @@ void main() {
       SetorOuGrupo()..grupo = (ArquivoGrupo()..conteudo = grupoTeste),
     );
 
-    botaoTeste = Botao()
-      ..uid = uidBotao
-      ..texto = 'Ver Mapa Geral';
-    croquiTeste.botoes.add(botaoTeste);
+    paginaTeste = PaginaTexto()
+      ..uid = uidPagina
+      ..titulo = 'Como Chegar';
+    croquiTeste.paginas = PaginasCroqui(explorar: [paginaTeste]);
 
     croquiTeste.picos.add(picoTeste);
 
@@ -267,12 +267,12 @@ void main() {
       expect(grupoNode.parent, isA<PicoNode>());
     });
 
-    test('localiza Botão interativo retornando PicoNode', () async {
-      final destino = await localizador.localizar(uidBotao);
+    test('localiza Página Textual retornando PicoNode', () async {
+      final destino = await localizador.localizar(uidPagina);
 
       expect(destino, isNotNull);
       expect(destino!.tipoDestino, equals('pico'));
-      expect(destino.nomeEntidade, equals('Ver Mapa Geral'));
+      expect(destino.nomeEntidade, equals('Como Chegar'));
       expect(destino.noNavegacao, isA<PicoNode>());
     });
 

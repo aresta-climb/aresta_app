@@ -51,66 +51,6 @@ class TextNode extends NavNode {
   String toString() => 'TextNode($title)';
 }
 
-/// Dados estruturados para um item dentro de um carrossel textual.
-class TextCarouselData {
-  final String title;
-  final String content;
-  final IconData? icon;
-
-  const TextCarouselData({
-    required this.title,
-    required this.content,
-    this.icon,
-  });
-}
-
-/// Nó que representa um carrossel de páginas/seções textuais.
-class TextCarouselNode extends NavNode {
-  final String cragId;
-  final List<TextCarouselData> texts;
-  final int initialIndex;
-
-  const TextCarouselNode({
-    required this.cragId,
-    required this.texts,
-    this.initialIndex = 0,
-    required super.parent,
-  });
-
-  @override
-  bool isSameNode(NavNode other) {
-    if (other is! TextCarouselNode) return false;
-    return cragId == other.cragId &&
-        texts.length == other.texts.length &&
-        (texts.isNotEmpty ? texts.first.title == other.texts.first.title : true);
-  }
-
-  @override
-  NavNode copyWithMergedAncestor(covariant TextCarouselNode matchingAncestor) {
-    return TextCarouselNode(
-      cragId: cragId,
-      texts: texts,
-      initialIndex: initialIndex,
-      parent: matchingAncestor.parent!,
-    );
-  }
-
-  @override
-  String get rotuloAmigavel => 'Textos (${texts.length})';
-
-  @override
-  String obterCaminhoCurto() {
-    if (parent != null) {
-      return '${parent!.obterCaminhoCurto()} -> $rotuloAmigavel';
-    }
-    return 'Início -> Pico ($cragId) -> $rotuloAmigavel';
-  }
-
-  @override
-  String toString() =>
-      'TextCarouselNode(${texts.map((e) => e.title).join(',')})';
-}
-
 /// Dados necessários para renderizar um item de mapa dentro do carrossel.
 class CarrosselItemData {
   /// Caminho da imagem (asset ou arquivo local) do mapa/croqui.

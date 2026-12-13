@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 import '../../../aresta_api/proto/generated/croqui.pb.dart';
+import '../../../utils/paginas_croqui.dart';
 import '../../repositorio_dataset.dart';
 
 /// Responsável por associar entidades estruturadas de [Croqui] e [Pico] ao [ResumoPico]
@@ -43,25 +44,22 @@ class ExtratorMetadadosCroqui {
     );
   }
 
-  /// Extrai o caminho da primeira imagem encontrada em uma seção textual de botão intitulado "capa".
+  /// Extrai o caminho da primeira imagem encontrada na capa textual (`Croqui.paginas.capa`).
   String? extrairCapaPathFromMarkdown(Croqui croqui, String baseDir) {
-    for (final b in croqui.botoes) {
-      if (b.texto.toLowerCase().contains('capa') &&
-          b.hasDestino() &&
-          b.destino.hasSecaoTextual()) {
-        final conteudo = b.destino.secaoTextual.conteudo;
-        final match = RegExp(r'!\[.*?\]\((.*?)\)').firstMatch(conteudo);
-        if (match != null) {
-          String path = match.group(1)!;
-          if (!path.startsWith('http')) {
-            if (path.startsWith('./')) path = path.substring(2);
-            if (path.startsWith('/')) path = path.substring(1);
-            if (baseDir.isNotEmpty && !path.startsWith(baseDir)) {
-              return '$baseDir/$path';
-            }
-            return path;
-          }
+    if (!temCapaCroqui(croqui)) {
+      return null;
+    }
+    final conteudo = croqui.paginas.capa.conteudo;
+    final match = RegExp(r'!\[.*?\]\((.*?)\)').firstMatch(conteudo);
+    if (match != null) {
+      String path = match.group(1)!;
+      if (!path.startsWith('http')) {
+        if (path.startsWith('./')) path = path.substring(2);
+        if (path.startsWith('/')) path = path.substring(1);
+        if (baseDir.isNotEmpty && !path.startsWith(baseDir)) {
+          return '$baseDir/$path';
         }
+        return path;
       }
     }
     return null;

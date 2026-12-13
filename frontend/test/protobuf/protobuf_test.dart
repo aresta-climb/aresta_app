@@ -97,21 +97,43 @@ void main() {
       expect(croqui.hasCaminhoThumbnail(), isFalse);
     });
 
-    test('deve serializar arquivo markdown corretamente', () {
-      final md = ArquivoMarkdown()..conteudo = '![foto](imagens/capa.webp)';
-      final botao = Botao()
-        ..texto = 'Capa'
-        ..destino = (DestinoBotao()..secaoTextual = md);
+    test('deve serializar páginas estruturadas e capa em markdown corretamente', () {
+      final capa = ArquivoMarkdown()..conteudo = '![foto](imagens/capa.webp)';
+      final paginaRegra = PaginaTexto()
+        ..uid = 'pgRegra1234567'
+        ..titulo = 'Regras de Acesso'
+        ..subtitulo = 'Conduta e preservação'
+        ..conteudo = (ArquivoMarkdown()..conteudo = '# Regras\nTraga seu lixo.');
+      final paginaExplorar = PaginaTexto()
+        ..uid = 'pgExpl12345678'
+        ..titulo = 'Como chegar'
+        ..conteudo = (ArquivoMarkdown()..conteudo = 'Siga pela MG-010.');
+      final paginaComunidade = PaginaTexto()
+        ..uid = 'pgCom123456789'
+        ..titulo = 'Créditos'
+        ..conteudo = (ArquivoMarkdown()..conteudo = 'Equipe local.');
 
-      final croqui = Croqui()..botoes.add(botao);
+      final croqui = Croqui()
+        ..paginas = (PaginasCroqui()
+          ..capa = capa
+          ..regras.add(paginaRegra)
+          ..explorar.add(paginaExplorar)
+          ..comunidade.add(paginaComunidade));
       final restored = Croqui.fromBuffer(croqui.writeToBuffer());
 
-      expect(restored.botoes.length, 1);
-      expect(restored.botoes.first.texto, 'Capa');
+      expect(restored.hasPaginas(), isTrue);
+      expect(restored.paginas.hasCapa(), isTrue);
+      expect(restored.paginas.capa.conteudo, '![foto](imagens/capa.webp)');
+      expect(restored.paginas.regras.length, 1);
+      expect(restored.paginas.regras.first.uid, 'pgRegra1234567');
+      expect(restored.paginas.regras.first.titulo, 'Regras de Acesso');
+      expect(restored.paginas.regras.first.subtitulo, 'Conduta e preservação');
       expect(
-        restored.botoes.first.destino.secaoTextual.conteudo,
-        '![foto](imagens/capa.webp)',
+        restored.paginas.regras.first.conteudo.conteudo,
+        '# Regras\nTraga seu lixo.',
       );
+      expect(restored.paginas.explorar.first.titulo, 'Como chegar');
+      expect(restored.paginas.comunidade.first.titulo, 'Créditos');
     });
 
     test('deve serializar arquivo externo corretamente', () {
@@ -130,7 +152,7 @@ void main() {
     test('Croqui vazio não deve ter campos opcionais definidos', () {
       final croqui = Croqui();
       expect(croqui.hasCaminhoThumbnail(), isFalse);
-      expect(croqui.botoes, isEmpty);
+      expect(croqui.hasPaginas(), isFalse);
       expect(croqui.arquivosExternos, isEmpty);
       expect(croqui.picos, isEmpty);
     });

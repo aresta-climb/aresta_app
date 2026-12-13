@@ -17,8 +17,7 @@ import '../widgets/compartilhamento/modal_compartilhamento_entidade.dart';
 import '../idioma/tradutor_app.dart';
 import '../theme/cores_app.dart';
 
-// New imports for sub-pages
-import '../widgets/bottom_sheets/regras_bottom_sheet.dart';
+// Subpáginas e componentes do Hub do Pico
 import '../widgets/idioma/botao_bolha_idioma.dart';
 import '../widgets/pico_menu_card.dart';
 import '../utils/construtor_caminho_trajeto.dart';
@@ -566,7 +565,48 @@ class _PicoDetailsPageState extends State<PicoDetailsPage> {
                   ),
                   const SizedBox(height: 32),
 
-                  // Card Hero Unificado: Setores & Escaladas
+                  // 1. Regras e recomendações (antes da navegação do pico; oculto se vazio)
+                  if (_viewModel.temRegras)
+                    PicoMenuCard(
+                      title: tr(ChaveTexto.picoCardRegrasTitulo),
+                      subtitle: tr(ChaveTexto.picoCardRegrasSubtitulo),
+                      icon: Icons.warning_amber_rounded,
+                      iconColor: context.colors.dryMoss,
+                      backgroundColor: context.colors.caveShadow,
+                      titleColor: context.colors.chalkWhite,
+                      subtitleColor: context.colors.fishBone,
+                      onTap: () {
+                        TelemetryService.instance.logNavegacaoPicoHub(
+                          widget.cragId,
+                          'abrir_regras',
+                        );
+                        final tree = TreeNavigationWrapper.of(
+                          context,
+                        ).treeController;
+                        final paginasRegras = _viewModel.regras;
+                        if (paginasRegras.length == 1) {
+                          final unica = paginasRegras.first;
+                          tree.navigateTo(
+                            TextNode(
+                              title: unica.titulo,
+                              content: unica.conteudo.conteudo,
+                              cragId: widget.cragId,
+                              icon: Icons.warning_amber_rounded,
+                              parent: tree.currentNode,
+                            ),
+                          );
+                        } else {
+                          tree.navigateTo(
+                            RegrasPicoNode(
+                              cragId: widget.cragId,
+                              parent: tree.currentNode,
+                            ),
+                          );
+                        }
+                      },
+                    ),
+
+                  // 2. Card Hero Unificado: Setores & Escaladas
                   PicoMenuCard(
                     title: tr(ChaveTexto.picoCardSetoresTitulo),
                     subtitle: tr(ChaveTexto.picoCardSetoresSubtitulo),
@@ -592,8 +632,8 @@ class _PicoDetailsPageState extends State<PicoDetailsPage> {
                       );
                     },
                   ),
-                  const SizedBox(height: 12),
 
+                  // 3. Explorar Local (sempre abre submenu quando possui conteúdo)
                   if (_viewModel.temExplorarLocal)
                     PicoMenuCard(
                       title: tr(ChaveTexto.picoCardExplorarTitulo),
@@ -621,27 +661,7 @@ class _PicoDetailsPageState extends State<PicoDetailsPage> {
                       },
                     ),
 
-                  PicoMenuCard(
-                    title: tr(ChaveTexto.picoCardRegrasTitulo),
-                    subtitle: tr(ChaveTexto.picoCardRegrasSubtitulo),
-                    icon: Icons.warning_amber_rounded,
-                    iconColor: context.colors.dryMoss,
-                    backgroundColor: context.colors.caveShadow,
-                    titleColor: context.colors.chalkWhite,
-                    subtitleColor: context.colors.fishBone,
-                    onTap: () {
-                      TelemetryService.instance.logNavegacaoPicoHub(
-                        widget.cragId,
-                        'abrir_regras',
-                      );
-                      showRegrasBottomSheet(
-                        context,
-                        _viewModel.regras,
-                        widget.cragId,
-                      );
-                    },
-                  ),
-
+                  // 4. Comunidade (abre direto se 1 página única sem associação local; oculto se vazio)
                   if (_viewModel.temComunidade)
                     PicoMenuCard(
                       title: tr(ChaveTexto.picoCardComunidadeTitulo),
@@ -656,74 +676,31 @@ class _PicoDetailsPageState extends State<PicoDetailsPage> {
                           widget.cragId,
                           'abrir_comunidade',
                         );
-                        TreeNavigationWrapper.of(
+                        final tree = TreeNavigationWrapper.of(
                           context,
-                        ).treeController.navigateTo(
-                          ComunidadePicoNode(
-                            cragId: widget.cragId,
-                            parent: TreeNavigationWrapper.of(
-                              context,
-                            ).treeController.currentNode,
-                          ),
-                        );
-                      },
-                    ),
-
-                  /*
-                  PicoMenuCard(
-                    title: 'Apoie o Pico',
-                    subtitle:
-                        'Contribua para a manutenção e sustentabilidade do pico.',
-                    icon: Icons.favorite_border,
-                    iconColor: context.colors.mossRock,
-                    backgroundColor: context.colors.caveShadow,
-                    titleColor: context.colors.chalkWhite,
-                    subtitleColor: context.colors.fishBone,
-                    onTap: () {
-                      TreeNavigationWrapper.of(
-                        context,
-                      ).treeController.navigateTo(
-                        ApoiePicoNode(
-                          cragId: widget.cragId,
-                          parent: TreeNavigationWrapper.of(
-                            context,
-                          ).treeController.currentNode,
-                        ),
-                      );
-                    },
-                  ),
-                  */
-
-                  if (_viewModel.creditos.isNotEmpty)
-                    ..._viewModel.creditos.map(
-                      (b) => PicoMenuCard(
-                        title: b.texto,
-                        subtitle: tr(ChaveTexto.picoCardCreditosSubtitulo),
-                        icon: Icons.workspace_premium,
-                        iconColor: context.colors.ashGrey,
-                        backgroundColor: context.colors.caveShadow,
-                        titleColor: context.colors.chalkWhite,
-                        subtitleColor: context.colors.fishBone,
-                        onTap: () {
-                          TelemetryService.instance.logNavegacaoPicoHub(
-                            widget.cragId,
-                            'abrir_creditos',
-                          );
-                          TreeNavigationWrapper.of(
-                            context,
-                          ).treeController.navigateTo(
+                        ).treeController;
+                        final paginasComunidade = _viewModel.comunidade;
+                        if (paginasComunidade.length == 1 &&
+                            !_viewModel.temAssociacaoLocal) {
+                          final unica = paginasComunidade.first;
+                          tree.navigateTo(
                             TextNode(
-                              title: b.texto,
-                              content: b.destino.secaoTextual.conteudo,
+                              title: unica.titulo,
+                              content: unica.conteudo.conteudo,
                               cragId: widget.cragId,
-                              icon: Icons.workspace_premium,
-                              parent: TreeNavigationWrapper.of(
-                                context,
-                              ).treeController.currentNode,
+                              icon: Icons.people_outline,
+                              parent: tree.currentNode,
                             ),
                           );
-                        },
-                      ),
+                        } else {
+                          tree.navigateTo(
+                            ComunidadePicoNode(
+                              cragId: widget.cragId,
+                              parent: tree.currentNode,
+                            ),
+                          );
+                        }
+                      },
                     ),
 
                   const SizedBox(height: 24),

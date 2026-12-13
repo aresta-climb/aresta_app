@@ -5,11 +5,12 @@ import '../aresta_api/proto/generated/croqui.pb.dart';
 
 import '../navigation/arvore/nos_modais.dart';
 import '../services/dataset/normalizador_croqui.dart';
+import 'paginas_croqui.dart';
 
 /// Define o tipo discriminador da entidade indexada e resolvida pelo [DatasetResolver].
 enum TipoEntidadeResolved {
-  /// Entidade do tipo botão interativo ou textual do croqui.
-  botao,
+  /// Entidade do tipo página textual estruturada do croqui (`Croqui.paginas`).
+  pagina,
 
   /// Entidade do tipo grupo contendo múltiplos setores de escalada.
   grupo,
@@ -67,8 +68,8 @@ class ResolvedDataset {
   /// O tipo da entidade resolvida.
   final TipoEntidadeResolved tipo;
 
-  /// Instância de [Botao], se [tipo] for [TipoEntidadeResolved.botao].
-  final Botao? botao;
+  /// Instância de [PaginaTexto], se [tipo] for [TipoEntidadeResolved.pagina].
+  final PaginaTexto? pagina;
 
   /// Instância de [Grupo] resolvido ou ancestral de [setor]/[escalada].
   final Grupo? grupo;
@@ -85,7 +86,7 @@ class ResolvedDataset {
   /// Cria um [ResolvedDataset] imutável.
   ResolvedDataset({
     required this.tipo,
-    this.botao,
+    this.pagina,
     this.grupo,
     this.setor,
     this.escalada,
@@ -95,8 +96,8 @@ class ResolvedDataset {
   /// Retorna o nome amigável da entidade resolvida.
   String get nome {
     switch (tipo) {
-      case TipoEntidadeResolved.botao:
-        return botao?.texto ?? '';
+      case TipoEntidadeResolved.pagina:
+        return pagina?.titulo ?? '';
       case TipoEntidadeResolved.grupo:
         return grupo?.nome ?? '';
       case TipoEntidadeResolved.setor:
@@ -155,7 +156,7 @@ class ResolvedDataset {
       other is ResolvedDataset &&
           runtimeType == other.runtimeType &&
           tipo == other.tipo &&
-          botao == other.botao &&
+          pagina == other.pagina &&
           grupo == other.grupo &&
           setor == other.setor &&
           escalada == other.escalada &&
@@ -164,7 +165,7 @@ class ResolvedDataset {
   @override
   int get hashCode => Object.hash(
         tipo,
-        botao,
+        pagina,
         grupo,
         setor,
         escalada,
@@ -207,7 +208,7 @@ extension EscaladaExtension on Escalada {
 
 /// Buscador indexado e catálogo relacional em tempo constante O(1) de entidades de croqui por UIDs.
 ///
-/// Indexa exclusivamente as entidades do quarteto estrutural ([Botao], [Grupo],
+/// Indexa exclusivamente as entidades do quarteto estrutural ([PaginaTexto], [Grupo],
 /// [Setor] e [Escalada]) em uma única passada durante a inicialização, associando
 /// diretamente as ocorrências visuais de mapas em cada [ResolvedDataset].
 class DatasetResolver {
@@ -218,28 +219,31 @@ class DatasetResolver {
       Expando<DatasetResolver>('DatasetResolverPorPico');
 
   final Map<String, ResolvedDataset> _entidadesPorUid;
-  final bool _possuiBotoesIndexados;
+  final bool _possuiPaginasIndexadas;
 
   /// Retorna uma instância indexada em O(N) (ou reutilizada em O(1) via cache de [Expando])
-  /// a partir de um [pico] e opcionalmente seu [croqui] pai ou [botoes].
+  /// a partir de um [pico] e opcionalmente seu [croqui] pai ou [paginas].
   factory DatasetResolver({
     required Pico pico,
     Croqui? croqui,
-    List<Botao>? botoes,
+    List<PaginaTexto>? paginas,
   }) {
-    final listaBotoes = botoes ?? croqui?.botoes ?? const <Botao>[];
-    final temNovosBotoes = listaBotoes.isNotEmpty;
+    final listaPaginas = paginas ??
+        (croqui != null
+            ? listarTodasPaginasTexto(croqui).toList()
+            : const <PaginaTexto>[]);
+    final temNovasPaginas = listaPaginas.isNotEmpty;
     final existente = _cachePorPico[pico];
     if (existente != null &&
-        (!temNovosBotoes || existente._possuiBotoesIndexados)) {
+        (!temNovasPaginas || existente._possuiPaginasIndexadas)) {
       return existente;
     }
 
     final novo = DatasetResolver._interno(
       pico: pico,
       croqui: croqui,
-      botoes: botoes,
-      possuiBotoesIndexados: temNovosBotoes,
+      paginas: listaPaginas,
+      possuiPaginasIndexadas: temNovasPaginas,
     );
     _cachePorPico[pico] = novo;
     return novo;
@@ -248,22 +252,22 @@ class DatasetResolver {
   DatasetResolver._interno({
     required Pico pico,
     Croqui? croqui,
-    List<Botao>? botoes,
-    required bool possuiBotoesIndexados,
+    required List<PaginaTexto> paginas,
+    required bool possuiPaginasIndexadas,
   })  : _entidadesPorUid =
-            _indexarComNormalizacao(pico, croqui: croqui, botoes: botoes),
-        _possuiBotoesIndexados = possuiBotoesIndexados;
+            _indexarComNormalizacao(pico, croqui: croqui, paginas: paginas),
+        _possuiPaginasIndexadas = possuiPaginasIndexadas;
 
   static Map<String, ResolvedDataset> _indexarComNormalizacao(
     Pico pico, {
     Croqui? croqui,
-    List<Botao>? botoes,
+    required List<PaginaTexto> paginas,
   }) {
     NormalizadorCroqui.normalizarPico(pico);
     if (croqui != null) {
       NormalizadorCroqui.normalizarCroqui(croqui);
     }
-    return _indexar(pico, croqui: croqui, botoes: botoes);
+    return _indexar(pico, paginas: paginas);
   }
 
   /// Retorna o [ResolvedDataset] correspondente ao [uid], ou nulo se não encontrado.
@@ -426,8 +430,7 @@ class DatasetResolver {
   /// Realiza a indexação única de todas as entidades e referências de mapas em tempo O(N).
   static Map<String, ResolvedDataset> _indexar(
     Pico pico, {
-    Croqui? croqui,
-    List<Botao>? botoes,
+    required List<PaginaTexto> paginas,
   }) {
     final mapaReferencias = <String, List<ReferenciaNoMapa>>{};
 
@@ -491,14 +494,13 @@ class DatasetResolver {
 
     final resultado = <String, ResolvedDataset>{};
 
-    // 1. Indexação de botões
-    final listaBotoes = botoes ?? croqui?.botoes ?? const <Botao>[];
-    for (final botao in listaBotoes) {
-      if (botao.uid.isNotEmpty) {
-        resultado[botao.uid] = ResolvedDataset(
-          tipo: TipoEntidadeResolved.botao,
-          botao: botao,
-          referencias: mapaReferencias[botao.uid],
+    // 1. Indexação de páginas textuais estruturadas (regras, explorar e comunidade)
+    for (final pagina in paginas) {
+      if (pagina.uid.isNotEmpty) {
+        resultado[pagina.uid] = ResolvedDataset(
+          tipo: TipoEntidadeResolved.pagina,
+          pagina: pagina,
+          referencias: mapaReferencias[pagina.uid],
         );
       }
     }
