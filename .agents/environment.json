@@ -1,0 +1,3 @@
+{
+  "install": "git submodule update --init --recursive && (command -v uv >/dev/null 2>&1 || curl -LsSf https://astral.sh/uv/install.sh | sh) && export PATH=\"$HOME/.local/bin:$HOME/flutter/bin:$PATH\" && uv sync --directory frontend/lib/aresta_api --frozen && (command -v flutter >/dev/null 2>&1 || git clone --depth 1 --branch 3.50.0 https://github.com/flutter/flutter.git \"$HOME/flutter\") && (cd frontend && flutter pub get)"
+}
