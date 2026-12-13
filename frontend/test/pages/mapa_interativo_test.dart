@@ -4429,6 +4429,200 @@ void main() {
       },
     );
   });
+
+  group('DelegadoArrastoCarrossel em MapaInterativoPage', () {
+    Mapa criarMapaSimples() {
+      return Mapa(
+        caminhoImagemMapa: 'imagens/mapa_delegado.png',
+        larguraMapa: 1000,
+        alturaMapa: 1000,
+      );
+    }
+
+    testWidgets(
+      'mantem panEnabled ativo no modo standalone sem delegado de carrossel',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MapaInterativoPage(
+              pico: Pico()..nome = 'Pico Teste',
+              mapa: criarMapaSimples(),
+              cragId: 'crag_standalone',
+              imageProviderOverride: MemoryImage(kTransparentImage),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final viewer = tester.widget<InteractiveViewer>(
+          find.byType(InteractiveViewer),
+        );
+        expect(viewer.panEnabled, isTrue);
+
+        // Arrasto horizontal no modo standalone executa sem falhas
+        await tester.drag(find.byType(InteractiveViewer), const Offset(-120, 0));
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'encaminha arrasto de 1 dedo ao delegado em visao panoramica (1.0x) com panEnabled desativado',
+      (tester) async {
+        int inicios = 0;
+        final List<double> deltasX = [];
+        int fins = 0;
+        int cancelamentos = 0;
+
+        final delegado = DelegadoArrastoCarrossel(
+          aoIniciarArrasto: (_) => inicios++,
+          aoAtualizarArrasto: (details) => deltasX.add(details.focalPointDelta.dx),
+          aoFinalizarArrasto: (_) => fins++,
+          aoCancelarArrasto: () => cancelamentos++,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MapaInterativoPage(
+              pico: Pico()..nome = 'Pico Teste',
+              mapa: criarMapaSimples(),
+              cragId: 'crag_carrossel',
+              hideAppBar: true,
+              imageProviderOverride: MemoryImage(kTransparentImage),
+              delegadoArrastoCarrossel: delegado,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final viewer = tester.widget<InteractiveViewer>(
+          find.byType(InteractiveViewer),
+        );
+        expect(viewer.panEnabled, isFalse);
+
+        await tester.drag(find.byType(InteractiveViewer), const Offset(-150, 0));
+        await tester.pumpAndSettle();
+
+        expect(inicios, greaterThanOrEqualTo(1));
+        expect(deltasX, isNotEmpty);
+        expect(deltasX.reduce((a, b) => a + b), lessThan(0));
+        expect(fins, greaterThanOrEqualTo(1));
+
+        // Descartar a página deve cancelar qualquer arrasto pendente
+        final cancelamentosAntesDispose = cancelamentos;
+        await tester.pumpWidget(const SizedBox.shrink());
+        expect(cancelamentos, equals(cancelamentosAntesDispose + 1));
+      },
+    );
+
+    testWidgets(
+      'habilita pan ao dar duplo toque, bloqueia delegacao enquanto ampliado e volta a delegar apos recentralizar',
+      (tester) async {
+        int inicios = 0;
+        int cancelamentos = 0;
+
+        final delegado = DelegadoArrastoCarrossel(
+          aoIniciarArrasto: (_) => inicios++,
+          aoAtualizarArrasto: (_) {},
+          aoFinalizarArrasto: (_) {},
+          aoCancelarArrasto: () => cancelamentos++,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MapaInterativoPage(
+              pico: Pico()..nome = 'Pico Teste',
+              mapa: criarMapaSimples(),
+              cragId: 'crag_zoom',
+              hideAppBar: true,
+              imageProviderOverride: MemoryImage(kTransparentImage),
+              delegadoArrastoCarrossel: delegado,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Duplo toque amplia para 3.5x
+        final centro = tester.getCenter(find.byType(InteractiveViewer));
+        await tester.tapAt(centro);
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.tapAt(centro);
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.widget<InteractiveViewer>(find.byType(InteractiveViewer)).panEnabled,
+          isTrue,
+        );
+
+        // Enquanto ampliado, arrastar com 1 dedo NÃO inicia arrasto de carrossel
+        final iniciosAntesPan = inicios;
+        await tester.drag(find.byType(InteractiveViewer), const Offset(-120, 0));
+        await tester.pumpAndSettle();
+        expect(inicios, equals(iniciosAntesPan));
+        expect(cancelamentos, greaterThan(0));
+
+        // Toca no botão de recentralizar para voltar à visão panorâmica (1.0x)
+        await tester.tap(find.byIcon(Icons.my_location));
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.widget<InteractiveViewer>(find.byType(InteractiveViewer)).panEnabled,
+          isFalse,
+        );
+
+        // Após recentralizar, arrastar volta a delegar ao carrossel
+        await tester.drag(find.byType(InteractiveViewer), const Offset(-120, 0));
+        await tester.pumpAndSettle();
+        expect(inicios, greaterThan(iniciosAntesPan));
+      },
+    );
+
+    testWidgets(
+      'cancela arrasto encaminhado quando um segundo dedo inicia gesto de pinca em 1.0x',
+      (tester) async {
+        int cancelamentos = 0;
+
+        final delegado = DelegadoArrastoCarrossel(
+          aoIniciarArrasto: (_) {},
+          aoAtualizarArrasto: (_) {},
+          aoFinalizarArrasto: (_) {},
+          aoCancelarArrasto: () => cancelamentos++,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MapaInterativoPage(
+              pico: Pico()..nome = 'Pico Teste',
+              mapa: criarMapaSimples(),
+              cragId: 'crag_pinca',
+              hideAppBar: true,
+              imageProviderOverride: MemoryImage(kTransparentImage),
+              delegadoArrastoCarrossel: delegado,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final centro = tester.getCenter(find.byType(InteractiveViewer));
+        final dedo1 = await tester.startGesture(centro - const Offset(30, 0));
+        await tester.pump();
+        await dedo1.moveBy(const Offset(-25, 0));
+        await tester.pump();
+
+        // Encosta o segundo dedo e abre a pinça
+        final dedo2 = await tester.startGesture(centro + const Offset(30, 0));
+        await tester.pump();
+        await dedo1.moveBy(const Offset(-40, 0));
+        await dedo2.moveBy(const Offset(40, 0));
+        await tester.pump();
+
+        expect(cancelamentos, greaterThanOrEqualTo(1));
+
+        await dedo1.up();
+        await dedo2.up();
+        await tester.pumpAndSettle();
+      },
+    );
+  });
 }
 
 class _ProvedorImagemTesteSincrono extends ImageProvider<_ProvedorImagemTesteSincrono> {

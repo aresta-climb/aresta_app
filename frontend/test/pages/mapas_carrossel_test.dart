@@ -11,6 +11,19 @@ import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/pages/mapa_interativo.dart';
 
+/// PNG válido 1x1 transparente para renderização determinística de imagens em testes de widget.
+final Uint8List _kImagemTransparentePng = Uint8List.fromList([
+  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+  0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
+  0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41,
+  0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
+  0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
+  0x42, 0x60, 0x82,
+]);
+
 // Dummy widget to inject as MapasCarrosselPage's mapBuilder to avoid complex MapHelper dependencies in tests.
 class DummyMapaInterativo extends StatelessWidget {
   final int index;
@@ -586,6 +599,436 @@ void main() {
         // O card exibido deve ser o da 'Via 2', e NÃO da 'Via 1'
         expect(find.text('Via 2'), findsOneWidget);
         expect(find.text('Via 1'), findsNothing);
+      },
+    );
+  });
+
+  group('Swipe Horizontal e Transição Animada no MapasCarrosselPage', () {
+    Pico criarPicoComMapasGerais(List<String> caminhos) {
+      final colecao = ColecaoDeMapas();
+      for (final caminho in caminhos) {
+        colecao.mapas.add(
+          Mapa()
+            ..caminhoImagemMapa = caminho
+            ..larguraMapa = 1000
+            ..alturaMapa = 1000,
+        );
+      }
+      return Pico()
+        ..nome = 'Pico Swipe'
+        ..mapasGerais = (ArquivoMapas()..conteudo = colecao);
+    }
+
+    testWidgets(
+      'permite trocar de mapa arrastando para esquerda e direita em visao panoramica (1.0x) com MapaInterativoPage real',
+      (tester) async {
+        final caminhos = ['mapa_1.png', 'mapa_2.png', 'mapa_3.png'];
+        final pico = criarPicoComMapasGerais(caminhos);
+        final itens = caminhos
+            .map((c) => CarrosselItemData(mapaCaminhoImagem: c))
+            .toList();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MapasCarrosselPage(
+              pico: pico,
+              cragId: 'crag_swipe',
+              mapas: itens,
+              initialIndex: 0,
+              imageProviderOverride: MemoryImage(_kImagemTransparentePng),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('01 de 03'), findsOneWidget);
+
+        // Arrasta mais de 50% para a esquerda -> avança para o mapa 02
+        await tester.drag(find.byType(PageView), const Offset(-450, 0));
+        await tester.pumpAndSettle();
+        expect(find.text('02 de 03'), findsOneWidget);
+
+        // Arrasta lentamente menos de 50% -> volta para a página atual (02 de 03)
+        await tester.drag(find.byType(PageView), const Offset(-80, 0));
+        await tester.pumpAndSettle();
+        expect(find.text('02 de 03'), findsOneWidget);
+
+        // Fling rápido para a esquerda (mesmo curto) -> avança para o mapa 03
+        await tester.fling(find.byType(PageView), const Offset(-120, 0), 900);
+        await tester.pumpAndSettle();
+        expect(find.text('03 de 03'), findsOneWidget);
+
+        // Fling rápido para a direita (mesmo curto) -> volta para o mapa 02
+        await tester.fling(find.byType(PageView), const Offset(120, 0), 900);
+        await tester.pumpAndSettle();
+        expect(find.text('02 de 03'), findsOneWidget);
+
+        // Arrasta mais de 50% para a direita -> volta para o mapa 01
+        await tester.drag(find.byType(PageView), const Offset(450, 0));
+        await tester.pumpAndSettle();
+        expect(find.text('01 de 03'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'permite swipe nativo quando mapBuilder customizado nao usa InteractiveViewer',
+      (tester) async {
+        final pico = Pico()..nome = 'Pico Custom';
+        final itens = const [
+          CarrosselItemData(mapaCaminhoImagem: 'm1.png'),
+          CarrosselItemData(mapaCaminhoImagem: 'm2.png'),
+        ];
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MapasCarrosselPage(
+              pico: pico,
+              cragId: 'crag_custom',
+              mapas: itens,
+              initialIndex: 0,
+              mapBuilder: (context, index, item) => DummyMapaInterativo(index),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('01 de 02'), findsOneWidget);
+        expect(find.text('MapaInterativo 0'), findsOneWidget);
+
+        await tester.drag(find.byType(PageView), const Offset(-450, 0));
+        await tester.pumpAndSettle();
+
+        expect(find.text('02 de 02'), findsOneWidget);
+        expect(find.text('MapaInterativo 1'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'bloqueia swipe quando mapa ativo esta ampliado e reabilita apos recentralizar',
+      (tester) async {
+        final caminhos = ['mapa_1.png', 'mapa_2.png'];
+        final pico = criarPicoComMapasGerais(caminhos);
+        final itens = caminhos
+            .map((c) => CarrosselItemData(mapaCaminhoImagem: c))
+            .toList();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MapasCarrosselPage(
+              pico: pico,
+              cragId: 'crag_zoom_lock',
+              mapas: itens,
+              initialIndex: 0,
+              imageProviderOverride: MemoryImage(_kImagemTransparentePng),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Duplo toque amplia o Mapa 1 para 3.5x
+        final centro = tester.getCenter(find.byType(InteractiveViewer).first);
+        await tester.tapAt(centro);
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.tapAt(centro);
+        await tester.pumpAndSettle();
+
+        // Arrasta horizontalmente enquanto ampliado -> deve fazer pan e NÃO trocar de mapa
+        await tester.drag(find.byType(InteractiveViewer).first, const Offset(-450, 0));
+        await tester.pumpAndSettle();
+        expect(find.text('01 de 02'), findsOneWidget);
+
+        // Toca no botão de recentralizar para voltar a 1.0x
+        await tester.tap(find.byIcon(Icons.my_location));
+        await tester.pumpAndSettle();
+
+        // Agora o swipe deve trocar normalmente para o Mapa 2
+        await tester.drag(find.byType(InteractiveViewer).first, const Offset(-450, 0));
+        await tester.pumpAndSettle();
+        expect(find.text('02 de 02'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'isola estado de zoom por pagina e permite trocar com transicao animada nas setas mesmo ampliado',
+      (tester) async {
+        final caminhos = ['mapa_1.png', 'mapa_2.png', 'mapa_3.png'];
+        final pico = criarPicoComMapasGerais(caminhos);
+        final itens = caminhos
+            .map((c) => CarrosselItemData(mapaCaminhoImagem: c))
+            .toList();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MapasCarrosselPage(
+              pico: pico,
+              cragId: 'crag_isolamento',
+              mapas: itens,
+              initialIndex: 0,
+              imageProviderOverride: MemoryImage(_kImagemTransparentePng),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Amplia o Mapa 1 via duplo toque
+        final centro = tester.getCenter(find.byType(InteractiveViewer).first);
+        await tester.tapAt(centro);
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.tapAt(centro);
+        await tester.pumpAndSettle();
+
+        // Toca na seta '>' mesmo com Mapa 1 ampliado: inicia transição suave (não instantânea)
+        await tester.tap(find.byIcon(Icons.chevron_right));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        // Durante a animação (~100ms de 280ms), a página está em transição intermediária
+        final pageView = tester.widget<PageView>(find.byType(PageView));
+        expect(pageView.controller!.page, greaterThan(0.0));
+        expect(pageView.controller!.page, lessThan(1.0));
+
+        await tester.pumpAndSettle();
+        expect(find.text('02 de 03'), findsOneWidget);
+
+        // No Mapa 2 (1.0x), o swipe funciona normalmente apesar de o Mapa 1 continuar ampliado
+        await tester.drag(find.byType(InteractiveViewer).last, const Offset(-450, 0));
+        await tester.pumpAndSettle();
+        expect(find.text('03 de 03'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'cancela arrasto de pagina ao iniciar pinca com dois dedos em 1.0x e aplica zoom no mapa',
+      (tester) async {
+        final caminhos = ['mapa_1.png', 'mapa_2.png'];
+        final pico = criarPicoComMapasGerais(caminhos);
+        final itens = caminhos
+            .map((c) => CarrosselItemData(mapaCaminhoImagem: c))
+            .toList();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MapasCarrosselPage(
+              pico: pico,
+              cragId: 'crag_pinca_carrossel',
+              mapas: itens,
+              initialIndex: 0,
+              imageProviderOverride: MemoryImage(_kImagemTransparentePng),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final centro = tester.getCenter(find.byType(InteractiveViewer).first);
+        final dedo1 = await tester.startGesture(centro - const Offset(30, 0));
+        await tester.pump();
+        await dedo1.moveBy(const Offset(-40, 0));
+        await tester.pump();
+
+        // Encosta segundo dedo e faz pinça para ampliar
+        final dedo2 = await tester.startGesture(centro + const Offset(30, 0));
+        await tester.pump();
+        await dedo1.moveBy(const Offset(-80, 0));
+        await dedo2.moveBy(const Offset(80, 0));
+        await tester.pump();
+
+        await dedo1.up();
+        await dedo2.up();
+        await tester.pumpAndSettle();
+
+        // Deve permanecer no Mapa 1 e ter aplicado zoom > 1.01
+        expect(find.text('01 de 02'), findsOneWidget);
+        final viewer = tester.widget<InteractiveViewer>(
+          find.byType(InteractiveViewer).first,
+        );
+        expect(
+          viewer.transformationController!.value.getMaxScaleOnAxis(),
+          greaterThan(1.01),
+        );
+      },
+    );
+
+    testWidgets(
+      'arrastar horizontalmente no card flutuante de multiplas vias alterna apenas a via sem mover o carrossel',
+      (tester) async {
+        final ponto = Mapa_PontoDeInteresse(
+          id: 'poi_multiplo',
+          circulo: BoundingCirculo(x: 500, y: 500, raio: 60),
+        );
+        final viaA = Escalada(
+          viaEsportiva: ViaEsportiva(
+            nome: 'Via Alfa',
+            dificuldade: GrauVia_GrauVia.BR_5,
+          ),
+        );
+        final viaB = Escalada(
+          viaEsportiva: ViaEsportiva(
+            nome: 'Via Beta',
+            dificuldade: GrauVia_GrauVia.BR_6,
+          ),
+        );
+
+        final mapa1 = Mapa()
+          ..caminhoImagemMapa = 'imagens/mapa_multi_1.png'
+          ..larguraMapa = 1000
+          ..alturaMapa = 1000
+          ..pontosDeInteresse.add(ponto)
+          ..referencias.addAll([
+            Mapa_Referencia(
+              setor: 'Setor Card',
+              escalada: 'Via Alfa',
+              ids: ['poi_multiplo'],
+            ),
+            Mapa_Referencia(
+              setor: 'Setor Card',
+              escalada: 'Via Beta',
+              ids: ['poi_multiplo'],
+            ),
+          ]);
+        final mapa2 = Mapa()
+          ..caminhoImagemMapa = 'imagens/mapa_multi_2.png'
+          ..larguraMapa = 1000
+          ..alturaMapa = 1000;
+
+        final setor = Setor()
+          ..nome = 'Setor Card'
+          ..escaladas.addAll([viaA, viaB])
+          ..mapas.addAll([mapa1, mapa2]);
+        final pico = Pico()
+          ..nome = 'Pico Card'
+          ..setoresOuGrupos.add(
+            SetorOuGrupo()..setor = (ArquivoSetor()..conteudo = setor),
+          );
+
+        final itens = const [
+          CarrosselItemData(
+            mapaCaminhoImagem: 'imagens/mapa_multi_1.png',
+            setorContextNome: 'Setor Card',
+          ),
+          CarrosselItemData(
+            mapaCaminhoImagem: 'imagens/mapa_multi_2.png',
+            setorContextNome: 'Setor Card',
+          ),
+        ];
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MapasCarrosselPage(
+              pico: pico,
+              cragId: 'crag_card_swipe',
+              mapas: itens,
+              initialIndex: 0,
+              imageProviderOverride: MemoryImage(_kImagemTransparentePng),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Toca no marcador para abrir o card flutuante com Via Alfa e Via Beta
+        await tester.tap(find.byKey(const Key('marker_poi_multiplo')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Via Alfa'), findsOneWidget);
+        expect(find.text('01 de 02'), findsOneWidget);
+
+        // Faz swipe horizontal sobre o card flutuante -> troca para Via Beta sem mudar de página
+        await tester.fling(find.text('Via Alfa'), const Offset(-300, 0), 1000);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Via Beta'), findsOneWidget);
+        expect(find.text('01 de 02'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'dispara novo pre-carregamento quando a lista de mapas e atualizada em didUpdateWidget',
+      (tester) async {
+        final pico = Pico()..nome = 'Pico Update';
+        final caminhosBaixados = <String>[];
+
+        Widget construir(List<CarrosselItemData> itens) {
+          return MaterialApp(
+            home: MapasCarrosselPage(
+              pico: pico,
+              cragId: 'crag_update',
+              mapas: itens,
+              initialIndex: 0,
+              mapBuilder: (context, index, item) => DummyMapaInterativo(index),
+              preCarregadorDisco: ({
+                required String picoId,
+                required String caminho,
+              }) async {
+                caminhosBaixados.add(caminho);
+                return null;
+              },
+            ),
+          );
+        }
+
+        await tester.pumpWidget(
+          construir(const [
+            CarrosselItemData(mapaCaminhoImagem: 'm1.png'),
+            CarrosselItemData(mapaCaminhoImagem: 'm2.png'),
+          ]),
+        );
+        await tester.pump();
+        expect(caminhosBaixados, equals(['m1.png', 'm2.png']));
+
+        await tester.pumpWidget(
+          construir(const [
+            CarrosselItemData(mapaCaminhoImagem: 'm3.png'),
+            CarrosselItemData(mapaCaminhoImagem: 'm4.png'),
+          ]),
+        );
+        await tester.pump();
+        expect(caminhosBaixados, equals(['m1.png', 'm2.png', 'm3.png', 'm4.png']));
+      },
+    );
+
+    testWidgets(
+      'resolve grupoContext e setorContext aninhados ao construir MapaInterativoPage no carrossel',
+      (tester) async {
+        final mapaSetor = Mapa()
+          ..caminhoImagemMapa = 'imagens/mapa_grupo_setor.png'
+          ..larguraMapa = 1000
+          ..alturaMapa = 1000;
+        final setor = Setor()
+          ..nome = 'Setor Interno'
+          ..mapas.add(mapaSetor);
+        final grupo = Grupo()
+          ..nome = 'Grupo Principal'
+          ..setores.add(ArquivoSetor()..conteudo = setor);
+        final pico = Pico()
+          ..nome = 'Pico Grupo'
+          ..setoresOuGrupos.add(
+            SetorOuGrupo()..grupo = (ArquivoGrupo()..conteudo = grupo),
+          );
+
+        final itens = const [
+          CarrosselItemData(
+            mapaCaminhoImagem: 'imagens/mapa_grupo_setor.png',
+            grupoContextNome: 'Grupo Principal',
+            setorContextNome: 'Setor Interno',
+          ),
+        ];
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MapasCarrosselPage(
+              pico: pico,
+              cragId: 'crag_grupo',
+              mapas: itens,
+              initialIndex: 0,
+              imageProviderOverride: MemoryImage(_kImagemTransparentePng),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final mapaPage = tester.widget<MapaInterativoPage>(
+          find.byType(MapaInterativoPage),
+        );
+        expect(mapaPage.grupoContext?.nome, equals('Grupo Principal'));
+        expect(mapaPage.setorContext?.nome, equals('Setor Interno'));
       },
     );
   });

@@ -43,6 +43,31 @@ import '../widgets/via/camada_bolhas_alerta_mapa.dart';
 ///   para a `ViaPage` dele. O mapa repassa o `setorContext` para garantir que a navegação do botão
 ///   "Ver no mapa" continue funcionando e inteligentemente executa um `Navigator.pop` caso a via clicada
 ///   seja a mesma que abriu o mapa, prevenindo um loop infinito na pilha de telas.
+/// Contrato de delegação entre [MapaInterativoPage] e um carrossel pai
+/// (`MapasCarrosselPage`) para coordenar o swipe horizontal de 1 dedo em visão
+/// panorâmica (`scale <= 1.01`) sem conflitar com o pan e zoom do [InteractiveViewer].
+class DelegadoArrastoCarrossel {
+  /// Inicia o arrasto horizontal encaminhado a partir de um gesto de 1 dedo.
+  final void Function(ScaleStartDetails details) aoIniciarArrasto;
+
+  /// Propaga incrementos horizontais do gesto de 1 dedo enquanto em visão panorâmica.
+  final void Function(ScaleUpdateDetails details) aoAtualizarArrasto;
+
+  /// Encerra o arrasto horizontal aplicando a velocidade final do gesto.
+  final void Function(ScaleEndDetails details) aoFinalizarArrasto;
+
+  /// Cancela um arrasto horizontal em andamento (ex.: ao iniciar pinça com 2 dedos
+  /// ou ao descartar a página durante o gesto).
+  final VoidCallback aoCancelarArrasto;
+
+  const DelegadoArrastoCarrossel({
+    required this.aoIniciarArrasto,
+    required this.aoAtualizarArrasto,
+    required this.aoFinalizarArrasto,
+    required this.aoCancelarArrasto,
+  });
+}
+
 class MapaInterativoPage extends StatefulWidget {
   final Pico pico;
   final Mapa mapa;
@@ -74,6 +99,10 @@ class MapaInterativoPage extends StatefulWidget {
   /// fecharia o carrossel indevidamente em vez de abrir os detalhes da via.
   final bool popOnActionIfOriginal;
 
+  /// Delegado opcional fornecido pelo carrossel pai (`MapasCarrosselPage`) para
+  /// encaminhar arrastos horizontais de 1 dedo quando o mapa está em visão panorâmica.
+  final DelegadoArrastoCarrossel? delegadoArrastoCarrossel;
+
   const MapaInterativoPage({
     super.key,
     required this.pico,
@@ -88,6 +117,7 @@ class MapaInterativoPage extends StatefulWidget {
     this.escaladaContextNome,
     this.hideAppBar = false,
     this.popOnActionIfOriginal = true,
+    this.delegadoArrastoCarrossel,
   });
 
   @override
@@ -122,7 +152,10 @@ class _MapaInterativoPageState extends State<MapaInterativoPage>
   Size? _imageSize;
   Size? _viewportSize;
   int _focusedItemIndex = 0;
+  static const double _limiarEscalaAmpliada = 1.01;
+
   bool _usuarioAjustouZoomManualmente = false;
+  bool _estaAmpliado = false;
   double _escalaNoInicioDoGesto = 1.0;
   DateTime? _ultimoToqueTimestamp;
   Offset? _ultimaPosicaoToque;
@@ -137,6 +170,7 @@ class _MapaInterativoPageState extends State<MapaInterativoPage>
     ServicoPerformance.instancia.iniciarMonitoramentoFluidez('mapa_interativo');
     _autoZoomEnabled = widget.autoZoomEnabled;
     _transformationController = TransformationController();
+    _transformationController.addListener(_aoAlterarTransformacao);
     _animationController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 300),
@@ -339,6 +373,19 @@ class _MapaInterativoPageState extends State<MapaInterativoPage>
     );
   }
 
+  /// Atualiza o estado de ampliação somente quando a escala cruza o limiar
+  /// panorâmico (`_limiarEscalaAmpliada`), evitando reconstruções a cada quadro
+  /// durante animações ou gestos de pinça.
+  void _aoAlterarTransformacao() {
+    final ampliado =
+        _transformationController.value.getMaxScaleOnAxis() >
+        _limiarEscalaAmpliada;
+    if (ampliado == _estaAmpliado) return;
+    setState(() {
+      _estaAmpliado = ampliado;
+    });
+  }
+
   @override
   void dispose() {
     ServicoPerformance.instancia.encerrarMonitoramentoFluidez(
@@ -346,6 +393,8 @@ class _MapaInterativoPageState extends State<MapaInterativoPage>
       idCroqui: widget.cragId,
     );
     FeedbackMetadataCollector.globalActiveNodeOverride = null;
+    widget.delegadoArrastoCarrossel?.aoCancelarArrasto();
+    _transformationController.removeListener(_aoAlterarTransformacao);
     _animationController.dispose();
     _highlightController.dispose();
     _transformationController.dispose();
@@ -1386,15 +1435,41 @@ class _MapaInterativoPageState extends State<MapaInterativoPage>
                       minScale: 1.0,
                       maxScale: 10.0,
                       constrained: true,
+                      panEnabled:
+                          widget.delegadoArrastoCarrossel == null ||
+                          _estaAmpliado,
                       onInteractionStart: (details) {
                         _escalaNoInicioDoGesto =
                             _transformationController.value.getMaxScaleOnAxis();
+                        final delegado = widget.delegadoArrastoCarrossel;
+                        if (delegado != null &&
+                            !_estaAmpliado &&
+                            details.pointerCount == 1) {
+                          delegado.aoIniciarArrasto(details);
+                        }
+                      },
+                      onInteractionUpdate: (details) {
+                        final delegado = widget.delegadoArrastoCarrossel;
+                        if (delegado == null) return;
+                        if (_estaAmpliado || details.pointerCount != 1) {
+                          delegado.aoCancelarArrasto();
+                        } else {
+                          delegado.aoAtualizarArrasto(details);
+                        }
                       },
                       onInteractionEnd: (details) {
                         final double escalaFinal =
                             _transformationController.value.getMaxScaleOnAxis();
                         if ((escalaFinal - _escalaNoInicioDoGesto).abs() > 0.05) {
                           _usuarioAjustouZoomManualmente = true;
+                        }
+                        final delegado = widget.delegadoArrastoCarrossel;
+                        if (delegado != null) {
+                          if (details.pointerCount > 0) {
+                            delegado.aoCancelarArrasto();
+                          } else {
+                            delegado.aoFinalizarArrasto(details);
+                          }
                         }
                       },
                       child: Center(
