@@ -6,7 +6,7 @@ Define o comportamento visual, notificações e telemetria de sincronização de
 ## Requirements
 
 ### Requirement: Feedback Contextual de Sincronização
-O sistema MUST informar visualmente ao usuário o resultado preciso da verificação de atualizações no servidor, diferenciando sincronizações manuais/explícitas, automáticas de abertura em produção, eventos em tempo real no modo experimental, falhas de conectividade (`SyncStatus.offline`) e erros HTTP do servidor (`SyncStatus.error`).
+O sistema MUST informar visualmente o resultado preciso da sincronização, diferenciando fluxos manuais, automáticos, experimentais, `SyncStatus.offline` e `SyncStatus.error`. Quando uma sincronização manual (`auto: false`) se acoplar a um ciclo automático já em andamento (Fase 1 ou Fase 2), o sistema DEVE (MUST) promover `lastSyncWasAuto` para `false` para emitir apenas o feedback manual coerente.
 
 #### Scenario: Sincronização explícita encontrou novos dados
 - **WHEN** o usuário aciona manualmente a sincronização (via botão nas configurações ou scroll para baixo / *pull-to-refresh* na Home) e novos dados são recebidos (HTTP 200)
@@ -46,6 +46,11 @@ O sistema MUST informar visualmente ao usuário o resultado preciso da verifica�
 #### Scenario: Sincronização automática de abertura com falha
 - **WHEN** o aplicativo realiza sincronização automática na inicialização e ocorre falha de conexão/erro
 - **THEN** a interface de usuário DEVE exibir uma SnackBar informando o erro
+
+#### Scenario: Sincronização manual acoplada a sincronização automática em andamento
+- **WHEN** a sincronização automática da abertura já concluiu a Fase 1 e está executando a Fase 2 em segundo plano e o usuário aciona manualmente a sincronização (`auto: false`)
+- **THEN** o `SyncService` promove `lastSyncWasAuto` para `false` e compartilha a mesma Fase 2 em andamento sem iniciar uma segunda sincronização paralela
+- **AND** ao término da Fase 2 o usuário recebe apenas o feedback explícito da sincronização manual, sem toast automático duplicado.
 
 ### Requirement: Test Driven Development
 O sistema MUST ser desenvolvido utilizando Test-Driven Development (TDD) e priorizar Testes de Widget em primeiro lugar, mantendo 100% de cobertura de testes para os arquivos modificados.

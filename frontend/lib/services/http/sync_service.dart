@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
@@ -268,6 +269,7 @@ class SyncService {
   }
 
   final Map<String, Future<bool>> _downloadsPorPicoAtivos = {};
+  final Map<String, Future<bool>> _atualizacoesFase2PorPico = {};
   final Map<String, ({bool divergenciaIntegridade, bool falhaConectividade})>
       _diagnosticoDownloadManualPorPico = {};
 
@@ -337,6 +339,22 @@ class SyncService {
       // baixar o pico pra não ter erros de checksum após os downloads.
       await syncIndex(auto: false);
 
+      // Se a Fase 2 do syncIndex já estiver atualizando este pico, aguarda sua conclusão
+      // para evitar escrita e renomeação concorrentes sobre os mesmos arquivos .tmp.
+      final atualizacaoFase2EmVoo = _atualizacoesFase2PorPico[id];
+      if (atualizacaoFase2EmVoo != null) {
+        final concluiuNaFase2 = await atualizacaoFase2EmVoo;
+        if (concluiuNaFase2) {
+          await datasetRepository.updateDatasetAfterDownload(id);
+          TelemetryService.instance.logAcaoExplorar(id, 'baixar');
+          _diagnosticoDownloadManualPorPico[id] = (
+            divergenciaIntegridade: false,
+            falhaConectividade: false,
+          );
+          return true;
+        }
+      }
+
       final directory = await getApplicationDocumentsDirectory();
       final downloadsDir = Directory(
         datasetRepository.editorDeCroqui.downloadsPath(directory.path),
@@ -355,7 +373,13 @@ class SyncService {
         AppLogger.instance.logAviso(
           '🛑 [SyncService] Tentativa 1 de download de $id falhou. Forçando atualização do índice ignorando o cache...',
         );
-        await syncIndex(auto: false, forceBypassCache: true);
+        if (_fase2EmAndamento) {
+          // A Fase 2 em curso pode estar aguardando este próprio downloadCrag; atualizamos apenas
+          // o índice em memória sem enfileirar nova Fase 2 para evitar espera circular (deadlock).
+          await _atualizarIndiceBypassEmMemoria();
+        } else {
+          await syncIndex(auto: false, forceBypassCache: true);
+        }
 
         final currentIndice = datasetRepository.indiceData.value;
         if (currentIndice != null) {
@@ -424,42 +448,143 @@ class SyncService {
 
   Future<List<String>>? _activeSyncFuture;
   Future<List<String>>? _tarefaMidiasEmSegundoPlano;
+  bool _fase2EmAndamento = false;
+  Future<List<String>>? _syncBypassPendenteFuture;
+  bool _bypassPendenteAuto = true;
 
   /// Retorna a tarefa assíncrona em segundo plano de sincronização de thumbnails,
   /// croquis baixados e sessão online iniciada pela última chamada de [syncIndex].
   Future<List<String>>? get tarefaMidiasEmSegundoPlano =>
       _tarefaMidiasEmSegundoPlano;
 
-  /// Sincroniza o índice mestre com o servidor remoto.
+  /// Busca o `indice.binarypb` ignorando o cache HTTP e atualiza o índice em memória
+  /// sem disparar nova Fase 2 paralela, evitando espera circular quando [downloadCrag]
+  /// é aguardado por uma Fase 2 ativa.
+  Future<void> _atualizarIndiceBypassEmMemoria() async {
+    final baseUrl =
+        baseUrlOverride ?? datasetRepository.editorDeCroqui.activeBaseUrl;
+    if (baseUrl.isEmpty) return;
+    final resultado = await _network.fetchIndiceWithRetries(
+      baseUrl,
+      null,
+      forceBypassCache: true,
+    );
+    if (resultado is IndiceUpdated) {
+      await datasetRepository.loadIndiceToMemory(resultado.newIndice);
+    }
+  }
+
+  /// Sincroniza o índice mestre com o servidor remoto sob exclusão mútua de ciclo completo.
   ///
   /// Aguarda apenas a Fase 1 rápida (`indice.binarypb` via ETag + sincronização delta
-  /// de `catalogo.db`) e dispara automaticamente em segundo plano ([tarefaMidiasEmSegundoPlano])
+  /// de `catalogo.db`) e dispara em segundo plano ([tarefaMidiasEmSegundoPlano])
   /// a Fase 2 pesada (thumbnails, croquis offline desatualizados e recarga da sessão online ativa).
-  /// Chamadas concorrentes são coalescidas para evitar requisições de rede duplicadas.
+  ///
+  /// Garante no máximo um ciclo (`Fase 1 + Fase 2`) em execução por vez:
+  /// - Chamadas sem [forceBypassCache] recebidas durante a Fase 1 compartilham a Fase 1 ativa;
+  ///   recebidas durante a Fase 2 retornam imediatamente compartilhando a mesma
+  ///   [tarefaMidiasEmSegundoPlano] e promovendo [lastSyncWasAuto] para `false` quando manuais.
+  /// - Chamadas com [forceBypassCache] recebidas durante um ciclo ativo aguardam o término da
+  ///   Fase 2 atual e se coalescem em uma única rodada subsequente.
   Future<List<String>> syncIndex({
     bool auto = true,
     bool forceBypassCache = false,
   }) {
-    if (_activeSyncFuture != null && !forceBypassCache) {
-      return _activeSyncFuture!;
+    if (!forceBypassCache) {
+      if (_activeSyncFuture != null) {
+        if (!auto) {
+          lastSyncWasAuto.value = false;
+        }
+        return _activeSyncFuture!;
+      }
+      if (_fase2EmAndamento) {
+        if (!auto) {
+          lastSyncWasAuto.value = false;
+        }
+        return Future<List<String>>.value(<String>[]);
+      }
+      return _iniciarCicloSync(auto: auto, forceBypassCache: false);
     }
 
+    if (_activeSyncFuture != null || _fase2EmAndamento) {
+      if (!auto) {
+        _bypassPendenteAuto = false;
+      }
+      if (_syncBypassPendenteFuture != null) {
+        return _syncBypassPendenteFuture!;
+      }
+      _bypassPendenteAuto = auto;
+      late final Future<List<String>> futuroEnfileirado;
+      futuroEnfileirado = _aguardarCicloAtualEExecutarBypass(
+        aoLiberarFila: () {
+          if (identical(_syncBypassPendenteFuture, futuroEnfileirado)) {
+            _syncBypassPendenteFuture = null;
+          }
+        },
+      );
+      _syncBypassPendenteFuture = futuroEnfileirado;
+      return futuroEnfileirado;
+    }
+
+    return _iniciarCicloSync(auto: auto, forceBypassCache: true);
+  }
+
+  /// Inicia a Fase 1 de um novo ciclo de sincronização, registrando [_activeSyncFuture].
+  Future<List<String>> _iniciarCicloSync({
+    required bool auto,
+    required bool forceBypassCache,
+  }) {
     final future = _executarSyncIndex(
       auto: auto,
       forceBypassCache: forceBypassCache,
     );
     _activeSyncFuture = future;
     return future.whenComplete(() {
-      if (_activeSyncFuture == future) {
+      if (identical(_activeSyncFuture, future)) {
         _activeSyncFuture = null;
       }
     });
   }
 
+  /// Aguarda a conclusão do ciclo atual (`Fase 1 + Fase 2`) antes de disparar a rodada
+  /// única coalescida com `forceBypassCache: true`.
+  Future<List<String>> _aguardarCicloAtualEExecutarBypass({
+    required VoidCallback aoLiberarFila,
+  }) async {
+    try {
+      while (_activeSyncFuture != null || _fase2EmAndamento) {
+        final fase1 = _activeSyncFuture;
+        if (fase1 != null) {
+          await fase1.catchError((_) => <String>[]);
+        }
+        final fase2 = _tarefaMidiasEmSegundoPlano;
+        if (_fase2EmAndamento && fase2 != null) {
+          await fase2.catchError((_) => <String>[]);
+        }
+      }
+      final autoEfetivo = _bypassPendenteAuto;
+      _bypassPendenteAuto = true;
+      aoLiberarFila();
+      return await _iniciarCicloSync(
+        auto: autoEfetivo,
+        forceBypassCache: true,
+      );
+    } finally {
+      aoLiberarFila();
+    }
+  }
+
   Future<List<String>> _executarSyncIndex({
     bool auto = true,
     bool forceBypassCache = false,
+    bool retentativaInterna = false,
   }) async {
+    void registrarFase2Vazia(List<String> falhas) {
+      if (!retentativaInterna) {
+        _tarefaMidiasEmSegundoPlano = Future.value(falhas);
+      }
+    }
+
     if (await isNetworkDisabled()) {
       AppLogger.instance.logAviso(
         '[SyncService] Sincronização em background abortada: App descontinuado.',
@@ -470,7 +595,7 @@ class SyncService {
         ),
       );
       syncStatus.value = SyncStatus.outdated;
-      _tarefaMidiasEmSegundoPlano = Future.value(<String>[]);
+      registrarFase2Vazia(<String>[]);
       return [];
     }
 
@@ -510,7 +635,7 @@ class SyncService {
           origem: origemSync,
           modo: modoSync,
         );
-        _tarefaMidiasEmSegundoPlano = Future.value(failedPicos);
+        registrarFase2Vazia(failedPicos);
         return failedPicos;
       }
 
@@ -540,7 +665,7 @@ class SyncService {
             origem: origemSync,
             modo: modoSync,
           );
-          _tarefaMidiasEmSegundoPlano = Future.value(failedPicos);
+          registrarFase2Vazia(failedPicos);
           return failedPicos;
         case IndiceErroServidor(:final statusCode):
           if (statusCode == 404 && editorDeCroqui.isExperimentalMode.value) {
@@ -558,7 +683,7 @@ class SyncService {
               origem: origemSync,
               modo: modoSync,
             );
-            _tarefaMidiasEmSegundoPlano = Future.value(failedPicos);
+            registrarFase2Vazia(failedPicos);
             return failedPicos;
           }
           await _loadLocalIndiceAndNotify(localIndicePath);
@@ -571,7 +696,7 @@ class SyncService {
             origem: origemSync,
             modo: modoSync,
           );
-          _tarefaMidiasEmSegundoPlano = Future.value(failedPicos);
+          registrarFase2Vazia(failedPicos);
           return failedPicos;
         case IndiceUpdated():
           final responseBytes = result.rawBytes;
@@ -594,6 +719,22 @@ class SyncService {
             modo: modoSync,
           );
 
+          if (retentativaInterna) {
+            return await _executarAtualizacaoMidiasEmSegundoPlano(
+              oldIndice: oldIndice,
+              newIndice: newIndice,
+              baseUrl: baseUrl,
+              localIndicePath: localIndicePath,
+              localEtagPath: localEtagPath,
+              responseBytes: responseBytes,
+              newEtag: result.newEtag,
+              auto: auto,
+              forceBypassCache: forceBypassCache,
+              ehRetentativaInterna: true,
+            );
+          }
+
+          _fase2EmAndamento = true;
           final tarefa = _executarAtualizacaoMidiasEmSegundoPlano(
             oldIndice: oldIndice,
             newIndice: newIndice,
@@ -634,7 +775,7 @@ class SyncService {
             origem: origemSync,
             modo: modoSync,
           );
-          _tarefaMidiasEmSegundoPlano = Future.value(failedPicos);
+          registrarFase2Vazia(failedPicos);
       }
     } catch (e, stack) {
       AppLogger.instance.logFalhaSyncOuDownload(
@@ -655,7 +796,7 @@ class SyncService {
         origem: origemSync,
         modo: modoSync,
       );
-      _tarefaMidiasEmSegundoPlano = Future.value(failedPicos);
+      registrarFase2Vazia(failedPicos);
     }
     return failedPicos;
   }
@@ -670,128 +811,173 @@ class SyncService {
     required String? newEtag,
     required bool auto,
     required bool forceBypassCache,
+    bool ehRetentativaInterna = false,
   }) async {
     final cronometroFase2 = Stopwatch()..start();
     final List<String> failedPicos = [];
     final globalUpdates = _SyncUpdates();
+    final picosReservadosNaFase2 = <String, Completer<bool>>{};
+    var commitConcluidoComSucesso = false;
 
-    final thumbUpdates = await _syncThumbnails(
-      oldIndice,
-      newIndice,
-      baseUrl,
-    );
-    globalUpdates.merge(thumbUpdates);
+    try {
+      final thumbUpdates = await _syncThumbnails(
+        oldIndice,
+        newIndice,
+        baseUrl,
+      );
+      globalUpdates.merge(thumbUpdates);
 
-    final croquiUpdates = await _checkForUpdates(oldIndice, newIndice);
-    globalUpdates.merge(croquiUpdates);
+      final croquiUpdates = await _checkForUpdates(
+        oldIndice,
+        newIndice,
+        picosReservadosNaFase2: picosReservadosNaFase2,
+      );
+      globalUpdates.merge(croquiUpdates);
 
-    if (globalUpdates.failedPicos.isNotEmpty) {
-      failedPicos.addAll(globalUpdates.failedPicos);
-    }
+      if (globalUpdates.failedPicos.isNotEmpty) {
+        failedPicos.addAll(globalUpdates.failedPicos);
+      }
 
-    if (failedPicos.isEmpty && !globalUpdates.hasErrors) {
-      if (globalUpdates.filesToRename.isNotEmpty) {
-        AppLogger.instance.logInfo(
-          '🔄 [SyncService] Arquivos atualizados/renomeados no syncIndex (${globalUpdates.filesToRename.length}):',
-        );
-        for (final entrada in globalUpdates.filesToRename.entries) {
+      if (failedPicos.isEmpty && !globalUpdates.hasErrors) {
+        if (globalUpdates.filesToRename.isNotEmpty) {
           AppLogger.instance.logInfo(
-            '   • ${entrada.key} -> ${entrada.value}',
+            '🔄 [SyncService] Arquivos atualizados/renomeados no syncIndex (${globalUpdates.filesToRename.length}):',
+          );
+          for (final entrada in globalUpdates.filesToRename.entries) {
+            AppLogger.instance.logInfo(
+              '   • ${entrada.key} -> ${entrada.value}',
+            );
+          }
+        }
+        if (globalUpdates.filesToDelete.isNotEmpty) {
+          AppLogger.instance.logInfo(
+            '🗑️ [SyncService] Arquivos removidos no syncIndex (${globalUpdates.filesToDelete.length}):',
+          );
+          for (final arquivo in globalUpdates.filesToDelete) {
+            AppLogger.instance.logInfo('   • $arquivo');
+          }
+        }
+
+        if (globalUpdates.filesToDelete.isNotEmpty ||
+            globalUpdates.filesToRename.isNotEmpty) {
+          await _storage.applyAtomicFileUpdates(
+            filesToDelete: globalUpdates.filesToDelete,
+            filesToRename: globalUpdates.filesToRename,
           );
         }
-      }
-      if (globalUpdates.filesToDelete.isNotEmpty) {
-        AppLogger.instance.logInfo(
-          '🗑️ [SyncService] Arquivos removidos no syncIndex (${globalUpdates.filesToDelete.length}):',
-        );
-        for (final arquivo in globalUpdates.filesToDelete) {
-          AppLogger.instance.logInfo('   • $arquivo');
+
+        for (final entry in globalUpdates.metadataToUpdate.entries) {
+          await _updatePicoMetadata(entry.key, entry.value);
         }
-      }
 
-      if (globalUpdates.filesToDelete.isNotEmpty ||
-          globalUpdates.filesToRename.isNotEmpty) {
-        await _storage.applyAtomicFileUpdates(
-          filesToDelete: globalUpdates.filesToDelete,
-          filesToRename: globalUpdates.filesToRename,
+        await _persistNewIndice(
+          localIndicePath,
+          localEtagPath,
+          responseBytes,
+          newEtag,
         );
-      }
 
-      for (final entry in globalUpdates.metadataToUpdate.entries) {
-        await _updatePicoMetadata(entry.key, entry.value);
-      }
+        commitConcluidoComSucesso = true;
 
-      await _persistNewIndice(
-        localIndicePath,
-        localEtagPath,
-        responseBytes,
-        newEtag,
-      );
-
-      datasetRepository.invalidarCroquisObsoletos(
-        oldIndice: oldIndice,
-        novoIndice: newIndice,
-        picosAtualizados: globalUpdates.picosAtualizadosComSucesso,
-        picoAbertoId: picoAbertoId.value,
-      );
-
-      await _atualizarCroquiSessaoOnlineAtivaSeNecessario(
-        newIndice: newIndice,
-        baseUrl: baseUrl,
-        picosOfflineAtualizados: globalUpdates.picosAtualizadosComSucesso,
-      );
-
-      quantidadeCroquisBaixadosAtualizadosNoUltimoSync.value =
-          globalUpdates.picosAtualizadosComSucesso.length;
-      setUpdatedStatus();
-
-      cronometroFase2.stop();
-      final int qtdThumbs = thumbUpdates.filesToRename.length;
-      final int qtdPicos = globalUpdates.picosAtualizadosComSucesso.length;
-      final bool teveAtualizacao = qtdThumbs > 0 ||
-          qtdPicos > 0 ||
-          globalUpdates.filesToDelete.isNotEmpty;
-      await ServicoPerformance.instancia.registrarSyncIndexFase2(
-        duracaoMs: cronometroFase2.elapsedMilliseconds,
-        teveAtualizacao: teveAtualizacao,
-        qtdPicosAtualizados: qtdPicos,
-        qtdThumbs: qtdThumbs,
-      );
-    } else {
-      AppLogger.instance.logAviso(
-        '[SyncService] Falha na atualização de ${failedPicos.length} picos ou nas thumbnails. O índice não será sobrescrito.',
-      );
-      if (!forceBypassCache && globalUpdates.teveDivergenciaIntegridade) {
-        AppLogger.instance.logAviso(
-          '[SyncService] Falha na atualização de picos possivelmente devido a cache stale. Tentando novamente forçando bypass de cache...',
+        datasetRepository.invalidarCroquisObsoletos(
+          oldIndice: oldIndice,
+          novoIndice: newIndice,
+          picosAtualizados: globalUpdates.picosAtualizadosComSucesso,
+          picoAbertoId: picoAbertoId.value,
         );
-        await syncIndex(
-          auto: auto,
-          forceBypassCache: true,
+
+        await _atualizarCroquiSessaoOnlineAtivaSeNecessario(
+          newIndice: newIndice,
+          baseUrl: baseUrl,
+          picosOfflineAtualizados: globalUpdates.picosAtualizadosComSucesso,
         );
-        final fallbackFailedPicos = await _tarefaMidiasEmSegundoPlano!;
-        failedPicos.clear();
-        failedPicos.addAll(fallbackFailedPicos);
-      } else {
-        if (forceBypassCache) {
-          AppLogger.instance.logAviso(
-            '[SyncService] Falha definitiva na sincronização após tentativa de bypass de cache.',
-          );
-        }
-        final bool somenteFalhaConectividade =
-            globalUpdates.teveFalhaConectividade &&
-            !globalUpdates.teveDivergenciaIntegridade;
-        syncStatus.value = somenteFalhaConectividade
-            ? SyncStatus.offline
-            : SyncStatus.error;
-        TelemetryService.instance.logResultadoSincronizacao('erro');
+
+        quantidadeCroquisBaixadosAtualizadosNoUltimoSync.value =
+            globalUpdates.picosAtualizadosComSucesso.length;
+        setUpdatedStatus();
+
         cronometroFase2.stop();
+        final int qtdThumbs = thumbUpdates.filesToRename.length;
+        final int qtdPicos = globalUpdates.picosAtualizadosComSucesso.length;
+        final bool teveAtualizacao = qtdThumbs > 0 ||
+            qtdPicos > 0 ||
+            globalUpdates.filesToDelete.isNotEmpty;
         await ServicoPerformance.instancia.registrarSyncIndexFase2(
           duracaoMs: cronometroFase2.elapsedMilliseconds,
-          teveAtualizacao: false,
-          qtdPicosAtualizados: 0,
-          qtdThumbs: 0,
+          teveAtualizacao: teveAtualizacao,
+          qtdPicosAtualizados: qtdPicos,
+          qtdThumbs: qtdThumbs,
         );
+      } else {
+        AppLogger.instance.logAviso(
+          '[SyncService] Falha na atualização de ${failedPicos.length} picos ou nas thumbnails. O índice não será sobrescrito.',
+        );
+        if (!forceBypassCache && globalUpdates.teveDivergenciaIntegridade) {
+          AppLogger.instance.logAviso(
+            '[SyncService] Falha na atualização de picos possivelmente devido a cache stale. Tentando novamente forçando bypass de cache...',
+          );
+          final fallbackFailedPicos = await _executarSyncIndex(
+            auto: lastSyncWasAuto.value,
+            forceBypassCache: true,
+            retentativaInterna: true,
+          );
+          final retentativaOk =
+              fallbackFailedPicos.isEmpty &&
+              syncStatus.value != SyncStatus.offline &&
+              syncStatus.value != SyncStatus.error;
+          commitConcluidoComSucesso = retentativaOk;
+          if (retentativaOk || fallbackFailedPicos.isNotEmpty) {
+            failedPicos.clear();
+            failedPicos.addAll(fallbackFailedPicos);
+          }
+        } else {
+          if (forceBypassCache) {
+            AppLogger.instance.logAviso(
+              '[SyncService] Falha definitiva na sincronização após tentativa de bypass de cache.',
+            );
+          }
+          final bool somenteFalhaConectividade =
+              globalUpdates.teveFalhaConectividade &&
+              !globalUpdates.teveDivergenciaIntegridade;
+          syncStatus.value = somenteFalhaConectividade
+              ? SyncStatus.offline
+              : SyncStatus.error;
+          TelemetryService.instance.logResultadoSincronizacao('erro');
+          cronometroFase2.stop();
+          await ServicoPerformance.instancia.registrarSyncIndexFase2(
+            duracaoMs: cronometroFase2.elapsedMilliseconds,
+            teveAtualizacao: false,
+            qtdPicosAtualizados: 0,
+            qtdThumbs: 0,
+          );
+        }
+      }
+    } catch (e, stackTrace) {
+      AppLogger.instance.logError(
+        '[SyncService] Erro inesperado durante a Fase 2 da sincronização',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      syncStatus.value = SyncStatus.error;
+      TelemetryService.instance.logResultadoSincronizacao('erro');
+      cronometroFase2.stop();
+      await ServicoPerformance.instancia.registrarSyncIndexFase2(
+        duracaoMs: cronometroFase2.elapsedMilliseconds,
+        teveAtualizacao: false,
+        qtdPicosAtualizados: 0,
+        qtdThumbs: 0,
+      );
+    } finally {
+      for (final entry in picosReservadosNaFase2.entries) {
+        if (identical(_atualizacoesFase2PorPico[entry.key], entry.value.future)) {
+          _atualizacoesFase2PorPico.remove(entry.key);
+        }
+        if (!entry.value.isCompleted) {
+          entry.value.complete(commitConcluidoComSucesso);
+        }
+      }
+      if (!ehRetentativaInterna) {
+        _fase2EmAndamento = false;
       }
     }
     return failedPicos;
@@ -977,11 +1163,13 @@ class SyncService {
 
   /// Compara o índice baixado (`newIndice`) com o antigo (`oldIndice`) para identificar
   /// quais Croquis já armazenados localmente sofreram alterações (baseado no sha256).
-  /// Caso alterações sejam detectadas, os baixa novamente de forma transparente.
+  /// Caso alterações sejam detectadas, os baixa novamente de forma transparente,
+  /// registrando cada pico reservado em [picosReservadosNaFase2] para coordenação com [downloadCrag].
   Future<_SyncUpdates> _checkForUpdates(
     Indice? oldIndice,
-    Indice newIndice,
-  ) async {
+    Indice newIndice, {
+    Map<String, Completer<bool>>? picosReservadosNaFase2,
+  }) async {
     final updates = _SyncUpdates();
     AppLogger.instance.logInfo('Checking for outdated picos...');
     syncStatus.value = SyncStatus.updating;
@@ -1045,6 +1233,11 @@ class SyncService {
                 }
               }
               continue;
+            }
+            if (picosReservadosNaFase2 != null) {
+              final completerPico = Completer<bool>();
+              picosReservadosNaFase2[newResumo.id] = completerPico;
+              _atualizacoesFase2PorPico[newResumo.id] = completerPico.future;
             }
             AppLogger.instance.logInfo(
               'Pico ${newResumo.id} requires update (outdated or fallback). Updating...',

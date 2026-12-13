@@ -701,5 +701,85 @@ void main() {
         );
       },
     );
+
+    test(
+      'downloadIsolateMain nao deve deletar midia real existente quando hash divergir e o download falhar',
+      () async {
+        final downloadsDir = Directory('${tempDir.path}/downloads')
+          ..createSync(recursive: true);
+        final picoDir = Directory('${downloadsDir.path}/pico_preserva_midia')
+          ..createSync(recursive: true);
+
+        // Simula cenário em que o arquivo compilado antigo está ilegível (ou não lista a mídia)
+        // mas já existe uma foto real gravada em disco de versão anterior
+        final compiladoAntigo = File('${picoDir.path}/compilado.binarypb');
+        await compiladoAntigo.writeAsBytes([255, 255, 255, 255]);
+        final midiaRealAntiga = File('${picoDir.path}/foto_capa.webp');
+        final bytesMidiaAntiga = utf8.encode('bytes_midia_v1_intacta');
+        await midiaRealAntiga.writeAsBytes(bytesMidiaAntiga);
+
+        final croquiV2 = Croqui()
+          ..id = 'pico_preserva_midia'
+          ..nome = 'Pico Preserva Mídia'
+          ..arquivosExternos.add(
+            ArquivoExterno()
+              ..caminho = 'foto_capa.webp'
+              ..checksumSha256 = sha256
+                  .convert(utf8.encode('bytes_midia_v2_nova'))
+                  .toString(),
+          );
+        final croquiV2Bytes = croquiV2.writeToBuffer();
+        final croquiV2Hash = sha256.convert(croquiV2Bytes).toString();
+
+        localServer.listen((request) async {
+          if (request.uri.path.endsWith('compilado.binarypb')) {
+            request.response.statusCode = 200;
+            request.response.add(croquiV2Bytes);
+            await request.response.close();
+            return;
+          }
+          // Simula falha de rede ao baixar a nova mídia
+          request.response.statusCode = 503;
+          await request.response.close();
+        });
+
+        final resumo = ResumoCroqui()
+          ..id = 'pico_preserva_midia'
+          ..nome = 'Pico Preserva Mídia'
+          ..caminhoRelativo = 'picos/pico_preserva_midia/compilado.binarypb'
+          ..checksumSha256Croqui = croquiV2Hash;
+
+        final receivePort = ReceivePort();
+        final completer = Completer<DownloadIsolateResult>();
+        receivePort.listen((msg) {
+          if (msg is DownloadIsolateResult) {
+            completer.complete(msg);
+            receivePort.close();
+          }
+        });
+
+        await downloadIsolateMain(
+          DownloadIsolateArgs(
+            newResumoBytes: resumo.writeToBuffer(),
+            downloadsDirPath: downloadsDir.path,
+            baseUrl: 'http://${localServer.address.address}:${localServer.port}',
+            sendPort: receivePort.sendPort,
+            timeoutDuration: const Duration(milliseconds: 200),
+          ),
+        );
+
+        final res = await completer.future.timeout(const Duration(seconds: 5));
+        expect(res.error, isNotNull);
+        expect(res.teveFalhaConectividade, isTrue);
+        expect(
+          await midiaRealAntiga.exists(),
+          isTrue,
+          reason:
+              'Mídia real pré-existente em downloads/<picoId>/ jamais deve ser deletada antes do commit atômico',
+        );
+        expect(await midiaRealAntiga.readAsBytes(), equals(bytesMidiaAntiga));
+        expect(await compiladoAntigo.exists(), isTrue);
+      },
+    );
   });
 }

@@ -342,10 +342,11 @@ Future<void> downloadIsolateMain(DownloadIsolateArgs args) async {
       if (oldContent.containsKey(newExt.caminho)) {
         needsDownload = oldContent[newExt.caminho] != newExt.checksumSha256;
       } else {
-        final existingFileValid = await storage.validateExistingTmpFile(
-          '$picoDirPath/$localPath',
-          newExt.checksumSha256,
-        );
+        final existingFileValid = await storage
+            .verificarIntegridadeArquivoExistente(
+              '$picoDirPath/$localPath',
+              newExt.checksumSha256,
+            );
         needsDownload = !existingFileValid;
       }
 
