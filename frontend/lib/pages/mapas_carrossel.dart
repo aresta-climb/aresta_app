@@ -40,8 +40,13 @@ class MapasCarrosselPage extends StatefulWidget {
 }
 
 class _MapasCarrosselPageState extends State<MapasCarrosselPage> {
+  static const Duration _duracaoTransicaoPagina = Duration(milliseconds: 280);
+  static const Curve _curvaTransicaoPagina = Curves.easeOutCubic;
+  static const double _velocidadeMinimaFling = 300.0;
+
   late PageController _pageController;
   late int _currentIndex;
+  int? _indiceInicioArrasto;
 
   @override
   void initState() {
@@ -91,26 +96,101 @@ class _MapasCarrosselPageState extends State<MapasCarrosselPage> {
 
   @override
   void dispose() {
+    _indiceInicioArrasto = null;
     _pageController.dispose();
     super.dispose();
   }
 
+  /// Navega suavemente para o mapa anterior no carrossel quando disponível.
   void _goToPrevious() {
     if (_currentIndex > 0) {
-      setState(() {
-        _currentIndex--;
-      });
-      _pageController.jumpToPage(_currentIndex);
+      _animarParaPagina(_currentIndex - 1);
     }
   }
 
+  /// Navega suavemente para o próximo mapa no carrossel quando disponível.
   void _goToNext() {
     if (_currentIndex < widget.mapas.length - 1) {
-      setState(() {
-        _currentIndex++;
-      });
-      _pageController.jumpToPage(_currentIndex);
+      _animarParaPagina(_currentIndex + 1);
     }
+  }
+
+  /// Executa transição deslizante suave no [PageController] até o [indiceAlvo].
+  void _animarParaPagina(int indiceAlvo) {
+    _cancelarArrastoEncaminhado();
+    _pageController.animateToPage(
+      indiceAlvo,
+      duration: _duracaoTransicaoPagina,
+      curve: _curvaTransicaoPagina,
+    );
+  }
+
+  /// Sincroniza o índice ativo do carrossel sempre que o [PageView] muda de página
+  /// (seja por swipe horizontal ou pelos botões de seta).
+  void _aoMudarPagina(int novoIndice) {
+    setState(() {
+      _currentIndex = novoIndice;
+    });
+  }
+
+  /// Cria o [DelegadoArrastoCarrossel] compartilhado pelas páginas de mapa para
+  /// encaminhar arrastos horizontais de 1 dedo diretamente ao [PageController].
+  DelegadoArrastoCarrossel _criarDelegadoArrasto() {
+    return DelegadoArrastoCarrossel(
+      aoIniciarArrasto: _iniciarArrastoEncaminhado,
+      aoAtualizarArrasto: _atualizarArrastoEncaminhado,
+      aoFinalizarArrasto: _finalizarArrastoEncaminhado,
+      aoCancelarArrasto: _cancelarArrastoEncaminhado,
+    );
+  }
+
+  /// Inicia o acompanhamento de um arrasto horizontal de 1 dedo capturado pelo
+  /// [InteractiveViewer] em visão panorâmica (`1.0x`), memorizando a página de origem.
+  void _iniciarArrastoEncaminhado(ScaleStartDetails details) {
+    _indiceInicioArrasto = _currentIndex;
+  }
+
+  /// Desloca o [PageController] 1:1 acompanhando o dedo sem iniciar uma
+  /// `DragScrollActivity` (que ativaria `IgnorePointer` no viewport e impediria
+  /// um segundo dedo de alcançar o [InteractiveViewer] durante uma pinça).
+  void _atualizarArrastoEncaminhado(ScaleUpdateDetails details) {
+    final position = _pageController.position;
+    final novoPixels = (position.pixels - details.focalPointDelta.dx).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    position.jumpTo(novoPixels);
+  }
+
+  /// Finaliza o arrasto horizontal definindo a página de destino pela
+  /// velocidade de fling ou pela proximidade (> 50%) e animando suavemente.
+  void _finalizarArrastoEncaminhado(ScaleEndDetails details) {
+    final indiceInicio = _indiceInicioArrasto;
+    if (indiceInicio == null) return;
+    _indiceInicioArrasto = null;
+
+    final ultimoIndice = widget.mapas.length - 1;
+    final vx = details.velocity.pixelsPerSecond.dx;
+    final int paginaAlvo;
+    if (vx < -_velocidadeMinimaFling) {
+      paginaAlvo = (indiceInicio + 1).clamp(0, ultimoIndice);
+    } else if (vx > _velocidadeMinimaFling) {
+      paginaAlvo = (indiceInicio - 1).clamp(0, ultimoIndice);
+    } else {
+      paginaAlvo = (_pageController.page ?? indiceInicio.toDouble())
+          .round()
+          .clamp(0, ultimoIndice);
+    }
+    _animarParaPagina(paginaAlvo);
+  }
+
+  /// Cancela o arrasto em andamento (ex.: ao iniciar pinça com 2 dedos) e
+  /// restaura imediatamente a página inicial sem bloquear novos ponteiros.
+  void _cancelarArrastoEncaminhado() {
+    final indiceInicio = _indiceInicioArrasto;
+    if (indiceInicio == null) return;
+    _indiceInicioArrasto = null;
+    _pageController.jumpToPage(indiceInicio);
   }
 
   Widget _defaultMapBuilder(
@@ -161,6 +241,9 @@ class _MapasCarrosselPageState extends State<MapasCarrosselPage> {
       hideAppBar: widget.mapas.length > 1,
       popOnActionIfOriginal:
           false, // Previne que o clique em 'Mais Info' do carrossel feche a tela
+      delegadoArrastoCarrossel: widget.mapas.length > 1
+          ? _criarDelegadoArrasto()
+          : null,
     );
   }
 
@@ -226,8 +309,14 @@ class _MapasCarrosselPageState extends State<MapasCarrosselPage> {
       ),
       body: PageView.builder(
         controller: _pageController,
-        physics:
-            const NeverScrollableScrollPhysics(), // Evita conflito com o mapa
+        onPageChanged: _aoMudarPagina,
+        // Quando usa o MapaInterativoPage padrão, NeverScrollableScrollPhysics evita
+        // disputa na arena de gestos com a pinça do InteractiveViewer; o swipe de
+        // 1 dedo em 1.0x é encaminhado via DelegadoArrastoCarrossel mantendo a
+        // física PageScrollPhysics para encaixe e inércia nativos.
+        physics: widget.mapBuilder == null
+            ? const NeverScrollableScrollPhysics()
+            : const PageScrollPhysics(),
         itemCount: widget.mapas.length,
         itemBuilder: (context, index) {
           final builder = widget.mapBuilder ?? _defaultMapBuilder;
