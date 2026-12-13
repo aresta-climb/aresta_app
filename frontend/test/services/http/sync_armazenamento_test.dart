@@ -7,7 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:crypto/crypto.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
+import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/http/sync_armazenamento.dart';
+import '../../mocks/mock_app_logger.dart';
 
 void main() {
   late SyncStorage storage;
@@ -253,6 +255,68 @@ void main() {
     );
   });
 
+  group('SyncStorage - verificarIntegridadeArquivoExistente', () {
+    test('retorna false se o arquivo nao existir', () async {
+      final result = await storage.verificarIntegridadeArquivoExistente(
+        '${tempDir.path}/inexistente.webp',
+        'hash_qualquer',
+      );
+      expect(result, isFalse);
+    });
+
+    test(
+      'retorna false sem deletar o arquivo se o hash esperado for vazio',
+      () async {
+        final path = '${tempDir.path}/midia_existente.webp';
+        await File(path).writeAsBytes([1, 2, 3]);
+
+        final result = await storage.verificarIntegridadeArquivoExistente(
+          path,
+          '',
+        );
+
+        expect(result, isFalse);
+        expect(await File(path).exists(), isTrue);
+      },
+    );
+
+    test('retorna true preservando o arquivo quando o hash conferir', () async {
+      final path = '${tempDir.path}/midia_valida.webp';
+      final bytes = [10, 20, 30];
+      await File(path).writeAsBytes(bytes);
+      final expectedHash = sha256.convert(bytes).toString();
+
+      final result = await storage.verificarIntegridadeArquivoExistente(
+        path,
+        expectedHash,
+      );
+
+      expect(result, isTrue);
+      expect(await File(path).exists(), isTrue);
+    });
+
+    test(
+      'retorna false sem deletar o arquivo real quando o hash divergir',
+      () async {
+        final path = '${tempDir.path}/midia_antiga.webp';
+        await File(path).writeAsBytes([10, 20, 30]);
+
+        final result = await storage.verificarIntegridadeArquivoExistente(
+          path,
+          'hash_nova_versao',
+        );
+
+        expect(result, isFalse);
+        expect(
+          await File(path).exists(),
+          isTrue,
+          reason:
+              'Verificação somente-leitura jamais pode deletar mídia já commitada antes do commit atômico',
+        );
+      },
+    );
+  });
+
   group('SyncStorage - applyAtomicFileUpdates', () {
     test('renomeia arquivos e deleta os que devem ser deletados', () async {
       final tmpFile1 = '${tempDir.path}/file1.tmp';
@@ -274,7 +338,6 @@ void main() {
         filesToRename: {
           tmpFile1: originalFile1,
           tmpFile2: originalFile2,
-          '${tempDir.path}/missing.tmp': '${tempDir.path}/missing.txt',
         },
       );
 
@@ -288,5 +351,77 @@ void main() {
       // Verify deletion
       expect(await File(toDeletePath).exists(), isFalse);
     });
+
+    test(
+      'falha de forma Fail-Fast sem deletar compilado.binarypb existente quando arquivo .tmp estiver ausente',
+      () async {
+        final mockLogger = MockAppLogger();
+        AppLogger.instance = mockLogger;
+
+        final compiladoPath = '${tempDir.path}/pico_a/compilado.binarypb';
+        final compiladoTmpAusente = '$compiladoPath.tmp';
+        final midiaPath = '${tempDir.path}/pico_a/foto.webp';
+        final midiaTmp = '$midiaPath.tmp';
+        final obsoletoPath = '${tempDir.path}/pico_a/obsoleta.webp';
+
+        await File(compiladoPath).parent.create(recursive: true);
+        await File(compiladoPath).writeAsString('croqui_offline_valido');
+        await File(midiaTmp).writeAsString('midia_nova');
+        await File(obsoletoPath).writeAsString('midia_antiga');
+
+        await expectLater(
+          () => storage.applyAtomicFileUpdates(
+            filesToDelete: [obsoletoPath],
+            filesToRename: {
+              midiaTmp: midiaPath,
+              compiladoTmpAusente: compiladoPath,
+            },
+          ),
+          throwsA(isA<FileSystemException>()),
+        );
+
+        // Invariante crítico: nada foi deletado nem parcialmente promovido!
+        expect(await File(compiladoPath).exists(), isTrue);
+        expect(
+          await File(compiladoPath).readAsString(),
+          equals('croqui_offline_valido'),
+        );
+        expect(await File(midiaTmp).exists(), isTrue);
+        expect(await File(midiaPath).exists(), isFalse);
+        expect(await File(obsoletoPath).exists(), isTrue);
+        expect(mockLogger.recordedErrors, isNotEmpty);
+      },
+    );
+
+    test(
+      'promove midias antes de compilado.binarypb e nunca deleta destino recem-promovido',
+      () async {
+        final picoDir = Directory('${tempDir.path}/pico_ordem')
+          ..createSync(recursive: true);
+        final compilado = '${picoDir.path}/compilado.binarypb';
+        final compiladoTmp = '$compilado.tmp';
+        final midia = '${picoDir.path}/setor/foto.webp';
+        final midiaTmp = '$midia.tmp';
+
+        await File(compilado).writeAsString('v1_croqui');
+        await File(compiladoTmp).writeAsString('v2_croqui');
+        await File(midiaTmp).parent.create(recursive: true);
+        await File(midiaTmp).writeAsString('v2_midia');
+
+        // Passa compilado antes da mídia no mapa e inclui mídia também em filesToDelete
+        await storage.applyAtomicFileUpdates(
+          filesToDelete: [midia],
+          filesToRename: {
+            compiladoTmp: compilado,
+            midiaTmp: midia,
+          },
+        );
+
+        expect(await File(compilado).readAsString(), equals('v2_croqui'));
+        expect(await File(midia).readAsString(), equals('v2_midia'));
+        expect(await File(compiladoTmp).exists(), isFalse);
+        expect(await File(midiaTmp).exists(), isFalse);
+      },
+    );
   });
 }

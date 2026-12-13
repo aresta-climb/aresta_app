@@ -1328,6 +1328,828 @@ void main() {
       },
     );
   });
+
+  group(
+    'Exclusão mútua do ciclo completo de sync e preservação de croquis offline (ARESTA-APP-R)',
+    () {
+      setUpAll(() {
+        sqfliteFfiInit();
+        databaseFactory = databaseFactoryFfi;
+      });
+
+      tearDown(() async {
+        SyncService.baseUrlOverride = null;
+        SyncService.catalogoUrlOverride = null;
+        await datasetRepository.repositorioCatalogo.fechar();
+      });
+
+      test(
+        'multiplas chamadas concorrentes de syncIndex durante Fase 2 ativa devem coalescer sem perder compilado.binarypb e promover lastSyncWasAuto para false',
+        () async {
+          const picoId = 'pico_offline_concorrente';
+          final editor = datasetRepository.editorDeCroqui;
+          final downloadsPath = editor.downloadsPath(tempDir.path);
+          final picoDir = Directory('$downloadsPath/$picoId')
+            ..createSync(recursive: true);
+
+          // Estado inicial v1 salvo em disco (croqui já baixado offline)
+          final bytesFotoV1 = utf8.encode('foto_v1');
+          final croquiV1 = Croqui(
+            id: picoId,
+            nome: 'Pico Offline V1',
+            arquivosExternos: [
+              ArquivoExterno(
+                caminho: 'foto.webp',
+                checksumSha256: sha256.convert(bytesFotoV1).toString(),
+              ),
+            ],
+          );
+          final bytesCroquiV1 = croquiV1.writeToBuffer();
+          final hashCroquiV1 = sha256.convert(bytesCroquiV1).toString();
+          await File('${picoDir.path}/compilado.binarypb')
+              .writeAsBytes(bytesCroquiV1);
+          await File('${picoDir.path}/foto.webp').writeAsBytes(bytesFotoV1);
+
+          final indiceV1 = Indice(
+            croquis: [
+              ResumoCroqui(
+                id: picoId,
+                nome: 'Pico Offline V1',
+                caminhoRelativo: '$picoId/compilado.binarypb',
+                checksumSha256Croqui: hashCroquiV1,
+              ),
+            ],
+          );
+          final indiceFile = File(editor.indicePath(tempDir.path));
+          await indiceFile.parent.create(recursive: true);
+          await indiceFile.writeAsBytes(indiceV1.writeToBuffer());
+          await File('${indiceFile.path}.etag').writeAsString('"etag-v1"');
+
+          // Nova versão v2 disponível no servidor
+          final bytesFotoV2 = utf8.encode('foto_v2_atualizada');
+          final croquiV2 = Croqui(
+            id: picoId,
+            nome: 'Pico Offline V2',
+            arquivosExternos: [
+              ArquivoExterno(
+                caminho: 'foto.webp',
+                checksumSha256: sha256.convert(bytesFotoV2).toString(),
+              ),
+            ],
+          );
+          final bytesCroquiV2 = croquiV2.writeToBuffer();
+          final hashCroquiV2 = sha256.convert(bytesCroquiV2).toString();
+          final indiceV2 = Indice(
+            croquis: [
+              ResumoCroqui(
+                id: picoId,
+                nome: 'Pico Offline V2',
+                caminhoRelativo: '$picoId/compilado.binarypb',
+                checksumSha256Croqui: hashCroquiV2,
+              ),
+            ],
+          );
+
+          final fotoIniciada = Completer<void>();
+          final liberarFoto = Completer<void>();
+          int requisicoesIndice = 0;
+          int requisicoesCroqui = 0;
+
+          final servidorLocal = await HttpServer.bind(
+            InternetAddress.loopbackIPv4,
+            0,
+          );
+          addTearDown(() async => await servidorLocal.close(force: true));
+          SyncService.baseUrlOverride =
+              'http://127.0.0.1:${servidorLocal.port}';
+
+          servidorLocal.listen((HttpRequest req) async {
+            if (req.uri.path.endsWith('indice.binarypb')) {
+              requisicoesIndice++;
+              req.response.statusCode = 200;
+              req.response.headers.set('etag', '"etag-v2"');
+              req.response.add(indiceV2.writeToBuffer());
+              await req.response.close();
+              return;
+            }
+            if (req.uri.path.endsWith('compilado.binarypb')) {
+              requisicoesCroqui++;
+              req.response.statusCode = 200;
+              req.response.add(bytesCroquiV2);
+              await req.response.close();
+              return;
+            }
+            if (req.uri.path.endsWith('foto.webp')) {
+              if (!fotoIniciada.isCompleted) {
+                fotoIniciada.complete();
+              }
+              await liberarFoto.future;
+              req.response.statusCode = 200;
+              req.response.add(bytesFotoV2);
+              await req.response.close();
+              return;
+            }
+            req.response.statusCode = 404;
+            await req.response.close();
+          });
+
+          final clienteLocal = ClienteHttpAresta.paraTestes(http.Client());
+          final servico = SyncService(
+            datasetRepository: datasetRepository,
+            storage: storage,
+            client: clienteLocal,
+            network: SyncNetwork(clienteLocal, Duration.zero),
+          )..mockIsolateSpawn = (mainFunc, args) async {
+              await downloadIsolateMain(args);
+            };
+
+          // 1. Sync automático de boot entra na Fase 2 e pausa no download da foto
+          await servico.syncIndex(auto: true);
+          await fotoIniciada.future;
+          expect(servico.lastSyncWasAuto.value, isTrue);
+
+          final tarefaOriginal = servico.tarefaMidiasEmSegundoPlano;
+          expect(tarefaOriginal, isNotNull);
+
+          // 2. Usuário clica em "Sincronizar" repetidamente enquanto a Fase 2 ainda roda
+          final falhasManual1 = await servico.syncIndex(auto: false);
+          final falhasManual2 = await servico.syncIndex(auto: false);
+
+          expect(falhasManual1, isEmpty);
+          expect(falhasManual2, isEmpty);
+          expect(
+            servico.lastSyncWasAuto.value,
+            isFalse,
+            reason:
+                'Chamada manual acoplada a Fase 2 automática deve promover lastSyncWasAuto para false',
+          );
+          expect(
+            requisicoesIndice,
+            equals(1),
+            reason:
+                'Não deve disparar novo GET /indice.binarypb nem segunda Fase 2 paralela enquanto a Fase 2 atual está ativa',
+          );
+          expect(
+            identical(servico.tarefaMidiasEmSegundoPlano, tarefaOriginal),
+            isTrue,
+          );
+
+          // 3. Libera a Fase 2 e valida que o croqui offline continua íntegro no disco e após recarga
+          liberarFoto.complete();
+          final falhasFase2 = await servico.tarefaMidiasEmSegundoPlano;
+          expect(falhasFase2, isEmpty);
+          expect(requisicoesCroqui, equals(1));
+
+          final compiladoFinal = File('${picoDir.path}/compilado.binarypb');
+          expect(
+            await compiladoFinal.exists(),
+            isTrue,
+            reason:
+                'compilado.binarypb nunca pode ser apagado durante atualização de dados',
+          );
+          final croquiEmDisco = Croqui.fromBuffer(
+            await compiladoFinal.readAsBytes(),
+          );
+          expect(croquiEmDisco.nome, equals('Pico Offline V2'));
+          expect(
+            await File('${picoDir.path}/foto.webp').readAsBytes(),
+            equals(bytesFotoV2),
+          );
+
+          // Simula reabertura do aplicativo lendo tudo do zero a partir do disco
+          final repoReaberto = DatasetRepository(
+            editorDeCroqui: EditorDeCroqui(),
+          );
+          addTearDown(() => repoReaberto.repositorioCatalogo.fechar());
+          await repoReaberto.init();
+          expect(repoReaberto.isPicoDownloaded(picoId), isTrue);
+        },
+      );
+
+      test(
+        'syncIndex com forceBypassCache durante Fase 2 ativa deve aguardar termino e coalescer multiplos pedidos em 1 rodada sequencial',
+        () async {
+          const picoId = 'pico_bypass_fila';
+          final editor = datasetRepository.editorDeCroqui;
+          final downloadsPath = editor.downloadsPath(tempDir.path);
+          final picoDir = Directory('$downloadsPath/$picoId')
+            ..createSync(recursive: true);
+
+          final croquiV1 = Croqui(id: picoId, nome: 'V1').writeToBuffer();
+          final croquiV2 = Croqui(id: picoId, nome: 'V2').writeToBuffer();
+          final croquiV3 = Croqui(id: picoId, nome: 'V3').writeToBuffer();
+          final hashV1 = sha256.convert(croquiV1).toString();
+          final hashV2 = sha256.convert(croquiV2).toString();
+          final hashV3 = sha256.convert(croquiV3).toString();
+
+          await File('${picoDir.path}/compilado.binarypb')
+              .writeAsBytes(croquiV1);
+          final indiceFile = File(editor.indicePath(tempDir.path));
+          await indiceFile.parent.create(recursive: true);
+          await indiceFile.writeAsBytes(
+            Indice(
+              croquis: [
+                ResumoCroqui(
+                  id: picoId,
+                  nome: 'V1',
+                  caminhoRelativo: '$picoId/compilado.binarypb',
+                  checksumSha256Croqui: hashV1,
+                ),
+              ],
+            ).writeToBuffer(),
+          );
+
+          final v2Iniciada = Completer<void>();
+          final liberarV2 = Completer<void>();
+          int requisicoesBypassIndice = 0;
+          bool fase2V2Ativa = false;
+          bool bypassRodouDuranteFase2 = false;
+
+          final servidorLocal = await HttpServer.bind(
+            InternetAddress.loopbackIPv4,
+            0,
+          );
+          addTearDown(() async => await servidorLocal.close(force: true));
+          SyncService.baseUrlOverride =
+              'http://127.0.0.1:${servidorLocal.port}';
+
+          servidorLocal.listen((HttpRequest req) async {
+            if (req.uri.path.endsWith('indice.binarypb')) {
+              final ehBypass = req.uri.query.contains('t=');
+              if (ehBypass) {
+                requisicoesBypassIndice++;
+                if (fase2V2Ativa) {
+                  bypassRodouDuranteFase2 = true;
+                }
+              }
+              final indiceResp = Indice(
+                croquis: [
+                  ResumoCroqui(
+                    id: picoId,
+                    nome: ehBypass ? 'V3' : 'V2',
+                    caminhoRelativo: '$picoId/compilado.binarypb',
+                    checksumSha256Croqui: ehBypass ? hashV3 : hashV2,
+                  ),
+                ],
+              );
+              req.response.statusCode = 200;
+              req.response.headers.set('etag', ehBypass ? '"v3"' : '"v2"');
+              req.response.add(indiceResp.writeToBuffer());
+              await req.response.close();
+              return;
+            }
+            if (req.uri.path.endsWith('compilado.binarypb')) {
+              final ehV3 = req.uri.queryParameters['v'] == hashV3;
+              if (!ehV3) {
+                fase2V2Ativa = true;
+                if (!v2Iniciada.isCompleted) {
+                  v2Iniciada.complete();
+                }
+                await liberarV2.future;
+                fase2V2Ativa = false;
+                req.response.statusCode = 200;
+                req.response.add(croquiV2);
+              } else {
+                req.response.statusCode = 200;
+                req.response.add(croquiV3);
+              }
+              await req.response.close();
+              return;
+            }
+            req.response.statusCode = 404;
+            await req.response.close();
+          });
+
+          final clienteLocal = ClienteHttpAresta.paraTestes(http.Client());
+          final servico = SyncService(
+            datasetRepository: datasetRepository,
+            storage: storage,
+            client: clienteLocal,
+            network: SyncNetwork(clienteLocal, Duration.zero),
+          )..mockIsolateSpawn = (mainFunc, args) async {
+              await downloadIsolateMain(args);
+            };
+
+          // 1. Inicia sync v2 e segura a Fase 2
+          await servico.syncIndex(auto: true);
+          await v2Iniciada.future;
+
+          // 2. Dispara 2 pedidos concorrentes com forceBypassCache=true durante a Fase 2 da v2
+          final bypass1 = servico.syncIndex(auto: true, forceBypassCache: true);
+          final bypass2 = servico.syncIndex(
+            auto: false,
+            forceBypassCache: true,
+          );
+          await Future<void>.delayed(const Duration(milliseconds: 30));
+
+          expect(
+            requisicoesBypassIndice,
+            equals(0),
+            reason:
+                'Bypass não pode iniciar nova rodada antes do término da Fase 2 corrente',
+          );
+
+          // 3. Libera a v2 e aguarda as chamadas bypass + Fase 2 final
+          liberarV2.complete();
+          await Future.wait([bypass1, bypass2]);
+          await servico.tarefaMidiasEmSegundoPlano;
+
+          expect(bypassRodouDuranteFase2, isFalse);
+          expect(
+            requisicoesBypassIndice,
+            equals(1),
+            reason:
+                'Múltiplos pedidos concorrentes de bypass devem se coalescer em uma única rodada subsequente',
+          );
+          expect(servico.lastSyncWasAuto.value, isFalse);
+          final croquiFinal = Croqui.fromBuffer(
+            await File('${picoDir.path}/compilado.binarypb').readAsBytes(),
+          );
+          expect(croquiFinal.nome, equals('V3'));
+        },
+      );
+
+      test(
+        'fase 2 e downloadCrag no mesmo picoId devem serializar estritamente quando Fase 2 inicia primeiro (sucesso e falha)',
+        () async {
+          const picoId = 'pico_serializado_bidirecional';
+          final editor = datasetRepository.editorDeCroqui;
+          final downloadsPath = editor.downloadsPath(tempDir.path);
+          final picoDir = Directory('$downloadsPath/$picoId')
+            ..createSync(recursive: true);
+
+          final croquiV1 = Croqui(id: picoId, nome: 'V1').writeToBuffer();
+          final croquiV2 = Croqui(id: picoId, nome: 'V2').writeToBuffer();
+          final hashV1 = sha256.convert(croquiV1).toString();
+          final hashV2 = sha256.convert(croquiV2).toString();
+          final resumoV2 = ResumoCroqui(
+            id: picoId,
+            nome: 'V2',
+            caminhoRelativo: '$picoId/compilado.binarypb',
+            checksumSha256Croqui: hashV2,
+          );
+
+          await File('${picoDir.path}/compilado.binarypb')
+              .writeAsBytes(croquiV1);
+          final indiceFile = File(editor.indicePath(tempDir.path));
+          await indiceFile.parent.create(recursive: true);
+          await indiceFile.writeAsBytes(
+            Indice(
+              croquis: [
+                ResumoCroqui(
+                  id: picoId,
+                  nome: 'V1',
+                  caminhoRelativo: '$picoId/compilado.binarypb',
+                  checksumSha256Croqui: hashV1,
+                ),
+              ],
+            ).writeToBuffer(),
+          );
+
+          var downloadsCroquiNoServidor = 0;
+          final fase2BaixandoPico = Completer<void>();
+          final liberarFase2Pico = Completer<void>();
+
+          final servidorLocal = await HttpServer.bind(
+            InternetAddress.loopbackIPv4,
+            0,
+          );
+          addTearDown(() async => await servidorLocal.close(force: true));
+          SyncService.baseUrlOverride =
+              'http://127.0.0.1:${servidorLocal.port}';
+
+          servidorLocal.listen((HttpRequest req) async {
+            if (req.uri.path.endsWith('indice.binarypb')) {
+              req.response.statusCode = 200;
+              req.response.headers.set('etag', '"etag-ser-v2"');
+              req.response.add(Indice(croquis: [resumoV2]).writeToBuffer());
+              await req.response.close();
+              return;
+            }
+            if (req.uri.path.endsWith('compilado.binarypb')) {
+              downloadsCroquiNoServidor++;
+              if (!fase2BaixandoPico.isCompleted) {
+                fase2BaixandoPico.complete();
+              }
+              await liberarFase2Pico.future;
+              req.response.statusCode = 200;
+              req.response.add(croquiV2);
+              await req.response.close();
+              return;
+            }
+            req.response.statusCode = 404;
+            await req.response.close();
+          });
+
+          final clienteLocal = ClienteHttpAresta.paraTestes(http.Client());
+          final servico = SyncService(
+            datasetRepository: datasetRepository,
+            storage: storage,
+            client: clienteLocal,
+            network: SyncNetwork(clienteLocal, Duration.zero),
+          )..mockIsolateSpawn = (mainFunc, args) async {
+              await downloadIsolateMain(args);
+            };
+
+          // Caso A: Fase 2 começa primeiro a atualizar o pico -> downloadCrag chega no meio e reaproveita o resultado
+          await servico.syncIndex(auto: true);
+          await fase2BaixandoPico.future;
+
+          final downloadManual = servico.downloadCrag(resumoV2);
+          await Future<void>.delayed(const Duration(milliseconds: 30));
+
+          expect(
+            downloadsCroquiNoServidor,
+            equals(1),
+            reason:
+                'downloadCrag deve aguardar a atualização em voo da Fase 2 sem disparar 2º isolate paralelo sobre o mesmo .tmp',
+          );
+
+          liberarFase2Pico.complete();
+          expect(await downloadManual, isTrue);
+          expect(await servico.tarefaMidiasEmSegundoPlano, isEmpty);
+          expect(downloadsCroquiNoServidor, equals(1));
+          expect(
+            Croqui.fromBuffer(
+              await File('${picoDir.path}/compilado.binarypb').readAsBytes(),
+            ).nome,
+            equals('V2'),
+          );
+        },
+      );
+
+      test(
+        'downloadCrag aguardado pela Fase 2 com divergencia de integridade deve recuperar sem deadlock',
+        () async {
+          const picoId = 'pico_sem_deadlock';
+          final editor = datasetRepository.editorDeCroqui;
+          final downloadsPath = editor.downloadsPath(tempDir.path);
+          final picoDir = Directory('$downloadsPath/$picoId')
+            ..createSync(recursive: true);
+
+          final croquiV1 = Croqui(id: picoId, nome: 'V1').writeToBuffer();
+          final croquiV2 = Croqui(id: picoId, nome: 'V2').writeToBuffer();
+          final hashV1 = sha256.convert(croquiV1).toString();
+          final hashV2 = sha256.convert(croquiV2).toString();
+
+          await File('${picoDir.path}/compilado.binarypb')
+              .writeAsBytes(croquiV1);
+          final indiceFile = File(editor.indicePath(tempDir.path));
+          await indiceFile.parent.create(recursive: true);
+          await indiceFile.writeAsBytes(
+            Indice(
+              croquis: [
+                ResumoCroqui(
+                  id: picoId,
+                  nome: 'V1',
+                  caminhoRelativo: '$picoId/compilado.binarypb',
+                  checksumSha256Croqui: hashV1,
+                ),
+              ],
+            ).writeToBuffer(),
+          );
+
+          final resumoStale = ResumoCroqui(
+            id: picoId,
+            nome: 'V2 Stale',
+            caminhoRelativo: '$picoId/compilado.binarypb',
+            checksumSha256Croqui: 'hash_errado_stale',
+          );
+          final resumoValido = ResumoCroqui(
+            id: picoId,
+            nome: 'V2 Válido',
+            caminhoRelativo: '$picoId/compilado.binarypb',
+            checksumSha256Croqui: hashV2,
+          );
+
+          final servidorLocal = await HttpServer.bind(
+            InternetAddress.loopbackIPv4,
+            0,
+          );
+          addTearDown(() async => await servidorLocal.close(force: true));
+          SyncService.baseUrlOverride =
+              'http://127.0.0.1:${servidorLocal.port}';
+
+          servidorLocal.listen((HttpRequest req) async {
+            if (req.uri.path.endsWith('indice.binarypb')) {
+              final ehBypass = req.uri.query.contains('t=');
+              req.response.statusCode = 200;
+              req.response.add(
+                Indice(
+                  croquis: [ehBypass ? resumoValido : resumoStale],
+                ).writeToBuffer(),
+              );
+              await req.response.close();
+              return;
+            }
+            if (req.uri.path.endsWith('compilado.binarypb')) {
+              req.response.statusCode = 200;
+              req.response.add(croquiV2);
+              await req.response.close();
+              return;
+            }
+            req.response.statusCode = 404;
+            await req.response.close();
+          });
+
+          final clienteLocal = ClienteHttpAresta.paraTestes(http.Client());
+          final servico = SyncService(
+            datasetRepository: datasetRepository,
+            storage: storage,
+            client: clienteLocal,
+            network: SyncNetwork(clienteLocal, Duration.zero),
+          )..mockIsolateSpawn = (mainFunc, args) async {
+              await downloadIsolateMain(args);
+            };
+
+          final liberarPermissao = Completer<void>();
+          final manualFuture = servico.downloadCrag(
+            resumoStale,
+            antesDeIniciar: () => liberarPermissao.future,
+          );
+
+          // Fase 2 inicia e encontra downloadManualAtivo em andamento para pico_sem_deadlock
+          await servico.syncIndex(auto: false);
+          await Future<void>.delayed(const Duration(milliseconds: 30));
+          liberarPermissao.complete();
+
+          // Sem deadlock: downloadCrag falha por hash stale, busca índice fresco sem travar na Fase 2 e conclui!
+          final ok = await manualFuture.timeout(const Duration(seconds: 5));
+          final falhasFase2 = await servico.tarefaMidiasEmSegundoPlano!.timeout(
+            const Duration(seconds: 5),
+          );
+
+          expect(ok, isTrue);
+          expect(falhasFase2, isEmpty);
+          expect(
+            Croqui.fromBuffer(
+              await File('${picoDir.path}/compilado.binarypb').readAsBytes(),
+            ).nome,
+            equals('V2'),
+          );
+        },
+      );
+
+      test(
+        'excecao inesperada no commit da Fase 2 deve ser reportada ao AppLogger, preservar croqui existente e liberar trava para proximo sync',
+        () async {
+          final mockLogger = MockAppLogger();
+          AppLogger.instance = mockLogger;
+
+          const picoId = 'pico_erro_commit';
+          final editor = datasetRepository.editorDeCroqui;
+          final downloadsPath = editor.downloadsPath(tempDir.path);
+          final picoDir = Directory('$downloadsPath/$picoId')
+            ..createSync(recursive: true);
+
+          final croquiV1 = Croqui(id: picoId, nome: 'V1 Intacto').writeToBuffer();
+          await File('${picoDir.path}/compilado.binarypb')
+              .writeAsBytes(croquiV1);
+
+          final indiceFile = File(editor.indicePath(tempDir.path));
+          await indiceFile.parent.create(recursive: true);
+          await indiceFile.writeAsBytes(
+            Indice(
+              croquis: [
+                ResumoCroqui(
+                  id: picoId,
+                  nome: 'V1',
+                  checksumSha256Croqui: 'hash_v1',
+                ),
+              ],
+            ).writeToBuffer(),
+          );
+
+          final indiceV2 = Indice(
+            croquis: [
+              ResumoCroqui(
+                id: picoId,
+                nome: 'V2',
+                caminhoRelativo: '$picoId/compilado.binarypb',
+                checksumSha256Croqui: 'hash_v2',
+              ),
+            ],
+          );
+
+          final servico = SyncService(
+            datasetRepository: datasetRepository,
+            storage: storage,
+            client: ClienteHttpAresta.paraTestes(_SyncTestFakeClient(indiceV2)),
+          );
+
+          // Simula um isolate que devolve um .tmp inexistente (violação de invariante no commit)
+          var forcarTmpAusente = true;
+          servico.mockIsolateSpawn = (mainFunc, args) async {
+            final tmpPath = '${picoDir.path}/compilado.binarypb.tmp';
+            if (!forcarTmpAusente) {
+              await File(tmpPath)
+                  .writeAsBytes(Croqui(id: picoId, nome: 'V2 OK').writeToBuffer());
+            }
+            args.sendPort.send(
+              DownloadIsolateResult(
+                filesToDelete: [],
+                filesToRename: {tmpPath: '${picoDir.path}/compilado.binarypb'},
+              ),
+            );
+          };
+
+          // 1ª rodada: commit falha de forma Fail-Fast sem apagar o V1 e reporta no AppLogger
+          await servico.syncIndex(auto: false);
+          await servico.tarefaMidiasEmSegundoPlano;
+
+          expect(servico.syncStatus.value, equals(SyncStatus.error));
+          expect(mockLogger.recordedErrors, isNotEmpty);
+          expect(
+            await File('${picoDir.path}/compilado.binarypb').exists(),
+            isTrue,
+          );
+          expect(
+            Croqui.fromBuffer(
+              await File('${picoDir.path}/compilado.binarypb').readAsBytes(),
+            ).nome,
+            equals('V1 Intacto'),
+          );
+
+          // 2ª rodada: trava de Fase 2 foi liberada no finally, permitindo novo sync bem-sucedido!
+          forcarTmpAusente = false;
+          await servico.syncIndex(auto: false);
+          final falhas2 = await servico.tarefaMidiasEmSegundoPlano;
+          expect(falhas2, isEmpty);
+          expect(
+            Croqui.fromBuffer(
+              await File('${picoDir.path}/compilado.binarypb').readAsBytes(),
+            ).nome,
+            equals('V2 OK'),
+          );
+        },
+      );
+
+      test(
+        'syncIndex manual e forceBypassCache durante Fase 1 ativa devem promover lastSyncWasAuto e aguardar Fase 1 antes do bypass',
+        () async {
+          final fase1EmVoo = Completer<void>();
+          final liberarFase1 = Completer<void>();
+          int chamadasIndice = 0;
+
+          final servidorLocal = await HttpServer.bind(
+            InternetAddress.loopbackIPv4,
+            0,
+          );
+          addTearDown(() async => await servidorLocal.close(force: true));
+          SyncService.baseUrlOverride =
+              'http://127.0.0.1:${servidorLocal.port}';
+
+          servidorLocal.listen((HttpRequest req) async {
+            if (req.uri.path.endsWith('indice.binarypb')) {
+              chamadasIndice++;
+              if (chamadasIndice == 1) {
+                if (!fase1EmVoo.isCompleted) fase1EmVoo.complete();
+                await liberarFase1.future;
+              }
+              req.response.statusCode = 304;
+              await req.response.close();
+              return;
+            }
+            req.response.statusCode = 404;
+            await req.response.close();
+          });
+
+          final clienteLocal = ClienteHttpAresta.paraTestes(http.Client());
+          final servico = SyncService(
+            datasetRepository: datasetRepository,
+            storage: storage,
+            client: clienteLocal,
+            network: SyncNetwork(clienteLocal, Duration.zero),
+          );
+
+          // 1. Inicia Fase 1 automática e segura a resposta HTTP do índice
+          final autoFase1 = servico.syncIndex(auto: true);
+          await fase1EmVoo.future;
+          expect(servico.lastSyncWasAuto.value, isTrue);
+
+          // 2. Chamada manual sem bypass acopla na mesma Fase 1 promovendo lastSyncWasAuto
+          final manualAcoplada = servico.syncIndex(auto: false);
+          expect(servico.lastSyncWasAuto.value, isFalse);
+
+          // 3. Chamada com bypass durante Fase 1 aguarda Fase 1 antes de disparar nova requisição
+          final bypassNaFase1 = servico.syncIndex(
+            auto: false,
+            forceBypassCache: true,
+          );
+          await Future<void>.delayed(const Duration(milliseconds: 25));
+          expect(chamadasIndice, equals(1));
+
+          liberarFase1.complete();
+          await Future.wait([autoFase1, manualAcoplada, bypassNaFase1]);
+          expect(chamadasIndice, equals(2));
+        },
+      );
+
+      test(
+        'downloadCrag deve prosseguir com download proprio quando a Fase 2 que reservou o pico falhar por erro em outra miniatura',
+        () async {
+          const picoId = 'pico_fallback_apos_falha_f2';
+          final editor = datasetRepository.editorDeCroqui;
+          final downloadsPath = editor.downloadsPath(tempDir.path);
+          final picoDir = Directory('$downloadsPath/$picoId')
+            ..createSync(recursive: true);
+
+          final croquiV1 = Croqui(id: picoId, nome: 'V1').writeToBuffer();
+          final croquiV2 = Croqui(id: picoId, nome: 'V2 Final').writeToBuffer();
+          final hashV1 = sha256.convert(croquiV1).toString();
+          final hashV2 = sha256.convert(croquiV2).toString();
+          final resumoV2 = ResumoCroqui(
+            id: picoId,
+            nome: 'V2 Final',
+            caminhoRelativo: '$picoId/compilado.binarypb',
+            checksumSha256Croqui: hashV2,
+            checksumSha256Thumbnail: 'thumb_hash_ok',
+          );
+
+          await File('${picoDir.path}/compilado.binarypb')
+              .writeAsBytes(croquiV1);
+          final indiceFile = File(editor.indicePath(tempDir.path));
+          await indiceFile.parent.create(recursive: true);
+          await indiceFile.writeAsBytes(
+            Indice(
+              croquis: [
+                ResumoCroqui(
+                  id: picoId,
+                  nome: 'V1',
+                  caminhoRelativo: '$picoId/compilado.binarypb',
+                  checksumSha256Croqui: hashV1,
+                ),
+              ],
+            ).writeToBuffer(),
+          );
+
+          final fase2IniciouPico = Completer<void>();
+          final liberarFase2 = Completer<void>();
+
+          final servidorLocal = await HttpServer.bind(
+            InternetAddress.loopbackIPv4,
+            0,
+          );
+          addTearDown(() async => await servidorLocal.close(force: true));
+          SyncService.baseUrlOverride =
+              'http://127.0.0.1:${servidorLocal.port}';
+
+          servidorLocal.listen((HttpRequest req) async {
+            if (req.uri.path.endsWith('indice.binarypb')) {
+              req.response.statusCode = 200;
+              req.response.add(Indice(croquis: [resumoV2]).writeToBuffer());
+              await req.response.close();
+              return;
+            }
+            if (req.uri.path.contains('/thumbnails/')) {
+              // Thumbnail falha com 503 -> faz a Fase 2 inteira abortar sem commit
+              req.response.statusCode = 503;
+              await req.response.close();
+              return;
+            }
+            if (req.uri.path.endsWith('compilado.binarypb')) {
+              if (!fase2IniciouPico.isCompleted) {
+                fase2IniciouPico.complete();
+                await liberarFase2.future;
+              }
+              req.response.statusCode = 200;
+              req.response.add(croquiV2);
+              await req.response.close();
+              return;
+            }
+            req.response.statusCode = 404;
+            await req.response.close();
+          });
+
+          final clienteLocal = ClienteHttpAresta.paraTestes(http.Client());
+          final servico = SyncService(
+            datasetRepository: datasetRepository,
+            storage: storage,
+            client: clienteLocal,
+            network: SyncNetwork(clienteLocal, Duration.zero),
+          )..mockIsolateSpawn = (mainFunc, args) async {
+              await downloadIsolateMain(args);
+            };
+
+          await servico.syncIndex(auto: true);
+          await fase2IniciouPico.future;
+
+          // downloadCrag aguarda a Fase 2; quando a Fase 2 falha pela thumbnail, downloadCrag conclui sozinho!
+          final manualFuture = servico.downloadCrag(resumoV2);
+          liberarFase2.complete();
+
+          expect(await manualFuture, isTrue);
+          await servico.tarefaMidiasEmSegundoPlano;
+          expect(
+            Croqui.fromBuffer(
+              await File('${picoDir.path}/compilado.binarypb').readAsBytes(),
+            ).nome,
+            equals('V2 Final'),
+          );
+        },
+      );
+    },
+  );
 }
 
 class _SyncTestFakeClient extends http.BaseClient {

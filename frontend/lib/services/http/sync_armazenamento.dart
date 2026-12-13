@@ -155,29 +155,86 @@ class SyncStorage {
     }
   }
 
-  /// Aplica a deleção e o rename atômico de arquivos de forma robusta e unificada.
+  /// Verifica de forma estritamente somente-leitura se o arquivo em [caminhoArquivo]
+  /// existe em disco e possui hash SHA-256 igual a [expectedSha256Hash].
   ///
-  /// [filesToRename] é um mapa onde a chave (key) é o caminho temporário original
-  /// e o valor (value) é o caminho final do arquivo atualizado.
+  /// Diferentemente de [validateExistingTmpFile], este método **nunca** exclui o arquivo
+  /// quando o hash diverge ou está vazio, preservando mídias reais já persistidas até
+  /// a conclusão do commit atômico da nova versão.
+  Future<bool> verificarIntegridadeArquivoExistente(
+    String caminhoArquivo,
+    String expectedSha256Hash,
+  ) async {
+    final file = File(caminhoArquivo);
+    if (!await file.exists() || expectedSha256Hash.isEmpty) {
+      return false;
+    }
+
+    final hashResult = await sha256.bind(file.openRead()).first;
+    return hashResult.toString() == expectedSha256Hash;
+  }
+
+  /// Verifica se o caminho corresponde ao manifesto binário principal de um croqui offline.
+  static bool _ehArquivoCompiladoCroqui(String caminho) {
+    final normalizado = caminho.replaceAll(r'\', '/');
+    return normalizado.endsWith('/compilado.binarypb') ||
+        normalizado == 'compilado.binarypb';
+  }
+
+  /// Aplica a promoção atômica dos arquivos temporários (`.tmp`) e a remoção de arquivos
+  /// obsoletos sob política *Fail-Fast*.
+  ///
+  /// Garante quatro invariantes para proteger croquis salvos offline:
+  /// 1. **Pré-validação Fail-Fast**: valida a existência de todos os `.tmp` antes de alterar
+  ///    qualquer destino; na ausência de qualquer `.tmp`, registra erro via [AppLogger] e
+  ///    lança [FileSystemException] preservando integralmente os arquivos anteriores.
+  /// 2. **Ordenação segura**: promove mídias e arquivos auxiliares antes de
+  ///    `compilado.binarypb`.
+  /// 3. **Substituição direta sem deleção prévia**: promove diretamente via `File.rename`
+  ///    sobre o destino, eliminando a janela não-atômica de `delete + rename`.
+  /// 4. **Limpeza protegida**: executa [filesToDelete] somente após todas as promoções e
+  ///    jamais exclui caminhos recém-promovidos.
+  ///
+  /// [filesToRename] mapeia o caminho temporário (chave) para o caminho final (valor).
   Future<void> applyAtomicFileUpdates({
     required List<String> filesToDelete,
     required Map<String, String> filesToRename,
   }) async {
-    // 1. Substituir os originais pelos temporários
-    for (var entry in filesToRename.entries) {
-      final tmpFile = File(entry.key);
-      final finalFile = File(entry.value);
-
-      if (await finalFile.exists()) {
-        await finalFile.delete();
-      }
-      if (await tmpFile.exists()) {
-        await tmpFile.rename(finalFile.path);
+    // 1. Pré-validação Fail-Fast: todos os .tmp precisam existir antes de tocar nos destinos
+    for (final tmpPath in filesToRename.keys) {
+      if (!await File(tmpPath).exists()) {
+        final erro = FileSystemException(
+          'Arquivo temporário ausente antes do commit atômico',
+          tmpPath,
+        );
+        AppLogger.instance.logError(
+          '[SyncStorage] Abortando commit atômico: arquivo temporário ausente ($tmpPath)',
+          error: erro,
+          stackTrace: StackTrace.current,
+        );
+        throw erro;
       }
     }
 
-    // 2. Deletar os arquivos não mais utilizados
-    for (var path in filesToDelete) {
+    // 2. Promove mídias/auxiliares primeiro e compilado.binarypb por último via rename direto
+    final entradasOrdenadas = <MapEntry<String, String>>[
+      ...filesToRename.entries.where((e) => !_ehArquivoCompiladoCroqui(e.value)),
+      ...filesToRename.entries.where((e) => _ehArquivoCompiladoCroqui(e.value)),
+    ];
+
+    final destinosPromovidos = <String>{};
+    for (final entry in entradasOrdenadas) {
+      final tmpFile = File(entry.key);
+      final finalFile = File(entry.value);
+      await tmpFile.rename(finalFile.path);
+      destinosPromovidos.add(finalFile.path.replaceAll(r'\', '/'));
+    }
+
+    // 3. Deleta os arquivos obsoletos somente após todas as promoções concluírem
+    for (final path in filesToDelete) {
+      if (destinosPromovidos.contains(path.replaceAll(r'\', '/'))) {
+        continue;
+      }
       final file = File(path);
       if (await file.exists()) {
         await file.delete();
