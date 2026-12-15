@@ -253,31 +253,27 @@ class _MapasCarrosselPageState extends State<MapasCarrosselPage> {
                 ),
               ],
             ),
-          ],
-        ),
-        centerTitle: true,
-        iconTheme: const IconThemeData(color: Colors.white),
-        actions: [
-          buildFeedbackButton(context, color: Colors.white),
-          const SizedBox(width: 12),
-        ],
-      ),
-      body: PageView.builder(
-        controller: _pageController,
-        onPageChanged: _aoMudarPagina,
-        // Quando usa o MapaInterativoPage padrão, NeverScrollableScrollPhysics evita
-        // disputa na arena de gestos com a pinça do InteractiveViewer; o swipe de
-        // 1 dedo em 1.0x é encaminhado via DelegadoArrastoCarrossel mantendo a
-        // física PageScrollPhysics para encaixe e inércia nativos.
-        physics: widget.mapBuilder == null
-            ? const NeverScrollableScrollPhysics()
-            : const PageScrollPhysics(),
-        itemCount: widget.mapas.length,
-        itemBuilder: (context, index) {
-          final builder = widget.mapBuilder ?? _defaultMapBuilder;
-          return builder(context, index, widget.mapas[index]);
-        },
-      ),
+            centerTitle: true,
+            iconTheme: const IconThemeData(color: Colors.white),
+            actions: [
+              buildFeedbackButton(context, color: Colors.white),
+              const SizedBox(width: 12),
+            ],
+          ),
+          body: PageView.builder(
+            controller: _pageController,
+            onPageChanged: _viewModel.definirIndiceAtual,
+            physics: widget.mapBuilder == null
+                ? const NeverScrollableScrollPhysics()
+                : const PageScrollPhysics(),
+            itemCount: widget.mapas.length,
+            itemBuilder: (context, index) {
+              final builder = widget.mapBuilder ?? _construirMapaPadrao;
+              return builder(context, index, widget.mapas[index]);
+            },
+          ),
+        );
+      },
     );
   }
 }
