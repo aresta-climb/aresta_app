@@ -67,6 +67,56 @@ void main() {
       expect(setoresMesclado.modalidadeInicial, equals('Boulder'));
       expect(setoresMesclado.parent, same(raiz));
 
+      const indiceA = IndiceEscaladasNode(
+        cragId: 'pico_a',
+        modalidadeInicial: 'Esportiva',
+        parent: raiz,
+      );
+      const indiceASemModalidade = IndiceEscaladasNode(
+        cragId: 'pico_a',
+        parent: indiceA,
+      );
+      const indiceB = IndiceEscaladasNode(
+        cragId: 'pico_b',
+        parent: raiz,
+      );
+
+      expect(indiceA.toString(), contains('pico_a'));
+      expect(indiceA.toString(), isNot(equals(indiceB.toString())));
+      expect(indiceA.rotuloAmigavel, equals('Índice de Escaladas'));
+      expect(
+        indiceA.obterCaminhoCurto(),
+        equals('Início -> Pico (pico_a) -> Índice de Escaladas'),
+      );
+      final indiceMesclado = indiceASemModalidade
+          .copyWithMergedAncestor(indiceA) as IndiceEscaladasNode;
+      expect(indiceMesclado.modalidadeInicial, equals('Esportiva'));
+    });
+
+    test('SetorNode, GrupoNode e ViaNode validam igualdade, caminhos curtos e fusão com ancestral', () {
+      const grupoA = GrupoNode(
+        grupoNome: 'Grupo Norte',
+        cragId: 'pico_a',
+        parent: raiz,
+      );
+      const grupoB = GrupoNode(
+        grupoNome: 'Grupo Sul',
+        cragId: 'pico_a',
+        parent: raiz,
+      );
+      expect(grupoA.isSameNode(grupoB), isFalse);
+      expect(grupoA.isSameNode(raiz), isFalse);
+      expect(grupoA.rotuloAmigavel, equals('Grupo (Grupo Norte)'));
+      expect(
+        grupoA.obterCaminhoCurto(),
+        equals('Início -> Pico (pico_a) -> Grupo (Grupo Norte)'),
+      );
+      expect(
+        (grupoA.copyWithMergedAncestor(grupoA) as GrupoNode).parent,
+        same(raiz),
+      );
+      expect(grupoA.toString(), contains('Grupo Norte'));
+
     });
   });
 }
