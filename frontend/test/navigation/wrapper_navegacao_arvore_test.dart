@@ -1017,5 +1017,103 @@ void main() {
       },
     );
 
+    testWidgets(
+      'preserva a mesma instância de PicoViewModel em atualizações de activeDataset, descarta SettingsViewModel ao sair e pausa TickerMode em abas cobertas',
+      (tester) async {
+        final croquiV1 = Croqui()
+          ..id = 'pico_reativo'
+          ..picos.add(Pico()..nome = 'Pico Versão 1');
+        repo.activeDataset.value = TopoDataset(
+          picosDisponiveis: [],
+          downloadedPicos: [
+            ResumoPico(
+              id: 'pico_reativo',
+              nome: 'Pico Versão 1',
+              local: 'BH, MG',
+              pico: croquiV1.picos.first,
+              croqui: croquiV1,
+            ),
+          ],
+          croquisBaixados: [croquiV1],
+        );
+
+        final controller = TreeNavigationController();
+        await tester.pumpWidget(
+          MaterialApp(
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: repo,
+              syncService: syncService,
+              treeController: controller,
+            ),
+          ),
+        );
+        await tester.pump();
+
+        // Visita aba Explorar (índice 1): TickerMode ativo quando visível e descoberta
+        TreeNavigationWrapper.switchTab(1);
+        await tester.pump(const Duration(milliseconds: 200));
+        final contextoExplorarAtivo = tester.element(find.byType(ExplorarPage));
+        expect(TickerMode.of(contextoExplorarAtivo), isTrue);
+
+        // Empilha PicoNode sobre BrowseNode: ExplorarPage fica coberta -> TickerMode pausado!
+        controller.navigateTo(
+          PicoNode(cragId: 'pico_reativo', parent: controller.currentNode),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        final contextoExplorarCoberto = tester.element(
+          find.byType(ExplorarPage, skipOffstage: false),
+        );
+        expect(TickerMode.of(contextoExplorarCoberto), isFalse);
+
+        final vmAntes = tester
+            .state<PicoDetailsPageState>(find.byType(PicoDetailsPage))
+            .viewModel;
+        expect(find.text('PICO VERSÃO 1'), findsOneWidget);
+
+        // Atualiza activeDataset com nova versão do croqui: ViewModel NÃO deve ser recriado, mas os dados devem atualizar
+        final croquiV2 = Croqui()
+          ..id = 'pico_reativo'
+          ..picos.add(Pico()..nome = 'Pico Versão 2');
+        repo.activeDataset.value = TopoDataset(
+          picosDisponiveis: [],
+          downloadedPicos: [
+            ResumoPico(
+              id: 'pico_reativo',
+              nome: 'Pico Versão 2',
+              local: 'BH, MG',
+              pico: croquiV2.picos.first,
+              croqui: croquiV2,
+            ),
+          ],
+          croquisBaixados: [croquiV2],
+        );
+        await tester.pump();
+
+        final vmDepois = tester
+            .state<PicoDetailsPageState>(find.byType(PicoDetailsPage))
+            .viewModel;
+        expect(vmDepois, same(vmAntes));
+        expect(find.text('PICO VERSÃO 2'), findsOneWidget);
+
+        // Abre SettingsNode e verifica que ao voltar nenhum erro ocorre ao notificar preferências após o dispose de SettingsViewModel
+        controller.navigateTo(SettingsNode(controller.currentNode));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.byType(SettingsPage), findsOneWidget);
+
+        // Fecha PicoNode e SettingsNode voltando até HomeNode
+        controller.goHome();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 450));
+        expect(find.byType(SettingsPage), findsNothing);
+        expect(find.byType(PicoDetailsPage), findsNothing);
+        await ControladorExploracaoClimaBeta.instancia.definirAtivo(false);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
   });
 }
