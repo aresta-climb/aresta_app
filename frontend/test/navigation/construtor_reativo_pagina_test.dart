@@ -41,6 +41,16 @@ class MockNavigatorObserver extends NavigatorObserver {
   }
 }
 
+class _RepoLazyFalha extends DatasetRepository {
+  _RepoLazyFalha({required super.editorDeCroqui});
+
+  @override
+  Future<Croqui?> getCroqui(
+    String id, {
+    bool indiceJaSincronizado = false,
+  }) async => null;
+}
+
 void main() {
   group('PageListenableBuilder Hot-Reload Tests', () {
     late DatasetRepository repo;
@@ -598,6 +608,59 @@ void main() {
         // O usuário NÃO deve ser desempilhado nem jogado para fora da tela
         expect(mockObserver.hasPopped, isFalse);
         expect(find.text('Gruta da Lapinha'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Deve executar AppNav.back() quando o lazy loading de um croqui marcado como baixado retorna nulo',
+      (WidgetTester tester) async {
+        final mockObserver = MockNavigatorObserver();
+        final repoFalho = _RepoLazyFalha(editorDeCroqui: editor);
+        repoFalho.activeDataset.value = TopoDataset(
+          picosDisponiveis: [],
+          picosBaixados: [
+            const ResumoPico(
+              id: 'lazy_nulo',
+              nome: 'Lazy Nulo',
+              local: 'MG',
+              isDownloaded: true,
+            ),
+          ],
+          croquisBaixados: [],
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            navigatorObservers: [mockObserver],
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: ElevatedButton(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => PageListenableBuilder(
+                          datasetRepo: repoFalho,
+                          cragId: 'lazy_nulo',
+                          builder: (_, pico, _, _, _, _) =>
+                              Scaffold(body: Text(pico.nome)),
+                        ),
+                      ),
+                    );
+                  },
+                  child: const Text('Abrir Lazy'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Abrir Lazy'));
+        await tester.pump();
+        await tester.pump();
+        await tester.pumpAndSettle();
+
+        expect(mockObserver.hasPopped, isTrue);
       },
     );
   });
