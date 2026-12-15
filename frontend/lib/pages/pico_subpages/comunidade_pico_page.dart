@@ -4,16 +4,14 @@
 import 'package:flutter/material.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../idioma/tradutor_app.dart';
-import '../../main.dart';
-import '../../navigation/arvore_navegacao.dart';
+import '../../navigation/funcoes_navegacao.dart';
 import '../../theme/cores_app.dart';
-import '../../utils/paginas_croqui.dart';
 import '../../view/function_library/biblioteca_funcoes_comuns.dart';
-import '../../view/function_library/comunidade_functions.dart';
+import '../../view/view_models/subpaginas_pico_view_model.dart';
 import '../../widgets/pico_menu_card.dart';
 
-/// Subpágina que exibe as páginas de `Croqui.paginas.comunidade` na ordem declarada no Protobuf
-/// e o card estruturado de associação local do pico quando configurado.
+/// Subpágina declarativa (Dumb UI) que exibe as páginas de `Croqui.paginas.comunidade`
+/// e o card estruturado de associação local do pico via [SubpaginasPicoViewModel] e [AppNav].
 class ComunidadePicoPage extends StatelessWidget {
   /// Dados gerais do pico.
   final Pico pico;
@@ -24,8 +22,11 @@ class ComunidadePicoPage extends StatelessWidget {
   /// Objeto completo do croqui com `Croqui.paginas`.
   final Croqui croqui;
 
-  /// Callback opcional para abertura de link externo, facilitando testes e injeção de dependência.
-  final Future<void> Function(String url, String nomeServico)? aoAbrirLinkExterno;
+  /// Callback opcional para abertura de link externo em testes.
+  final AbridorLinkExternoSubpagina? aoAbrirLinkExterno;
+
+  /// ViewModel opcional injetado externamente.
+  final SubpaginasPicoViewModel? viewModel;
 
   const ComunidadePicoPage({
     super.key,
@@ -33,27 +34,18 @@ class ComunidadePicoPage extends StatelessWidget {
     required this.cragId,
     required this.croqui,
     this.aoAbrirLinkExterno,
+    this.viewModel,
   });
-
-  void _abrirPaginaTexto(BuildContext context, PaginaTexto pagina) {
-    final treeNav = TreeNavigationWrapper.maybeOf(context)?.treeController;
-    if (treeNav != null) {
-      treeNav.navigateTo(
-        TextNode(
-          title: pagina.titulo,
-          content: pagina.conteudo.conteudo,
-          cragId: cragId,
-          icon: Icons.people_outline,
-          parent: treeNav.currentNode,
-        ),
-      );
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
-    final paginasComunidade = obterPaginasComunidade(croqui);
-    final exibirAssociacao = temAssociacaoLocal(pico);
+    final vm = viewModel ??
+        SubpaginasPicoViewModel(
+          pico: pico,
+          cragId: cragId,
+          croqui: croqui,
+          aoAbrirLinkExterno: aoAbrirLinkExterno,
+        );
 
     return ValueListenableBuilder<IdiomaApp>(
       valueListenable: ControladorIdiomaApp.instancia.notificadorIdioma,
@@ -76,7 +68,7 @@ class ComunidadePicoPage extends StatelessWidget {
             ),
             child: Column(
               children: [
-                for (final pagina in paginasComunidade)
+                for (final pagina in vm.paginasComunidade)
                   PicoMenuCard(
                     title: pagina.titulo,
                     subtitle: pagina.subtitulo,
@@ -85,9 +77,15 @@ class ComunidadePicoPage extends StatelessWidget {
                     backgroundColor: context.colors.caveShadow,
                     titleColor: context.colors.chalkWhite,
                     subtitleColor: context.colors.fishBone,
-                    onTap: () => _abrirPaginaTexto(context, pagina),
+                    onTap: () => AppNav.toTextoModal(
+                      context,
+                      titulo: pagina.titulo,
+                      conteudo: pagina.conteudo.conteudo,
+                      cragId: cragId,
+                      icone: Icons.people_outline,
+                    ),
                   ),
-                if (exibirAssociacao)
+                if (vm.exibirAssociacaoLocal)
                   PicoMenuCard(
                     title: context.tr(ChaveTexto.picoSubAssociacaoLocal),
                     subtitle: pico.nomeAssociacao,
@@ -96,14 +94,7 @@ class ComunidadePicoPage extends StatelessWidget {
                     backgroundColor: context.colors.caveShadow,
                     titleColor: context.colors.chalkWhite,
                     subtitleColor: context.colors.fishBone,
-                    onTap: () async {
-                      final url = pico.urlFiliacaoAssociacao.trim();
-                      if (aoAbrirLinkExterno != null) {
-                        await aoAbrirLinkExterno!(url, pico.nomeAssociacao);
-                      } else {
-                        await abrirLinkExterno(url, pico.nomeAssociacao);
-                      }
-                    },
+                    onTap: vm.abrirAssociacaoLocal,
                   ),
               ],
             ),

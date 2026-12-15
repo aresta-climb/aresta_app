@@ -60,7 +60,7 @@ class SetoresNode extends PicoContextNode {
   String obterCaminhoCurto() => 'Início -> Pico ($cragId) -> Setores & Escaladas';
 
   @override
-  String toString() => 'SetoresNode';
+  String toString() => 'SetoresNode($cragId)';
 }
 
 /// Nó que representa o índice e catálogo de todas as escaladas de um pico (retrocompatibilidade).
@@ -88,7 +88,7 @@ class IndiceEscaladasNode extends PicoContextNode {
   String obterCaminhoCurto() => 'Início -> Pico ($cragId) -> Índice de Escaladas';
 
   @override
-  String toString() => 'IndiceEscaladasNode';
+  String toString() => 'IndiceEscaladasNode($cragId)';
 }
 
 /// Nó que representa a tela de detalhes de um Setor específico dentro de um Pico (SetorView).
@@ -248,7 +248,7 @@ class RegrasPicoNode extends PicoContextNode {
   String obterCaminhoCurto() => 'Início -> Pico ($cragId) -> Regras';
 
   @override
-  String toString() => 'RegrasPicoNode';
+  String toString() => 'RegrasPicoNode($cragId)';
 }
 
 /// Nó que representa a página de exploração do local (como chegar, clima, etc.).
@@ -270,7 +270,7 @@ class ExplorarLocalNode extends PicoContextNode {
   String obterCaminhoCurto() => 'Início -> Pico ($cragId) -> Explorar Local';
 
   @override
-  String toString() => 'ExplorarLocalNode';
+  String toString() => 'ExplorarLocalNode($cragId)';
 }
 
 /// Nó que representa a comunidade e informações locais do pico.
@@ -292,7 +292,7 @@ class ComunidadePicoNode extends PicoContextNode {
   String obterCaminhoCurto() => 'Início -> Pico ($cragId) -> Comunidade';
 
   @override
-  String toString() => 'ComunidadePicoNode';
+  String toString() => 'ComunidadePicoNode($cragId)';
 }
 
 /// Nó que representa a página de apoio e contribuição para o pico.
@@ -313,7 +313,7 @@ class ApoiePicoNode extends PicoContextNode {
   String obterCaminhoCurto() => 'Início -> Pico ($cragId) -> Apoie';
 
   @override
-  String toString() => 'ApoiePicoNode';
+  String toString() => 'ApoiePicoNode($cragId)';
 }
 
 /// Nó que representa a tela de rotas de GPS e localização do pico.

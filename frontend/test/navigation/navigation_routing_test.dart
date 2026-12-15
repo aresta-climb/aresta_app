@@ -1,4 +1,4 @@
-﻿// SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+// SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
@@ -343,7 +343,7 @@ void main() {
 
         // Should now have pushed a new page (TabsPage, PicoNode, ModalBottomSheetPage for TextNode)
         expect(navigator.pages.length, 3);
-        expect(navigator.pages[2].key, const ValueKey('TextNode(Modal)'));
+        expect(navigator.pages[2].key, const ValueKey('TextNode(123, Modal)'));
       },
     );
 

@@ -6,18 +6,22 @@ Aplicativo móvel da **ARESTA** para consulta offline e online de guias de escal
 
 ```text
 aresta_app/
-├── docs/              Especificações técnicas, scripts SQL e documentos de arquitetura
-│   ├── arquitetura/   Modelagem de UIDs, Supabase, PowerSync, globo/clima e PDFs
+├── docs/              Especificações técnicas e documentos de arquitetura do cliente
+│   ├── arquitetura/   Modelagem de UIDs, contas/caderneta, globo/clima e PDFs
 │   ├── recursos/      Inventário completo de APIs, fontes de dados, ativos e licenças
 │   └── sistema_de_acesso.md
 ├── frontend/          Aplicativo Flutter (Android e iOS)
+│   ├── legal/repo/    Submódulo do portal e termos jurídicos (arestaclimb.com)
+│   └── lib/aresta_api/ Submódulo de contratos canônicos (.proto, OpenAPI 3.1 e .sql)
 ├── openspec/          Especificações e propostas de mudança (OpenSpec)
-├── supabase/          Supabase Edge Functions mantidas neste repositório (clima e altimetria)
 ├── CONTRIBUTING.md    Guia de contribuição (DCO)
 └── README.md
 ```
 
-> Os submódulos Git ficam em `frontend/lib/aresta_api/` (contratos `.proto`, `.sql` e OpenAPI) e `frontend/legal/repo/` (Termos de Uso, Política de Privacidade e portal `arestaclimb.com`).
+> **Fronteiras do Ecossistema Aresta**:
+> - **Submódulos neste repositório**: `frontend/lib/aresta_api/` (contratos canônicos `.proto`, `.sql`, OpenAPI 3.1, PEAs e bindings Dart gerados) e `frontend/legal/repo/` (Termos de Uso, Política de Privacidade e portal `arestaclimb.com`).
+> - **Infraestrutura de Backend (`aresta-climb/aresta_backend`)**: todas as Supabase Edge Functions (`sincronizar-clima-picos`, `app-feedback`, `git-proxy`, `create-pr`), migrations PostgreSQL (`supabase/migrations/`), regras PowerSync e Cloudflare Workers (`catalogo`, `app-links`, `previa`, `feedback`, `alertas`, `fixalog`) residem exclusivamente no repositório `aresta_backend`.
+> - **Base de Croquis e Editor (`aresta-climb/aresta_db`)**: acervo aberto de croquis/interações, Aresta Editor Desktop e pipeline de compilação `.binarypb` e `catalogo.db`.
 
 ---
 

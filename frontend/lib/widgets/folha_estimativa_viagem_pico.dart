@@ -37,6 +37,7 @@ class FolhaEstimativaViagemPico extends StatelessWidget {
   }) {
     return showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       builder: (ctx) => FolhaEstimativaViagemPico(

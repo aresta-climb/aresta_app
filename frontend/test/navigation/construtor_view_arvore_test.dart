@@ -372,17 +372,59 @@ void main() {
       expect(setorPage.scrollToEscalada?.viaEsportiva.nome, equals('Via Alvo'));
     });
 
-    testWidgets('resolve RegrasPicoNode para RegrasPicoPage dentro de PageListenableBuilder', (tester) async {
-      final widget = construirPaginaParaNo(
-        node: const RegrasPicoNode(
-          cragId: 'pico_1',
-          parent: PicoNode(cragId: 'pico_1', parent: HomeNode()),
-        ),
-        datasetRepo: repo,
-        syncService: syncService,
+    testWidgets('resolve e monta todas as subpáginas de PicoContextNode (Regras, Indice, Explorar, Comunidade, Apoie, Grupo e Via)', (tester) async {
+      final via = Escalada()
+        ..viaEsportiva = (ViaEsportiva()..nome = 'Via Teste');
+      final setor = Setor()
+        ..nome = 'Setor 1'
+        ..escaladas.add(via);
+      final grupo = Grupo()
+        ..nome = 'Grupo 1'
+        ..setores.add(ArquivoSetor()..conteudo = setor);
+      final pico = Pico()
+        ..nome = 'Pico Completo'
+        ..setoresOuGrupos.add(
+          SetorOuGrupo()..grupo = (ArquivoGrupo()..conteudo = grupo),
+        );
+      final croqui = Croqui()
+        ..id = 'pico_1'
+        ..picos.add(pico);
+      repo.activeDataset.value = TopoDataset(
+        picosDisponiveis: [],
+        downloadedPicos: [],
+        croquisBaixados: [croqui],
       );
 
-      expect(widget, isA<PageListenableBuilder>());
+      for (final no in <NavNode>[
+        const IndiceEscaladasNode(cragId: 'pico_1', parent: HomeNode()),
+        const RegrasPicoNode(cragId: 'pico_1', parent: HomeNode()),
+        const ExplorarLocalNode(cragId: 'pico_1', parent: HomeNode()),
+        const ComunidadePicoNode(cragId: 'pico_1', parent: HomeNode()),
+        const ApoiePicoNode(cragId: 'pico_1', parent: HomeNode()),
+        const GrupoNode(cragId: 'pico_1', grupoNome: 'Grupo 1', parent: HomeNode()),
+        const ViaNode(
+          cragId: 'pico_1',
+          escaladaNome: 'Via Teste',
+          setorNome: 'Setor 1',
+          grupoNome: 'Grupo 1',
+          parent: HomeNode(),
+        ),
+        const SetorNode(
+          cragId: 'pico_1',
+          setorNome: 'Setor 1',
+          grupoNome: 'Grupo 1',
+          scrollToEscaladaNome: 'Via Teste',
+          parent: HomeNode(),
+        ),
+      ]) {
+        final w = construirPaginaParaNo(
+          node: no,
+          datasetRepo: repo,
+          syncService: syncService,
+        );
+        await tester.pumpWidget(MaterialApp(home: w));
+        await tester.pump(const Duration(milliseconds: 550));
+      }
     });
 
     testWidgets('resolve ControlesNode para widget defensivo sem Unknown Node', (tester) async {
@@ -409,16 +451,29 @@ void main() {
   });
 
   group('Construtor de Modais da Árvore (construirModalParaNo)', () {
-    testWidgets('cria página modal para TextNode', (tester) async {
+    testWidgets('cria e renderiza página modal para TextNode com ícone', (tester) async {
       const node = TextNode(
         title: 'Ajuda',
         content: 'Conteúdo explicativo',
         cragId: 'pico_1',
+        icon: Icons.info_outline,
         parent: HomeNode(),
       );
 
-      final page = construirPaginaModalParaNo(node);
-      expect(page, isNotNull);
+      final page = construirPaginaModalParaNo(node)!;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Navigator(
+            pages: [
+              const MaterialPage(child: Scaffold()),
+              page,
+            ],
+            onDidRemovePage: (_) {},
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.byIcon(Icons.info_outline), findsOneWidget);
     });
 
     testWidgets('retorna nulo se o nó não for modal', (tester) async {

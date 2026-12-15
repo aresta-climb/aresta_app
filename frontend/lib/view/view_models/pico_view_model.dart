@@ -2,17 +2,70 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../idioma/tradutor_app.dart';
 import '../../data/modelos/modelos_clima_pico.dart';
 import '../../services/clima/servico_clima_altimetria.dart';
+import '../../services/firebase/telemetria.dart';
 import '../../services/http/servico_download_segundo_plano.dart';
 import '../../services/http/sync_service.dart';
 import '../../services/preferencias/controlador_exploracao_clima_beta.dart';
 import '../../services/repositorio_dataset.dart';
 import '../../utils/paginas_croqui.dart' as paginas_croqui;
 import '../function_library/pico_functions.dart';
+import '../function_library/via_functions.dart';
+
+/// Destino resolvido pelo [PicoViewModel] ao tocar em um card de seção textual do Hub do Pico.
+sealed class DestinoSecaoTextoPico {
+  const DestinoSecaoTextoPico();
+}
+
+/// Indica que a seção possui uma única página e deve abrir diretamente o modal textual.
+final class AbrirPaginaTextoDiretaPico extends DestinoSecaoTextoPico {
+  /// Título da página única.
+  final String titulo;
+
+  /// Conteúdo Markdown da página única.
+  final String conteudo;
+
+  const AbrirPaginaTextoDiretaPico({
+    required this.titulo,
+    required this.conteudo,
+  });
+}
+
+/// Indica que a seção possui múltiplos itens e deve abrir sua subpágina dedicada na árvore.
+final class AbrirSubpaginaSecaoPico extends DestinoSecaoTextoPico {
+  const AbrirSubpaginaSecaoPico();
+}
+
+/// Resultado tipado resolvido pelo [PicoViewModel] após seleção na busca interna do pico.
+sealed class ResultadoBuscaInternaPico {
+  const ResultadoBuscaInternaPico();
+}
+
+/// Seleção de uma [Escalada] na busca interna, acompanhada do [Setor] pai resolvido.
+final class ResultadoBuscaEscaladaPico extends ResultadoBuscaInternaPico {
+  /// Escalada escolhida pelo usuário.
+  final Escalada escalada;
+
+  /// Setor ao qual a escalada pertence, quando encontrado.
+  final Setor? setor;
+
+  const ResultadoBuscaEscaladaPico({
+    required this.escalada,
+    required this.setor,
+  });
+}
+
+/// Seleção direta de um [Setor] na busca interna do pico.
+final class ResultadoBuscaSetorPico extends ResultadoBuscaInternaPico {
+  /// Setor escolhido pelo usuário.
+  final Setor setor;
+
+  const ResultadoBuscaSetorPico(this.setor);
+}
 
 /// Modelo de apresentação e gerenciador de estado para a tela [PicoDetailsPage] (MVVM).
 ///
@@ -20,11 +73,14 @@ import '../function_library/pico_functions.dart';
 /// o ciclo de vida do polling de atualizações online (ETag), a interceptação de saída
 /// para picos não salvos offline e operações de download/exclusão.
 class PicoViewModel extends ChangeNotifier {
+  Pico _pico;
+  Croqui _croqui;
+
   /// Dados do pico obtidos a partir do croqui.
-  final Pico pico;
+  Pico get pico => _pico;
 
   /// Objeto completo do croqui.
-  final Croqui croqui;
+  Croqui get croqui => _croqui;
 
   /// Identificador único do pico/crag.
   final String cragId;
@@ -39,14 +95,16 @@ class PicoViewModel extends ChangeNotifier {
   bool _disposed = false;
 
   PicoViewModel({
-    required this.pico,
-    required this.croqui,
+    required Pico pico,
+    required Croqui croqui,
     required this.cragId,
     required this.datasetRepo,
     ServicoCroquiOnline? servicoCroquiOnline,
     ServicoClimaAltimetria? servicoClima,
     ControladorExploracaoClimaBeta? preferenciaBeta,
-  })  : _servicoCroquiOnline = servicoCroquiOnline ??
+  })  : _pico = pico,
+        _croqui = croqui,
+        _servicoCroquiOnline = servicoCroquiOnline ??
             ServicoCroquiOnline(
               sessaoOnline: datasetRepo.gerenciadorSessaoOnline,
               verificarPicoBaixado: (id) => datasetRepo.isPicoDownloaded(id),
@@ -88,6 +146,18 @@ class PicoViewModel extends ChangeNotifier {
         _isInitiallyDownloaded = true;
       }
     }
+    notifyListeners();
+  }
+
+  /// Atualiza reativamente [pico] e [croqui] em memória sem descartar esta instância
+  /// nem interromper o polling de ETag ou listeners ativos.
+  void sincronizarDadosCroqui({
+    required Pico novoPico,
+    required Croqui novoCroqui,
+  }) {
+    if (_pico == novoPico && _croqui == novoCroqui) return;
+    _pico = novoPico;
+    _croqui = novoCroqui;
     notifyListeners();
   }
 
@@ -343,5 +413,74 @@ class PicoViewModel extends ChangeNotifier {
     final sucesso = await datasetRepo.deleteCrag(cragId);
     notifyListeners();
     return sucesso;
+  }
+
+  /// Registra telemetria de ação executada sobre o croqui atual (ex.: `'buscar'`, `'excluir'`).
+  void registrarAcaoCroqui(String acao) {
+    TelemetryService.instance.logAcaoCroqui(cragId, acao);
+  }
+
+  /// Registra telemetria ao abrir o card de Setores & Escaladas no Hub do Pico.
+  void registrarAberturaSetores() {
+    TelemetryService.instance.logNavegacaoPicoHub(
+      cragId,
+      'abrir_setores_e_escaladas',
+    );
+  }
+
+  /// Registra telemetria ao abrir o card Explorar Local no Hub do Pico.
+  void registrarAberturaExplorarLocal() {
+    TelemetryService.instance.logNavegacaoPicoHub(
+      cragId,
+      'abrir_explorar_local',
+    );
+  }
+
+  /// Registra telemetria e decide se o card de Regras abre um modal direto (1 página) ou submenu.
+  DestinoSecaoTextoPico resolverAberturaRegras() {
+    TelemetryService.instance.logNavegacaoPicoHub(cragId, 'abrir_regras');
+    final paginasRegras = regras;
+    if (paginasRegras.length == 1) {
+      final unica = paginasRegras.first;
+      return AbrirPaginaTextoDiretaPico(
+        titulo: unica.titulo,
+        conteudo: unica.conteudo.conteudo,
+      );
+    }
+    return const AbrirSubpaginaSecaoPico();
+  }
+
+  /// Registra telemetria e decide se o card de Comunidade abre modal direto ou submenu.
+  DestinoSecaoTextoPico resolverAberturaComunidade() {
+    TelemetryService.instance.logNavegacaoPicoHub(cragId, 'abrir_comunidade');
+    final paginasComunidade = comunidade;
+    if (paginasComunidade.length == 1 && !temAssociacaoLocal) {
+      final unica = paginasComunidade.first;
+      return AbrirPaginaTextoDiretaPico(
+        titulo: unica.titulo,
+        conteudo: unica.conteudo.conteudo,
+      );
+    }
+    return const AbrirSubpaginaSecaoPico();
+  }
+
+  /// Resolve o destino e registra a telemetria apropriada para um resultado da busca interna do pico.
+  ResultadoBuscaInternaPico? resolverResultadoBuscaInterna(Object? resultado) {
+    if (resultado is Escalada) {
+      final setor = findSetorForEscalada(pico, resultado);
+      TelemetryService.instance.logAcaoEscalada(
+        cragId,
+        setor?.nome ?? 'Geral',
+        getEscaladaNome(resultado),
+        'abrir_detalhes',
+        'busca',
+      );
+      return ResultadoBuscaEscaladaPico(escalada: resultado, setor: setor);
+    }
+    if (resultado is Setor) {
+      TelemetryService.instance.logAbrirSetor(cragId, resultado.nome);
+      return ResultadoBuscaSetorPico(resultado);
+    }
+    return null;
   }
 }

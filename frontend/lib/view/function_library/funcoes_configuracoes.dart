@@ -926,13 +926,12 @@ Widget buildEditorCard({
                           const SizedBox(height: 12),
                           GestureDetector(
                             onTap: () {
-                              Navigator.push(
-                                context,
+                              Navigator.of(context, rootNavigator: true).push(
                                 MaterialPageRoute(
-                                  builder: (context) =>
+                                  builder: (rotaContext) =>
                                       AppVersionHardBlockScreen(
                                         onUpdatePressed: () =>
-                                            Navigator.pop(context),
+                                            Navigator.of(rotaContext).pop(),
                                       ),
                                 ),
                               );

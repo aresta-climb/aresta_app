@@ -2,28 +2,35 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../idioma/tradutor_app.dart';
-import '../../services/firebase/telemetria.dart';
 import '../../theme/cores_app.dart';
 import '../../view/function_library/biblioteca_funcoes_comuns.dart';
+import '../../view/view_models/subpaginas_pico_view_model.dart';
 import '../../widgets/pico_menu_card.dart';
 
-/// Subpágina dedicada às ações de apoio, doação via PIX e contato de manutenção do pico.
+/// Subpágina declarativa (Dumb UI) dedicada às ações de apoio, doação via PIX e contato
+/// de manutenção do pico, delegando área de transferência, telemetria e URIs ao [SubpaginasPicoViewModel].
 class ApoiePicoPage extends StatelessWidget {
   final Pico pico;
   final String cragId;
+  final SubpaginasPicoViewModel? viewModel;
 
   const ApoiePicoPage({
     super.key,
     required this.pico,
     required this.cragId,
+    this.viewModel,
   });
 
   @override
   Widget build(BuildContext context) {
+    final vm = viewModel ??
+        SubpaginasPicoViewModel(
+          pico: pico,
+          cragId: cragId,
+        );
+
     return ValueListenableBuilder<IdiomaApp>(
       valueListenable: ControladorIdiomaApp.instancia.notificadorIdioma,
       builder: (context, _, _) {
@@ -43,7 +50,7 @@ class ApoiePicoPage extends StatelessWidget {
             ),
             child: Column(
               children: [
-                if (pico.chavePixManutencao.isNotEmpty)
+                if (vm.temChavePix)
                   PicoMenuCard(
                     title: context.tr(ChaveTexto.picoSubDoacaoPix),
                     subtitle: context.tr(
@@ -57,21 +64,16 @@ class ApoiePicoPage extends StatelessWidget {
                     subtitleColor:
                         context.colors.chalkWhite.withValues(alpha: 0.7),
                     onTap: () {
-                      Clipboard.setData(
-                        ClipboardData(text: pico.chavePixManutencao),
-                      );
-                      TelemetryService.instance.logApoioPix(cragId);
+                      vm.copiarChavePix();
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text(
-                            tr(ChaveTexto.picoSubPixCopiadoToast),
-                          ),
+                          content: Text(tr(ChaveTexto.picoSubPixCopiadoToast)),
                           backgroundColor: context.colors.mossRock,
                         ),
                       );
                     },
                   ),
-                if (pico.patrocinadores.isNotEmpty)
+                if (vm.temPatrocinadores)
                   PicoMenuCard(
                     title: context.tr(ChaveTexto.picoSubPatrocinador),
                     subtitle: context.tr(
@@ -83,13 +85,7 @@ class ApoiePicoPage extends StatelessWidget {
                     titleColor: context.colors.chalkWhite,
                     subtitleColor:
                         context.colors.chalkWhite.withValues(alpha: 0.7),
-                    onTap: () {
-                      launchUrl(
-                        Uri.parse(
-                          'mailto:contato@aresta.app?subject=Patrocinio ${pico.nome}',
-                        ),
-                      );
-                    },
+                    onTap: vm.abrirContatoPatrocinio,
                   ),
                 PicoMenuCard(
                   title: context.tr(ChaveTexto.picoSubEnviarInfo),
@@ -100,13 +96,7 @@ class ApoiePicoPage extends StatelessWidget {
                   titleColor: context.colors.chalkWhite,
                   subtitleColor:
                       context.colors.chalkWhite.withValues(alpha: 0.7),
-                  onTap: () {
-                    launchUrl(
-                      Uri.parse(
-                        'mailto:contato@aresta.app?subject=Sugestão/Correção ${pico.nome}',
-                      ),
-                    );
-                  },
+                  onTap: vm.abrirEnvioSugestao,
                 ),
               ],
             ),

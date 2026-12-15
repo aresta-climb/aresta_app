@@ -97,7 +97,7 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
   FeedbackController? _feedbackController;
   bool _ultimoFeedbackAberto = false;
   final Set<int> _abasVisitadas = {};
-  final Map<String, Page> _paginasDaPilhaCache = {};
+  final Map<String, ({NavNode node, Page page})> _paginasDaPilhaCache = {};
 
   /// Expõe o SyncService para páginas filhas acessarem via TreeNavigationWrapper.of(context).
   // ignore: unreachable_from_main
@@ -370,14 +370,22 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
 
   /// Constrói o alicerce principal do aplicativo (Tabs).
   /// Esta tela fica perpetuamente na base do Navigator para preservar o estado de rolagem
-  /// (scroll) e navegação entre abas usando um `IndexedStack`.
-  Widget _buildTabsWidget(NavNode node) {
+  /// (scroll) e navegação entre abas usando um `IndexedStack`, pausando tickers das abas
+  /// inativas ou cobertas por páginas empilhadas.
+  Widget _buildTabsWidget(NavNode node, {required bool cobertaPorPilha}) {
     int tabIndex = 0;
     if (node is BrowseNode) tabIndex = 1;
     if (node is MeusCroquisNode) tabIndex = 2;
     if (node is ComunidadeNode) tabIndex = 3;
     if (node is PerfilNode) tabIndex = 4;
     _abasVisitadas.add(tabIndex);
+
+    Widget envolverAba(int indiceAba, Widget filho) {
+      return TickerMode(
+        enabled: tabIndex == indiceAba && !cobertaPorPilha,
+        child: filho,
+      );
+    }
 
     return ValueListenableBuilder<PerfilEscalador>(
       valueListenable: RepositorioCadernetaLocal.instancia.perfilNotifier,
@@ -391,26 +399,35 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
             index: tabIndex,
             children: [
               _abasVisitadas.contains(0)
-                  ? _HomePageWrapper(
-                      viewModel: _homeViewModel,
-                      onSwitchTab: _onItemTapped,
+                  ? envolverAba(
+                      0,
+                      _HomePageWrapper(
+                        viewModel: _homeViewModel,
+                        onSwitchTab: _onItemTapped,
+                      ),
                     )
                   : const SizedBox.shrink(),
               _abasVisitadas.contains(1)
-                  ? ExplorarPage(
-                      viewModel: _explorarViewModel,
+                  ? envolverAba(
+                      1,
+                      ExplorarPage(
+                        viewModel: _explorarViewModel,
+                      ),
                     )
                   : const SizedBox.shrink(),
               _abasVisitadas.contains(2)
-                  ? MeusCroquisPage(
-                      viewModel: _meusCroquisViewModel,
+                  ? envolverAba(
+                      2,
+                      MeusCroquisPage(
+                        viewModel: _meusCroquisViewModel,
+                      ),
                     )
                   : const SizedBox.shrink(),
               _abasVisitadas.contains(3)
-                  ? const ComunidadePage()
+                  ? envolverAba(3, const ComunidadePage())
                   : const SizedBox.shrink(),
               (_abasVisitadas.contains(4) && (tabIndex == 4 || estaAutenticado))
-                  ? const PerfilPage()
+                  ? envolverAba(4, const PerfilPage())
                   : const SizedBox.shrink(),
             ],
           ),
@@ -448,33 +465,39 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
           .toList();
 
       // 4. ... e empilhados por cima da aba base de forma declarativa,
-      // preservando as instâncias de Page enquanto os nós permanecerem na pilha!
+      // preservando a instância de Page quando o nó for idêntico e atualizando-a in-place
+      // (mantendo o mesmo ValueKey) quando propriedades contextuais do nó mudarem.
       final chavesAtivas = <String>{};
       final paginasEmpilhadas = pushedNodes.map((node) {
         final chave = node.toString();
         chavesAtivas.add(chave);
-        return _paginasDaPilhaCache.putIfAbsent(chave, () {
-          final modalPage = construirPaginaModalParaNo(node);
-          if (modalPage != null) {
-            return modalPage;
-          }
+        final emCache = _paginasDaPilhaCache[chave];
+        if (emCache != null && identical(emCache.node, node)) {
+          return emCache.page;
+        }
 
-          return MaterialPage(
-            key: ValueKey(chave),
-            child: construirPaginaParaNo(
-              node: node,
-              datasetRepo: widget.datasetRepo,
-              syncService: widget.syncService,
-            ),
-          );
-        });
+        final modalPage = construirPaginaModalParaNo(node);
+        final Page novaPagina = modalPage ??
+            MaterialPage(
+              key: ValueKey(chave),
+              child: construirPaginaParaNo(
+                node: node,
+                datasetRepo: widget.datasetRepo,
+                syncService: widget.syncService,
+              ),
+            );
+        _paginasDaPilhaCache[chave] = (node: node, page: novaPagina);
+        return novaPagina;
       }).toList();
       _paginasDaPilhaCache.removeWhere((k, _) => !chavesAtivas.contains(k));
 
       final pages = <Page>[
         MaterialPage(
           key: const ValueKey('TabsPage'),
-          child: _buildTabsWidget(baseNode),
+          child: _buildTabsWidget(
+            baseNode,
+            cobertaPorPilha: paginasEmpilhadas.isNotEmpty,
+          ),
         ),
         ...paginasEmpilhadas,
       ];

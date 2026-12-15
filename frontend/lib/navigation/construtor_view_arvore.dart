@@ -55,7 +55,6 @@ Widget construirPaginaParaNo({
       node is SetorNode ||
       node is GrupoNode ||
       node is ViaNode ||
-      node is TextNode ||
       node is MapasCarrosselNode) {
     String cragId = '';
     String? setorNome;
@@ -63,7 +62,6 @@ Widget construirPaginaParaNo({
     String? escaladaNome;
 
     if (node is PicoContextNode) cragId = node.cragId;
-    if (node is TextNode) cragId = node.cragId;
     if (node is MapasCarrosselNode) cragId = node.cragId;
 
     if (node is SetorNode) {
@@ -93,13 +91,15 @@ Widget construirPaginaParaNo({
                 ?.setor;
           }
           return PicoDetailsPage(
-            viewModel: PicoViewModel(
+            construtorViewModel: () => PicoViewModel(
               datasetRepo: datasetRepo,
               pico: pico,
               croqui: croqui,
               cragId: cragId,
               servicoCroquiOnline: datasetRepo.servicoCroquiOnline,
             ),
+            picoAtivo: pico,
+            croquiAtivo: croqui,
             scrollToMapaGeral: node.scrollToMapaGeral,
             returnToSetor: returnToSetor,
           );
@@ -159,19 +159,15 @@ Widget construirPaginaParaNo({
                 )
                 ?.escalada;
           }
-          if (setor != null) {
-            return SetorPage(
-              setor: setor,
-              grupoContext: grupo,
-              cragId: cragId,
-              scrollToEscalada: scrollToEscalada,
-            );
-          } else {
-            return const Scaffold();
-          }
+          return SetorPage(
+            setor: setor!,
+            grupoContext: grupo,
+            cragId: cragId,
+            scrollToEscalada: scrollToEscalada,
+          );
         } else if (node is GrupoNode) {
           return GrupoPage(grupo: grupo!, cragId: cragId);
-        } else if (node is ViaNode) {
+        } else {
           return ViaPage(
             pico: pico,
             escalada: escalada!,
@@ -180,7 +176,6 @@ Widget construirPaginaParaNo({
             cragId: cragId,
           );
         }
-        return const Scaffold();
       },
     );
   }
@@ -191,7 +186,7 @@ Widget construirPaginaParaNo({
 
   if (node is SettingsNode) {
     return SettingsPage(
-      viewModel: SettingsViewModel(
+      construtorViewModel: () => SettingsViewModel(
         datasetRepo: datasetRepo,
         editorDeCroqui: datasetRepo.editorDeCroqui,
       ),

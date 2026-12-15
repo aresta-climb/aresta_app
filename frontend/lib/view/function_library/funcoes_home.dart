@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import '../../services/repositorio_dataset.dart';
 import '../../navigation/funcoes_navegacao.dart';
+import '../../navigation/wrapper_navegacao_arvore.dart';
 import '../../services/firebase/performance_telemetria.dart';
 import '../../services/firebase/telemetria.dart';
 import '../../services/firebase/registro_primeira_visita.dart';
@@ -392,20 +393,22 @@ Widget _buildSearchBar(BuildContext context, HomeViewModel viewModel) {
     padding: const EdgeInsets.fromLTRB(24, 24, 24, 30),
     child: GestureDetector(
       onTap: () {
-        Navigator.push(
-          context,
+        final controladorArvore =
+            TreeNavigationWrapper.maybeOf(context)?.treeController;
+        Navigator.of(context, rootNavigator: true).push(
           MaterialPageRoute(
-            builder: (context) => Scaffold(
-              backgroundColor: context.colors.deepBasalt,
+            builder: (rotaContext) => Scaffold(
+              backgroundColor: rotaContext.colors.deepBasalt,
               appBar: AppBar(
-                backgroundColor: context.colors.deepBasalt,
+                backgroundColor: rotaContext.colors.deepBasalt,
                 elevation: 0,
                 iconTheme: IconThemeData(
-                  color: context.colors.chalkWhite,
+                  color: rotaContext.colors.chalkWhite,
                 ),
               ),
               body: GlobalSearch(
                 datasetRepo: viewModel.datasetRepo,
+                treeController: controladorArvore,
                 downloadedPicos:
                     viewModel.datasetRepo.activeDataset.value?.downloadedPicos ??
                         const <ResumoPico>[],

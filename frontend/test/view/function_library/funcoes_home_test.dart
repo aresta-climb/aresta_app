@@ -904,6 +904,41 @@ void main() {
     );
 
     testWidgets(
+      'barra de busca da Home abre GlobalSearch no Root Navigator e botão Voltar do sistema fecha a busca sem minimizar na raiz',
+      (WidgetTester tester) async {
+        mockRepo.activeDataset.value = TopoDataset(
+          availablePicos: [],
+          downloadedPicos: [],
+        );
+        final tree = TreeNavigationController();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: mockRepo,
+              syncService: mockSync,
+              treeController: tree,
+            ),
+          ),
+        );
+        await tester.pump();
+
+        await tester.tap(find.text('Buscar picos, setores ou vias...'));
+        await tester.pumpAndSettle();
+        expect(find.byType(GlobalSearch), findsOneWidget);
+        expect(tree.currentNode, isA<HomeNode>());
+
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+
+        expect(find.byType(GlobalSearch), findsNothing);
+        expect(tree.currentNode, isA<HomeNode>());
+      },
+    );
+
+    testWidgets(
       'handlePicoSelection aceita CardCroquiViewModel, PicoProximoViewModel, MetadadosIndice, String e ignora id vazio',
       (WidgetTester tester) async {
         final mockTelemetry = MockTelemetryService();

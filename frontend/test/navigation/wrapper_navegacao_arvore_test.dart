@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -27,8 +28,17 @@ import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/http/sync_service.dart';
+import 'package:frontend/idioma/tradutor_app.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/widgets/bottom_sheets/modal_croqui_sem_conexao.dart';
+import 'package:frontend/widgets/compartilhamento/modal_compartilhamento_entidade.dart';
+import 'package:frontend/widgets/folha_estimativa_viagem_pico.dart';
+import 'package:frontend/widgets/perfil/dialogos_hub_perfil.dart';
+import 'package:frontend/data/modelos/dados_cartao_compartilhamento.dart';
+import 'package:frontend/pages/configuracoes.dart';
+import 'package:frontend/pages/mapas_carrossel.dart';
+import 'package:frontend/pages/pico_subpages/setores_page.dart';
+import 'package:frontend/services/preferencias/controlador_exploracao_clima_beta.dart';
 import '../mocks/mock_telemetria.dart';
 import '../mocks/mock_geolocator_platform.dart';
 import '../services/autenticacao/servico_autenticacao_fake.dart';
@@ -891,6 +901,331 @@ void main() {
           find.byType(HubPerfilCadernetaPage, skipOffstage: false),
           findsNothing,
         );
+      },
+    );
+
+    testWidgets(
+      'preserva chaves únicas entre picos distintos na pilha e atualiza Page cacheada quando campos do nó mudam',
+      (tester) async {
+        final croquiA = Croqui()
+          ..id = 'pico_a'
+          ..picos.add(
+            Pico()
+              ..nome = 'Serra A'
+              ..setoresOuGrupos.add(
+                SetorOuGrupo()
+                  ..setor = (ArquivoSetor()
+                    ..conteudo = (Setor()
+                      ..nome = 'Setor Alfa'
+                      ..mapas.add(Mapa()..caminhoImagemMapa = 'mapa1.png')
+                      ..mapas.add(Mapa()..caminhoImagemMapa = 'mapa2.png'))),
+              ),
+          );
+        final croquiB = Croqui()
+          ..id = 'pico_b'
+          ..picos.add(
+            Pico()
+              ..nome = 'Serra B'
+              ..setoresOuGrupos.add(
+                SetorOuGrupo()
+                  ..setor = (ArquivoSetor()
+                    ..conteudo = (Setor()..nome = 'Setor Beta')),
+              ),
+          );
+        repo.gerenciadorSessaoOnline.registrarCroquiOnline('pico_a', croquiA);
+        repo.gerenciadorSessaoOnline.registrarCroquiOnline('pico_b', croquiB);
+        repo.activeDataset.value = TopoDataset(
+          picosDisponiveis: [],
+          downloadedPicos: [],
+          croquisBaixados: [croquiA, croquiB],
+        );
+
+        final controller = TreeNavigationController();
+        await tester.pumpWidget(
+          MaterialApp(
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: repo,
+              syncService: syncService,
+              treeController: controller,
+            ),
+          ),
+        );
+        await tester.pump();
+
+        // Empilha SetoresNode de dois picos distintos na mesma trilha sem colidir ValueKey
+        const setoresA = SetoresNode(cragId: 'pico_a', parent: HomeNode());
+        const setoresB = SetoresNode(cragId: 'pico_b', parent: setoresA);
+        controller.navigateTo(setoresB);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(tester.takeException(), isNull);
+        expect(find.byType(SetoresPage), findsOneWidget);
+        expect(find.text('Serra B'), findsWidgets);
+
+        // Navega para MapasCarrosselNode no índice 0 e em seguida atualiza para índice 1 no mesmo nó lógico
+        const itensCarrossel = [
+          CarrosselItemData(
+            mapaCaminhoImagem: 'mapa1.png',
+            setorContextNome: 'Setor Alfa',
+          ),
+          CarrosselItemData(
+            mapaCaminhoImagem: 'mapa2.png',
+            setorContextNome: 'Setor Alfa',
+          ),
+        ];
+        final png1x1 = MemoryImage(
+          Uint8List.fromList([
+            0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+            0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+            0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+            0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
+            0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41,
+            0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+            0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
+            0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
+            0x42, 0x60, 0x82,
+          ]),
+        );
+        controller.navigateTo(
+          MapasCarrosselNode(
+            cragId: 'pico_a',
+            initialIndex: 0,
+            mapas: itensCarrossel,
+            imageProviderOverride: png1x1,
+            parent: const HomeNode(),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.byType(MapasCarrosselPage), findsOneWidget);
+        expect(find.text('01 de 02'), findsOneWidget);
+
+        controller.navigateTo(
+          MapasCarrosselNode(
+            cragId: 'pico_a',
+            initialIndex: 1,
+            mapas: itensCarrossel,
+            imageProviderOverride: png1x1,
+            parent: controller.currentNode,
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.text('02 de 02'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'preserva a mesma instância de PicoViewModel em atualizações de activeDataset, descarta SettingsViewModel ao sair e pausa TickerMode em abas cobertas',
+      (tester) async {
+        final croquiV1 = Croqui()
+          ..id = 'pico_reativo'
+          ..picos.add(Pico()..nome = 'Pico Versão 1');
+        repo.activeDataset.value = TopoDataset(
+          picosDisponiveis: [],
+          downloadedPicos: [
+            ResumoPico(
+              id: 'pico_reativo',
+              nome: 'Pico Versão 1',
+              local: 'BH, MG',
+              pico: croquiV1.picos.first,
+              croqui: croquiV1,
+            ),
+          ],
+          croquisBaixados: [croquiV1],
+        );
+
+        final controller = TreeNavigationController();
+        await tester.pumpWidget(
+          MaterialApp(
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: repo,
+              syncService: syncService,
+              treeController: controller,
+            ),
+          ),
+        );
+        await tester.pump();
+
+        // Visita aba Explorar (índice 1): TickerMode ativo quando visível e descoberta
+        TreeNavigationWrapper.switchTab(1);
+        await tester.pump(const Duration(milliseconds: 200));
+        final contextoExplorarAtivo = tester.element(find.byType(ExplorarPage));
+        expect(TickerMode.of(contextoExplorarAtivo), isTrue);
+
+        // Empilha PicoNode sobre BrowseNode: ExplorarPage fica coberta -> TickerMode pausado!
+        controller.navigateTo(
+          PicoNode(cragId: 'pico_reativo', parent: controller.currentNode),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        final contextoExplorarCoberto = tester.element(
+          find.byType(ExplorarPage, skipOffstage: false),
+        );
+        expect(TickerMode.of(contextoExplorarCoberto), isFalse);
+
+        final vmAntes = tester
+            .state<PicoDetailsPageState>(find.byType(PicoDetailsPage))
+            .viewModel;
+        expect(find.text('PICO VERSÃO 1'), findsOneWidget);
+
+        // Atualiza activeDataset com nova versão do croqui: ViewModel NÃO deve ser recriado, mas os dados devem atualizar
+        final croquiV2 = Croqui()
+          ..id = 'pico_reativo'
+          ..picos.add(Pico()..nome = 'Pico Versão 2');
+        repo.activeDataset.value = TopoDataset(
+          picosDisponiveis: [],
+          downloadedPicos: [
+            ResumoPico(
+              id: 'pico_reativo',
+              nome: 'Pico Versão 2',
+              local: 'BH, MG',
+              pico: croquiV2.picos.first,
+              croqui: croquiV2,
+            ),
+          ],
+          croquisBaixados: [croquiV2],
+        );
+        await tester.pump();
+
+        final vmDepois = tester
+            .state<PicoDetailsPageState>(find.byType(PicoDetailsPage))
+            .viewModel;
+        expect(vmDepois, same(vmAntes));
+        expect(find.text('PICO VERSÃO 2'), findsOneWidget);
+
+        // Abre SettingsNode e verifica que ao voltar nenhum erro ocorre ao notificar preferências após o dispose de SettingsViewModel
+        controller.navigateTo(SettingsNode(controller.currentNode));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.byType(SettingsPage), findsOneWidget);
+
+        // Fecha PicoNode e SettingsNode voltando até HomeNode
+        controller.goHome();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 450));
+        expect(find.byType(SettingsPage), findsNothing);
+        expect(find.byType(PicoDetailsPage), findsNothing);
+        await ControladorExploracaoClimaBeta.instancia.definirAtivo(false);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'botão voltar do sistema fecha modais de compartilhamento, estimativa de viagem e privacidade sem desempilhar o nó da árvore',
+      (tester) async {
+        final controller = TreeNavigationController();
+        await tester.pumpWidget(
+          MaterialApp(
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: repo,
+              syncService: syncService,
+              treeController: controller,
+            ),
+          ),
+        );
+        await tester.pump();
+
+        TreeNavigationWrapper.switchTab(2);
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(controller.currentNode, isA<MeusCroquisNode>());
+
+        final ctxInterno = tester.element(find.byType(MeusCroquisPage));
+
+        // 1. FolhaEstimativaViagemPico
+        unawaited(
+          FolhaEstimativaViagemPico.exibir(
+            ctxInterno,
+            tituloPico: 'Serra do Cipó',
+            tempoMedio: '~1h 20min',
+            distanciaEstradaKm: '98.0 km',
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(FolhaEstimativaViagemPico), findsOneWidget);
+
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(FolhaEstimativaViagemPico), findsNothing);
+        expect(controller.currentNode, isA<MeusCroquisNode>());
+
+        // 2. exibirModalDadosPrivacidade
+        unawaited(
+          exibirModalDadosPrivacidade(
+            ctxInterno,
+            autorIdPublico: 'x8siJek3FiG3aB',
+            aoCopiarId: () {},
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(ModalDadosPrivacidade), findsOneWidget);
+
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(ModalDadosPrivacidade), findsNothing);
+        expect(controller.currentNode, isA<MeusCroquisNode>());
+
+        // 3. exibirModalCompartilhamentoEntidade
+        final pico = Pico()..nome = 'Serra do Cipó';
+        final croqui = Croqui()
+          ..id = 'serra_cipo'
+          ..uid = 'x8siJek3FiG3aB'
+          ..picos.add(pico);
+        unawaited(
+          exibirModalCompartilhamentoEntidade(
+            ctxInterno,
+            dados: DadosCartaoCompartilhamento.dePico(
+              idCroqui: 'serra_cipo',
+              croqui: croqui,
+              pico: pico,
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(ModalCompartilhamentoEntidade), findsOneWidget);
+
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(ModalCompartilhamentoEntidade), findsNothing);
+        expect(controller.currentNode, isA<MeusCroquisNode>());
+
+        // 4. Alternar idioma notifica TreeNavigationWrapper._aoMudarIdioma sem perder o nó atual
+        ControladorIdiomaApp.instancia.definirIdioma(IdiomaApp.ingles);
+        await tester.pump();
+        ControladorIdiomaApp.instancia.definirIdioma(IdiomaApp.portugues);
+        await tester.pump();
+        expect(controller.currentNode, isA<MeusCroquisNode>());
+
+        // 5. PageListenableBuilder recua automaticamente via AppNav.back quando o pico foi removido do dataset
+        repo.activeDataset.value = TopoDataset(
+          picosDisponiveis: [],
+          picosBaixados: [
+            const ResumoPico(
+              id: 'lazy_inexistente',
+              nome: 'Lazy',
+              local: 'MG',
+              isDownloaded: true,
+            ),
+          ],
+          croquisBaixados: [],
+        );
+        controller.navigateTo(
+          PicoNode(cragId: 'pico_apagado', parent: controller.currentNode),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(controller.currentNode, isA<MeusCroquisNode>());
       },
     );
   });

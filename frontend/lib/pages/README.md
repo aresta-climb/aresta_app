@@ -24,7 +24,8 @@ Este diretório contém as telas do aplicativo. As páginas montam a estrutura d
 | `QRScannerPage` | `qr_scanner.dart` | Leitura de QR Codes para deep links e sessões do Editor Desktop. |
 | `SettingsPage` | `configuracoes.dart` | Configuração de idioma (`CartaoPreferenciaIdioma`), tema, visibilidade das interações de perfil/caderneta e conexão com o Editor Desktop. |
 | `SobreTimePage` | `sobre_time.dart` | Exibição igualitária das pessoas contribuidoras sobre campo de estrelas em deriva lenta (`FundoCampoEstrelas`), com linha do tempo vertical animada (`PainelLinhaTempoContribuidor`) e seção de créditos reais aos mantenedores e autores de croquis (`SecaoCreditosMantenedoresCroqui`). |
-| `ExplorarLocalPage` | `pico_subpages/explorar_local_page.dart` | Informações de acesso, época de escalada, aproximação e atalho para o Google Maps. |
+| `RegrasPicoPage` | `pico_subpages/regras_pico_page.dart` | Submenu de regras e recomendações do pico quando `Croqui.paginas.regras` contém múltiplas páginas. |
+| `ExplorarLocalPage` | `pico_subpages/explorar_local_page.dart` | Capa opcional, atalho para o Google Maps e páginas de `Croqui.paginas.explorar` (`SubpaginasPicoViewModel`). |
 | `ComunidadePicoPage` | `pico_subpages/comunidade_pico_page.dart` | Contatos locais e canais associados ao pico. |
 | `ApoiePicoPage` | `pico_subpages/apoie_pico_page.dart` | Dados Pix e informações de manutenção das vias e trilhas do pico. |
 | `TermosDeUsoPage` | `termos_de_uso.dart` | Leitura e aceite dos Termos de Uso e Política de Privacidade. |
@@ -44,7 +45,7 @@ Com `SystemUiMode.edgeToEdge` ativo (`configurarExibicaoPontaAPonta`), páginas 
 
 ## 3. Ciclo de Vida de `PicoDetailsPage`
 
-`PicoDetailsPage` recebe `PicoViewModel` injetado com a instância compartilhada `DatasetRepository.servicoCroquiOnline`:
-- **`initState`**: Registra o listener do ViewModel e inicia o polling de ETag quando o croqui está apenas em sessão online.
-- **`didUpdateWidget`**: Ao receber nova instância de `PicoViewModel` via `PageListenableBuilder`, remove o listener anterior, cancela o polling em andamento, chama `dispose()` no ViewModel antigo e conecta o novo.
+`PicoDetailsPage` cria seu `PicoViewModel` uma única vez via `construtorViewModel` (ou recebe instância injetada em testes) com a instância compartilhada `DatasetRepository.servicoCroquiOnline`:
+- **`initState`**: Instancia o ViewModel, registra o listener e inicia o polling de ETag quando o croqui está apenas em sessão online.
+- **`didUpdateWidget`**: Quando `PageListenableBuilder` emite versões atualizadas de `picoAtivo`/`croquiAtivo`, sincroniza os dados in-place via `sincronizarDadosCroqui` sem descartar o ViewModel nem reiniciar o polling.
 - **`dispose`**: Remove listeners, limpa `onBackInterceptor` se pertencer à instância atual e descarta o ViewModel.

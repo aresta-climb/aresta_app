@@ -207,3 +207,55 @@ class ModalConfirmacaoSaida extends StatelessWidget {
     );
   }
 }
+
+/// Exibe diálogo declarativo de confirmação antes de remover um guia salvo localmente.
+Future<bool?> exibirDialogoConfirmarExclusaoGuia(
+  BuildContext context, {
+  required String nomePico,
+}) {
+  return showDialog<bool>(
+    context: context,
+    builder: (_) => DialogoConfirmarExclusaoGuia(nomePico: nomePico),
+  );
+}
+
+/// Diálogo declarativo (Dumb UI) de confirmação de exclusão local de um croqui.
+class DialogoConfirmarExclusaoGuia extends StatelessWidget {
+  /// Nome do pico/guia a ser removido do armazenamento local.
+  final String nomePico;
+
+  /// Cria uma instância de [DialogoConfirmarExclusaoGuia].
+  const DialogoConfirmarExclusaoGuia({super.key, required this.nomePico});
+
+  @override
+  Widget build(BuildContext context) {
+    final cores = context.colors;
+    return AlertDialog(
+      backgroundColor: cores.caveShadow,
+      title: Text(
+        tr(ChaveTexto.meusCroquisExcluirTitulo),
+        style: const TextStyle(color: Colors.white),
+      ),
+      content: Text(
+        tr(ChaveTexto.meusCroquisExcluirPergunta, {'nome': nomePico}),
+        style: TextStyle(color: cores.ashGrey),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(
+            tr(ChaveTexto.comumCancelarCaixaAlta),
+            style: TextStyle(color: cores.ashGrey),
+          ),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(
+            tr(ChaveTexto.comumExcluirCaixaAlta),
+            style: const TextStyle(color: Colors.red),
+          ),
+        ),
+      ],
+    );
+  }
+}

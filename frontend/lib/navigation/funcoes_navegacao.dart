@@ -192,6 +192,165 @@ abstract final class AppNav {
     );
   }
 
+  /// Navega para a exploração integrada de setores e escaladas do pico ([SetoresNode]).
+  static void toSetores(
+    BuildContext context, {
+    String? cragId,
+    String? modalidadeInicial,
+  }) {
+    final ctrl = _ctrl(context);
+    if (ctrl == null) return;
+    final finalCragId = cragId ?? _picoCtx(ctrl.currentNode)?.cragId;
+    if (finalCragId == null) return;
+
+    ctrl.navigateTo(
+      SetoresNode(
+        cragId: finalCragId,
+        modalidadeInicial: modalidadeInicial,
+        parent: ctrl.currentNode,
+      ),
+    );
+  }
+
+  /// Navega para o submenu de regras e recomendações do pico ([RegrasPicoNode]).
+  static void toRegrasPico(
+    BuildContext context, {
+    String? cragId,
+  }) {
+    final ctrl = _ctrl(context);
+    if (ctrl == null) return;
+    final finalCragId = cragId ?? _picoCtx(ctrl.currentNode)?.cragId;
+    if (finalCragId == null) return;
+
+    ctrl.navigateTo(
+      RegrasPicoNode(
+        cragId: finalCragId,
+        parent: ctrl.currentNode,
+      ),
+    );
+  }
+
+  /// Navega para a subpágina Explorar Local do pico ([ExplorarLocalNode]).
+  static void toExplorarLocal(
+    BuildContext context, {
+    String? cragId,
+  }) {
+    final ctrl = _ctrl(context);
+    if (ctrl == null) return;
+    final finalCragId = cragId ?? _picoCtx(ctrl.currentNode)?.cragId;
+    if (finalCragId == null) return;
+
+    ctrl.navigateTo(
+      ExplorarLocalNode(
+        cragId: finalCragId,
+        parent: ctrl.currentNode,
+      ),
+    );
+  }
+
+  /// Navega para a subpágina de Comunidade do pico ([ComunidadePicoNode]).
+  static void toComunidadePico(
+    BuildContext context, {
+    String? cragId,
+  }) {
+    final ctrl = _ctrl(context);
+    if (ctrl == null) return;
+    final finalCragId = cragId ?? _picoCtx(ctrl.currentNode)?.cragId;
+    if (finalCragId == null) return;
+
+    ctrl.navigateTo(
+      ComunidadePicoNode(
+        cragId: finalCragId,
+        parent: ctrl.currentNode,
+      ),
+    );
+  }
+
+  /// Navega para a subpágina Apoie o Pico ([ApoiePicoNode]).
+  static void toApoiePico(
+    BuildContext context, {
+    String? cragId,
+  }) {
+    final ctrl = _ctrl(context);
+    if (ctrl == null) return;
+    final finalCragId = cragId ?? _picoCtx(ctrl.currentNode)?.cragId;
+    if (finalCragId == null) return;
+
+    ctrl.navigateTo(
+      ApoiePicoNode(
+        cragId: finalCragId,
+        parent: ctrl.currentNode,
+      ),
+    );
+  }
+
+  /// Abre um modal textual declarativo ([TextNode]) sobre o nó atual da árvore.
+  static void toTextoModal(
+    BuildContext context, {
+    required String titulo,
+    required String conteudo,
+    String? cragId,
+    IconData? icone,
+  }) {
+    final ctrl = _ctrl(context);
+    if (ctrl == null) return;
+    final finalCragId = cragId ?? _picoCtx(ctrl.currentNode)?.cragId ?? '';
+
+    ctrl.navigateTo(
+      TextNode(
+        title: titulo,
+        content: conteudo,
+        cragId: finalCragId,
+        icon: icone,
+        parent: ctrl.currentNode,
+      ),
+    );
+  }
+
+  /// Navega para a página Sobre o Time ([SobreTimeNode]) na árvore de nós.
+  static void toSobreTime(BuildContext context) {
+    final ctrl = _ctrl(context);
+    if (ctrl == null) return;
+    ctrl.navigateTo(SobreTimeNode(ctrl.currentNode));
+  }
+
+  /// Empilha atomicamente o [SetorNode] seguido pelo [MapasCarrosselNode] do primeiro mapa
+  /// do [setor] (sem `Future.delayed`), utilizado pelo botão de retorno rápido ao mapa do setor.
+  static void voltarParaMapaSetor(
+    BuildContext context, {
+    required Setor setor,
+    String? cragId,
+  }) {
+    final ctrl = _ctrl(context);
+    if (ctrl == null) return;
+    final finalCragId = cragId ?? _picoCtx(ctrl.currentNode)?.cragId;
+    if (finalCragId == null) return;
+
+    final noSetor = SetorNode(
+      setorNome: setor.nome,
+      cragId: finalCragId,
+      parent: ctrl.currentNode,
+    );
+    if (setor.mapas.isEmpty) {
+      ctrl.navigateTo(noSetor);
+      return;
+    }
+
+    ctrl.navigateTo(
+      MapasCarrosselNode(
+        cragId: finalCragId,
+        initialIndex: 0,
+        mapas: [
+          CarrosselItemData(
+            mapaCaminhoImagem: setor.mapas.first.caminhoImagemMapa,
+            setorContextNome: setor.nome,
+          ),
+        ],
+        parent: noSetor,
+      ),
+    );
+  }
+
   /// Navega para a página do Índice de Escaladas.
   /// Herda automaticamente cragId a partir do nó atual, se não fornecido.
   static void toIndiceEscaladas(

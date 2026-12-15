@@ -872,5 +872,80 @@ void main() {
         expect(find.byKey(const Key('pagina_estatisticas_clima')), findsNothing);
       },
     );
+
+    testWidgets(
+      'AppNav expõe helpers declarativos para subpáginas do pico, TextNode modal, SobreTime e retorno atômico ao mapa do setor',
+      (tester) async {
+        final treeController = TreeNavigationController(
+          estadoInicial: const ArvoreNavegacao(
+            noAtual: PicoNode(cragId: 'test_crag', parent: HomeNode()),
+          ),
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: repo,
+              syncService: syncService,
+              treeController: treeController,
+              child: const Scaffold(body: Text('HostAppNav')),
+            ),
+          ),
+        );
+        await tester.pump();
+        final ctx = tester.element(find.text('HostAppNav'));
+
+        AppNav.toSetores(ctx, modalidadeInicial: 'Boulder');
+        expect(treeController.currentNode, isA<SetoresNode>());
+        expect(
+          (treeController.currentNode as SetoresNode).modalidadeInicial,
+          equals('Boulder'),
+        );
+
+        treeController.goBack();
+        AppNav.toRegrasPico(ctx);
+        expect(treeController.currentNode, isA<RegrasPicoNode>());
+
+        treeController.goBack();
+        AppNav.toExplorarLocal(ctx);
+        expect(treeController.currentNode, isA<ExplorarLocalNode>());
+
+        treeController.goBack();
+        AppNav.toComunidadePico(ctx);
+        expect(treeController.currentNode, isA<ComunidadePicoNode>());
+
+        treeController.goBack();
+        AppNav.toApoiePico(ctx);
+        expect(treeController.currentNode, isA<ApoiePicoNode>());
+
+        treeController.goBack();
+        AppNav.toTextoModal(
+          ctx,
+          titulo: 'Regra 1',
+          conteudo: 'Conteúdo',
+          icone: Icons.warning_amber_rounded,
+        );
+        expect(treeController.currentNode, isA<TextNode>());
+        expect((treeController.currentNode as TextNode).cragId, equals('test_crag'));
+
+        treeController.goBack();
+        AppNav.toSobreTime(ctx);
+        expect(treeController.currentNode, isA<SobreTimeNode>());
+
+        treeController.goBack();
+        final setorComMapa = Setor()
+          ..nome = 'Setor Mapa'
+          ..mapas.add(Mapa()..caminhoImagemMapa = 'setor_mapa.webp');
+        AppNav.voltarParaMapaSetor(ctx, setor: setorComMapa);
+        expect(treeController.currentNode, isA<MapasCarrosselNode>());
+        expect(treeController.currentNode.parent, isA<SetorNode>());
+
+        treeController.goBack();
+        treeController.goBack();
+        AppNav.voltarParaMapaSetor(ctx, setor: Setor()..nome = 'Setor Sem Mapa');
+        expect(treeController.currentNode, isA<SetorNode>());
+      },
+    );
   });
 }

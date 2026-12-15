@@ -1,4 +1,4 @@
-﻿// SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+// SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter_test/flutter_test.dart';
@@ -131,7 +131,7 @@ void main() {
       const regras = RegrasPicoNode(cragId: 'pedra_grande', parent: pico);
       expect(regras.rotuloAmigavel, 'Regras e recomendações');
       expect(regras.obterCaminhoCurto(), 'Início -> Pico (pedra_grande) -> Regras');
-      expect(regras.toString(), 'RegrasPicoNode');
+      expect(regras.toString(), 'RegrasPicoNode(pedra_grande)');
       expect(regras.copyWithMergedAncestor(regras).parent, equals(pico));
       expect(setor.obterCaminhoCurto(), 'Início -> Pico (pedra_grande) -> Setor (Falésia)');
       expect(via.obterCaminhoCurto(), 'Início -> Pico (pedra_grande) -> Setor (Falésia) -> Via (Via Láctea)');
