@@ -1115,5 +1115,118 @@ void main() {
       },
     );
 
+    testWidgets(
+      'botão voltar do sistema fecha modais de compartilhamento, estimativa de viagem e privacidade sem desempilhar o nó da árvore',
+      (tester) async {
+        final controller = TreeNavigationController();
+        await tester.pumpWidget(
+          MaterialApp(
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: repo,
+              syncService: syncService,
+              treeController: controller,
+            ),
+          ),
+        );
+        await tester.pump();
+
+        TreeNavigationWrapper.switchTab(2);
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(controller.currentNode, isA<MeusCroquisNode>());
+
+        final ctxInterno = tester.element(find.byType(MeusCroquisPage));
+
+        // 1. FolhaEstimativaViagemPico
+        unawaited(
+          FolhaEstimativaViagemPico.exibir(
+            ctxInterno,
+            tituloPico: 'Serra do Cipó',
+            tempoMedio: '~1h 20min',
+            distanciaEstradaKm: '98.0 km',
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(FolhaEstimativaViagemPico), findsOneWidget);
+
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(FolhaEstimativaViagemPico), findsNothing);
+        expect(controller.currentNode, isA<MeusCroquisNode>());
+
+        // 2. exibirModalDadosPrivacidade
+        unawaited(
+          exibirModalDadosPrivacidade(
+            ctxInterno,
+            autorIdPublico: 'x8siJek3FiG3aB',
+            aoCopiarId: () {},
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(ModalDadosPrivacidade), findsOneWidget);
+
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(ModalDadosPrivacidade), findsNothing);
+        expect(controller.currentNode, isA<MeusCroquisNode>());
+
+        // 3. exibirModalCompartilhamentoEntidade
+        final pico = Pico()..nome = 'Serra do Cipó';
+        final croqui = Croqui()
+          ..id = 'serra_cipo'
+          ..uid = 'x8siJek3FiG3aB'
+          ..picos.add(pico);
+        unawaited(
+          exibirModalCompartilhamentoEntidade(
+            ctxInterno,
+            dados: DadosCartaoCompartilhamento.dePico(
+              idCroqui: 'serra_cipo',
+              croqui: croqui,
+              pico: pico,
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(ModalCompartilhamentoEntidade), findsOneWidget);
+
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(ModalCompartilhamentoEntidade), findsNothing);
+        expect(controller.currentNode, isA<MeusCroquisNode>());
+
+        // 4. Alternar idioma notifica TreeNavigationWrapper._aoMudarIdioma sem perder o nó atual
+        ControladorIdiomaApp.instancia.definirIdioma(IdiomaApp.ingles);
+        await tester.pump();
+        ControladorIdiomaApp.instancia.definirIdioma(IdiomaApp.portugues);
+        await tester.pump();
+        expect(controller.currentNode, isA<MeusCroquisNode>());
+
+        // 5. PageListenableBuilder recua automaticamente via AppNav.back quando o pico foi removido do dataset
+        repo.activeDataset.value = TopoDataset(
+          picosDisponiveis: [],
+          picosBaixados: [
+            const ResumoPico(
+              id: 'lazy_inexistente',
+              nome: 'Lazy',
+              local: 'MG',
+              isDownloaded: true,
+            ),
+          ],
+          croquisBaixados: [],
+        );
+        controller.navigateTo(
+          PicoNode(cragId: 'pico_apagado', parent: controller.currentNode),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(controller.currentNode, isA<MeusCroquisNode>());
+      },
+    );
   });
 }
