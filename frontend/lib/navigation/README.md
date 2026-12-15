@@ -13,8 +13,8 @@ lib/navigation/
 ├── arvore/
 │   ├── no_navegacao.dart                - Classe base NavNode, rotuloAmigavel e obterCaminhoCurto()
 │   ├── nos_globais.dart                 - Nós globais (HomeNode, BrowseNode, MeusCroquisNode, ComunidadeNode, SettingsNode, LoginNode, PerfilNode, CadernetaNode, SobreTimeNode, EstatisticasClimaNode, GPSNode)
-│   ├── nos_pico.dart                    - Nós de escalada (PicoNode, SetoresNode, IndiceEscaladasNode, GrupoNode, SetorNode, ViaNode, ExplorarLocalNode, ComunidadePicoNode, ApoiePicoNode)
-│   ├── nos_modais.dart                  - Nós de modais e carrosséis (TextNode, TextCarouselNode, MapasCarrosselNode)
+│   ├── nos_pico.dart                    - Nós de escalada (PicoNode, SetoresNode, IndiceEscaladasNode, GrupoNode, SetorNode, ViaNode, RegrasPicoNode, ExplorarLocalNode, ComunidadePicoNode, ApoiePicoNode, GPSNode)
+│   ├── nos_modais.dart                  - Nós de modais e carrosséis (TextNode, MapasCarrosselNode, ControlesNode)
 │   ├── modelo_arvore_navegacao.dart     - Regras de transição, prevenção de ciclos, salto de Perfil deslogado e poda de nós
 │   └── navegador_arvore.dart            - Controlador ChangeNotifier (TreeNavigationController / NavegadorArvore)
 ├── arvore_navegacao.dart                - Reexportação dos módulos de arvore/
@@ -45,13 +45,19 @@ lib/navigation/
 - **`NavNode`**: Armazena somente identificadores em texto (`cragId`, `setorNome`, `escaladaNome`, `mapaCaminhoImagem`), sem reter instâncias Protobuf.
 - **`ArvoreNavegacao`**: Imutável. Calcula transições (`navegarPara`), retorno (`voltar`, saltando `PerfilNode` quando o usuário não está autenticado), retorno à raiz (`irParaRaiz`) e remoção de nós de perfil/caderneta (`podarNosPerfilECaderneta`) quando as interações são desativadas nas configurações.
 - **`PageListenableBuilder`**: Lê os IDs do `NavNode` e injeta os objetos atuais de `DatasetRepository` na página, atualizando a UI quando o croqui muda em segundo plano.
-- **`TreeNavigationWrapper`**: Mantém as 4 abas base em um `IndexedStack`, constrói `Navigator(pages: ...)` para os nós empilhados e trata o botão voltar do sistema via `PopScope`.
+- **`TreeNavigationWrapper`**: Mantém as 5 abas base em um `IndexedStack` (pausando `TickerMode` nas abas inativas ou cobertas), atualiza páginas empilhadas in-place em `Navigator(pages: ...)` preservando chaves únicas por `cragId` e trata o botão voltar do sistema via `PopScope`.
 
 ## Uso da API `AppNav`
 
 ```dart
-// Navegação para páginas da árvore
+// Navegação para páginas e modais da árvore
 AppNav.toPico(context, cragId: id);
+AppNav.toSetores(context, cragId: id);
+AppNav.toRegrasPico(context, cragId: id);
+AppNav.toExplorarLocal(context, cragId: id);
+AppNav.toComunidadePico(context, cragId: id);
+AppNav.toApoiePico(context, cragId: id);
+AppNav.toTextoModal(context, titulo: titulo, conteudo: markdown, cragId: id);
 AppNav.toSetor(context, setor: setor);
 AppNav.toVia(context, escalada: escalada, setor: setor);
 AppNav.toMapas(context, cragId: id, mapas: itens);
@@ -66,7 +72,7 @@ AppNav.back(context);
 AppNav.home(context);
 ```
 
-> **Rotas Imperativas**: `Navigator.push` e `showModalBottomSheet` são reservados para fluxos auxiliares que retornam valor ou não compõem a árvore de conteúdo (`QRScannerPage`, `TermosDeUsoPage`, `PicoSearchDelegate` e diálogos).
+> **Overlays Imperativos no Root Navigator**: `Navigator.of(context, rootNavigator: true).push(...)`, `showSearch(..., useRootNavigator: true)` e `showModalBottomSheet(..., useRootNavigator: true)` são reservados exclusivamente para ferramentas e modais efêmeros (`GlobalSearch`, `PicoSearchDelegate`, `QRScannerPage`, prévia de `AppVersionHardBlockScreen` e diálogos), abrindo acima do `PopScope` de `TreeNavigationWrapper` para que o gesto/botão Voltar do Android feche o overlay antes de acionar a árvore.
 
 ## Hierarquia de Telas vs. Herança de Classes
 

@@ -52,7 +52,7 @@ frontend/
 ├── tool/                                - Utilitários CLI de termos legais, versão e auditoria de binário
 ├── lib/
 │   ├── main.dart                        - Inicialização e montagem do aplicativo
-│   ├── aresta_api/                      - Submódulo Protobuf (.proto e código gerado)
+│   ├── aresta_api/                      - Submódulo de contratos canônicos (.proto, OpenAPI 3.1, .sql e bindings Dart gerados)
 │   ├── application_managers/            - Orquestração de feedback e migrações
 │   ├── constants/                       - Constantes de rede e versão legal gerada
 │   ├── data/modelos/                    - Modelos locais (PerfilEscalador, Cadena, AlertaSegurancaVia, ItemFilaInteracao, etc.)
