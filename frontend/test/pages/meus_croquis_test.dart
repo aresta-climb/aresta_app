@@ -84,8 +84,63 @@ void main() {
       expect(find.text('MEUS CROQUIS'), findsOneWidget);
       expect(find.text('ARMAZENAMENTO OFFLINE'), findsOneWidget);
       expect(find.text('Nenhum croqui salvo offline ainda.'), findsOneWidget);
+      expect(
+        find.byKey(const Key('btn_voltar_meus_croquis')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('btn_meus_croquis_ir_explorar')),
+        findsOneWidget,
+      );
       expect(find.byType(OfflineCragCard), findsNothing);
     });
+
+    testWidgets(
+      'MeusCroquisPage empilhada como MeusCroquisNode volta pelo cabeçalho, navega para Explorar no estado vazio e descarta ViewModel próprio ao sair',
+      (WidgetTester tester) async {
+        repositorio.loadEmpty();
+        final tree = TreeNavigationController(
+          estadoInicial: const ArvoreNavegacao(
+            noAtual: MeusCroquisNode(HomeNode()),
+          ),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: repositorio,
+              syncService: servicoSync,
+              treeController: tree,
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(find.byType(MeusCroquisPage), findsOneWidget);
+        expect(find.byKey(const Key('btn_voltar_meus_croquis')), findsOneWidget);
+
+        // 1. Tocar em "Explorar croquis" no estado vazio navega para BrowseNode(HomeNode)
+        await tester.tap(find.byKey(const Key('btn_meus_croquis_ir_explorar')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(tree.currentNode, isA<BrowseNode>());
+        expect(tree.currentNode.parent, isA<HomeNode>());
+
+        // 2. Empilha MeusCroquisNode sobre BrowseNode e toca no botão Voltar do cabeçalho
+        tree.navigateTo(MeusCroquisNode(tree.currentNode));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.byType(MeusCroquisPage), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('btn_voltar_meus_croquis')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(tree.currentNode, isA<BrowseNode>());
+      },
+    );
 
     testWidgets('renderiza OfflineCragCard quando há croquis salvos offline', (
       WidgetTester tester,
@@ -114,6 +169,11 @@ void main() {
       expect(find.byType(OfflineCragCard), findsOneWidget);
       expect(find.text('PICO DA NEBLINA'), findsOneWidget);
       expect(find.text('AMAZONAS'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.delete_outline));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsOneWidget);
     });
 
     testWidgets('renderiza com ViewModel customizado injetado', (
@@ -169,6 +229,7 @@ void main() {
 
       final treeController = TreeNavigationWrapper.currentTreeController!;
       treeController.navigateTo(MeusCroquisNode(const HomeNode()));
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
       expect(find.text('PEDRA DO BAÚ'), findsOneWidget);
