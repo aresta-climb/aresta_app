@@ -142,4 +142,72 @@ class MapasCarrosselViewModel extends ChangeNotifier {
         .clamp(0, ultimoIndice);
   }
 
+  /// Resolve o [Mapa], [Setor] e [Grupo] correspondentes a um [item] do carrossel.
+  ContextoItemCarrosselMapa resolverContextoItem(CarrosselItemData item) {
+    final resultado = MapHelper.resolveMapaAndContext(
+      pico: _pico,
+      mapaCaminhoImagem: item.mapaCaminhoImagem,
+      setorContextNome: item.setorContextNome,
+      grupoContextNome: item.grupoContextNome,
+    );
+
+    Setor? setorResolvido;
+    Grupo? grupoResolvido;
+
+    for (final sg in _pico.setoresOuGrupos) {
+      if (sg.hasGrupo() && sg.grupo.hasConteudo()) {
+        final g = sg.grupo.conteudo;
+        if (g.nome == item.grupoContextNome) {
+          grupoResolvido = g;
+          for (final s in g.setores) {
+            if (s.hasConteudo() && s.conteudo.nome == item.setorContextNome) {
+              setorResolvido = s.conteudo;
+              break;
+            }
+          }
+        }
+      } else if (sg.hasSetor() && sg.setor.hasConteudo()) {
+        final s = sg.setor.conteudo;
+        if (s.nome == item.setorContextNome) {
+          setorResolvido = s;
+        }
+      }
+    }
+
+    return ContextoItemCarrosselMapa(
+      mapa: resultado.mapa,
+      setor: setorResolvido,
+      grupo: grupoResolvido,
+    );
+  }
+
+  /// Pré-carrega em segundo plano as imagens dos mapas do carrossel no cache de disco,
+  /// registrando falhas de rede como aviso e reportando falhas inesperadas ao Sentry via [AppLogger].
+  Future<void> preCarregarMapasNoDisco() async {
+    final tarefas = <Future<void>>[];
+    for (final item in _mapas) {
+      final caminho = item.mapaCaminhoImagem;
+      if (caminho.isEmpty) continue;
+      tarefas.add(_preCarregarItemIndividual(caminho));
+    }
+    await Future.wait(tarefas);
+  }
+
+  Future<void> _preCarregarItemIndividual(String caminho) async {
+    try {
+      await _preCarregadorDisco(picoId: _cragId, caminho: caminho);
+    } catch (erro, stackTrace) {
+      if (AppLogger.isFalhaConexaoOuTimeout(erro)) {
+        AppLogger.instance.logAviso(
+          '[MapasCarrosselViewModel] Pré-carregamento offline adiado para $_cragId/$caminho: $erro',
+        );
+      } else {
+        AppLogger.instance.logError(
+          '[MapasCarrosselViewModel] Falha inesperada ao pré-carregar mapa $_cragId/$caminho',
+          error: erro,
+          stackTrace: stackTrace,
+        );
+      }
+    }
+  }
 }
