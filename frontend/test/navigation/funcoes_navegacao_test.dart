@@ -10,6 +10,8 @@ import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/autenticacao/servico_autenticacao_fake.dart';
 import 'package:frontend/main.dart';
+import 'package:frontend/pages/home.dart';
+import 'package:frontend/pages/pico.dart';
 import 'package:frontend/navigation/funcoes_navegacao.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
@@ -425,9 +427,22 @@ void main() {
         expect(controller.currentNode, isA<PerfilNode>());
         expect(controller.currentNode.parent, isA<HomeNode>());
 
-        // Desautenticado em PerfilNode: toSettings salta PerfilNode reancorando em HomeNode
+        // Desautenticado em PerfilNode: toSettings e toMeusCroquis saltam PerfilNode reancorando em HomeNode
         AppNav.toSettings(context);
         expect(controller.currentNode, isA<SettingsNode>());
+        expect(controller.currentNode.parent, isA<HomeNode>());
+        AppNav.back(context);
+        expect(controller.currentNode, isA<HomeNode>());
+
+        AppNav.toPerfil(context);
+        AppNav.toMeusCroquis(context);
+        expect(controller.currentNode, isA<MeusCroquisNode>());
+        expect(controller.currentNode.parent, isA<HomeNode>());
+        AppNav.back(context);
+        expect(controller.currentNode, isA<HomeNode>());
+
+        AppNav.toBrowse(context, naRaiz: true);
+        expect(controller.currentNode, isA<BrowseNode>());
         expect(controller.currentNode.parent, isA<HomeNode>());
         AppNav.back(context);
         expect(controller.currentNode, isA<HomeNode>());
@@ -591,7 +606,8 @@ void main() {
         await tester.pump(const Duration(milliseconds: 500));
 
         expect(treeController.currentNode, isA<HomeNode>());
-        expect(find.text('PICO TESTE'), findsNothing);
+        expect(find.byType(PicoDetailsPage), findsNothing);
+        expect(find.byType(HomePage), findsOneWidget);
       },
     );
 
