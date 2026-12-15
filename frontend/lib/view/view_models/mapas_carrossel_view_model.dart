@@ -83,4 +83,63 @@ class MapasCarrosselViewModel extends ChangeNotifier {
   /// Indica se existe próxima página disponível para navegação.
   bool get podeIrProximo => _indiceAtual < _mapas.length - 1;
 
+  /// Parâmetros formatados (`01`, `03`) para interpolação localizada do rótulo de paginação.
+  Map<String, String> get parametrosPaginacao => {
+        'atual': (_indiceAtual + 1).toString().padLeft(2, '0'),
+        'total': _mapas.length.toString().padLeft(2, '0'),
+      };
+
+  /// Atualiza os metadados de entrada quando o widget pai é reconstruído com novos dados.
+  ///
+  /// Retorna `true` se a lista de mapas ou o [cragId] mudaram e o pré-carregamento deve rodar.
+  bool atualizarEntradas({
+    required Pico pico,
+    required String cragId,
+    required List<CarrosselItemData> mapas,
+    PreCarregadorDiscoMapa? preCarregadorDisco,
+  }) {
+    final mudouMidias = !identical(_mapas, mapas) || _cragId != cragId;
+    _pico = pico;
+    _cragId = cragId;
+    _mapas = mapas;
+    _preCarregadorDisco =
+        preCarregadorDisco ?? ProvedorImagemAresta.preCarregarNoDisco;
+    return mudouMidias;
+  }
+
+  /// Atualiza o índice ativo ao deslizar ou animar o carrossel, evitando notificações redundantes.
+  void definirIndiceAtual(int novoIndice) {
+    if (_indiceAtual == novoIndice) return;
+    _indiceAtual = novoIndice;
+    notifyListeners();
+  }
+
+  /// Sincroniza um novo índice inicial externo recebido via `didUpdateWidget`.
+  ///
+  /// Retorna `true` quando o índice efetivamente mudou.
+  bool sincronizarIndiceInicial(int novoIndiceInicial) {
+    if (_indiceAtual == novoIndiceInicial) return false;
+    _indiceAtual = novoIndiceInicial;
+    notifyListeners();
+    return true;
+  }
+
+  /// Calcula deterministicamente a página de destino ao encerrar um arrasto horizontal encaminhado.
+  int calcularPaginaAlvoFling({
+    required int indiceInicio,
+    required double velocidadePixelsPorSegundoDx,
+    required double? paginaAtualControlador,
+  }) {
+    final ultimoIndice = _mapas.length - 1;
+    if (velocidadePixelsPorSegundoDx < -velocidadeMinimaFling) {
+      return (indiceInicio + 1).clamp(0, ultimoIndice);
+    }
+    if (velocidadePixelsPorSegundoDx > velocidadeMinimaFling) {
+      return (indiceInicio - 1).clamp(0, ultimoIndice);
+    }
+    return (paginaAtualControlador ?? indiceInicio.toDouble())
+        .round()
+        .clamp(0, ultimoIndice);
+  }
+
 }
