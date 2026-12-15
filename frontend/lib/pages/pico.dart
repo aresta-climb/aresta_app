@@ -2,68 +2,73 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:math' as math;
-import 'package:frontend/main.dart';
 import 'package:flutter/material.dart';
+import 'package:frontend/main.dart';
 import '../aresta_api/proto/generated/croqui.pb.dart';
-import '../view/function_library/biblioteca_funcoes_comuns.dart';
-import '../view/function_library/pico_functions.dart';
-import '../view/function_library/funcoes_explorar.dart';
-import '../view/function_library/via_functions.dart';
 import '../data/modelos/dados_cartao_compartilhamento.dart';
-import '../navigation/funcoes_navegacao.dart';
-import '../navigation/arvore_navegacao.dart';
-import '../services/firebase/telemetria.dart';
-import '../widgets/compartilhamento/modal_compartilhamento_entidade.dart';
 import '../idioma/tradutor_app.dart';
+import '../navigation/arvore_navegacao.dart';
+import '../navigation/funcoes_navegacao.dart';
 import '../theme/cores_app.dart';
-
-// Subpáginas e componentes do Hub do Pico
-import '../widgets/idioma/botao_bolha_idioma.dart';
-import '../widgets/pico_menu_card.dart';
 import '../utils/construtor_caminho_trajeto.dart';
+import '../view/function_library/biblioteca_funcoes_comuns.dart';
+import '../view/function_library/funcoes_explorar.dart';
+import '../view/function_library/pico_functions.dart';
+import '../view/view_models/pico_view_model.dart';
 import '../widgets/banner_modo_online.dart';
 import '../widgets/clima/selo_umidade_pico.dart';
+import '../widgets/compartilhamento/modal_compartilhamento_entidade.dart';
+import '../widgets/idioma/botao_bolha_idioma.dart';
 import '../widgets/linha_credito_autor.dart';
 import '../widgets/modal_confirmacao_saida.dart';
 import '../widgets/navegacao/botao_voltar_com_retorno_inicio.dart';
-import '../view/view_models/pico_view_model.dart';
+import '../widgets/pico_menu_card.dart';
 
+/// Página principal do Hub do Pico (Dumb UI / MVVM).
+///
+/// Apresenta cabeçalho adaptativo sem bordas, status hídrico, ações do guia e cards
+/// das seções do croqui, delegando regras de negócio, telemetria e decisões de roteamento
+/// ao [PicoViewModel] e transições de tela ao [AppNav].
 class PicoDetailsPage extends StatefulWidget {
-  final PicoViewModel viewModel;
+  final PicoViewModel? viewModel;
+  final PicoViewModel Function()? construtorViewModel;
+  final Pico? picoAtivo;
+  final Croqui? croquiAtivo;
   final bool scrollToMapaGeral;
   final Setor? returnToSetor;
 
   const PicoDetailsPage({
     super.key,
-    required this.viewModel,
+    this.viewModel,
+    this.construtorViewModel,
+    this.picoAtivo,
+    this.croquiAtivo,
     this.scrollToMapaGeral = false,
     this.returnToSetor,
-  });
-
-  String get cragId => viewModel.cragId;
-  Pico get pico => viewModel.pico;
-  Croqui get croqui => viewModel.croqui;
+  }) : assert(
+         viewModel != null || construtorViewModel != null,
+         'Informe viewModel ou construtorViewModel em PicoDetailsPage.',
+       );
 
   @override
-  State<PicoDetailsPage> createState() => _PicoDetailsPageState();
+  State<PicoDetailsPage> createState() => PicoDetailsPageState();
 }
 
-class _PicoDetailsPageState extends State<PicoDetailsPage> {
+class PicoDetailsPageState extends State<PicoDetailsPage> {
   late PicoViewModel _viewModel;
   TreeNavigationController? _treeControllerRegistrado;
   bool Function()? _backInterceptor;
-
-  /// Proporção de aspecto (largura / altura) da imagem de capa resolvida.
-  /// Quando nula, a altura expandida adota o teto padrão de 300 dp.
   double? _proporcaoCapa;
+
+  /// Instância ativa do [PicoViewModel] gerenciada por esta página.
+  PicoViewModel get viewModel => _viewModel;
 
   @override
   void initState() {
     super.initState();
-    _viewModel = widget.viewModel;
+    _viewModel = widget.viewModel ?? widget.construtorViewModel!();
     _viewModel.addListener(_aoAtualizarViewModel);
 
-    // Registra interceptor de saída no controlador de navegação em árvore
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _setupBackInterceptor();
@@ -73,30 +78,27 @@ class _PicoDetailsPageState extends State<PicoDetailsPage> {
   @override
   void didUpdateWidget(covariant PicoDetailsPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.viewModel != widget.viewModel) {
+    final capaAnterior = _viewModel.croqui.caminhoThumbnail;
+    final cragIdAnterior = _viewModel.cragId;
+    if (widget.viewModel != null && widget.viewModel != _viewModel) {
       _viewModel.removeListener(_aoAtualizarViewModel);
       _viewModel.cancelarPolling();
       _viewModel.dispose();
-      _viewModel = widget.viewModel;
+      _viewModel = widget.viewModel!;
       _viewModel.addListener(_aoAtualizarViewModel);
       _setupBackInterceptor();
+    } else if (widget.picoAtivo != null && widget.croquiAtivo != null) {
+      _viewModel.sincronizarDadosCroqui(
+        novoPico: widget.picoAtivo!,
+        novoCroqui: widget.croquiAtivo!,
+      );
     }
-    if (oldWidget.croqui.caminhoThumbnail != widget.croqui.caminhoThumbnail ||
-        oldWidget.cragId != widget.cragId) {
+    if (_viewModel.croqui.caminhoThumbnail != capaAnterior ||
+        _viewModel.cragId != cragIdAnterior) {
       _proporcaoCapa = null;
     }
   }
 
-  /// Calcula a altura visual total expandida da [SliverAppBar] (incluindo o [topPadding]
-  /// da barra de status para renderização *edge-to-edge*) baseada na proporção da capa.
-  ///
-  /// Garante que:
-  /// - Para imagens panorâmicas muito largas (`alturaNatural < 220 dp`), trava no piso mínimo
-  ///   de 220 dp para não espremer os controles, permitindo *crop* lateral suave com [BoxFit.cover].
-  /// - Para imagens em paisagem padrão (`220 dp <= alturaNatural <= 300 dp`), adapta-se
-  ///   exatamente à altura natural da imagem, sem *crop* e sem bordas.
-  /// - Para imagens verticais ou quadradas (`alturaNatural > 300 dp`), limita-se ao teto máximo
-  ///   de 300 dp, preenchendo 100% da largura com *crop* superior/inferior suave via [BoxFit.cover].
   double _calcularAlturaExpandida(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final collapsedHeight =
@@ -138,7 +140,7 @@ class _PicoDetailsPageState extends State<PicoDetailsPage> {
     bool interceptor() {
       final parentNode = tree.currentNode.parent;
       final staysInSameCroqui =
-          parentNode is PicoContextNode && parentNode.cragId == widget.cragId;
+          parentNode is PicoContextNode && parentNode.cragId == _viewModel.cragId;
 
       if (!mounted ||
           !_viewModel.deveInterceptarSaida(
@@ -152,8 +154,8 @@ class _PicoDetailsPageState extends State<PicoDetailsPage> {
 
       ModalConfirmacaoSaida.mostrar(
         context: context,
-        nomePico: widget.pico.nome,
-        cragId: widget.cragId,
+        nomePico: _viewModel.pico.nome,
+        cragId: _viewModel.cragId,
         tamanhoFormatado: _viewModel.tamanhoFormatado,
         onSalvar: () {
           _iniciarDownload();
@@ -192,32 +194,22 @@ class _PicoDetailsPageState extends State<PicoDetailsPage> {
     super.dispose();
   }
 
-  void _iniciarDownload() async {
+  Future<void> _iniciarDownload() async {
     if (!mounted) return;
-    final tree = TreeNavigationWrapper.maybeOf(context);
-    final syncService = tree?.syncService;
+    final syncService = TreeNavigationWrapper.maybeOf(context)?.syncService;
 
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(
         SnackBar(
           content: Text(
-            tr(ChaveTexto.comumBaixando, {'nome': widget.pico.nome}),
+            tr(ChaveTexto.comumBaixando, {'nome': _viewModel.pico.nome}),
           ),
         ),
       );
 
     final success = await _viewModel.baixarPico(syncService: syncService);
-
     if (!mounted) return;
-
-    if (success) {
-      final currentTree = _treeControllerRegistrado;
-      if (currentTree != null &&
-          currentTree.onBackInterceptor == _backInterceptor) {
-        currentTree.onBackInterceptor = null;
-      }
-    }
 
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
@@ -227,15 +219,103 @@ class _PicoDetailsPageState extends State<PicoDetailsPage> {
             success
                 ? tr(
                     ChaveTexto.comumSalvoOfflineToast,
-                    {'nome': widget.pico.nome},
+                    {'nome': _viewModel.pico.nome},
                   )
-                : tr(ChaveTexto.comumFalhaBaixar, {'nome': widget.pico.nome}),
+                : tr(ChaveTexto.comumFalhaBaixar, {'nome': _viewModel.pico.nome}),
           ),
           backgroundColor: success ? Colors.green : Colors.red,
         ),
       );
   }
 
+  Future<void> _executarBuscaInterna() async {
+    _viewModel.registrarAcaoCroqui('buscar');
+    final result = await showSearch<Object?>(
+      context: context,
+      useRootNavigator: true,
+      delegate: PicoSearchDelegate(_viewModel.pico, _viewModel.cragId),
+    );
+
+    if (!mounted) return;
+    final destino = _viewModel.resolverResultadoBuscaInterna(result);
+    if (destino is ResultadoBuscaEscaladaPico) {
+      if (destino.setor != null) {
+        AppNav.toSetor(
+          context,
+          setor: destino.setor!,
+          scrollToEscalada: destino.escalada,
+          cragId: _viewModel.cragId,
+        );
+      }
+      AppNav.toVia(
+        context,
+        escalada: destino.escalada,
+        setor: destino.setor,
+        cragId: _viewModel.cragId,
+      );
+    } else if (destino is ResultadoBuscaSetorPico) {
+      AppNav.toSetor(
+        context,
+        setor: destino.setor,
+        cragId: _viewModel.cragId,
+      );
+    }
+  }
+
+  Future<void> _confirmarExclusaoPico() async {
+    _viewModel.registrarAcaoCroqui('excluir');
+    final confirm = await exibirDialogoConfirmarExclusaoGuia(
+      context,
+      nomePico: _viewModel.pico.nome,
+    );
+
+    if (confirm == true && mounted) {
+      final success = await _viewModel.excluirPico();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            success
+                ? tr(ChaveTexto.meusCroquisGuiaRemovidoToast)
+                : tr(ChaveTexto.meusCroquisErroExcluirToast),
+          ),
+          backgroundColor: success
+              ? context.colors.dryMoss
+              : Theme.of(context).colorScheme.error,
+        ),
+      );
+    }
+  }
+
+  void _abrirSecaoRegras() {
+    switch (_viewModel.resolverAberturaRegras()) {
+      case AbrirPaginaTextoDiretaPico(:final titulo, :final conteudo):
+        AppNav.toTextoModal(
+          context,
+          titulo: titulo,
+          conteudo: conteudo,
+          cragId: _viewModel.cragId,
+          icone: Icons.warning_amber_rounded,
+        );
+      case AbrirSubpaginaSecaoPico():
+        AppNav.toRegrasPico(context, cragId: _viewModel.cragId);
+    }
+  }
+
+  void _abrirSecaoComunidade() {
+    switch (_viewModel.resolverAberturaComunidade()) {
+      case AbrirPaginaTextoDiretaPico(:final titulo, :final conteudo):
+        AppNav.toTextoModal(
+          context,
+          titulo: titulo,
+          conteudo: conteudo,
+          cragId: _viewModel.cragId,
+          icone: Icons.people_outline,
+        );
+      case AbrirSubpaginaSecaoPico():
+        AppNav.toComunidadePico(context, cragId: _viewModel.cragId);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -245,507 +325,281 @@ class _PicoDetailsPageState extends State<PicoDetailsPage> {
         ControladorIdiomaApp.instancia.notificadorIdioma,
       ]),
       builder: (_, _) {
+        final topPadding = MediaQuery.of(context).padding.top;
+        final alturaExpandida = _calcularAlturaExpandida(context);
+        final cores = context.colors;
+
         return Scaffold(
-        backgroundColor: context.colors.deepBasalt,
-        body: Builder(
-          builder: (_) {
-            final topPadding = MediaQuery.of(context).padding.top;
-            final alturaExpandida = _calcularAlturaExpandida(context);
-
-            return CustomScrollView(
-              slivers: [
-                SliverAppBar(
-                  expandedHeight: alturaExpandida - topPadding,
-                  pinned: true,
-                  backgroundColor: context.colors.deepBasalt,
-                  iconTheme: IconThemeData(color: context.colors.chalkWhite),
-                  leading: Padding(
-                    padding: const EdgeInsets.all(8.0),
-                    child: Container(
-                      decoration: const BoxDecoration(
-                        color: Colors.black87,
-                        shape: BoxShape.circle,
-                      ),
-                      child: BotaoVoltarComRetornoInicio(
-                        corIcone: Colors.white,
-                        aoVoltar: () => AppNav.back(context),
+          backgroundColor: cores.deepBasalt,
+          body: CustomScrollView(
+            slivers: [
+              SliverAppBar(
+                expandedHeight: alturaExpandida - topPadding,
+                pinned: true,
+                backgroundColor: cores.deepBasalt,
+                iconTheme: IconThemeData(color: cores.chalkWhite),
+                leading: Padding(
+                  padding: const EdgeInsets.all(8.0),
+                  child: Container(
+                    decoration: const BoxDecoration(
+                      color: Colors.black87,
+                      shape: BoxShape.circle,
+                    ),
+                    child: BotaoVoltarComRetornoInicio(
+                      corIcone: Colors.white,
+                      aoVoltar: () => AppNav.back(context),
+                    ),
+                  ),
+                ),
+                actions: const [
+                  Padding(
+                    padding: EdgeInsets.only(right: 10.0),
+                    child: Center(
+                      child: BotaoBolhaIdioma(
+                        key: Key('bolha_idioma_pico'),
+                        sobreFundoFotografico: true,
                       ),
                     ),
                   ),
-                  actions: const [
-                    Padding(
-                      padding: EdgeInsets.only(right: 10.0),
-                      child: Center(
-                        child: BotaoBolhaIdioma(
-                          key: Key('bolha_idioma_pico'),
-                          sobreFundoFotografico: true,
-                        ),
-                      ),
-                    ),
-                  ],
-                  flexibleSpace: LayoutBuilder(
-                    builder: (BuildContext context, BoxConstraints constraints) {
-                      final top = constraints.biggest.height;
-                      final collapsedHeight = topPadding + kToolbarHeight;
-                      final range = alturaExpandida - collapsedHeight;
-                      double t = range > 0
-                          ? (top - collapsedHeight) / range
-                          : 0.0;
-                      t = t.clamp(0.0, 1.0);
-
-                      return Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          FlexibleSpaceBar(
-                            background: Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                buildCragBackground(
-                                  widget.croqui.caminhoThumbnail,
-                                  cragId: widget.cragId,
-                                  checksumSha256: _viewModel.datasetRepo
-                                      .obterSha256DaMidia(
-                                    widget.cragId,
-                                    widget.croqui.caminhoThumbnail,
-                                  ),
-                                  larguraAlvo: 1200,
-                                  aoResolverProporcao: (proporcao) {
-                                    if (_proporcaoCapa != proporcao && mounted) {
-                                      setState(() {
-                                        _proporcaoCapa = proporcao;
-                                      });
-                                    }
-                                  },
-                                ),
-                            DecoratedBox(
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [
-                                    Colors.black.withValues(alpha: 0.45),
-                                    Colors.transparent,
-                                    Colors.transparent,
-                                    context.colors.deepBasalt.withValues(
-                                      alpha: 0.8,
-                                    ),
-                                    context.colors.deepBasalt,
-                                  ],
-                                  stops: const [0.0, 0.22, 0.5, 0.8, 1.0],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Positioned(
-                        left: 20 + (52 * (1 - t)),
-                        right: 20 + (68 * (1 - t)),
-                        bottom: 20,
-                        child: Text(
-                          widget.pico.nome.toUpperCase(),
-                          style: TextStyle(
-                            color: context.colors.chalkWhite,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 18 + (6 * t),
-                          ),
-                          maxLines: t > 0.5 ? 2 : 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    LinhaCreditoAutor(creditos: widget.croqui.creditos),
-                    Text(
-                      _viewModel.subtitulo,
-                      style: TextStyle(
-                        color: context.colors.mossRock,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                      ),
-                    ),
-                    if (_viewModel.exibirStatusUmidade) ...[
-                      const SizedBox(height: 12),
-                      CartaoCondicaoHidricaPico(
-                        key: Key('tarja_umidade_pico_${widget.cragId}'),
-                        umidade: _viewModel.umidadePico,
-                      ),
-                    ],
-                    const SizedBox(height: 16),
-
-                    // Banner de Modo Online / Salvar Offline
-                    Builder(
-                      builder: (context) {
-                        final tree = TreeNavigationWrapper.maybeOf(context);
-                        final syncService = tree?.syncService;
-                        final downloadingMapNotifier = syncService?.downloadingCrags ??
-                            ValueNotifier<Map<String, double>>({});
-
-                        return ValueListenableBuilder<Map<String, double>>(
-                          valueListenable: downloadingMapNotifier,
-                          builder: (context, downloadingMap, _) {
-                            final progresso = downloadingMap[widget.cragId];
-
-                            return BannerModoOnline(
-                              cragId: widget.cragId,
-                              tamanhoFormatado: _viewModel.tamanhoFormatado,
-                              isDownloaded: _viewModel.isDownloaded,
-                              progressoDownload: progresso,
-                              onSalvarOffline: _iniciarDownload,
-                            );
-                          },
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Botões de Ação Auxiliares
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        buildFeedbackButton(
-                          context,
-                          color: context.colors.chalkWhite,
-                        ),
-                        if (widget.croqui.uid.isNotEmpty)
-                          IconButton(
-                            icon: Icon(
-                              Icons.share_outlined,
-                              color: context.colors.chalkWhite,
-                            ),
-                            tooltip: tr(ChaveTexto.picoCompartilharTooltip),
-                            onPressed: () {
-                              exibirModalCompartilhamentoEntidade(
-                                context,
-                                dados: DadosCartaoCompartilhamento.dePico(
-                                  idCroqui: widget.cragId,
-                                  croqui: widget.croqui,
-                                  pico: widget.pico,
-                                ),
-                              );
-                            },
-                          ),
-                        IconButton(
-                          icon: Icon(
-                            Icons.search,
-                            color: context.colors.chalkWhite,
-                          ),
-                          tooltip: _viewModel.tooltipBusca,
-                          onPressed: () async {
-                            TelemetryService.instance.logAcaoCroqui(
-                              widget.cragId,
-                              'buscar',
-                            );
-                          final tree = TreeNavigationWrapper.currentTreeController;
-                          tree?.onBackInterceptor = () {
-                            // Tenta fechar o search
-                            Navigator.of(context).maybePop();
-                            return true;
-                          };
-
-                          final result = await showSearch<Object?>(
-                            context: context,
-                            delegate: PicoSearchDelegate(widget.pico, widget.cragId),
-                          );
-
-                          _setupBackInterceptor();
-
-                          if (result != null && context.mounted) {
-                            if (result is Escalada) {
-                              final setor = findSetorForEscalada(widget.pico, result);
-                              if (setor != null) {
-                                AppNav.toSetor(
-                                  context,
-                                  setor: setor,
-                                  scrollToEscalada: result,
-                                  cragId: widget.cragId,
-                                );
-                              }
-                              TelemetryService.instance.logAcaoEscalada(
-                                widget.cragId,
-                                setor?.nome ?? 'Geral',
-                                getEscaladaNome(result),
-                                'abrir_detalhes',
-                                'busca',
-                              );
-                              AppNav.toVia(
-                                context,
-                                escalada: result,
-                                setor: setor,
-                                cragId: widget.cragId,
-                              );
-                            } else if (result is Setor) {
-                              TelemetryService.instance.logAbrirSetor(
-                                widget.cragId,
-                                result.nome,
-                              );
-                              AppNav.toSetor(
-                                context,
-                                setor: result,
-                                cragId: widget.cragId,
-                              );
-                            }
-                          }
-                        },
-                      ),
-                      IconButton(
-                        icon: Icon(
-                          Icons.delete_outline,
-                          color: context.colors.chalkWhite,
-                        ),
-                        tooltip: tr(ChaveTexto.picoExcluirGuiaTooltip),
-                        onPressed: () async {
-                          TelemetryService.instance.logAcaoCroqui(
-                            widget.cragId,
-                            'excluir',
-                          );
-                          final confirm = await showDialog<bool>(
-                            context: context,
-                            builder: (ctx) => AlertDialog(
-                              backgroundColor: context.colors.caveShadow,
-                              title: Text(
-                                tr(ChaveTexto.meusCroquisExcluirTitulo),
-                                style: const TextStyle(color: Colors.white),
-                              ),
-                              content: Text(
-                                tr(
-                                  ChaveTexto.meusCroquisExcluirPergunta,
-                                  {'nome': widget.pico.nome},
-                                ),
-                                style: TextStyle(color: context.colors.ashGrey),
-                              ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () => Navigator.pop(ctx, false),
-                                  child: Text(
-                                    tr(ChaveTexto.comumCancelarCaixaAlta),
-                                    style: TextStyle(color: context.colors.ashGrey),
-                                  ),
-                                ),
-                                TextButton(
-                                  onPressed: () => Navigator.pop(ctx, true),
-                                  child: Text(
-                                    tr(ChaveTexto.comumExcluirCaixaAlta),
-                                    style: const TextStyle(color: Colors.red),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-
-                          if (confirm == true && context.mounted) {
-                            final success = await _viewModel.excluirPico();
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    success
-                                        ? tr(ChaveTexto.meusCroquisGuiaRemovidoToast)
-                                        : tr(ChaveTexto.meusCroquisErroExcluirToast),
-                                  ),
-                                  backgroundColor: success
-                                      ? context.colors.dryMoss
-                                      : Theme.of(context).colorScheme.error,
-                                ),
-                              );
-                            }
-                          }
-                        },
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 32),
-
-                  // 1. Regras e recomendações (antes da navegação do pico; oculto se vazio)
-                  if (_viewModel.temRegras)
-                    PicoMenuCard(
-                      title: tr(ChaveTexto.picoCardRegrasTitulo),
-                      subtitle: tr(ChaveTexto.picoCardRegrasSubtitulo),
-                      icon: Icons.warning_amber_rounded,
-                      iconColor: context.colors.dryMoss,
-                      backgroundColor: context.colors.caveShadow,
-                      titleColor: context.colors.chalkWhite,
-                      subtitleColor: context.colors.fishBone,
-                      onTap: () {
-                        TelemetryService.instance.logNavegacaoPicoHub(
-                          widget.cragId,
-                          'abrir_regras',
-                        );
-                        final tree = TreeNavigationWrapper.of(
-                          context,
-                        ).treeController;
-                        final paginasRegras = _viewModel.regras;
-                        if (paginasRegras.length == 1) {
-                          final unica = paginasRegras.first;
-                          tree.navigateTo(
-                            TextNode(
-                              title: unica.titulo,
-                              content: unica.conteudo.conteudo,
-                              cragId: widget.cragId,
-                              icon: Icons.warning_amber_rounded,
-                              parent: tree.currentNode,
-                            ),
-                          );
-                        } else {
-                          tree.navigateTo(
-                            RegrasPicoNode(
-                              cragId: widget.cragId,
-                              parent: tree.currentNode,
-                            ),
-                          );
-                        }
-                      },
-                    ),
-
-                  // 2. Card Hero Unificado: Setores & Escaladas
-                  PicoMenuCard(
-                    title: tr(ChaveTexto.picoCardSetoresTitulo),
-                    subtitle: tr(ChaveTexto.picoCardSetoresSubtitulo),
-                    icon: Icons.landscape,
-                    iconColor: context.colors.rustIron,
-                    backgroundColor: context.colors.caveShadow,
-                    titleColor: context.colors.chalkWhite,
-                    subtitleColor: context.colors.fishBone,
-                    onTap: () {
-                      TelemetryService.instance.logNavegacaoPicoHub(
-                        widget.cragId,
-                        'abrir_setores_e_escaladas',
-                      );
-                      TreeNavigationWrapper.of(
-                        context,
-                      ).treeController.navigateTo(
-                        SetoresNode(
-                          cragId: widget.cragId,
-                          parent: TreeNavigationWrapper.of(
-                            context,
-                          ).treeController.currentNode,
-                        ),
-                      );
-                    },
-                  ),
-
-                  // 3. Explorar Local (sempre abre submenu quando possui conteúdo)
-                  if (_viewModel.temExplorarLocal)
-                    PicoMenuCard(
-                      title: tr(ChaveTexto.picoCardExplorarTitulo),
-                      subtitle: tr(ChaveTexto.picoCardExplorarSubtitulo),
-                      icon: Icons.explore,
-                      iconColor: context.colors.beastHide,
-                      backgroundColor: context.colors.caveShadow,
-                      titleColor: context.colors.chalkWhite,
-                      subtitleColor: context.colors.fishBone,
-                      onTap: () {
-                        TelemetryService.instance.logNavegacaoPicoHub(
-                          widget.cragId,
-                          'abrir_explorar_local',
-                        );
-                        TreeNavigationWrapper.of(
-                          context,
-                        ).treeController.navigateTo(
-                          ExplorarLocalNode(
-                            cragId: widget.cragId,
-                            parent: TreeNavigationWrapper.of(
-                              context,
-                            ).treeController.currentNode,
-                          ),
-                        );
-                      },
-                    ),
-
-                  // 4. Comunidade (abre direto se 1 página única sem associação local; oculto se vazio)
-                  if (_viewModel.temComunidade)
-                    PicoMenuCard(
-                      title: tr(ChaveTexto.picoCardComunidadeTitulo),
-                      subtitle: tr(ChaveTexto.picoCardComunidadeSubtitulo),
-                      icon: Icons.people_outline,
-                      iconColor: context.colors.rustIron,
-                      backgroundColor: context.colors.caveShadow,
-                      titleColor: context.colors.chalkWhite,
-                      subtitleColor: context.colors.fishBone,
-                      onTap: () {
-                        TelemetryService.instance.logNavegacaoPicoHub(
-                          widget.cragId,
-                          'abrir_comunidade',
-                        );
-                        final tree = TreeNavigationWrapper.of(
-                          context,
-                        ).treeController;
-                        final paginasComunidade = _viewModel.comunidade;
-                        if (paginasComunidade.length == 1 &&
-                            !_viewModel.temAssociacaoLocal) {
-                          final unica = paginasComunidade.first;
-                          tree.navigateTo(
-                            TextNode(
-                              title: unica.titulo,
-                              content: unica.conteudo.conteudo,
-                              cragId: widget.cragId,
-                              icon: Icons.people_outline,
-                              parent: tree.currentNode,
-                            ),
-                          );
-                        } else {
-                          tree.navigateTo(
-                            ComunidadePicoNode(
-                              cragId: widget.cragId,
-                              parent: tree.currentNode,
-                            ),
-                          );
-                        }
-                      },
-                    ),
-
-                  const SizedBox(height: 24),
-                  Center(
-                    child: Text(
-                      _viewModel.textoUltimaAtualizacao,
-                      style: TextStyle(
-                        color: context.colors.ashGrey,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 100), // spacing for FAB
                 ],
-              ),
-            ),
-          ),
-        ],
-      );
-    },
-  ),
-  floatingActionButton: widget.returnToSetor != null
-          ? FloatingActionButton.extended(
-              onPressed: () {
-                TelemetryService.instance.logAcaoCroqui(
-                  widget.cragId,
-                  'voltar_mapa_setor',
-                );
-                AppNav.toSetor(context, setor: widget.returnToSetor!);
-                Future.delayed(const Duration(milliseconds: 300), () {
-                  if (context.mounted) {
-                    AppNav.toMapas(
-                      context,
-                      cragId: widget.cragId,
-                      mapas: [
-                        CarrosselItemData(
-                          mapaCaminhoImagem: widget
-                              .returnToSetor!
-                              .mapas
-                              .first
-                              .caminhoImagemMapa,
-                          setorContextNome: widget.returnToSetor!.nome,
+                flexibleSpace: LayoutBuilder(
+                  builder: (BuildContext context, BoxConstraints constraints) {
+                    final top = constraints.biggest.height;
+                    final collapsedHeight = topPadding + kToolbarHeight;
+                    final range = alturaExpandida - collapsedHeight;
+                    final t =
+                        (range > 0 ? (top - collapsedHeight) / range : 0.0)
+                            .clamp(0.0, 1.0);
+
+                    return Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        FlexibleSpaceBar(
+                          background: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              buildCragBackground(
+                                _viewModel.croqui.caminhoThumbnail,
+                                cragId: _viewModel.cragId,
+                                checksumSha256: _viewModel.datasetRepo
+                                    .obterSha256DaMidia(
+                                  _viewModel.cragId,
+                                  _viewModel.croqui.caminhoThumbnail,
+                                ),
+                                larguraAlvo: 1200,
+                                aoResolverProporcao: (proporcao) {
+                                  if (_proporcaoCapa != proporcao && mounted) {
+                                    setState(() {
+                                      _proporcaoCapa = proporcao;
+                                    });
+                                  }
+                                },
+                              ),
+                              DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      Colors.black.withValues(alpha: 0.45),
+                                      Colors.transparent,
+                                      Colors.transparent,
+                                      cores.deepBasalt.withValues(alpha: 0.8),
+                                      cores.deepBasalt,
+                                    ],
+                                    stops: const [0.0, 0.22, 0.5, 0.8, 1.0],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Positioned(
+                          left: 20 + (52 * (1 - t)),
+                          right: 20 + (68 * (1 - t)),
+                          bottom: 20,
+                          child: Text(
+                            _viewModel.pico.nome.toUpperCase(),
+                            style: TextStyle(
+                              color: cores.chalkWhite,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 18 + (6 * t),
+                            ),
+                            maxLines: t > 0.5 ? 2 : 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ],
+                    );
+                  },
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      LinhaCreditoAutor(creditos: _viewModel.croqui.creditos),
+                      Text(
+                        _viewModel.subtitulo,
+                        style: TextStyle(
+                          color: cores.mossRock,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                        ),
+                      ),
+                      if (_viewModel.exibirStatusUmidade) ...[
+                        const SizedBox(height: 12),
+                        CartaoCondicaoHidricaPico(
+                          key: Key('tarja_umidade_pico_${_viewModel.cragId}'),
+                          umidade: _viewModel.umidadePico,
+                        ),
+                      ],
+                      const SizedBox(height: 16),
+                      Builder(
+                        builder: (context) {
+                          final syncService =
+                              TreeNavigationWrapper.maybeOf(context)?.syncService;
+                          final downloadingMapNotifier =
+                              syncService?.downloadingCrags ??
+                              ValueNotifier<Map<String, double>>({});
+
+                          return ValueListenableBuilder<Map<String, double>>(
+                            valueListenable: downloadingMapNotifier,
+                            builder: (context, downloadingMap, _) {
+                              return BannerModoOnline(
+                                cragId: _viewModel.cragId,
+                                tamanhoFormatado: _viewModel.tamanhoFormatado,
+                                isDownloaded: _viewModel.isDownloaded,
+                                progressoDownload:
+                                    downloadingMap[_viewModel.cragId],
+                                onSalvarOffline: _iniciarDownload,
+                              );
+                            },
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          buildFeedbackButton(
+                            context,
+                            color: cores.chalkWhite,
+                          ),
+                          if (_viewModel.croqui.uid.isNotEmpty)
+                            IconButton(
+                              icon: Icon(
+                                Icons.share_outlined,
+                                color: cores.chalkWhite,
+                              ),
+                              tooltip: tr(ChaveTexto.picoCompartilharTooltip),
+                              onPressed: () {
+                                exibirModalCompartilhamentoEntidade(
+                                  context,
+                                  dados: DadosCartaoCompartilhamento.dePico(
+                                    idCroqui: _viewModel.cragId,
+                                    croqui: _viewModel.croqui,
+                                    pico: _viewModel.pico,
+                                  ),
+                                );
+                              },
+                            ),
+                          IconButton(
+                            icon: Icon(Icons.search, color: cores.chalkWhite),
+                            tooltip: _viewModel.tooltipBusca,
+                            onPressed: _executarBuscaInterna,
+                          ),
+                          IconButton(
+                            icon: Icon(
+                              Icons.delete_outline,
+                              color: cores.chalkWhite,
+                            ),
+                            tooltip: tr(ChaveTexto.picoExcluirGuiaTooltip),
+                            onPressed: _confirmarExclusaoPico,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 32),
+                      if (_viewModel.temRegras)
+                        PicoMenuCard(
+                          title: tr(ChaveTexto.picoCardRegrasTitulo),
+                          subtitle: tr(ChaveTexto.picoCardRegrasSubtitulo),
+                          icon: Icons.warning_amber_rounded,
+                          iconColor: cores.dryMoss,
+                          backgroundColor: cores.caveShadow,
+                          titleColor: cores.chalkWhite,
+                          subtitleColor: cores.fishBone,
+                          onTap: _abrirSecaoRegras,
+                        ),
+                      PicoMenuCard(
+                        title: tr(ChaveTexto.picoCardSetoresTitulo),
+                        subtitle: tr(ChaveTexto.picoCardSetoresSubtitulo),
+                        icon: Icons.landscape,
+                        iconColor: cores.rustIron,
+                        backgroundColor: cores.caveShadow,
+                        titleColor: cores.chalkWhite,
+                        subtitleColor: cores.fishBone,
+                        onTap: () {
+                          _viewModel.registrarAberturaSetores();
+                          AppNav.toSetores(context, cragId: _viewModel.cragId);
+                        },
+                      ),
+                      if (_viewModel.temExplorarLocal)
+                        PicoMenuCard(
+                          title: tr(ChaveTexto.picoCardExplorarTitulo),
+                          subtitle: tr(ChaveTexto.picoCardExplorarSubtitulo),
+                          icon: Icons.explore,
+                          iconColor: cores.beastHide,
+                          backgroundColor: cores.caveShadow,
+                          titleColor: cores.chalkWhite,
+                          subtitleColor: cores.fishBone,
+                          onTap: () {
+                            _viewModel.registrarAberturaExplorarLocal();
+                            AppNav.toExplorarLocal(
+                              context,
+                              cragId: _viewModel.cragId,
+                            );
+                          },
+                        ),
+                      if (_viewModel.temComunidade)
+                        PicoMenuCard(
+                          title: tr(ChaveTexto.picoCardComunidadeTitulo),
+                          subtitle: tr(ChaveTexto.picoCardComunidadeSubtitulo),
+                          icon: Icons.people_outline,
+                          iconColor: cores.rustIron,
+                          backgroundColor: cores.caveShadow,
+                          titleColor: cores.chalkWhite,
+                          subtitleColor: cores.fishBone,
+                          onTap: _abrirSecaoComunidade,
+                        ),
+                      const SizedBox(height: 24),
+                      Center(
+                        child: Text(
+                          _viewModel.textoUltimaAtualizacao,
+                          style: TextStyle(
+                            color: cores.ashGrey,
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 100),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          floatingActionButton: widget.returnToSetor != null
+              ? FloatingActionButton.extended(
+                  onPressed: () {
+                    _viewModel.registrarAcaoCroqui('voltar_mapa_setor');
+                    AppNav.voltarParaMapaSetor(
+                      context,
+                      setor: widget.returnToSetor!,
+                      cragId: _viewModel.cragId,
                     );
                   }
                 });
