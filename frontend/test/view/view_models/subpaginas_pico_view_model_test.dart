@@ -101,5 +101,59 @@ void main() {
       );
     });
 
+    test('ignora abertura quando Google Maps ou associação local não estão disponíveis', () async {
+      final linksAbertos = <String>[];
+      final vm = SubpaginasPicoViewModel(
+        pico: Pico()..nome = 'Sem Links',
+        cragId: 'sem_links',
+        croqui: Croqui(),
+        aoAbrirLinkExterno: (url, servico) async {
+          linksAbertos.add('$servico|$url');
+        },
+      );
+
+      expect(vm.exibirCapa, isFalse);
+      expect(vm.conteudoCapa, isEmpty);
+      expect(vm.urlGoogleMaps, isNull);
+      expect(vm.temDescricaoLocal, isFalse);
+      expect(vm.exibirAssociacaoLocal, isFalse);
+
+      await vm.abrirGoogleMaps();
+      await vm.abrirAssociacaoLocal();
+      expect(linksAbertos, isEmpty);
+    });
+
+    test('executa comandos de Apoie o Pico (copiar PIX com telemetria, patrocínio e sugestão por e-mail)', () async {
+      final urisAbertas = <Uri>[];
+      final pico = Pico()
+        ..nome = 'Falésia dos Olhos'
+        ..chavePixManutencao = 'pix@falesia.org'
+        ..patrocinadores.add(Patrocinador()..nome = 'Loja Local');
+
+      final vm = SubpaginasPicoViewModel(
+        pico: pico,
+        cragId: 'falesia_olhos',
+        aoAbrirUri: (uri) async {
+          urisAbertas.add(uri);
+          return true;
+        },
+      );
+
+      expect(vm.temChavePix, isTrue);
+      expect(vm.temPatrocinadores, isTrue);
+
+      vm.copiarChavePix();
+      await Future<void>.delayed(Duration.zero);
+      expect(textoCopiado, equals('pix@falesia.org'));
+      expect(mockTelemetria.recordedEvents, contains('apoio_pico'));
+
+      await vm.abrirContatoPatrocinio();
+      await vm.abrirEnvioSugestao();
+
+      expect(urisAbertas.length, equals(2));
+      expect(urisAbertas[0].scheme, equals('mailto'));
+      expect(urisAbertas[0].path, equals('contato@aresta.app'));
+      expect(urisAbertas[1].scheme, equals('mailto'));
+    });
   });
 }
