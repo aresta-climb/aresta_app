@@ -4,17 +4,15 @@
 import 'package:flutter/material.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../idioma/tradutor_app.dart';
-import '../../main.dart';
-import '../../navigation/arvore_navegacao.dart';
+import '../../navigation/funcoes_navegacao.dart';
 import '../../theme/cores_app.dart';
-import '../../utils/paginas_croqui.dart';
 import '../../view/function_library/biblioteca_funcoes_comuns.dart';
-import '../../view/function_library/comunidade_functions.dart';
 import '../../view/function_library/markdown_offline.dart';
+import '../../view/view_models/subpaginas_pico_view_model.dart';
 import '../../widgets/pico_menu_card.dart';
 
-/// Subpágina dedicada a apresentar a capa opcional, atalho para o Google Maps
-/// e as páginas informativas de `Croqui.paginas.explorar` na ordem declarada no Protobuf.
+/// Subpágina declarativa (Dumb UI) que apresenta a capa opcional, atalho para o Google Maps
+/// e as páginas informativas de `Croqui.paginas.explorar` delegando projeções ao [SubpaginasPicoViewModel].
 class ExplorarLocalPage extends StatelessWidget {
   /// Dados gerais do pico.
   final Pico pico;
@@ -25,8 +23,11 @@ class ExplorarLocalPage extends StatelessWidget {
   /// Objeto completo do croqui com `Croqui.paginas`.
   final Croqui croqui;
 
-  /// Callback opcional para abertura de link externo, facilitando testes e injeção de dependência.
-  final Future<void> Function(String url, String nomeServico)? aoAbrirLinkExterno;
+  /// Callback opcional para abertura de link externo em testes.
+  final AbridorLinkExternoSubpagina? aoAbrirLinkExterno;
+
+  /// ViewModel opcional injetado externamente.
+  final SubpaginasPicoViewModel? viewModel;
 
   const ExplorarLocalPage({
     super.key,
@@ -34,33 +35,18 @@ class ExplorarLocalPage extends StatelessWidget {
     required this.cragId,
     required this.croqui,
     this.aoAbrirLinkExterno,
+    this.viewModel,
   });
-
-  void _abrirTextoUnico(
-    BuildContext context,
-    String title,
-    String content, {
-    IconData? icon,
-  }) {
-    final treeNav = TreeNavigationWrapper.maybeOf(context)?.treeController;
-    if (treeNav != null) {
-      treeNav.navigateTo(
-        TextNode(
-          title: title,
-          content: content,
-          cragId: cragId,
-          icon: icon,
-          parent: treeNav.currentNode,
-        ),
-      );
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
-    final urlMaps = resolverUrlGoogleMapsPico(pico);
-    final paginasExplorar = obterPaginasExplorar(croqui);
-    final exibirCapa = temCapaCroqui(croqui);
+    final vm = viewModel ??
+        SubpaginasPicoViewModel(
+          pico: pico,
+          cragId: cragId,
+          croqui: croqui,
+          aoAbrirLinkExterno: aoAbrirLinkExterno,
+        );
 
     return ValueListenableBuilder<IdiomaApp>(
       valueListenable: ControladorIdiomaApp.instancia.notificadorIdioma,
@@ -86,14 +72,14 @@ class ExplorarLocalPage extends StatelessWidget {
             ),
             child: Column(
               children: [
-                if (exibirCapa) ...[
+                if (vm.exibirCapa) ...[
                   OfflineMarkdown(
-                    data: croqui.paginas.capa.conteudo,
+                    data: vm.conteudoCapa,
                     cragId: cragId,
                   ),
                   const SizedBox(height: 24),
                 ],
-                if (urlMaps != null)
+                if (vm.urlGoogleMaps != null)
                   PicoMenuCard(
                     title: context.tr(ChaveTexto.picoSubAbrirMaps),
                     subtitle: context.tr(ChaveTexto.picoSubAbrirMapsSubtitulo),
@@ -102,15 +88,9 @@ class ExplorarLocalPage extends StatelessWidget {
                     backgroundColor: context.colors.caveShadow,
                     titleColor: context.colors.chalkWhite,
                     subtitleColor: context.colors.fishBone,
-                    onTap: () async {
-                      if (aoAbrirLinkExterno != null) {
-                        await aoAbrirLinkExterno!(urlMaps, 'Google Maps');
-                      } else {
-                        await abrirLinkExterno(urlMaps, 'Google Maps');
-                      }
-                    },
+                    onTap: vm.abrirGoogleMaps,
                   ),
-                for (final pagina in paginasExplorar)
+                for (final pagina in vm.paginasExplorar)
                   PicoMenuCard(
                     title: pagina.titulo,
                     subtitle: pagina.subtitulo,
@@ -119,14 +99,15 @@ class ExplorarLocalPage extends StatelessWidget {
                     backgroundColor: context.colors.caveShadow,
                     titleColor: context.colors.chalkWhite,
                     subtitleColor: context.colors.fishBone,
-                    onTap: () => _abrirTextoUnico(
+                    onTap: () => AppNav.toTextoModal(
                       context,
-                      pagina.titulo,
-                      pagina.conteudo.conteudo,
-                      icon: Icons.explore_outlined,
+                      titulo: pagina.titulo,
+                      conteudo: pagina.conteudo.conteudo,
+                      cragId: cragId,
+                      icone: Icons.explore_outlined,
                     ),
                   ),
-                if (pico.descricao.trim().isNotEmpty)
+                if (vm.temDescricaoLocal)
                   PicoMenuCard(
                     title: tituloSobre,
                     subtitle: subSobre,
@@ -135,11 +116,12 @@ class ExplorarLocalPage extends StatelessWidget {
                     backgroundColor: context.colors.caveShadow,
                     titleColor: context.colors.chalkWhite,
                     subtitleColor: context.colors.fishBone,
-                    onTap: () => _abrirTextoUnico(
+                    onTap: () => AppNav.toTextoModal(
                       context,
-                      tituloSobre,
-                      pico.descricao,
-                      icon: Icons.menu_book,
+                      titulo: tituloSobre,
+                      conteudo: pico.descricao,
+                      cragId: cragId,
+                      icone: Icons.menu_book,
                     ),
                   ),
               ],
