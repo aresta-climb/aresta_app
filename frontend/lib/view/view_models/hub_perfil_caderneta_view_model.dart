@@ -51,6 +51,9 @@ class HubPerfilCadernetaViewModel extends ChangeNotifier {
   /// Catálogo de vias instanciado e gerenciado internamente quando criado via [comCatalogo].
   final CatalogoViasCaderneta? _catalogoViasProprio;
 
+  /// Repositório opcional de dataset para apuração reativa da quantidade de croquis salvos offline.
+  final DatasetRepository? _datasetRepo;
+
   String? _mensagemErroExclusao;
 
   /// Mensagem descritiva amigável caso a última tentativa de [excluirConta] tenha falhado.
@@ -66,6 +69,7 @@ class HubPerfilCadernetaViewModel extends ChangeNotifier {
     int Function()? obterTotalVias,
     Listenable? escutaMetadados,
     CatalogoViasCaderneta? catalogoViasProprio,
+    DatasetRepository? datasetRepo,
   }) : _servicoAutenticacao =
            servicoAutenticacao ??
            ServicoAutenticacaoLocal(repositorio: repositorio),
@@ -75,10 +79,12 @@ class HubPerfilCadernetaViewModel extends ChangeNotifier {
        _obterTotalPicos = obterTotalPicos,
        _obterTotalVias = obterTotalVias,
        _escutaMetadados = escutaMetadados,
-       _catalogoViasProprio = catalogoViasProprio {
+       _catalogoViasProprio = catalogoViasProprio,
+       _datasetRepo = datasetRepo {
     repositorio.cadenasNotifier.addListener(_notificarMudanca);
     repositorio.perfilNotifier.addListener(_notificarMudanca);
     _escutaMetadados?.addListener(_notificarMudanca);
+    _datasetRepo?.activeDataset.addListener(_notificarMudanca);
     ControladorIdiomaApp.instancia.notificadorIdioma.addListener(
       _notificarMudanca,
     );
@@ -94,9 +100,10 @@ class HubPerfilCadernetaViewModel extends ChangeNotifier {
     String? funcaoAtleta,
   }) {
     final repo = repositorio ?? RepositorioCadernetaLocal.instancia;
+    final repoDataset = datasetRepo ?? DatasetRepository.instance;
     final catalogoVias = CatalogoViasCaderneta(
       repositorioCaderneta: repo,
-      datasetRepo: datasetRepo ?? DatasetRepository.instance,
+      datasetRepo: repoDataset,
     );
     return HubPerfilCadernetaViewModel(
       repositorio: repo,
@@ -108,6 +115,7 @@ class HubPerfilCadernetaViewModel extends ChangeNotifier {
       obterTotalPicos: catalogoVias.obterTotalPicosDistintos,
       escutaMetadados: catalogoVias,
       catalogoViasProprio: catalogoVias,
+      datasetRepo: repoDataset,
     );
   }
 
@@ -120,6 +128,7 @@ class HubPerfilCadernetaViewModel extends ChangeNotifier {
     repositorio.cadenasNotifier.removeListener(_notificarMudanca);
     repositorio.perfilNotifier.removeListener(_notificarMudanca);
     _escutaMetadados?.removeListener(_notificarMudanca);
+    _datasetRepo?.activeDataset.removeListener(_notificarMudanca);
     ControladorIdiomaApp.instancia.notificadorIdioma.removeListener(
       _notificarMudanca,
     );
@@ -171,6 +180,15 @@ class HubPerfilCadernetaViewModel extends ChangeNotifier {
       return _obterTotalVias();
     }
     return cadenas.map((c) => c.escaladaUid).toSet().length;
+  }
+
+  /// Quantidade atual de croquis salvos localmente para uso offline.
+  int get totalCroquisSalvos {
+    final dataset = _datasetRepo?.activeDataset.value;
+    if (dataset == null) return 0;
+    final porCroquis = dataset.croquisBaixados.length;
+    final porPicos = dataset.picosBaixados.length;
+    return porCroquis >= porPicos ? porCroquis : porPicos;
   }
 
   /// Persiste atomicamente nome, foto (`512x512` WebP no R2 ou retorno ao avatar padrão) e clube/associação.

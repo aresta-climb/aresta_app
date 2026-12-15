@@ -154,6 +154,7 @@ void main() {
 
     testWidgets('buildMenuOpcoesHub renderiza itens e aciona callbacks de navegação', (tester) async {
       var abriuCaderneta = false;
+      var abriuCroquis = false;
       var abriuConfiguracoes = false;
       var abriuDados = false;
       var confirmouSaida = false;
@@ -165,6 +166,8 @@ void main() {
           buildMenuOpcoesHub(
             onEntrarNaConta: () => abriuEntrarConta = true,
             onAbrirCaderneta: () => abriuCaderneta = true,
+            onAbrirCroquisOffline: () => abriuCroquis = true,
+            totalCroquisSalvos: 3,
             onAbrirConfiguracoes: () => abriuConfiguracoes = true,
             onAbrirDadosPrivacidade: () => abriuDados = true,
             onConfirmarSaida: () => confirmouSaida = true,
@@ -175,6 +178,7 @@ void main() {
 
       expect(find.text('Entrar na conta'), findsOneWidget);
       expect(find.text('Minha caderneta'), findsOneWidget);
+      expect(find.text('Meus croquis offline (3)'), findsOneWidget);
       expect(find.text('Configurações'), findsOneWidget);
       expect(find.text('Dados e privacidade'), findsOneWidget);
       expect(find.text('Sair'), findsOneWidget);
@@ -187,6 +191,10 @@ void main() {
       await tester.tap(find.byKey(const Key('item_menu_minha_caderneta')));
       await tester.pump();
       expect(abriuCaderneta, isTrue);
+
+      await tester.tap(find.byKey(const Key('item_menu_meus_croquis_offline')));
+      await tester.pump();
+      expect(abriuCroquis, isTrue);
 
       await tester.tap(find.byKey(const Key('item_menu_configuracoes')));
       await tester.pump();

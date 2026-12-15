@@ -340,6 +340,12 @@ void main() {
 
         expect(vm.totalPicos, equals(1));
         expect(vm.totalCadenas, equals(1));
+        expect(vm.totalCroquisSalvos, equals(1));
+
+        datasetRepo.activeDataset.value = ConjuntoDadosCroqui(
+          croquisBaixados: const [],
+        );
+        expect(vm.totalCroquisSalvos, equals(0));
 
         vm.dispose();
       },

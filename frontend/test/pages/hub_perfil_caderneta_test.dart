@@ -138,6 +138,14 @@ void main() {
       expect(treeController.currentNode, isA<CadernetaNode>());
       expect(find.byType(CadernetaPage), findsOneWidget);
       expect(find.text('MINHA CADERNETA'), findsOneWidget);
+
+      treeController.navigateTo(const PerfilNode(HomeNode()));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('item_menu_meus_croquis_offline')));
+      await tester.pumpAndSettle();
+      expect(treeController.currentNode, isA<MeusCroquisNode>());
+      expect(find.text('MEUS CROQUIS'), findsOneWidget);
     });
 
     testWidgets('ao tocar em Editar perfil, abre diálogo e permite alterar o nome e a foto de perfil', (tester) async {

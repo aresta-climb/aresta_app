@@ -206,6 +206,8 @@ class _HubPerfilCadernetaPageState extends State<HubPerfilCadernetaPage> {
                         ? null
                         : () => AppNav.toLogin(context),
                     onAbrirCaderneta: () => AppNav.toCaderneta(context),
+                    onAbrirCroquisOffline: () => AppNav.toMeusCroquis(context),
+                    totalCroquisSalvos: _viewModel.totalCroquisSalvos,
                     onAbrirConfiguracoes: () => AppNav.toSettings(context),
                     onAbrirDadosPrivacidade: () =>
                         _abrirDadosPrivacidade(context),
