@@ -38,6 +38,9 @@ class LoginViewModel extends ChangeNotifier {
   /// Callback opcional invocado quando o escalador abre as configurações do aplicativo sem conta.
   final VoidCallback? aoAbrirConfiguracoes;
 
+  /// Callback opcional invocado quando o escalador abre os croquis salvos offline sem conta.
+  final VoidCallback? aoAbrirCroquisOffline;
+
   final DateTime Function() _obterAgora;
   final List<DateTime> _historicoEnviosOtp = <DateTime>[];
   DateTime? _cooldownMinimoAte;
@@ -58,6 +61,7 @@ class LoginViewModel extends ChangeNotifier {
     SeletorFotoPerfil? seletorFotoPerfil,
     this.aoAutenticarComSucesso,
     this.aoAbrirConfiguracoes,
+    this.aoAbrirCroquisOffline,
     DateTime Function()? obterAgora,
   }) : servicoAutenticacao =
            servicoAutenticacao ?? ServicoAutenticacaoLocal.instancia,
@@ -381,6 +385,12 @@ class LoginViewModel extends ChangeNotifier {
   void abrirConfiguracoes() {
     _mensagemErro = null;
     aoAbrirConfiguracoes?.call();
+  }
+
+  /// Limpa alertas transitórios e aciona o atalho para abrir diretamente os croquis salvos offline.
+  void abrirCroquisOffline() {
+    _mensagemErro = null;
+    aoAbrirCroquisOffline?.call();
   }
 
   @override

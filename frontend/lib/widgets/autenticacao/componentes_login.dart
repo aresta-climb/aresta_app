@@ -503,6 +503,57 @@ class CartaoCodigoEmailLogin extends StatelessWidget {
   }
 }
 
+/// Botão declarativo da tela de login para abrir diretamente os croquis salvos offline sem conta.
+class BotaoAbrirCroquisOfflineLogin extends StatelessWidget {
+  /// Callback acionado ao escolher abrir os croquis salvos offline.
+  final VoidCallback aoPressionar;
+
+  /// Cria uma instância de [BotaoAbrirCroquisOfflineLogin].
+  const BotaoAbrirCroquisOfflineLogin({
+    super.key,
+    required this.aoPressionar,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cores = context.colors;
+    return TextButton(
+      key: const Key('btn_abrir_croquis_offline_login'),
+      onPressed: aoPressionar,
+      style: TextButton.styleFrom(
+        foregroundColor: cores.ashGrey,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: cores.graniteEdge.withValues(alpha: 0.7)),
+        ),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.bookmark_outline,
+            size: 18,
+            color: cores.dryMoss,
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              context.tr(ChaveTexto.authAbrirCroquisOffline),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: cores.chalkWhite.withValues(alpha: 0.9),
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Botão declarativo da tela de login para abrir diretamente as configurações do aplicativo sem conta.
 class BotaoAbrirConfiguracoesLogin extends StatelessWidget {
   /// Callback acionado ao escolher abrir as configurações do aplicativo.
