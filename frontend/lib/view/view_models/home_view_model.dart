@@ -4,6 +4,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../aresta_api/proto/generated/indice.pb.dart';
+import '../../idioma/tradutor_app.dart';
+import 'card_croqui_view_model.dart';
 import 'pico_proximo_view_model.dart';
 import '../../services/repositorio_dataset.dart';
 import '../../services/http/sync_service.dart';
@@ -43,6 +45,9 @@ class HomeViewModel extends ChangeNotifier {
     datasetRepo.activeDataset.addListener(_aoAtualizarDataset);
     datasetRepo.homeResetTrigger.addListener(_aoAtualizarDataset);
     datasetRepo.calculadoraDistanciaEstrada.addListener(_aoAtualizarDataset);
+    ControladorIdiomaApp.instancia.notificadorIdioma.addListener(
+      _aoAtualizarDataset,
+    );
   }
 
   void _aoAtualizarDataset() {
@@ -52,6 +57,9 @@ class HomeViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    ControladorIdiomaApp.instancia.notificadorIdioma.removeListener(
+      _aoAtualizarDataset,
+    );
     datasetRepo.activeDataset.removeListener(_aoAtualizarDataset);
     datasetRepo.homeResetTrigger.removeListener(_aoAtualizarDataset);
     datasetRepo.calculadoraDistanciaEstrada.removeListener(_aoAtualizarDataset);
@@ -92,6 +100,33 @@ class HomeViewModel extends ChangeNotifier {
     return dataset.croquisBaixados.any((c) => c.id == picoId) ||
         dataset.picosBaixados.any((p) => p.id == picoId);
   }
+
+  /// Retorna a lista de croquis salvos offline projetados em memória como [CardCroquiViewModel].
+  List<CardCroquiViewModel> get croquisSalvos {
+    final dataset = datasetRepo.activeDataset.value;
+    if (dataset == null) return const [];
+    if (dataset.croquisBaixados.isNotEmpty &&
+        dataset.croquisBaixados.length >= dataset.picosBaixados.length) {
+      return dataset.croquisBaixados.map(mapearCroquiParaCard).toList();
+    }
+    return dataset.picosBaixados.map((pico) {
+      final stats = pico.estatisticas;
+      final textoStats = stats != null
+          ? '${stats.totalSetores} ${tr(ChaveTexto.modSetoresMinusculo)} • ${stats.totalVias} ${tr(ChaveTexto.modEscaladasMinusculo)}'
+          : '';
+      return CardCroquiViewModel(
+        id: pico.id,
+        titulo: pico.nome,
+        localizacao: pico.local,
+        textoEstatisticas: textoStats,
+        caminhoMiniatura: pico.thumbnailUrl,
+        salvoOffline: true,
+      );
+    }).toList();
+  }
+
+  /// Indica se há ao menos um croqui salvo localmente para exibição rápida na Home.
+  bool get possuiCroquisSalvos => croquisSalvos.isNotEmpty;
 
   List<MetadadosIndice> get _picosDisponiveis {
     final dataset = datasetRepo.activeDataset.value;

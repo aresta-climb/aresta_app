@@ -9,8 +9,8 @@ Este diretório contém os construtores de interface (`function_library/`) e os 
 ```text
 lib/view/
 ├── function_library/                     - Funções e widgets declarativos por tela
-│   ├── biblioteca_funcoes_comuns.dart    - AppBar padrão (com BotaoVoltarComRetornoInicio), barra inferior, busca e feedback
-│   ├── funcoes_home.dart                 - Seções e abertura de croquis da Home
+│   ├── biblioteca_funcoes_comuns.dart    - AppBar padrão (com BotaoVoltarComRetornoInicio), barra inferior de 4 abas, busca e feedback
+│   ├── funcoes_home.dart                 - Seções (incluindo SecaoCroquisSalvosHome condicional) e abertura de croquis da Home
 │   ├── funcoes_explorar.dart             - Lista, ordenação e progresso de download do Explorar
 │   ├── pico_functions.dart               - Cabeçalhos, cartões e PicoSearchDelegate
 │   ├── grupo_functions.dart              - Listagem de subsetores de um grupo
@@ -30,8 +30,8 @@ lib/view/
 │       ├── mapa_global_functions.dart    - Marcadores, faixas de zoom e bottom sheet do Mapa Global
 │       └── mapa_marker.dart              - Desenho via Canvas dos marcadores de mapa
 └── view_models/                          - Gerenciamento de estado e comandos de tela
-    ├── login_view_model.dart             - Fluxo sem senha (OTP de 6 dígitos por e-mail, Google e Apple)
-    ├── hub_perfil_caderneta_view_model.dart - Estado do perfil, foto, métricas, saída e exclusão de conta
+    ├── login_view_model.dart             - Fluxo sem senha (OTP de 6 dígitos por e-mail, Google e Apple) e atalhos offline sem conta
+    ├── hub_perfil_caderneta_view_model.dart - Estado do perfil, foto, métricas, contagem de croquis salvos, saída e exclusão de conta
     ├── edicao_perfil_view_model.dart     - Estado do diálogo de edição de nome e foto
     ├── perfil_view_model.dart            - Estatísticas, histórico de cadenas e alertas do usuário na Caderneta
     ├── via_view_model.dart               - Estado da ViaPage, votação de grau, alertas com desfazer, Pix e compartilhamento
@@ -39,7 +39,7 @@ lib/view/
     ├── alertas_mapa_interativo_view_model.dart - Projeção e confirmação de bolhas de alerta sobre o croqui interativo
     ├── secao_caderneta_via_view_model.dart - Resumo pessoal de ascensões dentro da ViaPage
     ├── registro_cadena_view_model.dart   - Registro/edição de cadena, voto de grau e nota pública opcional
-    ├── home_view_model.dart              - Estado da Home e picos próximos
+    ├── home_view_model.dart              - Estado da Home, croquis salvos offline e picos próximos
     ├── explorar_view_model.dart          - Busca, ordenação, clima/incêndios e downloads da aba Explorar
     ├── cena_globo_explorar_view_model.dart - Estado interativo do Globo/Mapa (hidratação de assets, sincronização silenciosa de referências de relevo fora do build, memoização de curvas e rede viária Aresta, luz viária bidirecional, sonar e foco de câmera)
     ├── meus_croquis_view_model.dart      - Listagem e exclusão de croquis locais

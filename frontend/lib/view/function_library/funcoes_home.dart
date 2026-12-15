@@ -13,6 +13,7 @@ import '../../services/firebase/app_logger.dart';
 import '../../theme/cores_app.dart';
 import '../../idioma/tradutor_app.dart';
 import '../../widgets/idioma/botao_bolha_idioma.dart';
+import '../../widgets/home/secao_croquis_salvos_home.dart';
 import '../../widgets/home/secao_guia_rapido_home.dart';
 import '../../widgets/carrossel_picos_proximos.dart';
 import '../../widgets/busca_global.dart';
@@ -321,6 +322,16 @@ Widget buildHomeBody(
             children: [
               _buildHeroWelcome(context),
               _buildSearchBar(context, viewModel),
+              ListenableBuilder(
+                listenable: viewModel,
+                builder: (context, _) {
+                  return SecaoCroquisSalvosHome(
+                    croquisSalvos: viewModel.croquisSalvos,
+                    aoAbrirCroqui: (id) => viewModel.abrirPico(context, id),
+                    aoVerTodos: () => AppNav.toMeusCroquis(context),
+                  );
+                },
+              ),
               NearbyCragsCarousel(
                 viewModel: viewModel,
                 onVerMais: switchTabCallback != null
