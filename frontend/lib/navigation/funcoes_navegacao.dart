@@ -192,6 +192,98 @@ abstract final class AppNav {
     );
   }
 
+  /// Navega para a exploração integrada de setores e escaladas do pico ([SetoresNode]).
+  static void toSetores(
+    BuildContext context, {
+    String? cragId,
+    String? modalidadeInicial,
+  }) {
+    final ctrl = _ctrl(context);
+    if (ctrl == null) return;
+    final finalCragId = cragId ?? _picoCtx(ctrl.currentNode)?.cragId;
+    if (finalCragId == null) return;
+
+    ctrl.navigateTo(
+      SetoresNode(
+        cragId: finalCragId,
+        modalidadeInicial: modalidadeInicial,
+        parent: ctrl.currentNode,
+      ),
+    );
+  }
+
+  /// Navega para o submenu de regras e recomendações do pico ([RegrasPicoNode]).
+  static void toRegrasPico(
+    BuildContext context, {
+    String? cragId,
+  }) {
+    final ctrl = _ctrl(context);
+    if (ctrl == null) return;
+    final finalCragId = cragId ?? _picoCtx(ctrl.currentNode)?.cragId;
+    if (finalCragId == null) return;
+
+    ctrl.navigateTo(
+      RegrasPicoNode(
+        cragId: finalCragId,
+        parent: ctrl.currentNode,
+      ),
+    );
+  }
+
+  /// Navega para a subpágina Explorar Local do pico ([ExplorarLocalNode]).
+  static void toExplorarLocal(
+    BuildContext context, {
+    String? cragId,
+  }) {
+    final ctrl = _ctrl(context);
+    if (ctrl == null) return;
+    final finalCragId = cragId ?? _picoCtx(ctrl.currentNode)?.cragId;
+    if (finalCragId == null) return;
+
+    ctrl.navigateTo(
+      ExplorarLocalNode(
+        cragId: finalCragId,
+        parent: ctrl.currentNode,
+      ),
+    );
+  }
+
+  /// Navega para a subpágina de Comunidade do pico ([ComunidadePicoNode]).
+  static void toComunidadePico(
+    BuildContext context, {
+    String? cragId,
+  }) {
+    final ctrl = _ctrl(context);
+    if (ctrl == null) return;
+    final finalCragId = cragId ?? _picoCtx(ctrl.currentNode)?.cragId;
+    if (finalCragId == null) return;
+
+    ctrl.navigateTo(
+      ComunidadePicoNode(
+        cragId: finalCragId,
+        parent: ctrl.currentNode,
+      ),
+    );
+  }
+
+  /// Navega para a subpágina Apoie o Pico ([ApoiePicoNode]).
+  static void toApoiePico(
+    BuildContext context, {
+    String? cragId,
+  }) {
+    final ctrl = _ctrl(context);
+    if (ctrl == null) return;
+    final finalCragId = cragId ?? _picoCtx(ctrl.currentNode)?.cragId;
+    if (finalCragId == null) return;
+
+    ctrl.navigateTo(
+      ApoiePicoNode(
+        cragId: finalCragId,
+        parent: ctrl.currentNode,
+      ),
+    );
+  }
+
   /// Navega para a página do Índice de Escaladas.
   /// Herda automaticamente cragId a partir do nó atual, se não fornecido.
   static void toIndiceEscaladas(
