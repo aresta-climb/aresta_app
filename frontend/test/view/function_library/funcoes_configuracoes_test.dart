@@ -23,6 +23,7 @@ import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:frontend/idioma/tradutor_app.dart';
 import 'package:frontend/services/notificacoes/gerenciador_notificacao_download.dart';
 import 'package:frontend/theme/cores_app.dart';
+import 'package:frontend/widgets/verificador_versao_app.dart';
 import 'package:geolocator/geolocator.dart';
 import '../../fakes/gerenciador_notificacao_download_fake.dart';
 import '../../mocks/mock_geolocator_platform.dart';
@@ -993,6 +994,65 @@ void main() {
             }
           }
         }
+      },
+    );
+
+    testWidgets(
+      'prévia de bloqueio duro abre AppVersionHardBlockScreen no Root Navigator e botão Voltar fecha a prévia mantendo SettingsNode',
+      (WidgetTester tester) async {
+        datasetRepo.activeDataset.value = TopoDataset(
+          availablePicos: [],
+          downloadedPicos: [],
+        );
+        configService.isExperimentalMode.value = true;
+        final tree = TreeNavigationController()
+          ..navigateTo(const SettingsNode(HomeNode()));
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: datasetRepo,
+              syncService: SyncService(datasetRepository: datasetRepo),
+              treeController: tree,
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        final botaoPrevia = find.byIcon(Icons.system_update_rounded);
+        await tester.scrollUntilVisible(botaoPrevia, 200);
+        await tester.pump(const Duration(milliseconds: 300));
+
+        await tester.tap(botaoPrevia);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(AppVersionHardBlockScreen), findsOneWidget);
+        expect(tree.currentNode, isA<SettingsNode>());
+
+        // 1. Botão Voltar do sistema fecha apenas a prévia no Root Navigator
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pump();
+        expect(find.byType(AppVersionHardBlockScreen), findsNothing);
+        expect(tree.currentNode, isA<SettingsNode>());
+
+        // 2. Reabre e fecha pelo botão de ação da tela de bloqueio
+        await tester.tap(botaoPrevia);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pump();
+        expect(find.byType(AppVersionHardBlockScreen), findsOneWidget);
+
+        await tester.tap(find.byType(FilledButton));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pump();
+        expect(find.byType(AppVersionHardBlockScreen), findsNothing);
+        expect(tree.currentNode, isA<SettingsNode>());
       },
     );
   });
