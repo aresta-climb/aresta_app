@@ -1,4 +1,4 @@
-﻿// SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+// SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
@@ -7,6 +7,7 @@ import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/pages/pico_subpages/apoie_pico_page.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/theme/cores_app.dart';
+import 'package:frontend/view/view_models/subpaginas_pico_view_model.dart';
 import '../../mocks/mock_telemetria.dart';
 
 void main() {
@@ -54,6 +55,40 @@ void main() {
       expect(parametros['id_croqui'], equals('falesia_olhos'));
       expect(parametros['acao'], equals('copiar_pix'));
       expect(parametros['origem'], equals('apoie_pico'));
+    });
+
+    testWidgets('exibe e aciona cards de patrocinador e envio de informações delegando ao ViewModel', (tester) async {
+      final urisAbertas = <Uri>[];
+      final pico = Pico()
+        ..nome = 'Falésia dos Olhos'
+        ..patrocinadores.add(Patrocinador()..nome = 'Apoiador');
+      final vm = SubpaginasPicoViewModel(
+        pico: pico,
+        cragId: 'falesia_olhos',
+        aoAbrirUri: (uri) async {
+          urisAbertas.add(uri);
+          return true;
+        },
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(extensions: const [AppColors.dark]),
+          home: ApoiePicoPage(
+            pico: pico,
+            cragId: 'falesia_olhos',
+            viewModel: vm,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.star_border));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.camera_alt_outlined));
+      await tester.pumpAndSettle();
+
+      expect(urisAbertas.length, equals(2));
     });
   });
 }
