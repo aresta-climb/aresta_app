@@ -414,4 +414,73 @@ class PicoViewModel extends ChangeNotifier {
     notifyListeners();
     return sucesso;
   }
+
+  /// Registra telemetria de ação executada sobre o croqui atual (ex.: `'buscar'`, `'excluir'`).
+  void registrarAcaoCroqui(String acao) {
+    TelemetryService.instance.logAcaoCroqui(cragId, acao);
+  }
+
+  /// Registra telemetria ao abrir o card de Setores & Escaladas no Hub do Pico.
+  void registrarAberturaSetores() {
+    TelemetryService.instance.logNavegacaoPicoHub(
+      cragId,
+      'abrir_setores_e_escaladas',
+    );
+  }
+
+  /// Registra telemetria ao abrir o card Explorar Local no Hub do Pico.
+  void registrarAberturaExplorarLocal() {
+    TelemetryService.instance.logNavegacaoPicoHub(
+      cragId,
+      'abrir_explorar_local',
+    );
+  }
+
+  /// Registra telemetria e decide se o card de Regras abre um modal direto (1 página) ou submenu.
+  DestinoSecaoTextoPico resolverAberturaRegras() {
+    TelemetryService.instance.logNavegacaoPicoHub(cragId, 'abrir_regras');
+    final paginasRegras = regras;
+    if (paginasRegras.length == 1) {
+      final unica = paginasRegras.first;
+      return AbrirPaginaTextoDiretaPico(
+        titulo: unica.titulo,
+        conteudo: unica.conteudo.conteudo,
+      );
+    }
+    return const AbrirSubpaginaSecaoPico();
+  }
+
+  /// Registra telemetria e decide se o card de Comunidade abre modal direto ou submenu.
+  DestinoSecaoTextoPico resolverAberturaComunidade() {
+    TelemetryService.instance.logNavegacaoPicoHub(cragId, 'abrir_comunidade');
+    final paginasComunidade = comunidade;
+    if (paginasComunidade.length == 1 && !temAssociacaoLocal) {
+      final unica = paginasComunidade.first;
+      return AbrirPaginaTextoDiretaPico(
+        titulo: unica.titulo,
+        conteudo: unica.conteudo.conteudo,
+      );
+    }
+    return const AbrirSubpaginaSecaoPico();
+  }
+
+  /// Resolve o destino e registra a telemetria apropriada para um resultado da busca interna do pico.
+  ResultadoBuscaInternaPico? resolverResultadoBuscaInterna(Object? resultado) {
+    if (resultado is Escalada) {
+      final setor = findSetorForEscalada(pico, resultado);
+      TelemetryService.instance.logAcaoEscalada(
+        cragId,
+        setor?.nome ?? 'Geral',
+        getEscaladaNome(resultado),
+        'abrir_detalhes',
+        'busca',
+      );
+      return ResultadoBuscaEscaladaPico(escalada: resultado, setor: setor);
+    }
+    if (resultado is Setor) {
+      TelemetryService.instance.logAbrirSetor(cragId, resultado.nome);
+      return ResultadoBuscaSetorPico(resultado);
+    }
+    return null;
+  }
 }
