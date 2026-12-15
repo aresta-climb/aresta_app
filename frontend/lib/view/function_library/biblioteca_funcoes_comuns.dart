@@ -456,11 +456,6 @@ Widget buildPrimaryBottomNav(
           label: context.tr(ChaveTexto.navExplorar),
         ),
         BottomNavigationBarItem(
-          icon: const Icon(Icons.bookmark_outline),
-          activeIcon: const Icon(Icons.bookmark_rounded),
-          label: context.tr(ChaveTexto.navMeusCroquis),
-        ),
-        BottomNavigationBarItem(
           icon: const Icon(Icons.people_outline),
           activeIcon: const Icon(Icons.people_alt_rounded),
           label: context.tr(ChaveTexto.navComunidade),
@@ -488,7 +483,7 @@ Widget buildPrimaryBottomNav(
       unselectedItemColor: context.colors.ashGrey,
       backgroundColor: context.colors.deepBasalt,
       onTap: (index) {
-        const abas = ['home', 'explorar', 'meus_croquis', 'comunidade', 'perfil'];
+        const abas = ['home', 'explorar', 'comunidade', 'perfil'];
         final aba = index < abas.length ? abas[index] : 'desconhecida';
         TelemetryService.instance.logNavegarAba(aba);
         onItemTapped(index);

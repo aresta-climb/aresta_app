@@ -16,7 +16,6 @@ import 'package:frontend/navigation/funcoes_navegacao.dart';
 import 'package:frontend/pages/explorar.dart';
 import 'package:frontend/pages/comunidade.dart';
 import 'package:frontend/pages/home.dart';
-import 'package:frontend/pages/meus_croquis.dart';
 import 'package:frontend/pages/perfil.dart';
 import 'package:frontend/data/modelos/perfil_escalador.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
@@ -28,13 +27,12 @@ import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/view/function_library/biblioteca_funcoes_comuns.dart';
 import 'package:frontend/view/view_models/explorar_view_model.dart';
 import 'package:frontend/view/view_models/home_view_model.dart';
-import 'package:frontend/view/view_models/meus_croquis_view_model.dart';
 import 'package:frontend/widgets/bottom_sheets/modal_croqui_sem_conexao.dart';
 
 /// O ponto de entrada principal para a navegação do aplicativo.
 ///
-/// Orquestra a árvore de navegação reativa ([TreeNavigationController]), mantendo as abas
-/// principais (Home, Browse, Meus Croquis, Comunidade) em um [IndexedStack] persistente
+/// Orquestra a árvore de navegação reativa ([TreeNavigationController]), mantendo as 4 abas
+/// principais (Home, Browse, Comunidade e Perfil) em um [IndexedStack] persistente
 /// e empilhando telas e modais filhos de forma declarativa e resiliente a vazamentos de memória.
 class TreeNavigationWrapper extends StatefulWidget {
   final DatasetRepository datasetRepo;
@@ -93,7 +91,6 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
   late final GerenciadorDeepLinks gerenciadorDeepLinks;
   late final HomeViewModel _homeViewModel;
   late final ExplorarViewModel _explorarViewModel;
-  late final MeusCroquisViewModel _meusCroquisViewModel;
   FeedbackController? _feedbackController;
   bool _ultimoFeedbackAberto = false;
   final Set<int> _abasVisitadas = {};
@@ -119,10 +116,6 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
       aoVerMaisProximos: () {
         _explorarViewModel.focarSetimoPicoProximo();
       },
-    );
-    _meusCroquisViewModel = MeusCroquisViewModel(
-      datasetRepo: widget.datasetRepo,
-      syncService: widget.syncService,
     );
 
     treeController = widget.treeController ?? TreeNavigationController();
@@ -224,7 +217,6 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
   void dispose() {
     _homeViewModel.dispose();
     _explorarViewModel.dispose();
-    _meusCroquisViewModel.dispose();
     gerenciadorDeepLinks.dispose();
     _feedbackController?.removeListener(_onFeedbackChanged);
     ControladorIdiomaApp.instancia.notificadorIdioma
@@ -340,14 +332,10 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
         treeController.navigateTo(BrowseNode(const HomeNode()));
       }
     } else if (index == 2) {
-      if (treeController.currentNode is! MeusCroquisNode) {
-        treeController.navigateTo(MeusCroquisNode(const HomeNode()));
-      }
-    } else if (index == 3) {
       if (treeController.currentNode is! ComunidadeNode) {
         treeController.navigateTo(ComunidadeNode(const HomeNode()));
       }
-    } else if (index == 4) {
+    } else if (index == 3) {
       if (ServicoAutenticacaoLocal.instancia.estaAutenticado) {
         if (treeController.currentNode is! PerfilNode) {
           treeController.navigateTo(const PerfilNode(HomeNode()));
@@ -360,7 +348,6 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
 
   static bool _ehAbaPrimariaSemPerfil(NavNode? n) =>
       n is HomeNode ||
-      n is MeusCroquisNode ||
       n is BrowseNode ||
       n is ComunidadeNode;
 
@@ -375,9 +362,8 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
   Widget _buildTabsWidget(NavNode node, {required bool cobertaPorPilha}) {
     int tabIndex = 0;
     if (node is BrowseNode) tabIndex = 1;
-    if (node is MeusCroquisNode) tabIndex = 2;
-    if (node is ComunidadeNode) tabIndex = 3;
-    if (node is PerfilNode) tabIndex = 4;
+    if (node is ComunidadeNode) tabIndex = 2;
+    if (node is PerfilNode) tabIndex = 3;
     _abasVisitadas.add(tabIndex);
 
     Widget envolverAba(int indiceAba, Widget filho) {
@@ -391,8 +377,8 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
       valueListenable: RepositorioCadernetaLocal.instancia.perfilNotifier,
       builder: (context, perfil, _) {
         final estaAutenticado = perfil.estaAutenticado;
-        if (tabIndex != 4 && !estaAutenticado) {
-          _abasVisitadas.remove(4);
+        if (tabIndex != 3 && !estaAutenticado) {
+          _abasVisitadas.remove(3);
         }
         return Scaffold(
           body: IndexedStack(
@@ -416,18 +402,10 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
                     )
                   : const SizedBox.shrink(),
               _abasVisitadas.contains(2)
-                  ? envolverAba(
-                      2,
-                      MeusCroquisPage(
-                        viewModel: _meusCroquisViewModel,
-                      ),
-                    )
+                  ? envolverAba(2, const ComunidadePage())
                   : const SizedBox.shrink(),
-              _abasVisitadas.contains(3)
-                  ? envolverAba(3, const ComunidadePage())
-                  : const SizedBox.shrink(),
-              (_abasVisitadas.contains(4) && (tabIndex == 4 || estaAutenticado))
-                  ? envolverAba(4, const PerfilPage())
+              (_abasVisitadas.contains(3) && (tabIndex == 3 || estaAutenticado))
+                  ? envolverAba(3, const PerfilPage())
                   : const SizedBox.shrink(),
             ],
           ),
@@ -453,15 +431,17 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
       // 1. Extraímos o caminho completo da raiz até o nó atual
       final fullPath = treeController.currentNode.path;
 
-      // 2. A página base é estritamente a nossa aba (Home, Browse, Croquis, Comunidade, Perfil).
+      // 2. A página base é estritamente a nossa aba (Home, Browse, Comunidade, Perfil).
       // Como ela contém um IndexedStack, evitamos desmontá-la para preservar scrolls infinitos e abas de usuário.
-      final baseNode = fullPath.lastWhere(_ehAbaBase);
+      final indiceBase = fullPath.lastIndexWhere(_ehAbaBase);
+      final baseNode = fullPath[indiceBase];
 
       // 3. Todo o resto dos nós (croquis, setores, mapas, modais) que vêm após a aba principal são separados...
       // Nós que representam overlays locais (como ControlesNode, gerenciado pelo modal bottom sheet de PainelFiltrosIndice)
       // não devem gerar uma rota de página isolada no Navigator declarativo.
       final pushedNodes = fullPath
-          .where((n) => !_ehAbaBase(n) && n is! ControlesNode)
+          .sublist(indiceBase + 1)
+          .where((n) => n is! ControlesNode)
           .toList();
 
       // 4. ... e empilhados por cima da aba base de forma declarativa,
