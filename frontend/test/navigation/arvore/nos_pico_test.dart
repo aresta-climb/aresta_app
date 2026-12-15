@@ -166,6 +166,48 @@ void main() {
         equals('Via Nova'),
       );
 
+      const viaComGrupo = ViaNode(
+        escaladaNome: 'Aresta Clássica',
+        setorNome: 'Falésia',
+        grupoNome: 'Grupo Norte',
+        cragId: 'pico_a',
+        parent: setorAncestral,
+      );
+      const viaSoSetor = ViaNode(
+        escaladaNome: 'Aresta Clássica',
+        setorNome: 'Falésia',
+        cragId: 'pico_a',
+        parent: setorSemGrupo,
+      );
+      const viaDireta = ViaNode(
+        escaladaNome: 'Aresta Clássica',
+        cragId: 'pico_a',
+        parent: raiz,
+      );
+
+      expect(viaComGrupo.isSameNode(viaSoSetor), isFalse);
+      expect(viaComGrupo.isSameNode(raiz), isFalse);
+      expect(viaComGrupo.rotuloAmigavel, equals('Via (Aresta Clássica)'));
+      expect(
+        viaComGrupo.obterCaminhoCurto(),
+        equals(
+          'Início -> Pico (pico_a) -> Grupo (Grupo Norte) -> Setor (Falésia) -> Via (Aresta Clássica)',
+        ),
+      );
+      expect(
+        viaSoSetor.obterCaminhoCurto(),
+        equals('Início -> Pico (pico_a) -> Setor (Falésia) -> Via (Aresta Clássica)'),
+      );
+      expect(
+        viaDireta.obterCaminhoCurto(),
+        equals('Início -> Pico (pico_a) -> Via (Aresta Clássica)'),
+      );
+      expect(
+        (viaComGrupo.copyWithMergedAncestor(viaComGrupo) as ViaNode).parent,
+        same(setorAncestral),
+      );
+      expect(viaComGrupo.toString(), contains('Aresta Clássica'));
     });
+
   });
 }
