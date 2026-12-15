@@ -195,6 +195,22 @@ void main() {
       // Na volta deslogado, também pula PerfilNode (SettingsNode -> LoginNode -> HomeNode)
       treeController.goBack();
       expect(treeController.currentNode, isA<LoginNode>());
+
+      // 1b. Abrir Meus croquis offline sem conta -> empilha MeusCroquisNode sem autenticar
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const Key('btn_abrir_croquis_offline_login')),
+      );
+      await tester.tap(
+        find.byKey(const Key('btn_abrir_croquis_offline_login')),
+      );
+      await tester.pumpAndSettle();
+      expect(treeController.currentNode, isA<MeusCroquisNode>());
+      expect(treeController.currentNode.parent, isA<LoginNode>());
+      expect(servicoFake.estaAutenticado, isFalse);
+
+      treeController.goBack();
+      expect(treeController.currentNode, isA<LoginNode>());
       treeController.goBack();
       expect(treeController.currentNode, isA<HomeNode>());
 

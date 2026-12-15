@@ -339,5 +339,21 @@ void main() {
       );
       vmFoto.dispose();
     });
+
+    test('abrirCroquisOffline limpa erro pendente e aciona callback aoAbrirCroquisOffline', () async {
+      var abriuCroquis = false;
+      final vmCroquis = LoginViewModel(
+        servicoAutenticacao: servicoFake,
+        aoAbrirCroquisOffline: () => abriuCroquis = true,
+      );
+      vmCroquis.definirEmail('invalido');
+      await vmCroquis.solicitarCodigoEmail();
+      expect(vmCroquis.mensagemErro, isNotNull);
+
+      vmCroquis.abrirCroquisOffline();
+      expect(vmCroquis.mensagemErro, isNull);
+      expect(abriuCroquis, isTrue);
+      vmCroquis.dispose();
+    });
   });
 }
