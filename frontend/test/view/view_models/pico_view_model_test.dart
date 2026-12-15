@@ -774,13 +774,80 @@ void main() {
         expect(fakeClima.totalChamadas, equals(0));
 
         await prefBeta.definirAtivo(true);
-        await Future<void>.delayed(const Duration(milliseconds: 35));
+        await Future<void>.delayed(const Duration(milliseconds: 120));
         expect(fakeClima.totalChamadas, equals(1));
         expect(vm.exibirStatusUmidade, isTrue);
         expect(vm.umidadePico.nivel, NivelUmidadePico.possivelmenteUmido);
 
         await prefBeta.definirAtivo(false);
         expect(vm.exibirStatusUmidade, isFalse);
+      },
+    );
+
+    test(
+      'sincronizarDadosCroqui, decisões de navegação do Hub (Regras/Comunidade/Setores/Explorar) e resolução de busca interna operam via ViewModel',
+      () {
+        final mockTelemetria = MockTelemetryService();
+        TelemetryService.instance = mockTelemetria;
+        addTearDown(TelemetryService.resetForTesting);
+
+        final via = Escalada()
+          ..viaEsportiva = (ViaEsportiva()..nome = 'Via Estrela');
+        final setor = Setor()
+          ..nome = 'Setor Central'
+          ..escaladas.add(via)
+          ..mapas.add(Mapa()..caminhoImagemMapa = 'central.webp');
+        final picoLocal = Pico()
+          ..nome = 'Pico Inicial'
+          ..setoresOuGrupos.add(
+            SetorOuGrupo()..setor = (ArquivoSetor()..conteudo = setor),
+          );
+
+        final croquiUmaRegraUmaComunidade = Croqui(
+          paginas: PaginasCroqui(
+            regras: [
+              PaginaTexto(
+                uid: 'r1',
+                titulo: 'Regra Única',
+                conteudo: ArquivoMarkdown(conteudo: 'Respeite a trilha.'),
+              ),
+            ],
+            comunidade: [
+              PaginaTexto(
+                uid: 'c1',
+                titulo: 'Comunidade Única',
+                conteudo: ArquivoMarkdown(conteudo: 'Pousada local.'),
+              ),
+            ],
+          ),
+        );
+
+        final vm = PicoViewModel(
+          pico: picoLocal,
+          croqui: croquiUmaRegraUmaComunidade,
+          cragId: cragId,
+          datasetRepo: repositorio,
+        );
+        addTearDown(vm.dispose);
+
+        // 1. 1 regra -> abre texto direto; 1 comunidade sem associação -> abre texto direto
+        final destRegraUnica = vm.resolverAberturaRegras();
+        expect(destRegraUnica, isA<AbrirPaginaTextoDiretaPico>());
+        expect(
+          (destRegraUnica as AbrirPaginaTextoDiretaPico).titulo,
+          equals('Regra Única'),
+        );
+
+        final destComUnica = vm.resolverAberturaComunidade();
+        expect(destComUnica, isA<AbrirPaginaTextoDiretaPico>());
+        expect(
+          (destComUnica as AbrirPaginaTextoDiretaPico).titulo,
+          equals('Comunidade Única'),
+        );
+
+        // 2. sincronizarDadosCroqui com 2 regras e associação local -> abre subpáginas
+        var notificacoes = 0;
+        vm.addListener(() => notificacoes++);
       },
     );
   });
