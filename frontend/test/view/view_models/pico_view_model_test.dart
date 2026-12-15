@@ -848,6 +848,67 @@ void main() {
         // 2. sincronizarDadosCroqui com 2 regras e associação local -> abre subpáginas
         var notificacoes = 0;
         vm.addListener(() => notificacoes++);
+        vm.sincronizarDadosCroqui(
+          novoPico: picoLocal,
+          novoCroqui: croquiUmaRegraUmaComunidade,
+        );
+        expect(notificacoes, equals(0));
+
+        final picoComAssociacao = (picoLocal.deepCopy())
+          ..nome = 'Pico Atualizado'
+          ..nomeAssociacao = 'AMEC'
+          ..urlFiliacaoAssociacao = 'https://amec.org.br';
+        final croquiDuasRegras = Croqui(
+          paginas: PaginasCroqui(
+            regras: [
+              PaginaTexto(
+                uid: 'r1',
+                titulo: 'R1',
+                conteudo: ArquivoMarkdown(conteudo: '1'),
+              ),
+              PaginaTexto(
+                uid: 'r2',
+                titulo: 'R2',
+                conteudo: ArquivoMarkdown(conteudo: '2'),
+              ),
+            ],
+            comunidade: [
+              PaginaTexto(
+                uid: 'c1',
+                titulo: 'C1',
+                conteudo: ArquivoMarkdown(conteudo: '1'),
+              ),
+            ],
+          ),
+        );
+        vm.sincronizarDadosCroqui(
+          novoPico: picoComAssociacao,
+          novoCroqui: croquiDuasRegras,
+        );
+        expect(notificacoes, equals(1));
+        expect(vm.pico.nome, equals('Pico Atualizado'));
+        expect(vm.resolverAberturaRegras(), isA<AbrirSubpaginaSecaoPico>());
+        expect(vm.resolverAberturaComunidade(), isA<AbrirSubpaginaSecaoPico>());
+
+        // 3. Comandos de telemetria e resolução de busca interna
+        vm.registrarAberturaSetores();
+        vm.registrarAberturaExplorarLocal();
+        vm.registrarAcaoCroqui('buscar');
+
+        expect(vm.resolverResultadoBuscaInterna(null), isNull);
+        final resEscalada = vm.resolverResultadoBuscaInterna(via);
+        expect(resEscalada, isA<ResultadoBuscaEscaladaPico>());
+        expect(
+          (resEscalada as ResultadoBuscaEscaladaPico).setor?.nome,
+          equals('Setor Central'),
+        );
+
+        final resSetor = vm.resolverResultadoBuscaInterna(setor);
+        expect(resSetor, isA<ResultadoBuscaSetorPico>());
+        expect(
+          (resSetor as ResultadoBuscaSetorPico).setor.nome,
+          equals('Setor Central'),
+        );
       },
     );
   });
