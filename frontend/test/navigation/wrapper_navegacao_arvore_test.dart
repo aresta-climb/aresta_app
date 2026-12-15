@@ -20,7 +20,6 @@ import 'package:frontend/pages/comunidade.dart';
 import 'package:frontend/pages/explorar.dart';
 import 'package:frontend/pages/home.dart';
 import 'package:frontend/pages/hub_perfil_caderneta.dart';
-import 'package:frontend/pages/meus_croquis.dart';
 import 'package:frontend/pages/pico.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
@@ -135,10 +134,6 @@ void main() {
       expect(controller.currentNode, isA<BrowseNode>());
 
       TreeNavigationWrapper.switchTab(2);
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(controller.currentNode, isA<MeusCroquisNode>());
-
-      TreeNavigationWrapper.switchTab(3);
       await tester.pump(const Duration(milliseconds: 200));
       expect(controller.currentNode, isA<ComunidadeNode>());
     });
@@ -366,7 +361,6 @@ void main() {
 
         expect(find.byType(HomePage, skipOffstage: false), findsOneWidget);
         expect(find.byType(ExplorarPage, skipOffstage: false), findsNothing);
-        expect(find.byType(MeusCroquisPage, skipOffstage: false), findsNothing);
         expect(find.byType(ComunidadePage, skipOffstage: false), findsNothing);
 
         // Visita a aba Explorar (índice 1)
@@ -374,7 +368,6 @@ void main() {
         await tester.pump();
 
         expect(find.byType(ExplorarPage, skipOffstage: false), findsOneWidget);
-        expect(find.byType(MeusCroquisPage, skipOffstage: false), findsNothing);
         expect(find.byType(ComunidadePage, skipOffstage: false), findsNothing);
 
         // Retorna para Home (índice 0): ExplorarPage permanece montada
@@ -383,7 +376,7 @@ void main() {
 
         expect(find.byType(HomePage, skipOffstage: false), findsOneWidget);
         expect(find.byType(ExplorarPage, skipOffstage: false), findsOneWidget);
-        expect(find.byType(MeusCroquisPage, skipOffstage: false), findsNothing);
+        expect(find.byType(ComunidadePage, skipOffstage: false), findsNothing);
       },
     );
 
@@ -794,7 +787,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(controller.currentNode, isA<HomeNode>());
 
-        // 5. Quando autenticado, tocar na 5ª aba exibe HubPerfilCadernetaPage integrada ao IndexedStack (selectedIndex = 4)
+        // 5. Quando autenticado, tocar na 4ª aba exibe HubPerfilCadernetaPage integrada ao IndexedStack (selectedIndex = 3)
         await servicoAuth.entrarComGoogle();
         await tester.pumpAndSettle();
 
@@ -804,7 +797,7 @@ void main() {
         final bottomNav = tester.widget<BottomNavigationBar>(
           find.byType(BottomNavigationBar),
         );
-        expect(bottomNav.currentIndex, equals(4));
+        expect(bottomNav.currentIndex, equals(3));
       },
     );
 
@@ -864,7 +857,7 @@ void main() {
         final barra = tester.widget<BottomNavigationBar>(
           find.byType(BottomNavigationBar),
         );
-        expect(barra.currentIndex, equals(4));
+        expect(barra.currentIndex, equals(3));
         expect(find.byType(HubPerfilCadernetaPage), findsOneWidget);
 
         // 4. Quando o perfil recebe fotoUrl válida, o ícone da 5ª aba troca reativamente para o CircleAvatar 24x24
@@ -1133,9 +1126,9 @@ void main() {
 
         TreeNavigationWrapper.switchTab(2);
         await tester.pump(const Duration(milliseconds: 200));
-        expect(controller.currentNode, isA<MeusCroquisNode>());
+        expect(controller.currentNode, isA<ComunidadeNode>());
 
-        final ctxInterno = tester.element(find.byType(MeusCroquisPage));
+        final ctxInterno = tester.element(find.byType(ComunidadePage));
 
         // 1. FolhaEstimativaViagemPico
         unawaited(
@@ -1154,7 +1147,7 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
         expect(find.byType(FolhaEstimativaViagemPico), findsNothing);
-        expect(controller.currentNode, isA<MeusCroquisNode>());
+        expect(controller.currentNode, isA<ComunidadeNode>());
 
         // 2. exibirModalDadosPrivacidade
         unawaited(
@@ -1172,7 +1165,7 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
         expect(find.byType(ModalDadosPrivacidade), findsNothing);
-        expect(controller.currentNode, isA<MeusCroquisNode>());
+        expect(controller.currentNode, isA<ComunidadeNode>());
 
         // 3. exibirModalCompartilhamentoEntidade
         final pico = Pico()..nome = 'Serra do Cipó';
@@ -1198,14 +1191,14 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
         expect(find.byType(ModalCompartilhamentoEntidade), findsNothing);
-        expect(controller.currentNode, isA<MeusCroquisNode>());
+        expect(controller.currentNode, isA<ComunidadeNode>());
 
         // 4. Alternar idioma notifica TreeNavigationWrapper._aoMudarIdioma sem perder o nó atual
         ControladorIdiomaApp.instancia.definirIdioma(IdiomaApp.ingles);
         await tester.pump();
         ControladorIdiomaApp.instancia.definirIdioma(IdiomaApp.portugues);
         await tester.pump();
-        expect(controller.currentNode, isA<MeusCroquisNode>());
+        expect(controller.currentNode, isA<ComunidadeNode>());
 
         // 5. PageListenableBuilder recua automaticamente via AppNav.back quando o pico foi removido do dataset
         repo.activeDataset.value = TopoDataset(
@@ -1225,7 +1218,7 @@ void main() {
         );
         await tester.pump();
         await tester.pump();
-        expect(controller.currentNode, isA<MeusCroquisNode>());
+        expect(controller.currentNode, isA<ComunidadeNode>());
       },
     );
   });
