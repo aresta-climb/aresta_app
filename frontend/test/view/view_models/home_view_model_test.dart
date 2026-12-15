@@ -128,6 +128,26 @@ void main() {
 
       expect(vm.estaBaixado('cipo'), isTrue);
       expect(vm.estaBaixado('outro'), isFalse);
+      expect(vm.possuiCroquisSalvos, isTrue);
+      expect(vm.croquisSalvos.single.id, equals('cipo'));
+
+      repositorio.activeDataset.value = ConjuntoDadosCroqui(
+        picosBaixados: const [
+          ResumoPico(
+            id: 'bau',
+            nome: 'Pedra do Baú',
+            local: 'SP',
+            isDownloaded: true,
+            estatisticas: EstatisticasPico(totalSetores: 3, totalVias: 20),
+          ),
+        ],
+      );
+      expect(vm.croquisSalvos.single.id, equals('bau'));
+      expect(vm.croquisSalvos.single.textoEstatisticas, contains('3'));
+
+      repositorio.activeDataset.value = ConjuntoDadosCroqui();
+      expect(vm.possuiCroquisSalvos, isFalse);
+      expect(vm.croquisSalvos, isEmpty);
 
       vm.dispose();
     });
