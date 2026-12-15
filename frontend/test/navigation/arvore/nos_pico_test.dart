@@ -117,6 +117,55 @@ void main() {
       );
       expect(grupoA.toString(), contains('Grupo Norte'));
 
+      const setorAncestral = SetorNode(
+        setorNome: 'Falésia',
+        grupoNome: 'Grupo Norte',
+        scrollToEscaladaNome: 'Via Antiga',
+        cragId: 'pico_a',
+        parent: grupoA,
+      );
+      const setorNovoSemScroll = SetorNode(
+        setorNome: 'Falésia',
+        grupoNome: 'Grupo Norte',
+        cragId: 'pico_a',
+        parent: setorAncestral,
+      );
+      const setorNovoComScroll = SetorNode(
+        setorNome: 'Falésia',
+        grupoNome: 'Grupo Norte',
+        scrollToEscaladaNome: 'Via Nova',
+        cragId: 'pico_a',
+        parent: setorAncestral,
+      );
+      const setorSemGrupo = SetorNode(
+        setorNome: 'Isolado',
+        cragId: 'pico_a',
+        parent: raiz,
+      );
+
+      expect(setorAncestral.isSameNode(setorNovoSemScroll), isTrue);
+      expect(setorAncestral.isSameNode(setorSemGrupo), isFalse);
+      expect(setorAncestral.isSameNode(raiz), isFalse);
+      expect(setorAncestral.rotuloAmigavel, equals('Setor (Falésia)'));
+      expect(
+        setorAncestral.obterCaminhoCurto(),
+        equals('Início -> Pico (pico_a) -> Grupo (Grupo Norte) -> Setor (Falésia)'),
+      );
+      expect(
+        setorSemGrupo.obterCaminhoCurto(),
+        equals('Início -> Pico (pico_a) -> Setor (Isolado)'),
+      );
+      expect(
+        (setorNovoSemScroll.copyWithMergedAncestor(setorAncestral) as SetorNode)
+            .scrollToEscaladaNome,
+        equals('Via Antiga'),
+      );
+      expect(
+        (setorNovoComScroll.copyWithMergedAncestor(setorAncestral) as SetorNode)
+            .scrollToEscaladaNome,
+        equals('Via Nova'),
+      );
+
     });
   });
 }
