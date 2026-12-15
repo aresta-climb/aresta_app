@@ -196,7 +196,10 @@ void main() {
         ],
         parent: HomeNode(),
       );
-      expect(node.toString(), 'MapasCarrosselNode(map1.png,map2.png)');
+      expect(
+        node.toString(),
+        'MapasCarrosselNode(pico_santuario, map1.png,map2.png)',
+      );
     });
 
     test('GPSNode toString()', () {

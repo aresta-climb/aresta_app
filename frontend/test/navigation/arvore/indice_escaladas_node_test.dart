@@ -25,7 +25,7 @@ void main() {
 
       expect(node.rotuloAmigavel, 'Índice de Escaladas');
       expect(node.obterCaminhoCurto(), 'Início -> Pico (bau) -> Índice de Escaladas');
-      expect(node.toString(), 'IndiceEscaladasNode');
+      expect(node.toString(), 'IndiceEscaladasNode(bau)');
     });
 
     test('copyWithMergedAncestor preserva ancestral correto', () {

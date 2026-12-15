@@ -25,7 +25,7 @@ void main() {
 
       expect(node.rotuloAmigavel, 'Setores & Escaladas');
       expect(node.obterCaminhoCurto(), 'Início -> Pico (bau) -> Setores & Escaladas');
-      expect(node.toString(), 'SetoresNode');
+      expect(node.toString(), 'SetoresNode(bau)');
     });
 
     test('suporta modalidadeInicial e preserva em copyWithMergedAncestor', () {

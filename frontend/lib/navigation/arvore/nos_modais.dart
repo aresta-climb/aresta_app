@@ -22,7 +22,7 @@ class TextNode extends NavNode {
   @override
   bool isSameNode(NavNode other) {
     if (other is! TextNode) return false;
-    return title == other.title;
+    return cragId == other.cragId && title == other.title;
   }
 
   @override
@@ -40,15 +40,10 @@ class TextNode extends NavNode {
   String get rotuloAmigavel => 'Texto ($title)';
 
   @override
-  String obterCaminhoCurto() {
-    if (parent != null) {
-      return '${parent!.obterCaminhoCurto()} -> $rotuloAmigavel';
-    }
-    return 'Início -> $rotuloAmigavel';
-  }
+  String obterCaminhoCurto() => '${parent!.obterCaminhoCurto()} -> $rotuloAmigavel';
 
   @override
-  String toString() => 'TextNode($title)';
+  String toString() => 'TextNode($cragId, $title)';
 }
 
 /// Dados necessários para renderizar um item de mapa dentro do carrossel.
@@ -129,7 +124,7 @@ class MapasCarrosselNode extends NavNode {
 
   @override
   String toString() =>
-      'MapasCarrosselNode(${mapas.map((m) => m.mapaCaminhoImagem.split('/').last).join(',')})';
+      'MapasCarrosselNode($cragId, ${mapas.map((m) => m.mapaCaminhoImagem.split('/').last).join(',')})';
 }
 
 /// Nó que representa o Modal Bottom Sheet de Controles (ordenação e filtros) aberto sobre a página de exploração.
