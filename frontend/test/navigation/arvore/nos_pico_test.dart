@@ -1,0 +1,72 @@
+// SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+// SPDX-License-Identifier: MPL-2.0
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/navigation/arvore_navegacao.dart';
+
+void main() {
+  group('Nós de Contexto de Pico (nos_pico.dart)', () {
+    const raiz = HomeNode();
+
+    test('PicoNode preserva parâmetros em copyWithMergedAncestor e diferencia cragId', () {
+      const ancestral = PicoNode(
+        cragId: 'serra_cipo',
+        parent: raiz,
+      );
+      const atualizado = PicoNode(
+        cragId: 'serra_cipo',
+        scrollToMapaGeral: true,
+        returnToSetorNome: 'Vale',
+        parent: ancestral,
+      );
+      const outroPico = PicoNode(
+        cragId: 'pedra_rachada',
+        parent: raiz,
+      );
+
+      expect(atualizado.isSameNode(ancestral), isTrue);
+      expect(atualizado.isSameNode(outroPico), isFalse);
+      expect(atualizado.isSameNode(raiz), isFalse);
+
+      final mesclado = atualizado.copyWithMergedAncestor(ancestral) as PicoNode;
+      expect(mesclado.parent, same(raiz));
+      expect(mesclado.scrollToMapaGeral, isTrue);
+      expect(mesclado.returnToSetorNome, equals('Vale'));
+      expect(mesclado.rotuloAmigavel, equals('Pico (serra_cipo)'));
+      expect(mesclado.obterCaminhoCurto(), equals('Início -> Pico (serra_cipo)'));
+      expect(mesclado.toString(), isNot(equals(outroPico.toString())));
+    });
+
+    test('SetoresNode e IndiceEscaladasNode geram chaves toString únicas por cragId e mesclam modalidadeInicial', () {
+      const setoresA = SetoresNode(
+        cragId: 'pico_a',
+        modalidadeInicial: 'Boulder',
+        parent: raiz,
+      );
+      const setoresASemModalidade = SetoresNode(
+        cragId: 'pico_a',
+        parent: setoresA,
+      );
+      const setoresB = SetoresNode(
+        cragId: 'pico_b',
+        parent: raiz,
+      );
+
+      expect(setoresA.isSameNode(setoresASemModalidade), isTrue);
+      expect(setoresA.isSameNode(setoresB), isFalse);
+      expect(setoresA.toString(), contains('pico_a'));
+      expect(setoresA.toString(), isNot(equals(setoresB.toString())));
+      expect(setoresA.rotuloAmigavel, equals('Setores & Escaladas'));
+      expect(
+        setoresA.obterCaminhoCurto(),
+        equals('Início -> Pico (pico_a) -> Setores & Escaladas'),
+      );
+
+      final setoresMesclado =
+          setoresASemModalidade.copyWithMergedAncestor(setoresA) as SetoresNode;
+      expect(setoresMesclado.modalidadeInicial, equals('Boulder'));
+      expect(setoresMesclado.parent, same(raiz));
+
+    });
+  });
+}
