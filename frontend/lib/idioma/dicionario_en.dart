@@ -596,6 +596,7 @@ const Map<ChaveTexto, String> dicionarioIngles = {
   ChaveTexto.authReenviarCodigo: 'Resend code',
   ChaveTexto.authUsarOutroEmail: 'Use a different email',
   ChaveTexto.authAbrirConfigApp: 'Open app settings',
+  ChaveTexto.authAbrirCroquisOffline: 'My offline topos',
   ChaveTexto.authLimiteTemporario:
       'Temporary rate limit reached. Wait {s}s before requesting another code.',
   ChaveTexto.authCodigoEnviadoPara:
@@ -638,6 +639,7 @@ const Map<ChaveTexto, String> dicionarioIngles = {
   ChaveTexto.perfilMetricaVias: 'ROUTES',
   ChaveTexto.perfilEntrarConta: 'Sign in',
   ChaveTexto.perfilMinhaCaderneta: 'My logbook',
+  ChaveTexto.perfilMeusCroquisOffline: 'My offline topos',
   ChaveTexto.perfilDadosPrivacidade: 'Data & privacy',
   ChaveTexto.perfilSair: 'Sign out',
   ChaveTexto.perfilExcluirConta: 'Delete account',
@@ -659,6 +661,9 @@ const Map<ChaveTexto, String> dicionarioIngles = {
   ChaveTexto.perfilExcluirPergunta: 'Permanently delete account?',
   ChaveTexto.perfilExcluirCorpo:
       'This action cannot be undone. Your account, profile photo, and synced sends will be permanently erased from the cloud and this device.',
+  ChaveTexto.homeSalvosOfflineTitulo: 'SAVED OFFLINE ({n})',
+  ChaveTexto.homeVerTodosCroquis: 'SEE ALL ->',
+  ChaveTexto.meusCroquisExplorarBtn: 'Explore topos',
   ChaveTexto.cadTituloPagina: 'MY LOGBOOK',
   ChaveTexto.cadAscensaoAtualizadaToast: 'Ascent updated in your logbook!',
   ChaveTexto.cadViaIndisponivelOffline:

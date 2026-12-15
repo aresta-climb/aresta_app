@@ -606,6 +606,7 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
   ChaveTexto.authReenviarCodigo: 'Reenviar código',
   ChaveTexto.authUsarOutroEmail: 'Usar otro correo',
   ChaveTexto.authAbrirConfigApp: 'Abrir ajustes de la app',
+  ChaveTexto.authAbrirCroquisOffline: 'Mis croquis offline',
   ChaveTexto.authLimiteTemporario:
       'Límite temporal alcanzado. Espera {s}s para solicitar otro código.',
   ChaveTexto.authCodigoEnviadoPara:
@@ -652,6 +653,7 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
   ChaveTexto.perfilMetricaVias: 'VÍAS',
   ChaveTexto.perfilEntrarConta: 'Iniciar sesión',
   ChaveTexto.perfilMinhaCaderneta: 'Mi libreta',
+  ChaveTexto.perfilMeusCroquisOffline: 'Mis croquis offline',
   ChaveTexto.perfilDadosPrivacidade: 'Datos y privacidad',
   ChaveTexto.perfilSair: 'Cerrar sesión',
   ChaveTexto.perfilExcluirConta: 'Eliminar cuenta',
@@ -674,6 +676,9 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
   ChaveTexto.perfilExcluirPergunta: '¿Eliminar cuenta permanentemente?',
   ChaveTexto.perfilExcluirCorpo:
       'Esta acción es irreversible. Tu cuenta, foto de perfil y encadenes sincronizados se borrarán permanentemente de la nube y de este dispositivo.',
+  ChaveTexto.homeSalvosOfflineTitulo: 'GUARDADOS OFFLINE ({n})',
+  ChaveTexto.homeVerTodosCroquis: 'VER TODOS ->',
+  ChaveTexto.meusCroquisExplorarBtn: 'Explorar croquis',
   ChaveTexto.cadTituloPagina: 'MI LIBRETA',
   ChaveTexto.cadAscensaoAtualizadaToast: '¡Ascensión actualizada en tu libreta!',
   ChaveTexto.cadViaIndisponivelOffline:

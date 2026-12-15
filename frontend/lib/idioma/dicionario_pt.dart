@@ -610,6 +610,7 @@ const Map<ChaveTexto, String> dicionarioPortugues = {
   ChaveTexto.authReenviarCodigo: 'Reenviar código',
   ChaveTexto.authUsarOutroEmail: 'Usar outro e-mail',
   ChaveTexto.authAbrirConfigApp: 'Abrir configurações do app',
+  ChaveTexto.authAbrirCroquisOffline: 'Meus croquis offline',
   ChaveTexto.authLimiteTemporario:
       'Limite temporário atingido. Aguarde {s}s para solicitar outro código.',
   ChaveTexto.authCodigoEnviadoPara:
@@ -656,6 +657,7 @@ const Map<ChaveTexto, String> dicionarioPortugues = {
   ChaveTexto.perfilMetricaVias: 'VIAS',
   ChaveTexto.perfilEntrarConta: 'Entrar na conta',
   ChaveTexto.perfilMinhaCaderneta: 'Minha caderneta',
+  ChaveTexto.perfilMeusCroquisOffline: 'Meus croquis offline',
   ChaveTexto.perfilDadosPrivacidade: 'Dados e privacidade',
   ChaveTexto.perfilSair: 'Sair',
   ChaveTexto.perfilExcluirConta: 'Excluir conta',
@@ -678,6 +680,9 @@ const Map<ChaveTexto, String> dicionarioPortugues = {
   ChaveTexto.perfilExcluirPergunta: 'Excluir conta permanentemente?',
   ChaveTexto.perfilExcluirCorpo:
       'Esta ação é irreversível. Sua conta, foto de perfil e todas as cadenas sincronizadas serão apagadas permanentemente da nuvem e deste dispositivo.',
+  ChaveTexto.homeSalvosOfflineTitulo: 'SALVOS OFFLINE ({n})',
+  ChaveTexto.homeVerTodosCroquis: 'VER TODOS ->',
+  ChaveTexto.meusCroquisExplorarBtn: 'Explorar croquis',
   ChaveTexto.cadTituloPagina: 'MINHA CADERNETA',
   ChaveTexto.cadAscensaoAtualizadaToast: 'Ascensão atualizada na caderneta!',
   ChaveTexto.cadViaIndisponivelOffline:
