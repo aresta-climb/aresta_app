@@ -245,7 +245,7 @@ void main() {
   );
 
   testWidgets(
-    'PicoDetailsPage navega para Via ou Setor ao selecionar resultado no PicoSearchDelegate e fecha busca via onBackInterceptor',
+    'PicoDetailsPage abre PicoSearchDelegate no Root Navigator, fecha busca pelo botão Voltar do sistema sem desempilhar PicoNode e navega ao selecionar resultado',
     (tester) async {
       final mockTelemetry = MockTelemetryService();
       TelemetryService.instance = mockTelemetry;
@@ -261,7 +261,27 @@ void main() {
         ..setoresOuGrupos.add(
           SetorOuGrupo()..setor = (ArquivoSetor()..conteudo = setor),
         );
-      final tree = TreeNavigationController();
+      final croqui = Croqui()
+        ..id = 'crag_busca'
+        ..nome = 'Pico Busca'
+        ..picos.add(pico);
+      datasetRepo.activeDataset.value = TopoDataset(
+        availablePicos: [],
+        downloadedPicos: [
+          ResumoPico(
+            id: 'crag_busca',
+            nome: 'Pico Busca',
+            local: 'MG',
+            isDownloaded: true,
+            croqui: croqui,
+            pico: pico,
+          ),
+        ],
+      );
+      final tree = TreeNavigationController()
+        ..navigateTo(
+          const PicoNode(parent: HomeNode(), cragId: 'crag_busca'),
+        );
 
       await tester.pumpWidget(
         MaterialApp(
@@ -271,24 +291,19 @@ void main() {
             datasetRepo: datasetRepo,
             syncService: syncService,
             treeController: tree,
-            child: _criarPicoDetailsPage(
-              pico: pico,
-              croqui: Croqui(),
-              cragId: 'crag_busca',
-              datasetRepo: datasetRepo,
-            ),
           ),
         ),
       );
       await tester.pumpAndSettle();
 
-      // 1. Abre busca e fecha pelo onBackInterceptor da árvore
+      // 1. Abre busca no Root Navigator e fecha pelo botão Voltar do sistema mantendo PicoNode ativo
       await tester.tap(find.byIcon(Icons.search));
       await tester.pumpAndSettle();
       expect(find.byType(TextField), findsOneWidget);
-      expect(tree.onBackInterceptor!(), isTrue);
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.byType(TextField), findsNothing);
+      expect(tree.currentNode, isA<PicoNode>());
 
       // 2. Abre busca e seleciona a Escalada ("Via Sol")
       await tester.tap(find.byIcon(Icons.search));
@@ -302,8 +317,10 @@ void main() {
       expect(tree.currentNode, isA<ViaNode>());
       expect((tree.currentNode as ViaNode).escaladaNome, 'Via Sol');
 
-      // Volta para a raiz para exibir novamente o child (_criarPicoDetailsPage)
-      tree.navigateTo(const HomeNode());
+      // Volta para PicoNode para testar seleção de Setor
+      tree.navigateTo(
+        const PicoNode(parent: HomeNode(), cragId: 'crag_busca'),
+      );
       await tester.pumpAndSettle();
 
       // 3. Abre busca novamente e seleciona o Setor ("Setor Norte")
