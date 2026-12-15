@@ -209,5 +209,52 @@ void main() {
       expect(viaComGrupo.toString(), contains('Aresta Clássica'));
     });
 
+    test('Subpáginas do Pico (Regras, ExplorarLocal, Comunidade, Apoie e GPS) possuem chaves toString únicas por cragId', () {
+      const regrasA = RegrasPicoNode(cragId: 'pico_a', parent: raiz);
+      const regrasB = RegrasPicoNode(cragId: 'pico_b', parent: raiz);
+      expect(regrasA.toString(), contains('pico_a'));
+      expect(regrasA.toString(), isNot(equals(regrasB.toString())));
+      expect(regrasA.rotuloAmigavel, equals('Regras e recomendações'));
+      expect(regrasA.obterCaminhoCurto(), equals('Início -> Pico (pico_a) -> Regras'));
+      expect(regrasA.copyWithMergedAncestor(regrasA).parent, same(raiz));
+
+      const explorarA = ExplorarLocalNode(cragId: 'pico_a', parent: raiz);
+      const explorarB = ExplorarLocalNode(cragId: 'pico_b', parent: raiz);
+      expect(explorarA.toString(), contains('pico_a'));
+      expect(explorarA.toString(), isNot(equals(explorarB.toString())));
+      expect(explorarA.rotuloAmigavel, equals('Explorar Local'));
+      expect(
+        explorarA.obterCaminhoCurto(),
+        equals('Início -> Pico (pico_a) -> Explorar Local'),
+      );
+      expect(explorarA.copyWithMergedAncestor(explorarA).parent, same(raiz));
+
+      const comunidadeA = ComunidadePicoNode(cragId: 'pico_a', parent: raiz);
+      const comunidadeB = ComunidadePicoNode(cragId: 'pico_b', parent: raiz);
+      expect(comunidadeA.toString(), contains('pico_a'));
+      expect(comunidadeA.toString(), isNot(equals(comunidadeB.toString())));
+      expect(comunidadeA.rotuloAmigavel, equals('Comunidade'));
+      expect(
+        comunidadeA.obterCaminhoCurto(),
+        equals('Início -> Pico (pico_a) -> Comunidade'),
+      );
+      expect(comunidadeA.copyWithMergedAncestor(comunidadeA).parent, same(raiz));
+
+      const apoieA = ApoiePicoNode(cragId: 'pico_a', parent: raiz);
+      const apoieB = ApoiePicoNode(cragId: 'pico_b', parent: raiz);
+      expect(apoieA.toString(), contains('pico_a'));
+      expect(apoieA.toString(), isNot(equals(apoieB.toString())));
+      expect(apoieA.rotuloAmigavel, equals('Apoie'));
+      expect(apoieA.obterCaminhoCurto(), equals('Início -> Pico (pico_a) -> Apoie'));
+      expect(apoieA.copyWithMergedAncestor(apoieA).parent, same(raiz));
+
+      const gpsA = GPSNode(cragId: 'pico_a', parent: raiz);
+      const gpsB = GPSNode(cragId: 'pico_b', parent: raiz);
+      expect(gpsA.toString(), equals('GPSNode(pico_a)'));
+      expect(gpsA.toString(), isNot(equals(gpsB.toString())));
+      expect(gpsA.rotuloAmigavel, equals('GPS'));
+      expect(gpsA.obterCaminhoCurto(), equals('Início -> Pico (pico_a) -> GPS'));
+      expect(gpsA.copyWithMergedAncestor(gpsA).parent, same(raiz));
+    });
   });
 }
