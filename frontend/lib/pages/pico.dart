@@ -601,22 +601,21 @@ class PicoDetailsPageState extends State<PicoDetailsPage> {
                       setor: widget.returnToSetor!,
                       cragId: _viewModel.cragId,
                     );
-                  }
-                });
-              },
-              backgroundColor: context.colors.rustIron,
-              icon: Icon(Icons.map, color: context.colors.chalkWhite),
-              label: Text(
-                tr(ChaveTexto.picoVoltarMapaSetor),
-                style: TextStyle(
-                  color: context.colors.chalkWhite,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            )
-          : null,
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-    );
+                  },
+                  backgroundColor: cores.rustIron,
+                  icon: Icon(Icons.map, color: cores.chalkWhite),
+                  label: Text(
+                    tr(ChaveTexto.picoVoltarMapaSetor),
+                    style: TextStyle(
+                      color: cores.chalkWhite,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                )
+              : null,
+          floatingActionButtonLocation:
+              FloatingActionButtonLocation.centerFloat,
+        );
       },
     );
   }
