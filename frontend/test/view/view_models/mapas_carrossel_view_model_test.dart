@@ -112,5 +112,70 @@ void main() {
       vm.dispose();
     });
 
+    test('resolve contexto de Mapa, Setor avulso e Setor dentro de Grupo', () {
+      final vm = MapasCarrosselViewModel(
+        pico: criarPicoComGrupoESetor(),
+        cragId: 'serra_teste',
+        mapas: const [
+          CarrosselItemData(
+            mapaCaminhoImagem: 'avulso.webp',
+            setorContextNome: 'Setor Avulso',
+          ),
+          CarrosselItemData(
+            mapaCaminhoImagem: 'grupo_setor.webp',
+            setorContextNome: 'Setor do Grupo',
+            grupoContextNome: 'Grupo Principal',
+          ),
+        ],
+      );
+
+      final ctxAvulso = vm.resolverContextoItem(vm.mapas[0]);
+      expect(ctxAvulso.mapa.caminhoImagemMapa, equals('avulso.webp'));
+      expect(ctxAvulso.setor?.nome, equals('Setor Avulso'));
+      expect(ctxAvulso.grupo, isNull);
+
+      final ctxGrupo = vm.resolverContextoItem(vm.mapas[1]);
+      expect(ctxGrupo.mapa.caminhoImagemMapa, equals('grupo_setor.webp'));
+      expect(ctxGrupo.setor?.nome, equals('Setor do Grupo'));
+      expect(ctxGrupo.grupo?.nome, equals('Grupo Principal'));
+
+      vm.dispose();
+    });
+
+    test('pré-carrega mapas não vazios no disco e reporta falhas inesperadas ao AppLogger (Sentry) diferenciando offline', () async {
+      final preCarregados = <String>[];
+      final vm = MapasCarrosselViewModel(
+        pico: Pico()..nome = 'Pico',
+        cragId: 'pico_1',
+        mapas: const [
+          CarrosselItemData(mapaCaminhoImagem: ''),
+          CarrosselItemData(mapaCaminhoImagem: 'ok.webp'),
+          CarrosselItemData(mapaCaminhoImagem: 'offline.webp'),
+          CarrosselItemData(mapaCaminhoImagem: 'corrompido.webp'),
+        ],
+        preCarregadorDisco: ({required picoId, required caminho}) async {
+          preCarregados.add('$picoId:$caminho');
+          if (caminho == 'offline.webp') {
+            throw const SocketException('Sem rede');
+          }
+          if (caminho == 'corrompido.webp') {
+            throw StateError('Falha inesperada de decodificação em cache');
+          }
+          return null;
+        },
+      );
+
+      await vm.preCarregarMapasNoDisco();
+
+      expect(
+        preCarregados,
+        equals(['pico_1:ok.webp', 'pico_1:offline.webp', 'pico_1:corrompido.webp']),
+      );
+      expect(mockLogger.recordedWarnings.length, equals(1));
+      expect(mockLogger.recordedErrors.length, equals(1));
+      expect(mockLogger.recordedErrors.first['stackTrace'], isNotNull);
+
+      vm.dispose();
+    });
   });
 }
