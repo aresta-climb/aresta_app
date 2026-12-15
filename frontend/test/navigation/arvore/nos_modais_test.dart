@@ -47,6 +47,75 @@ void main() {
       expect(mesclado.content, equals('Conteúdo A2'));
     });
 
+    test('MapasCarrosselNode inclui cragId na chave toString e preserva imageProviderOverride ao mesclar', () {
+      const overrideImg = AssetImage('assets/teste.png');
+      const mapas = [
+        CarrosselItemData(
+          mapaCaminhoImagem: 'imagens/mapa_setor.webp',
+          setorContextNome: 'Vale',
+          grupoContextNome: 'Norte',
+          escaladaContextNome: 'Via 1',
+          initialSelectedId: 'm1',
+        ),
+      ];
+      const carrosselA = MapasCarrosselNode(
+        cragId: 'pico_a',
+        initialIndex: 0,
+        mapas: mapas,
+        imageProviderOverride: overrideImg,
+        parent: raiz,
+      );
+      const carrosselB = MapasCarrosselNode(
+        cragId: 'pico_b',
+        initialIndex: 0,
+        mapas: mapas,
+        parent: raiz,
+      );
+      const carrosselAIndiceNovo = MapasCarrosselNode(
+        cragId: 'pico_a',
+        initialIndex: 1,
+        mapas: mapas,
+        parent: carrosselA,
+      );
+      const carrosselVazioA = MapasCarrosselNode(
+        cragId: 'pico_a',
+        initialIndex: 0,
+        mapas: [],
+        parent: raiz,
+      );
+      const carrosselVazioA2 = MapasCarrosselNode(
+        cragId: 'pico_a',
+        initialIndex: 0,
+        mapas: [],
+        parent: raiz,
+      );
+
+      expect(carrosselA.isSameNode(carrosselAIndiceNovo), isTrue);
+      expect(carrosselA.isSameNode(carrosselB), isFalse);
+      expect(carrosselA.isSameNode(raiz), isFalse);
+      expect(carrosselVazioA.isSameNode(carrosselVazioA2), isTrue);
+      expect(carrosselA.toString(), contains('pico_a'));
+      expect(carrosselA.toString(), isNot(equals(carrosselB.toString())));
+      expect(carrosselA.rotuloAmigavel, equals('Mapa'));
+      expect(carrosselA.obterCaminhoCurto(), equals('Início -> Mapa'));
+
+      final carrosselSemPai = MapasCarrosselNode(
+        cragId: 'pico_a',
+        initialIndex: 0,
+        mapas: mapas,
+        parent: null,
+      );
+      expect(
+        carrosselSemPai.obterCaminhoCurto(),
+        equals('Início -> Pico (pico_a) -> Mapa'),
+      );
+
+      final mesclado = carrosselAIndiceNovo.copyWithMergedAncestor(carrosselA)
+          as MapasCarrosselNode;
+      expect(mesclado.initialIndex, equals(1));
+      expect(mesclado.imageProviderOverride, same(overrideImg));
+      expect(mesclado.parent, same(raiz));
+    });
 
     test('ControlesNode diferencia cragId, mescla com ancestral e formata caminho curto', () {
       const controlesA = ControlesNode(cragId: 'pico_a', parent: raiz);
