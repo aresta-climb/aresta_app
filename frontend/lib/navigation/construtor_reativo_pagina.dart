@@ -26,7 +26,7 @@ class _ProvedorResolverCroqui extends InheritedWidget {
 /// Um builder reativo que escuta as atualizações do `DatasetRepository` e
 /// redesenha a página atual com os dados mais recentes do croqui.
 /// Ideal para o Hot Reload do modo experimental.
-class PageListenableBuilder extends StatelessWidget {
+class PageListenableBuilder extends StatefulWidget {
   final String cragId;
   final String? setorNome;
   final String? grupoNome;
@@ -61,7 +61,35 @@ class PageListenableBuilder extends StatelessWidget {
   }
 
   @override
+  State<PageListenableBuilder> createState() => _PageListenableBuilderState();
+}
+
+class _PageListenableBuilderState extends State<PageListenableBuilder> {
+  Pico? _ultimoPicoIndexado;
+  Croqui? _ultimoCroquiIndexado;
+  DatasetResolver? _resolverMemoizado;
+
+  DatasetResolver _obterResolverMemoizado(Pico pico, Croqui croqui) {
+    if (_resolverMemoizado != null &&
+        identical(_ultimoPicoIndexado, pico) &&
+        identical(_ultimoCroquiIndexado, croqui)) {
+      return _resolverMemoizado!;
+    }
+    _ultimoPicoIndexado = pico;
+    _ultimoCroquiIndexado = croqui;
+    _resolverMemoizado = DatasetResolver(pico: pico, croqui: croqui);
+    return _resolverMemoizado!;
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final cragId = widget.cragId;
+    final datasetRepo = widget.datasetRepo;
+    final setorNome = widget.setorNome;
+    final grupoNome = widget.grupoNome;
+    final escaladaNome = widget.escaladaNome;
+    final builder = widget.builder;
+
     return ValueListenableBuilder<TopoDataset?>(
       valueListenable: datasetRepo.activeDataset,
       builder: (context, topoDataset, child) {
@@ -140,9 +168,9 @@ class PageListenableBuilder extends StatelessWidget {
         try {
           final picoResolvido = pico;
           final croquiResolvido = croqui;
-          final consultaCroqui = DatasetResolver(
-            pico: picoResolvido,
-            croqui: croquiResolvido,
+          final consultaCroqui = _obterResolverMemoizado(
+            picoResolvido,
+            croquiResolvido,
           );
           final res = DatasetResolver.resolve(
             pico: picoResolvido,
