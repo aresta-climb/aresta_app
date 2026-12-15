@@ -81,4 +81,41 @@ class SubpaginasPicoViewModel {
   /// Indica se há patrocinadores cadastrados para o pico.
   bool get temPatrocinadores => pico.patrocinadores.isNotEmpty;
 
+  /// Abre a rota/localização do pico no Google Maps quando disponível.
+  Future<void> abrirGoogleMaps() async {
+    final url = urlGoogleMaps;
+    if (url == null) return;
+    await _abrirLinkExterno(url, 'Google Maps');
+  }
+
+  /// Abre a página externa de filiação da associação local do pico quando configurada.
+  Future<void> abrirAssociacaoLocal() async {
+    if (!exibirAssociacaoLocal) return;
+    await _abrirLinkExterno(
+      pico.urlFiliacaoAssociacao.trim(),
+      pico.nomeAssociacao,
+    );
+  }
+
+  /// Copia a chave PIX de manutenção do pico para a área de transferência e registra telemetria.
+  void copiarChavePix() {
+    unawaited(Clipboard.setData(ClipboardData(text: pico.chavePixManutencao)));
+    TelemetryService.instance.logApoioPix(cragId);
+  }
+
+  /// Abre o cliente de e-mail padrão para contato sobre patrocínio do pico.
+  Future<void> abrirContatoPatrocinio() async {
+    await _abrirUri(
+      Uri.parse('mailto:contato@aresta.app?subject=Patrocinio ${pico.nome}'),
+    );
+  }
+
+  /// Abre o cliente de e-mail padrão para envio de sugestão ou correção sobre o pico.
+  Future<void> abrirEnvioSugestao() async {
+    await _abrirUri(
+      Uri.parse(
+        'mailto:contato@aresta.app?subject=Sugestão/Correção ${pico.nome}',
+      ),
+    );
+  }
 }
