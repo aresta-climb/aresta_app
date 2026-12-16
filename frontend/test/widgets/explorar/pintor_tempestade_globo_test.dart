@@ -44,8 +44,9 @@ void main() {
     latitude: -20.5,
     longitude: -43.8,
     intensidadeMmHora: 6.5,
-    ventoRumoGraus: 55.0,
-    ventoVelocidadeKmh: 28.0,
+    deslocamentoRumoGraus: 55.0,
+    deslocamentoKmh: 28.0,
+    deslocamentoMedido: true,
     contornoExterno: [
       PontoContornoGeo(longitude: -46.2, latitude: -22.6),
       PontoContornoGeo(longitude: -41.6, latitude: -22.2),
@@ -101,8 +102,9 @@ void main() {
               latitude: -19.0,
               longitude: -41.4,
               intensidadeMmHora: 4.8,
-              ventoRumoGraus: 95.0,
-              ventoVelocidadeKmh: 22.0,
+              deslocamentoRumoGraus: 95.0,
+              deslocamentoKmh: 22.0,
+              deslocamentoMedido: true,
               contornoExterno: [
                 PontoContornoGeo(longitude: -41.9, latitude: -19.5),
                 PontoContornoGeo(longitude: -40.9, latitude: -19.4),
@@ -117,8 +119,9 @@ void main() {
               latitude: -17.2,
               longitude: -42.5,
               intensidadeMmHora: 2.2,
-              ventoRumoGraus: 120.0,
-              ventoVelocidadeKmh: 16.0,
+              deslocamentoRumoGraus: 120.0,
+              deslocamentoKmh: 16.0,
+              deslocamentoMedido: true,
               contornoExterno: [
                 PontoContornoGeo(longitude: -43.0, latitude: -17.7),
                 PontoContornoGeo(longitude: -42.0, latitude: -17.6),
@@ -133,8 +136,9 @@ void main() {
               latitude: -23.4,
               longitude: -45.5,
               intensidadeMmHora: 0.5,
-              ventoRumoGraus: 25.0,
-              ventoVelocidadeKmh: 9.0,
+              deslocamentoRumoGraus: 25.0,
+              deslocamentoKmh: 9.0,
+              deslocamentoMedido: true,
               contornoExterno: [
                 PontoContornoGeo(longitude: -46.0, latitude: -23.8),
                 PontoContornoGeo(longitude: -45.0, latitude: -23.7),
@@ -231,8 +235,9 @@ void main() {
             latitude: 0.0,
             longitude: 179.0,
             intensidadeMmHora: 5.0,
-            ventoRumoGraus: 90.0,
-            ventoVelocidadeKmh: 30.0,
+            deslocamentoRumoGraus: 90.0,
+            deslocamentoKmh: 30.0,
+            deslocamentoMedido: true,
             contornoExterno: [
               PontoContornoGeo(longitude: 165.0, latitude: -8.0),
               PontoContornoGeo(longitude: 172.0, latitude: -8.0),
@@ -307,8 +312,9 @@ void main() {
             latitude: -20.0,
             longitude: -43.5,
             intensidadeMmHora: 6.0,
-            ventoRumoGraus: 45.0, // move para NE -> veio de SW (-22.2, -45.7)
-            ventoVelocidadeKmh: 28.0,
+            deslocamentoRumoGraus: 45.0, // move para NE -> veio de SW (-22.2, -45.7)
+            deslocamentoKmh: 28.0,
+            deslocamentoMedido: true,
             contornoExterno: [
               PontoContornoGeo(longitude: -44.2, latitude: -20.7),
               PontoContornoGeo(longitude: -42.8, latitude: -20.7),
@@ -345,8 +351,9 @@ void main() {
             latitude: -18.0,
             longitude: -41.0,
             intensidadeMmHora: 5.5,
-            ventoRumoGraus: 30.0,
-            ventoVelocidadeKmh: 18.0,
+            deslocamentoRumoGraus: 30.0,
+            deslocamentoKmh: 18.0,
+            deslocamentoMedido: true,
             contornoExterno: [
               PontoContornoGeo(longitude: -41.18, latitude: -18.18),
               PontoContornoGeo(longitude: -40.82, latitude: -18.18),
@@ -487,6 +494,54 @@ void main() {
           faseSegundos: 0.5,
         );
         expect(qNorte3D.any((b) => b > 0), isTrue);
+      },
+    );
+
+    test(
+      'mantém frente sinótica parada e sem trilha retroprojetada quando fonte_deslocamento é indisponível',
+      () async {
+        final ctrl = ControladorCameraGlobo(
+          latitudeInicial: -21.2,
+          longitudeInicial: -44.8,
+          lodInicial: 0.45,
+        );
+        addTearDown(ctrl.dispose);
+
+        const frenteSemDeslocamento = BolhaAtivaRenderizavel(
+          bolha: BolhaChuvaRegional(
+            id: 'frente_estacionaria',
+            latitude: -20.0,
+            longitude: -43.5,
+            intensidadeMmHora: 6.0,
+            deslocamentoRumoGraus: 45.0,
+            deslocamentoKmh: 0.0,
+            deslocamentoMedido: false,
+            contornoExterno: [
+              PontoContornoGeo(longitude: -44.2, latitude: -20.7),
+              PontoContornoGeo(longitude: -42.8, latitude: -20.7),
+              PontoContornoGeo(longitude: -42.8, latitude: -19.3),
+              PontoContornoGeo(longitude: -44.2, latitude: -19.3),
+            ],
+          ),
+          nivelIntensidade: NivelIntensidadeChuva.forte,
+        );
+
+        final pixels = await _renderizarPixels(
+          ctrl: ctrl,
+          bolhas: const [frenteSemDeslocamento],
+          faseSegundos: 0.5,
+        );
+
+        // Na região barlavento (-22.2, -45.7) onde haveria rastro de 6h, não pode haver nenhuma trilha inventada
+        final ptBarlavento = ctrl.projetarCoordenada(
+          latitude: -22.2,
+          longitude: -45.7,
+          elevacaoMetros: 0.0,
+          tamanhoTela: const ui.Size(220, 220),
+        );
+        final idxBarlavento =
+            (ptBarlavento.y.round() * 220 + ptBarlavento.x.round()) * 4;
+        expect(pixels[idxBarlavento + 3], equals(0));
       },
     );
   });

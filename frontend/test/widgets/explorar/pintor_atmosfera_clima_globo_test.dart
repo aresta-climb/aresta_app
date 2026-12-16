@@ -44,8 +44,9 @@ void main() {
             latitude: -20.0,
             longitude: -44.0,
             intensidadeMmHora: 9.5,
-            ventoRumoGraus: 120.0,
-            ventoVelocidadeKmh: 28.0,
+            deslocamentoRumoGraus: 120.0,
+            deslocamentoKmh: 28.0,
+            deslocamentoMedido: true,
             contornoExterno: [
               PontoContornoGeo(longitude: -46.2, latitude: -22.2),
               PontoContornoGeo(longitude: -41.8, latitude: -22.2),
@@ -60,8 +61,9 @@ void main() {
             latitude: -12.0,
             longitude: -48.0,
             intensidadeMmHora: 1.2,
-            ventoRumoGraus: 90.0,
-            ventoVelocidadeKmh: 12.0,
+            deslocamentoRumoGraus: 90.0,
+            deslocamentoKmh: 12.0,
+            deslocamentoMedido: true,
             contornoExterno: [
               PontoContornoGeo(longitude: -48.2, latitude: -12.2),
               PontoContornoGeo(longitude: -47.8, latitude: -12.2),
@@ -79,8 +81,6 @@ void main() {
             longitude: -44.0,
             potenciaFrpMw: 92.0,
             totalFocos: 7,
-            ventoRumoGraus: 260.0,
-            ventoVelocidadeKmh: 22.0,
             contornoExterno: [
               PontoContornoGeo(longitude: -45.5, latitude: -21.5),
               PontoContornoGeo(longitude: -42.5, latitude: -21.5),
@@ -95,8 +95,6 @@ void main() {
             longitude: -49.0,
             potenciaFrpMw: 15.0,
             totalFocos: 2,
-            ventoRumoGraus: 180.0,
-            ventoVelocidadeKmh: 10.0,
             contornoExterno: [
               PontoContornoGeo(longitude: -49.2, latitude: -11.2),
               PontoContornoGeo(longitude: -48.8, latitude: -11.2),
@@ -111,8 +109,6 @@ void main() {
             longitude: 179.9,
             potenciaFrpMw: 20.0,
             totalFocos: 2,
-            ventoRumoGraus: 90.0,
-            ventoVelocidadeKmh: 12.0,
             contornoExterno: [
               PontoContornoGeo(longitude: 179.6, latitude: -20.2),
               PontoContornoGeo(longitude: -179.6, latitude: -20.2),

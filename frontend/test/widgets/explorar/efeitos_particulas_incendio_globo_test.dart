@@ -64,8 +64,6 @@ void main() {
         longitude: -44.0,
         potenciaFrpMw: 80.0,
         totalFocos: 6,
-        ventoRumoGraus: 90.0,
-        ventoVelocidadeKmh: 18.0,
         contornoExterno: [
           PontoContornoGeo(longitude: -44.2, latitude: -20.2),
           PontoContornoGeo(longitude: -43.8, latitude: -20.2),
@@ -167,6 +165,38 @@ void main() {
         quadrosPorSeveridade[NivelSeveridadeIncendio.alto],
         isNot(equals(quadrosPorSeveridade[NivelSeveridadeIncendio.extremo])),
       );
+    });
+
+    test('balancoSuaveFumaca oscila simetricamente em ±0.32 com média nula no período de 9 s e fases distintas por foco', () {
+      const amostras = 90;
+      var somaDx = 0.0;
+      for (var i = 0; i < amostras; i++) {
+        final t =
+            i * (EfeitosParticulasIncendioGlobo.periodoBalancoFumacaSegundos / amostras);
+        final v = EfeitosParticulasIncendioGlobo.balancoSuaveFumaca(
+          faseSegundos: t,
+          idIncendio: 'foco_serra_cipo',
+        );
+        expect(v.dy, equals(0.0));
+        expect(
+          v.dx.abs(),
+          lessThanOrEqualTo(
+            EfeitosParticulasIncendioGlobo.amplitudeBalancoFumaca + 1e-9,
+          ),
+        );
+        somaDx += v.dx;
+      }
+      expect(somaDx / amostras, closeTo(0.0, 1e-6));
+
+      final vA = EfeitosParticulasIncendioGlobo.balancoSuaveFumaca(
+        faseSegundos: 1.0,
+        idIncendio: 'foco_norte',
+      );
+      final vB = EfeitosParticulasIncendioGlobo.balancoSuaveFumaca(
+        faseSegundos: 1.0,
+        idIncendio: 'foco_sul',
+      );
+      expect(vA.dx, isNot(closeTo(vB.dx, 1e-4)));
     });
   });
 }
