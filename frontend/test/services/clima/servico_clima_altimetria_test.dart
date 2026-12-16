@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/data/modelos/modelos_clima_pico.dart';
 import 'package:frontend/services/clima/armazenamento_clima_local.dart';
 import 'package:frontend/services/clima/servico_clima_altimetria.dart';
+import 'package:frontend/services/firebase/app_logger.dart';
 
 import '../../fakes/cliente_clima_altimetria_fake.dart';
 
@@ -27,6 +28,7 @@ void main() {
   late ArmazenamentoClimaLocal armazenamento;
 
   setUp(() async {
+    AppLogger.resetForTesting();
     dirTemp = await Directory.systemTemp.createTemp('srv_clima_alt_test_');
     armazenamento = ArmazenamentoClimaLocal(
       provedorDiretorioBase: () async => dirTemp.path,
@@ -34,6 +36,7 @@ void main() {
   });
 
   tearDown(() async {
+    AppLogger.resetForTesting();
     if (dirTemp.existsSync()) {
       dirTemp.deleteSync(recursive: true);
     }
@@ -41,20 +44,31 @@ void main() {
 
   group('ServicoClimaAltimetria', () {
     test(
-      'deve carregar semente offline inicial, hidratar cache em disco, sincronizar com TTL de 10min e avaliar radar ao vivo + umidade de 5 dias',
+      'hidrata cache e histórico em disco, sincroniza snapshot (TTL 10min) e histórico (TTL 6h) e avalia umidade observada',
       () async {
-        // Pre-popula disco para exercitar hidratacao inicial
         await armazenamento.salvarSnapshot(
           SnapshotClimaAltimetria(
             geradoEm: DateTime.utc(2026, 11, 24),
             bolhasChuva: const [],
-            chuvaPorPico: const {},
             altimetriaPorPico: const {
               'pico_cache_previo': CotaAltimetricaPico(
                 altitudeBaseMetros: 500,
                 altitudePicoMetros: 910,
               ),
             },
+          ),
+        );
+        await armazenamento.salvarHistoricoChuva(
+          HistoricoChuvaSincronizado(
+            registros: [
+              RegistroHistoricoChuvaPico(
+                picoId: 'pico_seco_medido',
+                data: DateTime.utc(2026, 11, 24),
+                status: StatusMedicaoChuva.medido,
+                milimetros: 0.0,
+              ),
+            ],
+            atualizadoEm: DateTime.utc(2026, 11, 25, 1, 0),
           ),
         );
 
@@ -68,8 +82,9 @@ void main() {
                 latitude: -20.04,
                 longitude: -44.24,
                 intensidadeMmHora: 5.8,
-                ventoRumoGraus: 52.0,
-                ventoVelocidadeKmh: 24.0,
+                deslocamentoRumoGraus: 52.0,
+                deslocamentoKmh: 24.0,
+                deslocamentoMedido: true,
                 contornoExterno: [
                   PontoContornoGeo(longitude: -45.0, latitude: -21.0),
                   PontoContornoGeo(longitude: -43.2, latitude: -20.8),
@@ -84,8 +99,6 @@ void main() {
                 longitude: -43.62,
                 potenciaFrpMw: 38.0,
                 totalFocos: 4,
-                ventoRumoGraus: 275.0,
-                ventoVelocidadeKmh: 18.0,
                 contornoExterno: [
                   PontoContornoGeo(longitude: -43.70, latitude: -19.40),
                   PontoContornoGeo(longitude: -43.54, latitude: -19.39),
@@ -93,15 +106,15 @@ void main() {
                 ],
               ),
             ],
-            chuvaPorPico: {
-              'br_mg_igarape_pedra_grande': [
-                EventoChuvaPico(
-                  data: DateTime.utc(2026, 11, 25),
-                  milimetros: 22.0,
-                  bolhaId: 'frente_mg',
-                ),
-              ],
+            chuva24hPorPico: const {
+              'br_mg_igarape_pedra_grande': Chuva24hPico(
+                status: StatusMedicaoChuva.medido,
+                milimetros: 22.0,
+                estacaoNome: 'Igarapé Centro',
+                distanciaKm: 4.2,
+              ),
             },
+            picosSobRadar: const {'pico_sob_radar'},
             altimetriaPorPico: const {
               'br_mg_igarape_pedra_grande': CotaAltimetricaPico(
                 altitudeBaseMetros: 982,
@@ -113,6 +126,22 @@ void main() {
               ),
             },
           ),
+          historicoInicial: [
+            RegistroHistoricoChuvaPico(
+              picoId: 'br_mg_igarape_pedra_grande',
+              data: DateTime.utc(2026, 11, 24),
+              status: StatusMedicaoChuva.medido,
+              milimetros: 15.0,
+              estacaoNome: 'Igarapé Centro',
+              distanciaKm: 4.2,
+            ),
+            RegistroHistoricoChuvaPico(
+              picoId: 'pico_seco_medido',
+              data: DateTime.utc(2026, 11, 24),
+              status: StatusMedicaoChuva.medido,
+              milimetros: 0.0,
+            ),
+          ],
         );
 
         final servico = ServicoClimaAltimetria(
@@ -123,14 +152,15 @@ void main() {
 
         expect(servico.inicializado, isFalse);
         expect(servico.temSnapshotClima, isFalse);
+        expect(servico.temHistoricoChuva, isFalse);
         await servico.inicializar();
         expect(servico.inicializado, isTrue);
         expect(servico.temSnapshotClima, isTrue);
-        // Chamada idempotente
-        await servico.inicializar();
+        expect(servico.temHistoricoChuva, isTrue);
+        await servico.inicializar(); // idempotente
         expect(servico.obterAltitudePico('pico_cache_previo'), equals(910));
 
-        // Quando todos os picos informados ja existem na semente local, busca APENAS estado_clima_picos
+        // 14:00 - 01:00 = 13h >= TTL 6h -> sincroniza snapshot E histórico
         expect(
           await servico.sincronizarSeNecessario(
             idsPicosCatalogo: const ['br_mg_igarape_pedra_grande'],
@@ -139,24 +169,32 @@ void main() {
         );
         expect(fake.totalChamadas, equals(1));
         expect(fake.totalChamadasComAltimetria, equals(0));
+        expect(fake.totalChamadasHistorico, equals(1));
         expect(
           servico.obterUmidadePico('br_mg_igarape_pedra_grande').nivel,
           equals(NivelUmidadePico.possivelmenteUmido),
         );
         expect(
-          servico.obterUmidadePico('pico_seco_sem_chuva').nivel,
+          servico.obterUmidadePico('pico_sob_radar').nivel,
+          equals(NivelUmidadePico.possivelmenteUmido),
+        );
+        expect(
+          servico.obterUmidadePico('pico_seco_medido').nivel,
           equals(NivelUmidadePico.seco),
         );
-        expect(servico.bolhasAtivas.length, equals(1));
-        expect(servico.bolhasAtivas.single.bolha.id, equals('frente_mg'));
-        expect(servico.bolhasIncendioAtivas.length, equals(1));
         expect(
-          servico.bolhasIncendioAtivas.single.incendio.id,
-          equals('fogo_cipo'),
+          servico.obterUmidadePico('pico_sem_nenhuma_medicao').nivel,
+          equals(NivelUmidadePico.semMedicao),
         );
+        final resumoIgarape =
+            servico.obterResumoHistoricoChuva('br_mg_igarape_pedra_grande');
+        expect(resumoIgarape.totalMm, closeTo(15.0, 1e-6));
+        expect(resumoIgarape.chuva24h?.milimetros, closeTo(22.0, 1e-6));
 
-        // Dentro do TTL de 10min sem pico novo -> nao refaz requisicao
-        expect(ServicoClimaAltimetria.ttlSincronizacao, const Duration(minutes: 10));
+        expect(servico.bolhasAtivas.single.bolha.id, equals('frente_mg'));
+        expect(servico.bolhasIncendioAtivas.single.incendio.id, equals('fogo_cipo'));
+
+        // Dentro de 10min -> não refaz requisição
         relogio = relogio.add(const Duration(minutes: 5));
         expect(
           await servico.sincronizarSeNecessario(
@@ -165,7 +203,7 @@ void main() {
           isFalse,
         );
 
-        // Ao completar 10 minutos, atualiza o snapshot automaticamente
+        // Após 10min (mas < 6h) -> atualiza snapshot, porém preserva histórico sem nova chamada
         relogio = relogio.add(const Duration(minutes: 5));
         expect(
           await servico.sincronizarSeNecessario(
@@ -173,6 +211,23 @@ void main() {
           ),
           isTrue,
         );
+        expect(fake.totalChamadasHistorico, equals(1));
+
+        // Após 6h -> renova histórico também; se falhar com erro definitivo, reporta ao AppLogger mantendo cache
+        relogio = relogio.add(const Duration(hours: 6));
+        Object? erroHistoricoReportado;
+        AppLogger.instance.aoRegistrarErroOuCrash = (erro, st, msg, {required fatal}) {
+          erroHistoricoReportado = erro;
+        };
+        fake.erroHistoricoSimulado = const FormatException('Contrato violado');
+        expect(await servico.sincronizarSeNecessario(), isTrue);
+        expect(fake.totalChamadasHistorico, equals(2));
+        expect(erroHistoricoReportado, isA<FormatException>());
+        expect(
+          servico.obterResumoHistoricoChuva('br_mg_igarape_pedra_grande').totalMm,
+          closeTo(15.0, 1e-6),
+        );
+        fake.erroHistoricoSimulado = null;
 
         // Se surgir pico novo ausente da altimetria local, sincroniza imediatamente incluindo altimetria
         expect(
@@ -190,24 +245,21 @@ void main() {
           equals(680),
         );
 
-        expect(await servico.sincronizarSeNecessario(forcar: true), isTrue);
-
         relogio = relogio.add(const Duration(hours: 2));
         fake.erroSimulado = const SocketException('Sem rede na rocha');
         expect(await servico.sincronizarSeNecessario(), isFalse);
 
         servico.dispose();
 
-        // Verifica tolerancia caso assetBundle falhe e construtor com relogio padrao
         final servicoAssetFalho = ServicoClimaAltimetria(
-          armazenamento: armazenamento,
+          armazenamento: ArmazenamentoClimaMemoriaFake(),
           fonteRemota: fake,
           assetBundle: _AssetBundleFalho(),
         );
         await servicoAssetFalho.inicializar();
         expect(
           servicoAssetFalho.obterUmidadePico('inexistente').nivel,
-          NivelUmidadePico.seco,
+          NivelUmidadePico.semMedicao,
         );
         servicoAssetFalho.dispose();
         final servicoPadrao = ServicoClimaAltimetria();
@@ -219,25 +271,10 @@ void main() {
     test(
       'obterUmidadePico respeita a data civil local do dispositivo sem adiantar para o dia seguinte após 21h BRT (00h UTC)',
       () async {
-        // 25/11 às 22:30 BRT corresponde a 26/11 às 01:30 UTC: o usuário ainda está no dia 25!
         final fake = ClienteClimaAltimetriaFake(
           snapshotInicial: SnapshotClimaAltimetria(
             geradoEm: DateTime.utc(2026, 11, 26, 1, 15),
             bolhasChuva: const [],
-            chuvaPorPico: {
-              'pico_com_evento_utc_adiantado': [
-                EventoChuvaPico(
-                  data: DateTime.utc(2026, 11, 26),
-                  milimetros: 18.0,
-                ),
-              ],
-              'pico_chuva_hoje_25': [
-                EventoChuvaPico(
-                  data: DateTime.utc(2026, 11, 25),
-                  milimetros: 12.0,
-                ),
-              ],
-            },
             altimetriaPorPico: const {
               'pico_com_evento_utc_adiantado': CotaAltimetricaPico(
                 altitudeBaseMetros: 800,
@@ -249,6 +286,26 @@ void main() {
               ),
             },
           ),
+          historicoInicial: [
+            RegistroHistoricoChuvaPico(
+              picoId: 'pico_com_evento_utc_adiantado',
+              data: DateTime.utc(2026, 11, 24),
+              status: StatusMedicaoChuva.medido,
+              milimetros: 0.0,
+            ),
+            RegistroHistoricoChuvaPico(
+              picoId: 'pico_com_evento_utc_adiantado',
+              data: DateTime.utc(2026, 11, 26),
+              status: StatusMedicaoChuva.medido,
+              milimetros: 18.0,
+            ),
+            RegistroHistoricoChuvaPico(
+              picoId: 'pico_chuva_hoje_25',
+              data: DateTime.utc(2026, 11, 25),
+              status: StatusMedicaoChuva.medido,
+              milimetros: 12.0,
+            ),
+          ],
         );
 
         final servico = ServicoClimaAltimetria(
@@ -262,13 +319,11 @@ void main() {
         await servico.inicializar();
         await servico.sincronizarSeNecessario(forcar: true);
 
-        // Evento datado de 26/11 não pode aparecer enquanto o calendário local ainda é 25/11
         expect(
           servico.obterUmidadePico('pico_com_evento_utc_adiantado').nivel,
           equals(NivelUmidadePico.seco),
         );
 
-        // Evento de 25/11 permanece no dia 0 da janela de 4 dias com data formatada 25/11
         final estado25 = servico.obterUmidadePico('pico_chuva_hoje_25');
         expect(estado25.nivel, equals(NivelUmidadePico.possivelmenteUmido));
         expect(estado25.dataChuvaFormatadaCurta, equals('25/11'));
@@ -278,7 +333,6 @@ void main() {
           equals(800),
         );
 
-        // Exercita singleton compartilhado, substituição de instância existente, redefinirParaTestes e relógios padrão
         expect(ServicoClimaAltimetria.instancia, isNotNull);
         final servicoRelogiosPadrao = ServicoClimaAltimetria(
           armazenamento: armazenamento,
