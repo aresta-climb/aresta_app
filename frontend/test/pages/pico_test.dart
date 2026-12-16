@@ -40,6 +40,8 @@ import 'package:frontend/utils/construtor_caminho_trajeto.dart';
 import 'package:frontend/view/view_models/pico_view_model.dart';
 import '../fakes/cliente_clima_altimetria_fake.dart';
 import '../mocks/mock_telemetria.dart';
+import '../mocks/mock_geolocator_platform.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:flutter/material.dart';
 
 class _NotificadorDownloadComLatencia extends GerenciadorNotificacaoDownload {
@@ -2132,6 +2134,9 @@ void main() {
         testWidgets(
           'fluxo completo: excluir guia offline em Meus Croquis, voltar pelo BackButton da AppBar exibindo ModalConfirmacaoSaida com PicoDetailsPage montada e sair sem salvar sem crash mesmo se State for desmontado',
           (WidgetTester tester) async {
+            // MeusCroquisNode agora é empilhado sobre a aba Início, que solicita a localização
+            // no carrossel de picos próximos: a fronteira nativa do GPS usa o fake determinístico.
+            GeolocatorPlatform.instance = MockGeolocatorPlatform();
             tester.view.physicalSize = const Size(800, 2400);
             tester.view.devicePixelRatio = 1.0;
             addTearDown(tester.view.resetPhysicalSize);

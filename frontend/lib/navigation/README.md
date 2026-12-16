@@ -45,7 +45,7 @@ lib/navigation/
 - **`NavNode`**: Armazena somente identificadores em texto (`cragId`, `setorNome`, `escaladaNome`, `mapaCaminhoImagem`), sem reter instâncias Protobuf.
 - **`ArvoreNavegacao`**: Imutável. Calcula transições (`navegarPara`), retorno (`voltar`, saltando `PerfilNode` quando o usuário não está autenticado), retorno à raiz (`irParaRaiz`) e remoção de nós de perfil/caderneta (`podarNosPerfilECaderneta`) quando as interações são desativadas nas configurações.
 - **`PageListenableBuilder`**: Lê os IDs do `NavNode` e injeta os objetos atuais de `DatasetRepository` na página, atualizando a UI quando o croqui muda em segundo plano.
-- **`TreeNavigationWrapper`**: Mantém as 5 abas base em um `IndexedStack` (pausando `TickerMode` nas abas inativas ou cobertas), atualiza páginas empilhadas in-place em `Navigator(pages: ...)` preservando chaves únicas por `cragId` e trata o botão voltar do sistema via `PopScope`.
+- **`TreeNavigationWrapper`**: Mantém as 4 abas base (`Início`, `Explorar`, `Comunidade` e `Perfil`) em um `IndexedStack` (pausando `TickerMode` nas abas inativas ou cobertas), empilha `MeusCroquisNode` e subpáginas declarativamente em `Navigator(pages: ...)` preservando chaves únicas por `cragId` e trata o botão voltar do sistema via `PopScope`.
 
 ## Uso da API `AppNav`
 
@@ -61,6 +61,7 @@ AppNav.toTextoModal(context, titulo: titulo, conteudo: markdown, cragId: id);
 AppNav.toSetor(context, setor: setor);
 AppNav.toVia(context, escalada: escalada, setor: setor);
 AppNav.toMapas(context, cragId: id, mapas: itens);
+AppNav.toMeusCroquis(context);
 AppNav.abrirPerfilOuLogin(context);
 AppNav.toSettings(context);
 

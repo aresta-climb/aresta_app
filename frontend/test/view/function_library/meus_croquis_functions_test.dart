@@ -477,6 +477,84 @@ void main() {
       expect(treeController.currentNode, isA<MeusCroquisNode>());
       expect(find.text('Erro ao abrir o guia offline.'), findsOneWidget);
     });
+
+    testWidgets('exibe ícone de imagem indisponível quando a miniatura declarada não pode ser resolvida', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: OfflineCragCard(
+              dados: const CardCroquiViewModel(
+                id: '',
+                titulo: 'SEM IDENTIFICADOR',
+                textoEstatisticas: '',
+                caminhoMiniatura: 'imagens/capa.webp',
+              ),
+              onAbrir: () {},
+              onExcluir: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+
+      expect(find.byIcon(Icons.broken_image), findsOneWidget);
+    });
+
+    testWidgets('diálogo de exclusão retorna true ao confirmar, false ao cancelar e feedback distingue sucesso e falha', (
+      WidgetTester tester,
+    ) async {
+      final resultados = <bool>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => Column(
+                children: [
+                  TextButton(
+                    onPressed: () async => resultados.add(
+                      await exibirDialogoConfirmarExclusaoCroqui(context, 'Pedra do Baú'),
+                    ),
+                    child: const Text('ABRIR DIALOGO'),
+                  ),
+                  TextButton(
+                    onPressed: () => exibirResultadoExclusaoCroqui(context, sucesso: false),
+                    child: const Text('FALHA'),
+                  ),
+                  TextButton(
+                    onPressed: () => exibirResultadoExclusaoCroqui(context, sucesso: true),
+                    child: const Text('SUCESSO'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('ABRIR DIALOGO'));
+      await tester.pumpAndSettle();
+      expect(find.text('Deseja excluir o guia de Pedra do Baú?'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('btn_cancelar_exclusao_croqui')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('ABRIR DIALOGO'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('btn_confirmar_exclusao_croqui')));
+      await tester.pumpAndSettle();
+      expect(resultados, equals([false, true]));
+
+      await tester.tap(find.text('FALHA'));
+      await tester.pump();
+      expect(find.text('Erro ao excluir guia.'), findsOneWidget);
+
+      await tester.tap(find.text('SUCESSO'));
+      await tester.pump();
+      expect(find.text('Guia excluído.'), findsOneWidget);
+      expect(find.text('Erro ao excluir guia.'), findsNothing);
+    });
   });
 }
 

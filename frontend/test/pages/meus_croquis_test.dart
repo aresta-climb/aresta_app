@@ -1,4 +1,4 @@
-﻿// SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+// SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:io';
@@ -84,8 +84,63 @@ void main() {
       expect(find.text('MEUS CROQUIS'), findsOneWidget);
       expect(find.text('ARMAZENAMENTO OFFLINE'), findsOneWidget);
       expect(find.text('Nenhum croqui salvo offline ainda.'), findsOneWidget);
+      expect(
+        find.byKey(const Key('btn_voltar_meus_croquis')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('btn_meus_croquis_ir_explorar')),
+        findsOneWidget,
+      );
       expect(find.byType(OfflineCragCard), findsNothing);
     });
+
+    testWidgets(
+      'MeusCroquisPage empilhada como MeusCroquisNode volta pelo cabeçalho, navega para Explorar no estado vazio e descarta ViewModel próprio ao sair',
+      (WidgetTester tester) async {
+        repositorio.loadEmpty();
+        final tree = TreeNavigationController(
+          estadoInicial: const ArvoreNavegacao(
+            noAtual: MeusCroquisNode(HomeNode()),
+          ),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: repositorio,
+              syncService: servicoSync,
+              treeController: tree,
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(find.byType(MeusCroquisPage), findsOneWidget);
+        expect(find.byKey(const Key('btn_voltar_meus_croquis')), findsOneWidget);
+
+        // 1. Tocar em "Explorar croquis" no estado vazio navega para BrowseNode(HomeNode)
+        await tester.tap(find.byKey(const Key('btn_meus_croquis_ir_explorar')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(tree.currentNode, isA<BrowseNode>());
+        expect(tree.currentNode.parent, isA<HomeNode>());
+
+        // 2. Empilha MeusCroquisNode sobre BrowseNode e toca no botão Voltar do cabeçalho
+        tree.navigateTo(MeusCroquisNode(tree.currentNode));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.byType(MeusCroquisPage), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('btn_voltar_meus_croquis')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(tree.currentNode, isA<BrowseNode>());
+      },
+    );
 
     testWidgets('renderiza OfflineCragCard quando há croquis salvos offline', (
       WidgetTester tester,
@@ -114,6 +169,36 @@ void main() {
       expect(find.byType(OfflineCragCard), findsOneWidget);
       expect(find.text('PICO DA NEBLINA'), findsOneWidget);
       expect(find.text('AMAZONAS'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.delete_outline));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+
+      // Cancelar preserva o guia salvo sem exibir feedback de exclusão
+      await tester.tap(find.byKey(const Key('btn_cancelar_exclusao_croqui')));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(OfflineCragCard), findsOneWidget);
+      expect(find.text('Guia excluído.'), findsNothing);
+
+      // Confirmar remove a pasta real do guia e exibe o feedback de sucesso
+      final pastaGuia = Directory('${tempDir.path}/downloads/croqui_1');
+      await tester.runAsync(() async {
+        pastaGuia.createSync(recursive: true);
+        File('${pastaGuia.path}/compilado.binarypb').writeAsBytesSync([0]);
+      });
+      await tester.tap(find.byIcon(Icons.delete_outline));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('btn_confirmar_exclusao_croqui')));
+      for (var i = 0; i < 20 && find.text('Guia excluído.').evaluate().isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      expect(find.text('Guia excluído.'), findsOneWidget);
+      expect(pastaGuia.existsSync(), isFalse);
     });
 
     testWidgets('renderiza com ViewModel customizado injetado', (
@@ -169,6 +254,7 @@ void main() {
 
       final treeController = TreeNavigationWrapper.currentTreeController!;
       treeController.navigateTo(MeusCroquisNode(const HomeNode()));
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
       expect(find.text('PEDRA DO BAÚ'), findsOneWidget);

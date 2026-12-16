@@ -303,5 +303,26 @@ void main() {
       await tester.pump();
       expect(confirmacoes, equals(1));
     });
+
+    testWidgets('BotaoAbrirCroquisOfflineLogin exibe rótulo traduzido e aciona callback', (tester) async {
+      var clicou = false;
+      await tester.pumpWidget(
+        envolverComTema(
+          BotaoAbrirCroquisOfflineLogin(
+            aoPressionar: () => clicou = true,
+          ),
+        ),
+      );
+
+      expect(
+        find.byKey(const Key('btn_abrir_croquis_offline_login')),
+        findsOneWidget,
+      );
+      expect(find.text('Meus croquis offline'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('btn_abrir_croquis_offline_login')));
+      await tester.pump();
+      expect(clicou, isTrue);
+    });
   });
 }

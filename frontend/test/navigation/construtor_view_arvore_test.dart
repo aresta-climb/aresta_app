@@ -396,6 +396,7 @@ void main() {
       );
 
       for (final no in <NavNode>[
+        const MeusCroquisNode(HomeNode()),
         const IndiceEscaladasNode(cragId: 'pico_1', parent: HomeNode()),
         const RegrasPicoNode(cragId: 'pico_1', parent: HomeNode()),
         const ExplorarLocalNode(cragId: 'pico_1', parent: HomeNode()),

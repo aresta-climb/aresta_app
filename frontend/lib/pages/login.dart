@@ -132,6 +132,13 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
+  void _executarAbrirCroquisOffline() {
+    _vm.abrirCroquisOffline();
+    if (_vm.aoAbrirCroquisOffline == null) {
+      AppNav.toMeusCroquis(context);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final cores = context.colors;
@@ -224,6 +231,10 @@ class _LoginPageState extends State<LoginPage> {
                           aoAlterarEmailOtp: _executarAlterarEmailOtp,
                         ),
                         const SizedBox(height: 10),
+                        BotaoAbrirCroquisOfflineLogin(
+                          aoPressionar: _executarAbrirCroquisOffline,
+                        ),
+                        const SizedBox(height: 8),
                         BotaoAbrirConfiguracoesLogin(
                           aoPressionar: _executarAbrirConfiguracoes,
                         ),

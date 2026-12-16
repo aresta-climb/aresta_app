@@ -651,7 +651,7 @@ group('handleManualSync', () {
   );
 
   testWidgets(
-    'buildPrimaryBottomNav renderiza 5 abas (com CROQUIS e PERFIL), registra telemetria e aciona toque longo na aba Perfil',
+    'buildPrimaryBottomNav renderiza 4 abas (INÍCIO, EXPLORAR, COMUNIDADE e PERFIL, sem CROQUIS), registra telemetria e aciona toque longo na aba Perfil',
     (WidgetTester tester) async {
       final mockTelemetry = MockTelemetryService();
       TelemetryService.instance = mockTelemetry;
@@ -678,13 +678,18 @@ group('handleManualSync', () {
 
       expect(find.text('INÍCIO'), findsOneWidget);
       expect(find.text('EXPLORAR'), findsOneWidget);
-      expect(find.text('CROQUIS'), findsOneWidget);
+      expect(find.text('CROQUIS'), findsNothing);
       expect(find.text('COMUNIDADE'), findsOneWidget);
       expect(find.text('PERFIL'), findsOneWidget);
 
+      await tester.tap(find.text('COMUNIDADE'));
+      await tester.pump();
+      expect(abaTocada, 2);
+      expect(mockTelemetry.recordedParams['navegar_aba']?['acao'], 'comunidade');
+
       await tester.tap(find.byKey(const Key('btn_nav_perfil')));
       await tester.pump();
-      expect(abaTocada, 4);
+      expect(abaTocada, 3);
       expect(mockTelemetry.recordedParams['navegar_aba']?['acao'], 'perfil');
 
       await tester.longPress(find.byKey(const Key('btn_nav_perfil')));

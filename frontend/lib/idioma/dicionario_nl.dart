@@ -605,6 +605,7 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
   ChaveTexto.authReenviarCodigo: 'Code opnieuw sturen',
   ChaveTexto.authUsarOutroEmail: 'Ander e-mailadres gebruiken',
   ChaveTexto.authAbrirConfigApp: 'App-instellingen openen',
+  ChaveTexto.authAbrirCroquisOffline: "Mijn offline topo's",
   ChaveTexto.authLimiteTemporario:
       'Tijdelijke limiet bereikt. Wacht {s}s voordat je een nieuwe code aanvraagt.',
   ChaveTexto.authCodigoEnviadoPara:
@@ -650,6 +651,7 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
   ChaveTexto.perfilMetricaVias: 'ROUTES',
   ChaveTexto.perfilEntrarConta: 'Inloggen',
   ChaveTexto.perfilMinhaCaderneta: 'Mijn logboek',
+  ChaveTexto.perfilMeusCroquisOffline: "Mijn offline topo's",
   ChaveTexto.perfilDadosPrivacidade: 'Gegevens & privacy',
   ChaveTexto.perfilSair: 'Uitloggen',
   ChaveTexto.perfilExcluirConta: 'Account verwijderen',
@@ -672,6 +674,9 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
   ChaveTexto.perfilExcluirPergunta: 'Account definitief verwijderen?',
   ChaveTexto.perfilExcluirCorpo:
       'Dit kan niet ongedaan worden gemaakt. Je account, profielfoto en gesynchroniseerde beklimmingen worden definitief gewist.',
+  ChaveTexto.homeSalvosOfflineTitulo: 'OFFLINE OPGESLAGEN ({n})',
+  ChaveTexto.homeVerTodosCroquis: 'BEKIJK ALLES ->',
+  ChaveTexto.meusCroquisExplorarBtn: "Topo's verkennen",
   ChaveTexto.cadTituloPagina: 'MIJN LOGBOEK',
   ChaveTexto.cadAscensaoAtualizadaToast: 'Beklimming bijgewerkt in je logboek!',
   ChaveTexto.cadViaIndisponivelOffline:

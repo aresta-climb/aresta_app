@@ -935,6 +935,44 @@ void main() {
 
         expect(find.byType(GlobalSearch), findsNothing);
         expect(tree.currentNode, isA<HomeNode>());
+
+        // Sem croquis baixados: seção Salvos Offline fica oculta
+        expect(
+          find.byKey(const Key('secao_croquis_salvos_home')),
+          findsNothing,
+        );
+
+        // Ao baixar 1 croqui: seção aparece reativamente e "VER TODOS ->" empilha MeusCroquisNode
+        final croquiSalvo = Croqui(
+          id: 'serra_cipo',
+          nome: 'Serra do Cipó',
+          picos: [Pico(nome: 'Serra do Cipó', estado: 'MG')],
+        );
+        mockRepo.activeDataset.value = TopoDataset(
+          availablePicos: [],
+          croquisBaixados: [croquiSalvo],
+          downloadedPicos: [croquiSalvo.paraResumoPico()],
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('secao_croquis_salvos_home')),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.byKey(const Key('card_home_croqui_salvo_serra_cipo')),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        tree.navigateTo(const HomeNode());
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.byKey(const Key('btn_home_ver_todos_croquis_salvos')),
+        );
+        await tester.pumpAndSettle();
+        expect(tree.currentNode, isA<MeusCroquisNode>());
       },
     );
 

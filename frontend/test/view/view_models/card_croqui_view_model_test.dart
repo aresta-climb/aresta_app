@@ -304,6 +304,58 @@ void main() {
       expect(vm.textoEstatisticas, equals('0 setores • 0 escaladas'));
     });
   });
+
+  group('projetarCroquisSalvosOffline e contarCroquisSalvosOffline', () {
+    const picoBau = ResumoPico(
+      id: 'bau',
+      nome: 'Pedra do Baú',
+      local: 'SP',
+      isDownloaded: true,
+      estatisticas: EstatisticasPico(totalSetores: 3, totalVias: 20),
+    );
+    const picoSemStats = ResumoPico(
+      id: 'cipo',
+      nome: 'Serra do Cipó',
+      local: 'MG',
+      isDownloaded: true,
+    );
+
+    test('retorna lista vazia e contagem zero sem dataset ativo', () {
+      expect(projetarCroquisSalvosOffline(null), isEmpty);
+      expect(contarCroquisSalvosOffline(null), equals(0));
+      expect(projetarCroquisSalvosOffline(ConjuntoDadosCroqui()), isEmpty);
+      expect(contarCroquisSalvosOffline(ConjuntoDadosCroqui()), equals(0));
+    });
+
+    test('prioriza os croquis completos em disco quando cobrem todos os picos baixados', () {
+      final dataset = ConjuntoDadosCroqui(
+        croquisBaixados: [Croqui(id: 'bau', nome: 'Pedra do Baú')],
+        picosBaixados: const [picoBau],
+      );
+
+      final cards = projetarCroquisSalvosOffline(dataset);
+
+      expect(cards.map((c) => c.id), equals(['bau']));
+      expect(cards.single.salvoOffline, isTrue);
+      expect(contarCroquisSalvosOffline(dataset), equals(cards.length));
+    });
+
+    test('recorre aos resumos de picos baixados enquanto os binários ainda não carregaram todos', () {
+      final dataset = ConjuntoDadosCroqui(
+        croquisBaixados: [Croqui(id: 'bau', nome: 'Pedra do Baú')],
+        picosBaixados: const [picoBau, picoSemStats],
+      );
+
+      final cards = projetarCroquisSalvosOffline(dataset);
+
+      expect(cards.map((c) => c.id), equals(['bau', 'cipo']));
+      expect(cards.first.textoEstatisticas, equals('3 setores • 20 escaladas'));
+      expect(cards.first.localizacao, equals('SP'));
+      expect(cards.last.textoEstatisticas, isEmpty);
+      expect(cards.every((c) => c.salvoOffline), isTrue);
+      expect(contarCroquisSalvosOffline(dataset), equals(cards.length));
+    });
+  });
 }
 
 class _ObjetoComConversorCard {

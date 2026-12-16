@@ -225,3 +225,65 @@ class OfflineCragCard extends StatelessWidget {
     );
   }
 }
+
+/// Exibe o diálogo de confirmação de exclusão do guia offline [nome].
+///
+/// Retorna `true` somente quando o escalador confirma explicitamente a exclusão.
+Future<bool> exibirDialogoConfirmarExclusaoCroqui(
+  BuildContext context,
+  String nome,
+) async {
+  final cores = context.colors;
+  final confirmou = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      backgroundColor: cores.caveShadow,
+      title: Text(
+        ctx.tr(ChaveTexto.meusCroquisExcluirTitulo),
+        style: const TextStyle(color: Colors.white),
+      ),
+      content: Text(
+        ctx.tr(ChaveTexto.meusCroquisExcluirPergunta, {'nome': nome}),
+        style: TextStyle(color: cores.ashGrey),
+      ),
+      actions: [
+        TextButton(
+          key: const Key('btn_cancelar_exclusao_croqui'),
+          onPressed: () => Navigator.pop(ctx, false),
+          child: Text(
+            ctx.tr(ChaveTexto.comumCancelarCaixaAlta),
+            style: TextStyle(color: cores.ashGrey),
+          ),
+        ),
+        TextButton(
+          key: const Key('btn_confirmar_exclusao_croqui'),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: Text(
+            ctx.tr(ChaveTexto.comumExcluirCaixaAlta),
+            style: const TextStyle(color: Colors.red),
+          ),
+        ),
+      ],
+    ),
+  );
+  return confirmou == true;
+}
+
+/// Exibe o resultado da exclusão local de um guia offline em um [SnackBar].
+void exibirResultadoExclusaoCroqui(BuildContext context, {required bool sucesso}) {
+  ScaffoldMessenger.of(context)
+    ..clearSnackBars()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(
+          context.tr(
+            sucesso
+                ? ChaveTexto.meusCroquisExcluidoToast
+                : ChaveTexto.meusCroquisErroExcluirToast,
+          ),
+        ),
+        backgroundColor:
+            sucesso ? context.colors.dryMoss : Theme.of(context).colorScheme.error,
+      ),
+    );
+}

@@ -40,6 +40,26 @@ void main() {
         contains('cadena'),
       );
       expect(dicionarioPortugues[ChaveTexto.configTitulo], 'Configurações');
+      expect(
+        dicionarioPortugues[ChaveTexto.authAbrirCroquisOffline],
+        'Meus croquis offline',
+      );
+      expect(
+        dicionarioPortugues[ChaveTexto.perfilMeusCroquisOffline],
+        'Meus croquis offline',
+      );
+      expect(
+        dicionarioPortugues[ChaveTexto.homeSalvosOfflineTitulo],
+        'SALVOS OFFLINE ({n})',
+      );
+      expect(
+        dicionarioPortugues[ChaveTexto.homeVerTodosCroquis],
+        'VER TODOS ->',
+      );
+      expect(
+        dicionarioPortugues[ChaveTexto.meusCroquisExplorarBtn],
+        'Explorar croquis',
+      );
     });
   });
 }

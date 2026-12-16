@@ -605,6 +605,7 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
   ChaveTexto.authReenviarCodigo: 'Code erneut senden',
   ChaveTexto.authUsarOutroEmail: 'Andere E-Mail verwenden',
   ChaveTexto.authAbrirConfigApp: 'App-Einstellungen öffnen',
+  ChaveTexto.authAbrirCroquisOffline: 'Meine Offline-Topos',
   ChaveTexto.authLimiteTemporario:
       'Zeitlimit erreicht. Bitte warte {s}s für einen neuen Code.',
   ChaveTexto.authCodigoEnviadoPara:
@@ -652,6 +653,7 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
   ChaveTexto.perfilMetricaVias: 'ROUTEN',
   ChaveTexto.perfilEntrarConta: 'Anmelden',
   ChaveTexto.perfilMinhaCaderneta: 'Mein Tourenbuch',
+  ChaveTexto.perfilMeusCroquisOffline: 'Meine Offline-Topos',
   ChaveTexto.perfilDadosPrivacidade: 'Daten & Datenschutz',
   ChaveTexto.perfilSair: 'Abmelden',
   ChaveTexto.perfilExcluirConta: 'Konto löschen',
@@ -674,6 +676,9 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
   ChaveTexto.perfilExcluirPergunta: 'Konto dauerhaft löschen?',
   ChaveTexto.perfilExcluirCorpo:
       'Dies kann nicht rückgängig gemacht werden. Konto, Profilbild und alle synchronisierten Begehungen werden dauerhaft gelöscht.',
+  ChaveTexto.homeSalvosOfflineTitulo: 'OFFLINE GESPEICHERT ({n})',
+  ChaveTexto.homeVerTodosCroquis: 'ALLE ANSEHEN ->',
+  ChaveTexto.meusCroquisExplorarBtn: 'Topos entdecken',
   ChaveTexto.cadTituloPagina: 'MEIN TOURENBUCH',
   ChaveTexto.cadAscensaoAtualizadaToast: 'Begehung im Tourenbuch aktualisiert!',
   ChaveTexto.cadViaIndisponivelOffline:

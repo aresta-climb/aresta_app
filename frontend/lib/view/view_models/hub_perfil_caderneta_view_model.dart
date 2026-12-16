@@ -13,6 +13,7 @@ import '../../services/caderneta/repositorio_caderneta.dart';
 import '../../services/firebase/app_logger.dart';
 import '../../services/midia/seletor_foto_perfil.dart';
 import '../../services/repositorio_dataset.dart';
+import 'card_croqui_view_model.dart';
 import 'edicao_perfil_view_model.dart';
 
 /// Modelo de apresentação para a tela de Hub do Perfil do Escalador e Caderneta.
@@ -51,6 +52,9 @@ class HubPerfilCadernetaViewModel extends ChangeNotifier {
   /// Catálogo de vias instanciado e gerenciado internamente quando criado via [comCatalogo].
   final CatalogoViasCaderneta? _catalogoViasProprio;
 
+  /// Repositório opcional de dataset para apuração reativa da quantidade de croquis salvos offline.
+  final DatasetRepository? _datasetRepo;
+
   String? _mensagemErroExclusao;
 
   /// Mensagem descritiva amigável caso a última tentativa de [excluirConta] tenha falhado.
@@ -66,6 +70,7 @@ class HubPerfilCadernetaViewModel extends ChangeNotifier {
     int Function()? obterTotalVias,
     Listenable? escutaMetadados,
     CatalogoViasCaderneta? catalogoViasProprio,
+    DatasetRepository? datasetRepo,
   }) : _servicoAutenticacao =
            servicoAutenticacao ??
            ServicoAutenticacaoLocal(repositorio: repositorio),
@@ -75,10 +80,12 @@ class HubPerfilCadernetaViewModel extends ChangeNotifier {
        _obterTotalPicos = obterTotalPicos,
        _obterTotalVias = obterTotalVias,
        _escutaMetadados = escutaMetadados,
-       _catalogoViasProprio = catalogoViasProprio {
+       _catalogoViasProprio = catalogoViasProprio,
+       _datasetRepo = datasetRepo {
     repositorio.cadenasNotifier.addListener(_notificarMudanca);
     repositorio.perfilNotifier.addListener(_notificarMudanca);
     _escutaMetadados?.addListener(_notificarMudanca);
+    _datasetRepo?.activeDataset.addListener(_notificarMudanca);
     ControladorIdiomaApp.instancia.notificadorIdioma.addListener(
       _notificarMudanca,
     );
@@ -94,9 +101,10 @@ class HubPerfilCadernetaViewModel extends ChangeNotifier {
     String? funcaoAtleta,
   }) {
     final repo = repositorio ?? RepositorioCadernetaLocal.instancia;
+    final repoDataset = datasetRepo ?? DatasetRepository.instance;
     final catalogoVias = CatalogoViasCaderneta(
       repositorioCaderneta: repo,
-      datasetRepo: datasetRepo ?? DatasetRepository.instance,
+      datasetRepo: repoDataset,
     );
     return HubPerfilCadernetaViewModel(
       repositorio: repo,
@@ -108,6 +116,7 @@ class HubPerfilCadernetaViewModel extends ChangeNotifier {
       obterTotalPicos: catalogoVias.obterTotalPicosDistintos,
       escutaMetadados: catalogoVias,
       catalogoViasProprio: catalogoVias,
+      datasetRepo: repoDataset,
     );
   }
 
@@ -120,6 +129,7 @@ class HubPerfilCadernetaViewModel extends ChangeNotifier {
     repositorio.cadenasNotifier.removeListener(_notificarMudanca);
     repositorio.perfilNotifier.removeListener(_notificarMudanca);
     _escutaMetadados?.removeListener(_notificarMudanca);
+    _datasetRepo?.activeDataset.removeListener(_notificarMudanca);
     ControladorIdiomaApp.instancia.notificadorIdioma.removeListener(
       _notificarMudanca,
     );
@@ -171,6 +181,18 @@ class HubPerfilCadernetaViewModel extends ChangeNotifier {
       return _obterTotalVias();
     }
     return cadenas.map((c) => c.escaladaUid).toSet().length;
+  }
+
+  /// Quantidade atual de croquis salvos localmente para uso offline.
+  int get totalCroquisSalvos =>
+      contarCroquisSalvosOffline(_datasetRepo?.activeDataset.value);
+
+  /// Rótulo do atalho de croquis offline no menu, com a contagem entre parênteses
+  /// apenas quando houver ao menos um croqui salvo (ex.: `Meus croquis offline (3)`).
+  String get rotuloMenuCroquisOffline {
+    final rotulo = tr(ChaveTexto.perfilMeusCroquisOffline);
+    final total = totalCroquisSalvos;
+    return total > 0 ? '$rotulo ($total)' : rotulo;
   }
 
   /// Persiste atomicamente nome, foto (`512x512` WebP no R2 ou retorno ao avatar padrão) e clube/associação.

@@ -22,6 +22,7 @@ import 'package:frontend/pages/hub_perfil_caderneta.dart';
 import 'package:frontend/pages/caderneta.dart';
 import 'package:frontend/pages/estatisticas_clima.dart';
 import 'package:frontend/pages/login.dart';
+import 'package:frontend/pages/meus_croquis.dart';
 import 'package:frontend/pages/sobre_time.dart';
 import 'package:frontend/pages/via.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
@@ -34,6 +35,7 @@ import 'package:frontend/view/function_library/markdown_offline.dart';
 import 'package:frontend/view/view_models/pico_view_model.dart';
 import 'package:frontend/view/view_models/configuracoes_view_model.dart';
 import 'package:frontend/view/view_models/hub_perfil_caderneta_view_model.dart';
+import 'package:frontend/view/view_models/meus_croquis_view_model.dart';
 import 'package:frontend/view/view_models/perfil_view_model.dart';
 
 /// Constrói e resolve a página ([Widget]) correspondente a um nó ([NavNode]) da árvore de navegação.
@@ -182,6 +184,15 @@ Widget construirPaginaParaNo({
 
   if (node is GPSNode) {
     return const GPSPage();
+  }
+
+  if (node is MeusCroquisNode) {
+    return MeusCroquisPage(
+      construtorViewModel: () => MeusCroquisViewModel(
+        datasetRepo: datasetRepo,
+        syncService: syncService,
+      ),
+    );
   }
 
   if (node is SettingsNode) {

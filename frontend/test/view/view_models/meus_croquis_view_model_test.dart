@@ -2,13 +2,23 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:io';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/view/view_models/meus_croquis_view_model.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+
+class _PlataformaCaminhosFake extends PathProviderPlatform
+    with MockPlatformInterfaceMixin {
+  final String caminho;
+  _PlataformaCaminhosFake(this.caminho);
+
+  @override
+  Future<String?> getApplicationDocumentsPath() async => caminho;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -20,6 +30,7 @@ void main() {
 
   setUp(() {
     tempDir = Directory.systemTemp.createTempSync('aresta_meus_croquis_vm_test_');
+    PathProviderPlatform.instance = _PlataformaCaminhosFake(tempDir.path);
     final editor = EditorDeCroqui();
     repositorio = DatasetRepository(editorDeCroqui: editor);
     servicoSync = SyncService(datasetRepository: repositorio);
@@ -77,38 +88,15 @@ void main() {
       expect(card.caminhoMiniatura, equals('thumbnails/pico_offline_teste.webp'));
     });
 
-    testWidgets('excluirCroqui exibe diálogo e remove o croqui com sucesso', (tester) async {
-      final croqui = Croqui(
-        id: 'pico_para_excluir',
-        nome: 'Pico Deletável',
-        picos: [Pico(nome: 'Pico Deletável')],
-      );
-      repositorio.activeDataset.value = TopoDataset(
-        croquisBaixados: [croqui],
-      );
+    test('excluirCroqui remove a pasta real do guia e informa o resultado sem depender de widgets', () async {
+      final pasta = Directory('${tempDir.path}/downloads/pico_para_excluir')
+        ..createSync(recursive: true);
+      File('${pasta.path}/compilado.binarypb').writeAsBytesSync([0]);
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: Builder(
-              builder: (context) => ElevatedButton(
-                onPressed: () => viewModel.excluirCroqui(context, 'pico_para_excluir', 'Pico Deletável'),
-                child: const Text('EXCLUIR'),
-              ),
-            ),
-          ),
-        ),
-      );
+      expect(await viewModel.excluirCroqui('pico_para_excluir'), isTrue);
+      expect(pasta.existsSync(), isFalse);
 
-      await tester.tap(find.text('EXCLUIR'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Deseja excluir o guia de Pico Deletável?'), findsOneWidget);
-
-      await tester.tap(find.text('CANCELAR'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Deseja excluir o guia de Pico Deletável?'), findsNothing);
+      expect(await viewModel.excluirCroqui('pico_inexistente'), isFalse);
     });
   });
 }

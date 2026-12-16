@@ -460,12 +460,30 @@ abstract final class AppNav {
     ctrl.navigateTo(GPSNode(cragId: ctx.cragId, parent: ctrl.currentNode));
   }
 
-  /// Navega para a aba de exploração e catálogo de croquis (BrowseNode).
-  static void toBrowse(BuildContext context) {
+  /// Navega para a aba de exploração e catálogo de croquis ([BrowseNode]).
+  ///
+  /// Quando [naRaiz] é `true`, ancora diretamente sobre [HomeNode] como aba base.
+  static void toBrowse(BuildContext context, {bool naRaiz = false}) {
     ConstrutorCaminhoTrajeto.limparCache();
     final ctrl = _ctrl(context);
     if (ctrl == null) return;
-    ctrl.navigateTo(BrowseNode(ctrl.currentNode));
+    ctrl.navigateTo(
+      BrowseNode(naRaiz ? const HomeNode() : ctrl.currentNode),
+    );
+  }
+
+  /// Navega para a página de croquis salvos offline ([MeusCroquisNode]),
+  /// saltando [PerfilNode] caso o escalador não esteja autenticado.
+  static void toMeusCroquis(BuildContext context) {
+    final ctrl = _ctrl(context);
+    if (ctrl != null) {
+      NavNode ancestral = ctrl.currentNode;
+      if (!ServicoAutenticacaoLocal.instancia.estaAutenticado &&
+          ancestral is PerfilNode) {
+        ancestral = ancestral.parent!;
+      }
+      ctrl.navigateTo(MeusCroquisNode(ancestral));
+    }
   }
 
   /// Navega para a página de Configurações do aplicativo ([SettingsNode]),

@@ -340,6 +340,17 @@ void main() {
 
         expect(vm.totalPicos, equals(1));
         expect(vm.totalCadenas, equals(1));
+        expect(vm.totalCroquisSalvos, equals(1));
+        expect(vm.rotuloMenuCroquisOffline, equals('Meus croquis offline (1)'));
+
+        var notificacoes = 0;
+        vm.addListener(() => notificacoes++);
+        datasetRepo.activeDataset.value = ConjuntoDadosCroqui(
+          croquisBaixados: const [],
+        );
+        expect(notificacoes, greaterThanOrEqualTo(1));
+        expect(vm.totalCroquisSalvos, equals(0));
+        expect(vm.rotuloMenuCroquisOffline, equals('Meus croquis offline'));
 
         vm.dispose();
       },
