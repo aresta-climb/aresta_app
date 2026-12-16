@@ -84,8 +84,9 @@ void main() {
             latitude: -20.04,
             longitude: -44.24,
             intensidadeMmHora: 5.5,
-            ventoRumoGraus: 45.0,
-            ventoVelocidadeKmh: 22.0,
+            deslocamentoRumoGraus: 45.0,
+            deslocamentoKmh: 22.0,
+            deslocamentoMedido: true,
             contornoExterno: [
               PontoContornoGeo(longitude: -44.8, latitude: -20.6),
               PontoContornoGeo(longitude: -43.7, latitude: -20.5),
@@ -93,15 +94,6 @@ void main() {
             ],
           ),
         ],
-        chuvaPorPico: {
-          'p_igarape': [
-            EventoChuvaPico(
-              data: DateTime.utc(2026, 11, 25),
-              milimetros: 22.0,
-              bolhaId: 'bolha_igarape',
-            ),
-          ],
-        },
         altimetriaPorPico: const {
           'p_igarape': CotaAltimetricaPico(
             altitudeBaseMetros: 980,
@@ -109,6 +101,20 @@ void main() {
           ),
         },
       ),
+      historicoInicial: [
+        RegistroHistoricoChuvaPico(
+          picoId: 'p_igarape',
+          data: DateTime.utc(2026, 11, 24),
+          status: StatusMedicaoChuva.medido,
+          milimetros: 22.0,
+        ),
+        RegistroHistoricoChuvaPico(
+          picoId: 'p_urca',
+          data: DateTime.utc(2026, 11, 24),
+          status: StatusMedicaoChuva.medido,
+          milimetros: 0.0,
+        ),
+      ],
     );
     servicoClima = ServicoClimaAltimetria(
       armazenamento: ArmazenamentoClimaLocal(
@@ -460,6 +466,14 @@ void main() {
           equals(NivelUmidadePico.possivelmenteUmido),
         );
         expect(viewModel.obterUmidadePico('p_urca').nivel, equals(NivelUmidadePico.seco));
+        expect(
+          viewModel.obterUmidadePico('p_sem_medicao').nivel,
+          equals(NivelUmidadePico.semMedicao),
+        );
+        expect(
+          viewModel.obterResumoCompactoChuvaPico('p_igarape'),
+          equals('22.0 mm medidos em 14 dias'),
+        );
         expect(viewModel.radarClimaMapaAtivo, isFalse);
         expect(viewModel.bolhasChuvaAtivas, isEmpty);
         expect(viewModel.bolhasIncendioAtivas, isEmpty);
@@ -769,7 +783,7 @@ void main() {
           repositorioDataset: repositorio,
           servicoSincronizacao: servicoSync,
         );
-        expect(vmInstanciaPadrao.obterUmidadePico('inexistente').nivel, NivelUmidadePico.seco);
+        expect(vmInstanciaPadrao.obterUmidadePico('inexistente').nivel, NivelUmidadePico.semMedicao);
         vmInstanciaPadrao.dispose();
         ServicoClimaAltimetria.redefinirParaTestes();
       },
@@ -901,7 +915,6 @@ void main() {
           snapshotInicial: SnapshotClimaAltimetria(
             geradoEm: DateTime.utc(2026, 12, 8, 12),
             bolhasChuva: const [],
-            chuvaPorPico: const {},
             altimetriaPorPico: const {},
           ),
         );

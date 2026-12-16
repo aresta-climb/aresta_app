@@ -611,7 +611,6 @@ void main() {
             snapshotInicial: SnapshotClimaAltimetria(
               geradoEm: DateTime.utc(2026, 12, 1, 12, 30),
               bolhasChuva: const [],
-              chuvaPorPico: const {},
               altimetriaPorPico: {
                 'igarape': CotaAltimetricaPico(
                   altitudeBaseMetros: 980,
