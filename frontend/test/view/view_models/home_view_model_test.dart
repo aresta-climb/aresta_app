@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/view/view_models/home_view_model.dart';
+import 'package:frontend/idioma/tradutor_app.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
@@ -150,6 +151,35 @@ void main() {
       expect(vm.croquisSalvos, isEmpty);
 
       vm.dispose();
+    });
+
+    test('notifica e retraduz as estatísticas dos croquis salvos ao alternar o idioma do app', () async {
+      SharedPreferences.setMockInitialValues({});
+      addTearDown(ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria);
+      final vm = HomeViewModel(
+        datasetRepo: repositorio,
+        syncService: servicoSync,
+      );
+      addTearDown(vm.dispose);
+      repositorio.activeDataset.value = ConjuntoDadosCroqui(
+        picosBaixados: const [
+          ResumoPico(
+            id: 'bau',
+            nome: 'Pedra do Baú',
+            local: 'SP',
+            isDownloaded: true,
+            estatisticas: EstatisticasPico(totalSetores: 3, totalVias: 20),
+          ),
+        ],
+      );
+      expect(vm.croquisSalvos.single.textoEstatisticas, equals('3 setores • 20 escaladas'));
+
+      var notificacoes = 0;
+      vm.addListener(() => notificacoes++);
+      await ControladorIdiomaApp.instancia.definirIdioma(IdiomaApp.ingles);
+
+      expect(notificacoes, equals(1));
+      expect(vm.croquisSalvos.single.textoEstatisticas, equals('3 sectors • 20 climbs'));
     });
 
     test('temMaisPicosParaExplorar retorna verdadeiro apenas quando há mais de 6 picos disponíveis', () {

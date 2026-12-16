@@ -102,28 +102,8 @@ class HomeViewModel extends ChangeNotifier {
   }
 
   /// Retorna a lista de croquis salvos offline projetados em memória como [CardCroquiViewModel].
-  List<CardCroquiViewModel> get croquisSalvos {
-    final dataset = datasetRepo.activeDataset.value;
-    if (dataset == null) return const [];
-    if (dataset.croquisBaixados.isNotEmpty &&
-        dataset.croquisBaixados.length >= dataset.picosBaixados.length) {
-      return dataset.croquisBaixados.map(mapearCroquiParaCard).toList();
-    }
-    return dataset.picosBaixados.map((pico) {
-      final stats = pico.estatisticas;
-      final textoStats = stats != null
-          ? '${stats.totalSetores} ${tr(ChaveTexto.modSetoresMinusculo)} • ${stats.totalVias} ${tr(ChaveTexto.modEscaladasMinusculo)}'
-          : '';
-      return CardCroquiViewModel(
-        id: pico.id,
-        titulo: pico.nome,
-        localizacao: pico.local,
-        textoEstatisticas: textoStats,
-        caminhoMiniatura: pico.thumbnailUrl,
-        salvoOffline: true,
-      );
-    }).toList();
-  }
+  List<CardCroquiViewModel> get croquisSalvos =>
+      projetarCroquisSalvosOffline(datasetRepo.activeDataset.value);
 
   /// Indica se há ao menos um croqui salvo localmente para exibição rápida na Home.
   bool get possuiCroquisSalvos => croquisSalvos.isNotEmpty;
