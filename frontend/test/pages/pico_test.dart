@@ -2284,25 +2284,11 @@ void main() {
       final snap = SnapshotClimaAltimetria(
         geradoEm: agora,
         bolhasChuva: const [],
-        chuvaPorPico: {
-          'pico_muito_molhado': [
-            EventoChuvaPico(
-              data: DateTime.utc(2026, 11, 24),
-              milimetros: 19.0,
-            ),
-          ],
-          'pico_molhado': [
-            EventoChuvaPico(
-              data: DateTime.utc(2026, 11, 24),
-              milimetros: 10.0,
-            ),
-          ],
-          'pico_levemente_molhado': [
-            EventoChuvaPico(
-              data: DateTime.utc(2026, 11, 25),
-              milimetros: 4.0,
-            ),
-          ],
+        chuva24hPorPico: const {
+          'pico_levemente_molhado': Chuva24hPico(
+            status: StatusMedicaoChuva.medido,
+            milimetros: 4.0,
+          ),
         },
         altimetriaPorPico: const {
           'pico_muito_molhado': CotaAltimetricaPico(
@@ -2323,6 +2309,28 @@ void main() {
           ),
         },
       );
+      final historico = <RegistroHistoricoChuvaPico>[
+        RegistroHistoricoChuvaPico(
+          picoId: 'pico_muito_molhado',
+          data: DateTime.utc(2026, 11, 24),
+          status: StatusMedicaoChuva.medido,
+          milimetros: 19.0,
+          estacaoNome: 'Santana',
+          distanciaKm: 6.2,
+        ),
+        RegistroHistoricoChuvaPico(
+          picoId: 'pico_molhado',
+          data: DateTime.utc(2026, 11, 24),
+          status: StatusMedicaoChuva.medido,
+          milimetros: 10.0,
+        ),
+        RegistroHistoricoChuvaPico(
+          picoId: 'pico_seco',
+          data: DateTime.utc(2026, 11, 24),
+          status: StatusMedicaoChuva.medido,
+          milimetros: 0.0,
+        ),
+      ];
 
       dirClima = await Directory.systemTemp.createTemp('pico_clima_test_');
       final armazenamento = ArmazenamentoClimaLocal(
@@ -2332,7 +2340,10 @@ void main() {
 
       servicoClima = ServicoClimaAltimetria(
         armazenamento: armazenamento,
-        fonteRemota: ClienteClimaAltimetriaFake(snapshotInicial: snap),
+        fonteRemota: ClienteClimaAltimetriaFake(
+          snapshotInicial: snap,
+          historicoInicial: historico,
+        ),
         relogioUtc: () => agora,
       );
       await servicoClima.inicializar();
@@ -2431,6 +2442,9 @@ void main() {
           find.text('Provavelmente seco · Sem chuva próxima (4 dias)'),
           findsOneWidget,
         );
+
+        await montarPico('pico_sem_medicao', 'Serra Isolada');
+        expect(find.text('Sem medição'), findsOneWidget);
       },
     );
 

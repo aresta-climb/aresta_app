@@ -50,6 +50,7 @@ void main() {
                       diasDesdeChuva: 0,
                       dataUltimaChuva: DateTime.utc(2026, 11, 25),
                     ),
+                    resumoHistoricoChuva: '18.4 mm medidos em 14 dias',
                     selecionado: false,
                     emPulsoDestaque: true,
                     downloadingCrags: progressoDownload,
@@ -76,9 +77,12 @@ void main() {
       expect(find.byKey(const Key('badge_altitude_p_umido')), findsOneWidget);
       expect(find.text('Alt. 1240m'), findsOneWidget);
       expect(find.byKey(const Key('alerta_umidade_p_umido')), findsOneWidget);
+      expect(find.byKey(const Key('resumo_chuva_14d_p_umido')), findsOneWidget);
+      expect(find.text('18.4 mm medidos em 14 dias'), findsOneWidget);
 
       expect(find.byKey(const Key('badge_altitude_p_seco')), findsNothing);
       expect(find.byKey(const Key('alerta_umidade_p_seco')), findsNothing);
+      expect(find.byKey(const Key('resumo_chuva_14d_p_seco')), findsNothing);
 
       await tester.tap(find.byKey(const Key('botao_ver_no_globo_p_umido')));
       await tester.tap(find.text('SERRA DO CIPÓ'));

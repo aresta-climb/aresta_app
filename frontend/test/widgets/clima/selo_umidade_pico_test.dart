@@ -4,7 +4,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/data/modelos/modelos_clima_pico.dart';
+import 'package:frontend/services/clima/projetor_historico_chuva_pico.dart';
 import 'package:frontend/theme/cores_app.dart';
+import 'package:frontend/view/view_models/historico_chuva_pico_view_model.dart';
 import 'package:frontend/widgets/clima/selo_umidade_pico.dart';
 
 void main() {
@@ -39,11 +41,11 @@ void main() {
           PaletaUmidadePico.icone(nivel),
       };
 
-      expect(coresDestaque, hasLength(2));
-      expect(coresFundo, hasLength(2));
-      expect(coresBorda, hasLength(2));
-      expect(coresTexto, hasLength(2));
-      expect(icones, hasLength(2));
+      expect(coresDestaque, hasLength(3));
+      expect(coresFundo, hasLength(3));
+      expect(coresBorda, hasLength(3));
+      expect(coresTexto, hasLength(3));
+      expect(icones, hasLength(3));
       expect(PaletaUmidadePico.corPontoArestaPadrao, const Color(0xFFE27D60));
     },
   );
@@ -153,9 +155,65 @@ void main() {
       );
       expect(find.byKey(const Key('barra_janela_secagem_pico')), findsNothing);
       expect(
-        find.textContaining('Estimativa regional por satélite'),
+        find.textContaining('Baseado em pluviômetro e radar'),
         findsOneWidget,
       );
+
+      // Estado Sem medição na TarjaUmidadePico (oculto por padrão e visível com exibirQuandoSeco) e no CartaoCondicaoHidricaPico com gráfico integrado
+      await tester.pumpWidget(
+        envolver(
+          const TarjaUmidadePico(
+            umidade: EstadoUmidadePico.semMedicao(),
+            exibirQuandoSeco: false,
+          ),
+        ),
+      );
+      expect(find.text('Sem medição'), findsNothing);
+
+      await tester.pumpWidget(
+        envolver(
+          const TarjaUmidadePico(
+            umidade: EstadoUmidadePico.semMedicao(),
+            exibirQuandoSeco: true,
+          ),
+        ),
+      );
+      expect(find.text('Sem medição'), findsOneWidget);
+      expect(find.byIcon(Icons.help_outline_rounded), findsOneWidget);
+
+      final historicoVm = HistoricoChuvaPicoViewModel.deResumo(
+        ProjetorHistoricoChuvaPico.projetar(
+          registros: [
+            RegistroHistoricoChuvaPico(
+              picoId: 'cipo',
+              data: DateTime.utc(2026, 12, 15),
+              status: StatusMedicaoChuva.medido,
+              milimetros: 8.5,
+              estacaoNome: 'Santana',
+              distanciaKm: 6.0,
+            ),
+          ],
+          hoje: DateTime(2026, 12, 16, 10),
+        ),
+      );
+      await tester.pumpWidget(
+        envolver(
+          CartaoCondicaoHidricaPico(
+            umidade: const EstadoUmidadePico.semMedicao(),
+            historicoChuva: historicoVm,
+          ),
+        ),
+      );
+      expect(find.text('Sem medição'), findsOneWidget);
+      expect(
+        find.textContaining('Nenhum pluviômetro ou radar mediu chuva'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Chuva medida nos últimos 14 dias'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('barra_chuva_dia_13')), findsOneWidget);
 
       await tester.pumpWidget(
         envolver(

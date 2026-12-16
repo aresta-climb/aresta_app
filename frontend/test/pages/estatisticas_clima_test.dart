@@ -94,17 +94,18 @@ void main() {
         );
         expect(find.text('RainViewer'), findsOneWidget);
         expect(find.text('CEMADEN'), findsOneWidget);
-        expect(find.text('Open-Meteo'), findsOneWidget);
+        expect(find.text('Open-Meteo'), findsNothing);
         expect(find.text('INPE BDQueimadas'), findsOneWidget);
         expect(find.text('NASA FIRMS (VIIRS 375m / MODIS)'), findsOneWidget);
         expect(find.text('NASA SRTM (30m)'), findsOneWidget);
         expect(find.text('NASA Blue Marble'), findsOneWidget);
 
-        // Verifica ausência total de overflow/clipping nos 5 idiomas suportados em 320px de largura
+        // Verifica ausência total de overflow/clipping e de qualquer menção a Open-Meteo nos 5 idiomas em 320px
         for (final idioma in IdiomaApp.values) {
           await ControladorIdiomaApp.instancia.definirIdioma(idioma);
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
+          expect(find.textContaining('Open-Meteo'), findsNothing);
         }
 
         // Botão voltar da AppBar padrão retorna pela árvore de nós para BrowseNode
