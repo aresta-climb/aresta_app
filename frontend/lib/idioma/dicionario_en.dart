@@ -271,11 +271,37 @@ const Map<ChaveTexto, String> dicionarioIngles = {
   ChaveTexto.climaNotaJanelaQuatroDias:
       'Conservative 4-day window reset whenever rain falls over the region. Always check rock conditions on site.',
   ChaveTexto.climaNotaEstimativaSatelite:
-      'Regional satellite estimate — local seepage may vary.',
+      'Based on rain gauge and radar — local seepage may vary.',
+  ChaveTexto.climaSemMedicao:
+      'No measurement',
+  ChaveTexto.climaNotaSemMedicao:
+      'No rain gauge or radar measured rain at this crag. Check the rock on site.',
+  ChaveTexto.climaHistoricoTitulo:
+      'Rain measured in the last 14 days',
+  ChaveTexto.climaHistoricoTotal:
+      '{mm} mm over {medidos} of {dias} measured days',
+  ChaveTexto.climaHistoricoMaiorDia:
+      'Wettest day: {mm} mm ({data})',
+  ChaveTexto.climaHistoricoFonte:
+      'CEMADEN rain gauge • {estacao} • {km} km',
+  ChaveTexto.climaHistoricoSemPluviometro:
+      'No nearby rain gauge — history unavailable for this crag',
+  ChaveTexto.climaHistoricoEmFormacao:
+      'History being built since {data}',
+  ChaveTexto.climaHistoricoAindaIndisponivel:
+      'Measured rain history is not available for this crag yet.',
+  ChaveTexto.climaHistoricoAtualizadoEm:
+      'Updated on {data}',
+  ChaveTexto.climaHistoricoDiaSemMedicao:
+      'Hatched days: no measurement',
+  ChaveTexto.climaChuva24h:
+      'Last 24 h: {mm} mm',
+  ChaveTexto.climaHistoricoResumoCompacto:
+      '{mm} mm measured over 14 days',
   ChaveTexto.explorarBotaoClimaMapa: 'Rain & Fire',
   ChaveTexto.explorarAvisoClimaTitulo: 'Usage notice',
   ChaveTexto.explorarAvisoClimaCorpo:
-      'Aresta combines 4 weather, rain-gauge & radar sources (RainViewer, CEMADEN, Open-Meteo, INPE BDQueimadas) and 3 public NASA mission resources (FIRMS VIIRS/MODIS, SRTM 30m, Blue Marble), refreshed every 10 minutes. We are still validating the accuracy of this information against independent stations. Take this as a reference tool instead of absolute truth.',
+      'Aresta combines 3 observed radar, rain-gauge & fire sources (RainViewer, CEMADEN, INPE BDQueimadas) and 3 public NASA mission resources (FIRMS VIIRS/MODIS, SRTM 30m, Blue Marble), refreshed every 10 minutes. We are still validating the accuracy of this information against independent stations. Take this as a reference tool instead of absolute truth.',
   ChaveTexto.explorarAvisoClimaConfirmar: 'OK, show on map',
   ChaveTexto.explorarBotaoVerEstatisticasClima:
       'View sources',
@@ -289,8 +315,6 @@ const Map<ChaveTexto, String> dicionarioIngles = {
       '4 WEATHER, RAIN-GAUGE, RADAR & MONITORING SOURCES',
   ChaveTexto.estatClimaGrupoFontesNasa:
       '3 PUBLIC NASA MISSION RESOURCES',
-  ChaveTexto.estatClimaFonteOpenMeteoDesc:
-      'NOAA GFS, DWD ICON, and ECMWF IFS numerical models for WMO-filtered 5-day observed rainfall, radar blind spots, and 10 m winds.',
   ChaveTexto.estatClimaFonteRainViewerDesc:
       'Radar-first ground Doppler weather mosaic (z=7, ~1.1 km/px) and station coverage mask pinpointing real convective rain cells.',
   ChaveTexto.estatClimaFonteCemadenDesc:
