@@ -91,42 +91,100 @@ void main() {
     );
 
     test(
-      'reinicia o contador de 4 dias e a data da chuva sempre que ocorre nova precipitação na região e filtra bolhas/incêndios vigentes',
+      'avaliarUmidadeObservada deriva selo somente de dados medidos e radar, retornando semMedicao na ausência total de observações',
       () {
-        // Chuva forte há 2 dias (restariam 2d) seguida de chuva leve hoje -> reinicia para 4 dias e data de hoje!
-        final estadoReiniciado = CalculadoraUmidadePico.avaliarHistoricoPico(
-          eventos: [
-            EventoChuvaPico(
+        final ref = DateTime.utc(2026, 11, 25);
+
+        // 1. Sem medição nenhuma -> semMedicao (nunca seco presumido)
+        expect(
+          CalculadoraUmidadePico.avaliarUmidadeObservada(
+            registros: [
+              RegistroHistoricoChuvaPico(
+                picoId: 'p',
+                data: DateTime.utc(2026, 11, 24),
+                status: StatusMedicaoChuva.semMedicao,
+              ),
+            ],
+            chuva24h: const Chuva24hPico(
+              status: StatusMedicaoChuva.semPluviometro,
+            ),
+            sobRadar: false,
+            dataReferencia: ref,
+          ).nivel,
+          equals(NivelUmidadePico.semMedicao),
+        );
+
+        // 2. Com medição real de 0.0 mm e sem radar -> seco
+        expect(
+          CalculadoraUmidadePico.avaliarUmidadeObservada(
+            registros: [
+              RegistroHistoricoChuvaPico(
+                picoId: 'p',
+                data: DateTime.utc(2026, 11, 24),
+                status: StatusMedicaoChuva.medido,
+                milimetros: 0.0,
+              ),
+            ],
+            sobRadar: false,
+            dataReferencia: ref,
+          ).nivel,
+          equals(NivelUmidadePico.seco),
+        );
+
+        // 3. Sob célula de chuva do radar -> janela completa de 4 dias (com e sem acumulado 24h)
+        final sobRadar = CalculadoraUmidadePico.avaliarUmidadeObservada(
+          registros: const [],
+          sobRadar: true,
+          dataReferencia: ref,
+        );
+        expect(sobRadar.nivel, equals(NivelUmidadePico.possivelmenteUmido));
+        expect(sobRadar.diasParaSecar, equals(4));
+        expect(sobRadar.milimetrosEvento, equals(0.0));
+
+        final sobRadarCom24h = CalculadoraUmidadePico.avaliarUmidadeObservada(
+          registros: const [],
+          chuva24h: const Chuva24hPico(
+            status: StatusMedicaoChuva.medido,
+            milimetros: 5.5,
+          ),
+          sobRadar: true,
+          dataReferencia: ref,
+        );
+        expect(sobRadarCom24h.milimetrosEvento, closeTo(5.5, 1e-6));
+
+        // 4. Chuva forte há 2 dias (restariam 2d) seguida de acumulado 24h leve medido hoje -> reinicia para 4 dias
+        final reiniciado = CalculadoraUmidadePico.avaliarUmidadeObservada(
+          registros: [
+            RegistroHistoricoChuvaPico(
+              picoId: 'p',
               data: DateTime.utc(2026, 11, 23),
+              status: StatusMedicaoChuva.medido,
               milimetros: 32.0,
-              bolhaId: 'chuva_antiga_forte',
             ),
-            EventoChuvaPico(
+            RegistroHistoricoChuvaPico(
+              picoId: 'p',
               data: DateTime.utc(2026, 11, 25),
+              status: StatusMedicaoChuva.medido,
               milimetros: 0.6,
-              bolhaId: 'chuva_hoje_leve',
-            ),
-            EventoChuvaPico(
-              data: DateTime.utc(2026, 11, 25),
-              milimetros: 1.4,
-              bolhaId: 'chuva_hoje_desempate_mm',
             ),
           ],
-          dataReferencia: DateTime.utc(2026, 11, 25),
+          chuva24h: const Chuva24hPico(
+            status: StatusMedicaoChuva.medido,
+            milimetros: 1.4,
+          ),
+          sobRadar: false,
+          dataReferencia: ref,
         );
+        expect(reiniciado.nivel, equals(NivelUmidadePico.possivelmenteUmido));
+        expect(reiniciado.diasParaSecar, equals(4));
+        expect(reiniciado.milimetrosEvento, closeTo(1.4, 1e-6));
+        expect(reiniciado.dataChuvaFormatadaCurta, equals('25/11'));
+      },
+    );
 
-        expect(
-          estadoReiniciado.nivel,
-          equals(NivelUmidadePico.possivelmenteUmido),
-        );
-        expect(estadoReiniciado.diasParaSecar, equals(4));
-        expect(estadoReiniciado.diasDesdeChuva, equals(0));
-        expect(estadoReiniciado.dataChuvaFormatadaCurta, equals('25/11'));
-        expect(
-          estadoReiniciado.bolhaIdAssociada,
-          equals('chuva_hoje_desempate_mm'),
-        );
-
+    test(
+      'filtra bolhas de chuva e incêndios vigentes dentro da validade temporal de radar e satélite',
+      () {
         final geradoEm = DateTime.utc(2026, 11, 25, 18, 0);
         const listaBolhas = <BolhaChuvaRegional>[
           BolhaChuvaRegional(
@@ -134,8 +192,9 @@ void main() {
             latitude: -20.4,
             longitude: -44.2,
             intensidadeMmHora: 8.6,
-            ventoRumoGraus: 40.0,
-            ventoVelocidadeKmh: 34.0,
+            deslocamentoRumoGraus: 40.0,
+            deslocamentoKmh: 34.0,
+            deslocamentoMedido: true,
             contornoExterno: contornoPadrao,
           ),
           BolhaChuvaRegional(
@@ -143,8 +202,9 @@ void main() {
             latitude: -20.0,
             longitude: -44.0,
             intensidadeMmHora: 5.2,
-            ventoRumoGraus: 45.0,
-            ventoVelocidadeKmh: 28.0,
+            deslocamentoRumoGraus: 45.0,
+            deslocamentoKmh: 28.0,
+            deslocamentoMedido: true,
             contornoExterno: contornoPadrao,
           ),
           BolhaChuvaRegional(
@@ -152,8 +212,6 @@ void main() {
             latitude: -21.0,
             longitude: -43.0,
             intensidadeMmHora: 2.4,
-            ventoRumoGraus: 60.0,
-            ventoVelocidadeKmh: 18.0,
             contornoExterno: contornoPadrao,
           ),
           BolhaChuvaRegional(
@@ -161,17 +219,13 @@ void main() {
             latitude: -19.2,
             longitude: -43.6,
             intensidadeMmHora: 0.72,
-            ventoRumoGraus: 75.0,
-            ventoVelocidadeKmh: 12.0,
             contornoExterno: contornoPadrao,
           ),
           BolhaChuvaRegional(
-            id: 'garoa_modelo_descartada',
+            id: 'garoa_descartada',
             latitude: -19.5,
             longitude: -43.8,
             intensidadeMmHora: 0.42,
-            ventoRumoGraus: 75.0,
-            ventoVelocidadeKmh: 10.0,
             contornoExterno: contornoPadrao,
           ),
           BolhaChuvaRegional(
@@ -179,8 +233,6 @@ void main() {
             latitude: -18.5,
             longitude: -42.0,
             intensidadeMmHora: 0.05,
-            ventoRumoGraus: 90.0,
-            ventoVelocidadeKmh: 8.0,
             contornoExterno: contornoPadrao,
           ),
         ];
@@ -225,8 +277,6 @@ void main() {
           longitude: -43.6,
           potenciaFrpMw: 28.0,
           totalFocos: 5,
-          ventoRumoGraus: 270.0,
-          ventoVelocidadeKmh: 14.0,
           contornoExterno: contornoPadrao,
         );
         expect(

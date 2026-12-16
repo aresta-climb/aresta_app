@@ -274,11 +274,37 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
   ChaveTexto.climaNotaJanelaQuatroDias:
       'Ventana conservadora de 4 días reiniciada con cada lluvia regional. Verifica siempre la roca en el lugar.',
   ChaveTexto.climaNotaEstimativaSatelite:
-      'Estimación regional por satélite — las filtraciones locales pueden variar.',
+      'Basado en pluviómetro y radar — las filtraciones locales pueden variar.',
+  ChaveTexto.climaSemMedicao:
+      'Sin medición',
+  ChaveTexto.climaNotaSemMedicao:
+      'Ningún pluviómetro ni radar midió lluvia en esta zona. Revisa la roca en el lugar.',
+  ChaveTexto.climaHistoricoTitulo:
+      'Lluvia medida en los últimos 14 días',
+  ChaveTexto.climaHistoricoTotal:
+      '{mm} mm en {medidos} de {dias} días medidos',
+  ChaveTexto.climaHistoricoMaiorDia:
+      'Día más lluvioso: {mm} mm ({data})',
+  ChaveTexto.climaHistoricoFonte:
+      'Pluviómetro CEMADEN • {estacao} • {km} km',
+  ChaveTexto.climaHistoricoSemPluviometro:
+      'Sin pluviómetro cercano — historial no disponible para esta zona',
+  ChaveTexto.climaHistoricoEmFormacao:
+      'Historial en formación desde {data}',
+  ChaveTexto.climaHistoricoAindaIndisponivel:
+      'El historial de lluvia medida aún no está disponible para esta zona.',
+  ChaveTexto.climaHistoricoAtualizadoEm:
+      'Actualizado el {data}',
+  ChaveTexto.climaHistoricoDiaSemMedicao:
+      'Días rayados: sin medición',
+  ChaveTexto.climaChuva24h:
+      'Últimas 24 h: {mm} mm',
+  ChaveTexto.climaHistoricoResumoCompacto:
+      '{mm} mm medidos en 14 días',
   ChaveTexto.explorarBotaoClimaMapa: 'Lluvia y Fuego',
   ChaveTexto.explorarAvisoClimaTitulo: 'Aviso de uso',
   ChaveTexto.explorarAvisoClimaCorpo:
-      'Aresta combina 4 fuentes meteorológicas, pluviométricas y de radar (RainViewer, CEMADEN, Open-Meteo e INPE BDQueimadas) y 3 recursos públicos de misiones de la NASA (FIRMS VIIRS/MODIS, SRTM 30m y Blue Marble), actualizados cada 10 minutos. Todavía estamos validando la precisión de esta información con estaciones independientes. Usa esta herramienta como referencia y no como verdad absoluta.',
+      'Aresta combina 3 fuentes observadas de radar, pluviómetros y focos de calor (RainViewer, CEMADEN e INPE BDQueimadas) y 3 recursos públicos de misiones de la NASA (FIRMS VIIRS/MODIS, SRTM 30m y Blue Marble), actualizados cada 10 minutos. Todavía estamos validando la precisión de esta información con estaciones independientes. Usa esta herramienta como referencia y no como verdad absoluta.',
   ChaveTexto.explorarAvisoClimaConfirmar: 'OK, mostrar en el mapa',
   ChaveTexto.explorarBotaoVerEstatisticasClima:
       'Ver fuentes',
@@ -292,8 +318,6 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
       '4 FUENTES METEOROLÓGICAS, PLUVIÓMETROS, RADAR Y MONITOREO',
   ChaveTexto.estatClimaGrupoFontesNasa:
       '3 RECURSOS PÚBLICOS DE MISIONES DE LA NASA',
-  ChaveTexto.estatClimaFonteOpenMeteoDesc:
-      'Modelos numéricos NOAA GFS, DWD ICON y ECMWF IFS para lluvia horaria observada de 5 días, frentes activos y viento a 10 m.',
   ChaveTexto.estatClimaFonteRainViewerDesc:
       'Mosaico prioritario de radares Doppler terrestres (z=7, ~1,1 km/px) y máscara de alcance para ubicar células convectivas reales.',
   ChaveTexto.estatClimaFonteCemadenDesc:

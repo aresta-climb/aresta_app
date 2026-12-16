@@ -191,8 +191,9 @@ void main() {
             latitude: -20.0,
             longitude: -44.0,
             intensidadeMmHora: 3.5,
-            ventoRumoGraus: 120.0,
-            ventoVelocidadeKmh: 18.0,
+            deslocamentoRumoGraus: 120.0,
+            deslocamentoKmh: 18.0,
+            deslocamentoMedido: true,
             contornoExterno: [
               PontoContornoGeo(longitude: -44.1, latitude: -20.1),
               PontoContornoGeo(longitude: -43.9, latitude: -20.1),
@@ -209,8 +210,6 @@ void main() {
             longitude: -43.7,
             potenciaFrpMw: 35.0,
             totalFocos: 4,
-            ventoRumoGraus: 260.0,
-            ventoVelocidadeKmh: 14.0,
             contornoExterno: [
               PontoContornoGeo(longitude: -43.75, latitude: -19.75),
               PontoContornoGeo(longitude: -43.65, latitude: -19.75),

@@ -118,8 +118,9 @@ void main() {
               latitude: -20.07,
               longitude: -44.32,
               intensidadeMmHora: 4.5,
-              ventoRumoGraus: 45.0,
-              ventoVelocidadeKmh: 20.0,
+              deslocamentoRumoGraus: 45.0,
+              deslocamentoKmh: 20.0,
+              deslocamentoMedido: true,
               contornoExterno: [
                 PontoContornoGeo(longitude: -44.6, latitude: -20.3),
                 PontoContornoGeo(longitude: -44.0, latitude: -20.3),
@@ -127,14 +128,6 @@ void main() {
               ],
             ),
           ],
-          chuvaPorPico: {
-            'br_mg_igarape': [
-              EventoChuvaPico(
-                data: DateTime.utc(2026, 11, 24),
-                milimetros: 20.0,
-              ),
-            ],
-          },
           altimetriaPorPico: const {
             'br_mg_igarape': CotaAltimetricaPico(
               altitudeBaseMetros: 960,
@@ -142,6 +135,14 @@ void main() {
             ),
           },
         ),
+        historicoInicial: [
+          RegistroHistoricoChuvaPico(
+            picoId: 'br_mg_igarape',
+            data: DateTime.utc(2026, 11, 24),
+            status: StatusMedicaoChuva.medido,
+            milimetros: 20.0,
+          ),
+        ],
       ),
       relogioUtc: () => DateTime.utc(2026, 11, 25, 14),
     );

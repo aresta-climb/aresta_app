@@ -32,7 +32,7 @@ class FonteDadosClimaMapa {
 /// um percentual só pode ser exibido quando gerado por um pipeline de validação reprodutível
 /// contra verdade terrestre independente (INMET / CEMADEN / IMERG).
 abstract final class FontesDadosClimaAresta {
-  /// As 4 fontes meteorológicas, pluviométricas, de radar e monitoramento ambiental utilizadas pelo Aresta.
+  /// As 3 fontes observadas (radar, pluviômetros e focos de calor) utilizadas pelo Aresta, sem modelos de previsão.
   static const List<FonteDadosClimaMapa> fontesMeteorologicas = [
     FonteDadosClimaMapa(
       id: 'rainviewer',
@@ -47,13 +47,6 @@ abstract final class FontesDadosClimaAresta {
       resolucaoEspacial: 'PCDs solo / 10min',
       categoria: CategoriaFonteClimaMapa.meteorologiaRadar,
       chaveDescricao: ChaveTexto.estatClimaFonteCemadenDesc,
-    ),
-    FonteDadosClimaMapa(
-      id: 'open_meteo',
-      nome: 'Open-Meteo',
-      resolucaoEspacial: '9–25 km / 1h',
-      categoria: CategoriaFonteClimaMapa.meteorologiaRadar,
-      chaveDescricao: ChaveTexto.estatClimaFonteOpenMeteoDesc,
     ),
     FonteDadosClimaMapa(
       id: 'inpe_bdqueimadas',

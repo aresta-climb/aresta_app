@@ -98,4 +98,40 @@ class ArmazenamentoClimaLocal {
       return null;
     }
   }
+
+  /// Nome do arquivo com o histórico de chuva observada sincronizado (PEA-0015).
+  static const String nomeArquivoHistoricoChuva = 'historico_chuva_picos.json';
+
+  /// Grava atomicamente (via `.tmp`) o histórico de chuva sincronizado para uso offline.
+  Future<void> salvarHistoricoChuva(HistoricoChuvaSincronizado historico) async {
+    final dirBase = await _provedorDiretorioBase();
+    final diretorio = Directory(dirBase);
+    if (!diretorio.existsSync()) {
+      diretorio.createSync(recursive: true);
+    }
+    final caminho = '$dirBase/$nomeArquivoHistoricoChuva';
+    final arquivoTmp = File('$caminho.tmp');
+    await arquivoTmp.writeAsString(jsonEncode(historico.paraMapa()), flush: true);
+    await arquivoTmp.rename(caminho);
+  }
+
+  /// Lê o histórico salvo; um arquivo ilegível é reportado ao Sentry e tratado como ausente
+  /// até a próxima sincronização (nunca substituído por dados fabricados).
+  Future<HistoricoChuvaSincronizado?> lerHistoricoChuva() async {
+    final dirBase = await _provedorDiretorioBase();
+    final arquivo = File('$dirBase/$nomeArquivoHistoricoChuva');
+    if (!arquivo.existsSync()) return null;
+    try {
+      return HistoricoChuvaSincronizado.deMapa(
+        Map<String, dynamic>.from(jsonDecode(arquivo.readAsStringSync()) as Map),
+      );
+    } catch (e, st) {
+      AppLogger.instance.logError(
+        '[ArmazenamentoClimaLocal] Histórico de chuva local ilegível; aguardando nova sincronização',
+        error: e,
+        stackTrace: st,
+      );
+      return null;
+    }
+  }
 }

@@ -10,11 +10,16 @@ import '../firebase/app_logger.dart';
 import 'armazenamento_clima_local.dart';
 import 'calculadora_umidade_pico.dart';
 import 'cliente_clima_altimetria_supabase.dart';
+import 'projetor_historico_chuva_pico.dart';
 
-/// Serviço reativo que coordena a semente offline de altimetria, o cache rotativo local
-/// e a avaliação instantânea da curva de secagem de 5 dias para a aba `Explorar` e `PicoDetailsPage`.
+/// Serviço reativo que coordena a semente offline de altimetria, o cache rotativo local, o
+/// histórico de chuva observada (PEA-0015) e a avaliação do selo de umidade para a aba
+/// `Explorar` e `PicoDetailsPage`.
 class ServicoClimaAltimetria extends ChangeNotifier {
   static const Duration ttlSincronizacao = Duration(minutes: 10);
+
+  /// Intervalo mínimo entre consultas ao histórico diário (fechado uma vez por dia no servidor).
+  static const Duration ttlHistoricoChuva = Duration(hours: 6);
   static const String caminhoAssetSementeAltimetria =
       'assets/dados/altimetria_picos_inicial.bin';
 
@@ -47,7 +52,10 @@ class ServicoClimaAltimetria extends ChangeNotifier {
   final AssetBundle _assetBundle;
 
   final Map<String, CotaAltimetricaPico> _altimetriaPorPico = {};
-  final Map<String, List<EventoChuvaPico>> _chuvaPorPico = {};
+  Map<String, Chuva24hPico> _chuva24hPorPico = const {};
+  Set<String> _picosSobRadar = const {};
+  Map<String, List<RegistroHistoricoChuvaPico>> _historicoPorPico = const {};
+  DateTime? _historicoAtualizadoEmUtc;
   Map<String, EstadoSaudeFonteClima> _saudeFontes = const {};
   List<BolhaChuvaRegional> _bolhasBrutas = const [];
   List<BolhaIncendioRegional> _incendiosBrutos = const [];
@@ -75,6 +83,9 @@ class ServicoClimaAltimetria extends ChangeNotifier {
   /// Verdadeiro quando já há um snapshot meteorológico carregado do disco ou da rede.
   bool get temSnapshotClima => _geradoEmClimaUtc != null;
 
+  /// Verdadeiro quando o histórico de chuva observada já foi sincronizado ou carregado do disco.
+  bool get temHistoricoChuva => _historicoAtualizadoEmUtc != null;
+
   /// Carrega a altimetria estática embarcada no APK/IPA e hidrata o cache local em disco.
   Future<void> inicializar() async {
     if (_inicializado || _descartado) return;
@@ -85,6 +96,11 @@ class ServicoClimaAltimetria extends ChangeNotifier {
     if (_descartado) return;
     if (cacheDisco != null) {
       _aplicarSnapshotEmMemoria(cacheDisco);
+    }
+    final historicoDisco = await _armazenamento.lerHistoricoChuva();
+    if (_descartado) return;
+    if (historicoDisco != null) {
+      _aplicarHistoricoEmMemoria(historicoDisco);
     }
     _inicializado = true;
     notifyListeners();
@@ -163,7 +179,8 @@ class ServicoClimaAltimetria extends ChangeNotifier {
         geradoEm: remoto.geradoEm,
         bolhasChuva: remoto.bolhasChuva,
         bolhasIncendio: remoto.bolhasIncendio,
-        chuvaPorPico: remoto.chuvaPorPico,
+        chuva24hPorPico: remoto.chuva24hPorPico,
+        picosSobRadar: remoto.picosSobRadar,
         altimetriaPorPico: altMesclada,
         saudeFontes: remoto.saudeFontes,
       );
@@ -179,21 +196,62 @@ class ServicoClimaAltimetria extends ChangeNotifier {
           '(radarIndisponivel=${obs.radarIndisponivel}, idadeMin=${obs.idadeDados.inMinutes}).',
         );
       }
+      await _sincronizarHistoricoSeNecessario(agora);
+      if (_descartado) return false;
       notifyListeners();
       return true;
-    } catch (e) {
-      AppLogger.instance.logAviso(
-        '[ServicoClimaAltimetria] Sincronização remota indisponível; mantendo cache local ($e).',
+    } catch (e, st) {
+      AppLogger.instance.logFalhaSyncOuDownload(
+        '[ServicoClimaAltimetria] Sincronização remota indisponível; mantendo cache local',
+        error: e,
+        stackTrace: st,
       );
       return false;
     }
   }
 
+  /// Atualiza o histórico de chuva observada quando o TTL de 6 h expira, persistindo-o para uso
+  /// offline. Falhas são reportadas (offline vira apenas breadcrumb) e preservam o cache anterior.
+  Future<void> _sincronizarHistoricoSeNecessario(DateTime agoraUtc) async {
+    final ultima = _historicoAtualizadoEmUtc;
+    if (ultima != null && agoraUtc.difference(ultima) < ttlHistoricoChuva) {
+      return;
+    }
+    try {
+      final local = _relogioLocal();
+      final registros = await _fonteRemota.buscarHistoricoChuva(
+        dataMinima: DateTime(local.year, local.month, local.day)
+            .subtract(const Duration(days: ProjetorHistoricoChuvaPico.totalDias)),
+      );
+      if (_descartado) return;
+      final historico = HistoricoChuvaSincronizado(
+        registros: registros,
+        atualizadoEm: agoraUtc,
+      );
+      await _armazenamento.salvarHistoricoChuva(historico);
+      _aplicarHistoricoEmMemoria(historico);
+    } catch (e, st) {
+      AppLogger.instance.logFalhaSyncOuDownload(
+        '[ServicoClimaAltimetria] Falha ao sincronizar o histórico de chuva observada',
+        error: e,
+        stackTrace: st,
+      );
+    }
+  }
+
+  void _aplicarHistoricoEmMemoria(HistoricoChuvaSincronizado historico) {
+    final porPico = <String, List<RegistroHistoricoChuvaPico>>{};
+    for (final r in historico.registros) {
+      (porPico[r.picoId] ??= []).add(r);
+    }
+    _historicoPorPico = porPico;
+    _historicoAtualizadoEmUtc = historico.atualizadoEm;
+  }
+
   void _aplicarSnapshotEmMemoria(SnapshotClimaAltimetria snap) {
     _altimetriaPorPico.addAll(snap.altimetriaPorPico);
-    _chuvaPorPico
-      ..clear()
-      ..addAll(snap.chuvaPorPico);
+    _chuva24hPorPico = snap.chuva24hPorPico;
+    _picosSobRadar = snap.picosSobRadar;
     _bolhasBrutas = snap.bolhasChuva;
     _incendiosBrutos = snap.bolhasIncendio;
     _saudeFontes = snap.saudeFontes;
@@ -219,15 +277,24 @@ class ServicoClimaAltimetria extends ChangeNotifier {
   CotaAltimetricaPico? obterCotaAltimetrica(String idSlug) =>
       _altimetriaPorPico[idSlug];
 
-  /// Calcula em `O(1)` o estado vigente de umidade de [idSlug] na data civil local do dispositivo.
+  /// Estado vigente de umidade de [idSlug] na data civil local do dispositivo, derivado somente
+  /// de dados observados (histórico medido, acumulado de 24 h e célula de radar).
   EstadoUmidadePico obterUmidadePico(String idSlug) {
-    final eventos = _chuvaPorPico[idSlug];
-    if (eventos == null || eventos.isEmpty) {
-      return const EstadoUmidadePico.seco();
-    }
-    return CalculadoraUmidadePico.avaliarHistoricoPico(
-      eventos: eventos,
+    return CalculadoraUmidadePico.avaliarUmidadeObservada(
+      registros: _historicoPorPico[idSlug] ?? const [],
+      chuva24h: _chuva24hPorPico[idSlug],
+      sobRadar: _picosSobRadar.contains(idSlug),
       dataReferencia: _relogioLocal(),
+    );
+  }
+
+  /// Resumo dos últimos 14 dias de chuva medida de [idSlug] para o gráfico do cartão do pico.
+  ResumoHistoricoChuvaPico obterResumoHistoricoChuva(String idSlug) {
+    return ProjetorHistoricoChuvaPico.projetar(
+      registros: _historicoPorPico[idSlug] ?? const [],
+      chuva24h: _chuva24hPorPico[idSlug],
+      hoje: _relogioLocal(),
+      atualizadoEm: _historicoAtualizadoEmUtc,
     );
   }
 

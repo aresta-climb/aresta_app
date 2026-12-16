@@ -19,10 +19,10 @@ import '../../services/repositorio_dataset.dart';
 import '../../widgets/carrossel_picos_proximos.dart';
 import '../../widgets/explorar/componentes_marcador_globo.dart';
 import '../function_library/funcoes_explorar.dart';
-import '../function_library/funcoes_home.dart'
-    show calcularPicosMaisProximos, formatarDistanciaKm;
+import '../function_library/funcoes_home.dart' show calcularPicosMaisProximos, formatarDistanciaKm;
 import 'card_croqui_view_model.dart';
 import 'filtrador_catalogo_explorar.dart';
+import 'historico_chuva_pico_view_model.dart';
 
 /// Critério de ordenação da listagem de picos na exploração.
 enum OrdemOrdenacaoPico { proximidade, alfabetico, escaladas }
@@ -337,11 +337,15 @@ class ExplorarViewModel extends ChangeNotifier {
   int? obterAltitudePico(String picoId) => _servicoClima.obterAltitudePico(picoId);
 
   /// Cota altimétrica completa (`base` e `pico`) para escalonamento 3D no terreno detalhado.
-  CotaAltimetricaPico? obterCotaAltimetricaPico(String picoId) =>
-      _servicoClima.obterCotaAltimetrica(picoId);
+  CotaAltimetricaPico? obterCotaAltimetricaPico(String picoId) => _servicoClima.obterCotaAltimetrica(picoId);
 
-  /// Estado vigente de umidade superficial na janela conservadora de 4 dias (`Seco` quando sem chuva próxima).
+  /// Estado vigente de umidade superficial derivado somente de observações (`Sem medição` quando ausente).
   EstadoUmidadePico obterUmidadePico(String picoId) => _servicoClima.obterUmidadePico(picoId);
+
+  /// Resumo compacto de 14 dias de chuva medida para o card da gaveta (ou `null` quando indisponível).
+  String? obterResumoCompactoChuvaPico(String picoId) => _preferenciaBeta.ativo
+      ? HistoricoChuvaPicoViewModel.formatarResumoCompacto(_servicoClima.obterResumoHistoricoChuva(picoId))
+      : null;
 
   /// Indica se o botão opcional de bolhas de chuva/fogo na seção `Mapa` está ligado (inicia sempre desligado).
   bool get radarClimaMapaAtivo => _radarClimaMapaAtivo;
@@ -632,12 +636,9 @@ class ExplorarViewModel extends ChangeNotifier {
   }
 
   Future<bool> baixarPicoPorId(String picoId) async {
-    final indice = repositorioDataset.indiceData.value;
-    if (indice == null) return false;
-    final resumos = indice.croquis.where((r) => r.id == picoId);
-    if (resumos.isEmpty) return false;
-    return ServicoDownloadSegundoPlano(syncService: servicoSincronizacao)
-        .executarDownload(resumos.first);
+    final resumos = repositorioDataset.indiceData.value?.croquis.where((r) => r.id == picoId);
+    if (resumos == null || resumos.isEmpty) return false;
+    return ServicoDownloadSegundoPlano(syncService: servicoSincronizacao).executarDownload(resumos.first);
   }
 
   /// Força uma sincronização imediata do snapshot meteorológico e altimétrico (apenas com modo experimental ativo).

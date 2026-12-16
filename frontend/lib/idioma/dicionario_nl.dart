@@ -277,11 +277,37 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
   ChaveTexto.climaNotaJanelaQuatroDias:
       'Conservatief venster van 4 dagen dat bij elke regenbui in de regio opnieuw start. Controleer de rots ter plaatse.',
   ChaveTexto.climaNotaEstimativaSatelite:
-      'Regionale satellietschatting — lokale lekkage kan variëren.',
+      'Gebaseerd op regenmeter en radar — lokale lekkage kan variëren.',
+  ChaveTexto.climaSemMedicao:
+      'Geen meting',
+  ChaveTexto.climaNotaSemMedicao:
+      'Geen regenmeter of radar heeft hier regen gemeten. Controleer de rots ter plaatse.',
+  ChaveTexto.climaHistoricoTitulo:
+      'Gemeten regen in de afgelopen 14 dagen',
+  ChaveTexto.climaHistoricoTotal:
+      '{mm} mm over {medidos} van {dias} gemeten dagen',
+  ChaveTexto.climaHistoricoMaiorDia:
+      'Natste dag: {mm} mm ({data})',
+  ChaveTexto.climaHistoricoFonte:
+      'CEMADEN-regenmeter • {estacao} • {km} km',
+  ChaveTexto.climaHistoricoSemPluviometro:
+      'Geen regenmeter in de buurt — geschiedenis niet beschikbaar voor dit gebied',
+  ChaveTexto.climaHistoricoEmFormacao:
+      'Geschiedenis in opbouw sinds {data}',
+  ChaveTexto.climaHistoricoAindaIndisponivel:
+      'De geschiedenis van gemeten regen is nog niet beschikbaar voor dit gebied.',
+  ChaveTexto.climaHistoricoAtualizadoEm:
+      'Bijgewerkt op {data}',
+  ChaveTexto.climaHistoricoDiaSemMedicao:
+      'Gearceerde dagen: geen meting',
+  ChaveTexto.climaChuva24h:
+      'Laatste 24 u: {mm} mm',
+  ChaveTexto.climaHistoricoResumoCompacto:
+      '{mm} mm gemeten in 14 dagen',
   ChaveTexto.explorarBotaoClimaMapa: 'Regen & Vuur',
   ChaveTexto.explorarAvisoClimaTitulo: 'Gebruikswaarschuwing',
   ChaveTexto.explorarAvisoClimaCorpo:
-      'Aresta combineert 4 weer-, regenmeter- en radarbronnen (RainViewer, CEMADEN, Open-Meteo, INPE BDQueimadas) en 3 openbare bronnen van NASA-missies (FIRMS VIIRS/MODIS, SRTM 30m, Blue Marble), elke 10 minuten bijgewerkt. We valideren de nauwkeurigheid van deze informatie nog met onafhankelijke stations. Gebruik dit hulpmiddel als referentie in plaats van absolute waarheid.',
+      'Aresta combineert 3 waargenomen radar-, regenmeter- en brandbronnen (RainViewer, CEMADEN, INPE BDQueimadas) en 3 openbare bronnen van NASA-missies (FIRMS VIIRS/MODIS, SRTM 30m, Blue Marble), elke 10 minuten bijgewerkt. We valideren de nauwkeurigheid van deze informatie nog met onafhankelijke stations. Gebruik dit hulpmiddel als referentie in plaats van absolute waarheid.',
   ChaveTexto.explorarAvisoClimaConfirmar: 'OK, toon op kaart',
   ChaveTexto.explorarBotaoVerEstatisticasClima:
       'Bronnen bekijken',
@@ -295,8 +321,6 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
       '4 WEER-, REGENMETER-, RADAR- & MONITORINGBRONNEN',
   ChaveTexto.estatClimaGrupoFontesNasa:
       '3 OPENBARE BRONNEN VAN NASA-MISSIES',
-  ChaveTexto.estatClimaFonteOpenMeteoDesc:
-      'Numerieke modellen NOAA GFS, DWD ICON en ECMWF IFS voor 5-daagse neerslag, buienfronten en 10 m wind.',
   ChaveTexto.estatClimaFonteRainViewerDesc:
       'Radar-first grond-Dopplermozaïek (z=7, ~1,1 km/px) en dekkingsmasker voor echte convectieve buien.',
   ChaveTexto.estatClimaFonteCemadenDesc:

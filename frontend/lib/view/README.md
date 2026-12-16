@@ -43,7 +43,8 @@ lib/view/
     ├── explorar_view_model.dart          - Busca, ordenação, clima/incêndios e downloads da aba Explorar
     ├── cena_globo_explorar_view_model.dart - Estado interativo do Globo/Mapa (hidratação de assets, sincronização silenciosa de referências de relevo fora do build, memoização de curvas e rede viária Aresta, luz viária bidirecional, sonar e foco de câmera)
     ├── meus_croquis_view_model.dart      - Listagem e exclusão de croquis locais
-    ├── pico_view_model.dart              - Estado online/offline, polling ETag, roteamento do Hub e ações do Pico
+    ├── pico_view_model.dart              - Estado online/offline, condição hídrica/histórico de chuva, polling ETag, roteamento do Hub e ações do Pico
+    ├── historico_chuva_pico_view_model.dart - Formatação e normalização pura do gráfico de 14 dias de chuva observada (PEA-0015)
     ├── subpaginas_pico_view_model.dart   - Projeções de `Croqui.paginas`, links externos e apoio PIX das subpáginas do Pico
     ├── mapas_carrossel_view_model.dart   - Paginação, fling, contexto de Setor/Grupo e pré-carregamento em disco do carrossel de mapas
     ├── mapa_global_view_model.dart       - Marcadores e estado do Mapa Global

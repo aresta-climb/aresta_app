@@ -738,16 +738,18 @@ void main() {
           snapshotInicial: SnapshotClimaAltimetria(
             geradoEm: DateTime.utc(2026, 12, 6, 12),
             bolhasChuva: const [],
-            chuvaPorPico: {
-              cragId: [
-                EventoChuvaPico(
-                  data: DateTime.utc(2026, 12, 6),
-                  milimetros: 15.0,
-                ),
-              ],
-            },
             altimetriaPorPico: const {},
           ),
+          historicoInicial: [
+            RegistroHistoricoChuvaPico(
+              picoId: cragId,
+              data: DateTime.utc(2026, 12, 5),
+              status: StatusMedicaoChuva.medido,
+              milimetros: 15.0,
+              estacaoNome: 'Santana',
+              distanciaKm: 5.8,
+            ),
+          ],
         );
         final srvClima = ServicoClimaAltimetria(
           armazenamento: ArmazenamentoClimaLocal(
@@ -776,11 +778,48 @@ void main() {
         await prefBeta.definirAtivo(true);
         await Future<void>.delayed(const Duration(milliseconds: 120));
         expect(fakeClima.totalChamadas, equals(1));
+        expect(fakeClima.totalChamadasHistorico, equals(1));
         expect(vm.exibirStatusUmidade, isTrue);
         expect(vm.umidadePico.nivel, NivelUmidadePico.possivelmenteUmido);
+        expect(vm.historicoChuvaPico.textoTotalPeriodo, contains('15.0 mm'));
 
         await prefBeta.definirAtivo(false);
         expect(vm.exibirStatusUmidade, isFalse);
+
+        // Escalador offline sem snapshot em disco, mas com histórico de chuva salvo localmente -> exibe cartão offline
+        final srvApenasHistoricoOffline = ServicoClimaAltimetria(
+          armazenamento: ArmazenamentoClimaMemoriaFake(
+            historicoInicial: HistoricoChuvaSincronizado(
+              registros: [
+                RegistroHistoricoChuvaPico(
+                  picoId: cragId,
+                  data: DateTime.utc(2026, 12, 5),
+                  status: StatusMedicaoChuva.medido,
+                  milimetros: 0.0,
+                ),
+              ],
+              atualizadoEm: DateTime.utc(2026, 12, 5, 18),
+            ),
+          ),
+          fonteRemota: ClienteClimaAltimetriaFake(
+            erroSimulado: StateError('Sem sinal no pé da via'),
+          ),
+          relogioUtc: () => DateTime.utc(2026, 12, 6, 14),
+        );
+        addTearDown(srvApenasHistoricoOffline.dispose);
+        await srvApenasHistoricoOffline.inicializar();
+        await prefBeta.definirAtivo(true);
+        final vmOffline = PicoViewModel(
+          pico: pico,
+          croqui: croqui,
+          cragId: cragId,
+          datasetRepo: repositorio,
+          servicoClima: srvApenasHistoricoOffline,
+          preferenciaBeta: prefBeta,
+        );
+        addTearDown(vmOffline.dispose);
+        expect(vmOffline.exibirStatusUmidade, isTrue);
+        expect(vmOffline.umidadePico.nivel, NivelUmidadePico.seco);
       },
     );
 

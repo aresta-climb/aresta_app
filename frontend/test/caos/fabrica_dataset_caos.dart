@@ -692,7 +692,6 @@ class AmbienteAppCaos {
                   ? DateTime.now().toUtc()
                   : DateTime.utc(2026, 11, 25),
               bolhasChuva: const [],
-              chuvaPorPico: const {},
               altimetriaPorPico: const {},
             ),
           ),

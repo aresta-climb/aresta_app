@@ -12,10 +12,15 @@ void main() {
   ];
 
   group('NivelUmidadePico, NivelIntensidadeChuva e PontoContornoGeo', () {
-    test('expõe pesos, flag estaUmido e rótulos localizados nos estados conservadores de umidade e nos 4 níveis de chuva ao vivo', () {
-      expect(NivelUmidadePico.values, hasLength(2));
+    test('expõe pesos, flag estaUmido e rótulos localizados incluindo semMedicao e os 4 níveis de chuva ao vivo', () {
+      expect(NivelUmidadePico.values, hasLength(3));
+      expect(NivelUmidadePico.semMedicao.estaUmido, isFalse);
       expect(NivelUmidadePico.seco.estaUmido, isFalse);
       expect(NivelUmidadePico.possivelmenteUmido.estaUmido, isTrue);
+      expect(
+        NivelUmidadePico.semMedicao.peso,
+        lessThan(NivelUmidadePico.seco.peso),
+      );
       expect(
         NivelUmidadePico.seco.peso,
         lessThan(NivelUmidadePico.possivelmenteUmido.peso),
@@ -50,8 +55,6 @@ void main() {
         latitude: -20.0,
         longitude: -44.0,
         intensidadeMmHora: 0.55,
-        ventoRumoGraus: 45.0,
-        ventoVelocidadeKmh: 12.0,
         contornoExterno: trianguloPadrao,
       );
       const moderada = BolhaChuvaRegional(
@@ -59,8 +62,6 @@ void main() {
         latitude: -20.0,
         longitude: -44.0,
         intensidadeMmHora: 2.1,
-        ventoRumoGraus: 45.0,
-        ventoVelocidadeKmh: 16.0,
         contornoExterno: trianguloPadrao,
       );
       const fortePorNucleo = BolhaChuvaRegional(
@@ -68,8 +69,6 @@ void main() {
         latitude: -20.0,
         longitude: -44.0,
         intensidadeMmHora: 2.4,
-        ventoRumoGraus: 45.0,
-        ventoVelocidadeKmh: 22.0,
         contornoExterno: trianguloPadrao,
         nucleosIntensos: [trianguloPadrao],
       );
@@ -78,8 +77,6 @@ void main() {
         latitude: -20.0,
         longitude: -44.0,
         intensidadeMmHora: 4.4,
-        ventoRumoGraus: 45.0,
-        ventoVelocidadeKmh: 30.0,
         contornoExterno: trianguloPadrao,
         nucleosIntensos: [trianguloPadrao, trianguloPadrao],
       );
@@ -88,8 +85,6 @@ void main() {
         latitude: -20.0,
         longitude: -44.0,
         intensidadeMmHora: 6.8,
-        ventoRumoGraus: 45.0,
-        ventoVelocidadeKmh: 34.0,
         contornoExterno: trianguloPadrao,
       );
 
@@ -103,14 +98,15 @@ void main() {
       expect(extremaPorTaxa.nivelIntensidade, equals(NivelIntensidadeChuva.extrema));
     });
 
-    test('serializa núcleos intensos, ordena rastros passados e calcula limites', () {
+    test('serializa deslocamento do radar, núcleos intensos, ordena rastros passados e calcula limites', () {
       final bolha = BolhaChuvaRegional.deMapa({
         'id': 'chuva_mg',
         'lat': -20.0,
         'lon': -44.0,
         'intensidade_mm_h': 4.5,
-        'vento_rumo_graus': -45.0,
-        'vento_kmh': 24.0,
+        'deslocamento_rumo_graus': -45.0,
+        'deslocamento_kmh': 24.0,
+        'fonte_deslocamento': 'radar',
         'contorno_externo': [
           [-44.3, -20.2],
           [-43.7, -20.2],
@@ -143,7 +139,9 @@ void main() {
         ],
       });
 
-      expect(bolha.ventoRumoGraus, closeTo(315.0, 1e-6));
+      expect(bolha.deslocamentoRumoGraus, closeTo(315.0, 1e-6));
+      expect(bolha.deslocamentoKmh, closeTo(24.0, 1e-6));
+      expect(bolha.deslocamentoMedido, isTrue);
       expect(bolha.minLon, closeTo(-44.3, 1e-6));
       expect(bolha.maxLon, closeTo(-43.7, 1e-6));
       expect(bolha.minLat, closeTo(-20.2, 1e-6));
@@ -157,6 +155,7 @@ void main() {
       final restaurada = BolhaChuvaRegional.deMapa(bolha.paraMapa());
       expect(restaurada.nucleosIntensos, hasLength(1));
       expect(restaurada.rastrosPassados, hasLength(2));
+      expect(restaurada.deslocamentoMedido, isTrue);
 
       final renderizavel = BolhaAtivaRenderizavel(
         bolha: restaurada,
@@ -166,14 +165,32 @@ void main() {
       expect(renderizavel.nivelIntensidade, equals(NivelIntensidadeChuva.forte));
     });
 
-    test('retroprojeta pegadas cinemáticas pelo vento inclusive cruzando o antimeridiano', () {
+    test('retroprojeta pegadas apenas quando o deslocamento foi medido pelo radar e omite trilha quando indisponível', () {
+      const semDeslocamentoMedido = BolhaChuvaRegional(
+        id: 'parada',
+        latitude: -20.0,
+        longitude: -44.0,
+        intensidadeMmHora: 3.0,
+        deslocamentoRumoGraus: 90.0,
+        deslocamentoKmh: 0.0,
+        deslocamentoMedido: false,
+        contornoExterno: trianguloPadrao,
+      );
+      expect(semDeslocamentoMedido.obterPegadasTrajetoria(), isEmpty);
+      expect(
+        BolhaChuvaRegional.deMapa(semDeslocamentoMedido.paraMapa())
+            .deslocamentoMedido,
+        isFalse,
+      );
+
       const bolhaOeste = BolhaChuvaRegional(
         id: 'antimeridiano_oeste',
         latitude: 0.0,
         longitude: 179.9,
         intensidadeMmHora: 2.0,
-        ventoRumoGraus: 270.0,
-        ventoVelocidadeKmh: 60.0,
+        deslocamentoRumoGraus: 270.0,
+        deslocamentoKmh: 60.0,
+        deslocamentoMedido: true,
         contornoExterno: [
           PontoContornoGeo(longitude: 179.8, latitude: -0.2),
           PontoContornoGeo(longitude: 180.0, latitude: -0.2),
@@ -194,8 +211,9 @@ void main() {
         latitude: 0.0,
         longitude: -179.9,
         intensidadeMmHora: 2.0,
-        ventoRumoGraus: 90.0,
-        ventoVelocidadeKmh: 60.0,
+        deslocamentoRumoGraus: 90.0,
+        deslocamentoKmh: 60.0,
+        deslocamentoMedido: true,
         contornoExterno: [
           PontoContornoGeo(longitude: -180.0, latitude: -0.2),
           PontoContornoGeo(longitude: -179.8, latitude: -0.2),
@@ -225,8 +243,26 @@ void main() {
           'lat': -20.0,
           'lon': -44.0,
           'intensidade_mm_h': 1.0,
-          'vento_rumo_graus': 90.0,
-          'vento_kmh': 10.0,
+          'deslocamento_rumo_graus': 90.0,
+          'deslocamento_kmh': 10.0,
+          'fonte_deslocamento': 'modelo_inventado',
+          'contorno_externo': [
+            [-44.1, -20.1],
+            [-43.9, -20.1],
+            [-44.0, -19.9],
+          ],
+        }),
+        throwsFormatException,
+      );
+      expect(
+        () => BolhaChuvaRegional.deMapa({
+          'id': 'b',
+          'lat': -20.0,
+          'lon': -44.0,
+          'intensidade_mm_h': 1.0,
+          'deslocamento_rumo_graus': 90.0,
+          'deslocamento_kmh': 10.0,
+          'fonte_deslocamento': 'radar',
           'contorno_externo': [
             [-44.1, -20.1],
             [-43.9, -20.1],
@@ -242,8 +278,9 @@ void main() {
           'lat': -20.0,
           'lon': -44.0,
           'intensidade_mm_h': 1.0,
-          'vento_rumo_graus': 90.0,
-          'vento_kmh': 10.0,
+          'deslocamento_rumo_graus': 90.0,
+          'deslocamento_kmh': 10.0,
+          'fonte_deslocamento': 'radar',
           'contorno_externo': [
             [-44.1, -20.1],
             [-43.9, -20.1],
@@ -263,8 +300,9 @@ void main() {
           'lat': -20.0,
           'lon': -44.0,
           'intensidade_mm_h': 1.0,
-          'vento_rumo_graus': 90.0,
-          'vento_kmh': 10.0,
+          'deslocamento_rumo_graus': 90.0,
+          'deslocamento_kmh': 10.0,
+          'fonte_deslocamento': 'radar',
           'contorno_externo': [
             [-44.1, -20.1],
             [-43.9, -20.1],
@@ -280,8 +318,9 @@ void main() {
           'lat': -20.0,
           'lon': -44.0,
           'intensidade_mm_h': 1.0,
-          'vento_rumo_graus': 90.0,
-          'vento_kmh': 10.0,
+          'deslocamento_rumo_graus': 90.0,
+          'deslocamento_kmh': 10.0,
+          'fonte_deslocamento': 'radar',
           'contorno_externo': [
             [-44.1, -20.1],
             [-43.9, -20.1],
@@ -295,7 +334,7 @@ void main() {
   });
 
   group('BolhaIncendioRegional e NivelSeveridadeIncendio', () {
-    test('classifica os 4 níveis de severidade combinando FRP, focos e núcleos intensos', () {
+    test('classifica os 4 níveis de severidade combinando FRP, focos e núcleos intensos sem vento acoplado', () {
       expect(NivelSeveridadeIncendio.values, hasLength(4));
       for (var i = 0; i < NivelSeveridadeIncendio.values.length; i++) {
         final s = NivelSeveridadeIncendio.values[i];
@@ -309,8 +348,6 @@ void main() {
         'lon': -43.0,
         'potencia_frp_mw': 9.5,
         'total_focos': 2,
-        'vento_rumo_graus': 180.0,
-        'vento_kmh': 10.0,
         'contorno_externo': [
           [-43.1, -19.1],
           [-42.9, -19.1],
@@ -326,8 +363,6 @@ void main() {
         longitude: -43.0,
         potenciaFrpMw: 22.0,
         totalFocos: 3,
-        ventoRumoGraus: 90.0,
-        ventoVelocidadeKmh: 12.0,
         contornoExterno: trianguloPadrao,
       );
       expect(moderado.nivelSeveridade, equals(NivelSeveridadeIncendio.moderado));
@@ -338,8 +373,6 @@ void main() {
         longitude: -43.0,
         potenciaFrpMw: 44.0,
         totalFocos: 6,
-        ventoRumoGraus: 90.0,
-        ventoVelocidadeKmh: 15.0,
         contornoExterno: trianguloPadrao,
       );
       expect(alto.nivelSeveridade, equals(NivelSeveridadeIncendio.alto));
@@ -354,8 +387,6 @@ void main() {
         'lon': -43.0,
         'potencia_frp_mw': 62.0,
         'total_focos': 9,
-        'vento_rumo_graus': 250.0,
-        'vento_kmh': 22.0,
         'fonte_satelite': 'NASA_FIRMS_VIIRS_375M',
         'contorno_externo': [
           [-43.1, -19.1],

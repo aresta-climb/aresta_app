@@ -5,8 +5,10 @@ import 'dart:math' as math;
 import '../../idioma/tradutor_app.dart';
 
 /// Estado discreto e conservador de umidade superficial da rocha (janela de 4 dias
-/// reiniciada a cada chuva regional próxima ao pico).
+/// reiniciada a cada chuva medida próxima ao pico). `semMedicao` indica ausência de
+/// qualquer observação (pluviômetro ou radar) — nunca é tratado como `seco`.
 enum NivelUmidadePico {
+  semMedicao(peso: -1),
   seco(peso: 0),
   possivelmenteUmido(peso: 1);
 
@@ -17,13 +19,14 @@ enum NivelUmidadePico {
 
   /// Nome localizado apresentado nos avisos conservadores de picos com chuva próxima.
   String get rotulo => switch (this) {
+        NivelUmidadePico.semMedicao => tr(ChaveTexto.climaSemMedicao),
         NivelUmidadePico.seco => tr(ChaveTexto.climaSeco),
         NivelUmidadePico.possivelmenteUmido =>
           tr(ChaveTexto.climaPossivelmenteUmido),
       };
 
-  /// Verdadeiro quando houve chuva próxima na região dentro da janela conservadora de 4 dias.
-  bool get estaUmido => this != NivelUmidadePico.seco;
+  /// Verdadeiro quando houve chuva medida próxima dentro da janela conservadora de 4 dias.
+  bool get estaUmido => this == NivelUmidadePico.possivelmenteUmido;
 }
 
 /// Quatro níveis visuais de intensidade de precipitação ao vivo no radar do globo,
@@ -113,14 +116,22 @@ class RastroPassadoTempestade {
       };
 }
 
-/// Sistema meteorológico de chuva ao vivo delimitado por contornos reais (isoietas) e vetor de vento.
+/// Sistema de chuva ao vivo delimitado por contornos observados (radar/pluviômetros) e deslocamento
+/// medido entre quadros do radar (PEA-0015).
 class BolhaChuvaRegional {
   final String id;
   final double latitude;
   final double longitude;
   final double intensidadeMmHora;
-  final double ventoRumoGraus;
-  final double ventoVelocidadeKmh;
+
+  /// Rumo (graus a partir do norte) para onde a célula se move, medido pelo radar.
+  final double deslocamentoRumoGraus;
+
+  /// Velocidade do deslocamento medido pelo radar (`0` quando indisponível).
+  final double deslocamentoKmh;
+
+  /// Verdadeiro quando o deslocamento foi medido pelo radar; falso quando indisponível.
+  final bool deslocamentoMedido;
   final List<PontoContornoGeo> contornoExterno;
   final List<List<PontoContornoGeo>> nucleosIntensos;
   final List<RastroPassadoTempestade> rastrosPassados;
@@ -130,8 +141,9 @@ class BolhaChuvaRegional {
     required this.latitude,
     required this.longitude,
     required this.intensidadeMmHora,
-    required this.ventoRumoGraus,
-    required this.ventoVelocidadeKmh,
+    this.deslocamentoRumoGraus = 0,
+    this.deslocamentoKmh = 0,
+    this.deslocamentoMedido = false,
     required this.contornoExterno,
     this.nucleosIntensos = const [],
     this.rastrosPassados = const [],
@@ -154,15 +166,18 @@ class BolhaChuvaRegional {
     return NivelIntensidadeChuva.fraca;
   }
 
-  /// Retorna as pegadas passadas da tempestade (ordenadas da mais antiga para a mais recente),
-  /// utilizando os contornos horários do Open-Meteo quando presentes ou retroprojetando pela
-  /// cinemática real de `(ventoRumoGraus, ventoVelocidadeKmh)` quando ainda ausentes no snapshot.
+  /// Retorna as pegadas passadas da tempestade (ordenadas da mais antiga para a mais recente):
+  /// os rastros publicados quando presentes ou a retroprojeção pelo deslocamento **medido** pelo
+  /// radar. Sem deslocamento medido, nenhuma trilha é inventada.
   List<RastroPassadoTempestade> obterPegadasTrajetoria() {
     if (rastrosPassados.isNotEmpty) {
       return rastrosPassados;
     }
-    final velEfetivaKmh = math.max(8.0, ventoVelocidadeKmh);
-    final rumoRad = ventoRumoGraus * (math.pi / 180.0);
+    if (!deslocamentoMedido || deslocamentoKmh <= 0) {
+      return const [];
+    }
+    final velEfetivaKmh = deslocamentoKmh;
+    final rumoRad = deslocamentoRumoGraus * (math.pi / 180.0);
     final uLon = math.sin(rumoRad);
     final uLat = math.cos(rumoRad);
     final cosLat = math.max(0.28, math.cos(latitude * (math.pi / 180.0)));
@@ -230,8 +245,9 @@ class BolhaChuvaRegional {
     final lat = mapa['lat'];
     final lon = mapa['lon'];
     final mmHora = mapa['intensidade_mm_h'];
-    final rumo = mapa['vento_rumo_graus'];
-    final velKmh = mapa['vento_kmh'];
+    final rumo = mapa['deslocamento_rumo_graus'];
+    final velKmh = mapa['deslocamento_kmh'];
+    final fonteDeslocamento = mapa['fonte_deslocamento'];
     final contornoBruto = mapa['contorno_externo'];
     final nucleosBrutos = mapa['nucleos_intensos'];
     final rastrosBrutos = mapa['rastros_passados'];
@@ -245,6 +261,7 @@ class BolhaChuvaRegional {
         rumo is! num ||
         velKmh is! num ||
         velKmh < 0 ||
+        (fonteDeslocamento != 'radar' && fonteDeslocamento != 'indisponivel') ||
         contornoBruto is! List ||
         contornoBruto.length < 3) {
       throw const FormatException('BolhaChuvaRegional inválida.');
@@ -294,8 +311,9 @@ class BolhaChuvaRegional {
       latitude: lat.toDouble(),
       longitude: lon.toDouble(),
       intensidadeMmHora: mmHora.toDouble(),
-      ventoRumoGraus: (rumo.toDouble() % 360.0 + 360.0) % 360.0,
-      ventoVelocidadeKmh: velKmh.toDouble(),
+      deslocamentoRumoGraus: (rumo.toDouble() % 360.0 + 360.0) % 360.0,
+      deslocamentoKmh: velKmh.toDouble(),
+      deslocamentoMedido: fonteDeslocamento == 'radar',
       contornoExterno: contorno,
       nucleosIntensos: List<List<PontoContornoGeo>>.unmodifiable(nucleos),
       rastrosPassados: List<RastroPassadoTempestade>.unmodifiable(rastros),
@@ -307,8 +325,9 @@ class BolhaChuvaRegional {
         'lat': latitude,
         'lon': longitude,
         'intensidade_mm_h': intensidadeMmHora,
-        'vento_rumo_graus': ventoRumoGraus,
-        'vento_kmh': ventoVelocidadeKmh,
+        'deslocamento_rumo_graus': deslocamentoRumoGraus,
+        'deslocamento_kmh': deslocamentoKmh,
+        'fonte_deslocamento': deslocamentoMedido ? 'radar' : 'indisponivel',
         'contorno_externo':
             contornoExterno.map((p) => p.paraLista()).toList(growable: false),
         if (nucleosIntensos.isNotEmpty)
@@ -323,7 +342,7 @@ class BolhaChuvaRegional {
       };
 }
 
-/// Tempestade ao vivo validada para pintura animada de isoietas e vento sobre o globo/relevo.
+/// Tempestade ao vivo validada para pintura animada de isoietas e deslocamento sobre o globo/relevo.
 class BolhaAtivaRenderizavel {
   final BolhaChuvaRegional bolha;
   final NivelIntensidadeChuva nivelIntensidade;
@@ -356,15 +375,14 @@ enum NivelSeveridadeIncendio {
       };
 }
 
-/// Zona regional de incêndio florestal ativo delimitada por contornos reais (NASA FIRMS / INPE VIIRS-MODIS) e vento.
+/// Zona regional de incêndio florestal ativo delimitada por contornos reais (NASA FIRMS / INPE VIIRS-MODIS).
+/// Sem fonte observada de vento (PEA-0015), a direção da fumaça não é conhecida.
 class BolhaIncendioRegional {
   final String id;
   final double latitude;
   final double longitude;
   final double potenciaFrpMw;
   final int totalFocos;
-  final double ventoRumoGraus;
-  final double ventoVelocidadeKmh;
   final String fonteSatelite;
   final List<PontoContornoGeo> contornoExterno;
   final List<List<PontoContornoGeo>> nucleosIntensos;
@@ -375,16 +393,10 @@ class BolhaIncendioRegional {
     required this.longitude,
     required this.potenciaFrpMw,
     required this.totalFocos,
-    required this.ventoRumoGraus,
-    required this.ventoVelocidadeKmh,
     this.fonteSatelite = 'INPE_BDQUEIMADAS_NASA_VIIRS_MODIS',
     required this.contornoExterno,
     this.nucleosIntensos = const [],
   });
-
-  /// Verdadeiro quando o vento local em `10m` foi efetivamente obtido (`> 0 km/h`);
-  /// quando falso, a pluma de fumaça dispersa verticalmente sem inventar direção.
-  bool get possuiVentoConhecido => ventoVelocidadeKmh > 0;
 
   /// Determina o nível visual (`1..4`) combinando potência radiativa (`FRP`), contagem de focos e núcleos internos.
   NivelSeveridadeIncendio get nivelSeveridade {
@@ -413,8 +425,6 @@ class BolhaIncendioRegional {
     final lon = mapa['lon'];
     final frp = mapa['potencia_frp_mw'];
     final focos = mapa['total_focos'];
-    final rumo = mapa['vento_rumo_graus'];
-    final velKmh = mapa['vento_kmh'];
     final fonte = mapa['fonte_satelite'];
     final contornoBruto = mapa['contorno_externo'];
     final nucleosBrutos = mapa['nucleos_intensos'];
@@ -427,9 +437,6 @@ class BolhaIncendioRegional {
         frp <= 0 ||
         focos is! num ||
         focos < 1 ||
-        rumo is! num ||
-        velKmh is! num ||
-        velKmh < 0 ||
         contornoBruto is! List ||
         contornoBruto.length < 3) {
       throw const FormatException('BolhaIncendioRegional inválida.');
@@ -454,8 +461,6 @@ class BolhaIncendioRegional {
       longitude: lon.toDouble(),
       potenciaFrpMw: frp.toDouble(),
       totalFocos: focos.round(),
-      ventoRumoGraus: (rumo.toDouble() % 360.0 + 360.0) % 360.0,
-      ventoVelocidadeKmh: velKmh.toDouble(),
       fonteSatelite: fonte is String && fonte.isNotEmpty
           ? fonte
           : 'INPE_BDQUEIMADAS_NASA_VIIRS_MODIS',
@@ -472,8 +477,6 @@ class BolhaIncendioRegional {
         'lon': longitude,
         'potencia_frp_mw': potenciaFrpMw,
         'total_focos': totalFocos,
-        'vento_rumo_graus': ventoRumoGraus,
-        'vento_kmh': ventoVelocidadeKmh,
         'fonte_satelite': fonteSatelite,
         'contorno_externo':
             contornoExterno.map((p) => p.paraLista()).toList(growable: false),

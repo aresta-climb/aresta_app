@@ -90,7 +90,6 @@ void main() {
             snapshotInicial: SnapshotClimaAltimetria(
               geradoEm: DateTime.utc(2026, 11, 26),
               bolhasChuva: const [],
-              chuvaPorPico: const {},
               altimetriaPorPico: const {},
             ),
           ),

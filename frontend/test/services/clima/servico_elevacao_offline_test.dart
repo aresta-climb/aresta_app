@@ -40,7 +40,6 @@ void main() {
           snapshotInicial: SnapshotClimaAltimetria(
             geradoEm: DateTime.utc(2026, 11, 28, 18, 0),
             bolhasChuva: const [],
-            chuvaPorPico: const {},
             altimetriaPorPico: {
               'pico_novo_supabase': CotaAltimetricaPico(
                 altitudeBaseMetros: 1100,
@@ -131,7 +130,6 @@ void main() {
         fakeRemoto.snapshotAtual = SnapshotClimaAltimetria(
           geradoEm: DateTime.utc(2026, 11, 28, 18, 30),
           bolhasChuva: const [],
-          chuvaPorPico: const {},
           altimetriaPorPico: {
             ...fakeRemoto.snapshotAtual.altimetriaPorPico,
             'pico_registrado_depois': CotaAltimetricaPico(
@@ -199,7 +197,6 @@ void main() {
           snapshotInicial: SnapshotClimaAltimetria(
             geradoEm: DateTime.utc(2026, 12, 1, 12, 0),
             bolhasChuva: const [],
-            chuvaPorPico: const {},
             altimetriaPorPico: {
               'p1': CotaAltimetricaPico(
                 altitudeBaseMetros: 900,

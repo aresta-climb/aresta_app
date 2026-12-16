@@ -72,26 +72,6 @@ void main() {
       snapshotInicial: SnapshotClimaAltimetria(
         geradoEm: agora,
         bolhasChuva: const [],
-        chuvaPorPico: {
-          'pico_1': [
-            EventoChuvaPico(
-              data: DateTime.utc(2026, 11, 25),
-              milimetros: 9.0,
-            ),
-          ],
-          'pico_2': [
-            EventoChuvaPico(
-              data: DateTime.utc(2026, 11, 23),
-              milimetros: 9.0,
-            ),
-          ],
-          'pico_5': [
-            EventoChuvaPico(
-              data: DateTime.utc(2026, 11, 24),
-              milimetros: 18.0,
-            ),
-          ],
-        },
         altimetriaPorPico: const {
           'pico_0': CotaAltimetricaPico(
             altitudeBaseMetros: 800,
@@ -103,6 +83,26 @@ void main() {
           ),
         },
       ),
+      historicoInicial: [
+        RegistroHistoricoChuvaPico(
+          picoId: 'pico_1',
+          data: DateTime.utc(2026, 11, 25),
+          status: StatusMedicaoChuva.medido,
+          milimetros: 9.0,
+        ),
+        RegistroHistoricoChuvaPico(
+          picoId: 'pico_2',
+          data: DateTime.utc(2026, 11, 23),
+          status: StatusMedicaoChuva.medido,
+          milimetros: 9.0,
+        ),
+        RegistroHistoricoChuvaPico(
+          picoId: 'pico_5',
+          data: DateTime.utc(2026, 11, 24),
+          status: StatusMedicaoChuva.medido,
+          milimetros: 18.0,
+        ),
+      ],
     );
 
     sync = SyncService(datasetRepository: repo);

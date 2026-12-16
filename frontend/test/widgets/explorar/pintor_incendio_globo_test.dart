@@ -45,8 +45,6 @@ void main() {
     longitude: -43.60,
     potenciaFrpMw: 92.0,
     totalFocos: 9,
-    ventoRumoGraus: 280.0,
-    ventoVelocidadeKmh: 24.0,
     fonteSatelite: 'NASA_FIRMS_VIIRS_375M',
     contornoExterno: [
       PontoContornoGeo(longitude: -44.2, latitude: -20.0),
@@ -83,8 +81,6 @@ void main() {
               longitude: -44.3,
               potenciaFrpMw: 9.0,
               totalFocos: 1,
-              ventoRumoGraus: 45.0,
-              ventoVelocidadeKmh: 12.0,
               contornoExterno: [
                 PontoContornoGeo(longitude: -44.34, latitude: -20.14),
                 PontoContornoGeo(longitude: -44.26, latitude: -20.14),
@@ -99,8 +95,6 @@ void main() {
               longitude: -42.8,
               potenciaFrpMw: 21.0,
               totalFocos: 5,
-              ventoRumoGraus: 110.0,
-              ventoVelocidadeKmh: 14.0,
               contornoExterno: [
                 PontoContornoGeo(longitude: -42.95, latitude: -19.95),
                 PontoContornoGeo(longitude: -42.65, latitude: -19.95),
@@ -115,8 +109,6 @@ void main() {
               longitude: -43.5,
               potenciaFrpMw: 42.0,
               totalFocos: 9,
-              ventoRumoGraus: 180.0,
-              ventoVelocidadeKmh: 16.0,
               contornoExterno: [
                 PontoContornoGeo(longitude: -43.7, latitude: -18.5),
                 PontoContornoGeo(longitude: -43.3, latitude: -18.5),
@@ -216,8 +208,9 @@ void main() {
             latitude: -19.35,
             longitude: -43.60,
             intensidadeMmHora: 5.0,
-            ventoRumoGraus: 90.0,
-            ventoVelocidadeKmh: 20.0,
+            deslocamentoRumoGraus: 90.0,
+            deslocamentoKmh: 20.0,
+            deslocamentoMedido: true,
             contornoExterno: [
               PontoContornoGeo(longitude: -45.0, latitude: -20.5),
               PontoContornoGeo(longitude: -42.5, latitude: -20.5),
@@ -249,8 +242,9 @@ void main() {
             latitude: -19.95,
             longitude: -43.60,
             intensidadeMmHora: 3.5,
-            ventoRumoGraus: 90.0,
-            ventoVelocidadeKmh: 18.0,
+            deslocamentoRumoGraus: 90.0,
+            deslocamentoKmh: 18.0,
+            deslocamentoMedido: true,
             contornoExterno: [
               PontoContornoGeo(longitude: -44.6, latitude: -20.4),
               PontoContornoGeo(longitude: -42.6, latitude: -20.4),
@@ -333,7 +327,7 @@ void main() {
     );
 
     test(
-      'dispersa fumaca verticalmente sem deriva lateral falsa quando a direcao do vento do incendio e desconhecida (ventoVelocidadeKmh == 0)',
+      'anima pluma vertical com balanço suave defasado por idIncendio sem direção inventada de vento',
       () async {
         final ctrl = ControladorCameraGlobo(
           latitudeInicial: -19.35,
@@ -343,79 +337,47 @@ void main() {
         );
         addTearDown(ctrl.dispose);
 
-        const incendioSemVento = BolhaIncendioRegional(
-          id: 'incendio_sem_vento',
+        const contorno = [
+          PontoContornoGeo(longitude: -43.75, latitude: -19.50),
+          PontoContornoGeo(longitude: -43.45, latitude: -19.50),
+          PontoContornoGeo(longitude: -43.45, latitude: -19.20),
+          PontoContornoGeo(longitude: -43.75, latitude: -19.20),
+        ];
+        const incendioA = BolhaIncendioRegional(
+          id: 'incendio_foco_a',
           latitude: -19.35,
           longitude: -43.60,
           potenciaFrpMw: 48.0,
           totalFocos: 6,
-          ventoRumoGraus: 0.0,
-          ventoVelocidadeKmh: 0.0,
-          contornoExterno: [
-            PontoContornoGeo(longitude: -43.75, latitude: -19.50),
-            PontoContornoGeo(longitude: -43.45, latitude: -19.50),
-            PontoContornoGeo(longitude: -43.45, latitude: -19.20),
-            PontoContornoGeo(longitude: -43.75, latitude: -19.20),
-          ],
+          contornoExterno: contorno,
         );
-        const incendioVentoOesteForte = BolhaIncendioRegional(
-          id: 'incendio_sem_vento',
+        const incendioB = BolhaIncendioRegional(
+          id: 'incendio_foco_b',
           latitude: -19.35,
           longitude: -43.60,
           potenciaFrpMw: 48.0,
           totalFocos: 6,
-          ventoRumoGraus: 270.0,
-          ventoVelocidadeKmh: 38.0,
-          contornoExterno: [
-            PontoContornoGeo(longitude: -43.75, latitude: -19.50),
-            PontoContornoGeo(longitude: -43.45, latitude: -19.50),
-            PontoContornoGeo(longitude: -43.45, latitude: -19.20),
-            PontoContornoGeo(longitude: -43.75, latitude: -19.20),
-          ],
+          contornoExterno: contorno,
         );
 
-        final quadroSemVento = await _renderizarIncendios(
+        final quadroA = await _renderizarIncendios(
           ctrl: ctrl,
-          incendios: const [
-            BolhaIncendioAtivaRenderizavel(incendio: incendioSemVento),
-          ],
+          incendios: const [BolhaIncendioAtivaRenderizavel(incendio: incendioA)],
           faseSegundos: 1.5,
         );
-        final quadroVentoOeste = await _renderizarIncendios(
+        final quadroB = await _renderizarIncendios(
           ctrl: ctrl,
-          incendios: const [
-            BolhaIncendioAtivaRenderizavel(incendio: incendioVentoOesteForte),
-          ],
+          incendios: const [BolhaIncendioAtivaRenderizavel(incendio: incendioB)],
           faseSegundos: 1.5,
         );
-
-        const incendioSemVentoRumo90 = BolhaIncendioRegional(
-          id: 'incendio_sem_vento',
-          latitude: -19.35,
-          longitude: -43.60,
-          potenciaFrpMw: 48.0,
-          totalFocos: 6,
-          ventoRumoGraus: 90.0,
-          ventoVelocidadeKmh: 0.0,
-          contornoExterno: [
-            PontoContornoGeo(longitude: -43.75, latitude: -19.50),
-            PontoContornoGeo(longitude: -43.45, latitude: -19.50),
-            PontoContornoGeo(longitude: -43.45, latitude: -19.20),
-            PontoContornoGeo(longitude: -43.75, latitude: -19.20),
-          ],
-        );
-
-        final quadroSemVentoRumo90 = await _renderizarIncendios(
+        final quadroMeioPeriodo = await _renderizarIncendios(
           ctrl: ctrl,
-          incendios: const [
-            BolhaIncendioAtivaRenderizavel(incendio: incendioSemVentoRumo90),
-          ],
-          faseSegundos: 1.5,
+          incendios: const [BolhaIncendioAtivaRenderizavel(incendio: incendioA)],
+          faseSegundos: 6.0,
         );
 
-        // Com vento 0 km/h (desconhecido), ignora qualquer rumo residual e não arrasta a pluma para oeste
-        expect(quadroSemVento, equals(quadroSemVentoRumo90));
-        expect(quadroSemVento, isNot(equals(quadroVentoOeste)));
+        expect(quadroA, isNot(equals(quadroB)));
+        expect(quadroA, isNot(equals(quadroMeioPeriodo)));
       },
     );
   });

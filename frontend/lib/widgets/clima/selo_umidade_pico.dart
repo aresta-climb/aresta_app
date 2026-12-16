@@ -4,10 +4,12 @@
 import 'package:flutter/material.dart';
 import '../../data/modelos/modelos_clima_pico.dart';
 import '../../idioma/tradutor_app.dart';
+import '../../view/view_models/historico_chuva_pico_view_model.dart';
+import 'grafico_historico_chuva_pico.dart';
 
 /// Paleta semântica conservadora para a condição hídrica estimada do pico,
-/// distinguindo `Possivelmente úmido` (janela cautelar azul-ciano/âmbar de 4 dias)
-/// e `Seco` (esmeralda discreto).
+/// distinguindo `Possivelmente úmido` (janela cautelar azul-ciano/âmbar de 4 dias),
+/// `Seco` (esmeralda discreto) e `Sem medição` (cinza neutro, sem sugerir rocha seca).
 abstract final class PaletaUmidadePico {
   /// Cor terracota institucional dos pontos Aresta recolhidos no mapa.
   static const Color corPontoArestaPadrao = Color(0xFFE27D60);
@@ -20,6 +22,7 @@ abstract final class PaletaUmidadePico {
     return switch (nivel) {
       NivelUmidadePico.possivelmenteUmido => const Color(0xFF38BDF8),
       NivelUmidadePico.seco => const Color(0xFF22C55E),
+      NivelUmidadePico.semMedicao => const Color(0xFF94A3B8),
     };
   }
 
@@ -28,6 +31,7 @@ abstract final class PaletaUmidadePico {
     return switch (nivel) {
       NivelUmidadePico.possivelmenteUmido => const Color(0xF20B2536),
       NivelUmidadePico.seco => const Color(0xF20D2B1D),
+      NivelUmidadePico.semMedicao => const Color(0xF21E242C),
     };
   }
 
@@ -36,6 +40,7 @@ abstract final class PaletaUmidadePico {
     return switch (nivel) {
       NivelUmidadePico.possivelmenteUmido => const Color(0xB838BDF8),
       NivelUmidadePico.seco => const Color(0x994ADE80),
+      NivelUmidadePico.semMedicao => const Color(0x8094A3B8),
     };
   }
 
@@ -44,6 +49,7 @@ abstract final class PaletaUmidadePico {
     return switch (nivel) {
       NivelUmidadePico.possivelmenteUmido => const Color(0xFFE0F2FE),
       NivelUmidadePico.seco => const Color(0xFFDCFCE7),
+      NivelUmidadePico.semMedicao => const Color(0xFFE2E8F0),
     };
   }
 
@@ -52,6 +58,7 @@ abstract final class PaletaUmidadePico {
     return switch (nivel) {
       NivelUmidadePico.possivelmenteUmido => Icons.water_drop_rounded,
       NivelUmidadePico.seco => Icons.wb_sunny_rounded,
+      NivelUmidadePico.semMedicao => Icons.help_outline_rounded,
     };
   }
 
@@ -83,6 +90,9 @@ abstract final class PaletaUmidadePico {
 
   /// Formata o aviso conservador completo: `"Possivelmente úmido (4 dias) - chuva próxima ..."`.
   static String formatarResumo(EstadoUmidadePico umidade) {
+    if (umidade.nivel == NivelUmidadePico.semMedicao) {
+      return umidade.nivel.rotulo;
+    }
     if (!umidade.nivel.estaUmido) {
       return tr(ChaveTexto.climaRochaSecaSemChuva);
     }
@@ -165,6 +175,9 @@ class CartaoCondicaoHidricaPico extends StatelessWidget {
   /// Estado conservador vigente do pico.
   final EstadoUmidadePico umidade;
 
+  /// Apresentação opcional do histórico de 14 dias de chuva medida integrada ao cartão.
+  final HistoricoChuvaPicoViewModel? historicoChuva;
+
   /// Margem externa opcional do cartão.
   final EdgeInsetsGeometry? margem;
 
@@ -172,6 +185,7 @@ class CartaoCondicaoHidricaPico extends StatelessWidget {
   const CartaoCondicaoHidricaPico({
     super.key,
     required this.umidade,
+    this.historicoChuva,
     this.margem,
   });
 
@@ -289,9 +303,14 @@ class CartaoCondicaoHidricaPico extends StatelessWidget {
           ],
           const SizedBox(height: 8),
           Text(
-            estaUmido
-                ? tr(ChaveTexto.climaNotaJanelaQuatroDias)
-                : tr(ChaveTexto.climaNotaEstimativaSatelite),
+            switch (nivel) {
+              NivelUmidadePico.possivelmenteUmido =>
+                tr(ChaveTexto.climaNotaJanelaQuatroDias),
+              NivelUmidadePico.seco =>
+                tr(ChaveTexto.climaNotaEstimativaSatelite),
+              NivelUmidadePico.semMedicao =>
+                tr(ChaveTexto.climaNotaSemMedicao),
+            },
             style: TextStyle(
               color: corTexto.withValues(alpha: 0.76),
               fontSize: 11,
@@ -299,6 +318,21 @@ class CartaoCondicaoHidricaPico extends StatelessWidget {
               height: 1.28,
             ),
           ),
+          if (historicoChuva != null) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Divider(
+                height: 1,
+                thickness: 1,
+                color: corTexto.withValues(alpha: 0.14),
+              ),
+            ),
+            GraficoHistoricoChuvaPico(
+              historico: historicoChuva!,
+              corDestaque: corDestaque,
+              corTexto: corTexto,
+            ),
+          ],
         ],
       ),
     );

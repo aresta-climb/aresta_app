@@ -2,37 +2,104 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/aresta_api/openapi/generated/dart/clima.dart';
 import 'package:frontend/data/modelos/modelos_clima_pico.dart';
 
 void main() {
-  group('EventoChuvaPico', () {
-    test('serializa e desserializa evento com e sem bolha associada', () {
-      final comBolha = EventoChuvaPico.deMapa({
-        'data': '2026-11-25',
-        'mm': 14.5,
-        'bolha_id': 'tempestade_1',
-      });
-      expect(comBolha.data, equals(DateTime.utc(2026, 11, 25)));
-      expect(comBolha.milimetros, closeTo(14.5, 1e-6));
-      expect(comBolha.bolhaId, equals('tempestade_1'));
-      expect(comBolha.paraMapa(), equals({
-        'data': '2026-11-25',
-        'mm': 14.5,
-        'bolha_id': 'tempestade_1',
-      }));
-
-      final semBolha = EventoChuvaPico.deMapa({'data': '2026-03-04', 'mm': 2});
-      expect(semBolha.bolhaId, isNull);
-      expect(semBolha.paraMapa().containsKey('bolha_id'), isFalse);
-    });
-
-    test('rejeita mapa com campos ausentes ou data inválida', () {
+  group('StatusMedicaoChuva, Chuva24hPico e RegistroHistoricoChuvaPico', () {
+    test('serializa e desserializa acumulado 24h e registros diários respeitando invariantes de medição', () {
+      expect(StatusMedicaoChuva.deTexto('medido'), StatusMedicaoChuva.medido);
       expect(
-        () => EventoChuvaPico.deMapa({'data': 123, 'mm': 4.0}),
+        StatusMedicaoChuva.deTexto('sem_medicao'),
+        StatusMedicaoChuva.semMedicao,
+      );
+      expect(
+        StatusMedicaoChuva.deTexto('sem_pluviometro'),
+        StatusMedicaoChuva.semPluviometro,
+      );
+      expect(
+        () => StatusMedicaoChuva.deTexto('desconhecido'),
+        throwsFormatException,
+      );
+
+      final chuva24h = Chuva24hPico.deMapa({
+        'status': 'medido',
+        'mm': 6.4,
+        'estacao_nome': 'Santana do Riacho',
+        'distancia_km': 7.5,
+        'leitura_em': '2026-12-16T11:50:00Z',
+      });
+      expect(chuva24h.milimetros, closeTo(6.4, 1e-6));
+      expect(chuva24h.estacaoNome, equals('Santana do Riacho'));
+      expect(chuva24h.distanciaKm, closeTo(7.5, 1e-6));
+      expect(chuva24h.leituraEm, equals(DateTime.utc(2026, 12, 16, 11, 50)));
+      expect(Chuva24hPico.deMapa(chuva24h.paraMapa()).milimetros, closeTo(6.4, 1e-6));
+
+      final semMedicao = Chuva24hPico.deMapa({
+        'status': 'sem_medicao',
+        'mm': null,
+      });
+      expect(semMedicao.milimetros, isNull);
+      expect(semMedicao.paraMapa().containsKey('mm'), isFalse);
+
+      expect(
+        () => Chuva24hPico.deMapa({'status': 'medido', 'mm': null}),
         throwsFormatException,
       );
       expect(
-        () => EventoChuvaPico.deMapa({'data': 'data-invalida', 'mm': 4.0}),
+        () => Chuva24hPico.deMapa({'status': 'medido', 'mm': -1.0}),
+        throwsFormatException,
+      );
+
+      final deContrato = RegistroHistoricoChuvaPico.deContrato(
+        const LinhaHistoricoChuvaPico(
+          picoId: 'cipo',
+          data: '2026-12-15',
+          status: 'medido',
+          mm: 14.5,
+          estacaoNome: 'Santana',
+          distanciaKm: 8.1,
+          registradoEm: '2026-12-16T03:05:00Z',
+        ),
+      );
+      expect(deContrato.picoId, equals('cipo'));
+      expect(deContrato.data, equals(DateTime.utc(2026, 12, 15)));
+      expect(deContrato.milimetros, closeTo(14.5, 1e-6));
+      expect(
+        RegistroHistoricoChuvaPico.deMapa(deContrato.paraMapa()).estacaoNome,
+        equals('Santana'),
+      );
+
+      expect(
+        () => RegistroHistoricoChuvaPico.deMapa({
+          'pico_id': '',
+          'data': '2026-12-15',
+          'status': 'medido',
+          'mm': 1.0,
+        }),
+        throwsFormatException,
+      );
+      expect(
+        () => RegistroHistoricoChuvaPico.deMapa({
+          'pico_id': 'cipo',
+          'data': 'invalida',
+          'status': 'medido',
+          'mm': 1.0,
+        }),
+        throwsFormatException,
+      );
+
+      final sincronizado = HistoricoChuvaSincronizado(
+        registros: [deContrato],
+        atualizadoEm: DateTime.utc(2026, 12, 16, 12),
+      );
+      final restaurado =
+          HistoricoChuvaSincronizado.deMapa(sincronizado.paraMapa());
+      expect(restaurado.registros.single.picoId, equals('cipo'));
+      expect(restaurado.atualizadoEm, equals(DateTime.utc(2026, 12, 16, 12)));
+
+      expect(
+        () => HistoricoChuvaSincronizado.deMapa({'atualizado_em': 'invalido'}),
         throwsFormatException,
       );
     });
@@ -148,10 +215,14 @@ void main() {
   });
 
   group('EstadoUmidadePico e SnapshotClimaAltimetria', () {
-    test('formata data curta apenas quando há umidade ativa com data conhecida', () {
+    test('formata data curta apenas quando há umidade ativa com data conhecida e expõe semMedicao', () {
       const seco = EstadoUmidadePico.seco();
       expect(seco.dataChuvaFormatadaCurta, isNull);
       expect(seco.diasDesdeChuva, equals(0));
+
+      const semMedicao = EstadoUmidadePico.semMedicao();
+      expect(semMedicao.nivel, equals(NivelUmidadePico.semMedicao));
+      expect(semMedicao.dataChuvaFormatadaCurta, isNull);
 
       const umidoSemData = EstadoUmidadePico(
         nivel: NivelUmidadePico.possivelmenteUmido,
@@ -179,8 +250,9 @@ void main() {
             latitude: -20.0,
             longitude: -44.0,
             intensidadeMmHora: 3.2,
-            ventoRumoGraus: 120.0,
-            ventoVelocidadeKmh: 18.0,
+            deslocamentoRumoGraus: 120.0,
+            deslocamentoKmh: 18.0,
+            deslocamentoMedido: true,
             contornoExterno: [
               PontoContornoGeo(longitude: -44.1, latitude: -20.1),
               PontoContornoGeo(longitude: -43.9, latitude: -20.1),
@@ -195,8 +267,6 @@ void main() {
             longitude: -43.5,
             potenciaFrpMw: 32.0,
             totalFocos: 4,
-            ventoRumoGraus: 270.0,
-            ventoVelocidadeKmh: 15.0,
             contornoExterno: [
               PontoContornoGeo(longitude: -43.6, latitude: -19.6),
               PontoContornoGeo(longitude: -43.4, latitude: -19.6),
@@ -204,11 +274,13 @@ void main() {
             ],
           ),
         ],
-        chuvaPorPico: {
-          'p1': [
-            EventoChuvaPico(data: DateTime.utc(2026, 11, 25), milimetros: 12.0),
-          ],
+        chuva24hPorPico: const {
+          'p1': Chuva24hPico(
+            status: StatusMedicaoChuva.medido,
+            milimetros: 12.0,
+          ),
         },
+        picosSobRadar: const {'p1'},
         altimetriaPorPico: const {
           'p1': CotaAltimetricaPico(
             altitudeBaseMetros: 800,
@@ -219,8 +291,10 @@ void main() {
 
       final restaurado = SnapshotClimaAltimetria.deMapa(original.paraMapa());
       expect(restaurado.bolhasChuva.single.id, equals('b1'));
+      expect(restaurado.bolhasChuva.single.deslocamentoMedido, isTrue);
       expect(restaurado.bolhasIncendio.single.id, equals('f1'));
-      expect(restaurado.chuvaPorPico['p1']!.single.milimetros, equals(12.0));
+      expect(restaurado.chuva24hPorPico['p1']!.milimetros, equals(12.0));
+      expect(restaurado.picosSobRadar, contains('p1'));
       expect(
         restaurado.altimetriaPorPico['p1']!.altitudePicoMetros,
         equals(1200),
@@ -229,7 +303,6 @@ void main() {
       final semIncendio = SnapshotClimaAltimetria(
         geradoEm: DateTime.utc(2026, 11, 26),
         bolhasChuva: const [],
-        chuvaPorPico: const {},
         altimetriaPorPico: const {},
       );
       expect(semIncendio.paraMapa().containsKey('bolhas_incendio'), isFalse);
@@ -241,20 +314,18 @@ void main() {
     });
 
     test(
-      'serializa saude_fontes por fonte, avalia EstadoObservabilidadeClimaMapa e identifica vento desconhecido na pluma de incendio',
+      'serializa saude_fontes por fonte e avalia EstadoObservabilidadeClimaMapa',
       () {
         final snapshotComSaude = SnapshotClimaAltimetria.deMapa({
           'gerado_em': '2026-12-02T05:30:00Z',
           'bolhas_chuva': const [],
           'bolhas_incendio': const [
             {
-              'id': 'fogo_sem_vento',
+              'id': 'fogo_satelite',
               'lat': -19.34,
               'lon': -43.62,
               'potencia_frp_mw': 28.0,
               'total_focos': 3,
-              'vento_rumo_graus': 0.0,
-              'vento_kmh': 0.0,
               'contorno_externo': [
                 [-43.7, -19.4],
                 [-43.5, -19.4],
@@ -262,7 +333,8 @@ void main() {
               ],
             },
           ],
-          'chuva_por_pico': const {},
+          'chuva_24h_por_pico': const {},
+          'picos_sob_radar': const <String>[],
           'altimetria_por_pico': const {},
           'saude_fontes': {
             'radar_rainviewer': {
@@ -275,7 +347,7 @@ void main() {
               'verificado_em': '2026-12-02T05:29:10Z',
               'detalhe': '1 tile ausente',
             },
-            'open_meteo_historico': {
+            'cemaden_pluviometros': {
               'status': 'ok',
               'verificado_em': '2026-12-02T05:29:20Z',
               'detalhe': '31 picos',
@@ -283,10 +355,6 @@ void main() {
           },
         });
 
-        expect(
-          snapshotComSaude.bolhasIncendio.single.possuiVentoConhecido,
-          isFalse,
-        );
         expect(
           snapshotComSaude.saudeFontes['radar_rainviewer']?.status,
           equals(StatusSaudeFonteClima.falha),
@@ -296,7 +364,7 @@ void main() {
           equals(StatusSaudeFonteClima.parcial),
         );
         expect(
-          snapshotComSaude.saudeFontes['open_meteo_historico']?.status,
+          snapshotComSaude.saudeFontes['cemaden_pluviometros']?.status,
           equals(StatusSaudeFonteClima.ok),
         );
 

@@ -101,8 +101,9 @@ void main() {
         latitude: -20.05,
         longitude: -43.95,
         intensidadeMmHora: 6.2,
-        ventoRumoGraus: 48.0,
-        ventoVelocidadeKmh: 26.0,
+        deslocamentoRumoGraus: 48.0,
+        deslocamentoKmh: 26.0,
+        deslocamentoMedido: true,
         contornoExterno: [
           PontoContornoGeo(longitude: -45.2, latitude: -21.2),
           PontoContornoGeo(longitude: -42.8, latitude: -20.9),
@@ -472,8 +473,6 @@ void main() {
                           longitude: -44.31,
                           potenciaFrpMw: 45.0,
                           totalFocos: 3,
-                          ventoRumoGraus: 270.0,
-                          ventoVelocidadeKmh: 16.0,
                           contornoExterno: [
                             PontoContornoGeo(longitude: -44.34, latitude: -20.08),
                             PontoContornoGeo(longitude: -44.28, latitude: -20.08),
@@ -941,7 +940,6 @@ void main() {
             snapshotInicial: SnapshotClimaAltimetria(
               geradoEm: DateTime.utc(2026, 12, 1, 12, 37),
               bolhasChuva: const [],
-              chuvaPorPico: const {},
               altimetriaPorPico: {
                 'igarape': CotaAltimetricaPico(
                   altitudeBaseMetros: 980,

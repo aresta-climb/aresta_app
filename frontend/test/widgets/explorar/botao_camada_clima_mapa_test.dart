@@ -89,7 +89,7 @@ void main() {
 
         expect(find.byKey(const Key('dialogo_aviso_precisao_clima')), findsOneWidget);
         expect(find.textContaining('%'), findsNothing);
-        expect(find.textContaining('Open-Meteo'), findsOneWidget);
+        expect(find.textContaining('Open-Meteo'), findsNothing);
         expect(find.textContaining('RainViewer'), findsOneWidget);
         expect(find.textContaining('CEMADEN'), findsOneWidget);
         expect(find.textContaining('INPE BDQueimadas'), findsOneWidget);
@@ -100,7 +100,7 @@ void main() {
           dicionarioIngles[ChaveTexto.explorarAvisoClimaCorpo],
           allOf(
             isNot(contains('%')),
-            contains('Open-Meteo'),
+            isNot(contains('Open-Meteo')),
             contains('RainViewer'),
             contains('CEMADEN'),
             contains('INPE BDQueimadas'),

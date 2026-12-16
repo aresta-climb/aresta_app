@@ -77,6 +77,30 @@ abstract final class EfeitosParticulasIncendioGlobo {
     }
   }
 
+  /// Amplitude lateral máxima do balanço decorativo da fumaça (fração do vetor unitário de tela).
+  static const double amplitudeBalancoFumaca = 0.32;
+
+  /// Período (segundos) de uma oscilação completa do balanço da fumaça.
+  static const double periodoBalancoFumacaSegundos = 9.0;
+
+  /// Vetor de tela do balanço suave e simétrico da pluma (PEA-0015): sem vento observado, a
+  /// fumaça sobe na vertical oscilando lateralmente com média nula em cada período, para que a
+  /// animação nunca sugira uma direção de vento. A fase deriva de [idIncendio] para que focos
+  /// vizinhos não balancem em sincronia.
+  static Offset balancoSuaveFumaca({
+    required double faseSegundos,
+    required String idIncendio,
+  }) {
+    final hashId = idIncendio.codeUnits.fold<int>(
+      17,
+      (acumulado, unidade) => ((acumulado * 31) + unidade) & 0x7fffffff,
+    );
+    final fase = (hashId % 628) / 100.0;
+    final angulo =
+        faseSegundos * (2 * math.pi / periodoBalancoFumacaSegundos) + fase;
+    return Offset(math.sin(angulo) * amplitudeBalancoFumaca, 0);
+  }
+
   /// Desenha a coluna volumétrica de fumaça escalonada do filete leve (`baixo`) até a coluna densa turbulenta (`extremo`).
   static void desenharColunaFumacaExterna({
     required Canvas canvas,
