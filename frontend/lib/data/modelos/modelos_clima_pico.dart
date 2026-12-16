@@ -7,39 +7,164 @@ import 'modelos_fenomenos_clima.dart';
 
 export 'modelos_fenomenos_clima.dart';
 
-/// Registro individual de precipitação diária acumulada associado a um pico específico.
-class EventoChuvaPico {
-  final DateTime data;
-  final double milimetros;
-  final String? bolhaId;
+/// Situação da medição de chuva por pluviômetro de um pico em um dia ou janela (PEA-0015).
+enum StatusMedicaoChuva {
+  medido('medido'),
+  semMedicao('sem_medicao'),
+  semPluviometro('sem_pluviometro');
 
-  const EventoChuvaPico({
-    required this.data,
-    required this.milimetros,
-    this.bolhaId,
+  /// Identificador literal publicado no contrato `clima.yaml`.
+  final String codigo;
+
+  const StatusMedicaoChuva(this.codigo);
+
+  /// Converte o texto do contrato validando estritamente os 3 estados.
+  static StatusMedicaoChuva deTexto(Object? valor) => switch (valor) {
+        'medido' => StatusMedicaoChuva.medido,
+        'sem_medicao' => StatusMedicaoChuva.semMedicao,
+        'sem_pluviometro' => StatusMedicaoChuva.semPluviometro,
+        _ => throw const FormatException('Status de medição de chuva inválido.'),
+      };
+}
+
+/// Lê `mm` exigindo valor numérico não negativo apenas quando [status] é `medido`;
+/// nos demais estados o valor é sempre ausente (nunca `0 mm` inventado).
+double? _lerMilimetrosConformeStatus(
+  StatusMedicaoChuva status,
+  Object? mm,
+) {
+  if (status != StatusMedicaoChuva.medido) return null;
+  if (mm is! num || mm < 0) {
+    throw const FormatException('Chuva medida sem milímetros válidos.');
+  }
+  return mm.toDouble();
+}
+
+/// Acumulado das últimas 24 h medido pelo pluviômetro CEMADEN associado ao pico.
+class Chuva24hPico {
+  final StatusMedicaoChuva status;
+  final double? milimetros;
+  final String? estacaoNome;
+  final double? distanciaKm;
+  final DateTime? leituraEm;
+
+  const Chuva24hPico({
+    required this.status,
+    this.milimetros,
+    this.estacaoNome,
+    this.distanciaKm,
+    this.leituraEm,
   });
 
-  factory EventoChuvaPico.deMapa(Map<String, dynamic> mapa) {
-    final dataTxt = mapa['data'];
-    final mm = mapa['mm'];
-    if (dataTxt is! String || mm is! num) {
-      throw const FormatException('EventoChuvaPico inválido.');
-    }
-    final parsed = DateTime.tryParse(dataTxt);
-    if (parsed == null) {
-      throw const FormatException('Data inválida em EventoChuvaPico.');
-    }
-    return EventoChuvaPico(
-      data: DateTime.utc(parsed.year, parsed.month, parsed.day),
-      milimetros: mm.toDouble(),
-      bolhaId: mapa['bolha_id'] as String?,
+  factory Chuva24hPico.deMapa(Map<String, dynamic> mapa) {
+    final status = StatusMedicaoChuva.deTexto(mapa['status']);
+    final leitura = mapa['leitura_em'];
+    final distancia = mapa['distancia_km'];
+    return Chuva24hPico(
+      status: status,
+      milimetros: _lerMilimetrosConformeStatus(status, mapa['mm']),
+      estacaoNome: mapa['estacao_nome'] as String?,
+      distanciaKm: distancia is num ? distancia.toDouble() : null,
+      leituraEm: leitura is String ? DateTime.parse(leitura).toUtc() : null,
     );
   }
 
   Map<String, dynamic> paraMapa() => <String, dynamic>{
+        'status': status.codigo,
+        if (milimetros != null) 'mm': milimetros,
+        if (estacaoNome != null) 'estacao_nome': estacaoNome,
+        if (distanciaKm != null) 'distancia_km': distanciaKm,
+        if (leituraEm != null) 'leitura_em': leituraEm!.toIso8601String(),
+      };
+}
+
+/// Registro diário do histórico de chuva observada de um pico (`historico_chuva_picos`).
+class RegistroHistoricoChuvaPico {
+  final String picoId;
+
+  /// Data civil (`America/Sao_Paulo`) do registro, representada à meia-noite UTC.
+  final DateTime data;
+  final StatusMedicaoChuva status;
+  final double? milimetros;
+  final String? estacaoNome;
+  final double? distanciaKm;
+
+  const RegistroHistoricoChuvaPico({
+    required this.picoId,
+    required this.data,
+    required this.status,
+    this.milimetros,
+    this.estacaoNome,
+    this.distanciaKm,
+  });
+
+  /// Constrói o registro a partir do DTO canônico gerado em `aresta_api`.
+  factory RegistroHistoricoChuvaPico.deContrato(LinhaHistoricoChuvaPico linha) =>
+      RegistroHistoricoChuvaPico.deMapa(linha.toJson());
+
+  factory RegistroHistoricoChuvaPico.deMapa(Map<String, dynamic> mapa) {
+    final picoId = mapa['pico_id'];
+    final dataTxt = mapa['data'];
+    final parsed = dataTxt is String ? DateTime.tryParse(dataTxt) : null;
+    if (picoId is! String || picoId.isEmpty || parsed == null) {
+      throw const FormatException('RegistroHistoricoChuvaPico inválido.');
+    }
+    final status = StatusMedicaoChuva.deTexto(mapa['status']);
+    final distancia = mapa['distancia_km'];
+    return RegistroHistoricoChuvaPico(
+      picoId: picoId,
+      data: DateTime.utc(parsed.year, parsed.month, parsed.day),
+      status: status,
+      milimetros: _lerMilimetrosConformeStatus(status, mapa['mm']),
+      estacaoNome: mapa['estacao_nome'] as String?,
+      distanciaKm: distancia is num ? distancia.toDouble() : null,
+    );
+  }
+
+  Map<String, dynamic> paraMapa() => <String, dynamic>{
+        'pico_id': picoId,
         'data': _formatarDataIsoCurta(data),
-        'mm': milimetros,
-        if (bolhaId != null) 'bolha_id': bolhaId,
+        'status': status.codigo,
+        if (milimetros != null) 'mm': milimetros,
+        if (estacaoNome != null) 'estacao_nome': estacaoNome,
+        if (distanciaKm != null) 'distancia_km': distanciaKm,
+      };
+}
+
+/// Histórico de chuva observada sincronizado do servidor, com o instante da sincronização
+/// (exibido como "Atualizado em" quando o app está offline).
+class HistoricoChuvaSincronizado {
+  final List<RegistroHistoricoChuvaPico> registros;
+  final DateTime atualizadoEm;
+
+  const HistoricoChuvaSincronizado({
+    required this.registros,
+    required this.atualizadoEm,
+  });
+
+  factory HistoricoChuvaSincronizado.deMapa(Map<String, dynamic> mapa) {
+    final atualizadoTxt = mapa['atualizado_em'];
+    final registrosBrutos = mapa['registros'];
+    final atualizado =
+        atualizadoTxt is String ? DateTime.tryParse(atualizadoTxt) : null;
+    if (atualizado == null || registrosBrutos is! List) {
+      throw const FormatException('HistoricoChuvaSincronizado inválido.');
+    }
+    return HistoricoChuvaSincronizado(
+      registros: List<RegistroHistoricoChuvaPico>.unmodifiable(
+        registrosBrutos.map(
+          (r) => RegistroHistoricoChuvaPico.deMapa(
+            Map<String, dynamic>.from(r as Map),
+          ),
+        ),
+      ),
+      atualizadoEm: atualizado.toUtc(),
+    );
+  }
+
+  Map<String, dynamic> paraMapa() => <String, dynamic>{
+        'atualizado_em': atualizadoEm.toUtc().toIso8601String(),
+        'registros': registros.map((r) => r.paraMapa()).toList(growable: false),
       };
 }
 
@@ -182,6 +307,15 @@ class EstadoUmidadePico {
         milimetrosEvento = 0.0,
         bolhaIdAssociada = null;
 
+  /// Nenhuma observação disponível (sem pluviômetro medido e sem célula de radar).
+  const EstadoUmidadePico.semMedicao()
+      : nivel = NivelUmidadePico.semMedicao,
+        diasParaSecar = 0,
+        diasDesdeChuva = 0,
+        dataUltimaChuva = null,
+        milimetrosEvento = 0.0,
+        bolhaIdAssociada = null;
+
   /// Formata a data da chuva em `DD/MM` quando houver janela conservadora ativa.
   String? get dataChuvaFormatadaCurta {
     final dt = dataUltimaChuva;
@@ -297,7 +431,8 @@ class SnapshotClimaAltimetria {
   final DateTime geradoEm;
   final List<BolhaChuvaRegional> bolhasChuva;
   final List<BolhaIncendioRegional> bolhasIncendio;
-  final Map<String, List<EventoChuvaPico>> chuvaPorPico;
+  final Map<String, Chuva24hPico> chuva24hPorPico;
+  final Set<String> picosSobRadar;
   final Map<String, CotaAltimetricaPico> altimetriaPorPico;
   final Map<String, EstadoSaudeFonteClima> saudeFontes;
 
@@ -305,7 +440,8 @@ class SnapshotClimaAltimetria {
     required this.geradoEm,
     required this.bolhasChuva,
     this.bolhasIncendio = const [],
-    required this.chuvaPorPico,
+    this.chuva24hPorPico = const {},
+    this.picosSobRadar = const {},
     required this.altimetriaPorPico,
     this.saudeFontes = const {},
   });
@@ -323,10 +459,11 @@ class SnapshotClimaAltimetria {
       'bolhas_incendio':
           estadoClima.bolhasIncendio?.map((b) => b.toJson()).toList() ??
               const <dynamic>[],
-      'chuva_por_pico': estadoClima.chuvaPorPico?.map(
-            (k, v) => MapEntry(k, v.map((ev) => ev.toJson()).toList()),
+      'chuva_24h_por_pico': estadoClima.chuva24hPorPico?.map(
+            (k, v) => MapEntry(k, v.toJson()),
           ) ??
           const <String, dynamic>{},
+      'picos_sob_radar': estadoClima.picosSobRadar ?? const <String>[],
       'altimetria_por_pico': altimetria?.altimetriaPorPico?.map(
             (k, v) => MapEntry(k, v.toJson()),
           ) ??
@@ -361,22 +498,19 @@ class SnapshotClimaAltimetria {
         )
         .toList();
 
-    final chuvaBruta = mapa['chuva_por_pico'];
-    final chuvaMap = <String, List<EventoChuvaPico>>{};
-    if (chuvaBruta is Map) {
-      for (final entry in chuvaBruta.entries) {
-        if (entry.key is String && entry.value is List) {
-          final lista = entry.value as List<dynamic>;
-          chuvaMap[entry.key as String] = lista
-              .map(
-                (item) => EventoChuvaPico.deMapa(
-                  Map<String, dynamic>.from(item as Map),
-                ),
-              )
-              .toList();
-        }
+    final chuva24hBruta = mapa['chuva_24h_por_pico'];
+    final chuva24hMap = <String, Chuva24hPico>{};
+    if (chuva24hBruta is Map) {
+      for (final entry in chuva24hBruta.entries) {
+        chuva24hMap[entry.key as String] = Chuva24hPico.deMapa(
+          Map<String, dynamic>.from(entry.value as Map),
+        );
       }
     }
+    final sobRadarBruto = mapa['picos_sob_radar'];
+    final picosSobRadar = <String>{
+      if (sobRadarBruto is List) ...sobRadarBruto.cast<String>(),
+    };
 
     final altBruta = mapa['altimetria_por_pico'];
     final altMap = <String, CotaAltimetricaPico>{};
@@ -406,7 +540,8 @@ class SnapshotClimaAltimetria {
       geradoEm: gerado.toUtc(),
       bolhasChuva: bolhas,
       bolhasIncendio: incendios,
-      chuvaPorPico: chuvaMap,
+      chuva24hPorPico: Map<String, Chuva24hPico>.unmodifiable(chuva24hMap),
+      picosSobRadar: Set<String>.unmodifiable(picosSobRadar),
       altimetriaPorPico: altMap,
       saudeFontes: Map<String, EstadoSaudeFonteClima>.unmodifiable(saudeMap),
     );
@@ -417,9 +552,10 @@ class SnapshotClimaAltimetria {
         'bolhas_chuva': bolhasChuva.map((b) => b.paraMapa()).toList(),
         if (bolhasIncendio.isNotEmpty)
           'bolhas_incendio': bolhasIncendio.map((f) => f.paraMapa()).toList(),
-        'chuva_por_pico': chuvaPorPico.map(
-          (k, v) => MapEntry(k, v.map((ev) => ev.paraMapa()).toList()),
+        'chuva_24h_por_pico': chuva24hPorPico.map(
+          (k, v) => MapEntry(k, v.paraMapa()),
         ),
+        'picos_sob_radar': picosSobRadar.toList(growable: false),
         'altimetria_por_pico': altimetriaPorPico.map(
           (k, v) => MapEntry(k, v.paraMapa()),
         ),
