@@ -15,6 +15,7 @@ import '../../services/repositorio_dataset.dart';
 import '../../utils/paginas_croqui.dart' as paginas_croqui;
 import '../function_library/pico_functions.dart';
 import '../function_library/via_functions.dart';
+import 'historico_chuva_pico_view_model.dart';
 
 /// Destino resolvido pelo [PicoViewModel] ao tocar em um card de seção textual do Hub do Pico.
 sealed class DestinoSecaoTextoPico {
@@ -187,10 +188,18 @@ class PicoViewModel extends ChangeNotifier {
   /// Estado vigente de umidade superficial da rocha calculado para este croqui.
   EstadoUmidadePico get umidadePico => _servicoClima.obterUmidadePico(cragId);
 
+  /// Apresentação formatada dos últimos 14 dias de chuva medida para o cartão do pico.
+  HistoricoChuvaPicoViewModel get historicoChuvaPico =>
+      HistoricoChuvaPicoViewModel.deResumo(
+        _servicoClima.obterResumoHistoricoChuva(cragId),
+      );
+
   /// Indica se a tarja de condição hídrica deve ser exibida na `PicoDetailsPage`.
   bool get exibirStatusUmidade =>
       _preferenciaBeta.ativo &&
-      (umidadePico.nivel.estaUmido || _servicoClima.temSnapshotClima);
+      (umidadePico.nivel.estaUmido ||
+          _servicoClima.temSnapshotClima ||
+          _servicoClima.temHistoricoChuva);
 
   /// Indica se o pico está atualmente salvo no armazenamento offline.
   bool get isDownloaded => datasetRepo.isPicoDownloaded(cragId);
