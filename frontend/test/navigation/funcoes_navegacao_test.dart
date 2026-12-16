@@ -462,10 +462,24 @@ void main() {
         expect(controller.currentNode, isA<LoginNode>());
         expect(controller.currentNode.parent, isA<HomeNode>());
 
+        // Desautenticado no Login: toMeusCroquis empilha sobre LoginNode e o Voltar retorna ao Login
+        AppNav.toMeusCroquis(context);
+        expect(controller.currentNode, isA<MeusCroquisNode>());
+        expect(controller.currentNode.parent, isA<LoginNode>());
+        AppNav.back(context);
+        expect(controller.currentNode, isA<LoginNode>());
+
         // Autenticado: abrirPerfilOuLogin leva direto a PerfilNode
         controller.navigateTo(const HomeNode());
         await servicoAuth.entrarComGoogle();
         AppNav.abrirPerfilOuLogin(context);
+        expect(controller.currentNode, isA<PerfilNode>());
+
+        // Autenticado em PerfilNode: toMeusCroquis preserva o Perfil na pilha para o Voltar
+        AppNav.toMeusCroquis(context);
+        expect(controller.currentNode, isA<MeusCroquisNode>());
+        expect(controller.currentNode.parent, isA<PerfilNode>());
+        AppNav.back(context);
         expect(controller.currentNode, isA<PerfilNode>());
 
         AppNav.toCaderneta(context);

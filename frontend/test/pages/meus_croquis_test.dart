@@ -1,4 +1,4 @@
-﻿// SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+// SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:io';
@@ -172,8 +172,33 @@ void main() {
 
       await tester.tap(find.byIcon(Icons.delete_outline));
       await tester.pumpAndSettle();
-
       expect(find.byType(AlertDialog), findsOneWidget);
+
+      // Cancelar preserva o guia salvo sem exibir feedback de exclusão
+      await tester.tap(find.byKey(const Key('btn_cancelar_exclusao_croqui')));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(OfflineCragCard), findsOneWidget);
+      expect(find.text('Guia excluído.'), findsNothing);
+
+      // Confirmar remove a pasta real do guia e exibe o feedback de sucesso
+      final pastaGuia = Directory('${tempDir.path}/downloads/croqui_1');
+      await tester.runAsync(() async {
+        pastaGuia.createSync(recursive: true);
+        File('${pastaGuia.path}/compilado.binarypb').writeAsBytesSync([0]);
+      });
+      await tester.tap(find.byIcon(Icons.delete_outline));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('btn_confirmar_exclusao_croqui')));
+      for (var i = 0; i < 20 && find.text('Guia excluído.').evaluate().isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      expect(find.text('Guia excluído.'), findsOneWidget);
+      expect(pastaGuia.existsSync(), isFalse);
     });
 
     testWidgets('renderiza com ViewModel customizado injetado', (
