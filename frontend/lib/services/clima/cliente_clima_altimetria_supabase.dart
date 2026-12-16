@@ -18,6 +18,12 @@ abstract interface class FonteRemotaClimaAltimetria {
   Future<SnapshotClimaAltimetria> buscarSnapshotRemoto({
     bool incluirAltimetria = false,
   });
+
+  /// Obtém os registros diários de chuva medida (`historico_chuva_picos`) com data civil
+  /// a partir de [dataMinima], para todos os picos.
+  Future<List<RegistroHistoricoChuvaPico>> buscarHistoricoChuva({
+    required DateTime dataMinima,
+  });
 }
 
 /// Cliente PostgREST que lê `public.estado_clima_picos` e `public.snapshots_altimetria_picos`
@@ -70,6 +76,42 @@ class ClienteClimaAltimetriaSupabase implements FonteRemotaClimaAltimetria {
       estadoClima: linhaClima,
       altimetria: linhaAlt,
     );
+  }
+
+  @override
+  Future<List<RegistroHistoricoChuvaPico>> buscarHistoricoChuva({
+    required DateTime dataMinima,
+  }) async {
+    final data = '${dataMinima.year.toString().padLeft(4, '0')}-'
+        '${dataMinima.month.toString().padLeft(2, '0')}-'
+        '${dataMinima.day.toString().padLeft(2, '0')}';
+    final uri = Uri.parse(
+      '$urlBaseSupabase$rotaConsultarHistoricoChuvaPicos?data=gte.$data&order=data.asc',
+    );
+    final resp = await _clienteHttp
+        .get(uri, headers: _cabecalhos)
+        .timeout(timeoutRequisicao);
+    if (resp.statusCode < 200 || resp.statusCode >= 300) {
+      throw HttpException(
+        'Erro HTTP ${resp.statusCode} ao consultar $rotaConsultarHistoricoChuvaPicos.',
+        uri: uri,
+      );
+    }
+    final lista = jsonDecode(resp.body);
+    if (lista is! List) {
+      throw FormatException(
+        'Resposta inválida de $rotaConsultarHistoricoChuvaPicos: esperado array JSON.',
+      );
+    }
+    return lista
+        .map(
+          (item) => RegistroHistoricoChuvaPico.deContrato(
+            LinhaHistoricoChuvaPico.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          ),
+        )
+        .toList(growable: false);
   }
 
   Future<Map<String, dynamic>> _consultarComFallbackSlot(
