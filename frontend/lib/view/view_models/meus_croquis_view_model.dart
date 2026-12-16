@@ -10,7 +10,6 @@ import '../../services/repositorio_dataset.dart';
 import '../../services/firebase/registro_primeira_visita.dart';
 import '../../services/firebase/telemetria.dart';
 import '../../services/http/sync_service.dart';
-import '../../theme/cores_app.dart';
 import '../function_library/biblioteca_funcoes_comuns.dart';
 
 /// Modelo de apresentação para a tela [MeusCroquisPage] (MVVM).
@@ -47,28 +46,8 @@ class MeusCroquisViewModel extends ChangeNotifier {
   }
 
   /// Retorna a lista de croquis salvos offline mapeados como [CardCroquiViewModel].
-  List<CardCroquiViewModel> get croquisSalvos {
-    final dataset = datasetRepo.activeDataset.value;
-    if (dataset == null) return const [];
-    if (dataset.croquisBaixados.isNotEmpty &&
-        dataset.croquisBaixados.length >= dataset.picosBaixados.length) {
-      return dataset.croquisBaixados.map(mapearCroquiParaCard).toList();
-    }
-    return dataset.picosBaixados.map((pico) {
-      final stats = pico.estatisticas;
-      final textoStats = stats != null
-          ? '${stats.totalSetores} ${tr(ChaveTexto.modSetoresMinusculo)} • ${stats.totalVias} ${tr(ChaveTexto.modEscaladasMinusculo)}'
-          : '';
-      return CardCroquiViewModel(
-        id: pico.id,
-        titulo: pico.nome,
-        localizacao: pico.local,
-        textoEstatisticas: textoStats,
-        caminhoMiniatura: pico.thumbnailUrl,
-        salvoOffline: true,
-      );
-    }).toList();
-  }
+  List<CardCroquiViewModel> get croquisSalvos =>
+      projetarCroquisSalvosOffline(datasetRepo.activeDataset.value);
 
   /// Indica se não há nenhum croqui salvo offline.
   bool get estaVazio => croquisSalvos.isEmpty;
@@ -115,57 +94,9 @@ class MeusCroquisViewModel extends ChangeNotifier {
     }
   }
 
-  /// Exibe diálogo de confirmação de exclusão e remove o croqui localmente se confirmado.
-  Future<void> excluirCroqui(BuildContext context, String cragId, String nome) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: context.colors.caveShadow,
-        title: Text(
-          ctx.tr(ChaveTexto.meusCroquisExcluirTitulo),
-          style: const TextStyle(color: Colors.white),
-        ),
-        content: Text(
-          ctx.tr(ChaveTexto.meusCroquisExcluirPergunta, {'nome': nome}),
-          style: TextStyle(color: context.colors.ashGrey),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(
-              ctx.tr(ChaveTexto.comumCancelarCaixaAlta),
-              style: TextStyle(color: context.colors.ashGrey),
-            ),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(
-              ctx.tr(ChaveTexto.comumExcluirCaixaAlta),
-              style: const TextStyle(color: Colors.red),
-            ),
-          ),
-        ],
-      ),
-    );
-
-    if (confirm == true && context.mounted) {
-      final success = await datasetRepo.deleteCrag(cragId);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context)
-          ..clearSnackBars()
-          ..showSnackBar(
-            SnackBar(
-              content: Text(
-                success
-                    ? tr(ChaveTexto.meusCroquisExcluidoToast)
-                    : tr(ChaveTexto.meusCroquisErroExcluirToast),
-              ),
-              backgroundColor: success
-                  ? context.colors.dryMoss
-                  : Theme.of(context).colorScheme.error,
-            ),
-          );
-      }
-    }
-  }
+  /// Remove o croqui [cragId] do armazenamento local, retornando `true` em caso de sucesso.
+  ///
+  /// A confirmação e o feedback visual pertencem à View ([MeusCroquisPage]), mantendo
+  /// este ViewModel livre de widgets (Dumb UI).
+  Future<bool> excluirCroqui(String cragId) => datasetRepo.deleteCrag(cragId);
 }

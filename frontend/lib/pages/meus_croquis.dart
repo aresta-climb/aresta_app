@@ -53,6 +53,18 @@ class _MeusCroquisPageState extends State<MeusCroquisPage> {
     super.dispose();
   }
 
+  /// Confirma com o escalador, delega a exclusão ao ViewModel e exibe o resultado.
+  ///
+  /// Usa o contexto da página (e não o do item da lista), pois o cartão excluído é
+  /// desmontado assim que o dataset é atualizado e o feedback precisa sobreviver a isso.
+  Future<void> _confirmarEExcluir(String cragId, String nome) async {
+    if (!await exibirDialogoConfirmarExclusaoCroqui(context, nome)) return;
+    final sucesso = await _viewModel.excluirCroqui(cragId);
+    if (mounted) {
+      exibirResultadoExclusaoCroqui(context, sucesso: sucesso);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<IdiomaApp>(
@@ -180,8 +192,7 @@ class _MeusCroquisPageState extends State<MeusCroquisPage> {
                             dados: dados,
                             onAbrir: () =>
                                 _viewModel.abrirCroqui(context, dados.id),
-                            onExcluir: () => _viewModel.excluirCroqui(
-                              context,
+                            onExcluir: () => _confirmarEExcluir(
                               dados.id,
                               dados.titulo,
                             ),
