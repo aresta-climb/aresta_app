@@ -305,8 +305,7 @@ Widget buildCardMetricaHub({
 /// Constrói o menu de navegação e opções em lista modular vertical.
 Widget buildMenuOpcoesHub({
   required VoidCallback onAbrirCaderneta,
-  VoidCallback? onAbrirCroquisOffline,
-  int totalCroquisSalvos = 0,
+  ({String rotulo, VoidCallback aoAbrir})? atalhoCroquisOffline,
   required VoidCallback onAbrirConfiguracoes,
   required VoidCallback onAbrirDadosPrivacidade,
   required VoidCallback onConfirmarSaida,
@@ -333,15 +332,13 @@ Widget buildMenuOpcoesHub({
             titulo: context.tr(ChaveTexto.perfilMinhaCaderneta),
             onTap: onAbrirCaderneta,
           ),
-          if (onAbrirCroquisOffline != null) ...[
+          if (atalhoCroquisOffline != null) ...[
             const SizedBox(height: 10),
             buildItemMenuHub(
               key: const Key('item_menu_meus_croquis_offline'),
               icone: Icons.bookmark_outline,
-              titulo: totalCroquisSalvos > 0
-                  ? '${context.tr(ChaveTexto.perfilMeusCroquisOffline)} ($totalCroquisSalvos)'
-                  : context.tr(ChaveTexto.perfilMeusCroquisOffline),
-              onTap: onAbrirCroquisOffline,
+              titulo: atalhoCroquisOffline.rotulo,
+              onTap: atalhoCroquisOffline.aoAbrir,
             ),
           ],
           const SizedBox(height: 10),

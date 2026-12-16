@@ -166,8 +166,10 @@ void main() {
           buildMenuOpcoesHub(
             onEntrarNaConta: () => abriuEntrarConta = true,
             onAbrirCaderneta: () => abriuCaderneta = true,
-            onAbrirCroquisOffline: () => abriuCroquis = true,
-            totalCroquisSalvos: 3,
+            atalhoCroquisOffline: (
+              rotulo: 'Meus croquis offline (3)',
+              aoAbrir: () => abriuCroquis = true,
+            ),
             onAbrirConfiguracoes: () => abriuConfiguracoes = true,
             onAbrirDadosPrivacidade: () => abriuDados = true,
             onConfirmarSaida: () => confirmouSaida = true,

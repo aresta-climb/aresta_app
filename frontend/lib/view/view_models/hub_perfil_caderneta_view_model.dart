@@ -13,6 +13,7 @@ import '../../services/caderneta/repositorio_caderneta.dart';
 import '../../services/firebase/app_logger.dart';
 import '../../services/midia/seletor_foto_perfil.dart';
 import '../../services/repositorio_dataset.dart';
+import 'card_croqui_view_model.dart';
 import 'edicao_perfil_view_model.dart';
 
 /// Modelo de apresentação para a tela de Hub do Perfil do Escalador e Caderneta.
@@ -183,12 +184,15 @@ class HubPerfilCadernetaViewModel extends ChangeNotifier {
   }
 
   /// Quantidade atual de croquis salvos localmente para uso offline.
-  int get totalCroquisSalvos {
-    final dataset = _datasetRepo?.activeDataset.value;
-    if (dataset == null) return 0;
-    final porCroquis = dataset.croquisBaixados.length;
-    final porPicos = dataset.picosBaixados.length;
-    return porCroquis >= porPicos ? porCroquis : porPicos;
+  int get totalCroquisSalvos =>
+      contarCroquisSalvosOffline(_datasetRepo?.activeDataset.value);
+
+  /// Rótulo do atalho de croquis offline no menu, com a contagem entre parênteses
+  /// apenas quando houver ao menos um croqui salvo (ex.: `Meus croquis offline (3)`).
+  String get rotuloMenuCroquisOffline {
+    final rotulo = tr(ChaveTexto.perfilMeusCroquisOffline);
+    final total = totalCroquisSalvos;
+    return total > 0 ? '$rotulo ($total)' : rotulo;
   }
 
   /// Persiste atomicamente nome, foto (`512x512` WebP no R2 ou retorno ao avatar padrão) e clube/associação.
