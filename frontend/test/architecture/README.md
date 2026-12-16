@@ -36,3 +36,6 @@ Garante o cumprimento do Princípio XIII:
 
 ### 9. `build_android_gradle_arquitetura_test.dart`
 Garante que `android/build.gradle.kts` registre o caminho do diretório do plugin externo (`diretorioProjetoPlugin`) como propriedade de entrada não-incremental das tasks `KotlinCompile`, forçando reconstrução limpa do módulo Kotlin quando um plugin muda de versão no Pub Cache após `flutter pub upgrade` e evitando falhas de `Unresolved reference` por cache incremental corrompido.
+
+### 10. `campos_clima_depreciados_test.dart`
+Garante o corte limpo exigido pela `PEA-0015`: nenhum arquivo em `lib/` (fora dos bindings gerados em `lib/aresta_api/`) pode ler os campos depreciados de Etapa 1 (`chuva_por_pico`, `EventoChuvaJson` ou `vento_*`).
