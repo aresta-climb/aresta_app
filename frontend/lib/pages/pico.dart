@@ -454,6 +454,7 @@ class PicoDetailsPageState extends State<PicoDetailsPage> {
                         CartaoCondicaoHidricaPico(
                           key: Key('tarja_umidade_pico_${_viewModel.cragId}'),
                           umidade: _viewModel.umidadePico,
+                          historicoChuva: _viewModel.historicoChuvaPico,
                         ),
                       ],
                       const SizedBox(height: 16),

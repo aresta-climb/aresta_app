@@ -18,6 +18,7 @@ class CartaoItemGavetaExplorar extends StatelessWidget {
   final CardCroquiViewModel card;
   final int? altitudeMetros;
   final EstadoUmidadePico umidade;
+  final String? resumoHistoricoChuva;
   final bool selecionado;
   final bool emPulsoDestaque;
   final ValueListenable<Map<String, double>> downloadingCrags;
@@ -29,6 +30,7 @@ class CartaoItemGavetaExplorar extends StatelessWidget {
     required this.card,
     required this.altitudeMetros,
     required this.umidade,
+    this.resumoHistoricoChuva,
     required this.selecionado,
     required this.emPulsoDestaque,
     required this.downloadingCrags,
@@ -134,6 +136,38 @@ class CartaoItemGavetaExplorar extends StatelessWidget {
             key: Key('alerta_umidade_${card.id}'),
             umidade: umidade,
             margem: const EdgeInsets.only(top: 6),
+          ),
+        if (resumoHistoricoChuva != null)
+          Container(
+            key: Key('resumo_chuva_14d_${card.id}'),
+            width: double.infinity,
+            margin: const EdgeInsets.only(top: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            decoration: BoxDecoration(
+              color: const Color(0xD9111923),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.white12),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.bar_chart_rounded,
+                  size: 14,
+                  color: Color(0xFF7DD3FC),
+                ),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    resumoHistoricoChuva!,
+                    style: const TextStyle(
+                      color: Color(0xFFE2E8F0),
+                      fontSize: 11.4,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
       ],
     );

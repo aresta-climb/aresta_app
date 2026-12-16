@@ -368,6 +368,10 @@ class _GavetaDeslizanteExplorarState extends State<GavetaDeslizanteExplorar>
                                             vm.obterAltitudePico(cards[i].id),
                                         umidade:
                                             vm.obterUmidadePico(cards[i].id),
+                                        resumoHistoricoChuva: vm
+                                            .obterResumoCompactoChuvaPico(
+                                              cards[i].id,
+                                            ),
                                         selecionado: vm.picoSelecionadoId ==
                                             cards[i].id,
                                         emPulsoDestaque:
