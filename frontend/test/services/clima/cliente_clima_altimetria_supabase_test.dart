@@ -13,11 +13,12 @@ void main() {
   HttpOverrides.global = null;
 
   test(
-    'ClienteClimaAltimetriaSupabase gerencia cabecalhos JWT e publishable, recorre a copia_seguranca e falha em HTTP 503 ou slots vazios',
+    'ClienteClimaAltimetriaSupabase gerencia cabeçalhos JWT/publishable, fallback de slot e consulta de historico_chuva_picos',
     () async {
       var modoServidor = 'fallback_seguranca';
       String? authRecebido;
       String? apiKeyRecebida;
+      String? queryDataHistorico;
       final servidor = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(() => servidor.close(force: true));
 
@@ -42,6 +43,37 @@ void main() {
           await req.response.close();
           return;
         }
+        if (req.uri.path.endsWith('/historico_chuva_picos')) {
+          queryDataHistorico = req.uri.queryParameters['data'];
+          if (modoServidor == 'historico_objeto_invalido') {
+            req.response.write('{"invalido":true}');
+          } else {
+            req.response.write(
+              jsonEncode([
+                {
+                  'pico_id': 'cipo',
+                  'data': '2026-12-14',
+                  'status': 'medido',
+                  'mm': 11.2,
+                  'estacao_nome': 'Santana do Riacho',
+                  'distancia_km': 7.4,
+                  'registrado_em': '2026-12-15T03:05:00Z',
+                },
+                {
+                  'pico_id': 'cipo',
+                  'data': '2026-12-15',
+                  'status': 'sem_medicao',
+                  'mm': null,
+                  'estacao_nome': null,
+                  'distancia_km': null,
+                  'registrado_em': '2026-12-16T03:05:00Z',
+                },
+              ]),
+            );
+          }
+          await req.response.close();
+          return;
+        }
 
         if (req.uri.path.endsWith('/estado_clima_picos')) {
           if (slot == 'eq.atual' && modoServidor == 'fallback_seguranca') {
@@ -58,8 +90,11 @@ void main() {
                       'lat': -19.34,
                       'lon': -43.62,
                       'intensidade_mm_h': 3.2,
-                      'vento_rumo_graus': 40.0,
-                      'vento_kmh': 19.0,
+                      'vento_rumo_graus': 99.0,
+                      'vento_kmh': 99.0,
+                      'deslocamento_rumo_graus': 40.0,
+                      'deslocamento_kmh': 19.0,
+                      'fonte_deslocamento': 'radar',
                       'contorno_externo': [
                         [-44.0, -19.8],
                         [-43.1, -19.7],
@@ -67,15 +102,15 @@ void main() {
                       ],
                     },
                   ],
-                  'chuva_por_pico': {
-                    'cipo': [
-                      {
-                        'data': '2026-11-24',
-                        'mm': 9.4,
-                        'bolha_id': 'frente_cipo',
-                      },
-                    ],
+                  'chuva_24h_por_pico': {
+                    'cipo': {
+                      'status': 'medido',
+                      'mm': 9.4,
+                      'estacao_nome': 'Santana do Riacho',
+                      'distancia_km': 7.4,
+                    },
                   },
+                  'picos_sob_radar': ['cipo'],
                   'saude_fontes': {
                     'radar_rainviewer': {
                       'status': 'falha',
@@ -117,11 +152,26 @@ void main() {
       expect(authRecebido, equals('Bearer eyJhbGciOiJIUzI1NiJ9.teste'));
       expect(snapApenasClima.bolhasChuva.single.id, equals('frente_cipo'));
       expect(
+        snapApenasClima.bolhasChuva.single.deslocamentoRumoGraus,
+        closeTo(40.0, 1e-6),
+      );
+      expect(snapApenasClima.chuva24hPorPico['cipo']?.milimetros, closeTo(9.4, 1e-6));
+      expect(snapApenasClima.picosSobRadar, contains('cipo'));
+      expect(
         snapApenasClima.saudeFontes['radar_rainviewer']?.status,
         equals(StatusSaudeFonteClima.falha),
       );
       expect(snapApenasClima.altimetriaPorPico, isEmpty);
       expect(requisicoesAltimetria, equals(0));
+
+      final historico = await clienteJwt.buscarHistoricoChuva(
+        dataMinima: DateTime.utc(2026, 12, 2),
+      );
+      expect(queryDataHistorico, equals('gte.2026-12-02'));
+      expect(historico, hasLength(2));
+      expect(historico.first.milimetros, closeTo(11.2, 1e-6));
+      expect(historico.last.status, equals(StatusMedicaoChuva.semMedicao));
+      expect(historico.last.milimetros, isNull);
 
       final snapSeg = await clienteJwt.buscarSnapshotRemoto(
         incluirAltimetria: true,
@@ -147,6 +197,12 @@ void main() {
         equals(1120),
       );
 
+      modoServidor = 'historico_objeto_invalido';
+      await expectLater(
+        clienteJwt.buscarHistoricoChuva(dataMinima: DateTime.utc(2026, 12, 2)),
+        throwsFormatException,
+      );
+
       modoServidor = 'ambos_vazios';
       await expectLater(
         clienteJwt.buscarSnapshotRemoto(),
@@ -156,6 +212,10 @@ void main() {
       modoServidor = 'erro_500';
       await expectLater(
         clienteJwt.buscarSnapshotRemoto(),
+        throwsA(isA<HttpException>()),
+      );
+      await expectLater(
+        clienteJwt.buscarHistoricoChuva(dataMinima: DateTime.utc(2026, 12, 2)),
         throwsA(isA<HttpException>()),
       );
 

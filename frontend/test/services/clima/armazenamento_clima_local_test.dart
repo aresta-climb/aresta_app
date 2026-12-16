@@ -3,8 +3,9 @@
 
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:frontend/services/clima/armazenamento_clima_local.dart';
 import 'package:frontend/data/modelos/modelos_clima_pico.dart';
+import 'package:frontend/services/clima/armazenamento_clima_local.dart';
+import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
@@ -26,7 +27,6 @@ void main() {
     return SnapshotClimaAltimetria(
       geradoEm: instante,
       bolhasChuva: const [],
-      chuvaPorPico: const {},
       altimetriaPorPico: {
         'pico_teste': CotaAltimetricaPico(
           altitudeBaseMetros: 800,
@@ -39,9 +39,11 @@ void main() {
   setUp(() async {
     plataformaOriginal = PathProviderPlatform.instance;
     dirTemp = await Directory.systemTemp.createTemp('arm_clima_local_test_');
+    AppLogger.resetForTesting();
   });
 
   tearDown(() async {
+    AppLogger.resetForTesting();
     PathProviderPlatform.instance = plataformaOriginal;
     if (dirTemp.existsSync()) {
       dirTemp.deleteSync(recursive: true);
@@ -106,12 +108,52 @@ void main() {
           equals(1430),
         );
 
-        // Corrompe ambos
         File('${dirTemp.path}/clima_altimetria_atual.json')
             .writeAsStringSync('{invalido');
         File('${dirTemp.path}/clima_altimetria_seguranca.json')
             .writeAsStringSync('{invalido');
         expect(await armazenamento.lerSnapshot(), isNull);
+      },
+    );
+
+    test(
+      'salva e lê histórico de chuva observada atomicamente e reporta arquivo corrompido ao AppLogger sem inventar dados',
+      () async {
+        final subDir = '${dirTemp.path}/historico_novo';
+        final armazenamento = ArmazenamentoClimaLocal(
+          provedorDiretorioBase: () async => subDir,
+        );
+        expect(await armazenamento.lerHistoricoChuva(), isNull);
+
+        final original = HistoricoChuvaSincronizado(
+          registros: [
+            RegistroHistoricoChuvaPico(
+              picoId: 'serra_cipo',
+              data: DateTime.utc(2026, 12, 14),
+              status: StatusMedicaoChuva.medido,
+              milimetros: 9.8,
+              estacaoNome: 'Santana do Riacho',
+              distanciaKm: 7.1,
+            ),
+          ],
+          atualizadoEm: DateTime.utc(2026, 12, 15, 12),
+        );
+
+        await armazenamento.salvarHistoricoChuva(original);
+        final lido = await armazenamento.lerHistoricoChuva();
+        expect(lido, isNotNull);
+        expect(lido!.registros.single.milimetros, closeTo(9.8, 1e-6));
+        expect(lido.atualizadoEm, equals(DateTime.utc(2026, 12, 15, 12)));
+
+        Object? erroCapturado;
+        AppLogger.instance.aoRegistrarErroOuCrash = (erro, st, msg, {required fatal}) {
+          erroCapturado = erro;
+        };
+
+        File('$subDir/${ArmazenamentoClimaLocal.nomeArquivoHistoricoChuva}')
+            .writeAsStringSync('{json_truncado');
+        expect(await armazenamento.lerHistoricoChuva(), isNull);
+        expect(erroCapturado, isNotNull);
       },
     );
   });

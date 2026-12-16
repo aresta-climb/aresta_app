@@ -6,23 +6,28 @@ import 'package:frontend/services/clima/armazenamento_clima_local.dart';
 import 'package:frontend/services/clima/cliente_clima_altimetria_supabase.dart';
 
 /// Biblioteca `test-only` de Fake determinístico em memória para a fronteira remota
-/// de clima regional (RainTracker) e altimetria externa.
+/// de clima regional observado (PEA-0015) e altimetria externa.
 class ClienteClimaAltimetriaFake implements FonteRemotaClimaAltimetria {
   SnapshotClimaAltimetria snapshotAtual;
+  List<RegistroHistoricoChuvaPico> historicoChuvaAtual;
   Object? erroSimulado;
+  Object? erroHistoricoSimulado;
   int totalChamadas = 0;
   int totalChamadasComAltimetria = 0;
+  int totalChamadasHistorico = 0;
 
   ClienteClimaAltimetriaFake({
     SnapshotClimaAltimetria? snapshotInicial,
+    List<RegistroHistoricoChuvaPico> historicoInicial = const [],
     this.erroSimulado,
-  }) : snapshotAtual = snapshotInicial ??
+    this.erroHistoricoSimulado,
+  })  : snapshotAtual = snapshotInicial ??
             SnapshotClimaAltimetria(
               geradoEm: DateTime.utc(2026, 11, 25),
               bolhasChuva: const [],
-              chuvaPorPico: const {},
               altimetriaPorPico: const {},
-            );
+            ),
+        historicoChuvaAtual = List<RegistroHistoricoChuvaPico>.of(historicoInicial);
 
   @override
   Future<SnapshotClimaAltimetria> buscarSnapshotRemoto({
@@ -41,11 +46,28 @@ class ClienteClimaAltimetriaFake implements FonteRemotaClimaAltimetria {
         geradoEm: snapshotAtual.geradoEm,
         bolhasChuva: snapshotAtual.bolhasChuva,
         bolhasIncendio: snapshotAtual.bolhasIncendio,
-        chuvaPorPico: snapshotAtual.chuvaPorPico,
+        chuva24hPorPico: snapshotAtual.chuva24hPorPico,
+        picosSobRadar: snapshotAtual.picosSobRadar,
         altimetriaPorPico: const {},
+        saudeFontes: snapshotAtual.saudeFontes,
       );
     }
     return snapshotAtual;
+  }
+
+  @override
+  Future<List<RegistroHistoricoChuvaPico>> buscarHistoricoChuva({
+    required DateTime dataMinima,
+  }) async {
+    totalChamadasHistorico++;
+    final erro = erroHistoricoSimulado ?? erroSimulado;
+    if (erro != null) {
+      throw erro;
+    }
+    final piso = DateTime.utc(dataMinima.year, dataMinima.month, dataMinima.day);
+    return historicoChuvaAtual
+        .where((r) => !r.data.isBefore(piso))
+        .toList(growable: false);
   }
 }
 
@@ -54,12 +76,16 @@ class ClienteClimaAltimetriaFake implements FonteRemotaClimaAltimetria {
 class ArmazenamentoClimaMemoriaFake extends ArmazenamentoClimaLocal {
   SnapshotClimaAltimetria? _atual;
   SnapshotClimaAltimetria? _seguranca;
+  HistoricoChuvaSincronizado? _historico;
 
   /// Cria uma instância em memória de [ArmazenamentoClimaMemoriaFake].
-  ArmazenamentoClimaMemoriaFake({SnapshotClimaAltimetria? snapshotInicial})
-    : _atual = snapshotInicial,
-      _seguranca = snapshotInicial,
-      super(provedorDiretorioBase: () async => '');
+  ArmazenamentoClimaMemoriaFake({
+    SnapshotClimaAltimetria? snapshotInicial,
+    HistoricoChuvaSincronizado? historicoInicial,
+  })  : _atual = snapshotInicial,
+        _seguranca = snapshotInicial,
+        _historico = historicoInicial,
+        super(provedorDiretorioBase: () async => '');
 
   @override
   Future<void> salvarSnapshot(SnapshotClimaAltimetria snapshot) async {
@@ -72,4 +98,12 @@ class ArmazenamentoClimaMemoriaFake extends ArmazenamentoClimaLocal {
 
   @override
   Future<SnapshotClimaAltimetria?> lerCopiaSeguranca() async => _seguranca;
+
+  @override
+  Future<void> salvarHistoricoChuva(HistoricoChuvaSincronizado historico) async {
+    _historico = historico;
+  }
+
+  @override
+  Future<HistoricoChuvaSincronizado?> lerHistoricoChuva() async => _historico;
 }
