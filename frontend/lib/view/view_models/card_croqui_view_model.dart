@@ -515,3 +515,43 @@ CardCroquiViewModel mapearCroquiParaCard(
     distanciaRotaKm: distanciaRotaKm,
   );
 }
+
+/// Projeta os croquis salvos offline de [dataset] como [CardCroquiViewModel].
+///
+/// Fonte única da regra de "o que conta como croqui salvo" compartilhada por
+/// `MeusCroquisViewModel`, `HomeViewModel` e `HubPerfilCadernetaViewModel`:
+/// prioriza os [Croqui] completos em disco e recorre aos resumos de
+/// `picosBaixados` quando o carregamento dos binários ainda não alcançou todos
+/// os picos baixados.
+List<CardCroquiViewModel> projetarCroquisSalvosOffline(
+  ConjuntoDadosCroqui? dataset,
+) {
+  if (dataset == null) return const [];
+  if (dataset.croquisBaixados.isNotEmpty &&
+      dataset.croquisBaixados.length >= dataset.picosBaixados.length) {
+    return dataset.croquisBaixados.map(mapearCroquiParaCard).toList();
+  }
+  return dataset.picosBaixados.map((pico) {
+    final stats = pico.estatisticas;
+    final textoStats = stats != null
+        ? '${stats.totalSetores} ${tr(ChaveTexto.modSetoresMinusculo)} • ${stats.totalVias} ${tr(ChaveTexto.modEscaladasMinusculo)}'
+        : '';
+    return CardCroquiViewModel(
+      id: pico.id,
+      titulo: pico.nome,
+      localizacao: pico.local,
+      textoEstatisticas: textoStats,
+      caminhoMiniatura: pico.thumbnailUrl,
+      salvoOffline: true,
+    );
+  }).toList();
+}
+
+/// Conta os croquis salvos offline de [dataset] sem instanciar cartões,
+/// seguindo exatamente a mesma regra de [projetarCroquisSalvosOffline].
+int contarCroquisSalvosOffline(ConjuntoDadosCroqui? dataset) {
+  if (dataset == null) return 0;
+  final porCroquis = dataset.croquisBaixados.length;
+  final porPicos = dataset.picosBaixados.length;
+  return porCroquis >= porPicos ? porCroquis : porPicos;
+}
