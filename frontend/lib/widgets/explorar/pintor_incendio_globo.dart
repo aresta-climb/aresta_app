@@ -91,13 +91,10 @@ abstract final class PintorIncendioGlobo {
       if (centroSobChuva) continue;
 
       final severidade = f.nivelSeveridade;
-      final temVento = f.possuiVentoConhecido;
-      final rumoRad = f.ventoRumoGraus * _grausParaRad;
-      final uLon = temVento ? math.sin(rumoRad) : 0.0;
-      final uLat = temVento ? math.cos(rumoRad) : 0.0;
-      final fatorVel = temVento
-          ? (f.ventoVelocidadeKmh / 20.0).clamp(0.45, 2.20)
-          : 0.45;
+      // Sem vento observado (PEA-0015): pluma vertical com balanço decorativo simétrico
+      const uLon = 0.0;
+      const uLat = 0.0;
+      const fatorVel = 0.45;
 
       final projBruta = _projetarAnel(
         anel: f.contornoExterno,
@@ -161,15 +158,10 @@ abstract final class PintorIncendioGlobo {
       );
       final centroMundoFogo = Offset(ptCentroFogo.x, ptCentroFogo.y);
 
-      final dirVentoTela = temVento
-          ? _estimarVetorVentoTela(
-              incendio: f,
-              uLon: uLon,
-              uLat: uLat,
-              tamanhoTela: tamanhoTela,
-              controlador: controlador,
-            )
-          : Offset.zero;
+      final dirVentoTela = EfeitosParticulasIncendioGlobo.balancoSuaveFumaca(
+        faseSegundos: faseSegundos,
+        idIncendio: f.id,
+      );
 
       // 1. Coluna volumétrica de fumaça e reverberação térmica externa ancoradas ao centro geográfico do foco
       if (ptCentroFogo.visivel) {
@@ -436,30 +428,5 @@ abstract final class PintorIncendioGlobo {
       limites: Rect.fromLTRB(minX, minY, maxX, maxY),
       visivel: true,
     );
-  }
-
-  static Offset _estimarVetorVentoTela({
-    required BolhaIncendioRegional incendio,
-    required double uLon,
-    required double uLat,
-    required Size tamanhoTela,
-    required ControladorCameraGlobo controlador,
-  }) {
-    final p0 = controlador.projetarCoordenada(
-      latitude: incendio.latitude,
-      longitude: incendio.longitude,
-      elevacaoMetros: 0,
-      tamanhoTela: tamanhoTela,
-    );
-    final p1 = controlador.projetarCoordenada(
-      latitude: (incendio.latitude + uLat * 0.25).clamp(-89.0, 89.0),
-      longitude: incendio.longitude + uLon * 0.25,
-      elevacaoMetros: 0,
-      tamanhoTela: tamanhoTela,
-    );
-    final dx = p1.x - p0.x;
-    final dy = p1.y - p0.y;
-    final n = math.max(1e-3, math.sqrt(dx * dx + dy * dy));
-    return Offset(dx / n, dy / n);
   }
 }

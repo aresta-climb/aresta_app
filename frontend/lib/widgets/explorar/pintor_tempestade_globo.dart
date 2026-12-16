@@ -61,10 +61,13 @@ abstract final class PintorTempestadeGlobo {
     for (final bolhaAtiva in bolhasAtivas) {
       final bolha = bolhaAtiva.bolha;
       final realcada = bolhaRealcadaId == bolha.id;
-      final rumoRad = bolha.ventoRumoGraus * _grausParaRad;
-      final uLon = math.sin(rumoRad);
-      final uLat = math.cos(rumoRad);
-      final fatorVel = (bolha.ventoVelocidadeKmh / 22.0).clamp(0.40, 2.35);
+      // Deslocamento medido pelo radar (PEA-0015); sem medição, a bolha permanece parada
+      final medido = bolha.deslocamentoMedido && bolha.deslocamentoKmh > 0;
+      final rumoRad = bolha.deslocamentoRumoGraus * _grausParaRad;
+      final uLon = medido ? math.sin(rumoRad) : 0.0;
+      final uLat = medido ? math.cos(rumoRad) : 0.0;
+      final fatorVel =
+          medido ? (bolha.deslocamentoKmh / 22.0).clamp(0.40, 2.35) : 0.40;
 
       final projecaoExterna = _projetarAnelContorno(
         anel: bolha.contornoExterno,
@@ -129,16 +132,18 @@ abstract final class PintorTempestadeGlobo {
         bolhaAtiva.nivelIntensidade,
         atenuacaoLod * realceBolsoCompacto * (realcada ? 1.30 : 1.0),
       );
-      final dirTela = _estimarVetorVentoTela(
-        bolha: bolha,
-        uLon: uLon,
-        uLat: uLat,
-        tamanhoTela: tamanhoTela,
-        controlador: controlador,
-      );
+      final dirTela = medido
+          ? _estimarVetorVentoTela(
+              bolha: bolha,
+              uLon: uLon,
+              uLat: uLat,
+              tamanhoTela: tamanhoTela,
+              controlador: controlador,
+            )
+          : Offset.zero;
 
       // 0. Pegadas pretéritas + setas de deslocamento ancoradas ao centro geográfico real da frente
-      if (ehSistemaSinotico) {
+      if (ehSistemaSinotico && (medido || bolha.rastrosPassados.isNotEmpty)) {
         _desenharRastroPassadoTempestade(
           canvas: canvas,
           bolha: bolha,
@@ -184,16 +189,18 @@ abstract final class PintorTempestadeGlobo {
       );
 
       if (menorLadoMundoPx >= 18.0) {
-        EfeitosParticulasTempestadeGlobo.desenharBandasAdveccaoVento(
-          canvas: canvas,
-          limitesRecorteTela: limites,
-          ancoraMundoTela: centroMundoAncora,
-          menorLadoMundoPx: menorLadoMundoPx,
-          dirTela: dirTela,
-          faseSegundos: faseSegundos,
-          fatorVel: fatorVel,
-          corCrista: paleta.bandaVento,
-        );
+        if (medido && dirTela.distanceSquared > 1e-4) {
+          EfeitosParticulasTempestadeGlobo.desenharBandasAdveccaoVento(
+            canvas: canvas,
+            limitesRecorteTela: limites,
+            ancoraMundoTela: centroMundoAncora,
+            menorLadoMundoPx: menorLadoMundoPx,
+            dirTela: dirTela,
+            faseSegundos: faseSegundos,
+            fatorVel: fatorVel,
+            corCrista: paleta.bandaVento,
+          );
+        }
         EfeitosParticulasTempestadeGlobo.desenharCelulasNuvemTempestade(
           canvas: canvas,
           bolha: bolha,
@@ -539,8 +546,10 @@ abstract final class PintorTempestadeGlobo {
       }
     }
 
-    // Chevron frontal pulsante ancorado ao centro geográfico da tempestade
-    if (centroAtualVisivel && menorLadoMundoPx >= 22.0) {
+    // Chevron frontal pulsante ancorado ao centro geográfico da tempestade (somente com deslocamento medido)
+    if (centroAtualVisivel &&
+        menorLadoMundoPx >= 22.0 &&
+        dirTela.distanceSquared > 1e-4) {
       final avancoPulso = ((faseSegundos * 0.55) % 1.0);
       final alfaFrente =
           (1.0 - (avancoPulso - 0.5).abs() * 1.4).clamp(0.25, 0.85);
