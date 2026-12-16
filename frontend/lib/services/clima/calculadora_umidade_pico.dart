@@ -58,25 +58,62 @@ abstract final class CalculadoraUmidadePico {
     );
   }
 
-  /// Avalia o histórico recente de chuva regional do pico, reiniciando o contador de 4 dias
-  /// e a referência de chuva próxima sempre que houver um evento válido mais recente.
-  static EstadoUmidadePico avaliarHistoricoPico({
-    required List<EventoChuvaPico> eventos,
+  /// Avalia o estado de umidade do pico exclusivamente com dados observados (PEA-0015):
+  ///
+  /// - célula de chuva do radar sobre o pico agora → janela completa de 4 dias a partir de hoje;
+  /// - dias `medido` (`>= 0,2 mm`) nos últimos 4 dias e o acumulado de 24 h medido (contado como
+  ///   hoje) → janela conservadora de 4 dias;
+  /// - `seco` somente quando existe alguma medição na janela; sem nenhuma observação, o estado é
+  ///   [NivelUmidadePico.semMedicao] (nunca presumido seco).
+  static EstadoUmidadePico avaliarUmidadeObservada({
+    required List<RegistroHistoricoChuvaPico> registros,
+    Chuva24hPico? chuva24h,
+    required bool sobRadar,
     required DateTime dataReferencia,
   }) {
-    EstadoUmidadePico vigente = const EstadoUmidadePico.seco();
-    for (final ev in eventos) {
-      final avaliado = avaliarEventoUnico(
-        milimetros: ev.milimetros,
-        dataChuva: ev.data,
-        dataReferencia: dataReferencia,
-        bolhaId: ev.bolhaId,
+    final hoje = DateTime.utc(
+      dataReferencia.year,
+      dataReferencia.month,
+      dataReferencia.day,
+    );
+    if (sobRadar) {
+      return EstadoUmidadePico(
+        nivel: NivelUmidadePico.possivelmenteUmido,
+        diasParaSecar: janelaConservadoraDias,
+        dataUltimaChuva: hoje,
+        milimetrosEvento: chuva24h?.milimetros ?? 0.0,
       );
-      if (_devePrevalecer(avaliado, vigente)) {
-        vigente = avaliado;
-      }
     }
-    return vigente;
+
+    var possuiMedicao = false;
+    EstadoUmidadePico vigente = const EstadoUmidadePico.seco();
+    void considerar(double milimetros, DateTime data) {
+      final avaliado = avaliarEventoUnico(
+        milimetros: milimetros,
+        dataChuva: data,
+        dataReferencia: dataReferencia,
+      );
+      if (_devePrevalecer(avaliado, vigente)) vigente = avaliado;
+    }
+
+    final mm24h = chuva24h?.milimetros;
+    if (chuva24h?.status == StatusMedicaoChuva.medido && mm24h != null) {
+      possuiMedicao = true;
+      considerar(mm24h, hoje);
+    }
+    for (final registro in registros) {
+      final mm = registro.milimetros;
+      final diasDecorridos = hoje.difference(registro.data).inDays;
+      if (registro.status != StatusMedicaoChuva.medido ||
+          mm == null ||
+          diasDecorridos < 0 ||
+          diasDecorridos >= janelaConservadoraDias) {
+        continue;
+      }
+      possuiMedicao = true;
+      considerar(mm, registro.data);
+    }
+    return possuiMedicao ? vigente : const EstadoUmidadePico.semMedicao();
   }
 
   /// Filtra apenas as tempestades que estão chovendo ao vivo (`>= 0.15 mm/h`) dentro da janela válida.
