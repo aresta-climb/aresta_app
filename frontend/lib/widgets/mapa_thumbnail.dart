@@ -8,7 +8,6 @@ import '../theme/cores_app.dart';
 import '../aresta_api/proto/generated/croqui.pb.dart';
 import '../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../navigation/funcoes_navegacao.dart';
-import '../services/firebase/telemetria.dart';
 import '../navigation/arvore_navegacao.dart';
 import 'provedor_imagem_aresta.dart';
 
@@ -123,10 +122,6 @@ class _MapaThumbnailState extends State<MapaThumbnail> {
                 widget.onTapOverride!();
                 return;
               }
-              TelemetryService.instance.logAbrirMapa(
-                widget.cragId,
-                widget.nomeContexto ?? widget.setorContext?.nome ?? 'Geral',
-              );
               final mapasParaNavegar = widget.carrosselItensOverride ??
                   widget.mapas
                       .map((m) => CarrosselItemData(

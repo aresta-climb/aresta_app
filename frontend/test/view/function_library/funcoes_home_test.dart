@@ -208,10 +208,31 @@ void main() {
   );
 
   testWidgets(
-    'handlePicoSelection dispara telemetria de abrir_croqui com origem, modoAcesso e primeiraVisita',
+    'handlePicoSelection dispara telemetria de abrir_croqui exatamente uma vez com origem, modoAcesso, duracaoMs e primeiraVisita',
     (WidgetTester tester) async {
       final mockTelemetry = MockTelemetryService();
       TelemetryService.instance = mockTelemetry;
+
+      final croqui = Croqui(
+        id: 'test-pico-1',
+        nome: 'Pico Teste 1',
+        picos: [Pico(nome: 'Pico Teste 1')],
+      );
+      final dirDownloads = Directory('${tempDir.path}/downloads/test-pico-1')
+        ..createSync(recursive: true);
+      File('${dirDownloads.path}/compilado.binarypb')
+          .writeAsBytesSync(croqui.writeToBuffer());
+      mockRepo.activeDataset.value = TopoDataset(
+        availablePicos: [],
+        downloadedPicos: [
+          const ResumoPico(
+            id: 'test-pico-1',
+            nome: 'Pico Teste 1',
+            local: 'MG',
+            isDownloaded: true,
+          ),
+        ],
+      );
 
       final dummyPico = {'id': 'test-pico-1'};
 
@@ -231,23 +252,49 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(mockTelemetry.recordedEvents, contains('acao_croqui'));
+      expect(
+        mockTelemetry.recordedEvents.where((e) => e == 'acao_croqui').length,
+        equals(1),
+      );
       expect(
         mockTelemetry.recordedParams['acao_croqui']!['acao'],
         'abrir_croqui',
       );
       expect(mockTelemetry.recordedParams['acao_croqui']!['origem'], 'home');
-      expect(mockTelemetry.recordedParams['acao_croqui']!['modo_acesso'], 'online');
-      expect(mockTelemetry.recordedParams['acao_croqui']!['primeira_visita'], 'true');
+      expect(
+        mockTelemetry.recordedParams['acao_croqui']!['modo_acesso'],
+        'offline',
+      );
+      expect(
+        mockTelemetry.recordedParams['acao_croqui']!['primeira_visita'],
+        'true',
+      );
+      expect(
+        mockTelemetry.recordedParams['acao_croqui']!['duracao_ms'],
+        isA<int>(),
+      );
 
-      // Segunda visita ao mesmo pico: primeira_visita deve ser 'false'
+      // Segunda visita ao mesmo pico na mesma sessão: dispara novamente apenas 1 vez,
+      // com primeira_visita 'false' e camada de resolução 'memoria'
+      mockTelemetry.clear();
       await tester.runAsync(() async {
         await handlePicoSelection(context, mockRepo, dummyPico, source: 'home');
       });
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(mockTelemetry.recordedParams['acao_croqui']!['primeira_visita'], 'false');
+      expect(
+        mockTelemetry.recordedEvents.where((e) => e == 'acao_croqui').length,
+        equals(1),
+      );
+      expect(
+        mockTelemetry.recordedParams['acao_croqui']!['primeira_visita'],
+        'false',
+      );
+      expect(
+        mockTelemetry.recordedParams['acao_croqui']!['modo_acesso'],
+        'memoria',
+      );
     },
   );
 
@@ -321,14 +368,36 @@ void main() {
         TreeNavigationWrapper.navKey.currentState?.treeController.currentNode,
         isA<PicoNode>(),
       );
+      expect(
+        mockTelemetry.recordedEvents.where((e) => e == 'acao_croqui').length,
+        equals(1),
+      );
+      expect(
+        mockTelemetry.recordedParams['acao_croqui']!['modo_acesso'],
+        equals('temp_cache'),
+      );
+      expect(
+        mockTelemetry.recordedParams['acao_croqui']!['duracao_ms'],
+        isA<int>(),
+      );
     },
   );
 
   testWidgets(
-    'handlePicoSelection funciona com ResumoPico e dispara telemetria',
+    'handlePicoSelection funciona com ResumoPico e dispara telemetria exatamente uma vez',
     (WidgetTester tester) async {
       final mockTelemetry = MockTelemetryService();
       TelemetryService.instance = mockTelemetry;
+
+      final croquiTipado = Croqui(
+        id: 'pico-tipado-1',
+        nome: 'Pico Tipado',
+        picos: [Pico(nome: 'Pico Tipado')],
+      );
+      mockRepo.gerenciadorSessaoOnline.registrarCroquiOnline(
+        'pico-tipado-1',
+        croquiTipado,
+      );
 
       const dummyPico = ResumoPico(
         id: 'pico-tipado-1',
@@ -352,9 +421,17 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('Go'));
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Go'));
+        await Future<void>.delayed(const Duration(milliseconds: 350));
+      });
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
-      expect(mockTelemetry.recordedEvents, contains('acao_croqui'));
+      expect(
+        mockTelemetry.recordedEvents.where((e) => e == 'acao_croqui').length,
+        equals(1),
+      );
       expect(
         mockTelemetry.recordedParams['acao_croqui']!['acao'],
         'abrir_croqui',
@@ -459,7 +536,9 @@ void main() {
     'handlePicoSelection para croqui não salvo offline registra apenas logAviso (sem logError/logCrash) e exibe SnackBar contextual com Tentar novamente',
     (WidgetTester tester) async {
       final mockLogger = MockAppLogger();
+      final mockTelemetry = MockTelemetryService();
       AppLogger.instance = mockLogger;
+      TelemetryService.instance = mockTelemetry;
 
       const dummyPico = ResumoPico(
         id: 'pico_offline_nao_salvo',
@@ -500,6 +579,7 @@ void main() {
         mockLogger.recordedWarnings.any((msg) => msg.contains('pico_offline_nao_salvo')),
         isTrue,
       );
+      expect(mockTelemetry.recordedEvents, isNot(contains('acao_croqui')));
     },
   );
 
@@ -982,6 +1062,17 @@ void main() {
         final mockTelemetry = MockTelemetryService();
         TelemetryService.instance = mockTelemetry;
 
+        for (final idValido in ['id_proximo_vm', 'id_meta', 'id_string_direta']) {
+          mockRepo.gerenciadorSessaoOnline.registrarCroquiOnline(
+            idValido,
+            Croqui(
+              id: idValido,
+              nome: idValido,
+              picos: [Pico(nome: idValido)],
+            ),
+          );
+        }
+
         await tester.pumpWidget(
           const MaterialApp(
             home: Scaffold(body: SizedBox()),
@@ -1017,7 +1108,9 @@ void main() {
             MetadadosIndice(id: 'id_meta', nome: 'Meta'),
           );
           await handlePicoSelection(context, mockRepo, 'id_string_direta');
+          await Future<void>.delayed(const Duration(milliseconds: 350));
         });
+        await tester.pump();
         await tester.pump();
 
         // Verifica que o diálogo de carregamento (CircularProgressIndicator) é exibido durante a abertura
@@ -1060,7 +1153,8 @@ void main() {
         });
         await tester.pump();
 
-        expect(mockTelemetry.recordedEvents.length, equals(5));
+        // 4 aberturas bem-sucedidas (1 evento cada); a 5ª falhou com 404 e não dispara abrir_croqui
+        expect(mockTelemetry.recordedEvents.length, equals(4));
       },
     );
 
