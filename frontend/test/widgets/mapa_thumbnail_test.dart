@@ -116,41 +116,71 @@ void main() {
     } catch (_) {}
   });
 
-  testWidgets('MapaThumbnail calls logAbrirMapa on tap', (tester) async {
-    final mockTelemetry = MockTelemetryService();
-    TelemetryService.instance = mockTelemetry;
+  testWidgets(
+    'tocar no MapaThumbnail navega para MapasCarrosselNode sem disparar abrir_mapa duplicado antes da renderização',
+    (tester) async {
+      final mockTelemetry = MockTelemetryService();
+      TelemetryService.instance = mockTelemetry;
 
-    final mapa = Mapa()
-      ..caminhoImagemMapa = 'teste.png'
-      ..larguraMapa = 100
-      ..alturaMapa = 100;
+      final editor = EditorDeCroqui();
+      final repo = DatasetRepository(editorDeCroqui: editor);
+      final sync = SyncService(datasetRepository: repo);
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: MapaThumbnail(
-            mapas: [mapa],
-            cragId: 'crag1',
-            nomeContexto: 'Contexto Teste',
-            imageProviderOverride: MemoryImage(kTransparentImage),
+      final mapa = Mapa()
+        ..caminhoImagemMapa = 'teste.png'
+        ..larguraMapa = 100
+        ..alturaMapa = 100;
+      final setor = Setor()
+        ..nome = 'Setor Mapa Único'
+        ..mapas.add(mapa);
+      final croqui = Croqui(
+        id: 'crag1',
+        nome: 'Crag 1',
+        picos: [
+          Pico(
+            nome: 'Pico 1',
+            setoresOuGrupos: [
+              SetorOuGrupo(setor: ArquivoSetor(conteudo: setor)),
+            ],
+          ),
+        ],
+      );
+      repo.gerenciadorSessaoOnline.registrarCroquiOnline('crag1', croqui);
+      repo.indexarMidiasDoCroqui('crag1', croqui);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: TreeNavigationWrapper(
+            key: TreeNavigationWrapper.navKey,
+            datasetRepo: repo,
+            syncService: sync,
+            child: Scaffold(
+              body: MapaThumbnail(
+                mapas: [mapa],
+                cragId: 'crag1',
+                setorContext: setor,
+                nomeContexto: setor.nome,
+                imageProviderOverride: MemoryImage(kTransparentImage),
+              ),
+            ),
           ),
         ),
-      ),
-    );
+      );
 
-    // Pump to resolve FutureBuilder
-    await tester.pumpAndSettle();
+      await tester.pumpAndSettle();
 
-    // Tap on the generated button
-    await tester.tap(find.text('Abrir Mapa Interativo'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Abrir Mapa Interativo'));
+      await tester.pumpAndSettle();
 
-    expect(mockTelemetry.recordedEvents, contains('abrir_mapa'));
-    expect(
-      mockTelemetry.recordedParams['abrir_mapa']!['nome_setor'],
-      'Contexto Teste',
-    );
-  });
+      expect(
+        TreeNavigationWrapper.navKey.currentState?.treeController.currentNode,
+        isA<MapasCarrosselNode>(),
+      );
+      // A emissão de abrir_mapa é responsabilidade exclusiva do MapaInterativoPage
+      // ao decodificar o primeiro frame, evitando contagem duplicada no GA4.
+      expect(mockTelemetry.recordedEvents, isNot(contains('abrir_mapa')));
+    },
+  );
 
   testWidgets('MapaThumbnail renders multiple maps text correctly', (tester) async {
     final mapa1 = Mapa()

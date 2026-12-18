@@ -7,7 +7,6 @@ import '../../services/repositorio_dataset.dart';
 import '../../navigation/funcoes_navegacao.dart';
 import '../../navigation/wrapper_navegacao_arvore.dart';
 import '../../services/firebase/performance_telemetria.dart';
-import '../../services/firebase/telemetria.dart';
 import '../../services/firebase/registro_primeira_visita.dart';
 import '../../services/firebase/app_logger.dart';
 import '../../theme/cores_app.dart';
@@ -179,18 +178,8 @@ Future<void> handlePicoSelection(
   if (id.isEmpty) return;
 
   final cronometro = Stopwatch()..start();
-  final registro = registroPrimeiraVisita ?? RegistroPrimeiraVisita.instancia;
-  final primeiraVisita = await registro.registrarEVerificarPrimeiraVisita(id);
   final isBaixado = datasetRepo.isPicoDownloaded(id);
   final modoAcesso = isBaixado ? 'offline' : 'online';
-
-  TelemetryService.instance.logAcaoCroqui(
-    id,
-    'abrir_croqui',
-    origem: source,
-    modoAcesso: modoAcesso,
-    primeiraVisita: primeiraVisita,
-  );
 
   if (!context.mounted) return;
 
@@ -219,9 +208,11 @@ Future<void> handlePicoSelection(
       cragId: id,
     );
 
+    final registro = registroPrimeiraVisita ?? RegistroPrimeiraVisita.instancia;
+    final primeiraVisita = await registro.registrarEVerificarPrimeiraVisita(id);
     final String camadaResolucao =
         datasetRepo.obterUltimaOrigemResolucao(id) ?? modoAcesso;
-    ServicoPerformance.instancia.concluirMedicaoPosFrame(
+    await ServicoPerformance.instancia.concluirMedicaoPosFrame(
       cronometro,
       (duracaoMs) => ServicoPerformance.instancia.registrarAbrirCroqui(
         idCroqui: id,
