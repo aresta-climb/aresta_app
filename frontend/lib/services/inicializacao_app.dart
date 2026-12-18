@@ -230,6 +230,7 @@ Future<ResultadoResolucaoColdStart> resolverDestinoInicialColdStart(
   final navigator = DeepLinkNavigatorService(
     datasetRepo: datasetRepo,
     treeController: controller,
+    syncService: syncService,
     localizadorUid: LocalizadorDestinoUid(
       datasetRepo: datasetRepo,
       syncService: syncService,
