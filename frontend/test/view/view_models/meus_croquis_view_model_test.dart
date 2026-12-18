@@ -2,14 +2,20 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:io';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/editor_croqui.dart';
+import 'package:frontend/services/firebase/performance_telemetria.dart';
+import 'package:frontend/services/firebase/registro_primeira_visita.dart';
+import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/view/view_models/meus_croquis_view_model.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../mocks/mock_telemetria.dart';
 
 class _PlataformaCaminhosFake extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
@@ -18,6 +24,9 @@ class _PlataformaCaminhosFake extends PathProviderPlatform
 
   @override
   Future<String?> getApplicationDocumentsPath() async => caminho;
+
+  @override
+  Future<String?> getTemporaryPath() async => caminho;
 }
 
 void main() {
@@ -29,6 +38,10 @@ void main() {
   late MeusCroquisViewModel viewModel;
 
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    RegistroPrimeiraVisita.resetForTesting();
+    ServicoPerformance.resetarParaTestes();
+    TelemetryService.resetForTesting();
     tempDir = Directory.systemTemp.createTempSync('aresta_meus_croquis_vm_test_');
     PathProviderPlatform.instance = _PlataformaCaminhosFake(tempDir.path);
     final editor = EditorDeCroqui();
@@ -98,5 +111,107 @@ void main() {
 
       expect(await viewModel.excluirCroqui('pico_inexistente'), isFalse);
     });
+
+    testWidgets(
+      'abrirCroqui dispara telemetria abrir_croqui exatamente uma vez via ServicoPerformance com origem meus_croquis',
+      (tester) async {
+        final mockTelemetry = MockTelemetryService();
+        TelemetryService.instance = mockTelemetry;
+
+        final croqui = Croqui(
+          id: 'pico_meus_croquis_1',
+          nome: 'Pico Offline',
+          picos: [Pico(nome: 'Pico Offline')],
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () => viewModel.abrirCroqui(
+                    context,
+                    'pico_meus_croquis_1',
+                    croquiPrecarregado: croqui,
+                  ),
+                  child: const Text('ABRIR'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.runAsync(() async {
+          await tester.tap(find.text('ABRIR'));
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        });
+        await tester.pump();
+        await tester.pump();
+
+        expect(
+          mockTelemetry.recordedEvents.where((e) => e == 'acao_croqui').length,
+          equals(1),
+        );
+        expect(
+          mockTelemetry.recordedParams['acao_croqui']!['acao'],
+          equals('abrir_croqui'),
+        );
+        expect(
+          mockTelemetry.recordedParams['acao_croqui']!['origem'],
+          equals('meus_croquis'),
+        );
+        expect(
+          mockTelemetry.recordedParams['acao_croqui']!['modo_acesso'],
+          equals('offline'),
+        );
+        expect(
+          mockTelemetry.recordedParams['acao_croqui']!['primeira_visita'],
+          equals('true'),
+        );
+        expect(
+          mockTelemetry.recordedParams['acao_croqui']!['duracao_ms'],
+          isA<int>(),
+        );
+        expect(
+          ServicoPerformance.instancia.tracesRegistradas
+              .where((t) => t.nome == 'abrir_croqui')
+              .length,
+          equals(1),
+        );
+      },
+    );
+
+    testWidgets(
+      'abrirCroqui exibe SnackBar de erro e não dispara telemetria quando croqui não está disponível localmente',
+      (tester) async {
+        final mockTelemetry = MockTelemetryService();
+        TelemetryService.instance = mockTelemetry;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () =>
+                      viewModel.abrirCroqui(context, 'pico_inexistente_local'),
+                  child: const Text('ABRIR_FALHA'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.runAsync(() async {
+          await tester.tap(find.text('ABRIR_FALHA'));
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        });
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byType(SnackBar), findsOneWidget);
+        expect(mockTelemetry.recordedEvents, isNot(contains('acao_croqui')));
+        expect(ServicoPerformance.instancia.tracesRegistradas, isEmpty);
+      },
+    );
   });
 }
