@@ -2148,6 +2148,167 @@ void main() {
           );
         },
       );
+
+      test(
+        'downloadCrag aguardando Fase 2 nao deve entrar em deadlock quando outro pico acionar retentativaInterna',
+        () async {
+          const picoA = 'pico_a_sem_deadlock_retentativa';
+          const picoB = 'pico_b_dispara_retentativa';
+          final editor = datasetRepository.editorDeCroqui;
+          final downloadsPath = editor.downloadsPath(tempDir.path);
+          final dirA = Directory('$downloadsPath/$picoA')
+            ..createSync(recursive: true);
+          final dirB = Directory('$downloadsPath/$picoB')
+            ..createSync(recursive: true);
+
+          final croquiAV1 = Croqui(id: picoA, nome: 'A V1').writeToBuffer();
+          final croquiAV2 = Croqui(id: picoA, nome: 'A V2').writeToBuffer();
+          final croquiBV1 = Croqui(id: picoB, nome: 'B V1').writeToBuffer();
+          final croquiBV2 = Croqui(id: picoB, nome: 'B V2').writeToBuffer();
+
+          final hashAV1 = sha256.convert(croquiAV1).toString();
+          final hashAV2 = sha256.convert(croquiAV2).toString();
+          final hashBV1 = sha256.convert(croquiBV1).toString();
+          final hashBV2 = sha256.convert(croquiBV2).toString();
+
+          await File('${dirA.path}/compilado.binarypb').writeAsBytes(croquiAV1);
+          await File('${dirB.path}/compilado.binarypb').writeAsBytes(croquiBV1);
+
+          final indiceFile = File(editor.indicePath(tempDir.path));
+          await indiceFile.parent.create(recursive: true);
+          await indiceFile.writeAsBytes(
+            Indice(
+              croquis: [
+                ResumoCroqui(
+                  id: picoA,
+                  nome: 'A V1',
+                  caminhoRelativo: '$picoA/compilado.binarypb',
+                  checksumSha256Croqui: hashAV1,
+                ),
+                ResumoCroqui(
+                  id: picoB,
+                  nome: 'B V1',
+                  caminhoRelativo: '$picoB/compilado.binarypb',
+                  checksumSha256Croqui: hashBV1,
+                ),
+              ],
+            ).writeToBuffer(),
+          );
+
+          final resumoAV2 = ResumoCroqui(
+            id: picoA,
+            nome: 'A V2',
+            caminhoRelativo: '$picoA/compilado.binarypb',
+            checksumSha256Croqui: hashAV2,
+          );
+          final resumoBStale = ResumoCroqui(
+            id: picoB,
+            nome: 'B Stale',
+            caminhoRelativo: '$picoB/compilado_stale.binarypb',
+            checksumSha256Croqui: hashBV2,
+          );
+          final resumoBValido = ResumoCroqui(
+            id: picoB,
+            nome: 'B V2',
+            caminhoRelativo: '$picoB/compilado.binarypb',
+            checksumSha256Croqui: hashBV2,
+          );
+
+          final picoAIniciado = Completer<void>();
+          final liberarPicoA = Completer<void>();
+          var bypassSolicitado = false;
+
+          final servidorLocal = await HttpServer.bind(
+            InternetAddress.loopbackIPv4,
+            0,
+          );
+          addTearDown(() async => await servidorLocal.close(force: true));
+          SyncService.baseUrlOverride =
+              'http://127.0.0.1:${servidorLocal.port}';
+
+          servidorLocal.listen((HttpRequest req) async {
+            if (req.uri.path.endsWith('indice.binarypb')) {
+              if (req.uri.query.contains('t=')) {
+                bypassSolicitado = true;
+              }
+              req.response.statusCode = 200;
+              req.response.add(
+                Indice(
+                  croquis: [
+                    resumoAV2,
+                    bypassSolicitado ? resumoBValido : resumoBStale,
+                  ],
+                ).writeToBuffer(),
+              );
+              await req.response.close();
+              return;
+            }
+            if (req.uri.path.endsWith('$picoA/compilado.binarypb')) {
+              if (!picoAIniciado.isCompleted) {
+                picoAIniciado.complete();
+                await liberarPicoA.future;
+              }
+              req.response.statusCode = 200;
+              req.response.add(croquiAV2);
+              await req.response.close();
+              return;
+            }
+            if (req.uri.path.endsWith('$picoB/compilado.binarypb')) {
+              req.response.statusCode = 200;
+              req.response.add(croquiBV2);
+              await req.response.close();
+              return;
+            }
+            // picoB/compilado_stale.binarypb retorna 404 -> aciona retentativaInterna
+            req.response.statusCode = 404;
+            await req.response.close();
+          });
+
+          final clienteLocal = ClienteHttpAresta.paraTestes(http.Client());
+          final servico = SyncService(
+            datasetRepository: datasetRepository,
+            storage: storage,
+            client: clienteLocal,
+            network: SyncNetwork(clienteLocal, Duration.zero),
+          )..mockIsolateSpawn = (mainFunc, args) async {
+              await downloadIsolateMain(args);
+            };
+
+          // 1. Fase 2 inicia atualização do picoA e pausa antes do commit
+          await servico.syncIndex(auto: true);
+          await picoAIniciado.future;
+
+          // 2. Usuário dispara downloadCrag(picoA) enquanto Fase 2 ainda possui picoA reservado
+          final manualAFuture = servico.downloadCrag(resumoAV2);
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+
+          // 3. Libera picoA -> picoB falha com 404 -> Fase 2 aciona retentativaInterna antes do finally externo
+          liberarPicoA.complete();
+
+          final okManualA = await manualAFuture.timeout(
+            const Duration(seconds: 3),
+          );
+          final falhasFase2 = await servico.tarefaMidiasEmSegundoPlano!.timeout(
+            const Duration(seconds: 3),
+          );
+
+          expect(okManualA, isTrue);
+          expect(falhasFase2, isEmpty);
+          expect(bypassSolicitado, isTrue);
+          expect(
+            Croqui.fromBuffer(
+              await File('${dirA.path}/compilado.binarypb').readAsBytes(),
+            ).nome,
+            equals('A V2'),
+          );
+          expect(
+            Croqui.fromBuffer(
+              await File('${dirB.path}/compilado.binarypb').readAsBytes(),
+            ).nome,
+            equals('B V2'),
+          );
+        },
+      );
     },
   );
 }

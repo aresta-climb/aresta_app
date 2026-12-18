@@ -129,6 +129,7 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
     deepLinkNavigator = DeepLinkNavigatorService(
       datasetRepo: widget.datasetRepo,
       treeController: treeController,
+      syncService: widget.syncService,
       localizadorUid: LocalizadorDestinoUid(
         datasetRepo: widget.datasetRepo,
         syncService: widget.syncService,

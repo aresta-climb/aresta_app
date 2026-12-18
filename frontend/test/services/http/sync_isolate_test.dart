@@ -781,5 +781,59 @@ void main() {
         expect(await compiladoAntigo.exists(), isTrue);
       },
     );
+
+    test(
+      'downloadIsolateMain deve preservar excecao e rastreamentoPilha reais quando compilado.binarypb.tmp falhar na decodificacao protobuf',
+      () async {
+        final downloadsDir = Directory('${tempDir.path}/downloads')
+          ..createSync(recursive: true);
+
+        final bytesInvalidos = <int>[255, 255, 255, 255];
+        final hashBytesInvalidos = sha256.convert(bytesInvalidos).toString();
+
+        localServer.listen((request) async {
+          if (request.uri.path.endsWith('compilado.binarypb')) {
+            request.response.statusCode = 200;
+            request.response.add(bytesInvalidos);
+            await request.response.close();
+            return;
+          }
+          request.response.statusCode = 404;
+          await request.response.close();
+        });
+
+        final resumo = ResumoCroqui()
+          ..id = 'pico_protobuf_corrompido'
+          ..nome = 'Pico Protobuf Corrompido'
+          ..caminhoRelativo = 'picos/pico_protobuf_corrompido/compilado.binarypb'
+          ..checksumSha256Croqui = hashBytesInvalidos;
+
+        final receivePort = ReceivePort();
+        final completer = Completer<DownloadIsolateResult>();
+        receivePort.listen((msg) {
+          if (msg is DownloadIsolateResult) {
+            completer.complete(msg);
+            receivePort.close();
+          }
+        });
+
+        await downloadIsolateMain(
+          DownloadIsolateArgs(
+            newResumoBytes: resumo.writeToBuffer(),
+            downloadsDirPath: downloadsDir.path,
+            baseUrl: 'http://${localServer.address.address}:${localServer.port}',
+            sendPort: receivePort.sendPort,
+          ),
+        );
+
+        final res = await completer.future.timeout(const Duration(seconds: 5));
+        expect(res.error, isNotNull);
+        expect(res.error, contains('Falha ao ler dados do croqui baixado em'));
+        expect(res.error, contains('InvalidProtocolBufferException'));
+        expect(res.rastreamentoPilha, isNotNull);
+        expect(res.rastreamentoPilha, contains('NormalizadorCroqui.deBuffer'));
+        expect(res.teveDivergenciaIntegridade, isTrue);
+      },
+    );
   });
 }
