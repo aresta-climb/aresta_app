@@ -9,6 +9,7 @@ import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/view/function_library/funcoes_configuracoes.dart';
 import 'package:frontend/main.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
+import 'package:frontend/aresta_api/openapi/generated/dart/catalogo.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
@@ -25,6 +26,7 @@ import 'package:frontend/services/notificacoes/gerenciador_notificacao_download.
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/widgets/verificador_versao_app.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../../fakes/gerenciador_notificacao_download_fake.dart';
 import '../../mocks/mock_geolocator_platform.dart';
 import '../../mocks/mock_telemetria.dart';
@@ -177,9 +179,28 @@ void main() {
     testWidgets(
       'deve reutilizar SyncService.instance e baixar catalogo.db experimental na conexao inicial',
       (WidgetTester tester) async {
-        final dirTemp = await tester.runAsync(
-          () => Directory.systemTemp.createTemp('conectar_editor_cat_'),
-        );
+        final dirTemp = await tester.runAsync(() async {
+          sqfliteFfiInit();
+          final dir = await Directory.systemTemp.createTemp(
+            'conectar_editor_cat_',
+          );
+          final caminhoOrigem = '${dir.path}/origem_catalogo_exp.db';
+          final repoOrigem = RepositorioCatalogo(
+            provedorCaminhoBanco: () async => caminhoOrigem,
+            fabricaBanco: databaseFactoryFfi,
+          );
+          await repoOrigem.aplicarDelta(
+            const RespostaSyncCatalogo(
+              acao: 'apply_delta',
+              versaoAtual: 'v_exp_01',
+              upserts: UpsertsSyncCatalogo(croquis: [], entidades: []),
+              deletes: DeletesSyncCatalogo(croquis: [], entidades: []),
+            ),
+          );
+          await repoOrigem.fechar();
+          return dir;
+        });
+        final plataformaAnterior = PathProviderPlatform.instance;
         PathProviderPlatform.instance = FakePathProviderPlatform(dirTemp!.path);
 
         final indiceExp = Indice(
@@ -189,7 +210,9 @@ void main() {
             ResumoCroqui(id: 'pico_b', nome: 'Pico B'),
           ],
         );
-        final bytesCatalogoFake = <int>[83, 81, 76, 105, 116, 101];
+        final bytesCatalogoFake = File(
+          '${dirTemp.path}/origem_catalogo_exp.db',
+        ).readAsBytesSync();
         var requisicoesCatalogo = 0;
 
         final mockHttpClient = MockClient((request) async {
@@ -206,6 +229,7 @@ void main() {
         final repoBancoMemoria = RepositorioCatalogo(
           provedorCaminhoBanco: () async =>
               configService.catalogoPath(dirTemp.path),
+          fabricaBanco: databaseFactoryFfi,
         );
         var substituicoesBanco = 0;
         repoBancoMemoria.versaoNotificador.addListener(() {
@@ -254,9 +278,18 @@ void main() {
           bytesGravados = arquivoCatalogoExiste
               ? arquivoCatalogoExp.readAsBytesSync()
               : <int>[];
+          await repoBancoMemoria.fechar();
+          PathProviderPlatform.instance = plataformaAnterior;
           await configService.nukeExperimentalData();
-          if (dirTemp.existsSync()) {
-            dirTemp.deleteSync(recursive: true);
+          for (var tentativa = 0; tentativa < 10; tentativa++) {
+            if (!await dirTemp.exists()) break;
+            try {
+              await dirTemp.delete(recursive: true);
+              break;
+            } on FileSystemException {
+              await repoBancoMemoria.fechar();
+              await Future<void>.delayed(const Duration(milliseconds: 50));
+            }
           }
         });
         await tester.pump(const Duration(seconds: 5));
