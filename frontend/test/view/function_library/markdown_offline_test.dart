@@ -8,6 +8,27 @@ import 'package:frontend/view/function_library/markdown_offline.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'package:url_launcher_platform_interface/link.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
+
+class _UrlLauncherEspiao extends Fake
+    with MockPlatformInterfaceMixin
+    implements UrlLauncherPlatform {
+  final List<String> urlsAbertas = [];
+  bool falharNoLaunch = false;
+
+  @override
+  LinkDelegate? get linkDelegate => null;
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    if (falharNoLaunch) {
+      throw Exception('Falha simulada ao abrir navegador externo');
+    }
+    urlsAbertas.add(url);
+    return true;
+  }
+}
 
 class MockPathProviderPlatform extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
@@ -201,6 +222,69 @@ void main() {
       });
 
       expect(encontrouTextoReduzido, isTrue);
+    });
+
+    testWidgets('bloqueia imagens Markdown com path traversal (../../) e restringe onTapLink estritamente a http/https', (
+      WidgetTester tester,
+    ) async {
+      final launcherOriginal = UrlLauncherPlatform.instance;
+      final launcherEspiao = _UrlLauncherEspiao();
+      UrlLauncherPlatform.instance = launcherEspiao;
+      addTearDown(() => UrlLauncherPlatform.instance = launcherOriginal);
+
+      final segredoFora = File('${tempDir.path}/segredo.png')
+        ..writeAsBytesSync(bytesPng1);
+      expect(segredoFora.existsSync(), isTrue);
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: OfflineMarkdown(
+              data:
+                  '![Escape](../../segredo.png)\n\n'
+                  '[IntentMalicioso](intent://scan/#Intent;scheme=zxing;end)\n\n'
+                  '[Telefone](tel:+5531999999999)\n\n'
+                  '[SiteSeguro](https://arestaclimb.com/contribuir)',
+              cragId: 'test_crag',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Imagem com ../../ deve ser recusada exibindo ícone broken_image
+      expect(find.byIcon(Icons.broken_image), findsOneWidget);
+
+      await tester.tap(find.text('IntentMalicioso'));
+      await tester.pump();
+      await tester.tap(find.text('Telefone'));
+      await tester.pump();
+      expect(launcherEspiao.urlsAbertas, isEmpty);
+
+      await tester.tap(find.text('SiteSeguro'));
+      await tester.pump();
+      expect(
+        launcherEspiao.urlsAbertas,
+        equals(['https://arestaclimb.com/contribuir']),
+      );
+
+      // Falha ao lançar URL externa registra logError sem derrubar UI, e cragId inválido exibe broken_image
+      launcherEspiao.falharNoLaunch = true;
+      await tester.tap(find.text('SiteSeguro'));
+      await tester.pump();
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: OfflineMarkdown(
+              data: '![Img](imagem.png)',
+              cragId: '../crag_invalido',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.broken_image), findsOneWidget);
     });
   });
 }
