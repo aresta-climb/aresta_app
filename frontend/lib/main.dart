@@ -5,7 +5,6 @@ import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:feedback/feedback.dart';
 import 'package:flutter/material.dart';
-import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 import 'package:frontend/application_managers/segundo_plano/despachante_segundo_plano.dart';
@@ -46,6 +45,7 @@ export 'package:frontend/services/inicializacao_app.dart'
         configurarGestaoMemoria,
         configurarOpcoesInicializacaoSentry,
         detectarExecucaoFirebaseTestLab,
+        executarComSentryNoColdStart,
         kCanalCicloVidaNativo,
         registrarOuvintesLiveReload,
         resolverDestinoInicialColdStart,
@@ -63,89 +63,78 @@ const String kSentryDsn = String.fromEnvironment(
 void main() async {
   ServicoPerformance.instancia.iniciarCronometroColdStart();
 
-  // Garante que o Flutter esteja pronto antes de fazer I/O de arquivo
+  // Garante que o Flutter esteja pronto antes de fazer I/O de arquivo ou consultar canais nativos
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Configura a gestão de memória e teto de cache de bitmaps para Vitals do Android
-  configurarGestaoMemoria();
+  final emRoboLoja = await detectarExecucaoFirebaseTestLab();
 
-  // Inicializa o Workmanager para processamento de feedback em background
-  Workmanager().initialize(callbackDispatcher);
+  // Inicializa o Sentry logo após ensureInitialized envolvendo todo o bootstrap do Cold Start
+  await executarComSentryNoColdStart(
+    dsn: kSentryDsn,
+    emRoboLoja: emRoboLoja,
+    appRunner: () async {
+      // Configura a gestão de memória e teto de cache de bitmaps para Vitals do Android
+      configurarGestaoMemoria();
 
-  final editorDeCroqui = EditorDeCroqui();
-  int? acceptedLegalVersion;
-  bool emRoboLoja = false;
+      // Inicializa o Workmanager para processamento de feedback em background
+      Workmanager().initialize(callbackDispatcher);
 
-  // Executa tarefas independentes de inicialização em paralelo para acelerar o Cold Start
-  await Future.wait([
-    configurarExibicaoPontaAPonta(),
-    GerenciadorNotificacaoDownload.instancia.inicializar(),
-    initFirebase(),
-    ThemeController().loadTheme(),
-    ControladorIdiomaApp.instancia.carregarDoDisco(),
-    ControladorExploracaoClimaBeta.instancia.carregarDoDisco(),
-    SharedPreferences.getInstance().then((prefs) async {
-      acceptedLegalVersion = await migrarTermosLegais(prefs);
-    }),
-    editorDeCroqui.loadFromDisk(),
-    detectarExecucaoFirebaseTestLab().then((valor) {
-      emRoboLoja = valor;
-    }),
-  ]);
+      final editorDeCroqui = EditorDeCroqui();
+      int? acceptedLegalVersion;
 
-  // Instancia e inicializa o repositório
-  final datasetRepo = DatasetRepository(editorDeCroqui: editorDeCroqui);
-  final syncService = SyncService(datasetRepository: datasetRepo);
+      // Executa tarefas independentes de inicialização em paralelo para acelerar o Cold Start
+      await Future.wait([
+        configurarExibicaoPontaAPonta(),
+        GerenciadorNotificacaoDownload.instancia.inicializar(),
+        initFirebase(),
+        ThemeController().loadTheme(),
+        ControladorIdiomaApp.instancia.carregarDoDisco(),
+        ControladorExploracaoClimaBeta.instancia.carregarDoDisco(),
+        SharedPreferences.getInstance().then((prefs) async {
+          acceptedLegalVersion = await migrarTermosLegais(prefs);
+        }),
+        editorDeCroqui.loadFromDisk(),
+      ]);
 
-  // Escuta mudanças de modo para re-sincronizar de forma atômica com debounce
-  Timer? debounceModo;
-  void onModeChange() {
-    debounceModo?.cancel();
-    debounceModo = Timer(const Duration(milliseconds: 50), () async {
-      await datasetRepo.init();
-      syncService.syncIndex();
-    });
-  }
+      // Instancia e inicializa o repositório
+      final datasetRepo = DatasetRepository(editorDeCroqui: editorDeCroqui);
+      final syncService = SyncService(datasetRepository: datasetRepo);
 
-  editorDeCroqui.editorUrl.addListener(onModeChange);
-  editorDeCroqui.isExperimentalMode.addListener(onModeChange);
+      // Escuta mudanças de modo para re-sincronizar de forma atômica com debounce
+      Timer? debounceModo;
+      void onModeChange() {
+        debounceModo?.cancel();
+        debounceModo = Timer(const Duration(milliseconds: 50), () async {
+          await datasetRepo.init();
+          syncService.syncIndex();
+        });
+      }
 
-  registrarOuvintesLiveReload(editorDeCroqui, datasetRepo, syncService);
+      editorDeCroqui.editorUrl.addListener(onModeChange);
+      editorDeCroqui.isExperimentalMode.addListener(onModeChange);
 
-  // Sincronização inicial na inicialização
-  final needsMigration = await setupAppServices(datasetRepo, syncService);
-  final resolucaoColdStart = needsMigration
-      ? null
-      : resolverDestinoInicialColdStart(
-          datasetRepo,
+      registrarOuvintesLiveReload(editorDeCroqui, datasetRepo, syncService);
+
+      // Sincronização inicial na inicialização
+      final needsMigration = await setupAppServices(datasetRepo, syncService);
+      final resolucaoColdStart = needsMigration
+          ? null
+          : resolverDestinoInicialColdStart(
+              datasetRepo,
+              syncService: syncService,
+            );
+
+      runApp(
+        MyApp(
+          datasetRepo: datasetRepo,
           syncService: syncService,
-        );
-
-  void iniciarAplicativo() {
-    runApp(
-      MyApp(
-        datasetRepo: datasetRepo,
-        syncService: syncService,
-        needsMigration: needsMigration,
-        acceptedLegalVersion: acceptedLegalVersion ?? 0,
-        resolucaoInicialColdStart: resolucaoColdStart,
-      ),
-    );
-  }
-
-  // Inicializa o Sentry encadeando os handlers globais do Crashlytics e executando o appRunner
-  if (kSentryDsn.isNotEmpty) {
-    await SentryFlutter.init(
-      (options) => configurarOpcoesInicializacaoSentry(
-        options,
-        dsn: kSentryDsn,
-        emRoboLoja: emRoboLoja,
-      ),
-      appRunner: iniciarAplicativo,
-    );
-  } else {
-    iniciarAplicativo();
-  }
+          needsMigration: needsMigration,
+          acceptedLegalVersion: acceptedLegalVersion ?? 0,
+          resolucaoInicialColdStart: resolucaoColdStart,
+        ),
+      );
+    },
+  );
 }
 
 // Global navigator key to allow overlays to push routes for back button interception
