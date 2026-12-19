@@ -7,10 +7,13 @@ import '../../idioma/tradutor_app.dart';
 import '../../navigation/funcoes_navegacao.dart';
 import '../../theme/cores_app.dart';
 import '../../view/function_library/biblioteca_funcoes_comuns.dart';
+import '../../view/function_library/markdown_offline.dart';
+import '../../view/view_models/subpaginas_pico_view_model.dart';
 import '../../widgets/pico_menu_card.dart';
 
-/// Subpágina declarativa (Dumb UI) que lista as páginas de regras e recomendações do pico
-/// na ordem declarada no Protobuf, navegando exclusivamente via [AppNav].
+/// Subpágina declarativa (Dumb UI) que exibe o conteúdo base opcional de
+/// `Croqui.paginas.regras.conteudo` inline no topo seguido pelas subpáginas de
+/// `Croqui.paginas.regras.subpaginas` na ordem do Protobuf via [SubpaginasPicoViewModel] e [AppNav].
 class RegrasPicoPage extends StatelessWidget {
   /// Dados gerais do pico.
   final Pico pico;
@@ -18,18 +21,29 @@ class RegrasPicoPage extends StatelessWidget {
   /// Identificador do croqui/crag.
   final String cragId;
 
-  /// Páginas de regras provenientes de `Croqui.paginas.regras`.
-  final List<PaginaTexto> paginas;
+  /// Objeto completo do croqui com `Croqui.paginas`.
+  final Croqui croqui;
+
+  /// ViewModel opcional injetado externamente.
+  final SubpaginasPicoViewModel? viewModel;
 
   const RegrasPicoPage({
     super.key,
     required this.pico,
     required this.cragId,
-    required this.paginas,
+    required this.croqui,
+    this.viewModel,
   });
 
   @override
   Widget build(BuildContext context) {
+    final vm = viewModel ??
+        SubpaginasPicoViewModel(
+          pico: pico,
+          cragId: cragId,
+          croqui: croqui,
+        );
+
     return ValueListenableBuilder<IdiomaApp>(
       valueListenable: ControladorIdiomaApp.instancia.notificadorIdioma,
       builder: (context, _, _) {
@@ -51,7 +65,14 @@ class RegrasPicoPage extends StatelessWidget {
             ),
             child: Column(
               children: [
-                for (final pagina in paginas)
+                if (vm.exibirConteudoBaseRegras) ...[
+                  OfflineMarkdown(
+                    data: vm.conteudoBaseRegras,
+                    cragId: cragId,
+                  ),
+                  const SizedBox(height: 24),
+                ],
+                for (final pagina in vm.paginasRegras)
                   PicoMenuCard(
                     title: pagina.titulo,
                     subtitle: pagina.subtitulo,

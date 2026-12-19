@@ -249,9 +249,9 @@ void main() {
         uid: 'crq-1',
         nome: 'Croqui Itatiaia',
         paginas: PaginasCroqui(
-          regras: [paginaRegra],
-          explorar: [paginaExplorar],
-          comunidade: [paginaComunidade],
+          regras: SecaoPaginas(subpaginas: [paginaRegra]),
+          explorar: SecaoPaginas(subpaginas: [paginaExplorar]),
+          comunidade: SecaoPaginas(subpaginas: [paginaComunidade]),
         ),
       );
 

@@ -109,7 +109,9 @@ void main() {
             ..checksumSha256 = hashSha256Capa,
         )
         ..paginas = PaginasCroqui(
-          capa: ArquivoMarkdown(conteudo: '![Capa do Local](capa.png)'),
+          explorar: SecaoPaginas(
+            conteudo: ArquivoMarkdown(conteudo: '![Capa do Local](capa.png)'),
+          ),
         );
 
       // Indexa o checksum SHA-256 no DatasetRepository para resolução automática

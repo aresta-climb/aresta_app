@@ -116,7 +116,9 @@ void main() {
     paginaTeste = PaginaTexto()
       ..uid = uidPagina
       ..titulo = 'Como Chegar';
-    croquiTeste.paginas = PaginasCroqui(explorar: [paginaTeste]);
+    croquiTeste.paginas = PaginasCroqui(
+      explorar: SecaoPaginas(subpaginas: [paginaTeste]),
+    );
 
     croquiTeste.picos.add(picoTeste);
 

@@ -29,7 +29,6 @@ import 'package:frontend/pages/via.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/theme/cores_app.dart';
-import 'package:frontend/utils/paginas_croqui.dart';
 import 'package:frontend/utils/utilitarios_markdown.dart';
 import 'package:frontend/view/function_library/biblioteca_funcoes_comuns.dart';
 import 'package:frontend/view/function_library/markdown_offline.dart';
@@ -125,7 +124,7 @@ Widget construirPaginaParaNo({
           return RegrasPicoPage(
             pico: pico,
             cragId: cragId,
-            paginas: obterPaginasRegras(croqui),
+            croqui: croqui,
           );
         } else if (node is ExplorarLocalNode) {
           return ExplorarLocalPage(

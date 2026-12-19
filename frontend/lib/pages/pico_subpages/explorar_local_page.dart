@@ -11,8 +11,9 @@ import '../../view/function_library/markdown_offline.dart';
 import '../../view/view_models/subpaginas_pico_view_model.dart';
 import '../../widgets/pico_menu_card.dart';
 
-/// Subpágina declarativa (Dumb UI) que apresenta a capa opcional, atalho para o Google Maps
-/// e as páginas informativas de `Croqui.paginas.explorar` delegando projeções ao [SubpaginasPicoViewModel].
+/// Subpágina declarativa (Dumb UI) que apresenta o conteúdo base opcional de Explorar,
+/// atalho para o Google Maps e as subpáginas de `Croqui.paginas.explorar.subpaginas`
+/// delegando projeções ao [SubpaginasPicoViewModel].
 class ExplorarLocalPage extends StatelessWidget {
   /// Dados gerais do pico.
   final Pico pico;
@@ -72,9 +73,9 @@ class ExplorarLocalPage extends StatelessWidget {
             ),
             child: Column(
               children: [
-                if (vm.exibirCapa) ...[
+                if (vm.exibirConteudoBaseExplorar) ...[
                   OfflineMarkdown(
-                    data: vm.conteudoCapa,
+                    data: vm.conteudoBaseExplorar,
                     cragId: cragId,
                   ),
                   const SizedBox(height: 24),
