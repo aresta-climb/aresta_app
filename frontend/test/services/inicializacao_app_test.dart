@@ -808,6 +808,7 @@ void main() {
         expect(opcoesDev.environment, equals('development'));
         expect(opcoesDev.sendDefaultPii, isFalse);
         expect(opcoesDev.maxBreadcrumbs, equals(100));
+        expect(opcoesDev.enableTombstone, isTrue);
         expect(opcoesDev.beforeSend, isNull);
 
         // 2. Modo release oficial em aparelho real de usuário final
@@ -819,6 +820,7 @@ void main() {
           emModoDesenvolvimento: false,
         );
         expect(opcoesProd.environment, equals('production'));
+        expect(opcoesProd.enableTombstone, isTrue);
         expect(opcoesProd.beforeSend, isNull);
 
         // 3. Modo release oficial em aparelho físico do Firebase Test Lab
@@ -839,6 +841,77 @@ void main() {
         );
         expect(eventoProcessado?.tags?['existente'], equals('ok'));
         expect(eventoProcessado?.tags?['robo_loja'], equals('true'));
+      },
+    );
+
+    test(
+      'configurarOpcoesSentrySegundoPlano configura opções puras de Dart para isolate do WorkManager',
+      () {
+        final opcoesDev = SentryOptions();
+        configurarOpcoesSentrySegundoPlano(
+          opcoesDev,
+          dsn: 'https://pub@o1.ingest.sentry.io/1',
+          emModoDesenvolvimento: true,
+        );
+        expect(opcoesDev.dsn, equals('https://pub@o1.ingest.sentry.io/1'));
+        expect(opcoesDev.environment, equals('development'));
+        expect(opcoesDev.sendDefaultPii, isFalse);
+        expect(opcoesDev.maxBreadcrumbs, equals(100));
+        expect(opcoesDev.attachStacktrace, isTrue);
+
+        final opcoesProd = SentryOptions();
+        configurarOpcoesSentrySegundoPlano(
+          opcoesProd,
+          dsn: 'https://pub@o1.ingest.sentry.io/1',
+          emModoDesenvolvimento: false,
+        );
+        expect(opcoesProd.environment, equals('production'));
+      },
+    );
+
+    test(
+      'executarComSentryInicializado inicializa o Sentry antes do appRunner quando DSN está definido e executa direto quando vazio',
+      () async {
+        final ordem = <String>[];
+        SentryFlutterOptions? opcoesCapturadas;
+
+        await executarComSentryInicializado(
+          dsn: 'https://pub@o1.ingest.sentry.io/1',
+          emRoboLoja: true,
+          emModoDesenvolvimento: false,
+          appRunner: () async {
+            ordem.add('appRunner');
+          },
+          inicializadorSentry: (optionsConfig, {appRunner}) async {
+            ordem.add('sentryInit');
+            final opcoes = SentryFlutterOptions();
+            await optionsConfig(opcoes);
+            opcoesCapturadas = opcoes;
+            await appRunner?.call();
+          },
+        );
+
+        expect(ordem, equals(['sentryInit', 'appRunner']));
+        expect(opcoesCapturadas?.dsn, equals('https://pub@o1.ingest.sentry.io/1'));
+        expect(opcoesCapturadas?.environment, equals('pre_launch_report'));
+        expect(opcoesCapturadas?.enableTombstone, isTrue);
+
+        // Quando DSN é vazio, executa appRunner diretamente sem chamar inicializadorSentry
+        bool chamouSentryComDsnVazio = false;
+        bool executouAppComDsnVazio = false;
+        await executarComSentryInicializado(
+          dsn: '',
+          emRoboLoja: false,
+          appRunner: () async {
+            executouAppComDsnVazio = true;
+          },
+          inicializadorSentry: (optionsConfig, {appRunner}) async {
+            chamouSentryComDsnVazio = true;
+          },
+        );
+
+        expect(chamouSentryComDsnVazio, isFalse);
+        expect(executouAppComDsnVazio, isTrue);
       },
     );
   });

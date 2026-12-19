@@ -65,22 +65,105 @@ void main() {
     });
 
     test(
-      'callbackDispatcher registra executeTask no Workmanager e inicializa Firebase',
+      'callbackDispatcher inicializa Sentry antes do Firebase, aguarda envios pendentes e encerra Sentry ao concluir',
       () async {
         final fakeWm = WorkmanagerFake();
-        bool firebaseInicializado = false;
+        final ordem = <String>[];
 
         callbackDispatcher(
           workmanager: fakeWm,
+          dsnSentry: 'https://pub@o1.ingest.sentry.io/1',
+          initSentryOverride: () async {
+            ordem.add('initSentry');
+          },
+          closeSentryOverride: () async {
+            ordem.add('closeSentry');
+          },
           initFirebaseOverride: () async {
-            firebaseInicializado = true;
+            ordem.add('initFirebase');
           },
         );
 
         expect(fakeWm.chamadasExecuteTask, 1);
         expect(fakeWm.ultimoHandlerRegistrado, isNotNull);
         await fakeWm.ultimoHandlerRegistrado!('send_feedback_task', null);
-        expect(firebaseInicializado, isTrue);
+        expect(ordem, equals(['initSentry', 'initFirebase', 'closeSentry']));
+      },
+    );
+
+    test(
+      'callbackDispatcher encerra e faz flush do Sentry no finally mesmo quando a tarefa falha e dispara backoff',
+      () async {
+        final fakeWm = WorkmanagerFake();
+        bool sentryFechado = false;
+        SharedPreferences.setMockInitialValues({'cached_data_version': 0});
+
+        callbackDispatcher(
+          workmanager: fakeWm,
+          dsnSentry: 'https://pub@o1.ingest.sentry.io/1',
+          initSentryOverride: () async {},
+          closeSentryOverride: () async {
+            sentryFechado = true;
+          },
+          initFirebaseOverride: () async {},
+        );
+
+        await expectLater(
+          fakeWm.ultimoHandlerRegistrado!(
+            MigracaoBackgroundOrchestrator.kNomeTarefaMigracao,
+            null,
+          ),
+          throwsA(isA<Exception>()),
+        );
+        expect(sentryFechado, isTrue);
+      },
+    );
+
+    test(
+      'callbackDispatcher ignora inicialização do Sentry quando DSN é vazio e absorve falha na inicialização do Sentry',
+      () async {
+        final fakeWm = WorkmanagerFake();
+        bool initChamado = false;
+        bool closeChamado = false;
+
+        callbackDispatcher(
+          workmanager: fakeWm,
+          dsnSentry: '',
+          initSentryOverride: () async {
+            initChamado = true;
+          },
+          closeSentryOverride: () async {
+            closeChamado = true;
+          },
+          initFirebaseOverride: () async {},
+        );
+
+        await fakeWm.ultimoHandlerRegistrado!('send_feedback_task', null);
+        expect(initChamado, isFalse);
+        expect(closeChamado, isFalse);
+
+        // Falha ao inicializar Sentry não impede execução da tarefa nem fecha Sentry não inicializado
+        final fakeWmErro = WorkmanagerFake();
+        bool firebaseExecutado = false;
+        bool closeAposErro = false;
+
+        callbackDispatcher(
+          workmanager: fakeWmErro,
+          dsnSentry: 'https://pub@o1.ingest.sentry.io/1',
+          initSentryOverride: () async {
+            throw Exception('Falha simulada ao iniciar Sentry');
+          },
+          closeSentryOverride: () async {
+            closeAposErro = true;
+          },
+          initFirebaseOverride: () async {
+            firebaseExecutado = true;
+          },
+        );
+
+        await fakeWmErro.ultimoHandlerRegistrado!('send_feedback_task', null);
+        expect(firebaseExecutado, isTrue);
+        expect(closeAposErro, isFalse);
       },
     );
 
@@ -93,6 +176,7 @@ void main() {
 
         callbackDispatcher(
           workmanager: fakeWm,
+          dsnSentry: '',
           initFirebaseOverride: () async {
             throw Exception('Erro de conexão com o Firebase');
           },
@@ -115,12 +199,15 @@ void main() {
       },
     );
 
-    test('callbackDispatcher sem argumentos utiliza instância padrão e exercita initFirebase padrão quando sem override', () async {
+    test('callbackDispatcher sem argumentos utiliza instância padrão e exercita initFirebase e Sentry padrão quando sem override', () async {
       final fakeWm = WorkmanagerFake();
       final mockLogger = MockAppLogger();
       AppLogger.instance = mockLogger;
 
-      callbackDispatcher(workmanager: fakeWm);
+      callbackDispatcher(
+        workmanager: fakeWm,
+        dsnSentry: 'https://pub@127.0.0.1/1',
+      );
       await fakeWm.ultimoHandlerRegistrado!('send_feedback_task', null);
 
       try {

@@ -10,42 +10,81 @@ library;
 
 import 'dart:async';
 import 'package:flutter/widgets.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:workmanager/workmanager.dart';
 
 import '../feedback/orquestrador_feedback.dart';
 import '../migracao/migracao_background_orchestrator.dart';
 import '../../services/firebase/app_logger.dart';
 import '../../services/firebase/inicializar_firebase.dart';
+import '../../services/inicializacao_app.dart';
 
 /// Função de callback exigida pelo Workmanager como ponto de entrada em segundo plano.
 ///
-/// Roteia a execução para o orquestrador apropriado baseado no nome da tarefa ([task]).
+/// Inicializa o Sentry puro de Dart no isolate em segundo plano antes do Firebase e da tarefa
+/// (sem tocar no ciclo de vida do SDK nativo compartilhado com o processo principal de UI),
+/// aguarda envios pendentes e encerra/faz flush do Sentry no bloco `finally`.
 @pragma('vm:entry-point')
 void callbackDispatcher({
   Workmanager? workmanager,
+  String dsnSentry = kSentryDsn,
+  Future<void> Function()? initSentryOverride,
+  Future<void> Function()? closeSentryOverride,
   Future<void> Function()? initFirebaseOverride,
 }) {
   WidgetsFlutterBinding.ensureInitialized();
   final wm = workmanager ?? Workmanager();
   wm.executeTask((task, inputData) async {
     WidgetsFlutterBinding.ensureInitialized();
-    try {
-      if (initFirebaseOverride != null) {
-        await initFirebaseOverride();
-      } else {
-        await initFirebase();
+    bool sentryInicializado = false;
+    if (dsnSentry.isNotEmpty) {
+      try {
+        if (initSentryOverride != null) {
+          await initSentryOverride();
+        } else {
+          await Sentry.init(
+            (options) => configurarOpcoesSentrySegundoPlano(
+              options,
+              dsn: dsnSentry,
+            ),
+          );
+        }
+        sentryInicializado = true;
+      } catch (e) {
+        AppLogger.instance.logAviso(
+          '[BackgroundDispatcher] Falha ao inicializar Sentry no background: $e',
+        );
       }
-    } catch (e, stackTrace) {
-      AppLogger.instance.logError(
-        '[BackgroundDispatcher] Falha ao inicializar Firebase no background',
-        error: e,
-        stackTrace: stackTrace,
-      );
     }
-    return await BackgroundDispatcher.executarTarefa(
-      task,
-      inputData: inputData,
-    );
+
+    try {
+      try {
+        if (initFirebaseOverride != null) {
+          await initFirebaseOverride();
+        } else {
+          await initFirebase();
+        }
+      } catch (e, stackTrace) {
+        AppLogger.instance.logError(
+          '[BackgroundDispatcher] Falha ao inicializar Firebase no background',
+          error: e,
+          stackTrace: stackTrace,
+        );
+      }
+      return await BackgroundDispatcher.executarTarefa(
+        task,
+        inputData: inputData,
+      );
+    } finally {
+      await AppLogger.instance.aguardarEnviosSentryPendentes();
+      if (sentryInicializado) {
+        if (closeSentryOverride != null) {
+          await closeSentryOverride();
+        } else {
+          await Sentry.close();
+        }
+      }
+    }
   });
 }
 

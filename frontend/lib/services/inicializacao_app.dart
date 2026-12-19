@@ -271,9 +271,17 @@ Future<bool> detectarExecucaoFirebaseTestLab({
   }
 }
 
+/// DSN do projeto `aresta-app` no Sentry (pode ser sobrescrito via `--dart-define=SENTRY_DSN=...`).
+const String kSentryDsn = String.fromEnvironment(
+  'SENTRY_DSN',
+  defaultValue:
+      'https://a9b8f04560a98ff2186ca8cdb654d22a@o4511980548849664.ingest.us.sentry.io/4512313345966080',
+);
+
 /// Configura as opções de inicialização do [SentryFlutter] aplicando o ambiente operacional
-/// (`development`, `pre_launch_report` ou `production`) e a tag `robo_loja: "true"` quando
-/// o aplicativo está sendo exercitado pelo Firebase Test Lab / Relatório de Pré-lançamento.
+/// (`development`, `pre_launch_report` ou `production`), habilitando tombstones nativos no
+/// Android 11+ e injetando a tag `robo_loja: "true"` quando o aplicativo está sendo exercitado
+/// pelo Firebase Test Lab / Relatório de Pré-lançamento.
 void configurarOpcoesInicializacaoSentry(
   SentryFlutterOptions options, {
   required String dsn,
@@ -283,6 +291,7 @@ void configurarOpcoesInicializacaoSentry(
   options.dsn = dsn;
   options.sendDefaultPii = false;
   options.maxBreadcrumbs = 100;
+  options.enableTombstone = true;
   if (emModoDesenvolvimento) {
     options.environment = 'development';
   } else if (emRoboLoja) {
@@ -299,4 +308,47 @@ void configurarOpcoesInicializacaoSentry(
       return event;
     };
   }
+}
+
+/// Configura as opções puras de Dart do [Sentry] para isolates em segundo plano (WorkManager),
+/// evitando inicializar ou encerrar o SDK nativo compartilhado com o processo principal de UI.
+void configurarOpcoesSentrySegundoPlano(
+  SentryOptions options, {
+  required String dsn,
+  bool emModoDesenvolvimento = kModoDesenvolvimento,
+}) {
+  options.dsn = dsn;
+  options.sendDefaultPii = false;
+  options.maxBreadcrumbs = 100;
+  options.attachStacktrace = true;
+  options.environment = emModoDesenvolvimento ? 'development' : 'production';
+}
+
+/// Inicializa o [SentryFlutter] antes de executar [appRunner] quando [dsn] não estiver vazio,
+/// garantindo que erros e breadcrumbs disparados durante o Cold Start (`initFirebase`,
+/// `setupAppServices` e resolução inicial de deep links) já sejam capturados pelo Sentry.
+Future<void> executarComSentryInicializado({
+  required String dsn,
+  required bool emRoboLoja,
+  required Future<void> Function() appRunner,
+  bool emModoDesenvolvimento = kModoDesenvolvimento,
+  Future<void> Function(
+    FlutterOptionsConfiguration optionsConfiguration, {
+    AppRunner? appRunner,
+  })
+  inicializadorSentry = SentryFlutter.init,
+}) async {
+  if (dsn.isEmpty) {
+    await appRunner();
+    return;
+  }
+  await inicializadorSentry(
+    (options) => configurarOpcoesInicializacaoSentry(
+      options,
+      dsn: dsn,
+      emRoboLoja: emRoboLoja,
+      emModoDesenvolvimento: emModoDesenvolvimento,
+    ),
+    appRunner: appRunner,
+  );
 }

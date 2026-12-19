@@ -183,14 +183,31 @@ void main() {
   );
 
   test(
-    'initCrashlytics configura handlers globais e ativa coleta de falhas',
+    'initCrashlytics configura handlers globais preservando e encadeando manipuladores anteriores (como Sentry)',
     () async {
+      final flutterAnteriorOriginal = FlutterError.onError;
+      final plataformaAnteriorOriginal = PlatformDispatcher.instance.onError;
+      addTearDown(() {
+        FlutterError.onError = flutterAnteriorOriginal;
+        PlatformDispatcher.instance.onError = plataformaAnteriorOriginal;
+      });
+
       final fakeCrash = _FakeCrashlytics();
+      Object? erroFlutterEncadeado;
+      Object? erroPlataformaEncadeado;
+
+      FlutterError.onError = (FlutterErrorDetails details) {
+        erroFlutterEncadeado = details.exception;
+      };
+      PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
+        erroPlataformaEncadeado = error;
+        return false;
+      };
 
       await initCrashlytics(crashlyticsInstance: fakeCrash);
       expect(fakeCrash.coletaHabilitada, isTrue);
 
-      // Dispara FlutterError.onError
+      // Dispara FlutterError.onError -> deve acionar Crashlytics E handler anterior
       FlutterError.onError!(
         FlutterErrorDetails(exception: Exception('Erro teste Flutter')),
       );
@@ -198,16 +215,47 @@ void main() {
         fakeCrash.ultimoErroFatal.toString(),
         contains('Erro teste Flutter'),
       );
+      expect(
+        erroFlutterEncadeado.toString(),
+        contains('Erro teste Flutter'),
+      );
 
-      // Dispara PlatformDispatcher.instance.onError
-      final tratado = PlatformDispatcher.instance.onError!(
+      // Dispara PlatformDispatcher.instance.onError -> deve acionar Crashlytics E handler anterior
+      final tratadoEncadeado = PlatformDispatcher.instance.onError!(
         Exception('Erro teste Platform'),
         StackTrace.empty,
       );
-      expect(tratado, isTrue);
+      expect(tratadoEncadeado, isFalse);
       expect(
         fakeCrash.ultimoErroNaoFatal.toString(),
         contains('Erro teste Platform'),
+      );
+      expect(
+        erroPlataformaEncadeado.toString(),
+        contains('Erro teste Platform'),
+      );
+
+      // Quando não há handlers anteriores, ainda registra no Crashlytics e retorna true
+      FlutterError.onError = null;
+      PlatformDispatcher.instance.onError = null;
+      await initCrashlytics(crashlyticsInstance: fakeCrash);
+
+      FlutterError.onError!(
+        FlutterErrorDetails(exception: Exception('Erro sem anterior')),
+      );
+      expect(
+        fakeCrash.ultimoErroFatal.toString(),
+        contains('Erro sem anterior'),
+      );
+
+      final tratadoSemAnterior = PlatformDispatcher.instance.onError!(
+        Exception('Erro plataforma sem anterior'),
+        StackTrace.empty,
+      );
+      expect(tratadoSemAnterior, isTrue);
+      expect(
+        fakeCrash.ultimoErroNaoFatal.toString(),
+        contains('Erro plataforma sem anterior'),
       );
     },
   );

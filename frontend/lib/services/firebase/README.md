@@ -9,7 +9,7 @@ Este diretório concentra todo o acesso do aplicativo aos SDKs do Firebase e ao 
 ### 1. `inicializar_firebase.dart`
 Exporta `initFirebase()`, chamada uma vez na inicialização (`main.dart`):
 - Inicializa `Firebase.initializeApp()` com `firebase_options.dart`.
-- Encaminha erros do Flutter (`FlutterError.onError`) e exceções assíncronas não tratadas (`PlatformDispatcher.instance.onError`) ao Crashlytics.
+- Encaminha erros do Flutter (`FlutterError.onError`) e exceções assíncronas não tratadas (`PlatformDispatcher.instance.onError`) ao Crashlytics preservando e encadeando manipuladores registrados antes (como o Sentry inicializado no início do Cold Start).
 - Desativa a coleta de Analytics e Performance quando `kDebugMode` é `true`.
 - Inicializa o `RemoteConfigService`.
 
@@ -32,8 +32,8 @@ Abstração sobre `firebase_app_check`:
 ### 5. `app_logger.dart`
 Serviço único de logging do projeto (`test/architecture/isolamento_logs_arquitetura_test.dart` proíbe `print` e `debugPrint` fora deste arquivo):
 - **`logInfo` e `logAviso`**: Imprimem no console em debug e registram breadcrumbs no Crashlytics e no Sentry.
-- **`logError` e `logCrash`**: Enviam exceção e `StackTrace` ao Crashlytics e ao Sentry (`fatal: true` em `logCrash`).
-- **`logFalhaSyncOuDownload`**: Rebaixa falhas transitórias de rede/transporte (`SocketException`, timeouts, HTTP `408`, `429`, `502`, `503`, `504`) para `logAviso` e reporta códigos HTTP definitivos (`400`, `401`, `403`, `404`, `422`, `500`) como erro.
+- **`logError` e `logCrash`**: Enviam exceção e `StackTrace` ao Crashlytics e ao Sentry (`fatal: true` em `logCrash`), rastreando capturas assíncronas em voo para flush via `aguardarEnviosSentryPendentes()` antes do encerramento de isolates em segundo plano (WorkManager).
+- **`logFalhaSyncOuDownload`**: Rebaixa falhas transitórias de rede/transporte (`SocketException`, timeouts, falhas nativas de DNS no Android/iOS como `Unable to resolve host` / `NSURLErrorDomain`, HTTP `408`, `429`, `502`, `503`, `504`) para `logAviso` e reporta códigos HTTP definitivos (`400`, `401`, `403`, `404`, `422`, `500`) como erro.
 
 ### 6. Símbolos de Desofuscação (CI/CD)
 Os workflows de release enviam os `dSYMs` do iOS (`Runner.xcarchive`) e os arquivos `.symbols` do Dart (`--split-debug-info=build/symbols`) ao Crashlytics usando a credencial `FIREBASE_SERVICE_ACCOUNT_JSON`.
