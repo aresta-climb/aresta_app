@@ -18,6 +18,7 @@ import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/navigation/construtor_reativo_pagina.dart';
 import 'package:frontend/navigation/construtor_view_arvore.dart';
 import 'package:frontend/pages/gps.dart';
+import 'package:frontend/pages/mapa_global.dart';
 import 'package:frontend/pages/pico.dart';
 import 'package:frontend/pages/setor.dart';
 import 'package:frontend/pages/configuracoes.dart';
@@ -127,6 +128,23 @@ void main() {
       );
 
       expect(widget, isA<PaginaEstatisticasClima>());
+    });
+
+    testWidgets('resolve MapaGlobalNode para MapaGlobalPage preservando picoIds', (tester) async {
+      final widget = construirPaginaParaNo(
+        node: const MapaGlobalNode(
+          picoIds: ['bau', 'cipo'],
+          parent: BrowseNode(HomeNode()),
+        ),
+        datasetRepo: repo,
+        syncService: syncService,
+      );
+
+      expect(widget, isA<MapaGlobalPage>());
+      final pagina = widget as MapaGlobalPage;
+      final vm = pagina.construtorViewModel!();
+      addTearDown(vm.dispose);
+      expect(vm.picoIdsIniciais, ['bau', 'cipo']);
     });
 
     testWidgets('resolve LoginNode para LoginPage', (tester) async {

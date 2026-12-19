@@ -76,6 +76,15 @@ class NavegadorArvore extends ChangeNotifier {
 
   /// Apelido em português brasileiro para [goHome].
   void irParaHome() => goHome();
+
+  /// Remove eventuais nós [MapaGlobalNode] da árvore ativa quando o Mapa 3D experimental é ligado.
+  void podarNosMapaGlobal() {
+    final arvorePodada = _arvore.podarNosMapaGlobal();
+    if (!identical(_arvore, arvorePodada)) {
+      _arvore = arvorePodada;
+      notifyListeners();
+    }
+  }
 }
 
 /// Alias de compatibilidade retroativa para [NavegadorArvore].

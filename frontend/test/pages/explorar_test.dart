@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
+import 'package:frontend/navigation/arvore_navegacao.dart';
+import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
 import 'package:frontend/pages/explorar.dart';
 import 'package:frontend/services/clima/armazenamento_clima_local.dart';
 import 'package:frontend/data/modelos/modelos_clima_pico.dart';
@@ -210,6 +212,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(ListaCatalogoExplorarClassica), findsOneWidget);
+      expect(
+        find.byKey(const Key('botao_ver_no_mapa_classico')),
+        findsOneWidget,
+      );
       expect(find.byType(SuperficieGloboExplorar), findsNothing);
       expect(find.byType(GavetaDeslizanteExplorar), findsNothing);
       expect(find.byType(BarraBuscaFiltrosExplorar), findsOneWidget);
@@ -274,13 +280,39 @@ void main() {
       await tester.pump();
       expect(find.byType(SuperficieGloboExplorar), findsOneWidget);
       expect(find.byType(ListaCatalogoExplorarClassica), findsNothing);
+      expect(find.byKey(const Key('botao_ver_no_mapa_classico')), findsNothing);
 
       await tester.runAsync(() async {
         await prefCompartilhada.definirAtivo(false);
       });
       await tester.pumpAndSettle();
       expect(find.byType(ListaCatalogoExplorarClassica), findsOneWidget);
+      expect(
+        find.byKey(const Key('botao_ver_no_mapa_classico')),
+        findsOneWidget,
+      );
       expect(find.byType(SuperficieGloboExplorar), findsNothing);
+
+      // Tocar em VER NO MAPA na lista clássica navega para MapaGlobalNode levando os picoIds filtrados
+      final treeCtrl = TreeNavigationController(
+        estadoInicial: const ArvoreNavegacao(noAtual: BrowseNode(HomeNode())),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: TreeNavigationWrapper(
+            key: TreeNavigationWrapper.navKey,
+            datasetRepo: mockRepo,
+            syncService: mockSync,
+            treeController: treeCtrl,
+            child: ExplorarPage(viewModel: vmAlternancia),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('botao_ver_no_mapa_classico')));
+      await tester.pumpAndSettle();
+      expect(treeCtrl.currentNode, isA<MapaGlobalNode>());
+      expect((treeCtrl.currentNode as MapaGlobalNode).picoIds, ['pico_1']);
     },
   );
 

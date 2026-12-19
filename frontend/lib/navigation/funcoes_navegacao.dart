@@ -9,6 +9,7 @@ import '../aresta_api/proto/generated/croqui.pb.dart';
 import '../utils/construtor_caminho_trajeto.dart';
 import '../utils/formatador_escalada.dart';
 import '../services/autenticacao/servico_autenticacao.dart';
+import '../services/preferencias/controlador_exploracao_clima_beta.dart';
 import '../services/repositorio_dataset.dart';
 
 /// API de navegação centralizada para o sistema de navegação baseado em árvore do aresta.
@@ -469,6 +470,30 @@ abstract final class AppNav {
     if (ctrl == null) return;
     ctrl.navigateTo(
       BrowseNode(naRaiz ? const HomeNode() : ctrl.currentNode),
+    );
+  }
+
+  /// Navega para o Mapa Global clássico ([MapaGlobalNode]) com os [picoIds] filtrados.
+  ///
+  /// Permanece desabilitado (no-op) quando a flag experimental do Mapa 3D
+  /// ([ControladorExploracaoClimaBeta.ativo]) está ativada.
+  static void toMapaGlobal(
+    BuildContext context, {
+    List<String> picoIds = const [],
+    ControladorExploracaoClimaBeta? preferenciaBeta,
+  }) {
+    final preferencia =
+        preferenciaBeta ?? ControladorExploracaoClimaBeta.instancia;
+    if (preferencia.ativo) return;
+
+    final ctrl = _ctrl(context);
+    if (ctrl == null) return;
+
+    ctrl.navigateTo(
+      MapaGlobalNode(
+        picoIds: List<String>.unmodifiable(picoIds),
+        parent: ctrl.currentNode,
+      ),
     );
   }
 

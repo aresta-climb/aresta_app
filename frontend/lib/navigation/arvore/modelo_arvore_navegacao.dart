@@ -88,6 +88,35 @@ class ArvoreNavegacao {
     return ArvoreNavegacao(noAtual: node);
   }
 
+  /// Remove quaisquer nós [MapaGlobalNode] da cadeia ativa de ancestrais quando o
+  /// novo Mapa 3D experimental é ativado, reancorando eventuais nós de configurações
+  /// sobreviventes ao ancestral válido imediatamente anterior.
+  ArvoreNavegacao podarNosMapaGlobal() {
+    final nos = caminho;
+    if (!nos.any((n) => n is MapaGlobalNode)) {
+      return this;
+    }
+
+    NavNode ancestralValido = nos.first;
+    var houvePoda = false;
+    for (final no in nos.skip(1)) {
+      if (no is MapaGlobalNode) {
+        houvePoda = true;
+        continue;
+      }
+      if (!houvePoda) {
+        ancestralValido = no;
+        continue;
+      }
+      if (no is SettingsNode) {
+        ancestralValido = SettingsNode(ancestralValido);
+      } else if (no is SobreTimeNode) {
+        ancestralValido = SobreTimeNode(ancestralValido);
+      }
+    }
+    return ArvoreNavegacao(noAtual: ancestralValido);
+  }
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||

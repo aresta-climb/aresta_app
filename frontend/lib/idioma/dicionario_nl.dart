@@ -261,6 +261,8 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
   ChaveTexto.explorarModoDividir: 'Splitsen',
   ChaveTexto.explorarModoLista: 'Lijst',
   ChaveTexto.explorarContagemPicos: '{n} GEBIEDEN',
+  ChaveTexto.explorarVerNoMapa: 'BEKIJK OP KAART',
+  ChaveTexto.mapaGlobalTitulo: 'Wereldkaart',
   ChaveTexto.explorarNenhumPicoEncontrado: 'Geen klimgebied gevonden.',
   ChaveTexto.explorarSetorPrincipal: 'Hoofdsector',
   ChaveTexto.explorarAcimaDoMar: '{metros} m boven zeeniveau',
@@ -819,7 +821,7 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
   ChaveTexto.configExibirPerfilSwitch: 'Profiel & Logboek tonen',
   ChaveTexto.configExploracaoClimaBetaTitulo: '3D-KAART & WEER (EXPERIMENTEEL)',
   ChaveTexto.configExploracaoClimaBetaSub:
-      'Schakelt de experimentele 3D/2D-kaart met regen- en vuurradar op het tabblad Ontdekken en de rotsvochtindicator in.',
+      'Vervangt de klassieke kaart door de experimentele 3D/2D-kaart met regen- en vuurradar op het tabblad Ontdekken en schakelt de rotsvochtindicator in.',
   ChaveTexto.configExploracaoClimaBetaSwitch:
       'Nieuw Ontdekken & vochtindicator inschakelen',
   ChaveTexto.configConectarEditorTitulo: 'Editor verbinden',

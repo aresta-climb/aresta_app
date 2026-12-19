@@ -259,6 +259,8 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
   ChaveTexto.explorarModoDividir: 'Dividir',
   ChaveTexto.explorarModoLista: 'Lista',
   ChaveTexto.explorarContagemPicos: '{n} ZONAS',
+  ChaveTexto.explorarVerNoMapa: 'VER EN EL MAPA',
+  ChaveTexto.mapaGlobalTitulo: 'Mapa Global',
   ChaveTexto.explorarNenhumPicoEncontrado: 'No se encontraron zonas.',
   ChaveTexto.explorarSetorPrincipal: 'Sector Principal',
   ChaveTexto.explorarAcimaDoMar: '{metros} m sobre el mar',
@@ -822,7 +824,7 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
   ChaveTexto.configExibirPerfilSwitch: 'Mostrar Perfil y Libreta en pantallas',
   ChaveTexto.configExploracaoClimaBetaTitulo: 'MAPA 3D Y CLIMA (EXPERIMENTAL)',
   ChaveTexto.configExploracaoClimaBetaSub:
-      'Activa el mapa 3D/2D experimental con radar de lluvia y fuego en Explorar y el indicador de humedad en la página del sector.',
+      'Sustituye el mapa clásico por el mapa 3D/2D experimental con radar de lluvia y fuego en Explorar y activa el indicador de humedad en la página del sector.',
   ChaveTexto.configExploracaoClimaBetaSwitch:
       'Activar nuevo Explorar e indicador de humedad',
   ChaveTexto.configConectarEditorTitulo: 'Conectar Editor',

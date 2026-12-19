@@ -1221,5 +1221,44 @@ void main() {
         expect(controller.currentNode, isA<ComunidadeNode>());
       },
     );
+
+    testWidgets(
+      'poda MapaGlobalNode da pilha ativa quando globoClimaBetaAtivo transita de false para true',
+      (tester) async {
+        ControladorExploracaoClimaBeta.instancia.restaurarPadraoEmMemoria();
+        addTearDown(
+          ControladorExploracaoClimaBeta.instancia.restaurarPadraoEmMemoria,
+        );
+
+        final controller = TreeNavigationController(
+          estadoInicial: const ArvoreNavegacao(
+            noAtual: MapaGlobalNode(
+              picoIds: ['bau'],
+              parent: BrowseNode(HomeNode()),
+            ),
+          ),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: repo,
+              syncService: syncService,
+              treeController: controller,
+              child: const Scaffold(body: Text('HostPodaMapa')),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(controller.currentNode, isA<MapaGlobalNode>());
+
+        await ControladorExploracaoClimaBeta.instancia.definirAtivo(true);
+        await tester.pump();
+
+        expect(controller.currentNode, isA<BrowseNode>());
+      },
+    );
   });
 }

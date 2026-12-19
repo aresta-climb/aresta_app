@@ -27,8 +27,8 @@ lib/view/
 │   ├── sintaxe_tag_small.dart            - Parser da tag <small> em Markdown
 │   ├── construtor_elemento_small.dart    - Renderização da tag <small> (escala 80%)
 │   └── mapa/
-│       ├── mapa_global_functions.dart    - Marcadores, faixas de zoom e bottom sheet do Mapa Global
-│       └── mapa_marker.dart              - Desenho via Canvas dos marcadores de mapa
+│       ├── funcoes_mapa_global.dart      - Marcadores, faixas de zoom e bottom sheet do Mapa Global clássico
+│       └── marcador_mapa.dart            - Desenho via Canvas dos marcadores e rótulos do Mapa Global clássico
 └── view_models/                          - Gerenciamento de estado e comandos de tela
     ├── login_view_model.dart             - Fluxo sem senha (OTP de 6 dígitos por e-mail, Google e Apple) e atalhos offline sem conta
     ├── hub_perfil_caderneta_view_model.dart - Estado do perfil, foto, métricas, contagem de croquis salvos, saída e exclusão de conta

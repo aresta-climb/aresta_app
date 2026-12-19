@@ -20,6 +20,7 @@ import 'package:frontend/pages/perfil.dart';
 import 'package:frontend/data/modelos/perfil_escalador.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
+import 'package:frontend/services/preferencias/controlador_exploracao_clima_beta.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/idioma/tradutor_app.dart';
@@ -123,6 +124,8 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
     treeController.addListener(_onNodeChanged);
     ControladorIdiomaApp.instancia.notificadorIdioma
         .addListener(_aoMudarIdioma);
+    ControladorExploracaoClimaBeta.instancia.notificadorAtivo
+        .addListener(_aoAlterarExploracaoClimaBeta);
     widget.syncService.syncStatus.addListener(_onSyncStatusChanged);
     widget.datasetRepo.notificadorCroquiAtualizado.addListener(_onCroquiOnlineAtualizado);
 
@@ -222,6 +225,8 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
     _feedbackController?.removeListener(_onFeedbackChanged);
     ControladorIdiomaApp.instancia.notificadorIdioma
         .removeListener(_aoMudarIdioma);
+    ControladorExploracaoClimaBeta.instancia.notificadorAtivo
+        .removeListener(_aoAlterarExploracaoClimaBeta);
     widget.datasetRepo.notificadorCroquiAtualizado.removeListener(_onCroquiOnlineAtualizado);
     widget.syncService.syncStatus.removeListener(_onSyncStatusChanged);
     treeController.removeListener(_onNodeChanged);
@@ -231,6 +236,12 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
 
   void _aoMudarIdioma() {
     if (mounted) setState(() {});
+  }
+
+  void _aoAlterarExploracaoClimaBeta() {
+    if (ControladorExploracaoClimaBeta.instancia.ativo) {
+      treeController.podarNosMapaGlobal();
+    }
   }
 
   void _onCroquiOnlineAtualizado() {

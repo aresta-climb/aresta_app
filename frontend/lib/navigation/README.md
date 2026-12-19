@@ -12,7 +12,7 @@ Na exploração de guias (`Pico -> Setor -> Via -> Mapa -> Via`), empilhar rotas
 lib/navigation/
 ├── arvore/
 │   ├── no_navegacao.dart                - Classe base NavNode, rotuloAmigavel e obterCaminhoCurto()
-│   ├── nos_globais.dart                 - Nós globais (HomeNode, BrowseNode, MeusCroquisNode, ComunidadeNode, SettingsNode, LoginNode, PerfilNode, CadernetaNode, SobreTimeNode, EstatisticasClimaNode, GPSNode)
+│   ├── nos_globais.dart                 - Nós globais (HomeNode, BrowseNode, MapaGlobalNode, MeusCroquisNode, ComunidadeNode, SettingsNode, LoginNode, PerfilNode, CadernetaNode, SobreTimeNode, EstatisticasClimaNode)
 │   ├── nos_pico.dart                    - Nós de escalada (PicoNode, SetoresNode, IndiceEscaladasNode, GrupoNode, SetorNode, ViaNode, RegrasPicoNode, ExplorarLocalNode, ComunidadePicoNode, ApoiePicoNode, GPSNode)
 │   ├── nos_modais.dart                  - Nós de modais e carrosséis (TextNode, MapasCarrosselNode, ControlesNode)
 │   ├── modelo_arvore_navegacao.dart     - Regras de transição, prevenção de ciclos, salto de Perfil deslogado e poda de nós
@@ -43,7 +43,7 @@ lib/navigation/
 ## Componentes Principais
 
 - **`NavNode`**: Armazena somente identificadores em texto (`cragId`, `setorNome`, `escaladaNome`, `mapaCaminhoImagem`), sem reter instâncias Protobuf.
-- **`ArvoreNavegacao`**: Imutável. Calcula transições (`navegarPara`), retorno (`voltar`, saltando `PerfilNode` quando o usuário não está autenticado), retorno à raiz (`irParaRaiz`) e remoção de nós de perfil/caderneta (`podarNosPerfilECaderneta`) quando as interações são desativadas nas configurações.
+- **`ArvoreNavegacao`**: Imutável. Calcula transições (`navegarPara`), retorno (`voltar`, saltando `PerfilNode` quando o usuário não está autenticado), retorno à raiz (`irParaRaiz`) e poda de nós do Mapa Global clássico (`podarNosMapaGlobal`) quando o novo Mapa 3D experimental é ativado.
 - **`PageListenableBuilder`**: Lê os IDs do `NavNode` e injeta os objetos atuais de `DatasetRepository` na página, atualizando a UI quando o croqui muda em segundo plano.
 - **`TreeNavigationWrapper`**: Mantém as 4 abas base (`Início`, `Explorar`, `Comunidade` e `Perfil`) em um `IndexedStack` (pausando `TickerMode` nas abas inativas ou cobertas), empilha `MeusCroquisNode` e subpáginas declarativamente em `Navigator(pages: ...)` preservando chaves únicas por `cragId` e trata o botão voltar do sistema via `PopScope`.
 
@@ -61,6 +61,7 @@ AppNav.toTextoModal(context, titulo: titulo, conteudo: markdown, cragId: id);
 AppNav.toSetor(context, setor: setor);
 AppNav.toVia(context, escalada: escalada, setor: setor);
 AppNav.toMapas(context, cragId: id, mapas: itens);
+AppNav.toMapaGlobal(context, picoIds: ids); // Ativo somente quando globoClimaBetaAtivo == false
 AppNav.toMeusCroquis(context);
 AppNav.abrirPerfilOuLogin(context);
 AppNav.toSettings(context);

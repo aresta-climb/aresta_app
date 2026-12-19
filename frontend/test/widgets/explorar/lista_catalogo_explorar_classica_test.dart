@@ -66,6 +66,7 @@ void main() {
     (tester) async {
       CardCroquiViewModel? aberto;
       CardCroquiViewModel? baixado;
+      var abriuMapaGlobal = false;
       late ExplorarViewModel viewModel;
       late ExplorarViewModel vm2;
 
@@ -87,6 +88,7 @@ void main() {
               aoAbrirPico: (c) => aberto = c,
               aoBaixarPico: (c) => baixado = c,
               aoSincronizar: () {},
+              aoAbrirMapaGlobal: () => abriuMapaGlobal = true,
             ),
           ),
         ),
@@ -98,6 +100,23 @@ void main() {
         findsOneWidget,
       );
       expect(find.byType(CragCard), findsWidgets);
+      expect(find.text('8 PICOS'), findsOneWidget);
+      expect(
+        find.byKey(const Key('botao_ver_no_mapa_classico')),
+        findsOneWidget,
+      );
+      expect(find.text('VER NO MAPA'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('botao_ver_no_mapa_classico')));
+      await tester.pumpAndSettle();
+      expect(abriuMapaGlobal, isTrue);
+
+      final gestoCancelado = await tester.startGesture(
+        tester.getCenter(find.byKey(const Key('botao_ver_no_mapa_classico'))),
+      );
+      await tester.pump();
+      await gestoCancelado.cancel();
+      await tester.pumpAndSettle();
 
       // Rola automaticamente ate o 7o pico quando solicitado pela Home ("VER MAIS ->")
       viewModel.focarSetimoPicoProximo();

@@ -134,5 +134,35 @@ void main() {
       expect(arvore1.encontrarAncestralCorrespondente(candidatoPico), isNotNull);
       expect(arvore1.encontrarAncestralCorrespondente(candidatoOutro), isNull);
     });
+
+    test('podarNosMapaGlobal remove MapaGlobalNode e reancora nós sobreviventes de configurações', () {
+      const arvoreSemMapa = ArvoreNavegacao(noAtual: BrowseNode(HomeNode()));
+      expect(identical(arvoreSemMapa.podarNosMapaGlobal(), arvoreSemMapa), isTrue);
+
+      const arvoreMapaNoTopo = ArvoreNavegacao(
+        noAtual: MapaGlobalNode(
+          picoIds: ['bau'],
+          parent: BrowseNode(HomeNode()),
+        ),
+      );
+      final podadaTopo = arvoreMapaNoTopo.podarNosMapaGlobal();
+      expect(podadaTopo.noAtual, isA<BrowseNode>());
+      expect(podadaTopo.profundidade, 2);
+
+      const arvoreComSettingsSobreMapa = ArvoreNavegacao(
+        noAtual: SobreTimeNode(
+          SettingsNode(
+            MapaGlobalNode(
+              picoIds: ['bau'],
+              parent: BrowseNode(HomeNode()),
+            ),
+          ),
+        ),
+      );
+      final podadaComSettings = arvoreComSettingsSobreMapa.podarNosMapaGlobal();
+      expect(podadaComSettings.noAtual, isA<SobreTimeNode>());
+      expect(podadaComSettings.noAtual.parent, isA<SettingsNode>());
+      expect(podadaComSettings.noAtual.parent?.parent, isA<BrowseNode>());
+    });
   });
 }
