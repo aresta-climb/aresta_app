@@ -48,11 +48,21 @@ Future<void> initCrashlytics({
 }) async {
   final crashlytics = crashlyticsInstance ?? FirebaseCrashlytics.instance;
 
-  // Crashlytics global handlers - mantido sempre ativo tanto em desenvolvimento quanto em produção
+  // Crashlytics global handlers - mantido sempre ativo tanto em desenvolvimento quanto em produção,
+  // preservando e encadeando eventuais manipuladores já registrados antes (como os do Sentry).
   await crashlytics.setCrashlyticsCollectionEnabled(true);
-  FlutterError.onError = crashlytics.recordFlutterFatalError;
-  PlatformDispatcher.instance.onError = (error, stack) {
+  final manipuladorFlutterAnterior = FlutterError.onError;
+  FlutterError.onError = (FlutterErrorDetails details) {
+    crashlytics.recordFlutterFatalError(details);
+    manipuladorFlutterAnterior?.call(details);
+  };
+
+  final manipuladorPlataformaAnterior = PlatformDispatcher.instance.onError;
+  PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
     crashlytics.recordError(error, stack, fatal: true);
+    if (manipuladorPlataformaAnterior != null) {
+      return manipuladorPlataformaAnterior(error, stack);
+    }
     return true;
   };
 }

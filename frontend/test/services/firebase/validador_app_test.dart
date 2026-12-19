@@ -164,6 +164,21 @@ void main() {
         expect(resultadoServidorGoogle.token, isNull);
         expect(mockLogger.recordedWarnings, hasLength(1));
         expect(mockLogger.recordedErrors, isEmpty);
+
+        mockLogger.recordedWarnings.clear();
+        fakeFirebaseAppCheck.erroNoGetToken = FirebaseException(
+          plugin: 'firebase_app_check',
+          code: 'unknown',
+          message:
+              'Unable to resolve host "firebaseappcheck.googleapis.com": No address associated with hostname',
+        );
+
+        final resultadoDnsAndroidOffline = await service.obterResultadoToken();
+
+        expect(resultadoDnsAndroidOffline.status, StatusTokenAppCheck.falhaRede);
+        expect(resultadoDnsAndroidOffline.token, isNull);
+        expect(mockLogger.recordedWarnings, hasLength(1));
+        expect(mockLogger.recordedErrors, isEmpty);
       },
     );
   });

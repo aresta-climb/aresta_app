@@ -53,6 +53,9 @@ class MockAppLogger implements AppLogger {
   aoRegistrarErroOuCrash;
 
   @override
+  Future<void> aguardarEnviosSentryPendentes() async {}
+
+  @override
   void logInfo(String mensagem) {
     recordedInfos.add(mensagem);
   }

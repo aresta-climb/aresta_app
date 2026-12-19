@@ -170,6 +170,38 @@ class AppLogger {
     }
   }
 
+  final Set<Future<void>> _enviosSentryPendentes = <Future<void>>{};
+
+  /// Registra um futuro de envio ao Sentry para permitir flush determinístico
+  /// antes do encerramento de isolates de curta duração (como o WorkManager).
+  void _rastrearEnvioSentry(Future<dynamic> futuro) {
+    late final Future<void> tarefa;
+    tarefa = futuro
+        .then<void>(
+          (_) {},
+          onError: (Object e) {
+            debugPrint(
+              '⚠️ [AppLogger] Erro assíncrono ao enviar exceção para Sentry: $e',
+            );
+          },
+        )
+        .whenComplete(() {
+          _enviosSentryPendentes.remove(tarefa);
+        });
+    _enviosSentryPendentes.add(tarefa);
+  }
+
+  /// Aguarda a conclusão de todas as capturas assíncronas pendentes ao Sentry.
+  ///
+  /// Deve ser invocado antes de `Sentry.close()` em isolates de curta duração
+  /// (como o `callbackDispatcher` do WorkManager) para evitar descarte de erros
+  /// em voo quando o sistema operacional encerra a tarefa em segundo plano.
+  Future<void> aguardarEnviosSentryPendentes() async {
+    while (_enviosSentryPendentes.isNotEmpty) {
+      await Future.wait(List<Future<void>>.of(_enviosSentryPendentes));
+    }
+  }
+
   /// Registra uma exceção no Sentry (ou no override de teste configurado).
   void _registrarExcecaoSentry(
     String contextMessage, {
@@ -182,15 +214,16 @@ class AppLogger {
 
     try {
       if (sentryCaptureOverride != null) {
-        sentryCaptureOverride!(
+        final futuro = sentryCaptureOverride!(
           excecao,
           stackTrace: stackTrace,
           reason: contextMessage,
           fatal: fatal,
           contextosExtras: contextosExtras,
         );
+        _rastrearEnvioSentry(futuro);
       } else {
-        Sentry.captureException(
+        final futuro = Sentry.captureException(
           excecao,
           stackTrace: stackTrace,
           withScope: (scope) => configurarEscopoSentry(
@@ -200,6 +233,7 @@ class AppLogger {
             contextosExtras: contextosExtras,
           ),
         );
+        _rastrearEnvioSentry(futuro);
       }
     } catch (e) {
       debugPrint('⚠️ [AppLogger] Erro ao enviar exceção para Sentry: $e');
@@ -351,6 +385,8 @@ class AppLogger {
         msg.contains('timed out') ||
         msg.contains('socketexception') ||
         msg.contains('failed host lookup') ||
+        msg.contains('unable to resolve host') ||
+        msg.contains('no address associated with hostname') ||
         msg.contains('network is unreachable') ||
         msg.contains('internet connection appears to be offline') ||
         msg.contains('network connection was lost') ||
