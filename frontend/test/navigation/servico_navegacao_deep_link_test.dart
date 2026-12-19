@@ -628,8 +628,11 @@ void main() {
         );
       final clienteUnico = ClienteHttpAresta.paraTestes(
         MockClient((req) async {
-          if (req.url.path.endsWith('/info')) {
-            return http.Response(jsonEncode({'localUrl': ''}), 200);
+          if (req.url.path.endsWith('/meta')) {
+            return http.Response(
+              jsonEncode({'codigo': 'pr000042'}),
+              200,
+            );
           }
           if (req.url.path.endsWith('/indice.binarypb')) {
             return http.Response.bytes(indiceUnico.writeToBuffer(), 200);
@@ -639,6 +642,11 @@ void main() {
           }
           return http.Response('', 404);
         }),
+      );
+
+      final syncSingletonOriginal = SyncService(
+        datasetRepository: datasetRepo,
+        client: clienteUnico,
       );
 
       final servicoPadraoUnico = DeepLinkNavigatorService(
@@ -651,6 +659,11 @@ void main() {
       );
       expect(okUnico, isTrue);
       expect(treeController.currentNode, isA<PicoNode>());
+      expect(
+        identical(SyncService.instance, syncSingletonOriginal),
+        isTrue,
+        reason: 'Abrir link de prévia não pode sobrescrever o singleton global SyncService.instance',
+      );
 
       // Múltiplos croquis no índice (garante persistência completa em disco antes de concluir processarLink)
       final indiceMulti = Indice()
