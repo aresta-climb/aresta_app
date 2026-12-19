@@ -80,6 +80,27 @@ void main() {
       expect(dados.nomePico, 'Pedra Grande');
     });
 
+    test('dePico formata Cidade, UF quando Croqui possui cidade e estado preenchidos', () {
+      final pico = Pico(nome: 'Salão Encantado', estado: 'MG');
+      final croqui = Croqui(
+        id: 'br_mg_januaria_salao_encantado',
+        uid: 'j1xEFSrZQm7IFN',
+        nome: 'Salão Encantado',
+        cidade: 'Januária',
+        estado: 'mg',
+        picos: [pico],
+      );
+
+      final dados = DadosCartaoCompartilhamento.dePico(
+        idCroqui: croqui.id,
+        croqui: croqui,
+        pico: pico,
+      );
+
+      expect(dados.subtituloLocalizacao, 'Januária, MG');
+      expect(dados.localizacaoPico, 'Januária, MG');
+    });
+
     test('dePico recorre ao mapa geral válido quando thumbnail do croqui está vazia e trata 1 setor / 1 escalada', () {
       final pico = Pico(
         nome: 'Sete Quedas',

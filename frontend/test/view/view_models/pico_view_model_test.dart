@@ -257,6 +257,64 @@ void main() {
     });
 
     test(
+      'inclui cidade e estado (Cidade, UF) na localização e no subtítulo priorizando campos canônicos de Croqui',
+      () {
+        final croquiComCidade = Croqui()
+          ..id = 'br_mg_januaria_salao_encantado'
+          ..nome = 'Salão Encantado'
+          ..cidade = 'Januária'
+          ..estado = 'mg'
+          ..picos.add(
+            Pico()
+              ..nome = 'Salão Encantado'
+              ..cidade = 'Cidade Legada'
+              ..estado = 'SP',
+          );
+        final vm = PicoViewModel(
+          pico: croquiComCidade.picos.first,
+          croqui: croquiComCidade,
+          cragId: croquiComCidade.id,
+          datasetRepo: repositorio,
+        );
+
+        expect(vm.localizacao, 'Januária, MG');
+        expect(vm.subtitulo, 'Januária, MG • 0 SETORES');
+        vm.dispose();
+
+        // Quando só cidade está preenchida (sem UF), exibe cidade sem vírgula sobrando
+        final croquiSoCidade = Croqui()
+          ..id = 'br_so_cidade'
+          ..nome = 'Pico Local'
+          ..cidade = 'Diamantina'
+          ..picos.add(Pico()..nome = 'Pico Local');
+        final vmSoCidade = PicoViewModel(
+          pico: croquiSoCidade.picos.first,
+          croqui: croquiSoCidade,
+          cragId: croquiSoCidade.id,
+          datasetRepo: repositorio,
+        );
+        expect(vmSoCidade.localizacao, 'Diamantina');
+        expect(vmSoCidade.subtitulo, 'Diamantina • 0 SETORES');
+        vmSoCidade.dispose();
+
+        // Quando nem cidade nem estado estão preenchidos, omite separador inicial
+        final croquiSemLocal = Croqui()
+          ..id = 'br_sem_local'
+          ..nome = 'Pico Sem Local'
+          ..picos.add(Pico()..nome = 'Pico Sem Local');
+        final vmSemLocal = PicoViewModel(
+          pico: croquiSemLocal.picos.first,
+          croqui: croquiSemLocal,
+          cragId: croquiSemLocal.id,
+          datasetRepo: repositorio,
+        );
+        expect(vmSemLocal.localizacao, isEmpty);
+        expect(vmSemLocal.subtitulo, '0 SETORES');
+        vmSemLocal.dispose();
+      },
+    );
+
+    test(
       'define tooltipBusca como boulder quando pico é focado em boulders',
       () {
         final setor = Setor(

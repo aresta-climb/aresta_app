@@ -2510,5 +2510,54 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'exibe cidade e estado (Cidade, UF) no cabeçalho da página do pico quando preenchidos no croqui',
+      (tester) async {
+        final repo = _FakeDatasetRepository();
+        final picoSalao = Pico()
+          ..nome = 'Salão Encantado'
+          ..estado = 'MG'
+          ..setoresOuGrupos.add(
+            SetorOuGrupo(
+              setor: ArquivoSetor(
+                conteudo: Setor(
+                  nome: 'Parede Principal',
+                  escaladas: [
+                    Escalada(viaEsportiva: ViaEsportiva(nome: 'Via 1')),
+                  ],
+                ),
+              ),
+            ),
+          );
+        final croquiSalao = Croqui()
+          ..id = 'br_mg_januaria_salao_encantado'
+          ..nome = 'Salão Encantado'
+          ..cidade = 'Januária'
+          ..estado = 'MG'
+          ..picos.add(picoSalao);
+
+        final vm = PicoViewModel(
+          pico: picoSalao,
+          croqui: croquiSalao,
+          cragId: croquiSalao.id,
+          datasetRepo: repo,
+          servicoClima: servicoClima,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: construirTemaEscuro(),
+            home: PicoDetailsPage(viewModel: vm),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Januária, MG • 1 SETORES • 1 escaladas (1 esportivas)'),
+          findsOneWidget,
+        );
+      },
+    );
   });
 }
