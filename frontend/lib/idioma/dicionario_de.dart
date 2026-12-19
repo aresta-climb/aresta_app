@@ -260,6 +260,8 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
   ChaveTexto.explorarModoDividir: 'Geteilt',
   ChaveTexto.explorarModoLista: 'Liste',
   ChaveTexto.explorarContagemPicos: '{n} GEBIETE',
+  ChaveTexto.explorarVerNoMapa: 'AUF KARTE ANSEHEN',
+  ChaveTexto.mapaGlobalTitulo: 'Weltkarte',
   ChaveTexto.explorarNenhumPicoEncontrado: 'Kein Felsgebiet gefunden.',
   ChaveTexto.explorarSetorPrincipal: 'Hauptsektor',
   ChaveTexto.explorarAcimaDoMar: '{metros} m ü. d. Meer',
@@ -821,7 +823,7 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
   ChaveTexto.configExibirPerfilSwitch: 'Profil & Tourenbuch anzeigen',
   ChaveTexto.configExploracaoClimaBetaTitulo: '3D-KARTE & WETTER (EXPERIMENTELL)',
   ChaveTexto.configExploracaoClimaBetaSub:
-      'Aktiviert die experimentelle 3D/2D-Karte mit Regen- und Feuerradar im Entdecken-Tab sowie die Felsfeuchte-Anzeige auf Gebietsseiten.',
+      'Ersetzt die klassische Karte durch die experimentelle 3D/2D-Karte mit Regen- und Feuerradar im Entdecken-Tab und aktiviert die Felsfeuchte-Anzeige auf Gebietsseiten.',
   ChaveTexto.configExploracaoClimaBetaSwitch:
       'Neues Entdecken & Feuchteanzeige aktivieren',
   ChaveTexto.configConectarEditorTitulo: 'Editor verbinden',

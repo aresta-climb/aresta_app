@@ -313,6 +313,8 @@ enum ChaveTexto {
   explorarModoDividir,
   explorarModoLista,
   explorarContagemPicos,
+  explorarVerNoMapa,
+  mapaGlobalTitulo,
   explorarNenhumPicoEncontrado,
   explorarSetorPrincipal,
   explorarAcimaDoMar,

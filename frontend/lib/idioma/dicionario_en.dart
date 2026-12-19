@@ -257,6 +257,8 @@ const Map<ChaveTexto, String> dicionarioIngles = {
   ChaveTexto.explorarModoDividir: 'Split',
   ChaveTexto.explorarModoLista: 'List',
   ChaveTexto.explorarContagemPicos: '{n} CRAGS',
+  ChaveTexto.explorarVerNoMapa: 'VIEW ON MAP',
+  ChaveTexto.mapaGlobalTitulo: 'Global Map',
   ChaveTexto.explorarNenhumPicoEncontrado: 'No crags found.',
   ChaveTexto.explorarSetorPrincipal: 'Main Sector',
   ChaveTexto.explorarAcimaDoMar: '{metros} m above sea level',
@@ -805,7 +807,7 @@ const Map<ChaveTexto, String> dicionarioIngles = {
   ChaveTexto.configExibirPerfilSwitch: 'Show Profile & Logbook on screens',
   ChaveTexto.configExploracaoClimaBetaTitulo: '3D MAP & WEATHER (EXPERIMENTAL)',
   ChaveTexto.configExploracaoClimaBetaSub:
-      'Enables the experimental 3D/2D map with rain & fire radar on the Explore tab and the rock wetness indicator on crag pages.',
+      'Replaces the classic map with the experimental 3D/2D map with rain & fire radar on the Explore tab and enables the rock wetness indicator on crag pages.',
   ChaveTexto.configExploracaoClimaBetaSwitch:
       'Enable new Explore & wetness indicator',
   ChaveTexto.configConectarEditorTitulo: 'Connect Editor',

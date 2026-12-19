@@ -261,6 +261,8 @@ const Map<ChaveTexto, String> dicionarioPortugues = {
   ChaveTexto.explorarModoDividir: 'Dividir',
   ChaveTexto.explorarModoLista: 'Lista',
   ChaveTexto.explorarContagemPicos: '{n} PICOS',
+  ChaveTexto.explorarVerNoMapa: 'VER NO MAPA',
+  ChaveTexto.mapaGlobalTitulo: 'Mapa Global',
   ChaveTexto.explorarNenhumPicoEncontrado: 'Nenhum pico encontrado.',
   ChaveTexto.explorarSetorPrincipal: 'Setor Principal',
   ChaveTexto.explorarAcimaDoMar: '{metros} m acima do mar',
@@ -825,7 +827,7 @@ const Map<ChaveTexto, String> dicionarioPortugues = {
   ChaveTexto.configExibirPerfilSwitch: 'Exibir Perfil e Caderneta nas telas',
   ChaveTexto.configExploracaoClimaBetaTitulo: 'MAPA 3D E CLIMA (EXPERIMENTAL)',
   ChaveTexto.configExploracaoClimaBetaSub:
-      'Ativa o mapa 3D/2D experimental com radar de clima e fogo na aba Explorar e o indicador de umidade na tela do pico.',
+      'Substitui o mapa clássico pelo novo mapa 3D/2D experimental com radar de clima e fogo na aba Explorar e ativa o indicador de umidade na tela do pico.',
   ChaveTexto.configExploracaoClimaBetaSwitch:
       'Ativar novo Explorar e indicador de umidade',
   ChaveTexto.configConectarEditorTitulo: 'Conectar Editor',

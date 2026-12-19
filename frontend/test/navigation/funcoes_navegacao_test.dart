@@ -20,6 +20,7 @@ import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/editor_croqui.dart';
+import 'package:frontend/services/preferencias/controlador_exploracao_clima_beta.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -975,6 +976,53 @@ void main() {
         treeController.goBack();
         AppNav.voltarParaMapaSetor(ctx, setor: Setor()..nome = 'Setor Sem Mapa');
         expect(treeController.currentNode, isA<SetorNode>());
+      },
+    );
+
+    testWidgets(
+      'toMapaGlobal navega com picoIds quando globoClimaBetaAtivo está desativado e ignora quando ativado',
+      (tester) async {
+        final preferenciaDesativada =
+            ControladorExploracaoClimaBeta.criarIsolado(ativoInicial: false);
+        final preferenciaAtivada =
+            ControladorExploracaoClimaBeta.criarIsolado(ativoInicial: true);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: repo,
+              syncService: syncService,
+              child: const Scaffold(body: Text('Host')),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final ctx = tester.element(find.text('Host'));
+        final controller =
+            TreeNavigationWrapper.navKey.currentState!.treeController;
+        controller.navigateTo(const BrowseNode(HomeNode()));
+
+        // Com Mapa 3D experimental ligado, abertura do Mapa Global clássico é bloqueada
+        AppNav.toMapaGlobal(
+          ctx,
+          picoIds: const ['bau'],
+          preferenciaBeta: preferenciaAtivada,
+        );
+        expect(controller.currentNode, isA<BrowseNode>());
+
+        // Com Mapa 3D experimental desligado, navega normalmente para MapaGlobalNode
+        AppNav.toMapaGlobal(
+          ctx,
+          picoIds: const ['bau', 'cipo'],
+          preferenciaBeta: preferenciaDesativada,
+        );
+        expect(controller.currentNode, isA<MapaGlobalNode>());
+        expect(
+          (controller.currentNode as MapaGlobalNode).picoIds,
+          ['bau', 'cipo'],
+        );
       },
     );
   });

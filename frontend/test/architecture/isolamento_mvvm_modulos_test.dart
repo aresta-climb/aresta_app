@@ -31,6 +31,7 @@ void main() {
         'lib/pages/hub_perfil_caderneta.dart',
         'lib/pages/explorar.dart',
         'lib/pages/estatisticas_clima.dart',
+        'lib/pages/mapa_global.dart',
         'lib/pages/via.dart',
         'lib/widgets/app_bar_home_aresta.dart',
         'lib/widgets/autenticacao',
@@ -46,6 +47,7 @@ void main() {
         'lib/view/function_library/funcoes_caderneta.dart',
         'lib/view/function_library/funcoes_explorar.dart',
         'lib/view/function_library/funcoes_hub_perfil_caderneta.dart',
+        'lib/view/function_library/mapa',
         'lib/view/function_library/via_functions.dart',
       ];
 
@@ -167,6 +169,7 @@ void main() {
         'lib/widgets/perfil',
         'lib/widgets/via',
         'lib/view/function_library/funcoes_explorar.dart',
+        'lib/view/function_library/mapa',
         'lib/view/view_models',
         'lib/pages/login.dart',
         'lib/pages/caderneta.dart',
@@ -174,6 +177,7 @@ void main() {
         'lib/pages/hub_perfil_caderneta.dart',
         'lib/pages/explorar.dart',
         'lib/pages/estatisticas_clima.dart',
+        'lib/pages/mapa_global.dart',
         'lib/pages/via.dart',
       ];
 
@@ -218,6 +222,8 @@ void main() {
       const arquivosPuros = <String>[
         'lib/view/view_models/explorar_view_model.dart',
         'lib/view/view_models/cena_globo_explorar_view_model.dart',
+        'lib/view/view_models/mapa_global_view_model.dart',
+        'lib/view/view_models/mapa_pico_view_model.dart',
         'lib/view/view_models/via_view_model.dart',
         'lib/view/view_models/registro_cadena_view_model.dart',
         'lib/view/view_models/secao_caderneta_via_view_model.dart',

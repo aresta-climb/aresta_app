@@ -34,6 +34,33 @@ void main() {
       expect(copiado.parent, same(outroPai));
     });
 
+    test('MapaGlobalNode armazena picoIds tipados e mescla estado ao encontrar ancestral', () {
+      const home = HomeNode();
+      const browse = BrowseNode(home);
+      const mapaVazio = MapaGlobalNode(parent: browse);
+
+      expect(mapaVazio.parent, same(browse));
+      expect(mapaVazio.picoIds, isEmpty);
+      expect(mapaVazio.rotuloAmigavel, 'Mapa Global');
+      expect(mapaVazio.obterCaminhoCurto(), 'Início -> Mapa Global');
+      expect(mapaVazio.toString(), 'MapaGlobalNode(0 picos)');
+
+      const mapaComPicos = MapaGlobalNode(
+        picoIds: ['bau', 'cipo'],
+        parent: browse,
+      );
+      expect(mapaComPicos.toString(), 'MapaGlobalNode(2 picos)');
+
+      final mescladoComNovos = mapaComPicos.copyWithMergedAncestor(mapaVazio);
+      expect(mescladoComNovos, isA<MapaGlobalNode>());
+      expect((mescladoComNovos as MapaGlobalNode).picoIds, ['bau', 'cipo']);
+      expect(mescladoComNovos.parent, same(browse));
+
+      final mescladoMantendoAncestral =
+          mapaVazio.copyWithMergedAncestor(mapaComPicos) as MapaGlobalNode;
+      expect(mescladoMantendoAncestral.picoIds, ['bau', 'cipo']);
+    });
+
     test('SettingsNode possui caminho, rótulo e cópia de ancestral corretos', () {
       const home = HomeNode();
       final settings = SettingsNode(home);

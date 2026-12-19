@@ -90,5 +90,25 @@ void main() {
         expect(controller.currentNode, isA<PerfilNode>());
       },
     );
+
+    test('podarNosMapaGlobal notifica ouvintes apenas quando MapaGlobalNode estava na pilha', () {
+      final controller = TreeNavigationController(
+        estadoInicial: const ArvoreNavegacao(
+          noAtual: MapaGlobalNode(
+            picoIds: ['bau'],
+            parent: BrowseNode(HomeNode()),
+          ),
+        ),
+      );
+      var notificacoes = 0;
+      controller.addListener(() => notificacoes++);
+
+      controller.podarNosMapaGlobal();
+      expect(controller.currentNode, isA<BrowseNode>());
+      expect(notificacoes, 1);
+
+      controller.podarNosMapaGlobal();
+      expect(notificacoes, 1);
+    });
   });
 }
