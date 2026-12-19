@@ -1034,6 +1034,58 @@ void main() {
         expect(mockLogger.recordedErrors, isEmpty);
       },
     );
+
+    test(
+      'isFalhaConexaoOuTimeout ignora dígitos 408/429/502/503/504 embutidos em hashes SHA-256 ou nomes de arquivo e exige contexto HTTP explícito',
+      () {
+        const hashComDigitos =
+            'f0429e502a8b503d504f408b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d';
+        expect(
+          AppLogger.isFalhaConexaoOuTimeout(
+            Exception(
+              'Checksum SHA-256 divergente ao validar https://catalogo.arestaclimb.com/picos/cipo/setor.webp?v=$hashComDigitos',
+            ),
+          ),
+          isFalse,
+        );
+        expect(
+          AppLogger.isFalhaConexaoOuTimeout(
+            'HTTP 404 ao baixar https://catalogo.arestaclimb.com/picos/cipo/setor.webp?v=$hashComDigitos',
+          ),
+          isFalse,
+        );
+        expect(
+          AppLogger.isFalhaConexaoOuTimeout(
+            'HTTP 500 Internal Server Error em https://catalogo.arestaclimb.com/picos/cipo/compilado.binarypb?v=$hashComDigitos',
+          ),
+          isFalse,
+        );
+        expect(
+          AppLogger.isFalhaConexaoOuTimeout(
+            Exception('Imagem corrompida em setor_502.webp (4290 bytes)'),
+          ),
+          isFalse,
+        );
+
+        // Contextos explícitos de status HTTP transitório continuam retornando true
+        expect(
+          AppLogger.isFalhaConexaoOuTimeout('status 503 ao consultar catálogo'),
+          isTrue,
+        );
+        expect(
+          AppLogger.isFalhaConexaoOuTimeout('erro 504 na borda CDN'),
+          isTrue,
+        );
+        expect(
+          AppLogger.isFalhaConexaoOuTimeout('429 Too Many Requests'),
+          isTrue,
+        );
+        expect(
+          AppLogger.isFalhaConexaoOuTimeout('408 Request Timeout'),
+          isTrue,
+        );
+      },
+    );
   });
 }
 
