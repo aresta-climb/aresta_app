@@ -3,6 +3,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
@@ -10,6 +11,7 @@ import 'package:sqflite/sqflite.dart';
 import '../../aresta_api/openapi/generated/dart/catalogo.dart';
 import '../../aresta_api/sql/generated/dart/catalogo_sql.dart';
 import '../../utils/calculadora_distancia_estrada.dart';
+import '../firebase/app_logger.dart';
 import 'perfil_grau_pico.dart';
 
 export 'perfil_grau_pico.dart';
@@ -521,24 +523,103 @@ class RepositorioCatalogo {
     });
   }
 
+  /// Assinatura binária obrigatória de 16 bytes do cabeçalho SQLite 3 (`"SQLite format 3\x00"`).
+  static const List<int> _assinaturaCabecalhoSqlite = <int>[
+    0x53, 0x51, 0x4c, 0x69, 0x74, 0x65, 0x20, 0x66,
+    0x6f, 0x72, 0x6d, 0x61, 0x74, 0x20, 0x33, 0x00,
+  ];
+
+  static bool _possuiCabecalhoSqliteValido(Uint8List bytes) {
+    if (bytes.length < 100) return false;
+    for (var i = 0; i < _assinaturaCabecalhoSqlite.length; i++) {
+      if (bytes[i] != _assinaturaCabecalhoSqlite[i]) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  static void _validarCabecalhoEGravarTemp(
+    String caminhoTemp,
+    Uint8List bytesNovoBanco,
+  ) {
+    if (!_possuiCabecalhoSqliteValido(bytesNovoBanco)) {
+      throw const FormatException(
+        'Cabeçalho SQLite inválido em catalogo.db recebido.',
+      );
+    }
+    final arquivoTemp = File(caminhoTemp);
+    if (!arquivoTemp.parent.existsSync()) {
+      arquivoTemp.parent.createSync(recursive: true);
+    }
+    arquivoTemp.writeAsBytesSync(bytesNovoBanco, flush: true);
+  }
+
+  static Future<void> _executarValidacaoCabecalhoEmIsolate(
+    String caminhoTemp,
+    Uint8List bytesNovoBanco,
+  ) {
+    return Isolate.run(
+      () => _validarCabecalhoEGravarTemp(caminhoTemp, bytesNovoBanco),
+    );
+  }
+
   /// Substitui atomicamente o arquivo `catalogo.db` local pelos [bytesNovoBanco] baixados em `full_download`,
-  /// removendo resíduos auxiliares (`-wal`, `-shm`, `-journal`) para evitar corrupção de páginas SQLite.
+  /// validando previamente em background o cabeçalho `"SQLite format 3\x00"` e `PRAGMA quick_check == "ok"`
+  /// sobre `.tmp` antes de fechar a conexão ativa e remover resíduos (`-wal`, `-shm`, `-journal`).
   Future<void> substituirBancoCompleto(Uint8List bytesNovoBanco) {
     return _executarSerializado(() async {
-      await _fecharInterno();
       final caminho = await _provedorCaminhoBanco();
-      final arquivoFinal = File(caminho);
-      if (!arquivoFinal.parent.existsSync()) {
-        arquivoFinal.parent.createSync(recursive: true);
+      final caminhoTemp = '$caminho.tmp';
+      final arquivoTemp = File(caminhoTemp);
+
+      try {
+        await _executarValidacaoCabecalhoEmIsolate(
+          caminhoTemp,
+          bytesNovoBanco,
+        );
+
+        Database? dbTemp;
+        bool integro = false;
+        try {
+          dbTemp = await (_fabricaBanco ?? databaseFactory).openDatabase(
+            caminhoTemp,
+            options: OpenDatabaseOptions(readOnly: true, singleInstance: false),
+          );
+          final verificacao = await dbTemp.rawQuery('PRAGMA quick_check');
+          integro = verificacao.length == 1 &&
+              verificacao.first.values.first?.toString().toLowerCase() == 'ok';
+        } finally {
+          await dbTemp?.close();
+        }
+
+        if (!integro) {
+          throw const FormatException(
+            'Catálogo SQLite reprovado em PRAGMA quick_check.',
+          );
+        }
+      } catch (erro, stackTrace) {
+        if (arquivoTemp.existsSync()) {
+          arquivoTemp.deleteSync();
+        }
+        AppLogger.instance.logError(
+          'Falha na validação estrutural de catalogo.db antes da substituição atômica',
+          error: erro,
+          stackTrace: stackTrace,
+        );
+        if (erro is FormatException) rethrow;
+        throw FormatException(
+          'Catálogo SQLite inválido ou corrompido: $erro',
+        );
       }
+
+      await _fecharInterno();
       for (final sufixo in const ['-wal', '-shm', '-journal']) {
         final arquivoAuxiliar = File('$caminho$sufixo');
         if (arquivoAuxiliar.existsSync()) {
           arquivoAuxiliar.deleteSync();
         }
       }
-      final arquivoTemp = File('$caminho.tmp');
-      await arquivoTemp.writeAsBytes(bytesNovoBanco, flush: true);
       await arquivoTemp.rename(caminho);
       versaoNotificador.value++;
     });
