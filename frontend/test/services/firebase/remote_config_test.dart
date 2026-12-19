@@ -242,7 +242,11 @@ void main() {
       );
     });
 
-    test('Acessar supabaseUrl e supabaseAnonKey retorna valores do Remote Config ou defaults', () {
+    test('Acessar supabaseUrl e supabaseAnonKey valida estritamente https em domínios *.supabase.co e *.arestaclimb.com rejeitando hosts externos', () {
+      final mockLogger = MockAppLogger();
+      AppLogger.instance = mockLogger;
+      addTearDown(AppLogger.resetForTesting);
+
       when(
         () => mockFirebaseRemoteConfig.getString('supabase_url'),
       ).thenReturn('https://custom.supabase.co');
@@ -259,25 +263,65 @@ void main() {
         'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.anon',
       );
 
+      // Aceita também subdomínio oficial *.arestaclimb.com sob HTTPS
+      when(
+        () => mockFirebaseRemoteConfig.getString('supabase_url'),
+      ).thenReturn('https://auth.arestaclimb.com');
+      expect(
+        RemoteConfigService.instance.supabaseUrl,
+        'https://auth.arestaclimb.com',
+      );
+      expect(mockLogger.recordedErrors, isEmpty);
+
+      // Rejeita HTTP inseguro ou domínio externo não autorizado reportando ao Sentry
+      for (final urlMaliciosa in [
+        'http://custom.supabase.co',
+        'https://atacante.exemplo.com',
+        'https://supabase.co',
+        'https://usuario:senha@custom.supabase.co',
+      ]) {
+        when(
+          () => mockFirebaseRemoteConfig.getString('supabase_url'),
+        ).thenReturn(urlMaliciosa);
+        when(
+          () => mockFirebaseRemoteConfig.getString('feedback_edge_function_url'),
+        ).thenReturn('');
+        expect(
+          RemoteConfigService.instance.supabaseUrl,
+          NetworkConstants.kDefaultSupabaseUrl,
+        );
+      }
+      expect(mockLogger.recordedErrors.length, equals(4));
+
       when(
         () => mockFirebaseRemoteConfig.getString('supabase_url'),
       ).thenReturn('   ');
       when(
         () => mockFirebaseRemoteConfig.getString('feedback_edge_function_url'),
-      ).thenReturn('https://yzkhiaoqtxvvcyyuwmqg.supabase.co/functions/v1/app-feedback');
+      ).thenReturn('https://projeto2.supabase.co/functions/v1/app-feedback');
       when(
         () => mockFirebaseRemoteConfig.getString('supabase_anon_key'),
       ).thenReturn('   ');
 
-      // Deriva automaticamente a URL base do Supabase a partir de feedback_edge_function_url
+      // Deriva automaticamente a URL base do Supabase a partir de feedback_edge_function_url autorizada
       expect(
         RemoteConfigService.instance.supabaseUrl,
-        'https://yzkhiaoqtxvvcyyuwmqg.supabase.co',
+        'https://projeto2.supabase.co',
       );
       expect(
         RemoteConfigService.instance.supabaseAnonKey,
         NetworkConstants.kDefaultSupabaseAnonKey,
       );
+
+      // Rejeita feedback_edge_function_url com host externo ou URL malformada
+      when(
+        () => mockFirebaseRemoteConfig.getString('feedback_edge_function_url'),
+      ).thenReturn('https://phishing.evil.org/functions/v1/app-feedback');
+      expect(
+        RemoteConfigService.instance.supabaseUrl,
+        NetworkConstants.kDefaultSupabaseUrl,
+      );
+      expect(mockLogger.recordedErrors.length, equals(5));
 
       when(
         () => mockFirebaseRemoteConfig.getString('feedback_edge_function_url'),
@@ -286,6 +330,7 @@ void main() {
         RemoteConfigService.instance.supabaseUrl,
         NetworkConstants.kDefaultSupabaseUrl,
       );
+      expect(mockLogger.recordedErrors.length, equals(6));
     });
 
     test('Acessar officialServerUrl combina servingBaseUrl com a versão de dados', () {
