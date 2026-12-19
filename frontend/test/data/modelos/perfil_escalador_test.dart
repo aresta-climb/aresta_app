@@ -80,7 +80,7 @@ void main() {
       expect(perfil.userId, isNull);
     });
 
-    test('serialização toMap e fromMap preserva todos os campos, incluindo clubeAssociacao, avatar_url e perfilRemotoConfirmado', () {
+    test('serialização toMap e fromMap omite segredos de sessão (access_token e refresh_token) preservando metadados públicos', () {
       final original = PerfilEscalador(
         autorIdPublico: autorIdValido,
         autorNomePublico: 'Tommy Caldwell',
@@ -101,13 +101,21 @@ void main() {
         map['foto_url'],
         'https://serving.arestaclimb.com/perfil/x8siJek3FiG3aB/avatar.webp',
       );
-      expect(map['access_token'], 'jwt-token-123');
-      expect(map['refresh_token'], 'refresh-token-456');
+      expect(map.containsKey('access_token'), isFalse);
+      expect(map.containsKey('refresh_token'), isFalse);
       expect(map['perfil_remoto_confirmado'], isTrue);
 
-      final restaurado = PerfilEscalador.fromMap(map);
-      expect(restaurado, equals(original));
-      expect(restaurado.hashCode, equals(original.hashCode));
+      final restaurado = PerfilEscalador.fromMap({
+        ...map,
+        'access_token': 'ignorado',
+        'refresh_token': 'ignorado',
+      });
+      final esperadoSemTokens = original.copyWith(
+        limparAccessToken: true,
+        limparRefreshToken: true,
+      );
+      expect(restaurado, equals(esperadoSemTokens));
+      expect(restaurado.hashCode, equals(esperadoSemTokens.hashCode));
 
       final viaAvatarUrl = PerfilEscalador.fromMap({
         'autor_id_publico': autorIdValido,
