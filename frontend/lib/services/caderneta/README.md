@@ -16,8 +16,8 @@ Este diretório gerencia o armazenamento local, a sincronização remota e o cá
 ## 2. Componentes
 
 ### `RepositorioCaderneta`, `RepositorioCadernetaLocal` e `ArmazenamentoLocalCaderneta`
-- `ArmazenamentoLocalCaderneta`: Lê e grava as chaves JSON `aresta_cadenas_v1` e `aresta_perfil_escalador_v1` em `SharedPreferences`.
-- `salvarCadena(Cadena)` / `excluirCadena(String id)`: Persiste alterações localmente, enfileira sincronização remota se autenticado e notifica ouvintes.
+- `ArmazenamentoLocalCaderneta`: Lê e grava `aresta_cadenas_v1` e `aresta_perfil_escalador_v1` em `SharedPreferences` (sem tokens nem sobrescrita destrutiva em JSON corrompido) e hidrata/migra `access_token` e `refresh_token` no cofre criptografado (`ArmazenamentoSeguroSessao`).
+- `salvarCadena(Cadena)` / `excluirCadena(String id)` / `sincronizarComNuvem()`: Opera sob exclusão mútua (`_sincronizacaoEmAndamento`), preservando todos os registros presentes em `_idsUpsertPendentes` e filtrando `_idsExclusaoPendentes` durante a mesclagem com `listarCadenasDoUsuario`, com filtros PostgREST codificados via `Uri.replace(queryParameters: ...)`.
 - `obterCadenasPorEscalada(String escaladaUid)`: Lista registros da via ordenados do mais recente ao mais antigo.
 - `obterMelhorAscensao(String escaladaUid)`: Retorna o registro de maior prioridade (`À Vista > Flash > Trabalhado > Tentativa`).
 - `obterEstatisticas()`: Retorna `EstatisticasCaderneta` compilada.
