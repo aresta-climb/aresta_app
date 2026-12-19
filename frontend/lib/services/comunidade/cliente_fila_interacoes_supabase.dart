@@ -129,6 +129,17 @@ class ClienteFilaInteracoesSupabase implements ClienteFilaInteracoes {
     };
   }
 
+  Uri _construirUriRota(String rota, Map<String, String> parametros) =>
+      Uri.parse('$_baseUrl$rota').replace(queryParameters: parametros);
+
+  static String _escaparElementoListaPostgrest(String valor) {
+    if (RegExp(r'[,"()\s]').hasMatch(valor)) {
+      final escapado = valor.replaceAll(r'\', r'\\').replaceAll('"', r'\"');
+      return '"$escapado"';
+    }
+    return valor;
+  }
+
   @override
   Future<List<ItemFilaInteracao>> buscarInteracoesPendentes(
     String escaladaUid,
@@ -138,13 +149,12 @@ class ClienteFilaInteracoesSupabase implements ClienteFilaInteracoes {
       return const [];
     }
 
-    final uri = Uri.parse(
-      '$_baseUrl$rotaListarFilaInteracoes'
-      '?escalada_uid=eq.$uidLimpo'
-      '&status=eq.PENDENTE'
-      '&order=criado_em.asc'
-      '&select=*',
-    );
+    final uri = _construirUriRota(rotaListarFilaInteracoes, {
+      'escalada_uid': 'eq.$uidLimpo',
+      'status': 'eq.PENDENTE',
+      'order': 'criado_em.asc',
+      'select': '*',
+    });
     return _executarGetLista(uri);
   }
 
@@ -161,13 +171,13 @@ class ClienteFilaInteracoesSupabase implements ClienteFilaInteracoes {
       return const [];
     }
 
-    final uri = Uri.parse(
-      '$_baseUrl$rotaListarFilaInteracoes'
-      '?escalada_uid=in.(${uidsUnicos.join(',')})'
-      '&status=eq.PENDENTE'
-      '&order=criado_em.asc'
-      '&select=*',
-    );
+    final elementos = uidsUnicos.map(_escaparElementoListaPostgrest).join(',');
+    final uri = _construirUriRota(rotaListarFilaInteracoes, {
+      'escalada_uid': 'in.($elementos)',
+      'status': 'eq.PENDENTE',
+      'order': 'criado_em.asc',
+      'select': '*',
+    });
     return _executarGetLista(uri);
   }
 
@@ -180,13 +190,12 @@ class ClienteFilaInteracoesSupabase implements ClienteFilaInteracoes {
       return const [];
     }
 
-    final uriAutor = Uri.parse(
-      '$_baseUrl$rotaListarFilaInteracoes'
-      '?autor_id_publico=eq.$autorLimpo'
-      '&status=eq.PENDENTE'
-      '&order=criado_em.asc'
-      '&select=*',
-    );
+    final uriAutor = _construirUriRota(rotaListarFilaInteracoes, {
+      'autor_id_publico': 'eq.$autorLimpo',
+      'status': 'eq.PENDENTE',
+      'order': 'criado_em.asc',
+      'select': '*',
+    });
     final proprios = await _executarGetLista(uriAutor);
     final viasDeAlerta = proprios
         .where(
@@ -257,13 +266,12 @@ class ClienteFilaInteracoesSupabase implements ClienteFilaInteracoes {
     required String novoTexto,
     String? accessToken,
   }) {
-    final uri = Uri.parse(
-      '$_baseUrl$rotaAtualizarFilaInteracao'
-      '?id=eq.${Uri.encodeQueryComponent(comentarioId.trim())}'
-      '&autor_id_publico=eq.${Uri.encodeQueryComponent(autorIdPublico.trim())}'
-      '&tipo=eq.COMENTARIO'
-      '&status=eq.PENDENTE',
-    );
+    final uri = _construirUriRota(rotaAtualizarFilaInteracao, {
+      'id': 'eq.${comentarioId.trim()}',
+      'autor_id_publico': 'eq.${autorIdPublico.trim()}',
+      'tipo': 'eq.COMENTARIO',
+      'status': 'eq.PENDENTE',
+    });
     final payload = AtualizacaoComentarioFilaPostgrest(
       textoComentario: novoTexto.trim(),
     );
@@ -281,13 +289,12 @@ class ClienteFilaInteracoesSupabase implements ClienteFilaInteracoes {
     required String autorIdPublico,
     String? accessToken,
   }) {
-    final uri = Uri.parse(
-      '$_baseUrl$rotaExcluirFilaInteracao'
-      '?id=eq.${Uri.encodeQueryComponent(comentarioId.trim())}'
-      '&autor_id_publico=eq.${Uri.encodeQueryComponent(autorIdPublico.trim())}'
-      '&tipo=eq.COMENTARIO'
-      '&status=eq.PENDENTE',
-    );
+    final uri = _construirUriRota(rotaExcluirFilaInteracao, {
+      'id': 'eq.${comentarioId.trim()}',
+      'autor_id_publico': 'eq.${autorIdPublico.trim()}',
+      'tipo': 'eq.COMENTARIO',
+      'status': 'eq.PENDENTE',
+    });
     return _enviarMutacaoRest(
       metodo: 'DELETE',
       uri: uri,
@@ -303,13 +310,12 @@ class ClienteFilaInteracoesSupabase implements ClienteFilaInteracoes {
     String? detalhe,
     String? accessToken,
   }) {
-    final uri = Uri.parse(
-      '$_baseUrl$rotaAtualizarFilaInteracao'
-      '?alerta_alvo_uid=eq.${Uri.encodeQueryComponent(alertaAlvoUid.trim())}'
-      '&autor_id_publico=eq.${Uri.encodeQueryComponent(autorIdPublico.trim())}'
-      '&tipo=eq.ALERTA_SEGURANCA'
-      '&status=eq.PENDENTE',
-    );
+    final uri = _construirUriRota(rotaAtualizarFilaInteracao, {
+      'alerta_alvo_uid': 'eq.${alertaAlvoUid.trim()}',
+      'autor_id_publico': 'eq.${autorIdPublico.trim()}',
+      'tipo': 'eq.ALERTA_SEGURANCA',
+      'status': 'eq.PENDENTE',
+    });
     final detalheLimpo = detalhe?.trim();
     final payload = AtualizacaoAlertaFilaPostgrest(
       categoriaAlerta: categoria.codigoBanco,
@@ -330,13 +336,12 @@ class ClienteFilaInteracoesSupabase implements ClienteFilaInteracoes {
     required String autorIdPublico,
     String? accessToken,
   }) {
-    final uri = Uri.parse(
-      '$_baseUrl$rotaExcluirFilaInteracao'
-      '?alerta_alvo_uid=eq.${Uri.encodeQueryComponent(alertaAlvoUid.trim())}'
-      '&autor_id_publico=eq.${Uri.encodeQueryComponent(autorIdPublico.trim())}'
-      '&tipo=eq.ALERTA_SEGURANCA'
-      '&status=eq.PENDENTE',
-    );
+    final uri = _construirUriRota(rotaExcluirFilaInteracao, {
+      'alerta_alvo_uid': 'eq.${alertaAlvoUid.trim()}',
+      'autor_id_publico': 'eq.${autorIdPublico.trim()}',
+      'tipo': 'eq.ALERTA_SEGURANCA',
+      'status': 'eq.PENDENTE',
+    });
     return _enviarMutacaoRest(
       metodo: 'DELETE',
       uri: uri,
