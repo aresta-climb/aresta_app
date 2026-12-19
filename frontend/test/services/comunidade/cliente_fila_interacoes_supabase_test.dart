@@ -165,8 +165,8 @@ void main() {
     expect(emLote, hasLength(1));
     expect(ultimoAuthHeader, isNull);
     expect(
-      ultimaUriRequisitada?.query,
-      contains('escalada_uid=in.(x8siJek3FiG3aB,y9tjKfl4GjH4bC)'),
+      ultimaUriRequisitada?.queryParameters['escalada_uid'],
+      equals('in.(x8siJek3FiG3aB,y9tjKfl4GjH4bC)'),
     );
 
     statusResposta = 403;
@@ -239,8 +239,8 @@ void main() {
     expect(ultimoMetodoHttp, 'PATCH');
     expect(ultimoAuthHeader, 'Bearer jwt-mariana');
     expect(ultimoPreferHeader, 'return=minimal');
-    expect(ultimaUriRequisitada?.query, contains('id=eq.${comentario.id}'));
-    expect(ultimaUriRequisitada?.query, contains('tipo=eq.COMENTARIO'));
+    expect(ultimaUriRequisitada?.queryParameters['id'], equals('eq.${comentario.id}'));
+    expect(ultimaUriRequisitada?.queryParameters['tipo'], equals('eq.COMENTARIO'));
     expect(ultimoPayloadRecebido, {'texto_comentario': 'Beta editado'});
 
     await cliente.excluirComentario(
@@ -249,7 +249,7 @@ void main() {
       accessToken: 'jwt-mariana',
     );
     expect(ultimoMetodoHttp, 'DELETE');
-    expect(ultimaUriRequisitada?.query, contains('id=eq.${comentario.id}'));
+    expect(ultimaUriRequisitada?.queryParameters['id'], equals('eq.${comentario.id}'));
 
     await cliente.atualizarAlerta(
       alertaAlvoUid: 'alertaAbelha01',
@@ -259,7 +259,10 @@ void main() {
       accessToken: 'jwt-mariana',
     );
     expect(ultimoMetodoHttp, 'PATCH');
-    expect(ultimaUriRequisitada?.query, contains('alerta_alvo_uid=eq.alertaAbelha01'));
+    expect(
+      ultimaUriRequisitada?.queryParameters['alerta_alvo_uid'],
+      equals('eq.alertaAbelha01'),
+    );
     expect(ultimoPayloadRecebido, {
       'categoria_alerta': 'PROTECAO_PRECARIA',
       'texto_comentario': 'Chapeleta 2 girando',
@@ -299,6 +302,41 @@ void main() {
           403,
         ),
       ),
+    );
+  });
+
+  test('codifica percentualmente UIDs sintéticos com &, # e % sem corromper filtros PostgREST', () async {
+    final cliente = ClienteFilaInteracoesSupabase(
+      resolvedorBaseUrl: () => baseUrl,
+      resolvedorAnonKey: () => 'sb_publishable_teste123',
+    );
+    const uidEspecial = 'via exp&status=eq.APROVADO#frag%99';
+    const autorEspecial = 'autor&admin=1#x%50';
+
+    await cliente.buscarInteracoesPendentes(uidEspecial);
+    expect(
+      ultimaUriRequisitada?.queryParameters['escalada_uid'],
+      equals('eq.$uidEspecial'),
+    );
+    expect(
+      ultimaUriRequisitada?.queryParameters['status'],
+      equals('eq.PENDENTE'),
+    );
+
+    await cliente.buscarInteracoesRelacionadasAoAutor(autorEspecial);
+    expect(
+      ultimaUriRequisitada?.queryParameters['autor_id_publico'],
+      equals('eq.$autorEspecial'),
+    );
+
+    await cliente.buscarInteracoesPendentesEmLote([uidEspecial, 'via2']);
+    expect(
+      ultimaUriRequisitada?.queryParameters['escalada_uid'],
+      contains(uidEspecial),
+    );
+    expect(
+      ultimaUriRequisitada?.queryParameters['status'],
+      equals('eq.PENDENTE'),
     );
   });
 }

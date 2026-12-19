@@ -133,5 +133,13 @@ void main() {
       fake.itensInseridos.any((i) => i.alertaAlvoUid == 'alertaAbelha01'),
       isFalse,
     );
+
+    var interceptou = false;
+    fake.aoAntesDeInserir = (_) async {
+      interceptou = true;
+    };
+    await fake.inserirInteracao(voto, accessToken: 'jwt-gancho');
+    expect(interceptou, isTrue);
+    expect(fake.chamadasInsercao, greaterThanOrEqualTo(4));
   });
 }

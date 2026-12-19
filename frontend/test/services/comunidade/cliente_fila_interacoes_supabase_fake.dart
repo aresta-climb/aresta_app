@@ -18,6 +18,12 @@ class ClienteFilaInteracoesFake implements ClienteFilaInteracoes {
   /// Último `accessToken` recebido em escrita ou mutação.
   String? ultimoAccessTokenInsercao;
 
+  /// Total de chamadas efetivas a `inserirInteracao` (após verificação de erro).
+  int chamadasInsercao = 0;
+
+  /// Barreira assíncrona opcional acionada durante `inserirInteracao` antes da persistência na tabela simulada.
+  Future<void> Function(ItemFilaInteracao item)? aoAntesDeInserir;
+
   /// Quando definido, lança este erro nas consultas e escritas.
   Object? erroSimulado;
 
@@ -90,7 +96,12 @@ class ClienteFilaInteracoesFake implements ClienteFilaInteracoes {
     String? accessToken,
   }) async {
     _consumirErroSeConfigurado();
+    chamadasInsercao++;
     ultimoAccessTokenInsercao = accessToken;
+    final gancho = aoAntesDeInserir;
+    if (gancho != null) {
+      await gancho(item);
+    }
     _tabelaRemota.add(item);
   }
 

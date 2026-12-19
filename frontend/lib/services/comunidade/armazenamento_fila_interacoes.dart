@@ -189,4 +189,35 @@ class ArmazenamentoFilaInteracoes {
     await prefs.remove(chaveFilaPendente);
     await prefs.remove(chaveMutacoesPendentes);
   }
+
+  /// Remove do disco e da memória todos os itens pendentes, mutações e cache de alertas de [autorIdPublico].
+  Future<void> expurgarDadosDoAutor(String autorIdPublico) async {
+    final alvo = autorIdPublico.trim();
+    if (alvo.isEmpty) return;
+
+    final itensRestantes = (await carregarItensPendentes())
+        .where((i) => i.autorIdPublico != alvo)
+        .toList(growable: false);
+    await salvarItensPendentes(itensRestantes);
+
+    final mutacoesRestantes = (await carregarMutacoesPendentes())
+        .where((m) => m.autorIdPublico != alvo)
+        .toList(growable: false);
+    await salvarMutacoesPendentes(mutacoesRestantes);
+
+    for (final uidVia in _eventosAlertasPorVia.keys.toList(growable: false)) {
+      final filtrados = _eventosAlertasPorVia[uidVia]!
+          .where((ev) => ev.autorIdPublico != alvo)
+          .toList();
+      if (filtrados.isEmpty) {
+        _eventosAlertasPorVia.remove(uidVia);
+      } else {
+        _eventosAlertasPorVia[uidVia] = filtrados;
+      }
+    }
+    final cacheRestante = (await carregarCacheAlertasUsuario())
+        .where((ev) => ev.autorIdPublico != alvo)
+        .toList(growable: false);
+    await salvarCacheAlertasUsuario(cacheRestante);
+  }
 }
