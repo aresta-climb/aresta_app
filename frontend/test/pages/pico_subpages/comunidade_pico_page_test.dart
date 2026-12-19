@@ -31,25 +31,28 @@ void main() {
 
         final croqui = Croqui(
           paginas: PaginasCroqui(
-            comunidade: [
-              PaginaTexto(
-                uid: 'com1',
-                titulo: 'Créditos e Autores',
-                subtitulo: 'Quem construiu este croqui',
-                conteudo: ArquivoMarkdown(conteudo: 'Equipe do Cipó.'),
-              ),
-              PaginaTexto(
-                uid: 'com2',
-                titulo: 'Patrocinadores',
-                conteudo: ArquivoMarkdown(conteudo: 'Apoiadores locais.'),
-              ),
-              PaginaTexto(
-                uid: 'com3',
-                titulo: 'Comércio Local',
-                subtitulo: 'Pousadas e restaurantes',
-                conteudo: ArquivoMarkdown(conteudo: 'Lista de pousadas.'),
-              ),
-            ],
+            comunidade: SecaoPaginas(
+              conteudo: ArquivoMarkdown(conteudo: 'Apresentação da comunidade local.'),
+              subpaginas: [
+                PaginaTexto(
+                  uid: 'com1',
+                  titulo: 'Créditos e Autores',
+                  subtitulo: 'Quem construiu este croqui',
+                  conteudo: ArquivoMarkdown(conteudo: 'Equipe do Cipó.'),
+                ),
+                PaginaTexto(
+                  uid: 'com2',
+                  titulo: 'Patrocinadores',
+                  conteudo: ArquivoMarkdown(conteudo: 'Apoiadores locais.'),
+                ),
+                PaginaTexto(
+                  uid: 'com3',
+                  titulo: 'Comércio Local',
+                  subtitulo: 'Pousadas e restaurantes',
+                  conteudo: ArquivoMarkdown(conteudo: 'Lista de pousadas.'),
+                ),
+              ],
+            ),
           ),
         );
 
@@ -84,11 +87,14 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        final posBase =
+            tester.getTopLeft(find.text('Apresentação da comunidade local.')).dy;
         final pos1 = tester.getTopLeft(find.text('Créditos e Autores')).dy;
         final pos2 = tester.getTopLeft(find.text('Patrocinadores')).dy;
         final pos3 = tester.getTopLeft(find.text('Comércio Local')).dy;
         final posAssoc = tester.getTopLeft(find.text('Associação Local')).dy;
 
+        expect(posBase, lessThan(pos1));
         expect(pos1, lessThan(pos2));
         expect(pos2, lessThan(pos3));
         expect(pos3, lessThan(posAssoc));
@@ -116,13 +122,15 @@ void main() {
           ..nomeAssociacao = 'Apenas Nome';
         final croqui = Croqui(
           paginas: PaginasCroqui(
-            comunidade: [
-              PaginaTexto(
-                uid: 'c1',
-                titulo: 'Contato',
-                conteudo: ArquivoMarkdown(conteudo: 'Contato local.'),
-              ),
-            ],
+            comunidade: SecaoPaginas(
+              subpaginas: [
+                PaginaTexto(
+                  uid: 'c1',
+                  titulo: 'Contato',
+                  conteudo: ArquivoMarkdown(conteudo: 'Contato local.'),
+                ),
+              ],
+            ),
           ),
         );
 

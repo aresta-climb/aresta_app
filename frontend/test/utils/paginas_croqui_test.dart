@@ -47,27 +47,54 @@ void main() {
   });
 
   group('Leitura declarativa de Croqui.paginas', () {
-    test('retorna listas vazias e capa ausente quando Croqui.paginas não está definido', () {
-      final croqui = Croqui();
+    test(
+      'retorna listas vazias e conteúdos base ausentes quando Croqui.paginas não está definido',
+      () {
+        final croqui = Croqui();
 
-      expect(temCapaCroqui(croqui), isFalse);
-      expect(obterPaginasRegras(croqui), isEmpty);
-      expect(obterPaginasExplorar(croqui), isEmpty);
-      expect(obterPaginasComunidade(croqui), isEmpty);
-      expect(listarTodasPaginasTexto(croqui), isEmpty);
-      expect(temConteudoRegras(croqui), isFalse);
-    });
+        expect(temConteudoBaseRegras(croqui), isFalse);
+        expect(obterConteudoBaseRegras(croqui), isEmpty);
+        expect(temConteudoBaseExplorar(croqui), isFalse);
+        expect(obterConteudoBaseExplorar(croqui), isEmpty);
+        expect(temConteudoBaseComunidade(croqui), isFalse);
+        expect(obterConteudoBaseComunidade(croqui), isEmpty);
+        expect(obterPaginasRegras(croqui), isEmpty);
+        expect(obterPaginasExplorar(croqui), isEmpty);
+        expect(obterPaginasComunidade(croqui), isEmpty);
+        expect(listarTodasPaginasTexto(croqui), isEmpty);
+        expect(temConteudoRegras(croqui), isFalse);
+      },
+    );
 
-    test('identifica capa apenas quando possui conteúdo não vazio', () {
-      final croquiCapaEspacos = Croqui()
+    test('identifica conteúdo base de cada seção apenas quando possui texto não vazio', () {
+      final croquiEspacos = Croqui()
         ..paginas = (PaginasCroqui()
-          ..capa = (ArquivoMarkdown()..conteudo = '   \n\t  '));
-      expect(temCapaCroqui(croquiCapaEspacos), isFalse);
+          ..regras = (SecaoPaginas()
+            ..conteudo = (ArquivoMarkdown()..conteudo = '   \n\t  '))
+          ..explorar = (SecaoPaginas()
+            ..conteudo = (ArquivoMarkdown()..conteudo = '   '))
+          ..comunidade = (SecaoPaginas()
+            ..conteudo = (ArquivoMarkdown()..conteudo = '\n')));
+      expect(temConteudoBaseRegras(croquiEspacos), isFalse);
+      expect(temConteudoBaseExplorar(croquiEspacos), isFalse);
+      expect(temConteudoBaseComunidade(croquiEspacos), isFalse);
+      expect(temConteudoRegras(croquiEspacos), isFalse);
 
-      final croquiComCapa = Croqui()
+      final croquiPreenchido = Croqui()
         ..paginas = (PaginasCroqui()
-          ..capa = (ArquivoMarkdown()..conteudo = '# Bem-vindo'));
-      expect(temCapaCroqui(croquiComCapa), isTrue);
+          ..regras = (SecaoPaginas()
+            ..conteudo = (ArquivoMarkdown()..conteudo = '# Regras Gerais'))
+          ..explorar = (SecaoPaginas()
+            ..conteudo = (ArquivoMarkdown()..conteudo = '# Bem-vindo'))
+          ..comunidade = (SecaoPaginas()
+            ..conteudo = (ArquivoMarkdown()..conteudo = '# Créditos')));
+      expect(temConteudoBaseRegras(croquiPreenchido), isTrue);
+      expect(obterConteudoBaseRegras(croquiPreenchido), equals('# Regras Gerais'));
+      expect(temConteudoBaseExplorar(croquiPreenchido), isTrue);
+      expect(obterConteudoBaseExplorar(croquiPreenchido), equals('# Bem-vindo'));
+      expect(temConteudoBaseComunidade(croquiPreenchido), isTrue);
+      expect(obterConteudoBaseComunidade(croquiPreenchido), equals('# Créditos'));
+      expect(temConteudoRegras(croquiPreenchido), isTrue);
     });
 
     test('preserva a ordem declarada no Protobuf para regras, explorar e comunidade', () {
@@ -80,9 +107,9 @@ void main() {
 
       final croqui = Croqui()
         ..paginas = (PaginasCroqui()
-          ..regras.addAll([r1, r2])
-          ..explorar.addAll([e1, e2])
-          ..comunidade.addAll([c1, c2]));
+          ..regras = (SecaoPaginas()..subpaginas.addAll([r1, r2]))
+          ..explorar = (SecaoPaginas()..subpaginas.addAll([e1, e2]))
+          ..comunidade = (SecaoPaginas()..subpaginas.addAll([c1, c2])));
 
       expect(obterPaginasRegras(croqui), equals([r1, r2]));
       expect(obterPaginasExplorar(croqui), equals([e1, e2]));
@@ -96,33 +123,38 @@ void main() {
   });
 
   group('Predicados de visibilidade de seções do Hub do Pico', () {
-    test('temConteudoExplorarLocal considera capa, páginas explorar, descrição do pico e Google Maps', () {
-      final croquiVazio = Croqui();
-      final picoVazio = Pico();
-      expect(temConteudoExplorarLocal(croquiVazio, picoVazio), isFalse);
+    test(
+      'temConteudoExplorarLocal considera conteúdo base, subpáginas explorar, descrição do pico e Google Maps',
+      () {
+        final croquiVazio = Croqui();
+        final picoVazio = Pico();
+        expect(temConteudoExplorarLocal(croquiVazio, picoVazio), isFalse);
 
-      final croquiComCapa = Croqui()
-        ..paginas = (PaginasCroqui()
-          ..capa = (ArquivoMarkdown()..conteudo = 'Capa'));
-      expect(temConteudoExplorarLocal(croquiComCapa, picoVazio), isTrue);
+        final croquiComBase = Croqui()
+          ..paginas = (PaginasCroqui()
+            ..explorar = (SecaoPaginas()
+              ..conteudo = (ArquivoMarkdown()..conteudo = 'Apresentação')));
+        expect(temConteudoExplorarLocal(croquiComBase, picoVazio), isTrue);
 
-      final croquiComPagina = Croqui()
-        ..paginas = (PaginasCroqui()
-          ..explorar.add(PaginaTexto(titulo: 'Acesso')));
-      expect(temConteudoExplorarLocal(croquiComPagina, picoVazio), isTrue);
+        final croquiComSubpagina = Croqui()
+          ..paginas = (PaginasCroqui()
+            ..explorar = (SecaoPaginas()
+              ..subpaginas.add(PaginaTexto(titulo: 'Acesso'))));
+        expect(temConteudoExplorarLocal(croquiComSubpagina, picoVazio), isTrue);
 
-      final picoComDescricao = Pico()..descricao = 'Descrição geral';
-      expect(temConteudoExplorarLocal(croquiVazio, picoComDescricao), isTrue);
+        final picoComDescricao = Pico()..descricao = 'Descrição geral';
+        expect(temConteudoExplorarLocal(croquiVazio, picoComDescricao), isTrue);
 
-      final picoComMaps = Pico()..urlGoogleMaps = 'https://maps.app.goo.gl/xyz';
-      expect(temConteudoExplorarLocal(croquiVazio, picoComMaps), isTrue);
+        final picoComMaps = Pico()..urlGoogleMaps = 'https://maps.app.goo.gl/xyz';
+        expect(temConteudoExplorarLocal(croquiVazio, picoComMaps), isTrue);
 
-      final picoComCoord = Pico()
-        ..localizacao = (Coordenada()
-          ..latitude = -200000000
-          ..longitude = -440000000);
-      expect(temConteudoExplorarLocal(croquiVazio, picoComCoord), isTrue);
-    });
+        final picoComCoord = Pico()
+          ..localizacao = (Coordenada()
+            ..latitude = -200000000
+            ..longitude = -440000000);
+        expect(temConteudoExplorarLocal(croquiVazio, picoComCoord), isTrue);
+      },
+    );
 
     test('temAssociacaoLocal exige nome e URL preenchidos', () {
       expect(temAssociacaoLocal(Pico()), isFalse);
@@ -141,20 +173,30 @@ void main() {
       );
     });
 
-    test('temConteudoComunidade considera páginas de comunidade e associação local', () {
-      final croquiVazio = Croqui();
-      final picoVazio = Pico();
-      expect(temConteudoComunidade(croquiVazio, picoVazio), isFalse);
+    test(
+      'temConteudoComunidade considera conteúdo base, subpáginas de comunidade e associação local',
+      () {
+        final croquiVazio = Croqui();
+        final picoVazio = Pico();
+        expect(temConteudoComunidade(croquiVazio, picoVazio), isFalse);
 
-      final croquiComPagina = Croqui()
-        ..paginas = (PaginasCroqui()
-          ..comunidade.add(PaginaTexto(titulo: 'Créditos')));
-      expect(temConteudoComunidade(croquiComPagina, picoVazio), isTrue);
+        final croquiComBase = Croqui()
+          ..paginas = (PaginasCroqui()
+            ..comunidade = (SecaoPaginas()
+              ..conteudo = (ArquivoMarkdown()..conteudo = 'Equipe local')));
+        expect(temConteudoComunidade(croquiComBase, picoVazio), isTrue);
 
-      final picoComAssociacao = Pico()
-        ..nomeAssociacao = 'FEMEMG'
-        ..urlFiliacaoAssociacao = 'https://fememg.org.br';
-      expect(temConteudoComunidade(croquiVazio, picoComAssociacao), isTrue);
-    });
+        final croquiComSubpagina = Croqui()
+          ..paginas = (PaginasCroqui()
+            ..comunidade = (SecaoPaginas()
+              ..subpaginas.add(PaginaTexto(titulo: 'Créditos'))));
+        expect(temConteudoComunidade(croquiComSubpagina, picoVazio), isTrue);
+
+        final picoComAssociacao = Pico()
+          ..nomeAssociacao = 'FEMEMG'
+          ..urlFiliacaoAssociacao = 'https://fememg.org.br';
+        expect(temConteudoComunidade(croquiVazio, picoComAssociacao), isTrue);
+      },
+    );
   });
 }

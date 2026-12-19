@@ -27,7 +27,7 @@ Tela de consulta de setores e escaladas de um pico (atende `SetoresNode` e `Indi
 
 | Arquivo | Responsabilidade |
 | :--- | :--- |
-| `regras_pico_page.dart` | Submenu ordenado de `Croqui.paginas.regras` exibido quando há 2 ou mais páginas de regras (quando há apenas 1, o Hub abre o `TextNode` diretamente). |
-| `explorar_local_page.dart` | Capa inline opcional (`Croqui.paginas.capa`), botão `"Abrir no Google Maps"` em primeiro lugar (usando `urlGoogleMaps` ou coordenadas `localizacao`), seguido pelos cards de `Croqui.paginas.explorar` na ordem do Protobuf. |
-| `comunidade_pico_page.dart` | Páginas de `Croqui.paginas.comunidade` na ordem do Protobuf (incluindo créditos e patrocinadores) e card estruturado de associação local quando configurado (quando há apenas 1 página e sem associação local, o Hub abre o `TextNode` diretamente). |
+| `regras_pico_page.dart` | Conteúdo base inline opcional (`Croqui.paginas.regras.conteudo`) seguido pelas subpáginas de `Croqui.paginas.regras.subpaginas` na ordem do Protobuf (quando há apenas o conteúdo base ou apenas 1 subpágina sem base, o Hub abre o `TextNode` diretamente). |
+| `explorar_local_page.dart` | Conteúdo base inline opcional (`Croqui.paginas.explorar.conteudo`), botão `"Abrir no Google Maps"` em primeiro lugar (usando `urlGoogleMaps` ou coordenadas `localizacao`), seguido pelos cards de `Croqui.paginas.explorar.subpaginas` na ordem do Protobuf. |
+| `comunidade_pico_page.dart` | Conteúdo base inline opcional (`Croqui.paginas.comunidade.conteudo`), subpáginas de `Croqui.paginas.comunidade.subpaginas` na ordem do Protobuf (incluindo créditos e patrocinadores) e card estruturado de associação local quando configurado (quando há apenas o conteúdo base ou apenas 1 subpágina sem base e sem associação local, o Hub abre o `TextNode` diretamente). |
 | `apoie_pico_page.dart` | Chaves Pix e informações de manutenção de vias e acessos do pico. |

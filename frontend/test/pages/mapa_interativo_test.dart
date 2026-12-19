@@ -4212,11 +4212,13 @@ void main() {
           final croqui = Croqui()
             ..id = 'pico_reuso'
             ..paginas = PaginasCroqui(
-              explorar: [
-                PaginaTexto()
-                  ..uid = 'pg_1'
-                  ..titulo = 'Pagina 1',
-              ],
+              explorar: SecaoPaginas(
+                subpaginas: [
+                  PaginaTexto()
+                    ..uid = 'pg_1'
+                    ..titulo = 'Pagina 1',
+                ],
+              ),
             );
 
           final resolverPreexistente = DatasetResolver(pico: pico, croqui: croqui);

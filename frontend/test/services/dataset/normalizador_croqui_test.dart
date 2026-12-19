@@ -36,7 +36,8 @@ void main() {
       final pagina = PaginaTexto()..titulo = 'Regras de Acesso';
       final croqui = Croqui()
         ..picos.add(pico)
-        ..paginas = (PaginasCroqui()..regras.add(pagina));
+        ..paginas = (PaginasCroqui()
+          ..regras = (SecaoPaginas()..subpaginas.add(pagina)));
 
       NormalizadorCroqui.normalizarCroqui(croqui);
 

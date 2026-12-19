@@ -468,11 +468,18 @@ class PicoViewModel extends ChangeNotifier {
     );
   }
 
-  /// Registra telemetria e decide se o card de Regras abre um modal direto (1 página) ou submenu.
+  /// Registra telemetria e decide se o card de Regras abre um modal direto ou submenu.
   DestinoSecaoTextoPico resolverAberturaRegras() {
     TelemetryService.instance.logNavegacaoPicoHub(cragId, 'abrir_regras');
+    final conteudoBase = paginas_croqui.obterConteudoBaseRegras(croqui);
     final paginasRegras = regras;
-    if (paginasRegras.length == 1) {
+    if (conteudoBase.isNotEmpty && paginasRegras.isEmpty) {
+      return AbrirPaginaTextoDiretaPico(
+        titulo: tr(ChaveTexto.picoCardRegrasTitulo),
+        conteudo: conteudoBase,
+      );
+    }
+    if (conteudoBase.isEmpty && paginasRegras.length == 1) {
       final unica = paginasRegras.first;
       return AbrirPaginaTextoDiretaPico(
         titulo: unica.titulo,
@@ -485,13 +492,22 @@ class PicoViewModel extends ChangeNotifier {
   /// Registra telemetria e decide se o card de Comunidade abre modal direto ou submenu.
   DestinoSecaoTextoPico resolverAberturaComunidade() {
     TelemetryService.instance.logNavegacaoPicoHub(cragId, 'abrir_comunidade');
+    final conteudoBase = paginas_croqui.obterConteudoBaseComunidade(croqui);
     final paginasComunidade = comunidade;
-    if (paginasComunidade.length == 1 && !temAssociacaoLocal) {
-      final unica = paginasComunidade.first;
-      return AbrirPaginaTextoDiretaPico(
-        titulo: unica.titulo,
-        conteudo: unica.conteudo.conteudo,
-      );
+    if (!temAssociacaoLocal) {
+      if (conteudoBase.isNotEmpty && paginasComunidade.isEmpty) {
+        return AbrirPaginaTextoDiretaPico(
+          titulo: tr(ChaveTexto.picoCardComunidadeTitulo),
+          conteudo: conteudoBase,
+        );
+      }
+      if (conteudoBase.isEmpty && paginasComunidade.length == 1) {
+        final unica = paginasComunidade.first;
+        return AbrirPaginaTextoDiretaPico(
+          titulo: unica.titulo,
+          conteudo: unica.conteudo.conteudo,
+        );
+      }
     }
     return const AbrirSubpaginaSecaoPico();
   }

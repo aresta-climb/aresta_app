@@ -877,32 +877,38 @@ void main() {
 
       final croqui = Croqui(
         paginas: PaginasCroqui(
-          regras: [
-            PaginaTexto(
-              uid: 'reg1',
-              titulo: 'Regras de Conduta',
-              conteudo: ArquivoMarkdown(conteudo: 'Texto regras'),
-            ),
-          ],
-          explorar: [
-            PaginaTexto(
-              uid: 'exp1',
-              titulo: 'Como chegar',
-              conteudo: ArquivoMarkdown(conteudo: 'Texto acesso'),
-            ),
-          ],
-          comunidade: [
-            PaginaTexto(
-              uid: 'com1',
-              titulo: 'Comunidade local',
-              conteudo: ArquivoMarkdown(conteudo: 'Texto comunidade'),
-            ),
-            PaginaTexto(
-              uid: 'com2',
-              titulo: 'Créditos e Autores',
-              conteudo: ArquivoMarkdown(conteudo: 'Texto autores'),
-            ),
-          ],
+          regras: SecaoPaginas(
+            subpaginas: [
+              PaginaTexto(
+                uid: 'reg1',
+                titulo: 'Regras de Conduta',
+                conteudo: ArquivoMarkdown(conteudo: 'Texto regras'),
+              ),
+            ],
+          ),
+          explorar: SecaoPaginas(
+            subpaginas: [
+              PaginaTexto(
+                uid: 'exp1',
+                titulo: 'Como chegar',
+                conteudo: ArquivoMarkdown(conteudo: 'Texto acesso'),
+              ),
+            ],
+          ),
+          comunidade: SecaoPaginas(
+            subpaginas: [
+              PaginaTexto(
+                uid: 'com1',
+                titulo: 'Comunidade local',
+                conteudo: ArquivoMarkdown(conteudo: 'Texto comunidade'),
+              ),
+              PaginaTexto(
+                uid: 'com2',
+                titulo: 'Créditos e Autores',
+                conteudo: ArquivoMarkdown(conteudo: 'Texto autores'),
+              ),
+            ],
+          ),
         ),
       );
 
@@ -1364,25 +1370,29 @@ void main() {
           ..estado = 'MG';
         final croqui = Croqui(
           paginas: PaginasCroqui(
-            regras: [
-              PaginaTexto(
-                uid: 'r1',
-                titulo: 'Regra Ambiental',
-                conteudo: ArquivoMarkdown(conteudo: 'Não deixe lixo.'),
-              ),
-              PaginaTexto(
-                uid: 'r2',
-                titulo: 'Regra de Acesso',
-                conteudo: ArquivoMarkdown(conteudo: 'Feche a porteira.'),
-              ),
-            ],
-            comunidade: [
-              PaginaTexto(
-                uid: 'c1',
-                titulo: 'Comunidade Local',
-                conteudo: ArquivoMarkdown(conteudo: 'Grupo WhatsApp'),
-              ),
-            ],
+            regras: SecaoPaginas(
+              subpaginas: [
+                PaginaTexto(
+                  uid: 'r1',
+                  titulo: 'Regra Ambiental',
+                  conteudo: ArquivoMarkdown(conteudo: 'Não deixe lixo.'),
+                ),
+                PaginaTexto(
+                  uid: 'r2',
+                  titulo: 'Regra de Acesso',
+                  conteudo: ArquivoMarkdown(conteudo: 'Feche a porteira.'),
+                ),
+              ],
+            ),
+            comunidade: SecaoPaginas(
+              subpaginas: [
+                PaginaTexto(
+                  uid: 'c1',
+                  titulo: 'Comunidade Local',
+                  conteudo: ArquivoMarkdown(conteudo: 'Grupo WhatsApp'),
+                ),
+              ],
+            ),
           ),
         );
 

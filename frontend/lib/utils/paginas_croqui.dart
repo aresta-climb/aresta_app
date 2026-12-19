@@ -27,41 +27,74 @@ String? resolverUrlGoogleMapsPico(Pico pico) {
   return null;
 }
 
-/// Indica se o [croqui] possui capa textual em `Croqui.paginas.capa` com conteúdo não vazio.
-bool temCapaCroqui(Croqui croqui) {
-  return croqui.hasPaginas() &&
-      croqui.paginas.hasCapa() &&
-      croqui.paginas.capa.conteudo.trim().isNotEmpty;
+String _extrairConteudoBase(SecaoPaginas secao) {
+  if (!secao.hasConteudo()) return '';
+  final texto = secao.conteudo.conteudo;
+  return texto.trim().isNotEmpty ? texto : '';
 }
 
-/// Retorna as páginas de regras declaradas em `Croqui.paginas.regras` na ordem do Protobuf.
+/// Retorna o texto Markdown base de `Croqui.paginas.regras.conteudo`, ou vazio quando ausente.
+String obterConteudoBaseRegras(Croqui croqui) {
+  if (!croqui.hasPaginas() || !croqui.paginas.hasRegras()) return '';
+  return _extrairConteudoBase(croqui.paginas.regras);
+}
+
+/// Retorna o texto Markdown base de `Croqui.paginas.explorar.conteudo`, ou vazio quando ausente.
+String obterConteudoBaseExplorar(Croqui croqui) {
+  if (!croqui.hasPaginas() || !croqui.paginas.hasExplorar()) return '';
+  return _extrairConteudoBase(croqui.paginas.explorar);
+}
+
+/// Retorna o texto Markdown base de `Croqui.paginas.comunidade.conteudo`, ou vazio quando ausente.
+String obterConteudoBaseComunidade(Croqui croqui) {
+  if (!croqui.hasPaginas() || !croqui.paginas.hasComunidade()) return '';
+  return _extrairConteudoBase(croqui.paginas.comunidade);
+}
+
+/// Indica se `Croqui.paginas.regras.conteudo` possui Markdown não vazio.
+bool temConteudoBaseRegras(Croqui croqui) =>
+    obterConteudoBaseRegras(croqui).isNotEmpty;
+
+/// Indica se `Croqui.paginas.explorar.conteudo` possui Markdown não vazio.
+bool temConteudoBaseExplorar(Croqui croqui) =>
+    obterConteudoBaseExplorar(croqui).isNotEmpty;
+
+/// Indica se `Croqui.paginas.comunidade.conteudo` possui Markdown não vazio.
+bool temConteudoBaseComunidade(Croqui croqui) =>
+    obterConteudoBaseComunidade(croqui).isNotEmpty;
+
+/// Retorna as subpáginas de regras declaradas em `Croqui.paginas.regras.subpaginas` na ordem do Protobuf.
 List<PaginaTexto> obterPaginasRegras(Croqui croqui) {
-  if (!croqui.hasPaginas()) return const [];
-  return croqui.paginas.regras;
+  if (!croqui.hasPaginas() || !croqui.paginas.hasRegras()) return const [];
+  return croqui.paginas.regras.subpaginas;
 }
 
-/// Retorna as páginas de exploração declaradas em `Croqui.paginas.explorar` na ordem do Protobuf.
+/// Retorna as subpáginas de exploração declaradas em `Croqui.paginas.explorar.subpaginas` na ordem do Protobuf.
 List<PaginaTexto> obterPaginasExplorar(Croqui croqui) {
-  if (!croqui.hasPaginas()) return const [];
-  return croqui.paginas.explorar;
+  if (!croqui.hasPaginas() || !croqui.paginas.hasExplorar()) return const [];
+  return croqui.paginas.explorar.subpaginas;
 }
 
-/// Retorna as páginas de comunidade declaradas em `Croqui.paginas.comunidade` na ordem do Protobuf.
+/// Retorna as subpáginas de comunidade declaradas em `Croqui.paginas.comunidade.subpaginas` na ordem do Protobuf.
 List<PaginaTexto> obterPaginasComunidade(Croqui croqui) {
-  if (!croqui.hasPaginas()) return const [];
-  return croqui.paginas.comunidade;
+  if (!croqui.hasPaginas() || !croqui.paginas.hasComunidade()) return const [];
+  return croqui.paginas.comunidade.subpaginas;
 }
 
-/// Itera todas as instâncias de [PaginaTexto] presentes em `Croqui.paginas` (`regras`, `explorar` e `comunidade`).
+/// Itera todas as instâncias de [PaginaTexto] presentes nas `subpaginas` de `Croqui.paginas`.
 Iterable<PaginaTexto> listarTodasPaginasTexto(Croqui croqui) sync* {
   if (!croqui.hasPaginas()) return;
-  yield* croqui.paginas.regras;
-  yield* croqui.paginas.explorar;
-  yield* croqui.paginas.comunidade;
+  if (croqui.paginas.hasRegras()) yield* croqui.paginas.regras.subpaginas;
+  if (croqui.paginas.hasExplorar()) yield* croqui.paginas.explorar.subpaginas;
+  if (croqui.paginas.hasComunidade()) {
+    yield* croqui.paginas.comunidade.subpaginas;
+  }
 }
 
-/// Indica se a seção `Regras e recomendações` possui ao menos uma página para exibição no Hub.
-bool temConteudoRegras(Croqui croqui) => obterPaginasRegras(croqui).isNotEmpty;
+/// Indica se a seção `Regras e recomendações` possui conteúdo base ou subpáginas para exibição no Hub.
+bool temConteudoRegras(Croqui croqui) {
+  return temConteudoBaseRegras(croqui) || obterPaginasRegras(croqui).isNotEmpty;
+}
 
 /// Indica se o [pico] possui dados estruturados completos de associação local (nome e URL).
 bool temAssociacaoLocal(Pico pico) {
@@ -71,13 +104,15 @@ bool temAssociacaoLocal(Pico pico) {
 
 /// Indica se a seção `Explorar Local` possui ao menos um elemento para exibição no Hub.
 bool temConteudoExplorarLocal(Croqui croqui, Pico pico) {
-  return temCapaCroqui(croqui) ||
+  return temConteudoBaseExplorar(croqui) ||
       obterPaginasExplorar(croqui).isNotEmpty ||
       pico.descricao.trim().isNotEmpty ||
       resolverUrlGoogleMapsPico(pico) != null;
 }
 
-/// Indica se a seção `Comunidade` possui ao menos uma página ou associação local configurada.
+/// Indica se a seção `Comunidade` possui conteúdo base, subpágina ou associação local configurada.
 bool temConteudoComunidade(Croqui croqui, Pico pico) {
-  return obterPaginasComunidade(croqui).isNotEmpty || temAssociacaoLocal(pico);
+  return temConteudoBaseComunidade(croqui) ||
+      obterPaginasComunidade(croqui).isNotEmpty ||
+      temAssociacaoLocal(pico);
 }

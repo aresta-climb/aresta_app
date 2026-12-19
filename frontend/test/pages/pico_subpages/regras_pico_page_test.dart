@@ -15,22 +15,29 @@ import 'package:frontend/theme/cores_app.dart';
 void main() {
   group('RegrasPicoPage', () {
     testWidgets(
-      'renderiza páginas de regras na ordem exata do Protobuf e abre TextNode único ao tocar',
+      'renderiza conteúdo base inline no topo seguido das subpáginas de regras na ordem exata do Protobuf e abre TextNode único ao tocar',
       (tester) async {
         final pico = Pico()..nome = 'Pedra Grande';
-        final paginas = [
-          PaginaTexto(
-            uid: 'regra1',
-            titulo: 'Conduta na Rocha',
-            subtitulo: 'Preservação e mínimo impacto',
-            conteudo: ArquivoMarkdown(conteudo: '# Conduta\nRecolha seu lixo.'),
+        final croqui = Croqui(
+          paginas: PaginasCroqui(
+            regras: SecaoPaginas(
+              conteudo: ArquivoMarkdown(conteudo: 'Texto base das regras gerais.'),
+              subpaginas: [
+                PaginaTexto(
+                  uid: 'regra1',
+                  titulo: 'Conduta na Rocha',
+                  subtitulo: 'Preservação e mínimo impacto',
+                  conteudo: ArquivoMarkdown(conteudo: '# Conduta\nRecolha seu lixo.'),
+                ),
+                PaginaTexto(
+                  uid: 'regra2',
+                  titulo: 'Acesso à Propriedade Privada',
+                  conteudo: ArquivoMarkdown(conteudo: 'Respeite as porteiras.'),
+                ),
+              ],
+            ),
           ),
-          PaginaTexto(
-            uid: 'regra2',
-            titulo: 'Acesso à Propriedade Privada',
-            conteudo: ArquivoMarkdown(conteudo: 'Respeite as porteiras.'),
-          ),
-        ];
+        );
 
         final repo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
         final sync = SyncService(datasetRepository: repo);
@@ -56,21 +63,25 @@ void main() {
               child: RegrasPicoPage(
                 pico: pico,
                 cragId: 'pedra_grande',
-                paginas: paginas,
+                croqui: croqui,
               ),
             ),
           ),
         );
         await tester.pumpAndSettle();
 
+        expect(find.text('Texto base das regras gerais.'), findsOneWidget);
         expect(find.text('Conduta na Rocha'), findsOneWidget);
         expect(find.text('Preservação e mínimo impacto'), findsOneWidget);
         expect(find.text('Acesso à Propriedade Privada'), findsOneWidget);
 
+        final posBase =
+            tester.getTopLeft(find.text('Texto base das regras gerais.')).dy;
         final posPrimeira = tester.getTopLeft(find.text('Conduta na Rocha')).dy;
         final posSegunda = tester
             .getTopLeft(find.text('Acesso à Propriedade Privada'))
             .dy;
+        expect(posBase, lessThan(posPrimeira));
         expect(posPrimeira, lessThan(posSegunda));
 
         await tester.tap(find.text('Acesso à Propriedade Privada'));

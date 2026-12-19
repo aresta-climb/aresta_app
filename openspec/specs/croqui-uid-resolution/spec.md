@@ -23,7 +23,7 @@ O sistema MUST normalizar qualquer instância de `Croqui` ou `Pico` uma única v
 - **THEN** o sistema reconhece que a instância já está normalizada e retorna em tempo constante O(1) sem percorrer novamente a árvore de grupos, setores, escaladas e mapas
 
 ### Requirement: Indexação e Resolução O(1) por UID de Páginas, Grupos, Setores e Escaladas
-O sistema MUST indexar em uma única passada O(N) durante o carregamento do `Pico` todas as entidades estruturais portadoras de identificadores únicos (`PaginaTexto` de `Croqui.paginas`, `Grupo`, `Setor` e `Escalada`), disponibilizando consultas em tempo constante O(1) por UID através do `DatasetResolver`.
+O sistema MUST indexar em uma única passada O(N) durante o carregamento do `Pico` todas as entidades estruturais portadoras de identificadores únicos (`PaginaTexto` em `Croqui.paginas.{regras,explorar,comunidade}.subpaginas`, `Grupo`, `Setor` e `Escalada`), disponibilizando consultas em tempo constante O(1) por UID através do `DatasetResolver`.
 
 #### Scenario: Resolução direta de Escalada por UID
 - **WHEN** o `DatasetResolver` consulta um UID correspondente a uma `Escalada`
@@ -38,7 +38,7 @@ O sistema MUST indexar em uma única passada O(N) durante o carregamento do `Pic
 - **THEN** ele retorna imediatamente o `ResolvedDataset` com o `Grupo` e o `tipo` igual a `grupo`
 
 #### Scenario: Resolução direta de Página Textual por UID
-- **WHEN** o `DatasetResolver` consulta um UID correspondente a uma `PaginaTexto` em `paginas.regras`, `paginas.explorar` ou `paginas.comunidade`
+- **WHEN** o `DatasetResolver` consulta um UID correspondente a uma `PaginaTexto` em `paginas.regras.subpaginas`, `paginas.explorar.subpaginas` ou `paginas.comunidade.subpaginas`
 - **THEN** ele retorna imediatamente o `ResolvedDataset` com a `PaginaTexto` e o `tipo` igual a `pagina`
 
 ### Requirement: Associação Direta de Ocorrências em Mapas ao ResolvedDataset
