@@ -32,6 +32,7 @@ lib/view/
 └── view_models/                          - Gerenciamento de estado e comandos de tela
     ├── login_view_model.dart             - Fluxo sem senha (OTP de 6 dígitos por e-mail, Google e Apple) e atalhos offline sem conta
     ├── hub_perfil_caderneta_view_model.dart - Estado do perfil, foto, métricas, contagem de croquis salvos, saída e exclusão de conta
+    ├── excluir_conta_view_model.dart     - Estado da tela de confirmação reforçada de exclusão de conta (trava dupla, bloqueio e erro inline)
     ├── edicao_perfil_view_model.dart     - Estado do diálogo de edição de nome e foto
     ├── perfil_view_model.dart            - Estatísticas, histórico de cadenas e alertas do usuário na Caderneta
     ├── via_view_model.dart               - Estado da ViaPage, votação de grau, alertas com desfazer, Pix e compartilhamento

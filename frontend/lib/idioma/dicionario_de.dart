@@ -699,9 +699,35 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
   ChaveTexto.perfilSairPergunta: 'Wirklich abmelden?',
   ChaveTexto.perfilSairCorpo:
       'Dein lokales Tourenbuch bleibt sicher auf diesem Gerät erhalten.',
-  ChaveTexto.perfilExcluirPergunta: 'Konto dauerhaft löschen?',
-  ChaveTexto.perfilExcluirCorpo:
-      'Dies kann nicht rückgängig gemacht werden. Konto, Profilbild und alle synchronisierten Begehungen werden dauerhaft gelöscht.',
+  ChaveTexto.perfilPrivacidadeZonaPerigo: 'GEFAHRENZONE',
+  ChaveTexto.perfilExcluirAlertaIrreversivelTitulo:
+      'Diese Aktion kann NICHT rückgängig gemacht werden',
+  ChaveTexto.perfilExcluirAlertaIrreversivelCorpo:
+      'Nach Bestätigung werden dein Konto und deine persönlichen Daten sofort und dauerhaft gelöscht. Eine Wiederherstellung ist nicht möglich.',
+  ChaveTexto.perfilExcluirOQueSeraApagadoTitulo:
+      'WAS DAUERHAFT GELÖSCHT WIRD',
+  ChaveTexto.perfilExcluirPerdaEcossistema:
+      'Dein Zugangskonto und öffentliches Profil im gesamten Ökosystem (Aresta Climb, Fixalog und Aresta Editor), samt Name, Verein/Verband, öffentlicher ID und Google-, Apple- oder E-Mail-Verknüpfung.',
+  ChaveTexto.perfilExcluirPerdaFoto:
+      'Dein Profilbild wird dauerhaft von unseren Servern entfernt.',
+  ChaveTexto.perfilExcluirPerdaCadernetaVazia:
+      'Dein gesamtes privates Tourenbuch in der Cloud und auf diesem Gerät.',
+  ChaveTexto.perfilExcluirPerdaCadernetaComDados:
+      'Dein gesamtes privates Tourenbuch in der Cloud und auf diesem Gerät (Begehungen: {cadenas} · Versuche: {tentativas} · Routen: {vias}).',
+  ChaveTexto.perfilExcluirOQuePermaneceTitulo: 'WAS ERHALTEN BLEIBT',
+  ChaveTexto.perfilExcluirPermaneceContribuicoes:
+      'Frühere Community-Beiträge (Gradstimmen, Beta-Kommentare, Warnungen und Topo-Beiträge) bleiben ohne Personenbezug im offenen Bestand erhalten (ODbL-1.0-Lizenz).',
+  ChaveTexto.perfilExcluirPermaneceCroquisOffline:
+      'Offline gespeicherte Topos bleiben auf diesem Gerät erhalten.',
+  ChaveTexto.perfilExcluirCheckboxCiencia:
+      'Ich verstehe, dass mein Konto und mein gesamtes Tourenbuch dauerhaft verloren gehen und diese Aktion NICHT rückgängig gemacht werden kann.',
+  ChaveTexto.perfilExcluirInstrucaoNome:
+      'Gib zur Bestätigung unten deinen Profilnamen ein:',
+  ChaveTexto.perfilExcluirInstrucaoPalavraChave:
+      'Gib zur Bestätigung unten das Wort ein:',
+  ChaveTexto.perfilExcluirCampoHint: 'Gib „{alvo}“ ein',
+  ChaveTexto.perfilExcluirBtnDefinitivo: 'Konto dauerhaft löschen',
+  ChaveTexto.perfilExcluirEmAndamento: 'Konto wird dauerhaft gelöscht...',
   ChaveTexto.homeSalvosOfflineTitulo: 'OFFLINE GESPEICHERT ({n})',
   ChaveTexto.homeVerTodosCroquis: 'ALLE ANSEHEN ->',
   ChaveTexto.meusCroquisExplorarBtn: 'Topos entdecken',

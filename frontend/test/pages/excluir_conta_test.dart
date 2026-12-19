@@ -1,0 +1,377 @@
+// SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+// SPDX-License-Identifier: MPL-2.0
+
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/idioma/tradutor_app.dart';
+import 'package:frontend/pages/excluir_conta.dart';
+import 'package:frontend/theme/cores_app.dart';
+import 'package:frontend/view/view_models/excluir_conta_view_model.dart';
+
+void main() {
+  setUp(() {
+    ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
+  });
+
+  Widget criarApp({required Widget home}) {
+    return MaterialApp(
+      theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+      home: home,
+    );
+  }
+
+  group('PaginaExcluirConta', () {
+    testWidgets(
+      'exibe aviso de irreversibilidade, impactos reais da caderneta e nota do que permanece',
+      (tester) async {
+        await tester.pumpWidget(
+          criarApp(
+            home: PaginaExcluirConta(
+              nomePublico: 'João Magalhães 🧗‍♂️',
+              totalCadenas: 12,
+              totalTentativas: 5,
+              totalVias: 9,
+              aoExecutarExclusao: () async => null,
+            ),
+          ),
+        );
+
+        expect(find.byKey(const Key('pagina_excluir_conta')), findsOneWidget);
+        expect(find.text(tr(ChaveTexto.perfilPrivacidadeZonaPerigo)), findsOneWidget);
+        expect(
+          find.text(tr(ChaveTexto.perfilExcluirAlertaIrreversivelTitulo)),
+          findsOneWidget,
+        );
+        expect(
+          find.text(tr(ChaveTexto.perfilExcluirPerdaEcossistema)),
+          findsOneWidget,
+        );
+        expect(
+          find.text(tr(ChaveTexto.perfilExcluirPerdaFoto)),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            tr(ChaveTexto.perfilExcluirPerdaCadernetaComDados, {
+              'cadenas': 12,
+              'tentativas': 5,
+              'vias': 9,
+            }),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.text(tr(ChaveTexto.perfilExcluirPermaneceContribuicoes)),
+          findsOneWidget,
+        );
+        expect(
+          find.text(tr(ChaveTexto.perfilExcluirPermaneceCroquisOffline)),
+          findsOneWidget,
+        );
+        expect(find.text('João Magalhães 🧗‍♂️'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'exibe texto simples da caderneta quando não há ascensões registradas e usa fallback para nome só com emojis',
+      (tester) async {
+        await tester.pumpWidget(
+          criarApp(
+            home: PaginaExcluirConta(
+              nomePublico: '🧗‍♂️⛰️',
+              aoExecutarExclusao: () async => null,
+            ),
+          ),
+        );
+
+        expect(
+          find.text(tr(ChaveTexto.perfilExcluirPerdaCadernetaVazia)),
+          findsOneWidget,
+        );
+        expect(
+          find.text(tr(ChaveTexto.perfilExcluirInstrucaoPalavraChave)),
+          findsOneWidget,
+        );
+        expect(find.text(tr(ChaveTexto.comumExcluirCaixaAlta)), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'só habilita o botão destrutivo com checkbox marcado e nome válido sem emojis extras',
+      (tester) async {
+        var executou = false;
+
+        await tester.pumpWidget(
+          criarApp(
+            home: PaginaExcluirConta(
+              nomePublico: 'João Magalhães 🧗‍♂️',
+              aoExecutarExclusao: () async {
+                executou = true;
+                return null;
+              },
+            ),
+          ),
+        );
+
+        ElevatedButton botaoConfirmar() => tester.widget<ElevatedButton>(
+          find.byKey(const Key('btn_confirmar_exclusao_conta')),
+        );
+
+        // Inicialmente desabilitado
+        expect(botaoConfirmar().onPressed, isNull);
+
+        // Apenas marcar checkbox mantém desabilitado
+        await tester.ensureVisible(
+          find.byKey(const Key('checkbox_ciencia_exclusao_conta')),
+        );
+        await tester.tap(
+          find.byKey(const Key('checkbox_ciencia_exclusao_conta')),
+        );
+        await tester.pump();
+        expect(botaoConfirmar().onPressed, isNull);
+
+        // Emoji diferente mantém desabilitado
+        await tester.ensureVisible(
+          find.byKey(const Key('campo_confirmacao_exclusao_conta')),
+        );
+        await tester.enterText(
+          find.byKey(const Key('campo_confirmacao_exclusao_conta')),
+          'joao magalhaes 😈',
+        );
+        await tester.pump();
+        expect(botaoConfirmar().onPressed, isNull);
+
+        // Nome válido sem acento e sem emoji habilita o botão
+        await tester.enterText(
+          find.byKey(const Key('campo_confirmacao_exclusao_conta')),
+          'joao magalhaes',
+        );
+        await tester.pump();
+        expect(botaoConfirmar().onPressed, isNotNull);
+
+        expect(executou, isFalse);
+      },
+    );
+
+    testWidgets(
+      'bloqueia saída durante exclusão em andamento e fecha retornando true após sucesso',
+      (tester) async {
+        final completador = Completer<String?>();
+        bool? resultadoRota;
+
+        await tester.pumpWidget(
+          criarApp(
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: ElevatedButton(
+                    onPressed: () async {
+                      resultadoRota = await abrirPaginaExcluirConta(
+                        context,
+                        nomePublico: 'Renato S.',
+                        totalCadenas: 2,
+                        totalTentativas: 1,
+                        totalVias: 2,
+                        aoExecutarExclusao: () => completador.future,
+                      );
+                    },
+                    child: const Text('Abrir'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Abrir'));
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(
+          find.byKey(const Key('checkbox_ciencia_exclusao_conta')),
+        );
+        await tester.tap(
+          find.byKey(const Key('checkbox_ciencia_exclusao_conta')),
+        );
+        await tester.ensureVisible(
+          find.byKey(const Key('campo_confirmacao_exclusao_conta')),
+        );
+        await tester.enterText(
+          find.byKey(const Key('campo_confirmacao_exclusao_conta')),
+          'renato s.',
+        );
+        await tester.pump();
+
+        await tester.ensureVisible(
+          find.byKey(const Key('btn_confirmar_exclusao_conta')),
+        );
+        await tester.tap(find.byKey(const Key('btn_confirmar_exclusao_conta')));
+        await tester.pump();
+
+        // Carregamento bloqueante ativo: PopScope bloqueia pop e exibe progresso
+        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+        expect(
+          find.text(tr(ChaveTexto.perfilExcluirEmAndamento)),
+          findsOneWidget,
+        );
+        final popScope = tester.widget<PopScope>(find.byType(PopScope));
+        expect(popScope.canPop, isFalse);
+
+        // Conclui com sucesso e fecha a página retornando true
+        completador.complete(null);
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('pagina_excluir_conta')), findsNothing);
+        expect(resultadoRota, isTrue);
+      },
+    );
+
+    testWidgets(
+      'mantém tela aberta com banner inline em caso de erro e permite cancelar retornando false',
+      (tester) async {
+        bool? resultadoRota;
+        final vm = ExcluirContaViewModel(
+          nomePublico: 'Carlos',
+          palavraChaveFallback: 'EXCLUIR',
+          aoExecutarExclusao: () async => 'Sem conexão com a internet.',
+        );
+        addTearDown(vm.dispose);
+
+        await tester.pumpWidget(
+          criarApp(
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: ElevatedButton(
+                    onPressed: () async {
+                      resultadoRota = await Navigator.of(context).push<bool>(
+                        MaterialPageRoute<bool>(
+                          fullscreenDialog: true,
+                          builder: (_) => PaginaExcluirConta(
+                            nomePublico: 'Carlos',
+                            aoExecutarExclusao: () async => null,
+                            viewModel: vm,
+                          ),
+                        ),
+                      );
+                    },
+                    child: const Text('Abrir'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Abrir'));
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(
+          find.byKey(const Key('checkbox_ciencia_exclusao_conta')),
+        );
+        await tester.tap(
+          find.byKey(const Key('checkbox_ciencia_exclusao_conta')),
+        );
+        await tester.ensureVisible(
+          find.byKey(const Key('campo_confirmacao_exclusao_conta')),
+        );
+        await tester.enterText(
+          find.byKey(const Key('campo_confirmacao_exclusao_conta')),
+          'carlos',
+        );
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+
+        // Permanece na tela exibindo banner de erro inline
+        expect(find.byKey(const Key('pagina_excluir_conta')), findsOneWidget);
+        expect(
+          find.byKey(const Key('banner_erro_exclusao_conta')),
+          findsOneWidget,
+        );
+        expect(find.text('Sem conexão com a internet.'), findsOneWidget);
+
+        // Cancelar fecha a página retornando false
+        await tester.ensureVisible(
+          find.byKey(const Key('btn_cancelar_exclusao_conta')),
+        );
+        await tester.tap(find.byKey(const Key('btn_cancelar_exclusao_conta')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('pagina_excluir_conta')), findsNothing);
+        expect(resultadoRota, isFalse);
+      },
+    );
+
+    testWidgets(
+      'permite fechar a tela pelo botão da barra superior retornando false',
+      (tester) async {
+        bool? resultadoRota;
+
+        await tester.pumpWidget(
+          criarApp(
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: ElevatedButton(
+                    onPressed: () async {
+                      resultadoRota = await abrirPaginaExcluirConta(
+                        context,
+                        nomePublico: 'Marina',
+                        aoExecutarExclusao: () async => null,
+                      );
+                    },
+                    child: const Text('Abrir'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Abrir'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('btn_fechar_excluir_conta')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('pagina_excluir_conta')), findsNothing);
+        expect(resultadoRota, isFalse);
+      },
+    );
+
+    testWidgets(
+      'não causa overflow em tela ultracompacta (320x568) com escala de fonte aumentada (1.5x)',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 568);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: const TextScaler.linear(1.5)),
+              child: child!,
+            ),
+            home: PaginaExcluirConta(
+              nomePublico: 'Escalador Com Nome Bem Longo 🧗‍♂️',
+              totalCadenas: 42,
+              totalTentativas: 18,
+              totalVias: 27,
+              aoExecutarExclusao: () async => null,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const Key('pagina_excluir_conta')), findsOneWidget);
+      },
+    );
+  });
+}

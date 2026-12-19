@@ -703,9 +703,35 @@ const Map<ChaveTexto, String> dicionarioPortugues = {
   ChaveTexto.perfilSairPergunta: 'Deseja realmente sair?',
   ChaveTexto.perfilSairCorpo:
       'Sua caderneta pessoal e histórico permanecem preservados com segurança no dispositivo.',
-  ChaveTexto.perfilExcluirPergunta: 'Excluir conta permanentemente?',
-  ChaveTexto.perfilExcluirCorpo:
-      'Esta ação é irreversível. Sua conta, foto de perfil e todas as cadenas sincronizadas serão apagadas permanentemente da nuvem e deste dispositivo.',
+  ChaveTexto.perfilPrivacidadeZonaPerigo: 'ZONA DE PERIGO',
+  ChaveTexto.perfilExcluirAlertaIrreversivelTitulo:
+      'Esta ação NÃO pode ser desfeita',
+  ChaveTexto.perfilExcluirAlertaIrreversivelCorpo:
+      'Ao confirmar, sua conta e seus dados pessoais serão apagados de forma permanente e imediata. Não existe recuperação nem backup posterior.',
+  ChaveTexto.perfilExcluirOQueSeraApagadoTitulo:
+      'O QUE SERÁ APAGADO PERMANENTEMENTE',
+  ChaveTexto.perfilExcluirPerdaEcossistema:
+      'Sua conta de acesso e perfil público em todo o ecossistema (Aresta Climb, Fixalog e Aresta Editor), incluindo nome, clube/associação, ID público e vínculo com Google, Apple ou e-mail.',
+  ChaveTexto.perfilExcluirPerdaFoto:
+      'Sua foto de perfil será removida permanentemente dos nossos servidores.',
+  ChaveTexto.perfilExcluirPerdaCadernetaVazia:
+      'Toda a sua caderneta privada de ascensões na nuvem e neste dispositivo.',
+  ChaveTexto.perfilExcluirPerdaCadernetaComDados:
+      'Toda a sua caderneta privada na nuvem e neste dispositivo (cadenas: {cadenas} · tentativas: {tentativas} · vias: {vias}).',
+  ChaveTexto.perfilExcluirOQuePermaneceTitulo: 'O QUE PERMANECE',
+  ChaveTexto.perfilExcluirPermaneceContribuicoes:
+      'Contribuições comunitárias anteriores (votos de grau, comentários de beta, alertas e colaborações em croquis) permanecem no acervo de forma desidentificada (licença aberta ODbL 1.0).',
+  ChaveTexto.perfilExcluirPermaneceCroquisOffline:
+      'Os croquis baixados offline continuam salvos neste aparelho.',
+  ChaveTexto.perfilExcluirCheckboxCiencia:
+      'Entendo que perderei permanentemente minha conta e toda a minha caderneta, e que esta ação NÃO pode ser desfeita.',
+  ChaveTexto.perfilExcluirInstrucaoNome:
+      'Para confirmar, digite seu nome de perfil abaixo:',
+  ChaveTexto.perfilExcluirInstrucaoPalavraChave:
+      'Para confirmar, digite a palavra abaixo:',
+  ChaveTexto.perfilExcluirCampoHint: 'Digite "{alvo}"',
+  ChaveTexto.perfilExcluirBtnDefinitivo: 'Excluir conta permanentemente',
+  ChaveTexto.perfilExcluirEmAndamento: 'Excluindo conta permanentemente...',
   ChaveTexto.homeSalvosOfflineTitulo: 'SALVOS OFFLINE ({n})',
   ChaveTexto.homeVerTodosCroquis: 'VER TODOS ->',
   ChaveTexto.meusCroquisExplorarBtn: 'Explorar croquis',

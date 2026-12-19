@@ -699,9 +699,35 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
   ChaveTexto.perfilSairPergunta: '¿Seguro que deseas salir?',
   ChaveTexto.perfilSairCorpo:
       'Tu libreta personal e historial permanecen guardados de forma segura en este dispositivo.',
-  ChaveTexto.perfilExcluirPergunta: '¿Eliminar cuenta permanentemente?',
-  ChaveTexto.perfilExcluirCorpo:
-      'Esta acción es irreversible. Tu cuenta, foto de perfil y encadenes sincronizados se borrarán permanentemente de la nube y de este dispositivo.',
+  ChaveTexto.perfilPrivacidadeZonaPerigo: 'ZONA DE PELIGRO',
+  ChaveTexto.perfilExcluirAlertaIrreversivelTitulo:
+      'Esta acción NO se puede deshacer',
+  ChaveTexto.perfilExcluirAlertaIrreversivelCorpo:
+      'Al confirmar, tu cuenta y tus datos personales se borrarán de forma permanente e inmediata. No existe recuperación ni copia de seguridad posterior.',
+  ChaveTexto.perfilExcluirOQueSeraApagadoTitulo:
+      'QUÉ SE BORRARÁ PERMANENTEMENTE',
+  ChaveTexto.perfilExcluirPerdaEcossistema:
+      'Tu cuenta de acceso y perfil público en todo el ecosistema (Aresta Climb, Fixalog y Aresta Editor), incluyendo nombre, club/asociación, ID público y vínculo con Google, Apple o correo.',
+  ChaveTexto.perfilExcluirPerdaFoto:
+      'Tu foto de perfil se eliminará permanentemente de nuestros servidores.',
+  ChaveTexto.perfilExcluirPerdaCadernetaVazia:
+      'Toda tu libreta privada de ascensiones en la nube y en este dispositivo.',
+  ChaveTexto.perfilExcluirPerdaCadernetaComDados:
+      'Toda tu libreta privada en la nube y en este dispositivo (encadenes: {cadenas} · pegues: {tentativas} · vías: {vias}).',
+  ChaveTexto.perfilExcluirOQuePermaneceTitulo: 'QUÉ PERMANECE',
+  ChaveTexto.perfilExcluirPermaneceContribuicoes:
+      'Las contribuciones comunitarias anteriores (votos de grado, comentarios de beta, alertas y colaboraciones en croquis) permanecen en el archivo de forma desidentificada (licencia abierta ODbL 1.0).',
+  ChaveTexto.perfilExcluirPermaneceCroquisOffline:
+      'Los croquis descargados offline siguen guardados en este dispositivo.',
+  ChaveTexto.perfilExcluirCheckboxCiencia:
+      'Entiendo que perderé permanentemente mi cuenta y toda mi libreta, y que esta acción NO se puede deshacer.',
+  ChaveTexto.perfilExcluirInstrucaoNome:
+      'Para confirmar, escribe tu nombre de perfil abajo:',
+  ChaveTexto.perfilExcluirInstrucaoPalavraChave:
+      'Para confirmar, escribe la palabra abajo:',
+  ChaveTexto.perfilExcluirCampoHint: 'Escribe "{alvo}"',
+  ChaveTexto.perfilExcluirBtnDefinitivo: 'Eliminar cuenta permanentemente',
+  ChaveTexto.perfilExcluirEmAndamento: 'Eliminando cuenta permanentemente...',
   ChaveTexto.homeSalvosOfflineTitulo: 'GUARDADOS OFFLINE ({n})',
   ChaveTexto.homeVerTodosCroquis: 'VER TODOS ->',
   ChaveTexto.meusCroquisExplorarBtn: 'Explorar croquis',
