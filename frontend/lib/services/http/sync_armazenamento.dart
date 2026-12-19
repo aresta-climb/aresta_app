@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import '../../aresta_api/proto/generated/indice.pb.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
+import '../../utils/validador_caminho_confinado.dart';
 import '../dataset/normalizador_croqui.dart';
 import '../firebase/app_logger.dart';
 
@@ -199,7 +200,26 @@ class SyncStorage {
   Future<void> applyAtomicFileUpdates({
     required List<String> filesToDelete,
     required Map<String, String> filesToRename,
+    String? diretorioRaizConfinado,
   }) async {
+    if (diretorioRaizConfinado != null && diretorioRaizConfinado.isNotEmpty) {
+      for (final entry in filesToRename.entries) {
+        ValidadorCaminhoConfinado.garantirDentroDaRaiz(
+          diretorioRaizConfinado,
+          entry.key,
+        );
+        ValidadorCaminhoConfinado.garantirDentroDaRaiz(
+          diretorioRaizConfinado,
+          entry.value,
+        );
+      }
+      for (final deletePath in filesToDelete) {
+        ValidadorCaminhoConfinado.garantirDentroDaRaiz(
+          diretorioRaizConfinado,
+          deletePath,
+        );
+      }
+    }
     // 1. Pré-validação Fail-Fast: todos os .tmp precisam existir antes de tocar nos destinos
     for (final tmpPath in filesToRename.keys) {
       if (!await File(tmpPath).exists()) {
