@@ -143,8 +143,12 @@ class SincronizadorPerfilSupabase {
     var clubeFinal = clubeSugerido;
     var existeNoServidor = false;
 
-    final uri = Uri.parse(
-      '$baseUrl$rotaConsultarPerfis?user_id=eq.$userId&select=autor_id_publico,autor_nome_publico,avatar_url,clube_associacao',
+    final uri = Uri.parse('$baseUrl$rotaConsultarPerfis').replace(
+      queryParameters: {
+        'user_id': 'eq.$userId',
+        'select':
+            'autor_id_publico,autor_nome_publico,avatar_url,clube_associacao',
+      },
     );
 
     try {
@@ -203,8 +207,9 @@ class SincronizadorPerfilSupabase {
 
   /// Sincroniza alterações confirmadas de perfil com `public.perfis` (PostgREST),
   /// Cloudflare R2 (`PUT /api/v1/perfil/midia/avatar.webp` ou `DELETE /api/v1/perfil/midia`)
-  /// e GoTrue (`PUT /auth/v1/user`).
-  Future<String?> sincronizarPerfilAtualizado({
+  /// e GoTrue (`PUT /auth/v1/user`), informando se `public.perfis` confirmou a persistência remota.
+  Future<({String? fotoUrl, bool confirmadoNoServidor})>
+  sincronizarPerfilAtualizado({
     required String baseUrl,
     String urlMidiaPerfil = urlServidorPadraoMidiaPerfil,
     required String anonKey,
@@ -227,7 +232,7 @@ class SincronizadorPerfilSupabase {
         : (fotoJaNoR2 ? fotoFinal.trim() : null);
 
     // 1. Grava primeiro a linha em public.perfis garantindo posse sob RLS para o Worker R2
-    await upsertLinhaPerfis(
+    var confirmouNoServidor = await upsertLinhaPerfis(
       baseUrl: baseUrl,
       anonKey: anonKey,
       accessToken: accessToken,
@@ -279,7 +284,7 @@ class SincronizadorPerfilSupabase {
         );
         if (urlR2 != null) {
           urlFotoResolvida = urlR2;
-          await upsertLinhaPerfis(
+          final confirmouFoto = await upsertLinhaPerfis(
             baseUrl: baseUrl,
             anonKey: anonKey,
             accessToken: accessToken,
@@ -289,6 +294,7 @@ class SincronizadorPerfilSupabase {
             fotoUrl: urlFotoResolvida,
             clubeAssociacao: clubeFinal,
           );
+          confirmouNoServidor = confirmouNoServidor && confirmouFoto;
         } else if (fotoFinal != null && fotoFinal.startsWith('data:image/')) {
           urlFotoResolvida = fotoFinal;
         }
@@ -306,7 +312,10 @@ class SincronizadorPerfilSupabase {
       clubeAssociacao: clubeFinal,
     );
 
-    return urlFotoResolvida;
+    return (
+      fotoUrl: urlFotoResolvida,
+      confirmadoNoServidor: confirmouNoServidor,
+    );
   }
 
   Future<Uint8List?> _baixarEConverterFotoExternaOAuth(String urlExterna) async {
@@ -431,7 +440,9 @@ class SincronizadorPerfilSupabase {
 
   /// Realiza upsert da linha do escalador na tabela `public.perfis` via PostgREST,
   /// serializando explicitamente `null` em `avatar_url` e `clube_associacao` quando limpos.
-  Future<void> upsertLinhaPerfis({
+  ///
+  /// Retorna `true` apenas quando o servidor confirma a escrita HTTP `2xx`.
+  Future<bool> upsertLinhaPerfis({
     required String baseUrl,
     required String anonKey,
     required String accessToken,
@@ -441,7 +452,9 @@ class SincronizadorPerfilSupabase {
     required String? fotoUrl,
     String? clubeAssociacao,
   }) async {
-    final uri = Uri.parse('$baseUrl$rotaUpsertPerfil?on_conflict=user_id');
+    final uri = Uri.parse(
+      '$baseUrl$rotaUpsertPerfil',
+    ).replace(queryParameters: const {'on_conflict': 'user_id'});
     try {
       final payload = LinhaPerfilPublico(
         userId: userId,
@@ -466,12 +479,14 @@ class SincronizadorPerfilSupabase {
           uri: uri,
         );
       }
+      return true;
     } catch (e, stackTrace) {
       _registrarFalhaSincronizacao(
         'Falha ao realizar upsert em public.perfis no Supabase',
         e,
         stackTrace,
       );
+      return false;
     }
   }
 }
