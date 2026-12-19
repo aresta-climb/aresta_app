@@ -5,7 +5,9 @@ import 'dart:io';
 import 'dart:isolate';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import '../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../aresta_api/proto/generated/indice.pb.dart';
+import '../dataset/normalizador_croqui.dart';
 import '../firebase/app_logger.dart';
 import 'cliente_http_aresta.dart';
 import 'sync_armazenamento.dart';
@@ -252,14 +254,18 @@ Future<void> downloadIsolateMain(DownloadIsolateArgs args) async {
       return;
     }
 
-    final newPicoData = await storage.readLocalCroqui(tmpPicoFilePath);
-    if (newPicoData == null) {
+    final Croqui newPicoData;
+    try {
+      final bytes = await File(tmpPicoFilePath).readAsBytes();
+      newPicoData = NormalizadorCroqui.deBuffer(bytes);
+    } catch (e, stack) {
       args.sendPort.send(
         DownloadIsolateResult(
           filesToDelete: [],
           filesToRename: {},
-          error: 'Falha ao ler dados do croqui baixado em $tmpPicoFilePath',
-          rastreamentoPilha: StackTrace.current.toString(),
+          error:
+              'Falha ao ler dados do croqui baixado em $tmpPicoFilePath: $e',
+          rastreamentoPilha: stack.toString(),
           teveDivergenciaIntegridade: true,
         ),
       );

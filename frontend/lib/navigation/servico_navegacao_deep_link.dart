@@ -26,6 +26,9 @@ class DeepLinkNavigatorService {
   final LocalizadorDestinoUid localizadorUid;
   final ClienteHttpAresta _httpClient;
 
+  /// Serviço de sincronização compartilhado para reutilizar o ciclo *single-flight* ativo ao conectar prévias.
+  final SyncService? syncService;
+
   /// Callback opcional para conexão com sessão de prévia/PR (retorna o `id` do croqui único, `''` para múltiplos ou `null` em caso de falha).
   final Future<String?> Function(String codigo)? conectorSessaoPrevia;
 
@@ -50,6 +53,7 @@ class DeepLinkNavigatorService {
     TelemetryService? telemetryService,
     LocalizadorDestinoUid? localizadorUid,
     ClienteHttpAresta? httpClient,
+    this.syncService,
     this.conectorSessaoPrevia,
     this.abridorUrlExterna,
   })  : telemetryService = telemetryService ?? TelemetryService.instance,
@@ -90,10 +94,15 @@ class DeepLinkNavigatorService {
         return null;
       }
       await editor.activateExperimental(url: urlResolvida);
-      final servicoSync = SyncService(
-        datasetRepository: datasetRepo,
-        client: _httpClient,
-      );
+      final instanciaAtiva = SyncService.instance;
+      final servicoSync = syncService ??
+          ((instanciaAtiva != null &&
+                  identical(instanciaAtiva.datasetRepository, datasetRepo))
+              ? instanciaAtiva
+              : SyncService(
+                  datasetRepository: datasetRepo,
+                  client: _httpClient,
+                ));
       await servicoSync.syncIndex(auto: false, forceBypassCache: true);
       await servicoSync.tarefaMidiasEmSegundoPlano;
       await datasetRepo.init();

@@ -270,6 +270,7 @@ class SyncService {
 
   final Map<String, Future<bool>> _downloadsPorPicoAtivos = {};
   final Map<String, Future<bool>> _atualizacoesFase2PorPico = {};
+  final Set<String> _picosAguardandoFase2 = <String>{};
   final Map<String, ({bool divergenciaIntegridade, bool falhaConectividade})>
       _diagnosticoDownloadManualPorPico = {};
 
@@ -343,7 +344,13 @@ class SyncService {
       // para evitar escrita e renomeação concorrentes sobre os mesmos arquivos .tmp.
       final atualizacaoFase2EmVoo = _atualizacoesFase2PorPico[id];
       if (atualizacaoFase2EmVoo != null) {
-        final concluiuNaFase2 = await atualizacaoFase2EmVoo;
+        _picosAguardandoFase2.add(id);
+        final bool concluiuNaFase2;
+        try {
+          concluiuNaFase2 = await atualizacaoFase2EmVoo;
+        } finally {
+          _picosAguardandoFase2.remove(id);
+        }
         if (concluiuNaFase2) {
           await datasetRepository.updateDatasetAfterDownload(id);
           TelemetryService.instance.logAcaoExplorar(id, 'baixar');
@@ -1215,7 +1222,10 @@ class SyncService {
           }
 
           if (needsUpdate) {
-            final downloadManualAtivo = _downloadsPorPicoAtivos[newResumo.id];
+            final downloadManualAtivo =
+                _picosAguardandoFase2.contains(newResumo.id)
+                ? null
+                : _downloadsPorPicoAtivos[newResumo.id];
             if (downloadManualAtivo != null) {
               final concluiuManual = await downloadManualAtivo;
               if (concluiuManual) {
