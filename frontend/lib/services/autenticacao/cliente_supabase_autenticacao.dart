@@ -3,10 +3,12 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 import '../../aresta_api/openapi/generated/dart/midia_perfil.dart';
 import '../../aresta_api/openapi/generated/dart/perfil.dart';
 import '../../idioma/tradutor_app.dart';
+import '../firebase/app_logger.dart';
 import '../firebase/remote_config.dart';
 import '../http/cliente_http_aresta.dart';
 import 'autenticador_nativo.dart';
@@ -417,7 +419,8 @@ class ClienteSupabaseAutenticacao {
   }
 
   /// Sincroniza alterações de nome, foto e clube com `public.perfis`, Cloudflare R2 e GoTrue.
-  Future<String?> sincronizarPerfilAtualizado({
+  Future<({String? fotoUrl, bool confirmadoNoServidor})>
+  sincronizarPerfilAtualizado({
     required String anonKey,
     required String accessToken,
     required String userId,
@@ -441,6 +444,51 @@ class ClienteSupabaseAutenticacao {
       removerFoto: removerFoto,
       clubeFinal: clubeFinal,
     );
+  }
+
+  /// Revoga no servidor a sessão GoTrue ativa (`POST /auth/v1/logout?scope=local`)
+  /// usando a rota canônica compilada em `openapi/generated/dart/perfil.dart`.
+  ///
+  /// Falhas transitórias de rede ou tokens já expirados (`401`/`403`) não bloqueiam
+  /// o encerramento local da sessão em campo sem sinal.
+  Future<void> encerrarSessaoRemota({
+    required String anonKey,
+    required String accessToken,
+  }) async {
+    final uri = Uri.parse(
+      '$_baseUrl$rotaEncerrarSessaoAuth',
+    ).replace(queryParameters: const {'scope': 'local'});
+    try {
+      final resposta = await _clienteHttp.post(
+        uri,
+        headers: {
+          'apikey': anonKey.trim(),
+          'Authorization': 'Bearer $accessToken',
+        },
+      );
+      if (resposta.statusCode >= 200 && resposta.statusCode < 300) {
+        return;
+      }
+      if (resposta.statusCode == 401 || resposta.statusCode == 403) {
+        return;
+      }
+      throw HttpException(
+        'HTTP ${resposta.statusCode} $rotaEncerrarSessaoAuth: ${resposta.body}',
+        uri: uri,
+      );
+    } catch (erro, stackTrace) {
+      if (AppLogger.isFalhaConexaoOuTimeout(erro)) {
+        AppLogger.instance.logAviso(
+          '[Autenticacao] Revogação remota de logout adiada por falta de conexão ($erro)',
+        );
+      } else {
+        AppLogger.instance.logError(
+          '[Autenticacao] Falha inesperada ao revogar sessão em $rotaEncerrarSessaoAuth',
+          error: erro,
+          stackTrace: stackTrace,
+        );
+      }
+    }
   }
 
   /// Limpa a pasta do usuário no Cloudflare R2 (*Fail-Fast*) quando há perfil remoto confirmado

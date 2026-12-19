@@ -8,9 +8,11 @@ import 'package:frontend/services/autenticacao/autenticador_nativo.dart';
 import 'package:frontend/services/autenticacao/cliente_supabase_autenticacao.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/autenticacao/tradutor_erros_autenticacao.dart';
+import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import '../../mocks/mock_app_logger.dart';
 
 String _construirJwtComNonce(String sub, String rawNonce) {
   final header = base64UrlEncode(utf8.encode('{"alg":"RS256","typ":"JWT"}'))
@@ -535,7 +537,7 @@ void main() {
         clienteHttp: clienteHttp,
         obterUrlSupabase: () => urlBase,
       );
-      final urlR2 = await clienteProd.sincronizarPerfilAtualizado(
+      final resultadoProd = await clienteProd.sincronizarPerfilAtualizado(
         anonKey: anonKey,
         accessToken: 'jwt-1',
         userId: 'usr-1',
@@ -545,11 +547,12 @@ void main() {
         bytesFotoWebp: bytesWebp,
       );
       expect(
-        urlR2,
+        resultadoProd.fotoUrl,
         equals(
           'https://serving.arestaclimb.com/perfil/$idPublicoLocal/avatar.webp?v=$hashValido',
         ),
       );
+      expect(resultadoProd.confirmadoNoServidor, isTrue);
       expect(hostsMidia.last, equals('https://serving.arestaclimb.com'));
 
       // 2. Loopback Smoke CI -> reutiliza _baseUrl automaticamente
@@ -763,6 +766,61 @@ void main() {
               .having((e) => e.ehErroUsuario, 'ehErroUsuario', isFalse),
         ),
       );
+    });
+
+    test('encerrarSessaoRemota chama POST /auth/v1/logout?scope=local e degrada sem bloquear logout local offline ou sob erro HTTP', () async {
+      final mockLogger = MockAppLogger();
+      AppLogger.instance = mockLogger;
+      addTearDown(AppLogger.resetForTesting);
+
+      var modo = 'ok';
+      Uri? uriRecebida;
+      final cliente = ClienteSupabaseAutenticacao(
+        obterUrlSupabase: () => urlBase,
+        clienteHttp: ClienteHttpAresta.paraTestes(
+          MockClient((req) async {
+            uriRecebida = req.url;
+            if (modo == 'offline') {
+              throw Exception('Sem conexão');
+            }
+            if (modo == '500') {
+              return http.Response('{"msg":"erro interno"}', 500);
+            }
+            if (modo == '401') {
+              return http.Response('{"msg":"token ja expirado"}', 401);
+            }
+            return http.Response('', 204);
+          }),
+        ),
+      );
+
+      await cliente.encerrarSessaoRemota(
+        anonKey: anonKey,
+        accessToken: 'jwt-logout',
+      );
+      expect(uriRecebida?.path, equals('/auth/v1/logout'));
+      expect(uriRecebida?.queryParameters['scope'], equals('local'));
+
+      modo = '401';
+      await cliente.encerrarSessaoRemota(
+        anonKey: anonKey,
+        accessToken: 'jwt-expirado',
+      );
+      expect(mockLogger.recordedErrors, isEmpty);
+
+      modo = 'offline';
+      await cliente.encerrarSessaoRemota(
+        anonKey: anonKey,
+        accessToken: 'jwt-offline',
+      );
+      expect(mockLogger.recordedWarnings, hasLength(1));
+
+      modo = '500';
+      await cliente.encerrarSessaoRemota(
+        anonKey: anonKey,
+        accessToken: 'jwt-500',
+      );
+      expect(mockLogger.recordedErrors, hasLength(1));
     });
   });
 }
