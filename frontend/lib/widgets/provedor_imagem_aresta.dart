@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:io';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import '../services/repositorio_dataset.dart';
@@ -10,6 +11,7 @@ import '../services/firebase/app_logger.dart';
 import '../services/firebase/remote_config.dart';
 import '../services/http/cliente_http_aresta.dart';
 import '../services/http/sync_service.dart';
+import '../utils/validador_caminho_confinado.dart';
 import 'imagem_arquivo_aresta.dart';
 
 /// Provedor unificado e em camadas para resolução de imagens do ecossistema Aresta.
@@ -19,8 +21,7 @@ import 'imagem_arquivo_aresta.dart';
 /// 2. Cache temporário volátil do sistema operacional (`/temp_cache/<picoId>/<caminho>.<hash>`)
 /// 3. Streaming remoto da CDN HTTP com gravação atômica em disco temporário reutilizando
 ///    o pool Keep-Alive de [ClienteHttpAresta].
-class ProvedorImagemAresta {
-  const ProvedorImagemAresta._();
+abstract final class ProvedorImagemAresta {
 
   /// Tempo limite máximo para o download completo de uma imagem remota.
   static const Duration tempoLimiteDownload = Duration(seconds: 15);
@@ -93,6 +94,17 @@ class ProvedorImagemAresta {
       final bool ehUrlAbsoluta =
           caminho.startsWith('http://') || caminho.startsWith('https://');
       if (picoId.trim().isEmpty && !ehUrlAbsoluta) return null;
+      final String slugPico = picoId.trim().isEmpty
+          ? ''
+          : ValidadorCaminhoConfinado.validarSlugPico(picoId);
+      if (!ehUrlAbsoluta) {
+        final semQueryParaValidacao = Uri.tryParse(caminho.trim())?.path;
+        ValidadorCaminhoConfinado.normalizarCaminhoMidiaRelativo(
+          (semQueryParaValidacao != null && semQueryParaValidacao.isNotEmpty)
+              ? semQueryParaValidacao
+              : caminho,
+        );
+      }
 
       ImageProvider? provedorBase;
 
@@ -137,9 +149,6 @@ class ProvedorImagemAresta {
         final repo = datasetRepository ?? DatasetRepository.instance;
         if (repo != null) {
           hashEfetivo = repo.obterSha256DaMidia(picoId, cleanPath);
-          if (hashEfetivo == null && ehThumbnail) {
-            hashEfetivo = repo.obterSha256DaMidia(picoId, 'thumbnails/$picoId.webp');
-          }
         }
       }
 
@@ -153,15 +162,25 @@ class ProvedorImagemAresta {
       }
 
       if (ehThumbnail) {
-        final thumbDownloads = File('$downloadsRoot/thumbnails/$picoId.webp');
+        final thumbDownloads = File(
+          ValidadorCaminhoConfinado.resolverCaminhoConfinado(
+            downloadsRoot,
+            'thumbnails/$slugPico.webp',
+          ),
+        );
         if (thumbDownloads.existsSync()) {
           provedorBase = ImagemArquivoAresta(thumbDownloads, checksumSha256: hashEfetivo);
           origemResolucao = 'downloads';
         }
       }
 
-      final downloadsPicoPath = '$downloadsRoot/$picoId';
-      if (provedorBase == null) {
+      final downloadsPicoPath = slugPico.isEmpty
+          ? ''
+          : ValidadorCaminhoConfinado.resolverCaminhoConfinado(
+              downloadsRoot,
+              slugPico,
+            );
+      if (provedorBase == null && downloadsPicoPath.isNotEmpty) {
         File? localFile = _buscarArquivoNoDiretorio(downloadsPicoPath, caminho);
         if (localFile != null && localFile.existsSync()) {
           provedorBase = ImagemArquivoAresta(localFile, checksumSha256: hashEfetivo);
@@ -231,11 +250,8 @@ class ProvedorImagemAresta {
             if (overrideSync.isNotEmpty) {
               serverBase = overrideSync.replaceAll(RegExp(r'/+$'), '');
             } else {
-              try {
-                serverBase = EditorDeCroqui.instance.activeBaseUrl;
-              } on AssertionError {
-                serverBase = RemoteConfigService.instance.officialServerUrl;
-              }
+              serverBase = EditorDeCroqui.instanciaOuNula?.activeBaseUrl ??
+                  RemoteConfigService.instance.officialServerUrl;
             }
           }
         }
@@ -316,17 +332,11 @@ class ProvedorImagemAresta {
 
       return provedorBase;
     } catch (e, stackTrace) {
-      if (AppLogger.isFalhaConexaoOuTimeout(e)) {
-        AppLogger.instance.logAviso(
-          'Falha de conexão ao resolver provedor de imagem para $picoId em $caminho: $e',
-        );
-      } else {
-        AppLogger.instance.logError(
-          'Erro ao resolver provedor de imagem para $picoId em $caminho',
-          error: e,
-          stackTrace: stackTrace,
-        );
-      }
+      AppLogger.instance.logError(
+        'Erro ao resolver provedor de imagem para $picoId em $caminho',
+        error: e,
+        stackTrace: stackTrace,
+      );
     }
     return null;
   }
@@ -369,8 +379,6 @@ class ProvedorImagemAresta {
 
     if (provedor is ImagemArquivoAresta) {
       return provedor.arquivo;
-    } else if (provedor is FileImage) {
-      return provedor.file;
     }
     return null;
   }
@@ -389,6 +397,12 @@ class ProvedorImagemAresta {
           .get(Uri.parse(urlFinal))
           .timeout(tempoLimiteDownload);
       if (response.statusCode == 200) {
+        final hashCalculado = sha256.convert(response.bodyBytes).toString();
+        if (hashCalculado.toLowerCase() != hashEsperado.trim().toLowerCase()) {
+          throw FormatException(
+            'Checksum SHA-256 divergente para imagem online ($urlFinal): esperado=$hashEsperado, recebido=$hashCalculado',
+          );
+        }
         final arquivoDestino = File(caminhoDestino);
         await arquivoDestino.parent.create(recursive: true);
         final arquivoTmp = File('$caminhoDestino.tmp');
@@ -426,48 +440,23 @@ class ProvedorImagemAresta {
   /// e deleta do mesmo diretório quaisquer arquivos irmãos que possuam o mesmo `<nome_original>`
   /// mas com hash anterior divergente, prevenindo o acúmulo desnecessário de cache em disco.
   static void _expurgarVersoesAntigas(String caminhoArquivoSalvo) {
-    try {
-      final arquivoRecemSalvo = File(caminhoArquivoSalvo);
-      final diretorioPai = arquivoRecemSalvo.parent;
-      if (!diretorioPai.existsSync()) return;
+    final arquivoRecemSalvo = File(caminhoArquivoSalvo);
+    final diretorioPai = arquivoRecemSalvo.parent;
+    final nomeArquivoRecemSalvo =
+        arquivoRecemSalvo.path.replaceAll(r'\', '/').split('/').last;
+    final indiceUltimoPonto = nomeArquivoRecemSalvo.lastIndexOf('.');
+    final nomeOriginalDaMidia =
+        nomeArquivoRecemSalvo.substring(0, indiceUltimoPonto);
+    final prefixoVersoesIrmas = '$nomeOriginalDaMidia.';
 
-      // Extrai o nome do arquivo recém-salvo (ex: "capa.png.novoHash123")
-      final nomeArquivoRecemSalvo =
-          arquivoRecemSalvo.path.replaceAll(r'\', '/').split('/').last;
-
-      // O último ponto separa o nome original da mídia do hash anexado
-      // Exemplo: "capa.png.novoHash123" -> nomeOriginal: "capa.png"
-      final indiceUltimoPonto = nomeArquivoRecemSalvo.lastIndexOf('.');
-      if (indiceUltimoPonto == -1) return;
-
-      final nomeOriginalDaMidia =
-          nomeArquivoRecemSalvo.substring(0, indiceUltimoPonto);
-      final prefixoVersoesIrmas = '$nomeOriginalDaMidia.';
-
-      // Varre o diretório pai procurando arquivos da mesma mídia com hashes antigos
-      for (final entidade in diretorioPai.listSync()) {
-        if (entidade is! File) continue;
-
-        final nomeArquivoIrmao =
-            entidade.path.replaceAll(r'\', '/').split('/').last;
-
-        final ehMesmaMidia = nomeArquivoIrmao.startsWith(prefixoVersoesIrmas);
-        final ehVersaoDiferente = nomeArquivoIrmao != nomeArquivoRecemSalvo;
-
-        if (ehMesmaMidia && ehVersaoDiferente) {
-          try {
-            entidade.deleteSync();
-          } catch (e) {
-            AppLogger.instance.logAviso(
-              'Falha ao deletar versão antiga de imagem em cache (${entidade.path}): $e',
-            );
-          }
-        }
+    for (final entidade in diretorioPai.listSync()) {
+      if (entidade is! File) continue;
+      final nomeArquivoIrmao =
+          entidade.path.replaceAll(r'\', '/').split('/').last;
+      if (nomeArquivoIrmao.startsWith(prefixoVersoesIrmas) &&
+          nomeArquivoIrmao != nomeArquivoRecemSalvo) {
+        entidade.deleteSync();
       }
-    } catch (e) {
-      AppLogger.instance.logAviso(
-        'Erro ao expurgar versões antigas para ($caminhoArquivoSalvo): $e',
-      );
     }
   }
 
@@ -500,7 +489,10 @@ class ProvedorImagemAresta {
     if (cleanUrl.startsWith(baseUrl)) {
       final relativePath = cleanUrl.replaceFirst(baseUrl, '');
       final directFile = File('$rootDir/$relativePath');
-      if (directFile.existsSync()) return directFile;
+      if (ValidadorCaminhoConfinado.estaDentroDaRaiz(rootDir, directFile.path) &&
+          directFile.existsSync()) {
+        return directFile;
+      }
     }
 
     String cleanPath = path.trim().replaceAll(r'\', '/');
@@ -511,7 +503,10 @@ class ProvedorImagemAresta {
       cleanPath = cleanPath.substring(1);
     }
     final directFile = File('$rootDir/$cleanPath');
-    if (directFile.existsSync()) return directFile;
+    if (ValidadorCaminhoConfinado.estaDentroDaRaiz(rootDir, directFile.path) &&
+        directFile.existsSync()) {
+      return directFile;
+    }
 
     String fileName = cleanPath.split('/').last;
     if (fileName.isNotEmpty) {
@@ -520,28 +515,22 @@ class ProvedorImagemAresta {
           ? searchName.substring(0, searchName.lastIndexOf('.'))
           : searchName;
 
-      try {
-        final dir = Directory(rootDir);
-        final entities = dir.listSync(recursive: true);
-        for (var entity in entities) {
-          if (entity is File) {
-            final String ePath = entity.path.replaceAll('\\', '/');
-            final String eName = ePath.split('/').last;
-            final String eNameLower = Uri.decodeComponent(eName).toLowerCase();
+      final dir = Directory(rootDir);
+      final entities = dir.listSync(recursive: true);
+      for (var entity in entities) {
+        if (entity is File) {
+          final String ePath = entity.path.replaceAll('\\', '/');
+          final String eName = ePath.split('/').last;
+          final String eNameLower = Uri.decodeComponent(eName).toLowerCase();
 
-            if (eNameLower == searchName) return entity;
+          if (eNameLower == searchName) return entity;
 
-            String eBaseName = eNameLower.contains('.')
-                ? eNameLower.substring(0, eNameLower.lastIndexOf('.'))
-                : eNameLower;
+          String eBaseName = eNameLower.contains('.')
+              ? eNameLower.substring(0, eNameLower.lastIndexOf('.'))
+              : eNameLower;
 
-            if (eBaseName == searchBaseName) return entity;
-          }
+          if (eBaseName == searchBaseName) return entity;
         }
-      } catch (e) {
-        AppLogger.instance.logAviso(
-          'Falha ao buscar arquivo recursivamente em $rootDir para $path: $e',
-        );
       }
     }
     return null;
