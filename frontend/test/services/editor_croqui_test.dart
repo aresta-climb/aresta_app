@@ -19,10 +19,14 @@ import 'package:frontend/services/firebase/remote_config.dart';
 class _PathProviderEditorFake extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
   final String caminho;
-  _PathProviderEditorFake(this.caminho);
+  final bool falhar;
+  _PathProviderEditorFake(this.caminho, {this.falhar = false});
 
   @override
-  Future<String?> getApplicationDocumentsPath() async => caminho;
+  Future<String?> getApplicationDocumentsPath() async {
+    if (falhar) throw const FileSystemException('Falha simulada de disco');
+    return caminho;
+  }
 }
 
 void main() {
@@ -188,11 +192,14 @@ void main() {
   group('Resolução Híbrida (Smart LAN-First)', () {
     test('deve resolver para LAN local quando o handshake local responder 200', () async {
       final mockClient = MockClient((request) async {
-        if (request.url.path.endsWith('/info')) {
+        if (request.url.path == '/k9x2p83a/meta') {
           return http.Response(
             jsonEncode({
-              'status': 'conectado',
-              'local_url': 'http://192.168.1.50:8421',
+              'codigo': 'k9x2p83a',
+              'ipLocal': '192.168.1.50',
+              'portaLocal': 8421,
+              'urlLocal': 'http://192.168.1.50:8421',
+              'editorConectado': true,
             }),
             200,
           );
@@ -211,13 +218,110 @@ void main() {
       expect(urlResolvida, 'http://192.168.1.50:8421');
     });
 
-    test('deve fazer fallback para Cloudflare Relay quando a LAN falhar ou der timeout', () async {
+    test('deve derivar urlLocal de ipLocal e portaLocal RFC-1918 em GET /{codigo}/meta quando urlLocal vier nulo', () async {
       final mockClient = MockClient((request) async {
-        if (request.url.path.endsWith('/info')) {
+        if (request.url.path == '/k9x2p83a/meta') {
           return http.Response(
             jsonEncode({
-              'status': 'conectado',
-              'local_url': 'http://192.168.1.50:8421',
+              'codigo': 'k9x2p83a',
+              'ipLocal': '172.20.10.4',
+              'portaLocal': 8421,
+            }),
+            200,
+          );
+        }
+        if (request.url.host == '172.20.10.4' && request.url.path == '/handshake') {
+          return http.Response(jsonEncode({'status': 'conectado'}), 200);
+        }
+        return http.Response('Not Found', 404);
+      });
+
+      final urlResolvida = await editor.resolverUrlHibrida(
+        'k9x2-p83a',
+        client: ClienteHttpAresta.paraTestes(mockClient),
+      );
+
+      expect(urlResolvida, 'http://172.20.10.4:8421');
+    });
+
+    test('deve descartar urlLocal fora de RFC-1918 ou origem suja sem sondar /handshake e manter relay previa.arestaclimb.com', () async {
+      final urlsMaliciosas = <String>[
+        'http://127.0.0.1:8421',
+        'http://169.254.169.254:8080',
+        'http://8.8.8.8:8421',
+        'http://172.32.0.1:8421',
+        'http://192.168.1.50:80',
+        'https://192.168.1.50:8421',
+        'http://admin@192.168.1.50:8421',
+        'http://192.168.1.50:8421/subrota',
+        'http://192.168.1.50:8421?x=1',
+      ];
+
+      for (final urlSuspeita in urlsMaliciosas) {
+        var sondouHandshake = false;
+        final mockClient = MockClient((request) async {
+          if (request.url.path == '/k9x2p83a/meta') {
+            return http.Response(
+              jsonEncode({
+                'codigo': 'k9x2p83a',
+                'urlLocal': urlSuspeita,
+              }),
+              200,
+            );
+          }
+          if (request.url.path.contains('handshake')) {
+            sondouHandshake = true;
+            return http.Response(jsonEncode({'status': 'conectado'}), 200);
+          }
+          return http.Response('Not Found', 404);
+        });
+
+        final urlResolvida = await editor.resolverUrlHibrida(
+          'k9x2-p83a',
+          client: ClienteHttpAresta.paraTestes(mockClient),
+        );
+
+        expect(
+          sondouHandshake,
+          isFalse,
+          reason: 'Não pode sondar /handshake para $urlSuspeita',
+        );
+        expect(urlResolvida, 'https://previa.arestaclimb.com/k9x2-p83a');
+      }
+    });
+
+    test('deve rejeitar /handshake HTTP 200 de portal cativo sem JSON status conectado e cair para o relay', () async {
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/k9x2p83a/meta') {
+          return http.Response(
+            jsonEncode({
+              'codigo': 'k9x2p83a',
+              'urlLocal': 'http://10.0.0.25:8421',
+            }),
+            200,
+          );
+        }
+        if (request.url.host == '10.0.0.25' && request.url.path == '/handshake') {
+          return http.Response('<html>Portal Cativo</html>', 200);
+        }
+        return http.Response('Not Found', 404);
+      });
+
+      final urlResolvida = await editor.resolverUrlHibrida(
+        'k9x2-p83a',
+        client: ClienteHttpAresta.paraTestes(mockClient),
+      );
+
+      expect(urlResolvida, 'https://previa.arestaclimb.com/k9x2-p83a');
+    });
+
+    test('deve fazer fallback para Cloudflare Relay quando a LAN falhar ou der timeout', () async {
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/k9x2p83a/meta') {
+          return http.Response(
+            jsonEncode({
+              'codigo': 'k9x2p83a',
+              'urlLocal': 'http://192.168.1.50:8421',
             }),
             200,
           );
@@ -506,6 +610,165 @@ void main() {
           ordemEventos,
           equals(['fechou_catalogo', 'desativou_modo_experimental']),
         );
+      },
+    );
+
+    test(
+      'activateExperimental atualiza editorUrl e grava configuração em disco antes de notificar isExperimentalMode',
+      () async {
+        final dirTemp =
+            await Directory.systemTemp.createTemp('editor_activate_order_');
+        addTearDown(() async {
+          editor.encerrarEscutaLiveReload();
+          if (dirTemp.existsSync()) {
+            dirTemp.deleteSync(recursive: true);
+          }
+        });
+        PathProviderPlatform.instance = _PathProviderEditorFake(dirTemp.path);
+
+        String? baseUrlObservadaNoListener;
+        bool configJaPersistidaNoListener = false;
+        editor.isExperimentalMode.addListener(() {
+          if (editor.isExperimentalMode.value) {
+            baseUrlObservadaNoListener = editor.activeBaseUrl;
+            final arqConfig = File('${dirTemp.path}/editor_config.yaml');
+            configJaPersistidaNoListener = arqConfig.existsSync() &&
+                arqConfig.readAsStringSync().contains('isExperimental: true');
+          }
+        });
+
+        await editor.activateExperimental(
+          url: 'https://previa.arestaclimb.com/pr00-0042',
+        );
+
+        expect(
+          baseUrlObservadaNoListener,
+          equals('https://previa.arestaclimb.com/pr00-0042'),
+        );
+        expect(configJaPersistidaNoListener, isTrue);
+      },
+    );
+
+    test(
+      'ciclo completo de persistência YAML, migração de JSON legado, loadFromDisk, setDevMode, disconnect, hasExperimentalData, LiveReload WebSocket real e tratamento de erros de I/O',
+      () async {
+        final dirTemp =
+            await Directory.systemTemp.createTemp('editor_full_lifecycle_');
+        addTearDown(() async {
+          editor.encerrarEscutaLiveReload();
+          if (dirTemp.existsSync()) {
+            dirTemp.deleteSync(recursive: true);
+          }
+        });
+        PathProviderPlatform.instance = _PathProviderEditorFake(dirTemp.path);
+
+        expect(EditorDeCroqui.instance, same(editor));
+        expect(EditorDeCroqui.instanciaOuNula, same(editor));
+
+        final clienteBrokerFora = ClienteHttpAresta.paraTestes(
+          MockClient((_) async => throw const SocketException('broker fora')),
+        );
+        expect(
+          await editor.resolverUrlHibrida('k9x2-p83a', client: clienteBrokerFora),
+          equals('https://previa.arestaclimb.com/k9x2-p83a'),
+        );
+        // Também exercita parâmetro client padrão
+        expect(
+          await editor.resolverUrlHibrida('k9x2-p83a'),
+          equals('https://previa.arestaclimb.com/k9x2-p83a'),
+        );
+        expect(
+          LiveReloadEvent.deMensagem(
+            '{"evento": "recarregar", "dados": {"id_croqui": "pico_ws"}}',
+          )?.setorId,
+          equals('pico_ws'),
+        );
+        expect(LiveReloadEvent.deMensagem('{"tipo": "ignorar"}'), isNull);
+
+        // 1. hasExperimentalData + limpeza de pasta edited/
+        expect(await editor.hasExperimentalData(), isFalse);
+        Directory('${dirTemp.path}/editor/experimental')
+            .createSync(recursive: true);
+        File('${dirTemp.path}/editor/experimental/indice.binarypb')
+            .writeAsBytesSync([1, 2, 3]);
+        Directory('${dirTemp.path}/edited').createSync(recursive: true);
+        expect(await editor.hasExperimentalData(), isTrue);
+
+        // 2. setDevMode + disconnect + loadFromDisk (com migração de editor_config.json antigo)
+        File('${dirTemp.path}/editor_config.json').writeAsStringSync('{}');
+        await editor.setDevMode(true);
+        await editor.activateExperimental(url: '192.168.1.77:8421');
+        expect(editor.editorUrl.value, equals('http://192.168.1.77:8421'));
+        await editor.disconnect();
+        expect(editor.isExperimentalMode.value, isFalse);
+
+        final editorRecarregado = EditorDeCroqui(
+          intervaloReconexaoLiveReload: const Duration(milliseconds: 20),
+        );
+        await editorRecarregado.loadFromDisk();
+        expect(
+          File('${dirTemp.path}/editor_config.json').existsSync(),
+          isFalse,
+        );
+        expect(editorRecarregado.isDevModeEnabled.value, isTrue);
+        expect(
+          editorRecarregado.editorUrl.value,
+          equals('http://192.168.1.77:8421'),
+        );
+
+        // 3. loadFromDisk com modo experimental ativo executa nukeExperimentalData compulsório
+        await editorRecarregado.activateExperimental(url: '10.0.0.5:8421');
+        final editorBoot = EditorDeCroqui(
+          intervaloReconexaoLiveReload: const Duration(milliseconds: 20),
+        );
+        await editorBoot.loadFromDisk();
+        expect(editorBoot.isExperimentalMode.value, isFalse);
+        expect(Directory('${dirTemp.path}/edited').existsSync(), isFalse);
+
+        // 4. YAML inválido ou vazio em _readConfig
+        File('${dirTemp.path}/editor_config.yaml').writeAsStringSync('   ');
+        await editorBoot.loadFromDisk();
+        File('${dirTemp.path}/editor_config.yaml')
+            .writeAsStringSync('::::yaml_corrompido[');
+        await editorBoot.loadFromDisk();
+
+        // 5. Servidor WebSocket real em localhost: conexão, evento Live Reload e reconexão automática após fechamento
+        var conexoesWs = 0;
+        final servidorWs =
+            await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => servidorWs.close(force: true));
+        servidorWs.listen((req) async {
+          if (req.uri.path == '/events' &&
+              WebSocketTransformer.isUpgradeRequest(req)) {
+            conexoesWs++;
+            final ws = await WebSocketTransformer.upgrade(req);
+            ws.add('{"tipo":"recarregar","setor":"setor_real"}');
+            await Future<void>.delayed(const Duration(milliseconds: 10));
+            await ws.close();
+          } else {
+            req.response.statusCode = 404;
+            await req.response.close();
+          }
+        });
+
+        editorBoot.isExperimentalMode.value = true;
+        editorBoot.iniciarEscutaLiveReload(
+          'http://127.0.0.1:${servidorWs.port}',
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        expect(editorBoot.eventoLiveReload.value?.setorId, equals('setor_real'));
+        expect(conexoesWs, greaterThanOrEqualTo(2));
+        editorBoot.encerrarEscutaLiveReload();
+
+        // 6. Falha de I/O no PathProvider exercita blocos defensivos de leitura/escrita/limpeza
+        PathProviderPlatform.instance = _PathProviderEditorFake(
+          dirTemp.path,
+          falhar: true,
+        );
+        expect(await editorBoot.hasExperimentalData(), isFalse);
+        await editorBoot.setDevMode(false);
+        await editorBoot.loadFromDisk();
+        await editorBoot.nukeExperimentalData();
       },
     );
   });
