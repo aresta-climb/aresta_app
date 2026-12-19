@@ -24,6 +24,7 @@ Converte strings SVG Path Data (`M ... C ...`) em objetos `ui.Path` e avalia toq
 ## 3. Identificadores, Créditos e Graus
 
 - **`gerador_uid.dart`**: Gera e valida `NanoID 14c` Base62 (`[0-9a-zA-Z]`) e `UUID v4`.
+- **`validador_caminho_confinado.dart`**: Valida slugs canônicos (`^[a-z0-9_-]+$`), rejeita `..`, barras invertidas e caminhos absolutos e garante confinamento `p.isWithin` na raiz autorizada contra *Path Traversal*.
 - **`formatador_creditos.dart`**: Filtra placeholders genéricos (`"Desconhecido"`, `"Sem autor"`, etc.) e formata listas de autores (`"Croqui por ..."`).
 - **`formatador_escalada.dart`**: Formata graus brasileiros e escala V, extrai nomes e códigos numéricos oficiais e localiza escaladas por `uid` em coleções de `Croqui`.
 - **`calculadora_delta_grau.dart`**: Desloca códigos de grau por deltas inteiros (`-2` a `+2`), gera rótulos de votação e agrega votos em `ConsensoGrauVia`.
