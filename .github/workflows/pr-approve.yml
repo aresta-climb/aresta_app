@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+name: Aprovação e Auto-Merge de Pull Request
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review:
+    types: [submitted]
+
+jobs:
+  auto-merge:
+    if: >-
+      (
+        github.event_name == 'issue_comment' &&
+        github.event.issue.pull_request &&
+        (
+          contains(github.event.comment.body, '/approve') ||
+          contains(github.event.comment.body, '/aprovar')
+        )
+      ) ||
+      (
+        github.event_name == 'pull_request_review' &&
+        github.event.review.state == 'approved' &&
+        github.event.pull_request.user.login == 'aresta-climb-bot[bot]'
+      )
+    uses: aresta-climb/.github/.github/workflows/auto-merge-approve.yml@main
+    secrets: inherit
