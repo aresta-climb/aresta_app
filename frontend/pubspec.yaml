@@ -48,6 +48,7 @@ dependencies:
   sqflite: ^2.4.1
   share_plus: ^13.3.1
   sentry_flutter: ^10.2.0
+  flutter_secure_storage: ^11.2.0
 
 dev_dependencies:
   flutter_test:
@@ -55,6 +56,7 @@ dev_dependencies:
   flutter_lints: ^6.0.0
 
   app_links_platform_interface: any
+  flutter_secure_storage_platform_interface: any
   path_provider_platform_interface: any
   plugin_platform_interface: any
   url_launcher_platform_interface: any
