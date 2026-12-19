@@ -103,11 +103,12 @@ class ClienteCadenasSupabase implements ClienteCadenas {
     required String userId,
     required String accessToken,
   }) async {
-    final uri = Uri.parse(
-      '$_baseUrl$rotaListarCadenas'
-      '?user_id=eq.${userId.trim()}'
-      '&order=data_ascensao.desc,criado_em.desc'
-      '&select=$_colunasSelecao',
+    final uri = Uri.parse('$_baseUrl$rotaListarCadenas').replace(
+      queryParameters: {
+        'user_id': 'eq.${userId.trim()}',
+        'order': 'data_ascensao.desc,criado_em.desc',
+        'select': _colunasSelecao,
+      },
     );
 
     final resposta = await _clienteHttp.get(
@@ -138,7 +139,9 @@ class ClienteCadenasSupabase implements ClienteCadenas {
   }) async {
     if (cadenas.isEmpty) return;
 
-    final uri = Uri.parse('$_baseUrl$rotaUpsertCadenas?on_conflict=id');
+    final uri = Uri.parse(
+      '$_baseUrl$rotaUpsertCadenas',
+    ).replace(queryParameters: const {'on_conflict': 'id'});
     final payload = cadenas
         .map((c) => c.paraContrato(userId: userId.trim()).toJson())
         .toList(growable: false);
@@ -168,10 +171,11 @@ class ClienteCadenasSupabase implements ClienteCadenas {
     required String userId,
     required String accessToken,
   }) async {
-    final uri = Uri.parse(
-      '$_baseUrl$rotaExcluirCadena'
-      '?id=eq.${cadenaId.trim()}'
-      '&user_id=eq.${userId.trim()}',
+    final uri = Uri.parse('$_baseUrl$rotaExcluirCadena').replace(
+      queryParameters: {
+        'id': 'eq.${cadenaId.trim()}',
+        'user_id': 'eq.${userId.trim()}',
+      },
     );
     final requisicao = Request('DELETE', uri)
       ..headers.addAll(

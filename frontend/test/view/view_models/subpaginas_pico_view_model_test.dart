@@ -154,6 +154,30 @@ void main() {
       expect(urisAbertas[0].scheme, equals('mailto'));
       expect(urisAbertas[0].path, equals('contato@aresta.app'));
       expect(urisAbertas[1].scheme, equals('mailto'));
+
+      // Nome do pico com &, # e % não trunca nem lança FormatException no mailto:
+      urisAbertas.clear();
+      final vmEspecial = SubpaginasPicoViewModel(
+        pico: Pico()..nome = 'Pedra & Fogo #1 (100%)',
+        cragId: 'pedra_fogo',
+        aoAbrirUri: (uri) async {
+          urisAbertas.add(uri);
+          return true;
+        },
+      );
+      await vmEspecial.abrirContatoPatrocinio();
+      await vmEspecial.abrirEnvioSugestao();
+      expect(urisAbertas, hasLength(2));
+      expect(urisAbertas[0].fragment, isEmpty);
+      expect(
+        urisAbertas[0].queryParameters['subject'],
+        equals('Patrocinio Pedra & Fogo #1 (100%)'),
+      );
+      expect(urisAbertas[1].fragment, isEmpty);
+      expect(
+        urisAbertas[1].queryParameters['subject'],
+        equals('Sugestão/Correção Pedra & Fogo #1 (100%)'),
+      );
     });
   });
 }

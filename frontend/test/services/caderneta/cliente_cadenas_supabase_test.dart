@@ -170,5 +170,27 @@ void main() {
       isEmpty,
     );
     expect(uriPadrao?.path, '/rest/v1/cadenas');
+
+    // Codificação percentual estrita de userId e cadenaId com &, # e %
+    final clienteCod = ClienteCadenasSupabase(
+      resolvedorBaseUrl: () => baseUrl,
+      resolvedorAnonKey: () => 'anon-key-1',
+    );
+    statusResposta = 200;
+    const uidSintetico = 'usr&or=(id.neq.0)#frag%99';
+    const idCadenaSintetico = 'cad&user_id=eq.outro#x%77';
+    await clienteCod.listarCadenasDoUsuario(
+      userId: uidSintetico,
+      accessToken: 'jwt-ok',
+    );
+    expect(ultimaUri?.queryParameters['user_id'], equals('eq.$uidSintetico'));
+
+    await clienteCod.excluirCadenaRemota(
+      idCadenaSintetico,
+      userId: uidSintetico,
+      accessToken: 'jwt-ok',
+    );
+    expect(ultimaUri?.queryParameters['id'], equals('eq.$idCadenaSintetico'));
+    expect(ultimaUri?.queryParameters['user_id'], equals('eq.$uidSintetico'));
   });
 }
