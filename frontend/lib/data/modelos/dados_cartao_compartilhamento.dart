@@ -155,15 +155,26 @@ class DadosCartaoCompartilhamento {
         ? _primeiroCaminhoMapaValido(pico.mapasGerais.conteudo.mapas)
         : null;
 
+    final cidade = croqui.cidade.trim().isNotEmpty
+        ? croqui.cidade.trim()
+        : pico.cidade.trim();
+    final estado = croqui.estado.trim().isNotEmpty
+        ? croqui.estado.trim()
+        : pico.estado.trim();
+    final localizacaoFormatada = cidade.isNotEmpty && estado.isNotEmpty
+        ? '$cidade, ${estado.toUpperCase()}'
+        : (cidade.isNotEmpty ? cidade : estado);
+
     return DadosCartaoCompartilhamento(
       tipoEntidade: TipoEntidadeCompartilhavel.pico,
       idCroqui: idCroqui,
       uid: croqui.uid,
       titulo: nomePico,
-      subtituloLocalizacao: pico.estado.trim(),
+      subtituloLocalizacao: localizacaoFormatada,
       etiquetaCategoria: tr(ChaveTexto.shareCardTipoPico),
       nomePico: nomePico,
-      localizacaoPico: pico.estado.trim().isNotEmpty ? pico.estado.trim() : null,
+      localizacaoPico:
+          localizacaoFormatada.isNotEmpty ? localizacaoFormatada : null,
       chipsResumo: List.unmodifiable(chips.take(4)),
       caminhoImagemHeroi: thumbCroqui.isNotEmpty ? thumbCroqui : imagemMapaGeral,
     );

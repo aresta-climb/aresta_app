@@ -267,7 +267,25 @@ class PicoViewModel extends ChangeNotifier {
     return formatarTextoUltimaAtualizacao(data);
   }
 
-  /// Subtítulo consolidado com estado, total de setores e distribuição de modalidades.
+  /// Localização geográfica formatada do pico (`"Cidade, UF"`, apenas `"Cidade"` ou apenas `"UF"`).
+  String get localizacao {
+    final cidade = croqui.cidade.trim().isNotEmpty
+        ? croqui.cidade.trim()
+        : pico.cidade.trim();
+    final estado = (croqui.estado.trim().isNotEmpty
+            ? croqui.estado.trim()
+            : pico.estado.trim())
+        .toUpperCase();
+    if (cidade.isNotEmpty && estado.isNotEmpty) {
+      return '$cidade, $estado';
+    }
+    if (cidade.isNotEmpty) {
+      return cidade;
+    }
+    return estado;
+  }
+
+  /// Subtítulo consolidado com cidade/estado, total de setores e distribuição de modalidades.
   String get subtitulo {
     final int setoresCount = totalSetores;
     int totalVias = 0;
@@ -345,7 +363,12 @@ class PicoViewModel extends ChangeNotifier {
       }
     }
 
-    return '${pico.estado.toUpperCase()} • $setoresCount ${tr(ChaveTexto.modSetoresCaixaAlta)}$statsText';
+    final prefixoLocal = localizacao;
+    final resumoSetores =
+        '$setoresCount ${tr(ChaveTexto.modSetoresCaixaAlta)}$statsText';
+    return prefixoLocal.isNotEmpty
+        ? '$prefixoLocal • $resumoSetores'
+        : resumoSetores;
   }
 
   /// Inicia polling de verificação ETag caso o pico não esteja baixado e possua URL.
