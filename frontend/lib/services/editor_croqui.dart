@@ -11,7 +11,6 @@ import 'package:frontend/services/firebase/remote_config.dart';
 import 'package:yaml/yaml.dart';
 import '../aresta_api/openapi/generated/dart/previa.dart';
 import 'editor_croqui/modelos/configuracao_editor.dart';
-import 'editor_croqui/modelos/metadados_previa.dart';
 import 'http/cliente_http_aresta.dart';
 
 /// Evento disparado quando o Editor Desktop solicita uma atualização em tempo real (Live Reload).
@@ -61,6 +60,7 @@ class EditorDeCroqui {
   static final String dominioPrevia = Uri.parse(urlServidorPadraoPrevia).host;
 
   static EditorDeCroqui? _instance;
+  static EditorDeCroqui? get instanciaOuNula => _instance;
   static EditorDeCroqui get instance {
     assert(_instance != null, 'EditorDeCroqui não foi inicializado.');
     return _instance!;
@@ -104,7 +104,12 @@ class EditorDeCroqui {
   /// Indica se o canal WebSocket de Live Reload está ativamente conectado.
   bool get isLiveReloadConectado => _wsLiveReload != null;
 
-  EditorDeCroqui() {
+  /// Intervalo de reconexão automática do WebSocket de Live Reload.
+  final Duration intervaloReconexaoLiveReload;
+
+  EditorDeCroqui({
+    this.intervaloReconexaoLiveReload = const Duration(seconds: 4),
+  }) {
     _instance = this;
   }
 
@@ -246,18 +251,58 @@ class EditorDeCroqui {
     return false;
   }
 
-  /// Identifica se o [host] é um endereço IPv4 de rede local privada (RFC 1918: 10.x.x.x, 192.168.x.x, 172.16-31.x.x).
-  static bool _isHostRedeLocalPrivada(String host) {
-    if (host.startsWith('192.168.') || host.startsWith('10.')) {
-      return true;
-    }
-    final match172 = RegExp(r'^172\.(\d{1,3})\.').firstMatch(host);
-    if (match172 != null) {
-      final segundoOcteto = int.tryParse(match172.group(1)!) ?? 0;
-      if (segundoOcteto >= 16 && segundoOcteto <= 31) {
-        return true;
+  /// Identifica estritamente se [host] é um literal IPv4 pertencente às faixas privadas RFC-1918
+  /// (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`).
+  static bool ehIpv4PrivadoRfc1918(String host) {
+    final partes = host.trim().split('.');
+    if (partes.length != 4) return false;
+    final octetos = <int>[];
+    for (final parte in partes) {
+      if (parte.isEmpty || parte.length > 3) return false;
+      final valor = int.tryParse(parte);
+      if (valor == null || valor < 0 || valor > 255 || valor.toString() != parte) {
+        return false;
       }
+      octetos.add(valor);
     }
+    final o0 = octetos[0];
+    final o1 = octetos[1];
+    return o0 == 10 ||
+        (o0 == 172 && o1 >= 16 && o1 <= 31) ||
+        (o0 == 192 && o1 == 168);
+  }
+
+  /// Normaliza e valida uma URL candidata de atalho LAN (`http://{ip_rfc1918}:{1024..65535}`).
+  ///
+  /// Retorna `null` para qualquer esquema não-HTTP, credenciais embutidas, caminho/query/fragmento,
+  /// porta privilegiada (`< 1024`) ou host fora de RFC-1918 (`127.0.0.1`, `169.254.169.254`, IPs públicos).
+  static String? normalizarUrlLanRfc1918(String? bruta) {
+    if (bruta == null || bruta.trim().isEmpty) return null;
+    final uri = Uri.tryParse(bruta.trim());
+    if (uri == null ||
+        uri.scheme != 'http' ||
+        uri.userInfo.isNotEmpty ||
+        !uri.hasPort ||
+        uri.port < 1024 ||
+        uri.port > 65535 ||
+        (uri.path.isNotEmpty && uri.path != '/') ||
+        uri.hasQuery ||
+        uri.hasFragment ||
+        !ehIpv4PrivadoRfc1918(uri.host)) {
+      return null;
+    }
+    return 'http://${uri.host}:${uri.port}';
+  }
+
+  static bool _isHostRedeLocalPrivada(String host) => ehIpv4PrivadoRfc1918(host);
+
+  static bool _ehHandshakeEditorValido(String corpo) {
+    try {
+      final decodificado = jsonDecode(corpo);
+      if (decodificado is Map) {
+        return decodificado['status'] == 'conectado';
+      }
+    } catch (_) {}
     return false;
   }
 
@@ -270,7 +315,7 @@ class EditorDeCroqui {
     return 'https://$dominioPrevia/$codExibicao';
   }
 
-  /// Resolve a melhor URL (Direct LAN vs Cloudflare Relay) testando a rede local concorrentemente.
+  /// Resolve a melhor URL (Direct LAN RFC-1918 vs Cloudflare Relay) consultando `GET /{codigo}/meta`.
   Future<String> resolverUrlHibrida(
     String codigoOuUrl, {
     ClienteHttpAresta? client,
@@ -283,32 +328,43 @@ class EditorDeCroqui {
 
     final httpClient = client ?? ClienteHttpAresta.instancia;
     final urlRelay = urlPreviaParaCodigo(codigo);
+    final rotaMeta = rotaObterMetaSessaoPrevia.replaceFirst('{codigo}', codigo);
 
     try {
-      // 1. Consulta metadados da sessão na Cloudflare
-      final infoResponse = await httpClient
-          .get(Uri.parse('$urlRelay/info'))
+      // 1. Consulta metadados tipados da sessão no relay oficial
+      final metaResponse = await httpClient
+          .get(Uri.parse('$urlServidorPadraoPrevia$rotaMeta'))
           .timeout(const Duration(seconds: 3));
 
-      if (infoResponse.statusCode == 200) {
-        final metadados = MetadadosPrevia.deJson(infoResponse.body);
-        final localUrl = metadados.localUrl;
+      if (metaResponse.statusCode == 200) {
+        final jsonBruto = jsonDecode(metaResponse.body);
+        if (jsonBruto is Map<String, dynamic>) {
+          final metadados = MetadadosSessaoPrevia.fromJson(jsonBruto);
+          final candidataBruta =
+              (metadados.urlLocal != null && metadados.urlLocal!.trim().isNotEmpty)
+                  ? metadados.urlLocal
+                  : (metadados.ipLocal != null && metadados.portaLocal != null)
+                      ? 'http://${metadados.ipLocal}:${metadados.portaLocal}'
+                      : null;
+          final localUrl = normalizarUrlLanRfc1918(candidataBruta);
 
-        if (localUrl != null && localUrl.isNotEmpty) {
-          // 2. Dispara teste rápido na rede local (Direct LAN)
-          try {
-            final handshakeResponse = await httpClient
-                .get(Uri.parse('$localUrl/handshake'))
-                .timeout(timeoutLan);
+          if (localUrl != null) {
+            // 2. Sonda a rede local apenas para origens RFC-1918 estritas
+            try {
+              final handshakeResponse = await httpClient
+                  .get(Uri.parse('$localUrl/handshake'))
+                  .timeout(timeoutLan);
 
-            if (handshakeResponse.statusCode == 200) {
-              AppLogger.instance.logInfo(
-                '[EditorCroqui] Conectado via Direct LAN: $localUrl',
-              );
-              return localUrl;
+              if (handshakeResponse.statusCode == 200 &&
+                  _ehHandshakeEditorValido(handshakeResponse.body)) {
+                AppLogger.instance.logInfo(
+                  '[EditorCroqui] Conectado via Direct LAN: $localUrl',
+                );
+                return localUrl;
+              }
+            } catch (_) {
+              // LAN inalcançável (4G ou Wi-Fi público com isolamento de clientes)
             }
-          } catch (_) {
-            // LAN inalcançável (4G ou isolamento de rede)
           }
         }
       }
@@ -351,53 +407,39 @@ class EditorDeCroqui {
 
     if (wsUri == null) return;
 
-    try {
+    AppLogger.instance.logInfo(
+      '[EditorCroqui] Conectando WebSocket de Live Reload em $wsUri...',
+    );
+    WebSocket.connect(wsUri.toString()).then((ws) {
+      _wsLiveReload = ws;
       AppLogger.instance.logInfo(
-        '[EditorCroqui] Conectando WebSocket de Live Reload em $wsUri...',
+        '[EditorCroqui] 🟢 WebSocket de Live Reload conectado com sucesso!',
       );
-      WebSocket.connect(wsUri.toString()).then((ws) {
-        _wsLiveReload = ws;
-        AppLogger.instance.logInfo(
-          '[EditorCroqui] 🟢 WebSocket de Live Reload conectado com sucesso!',
-        );
-        ws.listen(
-          (event) {
-            try {
-              final reloadEvent = LiveReloadEvent.deMensagem(event.toString());
-              if (reloadEvent != null) {
-                AppLogger.instance.logInfo(
-                  '[EditorCroqui] ⚡ Evento Live Reload recebido! Setor/ID: ${reloadEvent.setorId}',
-                );
-                eventoLiveReload.value = reloadEvent;
-                dispararPulsoRecarregamento();
-              }
-            } catch (e, stackTrace) {
-              AppLogger.instance.logError(
-                '[EditorCroqui] Erro ao decodificar evento Live Reload',
-                error: e,
-                stackTrace: stackTrace,
-              );
-            }
-          },
-          onDone: () {
-            _wsLiveReload = null;
-            _agendarReconexaoLiveReload(urlBase);
-          },
-          onError: (_) {
-            _wsLiveReload = null;
-            _agendarReconexaoLiveReload(urlBase);
-          },
-        );
-      }).catchError((_) {
-        _agendarReconexaoLiveReload(urlBase);
-      });
-    } catch (_) {}
+      ws.listen(
+        (event) {
+          final reloadEvent = LiveReloadEvent.deMensagem(event.toString());
+          if (reloadEvent != null) {
+            AppLogger.instance.logInfo(
+              '[EditorCroqui] ⚡ Evento Live Reload recebido! Setor/ID: ${reloadEvent.setorId}',
+            );
+            eventoLiveReload.value = reloadEvent;
+            dispararPulsoRecarregamento();
+          }
+        },
+        onDone: () {
+          _wsLiveReload = null;
+          _agendarReconexaoLiveReload(urlBase);
+        },
+      );
+    }).catchError((_) {
+      _agendarReconexaoLiveReload(urlBase);
+    });
   }
 
   void _agendarReconexaoLiveReload(String urlBase) {
     if (!isExperimentalMode.value) return;
     _reconnectLiveReloadTimer?.cancel();
-    _reconnectLiveReloadTimer = Timer(const Duration(seconds: 4), () {
+    _reconnectLiveReloadTimer = Timer(intervaloReconexaoLiveReload, () {
       if (isExperimentalMode.value && _wsLiveReload == null) {
         iniciarEscutaLiveReload(urlBase);
       }
@@ -408,9 +450,7 @@ class EditorDeCroqui {
   void encerrarEscutaLiveReload() {
     _reconnectLiveReloadTimer?.cancel();
     _reconnectLiveReloadTimer = null;
-    try {
-      _wsLiveReload?.close();
-    } catch (_) {}
+    _wsLiveReload?.close();
     _wsLiveReload = null;
   }
 
@@ -421,7 +461,7 @@ class EditorDeCroqui {
         '${directory.path}/editor/experimental/indice.binarypb',
       );
       return indexFile.existsSync();
-    } catch (e) {
+    } catch (_) {
       return false;
     }
   }
@@ -446,15 +486,6 @@ class EditorDeCroqui {
       return '$docsPath/catalogo.db';
     }
     return '$docsPath/editor/experimental/catalogo.db';
-  }
-
-  Future<String> getEditedPath() async {
-    final directory = await getApplicationDocumentsDirectory();
-    final editedDir = Directory('${directory.path}/edited');
-    if (!editedDir.existsSync()) {
-      editedDir.createSync(recursive: true);
-    }
-    return editedDir.path;
   }
 
   Future<ConfiguracaoEditor> _readConfig() async {
@@ -488,7 +519,7 @@ class EditorDeCroqui {
       for (final entry in mapa.entries) {
         if (entry.value == null) continue;
         if (entry.value is String) {
-          lines.add('${entry.key}: "${entry.value}"');
+          lines.add('${entry.key}: ${jsonEncode(entry.value)}');
         } else {
           lines.add('${entry.key}: ${entry.value}');
         }
@@ -555,61 +586,38 @@ class EditorDeCroqui {
   /// No modo experimental simplificado, a sessão permanece ativa enquanto o aplicativo estiver aberto,
   /// sem limite de tempo ou temporizador regressivo.
   Future<void> activateExperimental({String? url}) async {
-    isExperimentalMode.value = true;
     if (url != null) {
       if (!url.startsWith('http://') && !url.startsWith('https://')) {
         url = 'http://$url';
       }
       editorUrl.value = url;
-      iniciarEscutaLiveReload(url);
     }
 
-    try {
-      final config = await _readConfig();
-      final novaConfig = config.copyWith(
-        editorUrl: url,
-        clearEditorUrl: url == null,
-        isExperimental: true,
-      );
+    final config = await _readConfig();
+    final novaConfig = config.copyWith(
+      editorUrl: url,
+      clearEditorUrl: url == null,
+      isExperimental: true,
+    );
+    await _writeConfig(novaConfig);
 
-      await _writeConfig(novaConfig);
-    } catch (e, stackTrace) {
-      AppLogger.instance.logError(
-        '[EditorConfig] Erro ao persistir modo experimental',
-        error: e,
-        stackTrace: stackTrace,
-      );
+    isExperimentalMode.value = true;
+    if (url != null) {
+      iniciarEscutaLiveReload(url);
     }
   }
 
   Future<void> setDevMode(bool enabled) async {
     isDevModeEnabled.value = enabled;
-    try {
-      final config = await _readConfig();
-      await _writeConfig(config.copyWith(isDevMode: enabled));
-    } catch (e, stackTrace) {
-      AppLogger.instance.logError(
-        '[EditorConfig] Erro ao persistir modo dev',
-        error: e,
-        stackTrace: stackTrace,
-      );
-    }
+    final config = await _readConfig();
+    await _writeConfig(config.copyWith(isDevMode: enabled));
   }
 
   Future<void> disconnect() async {
     encerrarEscutaLiveReload();
-    try {
-      final config = await _readConfig();
-      await _writeConfig(config.copyWith(isExperimental: false));
-    } catch (e, stackTrace) {
-      AppLogger.instance.logError(
-        '[EditorConfig] Erro ao desconectar',
-        error: e,
-        stackTrace: stackTrace,
-      );
-    } finally {
-      isExperimentalMode.value = false;
-    }
+    final config = await _readConfig();
+    await _writeConfig(config.copyWith(isExperimental: false));
+    isExperimentalMode.value = false;
   }
 
   /// Limpa todos os dados experimentais baixados e desconecta do editor desktop.
