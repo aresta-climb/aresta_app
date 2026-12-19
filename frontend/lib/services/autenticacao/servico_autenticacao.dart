@@ -7,6 +7,7 @@ import '../../aresta_api/openapi/generated/dart/identidade_perfil.dart';
 import '../../data/modelos/perfil_escalador.dart';
 import '../../idioma/tradutor_app.dart';
 import '../caderneta/repositorio_caderneta.dart';
+import '../comunidade/armazenamento_fila_interacoes.dart';
 import '../firebase/app_logger.dart';
 import '../firebase/remote_config.dart';
 import '../http/cliente_http_aresta.dart';
@@ -172,6 +173,8 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
   final RepositorioCaderneta _repositorio;
   final ClienteSupabaseAutenticacao _clienteSupabase;
   final String Function() _obterAnonKeySupabase;
+  final Future<void> Function(String autorIdPublico)? _aoLimparSessaoAutor;
+  Future<PerfilEscalador>? _renovacaoEmAndamento;
 
   /// Cria uma instância de [ServicoAutenticacaoLocal].
   ServicoAutenticacaoLocal({
@@ -181,6 +184,7 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
     String Function()? obterUrlSupabase,
     String Function()? obterUrlMidiaPerfil,
     String Function()? obterAnonKeySupabase,
+    Future<void> Function(String autorIdPublico)? aoLimparSessaoAutor,
   }) : _repositorio = repositorio ?? RepositorioCadernetaLocal.instancia,
        _clienteSupabase =
            clienteSupabase ??
@@ -191,7 +195,12 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
            ),
        _obterAnonKeySupabase =
            obterAnonKeySupabase ??
-           (() => RemoteConfigService.instance.supabaseAnonKey);
+           (() => RemoteConfigService.instance.supabaseAnonKey),
+       _aoLimparSessaoAutor =
+           aoLimparSessaoAutor ?? _expurgarFilaComunidadeDoAutor;
+
+  static Future<void> _expurgarFilaComunidadeDoAutor(String autorIdPublico) =>
+      ArmazenamentoFilaInteracoes().expurgarDadosDoAutor(autorIdPublico);
 
   @override
   ValueListenable<PerfilEscalador> get perfilListenable =>
@@ -247,6 +256,7 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
   Future<PerfilEscalador> _salvarPerfilAutenticado({
     required PerfilEscalador perfilAtual,
     required ResultadoProvedorAutenticacao resultado,
+    bool sincronizarCaderneta = true,
   }) async {
     final nomeResolvido =
         (resultado.nomeExibicao != null &&
@@ -274,7 +284,9 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
       perfilRemotoConfirmado: resultado.perfilExisteNoServidor,
     );
     await _repositorio.salvarPerfil(novoPerfil);
-    await _repositorio.sincronizarComNuvem();
+    if (sincronizarCaderneta) {
+      await _repositorio.sincronizarComNuvem();
+    }
     return _repositorio.obterPerfil();
   }
 
@@ -342,13 +354,7 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
     final anonKey = _exigirAnonKey();
     final precisaRenovar = forcarRenovacaoToken || atual.accessToken == null;
     if (precisaRenovar && atual.refreshToken != null) {
-      final renovado = await _clienteSupabase.renovarSessaoComRefreshToken(
-        refreshToken: atual.refreshToken!,
-        autorIdPublicoLocal: atual.autorIdPublico,
-        nomeFallback: atual.autorNomePublico,
-        anonKey: anonKey,
-      );
-      return _salvarPerfilAutenticado(perfilAtual: atual, resultado: renovado);
+      return _renovarSessaoCompartilhada(anonKey: anonKey);
     }
 
     if (atual.accessToken != null) {
@@ -378,6 +384,35 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
     }
 
     return atual;
+  }
+
+  Future<PerfilEscalador> _renovarSessaoCompartilhada({
+    required String anonKey,
+  }) {
+    final emVoo = _renovacaoEmAndamento;
+    if (emVoo != null) {
+      return emVoo;
+    }
+    final operacao = () async {
+      try {
+        final atual = _repositorio.obterPerfil();
+        final renovado = await _clienteSupabase.renovarSessaoComRefreshToken(
+          refreshToken: atual.refreshToken!,
+          autorIdPublicoLocal: atual.autorIdPublico,
+          nomeFallback: atual.autorNomePublico,
+          anonKey: anonKey,
+        );
+        return await _salvarPerfilAutenticado(
+          perfilAtual: _repositorio.obterPerfil(),
+          resultado: renovado,
+          sincronizarCaderneta: false,
+        );
+      } finally {
+        _renovacaoEmAndamento = null;
+      }
+    }();
+    _renovacaoEmAndamento = operacao;
+    return operacao;
   }
 
   @override
@@ -411,7 +446,7 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
         accessToken.isNotEmpty &&
         anonKey.isNotEmpty &&
         nomeFinal.isNotEmpty) {
-      fotoFinal = await _clienteSupabase.sincronizarPerfilAtualizado(
+      final resultadoSync = await _clienteSupabase.sincronizarPerfilAtualizado(
         anonKey: anonKey,
         accessToken: accessToken,
         userId: atual.userId!,
@@ -422,7 +457,8 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
         removerFoto: removerFoto,
         clubeFinal: clubeFinal,
       );
-      confirmouRemoto = true;
+      fotoFinal = resultadoSync.fotoUrl;
+      confirmouRemoto = resultadoSync.confirmadoNoServidor;
     }
 
     final atualizado = atual.copyWith(
@@ -443,6 +479,15 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
     if (!atual.estaAutenticado) {
       return;
     }
+    final accessToken = atual.accessToken;
+    final anonKey = _obterAnonKeySupabase().trim();
+    if (accessToken != null && accessToken.isNotEmpty && anonKey.isNotEmpty) {
+      await _clienteSupabase.encerrarSessaoRemota(
+        anonKey: anonKey,
+        accessToken: accessToken,
+      );
+    }
+    await _aoLimparSessaoAutor?.call(atual.autorIdPublico);
     await _repositorio.salvarPerfil(atual.copyWith(limparUserId: true));
   }
 
@@ -482,9 +527,16 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
         final renovado = await garantirSessaoEPerfilSincronizados(
           forcarRenovacaoToken: true,
         );
+        final tokenRenovado = renovado.accessToken;
+        if (tokenRenovado == null || tokenRenovado.isEmpty) {
+          throw const ExcecaoAutenticacao(
+            'Sessão expirada. Entre novamente para confirmar a exclusão da conta.',
+            ehErroUsuario: true,
+          );
+        }
         await _clienteSupabase.excluirContaAutenticada(
           anonKey: anonKey,
-          accessToken: renovado.accessToken!,
+          accessToken: tokenRenovado,
           limparMidiaR2: limparMidiaR2,
         );
       } else {
@@ -492,6 +544,7 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
       }
     }
 
+    await _aoLimparSessaoAutor?.call(atual.autorIdPublico);
     await _repositorio.limparDadosContaExcluida();
   }
 }

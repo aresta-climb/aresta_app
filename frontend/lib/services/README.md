@@ -10,8 +10,8 @@ Este diretório concentra os repositórios, clientes de rede, persistência loca
 |---|---|
 | `repositorio_dataset.dart` e `dataset/` | Estado dos croquis baixados e online, armazenamento em disco, prioridade de acesso e normalização Protobuf v5 |
 | `editor_croqui.dart` e `editor_croqui/` | Alternância entre modo oficial e modo experimental (Editor Desktop via WebSocket) |
-| `http/` | `ClienteHttpAresta`, `SyncService` (com coalescência atômica por `picoId` em downloads concorrentes), `SyncIsolate`, `SyncNetwork`, `SyncStorage`, `ServicoCroquiOnline`, `ServicoDownloadSegundoPlano` e `UpdateDownloader` |
-| `catalogo/` | Banco SQLite local (`catalogo.db` / `RepositorioCatalogo`) com sincronização incremental, busca textual e agregação offline de perfis de grau por croqui (`PerfilGrauPico`) |
+| `http/` | `ClienteHttpAresta`, `SyncService` (com coalescência atômica por `picoId` e monitoramento `onError`/`onExit` do `Isolate` de download), `SyncIsolate`, `SyncNetwork`, `SyncStorage`, `ServicoCroquiOnline`, `ServicoDownloadSegundoPlano` e `UpdateDownloader`, confinados por `ValidadorCaminhoConfinado` |
+| `catalogo/` | Banco SQLite local (`catalogo.db` / `RepositorioCatalogo`) com validação estrutural em background (`"SQLite format 3\x00"` + `PRAGMA quick_check` sobre `.tmp`), sincronização incremental, busca textual e agregação offline de perfis de grau por croqui (`PerfilGrauPico`) |
 | `clima/` | Condição hídrica observada em janela conservadora de 4 dias (`CalculadoraUmidadePico.avaliarUmidadeObservada`, combinando histórico diário medido por pluviômetros CEMADEN, acumulado de 24 h e célula de radar sobre o pico, com estado explícito `Sem medição` quando ausente), projeção pura de 14 dias de chuva medida (`ProjetorHistoricoChuvaPico`), malha regional SRTM offline de alta resolução + fusão com grades locais `30m` dos picos sincronizadas via Supabase (`ServicoElevacaoOffline`, com sincronização em lote silenciosa fora do `build` e zero chamadas HTTP do celular a provedores externos de relevo), contornos reais de tempestade ao vivo com deslocamento medido entre quadros do radar (`BolhaChuvaRegional`), zonas ativas de incêndio florestal detectadas por satélite (`NASA FIRMS VIIRS 375m` / `INPE BDQueimadas NASA MODIS-VIIRS`, `BolhaIncendioRegional`), altimetria externa de picos (`NASA SRTM/NASADEM 30m`), sincronização com Supabase de snapshot (TTL `10 min`) e histórico diário (`historico_chuva_picos`, TTL `6 h`) em `ServicoClimaAltimetria`, localização GPS (`LocalizadorGpsUsuario`) e cache local atômico (`ArmazenamentoClimaLocal`) |
 | `autenticacao/` | Autenticação sem senha (`ServicoAutenticacaoLocal`), canal nativo (`AutenticadorNativoCanal`), cliente GoTrue (`ClienteSupabaseAutenticacao`), perfil/Storage (`SincronizadorPerfilSupabase`) e tradução de erros (`tradutor_erros_autenticacao.dart`) |
 | `midia/` | Seleção nativa de foto de perfil (`SeletorFotoPerfilNativo`), correção EXIF, corte `256x256` e compressão WebP |
@@ -30,10 +30,10 @@ Este diretório concentra os repositórios, clientes de rede, persistência loca
 
 ## Autenticação Sem Senha e Sincronização de Perfil (`autenticacao/` e `midia/`)
 
-1. **`ServicoAutenticacaoLocal`**:
-   - Valida formato de e-mail e código OTP numérico de 6 dígitos.
-   - Executa `solicitarCodigoOtpEmail`, `verificarCodigoOtpEmail`, `entrarComGoogle`, `entrarComApple`, `atualizarPerfilRemoto`, `encerrarSessao` e `excluirContaPermanentemente`.
-   - Mantém o `autorIdPublico` (NanoID 14c) e as cadenas locais ao autenticar ou encerrar sessão.
+1. **`ServicoAutenticacaoLocal` e `ArmazenamentoSeguroSessao`**:
+   - Confina `access_token` e `refresh_token` exclusivamente no cofre criptografado por hardware (`flutter_secure_storage` — Android Keystore AES-GCM / iOS Keychain `first_unlock_this_device`), omitindo ambos de `SharedPreferences`.
+   - Valida formato de e-mail e código OTP numérico de 6 a 8 dígitos.
+   - Deduplica renovações concorrentes de `refresh_token` em um único `_renovacaoEmAndamento` compartilhado (sem disparar sincronização recursiva da caderneta), revoga a sessão remota via `POST /auth/v1/logout?scope=local` (`rotaEncerrarSessaoAuth`) em `encerrarSessao` e mantém `perfilRemotoConfirmado: false` caso o upsert remoto em `public.perfis` falhe.
 2. **`ClienteSupabaseAutenticacao`**:
    - Envia e verifica códigos OTP (`/auth/v1/otp` e `/auth/v1/verify`) e autentica sessões OIDC sociais exclusivamente via `grant_type=id_token` com geração e verificação criptográfica de `nonce` SHA-256.
    - No Android, usa `CredentialManager` (`GetGoogleIdOption.setNonce`) sem fallback de navegador externo (tratando `NoCredentialException` como aviso amigável sem poluir o Sentry); no iOS, usa `ASWebAuthenticationSession` direto em `accounts.google.com` + `oauth2.googleapis.com/token` (Google) e `ASAuthorizationAppleIDProvider` (Apple).
@@ -46,7 +46,7 @@ Este diretório concentra os repositórios, clientes de rede, persistência loca
 ## Interações Comunitárias e Alertas (`comunidade/`)
 
 - **`RepositorioInteracoesViaMemoria`**: Mantém o cache em memória e em `SharedPreferences` dos dados comunitários por `escaladaUid` e dos alertas contribuídos pelo usuário (`obterMeusAlertasContribuidos`), suportando criação, edição e exclusão de comentários e alertas de segurança pelo próprio autor (`editarComentario`, `excluirComentario`, `editarAlerta`, `excluirAlerta`).
-- **Coalescência Offline (`DespachanteFilaInteracoes` e `ArmazenamentoFilaInteracoes`)**: Se uma interação ainda estiver retida na fila offline (`_filaPendente`), edições e exclusões do autor são absorvidas localmente sem tráfego adicional de rede; caso já tenha sido enviada, registra `MutacaoFilaInteracao` persistente (`PATCH` / `DELETE` autenticados).
+- **Coalescência Offline, Mutex e Isolamento Multiusuário (`DespachanteFilaInteracoes` e `ArmazenamentoFilaInteracoes`)**: Inicialização atômica em disco (`_carregamentoInicial`), drenagem serializada sob exclusão mútua, conversão de edições/exclusões concorrentes sobre `POST` em voo em `PATCH`/`DELETE` subsequentes, remoção pontual por `id` e expurgo por `autorIdPublico` em `encerrarSessao`/`excluirConta` (sem jamais reatribuir rascunhos entre contas). Todas as queries PostgREST usam `Uri.replace(queryParameters: ...)`.
 - **Categorias de Alerta (`CategoriaAlertaSeguranca`)**: `FAUNA` (`🐝`), `ROCHA_AGARRA_INSTAVEL` (`🪨`), `PROTECAO_PRECARIA` (`🔩`) e `EXPOSICAO_E4_MAIS` (`⚠️`).
 - **Deduplicação e Recuperação de Sessão**: Impede auto-confirmação pelo criador e múltiplos `+1` do mesmo `autorIdPublico` no mesmo alerta. Em escritas, edições e exclusões autenticadas, renova o JWT em respostas `HTTP 401` (`refreshToken`) e ressincroniza `public.perfis` antes de repetir em `HTTP 403`.
 
@@ -61,7 +61,8 @@ Permite testar croquis em edição a partir do Editor Desktop sem misturar arqui
 | **Oficial** | `https://aresta-climb.github.io/aresta_serving` | `<docs>/indice.binarypb` | `<docs>/catalogo.db` | `<docs>/downloads/` |
 | **Experimental** | URL da sessão do Editor Desktop | `<docs>/editor/experimental/indice.binarypb` | `<docs>/editor/experimental/catalogo.db` | `<docs>/editor/experimental/downloads/` |
 
-- **Ativação**: Desbloqueada tocando 7 vezes no ícone de status em Configurações, seguida da leitura do QR Code ou código de 8 caracteres da sessão.
+- **Ativação**: Desbloqueada tocando 7 vezes no ícone de status em Configurações, seguida da leitura do QR Code ou código de 8 caracteres da sessão. A URL experimental e `editor_config.yaml` são gravados antes de `isExperimentalMode` notificar ouvintes.
+- **Descoberta Híbrida LAN Segura (`GET /{codigo}/meta`)**: Consome `rotaObterMetaSessaoPrevia` e `MetadadosSessaoPrevia` de `openapi/generated/dart/previa.dart`. O atalho direto `urlLocal` só é sondado em `/handshake` quando o IPv4 pertence estritamente às faixas privadas RFC-1918 (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) em porta `1024..65535` e responde JSON `{"status": "conectado"}`; caso contrário, a sessão opera pelo relay `https://previa.arestaclimb.com/{codigo}`.
 - **Limpeza na Inicialização e na Saída (`nukeExperimentalData`)**: Os dados experimentais não persistem entre reinicializações completas do app. Ao sair ou receber `HTTP 404` da sessão expirada, o serviço fecha o WebSocket e o `catalogo.db` experimental, apaga `editor/experimental/`, recarrega o índice oficial e notifica a UI (`ModalSessaoExperimentalEncerrada`).
 - **Controle de Requisições**: Enquanto o WebSocket de Live Reload está conectado, o polling HTTP de ETag em `ServicoCroquiOnline` permanece desativado.
 
