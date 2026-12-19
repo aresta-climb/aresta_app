@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import '../../data/modelos/item_fila_interacao.dart';
 import '../../data/modelos/mutacao_fila_interacao.dart';
 import '../../data/modelos/perfil_escalador.dart';
@@ -20,7 +21,10 @@ class DespachanteFilaInteracoes {
 
   final List<ItemFilaInteracao> _filaPendente = [];
   final List<MutacaoFilaInteracao> _mutacoesPendentes = [];
-  bool _carregada = false;
+  final Set<String> _alvosInsercaoEmVoo = <String>{};
+  Future<void>? _carregamentoInicial;
+  Future<void>? _drenagemEmAndamento;
+  bool _novaDrenagemSolicitada = false;
 
   /// Cria uma instância de [DespachanteFilaInteracoes].
   DespachanteFilaInteracoes({
@@ -38,16 +42,19 @@ class DespachanteFilaInteracoes {
   List<MutacaoFilaInteracao> get mutacoesPendentes =>
       List.unmodifiable(_mutacoesPendentes);
 
-  /// Garante a hidratação inicial da fila offline a partir do armazenamento local.
-  Future<void> garantirCarregada() async {
-    if (_carregada) return;
-    _carregada = true;
+  /// Garante a hidratação inicial atômica da fila offline a partir do armazenamento local.
+  Future<void> garantirCarregada() =>
+      _carregamentoInicial ??= _carregarDoDiscoInicial();
+
+  Future<void> _carregarDoDiscoInicial() async {
+    final itensDisco = await _armazenamentoFila.carregarItensPendentes();
+    final mutacoesDisco = await _armazenamentoFila.carregarMutacoesPendentes();
     _filaPendente
       ..clear()
-      ..addAll(await _armazenamentoFila.carregarItensPendentes());
+      ..addAll(itensDisco);
     _mutacoesPendentes
       ..clear()
-      ..addAll(await _armazenamentoFila.carregarMutacoesPendentes());
+      ..addAll(mutacoesDisco);
   }
 
   /// Adiciona [novosItens] à fila (substituindo voto anterior da mesma via) e drena em [cliente].
@@ -66,6 +73,7 @@ class DespachanteFilaInteracoes {
       }
     }
     _filaPendente.addAll(novosItens);
+    await _armazenamentoFila.salvarItensPendentes(_filaPendente);
     await drenar(cliente);
   }
 
@@ -96,6 +104,9 @@ class DespachanteFilaInteracoes {
   }
 
   bool _absorverMutacaoEmItemAindaNaoEnviado(MutacaoFilaInteracao mutacao) {
+    if (_alvosInsercaoEmVoo.contains(mutacao.alvoUid)) {
+      return false;
+    }
     switch (mutacao.tipo) {
       case TipoMutacaoFilaInteracao.editarComentario:
         final idx = _filaPendente.indexWhere(
@@ -150,18 +161,55 @@ class DespachanteFilaInteracoes {
     return aEhComentario == bEhComentario;
   }
 
-  /// Envia os itens e mutações pendentes para [cliente] com token JWT e reconciliação automática.
-  Future<void> drenar(ClienteFilaInteracoes cliente) async {
-    await garantirCarregada();
-    if (_filaPendente.isEmpty && _mutacoesPendentes.isEmpty) return;
+  static String? _alvoMutavelDeItem(ItemFilaInteracao item) {
+    return switch (item.tipo) {
+      TipoFilaInteracao.comentario => item.id,
+      TipoFilaInteracao.alertaSeguranca => item.alertaAlvoUid,
+      _ => null,
+    };
+  }
 
-    var perfilAtual = await _prepararPerfilAutenticado();
-
-    if (_filaPendente.isNotEmpty) {
-      perfilAtual = await _drenarInsercoes(cliente, perfilAtual);
+  /// Envia os itens e mutações pendentes para [cliente] sob exclusão mútua com reconciliação automática.
+  Future<void> drenar(ClienteFilaInteracoes cliente) {
+    if (_drenagemEmAndamento != null) {
+      _novaDrenagemSolicitada = true;
+      return _drenagemEmAndamento!;
     }
-    if (_mutacoesPendentes.isNotEmpty) {
-      await _drenarMutacoes(cliente, perfilAtual);
+    final futuro = _executarDrenagemSerializada(cliente);
+    _drenagemEmAndamento = futuro;
+    return futuro;
+  }
+
+  Future<void> _executarDrenagemSerializada(
+    ClienteFilaInteracoes cliente,
+  ) async {
+    try {
+      await garantirCarregada();
+      do {
+        _novaDrenagemSolicitada = false;
+        if (_filaPendente.isEmpty && _mutacoesPendentes.isEmpty) return;
+
+        var perfilAtual = await _prepararPerfilAutenticado();
+        var interrompidoPorRede = false;
+
+        if (_filaPendente.isNotEmpty) {
+          final resultadoIns = await _drenarInsercoes(cliente, perfilAtual);
+          perfilAtual = resultadoIns.perfil;
+          if (resultadoIns.interrompidoPorRede) {
+            interrompidoPorRede = true;
+          }
+        }
+        if (!interrompidoPorRede && _mutacoesPendentes.isNotEmpty) {
+          final interrompeuMut = await _drenarMutacoes(cliente, perfilAtual);
+          if (interrompeuMut) {
+            interrompidoPorRede = true;
+          }
+        }
+        if (interrompidoPorRede) break;
+      } while (_novaDrenagemSolicitada &&
+          (_filaPendente.isNotEmpty || _mutacoesPendentes.isNotEmpty));
+    } finally {
+      _drenagemEmAndamento = null;
     }
   }
 
@@ -182,52 +230,87 @@ class DespachanteFilaInteracoes {
     return perfilAtual;
   }
 
-  Future<PerfilEscalador> _drenarInsercoes(
+  Future<({PerfilEscalador perfil, bool interrompidoPorRede})> _drenarInsercoes(
     ClienteFilaInteracoes cliente,
     PerfilEscalador perfilInicial,
   ) async {
     var perfilAtual = perfilInicial;
-    final restantes = <ItemFilaInteracao>[];
-    for (var i = 0; i < _filaPendente.length; i++) {
-      var item = _filaPendente[i];
-      if (perfilAtual.estaAutenticado && validarUid(perfilAtual.autorIdPublico)) {
-        item = item.comAutor(
-          autorIdPublico: perfilAtual.autorIdPublico,
-          autorNomePublico: perfilAtual.autorNomePublico,
+    var interrompidoPorRede = false;
+    final lote = List<ItemFilaInteracao>.from(_filaPendente);
+
+    for (final itemOriginal in lote) {
+      final idxAtual = _filaPendente.indexWhere((p) => p.id == itemOriginal.id);
+      if (idxAtual < 0) continue;
+      var item = _filaPendente[idxAtual];
+
+      if (perfilAtual.estaAutenticado &&
+          validarUid(perfilAtual.autorIdPublico) &&
+          item.autorIdPublico != perfilAtual.autorIdPublico) {
+        AppLogger.instance.logAviso(
+          'Descartando rascunho comunitário de conta anterior sem reatribuição de autoria.',
         );
+        _filaPendente.removeWhere((p) => p.id == itemOriginal.id);
+        continue;
+      }
+
+      final chaveVoo = _alvoMutavelDeItem(item);
+      if (chaveVoo != null) {
+        _alvosInsercaoEmVoo.add(chaveVoo);
       }
 
       try {
-        await cliente.inserirInteracao(item, accessToken: perfilAtual.accessToken);
+        await cliente.inserirInteracao(
+          item,
+          accessToken: perfilAtual.accessToken,
+        );
+        _filaPendente.removeWhere((p) => p.id == itemOriginal.id);
       } catch (erroInicial, stackInicial) {
-        if (_ehConflitoDuplicado(erroInicial)) continue;
+        if (_ehConflitoDuplicado(erroInicial)) {
+          _filaPendente.removeWhere((p) => p.id == itemOriginal.id);
+          continue;
+        }
         if (perfilAtual.estaAutenticado && _ehFalhaSessaoOuRls(erroInicial)) {
+          final autorAntes = perfilAtual.autorIdPublico;
+          final userIdAntes = perfilAtual.userId;
           try {
             final eh401 =
                 (erroInicial as ExcecaoComStatusHttp).codigoStatusHttp == 401;
-            perfilAtual = await _servicoAutenticacao
+            final reconciliado = await _servicoAutenticacao
                 .garantirSessaoEPerfilSincronizados(
                   forcarRenovacaoToken: eh401,
                 );
-            item = item.comAutor(
-              autorIdPublico: perfilAtual.autorIdPublico,
-              autorNomePublico: perfilAtual.autorNomePublico,
-            );
+            perfilAtual = reconciliado;
+            if (reconciliado.userId == userIdAntes &&
+                validarUid(reconciliado.autorIdPublico)) {
+              item = item.comAutor(
+                autorIdPublico: reconciliado.autorIdPublico,
+                autorNomePublico: reconciliado.autorNomePublico,
+              );
+              _atualizarAutorReconciliadoMesmoUsuario(
+                autorAntigo: autorAntes,
+                novoAutorId: reconciliado.autorIdPublico,
+                novoAutorNome: reconciliado.autorNomePublico,
+              );
+            }
             await cliente.inserirInteracao(
               item,
               accessToken: perfilAtual.accessToken,
             );
+            _filaPendente.removeWhere((p) => p.id == itemOriginal.id);
             continue;
           } catch (erroRetentativa, stackRetentativa) {
-            if (_ehConflitoDuplicado(erroRetentativa)) continue;
+            if (_ehConflitoDuplicado(erroRetentativa)) {
+              _filaPendente.removeWhere((p) => p.id == itemOriginal.id);
+              continue;
+            }
             registrarFalhaRede(
               'Interação retida após reconciliar sessão/perfil (${item.tipo.codigoBanco})',
               erroRetentativa,
               stackRetentativa,
             );
-            restantes.add(item);
+            _substituirItemRetido(itemOriginal.id, item);
             if (AppLogger.isFalhaConexaoOuTimeout(erroRetentativa)) {
-              restantes.addAll(_filaPendente.sublist(i + 1));
+              interrompidoPorRede = true;
               break;
             }
             continue;
@@ -239,60 +322,132 @@ class DespachanteFilaInteracoes {
           erroInicial,
           stackInicial,
         );
+        _substituirItemRetido(itemOriginal.id, item);
         if (AppLogger.isFalhaConexaoOuTimeout(erroInicial)) {
-          restantes
-            ..add(item)
-            ..addAll(_filaPendente.sublist(i + 1));
+          interrompidoPorRede = true;
           break;
         }
-        restantes.add(item);
+      } finally {
+        if (chaveVoo != null) {
+          _alvosInsercaoEmVoo.remove(chaveVoo);
+        }
       }
     }
 
-    _filaPendente
-      ..clear()
-      ..addAll(restantes);
     await _armazenamentoFila.salvarItensPendentes(_filaPendente);
-    return perfilAtual;
+    return (perfil: perfilAtual, interrompidoPorRede: interrompidoPorRede);
   }
 
-  Future<void> _drenarMutacoes(
+  void _substituirItemRetido(String idOriginal, ItemFilaInteracao atualizado) {
+    final idx = _filaPendente.indexWhere((p) => p.id == idOriginal);
+    if (idx >= 0) {
+      _filaPendente[idx] = atualizado;
+    }
+  }
+
+  void _atualizarAutorReconciliadoMesmoUsuario({
+    required String autorAntigo,
+    required String novoAutorId,
+    required String novoAutorNome,
+  }) {
+    if (autorAntigo == novoAutorId) return;
+    for (var idx = 0; idx < _filaPendente.length; idx++) {
+      if (_filaPendente[idx].autorIdPublico == autorAntigo) {
+        _filaPendente[idx] = _filaPendente[idx].comAutor(
+          autorIdPublico: novoAutorId,
+          autorNomePublico: novoAutorNome,
+        );
+      }
+    }
+    for (var idx = 0; idx < _mutacoesPendentes.length; idx++) {
+      if (_mutacoesPendentes[idx].autorIdPublico == autorAntigo) {
+        _mutacoesPendentes[idx] = _mutacoesPendentes[idx].comAutor(novoAutorId);
+      }
+    }
+  }
+
+  static bool _mesmaMutacaoLogica(
+    MutacaoFilaInteracao a,
+    MutacaoFilaInteracao b,
+  ) {
+    return a.alvoUid == b.alvoUid &&
+        a.escaladaUid == b.escaladaUid &&
+        a.tipo == b.tipo &&
+        a.novoTexto == b.novoTexto &&
+        a.novaCategoria == b.novaCategoria;
+  }
+
+  Future<bool> _drenarMutacoes(
     ClienteFilaInteracoes cliente,
     PerfilEscalador perfilInicial,
   ) async {
     var perfilAtual = perfilInicial;
-    final restantes = <MutacaoFilaInteracao>[];
-    for (var i = 0; i < _mutacoesPendentes.length; i++) {
-      var mut = _mutacoesPendentes[i];
-      if (perfilAtual.estaAutenticado && validarUid(perfilAtual.autorIdPublico)) {
-        mut = mut.comAutor(perfilAtual.autorIdPublico);
+    var interrompidoPorRede = false;
+    final lote = List<MutacaoFilaInteracao>.from(_mutacoesPendentes);
+
+    for (final mutOriginal in lote) {
+      if (!_mutacoesPendentes.any((m) => _mesmaMutacaoLogica(m, mutOriginal))) {
+        continue;
+      }
+      var mut = mutOriginal;
+
+      if (perfilAtual.estaAutenticado &&
+          validarUid(perfilAtual.autorIdPublico) &&
+          mut.autorIdPublico != perfilAtual.autorIdPublico) {
+        AppLogger.instance.logAviso(
+          'Descartando mutação comunitária offline de conta anterior.',
+        );
+        _mutacoesPendentes.removeWhere((m) => _mesmaMutacaoLogica(m, mutOriginal));
+        continue;
       }
 
       try {
         await _executarMutacaoRemota(cliente, mut, perfilAtual.accessToken);
+        _mutacoesPendentes.removeWhere((m) => _mesmaMutacaoLogica(m, mutOriginal));
       } catch (erroInicial, stackInicial) {
-        if (_ehConflitoDuplicado(erroInicial)) continue;
+        if (_ehConflitoDuplicado(erroInicial)) {
+          _mutacoesPendentes.removeWhere((m) => _mesmaMutacaoLogica(m, mutOriginal));
+          continue;
+        }
         if (perfilAtual.estaAutenticado && _ehFalhaSessaoOuRls(erroInicial)) {
+          final autorAntes = perfilAtual.autorIdPublico;
+          final userIdAntes = perfilAtual.userId;
           try {
             final eh401 =
                 (erroInicial as ExcecaoComStatusHttp).codigoStatusHttp == 401;
-            perfilAtual = await _servicoAutenticacao
+            final reconciliado = await _servicoAutenticacao
                 .garantirSessaoEPerfilSincronizados(
                   forcarRenovacaoToken: eh401,
                 );
-            mut = mut.comAutor(perfilAtual.autorIdPublico);
+            perfilAtual = reconciliado;
+            if (reconciliado.userId == userIdAntes &&
+                validarUid(reconciliado.autorIdPublico)) {
+              mut = mut.comAutor(reconciliado.autorIdPublico);
+              _atualizarAutorReconciliadoMesmoUsuario(
+                autorAntigo: autorAntes,
+                novoAutorId: reconciliado.autorIdPublico,
+                novoAutorNome: reconciliado.autorNomePublico,
+              );
+            }
             await _executarMutacaoRemota(cliente, mut, perfilAtual.accessToken);
+            _mutacoesPendentes.removeWhere(
+              (m) => _mesmaMutacaoLogica(m, mutOriginal),
+            );
             continue;
           } catch (erroRetentativa, stackRetentativa) {
-            if (_ehConflitoDuplicado(erroRetentativa)) continue;
+            if (_ehConflitoDuplicado(erroRetentativa)) {
+              _mutacoesPendentes.removeWhere(
+                (m) => _mesmaMutacaoLogica(m, mutOriginal),
+              );
+              continue;
+            }
             registrarFalhaRede(
               'Mutação retida após reconciliar sessão (${mut.tipo.codigo})',
               erroRetentativa,
               stackRetentativa,
             );
-            restantes.add(mut);
             if (AppLogger.isFalhaConexaoOuTimeout(erroRetentativa)) {
-              restantes.addAll(_mutacoesPendentes.sublist(i + 1));
+              interrompidoPorRede = true;
               break;
             }
             continue;
@@ -305,19 +460,14 @@ class DespachanteFilaInteracoes {
           stackInicial,
         );
         if (AppLogger.isFalhaConexaoOuTimeout(erroInicial)) {
-          restantes
-            ..add(mut)
-            ..addAll(_mutacoesPendentes.sublist(i + 1));
+          interrompidoPorRede = true;
           break;
         }
-        restantes.add(mut);
       }
     }
 
-    _mutacoesPendentes
-      ..clear()
-      ..addAll(restantes);
     await _armazenamentoFila.salvarMutacoesPendentes(_mutacoesPendentes);
+    return interrompidoPorRede;
   }
 
   Future<void> _executarMutacaoRemota(
@@ -350,6 +500,16 @@ class DespachanteFilaInteracoes {
         accessToken: accessToken,
       ),
     };
+  }
+
+  /// Remove da fila offline (memória e disco) todos os rascunhos e mutações pertencentes a [autorIdPublico].
+  Future<void> removerPendentesDoAutor(String autorIdPublico) async {
+    final alvo = autorIdPublico.trim();
+    if (alvo.isEmpty) return;
+    await garantirCarregada();
+    _filaPendente.removeWhere((i) => i.autorIdPublico == alvo);
+    _mutacoesPendentes.removeWhere((m) => m.autorIdPublico == alvo);
+    await _armazenamentoFila.expurgarDadosDoAutor(alvo);
   }
 
   /// Registra falhas transitórias de conectividade como aviso e demais falhas como erro.

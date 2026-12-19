@@ -165,6 +165,47 @@ void main() {
         ),
       ]);
       expect(outroArmazenamento.eventosAlertasPorVia.containsKey('x8siJek3FiG3aB'), isFalse);
+
+      // Expurgo por autorIdPublico preserva registros de outros autores e remove os do autor encerrado
+      await outroArmazenamento.salvarItensPendentes([
+        eventoAlerta,
+        ItemFilaInteracao.votoGrau(
+          autorIdPublico: 'outroAutor9999',
+          autorNomePublico: 'Outro',
+          escaladaUid: 'x8siJek3FiG3aB',
+          deltaGrau: 1,
+        ),
+      ]);
+      await outroArmazenamento.salvarMutacoesPendentes([
+        mutacao,
+        MutacaoFilaInteracao.excluirComentario(
+          alvoUid: 'a17ac10b-58cc-4372-a567-0e02b2c3d479',
+          escaladaUid: 'x8siJek3FiG3aB',
+          autorIdPublico: 'outroAutor9999',
+        ),
+      ]);
+      await outroArmazenamento.substituirTodosEventosAlertas([
+        eventoAlerta,
+        ItemFilaInteracao.alertaSeguranca(
+          autorIdPublico: 'outroAutor9999',
+          autorNomePublico: 'Outro',
+          escaladaUid: 'viaCompart0001',
+          alertaAlvoUid: 'alertaOutro001',
+          categoriaAlerta: CategoriaAlertaSeguranca.fauna,
+        ),
+      ]);
+      await outroArmazenamento.expurgarDadosDoAutor('c3Lk9P1x4Vw8Mn');
+
+      expect(
+        (await outroArmazenamento.carregarItensPendentes()).single.autorIdPublico,
+        equals('outroAutor9999'),
+      );
+      expect(
+        (await outroArmazenamento.carregarMutacoesPendentes()).single.autorIdPublico,
+        equals('outroAutor9999'),
+      );
+      expect(outroArmazenamento.eventosAlertasPorVia.containsKey('x8siJek3FiG3aB'), isFalse);
+      expect(outroArmazenamento.eventosAlertasPorVia['viaCompart0001'], hasLength(1));
     },
   );
 }
