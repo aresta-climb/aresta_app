@@ -39,3 +39,6 @@ Garante que `android/build.gradle.kts` registre o caminho do diretório do plugi
 
 ### 10. `campos_clima_depreciados_test.dart`
 Garante o corte limpo exigido pela `PEA-0015`: nenhum arquivo em `lib/` (fora dos bindings gerados em `lib/aresta_api/`) pode ler os campos depreciados de Etapa 1 (`chuva_por_pico`, `EventoChuvaJson` ou `vento_*`).
+
+### 11. `seguranca_configuracao_nativa_test.dart`
+Verifica os invariantes nativos de segurança exigidos pela `PEA-0018` (Onda 1): `android:allowBackup="false"` e `android:fullBackupContent="false"` em `AndroidManifest.xml`, `namespace = "app.escalada.croquis"` (com classes Kotlin realocadas para `app.escalada.croquis`) e falha explícita `GradleException` sem assinatura oficial em `build.gradle.kts`, e ausência de permissões ociosas de microfone e localização contínua em `ios/Runner/Info.plist`.
