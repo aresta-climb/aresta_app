@@ -18,6 +18,7 @@ import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/classificador_dispositivo.dart';
+import 'package:frontend/services/firebase/redator_eventos_sentry.dart';
 import 'package:frontend/services/http/sync_service.dart';
 
 /// Configura os parâmetros de gestão de memória e teto LRU do Flutter para
@@ -230,6 +231,7 @@ Future<ResultadoResolucaoColdStart> resolverDestinoInicialColdStart(
   final navigator = DeepLinkNavigatorService(
     datasetRepo: datasetRepo,
     treeController: controller,
+    syncService: syncService,
     localizadorUid: LocalizadorDestinoUid(
       datasetRepo: datasetRepo,
       syncService: syncService,
@@ -271,8 +273,8 @@ Future<bool> detectarExecucaoFirebaseTestLab({
 }
 
 /// Configura as opções de inicialização do [SentryFlutter] aplicando o ambiente operacional
-/// (`development`, `pre_launch_report` ou `production`) e a tag `robo_loja: "true"` quando
-/// o aplicativo está sendo exercitado pelo Firebase Test Lab / Relatório de Pré-lançamento.
+/// (`development`, `pre_launch_report` ou `production`), desativando captura automática de PII
+/// e hierarquia de views e registrando [RedatorEventosSentry] em `beforeSend` e `beforeBreadcrumb`.
 void configurarOpcoesInicializacaoSentry(
   SentryFlutterOptions options, {
   required String dsn,
@@ -281,6 +283,8 @@ void configurarOpcoesInicializacaoSentry(
 }) {
   options.dsn = dsn;
   options.sendDefaultPii = false;
+  options.attachViewHierarchy = false;
+  options.reportViewHierarchyIdentifiers = false;
   options.maxBreadcrumbs = 100;
   if (emModoDesenvolvimento) {
     options.environment = 'development';
@@ -289,13 +293,37 @@ void configurarOpcoesInicializacaoSentry(
   } else {
     options.environment = 'production';
   }
-  if (emRoboLoja) {
-    options.beforeSend = (SentryEvent event, Hint hint) {
-      event.tags = <String, String>{
-        ...?event.tags,
-        'robo_loja': 'true',
-      };
-      return event;
-    };
+  options.beforeSend = (SentryEvent event, Hint hint) =>
+      RedatorEventosSentry.redigirEvento(
+        event,
+        hint: hint,
+        emRoboLoja: emRoboLoja,
+      );
+  options.beforeBreadcrumb = (Breadcrumb? breadcrumb, Hint hint) =>
+      breadcrumb == null
+      ? null
+      : RedatorEventosSentry.redigirBreadcrumb(breadcrumb, hint);
+}
+
+/// Inicializa o Sentry logo no início do *Cold Start* e executa [appRunner] sob sua cobertura,
+/// garantindo que falhas precoces de bootstrap de armazenamento, migração ou rede sejam
+/// capturadas e higienizadas antes de `runApp`.
+Future<void> executarComSentryNoColdStart({
+  required String dsn,
+  required bool emRoboLoja,
+  required FutureOr<void> Function() appRunner,
+  FutureOr<void> Function(SentryFlutterOptions)? aoConfigurarOpcoes,
+}) async {
+  if (dsn.isEmpty) {
+    await appRunner();
+    return;
   }
+  await SentryFlutter.init((options) async {
+    configurarOpcoesInicializacaoSentry(
+      options,
+      dsn: dsn,
+      emRoboLoja: emRoboLoja,
+    );
+    await aoConfigurarOpcoes?.call(options);
+  }, appRunner: appRunner);
 }

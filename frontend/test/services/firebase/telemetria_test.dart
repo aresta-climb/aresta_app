@@ -355,7 +355,7 @@ void main() {
       );
     });
 
-    test('logDeepLinkAberto com sucesso e parâmetros UTM', () async {
+    test('logDeepLinkAberto com sucesso filtra parametrosUtm estritamente para allowlist utm_source/utm_medium/utm_campaign', () async {
       await TelemetryService.instance.logDeepLinkAberto(
         idCroqui: 'br_mg_igarape_pedra_grande',
         destino: 'setor',
@@ -365,7 +365,14 @@ void main() {
         abrirMapa: true,
         modoAcesso: 'offline',
         duracaoMs: 450,
-        parametrosUtm: {'utm_source': 'placa_parque'},
+        parametrosUtm: {
+          'utm_source': 'placa_parque',
+          'utm_medium': 'qr',
+          'utm_campaign': 'verao_2026',
+          'access_token': 'vazamento_proibido',
+          'email': 'usuario@aresta.cc',
+          'utm_term': 'descartado',
+        },
       );
       expect(fakeAnalytics.recordedEvents, contains('deep_link_aberto'));
       final params = fakeAnalytics.recordedParams['deep_link_aberto']!;
@@ -378,6 +385,11 @@ void main() {
       expect(params['modo_acesso'], 'offline');
       expect(params['duracao_ms'], 450);
       expect(params['utm_source'], 'placa_parque');
+      expect(params['utm_medium'], 'qr');
+      expect(params['utm_campaign'], 'verao_2026');
+      expect(params.containsKey('access_token'), isFalse);
+      expect(params.containsKey('email'), isFalse);
+      expect(params.containsKey('utm_term'), isFalse);
     });
 
     test('logDeepLinkAberto com falha e motivoErro', () async {
