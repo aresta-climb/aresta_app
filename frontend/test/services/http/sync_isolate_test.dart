@@ -781,5 +781,217 @@ void main() {
         expect(await compiladoAntigo.exists(), isTrue);
       },
     );
+
+    test(
+      'downloadIsolateMain aborta imediatamente sem gravar fora de downloads/ quando picoId ou ArquivoExterno contém path traversal (../)',
+      () async {
+        final downloadsDir = Directory('${tempDir.path}/downloads')
+          ..createSync(recursive: true);
+        final sentinelaExterna = File('${tempDir.path}/alvo_protegido.webp')
+          ..writeAsStringSync('intacto');
+
+        final bytesMaliciosos = [9, 9, 9];
+        final hashMalicioso = sha256.convert(bytesMaliciosos).toString();
+        final croquiComTraversal = Croqui()
+          ..id = 'pico_traversal'
+          ..arquivosExternos.add(
+            ArquivoExterno()
+              ..caminho = '../../alvo_protegido.webp'
+              ..checksumSha256 = hashMalicioso,
+          );
+        final croquiBytes = croquiComTraversal.writeToBuffer();
+        final croquiHash = sha256.convert(croquiBytes).toString();
+
+        localServer.listen((request) async {
+          request.response.statusCode = 200;
+          if (request.uri.path.endsWith('.binarypb')) {
+            request.response.add(croquiBytes);
+          } else {
+            request.response.add(bytesMaliciosos);
+          }
+          await request.response.close();
+        });
+
+        final resumoMidiaTraversal = ResumoCroqui()
+          ..id = 'pico_traversal'
+          ..caminhoRelativo = 'picos/pico_traversal/compilado.binarypb'
+          ..checksumSha256Croqui = croquiHash;
+
+        final rp1 = ReceivePort();
+        final c1 = Completer<DownloadIsolateResult>();
+        rp1.listen((m) {
+          if (m is DownloadIsolateResult) {
+            c1.complete(m);
+            rp1.close();
+          }
+        });
+        await downloadIsolateMain(
+          DownloadIsolateArgs(
+            newResumoBytes: resumoMidiaTraversal.writeToBuffer(),
+            downloadsDirPath: downloadsDir.path,
+            baseUrl: 'http://${localServer.address.address}:${localServer.port}',
+            sendPort: rp1.sendPort,
+          ),
+        );
+        final res1 = await c1.future.timeout(const Duration(seconds: 5));
+        expect(res1.error, isNotNull);
+        expect(res1.filesToRename, isEmpty);
+        expect(sentinelaExterna.readAsStringSync(), equals('intacto'));
+
+        final resumoSlugTraversal = ResumoCroqui()
+          ..id = '../shared_prefs'
+          ..caminhoRelativo = 'picos/x/compilado.binarypb'
+          ..checksumSha256Croqui = croquiHash;
+        final rp2 = ReceivePort();
+        final c2 = Completer<DownloadIsolateResult>();
+        rp2.listen((m) {
+          if (m is DownloadIsolateResult) {
+            c2.complete(m);
+            rp2.close();
+          }
+        });
+        await downloadIsolateMain(
+          DownloadIsolateArgs(
+            newResumoBytes: resumoSlugTraversal.writeToBuffer(),
+            downloadsDirPath: downloadsDir.path,
+            baseUrl: 'http://${localServer.address.address}:${localServer.port}',
+            sendPort: rp2.sendPort,
+          ),
+        );
+        final res2 = await c2.future.timeout(const Duration(seconds: 5));
+        expect(res2.error, isNotNull);
+        expect(res2.filesToRename, isEmpty);
+      },
+    );
+
+    test(
+      'downloadIsolateMain promove thumbnail do temp_cache, degrada com aviso quando cópia do temp_cache falha, anexa &v= em URL com query e rejeita binarypb ilegível',
+      () async {
+        final downloadsDir = Directory('${tempDir.path}/downloads')
+          ..createSync(recursive: true);
+        final tempCacheDir = Directory('${tempDir.path}/temp_cache')
+          ..createSync(recursive: true);
+
+        const picoId = 'pico_cache_thumb';
+        final bytesThumb = utf8.encode('webp_thumb_bytes');
+        final hashThumb = sha256.convert(bytesThumb).toString();
+        final bytesMapa = utf8.encode('png_mapa_bytes');
+        final hashMapa = sha256.convert(bytesMapa).toString();
+
+        // 1. Preenche thumbnail e mapa no temp_cache
+        File('${tempCacheDir.path}/thumbnails/$picoId.webp.$hashThumb')
+          ..createSync(recursive: true)
+          ..writeAsBytesSync(bytesThumb);
+        File('${tempCacheDir.path}/$picoId/mapa.png.$hashMapa')
+          ..createSync(recursive: true)
+          ..writeAsBytesSync(bytesMapa);
+
+        // Bloqueia o tmpPath de mapa.png com um diretório para forçar falha de I/O na cópia do temp_cache e fallback HTTP
+        final bloqueioTmp = Directory('${downloadsDir.path}/$picoId/mapa.png.tmp')
+          ..createSync(recursive: true);
+
+        final croqui = Croqui()
+          ..id = picoId
+          ..nome = 'Pico Cache Thumb'
+          ..arquivosExternos.addAll([
+            ArquivoExterno()
+              ..caminho = 'thumbnails/capa.webp'
+              ..checksumSha256 = hashThumb,
+            ArquivoExterno()
+              ..caminho = 'mapa.png'
+              ..checksumSha256 = hashMapa,
+          ]);
+        final croquiBytes = croqui.writeToBuffer();
+        final croquiHash = sha256.convert(croquiBytes).toString();
+
+        Uri? uriBinarypbRecebida;
+        var servirBinarypbCorrompido = false;
+        final bytesProtobufInvalido = <int>[0xFF, 0xFF, 0xFF];
+        final hashProtobufInvalido =
+            sha256.convert(bytesProtobufInvalido).toString();
+
+        localServer.listen((request) async {
+          if (request.uri.path.contains('compilado.binarypb')) {
+            uriBinarypbRecebida = request.uri;
+            request.response.statusCode = 200;
+            request.response.add(
+              servirBinarypbCorrompido ? bytesProtobufInvalido : croquiBytes,
+            );
+            await request.response.close();
+            return;
+          }
+          if (request.uri.path.endsWith('mapa.png')) {
+            if (bloqueioTmp.existsSync()) {
+              bloqueioTmp.deleteSync(recursive: true);
+            }
+            request.response.statusCode = 200;
+            request.response.add(bytesMapa);
+            await request.response.close();
+            return;
+          }
+          request.response.statusCode = 404;
+          await request.response.close();
+        });
+
+        final resumo = ResumoCroqui()
+          ..id = picoId
+          ..caminhoRelativo = 'picos/$picoId/compilado.binarypb?token=1'
+          ..checksumSha256Croqui = croquiHash;
+
+        final rp1 = ReceivePort();
+        final c1 = Completer<DownloadIsolateResult>();
+        rp1.listen((m) {
+          if (m is DownloadIsolateResult) {
+            c1.complete(m);
+            rp1.close();
+          }
+        });
+
+        await downloadIsolateMain(
+          DownloadIsolateArgs(
+            newResumoBytes: resumo.writeToBuffer(),
+            downloadsDirPath: downloadsDir.path,
+            baseUrl: 'http://${localServer.address.address}:${localServer.port}',
+            sendPort: rp1.sendPort,
+            tempCacheDirPath: tempCacheDir.path,
+          ),
+        );
+
+        final res1 = await c1.future.timeout(const Duration(seconds: 5));
+        expect(res1.error, isNull);
+        expect(uriBinarypbRecebida?.queryParameters['token'], equals('1'));
+        expect(uriBinarypbRecebida?.queryParameters['v'], equals(croquiHash));
+        expect(res1.filesToRename, hasLength(3));
+
+        // 2. Binarypb com SHA-256 válido mas Protobuf ilegível -> readLocalCroqui retorna null
+        servirBinarypbCorrompido = true;
+        final resumoCorrompido = ResumoCroqui()
+          ..id = 'pico_proto_invalido'
+          ..caminhoRelativo = 'picos/pico_proto_invalido/compilado.binarypb'
+          ..checksumSha256Croqui = hashProtobufInvalido;
+
+        final rp2 = ReceivePort();
+        final c2 = Completer<DownloadIsolateResult>();
+        rp2.listen((m) {
+          if (m is DownloadIsolateResult) {
+            c2.complete(m);
+            rp2.close();
+          }
+        });
+
+        await downloadIsolateMain(
+          DownloadIsolateArgs(
+            newResumoBytes: resumoCorrompido.writeToBuffer(),
+            downloadsDirPath: downloadsDir.path,
+            baseUrl: 'http://${localServer.address.address}:${localServer.port}',
+            sendPort: rp2.sendPort,
+          ),
+        );
+
+        final res2 = await c2.future.timeout(const Duration(seconds: 5));
+        expect(res2.error, contains('Falha ao ler dados do croqui baixado'));
+        expect(res2.teveDivergenciaIntegridade, isTrue);
+      },
+    );
   });
 }
