@@ -6,9 +6,12 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
+import 'package:frontend/aresta_api/openapi/generated/dart/clima.dart';
+import 'package:frontend/aresta_api/openapi/generated/dart/clima_dinamico.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/identidade_perfil.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/midia_perfil.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
+import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 
 /// Micro-servidor HTTP local vinculado exclusivamente ao loopback (`127.0.0.1`)
@@ -373,22 +376,35 @@ class ServidorSmokeCi {
         return;
       }
 
-      if (req.method == 'GET' && caminho == '/rest/v1/estado_clima_picos') {
+      if (req.method == 'GET' && caminho == rotaObterIndiceDinamico) {
         await req.drain<void>();
-        await _responderJson(req.response, 200, <Map<String, dynamic>>[
-          <String, dynamic>{
-            'slot': 'atual',
-            'gerado_em': DateTime.now().toUtc().toIso8601String(),
-            'bolhas_chuva': const <dynamic>[],
-            'bolhas_incendio': const <dynamic>[],
-            'chuva_por_pico': const <String, dynamic>{},
-          },
-        ]);
+        const etagDinamico = '"etag-dinamico-smoke-ci-v1"';
+        if (req.headers.value(HttpHeaders.ifNoneMatchHeader)?.trim() ==
+            etagDinamico) {
+          req.response.statusCode = HttpStatus.notModified;
+          req.response.headers.set('etag', etagDinamico);
+          await req.response.close();
+          return;
+        }
+        final indiceDinamico = IndiceDinamico(
+          geradoEm: DateTime.now().toUtc().toIso8601String(),
+        );
+        req.response.statusCode = HttpStatus.ok;
+        req.response.headers.set('content-type', 'application/x-protobuf');
+        req.response.headers.set('etag', etagDinamico);
+        req.response.add(indiceDinamico.writeToBuffer());
+        await req.response.close();
+        return;
+      }
+
+      if (req.method == 'GET' && caminho == rotaConsultarHistoricoChuvaPicos) {
+        await req.drain<void>();
+        await _responderJson(req.response, 200, const <dynamic>[]);
         return;
       }
 
       if (req.method == 'GET' &&
-          caminho == '/rest/v1/snapshots_altimetria_picos') {
+          caminho == rotaConsultarSnapshotsAltimetriaPicos) {
         await req.drain<void>();
         await _responderJson(req.response, 200, <Map<String, dynamic>>[
           <String, dynamic>{

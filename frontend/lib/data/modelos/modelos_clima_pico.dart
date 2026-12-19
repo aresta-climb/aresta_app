@@ -205,6 +205,10 @@ class CotaAltimetricaPico {
     );
   }
 
+  /// Constrói a cota altimétrica a partir do DTO canônico gerado em `aresta_api`.
+  factory CotaAltimetricaPico.deContrato(CotaAltimetricaDem cota) =>
+      CotaAltimetricaPico.deMapa(cota.toJson());
+
   factory CotaAltimetricaPico.deMapa(Map<String, dynamic> mapa) {
     final base = mapa['altitude_base_m'];
     final pico = mapa['altitude_pico_m'];
@@ -326,7 +330,7 @@ class EstadoUmidadePico {
   }
 }
 
-/// Status reportado por cada fonte externa em `estado_clima_picos.saude_fontes`.
+/// Status reportado por cada fonte externa em `saude_fontes` do índice dinâmico climático.
 enum StatusSaudeFonteClima {
   ok('ok'),
   parcial('parcial'),
@@ -401,7 +405,8 @@ class EstadoObservabilidadeClimaMapa {
     this.radarFalhouEmUtc,
   });
 
-  /// Avalia a frescura do snapshot e eventual falha da fonte `radar_rainviewer` no instante [agoraUtc].
+  /// Avalia a frescura do snapshot e eventual falha da fonte de radar (`rainviewer` canônico
+  /// da PEA-0017, com fallback para `radar_rainviewer` em caches locais pré-upgrade) no instante [agoraUtc].
   factory EstadoObservabilidadeClimaMapa.avaliar({
     required DateTime geradoEmUtc,
     required DateTime agoraUtc,
@@ -409,7 +414,7 @@ class EstadoObservabilidadeClimaMapa {
   }) {
     final diferenca = agoraUtc.toUtc().difference(geradoEmUtc.toUtc());
     final idade = diferenca.isNegative ? Duration.zero : diferenca;
-    final radar = saudeFontes['radar_rainviewer'];
+    final radar = saudeFontes['rainviewer'] ?? saudeFontes['radar_rainviewer'];
     final falhou = radar?.status == StatusSaudeFonteClima.falha;
     return EstadoObservabilidadeClimaMapa(
       geradoEmUtc: geradoEmUtc.toUtc(),
@@ -436,6 +441,10 @@ class SnapshotClimaAltimetria {
   final Map<String, CotaAltimetricaPico> altimetriaPorPico;
   final Map<String, EstadoSaudeFonteClima> saudeFontes;
 
+  /// `ETag` HTTP do último `v1/indice.binarypb` obtido em borda (preservado com aspas e
+  /// eventual prefixo `W/` conforme RFC 9110) para validação condicional via `If-None-Match`.
+  final String? etagIndiceDinamico;
+
   const SnapshotClimaAltimetria({
     required this.geradoEm,
     required this.bolhasChuva,
@@ -444,36 +453,8 @@ class SnapshotClimaAltimetria {
     this.picosSobRadar = const {},
     required this.altimetriaPorPico,
     this.saudeFontes = const {},
+    this.etagIndiceDinamico,
   });
-
-  /// Constrói o snapshot de domínio a partir dos DTOs canônicos gerados em `aresta_api`.
-  factory SnapshotClimaAltimetria.deContratos({
-    required LinhaEstadoClimaPicos estadoClima,
-    LinhaSnapshotAltimetriaPicos? altimetria,
-  }) {
-    return SnapshotClimaAltimetria.deMapa(<String, dynamic>{
-      'gerado_em': estadoClima.geradoEm,
-      'bolhas_chuva':
-          estadoClima.bolhasChuva?.map((b) => b.toJson()).toList() ??
-              const <dynamic>[],
-      'bolhas_incendio':
-          estadoClima.bolhasIncendio?.map((b) => b.toJson()).toList() ??
-              const <dynamic>[],
-      'chuva_24h_por_pico': estadoClima.chuva24hPorPico?.map(
-            (k, v) => MapEntry(k, v.toJson()),
-          ) ??
-          const <String, dynamic>{},
-      'picos_sob_radar': estadoClima.picosSobRadar ?? const <String>[],
-      'altimetria_por_pico': altimetria?.altimetriaPorPico?.map(
-            (k, v) => MapEntry(k, v.toJson()),
-          ) ??
-          const <String, dynamic>{},
-      'saude_fontes': estadoClima.saudeFontes?.map(
-            (k, v) => MapEntry(k, v.toJson()),
-          ) ??
-          const <String, dynamic>{},
-    });
-  }
 
   factory SnapshotClimaAltimetria.deMapa(Map<String, dynamic> mapa) {
     final geradoTxt = mapa['gerado_em'];
@@ -536,6 +517,9 @@ class SnapshotClimaAltimetria {
       }
     }
 
+    final etagBruto = mapa['etag_indice_dinamico'];
+    final etagLimpo = etagBruto is String ? etagBruto.trim() : '';
+
     return SnapshotClimaAltimetria(
       geradoEm: gerado.toUtc(),
       bolhasChuva: bolhas,
@@ -544,6 +528,7 @@ class SnapshotClimaAltimetria {
       picosSobRadar: Set<String>.unmodifiable(picosSobRadar),
       altimetriaPorPico: altMap,
       saudeFontes: Map<String, EstadoSaudeFonteClima>.unmodifiable(saudeMap),
+      etagIndiceDinamico: etagLimpo.isEmpty ? null : etagLimpo,
     );
   }
 
@@ -563,6 +548,8 @@ class SnapshotClimaAltimetria {
           'saude_fontes': saudeFontes.map(
             (k, v) => MapEntry(k, v.paraMapa()),
           ),
+        if (etagIndiceDinamico != null && etagIndiceDinamico!.trim().isNotEmpty)
+          'etag_indice_dinamico': etagIndiceDinamico!.trim(),
       };
 }
 

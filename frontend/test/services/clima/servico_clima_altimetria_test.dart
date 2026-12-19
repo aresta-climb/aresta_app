@@ -347,5 +347,128 @@ void main() {
         expect(servicoRelogiosPadrao.observabilidadeMapa, isNotNull);
       },
     );
+
+    test(
+      'hidrata ETag do disco, evita regravação em HTTP 304 (inclusive sem cabeçalho ETag), mescla nova altimetria em 304 e reporta anomalias ao AppLogger',
+      () async {
+        final armMem = ArmazenamentoClimaMemoriaFake(
+          snapshotInicial: SnapshotClimaAltimetria(
+            geradoEm: DateTime.utc(2026, 12, 19, 10, 0),
+            bolhasChuva: const [],
+            chuva24hPorPico: const {
+              'cipo': Chuva24hPico(
+                status: StatusMedicaoChuva.medido,
+                milimetros: 5.0,
+              ),
+            },
+            altimetriaPorPico: const {
+              'cipo': CotaAltimetricaPico(
+                altitudeBaseMetros: 800,
+                altitudePicoMetros: 1200,
+              ),
+            },
+            etagIndiceDinamico: '"etag-disco-1"',
+          ),
+        );
+
+        var relogio = DateTime.utc(2026, 12, 19, 10, 15);
+        final fake = ClienteClimaAltimetriaFake(
+          snapshotInicial: SnapshotClimaAltimetria(
+            geradoEm: DateTime.utc(2026, 12, 19, 10, 0),
+            bolhasChuva: const [],
+            altimetriaPorPico: const {
+              'cipo': CotaAltimetricaPico(
+                altitudeBaseMetros: 800,
+                altitudePicoMetros: 1200,
+              ),
+              'pico_novo_catalogo': CotaAltimetricaPico(
+                altitudeBaseMetros: 500,
+                altitudePicoMetros: 980,
+              ),
+            },
+            etagIndiceDinamico: '"etag-disco-1"',
+          ),
+          historicoInicial: [
+            RegistroHistoricoChuvaPico(
+              picoId: 'cipo',
+              data: DateTime.utc(2026, 12, 18),
+              status: StatusMedicaoChuva.medido,
+              milimetros: 7.5,
+            ),
+          ],
+        );
+
+        final servico = ServicoClimaAltimetria(
+          armazenamento: armMem,
+          fonteRemota: fake,
+          relogioUtc: () => relogio,
+        );
+        addTearDown(servico.dispose);
+
+        await servico.inicializar();
+        expect(armMem.totalSalvamentosSnapshot, equals(0));
+
+        // 1. Primeira sincronização envia ETag hidratado do disco; resposta 304 sem cabeçalho ETag
+        //    preserva ETag vigente, não regrava snapshot em disco, mas sincroniza histórico (TTL 6h)
+        fake.omitirEtagEm304 = true;
+        var notificacoes = 0;
+        servico.addListener(() => notificacoes++);
+
+        expect(
+          await servico.sincronizarSeNecessario(idsPicosCatalogo: const ['cipo']),
+          isTrue,
+        );
+        expect(fake.ultimoEtagRecebido, equals('"etag-disco-1"'));
+        expect(fake.totalRespostasNaoModificadas, equals(1));
+        expect(armMem.totalSalvamentosSnapshot, equals(0));
+        expect(fake.totalChamadasHistorico, equals(1));
+        expect(notificacoes, equals(1));
+        expect(
+          servico.obterResumoHistoricoChuva('cipo').chuva24h?.milimetros,
+          closeTo(5.0, 1e-6),
+        );
+
+        // 2. Surge pico novo ausente da altimetria local: mesmo com 304 no índice,
+        //    mescla altimetria mantendo clima + ETag intactos e persiste uma única vez
+        expect(
+          await servico.sincronizarSeNecessario(
+            idsPicosCatalogo: const ['cipo', 'pico_novo_catalogo'],
+          ),
+          isTrue,
+        );
+        expect(fake.ultimoEtagRecebido, equals('"etag-disco-1"'));
+        expect(fake.totalRespostasNaoModificadas, equals(2));
+        expect(armMem.totalSalvamentosSnapshot, equals(1));
+        expect(servico.obterAltitudePico('pico_novo_catalogo'), equals(980));
+        expect((await armMem.lerSnapshot())!.etagIndiceDinamico, equals('"etag-disco-1"'));
+
+        // 3. Resposta HTTP 404 definitiva reporta ao AppLogger mantendo cache anterior
+        relogio = relogio.add(const Duration(minutes: 15));
+        Object? erroCapturado;
+        AppLogger.instance.aoRegistrarErroOuCrash = (erro, st, msg, {required fatal}) {
+          erroCapturado = erro;
+        };
+        fake.erroSimulado = const HttpException(
+          'Erro HTTP 404 ao consultar /v1/indice.binarypb.',
+        );
+        expect(await servico.sincronizarSeNecessario(), isFalse);
+        expect(erroCapturado, isA<HttpException>());
+        expect(
+          servico.obterResumoHistoricoChuva('cipo').chuva24h?.milimetros,
+          closeTo(5.0, 1e-6),
+        );
+
+        // 4. Resposta naoModificado anômala sem cache prévio em memória -> Fail-Fast reportado ao AppLogger
+        erroCapturado = null;
+        final servicoSemCache = ServicoClimaAltimetria(
+          armazenamento: ArmazenamentoClimaMemoriaFake(),
+          fonteRemota: ClienteClimaAltimetriaFake(forcarNaoModificado: true),
+          relogioUtc: () => relogio,
+        );
+        addTearDown(servicoSemCache.dispose);
+        expect(await servicoSemCache.sincronizarSeNecessario(), isFalse);
+        expect(erroCapturado, isA<StateError>());
+      },
+    );
   });
 }

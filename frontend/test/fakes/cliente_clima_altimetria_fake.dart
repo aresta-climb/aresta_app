@@ -6,19 +6,27 @@ import 'package:frontend/services/clima/armazenamento_clima_local.dart';
 import 'package:frontend/services/clima/cliente_clima_altimetria_supabase.dart';
 
 /// Biblioteca `test-only` de Fake determinístico em memória para a fronteira remota
-/// de clima regional observado (PEA-0015) e altimetria externa.
+/// de clima dinâmico em borda (PEA-0017), histórico observado (PEA-0015) e altimetria externa.
 class ClienteClimaAltimetriaFake implements FonteRemotaClimaAltimetria {
   SnapshotClimaAltimetria snapshotAtual;
   List<RegistroHistoricoChuvaPico> historicoChuvaAtual;
+  String? etagAtual;
+  bool omitirEtagEm304;
+  bool forcarNaoModificado;
   Object? erroSimulado;
   Object? erroHistoricoSimulado;
   int totalChamadas = 0;
   int totalChamadasComAltimetria = 0;
   int totalChamadasHistorico = 0;
+  int totalRespostasNaoModificadas = 0;
+  String? ultimoEtagRecebido;
 
   ClienteClimaAltimetriaFake({
     SnapshotClimaAltimetria? snapshotInicial,
     List<RegistroHistoricoChuvaPico> historicoInicial = const [],
+    this.etagAtual,
+    this.omitirEtagEm304 = false,
+    this.forcarNaoModificado = false,
     this.erroSimulado,
     this.erroHistoricoSimulado,
   })  : snapshotAtual = snapshotInicial ??
@@ -27,32 +35,53 @@ class ClienteClimaAltimetriaFake implements FonteRemotaClimaAltimetria {
               bolhasChuva: const [],
               altimetriaPorPico: const {},
             ),
-        historicoChuvaAtual = List<RegistroHistoricoChuvaPico>.of(historicoInicial);
+        historicoChuvaAtual =
+            List<RegistroHistoricoChuvaPico>.of(historicoInicial);
 
   @override
-  Future<SnapshotClimaAltimetria> buscarSnapshotRemoto({
+  Future<ResultadoSnapshotRemoto> buscarSnapshotRemoto({
     bool incluirAltimetria = false,
+    String? etagAnterior,
   }) async {
     totalChamadas++;
     if (incluirAltimetria) {
       totalChamadasComAltimetria++;
     }
+    ultimoEtagRecebido = etagAnterior;
+
     final erro = erroSimulado;
     if (erro != null) {
       throw erro;
     }
-    if (!incluirAltimetria) {
-      return SnapshotClimaAltimetria(
-        geradoEm: snapshotAtual.geradoEm,
-        bolhasChuva: snapshotAtual.bolhasChuva,
-        bolhasIncendio: snapshotAtual.bolhasIncendio,
-        chuva24hPorPico: snapshotAtual.chuva24hPorPico,
-        picosSobRadar: snapshotAtual.picosSobRadar,
-        altimetriaPorPico: const {},
-        saudeFontes: snapshotAtual.saudeFontes,
+
+    final etagEfetivo = etagAtual ?? snapshotAtual.etagIndiceDinamico;
+    if (forcarNaoModificado ||
+        (etagAnterior != null &&
+            etagEfetivo != null &&
+            etagAnterior.trim() == etagEfetivo.trim())) {
+      totalRespostasNaoModificadas++;
+      return ResultadoSnapshotRemoto.naoModificado(
+        etag: omitirEtagEm304 ? null : etagEfetivo,
+        altimetriaAtualizada:
+            incluirAltimetria ? snapshotAtual.altimetriaPorPico : const {},
       );
     }
-    return snapshotAtual;
+
+    final snap = SnapshotClimaAltimetria(
+      geradoEm: snapshotAtual.geradoEm,
+      bolhasChuva: snapshotAtual.bolhasChuva,
+      bolhasIncendio: snapshotAtual.bolhasIncendio,
+      chuva24hPorPico: snapshotAtual.chuva24hPorPico,
+      picosSobRadar: snapshotAtual.picosSobRadar,
+      altimetriaPorPico:
+          incluirAltimetria ? snapshotAtual.altimetriaPorPico : const {},
+      saudeFontes: snapshotAtual.saudeFontes,
+      etagIndiceDinamico: etagEfetivo,
+    );
+    return ResultadoSnapshotRemoto.atualizado(
+      snapshot: snap,
+      etag: etagEfetivo,
+    );
   }
 
   @override
@@ -77,6 +106,7 @@ class ArmazenamentoClimaMemoriaFake extends ArmazenamentoClimaLocal {
   SnapshotClimaAltimetria? _atual;
   SnapshotClimaAltimetria? _seguranca;
   HistoricoChuvaSincronizado? _historico;
+  int totalSalvamentosSnapshot = 0;
 
   /// Cria uma instância em memória de [ArmazenamentoClimaMemoriaFake].
   ArmazenamentoClimaMemoriaFake({
@@ -89,6 +119,7 @@ class ArmazenamentoClimaMemoriaFake extends ArmazenamentoClimaLocal {
 
   @override
   Future<void> salvarSnapshot(SnapshotClimaAltimetria snapshot) async {
+    totalSalvamentosSnapshot++;
     _seguranca = _atual ?? snapshot;
     _atual = snapshot;
   }

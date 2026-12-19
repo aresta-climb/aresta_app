@@ -47,6 +47,7 @@ Future<void> iniciarSmokeCi() async {
   final servicoClima = ServicoClimaAltimetria(
     fonteRemota: ClienteClimaAltimetriaSupabase(
       urlBaseSupabase: configuracao.uriBase.toString(),
+      urlBaseClimaDinamico: configuracao.uriBase.toString(),
       chaveAnonima: 'smoke-anon-key-ci',
     ),
   );

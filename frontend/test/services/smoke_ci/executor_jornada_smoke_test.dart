@@ -195,6 +195,7 @@ void main() {
           armazenamento: ArmazenamentoClimaMemoriaFake(),
           fonteRemota: ClienteClimaAltimetriaSupabase(
             urlBaseSupabase: cfg.uriBase.toString(),
+            urlBaseClimaDinamico: cfg.uriBase.toString(),
             chaveAnonima: 'smoke-anon-key',
           ),
         );

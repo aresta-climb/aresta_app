@@ -9,11 +9,12 @@ import 'cliente_clima_altimetria_fake.dart';
 void main() {
   group('ClienteClimaAltimetriaFake', () {
     test(
-      'deve inicializar com snapshot vazio padrão ou retornar snapshot e histórico filtrados contabilizando chamadas',
+      'retorna ResultadoSnapshotRemoto com ETag, valida HTTP 304 condicional e filtra histórico contabilizando chamadas',
       () async {
         final fakePadrao = ClienteClimaAltimetriaFake();
         final vazio = await fakePadrao.buscarSnapshotRemoto();
-        expect(vazio.bolhasChuva, isEmpty);
+        expect(vazio.naoModificado, isFalse);
+        expect(vazio.snapshot!.bolhasChuva, isEmpty);
         expect(fakePadrao.totalChamadas, equals(1));
 
         final esperado = SnapshotClimaAltimetria(
@@ -32,6 +33,7 @@ void main() {
               altitudePicoMetros: 396,
             ),
           },
+          etagIndiceDinamico: '"etag-v1"',
         );
         final fake = ClienteClimaAltimetriaFake(
           snapshotInicial: esperado,
@@ -54,17 +56,51 @@ void main() {
         final apenasClima = await fake.buscarSnapshotRemoto();
         expect(fake.totalChamadas, equals(1));
         expect(fake.totalChamadasComAltimetria, equals(0));
-        expect(apenasClima.altimetriaPorPico, isEmpty);
-        expect(apenasClima.chuva24hPorPico['urca']?.milimetros, equals(1.5));
-        expect(apenasClima.picosSobRadar, contains('urca'));
+        expect(apenasClima.naoModificado, isFalse);
+        expect(apenasClima.etag, equals('"etag-v1"'));
+        expect(apenasClima.snapshot!.altimetriaPorPico, isEmpty);
+        expect(
+          apenasClima.snapshot!.chuva24hPorPico['urca']?.milimetros,
+          equals(1.5),
+        );
+        expect(apenasClima.snapshot!.picosSobRadar, contains('urca'));
 
+        // Mesmo ETag -> HTTP 304 sem altimetria
+        final naoModificado = await fake.buscarSnapshotRemoto(
+          etagAnterior: '"etag-v1"',
+        );
+        expect(naoModificado.naoModificado, isTrue);
+        expect(naoModificado.snapshot, isNull);
+        expect(naoModificado.etag, equals('"etag-v1"'));
+        expect(naoModificado.altimetriaAtualizada, isEmpty);
+        expect(fake.ultimoEtagRecebido, equals('"etag-v1"'));
+        expect(fake.totalRespostasNaoModificadas, equals(1));
+
+        // Mesmo ETag + incluirAltimetria -> HTTP 304 devolvendo apenas altimetria
+        final naoModificadoComAlt = await fake.buscarSnapshotRemoto(
+          incluirAltimetria: true,
+          etagAnterior: '"etag-v1"',
+        );
+        expect(naoModificadoComAlt.naoModificado, isTrue);
+        expect(
+          naoModificadoComAlt.altimetriaAtualizada['urca']!.altitudePicoMetros,
+          equals(396),
+        );
+        expect(fake.totalChamadasComAltimetria, equals(1));
+
+        // Substituir snapshotAtual sem ETag nunca gera falso 304
+        fake.snapshotAtual = SnapshotClimaAltimetria(
+          geradoEm: DateTime.utc(2026, 11, 25, 13),
+          bolhasChuva: const [],
+          altimetriaPorPico: esperado.altimetriaPorPico,
+        );
         final recebido = await fake.buscarSnapshotRemoto(
           incluirAltimetria: true,
+          etagAnterior: '"etag-v1"',
         );
-        expect(fake.totalChamadas, equals(2));
-        expect(fake.totalChamadasComAltimetria, equals(1));
+        expect(recebido.naoModificado, isFalse);
         expect(
-          recebido.altimetriaPorPico['urca']!.altitudePicoMetros,
+          recebido.snapshot!.altimetriaPorPico['urca']!.altitudePicoMetros,
           equals(396),
         );
 
@@ -77,10 +113,10 @@ void main() {
     );
 
     test(
-      'deve lançar erro configurado para simular indisponibilidade externa de forma determinística',
+      'deve lançar erro configurado e suportar simulação de 304 anômalo de forma determinística',
       () async {
         final fake = ClienteClimaAltimetriaFake(
-          erroSimulado: StateError('Supabase/NASA indisponivel'),
+          erroSimulado: StateError('R2/Supabase indisponivel'),
         );
 
         await expectLater(fake.buscarSnapshotRemoto(), throwsStateError);
@@ -101,18 +137,25 @@ void main() {
           ),
           throwsStateError,
         );
+
+        final fake304Anomalo = ClienteClimaAltimetriaFake(
+          forcarNaoModificado: true,
+        );
+        final anomalo = await fake304Anomalo.buscarSnapshotRemoto();
+        expect(anomalo.naoModificado, isTrue);
       },
     );
   });
 
   group('ArmazenamentoClimaMemoriaFake', () {
     test(
-      'persiste snapshot e histórico em memória mantendo rotação da cópia de segurança sem I/O de disco',
+      'persiste snapshot e histórico em memória mantendo rotação da cópia de segurança e contagem de salvamentos sem I/O de disco',
       () async {
         final arm = ArmazenamentoClimaMemoriaFake();
         expect(await arm.lerSnapshot(), isNull);
         expect(await arm.lerCopiaSeguranca(), isNull);
         expect(await arm.lerHistoricoChuva(), isNull);
+        expect(arm.totalSalvamentosSnapshot, equals(0));
 
         final s1 = SnapshotClimaAltimetria(
           geradoEm: DateTime.utc(2026, 11, 25, 10),
@@ -126,10 +169,12 @@ void main() {
         );
 
         await arm.salvarSnapshot(s1);
+        expect(arm.totalSalvamentosSnapshot, equals(1));
         expect((await arm.lerSnapshot())!.geradoEm, equals(s1.geradoEm));
         expect((await arm.lerCopiaSeguranca())!.geradoEm, equals(s1.geradoEm));
 
         await arm.salvarSnapshot(s2);
+        expect(arm.totalSalvamentosSnapshot, equals(2));
         expect((await arm.lerSnapshot())!.geradoEm, equals(s2.geradoEm));
         expect((await arm.lerCopiaSeguranca())!.geradoEm, equals(s1.geradoEm));
 

@@ -5,7 +5,10 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/aresta_api/openapi/generated/dart/clima.dart';
+import 'package:frontend/aresta_api/openapi/generated/dart/clima_dinamico.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
+import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import '../../../tool/release_tools/servidor_smoke_ci.dart';
 
@@ -492,32 +495,60 @@ void main() {
         await respDelMidia.drain<void>();
         expect(respDelMidia.statusCode, 200);
 
-        // 3. Snapshots de clima e altimetria em loopback
-        for (final rotaClima in const <String>[
-          '/rest/v1/estado_clima_picos',
-          '/rest/v1/snapshots_altimetria_picos',
-        ]) {
-          final reqClima = await client.getUrl(
-            servidor.uriLocalHost.replace(
-              path: rotaClima,
-              query: 'slot=eq.atual&limit=1',
-            ),
-          );
-          final respClima = await reqClima.close();
-          expect(respClima.statusCode, 200);
-            final listaClima = jsonDecode(
-              await utf8.decoder.bind(respClima).join(),
-            ) as List<dynamic>;
-            expect(listaClima, isNotEmpty);
-            if (rotaClima.endsWith('snapshots_altimetria_picos')) {
-              final altPorPico =
-                  listaClima.first['altimetria_por_pico'] as Map<String, dynamic>;
-              final cotaSmoke =
-                  altPorPico[ServidorSmokeCi.idCroquiSmoke] as Map<String, dynamic>;
-              expect(cotaSmoke['altitude_base_m'], equals(820));
-              expect(cotaSmoke['altitude_pico_m'], equals(1150));
-            }
-          }
+        // 3. Índice dinâmico Protobuf (/v1/indice.binarypb com ETag/304), histórico observado e altimetria em loopback
+        final reqDinamico = await client.getUrl(
+          servidor.uriLocalHost.replace(path: rotaObterIndiceDinamico),
+        );
+        final respDinamico = await reqDinamico.close();
+        expect(respDinamico.statusCode, 200);
+        final etagDinamico = respDinamico.headers.value('etag');
+        expect(etagDinamico, isNotNull);
+        final bytesDinamico = await respDinamico.fold<List<int>>(
+          <int>[],
+          (acc, c) => acc..addAll(c),
+        );
+        final indiceDinamico = IndiceDinamico.fromBuffer(bytesDinamico);
+        expect(DateTime.tryParse(indiceDinamico.geradoEm), isNotNull);
+
+        final reqDinamico304 = await client.getUrl(
+          servidor.uriLocalHost.replace(path: rotaObterIndiceDinamico),
+        );
+        reqDinamico304.headers.set(HttpHeaders.ifNoneMatchHeader, etagDinamico!);
+        final respDinamico304 = await reqDinamico304.close();
+        await respDinamico304.drain<void>();
+        expect(respDinamico304.statusCode, 304);
+
+        final reqHistorico = await client.getUrl(
+          servidor.uriLocalHost.replace(
+            path: rotaConsultarHistoricoChuvaPicos,
+            query: 'data=gte.2026-12-01&order=data.asc',
+          ),
+        );
+        final respHistorico = await reqHistorico.close();
+        expect(respHistorico.statusCode, 200);
+        final listaHistorico = jsonDecode(
+          await utf8.decoder.bind(respHistorico).join(),
+        );
+        expect(listaHistorico, isA<List<dynamic>>());
+
+        final reqAltimetria = await client.getUrl(
+          servidor.uriLocalHost.replace(
+            path: rotaConsultarSnapshotsAltimetriaPicos,
+            query: 'slot=eq.atual&limit=1',
+          ),
+        );
+        final respAltimetria = await reqAltimetria.close();
+        expect(respAltimetria.statusCode, 200);
+        final listaAltimetria = jsonDecode(
+          await utf8.decoder.bind(respAltimetria).join(),
+        ) as List<dynamic>;
+        expect(listaAltimetria, isNotEmpty);
+        final altPorPico =
+            listaAltimetria.first['altimetria_por_pico'] as Map<String, dynamic>;
+        final cotaSmoke =
+            altPorPico[ServidorSmokeCi.idCroquiSmoke] as Map<String, dynamic>;
+        expect(cotaSmoke['altitude_base_m'], equals(820));
+        expect(cotaSmoke['altitude_pico_m'], equals(1150));
       },
     );
   });

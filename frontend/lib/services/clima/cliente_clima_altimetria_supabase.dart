@@ -5,18 +5,54 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../../aresta_api/openapi/generated/dart/clima.dart';
+import '../../aresta_api/openapi/generated/dart/clima_dinamico.dart';
 import '../../constants/constantes_rede.dart';
 import '../../data/modelos/modelos_clima_pico.dart';
 import '../firebase/app_logger.dart';
 import '../http/cliente_http_aresta.dart';
+import 'decodificador_indice_dinamico.dart';
 
-/// Fronteira abstrata de rede para busca dos snapshots públicos de clima e altimetria.
+/// Resultado da sincronização remota do índice dinâmico (`v1/indice.binarypb`)
+/// e, opcionalmente, das cotas altimétricas (`snapshots_altimetria_picos`).
+class ResultadoSnapshotRemoto {
+  /// Snapshot completo em respostas `HTTP 200`; nulo quando [naoModificado] é verdadeiro.
+  final SnapshotClimaAltimetria? snapshot;
+
+  /// `ETag` efetivo retornado pelo servidor (ou preservado do `etagAnterior` em `HTTP 304`
+  /// sem cabeçalho `ETag`), aparado apenas com `.trim()` conforme RFC 9110.
+  final String? etag;
+
+  /// Verdadeiro quando o índice dinâmico não mudou (`HTTP 304 Not Modified`).
+  final bool naoModificado;
+
+  /// Altimetria atualizada do Supabase quando `incluirAltimetria` foi solicitado em `HTTP 304`.
+  final Map<String, CotaAltimetricaPico> altimetriaAtualizada;
+
+  /// Constrói resultado com novo snapshot decodificado (`HTTP 200`).
+  const ResultadoSnapshotRemoto.atualizado({
+    required SnapshotClimaAltimetria this.snapshot,
+    this.etag,
+  })  : naoModificado = false,
+        altimetriaAtualizada = const {};
+
+  /// Constrói resultado de revalidação condicional (`HTTP 304 Not Modified`).
+  const ResultadoSnapshotRemoto.naoModificado({
+    this.etag,
+    this.altimetriaAtualizada = const {},
+  })  : snapshot = null,
+        naoModificado = true;
+}
+
+/// Fronteira abstrata de rede para busca do índice dinâmico em borda (R2),
+/// da altimetria SRTM e do histórico de chuva observada (Supabase).
 abstract interface class FonteRemotaClimaAltimetria {
-  /// Obtém o snapshot remoto de chuva regional (`estado_clima_picos`, ~3 KB) e,
+  /// Obtém o índice dinâmico em Protobuf (`dinamico.arestaclimb.com/v1/indice.binarypb`)
+  /// com validação condicional via [etagAnterior] (`If-None-Match` → `HTTP 304`) e,
   /// somente quando [incluirAltimetria] for verdadeiro, consulta `snapshots_altimetria_picos`
-  /// (recorrendo ao slot `copia_seguranca` quando necessário).
-  Future<SnapshotClimaAltimetria> buscarSnapshotRemoto({
+  /// no Supabase (recorrendo ao slot `copia_seguranca` quando necessário).
+  Future<ResultadoSnapshotRemoto> buscarSnapshotRemoto({
     bool incluirAltimetria = false,
+    String? etagAnterior,
   });
 
   /// Obtém os registros diários de chuva medida (`historico_chuva_picos`) com data civil
@@ -26,26 +62,34 @@ abstract interface class FonteRemotaClimaAltimetria {
   });
 }
 
-/// Cliente PostgREST que lê `public.estado_clima_picos` e `public.snapshots_altimetria_picos`
-/// no Supabase com suporte transparente aos slots `atual` e `copia_seguranca`.
+/// Cliente híbrido de clima e altimetria:
+/// - Lê o clima ao vivo em Protobuf na borda Cloudflare R2 (`v1/indice.binarypb`)
+///   com `ETag`/`If-None-Match` e decodificação em `Isolate.run`, sem enviar credenciais Supabase.
+/// - Mantém as consultas de `public.snapshots_altimetria_picos` (com fallback `atual` →
+///   `copia_seguranca`) e `public.historico_chuva_picos` (PEA-0015) no Supabase PostgREST.
 class ClienteClimaAltimetriaSupabase implements FonteRemotaClimaAltimetria {
   final String urlBaseSupabase;
+  final String urlBaseClimaDinamico;
   final String chaveAnonima;
   final ClienteHttpAresta _clienteHttp;
   final Duration timeoutRequisicao;
 
   ClienteClimaAltimetriaSupabase({
     String? urlBaseSupabase,
+    String? urlBaseClimaDinamico,
     String? chaveAnonima,
     ClienteHttpAresta? clienteHttp,
     this.timeoutRequisicao = const Duration(seconds: 4),
   })  : urlBaseSupabase =
             (urlBaseSupabase ?? NetworkConstants.kDefaultSupabaseUrl)
                 .replaceAll(RegExp(r'/+$'), ''),
+        urlBaseClimaDinamico = (urlBaseClimaDinamico ??
+                NetworkConstants.urlPadraoClimaDinamico)
+            .replaceAll(RegExp(r'/+$'), ''),
         chaveAnonima = chaveAnonima ?? NetworkConstants.kDefaultSupabaseAnonKey,
         _clienteHttp = clienteHttp ?? ClienteHttpAresta.instancia;
 
-  Map<String, String> get _cabecalhos {
+  Map<String, String> get _cabecalhosSupabase {
     final headers = <String, String>{
       'apikey': chaveAnonima,
       'Accept': 'application/json',
@@ -56,25 +100,91 @@ class ClienteClimaAltimetriaSupabase implements FonteRemotaClimaAltimetria {
     return headers;
   }
 
-  @override
-  Future<SnapshotClimaAltimetria> buscarSnapshotRemoto({
-    bool incluirAltimetria = false,
-  }) async {
-    final mapaClima = await _consultarComFallbackSlot(
-      rotaConsultarEstadoClimaPicos,
-    );
-    final linhaClima = LinhaEstadoClimaPicos.fromJson(mapaClima);
-    final linhaAlt = incluirAltimetria
-        ? LinhaSnapshotAltimetriaPicos.fromJson(
-            await _consultarComFallbackSlot(
-              rotaConsultarSnapshotsAltimetriaPicos,
-            ),
-          )
-        : null;
+  static String? _normalizarEtag(String? valor) {
+    final limpo = valor?.trim();
+    return (limpo == null || limpo.isEmpty) ? null : limpo;
+  }
 
-    return SnapshotClimaAltimetria.deContratos(
-      estadoClima: linhaClima,
-      altimetria: linhaAlt,
+  @override
+  Future<ResultadoSnapshotRemoto> buscarSnapshotRemoto({
+    bool incluirAltimetria = false,
+    String? etagAnterior,
+  }) async {
+    final etagEnviado = _normalizarEtag(etagAnterior);
+    final uriIndice = Uri.parse('$urlBaseClimaDinamico$rotaObterIndiceDinamico');
+    final cabecalhosIndice = <String, String>{
+      'Accept': 'application/x-protobuf',
+      'If-None-Match': ?etagEnviado,
+    };
+
+    final resp = await _clienteHttp
+        .get(uriIndice, headers: cabecalhosIndice)
+        .timeout(timeoutRequisicao);
+
+    if (resp.statusCode == HttpStatus.notModified) {
+      if (etagEnviado == null) {
+        throw HttpException(
+          'Erro HTTP 304 inesperado sem cabeçalho If-None-Match ao consultar $rotaObterIndiceDinamico.',
+          uri: uriIndice,
+        );
+      }
+      final etagEfetivo = _normalizarEtag(resp.headers['etag']) ?? etagEnviado;
+      final altimetria = incluirAltimetria
+          ? await _consultarAltimetriaSupabase()
+          : const <String, CotaAltimetricaPico>{};
+      return ResultadoSnapshotRemoto.naoModificado(
+        etag: etagEfetivo,
+        altimetriaAtualizada: altimetria,
+      );
+    }
+
+    if (resp.statusCode != HttpStatus.ok) {
+      throw HttpException(
+        'Erro HTTP ${resp.statusCode} ao consultar $rotaObterIndiceDinamico.',
+        uri: uriIndice,
+      );
+    }
+
+    final etagResposta = _normalizarEtag(resp.headers['etag']);
+    final snapshotBase =
+        await DecodificadorIndiceDinamico.decodificarEmSegundoPlano(
+      resp.bodyBytes,
+      etagIndiceDinamico: etagResposta,
+    );
+
+    if (!incluirAltimetria) {
+      return ResultadoSnapshotRemoto.atualizado(
+        snapshot: snapshotBase,
+        etag: etagResposta,
+      );
+    }
+
+    final altimetria = await _consultarAltimetriaSupabase();
+    return ResultadoSnapshotRemoto.atualizado(
+      snapshot: SnapshotClimaAltimetria(
+        geradoEm: snapshotBase.geradoEm,
+        bolhasChuva: snapshotBase.bolhasChuva,
+        bolhasIncendio: snapshotBase.bolhasIncendio,
+        chuva24hPorPico: snapshotBase.chuva24hPorPico,
+        picosSobRadar: snapshotBase.picosSobRadar,
+        altimetriaPorPico: altimetria,
+        saudeFontes: snapshotBase.saudeFontes,
+        etagIndiceDinamico: etagResposta,
+      ),
+      etag: etagResposta,
+    );
+  }
+
+  Future<Map<String, CotaAltimetricaPico>> _consultarAltimetriaSupabase() async {
+    final mapaAlt = await _consultarComFallbackSlot(
+      rotaConsultarSnapshotsAltimetriaPicos,
+    );
+    final linhaAlt = LinhaSnapshotAltimetriaPicos.fromJson(mapaAlt);
+    final bruto = linhaAlt.altimetriaPorPico ?? const <String, CotaAltimetricaDem>{};
+    return Map<String, CotaAltimetricaPico>.unmodifiable(
+      bruto.map(
+        (picoId, cota) => MapEntry(picoId, CotaAltimetricaPico.deContrato(cota)),
+      ),
     );
   }
 
@@ -89,7 +199,7 @@ class ClienteClimaAltimetriaSupabase implements FonteRemotaClimaAltimetria {
       '$urlBaseSupabase$rotaConsultarHistoricoChuvaPicos?data=gte.$data&order=data.asc',
     );
     final resp = await _clienteHttp
-        .get(uri, headers: _cabecalhos)
+        .get(uri, headers: _cabecalhosSupabase)
         .timeout(timeoutRequisicao);
     if (resp.statusCode < 200 || resp.statusCode >= 300) {
       throw HttpException(
@@ -141,7 +251,7 @@ class ClienteClimaAltimetriaSupabase implements FonteRemotaClimaAltimetria {
       '$urlBaseSupabase$rotaTabela?slot=eq.$slot&limit=1',
     );
     final resp = await _clienteHttp
-        .get(uri, headers: _cabecalhos)
+        .get(uri, headers: _cabecalhosSupabase)
         .timeout(timeoutRequisicao);
     if (resp.statusCode < 200 || resp.statusCode >= 300) {
       throw HttpException(
