@@ -6,15 +6,25 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/data/modelos/cadena.dart';
 import 'package:frontend/data/modelos/perfil_escalador.dart';
 import 'package:frontend/data/modelos/tipo_ascensao.dart';
+import 'package:frontend/services/autenticacao/armazenamento_seguro_sessao.dart';
 import 'package:frontend/services/caderneta/armazenamento_local_caderneta.dart';
+import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../mocks/mock_app_logger.dart';
+import '../autenticacao/armazenamento_seguro_sessao_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  late MockAppLogger mockLogger;
+
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    mockLogger = MockAppLogger();
+    AppLogger.instance = mockLogger;
   });
+
+  tearDown(AppLogger.resetForTesting);
 
   group('ArmazenamentoLocalCaderneta', () {
     test(
@@ -45,25 +55,110 @@ void main() {
     );
 
     test(
-      'persiste atualizações de perfil e regenera perfil padrão quando JSON salvo está corrompido',
+      'grava tokens exclusivamente no cofre seguro, migra JSON legado uma única vez e preserva chave corrompida reportando ao AppLogger',
       () async {
         final prefs = await SharedPreferences.getInstance();
-        final armazenamento = ArmazenamentoLocalCaderneta(preferencias: prefs);
+        final cofre = ArmazenamentoSeguroSessaoFake();
+        final armazenamento = ArmazenamentoLocalCaderneta(
+          preferencias: prefs,
+          armazenamentoSeguro: cofre,
+        );
 
         final personalizado = PerfilEscalador.criarPadrao(
           autorNomePublico: 'Escaladora Cipó',
+          userId: 'usr-cipo-1',
+          accessToken: 'jwt-cofre-1',
+          refreshToken: 'rt-cofre-1',
+          perfilRemotoConfirmado: true,
         );
         await armazenamento.salvarPerfil(personalizado);
 
+        final jsonSalvo = prefs.getString(ArmazenamentoLocalCaderneta.chavePerfil)!;
+        expect(jsonSalvo, isNot(contains('jwt-cofre-1')));
+        expect(jsonSalvo, isNot(contains('rt-cofre-1')));
+        expect(jsonSalvo, isNot(contains('access_token')));
+        expect(jsonSalvo, isNot(contains('refresh_token')));
+        expect(
+          cofre.dadosPersistidos[ArmazenamentoSeguroSessao.chaveAccessToken],
+          equals('jwt-cofre-1'),
+        );
+        expect(
+          cofre.dadosPersistidos[ArmazenamentoSeguroSessao.chaveRefreshToken],
+          equals('rt-cofre-1'),
+        );
+
         final carregado = await armazenamento.carregarOuCriarPerfil();
         expect(carregado.autorNomePublico, equals('Escaladora Cipó'));
+        expect(carregado.accessToken, equals('jwt-cofre-1'));
+        expect(carregado.refreshToken, equals('rt-cofre-1'));
 
+        // Simula JSON legado contendo tokens em texto plano em SharedPreferences
+        final cofreMigracao = ArmazenamentoSeguroSessaoFake();
+        await prefs.setString(
+          ArmazenamentoLocalCaderneta.chavePerfil,
+          json.encode({
+            'autor_id_publico': personalizado.autorIdPublico,
+            'autor_nome_publico': 'Legado Migrado',
+            'user_id': 'usr-legado-9',
+            'access_token': 'jwt-legado-9',
+            'refresh_token': 'rt-legado-9',
+            'perfil_remoto_confirmado': true,
+          }),
+        );
+        final armazenamentoMigracao = ArmazenamentoLocalCaderneta(
+          preferencias: prefs,
+          armazenamentoSeguro: cofreMigracao,
+        );
+
+        final migrado = await armazenamentoMigracao.carregarOuCriarPerfil();
+        expect(migrado.autorNomePublico, equals('Legado Migrado'));
+        expect(migrado.accessToken, equals('jwt-legado-9'));
+        expect(migrado.refreshToken, equals('rt-legado-9'));
+        expect(
+          cofreMigracao
+              .dadosPersistidos[ArmazenamentoSeguroSessao.chaveAccessToken],
+          equals('jwt-legado-9'),
+        );
+        expect(
+          cofreMigracao
+              .dadosPersistidos[ArmazenamentoSeguroSessao.chaveRefreshToken],
+          equals('rt-legado-9'),
+        );
+        final jsonRegravadoLimpo =
+            prefs.getString(ArmazenamentoLocalCaderneta.chavePerfil)!;
+        expect(jsonRegravadoLimpo, isNot(contains('access_token')));
+        expect(jsonRegravadoLimpo, isNot(contains('refresh_token')));
+
+        // Perfil deslogado (sem user_id) expurga eventuais tokens órfãos residuais do cofre
+        await prefs.setString(
+          ArmazenamentoLocalCaderneta.chavePerfil,
+          json.encode({
+            'autor_id_publico': personalizado.autorIdPublico,
+            'autor_nome_publico': 'Escalador Anônimo',
+            'access_token': 'token_orfao',
+          }),
+        );
+        final anonimoLimpo = await armazenamentoMigracao.carregarOuCriarPerfil();
+        expect(anonimoLimpo.estaAutenticado, isFalse);
+        expect(anonimoLimpo.accessToken, isNull);
+        expect(cofreMigracao.dadosPersistidos, isEmpty);
+
+        // JSON corrompido NÃO pode sobrescrever a chave persistida e deve reportar erro ao Sentry
         await prefs.setString(
           ArmazenamentoLocalCaderneta.chavePerfil,
           '{json_corrompido',
         );
-        final recuperado = await armazenamento.carregarOuCriarPerfil();
+        final recuperado = await armazenamentoMigracao.carregarOuCriarPerfil();
         expect(recuperado.autorNomePublico, equals(''));
+        expect(
+          prefs.getString(ArmazenamentoLocalCaderneta.chavePerfil),
+          equals('{json_corrompido'),
+        );
+        expect(mockLogger.recordedErrors, isNotEmpty);
+
+        // limparDadosLocais também esvazia o cofre criptografado
+        await armazenamentoMigracao.limparDadosLocais();
+        expect(cofreMigracao.dadosPersistidos, isEmpty);
       },
     );
 
