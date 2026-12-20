@@ -134,6 +134,23 @@ void main() {
         'grade_dem_m': [700, 750, 820, 950],
       });
       expect(comRaioExplicito.raioGradeDemGraus, closeTo(0.03, 1e-6));
+
+      final deContrato = CotaAltimetricaPico.deContrato(
+        const CotaAltimetricaDem(
+          altitudeBaseM: 810.4,
+          altitudePicoM: 1120.6,
+          altitudePontoM: 940.2,
+          dimensaoGrade: 2,
+          raioGradeGraus: 0.025,
+          gradeDemM: [810.0, 900.0, 1000.0, 1121.0],
+        ),
+      );
+      expect(deContrato.altitudeBaseMetros, equals(810));
+      expect(deContrato.altitudePicoMetros, equals(1121));
+      expect(deContrato.altitudePontoMetros, equals(940));
+      expect(deContrato.dimensaoGradeDem, equals(2));
+      expect(deContrato.raioGradeDemGraus, closeTo(0.025, 1e-6));
+      expect(deContrato.gradeDemMetros, equals([810, 900, 1000, 1121]));
     });
 
     test('preservandoGradeSeAusente herda malha DEM anterior apenas quando ausente', () {
@@ -287,6 +304,7 @@ void main() {
             altitudePicoMetros: 1200,
           ),
         },
+        etagIndiceDinamico: 'W/"etag-v1"',
       );
 
       final restaurado = SnapshotClimaAltimetria.deMapa(original.paraMapa());
@@ -295,6 +313,7 @@ void main() {
       expect(restaurado.bolhasIncendio.single.id, equals('f1'));
       expect(restaurado.chuva24hPorPico['p1']!.milimetros, equals(12.0));
       expect(restaurado.picosSobRadar, contains('p1'));
+      expect(restaurado.etagIndiceDinamico, equals('W/"etag-v1"'));
       expect(
         restaurado.altimetriaPorPico['p1']!.altitudePicoMetros,
         equals(1200),
@@ -306,6 +325,17 @@ void main() {
         altimetriaPorPico: const {},
       );
       expect(semIncendio.paraMapa().containsKey('bolhas_incendio'), isFalse);
+      expect(
+        semIncendio.paraMapa().containsKey('etag_indice_dinamico'),
+        isFalse,
+      );
+      expect(
+        SnapshotClimaAltimetria.deMapa({
+          ...semIncendio.paraMapa(),
+          'etag_indice_dinamico': '   ',
+        }).etagIndiceDinamico,
+        isNull,
+      );
 
       expect(
         () => SnapshotClimaAltimetria.deMapa({'gerado_em': 'invalido'}),
@@ -397,6 +427,44 @@ void main() {
         expect(obsDefasada.dadosDesatualizados, isTrue);
         expect(obsDefasada.radarIndisponivel, isFalse);
         expect(obsDefasada.possuiAlertaDegradacao, isTrue);
+
+        // Chave canônica PEA-0017 ('rainviewer') tem precedência sobre 'radar_rainviewer'
+        final obsCanonicoFalha = EstadoObservabilidadeClimaMapa.avaliar(
+          geradoEmUtc: DateTime.utc(2026, 12, 2, 5, 30),
+          agoraUtc: DateTime.utc(2026, 12, 2, 5, 40),
+          saudeFontes: {
+            'radar_rainviewer': EstadoSaudeFonteClima(
+              status: StatusSaudeFonteClima.ok,
+              verificadoEm: DateTime.utc(2026, 12, 2, 5, 20),
+            ),
+            'rainviewer': EstadoSaudeFonteClima(
+              status: StatusSaudeFonteClima.falha,
+              verificadoEm: DateTime.utc(2026, 12, 2, 5, 29),
+              detalhe: 'Backoff ativo',
+            ),
+          },
+        );
+        expect(obsCanonicoFalha.radarIndisponivel, isTrue);
+        expect(
+          obsCanonicoFalha.radarFalhouEmUtc,
+          equals(DateTime.utc(2026, 12, 2, 5, 29)),
+        );
+
+        final obsApenasRainviewerOk = EstadoObservabilidadeClimaMapa.avaliar(
+          geradoEmUtc: DateTime.utc(2026, 12, 2, 5, 30),
+          agoraUtc: DateTime.utc(2026, 12, 2, 5, 40),
+          saudeFontes: {
+            'rainviewer': EstadoSaudeFonteClima(
+              status: StatusSaudeFonteClima.ok,
+              verificadoEm: DateTime.utc(2026, 12, 2, 5, 29),
+            ),
+            'radar_rainviewer': EstadoSaudeFonteClima(
+              status: StatusSaudeFonteClima.falha,
+              verificadoEm: DateTime.utc(2026, 12, 2, 5, 25),
+            ),
+          },
+        );
+        expect(obsApenasRainviewerOk.radarIndisponivel, isFalse);
 
         expect(
           () => EstadoSaudeFonteClima.deMapa({

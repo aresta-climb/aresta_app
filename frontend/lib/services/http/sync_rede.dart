@@ -7,6 +7,7 @@ import 'package:frontend/services/firebase/app_logger.dart';
 import '../../aresta_api/openapi/generated/dart/catalogo.dart';
 import '../../aresta_api/proto/generated/indice.pb.dart';
 import '../editor_croqui.dart';
+import 'buscador_indice_etag.dart';
 import 'cliente_http_aresta.dart';
 
 /// Resultado base para a busca do índice de croquis.
@@ -112,10 +113,18 @@ class SyncNetwork {
   /// Intervalo de espera entre retentativas em caso de falha de rede.
   final Duration retryDelay;
 
+  final BuscadorIndiceEtag _buscadorIndiceEtag;
+
   SyncNetwork([
     ClienteHttpAresta? client,
     this.retryDelay = const Duration(seconds: 2),
-  ]) : client = client ?? ClienteHttpAresta.instancia;
+    BuscadorIndiceEtag? buscadorIndiceEtag,
+  ])  : client = client ?? ClienteHttpAresta.instancia,
+        _buscadorIndiceEtag = buscadorIndiceEtag ??
+            BuscadorIndiceEtag(
+              client: client ?? ClienteHttpAresta.instancia,
+              retryDelay: retryDelay,
+            );
 
   /// Executa uma função [action] com repetições automáticas em caso de erro.
   Future<T?> _executeWithRetries<T>(
@@ -146,7 +155,7 @@ class SyncNetwork {
     return null;
   }
 
-  /// Busca o arquivo de índice mestre (`indice.binarypb`) com suporte automático a retries.
+  /// Busca o arquivo de índice mestre (`indice.binarypb`) compondo [BuscadorIndiceEtag].
   ///
   /// Retorna uma variante de [FetchIndiceResult] ([IndiceUnchanged], [IndiceUpdated],
   /// [IndiceOffline] ou [IndiceErroServidor]).
@@ -156,62 +165,38 @@ class SyncNetwork {
     int retries = 3,
     bool forceBypassCache = false,
   }) async {
-    final response = await _executeWithRetries(() async {
-      String urlStr = '$baseUrl/indice.binarypb';
-      if (forceBypassCache) {
-        final timestamp = DateTime.now().millisecondsSinceEpoch;
-        urlStr += '?t=$timestamp';
-      }
-      final request = Request('GET', Uri.parse(urlStr));
-      if (localEtag != null && localEtag.isNotEmpty) {
-        request.headers['If-None-Match'] = localEtag;
-      }
-      final streamedResponse = await client.send(request);
-      return await Response.fromStream(streamedResponse);
-    }, retries: retries);
+    final resultado = await _buscadorIndiceEtag.buscarBinarioComEtag(
+      Uri.parse('$baseUrl/indice.binarypb'),
+      etagLocal: localEtag,
+      retries: retries,
+      forceBypassCache: forceBypassCache,
+      tratarErrosComoExperimental: EditorDeCroqui.isUrlExperimental(baseUrl),
+      rejeitar304SemEtag: false,
+    );
 
-    if (response == null) {
-      AppLogger.instance.logAviso(
-        '[SyncNetwork] Falha de conexão após várias tentativas de sincronização do índice.',
-      );
-      return IndiceOffline();
-    }
-
-    if (response.statusCode == 200) {
-      try {
-        final bytes = response.bodyBytes;
-        final indice = Indice.fromBuffer(bytes);
-        return IndiceUpdated(
-          newIndice: indice,
-          rawBytes: bytes,
-          newEtag: response.headers['etag'],
-        );
-      } catch (e, stackTrace) {
-        AppLogger.instance.logError(
-          'Falha ao parsear binário do índice',
-          error: e,
-          stackTrace: stackTrace,
-        );
+    switch (resultado) {
+      case IndiceEtagOffline():
         return IndiceOffline();
-      }
-    } else if (response.statusCode == 304) {
-      return IndiceUnchanged();
-    } else {
-      if (AppLogger.isFalhaConexaoOuTimeout(response.statusCode)) {
-        AppLogger.instance.logAviso(
-          '[SyncNetwork] Servidor retornou erro transitório: ${response.statusCode}',
-        );
-      } else if (EditorDeCroqui.isUrlExperimental(baseUrl)) {
-        AppLogger.instance.logAviso(
-          '[SyncNetwork] Servidor experimental retornou status ${response.statusCode} em $baseUrl',
-        );
-      } else {
-        AppLogger.instance.logError(
-          'Server returned an error: ${response.statusCode}',
-          stackTrace: StackTrace.current,
-        );
-      }
-      return IndiceErroServidor(response.statusCode);
+      case IndiceEtagNaoModificado():
+        return IndiceUnchanged();
+      case IndiceEtagErroServidor(:final statusCode):
+        return IndiceErroServidor(statusCode);
+      case IndiceEtagAtualizado(:final bytes, :final novoEtag):
+        try {
+          final indice = Indice.fromBuffer(bytes);
+          return IndiceUpdated(
+            newIndice: indice,
+            rawBytes: bytes,
+            newEtag: novoEtag,
+          );
+        } catch (e, stackTrace) {
+          AppLogger.instance.logError(
+            'Falha ao parsear binário do índice',
+            error: e,
+            stackTrace: stackTrace,
+          );
+          return IndiceOffline();
+        }
     }
   }
 
@@ -221,6 +206,7 @@ class SyncNetwork {
   Future<ResultadoDownloadArquivo> baixarArquivoComDiagnostico(
     String url, {
     int retries = 3,
+    bool? tratarErrosComoExperimental,
   }) async {
     final response = await _executeWithRetries(() async {
       return await client.get(
@@ -247,7 +233,9 @@ class SyncNetwork {
       return const DownloadArquivoFalhaConectividade();
     }
 
-    if (EditorDeCroqui.isUrlExperimental(url)) {
+    final ehExperimental =
+        tratarErrosComoExperimental ?? EditorDeCroqui.isUrlExperimental(url);
+    if (ehExperimental) {
       AppLogger.instance.logAviso(
         '[SyncNetwork] Servidor experimental retornou status ${response.statusCode} ao baixar $url',
       );

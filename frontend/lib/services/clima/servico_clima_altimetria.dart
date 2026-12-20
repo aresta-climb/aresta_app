@@ -1,15 +1,18 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../../data/modelos/modelos_clima_pico.dart';
 import '../../utils/codificador_malha_binaria.dart';
 import '../firebase/app_logger.dart';
+import '../http/sync_dinamico_service.dart';
 import 'armazenamento_clima_local.dart';
 import 'calculadora_umidade_pico.dart';
-import 'cliente_clima_altimetria_supabase.dart';
+import 'cliente_clima_altimetria.dart';
+import 'decodificador_indice_dinamico.dart';
 import 'projetor_historico_chuva_pico.dart';
 
 /// Serviço reativo que coordena a semente offline de altimetria, o cache rotativo local, o
@@ -60,8 +63,11 @@ class ServicoClimaAltimetria extends ChangeNotifier {
   List<BolhaChuvaRegional> _bolhasBrutas = const [];
   List<BolhaIncendioRegional> _incendiosBrutos = const [];
   DateTime? _geradoEmClimaUtc;
+  String? _etagIndiceDinamico;
   DateTime? _ultimaSincronizacaoUtc;
   Future<bool>? _sincronizacaoEmAndamento;
+  Future<void>? _inicializacaoEmVoo;
+  SyncDinamicoService? _syncDinamicoService;
   bool _inicializado = false;
   bool _descartado = false;
 
@@ -71,11 +77,33 @@ class ServicoClimaAltimetria extends ChangeNotifier {
     DateTime Function()? relogioUtc,
     DateTime Function()? relogioLocal,
     AssetBundle? assetBundle,
+    SyncDinamicoService? syncDinamicoService,
   })  : _armazenamento = armazenamento ?? ArmazenamentoClimaLocal(),
-        _fonteRemota = fonteRemota ?? ClienteClimaAltimetriaSupabase(),
+        _fonteRemota = fonteRemota ?? ClienteClimaAltimetria(),
         _relogioUtc = relogioUtc ?? (() => DateTime.now().toUtc()),
         _relogioLocal = relogioLocal ?? (relogioUtc ?? DateTime.now),
-        _assetBundle = assetBundle ?? rootBundle;
+        _assetBundle = assetBundle ?? rootBundle {
+    if (syncDinamicoService != null) {
+      vincularSyncDinamico(syncDinamicoService);
+    }
+  }
+
+  /// Verdadeiro quando o índice dinâmico R2 está acoplado a um [SyncDinamicoService].
+  bool get gerenciadoPorSyncDinamico => _syncDinamicoService != null;
+
+  /// Acopla (ou desacopla quando nulo) este serviço a um [SyncDinamicoService] para
+  /// absorver novos snapshots R2 reativamente sem duplicar requisições ou temporizadores.
+  void vincularSyncDinamico(SyncDinamicoService? servico) {
+    if (identical(_syncDinamicoService, servico)) return;
+    _syncDinamicoService?.removeListener(_aoAtualizarSyncDinamico);
+    _syncDinamicoService = servico;
+    if (servico != null) {
+      servico.addListener(_aoAtualizarSyncDinamico);
+      if (servico.indiceAtual != null) {
+        _aoAtualizarSyncDinamico();
+      }
+    }
+  }
 
   /// Verdadeiro após carregar a semente embutida e o cache em disco.
   bool get inicializado => _inicializado;
@@ -87,15 +115,24 @@ class ServicoClimaAltimetria extends ChangeNotifier {
   bool get temHistoricoChuva => _historicoAtualizadoEmUtc != null;
 
   /// Carrega a altimetria estática embarcada no APK/IPA e hidrata o cache local em disco.
-  Future<void> inicializar() async {
-    if (_inicializado || _descartado) return;
+  Future<void> inicializar() {
+    if (_inicializado || _descartado) return Future<void>.value();
+    return _inicializacaoEmVoo ??= _executarInicializacao().whenComplete(() {
+      _inicializacaoEmVoo = null;
+    });
+  }
+
+  Future<void> _executarInicializacao() async {
     await _carregarSementeAltimetriaAsset();
     if (_descartado) return;
 
     final cacheDisco = await _armazenamento.lerSnapshot();
     if (_descartado) return;
     if (cacheDisco != null) {
-      _aplicarSnapshotEmMemoria(cacheDisco);
+      _altimetriaPorPico.addAll(cacheDisco.altimetriaPorPico);
+      if (!temSnapshotClima) {
+        _aplicarClimaDinamicoEmMemoria(cacheDisco);
+      }
     }
     final historicoDisco = await _armazenamento.lerHistoricoChuva();
     if (_descartado) return;
@@ -106,9 +143,26 @@ class ServicoClimaAltimetria extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Projeta diretamente em memória o Protobuf [IndiceDinamico] mantido em disco pelo
+  /// [SyncDinamicoService], sem duplicar o clima em JSON nem sobrescrever a altimetria SRTM.
+  void _aoAtualizarSyncDinamico() {
+    if (_descartado) return;
+    final indice = _syncDinamicoService?.indiceAtual;
+    if (indice == null) return;
+    final snap = DecodificadorIndiceDinamico.extrairSnapshotClima(
+      indice,
+      etagIndiceDinamico: _syncDinamicoService?.etagAtual,
+    );
+    _aplicarClimaDinamicoEmMemoria(snap);
+    _registrarAlertaObservabilidadeSeDegradado(snap.geradoEm);
+    notifyListeners();
+  }
+
   @override
   void dispose() {
     _descartado = true;
+    _syncDinamicoService?.removeListener(_aoAtualizarSyncDinamico);
+    _syncDinamicoService = null;
     super.dispose();
   }
 
@@ -128,18 +182,21 @@ class ServicoClimaAltimetria extends ChangeNotifier {
     }
   }
 
-  /// Sincroniza `estado_clima_picos` (~3 KB) caso o TTL de 10 minutos tenha expirado ou [forcar] seja
-  /// verdadeiro, consultando `snapshots_altimetria_picos` apenas se surgir algum pico em
-  /// [idsPicosCatalogo] ainda ausente da base altimétrica local.
+  /// Sincroniza o índice dinâmico (`v1/indice.binarypb`, ~6–10 KB com validação condicional `ETag`/`304`)
+  /// caso o TTL de 10 minutos tenha expirado ou [forcar] seja verdadeiro, consultando
+  /// `snapshots_altimetria_picos` apenas se surgir algum pico em [idsPicosCatalogo] ainda ausente
+  /// da base altimétrica local.
   Future<bool> sincronizarSeNecessario({
     bool forcar = false,
     Iterable<String> idsPicosCatalogo = const [],
+    bool sincronizarIndiceDinamico = true,
   }) {
     final emVoo = _sincronizacaoEmAndamento;
     if (emVoo != null) return emVoo;
     final futuro = _executarSincronizacao(
       forcar: forcar,
       idsPicosCatalogo: idsPicosCatalogo,
+      sincronizarIndiceDinamico: sincronizarIndiceDinamico,
     );
     _sincronizacaoEmAndamento = futuro;
     return futuro.whenComplete(() => _sincronizacaoEmAndamento = null);
@@ -148,8 +205,29 @@ class ServicoClimaAltimetria extends ChangeNotifier {
   Future<bool> _executarSincronizacao({
     required bool forcar,
     required Iterable<String> idsPicosCatalogo,
+    required bool sincronizarIndiceDinamico,
   }) async {
     final agora = _relogioUtc();
+    final syncDinamico = _syncDinamicoService;
+    if (syncDinamico != null) {
+      try {
+        return await _executarSincronizacaoAcoplada(
+          syncDinamico: syncDinamico,
+          forcar: forcar,
+          idsPicosCatalogo: idsPicosCatalogo,
+          sincronizarIndiceDinamico: sincronizarIndiceDinamico,
+          agora: agora,
+        );
+      } catch (e, st) {
+        AppLogger.instance.logFalhaSyncOuDownload(
+          '[ServicoClimaAltimetria] Sincronização remota indisponível; mantendo cache local',
+          error: e,
+          stackTrace: st,
+        );
+        return false;
+      }
+    }
+
     final precisaAltimetria = _altimetriaPorPico.isEmpty ||
         idsPicosCatalogo.any(
           (id) => id.isNotEmpty && !_altimetriaPorPico.containsKey(id),
@@ -163,18 +241,47 @@ class ServicoClimaAltimetria extends ChangeNotifier {
 
     try {
       if (_descartado) return false;
-      final remoto = await _fonteRemota.buscarSnapshotRemoto(
+      final resultado = await _fonteRemota.buscarSnapshotRemoto(
         incluirAltimetria: forcar || precisaAltimetria,
+        etagAnterior: temSnapshotClima ? _etagIndiceDinamico : null,
       );
       if (_descartado) return false;
-      final altMesclada = <String, CotaAltimetricaPico>{
-        ..._altimetriaPorPico,
-      };
-      for (final entry in remoto.altimetriaPorPico.entries) {
-        altMesclada[entry.key] = entry.value.preservandoGradeSeAusente(
-          _altimetriaPorPico[entry.key],
-        );
+
+      if (resultado.naoModificado) {
+        final geradoAtual = _geradoEmClimaUtc;
+        if (geradoAtual == null) {
+          throw StateError(
+            'Resposta naoModificado sem snapshot climático prévio em memória.',
+          );
+        }
+        final etagEfetivo = resultado.etag ?? _etagIndiceDinamico;
+        final etagMudou = etagEfetivo != _etagIndiceDinamico;
+        if (resultado.altimetriaAtualizada.isNotEmpty || etagMudou) {
+          final altMesclada = _mesclarAltimetria(resultado.altimetriaAtualizada);
+          final consolidado = SnapshotClimaAltimetria(
+            geradoEm: geradoAtual,
+            bolhasChuva: _bolhasBrutas,
+            bolhasIncendio: _incendiosBrutos,
+            chuva24hPorPico: _chuva24hPorPico,
+            picosSobRadar: _picosSobRadar,
+            altimetriaPorPico: altMesclada,
+            saudeFontes: _saudeFontes,
+            etagIndiceDinamico: etagEfetivo,
+          );
+          await _armazenamento.salvarSnapshot(consolidado);
+          if (_descartado) return false;
+          _aplicarSnapshotEmMemoria(consolidado);
+        }
+        _ultimaSincronizacaoUtc = agora;
+        _registrarAlertaObservabilidadeSeDegradado(geradoAtual);
+        await _sincronizarHistoricoSeNecessario(agora);
+        if (_descartado) return false;
+        notifyListeners();
+        return true;
       }
+
+      final remoto = resultado.snapshot!;
+      final altMesclada = _mesclarAltimetria(remoto.altimetriaPorPico);
       final consolidado = SnapshotClimaAltimetria(
         geradoEm: remoto.geradoEm,
         bolhasChuva: remoto.bolhasChuva,
@@ -183,19 +290,14 @@ class ServicoClimaAltimetria extends ChangeNotifier {
         picosSobRadar: remoto.picosSobRadar,
         altimetriaPorPico: altMesclada,
         saudeFontes: remoto.saudeFontes,
+        etagIndiceDinamico: resultado.etag ?? remoto.etagIndiceDinamico,
       );
 
       await _armazenamento.salvarSnapshot(consolidado);
       if (_descartado) return false;
       _aplicarSnapshotEmMemoria(consolidado);
       _ultimaSincronizacaoUtc = agora;
-      final obs = observabilidadeMapa;
-      if (obs != null && obs.possuiAlertaDegradacao) {
-        AppLogger.instance.logAviso(
-          '[ServicoClimaAltimetria] Observabilidade degradada no snapshot ${remoto.geradoEm.toIso8601String()} '
-          '(radarIndisponivel=${obs.radarIndisponivel}, idadeMin=${obs.idadeDados.inMinutes}).',
-        );
-      }
+      _registrarAlertaObservabilidadeSeDegradado(remoto.geradoEm);
       await _sincronizarHistoricoSeNecessario(agora);
       if (_descartado) return false;
       notifyListeners();
@@ -207,6 +309,86 @@ class ServicoClimaAltimetria extends ChangeNotifier {
         stackTrace: st,
       );
       return false;
+    }
+  }
+
+  Future<bool> _executarSincronizacaoAcoplada({
+    required SyncDinamicoService syncDinamico,
+    required bool forcar,
+    required Iterable<String> idsPicosCatalogo,
+    required bool sincronizarIndiceDinamico,
+    required DateTime agora,
+  }) async {
+    await inicializar();
+    if (_descartado) return false;
+
+    final precisaAltimetria = _altimetriaPorPico.isEmpty ||
+        idsPicosCatalogo.any(
+          (id) => id.isNotEmpty && !_altimetriaPorPico.containsKey(id),
+        );
+    var sucessoDinamico = true;
+    if (sincronizarIndiceDinamico) {
+      final resDinamico = await syncDinamico.sincronizar(forcar: forcar);
+      if (_descartado || resDinamico.ignoradoPorRedeDesabilitada) return false;
+      sucessoDinamico = resDinamico.sucesso;
+    } else if (await syncDinamico.estaComRedeDesabilitada()) {
+      return false;
+    }
+
+    if (forcar || precisaAltimetria) {
+      final novaAlt = await _fonteRemota.buscarAltimetriaRemota();
+      if (_descartado) return false;
+      if (novaAlt.isNotEmpty) {
+        final altMesclada = _mesclarAltimetria(novaAlt);
+        _altimetriaPorPico
+          ..clear()
+          ..addAll(altMesclada);
+        final geradoAtual = _geradoEmClimaUtc;
+        if (geradoAtual != null) {
+          final consolidado = SnapshotClimaAltimetria(
+            geradoEm: geradoAtual,
+            bolhasChuva: _bolhasBrutas,
+            bolhasIncendio: _incendiosBrutos,
+            chuva24hPorPico: _chuva24hPorPico,
+            picosSobRadar: _picosSobRadar,
+            altimetriaPorPico: altMesclada,
+            saudeFontes: _saudeFontes,
+            etagIndiceDinamico: _etagIndiceDinamico,
+          );
+          await _armazenamento.salvarSnapshot(consolidado);
+          if (_descartado) return false;
+        }
+      }
+    }
+
+    await _sincronizarHistoricoSeNecessario(agora);
+    if (_descartado) return false;
+    if (sucessoDinamico) {
+      _ultimaSincronizacaoUtc = agora;
+    }
+    notifyListeners();
+    return sucessoDinamico;
+  }
+
+  Map<String, CotaAltimetricaPico> _mesclarAltimetria(
+    Map<String, CotaAltimetricaPico> novaAltimetria,
+  ) {
+    final altMesclada = <String, CotaAltimetricaPico>{..._altimetriaPorPico};
+    for (final entry in novaAltimetria.entries) {
+      altMesclada[entry.key] = entry.value.preservandoGradeSeAusente(
+        _altimetriaPorPico[entry.key],
+      );
+    }
+    return altMesclada;
+  }
+
+  void _registrarAlertaObservabilidadeSeDegradado(DateTime geradoEmUtc) {
+    final obs = observabilidadeMapa;
+    if (obs != null && obs.possuiAlertaDegradacao) {
+      AppLogger.instance.logAviso(
+        '[ServicoClimaAltimetria] Observabilidade degradada no snapshot ${geradoEmUtc.toIso8601String()} '
+        '(radarIndisponivel=${obs.radarIndisponivel}, idadeMin=${obs.idadeDados.inMinutes}).',
+      );
     }
   }
 
@@ -250,12 +432,17 @@ class ServicoClimaAltimetria extends ChangeNotifier {
 
   void _aplicarSnapshotEmMemoria(SnapshotClimaAltimetria snap) {
     _altimetriaPorPico.addAll(snap.altimetriaPorPico);
+    _aplicarClimaDinamicoEmMemoria(snap);
+  }
+
+  void _aplicarClimaDinamicoEmMemoria(SnapshotClimaAltimetria snap) {
     _chuva24hPorPico = snap.chuva24hPorPico;
     _picosSobRadar = snap.picosSobRadar;
     _bolhasBrutas = snap.bolhasChuva;
     _incendiosBrutos = snap.bolhasIncendio;
     _saudeFontes = snap.saudeFontes;
     _geradoEmClimaUtc = snap.geradoEm;
+    _etagIndiceDinamico = snap.etagIndiceDinamico;
   }
 
   /// Diagnóstico atual da idade do snapshot e saúde do radar Doppler (ou `null` antes do primeiro carregamento).

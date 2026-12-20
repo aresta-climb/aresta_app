@@ -30,6 +30,7 @@ import 'package:frontend/constants/constantes_rede.dart';
 import 'package:flutter/services.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/utils/construtor_caminho_trajeto.dart';
+import 'package:frontend/services/http/sync_dinamico_service.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/http/sync_rede.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
@@ -2069,6 +2070,98 @@ void main() {
 
           repoComCatalogo.loadEmpty();
           expect(repoComCatalogo.calculadoraDistanciaEstrada.value.possuiMalha, isFalse);
+        },
+      );
+
+      test(
+        'deleteCrag remove artefatos dinâmicos oficiais e preserva <docs>/dinamico/ intacto quando executado em Modo Experimental',
+        () async {
+          const picoId = 'pico_delete_dinamico';
+          final editorIsolado = EditorDeCroqui();
+          final syncDinamico = SyncDinamicoService(
+            obterDiretorioDocumentos: () async => tempDir,
+            obterDiretorioTemporario: () async =>
+                Directory('${tempDir.path}/tmp')..createSync(recursive: true),
+          );
+          addTearDown(syncDinamico.dispose);
+
+          final repoComDinamico = DatasetRepository(
+            editorDeCroqui: editorIsolado,
+            syncDinamicoService: syncDinamico,
+          );
+          addTearDown(() async {
+            await Future<void>.delayed(const Duration(milliseconds: 40));
+            await repoComDinamico.repositorioCatalogo.fechar();
+          });
+
+          // Cria artefato dinâmico oficial + croqui oficial + croqui experimental
+          final arqDinamico = File(
+            '${tempDir.path}/dinamico/picos/$picoId/previsao.binarypb',
+          );
+          await arqDinamico.parent.create(recursive: true);
+          await arqDinamico.writeAsBytes([1, 2, 3]);
+
+          final dirOficial = Directory('${tempDir.path}/downloads/$picoId');
+          await dirOficial.create(recursive: true);
+          await File('${dirOficial.path}/compilado.binarypb')
+              .writeAsBytes(Croqui(id: picoId, nome: 'Oficial').writeToBuffer());
+
+          // 1. Exclusão em Modo Experimental NÃO pode apagar artefato dinâmico oficial!
+          editorIsolado.isExperimentalMode.value = true;
+          final dirExp = Directory(
+            '${editorIsolado.downloadsPath(tempDir.path)}/$picoId',
+          );
+          await dirExp.create(recursive: true);
+          await File('${dirExp.path}/compilado.binarypb')
+              .writeAsBytes(Croqui(id: picoId, nome: 'Preview').writeToBuffer());
+
+          expect(await repoComDinamico.deleteCrag(picoId), isTrue);
+          expect(await arqDinamico.exists(), isTrue);
+
+          // 2. Exclusão no catálogo oficial remove <docs>/dinamico/picos/<picoId>/!
+          editorIsolado.isExperimentalMode.value = false;
+          expect(await repoComDinamico.deleteCrag(picoId), isTrue);
+          expect(
+            await Directory('${tempDir.path}/dinamico/picos/$picoId').exists(),
+            isFalse,
+          );
+
+          // 3. Falha inesperada ao remover artefatos dinâmicos registra logError sem quebrar deleteCrag
+          final loggerAnterior = AppLogger.instance;
+          final loggerLocal = MockAppLogger();
+          AppLogger.instance = loggerLocal;
+          addTearDown(() => AppLogger.instance = loggerAnterior);
+          final syncDinamicoComFalhaIo = SyncDinamicoService(
+            obterDiretorioDocumentos: () async =>
+                throw const FileSystemException('Falha simulada ao ler docs'),
+            obterDiretorioTemporario: () async => tempDir,
+          );
+          addTearDown(syncDinamicoComFalhaIo.dispose);
+          final repoComFalhaDinamica = DatasetRepository(
+            editorDeCroqui: editorIsolado,
+            syncDinamicoService: syncDinamicoComFalhaIo,
+          );
+          addTearDown(() async {
+            await Future<void>.delayed(const Duration(milliseconds: 40));
+            await repoComFalhaDinamica.repositorioCatalogo.fechar();
+          });
+          await dirOficial.create(recursive: true);
+          await File('${dirOficial.path}/compilado.binarypb')
+              .writeAsBytes(Croqui(id: picoId, nome: 'Oficial').writeToBuffer());
+          expect(await repoComFalhaDinamica.deleteCrag(picoId), isTrue);
+          expect(
+            loggerLocal.recordedErrors.any(
+              (e) =>
+                  e['contextMessage'].toString().contains(
+                    'Falha ao remover artefatos dinâmicos offline',
+                  ),
+            ),
+            isTrue,
+          );
+
+          await Future<void>.delayed(const Duration(milliseconds: 40));
+          await repoComDinamico.repositorioCatalogo.fechar();
+          await repoComFalhaDinamica.repositorioCatalogo.fechar();
         },
       );
     });

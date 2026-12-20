@@ -5,8 +5,10 @@
 /// Cobre safeString e isBoulderArea.
 library;
 
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
+import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
 import 'package:frontend/view/function_library/biblioteca_funcoes_comuns.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/application_managers/feedback/orquestrador_feedback.dart';
@@ -15,7 +17,15 @@ import 'package:frontend/services/firebase/telemetria.dart';
 import '../../mocks/mock_telemetria.dart';
 import 'package:flutter/services.dart';
 import 'package:frontend/services/editor_croqui.dart';
+import 'package:frontend/services/http/armazem_artefato_sha256.dart';
+import 'package:frontend/services/http/buscador_indice_etag.dart';
+import 'package:frontend/services/http/cliente_http_aresta.dart';
+import 'package:frontend/services/http/sync_armazenamento.dart';
+import 'package:frontend/services/http/sync_dinamico_service.dart';
+import 'package:frontend/services/http/sync_rede.dart';
 import 'package:frontend/services/http/sync_service.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/application_managers/feedback/caso_uso_enviar_feedback.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
@@ -46,6 +56,9 @@ class MockSyncService implements SyncService {
   List<String> mockFailed = [];
   void Function()? onSyncIndex;
   final ValueNotifier<SyncStatus> _status = ValueNotifier(SyncStatus.updated);
+
+  @override
+  SyncDinamicoService? syncDinamicoService;
 
   @override
   Future<bool> isNetworkDisabled() async => networkDisabled;
@@ -695,6 +708,77 @@ group('handleManualSync', () {
       await tester.longPress(find.byKey(const Key('btn_nav_perfil')));
       await tester.pump();
       expect(acionouLongoPerfil, isTrue);
+    },
+  );
+
+  testWidgets(
+    'handleManualSync e handleSyncServing acionam SyncDinamicoService.sincronizar(forcar: true) junto com syncIndex',
+    (WidgetTester tester) async {
+      final dirTemp = await tester.runAsync(
+        () => Directory.systemTemp.createTemp('manual_sync_dyn_'),
+      );
+      addTearDown(() async {
+        if (dirTemp != null && dirTemp.existsSync()) {
+          dirTemp.deleteSync(recursive: true);
+        }
+      });
+
+      final queriesRecebidas = <Map<String, String>>[];
+      final indiceBytes =
+          IndiceDinamico(geradoEm: '2026-12-19T15:00:00Z').writeToBuffer();
+      final clienteFake = ClienteHttpAresta.paraTestes(
+        MockClient((req) async {
+          queriesRecebidas.add(req.url.queryParameters);
+          return http.Response.bytes(
+            indiceBytes,
+            200,
+            headers: {'etag': '"etag-manual-${queriesRecebidas.length}"'},
+          );
+        }),
+      );
+      const storage = SyncStorage();
+      final syncDinamico = SyncDinamicoService(
+        uriBase: Uri.parse('http://127.0.0.1:9998'),
+        buscadorIndice: BuscadorIndiceEtag(
+          client: clienteFake,
+          retryDelay: Duration.zero,
+        ),
+        armazemArtefato: ArmazemArtefatoSha256(
+          storage: storage,
+          network: SyncNetwork(clienteFake, Duration.zero),
+        ),
+        storage: storage,
+        obterDiretorioDocumentos: () async => dirTemp!,
+        obterDiretorioTemporario: () async =>
+            Directory('${dirTemp!.path}/tmp')..createSync(recursive: true),
+      );
+      addTearDown(syncDinamico.dispose);
+
+      final repo = MockDatasetRepository();
+      final sync = MockSyncService()..syncDinamicoService = syncDinamico;
+
+      late BuildContext capturedContext;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) {
+                capturedContext = context;
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ),
+      );
+
+      await tester.runAsync(() => handleManualSync(capturedContext, repo, sync));
+      expect(queriesRecebidas, hasLength(1));
+      expect(queriesRecebidas.last.containsKey('t'), isTrue);
+
+      await tester.runAsync(() => handleSyncServing(capturedContext, repo, sync));
+      expect(queriesRecebidas, hasLength(2));
+      expect(queriesRecebidas.last.containsKey('t'), isTrue);
     },
   );
 });

@@ -379,7 +379,11 @@ void main() {
           croquisBaixados: [Croqui(id: 'p_igarape', nome: 'Pedra Grande')],
         );
         // Aguarda a sincronizacao seletiva automatica disparada ao detectar picos novos no dataset
-        await Future<void>.delayed(const Duration(milliseconds: 30));
+        for (var i = 0;
+            i < 40 && viewModel.obterAltitudePico('p_igarape') == null;
+            i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 25));
+        }
 
         viewModel.atualizarLocalizacaoUsuario(-20.00, -44.00);
 

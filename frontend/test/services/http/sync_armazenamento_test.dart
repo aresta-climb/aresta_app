@@ -76,6 +76,48 @@ void main() {
         expect(readIndice.croquis.first.id, '321');
       },
     );
+
+    test(
+      'writeLocalIndice e writeETag substituem arquivos atomicamente sem deixar residuos .tmp',
+      () async {
+        final dir = Directory('${tempDir.path}/atomico');
+        final pathIndice = '${dir.path}/indice.binarypb';
+        final pathEtag = '$pathIndice.etag';
+
+        final v1 = Indice()..croquis.add(ResumoCroqui()..id = 'v1');
+        final v2 = Indice()..croquis.add(ResumoCroqui()..id = 'v2');
+
+        await storage.writeLocalIndice(pathIndice, v1.writeToBuffer());
+        await storage.writeETag(pathEtag, '"etag-v1"');
+
+        await Future.wait([
+          storage.writeLocalIndice(pathIndice, v2.writeToBuffer()),
+          storage.writeETag(pathEtag, '"etag-v2"'),
+        ]);
+
+        final lido = await storage.readLocalIndice(pathIndice);
+        expect(lido?.croquis.first.id, equals('v2'));
+        expect(await storage.readETag(pathEtag), equals('"etag-v2"'));
+
+        final sobrasTmp = dir
+            .listSync()
+            .where((e) => e.path.endsWith('.tmp'))
+            .toList();
+        expect(sobrasTmp, isEmpty);
+
+        // Falha no rename (destino é um diretório) remove o .tmp órfão e relança exceção
+        final dirColisao = Directory('${dir.path}/destino_diretorio');
+        await dirColisao.create(recursive: true);
+        await expectLater(
+          storage.writeLocalIndice(dirColisao.path, v2.writeToBuffer()),
+          throwsA(isA<FileSystemException>()),
+        );
+        expect(
+          dir.listSync().where((e) => e.path.endsWith('.tmp')).toList(),
+          isEmpty,
+        );
+      },
+    );
   });
 
   group('SyncStorage - ETag', () {

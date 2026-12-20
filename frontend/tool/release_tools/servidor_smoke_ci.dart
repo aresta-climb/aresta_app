@@ -6,9 +6,12 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
+import 'package:frontend/aresta_api/openapi/generated/dart/clima.dart';
+import 'package:frontend/aresta_api/openapi/generated/dart/clima_dinamico.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/identidade_perfil.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/midia_perfil.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
+import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 
 /// Micro-servidor HTTP local vinculado exclusivamente ao loopback (`127.0.0.1`)
@@ -47,6 +50,9 @@ class ServidorSmokeCi {
       'croquis/serra_smoke_ci/compilado.binarypb';
   static const String _caminhoRelativoImagemMapa =
       'croquis/serra_smoke_ci/$caminhoImagemMapaSmoke';
+  static final String _caminhoRelativoPrevisao = rotaObterPrevisaoPico
+      .replaceFirst(RegExp(r'^/+'), '')
+      .replaceAll('{pico_id}', idCroquiSmoke);
 
   final HttpServer _servidor;
 
@@ -55,6 +61,8 @@ class ServidorSmokeCi {
 
   final Uint8List _bytesCroqui;
   final Uint8List _bytesIndice;
+  final Uint8List _bytesPrevisaoSmoke;
+  final String _checksumPrevisaoSmoke;
 
   final Completer<Map<String, dynamic>> _completerRelatorio =
       Completer<Map<String, dynamic>>();
@@ -79,6 +87,8 @@ class ServidorSmokeCi {
     this.tokenEsperado,
     this._bytesCroqui,
     this._bytesIndice,
+    this._bytesPrevisaoSmoke,
+    this._checksumPrevisaoSmoke,
   ) {
     _filaInteracoes.add(<String, dynamic>{
       'id': '00000000-0000-4000-8000-000000000001',
@@ -103,7 +113,7 @@ class ServidorSmokeCi {
   /// URI base acessível a partir do Android Emulator (`http://10.0.2.2:<porta>`).
   Uri get uriEmuladorAndroid => Uri.parse('http://10.0.2.2:$porta');
 
-  static (Uint8List, Uint8List) _gerarArtefatosProtobufSmoke() {
+  static (Uint8List, Uint8List, Uint8List, String) _gerarArtefatosProtobufSmoke() {
     final via = ViaEsportiva()
       ..nome = 'Aresta da Vitória'
       ..dificuldade = GrauVia_GrauVia.BR_7A
@@ -174,7 +184,28 @@ class ServidorSmokeCi {
         ..totalEsportivas = 1);
 
     final indice = Indice()..croquis.add(resumo);
-    return (bytesCroqui, indice.writeToBuffer());
+    final previsao = PrevisaoPicoDetalhada(
+      picoId: idCroquiSmoke,
+      geradoEm: '2026-12-19T14:00:00Z',
+      series: [
+        SeriePrevisaoFonte(
+          fonteId: 'open_meteo_ecmwf',
+          nomeFonte: 'ECMWF IFS',
+          coletadoEm: '2026-12-19T14:00:00Z',
+          rodadaModeloUtc: '2026-12-19T12:00:00Z',
+          inicioUtc: '2026-12-19T12:00:00Z',
+          passoHoras: 1,
+          horizonteHoras: 24,
+          resolucaoNativaHoras: 1,
+          tempC: [23.5, 22.0],
+          chuvaMm: [0.0, 0.2],
+          codigoWmo: [0, 1],
+        ),
+      ],
+    );
+    final bytesPrevisao = Uint8List.fromList(previsao.writeToBuffer());
+    final checksumPrevisao = sha256.convert(bytesPrevisao).toString();
+    return (bytesCroqui, indice.writeToBuffer(), bytesPrevisao, checksumPrevisao);
   }
 
   /// Inicia o servidor em `127.0.0.1` (porta `0` efêmera por padrão).
@@ -186,12 +217,15 @@ class ServidorSmokeCi {
       InternetAddress.loopbackIPv4,
       porta,
     );
-    final (bytesCroqui, bytesIndice) = _gerarArtefatosProtobufSmoke();
+    final (bytesCroqui, bytesIndice, bytesPrevisao, checksumPrevisao) =
+        _gerarArtefatosProtobufSmoke();
     final instancia = ServidorSmokeCi._(
       httpServer,
       tokenEsperado.trim(),
       bytesCroqui,
       bytesIndice,
+      bytesPrevisao,
+      checksumPrevisao,
     );
     httpServer.listen(instancia._tratarRequisicao);
     return instancia;
@@ -373,22 +407,58 @@ class ServidorSmokeCi {
         return;
       }
 
-      if (req.method == 'GET' && caminho == '/rest/v1/estado_clima_picos') {
+      if (req.method == 'GET' && caminho == rotaObterIndiceDinamico) {
         await req.drain<void>();
-        await _responderJson(req.response, 200, <Map<String, dynamic>>[
-          <String, dynamic>{
-            'slot': 'atual',
-            'gerado_em': DateTime.now().toUtc().toIso8601String(),
-            'bolhas_chuva': const <dynamic>[],
-            'bolhas_incendio': const <dynamic>[],
-            'chuva_por_pico': const <String, dynamic>{},
-          },
-        ]);
+        const etagDinamico = '"etag-dinamico-smoke-ci-v1"';
+        if (req.headers.value(HttpHeaders.ifNoneMatchHeader)?.trim() ==
+            etagDinamico) {
+          req.response.statusCode = HttpStatus.notModified;
+          req.response.headers.set('etag', etagDinamico);
+          await req.response.close();
+          return;
+        }
+        final indiceDinamico = IndiceDinamico(
+          geradoEm: DateTime.now().toUtc().toIso8601String(),
+          resumosPicos: [
+            ResumoDinamicoPico(
+              picoId: idCroquiSmoke,
+              atualizadoEm: '2026-12-19T14:00:00Z',
+              alertaInmetMaximo: NivelAlertaInmet_Enum.NENHUM,
+              arquivos: [
+                ArtefatoDinamicoPico(
+                  tipo: TipoArtefatoDinamico_Enum.PREVISAO,
+                  caminhoRelativo: _caminhoRelativoPrevisao,
+                  checksumSha256: _checksumPrevisaoSmoke,
+                ),
+              ],
+            ),
+          ],
+        );
+        req.response.statusCode = HttpStatus.ok;
+        req.response.headers.set('content-type', 'application/x-protobuf');
+        req.response.headers.set('etag', etagDinamico);
+        req.response.add(indiceDinamico.writeToBuffer());
+        await req.response.close();
+        return;
+      }
+
+      if (req.method == 'GET' && caminho == '/$_caminhoRelativoPrevisao') {
+        await req.drain<void>();
+        req.response.statusCode = HttpStatus.ok;
+        req.response.headers.set('content-type', 'application/x-protobuf');
+        req.response.add(_bytesPrevisaoSmoke);
+        await req.response.close();
+        return;
+      }
+
+      if (req.method == 'GET' && caminho == rotaConsultarHistoricoChuvaPicos) {
+        await req.drain<void>();
+        await _responderJson(req.response, 200, const <dynamic>[]);
         return;
       }
 
       if (req.method == 'GET' &&
-          caminho == '/rest/v1/snapshots_altimetria_picos') {
+          caminho == rotaConsultarSnapshotsAltimetriaPicos) {
         await req.drain<void>();
         await _responderJson(req.response, 200, <Map<String, dynamic>>[
           <String, dynamic>{

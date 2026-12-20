@@ -314,7 +314,10 @@ class _ExplorarPageState extends State<ExplorarPage> {
                             viewModel.repositorioDataset,
                             viewModel.servicoSincronizacao,
                           );
-                          await viewModel.sincronizarClimaForcado();
+                          await viewModel.sincronizarClimaForcado(
+                            sincronizarIndiceDinamico:
+                                viewModel.servicoSincronizacao.syncDinamicoService == null,
+                          );
                         },
                         aoTrocarServing: viewModel.modoEditorAtivo
                             ? () => mostrarDialogConexao(
