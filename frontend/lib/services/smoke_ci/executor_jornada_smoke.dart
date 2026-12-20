@@ -193,7 +193,7 @@ class ExecutorJornadaSmoke {
     try {
       final resDin = await dinamico.sincronizar(forcar: true);
       _exigirInvariante(
-        resDin.sucesso && dinamico.snapshotAtual != null,
+        resDin.sucesso && dinamico.indiceAtual != null,
         'Falha ao sincronizar índice dinâmico R2 em loopback.',
       );
       final previsao = await dinamico.obterPrevisaoPico(idCroquiSmoke);

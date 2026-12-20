@@ -218,7 +218,9 @@ void main() {
         expect(requisicoesCipo, equals(1));
         expect(requisicoesUrca, equals(0));
         expect(notificacoes, equals(1));
-        expect(servico.snapshotAtual, isNotNull);
+        expect(servico.indiceAtual, isNotNull);
+        expect(servico.etagAtual, equals('"etag-v1"'));
+        expect(servico.resumosPorPico.keys, containsAll(['cipo', 'urca']));
         expect(
           await File('${dirDocs.path}/dinamico/indice.binarypb').exists(),
           isTrue,
@@ -384,8 +386,8 @@ void main() {
         final resOk = await servico.sincronizar();
         expect(resOk.sucesso, isTrue);
         expect(
-          servico.snapshotAtual!.geradoEm,
-          equals(DateTime.utc(2026, 12, 19, 14, 0)),
+          servico.indiceAtual!.geradoEm,
+          equals('2026-12-19T14:00:00Z'),
         );
 
         servirCorrompido = true;
@@ -393,8 +395,8 @@ void main() {
         expect(resCorrompido.sucesso, isFalse);
         // Estado anterior permanece íntegro tanto em memória quanto em disco
         expect(
-          servico.snapshotAtual!.geradoEm,
-          equals(DateTime.utc(2026, 12, 19, 14, 0)),
+          servico.indiceAtual!.geradoEm,
+          equals('2026-12-19T14:00:00Z'),
         );
         expect(
           await File('${dirDocs.path}/dinamico/indice.binarypb.etag')

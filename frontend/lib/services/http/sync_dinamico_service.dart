@@ -10,7 +10,6 @@ import 'package:path_provider/path_provider.dart';
 import '../../aresta_api/openapi/generated/dart/clima_dinamico.dart';
 import '../../aresta_api/proto/generated/dinamico.pb.dart';
 import '../../constants/constantes_rede.dart';
-import '../../data/modelos/modelos_clima_pico.dart';
 import '../clima/decodificador_indice_dinamico.dart';
 import '../firebase/app_logger.dart';
 import 'armazem_artefato_sha256.dart';
@@ -91,7 +90,9 @@ class SyncDinamicoService extends ChangeNotifier {
   final Duration _intervaloSincronizacao;
   final Future<bool> Function()? _redeDesabilitada;
 
-  IndiceDinamicoDecodificado? _indiceAtual;
+  IndiceDinamico? _indiceAtual;
+  String? _etagAtual;
+  Map<String, ResumoDinamicoPico> _resumosPorPico = const {};
   DateTime? _ultimaSincronizacaoEm;
   Future<void>? _inicializacaoEmVoo;
   bool _inicializado = false;
@@ -125,11 +126,14 @@ class SyncDinamicoService extends ChangeNotifier {
         _intervaloSincronizacao = intervaloSincronizacao,
         _redeDesabilitada = redeDesabilitada;
 
-  /// Último índice dinâmico decodificado e validado em memória, ou `null` se ausente.
-  IndiceDinamicoDecodificado? get indiceAtual => _indiceAtual;
+  /// Último Protobuf [IndiceDinamico] validado em memória, ou `null` se ausente.
+  IndiceDinamico? get indiceAtual => _indiceAtual;
 
-  /// Snapshot climático/saúde mais recente extraído do índice dinâmico.
-  SnapshotClimaAltimetria? get snapshotAtual => _indiceAtual?.snapshot;
+  /// Último cabeçalho `ETag` (RFC 9110) associado a [indiceAtual], ou `null` se ausente.
+  String? get etagAtual => _etagAtual;
+
+  /// Índice O(1) de [ResumoDinamicoPico] por `pico_id` derivado de [indiceAtual].
+  Map<String, ResumoDinamicoPico> get resumosPorPico => _resumosPorPico;
 
   /// Timestamp UTC da última rodada bem-sucedida para controle de TTL/cooldown.
   DateTime? get ultimaSincronizacaoEm => _ultimaSincronizacaoEm;
@@ -171,12 +175,9 @@ class SyncDinamicoService extends ChangeNotifier {
       if (await arquivo.exists()) {
         final bytes = await arquivo.readAsBytes();
         final etag = await _storage.readETag('$caminhoIndice.etag');
-        final decodificado = await DecodificadorIndiceDinamico
-            .decodificarIndiceCompletoEmSegundoPlano(
-          bytes,
-          etagIndiceDinamico: etag,
-        );
-        _indiceAtual = decodificado;
+        final indice = await DecodificadorIndiceDinamico
+            .decodificarIndiceEmSegundoPlano(bytes);
+        _definirIndiceAtual(indice, etag: etag);
         _notificarSeAtivo();
       }
     } catch (e, stackTrace) {
@@ -316,22 +317,20 @@ class SyncDinamicoService extends ChangeNotifier {
       case IndiceEtagNaoModificado(:final etagEfetivo):
         if (etagEfetivo != null && etagEfetivo != etagLocal) {
           await _storage.writeETag(caminhoEtag, etagEfetivo);
+          _etagAtual = etagEfetivo;
         }
       case IndiceEtagAtualizado(:final bytes, :final novoEtag):
         try {
-          final decodificado = await DecodificadorIndiceDinamico
-              .decodificarIndiceCompletoEmSegundoPlano(
-            bytes,
-            etagIndiceDinamico: novoEtag,
-          );
+          final indice = await DecodificadorIndiceDinamico
+              .decodificarIndiceEmSegundoPlano(bytes);
           await _storage.writeLocalIndice(caminhoIndice, bytes);
           if (novoEtag != null) {
             await _storage.writeETag(caminhoEtag, novoEtag);
           } else {
             await _storage.deleteETag(caminhoEtag);
           }
-          _indiceAtual = decodificado;
-          _invalidarCacheRamObsoleto(decodificado);
+          _definirIndiceAtual(indice, etag: novoEtag);
+          _invalidarCacheRamObsoleto();
           _notificarSeAtivo();
           indiceAtualizado = true;
         } catch (e, stackTrace) {
@@ -347,8 +346,7 @@ class SyncDinamicoService extends ChangeNotifier {
         }
     }
 
-    final indiceVigente = _indiceAtual!;
-    final lote = await _sincronizarArtefatosPicosOficiais(indiceVigente);
+    final lote = await _sincronizarArtefatosPicosOficiais();
     return (
       resultado: ResultadoSyncDinamico(
         sucesso: lote.falhas.isEmpty,
@@ -360,9 +358,7 @@ class SyncDinamicoService extends ChangeNotifier {
     );
   }
 
-  Future<ResultadoLoteOffline> _sincronizarArtefatosPicosOficiais(
-    IndiceDinamicoDecodificado indice,
-  ) async {
+  Future<ResultadoLoteOffline> _sincronizarArtefatosPicosOficiais() async {
     const loteVazio = ResultadoLoteOffline(
       atualizados: <String>[],
       jaAtualizados: <String>[],
@@ -377,7 +373,7 @@ class SyncDinamicoService extends ChangeNotifier {
     final dirTemp = await _obterDiretorioTemporario();
     final specs = <EspecificacaoArtefatoSha256>[
       for (final picoId in picosOficiais)
-        if (indice.resumosPorPico[picoId] case final resumo?)
+        if (_resumosPorPico[picoId] case final resumo?)
           for (final artefato in resumo.arquivos)
             if (tiposSuportados.contains(artefato.tipo))
               _criarSpecArtefato(
@@ -405,10 +401,9 @@ class SyncDinamicoService extends ChangeNotifier {
     if (_indiceAtual == null) {
       await sincronizar();
     }
-    final indice = _indiceAtual;
-    if (indice == null) return false;
+    if (_indiceAtual == null) return false;
 
-    final resumo = indice.resumosPorPico[picoId];
+    final resumo = _resumosPorPico[picoId];
     if (resumo == null) return true;
 
     final artefatosSuportados = resumo.arquivos
@@ -472,7 +467,7 @@ class SyncDinamicoService extends ChangeNotifier {
 
     final dirDocs = await _obterDiretorioDocumentos();
     final dirTemp = await _obterDiretorioTemporario();
-    final artefato = _indiceAtual?.resumosPorPico[picoId]?.obterArtefato(tipo);
+    final artefato = _resumosPorPico[picoId]?.obterArtefato(tipo);
 
     final spec = artefato != null
         ? _criarSpecArtefato(
@@ -503,8 +498,8 @@ class SyncDinamicoService extends ChangeNotifier {
     DecodificadorIndiceDinamico.validarPicoId(picoId);
     await inicializar();
 
-    final artefatoDeclarado = _indiceAtual?.resumosPorPico[picoId]
-        ?.obterArtefato(TipoArtefatoDinamico_Enum.PREVISAO);
+    final artefatoDeclarado =
+        _resumosPorPico[picoId]?.obterArtefato(TipoArtefatoDinamico_Enum.PREVISAO);
     final emRam = _cachePrevisaoRam[picoId];
     if (emRam != null &&
         (artefatoDeclarado == null ||
@@ -591,13 +586,15 @@ class SyncDinamicoService extends ChangeNotifier {
 
   EspecificacaoArtefatoSha256 _criarSpecArtefato({
     required String picoId,
-    required ArtefatoDinamicoDeclarado artefato,
+    required ArtefatoDinamicoPico artefato,
     required Directory dirDocs,
     required Directory dirTemp,
   }) {
+    final nomeArquivo =
+        DecodificadorIndiceDinamico.extrairNomeArquivoSeguro(artefato.caminhoRelativo);
     return EspecificacaoArtefatoSha256(
       picoId: picoId,
-      nomeArquivo: artefato.nomeArquivo,
+      nomeArquivo: nomeArquivo,
       urlRemota: resolverUriArtefatoSegura(_uriBase, artefato.caminhoRelativo),
       checksumSha256: artefato.checksumSha256,
       diretorioOffline: '${dirDocs.path}/dinamico/picos/$picoId',
@@ -659,10 +656,18 @@ class SyncDinamicoService extends ChangeNotifier {
     }
   }
 
-  void _invalidarCacheRamObsoleto(IndiceDinamicoDecodificado novoIndice) {
+  void _definirIndiceAtual(IndiceDinamico indice, {required String? etag}) {
+    _indiceAtual = indice;
+    _etagAtual = etag;
+    _resumosPorPico = Map<String, ResumoDinamicoPico>.unmodifiable({
+      for (final resumo in indice.resumosPicos) resumo.picoId: resumo,
+    });
+  }
+
+  void _invalidarCacheRamObsoleto() {
     _cachePrevisaoRam.removeWhere((picoId, entrada) {
-      final artefato = novoIndice.resumosPorPico[picoId]
-          ?.obterArtefato(TipoArtefatoDinamico_Enum.PREVISAO);
+      final artefato =
+          _resumosPorPico[picoId]?.obterArtefato(TipoArtefatoDinamico_Enum.PREVISAO);
       return artefato == null || artefato.checksumSha256 != entrada.checksum;
     });
   }

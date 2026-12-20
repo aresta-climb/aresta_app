@@ -12,6 +12,7 @@ import '../http/sync_dinamico_service.dart';
 import 'armazenamento_clima_local.dart';
 import 'calculadora_umidade_pico.dart';
 import 'cliente_clima_altimetria_supabase.dart';
+import 'decodificador_indice_dinamico.dart';
 import 'projetor_historico_chuva_pico.dart';
 
 /// Serviço reativo que coordena a semente offline de altimetria, o cache rotativo local, o
@@ -66,7 +67,6 @@ class ServicoClimaAltimetria extends ChangeNotifier {
   DateTime? _ultimaSincronizacaoUtc;
   Future<bool>? _sincronizacaoEmAndamento;
   Future<void>? _inicializacaoEmVoo;
-  Future<void> _filaAbsorcaoDinamica = Future<void>.value();
   SyncDinamicoService? _syncDinamicoService;
   bool _inicializado = false;
   bool _descartado = false;
@@ -99,7 +99,7 @@ class ServicoClimaAltimetria extends ChangeNotifier {
     _syncDinamicoService = servico;
     if (servico != null) {
       servico.addListener(_aoAtualizarSyncDinamico);
-      if (servico.snapshotAtual != null) {
+      if (servico.indiceAtual != null) {
         _aoAtualizarSyncDinamico();
       }
     }
@@ -129,7 +129,10 @@ class ServicoClimaAltimetria extends ChangeNotifier {
     final cacheDisco = await _armazenamento.lerSnapshot();
     if (_descartado) return;
     if (cacheDisco != null) {
-      _aplicarSnapshotEmMemoria(cacheDisco);
+      _altimetriaPorPico.addAll(cacheDisco.altimetriaPorPico);
+      if (!temSnapshotClima) {
+        _aplicarClimaDinamicoEmMemoria(cacheDisco);
+      }
     }
     final historicoDisco = await _armazenamento.lerHistoricoChuva();
     if (_descartado) return;
@@ -140,51 +143,19 @@ class ServicoClimaAltimetria extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Projeta diretamente em memória o Protobuf [IndiceDinamico] mantido em disco pelo
+  /// [SyncDinamicoService], sem duplicar o clima em JSON nem sobrescrever a altimetria SRTM.
   void _aoAtualizarSyncDinamico() {
     if (_descartado) return;
-    final snap = _syncDinamicoService?.snapshotAtual;
-    if (snap == null) return;
-    _filaAbsorcaoDinamica = _filaAbsorcaoDinamica.then(
-      (_) => _absorverSnapshotDinamico(snap),
+    final indice = _syncDinamicoService?.indiceAtual;
+    if (indice == null) return;
+    final snap = DecodificadorIndiceDinamico.extrairSnapshotClima(
+      indice,
+      etagIndiceDinamico: _syncDinamicoService?.etagAtual,
     );
-    unawaited(_filaAbsorcaoDinamica);
-  }
-
-  Future<void> _absorverSnapshotDinamico(SnapshotClimaAltimetria snap) async {
-    try {
-      if (_descartado) return;
-      await inicializar();
-      if (_descartado) return;
-      final vigente = _syncDinamicoService?.snapshotAtual ?? snap;
-      if (temSnapshotClima &&
-          _geradoEmClimaUtc == vigente.geradoEm &&
-          _etagIndiceDinamico == vigente.etagIndiceDinamico) {
-        return;
-      }
-      final consolidado = SnapshotClimaAltimetria(
-        geradoEm: vigente.geradoEm,
-        bolhasChuva: vigente.bolhasChuva,
-        bolhasIncendio: vigente.bolhasIncendio,
-        chuva24hPorPico: vigente.chuva24hPorPico,
-        picosSobRadar: vigente.picosSobRadar,
-        altimetriaPorPico: Map<String, CotaAltimetricaPico>.unmodifiable(
-          _altimetriaPorPico,
-        ),
-        saudeFontes: vigente.saudeFontes,
-        etagIndiceDinamico: vigente.etagIndiceDinamico,
-      );
-      await _armazenamento.salvarSnapshot(consolidado);
-      if (_descartado) return;
-      _aplicarSnapshotEmMemoria(consolidado);
-      _registrarAlertaObservabilidadeSeDegradado(consolidado.geradoEm);
-      notifyListeners();
-    } catch (e, stackTrace) {
-      AppLogger.instance.logError(
-        '[ServicoClimaAltimetria] Falha ao absorver snapshot dinâmico',
-        error: e,
-        stackTrace: stackTrace,
-      );
-    }
+    _aplicarClimaDinamicoEmMemoria(snap);
+    _registrarAlertaObservabilidadeSeDegradado(snap.geradoEm);
+    notifyListeners();
   }
 
   @override
@@ -364,9 +335,6 @@ class ServicoClimaAltimetria extends ChangeNotifier {
       return false;
     }
 
-    await _filaAbsorcaoDinamica;
-    if (_descartado) return false;
-
     if (forcar || precisaAltimetria) {
       final novaAlt = await _fonteRemota.buscarAltimetriaRemota();
       if (_descartado) return false;
@@ -464,6 +432,10 @@ class ServicoClimaAltimetria extends ChangeNotifier {
 
   void _aplicarSnapshotEmMemoria(SnapshotClimaAltimetria snap) {
     _altimetriaPorPico.addAll(snap.altimetriaPorPico);
+    _aplicarClimaDinamicoEmMemoria(snap);
+  }
+
+  void _aplicarClimaDinamicoEmMemoria(SnapshotClimaAltimetria snap) {
     _chuva24hPorPico = snap.chuva24hPorPico;
     _picosSobRadar = snap.picosSobRadar;
     _bolhasBrutas = snap.bolhasChuva;

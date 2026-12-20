@@ -91,6 +91,6 @@ O aplicativo SHALL coordenar `SyncDinamicoService` (injetado opcionalmente, inde
 - **WHEN** `SyncService.downloadCrag` conclui no catálogo oficial (por download direto ou coalescência com Fase 2) enquanto `dinamico.arestaclimb.com` está indisponível
 - **THEN** `downloadCrag` retorna `true` com o croqui persistido, registra a falha dinâmica via `AppLogger` e permite retomada automática no próximo ciclo de `SyncDinamicoService.sincronizar`.
 
-#### Scenario: Sincronização no boot preserva altimetria local e evita duplo GET em `ServicoClimaAltimetria`
-- **WHEN** `SyncDinamicoService` entrega um novo `IndiceDinamico` no boot antes de a aba Explorar inicializar `ServicoClimaAltimetria`
-- **THEN** `ServicoClimaAltimetria` hidrata primeiro a semente/cache de altimetria antes de mesclar e persistir em `ArmazenamentoClimaLocal`, e chamadas subsequentes a `sincronizarSeNecessario()` delegam a busca R2 ao `SyncDinamicoService` consultando no Supabase apenas altimetria/histórico quando devidos.
+#### Scenario: Sincronização no boot preserva altimetria local, evita duplicação em JSON e evita duplo GET em `ServicoClimaAltimetria`
+- **WHEN** `SyncDinamicoService` entrega um novo `IndiceDinamico` Protobuf no boot antes de a aba Explorar inicializar `ServicoClimaAltimetria`
+- **THEN** `ServicoClimaAltimetria` projeta o clima ao vivo diretamente em memória (sem regravar `ArmazenamentoClimaLocal` em JSON nem tocar na altimetria local), ao inicializar preserva tanto a altimetria do disco/semente quanto o clima mais recente já hidratado do Protobuf, e chamadas subsequentes a `sincronizarSeNecessario()` delegam a busca R2 ao `SyncDinamicoService` consultando no Supabase apenas altimetria/histórico quando devidos.

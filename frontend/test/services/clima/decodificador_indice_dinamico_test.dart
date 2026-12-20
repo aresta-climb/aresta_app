@@ -305,12 +305,12 @@ void main() {
       () async {
         final bytes = Uint8List.fromList(criarIndiceValidoBase().writeToBuffer());
 
-        final decodificado = await DecodificadorIndiceDinamico
-            .decodificarIndiceCompletoEmSegundoPlano(
-          bytes,
+        final indice = await DecodificadorIndiceDinamico
+            .decodificarIndiceEmSegundoPlano(bytes);
+        final snapshot = DecodificadorIndiceDinamico.extrairSnapshotClima(
+          indice,
           etagIndiceDinamico: 'W/"etag-123"',
         );
-        final snapshot = decodificado.snapshot;
 
         expect(snapshot.geradoEm, equals(DateTime.utc(2026, 12, 19, 14, 30)));
         expect(snapshot.etagIndiceDinamico, equals('W/"etag-123"'));
@@ -392,13 +392,13 @@ void main() {
           equals(StatusSaudeFonteClima.falha),
         );
 
-        // Resumos por pico e artefatos tipados
-        expect(decodificado.resumosPorPico.keys, containsAll(['cipo', 'urca']));
-        final resumoCipo = decodificado.resumosPorPico['cipo']!;
-        expect(
-          resumoCipo.atualizadoEm,
-          equals(DateTime.utc(2026, 12, 19, 14, 0)),
-        );
+        // Resumos por pico e artefatos tipados direto no Protobuf IndiceDinamico
+        final resumosPorPico = {
+          for (final r in indice.resumosPicos) r.picoId: r,
+        };
+        expect(resumosPorPico.keys, containsAll(['cipo', 'urca']));
+        final resumoCipo = resumosPorPico['cipo']!;
+        expect(resumoCipo.atualizadoEm, equals('2026-12-19T14:00:00Z'));
         expect(
           resumoCipo.alertaInmetMaximo,
           equals(NivelAlertaInmet_Enum.PERIGO_POTENCIAL),
@@ -412,11 +412,16 @@ void main() {
           artefatoPrev!.caminhoRelativo,
           equals('v1/picos/cipo/previsao.binarypb'),
         );
-        expect(artefatoPrev.nomeArquivo, equals('previsao.binarypb'));
+        expect(
+          DecodificadorIndiceDinamico.extrairNomeArquivoSeguro(
+            artefatoPrev.caminhoRelativo,
+          ),
+          equals('previsao.binarypb'),
+        );
         expect(artefatoPrev.checksumSha256, equals('a' * 64));
 
-        final resumoUrca = decodificado.resumosPorPico['urca']!;
-        expect(resumoUrca.atualizadoEm, isNull);
+        final resumoUrca = resumosPorPico['urca']!;
+        expect(resumoUrca.atualizadoEm, isEmpty);
         expect(resumoUrca.arquivos, isEmpty);
         expect(
           resumoUrca.obterArtefato(TipoArtefatoDinamico_Enum.PREVISAO),
@@ -450,10 +455,10 @@ void main() {
         );
         final bytes = _codificarIndiceComArtefatoBruto(artefatoFuturo);
 
-        final decodificado = await DecodificadorIndiceDinamico
-            .decodificarIndiceCompletoEmSegundoPlano(bytes);
+        final indice = await DecodificadorIndiceDinamico
+            .decodificarIndiceEmSegundoPlano(bytes);
 
-        final resumo = decodificado.resumosPorPico['cipo']!;
+        final resumo = indice.resumosPicos.singleWhere((r) => r.picoId == 'cipo');
         expect(resumo.arquivos, hasLength(1));
         expect(
           resumo.arquivos.single.tipo,
@@ -470,7 +475,7 @@ void main() {
         tipoZero.resumosPicos.first.arquivos.first.tipo =
             TipoArtefatoDinamico_Enum.INDEFINIDO;
         expect(
-          () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+          () => DecodificadorIndiceDinamico.decodificarIndiceSincrono(
             Uint8List.fromList(tipoZero.writeToBuffer()),
           ),
           throwsFormatException,
@@ -485,7 +490,7 @@ void main() {
           ),
         );
         expect(
-          () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+          () => DecodificadorIndiceDinamico.decodificarIndiceSincrono(
             wireZero,
           ),
           throwsFormatException,
@@ -500,7 +505,7 @@ void main() {
           ),
         );
         expect(
-          () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+          () => DecodificadorIndiceDinamico.decodificarIndiceSincrono(
             semCampoTipo,
           ),
           throwsFormatException,
@@ -515,7 +520,7 @@ void main() {
           ),
         );
         expect(
-          () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+          () => DecodificadorIndiceDinamico.decodificarIndiceSincrono(
             wireFixed32,
           ),
           throwsFormatException,
@@ -540,7 +545,7 @@ void main() {
           ),
         );
         expect(
-          () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+          () => DecodificadorIndiceDinamico.decodificarIndiceSincrono(
             wireFixed64,
           ),
           throwsFormatException,
@@ -555,7 +560,7 @@ void main() {
           ),
         );
         expect(
-          () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+          () => DecodificadorIndiceDinamico.decodificarIndiceSincrono(
             wireMisto,
           ),
           throwsFormatException,
@@ -574,7 +579,7 @@ void main() {
           final idx = criarIndiceValidoBase();
           idx.resumosPicos.first.picoId = idRuim;
           expect(
-            () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+            () => DecodificadorIndiceDinamico.decodificarIndiceSincrono(
               bytes(idx),
             ),
             throwsFormatException,
@@ -591,7 +596,7 @@ void main() {
           ),
         );
         expect(
-          () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+          () => DecodificadorIndiceDinamico.decodificarIndiceSincrono(
             bytes(picoDuplicado),
           ),
           throwsFormatException,
@@ -607,7 +612,7 @@ void main() {
           ),
         );
         expect(
-          () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+          () => DecodificadorIndiceDinamico.decodificarIndiceSincrono(
             bytes(tipoDuplicado),
           ),
           throwsFormatException,
@@ -623,7 +628,7 @@ void main() {
           ),
         );
         expect(
-          () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+          () => DecodificadorIndiceDinamico.decodificarIndiceSincrono(
             bytes(nomeDuplicado),
           ),
           throwsFormatException,
@@ -648,7 +653,7 @@ void main() {
           final idx = criarIndiceValidoBase();
           idx.resumosPicos.first.arquivos.first.caminhoRelativo = caminho;
           expect(
-            () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+            () => DecodificadorIndiceDinamico.decodificarIndiceSincrono(
               bytes(idx),
             ),
             throwsFormatException,
@@ -661,7 +666,7 @@ void main() {
           final idx = criarIndiceValidoBase();
           idx.resumosPicos.first.arquivos.first.checksumSha256 = hashRuim;
           expect(
-            () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+            () => DecodificadorIndiceDinamico.decodificarIndiceSincrono(
               bytes(idx),
             ),
             throwsFormatException,
@@ -673,7 +678,7 @@ void main() {
         final atualizadoRuim = criarIndiceValidoBase();
         atualizadoRuim.resumosPicos.first.atualizadoEm = 'nao-iso';
         expect(
-          () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+          () => DecodificadorIndiceDinamico.decodificarIndiceSincrono(
             bytes(atualizadoRuim),
           ),
           throwsFormatException,
@@ -684,7 +689,7 @@ void main() {
         alertaIndef.resumosPicos.first.alertaInmetMaximo =
             NivelAlertaInmet_Enum.INDEFINIDO;
         expect(
-          () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+          () => DecodificadorIndiceDinamico.decodificarIndiceSincrono(
             bytes(alertaIndef),
           ),
           throwsFormatException,
@@ -695,7 +700,7 @@ void main() {
         diaDataRuim.resumosPicos.first.diasPrevisao.first.dataLocal =
             '19/12/2026';
         expect(
-          () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+          () => DecodificadorIndiceDinamico.decodificarIndiceSincrono(
             bytes(diaDataRuim),
           ),
           throwsFormatException,
@@ -705,7 +710,7 @@ void main() {
         diaContagemRuim.resumosPicos.first.diasPrevisao.first.modelosComChuva =
             8;
         expect(
-          () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+          () => DecodificadorIndiceDinamico.decodificarIndiceSincrono(
             bytes(diaContagemRuim),
           ),
           throwsFormatException,
@@ -715,7 +720,7 @@ void main() {
         diaChuvaInfinita.resumosPicos.first.diasPrevisao.first.chuvaMaxMm =
             double.infinity;
         expect(
-          () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+          () => DecodificadorIndiceDinamico.decodificarIndiceSincrono(
             bytes(diaChuvaInfinita),
           ),
           throwsFormatException,
@@ -725,7 +730,7 @@ void main() {
         diaChuvaNegativa.resumosPicos.first.diasPrevisao.first.chuvaMinMm =
             -0.5;
         expect(
-          () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+          () => DecodificadorIndiceDinamico.decodificarIndiceSincrono(
             bytes(diaChuvaNegativa),
           ),
           throwsFormatException,
@@ -735,7 +740,7 @@ void main() {
         diaTempInfinita.resumosPicos.first.diasPrevisao.first.tempMaxC =
             double.negativeInfinity;
         expect(
-          () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+          () => DecodificadorIndiceDinamico.decodificarIndiceSincrono(
             bytes(diaTempInfinita),
           ),
           throwsFormatException,

@@ -993,11 +993,11 @@ void main() {
           syncDinamicoService: syncDinamico,
         );
         expect(needsMigration, isFalse);
-        for (var i = 0; i < 40 && syncDinamico.snapshotAtual == null; i++) {
+        for (var i = 0; i < 40 && syncDinamico.indiceAtual == null; i++) {
           await Future<void>.delayed(const Duration(milliseconds: 50));
         }
         expect(chamadasIndiceDinamico, equals(1));
-        expect(syncDinamico.snapshotAtual, isNotNull);
+        expect(syncDinamico.indiceAtual, isNotNull);
 
         // Quando há migração pendente, setupAppServices NÃO dispara sincronizar() no boot
         SharedPreferences.setMockInitialValues({'cached_data_version': 0});

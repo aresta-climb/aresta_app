@@ -17,19 +17,13 @@ import 'package:frontend/services/http/sync_dinamico_service.dart';
 import 'package:frontend/services/http/sync_rede.dart';
 
 import '../../fakes/cliente_clima_altimetria_fake.dart';
-import '../../mocks/mock_app_logger.dart';
 
-class _ArmazenamentoContadoComFalha extends ArmazenamentoClimaMemoriaFake {
+class _ArmazenamentoContado extends ArmazenamentoClimaMemoriaFake {
   int totalGravacoesSnapshot = 0;
-  bool falharProximaGravacao = false;
 
   @override
   Future<void> salvarSnapshot(SnapshotClimaAltimetria snapshot) async {
     totalGravacoesSnapshot++;
-    if (falharProximaGravacao) {
-      falharProximaGravacao = false;
-      throw const FileSystemException('Disco cheio simulado');
-    }
     await super.salvarSnapshot(snapshot);
   }
 }
@@ -612,18 +606,23 @@ void main() {
         expect(servico.gerenciadoPorSyncDinamico, isTrue);
 
         // 1. SyncDinamicoService sincroniza no boot e notifica ServicoClimaAltimetria
+        //    sincronamente em memória (sem duplicar clima em JSON no disco!)
         await syncDinamico.sincronizar();
-        // Aguarda microtasks/IO de absorção reativa
-        await Future<void>.delayed(const Duration(milliseconds: 80));
 
         expect(requisicoesIndiceR2, equals(1));
         expect(fakeSupabase.totalChamadas, equals(0));
-        expect(servico.inicializado, isTrue);
         expect(servico.temSnapshotClima, isTrue);
-        // Altimetria prévia em disco + semente foram preservadas integralmente!
+        // Inicializar depois do boot sync hidrata a altimetria do disco sem sobrescrever
+        // o clima ao vivo mais recente já recebido do IndiceDinamico Protobuf!
+        await servico.inicializar();
+        expect(servico.inicializado, isTrue);
         expect(
           servico.obterAltitudePico('pico_altimetria_preservada'),
           equals(1250),
+        );
+        expect(
+          servico.obterUmidadePico('cipo').nivel,
+          equals(NivelUmidadePico.possivelmenteUmido),
         );
         final persistido = await armazenamento.lerSnapshot();
         expect(
@@ -631,7 +630,6 @@ void main() {
               ?.altitudePicoMetros,
           equals(1250),
         );
-        expect(persistido.chuva24hPorPico['cipo']?.milimetros, closeTo(14.0, 1e-4));
 
         // 2. Chamar sincronizarSeNecessario() com pico novo delega R2 ao SyncDinamicoService
         //    (sem chamar fakeSupabase.buscarSnapshotRemoto), busca apenas altimetria + histórico!
@@ -660,9 +658,9 @@ void main() {
         expect(servico.obterAltitudePico('pico_novo_supabase'), equals(880));
         fakeSupabase.erroSimulado = null;
 
-        // 4. Novo ServicoClimaAltimetria vinculado depois de SyncDinamicoService já ter snapshot
-        //    absorve imediatamente o snapshot vigente preservando altimetria local
-        final armContado = _ArmazenamentoContadoComFalha();
+        // 4. Novo ServicoClimaAltimetria vinculado depois de SyncDinamicoService já ter IndiceDinamico
+        //    projeta sincronamente em memória com ZERO gravações redundantes em JSON!
+        final armContado = _ArmazenamentoContado();
         final servicoTardio = ServicoClimaAltimetria(
           armazenamento: armContado,
           fonteRemota: fakeSupabase,
@@ -670,46 +668,16 @@ void main() {
           syncDinamicoService: syncDinamico,
         );
         addTearDown(servicoTardio.dispose);
-        await Future<void>.delayed(const Duration(milliseconds: 80));
         expect(servicoTardio.temSnapshotClima, isTrue);
-        expect(armContado.totalGravacoesSnapshot, equals(1));
+        expect(armContado.totalGravacoesSnapshot, equals(0));
 
-        // 5. Re-notificação com mesmo geradoEm + etag não regrava o disco desnecessariamente
+        // Re-vincular novamente continua sem regravar JSON em disco
         servicoTardio
           ..vincularSyncDinamico(null)
           ..vincularSyncDinamico(syncDinamico);
-        await Future<void>.delayed(const Duration(milliseconds: 40));
-        expect(armContado.totalGravacoesSnapshot, equals(1));
+        expect(armContado.totalGravacoesSnapshot, equals(0));
 
-        // 6. Falha de disco em _absorverSnapshotDinamico registra logError e NÃO envenena a fila!
-        final loggerLocal = MockAppLogger();
-        AppLogger.instance = loggerLocal;
-        final armComFalha = _ArmazenamentoContadoComFalha()
-          ..falharProximaGravacao = true;
-        final servicoResiliente = ServicoClimaAltimetria(
-          armazenamento: armComFalha,
-          fonteRemota: fakeSupabase,
-          relogioUtc: () => relogio,
-          syncDinamicoService: syncDinamico,
-        );
-        addTearDown(servicoResiliente.dispose);
-        await Future<void>.delayed(const Duration(milliseconds: 80));
-        expect(
-          loggerLocal.recordedErrors.any(
-            (e) => e['contextMessage']
-                .toString()
-                .contains('Falha ao absorver snapshot dinâmico'),
-          ),
-          isTrue,
-        );
-        // Próxima absorção continua funcional sem cadeia envenenada
-        servicoResiliente
-          ..vincularSyncDinamico(null)
-          ..vincularSyncDinamico(syncDinamico);
-        await Future<void>.delayed(const Duration(milliseconds: 80));
-        expect(servicoResiliente.temSnapshotClima, isTrue);
-
-        // 7. sincronizarIndiceDinamico: false evita segundo GET R2 mantendo altimetria + histórico
+        // 5. sincronizarIndiceDinamico: false evita segundo GET R2 mantendo altimetria + histórico
         final reqsAntesSkip = requisicoesIndiceR2;
         final altAntesSkip = fakeSupabase.totalChamadasComAltimetria;
         expect(

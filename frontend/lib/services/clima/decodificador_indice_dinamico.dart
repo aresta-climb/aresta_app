@@ -9,39 +9,10 @@ import 'package:protobuf/protobuf.dart' show PbFieldType;
 import '../../aresta_api/proto/generated/dinamico.pb.dart';
 import '../../data/modelos/modelos_clima_pico.dart';
 
-/// Referência tipada e validada de um sub-arquivo dinâmico anunciado em `v1/indice.binarypb`.
-class ArtefatoDinamicoDeclarado {
-  final TipoArtefatoDinamico_Enum tipo;
-  final String caminhoRelativo;
-  final String nomeArquivo;
-  final String checksumSha256;
-
-  const ArtefatoDinamicoDeclarado({
-    required this.tipo,
-    required this.caminhoRelativo,
-    required this.nomeArquivo,
-    required this.checksumSha256,
-  });
-}
-
-/// Resumo dinâmico decodificado e validado de um pico no índice global.
-class ResumoDinamicoPicoDecodificado {
-  final String picoId;
-  final DateTime? atualizadoEm;
-  final NivelAlertaInmet_Enum alertaInmetMaximo;
-  final List<ResumoDiaPrevisao> diasPrevisao;
-  final List<ArtefatoDinamicoDeclarado> arquivos;
-
-  const ResumoDinamicoPicoDecodificado({
-    required this.picoId,
-    required this.atualizadoEm,
-    required this.alertaInmetMaximo,
-    required this.diasPrevisao,
-    required this.arquivos,
-  });
-
+/// Utilitários de acesso sobre [ResumoDinamicoPico] validado pelo [DecodificadorIndiceDinamico].
+extension ResumoDinamicoPicoExtensao on ResumoDinamicoPico {
   /// Retorna o artefato declarado para [tipo], ou `null` quando o pico não o anuncia.
-  ArtefatoDinamicoDeclarado? obterArtefato(TipoArtefatoDinamico_Enum tipo) {
+  ArtefatoDinamicoPico? obterArtefato(TipoArtefatoDinamico_Enum tipo) {
     for (final artefato in arquivos) {
       if (artefato.tipo == tipo) return artefato;
     }
@@ -49,23 +20,13 @@ class ResumoDinamicoPicoDecodificado {
   }
 }
 
-/// Resultado completo da decodificação validada de `v1/indice.binarypb`.
-class IndiceDinamicoDecodificado {
-  final SnapshotClimaAltimetria snapshot;
-  final Map<String, ResumoDinamicoPicoDecodificado> resumosPorPico;
-
-  const IndiceDinamicoDecodificado({
-    required this.snapshot,
-    required this.resumosPorPico,
-  });
-}
-
-/// Decodificador canônico de `IndiceDinamico` (`v1/indice.binarypb`) e `PrevisaoPicoDetalhada`
-/// (`v1/picos/{pico_id}/previsao.binarypb`) com validação estrita Fail-Fast.
+/// Decodificador e validador canônico de `IndiceDinamico` (`v1/indice.binarypb`) e
+/// `PrevisaoPicoDetalhada` (`v1/picos/{pico_id}/previsao.binarypb`) com validação Fail-Fast.
 ///
-/// Delega a desserialização binária e as checagens de contrato, unicidade e segurança para
+/// Delega a desserialização Protobuf e as checagens de contrato, unicidade e segurança para
 /// um Isolate dedicado via [Isolate.run], preservando o orçamento de meio frame do UI Isolate
-/// (Princípio IX) sem jamais fabricar zeros sobre sentinelas IEEE-754 `NaN` ou `-1`.
+/// (Princípio IX), devolvendo diretamente os próprios Protobufs validados sem wrappers
+/// redundantes e jamais fabricando zeros sobre sentinelas IEEE-754 `NaN` ou `-1`.
 abstract final class DecodificadorIndiceDinamico {
   /// Padrão seguro exigido para identificadores de pico usados em caminhos de disco e URLs.
   static final RegExp regexPicoIdValido = RegExp(r'^[A-Za-z0-9_-]+$');
@@ -82,51 +43,83 @@ abstract final class DecodificadorIndiceDinamico {
     }
   }
 
-  /// Decodifica apenas [SnapshotClimaAltimetria] em segundo plano via [Isolate.run].
-  static Future<SnapshotClimaAltimetria> decodificarEmSegundoPlano(
-    Uint8List bytes, {
-    String? etagIndiceDinamico,
-  }) async {
-    final completo = await decodificarIndiceCompletoEmSegundoPlano(
-      bytes,
-      etagIndiceDinamico: etagIndiceDinamico,
-    );
-    return completo.snapshot;
+  /// Valida [caminho] contra traversal/esquemas/nomes reservados e retorna o nome-base seguro.
+  static String extrairNomeArquivoSeguro(String caminho) {
+    if (caminho.isEmpty ||
+        caminho.contains('://') ||
+        caminho.contains(r'\') ||
+        caminho.startsWith('/') ||
+        caminho.endsWith('/') ||
+        caminho.contains('?') ||
+        caminho.contains('#')) {
+      throw FormatException(
+        'caminho_relativo inseguro em ArtefatoDinamicoPico: "$caminho".',
+      );
+    }
+    final segmentos = caminho.split('/');
+    for (final seg in segmentos) {
+      if (seg.isEmpty || seg == '.' || seg == '..') {
+        throw FormatException(
+          'Segmento inválido em caminho_relativo: "$caminho".',
+        );
+      }
+    }
+    final nomeArquivo = segmentos.last;
+    if (nomeArquivo.toLowerCase().endsWith('.tmp')) {
+      throw FormatException(
+        'Nome de arquivo reservado (.tmp) em caminho_relativo: "$caminho".',
+      );
+    }
+    return nomeArquivo;
   }
 
-  /// Decodifica [bytes] de `v1/indice.binarypb` por completo (snapshot + resumos/artefatos)
-  /// em segundo plano via [Isolate.run], preservando [etagIndiceDinamico] conforme RFC 9110.
-  static Future<IndiceDinamicoDecodificado>
-      decodificarIndiceCompletoEmSegundoPlano(
+  /// Decodifica [bytes] de `v1/indice.binarypb` em [SnapshotClimaAltimetria] via [Isolate.run].
+  static Future<SnapshotClimaAltimetria> decodificarEmSegundoPlano(
     Uint8List bytes, {
     String? etagIndiceDinamico,
   }) {
     final copiaSegura = Uint8List.fromList(bytes);
     final etag = etagIndiceDinamico;
     return Isolate.run(
-      () => decodificarIndiceCompletoSincrono(
+      () => decodificarSincrono(
         copiaSegura,
         etagIndiceDinamico: etag,
       ),
     );
   }
 
-  /// Atalho síncrono que devolve apenas [SnapshotClimaAltimetria] validado de [bytes].
+  /// Decodifica e valida `IndiceDinamico` em segundo plano via [Isolate.run], devolvendo
+  /// diretamente o Protobuf [IndiceDinamico] normalizado (tipos futuros desconhecidos removidos
+  /// de `resumo.arquivos` sem erro).
+  static Future<IndiceDinamico> decodificarIndiceEmSegundoPlano(
+    Uint8List bytes,
+  ) {
+    final copiaSegura = Uint8List.fromList(bytes);
+    return Isolate.run(() => decodificarIndiceSincrono(copiaSegura));
+  }
+
+  /// Atalho síncrono que valida [bytes] e devolve o [SnapshotClimaAltimetria] projetado.
   static SnapshotClimaAltimetria decodificarSincrono(
     Uint8List bytes, {
     String? etagIndiceDinamico,
   }) {
-    return decodificarIndiceCompletoSincrono(
+    return _decodificarEValidar(
       bytes,
       etagIndiceDinamico: etagIndiceDinamico,
     ).snapshot;
   }
 
-  /// Executa desserialização Protobuf e validação estrita Fail-Fast de `IndiceDinamico`.
+  /// Executa desserialização Protobuf e validação estrita Fail-Fast de `IndiceDinamico`,
+  /// devolvendo diretamente o Protobuf validado.
   ///
   /// Lança [FormatException] para violações de invariantes de contrato/segurança e propaga
   /// `InvalidProtocolBufferException` quando o buffer binário estiver truncado ou corrompido.
-  static IndiceDinamicoDecodificado decodificarIndiceCompletoSincrono(
+  static IndiceDinamico decodificarIndiceSincrono(Uint8List bytes) {
+    return _decodificarEValidar(bytes).indice;
+  }
+
+  static ({IndiceDinamico indice, SnapshotClimaAltimetria snapshot})
+      _decodificarEValidar(
     Uint8List bytes, {
     String? etagIndiceDinamico,
   }) {
@@ -135,13 +128,32 @@ abstract final class DecodificadorIndiceDinamico {
     }
 
     final indice = IndiceDinamico.fromBuffer(bytes);
+    final snapshot = extrairSnapshotClima(
+      indice,
+      etagIndiceDinamico: etagIndiceDinamico,
+    );
+    _validarENormalizarResumosPicos(indice);
+    return (indice: indice, snapshot: snapshot);
+  }
+
+  /// Projeta um [IndiceDinamico] Protobuf para [SnapshotClimaAltimetria] validando todas as
+  /// invariantes climáticas e de observabilidade (sem re-parsear bytes nem duplicar disco).
+  static SnapshotClimaAltimetria extrairSnapshotClima(
+    IndiceDinamico indice, {
+    String? etagIndiceDinamico,
+  }) {
     final gerado = DateTime.tryParse(indice.geradoEm);
     if (indice.geradoEm.isEmpty || gerado == null) {
-      throw const FormatException('Timestamp gerado_em inválido em IndiceDinamico.');
+      throw const FormatException(
+        'Timestamp gerado_em inválido em IndiceDinamico.',
+      );
     }
 
-    final bolhasChuva = indice.bolhasChuva.map(_converterBolhaChuva).toList(growable: false);
-    final bolhasIncendio = indice.bolhasIncendio.map(_converterBolhaIncendio).toList(growable: false);
+    final bolhasChuva =
+        indice.bolhasChuva.map(_converterBolhaChuva).toList(growable: false);
+    final bolhasIncendio = indice.bolhasIncendio
+        .map(_converterBolhaIncendio)
+        .toList(growable: false);
 
     final chuva24hPorPico = <String, Chuva24hPico>{};
     for (final registro in indice.chuva24hPorPico) {
@@ -154,7 +166,9 @@ abstract final class DecodificadorIndiceDinamico {
     final picosSobRadar = <String>{};
     for (final picoId in indice.picosSobRadar) {
       if (picoId.isEmpty) {
-        throw const FormatException('Identificador vazio em picos_sob_radar de IndiceDinamico.');
+        throw const FormatException(
+          'Identificador vazio em picos_sob_radar de IndiceDinamico.',
+        );
       }
       picosSobRadar.add(picoId);
     }
@@ -167,17 +181,8 @@ abstract final class DecodificadorIndiceDinamico {
       saudeFontes[fonte.fonteId] = _converterSaudeFonte(fonte);
     }
 
-    final resumosPorPico = <String, ResumoDinamicoPicoDecodificado>{};
-    for (final resumo in indice.resumosPicos) {
-      final decodificado = _converterResumoPico(resumo);
-      if (resumosPorPico.containsKey(decodificado.picoId)) {
-        throw FormatException('pico_id duplicado em resumos_picos: "${decodificado.picoId}".');
-      }
-      resumosPorPico[decodificado.picoId] = decodificado;
-    }
-
     final etagLimpo = etagIndiceDinamico?.trim();
-    final snapshot = SnapshotClimaAltimetria(
+    return SnapshotClimaAltimetria(
       geradoEm: gerado.toUtc(),
       bolhasChuva: List<BolhaChuvaRegional>.unmodifiable(bolhasChuva),
       bolhasIncendio: List<BolhaIncendioRegional>.unmodifiable(bolhasIncendio),
@@ -187,13 +192,6 @@ abstract final class DecodificadorIndiceDinamico {
       saudeFontes: Map<String, EstadoSaudeFonteClima>.unmodifiable(saudeFontes),
       etagIndiceDinamico:
           etagLimpo != null && etagLimpo.isNotEmpty ? etagLimpo : null,
-    );
-
-    return IndiceDinamicoDecodificado(
-      snapshot: snapshot,
-      resumosPorPico: Map<String, ResumoDinamicoPicoDecodificado>.unmodifiable(
-        resumosPorPico,
-      ),
     );
   }
 
@@ -228,84 +226,73 @@ abstract final class DecodificadorIndiceDinamico {
     return previsao;
   }
 
-  static ResumoDinamicoPicoDecodificado _converterResumoPico(
-    ResumoDinamicoPico resumo,
-  ) {
-    validarPicoId(resumo.picoId);
-
-    DateTime? atualizadoEm;
-    if (resumo.atualizadoEm.isNotEmpty) {
-      final parsed = DateTime.tryParse(resumo.atualizadoEm);
-      if (parsed == null) {
+  static void _validarENormalizarResumosPicos(IndiceDinamico indice) {
+    final picosVistos = <String>{};
+    for (final resumo in indice.resumosPicos) {
+      validarPicoId(resumo.picoId);
+      if (!picosVistos.add(resumo.picoId)) {
+        throw FormatException(
+          'pico_id duplicado em resumos_picos: "${resumo.picoId}".',
+        );
+      }
+      if (resumo.atualizadoEm.isNotEmpty &&
+          DateTime.tryParse(resumo.atualizadoEm) == null) {
         throw const FormatException(
           'Timestamp atualizado_em inválido em ResumoDinamicoPico.',
         );
       }
-      atualizadoEm = parsed.toUtc();
-    }
-
-    if (resumo.alertaInmetMaximo == NivelAlertaInmet_Enum.INDEFINIDO) {
-      throw const FormatException(
-        'alerta_inmet_maximo INDEFINIDO em ResumoDinamicoPico.',
-      );
-    }
-
-    for (final dia in resumo.diasPrevisao) {
-      _validarResumoDiaPrevisao(dia);
-    }
-
-    final arquivos = <ArtefatoDinamicoDeclarado>[];
-    final tiposVistos = <TipoArtefatoDinamico_Enum>{};
-    final nomesVistos = <String>{};
-
-    for (final artefato in resumo.arquivos) {
-      if (!artefato.hasTipo() ||
-          artefato.tipo == TipoArtefatoDinamico_Enum.INDEFINIDO) {
-        final campoDesconhecido =
-            artefato.hasTipo() ? null : artefato.unknownFields.getField(1);
-        final ehTipoFuturoValido = campoDesconhecido != null &&
-            campoDesconhecido.varints.isNotEmpty &&
-            campoDesconhecido.fixed32s.isEmpty &&
-            campoDesconhecido.fixed64s.isEmpty &&
-            campoDesconhecido.lengthDelimited.isEmpty &&
-            campoDesconhecido.groups.isEmpty;
-        if (ehTipoFuturoValido) {
-          continue;
-        }
+      if (resumo.alertaInmetMaximo == NivelAlertaInmet_Enum.INDEFINIDO) {
         throw const FormatException(
-          'TipoArtefatoDinamico ausente, indefinido ou corrompido em ArtefatoDinamicoPico.',
+          'alerta_inmet_maximo INDEFINIDO em ResumoDinamicoPico.',
         );
+      }
+      for (final dia in resumo.diasPrevisao) {
+        _validarResumoDiaPrevisao(dia);
       }
 
-      final nomeArquivo = _validarCaminhoRelativo(artefato.caminhoRelativo);
-      if (!regexSha256Hex.hasMatch(artefato.checksumSha256)) {
-        throw FormatException(
-          'checksum_sha256 inválido em ArtefatoDinamicoPico: "${artefato.checksumSha256}".',
-        );
-      }
-      if (!nomesVistos.add(nomeArquivo) || !tiposVistos.add(artefato.tipo)) {
-        throw FormatException(
-          'Artefato duplicado (tipo=${artefato.tipo.name}, arquivo=$nomeArquivo) em "${resumo.picoId}".',
-        );
+      final arquivosValidos = <ArtefatoDinamicoPico>[];
+      final tiposVistos = <TipoArtefatoDinamico_Enum>{};
+      final nomesVistos = <String>{};
+
+      for (final artefato in resumo.arquivos) {
+        if (!artefato.hasTipo() ||
+            artefato.tipo == TipoArtefatoDinamico_Enum.INDEFINIDO) {
+          final campoDesconhecido =
+              artefato.hasTipo() ? null : artefato.unknownFields.getField(1);
+          final ehTipoFuturoValido = campoDesconhecido != null &&
+              campoDesconhecido.varints.isNotEmpty &&
+              campoDesconhecido.fixed32s.isEmpty &&
+              campoDesconhecido.fixed64s.isEmpty &&
+              campoDesconhecido.lengthDelimited.isEmpty &&
+              campoDesconhecido.groups.isEmpty;
+          if (ehTipoFuturoValido) {
+            continue;
+          }
+          throw const FormatException(
+            'TipoArtefatoDinamico ausente, indefinido ou corrompido em ArtefatoDinamicoPico.',
+          );
+        }
+
+        final nomeArquivo = extrairNomeArquivoSeguro(artefato.caminhoRelativo);
+        if (!regexSha256Hex.hasMatch(artefato.checksumSha256)) {
+          throw FormatException(
+            'checksum_sha256 inválido em ArtefatoDinamicoPico: "${artefato.checksumSha256}".',
+          );
+        }
+        if (!nomesVistos.add(nomeArquivo) || !tiposVistos.add(artefato.tipo)) {
+          throw FormatException(
+            'Artefato duplicado (tipo=${artefato.tipo.name}, arquivo=$nomeArquivo) em "${resumo.picoId}".',
+          );
+        }
+        arquivosValidos.add(artefato);
       }
 
-      arquivos.add(
-        ArtefatoDinamicoDeclarado(
-          tipo: artefato.tipo,
-          caminhoRelativo: artefato.caminhoRelativo,
-          nomeArquivo: nomeArquivo,
-          checksumSha256: artefato.checksumSha256,
-        ),
-      );
+      if (arquivosValidos.length != resumo.arquivos.length) {
+        resumo.arquivos
+          ..clear()
+          ..addAll(arquivosValidos);
+      }
     }
-
-    return ResumoDinamicoPicoDecodificado(
-      picoId: resumo.picoId,
-      atualizadoEm: atualizadoEm,
-      alertaInmetMaximo: resumo.alertaInmetMaximo,
-      diasPrevisao: List<ResumoDiaPrevisao>.unmodifiable(resumo.diasPrevisao),
-      arquivos: List<ArtefatoDinamicoDeclarado>.unmodifiable(arquivos),
-    );
   }
 
   static void _validarResumoDiaPrevisao(ResumoDiaPrevisao dia) {
@@ -336,35 +323,6 @@ abstract final class DecodificadorIndiceDinamico {
         );
       }
     }
-  }
-
-  static String _validarCaminhoRelativo(String caminho) {
-    if (caminho.isEmpty ||
-        caminho.contains('://') ||
-        caminho.contains(r'\') ||
-        caminho.startsWith('/') ||
-        caminho.endsWith('/') ||
-        caminho.contains('?') ||
-        caminho.contains('#')) {
-      throw FormatException(
-        'caminho_relativo inseguro em ArtefatoDinamicoPico: "$caminho".',
-      );
-    }
-    final segmentos = caminho.split('/');
-    for (final seg in segmentos) {
-      if (seg.isEmpty || seg == '.' || seg == '..') {
-        throw FormatException(
-          'Segmento inválido em caminho_relativo: "$caminho".',
-        );
-      }
-    }
-    final nomeArquivo = segmentos.last;
-    if (nomeArquivo.toLowerCase().endsWith('.tmp')) {
-      throw FormatException(
-        'Nome de arquivo reservado (.tmp) em caminho_relativo: "$caminho".',
-      );
-    }
-    return nomeArquivo;
   }
 
   static void _validarAlertaInmet(AlertaOficialInmet alerta) {
