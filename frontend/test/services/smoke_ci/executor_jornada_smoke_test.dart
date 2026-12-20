@@ -20,11 +20,12 @@ import 'package:frontend/services/autenticacao/autenticador_nativo.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/cliente_cadenas_supabase.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
-import 'package:frontend/services/clima/cliente_clima_altimetria_supabase.dart';
+import 'package:frontend/services/clima/cliente_clima_altimetria.dart';
 import 'package:frontend/services/clima/servico_clima_altimetria.dart';
 import 'package:frontend/services/comunidade/cliente_fila_interacoes_supabase.dart';
 import 'package:frontend/services/comunidade/repositorio_interacoes_via.dart';
 import 'package:frontend/services/editor_croqui.dart';
+import 'package:frontend/services/http/sync_dinamico_service.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/midia/seletor_foto_perfil.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
@@ -178,6 +179,7 @@ void main() {
 
     await tester.runAsync(() async {
       final servidor = await ServidorSmokeCi.iniciar(tokenEsperado: tokenSmoke);
+      SyncDinamicoService? syncDinamicoService;
       try {
         registrarMockCanalAutenticacaoOidc(
           servidor,
@@ -189,15 +191,23 @@ void main() {
         );
 
         final editor = EditorDeCroqui();
-        final datasetRepo = DatasetRepository(editorDeCroqui: editor);
-        final syncService = SyncService(datasetRepository: datasetRepo);
+        syncDinamicoService = SyncDinamicoService(uriBase: cfg.uriBase);
+        final datasetRepo = DatasetRepository(
+          editorDeCroqui: editor,
+          syncDinamicoService: syncDinamicoService,
+        );
+        final syncService = SyncService(
+          datasetRepository: datasetRepo,
+          syncDinamicoService: syncDinamicoService,
+        );
         ServicoClimaAltimetria.instancia = ServicoClimaAltimetria(
           armazenamento: ArmazenamentoClimaMemoriaFake(),
-          fonteRemota: ClienteClimaAltimetriaSupabase(
+          fonteRemota: ClienteClimaAltimetria(
             urlBaseSupabase: cfg.uriBase.toString(),
             urlBaseClimaDinamico: cfg.uriBase.toString(),
             chaveAnonima: 'smoke-anon-key',
           ),
+          syncDinamicoService: syncDinamicoService,
         );
         repoCaderneta = RepositorioCadernetaLocal(
           clienteCadenas: ClienteCadenasSupabase(
@@ -259,6 +269,7 @@ void main() {
           configuracao: cfg,
           datasetRepo: datasetRepo,
           syncService: syncService,
+          syncDinamicoService: syncDinamicoService,
           repositorioCaderneta: repoCaderneta,
           servicoAutenticacao: servicoAuth,
           repositorioInteracoes: repoInteracoes,
@@ -271,6 +282,7 @@ void main() {
         relatorioServidor = await futuroRelatorio;
         await Future<void>.delayed(const Duration(milliseconds: 20));
       } finally {
+        syncDinamicoService?.dispose();
         await servidor.encerrar();
       }
     });

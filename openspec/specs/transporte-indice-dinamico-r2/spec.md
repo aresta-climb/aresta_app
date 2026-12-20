@@ -10,11 +10,11 @@ Define o transporte canônico de dados climáticos ao vivo no aplicativo móvel 
 O cliente de sincronização climática SHALL obter o clima ao vivo via `GET` em `$urlBaseClimaDinamico$rotaObterIndiceDinamico` (`clima_dinamico.dart`) por meio de `ClienteHttpAresta`, enviando `Accept: application/x-protobuf` sem cabeçalhos de credenciais Supabase (`apikey` ou `Authorization`). As consultas de `snapshots_altimetria_picos` e `historico_chuva_picos` SHALL permanecer no Supabase PostgREST.
 
 #### Scenario: Sincronização inicial de clima ao vivo via índice binário Protobuf
-- **WHEN** `ClienteClimaAltimetriaSupabase.buscarSnapshotRemoto(incluirAltimetria: false)` é chamado sem `etagAnterior` e o servidor de borda responde `HTTP 200` com um `IndiceDinamico` Protobuf válido e cabeçalho `ETag`
+- **WHEN** `ClienteClimaAltimetria.buscarSnapshotRemoto(incluirAltimetria: false)` é chamado sem `etagAnterior` e o servidor de borda responde `HTTP 200` com um `IndiceDinamico` Protobuf válido e cabeçalho `ETag`
 - **THEN** o cliente decodifica os bytes recebidos sem enviar `apikey` nem `Authorization` ao host dinâmico, não consulta `snapshots_altimetria_picos` nem `estado_clima_picos`, e retorna `ResultadoSnapshotRemoto` com `naoModificado == false`, o `SnapshotClimaAltimetria` preenchido e o `ETag` aparado (apenas `.trim()`, preservando aspas duplas e eventual prefixo `W/` conforme RFC 9110).
 
 #### Scenario: Sincronização com inclusão de altimetria SRTM mantendo origem segregada
-- **WHEN** `ClienteClimaAltimetriaSupabase.buscarSnapshotRemoto(incluirAltimetria: true)` é chamado
+- **WHEN** `ClienteClimaAltimetria.buscarSnapshotRemoto(incluirAltimetria: true)` é chamado
 - **THEN** o cliente busca o clima ao vivo em `/v1/indice.binarypb` (sem credenciais Supabase) e busca `snapshots_altimetria_picos` no host Supabase (com `apikey` e `Authorization` quando JWT, mantendo fallback de slot `atual` → `copia_seguranca`), consolidando ambos no resultado retornado.
 
 ### Requirement: Validação Condicional HTTP via ETag e Resposta 304 Not Modified

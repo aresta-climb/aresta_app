@@ -11,7 +11,7 @@ import '../firebase/app_logger.dart';
 import '../http/sync_dinamico_service.dart';
 import 'armazenamento_clima_local.dart';
 import 'calculadora_umidade_pico.dart';
-import 'cliente_clima_altimetria_supabase.dart';
+import 'cliente_clima_altimetria.dart';
 import 'decodificador_indice_dinamico.dart';
 import 'projetor_historico_chuva_pico.dart';
 
@@ -79,7 +79,7 @@ class ServicoClimaAltimetria extends ChangeNotifier {
     AssetBundle? assetBundle,
     SyncDinamicoService? syncDinamicoService,
   })  : _armazenamento = armazenamento ?? ArmazenamentoClimaLocal(),
-        _fonteRemota = fonteRemota ?? ClienteClimaAltimetriaSupabase(),
+        _fonteRemota = fonteRemota ?? ClienteClimaAltimetria(),
         _relogioUtc = relogioUtc ?? (() => DateTime.now().toUtc()),
         _relogioLocal = relogioLocal ?? (relogioUtc ?? DateTime.now),
         _assetBundle = assetBundle ?? rootBundle {

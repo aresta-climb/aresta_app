@@ -7,7 +7,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
 import 'package:frontend/data/modelos/modelos_clima_pico.dart';
-import 'package:frontend/services/clima/cliente_clima_altimetria_supabase.dart';
+import 'package:frontend/services/clima/cliente_clima_altimetria.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:protobuf/protobuf.dart';
 
@@ -221,7 +221,7 @@ void main() {
         await req.response.close();
       });
 
-      final clienteJwt = ClienteClimaAltimetriaSupabase(
+      final clienteJwt = ClienteClimaAltimetria(
         urlBaseSupabase: 'http://127.0.0.1:${servidorSupabase.port}/',
         urlBaseClimaDinamico: 'http://127.0.0.1:${servidorR2.port}/',
         chaveAnonima: 'eyJhbGciOiJIUzI1NiJ9.teste',
@@ -309,7 +309,7 @@ void main() {
       // 6. Chave publishable no Supabase + HTTP 200 com weak ETag e altimetria
       modoR2 = 'ok_weak';
       modoSupabase = 'direto_atual';
-      final clientePublishable = ClienteClimaAltimetriaSupabase(
+      final clientePublishable = ClienteClimaAltimetria(
         urlBaseSupabase: 'http://127.0.0.1:${servidorSupabase.port}',
         urlBaseClimaDinamico: 'http://127.0.0.1:${servidorR2.port}',
         chaveAnonima: 'sb_publishable_chave_curta',
@@ -391,7 +391,7 @@ void main() {
       final servidorFechado = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       final portaFechada = servidorFechado.port;
       await servidorFechado.close(force: true);
-      final clienteOffline = ClienteClimaAltimetriaSupabase(
+      final clienteOffline = ClienteClimaAltimetria(
         urlBaseSupabase: 'http://127.0.0.1:$portaFechada',
         urlBaseClimaDinamico: 'http://127.0.0.1:$portaFechada',
         chaveAnonima: 'sb_publishable_offline',
@@ -401,7 +401,7 @@ void main() {
         throwsA(isA<Exception>()),
       );
 
-      final clientePadrao = ClienteClimaAltimetriaSupabase();
+      final clientePadrao = ClienteClimaAltimetria();
       expect(clientePadrao.urlBaseSupabase, isNotEmpty);
       expect(clientePadrao.urlBaseClimaDinamico, isNotEmpty);
     },

@@ -3,8 +3,10 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../aresta_api/openapi/generated/dart/identidade_perfil.dart';
 import '../../constants/constantes_rede.dart';
@@ -19,6 +21,7 @@ import '../../navigation/funcoes_navegacao.dart';
 import '../../navigation/wrapper_navegacao_arvore.dart';
 import '../autenticacao/servico_autenticacao.dart';
 import '../caderneta/repositorio_caderneta.dart';
+import '../clima/servico_clima_altimetria.dart';
 import '../comunidade/repositorio_interacoes_via.dart';
 import '../firebase/app_logger.dart';
 import '../http/cliente_http_aresta.dart';
@@ -193,8 +196,16 @@ class ExecutorJornadaSmoke {
     try {
       final resDin = await dinamico.sincronizar(forcar: true);
       _exigirInvariante(
-        resDin.sucesso && dinamico.indiceAtual != null,
+        resDin.sucesso &&
+            dinamico.indiceAtual != null &&
+            dinamico.etagAtual != null &&
+            dinamico.resumosPorPico.containsKey(idCroquiSmoke),
         'Falha ao sincronizar índice dinâmico R2 em loopback.',
+      );
+      final res304 = await dinamico.sincronizar(forcar: true);
+      _exigirInvariante(
+        res304.sucesso && !res304.indiceAtualizado && !res304.ignoradoPorTtl,
+        'Revalidação condicional ETag/304 do índice dinâmico falhou.',
       );
       final previsao = await dinamico.obterPrevisaoPico(idCroquiSmoke);
       _exigirInvariante(
@@ -203,6 +214,39 @@ class ExecutorJornadaSmoke {
             previsao.series.isNotEmpty,
         'PrevisaoPicoDetalhada de $idCroquiSmoke não foi obtida/decodificada.',
       );
+      if (!dinamicoLocal) {
+        _exigirInvariante(
+          ServicoClimaAltimetria.instancia.temSnapshotClima,
+          'ServicoClimaAltimetria não recebeu IndiceDinamico reativamente.',
+        );
+        final resumoSmoke = datasetRepo.indiceData.value?.croquis
+            .where((c) => c.id == idCroquiSmoke)
+            .firstOrNull;
+        _exigirInvariante(
+          resumoSmoke != null,
+          'ResumoCroqui $idCroquiSmoke ausente no índice local de smoke.',
+        );
+        final baixou = await syncService.downloadCrag(resumoSmoke!);
+        await syncService.tarefaMidiasEmSegundoPlano;
+        _exigirInvariante(
+          baixou,
+          'Falha ao baixar croqui $idCroquiSmoke no smoke offline.',
+        );
+        final dirDocs = await getApplicationDocumentsDirectory();
+        final dirDinamicoPico =
+            Directory('${dirDocs.path}/dinamico/picos/$idCroquiSmoke');
+        final arquivoPrevisaoOffline =
+            File('${dirDinamicoPico.path}/previsao.binarypb');
+        _exigirInvariante(
+          await arquivoPrevisaoOffline.exists(),
+          'Artefato dinâmico offline previsao.binarypb não foi persistido após downloadCrag.',
+        );
+        final excluiu = await datasetRepo.deleteCrag(idCroquiSmoke);
+        _exigirInvariante(
+          excluiu && !await dirDinamicoPico.exists(),
+          'Exclusão oficial deleteCrag não removeu artefatos dinâmicos offline de $idCroquiSmoke.',
+        );
+      }
       etapas.add('indice_dinamico_e_previsao_validados');
     } finally {
       if (dinamicoLocal) {

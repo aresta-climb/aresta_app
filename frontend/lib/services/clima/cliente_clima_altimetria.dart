@@ -72,7 +72,7 @@ abstract interface class FonteRemotaClimaAltimetria {
 ///   com `ETag`/`If-None-Match` e decodificação em `Isolate.run`, sem enviar credenciais Supabase.
 /// - Mantém as consultas de `public.snapshots_altimetria_picos` (com fallback `atual` →
 ///   `copia_seguranca`) e `public.historico_chuva_picos` (PEA-0015) no Supabase PostgREST.
-class ClienteClimaAltimetriaSupabase implements FonteRemotaClimaAltimetria {
+class ClienteClimaAltimetria implements FonteRemotaClimaAltimetria {
   final String urlBaseSupabase;
   final String urlBaseClimaDinamico;
   final String chaveAnonima;
@@ -80,7 +80,7 @@ class ClienteClimaAltimetriaSupabase implements FonteRemotaClimaAltimetria {
   final BuscadorIndiceEtag _buscadorIndiceEtag;
   final Duration timeoutRequisicao;
 
-  ClienteClimaAltimetriaSupabase({
+  ClienteClimaAltimetria({
     String? urlBaseSupabase,
     String? urlBaseClimaDinamico,
     String? chaveAnonima,
@@ -233,7 +233,7 @@ class ClienteClimaAltimetriaSupabase implements FonteRemotaClimaAltimetria {
     final seguranca = await _consultarSlot(rotaTabela, 'copia_seguranca');
     if (seguranca != null) {
       AppLogger.instance.logAviso(
-        '[ClienteClimaAltimetriaSupabase] Slot atual vazio em $rotaTabela; utilizando slot copia_seguranca.',
+        '[ClienteClimaAltimetria] Slot atual vazio em $rotaTabela; utilizando slot copia_seguranca.',
       );
       return seguranca;
     }
