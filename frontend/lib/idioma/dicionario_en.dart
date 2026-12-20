@@ -226,6 +226,7 @@ const Map<ChaveTexto, String> dicionarioIngles = {
   ChaveTexto.viagemSheetDistanciaEstradaRotulo: 'Road distance',
   ChaveTexto.viagemSheetNotaExplicativa:
       'Calculated offline using OpenStreetMap roads and speed limits from your current location. Live traffic is not included — peak hours may take longer.',
+  ChaveTexto.viagemSheetVerTransitoMapsBtn: 'View traffic on Google Maps',
   ChaveTexto.viagemSheetFecharBtn: 'Got it',
   ChaveTexto.estiloAVista: 'Onsight',
   ChaveTexto.estiloFlash: 'Flash',

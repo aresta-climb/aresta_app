@@ -5,11 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/widgets/folha_estimativa_viagem_pico.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 void main() {
   group('FolhaEstimativaViagemPico', () {
     testWidgets(
-      'exibe título do pico, tempo médio em fluxo normal, distância por estrada e nota explicativa e fecha ao tocar no botão',
+      'exibe título do pico, tempo médio em fluxo normal, distância por estrada e nota explicativa, oculta botão do Maps sem coordenadas e fecha ao tocar no botão',
       (WidgetTester tester) async {
         await tester.pumpWidget(
           MaterialApp(
@@ -40,6 +41,10 @@ void main() {
         expect(find.text('Distância por estrada'), findsOneWidget);
         expect(find.text('54.1 km'), findsOneWidget);
         expect(find.textContaining('OpenStreetMap'), findsOneWidget);
+        expect(
+          find.byKey(const Key('botao_ver_transito_google_maps')),
+          findsNothing,
+        );
 
         await tester.tap(
           find.byKey(const Key('botao_fechar_folha_estimativa_viagem')),
@@ -47,6 +52,77 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Estimativa de viagem'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'exibe botão Ver trânsito no Google Maps com coordenadas válidas e abre a rota de direção externa ao tocar',
+      (WidgetTester tester) async {
+        Uri? uriAberta;
+        LaunchMode? modoUsado;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData(extensions: [AppColors.dark]),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () => FolhaEstimativaViagemPico.exibir(
+                    context,
+                    tituloPico: 'GRUTA DO BAÚ',
+                    tempoMedio: '~1h',
+                    distanciaEstradaKm: '54.1 km',
+                    latitudePico: -19.55345,
+                    longitudePico: -43.98989,
+                    aoAbrirUri:
+                        (uri, {mode = LaunchMode.platformDefault}) async {
+                          uriAberta = uri;
+                          modoUsado = mode;
+                          return true;
+                        },
+                  ),
+                  child: const Text('Abrir'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Abrir'));
+        await tester.pumpAndSettle();
+
+        final botaoMaps = find.byKey(
+          const Key('botao_ver_transito_google_maps'),
+        );
+        expect(botaoMaps, findsOneWidget);
+        expect(find.text('Ver trânsito no Google Maps'), findsOneWidget);
+
+        await tester.tap(botaoMaps);
+        await tester.pumpAndSettle();
+
+        expect(
+          uriAberta.toString(),
+          'https://www.google.com/maps/dir/?api=1&destination=-19.55345,-43.98989&travelmode=driving',
+        );
+        expect(modoUsado, LaunchMode.externalApplication);
+      },
+    );
+
+    test(
+      'construirUriTransitoGoogleMaps retorna null para coordenadas nulas ou (0, 0)',
+      () {
+        expect(
+          FolhaEstimativaViagemPico.construirUriTransitoGoogleMaps(null, -43.9),
+          isNull,
+        );
+        expect(
+          FolhaEstimativaViagemPico.construirUriTransitoGoogleMaps(-19.5, null),
+          isNull,
+        );
+        expect(
+          FolhaEstimativaViagemPico.construirUriTransitoGoogleMaps(0.0, 0.0),
+          isNull,
+        );
       },
     );
   });

@@ -194,7 +194,7 @@ class ArvoreKdNosEstrada {
     required double latitude,
     required double longitude,
     int limite = 6,
-    double raioMaximoMetros = 25000.0,
+    double raioMaximoMetros = 45000.0,
   }) {
     final melhores = <_CandidatoVizinho>[];
     _buscarRecursivo(
@@ -217,7 +217,7 @@ class ArvoreKdNosEstrada {
   List<NoEstrada> buscarNoRaio({
     required double latitude,
     required double longitude,
-    double raioMaximoMetros = 25000.0,
+    double raioMaximoMetros = 45000.0,
   }) {
     final encontrados = <_CandidatoVizinho>[];
     _buscarRecursivo(
@@ -317,9 +317,9 @@ class CalculadoraDistanciaEstrada {
   /// (conexão inicial do usuário até a malha ou aproximação inter-regional até portais de borda).
   static const double fatorTortuosidade = 1.25;
 
-  /// Raio máximo em metros (25 km) para capturar nós da malha rodoviária ao redor do usuário,
-  /// garantindo cobertura contínua inclusive na diagonal das células de `0.18°` do Anel 3.
-  static const double raioCapturaMalhaMetros = 25000.0;
+  /// Raio máximo em metros (45 km) para capturar nós da malha rodoviária ao redor do usuário,
+  /// garantindo cobertura contínua inclusive na diagonal das células de `0.36°` do Anel 4 (até 300 km).
+  static const double raioCapturaMalhaMetros = 45000.0;
 
   /// Quantidade máxima de nós vizinhos mais próximos avaliados **por pico** para escolher o ponto
   /// de entrada que minimiza o tempo total de direção sem induzir atalhos artificiais sobre serras.
@@ -347,11 +347,11 @@ class CalculadoraDistanciaEstrada {
   /// Calcula o tempo estimado de acesso inicial em minutos para percorrer [distanciaEstradaMetros]
   /// do usuário até o nó de entrada $K$ da malha:
   /// - Primeiros `3 km` (`3000 m`) a `24 km/h` (saída urbana/local com semáforos e cruzamentos);
-  /// - Distância excedente acima de `3 km` a `40 km/h` (via coletora/acesso regional).
+  /// - Distância excedente acima de `3 km` a `48 km/h` (via coletora/arterial regional).
   static double calcularTempoAcessoMinutos(double distanciaEstradaMetros) {
     final trechoUrbanoMetros = math.min(distanciaEstradaMetros, 3000.0);
     final trechoColetorMetros = math.max(0.0, distanciaEstradaMetros - 3000.0);
-    return (trechoUrbanoMetros / 24000.0 + trechoColetorMetros / 40000.0) *
+    return (trechoUrbanoMetros / 24000.0 + trechoColetorMetros / 48000.0) *
         60.0;
   }
 
