@@ -2,14 +2,20 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../idioma/tradutor_app.dart';
 import '../theme/cores_app.dart';
 
+/// Assinatura injetável para abertura de URIs externas (compatível com [launchUrl]).
+typedef AbridorUriExternaFolhaViagem =
+    Future<bool> Function(Uri url, {LaunchMode mode});
+
 /// Mini Bottom Sheet explicativo exibido ao tocar no badge de tempo estimado de viagem em um card de pico.
 ///
-/// Apresenta de forma legível o tempo médio em fluxo normal, a distância por estrada em quilômetros
-/// e a explicação de que o cálculo é realizado offline pela malha do OpenStreetMap sem trânsito em tempo real.
+/// Apresenta de forma legível o tempo médio em fluxo normal, a distância por estrada em quilômetros,
+/// a explicação de que o cálculo é realizado offline pela malha do OpenStreetMap sem trânsito em tempo real
+/// e um atalho direto para abrir a rota com trânsito ao vivo no Google Maps.
 class FolhaEstimativaViagemPico extends StatelessWidget {
   /// Nome ou título formatado do pico de escalada.
   final String tituloPico;
@@ -20,13 +26,41 @@ class FolhaEstimativaViagemPico extends StatelessWidget {
   /// Distância estimada por estrada formatada em quilômetros (ex.: `'54.1 km'`).
   final String distanciaEstradaKm;
 
+  /// Latitude opcional do pico em graus decimais para abertura direta da rota no Google Maps.
+  final double? latitudePico;
+
+  /// Longitude opcional do pico em graus decimais para abertura direta da rota no Google Maps.
+  final double? longitudePico;
+
+  /// Callback opcional para abrir URIs externas (padrão: [launchUrl]).
+  final AbridorUriExternaFolhaViagem? aoAbrirUri;
+
   /// Cria a folha explicativa imutável da estimativa de viagem até o pico.
   const FolhaEstimativaViagemPico({
     super.key,
     required this.tituloPico,
     required this.tempoMedio,
     required this.distanciaEstradaKm,
+    this.latitudePico,
+    this.longitudePico,
+    this.aoAbrirUri,
   });
+
+  /// Constrói a URI de rota de direção do Google Maps para ([latitude], [longitude]),
+  /// ou retorna `null` quando as coordenadas estiverem ausentes ou zeradas `(0, 0)`.
+  static Uri? construirUriTransitoGoogleMaps(
+    double? latitude,
+    double? longitude,
+  ) {
+    if (latitude == null ||
+        longitude == null ||
+        (latitude == 0.0 && longitude == 0.0)) {
+      return null;
+    }
+    return Uri.parse(
+      'https://www.google.com/maps/dir/?api=1&destination=$latitude,$longitude&travelmode=driving',
+    );
+  }
 
   /// Abre a [FolhaEstimativaViagemPico] como um modal inferior compacto.
   static Future<void> exibir(
@@ -34,6 +68,9 @@ class FolhaEstimativaViagemPico extends StatelessWidget {
     required String tituloPico,
     required String tempoMedio,
     required String distanciaEstradaKm,
+    double? latitudePico,
+    double? longitudePico,
+    AbridorUriExternaFolhaViagem? aoAbrirUri,
   }) {
     return showModalBottomSheet<void>(
       context: context,
@@ -44,6 +81,9 @@ class FolhaEstimativaViagemPico extends StatelessWidget {
         tituloPico: tituloPico,
         tempoMedio: tempoMedio,
         distanciaEstradaKm: distanciaEstradaKm,
+        latitudePico: latitudePico,
+        longitudePico: longitudePico,
+        aoAbrirUri: aoAbrirUri,
       ),
     );
   }
@@ -51,6 +91,10 @@ class FolhaEstimativaViagemPico extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cores = context.colors;
+    final uriGoogleMaps = construirUriTransitoGoogleMaps(
+      latitudePico,
+      longitudePico,
+    );
     return SafeArea(
       top: false,
       child: Container(
@@ -151,6 +195,36 @@ class FolhaEstimativaViagemPico extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 18),
+            if (uriGoogleMaps != null) ...[
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  key: const Key('botao_ver_transito_google_maps'),
+                  onPressed: () => (aoAbrirUri ?? launchUrl)(
+                    uriGoogleMaps,
+                    mode: LaunchMode.externalApplication,
+                  ),
+                  icon: const Icon(Icons.traffic_rounded, size: 18),
+                  label: Text(
+                    context.tr(ChaveTexto.viagemSheetVerTransitoMapsBtn),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: BorderSide(color: cores.graniteEdge),
+                    backgroundColor: cores.darkPine,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(

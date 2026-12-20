@@ -13,7 +13,8 @@ import 'package:frontend/widgets/card_pico.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
-class _MockPathProvider extends PathProviderPlatform with MockPlatformInterfaceMixin {
+class _MockPathProvider extends PathProviderPlatform
+    with MockPlatformInterfaceMixin {
   final String path;
   _MockPathProvider(this.path);
   @override
@@ -49,9 +50,7 @@ void main() {
   }) {
     return MaterialApp(
       home: Theme(
-        data: ThemeData(
-          extensions: [AppColors.dark],
-        ),
+        data: ThemeData(extensions: [AppColors.dark]),
         child: Scaffold(
           body: CragCard.deMetadados(
             metadados: crag,
@@ -68,32 +67,38 @@ void main() {
   }
 
   group('CragCard', () {
-    testWidgets('renderiza informações e estatísticas diretamente a partir de MetadadosIndice', (
-      WidgetTester tester,
-    ) async {
-      final metadados = MetadadosIndice(
-        id: 'pico_proto',
-        nome: 'Pico Protobuf',
-        descricao: 'Serra da Piedade',
-        precomputados: PrecomputadosResumoCroqui(
-          totalSetores: 4,
-          totalEscaladas: 30,
-          totalBoulders: 10,
-          totalEsportivas: 20,
-        ),
-      );
+    testWidgets(
+      'renderiza informações e estatísticas diretamente a partir de MetadadosIndice',
+      (WidgetTester tester) async {
+        final metadados = MetadadosIndice(
+          id: 'pico_proto',
+          nome: 'Pico Protobuf',
+          descricao: 'Serra da Piedade',
+          precomputados: PrecomputadosResumoCroqui(
+            totalSetores: 4,
+            totalEscaladas: 30,
+            totalBoulders: 10,
+            totalEsportivas: 20,
+          ),
+        );
 
-      await tester.pumpWidget(buildTestCard(
-        crag: metadados,
-        showDetailedStats: true,
-        isDownloaded: true,
-      ));
+        await tester.pumpWidget(
+          buildTestCard(
+            crag: metadados,
+            showDetailedStats: true,
+            isDownloaded: true,
+          ),
+        );
 
-      expect(find.text('PICO PROTOBUF'), findsOneWidget);
-      expect(find.textContaining('4 setores • 30 escaladas'), findsOneWidget);
-      expect(find.textContaining('10 boulders, 20 esportivas'), findsOneWidget);
-      expect(find.text('SALVO OFFLINE'), findsOneWidget);
-    });
+        expect(find.text('PICO PROTOBUF'), findsOneWidget);
+        expect(find.textContaining('4 setores • 30 escaladas'), findsOneWidget);
+        expect(
+          find.textContaining('10 boulders, 20 esportivas'),
+          findsOneWidget,
+        );
+        expect(find.text('SALVO OFFLINE'), findsOneWidget);
+      },
+    );
 
     testWidgets('renderiza informações básicas e estatísticas resumidas', (
       WidgetTester tester,
@@ -114,27 +119,28 @@ void main() {
       expect(find.text('3 setores • 12 escaladas'), findsOneWidget);
     });
 
-    testWidgets('exibe modalidades detalhadas quando showDetailedStats for true', (
-      WidgetTester tester,
-    ) async {
-      final crag = MetadadosIndice(
-        id: 'pico_beta',
-        nome: 'Pico Beta',
-        descricao: 'Ubatuba',
-        precomputados: PrecomputadosResumoCroqui(
-          totalSetores: 2,
-          totalEscaladas: 8,
-          totalBoulders: 5,
-          totalEsportivas: 3,
-        ),
-      );
+    testWidgets(
+      'exibe modalidades detalhadas quando showDetailedStats for true',
+      (WidgetTester tester) async {
+        final crag = MetadadosIndice(
+          id: 'pico_beta',
+          nome: 'Pico Beta',
+          descricao: 'Ubatuba',
+          precomputados: PrecomputadosResumoCroqui(
+            totalSetores: 2,
+            totalEscaladas: 8,
+            totalBoulders: 5,
+            totalEsportivas: 3,
+          ),
+        );
 
-      await tester.pumpWidget(
-        buildTestCard(crag: crag, showDetailedStats: true),
-      );
+        await tester.pumpWidget(
+          buildTestCard(crag: crag, showDetailedStats: true),
+        );
 
-      expect(find.textContaining('5 boulders, 3 esportivas'), findsOneWidget);
-    });
+        expect(find.textContaining('5 boulders, 3 esportivas'), findsOneWidget);
+      },
+    );
 
     testWidgets('exibe badge de distância quando fornecido', (
       WidgetTester tester,
@@ -179,97 +185,162 @@ void main() {
       );
 
       await tester.pumpWidget(
-        buildTestCard(
-          crag: crag,
-          onOpen: () => abriu = true,
-        ),
+        buildTestCard(crag: crag, onOpen: () => abriu = true),
       );
 
       await tester.tap(find.byType(CragCard));
       expect(abriu, isTrue);
     });
 
-    testWidgets('chama onDownload ao tocar no card quando onOpen é nulo e exibe progresso de download ativo', (
-      WidgetTester tester,
-    ) async {
-      bool baixou = false;
-      final progresso = ValueNotifier<Map<String, double>>({'pico_dl': 0.45});
-      final crag = MetadadosIndice(id: 'pico_dl', nome: 'Pico Download');
+    testWidgets(
+      'chama onDownload ao tocar no card quando onOpen é nulo e exibe progresso de download ativo',
+      (WidgetTester tester) async {
+        bool baixou = false;
+        final progresso = ValueNotifier<Map<String, double>>({'pico_dl': 0.45});
+        final crag = MetadadosIndice(id: 'pico_dl', nome: 'Pico Download');
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Theme(
-            data: ThemeData(extensions: [AppColors.dark]),
-            child: Scaffold(
-              body: CragCard.deMetadados(
-                metadados: crag,
-                downloadingCrags: progresso,
-                onDownload: () => baixou = true,
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Theme(
+              data: ThemeData(extensions: [AppColors.dark]),
+              child: Scaffold(
+                body: CragCard.deMetadados(
+                  metadados: crag,
+                  downloadingCrags: progresso,
+                  onDownload: () => baixou = true,
+                ),
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      expect(find.text('45%'), findsOneWidget);
-      await tester.tap(find.text('PICO DOWNLOAD'));
-      expect(baixou, isTrue);
-    });
+        expect(find.text('45%'), findsOneWidget);
+        await tester.tap(find.text('PICO DOWNLOAD'));
+        expect(baixou, isTrue);
+      },
+    );
 
-    testWidgets('repassa checksumSha256Thumbnail de MetadadosIndice para o widget de fundo', (
-      WidgetTester tester,
-    ) async {
-      final metadados = MetadadosIndice(
-        id: 'pico_proto_thumb',
-        nome: 'Pico Protobuf',
-        checksumSha256Thumbnail: 'hash_thumb_123',
-      );
+    testWidgets(
+      'repassa checksumSha256Thumbnail de MetadadosIndice para o widget de fundo',
+      (WidgetTester tester) async {
+        final metadados = MetadadosIndice(
+          id: 'pico_proto_thumb',
+          nome: 'Pico Protobuf',
+          checksumSha256Thumbnail: 'hash_thumb_123',
+        );
 
-      await tester.pumpWidget(buildTestCard(crag: metadados));
+        await tester.pumpWidget(buildTestCard(crag: metadados));
 
-      final bgFinder = find.byWidgetPredicate(
-        (w) => w.runtimeType.toString() == '_CragBackgroundWidget',
-      );
-      expect(bgFinder, findsOneWidget);
-      final dynamic bgWidget = tester.widget(bgFinder);
-      expect(bgWidget.cragId, equals('pico_proto_thumb'));
-      expect(bgWidget.checksumSha256, equals('hash_thumb_123'));
-    });
+        final bgFinder = find.byWidgetPredicate(
+          (w) => w.runtimeType.toString() == '_CragBackgroundWidget',
+        );
+        expect(bgFinder, findsOneWidget);
+        final dynamic bgWidget = tester.widget(bgFinder);
+        expect(bgWidget.cragId, equals('pico_proto_thumb'));
+        expect(bgWidget.checksumSha256, equals('hash_thumb_123'));
+      },
+    );
 
-    testWidgets('buildCragBackground aceita capaPath e checksumSha256 opcionais', (
-      WidgetTester tester,
-    ) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: buildCragBackground(
-              'thumbnails/pico_teste.webp',
-              cragId: 'pico_teste',
-              capaPath: '/downloads/pico_teste/capa.webp',
-              checksumSha256: 'sha256_teste',
+    testWidgets(
+      'buildCragBackground aceita capaPath e checksumSha256 opcionais',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: buildCragBackground(
+                'thumbnails/pico_teste.webp',
+                cragId: 'pico_teste',
+                capaPath: '/downloads/pico_teste/capa.webp',
+                checksumSha256: 'sha256_teste',
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      final bgFinder = find.byWidgetPredicate(
-        (w) => w.runtimeType.toString() == '_CragBackgroundWidget',
-      );
-      expect(bgFinder, findsOneWidget);
-      final dynamic bgWidget = tester.widget(bgFinder);
-      expect(bgWidget.capaPath, equals('/downloads/pico_teste/capa.webp'));
-      expect(bgWidget.checksumSha256, equals('sha256_teste'));
-    });
+        final bgFinder = find.byWidgetPredicate(
+          (w) => w.runtimeType.toString() == '_CragBackgroundWidget',
+        );
+        expect(bgFinder, findsOneWidget);
+        final dynamic bgWidget = tester.widget(bgFinder);
+        expect(bgWidget.capaPath, equals('/downloads/pico_teste/capa.webp'));
+        expect(bgWidget.checksumSha256, equals('sha256_teste'));
+      },
+    );
 
     testWidgets(
       'buildCragBackground resolve imagem solicitando larguraAlvo 450 para alta resolução',
       (WidgetTester tester) async {
         const bytesPng1 = <int>[
-          137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82,
-          0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 31, 21, 196, 137, 0, 0,
-          0, 13, 73, 68, 65, 84, 120, 156, 99, 100, 248, 207, 80, 15, 0, 3,
-          134, 1, 128, 90, 52, 125, 107, 0, 0, 0, 0, 73, 69, 78, 68, 174,
-          66, 96, 130
+          137,
+          80,
+          78,
+          71,
+          13,
+          10,
+          26,
+          10,
+          0,
+          0,
+          0,
+          13,
+          73,
+          72,
+          68,
+          82,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1,
+          8,
+          6,
+          0,
+          0,
+          0,
+          31,
+          21,
+          196,
+          137,
+          0,
+          0,
+          0,
+          13,
+          73,
+          68,
+          65,
+          84,
+          120,
+          156,
+          99,
+          100,
+          248,
+          207,
+          80,
+          15,
+          0,
+          3,
+          134,
+          1,
+          128,
+          90,
+          52,
+          125,
+          107,
+          0,
+          0,
+          0,
+          0,
+          73,
+          69,
+          78,
+          68,
+          174,
+          66,
+          96,
+          130,
         ];
         final picoDir = Directory('${tempDir.path}/downloads/pico_res_450')
           ..createSync(recursive: true);
@@ -305,40 +376,41 @@ void main() {
       },
     );
 
-    testWidgets('opera como Dumb Component recebendo diretamente CardCroquiViewModel', (
-      WidgetTester tester,
-    ) async {
-      const viewModel = CardCroquiViewModel(
-        id: 'pico_dumb',
-        titulo: 'PICO PASSIVO',
-        localizacao: 'SERRA DO CIPÓ',
-        textoEstatisticas: '5 setores • 40 escaladas',
-        caminhoMiniatura: 'thumbnails/pico_dumb.webp',
-        salvoOffline: true,
-        textoDistancia: '500m',
-      );
+    testWidgets(
+      'opera como Dumb Component recebendo diretamente CardCroquiViewModel',
+      (WidgetTester tester) async {
+        const viewModel = CardCroquiViewModel(
+          id: 'pico_dumb',
+          titulo: 'PICO PASSIVO',
+          localizacao: 'SERRA DO CIPÓ',
+          textoEstatisticas: '5 setores • 40 escaladas',
+          caminhoMiniatura: 'thumbnails/pico_dumb.webp',
+          salvoOffline: true,
+          textoDistancia: '500m',
+        );
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Theme(
-            data: ThemeData(extensions: [AppColors.dark]),
-            child: Scaffold(
-              body: CragCard(
-                dados: viewModel,
-                downloadingCrags: ValueNotifier(const {}),
-                onDownload: () {},
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Theme(
+              data: ThemeData(extensions: [AppColors.dark]),
+              child: Scaffold(
+                body: CragCard(
+                  dados: viewModel,
+                  downloadingCrags: ValueNotifier(const {}),
+                  onDownload: () {},
+                ),
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      expect(find.text('PICO PASSIVO'), findsOneWidget);
-      expect(find.text('5 setores • 40 escaladas'), findsOneWidget);
-      expect(find.text('SALVO OFFLINE'), findsOneWidget);
-      expect(find.text('500m'), findsOneWidget);
-      expect(find.byIcon(Icons.info_outline_rounded), findsNothing);
-    });
+        expect(find.text('PICO PASSIVO'), findsOneWidget);
+        expect(find.text('5 setores • 40 escaladas'), findsOneWidget);
+        expect(find.text('SALVO OFFLINE'), findsOneWidget);
+        expect(find.text('500m'), findsOneWidget);
+        expect(find.byIcon(Icons.info_outline_rounded), findsNothing);
+      },
+    );
 
     testWidgets(
       'exibe ícone informativo no badge de tempo e abre Mini Bottom Sheet ao tocar sem acionar abertura do croqui',
@@ -353,6 +425,8 @@ void main() {
           salvoOffline: false,
           textoDistancia: '~1h 10min',
           distanciaRotaKm: '53.4 km',
+          latitudePico: -19.5622616,
+          longitudePico: -43.9595684,
         );
 
         await tester.pumpWidget(
@@ -382,6 +456,10 @@ void main() {
         expect(abriuCroqui, isFalse);
         expect(find.text('Estimativa de viagem'), findsOneWidget);
         expect(find.text('53.4 km'), findsOneWidget);
+        expect(
+          find.byKey(const Key('botao_ver_transito_google_maps')),
+          findsOneWidget,
+        );
 
         await tester.tap(
           find.byKey(const Key('botao_fechar_folha_estimativa_viagem')),
@@ -426,7 +504,10 @@ void main() {
           ),
         );
         expect(containerFinder, findsOneWidget);
-        expect(find.descendant(of: containerFinder, matching: find.byType(Padding)), findsNothing);
+        expect(
+          find.descendant(of: containerFinder, matching: find.byType(Padding)),
+          findsNothing,
+        );
       },
     );
 
@@ -465,7 +546,10 @@ void main() {
           MaterialApp(
             theme: ThemeData(extensions: [AppColors.dark]),
             home: Scaffold(
-              body: buildCragBackground('thumbnails/pico_aguardando.webp', cragId: 'pico_aguardando'),
+              body: buildCragBackground(
+                'thumbnails/pico_aguardando.webp',
+                cragId: 'pico_aguardando',
+              ),
             ),
           ),
         );
@@ -486,246 +570,417 @@ void main() {
       },
     );
 
-    group('Resolução e Proporção em Camada Única BoxFit.cover em buildCragBackground (Tasks 1.1 - 1.2)', () {
-      const bytesPng1 = <int>[
-        137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82,
-        0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 31, 21, 196, 137, 0, 0,
-        0, 13, 73, 68, 65, 84, 120, 156, 99, 248, 207, 192, 240, 31, 0, 5,
-        0, 1, 255, 137, 153, 61, 29, 0, 0, 0, 0, 73, 69, 78, 68, 174,
-        66, 96, 130
-      ];
+    group(
+      'Resolução e Proporção em Camada Única BoxFit.cover em buildCragBackground (Tasks 1.1 - 1.2)',
+      () {
+        const bytesPng1 = <int>[
+          137,
+          80,
+          78,
+          71,
+          13,
+          10,
+          26,
+          10,
+          0,
+          0,
+          0,
+          13,
+          73,
+          72,
+          68,
+          82,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1,
+          8,
+          6,
+          0,
+          0,
+          0,
+          31,
+          21,
+          196,
+          137,
+          0,
+          0,
+          0,
+          13,
+          73,
+          68,
+          65,
+          84,
+          120,
+          156,
+          99,
+          248,
+          207,
+          192,
+          240,
+          31,
+          0,
+          5,
+          0,
+          1,
+          255,
+          137,
+          153,
+          61,
+          29,
+          0,
+          0,
+          0,
+          0,
+          73,
+          69,
+          78,
+          68,
+          174,
+          66,
+          96,
+          130,
+        ];
 
-      testWidgets('mantém camada única BoxFit.cover e larguraAlvo padrão 450', (WidgetTester tester) async {
-        final picoDir = Directory('${tempDir.path}/downloads/pico_padrao')
-          ..createSync(recursive: true);
-        final imgFile = File('${picoDir.path}/capa.webp');
-        imgFile.writeAsBytesSync(bytesPng1);
+        testWidgets(
+          'mantém camada única BoxFit.cover e larguraAlvo padrão 450',
+          (WidgetTester tester) async {
+            final picoDir = Directory('${tempDir.path}/downloads/pico_padrao')
+              ..createSync(recursive: true);
+            final imgFile = File('${picoDir.path}/capa.webp');
+            imgFile.writeAsBytesSync(bytesPng1);
 
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: ThemeData(extensions: [AppColors.dark]),
-            home: Scaffold(
-              body: SizedBox(
-                width: 400,
-                height: 300,
-                child: buildCragBackground(
-                  'capa.webp',
-                  cragId: 'pico_padrao',
-                  capaPath: 'capa.webp',
-                  checksumSha256: 'hash_padrao',
+            await tester.pumpWidget(
+              MaterialApp(
+                theme: ThemeData(extensions: [AppColors.dark]),
+                home: Scaffold(
+                  body: SizedBox(
+                    width: 400,
+                    height: 300,
+                    child: buildCragBackground(
+                      'capa.webp',
+                      cragId: 'pico_padrao',
+                      capaPath: 'capa.webp',
+                      checksumSha256: 'hash_padrao',
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-        );
-        await tester.pump();
-        await tester.pumpAndSettle();
-
-        expect(find.byType(ImageFiltered), findsNothing);
-        final imageFinder = find.byType(Image);
-        expect(imageFinder, findsOneWidget);
-        final imageWidget = tester.widget<Image>(imageFinder);
-        expect(imageWidget.fit, equals(BoxFit.cover));
-        expect(imageWidget.image, isA<ResizeImage>());
-        final resize = imageWidget.image as ResizeImage;
-        expect(resize.width, equals(450));
-      });
-
-      const bytesPng4x3 = <int>[
-        137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82,
-        0, 0, 0, 4, 0, 0, 0, 3, 8, 6, 0, 0, 0, 180, 244, 174, 198, 0, 0,
-        0, 21, 73, 68, 65, 84, 120, 156, 99, 252, 207, 192, 240, 159, 1, 9,
-        48, 33, 115, 176, 10, 0, 0, 97, 107, 2, 4, 250, 99, 38, 203, 0, 0,
-        0, 0, 73, 69, 78, 68, 174, 66, 96, 130
-      ];
-
-      testWidgets('com larguraAlvo: 1200 e aoResolverProporcao renderiza camada única BoxFit.cover sem ImageFiltered e notifica proporção', (WidgetTester tester) async {
-        final picoDir = Directory('${tempDir.path}/downloads/pico_proporcao')
-          ..createSync(recursive: true);
-        final imgFile = File('${picoDir.path}/capa.webp');
-        imgFile.writeAsBytesSync(bytesPng4x3);
-
-        double? proporcaoRecebida;
-
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: ThemeData(extensions: [AppColors.dark]),
-            home: Scaffold(
-              body: SizedBox(
-                width: 400,
-                height: 300,
-                child: buildCragBackground(
-                  'capa.webp',
-                  cragId: 'pico_proporcao',
-                  capaPath: 'capa.webp',
-                  checksumSha256: 'hash_proporcao',
-                  larguraAlvo: 1200,
-                ),
-              ),
-            ),
-          ),
-        );
-        await tester.pump();
-        await tester.pumpAndSettle();
-
-        // Atualiza adicionando aoResolverProporcao via didUpdateWidget
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: ThemeData(extensions: [AppColors.dark]),
-            home: Scaffold(
-              body: SizedBox(
-                width: 400,
-                height: 300,
-                child: buildCragBackground(
-                  'capa.webp',
-                  cragId: 'pico_proporcao',
-                  capaPath: 'capa.webp',
-                  checksumSha256: 'hash_proporcao',
-                  larguraAlvo: 1200,
-                  aoResolverProporcao: (p) => proporcaoRecebida = p,
-                ),
-              ),
-            ),
-          ),
-        );
-        await tester.pump();
-        await tester.pumpAndSettle();
-        await tester.runAsync(() async {
-          for (var i = 0; i < 20 && proporcaoRecebida == null; i++) {
-            await Future.delayed(const Duration(milliseconds: 10));
-          }
-        });
-        await tester.pump();
-
-        expect(proporcaoRecebida, closeTo(4.0 / 3.0, 0.001));
-        expect(find.byType(ImageFiltered), findsNothing);
-        final imageFinder = find.byType(Image);
-        expect(imageFinder, findsOneWidget);
-        final imageWidget = tester.widget<Image>(imageFinder);
-        expect(imageWidget.fit, equals(BoxFit.cover));
-        final resize = imageWidget.image as ResizeImage;
-        expect(resize.width, equals(1200));
-      });
-
-      testWidgets('quando a imagem falha exibe ícone de erro', (WidgetTester tester) async {
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: ThemeData(extensions: [AppColors.dark]),
-            home: Scaffold(
-              body: SizedBox(
-                width: 400,
-                height: 300,
-                child: buildCragBackground(
-                  'thumbnails/pico_inexistente.webp',
-                  cragId: 'pico_inexistente',
-                  checksumSha256: 'hash_inexistente',
-                  larguraAlvo: 1200,
-                ),
-              ),
-            ),
-          ),
-        );
-        await tester.pump();
-        await tester.pumpAndSettle();
-
-        expect(find.byIcon(Icons.broken_image), findsOneWidget);
-      });
-
-      testWidgets('trata bytes inválidos de imagem sem lançar exceção quando aoResolverProporcao está definido', (WidgetTester tester) async {
-        final picoDir = Directory('${tempDir.path}/downloads/pico_corrompido')
-          ..createSync(recursive: true);
-        File('${picoDir.path}/capa.webp').writeAsBytesSync(const <int>[1, 2, 3, 4]);
-
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: ThemeData(extensions: [AppColors.dark]),
-            home: Scaffold(
-              body: SizedBox(
-                width: 400,
-                height: 300,
-                child: buildCragBackground(
-                  'capa.webp',
-                  cragId: 'pico_corrompido',
-                  capaPath: 'capa.webp',
-                  checksumSha256: 'hash_corrompido',
-                  aoResolverProporcao: (_) {},
-                ),
-              ),
-            ),
-          ),
-        );
-        await tester.pump();
-        await tester.pumpAndSettle();
-
-        expect(find.byIcon(Icons.broken_image), findsOneWidget);
-      });
-
-      testWidgets('didUpdateWidget re-inicializa provedor quando propriedades mudam', (WidgetTester tester) async {
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: ThemeData(extensions: [AppColors.dark]),
-            home: Scaffold(
-              body: buildCragBackground('thumbnails/pico_a.webp', cragId: 'pico_a'),
-            ),
-          ),
-        );
-        await tester.pump();
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: ThemeData(extensions: [AppColors.dark]),
-            home: Scaffold(
-              body: buildCragBackground('thumbnails/pico_b.webp', cragId: 'pico_b'),
-            ),
-          ),
-        );
-        await tester.pump();
-      });
-
-      testWidgets('extrai cragId de thumbnailUrl via regex quando cragId for omitido', (WidgetTester tester) async {
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: ThemeData(extensions: [AppColors.dark]),
-            home: Scaffold(
-              body: buildCragBackground('thumbnails/pico_auto.webp'),
-            ),
-          ),
-        );
-        await tester.pump();
-      });
-
-      testWidgets('CragCard renderiza LinearGradient com colors e stops com tamanhos idênticos sem disparar ArgumentError', (
-        WidgetTester tester,
-      ) async {
-        final metadados = MetadadosIndice(
-          id: 'pico_gradiente_test',
-          nome: 'Pico Gradiente',
-        );
-
-        await tester.pumpWidget(buildTestCard(crag: metadados));
-        await tester.pump();
-
-        expect(tester.takeException(), isNull);
-
-        final containers = tester.widgetList<Container>(find.byType(Container));
-        final gradientes = containers
-            .map((c) => c.decoration)
-            .whereType<BoxDecoration>()
-            .map((d) => d.gradient)
-            .whereType<LinearGradient>()
-            .toList();
-
-        expect(gradientes, isNotEmpty);
-        for (final gradiente in gradientes) {
-          if (gradiente.stops != null) {
-            expect(
-              gradiente.colors.length,
-              equals(gradiente.stops!.length),
-              reason: 'LinearGradient exige que colors e stops tenham tamanho idêntico',
             );
-          }
-        }
-      });
-    });
+            await tester.pump();
+            await tester.pumpAndSettle();
+
+            expect(find.byType(ImageFiltered), findsNothing);
+            final imageFinder = find.byType(Image);
+            expect(imageFinder, findsOneWidget);
+            final imageWidget = tester.widget<Image>(imageFinder);
+            expect(imageWidget.fit, equals(BoxFit.cover));
+            expect(imageWidget.image, isA<ResizeImage>());
+            final resize = imageWidget.image as ResizeImage;
+            expect(resize.width, equals(450));
+          },
+        );
+
+        const bytesPng4x3 = <int>[
+          137,
+          80,
+          78,
+          71,
+          13,
+          10,
+          26,
+          10,
+          0,
+          0,
+          0,
+          13,
+          73,
+          72,
+          68,
+          82,
+          0,
+          0,
+          0,
+          4,
+          0,
+          0,
+          0,
+          3,
+          8,
+          6,
+          0,
+          0,
+          0,
+          180,
+          244,
+          174,
+          198,
+          0,
+          0,
+          0,
+          21,
+          73,
+          68,
+          65,
+          84,
+          120,
+          156,
+          99,
+          252,
+          207,
+          192,
+          240,
+          159,
+          1,
+          9,
+          48,
+          33,
+          115,
+          176,
+          10,
+          0,
+          0,
+          97,
+          107,
+          2,
+          4,
+          250,
+          99,
+          38,
+          203,
+          0,
+          0,
+          0,
+          0,
+          73,
+          69,
+          78,
+          68,
+          174,
+          66,
+          96,
+          130,
+        ];
+
+        testWidgets(
+          'com larguraAlvo: 1200 e aoResolverProporcao renderiza camada única BoxFit.cover sem ImageFiltered e notifica proporção',
+          (WidgetTester tester) async {
+            final picoDir = Directory(
+              '${tempDir.path}/downloads/pico_proporcao',
+            )..createSync(recursive: true);
+            final imgFile = File('${picoDir.path}/capa.webp');
+            imgFile.writeAsBytesSync(bytesPng4x3);
+
+            double? proporcaoRecebida;
+
+            await tester.pumpWidget(
+              MaterialApp(
+                theme: ThemeData(extensions: [AppColors.dark]),
+                home: Scaffold(
+                  body: SizedBox(
+                    width: 400,
+                    height: 300,
+                    child: buildCragBackground(
+                      'capa.webp',
+                      cragId: 'pico_proporcao',
+                      capaPath: 'capa.webp',
+                      checksumSha256: 'hash_proporcao',
+                      larguraAlvo: 1200,
+                    ),
+                  ),
+                ),
+              ),
+            );
+            await tester.pump();
+            await tester.pumpAndSettle();
+
+            // Atualiza adicionando aoResolverProporcao via didUpdateWidget
+            await tester.pumpWidget(
+              MaterialApp(
+                theme: ThemeData(extensions: [AppColors.dark]),
+                home: Scaffold(
+                  body: SizedBox(
+                    width: 400,
+                    height: 300,
+                    child: buildCragBackground(
+                      'capa.webp',
+                      cragId: 'pico_proporcao',
+                      capaPath: 'capa.webp',
+                      checksumSha256: 'hash_proporcao',
+                      larguraAlvo: 1200,
+                      aoResolverProporcao: (p) => proporcaoRecebida = p,
+                    ),
+                  ),
+                ),
+              ),
+            );
+            await tester.pump();
+            await tester.pumpAndSettle();
+            await tester.runAsync(() async {
+              for (var i = 0; i < 20 && proporcaoRecebida == null; i++) {
+                await Future.delayed(const Duration(milliseconds: 10));
+              }
+            });
+            await tester.pump();
+
+            expect(proporcaoRecebida, closeTo(4.0 / 3.0, 0.001));
+            expect(find.byType(ImageFiltered), findsNothing);
+            final imageFinder = find.byType(Image);
+            expect(imageFinder, findsOneWidget);
+            final imageWidget = tester.widget<Image>(imageFinder);
+            expect(imageWidget.fit, equals(BoxFit.cover));
+            final resize = imageWidget.image as ResizeImage;
+            expect(resize.width, equals(1200));
+          },
+        );
+
+        testWidgets('quando a imagem falha exibe ícone de erro', (
+          WidgetTester tester,
+        ) async {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: ThemeData(extensions: [AppColors.dark]),
+              home: Scaffold(
+                body: SizedBox(
+                  width: 400,
+                  height: 300,
+                  child: buildCragBackground(
+                    'thumbnails/pico_inexistente.webp',
+                    cragId: 'pico_inexistente',
+                    checksumSha256: 'hash_inexistente',
+                    larguraAlvo: 1200,
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pump();
+          await tester.pumpAndSettle();
+
+          expect(find.byIcon(Icons.broken_image), findsOneWidget);
+        });
+
+        testWidgets(
+          'trata bytes inválidos de imagem sem lançar exceção quando aoResolverProporcao está definido',
+          (WidgetTester tester) async {
+            final picoDir = Directory(
+              '${tempDir.path}/downloads/pico_corrompido',
+            )..createSync(recursive: true);
+            File(
+              '${picoDir.path}/capa.webp',
+            ).writeAsBytesSync(const <int>[1, 2, 3, 4]);
+
+            await tester.pumpWidget(
+              MaterialApp(
+                theme: ThemeData(extensions: [AppColors.dark]),
+                home: Scaffold(
+                  body: SizedBox(
+                    width: 400,
+                    height: 300,
+                    child: buildCragBackground(
+                      'capa.webp',
+                      cragId: 'pico_corrompido',
+                      capaPath: 'capa.webp',
+                      checksumSha256: 'hash_corrompido',
+                      aoResolverProporcao: (_) {},
+                    ),
+                  ),
+                ),
+              ),
+            );
+            await tester.pump();
+            await tester.pumpAndSettle();
+
+            expect(find.byIcon(Icons.broken_image), findsOneWidget);
+          },
+        );
+
+        testWidgets(
+          'didUpdateWidget re-inicializa provedor quando propriedades mudam',
+          (WidgetTester tester) async {
+            await tester.pumpWidget(
+              MaterialApp(
+                theme: ThemeData(extensions: [AppColors.dark]),
+                home: Scaffold(
+                  body: buildCragBackground(
+                    'thumbnails/pico_a.webp',
+                    cragId: 'pico_a',
+                  ),
+                ),
+              ),
+            );
+            await tester.pump();
+            await tester.pumpWidget(
+              MaterialApp(
+                theme: ThemeData(extensions: [AppColors.dark]),
+                home: Scaffold(
+                  body: buildCragBackground(
+                    'thumbnails/pico_b.webp',
+                    cragId: 'pico_b',
+                  ),
+                ),
+              ),
+            );
+            await tester.pump();
+          },
+        );
+
+        testWidgets(
+          'extrai cragId de thumbnailUrl via regex quando cragId for omitido',
+          (WidgetTester tester) async {
+            await tester.pumpWidget(
+              MaterialApp(
+                theme: ThemeData(extensions: [AppColors.dark]),
+                home: Scaffold(
+                  body: buildCragBackground('thumbnails/pico_auto.webp'),
+                ),
+              ),
+            );
+            await tester.pump();
+          },
+        );
+
+        testWidgets(
+          'CragCard renderiza LinearGradient com colors e stops com tamanhos idênticos sem disparar ArgumentError',
+          (WidgetTester tester) async {
+            final metadados = MetadadosIndice(
+              id: 'pico_gradiente_test',
+              nome: 'Pico Gradiente',
+            );
+
+            await tester.pumpWidget(buildTestCard(crag: metadados));
+            await tester.pump();
+
+            expect(tester.takeException(), isNull);
+
+            final containers = tester.widgetList<Container>(
+              find.byType(Container),
+            );
+            final gradientes = containers
+                .map((c) => c.decoration)
+                .whereType<BoxDecoration>()
+                .map((d) => d.gradient)
+                .whereType<LinearGradient>()
+                .toList();
+
+            expect(gradientes, isNotEmpty);
+            for (final gradiente in gradientes) {
+              if (gradiente.stops != null) {
+                expect(
+                  gradiente.colors.length,
+                  equals(gradiente.stops!.length),
+                  reason:
+                      'LinearGradient exige que colors e stops tenham tamanho idêntico',
+                );
+              }
+            }
+          },
+        );
+      },
+    );
   });
 }
-

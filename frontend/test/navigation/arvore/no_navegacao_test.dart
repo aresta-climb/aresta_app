@@ -2,9 +2,17 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/navigation/arvore/no_navegacao.dart';
 import 'package:frontend/navigation/arvore/nos_globais.dart';
 import 'package:frontend/navigation/arvore/nos_pico.dart';
 import 'package:frontend/navigation/arvore/nos_modais.dart';
+
+class _NoGenericoBase extends NavNode {
+  const _NoGenericoBase({super.parent});
+
+  @override
+  String toString() => 'NoGenerico';
+}
 
 void main() {
   group('Nós de Navegação (Equivalência Polimórfica isSameNode)', () {
@@ -136,6 +144,36 @@ void main() {
       expect(setor.obterCaminhoCurto(), 'Início -> Pico (pedra_grande) -> Setor (Falésia)');
       expect(via.obterCaminhoCurto(), 'Início -> Pico (pedra_grande) -> Setor (Falésia) -> Via (Via Láctea)');
       expect(texto.obterCaminhoCurto(), 'Início -> Pico (pedra_grande) -> Setor (Falésia) -> Via (Via Láctea) -> Texto (Beta da Via)');
+    });
+  });
+
+  group('Nós de Navegação (cragIdAssociado)', () {
+    test('retorna nulo para nós globais e retorna o cragId para nós de contexto do pico', () {
+      const home = HomeNode();
+      const browse = BrowseNode(home);
+      const pico = PicoNode(cragId: 'pedra_grande', parent: browse);
+      const explorarLocal = ExplorarLocalNode(
+        cragId: 'pedra_grande',
+        parent: pico,
+      );
+
+      expect(home.cragIdAssociado, isNull);
+      expect(browse.cragIdAssociado, isNull);
+      expect(pico.cragIdAssociado, equals('pedra_grande'));
+      expect(explorarLocal.cragIdAssociado, equals('pedra_grande'));
+    });
+
+    test('contrato padrão da classe base NavNode cobre caminho, equivalência e rótulo', () {
+      const raizGenerica = _NoGenericoBase();
+      const filhoGenerico = _NoGenericoBase(parent: raizGenerica);
+
+      expect(raizGenerica.rotuloAmigavel, equals('NoGenerico'));
+      expect(raizGenerica.obterCaminhoCurto(), equals('NoGenerico'));
+      expect(filhoGenerico.obterCaminhoCurto(), equals('NoGenerico -> NoGenerico'));
+      expect(filhoGenerico.ehMesmoNo(raizGenerica), isTrue);
+      expect(filhoGenerico.copyWithMergedAncestor(raizGenerica), same(filhoGenerico));
+      expect(filhoGenerico.caminho, equals([raizGenerica, filhoGenerico]));
+      expect(raizGenerica.cragIdAssociado, isNull);
     });
   });
 }

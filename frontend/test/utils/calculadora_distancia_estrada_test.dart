@@ -70,7 +70,7 @@ void main() {
           ),
           const NoEstrada(
             noOsmId: 108,
-            latitude: -20.3000, // ~33 km ao sul (fora do raio de 25 km)
+            latitude: -20.5000, // ~55 km ao sul (fora do raio de 45 km)
             longitude: -44.3000,
             distanciasPorCroquiMetros: <String, int>{'pico_a': 5000},
           ),
@@ -112,20 +112,21 @@ void main() {
     );
 
     test(
-      'ignora nós além do raio de captura de 25 km mesmo quando há menos de 6 nós próximos',
+      'ignora nós além do raio de captura de 45 km e captura nós do Anel 4 entre 25 km e 45 km',
       () {
         final nos = <NoEstrada>[
           const NoEstrada(
             noOsmId: 201,
-            latitude: -20.1700, // ~18.9 km (<= 25 km)
+            latitude:
+                -20.3400, // ~37.8 km (<= 45 km, dentro do Anel 4 de 0.36°)
             longitude: -44.0000,
-            distanciasPorCroquiMetros: <String, int>{'pico_a': 8000},
+            distanciasPorCroquiMetros: <String, int>{'pico_a': 210000},
           ),
           const NoEstrada(
             noOsmId: 202,
-            latitude: -20.2600, // ~28.8 km (> 25 km)
+            latitude: -20.4600, // ~51.1 km (> 45 km)
             longitude: -44.0000,
-            distanciasPorCroquiMetros: <String, int>{'pico_a': 4000},
+            distanciasPorCroquiMetros: <String, int>{'pico_a': 180000},
           ),
         ];
 
@@ -246,13 +247,18 @@ void main() {
 
   group('CalculadoraDistanciaEstrada', () {
     test(
-      'calcula tempo de acesso U -> K (24 km/h até 3 km e 40 km/h acima de 3 km) e escolhe o nó que minimiza o tempo total',
+      'calcula tempo de acesso U -> K (24 km/h até 3 km e 48 km/h acima de 3 km) e escolhe o nó que minimiza o tempo total',
       () {
         // Testa diretamente o cálculo de tempo de acesso:
-        // 7000 m de estrada (3 km a 24 km/h = 7.5 min + 4 km a 40 km/h = 6.0 min -> 13.5 min)
+        // 7000 m de estrada (3 km a 24 km/h = 7.5 min + 4 km a 48 km/h = 5.0 min -> 12.5 min)
         expect(
           CalculadoraDistanciaEstrada.calcularTempoAcessoMinutos(7000.0),
-          closeTo(13.5, 1e-6),
+          closeTo(12.5, 1e-6),
+        );
+        // 11000 m de estrada (3 km a 24 km/h = 7.5 min + 8 km a 48 km/h = 10.0 min -> 17.5 min)
+        expect(
+          CalculadoraDistanciaEstrada.calcularTempoAcessoMinutos(11000.0),
+          closeTo(17.5, 1e-6),
         );
         // 1200 m de estrada (1.2 km a 24 km/h = 3.0 min)
         expect(
@@ -653,6 +659,46 @@ void main() {
         expect(estimativa.possuiEstimativaTempo, isTrue);
         expect(estimativa.duracaoMinutos, greaterThanOrEqualTo(80));
         expect(estimativa.distanciaMetros, greaterThan(65000));
+      },
+    );
+
+    test(
+      'captura nó do Anel 4 a 38 km (dentro do raio de 45 km) para pico a até 300 km por estrada mesmo com 7 nós locais próximos',
+      () {
+        final nos = <NoEstrada>[
+          for (var i = 1; i <= 7; i++)
+            NoEstrada(
+              noOsmId: 4000 + i,
+              latitude: -20.0000 - i * 0.003,
+              longitude: -44.0000,
+              distanciasPorCroquiMetros: const <String, int>{
+                'pico_local': 15000,
+              },
+              duracoesPorCroquiMinutos: const <String, int>{'pico_local': 25},
+            ),
+          const NoEstrada(
+            noOsmId: 4100,
+            latitude: -20.3400, // ~37.8 km ao sul (Anel 4 de 0.36°)
+            longitude: -44.0000,
+            distanciasPorCroquiMetros: <String, int>{
+              'arcos_novo_mundo': 210000,
+            },
+            duracoesPorCroquiMinutos: <String, int>{'arcos_novo_mundo': 170},
+          ),
+        ];
+
+        final calculadora = CalculadoraDistanciaEstrada(nos: nos);
+        final estimativa = calculadora.calcularEstimativaViagem(
+          latitudeUsuario: -20.0000,
+          longitudeUsuario: -44.0000,
+          identificadorCroqui: 'arcos_novo_mundo',
+          latitudePico: -20.3449,
+          longitudePico: -45.5770,
+        );
+
+        expect(estimativa.possuiEstimativaTempo, isTrue);
+        expect(estimativa.duracaoMinutos, greaterThan(170));
+        expect(estimativa.distanciaMetros, greaterThan(250000));
       },
     );
   });

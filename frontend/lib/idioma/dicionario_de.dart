@@ -229,6 +229,7 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
   ChaveTexto.viagemSheetDistanciaEstradaRotulo: 'Straßenentfernung',
   ChaveTexto.viagemSheetNotaExplicativa:
       'Offline anhand der Straßen und Tempolimits von OpenStreetMap ab deinem aktuellen Standort berechnet. Echtzeitverkehr ist nicht enthalten — zu Stoßzeiten kann es länger dauern.',
+  ChaveTexto.viagemSheetVerTransitoMapsBtn: 'Verkehr in Google Maps ansehen',
   ChaveTexto.viagemSheetFecharBtn: 'Verstanden',
   ChaveTexto.estiloAVista: 'Onsight',
   ChaveTexto.estiloFlash: 'Flash',

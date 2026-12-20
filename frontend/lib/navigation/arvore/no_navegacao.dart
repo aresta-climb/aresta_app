@@ -53,6 +53,9 @@ abstract class NavNode {
 
   /// Apelido em português brasileiro para [path].
   List<NavNode> get caminho => path;
+
+  /// Identificador do croqui associado a este nó, quando pertence ao contexto de um pico.
+  String? get cragIdAssociado => null;
 }
 
 /// Classe base abstrata para nós cujo conteúdo depende do identificador de um Pico ([cragId]).
@@ -64,6 +67,9 @@ abstract class PicoContextNode extends NavNode {
     required this.cragId,
     super.parent,
   });
+
+  @override
+  String? get cragIdAssociado => cragId;
 
   @override
   bool isSameNode(NavNode other) {

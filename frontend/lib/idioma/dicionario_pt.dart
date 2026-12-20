@@ -230,6 +230,7 @@ const Map<ChaveTexto, String> dicionarioPortugues = {
   ChaveTexto.viagemSheetDistanciaEstradaRotulo: 'Distância por estrada',
   ChaveTexto.viagemSheetNotaExplicativa:
       'Calculado offline pelas vias e limites do OpenStreetMap a partir da sua localização atual. Não considera trânsito em tempo real — em horários de pico o trajeto pode levar mais tempo.',
+  ChaveTexto.viagemSheetVerTransitoMapsBtn: 'Ver trânsito no Google Maps',
   ChaveTexto.viagemSheetFecharBtn: 'Entendi',
   ChaveTexto.estiloAVista: 'À Vista',
   ChaveTexto.estiloFlash: 'Flash',

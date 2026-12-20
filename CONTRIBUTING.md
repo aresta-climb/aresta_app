@@ -9,7 +9,7 @@ Obrigado pelo interesse em contribuir com o Aresta! Confira também o **portal u
 Para evitar retrabalho e alinhar produto e arquitetura antes de programar, adotamos um fluxo claro conforme a natureza da contribuição:
 
 - **Funcionalidades novas, novos fluxos de UX ou mudanças em contratos compartilhados**:
-  1. Exigem uma **PEA (*Proposta de Evolução do Aresta*)** previamente discutida e com `Status: Aprovada` em [`aresta_api/peas/`](https://github.com/aresta-climb/aresta_api/tree/main/peas) (use `/explorar-pea` → `/grill-me` → `/propor-pea`, ou preencha a Camada 1 de `PEA-modelo.md`).
+  1. Exigem uma **PEA (*Proposta de Evolução do Aresta*)** previamente discutida, aprovada e integrada na branch `main` em [`aresta_api/peas/`](https://github.com/aresta-climb/aresta_api/tree/main/peas) — sem campo `Status` redundante (antes do merge na `main` a proposta é rascunho em revisão; use `/explorar-pea` → `/grill-me` → `/propor-pea`, ou preencha a Camada 1 de `PEA-modelo.md` com `- **Status**: Rascunho`).
   2. Com a PEA aprovada, elabore o planejamento técnico local em `openspec/changes/` referenciando `PEA-NNNN`.
   3. Implemente via TDD e abra o Pull Request informando o código `PEA-NNNN` na descrição.
 - **Bugfixes, issues do Sentry / Robô Caótico, otimizações de performance e refatorações internas**:
