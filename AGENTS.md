@@ -67,7 +67,7 @@ O Isolate principal de interface gráfica (UI Isolate do Flutter) **JAMAIS** dev
 - **Restrição Estrita a Ambientes de Teste**: Dados simulados, *fixtures* sintéticas e bibliotecas de Fakes determinísticos (`*_fake.dart`) são permitidos **exclusivamente** dentro de diretórios e ambientes isolados de teste (`frontend/test/`, `*_test.ts`), jamais podendo ser importados, embarcados ou referenciados pelo código de produção.
 
 ## XII. Governança de Propostas de Evolução do Aresta (PEAs) e Pull Requests
-- **PEA Aprovada antes de Funcionalidades Novas**: é proibido iniciar mudanças OpenSpec ou código de funcionalidades novas ou alterações de contratos sem uma `PEA-NNNN` com `Status: Aprovada` em `frontend/lib/aresta_api/peas/`. Caso não exista PEA aprovada, interrompa imediatamente e conduza `/explorar-pea` (seguido de `/grill-me` e `/propor-pea`).
+- **PEA Aprovada antes de Funcionalidades Novas**: é proibido iniciar mudanças OpenSpec ou código de funcionalidades novas ou alterações de contratos sem uma `PEA-NNNN` aprovada e integrada na branch `main` em `frontend/lib/aresta_api/peas/` (sem campo `Status` de exceção como `Rascunho` ou `Rejeitada`). Caso não exista PEA aprovada, interrompa imediatamente e conduza `/explorar-pea` (seguido de `/grill-me` e `/propor-pea`).
 - **OpenSpec antes de Código de Funcionalidades Novas**: após a aprovação da PEA, é obrigatório detalhar a mudança no `openspec/` local deste repositório antes de escrever código de produção.
 - **Via Rápida para Correções**: bugfixes, issues do Sentry / Robô Caótico, otimizações internas e refatorações sem alterar produto dispensam PEA (sendo o OpenSpec técnico opcional), mas exigem TDD e envio via Pull Request (sem `git push` direto na `main`).
 
