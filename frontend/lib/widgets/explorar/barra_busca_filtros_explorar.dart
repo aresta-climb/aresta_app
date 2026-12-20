@@ -15,8 +15,10 @@ export 'modal_filtros_ordenacao_explorar.dart';
 
 /// Barra superior flutuante da aba unificada `Explorar` (Dumb UI).
 ///
-/// Reúne pesquisa difusa textual, botão de abertura do modal `Filtros e Ordenação`
-/// com contador de recortes ativos e fileira horizontal de chips removíveis.
+/// Reúne pesquisa difusa textual (com desfoco automático em toques externos
+/// e preservação do estado de foco ao limpar pelo botão `X`), botão de abertura
+/// do modal `Filtros e Ordenação` com contador de recortes ativos e fileira
+/// horizontal de chips removíveis.
 class BarraBuscaFiltrosExplorar extends StatefulWidget {
   final ExplorarViewModel viewModel;
   final VoidCallback? aoSincronizar;
@@ -36,6 +38,7 @@ class BarraBuscaFiltrosExplorar extends StatefulWidget {
 
 class _BarraBuscaFiltrosExplorarState extends State<BarraBuscaFiltrosExplorar> {
   final TextEditingController _controladorTexto = TextEditingController();
+  final FocusNode _focoBusca = FocusNode();
 
   @override
   void initState() {
@@ -57,6 +60,7 @@ class _BarraBuscaFiltrosExplorarState extends State<BarraBuscaFiltrosExplorar> {
   @override
   void dispose() {
     widget.viewModel.removeListener(_sincronizarTextoComViewModel);
+    _focoBusca.dispose();
     _controladorTexto.dispose();
     super.dispose();
   }
@@ -93,61 +97,67 @@ class _BarraBuscaFiltrosExplorarState extends State<BarraBuscaFiltrosExplorar> {
               Row(
                 children: [
                   Expanded(
-                    child: Container(
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: const Color(0xDF141920),
-                        borderRadius: BorderRadius.circular(22),
-                        border: Border.all(color: Colors.white12),
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.search_rounded,
-                            color: colors.ashGrey,
-                            size: 19,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: TextField(
-                              controller: _controladorTexto,
-                              onChanged: vm.alterarTermoBusca,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 13.5,
-                              ),
-                              decoration: InputDecoration(
-                                isDense: true,
-                                border: InputBorder.none,
-                                hintText: context.tr(
-                                  ChaveTexto.explorarBuscaHint,
+                    child: TextFieldTapRegion(
+                      child: Container(
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: const Color(0xDF141920),
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(color: Colors.white12),
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.search_rounded,
+                              color: colors.ashGrey,
+                              size: 19,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: TextField(
+                                controller: _controladorTexto,
+                                focusNode: _focoBusca,
+                                textInputAction: TextInputAction.search,
+                                onSubmitted: (_) => _focoBusca.unfocus(),
+                                onTapUpOutside: (_) => _focoBusca.unfocus(),
+                                onChanged: vm.alterarTermoBusca,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13.5,
                                 ),
-                                hintStyle: TextStyle(
-                                  color: colors.ashGrey,
-                                  fontSize: 13,
+                                decoration: InputDecoration(
+                                  isDense: true,
+                                  border: InputBorder.none,
+                                  hintText: context.tr(
+                                    ChaveTexto.explorarBuscaHint,
+                                  ),
+                                  hintStyle: TextStyle(
+                                    color: colors.ashGrey,
+                                    fontSize: 13,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                          if (vm.termoBusca.isNotEmpty)
-                            InkWell(
-                              key: const Key('botao_limpar_busca_explorar'),
-                              borderRadius: BorderRadius.circular(12),
-                              onTap: () {
-                                _controladorTexto.clear();
-                                vm.alterarTermoBusca('');
-                              },
-                              child: Padding(
-                                padding: const EdgeInsets.all(4),
-                                child: Icon(
-                                  Icons.close_rounded,
-                                  size: 17,
-                                  color: colors.ashGrey,
+                            if (vm.termoBusca.isNotEmpty)
+                              InkWell(
+                                key: const Key('botao_limpar_busca_explorar'),
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: () {
+                                  _controladorTexto.clear();
+                                  vm.alterarTermoBusca('');
+                                },
+                                child: Padding(
+                                  padding: const EdgeInsets.all(4),
+                                  child: Icon(
+                                    Icons.close_rounded,
+                                    size: 17,
+                                    color: colors.ashGrey,
+                                  ),
                                 ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -314,7 +324,7 @@ class _BarraBuscaFiltrosExplorarState extends State<BarraBuscaFiltrosExplorar> {
                                 ),
                               ),
                               onTap: () {
-                                FocusScope.of(context).unfocus();
+                                _focoBusca.unfocus();
                                 _controladorTexto.clear();
                                 vm.selecionarCroquiNaBuscaComLocalizacao(
                                   sugestoes[i].id,

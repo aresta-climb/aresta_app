@@ -124,21 +124,14 @@ class _NoKd {
   final _NoKd? esquerda;
   final _NoKd? direita;
 
-  const _NoKd({
-    required this.no,
-    this.esquerda,
-    this.direita,
-  });
+  const _NoKd({required this.no, this.esquerda, this.direita});
 }
 
 class _CandidatoVizinho {
   final NoEstrada no;
   final double distanciaMetros;
 
-  const _CandidatoVizinho({
-    required this.no,
-    required this.distanciaMetros,
-  });
+  const _CandidatoVizinho({required this.no, required this.distanciaMetros});
 }
 
 /// Árvore espacial 2D (KD-Tree) construída em memória sobre os nós da malha rodoviária
@@ -159,12 +152,10 @@ class ArvoreKdNosEstrada {
 
   /// Constrói uma KD-Tree 2D balanceada a partir da coleção de nós rodoviários.
   ArvoreKdNosEstrada(List<NoEstrada> nos)
-      : _tamanho = nos.length,
-        _raiz = _construirSubarvore(nos, 0);
+    : _tamanho = nos.length,
+      _raiz = _construirSubarvore(nos, 0);
 
-  const ArvoreKdNosEstrada._vazia()
-      : _raiz = null,
-        _tamanho = 0;
+  const ArvoreKdNosEstrada._vazia() : _raiz = null, _tamanho = 0;
 
   /// Indica se a árvore não possui nenhum nó indexado.
   bool get estaVazia => _raiz == null;
@@ -218,12 +209,36 @@ class ArvoreKdNosEstrada {
     return melhores.map((c) => c.no).toList(growable: false);
   }
 
+  /// Busca todos os nós da árvore dentro de [raioMaximoMetros] da coordenada
+  /// ([latitude], [longitude]), ordenados da menor para a maior distância geodésica.
+  ///
+  /// Permite que a calculadora avalie os até `6` nós mais próximos **de cada pico**
+  /// sem que nós densos de Anel 1/2 de picos locais expulsem nós do Anel 3 de picos regionais.
+  List<NoEstrada> buscarNoRaio({
+    required double latitude,
+    required double longitude,
+    double raioMaximoMetros = 25000.0,
+  }) {
+    final encontrados = <_CandidatoVizinho>[];
+    _buscarRecursivo(
+      atual: _raiz,
+      latitude: latitude,
+      longitude: longitude,
+      profundidade: 0,
+      limite: null,
+      raioMaximoMetros: raioMaximoMetros,
+      melhores: encontrados,
+    );
+    encontrados.sort((a, b) => a.distanciaMetros.compareTo(b.distanciaMetros));
+    return encontrados.map((c) => c.no).toList(growable: false);
+  }
+
   void _buscarRecursivo({
     required _NoKd? atual,
     required double latitude,
     required double longitude,
     required int profundidade,
-    required int limite,
+    required int? limite,
     required double raioMaximoMetros,
     required List<_CandidatoVizinho> melhores,
   }) {
@@ -240,14 +255,13 @@ class ArvoreKdNosEstrada {
 
     if (distanciaAteNo <= raioMaximoMetros) {
       melhores.add(
-        _CandidatoVizinho(
-          no: atual.no,
-          distanciaMetros: distanciaAteNo,
-        ),
+        _CandidatoVizinho(no: atual.no, distanciaMetros: distanciaAteNo),
       );
-      melhores.sort((a, b) => a.distanciaMetros.compareTo(b.distanciaMetros));
-      if (melhores.length > limite) {
-        melhores.removeLast();
+      if (limite != null) {
+        melhores.sort((a, b) => a.distanciaMetros.compareTo(b.distanciaMetros));
+        if (melhores.length > limite) {
+          melhores.removeLast();
+        }
       }
     }
 
@@ -272,10 +286,10 @@ class ArvoreKdNosEstrada {
     final cotaInferiorPlanoMetros = usarLatitude
         ? diferencaGraus.abs() * _metrosPorGrauLatitude
         : diferencaGraus.abs() *
-            _metrosPorGrauLongitudeEquador *
-            math.cos(latitude * math.pi / 180.0).abs();
+              _metrosPorGrauLongitudeEquador *
+              math.cos(latitude * math.pi / 180.0).abs();
 
-    final limiarPoda = melhores.length < limite
+    final limiarPoda = (limite == null || melhores.length < limite)
         ? raioMaximoMetros
         : melhores.last.distanciaMetros;
 
@@ -295,9 +309,9 @@ class ArvoreKdNosEstrada {
 
 /// Calculadora offline de tempo (sem trânsito) e distância rodoviária estimada entre a posição do usuário e os croquis.
 ///
-/// Combina a busca logarítmica dos até $k = 6$ nós mais próximos num raio de 25 km na [ArvoreKdNosEstrada]
-/// (para picos na malha local de até ~200 km), a avaliação de portais de borda (`na_borda = 1`) para picos
-/// distantes ($> 180\text{ km}$) e o fallback geodésico para croquis sem malha pré-computada.
+/// Combina a busca na [ArvoreKdNosEstrada] pelos nós dentro de 25 km (avaliando os até $k = 6$
+/// nós mais próximos **por pico** na malha local de até ~200 km), a avaliação de portais de borda
+/// (`na_borda = 1`) para picos distantes ($> 180\text{ km}$) e o fallback geodésico para croquis sem malha pré-computada.
 class CalculadoraDistanciaEstrada {
   /// Fator médio de tortuosidade rodoviária aplicado a trechos estimados em linha reta
   /// (conexão inicial do usuário até a malha ou aproximação inter-regional até portais de borda).
@@ -307,8 +321,8 @@ class CalculadoraDistanciaEstrada {
   /// garantindo cobertura contínua inclusive na diagonal das células de `0.18°` do Anel 3.
   static const double raioCapturaMalhaMetros = 25000.0;
 
-  /// Quantidade máxima de nós vizinhos avaliados ao redor do usuário para escolher o ponto de entrada
-  /// que minimiza o tempo total de direção até o pico.
+  /// Quantidade máxima de nós vizinhos mais próximos avaliados **por pico** para escolher o ponto
+  /// de entrada que minimiza o tempo total de direção sem induzir atalhos artificiais sobre serras.
   static const int quantidadeVizinhos = 6;
 
   final ArvoreKdNosEstrada _arvoreNos;
@@ -319,17 +333,16 @@ class CalculadoraDistanciaEstrada {
     required List<NoEstrada> nos,
     Map<String, List<PortalBordaPico>> portaisPorCroqui =
         const <String, List<PortalBordaPico>>{},
-  })  : _arvoreNos = ArvoreKdNosEstrada(nos),
-        _portaisPorCroqui = portaisPorCroqui;
+  }) : _arvoreNos = ArvoreKdNosEstrada(nos),
+       _portaisPorCroqui = portaisPorCroqui;
 
   /// Cria uma calculadora sem malha rodoviária carregada, operando em fallback geodésico direto.
   const CalculadoraDistanciaEstrada.vazia()
-      : _arvoreNos = const ArvoreKdNosEstrada._vazia(),
-        _portaisPorCroqui = const <String, List<PortalBordaPico>>{};
+    : _arvoreNos = const ArvoreKdNosEstrada._vazia(),
+      _portaisPorCroqui = const <String, List<PortalBordaPico>>{};
 
   /// Indica se há malha rodoviária carregada em memória.
-  bool get possuiMalha =>
-      !_arvoreNos.estaVazia || _portaisPorCroqui.isNotEmpty;
+  bool get possuiMalha => !_arvoreNos.estaVazia || _portaisPorCroqui.isNotEmpty;
 
   /// Calcula o tempo estimado de acesso inicial em minutos para percorrer [distanciaEstradaMetros]
   /// do usuário até o nó de entrada $K$ da malha:
@@ -342,16 +355,16 @@ class CalculadoraDistanciaEstrada {
         60.0;
   }
 
-  /// Busca uma única vez os até [quantidadeVizinhos] nós rodoviários mais próximos do usuário
-  /// dentro de [raioCapturaMalhaMetros] para reutilização no cálculo de múltiplos picos.
+  /// Busca uma única vez todos os nós rodoviários dentro de [raioCapturaMalhaMetros] do usuário,
+  /// ordenados por distância crescente, para reutilização na avaliação dos até [quantidadeVizinhos]
+  /// nós mais próximos de cada pico em lote.
   List<NoEstrada> buscarNosProximos({
     required double latitudeUsuario,
     required double longitudeUsuario,
   }) {
-    return _arvoreNos.buscarMaisProximos(
+    return _arvoreNos.buscarNoRaio(
       latitude: latitudeUsuario,
       longitude: longitudeUsuario,
-      limite: quantidadeVizinhos,
       raioMaximoMetros: raioCapturaMalhaMetros,
     );
   }
@@ -377,7 +390,8 @@ class CalculadoraDistanciaEstrada {
       );
     }
 
-    final nosProximos = nosProximosPrecalculados ??
+    final nosProximos =
+        nosProximosPrecalculados ??
         buscarNosProximos(
           latitudeUsuario: latitudeUsuario,
           longitudeUsuario: longitudeUsuario,
@@ -386,6 +400,7 @@ class CalculadoraDistanciaEstrada {
     double? menorTempoMalha;
     double? distanciaDoMenorTempo;
     double? menorDistanciaSemTempo;
+    var nosAvaliadosDoCroqui = 0;
 
     for (final no in nosProximos) {
       final distanciaEstradaAtePico =
@@ -404,7 +419,8 @@ class CalculadoraDistanciaEstrada {
 
         if (duracaoEstradaAtePico > 0 || distanciaEstradaAtePico == 0) {
           final tempoTotal =
-              calcularTempoAcessoMinutos(distanciaAcesso) + duracaoEstradaAtePico;
+              calcularTempoAcessoMinutos(distanciaAcesso) +
+              duracaoEstradaAtePico;
           if (menorTempoMalha == null || tempoTotal < menorTempoMalha) {
             menorTempoMalha = tempoTotal;
             distanciaDoMenorTempo = distanciaTotal;
@@ -412,6 +428,10 @@ class CalculadoraDistanciaEstrada {
         } else if (menorDistanciaSemTempo == null ||
             distanciaTotal < menorDistanciaSemTempo) {
           menorDistanciaSemTempo = distanciaTotal;
+        }
+        nosAvaliadosDoCroqui++;
+        if (nosAvaliadosDoCroqui >= quantidadeVizinhos) {
+          break;
         }
       }
     }
@@ -424,9 +444,7 @@ class CalculadoraDistanciaEstrada {
     }
 
     if (menorDistanciaSemTempo != null) {
-      return EstimativaViagemPico(
-        distanciaMetros: menorDistanciaSemTempo,
-      );
+      return EstimativaViagemPico(distanciaMetros: menorDistanciaSemTempo);
     }
 
     final portais = _portaisPorCroqui[identificadorCroqui];
@@ -439,19 +457,19 @@ class CalculadoraDistanciaEstrada {
           portal.latitude,
           portal.longitude,
         );
-        final distanciaTotal = distanciaAtePortal * fatorTortuosidade +
+        final distanciaTotal =
+            distanciaAtePortal * fatorTortuosidade +
             portal.distanciaEstradaAtePicoMetros;
         if (distanciaTotal < menorDistanciaPortal) {
           menorDistanciaPortal = distanciaTotal;
         }
       }
-      return EstimativaViagemPico(
-        distanciaMetros: menorDistanciaPortal,
-      );
+      return EstimativaViagemPico(distanciaMetros: menorDistanciaPortal);
     }
 
     return EstimativaViagemPico(
-      distanciaMetros: Geolocator.distanceBetween(
+      distanciaMetros:
+          Geolocator.distanceBetween(
             latitudeUsuario,
             longitudeUsuario,
             latitudePico,

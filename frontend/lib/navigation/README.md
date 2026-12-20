@@ -45,7 +45,7 @@ lib/navigation/
 - **`NavNode`**: Armazena somente identificadores em texto (`cragId`, `setorNome`, `escaladaNome`, `mapaCaminhoImagem`), sem reter instâncias Protobuf.
 - **`ArvoreNavegacao`**: Imutável. Calcula transições (`navegarPara`), retorno (`voltar`, saltando `PerfilNode` quando o usuário não está autenticado), retorno à raiz (`irParaRaiz`) e poda de nós do Mapa Global clássico (`podarNosMapaGlobal`) quando o novo Mapa 3D experimental é ativado.
 - **`PageListenableBuilder`**: Lê os IDs do `NavNode` e injeta os objetos atuais de `DatasetRepository` na página, atualizando a UI quando o croqui muda em segundo plano.
-- **`TreeNavigationWrapper`**: Mantém as 4 abas base (`Início`, `Explorar`, `Comunidade` e `Perfil`) em um `IndexedStack` (pausando `TickerMode` nas abas inativas ou cobertas), empilha `MeusCroquisNode` e subpáginas declarativamente em `Navigator(pages: ...)` preservando chaves únicas por `cragId` e trata o botão voltar do sistema via `PopScope`.
+- **`TreeNavigationWrapper`**: Mantém as 4 abas base (`Início`, `Explorar`, `Comunidade` e `Perfil`) em um `IndexedStack` (pausando `TickerMode` e isolando foco via `ExcludeFocus` nas abas inativas ou cobertas para evitar restauração involuntária de campos de texto ao retornar), empilha `MeusCroquisNode` e subpáginas declarativamente em `Navigator(pages: ...)` preservando chaves únicas por `cragId` e trata o botão voltar do sistema via `PopScope`.
 
 ## Uso da API `AppNav`
 
