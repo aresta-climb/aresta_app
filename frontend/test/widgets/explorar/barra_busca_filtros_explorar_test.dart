@@ -349,5 +349,135 @@ void main() {
         expect(viewModel.totalFiltrosAtivos, equals(0));
       },
     );
+
+    testWidgets(
+      'des-seleciona a caixa de busca ao tocar fora mantendo o texto digitado',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Column(
+                children: [
+                  BarraBuscaFiltrosExplorar(viewModel: viewModel),
+                  const Expanded(
+                    child: Center(
+                      child: Text('Area Externa Explorar'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final campo = find.byType(TextField);
+        await tester.tap(campo);
+        await tester.pump();
+        await tester.enterText(campo, 'Cipó');
+        await tester.pump();
+
+        EditableText textoEditavel() =>
+            tester.widget<EditableText>(find.byType(EditableText));
+        expect(textoEditavel().focusNode.hasFocus, isTrue);
+
+        // Tocar fora da pilula de busca des-seleciona o campo mantendo o termo
+        await tester.tap(find.text('Area Externa Explorar'));
+        await tester.pump();
+
+        expect(textoEditavel().focusNode.hasFocus, isFalse);
+        expect(viewModel.termoBusca, equals('Cipó'));
+        expect(textoEditavel().controller.text, equals('Cipó'));
+        await tester.pump(const Duration(milliseconds: 600));
+      },
+    );
+
+    testWidgets(
+      'des-seleciona a caixa de busca ao submeter pelo teclado mantendo o texto digitado',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: BarraBuscaFiltrosExplorar(viewModel: viewModel),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final campo = find.byType(TextField);
+        await tester.tap(campo);
+        await tester.pump();
+        await tester.enterText(campo, 'Ouro');
+        await tester.pump();
+
+        EditableText textoEditavel() =>
+            tester.widget<EditableText>(find.byType(EditableText));
+        expect(textoEditavel().focusNode.hasFocus, isTrue);
+
+        await tester.testTextInput.receiveAction(TextInputAction.search);
+        await tester.pump();
+
+        expect(textoEditavel().focusNode.hasFocus, isFalse);
+        expect(viewModel.termoBusca, equals('Ouro'));
+        expect(textoEditavel().controller.text, equals('Ouro'));
+        await tester.pump(const Duration(milliseconds: 600));
+      },
+    );
+
+    testWidgets(
+      'botao limpar mantem o foco quando a caixa estava aberta e mantem des-selecionada quando estava fechada',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Column(
+                children: [
+                  BarraBuscaFiltrosExplorar(viewModel: viewModel),
+                  const Expanded(
+                    child: Center(
+                      child: Text('Area Externa Limpar'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        EditableText textoEditavel() =>
+            tester.widget<EditableText>(find.byType(EditableText));
+
+        // Cenario 1: caixa aberta (focada) -> limpar texto mantem foco aberto
+        final campo = find.byType(TextField);
+        await tester.tap(campo);
+        await tester.pump();
+        await tester.enterText(campo, 'Cipó');
+        await tester.pump();
+        expect(textoEditavel().focusNode.hasFocus, isTrue);
+
+        await tester.tap(find.byKey(const Key('botao_limpar_busca_explorar')));
+        await tester.pump();
+
+        expect(viewModel.termoBusca, isEmpty);
+        expect(textoEditavel().controller.text, isEmpty);
+        expect(textoEditavel().focusNode.hasFocus, isTrue);
+
+        // Cenario 2: caixa fechada (des-selecionada) com termo -> limpar texto mantem fechada
+        await tester.enterText(campo, 'Ouro');
+        await tester.pump();
+        await tester.tap(find.text('Area Externa Limpar'));
+        await tester.pump();
+        expect(textoEditavel().focusNode.hasFocus, isFalse);
+
+        await tester.tap(find.byKey(const Key('botao_limpar_busca_explorar')));
+        await tester.pump();
+
+        expect(viewModel.termoBusca, isEmpty);
+        expect(textoEditavel().controller.text, isEmpty);
+        expect(textoEditavel().focusNode.hasFocus, isFalse);
+        await tester.pump(const Duration(milliseconds: 600));
+      },
+    );
   });
 }

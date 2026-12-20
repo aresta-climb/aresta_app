@@ -195,4 +195,61 @@ void main() {
       expect(find.byType(CragCard), findsWidgets);
     },
   );
+
+  testWidgets(
+    'rolar a lista classica des-seleciona a caixa de busca mantendo o termo digitado',
+    (tester) async {
+      late ExplorarViewModel viewModel;
+      await tester.runAsync(() async {
+        viewModel = ExplorarViewModel(
+          repositorioDataset: repo,
+          servicoSincronizacao: sync,
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+      });
+      addTearDown(viewModel.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+          home: Scaffold(
+            body: ListaCatalogoExplorarClassica(
+              viewModel: viewModel,
+              aoAbrirPico: (_) {},
+              aoBaixarPico: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final campo = find.byType(TextField);
+      await tester.tap(campo);
+      await tester.pump();
+      await tester.enterText(campo, 'Pico');
+      await tester.pump();
+
+      EditableText textoEditavel() =>
+          tester.widget<EditableText>(find.byType(EditableText));
+      expect(textoEditavel().focusNode.hasFocus, isTrue);
+
+      final gesto = await tester.startGesture(
+        tester.getCenter(
+          find.byKey(const Key('scroll_vertical_lista_classica_explorar')),
+        ),
+      );
+      await gesto.moveBy(const Offset(0, -40));
+      await tester.pump();
+      await gesto.moveBy(const Offset(0, -80));
+      await tester.pump();
+
+      // Mesmo antes de soltar o dedo, iniciar a rolagem ja deve desfocar a busca
+      expect(textoEditavel().focusNode.hasFocus, isFalse);
+      expect(viewModel.termoBusca, equals('Pico'));
+
+      await gesto.up();
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+    },
+  );
 }

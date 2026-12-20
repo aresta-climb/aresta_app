@@ -1260,5 +1260,178 @@ void main() {
         expect(controller.currentNode, isA<BrowseNode>());
       },
     );
+
+    testWidgets(
+      'trocar de aba saindo de Explorar e voltar preserva o texto buscado sem reabrir foco na caixa de busca',
+      (tester) async {
+        ControladorExploracaoClimaBeta.instancia.restaurarPadraoEmMemoria();
+        addTearDown(
+          ControladorExploracaoClimaBeta.instancia.restaurarPadraoEmMemoria,
+        );
+
+        repo.activeDataset.value = TopoDataset(
+          picosDisponiveis: [
+            const ResumoPico(
+              id: 'cipo',
+              nome: 'Serra do Cipó',
+              local: 'MG',
+              isDownloaded: false,
+            ),
+          ],
+          picosBaixados: const [],
+          croquisBaixados: const [],
+        );
+
+        final controller = TreeNavigationController(
+          estadoInicial: const ArvoreNavegacao(
+            noAtual: BrowseNode(HomeNode()),
+          ),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: repo,
+              syncService: syncService,
+              treeController: controller,
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        final campoBusca = find.descendant(
+          of: find.byType(ExplorarPage),
+          matching: find.byType(TextField),
+        );
+        await tester.tap(campoBusca);
+        await tester.pump();
+        await tester.enterText(campoBusca, 'Cipó');
+        await tester.pump();
+
+        EditableText textoEditavelBusca() => tester.widget<EditableText>(
+          find.descendant(
+            of: find.byType(ExplorarPage, skipOffstage: false),
+            matching: find.byType(EditableText, skipOffstage: false),
+            skipOffstage: false,
+          ),
+        );
+        expect(textoEditavelBusca().focusNode.hasFocus, isTrue);
+
+        // Troca de aba via controlador (cobre inclusive mudanca sem toque externo, ex: botao voltar)
+        controller.navigateTo(const ComunidadeNode(HomeNode()));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(textoEditavelBusca().focusNode.hasFocus, isFalse);
+
+        // Retorna para a aba Explorar: texto permanece, mas foco NAO reabre
+        controller.navigateTo(const BrowseNode(HomeNode()));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        expect(textoEditavelBusca().controller.text, equals('Cipó'));
+        expect(textoEditavelBusca().focusNode.hasFocus, isFalse);
+
+        // A caixa continua aceitando foco normalmente quando o usuario tocar nela de novo
+        await tester.tap(campoBusca);
+        await tester.pump();
+        expect(textoEditavelBusca().focusNode.hasFocus, isTrue);
+        await tester.pump(const Duration(milliseconds: 600));
+      },
+    );
+
+    testWidgets(
+      'empilhar rota filha sobre Explorar e voltar preserva o texto buscado sem reabrir foco na caixa de busca',
+      (tester) async {
+        ControladorExploracaoClimaBeta.instancia.restaurarPadraoEmMemoria();
+        addTearDown(
+          ControladorExploracaoClimaBeta.instancia.restaurarPadraoEmMemoria,
+        );
+
+        final pico = Pico()..nome = 'Serra do Cipó';
+        final croqui = Croqui()
+          ..id = 'cipo'
+          ..nome = 'Serra do Cipó'
+          ..picos.add(pico);
+        repo.activeDataset.value = TopoDataset(
+          picosDisponiveis: [
+            const ResumoPico(
+              id: 'cipo',
+              nome: 'Serra do Cipó',
+              local: 'MG',
+              isDownloaded: true,
+            ),
+          ],
+          picosBaixados: [
+            const ResumoPico(
+              id: 'cipo',
+              nome: 'Serra do Cipó',
+              local: 'MG',
+              isDownloaded: true,
+            ),
+          ],
+          croquisBaixados: [croqui],
+        );
+
+        final controller = TreeNavigationController(
+          estadoInicial: const ArvoreNavegacao(
+            noAtual: BrowseNode(HomeNode()),
+          ),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: repo,
+              syncService: syncService,
+              treeController: controller,
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        final campoBusca = find.descendant(
+          of: find.byType(ExplorarPage),
+          matching: find.byType(TextField),
+        );
+        await tester.tap(campoBusca);
+        await tester.pump();
+        await tester.enterText(campoBusca, 'Cipó');
+        await tester.pump();
+
+        EditableText textoEditavelBusca() => tester.widget<EditableText>(
+          find.descendant(
+            of: find.byType(ExplorarPage, skipOffstage: false),
+            matching: find.byType(EditableText, skipOffstage: false),
+            skipOffstage: false,
+          ),
+        );
+        expect(textoEditavelBusca().focusNode.hasFocus, isTrue);
+
+        // Empilha PicoNode sobre Explorar sem toque externo (simula tambem teclado fechado pelo botao voltar do Android)
+        controller.navigateTo(
+          PicoNode(cragId: 'cipo', parent: controller.currentNode),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.byType(PicoDetailsPage), findsOneWidget);
+        expect(textoEditavelBusca().focusNode.hasFocus, isFalse);
+
+        // Volta para a aba Explorar: texto permanece, mas o foco NAO e restaurado no TextField
+        controller.goBack();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(controller.currentNode, isA<BrowseNode>());
+        expect(textoEditavelBusca().controller.text, equals('Cipó'));
+        expect(textoEditavelBusca().focusNode.hasFocus, isFalse);
+        await tester.pump(const Duration(milliseconds: 600));
+      },
+    );
   });
 }

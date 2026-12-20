@@ -112,6 +112,8 @@ class _ListaCatalogoExplorarClassicaState
               child: SingleChildScrollView(
                 key: const Key('scroll_vertical_lista_classica_explorar'),
                 controller: _scrollController,
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
                 physics: const BouncingScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                 child: Column(
