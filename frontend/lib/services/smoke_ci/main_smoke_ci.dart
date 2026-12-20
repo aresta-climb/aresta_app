@@ -15,6 +15,7 @@ import '../clima/servico_clima_altimetria.dart';
 import '../comunidade/cliente_fila_interacoes_supabase.dart';
 import '../comunidade/repositorio_interacoes_via.dart';
 import '../editor_croqui.dart';
+import '../http/sync_dinamico_service.dart';
 import '../http/sync_service.dart';
 import '../preferencias/controlador_exploracao_clima_beta.dart';
 import '../repositorio_dataset.dart';
@@ -41,8 +42,17 @@ Future<void> iniciarSmokeCi() async {
     ControladorIdiomaApp.instancia.carregarDoDisco(),
     ControladorExploracaoClimaBeta.instancia.carregarDoDisco(),
   ]);
-  final datasetRepo = DatasetRepository(editorDeCroqui: editor);
-  final syncService = SyncService(datasetRepository: datasetRepo);
+  final syncDinamicoService = SyncDinamicoService(
+    uriBase: configuracao.uriBase,
+  );
+  final datasetRepo = DatasetRepository(
+    editorDeCroqui: editor,
+    syncDinamicoService: syncDinamicoService,
+  );
+  final syncService = SyncService(
+    datasetRepository: datasetRepo,
+    syncDinamicoService: syncDinamicoService,
+  );
 
   final servicoClima = ServicoClimaAltimetria(
     fonteRemota: ClienteClimaAltimetriaSupabase(
@@ -50,6 +60,7 @@ Future<void> iniciarSmokeCi() async {
       urlBaseClimaDinamico: configuracao.uriBase.toString(),
       chaveAnonima: 'smoke-anon-key-ci',
     ),
+    syncDinamicoService: syncDinamicoService,
   );
   // ignore: invalid_use_of_visible_for_testing_member
   ServicoClimaAltimetria.instancia = servicoClima;
@@ -112,6 +123,7 @@ Future<void> iniciarSmokeCi() async {
     configuracao: configuracao,
     datasetRepo: datasetRepo,
     syncService: syncService,
+    syncDinamicoService: syncDinamicoService,
     repositorioCaderneta: repoCaderneta,
     servicoAutenticacao: servicoAuth,
     repositorioInteracoes: repoInteracoes,

@@ -509,6 +509,29 @@ void main() {
         );
         final indiceDinamico = IndiceDinamico.fromBuffer(bytesDinamico);
         expect(DateTime.tryParse(indiceDinamico.geradoEm), isNotNull);
+        expect(indiceDinamico.resumosPicos, hasLength(1));
+        final resumoDin = indiceDinamico.resumosPicos.single;
+        expect(resumoDin.picoId, equals(ServidorSmokeCi.idCroquiSmoke));
+        expect(resumoDin.arquivos, hasLength(1));
+        final artefatoPrev = resumoDin.arquivos.single;
+        expect(artefatoPrev.tipo, equals(TipoArtefatoDinamico_Enum.PREVISAO));
+
+        final reqPrevisao = await client.getUrl(
+          servidor.uriLocalHost.replace(path: '/${artefatoPrev.caminhoRelativo}'),
+        );
+        final respPrevisao = await reqPrevisao.close();
+        expect(respPrevisao.statusCode, 200);
+        final bytesPrevisao = await respPrevisao.fold<List<int>>(
+          <int>[],
+          (acc, c) => acc..addAll(c),
+        );
+        expect(
+          sha256.convert(bytesPrevisao).toString(),
+          equals(artefatoPrev.checksumSha256),
+        );
+        final previsao = PrevisaoPicoDetalhada.fromBuffer(bytesPrevisao);
+        expect(previsao.picoId, equals(ServidorSmokeCi.idCroquiSmoke));
+        expect(previsao.series, isNotEmpty);
 
         final reqDinamico304 = await client.getUrl(
           servidor.uriLocalHost.replace(path: rotaObterIndiceDinamico),

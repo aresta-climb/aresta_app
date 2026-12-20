@@ -153,6 +153,7 @@ void main() {
           expect(
             relatorio['etapas'],
             containsAll(<String>[
+              'indice_dinamico_e_previsao_validados',
               'atalho_configuracoes_e_idioma_login_ui',
               'foto_perfil_upload_storage_ui',
               'consenso_estatico_sem_pilulas_via_ui',

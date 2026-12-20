@@ -302,6 +302,7 @@ void main() {
       containsAll(<String>[
         'termos_legais_aceitos',
         'croqui_protobuf_aberto',
+        'indice_dinamico_e_previsao_validados',
         'atalho_configuracoes_e_idioma_login_ui',
         'login_magic_code_otp_ui_concluido',
         'login_apple_ui_validado',

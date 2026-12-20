@@ -104,6 +104,10 @@ void main() {
           equals(396),
         );
 
+        final altimetriaDireta = await fake.buscarAltimetriaRemota();
+        expect(altimetriaDireta['urca']!.altitudePicoMetros, equals(396));
+        expect(fake.totalChamadasComAltimetria, equals(3));
+
         final historico = await fake.buscarHistoricoChuva(
           dataMinima: DateTime.utc(2026, 11, 20),
         );
@@ -120,6 +124,7 @@ void main() {
         );
 
         await expectLater(fake.buscarSnapshotRemoto(), throwsStateError);
+        await expectLater(fake.buscarAltimetriaRemota(), throwsStateError);
         await expectLater(
           fake.buscarHistoricoChuva(dataMinima: DateTime.utc(2026, 11, 20)),
           throwsStateError,

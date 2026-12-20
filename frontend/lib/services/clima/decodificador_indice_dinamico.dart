@@ -4,35 +4,129 @@
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:protobuf/protobuf.dart' show PbFieldType;
+
 import '../../aresta_api/proto/generated/dinamico.pb.dart';
 import '../../data/modelos/modelos_clima_pico.dart';
 
-/// Decodificador canônico de `IndiceDinamico` (Protobuf servido em `v1/indice.binarypb`)
-/// para o modelo de domínio [SnapshotClimaAltimetria].
-///
-/// Delega a desserialização binária e as validações Fail-Fast para um Isolate dedicado via
-/// [Isolate.run], garantindo que o UI Isolate permaneça abaixo do orçamento de meio frame
-/// (Princípio IX) sem jamais fabricar zeros sobre sentinelas IEEE-754 `NaN`.
-abstract final class DecodificadorIndiceDinamico {
+/// Referência tipada e validada de um sub-arquivo dinâmico anunciado em `v1/indice.binarypb`.
+class ArtefatoDinamicoDeclarado {
+  final TipoArtefatoDinamico_Enum tipo;
+  final String caminhoRelativo;
+  final String nomeArquivo;
+  final String checksumSha256;
 
-  /// Decodifica [bytes] em segundo plano via [Isolate.run] preservando [etagIndiceDinamico]
-  /// (aparado com `.trim()`, mantendo aspas duplas e eventual prefixo `W/` conforme RFC 9110).
+  const ArtefatoDinamicoDeclarado({
+    required this.tipo,
+    required this.caminhoRelativo,
+    required this.nomeArquivo,
+    required this.checksumSha256,
+  });
+}
+
+/// Resumo dinâmico decodificado e validado de um pico no índice global.
+class ResumoDinamicoPicoDecodificado {
+  final String picoId;
+  final DateTime? atualizadoEm;
+  final NivelAlertaInmet_Enum alertaInmetMaximo;
+  final List<ResumoDiaPrevisao> diasPrevisao;
+  final List<ArtefatoDinamicoDeclarado> arquivos;
+
+  const ResumoDinamicoPicoDecodificado({
+    required this.picoId,
+    required this.atualizadoEm,
+    required this.alertaInmetMaximo,
+    required this.diasPrevisao,
+    required this.arquivos,
+  });
+
+  /// Retorna o artefato declarado para [tipo], ou `null` quando o pico não o anuncia.
+  ArtefatoDinamicoDeclarado? obterArtefato(TipoArtefatoDinamico_Enum tipo) {
+    for (final artefato in arquivos) {
+      if (artefato.tipo == tipo) return artefato;
+    }
+    return null;
+  }
+}
+
+/// Resultado completo da decodificação validada de `v1/indice.binarypb`.
+class IndiceDinamicoDecodificado {
+  final SnapshotClimaAltimetria snapshot;
+  final Map<String, ResumoDinamicoPicoDecodificado> resumosPorPico;
+
+  const IndiceDinamicoDecodificado({
+    required this.snapshot,
+    required this.resumosPorPico,
+  });
+}
+
+/// Decodificador canônico de `IndiceDinamico` (`v1/indice.binarypb`) e `PrevisaoPicoDetalhada`
+/// (`v1/picos/{pico_id}/previsao.binarypb`) com validação estrita Fail-Fast.
+///
+/// Delega a desserialização binária e as checagens de contrato, unicidade e segurança para
+/// um Isolate dedicado via [Isolate.run], preservando o orçamento de meio frame do UI Isolate
+/// (Princípio IX) sem jamais fabricar zeros sobre sentinelas IEEE-754 `NaN` ou `-1`.
+abstract final class DecodificadorIndiceDinamico {
+  /// Padrão seguro exigido para identificadores de pico usados em caminhos de disco e URLs.
+  static final RegExp regexPicoIdValido = RegExp(r'^[A-Za-z0-9_-]+$');
+
+  /// Padrão canônico para checksums SHA-256 hexadecimais minúsculos (64 caracteres).
+  static final RegExp regexSha256Hex = RegExp(r'^[0-9a-f]{64}$');
+
+  static final RegExp _regexDataLocal = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+
+  /// Valida [picoId] contra [regexPicoIdValido], lançando [FormatException] se inseguro.
+  static void validarPicoId(String picoId) {
+    if (!regexPicoIdValido.hasMatch(picoId)) {
+      throw FormatException('pico_id inválido ou inseguro: "$picoId".');
+    }
+  }
+
+  /// Decodifica apenas [SnapshotClimaAltimetria] em segundo plano via [Isolate.run].
   static Future<SnapshotClimaAltimetria> decodificarEmSegundoPlano(
+    Uint8List bytes, {
+    String? etagIndiceDinamico,
+  }) async {
+    final completo = await decodificarIndiceCompletoEmSegundoPlano(
+      bytes,
+      etagIndiceDinamico: etagIndiceDinamico,
+    );
+    return completo.snapshot;
+  }
+
+  /// Decodifica [bytes] de `v1/indice.binarypb` por completo (snapshot + resumos/artefatos)
+  /// em segundo plano via [Isolate.run], preservando [etagIndiceDinamico] conforme RFC 9110.
+  static Future<IndiceDinamicoDecodificado>
+      decodificarIndiceCompletoEmSegundoPlano(
     Uint8List bytes, {
     String? etagIndiceDinamico,
   }) {
     final copiaSegura = Uint8List.fromList(bytes);
     final etag = etagIndiceDinamico;
     return Isolate.run(
-      () => decodificarSincrono(copiaSegura, etagIndiceDinamico: etag),
+      () => decodificarIndiceCompletoSincrono(
+        copiaSegura,
+        etagIndiceDinamico: etag,
+      ),
     );
   }
 
-  /// Executa a desserialização Protobuf e validação estrita Fail-Fast de [bytes].
-  ///
-  /// Lança [FormatException] para violações de invariantes de contrato e propaga
-  /// `InvalidProtocolBufferException` quando o buffer binário estiver truncado ou corrompido.
+  /// Atalho síncrono que devolve apenas [SnapshotClimaAltimetria] validado de [bytes].
   static SnapshotClimaAltimetria decodificarSincrono(
+    Uint8List bytes, {
+    String? etagIndiceDinamico,
+  }) {
+    return decodificarIndiceCompletoSincrono(
+      bytes,
+      etagIndiceDinamico: etagIndiceDinamico,
+    ).snapshot;
+  }
+
+  /// Executa desserialização Protobuf e validação estrita Fail-Fast de `IndiceDinamico`.
+  ///
+  /// Lança [FormatException] para violações de invariantes de contrato/segurança e propaga
+  /// `InvalidProtocolBufferException` quando o buffer binário estiver truncado ou corrompido.
+  static IndiceDinamicoDecodificado decodificarIndiceCompletoSincrono(
     Uint8List bytes, {
     String? etagIndiceDinamico,
   }) {
@@ -43,24 +137,16 @@ abstract final class DecodificadorIndiceDinamico {
     final indice = IndiceDinamico.fromBuffer(bytes);
     final gerado = DateTime.tryParse(indice.geradoEm);
     if (indice.geradoEm.isEmpty || gerado == null) {
-      throw const FormatException(
-        'Timestamp gerado_em inválido em IndiceDinamico.',
-      );
+      throw const FormatException('Timestamp gerado_em inválido em IndiceDinamico.');
     }
 
-    final bolhasChuva = indice.bolhasChuva
-        .map(_converterBolhaChuva)
-        .toList(growable: false);
-    final bolhasIncendio = indice.bolhasIncendio
-        .map(_converterBolhaIncendio)
-        .toList(growable: false);
+    final bolhasChuva = indice.bolhasChuva.map(_converterBolhaChuva).toList(growable: false);
+    final bolhasIncendio = indice.bolhasIncendio.map(_converterBolhaIncendio).toList(growable: false);
 
     final chuva24hPorPico = <String, Chuva24hPico>{};
     for (final registro in indice.chuva24hPorPico) {
       if (registro.picoId.isEmpty) {
-        throw const FormatException(
-          'pico_id vazio em Chuva24hPicoDinamico.',
-        );
+        throw const FormatException('pico_id vazio em Chuva24hPicoDinamico.');
       }
       chuva24hPorPico[registro.picoId] = _converterChuva24h(registro);
     }
@@ -68,9 +154,7 @@ abstract final class DecodificadorIndiceDinamico {
     final picosSobRadar = <String>{};
     for (final picoId in indice.picosSobRadar) {
       if (picoId.isEmpty) {
-        throw const FormatException(
-          'Identificador vazio em picos_sob_radar de IndiceDinamico.',
-        );
+        throw const FormatException('Identificador vazio em picos_sob_radar de IndiceDinamico.');
       }
       picosSobRadar.add(picoId);
     }
@@ -83,8 +167,17 @@ abstract final class DecodificadorIndiceDinamico {
       saudeFontes[fonte.fonteId] = _converterSaudeFonte(fonte);
     }
 
+    final resumosPorPico = <String, ResumoDinamicoPicoDecodificado>{};
+    for (final resumo in indice.resumosPicos) {
+      final decodificado = _converterResumoPico(resumo);
+      if (resumosPorPico.containsKey(decodificado.picoId)) {
+        throw FormatException('pico_id duplicado em resumos_picos: "${decodificado.picoId}".');
+      }
+      resumosPorPico[decodificado.picoId] = decodificado;
+    }
+
     final etagLimpo = etagIndiceDinamico?.trim();
-    return SnapshotClimaAltimetria(
+    final snapshot = SnapshotClimaAltimetria(
       geradoEm: gerado.toUtc(),
       bolhasChuva: List<BolhaChuvaRegional>.unmodifiable(bolhasChuva),
       bolhasIncendio: List<BolhaIncendioRegional>.unmodifiable(bolhasIncendio),
@@ -95,6 +188,231 @@ abstract final class DecodificadorIndiceDinamico {
       etagIndiceDinamico:
           etagLimpo != null && etagLimpo.isNotEmpty ? etagLimpo : null,
     );
+
+    return IndiceDinamicoDecodificado(
+      snapshot: snapshot,
+      resumosPorPico: Map<String, ResumoDinamicoPicoDecodificado>.unmodifiable(
+        resumosPorPico,
+      ),
+    );
+  }
+
+  /// Decodifica e valida `PrevisaoPicoDetalhada` em segundo plano via [Isolate.run].
+  static Future<PrevisaoPicoDetalhada> decodificarPrevisaoEmSegundoPlano(
+    Uint8List bytes,
+  ) {
+    final copiaSegura = Uint8List.fromList(bytes);
+    return Isolate.run(() => decodificarPrevisaoSincrono(copiaSegura));
+  }
+
+  /// Executa desserialização Protobuf e validação estrita Fail-Fast de `PrevisaoPicoDetalhada`.
+  static PrevisaoPicoDetalhada decodificarPrevisaoSincrono(Uint8List bytes) {
+    if (bytes.isEmpty) {
+      throw const FormatException('Payload binário de PrevisaoPicoDetalhada vazio.');
+    }
+
+    final previsao = PrevisaoPicoDetalhada.fromBuffer(bytes);
+    validarPicoId(previsao.picoId);
+
+    final gerado = DateTime.tryParse(previsao.geradoEm);
+    if (previsao.geradoEm.isEmpty || gerado == null) {
+      throw const FormatException('Timestamp gerado_em inválido em PrevisaoPicoDetalhada.');
+    }
+
+    for (final alerta in previsao.alertasInmet) {
+      _validarAlertaInmet(alerta);
+    }
+    for (final serie in previsao.series) {
+      _validarSeriePrevisao(serie);
+    }
+    return previsao;
+  }
+
+  static ResumoDinamicoPicoDecodificado _converterResumoPico(
+    ResumoDinamicoPico resumo,
+  ) {
+    validarPicoId(resumo.picoId);
+
+    DateTime? atualizadoEm;
+    if (resumo.atualizadoEm.isNotEmpty) {
+      final parsed = DateTime.tryParse(resumo.atualizadoEm);
+      if (parsed == null) {
+        throw const FormatException(
+          'Timestamp atualizado_em inválido em ResumoDinamicoPico.',
+        );
+      }
+      atualizadoEm = parsed.toUtc();
+    }
+
+    if (resumo.alertaInmetMaximo == NivelAlertaInmet_Enum.INDEFINIDO) {
+      throw const FormatException(
+        'alerta_inmet_maximo INDEFINIDO em ResumoDinamicoPico.',
+      );
+    }
+
+    for (final dia in resumo.diasPrevisao) {
+      _validarResumoDiaPrevisao(dia);
+    }
+
+    final arquivos = <ArtefatoDinamicoDeclarado>[];
+    final tiposVistos = <TipoArtefatoDinamico_Enum>{};
+    final nomesVistos = <String>{};
+
+    for (final artefato in resumo.arquivos) {
+      if (!artefato.hasTipo() ||
+          artefato.tipo == TipoArtefatoDinamico_Enum.INDEFINIDO) {
+        final campoDesconhecido =
+            artefato.hasTipo() ? null : artefato.unknownFields.getField(1);
+        final ehTipoFuturoValido = campoDesconhecido != null &&
+            campoDesconhecido.varints.isNotEmpty &&
+            campoDesconhecido.fixed32s.isEmpty &&
+            campoDesconhecido.fixed64s.isEmpty &&
+            campoDesconhecido.lengthDelimited.isEmpty &&
+            campoDesconhecido.groups.isEmpty;
+        if (ehTipoFuturoValido) {
+          continue;
+        }
+        throw const FormatException(
+          'TipoArtefatoDinamico ausente, indefinido ou corrompido em ArtefatoDinamicoPico.',
+        );
+      }
+
+      final nomeArquivo = _validarCaminhoRelativo(artefato.caminhoRelativo);
+      if (!regexSha256Hex.hasMatch(artefato.checksumSha256)) {
+        throw FormatException(
+          'checksum_sha256 inválido em ArtefatoDinamicoPico: "${artefato.checksumSha256}".',
+        );
+      }
+      if (!nomesVistos.add(nomeArquivo) || !tiposVistos.add(artefato.tipo)) {
+        throw FormatException(
+          'Artefato duplicado (tipo=${artefato.tipo.name}, arquivo=$nomeArquivo) em "${resumo.picoId}".',
+        );
+      }
+
+      arquivos.add(
+        ArtefatoDinamicoDeclarado(
+          tipo: artefato.tipo,
+          caminhoRelativo: artefato.caminhoRelativo,
+          nomeArquivo: nomeArquivo,
+          checksumSha256: artefato.checksumSha256,
+        ),
+      );
+    }
+
+    return ResumoDinamicoPicoDecodificado(
+      picoId: resumo.picoId,
+      atualizadoEm: atualizadoEm,
+      alertaInmetMaximo: resumo.alertaInmetMaximo,
+      diasPrevisao: List<ResumoDiaPrevisao>.unmodifiable(resumo.diasPrevisao),
+      arquivos: List<ArtefatoDinamicoDeclarado>.unmodifiable(arquivos),
+    );
+  }
+
+  static void _validarResumoDiaPrevisao(ResumoDiaPrevisao dia) {
+    if (!_regexDataLocal.hasMatch(dia.dataLocal) ||
+        DateTime.tryParse(dia.dataLocal) == null) {
+      throw FormatException(
+        'data_local inválida em ResumoDiaPrevisao: "${dia.dataLocal}".',
+      );
+    }
+    if (dia.totalModelos < 0 ||
+        dia.modelosComChuva < 0 ||
+        dia.modelosComChuva > dia.totalModelos) {
+      throw const FormatException(
+        'Contagem de modelos inválida em ResumoDiaPrevisao.',
+      );
+    }
+    for (final chuva in [dia.chuvaMinMm, dia.chuvaMedianaMm, dia.chuvaMaxMm]) {
+      if (chuva.isInfinite || (chuva.isFinite && chuva < 0)) {
+        throw const FormatException(
+          'Valor de chuva inválido em ResumoDiaPrevisao.',
+        );
+      }
+    }
+    for (final temp in [dia.tempMinC, dia.tempMaxC]) {
+      if (temp.isInfinite) {
+        throw const FormatException(
+          'Valor de temperatura infinito em ResumoDiaPrevisao.',
+        );
+      }
+    }
+  }
+
+  static String _validarCaminhoRelativo(String caminho) {
+    if (caminho.isEmpty ||
+        caminho.contains('://') ||
+        caminho.contains(r'\') ||
+        caminho.startsWith('/') ||
+        caminho.endsWith('/') ||
+        caminho.contains('?') ||
+        caminho.contains('#')) {
+      throw FormatException(
+        'caminho_relativo inseguro em ArtefatoDinamicoPico: "$caminho".',
+      );
+    }
+    final segmentos = caminho.split('/');
+    for (final seg in segmentos) {
+      if (seg.isEmpty || seg == '.' || seg == '..') {
+        throw FormatException(
+          'Segmento inválido em caminho_relativo: "$caminho".',
+        );
+      }
+    }
+    final nomeArquivo = segmentos.last;
+    if (nomeArquivo.toLowerCase().endsWith('.tmp')) {
+      throw FormatException(
+        'Nome de arquivo reservado (.tmp) em caminho_relativo: "$caminho".',
+      );
+    }
+    return nomeArquivo;
+  }
+
+  static void _validarAlertaInmet(AlertaOficialInmet alerta) {
+    if (alerta.idAviso.isEmpty ||
+        alerta.evento.isEmpty ||
+        alerta.nivel == NivelAlertaInmet_Enum.INDEFINIDO) {
+      throw const FormatException(
+        'Campos obrigatórios ou nível inválidos em AlertaOficialInmet.',
+      );
+    }
+    for (final ts in [alerta.inicioUtc, alerta.fimUtc]) {
+      if (ts.isNotEmpty && DateTime.tryParse(ts) == null) {
+        throw const FormatException(
+          'Timestamp inválido em AlertaOficialInmet.',
+        );
+      }
+    }
+  }
+
+  static void _validarSeriePrevisao(SeriePrevisaoFonte serie) {
+    if (serie.fonteId.isEmpty ||
+        serie.passoHoras <= 0 ||
+        serie.horizonteHoras < 0 ||
+        serie.resolucaoNativaHoras <= 0 ||
+        DateTime.tryParse(serie.coletadoEm) == null ||
+        DateTime.tryParse(serie.inicioUtc) == null) {
+      throw const FormatException(
+        'Metadados inválidos em SeriePrevisaoFonte.',
+      );
+    }
+    for (final codigo in serie.codigoWmo) {
+      if (codigo != -1 && (codigo < 0 || codigo > 99)) {
+        throw FormatException(
+          'codigo_wmo fora do intervalo válido (-1 ou 0..99): $codigo.',
+        );
+      }
+    }
+    for (final fi in serie.info_.fieldInfo.values) {
+      if (fi.isRepeated && (fi.type & PbFieldType.FLOAT_BIT) != 0) {
+        for (final valor in serie.getField(fi.tagNumber) as List<double>) {
+          if (valor.isInfinite) {
+            throw const FormatException(
+              'Valor IEEE-754 infinito inválido em SeriePrevisaoFonte.',
+            );
+          }
+        }
+      }
+    }
   }
 
   static BolhaChuvaRegional _converterBolhaChuva(BolhaChuvaDinamica bolha) {

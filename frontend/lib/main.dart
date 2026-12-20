@@ -15,6 +15,7 @@ import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
 import 'package:frontend/pages/tela_migracao_banco.dart';
 import 'package:frontend/pages/tela_splash_inicial.dart';
 import 'package:frontend/pages/termos_de_uso.dart';
+import 'package:frontend/services/clima/servico_clima_altimetria.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/feedback/gatilho_feedback_rede.dart';
@@ -22,6 +23,7 @@ import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/inicializar_firebase.dart';
 import 'package:frontend/services/firebase/performance_telemetria.dart';
 import 'package:frontend/services/firebase/remote_config.dart';
+import 'package:frontend/services/http/sync_dinamico_service.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/inicializacao_app.dart';
 import 'package:frontend/services/notificacoes/gerenciador_notificacao_download.dart';
@@ -87,9 +89,20 @@ void main() async {
       editorDeCroqui.loadFromDisk(),
     ]);
 
-    // Instancia e inicializa o repositório
-    final datasetRepo = DatasetRepository(editorDeCroqui: editorDeCroqui);
-    final syncService = SyncService(datasetRepository: datasetRepo);
+    // Instancia e inicializa o repositório, sincronizador editorial e sincronizador dinâmico
+    late final SyncService syncService;
+    final syncDinamicoService = SyncDinamicoService(
+      redeDesabilitada: () => syncService.isNetworkDisabled(),
+    );
+    final datasetRepo = DatasetRepository(
+      editorDeCroqui: editorDeCroqui,
+      syncDinamicoService: syncDinamicoService,
+    );
+    syncService = SyncService(
+      datasetRepository: datasetRepo,
+      syncDinamicoService: syncDinamicoService,
+    );
+    ServicoClimaAltimetria.instancia.vincularSyncDinamico(syncDinamicoService);
 
     // Escuta mudanças de modo para re-sincronizar de forma atômica com debounce
     Timer? debounceModo;
@@ -107,7 +120,11 @@ void main() async {
     registrarOuvintesLiveReload(editorDeCroqui, datasetRepo, syncService);
 
     // Sincronização inicial na inicialização (já com Sentry ativo)
-    final needsMigration = await setupAppServices(datasetRepo, syncService);
+    final needsMigration = await setupAppServices(
+      datasetRepo,
+      syncService,
+      syncDinamicoService: syncDinamicoService,
+    );
     final resolucaoColdStart = needsMigration
         ? null
         : resolverDestinoInicialColdStart(
@@ -119,6 +136,7 @@ void main() async {
       MyApp(
         datasetRepo: datasetRepo,
         syncService: syncService,
+        syncDinamicoService: syncDinamicoService,
         needsMigration: needsMigration,
         acceptedLegalVersion: acceptedLegalVersion ?? 0,
         resolucaoInicialColdStart: resolucaoColdStart,
@@ -145,6 +163,7 @@ final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 class MyApp extends StatefulWidget {
   final DatasetRepository datasetRepo;
   final SyncService syncService;
+  final SyncDinamicoService? syncDinamicoService;
   final bool needsMigration;
   final int acceptedLegalVersion;
   final AssetBundle? assetBundle;
@@ -155,6 +174,7 @@ class MyApp extends StatefulWidget {
     super.key,
     required this.datasetRepo,
     required this.syncService,
+    this.syncDinamicoService,
     required this.needsMigration,
     required this.acceptedLegalVersion,
     this.assetBundle,
@@ -172,6 +192,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   late bool _aguardandoColdStart;
   ResultadoResolucaoColdStart? _resultadoColdStart;
   NetworkFeedbackTrigger? _networkFeedbackTrigger;
+  bool _appEmPrimeiroPlano = true;
+  int _geracaoCicloVidaDinamico = 0;
 
   @override
   void initState() {
@@ -224,6 +246,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       _aoExpirarSessaoExperimental,
     );
 
+    if (!_needsMigration) {
+      widget.syncDinamicoService?.iniciarAgendamentoPeriodico();
+    }
+
     // Tenta esvaziar a fila assim que o app abre (caso já tenha internet) sem propagar erro assíncrono não tratado
     FeedbackOrchestrator.processarFilaSemPropagarErro(dispatcher: 'app_startup');
 
@@ -250,11 +276,55 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         _aoExpirarSessaoExperimental,
       );
     }
+    if (oldWidget.syncDinamicoService != widget.syncDinamicoService) {
+      _geracaoCicloVidaDinamico++;
+      oldWidget.syncDinamicoService?.pararAgendamentoPeriodico();
+      if (!_needsMigration && _appEmPrimeiroPlano) {
+        widget.syncDinamicoService?.iniciarAgendamentoPeriodico();
+      }
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    _geracaoCicloVidaDinamico++;
+    _appEmPrimeiroPlano = state == AppLifecycleState.resumed;
+    final dinamico = widget.syncDinamicoService;
+    if (dinamico == null) return;
+    switch (state) {
+      case AppLifecycleState.resumed:
+        if (!_needsMigration) {
+          unawaited(_retomarSyncDinamicoNoPrimeiroPlano(dinamico));
+        }
+      case AppLifecycleState.paused:
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.detached:
+        dinamico.pararAgendamentoPeriodico();
+    }
+  }
+
+  Future<void> _retomarSyncDinamicoNoPrimeiroPlano(
+    SyncDinamicoService dinamico,
+  ) async {
+    final geracao = _geracaoCicloVidaDinamico;
+    if (await widget.syncService.isNetworkDisabled()) return;
+    if (!mounted ||
+        _needsMigration ||
+        !_appEmPrimeiroPlano ||
+        geracao != _geracaoCicloVidaDinamico ||
+        !identical(widget.syncDinamicoService, dinamico)) {
+      return;
+    }
+    dinamico.aoRetornarAoPrimeiroPlano();
   }
 
   @override
   void dispose() {
+    _geracaoCicloVidaDinamico++;
     WidgetsBinding.instance.removeObserver(this);
+    widget.syncDinamicoService?.pararAgendamentoPeriodico();
     widget.datasetRepo.editorDeCroqui.notificadorSessaoExpirada.removeListener(
       _aoExpirarSessaoExperimental,
     );
@@ -434,6 +504,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                             setState(() {
                               _needsMigration = false;
                             });
+                            final dinamico = widget.syncDinamicoService;
+                            if (dinamico != null) {
+                              unawaited(
+                                _retomarSyncDinamicoNoPrimeiroPlano(dinamico),
+                              );
+                            }
                           },
                         );
                       }

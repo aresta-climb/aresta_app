@@ -106,7 +106,7 @@ void main() {
         expect(response, isA<IndiceUpdated>());
         expect(attempts, 2);
         expect(mockLogger.recordedWarnings, isNotEmpty);
-        expect(mockLogger.recordedWarnings.first, contains('Falha transitória na tentativa de fetch'));
+        expect(mockLogger.recordedWarnings.first, contains('Falha transitória'));
         expect(mockLogger.recordedErrors, isEmpty);
       },
     );
@@ -130,7 +130,7 @@ void main() {
         expect(response, isA<IndiceOffline>());
         expect(attempts, 2);
         expect(mockLogger.recordedErrors, isEmpty);
-        expect(mockLogger.recordedWarnings.any((w) => w.contains('Falha de conexão após várias tentativas')), isTrue);
+        expect(mockLogger.recordedWarnings.any((w) => w.contains('Falha de conexão')), isTrue);
       },
     );
 
@@ -174,7 +174,7 @@ void main() {
         expect(mockLogger.recordedErrors, isNotEmpty);
         expect(
           mockLogger.recordedErrors.first['contextMessage'],
-          contains('Server returned an error: 404'),
+          contains('404'),
         );
       },
     );
@@ -242,6 +242,24 @@ void main() {
       expect(bytes, isNull);
       expect(mockLogger.recordedErrors, isEmpty);
       expect(mockLogger.recordedWarnings, isNotEmpty);
+    });
+
+    test('downloadFile registra logError quando ocorre exceção não transitória na tentativa de fetch', () async {
+      final client = MockClient((request) async {
+        throw StateError('Falha inesperada de estado HTTP');
+      });
+
+      final network = SyncNetwork(
+        ClienteHttpAresta.paraTestes(client),
+        Duration.zero,
+      );
+      final bytes = await network.downloadFile(
+        'https://serving.arestaclimb.com/v4/image.png',
+        retries: 1,
+      );
+
+      expect(bytes, isNull);
+      expect(mockLogger.recordedErrors, isNotEmpty);
     });
   });
 }

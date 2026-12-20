@@ -85,6 +85,18 @@ class ClienteClimaAltimetriaFake implements FonteRemotaClimaAltimetria {
   }
 
   @override
+  Future<Map<String, CotaAltimetricaPico>> buscarAltimetriaRemota() async {
+    totalChamadasComAltimetria++;
+    final erro = erroSimulado;
+    if (erro != null) {
+      throw erro;
+    }
+    return Map<String, CotaAltimetricaPico>.unmodifiable(
+      snapshotAtual.altimetriaPorPico,
+    );
+  }
+
+  @override
   Future<List<RegistroHistoricoChuvaPico>> buscarHistoricoChuva({
     required DateTime dataMinima,
   }) async {

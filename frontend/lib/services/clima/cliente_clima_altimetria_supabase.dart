@@ -9,6 +9,7 @@ import '../../aresta_api/openapi/generated/dart/clima_dinamico.dart';
 import '../../constants/constantes_rede.dart';
 import '../../data/modelos/modelos_clima_pico.dart';
 import '../firebase/app_logger.dart';
+import '../http/buscador_indice_etag.dart';
 import '../http/cliente_http_aresta.dart';
 import 'decodificador_indice_dinamico.dart';
 
@@ -55,6 +56,10 @@ abstract interface class FonteRemotaClimaAltimetria {
     String? etagAnterior,
   });
 
+  /// Consulta apenas as cotas altimétricas SRTM (`snapshots_altimetria_picos`, com
+  /// fallback `atual` → `copia_seguranca`), sem requisitar o índice dinâmico R2.
+  Future<Map<String, CotaAltimetricaPico>> buscarAltimetriaRemota();
+
   /// Obtém os registros diários de chuva medida (`historico_chuva_picos`) com data civil
   /// a partir de [dataMinima], para todos os picos.
   Future<List<RegistroHistoricoChuvaPico>> buscarHistoricoChuva({
@@ -72,6 +77,7 @@ class ClienteClimaAltimetriaSupabase implements FonteRemotaClimaAltimetria {
   final String urlBaseClimaDinamico;
   final String chaveAnonima;
   final ClienteHttpAresta _clienteHttp;
+  final BuscadorIndiceEtag _buscadorIndiceEtag;
   final Duration timeoutRequisicao;
 
   ClienteClimaAltimetriaSupabase({
@@ -79,6 +85,7 @@ class ClienteClimaAltimetriaSupabase implements FonteRemotaClimaAltimetria {
     String? urlBaseClimaDinamico,
     String? chaveAnonima,
     ClienteHttpAresta? clienteHttp,
+    BuscadorIndiceEtag? buscadorIndiceEtag,
     this.timeoutRequisicao = const Duration(seconds: 4),
   })  : urlBaseSupabase =
             (urlBaseSupabase ?? NetworkConstants.kDefaultSupabaseUrl)
@@ -87,7 +94,11 @@ class ClienteClimaAltimetriaSupabase implements FonteRemotaClimaAltimetria {
                 NetworkConstants.urlPadraoClimaDinamico)
             .replaceAll(RegExp(r'/+$'), ''),
         chaveAnonima = chaveAnonima ?? NetworkConstants.kDefaultSupabaseAnonKey,
-        _clienteHttp = clienteHttp ?? ClienteHttpAresta.instancia;
+        _clienteHttp = clienteHttp ?? ClienteHttpAresta.instancia,
+        _buscadorIndiceEtag = buscadorIndiceEtag ??
+            BuscadorIndiceEtag(
+              client: clienteHttp ?? ClienteHttpAresta.instancia,
+            );
 
   Map<String, String> get _cabecalhosSupabase {
     final headers = <String, String>{
@@ -100,82 +111,71 @@ class ClienteClimaAltimetriaSupabase implements FonteRemotaClimaAltimetria {
     return headers;
   }
 
-  static String? _normalizarEtag(String? valor) {
-    final limpo = valor?.trim();
-    return (limpo == null || limpo.isEmpty) ? null : limpo;
-  }
-
   @override
   Future<ResultadoSnapshotRemoto> buscarSnapshotRemoto({
     bool incluirAltimetria = false,
     String? etagAnterior,
   }) async {
-    final etagEnviado = _normalizarEtag(etagAnterior);
     final uriIndice = Uri.parse('$urlBaseClimaDinamico$rotaObterIndiceDinamico');
-    final cabecalhosIndice = <String, String>{
-      'Accept': 'application/x-protobuf',
-      'If-None-Match': ?etagEnviado,
-    };
+    final resultado = await _buscadorIndiceEtag.buscarBinarioComEtag(
+      uriIndice,
+      etagLocal: etagAnterior,
+      retries: 1,
+      timeoutPorTentativa: timeoutRequisicao,
+      cabecalhosExtras: const <String, String>{
+        'Accept': 'application/x-protobuf',
+      },
+      tratarErrosComoExperimental: false,
+      rejeitar304SemEtag: true,
+      registrarErroNoLogger: false,
+    );
 
-    final resp = await _clienteHttp
-        .get(uriIndice, headers: cabecalhosIndice)
-        .timeout(timeoutRequisicao);
-
-    if (resp.statusCode == HttpStatus.notModified) {
-      if (etagEnviado == null) {
-        throw HttpException(
-          'Erro HTTP 304 inesperado sem cabeçalho If-None-Match ao consultar $rotaObterIndiceDinamico.',
-          uri: uriIndice,
+    switch (resultado) {
+      case IndiceEtagOffline(:final erro, :final stackTrace):
+        Error.throwWithStackTrace(erro, stackTrace);
+      case IndiceEtagErroServidor(:final mensagem, :final uri):
+        throw HttpException(mensagem, uri: uri);
+      case IndiceEtagNaoModificado(:final etagEfetivo):
+        final altimetria = incluirAltimetria
+            ? await buscarAltimetriaRemota()
+            : const <String, CotaAltimetricaPico>{};
+        return ResultadoSnapshotRemoto.naoModificado(
+          etag: etagEfetivo,
+          altimetriaAtualizada: altimetria,
         );
-      }
-      final etagEfetivo = _normalizarEtag(resp.headers['etag']) ?? etagEnviado;
-      final altimetria = incluirAltimetria
-          ? await _consultarAltimetriaSupabase()
-          : const <String, CotaAltimetricaPico>{};
-      return ResultadoSnapshotRemoto.naoModificado(
-        etag: etagEfetivo,
-        altimetriaAtualizada: altimetria,
-      );
+      case IndiceEtagAtualizado(:final bytes, :final novoEtag):
+        final snapshotBase =
+            await DecodificadorIndiceDinamico.decodificarEmSegundoPlano(
+          bytes,
+          etagIndiceDinamico: novoEtag,
+        );
+        if (!incluirAltimetria) {
+          return ResultadoSnapshotRemoto.atualizado(
+            snapshot: snapshotBase,
+            etag: novoEtag,
+          );
+        }
+        final altimetria = await buscarAltimetriaRemota();
+        return ResultadoSnapshotRemoto.atualizado(
+          snapshot: SnapshotClimaAltimetria(
+            geradoEm: snapshotBase.geradoEm,
+            bolhasChuva: snapshotBase.bolhasChuva,
+            bolhasIncendio: snapshotBase.bolhasIncendio,
+            chuva24hPorPico: snapshotBase.chuva24hPorPico,
+            picosSobRadar: snapshotBase.picosSobRadar,
+            altimetriaPorPico: altimetria,
+            saudeFontes: snapshotBase.saudeFontes,
+            etagIndiceDinamico: novoEtag,
+          ),
+          etag: novoEtag,
+        );
     }
-
-    if (resp.statusCode != HttpStatus.ok) {
-      throw HttpException(
-        'Erro HTTP ${resp.statusCode} ao consultar $rotaObterIndiceDinamico.',
-        uri: uriIndice,
-      );
-    }
-
-    final etagResposta = _normalizarEtag(resp.headers['etag']);
-    final snapshotBase =
-        await DecodificadorIndiceDinamico.decodificarEmSegundoPlano(
-      resp.bodyBytes,
-      etagIndiceDinamico: etagResposta,
-    );
-
-    if (!incluirAltimetria) {
-      return ResultadoSnapshotRemoto.atualizado(
-        snapshot: snapshotBase,
-        etag: etagResposta,
-      );
-    }
-
-    final altimetria = await _consultarAltimetriaSupabase();
-    return ResultadoSnapshotRemoto.atualizado(
-      snapshot: SnapshotClimaAltimetria(
-        geradoEm: snapshotBase.geradoEm,
-        bolhasChuva: snapshotBase.bolhasChuva,
-        bolhasIncendio: snapshotBase.bolhasIncendio,
-        chuva24hPorPico: snapshotBase.chuva24hPorPico,
-        picosSobRadar: snapshotBase.picosSobRadar,
-        altimetriaPorPico: altimetria,
-        saudeFontes: snapshotBase.saudeFontes,
-        etagIndiceDinamico: etagResposta,
-      ),
-      etag: etagResposta,
-    );
   }
 
-  Future<Map<String, CotaAltimetricaPico>> _consultarAltimetriaSupabase() async {
+  /// Consulta as cotas altimétricas SRTM em `public.snapshots_altimetria_picos`
+  /// (com fallback `atual` → `copia_seguranca`), sem consultar o índice dinâmico R2.
+  @override
+  Future<Map<String, CotaAltimetricaPico>> buscarAltimetriaRemota() async {
     final mapaAlt = await _consultarComFallbackSlot(
       rotaConsultarSnapshotsAltimetriaPicos,
     );

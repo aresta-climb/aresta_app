@@ -22,6 +22,7 @@ import '../caderneta/repositorio_caderneta.dart';
 import '../comunidade/repositorio_interacoes_via.dart';
 import '../firebase/app_logger.dart';
 import '../http/cliente_http_aresta.dart';
+import '../http/sync_dinamico_service.dart';
 import '../http/sync_service.dart';
 import '../repositorio_dataset.dart';
 import 'configuracao_smoke_ci.dart';
@@ -48,6 +49,7 @@ class ExecutorJornadaSmoke {
   final ConfiguracaoSmokeCi configuracao;
   final DatasetRepository datasetRepo;
   final SyncService syncService;
+  final SyncDinamicoService? syncDinamicoService;
   final RepositorioCaderneta repositorioCaderneta;
   final ServicoAutenticacao servicoAutenticacao;
   final RepositorioInteracoesVia repositorioInteracoes;
@@ -59,6 +61,7 @@ class ExecutorJornadaSmoke {
     required this.configuracao,
     required this.datasetRepo,
     required this.syncService,
+    this.syncDinamicoService,
     required this.repositorioCaderneta,
     required this.servicoAutenticacao,
     RepositorioInteracoesVia? repositorioInteracoes,
@@ -183,6 +186,29 @@ class ExecutorJornadaSmoke {
       'Croqui $idCroquiSmoke não foi carregado após sincronização.',
     );
     etapas.add('croqui_protobuf_aberto');
+
+    final dinamicoLocal = syncDinamicoService == null;
+    final dinamico = syncDinamicoService ??
+        SyncDinamicoService(uriBase: configuracao.uriBase);
+    try {
+      final resDin = await dinamico.sincronizar(forcar: true);
+      _exigirInvariante(
+        resDin.sucesso && dinamico.snapshotAtual != null,
+        'Falha ao sincronizar índice dinâmico R2 em loopback.',
+      );
+      final previsao = await dinamico.obterPrevisaoPico(idCroquiSmoke);
+      _exigirInvariante(
+        previsao != null &&
+            previsao.picoId == idCroquiSmoke &&
+            previsao.series.isNotEmpty,
+        'PrevisaoPicoDetalhada de $idCroquiSmoke não foi obtida/decodificada.',
+      );
+      etapas.add('indice_dinamico_e_previsao_validados');
+    } finally {
+      if (dinamicoLocal) {
+        dinamico.dispose();
+      }
+    }
   }
 
   Future<void> _executarJornadaSemArvore(List<String> etapas) async {

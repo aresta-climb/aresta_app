@@ -4,12 +4,35 @@
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
 import 'package:frontend/data/modelos/modelos_clima_pico.dart';
 import 'package:frontend/services/clima/armazenamento_clima_local.dart';
 import 'package:frontend/services/clima/servico_clima_altimetria.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
+import 'package:frontend/services/http/armazem_artefato_sha256.dart';
+import 'package:frontend/services/http/buscador_indice_etag.dart';
+import 'package:frontend/services/http/cliente_http_aresta.dart';
+import 'package:frontend/services/http/sync_armazenamento.dart';
+import 'package:frontend/services/http/sync_dinamico_service.dart';
+import 'package:frontend/services/http/sync_rede.dart';
 
 import '../../fakes/cliente_clima_altimetria_fake.dart';
+import '../../mocks/mock_app_logger.dart';
+
+class _ArmazenamentoContadoComFalha extends ArmazenamentoClimaMemoriaFake {
+  int totalGravacoesSnapshot = 0;
+  bool falharProximaGravacao = false;
+
+  @override
+  Future<void> salvarSnapshot(SnapshotClimaAltimetria snapshot) async {
+    totalGravacoesSnapshot++;
+    if (falharProximaGravacao) {
+      falharProximaGravacao = false;
+      throw const FileSystemException('Disco cheio simulado');
+    }
+    await super.salvarSnapshot(snapshot);
+  }
+}
 
 class _AssetBundleFalho extends CachingAssetBundle {
   @override
@@ -468,6 +491,278 @@ void main() {
         addTearDown(servicoSemCache.dispose);
         expect(await servicoSemCache.sincronizarSeNecessario(), isFalse);
         expect(erroCapturado, isA<StateError>());
+      },
+    );
+
+    test(
+      'quando acoplado ao SyncDinamicoService, hidrata altimetria antes de absorver boot sync e delega R2 sem duplo GET',
+      () async {
+        final dirDocs = await Directory.systemTemp.createTemp('clima_dyn_docs_');
+        final dirCache = await Directory.systemTemp.createTemp('clima_dyn_tmp_');
+        addTearDown(() async {
+          if (await dirDocs.exists()) await dirDocs.delete(recursive: true);
+          if (await dirCache.exists()) await dirCache.delete(recursive: true);
+        });
+
+        // Cache prévio em disco contendo altimetria que NÃO pode ser apagada por notificação no boot
+        await armazenamento.salvarSnapshot(
+          SnapshotClimaAltimetria(
+            geradoEm: DateTime.utc(2026, 12, 18, 12, 0),
+            bolhasChuva: const [],
+            altimetriaPorPico: const {
+              'pico_altimetria_preservada': CotaAltimetricaPico(
+                altitudeBaseMetros: 600,
+                altitudePicoMetros: 1250,
+              ),
+            },
+          ),
+        );
+
+        final indiceBytes = Uint8List.fromList(
+          IndiceDinamico(
+            geradoEm: '2026-12-19T14:30:00Z',
+            chuva24hPorPico: [
+              Chuva24hPicoDinamico(
+                picoId: 'cipo',
+                status: StatusMedicaoChuvaDinamico_Enum.MEDIDO,
+                mm: 14.0,
+                estacaoNome: 'Santana',
+                distanciaKm: 5.0,
+              ),
+            ],
+            saudeFontes: [
+              SaudeFonteDinamica(
+                fonteId: 'rainviewer',
+                status: StatusSaudeFonteDinamica_Enum.OK,
+                verificadoEm: '2026-12-19T14:29:00Z',
+              ),
+            ],
+          ).writeToBuffer(),
+        );
+
+        var requisicoesIndiceR2 = 0;
+        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => server.close(force: true));
+        server.listen((req) async {
+          if (req.uri.path == '/v1/indice.binarypb') {
+            requisicoesIndiceR2++;
+            if (req.headers.value('if-none-match') == '"etag-boot-1"') {
+              req.response
+                ..statusCode = HttpStatus.notModified
+                ..headers.set('etag', '"etag-boot-1"');
+              await req.response.close();
+              return;
+            }
+            req.response
+              ..statusCode = HttpStatus.ok
+              ..headers.set('etag', '"etag-boot-1"')
+              ..add(indiceBytes);
+            await req.response.close();
+          }
+        });
+
+        var relogio = DateTime.utc(2026, 12, 19, 14, 30);
+        const storage = SyncStorage();
+        final syncDinamico = SyncDinamicoService(
+          uriBase: Uri.parse('http://127.0.0.1:${server.port}'),
+          buscadorIndice: BuscadorIndiceEtag(
+            client: ClienteHttpAresta.instancia,
+            retryDelay: Duration.zero,
+          ),
+          armazemArtefato: ArmazemArtefatoSha256(
+            storage: storage,
+            network: SyncNetwork(ClienteHttpAresta.instancia, Duration.zero),
+          ),
+          storage: storage,
+          obterDiretorioDocumentos: () async => dirDocs,
+          obterDiretorioTemporario: () async => dirCache,
+          relogio: () => relogio,
+        );
+        addTearDown(syncDinamico.dispose);
+
+        final fakeSupabase = ClienteClimaAltimetriaFake(
+          snapshotInicial: SnapshotClimaAltimetria(
+            geradoEm: DateTime.utc(2026, 12, 19, 14, 30),
+            bolhasChuva: const [],
+            altimetriaPorPico: const {
+              'pico_novo_supabase': CotaAltimetricaPico(
+                altitudeBaseMetros: 300,
+                altitudePicoMetros: 880,
+              ),
+            },
+          ),
+          historicoInicial: [
+            RegistroHistoricoChuvaPico(
+              picoId: 'cipo',
+              data: DateTime.utc(2026, 12, 18),
+              status: StatusMedicaoChuva.medido,
+              milimetros: 9.0,
+            ),
+          ],
+        );
+
+        // Cria ServicoClimaAltimetria acoplado SEM chamar inicializar() ainda (cenário de boot!)
+        final servico = ServicoClimaAltimetria(
+          armazenamento: armazenamento,
+          fonteRemota: fakeSupabase,
+          relogioUtc: () => relogio,
+          syncDinamicoService: syncDinamico,
+        );
+        addTearDown(servico.dispose);
+        expect(servico.gerenciadoPorSyncDinamico, isTrue);
+
+        // 1. SyncDinamicoService sincroniza no boot e notifica ServicoClimaAltimetria
+        await syncDinamico.sincronizar();
+        // Aguarda microtasks/IO de absorção reativa
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+
+        expect(requisicoesIndiceR2, equals(1));
+        expect(fakeSupabase.totalChamadas, equals(0));
+        expect(servico.inicializado, isTrue);
+        expect(servico.temSnapshotClima, isTrue);
+        // Altimetria prévia em disco + semente foram preservadas integralmente!
+        expect(
+          servico.obterAltitudePico('pico_altimetria_preservada'),
+          equals(1250),
+        );
+        final persistido = await armazenamento.lerSnapshot();
+        expect(
+          persistido!.altimetriaPorPico['pico_altimetria_preservada']
+              ?.altitudePicoMetros,
+          equals(1250),
+        );
+        expect(persistido.chuva24hPorPico['cipo']?.milimetros, closeTo(14.0, 1e-4));
+
+        // 2. Chamar sincronizarSeNecessario() com pico novo delega R2 ao SyncDinamicoService
+        //    (sem chamar fakeSupabase.buscarSnapshotRemoto), busca apenas altimetria + histórico!
+        relogio = relogio.add(const Duration(minutes: 12));
+        final ok = await servico.sincronizarSeNecessario(
+          idsPicosCatalogo: const [
+            'pico_altimetria_preservada',
+            'pico_novo_supabase',
+          ],
+        );
+        expect(ok, isTrue);
+        // SyncDinamicoService fez o 2º GET condicional (304); fakeSupabase NÃO bateu em /v1/indice.binarypb
+        expect(requisicoesIndiceR2, equals(2));
+        expect(fakeSupabase.totalChamadas, equals(0));
+        expect(fakeSupabase.totalChamadasComAltimetria, equals(1));
+        expect(fakeSupabase.totalChamadasHistorico, equals(1));
+        expect(servico.obterAltitudePico('pico_novo_supabase'), equals(880));
+        expect(
+          servico.obterResumoHistoricoChuva('cipo').totalMm,
+          closeTo(9.0, 1e-6),
+        );
+
+        // 3. Erro na consulta de altimetria em modo acoplado retorna false mantendo cache local
+        fakeSupabase.erroSimulado = const SocketException('Supabase indisponivel');
+        expect(await servico.sincronizarSeNecessario(forcar: true), isFalse);
+        expect(servico.obterAltitudePico('pico_novo_supabase'), equals(880));
+        fakeSupabase.erroSimulado = null;
+
+        // 4. Novo ServicoClimaAltimetria vinculado depois de SyncDinamicoService já ter snapshot
+        //    absorve imediatamente o snapshot vigente preservando altimetria local
+        final armContado = _ArmazenamentoContadoComFalha();
+        final servicoTardio = ServicoClimaAltimetria(
+          armazenamento: armContado,
+          fonteRemota: fakeSupabase,
+          relogioUtc: () => relogio,
+          syncDinamicoService: syncDinamico,
+        );
+        addTearDown(servicoTardio.dispose);
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        expect(servicoTardio.temSnapshotClima, isTrue);
+        expect(armContado.totalGravacoesSnapshot, equals(1));
+
+        // 5. Re-notificação com mesmo geradoEm + etag não regrava o disco desnecessariamente
+        servicoTardio
+          ..vincularSyncDinamico(null)
+          ..vincularSyncDinamico(syncDinamico);
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+        expect(armContado.totalGravacoesSnapshot, equals(1));
+
+        // 6. Falha de disco em _absorverSnapshotDinamico registra logError e NÃO envenena a fila!
+        final loggerLocal = MockAppLogger();
+        AppLogger.instance = loggerLocal;
+        final armComFalha = _ArmazenamentoContadoComFalha()
+          ..falharProximaGravacao = true;
+        final servicoResiliente = ServicoClimaAltimetria(
+          armazenamento: armComFalha,
+          fonteRemota: fakeSupabase,
+          relogioUtc: () => relogio,
+          syncDinamicoService: syncDinamico,
+        );
+        addTearDown(servicoResiliente.dispose);
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        expect(
+          loggerLocal.recordedErrors.any(
+            (e) => e['contextMessage']
+                .toString()
+                .contains('Falha ao absorver snapshot dinâmico'),
+          ),
+          isTrue,
+        );
+        // Próxima absorção continua funcional sem cadeia envenenada
+        servicoResiliente
+          ..vincularSyncDinamico(null)
+          ..vincularSyncDinamico(syncDinamico);
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        expect(servicoResiliente.temSnapshotClima, isTrue);
+
+        // 7. sincronizarIndiceDinamico: false evita segundo GET R2 mantendo altimetria + histórico
+        final reqsAntesSkip = requisicoesIndiceR2;
+        final altAntesSkip = fakeSupabase.totalChamadasComAltimetria;
+        expect(
+          await servico.sincronizarSeNecessario(
+            forcar: true,
+            sincronizarIndiceDinamico: false,
+          ),
+          isTrue,
+        );
+        expect(requisicoesIndiceR2, equals(reqsAntesSkip));
+        expect(fakeSupabase.totalChamadasComAltimetria, equals(altAntesSkip + 1));
+
+        // 8. Com rede desabilitada (softMinVersion), faz curto-circuito sem consultar Supabase
+        //    tanto com sincronizarIndiceDinamico: true quanto com false!
+        final syncBloqueado = SyncDinamicoService(
+          uriBase: Uri.parse('http://127.0.0.1:${server.port}'),
+          buscadorIndice: BuscadorIndiceEtag(
+            client: ClienteHttpAresta.instancia,
+            retryDelay: Duration.zero,
+          ),
+          armazemArtefato: ArmazemArtefatoSha256(
+            storage: storage,
+            network: SyncNetwork(ClienteHttpAresta.instancia, Duration.zero),
+          ),
+          storage: storage,
+          obterDiretorioDocumentos: () async => dirDocs,
+          obterDiretorioTemporario: () async => dirCache,
+          relogio: () => relogio,
+          redeDesabilitada: () async => true,
+        );
+        addTearDown(syncBloqueado.dispose);
+        final servicoBloqueado = ServicoClimaAltimetria(
+          armazenamento: ArmazenamentoClimaMemoriaFake(),
+          fonteRemota: fakeSupabase,
+          relogioUtc: () => relogio,
+          syncDinamicoService: syncBloqueado,
+        );
+        addTearDown(servicoBloqueado.dispose);
+        final altAntesBloq = fakeSupabase.totalChamadasComAltimetria;
+        final histAntesBloq = fakeSupabase.totalChamadasHistorico;
+        expect(
+          await servicoBloqueado.sincronizarSeNecessario(forcar: true),
+          isFalse,
+        );
+        expect(
+          await servicoBloqueado.sincronizarSeNecessario(
+            forcar: true,
+            sincronizarIndiceDinamico: false,
+          ),
+          isFalse,
+        );
+        expect(fakeSupabase.totalChamadasComAltimetria, equals(altAntesBloq));
+        expect(fakeSupabase.totalChamadasHistorico, equals(histAntesBloq));
       },
     );
   });

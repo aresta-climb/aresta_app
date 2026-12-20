@@ -2901,6 +2901,7 @@ void main() {
         expect(downloadsBinaryPb, equals(1));
         // E deve ter saído de downloadingCrags exatamente 1 única vez ao final completo (não 2 vezes por causa do finally interno!)
         expect(transicoesParaVazio, equals(1));
+        await sync.tarefaMidiasEmSegundoPlano;
       },
     );
 

@@ -9,6 +9,63 @@ import 'package:frontend/data/modelos/modelos_clima_pico.dart';
 import 'package:frontend/services/clima/decodificador_indice_dinamico.dart';
 import 'package:protobuf/protobuf.dart';
 
+/// Constrói bytes brutos de um `ArtefatoDinamicoPico` com wire controlado para testar
+/// compatibilidade de enum aberto (`unknownFields`) e rejeição Fail-Fast de wire corrompido.
+Uint8List _codificarArtefatoComCampoTipoBruto({
+  required List<int> bytesCampoTipo,
+  required String caminhoRelativo,
+  required String checksumSha256,
+}) {
+  final base = ArtefatoDinamicoPico(
+    caminhoRelativo: caminhoRelativo,
+    checksumSha256: checksumSha256,
+  ).writeToBuffer();
+  return Uint8List.fromList(<int>[...bytesCampoTipo, ...base]);
+}
+
+/// Constrói um `IndiceDinamico` contendo exatamente um `ResumoDinamicoPico` cujo campo `arquivos`
+/// (tag 6, length-delimited) recebe os bytes brutos fornecidos.
+Uint8List _codificarIndiceComArtefatoBruto(Uint8List bytesArtefatoBruto) {
+  final resumo = ResumoDinamicoPico(
+    picoId: 'cipo',
+    atualizadoEm: '2026-12-19T14:00:00Z',
+    alertaInmetMaximo: NivelAlertaInmet_Enum.NENHUM,
+    arquivos: [
+      ArtefatoDinamicoPico(
+        tipo: TipoArtefatoDinamico_Enum.PREVISAO,
+        caminhoRelativo: 'v1/picos/cipo/previsao.binarypb',
+        checksumSha256: 'a' * 64,
+      ),
+    ],
+  );
+  // Anexa um segundo elemento no campo repeated 6 (wire type 2 => tag byte 0x32).
+  final resumoBytes = <int>[
+    ...resumo.writeToBuffer(),
+    0x32,
+    ..._codificarVarint(bytesArtefatoBruto.length),
+    ...bytesArtefatoBruto,
+  ];
+  final indiceBase = IndiceDinamico(geradoEm: '2026-12-19T14:30:00Z');
+  // Anexa campo repeated 7 (resumos_picos, wire type 2 => tag byte 0x3A).
+  return Uint8List.fromList(<int>[
+    ...indiceBase.writeToBuffer(),
+    0x3A,
+    ..._codificarVarint(resumoBytes.length),
+    ...resumoBytes,
+  ]);
+}
+
+List<int> _codificarVarint(int valor) {
+  final out = <int>[];
+  var v = valor;
+  while (v >= 0x80) {
+    out.add((v & 0x7F) | 0x80);
+    v >>= 7;
+  }
+  out.add(v);
+  return out;
+}
+
 void main() {
   IndiceDinamico criarIndiceValidoBase() {
     return IndiceDinamico(
@@ -166,7 +223,6 @@ void main() {
       resumosPicos: [
         ResumoDinamicoPico(
           picoId: 'cipo',
-          checksumSha256Previsao: 'a' * 64,
           atualizadoEm: '2026-12-19T14:00:00Z',
           alertaInmetMaximo: NivelAlertaInmet_Enum.PERIGO_POTENCIAL,
           diasPrevisao: [
@@ -191,6 +247,53 @@ void main() {
               tempMaxC: double.nan,
             ),
           ],
+          arquivos: [
+            ArtefatoDinamicoPico(
+              tipo: TipoArtefatoDinamico_Enum.PREVISAO,
+              caminhoRelativo: 'v1/picos/cipo/previsao.binarypb',
+              checksumSha256: 'a' * 64,
+            ),
+          ],
+        ),
+        ResumoDinamicoPico(
+          picoId: 'urca',
+          atualizadoEm: '',
+          alertaInmetMaximo: NivelAlertaInmet_Enum.NENHUM,
+          diasPrevisao: const [],
+          arquivos: const [],
+        ),
+      ],
+    );
+  }
+
+  PrevisaoPicoDetalhada criarPrevisaoValidaBase() {
+    return PrevisaoPicoDetalhada(
+      picoId: 'cipo',
+      geradoEm: '2026-12-19T14:30:00Z',
+      alertasInmet: [
+        AlertaOficialInmet(
+          idAviso: 'inmet-2026-01',
+          nivel: NivelAlertaInmet_Enum.PERIGO_POTENCIAL,
+          evento: 'Chuvas Intensas',
+          inicioUtc: '2026-12-19T12:00:00Z',
+          fimUtc: '2026-12-20T12:00:00Z',
+          descricao: 'Chuva entre 20 e 30 mm/h.',
+          riscos: ['Corte de energia elétrica'],
+        ),
+      ],
+      series: [
+        SeriePrevisaoFonte(
+          fonteId: 'open_meteo_ecmwf',
+          nomeFonte: 'ECMWF IFS',
+          coletadoEm: '2026-12-19T14:00:00Z',
+          rodadaModeloUtc: '2026-12-19T12:00:00Z',
+          inicioUtc: '2026-12-19T12:00:00Z',
+          passoHoras: 1,
+          horizonteHoras: 24,
+          resolucaoNativaHoras: 1,
+          tempC: [21.5, double.nan],
+          chuvaMm: [0.0, 2.4],
+          codigoWmo: [0, -1, 61],
         ),
       ],
     );
@@ -198,14 +301,16 @@ void main() {
 
   group('DecodificadorIndiceDinamico', () {
     test(
-      'decodifica IndiceDinamico completo em Isolate.run preservando invariantes proto3, NaN, ordenação de rastros e saude_fontes',
+      'decodifica IndiceDinamico completo em Isolate.run preservando snapshot, resumos_picos, NaN e artefatos tipados',
       () async {
         final bytes = Uint8List.fromList(criarIndiceValidoBase().writeToBuffer());
 
-        final snapshot = await DecodificadorIndiceDinamico.decodificarEmSegundoPlano(
+        final decodificado = await DecodificadorIndiceDinamico
+            .decodificarIndiceCompletoEmSegundoPlano(
           bytes,
           etagIndiceDinamico: 'W/"etag-123"',
         );
+        final snapshot = decodificado.snapshot;
 
         expect(snapshot.geradoEm, equals(DateTime.utc(2026, 12, 19, 14, 30)));
         expect(snapshot.etagIndiceDinamico, equals('W/"etag-123"'));
@@ -285,6 +390,459 @@ void main() {
         expect(
           snapshot.saudeFontes['inmet_avisos']?.status,
           equals(StatusSaudeFonteClima.falha),
+        );
+
+        // Resumos por pico e artefatos tipados
+        expect(decodificado.resumosPorPico.keys, containsAll(['cipo', 'urca']));
+        final resumoCipo = decodificado.resumosPorPico['cipo']!;
+        expect(
+          resumoCipo.atualizadoEm,
+          equals(DateTime.utc(2026, 12, 19, 14, 0)),
+        );
+        expect(
+          resumoCipo.alertaInmetMaximo,
+          equals(NivelAlertaInmet_Enum.PERIGO_POTENCIAL),
+        );
+        expect(resumoCipo.diasPrevisao, hasLength(2));
+        final artefatoPrev = resumoCipo.obterArtefato(
+          TipoArtefatoDinamico_Enum.PREVISAO,
+        );
+        expect(artefatoPrev, isNotNull);
+        expect(
+          artefatoPrev!.caminhoRelativo,
+          equals('v1/picos/cipo/previsao.binarypb'),
+        );
+        expect(artefatoPrev.nomeArquivo, equals('previsao.binarypb'));
+        expect(artefatoPrev.checksumSha256, equals('a' * 64));
+
+        final resumoUrca = decodificado.resumosPorPico['urca']!;
+        expect(resumoUrca.atualizadoEm, isNull);
+        expect(resumoUrca.arquivos, isEmpty);
+        expect(
+          resumoUrca.obterArtefato(TipoArtefatoDinamico_Enum.PREVISAO),
+          isNull,
+        );
+
+        // Atalhos de compatibilidade decodificarEmSegundoPlano e decodificarSincrono mantêm contrato
+        final apenasSnapshot =
+            await DecodificadorIndiceDinamico.decodificarEmSegundoPlano(
+          bytes,
+          etagIndiceDinamico: 'W/"etag-123"',
+        );
+        expect(apenasSnapshot.geradoEm, equals(snapshot.geradoEm));
+        final snapshotSincrono =
+            DecodificadorIndiceDinamico.decodificarSincrono(
+          bytes,
+          etagIndiceDinamico: 'W/"etag-123"',
+        );
+        expect(snapshotSincrono.geradoEm, equals(snapshot.geradoEm));
+      },
+    );
+
+    test(
+      'ignora silenciosamente artefato com tipo futuro desconhecido em unknownFields (varint puro) mantendo artefatos conhecidos',
+      () async {
+        // Campo 1, wire type 0 (varint) => tag 0x08, valor 0x02 (ex.: futuro COMUNIDADE = 2)
+        final artefatoFuturo = _codificarArtefatoComCampoTipoBruto(
+          bytesCampoTipo: const [0x08, 0x02],
+          caminhoRelativo: 'v1/picos/cipo/comunidade.binarypb',
+          checksumSha256: 'b' * 64,
+        );
+        final bytes = _codificarIndiceComArtefatoBruto(artefatoFuturo);
+
+        final decodificado = await DecodificadorIndiceDinamico
+            .decodificarIndiceCompletoEmSegundoPlano(bytes);
+
+        final resumo = decodificado.resumosPorPico['cipo']!;
+        expect(resumo.arquivos, hasLength(1));
+        expect(
+          resumo.arquivos.single.tipo,
+          equals(TipoArtefatoDinamico_Enum.PREVISAO),
+        );
+      },
+    );
+
+    test(
+      'rejeita Fail-Fast artefato com tipo INDEFINIDO (0), ausente ou wire corrompido em unknownFields',
+      () {
+        // Tipo explicitamente INDEFINIDO (0) no modelo
+        final tipoZero = criarIndiceValidoBase();
+        tipoZero.resumosPicos.first.arquivos.first.tipo =
+            TipoArtefatoDinamico_Enum.INDEFINIDO;
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+            Uint8List.fromList(tipoZero.writeToBuffer()),
+          ),
+          throwsFormatException,
+        );
+
+        // Tipo explicitamente codificado na wire como varint 0 (0x08, 0x00)
+        final wireZero = _codificarIndiceComArtefatoBruto(
+          _codificarArtefatoComCampoTipoBruto(
+            bytesCampoTipo: const [0x08, 0x00],
+            caminhoRelativo: 'v1/picos/cipo/outro.binarypb',
+            checksumSha256: 'b' * 64,
+          ),
+        );
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+            wireZero,
+          ),
+          throwsFormatException,
+        );
+
+        // Tipo ausente (0 bytes de campo 1)
+        final semCampoTipo = _codificarIndiceComArtefatoBruto(
+          _codificarArtefatoComCampoTipoBruto(
+            bytesCampoTipo: const [],
+            caminhoRelativo: 'v1/picos/cipo/outro.binarypb',
+            checksumSha256: 'b' * 64,
+          ),
+        );
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+            semCampoTipo,
+          ),
+          throwsFormatException,
+        );
+
+        // Wire corrompido no campo 1: wire type 5 (fixed32 => tag 0x0D + 4 bytes)
+        final wireFixed32 = _codificarIndiceComArtefatoBruto(
+          _codificarArtefatoComCampoTipoBruto(
+            bytesCampoTipo: const [0x0D, 0x01, 0x02, 0x03, 0x04],
+            caminhoRelativo: 'v1/picos/cipo/outro.binarypb',
+            checksumSha256: 'b' * 64,
+          ),
+        );
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+            wireFixed32,
+          ),
+          throwsFormatException,
+        );
+
+        // Wire corrompido no campo 1: wire type 1 (fixed64 => tag 0x09 + 8 bytes)
+        final wireFixed64 = _codificarIndiceComArtefatoBruto(
+          _codificarArtefatoComCampoTipoBruto(
+            bytesCampoTipo: const [
+              0x09,
+              0x01,
+              0x02,
+              0x03,
+              0x04,
+              0x05,
+              0x06,
+              0x07,
+              0x08,
+            ],
+            caminhoRelativo: 'v1/picos/cipo/outro.binarypb',
+            checksumSha256: 'b' * 64,
+          ),
+        );
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+            wireFixed64,
+          ),
+          throwsFormatException,
+        );
+
+        // Wire misto: varint futuro + fixed32 no campo 1 (tag 0x0D + 4 bytes)
+        final wireMisto = _codificarIndiceComArtefatoBruto(
+          _codificarArtefatoComCampoTipoBruto(
+            bytesCampoTipo: const [0x08, 0x02, 0x0D, 0x01, 0x02, 0x03, 0x04],
+            caminhoRelativo: 'v1/picos/cipo/outro.binarypb',
+            checksumSha256: 'b' * 64,
+          ),
+        );
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+            wireMisto,
+          ),
+          throwsFormatException,
+        );
+      },
+    );
+
+    test(
+      'rejeita Fail-Fast violações de segurança e unicidade em resumos_picos e arquivos',
+      () {
+        Uint8List bytes(IndiceDinamico indice) =>
+            Uint8List.fromList(indice.writeToBuffer());
+
+        // pico_id inválido (traversal / barra / vazio)
+        for (final idRuim in ['', '../etc', 'cipo/sub', 'cipo com espaco']) {
+          final idx = criarIndiceValidoBase();
+          idx.resumosPicos.first.picoId = idRuim;
+          expect(
+            () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+              bytes(idx),
+            ),
+            throwsFormatException,
+            reason: 'deveria rejeitar pico_id="$idRuim"',
+          );
+        }
+
+        // pico_id duplicado em resumos_picos
+        final picoDuplicado = criarIndiceValidoBase();
+        picoDuplicado.resumosPicos.add(
+          ResumoDinamicoPico(
+            picoId: 'cipo',
+            alertaInmetMaximo: NivelAlertaInmet_Enum.NENHUM,
+          ),
+        );
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+            bytes(picoDuplicado),
+          ),
+          throwsFormatException,
+        );
+
+        // tipo conhecido duplicado no mesmo pico (nomes distintos)
+        final tipoDuplicado = criarIndiceValidoBase();
+        tipoDuplicado.resumosPicos.first.arquivos.add(
+          ArtefatoDinamicoPico(
+            tipo: TipoArtefatoDinamico_Enum.PREVISAO,
+            caminhoRelativo: 'v1/picos/cipo/previsao_v2.binarypb',
+            checksumSha256: 'b' * 64,
+          ),
+        );
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+            bytes(tipoDuplicado),
+          ),
+          throwsFormatException,
+        );
+
+        // nomeArquivo duplicado no mesmo pico
+        final nomeDuplicado = criarIndiceValidoBase();
+        nomeDuplicado.resumosPicos.first.arquivos.add(
+          ArtefatoDinamicoPico(
+            tipo: TipoArtefatoDinamico_Enum.PREVISAO,
+            caminhoRelativo: 'v2/picos/cipo/previsao.binarypb',
+            checksumSha256: 'c' * 64,
+          ),
+        );
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+            bytes(nomeDuplicado),
+          ),
+          throwsFormatException,
+        );
+
+        // caminho_relativo inseguro (esquema, barra invertida, traversal, barra inicial/final, query, fragmento, .tmp)
+        const caminhosRuins = <String>[
+          '',
+          'https://evil.example/previsao.binarypb',
+          r'v1\picos\cipo\previsao.binarypb',
+          '/v1/picos/cipo/previsao.binarypb',
+          'v1/picos/cipo/previsao.binarypb/',
+          'v1/picos/../segredo/previsao.binarypb',
+          'v1/./picos/cipo/previsao.binarypb',
+          'v1//picos/cipo/previsao.binarypb',
+          'v1/picos/cipo/previsao.binarypb?v=1',
+          'v1/picos/cipo/previsao.binarypb#frag',
+          'v1/picos/cipo/previsao.tmp',
+          'v1/picos/cipo/previsao.TMP',
+        ];
+        for (final caminho in caminhosRuins) {
+          final idx = criarIndiceValidoBase();
+          idx.resumosPicos.first.arquivos.first.caminhoRelativo = caminho;
+          expect(
+            () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+              bytes(idx),
+            ),
+            throwsFormatException,
+            reason: 'deveria rejeitar caminho_relativo="$caminho"',
+          );
+        }
+
+        // checksum_sha256 fora de ^[0-9a-f]{64}$
+        for (final hashRuim in ['', 'abc', 'A' * 64, 'g' * 64, 'a' * 63]) {
+          final idx = criarIndiceValidoBase();
+          idx.resumosPicos.first.arquivos.first.checksumSha256 = hashRuim;
+          expect(
+            () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+              bytes(idx),
+            ),
+            throwsFormatException,
+            reason: 'deveria rejeitar checksum="$hashRuim"',
+          );
+        }
+
+        // atualizado_em inválido quando preenchido
+        final atualizadoRuim = criarIndiceValidoBase();
+        atualizadoRuim.resumosPicos.first.atualizadoEm = 'nao-iso';
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+            bytes(atualizadoRuim),
+          ),
+          throwsFormatException,
+        );
+
+        // alerta_inmet_maximo INDEFINIDO
+        final alertaIndef = criarIndiceValidoBase();
+        alertaIndef.resumosPicos.first.alertaInmetMaximo =
+            NivelAlertaInmet_Enum.INDEFINIDO;
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+            bytes(alertaIndef),
+          ),
+          throwsFormatException,
+        );
+
+        // dias_previsao: data_local inválida, modelos_com_chuva > total_modelos, chuva negativa ou infinita
+        final diaDataRuim = criarIndiceValidoBase();
+        diaDataRuim.resumosPicos.first.diasPrevisao.first.dataLocal =
+            '19/12/2026';
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+            bytes(diaDataRuim),
+          ),
+          throwsFormatException,
+        );
+
+        final diaContagemRuim = criarIndiceValidoBase();
+        diaContagemRuim.resumosPicos.first.diasPrevisao.first.modelosComChuva =
+            8;
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+            bytes(diaContagemRuim),
+          ),
+          throwsFormatException,
+        );
+
+        final diaChuvaInfinita = criarIndiceValidoBase();
+        diaChuvaInfinita.resumosPicos.first.diasPrevisao.first.chuvaMaxMm =
+            double.infinity;
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+            bytes(diaChuvaInfinita),
+          ),
+          throwsFormatException,
+        );
+
+        final diaChuvaNegativa = criarIndiceValidoBase();
+        diaChuvaNegativa.resumosPicos.first.diasPrevisao.first.chuvaMinMm =
+            -0.5;
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+            bytes(diaChuvaNegativa),
+          ),
+          throwsFormatException,
+        );
+
+        final diaTempInfinita = criarIndiceValidoBase();
+        diaTempInfinita.resumosPicos.first.diasPrevisao.first.tempMaxC =
+            double.negativeInfinity;
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarIndiceCompletoSincrono(
+            bytes(diaTempInfinita),
+          ),
+          throwsFormatException,
+        );
+      },
+    );
+
+    test(
+      'decodifica e valida PrevisaoPicoDetalhada em Isolate.run preservando NaN e -1 e rejeitando corrupção Fail-Fast',
+      () async {
+        final previsaoValida = criarPrevisaoValidaBase();
+        final bytesValidos = Uint8List.fromList(previsaoValida.writeToBuffer());
+
+        final decodificada = await DecodificadorIndiceDinamico
+            .decodificarPrevisaoEmSegundoPlano(bytesValidos);
+
+        expect(decodificada.picoId, equals('cipo'));
+        expect(decodificada.geradoEm, equals('2026-12-19T14:30:00Z'));
+        expect(decodificada.alertasInmet, hasLength(1));
+        expect(decodificada.series, hasLength(1));
+        expect(decodificada.series.single.tempC[1].isNaN, isTrue);
+        expect(decodificada.series.single.codigoWmo, equals([0, -1, 61]));
+
+        // Buffer vazio -> FormatException
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarPrevisaoSincrono(
+            Uint8List(0),
+          ),
+          throwsFormatException,
+        );
+
+        // Buffer truncado/corrompido -> InvalidProtocolBufferException
+        await expectLater(
+          DecodificadorIndiceDinamico.decodificarPrevisaoEmSegundoPlano(
+            Uint8List.fromList([0xFF, 0xFF, 0xFF, 0xFF, 0xFF]),
+          ),
+          throwsA(isA<InvalidProtocolBufferException>()),
+        );
+
+        // pico_id inválido
+        final picoRuim = criarPrevisaoValidaBase()..picoId = '../invalido';
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarPrevisaoSincrono(
+            Uint8List.fromList(picoRuim.writeToBuffer()),
+          ),
+          throwsFormatException,
+        );
+
+        // gerado_em inválido
+        final geradoRuim = criarPrevisaoValidaBase()..geradoEm = 'invalido';
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarPrevisaoSincrono(
+            Uint8List.fromList(geradoRuim.writeToBuffer()),
+          ),
+          throwsFormatException,
+        );
+
+        // alerta INMET com nivel INDEFINIDO ou timestamp inválido
+        final alertaRuim = criarPrevisaoValidaBase();
+        alertaRuim.alertasInmet.first.nivel = NivelAlertaInmet_Enum.INDEFINIDO;
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarPrevisaoSincrono(
+            Uint8List.fromList(alertaRuim.writeToBuffer()),
+          ),
+          throwsFormatException,
+        );
+        final alertaDataRuim = criarPrevisaoValidaBase();
+        alertaDataRuim.alertasInmet.first.inicioUtc = 'nao-e-data';
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarPrevisaoSincrono(
+            Uint8List.fromList(alertaDataRuim.writeToBuffer()),
+          ),
+          throwsFormatException,
+        );
+
+        // série com fonte_id vazio, passo_horas <= 0, codigo_wmo fora de {-1, 0..99} ou float infinito
+        final serieSemFonte = criarPrevisaoValidaBase();
+        serieSemFonte.series.first.fonteId = '';
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarPrevisaoSincrono(
+            Uint8List.fromList(serieSemFonte.writeToBuffer()),
+          ),
+          throwsFormatException,
+        );
+        final seriePassoZero = criarPrevisaoValidaBase();
+        seriePassoZero.series.first.passoHoras = 0;
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarPrevisaoSincrono(
+            Uint8List.fromList(seriePassoZero.writeToBuffer()),
+          ),
+          throwsFormatException,
+        );
+        final serieWmoRuim = criarPrevisaoValidaBase();
+        serieWmoRuim.series.first.codigoWmo.add(100);
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarPrevisaoSincrono(
+            Uint8List.fromList(serieWmoRuim.writeToBuffer()),
+          ),
+          throwsFormatException,
+        );
+        final serieInfinita = criarPrevisaoValidaBase();
+        serieInfinita.series.first.tempC.add(double.infinity);
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarPrevisaoSincrono(
+            Uint8List.fromList(serieInfinita.writeToBuffer()),
+          ),
+          throwsFormatException,
         );
       },
     );

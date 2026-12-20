@@ -387,6 +387,20 @@ void main() {
       expect(requisicoesR2, greaterThan(5));
       expect(requisicoesEstadoClimaLegado, equals(0));
 
+      // Porta fechada simula IndiceEtagOffline -> propaga exceção de rede com stackTrace
+      final servidorFechado = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final portaFechada = servidorFechado.port;
+      await servidorFechado.close(force: true);
+      final clienteOffline = ClienteClimaAltimetriaSupabase(
+        urlBaseSupabase: 'http://127.0.0.1:$portaFechada',
+        urlBaseClimaDinamico: 'http://127.0.0.1:$portaFechada',
+        chaveAnonima: 'sb_publishable_offline',
+      );
+      await expectLater(
+        clienteOffline.buscarSnapshotRemoto(),
+        throwsA(isA<Exception>()),
+      );
+
       final clientePadrao = ClienteClimaAltimetriaSupabase();
       expect(clientePadrao.urlBaseSupabase, isNotEmpty);
       expect(clientePadrao.urlBaseClimaDinamico, isNotEmpty);

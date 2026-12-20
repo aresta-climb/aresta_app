@@ -22,8 +22,12 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:http/http.dart' as http;
+import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
+import 'package:frontend/services/http/armazem_artefato_sha256.dart';
+import 'package:frontend/services/http/buscador_indice_etag.dart';
+import 'package:frontend/services/http/sync_dinamico_service.dart';
 import 'package:frontend/services/http/sync_isolate.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
@@ -2306,6 +2310,183 @@ void main() {
               await File('${dirB.path}/compilado.binarypb').readAsBytes(),
             ).nome,
             equals('B V2'),
+          );
+        },
+      );
+
+      test(
+        'downloadCrag oficial aciona SyncDinamicoService em best-effort (sem falhar quando dinamico está fora) e ignora gancho em Modo Experimental',
+        () async {
+          const picoId = 'pico_hook_dinamico';
+          final croquiBytes = Croqui(id: picoId, nome: 'Pico Hook').writeToBuffer();
+          final croquiHash = sha256.convert(croquiBytes).toString();
+          final resumo = ResumoCroqui(
+            id: picoId,
+            nome: 'Pico Hook',
+            caminhoRelativo: 'croquis/$picoId/compilado.binarypb',
+            checksumSha256Croqui: croquiHash,
+          );
+          final indiceServing = Indice(croquis: [resumo]).writeToBuffer();
+
+          final prevBytes = PrevisaoPicoDetalhada(
+            picoId: picoId,
+            geradoEm: '2026-12-19T14:00:00Z',
+          ).writeToBuffer();
+          final prevHash = sha256.convert(prevBytes).toString();
+          final indiceDinamicoBytes = IndiceDinamico(
+            geradoEm: '2026-12-19T14:30:00Z',
+            resumosPicos: [
+              ResumoDinamicoPico(
+                picoId: picoId,
+                atualizadoEm: '2026-12-19T14:00:00Z',
+                alertaInmetMaximo: NivelAlertaInmet_Enum.NENHUM,
+                arquivos: [
+                  ArtefatoDinamicoPico(
+                    tipo: TipoArtefatoDinamico_Enum.PREVISAO,
+                    caminhoRelativo: 'v1/picos/$picoId/previsao.binarypb',
+                    checksumSha256: prevHash,
+                  ),
+                ],
+              ),
+            ],
+          ).writeToBuffer();
+
+          final srvServing = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+          addTearDown(() => srvServing.close(force: true));
+          srvServing.listen((req) async {
+            if (req.uri.path.endsWith('indice.binarypb')) {
+              req.response
+                ..statusCode = 200
+                ..add(indiceServing);
+            } else if (req.uri.path.endsWith('compilado.binarypb')) {
+              req.response
+                ..statusCode = 200
+                ..add(croquiBytes);
+            } else {
+              req.response.statusCode = 404;
+            }
+            await req.response.close();
+          });
+
+          var dinamicoOffline500 = false;
+          var requisicoesPrevisaoDinamico = 0;
+          final srvDinamico = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+          addTearDown(() => srvDinamico.close(force: true));
+          srvDinamico.listen((req) async {
+            if (dinamicoOffline500) {
+              req.response.statusCode = 500;
+              await req.response.close();
+              return;
+            }
+            if (req.uri.path == '/v1/indice.binarypb') {
+              req.response
+                ..statusCode = 200
+                ..headers.set('etag', '"etag-dl-1"')
+                ..add(indiceDinamicoBytes);
+            } else if (req.uri.path == '/v1/picos/$picoId/previsao.binarypb') {
+              requisicoesPrevisaoDinamico++;
+              req.response
+                ..statusCode = 200
+                ..add(prevBytes);
+            } else {
+              req.response.statusCode = 404;
+            }
+            await req.response.close();
+          });
+
+          SyncService.baseUrlOverride = 'http://127.0.0.1:${srvServing.port}';
+          final dirTmpDin = Directory('${tempDir.path}/tmp_dyn')
+            ..createSync(recursive: true);
+          final clienteHttp = ClienteHttpAresta.paraTestes(http.Client());
+          final syncDinamico = SyncDinamicoService(
+            uriBase: Uri.parse('http://127.0.0.1:${srvDinamico.port}'),
+            buscadorIndice: BuscadorIndiceEtag(
+              client: clienteHttp,
+              retryDelay: Duration.zero,
+            ),
+            armazemArtefato: ArmazemArtefatoSha256(
+              storage: storage,
+              network: SyncNetwork(clienteHttp, Duration.zero),
+            ),
+            storage: storage,
+            obterDiretorioDocumentos: () async => tempDir,
+            obterDiretorioTemporario: () async => dirTmpDin,
+          );
+          addTearDown(syncDinamico.dispose);
+
+          syncService = SyncService(
+            datasetRepository: datasetRepository,
+            storage: storage,
+            client: clienteHttp,
+            network: SyncNetwork(clienteHttp, Duration.zero),
+            syncDinamicoService: syncDinamico,
+          );
+
+          // 1. Download oficial saudável baixa também previsao.binarypb
+          expect(await syncService.downloadCrag(resumo), isTrue);
+          await syncService.tarefaMidiasEmSegundoPlano;
+          expect(requisicoesPrevisaoDinamico, equals(1));
+          expect(
+            File('${tempDir.path}/dinamico/picos/$picoId/previsao.binarypb')
+                .existsSync(),
+            isTrue,
+          );
+
+          // 2. Com servidor dinâmico fora do ar (500), downloadCrag continua retornando true (best-effort)
+          await File('${tempDir.path}/dinamico/picos/$picoId/previsao.binarypb')
+              .delete();
+          dinamicoOffline500 = true;
+          expect(await syncService.downloadCrag(resumo), isTrue);
+          await syncService.tarefaMidiasEmSegundoPlano;
+
+          // 3. Em Modo Experimental, downloadCrag ignora gancho dinâmico completamente
+          dinamicoOffline500 = false;
+          datasetRepository.editorDeCroqui.isExperimentalMode.value = true;
+          final callsAntesExp = requisicoesPrevisaoDinamico;
+          expect(await syncService.downloadCrag(resumo), isTrue);
+          await syncService.tarefaMidiasEmSegundoPlano;
+          expect(requisicoesPrevisaoDinamico, equals(callsAntesExp));
+          expect(
+            File('${tempDir.path}/dinamico/picos/$picoId/previsao.binarypb')
+                .existsSync(),
+            isFalse,
+          );
+
+          // 4. Exceção inesperada no gancho best-effort é reportada via AppLogger sem reprovar downloadCrag
+          datasetRepository.editorDeCroqui.isExperimentalMode.value = false;
+          final loggerLocal = MockAppLogger();
+          AppLogger.instance = loggerLocal;
+          final syncDinamicoFalhaIo = SyncDinamicoService(
+            uriBase: Uri.parse('http://127.0.0.1:${srvDinamico.port}'),
+            buscadorIndice: BuscadorIndiceEtag(
+              client: clienteHttp,
+              retryDelay: Duration.zero,
+            ),
+            armazemArtefato: ArmazemArtefatoSha256(
+              storage: storage,
+              network: SyncNetwork(clienteHttp, Duration.zero),
+            ),
+            storage: storage,
+            obterDiretorioDocumentos: () async =>
+                throw const FileSystemException('Falha de disco simulada'),
+            obterDiretorioTemporario: () async => dirTmpDin,
+          );
+          addTearDown(syncDinamicoFalhaIo.dispose);
+          final syncComFalhaDinamica = SyncService(
+            datasetRepository: datasetRepository,
+            storage: storage,
+            client: clienteHttp,
+            network: SyncNetwork(clienteHttp, Duration.zero),
+            syncDinamicoService: syncDinamicoFalhaIo,
+          );
+          expect(await syncComFalhaDinamica.downloadCrag(resumo), isTrue);
+          expect(
+            loggerLocal.recordedErrors.any(
+              (e) => e['contextMessage'].toString().contains(
+                    'Falha best-effort ao garantir artefatos dinâmicos',
+                  ),
+            ),
+            isTrue,
           );
         },
       );

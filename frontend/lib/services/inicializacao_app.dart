@@ -18,6 +18,7 @@ import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/classificador_dispositivo.dart';
+import 'package:frontend/services/http/sync_dinamico_service.dart';
 import 'package:frontend/services/http/sync_service.dart';
 
 /// Configura os parâmetros de gestão de memória e teto LRU do Flutter para
@@ -95,6 +96,7 @@ Future<bool> setupAppServices(
   DatasetRepository datasetRepo,
   SyncService syncService, {
   Workmanager? workmanager,
+  SyncDinamicoService? syncDinamicoService,
 }) async {
   // Cancela com segurança qualquer migração em segundo plano ativa (Foreground Takeover)
   await MigracaoBackgroundOrchestrator.cancelarMigracaoSegundoPlano(
@@ -104,12 +106,16 @@ Future<bool> setupAppServices(
   await Future.wait([
     datasetRepo.init(),
     RepositorioCadernetaLocal.instancia.inicializar(),
+    if (syncDinamicoService != null) syncDinamicoService.inicializar(),
   ]);
 
   final needsMigration = await syncService.checkNeedsMigration();
   if (!needsMigration) {
-    // Roda em background sem bloquear o fluxo principal
+    // Roda em background sem bloquear o fluxo principal (independente da flag beta)
     syncService.syncIndex();
+    if (syncDinamicoService != null) {
+      unawaited(syncDinamicoService.sincronizar());
+    }
   }
   return needsMigration;
 }

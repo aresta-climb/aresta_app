@@ -1,12 +1,14 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../../data/modelos/modelos_clima_pico.dart';
 import '../../utils/codificador_malha_binaria.dart';
 import '../firebase/app_logger.dart';
+import '../http/sync_dinamico_service.dart';
 import 'armazenamento_clima_local.dart';
 import 'calculadora_umidade_pico.dart';
 import 'cliente_clima_altimetria_supabase.dart';
@@ -63,6 +65,9 @@ class ServicoClimaAltimetria extends ChangeNotifier {
   String? _etagIndiceDinamico;
   DateTime? _ultimaSincronizacaoUtc;
   Future<bool>? _sincronizacaoEmAndamento;
+  Future<void>? _inicializacaoEmVoo;
+  Future<void> _filaAbsorcaoDinamica = Future<void>.value();
+  SyncDinamicoService? _syncDinamicoService;
   bool _inicializado = false;
   bool _descartado = false;
 
@@ -72,11 +77,33 @@ class ServicoClimaAltimetria extends ChangeNotifier {
     DateTime Function()? relogioUtc,
     DateTime Function()? relogioLocal,
     AssetBundle? assetBundle,
+    SyncDinamicoService? syncDinamicoService,
   })  : _armazenamento = armazenamento ?? ArmazenamentoClimaLocal(),
         _fonteRemota = fonteRemota ?? ClienteClimaAltimetriaSupabase(),
         _relogioUtc = relogioUtc ?? (() => DateTime.now().toUtc()),
         _relogioLocal = relogioLocal ?? (relogioUtc ?? DateTime.now),
-        _assetBundle = assetBundle ?? rootBundle;
+        _assetBundle = assetBundle ?? rootBundle {
+    if (syncDinamicoService != null) {
+      vincularSyncDinamico(syncDinamicoService);
+    }
+  }
+
+  /// Verdadeiro quando o índice dinâmico R2 está acoplado a um [SyncDinamicoService].
+  bool get gerenciadoPorSyncDinamico => _syncDinamicoService != null;
+
+  /// Acopla (ou desacopla quando nulo) este serviço a um [SyncDinamicoService] para
+  /// absorver novos snapshots R2 reativamente sem duplicar requisições ou temporizadores.
+  void vincularSyncDinamico(SyncDinamicoService? servico) {
+    if (identical(_syncDinamicoService, servico)) return;
+    _syncDinamicoService?.removeListener(_aoAtualizarSyncDinamico);
+    _syncDinamicoService = servico;
+    if (servico != null) {
+      servico.addListener(_aoAtualizarSyncDinamico);
+      if (servico.snapshotAtual != null) {
+        _aoAtualizarSyncDinamico();
+      }
+    }
+  }
 
   /// Verdadeiro após carregar a semente embutida e o cache em disco.
   bool get inicializado => _inicializado;
@@ -88,8 +115,14 @@ class ServicoClimaAltimetria extends ChangeNotifier {
   bool get temHistoricoChuva => _historicoAtualizadoEmUtc != null;
 
   /// Carrega a altimetria estática embarcada no APK/IPA e hidrata o cache local em disco.
-  Future<void> inicializar() async {
-    if (_inicializado || _descartado) return;
+  Future<void> inicializar() {
+    if (_inicializado || _descartado) return Future<void>.value();
+    return _inicializacaoEmVoo ??= _executarInicializacao().whenComplete(() {
+      _inicializacaoEmVoo = null;
+    });
+  }
+
+  Future<void> _executarInicializacao() async {
     await _carregarSementeAltimetriaAsset();
     if (_descartado) return;
 
@@ -107,9 +140,58 @@ class ServicoClimaAltimetria extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _aoAtualizarSyncDinamico() {
+    if (_descartado) return;
+    final snap = _syncDinamicoService?.snapshotAtual;
+    if (snap == null) return;
+    _filaAbsorcaoDinamica = _filaAbsorcaoDinamica.then(
+      (_) => _absorverSnapshotDinamico(snap),
+    );
+    unawaited(_filaAbsorcaoDinamica);
+  }
+
+  Future<void> _absorverSnapshotDinamico(SnapshotClimaAltimetria snap) async {
+    try {
+      if (_descartado) return;
+      await inicializar();
+      if (_descartado) return;
+      final vigente = _syncDinamicoService?.snapshotAtual ?? snap;
+      if (temSnapshotClima &&
+          _geradoEmClimaUtc == vigente.geradoEm &&
+          _etagIndiceDinamico == vigente.etagIndiceDinamico) {
+        return;
+      }
+      final consolidado = SnapshotClimaAltimetria(
+        geradoEm: vigente.geradoEm,
+        bolhasChuva: vigente.bolhasChuva,
+        bolhasIncendio: vigente.bolhasIncendio,
+        chuva24hPorPico: vigente.chuva24hPorPico,
+        picosSobRadar: vigente.picosSobRadar,
+        altimetriaPorPico: Map<String, CotaAltimetricaPico>.unmodifiable(
+          _altimetriaPorPico,
+        ),
+        saudeFontes: vigente.saudeFontes,
+        etagIndiceDinamico: vigente.etagIndiceDinamico,
+      );
+      await _armazenamento.salvarSnapshot(consolidado);
+      if (_descartado) return;
+      _aplicarSnapshotEmMemoria(consolidado);
+      _registrarAlertaObservabilidadeSeDegradado(consolidado.geradoEm);
+      notifyListeners();
+    } catch (e, stackTrace) {
+      AppLogger.instance.logError(
+        '[ServicoClimaAltimetria] Falha ao absorver snapshot dinâmico',
+        error: e,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
   @override
   void dispose() {
     _descartado = true;
+    _syncDinamicoService?.removeListener(_aoAtualizarSyncDinamico);
+    _syncDinamicoService = null;
     super.dispose();
   }
 
@@ -136,12 +218,14 @@ class ServicoClimaAltimetria extends ChangeNotifier {
   Future<bool> sincronizarSeNecessario({
     bool forcar = false,
     Iterable<String> idsPicosCatalogo = const [],
+    bool sincronizarIndiceDinamico = true,
   }) {
     final emVoo = _sincronizacaoEmAndamento;
     if (emVoo != null) return emVoo;
     final futuro = _executarSincronizacao(
       forcar: forcar,
       idsPicosCatalogo: idsPicosCatalogo,
+      sincronizarIndiceDinamico: sincronizarIndiceDinamico,
     );
     _sincronizacaoEmAndamento = futuro;
     return futuro.whenComplete(() => _sincronizacaoEmAndamento = null);
@@ -150,8 +234,29 @@ class ServicoClimaAltimetria extends ChangeNotifier {
   Future<bool> _executarSincronizacao({
     required bool forcar,
     required Iterable<String> idsPicosCatalogo,
+    required bool sincronizarIndiceDinamico,
   }) async {
     final agora = _relogioUtc();
+    final syncDinamico = _syncDinamicoService;
+    if (syncDinamico != null) {
+      try {
+        return await _executarSincronizacaoAcoplada(
+          syncDinamico: syncDinamico,
+          forcar: forcar,
+          idsPicosCatalogo: idsPicosCatalogo,
+          sincronizarIndiceDinamico: sincronizarIndiceDinamico,
+          agora: agora,
+        );
+      } catch (e, st) {
+        AppLogger.instance.logFalhaSyncOuDownload(
+          '[ServicoClimaAltimetria] Sincronização remota indisponível; mantendo cache local',
+          error: e,
+          stackTrace: st,
+        );
+        return false;
+      }
+    }
+
     final precisaAltimetria = _altimetriaPorPico.isEmpty ||
         idsPicosCatalogo.any(
           (id) => id.isNotEmpty && !_altimetriaPorPico.containsKey(id),
@@ -234,6 +339,67 @@ class ServicoClimaAltimetria extends ChangeNotifier {
       );
       return false;
     }
+  }
+
+  Future<bool> _executarSincronizacaoAcoplada({
+    required SyncDinamicoService syncDinamico,
+    required bool forcar,
+    required Iterable<String> idsPicosCatalogo,
+    required bool sincronizarIndiceDinamico,
+    required DateTime agora,
+  }) async {
+    await inicializar();
+    if (_descartado) return false;
+
+    final precisaAltimetria = _altimetriaPorPico.isEmpty ||
+        idsPicosCatalogo.any(
+          (id) => id.isNotEmpty && !_altimetriaPorPico.containsKey(id),
+        );
+    var sucessoDinamico = true;
+    if (sincronizarIndiceDinamico) {
+      final resDinamico = await syncDinamico.sincronizar(forcar: forcar);
+      if (_descartado || resDinamico.ignoradoPorRedeDesabilitada) return false;
+      sucessoDinamico = resDinamico.sucesso;
+    } else if (await syncDinamico.estaComRedeDesabilitada()) {
+      return false;
+    }
+
+    await _filaAbsorcaoDinamica;
+    if (_descartado) return false;
+
+    if (forcar || precisaAltimetria) {
+      final novaAlt = await _fonteRemota.buscarAltimetriaRemota();
+      if (_descartado) return false;
+      if (novaAlt.isNotEmpty) {
+        final altMesclada = _mesclarAltimetria(novaAlt);
+        _altimetriaPorPico
+          ..clear()
+          ..addAll(altMesclada);
+        final geradoAtual = _geradoEmClimaUtc;
+        if (geradoAtual != null) {
+          final consolidado = SnapshotClimaAltimetria(
+            geradoEm: geradoAtual,
+            bolhasChuva: _bolhasBrutas,
+            bolhasIncendio: _incendiosBrutos,
+            chuva24hPorPico: _chuva24hPorPico,
+            picosSobRadar: _picosSobRadar,
+            altimetriaPorPico: altMesclada,
+            saudeFontes: _saudeFontes,
+            etagIndiceDinamico: _etagIndiceDinamico,
+          );
+          await _armazenamento.salvarSnapshot(consolidado);
+          if (_descartado) return false;
+        }
+      }
+    }
+
+    await _sincronizarHistoricoSeNecessario(agora);
+    if (_descartado) return false;
+    if (sucessoDinamico) {
+      _ultimaSincronizacaoUtc = agora;
+    }
+    notifyListeners();
+    return sucessoDinamico;
   }
 
   Map<String, CotaAltimetricaPico> _mesclarAltimetria(
