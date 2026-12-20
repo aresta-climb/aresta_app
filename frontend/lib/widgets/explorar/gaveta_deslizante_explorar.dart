@@ -333,6 +333,8 @@ class _GavetaDeslizanteExplorarState extends State<GavetaDeslizanteExplorar>
                           ignoring: !mostraCabecalho,
                           child: SingleChildScrollView(
                             controller: _scrollController,
+                            keyboardDismissBehavior:
+                                ScrollViewKeyboardDismissBehavior.onDrag,
                             physics: const BouncingScrollPhysics(),
                             padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
                             child: Column(
@@ -425,6 +427,8 @@ class _GavetaDeslizanteExplorarState extends State<GavetaDeslizanteExplorar>
       onTap: _encaixeAtual == PosicaoEncaixeGaveta.mapa
           ? () => _animarParaEncaixe(PosicaoEncaixeGaveta.dividir)
           : null,
+      onVerticalDragStart: (_) =>
+          FocusManager.instance.primaryFocus?.unfocus(),
       onVerticalDragUpdate: (detalhes) {
         _animadorAltura.stop();
         setState(() {

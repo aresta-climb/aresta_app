@@ -369,8 +369,9 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
 
   /// Constrói o alicerce principal do aplicativo (Tabs).
   /// Esta tela fica perpetuamente na base do Navigator para preservar o estado de rolagem
-  /// (scroll) e navegação entre abas usando um `IndexedStack`, pausando tickers das abas
-  /// inativas ou cobertas por páginas empilhadas.
+  /// (scroll) e navegação entre abas usando um `IndexedStack`, pausando tickers e isolando
+  /// o foco das abas inativas ou cobertas por páginas empilhadas para impedir a restauração
+  /// involuntária de campos de texto ao retornar para uma aba.
   Widget _buildTabsWidget(NavNode node, {required bool cobertaPorPilha}) {
     int tabIndex = 0;
     if (node is BrowseNode) tabIndex = 1;
@@ -379,9 +380,13 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
     _abasVisitadas.add(tabIndex);
 
     Widget envolverAba(int indiceAba, Widget filho) {
+      final abaVisivel = tabIndex == indiceAba && !cobertaPorPilha;
       return TickerMode(
-        enabled: tabIndex == indiceAba && !cobertaPorPilha,
-        child: filho,
+        enabled: abaVisivel,
+        child: ExcludeFocus(
+          excluding: !abaVisivel,
+          child: filho,
+        ),
       );
     }
 
