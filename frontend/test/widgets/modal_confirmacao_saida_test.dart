@@ -16,6 +16,10 @@ void main() {
     ModalConfirmacaoSaida.resetarSessaoParaTestes();
   });
 
+  tearDown(() {
+    ModalConfirmacaoSaida.resetarSessaoParaTestes();
+  });
+
   group('ModalConfirmacaoSaida', () {
     testWidgets('exibe aviso de montanha, botao de feedback e opcoes de salvar ou sair', (tester) async {
       await tester.pumpWidget(
@@ -287,5 +291,69 @@ void main() {
       expect(params['acao'], 'guardiao_sair_sem_salvar');
       expect(params['origem'], 'guardiao_saida');
     });
+
+    testWidgets(
+      'reinicia automaticamente exibicao em memoria quando muda o dia local',
+      (tester) async {
+        var dataAtual = DateTime(2026, 12, 20, 22, 30);
+        ModalConfirmacaoSaida.resetarSessaoParaTestes(
+          relogio: () => dataAtual,
+        );
+        var saidasDiretas = 0;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () {
+                    ModalConfirmacaoSaida.mostrar(
+                      context: context,
+                      nomePico: 'Serra do Cipó',
+                      cragId: 'cipo',
+                      tamanhoFormatado: '14 MB',
+                      onSalvar: () {},
+                      onSairSemSalvar: () {
+                        saidasDiretas++;
+                      },
+                    );
+                  },
+                  child: const Text('Sair do Croqui'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(ModalConfirmacaoSaida.exibiuNoDiaAtual, isFalse);
+
+        // 1ª exibição no dia 20/12
+        await tester.tap(find.text('Sair do Croqui'));
+        await tester.pumpAndSettle();
+        expect(find.text('SALVAR PARA A PEDRA?'), findsOneWidget);
+        expect(ModalConfirmacaoSaida.exibiuNoDiaAtual, isTrue);
+
+        await tester.tap(find.text('Sair sem Salvar'));
+        await tester.pumpAndSettle();
+        expect(saidasDiretas, equals(1));
+
+        // Mais tarde no mesmo dia local (23:59): não reexibe, sai direto
+        dataAtual = DateTime(2026, 12, 20, 23, 59);
+        expect(ModalConfirmacaoSaida.exibiuNoDiaAtual, isTrue);
+        await tester.tap(find.text('Sair do Croqui'));
+        await tester.pumpAndSettle();
+        expect(find.text('SALVAR PARA A PEDRA?'), findsNothing);
+        expect(saidasDiretas, equals(2));
+
+        // Virada para o dia local seguinte (21/12 00:01) com processo vivo em RAM:
+        // reinicia automaticamente e volta a exibir o modal
+        dataAtual = DateTime(2026, 12, 21, 0, 1);
+        expect(ModalConfirmacaoSaida.exibiuNoDiaAtual, isFalse);
+        await tester.tap(find.text('Sair do Croqui'));
+        await tester.pumpAndSettle();
+        expect(find.text('SALVAR PARA A PEDRA?'), findsOneWidget);
+        expect(ModalConfirmacaoSaida.exibiuNoDiaAtual, isTrue);
+      },
+    );
   });
 }

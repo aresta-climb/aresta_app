@@ -289,4 +289,71 @@ void main() {
       expect(arvore.onBackInterceptor, isNull);
     },
   );
+
+  testWidgets(
+    'restaura o onBackInterceptor anterior ao desmontar SobreTimePage',
+    (tester) async {
+      sqfliteFfiInit();
+      final tempDir = await tester.runAsync(
+        () => Directory.systemTemp.createTemp('sobre_time_restore_test_'),
+      );
+      addTearDown(() => tempDir!.deleteSync(recursive: true));
+      SharedPreferences.setMockInitialValues({});
+      final repo = DatasetRepository(
+        editorDeCroqui: EditorDeCroqui(),
+        repositorioCatalogo: RepositorioCatalogo(
+          provedorCaminhoBanco: () async => '${tempDir!.path}/catalogo.db',
+          fabricaBanco: databaseFactoryFfi,
+        ),
+      );
+      var interceptorAnteriorChamado = false;
+      bool interceptorAnterior() {
+        interceptorAnteriorChamado = true;
+        return true;
+      }
+
+      final arvore = TreeNavigationController(
+        estadoInicial: const ArvoreNavegacao(
+          noAtual: SobreTimeNode(PicoNode(cragId: 'cipo', parent: HomeNode())),
+        ),
+      )..onBackInterceptor = interceptorAnterior;
+      final mostrarPagina = ValueNotifier<bool>(true);
+
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(extensions: const [AppColors.dark]),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
+          home: TreeNavigationWrapper(
+            key: TreeNavigationWrapper.navKey,
+            datasetRepo: repo,
+            syncService: SyncService(datasetRepository: repo),
+            treeController: arvore,
+            child: ValueListenableBuilder<bool>(
+              valueListenable: mostrarPagina,
+              builder: (_, mostrar, _) =>
+                  mostrar ? const SobreTimePage() : const SizedBox(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Enquanto aberta, SobreTimePage assume o interceptor
+      expect(arvore.onBackInterceptor, isNot(equals(interceptorAnterior)));
+
+      // Ao desmontar, o interceptor anterior deve ser restaurado intacto
+      mostrarPagina.value = false;
+      await tester.pumpAndSettle();
+      expect(arvore.onBackInterceptor, equals(interceptorAnterior));
+      expect(arvore.goBack(), isTrue);
+      expect(interceptorAnteriorChamado, isTrue);
+    },
+  );
 }

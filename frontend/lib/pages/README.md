@@ -47,6 +47,7 @@ Com `SystemUiMode.edgeToEdge` ativo (`configurarExibicaoPontaAPonta`), páginas 
 ## 3. Ciclo de Vida de `PicoDetailsPage`
 
 `PicoDetailsPage` cria seu `PicoViewModel` uma única vez via `construtorViewModel` (ou recebe instância injetada em testes) com a instância compartilhada `DatasetRepository.servicoCroquiOnline`:
-- **`initState`**: Instancia o ViewModel, registra o listener e inicia o polling de ETag quando o croqui está apenas em sessão online.
+- **`initState` / `didChangeDependencies`**: Instancia o ViewModel, registra o listener, inicia o polling de ETag quando o croqui está apenas em sessão online e registra `onBackInterceptor` no `TreeNavigationController` preservando-o em retornos internos dentro do mesmo croqui (`cragIdAssociado`).
+- **`build` (`PopScope` reativo)**: Envolve o `Scaffold` em `PopScope(canPop: _viewModel.isDownloaded)` delegando pops bloqueados no `Navigator` interno para `AppNav.back(context)` para que o Guardião de Saída avalie o retorno antes da remoção visual da página.
 - **`didUpdateWidget`**: Quando `PageListenableBuilder` emite versões atualizadas de `picoAtivo`/`croquiAtivo`, sincroniza os dados in-place via `sincronizarDadosCroqui` sem descartar o ViewModel nem reiniciar o polling.
 - **`dispose`**: Remove listeners, limpa `onBackInterceptor` se pertencer à instância atual e descarta o ViewModel.

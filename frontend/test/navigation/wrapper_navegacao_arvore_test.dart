@@ -21,6 +21,8 @@ import 'package:frontend/pages/explorar.dart';
 import 'package:frontend/pages/home.dart';
 import 'package:frontend/pages/hub_perfil_caderneta.dart';
 import 'package:frontend/pages/pico.dart';
+import 'package:frontend/pages/pico_subpages/explorar_local_page.dart';
+import 'package:frontend/widgets/modal_confirmacao_saida.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
@@ -1430,6 +1432,139 @@ void main() {
         expect(controller.currentNode, isA<BrowseNode>());
         expect(textoEditavelBusca().controller.text, equals('Cipó'));
         expect(textoEditavelBusca().focusNode.hasFocus, isFalse);
+        await tester.pump(const Duration(milliseconds: 600));
+      },
+    );
+
+    testWidgets(
+      'voltar nativo do SO apos abrir ExplorarLocalPage em pico online exibe ModalConfirmacaoSaida, suprime no mesmo dia e reinicia no dia local seguinte',
+      (tester) async {
+        var dataAtual = DateTime(2026, 12, 20, 14, 0);
+        ModalConfirmacaoSaida.resetarSessaoParaTestes(
+          relogio: () => dataAtual,
+        );
+        addTearDown(ModalConfirmacaoSaida.resetarSessaoParaTestes);
+        ControladorExploracaoClimaBeta.instancia.restaurarPadraoEmMemoria();
+        addTearDown(
+          ControladorExploracaoClimaBeta.instancia.restaurarPadraoEmMemoria,
+        );
+
+        final picoOnline = Pico()
+          ..nome = 'Serra do Cipó Online'
+          ..urlGoogleMaps = 'https://maps.google.com/?q=-19.34,-43.62';
+        final croquiOnline = Croqui()
+          ..id = 'cipo_online'
+          ..nome = 'Serra do Cipó Online'
+          ..picos.add(picoOnline);
+
+        repo.activeDataset.value = TopoDataset(
+          picosDisponiveis: [
+            const ResumoPico(
+              id: 'cipo_online',
+              nome: 'Serra do Cipó Online',
+              local: 'MG',
+              isDownloaded: false,
+            ),
+          ],
+          picosBaixados: const [],
+          croquisBaixados: const [],
+        );
+        repo.gerenciadorSessaoOnline.registrarCroquiOnline(
+          'cipo_online',
+          croquiOnline,
+        );
+
+        final controller = TreeNavigationController(
+          estadoInicial: const ArvoreNavegacao(
+            noAtual: BrowseNode(HomeNode()),
+          ),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: repo,
+              syncService: syncService,
+              treeController: controller,
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        // 1. Abre pico online a partir da aba Explorar
+        final noPico = PicoNode(
+          cragId: 'cipo_online',
+          parent: controller.currentNode,
+        );
+        controller.navigateTo(noPico);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.byType(PicoDetailsPage), findsOneWidget);
+
+        // 2. Abre ExplorarLocalPage (onde fica o atalho para Google Maps)
+        controller.navigateTo(
+          ExplorarLocalNode(cragId: 'cipo_online', parent: noPico),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.byType(ExplorarLocalPage), findsOneWidget);
+
+        // 3. Back nativo do SO sai de ExplorarLocalPage de volta para PicoDetailsPage sem abrir modal
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(controller.currentNode, isA<PicoNode>());
+        expect(find.byType(PicoDetailsPage), findsOneWidget);
+        expect(find.byType(ModalConfirmacaoSaida), findsNothing);
+
+        // 4. Back nativo do SO na PicoDetailsPage intercepta saída e abre Guardião mantendo PicoDetailsPage montada
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(controller.currentNode, isA<PicoNode>());
+        expect(find.byType(PicoDetailsPage), findsOneWidget);
+        expect(find.byType(ModalConfirmacaoSaida), findsOneWidget);
+
+        // 5. Confirma "Sair sem Salvar" e retorna para BrowseNode
+        await tester.tap(find.text('Sair sem Salvar'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.byType(ModalConfirmacaoSaida), findsNothing);
+        expect(controller.currentNode, isA<BrowseNode>());
+
+        // 6. Mesmo dia local: reentra no pico online e aciona back nativo -> sai direto sem modal
+        dataAtual = DateTime(2026, 12, 20, 23, 30);
+        controller.navigateTo(
+          PicoNode(cragId: 'cipo_online', parent: controller.currentNode),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.byType(PicoDetailsPage), findsOneWidget);
+
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.byType(ModalConfirmacaoSaida), findsNothing);
+        expect(controller.currentNode, isA<BrowseNode>());
+
+        // 7. Dia local seguinte (processo mantido vivo em RAM via moveTaskToBack):
+        // reentra no pico online e aciona back nativo -> volta a exibir o Guardião
+        dataAtual = DateTime(2026, 12, 21, 8, 0);
+        controller.navigateTo(
+          PicoNode(cragId: 'cipo_online', parent: controller.currentNode),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.byType(PicoDetailsPage), findsOneWidget);
+
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(controller.currentNode, isA<PicoNode>());
+        expect(find.byType(ModalConfirmacaoSaida), findsOneWidget);
         await tester.pump(const Duration(milliseconds: 600));
       },
     );

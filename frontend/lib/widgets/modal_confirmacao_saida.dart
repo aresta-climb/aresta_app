@@ -10,12 +10,29 @@ import '../services/firebase/telemetria.dart';
 /// Modal de confirmação e conscientização ("Guardião de Saída") exibido
 /// quando o usuário tenta sair de um croqui explorado online sem tê-lo salvo offline.
 class ModalConfirmacaoSaida extends StatelessWidget {
-  /// Controla se o aviso do Guardião já foi exibido durante a sessão atual do app.
-  static bool exibiuNestaSessao = false;
+  /// Data e hora local da última exibição do aviso do Guardião na sessão em memória.
+  static DateTime? _ultimaExibicaoLocal;
 
-  /// Reseta a flag de exibição da sessão (utilizado em testes unitários).
-  static void resetarSessaoParaTestes() {
-    exibiuNestaSessao = false;
+  /// Relógio local utilizado para detectar virada de dia calendário (injetável em testes).
+  static DateTime Function() _relogio = DateTime.now;
+
+  /// Indica se o aviso do Guardião já foi exibido no dia local atual dentro desta sessão.
+  ///
+  /// Mesmo que o processo permaneça vivo em segundo plano (`moveTaskToBack`), a mudança
+  /// para um novo dia local reinicia automaticamente a elegibilidade de exibição.
+  static bool get exibiuNoDiaAtual {
+    final ultima = _ultimaExibicaoLocal;
+    if (ultima == null) return false;
+    final agora = _relogio();
+    return ultima.year == agora.year &&
+        ultima.month == agora.month &&
+        ultima.day == agora.day;
+  }
+
+  /// Reseta o estado de exibição da sessão e opcionalmente injeta um [relogio] para testes.
+  static void resetarSessaoParaTestes({DateTime Function()? relogio}) {
+    _ultimaExibicaoLocal = null;
+    _relogio = relogio ?? DateTime.now;
   }
 
   /// Nome do pico sendo explorado.
@@ -40,7 +57,8 @@ class ModalConfirmacaoSaida extends StatelessWidget {
 
   /// Exibe o modal como bottom sheet ou diálogo estilizado.
   ///
-  /// Garante que o aviso seja exibido no máximo **uma única vez por sessão do aplicativo**,
+  /// Garante que o aviso seja exibido no máximo **uma única vez por sessão em memória
+  /// no mesmo dia local** (reiniciando automaticamente ao mudar o dia local),
   /// a menos que [forcarExibicao] seja explicitamente definido como `true`.
   static Future<void> mostrar({
     required BuildContext context,
@@ -51,11 +69,11 @@ class ModalConfirmacaoSaida extends StatelessWidget {
     required VoidCallback onSairSemSalvar,
     bool forcarExibicao = false,
   }) {
-    if (exibiuNestaSessao && !forcarExibicao) {
+    if (exibiuNoDiaAtual && !forcarExibicao) {
       onSairSemSalvar();
       return Future.value();
     }
-    exibiuNestaSessao = true;
+    _ultimaExibicaoLocal = _relogio();
     final idCroqui = cragId ?? nomePico;
     TelemetryService.instance.logAcaoGuardiaoSaida(idCroqui, 'exibir_modal');
 

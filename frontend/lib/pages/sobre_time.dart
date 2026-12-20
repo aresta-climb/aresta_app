@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart';
 import '../data/modelos/modelos_contribuicoes_time.dart';
 import '../idioma/tradutor_app.dart';
 import '../main.dart';
+import '../navigation/arvore_navegacao.dart';
 import '../services/firebase/remote_config.dart';
 import '../theme/cores_app.dart';
 import '../view/function_library/biblioteca_funcoes_comuns.dart';
@@ -55,6 +56,8 @@ class _SobreTimePageState extends State<SobreTimePage>
   MembroContribuidor? _membroEmExibicao;
   bool _entradaDisparada = false;
   bool _discordPressionado = false;
+  NavegadorArvore? _controladorArvoreRegistrado;
+  bool Function()? _interceptorAnterior;
 
   @override
   void initState() {
@@ -64,7 +67,11 @@ class _SobreTimePageState extends State<SobreTimePage>
     );
     _viewModel.addListener(_sincronizarEstadoViewModel);
     _viewModel.carregar();
-    TreeNavigationWrapper.currentTreeController?.onBackInterceptor =
+    _controladorArvoreRegistrado =
+        TreeNavigationWrapper.maybeOf(context)?.treeController ??
+        TreeNavigationWrapper.currentTreeController;
+    _interceptorAnterior = _controladorArvoreRegistrado?.onBackInterceptor;
+    _controladorArvoreRegistrado?.onBackInterceptor =
         _viewModel.fecharLinhaTempo;
   }
 
@@ -137,9 +144,9 @@ class _SobreTimePageState extends State<SobreTimePage>
 
   @override
   void dispose() {
-    final tree = TreeNavigationWrapper.currentTreeController;
-    if (tree?.onBackInterceptor == _viewModel.fecharLinhaTempo) {
-      tree?.onBackInterceptor = null;
+    final tree = _controladorArvoreRegistrado;
+    if (tree != null && tree.onBackInterceptor == _viewModel.fecharLinhaTempo) {
+      tree.onBackInterceptor = _interceptorAnterior;
     }
     _viewModel.removeListener(_sincronizarEstadoViewModel);
     _tickerFlutuacao.dispose();
