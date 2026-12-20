@@ -93,11 +93,15 @@ Os métodos `AppLogger.instance.logError`, `AppLogger.instance.logCrash` e `AppL
 
 
 ### Requirement: Resumos Agregados de Sincronização Não Devem Gerar Falsos Erros de Rede
-Os logs agregados de resumo da Fase 2 de sincronização (`_executarAtualizacaoMidiasEmSegundoPlano`) e os tratadores de retorno nulo de `_downloadFileAtomic` DEVEM utilizar `logAviso` (e `logFalhaSyncOuDownload` em exceções capturadas), delegando a emissão de `logError`/`logCrash` exclusivamente aos pontos onde a falha individual é inspecionada (`tratarErroDownloadIsolate` e `SyncNetwork.downloadFile`).
+Os logs agregados da Fase 2 (`_executarAtualizacaoMidiasEmSegundoPlano`) e os tratadores de falha de `ArmazemArtefatoSha256.baixarParaTmpValidado` MUST utilizar `logAviso` em português refletindo o diagnóstico tipado (conectividade ou status HTTP) e `logFalhaSyncOuDownload` em exceções, delegando `logError`/`logCrash` aos pontos de falha individual ou definitiva (`tratarErroDownloadIsolate`, `SyncNetwork.baixarArquivoComDiagnostico`, SHA-256 em `baixarParaTmpValidado` e divergência persistente pós-bypass em `SyncDinamicoService`).
 
 #### Scenario: Queda de conexão durante a Fase 2 de atualização em segundo plano
 - **WHEN** um ou mais picos ou miniaturas falharem durante `_executarAtualizacaoMidiasEmSegundoPlano` devido a queda de conexão ou bloqueio de rede em segundo plano pelo sistema operacional
-- **THEN** os resumos `[SyncService] Falha na atualização de ...` e `[SyncService] Falha definitiva na sincronização...` são registrados via `AppLogger.instance.logAviso`, sem gerar eventos `level: error` ou `level: fatal` no Sentry
+- **THEN** os resumos `[SyncService] Falha na atualização de ...`, `[SyncService] Falha definitiva na sincronização...` e os avisos de `ArmazemArtefatoSha256.baixarParaTmpValidado` são registrados em português via `AppLogger.instance.logAviso`, sem gerar eventos `level: error` ou `level: fatal` no Sentry.
+
+#### Scenario: Erro HTTP definitivo do servidor em `baixarParaTmpValidado` registra aviso contextual com status HTTP em português
+- **WHEN** `ArmazemArtefatoSha256.baixarParaTmpValidado` recebe `DownloadArquivoFalhaServidor(statusCode)` após `SyncNetwork.baixarArquivoComDiagnostico` registrar o erro HTTP
+- **THEN** `baixarParaTmpValidado` registra breadcrumb contextual via `AppLogger.instance.logAviso` em português informando o código HTTP real (sem o texto legado em inglês `(null returned)`).
 
 ### Requirement: Inspeção de Códigos de Status HTTP na Classificação de Desconexão
 O método `AppLogger.isFalhaConexaoOuTimeout` MUST inspecionar códigos de status HTTP presentes em exceções tipadas de resposta HTTP e em mensagens de `HttpException` antes de classificá-las como falha transitória de conectividade. Apenas códigos HTTP transitórios de gateway, timeout ou rate-limit (`408`, `429`, `502`, `503` e `504`) ou exceções puras de transporte sem código de status HTTP MUST retornar `true`; códigos definitivos de cliente, autenticação, autorização ou erro interno do servidor (como `400`, `401`, `403`, `404`, `422` e `500`) MUST retornar `false` para que sejam registrados como erros reais no Sentry e no Crashlytics.

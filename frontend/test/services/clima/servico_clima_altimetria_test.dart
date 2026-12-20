@@ -4,6 +4,7 @@
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/testing.dart';
 import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
 import 'package:frontend/data/modelos/modelos_clima_pico.dart';
 import 'package:frontend/services/clima/armazenamento_clima_local.dart';
@@ -731,6 +732,142 @@ void main() {
         );
         expect(fakeSupabase.totalChamadasComAltimetria, equals(altAntesBloq));
         expect(fakeSupabase.totalChamadasHistorico, equals(histAntesBloq));
+      },
+    );
+
+    test(
+      'modo acoplado curto-circuita Supabase quando R2 falha por conectividade, mas mantém Supabase independente em HTTP 500 do R2',
+      () async {
+        final dirDocs = Directory('${dirTemp.path}/docs_sc_supa')
+          ..createSync(recursive: true);
+        final dirCache = Directory('${dirTemp.path}/cache_sc_supa')
+          ..createSync(recursive: true);
+        final relogio = DateTime.utc(2026, 12, 20, 15, 0);
+        const storage = SyncStorage();
+
+        final fakeSupabase = ClienteClimaAltimetriaFake(
+          snapshotInicial: SnapshotClimaAltimetria(
+            geradoEm: relogio,
+            bolhasChuva: const [],
+            altimetriaPorPico: const {
+              'pico_supa_ok': CotaAltimetricaPico(
+                altitudeBaseMetros: 400,
+                altitudePicoMetros: 950,
+              ),
+            },
+          ),
+          historicoInicial: [
+            RegistroHistoricoChuvaPico(
+              picoId: 'pico_supa_ok',
+              data: DateTime.utc(2026, 12, 19),
+              status: StatusMedicaoChuva.medido,
+              milimetros: 12.5,
+            ),
+          ],
+        );
+
+        // Cenário A: R2 falha por ausência de rede (SocketException) -> curto-circuita Supabase!
+        final clienteOffline = ClienteHttpAresta.paraTestes(
+          MockClient((_) async => throw const SocketException('Sem sinal')),
+        );
+        final syncOffline = SyncDinamicoService(
+          uriBase: Uri.parse('https://dinamico.arestaclimb.com'),
+          buscadorIndice: BuscadorIndiceEtag(
+            client: clienteOffline,
+            retryDelay: Duration.zero,
+          ),
+          armazemArtefato: ArmazemArtefatoSha256(
+            storage: storage,
+            network: SyncNetwork(clienteOffline, Duration.zero),
+          ),
+          storage: storage,
+          obterDiretorioDocumentos: () async => dirDocs,
+          obterDiretorioTemporario: () async => dirCache,
+          relogio: () => relogio,
+        );
+        addTearDown(syncOffline.dispose);
+
+        final servicoOffline = ServicoClimaAltimetria(
+          armazenamento: ArmazenamentoClimaMemoriaFake(),
+          fonteRemota: fakeSupabase,
+          relogioUtc: () => relogio,
+          syncDinamicoService: syncOffline,
+        );
+        addTearDown(servicoOffline.dispose);
+
+        final okOffline = await servicoOffline.sincronizarSeNecessario(
+          forcar: true,
+          idsPicosCatalogo: const ['pico_supa_ok'],
+        );
+        expect(okOffline, isFalse);
+        expect(
+          fakeSupabase.totalChamadasComAltimetria,
+          equals(0),
+          reason:
+              'Sem conectividade no R2, não deve consultar altimetria no Supabase',
+        );
+        expect(
+          fakeSupabase.totalChamadasHistorico,
+          equals(0),
+          reason:
+              'Sem conectividade no R2, não deve consultar histórico no Supabase',
+        );
+
+        // Cenário B: R2 responde HTTP 500 (incidente do servidor R2, aparelho online) -> mantém Supabase!
+        final server500 = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => server500.close(force: true));
+        server500.listen((req) async {
+          req.response.statusCode = HttpStatus.internalServerError;
+          await req.response.close();
+        });
+
+        final sync500 = SyncDinamicoService(
+          uriBase: Uri.parse('http://127.0.0.1:${server500.port}'),
+          buscadorIndice: BuscadorIndiceEtag(
+            client: ClienteHttpAresta.instancia,
+            retryDelay: Duration.zero,
+          ),
+          armazemArtefato: ArmazemArtefatoSha256(
+            storage: storage,
+            network: SyncNetwork(ClienteHttpAresta.instancia, Duration.zero),
+          ),
+          storage: storage,
+          obterDiretorioDocumentos: () async => dirDocs,
+          obterDiretorioTemporario: () async => dirCache,
+          relogio: () => relogio,
+        );
+        addTearDown(sync500.dispose);
+
+        final servicoR2Erro500 = ServicoClimaAltimetria(
+          armazenamento: ArmazenamentoClimaMemoriaFake(),
+          fonteRemota: fakeSupabase,
+          relogioUtc: () => relogio,
+          syncDinamicoService: sync500,
+        );
+        addTearDown(servicoR2Erro500.dispose);
+
+        final ok500 = await servicoR2Erro500.sincronizarSeNecessario(
+          forcar: true,
+          idsPicosCatalogo: const ['pico_supa_ok'],
+        );
+        expect(ok500, isFalse);
+        expect(
+          fakeSupabase.totalChamadasComAltimetria,
+          equals(1),
+          reason:
+              'HTTP 500 específico do R2 deve preservar consulta independente de altimetria no Supabase',
+        );
+        expect(
+          fakeSupabase.totalChamadasHistorico,
+          equals(1),
+          reason:
+              'HTTP 500 específico do R2 deve preservar consulta independente de histórico no Supabase',
+        );
+        expect(servicoR2Erro500.obterAltitudePico('pico_supa_ok'), equals(950));
+        expect(
+          servicoR2Erro500.obterResumoHistoricoChuva('pico_supa_ok').totalMm,
+          closeTo(12.5, 1e-6),
+        );
       },
     );
   });

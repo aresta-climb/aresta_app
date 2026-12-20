@@ -36,6 +36,10 @@ class ResultadoSyncDinamico {
   /// Quantidade de artefatos offline que falharam na Fase 2 (isolados sem invalidar o índice).
   final int artefatosComFalha;
 
+  /// Verdadeiro quando a falha decorreu de ausência de conectividade/transporte na Fase 1
+  /// (`IndiceEtagOffline`) ou na Fase 2, permanecendo `false` em erros HTTP do servidor R2 (ex.: `HTTP 500`).
+  final bool teveFalhaConectividade;
+
   const ResultadoSyncDinamico({
     required this.sucesso,
     this.indiceAtualizado = false,
@@ -43,6 +47,7 @@ class ResultadoSyncDinamico {
     this.ignoradoPorRedeDesabilitada = false,
     this.artefatosAtualizados = 0,
     this.artefatosComFalha = 0,
+    this.teveFalhaConectividade = false,
   });
 }
 
@@ -278,6 +283,13 @@ class SyncDinamicoService extends ChangeNotifier {
         forcar: true,
         bypassSemEtag: true,
       );
+      if (rodada.teveDivergenciaIntegridade) {
+        AppLogger.instance.logError(
+          '[SyncDinamicoService] Divergência de integridade persistente após bypass de cache '
+          '(artefatosComFalha=${rodada.resultado.artefatosComFalha}).',
+          stackTrace: StackTrace.current,
+        );
+      }
     }
 
     if (rodada.resultado.sucesso && rodada.resultado.artefatosComFalha == 0) {
@@ -309,6 +321,13 @@ class SyncDinamicoService extends ChangeNotifier {
     bool indiceAtualizado = false;
     switch (busca) {
       case IndiceEtagOffline():
+        return (
+          resultado: const ResultadoSyncDinamico(
+            sucesso: false,
+            teveFalhaConectividade: true,
+          ),
+          teveDivergenciaIntegridade: false,
+        );
       case IndiceEtagErroServidor():
         return (
           resultado: const ResultadoSyncDinamico(sucesso: false),
@@ -353,6 +372,7 @@ class SyncDinamicoService extends ChangeNotifier {
         indiceAtualizado: indiceAtualizado,
         artefatosAtualizados: lote.atualizados.length,
         artefatosComFalha: lote.falhas.length,
+        teveFalhaConectividade: lote.teveFalhaConectividade,
       ),
       teveDivergenciaIntegridade: lote.teveDivergenciaIntegridade,
     );
@@ -429,6 +449,9 @@ class SyncDinamicoService extends ChangeNotifier {
         );
         if (!res.sucesso) {
           todosOk = false;
+          if (res.falhaConectividade) {
+            break;
+          }
         }
       }
       return todosOk;

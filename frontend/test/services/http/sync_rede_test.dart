@@ -8,8 +8,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import 'package:frontend/services/editor_croqui.dart';
+import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:frontend/services/http/sync_rede.dart';
+import '../../mocks/mock_app_logger.dart';
 
 void main() {
   late HttpServer servidor;
@@ -312,14 +314,38 @@ void main() {
       };
 
       final rede = SyncNetwork(null, Duration.zero);
+      final mockLogger = MockAppLogger();
+      AppLogger.instance = mockLogger;
+      addTearDown(AppLogger.resetForTesting);
+
       final res404 = await rede.baixarArquivoComDiagnostico('$urlBase/ausente.webp');
       expect(res404, isA<DownloadArquivoFalhaServidor>());
       expect((res404 as DownloadArquivoFalhaServidor).statusCode, equals(404));
+      expect(
+        mockLogger.recordedErrors.any(
+          (e) =>
+              (e['contextMessage'] as String).contains(
+                '[SyncNetwork] Falha ao baixar',
+              ) &&
+              (e['contextMessage'] as String).contains('HTTP 404'),
+        ),
+        isTrue,
+      );
 
       statusServidor = 500;
       final res500 = await rede.baixarArquivoComDiagnostico('$urlBase/erro500.webp');
       expect(res500, isA<DownloadArquivoFalhaServidor>());
       expect((res500 as DownloadArquivoFalhaServidor).statusCode, equals(500));
+      expect(
+        mockLogger.recordedErrors.any(
+          (e) =>
+              (e['contextMessage'] as String).contains(
+                '[SyncNetwork] Falha ao baixar',
+              ) &&
+              (e['contextMessage'] as String).contains('HTTP 500'),
+        ),
+        isTrue,
+      );
     });
 
     test('deve limitar a concorrencia maxima a 4 tarefas simultaneas em executarLoteComConcorrenciaLimitada', () async {

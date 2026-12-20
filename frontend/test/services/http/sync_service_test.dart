@@ -453,12 +453,12 @@ void main() {
           mockLogger.recordedErrors,
           isEmpty,
           reason:
-              'Queda de conexão em segundo plano na Fase 2 não deve gerar eventos de erro ou crash no AppLogger',
+              'Queda de conexão em segundo plano nas miniaturas não deve gerar eventos de erro ou crash no AppLogger',
         );
         expect(
           mockLogger.recordedWarnings.any(
             (w) => w.contains(
-              '[SyncService] Falha na atualização de 1 picos ou nas thumbnails. O índice não será sobrescrito.',
+              '[SyncService] Falha na atualização de 0 picos ou nas thumbnails. O índice não será sobrescrito.',
             ),
           ),
           isTrue,
@@ -472,6 +472,43 @@ void main() {
               'Queda de rede pura não deve acionar segunda rodada com forceBypassCache',
         );
         expect(testSyncService.syncStatus.value, equals(SyncStatus.offline));
+
+        // Cenário complementar: sem miniatura pendente, queda de rede no isolate do pico também gera apenas logAviso
+        mockLogger.recordedWarnings.clear();
+        final novoIndiceSemThumb = Indice()
+          ..croquis.add(
+            ResumoCroqui()
+              ..id = picoId
+              ..nome = 'Pico Queda Rede'
+              ..caminhoRelativo = 'croquis/$picoId/compilado.binarypb'
+              ..checksumSha256Croqui = 'NEW_HASH',
+          );
+        final clienteSemThumb = ClienteHttpAresta.paraTestes(
+          _SyncTestFakeClient(
+            novoIndiceSemThumb,
+            falharMidiaComSocketException: true,
+          ),
+        );
+        final syncSemThumb = SyncService(
+          datasetRepository: datasetRepository,
+          storage: storage,
+          client: clienteSemThumb,
+          network: SyncNetwork(clienteSemThumb, Duration.zero),
+        )..mockIsolateSpawn = testSyncService.mockIsolateSpawn;
+
+        await syncSemThumb.syncIndex(auto: true);
+        await syncSemThumb.tarefaMidiasEmSegundoPlano;
+
+        expect(mockLogger.recordedErrors, isEmpty);
+        expect(
+          mockLogger.recordedWarnings.any(
+            (w) => w.contains(
+              '[SyncService] Falha na atualização de 1 picos ou nas thumbnails. O índice não será sobrescrito.',
+            ),
+          ),
+          isTrue,
+        );
+        expect(syncSemThumb.syncStatus.value, equals(SyncStatus.offline));
       },
     );
   });
@@ -2106,8 +2143,9 @@ void main() {
               return;
             }
             if (req.uri.path.contains('/thumbnails/')) {
-              // Thumbnail falha com 503 -> faz a Fase 2 inteira abortar sem commit
-              req.response.statusCode = 503;
+              // Thumbnail falha com erro definitivo de servidor (500) -> não é falha de conectividade,
+              // então a Fase 2 reserva o pico mas aborta sem commit ao final
+              req.response.statusCode = 500;
               await req.response.close();
               return;
             }
@@ -2488,6 +2526,222 @@ void main() {
             ),
             isTrue,
           );
+        },
+      );
+
+      test(
+        'fase 2 deve pular _checkForUpdates quando _syncThumbnails falhar por conectividade, preservando croquis e marcando SyncStatus.offline',
+        () async {
+          const picoId = 'pico_pulado_apos_thumb_offline';
+          final editor = datasetRepository.editorDeCroqui;
+          final downloadsPath = editor.downloadsPath(tempDir.path);
+          final picoDir = Directory('$downloadsPath/$picoId')
+            ..createSync(recursive: true);
+
+          final croquiV1 = Croqui(id: picoId, nome: 'V1 Intacto').writeToBuffer();
+          final hashV1 = sha256.convert(croquiV1).toString();
+          await File('${picoDir.path}/compilado.binarypb')
+              .writeAsBytes(croquiV1);
+
+          final indiceFile = File(editor.indicePath(tempDir.path));
+          await indiceFile.parent.create(recursive: true);
+          await indiceFile.writeAsBytes(
+            Indice(
+              croquis: [
+                ResumoCroqui(
+                  id: picoId,
+                  nome: 'V1',
+                  caminhoRelativo: '$picoId/compilado.binarypb',
+                  checksumSha256Croqui: hashV1,
+                ),
+              ],
+            ).writeToBuffer(),
+          );
+
+          final indiceV2 = Indice(
+            croquis: [
+              ResumoCroqui(
+                id: picoId,
+                nome: 'V2',
+                caminhoRelativo: '$picoId/compilado.binarypb',
+                checksumSha256Croqui: 'hash_croqui_v2',
+                checksumSha256Thumbnail: 'hash_thumb_v2',
+              ),
+            ],
+          );
+
+          final servidorLocal = await HttpServer.bind(
+            InternetAddress.loopbackIPv4,
+            0,
+          );
+          addTearDown(() async => await servidorLocal.close(force: true));
+          SyncService.baseUrlOverride =
+              'http://127.0.0.1:${servidorLocal.port}';
+
+          final queriesIndice = <String>[];
+          servidorLocal.listen((HttpRequest req) async {
+            if (req.uri.path.endsWith('indice.binarypb')) {
+              queriesIndice.add(req.uri.query);
+              req.response.statusCode = 200;
+              req.response.add(indiceV2.writeToBuffer());
+              await req.response.close();
+              return;
+            }
+            if (req.uri.path.contains('/thumbnails/')) {
+              req.response.statusCode = 503;
+              await req.response.close();
+              return;
+            }
+            req.response.statusCode = 404;
+            await req.response.close();
+          });
+
+          var spawnsIsolate = 0;
+          final clienteLocal = ClienteHttpAresta.paraTestes(http.Client());
+          final servico = SyncService(
+            datasetRepository: datasetRepository,
+            storage: storage,
+            client: clienteLocal,
+            network: SyncNetwork(clienteLocal, Duration.zero),
+          )..mockIsolateSpawn = (mainFunc, args) async {
+              spawnsIsolate++;
+              args.sendPort.send(
+                DownloadIsolateResult(
+                  filesToDelete: [],
+                  filesToRename: {},
+                  error: 'Não deveria ter spawnado isolate',
+                  teveFalhaConectividade: true,
+                ),
+              );
+            };
+
+          await servico.syncIndex(auto: true);
+          await servico.tarefaMidiasEmSegundoPlano;
+
+          expect(
+            spawnsIsolate,
+            equals(0),
+            reason:
+                'Falha de conectividade em _syncThumbnails deve curto-circuitar antes de _checkForUpdates',
+          );
+          expect(servico.syncStatus.value, equals(SyncStatus.offline));
+          expect(queriesIndice.where((q) => q.contains('t=')), isEmpty);
+          expect(
+            Croqui.fromBuffer(
+              await File('${picoDir.path}/compilado.binarypb').readAsBytes(),
+            ).nome,
+            equals('V1 Intacto'),
+          );
+        },
+      );
+
+      test(
+        'fase 2 deve interromper _checkForUpdates no primeiro croqui offline com falha de conectividade sem iniciar os demais',
+        () async {
+          const pico1 = 'pico_curto_circuito_1';
+          const pico2 = 'pico_curto_circuito_2';
+          final editor = datasetRepository.editorDeCroqui;
+          final downloadsPath = editor.downloadsPath(tempDir.path);
+          final dir1 = Directory('$downloadsPath/$pico1')
+            ..createSync(recursive: true);
+          final dir2 = Directory('$downloadsPath/$pico2')
+            ..createSync(recursive: true);
+
+          final c1V1 = Croqui(id: pico1, nome: 'P1 V1').writeToBuffer();
+          final c2V1 = Croqui(id: pico2, nome: 'P2 V1').writeToBuffer();
+          await File('${dir1.path}/compilado.binarypb').writeAsBytes(c1V1);
+          await File('${dir2.path}/compilado.binarypb').writeAsBytes(c2V1);
+
+          final indiceFile = File(editor.indicePath(tempDir.path));
+          await indiceFile.parent.create(recursive: true);
+          await indiceFile.writeAsBytes(
+            Indice(
+              croquis: [
+                ResumoCroqui(
+                  id: pico1,
+                  nome: 'P1 V1',
+                  caminhoRelativo: '$pico1/compilado.binarypb',
+                  checksumSha256Croqui: sha256.convert(c1V1).toString(),
+                ),
+                ResumoCroqui(
+                  id: pico2,
+                  nome: 'P2 V1',
+                  caminhoRelativo: '$pico2/compilado.binarypb',
+                  checksumSha256Croqui: sha256.convert(c2V1).toString(),
+                ),
+              ],
+            ).writeToBuffer(),
+          );
+
+          final indiceV2 = Indice(
+            croquis: [
+              ResumoCroqui(
+                id: pico1,
+                nome: 'P1 V2',
+                caminhoRelativo: '$pico1/compilado.binarypb',
+                checksumSha256Croqui: 'hash_p1_v2',
+              ),
+              ResumoCroqui(
+                id: pico2,
+                nome: 'P2 V2',
+                caminhoRelativo: '$pico2/compilado.binarypb',
+                checksumSha256Croqui: 'hash_p2_v2',
+              ),
+            ],
+          );
+
+          final servidorLocal = await HttpServer.bind(
+            InternetAddress.loopbackIPv4,
+            0,
+          );
+          addTearDown(() async => await servidorLocal.close(force: true));
+          SyncService.baseUrlOverride =
+              'http://127.0.0.1:${servidorLocal.port}';
+
+          final queriesIndice = <String>[];
+          servidorLocal.listen((HttpRequest req) async {
+            if (req.uri.path.endsWith('indice.binarypb')) {
+              queriesIndice.add(req.uri.query);
+              req.response.statusCode = 200;
+              req.response.add(indiceV2.writeToBuffer());
+              await req.response.close();
+              return;
+            }
+            req.response.statusCode = 404;
+            await req.response.close();
+          });
+
+          final picosTentados = <String>[];
+          final clienteLocal = ClienteHttpAresta.paraTestes(http.Client());
+          final servico = SyncService(
+            datasetRepository: datasetRepository,
+            storage: storage,
+            client: clienteLocal,
+            network: SyncNetwork(clienteLocal, Duration.zero),
+          )..mockIsolateSpawn = (mainFunc, args) async {
+              final resumo = ResumoCroqui.fromBuffer(args.newResumoBytes);
+              picosTentados.add(resumo.id);
+              args.sendPort.send(
+                DownloadIsolateResult(
+                  filesToDelete: [],
+                  filesToRename: {},
+                  error: 'SocketException: Rede indisponível',
+                  teveFalhaConectividade: true,
+                ),
+              );
+            };
+
+          await servico.syncIndex(auto: true);
+          await servico.tarefaMidiasEmSegundoPlano;
+
+          expect(
+            picosTentados,
+            equals([pico1]),
+            reason:
+                'Após falha de conectividade no primeiro croqui, _checkForUpdates deve interromper o laço sem iniciar o segundo',
+          );
+          expect(servico.syncStatus.value, equals(SyncStatus.offline));
+          expect(queriesIndice.where((q) => q.contains('t=')), isEmpty);
         },
       );
     },

@@ -555,7 +555,7 @@ class ArmazemArtefatoSha256 {
       );
       if (isTmpValid) {
         AppLogger.instance.logInfo(
-          'Resumed existing .tmp file for $fileUrl (hash matches).',
+          '[ArmazemArtefatoSha256] Arquivo .tmp existente retomado para $fileUrl (SHA-256 validado).',
         );
         return (
           sucesso: true,
@@ -568,7 +568,9 @@ class ArmazemArtefatoSha256 {
           ? '$fileUrl&v=$expectedHash'
           : '$fileUrl?v=$expectedHash';
 
-      AppLogger.instance.logInfo('Downloading file: $cacheBustingUrl to .tmp');
+      AppLogger.instance.logInfo(
+        '[ArmazemArtefatoSha256] Baixando arquivo para .tmp: $cacheBustingUrl',
+      );
       final resultado = await _network.baixarArquivoComDiagnostico(
         cacheBustingUrl,
         tratarErrosComoExperimental: tratarErrosComoExperimental,
@@ -577,7 +579,7 @@ class ArmazemArtefatoSha256 {
       switch (resultado) {
         case DownloadArquivoFalhaConectividade():
           AppLogger.instance.logAviso(
-            'Failed to download $fileUrl (null returned)',
+            '[ArmazemArtefatoSha256] Falha de conectividade ao baixar $fileUrl',
           );
           return (
             sucesso: false,
@@ -586,7 +588,7 @@ class ArmazemArtefatoSha256 {
           );
         case DownloadArquivoFalhaServidor(:final statusCode):
           AppLogger.instance.logAviso(
-            'Failed to download $fileUrl (null returned)',
+            '[ArmazemArtefatoSha256] Falha ao baixar $fileUrl (HTTP $statusCode)',
           );
           return (
             sucesso: false,
@@ -597,7 +599,7 @@ class ArmazemArtefatoSha256 {
           final hashCalculado = sha256.convert(bytes).toString();
           if (expectedHash.isEmpty || hashCalculado != expectedHash) {
             AppLogger.instance.logError(
-              'Hash mismatch for $fileUrl.',
+              '[ArmazemArtefatoSha256] Divergência de SHA-256 ao baixar $fileUrl.',
               stackTrace: StackTrace.current,
             );
             return (
@@ -616,7 +618,7 @@ class ArmazemArtefatoSha256 {
       }
     } catch (e, stackTrace) {
       AppLogger.instance.logFalhaSyncOuDownload(
-        'Exception downloading file $fileUrl',
+        '[ArmazemArtefatoSha256] Exceção ao baixar arquivo $fileUrl',
         error: e,
         stackTrace: stackTrace,
       );

@@ -8,6 +8,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/testing.dart';
 import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
 import 'package:frontend/constants/constantes_rede.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
@@ -951,6 +952,186 @@ void main() {
         expect(resPosDispose.sucesso, isFalse);
         bloqueioIndice.complete();
         await fAuto;
+      },
+    );
+
+    test(
+      'sincronizar propaga teveFalhaConectividade apenas em queda de rede (Fase 1 e Fase 2), mantendo false em HTTP 500 do R2, e garantirArtefatosOfflinePico interrompe em conectividade',
+      () async {
+        // 1. Fase 1 offline (SocketException) -> teveFalhaConectividade == true
+        final clienteOffline = ClienteHttpAresta.paraTestes(
+          MockClient((_) async => throw const SocketException('Sem rede')),
+        );
+        const storage = SyncStorage();
+        final servicoOffline = SyncDinamicoService(
+          uriBase: Uri.parse('https://dinamico.arestaclimb.com'),
+          buscadorIndice: BuscadorIndiceEtag(
+            client: clienteOffline,
+            retryDelay: Duration.zero,
+          ),
+          armazemArtefato: ArmazemArtefatoSha256(
+            storage: storage,
+            network: SyncNetwork(clienteOffline, Duration.zero),
+          ),
+          storage: storage,
+          obterDiretorioDocumentos: () async => dirDocs,
+          obterDiretorioTemporario: () async => dirTemp,
+          relogio: () => agoraSimulado,
+        );
+        addTearDown(servicoOffline.dispose);
+
+        final resFase1Offline = await servicoOffline.sincronizar(forcar: true);
+        expect(resFase1Offline.sucesso, isFalse);
+        expect(resFase1Offline.teveFalhaConectividade, isTrue);
+
+        // 2. Fase 1 HTTP 500 do R2 -> teveFalhaConectividade == false (aparelho tem rede)
+        var statusIndice = HttpStatus.internalServerError;
+        var statusPrevisao = HttpStatus.serviceUnavailable;
+        final prevCipo = _criarPrevisaoBytes('cipo');
+        final shaCipo = sha256.convert(prevCipo).toString();
+        final indiceBytes = _criarIndiceBytes(
+          previsoesPorPico: {
+            'cipo': (
+              caminhoRelativo: 'v1/picos/cipo/previsao.binarypb',
+              sha256: shaCipo,
+            ),
+          },
+        );
+        await _criarPicoOficialBaixado(dirDocs, 'cipo');
+
+        server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => server.close(force: true));
+        server.listen((req) async {
+          if (req.uri.path == '/v1/indice.binarypb') {
+            req.response.statusCode = statusIndice;
+            if (statusIndice == HttpStatus.ok) {
+              req.response
+                ..headers.set('etag', '"e-conn"')
+                ..add(indiceBytes);
+            }
+            await req.response.close();
+          } else if (req.uri.path == '/v1/picos/cipo/previsao.binarypb') {
+            req.response.statusCode = statusPrevisao;
+            await req.response.close();
+          }
+        });
+
+        final servico = criarServico(
+          uriBase: Uri.parse('http://127.0.0.1:${server.port}'),
+        );
+        addTearDown(servico.dispose);
+
+        final res500 = await servico.sincronizar(forcar: true);
+        expect(res500.sucesso, isFalse);
+        expect(
+          res500.teveFalhaConectividade,
+          isFalse,
+          reason:
+              'Erro HTTP 500 do servidor R2 não deve ser classificado como falta de conectividade do dispositivo',
+        );
+
+        // 3. Fase 1 HTTP 200 mas Fase 2 sofre 503 (conectividade) -> teveFalhaConectividade == true
+        statusIndice = HttpStatus.ok;
+        statusPrevisao = HttpStatus.serviceUnavailable;
+        final resFase2Offline = await servico.sincronizar(forcar: true);
+        expect(resFase2Offline.sucesso, isFalse);
+        expect(resFase2Offline.teveFalhaConectividade, isTrue);
+
+        // 4. garantirArtefatosOfflinePico interrompe em falha de conectividade sem registrar logError
+        final loggerLocal = AppLogger.instance as MockAppLogger;
+        loggerLocal.recordedErrors.clear();
+        final okGarantir = await servico.garantirArtefatosOfflinePico('cipo');
+        expect(okGarantir, isFalse);
+        expect(loggerLocal.recordedErrors, isEmpty);
+      },
+    );
+
+    test(
+      'divergência de SHA-256 recuperada no bypass gera apenas logAviso, mas divergência persistente após bypass registra logError no Sentry',
+      () async {
+        await _criarPicoOficialBaixado(dirDocs, 'cipo');
+
+        final prevValida = _criarPrevisaoBytes('cipo', tempC: 24.0);
+        final shaValido = sha256.convert(prevValida).toString();
+        final shaErrado = sha256.convert(utf8.encode('hash_inconsistente')).toString();
+
+        final indiceStale = _criarIndiceBytes(
+          previsoesPorPico: {
+            'cipo': (
+              caminhoRelativo: 'v1/picos/cipo/previsao.binarypb',
+              sha256: shaErrado,
+            ),
+          },
+        );
+        final indiceFresco = _criarIndiceBytes(
+          previsoesPorPico: {
+            'cipo': (
+              caminhoRelativo: 'v1/picos/cipo/previsao.binarypb',
+              sha256: shaValido,
+            ),
+          },
+        );
+
+        var corrigirNoBypass = true;
+        var chamadasIndice = 0;
+        server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => server.close(force: true));
+        server.listen((req) async {
+          if (req.uri.path == '/v1/indice.binarypb') {
+            chamadasIndice++;
+            final ehSegundaRodadaBypass =
+                chamadasIndice > 1 && req.uri.queryParameters.containsKey('t');
+            req.response
+              ..statusCode = HttpStatus.ok
+              ..headers.set(
+                'etag',
+                ehSegundaRodadaBypass ? '"e-bypass"' : '"e-stale"',
+              )
+              ..add(
+                (ehSegundaRodadaBypass && corrigirNoBypass)
+                    ? indiceFresco
+                    : indiceStale,
+              );
+            await req.response.close();
+          } else if (req.uri.path == '/v1/picos/cipo/previsao.binarypb') {
+            req.response
+              ..statusCode = HttpStatus.ok
+              ..add(prevValida);
+            await req.response.close();
+          }
+        });
+
+        final loggerLocal = AppLogger.instance as MockAppLogger;
+        final servico = criarServico(
+          uriBase: Uri.parse('http://127.0.0.1:${server.port}'),
+        );
+        addTearDown(servico.dispose);
+
+        // 1. Recuperável via bypass -> zero logError no Sentry
+        final resRecuperado = await servico.sincronizar(forcar: true);
+        expect(resRecuperado.sucesso, isTrue);
+        expect(chamadasIndice, equals(2));
+        expect(loggerLocal.recordedErrors, isEmpty);
+
+        // 2. Persistente mesmo após bypass -> DEVE enviar logError com StackTrace ao Sentry
+        await File('${dirDocs.path}/dinamico/picos/cipo/previsao.binarypb')
+            .delete();
+        corrigirNoBypass = false;
+        chamadasIndice = 0;
+        loggerLocal.recordedErrors.clear();
+
+        final resPersistente = await servico.sincronizar(forcar: true);
+        expect(resPersistente.sucesso, isFalse);
+        expect(resPersistente.teveFalhaConectividade, isFalse);
+        expect(chamadasIndice, equals(2));
+        expect(
+          loggerLocal.recordedErrors.any(
+            (e) => (e['contextMessage'] as String).contains(
+              'Divergência de integridade persistente após bypass de cache',
+            ),
+          ),
+          isTrue,
+        );
       },
     );
   });
