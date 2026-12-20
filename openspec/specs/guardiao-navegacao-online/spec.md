@@ -17,7 +17,7 @@ Ao visualizar as telas de um croqui que não se encontra salvo localmente, a int
 - **AND** o botão passa a exibir o estado de download em andamento com porcentagem.
 
 ### Requirement: Guardião de Saída (Confirmação ao Sair sem Salvar)
-Ao tentar sair (voltar) das telas de um pico visualizado em modo online (seja aberto inicialmente online ou transitado para o modo online após a exclusão do guia salvo localmente), o sistema DEVE (MUST) interceptar a navegação de retorno antes de remover ou desmontar a página da pilha visual e exibir um modal de confirmação ("Guardião de Saída"). O modal DEVE alertar sobre a falta de sinal de internet na montanha e oferecer as opções de "Salvar Offline" ou "Sair sem Salvar", garantindo que a página permaneça montada enquanto o modal estiver aberto e que qualquer confirmação ou descarte do modal conclua a ação sem violar o ciclo de vida da tela.
+Ao tentar sair de um pico em modo online (via voltar nativo, gesto de retorno ou barra superior), o sistema DEVE (MUST) interceptar o retorno antes de desmontar a página e exibir o modal de confirmação ("Guardião de Saída") com opções de "Salvar Offline" ou "Sair sem Salvar". A interceptação DEVE sobreviver a retornos internos de subpáginas/modais do croqui e telas auxiliares, e o modal DEVE aparecer no máximo uma vez por sessão em memória, reiniciando ao mudar o dia local.
 
 #### Scenario: Intercepção de saída após exploração online
 - **WHEN** o usuário navega por setores ou vias de um croqui online por mais de 10 segundos
@@ -38,6 +38,26 @@ Ao tentar sair (voltar) das telas de um pico visualizado em modo online (seja ab
 - **AND** aciona o botão voltar da barra superior da página
 - **THEN** o sistema intercepta a saída mantendo a página de detalhes do pico montada sob o modal de confirmação
 - **AND** ao tocar em "Sair sem Salvar" ou "Salvar Offline", o sistema fecha o modal e retorna à tela anterior na árvore sem lançar erro de estado desmontado.
+
+#### Scenario: Interceptação preservada após retorno de subpágina ou modal interno do croqui
+- **WHEN** o usuário abre um pico em modo online
+- **AND** entra em uma subpágina ou modal interno do mesmo croqui (como Explorar Local, Setores, Mapa ou modal textual) e retorna para a página principal do pico
+- **AND** aciona o botão voltar nativo do sistema operacional ou o botão voltar da barra superior para sair do pico
+- **THEN** o retorno interno não remove o interceptador de saída
+- **AND** ao sair do pico o sistema intercepta a navegação mantendo a página do pico montada sob o modal de confirmação do Guardião de Saída.
+
+#### Scenario: Proteção contra remoção antecipada da página por gesto nativo ou pop no navegador interno
+- **WHEN** o usuário está na página principal de um pico em modo online
+- **AND** dispara um retorno nativo do sistema operacional, gesto de retorno preditivo ou tentativa de `maybePop` na pilha interna
+- **THEN** a página principal do pico não é desempilhada visualmente antes da decisão do usuário
+- **AND** o modal de confirmação do Guardião de Saída é exibido sobre a página do pico ainda montada.
+
+#### Scenario: Exibição única por sessão do aplicativo com reinício automático ao mudar o dia local
+- **WHEN** o Guardião de Saída já foi exibido em uma data local na sessão em memória atual
+- **AND** o usuário sai de um croqui online novamente no mesmo dia local
+- **THEN** o sistema não exibe o modal novamente e conclui o retorno diretamente
+- **WHEN** o aplicativo permanece em memória até o dia local seguinte e o usuário tenta sair de um croqui online
+- **THEN** o controle de exibição é reiniciado automaticamente pela mudança de dia local e o modal volta a ser exibido.
 
 ### Requirement: Indicador de Atualização em Tempo Real (Pílula de Atualização)
 Quando o polling de ETag detectar uma nova versão do `.binarypb` no servidor remoto enquanto a tela estiver aberta, a interface DEVE (MUST) exibir uma notificação visual não intrusiva (pílula flutuante ou barra superior) informando sobre as atualizações. Tocar na notificação DEVE recarregar a tela com os novos dados sem perder o contexto de navegação.

@@ -121,6 +121,7 @@ PicoDetailsPage _criarPicoDetailsPage({
 void main() {
   tearDown(() {
     ServicoCompartilhamento.restaurarPadrao();
+    ModalConfirmacaoSaida.resetarSessaoParaTestes();
   });
 
   testWidgets('PicoDetailsPage should call logAcaoCroqui on search tap', (
@@ -602,10 +603,205 @@ void main() {
     await tester.pump();
 
     // Quando noAtual é SetorNode (parent é PicoNode com mesmo cragId), onBackInterceptor deve retornar false
+    // e PRESERVAR treeController.onBackInterceptor intacto para a saída posterior do PicoNode.
     expect(treeController.onBackInterceptor, isNotNull);
     final intercepted = treeController.onBackInterceptor!();
     expect(intercepted, isFalse);
+    expect(treeController.onBackInterceptor, isNotNull);
   });
+
+  testWidgets(
+    'PicoDetailsPage preserva onBackInterceptor apos voltar de ExplorarLocalNode e TextNode sobre MapasCarrosselNode e intercepta ao sair do pico',
+    (tester) async {
+      ModalConfirmacaoSaida.resetarSessaoParaTestes();
+      final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
+      final syncService = SyncService(datasetRepository: datasetRepo);
+      const noPico = PicoNode(cragId: 'crag_online', parent: BrowseNode(HomeNode()));
+      const noCarrossel = MapasCarrosselNode(
+        cragId: 'crag_online',
+        initialIndex: 0,
+        mapas: [],
+        parent: noPico,
+      );
+      const noTextoSobreMapa = TextNode(
+        title: 'Acesso',
+        content: 'Trilha',
+        cragId: 'crag_online',
+        parent: noCarrossel,
+      );
+      final treeController = TreeNavigationController(
+        estadoInicial: const ArvoreNavegacao(noAtual: noTextoSobreMapa),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: TreeNavigationWrapper(
+            datasetRepo: datasetRepo,
+            syncService: syncService,
+            treeController: treeController,
+            child: _criarPicoDetailsPage(
+              pico: Pico()..nome = 'Pico Explorado',
+              croqui: Croqui(),
+              cragId: 'crag_online',
+              datasetRepo: datasetRepo,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      // Volta de TextNode -> MapasCarrosselNode (mesmo croqui): não abre modal e preserva interceptor
+      expect(treeController.goBack(), isTrue);
+      await tester.pump();
+      expect(treeController.currentNode, isA<MapasCarrosselNode>());
+      expect(find.byType(ModalConfirmacaoSaida), findsNothing);
+      expect(treeController.onBackInterceptor, isNotNull);
+
+      // Volta de MapasCarrosselNode -> PicoNode: não abre modal e preserva interceptor
+      expect(treeController.goBack(), isTrue);
+      await tester.pump();
+      expect(treeController.currentNode, isA<PicoNode>());
+      expect(find.byType(ModalConfirmacaoSaida), findsNothing);
+      expect(treeController.onBackInterceptor, isNotNull);
+
+      // Entra em ExplorarLocalNode (ex.: abrir Google Maps) e volta para PicoNode
+      treeController.navigateTo(
+        const ExplorarLocalNode(cragId: 'crag_online', parent: noPico),
+      );
+      expect(treeController.goBack(), isTrue);
+      await tester.pump();
+      expect(treeController.currentNode, isA<PicoNode>());
+      expect(find.byType(ModalConfirmacaoSaida), findsNothing);
+      expect(treeController.onBackInterceptor, isNotNull);
+
+      // Agora tenta sair do PicoNode para BrowseNode: deve interceptar e exibir o Guardião
+      expect(treeController.goBack(), isTrue);
+      await tester.pumpAndSettle();
+      expect(treeController.currentNode, isA<PicoNode>());
+      expect(find.byType(ModalConfirmacaoSaida), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'PicoDetailsPage protege rota com PopScope em modo online e libera pop nativo quando salvo offline',
+    (tester) async {
+      ModalConfirmacaoSaida.resetarSessaoParaTestes();
+      final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
+      final syncService = SyncService(datasetRepository: datasetRepo);
+      final treeController = TreeNavigationController(
+        estadoInicial: const ArvoreNavegacao(
+          noAtual: PicoNode(
+            cragId: 'crag_popscope',
+            parent: HomeNode(),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: TreeNavigationWrapper(
+            datasetRepo: datasetRepo,
+            syncService: syncService,
+            treeController: treeController,
+            child: Navigator(
+              pages: [
+                const MaterialPage<void>(
+                  key: ValueKey('Base'),
+                  child: Scaffold(body: Text('Base')),
+                ),
+                MaterialPage<void>(
+                  key: const ValueKey('Pico'),
+                  child: _criarPicoDetailsPage(
+                    pico: Pico()..nome = 'Pico PopScope',
+                    croqui: Croqui(),
+                    cragId: 'crag_popscope',
+                    datasetRepo: datasetRepo,
+                  ),
+                ),
+              ],
+              onDidRemovePage: (_) => treeController.goBack(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Online: maybePop no Navigator interno NÃO pode remover PicoDetailsPage e DEVE abrir o modal
+      final picoContext = tester.element(find.byType(PicoDetailsPage));
+      final rotaOnline = ModalRoute.of(picoContext)!;
+      expect(rotaOnline.popDisposition, RoutePopDisposition.doNotPop);
+
+      await Navigator.of(picoContext).maybePop();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PicoDetailsPage), findsOneWidget);
+      expect(find.byType(ModalConfirmacaoSaida), findsOneWidget);
+
+      // Fecha modal clicando em Sair sem Salvar
+      await tester.tap(find.text('Sair sem Salvar'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ModalConfirmacaoSaida), findsNothing);
+
+      // Quando o pico já está salvo offline, PopScope libera canPop = true
+      final picoOffline = Pico()..nome = 'Pico Offline';
+      final croquiOffline = Croqui()
+        ..id = 'crag_offline_popscope'
+        ..picos.add(picoOffline);
+      datasetRepo.activeDataset.value = TopoDataset(
+        availablePicos: [],
+        downloadedPicos: [
+          ResumoPico(
+            id: 'crag_offline_popscope',
+            nome: 'Pico Offline',
+            local: 'MG',
+            isDownloaded: true,
+            pico: picoOffline,
+            croqui: croquiOffline,
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: TreeNavigationWrapper(
+            datasetRepo: datasetRepo,
+            syncService: syncService,
+            treeController: TreeNavigationController(
+              estadoInicial: const ArvoreNavegacao(
+                noAtual: PicoNode(
+                  cragId: 'crag_offline_popscope',
+                  parent: HomeNode(),
+                ),
+              ),
+            ),
+            child: Navigator(
+              pages: [
+                const MaterialPage<void>(
+                  key: ValueKey('Base'),
+                  child: Scaffold(body: Text('Base')),
+                ),
+                MaterialPage<void>(
+                  key: const ValueKey('PicoOffline'),
+                  child: _criarPicoDetailsPage(
+                    pico: picoOffline,
+                    croqui: croquiOffline,
+                    cragId: 'crag_offline_popscope',
+                    datasetRepo: datasetRepo,
+                  ),
+                ),
+              ],
+              onDidRemovePage: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final picoOfflineContext = tester.element(find.byType(PicoDetailsPage));
+      final rotaOffline = ModalRoute.of(picoOfflineContext)!;
+      expect(rotaOffline.popDisposition, RoutePopDisposition.pop);
+    },
+  );
 
   testWidgets('PicoDetailsPage onBackInterceptor intercepta quando volta para fora do croqui em croqui não baixado', (
     tester,

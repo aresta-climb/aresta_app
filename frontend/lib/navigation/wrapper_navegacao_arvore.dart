@@ -306,20 +306,9 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
 
     // Procura na ordem do mais interno (ativo) para o mais externo
     for (final node in path.reversed) {
-      if (node is PicoContextNode) {
-        currentCragId = node.cragId;
-        break;
-      }
-      if (node is TextNode) {
-        currentCragId = node.cragId;
-        break;
-      }
-      if (node is MapasCarrosselNode) {
-        currentCragId = node.cragId;
-        break;
-      }
-      if (node is ControlesNode && node.cragId != null) {
-        currentCragId = node.cragId;
+      final cragId = node.cragIdAssociado;
+      if (cragId != null) {
+        currentCragId = cragId;
         break;
       }
     }

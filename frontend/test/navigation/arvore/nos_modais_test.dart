@@ -142,5 +142,27 @@ void main() {
       expect(mesclado.cragId, equals('pico_a'));
       expect(mesclado.parent, same(raiz));
     });
+
+    test('expõe cragIdAssociado para TextNode, MapasCarrosselNode e ControlesNode', () {
+      const texto = TextNode(
+        title: 'Acesso',
+        content: 'Trilha',
+        cragId: 'pico_a',
+        parent: raiz,
+      );
+      const carrossel = MapasCarrosselNode(
+        cragId: 'pico_a',
+        initialIndex: 0,
+        mapas: [],
+        parent: raiz,
+      );
+      const controlesComId = ControlesNode(cragId: 'pico_a', parent: raiz);
+      const controlesSemId = ControlesNode(parent: raiz);
+
+      expect(texto.cragIdAssociado, equals('pico_a'));
+      expect(carrossel.cragIdAssociado, equals('pico_a'));
+      expect(controlesComId.cragIdAssociado, equals('pico_a'));
+      expect(controlesSemId.cragIdAssociado, isNull);
+    });
   });
 }
