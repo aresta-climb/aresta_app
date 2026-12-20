@@ -866,12 +866,14 @@ class SyncService {
       );
       globalUpdates.merge(thumbUpdates);
 
-      final croquiUpdates = await _checkForUpdates(
-        oldIndice,
-        newIndice,
-        picosReservadosNaFase2: picosReservadosNaFase2,
-      );
-      globalUpdates.merge(croquiUpdates);
+      if (!thumbUpdates.teveFalhaConectividade) {
+        final croquiUpdates = await _checkForUpdates(
+          oldIndice,
+          newIndice,
+          picosReservadosNaFase2: picosReservadosNaFase2,
+        );
+        globalUpdates.merge(croquiUpdates);
+      }
 
       if (globalUpdates.failedPicos.isNotEmpty) {
         failedPicos.addAll(globalUpdates.failedPicos);
@@ -1224,6 +1226,9 @@ class SyncService {
 
     try {
       for (var newResumo in newIndice.croquis) {
+        if (updates.teveFalhaConectividade) {
+          break;
+        }
         final picoFilePath =
             '${downloadsDir.path}/${newResumo.id}/compilado.binarypb';
         final legacyPicoFilePath =

@@ -329,7 +329,11 @@ class ServicoClimaAltimetria extends ChangeNotifier {
     var sucessoDinamico = true;
     if (sincronizarIndiceDinamico) {
       final resDinamico = await syncDinamico.sincronizar(forcar: forcar);
-      if (_descartado || resDinamico.ignoradoPorRedeDesabilitada) return false;
+      if (_descartado ||
+          resDinamico.ignoradoPorRedeDesabilitada ||
+          resDinamico.teveFalhaConectividade) {
+        return false;
+      }
       sucessoDinamico = resDinamico.sucesso;
     } else if (await syncDinamico.estaComRedeDesabilitada()) {
       return false;

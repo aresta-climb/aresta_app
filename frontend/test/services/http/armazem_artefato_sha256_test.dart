@@ -542,5 +542,89 @@ void main() {
         );
       },
     );
+
+    test(
+      'baixarParaTmpValidado deve registrar logs em portugues refletindo conectividade, status HTTP e divergencia de SHA-256 sem texto legado',
+      () async {
+        // 1. Falha de conectividade -> apenas logAviso em português (zero logError, sem "(null returned)")
+        final clienteOffline = ClienteHttpAresta.paraTestes(
+          MockClient((_) async => throw const SocketException('Sem rede')),
+        );
+        final armazemOffline = ArmazemArtefatoSha256(
+          network: SyncNetwork(clienteOffline, Duration.zero),
+        );
+        final resOffline = await armazemOffline.baixarParaTmpValidado(
+          fileUrl: '$urlBase/thumbnails/offline.webp',
+          tmpFilePath: '${tempDir.path}/logs_pt/offline.webp.tmp',
+          expectedHash: hashBytes([1, 2, 3]),
+        );
+        expect(resOffline.sucesso, isFalse);
+        expect(resOffline.falhaConectividade, isTrue);
+        expect(logger.recordedErrors, isEmpty);
+        expect(
+          logger.recordedWarnings.any(
+            (w) => w.contains('Falha de conectividade ao baixar'),
+          ),
+          isTrue,
+        );
+        expect(
+          logger.recordedWarnings.any((w) => w.contains('null returned')),
+          isFalse,
+        );
+
+        // 2. Erro definitivo do servidor (HTTP 404) -> aviso contextual com status HTTP em português
+        logger.recordedWarnings.clear();
+        logger.recordedErrors.clear();
+        tratador = (req) async {
+          req.response.statusCode = 404;
+          await req.response.close();
+        };
+        final armazemReal = ArmazemArtefatoSha256(
+          network: SyncNetwork(ClienteHttpAresta.instancia, Duration.zero),
+        );
+        final res404 = await armazemReal.baixarParaTmpValidado(
+          fileUrl: '$urlBase/thumbnails/ausente.webp',
+          tmpFilePath: '${tempDir.path}/logs_pt/ausente.webp.tmp',
+          expectedHash: hashBytes([4, 5, 6]),
+        );
+        expect(res404.sucesso, isFalse);
+        expect(res404.divergenciaIntegridade, isTrue);
+        expect(
+          logger.recordedWarnings.any(
+            (w) => w.contains('Falha ao baixar') && w.contains('HTTP 404'),
+          ),
+          isTrue,
+        );
+        expect(
+          logger.recordedWarnings.any((w) => w.contains('null returned')),
+          isFalse,
+        );
+
+        // 3. Divergência de SHA-256 -> logError em português
+        logger.recordedWarnings.clear();
+        logger.recordedErrors.clear();
+        tratador = (req) async {
+          req.response
+            ..statusCode = 200
+            ..add([9, 9, 9]);
+          await req.response.close();
+        };
+        final resHash = await armazemReal.baixarParaTmpValidado(
+          fileUrl: '$urlBase/thumbnails/corrompida.webp',
+          tmpFilePath: '${tempDir.path}/logs_pt/corrompida.webp.tmp',
+          expectedHash: hashBytes([1, 2, 3]),
+        );
+        expect(resHash.sucesso, isFalse);
+        expect(resHash.divergenciaIntegridade, isTrue);
+        expect(
+          logger.recordedErrors.any(
+            (e) => (e['contextMessage'] as String).contains(
+              'Divergência de SHA-256',
+            ),
+          ),
+          isTrue,
+        );
+      },
+    );
   });
 }

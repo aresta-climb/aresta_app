@@ -241,7 +241,7 @@ class SyncNetwork {
       );
     } else {
       AppLogger.instance.logError(
-        '[SyncNetwork] Failed to download $url, status: ${response.statusCode}',
+        '[SyncNetwork] Falha ao baixar $url (HTTP ${response.statusCode})',
         stackTrace: StackTrace.current,
       );
     }
