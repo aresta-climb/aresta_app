@@ -230,6 +230,7 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
   ChaveTexto.viagemSheetDistanciaEstradaRotulo: 'Afstand over de weg',
   ChaveTexto.viagemSheetNotaExplicativa:
       'Offline berekend via OpenStreetMap-wegen en snelheidslimieten vanaf je huidige locatie. Live verkeer is niet inbegrepen — tijdens de spits kan de rit langer duren.',
+  ChaveTexto.viagemSheetVerTransitoMapsBtn: 'Verkeer bekijken in Google Maps',
   ChaveTexto.viagemSheetFecharBtn: 'Begrepen',
   ChaveTexto.estiloAVista: 'Onsight',
   ChaveTexto.estiloFlash: 'Flash',

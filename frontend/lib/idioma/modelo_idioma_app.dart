@@ -282,6 +282,7 @@ enum ChaveTexto {
   viagemSheetTempoMedioRotulo,
   viagemSheetDistanciaEstradaRotulo,
   viagemSheetNotaExplicativa,
+  viagemSheetVerTransitoMapsBtn,
   viagemSheetFecharBtn,
   estiloAVista,
   estiloFlash,
