@@ -404,4 +404,122 @@ class ServicoCroquiOnline {
     }
     _timersPolling.clear();
   }
+
+  /// Deriva a URL do diretório remoto do croqui a partir da [baseUrl] do servidor e do
+  /// [caminhoRelativo] declarado em `ResumoCroqui.caminhoRelativo`, mantendo simetria exata
+  /// com `SyncIsolate` e `ProvedorImagemAresta` (ex.: `picos/<id>/compilado.binarypb` →
+  /// `<baseUrl>/picos/<id>`, ou `<id>/compilado.binarypb` → `<baseUrl>/<id>`).
+  static String derivarUrlDiretorioCroqui({
+    required String baseUrl,
+    required String caminhoRelativo,
+  }) {
+    final baseLimpa = baseUrl.endsWith('/')
+        ? baseUrl.substring(0, baseUrl.length - 1)
+        : baseUrl;
+    var rel = caminhoRelativo.trim();
+    if (rel.startsWith('/')) rel = rel.substring(1);
+    final idx = rel.lastIndexOf('/');
+    final dirRel = idx != -1 ? rel.substring(0, idx) : '';
+    return dirRel.isEmpty ? baseLimpa : '$baseLimpa/$dirRel';
+  }
+
+  /// Baixa sob demanda apenas o pacote `traducoes/<idioma>.binarypb` de um croqui online,
+  /// validando o checksum SHA-256 declarado em `croqui.arquivosExternos` antes de gravar no
+  /// cache volátil (`temp_cache/<picoId>/traducoes/<idioma>.binarypb.<sha256>`).
+  ///
+  /// Retorna `null` sem requisição HTTP quando [idioma] coincide com `croqui.idiomaOriginal`
+  /// ou quando o pacote não está listado em `croqui.arquivosExternos`. Em caso de divergência
+  /// de SHA-256 ou falha HTTP definitiva (não-offline), reporta imediatamente ao Sentry via
+  /// [AppLogger.logFalhaSyncOuDownload] e retorna `null` para fallback explícito ao original.
+  Future<Uint8List?> carregarPacoteTraducaoRemoto({
+    required String urlDiretorioCroqui,
+    required String picoId,
+    required Croqui croqui,
+    required String idioma,
+  }) async {
+    final idiomaAlvo = idioma.trim().toLowerCase();
+    final idiomaOriginal = croqui.idiomaOriginal.trim().isEmpty
+        ? 'pt'
+        : croqui.idiomaOriginal.trim().toLowerCase();
+    if (idiomaAlvo.isEmpty || idiomaAlvo == idiomaOriginal) {
+      return null;
+    }
+
+    final caminhoEsperado = 'traducoes/$idiomaAlvo.binarypb';
+    ArquivoExterno? entrada;
+    for (final ext in croqui.arquivosExternos) {
+      if (ext.caminho.replaceFirst(RegExp(r'^/'), '') == caminhoEsperado) {
+        entrada = ext;
+        break;
+      }
+    }
+    if (entrada == null || entrada.checksumSha256.trim().isEmpty) {
+      return null;
+    }
+
+    final checksumEsperado = entrada.checksumSha256.trim();
+    final cacheDir = await _obterDiretorioCache();
+    final pastaTraducoes = '$cacheDir/$picoId/traducoes';
+    final nomeArquivo = '$idiomaAlvo.binarypb';
+    final arquivoCache = File('$pastaTraducoes/$nomeArquivo.$checksumEsperado');
+
+    if (await arquivoCache.exists()) {
+      final bytesCache = await arquivoCache.readAsBytes();
+      final hashCache = sha256.convert(bytesCache).toString();
+      if (hashCache == checksumEsperado) {
+        return bytesCache;
+      }
+      AppLogger.instance.logAviso(
+        '[ServicoCroquiOnline] Cache volátil de tradução com SHA-256 divergente para '
+        '$picoId ($idiomaAlvo, esperado=$checksumEsperado, real=$hashCache); baixando novamente.',
+      );
+    }
+
+    final baseLimpa = urlDiretorioCroqui.replaceFirst(RegExp(r'/$'), '');
+    final uri = Uri.parse(
+      '$baseLimpa/$caminhoEsperado?v=$checksumEsperado',
+    );
+
+    try {
+      final response = await _buscarComRetentativas(uri, picoId);
+      if (response.statusCode == 200) {
+        final bytes = response.bodyBytes;
+        final hashReal = sha256.convert(bytes).toString();
+        if (hashReal != checksumEsperado) {
+          AppLogger.instance.logFalhaSyncOuDownload(
+            '[ServicoCroquiOnline] Divergência SHA-256 no pacote de tradução '
+            '(picoId=$picoId, idioma=$idiomaAlvo, esperado=$checksumEsperado, real=$hashReal)',
+            error: StateError(
+              'SHA-256 inválido em $caminhoEsperado ($picoId)',
+            ),
+            stackTrace: StackTrace.current,
+          );
+          return null;
+        }
+        await _armazemArtefato.salvarEmCacheVolatil(
+          diretorioCache: pastaTraducoes,
+          nomeArquivo: nomeArquivo,
+          bytes: bytes,
+          checksumSha256: checksumEsperado,
+        );
+        return bytes;
+      }
+
+      AppLogger.instance.logFalhaSyncOuDownload(
+        '[ServicoCroquiOnline] Falha HTTP ${response.statusCode} ao carregar tradução '
+        '(picoId=$picoId, idioma=$idiomaAlvo, checksum=$checksumEsperado)',
+        error: response.statusCode,
+        stackTrace: StackTrace.current,
+      );
+      return null;
+    } catch (e, stackTrace) {
+      AppLogger.instance.logFalhaSyncOuDownload(
+        '[ServicoCroquiOnline] Erro de rede ao carregar tradução '
+        '(picoId=$picoId, idioma=$idiomaAlvo, checksum=$checksumEsperado)',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      return null;
+    }
+  }
 }

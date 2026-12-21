@@ -4,7 +4,7 @@
 import 'package:flutter/material.dart';
 import '../../data/modelos/cadena.dart';
 import '../../data/modelos/tipo_escalada.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 import '../../view/view_models/registro_cadena_view_model.dart';
 import 'controles_formulario_cadena.dart';

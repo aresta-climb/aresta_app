@@ -1,12 +1,16 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../aresta_api/proto/generated/croqui.pb.dart';
 import '../data/modelos/dados_cartao_compartilhamento.dart';
-import '../idioma/tradutor_app.dart';
+import '../data/modelos/traducao_croqui.dart';
+import '../i18n/generated/strings.g.dart';
+import '../idioma/controlador_idioma_app.dart';
 import '../navigation/funcoes_navegacao.dart';
 import '../services/firebase/telemetria.dart';
+import '../services/repositorio_dataset.dart';
 import '../widgets/compartilhamento/modal_compartilhamento_entidade.dart';
 import '../services/gerenciador_filtros_croqui.dart';
 import '../theme/cores_app.dart';
@@ -20,6 +24,7 @@ import '../widgets/card_indice_escalada.dart';
 import '../widgets/mapa_thumbnail.dart';
 import '../widgets/navegacao/botao_voltar_com_retorno_inicio.dart';
 import '../widgets/painel_filtros_indice.dart';
+import '../widgets/traducao/selo_transparencia_traducao.dart';
 
 /// Uma página que exibe informações detalhadas sobre um grupo específico de setores.
 ///
@@ -77,6 +82,15 @@ class _GrupoPageState extends State<GrupoPage>
         GerenciadorFiltrosCroqui.instance.obterFiltros(widget.cragId);
     GerenciadorFiltrosCroqui.instance.addListener(_onFiltrosGlobaisAlterados);
     _inicializarDados();
+    _carregarTraducaoSeDisponivel();
+  }
+
+  void _carregarTraducaoSeDisponivel() {
+    final croqui = widget.croqui;
+    final gerenciador = DatasetRepository.instance?.gerenciadorTraducao;
+    if (croqui != null && gerenciador != null && widget.cragId.isNotEmpty) {
+      unawaited(gerenciador.garantirCarregado(widget.cragId, croqui));
+    }
   }
 
   void _onFiltrosGlobaisAlterados() {
@@ -115,6 +129,9 @@ class _GrupoPageState extends State<GrupoPage>
       _estadoFiltros =
           GerenciadorFiltrosCroqui.instance.obterFiltros(widget.cragId);
       _inicializarDados();
+      _carregarTraducaoSeDisponivel();
+    } else if (oldWidget.croqui != widget.croqui) {
+      _carregarTraducaoSeDisponivel();
     }
   }
 
@@ -197,7 +214,7 @@ class _GrupoPageState extends State<GrupoPage>
   String _formatarRotuloAba(String aba) {
     if (aba == 'Setores') {
       final total = widget.grupo.setores.where((s) => s.hasConteudo()).length;
-      final rotuloSetores = tr(ChaveTexto.buscaSetores);
+      final rotuloSetores = t.home.buscaSetores;
       if (_estadoFiltros.temFiltrosAtivos) {
         final filtrados = _obterSetoresFiltrados().length;
         return '$rotuloSetores ($filtrados/$total)';
@@ -299,13 +316,29 @@ class _GrupoPageState extends State<GrupoPage>
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<IdiomaApp>(
-      valueListenable: ControladorIdiomaApp.instancia.notificadorIdioma,
-      builder: (context, _, _) => _construirConteudo(context),
+    final gerenciador = DatasetRepository.instance?.gerenciadorTraducao;
+    final notificadorTraducao =
+        gerenciador?.obterNotificador(widget.cragId, croqui: widget.croqui);
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        ControladorIdiomaApp.instancia.notificadorIdioma,
+        ?notificadorTraducao,
+      ]),
+      builder: (context, _) => _construirConteudo(
+        context,
+        estadoTraducao: notificadorTraducao?.value,
+        aoAlternarOriginal: gerenciador != null
+            ? () => gerenciador.alternarExibirOriginal(widget.cragId)
+            : null,
+      ),
     );
   }
 
-  Widget _construirConteudo(BuildContext context) {
+  Widget _construirConteudo(
+    BuildContext context, {
+    EstadoTraducaoCroqui? estadoTraducao,
+    VoidCallback? aoAlternarOriginal,
+  }) {
     final colors = context.colors;
     final validMapas = widget.grupo.mapas
         .where((m) =>
@@ -336,9 +369,9 @@ class _GrupoPageState extends State<GrupoPage>
                     widget.grupo.nome.toUpperCase(),
                     style: const TextStyle(
                       fontFamily: 'BebasNeue',
+                      fontFamilyFallback: ['Montserrat', 'NotoSansArabic'],
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
-                      letterSpacing: 1.5,
                       color: Colors.white,
                     ),
                   )
@@ -351,7 +384,7 @@ class _GrupoPageState extends State<GrupoPage>
                     Icons.share_outlined,
                     color: context.colors.chalkWhite,
                   ),
-                  tooltip: context.tr(ChaveTexto.setorCompartilharGrupoTooltip),
+                  tooltip: context.textos.pico.setorCompartilharGrupoTooltip,
                   onPressed: () {
                     exibirModalCompartilhamentoEntidade(
                       context,
@@ -457,9 +490,9 @@ class _GrupoPageState extends State<GrupoPage>
                               widget.grupo.nome.toUpperCase(),
                               style: TextStyle(
                                 fontFamily: 'BebasNeue',
+                                fontFamilyFallback: const ['Montserrat', 'NotoSansArabic'],
                                 fontSize: 20 + (8 * t),
                                 fontWeight: FontWeight.bold,
-                                letterSpacing: 1.5,
                                 color: Colors.white,
                               ),
                               maxLines: t > 0.5 ? 2 : 1,
@@ -481,20 +514,66 @@ class _GrupoPageState extends State<GrupoPage>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Descrição do Grupo
-                  if (widget.grupo.descricao.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                      child: OfflineMarkdown(
-                        data: widget.grupo.descricao,
-                        cragId: widget.cragId,
-                      ),
+                  // Descrição do Grupo (traduzida quando pacote disponível)
+                  if (widget.grupo.descricao.isNotEmpty) ...[
+                    Builder(
+                      builder: (context) {
+                        final descResolvida = estadoTraducao
+                                ?.resolver(
+                                  widget.grupo.uid,
+                                  'descricao',
+                                  widget.grupo.descricao,
+                                )
+                                .texto ??
+                            widget.grupo.descricao;
+                        final statusSelo = estadoTraducao?.avaliarStatusSecao([
+                              CampoTraduzivelReferencia(
+                                uid: widget.grupo.uid,
+                                campo: 'descricao',
+                                textoOriginal: widget.grupo.descricao,
+                              ),
+                            ]) ??
+                            StatusTransparenciaTraducao.nenhum;
+                        return Padding(
+                          padding: const EdgeInsetsDirectional.fromSTEB(
+                            16,
+                            16,
+                            16,
+                            8,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (statusSelo !=
+                                      StatusTransparenciaTraducao.nenhum &&
+                                  estadoTraducao != null) ...[
+                                Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: SeloTransparenciaTraducao(
+                                    status: statusSelo,
+                                    siglaIdiomaOriginal: estadoTraducao
+                                        .resolvedor
+                                        .siglaIdiomaOriginal,
+                                    aoAlternarOriginal: aoAlternarOriginal,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                              ],
+                              OfflineMarkdown(
+                                data: descResolvida,
+                                cragId: widget.cragId,
+                              ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
+                  ],
 
                   // Mapa Thumbnail do Grupo
                   if (validMapas.isNotEmpty)
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                      padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 12),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(10),
                         child: AspectRatio(
@@ -570,7 +649,7 @@ class _GrupoPageState extends State<GrupoPage>
 
           // 3. Conteúdo da aba ativa: Lista de Setores ou Lista de Escaladas
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(
+            padding: EdgeInsetsDirectional.fromSTEB(
               16,
               12,
               16,
@@ -598,7 +677,7 @@ class _GrupoPageState extends State<GrupoPage>
             padding: const EdgeInsets.symmetric(vertical: 40),
             child: Center(
               child: Text(
-                context.tr(ChaveTexto.setorNenhumSetorDisponivel),
+                context.textos.pico.setorNenhumSetorDisponivel,
                 style: TextStyle(color: colors.ashGrey, fontSize: 14),
               ),
             ),
@@ -654,7 +733,7 @@ class _GrupoPageState extends State<GrupoPage>
             padding: const EdgeInsets.symmetric(vertical: 40),
             child: Center(
               child: Text(
-                context.tr(ChaveTexto.setorNenhumaEscaladaFiltrosAtuais),
+                context.textos.pico.setorNenhumaEscaladaFiltrosAtuais,
                 style: TextStyle(color: colors.ashGrey, fontSize: 14),
               ),
             ),

@@ -11,8 +11,12 @@ Map<String, String> get _resumoCompleto => const {
       'pt': 'Contribuiu no desenvolvimento e design do projeto.',
       'en': 'Contributed to the development and design of the project.',
       'es': 'Contribuyó al desarrollo y diseño del proyecto.',
+      'fr': 'A contribué au développement et au design du projet.',
       'de': 'Hat zur Entwicklung und Gestaltung des Projekts beigetragen.',
+      'it': 'Ha contribuito allo sviluppo e al design del progetto.',
       'nl': 'Droeg bij aan de ontwikkeling en het ontwerp van het project.',
+      'ja': 'プロジェクトの開発とデザインに貢献しました。',
+      'ar': 'ساهم في تطوير المشروع وتصميمه.',
     };
 
 Map<String, dynamic> _curadoValido({

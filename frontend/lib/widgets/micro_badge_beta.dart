@@ -42,7 +42,6 @@ class MicroBadgeBeta extends StatelessWidget {
               fontFamily: 'Montserrat',
               fontWeight: FontWeight.w700,
               fontSize: tamanhoFonte,
-              letterSpacing: 1.3,
               color: corTexto ?? const Color(0xFFE95440),
               height: 1.0,
             ),

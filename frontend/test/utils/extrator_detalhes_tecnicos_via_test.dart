@@ -6,7 +6,7 @@ import 'package:frontend/aresta_api/proto/generated/beta.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/data/modelos/interacao_via.dart';
 import 'package:frontend/data/modelos/tipo_ascensao.dart';
-import 'package:frontend/idioma/tradutor_app.dart';
+import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/utils/extrator_detalhes_tecnicos_via.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -289,6 +289,67 @@ void main() {
       expect(
         ExtratorDetalhesTecnicosVia.traduzirRotuloModalidade('Artificial'),
         'Artificial',
+      );
+    },
+  );
+
+  test(
+    'coletarCamposTraduziveis cobre viaEsportiva, viaMovel, boulder, viaMultiplasEnfiadas e highline',
+    () {
+      final movel = Escalada(
+        uid: 'EscMov00000001',
+        viaMovel: ViaMovel(
+          nome: 'Fenda Sul',
+          descricao: 'Fenda limpa',
+          protecoesMoveis: 'Friends #0.5 a #3',
+          tipoAncoragem: 'Árvore',
+        ),
+      );
+      final camposMovel =
+          ExtratorDetalhesTecnicosVia.coletarCamposTraduziveis(movel);
+      expect(
+        camposMovel.map((c) => '${c.uid}:${c.campo}'),
+        equals([
+          'EscMov00000001:descricao',
+          'EscMov00000001:protecoes_moveis',
+          'EscMov00000001:tipo_ancoragem',
+        ]),
+      );
+
+      final boulder = Escalada(
+        uid: 'EscBld00000001',
+        boulder: Boulder(nome: 'Bloco', descricao: 'Saída sentada'),
+      );
+      final camposBoulder =
+          ExtratorDetalhesTecnicosVia.coletarCamposTraduziveis(boulder);
+      expect(
+        camposBoulder.map((c) => '${c.uid}:${c.campo}'),
+        equals(['EscBld00000001:descricao']),
+      );
+
+      final highline = Escalada(
+        uid: 'EscHgl00000001',
+        highline: Highline(
+          nome: 'Cânion',
+          descricaoAcesso: 'Pela crista',
+          descricaoAncoragem: 'Chapeletas duplas',
+          descricao: 'Vento forte à tarde',
+        ),
+      );
+      final camposHighline =
+          ExtratorDetalhesTecnicosVia.coletarCamposTraduziveis(highline);
+      expect(
+        camposHighline.map((c) => '${c.uid}:${c.campo}'),
+        equals([
+          'EscHgl00000001:descricao_acesso',
+          'EscHgl00000001:descricao_ancoragem',
+          'EscHgl00000001:descricao',
+        ]),
+      );
+
+      expect(
+        ExtratorDetalhesTecnicosVia.coletarCamposTraduziveis(Escalada()),
+        isEmpty,
       );
     },
   );

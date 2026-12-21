@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
-import '../idioma/tradutor_app.dart';
+import '../i18n/generated/strings.g.dart';
+import '../idioma/controlador_idioma_app.dart';
 import '../theme/cores_app.dart';
 import '../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../services/firebase/telemetria.dart';
@@ -107,12 +108,9 @@ class ModalConfirmacaoSaida extends StatelessWidget {
             tamanhoFormatado!.isNotEmpty &&
             tamanhoFormatado != '0 B' &&
             tamanhoFormatado != 'Offline' &&
-            tamanhoFormatado != tr(ChaveTexto.comumOffline))
-        ? context.tr(
-            ChaveTexto.offlineSalvarComTamanho,
-            {'tamanho': tamanhoFormatado},
-          )
-        : context.tr(ChaveTexto.offlineSalvarSemTamanho);
+            tamanhoFormatado != t.comum.offline)
+        ? context.textos.meus_croquis.offlineSalvarComTamanho(tamanho: tamanhoFormatado!)
+        : context.textos.meus_croquis.offlineSalvarSemTamanho;
 
     return SafeArea(
       child: Padding(
@@ -154,12 +152,11 @@ class ModalConfirmacaoSaida extends StatelessWidget {
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          context.tr(ChaveTexto.offlineSalvarParaPedraTitulo),
+                          context.textos.meus_croquis.offlineSalvarParaPedraTitulo,
                           style: TextStyle(
                             color: context.colors.chalkWhite,
                             fontWeight: FontWeight.w900,
                             fontSize: 16,
-                            letterSpacing: 1.1,
                           ),
                         ),
                       ),
@@ -171,10 +168,7 @@ class ModalConfirmacaoSaida extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             Text(
-              context.tr(
-                ChaveTexto.offlineSalvarParaPedraCorpo,
-                {'nome': nomePico},
-              ),
+              context.textos.meus_croquis.offlineSalvarParaPedraCorpo(nome: nomePico),
               style: TextStyle(
                 color: context.colors.ashGrey,
                 fontSize: 14,
@@ -210,7 +204,7 @@ class ModalConfirmacaoSaida extends StatelessWidget {
               child: TextButton(
                 onPressed: onSairSemSalvar,
                 child: Text(
-                  context.tr(ChaveTexto.offlineSairSemSalvar),
+                  context.textos.meus_croquis.offlineSairSemSalvar,
                   style: TextStyle(
                     color: context.colors.ashGrey,
                     fontWeight: FontWeight.bold,
@@ -251,25 +245,25 @@ class DialogoConfirmarExclusaoGuia extends StatelessWidget {
     return AlertDialog(
       backgroundColor: cores.caveShadow,
       title: Text(
-        tr(ChaveTexto.meusCroquisExcluirTitulo),
+        t.meus_croquis.croquisExcluirTitulo,
         style: const TextStyle(color: Colors.white),
       ),
       content: Text(
-        tr(ChaveTexto.meusCroquisExcluirPergunta, {'nome': nomePico}),
+        t.meus_croquis.croquisExcluirPergunta(nome: nomePico),
         style: TextStyle(color: cores.ashGrey),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
           child: Text(
-            tr(ChaveTexto.comumCancelarCaixaAlta),
+            t.comum.cancelarCaixaAlta,
             style: TextStyle(color: cores.ashGrey),
           ),
         ),
         TextButton(
           onPressed: () => Navigator.pop(context, true),
           child: Text(
-            tr(ChaveTexto.comumExcluirCaixaAlta),
+            t.comum.excluirCaixaAlta,
             style: const TextStyle(color: Colors.red),
           ),
         ),

@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import 'package:frontend/data/modelos/modelos_clima_pico.dart';
-import 'package:frontend/idioma/tradutor_app.dart';
+import 'package:frontend/i18n/generated/strings.g.dart';
 import 'package:frontend/services/clima/armazenamento_clima_local.dart';
 import 'package:frontend/services/clima/servico_clima_altimetria.dart';
 import 'package:frontend/services/editor_croqui.dart';
@@ -133,11 +133,11 @@ void main() {
       await tester.tap(find.byKey(const Key('abrir_modal')));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text(tr(ChaveTexto.explorarAlfabeticoAZ)));
+      await tester.tap(find.text(t.explorar.alfabeticoAZ));
       await tester.pump();
       expect(vm.ordem, equals(OrdemOrdenacaoPico.alfabetico));
 
-      await tester.tap(find.widgetWithText(FilterChip, tr(ChaveTexto.modBoulder)));
+      await tester.tap(find.widgetWithText(FilterChip, t.modalidades.boulder));
       await tester.pump();
       expect(vm.modalidadesAtivas, contains(ModalidadeExploracaoPico.boulder));
 

@@ -19,7 +19,17 @@ import 'package:yaml/yaml.dart';
 
 const Set<String> _precisoesValidas = {'mes', 'mes_aproximado'};
 const Set<String> _areasValidas = {'design', 'marketing', 'growth', 'codigo'};
-const List<String> _idiomasObrigatorios = ['pt', 'en', 'es', 'de', 'nl'];
+const List<String> _idiomasObrigatorios = [
+  'pt',
+  'en',
+  'es',
+  'fr',
+  'de',
+  'it',
+  'nl',
+  'ja',
+  'ar',
+];
 const Set<String> _placeholdersCreditosIgnorados = {
   'autores do croqui original',
 };

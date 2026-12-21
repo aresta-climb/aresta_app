@@ -3,7 +3,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/data/modelos/modelos_contribuicoes_time.dart';
-import 'package:frontend/idioma/tradutor_app.dart';
+import 'package:frontend/idioma/controlador_idioma_app.dart';
 
 const Map<String, String> _resumo = {
   'pt': 'Definiu a identidade visual e prototipou o aplicativo.',

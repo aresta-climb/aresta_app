@@ -4,7 +4,8 @@
 import 'package:flutter/material.dart';
 import '../../data/modelos/cadena.dart';
 import '../../data/modelos/estatisticas_caderneta.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 import '../../widgets/caderneta/card_estatistica.dart';
 
@@ -119,14 +120,14 @@ Widget buildSecaoHistoricoCadenas(
   return SecaoHistoricoCadenas(
     tituloSecao:
         tituloSecao ??
-        tr(ChaveTexto.cadHistoricoContagem, {'n': '${historico.length}'}),
+        t.caderneta.historicoContagem(n: '${historico.length}'),
     historico: historico,
     obterNomeVia: obterNomeVia,
     obterGrauVia: obterGrauVia,
     formatarSubtitulo:
         formatarSubtitulo ??
         (cadena) =>
-            '${formatarData(cadena.dataAscensao)} • ${cadena.tipoEscalada.rotulo} • ${cadena.tentativas} ${cadena.tentativas == 1 ? tr(ChaveTexto.estiloTentativaSingular) : tr(ChaveTexto.estiloTentativaPlural)}',
+            '${formatarData(cadena.dataAscensao)} • ${cadena.tipoEscalada.rotulo} • ${cadena.tentativas} ${cadena.tentativas == 1 ? t.modalidades.estiloTentativaSingular : t.modalidades.estiloTentativaPlural}',
     formatarCitacaoNotas:
         formatarCitacaoNotas ??
         (cadena) =>
@@ -172,7 +173,7 @@ class EstadoVazioHistoricoCaderneta extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            context.tr(ChaveTexto.cadNenhumaAscensaoAinda),
+            context.textos.caderneta.nenhumaAscensaoAinda,
             textAlign: TextAlign.center,
             style: TextStyle(
               color: cores.chalkWhite,
@@ -182,7 +183,7 @@ class EstadoVazioHistoricoCaderneta extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            context.tr(ChaveTexto.cadNenhumaAscensaoSub),
+            context.textos.caderneta.nenhumaAscensaoSub,
             textAlign: TextAlign.center,
             style: TextStyle(color: cores.ashGrey, fontSize: 12, height: 1.4),
           ),
@@ -347,7 +348,7 @@ class ItemHistoricoCadena extends StatelessWidget {
                         size: 18,
                         color: cores.ashGrey,
                       ),
-                      tooltip: context.tr(ChaveTexto.cadEditarAscensaoTooltip),
+                      tooltip: context.textos.caderneta.editarAscensaoTooltip,
                       padding: const EdgeInsets.all(4),
                       constraints: const BoxConstraints(
                         minWidth: 28,
@@ -363,7 +364,7 @@ class ItemHistoricoCadena extends StatelessWidget {
                       size: 18,
                       color: cores.ashGrey,
                     ),
-                    tooltip: context.tr(ChaveTexto.cadExcluirAscensaoTooltip),
+                    tooltip: context.textos.caderneta.excluirAscensaoTooltip,
                     padding: const EdgeInsets.all(4),
                     constraints: const BoxConstraints(
                       minWidth: 28,
@@ -401,7 +402,7 @@ Widget buildItemHistoricoCadena(
     grauVia: grauVia,
     subtituloFormatado:
         subtituloFormatado ??
-        '$dataFormatada • ${cadena.tipoEscalada.rotulo} • ${cadena.tentativas} ${cadena.tentativas == 1 ? tr(ChaveTexto.estiloTentativaSingular) : tr(ChaveTexto.estiloTentativaPlural)}',
+        '$dataFormatada • ${cadena.tipoEscalada.rotulo} • ${cadena.tentativas} ${cadena.tentativas == 1 ? t.modalidades.estiloTentativaSingular : t.modalidades.estiloTentativaPlural}',
     citacaoNotas:
         citacaoNotas ??
         (cadena.notasPrivadas.isNotEmpty ? '“${cadena.notasPrivadas}”' : null),
@@ -426,18 +427,18 @@ class DialogoConfirmarExclusaoCadena extends StatelessWidget {
         side: BorderSide(color: cores.graniteEdge),
       ),
       title: Text(
-        context.tr(ChaveTexto.cadExcluirAscensaoTitulo),
+        context.textos.caderneta.excluirAscensaoTitulo,
         style: TextStyle(color: cores.chalkWhite, fontWeight: FontWeight.bold),
       ),
       content: Text(
-        context.tr(ChaveTexto.cadExcluirAscensaoCorpo),
+        context.textos.caderneta.excluirAscensaoCorpo,
         style: TextStyle(color: cores.ashGrey, fontSize: 13),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
           child: Text(
-            context.tr(ChaveTexto.comumCancelar),
+            context.textos.comum.cancelar,
             style: TextStyle(color: cores.ashGrey),
           ),
         ),
@@ -448,7 +449,7 @@ class DialogoConfirmarExclusaoCadena extends StatelessWidget {
             foregroundColor: cores.chalkWhite,
           ),
           onPressed: () => Navigator.of(context).pop(true),
-          child: Text(context.tr(ChaveTexto.comumExcluir)),
+          child: Text(context.textos.comum.excluir),
         ),
       ],
     );

@@ -12,7 +12,8 @@ import 'package:frontend/services/editor_croqui.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:frontend/theme/cores_app.dart';
-import 'package:frontend/idioma/tradutor_app.dart';
+import 'package:frontend/i18n/generated/strings.g.dart';
+import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/widgets/modal_beta_aberto.dart';
 import 'package:frontend/view/view_models/configuracoes_view_model.dart';
 
@@ -139,7 +140,7 @@ void main() {
       final listView = tester.widget<ListView>(find.byType(ListView));
       expect(
         listView.padding,
-        equals(const EdgeInsets.fromLTRB(16, 16, 16, 64)),
+        equals(const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 64)),
       );
     },
   );
@@ -174,8 +175,7 @@ void main() {
       addTearDown(ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria);
 
       await tester.pumpWidget(
-        EscopoIdiomaApp(
-          notificador: ControladorIdiomaApp.instancia.notificadorIdioma,
+        TranslationProvider(
           child: MaterialApp(
             theme: ThemeData(extensions: const [AppColors.dark]),
             home: SettingsPage(

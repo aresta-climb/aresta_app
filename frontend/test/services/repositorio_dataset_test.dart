@@ -277,14 +277,13 @@ void main() {
     );
 
     test(
-      'loadIndiceToMemory mapeia o campo descricao do ResumoCroqui',
+      'loadIndiceToMemory mapeia metadados essenciais do ResumoCroqui sem campo descricao removido',
       () async {
         final indice = Indice(
           croquis: [
             ResumoCroqui(
               id: 'pico_desc',
               nome: 'Nome',
-              descricao: 'Uma descrição curta muito legal',
               caminhoRelativo: 'pico_desc.zip',
             ),
           ],
@@ -294,7 +293,8 @@ void main() {
 
         final available = repo.activeDataset.value!.availablePicos;
         expect(available.length, 1);
-        expect(available.first['descricao'], 'Uma descrição curta muito legal');
+        expect(available.first['nome'], 'Nome');
+        expect(available.first['descricao'], isEmpty);
       },
     );
 

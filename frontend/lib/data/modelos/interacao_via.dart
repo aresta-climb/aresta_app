@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/foundation.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
 import '../../utils/gerador_uid.dart';
 import 'tipo_ascensao.dart';
 
@@ -37,30 +37,18 @@ enum CategoriaAlertaSeguranca {
 
   /// Título legível localizado exibido nos modais de confirmação e relato.
   String get rotulo => switch (this) {
-    CategoriaAlertaSeguranca.fauna => tr(ChaveTexto.alertaFaunaTitulo),
-    CategoriaAlertaSeguranca.rochaAgarraInstavel => tr(
-      ChaveTexto.alertaRochaInstavelTitulo,
-    ),
-    CategoriaAlertaSeguranca.protecaoPrecaria => tr(
-      ChaveTexto.alertaProtecaoPrecariaTitulo,
-    ),
-    CategoriaAlertaSeguranca.exposicaoE4Mais => tr(
-      ChaveTexto.alertaExposicaoTitulo,
-    ),
+    CategoriaAlertaSeguranca.fauna => t.alerta.faunaTitulo,
+    CategoriaAlertaSeguranca.rochaAgarraInstavel => t.alerta.rochaInstavelTitulo,
+    CategoriaAlertaSeguranca.protecaoPrecaria => t.alerta.protecaoPrecariaTitulo,
+    CategoriaAlertaSeguranca.exposicaoE4Mais => t.alerta.exposicaoTitulo,
   };
 
   /// Explicação concisa localizada auxiliando o escalador na escolha rápida na base da falésia.
   String get descricaoCurta => switch (this) {
-    CategoriaAlertaSeguranca.fauna => tr(ChaveTexto.alertaFaunaDesc),
-    CategoriaAlertaSeguranca.rochaAgarraInstavel => tr(
-      ChaveTexto.alertaRochaInstavelDesc,
-    ),
-    CategoriaAlertaSeguranca.protecaoPrecaria => tr(
-      ChaveTexto.alertaProtecaoPrecariaDesc,
-    ),
-    CategoriaAlertaSeguranca.exposicaoE4Mais => tr(
-      ChaveTexto.alertaExposicaoDesc,
-    ),
+    CategoriaAlertaSeguranca.fauna => t.alerta.faunaDesc,
+    CategoriaAlertaSeguranca.rochaAgarraInstavel => t.alerta.rochaInstavelDesc,
+    CategoriaAlertaSeguranca.protecaoPrecaria => t.alerta.protecaoPrecariaDesc,
+    CategoriaAlertaSeguranca.exposicaoE4Mais => t.alerta.exposicaoDesc,
   };
 
   /// Converte o [codigo] proveniente do banco ou YAML na [CategoriaAlertaSeguranca] correspondente.
@@ -88,10 +76,8 @@ enum PapelContribuicaoAlerta {
 
   /// Rótulo localizado em caixa alta exibido no selo visual da `CadernetaPage`.
   String get rotuloSelo => switch (this) {
-    PapelContribuicaoAlerta.criadoPorMim => tr(ChaveTexto.alertaCriadoPorVoce),
-    PapelContribuicaoAlerta.confirmadoPorMim => tr(
-      ChaveTexto.alertaConfirmadoMaisUm,
-    ),
+    PapelContribuicaoAlerta.criadoPorMim => t.alerta.criadoPorVoce,
+    PapelContribuicaoAlerta.confirmadoPorMim => t.alerta.confirmadoMaisUm,
   };
 }
 
@@ -354,13 +340,10 @@ class ConsensoGrauVia {
     }
     final percentual = ((maiorContagem / totalVotos) * 100).round();
     if (deltaDominante == 0) {
-      return tr(ChaveTexto.viaConfirmamGrauPct, {'pct': '$percentual'});
+      return t.via.confirmamGrauPct(pct: '$percentual');
     }
     final sinal = deltaDominante > 0 ? '+$deltaDominante' : '$deltaDominante';
-    return tr(ChaveTexto.viaSugeremGrauPct, {
-      'pct': '$percentual',
-      'sinal': sinal,
-    });
+    return t.via.sugeremGrauPct(pct: '$percentual', sinal: sinal);
   }
 }
 

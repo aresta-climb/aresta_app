@@ -3,7 +3,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/data/modelos/modelos_estatisticas_clima.dart';
-import 'package:frontend/idioma/modelo_idioma_app.dart';
+import 'package:frontend/i18n/generated/strings.g.dart';
 
 void main() {
   test(
@@ -29,8 +29,11 @@ void main() {
         [...meteo, ...nasa].every((f) => f.resolucaoEspacial.isNotEmpty),
         isTrue,
       );
-      expect(meteo[0].chaveDescricao, ChaveTexto.estatClimaFonteRainViewerDesc);
-      expect(meteo[1].chaveDescricao, ChaveTexto.estatClimaFonteCemadenDesc);
+      expect(meteo[0].chaveDescricao, ChaveDescricaoFonteClima.rainViewer);
+      expect(meteo[1].chaveDescricao, ChaveDescricaoFonteClima.cemaden);
+      for (final fonte in [...meteo, ...nasa]) {
+        expect(fonte.obterDescricao(t), isNotEmpty);
+      }
     },
   );
 }

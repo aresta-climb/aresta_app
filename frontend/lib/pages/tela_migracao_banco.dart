@@ -8,7 +8,7 @@ import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/theme/cores_app.dart';
-import '../idioma/tradutor_app.dart';
+import '../idioma/controlador_idioma_app.dart';
 
 /// Etapas do processo de migração de banco de dados.
 enum EtapaMigracao {
@@ -124,13 +124,13 @@ class _DatabaseMigrationScreenState extends State<DatabaseMigrationScreen> {
   String _obterTextoEtapa(BuildContext context) {
     switch (_etapa) {
       case EtapaMigracao.verificando:
-        return context.tr(ChaveTexto.sistemaMigracaoVerificando);
+        return context.textos.sistema.migracaoVerificando;
       case EtapaMigracao.sincronizando:
-        return context.tr(ChaveTexto.sistemaMigracaoBaixando);
+        return context.textos.sistema.migracaoBaixando;
       case EtapaMigracao.concluido:
-        return context.tr(ChaveTexto.comumCatalogoAtualizadoSucesso);
+        return context.textos.comum.catalogoAtualizadoSucesso;
       case EtapaMigracao.erro:
-        return context.tr(ChaveTexto.sistemaMigracaoErro);
+        return context.textos.sistema.migracaoErro;
     }
   }
 
@@ -173,18 +173,17 @@ class _DatabaseMigrationScreenState extends State<DatabaseMigrationScreen> {
                       ),
                       const SizedBox(height: 16),
                       Text(
-                        context.tr(ChaveTexto.sistemaMigracaoTitulo),
+                        context.textos.sistema.migracaoTitulo,
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 18,
                           fontWeight: FontWeight.w900,
-                          letterSpacing: 0.8,
                         ),
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        context.tr(ChaveTexto.sistemaMigracaoCorpo),
+                        context.textos.sistema.migracaoCorpo,
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: context.colors.ashGrey,
@@ -237,9 +236,7 @@ class _DatabaseMigrationScreenState extends State<DatabaseMigrationScreen> {
                             ),
                           ),
                           child: Text(
-                            context.tr(
-                              ChaveTexto.sistemaMigracaoTentarNovamente,
-                            ),
+                            context.textos.sistema.migracaoTentarNovamente,
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                         ),

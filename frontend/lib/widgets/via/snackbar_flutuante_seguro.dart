@@ -15,12 +15,12 @@ const double _folgaBaseSnackBar = 16.0;
 class DespachanteSnackBarSeguro {
   final ScaffoldMessengerState _mensageiro;
   final AppColors _cores;
-  final EdgeInsets _margemFlutuante;
+  final EdgeInsetsGeometry _margemFlutuante;
 
   const DespachanteSnackBarSeguro._({
     required ScaffoldMessengerState mensageiro,
     required AppColors cores,
-    required EdgeInsets margemFlutuante,
+    required EdgeInsetsGeometry margemFlutuante,
   }) : _mensageiro = mensageiro,
        _cores = cores,
        _margemFlutuante = margemFlutuante;
@@ -98,7 +98,7 @@ DespachanteSnackBarSeguro capturarDespachanteSnackBarSeguro(
   return DespachanteSnackBarSeguro._(
     mensageiro: ScaffoldMessenger.of(context),
     cores: context.colors,
-    margemFlutuante: EdgeInsets.fromLTRB(
+    margemFlutuante: EdgeInsetsDirectional.fromSTEB(
       16,
       8,
       16,

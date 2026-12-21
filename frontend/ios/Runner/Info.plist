@@ -47,6 +47,18 @@
 		<false/>
 		<key>CFBundleDevelopmentRegion</key>
 		<string>$(DEVELOPMENT_LANGUAGE)</string>
+		<key>CFBundleLocalizations</key>
+		<array>
+			<string>pt</string>
+			<string>en</string>
+			<string>es</string>
+			<string>fr</string>
+			<string>de</string>
+			<string>it</string>
+			<string>nl</string>
+			<string>ja</string>
+			<string>ar</string>
+		</array>
 		<key>CFBundleDisplayName</key>
 		<string>Aresta</string>
 		<key>CFBundleExecutable</key>

@@ -99,7 +99,6 @@ class BadgesModalidades extends StatelessWidget {
           color: context.colors.chalkWhite,
           fontSize: 12,
           fontWeight: FontWeight.w600,
-          letterSpacing: 0.2,
         ),
       ),
     );

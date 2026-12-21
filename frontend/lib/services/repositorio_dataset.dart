@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:flutter/services.dart';
 import '../aresta_api/proto/generated/indice.pb.dart';
 import '../aresta_api/proto/generated/croqui.pb.dart';
+import '../idioma/controlador_idioma_app.dart';
 import 'editor_croqui.dart';
 import 'firebase/app_logger.dart';
 import '../utils/calculadora_distancia_estrada.dart';
@@ -26,6 +27,7 @@ import 'dataset/normalizador_croqui.dart';
 import 'http/servico_croqui_online.dart';
 import 'http/sync_dinamico_service.dart';
 import 'http/sync_service.dart';
+import 'traducao/gerenciador_traducao_croqui.dart';
 
 export 'catalogo/repositorio_catalogo.dart';
 export '../utils/calculadora_distancia_estrada.dart';
@@ -38,6 +40,7 @@ export 'dataset/armazenamento/extrator_assets_preload.dart';
 export 'dataset/metadados/extrator_metadados_croqui.dart';
 export 'dataset/sessao_online/gerenciador_sessao_online.dart';
 export 'http/servico_croqui_online.dart';
+export 'traducao/gerenciador_traducao_croqui.dart';
 
 /// Gerenciador central e repositório de dados de escalada do aplicativo.
 ///
@@ -55,6 +58,7 @@ class DatasetRepository {
   final ServicoCroquiOnline servicoCroquiOnline;
   final RepositorioCatalogo repositorioCatalogo;
   final SyncDinamicoService? syncDinamicoService;
+  late final GerenciadorTraducaoCroqui gerenciadorTraducao;
 
   static DatasetRepository? _instance;
   static DatasetRepository? get instance => _instance;
@@ -69,6 +73,7 @@ class DatasetRepository {
     GerenciadorSessaoOnline? gerenciadorSessaoOnline,
     ServicoCroquiOnline? servicoCroquiOnline,
     RepositorioCatalogo? repositorioCatalogo,
+    GerenciadorTraducaoCroqui? gerenciadorTraducao,
     this.syncDinamicoService,
   })  : gerenciadorPrioridade =
             gerenciadorPrioridade ?? GerenciadorPrioridadePicos(),
@@ -92,6 +97,30 @@ class DatasetRepository {
               },
             ) {
     _instance = this;
+    this.gerenciadorTraducao = gerenciadorTraducao ??
+        GerenciadorTraducaoCroqui(
+          obterIdiomaAtivo: () =>
+              ControladorIdiomaApp.instancia.idiomaAtual.codigoIso,
+          notificadorIdioma: ControladorIdiomaApp.instancia.notificadorIdioma,
+          resolverDiretorioOffline: (picoId) async {
+            if (!isPicoDownloaded(picoId)) return null;
+            final directory = await getApplicationDocumentsDirectory();
+            return '${editorDeCroqui.downloadsPath(directory.path)}/$picoId';
+          },
+          resolverUrlDiretorioOnline: (picoId) {
+            final (caminhoRelativo, _) = _obterCaminhoEChecksumDoIndice(picoId);
+            if (caminhoRelativo == null || caminhoRelativo.isEmpty) {
+              return null;
+            }
+            final baseUrl =
+                SyncService.baseUrlOverride ?? editorDeCroqui.activeBaseUrl;
+            return ServicoCroquiOnline.derivarUrlDiretorioCroqui(
+              baseUrl: baseUrl,
+              caminhoRelativo: caminhoRelativo,
+            );
+          },
+          servicoCroquiOnline: this.servicoCroquiOnline,
+        );
     editorDeCroqui.aoAntesDeLimparDadosExperimentais =
         this.repositorioCatalogo.fechar;
     this.repositorioCatalogo.versaoNotificador.addListener(
@@ -114,6 +143,7 @@ class DatasetRepository {
   void _handleModeChange() {
     AppLogger.instance.logInfo('[DatasetRepo] Modo alterado detectado. Recarregando índice...');
     gerenciadorSessaoOnline.limparTudo();
+    gerenciadorTraducao.limparTudo();
     _tabelaSha256PorPico.clear();
     repositorioCatalogo.fechar();
     init();
@@ -155,6 +185,7 @@ class DatasetRepository {
     if (croquiOnline != null) {
       indexarMidiasDoCroqui(picoId, croquiOnline);
     }
+    gerenciadorTraducao.invalidarPico(picoId);
     if (activeDataset.value != null) {
       activeDataset.value = ConjuntoDadosCroqui(
         metadadosDisponiveis: activeDataset.value!.metadadosDisponiveis,
@@ -453,6 +484,7 @@ class DatasetRepository {
       gerenciadorSessaoOnline.registrarCroquiOnline(id, croquiBaixado);
       indexarMidiasDoCroqui(id, croquiBaixado);
     }
+    gerenciadorTraducao.invalidarPico(id);
     await _refreshActiveDataset(
       croquisRecemCarregados: {
         id: ?croquiBaixado,

@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
+import '../../idioma/controlador_idioma_app.dart';
 
 /// Grau de certeza de um marco mensal do período de participação no projeto.
 ///
@@ -44,10 +45,10 @@ enum AreaContribuicao {
 
   /// Rótulo localizado da área.
   String get rotulo => switch (this) {
-        AreaContribuicao.codigo => tr(ChaveTexto.timeAreaCodigo),
-        AreaContribuicao.design => tr(ChaveTexto.timeAreaDesign),
-        AreaContribuicao.marketing => tr(ChaveTexto.timeAreaMarketing),
-        AreaContribuicao.growth => tr(ChaveTexto.timeAreaGrowth),
+        AreaContribuicao.codigo => t.comunidade.timeAreaCodigo,
+        AreaContribuicao.design => t.comunidade.timeAreaDesign,
+        AreaContribuicao.marketing => t.comunidade.timeAreaMarketing,
+        AreaContribuicao.growth => t.comunidade.timeAreaGrowth,
       };
 }
 

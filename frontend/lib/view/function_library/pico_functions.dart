@@ -3,7 +3,8 @@
 
 import 'package:flutter/material.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import 'biblioteca_funcoes_comuns.dart';
 import 'package:fuzzy/fuzzy.dart';
 import 'via_functions.dart';
@@ -279,9 +280,9 @@ class PicoSearchDelegate extends SearchDelegate<Object?> {
   @override
   String get searchFieldLabel {
     if (isPicoBoulderArea(pico)) {
-      return tr(ChaveTexto.picoBuscarBoulderHint);
+      return t.pico.buscarBoulderHint;
     } else {
-      return tr(ChaveTexto.picoBuscarEscaladaHint);
+      return t.pico.buscarEscaladaHint;
     }
   }
 
@@ -372,7 +373,7 @@ class PicoSearchDelegate extends SearchDelegate<Object?> {
         color: context.colors.deepBasalt,
         alignment: Alignment.center,
         child: Text(
-          context.tr(ChaveTexto.buscaNenhumResultado),
+          context.textos.home.buscaNenhumResultado,
           style: TextStyle(color: context.colors.ashGrey, fontSize: 16),
         ),
       );
@@ -394,12 +395,12 @@ class PicoSearchDelegate extends SearchDelegate<Object?> {
             title = getEscaladaNome(item);
             final grau = getGrauString(item);
             subtitle = grau.isNotEmpty
-                ? context.tr(ChaveTexto.picoDificuldadePrefixo, {'grau': grau})
+                ? context.textos.pico.dificuldadePrefixo(grau: grau)
                 : null;
             icon = Icons.terrain;
           } else if (item is Setor) {
             title = item.nome;
-            subtitle = context.tr(ChaveTexto.comumSetor);
+            subtitle = context.textos.comum.setor;
             icon = Icons.layers;
           }
 
@@ -454,7 +455,7 @@ class PicoSearchDelegate extends SearchDelegate<Object?> {
 /// Caso contrário, exibe 'Última atualização: DD/MM/YYYY às HH:mm'.
 String formatarTextoUltimaAtualizacao(DateTime? data) {
   if (data == null) {
-    return tr(ChaveTexto.picoUltimaAtualizacaoNaoInformada);
+    return t.pico.ultimaAtualizacaoNaoInformada;
   }
   final now = DateTime.now();
   final localData = data.toLocal();
@@ -467,17 +468,14 @@ String formatarTextoUltimaAtualizacao(DateTime? data) {
   final horario = '$h:$min';
 
   if (diferencaDias == 0) {
-    return tr(ChaveTexto.picoUltimaAtualizacaoHoje, {'hora': horario});
+    return t.pico.ultimaAtualizacaoHoje(hora: horario);
   } else if (diferencaDias == 1) {
-    return tr(ChaveTexto.picoUltimaAtualizacaoOntem, {'hora': horario});
+    return t.pico.ultimaAtualizacaoOntem(hora: horario);
   } else {
     final d = localData.day.toString().padLeft(2, '0');
     final m = localData.month.toString().padLeft(2, '0');
     final y = localData.year.toString();
-    return tr(
-      ChaveTexto.picoUltimaAtualizacaoData,
-      {'data': '$d/$m/$y', 'hora': horario},
-    );
+    return t.pico.ultimaAtualizacaoData(data: '$d/$m/$y', hora: horario);
   }
 }
 

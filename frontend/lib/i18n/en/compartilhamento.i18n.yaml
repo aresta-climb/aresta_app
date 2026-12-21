@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+confiraPico: "Check out the topo for {pico}{loc} on Aresta:\n{url}"
+confiraGrupo: "Check out {grupo} at {pico} on Aresta:\n{url}"
+confiraSetor: "Check out {setor} at {pico} on Aresta:\n{url}"
+confiraEscalada: "Check out {via}{grau}{setor} at {pico} on Aresta:\n{url}"
+modalTitulo: "Share"
+modalSubtitulo: "Choose between a visual card for Stories or a clickable link"
+btnImagemStories: "Share Image (Stories)"
+btnLinkRapido: "Share Link (WhatsApp)"
+linkCopiadoParaStoriesToast: "Link copied! Paste it into the Link sticker on Stories if you like."
+acaoToastCaderneta: "Share"
+seloAscensaoTooltip: "Share ascent"
+cardTipoPico: "CLIMBING CRAG"
+cardTipoGrupo: "SECTOR GROUP"
+cardTipoSetor: "CLIMBING SECTOR"
+cardFaixaGraus: "Grades {faixa}"
+cardContagemSetores(plural):
+  one: "1 sector"
+  other: "{n} sectors"
+cardContagemEscaladas(plural):
+  one: "1 climb"
+  other: "{n} climbs"

@@ -3,7 +3,7 @@
 
 import 'package:flutter/material.dart';
 import '../../aresta_api/openapi/generated/dart/identidade_perfil.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 import '../../view/function_library/funcoes_hub_perfil_caderneta.dart';
 import '../../view/view_models/edicao_perfil_view_model.dart';
@@ -123,9 +123,9 @@ class _DialogoEditarPerfilState extends State<DialogoEditarPerfil> {
         final coresSheet = sheetContext.colors;
         return SafeArea(
           child: Padding(
-            padding: EdgeInsets.only(
-              left: 16,
-              right: 16,
+            padding: EdgeInsetsDirectional.only(
+              start: 16,
+              end: 16,
               top: 16,
               bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 12,
             ),
@@ -143,7 +143,7 @@ class _DialogoEditarPerfilState extends State<DialogoEditarPerfil> {
                         onChanged: _viewModel.definirFiltroClube,
                         style: TextStyle(color: coresSheet.chalkWhite),
                         decoration: InputDecoration(
-                          hintText: ctx.tr(ChaveTexto.perfilClubePesquisarHint),
+                          hintText: ctx.textos.perfil.clubePesquisarHint,
                           hintStyle: TextStyle(color: coresSheet.ashGrey),
                           prefixIcon: Icon(
                             Icons.search_rounded,
@@ -233,11 +233,9 @@ class _DialogoEditarPerfilState extends State<DialogoEditarPerfil> {
             side: BorderSide(color: cores.graniteEdge),
           ),
           title: Text(
-            context.tr(
-              emOnboarding
-                  ? ChaveTexto.perfilCompletarTitulo
-                  : ChaveTexto.perfilDialogEditarTitulo,
-            ),
+            emOnboarding
+                ? context.textos.perfil.completarTitulo
+                : context.textos.perfil.dialogEditarTitulo,
             style: TextStyle(
               color: cores.chalkWhite,
               fontWeight: FontWeight.bold,
@@ -270,7 +268,7 @@ class _DialogoEditarPerfilState extends State<DialogoEditarPerfil> {
                                   : null,
                             ),
                             label: Text(
-                              context.tr(ChaveTexto.perfilAlterarFoto),
+                              context.textos.perfil.alterarFoto,
                               style: const TextStyle(color: Color(0xFFE05A47)),
                             ),
                           ),
@@ -281,7 +279,7 @@ class _DialogoEditarPerfilState extends State<DialogoEditarPerfil> {
                             ),
                             onPressed: _viewModel.usarAvatarPadrao,
                             child: Text(
-                              context.tr(ChaveTexto.perfilUsarAvatarPadrao),
+                              context.textos.perfil.usarAvatarPadrao,
                               style: TextStyle(
                                 color: cores.ashGrey,
                                 fontSize: 12,
@@ -300,7 +298,7 @@ class _DialogoEditarPerfilState extends State<DialogoEditarPerfil> {
                   maxLength: limiteCaracteresNomePublico,
                   style: TextStyle(color: cores.chalkWhite),
                   decoration: InputDecoration(
-                    labelText: context.tr(ChaveTexto.perfilNomeAtletaLabel),
+                    labelText: context.textos.perfil.nomeAtletaLabel,
                     labelStyle: TextStyle(color: cores.ashGrey),
                     counterText: '',
                     errorText: _viewModel.erroValidacao,
@@ -314,7 +312,7 @@ class _DialogoEditarPerfilState extends State<DialogoEditarPerfil> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  context.tr(ChaveTexto.perfilAvisoNomePublico),
+                  context.textos.perfil.avisoNomePublico,
                   key: const Key('aviso_visibilidade_nome_publico'),
                   style: TextStyle(
                     color: cores.ashGrey,
@@ -324,7 +322,7 @@ class _DialogoEditarPerfilState extends State<DialogoEditarPerfil> {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  context.tr(ChaveTexto.perfilClubeAssociacaoLabel),
+                  context.textos.perfil.clubeAssociacaoLabel,
                   style: TextStyle(
                     color: cores.ashGrey,
                     fontSize: 12,
@@ -374,7 +372,7 @@ class _DialogoEditarPerfilState extends State<DialogoEditarPerfil> {
                     maxLength: limiteCaracteresClubeAssociacao,
                     style: TextStyle(color: cores.chalkWhite, fontSize: 13),
                     decoration: InputDecoration(
-                      labelText: context.tr(ChaveTexto.perfilClubeOutroLabel),
+                      labelText: context.textos.perfil.clubeOutroLabel,
                       labelStyle: TextStyle(color: cores.ashGrey),
                       counterText: '',
                       enabledBorder: UnderlineInputBorder(
@@ -394,11 +392,9 @@ class _DialogoEditarPerfilState extends State<DialogoEditarPerfil> {
               key: const Key('btn_cancelar_editar_perfil'),
               onPressed: () => Navigator.of(context).pop(),
               child: Text(
-                context.tr(
-                  emOnboarding
-                      ? ChaveTexto.perfilSair
-                      : ChaveTexto.comumCancelar,
-                ),
+                emOnboarding
+                    ? context.textos.perfil.sair
+                    : context.textos.comum.cancelar,
                 style: const TextStyle(color: Color(0xFF94A3B8)),
               ),
             ),
@@ -415,11 +411,9 @@ class _DialogoEditarPerfilState extends State<DialogoEditarPerfil> {
                 }
               },
               child: Text(
-                context.tr(
-                  emOnboarding
-                      ? ChaveTexto.perfilConcluirCadastroBtn
-                      : ChaveTexto.comumSalvar,
-                ),
+                emOnboarding
+                    ? context.textos.perfil.concluirCadastroBtn
+                    : context.textos.comum.salvar,
               ),
             ),
           ],
@@ -475,7 +469,7 @@ class ModalDadosPrivacidade extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              context.tr(ChaveTexto.perfilPrivacidadeTitulo),
+              context.textos.perfil.privacidadeTitulo,
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
                 color: cores.chalkWhite,
                 fontWeight: FontWeight.bold,
@@ -483,7 +477,7 @@ class ModalDadosPrivacidade extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              context.tr(ChaveTexto.perfilPrivacidadeCorpo),
+              context.textos.perfil.privacidadeCorpo,
               style: TextStyle(
                 color: cores.ashGrey,
                 fontSize: 13,
@@ -505,12 +499,11 @@ class ModalDadosPrivacidade extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        context.tr(ChaveTexto.perfilIdPublicoLabel),
+                        context.textos.perfil.idPublicoLabel,
                         style: const TextStyle(
                           color: Color(0xFF94A3B8),
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
-                          letterSpacing: 0.6,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -531,7 +524,7 @@ class ModalDadosPrivacidade extends StatelessWidget {
                       Icons.copy_rounded,
                       color: Color(0xFFE05A47),
                     ),
-                    tooltip: context.tr(ChaveTexto.perfilCopiarIdTooltip),
+                    tooltip: context.textos.perfil.copiarIdTooltip,
                     onPressed: () {
                       aoCopiarId();
                       Navigator.of(context).pop();
@@ -564,9 +557,9 @@ class DialogoConfirmarSaida extends StatelessWidget {
   Widget build(BuildContext context) {
     return _DialogoConfirmacaoDestrutivaHub(
       chaveBotaoConfirmar: const Key('btn_confirmar_saida'),
-      titulo: context.tr(ChaveTexto.perfilSairPergunta),
-      corpo: context.tr(ChaveTexto.perfilSairCorpo),
-      rotuloConfirmar: context.tr(ChaveTexto.perfilSair),
+      titulo: context.textos.perfil.sairPergunta,
+      corpo: context.textos.perfil.sairCorpo,
+      rotuloConfirmar: context.textos.perfil.sair,
     );
   }
 }
@@ -589,9 +582,9 @@ class DialogoConfirmarExclusaoConta extends StatelessWidget {
   Widget build(BuildContext context) {
     return _DialogoConfirmacaoDestrutivaHub(
       chaveBotaoConfirmar: const Key('btn_confirmar_exclusao_conta'),
-      titulo: context.tr(ChaveTexto.perfilExcluirPergunta),
-      corpo: context.tr(ChaveTexto.perfilExcluirCorpo),
-      rotuloConfirmar: context.tr(ChaveTexto.perfilExcluirConta),
+      titulo: context.textos.perfil.excluirPergunta,
+      corpo: context.textos.perfil.excluirCorpo,
+      rotuloConfirmar: context.textos.perfil.excluirConta,
     );
   }
 }
@@ -630,7 +623,7 @@ class _DialogoConfirmacaoDestrutivaHub extends StatelessWidget {
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
           child: Text(
-            context.tr(ChaveTexto.comumCancelar),
+            context.textos.comum.cancelar,
             style: const TextStyle(color: Color(0xFF94A3B8)),
           ),
         ),

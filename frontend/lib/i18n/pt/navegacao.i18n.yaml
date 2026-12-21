@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+inicio: "INÍCIO"
+explorar: "EXPLORAR"
+meusCroquis: "CROQUIS"
+comunidade: "COMUNIDADE"
+perfil: "PERFIL"
+inicioCurto: "Início"
+gps: "GPS"
+mapaGlobalTitulo: "Mapa Global"
+qrTituloPagina: "Escanear QR Code"
+qrAponteCamera: "Aponte a câmera para o QR Code\ndo repositório"
+gpsDesligadoUltimaConhecida: "GPS desligado; centralizando na última localização conhecida."
+gpsAtiveAparelho: "Ative o GPS do aparelho para centralizar na sua localização."
+gpsPermissaoNegada: "Permissão de localização negada."
+gpsSinalIndisponivel: "Não foi possível obter o sinal de GPS no momento."

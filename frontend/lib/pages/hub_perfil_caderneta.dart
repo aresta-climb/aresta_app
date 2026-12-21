@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
-import '../idioma/tradutor_app.dart';
+import '../i18n/generated/strings.g.dart';
+import '../idioma/controlador_idioma_app.dart';
 import '../navigation/funcoes_navegacao.dart';
 import '../theme/cores_app.dart';
 import '../view/function_library/biblioteca_funcoes_comuns.dart';
@@ -103,7 +104,7 @@ class _HubPerfilCadernetaPageState extends State<HubPerfilCadernetaPage> {
     if (copiou && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(tr(ChaveTexto.perfilIdCopiadoToast)),
+          content: Text(t.perfil.idCopiadoToast),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -179,7 +180,7 @@ class _HubPerfilCadernetaPageState extends State<HubPerfilCadernetaPage> {
                       BotaoVoltarComRetornoInicio(
                         key: const Key('btn_voltar_hub_perfil'),
                         corIcone: cores.chalkWhite,
-                        dica: context.tr(ChaveTexto.comumVoltar),
+                        dica: context.textos.comum.voltar,
                         aoVoltar: () => AppNav.back(context),
                       ),
                       buildFeedbackButton(context, color: cores.chalkWhite),

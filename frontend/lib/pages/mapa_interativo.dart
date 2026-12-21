@@ -10,7 +10,8 @@ import '../services/firebase/app_logger.dart';
 import '../services/repositorio_dataset.dart';
 import '../services/feedback/feedback_metadata_collector.dart';
 import '../aresta_api/proto/generated/croqui.pb.dart';
-import '../idioma/tradutor_app.dart';
+import '../data/modelos/traducao_croqui.dart';
+import '../idioma/controlador_idioma_app.dart';
 import '../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../view/function_library/via_functions.dart';
 import '../utils/consulta_dataset.dart';
@@ -852,94 +853,111 @@ class _MapaInterativoPageState extends State<MapaInterativoPage>
         break;
     }
 
-    String previewDescricao = '';
-    if (descricao != null && descricao.isNotEmpty) {
-      previewDescricao = stripMarkdownForSubtitle(descricao);
-    }
-
     String getLabelsForRef(Mapa_Referencia ref) {
       return extrairRotuloReferencia(widget.mapa, ref);
     }
 
     final resolved = _refToResolved[ref];
-    return _buildBaseCard(
-      title: title,
-      subtitle: subtitle,
-      description: previewDescricao.isNotEmpty ? previewDescricao : null,
-      resolvedLabel: getLabelsForRef(ref),
-      onClose: () {
-        setState(() {
-          _selectedId = null;
-          _updateFeedbackNode();
-        });
-      },
-      actionLabel: context.tr(ChaveTexto.croquiMaisInfo),
-      onAction: () {
-        bool isOriginal = false;
-        if (widget.initialSelectedId != null &&
-            ref.pontosUids.contains(widget.initialSelectedId)) {
-          isOriginal = true;
-        }
+    Widget construirCartao(EstadoTraducaoCroqui? estadoTraducao) {
+      String previewDescricao = '';
+      if (descricao != null && descricao.isNotEmpty) {
+        final textoTraduzido =
+            estadoTraducao
+                ?.resolver(escalada.uid, 'descricao', descricao)
+                .texto ??
+            descricao;
+        previewDescricao = stripMarkdownForSubtitle(textoTraduzido);
+      }
 
-        // Se isOriginal for true (foi a rota focada inicialmente),
-        // SÓ faz pop se popOnActionIfOriginal for true.
-        // Se estivermos dentro do carrossel (que passa false), queremos abrir a tela de via (push).
-        if (isOriginal && widget.popOnActionIfOriginal) {
-          AppNav.back(context);
-        } else {
-          TelemetryService.instance.logAcaoEscalada(
-            widget.cragId,
-            widget.setorContext?.nome ?? 'Geral',
-            title,
-            'abrir_detalhes',
-            'mapa',
-          );
-          AppNav.toVia(
-            context,
-            cragId: widget.cragId,
-            escalada: escalada,
-            setor: resolved?.setor,
-            grupo: resolved?.grupo,
-          );
-        }
-      },
-      secondaryActionLabel: escalada.mapas.isNotEmpty
-          ? context.tr(ChaveTexto.croquiVerMapas)
-          : null,
-      onSecondaryAction: escalada.mapas.isNotEmpty
-          ? () {
-              TelemetryService.instance.logAcaoEscalada(
-                widget.cragId,
-                widget.setorContext?.nome ?? 'Geral',
-                title,
-                'abrir_mapas_escalada',
-                'mapa',
-              );
+      return _buildBaseCard(
+        title: title,
+        subtitle: subtitle,
+        description: previewDescricao.isNotEmpty ? previewDescricao : null,
+        resolvedLabel: getLabelsForRef(ref),
+        onClose: () {
+          setState(() {
+            _selectedId = null;
+            _updateFeedbackNode();
+          });
+        },
+        actionLabel: context.textos.pico.croquiMaisInfo,
+        onAction: () {
+          bool isOriginal = false;
+          if (widget.initialSelectedId != null &&
+              ref.pontosUids.contains(widget.initialSelectedId)) {
+            isOriginal = true;
+          }
 
-              List<CarrosselItemData> mapasData;
-              if (resolved != null) {
-                mapasData = resolved.resolverCarrosselUnificado();
-              } else {
-                mapasData = escalada.mapas
-                    .where((m) => m.caminhoImagemMapa.isNotEmpty)
-                    .map(
-                      (m) => CarrosselItemData(
-                        mapaCaminhoImagem: m.caminhoImagemMapa,
-                        setorContextNome: widget.setorContext?.nome,
-                        grupoContextNome: widget.grupoContext?.nome,
-                        escaladaContextNome: title,
-                      ),
-                    )
-                    .toList();
+          // Se isOriginal for true (foi a rota focada inicialmente),
+          // SÓ faz pop se popOnActionIfOriginal for true.
+          // Se estivermos dentro do carrossel (que passa false), queremos abrir a tela de via (push).
+          if (isOriginal && widget.popOnActionIfOriginal) {
+            AppNav.back(context);
+          } else {
+            TelemetryService.instance.logAcaoEscalada(
+              widget.cragId,
+              widget.setorContext?.nome ?? 'Geral',
+              title,
+              'abrir_detalhes',
+              'mapa',
+            );
+            AppNav.toVia(
+              context,
+              cragId: widget.cragId,
+              escalada: escalada,
+              setor: resolved?.setor,
+              grupo: resolved?.grupo,
+            );
+          }
+        },
+        secondaryActionLabel: escalada.mapas.isNotEmpty
+            ? context.textos.pico.croquiVerMapas
+            : null,
+        onSecondaryAction: escalada.mapas.isNotEmpty
+            ? () {
+                TelemetryService.instance.logAcaoEscalada(
+                  widget.cragId,
+                  widget.setorContext?.nome ?? 'Geral',
+                  title,
+                  'abrir_mapas_escalada',
+                  'mapa',
+                );
+
+                List<CarrosselItemData> mapasData;
+                if (resolved != null) {
+                  mapasData = resolved.resolverCarrosselUnificado();
+                } else {
+                  mapasData = escalada.mapas
+                      .where((m) => m.caminhoImagemMapa.isNotEmpty)
+                      .map(
+                        (m) => CarrosselItemData(
+                          mapaCaminhoImagem: m.caminhoImagemMapa,
+                          setorContextNome: widget.setorContext?.nome,
+                          grupoContextNome: widget.grupoContext?.nome,
+                          escaladaContextNome: title,
+                        ),
+                      )
+                      .toList();
+                }
+
+                AppNav.toMapas(
+                  context,
+                  cragId: widget.cragId,
+                  mapas: mapasData,
+                );
               }
+            : null,
+      );
+    }
 
-              AppNav.toMapas(
-                context,
-                cragId: widget.cragId,
-                mapas: mapasData,
-              );
-            }
-          : null,
+    final notificadorTraducao = DatasetRepository.instance?.gerenciadorTraducao
+        .obterNotificador(widget.cragId);
+    if (notificadorTraducao == null) {
+      return construirCartao(null);
+    }
+    return ValueListenableBuilder<EstadoTraducaoCroqui>(
+      valueListenable: notificadorTraducao,
+      builder: (context, estadoTraducao, _) => construirCartao(estadoTraducao),
     );
   }
 
@@ -959,10 +977,10 @@ class _MapaInterativoPageState extends State<MapaInterativoPage>
           _updateFeedbackNode();
         });
       },
-      actionLabel: context.tr(ChaveTexto.croquiIrParaSetor),
+      actionLabel: context.textos.pico.croquiIrParaSetor,
       onAction: () => AppNav.toSetor(context, setor: setor),
       secondaryActionLabel: setor.mapas.isNotEmpty
-          ? context.tr(ChaveTexto.croquiVerMapas)
+          ? context.textos.pico.croquiVerMapas
           : null,
       onSecondaryAction: setor.mapas.isNotEmpty
           ? () {
@@ -1036,10 +1054,10 @@ class _MapaInterativoPageState extends State<MapaInterativoPage>
           _updateFeedbackNode();
         });
       },
-      actionLabel: context.tr(ChaveTexto.croquiIrParaGrupo),
+      actionLabel: context.textos.pico.croquiIrParaGrupo,
       onAction: () => AppNav.toGrupo(context, grupo: grupo),
       secondaryActionLabel: grupo.mapas.isNotEmpty
-          ? context.tr(ChaveTexto.croquiVerMapas)
+          ? context.textos.pico.croquiVerMapas
           : null,
       onSecondaryAction: grupo.mapas.isNotEmpty
           ? () {
@@ -1429,7 +1447,9 @@ class _MapaInterativoPageState extends State<MapaInterativoPage>
                     opacity: 1.0,
                     duration: const Duration(milliseconds: 250),
                     curve: Curves.easeIn,
-                    child: InteractiveViewer(
+                    child: Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: InteractiveViewer(
                       transformationController: _transformationController,
                       boundaryMargin: EdgeInsets.zero,
                       minScale: 1.0,
@@ -1586,6 +1606,7 @@ class _MapaInterativoPageState extends State<MapaInterativoPage>
                         ),
                       ),
                     ),
+                    ),
                   );
                 },
               ),
@@ -1606,7 +1627,7 @@ class _MapaInterativoPageState extends State<MapaInterativoPage>
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Align(
-                      alignment: Alignment.centerRight,
+                      alignment: AlignmentDirectional.centerEnd,
                       child: FloatingActionButton(
                         heroTag: 'recentralizar_mapa_interativo',
                         backgroundColor:
@@ -1616,9 +1637,7 @@ class _MapaInterativoPageState extends State<MapaInterativoPage>
                         foregroundColor: AppColors.brandColor,
                         mini: true,
                         onPressed: _recentralizarImagem,
-                        tooltip: context.tr(
-                          ChaveTexto.croquiCentralizarTooltip,
-                        ),
+                        tooltip: context.textos.pico.croquiCentralizarTooltip,
                         child: const Icon(Icons.my_location),
                       ),
                     ),
@@ -1722,7 +1741,7 @@ class _MapaInterativoPageState extends State<MapaInterativoPage>
           aoVoltar: () => AppNav.back(context),
         ),
         title: Text(
-          context.tr(ChaveTexto.croquiTituloPagina),
+          context.textos.pico.croquiTituloPagina,
           style: const TextStyle(color: Colors.white),
         ),
         iconTheme: const IconThemeData(color: Colors.white),

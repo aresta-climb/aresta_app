@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
 import '../../view/view_models/alertas_mapa_interativo_view_model.dart';
 import 'bolha_alerta_seguranca_via.dart';
 import 'snackbar_flutuante_seguro.dart';
@@ -67,12 +67,9 @@ class CamadaBolhasAlertaMapa extends StatelessWidget {
           item.alerta.uid,
         );
         despachanteSnack.exibir(
-          texto: tr(
-            ChaveTexto.alertaResolvidoNaViaToast,
-            {'nome': item.nomeEscalada},
-          ),
+          texto: t.alerta.resolvidoNaViaToast(nome: item.nomeEscalada),
           duracao: const Duration(seconds: 4),
-          rotuloAcao: tr(ChaveTexto.comumDesfazer),
+          rotuloAcao: t.comum.desfazer,
           aoAcionar: () => viewModel.desfazerResolucaoAlerta(item.alerta.uid),
         );
       },
@@ -90,8 +87,8 @@ class CamadaBolhasAlertaMapa extends StatelessWidget {
             );
             despachanteSnack.exibir(
               texto: ok
-                  ? tr(ChaveTexto.alertaAtualizadoToast)
-                  : tr(ChaveTexto.alertaFalhaAtualizarToast),
+                  ? t.alerta.atualizadoToast
+                  : t.alerta.falhaAtualizarToast,
               duracao: const Duration(seconds: 2),
             );
           },
@@ -110,7 +107,7 @@ class CamadaBolhasAlertaMapa extends StatelessWidget {
           );
           if (ok) {
             despachanteSnack.exibir(
-              texto: tr(ChaveTexto.alertaExcluidoToast),
+              texto: t.alerta.excluidoToast,
               duracao: const Duration(seconds: 2),
             );
           }

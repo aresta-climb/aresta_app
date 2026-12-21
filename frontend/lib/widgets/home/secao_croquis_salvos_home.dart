@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 import '../../view/view_models/card_croqui_view_model.dart';
 
@@ -43,7 +43,7 @@ class SecaoCroquisSalvosHome extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 16, 10),
+            padding: const EdgeInsetsDirectional.fromSTEB(24, 0, 16, 10),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -59,16 +59,13 @@ class SecaoCroquisSalvosHome extends StatelessWidget {
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text(
-                          context.tr(ChaveTexto.homeSalvosOfflineTitulo, {
-                            'n': '${croquisSalvos.length}',
-                          }),
+                          context.textos.home.salvosOfflineTitulo(n: '${croquisSalvos.length}'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: cores.dryMoss,
                             fontSize: 12,
                             fontWeight: FontWeight.w900,
-                            letterSpacing: 1.2,
                           ),
                         ),
                       ),
@@ -87,14 +84,24 @@ class SecaoCroquisSalvosHome extends StatelessWidget {
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
-                  child: Text(
-                    context.tr(ChaveTexto.homeVerTodosCroquis),
-                    style: TextStyle(
-                      color: cores.beastHide,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 0.8,
-                    ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        context.textos.home.verTodosCroquis,
+                        style: TextStyle(
+                          color: cores.beastHide,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.arrow_forward_rounded,
+                        size: 14,
+                        color: cores.beastHide,
+                      ),
+                    ],
                   ),
                 ),
               ],

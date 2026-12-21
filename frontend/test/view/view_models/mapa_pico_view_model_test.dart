@@ -13,7 +13,6 @@ void main() {
         id: 'pedra_do_bau',
         nome: 'Pedra do Baú',
         caminhoRelativo: 'brasil/sao_bento_do_sapucai/pedra_do_bau.binarypb',
-        descricao: 'Clássico da Mantiqueira',
         checksumSha256Croqui: 'abc123',
         checksumSha256Thumbnail: 'thumb456',
         localizacao: Coordenada(
@@ -42,7 +41,7 @@ void main() {
       expect(vm.totalEscaladas, 32);
       expect(vm.caminhoMiniatura, 'thumbnails/pedra_do_bau.webp');
       expect(vm.localizacao, 'Sao Bento Do Sapucai');
-      expect(vm.descricao, 'Clássico da Mantiqueira');
+      expect(vm.descricao, isEmpty);
       expect(
         vm.urlDownload,
         'https://cdn.exemplo.com/brasil/sao_bento_do_sapucai/pedra_do_bau.binarypb?v=abc123',

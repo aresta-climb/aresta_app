@@ -3,7 +3,8 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:frontend/idioma/tradutor_app.dart';
+import 'package:frontend/i18n/generated/strings.g.dart';
+import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/widgets/home/secao_guia_rapido_home.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -31,8 +32,7 @@ void main() {
           addTearDown(() => tester.binding.setSurfaceSize(null));
 
           await tester.pumpWidget(
-            EscopoIdiomaApp(
-              notificador: ControladorIdiomaApp.instancia.notificadorIdioma,
+            TranslationProvider(
               child: MaterialApp(
                 theme: ThemeData.dark().copyWith(
                   extensions: const [AppColors.dark],

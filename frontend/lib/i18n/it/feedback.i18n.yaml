@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+perguntaTipo: "Di cosa tratta il tuo suggerimento?"
+sobreCroqui: "Sulla guida"
+sobreApp: "Sull'app"
+hintDescricao: "Descrivi il problema o il suggerimento..."
+avisoPublico: "Feedback pubblico. Nessun dato personale viene esposto."
+enviarBtn: "Invia"
+recebidoObrigado: "Feedback ricevuto! Grazie mille per aiutare a migliorare l'app."
+indisponivelSemAtestacao: "Verifica automatica non disponibile su questo sistema Android modificato. Invia la tua segnalazione tramite i nostri canali comunitari (WhatsApp o GitHub)!"

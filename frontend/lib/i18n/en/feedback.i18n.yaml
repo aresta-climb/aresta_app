@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+perguntaTipo: "What is your feedback about?"
+sobreCroqui: "About the Topo"
+sobreApp: "About the App"
+hintDescricao: "Describe the issue or suggestion..."
+avisoPublico: "Public feedback. No personal data is exposed."
+enviarBtn: "Send"
+recebidoObrigado: "Feedback received! Thank you so much for helping improve the app."
+indisponivelSemAtestacao: "Automatic verification is unavailable on this custom Android system. Please share your report through our community channels (WhatsApp or GitHub)!"

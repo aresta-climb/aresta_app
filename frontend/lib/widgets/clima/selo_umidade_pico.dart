@@ -3,7 +3,8 @@
 
 import 'package:flutter/material.dart';
 import '../../data/modelos/modelos_clima_pico.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
+import '../../i18n/generated/strings.g.dart';
 import '../../view/view_models/historico_chuva_pico_view_model.dart';
 import 'grafico_historico_chuva_pico.dart';
 
@@ -65,10 +66,7 @@ abstract final class PaletaUmidadePico {
   /// Formata a contagem regressiva de dias (`1 dia` / `4 dias`) no idioma ativo.
   static String formatarContagemDias(int dias) {
     final seguro = dias < 1 ? 1 : dias;
-    if (seguro == 1) {
-      return tr(ChaveTexto.climaContagemUmDia);
-    }
-    return tr(ChaveTexto.climaContagemDias, {'dias': seguro});
+    return t.clima.contagemDias(n: seguro);
   }
 
   /// Formata o complemento `"chuva próxima hoje (DD/MM)"` ou `"chuva próxima há X dias (DD/MM)"`.
@@ -77,15 +75,9 @@ abstract final class PaletaUmidadePico {
     if (dataCurta == null) return null;
     final diasAtras = umidade.diasDesdeChuva < 0 ? 0 : umidade.diasDesdeChuva;
     if (diasAtras == 0) {
-      return tr(ChaveTexto.climaChuvaProximaHoje, {'data': dataCurta});
+      return t.clima.chuvaProximaHoje(data: dataCurta);
     }
-    if (diasAtras == 1) {
-      return tr(ChaveTexto.climaChuvaProximaUmDia, {'data': dataCurta});
-    }
-    return tr(
-      ChaveTexto.climaChuvaProximaDias,
-      {'dias': diasAtras, 'data': dataCurta},
-    );
+    return t.clima.chuvaProximaDias(n: diasAtras, data: dataCurta);
   }
 
   /// Formata o aviso conservador completo: `"Possivelmente úmido (4 dias) - chuva próxima ..."`.
@@ -94,7 +86,7 @@ abstract final class PaletaUmidadePico {
       return umidade.nivel.rotulo;
     }
     if (!umidade.nivel.estaUmido) {
-      return tr(ChaveTexto.climaRochaSecaSemChuva);
+      return t.clima.rochaSecaSemChuva;
     }
     final cabecalho =
         '${umidade.nivel.rotulo} (${formatarContagemDias(umidade.diasParaSecar)})';
@@ -282,8 +274,8 @@ class CartaoCondicaoHidricaPico extends StatelessWidget {
                   return Expanded(
                     child: Container(
                       height: 5,
-                      margin: EdgeInsets.only(
-                        right: indice <
+                      margin: EdgeInsetsDirectional.only(
+                        end: indice <
                                 PaletaUmidadePico.totalDiasJanelaConservadora -
                                     1
                             ? 5
@@ -305,11 +297,11 @@ class CartaoCondicaoHidricaPico extends StatelessWidget {
           Text(
             switch (nivel) {
               NivelUmidadePico.possivelmenteUmido =>
-                tr(ChaveTexto.climaNotaJanelaQuatroDias),
+                t.clima.notaJanelaQuatroDias,
               NivelUmidadePico.seco =>
-                tr(ChaveTexto.climaNotaEstimativaSatelite),
+                t.clima.notaEstimativaSatelite,
               NivelUmidadePico.semMedicao =>
-                tr(ChaveTexto.climaNotaSemMedicao),
+                t.clima.notaSemMedicao,
             },
             style: TextStyle(
               color: corTexto.withValues(alpha: 0.76),

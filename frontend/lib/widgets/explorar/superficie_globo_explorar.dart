@@ -306,9 +306,11 @@ class _SuperficieGloboExplorarState extends State<SuperficieGloboExplorar>
                     tamanhoTela: tamanho,
                   );
                 },
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
+                child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
                     GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: () {
@@ -384,6 +386,7 @@ class _SuperficieGloboExplorarState extends State<SuperficieGloboExplorar>
                         ),
                       ),
                   ],
+                  ),
                 ),
               ),
             ),

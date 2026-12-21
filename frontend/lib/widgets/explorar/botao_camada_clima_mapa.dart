@@ -3,7 +3,8 @@
 
 import 'package:flutter/material.dart';
 import '../../data/modelos/modelos_clima_pico.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../navigation/funcoes_navegacao.dart';
 import '../../theme/cores_app.dart';
 
@@ -43,7 +44,7 @@ class DialogoAvisoPrecisaoClima extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 356),
         child: Container(
           key: const Key('dialogo_aviso_precisao_clima'),
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+          padding: const EdgeInsetsDirectional.fromSTEB(20, 18, 20, 12),
           decoration: BoxDecoration(
             color: cores.deepBasalt,
             borderRadius: BorderRadius.circular(24),
@@ -81,19 +82,18 @@ class DialogoAvisoPrecisaoClima extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  tr(ChaveTexto.explorarAvisoClimaTitulo).toUpperCase(),
+                  t.explorar.avisoClimaTitulo.toUpperCase(),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontFamily: 'Montserrat',
                     color: cores.chalkWhite,
                     fontSize: 14,
                     fontWeight: FontWeight.w900,
-                    letterSpacing: 1.1,
                   ),
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  tr(ChaveTexto.explorarAvisoClimaCorpo),
+                  t.explorar.avisoClimaCorpo,
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: cores.ashGrey,
@@ -114,12 +114,11 @@ class DialogoAvisoPrecisaoClima extends StatelessWidget {
                       size: 18,
                     ),
                     label: Text(
-                      tr(ChaveTexto.explorarAvisoClimaConfirmar),
+                      t.explorar.avisoClimaConfirmar,
                       style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w800,
                         fontSize: 13.5,
-                        letterSpacing: 0.3,
                       ),
                     ),
                     style: ElevatedButton.styleFrom(
@@ -147,7 +146,7 @@ class DialogoAvisoPrecisaoClima extends StatelessWidget {
                       size: 17,
                     ),
                     label: Text(
-                      tr(ChaveTexto.explorarBotaoVerEstatisticasClima),
+                      t.explorar.botaoVerEstatisticasClima,
                       style: TextStyle(
                         color: cores.chalkWhite,
                         fontWeight: FontWeight.w700,
@@ -179,7 +178,7 @@ class DialogoAvisoPrecisaoClima extends StatelessWidget {
                       ),
                     ),
                     child: Text(
-                      tr(ChaveTexto.comumCancelar),
+                      t.comum.cancelar,
                       style: TextStyle(
                         color: cores.ashGrey,
                         fontWeight: FontWeight.w700,
@@ -237,22 +236,16 @@ class BotaoCamadaClimaMapa extends StatelessWidget {
   String _rotuloObservabilidade(EstadoObservabilidadeClimaMapa obs) {
     if (obs.radarIndisponivel) {
       final hora = _formatarHoraLocal(obs.radarFalhouEmUtc ?? obs.geradoEmUtc);
-      return tr(ChaveTexto.explorarClimaRadarIndisponivelDesde, {'hora': hora});
+      return t.explorar.climaRadarIndisponivelDesde(hora: hora);
     }
     final minutos = obs.idadeDados.inMinutes;
     if (obs.dadosDesatualizados) {
-      return tr(
-        ChaveTexto.explorarClimaDadosAntigosHaMin,
-        {'min': minutos.toString()},
-      );
+      return t.explorar.climaDadosAntigosHaMin(min: minutos.toString());
     }
     if (minutos < 2) {
-      return tr(ChaveTexto.explorarClimaAtualizadoAgora);
+      return t.explorar.climaAtualizadoAgora;
     }
-    return tr(
-      ChaveTexto.explorarClimaAtualizadoHaMin,
-      {'min': minutos.toString()},
-    );
+    return t.explorar.climaAtualizadoHaMin(min: minutos.toString());
   }
 
   @override
@@ -299,7 +292,7 @@ class BotaoCamadaClimaMapa extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    tr(ChaveTexto.explorarBotaoClimaMapa),
+                    t.explorar.botaoClimaMapa,
                     style: TextStyle(
                       color: corTexto,
                       fontSize: 11,

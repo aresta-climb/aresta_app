@@ -4,7 +4,8 @@
 import 'package:flutter/material.dart';
 
 import '../../data/modelos/modelos_contribuicoes_time.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 import 'barra_periodo_contribuidor.dart';
 
@@ -76,7 +77,7 @@ class PainelLinhaTempoContribuidor extends StatelessWidget {
           Expanded(
             child: ListView(
               key: const Key('lista_linha_tempo_contribuidor'),
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 32),
+              padding: const EdgeInsetsDirectional.fromSTEB(20, 18, 20, 32),
               children: [
                 _EntradaCascata(
                   progresso: animacaoBarra,
@@ -162,7 +163,7 @@ class _Cabecalho extends StatelessWidget {
     final temRedes = membro.linkedin.isNotEmpty || membro.github.isNotEmpty;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 8, 16),
+      padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 8, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -170,7 +171,7 @@ class _Cabecalho extends StatelessWidget {
             child: Container(
               width: 38,
               height: 4,
-              margin: const EdgeInsets.only(right: 12, bottom: 14),
+              margin: const EdgeInsetsDirectional.only(end: 12, bottom: 14),
               decoration: BoxDecoration(
                 color: cores.graniteEdge,
                 borderRadius: BorderRadius.circular(2),
@@ -237,7 +238,7 @@ class _Cabecalho extends StatelessWidget {
               ),
               IconButton(
                 key: const Key('botao_fechar_linha_tempo'),
-                tooltip: tr(ChaveTexto.timeFecharLinhaTempo),
+                tooltip: t.comunidade.timeFecharLinhaTempo,
                 onPressed: aoFechar,
                 icon: Icon(Icons.close_rounded, color: cores.ashGrey),
               ),
