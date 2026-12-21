@@ -26,7 +26,7 @@ void main() {
             r'\b(vento_rumo_graus|vento_kmh|ventoRumoGraus|ventoKmh|ventoVelocidadeKmh|possuiVentoConhecido)\b',
           ),
           RegExp(
-            r'\b(estado_clima_picos|rotaConsultarEstadoClimaPicos|LinhaEstadoClimaPicos)\b',
+            r'\b(estado_clima_picos|rotaConsultarEstadoClimaPicos|LinhaEstadoClimaPicos|radar_rainviewer|cemaden_pluviometros)\b',
           ),
         ];
 
