@@ -367,17 +367,12 @@ void main() {
           'picos_sob_radar': const <String>[],
           'altimetria_por_pico': const {},
           'saude_fontes': {
-            'radar_rainviewer': {
+            'rainviewer': {
               'status': 'falha',
               'verificado_em': '2026-12-02T05:29:00Z',
               'detalhe': 'HTTP 503',
             },
-            'cobertura_radar': {
-              'status': 'parcial',
-              'verificado_em': '2026-12-02T05:29:10Z',
-              'detalhe': '1 tile ausente',
-            },
-            'cemaden_pluviometros': {
+            'cemaden': {
               'status': 'ok',
               'verificado_em': '2026-12-02T05:29:20Z',
               'detalhe': '31 picos',
@@ -386,22 +381,18 @@ void main() {
         });
 
         expect(
-          snapshotComSaude.saudeFontes['radar_rainviewer']?.status,
+          snapshotComSaude.saudeFontes['rainviewer']?.status,
           equals(StatusSaudeFonteClima.falha),
         );
         expect(
-          snapshotComSaude.saudeFontes['cobertura_radar']?.status,
-          equals(StatusSaudeFonteClima.parcial),
-        );
-        expect(
-          snapshotComSaude.saudeFontes['cemaden_pluviometros']?.status,
+          snapshotComSaude.saudeFontes['cemaden']?.status,
           equals(StatusSaudeFonteClima.ok),
         );
 
         final restaurado =
             SnapshotClimaAltimetria.deMapa(snapshotComSaude.paraMapa());
         expect(
-          restaurado.saudeFontes['radar_rainviewer']?.detalhe,
+          restaurado.saudeFontes['rainviewer']?.detalhe,
           equals('HTTP 503'),
         );
 
@@ -428,43 +419,30 @@ void main() {
         expect(obsDefasada.radarIndisponivel, isFalse);
         expect(obsDefasada.possuiAlertaDegradacao, isTrue);
 
-        // Chave canônica PEA-0017 ('rainviewer') tem precedência sobre 'radar_rainviewer'
-        final obsCanonicoFalha = EstadoObservabilidadeClimaMapa.avaliar(
+        // Chave legada 'radar_rainviewer' isolada NÃO dispara fallback (corte limpo Fase 2 PEA-0017)
+        final obsSomenteChaveLegada = EstadoObservabilidadeClimaMapa.avaliar(
           geradoEmUtc: DateTime.utc(2026, 12, 2, 5, 30),
           agoraUtc: DateTime.utc(2026, 12, 2, 5, 40),
           saudeFontes: {
-            'radar_rainviewer': EstadoSaudeFonteClima(
-              status: StatusSaudeFonteClima.ok,
-              verificadoEm: DateTime.utc(2026, 12, 2, 5, 20),
-            ),
-            'rainviewer': EstadoSaudeFonteClima(
-              status: StatusSaudeFonteClima.falha,
-              verificadoEm: DateTime.utc(2026, 12, 2, 5, 29),
-              detalhe: 'Backoff ativo',
-            ),
-          },
-        );
-        expect(obsCanonicoFalha.radarIndisponivel, isTrue);
-        expect(
-          obsCanonicoFalha.radarFalhouEmUtc,
-          equals(DateTime.utc(2026, 12, 2, 5, 29)),
-        );
-
-        final obsApenasRainviewerOk = EstadoObservabilidadeClimaMapa.avaliar(
-          geradoEmUtc: DateTime.utc(2026, 12, 2, 5, 30),
-          agoraUtc: DateTime.utc(2026, 12, 2, 5, 40),
-          saudeFontes: {
-            'rainviewer': EstadoSaudeFonteClima(
-              status: StatusSaudeFonteClima.ok,
-              verificadoEm: DateTime.utc(2026, 12, 2, 5, 29),
-            ),
             'radar_rainviewer': EstadoSaudeFonteClima(
               status: StatusSaudeFonteClima.falha,
               verificadoEm: DateTime.utc(2026, 12, 2, 5, 25),
             ),
           },
         );
-        expect(obsApenasRainviewerOk.radarIndisponivel, isFalse);
+        expect(obsSomenteChaveLegada.radarIndisponivel, isFalse);
+
+        final obsRainviewerOk = EstadoObservabilidadeClimaMapa.avaliar(
+          geradoEmUtc: DateTime.utc(2026, 12, 2, 5, 30),
+          agoraUtc: DateTime.utc(2026, 12, 2, 5, 40),
+          saudeFontes: {
+            'rainviewer': EstadoSaudeFonteClima(
+              status: StatusSaudeFonteClima.ok,
+              verificadoEm: DateTime.utc(2026, 12, 2, 5, 29),
+            ),
+          },
+        );
+        expect(obsRainviewerOk.radarIndisponivel, isFalse);
 
         expect(
           () => EstadoSaudeFonteClima.deMapa({

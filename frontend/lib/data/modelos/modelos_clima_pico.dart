@@ -406,7 +406,7 @@ class EstadoObservabilidadeClimaMapa {
   });
 
   /// Avalia a frescura do snapshot e eventual falha da fonte de radar (`rainviewer` canônico
-  /// da PEA-0017, com fallback para `radar_rainviewer` em caches locais pré-upgrade) no instante [agoraUtc].
+  /// da PEA-0017) no instante [agoraUtc].
   factory EstadoObservabilidadeClimaMapa.avaliar({
     required DateTime geradoEmUtc,
     required DateTime agoraUtc,
@@ -414,7 +414,7 @@ class EstadoObservabilidadeClimaMapa {
   }) {
     final diferenca = agoraUtc.toUtc().difference(geradoEmUtc.toUtc());
     final idade = diferenca.isNegative ? Duration.zero : diferenca;
-    final radar = saudeFontes['rainviewer'] ?? saudeFontes['radar_rainviewer'];
+    final radar = saudeFontes['rainviewer'];
     final falhou = radar?.status == StatusSaudeFonteClima.falha;
     return EstadoObservabilidadeClimaMapa(
       geradoEmUtc: geradoEmUtc.toUtc(),
