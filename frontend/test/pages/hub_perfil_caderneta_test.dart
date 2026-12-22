@@ -434,36 +434,69 @@ void main() {
         await tester.tap(find.text('Abrir Hub Logado'));
         await tester.pumpAndSettle();
 
-        expect(find.byKey(const Key('item_menu_excluir_conta')), findsOneWidget);
+        // Excluir conta não aparece diretamente no menu principal do Hub
+        expect(find.byKey(const Key('item_menu_excluir_conta')), findsNothing);
 
-        // 1. Cancelar diálogo não exclui conta
-        await tester.tap(find.byKey(const Key('item_menu_excluir_conta')));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Cancelar'));
+        Future<void> abrirTelaExclusaoPelaPrivacidade() async {
+          await tester.tap(find.byKey(const Key('item_menu_dados_privacidade')));
+          await tester.pumpAndSettle();
+          expect(
+            find.byKey(const Key('btn_abrir_exclusao_conta')),
+            findsOneWidget,
+          );
+          await tester.tap(find.byKey(const Key('btn_abrir_exclusao_conta')));
+          await tester.pumpAndSettle();
+          expect(find.byKey(const Key('pagina_excluir_conta')), findsOneWidget);
+        }
+
+        // 1. Cancelar na tela dedicada não exclui conta
+        await abrirTelaExclusaoPelaPrivacidade();
+        await tester.ensureVisible(
+          find.byKey(const Key('btn_cancelar_exclusao_conta')),
+        );
+        await tester.tap(find.byKey(const Key('btn_cancelar_exclusao_conta')));
         await tester.pumpAndSettle();
         expect(repositorio.obterPerfil().estaAutenticado, isTrue);
 
-        // 2. Falha de rede ao confirmar exibe SnackBar e permanece no Hub
+        // 2. Falha de rede ao confirmar exibe banner inline na própria tela de exclusão
         authFake.erroAoExcluirConta = Exception('Sem conexão com a internet');
-        await tester.tap(find.byKey(const Key('item_menu_excluir_conta')));
-        await tester.pumpAndSettle();
+        await abrirTelaExclusaoPelaPrivacidade();
+        final nomePerfil = repositorio.obterPerfil().autorNomePublico;
+        await tester.ensureVisible(
+          find.byKey(const Key('checkbox_ciencia_exclusao_conta')),
+        );
+        await tester.tap(
+          find.byKey(const Key('checkbox_ciencia_exclusao_conta')),
+        );
+        await tester.ensureVisible(
+          find.byKey(const Key('campo_confirmacao_exclusao_conta')),
+        );
+        await tester.enterText(
+          find.byKey(const Key('campo_confirmacao_exclusao_conta')),
+          nomePerfil.toLowerCase(),
+        );
+        await tester.pump();
+        await tester.ensureVisible(
+          find.byKey(const Key('btn_confirmar_exclusao_conta')),
+        );
         await tester.tap(find.byKey(const Key('btn_confirmar_exclusao_conta')));
         await tester.pumpAndSettle();
-        expect(find.byType(HubPerfilCadernetaPage), findsOneWidget);
+        expect(find.byKey(const Key('pagina_excluir_conta')), findsOneWidget);
+        expect(
+          find.byKey(const Key('banner_erro_exclusao_conta')),
+          findsOneWidget,
+        );
         expect(find.textContaining('conexão'), findsOneWidget);
 
-        ScaffoldMessenger.of(
-          tester.element(find.byType(HubPerfilCadernetaPage)),
-        ).clearSnackBars();
-        await tester.pumpAndSettle();
-
-        // 3. Sucesso exclui conta e desempilha o Hub
+        // 3. Tentar novamente com sucesso exclui conta, fecha tela de exclusão e desempilha o Hub
         authFake.erroAoExcluirConta = null;
-        await tester.tap(find.byKey(const Key('item_menu_excluir_conta')));
-        await tester.pumpAndSettle();
+        await tester.ensureVisible(
+          find.byKey(const Key('btn_confirmar_exclusao_conta')),
+        );
         await tester.tap(find.byKey(const Key('btn_confirmar_exclusao_conta')));
         await tester.pumpAndSettle();
 
+        expect(find.byKey(const Key('pagina_excluir_conta')), findsNothing);
         expect(find.byType(HubPerfilCadernetaPage), findsNothing);
         expect(repositorio.obterPerfil().estaAutenticado, isFalse);
       },

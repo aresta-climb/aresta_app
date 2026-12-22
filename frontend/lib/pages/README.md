@@ -31,7 +31,8 @@ Este diretório contém as telas do aplicativo. As páginas montam a estrutura d
 | `ApoiePicoPage` | `pico_subpages/apoie_pico_page.dart` | Dados Pix e informações de manutenção das vias e trilhas do pico. |
 | `TermosDeUsoPage` | `termos_de_uso.dart` | Leitura e aceite dos Termos de Uso e Política de Privacidade. |
 | `LoginPage` | `login.dart` | Autenticação sem senha (Google, Apple no iOS e código OTP de 6 dígitos por e-mail) e atalhos offline sem conta (`"Meus croquis offline"` e `"Abrir configurações do app"`, saltando `PerfilNode` enquanto desautenticado). |
-| `HubPerfilCadernetaPage` | `hub_perfil_caderneta.dart` | Perfil do escalador com foto, edição de nome, 4 métricas (`CADENAS`, `TENTATIVAS`, `PICOS`, `VIAS`), atalho `"Meus croquis offline"`, caderneta, configurações, privacidade, saída e exclusão de conta (`perfil.dart` exporta o alias `PerfilPage`). |
+| `HubPerfilCadernetaPage` | `hub_perfil_caderneta.dart` | Perfil do escalador com foto, edição de nome, 4 métricas (`CADENAS`, `TENTATIVAS`, `PICOS`, `VIAS`), atalho `"Meus croquis offline"`, caderneta, configurações, privacidade (com acesso resguardado à exclusão de conta) e saída (`perfil.dart` exporta o alias `PerfilPage`). |
+| `PaginaExcluirConta` | `excluir_conta.dart` | Tela dedicada de *Zona de Perigo* para exclusão definitiva da conta com aviso de irreversibilidade, impactos reais da caderneta, confirmação dupla (checkbox de ciência + digitação tolerante do nome ou fallback) e execução bloqueante. |
 | `CadernetaPage` | `caderneta.dart` | Pirâmide de graus (vias e boulders), seção de alertas criados/confirmados pelo usuário e histórico de ascensões. |
 | `TelaSplashInicial` | `tela_splash_inicial.dart` | Tela exibida na abertura a frio enquanto o destino inicial é resolvido. |
 | `DatabaseMigrationScreen` | `tela_migracao_banco.dart` | Tela exibida durante migrações do armazenamento local. |

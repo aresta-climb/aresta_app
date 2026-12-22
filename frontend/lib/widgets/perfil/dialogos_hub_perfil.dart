@@ -429,15 +429,18 @@ class _DialogoEditarPerfilState extends State<DialogoEditarPerfil> {
   }
 }
 
-/// Exibe o modal inferior com detalhes de soberania de dados, identificador NanoID 14c e privacidade.
+/// Exibe o modal inferior com detalhes de soberania de dados, identificador NanoID 14c,
+/// privacidade e (quando autenticado) acesso resguardado à tela de exclusão definitiva de conta.
 Future<void> exibirModalDadosPrivacidade(
   BuildContext context, {
   required String autorIdPublico,
   required VoidCallback aoCopiarId,
+  VoidCallback? aoSolicitarExclusaoConta,
 }) {
   return showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
+    isScrollControlled: true,
     backgroundColor: context.colors.deepBasalt,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -445,6 +448,7 @@ Future<void> exibirModalDadosPrivacidade(
     builder: (_) => ModalDadosPrivacidade(
       autorIdPublico: autorIdPublico,
       aoCopiarId: aoCopiarId,
+      aoSolicitarExclusaoConta: aoSolicitarExclusaoConta,
     ),
   );
 }
@@ -457,10 +461,14 @@ class ModalDadosPrivacidade extends StatelessWidget {
   /// Callback acionado quando o usuário toca no botão de cópia do ID público.
   final VoidCallback aoCopiarId;
 
+  /// Callback opcional exibido apenas para contas autenticadas para abrir a tela de exclusão.
+  final VoidCallback? aoSolicitarExclusaoConta;
+
   const ModalDadosPrivacidade({
     super.key,
     required this.autorIdPublico,
     required this.aoCopiarId,
+    this.aoSolicitarExclusaoConta,
   });
 
   @override
@@ -468,7 +476,7 @@ class ModalDadosPrivacidade extends StatelessWidget {
     final cores = context.colors;
 
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -501,29 +509,31 @@ class ModalDadosPrivacidade extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        context.tr(ChaveTexto.perfilIdPublicoLabel),
-                        style: const TextStyle(
-                          color: Color(0xFF94A3B8),
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.6,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          context.tr(ChaveTexto.perfilIdPublicoLabel),
+                          style: const TextStyle(
+                            color: Color(0xFF94A3B8),
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 0.6,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        autorIdPublico,
-                        style: TextStyle(
-                          color: cores.chalkWhite,
-                          fontFamily: 'monospace',
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
+                        const SizedBox(height: 4),
+                        Text(
+                          autorIdPublico,
+                          style: TextStyle(
+                            color: cores.chalkWhite,
+                            fontFamily: 'monospace',
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                   IconButton(
                     key: const Key('btn_copiar_id_privacidade'),
@@ -540,7 +550,47 @@ class ModalDadosPrivacidade extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 16),
+            if (aoSolicitarExclusaoConta != null) ...[
+              const SizedBox(height: 20),
+              Divider(color: cores.graniteEdge, height: 1),
+              const SizedBox(height: 14),
+              Text(
+                context.tr(ChaveTexto.perfilPrivacidadeZonaPerigo),
+                style: TextStyle(
+                  color: const Color(0xFFEF4444).withValues(alpha: 0.8),
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.8,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  key: const Key('btn_abrir_exclusao_conta'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: const Color(0xFFEF4444),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 8,
+                    ),
+                  ),
+                  onPressed: () {
+                    aoSolicitarExclusaoConta!();
+                    Navigator.of(context).pop();
+                  },
+                  icon: const Icon(Icons.delete_forever_outlined, size: 18),
+                  label: Text(
+                    context.tr(ChaveTexto.perfilExcluirConta),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
           ],
         ),
       ),
@@ -562,55 +612,6 @@ class DialogoConfirmarSaida extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _DialogoConfirmacaoDestrutivaHub(
-      chaveBotaoConfirmar: const Key('btn_confirmar_saida'),
-      titulo: context.tr(ChaveTexto.perfilSairPergunta),
-      corpo: context.tr(ChaveTexto.perfilSairCorpo),
-      rotuloConfirmar: context.tr(ChaveTexto.perfilSair),
-    );
-  }
-}
-
-/// Exibe o diálogo de confirmação para exclusão irreversível da conta autenticada
-/// em conformidade com a LGPD (§9.3) e a Diretriz 5.1.1(v) da Apple App Store.
-Future<bool?> exibirDialogoConfirmarExclusaoConta(BuildContext context) {
-  return showDialog<bool>(
-    context: context,
-    builder: (_) => const DialogoConfirmarExclusaoConta(),
-  );
-}
-
-/// Diálogo declarativo de confirmação de exclusão permanente da conta do escalador.
-class DialogoConfirmarExclusaoConta extends StatelessWidget {
-  /// Cria uma instância constante de [DialogoConfirmarExclusaoConta].
-  const DialogoConfirmarExclusaoConta({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return _DialogoConfirmacaoDestrutivaHub(
-      chaveBotaoConfirmar: const Key('btn_confirmar_exclusao_conta'),
-      titulo: context.tr(ChaveTexto.perfilExcluirPergunta),
-      corpo: context.tr(ChaveTexto.perfilExcluirCorpo),
-      rotuloConfirmar: context.tr(ChaveTexto.perfilExcluirConta),
-    );
-  }
-}
-
-class _DialogoConfirmacaoDestrutivaHub extends StatelessWidget {
-  final Key chaveBotaoConfirmar;
-  final String titulo;
-  final String corpo;
-  final String rotuloConfirmar;
-
-  const _DialogoConfirmacaoDestrutivaHub({
-    required this.chaveBotaoConfirmar,
-    required this.titulo,
-    required this.corpo,
-    required this.rotuloConfirmar,
-  });
-
-  @override
-  Widget build(BuildContext context) {
     final cores = context.colors;
     return AlertDialog(
       backgroundColor: cores.deepBasalt,
@@ -619,11 +620,11 @@ class _DialogoConfirmacaoDestrutivaHub extends StatelessWidget {
         side: BorderSide(color: cores.graniteEdge),
       ),
       title: Text(
-        titulo,
+        context.tr(ChaveTexto.perfilSairPergunta),
         style: TextStyle(color: cores.chalkWhite, fontWeight: FontWeight.bold),
       ),
       content: Text(
-        corpo,
+        context.tr(ChaveTexto.perfilSairCorpo),
         style: TextStyle(color: cores.ashGrey, fontSize: 13, height: 1.4),
       ),
       actions: [
@@ -635,13 +636,13 @@ class _DialogoConfirmacaoDestrutivaHub extends StatelessWidget {
           ),
         ),
         ElevatedButton(
-          key: chaveBotaoConfirmar,
+          key: const Key('btn_confirmar_saida'),
           style: ElevatedButton.styleFrom(
             backgroundColor: const Color(0xFFEF4444),
             foregroundColor: cores.chalkWhite,
           ),
           onPressed: () => Navigator.of(context).pop(true),
-          child: Text(rotuloConfirmar),
+          child: Text(context.tr(ChaveTexto.perfilSair)),
         ),
       ],
     );

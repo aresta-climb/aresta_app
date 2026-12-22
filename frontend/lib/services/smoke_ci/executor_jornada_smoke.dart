@@ -666,10 +666,22 @@ class ExecutorJornadaSmoke {
     _executarSeContextoMontado(AppNav.back);
     await pilotoUi.aguardarAusenciaPorKey('item_meu_alerta_altFaunaSmk001');
     await pilotoUi.bombarDurante(const Duration(milliseconds: 450));
-    await pilotoUi.aguardarElementoPorKey('item_menu_excluir_conta');
-    await pilotoUi.tocarPorKey('item_menu_excluir_conta');
+    await pilotoUi.aguardarElementoPorKey('item_menu_dados_privacidade');
+    _exigirInvariante(
+      !pilotoUi.existeElementoVisivelPorKey('item_menu_excluir_conta'),
+      'Botão Excluir conta não deve aparecer diretamente no menu principal do Hub.',
+    );
+    await pilotoUi.tocarPorKey('item_menu_dados_privacidade');
+    await pilotoUi.aguardarElementoPorKey('btn_abrir_exclusao_conta');
+    await pilotoUi.tocarPorKey('btn_abrir_exclusao_conta');
+    await pilotoUi.aguardarElementoPorKey('pagina_excluir_conta');
+    await pilotoUi.tocarPorKey('checkbox_ciencia_exclusao_conta');
+    await pilotoUi.digitarPorKey(
+      'campo_confirmacao_exclusao_conta',
+      servicoAutenticacao.obterPerfil().autorNomePublico.toLowerCase(),
+    );
     await pilotoUi.tocarPorKey('btn_confirmar_exclusao_conta');
-    await pilotoUi.aguardarAusenciaPorKey('item_menu_excluir_conta');
+    await pilotoUi.aguardarAusenciaPorKey('pagina_excluir_conta');
     await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');
     await pilotoUi.bombarDurante(const Duration(milliseconds: 400));
     _exigirInvariante(
