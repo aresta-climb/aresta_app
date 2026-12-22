@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 import '../../utils/extrator_detalhes_tecnicos_via.dart';
 import '../../view/function_library/markdown_offline.dart';
@@ -90,7 +91,6 @@ class GradeAtributosTecnicosVia extends StatelessWidget {
                                     color: cores.ashGrey,
                                     fontSize: 10,
                                     fontWeight: FontWeight.w700,
-                                    letterSpacing: 0.3,
                                   ),
                                 ),
                               ),
@@ -131,10 +131,7 @@ class GradeAtributosTecnicosVia extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    context.tr(
-                      ChaveTexto.viaAncoragemPrefixo,
-                      {'tipo': tipoAncoragem},
-                    ),
+                    context.textos.via.ancoragemPrefixo(tipo: tipoAncoragem!),
                     style: TextStyle(color: cores.chalkWhite, fontSize: 12),
                   ),
                 ),
@@ -165,17 +162,17 @@ class SecaoTextosETecnicasVia extends StatelessWidget {
 
   static IconData _iconeParaSecao(String titulo) {
     final minusculo = titulo.toLowerCase();
-    if (minusculo == tr(ChaveTexto.viaSecaoPecasMoveis).toLowerCase() ||
-        minusculo == tr(ChaveTexto.viaSecaoRackEquipamento).toLowerCase() ||
+    if (minusculo == t.via.secaoPecasMoveis.toLowerCase() ||
+        minusculo == t.via.secaoRackEquipamento.toLowerCase() ||
         minusculo.contains('móveis') ||
         minusculo.contains('rack')) {
       return Icons.hardware_outlined;
     }
-    if (minusculo == tr(ChaveTexto.viaSecaoDescricaoAcesso).toLowerCase() ||
+    if (minusculo == t.via.secaoDescricaoAcesso.toLowerCase() ||
         minusculo.contains('acesso')) {
       return Icons.hiking_rounded;
     }
-    if (minusculo == tr(ChaveTexto.viaSecaoDescricaoAncoragem).toLowerCase() ||
+    if (minusculo == t.via.secaoDescricaoAncoragem.toLowerCase() ||
         minusculo.contains('ancoragem')) {
       return Icons.anchor_rounded;
     }
@@ -253,10 +250,7 @@ class SecaoEnfiadasVia extends StatelessWidget {
           children: [
             CabecalhoSecaoPadraoVia(
               icone: Icons.format_list_numbered_rounded,
-              tituloCaixaAlta: context.tr(
-                ChaveTexto.viaEnfiadasContagem,
-                {'n': enfiadas.length},
-              ),
+              tituloCaixaAlta: context.textos.via.enfiadasContagem(n: enfiadas.length),
             ),
             const SizedBox(height: 12),
             for (var i = 0; i < enfiadas.length; i++)
@@ -292,20 +286,14 @@ class SecaoEnfiadasVia extends StatelessWidget {
                           PilulaDetalheCurtoVia(texto: enfiadas[i].extensao!),
                         if (enfiadas[i].protecoes != null)
                           PilulaDetalheCurtoVia(
-                            texto: context.tr(
-                              ChaveTexto.viaProtecoesAbrev,
-                              {'n': enfiadas[i].protecoes},
-                            ),
+                            texto: context.textos.via.protecoesAbrev(n: enfiadas[i].protecoes!),
                           ),
                       ],
                     ),
                     if (enfiadas[i].equipamentoMovel != null) ...[
                       const SizedBox(height: 6),
                       Text(
-                        context.tr(
-                          ChaveTexto.viaMovelPrefixo,
-                          {'equip': enfiadas[i].equipamentoMovel},
-                        ),
+                        context.textos.via.movelPrefixo(equip: enfiadas[i].equipamentoMovel!),
                         style: TextStyle(color: cores.ashGrey, fontSize: 12),
                       ),
                     ],
@@ -380,22 +368,22 @@ class SecaoHistoricoEPixVia extends StatelessWidget {
               children: [
                 CabecalhoSecaoPadraoVia(
                   icone: Icons.menu_book_rounded,
-                  tituloCaixaAlta: context.tr(ChaveTexto.viaHistoricoConquista),
+                  tituloCaixaAlta: context.textos.via.historicoConquista,
                 ),
                 const SizedBox(height: 12),
                 if (conquistadoresTexto != null)
                   _LinhaHistorico(
-                    rotulo: context.tr(ChaveTexto.viaConquistadores),
+                    rotulo: context.textos.via.conquistadores,
                     valor: conquistadoresTexto!,
                   ),
                 if (dataAbertura != null)
                   _LinhaHistorico(
-                    rotulo: context.tr(ChaveTexto.viaAbertura),
+                    rotulo: context.textos.via.abertura,
                     valor: dataAbertura!,
                   ),
                 if (dataManutencao != null)
                   _LinhaHistorico(
-                    rotulo: context.tr(ChaveTexto.viaManutencao),
+                    rotulo: context.textos.via.manutencao,
                     valor: dataManutencao!,
                   ),
               ],
@@ -424,10 +412,7 @@ class SecaoHistoricoEPixVia extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      context.tr(
-                        ChaveTexto.viaApoieManutencaoPix,
-                        {'chave': chavePixManutencao},
-                      ),
+                      context.textos.via.apoieManutencaoPix(chave: chavePixManutencao!),
                       style: TextStyle(
                         color: cores.chalkWhite,
                         fontWeight: FontWeight.bold,

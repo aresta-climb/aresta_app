@@ -4,7 +4,8 @@
 import 'package:flutter/material.dart';
 import '../aresta_api/proto/generated/croqui.pb.dart';
 import '../data/modelos/dados_cartao_compartilhamento.dart';
-import '../idioma/tradutor_app.dart';
+import '../i18n/generated/strings.g.dart';
+import '../idioma/controlador_idioma_app.dart';
 import '../navigation/funcoes_navegacao.dart';
 import '../services/firebase/telemetria.dart';
 import '../widgets/compartilhamento/modal_compartilhamento_entidade.dart';
@@ -197,7 +198,7 @@ class _GrupoPageState extends State<GrupoPage>
   String _formatarRotuloAba(String aba) {
     if (aba == 'Setores') {
       final total = widget.grupo.setores.where((s) => s.hasConteudo()).length;
-      final rotuloSetores = tr(ChaveTexto.buscaSetores);
+      final rotuloSetores = t.home.buscaSetores;
       if (_estadoFiltros.temFiltrosAtivos) {
         final filtrados = _obterSetoresFiltrados().length;
         return '$rotuloSetores ($filtrados/$total)';
@@ -336,9 +337,9 @@ class _GrupoPageState extends State<GrupoPage>
                     widget.grupo.nome.toUpperCase(),
                     style: const TextStyle(
                       fontFamily: 'BebasNeue',
+                      fontFamilyFallback: ['Montserrat', 'NotoSansArabic'],
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
-                      letterSpacing: 1.5,
                       color: Colors.white,
                     ),
                   )
@@ -351,7 +352,7 @@ class _GrupoPageState extends State<GrupoPage>
                     Icons.share_outlined,
                     color: context.colors.chalkWhite,
                   ),
-                  tooltip: context.tr(ChaveTexto.setorCompartilharGrupoTooltip),
+                  tooltip: context.textos.pico.setorCompartilharGrupoTooltip,
                   onPressed: () {
                     exibirModalCompartilhamentoEntidade(
                       context,
@@ -457,9 +458,9 @@ class _GrupoPageState extends State<GrupoPage>
                               widget.grupo.nome.toUpperCase(),
                               style: TextStyle(
                                 fontFamily: 'BebasNeue',
+                                fontFamilyFallback: const ['Montserrat', 'NotoSansArabic'],
                                 fontSize: 20 + (8 * t),
                                 fontWeight: FontWeight.bold,
-                                letterSpacing: 1.5,
                                 color: Colors.white,
                               ),
                               maxLines: t > 0.5 ? 2 : 1,
@@ -484,7 +485,12 @@ class _GrupoPageState extends State<GrupoPage>
                   // Descrição do Grupo
                   if (widget.grupo.descricao.isNotEmpty)
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                        16,
+                        16,
+                        16,
+                        8,
+                      ),
                       child: OfflineMarkdown(
                         data: widget.grupo.descricao,
                         cragId: widget.cragId,
@@ -494,7 +500,7 @@ class _GrupoPageState extends State<GrupoPage>
                   // Mapa Thumbnail do Grupo
                   if (validMapas.isNotEmpty)
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                      padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 12),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(10),
                         child: AspectRatio(
@@ -570,7 +576,7 @@ class _GrupoPageState extends State<GrupoPage>
 
           // 3. Conteúdo da aba ativa: Lista de Setores ou Lista de Escaladas
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(
+            padding: EdgeInsetsDirectional.fromSTEB(
               16,
               12,
               16,
@@ -598,7 +604,7 @@ class _GrupoPageState extends State<GrupoPage>
             padding: const EdgeInsets.symmetric(vertical: 40),
             child: Center(
               child: Text(
-                context.tr(ChaveTexto.setorNenhumSetorDisponivel),
+                context.textos.pico.setorNenhumSetorDisponivel,
                 style: TextStyle(color: colors.ashGrey, fontSize: 14),
               ),
             ),
@@ -654,7 +660,7 @@ class _GrupoPageState extends State<GrupoPage>
             padding: const EdgeInsets.symmetric(vertical: 40),
             child: Center(
               child: Text(
-                context.tr(ChaveTexto.setorNenhumaEscaladaFiltrosAtuais),
+                context.textos.pico.setorNenhumaEscaladaFiltrosAtuais,
                 style: TextStyle(color: colors.ashGrey, fontSize: 14),
               ),
             ),

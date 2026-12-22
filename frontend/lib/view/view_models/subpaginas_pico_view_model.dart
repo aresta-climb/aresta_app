@@ -52,15 +52,14 @@ class SubpaginasPicoViewModel {
   bool get exibirConteudoBaseRegras =>
       paginas_croqui.temConteudoBaseRegras(croqui);
 
-  /// Conteúdo Markdown base de Regras, ou string vazia quando ausente.
-  String get conteudoBaseRegras =>
-      paginas_croqui.obterConteudoBaseRegras(croqui);
+  /// Conteúdo Markdown base de Regras, ou string vazia.
+  String get conteudoBaseRegras => paginas_croqui.obterConteudoBaseRegras(croqui);
 
   /// Indica se `Croqui.paginas.explorar.conteudo` possui Markdown não vazio para exibição inline.
   bool get exibirConteudoBaseExplorar =>
       paginas_croqui.temConteudoBaseExplorar(croqui);
 
-  /// Conteúdo Markdown base de Explorar, ou string vazia quando ausente.
+  /// Conteúdo Markdown base de Explorar, ou string vazia.
   String get conteudoBaseExplorar =>
       paginas_croqui.obterConteudoBaseExplorar(croqui);
 
@@ -68,7 +67,7 @@ class SubpaginasPicoViewModel {
   bool get exibirConteudoBaseComunidade =>
       paginas_croqui.temConteudoBaseComunidade(croqui);
 
-  /// Conteúdo Markdown base de Comunidade, ou string vazia quando ausente.
+  /// Conteúdo Markdown base de Comunidade, ou string vazia.
   String get conteudoBaseComunidade =>
       paginas_croqui.obterConteudoBaseComunidade(croqui);
 

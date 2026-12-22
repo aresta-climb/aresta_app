@@ -4,7 +4,7 @@
 import 'package:flutter/foundation.dart';
 import '../aresta_api/proto/generated/croqui.pb.dart';
 import '../data/modelos/interacao_via.dart';
-import '../idioma/tradutor_app.dart';
+import '../i18n/generated/strings.g.dart';
 import '../navigation/arvore_navegacao.dart';
 import 'calculadora_delta_grau.dart';
 import 'consulta_dataset.dart';
@@ -250,8 +250,8 @@ class ApresentacaoConsensoGrauVia {
   factory ApresentacaoConsensoGrauVia.semVotos() => ApresentacaoConsensoGrauVia(
     possuiVotos: false,
     grauSugerido: null,
-    rotuloEstadoSemConsenso: tr(ChaveTexto.viaSemVotos),
-    subtituloTendencia: tr(ChaveTexto.viaRegistreParaAvaliar),
+    rotuloEstadoSemConsenso: t.via.semVotos,
+    subtituloTendencia: t.via.registreParaAvaliar,
     tituloDistribuicao: '',
     votosSuaves: 0,
     votosJustos: 0,
@@ -274,11 +274,8 @@ class ApresentacaoConsensoGrauVia {
       return ApresentacaoConsensoGrauVia(
         possuiVotos: false,
         grauSugerido: null,
-        rotuloEstadoSemConsenso: tr(ChaveTexto.viaConsensoEmFormacao),
-        subtituloTendencia: tr(ChaveTexto.viaMinimoVotosConsenso, {
-          'atual': '${consenso.totalVotos}',
-          'minimo': '${ConsensoGrauVia.minimoVotosParaExibicao}',
-        }),
+        rotuloEstadoSemConsenso: t.via.consensoEmFormacao,
+        subtituloTendencia: t.via.minimoVotosConsenso(atual: '${consenso.totalVotos}', minimo: '${ConsensoGrauVia.minimoVotosParaExibicao}'),
         tituloDistribuicao: '',
         votosSuaves: 0,
         votosJustos: 0,
@@ -331,10 +328,8 @@ class ApresentacaoConsensoGrauVia {
       grauSugerido: consenso.grauSugerido,
       subtituloTendencia:
           consenso.resumoTendencia ??
-          tr(ChaveTexto.viaNAvaliacoes, {'n': '${consenso.totalVotos}'}),
-      tituloDistribuicao: tr(ChaveTexto.viaDistribuicaoVotos, {
-        'n': '${consenso.totalVotos}',
-      }),
+          t.via.nAvaliacoes(n: '${consenso.totalVotos}'),
+      tituloDistribuicao: t.via.distribuicaoVotos(n: '${consenso.totalVotos}'),
       votosSuaves: votosSuaves,
       votosJustos: votosJustos,
       votosDuros: votosDuros,
@@ -355,7 +350,7 @@ class ApresentacaoConsensoGrauVia {
     );
     final grau = formatarGrauPorCodigo(codigo, ehBoulder: ehBoulder);
     if (grau != null) return '$grau ($textoDelta)';
-    return delta == 0 ? '${tr(ChaveTexto.viaGrauJustoCurto)} (0)' : textoDelta;
+    return delta == 0 ? '${t.via.grauJustoCurto} (0)' : textoDelta;
   }
 }
 

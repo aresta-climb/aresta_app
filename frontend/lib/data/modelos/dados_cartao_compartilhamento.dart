@@ -3,7 +3,7 @@
 
 import 'package:flutter/foundation.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
 import '../../services/compartilhamento/servico_compartilhamento.dart';
 import '../../services/repositorio_dataset.dart';
 import '../../utils/extrator_detalhes_tecnicos_via.dart';
@@ -171,7 +171,7 @@ class DadosCartaoCompartilhamento {
       uid: croqui.uid,
       titulo: nomePico,
       subtituloLocalizacao: localizacaoFormatada,
-      etiquetaCategoria: tr(ChaveTexto.shareCardTipoPico),
+      etiquetaCategoria: t.compartilhamento.cardTipoPico,
       nomePico: nomePico,
       localizacaoPico:
           localizacaoFormatada.isNotEmpty ? localizacaoFormatada : null,
@@ -219,7 +219,7 @@ class DadosCartaoCompartilhamento {
       uid: grupo.uid,
       titulo: grupo.nome.trim(),
       subtituloLocalizacao: nomePico,
-      etiquetaCategoria: tr(ChaveTexto.shareCardTipoGrupo),
+      etiquetaCategoria: t.compartilhamento.cardTipoGrupo,
       nomePico: nomePico,
       nomeGrupo: grupo.nome.trim(),
       chipsResumo: List.unmodifiable(chips.take(4)),
@@ -249,7 +249,7 @@ class DadosCartaoCompartilhamento {
       if (setor.escaladas.isNotEmpty)
         _formatarContagemEscaladas(setor.escaladas.length),
       if (faixaGraus != null)
-        tr(ChaveTexto.shareCardFaixaGraus, {'faixa': faixaGraus}),
+        t.compartilhamento.cardFaixaGraus(faixa: faixaGraus),
       ..._resumirModalidades(setor.escaladas),
     ];
 
@@ -263,7 +263,7 @@ class DadosCartaoCompartilhamento {
       uid: setor.uid,
       titulo: setor.nome.trim(),
       subtituloLocalizacao: subtitulo,
-      etiquetaCategoria: tr(ChaveTexto.shareCardTipoSetor),
+      etiquetaCategoria: t.compartilhamento.cardTipoSetor,
       nomePico: nomePico,
       nomeGrupo: nomeGrupoLimpo.isNotEmpty ? nomeGrupoLimpo : null,
       nomeSetor: setor.nome.trim(),
@@ -297,7 +297,7 @@ class DadosCartaoCompartilhamento {
     final modalidade = ExtratorDetalhesTecnicosVia.extrairModalidade(escalada);
     final categoria = modalidade.isNotEmpty
         ? modalidade.toUpperCase()
-        : tr(ChaveTexto.navExplorar).toUpperCase();
+        : t.navegacao.explorar.toUpperCase();
 
     final chips = <String>[];
     for (final atributo in ExtratorDetalhesTecnicosVia.extrairAtributosTecnicos(escalada)) {
@@ -338,13 +338,11 @@ class DadosCartaoCompartilhamento {
     );
   }
 
-  static String _formatarContagemSetores(int n) => n == 1
-      ? tr(ChaveTexto.shareCardContagemUmSetor)
-      : tr(ChaveTexto.shareCardContagemSetores, {'n': '$n'});
+  static String _formatarContagemSetores(int n) =>
+      t.compartilhamento.cardContagemSetores(n: n);
 
-  static String _formatarContagemEscaladas(int n) => n == 1
-      ? tr(ChaveTexto.shareCardContagemUmaEscalada)
-      : tr(ChaveTexto.shareCardContagemEscaladas, {'n': '$n'});
+  static String _formatarContagemEscaladas(int n) =>
+      t.compartilhamento.cardContagemEscaladas(n: n);
 
   static List<String> _resumirModalidades(Iterable<Escalada> escaladas) {
     final chaves = <String>{};

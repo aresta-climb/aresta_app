@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+termosTitulo: "利用規約"
+politicaTitulo: "プライバシーポリシー"
+erroTermos: "利用規約の読み込みに失敗しました。しばらくしてから再試行してください。"
+erroPolitica: "プライバシーポリシーの読み込みに失敗しました。"
+bannerAtualizacao: "🌟 法的文書を更新しました。内容をご確認のうえ、同意を確定してください。"
+dataAtualizacao: "更新日：{data}"
+aceitoEm: "{data} {hora}に同意済み"
+concordoCheckbox: "利用規約およびプライバシーポリシーを読み、同意します。"
+aceitarContinuar: "規約に同意して続ける"
+selecionarIdiomaTooltip: "言語を変更"

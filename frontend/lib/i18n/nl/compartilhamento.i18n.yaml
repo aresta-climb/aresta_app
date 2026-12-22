@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+confiraPico: "Bekijk de topo van {pico}{loc} op Aresta:\n{url}"
+confiraGrupo: "Bekijk {grupo} bij {pico} op Aresta:\n{url}"
+confiraSetor: "Bekijk {setor} bij {pico} op Aresta:\n{url}"
+confiraEscalada: "Bekijk {via}{grau}{setor} bij {pico} op Aresta:\n{url}"
+modalTitulo: "Delen"
+modalSubtitulo: "Kies tussen een visuele kaart voor Stories of een klikbare link"
+btnImagemStories: "Afbeelding delen (Stories)"
+btnLinkRapido: "Link delen (WhatsApp)"
+linkCopiadoParaStoriesToast: "Link gekopieerd! Plak hem indien gewenst in de Link-sticker in Stories."
+acaoToastCaderneta: "Delen"
+seloAscensaoTooltip: "Beklimming delen"
+cardTipoPico: "KLIMGEBIED"
+cardTipoGrupo: "SECTORGROEP"
+cardTipoSetor: "KLIMSECTOR"
+cardFaixaGraus: "Graden {faixa}"
+cardContagemSetores(plural):
+  one: "1 sector"
+  other: "{n} sectoren"
+cardContagemEscaladas(plural):
+  one: "1 beklimming"
+  other: "{n} beklimmingen"

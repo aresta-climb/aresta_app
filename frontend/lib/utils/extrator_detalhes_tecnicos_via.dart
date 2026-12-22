@@ -4,7 +4,7 @@
 import '../aresta_api/proto/generated/beta.pb.dart';
 import '../aresta_api/proto/generated/croqui.pb.dart';
 import '../data/modelos/interacao_via.dart';
-import '../idioma/tradutor_app.dart';
+import '../i18n/generated/strings.g.dart';
 import 'consulta_dataset.dart';
 import 'formatador_escalada.dart';
 import 'modelos_apresentacao_via.dart';
@@ -44,21 +44,19 @@ abstract final class ExtratorDetalhesTecnicosVia {
   }) {
     switch (chaveModalidade) {
       case 'Esportiva':
-        return tr(plural ? ChaveTexto.modEsportivas : ChaveTexto.modEsportiva);
+        return plural ? t.modalidades.esportivas : t.modalidades.esportiva;
       case 'Móvel':
-        return tr(plural ? ChaveTexto.modMoveis : ChaveTexto.modMovel);
+        return plural ? t.modalidades.moveis : t.modalidades.movel;
       case 'Mista':
-        return tr(ChaveTexto.modMista);
+        return t.modalidades.mista;
       case 'Boulder':
-        return tr(plural ? ChaveTexto.modBoulders : ChaveTexto.modBoulder);
+        return plural ? t.modalidades.boulders : t.modalidades.boulder;
       case 'Multienfiada':
-        return tr(
-          plural ? ChaveTexto.modMultienfiadas : ChaveTexto.modMultienfiada,
-        );
+        return plural ? t.modalidades.multienfiadas : t.modalidades.multienfiada;
       case 'Highline':
-        return tr(plural ? ChaveTexto.modHighlines : ChaveTexto.modHighline);
+        return plural ? t.modalidades.highlines : t.modalidades.highline;
       case 'Outras':
-        return tr(ChaveTexto.modOutras);
+        return t.modalidades.outras;
       default:
         return chaveModalidade;
     }
@@ -94,7 +92,7 @@ abstract final class ExtratorDetalhesTecnicosVia {
     if (bruto == null || bruto.isEmpty || bruto.contains('INDEFINIDO')) {
       return null;
     }
-    if (bruto == 'PROJETO') return tr(ChaveTexto.viaProjeto);
+    if (bruto == 'PROJETO') return t.via.projeto;
     final formatado = formatarTextoGrau(bruto);
     return formatado.isNotEmpty ? formatado : null;
   }
@@ -107,7 +105,7 @@ abstract final class ExtratorDetalhesTecnicosVia {
         escalada.viaMultiplasEnfiadas.dificuldadeMedia.name,
       );
       if (media.isNotEmpty && media != 'projeto') {
-        partes.add(tr(ChaveTexto.viaMediaPrefixo, {'media': media}));
+        partes.add(t.via.mediaPrefixo(media: media));
       }
     }
     final artificial = _extrairArtificialFormatado(escalada);
@@ -115,15 +113,12 @@ abstract final class ExtratorDetalhesTecnicosVia {
       final livre = _extrairArtificialEmLivreFormatado(escalada);
       partes.add(
         livre != null
-            ? tr(ChaveTexto.viaArtificialLivre, {
-                'art': artificial,
-                'livre': livre,
-              })
-            : tr(ChaveTexto.viaArtificialPuro, {'art': artificial}),
+            ? t.via.artificialLivre(art: artificial, livre: livre)
+            : t.via.artificialPuro(art: artificial),
       );
     }
     return partes.isEmpty
-        ? tr(ChaveTexto.viaGuiaOficialConquistador)
+        ? t.via.guiaOficialConquistador
         : partes.join(' • ');
   }
 
@@ -143,35 +138,35 @@ abstract final class ExtratorDetalhesTecnicosVia {
     switch (escalada.whichTipo()) {
       case Escalada_Tipo.viaEsportiva:
         final v = escalada.viaEsportiva;
-        _adicionarMetros(itens, TipoIconeAtributoVia.extensao, tr(ChaveTexto.viaSpecExtensao), v.extensao);
+        _adicionarMetros(itens, TipoIconeAtributoVia.extensao, t.via.specExtensao, v.extensao);
         _adicionarProtecoes(itens, v.quantidadeProtecoesIntermediarias, v.quantidadeProtecoesParada);
-        _adicionarSePreenchido(itens, TipoIconeAtributoVia.parede, tr(ChaveTexto.viaSpecParede), _formatarEnumSimples(v.tipoParede.name));
-        _adicionarSePreenchido(itens, TipoIconeAtributoVia.exposicao, tr(ChaveTexto.viaSpecExposicao), _formatarEnumCodigo(v.exposicao.name));
+        _adicionarSePreenchido(itens, TipoIconeAtributoVia.parede, t.via.specParede, _formatarEnumSimples(v.tipoParede.name));
+        _adicionarSePreenchido(itens, TipoIconeAtributoVia.exposicao, t.via.specExposicao, _formatarEnumCodigo(v.exposicao.name));
       case Escalada_Tipo.viaMovel:
         final v = escalada.viaMovel;
-        _adicionarMetros(itens, TipoIconeAtributoVia.extensao, tr(ChaveTexto.viaSpecExtensao), v.extensao);
+        _adicionarMetros(itens, TipoIconeAtributoVia.extensao, t.via.specExtensao, v.extensao);
         _adicionarProtecoes(itens, v.quantidadeProtecoesIntermediarias, v.quantidadeProtecoesParada);
-        _adicionarSePreenchido(itens, TipoIconeAtributoVia.parede, tr(ChaveTexto.viaSpecParede), _formatarEnumSimples(v.tipoParede.name));
-        _adicionarSePreenchido(itens, TipoIconeAtributoVia.exposicao, tr(ChaveTexto.viaSpecExposicao), _formatarEnumCodigo(v.exposicao.name));
+        _adicionarSePreenchido(itens, TipoIconeAtributoVia.parede, t.via.specParede, _formatarEnumSimples(v.tipoParede.name));
+        _adicionarSePreenchido(itens, TipoIconeAtributoVia.exposicao, t.via.specExposicao, _formatarEnumCodigo(v.exposicao.name));
       case Escalada_Tipo.boulder:
-        _adicionarSePreenchido(itens, TipoIconeAtributoVia.parede, tr(ChaveTexto.viaSpecParede), _formatarEnumSimples(escalada.boulder.tipoParede.name));
+        _adicionarSePreenchido(itens, TipoIconeAtributoVia.parede, t.via.specParede, _formatarEnumSimples(escalada.boulder.tipoParede.name));
       case Escalada_Tipo.viaMultiplasEnfiadas:
         final v = escalada.viaMultiplasEnfiadas;
         if (v.numeroEnfiadas > 0) {
-          itens.add(AtributoTecnicoVia(icone: TipoIconeAtributoVia.enfiadas, rotulo: tr(ChaveTexto.viaSpecEnfiadas), valor: '${v.numeroEnfiadas}'));
+          itens.add(AtributoTecnicoVia(icone: TipoIconeAtributoVia.enfiadas, rotulo: t.via.specEnfiadas, valor: '${v.numeroEnfiadas}'));
         }
-        _adicionarMetros(itens, TipoIconeAtributoVia.extensao, tr(ChaveTexto.viaSpecComprimento), v.comprimentoTotal);
-        _adicionarMetros(itens, TipoIconeAtributoVia.distancia, tr(ChaveTexto.viaSpecMaiorEnfiada), v.comprimentoMaiorEnfiada);
+        _adicionarMetros(itens, TipoIconeAtributoVia.extensao, t.via.specComprimento, v.comprimentoTotal);
+        _adicionarMetros(itens, TipoIconeAtributoVia.distancia, t.via.specMaiorEnfiada, v.comprimentoMaiorEnfiada);
         _adicionarProtecoes(itens, v.quantidadeCosturasIntermediarias, v.quantidadeEquipamentosParada);
-        _adicionarSePreenchido(itens, TipoIconeAtributoVia.duracao, tr(ChaveTexto.viaSpecDuracao), _formatarEnumCodigo(v.duracao.name));
-        _adicionarSePreenchido(itens, TipoIconeAtributoVia.exposicao, tr(ChaveTexto.viaSpecExposicao), _formatarEnumCodigo(v.exposicao.name));
-        _adicionarSePreenchido(itens, TipoIconeAtributoVia.modalidade, tr(ChaveTexto.viaSpecTipo), _formatarEnumSimples(v.tipoViaMultiplasEnfiadas.name));
+        _adicionarSePreenchido(itens, TipoIconeAtributoVia.duracao, t.via.specDuracao, _formatarEnumCodigo(v.duracao.name));
+        _adicionarSePreenchido(itens, TipoIconeAtributoVia.exposicao, t.via.specExposicao, _formatarEnumCodigo(v.exposicao.name));
+        _adicionarSePreenchido(itens, TipoIconeAtributoVia.modalidade, t.via.specTipo, _formatarEnumSimples(v.tipoViaMultiplasEnfiadas.name));
       case Escalada_Tipo.highline:
         final v = escalada.highline;
-        _adicionarMetros(itens, TipoIconeAtributoVia.distancia, tr(ChaveTexto.viaSpecDistancia), v.distancia);
-        _adicionarMetros(itens, TipoIconeAtributoVia.extensao, tr(ChaveTexto.viaSpecAltura), v.altura);
+        _adicionarMetros(itens, TipoIconeAtributoVia.distancia, t.via.specDistancia, v.distancia);
+        _adicionarMetros(itens, TipoIconeAtributoVia.extensao, t.via.specAltura, v.altura);
         if (v.exposicao > 0) {
-          itens.add(AtributoTecnicoVia(icone: TipoIconeAtributoVia.exposicao, rotulo: tr(ChaveTexto.viaSpecExposicao), valor: '${v.exposicao}'));
+          itens.add(AtributoTecnicoVia(icone: TipoIconeAtributoVia.exposicao, rotulo: t.via.specExposicao, valor: '${v.exposicao}'));
         }
       case Escalada_Tipo.notSet:
         break;
@@ -182,21 +177,21 @@ abstract final class ExtratorDetalhesTecnicosVia {
   /// Extrai as seções textuais e recomendações de equipamento da [escalada].
   static List<SecaoTextoVia> extrairSecoesTexto(Escalada escalada) {
     final secoes = <SecaoTextoVia>[];
-    final descTitulo = tr(ChaveTexto.viaSecaoDescricao);
+    final descTitulo = t.via.secaoDescricao;
     switch (escalada.whichTipo()) {
       case Escalada_Tipo.viaEsportiva:
         _adicionarTexto(secoes, descTitulo, escalada.viaEsportiva.descricao, true);
       case Escalada_Tipo.viaMovel:
         _adicionarTexto(secoes, descTitulo, escalada.viaMovel.descricao, true);
-        _adicionarTexto(secoes, tr(ChaveTexto.viaSecaoPecasMoveis), escalada.viaMovel.protecoesMoveis, false);
+        _adicionarTexto(secoes, t.via.secaoPecasMoveis, escalada.viaMovel.protecoesMoveis, false);
       case Escalada_Tipo.boulder:
         _adicionarTexto(secoes, descTitulo, escalada.boulder.descricao, true);
       case Escalada_Tipo.viaMultiplasEnfiadas:
         _adicionarTexto(secoes, descTitulo, escalada.viaMultiplasEnfiadas.descricao, true);
-        _adicionarTexto(secoes, tr(ChaveTexto.viaSecaoRackEquipamento), escalada.viaMultiplasEnfiadas.equipamentoRecomendado, false);
+        _adicionarTexto(secoes, t.via.secaoRackEquipamento, escalada.viaMultiplasEnfiadas.equipamentoRecomendado, false);
       case Escalada_Tipo.highline:
-        _adicionarTexto(secoes, tr(ChaveTexto.viaSecaoDescricaoAcesso), escalada.highline.descricaoAcesso, true);
-        _adicionarTexto(secoes, tr(ChaveTexto.viaSecaoDescricaoAncoragem), escalada.highline.descricaoAncoragem, true);
+        _adicionarTexto(secoes, t.via.secaoDescricaoAcesso, escalada.highline.descricaoAcesso, true);
+        _adicionarTexto(secoes, t.via.secaoDescricaoAncoragem, escalada.highline.descricaoAncoragem, true);
         _adicionarTexto(secoes, descTitulo, escalada.highline.descricao, true);
       case Escalada_Tipo.notSet:
         break;
@@ -215,9 +210,12 @@ abstract final class ExtratorDetalhesTecnicosVia {
       final enf = brutas[i];
       final numero = i + 1;
       final nome = obterNomeEscalada(enf, padrao: '').trim();
-      final prefixoEnf = tr(ChaveTexto.viaEnfiadaNumero, {'n': '$numero'});
+      final prefixoEnf = t.via.enfiadaNumero(n: '$numero');
       final titulo = nome.isNotEmpty ? '$prefixoEnf • $nome' : prefixoEnf;
       final grau = obterTextoGrauEscalada(enf);
+      final movelOrig = enf.whichTipo() == Escalada_Tipo.viaMovel
+          ? enf.viaMovel.protecoesMoveis.trim()
+          : '';
       resultado.add(
         ResumoEnfiadaVia(
           numero: numero,
@@ -225,10 +223,7 @@ abstract final class ExtratorDetalhesTecnicosVia {
           grau: grau.isNotEmpty ? grau : null,
           extensao: _extrairExtensaoEnfiada(enf),
           protecoes: _extrairProtecoesEnfiada(enf),
-          equipamentoMovel: enf.whichTipo() == Escalada_Tipo.viaMovel &&
-                  enf.viaMovel.protecoesMoveis.trim().isNotEmpty
-              ? enf.viaMovel.protecoesMoveis.trim()
-              : null,
+          equipamentoMovel: movelOrig.isNotEmpty ? movelOrig : null,
           descricao: _extrairDescricaoSimples(enf),
         ),
       );
@@ -250,7 +245,7 @@ abstract final class ExtratorDetalhesTecnicosVia {
         ItemMidiaBetaVia(
           titulo: tituloLimpo.isNotEmpty
               ? tituloLimpo
-              : tr(ChaveTexto.viaBetaEmOrigem, {'origem': origem}),
+              : t.via.betaEmOrigem(origem: origem),
           url: url,
           origemRotulo: origem,
         ),
@@ -261,9 +256,9 @@ abstract final class ExtratorDetalhesTecnicosVia {
     if (urlDireta != null && urlsVistas.add(urlDireta)) {
       itens.add(
         ItemMidiaBetaVia(
-          titulo: tr(ChaveTexto.viaAssistirVideoBeta),
+          titulo: t.via.assistirVideoBeta,
           url: urlDireta,
-          origemRotulo: tr(ChaveTexto.viaVideo),
+          origemRotulo: t.via.video,
         ),
       );
     }
@@ -439,7 +434,7 @@ abstract final class ExtratorDetalhesTecnicosVia {
       itens.add(
         AtributoTecnicoVia(
           icone: TipoIconeAtributoVia.protecoes,
-          rotulo: tr(ChaveTexto.viaSpecProtecoes),
+          rotulo: t.via.specProtecoes,
           valor: '$intermediarias+$parada',
         ),
       );

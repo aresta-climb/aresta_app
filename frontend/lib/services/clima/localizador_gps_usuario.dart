@@ -3,7 +3,7 @@
 
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
 
 /// Resultado imutável de uma tentativa de leitura da coordenada GPS real do usuário.
 typedef ResultadoLocalizacaoGps = ({
@@ -39,8 +39,8 @@ class LocalizadorGpsUsuario {
       return (
         coordenada: coordenadaFallback,
         aviso: coordenadaFallback != null
-            ? tr(ChaveTexto.gpsDesligadoUltimaConhecida)
-            : tr(ChaveTexto.gpsAtiveAparelho),
+            ? t.navegacao.gpsDesligadoUltimaConhecida
+            : t.navegacao.gpsAtiveAparelho,
       );
     }
 
@@ -55,7 +55,7 @@ class LocalizadorGpsUsuario {
       }
       return (
         coordenada: coordenadaFallback,
-        aviso: tr(ChaveTexto.gpsPermissaoNegada),
+        aviso: t.navegacao.gpsPermissaoNegada,
       );
     }
 
@@ -83,7 +83,7 @@ class LocalizadorGpsUsuario {
 
     return (
       coordenada: coordenadaFallback,
-      aviso: tr(ChaveTexto.gpsSinalIndisponivel),
+      aviso: t.navegacao.gpsSinalIndisponivel,
     );
   }
 }

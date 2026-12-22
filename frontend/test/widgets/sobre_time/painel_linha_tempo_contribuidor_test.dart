@@ -4,16 +4,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/data/modelos/modelos_contribuicoes_time.dart';
+import 'package:frontend/i18n/generated/strings.g.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/widgets/sobre_time/painel_linha_tempo_contribuidor.dart';
-
-const Map<String, String> _resumoEvandro = {
-  'pt': 'Conduziu o marketing, o growth e a divulgação do Aresta.',
-  'en': 'Led marketing, growth, and publicity for Aresta.',
-  'es': 'Lideró el marketing, el growth y la difusión de Aresta.',
-  'de': 'Leitete Marketing, Growth und Öffentlichkeitsarbeit für Aresta.',
-  'nl': 'Leidde marketing, growth en publiciteit voor Aresta.',
-};
 
 Future<void> _montar(
   WidgetTester tester,
@@ -75,7 +68,6 @@ void main() {
             data: DateTime.utc(2026, 11, 1),
             precisao: PrecisaoDataContribuicao.mesAproximado,
           ),
-          resumo: _resumoEvandro,
         ),
         animacaoEntrada: controlador,
         aoFechar: () => fechou = true,
@@ -89,7 +81,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.text('Conduziu o marketing, o growth e a divulgação do Aresta.'),
+        find.text(t.comunidade.timeResumos.evandro),
         findsOneWidget,
       );
       expect(find.textContaining('commits'), findsNothing);
@@ -125,7 +117,6 @@ void main() {
             data: DateTime.utc(2026, 1, 1),
             precisao: PrecisaoDataContribuicao.mes,
           ),
-          resumo: _resumoEvandro,
         ),
       );
 

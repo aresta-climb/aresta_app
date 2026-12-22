@@ -3,137 +3,205 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:frontend/idioma/controlador_idioma_app.dart';
-import 'package:frontend/idioma/modelo_idioma_app.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:frontend/i18n/generated/strings.g.dart';
+import 'package:frontend/idioma/controlador_idioma_app.dart';
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
-
-  setUp(() {
-    SharedPreferences.setMockInitialValues({});
-    ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
-  });
-
   tearDown(() {
     ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
   });
 
-  group('ControladorIdiomaApp', () {
+  group('ControladorIdiomaApp (Detecção Cold Start, Slang e Datas)', () {
     test(
-      'inicia em português por padrão e restaura idioma persistido ao carregar do disco',
+      'carregarDoDisco prioriza preferência salva (BCP 47 ou legada), depois lista completa de locales do SO e fallback global en',
       () async {
+        // 1. Sem preferência salva + lista SO com idioma não suportado seguido de japonês -> ja
+        SharedPreferences.setMockInitialValues({});
+        final prefsVazio = await SharedPreferences.getInstance();
+        final ctrlJa = ControladorIdiomaApp.criarIsolado();
+        await ctrlJa.carregarDoDisco(
+          prefsInjetado: prefsVazio,
+          localesSistemaInjetados: const [Locale('ko', 'KR'), Locale('ja', 'JP')],
+        );
+        expect(ctrlJa.idiomaAtual, IdiomaApp.japones);
+
+        // 2. Sem preferência salva + lista SO com pt-PT -> negociação hierárquica resolve pt-BR
+        final ctrlPtPt = ControladorIdiomaApp.criarIsolado();
+        await ctrlPtPt.carregarDoDisco(
+          prefsInjetado: prefsVazio,
+          localesSistemaInjetados: const [Locale('pt', 'PT')],
+        );
+        expect(ctrlPtPt.idiomaAtual, IdiomaApp.portugues);
+
+        // 3. Sem preferência salva + apenas idiomas não suportados -> fallback en
+        final ctrlEn = ControladorIdiomaApp.criarIsolado();
+        await ctrlEn.carregarDoDisco(
+          prefsInjetado: prefsVazio,
+          localesSistemaInjetados: const [Locale('ko', 'KR'), Locale('ru', 'RU')],
+        );
+        expect(ctrlEn.idiomaAtual, IdiomaApp.ingles);
+
+        // 4. Preferência salva prevalece sobre SO (incluindo código legado 'pt')
         SharedPreferences.setMockInitialValues({
-          ControladorIdiomaApp.chavePreferenciaIdioma: 'nl',
+          ControladorIdiomaApp.chavePreferenciaIdioma: 'pt',
         });
-        final prefs = await SharedPreferences.getInstance();
-        final controlador = ControladorIdiomaApp.criarIsolado();
+        final prefsLegadoPt = await SharedPreferences.getInstance();
+        final ctrlLegado = ControladorIdiomaApp.criarIsolado();
+        await ctrlLegado.carregarDoDisco(
+          prefsInjetado: prefsLegadoPt,
+          localesSistemaInjetados: const [Locale('en', 'US')],
+        );
+        expect(ctrlLegado.idiomaAtual, IdiomaApp.portugues);
 
-        expect(controlador.idiomaAtual, IdiomaApp.portugues);
+        SharedPreferences.setMockInitialValues({
+          ControladorIdiomaApp.chavePreferenciaIdioma: 'ar',
+        });
+        final prefsAr = await SharedPreferences.getInstance();
+        final ctrlAr = ControladorIdiomaApp.criarIsolado();
+        await ctrlAr.carregarDoDisco(
+          prefsInjetado: prefsAr,
+          localesSistemaInjetados: const [Locale('pt', 'BR')],
+        );
+        expect(ctrlAr.idiomaAtual, IdiomaApp.arabe);
 
-        var notificacoes = 0;
-        controlador.notificadorIdioma.addListener(() => notificacoes++);
+        // 5. Sem injeção explícita usa SharedPreferences.getInstance() e PlatformDispatcher
+        SharedPreferences.setMockInitialValues({
+          ControladorIdiomaApp.chavePreferenciaIdioma: 'ja',
+        });
+        final ctrlPadrao = ControladorIdiomaApp.criarIsolado();
+        await ctrlPadrao.carregarDoDisco();
+        expect(ctrlPadrao.idiomaAtual, IdiomaApp.japones);
 
-        await controlador.carregarDoDisco(prefsInjetado: prefs);
-        expect(controlador.idiomaAtual, IdiomaApp.holandes);
-        expect(notificacoes, 1);
-
-        // Recarregar o mesmo valor salvo não dispara notificação redundante
-        await controlador.carregarDoDisco();
-        expect(controlador.idiomaAtual, IdiomaApp.holandes);
-        expect(notificacoes, 1);
+        // 6. Plural cardinal em pt-BR cobre 0, 1 e 2+
+        ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
+        expect(LocaleSettings.currentLocale, AppLocale.ptBr);
+        expect(t.comum.aplicarResultados(n: 0), contains('0'));
+        expect(t.comum.aplicarResultados(n: 1), contains('1'));
+        expect(t.comum.aplicarResultados(n: 3), contains('3'));
       },
     );
 
     test(
-      'persiste novo idioma em SharedPreferences e notifica ouvintes apenas quando o idioma muda',
+      'definirIdioma sincroniza LocaleSettings global do slang e persiste tag BCP 47 em SharedPreferences',
       () async {
+        SharedPreferences.setMockInitialValues({});
         final prefs = await SharedPreferences.getInstance();
-        final controlador = ControladorIdiomaApp.criarIsolado();
 
-        var notificacoes = 0;
-        controlador.notificadorIdioma.addListener(() => notificacoes++);
-
-        await controlador.definirIdioma(
-          IdiomaApp.espanhol,
+        await ControladorIdiomaApp.instancia.definirIdioma(
+          IdiomaApp.portugues,
           prefsInjetado: prefs,
         );
-        expect(controlador.idiomaAtual, IdiomaApp.espanhol);
-        expect(notificacoes, 1);
         expect(
           prefs.getString(ControladorIdiomaApp.chavePreferenciaIdioma),
-          'es',
+          'pt-BR',
+        );
+        expect(LocaleSettings.currentLocale, AppLocale.ptBr);
+
+        await ControladorIdiomaApp.instancia.definirIdioma(
+          IdiomaApp.arabe,
+          prefsInjetado: prefs,
         );
 
-        await controlador.definirIdioma(IdiomaApp.espanhol);
-        expect(notificacoes, 1);
+        expect(ControladorIdiomaApp.instancia.idiomaAtual, IdiomaApp.arabe);
+        expect(LocaleSettings.currentLocale, AppLocale.ar);
+        expect(
+          prefs.getString(ControladorIdiomaApp.chavePreferenciaIdioma),
+          'ar',
+        );
+
+        // Valida as 6 categorias plurais CLDR do Árabe no slang compilado
+        final p0 = t.comum.atualizadoHaDias(n: 0);
+        final p1 = t.comum.atualizadoHaDias(n: 1);
+        final p2 = t.comum.atualizadoHaDias(n: 2);
+        final p3 = t.comum.atualizadoHaDias(n: 3);
+        final p11 = t.comum.atualizadoHaDias(n: 11);
+        final p100 = t.comum.atualizadoHaDias(n: 100);
+        expect({p0, p1, p2, p3, p11, p100}.length, greaterThanOrEqualTo(5));
+        expect(p3, contains('3'));
+        expect(p11, contains('11'));
+        expect(p100, contains('100'));
+
+        ControladorIdiomaApp.instancia.definirIdiomaEmMemoria(IdiomaApp.frances);
+        expect(LocaleSettings.currentLocale, AppLocale.fr);
       },
     );
 
-    test(
-      'cicla sequencialmente pelos cinco idiomas e restaura o padrão em memória sincronamente',
-      () async {
-        final controlador = ControladorIdiomaApp.criarIsolado();
+    test('formatarDataExtensoLegal formata datas ISO via DateFormat.yMMMMd em todos os scripts', () async {
+      await ControladorIdiomaApp.garantirFormatacaoDatasInicializada();
 
-        expect(await controlador.ciclarProximoIdioma(), IdiomaApp.ingles);
-        expect(await controlador.ciclarProximoIdioma(), IdiomaApp.espanhol);
-        expect(await controlador.ciclarProximoIdioma(), IdiomaApp.alemao);
-        expect(await controlador.ciclarProximoIdioma(), IdiomaApp.holandes);
-        expect(await controlador.ciclarProximoIdioma(), IdiomaApp.portugues);
+      expect(
+        ControladorIdiomaApp.formatarDataExtensoLegal(
+          '2026-10-25',
+          idioma: IdiomaApp.portugues,
+        ),
+        contains('2026'),
+      );
+      expect(
+        ControladorIdiomaApp.formatarDataExtensoLegal(
+          '2026-10-25',
+          idioma: IdiomaApp.ingles,
+        ),
+        contains('October 25, 2026'),
+      );
+      expect(
+        ControladorIdiomaApp.formatarDataExtensoLegal(
+          '2026-10-25',
+          idioma: IdiomaApp.japones,
+        ),
+        contains('2026年10月25日'),
+      );
+      expect(
+        ControladorIdiomaApp.formatarDataExtensoLegal(
+          '2026-10-25',
+          idioma: IdiomaApp.arabe,
+        ),
+        contains('2026'),
+      );
+      expect(
+        ControladorIdiomaApp.formatarDataExtensoLegal('invalida'),
+        'invalida',
+      );
+    });
 
-        await controlador.definirIdioma(IdiomaApp.alemao);
-        expect(controlador.idiomaAtual, IdiomaApp.alemao);
+    testWidgets('context.textos e context.idiomaApp reagem a TranslationProvider e funcionam isoladamente', (tester) async {
+      late String tituloIsolado;
+      late IdiomaApp idiomaIsolado;
 
-        controlador.restaurarPadraoEmMemoria();
-        expect(controlador.idiomaAtual, IdiomaApp.portugues);
-
-        // Idempotente quando já está em português
-        controlador.restaurarPadraoEmMemoria();
-        expect(controlador.idiomaAtual, IdiomaApp.portugues);
-      },
-    );
-
-    testWidgets(
-      'EscopoIdiomaApp reconstrói dependentes ao trocar idioma e recorre à instância global quando ausente da árvore',
-      (tester) async {
-        final controladorIsolado = ControladorIdiomaApp.criarIsolado();
-
-        await tester.pumpWidget(
-          EscopoIdiomaApp(
-            notificador: controladorIsolado.notificadorIdioma,
-            child: Directionality(
-              textDirection: TextDirection.ltr,
-              child: Builder(
-                builder: (context) {
-                  final idioma = EscopoIdiomaApp.observar(context);
-                  return Text('escopo:${idioma.regiaoIso}');
-                },
-              ),
-            ),
+      // 1. Sem TranslationProvider (widget isolado)
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) {
+              tituloIsolado = context.textos.navegacao.inicio;
+              idiomaIsolado = context.idiomaApp;
+              return Text(tituloIsolado);
+            },
           ),
-        );
+        ),
+      );
+      expect(tituloIsolado, 'INÍCIO');
+      expect(idiomaIsolado, IdiomaApp.portugues);
 
-        expect(find.text('escopo:BR'), findsOneWidget);
-
-        await controladorIsolado.definirIdioma(IdiomaApp.holandes);
-        await tester.pump();
-        expect(find.text('escopo:NL'), findsOneWidget);
-
-        // Sem EscopoIdiomaApp na árvore, recorre à instância global
-        await ControladorIdiomaApp.instancia.definirIdioma(IdiomaApp.alemao);
-        await tester.pumpWidget(
-          Directionality(
-            textDirection: TextDirection.ltr,
-            child: Builder(
+      // 2. Com TranslationProvider reativo
+      await tester.pumpWidget(
+        TranslationProvider(
+          child: MaterialApp(
+            home: Builder(
               builder: (context) {
-                final idioma = EscopoIdiomaApp.observar(context);
-                return Text('global:${idioma.regiaoIso}');
+                return Text(
+                  '${context.idiomaApp.siglaIso}:${context.textos.navegacao.inicio}',
+                );
               },
             ),
           ),
-        );
-        expect(find.text('global:DE'), findsOneWidget);
-      },
-    );
+        ),
+      );
+      expect(find.text('PT:INÍCIO'), findsOneWidget);
+
+      ControladorIdiomaApp.instancia.definirIdiomaEmMemoria(IdiomaApp.ingles);
+      await tester.pump();
+      expect(find.text('EN:HOME'), findsOneWidget);
+    });
   });
 }

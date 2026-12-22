@@ -3,7 +3,7 @@
 
 import '../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../aresta_api/proto/generated/indice.pb.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
 import '../../services/dataset/modelos/metadados_indice.dart';
 import '../../services/repositorio_dataset.dart';
 
@@ -175,7 +175,7 @@ class _CardCroquiMetadados extends CardCroquiViewModel {
 
   @override
   String get titulo => _metadados.nome.trim().isEmpty
-      ? tr(ChaveTexto.comumSemNomeCaixaAlta)
+      ? t.comum.semNomeCaixaAlta
       : _metadados.nome.trim().toUpperCase();
 
   @override
@@ -207,8 +207,8 @@ class _CardCroquiMetadados extends CardCroquiViewModel {
 
   @override
   String get textoEstatisticas {
-    final sLbl = tr(ChaveTexto.modSetoresMinusculo);
-    final eLbl = tr(ChaveTexto.modEscaladasMinusculo);
+    final sLbl = t.modalidades.setoresMinusculo;
+    final eLbl = t.modalidades.escaladasMinusculo;
     if (!_metadados.hasPrecomputados()) return '0 $sLbl • 0 $eLbl';
     final p = _metadados.precomputados;
     final base = '${p.totalSetores} $sLbl • ${p.totalEscaladas} $eLbl';
@@ -217,25 +217,25 @@ class _CardCroquiMetadados extends CardCroquiViewModel {
     final List<String> modalidades = [];
     if (p.totalBoulders > 0) {
       modalidades.add(
-        '${p.totalBoulders} ${tr(ChaveTexto.modBouldersMinusculo)}',
+        '${p.totalBoulders} ${t.modalidades.bouldersMinusculo}',
       );
     }
     if (p.totalEsportivas > 0) {
       modalidades.add(
-        '${p.totalEsportivas} ${tr(ChaveTexto.modEsportivasMinusculo)}',
+        '${p.totalEsportivas} ${t.modalidades.esportivasMinusculo}',
       );
     }
     if (p.totalMoveis > 0) {
-      modalidades.add('${p.totalMoveis} ${tr(ChaveTexto.modMoveisMinusculo)}');
+      modalidades.add('${p.totalMoveis} ${t.modalidades.moveisMinusculo}');
     }
     if (p.totalMultiplasEnfiadas > 0) {
       modalidades.add(
-        '${p.totalMultiplasEnfiadas} ${tr(ChaveTexto.modMultiplasEnfiadasMinusculo)}',
+        '${p.totalMultiplasEnfiadas} ${t.modalidades.multiplasEnfiadasMinusculo}',
       );
     }
     if (p.totalHighlines > 0) {
       modalidades.add(
-        '${p.totalHighlines} ${tr(ChaveTexto.modHighlinesMinusculo)}',
+        '${p.totalHighlines} ${t.modalidades.highlinesMinusculo}',
       );
     }
     if (modalidades.isNotEmpty) {
@@ -279,7 +279,7 @@ class _CardCroquiCroqui extends CardCroquiViewModel {
         ? _croqui.nome.trim()
         : (_croqui.picos.isNotEmpty ? _croqui.picos.first.nome.trim() : '');
     return nomeFonte.isEmpty
-        ? tr(ChaveTexto.comumSemNomeCaixaAlta)
+        ? t.comum.semNomeCaixaAlta
         : nomeFonte.toUpperCase();
   }
 
@@ -290,7 +290,7 @@ class _CardCroquiCroqui extends CardCroquiViewModel {
         ? _croqui.picos.first.estado.trim()
         : '';
     return localFonte.isEmpty
-        ? tr(ChaveTexto.comumLocalDesconhecido)
+        ? t.comum.localDesconhecido
         : localFonte.toUpperCase();
   }
 
@@ -360,8 +360,8 @@ class _CardCroquiCroqui extends CardCroquiViewModel {
 
   @override
   String get textoEstatisticas {
-    final sLbl = tr(ChaveTexto.modSetoresMinusculo);
-    final eLbl = tr(ChaveTexto.modEscaladasMinusculo);
+    final sLbl = t.modalidades.setoresMinusculo;
+    final eLbl = t.modalidades.escaladasMinusculo;
     if (_croqui.picos.isNotEmpty && _croqui.picos.first.hasPrecomputados()) {
       final stats = _croqui.picos.first.precomputados;
       return '${stats.totalSetores} $sLbl • ${stats.totalEscaladas} $eLbl';
@@ -464,7 +464,7 @@ class _CardCroquiMapa extends CardCroquiViewModel {
 
   @override
   String get titulo =>
-      (_mapa['nome']?.toString() ?? tr(ChaveTexto.comumPico)).toUpperCase();
+      (_mapa['nome']?.toString() ?? t.comum.pico).toUpperCase();
 
   @override
   String get localizacao => (_mapa['local']?.toString() ?? '').toUpperCase();
@@ -475,7 +475,7 @@ class _CardCroquiMapa extends CardCroquiViewModel {
   @override
   String get textoEstatisticas =>
       _mapa['stats']?.toString() ??
-      '0 ${tr(ChaveTexto.modSetoresMinusculo)} • 0 ${tr(ChaveTexto.modEscaladasMinusculo)}';
+      '0 ${t.modalidades.setoresMinusculo} • 0 ${t.modalidades.escaladasMinusculo}';
 
   @override
   String get caminhoMiniatura =>
@@ -577,7 +577,7 @@ List<CardCroquiViewModel> projetarCroquisSalvosOffline(
   return dataset.picosBaixados.map((pico) {
     final stats = pico.estatisticas;
     final textoStats = stats != null
-        ? '${stats.totalSetores} ${tr(ChaveTexto.modSetoresMinusculo)} • ${stats.totalVias} ${tr(ChaveTexto.modEscaladasMinusculo)}'
+        ? '${stats.totalSetores} ${t.modalidades.setoresMinusculo} • ${stats.totalVias} ${t.modalidades.escaladasMinusculo}'
         : '';
     return CardCroquiViewModel(
       id: pico.id,

@@ -3,88 +3,152 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'modelo_idioma_app.dart';
+import '../i18n/generated/strings.g.dart';
+import 'catalogo_idiomas_app.dart';
+
+export 'catalogo_idiomas_app.dart';
 
 /// Gerenciador reativo global do idioma selecionado pelo usuário no Aresta Climb.
 ///
-/// Mantém o [IdiomaApp] ativo em memória ([notificadorIdioma]), notifica instantaneamente
-/// toda a árvore de interface gráfica via [EscopoIdiomaApp] / [ValueListenable] e persiste
-/// a escolha localmente em [SharedPreferences] para funcionamento 100% offline.
+/// Sincroniza simultaneamente [LocaleSettings] do `slang` (motor `O(1)` de tradução),
+/// [notificadorIdioma] (para listeners/ViewModels e reconstrução do `MaterialApp`) e a
+/// persistência offline em [SharedPreferences].
 class ControladorIdiomaApp {
   /// Chave de armazenamento local em [SharedPreferences].
   static const String chavePreferenciaIdioma = 'idioma_app_selecionado';
 
   static final ControladorIdiomaApp instancia = ControladorIdiomaApp._interno();
 
-  ControladorIdiomaApp._interno()
-    : notificadorIdioma = ValueNotifier<IdiomaApp>(IdiomaApp.portugues);
+  static bool _datasInicializadas = false;
 
-  /// Construtor isolado para testes determinísticos de persistência e reatividade.
+  ControladorIdiomaApp._interno()
+      : notificadorIdioma = ValueNotifier<IdiomaApp>(IdiomaApp.portugues) {
+    LocaleSettings.setPluralResolverSync(
+      language: 'pt',
+      cardinalResolver: (n, {zero, one, two, few, many, other}) => n == 0
+          ? (zero ?? other ?? '')
+          : (n == 1 ? (one ?? other ?? '') : (other ?? '')),
+    );
+    notificadorIdioma.addListener(() {
+      _sincronizarSlang(notificadorIdioma.value);
+    });
+  }
+
+  /// Construtor isolado para testes determinísticos de detecção, persistência e reatividade.
   @visibleForTesting
   ControladorIdiomaApp.criarIsolado({
     IdiomaApp idiomaInicial = IdiomaApp.portugues,
   }) : notificadorIdioma = ValueNotifier<IdiomaApp>(idiomaInicial);
 
-  /// Notificador reativo observado pelas telas, abas, modais e ViewModels.
+  /// Notificador reativo observado pelo `MaterialApp`, telas e ViewModels.
   final ValueNotifier<IdiomaApp> notificadorIdioma;
 
   /// Idioma atualmente ativo em todo o aplicativo.
   IdiomaApp get idiomaAtual => notificadorIdioma.value;
 
-  /// Carrega o idioma salvo no dispositivo durante o Cold Start.
-  Future<void> carregarDoDisco({SharedPreferences? prefsInjetado}) async {
-    final prefs = prefsInjetado ?? await SharedPreferences.getInstance();
-    final codigoSalvo = prefs.getString(chavePreferenciaIdioma);
-    final resolvido = IdiomaApp.deCodigoIso(codigoSalvo);
-    if (notificadorIdioma.value != resolvido) {
-      notificadorIdioma.value = resolvido;
-    }
+  /// Garante a inicialização idempotente das tabelas de formatação de data do `intl`.
+  static Future<void> garantirFormatacaoDatasInicializada() async {
+    if (_datasInicializadas) return;
+    await initializeDateFormatting();
+    _datasInicializadas = true;
   }
 
-  /// Altera imediatamente o idioma ativo em toda a interface e persiste a preferência.
+  /// Carrega o idioma inicial no Cold Start seguindo a ordem da PEA-0023 (§3.2):
+  /// 1. Preferência persistida em [SharedPreferences] (BCP 47 ou código legado);
+  /// 2. Lista ordenada completa [PlatformDispatcher.instance.locales] (ou [localesSistemaInjetados]);
+  /// 3. Fallback global [IdiomaApp.ingles] (`en`).
+  Future<void> carregarDoDisco({
+    SharedPreferences? prefsInjetado,
+    List<Locale>? localesSistemaInjetados,
+  }) async {
+    await garantirFormatacaoDatasInicializada();
+    final prefs = prefsInjetado ?? await SharedPreferences.getInstance();
+    final codigoSalvo = prefs.getString(chavePreferenciaIdioma);
+    final localesSistema =
+        localesSistemaInjetados ?? PlatformDispatcher.instance.locales;
+    final resolvido = IdiomaApp.resolverParaColdStart(
+      codigoPersistido: codigoSalvo,
+      localesSistema: localesSistema,
+    );
+    _aplicarIdiomaEmMemoria(resolvido);
+  }
+
+  /// Altera imediatamente o idioma ativo em toda a interface (`slang` + `MaterialApp`)
+  /// e persiste a tag BCP 47 localmente em [SharedPreferences].
   Future<void> definirIdioma(
     IdiomaApp novoIdioma, {
     SharedPreferences? prefsInjetado,
   }) async {
+    _aplicarIdiomaEmMemoria(novoIdioma);
+    final prefs = prefsInjetado ?? await SharedPreferences.getInstance();
+    await prefs.setString(chavePreferenciaIdioma, novoIdioma.codigoBcp47);
+  }
+
+  /// Aplica sincronamente [idioma] em memória e no `slang` (sem I/O de disco),
+  /// útil em `tearDown` de testes unitários e de widget.
+  void definirIdiomaEmMemoria(IdiomaApp idioma) {
+    _aplicarIdiomaEmMemoria(idioma);
+  }
+
+  /// Restaura sincronamente para Português em `tearDown` de testes sem exigir I/O assíncrono.
+  void restaurarPadraoEmMemoria() {
+    _aplicarIdiomaEmMemoria(IdiomaApp.portugues);
+  }
+
+  void _sincronizarSlang(IdiomaApp idioma) {
+    if (LocaleSettings.currentLocale != idioma.appLocale) {
+      LocaleSettings.setLocaleSync(idioma.appLocale);
+    }
+  }
+
+  void _aplicarIdiomaEmMemoria(IdiomaApp novoIdioma) {
+    if (identical(this, instancia)) {
+      _sincronizarSlang(novoIdioma);
+    }
     if (notificadorIdioma.value != novoIdioma) {
       notificadorIdioma.value = novoIdioma;
     }
-    final prefs = prefsInjetado ?? await SharedPreferences.getInstance();
-    await prefs.setString(chavePreferenciaIdioma, novoIdioma.codigoIso);
   }
 
-  /// Alterna ciclicamente para o próximo idioma (`PT -> EN -> ES -> DE -> NL -> PT`).
-  Future<IdiomaApp> ciclarProximoIdioma({
-    SharedPreferences? prefsInjetado,
-  }) async {
-    final proximo = idiomaAtual.proximoNaRotacao;
-    await definirIdioma(proximo, prefsInjetado: prefsInjetado);
-    return proximo;
-  }
-
-  /// Restaura sincronamente para Português em tearDown de testes sem exigir I/O assíncrono.
-  void restaurarPadraoEmMemoria() {
-    if (notificadorIdioma.value != IdiomaApp.portugues) {
-      notificadorIdioma.value = IdiomaApp.portugues;
+  /// Formata uma data ISO (`YYYY-MM-DD`) por extenso no idioma ativo usando `DateFormat.yMMMMd`.
+  static String formatarDataExtensoLegal(
+    String dataIsoCurta, {
+    IdiomaApp? idioma,
+  }) {
+    final partes = dataIsoCurta.split('-');
+    if (partes.length != 3) return dataIsoCurta;
+    final ano = int.tryParse(partes[0]);
+    final mes = int.tryParse(partes[1]);
+    final dia = int.tryParse(partes[2]);
+    if (ano == null || mes == null || dia == null || mes < 1 || mes > 12 || dia < 1 || dia > 31) {
+      return dataIsoCurta;
     }
+    final alvo = idioma ?? instancia.idiomaAtual;
+    final data = DateTime(ano, mes, dia);
+    return DateFormat.yMMMMd(alvo.locale.toLanguageTag()).format(data);
   }
 }
 
-/// Provedor reativo de árvore ([InheritedNotifier]) que reconstrói automaticamente qualquer
-/// widget consumidor sempre que o idioma do aplicativo for alterado.
-class EscopoIdiomaApp extends InheritedNotifier<ValueListenable<IdiomaApp>> {
-  const EscopoIdiomaApp({
-    super.key,
-    required ValueListenable<IdiomaApp> notificador,
-    required super.child,
-  }) : super(notifier: notificador);
+/// Extensões reativas sobre [BuildContext] integradas ao [TranslationProvider] do `slang`.
+extension ExtensaoTraducaoContexto on BuildContext {
+  /// Obtém a árvore tipada de traduções [Translations] do `slang`, inscrevendo este
+  /// [BuildContext] em [TranslationProvider] quando presente na árvore e recorrendo a
+  /// [LocaleSettings.instance.currentTranslations] em testes isolados de widgets.
+  Translations get textos {
+    final herdado = dependOnInheritedWidgetOfExactType<
+        InheritedLocaleData<AppLocale, Translations>>();
+    return herdado?.translations ?? LocaleSettings.instance.currentTranslations;
+  }
 
-  /// Inscreve [context] nas mudanças de idioma quando presente na árvore, recorrendo
-  /// de forma transparente à instância global em testes unitários de widgets isolados.
-  static IdiomaApp observar(BuildContext context) {
-    final escopo =
-        context.dependOnInheritedWidgetOfExactType<EscopoIdiomaApp>();
-    return escopo?.notifier?.value ?? ControladorIdiomaApp.instancia.idiomaAtual;
+  /// Idioma atualmente ativo observado reativamente neste [BuildContext].
+  IdiomaApp get idiomaApp {
+    final herdado = dependOnInheritedWidgetOfExactType<
+        InheritedLocaleData<AppLocale, Translations>>();
+    final tag = herdado?.locale.flutterLocale.toLanguageTag() ??
+        ControladorIdiomaApp.instancia.idiomaAtual.codigoBcp47;
+    return IdiomaApp.tentarDeCodigoIso(tag) ?? IdiomaApp.portugues;
   }
 }

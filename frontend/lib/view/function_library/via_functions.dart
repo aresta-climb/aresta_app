@@ -5,7 +5,8 @@ import 'package:flutter/material.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../data/modelos/dados_cartao_compartilhamento.dart';
 import '../../data/modelos/interacao_via.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
+import '../../i18n/generated/strings.g.dart';
 import '../../navigation/construtor_reativo_pagina.dart';
 import '../../navigation/funcoes_navegacao.dart';
 import '../../theme/cores_app.dart';
@@ -166,6 +167,9 @@ class CorpoDetalhesVia extends StatefulWidget {
   /// Grupo pai opcional.
   final Grupo? grupo;
 
+  /// Objeto Croqui pai opcional para carregamento de traduções.
+  final Croqui? croqui;
+
   /// Indica se a navegação partiu diretamente da `MapaPage`.
   final bool fromMapaPage;
 
@@ -183,6 +187,7 @@ class CorpoDetalhesVia extends StatefulWidget {
     this.pico,
     this.setor,
     this.grupo,
+    this.croqui,
     this.fromMapaPage = false,
     this.viewModel,
     this.cadernetaViewModel,
@@ -292,15 +297,15 @@ class _CorpoDetalhesViaState extends State<CorpoDetalhesVia> {
       construtorViewModel: _cadernetaViewModel.criarViewModelRegistro,
       onSalvo: (cadenaSalva) {
         final mensagem = cadenaSalva.isCadena
-            ? tr(ChaveTexto.cadCadenaSalvaToast)
-            : tr(ChaveTexto.cadTentativaSalvaToast);
+            ? t.caderneta.cadenaSalvaToast
+            : t.caderneta.tentativaSalvaToast;
         despachanteSnack.exibir(
           texto: mensagem,
           duracao: _viewModel.possuiUid
               ? const Duration(seconds: 4)
               : const Duration(seconds: 2),
           rotuloAcao: _viewModel.possuiUid
-              ? tr(ChaveTexto.shareAcaoToastCaderneta)
+              ? t.compartilhamento.acaoToastCaderneta
               : null,
           aoAcionar: _viewModel.possuiUid
               ? () {
@@ -338,9 +343,9 @@ class _CorpoDetalhesViaState extends State<CorpoDetalhesVia> {
 
         _viewModel.iniciarResolucaoAlertaComDesfazer(alerta.uid);
         despachanteSnack.exibir(
-          texto: tr(ChaveTexto.alertaResolvidoToast),
+          texto: t.alerta.resolvidoToast,
           duracao: const Duration(seconds: 4),
-          rotuloAcao: tr(ChaveTexto.comumDesfazer),
+          rotuloAcao: t.comum.desfazer,
           aoAcionar: () => _viewModel.desfazerResolucaoAlerta(alerta.uid),
         );
       },
@@ -356,8 +361,8 @@ class _CorpoDetalhesViaState extends State<CorpoDetalhesVia> {
             );
             despachanteSnack.exibir(
               texto: ok
-                  ? tr(ChaveTexto.alertaAtualizadoToast)
-                  : tr(ChaveTexto.alertaFalhaAtualizarToast),
+                  ? t.alerta.atualizadoToast
+                  : t.alerta.falhaAtualizarToast,
               duracao: const Duration(seconds: 2),
             );
           },
@@ -372,7 +377,7 @@ class _CorpoDetalhesViaState extends State<CorpoDetalhesVia> {
           final ok = await _viewModel.excluirAlerta(alerta.uid);
           if (ok) {
             despachanteSnack.exibir(
-              texto: tr(ChaveTexto.alertaExcluidoToast),
+              texto: t.alerta.excluidoToast,
               duracao: const Duration(seconds: 2),
             );
           }
@@ -396,7 +401,7 @@ class _CorpoDetalhesViaState extends State<CorpoDetalhesVia> {
         final ok = await _viewModel.editarComentario(nota.uid, novoTexto);
         if (ok) {
           despachanteSnack.exibir(
-            texto: tr(ChaveTexto.viaComentarioAtualizadoToast),
+            texto: t.via.comentarioAtualizadoToast,
             duracao: const Duration(seconds: 2),
           );
         }
@@ -420,7 +425,7 @@ class _CorpoDetalhesViaState extends State<CorpoDetalhesVia> {
       final ok = await _viewModel.excluirComentario(nota.uid);
       if (ok) {
         despachanteSnack.exibir(
-          texto: tr(ChaveTexto.viaComentarioExcluidoToast),
+          texto: t.via.comentarioExcluidoToast,
           duracao: const Duration(seconds: 2),
         );
       }
@@ -454,7 +459,7 @@ class _CorpoDetalhesViaState extends State<CorpoDetalhesVia> {
     final copiou = await _viewModel.copiarChavePix();
     if (copiou) {
       despachanteSnack.exibir(
-        texto: tr(ChaveTexto.viaPixManutencaoCopiadoToast),
+        texto: t.via.pixManutencaoCopiadoToast,
         duracao: const Duration(seconds: 2),
       );
     }
@@ -485,7 +490,7 @@ class _CorpoDetalhesViaState extends State<CorpoDetalhesVia> {
           children: [
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -573,10 +578,7 @@ class _CorpoDetalhesViaState extends State<CorpoDetalhesVia> {
                                               minHeight: 32,
                                             ),
                                             visualDensity: VisualDensity.compact,
-                                            tooltip: context.tr(
-                                              ChaveTexto
-                                                  .shareSeloAscensaoTooltip,
-                                            ),
+                                            tooltip: context.textos.compartilhamento.seloAscensaoTooltip,
                                             onPressed: () =>
                                                 _abrirCompartilhamentoEscalada(
                                                   context,
@@ -600,7 +602,7 @@ class _CorpoDetalhesViaState extends State<CorpoDetalhesVia> {
                                     ],
                                     const SizedBox(height: 6),
                                     Align(
-                                      alignment: Alignment.centerLeft,
+                                      alignment: AlignmentDirectional.centerStart,
                                       child: InkWell(
                                         key: const Key('btn_ver_caderneta_via'),
                                         borderRadius: BorderRadius.circular(8),
@@ -614,9 +616,7 @@ class _CorpoDetalhesViaState extends State<CorpoDetalhesVia> {
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
                                               Text(
-                                                context.tr(
-                                                  ChaveTexto.cadVerNaCaderneta,
-                                                ),
+                                                context.textos.caderneta.verNaCaderneta,
                                                 style: TextStyle(
                                                   color:
                                                       _cadernetaViewModel

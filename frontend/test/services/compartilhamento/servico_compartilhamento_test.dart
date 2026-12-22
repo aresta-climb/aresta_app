@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import 'package:frontend/data/modelos/dados_cartao_compartilhamento.dart';
-import 'package:frontend/idioma/tradutor_app.dart';
+import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/services/compartilhamento/servico_compartilhamento.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/telemetria.dart';

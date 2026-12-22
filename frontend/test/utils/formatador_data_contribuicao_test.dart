@@ -3,7 +3,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/data/modelos/modelos_contribuicoes_time.dart';
-import 'package:frontend/idioma/tradutor_app.dart';
+import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/utils/formatador_data_contribuicao.dart';
 
 void main() {
@@ -62,7 +62,6 @@ void main() {
           data: DateTime.utc(2026, 1, 1),
           precisao: PrecisaoDataContribuicao.mes,
         ),
-        resumo: const {'pt': 'App'},
       );
       final encerrado = MembroContribuidor(
         id: 'lorena',
@@ -79,7 +78,6 @@ void main() {
           data: DateTime.utc(2026, 11, 1),
           precisao: PrecisaoDataContribuicao.mesAproximado,
         ),
-        resumo: const {'pt': 'Design'},
       );
 
       expect(

@@ -3,7 +3,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import '../idioma/tradutor_app.dart';
+import '../idioma/controlador_idioma_app.dart';
 import '../theme/cores_app.dart';
 import '../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../view/view_models/home_view_model.dart';
@@ -43,14 +43,14 @@ class ArestaHomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     return Container(
       color: context.colors.deepBasalt,
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+      padding: const EdgeInsetsDirectional.fromSTEB(24, 16, 24, 8),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Flexible(
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.center,
@@ -65,7 +65,7 @@ class ArestaHomeAppBar extends StatelessWidget implements PreferredSizeWidget {
                     onTap: () => exibirModalBetaAberto(context),
                     borderRadius: BorderRadius.circular(6),
                     child: Stack(
-                      alignment: Alignment.centerLeft,
+                      alignment: AlignmentDirectional.centerStart,
                       children: [
                         Padding(
                           padding: const EdgeInsets.only(top: 7, bottom: 5),
@@ -75,7 +75,6 @@ class ArestaHomeAppBar extends StatelessWidget implements PreferredSizeWidget {
                               fontFamily: 'Montserrat',
                               fontWeight: FontWeight.w700,
                               fontSize: 15.5,
-                              letterSpacing: 0.5,
                               color: context.colors.chalkWhite,
                             ),
                           ),
@@ -98,7 +97,7 @@ class ArestaHomeAppBar extends StatelessWidget implements PreferredSizeWidget {
             children: [
               IconButton(
                 icon: Icon(Icons.sync, color: context.colors.ashGrey),
-                tooltip: context.tr(ChaveTexto.homeSincronizarTooltip),
+                tooltip: context.textos.home.sincronizarTooltip,
                 onPressed: () => _executarSincronizacao(context),
               ),
               buildFeedbackButton(context, color: context.colors.ashGrey),

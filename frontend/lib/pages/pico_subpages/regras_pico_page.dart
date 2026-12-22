@@ -3,7 +3,7 @@
 
 import 'package:flutter/material.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../navigation/funcoes_navegacao.dart';
 import '../../theme/cores_app.dart';
 import '../../view/function_library/biblioteca_funcoes_comuns.dart';
@@ -51,19 +51,20 @@ class RegrasPicoPage extends StatelessWidget {
           backgroundColor: context.colors.deepBasalt,
           appBar: buildCommonAppBar(
             context,
-            context.tr(ChaveTexto.picoRegrasTitulo),
+            context.textos.pico.regrasTitulo,
             subtitle: pico.nome,
             backgroundColor: context.colors.deepBasalt,
             foregroundColor: context.colors.chalkWhite,
           ),
           body: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
+            padding: EdgeInsetsDirectional.fromSTEB(
               20,
               20,
               20,
               20 + MediaQuery.of(context).padding.bottom,
             ),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (vm.exibirConteudoBaseRegras) ...[
                   OfflineMarkdown(

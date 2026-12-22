@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
 
 Widget buildGPSBody() {
   return Builder(
     builder: (context) => Center(
       child: Text(
-        context.tr(ChaveTexto.picoGpsEmBreve),
+        context.textos.pico.gpsEmBreve,
         style: const TextStyle(color: Colors.white),
       ),
     ),

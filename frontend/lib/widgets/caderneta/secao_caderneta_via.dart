@@ -3,7 +3,8 @@
 
 import 'package:flutter/material.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../navigation/funcoes_navegacao.dart';
 import '../../theme/cores_app.dart';
 import '../../view/view_models/secao_caderneta_via_view_model.dart';
@@ -61,14 +62,14 @@ class _SecaoCadernetaViaState extends State<SecaoCadernetaVia> {
       onSalvo: (cadenaSalva) {
         if (!context.mounted) return;
         final mensagem = cadenaSalva.isCadena
-            ? tr(ChaveTexto.cadCadenaSalvaToast)
-            : tr(ChaveTexto.cadTentativaSalvaToast);
+            ? t.caderneta.cadenaSalvaToast
+            : t.caderneta.tentativaSalvaToast;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(mensagem),
             duration: const Duration(seconds: 3),
             action: SnackBarAction(
-              label: tr(ChaveTexto.cadVerNaCaderneta),
+              label: t.caderneta.verNaCaderneta,
               onPressed: () => AppNav.toCaderneta(context),
             ),
           ),
@@ -144,7 +145,7 @@ class _SecaoCadernetaViaState extends State<SecaoCadernetaVia> {
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
                       child: Text(
-                        context.tr(ChaveTexto.cadVerNaCaderneta),
+                        context.textos.caderneta.verNaCaderneta,
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w800,

@@ -3,7 +3,8 @@
 
 import 'package:flutter/material.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 import '../../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../../view/view_models/subpaginas_pico_view_model.dart';
@@ -14,12 +15,14 @@ import '../../widgets/pico_menu_card.dart';
 class ApoiePicoPage extends StatelessWidget {
   final Pico pico;
   final String cragId;
+  final Croqui? croqui;
   final SubpaginasPicoViewModel? viewModel;
 
   const ApoiePicoPage({
     super.key,
     required this.pico,
     required this.cragId,
+    this.croqui,
     this.viewModel,
   });
 
@@ -29,6 +32,7 @@ class ApoiePicoPage extends StatelessWidget {
         SubpaginasPicoViewModel(
           pico: pico,
           cragId: cragId,
+          croqui: croqui,
         );
 
     return ValueListenableBuilder<IdiomaApp>(
@@ -38,11 +42,11 @@ class ApoiePicoPage extends StatelessWidget {
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
           appBar: buildCommonAppBar(
             context,
-            context.tr(ChaveTexto.picoSubApoieTitulo),
+            context.textos.pico.subApoieTitulo,
             subtitle: pico.nome,
           ),
           body: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
+            padding: EdgeInsetsDirectional.fromSTEB(
               20,
               20,
               20,
@@ -52,11 +56,8 @@ class ApoiePicoPage extends StatelessWidget {
               children: [
                 if (vm.temChavePix)
                   PicoMenuCard(
-                    title: context.tr(ChaveTexto.picoSubDoacaoPix),
-                    subtitle: context.tr(
-                      ChaveTexto.picoSubDoacaoPixSubtitulo,
-                      {'chave': pico.chavePixManutencao},
-                    ),
+                    title: context.textos.pico.subDoacaoPix,
+                    subtitle: context.textos.pico.subDoacaoPixSubtitulo(chave: pico.chavePixManutencao),
                     icon: Icons.attach_money,
                     iconColor: Colors.green,
                     backgroundColor: context.colors.caveShadow,
@@ -67,7 +68,7 @@ class ApoiePicoPage extends StatelessWidget {
                       vm.copiarChavePix();
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text(tr(ChaveTexto.picoSubPixCopiadoToast)),
+                          content: Text(t.pico.subPixCopiadoToast),
                           backgroundColor: context.colors.mossRock,
                         ),
                       );
@@ -75,10 +76,8 @@ class ApoiePicoPage extends StatelessWidget {
                   ),
                 if (vm.temPatrocinadores)
                   PicoMenuCard(
-                    title: context.tr(ChaveTexto.picoSubPatrocinador),
-                    subtitle: context.tr(
-                      ChaveTexto.picoSubPatrocinadorSubtitulo,
-                    ),
+                    title: context.textos.pico.subPatrocinador,
+                    subtitle: context.textos.pico.subPatrocinadorSubtitulo,
                     icon: Icons.star_border,
                     iconColor: context.colors.dryMoss,
                     backgroundColor: context.colors.caveShadow,
@@ -88,8 +87,8 @@ class ApoiePicoPage extends StatelessWidget {
                     onTap: vm.abrirContatoPatrocinio,
                   ),
                 PicoMenuCard(
-                  title: context.tr(ChaveTexto.picoSubEnviarInfo),
-                  subtitle: context.tr(ChaveTexto.picoSubEnviarInfoSubtitulo),
+                  title: context.textos.pico.subEnviarInfo,
+                  subtitle: context.textos.pico.subEnviarInfoSubtitulo,
                   icon: Icons.camera_alt_outlined,
                   iconColor: context.colors.rustIron,
                   backgroundColor: context.colors.caveShadow,

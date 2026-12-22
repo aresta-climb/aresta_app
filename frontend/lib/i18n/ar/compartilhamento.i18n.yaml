@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+confiraPico: "اطّلع على مخطط تسلق {pico}{loc} في Aresta:\n{url}"
+confiraGrupo: "اطّلع على {grupo} في {pico} على Aresta:\n{url}"
+confiraSetor: "اطّلع على {setor} في {pico} على Aresta:\n{url}"
+confiraEscalada: "اطّلع على {via}{grau}{setor} في {pico} على Aresta:\n{url}"
+modalTitulo: "مشاركة"
+modalSubtitulo: "اختر بين بطاقة مرئية للقصص (Stories) أو رابط قابل للنقر"
+btnImagemStories: "مشاركة صورة (Stories)"
+btnLinkRapido: "مشاركة رابط (WhatsApp)"
+linkCopiadoParaStoriesToast: "تم نسخ الرابط! الصقه في ملصق الرابط في القصص (Stories) إذا أردت."
+acaoToastCaderneta: "مشاركة"
+seloAscensaoTooltip: "مشاركة الإنجاز"
+cardTipoPico: "موقع تسلق"
+cardTipoGrupo: "مجموعة قطاعات"
+cardTipoSetor: "قطاع تسلق"
+cardFaixaGraus: "درجات الصعوبة {faixa}"
+cardContagemSetores(plural):
+  zero: "لا توجد قطاعات"
+  one: "قطاع واحد"
+  two: "قطاعان"
+  few: "{n} قطاعات"
+  many: "{n} قطاعًا"
+  other: "{n} قطاع"
+cardContagemEscaladas(plural):
+  zero: "لا توجد مسارات تسلق"
+  one: "مسار تسلق واحد"
+  two: "مسارا تسلق"
+  few: "{n} مسارات تسلق"
+  many: "{n} مسار تسلق"
+  other: "{n} مسار تسلق"

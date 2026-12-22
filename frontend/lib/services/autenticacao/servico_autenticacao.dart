@@ -5,7 +5,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../../aresta_api/openapi/generated/dart/identidade_perfil.dart';
 import '../../data/modelos/perfil_escalador.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
 import '../caderneta/repositorio_caderneta.dart';
 import '../firebase/app_logger.dart';
 import '../firebase/remote_config.dart';
@@ -213,7 +213,7 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
         partes[1].startsWith('.') ||
         partes[1].endsWith('.')) {
       throw ExcecaoAutenticacao(
-        tr(ChaveTexto.authSrvEmailInvalido),
+        t.auth.srvEmailInvalido,
         ehErroUsuario: true,
       );
     }
@@ -225,7 +225,7 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
     final normalizado = codigo.replaceAll(RegExp(r'\s+'), '');
     if (!_regexCodigoOtp.hasMatch(normalizado)) {
       throw ExcecaoAutenticacao(
-        tr(ChaveTexto.authValidacaoCodigo6Digitos),
+        t.auth.validacaoCodigo6Digitos,
         ehErroUsuario: true,
       );
     }
@@ -236,7 +236,7 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
     final anonKey = _obterAnonKeySupabase().trim();
     if (anonKey.isEmpty) {
       throw ExcecaoAutenticacao(
-        tr(ChaveTexto.authServicoIndisponivel),
+        t.auth.servicoIndisponivel,
         ehErroUsuario: false,
         causaTecnica: 'supabaseAnonKey vazia em ServicoAutenticacaoLocal',
       );

@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+inicio: "HOME"
+explorar: "EXPLORE"
+meusCroquis: "TOPOS"
+comunidade: "COMMUNITY"
+perfil: "PROFILE"
+inicioCurto: "Home"
+gps: "GPS"
+mapaGlobalTitulo: "Global Map"
+qrTituloPagina: "Scan QR Code"
+qrAponteCamera: "Point your camera at the\nrepository QR Code"
+gpsDesligadoUltimaConhecida: "GPS is off; centering on your last known location."
+gpsAtiveAparelho: "Turn on device GPS to center on your location."
+gpsPermissaoNegada: "Location permission denied."
+gpsSinalIndisponivel: "Could not get a GPS signal right now."

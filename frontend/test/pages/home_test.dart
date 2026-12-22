@@ -18,7 +18,8 @@ import 'package:frontend/widgets/micro_badge_beta.dart';
 import 'package:frontend/widgets/modal_beta_aberto.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/services/editor_croqui.dart';
-import 'package:frontend/idioma/tradutor_app.dart';
+import 'package:frontend/i18n/generated/strings.g.dart';
+import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/view/view_models/home_view_model.dart';
 
 class _FakePathProviderPlatform extends PathProviderPlatform
@@ -248,15 +249,15 @@ void main() {
     await tester.drag(listViewFinder, const Offset(-2500, 0));
     await tester.pumpAndSettle();
 
-    expect(find.text('VER MAIS ->'), findsOneWidget);
-    await tester.tap(find.text('VER MAIS ->'));
+    expect(find.text('VER MAIS'), findsOneWidget);
+    await tester.tap(find.text('VER MAIS'));
     await tester.pumpAndSettle();
 
     expect(abaSelecionada, equals(1));
   });
 
   testWidgets(
-    'HomePage exibe bolha de idioma na boas-vindas e atualiza textos ao alternar entre PT, EN, ES, DE e NL',
+    'HomePage não exibe bolha de idioma e atualiza textos reativamente ao alterar idioma pelo controlador',
     (tester) async {
       addTearDown(ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria);
       repo.activeDataset.value = TopoDataset(
@@ -265,27 +266,19 @@ void main() {
       );
 
       await tester.pumpWidget(
-        EscopoIdiomaApp(
-          notificador: ControladorIdiomaApp.instancia.notificadorIdioma,
-          child: createTestWidget(),
-        ),
+        TranslationProvider(child: createTestWidget()),
       );
       await tester.pump();
 
-      final bolhaHome = find.byKey(const Key('bolha_idioma_home'));
-      expect(bolhaHome, findsOneWidget);
+      expect(find.byKey(const Key('bolha_idioma_home')), findsNothing);
       expect(find.text('BEM VINDO!'), findsOneWidget);
 
-      await tester.tap(bolhaHome);
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('opcao_bolha_idioma_nl')));
+      await ControladorIdiomaApp.instancia.definirIdioma(IdiomaApp.holandes);
       await tester.pumpAndSettle();
 
       expect(find.text('WELKOM!'), findsOneWidget);
 
-      await tester.tap(bolhaHome);
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('opcao_bolha_idioma_en')));
+      await ControladorIdiomaApp.instancia.definirIdioma(IdiomaApp.ingles);
       await tester.pumpAndSettle();
 
       expect(find.text('WELCOME!'), findsOneWidget);

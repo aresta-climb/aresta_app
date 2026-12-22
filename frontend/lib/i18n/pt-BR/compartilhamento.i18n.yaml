@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+confiraPico: "Confira o croqui de {pico}{loc} no Aresta:\n{url}"
+confiraGrupo: "Confira {grupo}, em {pico}, no Aresta:\n{url}"
+confiraSetor: "Confira {setor}, em {pico}, no Aresta:\n{url}"
+confiraEscalada: "Confira {via}{grau}{setor}, em {pico}, no Aresta:\n{url}"
+modalTitulo: "Compartilhar"
+modalSubtitulo: "Escolha entre card visual para Stories ou link clicável"
+btnImagemStories: "Compartilhar Imagem (Stories)"
+btnLinkRapido: "Compartilhar Link (WhatsApp)"
+linkCopiadoParaStoriesToast: "Link copiado! Cole na figurinha de Link nos Stories se quiser."
+acaoToastCaderneta: "Compartilhar"
+seloAscensaoTooltip: "Compartilhar conquista"
+cardTipoPico: "PICO DE ESCALADA"
+cardTipoGrupo: "GRUPO DE SETORES"
+cardTipoSetor: "SETOR DE ESCALADA"
+cardFaixaGraus: "Graus {faixa}"
+cardContagemSetores(plural):
+  one: "1 setor"
+  other: "{n} setores"
+cardContagemEscaladas(plural):
+  one: "1 escalada"
+  other: "{n} escaladas"

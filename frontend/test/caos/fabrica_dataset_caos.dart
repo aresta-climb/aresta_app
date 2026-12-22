@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:feedback/feedback.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -19,7 +20,8 @@ import 'package:frontend/data/modelos/modelos_clima_pico.dart';
 import 'package:frontend/data/modelos/perfil_escalador.dart';
 import 'package:frontend/data/modelos/tipo_ascensao.dart';
 import 'package:frontend/data/modelos/tipo_escalada.dart';
-import 'package:frontend/idioma/tradutor_app.dart';
+import 'package:frontend/i18n/generated/strings.g.dart';
+import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/navigation/funcoes_navegacao.dart';
 import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
@@ -781,33 +783,34 @@ class AmbienteAppCaos {
             : TargetPlatform.android;
 
         await tester.pumpWidget(
-          ValueListenableBuilder<IdiomaApp>(
-            valueListenable: ControladorIdiomaApp.instancia.notificadorIdioma,
-            builder: (context, idiomaAtual, _) {
-              return BetterFeedback(
-                localizationsDelegates: [GlobalFeedbackLocalizationsDelegate()],
-                localeOverride: idiomaAtual.localeFeedbackCompativel,
-                child: MaterialApp(
-                  themeMode: ThemeMode.dark,
-                  theme: construirTemaClaro().copyWith(
-                    platform: plataformaAlvo,
+          TranslationProvider(
+            child: ValueListenableBuilder<IdiomaApp>(
+              valueListenable: ControladorIdiomaApp.instancia.notificadorIdioma,
+              builder: (context, idiomaAtual, _) {
+                return BetterFeedback(
+                  localizationsDelegates: [GlobalFeedbackLocalizationsDelegate()],
+                  localeOverride: idiomaAtual.localeFeedbackCompativel,
+                  child: MaterialApp(
+                    locale: idiomaAtual.locale,
+                    supportedLocales: AppLocaleUtils.supportedLocales,
+                    localizationsDelegates:
+                        GlobalMaterialLocalizations.delegates,
+                    themeMode: ThemeMode.dark,
+                    theme: construirTemaClaro().copyWith(
+                      platform: plataformaAlvo,
+                    ),
+                    darkTheme: construirTemaEscuro().copyWith(
+                      platform: plataformaAlvo,
+                    ),
+                    home: TreeNavigationWrapper(
+                      key: TreeNavigationWrapper.navKey,
+                      datasetRepo: repo,
+                      syncService: syncService,
+                    ),
                   ),
-                  darkTheme: construirTemaEscuro().copyWith(
-                    platform: plataformaAlvo,
-                  ),
-                  builder: (context, child) => EscopoIdiomaApp(
-                    notificador:
-                        ControladorIdiomaApp.instancia.notificadorIdioma,
-                    child: child!,
-                  ),
-                  home: TreeNavigationWrapper(
-                    key: TreeNavigationWrapper.navKey,
-                    datasetRepo: repo,
-                    syncService: syncService,
-                  ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         );
         await tester.pump();

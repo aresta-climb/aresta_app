@@ -80,8 +80,8 @@ class GraficoHistoricoChuvaPico extends StatelessWidget {
                 return Expanded(
                   child: Padding(
                     key: Key('barra_chuva_dia_$i'),
-                    padding: EdgeInsets.only(
-                      right: i < historico.barras.length - 1 ? 3 : 0,
+                    padding: EdgeInsetsDirectional.only(
+                      end: i < historico.barras.length - 1 ? 3 : 0,
                     ),
                     child: Semantics(
                       label: barra.rotuloAcessibilidade,

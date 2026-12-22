@@ -3,7 +3,7 @@
 
 import 'package:flutter/material.dart';
 import '../../data/modelos/dados_cartao_compartilhamento.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 import '../provedor_imagem_aresta.dart';
 
@@ -94,8 +94,8 @@ class _CartaoCompartilhamentoArestaState
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
         gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
           colors: [Color(0xFF0E1114), Color(0xFF171C21)],
         ),
       ),
@@ -132,7 +132,6 @@ class _CartaoCompartilhamentoArestaState
                       color: cores.beastHide,
                       fontSize: 10,
                       fontWeight: FontWeight.w800,
-                      letterSpacing: 0.5,
                     ),
                   ),
                 ),
@@ -159,12 +158,11 @@ class _CartaoCompartilhamentoArestaState
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          context.tr(ChaveTexto.viaClassica),
+                          context.textos.via.classica,
                           style: const TextStyle(
                             color: Color(0xFFFDE68A),
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
-                            letterSpacing: 0.4,
                           ),
                         ),
                       ],
@@ -337,14 +335,13 @@ class _CartaoCompartilhamentoArestaState
                 Flexible(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
+                    alignment: AlignmentDirectional.centerStart,
                     child: Text(
                       'Aresta Climb  •  arestaclimb.com  •  @arestaclimb',
                       style: TextStyle(
                         color: cores.ashGrey,
                         fontSize: 10.5,
                         fontWeight: FontWeight.w600,
-                        letterSpacing: 0.2,
                       ),
                     ),
                   ),
@@ -406,10 +403,7 @@ class _CartaoCompartilhamentoArestaState
                       ),
                     ),
                     child: Text(
-                      context.tr(
-                        ChaveTexto.viaLinhaNumero,
-                        {'n': rotuloLinha},
-                      ),
+                      context.textos.via.linhaNumero(n: rotuloLinha),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 10.5,

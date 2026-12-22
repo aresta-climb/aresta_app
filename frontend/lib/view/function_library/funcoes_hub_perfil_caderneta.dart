@@ -3,7 +3,7 @@
 
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 
 /// Constrói um [ImageProvider] a partir de uma URL remota (`http`/`https`) ou Data URI (`data:image/...;base64,...`).
@@ -145,7 +145,7 @@ Widget buildCabecalhoHubPerfil({
                 border: Border.all(color: const Color(0xFF3F4248)),
               ),
               child: Text(
-                context.tr(ChaveTexto.perfilEditarBtn),
+                context.textos.perfil.editarBtn,
                 style: TextStyle(
                   color: cores.chalkWhite,
                   fontSize: 12,
@@ -186,7 +186,7 @@ Widget buildBarraMetricasHub({
                 corIcone: corCadenas,
                 corBorda: corCadenas.withValues(alpha: 0.28),
                 valor: '$totalCadenas',
-                rotulo: context.tr(ChaveTexto.perfilMetricaCadenas),
+                rotulo: context.textos.perfil.metricaCadenas,
               ),
             ),
             const SizedBox(width: 8),
@@ -197,7 +197,7 @@ Widget buildBarraMetricasHub({
                 corIcone: corTentativas,
                 corBorda: corTentativas.withValues(alpha: 0.28),
                 valor: '$totalTentativas',
-                rotulo: context.tr(ChaveTexto.perfilMetricaTentativas),
+                rotulo: context.textos.perfil.metricaTentativas,
               ),
             ),
             const SizedBox(width: 8),
@@ -208,7 +208,7 @@ Widget buildBarraMetricasHub({
                 corIcone: corPicos,
                 corBorda: corPicos.withValues(alpha: 0.22),
                 valor: '$totalPicos',
-                rotulo: context.tr(ChaveTexto.perfilMetricaPicos),
+                rotulo: context.textos.perfil.metricaPicos,
               ),
             ),
             const SizedBox(width: 8),
@@ -219,7 +219,7 @@ Widget buildBarraMetricasHub({
                 corIcone: corVias,
                 corBorda: corVias.withValues(alpha: 0.28),
                 valor: '$totalVias',
-                rotulo: context.tr(ChaveTexto.perfilMetricaVias),
+                rotulo: context.textos.perfil.metricaVias,
               ),
             ),
           ],
@@ -291,7 +291,6 @@ Widget buildCardMetricaHub({
                   color: Color(0xFF94A3B8),
                   fontSize: 9.5,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: 0.4,
                 ),
               ),
             ),
@@ -320,7 +319,7 @@ Widget buildMenuOpcoesHub({
             buildItemMenuHub(
               key: const Key('item_menu_entrar_conta'),
               icone: Icons.login_rounded,
-              titulo: context.tr(ChaveTexto.perfilEntrarConta),
+              titulo: context.textos.perfil.entrarConta,
               onTap: onEntrarNaConta,
             ),
             const SizedBox(height: 10),
@@ -328,7 +327,7 @@ Widget buildMenuOpcoesHub({
           buildItemMenuHub(
             key: const Key('item_menu_minha_caderneta'),
             icone: Icons.menu_book_outlined,
-            titulo: context.tr(ChaveTexto.perfilMinhaCaderneta),
+            titulo: context.textos.perfil.minhaCaderneta,
             onTap: onAbrirCaderneta,
           ),
           if (atalhoCroquisOffline != null) ...[
@@ -344,21 +343,21 @@ Widget buildMenuOpcoesHub({
           buildItemMenuHub(
             key: const Key('item_menu_configuracoes'),
             icone: Icons.settings_outlined,
-            titulo: context.tr(ChaveTexto.configTitulo),
+            titulo: context.textos.configuracoes.titulo,
             onTap: onAbrirConfiguracoes,
           ),
           const SizedBox(height: 10),
           buildItemMenuHub(
             key: const Key('item_menu_dados_privacidade'),
             icone: Icons.lock_outline_rounded,
-            titulo: context.tr(ChaveTexto.perfilDadosPrivacidade),
+            titulo: context.textos.perfil.dadosPrivacidade,
             onTap: onAbrirDadosPrivacidade,
           ),
           const SizedBox(height: 10),
           buildItemMenuHub(
             key: const Key('item_menu_sair'),
             icone: Icons.logout_rounded,
-            titulo: context.tr(ChaveTexto.perfilSair),
+            titulo: context.textos.perfil.sair,
             onTap: onConfirmarSaida,
             isPerigo: true,
           ),

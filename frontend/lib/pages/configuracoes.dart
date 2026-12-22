@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
-import '../idioma/tradutor_app.dart';
+import '../idioma/controlador_idioma_app.dart';
 import '../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../view/function_library/funcoes_configuracoes.dart';
 import '../view/view_models/configuracoes_view_model.dart';
@@ -66,10 +66,10 @@ class _SettingsPageState extends State<SettingsPage> {
           backgroundColor: Colors.transparent,
           body: Column(
             children: [
-              buildCommonAppBar(context, context.tr(ChaveTexto.configTitulo)),
+              buildCommonAppBar(context, context.textos.configuracoes.titulo),
               Expanded(
                 child: ListView(
-                  padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + recuoInferior),
+                  padding: EdgeInsetsDirectional.fromSTEB(16, 16, 16, 16 + recuoInferior),
                   children: [
                     const CartaoPreferenciaIdioma(),
                     const SizedBox(height: 16),

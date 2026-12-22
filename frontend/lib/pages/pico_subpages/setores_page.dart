@@ -3,7 +3,8 @@
 
 import 'package:flutter/material.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../navigation/funcoes_navegacao.dart';
 import '../../services/firebase/telemetria.dart';
 import '../../theme/cores_app.dart';
@@ -202,7 +203,7 @@ class _SetoresPageState extends State<SetoresPage>
         widget.pico.setoresOuGrupos,
         _todasEscaladas,
       );
-      return '${tr(ChaveTexto.buscaSetores)} $contador';
+      return '${t.home.buscaSetores} $contador';
     }
 
     final nomePlural = ExtratorDetalhesTecnicosVia.traduzirRotuloModalidade(
@@ -358,7 +359,7 @@ class _SetoresPageState extends State<SetoresPage>
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: buildCommonAppBar(
         context,
-        context.tr(ChaveTexto.setorTituloPagina),
+        context.textos.pico.setorTituloPagina,
         subtitle: widget.pico.nome,
       ),
       body: CustomScrollView(
@@ -367,7 +368,7 @@ class _SetoresPageState extends State<SetoresPage>
           if (hasMap)
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 8),
                 child: MapaThumbnail(
                   mapas: widget.pico.mapasGerais.conteudo.mapas,
                   cragId: widget.cragId,
@@ -434,7 +435,7 @@ class _SetoresPageState extends State<SetoresPage>
 
           // 3. Conteúdo da aba ativa: Lista de Setores ou Lista de Escaladas
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(
+            padding: EdgeInsetsDirectional.fromSTEB(
               16,
               12,
               16,
@@ -473,8 +474,8 @@ class _SetoresPageState extends State<SetoresPage>
                 const SizedBox(height: 12),
                 Text(
                   picoSemSetores
-                      ? context.tr(ChaveTexto.setorNenhumSetorCadastrado)
-                      : context.tr(ChaveTexto.setorNenhumSetorFiltrado),
+                      ? context.textos.pico.setorNenhumSetorCadastrado
+                      : context.textos.pico.setorNenhumSetorFiltrado,
                   textAlign: TextAlign.center,
                   style: TextStyle(color: colors.ashGrey, fontSize: 14),
                 ),
@@ -547,7 +548,7 @@ class _SetoresPageState extends State<SetoresPage>
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  context.tr(ChaveTexto.setorNenhumaEscaladaFiltrada),
+                  context.textos.pico.setorNenhumaEscaladaFiltrada,
                   textAlign: TextAlign.center,
                   style: TextStyle(color: colors.ashGrey, fontSize: 14),
                 ),

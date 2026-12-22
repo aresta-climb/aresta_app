@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+perguntaTipo: "¿Sobre qué es tu sugerencia?"
+sobreCroqui: "Sobre el Croquis"
+sobreApp: "Sobre la App"
+hintDescricao: "Describe el problema o sugerencia..."
+avisoPublico: "Comentario público. No se exponen datos personales."
+enviarBtn: "Enviar"
+recebidoObrigado: "¡Comentarios recibidos! Muchas gracias por ayudar a mejorar la app."
+indisponivelSemAtestacao: "La verificación automática no está disponible en este sistema Android modificado. ¡Envía tu reporte por los canales de nuestra comunidad (WhatsApp o GitHub)!"

@@ -3,7 +3,7 @@
 
 import 'package:flutter/material.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import 'biblioteca_funcoes_comuns.dart';
 import 'pico_functions.dart';
 import 'markdown_offline.dart';
@@ -59,7 +59,7 @@ Widget buildGrupoBody(
         const SizedBox(height: 16),
         if (sortedSetores.isEmpty)
           Text(
-            context.tr(ChaveTexto.setorNenhumSetorDisponivel),
+            context.textos.pico.setorNenhumSetorDisponivel,
             style: TextStyle(color: fishBone),
           )
         else
@@ -94,14 +94,14 @@ Widget buildGrupoSortGrid(
     children: [
       _buildSortCard(
         context: context,
-        label: context.tr(ChaveTexto.filtroPadrao),
+        label: context.textos.pico.filtroPadrao,
         icon: Icons.grid_view_rounded,
         isActive: currentMode == GrupoSortMode.original,
         onTap: () => onSortChanged?.call(GrupoSortMode.original),
       ),
       _buildSortCard(
         context: context,
-        label: context.tr(ChaveTexto.filtroAlfabetico),
+        label: context.textos.pico.filtroAlfabetico,
         icon: Icons.sort_by_alpha,
         isActive:
             currentMode == GrupoSortMode.alphaAsc ||
@@ -151,7 +151,6 @@ Widget _buildSortCard({
               color: isActive ? activeColor : inactiveColor,
               fontWeight: FontWeight.bold,
               fontSize: 12,
-              letterSpacing: 1.0,
             ),
           ),
         ],

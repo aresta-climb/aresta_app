@@ -4,7 +4,8 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../data/modelos/modelos_clima_pico.dart';
 import '../../services/clima/servico_clima_altimetria.dart';
 import '../../services/firebase/telemetria.dart';
@@ -256,9 +257,9 @@ class PicoViewModel extends ChangeNotifier {
   /// Texto de dica do botão de pesquisa na barra superior.
   String get tooltipBusca {
     if (isPicoBoulderArea(pico)) {
-      return tr(ChaveTexto.picoBuscarBoulderTooltip);
+      return t.pico.buscarBoulderTooltip;
     }
-    return tr(ChaveTexto.picoBuscarViaTooltip);
+    return t.pico.buscarViaTooltip;
   }
 
   /// Data e hora formatada da última sincronização ou atualização do croqui.
@@ -335,29 +336,29 @@ class PicoViewModel extends ChangeNotifier {
       final List<String> modalidades = [];
       if (totalEsportivas > 0) {
         modalidades.add(
-          '$totalEsportivas ${tr(ChaveTexto.modEsportivasMinusculo)}',
+          '$totalEsportivas ${t.modalidades.esportivasMinusculo}',
         );
       }
       if (totalBoulders > 0) {
         modalidades.add(
-          '$totalBoulders ${tr(ChaveTexto.modBouldersMinusculo)}',
+          '$totalBoulders ${t.modalidades.bouldersMinusculo}',
         );
       }
       if (totalMoveis > 0) {
-        modalidades.add('$totalMoveis ${tr(ChaveTexto.modMoveisMinusculo)}');
+        modalidades.add('$totalMoveis ${t.modalidades.moveisMinusculo}');
       }
       if (totalMultiplasEnfiadas > 0) {
         modalidades.add(
-          '$totalMultiplasEnfiadas ${tr(ChaveTexto.modMultiplasEnfiadasMinusculo)}',
+          '$totalMultiplasEnfiadas ${t.modalidades.multiplasEnfiadasMinusculo}',
         );
       }
       if (totalHighlines > 0) {
         modalidades.add(
-          '$totalHighlines ${tr(ChaveTexto.modHighlinesMinusculo)}',
+          '$totalHighlines ${t.modalidades.highlinesMinusculo}',
         );
       }
 
-      statsText = ' • $totalVias ${tr(ChaveTexto.modEscaladasMinusculo)}';
+      statsText = ' • $totalVias ${t.modalidades.escaladasMinusculo}';
       if (modalidades.isNotEmpty) {
         statsText += ' (${modalidades.join(', ')})';
       }
@@ -365,7 +366,7 @@ class PicoViewModel extends ChangeNotifier {
 
     final prefixoLocal = localizacao;
     final resumoSetores =
-        '$setoresCount ${tr(ChaveTexto.modSetoresCaixaAlta)}$statsText';
+        '$setoresCount ${t.modalidades.setoresCaixaAlta}$statsText';
     return prefixoLocal.isNotEmpty
         ? '$prefixoLocal • $resumoSetores'
         : resumoSetores;
@@ -475,7 +476,7 @@ class PicoViewModel extends ChangeNotifier {
     final paginasRegras = regras;
     if (conteudoBase.isNotEmpty && paginasRegras.isEmpty) {
       return AbrirPaginaTextoDiretaPico(
-        titulo: tr(ChaveTexto.picoCardRegrasTitulo),
+        titulo: t.pico.cardRegrasTitulo,
         conteudo: conteudoBase,
       );
     }
@@ -497,7 +498,7 @@ class PicoViewModel extends ChangeNotifier {
     if (!temAssociacaoLocal) {
       if (conteudoBase.isNotEmpty && paginasComunidade.isEmpty) {
         return AbrirPaginaTextoDiretaPico(
-          titulo: tr(ChaveTexto.picoCardComunidadeTitulo),
+          titulo: t.pico.cardComunidadeTitulo,
           conteudo: conteudoBase,
         );
       }

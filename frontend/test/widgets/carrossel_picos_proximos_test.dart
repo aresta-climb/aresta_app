@@ -731,7 +731,7 @@ void main() {
 
         expect(find.text('PICO FINITO 5'), findsOneWidget);
         expect(find.text('PICO FINITO 0'), findsNothing);
-        expect(find.text('VER MAIS ->'), findsNothing);
+        expect(find.text('VER MAIS'), findsNothing);
       },
     );
 
@@ -793,10 +793,10 @@ void main() {
         await tester.drag(listViewFinder, const Offset(-2500, 0));
         await tester.pumpAndSettle();
 
-        expect(find.text('VER MAIS ->'), findsOneWidget);
+        expect(find.text('VER MAIS'), findsOneWidget);
         expect(find.text('PICO MAIS 0'), findsNothing);
 
-        await tester.tap(find.text('VER MAIS ->'));
+        await tester.tap(find.text('VER MAIS'));
         await tester.pumpAndSettle();
 
         expect(verMaisAcionado, isTrue);

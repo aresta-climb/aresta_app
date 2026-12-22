@@ -34,7 +34,8 @@ import 'package:frontend/services/compartilhamento/servico_compartilhamento.dart
 import 'package:frontend/widgets/compartilhamento/modal_compartilhamento_entidade.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/main.dart';
-import 'package:frontend/idioma/tradutor_app.dart';
+import 'package:frontend/i18n/generated/strings.g.dart';
+import 'package:frontend/idioma/controlador_idioma_app.dart';
 import '../fakes/servico_compartilhamento_fake.dart';
 import 'package:frontend/utils/construtor_caminho_trajeto.dart';
 import 'package:frontend/view/view_models/pico_view_model.dart';
@@ -2672,8 +2673,7 @@ void main() {
         );
 
         await tester.pumpWidget(
-          EscopoIdiomaApp(
-            notificador: ControladorIdiomaApp.instancia.notificadorIdioma,
+          TranslationProvider(
             child: MaterialApp(
               theme: construirTemaEscuro(),
               home: PicoDetailsPage(viewModel: vm),
@@ -2682,8 +2682,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final bolhaPico = find.byKey(const Key('bolha_idioma_pico'));
-        expect(bolhaPico, findsOneWidget);
+        expect(find.byKey(const Key('bolha_idioma_pico')), findsNothing);
         expect(
           find.text(
             'Possivelmente úmido (3 dias) - chuva próxima há 1 dia (24/11)',
@@ -2691,9 +2690,7 @@ void main() {
           findsOneWidget,
         );
 
-        await tester.tap(bolhaPico);
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('opcao_bolha_idioma_nl')));
+        await ControladorIdiomaApp.instancia.definirIdioma(IdiomaApp.holandes);
         await tester.pumpAndSettle();
 
         expect(
@@ -2703,9 +2700,7 @@ void main() {
           findsOneWidget,
         );
 
-        await tester.tap(bolhaPico);
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('opcao_bolha_idioma_de')));
+        await ControladorIdiomaApp.instancia.definirIdioma(IdiomaApp.alemao);
         await tester.pumpAndSettle();
 
         expect(

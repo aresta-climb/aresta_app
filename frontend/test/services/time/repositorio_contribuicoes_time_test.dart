@@ -3,7 +3,7 @@
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:frontend/idioma/tradutor_app.dart';
+import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/services/time/repositorio_contribuicoes_time.dart';
 
 /// Fronteira externa (bundle de assets) com conteúdo determinístico corrompido.
@@ -20,7 +20,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test(
-    'carrega o asset real embarcado com as 4 pessoas, períodos corretos, resumos nos 5 idiomas e links HTTPS válidos',
+    'carrega o asset real embarcado com as 4 pessoas, períodos corretos, resumos nos 9 idiomas e links HTTPS válidos',
     () async {
       final conjunto = await RepositorioContribuicoesTime().carregar();
 

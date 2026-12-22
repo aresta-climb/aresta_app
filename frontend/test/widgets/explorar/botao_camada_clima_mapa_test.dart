@@ -5,8 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/data/modelos/modelos_clima_pico.dart';
-import 'package:frontend/idioma/dicionario_en.dart';
-import 'package:frontend/idioma/modelo_idioma_app.dart';
+import 'package:frontend/i18n/generated/strings.g.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
 import 'package:frontend/services/editor_croqui.dart';
@@ -97,7 +96,7 @@ void main() {
         expect(find.textContaining('SRTM'), findsOneWidget);
         expect(find.textContaining('Blue Marble'), findsOneWidget);
         expect(
-          dicionarioIngles[ChaveTexto.explorarAvisoClimaCorpo],
+          AppLocale.en.translations.explorar.avisoClimaCorpo,
           allOf(
             isNot(contains('%')),
             isNot(contains('Open-Meteo')),

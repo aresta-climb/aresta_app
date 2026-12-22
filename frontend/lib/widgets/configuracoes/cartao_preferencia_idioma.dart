@@ -3,11 +3,11 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
-import '../idioma/bandeira_idioma_app.dart';
 
-/// Cartão declarativo na tela de Configurações para alternância direta entre os 5 idiomas do app.
+/// Cartão declarativo na tela de Configurações para alternância direta entre os 9 idiomas do app.
 class CartaoPreferenciaIdioma extends StatelessWidget {
   final ControladorIdiomaApp? controlador;
 
@@ -25,14 +25,9 @@ class CartaoPreferenciaIdioma extends StatelessWidget {
     return ValueListenableBuilder<IdiomaApp>(
       valueListenable: _ctrl.notificadorIdioma,
       builder: (context, idiomaAtual, _) {
-        final titulo = TradutorApp.texto(
-          ChaveTexto.configIdiomaTitulo,
-          idioma: idiomaAtual,
-        );
-        final subtitulo = TradutorApp.texto(
-          ChaveTexto.configIdiomaSubtitulo,
-          idioma: idiomaAtual,
-        );
+        final textos = AppLocaleUtils.parse(idiomaAtual.codigoIso).translations;
+        final titulo = textos.configuracoes.idiomaTitulo;
+        final subtitulo = textos.configuracoes.idiomaSubtitulo;
 
         return Container(
           key: const Key('cartao_preferencia_idioma'),
@@ -59,7 +54,6 @@ class CartaoPreferenciaIdioma extends StatelessWidget {
                       color: cores.chalkWhite,
                       fontSize: 13,
                       fontWeight: FontWeight.w800,
-                      letterSpacing: 1.0,
                     ),
                   ),
                 ],
@@ -128,26 +122,13 @@ class _BolhaIdiomaConfig extends StatelessWidget {
             width: selecionado ? 1.4 : 1.0,
           ),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            BandeiraIdiomaApp(
-              key: Key('bandeira_chip_config_${idioma.codigoIso}'),
-              idioma: idioma,
-              largura: 21,
-              altura: 14.5,
-              raioBorda: 3.5,
-            ),
-            const SizedBox(width: 8),
-            Text(
-              idioma.nomeNativo,
-              style: TextStyle(
-                color: cores.chalkWhite,
-                fontSize: 12.5,
-                fontWeight: selecionado ? FontWeight.w700 : FontWeight.w500,
-              ),
-            ),
-          ],
+        child: Text(
+          idioma.rotuloSeletor,
+          style: TextStyle(
+            color: cores.chalkWhite,
+            fontSize: 12.5,
+            fontWeight: selecionado ? FontWeight.w700 : FontWeight.w500,
+          ),
         ),
       ),
     );

@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+inicio: "ホーム"
+explorar: "探す"
+meusCroquis: "トポ"
+comunidade: "コミュニティ"
+perfil: "プロフィール"
+inicioCurto: "ホーム"
+gps: "GPS"
+mapaGlobalTitulo: "グローバルマップ"
+qrTituloPagina: "QRコードをスキャン"
+qrAponteCamera: "リポジトリのQRコードに\nカメラを向けてください"
+gpsDesligadoUltimaConhecida: "GPSがオフのため、最後に取得した現在地に移動します。"
+gpsAtiveAparelho: "現在地に移動するには端末のGPSをオンにしてください。"
+gpsPermissaoNegada: "位置情報の権限が拒否されました。"
+gpsSinalIndisponivel: "現在GPS信号を取得できません。"

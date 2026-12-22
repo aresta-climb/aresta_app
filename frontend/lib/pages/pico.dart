@@ -6,7 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:frontend/main.dart';
 import '../aresta_api/proto/generated/croqui.pb.dart';
 import '../data/modelos/dados_cartao_compartilhamento.dart';
-import '../idioma/tradutor_app.dart';
+import '../i18n/generated/strings.g.dart';
+import '../idioma/controlador_idioma_app.dart';
 import '../navigation/arvore_navegacao.dart';
 import '../navigation/funcoes_navegacao.dart';
 import '../theme/cores_app.dart';
@@ -18,7 +19,6 @@ import '../view/view_models/pico_view_model.dart';
 import '../widgets/banner_modo_online.dart';
 import '../widgets/clima/selo_umidade_pico.dart';
 import '../widgets/compartilhamento/modal_compartilhamento_entidade.dart';
-import '../widgets/idioma/botao_bolha_idioma.dart';
 import '../widgets/linha_credito_autor.dart';
 import '../widgets/modal_confirmacao_saida.dart';
 import '../widgets/navegacao/botao_voltar_com_retorno_inicio.dart';
@@ -203,7 +203,7 @@ class PicoDetailsPageState extends State<PicoDetailsPage> {
       ..showSnackBar(
         SnackBar(
           content: Text(
-            tr(ChaveTexto.comumBaixando, {'nome': _viewModel.pico.nome}),
+            t.comum.baixando(nome: _viewModel.pico.nome),
           ),
         ),
       );
@@ -217,11 +217,8 @@ class PicoDetailsPageState extends State<PicoDetailsPage> {
         SnackBar(
           content: Text(
             success
-                ? tr(
-                    ChaveTexto.comumSalvoOfflineToast,
-                    {'nome': _viewModel.pico.nome},
-                  )
-                : tr(ChaveTexto.comumFalhaBaixar, {'nome': _viewModel.pico.nome}),
+                ? t.comum.salvoOfflineToast(nome: _viewModel.pico.nome)
+                : t.comum.falhaBaixar(nome: _viewModel.pico.nome),
           ),
           backgroundColor: success ? Colors.green : Colors.red,
         ),
@@ -276,8 +273,8 @@ class PicoDetailsPageState extends State<PicoDetailsPage> {
         SnackBar(
           content: Text(
             success
-                ? tr(ChaveTexto.meusCroquisGuiaRemovidoToast)
-                : tr(ChaveTexto.meusCroquisErroExcluirToast),
+                ? t.meus_croquis.croquisGuiaRemovidoToast
+                : t.meus_croquis.croquisErroExcluirToast,
           ),
           backgroundColor: success
               ? context.colors.dryMoss
@@ -357,17 +354,6 @@ class PicoDetailsPageState extends State<PicoDetailsPage> {
                     ),
                   ),
                 ),
-                actions: const [
-                  Padding(
-                    padding: EdgeInsets.only(right: 10.0),
-                    child: Center(
-                      child: BotaoBolhaIdioma(
-                        key: Key('bolha_idioma_pico'),
-                        sobreFundoFotografico: true,
-                      ),
-                    ),
-                  ),
-                ],
                 flexibleSpace: LayoutBuilder(
                   builder: (BuildContext context, BoxConstraints constraints) {
                     final top = constraints.biggest.height;
@@ -501,7 +487,7 @@ class PicoDetailsPageState extends State<PicoDetailsPage> {
                                 Icons.share_outlined,
                                 color: cores.chalkWhite,
                               ),
-                              tooltip: tr(ChaveTexto.picoCompartilharTooltip),
+                              tooltip: t.pico.compartilharTooltip,
                               onPressed: () {
                                 exibirModalCompartilhamentoEntidade(
                                   context,
@@ -523,7 +509,7 @@ class PicoDetailsPageState extends State<PicoDetailsPage> {
                               Icons.delete_outline,
                               color: cores.chalkWhite,
                             ),
-                            tooltip: tr(ChaveTexto.picoExcluirGuiaTooltip),
+                            tooltip: t.pico.excluirGuiaTooltip,
                             onPressed: _confirmarExclusaoPico,
                           ),
                         ],
@@ -531,8 +517,8 @@ class PicoDetailsPageState extends State<PicoDetailsPage> {
                       const SizedBox(height: 32),
                       if (_viewModel.temRegras)
                         PicoMenuCard(
-                          title: tr(ChaveTexto.picoCardRegrasTitulo),
-                          subtitle: tr(ChaveTexto.picoCardRegrasSubtitulo),
+                          title: t.pico.cardRegrasTitulo,
+                          subtitle: t.pico.cardRegrasSubtitulo,
                           icon: Icons.warning_amber_rounded,
                           iconColor: cores.dryMoss,
                           backgroundColor: cores.caveShadow,
@@ -541,8 +527,8 @@ class PicoDetailsPageState extends State<PicoDetailsPage> {
                           onTap: _abrirSecaoRegras,
                         ),
                       PicoMenuCard(
-                        title: tr(ChaveTexto.picoCardSetoresTitulo),
-                        subtitle: tr(ChaveTexto.picoCardSetoresSubtitulo),
+                        title: t.pico.cardSetoresTitulo,
+                        subtitle: t.pico.cardSetoresSubtitulo,
                         icon: Icons.landscape,
                         iconColor: cores.rustIron,
                         backgroundColor: cores.caveShadow,
@@ -555,8 +541,8 @@ class PicoDetailsPageState extends State<PicoDetailsPage> {
                       ),
                       if (_viewModel.temExplorarLocal)
                         PicoMenuCard(
-                          title: tr(ChaveTexto.picoCardExplorarTitulo),
-                          subtitle: tr(ChaveTexto.picoCardExplorarSubtitulo),
+                          title: t.pico.cardExplorarTitulo,
+                          subtitle: t.pico.cardExplorarSubtitulo,
                           icon: Icons.explore,
                           iconColor: cores.beastHide,
                           backgroundColor: cores.caveShadow,
@@ -572,8 +558,8 @@ class PicoDetailsPageState extends State<PicoDetailsPage> {
                         ),
                       if (_viewModel.temComunidade)
                         PicoMenuCard(
-                          title: tr(ChaveTexto.picoCardComunidadeTitulo),
-                          subtitle: tr(ChaveTexto.picoCardComunidadeSubtitulo),
+                          title: t.pico.cardComunidadeTitulo,
+                          subtitle: t.pico.cardComunidadeSubtitulo,
                           icon: Icons.people_outline,
                           iconColor: cores.rustIron,
                           backgroundColor: cores.caveShadow,
@@ -612,7 +598,7 @@ class PicoDetailsPageState extends State<PicoDetailsPage> {
                   backgroundColor: cores.rustIron,
                   icon: Icon(Icons.map, color: cores.chalkWhite),
                   label: Text(
-                    tr(ChaveTexto.picoVoltarMapaSetor),
+                    t.pico.voltarMapaSetor,
                     style: TextStyle(
                       color: cores.chalkWhite,
                       fontWeight: FontWeight.bold,

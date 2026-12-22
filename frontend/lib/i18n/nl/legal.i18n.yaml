@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+termosTitulo: "Gebruiksvoorwaarden"
+politicaTitulo: "Privacybeleid"
+erroTermos: "Fout bij laden van voorwaarden. Probeer het later opnieuw."
+erroPolitica: "Fout bij laden van privacybeleid."
+bannerAtualizacao: "🌟 Onze juridische documenten zijn bijgewerkt. Lees ze door en bevestig je akkoord."
+dataAtualizacao: "Bijgewerkt op: {data}"
+aceitoEm: "Geaccepteerd op {data} om {hora}"
+concordoCheckbox: "Ik heb de Gebruiksvoorwaarden en het Privacybeleid gelezen en ga akkoord."
+aceitarContinuar: "Voorwaarden accepteren & doorgaan"
+selecionarIdiomaTooltip: "Taal wijzigen"

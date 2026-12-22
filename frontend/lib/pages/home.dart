@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
-import '../idioma/tradutor_app.dart';
+import '../idioma/controlador_idioma_app.dart';
 import '../view/function_library/funcoes_home.dart';
 import '../view/view_models/home_view_model.dart';
 import '../theme/cores_app.dart';
