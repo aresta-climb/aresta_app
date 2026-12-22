@@ -126,7 +126,7 @@ class _MapaPicoMetadados extends MapaPicoViewModel {
   String get localizacao => _metadados.localizacaoFormatada;
 
   @override
-  String get descricao => _metadados.descricao;
+  String get descricao => '';
 
   @override
   String get urlDownload => _baseUrl.isNotEmpty

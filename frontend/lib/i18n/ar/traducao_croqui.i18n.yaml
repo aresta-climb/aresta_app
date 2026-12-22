@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+traduzidoPorIa: "مترجم بالذكاء الاصطناعي"
+traducaoDesatualizada: "قد تكون الترجمة قديمة"
+verOriginal: "عرض النص الأصلي"
+verTraducao: "عرض الترجمة"
+originalEm: "الأصلي ({idioma})"
+seloIaComAcao: "مترجم بالذكاء الاصطناعي · عرض النص الأصلي"
+seloDesatualizadaComAcao: "قد تكون الترجمة قديمة · عرض النص الأصلي"
+seloExibindoOriginalComAcao: "الأصلي ({idioma}) · عرض الترجمة"

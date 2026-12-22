@@ -32,6 +32,9 @@ void main() {
     RegExp(r'\.botoes\b'),
     RegExp(r'\bBotao\b'),
     RegExp(r'\bDestinoBotao\b'),
+    RegExp(r'\bResumoCroqui\([^)]*\b(descricao|resumo)\s*:'),
+    RegExp(r'\bMetadadosIndice\([^)]*\b(descricao|resumo)\s*:'),
+    RegExp(r'\b_?metadados\.(descricao|resumo)\b'),
   ];
 
   test(

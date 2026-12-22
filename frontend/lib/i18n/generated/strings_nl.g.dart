@@ -57,6 +57,7 @@ class TranslationsNl extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$perfil$nl perfil = _Translations$perfil$nl._(_root);
 	@override late final _Translations$pico$nl pico = _Translations$pico$nl._(_root);
 	@override late final _Translations$sistema$nl sistema = _Translations$sistema$nl._(_root);
+	@override late final _Translations$traducao_croqui$nl traducao_croqui = _Translations$traducao_croqui$nl._(_root);
 	@override late final _Translations$via$nl via = _Translations$via$nl._(_root);
 }
 
@@ -939,6 +940,23 @@ class _Translations$sistema$nl extends Translations$sistema$pt_BR {
 	@override String get migracaoTentarNovamente => 'Opnieuw proberen';
 }
 
+// Path: traducao_croqui
+class _Translations$traducao_croqui$nl extends Translations$traducao_croqui$pt_BR {
+	_Translations$traducao_croqui$nl._(TranslationsNl root) : this._root = root, super.internal(root);
+
+	final TranslationsNl _root; // ignore: unused_field
+
+	// Translations
+	@override String get traduzidoPorIa => 'Vertaald door AI';
+	@override String get traducaoDesatualizada => 'Vertaling is mogelijk verouderd';
+	@override String get verOriginal => 'Origineel bekijken';
+	@override String get verTraducao => 'Vertaling bekijken';
+	@override String originalEm({required Object idioma}) => 'Origineel (${idioma})';
+	@override String get seloIaComAcao => 'Vertaald door AI · Origineel bekijken';
+	@override String get seloDesatualizadaComAcao => 'Vertaling is mogelijk verouderd · Origineel bekijken';
+	@override String seloExibindoOriginalComAcao({required Object idioma}) => 'Origineel (${idioma}) · Vertaling bekijken';
+}
+
 // Path: via
 class _Translations$via$nl extends Translations$via$pt_BR {
 	_Translations$via$nl._(TranslationsNl root) : this._root = root, super.internal(root);
@@ -1715,6 +1733,14 @@ extension on TranslationsNl {
 			'sistema.migracaoTitulo' => 'DATABASE-UPDATE',
 			'sistema.migracaoCorpo' => 'Deze nieuwe versie bevat structurele verbeteringen aan de topocatalogus en moet eenmalig online synchroniseren.',
 			'sistema.migracaoTentarNovamente' => 'Opnieuw proberen',
+			'traducao_croqui.traduzidoPorIa' => 'Vertaald door AI',
+			'traducao_croqui.traducaoDesatualizada' => 'Vertaling is mogelijk verouderd',
+			'traducao_croqui.verOriginal' => 'Origineel bekijken',
+			'traducao_croqui.verTraducao' => 'Vertaling bekijken',
+			'traducao_croqui.originalEm' => ({required Object idioma}) => 'Origineel (${idioma})',
+			'traducao_croqui.seloIaComAcao' => 'Vertaald door AI · Origineel bekijken',
+			'traducao_croqui.seloDesatualizadaComAcao' => 'Vertaling is mogelijk verouderd · Origineel bekijken',
+			'traducao_croqui.seloExibindoOriginalComAcao' => ({required Object idioma}) => 'Origineel (${idioma}) · Vertaling bekijken',
 			'via.classica' => 'KLASSIEKER',
 			'via.grauMaximo' => 'MAXIMALE GRAAD',
 			'via.grauOficial' => 'OFFICIËLE GRAAD',

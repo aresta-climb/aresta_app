@@ -57,6 +57,7 @@ class TranslationsEs extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$perfil$es perfil = _Translations$perfil$es._(_root);
 	@override late final _Translations$pico$es pico = _Translations$pico$es._(_root);
 	@override late final _Translations$sistema$es sistema = _Translations$sistema$es._(_root);
+	@override late final _Translations$traducao_croqui$es traducao_croqui = _Translations$traducao_croqui$es._(_root);
 	@override late final _Translations$via$es via = _Translations$via$es._(_root);
 }
 
@@ -939,6 +940,23 @@ class _Translations$sistema$es extends Translations$sistema$pt_BR {
 	@override String get migracaoTentarNovamente => 'Reintentar';
 }
 
+// Path: traducao_croqui
+class _Translations$traducao_croqui$es extends Translations$traducao_croqui$pt_BR {
+	_Translations$traducao_croqui$es._(TranslationsEs root) : this._root = root, super.internal(root);
+
+	final TranslationsEs _root; // ignore: unused_field
+
+	// Translations
+	@override String get traduzidoPorIa => 'Traducido por IA';
+	@override String get traducaoDesatualizada => 'La traducción puede estar desactualizada';
+	@override String get verOriginal => 'Ver original';
+	@override String get verTraducao => 'Ver traducción';
+	@override String originalEm({required Object idioma}) => 'Original (${idioma})';
+	@override String get seloIaComAcao => 'Traducido por IA · Ver original';
+	@override String get seloDesatualizadaComAcao => 'La traducción puede estar desactualizada · Ver original';
+	@override String seloExibindoOriginalComAcao({required Object idioma}) => 'Original (${idioma}) · Ver traducción';
+}
+
 // Path: via
 class _Translations$via$es extends Translations$via$pt_BR {
 	_Translations$via$es._(TranslationsEs root) : this._root = root, super.internal(root);
@@ -1715,6 +1733,14 @@ extension on TranslationsEs {
 			'sistema.migracaoTitulo' => 'ACTUALIZACIÓN DE BASE DE DATOS',
 			'sistema.migracaoCorpo' => 'Esta nueva versión incluye mejoras estructurales en el catálogo y necesita sincronizar por internet una sola vez.',
 			'sistema.migracaoTentarNovamente' => 'Reintentar',
+			'traducao_croqui.traduzidoPorIa' => 'Traducido por IA',
+			'traducao_croqui.traducaoDesatualizada' => 'La traducción puede estar desactualizada',
+			'traducao_croqui.verOriginal' => 'Ver original',
+			'traducao_croqui.verTraducao' => 'Ver traducción',
+			'traducao_croqui.originalEm' => ({required Object idioma}) => 'Original (${idioma})',
+			'traducao_croqui.seloIaComAcao' => 'Traducido por IA · Ver original',
+			'traducao_croqui.seloDesatualizadaComAcao' => 'La traducción puede estar desactualizada · Ver original',
+			'traducao_croqui.seloExibindoOriginalComAcao' => ({required Object idioma}) => 'Original (${idioma}) · Ver traducción',
 			'via.classica' => 'CLÁSICA',
 			'via.grauMaximo' => 'GRADO MÁXIMO',
 			'via.grauOficial' => 'GRADO OFICIAL',

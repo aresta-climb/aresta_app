@@ -57,6 +57,7 @@ class TranslationsIt extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$perfil$it perfil = _Translations$perfil$it._(_root);
 	@override late final _Translations$pico$it pico = _Translations$pico$it._(_root);
 	@override late final _Translations$sistema$it sistema = _Translations$sistema$it._(_root);
+	@override late final _Translations$traducao_croqui$it traducao_croqui = _Translations$traducao_croqui$it._(_root);
 	@override late final _Translations$via$it via = _Translations$via$it._(_root);
 }
 
@@ -939,6 +940,23 @@ class _Translations$sistema$it extends Translations$sistema$pt_BR {
 	@override String get migracaoTentarNovamente => 'Riprova';
 }
 
+// Path: traducao_croqui
+class _Translations$traducao_croqui$it extends Translations$traducao_croqui$pt_BR {
+	_Translations$traducao_croqui$it._(TranslationsIt root) : this._root = root, super.internal(root);
+
+	final TranslationsIt _root; // ignore: unused_field
+
+	// Translations
+	@override String get traduzidoPorIa => 'Tradotto da IA';
+	@override String get traducaoDesatualizada => 'La traduzione potrebbe non essere aggiornata';
+	@override String get verOriginal => 'Vedi originale';
+	@override String get verTraducao => 'Vedi traduzione';
+	@override String originalEm({required Object idioma}) => 'Originale (${idioma})';
+	@override String get seloIaComAcao => 'Tradotto da IA · Vedi originale';
+	@override String get seloDesatualizadaComAcao => 'La traduzione potrebbe non essere aggiornata · Vedi originale';
+	@override String seloExibindoOriginalComAcao({required Object idioma}) => 'Originale (${idioma}) · Vedi traduzione';
+}
+
 // Path: via
 class _Translations$via$it extends Translations$via$pt_BR {
 	_Translations$via$it._(TranslationsIt root) : this._root = root, super.internal(root);
@@ -1715,6 +1733,14 @@ extension on TranslationsIt {
 			'sistema.migracaoTitulo' => 'AGGIORNAMENTO DEL DATABASE',
 			'sistema.migracaoCorpo' => 'Questa nuova versione dell\'app include aggiornamenti strutturali al catalogo delle guide e richiede una singola sincronizzazione online.',
 			'sistema.migracaoTentarNovamente' => 'Riprova',
+			'traducao_croqui.traduzidoPorIa' => 'Tradotto da IA',
+			'traducao_croqui.traducaoDesatualizada' => 'La traduzione potrebbe non essere aggiornata',
+			'traducao_croqui.verOriginal' => 'Vedi originale',
+			'traducao_croqui.verTraducao' => 'Vedi traduzione',
+			'traducao_croqui.originalEm' => ({required Object idioma}) => 'Originale (${idioma})',
+			'traducao_croqui.seloIaComAcao' => 'Tradotto da IA · Vedi originale',
+			'traducao_croqui.seloDesatualizadaComAcao' => 'La traduzione potrebbe non essere aggiornata · Vedi originale',
+			'traducao_croqui.seloExibindoOriginalComAcao' => ({required Object idioma}) => 'Originale (${idioma}) · Vedi traduzione',
 			'via.classica' => 'CLASSICA',
 			'via.grauMaximo' => 'GRADO MASSIMO',
 			'via.grauOficial' => 'GRADO UFFICIALE',

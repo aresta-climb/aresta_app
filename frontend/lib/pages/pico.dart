@@ -286,13 +286,23 @@ class PicoDetailsPageState extends State<PicoDetailsPage> {
 
   void _abrirSecaoRegras() {
     switch (_viewModel.resolverAberturaRegras()) {
-      case AbrirPaginaTextoDiretaPico(:final titulo, :final conteudo):
+      case AbrirPaginaTextoDiretaPico(
+          :final titulo,
+          :final conteudo,
+          :final entidadeUid,
+          :final campoTitulo,
+          :final campoConteudo,
+        ):
         AppNav.toTextoModal(
           context,
           titulo: titulo,
           conteudo: conteudo,
           cragId: _viewModel.cragId,
           icone: Icons.warning_amber_rounded,
+          croqui: _viewModel.croqui,
+          entidadeUid: entidadeUid,
+          campoTitulo: campoTitulo,
+          campoConteudo: campoConteudo,
         );
       case AbrirSubpaginaSecaoPico():
         AppNav.toRegrasPico(context, cragId: _viewModel.cragId);
@@ -301,13 +311,23 @@ class PicoDetailsPageState extends State<PicoDetailsPage> {
 
   void _abrirSecaoComunidade() {
     switch (_viewModel.resolverAberturaComunidade()) {
-      case AbrirPaginaTextoDiretaPico(:final titulo, :final conteudo):
+      case AbrirPaginaTextoDiretaPico(
+          :final titulo,
+          :final conteudo,
+          :final entidadeUid,
+          :final campoTitulo,
+          :final campoConteudo,
+        ):
         AppNav.toTextoModal(
           context,
           titulo: titulo,
           conteudo: conteudo,
           cragId: _viewModel.cragId,
           icone: Icons.people_outline,
+          croqui: _viewModel.croqui,
+          entidadeUid: entidadeUid,
+          campoTitulo: campoTitulo,
+          campoConteudo: campoConteudo,
         );
       case AbrirSubpaginaSecaoPico():
         AppNav.toComunidadePico(context, cragId: _viewModel.cragId);

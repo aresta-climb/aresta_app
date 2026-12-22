@@ -10,6 +10,7 @@ import '../services/firebase/app_logger.dart';
 import '../services/repositorio_dataset.dart';
 import '../services/feedback/feedback_metadata_collector.dart';
 import '../aresta_api/proto/generated/croqui.pb.dart';
+import '../data/modelos/traducao_croqui.dart';
 import '../idioma/controlador_idioma_app.dart';
 import '../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../view/function_library/via_functions.dart';
@@ -857,88 +858,110 @@ class _MapaInterativoPageState extends State<MapaInterativoPage>
     }
 
     final resolved = _refToResolved[ref];
-    final previewDescricao = (descricao != null && descricao.isNotEmpty)
-        ? stripMarkdownForSubtitle(descricao)
-        : '';
+    Widget construirCartao(EstadoTraducaoCroqui? estadoTraducao) {
+      String previewDescricao = '';
+      if (descricao != null && descricao.isNotEmpty) {
+        final textoTraduzido =
+            estadoTraducao
+                ?.resolver(
+                  escalada.uid,
+                  CamposTraducaoCroqui.descricao,
+                  descricao,
+                )
+                .texto ??
+            descricao;
+        previewDescricao = stripMarkdownForSubtitle(textoTraduzido);
+      }
 
-    return _buildBaseCard(
-      title: title,
-      subtitle: subtitle,
-      description: previewDescricao.isNotEmpty ? previewDescricao : null,
-      resolvedLabel: getLabelsForRef(ref),
-      onClose: () {
-        setState(() {
-          _selectedId = null;
-          _updateFeedbackNode();
-        });
-      },
-      actionLabel: context.textos.pico.croquiMaisInfo,
-      onAction: () {
-        bool isOriginal = false;
-        if (widget.initialSelectedId != null &&
-            ref.pontosUids.contains(widget.initialSelectedId)) {
-          isOriginal = true;
-        }
+      return _buildBaseCard(
+        title: title,
+        subtitle: subtitle,
+        description: previewDescricao.isNotEmpty ? previewDescricao : null,
+        resolvedLabel: getLabelsForRef(ref),
+        onClose: () {
+          setState(() {
+            _selectedId = null;
+            _updateFeedbackNode();
+          });
+        },
+        actionLabel: context.textos.pico.croquiMaisInfo,
+        onAction: () {
+          bool isOriginal = false;
+          if (widget.initialSelectedId != null &&
+              ref.pontosUids.contains(widget.initialSelectedId)) {
+            isOriginal = true;
+          }
 
-        // Se isOriginal for true (foi a rota focada inicialmente),
-        // SÓ faz pop se popOnActionIfOriginal for true.
-        // Se estivermos dentro do carrossel (que passa false), queremos abrir a tela de via (push).
-        if (isOriginal && widget.popOnActionIfOriginal) {
-          AppNav.back(context);
-        } else {
-          TelemetryService.instance.logAcaoEscalada(
-            widget.cragId,
-            widget.setorContext?.nome ?? 'Geral',
-            title,
-            'abrir_detalhes',
-            'mapa',
-          );
-          AppNav.toVia(
-            context,
-            cragId: widget.cragId,
-            escalada: escalada,
-            setor: resolved?.setor,
-            grupo: resolved?.grupo,
-          );
-        }
-      },
-      secondaryActionLabel: escalada.mapas.isNotEmpty
-          ? context.textos.pico.croquiVerMapas
-          : null,
-      onSecondaryAction: escalada.mapas.isNotEmpty
-          ? () {
-              TelemetryService.instance.logAcaoEscalada(
-                widget.cragId,
-                widget.setorContext?.nome ?? 'Geral',
-                title,
-                'abrir_mapas_escalada',
-                'mapa',
-              );
+          // Se isOriginal for true (foi a rota focada inicialmente),
+          // SÓ faz pop se popOnActionIfOriginal for true.
+          // Se estivermos dentro do carrossel (que passa false), queremos abrir a tela de via (push).
+          if (isOriginal && widget.popOnActionIfOriginal) {
+            AppNav.back(context);
+          } else {
+            TelemetryService.instance.logAcaoEscalada(
+              widget.cragId,
+              widget.setorContext?.nome ?? 'Geral',
+              title,
+              'abrir_detalhes',
+              'mapa',
+            );
+            AppNav.toVia(
+              context,
+              cragId: widget.cragId,
+              escalada: escalada,
+              setor: resolved?.setor,
+              grupo: resolved?.grupo,
+            );
+          }
+        },
+        secondaryActionLabel: escalada.mapas.isNotEmpty
+            ? context.textos.pico.croquiVerMapas
+            : null,
+        onSecondaryAction: escalada.mapas.isNotEmpty
+            ? () {
+                TelemetryService.instance.logAcaoEscalada(
+                  widget.cragId,
+                  widget.setorContext?.nome ?? 'Geral',
+                  title,
+                  'abrir_mapas_escalada',
+                  'mapa',
+                );
 
-              List<CarrosselItemData> mapasData;
-              if (resolved != null) {
-                mapasData = resolved.resolverCarrosselUnificado();
-              } else {
-                mapasData = escalada.mapas
-                    .where((m) => m.caminhoImagemMapa.isNotEmpty)
-                    .map(
-                      (m) => CarrosselItemData(
-                        mapaCaminhoImagem: m.caminhoImagemMapa,
-                        setorContextNome: widget.setorContext?.nome,
-                        grupoContextNome: widget.grupoContext?.nome,
-                        escaladaContextNome: title,
-                      ),
-                    )
-                    .toList();
+                List<CarrosselItemData> mapasData;
+                if (resolved != null) {
+                  mapasData = resolved.resolverCarrosselUnificado();
+                } else {
+                  mapasData = escalada.mapas
+                      .where((m) => m.caminhoImagemMapa.isNotEmpty)
+                      .map(
+                        (m) => CarrosselItemData(
+                          mapaCaminhoImagem: m.caminhoImagemMapa,
+                          setorContextNome: widget.setorContext?.nome,
+                          grupoContextNome: widget.grupoContext?.nome,
+                          escaladaContextNome: title,
+                        ),
+                      )
+                      .toList();
+                }
+
+                AppNav.toMapas(
+                  context,
+                  cragId: widget.cragId,
+                  mapas: mapasData,
+                );
               }
+            : null,
+      );
+    }
 
-              AppNav.toMapas(
-                context,
-                cragId: widget.cragId,
-                mapas: mapasData,
-              );
-            }
-          : null,
+    final notificadorTraducao = DatasetRepository.instance?.gerenciadorTraducao
+        .obterNotificador(widget.cragId);
+    if (notificadorTraducao == null) {
+      return construirCartao(null);
+    }
+    return ValueListenableBuilder<EstadoTraducaoCroqui>(
+      valueListenable: notificadorTraducao,
+      builder: (context, estadoTraducao, _) => construirCartao(estadoTraducao),
     );
   }
 

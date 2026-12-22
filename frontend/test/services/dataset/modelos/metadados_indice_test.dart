@@ -14,7 +14,6 @@ void main() {
       final metadados = MetadadosIndice(
         id: 'pedra_bela',
         nome: 'Pedra Bela',
-        descricao: 'Pico tradicional de escalada',
         caminhoRelativo: 'br_sp_pedra_bela/compilado.binarypb',
         checksumSha256Croqui: 'sha256_mock_123',
         precomputados: PrecomputadosResumoCroqui(
@@ -25,7 +24,6 @@ void main() {
 
       expect(metadados.id, equals('pedra_bela'));
       expect(metadados.nome, equals('Pedra Bela'));
-      expect(metadados.descricao, equals('Pico tradicional de escalada'));
       expect(metadados.caminhoRelativo, equals('br_sp_pedra_bela/compilado.binarypb'));
       expect(metadados.checksumSha256Croqui, equals('sha256_mock_123'));
       expect(metadados.hasPrecomputados(), isTrue);
@@ -46,7 +44,6 @@ void main() {
       final metadados = MetadadosIndice(
         id: 'pedra_bela',
         nome: 'Pedra Bela',
-        descricao: 'Pico incrível',
         caminhoRelativo: 'pedra_bela/compilado.binarypb',
         checksumSha256Croqui: 'hash_croqui_123',
         checksumSha256Thumbnail: 'hash_thumb_123',

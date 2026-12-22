@@ -99,7 +99,11 @@ class _ViaPageState extends State<ViaPage> {
       _viewModel = widget.viewModel!;
       _gerenciaCicloVida = false;
     } else {
-      _viewModel = ViaViewModel(escalada: widget.escalada);
+      _viewModel = ViaViewModel(
+        escalada: widget.escalada,
+        cragId: widget.cragId,
+        croqui: widget.croqui,
+      );
       _gerenciaCicloVida = true;
     }
 

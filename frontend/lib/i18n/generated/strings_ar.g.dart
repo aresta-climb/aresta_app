@@ -57,6 +57,7 @@ class TranslationsAr extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$perfil$ar perfil = _Translations$perfil$ar._(_root);
 	@override late final _Translations$pico$ar pico = _Translations$pico$ar._(_root);
 	@override late final _Translations$sistema$ar sistema = _Translations$sistema$ar._(_root);
+	@override late final _Translations$traducao_croqui$ar traducao_croqui = _Translations$traducao_croqui$ar._(_root);
 	@override late final _Translations$via$ar via = _Translations$via$ar._(_root);
 }
 
@@ -995,6 +996,23 @@ class _Translations$sistema$ar extends Translations$sistema$pt_BR {
 	@override String get migracaoTentarNovamente => 'إعادة المحاولة';
 }
 
+// Path: traducao_croqui
+class _Translations$traducao_croqui$ar extends Translations$traducao_croqui$pt_BR {
+	_Translations$traducao_croqui$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+	final TranslationsAr _root; // ignore: unused_field
+
+	// Translations
+	@override String get traduzidoPorIa => 'مترجم بالذكاء الاصطناعي';
+	@override String get traducaoDesatualizada => 'قد تكون الترجمة قديمة';
+	@override String get verOriginal => 'عرض النص الأصلي';
+	@override String get verTraducao => 'عرض الترجمة';
+	@override String originalEm({required Object idioma}) => 'الأصلي (${idioma})';
+	@override String get seloIaComAcao => 'مترجم بالذكاء الاصطناعي · عرض النص الأصلي';
+	@override String get seloDesatualizadaComAcao => 'قد تكون الترجمة قديمة · عرض النص الأصلي';
+	@override String seloExibindoOriginalComAcao({required Object idioma}) => 'الأصلي (${idioma}) · عرض الترجمة';
+}
+
 // Path: via
 class _Translations$via$ar extends Translations$via$pt_BR {
 	_Translations$via$ar._(TranslationsAr root) : this._root = root, super.internal(root);
@@ -1771,6 +1789,14 @@ extension on TranslationsAr {
 			'sistema.migracaoTitulo' => 'تحديث قاعدة البيانات',
 			'sistema.migracaoCorpo' => 'يتضمن هذا الإصدار الجديد من التطبيق تحديثات هيكلية في كتالوج مخططات التسلق ويحتاج إلى المزامنة عبر الإنترنت مرة واحدة.',
 			'sistema.migracaoTentarNovamente' => 'إعادة المحاولة',
+			'traducao_croqui.traduzidoPorIa' => 'مترجم بالذكاء الاصطناعي',
+			'traducao_croqui.traducaoDesatualizada' => 'قد تكون الترجمة قديمة',
+			'traducao_croqui.verOriginal' => 'عرض النص الأصلي',
+			'traducao_croqui.verTraducao' => 'عرض الترجمة',
+			'traducao_croqui.originalEm' => ({required Object idioma}) => 'الأصلي (${idioma})',
+			'traducao_croqui.seloIaComAcao' => 'مترجم بالذكاء الاصطناعي · عرض النص الأصلي',
+			'traducao_croqui.seloDesatualizadaComAcao' => 'قد تكون الترجمة قديمة · عرض النص الأصلي',
+			'traducao_croqui.seloExibindoOriginalComAcao' => ({required Object idioma}) => 'الأصلي (${idioma}) · عرض الترجمة',
 			'via.classica' => 'كلاسيكية',
 			'via.grauMaximo' => 'أقصى درجة صعوبة',
 			'via.grauOficial' => 'الدرجة الرسمية',

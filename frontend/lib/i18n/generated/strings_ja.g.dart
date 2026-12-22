@@ -57,6 +57,7 @@ class TranslationsJa extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$perfil$ja perfil = _Translations$perfil$ja._(_root);
 	@override late final _Translations$pico$ja pico = _Translations$pico$ja._(_root);
 	@override late final _Translations$sistema$ja sistema = _Translations$sistema$ja._(_root);
+	@override late final _Translations$traducao_croqui$ja traducao_croqui = _Translations$traducao_croqui$ja._(_root);
 	@override late final _Translations$via$ja via = _Translations$via$ja._(_root);
 }
 
@@ -939,6 +940,23 @@ class _Translations$sistema$ja extends Translations$sistema$pt_BR {
 	@override String get migracaoTentarNovamente => '再試行';
 }
 
+// Path: traducao_croqui
+class _Translations$traducao_croqui$ja extends Translations$traducao_croqui$pt_BR {
+	_Translations$traducao_croqui$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+	final TranslationsJa _root; // ignore: unused_field
+
+	// Translations
+	@override String get traduzidoPorIa => 'AIによる翻訳';
+	@override String get traducaoDesatualizada => '翻訳が古い可能性があります';
+	@override String get verOriginal => '原文を見る';
+	@override String get verTraducao => '翻訳を見る';
+	@override String originalEm({required Object idioma}) => '原文（${idioma}）';
+	@override String get seloIaComAcao => 'AIによる翻訳 · 原文を見る';
+	@override String get seloDesatualizadaComAcao => '翻訳が古い可能性があります · 原文を見る';
+	@override String seloExibindoOriginalComAcao({required Object idioma}) => '原文（${idioma}） · 翻訳を見る';
+}
+
 // Path: via
 class _Translations$via$ja extends Translations$via$pt_BR {
 	_Translations$via$ja._(TranslationsJa root) : this._root = root, super.internal(root);
@@ -1715,6 +1733,14 @@ extension on TranslationsJa {
 			'sistema.migracaoTitulo' => 'データベースの更新',
 			'sistema.migracaoCorpo' => 'この新バージョンではトポカタログの構造が更新されているため、初回のみオンライン同期が必要です。',
 			'sistema.migracaoTentarNovamente' => '再試行',
+			'traducao_croqui.traduzidoPorIa' => 'AIによる翻訳',
+			'traducao_croqui.traducaoDesatualizada' => '翻訳が古い可能性があります',
+			'traducao_croqui.verOriginal' => '原文を見る',
+			'traducao_croqui.verTraducao' => '翻訳を見る',
+			'traducao_croqui.originalEm' => ({required Object idioma}) => '原文（${idioma}）',
+			'traducao_croqui.seloIaComAcao' => 'AIによる翻訳 · 原文を見る',
+			'traducao_croqui.seloDesatualizadaComAcao' => '翻訳が古い可能性があります · 原文を見る',
+			'traducao_croqui.seloExibindoOriginalComAcao' => ({required Object idioma}) => '原文（${idioma}） · 翻訳を見る',
 			'via.classica' => 'クラシック',
 			'via.grauMaximo' => '最高グレード',
 			'via.grauOficial' => '公式グレード',

@@ -3,6 +3,7 @@
 
 import 'package:flutter/material.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
+import '../../data/modelos/traducao_croqui.dart';
 import '../../idioma/controlador_idioma_app.dart';
 import '../../navigation/funcoes_navegacao.dart';
 import '../../theme/cores_app.dart';
@@ -10,6 +11,7 @@ import '../../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../../view/function_library/markdown_offline.dart';
 import '../../view/view_models/subpaginas_pico_view_model.dart';
 import '../../widgets/pico_menu_card.dart';
+import '../../widgets/traducao/selo_transparencia_traducao.dart';
 
 /// Subpágina declarativa (Dumb UI) que exibe o conteúdo base opcional de Comunidade,
 /// as subpáginas de `Croqui.paginas.comunidade.subpaginas` e o card estruturado de
@@ -48,10 +50,15 @@ class ComunidadePicoPage extends StatelessWidget {
           croqui: croqui,
           aoAbrirLinkExterno: aoAbrirLinkExterno,
         );
+    vm.garantirTraducaoCarregada();
 
-    return ValueListenableBuilder<IdiomaApp>(
-      valueListenable: ControladorIdiomaApp.instancia.notificadorIdioma,
-      builder: (context, _, _) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        ControladorIdiomaApp.instancia.notificadorIdioma,
+        if (vm.notificadorTraducao != null) vm.notificadorTraducao!,
+      ]),
+      builder: (context, _) {
+        final statusSelo = vm.statusTraducaoComunidade;
         return Scaffold(
           backgroundColor: context.colors.deepBasalt,
           appBar: buildCommonAppBar(
@@ -71,6 +78,17 @@ class ComunidadePicoPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (statusSelo != StatusTransparenciaTraducao.nenhum) ...[
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: SeloTransparenciaTraducao(
+                      status: statusSelo,
+                      siglaIdiomaOriginal: vm.siglaIdiomaOriginal,
+                      aoAlternarOriginal: vm.alternarExibirOriginal,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 if (vm.exibirConteudoBaseComunidade) ...[
                   OfflineMarkdown(
                     data: vm.conteudoBaseComunidade,
@@ -80,8 +98,8 @@ class ComunidadePicoPage extends StatelessWidget {
                 ],
                 for (final pagina in vm.paginasComunidade)
                   PicoMenuCard(
-                    title: pagina.titulo,
-                    subtitle: pagina.subtitulo,
+                    title: vm.traduzirTituloPagina(pagina),
+                    subtitle: vm.traduzirSubtituloPagina(pagina),
                     icon: Icons.people_outline,
                     iconColor: context.colors.rustIron,
                     backgroundColor: context.colors.caveShadow,
@@ -93,6 +111,10 @@ class ComunidadePicoPage extends StatelessWidget {
                       conteudo: pagina.conteudo.conteudo,
                       cragId: cragId,
                       icone: Icons.people_outline,
+                      croqui: croqui,
+                      entidadeUid: pagina.uid,
+                      campoTitulo: CamposTraducaoCroqui.titulo,
+                      campoConteudo: CamposTraducaoCroqui.conteudo,
                     ),
                   ),
                 if (vm.exibirAssociacaoLocal)

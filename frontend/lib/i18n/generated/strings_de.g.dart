@@ -57,6 +57,7 @@ class TranslationsDe extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$perfil$de perfil = _Translations$perfil$de._(_root);
 	@override late final _Translations$pico$de pico = _Translations$pico$de._(_root);
 	@override late final _Translations$sistema$de sistema = _Translations$sistema$de._(_root);
+	@override late final _Translations$traducao_croqui$de traducao_croqui = _Translations$traducao_croqui$de._(_root);
 	@override late final _Translations$via$de via = _Translations$via$de._(_root);
 }
 
@@ -939,6 +940,23 @@ class _Translations$sistema$de extends Translations$sistema$pt_BR {
 	@override String get migracaoTentarNovamente => 'Erneut versuchen';
 }
 
+// Path: traducao_croqui
+class _Translations$traducao_croqui$de extends Translations$traducao_croqui$pt_BR {
+	_Translations$traducao_croqui$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+	final TranslationsDe _root; // ignore: unused_field
+
+	// Translations
+	@override String get traduzidoPorIa => 'KI-übersetzt';
+	@override String get traducaoDesatualizada => 'Übersetzung möglicherweise veraltet';
+	@override String get verOriginal => 'Original anzeigen';
+	@override String get verTraducao => 'Übersetzung anzeigen';
+	@override String originalEm({required Object idioma}) => 'Original (${idioma})';
+	@override String get seloIaComAcao => 'KI-übersetzt · Original anzeigen';
+	@override String get seloDesatualizadaComAcao => 'Übersetzung möglicherweise veraltet · Original anzeigen';
+	@override String seloExibindoOriginalComAcao({required Object idioma}) => 'Original (${idioma}) · Übersetzung anzeigen';
+}
+
 // Path: via
 class _Translations$via$de extends Translations$via$pt_BR {
 	_Translations$via$de._(TranslationsDe root) : this._root = root, super.internal(root);
@@ -1715,6 +1733,14 @@ extension on TranslationsDe {
 			'sistema.migracaoTitulo' => 'DATENBANK-UPDATE',
 			'sistema.migracaoCorpo' => 'Diese neue Version enthält strukturelle Verbesserungen am Topo-Katalog und muss einmalig online synchronisiert werden.',
 			'sistema.migracaoTentarNovamente' => 'Erneut versuchen',
+			'traducao_croqui.traduzidoPorIa' => 'KI-übersetzt',
+			'traducao_croqui.traducaoDesatualizada' => 'Übersetzung möglicherweise veraltet',
+			'traducao_croqui.verOriginal' => 'Original anzeigen',
+			'traducao_croqui.verTraducao' => 'Übersetzung anzeigen',
+			'traducao_croqui.originalEm' => ({required Object idioma}) => 'Original (${idioma})',
+			'traducao_croqui.seloIaComAcao' => 'KI-übersetzt · Original anzeigen',
+			'traducao_croqui.seloDesatualizadaComAcao' => 'Übersetzung möglicherweise veraltet · Original anzeigen',
+			'traducao_croqui.seloExibindoOriginalComAcao' => ({required Object idioma}) => 'Original (${idioma}) · Übersetzung anzeigen',
 			'via.classica' => 'KLASSIKER',
 			'via.grauMaximo' => 'MAXIMALGRAD',
 			'via.grauOficial' => 'OFFIZIELLER GRAD',

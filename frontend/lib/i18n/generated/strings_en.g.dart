@@ -57,6 +57,7 @@ class TranslationsEn extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$perfil$en perfil = _Translations$perfil$en._(_root);
 	@override late final _Translations$pico$en pico = _Translations$pico$en._(_root);
 	@override late final _Translations$sistema$en sistema = _Translations$sistema$en._(_root);
+	@override late final _Translations$traducao_croqui$en traducao_croqui = _Translations$traducao_croqui$en._(_root);
 	@override late final _Translations$via$en via = _Translations$via$en._(_root);
 }
 
@@ -939,6 +940,23 @@ class _Translations$sistema$en extends Translations$sistema$pt_BR {
 	@override String get migracaoTentarNovamente => 'Try Again';
 }
 
+// Path: traducao_croqui
+class _Translations$traducao_croqui$en extends Translations$traducao_croqui$pt_BR {
+	_Translations$traducao_croqui$en._(TranslationsEn root) : this._root = root, super.internal(root);
+
+	final TranslationsEn _root; // ignore: unused_field
+
+	// Translations
+	@override String get traduzidoPorIa => 'Translated by AI';
+	@override String get traducaoDesatualizada => 'Translation may be outdated';
+	@override String get verOriginal => 'View original';
+	@override String get verTraducao => 'View translation';
+	@override String originalEm({required Object idioma}) => 'Original (${idioma})';
+	@override String get seloIaComAcao => 'Translated by AI · View original';
+	@override String get seloDesatualizadaComAcao => 'Translation may be outdated · View original';
+	@override String seloExibindoOriginalComAcao({required Object idioma}) => 'Original (${idioma}) · View translation';
+}
+
 // Path: via
 class _Translations$via$en extends Translations$via$pt_BR {
 	_Translations$via$en._(TranslationsEn root) : this._root = root, super.internal(root);
@@ -1715,6 +1733,14 @@ extension on TranslationsEn {
 			'sistema.migracaoTitulo' => 'DATABASE UPDATE',
 			'sistema.migracaoCorpo' => 'This new app version includes structural updates to the topo catalog and needs to sync online once.',
 			'sistema.migracaoTentarNovamente' => 'Try Again',
+			'traducao_croqui.traduzidoPorIa' => 'Translated by AI',
+			'traducao_croqui.traducaoDesatualizada' => 'Translation may be outdated',
+			'traducao_croqui.verOriginal' => 'View original',
+			'traducao_croqui.verTraducao' => 'View translation',
+			'traducao_croqui.originalEm' => ({required Object idioma}) => 'Original (${idioma})',
+			'traducao_croqui.seloIaComAcao' => 'Translated by AI · View original',
+			'traducao_croqui.seloDesatualizadaComAcao' => 'Translation may be outdated · View original',
+			'traducao_croqui.seloExibindoOriginalComAcao' => ({required Object idioma}) => 'Original (${idioma}) · View translation',
 			'via.classica' => 'CLASSIC',
 			'via.grauMaximo' => 'MAX GRADE',
 			'via.grauOficial' => 'OFFICIAL GRADE',

@@ -4,6 +4,7 @@
 import '../aresta_api/proto/generated/beta.pb.dart';
 import '../aresta_api/proto/generated/croqui.pb.dart';
 import '../data/modelos/interacao_via.dart';
+import '../data/modelos/traducao_croqui.dart';
 import '../i18n/generated/strings.g.dart';
 import 'consulta_dataset.dart';
 import 'formatador_escalada.dart';
@@ -122,14 +123,79 @@ abstract final class ExtratorDetalhesTecnicosVia {
         : partes.join(' • ');
   }
 
+  static String _traduzirCampo(
+    EstadoTraducaoCroqui? traducao,
+    String uid,
+    String campo,
+    String textoOriginal,
+  ) {
+    if (traducao == null || uid.isEmpty || textoOriginal.trim().isEmpty) {
+      return textoOriginal;
+    }
+    return traducao.resolver(uid, campo, textoOriginal).texto;
+  }
+
+  /// Coleta todas as referências traduzíveis da [escalada] (e de suas enfiadas) para
+  /// avaliação do selo de transparência editorial.
+  static List<CampoTraduzivelReferencia> coletarCamposTraduziveis(
+    Escalada escalada,
+  ) {
+    final refs = <CampoTraduzivelReferencia>[];
+    void add(String uid, String campo, String valor) {
+      if (uid.isNotEmpty && valor.trim().isNotEmpty) {
+        refs.add(CampoTraduzivelReferencia(uid: uid, campo: campo, textoOriginal: valor));
+      }
+    }
+
+    switch (escalada.whichTipo()) {
+      case Escalada_Tipo.viaEsportiva:
+        add(escalada.uid, CamposTraducaoCroqui.descricao, escalada.viaEsportiva.descricao);
+        add(escalada.uid, CamposTraducaoCroqui.tipoAncoragem, escalada.viaEsportiva.tipoAncoragem);
+      case Escalada_Tipo.viaMovel:
+        add(escalada.uid, CamposTraducaoCroqui.descricao, escalada.viaMovel.descricao);
+        add(escalada.uid, CamposTraducaoCroqui.protecoesMoveis, escalada.viaMovel.protecoesMoveis);
+        add(escalada.uid, CamposTraducaoCroqui.tipoAncoragem, escalada.viaMovel.tipoAncoragem);
+      case Escalada_Tipo.boulder:
+        add(escalada.uid, CamposTraducaoCroqui.descricao, escalada.boulder.descricao);
+      case Escalada_Tipo.viaMultiplasEnfiadas:
+        final v = escalada.viaMultiplasEnfiadas;
+        add(escalada.uid, CamposTraducaoCroqui.descricao, v.descricao);
+        add(escalada.uid, CamposTraducaoCroqui.equipamentoRecomendado, v.equipamentoRecomendado);
+        for (final enf in v.enfiadas) {
+          final desc = _extrairDescricaoSimples(enf);
+          if (desc != null) add(enf.uid, CamposTraducaoCroqui.descricao, desc);
+          if (enf.whichTipo() == Escalada_Tipo.viaMovel) {
+            add(enf.uid, CamposTraducaoCroqui.protecoesMoveis, enf.viaMovel.protecoesMoveis);
+          }
+        }
+      case Escalada_Tipo.highline:
+        final h = escalada.highline;
+        add(escalada.uid, CamposTraducaoCroqui.descricaoAcesso, h.descricaoAcesso);
+        add(escalada.uid, CamposTraducaoCroqui.descricaoAncoragem, h.descricaoAncoragem);
+        add(escalada.uid, CamposTraducaoCroqui.descricao, h.descricao);
+      case Escalada_Tipo.notSet:
+        break;
+    }
+    return List.unmodifiable(refs);
+  }
+
   /// Extrai a descrição do tipo de parada/ancoragem quando preenchida.
-  static String? extrairTipoAncoragem(Escalada escalada) {
+  static String? extrairTipoAncoragem(
+    Escalada escalada, {
+    EstadoTraducaoCroqui? traducao,
+  }) {
     final texto = switch (escalada.whichTipo()) {
       Escalada_Tipo.viaEsportiva => escalada.viaEsportiva.tipoAncoragem.trim(),
       Escalada_Tipo.viaMovel => escalada.viaMovel.tipoAncoragem.trim(),
       _ => '',
     };
-    return texto.isNotEmpty ? texto : null;
+    if (texto.isEmpty) return null;
+    return _traduzirCampo(
+      traducao,
+      escalada.uid,
+      CamposTraducaoCroqui.tipoAncoragem,
+      texto,
+    );
   }
 
   /// Extrai os atributos técnicos aplicáveis à modalidade da [escalada].
@@ -175,24 +241,28 @@ abstract final class ExtratorDetalhesTecnicosVia {
   }
 
   /// Extrai as seções textuais e recomendações de equipamento da [escalada].
-  static List<SecaoTextoVia> extrairSecoesTexto(Escalada escalada) {
+  static List<SecaoTextoVia> extrairSecoesTexto(
+    Escalada escalada, {
+    EstadoTraducaoCroqui? traducao,
+  }) {
     final secoes = <SecaoTextoVia>[];
     final descTitulo = t.via.secaoDescricao;
+    final uid = escalada.uid;
     switch (escalada.whichTipo()) {
       case Escalada_Tipo.viaEsportiva:
-        _adicionarTexto(secoes, descTitulo, escalada.viaEsportiva.descricao, true);
+        _adicionarTexto(secoes, descTitulo, _traduzirCampo(traducao, uid, CamposTraducaoCroqui.descricao, escalada.viaEsportiva.descricao), true);
       case Escalada_Tipo.viaMovel:
-        _adicionarTexto(secoes, descTitulo, escalada.viaMovel.descricao, true);
-        _adicionarTexto(secoes, t.via.secaoPecasMoveis, escalada.viaMovel.protecoesMoveis, false);
+        _adicionarTexto(secoes, descTitulo, _traduzirCampo(traducao, uid, CamposTraducaoCroqui.descricao, escalada.viaMovel.descricao), true);
+        _adicionarTexto(secoes, t.via.secaoPecasMoveis, _traduzirCampo(traducao, uid, CamposTraducaoCroqui.protecoesMoveis, escalada.viaMovel.protecoesMoveis), false);
       case Escalada_Tipo.boulder:
-        _adicionarTexto(secoes, descTitulo, escalada.boulder.descricao, true);
+        _adicionarTexto(secoes, descTitulo, _traduzirCampo(traducao, uid, CamposTraducaoCroqui.descricao, escalada.boulder.descricao), true);
       case Escalada_Tipo.viaMultiplasEnfiadas:
-        _adicionarTexto(secoes, descTitulo, escalada.viaMultiplasEnfiadas.descricao, true);
-        _adicionarTexto(secoes, t.via.secaoRackEquipamento, escalada.viaMultiplasEnfiadas.equipamentoRecomendado, false);
+        _adicionarTexto(secoes, descTitulo, _traduzirCampo(traducao, uid, CamposTraducaoCroqui.descricao, escalada.viaMultiplasEnfiadas.descricao), true);
+        _adicionarTexto(secoes, t.via.secaoRackEquipamento, _traduzirCampo(traducao, uid, CamposTraducaoCroqui.equipamentoRecomendado, escalada.viaMultiplasEnfiadas.equipamentoRecomendado), false);
       case Escalada_Tipo.highline:
-        _adicionarTexto(secoes, t.via.secaoDescricaoAcesso, escalada.highline.descricaoAcesso, true);
-        _adicionarTexto(secoes, t.via.secaoDescricaoAncoragem, escalada.highline.descricaoAncoragem, true);
-        _adicionarTexto(secoes, descTitulo, escalada.highline.descricao, true);
+        _adicionarTexto(secoes, t.via.secaoDescricaoAcesso, _traduzirCampo(traducao, uid, CamposTraducaoCroqui.descricaoAcesso, escalada.highline.descricaoAcesso), true);
+        _adicionarTexto(secoes, t.via.secaoDescricaoAncoragem, _traduzirCampo(traducao, uid, CamposTraducaoCroqui.descricaoAncoragem, escalada.highline.descricaoAncoragem), true);
+        _adicionarTexto(secoes, descTitulo, _traduzirCampo(traducao, uid, CamposTraducaoCroqui.descricao, escalada.highline.descricao), true);
       case Escalada_Tipo.notSet:
         break;
     }
@@ -200,7 +270,10 @@ abstract final class ExtratorDetalhesTecnicosVia {
   }
 
   /// Extrai a lista estruturada de enfiadas em vias de múltiplas enfiadas.
-  static List<ResumoEnfiadaVia> extrairEnfiadas(Escalada escalada) {
+  static List<ResumoEnfiadaVia> extrairEnfiadas(
+    Escalada escalada, {
+    EstadoTraducaoCroqui? traducao,
+  }) {
     if (escalada.whichTipo() != Escalada_Tipo.viaMultiplasEnfiadas) {
       return const [];
     }
@@ -216,6 +289,7 @@ abstract final class ExtratorDetalhesTecnicosVia {
       final movelOrig = enf.whichTipo() == Escalada_Tipo.viaMovel
           ? enf.viaMovel.protecoesMoveis.trim()
           : '';
+      final descOrig = _extrairDescricaoSimples(enf);
       resultado.add(
         ResumoEnfiadaVia(
           numero: numero,
@@ -223,8 +297,12 @@ abstract final class ExtratorDetalhesTecnicosVia {
           grau: grau.isNotEmpty ? grau : null,
           extensao: _extrairExtensaoEnfiada(enf),
           protecoes: _extrairProtecoesEnfiada(enf),
-          equipamentoMovel: movelOrig.isNotEmpty ? movelOrig : null,
-          descricao: _extrairDescricaoSimples(enf),
+          equipamentoMovel: movelOrig.isNotEmpty
+              ? _traduzirCampo(traducao, enf.uid, CamposTraducaoCroqui.protecoesMoveis, movelOrig)
+              : null,
+          descricao: descOrig != null
+              ? _traduzirCampo(traducao, enf.uid, CamposTraducaoCroqui.descricao, descOrig)
+              : null,
         ),
       );
     }
