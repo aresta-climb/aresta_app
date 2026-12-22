@@ -9,7 +9,6 @@ import 'package:fuzzy/fuzzy.dart';
 import 'via_functions.dart';
 import '../../navigation/funcoes_navegacao.dart';
 import '../../services/firebase/performance_telemetria.dart';
-import '../../services/firebase/telemetria.dart';
 import '../../services/repositorio_dataset.dart';
 import '../../theme/cores_app.dart';
 import '../../widgets/badges_modalidades.dart';
@@ -66,11 +65,6 @@ Widget buildSectorTile(
               (DatasetRepository.instance?.isPicoDownloaded(cragId) ?? false)
                   ? 'offline'
                   : 'online';
-          TelemetryService.instance.logAbrirSetor(
-            cragId,
-            setor.nome,
-            modoAcesso: modoAcesso,
-          );
           AppNav.toSetor(context, setor: setor, grupoContext: grupoContext);
           ServicoPerformance.instancia.concluirMedicaoPosFrame(
             cronometro,
@@ -167,11 +161,6 @@ Widget buildGrupoTile(
               (DatasetRepository.instance?.isPicoDownloaded(cragId) ?? false)
                   ? 'offline'
                   : 'online';
-          TelemetryService.instance.logAbrirGrupo(
-            cragId,
-            grupo.nome,
-            modoAcesso: modoAcesso,
-          );
           AppNav.toGrupo(context, grupo: grupo);
           ServicoPerformance.instancia.concluirMedicaoPosFrame(
             cronometro,

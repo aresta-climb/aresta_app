@@ -7,8 +7,8 @@ import '../../idioma/tradutor_app.dart';
 import 'card_croqui_view_model.dart';
 import '../../navigation/funcoes_navegacao.dart';
 import '../../services/repositorio_dataset.dart';
+import '../../services/firebase/performance_telemetria.dart';
 import '../../services/firebase/registro_primeira_visita.dart';
-import '../../services/firebase/telemetria.dart';
 import '../../services/http/sync_service.dart';
 import '../function_library/biblioteca_funcoes_comuns.dart';
 
@@ -58,17 +58,16 @@ class MeusCroquisViewModel extends ChangeNotifier {
   }
 
   /// Carrega o croqui salvo offline e realiza a navegação para os detalhes do pico.
-  Future<void> abrirCroqui(BuildContext context, String cragId, {Croqui? croquiPrecarregado}) async {
-    final primeiraVisita =
-        await RegistroPrimeiraVisita.instancia.registrarEVerificarPrimeiraVisita(cragId);
-
-    TelemetryService.instance.logAcaoCroqui(
-      cragId,
-      'abrir_croqui',
-      origem: 'meus_croquis',
-      modoAcesso: 'offline',
-      primeiraVisita: primeiraVisita,
-    );
+  ///
+  /// Registra trace e evento único `acao_croqui` (`abrir_croqui`) via [ServicoPerformance]
+  /// após o primeiro frame da tela do pico, evitando contagem duplicada no GA4.
+  Future<void> abrirCroqui(
+    BuildContext context,
+    String cragId, {
+    Croqui? croquiPrecarregado,
+    RegistroPrimeiraVisita? registroPrimeiraVisita,
+  }) async {
+    final cronometro = Stopwatch()..start();
 
     Croqui? croqui = croquiPrecarregado ?? await datasetRepo.getCroqui(cragId);
 
@@ -83,6 +82,23 @@ class MeusCroquisViewModel extends ChangeNotifier {
         pico: croqui.picos.first,
         croqui: croqui,
         cragId: cragId,
+      );
+
+      final registro =
+          registroPrimeiraVisita ?? RegistroPrimeiraVisita.instancia;
+      final primeiraVisita =
+          await registro.registrarEVerificarPrimeiraVisita(cragId);
+      final String camadaResolucao =
+          datasetRepo.obterUltimaOrigemResolucao(cragId) ?? 'offline';
+      await ServicoPerformance.instancia.concluirMedicaoPosFrame(
+        cronometro,
+        (duracaoMs) => ServicoPerformance.instancia.registrarAbrirCroqui(
+          idCroqui: cragId,
+          origem: 'meus_croquis',
+          modoAcesso: camadaResolucao,
+          primeiraVisita: primeiraVisita,
+          duracaoMs: duracaoMs,
+        ),
       );
       datasetRepo.updatePriorityAfterNavigation(cragId);
     } else {
