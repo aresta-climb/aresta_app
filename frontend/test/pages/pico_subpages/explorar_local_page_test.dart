@@ -153,25 +153,27 @@ void main() {
 
         final croqui = Croqui(
           paginas: PaginasCroqui(
-            capa: ArquivoMarkdown(conteudo: 'Bem-vindo à Pedra Bela'),
-            explorar: [
-              PaginaTexto(
-                uid: 'exp1',
-                titulo: 'Como chegar',
-                subtitulo: 'Acesso principal',
-                conteudo: ArquivoMarkdown(conteudo: 'Siga pela estrada principal.'),
-              ),
-              PaginaTexto(
-                uid: 'exp2',
-                titulo: 'Como chegar (Trilha Alternativa)',
-                conteudo: ArquivoMarkdown(conteudo: 'Trilha pela mata.'),
-              ),
-              PaginaTexto(
-                uid: 'exp3',
-                titulo: 'História do Local',
-                conteudo: ArquivoMarkdown(conteudo: 'Primeiras conquistas em 1990.'),
-              ),
-            ],
+            explorar: SecaoPaginas(
+              conteudo: ArquivoMarkdown(conteudo: 'Bem-vindo à Pedra Bela'),
+              subpaginas: [
+                PaginaTexto(
+                  uid: 'exp1',
+                  titulo: 'Como chegar',
+                  subtitulo: 'Acesso principal',
+                  conteudo: ArquivoMarkdown(conteudo: 'Siga pela estrada principal.'),
+                ),
+                PaginaTexto(
+                  uid: 'exp2',
+                  titulo: 'Como chegar (Trilha Alternativa)',
+                  conteudo: ArquivoMarkdown(conteudo: 'Trilha pela mata.'),
+                ),
+                PaginaTexto(
+                  uid: 'exp3',
+                  titulo: 'História do Local',
+                  conteudo: ArquivoMarkdown(conteudo: 'Primeiras conquistas em 1990.'),
+                ),
+              ],
+            ),
           ),
         );
 

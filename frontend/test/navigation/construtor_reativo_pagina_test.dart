@@ -443,7 +443,9 @@ void main() {
           ..titulo = 'Apoie';
         final croqui = Croqui()
           ..id = 'pico_compartilhado'
-          ..paginas = PaginasCroqui(comunidade: [pagina]);
+          ..paginas = PaginasCroqui(
+            comunidade: SecaoPaginas(subpaginas: [pagina]),
+          );
         final pico = Pico()..nome = 'Pico Compartilhado';
         croqui.picos.add(pico);
 

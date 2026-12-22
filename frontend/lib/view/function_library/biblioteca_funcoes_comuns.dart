@@ -11,6 +11,7 @@ import 'package:feedback/feedback.dart';
 import 'package:frontend/application_managers/feedback/orquestrador_feedback.dart';
 import 'package:frontend/application_managers/feedback/caso_uso_enviar_feedback.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
+import 'package:frontend/services/http/sync_dinamico_service.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import '../../widgets/feedback/construtor_feedback_usuario.dart';
 import '../../widgets/navegacao/botao_voltar_com_retorno_inicio.dart';
@@ -608,8 +609,9 @@ Widget buildSortMenu<T>({
 Future<void> handleManualSync(
   BuildContext context,
   DatasetRepository datasetRepo,
-  SyncService syncService,
-) async {
+  SyncService syncService, {
+  SyncDinamicoService? syncDinamicoService,
+}) async {
   if (await syncService.isNetworkDisabled()) {
     if (context.mounted) {
       showDeprecatedAppVersionSnackBar(context);
@@ -630,9 +632,15 @@ Future<void> handleManualSync(
   final dataset = datasetRepo.activeDataset.value;
   final hasDownloaded = dataset != null && dataset.downloadedPicos.isNotEmpty;
 
+  final dinamico = syncDinamicoService ?? syncService.syncDinamicoService;
+  final futuroDinamico = dinamico?.sincronizar(forcar: true);
+
   await syncService.syncIndex(auto: false);
   final failed = await (syncService.tarefaMidiasEmSegundoPlano ??
       Future.value(<String>[]));
+  if (futuroDinamico != null) {
+    await futuroDinamico;
+  }
 
   if (estavaEmModoExperimental &&
       !datasetRepo.editorDeCroqui.isExperimentalMode.value) {
@@ -689,8 +697,9 @@ Future<void> handleManualSync(
 Future<void> handleSyncServing(
   BuildContext context,
   DatasetRepository datasetRepo,
-  SyncService syncService,
-) async {
+  SyncService syncService, {
+  SyncDinamicoService? syncDinamicoService,
+}) async {
   if (await syncService.isNetworkDisabled()) {
     if (context.mounted) {
       showDeprecatedAppVersionSnackBar(context);
@@ -709,12 +718,18 @@ Future<void> handleSyncServing(
   final estavaEmModoExperimental =
       datasetRepo.editorDeCroqui.isExperimentalMode.value;
 
+  final dinamico = syncDinamicoService ?? syncService.syncDinamicoService;
+  final futuroDinamico = dinamico?.sincronizar(forcar: true);
+
   await syncService.syncIndex(
     auto: false,
     forceBypassCache: true,
   );
   final failed = await (syncService.tarefaMidiasEmSegundoPlano ??
       Future.value(<String>[]));
+  if (futuroDinamico != null) {
+    await futuroDinamico;
+  }
 
   if (estavaEmModoExperimental &&
       !datasetRepo.editorDeCroqui.isExperimentalMode.value) {

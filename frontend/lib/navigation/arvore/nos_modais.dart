@@ -20,6 +20,9 @@ class TextNode extends NavNode {
   }) : super(parent: parent);
 
   @override
+  String? get cragIdAssociado => cragId;
+
+  @override
   bool isSameNode(NavNode other) {
     if (other is! TextNode) return false;
     return cragId == other.cragId && title == other.title;
@@ -88,6 +91,9 @@ class MapasCarrosselNode extends NavNode {
   });
 
   @override
+  String? get cragIdAssociado => cragId;
+
+  @override
   bool isSameNode(NavNode other) {
     if (other is! MapasCarrosselNode) return false;
     return cragId == other.cragId &&
@@ -140,6 +146,9 @@ class ControlesNode extends NavNode {
     this.cragId,
     required super.parent,
   });
+
+  @override
+  String? get cragIdAssociado => cragId;
 
   @override
   bool isSameNode(NavNode other) {

@@ -12,14 +12,21 @@ import 'package:http/http.dart' as http;
 import 'package:frontend/main.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
+import 'package:frontend/services/http/armazem_artefato_sha256.dart';
+import 'package:frontend/services/http/buscador_indice_etag.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
+import 'package:frontend/services/http/sync_armazenamento.dart';
+import 'package:frontend/services/http/sync_dinamico_service.dart';
+import 'package:frontend/services/http/sync_rede.dart';
 import 'package:frontend/services/http/sync_service.dart';
+import 'package:http/testing.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/pages/setor.dart';
 import 'package:frontend/pages/tela_splash_inicial.dart';
 import 'package:frontend/navigation/construtor_reativo_pagina.dart';
 import 'package:frontend/pages/termos_de_uso.dart';
 import 'package:frontend/pages/tela_migracao_banco.dart';
+import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/constants/legal_version.g.dart';
@@ -108,6 +115,21 @@ class _Fake304HttpClient extends http.BaseClient {
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     return http.StreamedResponse(const Stream.empty(), 304);
+  }
+}
+
+class _SyncServiceRedeControlada extends SyncService {
+  Completer<bool>? verificacaoRedePendente;
+
+  _SyncServiceRedeControlada({required super.datasetRepository});
+
+  @override
+  Future<bool> isNetworkDisabled() async {
+    final pendente = verificacaoRedePendente;
+    if (pendente != null) {
+      return pendente.future;
+    }
+    return false;
   }
 }
 
@@ -1404,6 +1426,243 @@ void main() {
       expect(find.byType(TelaSplashInicial), findsNothing);
       expect(find.byType(ModalCroquiSemConexao), findsOneWidget);
       expect(find.textContaining('Via Estrela'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'MyApp coordena SyncDinamicoService em resumed (com guarda isNetworkDisabled/!needsMigration e TTL) e cancela timer em paused/inactive/hidden/detached',
+    (WidgetTester tester) async {
+      var chamadasDinamico = 0;
+      var redeDesabilitada = false;
+      var relogio = DateTime.utc(2026, 12, 19, 15, 0);
+
+      final indiceBytes =
+          IndiceDinamico(geradoEm: '2026-12-19T15:00:00Z').writeToBuffer();
+      final clienteFake = ClienteHttpAresta.paraTestes(
+        MockClient((req) async {
+          chamadasDinamico++;
+          return http.Response.bytes(
+            indiceBytes,
+            200,
+            headers: {'etag': '"etag-life-$chamadasDinamico"'},
+          );
+        }),
+      );
+      const storage = SyncStorage();
+      final dirDocs = Directory('${tempDir.path}/dyn_docs')
+        ..createSync(recursive: true);
+      final dirTmp = Directory('${tempDir.path}/dyn_tmp')
+        ..createSync(recursive: true);
+
+      final syncDinamico = SyncDinamicoService(
+        uriBase: Uri.parse('http://127.0.0.1:9999'),
+        buscadorIndice: BuscadorIndiceEtag(
+          client: clienteFake,
+          retryDelay: Duration.zero,
+        ),
+        armazemArtefato: ArmazemArtefatoSha256(
+          storage: storage,
+          network: SyncNetwork(clienteFake, Duration.zero),
+        ),
+        storage: storage,
+        obterDiretorioDocumentos: () async => dirDocs,
+        obterDiretorioTemporario: () async => dirTmp,
+        relogio: () => relogio,
+        intervaloSincronizacao: const Duration(minutes: 10),
+        redeDesabilitada: () async => redeDesabilitada,
+      );
+      addTearDown(syncDinamico.dispose);
+
+      await tester.pumpWidget(
+        MyApp(
+          datasetRepo: mockRepo,
+          syncService: mockSync,
+          syncDinamicoService: syncDinamico,
+          needsMigration: false,
+          remoteConfigService: FakeRemoteConfigService(),
+          acceptedLegalVersion: kLegalVersion,
+        ),
+      );
+      await tester.pump();
+
+      Future<void> aguardarSyncEstabilizar() async {
+        for (var i = 0; i < 40; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pump();
+          if (!syncDinamico.sincronizando) break;
+        }
+      }
+
+      // Retorno ao primeiro plano dispara sync dinâmico
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await aguardarSyncEstabilizar();
+      expect(chamadasDinamico, equals(1));
+      expect(syncDinamico.ultimaSincronizacaoEm, equals(relogio));
+
+      // Transições curtas (< 10 min) respeitam TTL cooldown sem bater na rede novamente
+      relogio = relogio.add(const Duration(minutes: 3));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await aguardarSyncEstabilizar();
+      expect(chamadasDinamico, equals(1));
+
+      // Pausa/ocultação/encerramento cancelam timer periódico (avançar 15 min não dispara!)
+      for (final estadoPausa in const [
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.detached,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(estadoPausa);
+        relogio = relogio.add(const Duration(minutes: 15));
+        await tester.pump(const Duration(minutes: 15));
+        expect(chamadasDinamico, equals(1));
+      }
+
+      // Com rede desabilitada (versão obsoleta), resumed não dispara sync
+      redeDesabilitada = true;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await aguardarSyncEstabilizar();
+      expect(chamadasDinamico, equals(1));
+
+      // Rede liberada e TTL vencido -> transição paused -> resumed dispara nova rodada
+      redeDesabilitada = false;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await aguardarSyncEstabilizar();
+      expect(chamadasDinamico, equals(2));
+
+      // Troca da instância de syncDinamicoService em didUpdateWidget cancela o antigo e agenda o novo
+      var chamadasDinamico2 = 0;
+      final clienteFake2 = ClienteHttpAresta.paraTestes(
+        MockClient((req) async {
+          chamadasDinamico2++;
+          return http.Response.bytes(
+            indiceBytes,
+            200,
+            headers: {'etag': '"etag-life2-$chamadasDinamico2"'},
+          );
+        }),
+      );
+      final syncDinamico2 = SyncDinamicoService(
+        uriBase: Uri.parse('http://127.0.0.1:9999'),
+        buscadorIndice: BuscadorIndiceEtag(
+          client: clienteFake2,
+          retryDelay: Duration.zero,
+        ),
+        armazemArtefato: ArmazemArtefatoSha256(
+          storage: storage,
+          network: SyncNetwork(clienteFake2, Duration.zero),
+        ),
+        storage: storage,
+        obterDiretorioDocumentos: () async => dirDocs,
+        obterDiretorioTemporario: () async => dirTmp,
+        relogio: () => relogio,
+        intervaloSincronizacao: const Duration(minutes: 10),
+        redeDesabilitada: () async => false,
+      );
+      addTearDown(syncDinamico2.dispose);
+      await tester.pumpWidget(
+        MyApp(
+          datasetRepo: mockRepo,
+          syncService: mockSync,
+          syncDinamicoService: syncDinamico2,
+          needsMigration: false,
+          remoteConfigService: FakeRemoteConfigService(),
+          acceptedLegalVersion: kLegalVersion,
+        ),
+      );
+      await tester.pump();
+
+      // Conclusão da migração retoma automaticamente o sync dinâmico em primeiro plano
+      await tester.pumpWidget(
+        MyApp(
+          key: const ValueKey('app_migracao_dinamico'),
+          datasetRepo: mockRepo,
+          syncService: mockSync,
+          syncDinamicoService: syncDinamico2,
+          needsMigration: true,
+          remoteConfigService: FakeRemoteConfigService(),
+          acceptedLegalVersion: kLegalVersion,
+        ),
+      );
+      await tester.pump();
+      expect(find.byType(DatabaseMigrationScreen), findsOneWidget);
+      final telaMigracao = tester.widget<DatabaseMigrationScreen>(
+        find.byType(DatabaseMigrationScreen),
+      );
+      telaMigracao.onMigrationComplete();
+      await tester.pump();
+      for (var i = 0; i < 40; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+        if (chamadasDinamico2 > 0 && !syncDinamico2.sincronizando) break;
+      }
+      expect(chamadasDinamico2, greaterThanOrEqualTo(1));
+
+      // Corrida resumed -> paused enquanto isNetworkDisabled() aguarda NÃO reativa timer em background!
+      var chamadasCorrida = 0;
+      final clienteCorrida = ClienteHttpAresta.paraTestes(
+        MockClient((req) async {
+          chamadasCorrida++;
+          return http.Response.bytes(
+            indiceBytes,
+            200,
+            headers: {'etag': '"etag-corrida-$chamadasCorrida"'},
+          );
+        }),
+      );
+      final syncDinamicoCorrida = SyncDinamicoService(
+        uriBase: Uri.parse('http://127.0.0.1:9999'),
+        buscadorIndice: BuscadorIndiceEtag(
+          client: clienteCorrida,
+          retryDelay: Duration.zero,
+        ),
+        armazemArtefato: ArmazemArtefatoSha256(
+          storage: storage,
+          network: SyncNetwork(clienteCorrida, Duration.zero),
+        ),
+        storage: storage,
+        obterDiretorioDocumentos: () async => dirDocs,
+        obterDiretorioTemporario: () async => dirTmp,
+        relogio: () => relogio,
+        intervaloSincronizacao: const Duration(minutes: 10),
+      );
+      addTearDown(syncDinamicoCorrida.dispose);
+      final syncRedeAtrasada = _SyncServiceRedeControlada(
+        datasetRepository: mockRepo,
+      );
+      final completerRede = Completer<bool>();
+      syncRedeAtrasada.verificacaoRedePendente = completerRede;
+
+      await tester.pumpWidget(
+        MyApp(
+          key: const ValueKey('app_corrida_lifecycle'),
+          datasetRepo: mockRepo,
+          syncService: syncRedeAtrasada,
+          syncDinamicoService: syncDinamicoCorrida,
+          needsMigration: false,
+          remoteConfigService: FakeRemoteConfigService(),
+          acceptedLegalVersion: kLegalVersion,
+        ),
+      );
+      await tester.pump();
+      // Inicia em paused -> dispara resumed (fica suspenso no await isNetworkDisabled) -> imediatamente vai para paused!
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      completerRede.complete(false);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump(const Duration(minutes: 15));
+      expect(chamadasCorrida, equals(0));
+
+      // Desmontar cancela timer sem vazar
+      await tester.pumpWidget(const SizedBox.shrink());
     },
   );
 }

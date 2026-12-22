@@ -41,6 +41,35 @@ class BrowseNode extends NavNode {
   String toString() => 'BrowseNode';
 }
 
+/// Nó que representa o Mapa Global clássico (Google Maps) acessado a partir da aba Explorar
+/// exclusivamente quando a flag experimental do Mapa 3D (`globoClimaBetaAtivo`) está desativada.
+class MapaGlobalNode extends NavNode {
+  /// Identificadores dos picos filtrados na listagem clássica da aba Explorar.
+  final List<String> picoIds;
+
+  const MapaGlobalNode({
+    this.picoIds = const [],
+    required super.parent,
+  });
+
+  @override
+  NavNode copyWithMergedAncestor(covariant MapaGlobalNode matchingAncestor) {
+    return MapaGlobalNode(
+      picoIds: picoIds.isNotEmpty ? picoIds : matchingAncestor.picoIds,
+      parent: matchingAncestor.parent,
+    );
+  }
+
+  @override
+  String get rotuloAmigavel => 'Mapa Global';
+
+  @override
+  String obterCaminhoCurto() => 'Início -> Mapa Global';
+
+  @override
+  String toString() => 'MapaGlobalNode(${picoIds.length} picos)';
+}
+
 /// Nó que representa a tela de configurações gerais do aplicativo (SettingsView).
 class SettingsNode extends NavNode {
   const SettingsNode(NavNode parent) : super(parent: parent);

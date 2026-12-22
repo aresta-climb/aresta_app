@@ -69,25 +69,16 @@ class CragCard extends StatelessWidget {
       final bool possuiDetalhesViagem =
           distanciaRotaKm != null && distanciaRotaKm.isNotEmpty;
       final conteudoBadge = Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 10,
-          vertical: 6,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
           color: AppColors.brandColor,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.2),
-          ),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
-              Icons.place,
-              color: Colors.white,
-              size: 12,
-            ),
+            const Icon(Icons.place, color: Colors.white, size: 12),
             const SizedBox(width: 4),
             Text(
               distanceStr,
@@ -118,6 +109,8 @@ class CragCard extends StatelessWidget {
                 tituloPico: nome,
                 tempoMedio: distanceStr,
                 distanciaEstradaKm: distanciaRotaKm,
+                latitudePico: dados.latitudePico,
+                longitudePico: dados.longitudePico,
               ),
               child: conteudoBadge,
             )
@@ -369,8 +362,9 @@ class _CragBackgroundWidgetState extends State<_CragBackgroundWidget> {
     _provedorImagemFuture = null;
     String? cragId = widget.cragId;
     if ((cragId == null || cragId.isEmpty) && widget.thumbnailUrl.isNotEmpty) {
-      final correspondencia =
-          RegExp(r'thumbnails/([^/?#]+)\.webp').firstMatch(widget.thumbnailUrl);
+      final correspondencia = RegExp(
+        r'thumbnails/([^/?#]+)\.webp',
+      ).firstMatch(widget.thumbnailUrl);
       if (correspondencia != null) {
         cragId = correspondencia.group(1);
       }
@@ -401,16 +395,16 @@ class _CragBackgroundWidgetState extends State<_CragBackgroundWidget> {
           _removerOuvinteImagem();
           final stream = provedor.resolve(const ImageConfiguration());
           _imagemStream = stream;
-          _imagemStreamListener = ImageStreamListener(
-            (ImageInfo info, bool synchronousCall) {
-              final w = info.image.width;
-              final h = info.image.height;
-              if (w > 0 && h > 0 && mounted) {
-                widget.aoResolverProporcao?.call(w / h);
-              }
-            },
-            onError: (dynamic _, StackTrace? stackTrace) {},
-          );
+          _imagemStreamListener = ImageStreamListener((
+            ImageInfo info,
+            bool synchronousCall,
+          ) {
+            final w = info.image.width;
+            final h = info.image.height;
+            if (w > 0 && h > 0 && mounted) {
+              widget.aoResolverProporcao?.call(w / h);
+            }
+          }, onError: (dynamic _, StackTrace? stackTrace) {});
           stream.addListener(_imagemStreamListener!);
         }
       });
@@ -443,11 +437,7 @@ class _CragBackgroundWidgetState extends State<_CragBackgroundWidget> {
       height: double.infinity,
       color: const Color(0xFF2C332A),
       child: const Center(
-        child: Icon(
-          Icons.broken_image,
-          color: Colors.grey,
-          size: 50,
-        ),
+        child: Icon(Icons.broken_image, color: Colors.grey, size: 50),
       ),
     );
   }

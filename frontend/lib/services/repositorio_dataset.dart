@@ -24,6 +24,7 @@ import 'dataset/sessao_online/gerenciador_sessao_online.dart';
 import 'catalogo/repositorio_catalogo.dart';
 import 'dataset/normalizador_croqui.dart';
 import 'http/servico_croqui_online.dart';
+import 'http/sync_dinamico_service.dart';
 import 'http/sync_service.dart';
 
 export 'catalogo/repositorio_catalogo.dart';
@@ -53,6 +54,7 @@ class DatasetRepository {
   final GerenciadorSessaoOnline gerenciadorSessaoOnline;
   final ServicoCroquiOnline servicoCroquiOnline;
   final RepositorioCatalogo repositorioCatalogo;
+  final SyncDinamicoService? syncDinamicoService;
 
   static DatasetRepository? _instance;
   static DatasetRepository? get instance => _instance;
@@ -67,6 +69,7 @@ class DatasetRepository {
     GerenciadorSessaoOnline? gerenciadorSessaoOnline,
     ServicoCroquiOnline? servicoCroquiOnline,
     RepositorioCatalogo? repositorioCatalogo,
+    this.syncDinamicoService,
   })  : gerenciadorPrioridade =
             gerenciadorPrioridade ?? GerenciadorPrioridadePicos(),
         gerenciadorArquivosLocais =
@@ -768,6 +771,18 @@ class DatasetRepository {
     final sucesso =
         await gerenciadorArquivosLocais.excluirPico(downloadsPath, id);
     if (sucesso) {
+      final dinamico = syncDinamicoService;
+      if (dinamico != null && !editorDeCroqui.isExperimentalMode.value) {
+        try {
+          await dinamico.removerArtefatosOfflinePico(id);
+        } catch (e, stackTrace) {
+          AppLogger.instance.logError(
+            '[DatasetRepo] Falha ao remover artefatos dinâmicos offline do pico $id',
+            error: e,
+            stackTrace: stackTrace,
+          );
+        }
+      }
       await _refreshActiveDataset();
     }
     return sucesso;

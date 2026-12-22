@@ -229,6 +229,7 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
   ChaveTexto.viagemSheetDistanciaEstradaRotulo: 'Straßenentfernung',
   ChaveTexto.viagemSheetNotaExplicativa:
       'Offline anhand der Straßen und Tempolimits von OpenStreetMap ab deinem aktuellen Standort berechnet. Echtzeitverkehr ist nicht enthalten — zu Stoßzeiten kann es länger dauern.',
+  ChaveTexto.viagemSheetVerTransitoMapsBtn: 'Verkehr in Google Maps ansehen',
   ChaveTexto.viagemSheetFecharBtn: 'Verstanden',
   ChaveTexto.estiloAVista: 'Onsight',
   ChaveTexto.estiloFlash: 'Flash',
@@ -260,6 +261,8 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
   ChaveTexto.explorarModoDividir: 'Geteilt',
   ChaveTexto.explorarModoLista: 'Liste',
   ChaveTexto.explorarContagemPicos: '{n} GEBIETE',
+  ChaveTexto.explorarVerNoMapa: 'AUF KARTE ANSEHEN',
+  ChaveTexto.mapaGlobalTitulo: 'Weltkarte',
   ChaveTexto.explorarNenhumPicoEncontrado: 'Kein Felsgebiet gefunden.',
   ChaveTexto.explorarSetorPrincipal: 'Hauptsektor',
   ChaveTexto.explorarAcimaDoMar: '{metros} m ü. d. Meer',
@@ -697,9 +700,35 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
   ChaveTexto.perfilSairPergunta: 'Wirklich abmelden?',
   ChaveTexto.perfilSairCorpo:
       'Dein lokales Tourenbuch bleibt sicher auf diesem Gerät erhalten.',
-  ChaveTexto.perfilExcluirPergunta: 'Konto dauerhaft löschen?',
-  ChaveTexto.perfilExcluirCorpo:
-      'Dies kann nicht rückgängig gemacht werden. Konto, Profilbild und alle synchronisierten Begehungen werden dauerhaft gelöscht.',
+  ChaveTexto.perfilPrivacidadeZonaPerigo: 'GEFAHRENZONE',
+  ChaveTexto.perfilExcluirAlertaIrreversivelTitulo:
+      'Diese Aktion kann NICHT rückgängig gemacht werden',
+  ChaveTexto.perfilExcluirAlertaIrreversivelCorpo:
+      'Nach Bestätigung werden dein Konto und deine persönlichen Daten sofort und dauerhaft gelöscht. Eine Wiederherstellung ist nicht möglich.',
+  ChaveTexto.perfilExcluirOQueSeraApagadoTitulo:
+      'WAS DAUERHAFT GELÖSCHT WIRD',
+  ChaveTexto.perfilExcluirPerdaEcossistema:
+      'Dein Zugangskonto und öffentliches Profil im gesamten Ökosystem (Aresta Climb, Fixalog und Aresta Editor), samt Name, Verein/Verband, öffentlicher ID und Google-, Apple- oder E-Mail-Verknüpfung.',
+  ChaveTexto.perfilExcluirPerdaFoto:
+      'Dein Profilbild wird dauerhaft von unseren Servern entfernt.',
+  ChaveTexto.perfilExcluirPerdaCadernetaVazia:
+      'Dein gesamtes privates Tourenbuch in der Cloud und auf diesem Gerät.',
+  ChaveTexto.perfilExcluirPerdaCadernetaComDados:
+      'Dein gesamtes privates Tourenbuch in der Cloud und auf diesem Gerät (Begehungen: {cadenas} · Versuche: {tentativas} · Routen: {vias}).',
+  ChaveTexto.perfilExcluirOQuePermaneceTitulo: 'WAS ERHALTEN BLEIBT',
+  ChaveTexto.perfilExcluirPermaneceContribuicoes:
+      'Frühere Community-Beiträge (Gradstimmen, Beta-Kommentare, Warnungen und Topo-Beiträge) bleiben ohne Personenbezug im offenen Bestand erhalten (ODbL-1.0-Lizenz).',
+  ChaveTexto.perfilExcluirPermaneceCroquisOffline:
+      'Offline gespeicherte Topos bleiben auf diesem Gerät erhalten.',
+  ChaveTexto.perfilExcluirCheckboxCiencia:
+      'Ich verstehe, dass mein Konto und mein gesamtes Tourenbuch dauerhaft verloren gehen und diese Aktion NICHT rückgängig gemacht werden kann.',
+  ChaveTexto.perfilExcluirInstrucaoNome:
+      'Gib zur Bestätigung unten deinen Profilnamen ein:',
+  ChaveTexto.perfilExcluirInstrucaoPalavraChave:
+      'Gib zur Bestätigung unten das Wort ein:',
+  ChaveTexto.perfilExcluirCampoHint: 'Gib „{alvo}“ ein',
+  ChaveTexto.perfilExcluirBtnDefinitivo: 'Konto dauerhaft löschen',
+  ChaveTexto.perfilExcluirEmAndamento: 'Konto wird dauerhaft gelöscht...',
   ChaveTexto.homeSalvosOfflineTitulo: 'OFFLINE GESPEICHERT ({n})',
   ChaveTexto.homeVerTodosCroquis: 'ALLE ANSEHEN ->',
   ChaveTexto.meusCroquisExplorarBtn: 'Topos entdecken',
@@ -821,7 +850,7 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
   ChaveTexto.configExibirPerfilSwitch: 'Profil & Tourenbuch anzeigen',
   ChaveTexto.configExploracaoClimaBetaTitulo: '3D-KARTE & WETTER (EXPERIMENTELL)',
   ChaveTexto.configExploracaoClimaBetaSub:
-      'Aktiviert die experimentelle 3D/2D-Karte mit Regen- und Feuerradar im Entdecken-Tab sowie die Felsfeuchte-Anzeige auf Gebietsseiten.',
+      'Ersetzt die klassische Karte durch die experimentelle 3D/2D-Karte mit Regen- und Feuerradar im Entdecken-Tab und aktiviert die Felsfeuchte-Anzeige auf Gebietsseiten.',
   ChaveTexto.configExploracaoClimaBetaSwitch:
       'Neues Entdecken & Feuchteanzeige aktivieren',
   ChaveTexto.configConectarEditorTitulo: 'Editor verbinden',

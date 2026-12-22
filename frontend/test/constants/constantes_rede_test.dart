@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/aresta_api/openapi/generated/dart/clima_dinamico.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/feedback.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/perfil.dart';
 import 'package:frontend/constants/constantes_rede.dart';
@@ -25,6 +26,10 @@ void main() {
       expect(
         NetworkConstants.kDefaultOfficialServerUrl,
         'https://serving.arestaclimb.com/v${NetworkConstants.kDataVersion}',
+      );
+      expect(
+        NetworkConstants.urlPadraoClimaDinamico,
+        urlServidorPadraoClimaDinamico,
       );
       expect(
         NetworkConstants.kDefaultFeedbackEdgeFunctionUrl,
@@ -68,6 +73,13 @@ void main() {
         );
         final uri = Uri.parse(NetworkConstants.kDefaultOfficialServerUrl);
         expect(uri.pathSegments.last, 'v${NetworkConstants.kDataVersion}');
+      });
+
+      test('urlPadraoClimaDinamico é uma URL HTTPS válida no domínio dinamico.arestaclimb.com', () {
+        validarUriHttps(
+          NetworkConstants.urlPadraoClimaDinamico,
+          expectedHost: 'dinamico.arestaclimb.com',
+        );
       });
 
       test('kDefaultFeedbackEdgeFunctionUrl é uma URL HTTPS válida da Edge Function no Supabase canônico', () {

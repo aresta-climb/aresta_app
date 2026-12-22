@@ -1086,6 +1086,91 @@ void main() {
         );
       },
     );
+
+    test(
+      'isFalhaConexaoOuTimeout reconhece falhas nativas de DNS do Android (UnknownHostException via Pigeon)',
+      () {
+        expect(
+          AppLogger.isFalhaConexaoOuTimeout(
+            FirebaseException(
+              plugin: 'firebase_app_check',
+              code: 'unknown',
+              message:
+                  'Unable to resolve host "firebaseappcheck.googleapis.com": No address associated with hostname',
+            ),
+          ),
+          isTrue,
+        );
+        expect(
+          AppLogger.isFalhaConexaoOuTimeout(
+            Exception('No address associated with hostname'),
+          ),
+          isTrue,
+        );
+        expect(
+          AppLogger.isFalhaConexaoOuTimeout(
+            const HttpException(
+              'HTTP 400: Unable to resolve host no corpo da resposta',
+            ),
+          ),
+          isFalse,
+        );
+      },
+    );
+
+    test(
+      'aguardarEnviosSentryPendentes aguarda capturas assíncronas em andamento e absorve falhas assíncronas de envio',
+      () async {
+        AppLogger.resetForTesting();
+        addTearDown(AppLogger.resetForTesting);
+        AppLogger.instance.debugModeOverride = false;
+
+        final envioConcluido = Completer<void>();
+        bool erroAssincronoDisparado = false;
+        int chamadas = 0;
+
+        AppLogger.instance.sentryCaptureOverride =
+            (
+              excecao, {
+              stackTrace,
+              reason,
+              fatal = false,
+              contextosExtras,
+            }) {
+              chamadas++;
+              if (chamadas == 1) {
+                return envioConcluido.future;
+              }
+              erroAssincronoDisparado = true;
+              return Future<void>.error(Exception('Falha assíncrona no transporte Sentry'));
+            };
+
+        AppLogger.instance.logError(
+          'Falha em background 1',
+          error: Exception('Erro 1'),
+          stackTrace: StackTrace.fromString('stack 1'),
+        );
+        AppLogger.instance.logError(
+          'Falha em background 2',
+          error: Exception('Erro 2'),
+          stackTrace: StackTrace.fromString('stack 2'),
+        );
+
+        bool finalizado = false;
+        final espera = AppLogger.instance
+            .aguardarEnviosSentryPendentes()
+            .then((_) => finalizado = true);
+
+        await Future<void>.delayed(Duration.zero);
+        expect(finalizado, isFalse);
+
+        envioConcluido.complete();
+        await espera;
+
+        expect(finalizado, isTrue);
+        expect(erroAssincronoDisparado, isTrue);
+      },
+    );
   });
 }
 

@@ -19,6 +19,7 @@ import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/classificador_dispositivo.dart';
 import 'package:frontend/services/firebase/redator_eventos_sentry.dart';
+import 'package:frontend/services/http/sync_dinamico_service.dart';
 import 'package:frontend/services/http/sync_service.dart';
 
 /// Configura os parâmetros de gestão de memória e teto LRU do Flutter para
@@ -96,6 +97,7 @@ Future<bool> setupAppServices(
   DatasetRepository datasetRepo,
   SyncService syncService, {
   Workmanager? workmanager,
+  SyncDinamicoService? syncDinamicoService,
 }) async {
   // Cancela com segurança qualquer migração em segundo plano ativa (Foreground Takeover)
   await MigracaoBackgroundOrchestrator.cancelarMigracaoSegundoPlano(
@@ -105,12 +107,16 @@ Future<bool> setupAppServices(
   await Future.wait([
     datasetRepo.init(),
     RepositorioCadernetaLocal.instancia.inicializar(),
+    if (syncDinamicoService != null) syncDinamicoService.inicializar(),
   ]);
 
   final needsMigration = await syncService.checkNeedsMigration();
   if (!needsMigration) {
-    // Roda em background sem bloquear o fluxo principal
+    // Roda em background sem bloquear o fluxo principal (independente da flag beta)
     syncService.syncIndex();
+    if (syncDinamicoService != null) {
+      unawaited(syncDinamicoService.sincronizar());
+    }
   }
   return needsMigration;
 }
@@ -272,9 +278,17 @@ Future<bool> detectarExecucaoFirebaseTestLab({
   }
 }
 
+/// DSN do projeto `aresta-app` no Sentry (pode ser sobrescrito via `--dart-define=SENTRY_DSN=...`).
+const String kSentryDsn = String.fromEnvironment(
+  'SENTRY_DSN',
+  defaultValue:
+      'https://a9b8f04560a98ff2186ca8cdb654d22a@o4511980548849664.ingest.us.sentry.io/4512313345966080',
+);
+
 /// Configura as opções de inicialização do [SentryFlutter] aplicando o ambiente operacional
-/// (`development`, `pre_launch_report` ou `production`), desativando captura automática de PII
-/// e hierarquia de views e registrando [RedatorEventosSentry] em `beforeSend` e `beforeBreadcrumb`.
+/// (`development`, `pre_launch_report` ou `production`), habilitando tombstones nativos no
+/// Android 11+, desativando captura automática de PII e hierarquia de views e registrando
+/// [RedatorEventosSentry] em `beforeSend` e `beforeBreadcrumb` (com tag `robo_loja: "true"` no Test Lab).
 void configurarOpcoesInicializacaoSentry(
   SentryFlutterOptions options, {
   required String dsn,
@@ -286,6 +300,7 @@ void configurarOpcoesInicializacaoSentry(
   options.attachViewHierarchy = false;
   options.reportViewHierarchyIdentifiers = false;
   options.maxBreadcrumbs = 100;
+  options.enableTombstone = true;
   if (emModoDesenvolvimento) {
     options.environment = 'development';
   } else if (emRoboLoja) {
@@ -305,25 +320,49 @@ void configurarOpcoesInicializacaoSentry(
       : RedatorEventosSentry.redigirBreadcrumb(breadcrumb, hint);
 }
 
-/// Inicializa o Sentry logo no início do *Cold Start* e executa [appRunner] sob sua cobertura,
-/// garantindo que falhas precoces de bootstrap de armazenamento, migração ou rede sejam
-/// capturadas e higienizadas antes de `runApp`.
-Future<void> executarComSentryNoColdStart({
+/// Configura as opções puras de Dart do [Sentry] para isolates em segundo plano (WorkManager),
+/// evitando inicializar ou encerrar o SDK nativo compartilhado com o processo principal de UI.
+void configurarOpcoesSentrySegundoPlano(
+  SentryOptions options, {
+  required String dsn,
+  bool emModoDesenvolvimento = kModoDesenvolvimento,
+}) {
+  options.dsn = dsn;
+  options.sendDefaultPii = false;
+  options.maxBreadcrumbs = 100;
+  options.attachStacktrace = true;
+  options.environment = emModoDesenvolvimento ? 'development' : 'production';
+}
+
+/// Inicializa o [SentryFlutter] antes de executar [appRunner] quando [dsn] não estiver vazio,
+/// garantindo que erros e breadcrumbs disparados durante o Cold Start (`initFirebase`,
+/// `setupAppServices` e resolução inicial de deep links) já sejam capturados e redigidos pelo Sentry.
+Future<void> executarComSentryInicializado({
   required String dsn,
   required bool emRoboLoja,
-  required FutureOr<void> Function() appRunner,
+  required Future<void> Function() appRunner,
+  bool emModoDesenvolvimento = kModoDesenvolvimento,
   FutureOr<void> Function(SentryFlutterOptions)? aoConfigurarOpcoes,
+  Future<void> Function(
+    FlutterOptionsConfiguration optionsConfiguration, {
+    AppRunner? appRunner,
+  })
+  inicializadorSentry = SentryFlutter.init,
 }) async {
   if (dsn.isEmpty) {
     await appRunner();
     return;
   }
-  await SentryFlutter.init((options) async {
-    configurarOpcoesInicializacaoSentry(
-      options,
-      dsn: dsn,
-      emRoboLoja: emRoboLoja,
-    );
-    await aoConfigurarOpcoes?.call(options);
-  }, appRunner: appRunner);
+  await inicializadorSentry(
+    (options) async {
+      configurarOpcoesInicializacaoSentry(
+        options,
+        dsn: dsn,
+        emRoboLoja: emRoboLoja,
+        emModoDesenvolvimento: emModoDesenvolvimento,
+      );
+      await aoConfigurarOpcoes?.call(options);
+    },
+    appRunner: appRunner,
+  );
 }

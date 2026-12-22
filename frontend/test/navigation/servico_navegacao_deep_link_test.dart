@@ -679,8 +679,12 @@ void main() {
           return http.Response('', 404);
         }),
       );
+      final repoMulti = DatasetRepository(
+        editorDeCroqui: editorDeCroqui,
+        repositorioCatalogo: repositorioCatalogo,
+      );
       final servicoPadraoMulti = DeepLinkNavigatorService(
-        datasetRepo: datasetRepo,
+        datasetRepo: repoMulti,
         treeController: treeController,
         httpClient: clienteMulti,
       );
@@ -729,6 +733,63 @@ void main() {
         isFalse,
       );
     });
+
+    test(
+      'reutiliza SyncService.instance ou syncService injetado em _conectarSessaoPreviaPadrao sem duplicar instancia nem sobrescrever singleton',
+      () async {
+        final indicePrevia = Indice()
+          ..croquis.addAll([
+            ResumoCroqui()..id = 'c_previa_1',
+            ResumoCroqui()..id = 'c_previa_2',
+          ]);
+        final clientePrevia = ClienteHttpAresta.paraTestes(
+          MockClient((req) async {
+            if (req.url.path.endsWith('/indice.binarypb')) {
+              return http.Response.bytes(indicePrevia.writeToBuffer(), 200);
+            }
+            return http.Response('', 404);
+          }),
+        );
+
+        final syncSingleton = SyncService(
+          datasetRepository: datasetRepo,
+          client: clientePrevia,
+        );
+        expect(SyncService.instance, same(syncSingleton));
+
+        final servicoViaSingleton = DeepLinkNavigatorService(
+          datasetRepo: datasetRepo,
+          treeController: treeController,
+          httpClient: clientePrevia,
+        );
+        final okSingleton = await servicoViaSingleton.processarLink(
+          'https://previa.arestaclimb.com/pr00-0050',
+        );
+        expect(okSingleton, isTrue);
+        expect(
+          SyncService.instance,
+          same(syncSingleton),
+          reason:
+              'Conexão de prévia por deep link não deve criar novo SyncService nem sobrescrever o singleton ativo',
+        );
+
+        final syncInjetado = SyncService(
+          datasetRepository: datasetRepo,
+          client: clientePrevia,
+        );
+        final servicoInjetado = DeepLinkNavigatorService(
+          datasetRepo: datasetRepo,
+          treeController: treeController,
+          httpClient: clientePrevia,
+          syncService: syncInjetado,
+        );
+        final okInjetado = await servicoInjetado.processarLink(
+          'https://previa.arestaclimb.com/pr00-0051',
+        );
+        expect(okInjetado, isTrue);
+        expect(SyncService.instance, same(syncInjetado));
+      },
+    );
 
     test('registra traces de performance cold_start_deep_link e warm_start_deep_link com modo_acesso e duracao_ms', () async {
       ServicoPerformance.resetarParaTestes();

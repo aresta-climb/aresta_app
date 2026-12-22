@@ -25,7 +25,9 @@ class DeepLinkNavigatorService {
   final TelemetryService telemetryService;
   final LocalizadorDestinoUid localizadorUid;
   final ClienteHttpAresta _httpClient;
-  final SyncService? _syncService;
+
+  /// Serviço de sincronização compartilhado para reutilizar o ciclo *single-flight* ativo ao conectar prévias.
+  final SyncService? syncService;
 
   /// Callback opcional para conexão com sessão de prévia/PR (retorna o `id` do croqui único, `''` para múltiplos ou `null` em caso de falha).
   final Future<String?> Function(String codigo)? conectorSessaoPrevia;
@@ -51,14 +53,13 @@ class DeepLinkNavigatorService {
     TelemetryService? telemetryService,
     LocalizadorDestinoUid? localizadorUid,
     ClienteHttpAresta? httpClient,
-    SyncService? syncService,
+    this.syncService,
     this.conectorSessaoPrevia,
     this.abridorUrlExterna,
   })  : telemetryService = telemetryService ?? TelemetryService.instance,
         localizadorUid =
             localizadorUid ?? LocalizadorDestinoUid(datasetRepo: datasetRepo),
-        _httpClient = httpClient ?? ClienteHttpAresta.instancia,
-        _syncService = syncService;
+        _httpClient = httpClient ?? ClienteHttpAresta.instancia;
 
   static Uri? _converterParaUri(dynamic link) {
     if (link is Uri) return link;
@@ -93,16 +94,16 @@ class DeepLinkNavigatorService {
         return null;
       }
       await editor.activateExperimental(url: urlResolvida);
-      final instanciaGlobal = SyncService.instance;
-      final servicoSync = _syncService ??
-          ((instanciaGlobal != null &&
-                  identical(instanciaGlobal.datasetRepository, datasetRepo) &&
-                  identical(instanciaGlobal.clienteHttp, _httpClient))
-              ? instanciaGlobal
+      final instanciaAtiva = SyncService.instance;
+      final servicoSync = syncService ??
+          ((instanciaAtiva != null &&
+                  identical(instanciaAtiva.datasetRepository, datasetRepo) &&
+                  identical(instanciaAtiva.clienteHttp, _httpClient))
+              ? instanciaAtiva
               : SyncService(
                   datasetRepository: datasetRepo,
                   client: _httpClient,
-                  registrarComoInstanciaGlobal: instanciaGlobal == null,
+                  registrarComoInstanciaGlobal: instanciaAtiva == null,
                 ));
       await servicoSync.syncIndex(auto: false, forceBypassCache: true);
       await servicoSync.tarefaMidiasEmSegundoPlano;

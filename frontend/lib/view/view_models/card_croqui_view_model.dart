@@ -45,6 +45,12 @@ abstract class CardCroquiViewModel {
   /// Hash SHA-256 opcional para validação de integridade e cache de imagem.
   String? get checksumSha256;
 
+  /// Latitude do pico em graus decimais, quando cadastrada.
+  double? get latitudePico;
+
+  /// Longitude do pico em graus decimais, quando cadastrada.
+  double? get longitudePico;
+
   /// Nome legível do pico (alias para [titulo]).
   String get nome => titulo;
 
@@ -97,6 +103,8 @@ abstract class CardCroquiViewModel {
     String? distanciaRotaKm,
     String? caminhoCapa,
     String? checksumSha256,
+    double? latitudePico,
+    double? longitudePico,
   }) = _CardCroquiValores;
 
   /// Cria um [CardCroquiViewModel] diretamente sobre a mensagem Protobuf [ResumoCroqui].
@@ -128,6 +136,8 @@ abstract class CardCroquiViewModel {
     String? distanciaRotaKm,
     String? caminhoCapa,
     String? checksumSha256,
+    double? latitudePico,
+    double? longitudePico,
   }) = _CardCroquiValores;
 
   /// Cria um [CardCroquiViewModel] a partir de mapas legados ou mocks de teste.
@@ -177,16 +187,23 @@ class _CardCroquiMetadados extends CardCroquiViewModel {
   @override
   String get caminhoMiniatura =>
       (_metadados.hasChecksumSha256Thumbnail() &&
-              _metadados.checksumSha256Thumbnail.isNotEmpty)
-          ? 'thumbnails/${_metadados.id}.webp'
-          : '';
+          _metadados.checksumSha256Thumbnail.isNotEmpty)
+      ? 'thumbnails/${_metadados.id}.webp'
+      : '';
 
   @override
   String? get caminhoCapa => null;
 
   @override
-  String? get checksumSha256 =>
-      _metadados.hasChecksumSha256Thumbnail() ? _metadados.checksumSha256Thumbnail : null;
+  String? get checksumSha256 => _metadados.hasChecksumSha256Thumbnail()
+      ? _metadados.checksumSha256Thumbnail
+      : null;
+
+  @override
+  double? get latitudePico => _metadados.latitude;
+
+  @override
+  double? get longitudePico => _metadados.longitude;
 
   @override
   String get textoEstatisticas {
@@ -250,11 +267,8 @@ class _CardCroquiCroqui extends CardCroquiViewModel {
   @override
   final String? distanciaRotaKm;
 
-  _CardCroquiCroqui(
-    this._croqui, {
-    this.textoDistancia,
-    this.distanciaRotaKm,
-  }) : super._();
+  _CardCroquiCroqui(this._croqui, {this.textoDistancia, this.distanciaRotaKm})
+    : super._();
 
   @override
   String get id => _croqui.id;
@@ -271,7 +285,8 @@ class _CardCroquiCroqui extends CardCroquiViewModel {
 
   @override
   String get localizacao {
-    final localFonte = _croqui.picos.isNotEmpty && _croqui.picos.first.estado.trim().isNotEmpty
+    final localFonte =
+        _croqui.picos.isNotEmpty && _croqui.picos.first.estado.trim().isNotEmpty
         ? _croqui.picos.first.estado.trim()
         : '';
     return localFonte.isEmpty
@@ -332,6 +347,18 @@ class _CardCroquiCroqui extends CardCroquiViewModel {
   }
 
   @override
+  double? get latitudePico =>
+      _croqui.picos.isNotEmpty && _croqui.picos.first.hasLocalizacao()
+      ? _croqui.picos.first.localizacao.latitude / 10000000.0
+      : null;
+
+  @override
+  double? get longitudePico =>
+      _croqui.picos.isNotEmpty && _croqui.picos.first.hasLocalizacao()
+      ? _croqui.picos.first.localizacao.longitude / 10000000.0
+      : null;
+
+  @override
   String get textoEstatisticas {
     final sLbl = tr(ChaveTexto.modSetoresMinusculo);
     final eLbl = tr(ChaveTexto.modEscaladasMinusculo);
@@ -370,6 +397,10 @@ class _CardCroquiValores extends CardCroquiViewModel {
   final String? caminhoCapa;
   @override
   final String? checksumSha256;
+  @override
+  final double? latitudePico;
+  @override
+  final double? longitudePico;
 
   const _CardCroquiValores({
     required this.id,
@@ -383,6 +414,8 @@ class _CardCroquiValores extends CardCroquiViewModel {
     this.distanciaRotaKm,
     this.caminhoCapa,
     this.checksumSha256,
+    this.latitudePico,
+    this.longitudePico,
   }) : super._();
 
   @override
@@ -400,6 +433,8 @@ class _CardCroquiValores extends CardCroquiViewModel {
       distanciaRotaKm: distanciaRotaKm,
       caminhoCapa: caminhoCapa,
       checksumSha256: checksumSha256,
+      latitudePico: latitudePico,
+      longitudePico: longitudePico,
     );
   }
 }
@@ -412,10 +447,11 @@ class _CardCroquiMapa extends CardCroquiViewModel {
   final bool salvoOffline;
 
   _CardCroquiMapa(this._mapa, {bool salvoOffline = false})
-      : salvoOffline = salvoOffline ||
-            (_mapa['isDownloaded'] == true) ||
-            (_mapa['salvoOffline'] == true),
-        super._();
+    : salvoOffline =
+          salvoOffline ||
+          (_mapa['isDownloaded'] == true) ||
+          (_mapa['salvoOffline'] == true),
+      super._();
 
   @override
   CardCroquiViewModel comSalvoOffline(bool novoSalvoOffline) {
@@ -456,6 +492,12 @@ class _CardCroquiMapa extends CardCroquiViewModel {
 
   @override
   String? get checksumSha256 => _mapa['checksum']?.toString();
+
+  @override
+  double? get latitudePico => (_mapa['latitude'] as num?)?.toDouble();
+
+  @override
+  double? get longitudePico => (_mapa['longitude'] as num?)?.toDouble();
 }
 
 /// Função de compatibilidade que instancia [CardCroquiViewModel] a partir de metadados flexíveis.
@@ -490,7 +532,8 @@ CardCroquiViewModel mapearMetadadosParaCard(
     );
   }
   try {
-    return (metadados as dynamic).paraCardCroquiViewModel() as CardCroquiViewModel;
+    return (metadados as dynamic).paraCardCroquiViewModel()
+        as CardCroquiViewModel;
   } catch (_) {}
   return CardCroquiViewModel.deValores(
     id: metadados.toString(),
@@ -543,6 +586,8 @@ List<CardCroquiViewModel> projetarCroquisSalvosOffline(
       textoEstatisticas: textoStats,
       caminhoMiniatura: pico.thumbnailUrl,
       salvoOffline: true,
+      latitudePico: pico.latitude,
+      longitudePico: pico.longitude,
     );
   }).toList();
 }

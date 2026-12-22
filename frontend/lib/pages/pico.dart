@@ -140,13 +140,13 @@ class PicoDetailsPageState extends State<PicoDetailsPage> {
     bool interceptor() {
       final parentNode = tree.currentNode.parent;
       final staysInSameCroqui =
-          parentNode is PicoContextNode && parentNode.cragId == _viewModel.cragId;
+          parentNode?.cragIdAssociado == _viewModel.cragId;
 
       if (!mounted ||
           !_viewModel.deveInterceptarSaida(
             staysInSameCroqui: staysInSameCroqui,
           )) {
-        if (tree.onBackInterceptor == _backInterceptor) {
+        if (!staysInSameCroqui && tree.onBackInterceptor == _backInterceptor) {
           tree.onBackInterceptor = null;
         }
         return false;
@@ -329,7 +329,13 @@ class PicoDetailsPageState extends State<PicoDetailsPage> {
         final alturaExpandida = _calcularAlturaExpandida(context);
         final cores = context.colors;
 
-        return Scaffold(
+        return PopScope(
+          canPop: _viewModel.isDownloaded,
+          onPopInvokedWithResult: (didPop, _) {
+            if (didPop) return;
+            AppNav.back(context);
+          },
+          child: Scaffold(
           backgroundColor: cores.deepBasalt,
           body: CustomScrollView(
             slivers: [
@@ -616,6 +622,7 @@ class PicoDetailsPageState extends State<PicoDetailsPage> {
               : null,
           floatingActionButtonLocation:
               FloatingActionButtonLocation.centerFloat,
+        ),
         );
       },
     );

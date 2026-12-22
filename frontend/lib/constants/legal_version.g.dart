@@ -1,10 +1,10 @@
 // GERADO AUTOMATICAMENTE. NÃO EDITE.
 // Atualizado pelo script update_legal_version.dart
 
-const int kLegalVersion = 14;
-const String kLegalLastUpdatedDate = '2026-12-13';
+const int kLegalVersion = 15;
+const String kLegalLastUpdatedDate = '2026-12-20';
 
 const Map<String, String> kLegalHashes = {
-  'termos-de-uso.md': '7a7590e51cca939575911786605630fdb6d1c0c91b787c6f534abfc57fa2e501',
-  'politica-de-privacidade.md': '92fad603c6cb8a52805fe6f10ebfa4bc7945cb15ed4ad7bf9a21d69a46ddfbf1',
+  'termos-de-uso.md': '61346d85aed75d306f45b2f66d0de0f3b0d2dde7aded3059b8e576e480507a65',
+  'politica-de-privacidade.md': 'c223a78339d7e063d1e2c8aa861d01363f1b432e3e6b55b711da213dfb94d96d',
 };

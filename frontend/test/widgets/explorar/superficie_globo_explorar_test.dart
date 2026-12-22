@@ -1036,5 +1036,61 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets(
+      'iniciar gesto de arrasto no globo des-seleciona campo de texto focado',
+      (WidgetTester tester) async {
+        await tester.binding.setSurfaceSize(const Size(400, 760));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final ctrl = ControladorCameraGlobo(
+          latitudeInicial: -20.5,
+          longitudeInicial: -43.8,
+          lodInicial: 0.25,
+        );
+        final focoExterno = FocusNode();
+        addTearDown(() {
+          ctrl.dispose();
+          focoExterno.dispose();
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Column(
+                children: [
+                  TextField(focusNode: focoExterno),
+                  Expanded(
+                    child: SuperficieGloboExplorar(
+                      controlador: ctrl,
+                      picos: picosTeste,
+                      bolhasAtivas: const [],
+                      picoSelecionadoId: null,
+                      aoSelecionarPicoNoMapa: (_) {},
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        focoExterno.requestFocus();
+        await tester.pump();
+        expect(focoExterno.hasFocus, isTrue);
+
+        final gestoGlobo = await tester.startGesture(
+          tester.getCenter(find.byType(SuperficieGloboExplorar)),
+        );
+        await gestoGlobo.moveBy(const Offset(45, 20));
+        await tester.pump();
+
+        expect(focoExterno.hasFocus, isFalse);
+
+        await gestoGlobo.up();
+        await tester.pump(const Duration(milliseconds: 100));
+      },
+    );
   });
 }

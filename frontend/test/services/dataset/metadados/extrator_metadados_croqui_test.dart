@@ -137,12 +137,14 @@ void main() {
     );
 
     test(
-      'extrairCapaPathFromMarkdown extrai e normaliza caminho relativo de imagem em paginas.capa',
+      'extrairCapaPathFromMarkdown extrai e normaliza caminho relativo de imagem em paginas.explorar.conteudo',
       () {
         final croqui = Croqui(
           paginas: PaginasCroqui(
-            capa: ArquivoMarkdown(
-              conteudo: '# Bem-vindo\n![Foto da Capa](./imagens/capa.jpg)\nMais texto',
+            explorar: SecaoPaginas(
+              conteudo: ArquivoMarkdown(
+                conteudo: '# Bem-vindo\n![Foto da Capa](./imagens/capa.jpg)\nMais texto',
+              ),
             ),
           ),
         );
@@ -158,8 +160,10 @@ void main() {
 
         final croquiComBarra = Croqui(
           paginas: PaginasCroqui(
-            capa: ArquivoMarkdown(
-              conteudo: '![Capa](/mg_bau/imagens/capa.jpg)',
+            explorar: SecaoPaginas(
+              conteudo: ArquivoMarkdown(
+                conteudo: '![Capa](/mg_bau/imagens/capa.jpg)',
+              ),
             ),
           ),
         );
@@ -171,12 +175,14 @@ void main() {
     );
 
     test(
-      'extrairCapaPathFromMarkdown retorna null quando paginas.capa contém URL http ou está ausente',
+      'extrairCapaPathFromMarkdown retorna null quando paginas.explorar.conteudo contém URL http ou está ausente',
       () {
         final croquiHttp = Croqui(
           paginas: PaginasCroqui(
-            capa: ArquivoMarkdown(
-              conteudo: '![Capa](https://exemplo.com/capa.jpg)',
+            explorar: SecaoPaginas(
+              conteudo: ArquivoMarkdown(
+                conteudo: '![Capa](https://exemplo.com/capa.jpg)',
+              ),
             ),
           ),
         );

@@ -5,14 +5,25 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
+import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
+import 'package:frontend/navigation/arvore_navegacao.dart';
+import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
 import 'package:frontend/pages/explorar.dart';
 import 'package:frontend/services/clima/armazenamento_clima_local.dart';
 import 'package:frontend/data/modelos/modelos_clima_pico.dart';
 import 'package:frontend/services/clima/servico_clima_altimetria.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
+import 'package:frontend/services/http/armazem_artefato_sha256.dart';
+import 'package:frontend/services/http/buscador_indice_etag.dart';
+import 'package:frontend/services/http/cliente_http_aresta.dart';
+import 'package:frontend/services/http/sync_armazenamento.dart';
+import 'package:frontend/services/http/sync_dinamico_service.dart';
+import 'package:frontend/services/http/sync_rede.dart';
 import 'package:frontend/services/http/sync_service.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:frontend/services/preferencias/controlador_exploracao_clima_beta.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/view/view_models/card_croqui_view_model.dart';
@@ -51,7 +62,8 @@ class FakeDatasetRepository extends DatasetRepository {
 }
 
 class FakeSyncService extends SyncService {
-  FakeSyncService(DatasetRepository repo) : super(datasetRepository: repo);
+  FakeSyncService(DatasetRepository repo, {super.syncDinamicoService})
+      : super(datasetRepository: repo);
   bool mockResult = true;
   bool downloadCragCalled = false;
   bool syncIndexCalled = false;
@@ -210,6 +222,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(ListaCatalogoExplorarClassica), findsOneWidget);
+      expect(
+        find.byKey(const Key('botao_ver_no_mapa_classico')),
+        findsOneWidget,
+      );
       expect(find.byType(SuperficieGloboExplorar), findsNothing);
       expect(find.byType(GavetaDeslizanteExplorar), findsNothing);
       expect(find.byType(BarraBuscaFiltrosExplorar), findsOneWidget);
@@ -274,13 +290,39 @@ void main() {
       await tester.pump();
       expect(find.byType(SuperficieGloboExplorar), findsOneWidget);
       expect(find.byType(ListaCatalogoExplorarClassica), findsNothing);
+      expect(find.byKey(const Key('botao_ver_no_mapa_classico')), findsNothing);
 
       await tester.runAsync(() async {
         await prefCompartilhada.definirAtivo(false);
       });
       await tester.pumpAndSettle();
       expect(find.byType(ListaCatalogoExplorarClassica), findsOneWidget);
+      expect(
+        find.byKey(const Key('botao_ver_no_mapa_classico')),
+        findsOneWidget,
+      );
       expect(find.byType(SuperficieGloboExplorar), findsNothing);
+
+      // Tocar em VER NO MAPA na lista clássica navega para MapaGlobalNode levando os picoIds filtrados
+      final treeCtrl = TreeNavigationController(
+        estadoInicial: const ArvoreNavegacao(noAtual: BrowseNode(HomeNode())),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: TreeNavigationWrapper(
+            key: TreeNavigationWrapper.navKey,
+            datasetRepo: mockRepo,
+            syncService: mockSync,
+            treeController: treeCtrl,
+            child: ExplorarPage(viewModel: vmAlternancia),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('botao_ver_no_mapa_classico')));
+      await tester.pumpAndSettle();
+      expect(treeCtrl.currentNode, isA<MapaGlobalNode>());
+      expect((treeCtrl.currentNode as MapaGlobalNode).picoIds, ['pico_1']);
     },
   );
 
@@ -668,6 +710,124 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(vmLonge.picoSelecionadoId, equals('br_mg_igarape'));
+    },
+  );
+
+  testWidgets(
+    'ExplorarPage com Clima Beta ativo dispara exatamente 1 GET /v1/indice.binarypb ao tocar em Sincronizar com serving',
+    (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(420, 820));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.runAsync(() => MalhaGeograficaGlobo.carregarDoAssetBundle());
+
+      var requisicoesIndiceDinamico = 0;
+      final indiceBytes =
+          IndiceDinamico(geradoEm: '2026-12-19T16:00:00Z').writeToBuffer();
+      final clienteFake = ClienteHttpAresta.paraTestes(
+        MockClient((req) async {
+          if (req.url.path == '/v1/indice.binarypb') {
+            requisicoesIndiceDinamico++;
+            return http.Response.bytes(
+              indiceBytes,
+              200,
+              headers: {'etag': '"etag-exp-$requisicoesIndiceDinamico"'},
+            );
+          }
+          return http.Response('not found', 404);
+        }),
+      );
+      const storage = SyncStorage();
+      final dirDocs = Directory('${dirTemp.path}/exp_dyn_docs')
+        ..createSync(recursive: true);
+      final dirTmp = Directory('${dirTemp.path}/exp_dyn_tmp')
+        ..createSync(recursive: true);
+      final syncDinamico = SyncDinamicoService(
+        uriBase: Uri.parse('http://127.0.0.1:9999'),
+        buscadorIndice: BuscadorIndiceEtag(
+          client: clienteFake,
+          retryDelay: Duration.zero,
+        ),
+        armazemArtefato: ArmazemArtefatoSha256(
+          storage: storage,
+          network: SyncNetwork(clienteFake, Duration.zero),
+        ),
+        storage: storage,
+        obterDiretorioDocumentos: () async => dirDocs,
+        obterDiretorioTemporario: () async => dirTmp,
+      );
+      addTearDown(syncDinamico.dispose);
+
+      final fakeSupabase = ClienteClimaAltimetriaFake(
+        snapshotInicial: SnapshotClimaAltimetria(
+          geradoEm: DateTime.utc(2026, 12, 19, 16, 0),
+          bolhasChuva: const [],
+          altimetriaPorPico: const {},
+        ),
+      );
+      final servicoClimaAcoplado = ServicoClimaAltimetria(
+        armazenamento: ArmazenamentoClimaMemoriaFake(),
+        fonteRemota: fakeSupabase,
+        syncDinamicoService: syncDinamico,
+      );
+      addTearDown(servicoClimaAcoplado.dispose);
+
+      final prefBeta =
+          ControladorExploracaoClimaBeta.criarIsolado(ativoInicial: true);
+      final syncComDinamico = FakeSyncService(
+        mockRepo,
+        syncDinamicoService: syncDinamico,
+      );
+      mockRepo.activeDataset.value = ConjuntoDadosCroqui(
+        metadadosDisponiveis: [
+          ResumoCroqui(
+            id: 'br_mg_igarape',
+            nome: 'Pedra Grande',
+            localizacao: Coordenada(latitude: -200700000, longitude: -443200000),
+            precomputados: PrecomputadosResumoCroqui(totalEscaladas: 10),
+          ),
+        ],
+        croquisBaixados: const [],
+      );
+      mockRepo.indiceData.value = Indice();
+      final vm = ExplorarViewModel(
+        repositorioDataset: mockRepo,
+        servicoSincronizacao: syncComDinamico,
+        preferenciaBeta: prefBeta,
+        servicoClima: servicoClimaAcoplado,
+      );
+      addTearDown(vm.dispose);
+
+      await tester.runAsync(() => servicoClimaAcoplado.inicializar());
+      await tester.pumpWidget(MaterialApp(home: ExplorarPage(viewModel: vm)));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 80)),
+      );
+      await tester.pumpAndSettle();
+
+      final reqsAntesDoToque = requisicoesIndiceDinamico;
+      final altAntesDoToque = fakeSupabase.totalChamadasComAltimetria;
+
+      await tester.tap(find.byTooltip('Sincronizar com serving'));
+      for (var i = 0; i < 40; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 25)),
+        );
+        await tester.pump();
+        if (fakeSupabase.totalChamadasComAltimetria > altAntesDoToque &&
+            !syncDinamico.sincronizando) {
+          break;
+        }
+      }
+      await tester.pumpAndSettle();
+
+      expect(syncComDinamico.syncIndexCalled, isTrue);
+      // Exatamente 1 GET forçado ao R2 (handleSyncServing) sem duplicação em sincronizarClimaForcado
+      expect(requisicoesIndiceDinamico - reqsAntesDoToque, equals(1));
+      expect(fakeSupabase.totalChamadas, equals(0));
+      expect(
+        fakeSupabase.totalChamadasComAltimetria,
+        greaterThan(altAntesDoToque),
+      );
     },
   );
 }

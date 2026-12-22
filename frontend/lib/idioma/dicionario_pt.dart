@@ -230,6 +230,7 @@ const Map<ChaveTexto, String> dicionarioPortugues = {
   ChaveTexto.viagemSheetDistanciaEstradaRotulo: 'Distância por estrada',
   ChaveTexto.viagemSheetNotaExplicativa:
       'Calculado offline pelas vias e limites do OpenStreetMap a partir da sua localização atual. Não considera trânsito em tempo real — em horários de pico o trajeto pode levar mais tempo.',
+  ChaveTexto.viagemSheetVerTransitoMapsBtn: 'Ver trânsito no Google Maps',
   ChaveTexto.viagemSheetFecharBtn: 'Entendi',
   ChaveTexto.estiloAVista: 'À Vista',
   ChaveTexto.estiloFlash: 'Flash',
@@ -261,6 +262,8 @@ const Map<ChaveTexto, String> dicionarioPortugues = {
   ChaveTexto.explorarModoDividir: 'Dividir',
   ChaveTexto.explorarModoLista: 'Lista',
   ChaveTexto.explorarContagemPicos: '{n} PICOS',
+  ChaveTexto.explorarVerNoMapa: 'VER NO MAPA',
+  ChaveTexto.mapaGlobalTitulo: 'Mapa Global',
   ChaveTexto.explorarNenhumPicoEncontrado: 'Nenhum pico encontrado.',
   ChaveTexto.explorarSetorPrincipal: 'Setor Principal',
   ChaveTexto.explorarAcimaDoMar: '{metros} m acima do mar',
@@ -701,9 +704,35 @@ const Map<ChaveTexto, String> dicionarioPortugues = {
   ChaveTexto.perfilSairPergunta: 'Deseja realmente sair?',
   ChaveTexto.perfilSairCorpo:
       'Sua caderneta pessoal e histórico permanecem preservados com segurança no dispositivo.',
-  ChaveTexto.perfilExcluirPergunta: 'Excluir conta permanentemente?',
-  ChaveTexto.perfilExcluirCorpo:
-      'Esta ação é irreversível. Sua conta, foto de perfil e todas as cadenas sincronizadas serão apagadas permanentemente da nuvem e deste dispositivo.',
+  ChaveTexto.perfilPrivacidadeZonaPerigo: 'ZONA DE PERIGO',
+  ChaveTexto.perfilExcluirAlertaIrreversivelTitulo:
+      'Esta ação NÃO pode ser desfeita',
+  ChaveTexto.perfilExcluirAlertaIrreversivelCorpo:
+      'Ao confirmar, sua conta e seus dados pessoais serão apagados de forma permanente e imediata. Não existe recuperação nem backup posterior.',
+  ChaveTexto.perfilExcluirOQueSeraApagadoTitulo:
+      'O QUE SERÁ APAGADO PERMANENTEMENTE',
+  ChaveTexto.perfilExcluirPerdaEcossistema:
+      'Sua conta de acesso e perfil público em todo o ecossistema (Aresta Climb, Fixalog e Aresta Editor), incluindo nome, clube/associação, ID público e vínculo com Google, Apple ou e-mail.',
+  ChaveTexto.perfilExcluirPerdaFoto:
+      'Sua foto de perfil será removida permanentemente dos nossos servidores.',
+  ChaveTexto.perfilExcluirPerdaCadernetaVazia:
+      'Toda a sua caderneta privada de ascensões na nuvem e neste dispositivo.',
+  ChaveTexto.perfilExcluirPerdaCadernetaComDados:
+      'Toda a sua caderneta privada na nuvem e neste dispositivo (cadenas: {cadenas} · tentativas: {tentativas} · vias: {vias}).',
+  ChaveTexto.perfilExcluirOQuePermaneceTitulo: 'O QUE PERMANECE',
+  ChaveTexto.perfilExcluirPermaneceContribuicoes:
+      'Contribuições comunitárias anteriores (votos de grau, comentários de beta, alertas e colaborações em croquis) permanecem no acervo de forma desidentificada (licença aberta ODbL 1.0).',
+  ChaveTexto.perfilExcluirPermaneceCroquisOffline:
+      'Os croquis baixados offline continuam salvos neste aparelho.',
+  ChaveTexto.perfilExcluirCheckboxCiencia:
+      'Entendo que perderei permanentemente minha conta e toda a minha caderneta, e que esta ação NÃO pode ser desfeita.',
+  ChaveTexto.perfilExcluirInstrucaoNome:
+      'Para confirmar, digite seu nome de perfil abaixo:',
+  ChaveTexto.perfilExcluirInstrucaoPalavraChave:
+      'Para confirmar, digite a palavra abaixo:',
+  ChaveTexto.perfilExcluirCampoHint: 'Digite "{alvo}"',
+  ChaveTexto.perfilExcluirBtnDefinitivo: 'Excluir conta permanentemente',
+  ChaveTexto.perfilExcluirEmAndamento: 'Excluindo conta permanentemente...',
   ChaveTexto.homeSalvosOfflineTitulo: 'SALVOS OFFLINE ({n})',
   ChaveTexto.homeVerTodosCroquis: 'VER TODOS ->',
   ChaveTexto.meusCroquisExplorarBtn: 'Explorar croquis',
@@ -825,7 +854,7 @@ const Map<ChaveTexto, String> dicionarioPortugues = {
   ChaveTexto.configExibirPerfilSwitch: 'Exibir Perfil e Caderneta nas telas',
   ChaveTexto.configExploracaoClimaBetaTitulo: 'MAPA 3D E CLIMA (EXPERIMENTAL)',
   ChaveTexto.configExploracaoClimaBetaSub:
-      'Ativa o mapa 3D/2D experimental com radar de clima e fogo na aba Explorar e o indicador de umidade na tela do pico.',
+      'Substitui o mapa clássico pelo novo mapa 3D/2D experimental com radar de clima e fogo na aba Explorar e ativa o indicador de umidade na tela do pico.',
   ChaveTexto.configExploracaoClimaBetaSwitch:
       'Ativar novo Explorar e indicador de umidade',
   ChaveTexto.configConectarEditorTitulo: 'Conectar Editor',

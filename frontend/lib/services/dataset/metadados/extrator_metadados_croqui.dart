@@ -44,12 +44,12 @@ class ExtratorMetadadosCroqui {
     );
   }
 
-  /// Extrai o caminho da primeira imagem encontrada na capa textual (`Croqui.paginas.capa`).
+  /// Extrai o caminho da primeira imagem encontrada no conteúdo base de Explorar (`Croqui.paginas.explorar.conteudo`).
   String? extrairCapaPathFromMarkdown(Croqui croqui, String baseDir) {
-    if (!temCapaCroqui(croqui)) {
+    final conteudo = obterConteudoBaseExplorar(croqui);
+    if (conteudo.isEmpty) {
       return null;
     }
-    final conteudo = croqui.paginas.capa.conteudo;
     final match = RegExp(r'!\[.*?\]\((.*?)\)').firstMatch(conteudo);
     if (match != null) {
       String path = match.group(1)!;

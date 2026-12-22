@@ -12,6 +12,7 @@ import '../dataset/sessao_online/gerenciador_sessao_online.dart';
 import '../dataset/normalizador_croqui.dart';
 import '../../utils/construtor_caminho_trajeto.dart';
 import '../../utils/validador_caminho_confinado.dart';
+import 'armazem_artefato_sha256.dart';
 import 'cliente_http_aresta.dart';
 
 /// Serviço responsável pelo carregamento sob demanda de arquivos `.binarypb` via HTTP
@@ -34,6 +35,7 @@ class ServicoCroquiOnline {
 
   final ClienteHttpAresta _client;
   final GerenciadorSessaoOnline _sessaoOnline;
+  final ArmazemArtefatoSha256 _armazemArtefato;
   final String? _caminhoCacheVolatil;
   final bool Function(String picoId)? _verificarPicoBaixado;
   final bool Function()? _verificarLiveReloadAtivo;
@@ -46,6 +48,7 @@ class ServicoCroquiOnline {
   ServicoCroquiOnline({
     ClienteHttpAresta? client,
     required GerenciadorSessaoOnline sessaoOnline,
+    ArmazemArtefatoSha256? armazemArtefato,
     String? caminhoCacheVolatil,
     bool Function(String picoId)? verificarPicoBaixado,
     bool Function()? verificarLiveReloadAtivo,
@@ -54,6 +57,7 @@ class ServicoCroquiOnline {
     Duration intervaloEntreTentativas = padraoIntervaloEntreTentativas,
   })  : _client = client ?? ClienteHttpAresta.instancia,
         _sessaoOnline = sessaoOnline,
+        _armazemArtefato = armazemArtefato ?? ArmazemArtefatoSha256(),
         _caminhoCacheVolatil = caminhoCacheVolatil,
         _verificarPicoBaixado = verificarPicoBaixado,
         _verificarLiveReloadAtivo = verificarLiveReloadAtivo,
@@ -210,33 +214,25 @@ class ServicoCroquiOnline {
   Future<Croqui?> _carregarVersaoAnteriorDoCacheVolatil(String picoId) async {
     if (!ValidadorCaminhoConfinado.ehSlugPicoValido(picoId)) return null;
     final cacheDir = await _obterDiretorioCache();
-    final picoCacheDir = Directory(
-      ValidadorCaminhoConfinado.resolverCaminhoConfinado(cacheDir, picoId),
+    final dirPicoConfinado = ValidadorCaminhoConfinado.resolverCaminhoConfinado(
+      cacheDir,
+      picoId,
     );
-    if (!await picoCacheDir.exists()) return null;
-
-    const prefixo = 'compilado.binarypb.';
-    for (final entity in picoCacheDir.listSync()) {
-      if (entity is File) {
-        final fileName = entity.path.replaceAll(r'\', '/').split('/').last;
-        if (fileName.startsWith(prefixo) && !fileName.endsWith('.tmp')) {
-          try {
-            final bytes = await entity.readAsBytes();
-            final croqui = NormalizadorCroqui.deBuffer(bytes);
-            final hashAnterior = fileName.substring(prefixo.length);
-            _sessaoOnline.registrarCroquiOnline(
-              picoId,
-              croqui,
-              checksumSha256: hashAnterior,
-            );
-            return croqui;
-          } catch (e) {
-            AppLogger.instance.logAviso(
-              '[ServicoCroquiOnline] Cache anterior corrompido ignorado para $picoId ($fileName): $e',
-            );
-          }
-        }
-      }
+    Croqui? croquiDecodificado;
+    final anterior = await _armazemArtefato.carregarVersaoAnteriorDoCacheVolatil(
+      diretorioCache: dirPicoConfinado,
+      nomeArquivo: 'compilado.binarypb',
+      validarBytes: (bytes) {
+        croquiDecodificado = NormalizadorCroqui.deBuffer(bytes);
+      },
+    );
+    if (anterior != null && croquiDecodificado != null) {
+      _sessaoOnline.registrarCroquiOnline(
+        picoId,
+        croquiDecodificado!,
+        checksumSha256: anterior.hash,
+      );
+      return croquiDecodificado;
     }
     return null;
   }
@@ -266,9 +262,8 @@ class ServicoCroquiOnline {
     }
   }
 
-  /// Salva atomicamente (via `.tmp` + rename) uma cópia binária do croqui no diretório de
-  /// cache volátil do sistema operacional, indexado pelo [checksumSha256] real, e expurga
-  /// versões anteriores divergentes somente após a conclusão da gravação.
+  /// Salva atomicamente (via `.tmp` exclusivo + rename) uma cópia binária do croqui no
+  /// diretório de cache volátil compondo [ArmazemArtefatoSha256].
   Future<void> _salvarEmCacheVolatil(
     String picoId,
     Uint8List bytes, {
@@ -277,41 +272,24 @@ class ServicoCroquiOnline {
     try {
       final slugPico = ValidadorCaminhoConfinado.validarSlugPico(picoId);
       final cacheDir = await _obterDiretorioCache();
-      final picoCacheDir = Directory(
-        ValidadorCaminhoConfinado.resolverCaminhoConfinado(cacheDir, slugPico),
+      final dirPicoConfinado =
+          ValidadorCaminhoConfinado.resolverCaminhoConfinado(
+            cacheDir,
+            slugPico,
+          );
+      await _armazemArtefato.salvarEmCacheVolatil(
+        diretorioCache: dirPicoConfinado,
+        nomeArquivo: 'compilado.binarypb',
+        bytes: bytes,
+        checksumSha256: checksumSha256,
+        deveExpurgarLegado: (fileName) => fileName.endsWith('.binarypb'),
       );
-      if (!await picoCacheDir.exists()) {
-        await picoCacheDir.create(recursive: true);
-      }
-      final nomeArquivo = 'compilado.binarypb.$checksumSha256';
-      final caminhoFinal = '${picoCacheDir.path}/$nomeArquivo';
-      final cacheTmpFile = File('$caminhoFinal.tmp');
-      await cacheTmpFile.writeAsBytes(bytes, flush: true);
-      await cacheTmpFile.rename(caminhoFinal);
-
-      _expurgarVersoesAntigas(picoCacheDir, nomeArquivo);
     } catch (e, stackTrace) {
       AppLogger.instance.logError(
         '[ServicoCroquiOnline] Falha ao gravar cache volátil',
         error: e,
         stackTrace: stackTrace,
       );
-    }
-  }
-
-  /// Expurga arquivos de versões anteriores do croqui no diretório de cache temporário.
-  void _expurgarVersoesAntigas(Directory picoCacheDir, String nomeArquivoSalvo) {
-    for (final entity in picoCacheDir.listSync()) {
-      if (entity is File) {
-        final fileName = entity.path.replaceAll(r'\', '/').split('/').last;
-        if (fileName != nomeArquivoSalvo &&
-            (fileName.startsWith('compilado.binarypb') ||
-                fileName.endsWith('.binarypb'))) {
-          try {
-            entity.deleteSync();
-          } catch (_) {}
-        }
-      }
     }
   }
 

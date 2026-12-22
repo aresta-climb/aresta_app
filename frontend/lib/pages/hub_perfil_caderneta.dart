@@ -10,6 +10,7 @@ import '../view/function_library/funcoes_hub_perfil_caderneta.dart';
 import '../view/view_models/hub_perfil_caderneta_view_model.dart';
 import '../widgets/navegacao/botao_voltar_com_retorno_inicio.dart';
 import '../widgets/perfil/dialogos_hub_perfil.dart';
+import 'excluir_conta.dart';
 
 /// Página central do Hub de Perfil do Escalador e Caderneta Esportiva.
 ///
@@ -92,6 +93,7 @@ class _HubPerfilCadernetaPageState extends State<HubPerfilCadernetaPage> {
 
   Future<void> _abrirDadosPrivacidade(BuildContext context) async {
     var copiou = false;
+    var solicitouExclusao = false;
     await exibirModalDadosPrivacidade(
       context,
       autorIdPublico: _viewModel.autorIdPublico,
@@ -99,14 +101,21 @@ class _HubPerfilCadernetaPageState extends State<HubPerfilCadernetaPage> {
         await _viewModel.copiarIdPublico();
         copiou = true;
       },
+      aoSolicitarExclusaoConta: _viewModel.estaAutenticado
+          ? () => solicitouExclusao = true
+          : null,
     );
-    if (copiou && context.mounted) {
+    if (!context.mounted) return;
+    if (copiou) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(tr(ChaveTexto.perfilIdCopiadoToast)),
           duration: const Duration(seconds: 2),
         ),
       );
+    }
+    if (solicitouExclusao) {
+      await _confirmarExclusaoConta(context);
     }
   }
 
@@ -121,25 +130,21 @@ class _HubPerfilCadernetaPageState extends State<HubPerfilCadernetaPage> {
   }
 
   Future<void> _confirmarExclusaoConta(BuildContext context) async {
-    final confirmou = await exibirDialogoConfirmarExclusaoConta(context);
-    if (confirmou != true || !context.mounted) return;
-
-    final excluiu = await _viewModel.excluirConta();
-    if (!context.mounted) return;
-
-    if (excluiu) {
+    final excluiu = await abrirPaginaExcluirConta(
+      context,
+      nomePublico: _viewModel.perfil.autorNomePublico,
+      totalCadenas: _viewModel.totalCadenas,
+      totalTentativas: _viewModel.totalTentativas,
+      totalVias: _viewModel.totalVias,
+      aoExecutarExclusao: () async {
+        final sucesso = await _viewModel.excluirConta();
+        if (sucesso) return null;
+        return _viewModel.mensagemErroExclusao ??
+            tr(ChaveTexto.perfilErroExcluirConta);
+      },
+    );
+    if (excluiu == true && context.mounted) {
       AppNav.back(context);
-      return;
-    }
-
-    final mensagem = _viewModel.mensagemErroExclusao;
-    if (mensagem != null && mensagem.isNotEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(mensagem),
-          duration: const Duration(seconds: 3),
-        ),
-      );
     }
   }
 
@@ -214,9 +219,6 @@ class _HubPerfilCadernetaPageState extends State<HubPerfilCadernetaPage> {
                     onAbrirDadosPrivacidade: () =>
                         _abrirDadosPrivacidade(context),
                     onConfirmarSaida: () => _confirmarSaida(context),
-                    onConfirmarExclusaoConta: _viewModel.estaAutenticado
-                        ? () => _confirmarExclusaoConta(context)
-                        : null,
                   ),
                   const SizedBox(height: 32),
                 ],

@@ -267,7 +267,25 @@ class PicoViewModel extends ChangeNotifier {
     return formatarTextoUltimaAtualizacao(data);
   }
 
-  /// Subtítulo consolidado com estado, total de setores e distribuição de modalidades.
+  /// Localização geográfica formatada do pico (`"Cidade, UF"`, apenas `"Cidade"` ou apenas `"UF"`).
+  String get localizacao {
+    final cidade = croqui.cidade.trim().isNotEmpty
+        ? croqui.cidade.trim()
+        : pico.cidade.trim();
+    final estado = (croqui.estado.trim().isNotEmpty
+            ? croqui.estado.trim()
+            : pico.estado.trim())
+        .toUpperCase();
+    if (cidade.isNotEmpty && estado.isNotEmpty) {
+      return '$cidade, $estado';
+    }
+    if (cidade.isNotEmpty) {
+      return cidade;
+    }
+    return estado;
+  }
+
+  /// Subtítulo consolidado com cidade/estado, total de setores e distribuição de modalidades.
   String get subtitulo {
     final int setoresCount = totalSetores;
     int totalVias = 0;
@@ -345,7 +363,12 @@ class PicoViewModel extends ChangeNotifier {
       }
     }
 
-    return '${pico.estado.toUpperCase()} • $setoresCount ${tr(ChaveTexto.modSetoresCaixaAlta)}$statsText';
+    final prefixoLocal = localizacao;
+    final resumoSetores =
+        '$setoresCount ${tr(ChaveTexto.modSetoresCaixaAlta)}$statsText';
+    return prefixoLocal.isNotEmpty
+        ? '$prefixoLocal • $resumoSetores'
+        : resumoSetores;
   }
 
   /// Inicia polling de verificação ETag caso o pico não esteja baixado e possua URL.
@@ -445,11 +468,18 @@ class PicoViewModel extends ChangeNotifier {
     );
   }
 
-  /// Registra telemetria e decide se o card de Regras abre um modal direto (1 página) ou submenu.
+  /// Registra telemetria e decide se o card de Regras abre um modal direto ou submenu.
   DestinoSecaoTextoPico resolverAberturaRegras() {
     TelemetryService.instance.logNavegacaoPicoHub(cragId, 'abrir_regras');
+    final conteudoBase = paginas_croqui.obterConteudoBaseRegras(croqui);
     final paginasRegras = regras;
-    if (paginasRegras.length == 1) {
+    if (conteudoBase.isNotEmpty && paginasRegras.isEmpty) {
+      return AbrirPaginaTextoDiretaPico(
+        titulo: tr(ChaveTexto.picoCardRegrasTitulo),
+        conteudo: conteudoBase,
+      );
+    }
+    if (conteudoBase.isEmpty && paginasRegras.length == 1) {
       final unica = paginasRegras.first;
       return AbrirPaginaTextoDiretaPico(
         titulo: unica.titulo,
@@ -462,13 +492,22 @@ class PicoViewModel extends ChangeNotifier {
   /// Registra telemetria e decide se o card de Comunidade abre modal direto ou submenu.
   DestinoSecaoTextoPico resolverAberturaComunidade() {
     TelemetryService.instance.logNavegacaoPicoHub(cragId, 'abrir_comunidade');
+    final conteudoBase = paginas_croqui.obterConteudoBaseComunidade(croqui);
     final paginasComunidade = comunidade;
-    if (paginasComunidade.length == 1 && !temAssociacaoLocal) {
-      final unica = paginasComunidade.first;
-      return AbrirPaginaTextoDiretaPico(
-        titulo: unica.titulo,
-        conteudo: unica.conteudo.conteudo,
-      );
+    if (!temAssociacaoLocal) {
+      if (conteudoBase.isNotEmpty && paginasComunidade.isEmpty) {
+        return AbrirPaginaTextoDiretaPico(
+          titulo: tr(ChaveTexto.picoCardComunidadeTitulo),
+          conteudo: conteudoBase,
+        );
+      }
+      if (conteudoBase.isEmpty && paginasComunidade.length == 1) {
+        final unica = paginasComunidade.first;
+        return AbrirPaginaTextoDiretaPico(
+          titulo: unica.titulo,
+          conteudo: unica.conteudo.conteudo,
+        );
+      }
     }
     return const AbrirSubpaginaSecaoPico();
   }

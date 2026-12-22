@@ -865,7 +865,7 @@ void main() {
     );
 
     test(
-      'downloadIsolateMain promove thumbnail do temp_cache, degrada com aviso quando cópia do temp_cache falha, anexa &v= em URL com query e rejeita binarypb ilegível',
+      'downloadIsolateMain promove thumbnail do temp_cache, degrada com aviso quando cópia do temp_cache falha, anexa &v= em URL com query e preserva rastreamentoPilha em binarypb ilegível',
       () async {
         final downloadsDir = Directory('${tempDir.path}/downloads')
           ..createSync(recursive: true);
@@ -906,7 +906,7 @@ void main() {
 
         Uri? uriBinarypbRecebida;
         var servirBinarypbCorrompido = false;
-        final bytesProtobufInvalido = <int>[0xFF, 0xFF, 0xFF];
+        final bytesProtobufInvalido = <int>[0xFF, 0xFF, 0xFF, 0xFF];
         final hashProtobufInvalido =
             sha256.convert(bytesProtobufInvalido).toString();
 
@@ -963,7 +963,7 @@ void main() {
         expect(uriBinarypbRecebida?.queryParameters['v'], equals(croquiHash));
         expect(res1.filesToRename, hasLength(3));
 
-        // 2. Binarypb com SHA-256 válido mas Protobuf ilegível -> readLocalCroqui retorna null
+        // 2. Binarypb com SHA-256 válido mas Protobuf ilegível preserva exceção e rastreamentoPilha reais
         servirBinarypbCorrompido = true;
         final resumoCorrompido = ResumoCroqui()
           ..id = 'pico_proto_invalido'
@@ -989,7 +989,10 @@ void main() {
         );
 
         final res2 = await c2.future.timeout(const Duration(seconds: 5));
-        expect(res2.error, contains('Falha ao ler dados do croqui baixado'));
+        expect(res2.error, contains('Falha ao ler dados do croqui baixado em'));
+        expect(res2.error, contains('InvalidProtocolBufferException'));
+        expect(res2.rastreamentoPilha, isNotNull);
+        expect(res2.rastreamentoPilha, contains('NormalizadorCroqui.deBuffer'));
         expect(res2.teveDivergenciaIntegridade, isTrue);
       },
     );

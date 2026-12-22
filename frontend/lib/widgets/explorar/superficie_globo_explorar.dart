@@ -282,6 +282,7 @@ class _SuperficieGloboExplorarState extends State<SuperficieGloboExplorar>
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
                 onScaleStart: (_) {
+                  FocusManager.instance.primaryFocus?.unfocus();
                   _escalaAnteriorPinch = 1.0;
                   widget.controlador.iniciarInteracaoManual();
                 },

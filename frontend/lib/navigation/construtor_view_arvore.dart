@@ -9,6 +9,7 @@ import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/navigation/construtor_reativo_pagina.dart';
 import 'package:frontend/pages/gps.dart';
 import 'package:frontend/pages/grupo.dart';
+import 'package:frontend/pages/mapa_global.dart';
 import 'package:frontend/pages/mapas_carrossel.dart';
 import 'package:frontend/pages/pico.dart';
 import 'package:frontend/pages/pico_subpages/apoie_pico_page.dart';
@@ -28,13 +29,13 @@ import 'package:frontend/pages/via.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/theme/cores_app.dart';
-import 'package:frontend/utils/paginas_croqui.dart';
 import 'package:frontend/utils/utilitarios_markdown.dart';
 import 'package:frontend/view/function_library/biblioteca_funcoes_comuns.dart';
 import 'package:frontend/view/function_library/markdown_offline.dart';
 import 'package:frontend/view/view_models/pico_view_model.dart';
 import 'package:frontend/view/view_models/configuracoes_view_model.dart';
 import 'package:frontend/view/view_models/hub_perfil_caderneta_view_model.dart';
+import 'package:frontend/view/view_models/mapa_global_view_model.dart';
 import 'package:frontend/view/view_models/meus_croquis_view_model.dart';
 import 'package:frontend/view/view_models/perfil_view_model.dart';
 
@@ -123,7 +124,7 @@ Widget construirPaginaParaNo({
           return RegrasPicoPage(
             pico: pico,
             cragId: cragId,
-            paginas: obterPaginasRegras(croqui),
+            croqui: croqui,
           );
         } else if (node is ExplorarLocalNode) {
           return ExplorarLocalPage(
@@ -210,6 +211,16 @@ Widget construirPaginaParaNo({
 
   if (node is EstatisticasClimaNode) {
     return const PaginaEstatisticasClima();
+  }
+
+  if (node is MapaGlobalNode) {
+    return MapaGlobalPage(
+      construtorViewModel: () => MapaGlobalViewModel(
+        repositorioDataset: datasetRepo,
+        servicoSincronizacao: syncService,
+        picoIdsIniciais: node.picoIds,
+      ),
+    );
   }
 
   if (node is LoginNode) {

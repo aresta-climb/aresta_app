@@ -18,6 +18,7 @@ import 'package:workmanager/workmanager.dart';
 
 import 'package:frontend/aresta_api/openapi/generated/dart/catalogo.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
+import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import 'package:frontend/constants/constantes_rede.dart';
 import 'package:frontend/data/modelos/cadena.dart';
@@ -28,9 +29,14 @@ import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
+import 'package:frontend/services/http/armazem_artefato_sha256.dart';
+import 'package:frontend/services/http/buscador_indice_etag.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
+import 'package:frontend/services/http/sync_armazenamento.dart';
+import 'package:frontend/services/http/sync_dinamico_service.dart';
 import 'package:frontend/services/http/sync_rede.dart';
 import 'package:frontend/services/http/sync_service.dart';
+import 'package:frontend/services/preferencias/controlador_exploracao_clima_beta.dart';
 import 'package:frontend/services/inicializacao_app.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import '../mocks/mock_app_logger.dart';
@@ -810,6 +816,7 @@ void main() {
         expect(opcoesDev.attachViewHierarchy, isFalse);
         expect(opcoesDev.reportViewHierarchyIdentifiers, isFalse);
         expect(opcoesDev.maxBreadcrumbs, equals(100));
+        expect(opcoesDev.enableTombstone, isTrue);
         expect(opcoesDev.beforeSend, isNotNull);
         expect(opcoesDev.beforeBreadcrumb, isNotNull);
 
@@ -823,6 +830,7 @@ void main() {
         );
         expect(opcoesProd.environment, equals('production'));
         expect(opcoesProd.attachViewHierarchy, isFalse);
+        expect(opcoesProd.enableTombstone, isTrue);
         expect(opcoesProd.beforeSend, isNotNull);
 
         final eventoComSegredo = SentryEvent(
@@ -870,11 +878,36 @@ void main() {
     );
 
     test(
-      'executarComSentryNoColdStart envolve o bootstrap desde o início capturando falhas precoces com redação e suporta DSN vazio',
+      'configurarOpcoesSentrySegundoPlano configura opções puras de Dart para isolate do WorkManager',
+      () {
+        final opcoesDev = SentryOptions();
+        configurarOpcoesSentrySegundoPlano(
+          opcoesDev,
+          dsn: 'https://pub@o1.ingest.sentry.io/1',
+          emModoDesenvolvimento: true,
+        );
+        expect(opcoesDev.dsn, equals('https://pub@o1.ingest.sentry.io/1'));
+        expect(opcoesDev.environment, equals('development'));
+        expect(opcoesDev.sendDefaultPii, isFalse);
+        expect(opcoesDev.maxBreadcrumbs, equals(100));
+        expect(opcoesDev.attachStacktrace, isTrue);
+
+        final opcoesProd = SentryOptions();
+        configurarOpcoesSentrySegundoPlano(
+          opcoesProd,
+          dsn: 'https://pub@o1.ingest.sentry.io/1',
+          emModoDesenvolvimento: false,
+        );
+        expect(opcoesProd.environment, equals('production'));
+      },
+    );
+
+    test(
+      'executarComSentryInicializado envolve o bootstrap desde o início capturando falhas precoces com redação e suporta DSN vazio',
       () async {
         final eventosEnviados = <SentryEvent>[];
 
-        await executarComSentryNoColdStart(
+        await executarComSentryInicializado(
           dsn: 'https://examplePublicKey@o0.ingest.sentry.io/0',
           emRoboLoja: false,
           aoConfigurarOpcoes: (options) {
@@ -910,16 +943,139 @@ void main() {
           isNot(contains('segredo_1')),
         );
 
-        // DSN vazio executa appRunner diretamente sem inicializar Sentry
-        bool executouSemDsn = false;
-        await executarComSentryNoColdStart(
+        final ordem = <String>[];
+        SentryFlutterOptions? opcoesCapturadas;
+
+        await executarComSentryInicializado(
+          dsn: 'https://pub@o1.ingest.sentry.io/1',
+          emRoboLoja: true,
+          emModoDesenvolvimento: false,
+          appRunner: () async {
+            ordem.add('appRunner');
+          },
+          inicializadorSentry: (optionsConfig, {appRunner}) async {
+            ordem.add('sentryInit');
+            final opcoes = SentryFlutterOptions();
+            await optionsConfig(opcoes);
+            opcoesCapturadas = opcoes;
+            await appRunner?.call();
+          },
+        );
+
+        expect(ordem, equals(['sentryInit', 'appRunner']));
+        expect(opcoesCapturadas?.dsn, equals('https://pub@o1.ingest.sentry.io/1'));
+        expect(opcoesCapturadas?.environment, equals('pre_launch_report'));
+        expect(opcoesCapturadas?.enableTombstone, isTrue);
+
+        // Quando DSN é vazio, executa appRunner diretamente sem chamar inicializadorSentry
+        bool chamouSentryComDsnVazio = false;
+        bool executouAppComDsnVazio = false;
+        await executarComSentryInicializado(
           dsn: '',
           emRoboLoja: false,
           appRunner: () async {
-            executouSemDsn = true;
+            executouAppComDsnVazio = true;
+          },
+          inicializadorSentry: (optionsConfig, {appRunner}) async {
+            chamouSentryComDsnVazio = true;
           },
         );
-        expect(executouSemDsn, isTrue);
+
+        expect(chamouSentryComDsnVazio, isFalse);
+        expect(executouAppComDsnVazio, isTrue);
+      },
+    );
+
+    test(
+      'setupAppServices inicializa e dispara SyncDinamicoService no boot independente da flag beta quando não há migração, e omite quando há migração',
+      () async {
+        SharedPreferences.setMockInitialValues({
+          'cached_data_version': NetworkConstants.kDataVersion,
+        });
+        await ControladorExploracaoClimaBeta.instancia.carregarDoDisco();
+        expect(ControladorExploracaoClimaBeta.instancia.ativo, isFalse);
+
+        var chamadasIndiceDinamico = 0;
+        final servidorDinamico =
+            await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => servidorDinamico.close(force: true));
+        servidorDinamico.listen((req) async {
+          if (req.uri.path == '/v1/indice.binarypb') {
+            chamadasIndiceDinamico++;
+            req.response
+              ..statusCode = HttpStatus.ok
+              ..headers.set('etag', '"etag-boot-hook"')
+              ..add(
+                IndiceDinamico(geradoEm: '2026-12-19T14:30:00Z').writeToBuffer(),
+              );
+            await req.response.close();
+            return;
+          }
+          req.response.statusCode = HttpStatus.notFound;
+          await req.response.close();
+        });
+
+        final servidorServing =
+            await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => servidorServing.close(force: true));
+        servidorServing.listen((req) async {
+          req.response.statusCode = HttpStatus.notModified;
+          await req.response.close();
+        });
+        SyncService.baseUrlOverride = 'http://127.0.0.1:${servidorServing.port}';
+
+        const storage = SyncStorage();
+        final syncDinamico = SyncDinamicoService(
+          uriBase: Uri.parse('http://127.0.0.1:${servidorDinamico.port}'),
+          buscadorIndice: BuscadorIndiceEtag(
+            client: ClienteHttpAresta.instancia,
+            retryDelay: Duration.zero,
+          ),
+          armazemArtefato: ArmazemArtefatoSha256(
+            storage: storage,
+            network: SyncNetwork(ClienteHttpAresta.instancia, Duration.zero),
+          ),
+          storage: storage,
+          obterDiretorioDocumentos: () async => dirTemp,
+          obterDiretorioTemporario: () async =>
+              Directory('${dirTemp.path}/temp')..createSync(recursive: true),
+        );
+        addTearDown(syncDinamico.dispose);
+
+        final wm = _MockWorkmanager();
+        when(() => wm.cancelByUniqueName(any())).thenAnswer((_) async {});
+        final editor = EditorDeCroqui();
+        final repo = DatasetRepository(editorDeCroqui: editor);
+        final sync = SyncService(
+          datasetRepository: repo,
+          syncDinamicoService: syncDinamico,
+        );
+
+        final needsMigration = await setupAppServices(
+          repo,
+          sync,
+          workmanager: wm,
+          syncDinamicoService: syncDinamico,
+        );
+        expect(needsMigration, isFalse);
+        for (var i = 0; i < 40 && syncDinamico.indiceAtual == null; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        }
+        expect(chamadasIndiceDinamico, equals(1));
+        expect(syncDinamico.indiceAtual, isNotNull);
+
+        // Quando há migração pendente, setupAppServices NÃO dispara sincronizar() no boot
+        SharedPreferences.setMockInitialValues({'cached_data_version': 0});
+        final callsAntes = chamadasIndiceDinamico;
+        final needsMig2 = await setupAppServices(
+          repo,
+          sync,
+          workmanager: wm,
+          syncDinamicoService: syncDinamico,
+        );
+        expect(needsMig2, isTrue);
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        expect(chamadasIndiceDinamico, equals(callsAntes));
       },
     );
   });

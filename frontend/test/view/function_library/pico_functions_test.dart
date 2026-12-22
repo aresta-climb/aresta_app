@@ -151,6 +151,10 @@ void main() {
           .where((t) => t.nome == 'navegacao_interna_croqui')
           .last;
       expect(traceSetor.atributos['destino'], equals('setor'));
+      expect(
+        mockTelemetry.recordedEvents.where((e) => e == 'abrir_setor').length,
+        equals(1),
+      );
       expect(mockTelemetry.recordedParams['abrir_setor']!['duracao_ms'], isA<int>());
 
       await tester.tap(find.text('Grupo Perf').first);
@@ -160,6 +164,10 @@ void main() {
           .where((t) => t.nome == 'navegacao_interna_croqui')
           .last;
       expect(traceGrupo.atributos['destino'], equals('grupo'));
+      expect(
+        mockTelemetry.recordedEvents.where((e) => e == 'abrir_grupo').length,
+        equals(1),
+      );
       expect(mockTelemetry.recordedParams['abrir_grupo']!['duracao_ms'], isA<int>());
 
       await tester.tap(find.text('Via Perf 1').first);
@@ -169,6 +177,10 @@ void main() {
           .where((t) => t.nome == 'navegacao_interna_croqui')
           .last;
       expect(traceVia.atributos['destino'], equals('via'));
+      expect(
+        mockTelemetry.recordedEvents.where((e) => e == 'acao_escalada').length,
+        equals(1),
+      );
       expect(mockTelemetry.recordedParams['acao_escalada']!['duracao_ms'], isA<int>());
     },
   );

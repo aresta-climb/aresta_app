@@ -10,14 +10,16 @@ import '../card_pico.dart';
 import 'barra_busca_filtros_explorar.dart';
 
 /// Listagem clássica em tela cheia de `CragCard`s na aba `Explorar` (Dumb UI),
-/// equipada com a nova barra de pesquisa difusa, pílulas rápidas de modalidade e
-/// modal unificado de filtros/ordenação, sem o Globo 3D nem indicadores de clima/altimetria.
+/// equipada com a barra de pesquisa difusa, pílulas rápidas de modalidade,
+/// modal unificado de filtros/ordenação e atalho para o Mapa Global clássico
+/// quando o novo Mapa 3D experimental está desativado.
 class ListaCatalogoExplorarClassica extends StatefulWidget {
   final ExplorarViewModel viewModel;
   final ValueChanged<CardCroquiViewModel> aoAbrirPico;
   final ValueChanged<CardCroquiViewModel> aoBaixarPico;
   final VoidCallback? aoSincronizar;
   final VoidCallback? aoTrocarServing;
+  final VoidCallback? aoAbrirMapaGlobal;
 
   const ListaCatalogoExplorarClassica({
     super.key,
@@ -26,6 +28,7 @@ class ListaCatalogoExplorarClassica extends StatefulWidget {
     required this.aoBaixarPico,
     this.aoSincronizar,
     this.aoTrocarServing,
+    this.aoAbrirMapaGlobal,
   });
 
   @override
@@ -109,6 +112,8 @@ class _ListaCatalogoExplorarClassicaState
               child: SingleChildScrollView(
                 key: const Key('scroll_vertical_lista_classica_explorar'),
                 controller: _scrollController,
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
                 physics: const BouncingScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                 child: Column(
@@ -130,6 +135,28 @@ class _ListaCatalogoExplorarClassicaState
                             ),
                         ],
                       ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          context.tr(
+                            ChaveTexto.explorarContagemPicos,
+                            {'n': cards.length},
+                          ),
+                          style: TextStyle(
+                            color: cores.dryMoss,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.5,
+                          ),
+                        ),
+                        if (widget.aoAbrirMapaGlobal != null)
+                          _BotaoVerNoMapaClassico(
+                            aoPressionar: widget.aoAbrirMapaGlobal!,
+                          ),
+                      ],
                     ),
                     const SizedBox(height: 14),
                     if (cards.isEmpty)
@@ -202,6 +229,92 @@ class _PilulaModalidadeClassica extends StatelessWidget {
             color: selecionada ? cores.rustIron : cores.chalkWhite,
             fontSize: 11.5,
             fontWeight: selecionada ? FontWeight.w800 : FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BotaoVerNoMapaClassico extends StatefulWidget {
+  final VoidCallback aoPressionar;
+
+  const _BotaoVerNoMapaClassico({required this.aoPressionar});
+
+  @override
+  State<_BotaoVerNoMapaClassico> createState() => _BotaoVerNoMapaClassicoState();
+}
+
+class _BotaoVerNoMapaClassicoState extends State<_BotaoVerNoMapaClassico>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controlador;
+  late final Animation<double> _escala;
+
+  @override
+  void initState() {
+    super.initState();
+    _controlador = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 100),
+      reverseDuration: const Duration(milliseconds: 100),
+    );
+    _escala = Tween<double>(begin: 1.0, end: 0.95).animate(
+      CurvedAnimation(parent: _controlador, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controlador.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerDown: (_) => _controlador.forward(),
+      onPointerUp: (_) => _controlador.reverse(),
+      onPointerCancel: (_) => _controlador.reverse(),
+      child: ScaleTransition(
+        scale: _escala,
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              key: const Key('botao_ver_no_mapa_classico'),
+              onTap: widget.aoPressionar,
+              borderRadius: BorderRadius.circular(16),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.explore_outlined,
+                      color: AppColors.brandColor,
+                      size: 16,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      context.tr(ChaveTexto.explorarVerNoMapa),
+                      style: const TextStyle(
+                        color: AppColors.brandColor,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 10,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       ),

@@ -45,29 +45,37 @@ void main() {
         ..urlFiliacaoAssociacao = ' https://amec.org.br/filiacao ';
       final croqui = Croqui(
         paginas: PaginasCroqui(
-          capa: ArquivoMarkdown(conteudo: 'Capa do Cipó'),
-          regras: [
-            PaginaTexto(
-              uid: 'r1',
-              titulo: 'Porteiras',
-              conteudo: ArquivoMarkdown(conteudo: 'Mantenha fechadas.'),
-            ),
-          ],
-          explorar: [
-            PaginaTexto(
-              uid: 'e1',
-              titulo: 'Como chegar',
-              subtitulo: 'MG-010',
-              conteudo: ArquivoMarkdown(conteudo: 'Pegue a MG-010.'),
-            ),
-          ],
-          comunidade: [
-            PaginaTexto(
-              uid: 'c1',
-              titulo: 'Pousadas',
-              conteudo: ArquivoMarkdown(conteudo: 'Cardeal.'),
-            ),
-          ],
+          regras: SecaoPaginas(
+            conteudo: ArquivoMarkdown(conteudo: 'Regras gerais do Cipó'),
+            subpaginas: [
+              PaginaTexto(
+                uid: 'r1',
+                titulo: 'Porteiras',
+                conteudo: ArquivoMarkdown(conteudo: 'Mantenha fechadas.'),
+              ),
+            ],
+          ),
+          explorar: SecaoPaginas(
+            conteudo: ArquivoMarkdown(conteudo: 'Capa do Cipó'),
+            subpaginas: [
+              PaginaTexto(
+                uid: 'e1',
+                titulo: 'Como chegar',
+                subtitulo: 'MG-010',
+                conteudo: ArquivoMarkdown(conteudo: 'Pegue a MG-010.'),
+              ),
+            ],
+          ),
+          comunidade: SecaoPaginas(
+            conteudo: ArquivoMarkdown(conteudo: 'Comunidade do Cipó'),
+            subpaginas: [
+              PaginaTexto(
+                uid: 'c1',
+                titulo: 'Pousadas',
+                conteudo: ArquivoMarkdown(conteudo: 'Cardeal.'),
+              ),
+            ],
+          ),
         ),
       );
 
@@ -80,8 +88,12 @@ void main() {
         },
       );
 
-      expect(vm.exibirCapa, isTrue);
-      expect(vm.conteudoCapa, equals('Capa do Cipó'));
+      expect(vm.exibirConteudoBaseRegras, isTrue);
+      expect(vm.conteudoBaseRegras, equals('Regras gerais do Cipó'));
+      expect(vm.exibirConteudoBaseExplorar, isTrue);
+      expect(vm.conteudoBaseExplorar, equals('Capa do Cipó'));
+      expect(vm.exibirConteudoBaseComunidade, isTrue);
+      expect(vm.conteudoBaseComunidade, equals('Comunidade do Cipó'));
       expect(vm.urlGoogleMaps, equals('https://maps.app.goo.gl/cipo'));
       expect(vm.paginasExplorar.single.titulo, equals('Como chegar'));
       expect(vm.paginasRegras.single.titulo, equals('Porteiras'));
@@ -112,8 +124,12 @@ void main() {
         },
       );
 
-      expect(vm.exibirCapa, isFalse);
-      expect(vm.conteudoCapa, isEmpty);
+      expect(vm.exibirConteudoBaseRegras, isFalse);
+      expect(vm.conteudoBaseRegras, isEmpty);
+      expect(vm.exibirConteudoBaseExplorar, isFalse);
+      expect(vm.conteudoBaseExplorar, isEmpty);
+      expect(vm.exibirConteudoBaseComunidade, isFalse);
+      expect(vm.conteudoBaseComunidade, isEmpty);
       expect(vm.urlGoogleMaps, isNull);
       expect(vm.temDescricaoLocal, isFalse);
       expect(vm.exibirAssociacaoLocal, isFalse);

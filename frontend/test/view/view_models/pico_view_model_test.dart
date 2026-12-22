@@ -257,6 +257,64 @@ void main() {
     });
 
     test(
+      'inclui cidade e estado (Cidade, UF) na localização e no subtítulo priorizando campos canônicos de Croqui',
+      () {
+        final croquiComCidade = Croqui()
+          ..id = 'br_mg_januaria_salao_encantado'
+          ..nome = 'Salão Encantado'
+          ..cidade = 'Januária'
+          ..estado = 'mg'
+          ..picos.add(
+            Pico()
+              ..nome = 'Salão Encantado'
+              ..cidade = 'Cidade Legada'
+              ..estado = 'SP',
+          );
+        final vm = PicoViewModel(
+          pico: croquiComCidade.picos.first,
+          croqui: croquiComCidade,
+          cragId: croquiComCidade.id,
+          datasetRepo: repositorio,
+        );
+
+        expect(vm.localizacao, 'Januária, MG');
+        expect(vm.subtitulo, 'Januária, MG • 0 SETORES');
+        vm.dispose();
+
+        // Quando só cidade está preenchida (sem UF), exibe cidade sem vírgula sobrando
+        final croquiSoCidade = Croqui()
+          ..id = 'br_so_cidade'
+          ..nome = 'Pico Local'
+          ..cidade = 'Diamantina'
+          ..picos.add(Pico()..nome = 'Pico Local');
+        final vmSoCidade = PicoViewModel(
+          pico: croquiSoCidade.picos.first,
+          croqui: croquiSoCidade,
+          cragId: croquiSoCidade.id,
+          datasetRepo: repositorio,
+        );
+        expect(vmSoCidade.localizacao, 'Diamantina');
+        expect(vmSoCidade.subtitulo, 'Diamantina • 0 SETORES');
+        vmSoCidade.dispose();
+
+        // Quando nem cidade nem estado estão preenchidos, omite separador inicial
+        final croquiSemLocal = Croqui()
+          ..id = 'br_sem_local'
+          ..nome = 'Pico Sem Local'
+          ..picos.add(Pico()..nome = 'Pico Sem Local');
+        final vmSemLocal = PicoViewModel(
+          pico: croquiSemLocal.picos.first,
+          croqui: croquiSemLocal,
+          cragId: croquiSemLocal.id,
+          datasetRepo: repositorio,
+        );
+        expect(vmSemLocal.localizacao, isEmpty);
+        expect(vmSemLocal.subtitulo, '0 SETORES');
+        vmSemLocal.dispose();
+      },
+    );
+
+    test(
       'define tooltipBusca como boulder quando pico é focado em boulders',
       () {
         final setor = Setor(
@@ -633,7 +691,9 @@ void main() {
         conteudo: ArquivoMarkdown(conteudo: 'Respeite a rocha.'),
       );
       final croquiComRegras = Croqui(
-        paginas: PaginasCroqui(regras: [paginaRegra]),
+        paginas: PaginasCroqui(
+          regras: SecaoPaginas(subpaginas: [paginaRegra]),
+        ),
       );
       final vmComRegras = PicoViewModel(
         pico: picoVazio,
@@ -644,6 +704,23 @@ void main() {
       expect(vmComRegras.temRegras, isTrue);
       expect(vmComRegras.regras, equals([paginaRegra]));
       vmComRegras.dispose();
+
+      final croquiComRegrasBase = Croqui(
+        paginas: PaginasCroqui(
+          regras: SecaoPaginas(
+            conteudo: ArquivoMarkdown(conteudo: 'Regras gerais do pico.'),
+          ),
+        ),
+      );
+      final vmComRegrasBase = PicoViewModel(
+        pico: picoVazio,
+        croqui: croquiComRegrasBase,
+        cragId: cragId,
+        datasetRepo: repositorio,
+      );
+      expect(vmComRegrasBase.temRegras, isTrue);
+      expect(vmComRegrasBase.regras, isEmpty);
+      vmComRegrasBase.dispose();
     });
 
     test('temExplorarLocal reflete conteúdo existente ou ausente', () {
@@ -673,7 +750,9 @@ void main() {
 
       final croquiComCapa = Croqui(
         paginas: PaginasCroqui(
-          capa: ArquivoMarkdown(conteudo: '# Capa do Pico'),
+          explorar: SecaoPaginas(
+            conteudo: ArquivoMarkdown(conteudo: '# Capa do Pico'),
+          ),
         ),
       );
       final vmComCapa = PicoViewModel(
@@ -706,7 +785,9 @@ void main() {
         conteudo: ArquivoMarkdown(conteudo: 'Grupo local'),
       );
       final croquiComComunidade = Croqui(
-        paginas: PaginasCroqui(comunidade: [paginaComunidade]),
+        paginas: PaginasCroqui(
+          comunidade: SecaoPaginas(subpaginas: [paginaComunidade]),
+        ),
       );
       final vmComComunidade = PicoViewModel(
         pico: picoVazio,
@@ -844,20 +925,24 @@ void main() {
 
         final croquiUmaRegraUmaComunidade = Croqui(
           paginas: PaginasCroqui(
-            regras: [
-              PaginaTexto(
-                uid: 'r1',
-                titulo: 'Regra Única',
-                conteudo: ArquivoMarkdown(conteudo: 'Respeite a trilha.'),
-              ),
-            ],
-            comunidade: [
-              PaginaTexto(
-                uid: 'c1',
-                titulo: 'Comunidade Única',
-                conteudo: ArquivoMarkdown(conteudo: 'Pousada local.'),
-              ),
-            ],
+            regras: SecaoPaginas(
+              subpaginas: [
+                PaginaTexto(
+                  uid: 'r1',
+                  titulo: 'Regra Única',
+                  conteudo: ArquivoMarkdown(conteudo: 'Respeite a trilha.'),
+                ),
+              ],
+            ),
+            comunidade: SecaoPaginas(
+              subpaginas: [
+                PaginaTexto(
+                  uid: 'c1',
+                  titulo: 'Comunidade Única',
+                  conteudo: ArquivoMarkdown(conteudo: 'Pousada local.'),
+                ),
+              ],
+            ),
           ),
         );
 
@@ -899,25 +984,29 @@ void main() {
           ..urlFiliacaoAssociacao = 'https://amec.org.br';
         final croquiDuasRegras = Croqui(
           paginas: PaginasCroqui(
-            regras: [
-              PaginaTexto(
-                uid: 'r1',
-                titulo: 'R1',
-                conteudo: ArquivoMarkdown(conteudo: '1'),
-              ),
-              PaginaTexto(
-                uid: 'r2',
-                titulo: 'R2',
-                conteudo: ArquivoMarkdown(conteudo: '2'),
-              ),
-            ],
-            comunidade: [
-              PaginaTexto(
-                uid: 'c1',
-                titulo: 'C1',
-                conteudo: ArquivoMarkdown(conteudo: '1'),
-              ),
-            ],
+            regras: SecaoPaginas(
+              subpaginas: [
+                PaginaTexto(
+                  uid: 'r1',
+                  titulo: 'R1',
+                  conteudo: ArquivoMarkdown(conteudo: '1'),
+                ),
+                PaginaTexto(
+                  uid: 'r2',
+                  titulo: 'R2',
+                  conteudo: ArquivoMarkdown(conteudo: '2'),
+                ),
+              ],
+            ),
+            comunidade: SecaoPaginas(
+              subpaginas: [
+                PaginaTexto(
+                  uid: 'c1',
+                  titulo: 'C1',
+                  conteudo: ArquivoMarkdown(conteudo: '1'),
+                ),
+              ],
+            ),
           ),
         );
         vm.sincronizarDadosCroqui(
@@ -947,6 +1036,82 @@ void main() {
         expect(
           (resSetor as ResultadoBuscaSetorPico).setor.nome,
           equals('Setor Central'),
+        );
+      },
+    );
+
+    test(
+      'resolverAberturaRegras e resolverAberturaComunidade abrem texto direto quando há apenas conteúdo base e submenu quando há base + subpágina',
+      () {
+        final mockTelemetria = MockTelemetryService();
+        TelemetryService.instance = mockTelemetria;
+        addTearDown(TelemetryService.resetForTesting);
+
+        final picoSemAssoc = Pico()..nome = 'Pico Base';
+        final croquiSoBase = Croqui(
+          paginas: PaginasCroqui(
+            regras: SecaoPaginas(
+              conteudo: ArquivoMarkdown(conteudo: '# Regras Base'),
+            ),
+            comunidade: SecaoPaginas(
+              conteudo: ArquivoMarkdown(conteudo: '# Comunidade Base'),
+            ),
+          ),
+        );
+
+        final vmSoBase = PicoViewModel(
+          pico: picoSemAssoc,
+          croqui: croquiSoBase,
+          cragId: cragId,
+          datasetRepo: repositorio,
+        );
+        addTearDown(vmSoBase.dispose);
+
+        final destRegrasBase = vmSoBase.resolverAberturaRegras();
+        expect(destRegrasBase, isA<AbrirPaginaTextoDiretaPico>());
+        final regrasDireta = destRegrasBase as AbrirPaginaTextoDiretaPico;
+        expect(regrasDireta.titulo, equals('Regras e recomendações'));
+        expect(regrasDireta.conteudo, equals('# Regras Base'));
+
+        final destComBase = vmSoBase.resolverAberturaComunidade();
+        expect(destComBase, isA<AbrirPaginaTextoDiretaPico>());
+        final comDireta = destComBase as AbrirPaginaTextoDiretaPico;
+        expect(comDireta.titulo, equals('Comunidade'));
+        expect(comDireta.conteudo, equals('# Comunidade Base'));
+
+        // Com conteúdo base + 1 subpágina -> abre submenu em ambas as seções
+        final croquiBaseMaisSub = Croqui(
+          paginas: PaginasCroqui(
+            regras: SecaoPaginas(
+              conteudo: ArquivoMarkdown(conteudo: '# Regras Base'),
+              subpaginas: [
+                PaginaTexto(
+                  uid: 'rs1',
+                  titulo: 'Anexo Regras',
+                  conteudo: ArquivoMarkdown(conteudo: 'Anexo'),
+                ),
+              ],
+            ),
+            comunidade: SecaoPaginas(
+              conteudo: ArquivoMarkdown(conteudo: '# Comunidade Base'),
+              subpaginas: [
+                PaginaTexto(
+                  uid: 'cs1',
+                  titulo: 'Parceiros',
+                  conteudo: ArquivoMarkdown(conteudo: 'Lista'),
+                ),
+              ],
+            ),
+          ),
+        );
+        vmSoBase.sincronizarDadosCroqui(
+          novoPico: picoSemAssoc,
+          novoCroqui: croquiBaseMaisSub,
+        );
+        expect(vmSoBase.resolverAberturaRegras(), isA<AbrirSubpaginaSecaoPico>());
+        expect(
+          vmSoBase.resolverAberturaComunidade(),
+          isA<AbrirSubpaginaSecaoPico>(),
         );
       },
     );

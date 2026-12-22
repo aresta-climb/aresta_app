@@ -3,8 +3,10 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../aresta_api/openapi/generated/dart/identidade_perfil.dart';
 import '../../constants/constantes_rede.dart';
@@ -19,9 +21,11 @@ import '../../navigation/funcoes_navegacao.dart';
 import '../../navigation/wrapper_navegacao_arvore.dart';
 import '../autenticacao/servico_autenticacao.dart';
 import '../caderneta/repositorio_caderneta.dart';
+import '../clima/servico_clima_altimetria.dart';
 import '../comunidade/repositorio_interacoes_via.dart';
 import '../firebase/app_logger.dart';
 import '../http/cliente_http_aresta.dart';
+import '../http/sync_dinamico_service.dart';
 import '../http/sync_service.dart';
 import '../repositorio_dataset.dart';
 import 'configuracao_smoke_ci.dart';
@@ -48,6 +52,7 @@ class ExecutorJornadaSmoke {
   final ConfiguracaoSmokeCi configuracao;
   final DatasetRepository datasetRepo;
   final SyncService syncService;
+  final SyncDinamicoService? syncDinamicoService;
   final RepositorioCaderneta repositorioCaderneta;
   final ServicoAutenticacao servicoAutenticacao;
   final RepositorioInteracoesVia repositorioInteracoes;
@@ -59,6 +64,7 @@ class ExecutorJornadaSmoke {
     required this.configuracao,
     required this.datasetRepo,
     required this.syncService,
+    this.syncDinamicoService,
     required this.repositorioCaderneta,
     required this.servicoAutenticacao,
     RepositorioInteracoesVia? repositorioInteracoes,
@@ -183,6 +189,70 @@ class ExecutorJornadaSmoke {
       'Croqui $idCroquiSmoke não foi carregado após sincronização.',
     );
     etapas.add('croqui_protobuf_aberto');
+
+    final dinamicoLocal = syncDinamicoService == null;
+    final dinamico = syncDinamicoService ??
+        SyncDinamicoService(uriBase: configuracao.uriBase);
+    try {
+      final resDin = await dinamico.sincronizar(forcar: true);
+      _exigirInvariante(
+        resDin.sucesso &&
+            dinamico.indiceAtual != null &&
+            dinamico.etagAtual != null &&
+            dinamico.resumosPorPico.containsKey(idCroquiSmoke),
+        'Falha ao sincronizar índice dinâmico R2 em loopback.',
+      );
+      final res304 = await dinamico.sincronizar(forcar: true);
+      _exigirInvariante(
+        res304.sucesso && !res304.indiceAtualizado && !res304.ignoradoPorTtl,
+        'Revalidação condicional ETag/304 do índice dinâmico falhou.',
+      );
+      final previsao = await dinamico.obterPrevisaoPico(idCroquiSmoke);
+      _exigirInvariante(
+        previsao != null &&
+            previsao.picoId == idCroquiSmoke &&
+            previsao.series.isNotEmpty,
+        'PrevisaoPicoDetalhada de $idCroquiSmoke não foi obtida/decodificada.',
+      );
+      if (!dinamicoLocal) {
+        _exigirInvariante(
+          ServicoClimaAltimetria.instancia.temSnapshotClima,
+          'ServicoClimaAltimetria não recebeu IndiceDinamico reativamente.',
+        );
+        final resumoSmoke = datasetRepo.indiceData.value?.croquis
+            .where((c) => c.id == idCroquiSmoke)
+            .firstOrNull;
+        _exigirInvariante(
+          resumoSmoke != null,
+          'ResumoCroqui $idCroquiSmoke ausente no índice local de smoke.',
+        );
+        final baixou = await syncService.downloadCrag(resumoSmoke!);
+        await syncService.tarefaMidiasEmSegundoPlano;
+        _exigirInvariante(
+          baixou,
+          'Falha ao baixar croqui $idCroquiSmoke no smoke offline.',
+        );
+        final dirDocs = await getApplicationDocumentsDirectory();
+        final dirDinamicoPico =
+            Directory('${dirDocs.path}/dinamico/picos/$idCroquiSmoke');
+        final arquivoPrevisaoOffline =
+            File('${dirDinamicoPico.path}/previsao.binarypb');
+        _exigirInvariante(
+          await arquivoPrevisaoOffline.exists(),
+          'Artefato dinâmico offline previsao.binarypb não foi persistido após downloadCrag.',
+        );
+        final excluiu = await datasetRepo.deleteCrag(idCroquiSmoke);
+        _exigirInvariante(
+          excluiu && !await dirDinamicoPico.exists(),
+          'Exclusão oficial deleteCrag não removeu artefatos dinâmicos offline de $idCroquiSmoke.',
+        );
+      }
+      etapas.add('indice_dinamico_e_previsao_validados');
+    } finally {
+      if (dinamicoLocal) {
+        dinamico.dispose();
+      }
+    }
   }
 
   Future<void> _executarJornadaSemArvore(List<String> etapas) async {
@@ -596,10 +666,22 @@ class ExecutorJornadaSmoke {
     _executarSeContextoMontado(AppNav.back);
     await pilotoUi.aguardarAusenciaPorKey('item_meu_alerta_altFaunaSmk001');
     await pilotoUi.bombarDurante(const Duration(milliseconds: 450));
-    await pilotoUi.aguardarElementoPorKey('item_menu_excluir_conta');
-    await pilotoUi.tocarPorKey('item_menu_excluir_conta');
+    await pilotoUi.aguardarElementoPorKey('item_menu_dados_privacidade');
+    _exigirInvariante(
+      !pilotoUi.existeElementoVisivelPorKey('item_menu_excluir_conta'),
+      'Botão Excluir conta não deve aparecer diretamente no menu principal do Hub.',
+    );
+    await pilotoUi.tocarPorKey('item_menu_dados_privacidade');
+    await pilotoUi.aguardarElementoPorKey('btn_abrir_exclusao_conta');
+    await pilotoUi.tocarPorKey('btn_abrir_exclusao_conta');
+    await pilotoUi.aguardarElementoPorKey('pagina_excluir_conta');
+    await pilotoUi.tocarPorKey('checkbox_ciencia_exclusao_conta');
+    await pilotoUi.digitarPorKey(
+      'campo_confirmacao_exclusao_conta',
+      servicoAutenticacao.obterPerfil().autorNomePublico.toLowerCase(),
+    );
     await pilotoUi.tocarPorKey('btn_confirmar_exclusao_conta');
-    await pilotoUi.aguardarAusenciaPorKey('item_menu_excluir_conta');
+    await pilotoUi.aguardarAusenciaPorKey('pagina_excluir_conta');
     await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');
     await pilotoUi.bombarDurante(const Duration(milliseconds: 400));
     _exigirInvariante(

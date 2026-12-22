@@ -11,7 +11,6 @@ import '../../widgets/mapa_thumbnail.dart';
 import '../../theme/cores_app.dart';
 import '../../navigation/funcoes_navegacao.dart';
 import '../../services/firebase/performance_telemetria.dart';
-import '../../services/firebase/telemetria.dart';
 import '../../services/repositorio_dataset.dart';
 import '../../utils/extrator_rotulos_referencia.dart';
 
@@ -374,14 +373,6 @@ Widget _buildRouteTile(
                       false)
                   ? 'offline'
                   : 'online';
-              TelemetryService.instance.logAcaoEscalada(
-                cragId,
-                setor.nome,
-                nome,
-                'abrir_detalhes',
-                'lista_setor',
-                modoAcesso: modoAcesso,
-              );
               AppNav.toVia(context, escalada: escalada, setor: setor);
               ServicoPerformance.instancia.concluirMedicaoPosFrame(
                 cronometro,

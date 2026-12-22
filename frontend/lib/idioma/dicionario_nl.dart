@@ -230,6 +230,7 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
   ChaveTexto.viagemSheetDistanciaEstradaRotulo: 'Afstand over de weg',
   ChaveTexto.viagemSheetNotaExplicativa:
       'Offline berekend via OpenStreetMap-wegen en snelheidslimieten vanaf je huidige locatie. Live verkeer is niet inbegrepen — tijdens de spits kan de rit langer duren.',
+  ChaveTexto.viagemSheetVerTransitoMapsBtn: 'Verkeer bekijken in Google Maps',
   ChaveTexto.viagemSheetFecharBtn: 'Begrepen',
   ChaveTexto.estiloAVista: 'Onsight',
   ChaveTexto.estiloFlash: 'Flash',
@@ -261,6 +262,8 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
   ChaveTexto.explorarModoDividir: 'Splitsen',
   ChaveTexto.explorarModoLista: 'Lijst',
   ChaveTexto.explorarContagemPicos: '{n} GEBIEDEN',
+  ChaveTexto.explorarVerNoMapa: 'BEKIJK OP KAART',
+  ChaveTexto.mapaGlobalTitulo: 'Wereldkaart',
   ChaveTexto.explorarNenhumPicoEncontrado: 'Geen klimgebied gevonden.',
   ChaveTexto.explorarSetorPrincipal: 'Hoofdsector',
   ChaveTexto.explorarAcimaDoMar: '{metros} m boven zeeniveau',
@@ -695,9 +698,34 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
   ChaveTexto.perfilSairPergunta: 'Weet je zeker dat je wilt uitloggen?',
   ChaveTexto.perfilSairCorpo:
       'Je persoonlijke logboek blijft veilig bewaard op dit toestel.',
-  ChaveTexto.perfilExcluirPergunta: 'Account definitief verwijderen?',
-  ChaveTexto.perfilExcluirCorpo:
-      'Dit kan niet ongedaan worden gemaakt. Je account, profielfoto en gesynchroniseerde beklimmingen worden definitief gewist.',
+  ChaveTexto.perfilPrivacidadeZonaPerigo: 'GEVARENZONE',
+  ChaveTexto.perfilExcluirAlertaIrreversivelTitulo:
+      'Deze actie kan NIET ongedaan worden gemaakt',
+  ChaveTexto.perfilExcluirAlertaIrreversivelCorpo:
+      'Na bevestiging worden je account en persoonlijke gegevens direct en definitief gewist. Herstel of back-up achteraf is niet mogelijk.',
+  ChaveTexto.perfilExcluirOQueSeraApagadoTitulo: 'WAT DEFINITIEF WORDT GEWIST',
+  ChaveTexto.perfilExcluirPerdaEcossistema:
+      'Je inlogaccount en openbare profiel in het hele ecosysteem (Aresta Climb, Fixalog en Aresta Editor), inclusief naam, club/vereniging, openbare ID en koppeling met Google, Apple of e-mail.',
+  ChaveTexto.perfilExcluirPerdaFoto:
+      'Je profielfoto wordt definitief verwijderd van onze servers.',
+  ChaveTexto.perfilExcluirPerdaCadernetaVazia:
+      'Je volledige privélogboek in de cloud en op dit toestel.',
+  ChaveTexto.perfilExcluirPerdaCadernetaComDados:
+      'Je volledige privélogboek in de cloud en op dit toestel (beklimmingen: {cadenas} · pogingen: {tentativas} · routes: {vias}).',
+  ChaveTexto.perfilExcluirOQuePermaneceTitulo: 'WAT BEWAARD BLIJFT',
+  ChaveTexto.perfilExcluirPermaneceContribuicoes:
+      'Eerdere communitybijdragen (graadstemmen, bèta-opmerkingen, waarschuwingen en topo-bijdragen) blijven anoniem bewaard onder de open ODbL 1.0-licentie.',
+  ChaveTexto.perfilExcluirPermaneceCroquisOffline:
+      "Offline opgeslagen topo's blijven op dit toestel bewaard.",
+  ChaveTexto.perfilExcluirCheckboxCiencia:
+      'Ik begrijp dat ik mijn account en volledige logboek definitief verlies en dat deze actie NIET ongedaan kan worden gemaakt.',
+  ChaveTexto.perfilExcluirInstrucaoNome:
+      'Typ hieronder je profielnaam om te bevestigen:',
+  ChaveTexto.perfilExcluirInstrucaoPalavraChave:
+      'Typ hieronder het woord om te bevestigen:',
+  ChaveTexto.perfilExcluirCampoHint: 'Typ "{alvo}"',
+  ChaveTexto.perfilExcluirBtnDefinitivo: 'Account definitief verwijderen',
+  ChaveTexto.perfilExcluirEmAndamento: 'Account definitief verwijderen...',
   ChaveTexto.homeSalvosOfflineTitulo: 'OFFLINE OPGESLAGEN ({n})',
   ChaveTexto.homeVerTodosCroquis: 'BEKIJK ALLES ->',
   ChaveTexto.meusCroquisExplorarBtn: "Topo's verkennen",
@@ -819,7 +847,7 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
   ChaveTexto.configExibirPerfilSwitch: 'Profiel & Logboek tonen',
   ChaveTexto.configExploracaoClimaBetaTitulo: '3D-KAART & WEER (EXPERIMENTEEL)',
   ChaveTexto.configExploracaoClimaBetaSub:
-      'Schakelt de experimentele 3D/2D-kaart met regen- en vuurradar op het tabblad Ontdekken en de rotsvochtindicator in.',
+      'Vervangt de klassieke kaart door de experimentele 3D/2D-kaart met regen- en vuurradar op het tabblad Ontdekken en schakelt de rotsvochtindicator in.',
   ChaveTexto.configExploracaoClimaBetaSwitch:
       'Nieuw Ontdekken & vochtindicator inschakelen',
   ChaveTexto.configConectarEditorTitulo: 'Editor verbinden',

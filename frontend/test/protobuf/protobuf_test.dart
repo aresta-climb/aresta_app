@@ -115,25 +115,42 @@ void main() {
 
       final croqui = Croqui()
         ..paginas = (PaginasCroqui()
-          ..capa = capa
-          ..regras.add(paginaRegra)
-          ..explorar.add(paginaExplorar)
-          ..comunidade.add(paginaComunidade));
+          ..regras = (SecaoPaginas()..subpaginas.add(paginaRegra))
+          ..explorar = (SecaoPaginas()
+            ..conteudo = capa
+            ..subpaginas.add(paginaExplorar))
+          ..comunidade = (SecaoPaginas()..subpaginas.add(paginaComunidade)));
       final restored = Croqui.fromBuffer(croqui.writeToBuffer());
 
       expect(restored.hasPaginas(), isTrue);
-      expect(restored.paginas.hasCapa(), isTrue);
-      expect(restored.paginas.capa.conteudo, '![foto](imagens/capa.webp)');
-      expect(restored.paginas.regras.length, 1);
-      expect(restored.paginas.regras.first.uid, 'pgRegra1234567');
-      expect(restored.paginas.regras.first.titulo, 'Regras de Acesso');
-      expect(restored.paginas.regras.first.subtitulo, 'Conduta e preservação');
+      expect(restored.paginas.hasExplorar(), isTrue);
+      expect(restored.paginas.explorar.hasConteudo(), isTrue);
       expect(
-        restored.paginas.regras.first.conteudo.conteudo,
+        restored.paginas.explorar.conteudo.conteudo,
+        '![foto](imagens/capa.webp)',
+      );
+      expect(restored.paginas.regras.subpaginas.length, 1);
+      expect(restored.paginas.regras.subpaginas.first.uid, 'pgRegra1234567');
+      expect(
+        restored.paginas.regras.subpaginas.first.titulo,
+        'Regras de Acesso',
+      );
+      expect(
+        restored.paginas.regras.subpaginas.first.subtitulo,
+        'Conduta e preservação',
+      );
+      expect(
+        restored.paginas.regras.subpaginas.first.conteudo.conteudo,
         '# Regras\nTraga seu lixo.',
       );
-      expect(restored.paginas.explorar.first.titulo, 'Como chegar');
-      expect(restored.paginas.comunidade.first.titulo, 'Créditos');
+      expect(
+        restored.paginas.explorar.subpaginas.first.titulo,
+        'Como chegar',
+      );
+      expect(
+        restored.paginas.comunidade.subpaginas.first.titulo,
+        'Créditos',
+      );
     });
 
     test('deve serializar arquivo externo corretamente', () {

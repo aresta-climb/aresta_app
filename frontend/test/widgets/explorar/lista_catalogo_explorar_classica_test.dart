@@ -66,6 +66,7 @@ void main() {
     (tester) async {
       CardCroquiViewModel? aberto;
       CardCroquiViewModel? baixado;
+      var abriuMapaGlobal = false;
       late ExplorarViewModel viewModel;
       late ExplorarViewModel vm2;
 
@@ -87,6 +88,7 @@ void main() {
               aoAbrirPico: (c) => aberto = c,
               aoBaixarPico: (c) => baixado = c,
               aoSincronizar: () {},
+              aoAbrirMapaGlobal: () => abriuMapaGlobal = true,
             ),
           ),
         ),
@@ -98,6 +100,23 @@ void main() {
         findsOneWidget,
       );
       expect(find.byType(CragCard), findsWidgets);
+      expect(find.text('8 PICOS'), findsOneWidget);
+      expect(
+        find.byKey(const Key('botao_ver_no_mapa_classico')),
+        findsOneWidget,
+      );
+      expect(find.text('VER NO MAPA'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('botao_ver_no_mapa_classico')));
+      await tester.pumpAndSettle();
+      expect(abriuMapaGlobal, isTrue);
+
+      final gestoCancelado = await tester.startGesture(
+        tester.getCenter(find.byKey(const Key('botao_ver_no_mapa_classico'))),
+      );
+      await tester.pump();
+      await gestoCancelado.cancel();
+      await tester.pumpAndSettle();
 
       // Rola automaticamente ate o 7o pico quando solicitado pela Home ("VER MAIS ->")
       viewModel.focarSetimoPicoProximo();
@@ -174,6 +193,63 @@ void main() {
       await tester.pumpAndSettle();
       expect(vm2.apenasSalvosOffline, isFalse);
       expect(find.byType(CragCard), findsWidgets);
+    },
+  );
+
+  testWidgets(
+    'rolar a lista classica des-seleciona a caixa de busca mantendo o termo digitado',
+    (tester) async {
+      late ExplorarViewModel viewModel;
+      await tester.runAsync(() async {
+        viewModel = ExplorarViewModel(
+          repositorioDataset: repo,
+          servicoSincronizacao: sync,
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+      });
+      addTearDown(viewModel.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+          home: Scaffold(
+            body: ListaCatalogoExplorarClassica(
+              viewModel: viewModel,
+              aoAbrirPico: (_) {},
+              aoBaixarPico: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final campo = find.byType(TextField);
+      await tester.tap(campo);
+      await tester.pump();
+      await tester.enterText(campo, 'Pico');
+      await tester.pump();
+
+      EditableText textoEditavel() =>
+          tester.widget<EditableText>(find.byType(EditableText));
+      expect(textoEditavel().focusNode.hasFocus, isTrue);
+
+      final gesto = await tester.startGesture(
+        tester.getCenter(
+          find.byKey(const Key('scroll_vertical_lista_classica_explorar')),
+        ),
+      );
+      await gesto.moveBy(const Offset(0, -40));
+      await tester.pump();
+      await gesto.moveBy(const Offset(0, -80));
+      await tester.pump();
+
+      // Mesmo antes de soltar o dedo, iniciar a rolagem ja deve desfocar a busca
+      expect(textoEditavel().focusNode.hasFocus, isFalse);
+      expect(viewModel.termoBusca, equals('Pico'));
+
+      await gesto.up();
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
     },
   );
 }

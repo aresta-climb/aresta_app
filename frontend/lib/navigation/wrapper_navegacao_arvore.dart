@@ -20,6 +20,7 @@ import 'package:frontend/pages/perfil.dart';
 import 'package:frontend/data/modelos/perfil_escalador.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
+import 'package:frontend/services/preferencias/controlador_exploracao_clima_beta.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/idioma/tradutor_app.dart';
@@ -123,6 +124,8 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
     treeController.addListener(_onNodeChanged);
     ControladorIdiomaApp.instancia.notificadorIdioma
         .addListener(_aoMudarIdioma);
+    ControladorExploracaoClimaBeta.instancia.notificadorAtivo
+        .addListener(_aoAlterarExploracaoClimaBeta);
     widget.syncService.syncStatus.addListener(_onSyncStatusChanged);
     widget.datasetRepo.notificadorCroquiAtualizado.addListener(_onCroquiOnlineAtualizado);
 
@@ -222,6 +225,8 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
     _feedbackController?.removeListener(_onFeedbackChanged);
     ControladorIdiomaApp.instancia.notificadorIdioma
         .removeListener(_aoMudarIdioma);
+    ControladorExploracaoClimaBeta.instancia.notificadorAtivo
+        .removeListener(_aoAlterarExploracaoClimaBeta);
     widget.datasetRepo.notificadorCroquiAtualizado.removeListener(_onCroquiOnlineAtualizado);
     widget.syncService.syncStatus.removeListener(_onSyncStatusChanged);
     treeController.removeListener(_onNodeChanged);
@@ -231,6 +236,12 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
 
   void _aoMudarIdioma() {
     if (mounted) setState(() {});
+  }
+
+  void _aoAlterarExploracaoClimaBeta() {
+    if (ControladorExploracaoClimaBeta.instancia.ativo) {
+      treeController.podarNosMapaGlobal();
+    }
   }
 
   void _onCroquiOnlineAtualizado() {
@@ -295,20 +306,9 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
 
     // Procura na ordem do mais interno (ativo) para o mais externo
     for (final node in path.reversed) {
-      if (node is PicoContextNode) {
-        currentCragId = node.cragId;
-        break;
-      }
-      if (node is TextNode) {
-        currentCragId = node.cragId;
-        break;
-      }
-      if (node is MapasCarrosselNode) {
-        currentCragId = node.cragId;
-        break;
-      }
-      if (node is ControlesNode && node.cragId != null) {
-        currentCragId = node.cragId;
+      final cragId = node.cragIdAssociado;
+      if (cragId != null) {
+        currentCragId = cragId;
         break;
       }
     }
@@ -358,8 +358,9 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
 
   /// Constrói o alicerce principal do aplicativo (Tabs).
   /// Esta tela fica perpetuamente na base do Navigator para preservar o estado de rolagem
-  /// (scroll) e navegação entre abas usando um `IndexedStack`, pausando tickers das abas
-  /// inativas ou cobertas por páginas empilhadas.
+  /// (scroll) e navegação entre abas usando um `IndexedStack`, pausando tickers e isolando
+  /// o foco das abas inativas ou cobertas por páginas empilhadas para impedir a restauração
+  /// involuntária de campos de texto ao retornar para uma aba.
   Widget _buildTabsWidget(NavNode node, {required bool cobertaPorPilha}) {
     int tabIndex = 0;
     if (node is BrowseNode) tabIndex = 1;
@@ -368,9 +369,13 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
     _abasVisitadas.add(tabIndex);
 
     Widget envolverAba(int indiceAba, Widget filho) {
+      final abaVisivel = tabIndex == indiceAba && !cobertaPorPilha;
       return TickerMode(
-        enabled: tabIndex == indiceAba && !cobertaPorPilha,
-        child: filho,
+        enabled: abaVisivel,
+        child: ExcludeFocus(
+          excluding: !abaVisivel,
+          child: filho,
+        ),
       );
     }
 

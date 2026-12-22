@@ -177,7 +177,7 @@ void main() {
 
   group('exibirModalDadosPrivacidade', () {
     testWidgets(
-      'exibe identificador NanoID público e aciona aoCopiarId fechando o modal',
+      'exibe identificador NanoID público, oculta exclusão quando desautenticado e aciona aoCopiarId fechando o modal',
       (tester) async {
         var copiou = false;
 
@@ -203,11 +203,52 @@ void main() {
 
         expect(find.text('Dados e Privacidade'), findsOneWidget);
         expect(find.text('abc123xyz78901'), findsOneWidget);
+        expect(find.byKey(const Key('btn_abrir_exclusao_conta')), findsNothing);
 
         await tester.tap(find.byKey(const Key('btn_copiar_id_privacidade')));
         await tester.pumpAndSettle();
 
         expect(copiou, isTrue);
+        expect(find.text('Dados e Privacidade'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'exibe opção discreta de excluir conta quando autenticado e aciona callback fechando o modal',
+      (tester) async {
+        var solicitouExclusao = false;
+
+        await tester.pumpWidget(
+          envolverComTema(
+            Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () {
+                  exibirModalDadosPrivacidade(
+                    context,
+                    autorIdPublico: 'abc123xyz78901',
+                    aoCopiarId: () {},
+                    aoSolicitarExclusaoConta: () => solicitouExclusao = true,
+                  );
+                },
+                child: const Text('Abrir'),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Abrir'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('ZONA DE PERIGO'), findsOneWidget);
+        expect(
+          find.byKey(const Key('btn_abrir_exclusao_conta')),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.byKey(const Key('btn_abrir_exclusao_conta')));
+        await tester.pumpAndSettle();
+
+        expect(solicitouExclusao, isTrue);
         expect(find.text('Dados e Privacidade'), findsNothing);
       },
     );
@@ -243,42 +284,6 @@ void main() {
         await tester.tap(find.text('Abrir'));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('btn_confirmar_saida')));
-        await tester.pumpAndSettle();
-        expect(confirmou, isTrue);
-      },
-    );
-  });
-
-  group('exibirDialogoConfirmarExclusaoConta', () {
-    testWidgets(
-      'exibe aviso irreversível, retorna false ao cancelar e true ao confirmar exclusão',
-      (tester) async {
-        bool? confirmou;
-
-        await tester.pumpWidget(
-          envolverComTema(
-            Builder(
-              builder: (context) => ElevatedButton(
-                onPressed: () async {
-                  confirmou = await exibirDialogoConfirmarExclusaoConta(context);
-                },
-                child: const Text('Excluir'),
-              ),
-            ),
-          ),
-        );
-
-        await tester.tap(find.text('Excluir'));
-        await tester.pumpAndSettle();
-        expect(find.text('Excluir conta permanentemente?'), findsOneWidget);
-
-        await tester.tap(find.text('Cancelar'));
-        await tester.pumpAndSettle();
-        expect(confirmou, isFalse);
-
-        await tester.tap(find.text('Excluir'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('btn_confirmar_exclusao_conta')));
         await tester.pumpAndSettle();
         expect(confirmou, isTrue);
       },

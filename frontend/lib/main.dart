@@ -15,6 +15,7 @@ import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
 import 'package:frontend/pages/tela_migracao_banco.dart';
 import 'package:frontend/pages/tela_splash_inicial.dart';
 import 'package:frontend/pages/termos_de_uso.dart';
+import 'package:frontend/services/clima/servico_clima_altimetria.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/feedback/gatilho_feedback_rede.dart';
@@ -22,6 +23,7 @@ import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/inicializar_firebase.dart';
 import 'package:frontend/services/firebase/performance_telemetria.dart';
 import 'package:frontend/services/firebase/remote_config.dart';
+import 'package:frontend/services/http/sync_dinamico_service.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/inicializacao_app.dart';
 import 'package:frontend/services/notificacoes/gerenciador_notificacao_download.dart';
@@ -44,96 +46,110 @@ export 'package:frontend/services/inicializacao_app.dart'
         configurarExibicaoPontaAPonta,
         configurarGestaoMemoria,
         configurarOpcoesInicializacaoSentry,
+        configurarOpcoesSentrySegundoPlano,
         detectarExecucaoFirebaseTestLab,
-        executarComSentryNoColdStart,
+        executarComSentryInicializado,
         kCanalCicloVidaNativo,
+        kSentryDsn,
         registrarOuvintesLiveReload,
         resolverDestinoInicialColdStart,
         setupAppServices;
 export 'package:frontend/theme/temas.dart'
     show construirTemaClaro, construirTemaEscuro;
 
-/// DSN do projeto `aresta-app` no Sentry (pode ser sobrescrito via `--dart-define=SENTRY_DSN=...`).
-const String kSentryDsn = String.fromEnvironment(
-  'SENTRY_DSN',
-  defaultValue:
-      'https://a9b8f04560a98ff2186ca8cdb654d22a@o4511980548849664.ingest.us.sentry.io/4512313345966080',
-);
-
 void main() async {
   ServicoPerformance.instancia.iniciarCronometroColdStart();
 
-  // Garante que o Flutter esteja pronto antes de fazer I/O de arquivo ou consultar canais nativos
+  // Garante que o Flutter esteja pronto antes de fazer I/O de arquivo, consultar o canal nativo e inicializar o Sentry
   WidgetsFlutterBinding.ensureInitialized();
 
   final emRoboLoja = await detectarExecucaoFirebaseTestLab();
 
-  // Inicializa o Sentry logo após ensureInitialized envolvendo todo o bootstrap do Cold Start
-  await executarComSentryNoColdStart(
+  Future<void> inicializarEExecutarAplicativo() async {
+    // Configura a gestão de memória e teto de cache de bitmaps para Vitals do Android
+    configurarGestaoMemoria();
+
+    // Inicializa o Workmanager para processamento de feedback e migrações em background
+    Workmanager().initialize(callbackDispatcher);
+
+    final editorDeCroqui = EditorDeCroqui();
+    int? acceptedLegalVersion;
+
+    // Executa tarefas independentes de inicialização em paralelo para acelerar o Cold Start
+    await Future.wait([
+      configurarExibicaoPontaAPonta(),
+      GerenciadorNotificacaoDownload.instancia.inicializar(),
+      initFirebase(),
+      ThemeController().loadTheme(),
+      ControladorIdiomaApp.instancia.carregarDoDisco(),
+      ControladorExploracaoClimaBeta.instancia.carregarDoDisco(),
+      SharedPreferences.getInstance().then((prefs) async {
+        acceptedLegalVersion = await migrarTermosLegais(prefs);
+      }),
+      editorDeCroqui.loadFromDisk(),
+    ]);
+
+    // Instancia e inicializa o repositório, sincronizador editorial e sincronizador dinâmico
+    late final SyncService syncService;
+    final syncDinamicoService = SyncDinamicoService(
+      redeDesabilitada: () => syncService.isNetworkDisabled(),
+    );
+    final datasetRepo = DatasetRepository(
+      editorDeCroqui: editorDeCroqui,
+      syncDinamicoService: syncDinamicoService,
+    );
+    syncService = SyncService(
+      datasetRepository: datasetRepo,
+      syncDinamicoService: syncDinamicoService,
+    );
+    ServicoClimaAltimetria.instancia.vincularSyncDinamico(syncDinamicoService);
+
+    // Escuta mudanças de modo para re-sincronizar de forma atômica com debounce
+    Timer? debounceModo;
+    void onModeChange() {
+      debounceModo?.cancel();
+      debounceModo = Timer(const Duration(milliseconds: 50), () async {
+        await datasetRepo.init();
+        syncService.syncIndex();
+      });
+    }
+
+    editorDeCroqui.editorUrl.addListener(onModeChange);
+    editorDeCroqui.isExperimentalMode.addListener(onModeChange);
+
+    registrarOuvintesLiveReload(editorDeCroqui, datasetRepo, syncService);
+
+    // Sincronização inicial na inicialização (já com Sentry ativo)
+    final needsMigration = await setupAppServices(
+      datasetRepo,
+      syncService,
+      syncDinamicoService: syncDinamicoService,
+    );
+    final resolucaoColdStart = needsMigration
+        ? null
+        : resolverDestinoInicialColdStart(
+            datasetRepo,
+            syncService: syncService,
+          );
+
+    runApp(
+      MyApp(
+        datasetRepo: datasetRepo,
+        syncService: syncService,
+        syncDinamicoService: syncDinamicoService,
+        needsMigration: needsMigration,
+        acceptedLegalVersion: acceptedLegalVersion ?? 0,
+        resolucaoInicialColdStart: resolucaoColdStart,
+      ),
+    );
+  }
+
+  // Inicializa o Sentry ANTES de initFirebase() e setupAppServices() para que nenhuma
+  // exceção ou breadcrumb do Cold Start escape da observabilidade e redação de PII.
+  await executarComSentryInicializado(
     dsn: kSentryDsn,
     emRoboLoja: emRoboLoja,
-    appRunner: () async {
-      // Configura a gestão de memória e teto de cache de bitmaps para Vitals do Android
-      configurarGestaoMemoria();
-
-      // Inicializa o Workmanager para processamento de feedback em background
-      Workmanager().initialize(callbackDispatcher);
-
-      final editorDeCroqui = EditorDeCroqui();
-      int? acceptedLegalVersion;
-
-      // Executa tarefas independentes de inicialização em paralelo para acelerar o Cold Start
-      await Future.wait([
-        configurarExibicaoPontaAPonta(),
-        GerenciadorNotificacaoDownload.instancia.inicializar(),
-        initFirebase(),
-        ThemeController().loadTheme(),
-        ControladorIdiomaApp.instancia.carregarDoDisco(),
-        ControladorExploracaoClimaBeta.instancia.carregarDoDisco(),
-        SharedPreferences.getInstance().then((prefs) async {
-          acceptedLegalVersion = await migrarTermosLegais(prefs);
-        }),
-        editorDeCroqui.loadFromDisk(),
-      ]);
-
-      // Instancia e inicializa o repositório
-      final datasetRepo = DatasetRepository(editorDeCroqui: editorDeCroqui);
-      final syncService = SyncService(datasetRepository: datasetRepo);
-
-      // Escuta mudanças de modo para re-sincronizar de forma atômica com debounce
-      Timer? debounceModo;
-      void onModeChange() {
-        debounceModo?.cancel();
-        debounceModo = Timer(const Duration(milliseconds: 50), () async {
-          await datasetRepo.init();
-          syncService.syncIndex();
-        });
-      }
-
-      editorDeCroqui.editorUrl.addListener(onModeChange);
-      editorDeCroqui.isExperimentalMode.addListener(onModeChange);
-
-      registrarOuvintesLiveReload(editorDeCroqui, datasetRepo, syncService);
-
-      // Sincronização inicial na inicialização
-      final needsMigration = await setupAppServices(datasetRepo, syncService);
-      final resolucaoColdStart = needsMigration
-          ? null
-          : resolverDestinoInicialColdStart(
-              datasetRepo,
-              syncService: syncService,
-            );
-
-      runApp(
-        MyApp(
-          datasetRepo: datasetRepo,
-          syncService: syncService,
-          needsMigration: needsMigration,
-          acceptedLegalVersion: acceptedLegalVersion ?? 0,
-          resolucaoInicialColdStart: resolucaoColdStart,
-        ),
-      );
-    },
+    appRunner: inicializarEExecutarAplicativo,
   );
 }
 
@@ -147,6 +163,7 @@ final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 class MyApp extends StatefulWidget {
   final DatasetRepository datasetRepo;
   final SyncService syncService;
+  final SyncDinamicoService? syncDinamicoService;
   final bool needsMigration;
   final int acceptedLegalVersion;
   final AssetBundle? assetBundle;
@@ -157,6 +174,7 @@ class MyApp extends StatefulWidget {
     super.key,
     required this.datasetRepo,
     required this.syncService,
+    this.syncDinamicoService,
     required this.needsMigration,
     required this.acceptedLegalVersion,
     this.assetBundle,
@@ -174,6 +192,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   late bool _aguardandoColdStart;
   ResultadoResolucaoColdStart? _resultadoColdStart;
   NetworkFeedbackTrigger? _networkFeedbackTrigger;
+  bool _appEmPrimeiroPlano = true;
+  int _geracaoCicloVidaDinamico = 0;
 
   @override
   void initState() {
@@ -226,6 +246,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       _aoExpirarSessaoExperimental,
     );
 
+    if (!_needsMigration) {
+      widget.syncDinamicoService?.iniciarAgendamentoPeriodico();
+    }
+
     // Tenta esvaziar a fila assim que o app abre (caso já tenha internet) sem propagar erro assíncrono não tratado
     FeedbackOrchestrator.processarFilaSemPropagarErro(dispatcher: 'app_startup');
 
@@ -252,11 +276,55 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         _aoExpirarSessaoExperimental,
       );
     }
+    if (oldWidget.syncDinamicoService != widget.syncDinamicoService) {
+      _geracaoCicloVidaDinamico++;
+      oldWidget.syncDinamicoService?.pararAgendamentoPeriodico();
+      if (!_needsMigration && _appEmPrimeiroPlano) {
+        widget.syncDinamicoService?.iniciarAgendamentoPeriodico();
+      }
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    _geracaoCicloVidaDinamico++;
+    _appEmPrimeiroPlano = state == AppLifecycleState.resumed;
+    final dinamico = widget.syncDinamicoService;
+    if (dinamico == null) return;
+    switch (state) {
+      case AppLifecycleState.resumed:
+        if (!_needsMigration) {
+          unawaited(_retomarSyncDinamicoNoPrimeiroPlano(dinamico));
+        }
+      case AppLifecycleState.paused:
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.detached:
+        dinamico.pararAgendamentoPeriodico();
+    }
+  }
+
+  Future<void> _retomarSyncDinamicoNoPrimeiroPlano(
+    SyncDinamicoService dinamico,
+  ) async {
+    final geracao = _geracaoCicloVidaDinamico;
+    if (await widget.syncService.isNetworkDisabled()) return;
+    if (!mounted ||
+        _needsMigration ||
+        !_appEmPrimeiroPlano ||
+        geracao != _geracaoCicloVidaDinamico ||
+        !identical(widget.syncDinamicoService, dinamico)) {
+      return;
+    }
+    dinamico.aoRetornarAoPrimeiroPlano();
   }
 
   @override
   void dispose() {
+    _geracaoCicloVidaDinamico++;
     WidgetsBinding.instance.removeObserver(this);
+    widget.syncDinamicoService?.pararAgendamentoPeriodico();
     widget.datasetRepo.editorDeCroqui.notificadorSessaoExpirada.removeListener(
       _aoExpirarSessaoExperimental,
     );
@@ -436,6 +504,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                             setState(() {
                               _needsMigration = false;
                             });
+                            final dinamico = widget.syncDinamicoService;
+                            if (dinamico != null) {
+                              unawaited(
+                                _retomarSyncDinamicoNoPrimeiroPlano(dinamico),
+                              );
+                            }
                           },
                         );
                       }

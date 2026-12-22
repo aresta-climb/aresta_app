@@ -33,5 +33,19 @@ void main() {
       expect(manifestContent, contains('android:host="www.arestaclimb.com"'));
       expect(manifestContent, contains('android:pathPrefix="/croquis/"'));
     });
+
+    test('deve registrar a meta-data da API Key do Google Maps para o Mapa Global clássico', () {
+      final manifestFile = File('android/app/src/main/AndroidManifest.xml');
+      final manifestContent = manifestFile.readAsStringSync();
+
+      expect(
+        manifestContent,
+        contains('android:name="com.google.android.geo.API_KEY"'),
+      );
+      expect(
+        manifestContent,
+        contains('android:value="AIzaSyCjd3zB7EP0VR5G5RXb3s6u0GKRXlTs9i8"'),
+      );
+    });
   });
 }

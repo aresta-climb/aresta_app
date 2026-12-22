@@ -38,14 +38,36 @@ class SyncStorage {
     return null;
   }
 
-  /// Salva os bytes do índice no arquivo local especificado,
-  /// criando a estrutura de diretórios caso necessário.
-  Future<void> writeLocalIndice(String filePath, Uint8List bytes) async {
-    final file = File(filePath);
+  static int _sequenciaTmpAtomica = 0;
+
+  static Future<void> _escreverAtomicamente(
+    String caminhoFinal,
+    Future<void> Function(File arquivoTmp) gravar,
+  ) async {
+    final file = File(caminhoFinal);
     if (!await file.parent.exists()) {
       await file.parent.create(recursive: true);
     }
-    await file.writeAsBytes(bytes);
+    final idTmp = ++_sequenciaTmpAtomica;
+    final tmpFile = File('$caminhoFinal.$idTmp.tmp');
+    try {
+      await gravar(tmpFile);
+      await tmpFile.rename(caminhoFinal);
+    } catch (_) {
+      if (await tmpFile.exists()) {
+        await tmpFile.delete();
+      }
+      rethrow;
+    }
+  }
+
+  /// Salva os bytes do índice atomicamente (`.tmp` exclusivo + `flush` + `rename`),
+  /// criando a estrutura de diretórios caso necessário.
+  Future<void> writeLocalIndice(String filePath, Uint8List bytes) async {
+    await _escreverAtomicamente(
+      filePath,
+      (tmp) => tmp.writeAsBytes(bytes, flush: true),
+    );
   }
 
   /// Lê o conteúdo do ETag em cache do arquivo local.
@@ -59,14 +81,13 @@ class SyncStorage {
     return null;
   }
 
-  /// Grava o valor do ETag no arquivo especificado,
+  /// Grava o valor do ETag atomicamente (`.tmp` exclusivo + `flush` + `rename`),
   /// criando a estrutura de diretórios caso necessário.
   Future<void> writeETag(String etagPath, String etag) async {
-    final file = File(etagPath);
-    if (!await file.parent.exists()) {
-      await file.parent.create(recursive: true);
-    }
-    await file.writeAsString(etag);
+    await _escreverAtomicamente(
+      etagPath,
+      (tmp) => tmp.writeAsString(etag, flush: true),
+    );
   }
 
   /// Remove o arquivo local que armazena o ETag, se ele existir.

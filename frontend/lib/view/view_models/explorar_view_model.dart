@@ -359,10 +359,12 @@ class ExplorarViewModel extends ChangeNotifier {
     _timerAtualizacaoClima = null;
     if (ativo) {
       _dispararSincronizacaoClimaOportunista();
-      _timerAtualizacaoClima = Timer.periodic(
-        _intervaloAtualizacaoClima,
-        (_) => _dispararSincronizacaoClimaOportunista(forcar: true),
-      );
+      if (!_servicoClima.gerenciadoPorSyncDinamico) {
+        _timerAtualizacaoClima = Timer.periodic(
+          _intervaloAtualizacaoClima,
+          (_) => _dispararSincronizacaoClimaOportunista(forcar: true),
+        );
+      }
     }
     notifyListeners();
   }
@@ -642,7 +644,7 @@ class ExplorarViewModel extends ChangeNotifier {
   }
 
   /// Força uma sincronização imediata do snapshot meteorológico e altimétrico (apenas com modo experimental ativo).
-  Future<bool> sincronizarClimaForcado() => !_preferenciaBeta.ativo
+  Future<bool> sincronizarClimaForcado({bool sincronizarIndiceDinamico = true}) => !_preferenciaBeta.ativo
       ? Future<bool>.value(false)
-      : _servicoClima.sincronizarSeNecessario(forcar: true, idsPicosCatalogo: _idsPicosComCoordenada);
+      : _servicoClima.sincronizarSeNecessario(forcar: true, idsPicosCatalogo: _idsPicosComCoordenada, sincronizarIndiceDinamico: sincronizarIndiceDinamico);
 }

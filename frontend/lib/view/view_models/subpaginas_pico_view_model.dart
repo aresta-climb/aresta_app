@@ -48,24 +48,42 @@ class SubpaginasPicoViewModel {
         _abrirLinkExterno = aoAbrirLinkExterno ?? abrirLinkExterno,
         _abrirUri = aoAbrirUri ?? launchUrl;
 
-  /// Indica se `Croqui.paginas.capa` possui conteúdo Markdown não vazio para exibição inline.
-  bool get exibirCapa => paginas_croqui.temCapaCroqui(croqui);
+  /// Indica se `Croqui.paginas.regras.conteudo` possui Markdown não vazio para exibição inline.
+  bool get exibirConteudoBaseRegras =>
+      paginas_croqui.temConteudoBaseRegras(croqui);
 
-  /// Conteúdo Markdown da capa do croqui, ou string vazia quando ausente.
-  String get conteudoCapa => exibirCapa ? croqui.paginas.capa.conteudo : '';
+  /// Conteúdo Markdown base de Regras, ou string vazia quando ausente.
+  String get conteudoBaseRegras =>
+      paginas_croqui.obterConteudoBaseRegras(croqui);
+
+  /// Indica se `Croqui.paginas.explorar.conteudo` possui Markdown não vazio para exibição inline.
+  bool get exibirConteudoBaseExplorar =>
+      paginas_croqui.temConteudoBaseExplorar(croqui);
+
+  /// Conteúdo Markdown base de Explorar, ou string vazia quando ausente.
+  String get conteudoBaseExplorar =>
+      paginas_croqui.obterConteudoBaseExplorar(croqui);
+
+  /// Indica se `Croqui.paginas.comunidade.conteudo` possui Markdown não vazio para exibição inline.
+  bool get exibirConteudoBaseComunidade =>
+      paginas_croqui.temConteudoBaseComunidade(croqui);
+
+  /// Conteúdo Markdown base de Comunidade, ou string vazia quando ausente.
+  String get conteudoBaseComunidade =>
+      paginas_croqui.obterConteudoBaseComunidade(croqui);
 
   /// URL resolvida do Google Maps (link explícito ou fallback por coordenadas E7).
   String? get urlGoogleMaps => paginas_croqui.resolverUrlGoogleMapsPico(pico);
 
-  /// Lista de páginas de regras declaradas em `Croqui.paginas.regras` na ordem do Protobuf.
+  /// Lista de subpáginas de regras declaradas em `Croqui.paginas.regras.subpaginas` na ordem do Protobuf.
   List<PaginaTexto> get paginasRegras =>
       paginas_croqui.obterPaginasRegras(croqui);
 
-  /// Lista de páginas de exploração declaradas em `Croqui.paginas.explorar` na ordem do Protobuf.
+  /// Lista de subpáginas de exploração declaradas em `Croqui.paginas.explorar.subpaginas` na ordem do Protobuf.
   List<PaginaTexto> get paginasExplorar =>
       paginas_croqui.obterPaginasExplorar(croqui);
 
-  /// Lista de páginas de comunidade declaradas em `Croqui.paginas.comunidade` na ordem do Protobuf.
+  /// Lista de subpáginas de comunidade declaradas em `Croqui.paginas.comunidade.subpaginas` na ordem do Protobuf.
   List<PaginaTexto> get paginasComunidade =>
       paginas_croqui.obterPaginasComunidade(croqui);
 

@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 
 import '../idioma/tradutor_app.dart';
+import '../navigation/funcoes_navegacao.dart';
 import '../theme/cores_app.dart';
 import '../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../view/function_library/funcoes_configuracoes.dart';
@@ -242,6 +243,10 @@ class _ExplorarPageState extends State<ExplorarPage> {
                           titulo: tr(ChaveTexto.explorarTrocarServing),
                         )
                     : null,
+                aoAbrirMapaGlobal: () => AppNav.toMapaGlobal(
+                  context,
+                  picoIds: [for (final card in viewModel.picosCards) card.id],
+                ),
               );
             }
 
@@ -309,7 +314,10 @@ class _ExplorarPageState extends State<ExplorarPage> {
                             viewModel.repositorioDataset,
                             viewModel.servicoSincronizacao,
                           );
-                          await viewModel.sincronizarClimaForcado();
+                          await viewModel.sincronizarClimaForcado(
+                            sincronizarIndiceDinamico:
+                                viewModel.servicoSincronizacao.syncDinamicoService == null,
+                          );
                         },
                         aoTrocarServing: viewModel.modoEditorAtivo
                             ? () => mostrarDialogConexao(

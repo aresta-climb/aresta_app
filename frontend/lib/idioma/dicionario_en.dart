@@ -226,6 +226,7 @@ const Map<ChaveTexto, String> dicionarioIngles = {
   ChaveTexto.viagemSheetDistanciaEstradaRotulo: 'Road distance',
   ChaveTexto.viagemSheetNotaExplicativa:
       'Calculated offline using OpenStreetMap roads and speed limits from your current location. Live traffic is not included — peak hours may take longer.',
+  ChaveTexto.viagemSheetVerTransitoMapsBtn: 'View traffic on Google Maps',
   ChaveTexto.viagemSheetFecharBtn: 'Got it',
   ChaveTexto.estiloAVista: 'Onsight',
   ChaveTexto.estiloFlash: 'Flash',
@@ -257,6 +258,8 @@ const Map<ChaveTexto, String> dicionarioIngles = {
   ChaveTexto.explorarModoDividir: 'Split',
   ChaveTexto.explorarModoLista: 'List',
   ChaveTexto.explorarContagemPicos: '{n} CRAGS',
+  ChaveTexto.explorarVerNoMapa: 'VIEW ON MAP',
+  ChaveTexto.mapaGlobalTitulo: 'Global Map',
   ChaveTexto.explorarNenhumPicoEncontrado: 'No crags found.',
   ChaveTexto.explorarSetorPrincipal: 'Main Sector',
   ChaveTexto.explorarAcimaDoMar: '{metros} m above sea level',
@@ -682,9 +685,35 @@ const Map<ChaveTexto, String> dicionarioIngles = {
   ChaveTexto.perfilSairPergunta: 'Sign out of your account?',
   ChaveTexto.perfilSairCorpo:
       'Your personal logbook and ascent history remain safely stored on this device.',
-  ChaveTexto.perfilExcluirPergunta: 'Permanently delete account?',
-  ChaveTexto.perfilExcluirCorpo:
-      'This action cannot be undone. Your account, profile photo, and synced sends will be permanently erased from the cloud and this device.',
+  ChaveTexto.perfilPrivacidadeZonaPerigo: 'DANGER ZONE',
+  ChaveTexto.perfilExcluirAlertaIrreversivelTitulo:
+      'This action CANNOT be undone',
+  ChaveTexto.perfilExcluirAlertaIrreversivelCorpo:
+      'Once confirmed, your account and personal data will be permanently and immediately erased. There is no recovery or backup.',
+  ChaveTexto.perfilExcluirOQueSeraApagadoTitulo:
+      'WHAT WILL BE PERMANENTLY DELETED',
+  ChaveTexto.perfilExcluirPerdaEcossistema:
+      'Your sign-in account and public profile across the entire ecosystem (Aresta Climb, Fixalog, and Aresta Editor), including name, club/association, public ID, and Google, Apple, or email link.',
+  ChaveTexto.perfilExcluirPerdaFoto:
+      'Your profile photo will be permanently removed from our servers.',
+  ChaveTexto.perfilExcluirPerdaCadernetaVazia:
+      'Your entire private ascent logbook in the cloud and on this device.',
+  ChaveTexto.perfilExcluirPerdaCadernetaComDados:
+      'Your entire private logbook in the cloud and on this device (sends: {cadenas} · attempts: {tentativas} · routes: {vias}).',
+  ChaveTexto.perfilExcluirOQuePermaneceTitulo: 'WHAT REMAINS',
+  ChaveTexto.perfilExcluirPermaneceContribuicoes:
+      'Past community contributions (grade votes, beta comments, safety hazards, and topo edits) remain in the open dataset without personal attribution (ODbL 1.0 license).',
+  ChaveTexto.perfilExcluirPermaneceCroquisOffline:
+      'Offline topos downloaded on this device remain saved locally.',
+  ChaveTexto.perfilExcluirCheckboxCiencia:
+      'I understand that I will permanently lose my account and entire logbook, and that this action CANNOT be undone.',
+  ChaveTexto.perfilExcluirInstrucaoNome:
+      'To confirm, type your profile name below:',
+  ChaveTexto.perfilExcluirInstrucaoPalavraChave:
+      'To confirm, type the word below:',
+  ChaveTexto.perfilExcluirCampoHint: 'Type "{alvo}"',
+  ChaveTexto.perfilExcluirBtnDefinitivo: 'Permanently delete account',
+  ChaveTexto.perfilExcluirEmAndamento: 'Permanently deleting account...',
   ChaveTexto.homeSalvosOfflineTitulo: 'SAVED OFFLINE ({n})',
   ChaveTexto.homeVerTodosCroquis: 'SEE ALL ->',
   ChaveTexto.meusCroquisExplorarBtn: 'Explore topos',
@@ -805,7 +834,7 @@ const Map<ChaveTexto, String> dicionarioIngles = {
   ChaveTexto.configExibirPerfilSwitch: 'Show Profile & Logbook on screens',
   ChaveTexto.configExploracaoClimaBetaTitulo: '3D MAP & WEATHER (EXPERIMENTAL)',
   ChaveTexto.configExploracaoClimaBetaSub:
-      'Enables the experimental 3D/2D map with rain & fire radar on the Explore tab and the rock wetness indicator on crag pages.',
+      'Replaces the classic map with the experimental 3D/2D map with rain & fire radar on the Explore tab and enables the rock wetness indicator on crag pages.',
   ChaveTexto.configExploracaoClimaBetaSwitch:
       'Enable new Explore & wetness indicator',
   ChaveTexto.configConectarEditorTitulo: 'Connect Editor',

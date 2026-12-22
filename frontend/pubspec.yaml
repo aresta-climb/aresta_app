@@ -30,6 +30,8 @@ dependencies:
   firebase_remote_config: ^7.0.1
   firebase_performance: ^0.12.1
   yaml: ^3.1.3
+  google_maps_flutter: ^2.19.0
+  google_maps_flutter_ios_sdk9: ^2.19.0
   feedback: ^3.2.0
   workmanager: ^0.10.0
   uuid: ^4.5.3
@@ -57,6 +59,7 @@ dev_dependencies:
 
   app_links_platform_interface: any
   flutter_secure_storage_platform_interface: any
+  google_maps_flutter_platform_interface: any
   path_provider_platform_interface: any
   plugin_platform_interface: any
   url_launcher_platform_interface: any

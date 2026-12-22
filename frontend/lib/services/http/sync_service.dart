@@ -3,7 +3,6 @@
 
 import 'dart:async';
 import 'dart:io';
-import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../aresta_api/openapi/generated/dart/catalogo.dart';
@@ -18,8 +17,10 @@ import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/constants/constantes_rede.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:isolate';
+import 'armazem_artefato_sha256.dart';
 import 'cliente_http_aresta.dart';
 import 'sync_armazenamento.dart';
+import 'sync_dinamico_service.dart';
 import 'sync_rede.dart';
 import 'sync_isolate.dart';
 
@@ -78,6 +79,7 @@ class SyncService {
   final ClienteHttpAresta clienteHttp;
   final SyncStorage _storage;
   final SyncNetwork _network;
+  final ArmazemArtefatoSha256 _armazemArtefato;
 
   /// Notifica os ouvintes sobre o status de sincronização atual.
   final ValueNotifier<SyncStatus> syncStatus = ValueNotifier(
@@ -146,6 +148,10 @@ class SyncService {
 
   final RemoteConfigService? remoteConfigService;
 
+  /// Sincronizador dinâmico oficial (`dinamico.arestaclimb.com`) acionado em *best-effort*
+  /// após downloads oficiais concluídos e em atualizações manuais.
+  final SyncDinamicoService? syncDinamicoService;
+
   @visibleForTesting
   Future<void> Function(
     void Function(DownloadIsolateArgs),
@@ -161,11 +167,18 @@ class SyncService {
     ClienteHttpAresta? client,
     SyncStorage? storage,
     SyncNetwork? network,
+    ArmazemArtefatoSha256? armazemArtefato,
     this.remoteConfigService,
+    this.syncDinamicoService,
     bool registrarComoInstanciaGlobal = true,
   }) : clienteHttp = client ?? ClienteHttpAresta.instancia,
        _storage = storage ?? SyncStorage(),
-       _network = network ?? SyncNetwork(client ?? ClienteHttpAresta.instancia) {
+       _network = network ?? SyncNetwork(client ?? ClienteHttpAresta.instancia),
+       _armazemArtefato = armazemArtefato ??
+           ArmazemArtefatoSha256(
+             storage: storage ?? const SyncStorage(),
+             network: network ?? SyncNetwork(client ?? ClienteHttpAresta.instancia),
+           ) {
     if (registrarComoInstanciaGlobal) {
       _instance = this;
     }
@@ -284,6 +297,7 @@ class SyncService {
 
   final Map<String, Future<bool>> _downloadsPorPicoAtivos = {};
   final Map<String, Future<bool>> _atualizacoesFase2PorPico = {};
+  final Set<String> _picosAguardandoFase2 = <String>{};
   final Map<String, ({bool divergenciaIntegridade, bool falhaConectividade})>
       _diagnosticoDownloadManualPorPico = {};
 
@@ -357,9 +371,16 @@ class SyncService {
       // para evitar escrita e renomeação concorrentes sobre os mesmos arquivos .tmp.
       final atualizacaoFase2EmVoo = _atualizacoesFase2PorPico[id];
       if (atualizacaoFase2EmVoo != null) {
-        final concluiuNaFase2 = await atualizacaoFase2EmVoo;
+        _picosAguardandoFase2.add(id);
+        final bool concluiuNaFase2;
+        try {
+          concluiuNaFase2 = await atualizacaoFase2EmVoo;
+        } finally {
+          _picosAguardandoFase2.remove(id);
+        }
         if (concluiuNaFase2) {
           await datasetRepository.updateDatasetAfterDownload(id);
+          await _garantirArtefatosDinamicosBestEffort(id);
           TelemetryService.instance.logAcaoExplorar(id, 'baixar');
           _diagnosticoDownloadManualPorPico[id] = (
             divergenciaIntegridade: false,
@@ -437,6 +458,7 @@ class SyncService {
           await _updatePicoMetadata(entry.key, entry.value);
         }
         await datasetRepository.updateDatasetAfterDownload(id);
+        await _garantirArtefatosDinamicosBestEffort(id);
         TelemetryService.instance.logAcaoExplorar(id, 'baixar');
       }
 
@@ -459,6 +481,23 @@ class SyncService {
       downloadingCrags.value = {...downloadingCrags.value}..remove(id);
     }
     return false;
+  }
+
+  Future<void> _garantirArtefatosDinamicosBestEffort(String id) async {
+    final dinamico = syncDinamicoService;
+    if (dinamico == null ||
+        datasetRepository.editorDeCroqui.isExperimentalMode.value) {
+      return;
+    }
+    try {
+      await dinamico.garantirArtefatosOfflinePico(id);
+    } catch (e, stackTrace) {
+      AppLogger.instance.logFalhaSyncOuDownload(
+        '[SyncService] Falha best-effort ao garantir artefatos dinâmicos do pico $id',
+        error: e,
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   Future<List<String>>? _activeSyncFuture;
@@ -842,12 +881,14 @@ class SyncService {
       );
       globalUpdates.merge(thumbUpdates);
 
-      final croquiUpdates = await _checkForUpdates(
-        oldIndice,
-        newIndice,
-        picosReservadosNaFase2: picosReservadosNaFase2,
-      );
-      globalUpdates.merge(croquiUpdates);
+      if (!thumbUpdates.teveFalhaConectividade) {
+        final croquiUpdates = await _checkForUpdates(
+          oldIndice,
+          newIndice,
+          picosReservadosNaFase2: picosReservadosNaFase2,
+        );
+        globalUpdates.merge(croquiUpdates);
+      }
 
       if (globalUpdates.failedPicos.isNotEmpty) {
         failedPicos.addAll(globalUpdates.failedPicos);
@@ -1205,6 +1246,9 @@ class SyncService {
 
     try {
       for (var newResumo in newIndice.croquis) {
+        if (updates.teveFalhaConectividade) {
+          break;
+        }
         final slugId = ValidadorCaminhoConfinado.validarSlugPico(newResumo.id);
         final pastaPico = ValidadorCaminhoConfinado.resolverCaminhoConfinado(
           downloadsDir.path,
@@ -1238,7 +1282,10 @@ class SyncService {
           }
 
           if (needsUpdate) {
-            final downloadManualAtivo = _downloadsPorPicoAtivos[newResumo.id];
+            final downloadManualAtivo =
+                _picosAguardandoFase2.contains(newResumo.id)
+                ? null
+                : _downloadsPorPicoAtivos[newResumo.id];
             if (downloadManualAtivo != null) {
               final concluiuManual = await downloadManualAtivo;
               if (concluiuManual) {
@@ -1625,95 +1672,18 @@ class SyncService {
     }
   }
 
-  /// Realiza o download atômico de um arquivo, validando seu hash SHA-256 em memória
-  /// antes de gravar no disco em formato `.tmp` e classificando a causa em caso de falha.
+  /// Realiza o download atômico de um arquivo delegando para [ArmazemArtefatoSha256].
   Future<({bool sucesso, bool divergenciaIntegridade, bool falhaConectividade})>
       _downloadFileAtomic(
     String fileUrl,
     String tmpFilePath,
     String expectedHash,
-  ) async {
-    try {
-      final isTmpValid = await _storage.validateExistingTmpFile(
-        tmpFilePath,
-        expectedHash,
-      );
-
-      if (isTmpValid) {
-        AppLogger.instance.logInfo(
-          'Resumed existing .tmp file for $fileUrl (hash matches).',
-        );
-        return (
-          sucesso: true,
-          divergenciaIntegridade: false,
-          falhaConectividade: false,
-        );
-      }
-
-      // Furador de cache (Cache-Busting) para CDNs (Cloudflare/GitHub Pages)
-      // Como os arquivos mantêm o mesmo nome ao serem atualizados, a CDN pode servir cache velho.
-      // Adicionando `?v=hash`, forçamos a CDN a buscar a versão mais recente.
-      final cacheBustingUrl = fileUrl.contains('?')
-          ? '$fileUrl&v=$expectedHash'
-          : '$fileUrl?v=$expectedHash';
-
-      AppLogger.instance.logInfo('Downloading file: $cacheBustingUrl to .tmp');
-      final resultado = await _network.baixarArquivoComDiagnostico(
-        cacheBustingUrl,
-      );
-
-      switch (resultado) {
-        case DownloadArquivoFalhaConectividade():
-          AppLogger.instance.logAviso(
-            'Failed to download $fileUrl (null returned)',
-          );
-          return (
-            sucesso: false,
-            divergenciaIntegridade: false,
-            falhaConectividade: true,
-          );
-        case DownloadArquivoFalhaServidor(:final statusCode):
-          AppLogger.instance.logAviso(
-            'Failed to download $fileUrl (null returned)',
-          );
-          return (
-            sucesso: false,
-            divergenciaIntegridade: statusCode >= 400 && statusCode < 500,
-            falhaConectividade: false,
-          );
-        case DownloadArquivoSucesso(:final bytes):
-          final hashCalculado = sha256.convert(bytes).toString();
-          if (expectedHash.isEmpty || hashCalculado != expectedHash) {
-            AppLogger.instance.logError(
-              'Hash mismatch for $fileUrl.',
-              stackTrace: StackTrace.current,
-            );
-            return (
-              sucesso: false,
-              divergenciaIntegridade: true,
-              falhaConectividade: false,
-            );
-          }
-
-          await _storage.saveTmpFile(tmpFilePath, bytes);
-          return (
-            sucesso: true,
-            divergenciaIntegridade: false,
-            falhaConectividade: false,
-          );
-      }
-    } catch (e, stackTrace) {
-      AppLogger.instance.logFalhaSyncOuDownload(
-        'Exception downloading file $fileUrl',
-        error: e,
-        stackTrace: stackTrace,
-      );
-      return (
-        sucesso: false,
-        divergenciaIntegridade: false,
-        falhaConectividade: AppLogger.isFalhaConexaoOuTimeout(e),
-      );
-    }
+  ) {
+    return _armazemArtefato.baixarParaTmpValidado(
+      fileUrl: fileUrl,
+      tmpFilePath: tmpFilePath,
+      expectedHash: expectedHash,
+    );
   }
 
   /// Libera recursos locais do serviço sem fechar o cliente HTTP compartilhado.

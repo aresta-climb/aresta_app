@@ -337,5 +337,80 @@ void main() {
         await tester.pumpAndSettle();
       },
     );
+
+    testWidgets(
+      'iniciar arrasto na alca ou rolagem na lista da gaveta des-seleciona campo de busca ativo',
+      (WidgetTester tester) async {
+        await tester.binding.setSurfaceSize(const Size(400, 820));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final alturaPx = ValueNotifier<double>(340);
+        final focoExterno = FocusNode();
+        addTearDown(() {
+          alturaPx.dispose();
+          focoExterno.dispose();
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Column(
+                children: [
+                  TextField(focusNode: focoExterno),
+                  Expanded(
+                    child: Stack(
+                      children: [
+                        GavetaDeslizanteExplorar(
+                          viewModel: viewModel,
+                          alturaGavetaPx: alturaPx,
+                          posicaoInicial: PosicaoEncaixeGaveta.dividir,
+                          aoAbrirPico: (_) {},
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 1. Arrasto na alca da gaveta des-seleciona campo focado antes de soltar o dedo
+        focoExterno.requestFocus();
+        await tester.pump();
+        expect(focoExterno.hasFocus, isTrue);
+
+        final gestoAlca = await tester.startGesture(
+          tester.getCenter(find.byKey(const Key('alca_gaveta_explorar'))),
+        );
+        await gestoAlca.moveBy(const Offset(0, -60));
+        await tester.pump();
+        expect(focoExterno.hasFocus, isFalse);
+        await gestoAlca.up();
+        await tester.pumpAndSettle();
+
+        // 2. Rolagem vertical na lista interna da gaveta des-seleciona campo focado antes de soltar o dedo
+        focoExterno.requestFocus();
+        await tester.pump();
+        expect(focoExterno.hasFocus, isTrue);
+
+        final gestoLista = await tester.startGesture(
+          tester.getCenter(
+            find.descendant(
+              of: find.byType(GavetaDeslizanteExplorar),
+              matching: find.byType(SingleChildScrollView),
+            ),
+          ),
+        );
+        await gestoLista.moveBy(const Offset(0, -40));
+        await tester.pump();
+        await gestoLista.moveBy(const Offset(0, -80));
+        await tester.pump();
+        expect(focoExterno.hasFocus, isFalse);
+        await gestoLista.up();
+        await tester.pumpAndSettle();
+      },
+    );
   });
 }

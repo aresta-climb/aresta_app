@@ -5,9 +5,9 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('Governança Arquitetural - Campos Depreciados de Clima (PEA-0015)', () {
+  group('Governança Arquitetural - Campos e Contratos Depreciados de Clima (PEA-0015 / PEA-0017)', () {
     test(
-      'nenhum arquivo em lib/ fora de aresta_api/ lê chuva_por_pico, EventoChuvaJson ou vento_*',
+      'nenhum arquivo em lib/ fora de aresta_api/ lê chuva_por_pico, EventoChuvaJson, vento_* ou estado_clima_picos',
       () {
         final libDir = Directory('lib');
         expect(libDir.existsSync(), isTrue);
@@ -24,6 +24,9 @@ void main() {
           RegExp(r'\b(EventoChuvaJson|EventoChuvaPico)\b'),
           RegExp(
             r'\b(vento_rumo_graus|vento_kmh|ventoRumoGraus|ventoKmh|ventoVelocidadeKmh|possuiVentoConhecido)\b',
+          ),
+          RegExp(
+            r'\b(estado_clima_picos|rotaConsultarEstadoClimaPicos|LinhaEstadoClimaPicos|radar_rainviewer|cemaden_pluviometros)\b',
           ),
         ];
 
@@ -47,7 +50,7 @@ void main() {
           violacoes,
           isEmpty,
           reason:
-              'Campos depreciados pela PEA-0015 não podem ser lidos pelo app:\n'
+              'Campos e contratos climáticos depreciados pela PEA-0015 / PEA-0017 não podem ser lidos pelo app:\n'
               '${violacoes.join('\n')}',
         );
       },
