@@ -10,8 +10,8 @@ import '../../services/firebase/performance_telemetria.dart';
 import '../../services/firebase/registro_primeira_visita.dart';
 import '../../services/firebase/app_logger.dart';
 import '../../theme/cores_app.dart';
-import '../../idioma/tradutor_app.dart';
-import '../../widgets/idioma/botao_bolha_idioma.dart';
+import '../../i18n/generated/strings.g.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../widgets/home/secao_croquis_salvos_home.dart';
 import '../../widgets/home/secao_guia_rapido_home.dart';
 import '../../widgets/carrossel_picos_proximos.dart';
@@ -235,7 +235,7 @@ Future<void> handlePicoSelection(
     );
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(tr(ChaveTexto.homeErroAbrirSalvo)),
+        content: Text(t.home.erroAbrirSalvo),
       ),
     );
   } else {
@@ -256,14 +256,14 @@ Future<void> handlePicoSelection(
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                tr(ChaveTexto.homeCroquiNaoSalvoOffline),
+                t.home.croquiNaoSalvoOffline,
                 style: TextStyle(color: context.colors.chalkWhite),
               ),
             ),
           ],
         ),
         action: SnackBarAction(
-          label: tr(ChaveTexto.comumTentarNovamente),
+          label: t.comum.tentarNovamente,
           textColor: context.colors.beastHide,
           onPressed: () {
             if (context.mounted) {
@@ -340,45 +340,33 @@ Widget buildHomeBody(
   );
 }
 
-/// Constrói o texto de boas-vindas, botão de bolha de idioma e introdução no topo da página inicial.
+/// Constrói o texto de boas-vindas e introdução no topo da página inicial.
 Widget _buildHeroWelcome(BuildContext context) {
   return Padding(
-    padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+    padding: const EdgeInsetsDirectional.fromSTEB(24, 16, 24, 0),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Flexible(
-              child: Text(
-                context.tr(ChaveTexto.homeBoasVindas),
-                style: TextStyle(
-                  color: context.colors.dryMoss,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1.2,
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            const BotaoBolhaIdioma(key: Key('bolha_idioma_home')),
-          ],
+        Text(
+          context.textos.home.boasVindas,
+          style: TextStyle(
+            color: context.colors.dryMoss,
+            fontSize: 12,
+            fontWeight: FontWeight.w900,
+          ),
         ),
         const SizedBox(height: 6),
         Text(
-          context.tr(ChaveTexto.homeBoraPraPedra),
+          context.textos.home.boraPraPedra,
           style: TextStyle(
             color: context.colors.chalkWhite,
             fontSize: 22,
             fontWeight: FontWeight.w900,
-            letterSpacing: 0.5,
           ),
         ),
         const SizedBox(height: 12),
         Text(
-          context.tr(ChaveTexto.homeDescricaoHeroi),
+          context.textos.home.descricaoHeroi,
           style: TextStyle(
             color: context.colors.chalkWhite.withValues(alpha: 0.85),
             fontSize: 15,
@@ -392,7 +380,7 @@ Widget _buildHeroWelcome(BuildContext context) {
 
 Widget _buildSearchBar(BuildContext context, HomeViewModel viewModel) {
   return Padding(
-    padding: const EdgeInsets.fromLTRB(24, 24, 24, 30),
+    padding: const EdgeInsetsDirectional.fromSTEB(24, 24, 24, 30),
     child: GestureDetector(
       onTap: () {
         final controladorArvore =
@@ -433,7 +421,7 @@ Widget _buildSearchBar(BuildContext context, HomeViewModel viewModel) {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                context.tr(ChaveTexto.homeBuscaHint),
+                context.textos.home.buscaHint,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: context.colors.ashGrey, fontSize: 15),
@@ -474,7 +462,7 @@ Widget _buildConservacao(BuildContext context) {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  context.tr(ChaveTexto.homeConservacaoTitulo),
+                  context.textos.home.conservacaoTitulo,
                   style: TextStyle(
                     color: context.colors.fernGreen,
                     fontSize: 14,
@@ -483,7 +471,7 @@ Widget _buildConservacao(BuildContext context) {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  context.tr(ChaveTexto.homeConservacaoCorpo),
+                  context.textos.home.conservacaoCorpo,
                   style: TextStyle(
                     color: context.colors.fernGreen.withValues(alpha: 0.7),
                     fontSize: 13,

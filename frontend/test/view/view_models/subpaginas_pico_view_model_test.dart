@@ -195,5 +195,28 @@ void main() {
         equals('Sugestão/Correção Pedra & Fogo #1 (100%)'),
       );
     });
+
+    test('resolve siglaIdiomaOriginal, fallbacks de página e alternarExibirOriginal sem gerenciadorTraducao', () {
+      final pagina = PaginaTexto(
+        uid: 'PagSubVm000001',
+        titulo: 'Acesso',
+        subtitulo: 'Trilha curta',
+      );
+      final croqui = Croqui(
+        id: 'pico_sem_ger',
+        uid: 'CrqSubVm000001',
+        idiomaOriginal: 'es',
+      );
+      final vm = SubpaginasPicoViewModel(
+        pico: Pico(nome: 'Pico'),
+        croqui: croqui,
+        cragId: 'pico_sem_ger',
+      );
+
+      expect(vm.siglaIdiomaOriginal, 'ES');
+      expect(vm.traduzirTituloPagina(pagina), 'Acesso');
+      expect(vm.traduzirSubtituloPagina(pagina), 'Trilha curta');
+      expect(() => vm.alternarExibirOriginal(), returnsNormally);
+    });
   });
 }

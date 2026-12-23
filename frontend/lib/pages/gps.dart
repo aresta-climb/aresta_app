@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
-import '../idioma/tradutor_app.dart';
+import '../idioma/controlador_idioma_app.dart';
 import '../view/function_library/gps_functions.dart';
 import '../view/function_library/biblioteca_funcoes_comuns.dart';
 
@@ -16,7 +16,7 @@ class GPSPage extends StatelessWidget {
       valueListenable: ControladorIdiomaApp.instancia.notificadorIdioma,
       builder: (context, _, _) => Scaffold(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        appBar: buildCommonAppBar(context, context.tr(ChaveTexto.navGps)),
+        appBar: buildCommonAppBar(context, context.textos.navegacao.gps),
         body: buildGPSBody(),
       ),
     );

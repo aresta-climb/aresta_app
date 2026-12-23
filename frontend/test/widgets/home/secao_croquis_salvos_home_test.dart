@@ -3,15 +3,14 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:frontend/idioma/tradutor_app.dart';
+import 'package:frontend/i18n/generated/strings.g.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/view/view_models/card_croqui_view_model.dart';
 import 'package:frontend/widgets/home/secao_croquis_salvos_home.dart';
 
 void main() {
   Widget envolver(Widget filho) {
-    return EscopoIdiomaApp(
-      notificador: ControladorIdiomaApp.instancia.notificadorIdioma,
+    return TranslationProvider(
       child: MaterialApp(
         theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
         home: Scaffold(body: filho),

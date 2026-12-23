@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:feedback/feedback.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 import 'package:frontend/application_managers/segundo_plano/despachante_segundo_plano.dart';
@@ -31,7 +32,8 @@ import 'package:frontend/services/preferencias/controlador_exploracao_clima_beta
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/theme/temas.dart';
 import 'package:frontend/theme/gerenciador_tema.dart';
-import 'package:frontend/idioma/tradutor_app.dart';
+import 'i18n/generated/strings.g.dart';
+import 'idioma/controlador_idioma_app.dart';
 import 'package:frontend/widgets/verificador_versao_app.dart';
 import 'package:frontend/widgets/banner_modo_experimental.dart';
 import 'package:frontend/widgets/modal_sessao_experimental_encerrada.dart';
@@ -425,99 +427,101 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       );
     }
 
-    return ValueListenableBuilder<IdiomaApp>(
-      valueListenable: ControladorIdiomaApp.instancia.notificadorIdioma,
-      builder: (context, idiomaAtual, _) {
-        return ValueListenableBuilder<ThemeMode>(
-          valueListenable: ThemeController().themeMode,
-          builder: (context, currentMode, _) {
-            return ValueListenableBuilder<double>(
-              valueListenable: GerenciadorFeedbackSheet.fracaoAlturaSheet,
-              builder: (context, fracaoSheet, _) {
-                return BetterFeedback(
-                  feedbackBuilder: (context, onSubmit, scrollController) {
-                    return Theme(
-                      data: ThemeData(
-                        brightness: Brightness.dark,
-                        extensions: const [AppColors.dark],
-                      ),
-                      child: customFeedbackBuilder(context, onSubmit, scrollController),
-                    );
-                  },
-                  themeMode: ThemeMode.dark,
-                  theme: FeedbackThemeData(
-                    background: AppColors.light.slateStone,
-                    feedbackSheetColor: AppColors.light.obsidianBrown,
-                    activeFeedbackModeColor: AppColors.light.beastHide,
-                    sheetIsDraggable: false,
-                    feedbackSheetHeight: fracaoSheet,
-                    drawColors: const [
-                      AppColors.brandColor,
-                      Colors.red,
-                      Colors.green,
-                      Colors.blue,
-                      Colors.yellow,
-                    ],
-                  ),
-                  darkTheme: FeedbackThemeData(
-                    background: AppColors.dark.deepBasalt,
-                    feedbackSheetColor: AppColors.dark.caveShadow,
-                    activeFeedbackModeColor: AppColors.dark.rustIron,
-                    sheetIsDraggable: false,
-                    feedbackSheetHeight: fracaoSheet,
-                    drawColors: const [
-                      AppColors.brandColor,
-                      Colors.red,
-                      Colors.green,
-                      Colors.blue,
-                      Colors.yellow,
-                    ],
-                  ),
-                  localizationsDelegates: [GlobalFeedbackLocalizationsDelegate()],
-                  localeOverride: idiomaAtual.localeFeedbackCompativel,
-                  child: MaterialApp(
-                    navigatorKey: appNavigatorKey,
-                    title: 'Aresta Climb',
-                    debugShowCheckedModeBanner: false,
-                    themeMode: ThemeMode.dark, // Temporário: fixado em dark mode
-                    theme: construirTemaClaro(),
-                    darkTheme: construirTemaEscuro(),
-                    // Força o Navigator raiz a inicializar sempre apenas a rota '/' (home),
-                    // mesmo que a engine informe um defaultRouteName externo em Cold Start.
-                    routes: <String, WidgetBuilder>{
-                      Navigator.defaultRouteName: _construirTelaRaiz,
-                    },
-                    onGenerateInitialRoutes: (String initialRouteName) {
-                      return Navigator.defaultGenerateInitialRoutes(
-                        appNavigatorKey.currentState!,
-                        Navigator.defaultRouteName,
+    return TranslationProvider(
+      child: ValueListenableBuilder<IdiomaApp>(
+        valueListenable: ControladorIdiomaApp.instancia.notificadorIdioma,
+        builder: (context, idiomaAtual, _) {
+          return ValueListenableBuilder<ThemeMode>(
+            valueListenable: ThemeController().themeMode,
+            builder: (context, currentMode, _) {
+              return ValueListenableBuilder<double>(
+                valueListenable: GerenciadorFeedbackSheet.fracaoAlturaSheet,
+                builder: (context, fracaoSheet, _) {
+                  return BetterFeedback(
+                    feedbackBuilder: (context, onSubmit, scrollController) {
+                      return Theme(
+                        data: ThemeData(
+                          brightness: Brightness.dark,
+                          extensions: const [AppColors.dark],
+                        ),
+                        child: customFeedbackBuilder(context, onSubmit, scrollController),
                       );
                     },
-                    // Banner global para modo experimental/editor que persiste em todas as telas
-                    builder: (context, child) {
-                      Widget effectiveChild = child!;
-
-                      if (_needsMigration && _hasAcceptedTerms) {
-                        effectiveChild = DatabaseMigrationScreen(
-                          syncService: widget.syncService,
-                          onMigrationComplete: () {
-                            setState(() {
-                              _needsMigration = false;
-                            });
-                            final dinamico = widget.syncDinamicoService;
-                            if (dinamico != null) {
-                              unawaited(
-                                _retomarSyncDinamicoNoPrimeiroPlano(dinamico),
-                              );
-                            }
-                          },
+                    themeMode: ThemeMode.dark,
+                    theme: FeedbackThemeData(
+                      background: AppColors.light.slateStone,
+                      feedbackSheetColor: AppColors.light.obsidianBrown,
+                      activeFeedbackModeColor: AppColors.light.beastHide,
+                      sheetIsDraggable: false,
+                      feedbackSheetHeight: fracaoSheet,
+                      drawColors: const [
+                        AppColors.brandColor,
+                        Colors.red,
+                        Colors.green,
+                        Colors.blue,
+                        Colors.yellow,
+                      ],
+                    ),
+                    darkTheme: FeedbackThemeData(
+                      background: AppColors.dark.deepBasalt,
+                      feedbackSheetColor: AppColors.dark.caveShadow,
+                      activeFeedbackModeColor: AppColors.dark.rustIron,
+                      sheetIsDraggable: false,
+                      feedbackSheetHeight: fracaoSheet,
+                      drawColors: const [
+                        AppColors.brandColor,
+                        Colors.red,
+                        Colors.green,
+                        Colors.blue,
+                        Colors.yellow,
+                      ],
+                    ),
+                    localizationsDelegates: [GlobalFeedbackLocalizationsDelegate()],
+                    localeOverride: idiomaAtual.localeFeedbackCompativel,
+                    child: MaterialApp(
+                      navigatorKey: appNavigatorKey,
+                      title: 'Aresta Climb',
+                      debugShowCheckedModeBanner: false,
+                      locale: idiomaAtual.locale,
+                      supportedLocales: AppLocaleUtils.supportedLocales,
+                      localizationsDelegates:
+                          GlobalMaterialLocalizations.delegates,
+                      themeMode: ThemeMode.dark, // Temporário: fixado em dark mode
+                      theme: construirTemaClaro(),
+                      darkTheme: construirTemaEscuro(),
+                      // Força o Navigator raiz a inicializar sempre apenas a rota '/' (home),
+                      // mesmo que a engine informe um defaultRouteName externo em Cold Start.
+                      routes: <String, WidgetBuilder>{
+                        Navigator.defaultRouteName: _construirTelaRaiz,
+                      },
+                      onGenerateInitialRoutes: (String initialRouteName) {
+                        return Navigator.defaultGenerateInitialRoutes(
+                          appNavigatorKey.currentState!,
+                          Navigator.defaultRouteName,
                         );
-                      }
+                      },
+                      // Banner global para modo experimental/editor que persiste em todas as telas
+                      builder: (context, child) {
+                        Widget effectiveChild = child!;
 
-                      return EscopoIdiomaApp(
-                        notificador:
-                            ControladorIdiomaApp.instancia.notificadorIdioma,
-                        child: AppVersionChecker(
+                        if (_needsMigration && _hasAcceptedTerms) {
+                          effectiveChild = DatabaseMigrationScreen(
+                            syncService: widget.syncService,
+                            onMigrationComplete: () {
+                              setState(() {
+                                _needsMigration = false;
+                              });
+                              final dinamico = widget.syncDinamicoService;
+                              if (dinamico != null) {
+                                unawaited(
+                                  _retomarSyncDinamicoNoPrimeiroPlano(dinamico),
+                                );
+                              }
+                            },
+                          );
+                        }
+
+                        return AppVersionChecker(
                           remoteConfigService: widget.remoteConfigService,
                           child: Stack(
                             children: [
@@ -535,16 +539,16 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                               ),
                             ],
                           ),
-                        ),
-                      );
-                    },
-                  ),
-                );
-              },
-            );
-          },
-        );
-      },
+                        );
+                      },
+                    ),
+                  );
+                },
+              );
+            },
+          );
+        },
+      ),
     );
   }
 }

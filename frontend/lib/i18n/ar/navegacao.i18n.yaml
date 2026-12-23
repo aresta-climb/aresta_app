@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+inicio: "الرئيسية"
+explorar: "استكشف"
+meusCroquis: "المخططات"
+comunidade: "المجتمع"
+perfil: "الملف"
+inicioCurto: "الرئيسية"
+gps: "GPS"
+mapaGlobalTitulo: "الخريطة العالمية"
+qrTituloPagina: "مسح رمز QR"
+qrAponteCamera: "وجّه الكاميرا نحو رمز QR\nالخاص بالمستودع"
+gpsDesligadoUltimaConhecida: "نظام GPS متوقف؛ يتم التوسيط على آخر موقع معروف لك."
+gpsAtiveAparelho: "فعّل نظام GPS في جهازك للتوسيط على موقعك الحالي."
+gpsPermissaoNegada: "تم رفض إذن الوصول إلى الموقع."
+gpsSinalIndisponivel: "تعذّر التقاط إشارة GPS في الوقت الحالي."

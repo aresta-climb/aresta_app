@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 import '../../utils/modelos_apresentacao_via.dart';
 import '../../view/function_library/funcoes_hub_perfil_caderneta.dart';
@@ -42,7 +42,6 @@ class CabecalhoSecaoPadraoVia extends StatelessWidget {
               color: cores.ashGrey,
               fontSize: 12,
               fontWeight: FontWeight.bold,
-              letterSpacing: 0.4,
             ),
           ),
         ),
@@ -228,7 +227,7 @@ class _CartaoSecaoExpansivelViaState extends State<_CartaoSecaoExpansivelVia> {
               alignment: Alignment.topCenter,
               child: _expandido
                   ? Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 16),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: widget.filhosExpandidos,
@@ -266,10 +265,7 @@ class SecaoBetasMidiaVia extends StatelessWidget {
     return _CartaoSecaoExpansivelVia(
       chaveCabecalho: const Key('cabecalho_betas_midia_via'),
       icone: Icons.play_circle_outline_rounded,
-      tituloCaixaAlta: context.tr(
-        ChaveTexto.viaVideosBetasContagem,
-        {'n': midias.length},
-      ),
+      tituloCaixaAlta: context.textos.via.videosBetasContagem(n: midias.length),
       filhosExpandidos: [
         for (var i = 0; i < midias.length; i++)
           Padding(
@@ -358,10 +354,7 @@ class SecaoNotasComunidadeVia extends StatelessWidget {
     return _CartaoSecaoExpansivelVia(
       chaveCabecalho: const Key('cabecalho_betas_comunidade_via'),
       icone: Icons.forum_outlined,
-      tituloCaixaAlta: context.tr(
-        ChaveTexto.viaBetasComunidadeContagem,
-        {'n': notas.length},
-      ),
+      tituloCaixaAlta: context.textos.via.betasComunidadeContagem(n: notas.length),
       filhosExpandidos: [
         for (var i = 0; i < notas.length; i++)
           Container(
@@ -413,9 +406,7 @@ class SecaoNotasComunidadeVia extends StatelessWidget {
                           size: 17,
                           color: cores.ashGrey,
                         ),
-                        tooltip: context.tr(
-                          ChaveTexto.viaEditarComentarioTooltip,
-                        ),
+                        tooltip: context.textos.via.editarComentarioTooltip,
                         padding: const EdgeInsets.all(4),
                         constraints: const BoxConstraints(
                           minWidth: 28,
@@ -433,9 +424,7 @@ class SecaoNotasComunidadeVia extends StatelessWidget {
                           size: 17,
                           color: cores.ashGrey,
                         ),
-                        tooltip: context.tr(
-                          ChaveTexto.viaExcluirComentarioTooltip,
-                        ),
+                        tooltip: context.textos.via.excluirComentarioTooltip,
                         padding: const EdgeInsets.all(4),
                         constraints: const BoxConstraints(
                           minWidth: 28,

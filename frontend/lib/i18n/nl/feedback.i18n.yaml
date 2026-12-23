@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+perguntaTipo: "Waar gaat je suggestie over?"
+sobreCroqui: "Over de Topo"
+sobreApp: "Over de App"
+hintDescricao: "Beschrijf het probleem of je idee..."
+avisoPublico: "Openbare feedback. Er worden geen privégegevens gedeeld."
+enviarBtn: "Versturen"
+recebidoObrigado: "Feedback ontvangen! Heel erg bedankt voor het helpen verbeteren van de app."
+indisponivelSemAtestacao: "Automatische verificatie is niet beschikbaar op dit aangepaste Android-systeem. Stuur je melding via onze communitykanalen (WhatsApp of GitHub)!"

@@ -4,7 +4,7 @@
 import 'dart:math' as math;
 
 import '../../data/modelos/modelos_clima_pico.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
 import '../../services/clima/projetor_historico_chuva_pico.dart';
 
 /// Estado visual do bloco de histórico de chuva observada no cartão do pico.
@@ -86,29 +86,20 @@ class HistoricoChuvaPicoViewModel {
   factory HistoricoChuvaPicoViewModel.deResumo(
     ResumoHistoricoChuvaPico resumo,
   ) {
-    final titulo = tr(ChaveTexto.climaHistoricoTitulo);
+    final titulo = t.clima.historicoTitulo;
     final chuva24h = resumo.chuva24h;
     final texto24h = chuva24h != null &&
             chuva24h.status == StatusMedicaoChuva.medido &&
             chuva24h.milimetros != null
-        ? tr(ChaveTexto.climaChuva24h, {'mm': _formatarMm(chuva24h.milimetros!)})
+        ? t.clima.chuva24h(mm: _formatarMm(chuva24h.milimetros!))
         : null;
     final textoAtualizado = resumo.atualizadoEm != null
-        ? tr(
-            ChaveTexto.climaHistoricoAtualizadoEm,
-            {'data': _formatarDataCurta(resumo.atualizadoEm!)},
-          )
+        ? t.clima.historicoAtualizadoEm(data: _formatarDataCurta(resumo.atualizadoEm!))
         : null;
     final textoEstacao = !resumo.semPluviometro &&
             resumo.estacaoNome != null &&
             resumo.distanciaKm != null
-        ? tr(
-            ChaveTexto.climaHistoricoFonte,
-            {
-              'estacao': resumo.estacaoNome!,
-              'km': _formatarMm(resumo.distanciaKm!),
-            },
-          )
+        ? t.clima.historicoFonte(estacao: resumo.estacaoNome!, km: _formatarMm(resumo.distanciaKm!))
         : null;
 
     if (resumo.semPluviometro) {
@@ -116,7 +107,7 @@ class HistoricoChuvaPicoViewModel {
         estado: EstadoGraficoHistoricoChuva.semPluviometro,
         titulo: titulo,
         barras: const [],
-        textoAvisoPrincipal: tr(ChaveTexto.climaHistoricoSemPluviometro),
+        textoAvisoPrincipal: t.clima.historicoSemPluviometro,
         textoAtualizadoEm: textoAtualizado,
       );
     }
@@ -128,7 +119,7 @@ class HistoricoChuvaPicoViewModel {
         barras: const [],
         textoChuva24h: texto24h,
         textoFonteEstacao: textoEstacao,
-        textoAvisoPrincipal: tr(ChaveTexto.climaHistoricoAindaIndisponivel),
+        textoAvisoPrincipal: t.clima.historicoAindaIndisponivel,
         textoAtualizadoEm: textoAtualizado,
       );
     }
@@ -137,7 +128,7 @@ class HistoricoChuvaPicoViewModel {
       tetoMinimoEscalaMm,
       resumo.maiorDia?.milimetros ?? 0.0,
     );
-    final rotuloSemMedicao = tr(ChaveTexto.climaSemMedicao);
+    final rotuloSemMedicao = t.clima.semMedicao;
     var possuiBarraSemMedicao = false;
 
     final barras = resumo.barras.map((b) {
@@ -172,33 +163,17 @@ class HistoricoChuvaPicoViewModel {
       barras: barras,
       rotuloInicioJanela: barras.first.rotuloDataCurta,
       rotuloFimJanela: barras.last.rotuloDataCurta,
-      textoTotalPeriodo: tr(
-        ChaveTexto.climaHistoricoTotal,
-        {
-          'mm': _formatarMm(resumo.totalMm),
-          'medidos': resumo.diasMedidos,
-          'dias': barras.length,
-        },
-      ),
+      textoTotalPeriodo: t.clima.historicoTotal(mm: _formatarMm(resumo.totalMm), medidos: resumo.diasMedidos, dias: barras.length),
       textoMaiorDia: maior != null && maior.milimetros != null
-          ? tr(
-              ChaveTexto.climaHistoricoMaiorDia,
-              {
-                'mm': _formatarMm(maior.milimetros!),
-                'data': _formatarDataCurta(maior.data),
-              },
-            )
+          ? t.clima.historicoMaiorDia(mm: _formatarMm(maior.milimetros!), data: _formatarDataCurta(maior.data))
           : null,
       textoChuva24h: texto24h,
       textoFonteEstacao: textoEstacao,
       textoEmFormacao: emFormacao != null
-          ? tr(
-              ChaveTexto.climaHistoricoEmFormacao,
-              {'data': _formatarDataCurta(emFormacao)},
-            )
+          ? t.clima.historicoEmFormacao(data: _formatarDataCurta(emFormacao))
           : null,
       textoLegendaSemMedicao: possuiBarraSemMedicao
-          ? tr(ChaveTexto.climaHistoricoDiaSemMedicao)
+          ? t.clima.historicoDiaSemMedicao
           : null,
       textoAtualizadoEm: textoAtualizado,
     );
@@ -212,10 +187,7 @@ class HistoricoChuvaPicoViewModel {
         resumo.diasMedidos <= 0) {
       return null;
     }
-    return tr(
-      ChaveTexto.climaHistoricoResumoCompacto,
-      {'mm': _formatarMm(resumo.totalMm)},
-    );
+    return t.clima.historicoResumoCompacto(mm: _formatarMm(resumo.totalMm));
   }
 
   static String _formatarMm(double valor) => valor.toStringAsFixed(1);

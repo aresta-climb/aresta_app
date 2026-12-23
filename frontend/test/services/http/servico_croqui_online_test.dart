@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:mocktail/mocktail.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
+import 'package:frontend/aresta_api/proto/generated/traducao_croqui.pb.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:frontend/services/http/servico_croqui_online.dart';
 import 'package:frontend/services/dataset/sessao_online/gerenciador_sessao_online.dart';
@@ -834,5 +835,212 @@ void main() {
       );
       expect(identical(path1, path2), isFalse);
     });
+  });
+
+  group('ServicoCroquiOnline - Pacotes de Tradução Sob Demanda (HTTP Real)', () {
+    test('derivarUrlDiretorioCroqui preserva prefixo de produção e modo prévia', () {
+      expect(
+        ServicoCroquiOnline.derivarUrlDiretorioCroqui(
+          baseUrl: 'https://serving.arestaclimb.com/v4/',
+          caminhoRelativo: 'picos/br_mg_pains/compilado.binarypb',
+        ),
+        'https://serving.arestaclimb.com/v4/picos/br_mg_pains',
+      );
+      expect(
+        ServicoCroquiOnline.derivarUrlDiretorioCroqui(
+          baseUrl: 'https://previa.arestaclimb.com/pr10',
+          caminhoRelativo: '/br_mg_pains/compilado.binarypb',
+        ),
+        'https://previa.arestaclimb.com/pr10/br_mg_pains',
+      );
+      expect(
+        ServicoCroquiOnline.derivarUrlDiretorioCroqui(
+          baseUrl: 'https://previa.arestaclimb.com',
+          caminhoRelativo: 'compilado.binarypb',
+        ),
+        'https://previa.arestaclimb.com',
+      );
+    });
+
+    test(
+      'carregarPacoteTraducaoRemoto baixa apenas o idioma ativo, valida SHA-256, usa cache volátil e reporta falhas ao Sentry',
+      () async {
+        final dirCache = await Directory.systemTemp.createTemp('trad_online_');
+        final servidor = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        final requisicoes = <String>[];
+        final entEn = TraducaoEntidade()
+          ..campos['resumo'] = 'Online translated crag.';
+        final pacoteEn = PacoteTraducaoCroqui(
+          croquiUid: 'CrqOnl00000001',
+          idioma: 'en',
+          idiomaOriginal: 'pt-BR',
+          precomputados: PrecomputadosTraducaoCroqui(
+            origemGeral: OrigemTraducaoPacote_Enum.TOTALMENTE_IA,
+            totalCamposTraduzidos: 1,
+          ),
+        )..entidades['CrqOnl00000001'] = entEn;
+        final bytesEn = Uint8List.fromList(pacoteEn.writeToBuffer());
+        final hashEn = sha256.convert(bytesEn).toString();
+        final bytesJaAdulterados = Uint8List.fromList([1, 2, 3, 4]);
+
+        servidor.listen((req) async {
+          requisicoes.add(req.uri.toString());
+          if (req.uri.path == '/picos/pico_onl/traducoes/en.binarypb') {
+            req.response.statusCode = 200;
+            req.response.add(bytesEn);
+          } else if (req.uri.path == '/picos/pico_onl/traducoes/ja.binarypb') {
+            req.response.statusCode = 200;
+            req.response.add(bytesJaAdulterados);
+          } else {
+            req.response.statusCode = 404;
+          }
+          await req.response.close();
+        });
+
+        final loggerAnterior = AppLogger.instance;
+        final loggerFake = MockAppLogger();
+        AppLogger.instance = loggerFake;
+        final clienteReal = http.Client();
+        final servicoReal = ServicoCroquiOnline(
+          client: ClienteHttpAresta.paraTestes(clienteReal),
+          sessaoOnline: GerenciadorSessaoOnline(),
+          caminhoCacheVolatil: dirCache.path,
+          timeoutsTentativas: const [Duration(seconds: 2)],
+          intervaloEntreTentativas: Duration.zero,
+        );
+
+        try {
+          final baseDirUrl = ServicoCroquiOnline.derivarUrlDiretorioCroqui(
+            baseUrl: 'http://${servidor.address.address}:${servidor.port}',
+            caminhoRelativo: 'picos/pico_onl/compilado.binarypb',
+          );
+          final croqui = Croqui(
+            id: 'pico_onl',
+            uid: 'CrqOnl00000001',
+            idiomaOriginal: 'pt-BR',
+            precomputados: PrecomputadosCroqui(
+              idiomasTraducaoDisponiveis: ['en', 'ja', 'de'],
+            ),
+            arquivosExternos: [
+              ArquivoExterno(
+                caminho: 'traducoes/en.binarypb',
+                checksumSha256: hashEn,
+              ),
+              ArquivoExterno(
+                caminho: 'traducoes/ja.binarypb',
+                checksumSha256: 'hash_ja_esperado_diferente',
+              ),
+              ArquivoExterno(
+                caminho: 'traducoes/de.binarypb',
+                checksumSha256: 'hash_de_404',
+              ),
+            ],
+          );
+
+          // 1. Mesmo idioma original -> retorna null sem disparar HTTP
+          expect(
+            await servicoReal.carregarPacoteTraducaoRemoto(
+              urlDiretorioCroqui: baseDirUrl,
+              picoId: 'pico_onl',
+              croqui: croqui,
+              idioma: 'pt',
+            ),
+            isNull,
+          );
+          expect(requisicoes, isEmpty);
+
+          // 2. Idioma não listado em arquivosExternos -> retorna null sem HTTP
+          expect(
+            await servicoReal.carregarPacoteTraducaoRemoto(
+              urlDiretorioCroqui: baseDirUrl,
+              picoId: 'pico_onl',
+              croqui: croqui,
+              idioma: 'ar',
+            ),
+            isNull,
+          );
+          expect(requisicoes, isEmpty);
+
+          // 3. Download válido de `en` grava em temp_cache/<picoId>/traducoes/en.binarypb.<hash>
+          final baixado = await servicoReal.carregarPacoteTraducaoRemoto(
+            urlDiretorioCroqui: baseDirUrl,
+            picoId: 'pico_onl',
+            croqui: croqui,
+            idioma: 'en',
+          );
+          expect(baixado, equals(bytesEn));
+          expect(requisicoes.length, 1);
+          expect(
+            requisicoes.first,
+            '/picos/pico_onl/traducoes/en.binarypb?v=$hashEn',
+          );
+
+          // 4. Segunda chamada atende direto do cache volátil sem HTTP adicional
+          final doCache = await servicoReal.carregarPacoteTraducaoRemoto(
+            urlDiretorioCroqui: baseDirUrl,
+            picoId: 'pico_onl',
+            croqui: croqui,
+            idioma: 'en',
+          );
+          expect(doCache, equals(bytesEn));
+          expect(requisicoes.length, 1);
+
+          // 5. Cache corrompido é detectado via SHA-256 e recarregado da rede
+          final arqCacheEn = File(
+            '${dirCache.path}/pico_onl/traducoes/en.binarypb.$hashEn',
+          );
+          await arqCacheEn.writeAsBytes([9, 9, 9]);
+          final recarregado = await servicoReal.carregarPacoteTraducaoRemoto(
+            urlDiretorioCroqui: baseDirUrl,
+            picoId: 'pico_onl',
+            croqui: croqui,
+            idioma: 'en',
+          );
+          expect(recarregado, equals(bytesEn));
+          expect(requisicoes.length, 2);
+
+          // 6. SHA-256 divergente na resposta HTTP reporta ao Sentry e retorna null
+          final errosAntes = loggerFake.recordedErrors.length;
+          final jaInvalido = await servicoReal.carregarPacoteTraducaoRemoto(
+            urlDiretorioCroqui: baseDirUrl,
+            picoId: 'pico_onl',
+            croqui: croqui,
+            idioma: 'ja',
+          );
+          expect(jaInvalido, isNull);
+          expect(loggerFake.recordedErrors.length, greaterThan(errosAntes));
+
+          // 7. HTTP 404 definitivo reporta ao Sentry e retorna null
+          final errosAntes404 = loggerFake.recordedErrors.length;
+          final de404 = await servicoReal.carregarPacoteTraducaoRemoto(
+            urlDiretorioCroqui: baseDirUrl,
+            picoId: 'pico_onl',
+            croqui: croqui,
+            idioma: 'de',
+          );
+          expect(de404, isNull);
+          expect(loggerFake.recordedErrors.length, greaterThan(errosAntes404));
+
+          // 8. Falha de rede ao baixar tradução retorna null e aciona logFalhaSyncOuDownload sem crash
+          await arqCacheEn.delete();
+          await servidor.close(force: true);
+          final enRedeFechada = await servicoReal.carregarPacoteTraducaoRemoto(
+            urlDiretorioCroqui: '$baseDirUrl/',
+            picoId: 'pico_onl',
+            croqui: croqui,
+            idioma: 'en',
+          );
+          expect(enRedeFechada, isNull);
+        } finally {
+          servicoReal.dispose();
+          clienteReal.close();
+          await servidor.close(force: true);
+          AppLogger.instance = loggerAnterior;
+          if (await dirCache.exists()) {
+            await dirCache.delete(recursive: true);
+          }
+        }
+      },
+    );
   });
 }

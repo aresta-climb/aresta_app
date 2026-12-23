@@ -6,7 +6,8 @@ import 'package:feedback/feedback.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../application_managers/feedback/orquestrador_feedback.dart';
-import '../idioma/tradutor_app.dart';
+import '../i18n/generated/strings.g.dart';
+import '../idioma/controlador_idioma_app.dart';
 import '../services/firebase/remote_config.dart';
 import '../services/firebase/telemetria.dart';
 import '../theme/cores_app.dart';
@@ -112,7 +113,7 @@ class ModalBetaAberto extends StatelessWidget {
   Widget build(BuildContext context) {
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+        padding: const EdgeInsetsDirectional.fromSTEB(24, 16, 24, 24),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -133,24 +134,23 @@ class ModalBetaAberto extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    context.tr(ChaveTexto.sistemaFaseBetaTitulo),
+                    context.textos.sistema.faseBetaTitulo,
                     style: TextStyle(
                       color: context.colors.chalkWhite,
                       fontSize: 20,
                       fontWeight: FontWeight.w800,
-                      letterSpacing: 0.5,
                     ),
                   ),
                   IconButton(
                     icon: Icon(Icons.close, color: context.colors.ashGrey),
-                    tooltip: context.tr(ChaveTexto.comumFechar),
+                    tooltip: context.textos.comum.fechar,
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
               ),
               const SizedBox(height: 16),
               Text(
-                context.tr(ChaveTexto.sistemaFaseBetaIntro),
+                context.textos.sistema.faseBetaIntro,
                 style: TextStyle(
                   color: context.colors.chalkWhite,
                   fontSize: 14,
@@ -161,22 +161,22 @@ class ModalBetaAberto extends StatelessWidget {
               _construirTopico(
                 context,
                 icone: Icons.explore_outlined,
-                titulo: context.tr(ChaveTexto.sistemaFaseBetaItem1Titulo),
-                descricao: context.tr(ChaveTexto.sistemaFaseBetaItem1Corpo),
+                titulo: context.textos.sistema.faseBetaItem1Titulo,
+                descricao: context.textos.sistema.faseBetaItem1Corpo,
               ),
               const SizedBox(height: 12),
               _construirTopico(
                 context,
                 icone: Icons.construction_outlined,
-                titulo: context.tr(ChaveTexto.sistemaFaseBetaItem2Titulo),
-                descricao: context.tr(ChaveTexto.sistemaFaseBetaItem2Corpo),
+                titulo: context.textos.sistema.faseBetaItem2Titulo,
+                descricao: context.textos.sistema.faseBetaItem2Corpo,
               ),
               const SizedBox(height: 12),
               _construirTopico(
                 context,
                 icone: Icons.volunteer_activism_outlined,
-                titulo: context.tr(ChaveTexto.sistemaFaseBetaItem3Titulo),
-                descricao: context.tr(ChaveTexto.sistemaFaseBetaItem3Corpo),
+                titulo: context.textos.sistema.faseBetaItem3Titulo,
+                descricao: context.textos.sistema.faseBetaItem3Corpo,
               ),
               const SizedBox(height: 24),
               SizedBox(
@@ -193,10 +193,9 @@ class ModalBetaAberto extends StatelessWidget {
                   ),
                   icon: const Icon(Icons.camera_alt_outlined, color: Color(0xFFE1306C), size: 20),
                   label: Text(
-                    context.tr(ChaveTexto.sistemaInstagramOficial),
+                    context.textos.sistema.instagramOficial,
                     style: const TextStyle(
                       fontWeight: FontWeight.w800,
-                      letterSpacing: 0.5,
                       fontSize: 13,
                     ),
                   ),
@@ -218,10 +217,9 @@ class ModalBetaAberto extends StatelessWidget {
                   ),
                   icon: const Icon(Icons.chat_bubble_outline, color: Color(0xFF25D366), size: 20),
                   label: Text(
-                    context.tr(ChaveTexto.sistemaComunidadeWhatsapp),
+                    context.textos.sistema.comunidadeWhatsapp,
                     style: const TextStyle(
                       fontWeight: FontWeight.w800,
-                      letterSpacing: 0.5,
                       fontSize: 13,
                     ),
                   ),
@@ -243,10 +241,9 @@ class ModalBetaAberto extends StatelessWidget {
                   ),
                   icon: Icon(Icons.feedback_outlined, color: context.colors.beastHide, size: 20),
                   label: Text(
-                    context.tr(ChaveTexto.sistemaEnviarSugestao),
+                    context.textos.sistema.enviarSugestao,
                     style: const TextStyle(
                       fontWeight: FontWeight.w800,
-                      letterSpacing: 0.5,
                       fontSize: 13,
                     ),
                   ),
@@ -280,7 +277,7 @@ class ModalBetaAberto extends StatelessWidget {
                       messenger?.showSnackBar(
                         SnackBar(
                           content: Text(
-                            tr(ChaveTexto.comumFeedbackIndisponivelDev),
+                            t.comum.feedbackIndisponivelDev,
                           ),
                           backgroundColor: Colors.red.shade800,
                         ),
@@ -300,10 +297,7 @@ class ModalBetaAberto extends StatelessWidget {
                   builder: (context, snapshot) {
                     final versao = snapshot.data?.version ?? '0.2.8';
                     return Text(
-                      context.tr(
-                        ChaveTexto.sistemaRodapeVersaoBeta,
-                        {'versao': versao},
-                      ),
+                      context.textos.sistema.rodapeVersaoBeta(versao: versao),
                       style: TextStyle(
                         color: context.colors.ashGrey.withValues(alpha: 0.7),
                         fontSize: 11,

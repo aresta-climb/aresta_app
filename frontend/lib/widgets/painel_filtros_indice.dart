@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
-import '../idioma/tradutor_app.dart';
+import '../idioma/controlador_idioma_app.dart';
+import '../i18n/generated/strings.g.dart';
 import '../navigation/arvore_navegacao.dart';
 import '../navigation/wrapper_navegacao_arvore.dart';
 import '../services/firebase/telemetria.dart';
@@ -391,7 +392,7 @@ class _PainelFiltrosIndiceState extends State<PainelFiltrosIndice> {
                         const SizedBox(width: 8),
                         Flexible(
                           child: Text(
-                            tr(ChaveTexto.explorarFiltrosOrdenacao),
+                            t.explorar.filtrosOrdenacao,
                             style: TextStyle(
                               color: colors.chalkWhite,
                               fontWeight: FontWeight.bold,
@@ -415,11 +416,7 @@ class _PainelFiltrosIndiceState extends State<PainelFiltrosIndice> {
                               ),
                             ),
                             child: Text(
-                              totalAtivos == 1
-                                  ? tr(ChaveTexto.filtroAtivoSingular)
-                                  : tr(ChaveTexto.filtroAtivoPlural, {
-                                      'n': '$totalAtivos',
-                                    }),
+                              t.pico.filtrosAtivos(n: totalAtivos),
                               style: TextStyle(
                                 color: colors.rustIron,
                                 fontSize: 11,
@@ -436,7 +433,7 @@ class _PainelFiltrosIndiceState extends State<PainelFiltrosIndice> {
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
                             child: Text(
-                              tr(ChaveTexto.comumLimpar),
+                              t.comum.limpar,
                               style: TextStyle(
                                 color: colors.ashGrey,
                                 fontSize: 13,
@@ -453,7 +450,7 @@ class _PainelFiltrosIndiceState extends State<PainelFiltrosIndice> {
                   IconButton(
                     icon: Icon(Icons.close, size: 20, color: colors.ashGrey),
                     onPressed: () => Navigator.of(context).pop(),
-                    tooltip: tr(ChaveTexto.comumFechar),
+                    tooltip: t.comum.fechar,
                     visualDensity: VisualDensity.compact,
                   ),
                 ],
@@ -468,7 +465,7 @@ class _PainelFiltrosIndiceState extends State<PainelFiltrosIndice> {
                   children: [
                     _buildSecaoTitulo(
                       context,
-                      tr(ChaveTexto.explorarOrdenacaoSecao),
+                      t.explorar.ordenacaoSecao,
                     ),
                     const SizedBox(height: 10),
                     BarraOrdenacaoExploracao(
@@ -496,14 +493,14 @@ class _PainelFiltrosIndiceState extends State<PainelFiltrosIndice> {
                     const SizedBox(height: 20),
                     _buildSecaoTitulo(
                       context,
-                      tr(ChaveTexto.filtroSecaoFiltros),
+                      t.pico.filtroSecaoFiltros,
                     ),
                     const SizedBox(height: 12),
 
                     if (_isModoSetores && widget.modalidadesDisponiveis.isNotEmpty) ...[
                       _buildSecaoTitulo(
                         context,
-                        tr(ChaveTexto.filtroModalidadesTitulo),
+                        t.pico.filtroModalidadesTitulo,
                       ),
                       const SizedBox(height: 8),
                       _buildSeletorModalidadesAtivas(context),
@@ -535,7 +532,7 @@ class _PainelFiltrosIndiceState extends State<PainelFiltrosIndice> {
                     if (!_isModoSetores) ...[
                       _buildSecaoTitulo(
                         context,
-                        tr(ChaveTexto.filtroLocalizacao),
+                        t.pico.filtroLocalizacao,
                       ),
                       const SizedBox(height: 8),
                       _buildSeletorLocalizacao(context),
@@ -545,7 +542,7 @@ class _PainelFiltrosIndiceState extends State<PainelFiltrosIndice> {
                     if (temConquistadoresCadastrados) ...[
                       _buildSecaoTitulo(
                         context,
-                        tr(ChaveTexto.filtroConquistaAutores),
+                        t.pico.filtroConquistaAutores,
                       ),
                       const SizedBox(height: 8),
                       _buildSeletorConquistadores(context),
@@ -556,7 +553,7 @@ class _PainelFiltrosIndiceState extends State<PainelFiltrosIndice> {
                       FilterChip(
                         selected: apenasClassicasAtivo,
                         label: Text(
-                          tr(ChaveTexto.filtroApenasClassicas),
+                          t.pico.filtroApenasClassicas,
                           style: TextStyle(
                             color: apenasClassicasAtivo
                                 ? colors.deepBasalt
@@ -587,7 +584,7 @@ class _PainelFiltrosIndiceState extends State<PainelFiltrosIndice> {
             ),
             Divider(height: 1, color: colors.graniteEdge),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 12),
               child: SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
@@ -621,12 +618,9 @@ class _PainelFiltrosIndiceState extends State<PainelFiltrosIndice> {
   String _obterTextoBotaoAplicar() {
     final total = widget.totalResultados;
     if (total == null) {
-      return tr(ChaveTexto.comumAplicar);
+      return t.comum.aplicar;
     }
-    if (total == 1) {
-      return tr(ChaveTexto.comumAplicarUmResultado);
-    }
-    return tr(ChaveTexto.comumAplicarVariosResultados, {'total': '$total'});
+    return t.comum.aplicarResultados(n: total);
   }
 
   @override
@@ -675,7 +669,7 @@ class _PainelFiltrosIndiceState extends State<PainelFiltrosIndice> {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      context.tr(ChaveTexto.explorarFiltrosOrdenacao),
+                      context.textos.explorar.filtrosOrdenacao,
                       style: TextStyle(
                         color: colors.chalkWhite,
                         fontWeight: FontWeight.bold,
@@ -719,7 +713,7 @@ class _PainelFiltrosIndiceState extends State<PainelFiltrosIndice> {
           ),
           if (chips.isNotEmpty) ...[
             Padding(
-              padding: const EdgeInsets.fromLTRB(14, 2, 14, 12),
+              padding: const EdgeInsetsDirectional.fromSTEB(14, 2, 14, 12),
               child: Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -866,9 +860,9 @@ class _PainelFiltrosIndiceState extends State<PainelFiltrosIndice> {
     final seta = u.direcaoCrescente ? '▲' : '▼';
     switch (u.tipoOrdenacao) {
       case TipoOrdenacaoExploracao.padrao:
-        return '${tr(ChaveTexto.filtroPadraoMisto)} $seta';
+        return '${t.pico.filtroPadraoMisto} $seta';
       case TipoOrdenacaoExploracao.grau:
-        return '${tr(ChaveTexto.filtroGrauMisto)} $seta';
+        return '${t.pico.filtroGrauMisto} $seta';
       case TipoOrdenacaoExploracao.alfabetico:
         return u.direcaoCrescente ? 'A-Z ▲' : 'Z-A ▼';
     }
@@ -974,11 +968,11 @@ class _PainelFiltrosIndiceState extends State<PainelFiltrosIndice> {
         if (startIdx > endIdx) startIdx = endIdx;
         final rotulo = startIdx == endIdx
             ? opcoes[startIdx].rotulo
-            : '${opcoes[startIdx].rotulo} ${tr(ChaveTexto.filtroConectorA)} ${opcoes[endIdx].rotulo}';
+            : '${opcoes[startIdx].rotulo} ${t.pico.filtroConectorA} ${opcoes[endIdx].rotulo}';
         final textoRotulo = (_isModoSetores && temMultiplasCategorias)
             ? (cat == 'Via'
-                ? '${tr(ChaveTexto.modVias)}: $rotulo'
-                : '${tr(ChaveTexto.modBoulders)}: $rotulo')
+                ? '${t.modalidades.vias}: $rotulo'
+                : '${t.modalidades.boulders}: $rotulo')
             : rotulo;
 
         chips.add(
@@ -1063,7 +1057,7 @@ class _PainelFiltrosIndiceState extends State<PainelFiltrosIndice> {
         chips.add(
           Chip(
             label: Text(
-              tr(ChaveTexto.filtroClassicas),
+              t.pico.filtroClassicas,
               style: const TextStyle(
                 color: Colors.amber,
                 fontSize: 12,
@@ -1099,7 +1093,7 @@ class _PainelFiltrosIndiceState extends State<PainelFiltrosIndice> {
 
         final rotulo = startIdx == endIdx
             ? opcoes[startIdx].rotulo
-            : '${opcoes[startIdx].rotulo} ${tr(ChaveTexto.filtroConectorA)} ${opcoes[endIdx].rotulo}';
+            : '${opcoes[startIdx].rotulo} ${t.pico.filtroConectorA} ${opcoes[endIdx].rotulo}';
 
         chips.add(
           Chip(
@@ -1155,7 +1149,7 @@ class _PainelFiltrosIndiceState extends State<PainelFiltrosIndice> {
         chips.add(
           Chip(
             label: Text(
-              tr(ChaveTexto.filtroClassicas),
+              t.pico.filtroClassicas,
               style: const TextStyle(
                 color: Colors.amber,
                 fontSize: 12,
@@ -1183,7 +1177,6 @@ class _PainelFiltrosIndiceState extends State<PainelFiltrosIndice> {
         color: context.colors.ashGrey,
         fontSize: 12,
         fontWeight: FontWeight.bold,
-        letterSpacing: 0.5,
       ),
     );
   }
@@ -1265,32 +1258,24 @@ class _PainelFiltrosIndiceState extends State<PainelFiltrosIndice> {
     final bool cobreTudo = startIdx == 0 && endIdx == maxIndex;
     final String textoRotulo;
     if (!categoriaAtiva) {
-      textoRotulo = tr(ChaveTexto.filtroModalidadeInativa);
+      textoRotulo = t.pico.filtroModalidadeInativa;
     } else if (cobreTudo) {
       textoRotulo = faixaDisponivel != null
-          ? tr(ChaveTexto.filtroTodosGrausFaixa, {
-              'min': opcoes.first.rotulo,
-              'max': opcoes.last.rotulo,
-            })
-          : tr(ChaveTexto.filtroTodosGraus);
+          ? t.pico.filtroTodosGrausFaixa(min: opcoes.first.rotulo, max: opcoes.last.rotulo)
+          : t.pico.filtroTodosGraus;
     } else if (startIdx == endIdx) {
-      textoRotulo = tr(ChaveTexto.filtroGrauUnico, {
-        'grau': opcoes[startIdx].rotulo,
-      });
+      textoRotulo = t.pico.filtroGrauUnico(grau: opcoes[startIdx].rotulo);
     } else {
-      textoRotulo = tr(ChaveTexto.filtroGrauFaixa, {
-        'min': opcoes[startIdx].rotulo,
-        'max': opcoes[endIdx].rotulo,
-      });
+      textoRotulo = t.pico.filtroGrauFaixa(min: opcoes[startIdx].rotulo, max: opcoes[endIdx].rotulo);
     }
 
     final String tituloSecao;
     if (_isModoSetores && temAmbasCategorias) {
       tituloSecao = categoria == 'Via'
-          ? tr(ChaveTexto.filtroFaixaGrauVias)
-          : tr(ChaveTexto.filtroFaixaGrauBoulders);
+          ? t.pico.filtroFaixaGrauVias
+          : t.pico.filtroFaixaGrauBoulders;
     } else {
-      tituloSecao = tr(ChaveTexto.filtroFaixaGrau);
+      tituloSecao = t.pico.filtroFaixaGrau;
     }
 
     final bool destacarAtivo = categoriaAtiva && !cobreTudo;
@@ -1329,117 +1314,124 @@ class _PainelFiltrosIndiceState extends State<PainelFiltrosIndice> {
           ),
           const SizedBox(height: 8),
 
-          // RangeSlider
-          RangeSlider(
-            values: RangeValues(startIdx.toDouble(), endIdx.toDouble()),
-            min: 0,
-            max: maxIndex.toDouble(),
-            divisions: maxIndex > 0 ? maxIndex : 1,
-            activeColor: colors.rustIron,
-            inactiveColor: colors.graniteEdge,
-            labels: RangeLabels(
-              opcoes[startIdx].rotulo,
-              opcoes[endIdx].rotulo,
-            ),
-            onChanged: (values) {
-              final s = values.start.round();
-              final e = values.end.round();
-              final minVal = s == 0 ? null : opcoes[s].valor;
-              final maxVal = e == maxIndex ? null : opcoes[e].valor;
-
-              if (_isUnificado) {
-                final u = widget.estadoUnificado!;
-                final mins = Map<String, int>.from(u.minGrauPorModalidade);
-                final maxs = Map<String, int>.from(u.maxGrauPorModalidade);
-                if (s == 0 && e == maxIndex) {
-                  mins.remove(categoria);
-                  maxs.remove(categoria);
-                  if (categoria == 'Via') {
-                    mins.removeWhere((k, _) => EstadoFiltrosUnificado.obterCategoriaGrau(k) == 'Via');
-                    maxs.removeWhere((k, _) => EstadoFiltrosUnificado.obterCategoriaGrau(k) == 'Via');
-                  } else if (categoria == 'Boulder') {
-                    mins.removeWhere((k, _) => EstadoFiltrosUnificado.obterCategoriaGrau(k) == 'Boulder');
-                    maxs.removeWhere((k, _) => EstadoFiltrosUnificado.obterCategoriaGrau(k) == 'Boulder');
-                  }
-                  _atualizarFiltros(minGrauPorModalidade: mins, maxGrauPorModalidade: maxs);
-                } else {
-                  if (minVal != null) {
-                    mins[categoria] = minVal;
-                  } else {
-                    mins.remove(categoria);
-                  }
-                  if (maxVal != null) {
-                    maxs[categoria] = maxVal;
-                  } else {
-                    maxs.remove(categoria);
-                  }
-
-                  if (!categoriaAtiva) {
-                    final ativasAntes = widget.modalidadesDisponiveis
-                        .where((m) => u.isModalidadeAtivaNosSetores(m))
-                        .toSet();
-                    final novas = <String>{
-                      ...ativasAntes,
-                      ...widget.modalidadesDisponiveis.where(
-                        (m) => EstadoFiltrosUnificado.obterCategoriaGrau(m) == categoria,
-                      ),
-                    };
-                    final padraoDerivado = _obterModalidadesDerivadasDeGrau(mins, maxs);
-                    final coincideComPadrao = novas.length == padraoDerivado.length &&
-                        novas.containsAll(padraoDerivado);
-                    if (coincideComPadrao) {
-                      _atualizarFiltros(
-                        clearModalidadesAtivas: true,
-                        minGrauPorModalidade: mins,
-                        maxGrauPorModalidade: maxs,
-                      );
-                    } else {
-                      _atualizarFiltros(
-                        modalidadesAtivas: novas,
-                        minGrauPorModalidade: mins,
-                        maxGrauPorModalidade: maxs,
-                      );
-                    }
-                  } else {
-                    _atualizarFiltros(minGrauPorModalidade: mins, maxGrauPorModalidade: maxs);
-                  }
-                }
-              } else {
-                if (s == 0 && e == maxIndex) {
-                  _atualizarFiltros(clearMinGrau: true, clearMaxGrau: true);
-                } else {
-                  _atualizarFiltros(minGrauValor: minVal, maxGrauValor: maxVal);
-                }
-              }
-            },
-            onChangeEnd: (values) {
-              final s = values.start.round();
-              final e = values.end.round();
-              _logTelemetria(
-                'filtrar_grau',
-                detalhe: '${opcoes[s].rotulo}_a_${opcoes[e].rotulo}',
-              );
-            },
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          // RangeSlider (escala técnica de graus sempre LTR)
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Column(
               children: [
-                Text(
-                  opcoes.first.rotulo,
-                  style: TextStyle(
-                    color: colors.ashGrey,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
+                RangeSlider(
+                  values: RangeValues(startIdx.toDouble(), endIdx.toDouble()),
+                  min: 0,
+                  max: maxIndex.toDouble(),
+                  divisions: maxIndex > 0 ? maxIndex : 1,
+                  activeColor: colors.rustIron,
+                  inactiveColor: colors.graniteEdge,
+                  labels: RangeLabels(
+                    opcoes[startIdx].rotulo,
+                    opcoes[endIdx].rotulo,
                   ),
+                  onChanged: (values) {
+                    final s = values.start.round();
+                    final e = values.end.round();
+                    final minVal = s == 0 ? null : opcoes[s].valor;
+                    final maxVal = e == maxIndex ? null : opcoes[e].valor;
+
+                    if (_isUnificado) {
+                      final u = widget.estadoUnificado!;
+                      final mins = Map<String, int>.from(u.minGrauPorModalidade);
+                      final maxs = Map<String, int>.from(u.maxGrauPorModalidade);
+                      if (s == 0 && e == maxIndex) {
+                        mins.remove(categoria);
+                        maxs.remove(categoria);
+                        if (categoria == 'Via') {
+                          mins.removeWhere((k, _) => EstadoFiltrosUnificado.obterCategoriaGrau(k) == 'Via');
+                          maxs.removeWhere((k, _) => EstadoFiltrosUnificado.obterCategoriaGrau(k) == 'Via');
+                        } else if (categoria == 'Boulder') {
+                          mins.removeWhere((k, _) => EstadoFiltrosUnificado.obterCategoriaGrau(k) == 'Boulder');
+                          maxs.removeWhere((k, _) => EstadoFiltrosUnificado.obterCategoriaGrau(k) == 'Boulder');
+                        }
+                        _atualizarFiltros(minGrauPorModalidade: mins, maxGrauPorModalidade: maxs);
+                      } else {
+                        if (minVal != null) {
+                          mins[categoria] = minVal;
+                        } else {
+                          mins.remove(categoria);
+                        }
+                        if (maxVal != null) {
+                          maxs[categoria] = maxVal;
+                        } else {
+                          maxs.remove(categoria);
+                        }
+
+                        if (!categoriaAtiva) {
+                          final ativasAntes = widget.modalidadesDisponiveis
+                              .where((m) => u.isModalidadeAtivaNosSetores(m))
+                              .toSet();
+                          final novas = <String>{
+                            ...ativasAntes,
+                            ...widget.modalidadesDisponiveis.where(
+                              (m) => EstadoFiltrosUnificado.obterCategoriaGrau(m) == categoria,
+                            ),
+                          };
+                          final padraoDerivado = _obterModalidadesDerivadasDeGrau(mins, maxs);
+                          final coincideComPadrao = novas.length == padraoDerivado.length &&
+                              novas.containsAll(padraoDerivado);
+                          if (coincideComPadrao) {
+                            _atualizarFiltros(
+                              clearModalidadesAtivas: true,
+                              minGrauPorModalidade: mins,
+                              maxGrauPorModalidade: maxs,
+                            );
+                          } else {
+                            _atualizarFiltros(
+                              modalidadesAtivas: novas,
+                              minGrauPorModalidade: mins,
+                              maxGrauPorModalidade: maxs,
+                            );
+                          }
+                        } else {
+                          _atualizarFiltros(minGrauPorModalidade: mins, maxGrauPorModalidade: maxs);
+                        }
+                      }
+                    } else {
+                      if (s == 0 && e == maxIndex) {
+                        _atualizarFiltros(clearMinGrau: true, clearMaxGrau: true);
+                      } else {
+                        _atualizarFiltros(minGrauValor: minVal, maxGrauValor: maxVal);
+                      }
+                    }
+                  },
+                  onChangeEnd: (values) {
+                    final s = values.start.round();
+                    final e = values.end.round();
+                    _logTelemetria(
+                      'filtrar_grau',
+                      detalhe: '${opcoes[s].rotulo}_a_${opcoes[e].rotulo}',
+                    );
+                  },
                 ),
-                Text(
-                  opcoes.last.rotulo,
-                  style: TextStyle(
-                    color: colors.ashGrey,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        opcoes.first.rotulo,
+                        style: TextStyle(
+                          color: colors.ashGrey,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        opcoes.last.rotulo,
+                        style: TextStyle(
+                          color: colors.ashGrey,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -1472,22 +1464,22 @@ class _PainelFiltrosIndiceState extends State<PainelFiltrosIndice> {
     final String hintTexto;
     if (totalDisponivel > 0) {
       if (widget.gruposDisponiveis.isNotEmpty) {
-        hintTexto = tr(ChaveTexto.filtroAddSetorOuGrupo);
+        hintTexto = t.pico.filtroAddSetorOuGrupo;
       } else {
-        hintTexto = tr(ChaveTexto.filtroAddSetor);
+        hintTexto = t.pico.filtroAddSetor;
       }
     } else if (totalAtivos > 0) {
       hintTexto = widget.gruposDisponiveis.isNotEmpty
-          ? tr(ChaveTexto.filtroTodosSetoresGruposAdd)
-          : tr(ChaveTexto.filtroTodosSetoresAdd);
+          ? t.pico.filtroTodosSetoresGruposAdd
+          : t.pico.filtroTodosSetoresAdd;
     } else {
       hintTexto = widget.gruposDisponiveis.isNotEmpty
-          ? tr(ChaveTexto.filtroNenhumLocalAtual)
-          : tr(ChaveTexto.filtroNenhumSetorAtual);
+          ? t.pico.filtroNenhumLocalAtual
+          : t.pico.filtroNenhumSetorAtual;
     }
 
     final bool habilitado = totalDisponivel > 0;
-    final rotuloGrupo = tr(ChaveTexto.comumGrupo);
+    final rotuloGrupo = t.comum.grupo;
 
     final List<DropdownMenuItem<String>> itens = [];
 
@@ -1638,11 +1630,11 @@ class _PainelFiltrosIndiceState extends State<PainelFiltrosIndice> {
 
     final String hintTexto;
     if (disponiveis.isNotEmpty) {
-      hintTexto = tr(ChaveTexto.filtroAddConquistador);
+      hintTexto = t.pico.filtroAddConquistador;
     } else if (conquistadoresAtivos.isNotEmpty) {
-      hintTexto = tr(ChaveTexto.filtroTodosConquistadoresAdd);
+      hintTexto = t.pico.filtroTodosConquistadoresAdd;
     } else {
-      hintTexto = tr(ChaveTexto.filtroNenhumConquistadorAtual);
+      hintTexto = t.pico.filtroNenhumConquistadorAtual;
     }
 
     final bool habilitado = disponiveis.isNotEmpty;

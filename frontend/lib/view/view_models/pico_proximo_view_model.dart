@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import '../../aresta_api/proto/generated/indice.pb.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
 import '../../services/dataset/modelos/metadados_indice.dart';
 import '../../utils/calculadora_distancia_estrada.dart';
 import '../function_library/funcoes_home.dart';
@@ -133,7 +133,7 @@ class _PicoProximoMetadados extends PicoProximoViewModel {
 
   @override
   String get nome =>
-      _metadados.nome.isEmpty ? tr(ChaveTexto.comumPico) : _metadados.nome;
+      _metadados.nome.isEmpty ? t.comum.pico : _metadados.nome;
 
   @override
   String get localizacao => _metadados.localizacaoFormatada;
@@ -212,7 +212,7 @@ class _PicoProximoValores extends PicoProximoViewModel {
       textoDistancia: distanciaFormatada.isNotEmpty ? distanciaFormatada : null,
       distanciaRotaKm: distanciaRotaKm,
       textoEstatisticas:
-          '$totalSetores ${tr(ChaveTexto.modSetoresMinusculo)} • $totalEscaladas ${tr(ChaveTexto.modViasMinusculo)}',
+          '$totalSetores ${t.modalidades.setoresMinusculo} • $totalEscaladas ${t.modalidades.viasMinusculo}',
       checksumSha256: checksumSha256,
     );
   }

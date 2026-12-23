@@ -3,17 +3,19 @@
 
 import 'package:flutter/material.dart';
 
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 
 /// Seção explicativa "Guia Rápido do Aresta" exibida na tela inicial (`Home`).
 ///
 /// Apresenta os 6 passos essenciais do aplicativo mantendo qualquer sequência de emojis
 /// de alerta (`(🐝, 🪨, 🔩, ⚠️)`) como um bloco inline indivisível e alinhado pelo centro
-/// óptico em todos os 5 idiomas (`PT`, `EN`, `ES`, `DE`, `NL`), evitando quebras órfãs de linha
+/// óptico em todos os 9 idiomas do aplicativo, evitando quebras órfãs de linha
 /// e desvios verticais entre glifos de fontes diferentes.
 class SecaoGuiaRapidoHome extends StatelessWidget {
-  static const String _marcadorGrupoEmojisAlerta = '(🐝, 🪨, 🔩, ⚠️)';
+  static final RegExp _padraoGrupoEmojisAlerta = RegExp(
+    r'([(\（])🐝([,،、])\s*🪨[,،、]\s*🔩[,،、]\s*⚠️([)\）])',
+  );
   static const List<String> _emojisAlerta = <String>['🐝', '🪨', '🔩', '⚠️'];
 
   const SecaoGuiaRapidoHome({super.key});
@@ -22,7 +24,7 @@ class SecaoGuiaRapidoHome extends StatelessWidget {
   Widget build(BuildContext context) {
     final cores = context.colors;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 40, 24, 24),
+      padding: const EdgeInsetsDirectional.fromSTEB(24, 40, 24, 24),
       child: Container(
         width: double.infinity,
         decoration: BoxDecoration(
@@ -43,28 +45,26 @@ class SecaoGuiaRapidoHome extends StatelessWidget {
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Text(
-                context.tr(ChaveTexto.homeComoFunciona),
+                context.textos.home.comoFunciona,
                 style: TextStyle(
                   color: cores.rustIron,
                   fontSize: 10,
                   fontWeight: FontWeight.w800,
-                  letterSpacing: 1.5,
                 ),
               ),
             ),
             const SizedBox(height: 14),
             Text(
-              context.tr(ChaveTexto.homeGuiaRapidoTitulo),
+              context.textos.home.guiaRapidoTitulo,
               style: TextStyle(
                 color: cores.chalkWhite,
                 fontSize: 20,
                 fontWeight: FontWeight.w900,
-                letterSpacing: 0.5,
               ),
             ),
             const SizedBox(height: 8),
             Text(
-              context.tr(ChaveTexto.homeGuiaRapidoSubtitulo),
+              context.textos.home.guiaRapidoSubtitulo,
               style: TextStyle(
                 color: cores.ashGrey,
                 fontSize: 14,
@@ -75,43 +75,43 @@ class SecaoGuiaRapidoHome extends StatelessWidget {
             _CartaoPassoGuiaRapido(
               numero: '01',
               icone: Icons.search,
-              titulo: context.tr(ChaveTexto.homePasso1Titulo),
-              descricao: context.tr(ChaveTexto.homePasso1Desc),
+              titulo: context.textos.home.passo1Titulo,
+              descricao: context.textos.home.passo1Desc,
               corIcone: const Color(0xFFE25844),
             ),
             _CartaoPassoGuiaRapido(
               numero: '02',
               icone: Icons.download_outlined,
-              titulo: context.tr(ChaveTexto.homePasso2Titulo),
-              descricao: context.tr(ChaveTexto.homePasso2Desc),
+              titulo: context.textos.home.passo2Titulo,
+              descricao: context.textos.home.passo2Desc,
               corIcone: const Color(0xFF6D9578),
             ),
             _CartaoPassoGuiaRapido(
               numero: '03',
               icone: Icons.menu_book_outlined,
-              titulo: context.tr(ChaveTexto.homePasso3Titulo),
-              descricao: context.tr(ChaveTexto.homePasso3Desc),
+              titulo: context.textos.home.passo3Titulo,
+              descricao: context.textos.home.passo3Desc,
               corIcone: const Color(0xFFBCA646),
             ),
             _CartaoPassoGuiaRapido(
               numero: '04',
               icone: Icons.emoji_events_outlined,
-              titulo: context.tr(ChaveTexto.homePasso4Titulo),
-              descricao: context.tr(ChaveTexto.homePasso4Desc),
+              titulo: context.textos.home.passo4Titulo,
+              descricao: context.textos.home.passo4Desc,
               corIcone: const Color(0xFFA855F7),
             ),
             _CartaoPassoGuiaRapido(
               numero: '05',
               icone: Icons.home_rounded,
-              titulo: context.tr(ChaveTexto.homePasso5Titulo),
-              descricao: context.tr(ChaveTexto.homePasso5Desc),
+              titulo: context.textos.home.passo5Titulo,
+              descricao: context.textos.home.passo5Desc,
               corIcone: const Color(0xFFE27D60),
             ),
             _CartaoPassoGuiaRapido(
               numero: '06',
               icone: Icons.share_outlined,
-              titulo: context.tr(ChaveTexto.homePasso6Titulo),
-              descricao: context.tr(ChaveTexto.homePasso6Desc),
+              titulo: context.textos.home.passo6Titulo,
+              descricao: context.textos.home.passo6Desc,
               corIcone: const Color(0xFF5B81A7),
               ehUltimo: true,
             ),
@@ -163,9 +163,9 @@ class _CartaoPassoGuiaRapido extends StatelessWidget {
                 ),
                 child: Icon(icone, color: corIcone, size: 22),
               ),
-              Positioned(
+              PositionedDirectional(
                 top: -6,
-                right: -6,
+                end: -6,
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 4,
@@ -208,7 +208,6 @@ class _CartaoPassoGuiaRapido extends StatelessWidget {
                       color: cores.chalkWhite,
                       fontSize: 13.5,
                       fontWeight: FontWeight.w800,
-                      letterSpacing: 0.5,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -243,16 +242,16 @@ class _TextoDescricaoPassoGuia extends StatelessWidget {
       height: 1.4,
     );
 
-    final indiceMarcador =
-        descricao.indexOf(SecaoGuiaRapidoHome._marcadorGrupoEmojisAlerta);
-    if (indiceMarcador < 0) {
+    final correspondencia =
+        SecaoGuiaRapidoHome._padraoGrupoEmojisAlerta.firstMatch(descricao);
+    if (correspondencia == null) {
       return Text(descricao, style: estiloBase);
     }
 
-    final prefixo = descricao.substring(0, indiceMarcador);
-    final sufixo = descricao.substring(
-      indiceMarcador + SecaoGuiaRapidoHome._marcadorGrupoEmojisAlerta.length,
-    );
+    final prefixo = descricao.substring(0, correspondencia.start);
+    final sufixo = descricao.substring(correspondencia.end);
+    final sufixoAcoplado = sufixo.length <= 1 ? sufixo : '';
+    final sufixoRestante = sufixo.length <= 1 ? '' : sufixo;
 
     return Text.rich(
       TextSpan(
@@ -263,9 +262,13 @@ class _TextoDescricaoPassoGuia extends StatelessWidget {
             alignment: PlaceholderAlignment.middle,
             child: _GrupoEmojisAlertaAlinhado(
               corPontuacao: corTexto,
-              sufixoFinal: sufixo,
+              abreParentese: correspondencia.group(1)!,
+              separador: correspondencia.group(2)!,
+              fechaParentese: correspondencia.group(3)!,
+              sufixoFinal: sufixoAcoplado,
             ),
           ),
+          if (sufixoRestante.isNotEmpty) TextSpan(text: sufixoRestante),
         ],
       ),
     );
@@ -274,10 +277,16 @@ class _TextoDescricaoPassoGuia extends StatelessWidget {
 
 class _GrupoEmojisAlertaAlinhado extends StatelessWidget {
   final Color corPontuacao;
+  final String abreParentese;
+  final String separador;
+  final String fechaParentese;
   final String sufixoFinal;
 
   const _GrupoEmojisAlertaAlinhado({
     required this.corPontuacao,
+    required this.abreParentese,
+    required this.separador,
+    required this.fechaParentese,
     required this.sufixoFinal,
   });
 
@@ -293,6 +302,7 @@ class _GrupoEmojisAlertaAlinhado extends StatelessWidget {
       fontSize: 12.5,
       height: 1.0,
     );
+    final larguraSeparador = separador == ',' ? 5.0 : 8.0;
 
     return SizedBox(
       height: alturaLinha,
@@ -304,7 +314,7 @@ class _GrupoEmojisAlertaAlinhado extends StatelessWidget {
             height: alturaLinha,
             child: Center(
               child: Text(
-                '(',
+                abreParentese,
                 textHeightBehavior: comportamentoAltura,
                 style: estiloPontuacao,
               ),
@@ -333,12 +343,12 @@ class _GrupoEmojisAlertaAlinhado extends StatelessWidget {
             ),
             if (i < SecaoGuiaRapidoHome._emojisAlerta.length - 1)
               SizedBox(
-                width: 5,
+                width: larguraSeparador,
                 height: alturaLinha,
                 child: Align(
-                  alignment: Alignment.centerLeft,
+                  alignment: AlignmentDirectional.centerStart,
                   child: Text(
-                    ',',
+                    separador,
                     textHeightBehavior: comportamentoAltura,
                     style: estiloPontuacao,
                   ),
@@ -349,7 +359,7 @@ class _GrupoEmojisAlertaAlinhado extends StatelessWidget {
             height: alturaLinha,
             child: Center(
               child: Text(
-                ')$sufixoFinal',
+                '$fechaParentese$sufixoFinal',
                 textHeightBehavior: comportamentoAltura,
                 style: estiloPontuacao,
               ),

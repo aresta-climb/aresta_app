@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
-import '../idioma/tradutor_app.dart';
+import '../idioma/controlador_idioma_app.dart';
 import '../theme/cores_app.dart';
 import '../utils/indexador_escaladas.dart';
 import '../view/function_library/setor_functions.dart';
@@ -122,23 +122,26 @@ class CardIndiceEscalada extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(
               children: [
-                // Badge à esquerda (Grau no índice geral, Rótulo do croqui no setor)
-                Container(
-                  width: 58,
-                  height: 48,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: colors.deepBasalt,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: colors.rustIron.withValues(alpha: 0.5),
+                // Badge de grau / rótulo técnico do croqui (sempre LTR)
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Container(
+                    width: 58,
+                    height: 48,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: colors.deepBasalt,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: colors.rustIron.withValues(alpha: 0.5),
+                      ),
                     ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: buildBadgeConteudo(),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: buildBadgeConteudo(),
+                      ),
                     ),
                   ),
                 ),

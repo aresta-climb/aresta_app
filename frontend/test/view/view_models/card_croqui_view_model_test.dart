@@ -116,7 +116,6 @@ void main() {
         final metadados = MetadadosIndice(
           id: 'pico_beta',
           nome: 'Pico Beta',
-          descricao: 'Descrição Beta',
           precomputados: PrecomputadosResumoCroqui(
             totalSetores: 3,
             totalEscaladas: 18,
@@ -133,7 +132,7 @@ void main() {
           estatisticasDetalhadas: true,
         );
 
-        expect(vm.descricao, equals('Descrição Beta'));
+        expect(vm.descricao, isEmpty);
         expect(vm.caminhoCapa, isNull);
         expect(identical(vm.comSalvoOffline(false), vm), isTrue);
         expect(vm.comSalvoOffline(true).salvoOffline, isTrue);

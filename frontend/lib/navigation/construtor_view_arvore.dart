@@ -1,9 +1,11 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
+import 'package:frontend/data/modelos/traducao_croqui.dart';
 import 'package:frontend/navigation/pagina_modal_bottom_sheet.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/navigation/construtor_reativo_pagina.dart';
@@ -38,6 +40,7 @@ import 'package:frontend/view/view_models/hub_perfil_caderneta_view_model.dart';
 import 'package:frontend/view/view_models/mapa_global_view_model.dart';
 import 'package:frontend/view/view_models/meus_croquis_view_model.dart';
 import 'package:frontend/view/view_models/perfil_view_model.dart';
+import 'package:frontend/widgets/traducao/selo_transparencia_traducao.dart';
 
 /// Constrói e resolve a página ([Widget]) correspondente a um nó ([NavNode]) da árvore de navegação.
 ///
@@ -142,6 +145,7 @@ Widget construirPaginaParaNo({
           return ApoiePicoPage(
             pico: pico,
             cragId: cragId,
+            croqui: croqui,
           );
         } else if (node is MapasCarrosselNode) {
           return MapasCarrosselPage(
@@ -166,16 +170,18 @@ Widget construirPaginaParaNo({
             setor: setor!,
             grupoContext: grupo,
             cragId: cragId,
+            croqui: croqui,
             scrollToEscalada: scrollToEscalada,
           );
         } else if (node is GrupoNode) {
-          return GrupoPage(grupo: grupo!, cragId: cragId);
+          return GrupoPage(grupo: grupo!, cragId: cragId, croqui: croqui);
         } else {
           return ViaPage(
             pico: pico,
             escalada: escalada!,
             setor: setor,
             grupo: grupo,
+            croqui: croqui,
             cragId: cragId,
           );
         }
@@ -262,82 +268,168 @@ Page? construirPaginaModalParaNo(NavNode node) {
       key: ValueKey(node.toString()),
       isScrollControlled: true,
       builder: (context) {
+        final gerenciador =
+            (node.entidadeUid != null &&
+                    node.campoConteudo != null &&
+                    node.cragId.isNotEmpty)
+                ? DatasetRepository.instance?.gerenciadorTraducao
+                : null;
+        if (gerenciador != null && node.croqui != null) {
+          unawaited(gerenciador.garantirCarregado(node.cragId, node.croqui!));
+        }
+
+        Widget construirCorpoModal(
+          BuildContext context,
+          ScrollController scrollController,
+          EstadoTraducaoCroqui? estadoTraducao,
+        ) {
+          final bottomPadding = MediaQuery.of(context).padding.bottom;
+          final entidadeUid = node.entidadeUid;
+          final campoTitulo = node.campoTitulo;
+          final campoConteudo = node.campoConteudo;
+
+          final tituloResolvido =
+              (estadoTraducao != null &&
+                      entidadeUid != null &&
+                      campoTitulo != null)
+                  ? estadoTraducao
+                      .resolver(entidadeUid, campoTitulo, node.title)
+                      .texto
+                  : node.title;
+          final conteudoResolvido =
+              (estadoTraducao != null &&
+                      entidadeUid != null &&
+                      campoConteudo != null)
+                  ? estadoTraducao
+                      .resolver(entidadeUid, campoConteudo, node.content)
+                      .texto
+                  : node.content;
+
+          final statusSelo =
+              (estadoTraducao != null &&
+                      entidadeUid != null &&
+                      campoConteudo != null)
+                  ? estadoTraducao.avaliarStatusSecao([
+                      if (campoTitulo != null)
+                        CampoTraduzivelReferencia(
+                          uid: entidadeUid,
+                          campo: campoTitulo,
+                          textoOriginal: node.title,
+                        ),
+                      CampoTraduzivelReferencia(
+                        uid: entidadeUid,
+                        campo: campoConteudo,
+                        textoOriginal: node.content,
+                      ),
+                    ])
+                  : StatusTransparenciaTraducao.nenhum;
+
+          return ListView(
+            controller: scrollController,
+            padding: EdgeInsetsDirectional.only(
+              top: 20,
+              start: 20,
+              end: 20,
+              bottom: 20 + bottomPadding,
+            ),
+            children: [
+              Column(
+                children: [
+                  Center(
+                    child: Container(
+                      width: 32,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(
+                        color: AppColors.brandColor.withValues(alpha: 0.5),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Row(
+                          children: [
+                            if (node.icon != null) ...[
+                              Icon(
+                                node.icon,
+                                color: AppColors.brandColor,
+                                size: 24,
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                            Expanded(
+                              child: Text(
+                                tituloResolvido.toUpperCase(),
+                                style: const TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w900,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      buildFeedbackButton(context, color: Colors.white),
+                    ],
+                  ),
+                ],
+              ),
+              if (statusSelo != StatusTransparenciaTraducao.nenhum &&
+                  estadoTraducao != null &&
+                  gerenciador != null) ...[
+                const SizedBox(height: 12),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: SeloTransparenciaTraducao(
+                    status: statusSelo,
+                    siglaIdiomaOriginal:
+                        estadoTraducao.resolvedor.siglaIdiomaOriginal,
+                    aoAlternarOriginal: () =>
+                        gerenciador.alternarExibirOriginal(node.cragId),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+              Builder(
+                builder: (context) {
+                  final content = MarkdownUtils.cleanModalContent(
+                    conteudoResolvido,
+                    tituloResolvido,
+                  );
+                  return OfflineMarkdown(
+                    data: content,
+                    cragId: node.cragId,
+                  );
+                },
+              ),
+            ],
+          );
+        }
+
         return DraggableScrollableSheet(
           initialChildSize: 0.6,
           minChildSize: 0.4,
           maxChildSize: 0.9,
           expand: false,
           builder: (context, scrollController) {
-            final bottomPadding = MediaQuery.of(context).padding.bottom;
-            return ListView(
-              controller: scrollController,
-              padding: EdgeInsets.only(
-                top: 20,
-                left: 20,
-                right: 20,
-                bottom: 20 + bottomPadding,
+            if (gerenciador == null) {
+              return construirCorpoModal(context, scrollController, null);
+            }
+            return ValueListenableBuilder<EstadoTraducaoCroqui>(
+              valueListenable: gerenciador.obterNotificador(
+                node.cragId,
+                croqui: node.croqui,
               ),
-              children: [
-                Column(
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 32,
-                        height: 4,
-                        margin: const EdgeInsets.only(bottom: 16),
-                        decoration: BoxDecoration(
-                          color: AppColors.brandColor.withValues(alpha: 0.5),
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Expanded(
-                          child: Row(
-                            children: [
-                              if (node.icon != null) ...[
-                                Icon(
-                                  node.icon,
-                                  color: AppColors.brandColor,
-                                  size: 24,
-                                ),
-                                const SizedBox(width: 8),
-                              ],
-                              Expanded(
-                                child: Text(
-                                  node.title.toUpperCase(),
-                                  style: const TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w900,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        buildFeedbackButton(context, color: Colors.white),
-                      ],
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Builder(
-                  builder: (context) {
-                    final content = MarkdownUtils.cleanModalContent(
-                      node.content,
-                      node.title,
-                    );
-                    return OfflineMarkdown(
-                      data: content,
-                      cragId: node.cragId,
-                    );
-                  },
-                ),
-              ],
+              builder: (context, estadoTraducao, _) => construirCorpoModal(
+                context,
+                scrollController,
+                estadoTraducao,
+              ),
             );
           },
         );

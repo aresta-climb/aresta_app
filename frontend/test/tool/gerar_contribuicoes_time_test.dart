@@ -7,14 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../tool/gerar_contribuicoes_time.dart';
 
-Map<String, String> get _resumoCompleto => const {
-      'pt': 'Contribuiu no desenvolvimento e design do projeto.',
-      'en': 'Contributed to the development and design of the project.',
-      'es': 'Contribuyó al desarrollo y diseño del proyecto.',
-      'de': 'Hat zur Entwicklung und Gestaltung des Projekts beigetragen.',
-      'nl': 'Droeg bij aan de ontwikkeling en het ontwerp van het project.',
-    };
-
 Map<String, dynamic> _curadoValido({
   Map<String, dynamic>? sobrescreverLorena,
 }) =>
@@ -31,7 +23,6 @@ Map<String, dynamic> _curadoValido({
           'precisao_inicio': 'mes',
           'data_fim': null,
           'precisao_fim': null,
-          'resumo': _resumoCompleto,
         },
         {
           'id': 'lorena',
@@ -44,7 +35,6 @@ Map<String, dynamic> _curadoValido({
           'precisao_inicio': 'mes_aproximado',
           'data_fim': '2026-11',
           'precisao_fim': 'mes_aproximado',
-          'resumo': _resumoCompleto,
           ...?sobrescreverLorena,
         },
       ],
@@ -82,7 +72,6 @@ void main() {
           {'precisao_inicio': 'dia'},
           {'data_fim': '2026-11', 'precisao_fim': null},
           {'data_fim': '2026-01', 'precisao_fim': 'mes'},
-          {'resumo': {'pt': 'só português'}},
         ]) {
           expect(
             () => gerarContribuicoesTime(

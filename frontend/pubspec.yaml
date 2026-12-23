@@ -10,6 +10,11 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  intl: any
+  slang: ^4.7.2
+  slang_flutter: ^4.7.0
   cupertino_icons: ^2.0.0
   protobuf: ^6.0.0
   http: ^1.2.0
@@ -75,6 +80,22 @@ flutter:
     - assets/team/
     - legal/repo/public/docs/termos-de-uso.md
     - legal/repo/public/docs/politica-de-privacidade.md
+    - legal/repo/public/docs/en/termos-de-uso.md
+    - legal/repo/public/docs/en/politica-de-privacidade.md
+    - legal/repo/public/docs/es/termos-de-uso.md
+    - legal/repo/public/docs/es/politica-de-privacidade.md
+    - legal/repo/public/docs/fr/termos-de-uso.md
+    - legal/repo/public/docs/fr/politica-de-privacidade.md
+    - legal/repo/public/docs/de/termos-de-uso.md
+    - legal/repo/public/docs/de/politica-de-privacidade.md
+    - legal/repo/public/docs/it/termos-de-uso.md
+    - legal/repo/public/docs/it/politica-de-privacidade.md
+    - legal/repo/public/docs/nl/termos-de-uso.md
+    - legal/repo/public/docs/nl/politica-de-privacidade.md
+    - legal/repo/public/docs/ja/termos-de-uso.md
+    - legal/repo/public/docs/ja/politica-de-privacidade.md
+    - legal/repo/public/docs/ar/termos-de-uso.md
+    - legal/repo/public/docs/ar/politica-de-privacidade.md
     - assets/logo_app.png
     - assets/logo_app_app_details2.png
     - assets/logo_in_app.jpg
@@ -103,6 +124,12 @@ flutter:
           weight: 400
         - asset: fonts/Montserrat-Thin.ttf
           weight: 300
+    - family: NotoSansArabic
+      fonts:
+        - asset: fonts/NotoSansArabic-Regular.ttf
+          weight: 400
+        - asset: fonts/NotoSansArabic-Bold.ttf
+          weight: 700
 
 flutter_launcher_icons:
   android: true

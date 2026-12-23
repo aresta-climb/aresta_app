@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
 
 /// Define as modalidades esportivas de realização de uma ascensão de escalada.
 ///
@@ -30,10 +30,10 @@ enum TipoAscensao {
 
   /// Rótulo localizado para apresentação na interface.
   String get rotulo => switch (this) {
-    TipoAscensao.aVista => tr(ChaveTexto.estiloAVista),
-    TipoAscensao.flash => tr(ChaveTexto.estiloFlash),
-    TipoAscensao.trabalhado => tr(ChaveTexto.estiloTrabalhado),
-    TipoAscensao.tentativa => tr(ChaveTexto.estiloTentativa),
+    TipoAscensao.aVista => t.modalidades.estiloAVista,
+    TipoAscensao.flash => t.modalidades.estiloFlash,
+    TipoAscensao.trabalhado => t.modalidades.estiloTrabalhado,
+    TipoAscensao.tentativa => t.modalidades.estiloTentativa,
   };
 
   /// Indica se a ascensão é considerada uma cadena completada com sucesso.

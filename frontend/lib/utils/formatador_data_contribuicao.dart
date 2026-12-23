@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import '../data/modelos/modelos_contribuicoes_time.dart';
-import '../idioma/tradutor_app.dart';
+import '../i18n/generated/strings.g.dart';
+import '../idioma/controlador_idioma_app.dart';
 
 const Map<IdiomaApp, List<String>> _mesesAbreviados = {
   IdiomaApp.portugues: [
@@ -48,15 +49,12 @@ String formatarPeriodoNoProjeto(MembroContribuidor membro, IdiomaApp idioma) {
   );
   final fim = membro.fimProjeto;
   if (fim == null) {
-    return tr(ChaveTexto.timePeriodoAtePresente, {'inicio': inicio});
+    return t.comunidade.timePeriodoAtePresente(inicio: inicio);
   }
   final rotuloFim = formatarMarcoTemporalContribuicao(
     fim.data,
     fim.precisao,
     idioma,
   );
-  return tr(
-    ChaveTexto.timePeriodoAtividade,
-    {'inicio': inicio, 'fim': rotuloFim},
-  );
+  return t.comunidade.timePeriodoAtividade(inicio: inicio, fim: rotuloFim);
 }

@@ -4,7 +4,8 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:frontend/idioma/tradutor_app.dart';
+import 'package:frontend/i18n/generated/strings.g.dart';
+import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
 import 'package:frontend/services/editor_croqui.dart';
@@ -60,8 +61,7 @@ void main() {
         );
 
         await tester.pumpWidget(
-          EscopoIdiomaApp(
-            notificador: ControladorIdiomaApp.instancia.notificadorIdioma,
+          TranslationProvider(
             child: MaterialApp(
               theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
               home: TreeNavigationWrapper(

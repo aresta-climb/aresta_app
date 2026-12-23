@@ -3,7 +3,7 @@
 
 import 'package:flutter/material.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../view_models/card_croqui_view_model.dart';
 import '../../theme/cores_app.dart';
 import '../../widgets/provedor_imagem_aresta.dart';
@@ -150,7 +150,6 @@ class OfflineCragCard extends StatelessWidget {
                         color: context.colors.dryMoss,
                         fontSize: 10,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: 0.5,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -183,11 +182,10 @@ class OfflineCragCard extends StatelessWidget {
                     elevation: 0,
                   ),
                   child: Text(
-                    context.tr(ChaveTexto.meusCroquisAbrirOffline),
+                    context.textos.meus_croquis.croquisAbrirOffline,
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w800,
-                      letterSpacing: 0.5,
                     ),
                   ),
                 ),
@@ -239,11 +237,11 @@ Future<bool> exibirDialogoConfirmarExclusaoCroqui(
     builder: (ctx) => AlertDialog(
       backgroundColor: cores.caveShadow,
       title: Text(
-        ctx.tr(ChaveTexto.meusCroquisExcluirTitulo),
+        ctx.textos.meus_croquis.croquisExcluirTitulo,
         style: const TextStyle(color: Colors.white),
       ),
       content: Text(
-        ctx.tr(ChaveTexto.meusCroquisExcluirPergunta, {'nome': nome}),
+        ctx.textos.meus_croquis.croquisExcluirPergunta(nome: nome),
         style: TextStyle(color: cores.ashGrey),
       ),
       actions: [
@@ -251,7 +249,7 @@ Future<bool> exibirDialogoConfirmarExclusaoCroqui(
           key: const Key('btn_cancelar_exclusao_croqui'),
           onPressed: () => Navigator.pop(ctx, false),
           child: Text(
-            ctx.tr(ChaveTexto.comumCancelarCaixaAlta),
+            ctx.textos.comum.cancelarCaixaAlta,
             style: TextStyle(color: cores.ashGrey),
           ),
         ),
@@ -259,7 +257,7 @@ Future<bool> exibirDialogoConfirmarExclusaoCroqui(
           key: const Key('btn_confirmar_exclusao_croqui'),
           onPressed: () => Navigator.pop(ctx, true),
           child: Text(
-            ctx.tr(ChaveTexto.comumExcluirCaixaAlta),
+            ctx.textos.comum.excluirCaixaAlta,
             style: const TextStyle(color: Colors.red),
           ),
         ),
@@ -276,11 +274,9 @@ void exibirResultadoExclusaoCroqui(BuildContext context, {required bool sucesso}
     ..showSnackBar(
       SnackBar(
         content: Text(
-          context.tr(
-            sucesso
-                ? ChaveTexto.meusCroquisExcluidoToast
-                : ChaveTexto.meusCroquisErroExcluirToast,
-          ),
+          sucesso
+              ? context.textos.meus_croquis.croquisExcluidoToast
+              : context.textos.meus_croquis.croquisErroExcluirToast,
         ),
         backgroundColor:
             sucesso ? context.colors.dryMoss : Theme.of(context).colorScheme.error,

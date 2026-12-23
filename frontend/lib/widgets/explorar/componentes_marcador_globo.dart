@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../data/modelos/modelos_clima_pico.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../clima/selo_umidade_pico.dart';
 import 'controlador_camera_globo.dart';
 import 'malha_relevo_lod.dart';
@@ -348,10 +348,7 @@ class PilulaExpandidaPicoGlobo extends StatelessWidget {
                               const SizedBox(width: 3),
                               Flexible(
                                 child: Text(
-                                  context.tr(
-                                    ChaveTexto.explorarAcimaDoMar,
-                                    {'metros': pico.altitudePicoMetros},
-                                  ),
+                                  context.textos.explorar.acimaDoMar(metros: pico.altitudePicoMetros),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(

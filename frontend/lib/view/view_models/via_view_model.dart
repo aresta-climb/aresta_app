@@ -8,11 +8,14 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../data/modelos/dados_cartao_compartilhamento.dart';
 import '../../data/modelos/interacao_via.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../data/modelos/traducao_croqui.dart';
+import '../../i18n/generated/strings.g.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../services/compartilhamento/servico_compartilhamento.dart';
 import '../../services/comunidade/repositorio_interacoes_via.dart';
 import '../../services/firebase/app_logger.dart';
 import '../../services/firebase/telemetria.dart';
+import '../../services/repositorio_dataset.dart';
 import '../../utils/consulta_dataset.dart';
 import '../../utils/extrator_detalhes_tecnicos_via.dart';
 import '../../utils/formatador_escalada.dart';
@@ -36,12 +39,18 @@ class ViaViewModel extends ChangeNotifier {
   final TelemetryService? _telemetria;
   final Future<void> Function(String texto) _copiadorAreaTransferencia;
   final Future<bool> Function(Uri uri) _lancadorUrlExterna;
+  final String? _cragIdTraducao;
+  final GerenciadorTraducaoCroqui? _gerenciadorTraducao;
+  ValueNotifier<EstadoTraducaoCroqui>? _notificadorTraducao;
   final Map<String, Timer> _timersResolucaoPendente = {};
   bool _descartado = false;
 
   /// Cria uma instância de [ViaViewModel].
   ViaViewModel({
     required this.escalada,
+    String? cragId,
+    Croqui? croqui,
+    GerenciadorTraducaoCroqui? gerenciadorTraducao,
     RepositorioInteracoesVia? repositorioInteracoes,
     ServicoCompartilhamento? servicoCompartilhamento,
     TelemetryService? telemetria,
@@ -52,6 +61,10 @@ class ViaViewModel extends ChangeNotifier {
            repositorioInteracoes ?? RepositorioInteracoesViaMemoria.instancia,
        _servicoCompartilhamento = servicoCompartilhamento,
        _telemetria = telemetria,
+       _cragIdTraducao = cragId,
+       _gerenciadorTraducao = (cragId != null && cragId.isNotEmpty)
+           ? (gerenciadorTraducao ?? DatasetRepository.instance?.gerenciadorTraducao)
+           : gerenciadorTraducao,
        _copiadorAreaTransferencia =
            copiadorAreaTransferencia ??
            ((texto) => Clipboard.setData(ClipboardData(text: texto))),
@@ -60,6 +73,18 @@ class ViaViewModel extends ChangeNotifier {
            ((uri) => launchUrl(uri, mode: LaunchMode.externalApplication)) {
     this.repositorioInteracoes.alteracoesListenable.addListener(_notificar);
     ControladorIdiomaApp.instancia.notificadorIdioma.addListener(_notificar);
+    if (_cragIdTraducao != null &&
+        _cragIdTraducao.isNotEmpty &&
+        _gerenciadorTraducao != null) {
+      _notificadorTraducao = _gerenciadorTraducao.obterNotificador(
+        _cragIdTraducao,
+        croqui: croqui,
+      );
+      _notificadorTraducao!.addListener(_notificar);
+      if (croqui != null) {
+        unawaited(_gerenciadorTraducao.garantirCarregado(_cragIdTraducao, croqui));
+      }
+    }
     _sincronizarInteracoesSeAtivo();
   }
 
@@ -94,9 +119,33 @@ class ViaViewModel extends ChangeNotifier {
       _timersResolucaoPendente.remove(alertaUid)?.cancel();
       unawaited(confirmarAlerta(alertaUid, aindaEstaLa: false));
     }
+    _notificadorTraducao?.removeListener(_notificar);
     ControladorIdiomaApp.instancia.notificadorIdioma.removeListener(_notificar);
     repositorioInteracoes.alteracoesListenable.removeListener(_notificar);
     super.dispose();
+  }
+
+  /// Estado atual de tradução do croqui associado a esta via, quando disponível.
+  EstadoTraducaoCroqui? get estadoTraducao => _notificadorTraducao?.value;
+
+  /// Status consolidado do selo de transparência editorial para os campos desta via.
+  StatusTransparenciaTraducao get statusTransparenciaTraducao {
+    final estado = estadoTraducao;
+    if (estado == null) return StatusTransparenciaTraducao.nenhum;
+    return estado.avaliarStatusSecao(
+      ExtratorDetalhesTecnicosVia.coletarCamposTraduziveis(escalada),
+    );
+  }
+
+  /// Sigla ISO em caixa alta do idioma original do croqui desta via.
+  String get siglaIdiomaOriginalCroqui =>
+      estadoTraducao?.resolvedor.siglaIdiomaOriginal ?? 'PT';
+
+  /// Alterna entre a tradução ativa e o idioma original para o croqui desta via.
+  void alternarExibirOriginalTraducao() {
+    if (_cragIdTraducao != null && _cragIdTraducao.isNotEmpty) {
+      _gerenciadorTraducao?.alternarExibirOriginal(_cragIdTraducao);
+    }
   }
 
   /// Nome legível da escalada.
@@ -137,8 +186,8 @@ class ViaViewModel extends ChangeNotifier {
   /// Rótulo do bloco de grau oficial do conquistador.
   String get rotuloGrauOficial =>
       escalada.whichTipo() == Escalada_Tipo.viaMultiplasEnfiadas
-      ? tr(ChaveTexto.viaGrauMaximo)
-      : tr(ChaveTexto.viaGrauOficial);
+      ? t.via.grauMaximo
+      : t.via.grauOficial;
 
   /// Grau oficial formatado (ou `'Projeto'`), retornando `null` quando indefinido ou em highline.
   String? get grauOficialExibicao =>
@@ -203,8 +252,10 @@ class ViaViewModel extends ChangeNotifier {
       );
 
   /// Tipo de ancoragem/parada da via, quando informado.
-  String? get tipoAncoragem =>
-      ExtratorDetalhesTecnicosVia.extrairTipoAncoragem(escalada);
+  String? get tipoAncoragem => ExtratorDetalhesTecnicosVia.extrairTipoAncoragem(
+    escalada,
+    traducao: estadoTraducao,
+  );
 
   /// Lista enxuta e sem duplicações dos atributos técnicos específicos da modalidade.
   List<AtributoTecnicoVia> get atributosTecnicos =>
@@ -212,11 +263,17 @@ class ViaViewModel extends ChangeNotifier {
 
   /// Seções textuais e de equipamento recomendadas para a escalada.
   List<SecaoTextoVia> get secoesTexto =>
-      ExtratorDetalhesTecnicosVia.extrairSecoesTexto(escalada);
+      ExtratorDetalhesTecnicosVia.extrairSecoesTexto(
+        escalada,
+        traducao: estadoTraducao,
+      );
 
   /// Lista estruturada das enfiadas em vias de múltiplas enfiadas.
   List<ResumoEnfiadaVia> get enfiadas =>
-      ExtratorDetalhesTecnicosVia.extrairEnfiadas(escalada);
+      ExtratorDetalhesTecnicosVia.extrairEnfiadas(
+        escalada,
+        traducao: estadoTraducao,
+      );
 
   /// Vídeos e postagens curadas de beta (`escalada.betas` + `urlVideoBeta`).
   List<ItemMidiaBetaVia> get midiasBeta =>

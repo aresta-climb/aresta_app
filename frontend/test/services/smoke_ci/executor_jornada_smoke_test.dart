@@ -6,15 +6,18 @@ import 'dart:io';
 import 'package:feedback/feedback.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:frontend/application_managers/feedback/orquestrador_feedback.dart';
 import 'package:frontend/data/modelos/perfil_escalador.dart';
-import 'package:frontend/idioma/tradutor_app.dart';
+import 'package:frontend/i18n/generated/strings.g.dart';
+import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
 import 'package:frontend/services/autenticacao/autenticador_nativo.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
@@ -59,6 +62,13 @@ void main() {
   setUp(() {
     HttpOverrides.global = null;
     SharedPreferences.setMockInitialValues(<String, Object>{});
+    PackageInfo.setMockInitialValues(
+      appName: 'Aresta Climb',
+      packageName: 'com.arestaclimb.app',
+      version: '0.2.8',
+      buildNumber: '1',
+      buildSignature: '',
+    );
     FeedbackOrchestrator.debugIsConfiguredOverride = false;
     AutenticadorNativoCanal.redefinirParaTestes();
     ServicoAutenticacaoLocal.redefinirParaTestes();
@@ -241,22 +251,23 @@ void main() {
         RepositorioInteracoesViaMemoria.instancia = repoInteracoes;
 
         await tester.pumpWidget(
-          ValueListenableBuilder<IdiomaApp>(
-            valueListenable: ControladorIdiomaApp.instancia.notificadorIdioma,
-            builder: (context, idiomaAtual, _) => BetterFeedback(
-              localeOverride: idiomaAtual.localeFeedbackCompativel,
-              child: MaterialApp(
-                themeMode: ThemeMode.dark,
-                theme: construirTemaClaro().copyWith(platform: plataforma),
-                darkTheme: construirTemaEscuro().copyWith(platform: plataforma),
-                builder: (context, child) => EscopoIdiomaApp(
-                  notificador: ControladorIdiomaApp.instancia.notificadorIdioma,
-                  child: child!,
-                ),
-                home: TreeNavigationWrapper(
-                  key: TreeNavigationWrapper.navKey,
-                  datasetRepo: datasetRepo,
-                  syncService: syncService,
+          TranslationProvider(
+            child: ValueListenableBuilder<IdiomaApp>(
+              valueListenable: ControladorIdiomaApp.instancia.notificadorIdioma,
+              builder: (context, idiomaAtual, _) => BetterFeedback(
+                localeOverride: idiomaAtual.localeFeedbackCompativel,
+                child: MaterialApp(
+                  locale: idiomaAtual.locale,
+                  supportedLocales: AppLocaleUtils.supportedLocales,
+                  localizationsDelegates: GlobalMaterialLocalizations.delegates,
+                  themeMode: ThemeMode.dark,
+                  theme: construirTemaClaro().copyWith(platform: plataforma),
+                  darkTheme: construirTemaEscuro().copyWith(platform: plataforma),
+                  home: TreeNavigationWrapper(
+                    key: TreeNavigationWrapper.navKey,
+                    datasetRepo: datasetRepo,
+                    syncService: syncService,
+                  ),
                 ),
               ),
             ),

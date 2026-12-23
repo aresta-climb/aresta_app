@@ -142,7 +142,6 @@ class BarrasDistribuicaoGrauVia extends StatelessWidget {
             color: cores.ashGrey,
             fontSize: 10,
             fontWeight: FontWeight.w800,
-            letterSpacing: 0.6,
           ),
         ),
         const SizedBox(height: 8),
@@ -179,7 +178,7 @@ class BarrasDistribuicaoGrauVia extends StatelessWidget {
                       color: cores.graniteEdge,
                       borderRadius: BorderRadius.circular(999),
                     ),
-                    alignment: Alignment.centerLeft,
+                    alignment: AlignmentDirectional.centerStart,
                     child: FractionallySizedBox(
                       widthFactor: faixa.fatorLargura,
                       child: Container(
@@ -196,7 +195,7 @@ class BarrasDistribuicaoGrauVia extends StatelessWidget {
                   constraints: const BoxConstraints(minWidth: 18),
                   child: Text(
                     '${faixa.contagem}',
-                    textAlign: TextAlign.right,
+                    textAlign: TextAlign.end,
                     style: TextStyle(
                       color: faixa.ehModa ? cores.chalkWhite : cores.ashGrey,
                       fontSize: 11,

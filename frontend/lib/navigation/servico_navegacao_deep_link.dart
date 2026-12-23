@@ -3,7 +3,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../idioma/tradutor_app.dart';
+import '../i18n/generated/strings.g.dart';
 import '../services/editor_croqui.dart';
 import '../services/firebase/app_logger.dart';
 import '../services/firebase/performance_telemetria.dart';
@@ -156,10 +156,7 @@ class DeepLinkNavigatorService {
       final conector = conectorSessaoPrevia ?? _conectarSessaoPreviaPadrao;
       final idCroqui = await conector(codigoPrevia);
       if (idCroqui == null) {
-        final msg = tr(
-          ChaveTexto.sistemaPreviaFalhaConectar,
-          {'codigo': EditorDeCroqui.formatarCodigo(codigoPrevia)},
-        );
+        final msg = t.sistema.previaFalhaConectar(codigo: EditorDeCroqui.formatarCodigo(codigoPrevia));
         _notificarAviso(msg, mensageiro, corErro);
         return false;
       }
@@ -258,10 +255,7 @@ class DeepLinkNavigatorService {
       );
 
       if (notificarFalha) {
-        final mensagem = tr(
-          ChaveTexto.sistemaDeepLinkNaoEncontrado,
-          {'uid': uid},
-        );
+        final mensagem = t.sistema.deepLinkNaoEncontrado(uid: uid);
         _notificarAviso(mensagem, mensageiro, corErro);
       }
       return false;

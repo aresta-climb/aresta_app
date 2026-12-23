@@ -23,7 +23,8 @@ import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/preferencias/controlador_exploracao_clima_beta.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/http/sync_service.dart';
-import 'package:frontend/idioma/tradutor_app.dart';
+import '../i18n/generated/strings.g.dart';
+import '../idioma/controlador_idioma_app.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/view/function_library/biblioteca_funcoes_comuns.dart';
 import 'package:frontend/view/view_models/explorar_view_model.dart';
@@ -254,7 +255,7 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            tr(ChaveTexto.comumGuiaAtualizadoToast, {'nome': nomeOuId}),
+            t.comum.guiaAtualizadoToast(nome: nomeOuId),
           ),
           backgroundColor: context.colors.dryMoss,
           duration: const Duration(seconds: 4),
@@ -271,7 +272,7 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(tr(ChaveTexto.comumErroSincronizarDadosToast)),
+            content: Text(t.comum.erroSincronizarDadosToast),
             backgroundColor: Theme.of(context).colorScheme.error,
             duration: const Duration(seconds: 4),
           ),
@@ -289,7 +290,7 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                tr(ChaveTexto.comumCroquisBaixadosAtualizadosToast),
+                t.comum.croquisBaixadosAtualizadosToast,
               ),
               backgroundColor: context.colors.dryMoss,
               duration: const Duration(seconds: 4),

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import '../aresta_api/proto/generated/croqui.pb.dart';
-import '../idioma/tradutor_app.dart';
+import '../i18n/generated/strings.g.dart';
 import 'filtro_grau_escalada.dart';
 
 /// Modalidades de escalada suportadas para agregação e exibição em badges.
@@ -67,34 +67,30 @@ abstract class ConsolidadorModalidades {
     final String plural;
     switch (modalidade) {
       case ModalidadeEscaladaEnum.esportiva:
-        singular = tr(ChaveTexto.modEsportivaMinusculo);
-        plural = tr(ChaveTexto.modEsportivasMinusculo);
+        singular = t.modalidades.esportivaMinusculo;
+        plural = t.modalidades.esportivasMinusculo;
         break;
       case ModalidadeEscaladaEnum.movel:
-        singular = tr(ChaveTexto.modMovelMinusculo);
-        plural = tr(ChaveTexto.modMoveisMinusculo);
+        singular = t.modalidades.movelMinusculo;
+        plural = t.modalidades.moveisMinusculo;
         break;
       case ModalidadeEscaladaEnum.boulder:
-        singular = tr(ChaveTexto.modBoulderMinusculo);
-        plural = tr(ChaveTexto.modBouldersMinusculo);
+        singular = t.modalidades.boulderMinusculo;
+        plural = t.modalidades.bouldersMinusculo;
         break;
       case ModalidadeEscaladaEnum.multienfiada:
-        singular = tr(ChaveTexto.modMultienfiadaMinusculo);
-        plural = tr(ChaveTexto.modMultienfiadasMinusculo);
+        singular = t.modalidades.multienfiadaMinusculo;
+        plural = t.modalidades.multienfiadasMinusculo;
         break;
       case ModalidadeEscaladaEnum.highline:
-        singular = tr(ChaveTexto.modHighlineMinusculo);
-        plural = tr(ChaveTexto.modHighlinesMinusculo);
+        singular = t.modalidades.highlineMinusculo;
+        plural = t.modalidades.highlinesMinusculo;
         break;
     }
 
     final String textoBase;
     if (quantidadeTotal != null && quantidadeTotal > quantidade) {
-      textoBase = tr(ChaveTexto.modDeTotal, {
-        'qtd': '$quantidade',
-        'total': '$quantidadeTotal',
-        'plural': plural,
-      });
+      textoBase = t.modalidades.deTotal(qtd: '$quantidade', total: '$quantidadeTotal', plural: plural);
     } else {
       textoBase = quantidade == 1 ? '1 $singular' : '$quantidade $plural';
     }
@@ -114,11 +110,11 @@ abstract class ConsolidadorModalidades {
     required int totalEscaladas,
   }) {
     final rotuloSetor = totalSetores == 1
-        ? '1 ${tr(ChaveTexto.modSetorMinusculo)}'
-        : '$totalSetores ${tr(ChaveTexto.modSetoresMinusculo)}';
+        ? '1 ${t.modalidades.setorMinusculo}'
+        : '$totalSetores ${t.modalidades.setoresMinusculo}';
     final rotuloEscalada = totalEscaladas == 1
-        ? '1 ${tr(ChaveTexto.modEscaladaMinusculo)}'
-        : '$totalEscaladas ${tr(ChaveTexto.modEscaladasMinusculo)}';
+        ? '1 ${t.modalidades.escaladaMinusculo}'
+        : '$totalEscaladas ${t.modalidades.escaladasMinusculo}';
     return '$rotuloSetor • $rotuloEscalada';
   }
 

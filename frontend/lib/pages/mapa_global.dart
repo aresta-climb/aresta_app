@@ -6,7 +6,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
-import '../idioma/tradutor_app.dart';
+import '../i18n/generated/strings.g.dart';
+import '../idioma/controlador_idioma_app.dart';
 import '../theme/cores_app.dart';
 import '../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../view/function_library/funcoes_home.dart';
@@ -204,7 +205,7 @@ class _MapaGlobalPageState extends State<MapaGlobalPage> {
     try {
       for (final pico in _viewModel.picosNoMapa) {
         if (_iconesRotulo.containsKey(pico.id)) continue;
-        final nome = pico.nome.isEmpty ? tr(ChaveTexto.comumPico) : pico.nome;
+        final nome = pico.nome.isEmpty ? t.comum.pico : pico.nome;
         final iconeRotulo = await _carregarRotulo(nome);
         if (!mounted) return;
         setState(() {
@@ -221,11 +222,11 @@ class _MapaGlobalPageState extends State<MapaGlobalPage> {
   }
 
   Future<void> _lidarDownload(MapaPicoViewModel pico) async {
-    final nome = pico.nome.isEmpty ? tr(ChaveTexto.comumPico) : pico.nome;
+    final nome = pico.nome.isEmpty ? t.comum.pico : pico.nome;
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(
-        SnackBar(content: Text(tr(ChaveTexto.comumBaixando, {'nome': nome}))),
+        SnackBar(content: Text(t.comum.baixando(nome: nome))),
       );
 
     final sucesso = await _viewModel.baixarPico(pico.id);
@@ -237,8 +238,8 @@ class _MapaGlobalPageState extends State<MapaGlobalPage> {
         SnackBar(
           content: Text(
             sucesso
-                ? tr(ChaveTexto.comumBaixadoSucesso, {'nome': nome})
-                : tr(ChaveTexto.comumFalhaBaixar, {'nome': nome}),
+                ? t.comum.baixadoSucesso(nome: nome)
+                : t.comum.falhaBaixar(nome: nome),
           ),
           backgroundColor: sucesso ? Colors.green : Colors.red,
         ),
@@ -263,7 +264,7 @@ class _MapaGlobalPageState extends State<MapaGlobalPage> {
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: buildCommonAppBar(
         context,
-        context.tr(ChaveTexto.mapaGlobalTitulo),
+        context.textos.navegacao.mapaGlobalTitulo,
       ),
       floatingActionButton: FloatingActionButton(
         key: const Key('btn_minha_localizacao_mapa_global'),

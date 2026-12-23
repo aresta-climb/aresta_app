@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 import '../../view/view_models/registro_cadena_view_model.dart';
 
@@ -68,12 +68,11 @@ class SecaoContribuicaoPublicaAscensao extends StatelessWidget {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  context.tr(ChaveTexto.cadContribuicaoPublica),
+                  context.textos.caderneta.contribuicaoPublica,
                   style: TextStyle(
                     color: cores.rustIron,
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: 0.6,
                   ),
                 ),
               ),
@@ -81,7 +80,7 @@ class SecaoContribuicaoPublicaAscensao extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            context.tr(ChaveTexto.cadPercepcaoGrau),
+            context.textos.caderneta.percepcaoGrau,
             style: Theme.of(context).textTheme.labelLarge?.copyWith(
               color: cores.chalkWhite,
               fontWeight: FontWeight.w600,
@@ -120,7 +119,7 @@ class SecaoContribuicaoPublicaAscensao extends StatelessWidget {
             )
           else
             Text(
-              context.tr(ChaveTexto.cadVotoGrauSomenteCadena),
+              context.textos.caderneta.votoGrauSomenteCadena,
               key: const Key('aviso_voto_somente_cadena'),
               style: TextStyle(
                 color: cores.ashGrey,
@@ -135,7 +134,7 @@ class SecaoContribuicaoPublicaAscensao extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    context.tr(ChaveTexto.cadBetaOpcionalLabel),
+                    context.textos.caderneta.betaOpcionalLabel,
                     style: Theme.of(context).textTheme.labelLarge?.copyWith(
                       color: cores.chalkWhite,
                       fontWeight: FontWeight.w600,
@@ -171,7 +170,7 @@ class SecaoContribuicaoPublicaAscensao extends StatelessWidget {
                   }) => null,
               style: TextStyle(color: cores.chalkWhite, fontSize: 14),
               decoration: InputDecoration(
-                hintText: context.tr(ChaveTexto.cadBetaOpcionalHint),
+                hintText: context.textos.caderneta.betaOpcionalHint,
                 hintStyle: TextStyle(
                   color: cores.ashGrey.withValues(alpha: 0.7),
                   fontSize: 13,
@@ -194,7 +193,7 @@ class SecaoContribuicaoPublicaAscensao extends StatelessWidget {
             ),
           ] else
             Text(
-              context.tr(ChaveTexto.cadConecteParaContribuir),
+              context.textos.caderneta.conecteParaContribuir,
               style: TextStyle(color: cores.ashGrey, fontSize: 12, height: 1.35),
             ),
         ],

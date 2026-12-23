@@ -4,7 +4,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../data/modelos/interacao_via.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 import '../../view/view_models/formulario_alerta_via_view_model.dart';
 import 'modais_edicao_interacao_via.dart';
@@ -71,10 +71,7 @@ class BolhaEmojiAlertaVia extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: context.tr(
-        ChaveTexto.alertaPrefixoSemantics,
-        {'rotulo': alerta.categoria.rotulo},
-      ),
+      label: context.textos.alerta.prefixoSemantics(rotulo: alerta.categoria.rotulo),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: aoTocar,
@@ -82,7 +79,7 @@ class BolhaEmojiAlertaVia extends StatelessWidget {
           // ignore: prefer_const_constructors
           painter: _PintorBolhaChatVermelha(),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(3.7, 2.3, 3.7, 4.7),
+            padding: const EdgeInsetsDirectional.fromSTEB(3.7, 2.3, 3.7, 4.7),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -223,7 +220,7 @@ Future<void> exibirModalConfirmacaoAlertaVia(
     builder: (modalCtx) {
       return SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+          padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 20, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -310,7 +307,7 @@ Future<void> exibirModalConfirmacaoAlertaVia(
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          modalCtx.tr(ChaveTexto.alertaEntreParaConfirmar),
+                          modalCtx.textos.alerta.entreParaConfirmar,
                           style: TextStyle(
                             color: cores.ashGrey,
                             fontSize: 12,
@@ -323,7 +320,7 @@ Future<void> exibirModalConfirmacaoAlertaVia(
                 )
               else ...[
                 Text(
-                  modalCtx.tr(ChaveTexto.alertaAindaEstaLa),
+                  modalCtx.textos.alerta.aindaEstaLa,
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: cores.chalkWhite,
@@ -350,7 +347,7 @@ Future<void> exibirModalConfirmacaoAlertaVia(
                           ),
                         ),
                         child: Text(
-                          modalCtx.tr(ChaveTexto.alertaNaoJaResolveu),
+                          modalCtx.textos.alerta.naoJaResolveu,
                           textAlign: TextAlign.center,
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
@@ -384,14 +381,10 @@ Future<void> exibirModalConfirmacaoAlertaVia(
                         child: Text(
                           switch (estadoUsuario) {
                             EstadoInteracaoAlertaUsuario.criadoPorMim =>
-                              modalCtx.tr(
-                                ChaveTexto.alertaReportadoPorVoceCheck,
-                              ),
+                              modalCtx.textos.alerta.reportadoPorVoceCheck,
                             EstadoInteracaoAlertaUsuario.jaConfirmadoPorMim =>
-                              modalCtx.tr(
-                                ChaveTexto.alertaConfirmadoPorVoceCheck,
-                              ),
-                            _ => modalCtx.tr(ChaveTexto.alertaSimAindaEstaLa),
+                              modalCtx.textos.alerta.confirmadoPorVoceCheck,
+                            _ => modalCtx.textos.alerta.simAindaEstaLa,
                           },
                           textAlign: TextAlign.center,
                           style: const TextStyle(fontWeight: FontWeight.bold),
@@ -421,7 +414,7 @@ Future<void> exibirModalConfirmacaoAlertaVia(
                               color: cores.chalkWhite,
                             ),
                             label: Text(
-                              modalCtx.tr(ChaveTexto.alertaEditarBtn),
+                              modalCtx.textos.alerta.editarBtn,
                               style: TextStyle(
                                 color: cores.chalkWhite,
                                 fontSize: 12.5,
@@ -454,7 +447,7 @@ Future<void> exibirModalConfirmacaoAlertaVia(
                               color: _corVermelhoAlerta,
                             ),
                             label: Text(
-                              modalCtx.tr(ChaveTexto.alertaExcluirBtn),
+                              modalCtx.textos.alerta.excluirBtn,
                               style: const TextStyle(
                                 color: _corVermelhoAlerta,
                                 fontSize: 12.5,

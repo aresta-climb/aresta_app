@@ -73,7 +73,6 @@ void main() {
         final metadados = MetadadosIndice(
           id: 'pico_proto',
           nome: 'Pico Protobuf',
-          descricao: 'Serra da Piedade',
           precomputados: PrecomputadosResumoCroqui(
             totalSetores: 4,
             totalEscaladas: 30,
@@ -106,7 +105,6 @@ void main() {
       final crag = MetadadosIndice(
         id: 'pico_alpha',
         nome: 'Pico Alpha',
-        descricao: 'Serra do Cipó',
         precomputados: PrecomputadosResumoCroqui(
           totalSetores: 3,
           totalEscaladas: 12,
@@ -125,7 +123,6 @@ void main() {
         final crag = MetadadosIndice(
           id: 'pico_beta',
           nome: 'Pico Beta',
-          descricao: 'Ubatuba',
           precomputados: PrecomputadosResumoCroqui(
             totalSetores: 2,
             totalEscaladas: 8,
@@ -148,7 +145,6 @@ void main() {
       final crag = MetadadosIndice(
         id: 'pico_gamma',
         nome: 'Pico Gamma',
-        descricao: 'Itatiaia',
       );
 
       await tester.pumpWidget(
@@ -165,7 +161,6 @@ void main() {
       final crag = MetadadosIndice(
         id: 'pico_delta',
         nome: 'Pico Delta',
-        descricao: 'Andorinhas',
       );
 
       await tester.pumpWidget(buildTestCard(crag: crag, isDownloaded: true));
@@ -181,7 +176,6 @@ void main() {
       final crag = MetadadosIndice(
         id: 'pico_omega',
         nome: 'Pico Omega',
-        descricao: 'Pedra Bela',
       );
 
       await tester.pumpWidget(
@@ -478,7 +472,6 @@ void main() {
         final cragSemThumb = MetadadosIndice(
           id: 'pico_sem_thumb_card',
           nome: 'Pico Sem Thumbnail',
-          descricao: 'Betim',
         );
 
         await tester.pumpWidget(buildTestCard(crag: cragSemThumb));
@@ -517,7 +510,6 @@ void main() {
         final cragComThumbIndisponivel = MetadadosIndice(
           id: 'pico_com_thumb_indisponivel',
           nome: 'Pico Com Thumbnail Indisponível',
-          descricao: 'Diamantina',
           checksumSha256Thumbnail: 'hash_inexistente',
         );
 

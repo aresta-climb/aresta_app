@@ -3,7 +3,8 @@
 
 import 'package:flutter/material.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
+import '../../i18n/generated/strings.g.dart';
 import '../../navigation/funcoes_navegacao.dart';
 import '../../theme/cores_app.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
@@ -39,13 +40,13 @@ Color get weatheredIron => _currentColors.weatheredIron;
 Widget buildFeedbackButton(BuildContext context, {Color? color}) {
   return IconButton(
     icon: Icon(Icons.warning_amber_rounded, color: color ?? Colors.black),
-    tooltip: context.tr(ChaveTexto.comumEnviarFeedbackTooltip),
+    tooltip: context.textos.comum.enviarFeedbackTooltip,
     onPressed: () {
       if (!FeedbackOrchestrator.isConfigured) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              tr(ChaveTexto.comumFeedbackIndisponivelDev),
+              t.comum.feedbackIndisponivelDev,
             ),
             backgroundColor: Colors.red.shade800,
           ),
@@ -99,7 +100,6 @@ Widget buildOutlineStatCard(
                   color: context.colors.slateStone,
                   fontSize: 11,
                   fontWeight: FontWeight.bold,
-                  letterSpacing: 0.5,
                 ),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
@@ -200,7 +200,6 @@ PreferredSizeWidget buildCommonAppBar(
         color: fgColor,
         fontSize: 22,
         fontWeight: FontWeight.bold,
-        letterSpacing: 1.2,
       ),
     ),
   );
@@ -219,7 +218,6 @@ PreferredSizeWidget buildCommonAppBar(
               color: fgColor,
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              letterSpacing: 1.2,
             ),
           ),
         ),
@@ -232,7 +230,6 @@ PreferredSizeWidget buildCommonAppBar(
                 context.colors.dryMoss, // A nice subtle color for the subtitle
             fontSize: 12,
             fontWeight: FontWeight.bold,
-            letterSpacing: 1.5,
           ),
         ),
       ],
@@ -284,7 +281,7 @@ Widget buildSearchBar({
                   cursorColor: const Color(0xFFC04F34),
                   decoration: InputDecoration(
                     hintText: hintText == 'Buscar picos para escalar...'
-                        ? context.tr(ChaveTexto.comumBuscarPicosHint)
+                        ? context.textos.comum.buscarPicosHint
                         : hintText,
                     hintStyle: TextStyle(
                       color: context.colors.ashGrey,
@@ -331,7 +328,7 @@ Widget buildSearchBar({
                     Icons.sync,
                     color: context.colors.ashGrey,
                   ),
-                  tooltip: context.tr(ChaveTexto.comumSincronizarServingTooltip),
+                  tooltip: context.textos.comum.sincronizarServingTooltip,
                   onPressed: onSyncPressed,
                 ),
               ),
@@ -394,28 +391,18 @@ String formatTimeAgo(String? rawDate) {
 
   if (difference.inDays >= 365) {
     final years = (difference.inDays / 365).floor();
-    return years == 1
-        ? tr(ChaveTexto.comumAtualizadoHaAno)
-        : tr(ChaveTexto.comumAtualizadoHaAnos, {'n': years});
+    return t.comum.atualizadoHaAnos(n: years);
   } else if (difference.inDays >= 30) {
     final months = (difference.inDays / 30).floor();
-    return months == 1
-        ? tr(ChaveTexto.comumAtualizadoHaMes)
-        : tr(ChaveTexto.comumAtualizadoHaMeses, {'n': months});
+    return t.comum.atualizadoHaMeses(n: months);
   } else if (difference.inDays >= 1) {
-    return difference.inDays == 1
-        ? tr(ChaveTexto.comumAtualizadoHaDia)
-        : tr(ChaveTexto.comumAtualizadoHaDias, {'n': difference.inDays});
+    return t.comum.atualizadoHaDias(n: difference.inDays);
   } else if (difference.inHours >= 1) {
-    return difference.inHours == 1
-        ? tr(ChaveTexto.comumAtualizadoHaHora)
-        : tr(ChaveTexto.comumAtualizadoHaHoras, {'n': difference.inHours});
+    return t.comum.atualizadoHaHoras(n: difference.inHours);
   } else if (difference.inMinutes >= 1) {
-    return difference.inMinutes == 1
-        ? tr(ChaveTexto.comumAtualizadoHaMinuto)
-        : tr(ChaveTexto.comumAtualizadoHaMinutos, {'n': difference.inMinutes});
+    return t.comum.atualizadoHaMinutos(n: difference.inMinutes);
   } else {
-    return tr(ChaveTexto.comumAtualizadoAgora);
+    return t.comum.atualizadoAgora;
   }
 }
 
@@ -449,17 +436,17 @@ Widget buildPrimaryBottomNav(
         BottomNavigationBarItem(
           icon: const Icon(Icons.home_outlined),
           activeIcon: const Icon(Icons.home_rounded),
-          label: context.tr(ChaveTexto.navInicio),
+          label: context.textos.navegacao.inicio,
         ),
         BottomNavigationBarItem(
           icon: const Icon(Icons.explore_outlined),
           activeIcon: const Icon(Icons.explore_rounded),
-          label: context.tr(ChaveTexto.navExplorar),
+          label: context.textos.navegacao.explorar,
         ),
         BottomNavigationBarItem(
           icon: const Icon(Icons.people_outline),
           activeIcon: const Icon(Icons.people_alt_rounded),
-          label: context.tr(ChaveTexto.navComunidade),
+          label: context.textos.navegacao.comunidade,
         ),
         BottomNavigationBarItem(
           icon: IconeAbaPerfil(
@@ -476,7 +463,7 @@ Widget buildPrimaryBottomNav(
             avatarUrl: avatarPerfilUrl,
             aoPressionarLongo: aoPressionarLongoPerfil,
           ),
-          label: context.tr(ChaveTexto.navPerfil),
+          label: context.textos.navegacao.perfil,
         ),
       ],
       currentIndex: selectedIndex,
@@ -493,12 +480,10 @@ Widget buildPrimaryBottomNav(
       selectedLabelStyle: const TextStyle(
         fontWeight: FontWeight.w900,
         fontSize: 10,
-        letterSpacing: 0.5,
       ),
       unselectedLabelStyle: const TextStyle(
         fontWeight: FontWeight.w800,
         fontSize: 10,
-        letterSpacing: 0.5,
       ),
     ),
   );
@@ -529,7 +514,7 @@ Widget buildSecondaryBottomNav(BuildContext context) {
                       Icon(Icons.home_rounded, color: beastHide),
                       const SizedBox(height: 2),
                       Text(
-                        context.tr(ChaveTexto.navInicioCurto),
+                        context.textos.navegacao.inicioCurto,
                         style: TextStyle(
                           color: fishBone,
                           fontSize: 12,
@@ -553,7 +538,7 @@ Widget buildSecondaryBottomNav(BuildContext context) {
                       Icon(Icons.location_on_rounded, color: beastHide),
                       const SizedBox(height: 2),
                       Text(
-                        context.tr(ChaveTexto.navGps),
+                        context.textos.navegacao.gps,
                         style: TextStyle(
                           color: fishBone,
                           fontSize: 12,
@@ -623,7 +608,7 @@ Future<void> handleManualSync(
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(
-        SnackBar(content: Text(tr(ChaveTexto.comumVerificandoAtualizacoes))),
+        SnackBar(content: Text(t.comum.verificandoAtualizacoes)),
       );
   }
 
@@ -656,31 +641,28 @@ Future<void> handleManualSync(
     Color bgColor = context.colors.dryMoss;
 
     if (status == SyncStatus.offline) {
-      message = tr(ChaveTexto.comumSemConexao);
+      message = t.comum.semConexao;
       bgColor = Theme.of(context).colorScheme.error;
     } else if (status == SyncStatus.error) {
-      message = tr(ChaveTexto.comumErroVerificarAtualizacoes);
+      message = t.comum.erroVerificarAtualizacoes;
       bgColor = Theme.of(context).colorScheme.error;
     } else if (failed.isNotEmpty) {
-      message = tr(
-        ChaveTexto.comumConcluidoComFalhas,
-        {'falhas': failed.join(', ')},
-      );
+      message = t.comum.concluidoComFalhas(falhas: failed.join(', '));
       bgColor = Theme.of(context).colorScheme.error;
     } else if (!hasDownloaded) {
       if (status == SyncStatus.justUpdated) {
-        message = tr(ChaveTexto.comumCatalogoAtualizadoSucesso);
+        message = t.comum.catalogoAtualizadoSucesso;
         bgColor = context.colors.dryMoss;
       } else {
-        message = tr(ChaveTexto.comumCatalogoJaAtualizado);
+        message = t.comum.catalogoJaAtualizado;
         bgColor = context.colors.ashGrey;
       }
     } else if (status == SyncStatus.noNewUpdates ||
         status == SyncStatus.updated) {
-      message = tr(ChaveTexto.comumNenhumCroquiPrecisavaAtualizar);
+      message = t.comum.nenhumCroquiPrecisavaAtualizar;
       bgColor = context.colors.ashGrey;
     } else {
-      message = tr(ChaveTexto.comumCroquisAtualizados);
+      message = t.comum.croquisAtualizados;
       bgColor = context.colors.dryMoss;
     }
 
@@ -711,7 +693,7 @@ Future<void> handleSyncServing(
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(
-        SnackBar(content: Text(tr(ChaveTexto.comumSincronizandoServing))),
+        SnackBar(content: Text(t.comum.sincronizandoServing)),
       );
   }
 
@@ -745,23 +727,20 @@ Future<void> handleSyncServing(
     Color bgColor = context.colors.dryMoss;
 
     if (status == SyncStatus.offline) {
-      message = tr(ChaveTexto.comumSemConexaoServing);
+      message = t.comum.semConexaoServing;
       bgColor = Theme.of(context).colorScheme.error;
     } else if (status == SyncStatus.error) {
-      message = tr(ChaveTexto.comumErroSincronizarServing);
+      message = t.comum.erroSincronizarServing;
       bgColor = Theme.of(context).colorScheme.error;
     } else if (failed.isNotEmpty) {
-      message = tr(
-        ChaveTexto.comumSincronizadoComFalhas,
-        {'falhas': failed.join(', ')},
-      );
+      message = t.comum.sincronizadoComFalhas(falhas: failed.join(', '));
       bgColor = Theme.of(context).colorScheme.error;
     } else if (status == SyncStatus.justUpdated ||
         status == SyncStatus.updated) {
-      message = tr(ChaveTexto.comumCatalogoAtualizadoServing);
+      message = t.comum.catalogoAtualizadoServing;
       bgColor = context.colors.dryMoss;
     } else {
-      message = tr(ChaveTexto.comumCatalogoJaRecenteServing);
+      message = t.comum.catalogoJaRecenteServing;
       bgColor = context.colors.ashGrey;
     }
 
@@ -777,7 +756,7 @@ void showDeprecatedAppVersionSnackBar(BuildContext context) {
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
       content: Text(
-        tr(ChaveTexto.comumVersaoDesatualizadaToast),
+        t.comum.versaoDesatualizadaToast,
       ),
       backgroundColor: Colors.red,
       duration: const Duration(seconds: 4),

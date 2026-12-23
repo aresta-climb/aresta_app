@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
+import '../../aresta_api/proto/generated/croqui.pb.dart';
 import 'no_navegacao.dart';
 
 /// Nó que representa um modal textual aberto sobre a página atual.
@@ -10,6 +11,10 @@ class TextNode extends NavNode {
   final String content;
   final String cragId;
   final IconData? icon;
+  final Croqui? croqui;
+  final String? entidadeUid;
+  final String? campoTitulo;
+  final String? campoConteudo;
 
   const TextNode({
     required this.title,
@@ -17,6 +22,10 @@ class TextNode extends NavNode {
     required this.cragId,
     required NavNode parent,
     this.icon,
+    this.croqui,
+    this.entidadeUid,
+    this.campoTitulo,
+    this.campoConteudo,
   }) : super(parent: parent);
 
   @override
@@ -25,7 +34,10 @@ class TextNode extends NavNode {
   @override
   bool isSameNode(NavNode other) {
     if (other is! TextNode) return false;
-    return cragId == other.cragId && title == other.title;
+    return cragId == other.cragId &&
+        title == other.title &&
+        entidadeUid == other.entidadeUid &&
+        campoConteudo == other.campoConteudo;
   }
 
   @override
@@ -35,6 +47,10 @@ class TextNode extends NavNode {
       content: content,
       cragId: cragId,
       icon: icon,
+      croqui: croqui ?? matchingAncestor.croqui,
+      entidadeUid: entidadeUid ?? matchingAncestor.entidadeUid,
+      campoTitulo: campoTitulo ?? matchingAncestor.campoTitulo,
+      campoConteudo: campoConteudo ?? matchingAncestor.campoConteudo,
       parent: matchingAncestor.parent!,
     );
   }

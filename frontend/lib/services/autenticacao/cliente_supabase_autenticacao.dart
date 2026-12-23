@@ -7,7 +7,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import '../../aresta_api/openapi/generated/dart/midia_perfil.dart';
 import '../../aresta_api/openapi/generated/dart/perfil.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
 import '../firebase/app_logger.dart';
 import '../firebase/remote_config.dart';
 import '../http/cliente_http_aresta.dart';
@@ -116,7 +116,7 @@ class ClienteSupabaseAutenticacao {
       throw ExcecaoAutenticacao(
         extrairMensagemErroAutenticacao(
           mapa,
-          tr(ChaveTexto.authErroEnviarCodigo),
+          t.auth.erroEnviarCodigo,
         ),
         codigoStatusHttp: resposta.statusCode,
         ehErroUsuario: ehErroEntradaUsuarioServidor(mapa),
@@ -153,7 +153,7 @@ class ClienteSupabaseAutenticacao {
       throw ExcecaoAutenticacao(
         extrairMensagemErroAutenticacao(
           mapa,
-          tr(ChaveTexto.authSrvCodigoExpirado),
+          t.auth.srvCodigoExpirado,
         ),
         codigoStatusHttp: resposta.statusCode,
         ehErroUsuario: ehErroEntradaUsuarioServidor(mapa),
@@ -188,7 +188,7 @@ class ClienteSupabaseAutenticacao {
     );
     if (credencial == null) {
       throw ExcecaoAutenticacao(
-        tr(ChaveTexto.authErroGoogle),
+        t.auth.erroGoogle,
         ehErroUsuario: false,
         causaTecnica: 'Canal nativo Google retornou nulo',
       );
@@ -198,7 +198,7 @@ class ClienteSupabaseAutenticacao {
     }
     if (credencial.semCredencialDispositivo) {
       throw ExcecaoAutenticacao(
-        tr(ChaveTexto.authSemContaGoogleDispositivo),
+        t.auth.semContaGoogleDispositivo,
         ehErroUsuario: false,
         semCredencialDispositivo: true,
         causaTecnica:
@@ -207,7 +207,7 @@ class ClienteSupabaseAutenticacao {
     }
     if (credencial.erroNativo != null) {
       throw ExcecaoAutenticacao(
-        tr(ChaveTexto.authErroGoogle),
+        t.auth.erroGoogle,
         ehErroUsuario: false,
         causaTecnica: 'Canal nativo Google: ${credencial.erroNativo}',
       );
@@ -219,7 +219,7 @@ class ClienteSupabaseAutenticacao {
       rawNonceEsperado: nonceEsperado,
     )) {
       throw ExcecaoAutenticacao(
-        tr(ChaveTexto.authSrvCredencialInvalida),
+        t.auth.srvCredencialInvalida,
         ehErroUsuario: false,
         causaTecnica: 'id_token OIDC Google sem claim nonce correspondente',
       );
@@ -247,7 +247,7 @@ class ClienteSupabaseAutenticacao {
     );
     if (credencial == null) {
       throw ExcecaoAutenticacao(
-        tr(ChaveTexto.authErroApple),
+        t.auth.erroApple,
         ehErroUsuario: false,
         causaTecnica: 'Canal nativo Apple retornou nulo',
       );
@@ -257,7 +257,7 @@ class ClienteSupabaseAutenticacao {
     }
     if (credencial.erroNativo != null) {
       throw ExcecaoAutenticacao(
-        tr(ChaveTexto.authErroApple),
+        t.auth.erroApple,
         ehErroUsuario: false,
         causaTecnica: 'Canal nativo Apple: ${credencial.erroNativo}',
       );
@@ -269,7 +269,7 @@ class ClienteSupabaseAutenticacao {
       rawNonceEsperado: nonceEsperado,
     )) {
       throw ExcecaoAutenticacao(
-        tr(ChaveTexto.authSrvCredencialInvalida),
+        t.auth.srvCredencialInvalida,
         ehErroUsuario: false,
         causaTecnica: 'id_token OIDC Apple sem claim nonce correspondente',
       );
@@ -314,7 +314,7 @@ class ClienteSupabaseAutenticacao {
       throw ExcecaoAutenticacao(
         extrairMensagemErroAutenticacao(
           mapa,
-          tr(ChaveTexto.authSrvCredencialInvalida),
+          t.auth.srvCredencialInvalida,
         ),
         codigoStatusHttp: resposta.statusCode,
         ehErroUsuario: false,
@@ -372,7 +372,7 @@ class ClienteSupabaseAutenticacao {
       throw ExcecaoAutenticacao(
         extrairMensagemErroAutenticacao(
           mapa,
-          tr(ChaveTexto.authSrvSessaoExpirada),
+          t.auth.srvSessaoExpirada,
         ),
         codigoStatusHttp: resposta.statusCode,
         ehErroUsuario: false,

@@ -3,7 +3,7 @@
 
 import 'package:flutter/material.dart';
 
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 import '../../utils/filtro_grau_escalada.dart';
 import '../../view/view_models/explorar_view_model.dart';
@@ -104,7 +104,7 @@ class SecaoSlidersGrauExplorar extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              context.tr(ChaveTexto.explorarViasBrasileiro),
+              context.textos.explorar.viasBrasileiro,
               style: TextStyle(
                 color: colors.chalkWhite,
                 fontSize: 12.5,
@@ -130,26 +130,29 @@ class SecaoSlidersGrauExplorar extends StatelessWidget {
             thumbColor: colors.chalkWhite,
             overlayColor: colors.rustIron.withValues(alpha: 0.16),
           ),
-          child: RangeSlider(
-            values: RangeValues(idxMinVia.toDouble(), idxMaxVia.toDouble()),
-            min: 0,
-            max: (opcoesVia.length - 1).toDouble(),
-            divisions: opcoesVia.length - 1,
-            onChanged: (valores) {
-              final iMin = valores.start.round();
-              final iMax = valores.end.round();
-              viewModel.definirFaixaGrauVia(
-                iMin <= 0 ? null : opcoesVia[iMin].valor,
-                iMax >= opcoesVia.length - 1 ? null : opcoesVia[iMax].valor,
-              );
-            },
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: RangeSlider(
+              values: RangeValues(idxMinVia.toDouble(), idxMaxVia.toDouble()),
+              min: 0,
+              max: (opcoesVia.length - 1).toDouble(),
+              divisions: opcoesVia.length - 1,
+              onChanged: (valores) {
+                final iMin = valores.start.round();
+                final iMax = valores.end.round();
+                viewModel.definirFaixaGrauVia(
+                  iMin <= 0 ? null : opcoesVia[iMin].valor,
+                  iMax >= opcoesVia.length - 1 ? null : opcoesVia[iMax].valor,
+                );
+              },
+            ),
           ),
         ),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              context.tr(ChaveTexto.explorarBoulderEscalaV),
+              context.textos.explorar.boulderEscalaV,
               style: TextStyle(
                 color: colors.chalkWhite,
                 fontSize: 12.5,
@@ -175,19 +178,22 @@ class SecaoSlidersGrauExplorar extends StatelessWidget {
             thumbColor: colors.chalkWhite,
             overlayColor: colors.rustIron.withValues(alpha: 0.16),
           ),
-          child: RangeSlider(
-            values: RangeValues(idxMinBld.toDouble(), idxMaxBld.toDouble()),
-            min: 0,
-            max: (opcoesBld.length - 1).toDouble(),
-            divisions: opcoesBld.length - 1,
-            onChanged: (valores) {
-              final iMin = valores.start.round();
-              final iMax = valores.end.round();
-              viewModel.definirFaixaGrauBoulder(
-                iMin <= 0 ? null : opcoesBld[iMin].valor,
-                iMax >= opcoesBld.length - 1 ? null : opcoesBld[iMax].valor,
-              );
-            },
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: RangeSlider(
+              values: RangeValues(idxMinBld.toDouble(), idxMaxBld.toDouble()),
+              min: 0,
+              max: (opcoesBld.length - 1).toDouble(),
+              divisions: opcoesBld.length - 1,
+              onChanged: (valores) {
+                final iMin = valores.start.round();
+                final iMax = valores.end.round();
+                viewModel.definirFaixaGrauBoulder(
+                  iMin <= 0 ? null : opcoesBld[iMin].valor,
+                  iMax >= opcoesBld.length - 1 ? null : opcoesBld[iMax].valor,
+                );
+              },
+            ),
           ),
         ),
       ],
@@ -227,13 +233,13 @@ class ModalFiltrosOrdenacaoExplorar extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 16, 8),
+              padding: const EdgeInsetsDirectional.fromSTEB(20, 14, 16, 8),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Flexible(
                     child: Text(
-                      context.tr(ChaveTexto.explorarFiltrosOrdenacao),
+                      context.textos.explorar.filtrosOrdenacao,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -247,7 +253,7 @@ class ModalFiltrosOrdenacaoExplorar extends StatelessWidget {
                     key: const Key('botao_limpar_todos_filtros'),
                     onPressed: viewModel.limparTodosFiltros,
                     child: Text(
-                      context.tr(ChaveTexto.comumLimpar),
+                      context.textos.comum.limpar,
                       style: TextStyle(
                         color: colors.rustIron,
                         fontWeight: FontWeight.w700,
@@ -260,34 +266,34 @@ class ModalFiltrosOrdenacaoExplorar extends StatelessWidget {
             Divider(color: colors.graniteEdge, height: 1),
             Flexible(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+                padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 20, 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _tituloSecao(
                       colors,
-                      context.tr(ChaveTexto.explorarOrdenacaoSecao),
+                      context.textos.explorar.ordenacaoSecao,
                     ),
                     const SizedBox(height: 8),
                     _opcaoOrdenacao(
                       context,
-                      context.tr(ChaveTexto.explorarMaisProximos),
+                      context.textos.explorar.maisProximos,
                       OrdemOrdenacaoPico.proximidade,
                     ),
                     _opcaoOrdenacao(
                       context,
-                      context.tr(ChaveTexto.explorarAlfabeticoAZ),
+                      context.textos.explorar.alfabeticoAZ,
                       OrdemOrdenacaoPico.alfabetico,
                     ),
                     _opcaoOrdenacao(
                       context,
-                      context.tr(ChaveTexto.explorarMaisEscaladas),
+                      context.textos.explorar.maisEscaladas,
                       OrdemOrdenacaoPico.escaladas,
                     ),
                     const SizedBox(height: 16),
                     _tituloSecao(
                       colors,
-                      context.tr(ChaveTexto.explorarModalidadesSecao),
+                      context.textos.explorar.modalidadesSecao,
                     ),
                     const SizedBox(height: 10),
                     Wrap(
@@ -317,14 +323,14 @@ class ModalFiltrosOrdenacaoExplorar extends StatelessWidget {
                     const SizedBox(height: 18),
                     _tituloSecao(
                       colors,
-                      context.tr(ChaveTexto.explorarDificuldadeSecao),
+                      context.textos.explorar.dificuldadeSecao,
                     ),
                     const SizedBox(height: 10),
                     SecaoSlidersGrauExplorar(viewModel: viewModel),
                     const SizedBox(height: 12),
                     _tituloSecao(
                       colors,
-                      context.tr(ChaveTexto.explorarAlcanceSecao),
+                      context.textos.explorar.alcanceSecao,
                     ),
                     const SizedBox(height: 10),
                     Wrap(
@@ -335,10 +341,7 @@ class ModalFiltrosOrdenacaoExplorar extends StatelessWidget {
                           key: const Key('filtro_raio_150km'),
                           selected: viewModel.raioMaximoKm == 150.0,
                           label: Text(
-                            context.tr(
-                              ChaveTexto.explorarAteKm,
-                              {'km': 150},
-                            ),
+                            context.textos.explorar.ateKm(km: 150),
                           ),
                           selectedColor:
                               colors.rustIron.withValues(alpha: 0.28),
@@ -361,7 +364,7 @@ class ModalFiltrosOrdenacaoExplorar extends StatelessWidget {
                           key: const Key('filtro_salvos_offline'),
                           selected: viewModel.apenasSalvosOffline,
                           label: Text(
-                            context.tr(ChaveTexto.explorarSalvosOffline),
+                            context.textos.explorar.salvosOffline,
                           ),
                           selectedColor: colors.dryMoss.withValues(alpha: 0.30),
                           backgroundColor: colors.deepBasalt,
@@ -385,7 +388,7 @@ class ModalFiltrosOrdenacaoExplorar extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+              padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 20, 16),
               child: ElevatedButton(
                 key: const Key('botao_aplicar_filtros_explorar'),
                 onPressed: () => Navigator.of(context).pop(),
@@ -398,10 +401,7 @@ class ModalFiltrosOrdenacaoExplorar extends StatelessWidget {
                   ),
                 ),
                 child: Text(
-                  context.tr(
-                    ChaveTexto.explorarVerNPicos,
-                    {'total': totalPicos},
-                  ),
+                  context.textos.explorar.verNPicos(total: totalPicos),
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 14,
@@ -422,7 +422,6 @@ class ModalFiltrosOrdenacaoExplorar extends StatelessWidget {
         color: colors.rustIron,
         fontSize: 11.5,
         fontWeight: FontWeight.w800,
-        letterSpacing: 1.2,
       ),
     );
   }

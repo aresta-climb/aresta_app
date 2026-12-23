@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 import '../../view/view_models/card_croqui_view_model.dart';
 import '../../view/view_models/explorar_view_model.dart';
@@ -115,7 +115,7 @@ class _ListaCatalogoExplorarClassicaState
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -125,7 +125,7 @@ class _ListaCatalogoExplorarClassicaState
                         children: [
                           for (final mod in ModalidadeExploracaoPico.values)
                             Padding(
-                              padding: const EdgeInsets.only(right: 6),
+                              padding: const EdgeInsetsDirectional.only(end: 6),
                               child: _PilulaModalidadeClassica(
                                 modalidade: mod,
                                 selecionada: ativas.contains(mod),
@@ -140,22 +140,24 @@ class _ListaCatalogoExplorarClassicaState
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          context.tr(
-                            ChaveTexto.explorarContagemPicos,
-                            {'n': cards.length},
-                          ),
-                          style: TextStyle(
-                            color: cores.dryMoss,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1.5,
+                        Expanded(
+                          child: Text(
+                            context.textos.explorar.contagemPicos(n: cards.length),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: cores.dryMoss,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w900,
+                            ),
                           ),
                         ),
-                        if (widget.aoAbrirMapaGlobal != null)
+                        if (widget.aoAbrirMapaGlobal != null) ...[
+                          const SizedBox(width: 8),
                           _BotaoVerNoMapaClassico(
                             aoPressionar: widget.aoAbrirMapaGlobal!,
                           ),
+                        ],
                       ],
                     ),
                     const SizedBox(height: 14),
@@ -164,7 +166,7 @@ class _ListaCatalogoExplorarClassicaState
                         padding: const EdgeInsets.only(top: 32),
                         child: Center(
                           child: Text(
-                            context.tr(ChaveTexto.explorarNenhumPicoEncontrado),
+                            context.textos.explorar.nenhumPicoEncontrado,
                             style: TextStyle(color: cores.ashGrey, fontSize: 15),
                           ),
                         ),
@@ -303,12 +305,11 @@ class _BotaoVerNoMapaClassicoState extends State<_BotaoVerNoMapaClassico>
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      context.tr(ChaveTexto.explorarVerNoMapa),
+                      context.textos.explorar.verNoMapa,
                       style: const TextStyle(
                         color: AppColors.brandColor,
                         fontWeight: FontWeight.w900,
                         fontSize: 10,
-                        letterSpacing: 0.5,
                       ),
                     ),
                   ],

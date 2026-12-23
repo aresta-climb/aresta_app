@@ -3,7 +3,8 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:frontend/idioma/tradutor_app.dart';
+import 'package:frontend/i18n/generated/strings.g.dart';
+import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/widgets/configuracoes/cartao_exploracao_clima_beta.dart';
 
@@ -13,7 +14,7 @@ void main() {
   });
 
   testWidgets(
-    'CartaoExploracaoClimaBeta renderiza nos 5 idiomas sem overflow em 320px e alterna Switch',
+    'CartaoExploracaoClimaBeta renderiza nos 9 idiomas sem overflow em 320px e alterna Switch',
     (tester) async {
       tester.view.physicalSize = const Size(320, 640);
       tester.view.devicePixelRatio = 1.0;
@@ -24,8 +25,7 @@ void main() {
 
       var estado = false;
       await tester.pumpWidget(
-        EscopoIdiomaApp(
-          notificador: ControladorIdiomaApp.instancia.notificadorIdioma,
+        TranslationProvider(
           child: MaterialApp(
             theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
             home: StatefulBuilder(
@@ -80,7 +80,10 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(find.textContaining('BETA'), findsNothing);
-        expect(find.textContaining('EXPERIMEN'), findsOneWidget);
+        expect(
+          find.text(t.configuracoes.exploracaoClimaBetaTitulo),
+          findsOneWidget,
+        );
       }
     },
   );

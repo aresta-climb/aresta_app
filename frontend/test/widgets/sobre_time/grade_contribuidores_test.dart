@@ -18,7 +18,6 @@ MembroContribuidor _membro(String id, String nome) => MembroContribuidor(
         data: DateTime.utc(2026, 1, 1),
         precisao: PrecisaoDataContribuicao.mes,
       ),
-      resumo: const {'pt': 'Resumo'},
     );
 
 void main() {

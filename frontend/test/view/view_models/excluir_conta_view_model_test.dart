@@ -3,7 +3,8 @@
 
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:frontend/idioma/tradutor_app.dart';
+import 'package:frontend/i18n/generated/strings.g.dart';
+import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/utils/validador_confirmacao_exclusao_conta.dart';
 import 'package:frontend/view/view_models/excluir_conta_view_model.dart';
 
@@ -148,7 +149,7 @@ void main() {
 
         expect(sucesso, isFalse);
         expect(vm.excluindo, isFalse);
-        expect(vm.mensagemErro, tr(ChaveTexto.perfilErroExcluirConta));
+        expect(vm.mensagemErro, t.perfil.erroExcluirConta);
       },
     );
 

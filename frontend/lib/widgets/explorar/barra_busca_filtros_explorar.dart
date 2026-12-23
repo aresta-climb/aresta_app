@@ -3,7 +3,7 @@
 
 import 'package:flutter/material.dart';
 
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 import '../../utils/filtro_grau_escalada.dart';
 import '../../view/function_library/biblioteca_funcoes_comuns.dart';
@@ -89,7 +89,7 @@ class _BarraBuscaFiltrosExplorarState extends State<BarraBuscaFiltrosExplorar> {
         final sugestoes = vm.sugestoesBuscaComLocalizacao;
 
         return Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 0),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -129,9 +129,7 @@ class _BarraBuscaFiltrosExplorarState extends State<BarraBuscaFiltrosExplorar> {
                                 decoration: InputDecoration(
                                   isDense: true,
                                   border: InputBorder.none,
-                                  hintText: context.tr(
-                                    ChaveTexto.explorarBuscaHint,
-                                  ),
+                                  hintText: context.textos.explorar.buscaHint,
                                   hintStyle: TextStyle(
                                     color: colors.ashGrey,
                                     fontSize: 13,
@@ -235,9 +233,7 @@ class _BarraBuscaFiltrosExplorarState extends State<BarraBuscaFiltrosExplorar> {
                       ),
                       child: IconButton(
                         padding: EdgeInsets.zero,
-                        tooltip: context.tr(
-                          ChaveTexto.comumSincronizarServingTooltip,
-                        ),
+                        tooltip: context.textos.comum.sincronizarServingTooltip,
                         icon: Icon(
                           Icons.sync_rounded,
                           size: 18,
@@ -261,7 +257,7 @@ class _BarraBuscaFiltrosExplorarState extends State<BarraBuscaFiltrosExplorar> {
                       ),
                       child: IconButton(
                         padding: EdgeInsets.zero,
-                        tooltip: context.tr(ChaveTexto.explorarTrocarServing),
+                        tooltip: context.textos.explorar.trocarServing,
                         icon: Icon(
                           Icons.dns_outlined,
                           size: 18,
@@ -396,7 +392,7 @@ class _BarraBuscaFiltrosExplorarState extends State<BarraBuscaFiltrosExplorar> {
       chips.add(
         _ChipFiltroRemovivel(
           key: const Key('chip_ativo_grau_via'),
-          rotulo: '${context.tr(ChaveTexto.modVias)} $resumo',
+          rotulo: '${context.textos.modalidades.vias} $resumo',
           aoRemover: () => vm.definirFaixaGrauVia(null, null),
         ),
       );
@@ -410,7 +406,7 @@ class _BarraBuscaFiltrosExplorarState extends State<BarraBuscaFiltrosExplorar> {
       chips.add(
         _ChipFiltroRemovivel(
           key: const Key('chip_ativo_grau_boulder'),
-          rotulo: '${context.tr(ChaveTexto.modBoulder)} $resumo',
+          rotulo: '${context.textos.modalidades.boulder} $resumo',
           aoRemover: () => vm.definirFaixaGrauBoulder(null, null),
         ),
       );
@@ -419,10 +415,7 @@ class _BarraBuscaFiltrosExplorarState extends State<BarraBuscaFiltrosExplorar> {
       chips.add(
         _ChipFiltroRemovivel(
           key: const Key('chip_ativo_raio'),
-          rotulo: context.tr(
-            ChaveTexto.explorarAteKm,
-            {'km': vm.raioMaximoKm!.toInt()},
-          ),
+          rotulo: context.textos.explorar.ateKm(km: vm.raioMaximoKm!.toInt()),
           aoRemover: () => vm.definirRaioMaximoKm(null),
         ),
       );
@@ -431,7 +424,7 @@ class _BarraBuscaFiltrosExplorarState extends State<BarraBuscaFiltrosExplorar> {
       chips.add(
         _ChipFiltroRemovivel(
           key: const Key('chip_ativo_offline'),
-          rotulo: context.tr(ChaveTexto.explorarSalvosOffline),
+          rotulo: context.textos.explorar.salvosOffline,
           aoRemover: () => vm.definirApenasSalvosOffline(false),
         ),
       );
@@ -454,7 +447,7 @@ class _ChipFiltroRemovivel extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     return Padding(
-      padding: const EdgeInsets.only(right: 6),
+      padding: const EdgeInsetsDirectional.only(end: 6),
       child: Material(
         color: const Color(0xE618202A),
         borderRadius: BorderRadius.circular(16),
