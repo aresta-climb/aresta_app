@@ -74,9 +74,9 @@ void main() {
   }
 
   final defaultFiles = {
-    'legal/repo/public/docs/pt/termos-de-uso.md':
-        '### TERMOS DE USO E ACEITAÇÃO DE RISCOS\nConsulte a [Política de Privacidade](#privacy-policy).',
-    'legal/repo/public/docs/pt/politica-de-privacidade.md':
+    'legal/repo/public/docs/termos-de-uso.md':
+        '### TERMOS DE USO E ACEITAÇÃO DE RISCOS\nConsulte a [Política de Privacidade](/politica-de-privacidade).',
+    'legal/repo/public/docs/politica-de-privacidade.md':
         'Política de privacidade em português.',
     'legal/repo/public/docs/ja/termos-de-uso.md':
         '### 利用規約\n[プライバシーポリシー](#privacy-policy)をご確認ください。',
