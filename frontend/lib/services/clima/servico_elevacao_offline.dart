@@ -12,6 +12,73 @@ import '../../utils/codificador_malha_binaria.dart';
 import '../firebase/app_logger.dart';
 import 'servico_clima_altimetria.dart';
 
+/// Snapshot imutável e enviável entre Isolates (`Isolate.run`) da altimetria regional e malhas DEM `30m`.
+///
+/// Desacopla a amostragem matemática `O(1)` de [ChangeNotifier] e [AssetBundle], permitindo que
+/// a extração de isolinhas (`Marching Squares` + `Chaikin`) execute inteiramente fora do UI Isolate.
+class SnapshotElevacaoOffline {
+  final GradeElevacaoRegionalOffline? gradeRegional;
+  final List<({double lat, double lon, CotaAltimetricaPico cota})> malhasLocais;
+
+  const SnapshotElevacaoOffline({
+    required this.gradeRegional,
+    required this.malhasLocais,
+  });
+
+  /// Amostra em `O(1)` a cota SRTM real combinando grade regional e malha local `30m`.
+  double? amostrarElevacaoReal({
+    required double latitude,
+    required double longitude,
+  }) {
+    final cotaRegional = gradeRegional?.amostrarBilinear(latitude, longitude);
+    final cotaLocal = _amostrarMalhaLocalPico(latitude, longitude);
+    if (cotaLocal == null) return cotaRegional;
+    if (cotaRegional == null) return cotaLocal.cota;
+    return cotaRegional * (1.0 - cotaLocal.peso) +
+        cotaLocal.cota * cotaLocal.peso;
+  }
+
+  ({double cota, double peso})? _amostrarMalhaLocalPico(
+    double lat,
+    double lon,
+  ) {
+    for (final item in malhasLocais) {
+      final cotaPico = item.cota;
+      final raio = cotaPico.raioGradeDemGraus;
+      final dLat = lat - item.lat;
+      final dLon = lon - item.lon;
+      if (dLat.abs() > raio || dLon.abs() > raio) continue;
+
+      final n = cotaPico.dimensaoGradeDem;
+      final u = ((dLon / raio) + 1.0) * 0.5 * (n - 1);
+      final v = ((dLat / raio) + 1.0) * 0.5 * (n - 1);
+      final i0 = u.floor().clamp(0, n - 1);
+      final j0 = v.floor().clamp(0, n - 1);
+      final i1 = math.min(n - 1, i0 + 1);
+      final j1 = math.min(n - 1, j0 + 1);
+      final tx = (u - i0).clamp(0.0, 1.0);
+      final ty = (v - j0).clamp(0.0, 1.0);
+
+      final g = cotaPico.gradeDemMetros;
+      final z00 = g[j0 * n + i0].toDouble();
+      final z10 = g[j0 * n + i1].toDouble();
+      final z01 = g[j1 * n + i0].toDouble();
+      final z11 = g[j1 * n + i1].toDouble();
+      final topo = z00 + (z10 - z00) * tx;
+      final base = z01 + (z11 - z01) * tx;
+      final valor = topo + (base - topo) * ty;
+
+      final fracRadial = (math.sqrt(dLat * dLat + dLon * dLon) / raio).clamp(
+        0.0,
+        1.0,
+      );
+      final cosseno = math.cos(fracRadial * math.pi * 0.5);
+      return (cota: valor, peso: cosseno * cosseno);
+    }
+    return null;
+  }
+}
+
 /// Serviço de altimetria 100% offline-first + Supabase (zero chamadas diretas a provedores externos).
 ///
 /// Decodifica fora do UI Isolate (`Isolate.run`) a grade regional SRTM pré-processada em
@@ -40,6 +107,8 @@ class ServicoElevacaoOffline extends ChangeNotifier {
   final Map<String, ({double lat, double lon})> _coordenadasPorPico = {};
 
   GradeElevacaoRegionalOffline? _gradeRegionalOffline;
+  SnapshotElevacaoOffline? _snapshotCacheado;
+  int _versaoSnapshotCacheado = -1;
   bool _inicializado = false;
   bool _descartado = false;
   int _versaoDados = 0;
@@ -173,24 +242,13 @@ class ServicoElevacaoOffline extends ChangeNotifier {
     return false;
   }
 
-  /// Amostra sincronamente em `O(1)` a cota SRTM real (100% offline e invariante ao `LOD`).
-  double? amostrarElevacaoReal({
-    required double latitude,
-    required double longitude,
-  }) {
-    final cotaRegional =
-        _gradeRegionalOffline?.amostrarBilinear(latitude, longitude);
-    final cotaLocal = _amostrarMalhaLocalPico(latitude, longitude);
-    if (cotaLocal == null) return cotaRegional;
-    if (cotaRegional == null) return cotaLocal.cota;
-    return cotaRegional * (1.0 - cotaLocal.peso) +
-        cotaLocal.cota * cotaLocal.peso;
-  }
-
-  ({double cota, double peso})? _amostrarMalhaLocalPico(
-    double lat,
-    double lon,
-  ) {
+  /// Constrói (ou reutiliza por [versaoDados]) um snapshot imutável enviável via `Isolate.run`.
+  SnapshotElevacaoOffline obterSnapshotEnviavel() {
+    final cacheado = _snapshotCacheado;
+    if (cacheado != null && _versaoSnapshotCacheado == _versaoDados) {
+      return cacheado;
+    }
+    final malhas = <({double lat, double lon, CotaAltimetricaPico cota})>[];
     for (final entry in _coordenadasPorPico.entries) {
       final coord = entry.value;
       final cotaPico = _cotasLocaisPorPico[entry.key];
@@ -200,39 +258,26 @@ class ServicoElevacaoOffline extends ChangeNotifier {
               cotaPico.dimensaoGradeDem * cotaPico.dimensaoGradeDem) {
         continue;
       }
-      final raio = cotaPico.raioGradeDemGraus;
-      final dLat = lat - coord.lat;
-      final dLon = lon - coord.lon;
-      if (dLat.abs() > raio || dLon.abs() > raio) continue;
-
-      final n = cotaPico.dimensaoGradeDem;
-      final u = ((dLon / raio) + 1.0) * 0.5 * (n - 1);
-      final v = ((dLat / raio) + 1.0) * 0.5 * (n - 1);
-      final i0 = u.floor().clamp(0, n - 1);
-      final j0 = v.floor().clamp(0, n - 1);
-      final i1 = math.min(n - 1, i0 + 1);
-      final j1 = math.min(n - 1, j0 + 1);
-      final tx = (u - i0).clamp(0.0, 1.0);
-      final ty = (v - j0).clamp(0.0, 1.0);
-
-      final g = cotaPico.gradeDemMetros;
-      final z00 = g[j0 * n + i0].toDouble();
-      final z10 = g[j0 * n + i1].toDouble();
-      final z01 = g[j1 * n + i0].toDouble();
-      final z11 = g[j1 * n + i1].toDouble();
-      final topo = z00 + (z10 - z00) * tx;
-      final base = z01 + (z11 - z01) * tx;
-      final valor = topo + (base - topo) * ty;
-
-      final fracRadial = (math.sqrt(dLat * dLat + dLon * dLon) / raio).clamp(
-        0.0,
-        1.0,
-      );
-      final cosseno = math.cos(fracRadial * math.pi * 0.5);
-      return (cota: valor, peso: cosseno * cosseno);
+      malhas.add((lat: coord.lat, lon: coord.lon, cota: cotaPico));
     }
-    return null;
+    final novo = SnapshotElevacaoOffline(
+      gradeRegional: _gradeRegionalOffline,
+      malhasLocais: List<({double lat, double lon, CotaAltimetricaPico cota})>.unmodifiable(malhas),
+    );
+    _snapshotCacheado = novo;
+    _versaoSnapshotCacheado = _versaoDados;
+    return novo;
   }
+
+  /// Amostra sincronamente em `O(1)` a cota SRTM real (100% offline e invariante ao `LOD`).
+  double? amostrarElevacaoReal({
+    required double latitude,
+    required double longitude,
+  }) =>
+      obterSnapshotEnviavel().amostrarElevacaoReal(
+        latitude: latitude,
+        longitude: longitude,
+      );
 
   @override
   void dispose() {
