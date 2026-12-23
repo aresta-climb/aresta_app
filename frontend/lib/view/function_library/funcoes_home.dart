@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import '../../services/repositorio_dataset.dart';
@@ -16,7 +17,6 @@ import '../../widgets/home/secao_croquis_salvos_home.dart';
 import '../../widgets/home/secao_guia_rapido_home.dart';
 import '../../widgets/carrossel_picos_proximos.dart';
 import '../../widgets/busca_global.dart';
-import '../../services/http/sync_service.dart';
 import '../../widgets/app_bar_home_aresta.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../services/dataset/modelos/metadados_indice.dart';
@@ -183,26 +183,42 @@ Future<void> handlePicoSelection(
 
   if (!context.mounted) return;
 
-  showDialog(
-    context: context,
+  final navegadorRaiz = Navigator.of(context, rootNavigator: true);
+  final coresIniciais = context.colors;
+  final rotaCarregamento = RawDialogRoute<void>(
     barrierDismissible: false,
-    builder: (context) => Center(
-      child: CircularProgressIndicator(color: context.colors.beastHide),
+    barrierColor: Colors.black54,
+    pageBuilder: (_, _, _) => PopScope(
+      canPop: false,
+      child: Center(
+        child: CircularProgressIndicator(color: coresIniciais.beastHide),
+      ),
     ),
   );
+  unawaited(navegadorRaiz.push<void>(rotaCarregamento));
 
-  Croqui? croqui = await datasetRepo.getCroqui(id);
+  Croqui? croqui;
+  try {
+    croqui = await datasetRepo.getCroqui(id);
+  } finally {
+    if (rotaCarregamento.isActive && navegadorRaiz.mounted) {
+      navegadorRaiz.removeRoute(rotaCarregamento);
+    }
+  }
 
-  if (!context.mounted) return;
-
-  Navigator.of(context, rootNavigator: true).pop();
+  final ctxAtivo = context.mounted
+      ? context
+      : (TreeNavigationWrapper.navKey.currentContext ?? navegadorRaiz.context);
+  if (!navegadorRaiz.mounted || !ctxAtivo.mounted) return;
+  final coresAtivas =
+      Theme.of(ctxAtivo).extension<AppColors>() ?? coresIniciais;
 
   if (croqui != null && croqui.picos.isNotEmpty) {
     datasetRepo.gerenciadorSessaoOnline.registrarCroquiOnline(id, croqui);
     datasetRepo.indexarMidiasDoCroqui(id, croqui);
 
     AppNav.toPico(
-      context,
+      ctxAtivo,
       pico: croqui.picos.first,
       croqui: croqui,
       cragId: id,
@@ -233,7 +249,7 @@ Future<void> handlePicoSelection(
       error: Exception('Croqui nulo ou sem picos após consulta ao armazenamento local'),
       stackTrace: StackTrace.current,
     );
-    ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.maybeOf(ctxAtivo)?.showSnackBar(
       SnackBar(
         content: Text(tr(ChaveTexto.homeErroAbrirSalvo)),
       ),
@@ -242,33 +258,33 @@ Future<void> handlePicoSelection(
     AppLogger.instance.logAviso(
       'Não foi possível abrir o croqui online $id (origem: $source): sem conexão ou indisponível.',
     );
-    ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.maybeOf(ctxAtivo)?.showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: context.colors.caveShadow,
+        backgroundColor: coresAtivas.caveShadow,
         content: Row(
           children: [
             Icon(
               Icons.cloud_off_outlined,
-              color: context.colors.beastHide,
+              color: coresAtivas.beastHide,
               size: 20,
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 tr(ChaveTexto.homeCroquiNaoSalvoOffline),
-                style: TextStyle(color: context.colors.chalkWhite),
+                style: TextStyle(color: coresAtivas.chalkWhite),
               ),
             ),
           ],
         ),
         action: SnackBarAction(
           label: tr(ChaveTexto.comumTentarNovamente),
-          textColor: context.colors.beastHide,
+          textColor: coresAtivas.beastHide,
           onPressed: () {
-            if (context.mounted) {
+            if (ctxAtivo.mounted) {
               handlePicoSelection(
-                context,
+                ctxAtivo,
                 datasetRepo,
                 pico,
                 source: source,
@@ -285,19 +301,10 @@ Future<void> handlePicoSelection(
 /// Constrói o corpo principal da página inicial refatorada (Dumb UI).
 Widget buildHomeBody(
   BuildContext context,
-  dynamic repoOuViewModel, [
-  dynamic syncOuOnSwitchTab,
-  Function(int)? onSwitchTab,
+  HomeViewModel viewModel, [
+  void Function(int)? onSwitchTab,
 ]) {
-  final HomeViewModel viewModel = repoOuViewModel is HomeViewModel
-      ? repoOuViewModel
-      : HomeViewModel(
-          datasetRepo: repoOuViewModel as DatasetRepository,
-          syncService: syncOuOnSwitchTab as SyncService,
-        );
-  final Function(int)? switchTabCallback = repoOuViewModel is HomeViewModel
-      ? (syncOuOnSwitchTab is Function(int) ? syncOuOnSwitchTab : onSwitchTab)
-      : onSwitchTab;
+  final void Function(int)? switchTabCallback = onSwitchTab;
 
   return Column(
     crossAxisAlignment: CrossAxisAlignment.start,
