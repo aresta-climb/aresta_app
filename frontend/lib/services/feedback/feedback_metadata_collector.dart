@@ -6,6 +6,7 @@
 library;
 
 import 'dart:io';
+import 'dart:isolate';
 import 'package:crypto/crypto.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
@@ -271,22 +272,7 @@ class FeedbackMetadataCollector {
           ? await getTempCachePathOverride!()
           : '${(await getTemporaryDirectory()).path}/temp_cache';
 
-      // 1. Auditoria do indice.binarypb local
-      final indiceFile = File('$docsPath/indice.binarypb');
-      Indice? indice;
-      if (indiceFile.existsSync()) {
-        final indiceBytes = indiceFile.readAsBytesSync();
-        indiceSha256 = sha256.convert(indiceBytes).toString();
-        try {
-          indice = Indice.fromBuffer(indiceBytes);
-        } catch (e) {
-          AppLogger.instance.logAviso(
-            '[FeedbackCollector] Erro ao decodificar indice.binarypb para auditoria: $e',
-          );
-        }
-      }
-
-      // Determina o cragId ativo em visualização
+      // Determina o cragId ativo em visualização antes de despachar para Isolate.run
       if (getCragIdOverride != null) {
         croquiId = getCragIdOverride!();
       } else {
@@ -303,127 +289,42 @@ class FeedbackMetadataCollector {
         }
       }
 
-      // 2. Se houver um croqui ativo, audita o modo de acesso (online vs offline) e integridade
+      bool? baixadoOfflineConhecido;
       if (croquiId != null && croquiId.isNotEmpty) {
-        bool baixadoOffline = false;
         if (getIsPicoDownloadedOverride != null) {
-          baixadoOffline = getIsPicoDownloadedOverride!(croquiId);
+          baixadoOfflineConhecido = getIsPicoDownloadedOverride!(croquiId);
         } else if (DatasetRepository.instance != null) {
-          baixadoOffline = DatasetRepository.instance!.isPicoDownloaded(croquiId);
-        } else {
-          final permanente = File('$docsPath/downloads/$croquiId/compilado.binarypb');
-          final legado = File('$docsPath/downloads/$croquiId/$croquiId.binarypb');
-          baixadoOffline = permanente.existsSync() || legado.existsSync();
-        }
-        modoAcessoCroqui = baixadoOffline ? 'offline' : 'online';
-
-        ResumoCroqui? resumo;
-        if (indice != null) {
-          for (final r in indice.croquis) {
-            if (r.id == croquiId) {
-              resumo = r;
-              break;
-            }
-          }
-        }
-
-        if (resumo != null) {
-          if (resumo.hasChecksumSha256Croqui() &&
-              resumo.checksumSha256Croqui.isNotEmpty) {
-            croquiSha256Esperado = resumo.checksumSha256Croqui;
-          }
-          if (resumo.hasChecksumSha256Thumbnail() &&
-              resumo.checksumSha256Thumbnail.isNotEmpty) {
-            thumbnailSha256Esperado = resumo.checksumSha256Thumbnail;
-          }
-        }
-
-        // Procura arquivo de croqui local (downloads permanente, legado ou temp_cache)
-        File? croquiFile;
-        final caminhoPermanente =
-            File('$docsPath/downloads/$croquiId/compilado.binarypb');
-        final caminhoLegado =
-            File('$docsPath/downloads/$croquiId/$croquiId.binarypb');
-
-        if (caminhoPermanente.existsSync()) {
-          croquiFile = caminhoPermanente;
-        } else if (caminhoLegado.existsSync()) {
-          croquiFile = caminhoLegado;
-        } else {
-          // Busca no temp_cache
-          if (croquiSha256Esperado != null) {
-            final cacheComHash = File(
-                '$tempCachePath/$croquiId/compilado.binarypb.$croquiSha256Esperado');
-            if (cacheComHash.existsSync()) {
-              croquiFile = cacheComHash;
-            }
-          }
-          if (croquiFile == null) {
-            final cacheSemHash =
-                File('$tempCachePath/$croquiId/compilado.binarypb');
-            if (cacheSemHash.existsSync()) {
-              croquiFile = cacheSemHash;
-            }
-          }
-        }
-
-        if (croquiFile != null && croquiFile.existsSync()) {
-          final croquiBytes = croquiFile.readAsBytesSync();
-          croquiSha256Real = sha256.convert(croquiBytes).toString();
-          if (croquiSha256Esperado != null &&
-              croquiSha256Esperado.isNotEmpty) {
-            croquiStatus = (croquiSha256Real == croquiSha256Esperado)
-                ? 'INTEGRO'
-                : 'DIVERGENTE';
-          } else {
-            croquiStatus = 'INTEGRO';
-          }
-        } else {
-          croquiStatus = 'NAO_BAIXADO';
-        }
-
-        // Procura arquivo de thumbnail local no caminho canônico ($downloadsRoot/thumbnails/<croquiId>.webp) ou em temp_cache
-        File? thumbFile;
-        final downloadsPath = DatasetRepository.instance != null
-            ? DatasetRepository.instance!.editorDeCroqui.downloadsPath(docsPath)
-            : '$docsPath/downloads';
-        final thumbDownloads = File('$downloadsPath/thumbnails/$croquiId.webp');
-
-        if (thumbDownloads.existsSync()) {
-          thumbFile = thumbDownloads;
-        } else {
-          if (thumbnailSha256Esperado != null &&
-              thumbnailSha256Esperado.isNotEmpty) {
-            final cacheComHash = File(
-              '$tempCachePath/thumbnails/$croquiId.webp.$thumbnailSha256Esperado',
-            );
-            if (cacheComHash.existsSync()) {
-              thumbFile = cacheComHash;
-            }
-          }
-          if (thumbFile == null) {
-            final thumbCache = File('$tempCachePath/thumbnails/$croquiId.webp');
-            if (thumbCache.existsSync()) {
-              thumbFile = thumbCache;
-            }
-          }
-        }
-
-        if (thumbFile != null && thumbFile.existsSync()) {
-          final thumbBytes = thumbFile.readAsBytesSync();
-          thumbnailSha256Real = sha256.convert(thumbBytes).toString();
-          if (thumbnailSha256Esperado != null &&
-              thumbnailSha256Esperado.isNotEmpty) {
-            thumbnailStatus = (thumbnailSha256Real == thumbnailSha256Esperado)
-                ? 'INTEGRO'
-                : 'DIVERGENTE';
-          } else {
-            thumbnailStatus = 'INTEGRO';
-          }
-        } else {
-          thumbnailStatus = 'NAO_BAIXADO';
+          baixadoOfflineConhecido =
+              DatasetRepository.instance!.isPicoDownloaded(croquiId);
         }
       }
+
+      final downloadsPath = DatasetRepository.instance != null
+          ? DatasetRepository.instance!.editorDeCroqui.downloadsPath(docsPath)
+          : '$docsPath/downloads';
+
+      final auditoria = await _auditarIntegridadeEmIsolate(
+        docsPath: docsPath,
+        downloadsPath: downloadsPath,
+        tempCachePath: tempCachePath,
+        croquiId: croquiId,
+        baixadoOfflineConhecido: baixadoOfflineConhecido,
+      );
+
+      if (auditoria.erroDecodificacaoIndice != null) {
+        AppLogger.instance.logAviso(
+          '[FeedbackCollector] Erro ao decodificar indice.binarypb para auditoria: ${auditoria.erroDecodificacaoIndice}',
+        );
+      }
+
+      indiceSha256 = auditoria.indiceSha256;
+      croquiSha256Esperado = auditoria.croquiSha256Esperado;
+      croquiSha256Real = auditoria.croquiSha256Real;
+      croquiStatus = auditoria.croquiStatus;
+      thumbnailSha256Esperado = auditoria.thumbnailSha256Esperado;
+      thumbnailSha256Real = auditoria.thumbnailSha256Real;
+      thumbnailStatus = auditoria.thumbnailStatus;
+      modoAcessoCroqui = auditoria.modoAcessoCroqui;
     } catch (e, stackTrace) {
       AppLogger.instance.logAviso(
         '[FeedbackCollector] Falha ao coletar integridade criptográfica: $e\n$stackTrace',
@@ -467,6 +368,137 @@ class FeedbackMetadataCollector {
       breadcrumbs: breadcrumbs,
     );
   }
+
+  /// Executa toda leitura de bytes, hashing SHA-256 e desserialização `Indice.fromBuffer` fora do UI Isolate.
+  static Future<
+      ({
+        String? indiceSha256,
+        String? croquiSha256Esperado,
+        String? croquiSha256Real,
+        String? croquiStatus,
+        String? thumbnailSha256Esperado,
+        String? thumbnailSha256Real,
+        String? thumbnailStatus,
+        String? modoAcessoCroqui,
+        String? erroDecodificacaoIndice,
+      })> _auditarIntegridadeEmIsolate({
+    required String docsPath,
+    required String downloadsPath,
+    required String tempCachePath,
+    required String? croquiId,
+    required bool? baixadoOfflineConhecido,
+  }) =>
+      Isolate.run(() async {
+        Future<File?> primeiroExistente(List<String> caminhos) async {
+          for (final c in caminhos) {
+            final f = File(c);
+            if (await f.exists()) return f;
+          }
+          return null;
+        }
+
+        Future<({String? hashReal, String status})> auditarArquivo(
+          File? arquivo,
+          String? hashEsperado,
+        ) async {
+          if (arquivo == null) {
+            return (hashReal: null, status: 'NAO_BAIXADO');
+          }
+          final bytes = await arquivo.readAsBytes();
+          final hashReal = sha256.convert(bytes).toString();
+          final status = (hashEsperado == null || hashReal == hashEsperado)
+              ? 'INTEGRO'
+              : 'DIVERGENTE';
+          return (hashReal: hashReal, status: status);
+        }
+
+        String? indiceSha256;
+        String? erroIndice;
+        Indice? indice;
+        final indiceFile = File('$docsPath/indice.binarypb');
+        if (await indiceFile.exists()) {
+          final indiceBytes = await indiceFile.readAsBytes();
+          indiceSha256 = sha256.convert(indiceBytes).toString();
+          try {
+            indice = Indice.fromBuffer(indiceBytes);
+          } catch (e) {
+            erroIndice = e.toString();
+          }
+        }
+
+        if (croquiId == null || croquiId.isEmpty) {
+          return (
+            indiceSha256: indiceSha256,
+            croquiSha256Esperado: null,
+            croquiSha256Real: null,
+            croquiStatus: null,
+            thumbnailSha256Esperado: null,
+            thumbnailSha256Real: null,
+            thumbnailStatus: null,
+            modoAcessoCroqui: null,
+            erroDecodificacaoIndice: erroIndice,
+          );
+        }
+
+        final caminhoPerm = '$docsPath/downloads/$croquiId/compilado.binarypb';
+        final caminhoLeg = '$docsPath/downloads/$croquiId/$croquiId.binarypb';
+        final baixadoOffline = baixadoOfflineConhecido ??
+            (await File(caminhoPerm).exists() ||
+                await File(caminhoLeg).exists());
+
+        String? croquiSha256Esperado;
+        String? thumbnailSha256Esperado;
+        if (indice != null) {
+          for (final r in indice.croquis) {
+            if (r.id == croquiId) {
+              if (r.hasChecksumSha256Croqui() &&
+                  r.checksumSha256Croqui.isNotEmpty) {
+                croquiSha256Esperado = r.checksumSha256Croqui;
+              }
+              if (r.hasChecksumSha256Thumbnail() &&
+                  r.checksumSha256Thumbnail.isNotEmpty) {
+                thumbnailSha256Esperado = r.checksumSha256Thumbnail;
+              }
+              break;
+            }
+          }
+        }
+
+        final croquiFile = await primeiroExistente([
+          caminhoPerm,
+          caminhoLeg,
+          if (croquiSha256Esperado != null)
+            '$tempCachePath/$croquiId/compilado.binarypb.$croquiSha256Esperado',
+          '$tempCachePath/$croquiId/compilado.binarypb',
+        ]);
+        final resultadoCroqui = await auditarArquivo(
+          croquiFile,
+          croquiSha256Esperado,
+        );
+
+        final thumbFile = await primeiroExistente([
+          '$downloadsPath/thumbnails/$croquiId.webp',
+          if (thumbnailSha256Esperado != null)
+            '$tempCachePath/thumbnails/$croquiId.webp.$thumbnailSha256Esperado',
+          '$tempCachePath/thumbnails/$croquiId.webp',
+        ]);
+        final resultadoThumb = await auditarArquivo(
+          thumbFile,
+          thumbnailSha256Esperado,
+        );
+
+        return (
+          indiceSha256: indiceSha256,
+          croquiSha256Esperado: croquiSha256Esperado,
+          croquiSha256Real: resultadoCroqui.hashReal,
+          croquiStatus: resultadoCroqui.status,
+          thumbnailSha256Esperado: thumbnailSha256Esperado,
+          thumbnailSha256Real: resultadoThumb.hashReal,
+          thumbnailStatus: resultadoThumb.status,
+          modoAcessoCroqui: baixadoOffline ? 'offline' : 'online',
+          erroDecodificacaoIndice: erroIndice,
+        );
+      });
 
   /// Constrói uma representação em string do caminho canônico mais curto percorrido na árvore.
   String _getNodePath(dynamic node) {
