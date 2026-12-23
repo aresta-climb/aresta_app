@@ -31,6 +31,7 @@ import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/idioma/tradutor_app.dart';
 import 'package:frontend/theme/cores_app.dart';
+import 'package:frontend/theme/temas.dart';
 import 'package:frontend/widgets/bottom_sheets/modal_croqui_sem_conexao.dart';
 import 'package:frontend/widgets/compartilhamento/modal_compartilhamento_entidade.dart';
 import 'package:frontend/widgets/folha_estimativa_viagem_pico.dart';
@@ -1566,6 +1567,123 @@ void main() {
         expect(controller.currentNode, isA<PicoNode>());
         expect(find.byType(ModalConfirmacaoSaida), findsOneWidget);
         await tester.pump(const Duration(milliseconds: 600));
+      },
+    );
+
+    testWidgets(
+      'AppNav.home a partir de subpágina profunda de croqui online aciona Guardião e conclui ida direta para HomeNode, e aba Perfil exibe contagem de croquis offline do datasetRepo injetado',
+      (tester) async {
+        ModalConfirmacaoSaida.resetarSessaoParaTestes(
+          relogio: () => DateTime(2026, 12, 22, 10, 0),
+        );
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final repoCaderneta = RepositorioCadernetaLocal(preferencias: prefs);
+        await repoCaderneta.inicializar();
+        RepositorioCadernetaLocal.instancia = repoCaderneta;
+        final servicoAuth = ServicoAutenticacaoFake(repositorio: repoCaderneta);
+        ServicoAutenticacaoLocal.instancia = servicoAuth;
+        addTearDown(() {
+          ServicoAutenticacaoLocal.redefinirParaTestes();
+          ModalConfirmacaoSaida.resetarSessaoParaTestes();
+        });
+
+        final croquiOnline = Croqui(
+          id: 'online_home_guard',
+          nome: 'Pedra Online Guard',
+          picos: [
+            Pico(
+              nome: 'Pedra Online Guard',
+              descricao: 'Acesso trilha',
+            ),
+          ],
+        );
+        final croquiOfflineSalvo = Croqui(
+          id: 'offline_salvo_1',
+          nome: 'Salvo 1',
+          picos: [Pico(nome: 'Salvo 1')],
+        );
+        repo.gerenciadorSessaoOnline.registrarCroquiOnline(
+          'online_home_guard',
+          croquiOnline,
+        );
+        repo.activeDataset.value = TopoDataset(
+          picosDisponiveis: [
+            ResumoPico(
+              id: 'online_home_guard',
+              nome: 'Pedra Online Guard',
+              local: 'MG',
+              isDownloaded: false,
+            ),
+          ],
+          picosBaixados: [
+            ResumoPico(
+              id: 'offline_salvo_1',
+              nome: 'Salvo 1',
+              local: 'MG',
+              isDownloaded: true,
+              pico: croquiOfflineSalvo.picos.first,
+              croqui: croquiOfflineSalvo,
+            ),
+          ],
+          croquisBaixados: [croquiOfflineSalvo],
+        );
+
+        final controller = TreeNavigationController();
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: construirTemaEscuro(),
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: repo,
+              syncService: syncService,
+              treeController: controller,
+            ),
+          ),
+        );
+        await tester.pump();
+
+        // 1. Entra em Browse -> Pico -> ExplorarLocalPage e aciona AppNav.home (retorno direto à Home)
+        controller.navigateTo(const BrowseNode(HomeNode()));
+        controller.navigateTo(
+          PicoNode(cragId: 'online_home_guard', parent: controller.currentNode),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        controller.navigateTo(
+          ExplorarLocalNode(
+            cragId: 'online_home_guard',
+            parent: controller.currentNode,
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.byType(ExplorarLocalPage), findsOneWidget);
+
+        final ctxSubpagina = tester.element(find.byType(ExplorarLocalPage));
+        AppNav.home(ctxSubpagina);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        // Guardião intercepta antes de sair da árvore do croqui
+        expect(find.byType(ModalConfirmacaoSaida), findsOneWidget);
+        expect(controller.currentNode, isA<ExplorarLocalNode>());
+
+        // Ao confirmar "Sair sem Salvar", vai DIRETO para HomeNode (e não apenas 1 nível para PicoNode!)
+        await tester.tap(find.text('Sair sem Salvar'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(ModalConfirmacaoSaida), findsNothing);
+        expect(controller.currentNode, isA<HomeNode>());
+
+        // 2. Autentica e abre a aba Perfil (índice 3): deve exibir "(1)" vindo do datasetRepo injetado!
+        await servicoAuth.entrarComGoogle();
+        await tester.pump();
+        TreeNavigationWrapper.switchTab(3);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.textContaining('(1)'), findsOneWidget);
       },
     );
   });
