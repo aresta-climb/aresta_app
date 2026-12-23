@@ -9,6 +9,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
+import 'package:frontend/aresta_api/proto/generated/traducao_croqui.pb.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/http/sync_isolate.dart';
 
@@ -852,7 +853,7 @@ void main() {
         final bytesEn = PacoteTraducaoCroqui(
           croquiUid: 'CrqTrad0000001',
           idioma: 'en',
-          idiomaOriginal: 'pt',
+          idiomaOriginal: 'pt-BR',
         ).writeToBuffer();
         final hashEn = sha256.convert(bytesEn).toString();
         final enFile = File('${traducoesDir.path}/en.binarypb')

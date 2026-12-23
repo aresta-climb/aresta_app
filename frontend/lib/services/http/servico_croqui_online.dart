@@ -429,9 +429,10 @@ class ServicoCroquiOnline {
   /// cache volátil (`temp_cache/<picoId>/traducoes/<idioma>.binarypb.<sha256>`).
   ///
   /// Retorna `null` sem requisição HTTP quando [idioma] coincide com `croqui.idiomaOriginal`
-  /// ou quando o pacote não está listado em `croqui.arquivosExternos`. Em caso de divergência
-  /// de SHA-256 ou falha HTTP definitiva (não-offline), reporta imediatamente ao Sentry via
-  /// [AppLogger.logFalhaSyncOuDownload] e retorna `null` para fallback explícito ao original.
+  /// ou quando o pacote não consta em `croqui.precomputados.idiomasTraducaoDisponiveis` /
+  /// `croqui.arquivosExternos`. Em caso de divergência de SHA-256 ou falha HTTP definitiva
+  /// (não-offline), reporta imediatamente ao Sentry via [AppLogger.logFalhaSyncOuDownload]
+  /// e retorna `null` para fallback explícito ao original.
   Future<Uint8List?> carregarPacoteTraducaoRemoto({
     required String urlDiretorioCroqui,
     required String picoId,
@@ -450,22 +451,23 @@ class ServicoCroquiOnline {
       return null;
     }
 
-    final caminhoEsperado = 'traducoes/$idiomaAlvo.binarypb';
-    ArquivoExterno? entrada;
-    for (final ext in croqui.arquivosExternos) {
-      if (ext.caminho.replaceFirst(RegExp(r'^/'), '') == caminhoEsperado) {
-        entrada = ext;
-        break;
-      }
-    }
-    if (entrada == null || entrada.checksumSha256.trim().isEmpty) {
+    final localizado = ResolvedorTraducaoCroqui.localizarPacoteDisponivel(
+      croqui,
+      idiomaAlvo,
+    );
+    final entrada = localizado?.entrada;
+    if (localizado == null ||
+        entrada == null ||
+        entrada.checksumSha256.trim().isEmpty) {
       return null;
     }
 
+    final idiomaArquivo = localizado.idiomaResolvido;
+    final caminhoEsperado = 'traducoes/$idiomaArquivo.binarypb';
     final checksumEsperado = entrada.checksumSha256.trim();
     final cacheDir = await _obterDiretorioCache();
     final pastaTraducoes = '$cacheDir/$picoId/traducoes';
-    final nomeArquivo = '$idiomaAlvo.binarypb';
+    final nomeArquivo = '$idiomaArquivo.binarypb';
     final arquivoCache = File('$pastaTraducoes/$nomeArquivo.$checksumEsperado');
 
     if (await arquivoCache.exists()) {

@@ -103,9 +103,12 @@ class GerenciadorTraducaoCroqui {
     final alvo = idiomaAtivo;
     final original =
         ResolvedorTraducaoCroqui.normalizarCodigoIdioma(croqui.idiomaOriginal);
-    final entrada = _localizarEntradaTraducao(croqui, alvo);
+    final localizado =
+        ResolvedorTraducaoCroqui.localizarPacoteDisponivel(croqui, alvo);
+    final idiomaArquivo = localizado?.idiomaResolvido ?? alvo;
+    final entrada = localizado?.entrada;
     final checksumEsperado = entrada?.checksumSha256.trim() ?? '';
-    final chave = '$alvo::$original::$checksumEsperado';
+    final chave = '$idiomaArquivo::$original::$checksumEsperado';
 
     if (!forcarRecarga &&
         _chaveCarregadaPorPico[picoId] == chave &&
@@ -138,10 +141,10 @@ class GerenciadorTraducaoCroqui {
     final dirOffline = await _resolverDiretorioOffline(picoId);
     if (dirOffline != null && dirOffline.isNotEmpty) {
       bytesPacote = await _lerEValidarOfflineEmIsolate(
-        caminhoArquivo: '$dirOffline/traducoes/$alvo.binarypb',
+        caminhoArquivo: '$dirOffline/traducoes/$idiomaArquivo.binarypb',
         checksumEsperado: checksumEsperado,
         picoId: picoId,
-        idioma: alvo,
+        idioma: idiomaArquivo,
       );
     } else if (_servicoCroquiOnline != null) {
       final urlDir = _resolverUrlDiretorioOnline(picoId);
@@ -150,7 +153,7 @@ class GerenciadorTraducaoCroqui {
           urlDiretorioCroqui: urlDir,
           picoId: picoId,
           croqui: croqui,
-          idioma: alvo,
+          idioma: idiomaArquivo,
         );
       }
     }
@@ -237,19 +240,6 @@ class GerenciadorTraducaoCroqui {
         garantirCarregado(entrada.key, entrada.value, forcarRecarga: true),
       );
     }
-  }
-
-  static ArquivoExterno? _localizarEntradaTraducao(
-    Croqui croqui,
-    String idioma,
-  ) {
-    final caminhoEsperado = 'traducoes/$idioma.binarypb';
-    for (final ext in croqui.arquivosExternos) {
-      if (ext.caminho.replaceFirst(RegExp(r'^/'), '') == caminhoEsperado) {
-        return ext;
-      }
-    }
-    return null;
   }
 
   static Future<Uint8List?> _lerEValidarOfflineEmIsolate({

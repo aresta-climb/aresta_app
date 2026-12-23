@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
+import 'package:frontend/aresta_api/proto/generated/traducao_croqui.pb.dart';
 import 'package:frontend/i18n/generated/strings.g.dart';
 import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
@@ -78,65 +79,33 @@ void main() {
       croquiUid: 'CrqInt00000001',
       idioma: 'en',
       idiomaOriginal: 'pt-BR',
+      precomputados: PrecomputadosTraducaoCroqui(
+        origemGeral: OrigemTraducaoPacote_Enum.TOTALMENTE_IA,
+        totalCamposTraduzidos: 13,
+      ),
     )
       ..entidades['CrqInt00000001'] = (TraducaoEntidade()
-        ..campos['resumo'] = CampoTraduzido(
-          texto: 'Classic granite crag summary in English.',
-          origem: OrigemTraducao_Enum.IA,
-        )
-        ..campos['paginas.explorar.conteudo'] = CampoTraduzido(
-          texto: 'Access trail starts at the main gate.',
-          origem: OrigemTraducao_Enum.IA,
-        )
-        ..campos['paginas.regras.conteudo'] = CampoTraduzido(
-          texto: 'Pack out all trash and respect nesting areas.',
-          origem: OrigemTraducao_Enum.IA,
-        )
-        ..campos['paginas.comunidade.conteudo'] = CampoTraduzido(
-          texto: 'Local climbing association maintains the bolts.',
-          origem: OrigemTraducao_Enum.IA,
-        ))
+        ..campos['resumo'] = 'Classic granite crag summary in English.'
+        ..campos['paginas.explorar.conteudo'] =
+            'Access trail starts at the main gate.'
+        ..campos['paginas.regras.conteudo'] =
+            'Pack out all trash and respect nesting areas.'
+        ..campos['paginas.comunidade.conteudo'] =
+            'Local climbing association maintains the bolts.')
       ..entidades['PagInt00000001'] = (TraducaoEntidade()
-        ..campos['titulo'] = CampoTraduzido(
-          texto: 'Access Guide',
-          origem: OrigemTraducao_Enum.IA,
-        )
-        ..campos['subtitulo'] = CampoTraduzido(
-          texto: 'Gate hours and parking',
-          origem: OrigemTraducao_Enum.IA,
-        )
-        ..campos['conteudo'] = CampoTraduzido(
-          texto: 'Gate opens daily at 7am.',
-          origem: OrigemTraducao_Enum.IA,
-        ))
+        ..campos['titulo'] = 'Access Guide'
+        ..campos['subtitulo'] = 'Gate hours and parking'
+        ..campos['conteudo'] = 'Gate opens daily at 7am.')
       ..entidades['GrpInt00000001'] = (TraducaoEntidade()
-        ..campos['descricao'] = CampoTraduzido(
-          texto: 'South wall group description in English.',
-          origem: OrigemTraducao_Enum.IA,
-        ))
+        ..campos['descricao'] = 'South wall group description in English.')
       ..entidades['SetInt00000001'] = (TraducaoEntidade()
-        ..campos['descricao'] = CampoTraduzido(
-          texto: 'Sunny wall sector description in English.',
-          origem: OrigemTraducao_Enum.IA,
-        ))
+        ..campos['descricao'] = 'Sunny wall sector description in English.')
       ..entidades['EscInt00000001'] = (TraducaoEntidade()
-        ..campos['descricao'] = CampoTraduzido(
-          texto: 'Exposed dihedral climb in English.',
-          origem: OrigemTraducao_Enum.IA,
-        )
-        ..campos['equipamento_recomendado'] = CampoTraduzido(
-          texto: 'Double rack of cams up to #3.',
-          origem: OrigemTraducao_Enum.IA,
-        ))
+        ..campos['descricao'] = 'Exposed dihedral climb in English.'
+        ..campos['equipamento_recomendado'] = 'Double rack of cams up to #3.')
       ..entidades['EnfInt00000001'] = (TraducaoEntidade()
-        ..campos['descricao'] = CampoTraduzido(
-          texto: 'First pitch slab in English.',
-          origem: OrigemTraducao_Enum.IA,
-        )
-        ..campos['protecoes_moveis'] = CampoTraduzido(
-          texto: 'Small nuts and micro cams.',
-          origem: OrigemTraducao_Enum.IA,
-        ));
+        ..campos['descricao'] = 'First pitch slab in English.'
+        ..campos['protecoes_moveis'] = 'Small nuts and micro cams.');
 
     final bytesEn = Uint8List.fromList(pacoteEn.writeToBuffer());
     final shaEn = sha256.convert(bytesEn).toString();
@@ -189,6 +158,9 @@ void main() {
       id: 'pico_trad',
       uid: 'CrqInt00000001',
       idiomaOriginal: 'pt-BR',
+      precomputados: PrecomputadosCroqui(
+        idiomasTraducaoDisponiveis: ['en'],
+      ),
       arquivosExternos: [
         ArquivoExterno(caminho: 'traducoes/en.binarypb', checksumSha256: shaEn),
       ],

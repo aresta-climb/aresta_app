@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:mocktail/mocktail.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
+import 'package:frontend/aresta_api/proto/generated/traducao_croqui.pb.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:frontend/services/http/servico_croqui_online.dart';
 import 'package:frontend/services/dataset/sessao_online/gerenciador_sessao_online.dart';
@@ -860,14 +861,15 @@ void main() {
         final servidor = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         final requisicoes = <String>[];
         final entEn = TraducaoEntidade()
-          ..campos['resumo'] = CampoTraduzido(
-            texto: 'Online translated crag.',
-            origem: OrigemTraducao_Enum.IA,
-          );
+          ..campos['resumo'] = 'Online translated crag.';
         final pacoteEn = PacoteTraducaoCroqui(
           croquiUid: 'CrqOnl00000001',
           idioma: 'en',
-          idiomaOriginal: 'pt',
+          idiomaOriginal: 'pt-BR',
+          precomputados: PrecomputadosTraducaoCroqui(
+            origemGeral: OrigemTraducaoPacote_Enum.TOTALMENTE_IA,
+            totalCamposTraduzidos: 1,
+          ),
         )..entidades['CrqOnl00000001'] = entEn;
         final bytesEn = Uint8List.fromList(pacoteEn.writeToBuffer());
         final hashEn = sha256.convert(bytesEn).toString();
@@ -907,7 +909,10 @@ void main() {
           final croqui = Croqui(
             id: 'pico_onl',
             uid: 'CrqOnl00000001',
-            idiomaOriginal: 'pt',
+            idiomaOriginal: 'pt-BR',
+            precomputados: PrecomputadosCroqui(
+              idiomasTraducaoDisponiveis: ['en', 'ja', 'de'],
+            ),
             arquivosExternos: [
               ArquivoExterno(
                 caminho: 'traducoes/en.binarypb',

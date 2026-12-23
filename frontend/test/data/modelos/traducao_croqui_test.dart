@@ -4,37 +4,33 @@
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
+import 'package:frontend/aresta_api/proto/generated/traducao_croqui.pb.dart';
 import 'package:frontend/data/modelos/traducao_croqui.dart';
 
 void main() {
-  PacoteTraducaoCroqui criarPacoteExemplo() {
+  PacoteTraducaoCroqui criarPacoteExemplo({
+    OrigemTraducaoPacote_Enum origemGeral =
+        OrigemTraducaoPacote_Enum.TOTALMENTE_IA,
+    bool contemDesatualizada = false,
+  }) {
     final entCroqui = TraducaoEntidade()
-      ..campos['resumo'] = CampoTraduzido(
-        texto: 'Limestone crag in Minas Gerais.',
-        origem: OrigemTraducao_Enum.IA,
-        desatualizada: false,
-      )
-      ..campos['paginas.regras.conteudo'] = CampoTraduzido(
-        texto: 'Leave no trace.',
-        origem: OrigemTraducao_Enum.HUMANO,
-        desatualizada: false,
-      );
+      ..campos['resumo'] = 'Limestone crag in Minas Gerais.'
+      ..campos['paginas.regras.conteudo'] = 'Leave no trace.';
 
     final entVia = TraducaoEntidade()
-      ..campos['descricao'] = CampoTraduzido(
-        texto: 'Classic crimpy pitch.',
-        origem: OrigemTraducao_Enum.HUMANO,
-        desatualizada: true,
-      )
-      ..campos['vazio_ignorado'] = CampoTraduzido(
-        texto: '   ',
-        origem: OrigemTraducao_Enum.IA,
-      );
+      ..campos['descricao'] = 'Classic crimpy pitch.'
+      ..campos['vazio_ignorado'] = '   ';
 
     return PacoteTraducaoCroqui(
       croquiUid: 'CrqUid00000001',
       idioma: 'en',
       idiomaOriginal: 'pt-BR',
+      precomputados: PrecomputadosTraducaoCroqui(
+        origemGeral: origemGeral,
+        contemTraducaoDesatualizada: contemDesatualizada,
+        totalCamposTraduzidos: 3,
+        totalCamposDesatualizados: contemDesatualizada ? 1 : 0,
+      ),
     )
       ..entidades['CrqUid00000001'] = entCroqui
       ..entidades['ViaUid00000001'] = entVia;
@@ -42,7 +38,7 @@ void main() {
 
   group('ResolvedorTraducaoCroqui e EstadoTraducaoCroqui', () {
     test(
-      'deBytesEmIsolate decodifica PacoteTraducaoCroqui em background e resolve campos em O(1)',
+      'deBytesEmIsolate decodifica PacoteTraducaoCroqui enxuto em background e resolve campos em O(1)',
       () async {
         final bytes = Uint8List.fromList(criarPacoteExemplo().writeToBuffer());
 
@@ -57,15 +53,17 @@ void main() {
         expect(resolvedor.siglaIdiomaOriginal, 'PT');
         expect(resolvedor.mesmoIdiomaOriginal, isFalse);
         expect(resolvedor.possuiTraducoes, isTrue);
+        expect(resolvedor.origemGeral, OrigemTraducaoPacote_Enum.TOTALMENTE_IA);
+        expect(resolvedor.contemTraducaoDesatualizada, isFalse);
 
         final resumo = resolvedor.resolver(
           'CrqUid00000001',
-          'resumo',
+          CamposTraducaoCroqui.resumo,
           'Falésia de calcário em Minas Gerais.',
         );
         expect(resumo.texto, 'Limestone crag in Minas Gerais.');
         expect(resumo.traduzido, isTrue);
-        expect(resumo.origem, OrigemTraducao_Enum.IA);
+        expect(resumo.origemGeral, OrigemTraducaoPacote_Enum.TOTALMENTE_IA);
         expect(resumo.desatualizada, isFalse);
         expect(resumo.usouFallbackOriginal, isFalse);
 
@@ -77,6 +75,67 @@ void main() {
         );
         expect(ignorado.texto, 'Texto original');
         expect(ignorado.usouFallbackOriginal, isTrue);
+      },
+    );
+
+    test(
+      'localizarPacoteDisponivel consulta precomputados.idiomasTraducaoDisponiveis com negociação BCP 47',
+      () {
+        final croqui = Croqui(
+          id: 'pico_bcp',
+          idiomaOriginal: 'pt-BR',
+          precomputados: PrecomputadosCroqui(
+            idiomasTraducaoDisponiveis: ['en', 'ja'],
+          ),
+          arquivosExternos: [
+            ArquivoExterno(
+              caminho: 'traducoes/en.binarypb',
+              checksumSha256: 'sha_en',
+            ),
+            ArquivoExterno(
+              caminho: '/traducoes/ja.binarypb',
+              checksumSha256: 'sha_ja',
+            ),
+            // Presente só em arquivos_externos, ausente de precomputados -> ignorado
+            ArquivoExterno(
+              caminho: 'traducoes/fr.binarypb',
+              checksumSha256: 'sha_fr',
+            ),
+          ],
+        );
+
+        final matchEnUs = ResolvedorTraducaoCroqui.localizarPacoteDisponivel(
+          croqui,
+          'en-US',
+        );
+        expect(matchEnUs?.idiomaResolvido, 'en');
+        expect(matchEnUs?.entrada.checksumSha256, 'sha_en');
+
+        final matchJa = ResolvedorTraducaoCroqui.localizarPacoteDisponivel(
+          croqui,
+          'ja',
+        );
+        expect(matchJa?.idiomaResolvido, 'ja');
+        expect(matchJa?.entrada.checksumSha256, 'sha_ja');
+
+        expect(
+          ResolvedorTraducaoCroqui.localizarPacoteDisponivel(croqui, 'fr'),
+          isNull,
+        );
+
+        // Idioma listado em precomputados mas sem entrada correspondente em arquivosExternos
+        final croquiIncompleto = Croqui(
+          precomputados: PrecomputadosCroqui(
+            idiomasTraducaoDisponiveis: ['de'],
+          ),
+        );
+        expect(
+          ResolvedorTraducaoCroqui.localizarPacoteDisponivel(
+            croquiIncompleto,
+            'de',
+          ),
+          isNull,
+        );
       },
     );
 
@@ -124,10 +183,14 @@ void main() {
     );
 
     test(
-      'toggle exibirOriginal alterna instantaneamente entre tradução e original preservando metadados',
+      'toggle exibirOriginal alterna instantaneamente entre tradução e original preservando precomputados',
       () {
-        final pacoteSemIdioma = PacoteTraducaoCroqui()
-          ..entidades.addAll(criarPacoteExemplo().entidades);
+        final pacoteSemIdioma = PacoteTraducaoCroqui(
+          precomputados: PrecomputadosTraducaoCroqui(
+            origemGeral: OrigemTraducaoPacote_Enum.MISTA_IA_E_HUMANA,
+            contemTraducaoDesatualizada: false,
+          ),
+        )..entidades.addAll(criarPacoteExemplo().entidades);
         final resolvedor = ResolvedorTraducaoCroqui.dePacote(
           pacoteSemIdioma,
           idiomaOriginalFallback: 'pt',
@@ -153,19 +216,54 @@ void main() {
         );
         expect(resOrig.texto, 'Original PT');
         expect(resOrig.traduzido, isFalse);
-        expect(resOrig.origem, OrigemTraducao_Enum.IA);
+        expect(resOrig.origemGeral, OrigemTraducaoPacote_Enum.MISTA_IA_E_HUMANA);
       },
     );
 
     test(
-      'avaliarStatusSecao respeita prioridade estrita da PEA-0023 (nenhum, exibindoOriginal, desatualizada, ia, fallback)',
+      'avaliarStatusSecao respeita prioridade estrita da PEA-0023 a partir de PrecomputadosTraducaoCroqui',
       () {
-        final resolvedor = ResolvedorTraducaoCroqui.dePacote(criarPacoteExemplo());
-        final estado = EstadoTraducaoCroqui(resolvedor: resolvedor);
+        const refResumo = [
+          CampoTraduzivelReferencia(
+            uid: 'CrqUid00000001',
+            campo: 'resumo',
+            textoOriginal: 'Falésia.',
+          ),
+        ];
+
+        final estadoIa = EstadoTraducaoCroqui(
+          resolvedor: ResolvedorTraducaoCroqui.dePacote(
+            criarPacoteExemplo(
+              origemGeral: OrigemTraducaoPacote_Enum.TOTALMENTE_IA,
+            ),
+          ),
+        );
+        final estadoMisto = EstadoTraducaoCroqui(
+          resolvedor: ResolvedorTraducaoCroqui.dePacote(
+            criarPacoteExemplo(
+              origemGeral: OrigemTraducaoPacote_Enum.MISTA_IA_E_HUMANA,
+            ),
+          ),
+        );
+        final estadoHumano = EstadoTraducaoCroqui(
+          resolvedor: ResolvedorTraducaoCroqui.dePacote(
+            criarPacoteExemplo(
+              origemGeral: OrigemTraducaoPacote_Enum.TOTALMENTE_HUMANA,
+            ),
+          ),
+        );
+        final estadoDesatualizado = EstadoTraducaoCroqui(
+          resolvedor: ResolvedorTraducaoCroqui.dePacote(
+            criarPacoteExemplo(
+              origemGeral: OrigemTraducaoPacote_Enum.TOTALMENTE_IA,
+              contemDesatualizada: true,
+            ),
+          ),
+        );
 
         // 1. Apenas texto vazio -> nenhum
         expect(
-          estado.avaliarStatusSecao(const [
+          estadoIa.avaliarStatusSecao(const [
             CampoTraduzivelReferencia(
               uid: 'CrqUid00000001',
               campo: 'resumo',
@@ -175,54 +273,37 @@ void main() {
           StatusTransparenciaTraducao.nenhum,
         );
 
-        // 2. 100% humano e atualizado -> nenhum
+        // 2. Pacote 100% humano e atualizado -> nenhum
         expect(
-          estado.avaliarStatusSecao(const [
-            CampoTraduzivelReferencia(
-              uid: 'CrqUid00000001',
-              campo: 'paginas.regras.conteudo',
-              textoOriginal: 'Não deixe rastros.',
-            ),
-          ]),
+          estadoHumano.avaliarStatusSecao(refResumo),
           StatusTransparenciaTraducao.nenhum,
         );
 
-        // 3. Campo traduzido por IA -> ia
-        const refIa = [
-          CampoTraduzivelReferencia(
-            uid: 'CrqUid00000001',
-            campo: 'resumo',
-            textoOriginal: 'Falésia.',
-          ),
-        ];
-        expect(estado.avaliarStatusSecao(refIa), StatusTransparenciaTraducao.ia);
+        // 3. Pacote totalmente IA ou misto -> ia
+        expect(
+          estadoIa.avaliarStatusSecao(refResumo),
+          StatusTransparenciaTraducao.ia,
+        );
+        expect(
+          estadoMisto.avaliarStatusSecao(refResumo),
+          StatusTransparenciaTraducao.ia,
+        );
 
         // 4. Toggle exibirOriginal com tradução disponível -> exibindoOriginal
         expect(
-          estado.copiarCom(exibirOriginal: true).avaliarStatusSecao(refIa),
+          estadoIa.copiarCom(exibirOriginal: true).avaliarStatusSecao(refResumo),
           StatusTransparenciaTraducao.exibindoOriginal,
         );
 
         // 5. Desatualizada tem precedência sobre IA
         expect(
-          estado.avaliarStatusSecao(const [
-            CampoTraduzivelReferencia(
-              uid: 'CrqUid00000001',
-              campo: 'resumo',
-              textoOriginal: 'Falésia.',
-            ),
-            CampoTraduzivelReferencia(
-              uid: 'ViaUid00000001',
-              campo: 'descricao',
-              textoOriginal: 'Via clássica.',
-            ),
-          ]),
+          estadoDesatualizado.avaliarStatusSecao(refResumo),
           StatusTransparenciaTraducao.desatualizada,
         );
 
         // 6. Sem tradução no pacote -> originalFallback
         expect(
-          estado.avaliarStatusSecao(const [
+          estadoIa.avaliarStatusSecao(const [
             CampoTraduzivelReferencia(
               uid: 'OutroUid000001',
               campo: 'descricao',
@@ -238,7 +319,7 @@ void main() {
           idiomaAtivo: 'pt',
         );
         expect(
-          inicialMesmoIdioma.avaliarStatusSecao(refIa),
+          inicialMesmoIdioma.avaliarStatusSecao(refResumo),
           StatusTransparenciaTraducao.nenhum,
         );
       },

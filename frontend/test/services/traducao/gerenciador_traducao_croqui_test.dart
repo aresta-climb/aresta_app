@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
+import 'package:frontend/aresta_api/proto/generated/traducao_croqui.pb.dart';
 import 'package:frontend/services/dataset/sessao_online/gerenciador_sessao_online.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
@@ -16,15 +17,15 @@ import '../../mocks/mock_app_logger.dart';
 
 void main() {
   PacoteTraducaoCroqui criarPacote(String idioma, String resumo) {
-    final ent = TraducaoEntidade()
-      ..campos['resumo'] = CampoTraduzido(
-        texto: resumo,
-        origem: OrigemTraducao_Enum.IA,
-      );
+    final ent = TraducaoEntidade()..campos['resumo'] = resumo;
     return PacoteTraducaoCroqui(
       croquiUid: 'CrqGer00000001',
       idioma: idioma,
       idiomaOriginal: 'pt-BR',
+      precomputados: PrecomputadosTraducaoCroqui(
+        origemGeral: OrigemTraducaoPacote_Enum.TOTALMENTE_IA,
+        totalCamposTraduzidos: 1,
+      ),
     )..entidades['CrqGer00000001'] = ent;
   }
 
@@ -52,6 +53,9 @@ void main() {
           id: 'pico_off',
           uid: 'CrqGer00000001',
           idiomaOriginal: 'pt-BR',
+          precomputados: PrecomputadosCroqui(
+            idiomasTraducaoDisponiveis: ['en', 'ja'],
+          ),
           arquivosExternos: [
             ArquivoExterno(caminho: 'traducoes/en.binarypb', checksumSha256: hashEn),
             ArquivoExterno(caminho: 'traducoes/ja.binarypb', checksumSha256: hashJa),
@@ -136,6 +140,9 @@ void main() {
           id: 'pico_err',
           uid: 'CrqGer00000001',
           idiomaOriginal: 'pt-BR',
+          precomputados: PrecomputadosCroqui(
+            idiomasTraducaoDisponiveis: ['fr', 'de'],
+          ),
           arquivosExternos: [
             ArquivoExterno(
               caminho: 'traducoes/fr.binarypb',
@@ -172,6 +179,9 @@ void main() {
             id: 'pico_err',
             uid: 'CrqGerErr00001',
             idiomaOriginal: 'pt-BR',
+            precomputados: PrecomputadosCroqui(
+              idiomasTraducaoDisponiveis: ['fr', 'de', 'it'],
+            ),
             arquivosExternos: [
               ...croqui.arquivosExternos,
               ArquivoExterno(
@@ -219,6 +229,9 @@ void main() {
             id: 'pico_es',
             uid: 'CrqGer00000001',
             idiomaOriginal: 'pt-BR',
+            precomputados: PrecomputadosCroqui(
+              idiomasTraducaoDisponiveis: ['es'],
+            ),
             arquivosExternos: [
               ArquivoExterno(
                 caminho: 'traducoes/es.binarypb',
@@ -282,6 +295,9 @@ void main() {
           id: 'pico_onl',
           uid: 'CrqGer00000001',
           idiomaOriginal: 'pt-BR',
+          precomputados: PrecomputadosCroqui(
+            idiomasTraducaoDisponiveis: ['ar'],
+          ),
           arquivosExternos: [
             ArquivoExterno(caminho: 'traducoes/ar.binarypb', checksumSha256: hashAr),
           ],
