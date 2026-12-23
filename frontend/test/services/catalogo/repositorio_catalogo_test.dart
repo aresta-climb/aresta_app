@@ -888,5 +888,71 @@ void main() {
         expect(perfis['c_grau']!.contagemPorPesoBoulder, isNotEmpty);
       },
     );
+
+    test(
+      'obterItensPorUids resolve lotes acima de 500 UIDs fatiados em chunks parametrizados, incluindo croquis por uid/slug e entradas ausentes',
+      () async {
+        expect(await repositorio.obterItensPorUids(const []), isEmpty);
+        expect(
+          await repositorio.obterItensPorUids(const ['uid_sem_banco']),
+          isEmpty,
+        );
+
+        final entidadesEmLote = List<CatalogoEntidade>.generate(
+          540,
+          (i) => CatalogoEntidade(
+            uid: 'via_lote_$i',
+            tipo: 'escalada',
+            croquiUid: 'croqui_lote_1',
+            nome: 'Via Lote $i',
+            escaladaGrau: '6sup',
+            escaladaTipo: 'esportiva',
+          ),
+        );
+
+        await repositorio.aplicarDelta(
+          RespostaSyncCatalogo(
+            acao: 'apply_delta',
+            versaoDestino: 'v_lote_1',
+            upserts: UpsertsSyncCatalogo(
+              croquis: const [
+                CatalogoCroqui(
+                  croquiUid: 'croqui_lote_1',
+                  idSlug: 'br_mg_lote_1',
+                  nome: 'Pico Lote 1',
+                  cidade: 'Igarapé',
+                  estado: 'MG',
+                ),
+                CatalogoCroqui(
+                  croquiUid: 'croqui_lote_2',
+                  idSlug: 'br_rj_lote_2',
+                  nome: 'Pico Lote 2',
+                  cidade: 'Rio',
+                  estado: 'RJ',
+                ),
+              ],
+              entidades: entidadesEmLote,
+            ),
+          ),
+        );
+
+        final uidsConsulta = <String>[
+          '',
+          for (var i = 0; i < 540; i++) 'via_lote_$i',
+          'via_lote_10', // duplicado
+          'croqui_lote_1',
+          'br_rj_lote_2',
+          'uid_inexistente',
+        ];
+
+        final resolvidos = await repositorio.obterItensPorUids(uidsConsulta);
+        expect(resolvidos.length, equals(542));
+        expect(resolvidos['via_lote_0']?.nome, equals('Via Lote 0'));
+        expect(resolvidos['via_lote_539']?.nome, equals('Via Lote 539'));
+        expect(resolvidos['croqui_lote_1']?.tipo, equals('pico'));
+        expect(resolvidos['br_rj_lote_2']?.nome, equals('Pico Lote 2'));
+        expect(resolvidos.containsKey('uid_inexistente'), isFalse);
+      },
+    );
   });
 }
