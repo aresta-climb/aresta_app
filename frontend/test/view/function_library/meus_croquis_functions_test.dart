@@ -98,7 +98,12 @@ void main() {
           ),
         ),
       );
-      await tester.pump();
+      for (var i = 0; i < 4; i++) {
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 25)),
+        );
+      }
       await tester.pumpAndSettle();
 
       final imageFinder = find.byType(Image);
@@ -180,6 +185,12 @@ void main() {
             ),
           ),
         );
+        for (var i = 0; i < 4; i++) {
+          await tester.pump();
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 25)),
+          );
+        }
         await tester.pumpAndSettle();
 
         expect(find.byIcon(Icons.broken_image), findsOneWidget);

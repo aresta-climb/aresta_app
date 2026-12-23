@@ -1674,6 +1674,16 @@ void main() {
         PathProviderPlatform.instance = _MockPathProvider(tempDir.path);
       });
 
+      Future<void> bombearResolucaoCapa(WidgetTester tester) async {
+        for (var i = 0; i < 6; i++) {
+          await tester.pump();
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+        }
+        await tester.pumpAndSettle();
+      }
+
       tearDown(() async {
         PathProviderPlatform.instance = plataformaAnterior;
         if (tempDir.existsSync()) {
@@ -1710,12 +1720,7 @@ void main() {
               ),
             ),
           );
-          await tester.pump();
-          await tester.pumpAndSettle();
-          await tester.runAsync(() async {
-            await Future.delayed(const Duration(milliseconds: 50));
-          });
-          await tester.pump();
+          await bombearResolucaoCapa(tester);
 
           final sliverAppBar = tester.widget<SliverAppBar>(find.byType(SliverAppBar));
           // Largura da tela = 400. Proporção 5x3 = 5/3. Altura = 400 / (5/3) = 240.0 dp.
@@ -1753,12 +1758,7 @@ void main() {
               ),
             ),
           );
-          await tester.pump();
-          await tester.pumpAndSettle();
-          await tester.runAsync(() async {
-            await Future.delayed(const Duration(milliseconds: 50));
-          });
-          await tester.pump();
+          await bombearResolucaoCapa(tester);
 
           final sliverAppBar = tester.widget<SliverAppBar>(find.byType(SliverAppBar));
           // Largura da tela = 400. Proporção 4x2 = 2.0. Altura natural = 200.0 dp -> clamp no piso de 220.0 dp.
@@ -1802,12 +1802,7 @@ void main() {
               ),
             ),
           );
-          await tester.pump();
-          await tester.pumpAndSettle();
-          await tester.runAsync(() async {
-            await Future.delayed(const Duration(milliseconds: 50));
-          });
-          await tester.pump();
+          await bombearResolucaoCapa(tester);
 
           final sliverAppBar = tester.widget<SliverAppBar>(find.byType(SliverAppBar));
           // Largura da tela = 400. Proporção 2x4 = 0.5. Altura natural = 800.0 dp -> clamp para 300.0 dp.
@@ -1851,12 +1846,7 @@ void main() {
               ),
             ),
           );
-          await tester.pump();
-          await tester.pumpAndSettle();
-          await tester.runAsync(() async {
-            await Future.delayed(const Duration(milliseconds: 50));
-          });
-          await tester.pump();
+          await bombearResolucaoCapa(tester);
 
           final sliverAppBar = tester.widget<SliverAppBar>(find.byType(SliverAppBar));
           expect(sliverAppBar.expandedHeight, closeTo(240.0, 0.01));
@@ -1916,12 +1906,7 @@ void main() {
               ),
             ),
           );
-          await tester.pump();
-          await tester.pumpAndSettle();
-          await tester.runAsync(() async {
-            await Future.delayed(const Duration(milliseconds: 50));
-          });
-          await tester.pump();
+          await bombearResolucaoCapa(tester);
 
           sliverAppBar = tester.widget<SliverAppBar>(find.byType(SliverAppBar));
           expect(sliverAppBar.expandedHeight, closeTo(240.0, 0.01));
@@ -1965,12 +1950,7 @@ void main() {
               ),
             ),
           );
-          await tester.pump();
-          await tester.pumpAndSettle();
-          await tester.runAsync(() async {
-            await Future.delayed(const Duration(milliseconds: 50));
-          });
-          await tester.pump();
+          await bombearResolucaoCapa(tester);
 
           final sliverAppBar = tester.widget<SliverAppBar>(find.byType(SliverAppBar));
           // Largura 400 / Proporção (5/3) = 240.0 dp totais na tela.

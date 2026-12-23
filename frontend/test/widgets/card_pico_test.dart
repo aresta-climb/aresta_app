@@ -357,7 +357,12 @@ void main() {
             ),
           ),
         );
-        await tester.pump();
+        for (var i = 0; i < 4; i++) {
+          await tester.pump();
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 25)),
+          );
+        }
         await tester.pumpAndSettle();
 
         final imageFinder = find.byType(Image);
@@ -514,6 +519,12 @@ void main() {
         );
 
         await tester.pumpWidget(buildTestCard(crag: cragComThumbIndisponivel));
+        for (var i = 0; i < 4; i++) {
+          await tester.pump();
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 25)),
+          );
+        }
         await tester.pumpAndSettle();
 
         expect(find.byIcon(Icons.broken_image), findsOneWidget);
@@ -663,7 +674,14 @@ void main() {
                 ),
               ),
             );
-            await tester.pump();
+            for (var i = 0;
+                i < 15 && find.byIcon(Icons.broken_image).evaluate().isEmpty;
+                i++) {
+              await tester.pump();
+              await tester.runAsync(
+                () => Future<void>.delayed(const Duration(milliseconds: 25)),
+              );
+            }
             await tester.pumpAndSettle();
 
             expect(find.byType(ImageFiltered), findsNothing);
@@ -787,7 +805,14 @@ void main() {
                 ),
               ),
             );
-            await tester.pump();
+            for (var i = 0;
+                i < 15 && find.byIcon(Icons.broken_image).evaluate().isEmpty;
+                i++) {
+              await tester.pump();
+              await tester.runAsync(
+                () => Future<void>.delayed(const Duration(milliseconds: 25)),
+              );
+            }
             await tester.pumpAndSettle();
 
             // Atualiza adicionando aoResolverProporcao via didUpdateWidget
@@ -811,12 +836,17 @@ void main() {
               ),
             );
             await tester.pump();
-            await tester.pumpAndSettle();
             await tester.runAsync(() async {
               for (var i = 0; i < 20 && proporcaoRecebida == null; i++) {
-                await Future.delayed(const Duration(milliseconds: 10));
+                await Future.delayed(const Duration(milliseconds: 20));
               }
             });
+            for (var i = 0; i < 4 && proporcaoRecebida == null; i++) {
+              await tester.pump();
+              await tester.runAsync(
+                () => Future<void>.delayed(const Duration(milliseconds: 25)),
+              );
+            }
             await tester.pump();
 
             expect(proporcaoRecebida, closeTo(4.0 / 3.0, 0.001));
@@ -850,7 +880,12 @@ void main() {
               ),
             ),
           );
-          await tester.pump();
+          for (var i = 0; i < 4; i++) {
+            await tester.pump();
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 25)),
+            );
+          }
           await tester.pumpAndSettle();
 
           expect(find.byIcon(Icons.broken_image), findsOneWidget);
@@ -884,7 +919,14 @@ void main() {
                 ),
               ),
             );
-            await tester.pump();
+            for (var i = 0;
+                i < 15 && find.byIcon(Icons.broken_image).evaluate().isEmpty;
+                i++) {
+              await tester.pump();
+              await tester.runAsync(
+                () => Future<void>.delayed(const Duration(milliseconds: 25)),
+              );
+            }
             await tester.pumpAndSettle();
 
             expect(find.byIcon(Icons.broken_image), findsOneWidget);

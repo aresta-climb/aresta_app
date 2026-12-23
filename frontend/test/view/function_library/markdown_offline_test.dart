@@ -82,6 +82,16 @@ void main() {
     66, 96, 130
   ];
 
+  Future<void> bombearResolucaoMarkdown(WidgetTester tester) async {
+    for (var i = 0; i < 6; i++) {
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+    }
+    await tester.pumpAndSettle();
+  }
+
   group('OfflineMarkdown Tests', () {
     testWidgets('didUpdateWidget não expurga cache quando data e cragId forem idênticos', (
       WidgetTester tester,
@@ -106,8 +116,7 @@ void main() {
           ),
         ),
       );
-      await tester.pump();
-      await tester.pumpAndSettle();
+      await bombearResolucaoMarkdown(tester);
 
       expect(PaintingBinding.instance.imageCache.liveImageCount, greaterThan(0));
 
@@ -161,7 +170,7 @@ void main() {
         ),
       );
 
-      await tester.pumpAndSettle();
+      await bombearResolucaoMarkdown(tester);
 
       // Encontra a imagem que foi renderizada pelo markdown
       final imageFinder = find.byType(Image);
@@ -318,7 +327,7 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await bombearResolucaoMarkdown(tester);
         expect(find.byType(Image), findsOneWidget);
         expect(
           PaintingBinding.instance.imageCache.liveImageCount,

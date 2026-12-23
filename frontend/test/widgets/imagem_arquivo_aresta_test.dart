@@ -61,6 +61,10 @@ void main() {
           ),
         ),
       );
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      );
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('imagem_alvo')), findsOneWidget);
@@ -84,6 +88,10 @@ void main() {
           ),
         ),
       );
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      );
       await tester.pumpAndSettle();
 
       // Reconstrói com novo checksum (simulando hot reload / sync)
@@ -105,6 +113,10 @@ void main() {
             ),
           ),
         ),
+      );
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
       );
       await tester.pumpAndSettle();
 
@@ -198,7 +210,7 @@ void main() {
       expect(img1.toString(), contains('ImagemArquivoAresta'));
     });
 
-    test('ImagemArquivoAresta lança StateError se o arquivo estiver vazio', () async {
+    test('ImagemArquivoAresta lança StateError assíncrono se o arquivo estiver vazio', () async {
       final arquivoVazio = File('${tempDir.path}/vazio.png');
       await arquivoVazio.writeAsBytes([]);
 
@@ -208,11 +220,21 @@ void main() {
       );
 
       final key = await imgVazia.obtainKey(ImageConfiguration.empty);
+      Object? erroCapturado;
       final completer = imgVazia.loadImage(key, (buffer, {getTargetSize}) async {
         throw StateError('Não deve ser chamado');
       });
+      final listener = ImageStreamListener(
+        (_, _) {},
+        onError: (erro, _) => erroCapturado = erro,
+      );
+      completer.addListener(listener);
+      addTearDown(() => completer.removeListener(listener));
 
-      expect(completer, isNotNull);
+      for (var i = 0; i < 20 && erroCapturado == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 15));
+      }
+      expect(erroCapturado, isA<StateError>());
     });
 
     test('ImagemArquivoAresta loadImage com arquivo válido executa decode', () async {
