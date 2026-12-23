@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/idioma/tradutor_app.dart';
@@ -22,6 +23,14 @@ class MockAssetBundle extends Fake implements AssetBundle {
     }
     throw FlutterError('Unable to load asset: $key');
   }
+}
+
+class _BundleAssincrono extends Fake implements AssetBundle {
+  final Completer<String> completer = Completer<String>();
+
+  @override
+  Future<String> loadString(String key, {bool cache = true}) =>
+      completer.future;
 }
 
 void main() {
@@ -236,6 +245,39 @@ void main() {
 
       // Verifica se o ícone do botão de feedback existe na AppBar do modal
       expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'não chama setState após dispose quando carregamento assíncrono dos termos conclui com sucesso ou erro depois da desmontagem',
+    (WidgetTester tester) async {
+      final bundleSucesso = _BundleAssincrono();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: TermsOfUsePage(
+            onAccepted: () {},
+            assetBundle: bundleSucesso,
+          ),
+        ),
+      );
+      await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
+      bundleSucesso.completer.complete('# Termos tardios');
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+
+      final bundleFalha = _BundleAssincrono();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: TermsOfUsePage(
+            onAccepted: () {},
+            assetBundle: bundleFalha,
+          ),
+        ),
+      );
+      await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
+      bundleFalha.completer.completeError(FlutterError('Falha tardia'));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
     },
   );
 }

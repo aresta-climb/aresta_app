@@ -56,6 +56,7 @@ class HubPerfilCadernetaViewModel extends ChangeNotifier {
   final DatasetRepository? _datasetRepo;
 
   String? _mensagemErroExclusao;
+  bool _descartado = false;
 
   /// Mensagem descritiva amigável caso a última tentativa de [excluirConta] tenha falhado.
   String? get mensagemErroExclusao => _mensagemErroExclusao;
@@ -121,11 +122,14 @@ class HubPerfilCadernetaViewModel extends ChangeNotifier {
   }
 
   void _notificarMudanca() {
-    notifyListeners();
+    if (!_descartado) {
+      notifyListeners();
+    }
   }
 
   @override
   void dispose() {
+    _descartado = true;
     repositorio.cadenasNotifier.removeListener(_notificarMudanca);
     repositorio.perfilNotifier.removeListener(_notificarMudanca);
     _escutaMetadados?.removeListener(_notificarMudanca);
@@ -264,7 +268,7 @@ class HubPerfilCadernetaViewModel extends ChangeNotifier {
       return true;
     } on ExcecaoAutenticacao catch (e) {
       _mensagemErroExclusao = e.mensagem;
-      notifyListeners();
+      _notificarMudanca();
       return false;
     } catch (e, stackTrace) {
       if (AppLogger.isFalhaConexaoOuTimeout(e)) {
@@ -280,7 +284,7 @@ class HubPerfilCadernetaViewModel extends ChangeNotifier {
         );
         _mensagemErroExclusao = tr(ChaveTexto.perfilErroExcluirConta);
       }
-      notifyListeners();
+      _notificarMudanca();
       return false;
     }
   }

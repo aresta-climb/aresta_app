@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/identidade_perfil.dart';
 import 'package:frontend/view/view_models/edicao_perfil_view_model.dart';
@@ -116,6 +117,26 @@ void main() {
           vmCancelado.fotoUrlExibida,
           'https://serving.arestaclimb.com/perfil/x8siJek3FiG3aB/avatar.webp',
         );
+      },
+    );
+
+    test(
+      'não dispara notifyListeners nem lança FlutterError quando selecionarNovaFoto conclui após dispose',
+      () async {
+        final completerFoto = Completer<String?>();
+        final vm = EdicaoPerfilViewModel(
+          nomeInicial: 'Escaladora',
+          aoSelecionarNovaFoto: () => completerFoto.future,
+        );
+
+        final futuroSelecao = vm.selecionarNovaFoto();
+        vm.dispose();
+
+        completerFoto.complete('data:image/webp;base64,UklGRg==');
+        await expectLater(futuroSelecao, completes);
+        expect(() => vm.definirFiltroClube('femerj'), returnsNormally);
+        expect(() => vm.usarAvatarPadrao(), returnsNormally);
+        expect(() => vm.validarEConstruirResultado(), returnsNormally);
       },
     );
   });

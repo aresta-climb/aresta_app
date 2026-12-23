@@ -44,6 +44,19 @@ class EdicaoPerfilViewModel extends ChangeNotifier {
   late String _clubeOutroDigitado;
   String _filtroClube = '';
   String? _erroValidacao;
+  bool _descartado = false;
+
+  void _notificarSeAtivo() {
+    if (!_descartado) {
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _descartado = true;
+    super.dispose();
+  }
 
   /// Cria uma instância de [EdicaoPerfilViewModel].
   EdicaoPerfilViewModel({
@@ -120,21 +133,21 @@ class EdicaoPerfilViewModel extends ChangeNotifier {
     _nomeDigitado = valor;
     if (_erroValidacao != null && valor.trim().isNotEmpty) {
       _erroValidacao = null;
-      notifyListeners();
+      _notificarSeAtivo();
     }
   }
 
   /// Atualiza o filtro de busca textual para a lista de clubes e associações.
   void definirFiltroClube(String valor) {
     _filtroClube = valor;
-    notifyListeners();
+    _notificarSeAtivo();
   }
 
   /// Seleciona uma opção do catálogo de clubes (`opcaoNaoAssociado`, clube listado ou `opcaoOutroClube`).
   void selecionarOpcaoClube(String opcao) {
     _opcaoClubeSelecionada = opcao;
     _filtroClube = '';
-    notifyListeners();
+    _notificarSeAtivo();
   }
 
   /// Atualiza o nome livre do clube quando [opcaoOutroClube] está selecionada.
@@ -146,7 +159,7 @@ class EdicaoPerfilViewModel extends ChangeNotifier {
   void usarAvatarPadrao() {
     _fotoUrlExibida = null;
     _removerFoto = true;
-    notifyListeners();
+    _notificarSeAtivo();
   }
 
   /// Aciona o seletor de foto injetado e atualiza [fotoUrlExibida] quando uma nova imagem válida retorna.
@@ -155,10 +168,11 @@ class EdicaoPerfilViewModel extends ChangeNotifier {
     if (seletor == null) return;
 
     final novaFoto = await seletor();
+    if (_descartado) return;
     if (novaFoto != null && novaFoto.trim().isNotEmpty) {
       _fotoUrlExibida = novaFoto.trim();
       _removerFoto = false;
-      notifyListeners();
+      _notificarSeAtivo();
     }
   }
 
@@ -167,7 +181,7 @@ class EdicaoPerfilViewModel extends ChangeNotifier {
     final limpo = _nomeDigitado.trim();
     if (limpo.isEmpty) {
       _erroValidacao = tr(ChaveTexto.perfilNomeObrigatorioErro);
-      notifyListeners();
+      _notificarSeAtivo();
       return null;
     }
 

@@ -95,6 +95,7 @@ class _TermsOfUsePageState extends State<TermsOfUsePage> {
       final privacy = await bundle.loadString(
         'legal/repo/public/docs/politica-de-privacidade.md',
       );
+      if (!mounted) return;
       setState(() {
         _loadFailed = false;
         _termsMarkdown = terms;
@@ -106,6 +107,7 @@ class _TermsOfUsePageState extends State<TermsOfUsePage> {
         error: e,
         stackTrace: stackTrace,
       );
+      if (!mounted) return;
       setState(() {
         _loadFailed = true;
         _termsMarkdown = tr(ChaveTexto.legalErroTermos);
