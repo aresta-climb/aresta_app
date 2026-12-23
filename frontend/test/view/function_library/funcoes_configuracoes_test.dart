@@ -30,6 +30,8 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../../fakes/gerenciador_notificacao_download_fake.dart';
 import '../../mocks/mock_geolocator_platform.dart';
 import '../../mocks/mock_telemetria.dart';
+import '../../services/plataforma_lancador_url_fake.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 class FakePathProviderPlatform extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
@@ -889,8 +891,19 @@ void main() {
 
         expect(find.text('SIMULAR LEITURA QR'), findsOneWidget);
 
-        // Dispara a leitura do QR Code
+        // Dispara a leitura do QR Code -> deve exibir confirmação explícita antes de conectar
         await tester.tap(find.text('SIMULAR LEITURA QR'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump();
+
+        expect(
+          find.byKey(const Key('btn_confirmar_previa_experimental')),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.byKey(const Key('btn_confirmar_previa_experimental')),
+        );
         await tester.pump();
 
         for (int i = 0; i < 100; i++) {
@@ -960,6 +973,12 @@ void main() {
         await tester.pump(const Duration(milliseconds: 300));
 
         await tester.tap(find.text('SIMULAR QR FALHA'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump();
+        await tester.tap(
+          find.byKey(const Key('btn_confirmar_previa_experimental')),
+        );
         await tester.pump();
 
         for (int i = 0; i < 20; i++) {
@@ -1086,6 +1105,243 @@ void main() {
         await tester.pump();
         expect(find.byType(AppVersionHardBlockScreen), findsNothing);
         expect(tree.currentNode, isA<SettingsNode>());
+      },
+    );
+
+    testWidgets(
+      'QRScannerPage nas Configurações roteia links oficiais aresta.cc direto para DeepLinkNavigatorService e cancela prévia quando confirmação é recusada',
+      (WidgetTester tester) async {
+        final picoOficial = Pico()..nome = 'Pedra Oficial QR';
+        final croquiOficial = Croqui()
+          ..id = 'br_mg_igarape_pedra_grande'
+          ..uid = 'pQ9mRt2Kx1Vw8L'
+          ..picos.add(picoOficial);
+        datasetRepo.activeDataset.value = TopoDataset(
+          picosBaixados: [
+            {
+              'id': 'br_mg_igarape_pedra_grande',
+              'data': {'pico': picoOficial, 'croqui': croquiOficial},
+            },
+          ],
+          picosDisponiveis: [],
+        );
+
+        final testSyncService = SyncService(datasetRepository: datasetRepo);
+        var urlRetornadaScanner = 'http://192.168.1.50:8156';
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: datasetRepo,
+              syncService: testSyncService,
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final pageContext = tester.element(find.byType(Scaffold).first);
+
+        mostrarDialogConexao(
+          pageContext,
+          datasetRepo,
+          syncService: testSyncService,
+          construtorScannerQr: (ctx) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () => Navigator.of(ctx).pop(urlRetornadaScanner),
+                child: const Text('LER QR'),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        // 1. Escaneia servidor experimental mas RECUSA a confirmação -> mantém modo oficial e URL preenchida
+        await tester.tap(find.text('ESCANEAR QR CODE'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.text('LER QR'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump();
+
+        expect(
+          find.byKey(const Key('btn_cancelar_previa_experimental')),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.byKey(const Key('btn_cancelar_previa_experimental')),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(configService.isExperimentalMode.value, isFalse);
+        expect(find.text('Conectar Editor'), findsOneWidget);
+        expect(
+          find.widgetWithText(TextField, 'http://192.168.1.50:8156'),
+          findsOneWidget,
+        );
+
+        // 2. Escaneia QR Code oficial aresta.cc -> fecha diálogo sem pedir confirmação experimental e abre PicoNode oficial
+        urlRetornadaScanner = 'https://aresta.cc/q/pQ9mRt2Kx1Vw8L';
+        await tester.tap(find.text('ESCANEAR QR CODE'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.text('LER QR'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(configService.isExperimentalMode.value, isFalse);
+        expect(find.text('Conectar Editor'), findsNothing);
+        expect(
+          find.byKey(const Key('btn_confirmar_previa_experimental')),
+          findsNothing,
+        );
+        expect(
+          TreeNavigationWrapper.currentTreeController?.currentNode,
+          isA<PicoNode>(),
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'QRScannerPage sem TreeNavigationWrapper montado constrói DeepLinkNavigatorService autônomo e buildEditorCard reativa dados experimentais em disco',
+      (WidgetTester tester) async {
+        final picoOficial = Pico()..nome = 'Pedra QR Isolada';
+        final croquiOficial = Croqui()
+          ..id = 'br_mg_igarape_pedra_isolada'
+          ..uid = 'zK8mRt2Kx1Vw9Q'
+          ..picos.add(picoOficial);
+        datasetRepo.activeDataset.value = TopoDataset(
+          picosBaixados: [
+            {
+              'id': 'br_mg_igarape_pedra_isolada',
+              'data': {'pico': picoOficial, 'croqui': croquiOficial},
+            },
+          ],
+          picosDisponiveis: [],
+        );
+
+        // Prepara índice experimental persistido em disco (síncrono no FakeAsync)
+        final arquivoIndiceExp = File(
+          '${tempDir.path}/editor/experimental/indice.binarypb',
+        );
+        arquivoIndiceExp.parent.createSync(recursive: true);
+        final indiceExp = Indice()
+          ..croquis.add(
+            ResumoCroqui(
+              id: 'br_mg_igarape_pedra_isolada',
+              nome: 'Pedra QR Isolada',
+              caminhoRelativo: 'br_mg_igarape_pedra_isolada.binarypb',
+            ),
+          );
+        arquivoIndiceExp.writeAsBytesSync(indiceExp.writeToBuffer());
+
+        var repoAtivo = datasetRepo;
+        late StateSetter atualizarEstadoPai;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: StatefulBuilder(
+              builder: (ctx, setStatePai) {
+                atualizarEstadoPai = setStatePai;
+                return Scaffold(
+                  body: SingleChildScrollView(
+                    child: buildEditorCard(
+                      context: ctx,
+                      datasetRepo: repoAtivo,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.text('REATIVAR MODO EXPERIMENTAL'), findsOneWidget);
+
+        // Troca a instância de EditorDeCroqui/DatasetRepository para exercitar didUpdateWidget
+        final novoConfig = EditorDeCroqui();
+        final novoRepo = DatasetRepository(editorDeCroqui: novoConfig);
+        novoRepo.activeDataset.value = datasetRepo.activeDataset.value;
+        atualizarEstadoPai(() {
+          repoAtivo = novoRepo;
+        });
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('REATIVAR MODO EXPERIMENTAL'), findsOneWidget);
+
+        // Escaneia QR Code oficial aresta.cc fora do TreeNavigationWrapper (fallback de DeepLinkNavigatorService)
+        final lancadorUrlFake = PlataformaLancadorUrlFake();
+        UrlLauncherPlatform.instance = lancadorUrlFake;
+        final ctxIsolado = tester.element(find.byType(Scaffold).first);
+        final testSyncService = SyncService(datasetRepository: novoRepo);
+        mostrarDialogConexao(
+          ctxIsolado,
+          novoRepo,
+          syncService: testSyncService,
+          construtorScannerQr: (ctx) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () =>
+                    Navigator.of(ctx).pop('https://aresta.cc/q/zK8mRt2Kx1Vw9Q'),
+                child: const Text('LER QR ISOLADO'),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        // Toca no link de ajuda "Como funciona o Editor Desktop? Saiba mais" dentro do diálogo de conexão
+        await tester.tap(
+          find.text('Como funciona o Editor Desktop? Saiba mais'),
+        );
+        await tester.pump();
+        expect(
+          lancadorUrlFake.urlsAbertas,
+          contains('https://arestaclimb.com/editor'),
+        );
+
+        await tester.tap(find.text('ESCANEAR QR CODE'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.text('LER QR ISOLADO'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pump();
+        expect(find.text('Conectar Editor'), findsNothing);
+
+        // Toca em REATIVAR MODO EXPERIMENTAL e aguarda conclusão de datasetRepo.init() + SnackBar
+        await tester.tap(find.text('REATIVAR MODO EXPERIMENTAL'));
+        for (var i = 0;
+            i < 40 &&
+                find
+                    .text('Reativando dados experimentais locais...')
+                    .evaluate()
+                    .isEmpty;
+            i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 30)),
+          );
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        expect(novoConfig.isExperimentalMode.value, isTrue);
+        expect(
+          find.text('Reativando dados experimentais locais...'),
+          findsOneWidget,
+        );
+
+        await tester.runAsync(() => novoConfig.nukeExperimentalData());
+        await tester.pump(const Duration(seconds: 5));
       },
     );
   });
