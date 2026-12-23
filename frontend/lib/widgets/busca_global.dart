@@ -71,6 +71,7 @@ class _GlobalSearchState extends State<GlobalSearch> {
   String _searchQuery = '';
   String _selectedFilter = 'Todos';
   Timer? _debounceTimer;
+  Timer? _timerCarregamento;
 
   List<GlobalSearchResult> _allData = [];
   List<GlobalSearchResult> _filteredResults = [];
@@ -153,6 +154,7 @@ class _GlobalSearchState extends State<GlobalSearch> {
     );
     _removerOuvintesDados(widget.datasetRepo);
     _debounceTimer?.cancel();
+    _timerCarregamento?.cancel();
     _searchFocusNode.dispose();
     _searchController.dispose();
     super.dispose();
@@ -263,12 +265,19 @@ class _GlobalSearchState extends State<GlobalSearch> {
       categoriaFiltro: 'Picos',
       originalItem: crag,
       onTap: () {
+        final contextoEstavel =
+            TreeNavigationWrapper.navKey.currentContext ??
+            Navigator.of(context, rootNavigator: true).context;
         _fecharModalSePossivel();
-        handlePicoSelection(
-          context,
-          widget.datasetRepo,
-          crag,
-          source: 'busca_global',
+        AppLogger.instance.supervisionar(
+          handlePicoSelection(
+            contextoEstavel,
+            widget.datasetRepo,
+            crag,
+            source: 'busca_global',
+          ),
+          '[GlobalSearch] Falha ao abrir croqui selecionado na busca',
+          classificarRede: true,
         );
       },
     );
@@ -285,22 +294,23 @@ class _GlobalSearchState extends State<GlobalSearch> {
     _abrindoDestino = true;
 
     final navegadorRaiz = Navigator.of(context, rootNavigator: true);
-    bool dialogoCarregamentoAberto = false;
-    final timerCarregamento = Timer(const Duration(milliseconds: 150), () {
-      dialogoCarregamentoAberto = true;
+    final coresDialogo = context.colors;
+    RawDialogRoute<void>? rotaCarregamento;
+    _timerCarregamento?.cancel();
+    _timerCarregamento = Timer(const Duration(milliseconds: 150), () {
+      if (!mounted || !navegadorRaiz.mounted) return;
       _searchFocusNode.unfocus();
-      showDialog<void>(
-        context: context,
+      rotaCarregamento = RawDialogRoute<void>(
         barrierDismissible: false,
-        useRootNavigator: true,
-        builder: (dialogContext) => PopScope(
+        barrierColor: Colors.black54,
+        pageBuilder: (dialogContext, _, _) => PopScope(
           canPop: false,
           child: Center(
             child: Card(
-              color: context.colors.caveShadow,
+              color: coresDialogo.caveShadow,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
-                side: BorderSide(color: context.colors.graniteEdge),
+                side: BorderSide(color: coresDialogo.graniteEdge),
               ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
@@ -318,7 +328,7 @@ class _GlobalSearchState extends State<GlobalSearch> {
                         {'titulo': titulo},
                       ),
                       style: TextStyle(
-                        color: context.colors.chalkWhite,
+                        color: coresDialogo.chalkWhite,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -329,6 +339,7 @@ class _GlobalSearchState extends State<GlobalSearch> {
           ),
         ),
       );
+      unawaited(navegadorRaiz.push<void>(rotaCarregamento!));
     });
 
     final localizador = LocalizadorDestinoUid(datasetRepo: widget.datasetRepo);
@@ -356,9 +367,12 @@ class _GlobalSearchState extends State<GlobalSearch> {
 
       diagnostico = await localizador.localizarComDiagnostico(uid);
     } finally {
-      timerCarregamento.cancel();
-      if (dialogoCarregamentoAberto && mounted) {
-        navegadorRaiz.pop();
+      _timerCarregamento?.cancel();
+      _timerCarregamento = null;
+      if (rotaCarregamento != null &&
+          rotaCarregamento!.isActive &&
+          navegadorRaiz.mounted) {
+        navegadorRaiz.removeRoute(rotaCarregamento!);
       }
       _abrindoDestino = false;
     }
