@@ -24,6 +24,7 @@ Converte strings SVG Path Data (`M ... C ...`) em objetos `ui.Path` e avalia toq
 ## 3. Identificadores, Créditos e Graus
 
 - **`gerador_uid.dart`**: Gera e valida `NanoID 14c` Base62 (`[0-9a-zA-Z]`) e `UUID v4`.
+- **`matematica_layout_segura.dart`**: Limita valores `double`/`int` com segurança (`clampSeguro` e `clampInteiroSeguro`) sem lançar `ArgumentError` quando `maximo < minimo` ou valores não-finitos (`NaN`/`±Infinity`), e supervisiona `Future`s desacoplados (`dispararSemAguardar`) sem acoplamento com serviços.
 - **`validador_caminho_confinado.dart`**: Valida slugs canônicos (`^[a-z0-9_-]+$`), rejeita `..`, barras invertidas e caminhos absolutos e garante confinamento `p.isWithin` na raiz autorizada contra *Path Traversal*.
 - **`validador_confirmacao_exclusao_conta.dart`**: Valida a digitação do nome público na confirmação de exclusão de conta ignorando caixa, espaços extras, acentos/diacríticos e emojis opcionais (rejeitando emojis novos/excedentes), com fallback para palavra-chave localizada quando o nome não contém texto digitável.
 - **`formatador_creditos.dart`**: Filtra placeholders genéricos (`"Desconhecido"`, `"Sem autor"`, etc.) e formata listas de autores (`"Croqui por ..."`).
