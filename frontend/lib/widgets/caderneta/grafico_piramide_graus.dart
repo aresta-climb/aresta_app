@@ -3,7 +3,7 @@
 
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 
 /// Widget visual que renderiza a pirâmide de graduação de escalada com barras horizontais.
@@ -49,9 +49,9 @@ class GraficoPiramideGraus extends StatelessWidget {
               Expanded(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
+                  alignment: AlignmentDirectional.centerStart,
                   child: Text(
-                    context.tr(ChaveTexto.cadPiramideTitulo),
+                    context.textos.caderneta.piramideTitulo,
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
                           color: cores.chalkWhite,
                           fontWeight: FontWeight.bold,
@@ -63,7 +63,7 @@ class GraficoPiramideGraus extends StatelessWidget {
               Flexible(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
+                  alignment: AlignmentDirectional.centerEnd,
                   child: Container(
                     decoration: BoxDecoration(
                       color: cores.deepBasalt,
@@ -76,13 +76,13 @@ class GraficoPiramideGraus extends StatelessWidget {
                       children: [
                         _buildBotaoModalidade(
                           context,
-                          rotulo: context.tr(ChaveTexto.modVias),
+                          rotulo: context.textos.modalidades.vias,
                           ativo: modoVias,
                           onTap: () => onAlternarModo?.call(true),
                         ),
                         _buildBotaoModalidade(
                           context,
-                          rotulo: context.tr(ChaveTexto.modBoulders),
+                          rotulo: context.textos.modalidades.boulders,
                           ativo: !modoVias,
                           onTap: () => onAlternarModo?.call(false),
                         ),
@@ -113,7 +113,7 @@ class GraficoPiramideGraus extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      context.tr(ChaveTexto.cadNenhumaAscensaoModalidade),
+                      context.textos.caderneta.nenhumaAscensaoModalidade,
                       style: TextStyle(color: cores.ashGrey, fontSize: 13),
                       textAlign: TextAlign.center,
                     ),

@@ -4,7 +4,9 @@
 import 'dart:async';
 import 'package:feedback/feedback.dart';
 import 'package:flutter/material.dart';
-import '../../idioma/tradutor_app.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import '../../i18n/generated/strings.g.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../navigation/wrapper_navegacao_arvore.dart';
 import '../../theme/temas.dart';
 import '../autenticacao/servico_autenticacao.dart';
@@ -93,29 +95,30 @@ Future<void> iniciarSmokeCi() async {
   RepositorioInteracoesViaMemoria.instancia = repoInteracoes;
 
   runApp(
-    ValueListenableBuilder<IdiomaApp>(
-      valueListenable: ControladorIdiomaApp.instancia.notificadorIdioma,
-      builder: (context, idiomaAtual, _) {
-        return BetterFeedback(
-          localeOverride: idiomaAtual.localeFeedbackCompativel,
-          child: MaterialApp(
-            title: 'Aresta Climb Smoke CI',
-            debugShowCheckedModeBanner: false,
-            themeMode: ThemeMode.dark,
-            theme: construirTemaClaro(),
-            darkTheme: construirTemaEscuro(),
-            builder: (context, child) => EscopoIdiomaApp(
-              notificador: ControladorIdiomaApp.instancia.notificadorIdioma,
-              child: child!,
+    TranslationProvider(
+      child: ValueListenableBuilder<IdiomaApp>(
+        valueListenable: ControladorIdiomaApp.instancia.notificadorIdioma,
+        builder: (context, idiomaAtual, _) {
+          return BetterFeedback(
+            localeOverride: idiomaAtual.localeFeedbackCompativel,
+            child: MaterialApp(
+              title: 'Aresta Climb Smoke CI',
+              debugShowCheckedModeBanner: false,
+              locale: idiomaAtual.locale,
+              supportedLocales: AppLocaleUtils.supportedLocales,
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
+              themeMode: ThemeMode.dark,
+              theme: construirTemaClaro(),
+              darkTheme: construirTemaEscuro(),
+              home: TreeNavigationWrapper(
+                key: TreeNavigationWrapper.navKey,
+                datasetRepo: datasetRepo,
+                syncService: syncService,
+              ),
             ),
-            home: TreeNavigationWrapper(
-              key: TreeNavigationWrapper.navKey,
-              datasetRepo: datasetRepo,
-              syncService: syncService,
-            ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     ),
   );
 

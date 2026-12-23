@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:math' as math;
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
 
 /// Estado discreto e conservador de umidade superficial da rocha (janela de 4 dias
 /// reiniciada a cada chuva medida próxima ao pico). `semMedicao` indica ausência de
@@ -19,10 +19,10 @@ enum NivelUmidadePico {
 
   /// Nome localizado apresentado nos avisos conservadores de picos com chuva próxima.
   String get rotulo => switch (this) {
-        NivelUmidadePico.semMedicao => tr(ChaveTexto.climaSemMedicao),
-        NivelUmidadePico.seco => tr(ChaveTexto.climaSeco),
+        NivelUmidadePico.semMedicao => t.clima.semMedicao,
+        NivelUmidadePico.seco => t.clima.seco,
         NivelUmidadePico.possivelmenteUmido =>
-          tr(ChaveTexto.climaPossivelmenteUmido),
+          t.clima.possivelmenteUmido,
       };
 
   /// Verdadeiro quando houve chuva medida próxima dentro da janela conservadora de 4 dias.
@@ -44,10 +44,10 @@ enum NivelIntensidadeChuva {
 
   /// Rótulo localizado da faixa de intensidade da precipitação ao vivo.
   String get rotulo => switch (this) {
-        NivelIntensidadeChuva.fraca => tr(ChaveTexto.climaChuvaFraca),
-        NivelIntensidadeChuva.moderada => tr(ChaveTexto.climaChuvaModerada),
-        NivelIntensidadeChuva.forte => tr(ChaveTexto.climaChuvaForte),
-        NivelIntensidadeChuva.extrema => tr(ChaveTexto.climaTempestadeSevera),
+        NivelIntensidadeChuva.fraca => t.clima.chuvaFraca,
+        NivelIntensidadeChuva.moderada => t.clima.chuvaModerada,
+        NivelIntensidadeChuva.forte => t.clima.chuvaForte,
+        NivelIntensidadeChuva.extrema => t.clima.tempestadeSevera,
       };
 }
 
@@ -378,10 +378,10 @@ enum NivelSeveridadeIncendio {
 
   /// Rótulo localizado da severidade do incêndio florestal.
   String get rotulo => switch (this) {
-        NivelSeveridadeIncendio.baixo => tr(ChaveTexto.climaFocoIsolado),
-        NivelSeveridadeIncendio.moderado => tr(ChaveTexto.climaFocoQueimada),
-        NivelSeveridadeIncendio.alto => tr(ChaveTexto.climaIncendioAtivo),
-        NivelSeveridadeIncendio.extremo => tr(ChaveTexto.climaIncendioSevero),
+        NivelSeveridadeIncendio.baixo => t.clima.focoIsolado,
+        NivelSeveridadeIncendio.moderado => t.clima.focoQueimada,
+        NivelSeveridadeIncendio.alto => t.clima.incendioAtivo,
+        NivelSeveridadeIncendio.extremo => t.clima.incendioSevero,
       };
 }
 

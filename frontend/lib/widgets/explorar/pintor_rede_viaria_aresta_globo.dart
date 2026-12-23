@@ -368,7 +368,6 @@ abstract final class PintorRedeViariaArestaGlobo {
             ),
             fontSize: 8.6,
             fontWeight: FontWeight.w700,
-            letterSpacing: 0.35,
           ),
         ),
         textDirection: TextDirection.ltr,

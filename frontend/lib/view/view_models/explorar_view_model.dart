@@ -7,7 +7,8 @@ import 'package:flutter/foundation.dart';
 
 import '../../data/modelos/modelos_clima_pico.dart';
 import '../../data/modelos/modelos_rede_viaria_aresta.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../services/clima/localizador_gps_usuario.dart';
 import '../../services/clima/servico_clima_altimetria.dart';
 import '../../services/dataset/modelos/metadados_indice.dart';
@@ -38,11 +39,11 @@ enum ModalidadeExploracaoPico {
 
   /// Rótulo localizado exibido nas pílulas rápidas e no modal de filtros.
   String get rotulo => switch (this) {
-        ModalidadeExploracaoPico.esportiva => tr(ChaveTexto.modEsportiva),
-        ModalidadeExploracaoPico.boulder => tr(ChaveTexto.modBoulder),
-        ModalidadeExploracaoPico.movel => tr(ChaveTexto.modMovelTrad),
-        ModalidadeExploracaoPico.paredao => tr(ChaveTexto.modParedao),
-        ModalidadeExploracaoPico.highline => tr(ChaveTexto.modHighline),
+        ModalidadeExploracaoPico.esportiva => t.modalidades.esportiva,
+        ModalidadeExploracaoPico.boulder => t.modalidades.boulder,
+        ModalidadeExploracaoPico.movel => t.modalidades.movelTrad,
+        ModalidadeExploracaoPico.paredao => t.modalidades.paredao,
+        ModalidadeExploracaoPico.highline => t.modalidades.highline,
       };
 }
 
@@ -630,8 +631,7 @@ class ExplorarViewModel extends ChangeNotifier {
         ? resumos.first
         : (pico.caminhoRelativo.isNotEmpty ? pico : null);
     if (resumo == null) return false;
-    return ServicoDownloadSegundoPlano(syncService: servicoSincronizacao)
-        .executarDownload(resumo);
+    return ServicoDownloadSegundoPlano(syncService: servicoSincronizacao).executarDownload(resumo);
   }
 
   Future<bool> baixarPicoPorId(String picoId) async {
@@ -640,7 +640,7 @@ class ExplorarViewModel extends ChangeNotifier {
     return ServicoDownloadSegundoPlano(syncService: servicoSincronizacao).executarDownload(resumos.first);
   }
 
-  /// Força uma sincronização imediata do snapshot meteorológico e altimétrico (apenas com modo experimental ativo).
+  /// Força sincronização imediata do clima/altimetria (apenas com modo experimental ativo).
   Future<bool> sincronizarClimaForcado({bool sincronizarIndiceDinamico = true}) => !_preferenciaBeta.ativo
       ? Future<bool>.value(false)
       : _servicoClima.sincronizarSeNecessario(forcar: true, idsPicosCatalogo: _idsPicosComCoordenada, sincronizarIndiceDinamico: sincronizarIndiceDinamico);

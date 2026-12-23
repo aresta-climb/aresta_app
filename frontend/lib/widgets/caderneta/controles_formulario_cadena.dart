@@ -3,7 +3,7 @@
 
 import 'package:flutter/material.dart';
 import '../../data/modelos/tipo_ascensao.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 
 /// Seletor declarativo em formato de chips para escolha do estilo esportivo da ascensão.
@@ -30,7 +30,7 @@ class SeletorEstiloAscensao extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          context.tr(ChaveTexto.cadEstiloEsportivoLabel),
+          context.textos.caderneta.estiloEsportivoLabel,
           style: Theme.of(context).textTheme.labelLarge?.copyWith(
             color: cores.chalkWhite,
             fontWeight: FontWeight.w600,
@@ -100,7 +100,7 @@ class ContadorTentativasAscensao extends StatelessWidget {
       children: [
         Expanded(
           child: Text(
-            context.tr(ChaveTexto.cadTentativasPegasLabel),
+            context.textos.caderneta.tentativasPegasLabel,
             style: Theme.of(context).textTheme.labelLarge?.copyWith(
               color: cores.chalkWhite,
               fontWeight: FontWeight.w600,
@@ -169,7 +169,7 @@ class SeletorDataAscensao extends StatelessWidget {
       children: [
         Expanded(
           child: Text(
-            context.tr(ChaveTexto.cadDataAscensaoLabel),
+            context.textos.caderneta.dataAscensaoLabel,
             style: Theme.of(context).textTheme.labelLarge?.copyWith(
               color: cores.chalkWhite,
               fontWeight: FontWeight.w600,
@@ -240,7 +240,7 @@ class CampoNotasPrivadasAscensao extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                context.tr(ChaveTexto.cadNotasPrivadasLabel),
+                context.textos.caderneta.notasPrivadasLabel,
                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
                   color: cores.chalkWhite,
                   fontWeight: FontWeight.w600,
@@ -274,7 +274,7 @@ class CampoNotasPrivadasAscensao extends StatelessWidget {
               }) => null,
           style: TextStyle(color: cores.chalkWhite),
           decoration: InputDecoration(
-            hintText: context.tr(ChaveTexto.cadNotasPrivadasHint),
+            hintText: context.textos.caderneta.notasPrivadasHint,
             hintStyle: TextStyle(
               color: cores.ashGrey.withValues(alpha: 0.7),
               fontSize: 13,

@@ -3,7 +3,7 @@
 
 import 'package:flutter/material.dart';
 import '../../data/modelos/interacao_via.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 
 const Color _corDestaqueCriado = Color(0xFFD93829);
@@ -132,12 +132,8 @@ class _CartaoMeuAlertaCaderneta extends StatelessWidget {
     final criadoPorMim = item.papel == PapelContribuicaoAlerta.criadoPorMim;
     final corPapel = criadoPorMim ? _corDestaqueCriado : cores.mossRock;
     final textoStatus = item.ativo
-        ? (alerta.confirmacoesAtivas == 1
-              ? context.tr(ChaveTexto.alertaAtivoUmConfirmacao)
-              : context.tr(ChaveTexto.alertaAtivoVariasConfirmacoes, {
-                  'n': '${alerta.confirmacoesAtivas}',
-                }))
-        : context.tr(ChaveTexto.alertaResolvidoStatus);
+        ? context.textos.alerta.ativoConfirmacoes(n: alerta.confirmacoesAtivas)
+        : context.textos.alerta.resolvidoStatus;
 
     return Opacity(
       opacity: item.ativo ? 1.0 : 0.68,
@@ -200,7 +196,6 @@ class _CartaoMeuAlertaCaderneta extends StatelessWidget {
                                     : cores.mossRock,
                                 fontSize: 10,
                                 fontWeight: FontWeight.w800,
-                                letterSpacing: 0.3,
                               ),
                             ),
                           ),
@@ -306,7 +301,7 @@ class _CartaoMeuAlertaCaderneta extends StatelessWidget {
                             size: 17,
                             color: cores.ashGrey,
                           ),
-                          tooltip: context.tr(ChaveTexto.alertaEditarBtn),
+                          tooltip: context.textos.alerta.editarBtn,
                           padding: const EdgeInsets.all(4),
                           constraints: const BoxConstraints(
                             minWidth: 28,
@@ -323,7 +318,7 @@ class _CartaoMeuAlertaCaderneta extends StatelessWidget {
                             size: 17,
                             color: _corDestaqueCriado,
                           ),
-                          tooltip: context.tr(ChaveTexto.alertaExcluirBtn),
+                          tooltip: context.textos.alerta.excluirBtn,
                           padding: const EdgeInsets.all(4),
                           constraints: const BoxConstraints(
                             minWidth: 28,
@@ -342,7 +337,7 @@ class _CartaoMeuAlertaCaderneta extends StatelessWidget {
                             color: cores.fernGreen,
                           ),
                           label: Text(
-                            context.tr(ChaveTexto.alertaMarcarResolvido),
+                            context.textos.alerta.marcarResolvido,
                             style: TextStyle(
                               color: cores.chalkWhite,
                               fontSize: 11,

@@ -456,7 +456,6 @@ abstract final class CamadaMarcadoresGloboExplorar {
                                 ? const Color(0xE8F1F5F9)
                                 : const Color(0xCC94A3B8)),
                         fontSize: ehPolo ? 10.4 : 9.4,
-                        letterSpacing: ehPolo ? 0.25 : 0.1,
                         fontWeight: acesaAresta || ehPolo
                             ? FontWeight.w700
                             : FontWeight.w500,

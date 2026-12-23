@@ -285,7 +285,6 @@ abstract final class PintorCurvasNivelGlobo {
             ),
             fontSize: 9.2,
             fontWeight: FontWeight.w700,
-            letterSpacing: 0.25,
           ),
         ),
         textDirection: TextDirection.ltr,

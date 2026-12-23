@@ -4,7 +4,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/modelos/modelos_estatisticas_clima.dart';
-import '../idioma/tradutor_app.dart';
+import '../idioma/controlador_idioma_app.dart';
 import '../navigation/funcoes_navegacao.dart';
 import '../theme/cores_app.dart';
 import '../view/function_library/biblioteca_funcoes_comuns.dart';
@@ -30,13 +30,13 @@ class PaginaEstatisticasClima extends StatelessWidget {
       backgroundColor: cores.deepBasalt,
       appBar: buildCommonAppBar(
         context,
-        context.tr(ChaveTexto.estatClimaTituloPagina),
+        context.textos.caderneta.estatClimaTituloPagina,
         onBack: () => AppNav.back(context),
       ),
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: EdgeInsets.fromLTRB(16, 12, 16, 28 + recuoInferior),
+          padding: EdgeInsetsDirectional.fromSTEB(16, 12, 16, 28 + recuoInferior),
           children: [
             _construirCartaoValidacaoPendente(context, cores),
             const SizedBox(height: 16),
@@ -65,7 +65,7 @@ class PaginaEstatisticasClima extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              context.tr(ChaveTexto.estatClimaSubtituloHeroi),
+              context.textos.caderneta.estatClimaSubtituloHeroi,
               style: TextStyle(color: cores.chalkWhite, fontSize: 13, height: 1.48),
             ),
           ),
@@ -89,7 +89,7 @@ class PaginaEstatisticasClima extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              context.tr(ChaveTexto.estatClimaAvisoFinal),
+              context.textos.caderneta.estatClimaAvisoFinal,
               style: TextStyle(color: cores.ashGrey, fontSize: 12.5, height: 1.45),
             ),
           ),
@@ -103,22 +103,21 @@ class PaginaEstatisticasClima extends StatelessWidget {
       color: cores.rustIron,
       fontSize: 11,
       fontWeight: FontWeight.w900,
-      letterSpacing: 0.8,
     );
     return CartaoSecaoEstatisticaClima(
       icone: Icons.satellite_alt_rounded,
-      titulo: context.tr(ChaveTexto.estatClimaSecaoFontesTitulo),
+      titulo: context.textos.caderneta.estatClimaSecaoFontesTitulo,
       filho: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(context.tr(ChaveTexto.estatClimaGrupoFontesMeteo), style: estiloGrupo),
+          Text(context.textos.caderneta.estatClimaGrupoFontesMeteo, style: estiloGrupo),
           const SizedBox(height: 8),
           for (final fonte in FontesDadosClimaAresta.fontesMeteorologicas) ...[
             CartaoFonteDadosClima(fonte: fonte),
             const SizedBox(height: 8),
           ],
           const SizedBox(height: 8),
-          Text(context.tr(ChaveTexto.estatClimaGrupoFontesNasa), style: estiloGrupo),
+          Text(context.textos.caderneta.estatClimaGrupoFontesNasa, style: estiloGrupo),
           const SizedBox(height: 8),
           for (final fonte in FontesDadosClimaAresta.fontesMissoesNasa) ...[
             CartaoFonteDadosClima(fonte: fonte),

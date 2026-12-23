@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+perguntaTipo: "عمّ تدور ملاحظتك؟"
+sobreCroqui: "حول مخطط التسلق"
+sobreApp: "حول التطبيق"
+hintDescricao: "صِف المشكلة أو الاقتراح..."
+avisoPublico: "ملاحظة عامة. لا يتم كشف أي بيانات شخصية."
+enviarBtn: "إرسال"
+recebidoObrigado: "تم استلام ملاحظتك! شكرًا جزيلًا لمساعدتنا في تحسين التطبيق."
+indisponivelSemAtestacao: "التحقق التلقائي غير متاح على نظام Android المعدّل هذا. أرسل بلاغك عبر قنوات مجتمعنا (WhatsApp أو GitHub)!"

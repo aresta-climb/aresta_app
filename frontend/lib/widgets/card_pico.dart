@@ -3,7 +3,7 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import '../idioma/tradutor_app.dart';
+import '../idioma/controlador_idioma_app.dart';
 import '../view/view_models/card_croqui_view_model.dart';
 import '../theme/cores_app.dart';
 import 'folha_estimativa_viagem_pico.dart';
@@ -86,7 +86,6 @@ class CragCard extends StatelessWidget {
                 color: Colors.white,
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
-                letterSpacing: 0.5,
               ),
             ),
             if (possuiDetalhesViagem) ...[
@@ -200,14 +199,11 @@ class CragCard extends StatelessWidget {
                               ),
                               const SizedBox(width: 4),
                               Text(
-                                context.tr(
-                                  ChaveTexto.comumSalvoOfflineCaixaAlta,
-                                ),
+                                context.textos.comum.salvoOfflineCaixaAlta,
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 11,
                                   fontWeight: FontWeight.bold,
-                                  letterSpacing: 0.5,
                                 ),
                               ),
                             ],
@@ -268,7 +264,6 @@ class CragCard extends StatelessWidget {
                           color: Colors.white,
                           fontSize: 24,
                           fontWeight: FontWeight.w900,
-                          letterSpacing: 0.5,
                         ),
                       ),
                       const SizedBox(height: 4),

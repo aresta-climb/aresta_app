@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+traduzidoPorIa: "Traduzido por IA"
+traducaoDesatualizada: "Tradução pode estar desatualizada"
+verOriginal: "Ver original"
+verTraducao: "Ver tradução"
+originalEm: "Original ({idioma})"
+seloIaComAcao: "Traduzido por IA · Ver original"
+seloDesatualizadaComAcao: "Tradução pode estar desatualizada · Ver original"
+seloExibindoOriginalComAcao: "Original ({idioma}) · Ver tradução"

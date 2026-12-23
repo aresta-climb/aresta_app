@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
-import '../idioma/tradutor_app.dart';
+import '../i18n/generated/strings.g.dart';
+import '../idioma/controlador_idioma_app.dart';
 import '../theme/cores_app.dart';
 import '../view/view_models/excluir_conta_view_model.dart';
 
@@ -89,7 +90,7 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
     } else {
       _viewModel = ExcluirContaViewModel(
         nomePublico: widget.nomePublico,
-        palavraChaveFallback: tr(ChaveTexto.comumExcluirCaixaAlta),
+        palavraChaveFallback: t.comum.excluirCaixaAlta,
         aoExecutarExclusao: widget.aoExecutarExclusao,
       );
       _gerenciaViewModel = true;
@@ -147,14 +148,14 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
               automaticallyImplyLeading: false,
               leading: IconButton(
                 key: const Key('btn_fechar_excluir_conta'),
-                tooltip: context.tr(ChaveTexto.comumFechar),
+                tooltip: context.textos.comum.fechar,
                 onPressed: excluindo
                     ? null
                     : () => Navigator.of(context).pop(false),
                 icon: const Icon(Icons.close_rounded),
               ),
               title: Text(
-                context.tr(ChaveTexto.perfilExcluirConta),
+                context.textos.perfil.excluirConta,
                 style: TextStyle(
                   color: cores.chalkWhite,
                   fontWeight: FontWeight.bold,
@@ -164,7 +165,7 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
             ),
             body: SafeArea(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 20, 32),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -228,9 +229,7 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
                                 const SizedBox(width: 12),
                                 Flexible(
                                   child: Text(
-                                    context.tr(
-                                      ChaveTexto.perfilExcluirEmAndamento,
-                                    ),
+                                    context.textos.perfil.excluirEmAndamento,
                                     textAlign: TextAlign.center,
                                     style: const TextStyle(
                                       fontWeight: FontWeight.bold,
@@ -250,9 +249,7 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
                                 const SizedBox(width: 8),
                                 Flexible(
                                   child: Text(
-                                    context.tr(
-                                      ChaveTexto.perfilExcluirBtnDefinitivo,
-                                    ),
+                                    context.textos.perfil.excluirBtnDefinitivo,
                                     textAlign: TextAlign.center,
                                     style: const TextStyle(
                                       fontWeight: FontWeight.bold,
@@ -270,7 +267,7 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
                           ? null
                           : () => Navigator.of(context).pop(false),
                       child: Text(
-                        context.tr(ChaveTexto.comumCancelar),
+                        context.textos.comum.cancelar,
                         style: const TextStyle(
                           color: Color(0xFF94A3B8),
                           fontWeight: FontWeight.w600,
@@ -308,12 +305,11 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  context.tr(ChaveTexto.perfilPrivacidadeZonaPerigo),
+                  context.textos.perfil.privacidadeZonaPerigo,
                   style: const TextStyle(
                     color: _corPerigo,
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: 1.0,
                   ),
                 ),
               ),
@@ -321,7 +317,7 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
           ),
           const SizedBox(height: 10),
           Text(
-            context.tr(ChaveTexto.perfilExcluirAlertaIrreversivelTitulo),
+            context.textos.perfil.excluirAlertaIrreversivelTitulo,
             style: TextStyle(
               color: cores.chalkWhite,
               fontSize: 18,
@@ -331,7 +327,7 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
           ),
           const SizedBox(height: 6),
           Text(
-            context.tr(ChaveTexto.perfilExcluirAlertaIrreversivelCorpo),
+            context.textos.perfil.excluirAlertaIrreversivelCorpo,
             style: const TextStyle(
               color: _corPerigoTextoClaro,
               fontSize: 13,
@@ -349,12 +345,12 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
     required bool possuiRegistrosCaderneta,
   }) {
     final textoCaderneta = possuiRegistrosCaderneta
-        ? context.tr(ChaveTexto.perfilExcluirPerdaCadernetaComDados, {
-            'cadenas': widget.totalCadenas,
-            'tentativas': widget.totalTentativas,
-            'vias': widget.totalVias,
-          })
-        : context.tr(ChaveTexto.perfilExcluirPerdaCadernetaVazia);
+        ? context.textos.perfil.excluirPerdaCadernetaComDados(
+            cadenas: widget.totalCadenas,
+            tentativas: widget.totalTentativas,
+            vias: widget.totalVias,
+          )
+        : context.textos.perfil.excluirPerdaCadernetaVazia;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -370,26 +366,25 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            context.tr(ChaveTexto.perfilExcluirOQueSeraApagadoTitulo),
+            context.textos.perfil.excluirOQueSeraApagadoTitulo,
             style: const TextStyle(
               color: _corPerigoTextoClaro,
               fontSize: 11,
               fontWeight: FontWeight.w800,
-              letterSpacing: 0.8,
             ),
           ),
           const SizedBox(height: 12),
           _construirLinhaItem(
             icone: Icons.person_off_rounded,
             corIcone: _corPerigo,
-            texto: context.tr(ChaveTexto.perfilExcluirPerdaEcossistema),
+            texto: context.textos.perfil.excluirPerdaEcossistema,
             corTexto: cores.chalkWhite,
           ),
           const SizedBox(height: 10),
           _construirLinhaItem(
             icone: Icons.no_photography_outlined,
             corIcone: _corPerigo,
-            texto: context.tr(ChaveTexto.perfilExcluirPerdaFoto),
+            texto: context.textos.perfil.excluirPerdaFoto,
             corTexto: cores.chalkWhite,
           ),
           const SizedBox(height: 10),
@@ -416,26 +411,25 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            context.tr(ChaveTexto.perfilExcluirOQuePermaneceTitulo),
+            context.textos.perfil.excluirOQuePermaneceTitulo,
             style: const TextStyle(
               color: Color(0xFF94A3B8),
               fontSize: 11,
               fontWeight: FontWeight.w800,
-              letterSpacing: 0.8,
             ),
           ),
           const SizedBox(height: 12),
           _construirLinhaItem(
             icone: Icons.public_outlined,
             corIcone: const Color(0xFF94A3B8),
-            texto: context.tr(ChaveTexto.perfilExcluirPermaneceContribuicoes),
+            texto: context.textos.perfil.excluirPermaneceContribuicoes,
             corTexto: cores.ashGrey,
           ),
           const SizedBox(height: 10),
           _construirLinhaItem(
             icone: Icons.offline_pin_outlined,
             corIcone: const Color(0xFF94A3B8),
-            texto: context.tr(ChaveTexto.perfilExcluirPermaneceCroquisOffline),
+            texto: context.textos.perfil.excluirPermaneceCroquisOffline,
             corTexto: cores.ashGrey,
           ),
         ],
@@ -476,8 +470,8 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
     required Color corBordaCampo,
   }) {
     final instrucao = usaFallback
-        ? context.tr(ChaveTexto.perfilExcluirInstrucaoPalavraChave)
-        : context.tr(ChaveTexto.perfilExcluirInstrucaoNome);
+        ? context.textos.perfil.excluirInstrucaoPalavraChave
+        : context.textos.perfil.excluirInstrucaoNome;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -505,7 +499,7 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
                   : (valor) =>
                       _viewModel.definirCienciaConfirmada(valor ?? false),
               title: Text(
-                context.tr(ChaveTexto.perfilExcluirCheckboxCiencia),
+                context.textos.perfil.excluirCheckboxCiencia,
                 style: TextStyle(
                   color: cores.chalkWhite,
                   fontSize: 13,
@@ -548,9 +542,9 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
             style: TextStyle(color: cores.chalkWhite, fontSize: 15),
             onSubmitted: (_) => _aoConfirmarExclusao(),
             decoration: InputDecoration(
-              hintText: context.tr(ChaveTexto.perfilExcluirCampoHint, {
-                'alvo': alvoTexto,
-              }),
+              hintText: context.textos.perfil.excluirCampoHint(
+                alvo: alvoTexto,
+              ),
               hintStyle: TextStyle(
                 color: cores.ashGrey.withValues(alpha: 0.6),
               ),

@@ -9,7 +9,7 @@ import 'package:frontend/navigation/funcoes_navegacao.dart';
 import 'package:frontend/pages/mapa_interativo.dart';
 import 'package:frontend/view/function_library/biblioteca_funcoes_comuns.dart';
 import 'package:frontend/view/view_models/mapas_carrossel_view_model.dart';
-import '../idioma/tradutor_app.dart';
+import '../idioma/controlador_idioma_app.dart';
 import '../widgets/navegacao/botao_voltar_com_retorno_inicio.dart';
 
 typedef MapBuilder =
@@ -231,9 +231,9 @@ class _MapasCarrosselPageState extends State<MapasCarrosselPage> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Text(
-                    context.tr(
-                      ChaveTexto.croquiPaginacaoDe,
-                      _viewModel.parametrosPaginacao,
+                    context.textos.pico.croquiPaginacaoDe(
+                      atual: _viewModel.parametrosPaginacao['atual']!,
+                      total: _viewModel.parametrosPaginacao['total']!,
                     ),
                     style: const TextStyle(
                       color: Colors.white,

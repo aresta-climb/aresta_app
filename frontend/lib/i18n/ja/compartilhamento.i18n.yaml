@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+confiraPico: "Arestaで{pico}{loc}のトポをチェック：\n{url}"
+confiraGrupo: "Arestaで{pico}の{grupo}をチェック：\n{url}"
+confiraSetor: "Arestaで{pico}の{setor}をチェック：\n{url}"
+confiraEscalada: "Arestaで{pico}の{via}{grau}{setor}をチェック：\n{url}"
+modalTitulo: "シェア"
+modalSubtitulo: "ストーリーズ用ビジュアルカードかクリック可能なリンクを選択"
+btnImagemStories: "画像をシェア（ストーリーズ）"
+btnLinkRapido: "リンクをシェア（WhatsApp）"
+linkCopiadoParaStoriesToast: "リンクをコピーしました！必要ならストーリーズのリンクスタンプに貼り付けてください。"
+acaoToastCaderneta: "シェア"
+seloAscensaoTooltip: "完登をシェア"
+cardTipoPico: "クライミング岩場"
+cardTipoGrupo: "セクターグループ"
+cardTipoSetor: "クライミングセクター"
+cardFaixaGraus: "グレード {faixa}"
+cardContagemSetores(plural):
+  one: "1セクター"
+  other: "{n}セクター"
+cardContagemEscaladas(plural):
+  one: "クライミング 1本"
+  other: "クライミング {n}本"

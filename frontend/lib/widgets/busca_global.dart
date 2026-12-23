@@ -7,7 +7,8 @@ import 'package:fuzzy/fuzzy.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import '../aresta_api/proto/generated/croqui.pb.dart';
 import '../aresta_api/proto/generated/indice.pb.dart';
-import '../idioma/tradutor_app.dart';
+import '../idioma/controlador_idioma_app.dart';
+import '../i18n/generated/strings.g.dart';
 import '../main.dart';
 import '../navigation/arvore_navegacao.dart';
 import '../navigation/localizador_destino_uid.dart';
@@ -117,19 +118,19 @@ class _GlobalSearchState extends State<GlobalSearch> {
   String _rotuloCategoriaFiltro(BuildContext context, String chaveFiltro) {
     switch (chaveFiltro) {
       case 'Todos':
-        return context.tr(ChaveTexto.buscaTodos);
+        return context.textos.home.buscaTodos;
       case 'Picos':
-        return context.tr(ChaveTexto.buscaPicos);
+        return context.textos.home.buscaPicos;
       case 'Setores':
-        return context.tr(ChaveTexto.buscaSetores);
+        return context.textos.home.buscaSetores;
       case 'Esportivas':
-        return context.tr(ChaveTexto.modEsportivas);
+        return context.textos.modalidades.esportivas;
       case 'Móveis':
-        return context.tr(ChaveTexto.modMoveis);
+        return context.textos.modalidades.moveis;
       case 'Boulders':
-        return context.tr(ChaveTexto.modBoulders);
+        return context.textos.modalidades.boulders;
       case 'Highlines':
-        return context.tr(ChaveTexto.modHighlines);
+        return context.textos.modalidades.highlines;
       default:
         return chaveFiltro;
     }
@@ -250,11 +251,11 @@ class _GlobalSearchState extends State<GlobalSearch> {
     required bool isDownloaded,
   }) {
     final partes = [
-      tr(ChaveTexto.comumPico),
+      t.comum.pico,
       if (crag.local.isNotEmpty) crag.local,
       isDownloaded
-          ? tr(ChaveTexto.comumSalvoOffline)
-          : tr(ChaveTexto.comumCatalogo),
+          ? t.comum.salvoOffline
+          : t.comum.catalogo,
     ];
     return GlobalSearchResult(
       title: crag.nome,
@@ -323,10 +324,7 @@ class _GlobalSearchState extends State<GlobalSearch> {
                     const CircularProgressIndicator(color: Color(0xFFC04F34)),
                     const SizedBox(height: 16),
                     Text(
-                      dialogContext.tr(
-                        ChaveTexto.comumAbrindo,
-                        {'titulo': titulo},
-                      ),
+                      dialogContext.textos.comum.abrindo(titulo: titulo),
                       style: TextStyle(
                         color: coresDialogo.chalkWhite,
                         fontWeight: FontWeight.w600,
@@ -468,8 +466,8 @@ class _GlobalSearchState extends State<GlobalSearch> {
         if ((croquiCat.estado ?? '').isNotEmpty) croquiCat.estado!,
       ];
       final localStr = partesLocal.join(', ');
-      final rotuloPico = tr(ChaveTexto.comumPico);
-      final rotuloOffline = tr(ChaveTexto.comumSalvoOffline);
+      final rotuloPico = t.comum.pico;
+      final rotuloOffline = t.comum.salvoOffline;
       final subtitulo = baixado
           ? (localStr.isNotEmpty
                 ? '$rotuloPico • $localStr • $rotuloOffline'
@@ -501,7 +499,7 @@ class _GlobalSearchState extends State<GlobalSearch> {
         aggregatedData.add(
           _criarResultadoPorUid(
             title: ent.nome,
-            subtitle: '${tr(ChaveTexto.comumGrupo)} • ${ent.picoNome}',
+            subtitle: '${t.comum.grupo} • ${ent.picoNome}',
             icon: Icons.terrain,
             isDownloaded: baixado,
             isPico: false,
@@ -515,8 +513,8 @@ class _GlobalSearchState extends State<GlobalSearch> {
       } else if (ent.tipo == 'setor') {
         final temGrupo =
             ent.grupoNome != null && ent.grupoNome!.trim().isNotEmpty;
-        final rotuloSetor = tr(ChaveTexto.comumSetor);
-        final rotuloGrupo = tr(ChaveTexto.comumGrupo);
+        final rotuloSetor = t.comum.setor;
+        final rotuloGrupo = t.comum.grupo;
         final subtitulo = temGrupo
             ? '$rotuloSetor ($rotuloGrupo: ${ent.grupoNome}) • ${ent.picoNome}'
             : '$rotuloSetor • ${ent.picoNome}';
@@ -593,27 +591,27 @@ class _GlobalSearchState extends State<GlobalSearch> {
     ItemCatalogoBusca ent,
     bool baixado,
   ) {
-    String rotuloTipo = tr(ChaveTexto.modEsportiva);
+    String rotuloTipo = t.modalidades.esportiva;
     String categoriaFiltro = 'Esportivas';
     IconData icon = Icons.trending_up;
 
     switch (ent.escaladaTipo) {
       case 'tradicional':
-        rotuloTipo = tr(ChaveTexto.modMovel);
+        rotuloTipo = t.modalidades.movel;
         categoriaFiltro = 'Móveis';
         break;
       case 'boulder':
-        rotuloTipo = tr(ChaveTexto.modBoulder);
+        rotuloTipo = t.modalidades.boulder;
         categoriaFiltro = 'Boulders';
         icon = Icons.landscape;
         break;
       case 'highline':
-        rotuloTipo = tr(ChaveTexto.modHighline);
+        rotuloTipo = t.modalidades.highline;
         categoriaFiltro = 'Highlines';
         icon = Icons.straighten;
         break;
       case 'multienfiada':
-        rotuloTipo = tr(ChaveTexto.modMultienfiada);
+        rotuloTipo = t.modalidades.multienfiada;
         categoriaFiltro = 'Outros';
         break;
       default:
@@ -659,7 +657,7 @@ class _GlobalSearchState extends State<GlobalSearch> {
     final pico = croqui.picos.first;
     final picoNome = pico.nome;
     final picoLocal = pico.estado;
-    final rotuloPico = tr(ChaveTexto.comumPico);
+    final rotuloPico = t.comum.pico;
     final picoSubtitle =
         picoLocal.isNotEmpty ? '$rotuloPico • $picoLocal' : rotuloPico;
 
@@ -715,8 +713,8 @@ class _GlobalSearchState extends State<GlobalSearch> {
     required String? grupoNome,
     required bool isDownloaded,
   }) {
-    final rotuloSetor = tr(ChaveTexto.comumSetor);
-    final rotuloGrupo = tr(ChaveTexto.comumGrupo);
+    final rotuloSetor = t.comum.setor;
+    final rotuloGrupo = t.comum.grupo;
     final subtitulo = (grupoNome != null && grupoNome.isNotEmpty)
         ? '$rotuloSetor ($rotuloGrupo: $grupoNome) • $picoNome'
         : '$rotuloSetor • $picoNome';
@@ -774,7 +772,7 @@ class _GlobalSearchState extends State<GlobalSearch> {
         categoriaFiltro = 'Highlines';
         break;
       case Escalada_Tipo.notSet:
-        tipoStr = tr(ChaveTexto.modOutro);
+        tipoStr = t.modalidades.outro;
         categoriaFiltro = 'Outros';
         break;
       default:
@@ -907,7 +905,7 @@ class _GlobalSearchState extends State<GlobalSearch> {
                     style: TextStyle(color: searchTextColor),
                     cursorColor: const Color(0xFFC04F34),
                     decoration: InputDecoration(
-                      hintText: context.tr(ChaveTexto.homeBuscaHint),
+                      hintText: context.textos.home.buscaHint,
                       hintStyle: TextStyle(
                         color: searchTextColor.withValues(alpha: 0.6),
                       ),
@@ -980,15 +978,10 @@ class _GlobalSearchState extends State<GlobalSearch> {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          context.tr(
-                            ChaveTexto.buscaFiltroPrefixo,
-                            {
-                              'filtro': _rotuloCategoriaFiltro(
+                          context.textos.home.buscaFiltroPrefixo(filtro: _rotuloCategoriaFiltro(
                                 context,
                                 _selectedFilter,
-                              ),
-                            },
-                          ),
+                              )),
                           style: TextStyle(
                             color: context.colors.ashGrey,
                             fontWeight: FontWeight.bold,
@@ -1001,13 +994,13 @@ class _GlobalSearchState extends State<GlobalSearch> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    context.tr(ChaveTexto.buscaDica),
+                    context.textos.home.buscaDica,
                     style: TextStyle(
                       color: context.colors.ashGrey,
                       fontSize: 11,
                       fontStyle: FontStyle.italic,
                     ),
-                    textAlign: TextAlign.right,
+                    textAlign: TextAlign.end,
                   ),
                 ),
               ],
@@ -1025,7 +1018,7 @@ class _GlobalSearchState extends State<GlobalSearch> {
               Expanded(
                 child: Center(
                   child: Text(
-                    context.tr(ChaveTexto.buscaNenhumResultado),
+                    context.textos.home.buscaNenhumResultado,
                     style: TextStyle(color: context.colors.ashGrey),
                   ),
                 ),
@@ -1091,7 +1084,7 @@ class _GlobalSearchState extends State<GlobalSearch> {
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
-                                      context.tr(ChaveTexto.comumOffline),
+                                      context.textos.comum.offline,
                                       style: TextStyle(
                                         color: context.colors.dryMoss,
                                         fontSize: 11,

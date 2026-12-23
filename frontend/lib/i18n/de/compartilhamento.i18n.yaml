@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+confiraPico: "Schau dir das Topo von {pico}{loc} in Aresta an:\n{url}"
+confiraGrupo: "Schau dir {grupo} ({pico}) in Aresta an:\n{url}"
+confiraSetor: "Schau dir {setor} ({pico}) in Aresta an:\n{url}"
+confiraEscalada: "Schau dir {via}{grau}{setor} ({pico}) in Aresta an:\n{url}"
+modalTitulo: "Teilen"
+modalSubtitulo: "Wähle zwischen visueller Story-Karte oder klickbarem Link"
+btnImagemStories: "Bild teilen (Stories)"
+btnLinkRapido: "Link teilen (WhatsApp)"
+linkCopiadoParaStoriesToast: "Link kopiert! Füge ihn bei Bedarf in den Link-Sticker in den Stories ein."
+acaoToastCaderneta: "Teilen"
+seloAscensaoTooltip: "Begehung teilen"
+cardTipoPico: "KLETTERGEBIET"
+cardTipoGrupo: "SEKTORENGRUPPE"
+cardTipoSetor: "KLETTERSEKTOR"
+cardFaixaGraus: "Grade {faixa}"
+cardContagemSetores(plural):
+  one: "1 Sektor"
+  other: "{n} Sektoren"
+cardContagemEscaladas(plural):
+  one: "1 Route"
+  other: "{n} Routen"

@@ -3,7 +3,7 @@
 
 import '../aresta_api/proto/generated/croqui.pbenum.dart';
 import '../data/modelos/interacao_via.dart';
-import '../idioma/tradutor_app.dart';
+import '../i18n/generated/strings.g.dart';
 import 'formatador_escalada.dart';
 
 /// Escada ordenada de graus inteiros brasileiros de vias (excluindo `INDEFINIDO`, `PROJETO` e graus com `_BARRA_`).
@@ -137,8 +137,8 @@ String rotuloOpcaoDeltaGrau(
 
   if (delta == 0) {
     return textoGrau != null
-        ? tr(ChaveTexto.viaGrauJustoComNota, {'grau': textoGrau})
-        : tr(ChaveTexto.viaGrauJustoZero);
+        ? t.via.grauJustoComNota(grau: textoGrau)
+        : t.via.grauJustoZero;
   }
   final prefixo = delta > 0 ? '+$delta' : '$delta';
   return textoGrau != null ? '$prefixo ($textoGrau)' : prefixo;

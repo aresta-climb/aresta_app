@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
-import '../idioma/tradutor_app.dart';
+import '../idioma/controlador_idioma_app.dart';
 import '../theme/cores_app.dart';
 
 /// Diálogo modal exibido quando a sessão de prévia (Modo Experimental) do Editor Desktop
@@ -61,9 +61,9 @@ class ModalSessaoExperimentalEncerrada extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: context.colors.graniteEdge),
       ),
-      titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
-      contentPadding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
-      actionsPadding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
+      titlePadding: const EdgeInsetsDirectional.fromSTEB(24, 24, 24, 0),
+      contentPadding: const EdgeInsetsDirectional.fromSTEB(24, 16, 24, 8),
+      actionsPadding: const EdgeInsetsDirectional.fromSTEB(24, 12, 24, 20),
       title: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -82,19 +82,18 @@ class ModalSessaoExperimentalEncerrada extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           Text(
-            context.tr(ChaveTexto.sistemaSessaoPreviaEncerradaTitulo),
+            context.textos.sistema.sessaoPreviaEncerradaTitulo,
             style: TextStyle(
               color: context.colors.chalkWhite,
               fontSize: 18,
               fontWeight: FontWeight.w800,
-              letterSpacing: 0.3,
             ),
             textAlign: TextAlign.center,
           ),
         ],
       ),
       content: Text(
-        context.tr(ChaveTexto.sistemaSessaoPreviaEncerradaCorpo),
+        context.textos.sistema.sessaoPreviaEncerradaCorpo,
         style: TextStyle(
           color: context.colors.ashGrey,
           fontSize: 14,
@@ -123,12 +122,11 @@ class ModalSessaoExperimentalEncerrada extends StatelessWidget {
               }
             },
             child: Text(
-              context.tr(ChaveTexto.comumEntendi),
+              context.textos.comum.entendi,
               style: const TextStyle(
                 color: Colors.white,
                 fontWeight: FontWeight.w800,
                 fontSize: 13,
-                letterSpacing: 0.8,
               ),
             ),
           ),

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
 import '../../services/firebase/remote_config.dart';
 import '../function_library/comunidade_functions.dart';
 
@@ -63,32 +63,32 @@ class ComunidadeViewModel {
     final config = servico ?? RemoteConfigService.instance;
     return ComunidadeViewModel(
       whatsapp: ItemCanalComunidade(
-        titulo: tr(ChaveTexto.comunidadeWhatsappTitulo),
-        subtitulo: tr(ChaveTexto.comunidadeWhatsappSub),
+        titulo: t.comunidade.whatsappTitulo,
+        subtitulo: t.comunidade.whatsappSub,
         url: config.whatsappCommunityUrl,
         rotulo: 'WhatsApp',
       ),
       instagram: ItemCanalComunidade(
-        titulo: tr(ChaveTexto.comunidadeInstagramTitulo),
-        subtitulo: tr(ChaveTexto.comunidadeInstagramSub),
+        titulo: t.comunidade.instagramTitulo,
+        subtitulo: t.comunidade.instagramSub,
         url: 'https://www.instagram.com/arestaclimb/',
         rotulo: 'Instagram',
       ),
       linkedin: ItemCanalComunidade(
-        titulo: tr(ChaveTexto.comunidadeLinkedinTitulo),
-        subtitulo: tr(ChaveTexto.comunidadeLinkedinSub),
+        titulo: t.comunidade.linkedinTitulo,
+        subtitulo: t.comunidade.linkedinSub,
         url: 'https://www.linkedin.com/company/arestaclimb/',
         rotulo: 'LinkedIn',
       ),
       discord: ItemCanalComunidade(
-        titulo: tr(ChaveTexto.comunidadeDiscordTitulo),
-        subtitulo: tr(ChaveTexto.comunidadeDiscordSub),
+        titulo: t.comunidade.discordTitulo,
+        subtitulo: t.comunidade.discordSub,
         url: config.discordCommunityUrl,
         rotulo: 'Discord',
       ),
       github: ItemCanalComunidade(
-        titulo: tr(ChaveTexto.comunidadeGithubTitulo),
-        subtitulo: tr(ChaveTexto.comunidadeGithubSub),
+        titulo: t.comunidade.githubTitulo,
+        subtitulo: t.comunidade.githubSub,
         url: 'https://github.com/aresta-climb',
         rotulo: 'GitHub',
       ),

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
-import '../idioma/tradutor_app.dart';
+import '../idioma/controlador_idioma_app.dart';
 import '../services/editor_croqui.dart';
 
 /// Widget modular e desacoplado que exibe o banner superior durante o modo experimental ativo.
@@ -103,11 +103,11 @@ class _BannerModoExperimentalState extends State<BannerModoExperimental>
                 final corFundo = _corAnimacao.value ?? const Color(0xFFC04F34);
 
                 return Container(
-                  padding: EdgeInsets.only(
+                  padding: EdgeInsetsDirectional.only(
                     top: MediaQuery.of(context).padding.top + 2,
                     bottom: 4,
-                    left: 12,
-                    right: 12,
+                    start: 12,
+                    end: 12,
                   ),
                   color: corFundo.withValues(alpha: 0.9),
                   child: Row(
@@ -120,12 +120,11 @@ class _BannerModoExperimentalState extends State<BannerModoExperimental>
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          context.tr(ChaveTexto.sistemaModoExperimentalAtivo),
+                          context.textos.sistema.modoExperimentalAtivo,
                           style: const TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.bold,
                             fontSize: 10,
-                            letterSpacing: 1.1,
                           ),
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -153,12 +152,11 @@ class _BannerModoExperimentalState extends State<BannerModoExperimental>
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
-                                  context.tr(ChaveTexto.sistemaSair),
+                                  context.textos.sistema.sair,
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontWeight: FontWeight.bold,
                                     fontSize: 9,
-                                    letterSpacing: 0.8,
                                   ),
                                 ),
                                 const SizedBox(width: 2),

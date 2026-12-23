@@ -3,7 +3,7 @@
 
 import 'package:flutter/material.dart';
 
-import '../idioma/tradutor_app.dart';
+import '../i18n/generated/strings.g.dart';
 import '../navigation/funcoes_navegacao.dart';
 import '../theme/cores_app.dart';
 import '../view/function_library/biblioteca_funcoes_comuns.dart';
@@ -44,7 +44,7 @@ class ExplorarPage extends StatefulWidget {
       ..clearSnackBars()
       ..showSnackBar(
         SnackBar(
-          content: Text(tr(ChaveTexto.comumBaixando, {'nome': alvo.nome})),
+          content: Text(t.comum.baixando(nome: alvo.nome)),
         ),
       );
 
@@ -57,8 +57,8 @@ class ExplorarPage extends StatefulWidget {
         SnackBar(
           content: Text(
             sucesso
-                ? tr(ChaveTexto.comumBaixadoSucesso, {'nome': alvo.nome})
-                : tr(ChaveTexto.comumFalhaBaixar, {'nome': alvo.nome}),
+                ? t.comum.baixadoSucesso(nome: alvo.nome)
+                : t.comum.falhaBaixar(nome: alvo.nome),
           ),
           backgroundColor: sucesso ? Colors.green : Colors.red,
         ),
@@ -240,7 +240,7 @@ class _ExplorarPageState extends State<ExplorarPage> {
                     ? () => mostrarDialogConexao(
                           context,
                           viewModel.repositorioDataset,
-                          titulo: tr(ChaveTexto.explorarTrocarServing),
+                          titulo: t.explorar.trocarServing,
                         )
                     : null,
                 aoAbrirMapaGlobal: () => AppNav.toMapaGlobal(
@@ -323,7 +323,7 @@ class _ExplorarPageState extends State<ExplorarPage> {
                             ? () => mostrarDialogConexao(
                                   context,
                                   viewModel.repositorioDataset,
-                                  titulo: tr(ChaveTexto.explorarTrocarServing),
+                                  titulo: t.explorar.trocarServing,
                                 )
                             : null,
                       ),

@@ -3,7 +3,8 @@
 
 import 'package:flutter/material.dart';
 import '../../data/modelos/dados_cartao_compartilhamento.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../services/compartilhamento/capturador_imagem_cartao.dart';
 import '../../services/compartilhamento/servico_compartilhamento.dart';
 import '../../theme/cores_app.dart';
@@ -99,7 +100,7 @@ class _ModalCompartilhamentoEntidadeState
         bytesPng: bytesPng,
       );
       despachanteSnack.exibir(
-        texto: tr(ChaveTexto.shareLinkCopiadoParaStoriesToast),
+        texto: t.compartilhamento.linkCopiadoParaStoriesToast,
         duracao: const Duration(seconds: 4),
       );
     } finally {
@@ -130,7 +131,7 @@ class _ModalCompartilhamentoEntidadeState
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+          padding: const EdgeInsetsDirectional.fromSTEB(20, 14, 20, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -153,7 +154,7 @@ class _ModalCompartilhamentoEntidadeState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          context.tr(ChaveTexto.shareModalTitulo),
+                          context.textos.compartilhamento.modalTitulo,
                           style: TextStyle(
                             color: cores.chalkWhite,
                             fontSize: 18,
@@ -162,7 +163,7 @@ class _ModalCompartilhamentoEntidadeState
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          context.tr(ChaveTexto.shareModalSubtitulo),
+                          context.textos.compartilhamento.modalSubtitulo,
                           style: TextStyle(
                             color: cores.ashGrey,
                             fontSize: 12,
@@ -174,7 +175,7 @@ class _ModalCompartilhamentoEntidadeState
                   ),
                   IconButton(
                     icon: Icon(Icons.close, color: cores.ashGrey),
-                    tooltip: context.tr(ChaveTexto.comumFechar),
+                    tooltip: context.textos.comum.fechar,
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
@@ -205,7 +206,7 @@ class _ModalCompartilhamentoEntidadeState
                     : () => _compartilharImagemStories(context),
                 icon: const Icon(Icons.auto_awesome_outlined, size: 18),
                 label: Text(
-                  context.tr(ChaveTexto.shareBtnImagemStories),
+                  context.textos.compartilhamento.btnImagemStories,
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 13.5,
@@ -235,7 +236,7 @@ class _ModalCompartilhamentoEntidadeState
                   color: cores.chalkWhite,
                 ),
                 label: Text(
-                  context.tr(ChaveTexto.shareBtnLinkRapido),
+                  context.textos.compartilhamento.btnLinkRapido,
                   style: TextStyle(
                     color: cores.chalkWhite,
                     fontWeight: FontWeight.w700,

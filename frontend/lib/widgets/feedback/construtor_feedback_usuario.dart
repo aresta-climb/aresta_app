@@ -4,7 +4,7 @@
 import 'package:feedback/feedback.dart';
 import 'package:flutter/material.dart';
 import '../../data/modelos/tipo_feedback.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../navigation/wrapper_navegacao_arvore.dart';
 import '../../navigation/arvore/no_navegacao.dart';
 import '../../theme/cores_app.dart';
@@ -284,13 +284,13 @@ class _CustomStringFeedbackState extends State<CustomStringFeedback>
       child: SingleChildScrollView(
         controller: widget.scrollController,
         physics: const ClampingScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 12),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             Text(
-              context.tr(ChaveTexto.feedbackPerguntaTipo),
+              context.textos.feedback.perguntaTipo,
               maxLines: 1,
               style: TextStyle(
                 color: textColor,
@@ -304,12 +304,12 @@ class _CustomStringFeedbackState extends State<CustomStringFeedback>
                 segments: [
                   ButtonSegment<TipoFeedback>(
                     value: TipoFeedback.croqui,
-                    label: Text(context.tr(ChaveTexto.feedbackSobreCroqui)),
+                    label: Text(context.textos.feedback.sobreCroqui),
                     icon: const Icon(Icons.terrain_rounded, size: 16),
                   ),
                   ButtonSegment<TipoFeedback>(
                     value: TipoFeedback.aplicativo,
-                    label: Text(context.tr(ChaveTexto.feedbackSobreApp)),
+                    label: Text(context.textos.feedback.sobreApp),
                     icon: const Icon(Icons.phone_android_rounded, size: 16),
                   ),
                 ],
@@ -364,7 +364,7 @@ class _CustomStringFeedbackState extends State<CustomStringFeedback>
                   style: TextStyle(color: textColor),
                   cursorColor: buttonColor,
                   decoration: InputDecoration(
-                    hintText: context.tr(ChaveTexto.feedbackHintDescricao),
+                    hintText: context.textos.feedback.hintDescricao,
                     hintStyle: TextStyle(color: hintColor),
                     filled: true,
                     fillColor: fillColor,
@@ -394,7 +394,7 @@ class _CustomStringFeedbackState extends State<CustomStringFeedback>
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.center,
                 child: Text(
-                  context.tr(ChaveTexto.feedbackAvisoPublico),
+                  context.textos.feedback.avisoPublico,
                   style: TextStyle(
                     color: hintColor,
                     fontSize: 11,
@@ -436,7 +436,7 @@ class _CustomStringFeedbackState extends State<CustomStringFeedback>
                         }
                         : null,
                   child: Text(
-                    context.tr(ChaveTexto.feedbackEnviarBtn),
+                    context.textos.feedback.enviarBtn,
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 16,

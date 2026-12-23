@@ -21,7 +21,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
-import 'package:frontend/idioma/tradutor_app.dart';
+import 'package:frontend/i18n/generated/strings.g.dart';
+import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/services/notificacoes/gerenciador_notificacao_download.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/widgets/verificador_versao_app.dart';
@@ -1009,8 +1010,7 @@ void main() {
           tester.view.physicalSize = Size(larguraLogica, 915);
 
           await tester.pumpWidget(
-            EscopoIdiomaApp(
-              notificador: ControladorIdiomaApp.instancia.notificadorIdioma,
+            TranslationProvider(
               child: MaterialApp(
                 theme: ThemeData.dark().copyWith(
                   extensions: const [AppColors.dark],

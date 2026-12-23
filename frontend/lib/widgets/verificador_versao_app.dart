@@ -7,7 +7,7 @@ import 'package:frontend/services/firebase/remote_config.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
-import '../idioma/tradutor_app.dart';
+import '../idioma/controlador_idioma_app.dart';
 
 /// Widget de controle mestre e não-bloqueante de versão do aplicativo.
 ///
@@ -210,10 +210,8 @@ class _AppVersionCheckerState extends State<AppVersionChecker> {
                     Expanded(
                       child: Text(
                         showSoftBanner
-                            ? context.tr(ChaveTexto.sistemaAtualizeParaBaixar)
-                            : context.tr(
-                                ChaveTexto.sistemaAtualizacaoRecomendada,
-                              ),
+                            ? context.textos.sistema.atualizeParaBaixar
+                            : context.textos.sistema.atualizacaoRecomendada,
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 13,
@@ -226,7 +224,7 @@ class _AppVersionCheckerState extends State<AppVersionChecker> {
                         foregroundColor: Colors.white,
                         visualDensity: VisualDensity.compact,
                       ),
-                      child: Text(context.tr(ChaveTexto.sistemaAtualizar)),
+                      child: Text(context.textos.sistema.atualizar),
                     ),
                   ],
                 ),
@@ -273,11 +271,10 @@ class AppVersionHardBlockScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 32),
                 Text(
-                  context.tr(ChaveTexto.sistemaAtualizacaoNecessaria),
+                  context.textos.sistema.atualizacaoNecessaria,
                   style: const TextStyle(
                     fontSize: 26,
                     fontWeight: FontWeight.w900,
-                    letterSpacing: 1.5,
                     height: 1.2,
                     color: Colors.white,
                   ),
@@ -285,7 +282,7 @@ class AppVersionHardBlockScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  context.tr(ChaveTexto.sistemaVersaoAntigaCorpo),
+                  context.textos.sistema.versaoAntigaCorpo,
                   style: TextStyle(
                     fontSize: 16,
                     height: 1.5,
@@ -308,11 +305,10 @@ class AppVersionHardBlockScreen extends StatelessWidget {
                       elevation: 0,
                     ),
                     child: Text(
-                      context.tr(ChaveTexto.sistemaAtualizarAgora),
+                      context.textos.sistema.atualizarAgora,
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
-                        letterSpacing: 0.5,
                       ),
                     ),
                   ),

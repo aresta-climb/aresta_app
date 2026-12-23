@@ -29,7 +29,7 @@ class BarraInferiorAcoesVia extends StatelessWidget {
     final cores = context.colors;
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 16, 12),
       decoration: BoxDecoration(
         color: cores.deepBasalt,
         border: Border(top: BorderSide(color: cores.graniteEdge)),

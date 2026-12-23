@@ -5,7 +5,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../idioma/tradutor_app.dart';
+import '../i18n/generated/strings.g.dart';
+import '../idioma/controlador_idioma_app.dart';
 import '../services/firebase/app_logger.dart';
 import '../theme/cores_app.dart';
 import '../view/view_models/home_view_model.dart';
@@ -184,7 +185,7 @@ class _NearbyCragsCarouselState extends State<NearbyCragsCarousel> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              tr(ChaveTexto.comumVersaoDesatualizadaToast),
+              t.comum.versaoDesatualizadaToast,
             ),
           ),
         );
@@ -194,7 +195,7 @@ class _NearbyCragsCarouselState extends State<NearbyCragsCarousel> {
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr(ChaveTexto.comumBaixando, {'nome': name}))),
+        SnackBar(content: Text(t.comum.baixando(nome: name))),
       );
     }
 
@@ -206,8 +207,8 @@ class _NearbyCragsCarouselState extends State<NearbyCragsCarousel> {
         SnackBar(
           content: Text(
             success
-                ? tr(ChaveTexto.comumBaixadoSucesso, {'nome': name})
-                : tr(ChaveTexto.comumFalhaBaixar, {'nome': name}),
+                ? t.comum.baixadoSucesso(nome: name)
+                : t.comum.falhaBaixar(nome: name),
           ),
           backgroundColor: success ? Colors.green : Colors.red,
         ),
@@ -227,7 +228,7 @@ class _NearbyCragsCarouselState extends State<NearbyCragsCarousel> {
     final String id;
     final String name;
 
-    final padraoPico = tr(ChaveTexto.comumPico);
+    final padraoPico = t.comum.pico;
     if (crag is PicoProximoViewModel) {
       id = crag.id;
       name = crag.nome.isEmpty ? padraoPico : crag.nome;
@@ -458,12 +459,11 @@ class _NearbyCragsCarouselState extends State<NearbyCragsCarousel> {
           child: Row(
             children: [
               Text(
-                context.tr(ChaveTexto.homeMaisProximosTitulo),
+                context.textos.home.maisProximosTitulo,
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 16,
                   fontWeight: FontWeight.w900,
-                  letterSpacing: 1.1,
                 ),
               ),
               if (picos.isNotEmpty) ...[
@@ -511,7 +511,7 @@ class _NearbyCragsCarouselState extends State<NearbyCragsCarousel> {
             ),
             const SizedBox(height: 16),
             Text(
-              context.tr(ChaveTexto.homePermitaLocalizacao),
+              context.textos.home.permitaLocalizacao,
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.white, fontSize: 14),
             ),
@@ -526,7 +526,7 @@ class _NearbyCragsCarouselState extends State<NearbyCragsCarousel> {
                 ),
               ),
               child: Text(
-                context.tr(ChaveTexto.homePermitirLocalizacaoBtn),
+                context.textos.home.permitirLocalizacaoBtn,
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
@@ -541,7 +541,7 @@ class _NearbyCragsCarouselState extends State<NearbyCragsCarousel> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
-              context.tr(ChaveTexto.homeAguardandoGps),
+              context.textos.home.aguardandoGps,
               style: TextStyle(color: context.colors.ashGrey),
             ),
             const SizedBox(height: 8),
@@ -549,7 +549,7 @@ class _NearbyCragsCarouselState extends State<NearbyCragsCarousel> {
               onPressed: _initLocation,
               icon: Icon(Icons.refresh, size: 16, color: context.colors.rustIron),
               label: Text(
-                context.tr(ChaveTexto.comumTentarNovamente),
+                context.textos.comum.tentarNovamente,
                 style: TextStyle(color: context.colors.rustIron, fontSize: 13),
               ),
             ),
@@ -562,7 +562,7 @@ class _NearbyCragsCarouselState extends State<NearbyCragsCarousel> {
     if (picos.isEmpty) {
       return Center(
         child: Text(
-          context.tr(ChaveTexto.homeNenhumPicoLocalizado),
+          context.textos.home.nenhumPicoLocalizado,
           style: TextStyle(color: context.colors.ashGrey),
         ),
       );
@@ -575,11 +575,11 @@ class _NearbyCragsCarouselState extends State<NearbyCragsCarousel> {
       physics: const BouncingScrollPhysics(),
       scrollDirection: Axis.horizontal,
       itemCount: totalItens,
-      padding: const EdgeInsets.only(left: 24, right: 8),
+      padding: const EdgeInsetsDirectional.only(start: 24, end: 8),
       itemBuilder: (context, index) {
         if (exibirCardVerMais && index == picos.length) {
           return Padding(
-            padding: const EdgeInsets.only(right: 16.0),
+            padding: const EdgeInsetsDirectional.only(end: 16.0),
             child: SizedBox(
               width: 340,
               child: _buildCardVerMais(context),
@@ -590,7 +590,7 @@ class _NearbyCragsCarouselState extends State<NearbyCragsCarousel> {
         final pico = picos[index];
 
         return Padding(
-          padding: const EdgeInsets.only(right: 16.0),
+          padding: const EdgeInsetsDirectional.only(end: 16.0),
           child: SizedBox(
             width: 340,
             child: CragCard(
@@ -627,14 +627,24 @@ class _NearbyCragsCarouselState extends State<NearbyCragsCarousel> {
           ],
         ),
         child: Center(
-          child: Text(
-            context.tr(ChaveTexto.homeVerMais),
-            style: TextStyle(
-              color: context.colors.chalkWhite,
-              fontSize: 18,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 1.2,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                context.textos.home.verMais,
+                style: TextStyle(
+                  color: context.colors.chalkWhite,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(
+                Icons.arrow_forward_rounded,
+                size: 20,
+                color: context.colors.chalkWhite,
+              ),
+            ],
           ),
         ),
       ),

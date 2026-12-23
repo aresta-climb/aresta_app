@@ -3,7 +3,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 import '../navegacao/botao_voltar_com_retorno_inicio.dart';
 
@@ -26,13 +26,13 @@ class BarraTopoLogin extends StatelessWidget {
   Widget build(BuildContext context) {
     final cores = context.colors;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 2, 20, 0),
+      padding: const EdgeInsetsDirectional.fromSTEB(8, 2, 20, 0),
       child: Row(
         children: [
           BotaoVoltarComRetornoInicio(
             key: const Key('btn_voltar_login'),
             corIcone: cores.chalkWhite,
-            dica: context.tr(ChaveTexto.comumVoltar),
+            dica: context.textos.comum.voltar,
             aoVoltar: aoVoltar,
             aoIrParaInicio: aoIrParaInicio,
           ),
@@ -46,7 +46,6 @@ class BarraTopoLogin extends StatelessWidget {
                 color: cores.dryMoss,
                 fontSize: 12,
                 fontWeight: FontWeight.w900,
-                letterSpacing: 1.4,
               ),
             ),
           ),
@@ -83,7 +82,6 @@ class CabecalhoTelaLogin extends StatelessWidget {
             color: cores.chalkWhite,
             fontSize: 24,
             fontWeight: FontWeight.w900,
-            letterSpacing: -0.3,
           ),
         ),
         const SizedBox(height: 8),
@@ -315,10 +313,8 @@ class CartaoCodigoEmailLogin extends StatelessWidget {
     final cores = context.colors;
     final bloqueadoReenvio = carregando || segundosRestantesReenvio > 0;
     final rotuloReenvio = segundosRestantesReenvio > 0
-        ? context.tr(ChaveTexto.authReenviarComSegundos, {
-            's': '$segundosRestantesReenvio',
-          })
-        : context.tr(ChaveTexto.authReenviarCodigo);
+        ? context.textos.auth.reenviarComSegundos(s: '$segundosRestantesReenvio')
+        : context.textos.auth.reenviarCodigo;
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -347,7 +343,7 @@ class CartaoCodigoEmailLogin extends StatelessWidget {
               style: TextStyle(color: cores.chalkWhite, fontSize: 14),
               decoration: _decoracaoCampo(
                 cores: cores,
-                rotulo: context.tr(ChaveTexto.authEmailLabel),
+                rotulo: context.textos.auth.emailLabel,
                 icone: Icons.alternate_email,
               ),
             ),
@@ -360,10 +356,8 @@ class CartaoCodigoEmailLogin extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: Text(
                   segundosRestantesReenvio > 0
-                      ? context.tr(ChaveTexto.authAguardeSegundos, {
-                          's': '$segundosRestantesReenvio',
-                        })
-                      : context.tr(ChaveTexto.authReceberCodigoEmail),
+                      ? context.textos.auth.aguardeSegundos(s: '$segundosRestantesReenvio')
+                      : context.textos.auth.receberCodigoEmail,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 14.5,
@@ -402,11 +396,10 @@ class CartaoCodigoEmailLogin extends StatelessWidget {
                 color: cores.chalkWhite,
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
-                letterSpacing: 3,
               ),
               decoration: _decoracaoCampo(
                 cores: cores,
-                rotulo: context.tr(ChaveTexto.authCodigo6DigitosLabel),
+                rotulo: context.textos.auth.codigo6DigitosLabel,
                 icone: Icons.pin_outlined,
               ),
             ),
@@ -418,7 +411,7 @@ class CartaoCodigoEmailLogin extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: Text(
-                  context.tr(ChaveTexto.authConfirmarCodigo),
+                  context.textos.auth.confirmarCodigo,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 14.5,
@@ -451,7 +444,7 @@ class CartaoCodigoEmailLogin extends StatelessWidget {
                   key: const Key('btn_alterar_email_otp'),
                   onPressed: carregando ? null : aoAlterarEmailOtp,
                   child: Text(
-                    context.tr(ChaveTexto.authUsarOutroEmail),
+                    context.textos.auth.usarOutroEmail,
                     style: TextStyle(
                       color: cores.ashGrey,
                       fontSize: 12.5,
@@ -539,7 +532,7 @@ class BotaoAbrirCroquisOfflineLogin extends StatelessWidget {
           const SizedBox(width: 8),
           Flexible(
             child: Text(
-              context.tr(ChaveTexto.authAbrirCroquisOffline),
+              context.textos.auth.abrirCroquisOffline,
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: cores.chalkWhite.withValues(alpha: 0.9),
@@ -590,7 +583,7 @@ class BotaoAbrirConfiguracoesLogin extends StatelessWidget {
           const SizedBox(width: 8),
           Flexible(
             child: Text(
-              context.tr(ChaveTexto.authAbrirConfigApp),
+              context.textos.auth.abrirConfigApp,
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: cores.chalkWhite.withValues(alpha: 0.9),

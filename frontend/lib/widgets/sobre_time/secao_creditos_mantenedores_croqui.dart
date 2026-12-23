@@ -4,7 +4,8 @@
 import 'package:flutter/material.dart';
 
 import '../../data/modelos/modelos_contribuicoes_time.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 
 /// Seção de reconhecimento às pessoas conquistadoras, autoras e associações locais
@@ -55,7 +56,7 @@ class _SecaoCreditosMantenedoresCroquiState
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.symmetric(horizontal: 24),
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+      padding: const EdgeInsetsDirectional.fromSTEB(18, 18, 18, 16),
       decoration: BoxDecoration(
         color: cores.deepBasalt.withValues(alpha: 0.78),
         borderRadius: BorderRadius.circular(24),
@@ -70,12 +71,11 @@ class _SecaoCreditosMantenedoresCroquiState
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  tr(ChaveTexto.timeMantenedoresTitulo),
+                  t.comunidade.timeMantenedoresTitulo,
                   style: TextStyle(
                     color: cores.dryMoss,
                     fontSize: 11.5,
                     fontWeight: FontWeight.w900,
-                    letterSpacing: 1.1,
                   ),
                 ),
               ),
@@ -83,7 +83,7 @@ class _SecaoCreditosMantenedoresCroquiState
           ),
           const SizedBox(height: 6),
           Text(
-            tr(ChaveTexto.timeMantenedoresSubtitulo),
+            t.comunidade.timeMantenedoresSubtitulo,
             style: TextStyle(
               color: cores.ashGrey,
               fontSize: 12,
@@ -124,11 +124,8 @@ class _SecaoCreditosMantenedoresCroquiState
                     Flexible(
                       child: Text(
                         _expandido
-                            ? tr(ChaveTexto.timeMantenedoresMostrarMenos)
-                            : tr(
-                                ChaveTexto.timeMantenedoresVerTodos,
-                                {'n': '${widget.creditos.length}'},
-                              ),
+                            ? t.comunidade.timeMantenedoresMostrarMenos
+                            : t.comunidade.timeMantenedoresVerTodos(n: '${widget.creditos.length}'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -187,7 +184,7 @@ class _SecaoCreditosMantenedoresCroquiState
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        tr(ChaveTexto.timeMantenedoresReivindicar),
+                        t.comunidade.timeMantenedoresReivindicar,
                         style: TextStyle(
                           color: cores.chalkWhite,
                           fontSize: 11.5,

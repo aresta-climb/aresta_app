@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../data/modelos/modelos_clima_pico.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
 import '../../widgets/card_pico.dart';
 import '../../widgets/explorar/componentes_marcador_globo.dart';
 import '../view_models/card_croqui_view_model.dart';
@@ -71,7 +71,7 @@ MarcadorPicoGlobo construirMarcadorGloboPico({
   final baseAlt = cota?.altitudeBaseMetros ?? math.max(0, picoAlt - 280);
   return MarcadorPicoGlobo(
     id: id,
-    nome: nome.isEmpty ? tr(ChaveTexto.comumPico) : nome,
+    nome: nome.isEmpty ? t.comum.pico : nome,
     uf: extrairSiglaUfPico(
       id: id,
       caminhoRelativo: caminhoRelativo,
@@ -91,7 +91,7 @@ MarcadorPicoGlobo construirMarcadorGloboPico({
 
 /// Normaliza um alvo de download (`CardCroquiViewModel`, `Map` ou identificador textual) em `(id, nome)`.
 ({String id, String nome}) resolverAlvoDownloadExplorar(Object? crag) {
-  final padraoPico = tr(ChaveTexto.comumPico);
+  final padraoPico = t.comum.pico;
   if (crag is CardCroquiViewModel) {
     return (
       id: crag.id,

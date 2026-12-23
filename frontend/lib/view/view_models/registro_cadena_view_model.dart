@@ -6,7 +6,8 @@ import '../../data/modelos/cadena.dart';
 import '../../data/modelos/interacao_via.dart';
 import '../../data/modelos/tipo_ascensao.dart';
 import '../../data/modelos/tipo_escalada.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../services/caderneta/repositorio_caderneta.dart';
 import '../../services/comunidade/repositorio_interacoes_via.dart';
 import '../../utils/calculadora_delta_grau.dart';
@@ -160,20 +161,20 @@ class RegistroCadenaViewModel extends ChangeNotifier {
 
   /// Título contextual exibido no cabeçalho do modal.
   String get tituloModal => editando
-      ? tr(ChaveTexto.cadEditarModalTitulo)
-      : tr(ChaveTexto.cadRegistrarModalTitulo);
+      ? t.caderneta.editarModalTitulo
+      : t.caderneta.registrarModalTitulo;
 
   /// Rótulo contextual exibido no botão principal de salvamento.
   String get rotuloBotaoSalvar {
-    if (editando) return tr(ChaveTexto.comumSalvarAlteracoes);
+    if (editando) return t.comum.salvarAlteracoes;
     final possuiContribuicaoAtiva =
         permiteVotarGrau || _comentarioPublico.trim().isNotEmpty;
     if (exibirContribuicaoPublica &&
         estaAutenticadoParaComunidade &&
         possuiContribuicaoAtiva) {
-      return tr(ChaveTexto.cadSalvarEContribuir);
+      return t.caderneta.salvarEContribuir;
     }
-    return tr(ChaveTexto.cadSalvarNaCaderneta);
+    return t.caderneta.salvarNaCaderneta;
   }
 
   /// Estilo esportivo de ascensão atualmente selecionado.

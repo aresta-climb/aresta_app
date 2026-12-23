@@ -4,7 +4,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/modelos/modelos_estatisticas_clima.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 
 /// Cartão de seção padronizado na identidade basalto/ferrugem para a página de estatísticas climáticas.
@@ -49,7 +49,6 @@ class CartaoSecaoEstatisticaClima extends StatelessWidget {
                     color: cores.chalkWhite,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w900,
-                    letterSpacing: 0.7,
                     height: 1.3,
                   ),
                 ),
@@ -113,7 +112,7 @@ class CartaoFonteDadosClima extends StatelessWidget {
           ),
           const SizedBox(height: 7),
           Text(
-            context.tr(fonte.chaveDescricao),
+            fonte.obterDescricao(context.textos),
             style: TextStyle(
               color: cores.ashGrey,
               fontSize: 12,

@@ -3,7 +3,7 @@
 
 import 'package:flutter/foundation.dart';
 import '../../aresta_api/openapi/generated/dart/identidade_perfil.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
 
 /// Resultado validado e imutável devolvido pelo diálogo unificado de completar/editar perfil.
 @immutable
@@ -180,7 +180,7 @@ class EdicaoPerfilViewModel extends ChangeNotifier {
   ResultadoEdicaoPerfil? validarEConstruirResultado() {
     final limpo = _nomeDigitado.trim();
     if (limpo.isEmpty) {
-      _erroValidacao = tr(ChaveTexto.perfilNomeObrigatorioErro);
+      _erroValidacao = t.perfil.nomeObrigatorioErro;
       _notificarSeAtivo();
       return null;
     }

@@ -4,7 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/data/modelos/modelos_clima_pico.dart';
-import 'package:frontend/idioma/tradutor_app.dart';
+import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/services/clima/projetor_historico_chuva_pico.dart';
 import 'package:frontend/view/view_models/historico_chuva_pico_view_model.dart';
 import 'package:frontend/widgets/clima/grafico_historico_chuva_pico.dart';

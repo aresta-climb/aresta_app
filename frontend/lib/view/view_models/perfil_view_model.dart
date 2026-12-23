@@ -7,7 +7,8 @@ import '../../data/modelos/cadena.dart';
 import '../../data/modelos/estatisticas_caderneta.dart';
 import '../../data/modelos/interacao_via.dart';
 import '../../data/modelos/perfil_escalador.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../services/caderneta/catalogo_vias_caderneta.dart';
 import '../../services/caderneta/repositorio_caderneta.dart';
 import '../../services/comunidade/repositorio_interacoes_via.dart';
@@ -156,9 +157,7 @@ class PerfilViewModel extends ChangeNotifier {
   List<Cadena> get historicoCadenas => repositorio.cadenasNotifier.value;
 
   /// Retorna o título formatado da seção de histórico com a contagem atual de registros.
-  String get tituloSecaoHistorico => tr(ChaveTexto.cadHistoricoContagem, {
-    'n': '${historicoCadenas.length}',
-  });
+  String get tituloSecaoHistorico => t.caderneta.historicoContagem(n: '${historicoCadenas.length}');
 
   /// Retorna os alertas criados (`CRIADO POR VOCÊ`) e confirmados (`CONFIRMADO (+1)`) pelo perfil atual.
   List<AlertaContribuidoCaderneta> get meusAlertas => repositorioInteracoes
@@ -176,9 +175,7 @@ class PerfilViewModel extends ChangeNotifier {
       .toList(growable: false);
 
   /// Título formatado da seção de alertas na Caderneta.
-  String get tituloSecaoMeusAlertas => tr(ChaveTexto.cadMeusAlertasContagem, {
-    'n': '${meusAlertas.length}',
-  });
+  String get tituloSecaoMeusAlertas => t.caderneta.meusAlertasContagem(n: '${meusAlertas.length}');
 
   /// Marca otimisticamente [alerta] como resolvido na Caderneta e agenda o envio após [duracaoJanelaDesfazer].
   void iniciarResolucaoMeuAlertaComDesfazer(AlertaSegurancaVia alerta) {
@@ -318,7 +315,7 @@ class PerfilViewModel extends ChangeNotifier {
 
   /// Obtém o nome amigável da escalada pelo seu [uid], provendo fallback quando não localizado.
   String obterNomeEscalada(String uid) {
-    return obterNomeDaVia?.call(uid) ?? '${tr(ChaveTexto.modVia)} ($uid)';
+    return obterNomeDaVia?.call(uid) ?? '${t.modalidades.via} ($uid)';
   }
 
   /// Obtém a graduação formatada da escalada pelo seu [uid].
@@ -338,8 +335,8 @@ class PerfilViewModel extends ChangeNotifier {
   String formatarSubtituloAscensao(Cadena cadena) {
     final data = formatarDataAscensao(cadena.dataAscensao);
     final rotuloTentativas = cadena.tentativas == 1
-        ? tr(ChaveTexto.estiloTentativaSingular)
-        : tr(ChaveTexto.estiloTentativaPlural);
+        ? t.modalidades.estiloTentativaSingular
+        : t.modalidades.estiloTentativaPlural;
     return '$data • ${cadena.tipoEscalada.rotulo} • ${cadena.tentativas} $rotuloTentativas';
   }
 

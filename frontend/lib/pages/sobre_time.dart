@@ -5,7 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../data/modelos/modelos_contribuicoes_time.dart';
-import '../idioma/tradutor_app.dart';
+import '../i18n/generated/strings.g.dart';
+import '../idioma/controlador_idioma_app.dart';
 import '../main.dart';
 import '../navigation/arvore_navegacao.dart';
 import '../services/firebase/remote_config.dart';
@@ -177,12 +178,11 @@ class _SobreTimePageState extends State<SobreTimePage>
           },
         ),
         title: Text(
-          tr(ChaveTexto.comunidadeSobreTimeTitulo),
+          t.comunidade.sobreTimeTitulo,
           style: TextStyle(
             color: cores.dryMoss,
             fontSize: 16,
             fontWeight: FontWeight.w900,
-            letterSpacing: 1.5,
           ),
         ),
         centerTitle: true,
@@ -278,13 +278,12 @@ class _SobreTimePageState extends State<SobreTimePage>
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: Text(
-                    tr(ChaveTexto.timeConhecaSubtitulo),
+                    t.comunidade.timeConhecaSubtitulo,
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: cores.ashGrey,
                       fontSize: 12,
                       fontWeight: FontWeight.w900,
-                      letterSpacing: 1.5,
                     ),
                   ),
                 ),
@@ -292,7 +291,7 @@ class _SobreTimePageState extends State<SobreTimePage>
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: Text(
-                    tr(ChaveTexto.timeToqueFotoLinhaTempo),
+                    t.comunidade.timeToqueFotoLinhaTempo,
                     textAlign: TextAlign.center,
                     style: TextStyle(color: cores.ashGrey, fontSize: 11.5),
                   ),
@@ -353,17 +352,16 @@ class _SobreTimePageState extends State<SobreTimePage>
                       child: Column(
                         children: [
                           Text(
-                            tr(ChaveTexto.timeOpenSourceTitulo),
+                            t.comunidade.timeOpenSourceTitulo,
                             style: TextStyle(
                               color: cores.dryMoss,
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
-                              letterSpacing: 1.0,
                             ),
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            tr(ChaveTexto.timeOpenSourceCorpo),
+                            t.comunidade.timeOpenSourceCorpo,
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: cores.ashGrey,

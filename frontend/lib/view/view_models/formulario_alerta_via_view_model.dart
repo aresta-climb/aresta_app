@@ -3,7 +3,7 @@
 
 import 'package:flutter/foundation.dart';
 import '../../data/modelos/interacao_via.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
 
 /// ViewModel (MVVM) que encapsula o estado e a normalização do formulário rápido de alerta
 /// de segurança estilo Waze na `ViaPage`, além da formatação textual de alertas ativos para Dumb UI.
@@ -68,14 +68,7 @@ class FormularioAlertaViaViewModel extends ChangeNotifier {
   static String formatarSubtituloConfirmacao(AlertaSegurancaVia alerta) {
     final dia = alerta.criadoEm.day.toString().padLeft(2, '0');
     final mes = alerta.criadoEm.month.toString().padLeft(2, '0');
-    return tr(
-      ChaveTexto.alertaReportadoPorEm,
-      {
-        'autor': alerta.autorNomePublico,
-        'data': '$dia/$mes',
-        'n': alerta.confirmacoesAtivas,
-      },
-    );
+    return t.alerta.reportadoPorEm(autor: alerta.autorNomePublico, data: '$dia/$mes', n: alerta.confirmacoesAtivas);
   }
 
   /// Formata o detalhe opcional do alerta entre aspas tipográficas, ou `null` quando ausente.

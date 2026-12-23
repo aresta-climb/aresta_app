@@ -3,7 +3,7 @@
 
 import 'package:flutter/material.dart';
 import '../aresta_api/openapi/generated/dart/previa.dart';
-import '../idioma/tradutor_app.dart';
+import '../idioma/controlador_idioma_app.dart';
 import '../theme/cores_app.dart';
 
 /// Diálogo declarativo de confirmação explícita antes de ativar o Modo Experimental
@@ -115,9 +115,9 @@ class ModalConfirmacaoPreviaExperimental extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: context.colors.graniteEdge),
       ),
-      titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
-      contentPadding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
-      actionsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      titlePadding: const EdgeInsetsDirectional.fromSTEB(24, 24, 24, 0),
+      contentPadding: const EdgeInsetsDirectional.fromSTEB(24, 16, 24, 8),
+      actionsPadding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 16),
       title: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -136,21 +136,18 @@ class ModalConfirmacaoPreviaExperimental extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           Text(
-            context.tr(ChaveTexto.sistemaConfirmarPreviaTitulo),
+            context.textos.sistema.confirmarPreviaTitulo,
             style: TextStyle(
               color: context.colors.chalkWhite,
               fontSize: 18,
               fontWeight: FontWeight.w800,
-              letterSpacing: 0.3,
             ),
             textAlign: TextAlign.center,
           ),
         ],
       ),
       content: Text(
-        context.tr(ChaveTexto.sistemaConfirmarPreviaCorpo, {
-          'alvo': identificadorAlvo,
-        }),
+        context.textos.sistema.confirmarPreviaCorpo(alvo: identificadorAlvo),
         style: TextStyle(
           color: context.colors.ashGrey,
           fontSize: 14,
@@ -163,7 +160,7 @@ class ModalConfirmacaoPreviaExperimental extends StatelessWidget {
           key: const Key('btn_cancelar_previa_experimental'),
           onPressed: () => Navigator.of(context).pop(false),
           child: Text(
-            context.tr(ChaveTexto.comumCancelarCaixaAlta),
+            context.textos.comum.cancelarCaixaAlta,
             style: TextStyle(
               color: context.colors.ashGrey,
               fontWeight: FontWeight.bold,
@@ -184,12 +181,11 @@ class ModalConfirmacaoPreviaExperimental extends StatelessWidget {
           ),
           onPressed: () => Navigator.of(context).pop(true),
           child: Text(
-            context.tr(ChaveTexto.configConectarBtn),
+            context.textos.configuracoes.conectarBtn,
             style: const TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.w800,
               fontSize: 12,
-              letterSpacing: 0.6,
             ),
           ),
         ),

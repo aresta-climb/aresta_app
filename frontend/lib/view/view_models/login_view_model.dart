@@ -4,7 +4,8 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../../data/modelos/perfil_escalador.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../services/autenticacao/servico_autenticacao.dart';
 import '../../services/firebase/app_logger.dart';
 import '../../services/midia/seletor_foto_perfil.dart';
@@ -92,10 +93,10 @@ class LoginViewModel extends ChangeNotifier {
   String? get mensagemInfoOtp => _mensagemInfoOtp;
 
   /// Título principal exibido no cabeçalho da tela de login.
-  String get tituloCabecalho => tr(ChaveTexto.authEntrarTitulo);
+  String get tituloCabecalho => t.auth.entrarTitulo;
 
   /// Subtítulo explicativo exibido abaixo do título principal.
-  String get subtituloCabecalho => tr(ChaveTexto.authEntrarSubtitulo);
+  String get subtituloCabecalho => t.auth.entrarSubtitulo;
 
   /// Indica se a sessão recém-autenticada ainda não possui perfil confirmado em `public.perfis`.
   bool get precisaCompletarPerfil =>
@@ -205,7 +206,7 @@ class LoginViewModel extends ChangeNotifier {
   Future<bool> solicitarCodigoEmail() async {
     final espera = segundosRestantesReenvio;
     if (espera > 0) {
-      _mensagemErro = tr(ChaveTexto.authLimiteTemporario, {'s': '$espera'});
+      _mensagemErro = t.auth.limiteTemporario(s: '$espera');
       _notificarOuvintes();
       return false;
     }
@@ -219,14 +220,12 @@ class LoginViewModel extends ChangeNotifier {
         _iniciarMonitoramentoContagemSeNecessario();
         _aguardandoCodigoOtp = true;
         _codigoOtp = '';
-        _mensagemInfoOtp = tr(ChaveTexto.authCodigoEnviadoPara, {
-          'email': _email.trim(),
-        });
+        _mensagemInfoOtp = t.auth.codigoEnviadoPara(email: _email.trim());
         return true;
       },
       notificarAutenticacaoConcluida: false,
       contextoLogErro: 'Erro inesperado ao solicitar código OTP por e-mail',
-      mensagemErroGenerico: tr(ChaveTexto.authErroEnviarCodigo),
+      mensagemErroGenerico: t.auth.erroEnviarCodigo,
     );
   }
 
@@ -251,7 +250,7 @@ class LoginViewModel extends ChangeNotifier {
       },
       notificarAutenticacaoConcluida: true,
       contextoLogErro: 'Erro inesperado ao verificar código OTP por e-mail',
-      mensagemErroGenerico: tr(ChaveTexto.authErroValidarCodigo),
+      mensagemErroGenerico: t.auth.erroValidarCodigo,
     );
   }
 
@@ -264,7 +263,7 @@ class LoginViewModel extends ChangeNotifier {
       },
       notificarAutenticacaoConcluida: true,
       contextoLogErro: 'Erro inesperado no login com Google',
-      mensagemErroGenerico: tr(ChaveTexto.authErroGoogle),
+      mensagemErroGenerico: t.auth.erroGoogle,
     );
   }
 
@@ -277,7 +276,7 @@ class LoginViewModel extends ChangeNotifier {
       },
       notificarAutenticacaoConcluida: true,
       contextoLogErro: 'Erro inesperado no login com Apple',
-      mensagemErroGenerico: tr(ChaveTexto.authErroApple),
+      mensagemErroGenerico: t.auth.erroApple,
     );
   }
 
@@ -303,7 +302,7 @@ class LoginViewModel extends ChangeNotifier {
       },
       notificarAutenticacaoConcluida: true,
       contextoLogErro: 'Erro inesperado ao concluir cadastro de perfil público',
-      mensagemErroGenerico: tr(ChaveTexto.authServicoIndisponivel),
+      mensagemErroGenerico: t.auth.servicoIndisponivel,
     );
   }
 
@@ -367,7 +366,7 @@ class LoginViewModel extends ChangeNotifier {
       _carregando = false;
       if (AppLogger.isFalhaConexaoOuTimeout(e)) {
         AppLogger.instance.logAviso('$contextoLogErro ($e)');
-        _mensagemErro = tr(ChaveTexto.authSemConexao);
+        _mensagemErro = t.auth.semConexao;
       } else {
         AppLogger.instance.logError(
           contextoLogErro,

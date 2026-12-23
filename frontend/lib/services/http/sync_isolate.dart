@@ -312,18 +312,19 @@ Future<void> downloadIsolateMain(DownloadIsolateArgs args) async {
     } else {
       final dir = Directory(picoDirPath);
       if (await dir.exists()) {
+        final picoFilePathNorm = picoFilePath.replaceAll('\\', '/');
+        final tmpPicoFilePathNorm = tmpPicoFilePath.replaceAll('\\', '/');
         await for (var entity in dir.list(recursive: true)) {
           if (entity is File) {
             final filePath = entity.path;
-            if (filePath.endsWith('.binarypb') ||
-                filePath.endsWith('.binarypb.tmp')) {
+            final filePathNorm = filePath.replaceAll('\\', '/');
+            if (filePathNorm == picoFilePathNorm ||
+                filePathNorm == tmpPicoFilePathNorm) {
               continue;
             }
             bool isNeeded = false;
             for (var key in newContent.keys) {
-              if (filePath
-                  .replaceAll('\\', '/')
-                  .endsWith(key.replaceAll('\\', '/'))) {
+              if (filePathNorm.endsWith(key.replaceAll('\\', '/'))) {
                 isNeeded = true;
                 break;
               }

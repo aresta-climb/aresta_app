@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
-import '../idioma/tradutor_app.dart';
+import '../i18n/generated/strings.g.dart';
+import '../idioma/controlador_idioma_app.dart';
 import '../theme/cores_app.dart';
 import '../services/firebase/telemetria.dart';
 
@@ -56,12 +57,11 @@ class BannerModoOnline extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Text(
-              context.tr(ChaveTexto.comumSalvoOfflineCaixaAlta),
+              context.textos.comum.salvoOfflineCaixaAlta,
               style: const TextStyle(
                 color: Color(0xFF7B8B6F),
                 fontWeight: FontWeight.w900,
                 fontSize: 12,
-                letterSpacing: 1.1,
               ),
             ),
           ],
@@ -74,12 +74,9 @@ class BannerModoOnline extends StatelessWidget {
             tamanhoFormatado!.isNotEmpty &&
             tamanhoFormatado != '0 B' &&
             tamanhoFormatado != 'Offline' &&
-            tamanhoFormatado != tr(ChaveTexto.comumOffline))
-        ? context.tr(
-            ChaveTexto.offlineSalvarComTamanho,
-            {'tamanho': tamanhoFormatado},
-          )
-        : context.tr(ChaveTexto.offlineSalvarSemTamanho);
+            tamanhoFormatado != t.comum.offline)
+        ? context.textos.meus_croquis.offlineSalvarComTamanho(tamanho: tamanhoFormatado!)
+        : context.textos.meus_croquis.offlineSalvarSemTamanho;
 
     return Container(
       width: double.infinity,
@@ -104,19 +101,18 @@ class BannerModoOnline extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Text(
-                context.tr(ChaveTexto.offlineModoOnlineTitulo),
+                context.textos.meus_croquis.offlineModoOnlineTitulo,
                 style: const TextStyle(
                   color: AppColors.brandColor,
                   fontWeight: FontWeight.w900,
                   fontSize: 12,
-                  letterSpacing: 1.2,
                 ),
               ),
             ],
           ),
           const SizedBox(height: 6),
           Text(
-            context.tr(ChaveTexto.offlineModoOnlineDesc),
+            context.textos.meus_croquis.offlineModoOnlineDesc,
             style: TextStyle(
               color: context.colors.ashGrey,
               fontSize: 13,
@@ -136,15 +132,11 @@ class BannerModoOnline extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              context.tr(
-                ChaveTexto.offlineBaixandoPct,
-                {'pct': (progressoDownload! * 100).toInt()},
-              ),
+              context.textos.meus_croquis.offlineBaixandoPct(pct: (progressoDownload! * 100).toInt()),
               style: TextStyle(
                 color: context.colors.dryMoss,
                 fontWeight: FontWeight.bold,
                 fontSize: 11,
-                letterSpacing: 0.8,
               ),
             ),
           ] else ...[
@@ -168,7 +160,6 @@ class BannerModoOnline extends StatelessWidget {
                     color: Colors.white,
                     fontWeight: FontWeight.bold,
                     fontSize: 13,
-                    letterSpacing: 0.5,
                   ),
                 ),
                 style: ElevatedButton.styleFrom(

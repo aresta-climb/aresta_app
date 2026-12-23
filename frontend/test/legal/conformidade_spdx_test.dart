@@ -26,6 +26,7 @@ const List<String> kSufixosIgnorados = <String>[
 const List<String> kDiretoriosIgnorados = <String>[
   '.dart_tool',
   'aresta_api',
+  'i18n/generated',
   'legal/repo',
   'build',
 ];

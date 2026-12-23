@@ -4,7 +4,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../aresta_api/proto/generated/indice.pb.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import 'card_croqui_view_model.dart';
 import 'pico_proximo_view_model.dart';
 import '../../services/repositorio_dataset.dart';

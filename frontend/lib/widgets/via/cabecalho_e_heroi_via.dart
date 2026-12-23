@@ -4,7 +4,7 @@
 import 'package:flutter/material.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../data/modelos/interacao_via.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 import '../../utils/extrator_detalhes_tecnicos_via.dart';
 import '../linha_localizacao_setor.dart';
@@ -86,7 +86,6 @@ class CabecalhoIdentidadeVia extends StatelessWidget {
                     color: cores.beastHide,
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: 0.5,
                   ),
                 ),
               ),
@@ -111,12 +110,11 @@ class CabecalhoIdentidadeVia extends StatelessWidget {
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      context.tr(ChaveTexto.viaClassica),
+                      context.textos.via.classica,
                       style: const TextStyle(
                         color: Color(0xFFFDE68A),
                         fontSize: 10,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: 0.4,
                       ),
                     ),
                   ],
@@ -285,10 +283,10 @@ class CartaoGrauVia extends StatelessWidget {
       children: [
         Container(
           height: 16,
-          alignment: Alignment.centerLeft,
+          alignment: AlignmentDirectional.centerStart,
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: Text(
               rotuloGrauOficial,
               maxLines: 1,
@@ -296,7 +294,6 @@ class CartaoGrauVia extends StatelessWidget {
                 color: cores.ashGrey,
                 fontSize: 10,
                 fontWeight: FontWeight.w800,
-                letterSpacing: 0.5,
               ),
             ),
           ),
@@ -304,14 +301,17 @@ class CartaoGrauVia extends StatelessWidget {
         const SizedBox(height: 4),
         Container(
           height: 34,
-          alignment: Alignment.centerLeft,
-          child: Text(
-            grauOficial ?? '—',
-            style: TextStyle(
-              color: cores.chalkWhite,
-              fontSize: 26,
-              fontWeight: FontWeight.w900,
-              height: 1.1,
+          alignment: AlignmentDirectional.centerStart,
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: Text(
+              grauOficial ?? '—',
+              style: TextStyle(
+                color: cores.chalkWhite,
+                fontSize: 26,
+                fontWeight: FontWeight.w900,
+                height: 1.1,
+              ),
             ),
           ),
         ),
@@ -402,18 +402,17 @@ class _BlocoConsensoComunidade extends StatelessWidget {
       children: [
         Container(
           height: 16,
-          alignment: Alignment.centerLeft,
+          alignment: AlignmentDirectional.centerStart,
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: Text(
-              context.tr(ChaveTexto.viaConsensoComunidade),
+              context.textos.via.consensoComunidade,
               maxLines: 1,
               style: TextStyle(
                 color: cores.rustIron,
                 fontSize: 10,
                 fontWeight: FontWeight.w800,
-                letterSpacing: 0.4,
               ),
             ),
           ),
@@ -421,7 +420,7 @@ class _BlocoConsensoComunidade extends StatelessWidget {
         const SizedBox(height: 4),
         Container(
           height: 34,
-          alignment: Alignment.centerLeft,
+          alignment: AlignmentDirectional.centerStart,
           child: apresentacao.possuiVotos
               ? Row(
                   mainAxisSize: MainAxisSize.min,
@@ -532,10 +531,7 @@ class SecaoMapaCroquiVia extends StatelessWidget {
                         ),
                       ),
                       child: Text(
-                        context.tr(
-                          ChaveTexto.viaLinhaNumero,
-                          {'n': estadoCroqui.rotuloLinhaNoMapa},
-                        ),
+                        context.textos.via.linhaNumero(n: estadoCroqui.rotuloLinhaNoMapa!),
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 11,
@@ -581,13 +577,12 @@ class SecaoMapaCroquiVia extends StatelessWidget {
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
-                  context.tr(ChaveTexto.viaVerNoCroquiInterativo),
+                  context.textos.via.verNoCroquiInterativo,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: 0.4,
                   ),
                 ),
               ),

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
-import '../idioma/tradutor_app.dart';
+import '../idioma/controlador_idioma_app.dart';
 import '../navigation/funcoes_navegacao.dart';
 import '../theme/cores_app.dart';
 import '../view/view_models/login_view_model.dart';
@@ -162,7 +162,7 @@ class _LoginPageState extends State<LoginPage> {
                 ),
                 Expanded(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 2, 20, 12),
+                    padding: const EdgeInsetsDirectional.fromSTEB(20, 2, 20, 12),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -182,7 +182,7 @@ class _LoginPageState extends State<LoginPage> {
                         const SizedBox(height: 12),
                         BotaoProvedorOAuthLogin(
                           key: const Key('btn_login_google'),
-                          rotulo: context.tr(ChaveTexto.authContinuarGoogle),
+                          rotulo: context.textos.auth.continuarGoogle,
                           aoPressionar: _vm.carregando
                               ? null
                               : _executarLoginGoogle,
@@ -199,7 +199,7 @@ class _LoginPageState extends State<LoginPage> {
                           const SizedBox(height: 8),
                           BotaoProvedorOAuthLogin(
                             key: const Key('btn_login_apple'),
-                            rotulo: context.tr(ChaveTexto.authContinuarApple),
+                            rotulo: context.textos.auth.continuarApple,
                             aoPressionar: _vm.carregando
                                 ? null
                                 : _executarLoginApple,
@@ -212,7 +212,7 @@ class _LoginPageState extends State<LoginPage> {
                         ],
                         const SizedBox(height: 10),
                         DivisorSecaoLogin(
-                          texto: context.tr(ChaveTexto.authOuCodigoEmail),
+                          texto: context.textos.auth.ouCodigoEmail,
                         ),
                         const SizedBox(height: 10),
                         CartaoCodigoEmailLogin(

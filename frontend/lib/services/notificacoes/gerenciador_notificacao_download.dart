@@ -3,7 +3,7 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
 import '../firebase/app_logger.dart';
 
 /// Gerencia o ciclo de vida das notificações nativas de download do sistema operacional,
@@ -183,9 +183,7 @@ class GerenciadorNotificacaoDownload {
             AndroidFlutterLocalNotificationsPlugin
           >();
 
-      final textoBaixando = tr(ChaveTexto.notifBaixandoPct, {
-        'pct': '$progressoInt',
-      });
+      final textoBaixando = t.comum.notifBaixandoPct(pct: '$progressoInt');
 
       if (androidPlugin != null) {
         if (!_servicosAtivos.contains(id)) {
@@ -288,7 +286,7 @@ class GerenciadorNotificacaoDownload {
       await _plugin.show(
         id: id,
         title: nomePico,
-        body: tr(ChaveTexto.notifCroquiSalvoOffline),
+        body: t.comum.notifCroquiSalvoOffline,
         notificationDetails: notificationDetails,
       );
     } catch (e, stackTrace) {
@@ -354,7 +352,7 @@ class GerenciadorNotificacaoDownload {
       await _plugin.show(
         id: id,
         title: nomePico,
-        body: motivo ?? tr(ChaveTexto.notifFalhaBaixarCroqui),
+        body: motivo ?? t.comum.notifFalhaBaixarCroqui,
         notificationDetails: notificationDetails,
       );
     } catch (e, stackTrace) {

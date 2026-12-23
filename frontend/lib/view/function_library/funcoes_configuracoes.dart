@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
+import '../../i18n/generated/strings.g.dart';
 import '../../services/repositorio_dataset.dart';
 import '../../services/editor_croqui.dart';
 import 'biblioteca_funcoes_comuns.dart';
@@ -146,9 +147,7 @@ Future<bool> conectarEditor(
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              tr(ChaveTexto.configErroIndiceStatus, {
-                'status': '${response.statusCode}',
-              }),
+              t.configuracoes.erroIndiceStatus(status: '${response.statusCode}'),
             ),
           ),
         );
@@ -158,7 +157,7 @@ Future<bool> conectarEditor(
   } catch (e) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr(ChaveTexto.configErroConexaoUrl))),
+        SnackBar(content: Text(t.configuracoes.erroConexaoUrl)),
       );
     }
     return false;
@@ -285,7 +284,7 @@ class _DialogoConexaoEditorState extends State<_DialogoConexaoEditor> {
       navegarAposConexaoExperimental(navContext, widget.datasetRepo);
       ScaffoldMessenger.of(navContext).showSnackBar(
         SnackBar(
-          content: Text(tr(ChaveTexto.configConectadoEditorToast)),
+          content: Text(t.configuracoes.conectadoEditorToast),
         ),
       );
     }
@@ -343,6 +342,7 @@ class _DialogoConexaoEditorState extends State<_DialogoConexaoEditor> {
   @override
   Widget build(BuildContext context) {
     final cores = context.colors;
+    final textos = context.textos;
     return AlertDialog(
       backgroundColor: cores.caveShadow,
       shape: RoundedRectangleBorder(
@@ -354,7 +354,7 @@ class _DialogoConexaoEditorState extends State<_DialogoConexaoEditor> {
           const Icon(Icons.link, color: _corDestaque, size: 32),
           const SizedBox(height: 8),
           Text(
-            widget.titulo ?? context.tr(ChaveTexto.configConectarEditorTitulo),
+            widget.titulo ?? textos.configuracoes.conectarEditorTitulo,
             style: const TextStyle(
               color: Colors.white,
               fontSize: 18,
@@ -366,13 +366,13 @@ class _DialogoConexaoEditorState extends State<_DialogoConexaoEditor> {
           ),
         ],
       ),
-      contentPadding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+      contentPadding: const EdgeInsetsDirectional.fromSTEB(24, 20, 24, 0),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              context.tr(ChaveTexto.configConectarEditorInstrucao),
+              textos.configuracoes.conectarEditorInstrucao,
               style: TextStyle(color: cores.ashGrey, fontSize: 13),
               textAlign: TextAlign.center,
             ),
@@ -386,7 +386,7 @@ class _DialogoConexaoEditorState extends State<_DialogoConexaoEditor> {
                   horizontal: 16,
                   vertical: 14,
                 ),
-                hintText: context.tr(ChaveTexto.configConectarEditorHint),
+                hintText: textos.configuracoes.conectarEditorHint,
                 hintStyle: TextStyle(
                   color: cores.ashGrey.withValues(alpha: 0.5),
                   fontSize: 13,
@@ -414,7 +414,7 @@ class _DialogoConexaoEditorState extends State<_DialogoConexaoEditor> {
                   size: 20,
                 ),
                 label: Text(
-                  context.tr(ChaveTexto.configEscanearQrBtn),
+                  textos.configuracoes.escanearQrBtn,
                   style: const TextStyle(
                     color: _corDestaque,
                     fontWeight: FontWeight.bold,
@@ -450,7 +450,7 @@ class _DialogoConexaoEditorState extends State<_DialogoConexaoEditor> {
                   ),
                   const SizedBox(width: 4),
                   Text(
-                    context.tr(ChaveTexto.configComoFuncionaEditor),
+                    textos.configuracoes.comoFuncionaEditor,
                     style: TextStyle(
                       color: cores.ashGrey,
                       fontSize: 11,
@@ -467,11 +467,11 @@ class _DialogoConexaoEditorState extends State<_DialogoConexaoEditor> {
       ),
       actions: [
         Padding(
-          padding: const EdgeInsets.only(bottom: 8, right: 8),
+          padding: const EdgeInsetsDirectional.only(bottom: 8, end: 8),
           child: TextButton(
             onPressed: _carregando ? null : () => Navigator.of(context).pop(),
             child: Text(
-              context.tr(ChaveTexto.comumCancelarCaixaAlta),
+              textos.comum.cancelarCaixaAlta,
               style: TextStyle(
                 color: cores.ashGrey,
                 fontWeight: FontWeight.bold,
@@ -481,7 +481,7 @@ class _DialogoConexaoEditorState extends State<_DialogoConexaoEditor> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.only(bottom: 8, right: 8),
+          padding: const EdgeInsetsDirectional.only(bottom: 8, end: 8),
           child: ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: _corDestaque,
@@ -507,7 +507,7 @@ class _DialogoConexaoEditorState extends State<_DialogoConexaoEditor> {
                     ),
                   )
                 : Text(
-                    context.tr(ChaveTexto.configConectarBtn),
+                    textos.configuracoes.conectarBtn,
                     style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.bold,
@@ -544,14 +544,14 @@ Widget buildEditorCard({
 
           if (isEditor) {
             statusIcon = Icons.science;
-            statusLabel = context.tr(ChaveTexto.configModoExperimentalTitulo);
-            description = context.tr(ChaveTexto.configModoExperimentalSub);
-            buttonText = context.tr(ChaveTexto.configVoltarModoOficialBtn);
+            statusLabel = context.textos.configuracoes.modoExperimentalTitulo;
+            description = context.textos.configuracoes.modoExperimentalSub;
+            buttonText = context.textos.configuracoes.voltarModoOficialBtn;
           } else {
             statusIcon = Icons.verified;
-            statusLabel = context.tr(ChaveTexto.configModoOficialTitulo);
-            description = context.tr(ChaveTexto.configModoOficialSub);
-            buttonText = context.tr(ChaveTexto.configConectarEditorPreviaBtn);
+            statusLabel = context.textos.configuracoes.modoOficialTitulo;
+            description = context.textos.configuracoes.modoOficialSub;
+            buttonText = context.textos.configuracoes.conectarEditorPreviaBtn;
           }
 
           return Card(
@@ -596,7 +596,6 @@ Widget buildEditorCard({
                                 color: Colors.white,
                                 fontSize: 14,
                                 fontWeight: FontWeight.w900,
-                                letterSpacing: 0.5,
                               ),
                             ),
                             const SizedBox(height: 4),
@@ -633,9 +632,7 @@ Widget buildEditorCard({
                                     const SizedBox(width: 4),
                                     Flexible(
                                       child: Text(
-                                        context.tr(
-                                          ChaveTexto.configComoFazerSaibaMais,
-                                        ),
+                                        context.textos.configuracoes.comoFazerSaibaMais,
                                         style: const TextStyle(
                                           color: Color(0xFFC04F34),
                                           fontSize: 12,
@@ -688,7 +685,7 @@ Widget buildEditorCard({
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
-                                tr(ChaveTexto.configVoltandoOficialToast),
+                                t.configuracoes.voltandoOficialToast,
                               ),
                             ),
                           );
@@ -711,7 +708,6 @@ Widget buildEditorCard({
                           color: Colors.white,
                           fontSize: 12,
                           fontWeight: FontWeight.w900,
-                          letterSpacing: 0.5,
                         ),
                       ),
                     ),
@@ -734,14 +730,14 @@ Widget buildEditorCard({
                                     borderRadius: BorderRadius.circular(16),
                                   ),
                                   title: Text(
-                                    context.tr(ChaveTexto.configApagarTudoTitulo),
+                                    context.textos.configuracoes.apagarTudoTitulo,
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
                                   content: Text(
-                                    context.tr(ChaveTexto.configApagarTudoCorpo),
+                                    context.textos.configuracoes.apagarTudoCorpo,
                                     style: TextStyle(
                                       color: context.colors.ashGrey,
                                     ),
@@ -751,9 +747,7 @@ Widget buildEditorCard({
                                       onPressed: () =>
                                           Navigator.pop(context, false),
                                       child: Text(
-                                        context.tr(
-                                          ChaveTexto.comumCancelarCaixaAlta,
-                                        ),
+                                        context.textos.comum.cancelarCaixaAlta,
                                         style: TextStyle(
                                           color: context.colors.ashGrey,
                                           fontWeight: FontWeight.bold,
@@ -764,9 +758,7 @@ Widget buildEditorCard({
                                       onPressed: () =>
                                           Navigator.pop(context, true),
                                       child: Text(
-                                        context.tr(
-                                          ChaveTexto.configApagarTudoBtn,
-                                        ),
+                                        context.textos.configuracoes.apagarTudoBtn,
                                         style: const TextStyle(
                                           color: Colors.red,
                                           fontWeight: FontWeight.bold,
@@ -787,10 +779,7 @@ Widget buildEditorCard({
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
                                       content: Text(
-                                        tr(
-                                          ChaveTexto
-                                              .configAmbienteExpLimpoToast,
-                                        ),
+                                        t.configuracoes.ambienteExpLimpoToast,
                                       ),
                                     ),
                                   );
@@ -822,13 +811,12 @@ Widget buildEditorCard({
                                   const SizedBox(width: 8),
                                   Flexible(
                                     child: Text(
-                                      context.tr(ChaveTexto.configLimparExpBtn),
+                                      context.textos.configuracoes.limparExpBtn,
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
                                         color: Colors.red.withValues(alpha: 0.8),
                                         fontSize: 12,
                                         fontWeight: FontWeight.w900,
-                                        letterSpacing: 0.5,
                                       ),
                                     ),
                                   ),
@@ -871,9 +859,7 @@ Widget buildEditorCard({
                                   const SizedBox(width: 8),
                                   Flexible(
                                     child: Text(
-                                      context.tr(
-                                        ChaveTexto.configTestarObsolescenciaBtn,
-                                      ),
+                                      context.textos.configuracoes.testarObsolescenciaBtn,
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
                                         color: Colors.orange.withValues(
@@ -881,7 +867,6 @@ Widget buildEditorCard({
                                         ),
                                         fontSize: 12,
                                         fontWeight: FontWeight.w900,
-                                        letterSpacing: 0.5,
                                       ),
                                     ),
                                   ),
@@ -931,9 +916,7 @@ Widget buildEditorCard({
                                   const SizedBox(width: 8),
                                   Flexible(
                                     child: Text(
-                                      context.tr(
-                                        ChaveTexto.configTestarBloqueioBtn,
-                                      ),
+                                      context.textos.configuracoes.testarBloqueioBtn,
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
                                         color: Colors.red.shade900.withValues(
@@ -941,7 +924,6 @@ Widget buildEditorCard({
                                         ),
                                         fontSize: 12,
                                         fontWeight: FontWeight.w900,
-                                        letterSpacing: 0.5,
                                       ),
                                     ),
                                   ),
@@ -992,17 +974,16 @@ Widget buildThemeSelectionCard(BuildContext context) {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      context.tr(ChaveTexto.configAparenciaTitulo),
+                      context.textos.configuracoes.aparenciaTitulo,
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 14,
                         fontWeight: FontWeight.w900,
-                        letterSpacing: 0.5,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      context.tr(ChaveTexto.configAparenciaSub),
+                      context.textos.configuracoes.aparenciaSub,
                       style: TextStyle(
                         color: context.colors.ashGrey,
                         fontSize: 12,
@@ -1025,7 +1006,7 @@ Widget buildThemeSelectionCard(BuildContext context) {
                     children: [
                       Expanded(
                         child: Text(
-                          context.tr(ChaveTexto.configEscolherTemaManual),
+                          context.textos.configuracoes.escolherTemaManual,
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 14,
@@ -1056,7 +1037,7 @@ Widget buildThemeSelectionCard(BuildContext context) {
                         Expanded(
                           child: buildThemeOption(
                             context: context,
-                            title: context.tr(ChaveTexto.configTemaEscuro),
+                            title: context.textos.configuracoes.temaEscuro,
                             icon: Icons.dark_mode,
                             isSelected: currentMode == ThemeMode.dark,
                             onTap: () {
@@ -1115,7 +1096,6 @@ Widget buildThemeOption({
               color: isSelected ? Colors.white : context.colors.ashGrey,
               fontWeight: FontWeight.w900,
               fontSize: 12,
-              letterSpacing: 0.5,
             ),
           ),
         ],
@@ -1212,7 +1192,7 @@ class _BotaoReativarExperimentalState
                 navegarAposConexaoExperimental(navContext, datasetRepo);
                 ScaffoldMessenger.of(navContext).showSnackBar(
                   SnackBar(
-                    content: Text(tr(ChaveTexto.configReativandoExpToast)),
+                    content: Text(t.configuracoes.reativandoExpToast),
                   ),
                 );
               }
@@ -1237,13 +1217,12 @@ class _BotaoReativarExperimentalState
                   const SizedBox(width: 8),
                   Flexible(
                     child: Text(
-                      context.tr(ChaveTexto.configReativarExpBtn),
+                      context.textos.configuracoes.reativarExpBtn,
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: context.colors.ashGrey,
                         fontSize: 12,
                         fontWeight: FontWeight.w900,
-                        letterSpacing: 0.5,
                       ),
                     ),
                   ),
@@ -1286,9 +1265,7 @@ class _RodapeVersaoBetaState extends State<_RodapeVersaoBeta> {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Text(
-                context.tr(ChaveTexto.sistemaRodapeVersaoBeta, {
-                  'versao': versao,
-                }),
+                context.textos.sistema.rodapeVersaoBeta(versao: versao),
                 style: TextStyle(
                   color: context.colors.ashGrey,
                   fontSize: 13,
