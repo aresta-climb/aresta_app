@@ -1273,6 +1273,82 @@ void main() {
         });
       },
     );
+
+    testWidgets(
+      'virtualiza lista extensa de resultados sem shrinkWrap e pré-normaliza chaves de busca difusa',
+      (WidgetTester tester) async {
+        await tester.runAsync(() async {
+          await repoCatalogo.aplicarDelta(
+            RespostaSyncCatalogo(
+              acao: 'apply_delta',
+              versaoDestino: 'v_virtual',
+              upserts: UpsertsSyncCatalogo(
+                croquis: const [
+                  CatalogoCroqui(
+                    croquiUid: 'c_virt',
+                    idSlug: 'br_mg_virt',
+                    nome: 'Serra Virtual',
+                  ),
+                ],
+                entidades: [
+                  for (var i = 0; i < 60; i++)
+                    CatalogoEntidade(
+                      uid: 'via_virt_$i',
+                      tipo: 'escalada',
+                      croquiUid: 'c_virt',
+                      nome: 'Aresta Virtual $i',
+                      escaladaGrau: '6sup',
+                      escaladaTipo: 'esportiva',
+                    ),
+                ],
+              ),
+            ),
+          );
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SizedBox(
+                height: 520,
+                child: GlobalSearch(
+                  datasetRepo: repo,
+                  downloadedPicos: const [],
+                  autoFocus: false,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.runAsync(() async {
+          await tester.tap(find.byType(TextField));
+          await Future.delayed(const Duration(milliseconds: 100));
+        });
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        await tester.enterText(find.byType(TextField), 'Aresta Virtual');
+        await tester.pump();
+
+        final listView = tester.widget<ListView>(find.byType(ListView));
+        expect(listView.shrinkWrap, isFalse);
+        expect(find.text('Aresta Virtual 0'), findsOneWidget);
+        expect(find.text('Aresta Virtual 59'), findsNothing);
+
+        await tester.scrollUntilVisible(
+          find.text('Aresta Virtual 59'),
+          300.0,
+          scrollable: find.descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          ),
+        );
+        expect(find.text('Aresta Virtual 59'), findsOneWidget);
+
+        await tester.runAsync(() => repoCatalogo.fechar());
+      },
+    );
   });
 }
 
