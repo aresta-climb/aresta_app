@@ -11,12 +11,33 @@ import 'package:frontend/services/clima/armazenamento_clima_local.dart';
 import 'package:frontend/services/clima/servico_clima_altimetria.dart';
 import 'package:frontend/services/clima/servico_elevacao_offline.dart';
 import 'package:frontend/services/clima/servico_malha_viaria_offline.dart';
+import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/view/view_models/cena_globo_explorar_view_model.dart';
 import 'package:frontend/widgets/explorar/componentes_marcador_globo.dart';
 import 'package:frontend/widgets/explorar/controlador_camera_globo.dart';
 import 'package:frontend/widgets/explorar/malha_relevo_lod.dart';
 
 import '../../fakes/cliente_clima_altimetria_fake.dart';
+import '../../mocks/mock_app_logger.dart';
+
+class _RodoviaFalhaEmIsolate extends RodoviaRegionalMapa {
+  const _RodoviaFalhaEmIsolate()
+      : super(ehPrincipal: true, codigo: 'BR-ERR', verticesLonLat: const []);
+
+  @override
+  List<ui.Offset> get verticesLonLat =>
+      throw StateError('Falha simulada dentro do Isolate de rede viária');
+}
+
+class _ServicoMalhaViariaSyncExplosivo extends ServicoMalhaViariaOffline {
+  @override
+  Future<bool> sincronizarSeDisponivel({
+    bool forcar = false,
+    String? versaoSementeEmbarcada,
+  }) async {
+    throw StateError('Falha inesperada ao sincronizar malha viária');
+  }
+}
 
 class _FonteMalhaViariaDeterministica implements FonteRemotaMalhaViaria {
   String? versaoRemota;
@@ -751,6 +772,92 @@ void main() {
         vmDescartadoEmVoo.dispose();
         await Future<void>.delayed(const Duration(milliseconds: 180));
         expect(notificouAposDispose, isFalse);
+      },
+    );
+
+    test(
+      'supervisiona falhas assíncronas em inicializarAssetsSeNecessario, sincronização viária e Isolate de malha destravando _malhaEmConstrucaoBg',
+      () async {
+        final mockLogger = MockAppLogger();
+        AppLogger.instance = mockLogger;
+        addTearDown(AppLogger.resetForTesting);
+
+        final img = await _criarImagem1x1();
+        addTearDown(img.dispose);
+
+        final errosNaoCapturados = <Object>[];
+
+        await runZonedGuarded(() async {
+          // 1. Falha ao carregar malha quando disparado via unawaited() não vaza para a Zone e reporta ao AppLogger
+          final vmFalhaAsset = CenaGloboExplorarViewModel(
+            lodInicialCamera: 1.0,
+            carregarMalha: () async =>
+                throw StateError('Asset de malha corrompido'),
+            carregarTextura: () async => img,
+          );
+          addTearDown(vmFalhaAsset.dispose);
+          unawaited(vmFalhaAsset.inicializarAssetsSeNecessario());
+          await Future<void>.delayed(const Duration(milliseconds: 40));
+
+          // 2. Falha em sincronizarSeDisponivel e no Isolate de rede viária: reporta ao AppLogger e destrava nova tentativa
+          final servicoViarioExplosivo = _ServicoMalhaViariaSyncExplosivo();
+          addTearDown(servicoViarioExplosivo.dispose);
+          final rodoviasMutaveis = List<RodoviaRegionalMapa>.generate(
+            70,
+            (i) => i == 0
+                ? const _RodoviaFalhaEmIsolate()
+                : RodoviaRegionalMapa(
+                    ehPrincipal: true,
+                    codigo: 'BR-040',
+                    verticesLonLat: [
+                      ui.Offset(-43.9386, -19.9191 - i * 0.002),
+                      ui.Offset(-43.6135, -19.3156),
+                    ],
+                  ),
+          );
+          final malhaRecuperavel = MalhaGeograficaGlobo(
+            continentes: const [],
+            brasil: const [],
+            estados: const [],
+            rodoviasProximas: rodoviasMutaveis,
+          );
+
+          final vmIsolate = CenaGloboExplorarViewModel(
+            lodInicialCamera: 2.2,
+            carregarMalha: () async => malhaRecuperavel,
+            carregarTextura: () async => img,
+            servicoMalhaViaria: servicoViarioExplosivo,
+          );
+          addTearDown(vmIsolate.dispose);
+          await vmIsolate.inicializarAssetsSeNecessario();
+          await Future<void>.delayed(const Duration(milliseconds: 40));
+
+          expect(vmIsolate.obterRedeViaria(picosReferencia), isNull);
+          await Future<void>.delayed(const Duration(milliseconds: 220));
+
+          // Substitui a rodovia defeituosa mantendo a MESMA instância malhaRecuperavel:
+          // só reconstrói se _malhaEmConstrucaoBg tiver sido destravado no catchError!
+          rodoviasMutaveis[0] = const RodoviaRegionalMapa(
+            ehPrincipal: true,
+            codigo: 'BR-040',
+            verticesLonLat: [
+              ui.Offset(-43.9386, -19.9191),
+              ui.Offset(-43.6135, -19.3156),
+            ],
+          );
+          expect(vmIsolate.obterRedeViaria(picosReferencia), isNull);
+          for (var i = 0;
+              i < 30 && vmIsolate.obterRedeViaria(picosReferencia) == null;
+              i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 40));
+          }
+          expect(vmIsolate.obterRedeViaria(picosReferencia), isNotNull);
+        }, (erro, _) {
+          errosNaoCapturados.add(erro);
+        });
+
+        expect(errosNaoCapturados, isEmpty);
+        expect(mockLogger.recordedErrors.length, greaterThanOrEqualTo(3));
       },
     );
   });
