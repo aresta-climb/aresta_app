@@ -106,7 +106,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(BetterFeedback.of(contextoTeste).isVisible, isTrue);
 
-      await useCase.execute(contextoTeste, fakeFeedback);
+      await tester.runAsync(() => useCase.execute(contextoTeste, fakeFeedback));
       await tester.pumpAndSettle();
 
       expect(BetterFeedback.of(contextoTeste).isVisible, isFalse);
@@ -156,7 +156,7 @@ void main() {
         ),
       );
 
-      await useCase.execute(contextoTeste, fakeFeedback);
+      await tester.runAsync(() => useCase.execute(contextoTeste, fakeFeedback));
       await tester.pumpAndSettle();
 
       final arquivoJson = File(
@@ -229,7 +229,9 @@ void main() {
           extra: {'tipo_feedback': 'app'},
         );
 
-        await useCase.execute(contextoModalDesmontado!, fakeFeedback);
+        await tester.runAsync(
+          () => useCase.execute(contextoModalDesmontado!, fakeFeedback),
+        );
         await tester.pumpAndSettle();
 
         expect(BetterFeedback.of(contextoRaiz).isVisible, isFalse);
@@ -275,12 +277,14 @@ void main() {
           ),
         );
 
-        await useCaseRelease.execute(
-          contextoTeste,
-          UserFeedback(
-            text: 'Relato em LineageOS sem GMS',
-            screenshot: Uint8List.fromList([1, 2, 3]),
-            extra: {'tipo_feedback': 'app'},
+        await tester.runAsync(
+          () => useCaseRelease.execute(
+            contextoTeste,
+            UserFeedback(
+              text: 'Relato em LineageOS sem GMS',
+              screenshot: Uint8List.fromList([1, 2, 3]),
+              extra: {'tipo_feedback': 'app'},
+            ),
           ),
         );
         await tester.pumpAndSettle();
@@ -328,12 +332,14 @@ void main() {
           ),
         );
 
-        await useCaseRelease.execute(
-          contextoTeste,
-          UserFeedback(
-            text: 'Relato offline na falésia',
-            screenshot: Uint8List.fromList([4, 5, 6]),
-            extra: {'tipo_feedback': 'croqui'},
+        await tester.runAsync(
+          () => useCaseRelease.execute(
+            contextoTeste,
+            UserFeedback(
+              text: 'Relato offline na falésia',
+              screenshot: Uint8List.fromList([4, 5, 6]),
+              extra: {'tipo_feedback': 'croqui'},
+            ),
           ),
         );
         await tester.pumpAndSettle();
