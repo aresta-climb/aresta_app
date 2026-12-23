@@ -403,10 +403,56 @@ class DatasetResolver {
       );
     }
 
-    if (escaladaNome != null && matchedSetor != null) {
-      matchedEscalada = matchedSetor.escaladas
-          .map<Escalada?>((e) => e)
-          .firstWhere((e) => e?.nome == escaladaNome, orElse: () => null);
+    if (escaladaNome != null) {
+      if (matchedSetor != null) {
+        matchedEscalada = matchedSetor.escaladas
+            .map<Escalada?>((e) => e)
+            .firstWhere((e) => e?.nome == escaladaNome, orElse: () => null);
+      } else if (matchedGrupo != null) {
+        for (final arqSetor in matchedGrupo.setores) {
+          if (!arqSetor.hasConteudo()) continue;
+          final candidata = arqSetor.conteudo.escaladas
+              .map<Escalada?>((e) => e)
+              .firstWhere((e) => e?.nome == escaladaNome, orElse: () => null);
+          if (candidata != null) {
+            matchedSetor = arqSetor.conteudo;
+            matchedEscalada = candidata;
+            break;
+          }
+        }
+      } else {
+        for (final sg in pico.setoresOuGrupos) {
+          if (sg.whichTipo() == SetorOuGrupo_Tipo.setor &&
+              sg.setor.hasConteudo()) {
+            final candidata = sg.setor.conteudo.escaladas
+                .map<Escalada?>((e) => e)
+                .firstWhere((e) => e?.nome == escaladaNome, orElse: () => null);
+            if (candidata != null) {
+              matchedSetor = sg.setor.conteudo;
+              matchedEscalada = candidata;
+              break;
+            }
+          } else if (sg.whichTipo() == SetorOuGrupo_Tipo.grupo &&
+              sg.grupo.hasConteudo()) {
+            for (final arqSetor in sg.grupo.conteudo.setores) {
+              if (!arqSetor.hasConteudo()) continue;
+              final candidata = arqSetor.conteudo.escaladas
+                  .map<Escalada?>((e) => e)
+                  .firstWhere(
+                    (e) => e?.nome == escaladaNome,
+                    orElse: () => null,
+                  );
+              if (candidata != null) {
+                matchedGrupo = sg.grupo.conteudo;
+                matchedSetor = arqSetor.conteudo;
+                matchedEscalada = candidata;
+                break;
+              }
+            }
+            if (matchedEscalada != null) break;
+          }
+        }
+      }
     }
 
     if (escaladaNome != null && matchedEscalada == null) {

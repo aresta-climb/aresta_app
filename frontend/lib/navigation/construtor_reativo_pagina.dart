@@ -7,6 +7,7 @@ import '../services/repositorio_dataset.dart';
 import '../utils/consulta_dataset.dart';
 import '../services/firebase/app_logger.dart';
 import 'funcoes_navegacao.dart';
+import 'wrapper_navegacao_arvore.dart';
 
 /// Provedor em árvore de widgets que compartilha a instância indexada de
 /// [DatasetResolver] para todas as páginas e sub-componentes de um mesmo croqui.
@@ -65,9 +66,56 @@ class PageListenableBuilder extends StatefulWidget {
 }
 
 class _PageListenableBuilderState extends State<PageListenableBuilder> {
+  static final Expando<Map<String, Future<Croqui?>>>
+  _carregamentosEmVooPorRepositorio = Expando<Map<String, Future<Croqui?>>>(
+    'carregamentosCroquiEmVoo',
+  );
+
   Pico? _ultimoPicoIndexado;
   Croqui? _ultimoCroquiIndexado;
   DatasetResolver? _resolverMemoizado;
+
+  static Future<Croqui?> _carregarCroquiDeduplicado(
+    DatasetRepository datasetRepo,
+    String cragId,
+  ) {
+    final mapa =
+        _carregamentosEmVooPorRepositorio[datasetRepo] ??=
+            <String, Future<Croqui?>>{};
+    final existente = mapa[cragId];
+    if (existente != null) {
+      return existente;
+    }
+    late final Future<Croqui?> futuro;
+    futuro = datasetRepo
+        .getCroqui(cragId, indiceJaSincronizado: true)
+        .whenComplete(() {
+          if (identical(mapa[cragId], futuro)) {
+            mapa.remove(cragId);
+          }
+        });
+    mapa[cragId] = futuro;
+    return futuro;
+  }
+
+  void _podarOuVoltar({bool podarPicoInteiro = false}) {
+    if (!mounted) return;
+    final controladorArvore = TreeNavigationWrapper.maybeOf(
+      context,
+    )?.treeController;
+    if (controladorArvore != null) {
+      controladorArvore.podarNoInvalido(
+        cragId: widget.cragId,
+        grupoNome: podarPicoInteiro ? null : widget.grupoNome,
+        setorNome: podarPicoInteiro ? null : widget.setorNome,
+        escaladaNome: podarPicoInteiro ? null : widget.escaladaNome,
+      );
+      return;
+    }
+    if (AppNav.canGoBack(context)) {
+      AppNav.back(context);
+    }
+  }
 
   DatasetResolver _obterResolverMemoizado(Pico pico, Croqui croqui) {
     if (_resolverMemoizado != null &&
@@ -137,17 +185,15 @@ class _PageListenableBuilderState extends State<PageListenableBuilder> {
         }
 
         // 2.1 Se o pico consta como baixado mas ainda não foi carregado em memória (lazy loading),
-        // dispara o carregamento sob demanda via getCroqui.
+        // dispara o carregamento sob demanda via getCroqui deduplicado por cragId.
         if ((pico == null || croqui == null) && estaMarcadoBaixado) {
           WidgetsBinding.instance.addPostFrameCallback((_) async {
-            final carregado = await datasetRepo.getCroqui(
+            final carregado = await _carregarCroquiDeduplicado(
+              datasetRepo,
               cragId,
-              indiceJaSincronizado: true,
             );
-            if ((carregado == null || carregado.picos.isEmpty) &&
-                context.mounted &&
-                AppNav.canGoBack(context)) {
-              AppNav.back(context);
+            if (carregado == null || carregado.picos.isEmpty) {
+              _podarOuVoltar(podarPicoInteiro: true);
             }
           });
           return const Scaffold(
@@ -158,9 +204,7 @@ class _PageListenableBuilderState extends State<PageListenableBuilder> {
         if (pico == null || croqui == null) {
           // O pico foi apagado do dataset
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (context.mounted && AppNav.canGoBack(context)) {
-              AppNav.back(context);
-            }
+            _podarOuVoltar(podarPicoInteiro: true);
           });
           return const Scaffold();
         }
@@ -199,9 +243,7 @@ class _PageListenableBuilderState extends State<PageListenableBuilder> {
             stackTrace: st,
           );
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (context.mounted && AppNav.canGoBack(context)) {
-              AppNav.back(context);
-            }
+            _podarOuVoltar();
           });
           return const Scaffold();
         }
