@@ -63,10 +63,41 @@ void main() {
           malha.contemPontoTerrestre(latitude: -19.59, longitude: -46.94),
           isTrue,
         );
-        expect(
-          malha.contemPontoTerrestre(latitude: -20.00, longitude: -35.00),
-          isFalse,
-        );
+        // Bitmask O(1) de terra/oceano: valida paridade exata em grade global (oceano aberto, interior e litoral)
+        for (var lat = -34.0; lat <= 6.0; lat += 2.0) {
+          for (var lon = -74.0; lon <= -30.0; lon += 2.0) {
+            expect(
+              malha.contemPontoTerrestre(latitude: lat, longitude: lon),
+              equals(
+                malha.contemPontoTerrestrePoligonalExato(
+                  latitude: lat,
+                  longitude: lon,
+                ),
+              ),
+              reason: 'Divergência no bitmask em ($lat, $lon)',
+            );
+          }
+        }
+        // Também valida coordenadas costeiras finas (Rio de Janeiro / Baía de Guanabara / Florianópolis)
+        for (final pCosta in const [
+          (-22.95, -43.16),
+          (-23.05, -43.16),
+          (-27.59, -48.55),
+          (-20.31, -40.29),
+        ]) {
+          expect(
+            malha.contemPontoTerrestre(
+              latitude: pCosta.$1,
+              longitude: pCosta.$2,
+            ),
+            equals(
+              malha.contemPontoTerrestrePoligonalExato(
+                latitude: pCosta.$1,
+                longitude: pCosta.$2,
+              ),
+            ),
+          );
+        }
 
         final concorrentes = await Future.wait([
           TexturaGloboNasa.carregarDoAssetBundle(larguraAlvo: 512),
@@ -131,9 +162,9 @@ void main() {
     );
 
     test(
-      'deve gerar relevo local apenas ao redor dos picos catalogados e retornar 0m no oceano ou regioes sem picos',
+      'mantém superfície plana (0m) sem colinas gaussianas procedurais quando o pico ainda não possui grade DEM real',
       () {
-        const picos = [
+        const picosSemDem = [
           PicoRelevoReferencia(
             id: 'igarape',
             latitude: -20.07,
@@ -150,76 +181,81 @@ void main() {
           ),
         ];
 
-        final topoIgarape = GeradorRelevoLod.amostrarElevacaoMetros(
-          latitude: -20.07,
-          longitude: -44.32,
-          picosReferencia: picos,
-        );
-        final oceanoAtlantico = GeradorRelevoLod.amostrarElevacaoMetros(
-          latitude: -20.00,
-          longitude: -36.50,
-          picosReferencia: picos,
-        );
-        final costaSulUrca = GeradorRelevoLod.amostrarElevacaoMetros(
-          latitude: -23.00,
-          longitude: -43.16,
-          picosReferencia: picos,
-        );
-
-        expect(topoIgarape, greaterThan(1200));
-        expect(oceanoAtlantico, equals(0.0));
-        expect(costaSulUrca, lessThanOrEqualTo(0.0));
-
-        // Terreno regional continuo interpola suavemente vales e planaltos entre picos vizinhos sem degrau 0m
-        const picosVizinhosMg = [
-          PicoRelevoReferencia(
-            id: 'igarape',
+        expect(
+          GeradorRelevoLod.amostrarElevacaoMetros(
             latitude: -20.07,
             longitude: -44.32,
-            altitudeBaseMetros: 960,
-            altitudePicoMetros: 1430,
+            picosReferencia: picosSemDem,
           ),
-          PicoRelevoReferencia(
-            id: 'ouro_preto',
-            latitude: -20.35,
-            longitude: -43.50,
-            altitudeBaseMetros: 1100,
-            altitudePicoMetros: 1580,
-          ),
-        ];
-        final valeEntrePicos = GeradorRelevoLod.amostrarTerrenoRegionalContinuo(
-          latitude: -20.20,
-          longitude: -43.92,
-          picosReferencia: picosVizinhosMg,
+          equals(0.0),
         );
-        expect(valeEntrePicos, greaterThan(650.0));
         expect(
-          GeradorRelevoLod.amostrarTerrenoRegionalContinuo(
-            latitude: -20.0,
-            longitude: -32.0,
-            picosReferencia: picosVizinhosMg,
+          GeradorRelevoLod.amostrarElevacaoMetros(
+            latitude: -23.00,
+            longitude: -43.16,
+            picosReferencia: picosSemDem,
           ),
           equals(0.0),
         );
         expect(
           GeradorRelevoLod.amostrarTerrenoRegionalContinuo(
-            latitude: -18.9186,
-            longitude: -48.2772,
-            picosReferencia: picosVizinhosMg,
+            latitude: -20.20,
+            longitude: -43.92,
+            picosReferencia: picosSemDem,
             ehTerraConfirmada: true,
-            amostradorElevacaoReal: (_, _) => 865.0,
           ),
-          closeTo(865.0, 1e-6),
+          equals(0.0),
+        );
+        expect(
+          GeradorRelevoLod.amostrarTerrenoRegionalContinuo(
+            latitude: -20.0,
+            longitude: -32.0,
+            picosReferencia: picosSemDem,
+            ehTerraConfirmada: false,
+          ),
+          equals(0.0),
+        );
+        // Quando há cota SRTM regional externa, preserva exatamente a medição real sem somar domo sintético
+        expect(
+          GeradorRelevoLod.amostrarTerrenoRegionalContinuo(
+            latitude: -20.07,
+            longitude: -44.32,
+            picosReferencia: picosSemDem,
+            ehTerraConfirmada: true,
+            amostradorElevacaoReal: (_, _) => 950.0,
+          ),
+          closeTo(950.0, 1e-6),
+        );
+
+        // Quando há grade DEM local real + cota regional externa, combina suavemente os dados SRTM reais
+        const picoComDemLocal = PicoRelevoReferencia(
+          id: 'igarape_dem',
+          latitude: -20.07,
+          longitude: -44.32,
+          altitudeBaseMetros: 960,
+          altitudePicoMetros: 1430,
+          dimensaoGradeDem: 2,
+          raioGradeDemGraus: 0.02,
+          gradeDemMetros: [1100, 1200, 1300, 1430],
         );
         expect(
           GeradorRelevoLod.amostrarTerrenoRegionalContinuo(
             latitude: -20.07,
             longitude: -44.32,
-            picosReferencia: picosVizinhosMg,
+            picosReferencia: const [picoComDemLocal],
             ehTerraConfirmada: true,
             amostradorElevacaoReal: (_, _) => 950.0,
           ),
-          greaterThan(1100.0),
+          greaterThan(1150.0),
+        );
+        expect(
+          GeradorRelevoLod.amostrarTerrenoRegionalContinuo(
+            latitude: -20.07,
+            longitude: -44.32,
+            picosReferencia: const [picoComDemLocal],
+            ehTerraConfirmada: true,
+          ),
+          greaterThan(1150.0),
         );
       },
     );
