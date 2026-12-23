@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
+import '../../services/firebase/app_logger.dart';
 import '../../services/firebase/telemetria.dart';
 import '../../utils/paginas_croqui.dart' as paginas_croqui;
 import '../function_library/comunidade_functions.dart';
@@ -117,7 +118,10 @@ class SubpaginasPicoViewModel {
 
   /// Copia a chave PIX de manutenção do pico para a área de transferência e registra telemetria.
   void copiarChavePix() {
-    unawaited(Clipboard.setData(ClipboardData(text: pico.chavePixManutencao)));
+    AppLogger.instance.supervisionar(
+      Clipboard.setData(ClipboardData(text: pico.chavePixManutencao)),
+      '[SubpaginasPicoViewModel] Falha ao copiar chave PIX para a área de transferência',
+    );
     TelemetryService.instance.logApoioPix(cragId);
   }
 

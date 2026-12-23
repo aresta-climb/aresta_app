@@ -7,6 +7,7 @@ import '../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../idioma/tradutor_app.dart';
 import '../../data/modelos/modelos_clima_pico.dart';
 import '../../services/clima/servico_clima_altimetria.dart';
+import '../../services/firebase/app_logger.dart';
 import '../../services/firebase/telemetria.dart';
 import '../../services/http/servico_download_segundo_plano.dart';
 import '../../services/http/sync_service.dart';
@@ -121,7 +122,11 @@ class PicoViewModel extends ChangeNotifier {
         .addListener(notifyListeners);
     iniciarPollingOnlineSeNecessario();
     if (_preferenciaBeta.ativo) {
-      unawaited(_inicializarClimaPico());
+      AppLogger.instance.supervisionar(
+        _inicializarClimaPico(),
+        '[PicoViewModel] Falha ao inicializar clima do pico',
+        classificarRede: true,
+      );
     }
   }
 
@@ -134,7 +139,11 @@ class PicoViewModel extends ChangeNotifier {
   void _aoAlterarPreferenciaBeta() {
     if (_disposed) return;
     if (_preferenciaBeta.ativo) {
-      unawaited(_inicializarClimaPico());
+      AppLogger.instance.supervisionar(
+        _inicializarClimaPico(),
+        '[PicoViewModel] Falha ao hidratar clima do pico ao ativar modo experimental',
+        classificarRede: true,
+      );
     }
     notifyListeners();
   }

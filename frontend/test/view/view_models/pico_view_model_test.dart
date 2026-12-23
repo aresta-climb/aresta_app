@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,7 @@ import 'package:frontend/data/modelos/modelos_clima_pico.dart';
 import 'package:frontend/services/clima/armazenamento_clima_local.dart';
 import 'package:frontend/services/clima/servico_clima_altimetria.dart';
 import 'package:frontend/services/editor_croqui.dart';
+import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:frontend/services/http/sync_rede.dart';
@@ -26,6 +28,7 @@ import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../fakes/cliente_clima_altimetria_fake.dart';
+import '../../mocks/mock_app_logger.dart';
 import '../../mocks/mock_telemetria.dart';
 
 class _FakePathProviderPlatform extends Fake
@@ -1115,5 +1118,60 @@ void main() {
         );
       },
     );
+
+    test(
+      'supervisiona _inicializarClimaPico no construtor e ao ativar preferência experimental sem vazar erro na Zone',
+      () async {
+        final mockLogger = MockAppLogger();
+        AppLogger.instance = mockLogger;
+        addTearDown(AppLogger.resetForTesting);
+
+        final srvFalho = _ServicoClimaPicoExplosivo(
+          armazenamento: ArmazenamentoClimaLocal(
+            provedorDiretorioBase: () async => '${tempDir.path}/clima_pico_err',
+          ),
+          fonteRemota: ClienteClimaAltimetriaFake(),
+        );
+        addTearDown(srvFalho.dispose);
+
+        final errosZona = <Object>[];
+        await runZonedGuarded(() async {
+          final pref = ControladorExploracaoClimaBeta.criarIsolado(
+            ativoInicial: true,
+          );
+          final vm = PicoViewModel(
+            pico: pico,
+            croqui: croqui,
+            cragId: cragId,
+            datasetRepo: repositorio,
+            servicoClima: srvFalho,
+            preferenciaBeta: pref,
+          );
+          addTearDown(vm.dispose);
+          await Future<void>.delayed(const Duration(milliseconds: 35));
+
+          await pref.definirAtivo(false);
+          await pref.definirAtivo(true);
+          await Future<void>.delayed(const Duration(milliseconds: 35));
+        }, (erro, _) {
+          errosZona.add(erro);
+        });
+
+        expect(errosZona, isEmpty);
+        expect(mockLogger.recordedErrors.length, greaterThanOrEqualTo(2));
+      },
+    );
   });
+}
+
+class _ServicoClimaPicoExplosivo extends ServicoClimaAltimetria {
+  _ServicoClimaPicoExplosivo({
+    required super.armazenamento,
+    required super.fonteRemota,
+  });
+
+  @override
+  Future<void> inicializar() async {
+    throw StateError('Falha inesperada na inicialização do clima do pico');
+  }
 }

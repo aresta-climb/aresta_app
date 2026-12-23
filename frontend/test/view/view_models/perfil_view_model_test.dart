@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,10 +12,12 @@ import 'package:frontend/data/modelos/tipo_ascensao.dart';
 import 'package:frontend/data/modelos/tipo_escalada.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/editor_croqui.dart';
+import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/view/view_models/perfil_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import '../../mocks/mock_app_logger.dart';
 import '../../services/comunidade/repositorio_interacoes_via_fake.dart';
 
 void main() {
@@ -422,6 +425,50 @@ void main() {
           vm.dispose();
           await Future<void>.delayed(Duration.zero);
           expect(repoAlertas.obterDadosEscalada('viaLunarUid002').alertasAtivos, isEmpty);
+        },
+      );
+
+      test(
+        'classifica erro de sincronização inicial e supervisiona confirmarAlerta no timer e no dispose via AppLogger',
+        () async {
+          final mockLogger = MockAppLogger();
+          AppLogger.instance = mockLogger;
+          addTearDown(AppLogger.resetForTesting);
+
+          final repoAlertas = RepositorioInteracoesViaFake();
+          final alertaA = await repoAlertas.reportarAlerta(
+            escaladaUid: 'viaSup01',
+            categoria: CategoriaAlertaSeguranca.fauna,
+          );
+          final alertaB = await repoAlertas.reportarAlerta(
+            escaladaUid: 'viaSup02',
+            categoria: CategoriaAlertaSeguranca.protecaoPrecaria,
+          );
+
+          final errosZona = <Object>[];
+          await runZonedGuarded(() async {
+            // 1. Falha inesperada (não-offline) na sincronização inicial deve ir para logError (Sentry), não logAviso
+            repoAlertas.erroSimulado = StateError('Bug de contrato em alertas');
+            final vm = PerfilViewModel(
+              repositorio: repositorio,
+              repositorioInteracoes: repoAlertas,
+              duracaoJanelaDesfazer: const Duration(milliseconds: 25),
+            );
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+
+            // 2. Falha em confirmarAlerta no timer de desfazer e no dispose não vaza para a Zone
+            vm.iniciarResolucaoMeuAlertaComDesfazer(alertaA);
+            await Future<void>.delayed(const Duration(milliseconds: 50));
+
+            vm.iniciarResolucaoMeuAlertaComDesfazer(alertaB);
+            vm.dispose();
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+          }, (erro, _) {
+            errosZona.add(erro);
+          });
+
+          expect(errosZona, isEmpty);
+          expect(mockLogger.recordedErrors.length, greaterThanOrEqualTo(3));
         },
       );
   });

@@ -64,7 +64,8 @@ Funções e widgets sem acesso direto a `services/` nos módulos migrados:
 - **`biblioteca_funcoes_comuns.dart`**: Constrói a `AppBar` padrão (`buildCommonAppBar`) com `BotaoVoltarComRetornoInicio` e botão de feedback, além da barra de navegação principal (`buildPrimaryBottomNav`) e utilitários de normalização de texto.
 - **`via_functions.dart`**: Expõe `CorpoDetalhesVia` e funções puras de formatação de graus e proteções.
 - **`funcoes_hub_perfil_caderneta.dart`**: Resolve avatares em base64 (`MemoryImage`) ou URL (`NetworkImage`) e monta o cabeçalho, métricas e opções do Hub de Perfil.
-- **`markdown_offline.dart`**: Carrega imagens referenciadas em Markdown a partir do armazenamento local e suporta a tag `<small>`.
+- **`funcoes_configuracoes.dart`**: Gerencia preferências, diálogo isolado de conexão com descarte seguro de `TextEditingController`, confirmação de prévia experimental (`ModalConfirmacaoPreviaExperimental`) e roteamento de QR Codes oficiais (`aresta.cc` / `arestaclimb.com`) ao `DeepLinkNavigatorService`.
+- **`markdown_offline.dart`**: Carrega imagens referenciadas em Markdown a partir do armazenamento local com cache de `Future<ImageProvider?>` por caminho, expurgo determinístico em `didUpdateWidget`/`dispose` e suporte à tag `<small>`.
 
 ---
 
@@ -72,7 +73,8 @@ Funções e widgets sem acesso direto a `services/` nos módulos migrados:
 
 Classes que preparam os dados de domínio para exibição e tratam ações da interface:
 - **`LoginViewModel`**: Controla o envio e validação do código OTP de 6 dígitos (limite de 6 envios por 60s), login com Google e Apple, cancelamento pelo usuário e mensagens de erro.
-- **`HubPerfilCadernetaViewModel` e `PerfilViewModel`**: Sincronizam nome e foto de perfil, expõem contadores e pirâmides de grau e coordenam a resolução com desfazer dos alertas listados na `CadernetaPage`.
+- **`HubPerfilCadernetaViewModel`, `EdicaoPerfilViewModel` e `PerfilViewModel`**: Sincronizam nome e foto de perfil (com guardas `_descartado` contra notificações tardias pós-`dispose`), expõem contadores e pirâmides de grau e coordenam a resolução supervisionada com desfazer dos alertas listados na `CadernetaPage`.
+- **`CenaGloboExplorarViewModel`, `ExplorarViewModel` e `PicoViewModel`**: Supervisionam tarefas assíncronas em segundo plano via `AppLogger.supervisionar`, destravam a reconstrução da rede viária em caso de falha de `Isolate` e calculam distâncias GPS, clima e progresso de download.
 - **`ViaViewModel` e `AlertasMapaInterativoViewModel`**: Gerenciam consenso de grau, criação e confirmação (`+1` único por perfil ou resolução com janela de desfazer) dos 4 tipos de alerta de segurança na `ViaPage` e no `MapaInterativoPage`.
 - **ViewModels de Catálogo e Mapas**: Calculam distâncias GPS, filtram listas e acompanham progresso de download.
 
