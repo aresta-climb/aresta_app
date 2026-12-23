@@ -78,8 +78,6 @@ flutter:
     - assets/team/
     - legal/repo/public/docs/termos-de-uso.md
     - legal/repo/public/docs/politica-de-privacidade.md
-    - legal/repo/public/docs/pt/termos-de-uso.md
-    - legal/repo/public/docs/pt/politica-de-privacidade.md
     - legal/repo/public/docs/en/termos-de-uso.md
     - legal/repo/public/docs/en/politica-de-privacidade.md
     - legal/repo/public/docs/es/termos-de-uso.md

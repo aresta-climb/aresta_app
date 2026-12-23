@@ -79,7 +79,9 @@ class _TermsOfUsePageState extends State<TermsOfUsePage> {
         timestampAceite = prefs.getString('accepted_legal_timestamp');
       }
 
-      final prefixo = 'legal/repo/public/docs/${idioma.codigoIso}';
+      final prefixo = idioma == IdiomaApp.portugues
+          ? 'legal/repo/public/docs'
+          : 'legal/repo/public/docs/${idioma.codigoIso}';
       final terms = await bundle.loadString('$prefixo/termos-de-uso.md');
       final privacy = await bundle.loadString(
         '$prefixo/politica-de-privacidade.md',

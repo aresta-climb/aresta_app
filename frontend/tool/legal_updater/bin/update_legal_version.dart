@@ -4,87 +4,147 @@
 import 'dart:io';
 import 'package:crypto/crypto.dart';
 
-/// Utilitário responsável por monitorar alterações nos documentos legais
-/// em `public/docs/` e atualizar a versão compilada em `legal_version.g.dart`.
+/// Utilitário responsável por monitorar alterações nos documentos legais canônicos
+/// (`pt-BR` na raiz de `public/docs/`) e em suas traduções localizadas, atualizando
+/// a versão compilada em `legal_version.g.dart`.
+///
+/// Somente mudanças nos documentos canônicos em português brasileiro (`pt-BR`)
+/// incrementam `kLegalVersion` e renovam `kLegalLastUpdatedDate`; alterações
+/// exclusivamente em traduções atualizam `kLegalHashes` sem exigir novo aceite.
 class LegalVersionUpdater {
+  static const String _canonicalTermsFile = 'termos-de-uso.md';
+  static const String _canonicalPrivacyFile = 'politica-de-privacidade.md';
+  static const List<String> _monitoredFiles = [
+    _canonicalTermsFile,
+    _canonicalPrivacyFile,
+  ];
+
   final String repoPath;
   final String outputPath;
 
   LegalVersionUpdater(this.repoPath, this.outputPath);
 
-  Future<bool> checkAndUpdate() async {
-    final File dartFile = File(outputPath);
-    final File termosFile = File('$repoPath/public/docs/termos-de-uso.md');
-    final File politicaFile =
-        File('$repoPath/public/docs/politica-de-privacidade.md');
+  Future<Map<String, String>?> _collectCurrentHashes() async {
+    final Directory docsDir = Directory('$repoPath/public/docs');
+    final File termosFile = File('${docsDir.path}/$_canonicalTermsFile');
+    final File politicaFile = File('${docsDir.path}/$_canonicalPrivacyFile');
 
     if (!await termosFile.exists() || !await politicaFile.exists()) {
       print('Erro: Arquivos Markdown não encontrados em $repoPath/public/docs/.');
-      return false;
+      return null;
     }
 
-    final currentTermosHash =
-        sha256.convert(await termosFile.readAsBytes()).toString();
-    final currentPoliticaHash =
-        sha256.convert(await politicaFile.readAsBytes()).toString();
+    final hashes = <String, String>{
+      _canonicalTermsFile:
+          sha256.convert(await termosFile.readAsBytes()).toString(),
+      _canonicalPrivacyFile:
+          sha256.convert(await politicaFile.readAsBytes()).toString(),
+    };
 
+    final subdirs = docsDir
+        .listSync()
+        .whereType<Directory>()
+        .toList()
+      ..sort((a, b) => a.path.compareTo(b.path));
+
+    for (final subdir in subdirs) {
+      final locale = subdir.uri.pathSegments.where((s) => s.isNotEmpty).last;
+      for (final fileName in _monitoredFiles) {
+        final localizedFile = File('${subdir.path}/$fileName');
+        if (await localizedFile.exists()) {
+          hashes['$locale/$fileName'] =
+              sha256.convert(await localizedFile.readAsBytes()).toString();
+        }
+      }
+    }
+
+    return hashes;
+  }
+
+  Future<bool> checkAndUpdate() async {
+    final currentHashes = await _collectCurrentHashes();
+    if (currentHashes == null) return false;
+
+    final File dartFile = File(outputPath);
     int oldVersion = 0;
-    String oldTermosHash = '';
-    String oldPoliticaHash = '';
+    String oldDate = '';
+    final oldHashes = <String, String>{};
 
     if (await dartFile.exists()) {
       try {
         final content = await dartFile.readAsString();
 
         final versionMatch =
-            RegExp(r"const int kLegalVersion = (\d+);").firstMatch(content);
+            RegExp(r'const int kLegalVersion = (\d+);').firstMatch(content);
         if (versionMatch != null) {
           oldVersion = int.parse(versionMatch.group(1)!);
         }
 
-        final termosMatch =
-            RegExp(r"'termos-de-uso\.md': '([^']+)'").firstMatch(content);
-        if (termosMatch != null) oldTermosHash = termosMatch.group(1)!;
-
-        final politicaMatch =
-            RegExp(r"'politica-de-privacidade\.md': '([^']+)'")
+        final dateMatch =
+            RegExp(r"const String kLegalLastUpdatedDate = '([^']+)';")
                 .firstMatch(content);
-        if (politicaMatch != null) oldPoliticaHash = politicaMatch.group(1)!;
+        if (dateMatch != null) {
+          oldDate = dateMatch.group(1)!;
+        }
+
+        for (final match
+            in RegExp(r"'([^']+\.md)': '([0-9a-f]+)'").allMatches(content)) {
+          oldHashes[match.group(1)!] = match.group(2)!;
+        }
       } catch (e) {
         print('Erro ao ler dart anterior: $e');
       }
     }
 
-    bool changed = (currentTermosHash != oldTermosHash) ||
-        (currentPoliticaHash != oldPoliticaHash);
+    final canonicalChanged =
+        currentHashes[_canonicalTermsFile] != oldHashes[_canonicalTermsFile] ||
+            currentHashes[_canonicalPrivacyFile] !=
+                oldHashes[_canonicalPrivacyFile];
 
-    if (changed || oldVersion == 0) {
-      final newVersion = oldVersion == 0 ? 1 : oldVersion + 1;
+    final anyHashChanged = currentHashes.length != oldHashes.length ||
+        currentHashes.entries.any((e) => oldHashes[e.key] != e.value);
 
-      final dateStr = DateTime.now().toIso8601String().split('T')[0];
+    if (!anyHashChanged && oldVersion > 0) {
+      return false;
+    }
 
-      final dartContent = '''// GERADO AUTOMATICAMENTE. NÃO EDITE.
+    final int newVersion;
+    final String dateStr;
+    if (oldVersion == 0) {
+      newVersion = 1;
+      dateStr = DateTime.now().toIso8601String().split('T')[0];
+    } else if (canonicalChanged) {
+      newVersion = oldVersion + 1;
+      dateStr = DateTime.now().toIso8601String().split('T')[0];
+    } else {
+      newVersion = oldVersion;
+      dateStr = oldDate.isNotEmpty
+          ? oldDate
+          : DateTime.now().toIso8601String().split('T')[0];
+    }
+
+    final entriesFormatted = currentHashes.entries
+        .map((e) => "  '${e.key}': '${e.value}',")
+        .join('\n');
+
+    final dartContent = '''// GERADO AUTOMATICAMENTE. NÃO EDITE.
 // Atualizado pelo script update_legal_version.dart
 
 const int kLegalVersion = $newVersion;
 const String kLegalLastUpdatedDate = '$dateStr';
 
 const Map<String, String> kLegalHashes = {
-  'termos-de-uso.md': '$currentTermosHash',
-  'politica-de-privacidade.md': '$currentPoliticaHash',
+$entriesFormatted
 };
 ''';
 
-      // Garante que o diretório de destino existe
-      if (!dartFile.parent.existsSync()) {
-        dartFile.parent.createSync(recursive: true);
-      }
-
-      await dartFile.writeAsString(dartContent);
-      return true;
+    // Garante que o diretório de destino existe
+    if (!dartFile.parent.existsSync()) {
+      dartFile.parent.createSync(recursive: true);
     }
 
-    return false;
+    await dartFile.writeAsString(dartContent);
+    return true;
   }
 }
 

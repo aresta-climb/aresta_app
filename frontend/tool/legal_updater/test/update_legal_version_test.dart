@@ -124,4 +124,34 @@ const Map<String, String> kLegalHashes = {
     final currentDart = await dartFile.readAsString();
     expect(currentDart.contains('const int kLegalVersion = 1;'), isTrue);
   });
+
+  test(
+      'Deve atualizar kLegalHashes sem incrementar kLegalVersion quando apenas traducao mudar',
+      () async {
+    final enDir = Directory('${docsDir.path}/en');
+    await enDir.create(recursive: true);
+    final termosEn = File('${enDir.path}/termos-de-uso.md');
+    final politicaEn = File('${enDir.path}/politica-de-privacidade.md');
+    await termosEn.writeAsString('EN terms v1');
+    await politicaEn.writeAsString('EN privacy v1');
+
+    final updater = LegalVersionUpdater(tempDir.path, dartFile.path);
+    expect(await updater.checkAndUpdate(), isTrue);
+
+    final initialContent = await dartFile.readAsString();
+    expect(initialContent, contains('const int kLegalVersion = 1;'));
+    expect(initialContent, contains("'en/termos-de-uso.md':"));
+    expect(initialContent, contains("'en/politica-de-privacidade.md':"));
+
+    // Altera apenas traducao em ingles — pt-BR intacto
+    await termosEn.writeAsString('EN terms v2 typo fix');
+    expect(await updater.checkAndUpdate(), isTrue);
+
+    final updatedContent = await dartFile.readAsString();
+    expect(updatedContent, contains('const int kLegalVersion = 1;'));
+    expect(updatedContent, isNot(equals(initialContent)));
+
+    // Segunda execucao sem mudancas retorna false
+    expect(await updater.checkAndUpdate(), isFalse);
+  });
 }
