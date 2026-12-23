@@ -11,6 +11,7 @@ import '../navigation/arvore_navegacao.dart';
 import '../navigation/funcoes_navegacao.dart';
 import '../theme/cores_app.dart';
 import '../utils/construtor_caminho_trajeto.dart';
+import '../utils/matematica_layout_segura.dart';
 import '../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../view/function_library/funcoes_explorar.dart';
 import '../view/function_library/pico_functions.dart';
@@ -55,9 +56,14 @@ class PicoDetailsPage extends StatefulWidget {
 }
 
 class PicoDetailsPageState extends State<PicoDetailsPage> {
+  static final ValueNotifier<Map<String, double>> _semDownloadsAtivos =
+      ValueNotifier<Map<String, double>>(const {});
+
   late PicoViewModel _viewModel;
+  bool _possuiViewModelProprio = false;
   TreeNavigationController? _treeControllerRegistrado;
-  bool Function()? _backInterceptor;
+  NavNode? _noProprietarioRegistrado;
+  InterceptadorSaidaNo? _interceptadorSaidaRegistrado;
   double? _proporcaoCapa;
 
   /// Instância ativa do [PicoViewModel] gerenciada por esta página.
@@ -66,6 +72,7 @@ class PicoDetailsPageState extends State<PicoDetailsPage> {
   @override
   void initState() {
     super.initState();
+    _possuiViewModelProprio = widget.viewModel == null;
     _viewModel = widget.viewModel ?? widget.construtorViewModel!();
     _viewModel.addListener(_aoAtualizarViewModel);
 
@@ -82,9 +89,18 @@ class PicoDetailsPageState extends State<PicoDetailsPage> {
     final cragIdAnterior = _viewModel.cragId;
     if (widget.viewModel != null && widget.viewModel != _viewModel) {
       _viewModel.removeListener(_aoAtualizarViewModel);
-      _viewModel.cancelarPolling();
-      _viewModel.dispose();
+      if (_possuiViewModelProprio) {
+        _viewModel.cancelarPolling();
+        _viewModel.dispose();
+      }
+      _possuiViewModelProprio = false;
       _viewModel = widget.viewModel!;
+      _viewModel.addListener(_aoAtualizarViewModel);
+      _setupBackInterceptor();
+    } else if (widget.viewModel == null && !_possuiViewModelProprio) {
+      _viewModel.removeListener(_aoAtualizarViewModel);
+      _possuiViewModelProprio = true;
+      _viewModel = widget.construtorViewModel!();
       _viewModel.addListener(_aoAtualizarViewModel);
       _setupBackInterceptor();
     } else if (widget.picoAtivo != null && widget.croquiAtivo != null) {
@@ -105,20 +121,34 @@ class PicoDetailsPageState extends State<PicoDetailsPage> {
         MediaQuery.of(context).padding.top + kToolbarHeight;
     final minExpandedHeight = math.max(220.0, collapsedHeight);
     const maxExpandedHeight = 300.0;
-    if (_proporcaoCapa != null && _proporcaoCapa! > 0) {
+    if (_proporcaoCapa != null &&
+        _proporcaoCapa!.isFinite &&
+        _proporcaoCapa! > 0) {
       final naturalHeight = screenWidth / _proporcaoCapa!;
-      return naturalHeight.clamp(minExpandedHeight, maxExpandedHeight);
+      return clampSeguro(
+        naturalHeight,
+        minExpandedHeight,
+        maxExpandedHeight,
+        padraoNaoFinito: maxExpandedHeight,
+      );
     }
     return maxExpandedHeight;
+  }
+
+  void _removerInterceptadorRegistrado() {
+    final tree = _treeControllerRegistrado;
+    final no = _noProprietarioRegistrado;
+    if (tree != null && no != null) {
+      tree.removerInterceptadorSaida(no, _interceptadorSaidaRegistrado);
+    }
+    _noProprietarioRegistrado = null;
+    _interceptadorSaidaRegistrado = null;
   }
 
   void _aoAtualizarViewModel() {
     if (!mounted) return;
     if (_viewModel.isDownloaded) {
-      final tree = _treeControllerRegistrado;
-      if (tree != null && tree.onBackInterceptor == _backInterceptor) {
-        tree.onBackInterceptor = null;
-      }
+      _removerInterceptadorRegistrado();
     } else {
       _setupBackInterceptor();
     }
@@ -135,20 +165,27 @@ class PicoDetailsPageState extends State<PicoDetailsPage> {
     final tree = TreeNavigationWrapper.maybeOf(context)?.treeController ??
         TreeNavigationWrapper.currentTreeController;
     if (tree == null) return;
+    if (_viewModel.isDownloaded) {
+      _removerInterceptadorRegistrado();
+      return;
+    }
+
+    NavNode? noPicoNaPilha;
+    for (final no in tree.currentNode.path) {
+      if (no is PicoNode && no.cragId == _viewModel.cragId) {
+        noPicoNaPilha = no;
+      }
+    }
+    final noAlvo =
+        noPicoNaPilha ??
+        PicoNode(cragId: _viewModel.cragId, parent: const HomeNode());
+
+    _removerInterceptadorRegistrado();
     _treeControllerRegistrado = tree;
-
-    bool interceptor() {
-      final parentNode = tree.currentNode.parent;
-      final staysInSameCroqui =
-          parentNode?.cragIdAssociado == _viewModel.cragId;
-
+    _noProprietarioRegistrado = noAlvo;
+    bool interceptar(VoidCallback prosseguir) {
       if (!mounted ||
-          !_viewModel.deveInterceptarSaida(
-            staysInSameCroqui: staysInSameCroqui,
-          )) {
-        if (!staysInSameCroqui && tree.onBackInterceptor == _backInterceptor) {
-          tree.onBackInterceptor = null;
-        }
+          !_viewModel.deveInterceptarSaida(staysInSameCroqui: false)) {
         return false;
       }
 
@@ -159,38 +196,27 @@ class PicoDetailsPageState extends State<PicoDetailsPage> {
         tamanhoFormatado: _viewModel.tamanhoFormatado,
         onSalvar: () {
           _iniciarDownload();
-          if (tree.onBackInterceptor == _backInterceptor) {
-            tree.onBackInterceptor = null;
-          }
-          if (tree.currentNode.parent != null) {
-            tree.goBack();
-          }
+          prosseguir();
         },
         onSairSemSalvar: () {
-          if (tree.onBackInterceptor == _backInterceptor) {
-            tree.onBackInterceptor = null;
-          }
-          if (tree.currentNode.parent != null) {
-            tree.goBack();
-          }
+          prosseguir();
         },
       );
       return true;
     }
 
-    _backInterceptor = interceptor;
-    tree.onBackInterceptor = interceptor;
+    _interceptadorSaidaRegistrado = interceptar;
+    tree.registrarInterceptadorSaida(noAlvo, interceptar);
   }
 
   @override
   void dispose() {
     ConstrutorCaminhoTrajeto.limparCache();
     _viewModel.removeListener(_aoAtualizarViewModel);
-    final tree = _treeControllerRegistrado;
-    if (tree != null && tree.onBackInterceptor == _backInterceptor) {
-      tree.onBackInterceptor = null;
+    _removerInterceptadorRegistrado();
+    if (_possuiViewModelProprio) {
+      _viewModel.dispose();
     }
-    _viewModel.dispose();
     super.dispose();
   }
 
@@ -373,9 +399,12 @@ class PicoDetailsPageState extends State<PicoDetailsPage> {
                     final top = constraints.biggest.height;
                     final collapsedHeight = topPadding + kToolbarHeight;
                     final range = alturaExpandida - collapsedHeight;
-                    final t =
-                        (range > 0 ? (top - collapsedHeight) / range : 0.0)
-                            .clamp(0.0, 1.0);
+                    final t = clampSeguro(
+                      range > 0 ? (top - collapsedHeight) / range : 0.0,
+                      0.0,
+                      1.0,
+                      padraoNaoFinito: 0.0,
+                    );
 
                     return Stack(
                       fit: StackFit.expand,
@@ -470,7 +499,7 @@ class PicoDetailsPageState extends State<PicoDetailsPage> {
                               TreeNavigationWrapper.maybeOf(context)?.syncService;
                           final downloadingMapNotifier =
                               syncService?.downloadingCrags ??
-                              ValueNotifier<Map<String, double>>({});
+                              _semDownloadsAtivos;
 
                           return ValueListenableBuilder<Map<String, double>>(
                             valueListenable: downloadingMapNotifier,
