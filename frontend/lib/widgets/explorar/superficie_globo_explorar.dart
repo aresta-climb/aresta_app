@@ -243,9 +243,10 @@ class _SuperficieGloboExplorarState extends State<SuperficieGloboExplorar>
           picoSelecionadoId: widget.picoSelecionadoId,
           controlador: widget.controlador,
         );
-        if (focado != null) {
+        final altitudeBaseFocado = focado?.altitudeBaseMetros;
+        if (altitudeBaseFocado != null) {
           widget.controlador.definirElevacaoReferenciaCamera(
-            focado.altitudeBaseMetros.toDouble(),
+            altitudeBaseFocado.toDouble(),
           );
         }
         final referenciasRelevo = _obterReferenciasRelevo();
