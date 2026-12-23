@@ -1049,6 +1049,7 @@ void main() {
 
         expect(resultado.encontrado, isFalse);
         expect(resultado.bloqueadoSemConexao, isFalse);
+        expect(resultado.semConexaoSemItemLocal, isTrue);
         expect(syncOffline.syncStatus.value, equals(SyncStatus.offline));
         expect(
           chamadasCatalogo,

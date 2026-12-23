@@ -163,5 +163,25 @@ void main() {
       expect(treeController.currentNode, isA<HomeNode>());
     },
   );
+
+  test(
+    'registrarLinkInicialJaProcessado mantém deduplicação do getInitialLink mesmo após expirar a janela de 2 segundos',
+    () async {
+      final uri = Uri.parse('https://aresta.cc/pQ9mRt2Kx1Vw8L');
+      fakeAppLinks.linkInicial = uri;
+
+      gerenciador.registrarLinkInicialJaProcessado(uri);
+      await Future<void>.delayed(const Duration(milliseconds: 2150));
+      await gerenciador.inicializar();
+
+      // getInitialLink() não deve ser reprocessado mesmo após > 2s (ex: splash ou modal demorado)
+      expect(treeController.currentNode, isA<HomeNode>());
+
+      // Mas um novo toque explícito do usuário via uriLinkStream após 2s continua funcionando normalmente
+      uriStreamController.add(uri);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(treeController.currentNode, isA<PicoNode>());
+    },
+  );
 }
 

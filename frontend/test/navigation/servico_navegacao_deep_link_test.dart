@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -8,12 +9,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/catalogo.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
+import 'package:frontend/main.dart' show appNavigatorKey;
 import 'package:frontend/navigation/arvore_navegacao.dart';
+import 'package:frontend/navigation/localizador_destino_uid.dart';
 import 'package:frontend/navigation/servico_navegacao_deep_link.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/performance_telemetria.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
+import 'package:frontend/services/http/sync_rede.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/widgets/bottom_sheets/modal_croqui_sem_conexao.dart';
@@ -821,6 +825,123 @@ void main() {
       expect(traceWarm.atributos['destino'], equals('via'));
       expect(traceWarm.atributos['modo_acesso'], equals('offline'));
     });
+
+    testWidgets(
+      'processarLink exige confirmação antes de conectar prévia experimental, fecha rotas imperativas no Warm Start e diferencia UID inédito sem conexão',
+      (WidgetTester tester) async {
+        var conectouPrevia = false;
+        final mensagens = <String>[];
+        final servicoComConfirmacao = DeepLinkNavigatorService(
+          datasetRepo: datasetRepo,
+          treeController: treeController,
+          conectorSessaoPrevia: (codigo) async {
+            conectouPrevia = true;
+            return 'br_mg_igarape_pedra_grande';
+          },
+          onMensagemAviso: mensagens.add,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            navigatorKey: appNavigatorKey,
+            home: const Scaffold(body: Text('Raiz')),
+          ),
+        );
+
+        final ctxRaiz = appNavigatorKey.currentContext!;
+
+        // 1. Link de prévia recusado no modal NÃO chama conectorSessaoPrevia
+        final futuroRecusa = servicoComConfirmacao.processarLink(
+          'https://previa.arestaclimb.com/k9x2-p83a',
+          context: ctxRaiz,
+          tipoStart: 'warm_start',
+        );
+        await tester.pumpAndSettle();
+        expect(find.textContaining('K9X2-P83A'), findsOneWidget);
+        await tester.tap(
+          find.byKey(const Key('btn_cancelar_previa_experimental')),
+        );
+        await tester.pumpAndSettle();
+        expect(await futuroRecusa, isFalse);
+        expect(conectouPrevia, isFalse);
+
+        // 2. Empilha diálogo imperativo sobre appNavigatorKey e abre deep link em Warm Start:
+        // deve fechar o diálogo sobreposto (popUntil isFirst) antes de navegar!
+        unawaited(
+          showDialog<void>(
+            context: ctxRaiz,
+            builder: (_) => const AlertDialog(title: Text('Modal Sobreposto')),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Modal Sobreposto'), findsOneWidget);
+
+        final futuroAceite = servicoComConfirmacao.processarLink(
+          'aresta://previa/k9x2p83a',
+          context: ctxRaiz,
+          tipoStart: 'warm_start',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('btn_confirmar_previa_experimental')),
+        );
+        await tester.pumpAndSettle();
+        expect(await futuroAceite, isTrue);
+        expect(conectouPrevia, isTrue);
+        expect(find.text('Modal Sobreposto'), findsNothing);
+        expect(treeController.currentNode, isA<PicoNode>());
+
+        // 3. Warm Start de rota oficial aresta.cc também fecha diálogo imperativo sobreposto
+        unawaited(
+          showDialog<void>(
+            context: ctxRaiz,
+            builder: (_) => const AlertDialog(title: Text('Busca Sobreposta')),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Busca Sobreposta'), findsOneWidget);
+
+        final okWarmOficial = await servicoComConfirmacao.processarLink(
+          'https://aresta.cc/$uidViaNoSetor',
+          context: ctxRaiz,
+          tipoStart: 'warm_start',
+        );
+        await tester.pumpAndSettle();
+        expect(okWarmOficial, isTrue);
+        expect(find.text('Busca Sobreposta'), findsNothing);
+        expect(treeController.currentNode, isA<ViaNode>());
+
+        // 4. UID inédito quando offline informa falta de conexão em vez de link não encontrado
+        final clienteOffline = ClienteHttpAresta.paraTestes(
+          MockClient((_) async => throw const SocketException('Sem sinal')),
+        );
+        final syncOffline = SyncService(
+          datasetRepository: datasetRepo,
+          client: clienteOffline,
+          network: SyncNetwork(clienteOffline, Duration.zero),
+        );
+        final servicoOffline = DeepLinkNavigatorService(
+          datasetRepo: datasetRepo,
+          treeController: treeController,
+          syncService: syncOffline,
+          localizadorUid: LocalizadorDestinoUid(
+            datasetRepo: datasetRepo,
+            syncService: syncOffline,
+          ),
+          onMensagemAviso: mensagens.add,
+        );
+        mensagens.clear();
+        final okIneditoOffline = await tester.runAsync(
+          () => servicoOffline.processarLink(
+            'https://aresta.cc/uIneditoOff999',
+            tipoStart: 'warm_start',
+          ),
+        );
+        expect(okIneditoOffline, isFalse);
+        expect(mensagens.single, contains('Sem conexão'));
+        expect(mensagens.single, isNot(contains('Não foi possível encontrar')));
+      },
+    );
   });
 }
 
