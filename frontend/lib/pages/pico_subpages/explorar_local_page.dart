@@ -3,6 +3,7 @@
 
 import 'package:flutter/material.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
+import '../../data/modelos/traducao_croqui.dart';
 import '../../idioma/controlador_idioma_app.dart';
 import '../../navigation/funcoes_navegacao.dart';
 import '../../theme/cores_app.dart';
@@ -10,6 +11,7 @@ import '../../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../../view/function_library/markdown_offline.dart';
 import '../../view/view_models/subpaginas_pico_view_model.dart';
 import '../../widgets/pico_menu_card.dart';
+import '../../widgets/traducao/selo_transparencia_traducao.dart';
 
 /// Subpágina declarativa (Dumb UI) que apresenta o conteúdo base opcional de Explorar,
 /// atalho para o Google Maps e as subpáginas de `Croqui.paginas.explorar.subpaginas`
@@ -48,12 +50,17 @@ class ExplorarLocalPage extends StatelessWidget {
           croqui: croqui,
           aoAbrirLinkExterno: aoAbrirLinkExterno,
         );
+    vm.garantirTraducaoCarregada();
 
-    return ValueListenableBuilder<IdiomaApp>(
-      valueListenable: ControladorIdiomaApp.instancia.notificadorIdioma,
-      builder: (context, _, _) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        ControladorIdiomaApp.instancia.notificadorIdioma,
+        if (vm.notificadorTraducao != null) vm.notificadorTraducao!,
+      ]),
+      builder: (context, _) {
         final tituloSobre = context.textos.pico.subSobreLocal;
         final subSobre = context.textos.pico.subSobreLocalSubtitulo;
+        final statusSelo = vm.statusTraducaoExplorar;
 
         return Scaffold(
           backgroundColor: context.colors.deepBasalt,
@@ -74,6 +81,17 @@ class ExplorarLocalPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (statusSelo != StatusTransparenciaTraducao.nenhum) ...[
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: SeloTransparenciaTraducao(
+                      status: statusSelo,
+                      siglaIdiomaOriginal: vm.siglaIdiomaOriginal,
+                      aoAlternarOriginal: vm.alternarExibirOriginal,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 if (vm.exibirConteudoBaseExplorar) ...[
                   OfflineMarkdown(
                     data: vm.conteudoBaseExplorar,
@@ -94,8 +112,8 @@ class ExplorarLocalPage extends StatelessWidget {
                   ),
                 for (final pagina in vm.paginasExplorar)
                   PicoMenuCard(
-                    title: pagina.titulo,
-                    subtitle: pagina.subtitulo,
+                    title: vm.traduzirTituloPagina(pagina),
+                    subtitle: vm.traduzirSubtituloPagina(pagina),
                     icon: Icons.explore_outlined,
                     iconColor: context.colors.beastHide,
                     backgroundColor: context.colors.caveShadow,
@@ -107,6 +125,10 @@ class ExplorarLocalPage extends StatelessWidget {
                       conteudo: pagina.conteudo.conteudo,
                       cragId: cragId,
                       icone: Icons.explore_outlined,
+                      croqui: croqui,
+                      entidadeUid: pagina.uid,
+                      campoTitulo: CamposTraducaoCroqui.titulo,
+                      campoConteudo: CamposTraducaoCroqui.conteudo,
                     ),
                   ),
                 if (vm.temDescricaoLocal)
@@ -124,6 +146,9 @@ class ExplorarLocalPage extends StatelessWidget {
                       conteudo: pico.descricao,
                       cragId: cragId,
                       icone: Icons.menu_book,
+                      croqui: croqui,
+                      entidadeUid: croqui.uid,
+                      campoConteudo: CamposTraducaoCroqui.resumo,
                     ),
                   ),
               ],

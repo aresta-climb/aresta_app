@@ -182,7 +182,7 @@ class _CardCroquiMetadados extends CardCroquiViewModel {
   String get localizacao => _metadados.localizacaoFormatada.toUpperCase();
 
   @override
-  String get descricao => _metadados.descricao;
+  String get descricao => '';
 
   @override
   String get caminhoMiniatura =>

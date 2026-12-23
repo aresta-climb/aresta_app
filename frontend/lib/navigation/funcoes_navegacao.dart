@@ -292,6 +292,10 @@ abstract final class AppNav {
     required String conteudo,
     String? cragId,
     IconData? icone,
+    Croqui? croqui,
+    String? entidadeUid,
+    String? campoTitulo,
+    String? campoConteudo,
   }) {
     final ctrl = _ctrl(context);
     if (ctrl == null) return;
@@ -303,6 +307,10 @@ abstract final class AppNav {
         content: conteudo,
         cragId: finalCragId,
         icon: icone,
+        croqui: croqui,
+        entidadeUid: entidadeUid,
+        campoTitulo: campoTitulo,
+        campoConteudo: campoConteudo,
         parent: ctrl.currentNode,
       ),
     );

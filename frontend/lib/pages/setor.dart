@@ -1,12 +1,15 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../aresta_api/proto/generated/croqui.pb.dart';
 import '../data/modelos/dados_cartao_compartilhamento.dart';
+import '../data/modelos/traducao_croqui.dart';
 import '../idioma/controlador_idioma_app.dart';
 import '../navigation/funcoes_navegacao.dart';
 import '../services/firebase/app_logger.dart';
+import '../services/repositorio_dataset.dart';
 import '../widgets/compartilhamento/modal_compartilhamento_entidade.dart';
 import '../services/firebase/telemetria.dart';
 import '../services/gerenciador_filtros_croqui.dart';
@@ -21,6 +24,7 @@ import '../widgets/card_indice_escalada.dart';
 import '../widgets/mapa_thumbnail.dart';
 import '../widgets/navegacao/botao_voltar_com_retorno_inicio.dart';
 import '../widgets/painel_filtros_indice.dart';
+import '../widgets/traducao/selo_transparencia_traducao.dart';
 
 /// Página unificada de exploração de um setor específico de escalada.
 ///
@@ -82,10 +86,19 @@ class _SetorPageState extends State<SetorPage> with TickerProviderStateMixin {
         GerenciadorFiltrosCroqui.instance.obterFiltros(widget.cragId);
     GerenciadorFiltrosCroqui.instance.addListener(_onFiltrosGlobaisAlterados);
     _inicializarDados();
+    _carregarTraducaoSeDisponivel();
 
     if (widget.scrollToEscalada != null) {
       _targetKey = GlobalKey();
       _scheduleScrollToTarget();
+    }
+  }
+
+  void _carregarTraducaoSeDisponivel() {
+    final croqui = widget.croqui;
+    final gerenciador = DatasetRepository.instance?.gerenciadorTraducao;
+    if (croqui != null && gerenciador != null && widget.cragId.isNotEmpty) {
+      unawaited(gerenciador.garantirCarregado(widget.cragId, croqui));
     }
   }
 
@@ -180,6 +193,9 @@ class _SetorPageState extends State<SetorPage> with TickerProviderStateMixin {
       _estadoFiltros =
           GerenciadorFiltrosCroqui.instance.obterFiltros(widget.cragId);
       _inicializarDados();
+      _carregarTraducaoSeDisponivel();
+    } else if (oldWidget.croqui != widget.croqui) {
+      _carregarTraducaoSeDisponivel();
     }
 
     if (widget.scrollToEscalada != oldWidget.scrollToEscalada &&
@@ -280,13 +296,29 @@ class _SetorPageState extends State<SetorPage> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<IdiomaApp>(
-      valueListenable: ControladorIdiomaApp.instancia.notificadorIdioma,
-      builder: (context, _, _) => _construirConteudo(context),
+    final gerenciador = DatasetRepository.instance?.gerenciadorTraducao;
+    final notificadorTraducao =
+        gerenciador?.obterNotificador(widget.cragId, croqui: widget.croqui);
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        ControladorIdiomaApp.instancia.notificadorIdioma,
+        ?notificadorTraducao,
+      ]),
+      builder: (context, _) => _construirConteudo(
+        context,
+        estadoTraducao: notificadorTraducao?.value,
+        aoAlternarOriginal: gerenciador != null
+            ? () => gerenciador.alternarExibirOriginal(widget.cragId)
+            : null,
+      ),
     );
   }
 
-  Widget _construirConteudo(BuildContext context) {
+  Widget _construirConteudo(
+    BuildContext context, {
+    EstadoTraducaoCroqui? estadoTraducao,
+    VoidCallback? aoAlternarOriginal,
+  }) {
     final colors = context.colors;
     final validMapas = widget.setor.mapas
         .where((m) =>
@@ -463,20 +495,61 @@ class _SetorPageState extends State<SetorPage> with TickerProviderStateMixin {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Descrição do Setor em Markdown
-                  if (widget.setor.descricao.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(
-                        16,
-                        16,
-                        16,
-                        8,
-                      ),
-                      child: OfflineMarkdown(
-                        data: widget.setor.descricao,
-                        cragId: widget.cragId,
-                      ),
+                  // Descrição do Setor em Markdown (traduzida quando pacote disponível)
+                  if (widget.setor.descricao.isNotEmpty) ...[
+                    Builder(
+                      builder: (context) {
+                        final descResolvida = estadoTraducao
+                                ?.resolver(
+                                  widget.setor.uid,
+                                  CamposTraducaoCroqui.descricao,
+                                  widget.setor.descricao,
+                                )
+                                .texto ??
+                            widget.setor.descricao;
+                        final statusSelo = estadoTraducao?.avaliarStatusSecao([
+                              CampoTraduzivelReferencia(
+                                uid: widget.setor.uid,
+                                campo: CamposTraducaoCroqui.descricao,
+                                textoOriginal: widget.setor.descricao,
+                              ),
+                            ]) ??
+                            StatusTransparenciaTraducao.nenhum;
+                        return Padding(
+                          padding: const EdgeInsetsDirectional.fromSTEB(
+                            16,
+                            16,
+                            16,
+                            8,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (statusSelo !=
+                                      StatusTransparenciaTraducao.nenhum &&
+                                  estadoTraducao != null) ...[
+                                Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: SeloTransparenciaTraducao(
+                                    status: statusSelo,
+                                    siglaIdiomaOriginal: estadoTraducao
+                                        .resolvedor
+                                        .siglaIdiomaOriginal,
+                                    aoAlternarOriginal: aoAlternarOriginal,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                              ],
+                              OfflineMarkdown(
+                                data: descResolvida,
+                                cragId: widget.cragId,
+                              ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
+                  ],
 
                   // Mapa Thumbnail do Setor
                   if (validMapas.isNotEmpty)

@@ -57,6 +57,7 @@ class TranslationsFr extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$perfil$fr perfil = _Translations$perfil$fr._(_root);
 	@override late final _Translations$pico$fr pico = _Translations$pico$fr._(_root);
 	@override late final _Translations$sistema$fr sistema = _Translations$sistema$fr._(_root);
+	@override late final _Translations$traducao_croqui$fr traducao_croqui = _Translations$traducao_croqui$fr._(_root);
 	@override late final _Translations$via$fr via = _Translations$via$fr._(_root);
 }
 
@@ -939,6 +940,23 @@ class _Translations$sistema$fr extends Translations$sistema$pt_BR {
 	@override String get migracaoTentarNovamente => 'Réessayer';
 }
 
+// Path: traducao_croqui
+class _Translations$traducao_croqui$fr extends Translations$traducao_croqui$pt_BR {
+	_Translations$traducao_croqui$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+	final TranslationsFr _root; // ignore: unused_field
+
+	// Translations
+	@override String get traduzidoPorIa => 'Traduit par IA';
+	@override String get traducaoDesatualizada => 'La traduction peut être obsolète';
+	@override String get verOriginal => 'Voir l\'original';
+	@override String get verTraducao => 'Voir la traduction';
+	@override String originalEm({required Object idioma}) => 'Original (${idioma})';
+	@override String get seloIaComAcao => 'Traduit par IA · Voir l\'original';
+	@override String get seloDesatualizadaComAcao => 'Traduction peut-être obsolète · Voir l\'original';
+	@override String seloExibindoOriginalComAcao({required Object idioma}) => 'Original (${idioma}) · Voir la traduction';
+}
+
 // Path: via
 class _Translations$via$fr extends Translations$via$pt_BR {
 	_Translations$via$fr._(TranslationsFr root) : this._root = root, super.internal(root);
@@ -1715,6 +1733,14 @@ extension on TranslationsFr {
 			'sistema.migracaoTitulo' => 'MISE À JOUR DE LA BASE DE DONNÉES',
 			'sistema.migracaoCorpo' => 'Cette nouvelle version de l\'application inclut des mises à jour structurelles du catalogue de topos et nécessite une synchronisation unique par Internet.',
 			'sistema.migracaoTentarNovamente' => 'Réessayer',
+			'traducao_croqui.traduzidoPorIa' => 'Traduit par IA',
+			'traducao_croqui.traducaoDesatualizada' => 'La traduction peut être obsolète',
+			'traducao_croqui.verOriginal' => 'Voir l\'original',
+			'traducao_croqui.verTraducao' => 'Voir la traduction',
+			'traducao_croqui.originalEm' => ({required Object idioma}) => 'Original (${idioma})',
+			'traducao_croqui.seloIaComAcao' => 'Traduit par IA · Voir l\'original',
+			'traducao_croqui.seloDesatualizadaComAcao' => 'Traduction peut-être obsolète · Voir l\'original',
+			'traducao_croqui.seloExibindoOriginalComAcao' => ({required Object idioma}) => 'Original (${idioma}) · Voir la traduction',
 			'via.classica' => 'CLASSIQUE',
 			'via.grauMaximo' => 'COTATION MAX',
 			'via.grauOficial' => 'COTATION OFFICIELLE',

@@ -9,6 +9,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
+import 'package:frontend/aresta_api/proto/generated/traducao_croqui.pb.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/http/sync_isolate.dart';
 
@@ -833,6 +834,98 @@ void main() {
         expect(res.rastreamentoPilha, isNotNull);
         expect(res.rastreamentoPilha, contains('NormalizadorCroqui.deBuffer'));
         expect(res.teveDivergenciaIntegridade, isTrue);
+      },
+    );
+
+    test(
+      'downloadIsolateMain na faxina de recuperacao remove traducoes/*.binarypb orfas preservando compilado.binarypb e traducoes ativas',
+      () async {
+        final downloadsDir = Directory('${tempDir.path}/downloads')
+          ..createSync(recursive: true);
+        final picoDir = Directory('${downloadsDir.path}/pico_trad_orfao')
+          ..createSync(recursive: true);
+        final traducoesDir = Directory('${picoDir.path}/traducoes')
+          ..createSync(recursive: true);
+
+        // Cria tradução órfã e tradução válida pré-existente sem compilado.binarypb (aciona ramo else de recuperação)
+        final orfaoFile = File('${traducoesDir.path}/fr.binarypb')
+          ..writeAsBytesSync(utf8.encode('orfao_fr'));
+        final bytesEn = PacoteTraducaoCroqui(
+          croquiUid: 'CrqTrad0000001',
+          idioma: 'en',
+          idiomaOriginal: 'pt-BR',
+        ).writeToBuffer();
+        final hashEn = sha256.convert(bytesEn).toString();
+        final enFile = File('${traducoesDir.path}/en.binarypb')
+          ..writeAsBytesSync(bytesEn);
+
+        final croqui = Croqui()
+          ..id = 'pico_trad_orfao'
+          ..uid = 'CrqTrad0000001'
+          ..nome = 'Pico Traducao'
+          ..idiomaOriginal = 'pt'
+          ..arquivosExternos.add(
+            ArquivoExterno()
+              ..caminho = 'traducoes/en.binarypb'
+              ..checksumSha256 = hashEn,
+          );
+        final croquiBytes = croqui.writeToBuffer();
+        final croquiHash = sha256.convert(croquiBytes).toString();
+
+        localServer.listen((request) async {
+          if (request.uri.path.endsWith('compilado.binarypb')) {
+            request.response.statusCode = 200;
+            request.response.add(croquiBytes);
+          } else if (request.uri.path.endsWith('traducoes/en.binarypb')) {
+            request.response.statusCode = 200;
+            request.response.add(bytesEn);
+          } else {
+            request.response.statusCode = 404;
+          }
+          await request.response.close();
+        });
+
+        final resumo = ResumoCroqui()
+          ..id = 'pico_trad_orfao'
+          ..nome = 'Pico Traducao'
+          ..caminhoRelativo = 'picos/pico_trad_orfao/compilado.binarypb'
+          ..checksumSha256Croqui = croquiHash;
+
+        final receivePort = ReceivePort();
+        final completer = Completer<DownloadIsolateResult>();
+        receivePort.listen((msg) {
+          if (msg is DownloadIsolateResult) {
+            completer.complete(msg);
+            receivePort.close();
+          }
+        });
+
+        await downloadIsolateMain(
+          DownloadIsolateArgs(
+            newResumoBytes: resumo.writeToBuffer(),
+            downloadsDirPath: downloadsDir.path,
+            baseUrl: 'http://${localServer.address.address}:${localServer.port}',
+            sendPort: receivePort.sendPort,
+          ),
+        );
+
+        final res = await completer.future.timeout(const Duration(seconds: 5));
+        expect(res.error, isNull);
+        final paraDeletarNorm = res.filesToDelete
+            .map((p) => p.replaceAll('\\', '/'))
+            .toList();
+        expect(
+          paraDeletarNorm,
+          contains(orfaoFile.path.replaceAll('\\', '/')),
+        );
+        expect(
+          paraDeletarNorm,
+          isNot(contains(enFile.path.replaceAll('\\', '/'))),
+        );
+        expect(
+          paraDeletarNorm.any((p) => p.endsWith('/compilado.binarypb')),
+          isFalse,
+        );
       },
     );
   });

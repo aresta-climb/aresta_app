@@ -78,7 +78,6 @@ extension ExtensaoMetadadosIndice on MetadadosIndice {
       id: id,
       nome: nome,
       local: localizacaoFormatada,
-      descricao: descricao,
       url: urlCalculada,
       checksum: checksumSha256Croqui,
       thumbnailUrl: thumbnailCalculada,

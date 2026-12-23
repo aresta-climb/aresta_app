@@ -59,6 +59,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$perfil$pt_BR perfil = Translations$perfil$pt_BR.internal(_root);
 	late final Translations$pico$pt_BR pico = Translations$pico$pt_BR.internal(_root);
 	late final Translations$sistema$pt_BR sistema = Translations$sistema$pt_BR.internal(_root);
+	late final Translations$traducao_croqui$pt_BR traducao_croqui = Translations$traducao_croqui$pt_BR.internal(_root);
 	late final Translations$via$pt_BR via = Translations$via$pt_BR.internal(_root);
 }
 
@@ -2290,6 +2291,39 @@ class Translations$sistema$pt_BR {
 	String get migracaoTentarNovamente => 'Tentar Novamente';
 }
 
+// Path: traducao_croqui
+class Translations$traducao_croqui$pt_BR {
+	Translations$traducao_croqui$pt_BR.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// pt-BR: 'Traduzido por IA'
+	String get traduzidoPorIa => 'Traduzido por IA';
+
+	/// pt-BR: 'Tradução pode estar desatualizada'
+	String get traducaoDesatualizada => 'Tradução pode estar desatualizada';
+
+	/// pt-BR: 'Ver original'
+	String get verOriginal => 'Ver original';
+
+	/// pt-BR: 'Ver tradução'
+	String get verTraducao => 'Ver tradução';
+
+	/// pt-BR: 'Original ({idioma})'
+	String originalEm({required Object idioma}) => 'Original (${idioma})';
+
+	/// pt-BR: 'Traduzido por IA · Ver original'
+	String get seloIaComAcao => 'Traduzido por IA · Ver original';
+
+	/// pt-BR: 'Tradução pode estar desatualizada · Ver original'
+	String get seloDesatualizadaComAcao => 'Tradução pode estar desatualizada · Ver original';
+
+	/// pt-BR: 'Original ({idioma}) · Ver tradução'
+	String seloExibindoOriginalComAcao({required Object idioma}) => 'Original (${idioma}) · Ver tradução';
+}
+
 // Path: via
 class Translations$via$pt_BR {
 	Translations$via$pt_BR.internal(this._root);
@@ -3206,6 +3240,14 @@ extension on Translations {
 			'sistema.migracaoTitulo' => 'ATUALIZAÇÃO DE BASE DE DADOS',
 			'sistema.migracaoCorpo' => 'Esta nova versão do aplicativo inclui atualizações estruturais no catálogo de croquis e precisa sincronizar pela internet uma única vez.',
 			'sistema.migracaoTentarNovamente' => 'Tentar Novamente',
+			'traducao_croqui.traduzidoPorIa' => 'Traduzido por IA',
+			'traducao_croqui.traducaoDesatualizada' => 'Tradução pode estar desatualizada',
+			'traducao_croqui.verOriginal' => 'Ver original',
+			'traducao_croqui.verTraducao' => 'Ver tradução',
+			'traducao_croqui.originalEm' => ({required Object idioma}) => 'Original (${idioma})',
+			'traducao_croqui.seloIaComAcao' => 'Traduzido por IA · Ver original',
+			'traducao_croqui.seloDesatualizadaComAcao' => 'Tradução pode estar desatualizada · Ver original',
+			'traducao_croqui.seloExibindoOriginalComAcao' => ({required Object idioma}) => 'Original (${idioma}) · Ver tradução',
 			'via.classica' => 'CLÁSSICA',
 			'via.grauMaximo' => 'GRAU MÁXIMO',
 			'via.grauOficial' => 'GRAU OFICIAL',

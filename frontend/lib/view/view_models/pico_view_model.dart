@@ -7,6 +7,7 @@ import '../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../i18n/generated/strings.g.dart';
 import '../../idioma/controlador_idioma_app.dart';
 import '../../data/modelos/modelos_clima_pico.dart';
+import '../../data/modelos/traducao_croqui.dart';
 import '../../services/clima/servico_clima_altimetria.dart';
 import '../../services/firebase/telemetria.dart';
 import '../../services/http/servico_download_segundo_plano.dart';
@@ -31,9 +32,21 @@ final class AbrirPaginaTextoDiretaPico extends DestinoSecaoTextoPico {
   /// Conteúdo Markdown da página única.
   final String conteudo;
 
+  /// UID da entidade dona do conteúdo traduzível, quando aplicável.
+  final String? entidadeUid;
+
+  /// Chave canônica do campo de título no pacote de tradução, quando aplicável.
+  final String? campoTitulo;
+
+  /// Chave canônica do campo de conteúdo no pacote de tradução, quando aplicável.
+  final String? campoConteudo;
+
   const AbrirPaginaTextoDiretaPico({
     required this.titulo,
     required this.conteudo,
+    this.entidadeUid,
+    this.campoTitulo,
+    this.campoConteudo,
   });
 }
 
@@ -93,6 +106,7 @@ class PicoViewModel extends ChangeNotifier {
   final ServicoCroquiOnline _servicoCroquiOnline;
   final ServicoClimaAltimetria _servicoClima;
   final ControladorExploracaoClimaBeta _preferenciaBeta;
+  late final ValueNotifier<EstadoTraducaoCroqui> _notificadorTraducao;
   bool _isInitiallyDownloaded;
   bool _disposed = false;
 
@@ -115,6 +129,12 @@ class PicoViewModel extends ChangeNotifier {
         _preferenciaBeta =
             preferenciaBeta ?? ControladorExploracaoClimaBeta.instancia,
         _isInitiallyDownloaded = datasetRepo.isPicoDownloaded(cragId) {
+    _notificadorTraducao = datasetRepo.gerenciadorTraducao.obterNotificador(
+      cragId,
+      croqui: _croqui,
+    );
+    _notificadorTraducao.addListener(notifyListeners);
+    unawaited(datasetRepo.gerenciadorTraducao.garantirCarregado(cragId, _croqui));
     datasetRepo.activeDataset.addListener(_verificarStatusDownload);
     _servicoClima.addListener(notifyListeners);
     _preferenciaBeta.notificadorAtivo.addListener(_aoAlterarPreferenciaBeta);
@@ -160,12 +180,14 @@ class PicoViewModel extends ChangeNotifier {
     if (_pico == novoPico && _croqui == novoCroqui) return;
     _pico = novoPico;
     _croqui = novoCroqui;
+    unawaited(datasetRepo.gerenciadorTraducao.garantirCarregado(cragId, _croqui));
     notifyListeners();
   }
 
   @override
   void dispose() {
     _disposed = true;
+    _notificadorTraducao.removeListener(notifyListeners);
     ControladorIdiomaApp.instancia.notificadorIdioma
         .removeListener(notifyListeners);
     datasetRepo.activeDataset.removeListener(_verificarStatusDownload);
@@ -478,6 +500,8 @@ class PicoViewModel extends ChangeNotifier {
       return AbrirPaginaTextoDiretaPico(
         titulo: t.pico.cardRegrasTitulo,
         conteudo: conteudoBase,
+        entidadeUid: croqui.uid,
+        campoConteudo: CamposTraducaoCroqui.paginasRegrasConteudo,
       );
     }
     if (conteudoBase.isEmpty && paginasRegras.length == 1) {
@@ -485,6 +509,9 @@ class PicoViewModel extends ChangeNotifier {
       return AbrirPaginaTextoDiretaPico(
         titulo: unica.titulo,
         conteudo: unica.conteudo.conteudo,
+        entidadeUid: unica.uid,
+        campoTitulo: CamposTraducaoCroqui.titulo,
+        campoConteudo: CamposTraducaoCroqui.conteudo,
       );
     }
     return const AbrirSubpaginaSecaoPico();
@@ -500,6 +527,8 @@ class PicoViewModel extends ChangeNotifier {
         return AbrirPaginaTextoDiretaPico(
           titulo: t.pico.cardComunidadeTitulo,
           conteudo: conteudoBase,
+          entidadeUid: croqui.uid,
+          campoConteudo: CamposTraducaoCroqui.paginasComunidadeConteudo,
         );
       }
       if (conteudoBase.isEmpty && paginasComunidade.length == 1) {
@@ -507,6 +536,9 @@ class PicoViewModel extends ChangeNotifier {
         return AbrirPaginaTextoDiretaPico(
           titulo: unica.titulo,
           conteudo: unica.conteudo.conteudo,
+          entidadeUid: unica.uid,
+          campoTitulo: CamposTraducaoCroqui.titulo,
+          campoConteudo: CamposTraducaoCroqui.conteudo,
         );
       }
     }

@@ -179,6 +179,7 @@ void main() {
           final croqui = Croqui(
             id: 'serra_do_cipo',
             uid: 'CrqSmk00000001',
+            idiomaOriginal: 'pt-BR',
             picos: [pico],
           );
 
@@ -267,7 +268,12 @@ void main() {
                 cragId: 'serra_do_cipo',
                 pico: pico,
                 setor: setor,
-                viewModel: ViaViewModel(escalada: escalada),
+                croqui: croqui,
+                viewModel: ViaViewModel(
+                  escalada: escalada,
+                  cragId: 'serra_do_cipo',
+                  croqui: croqui,
+                ),
               ),
             ),
           );

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../data/modelos/dados_cartao_compartilhamento.dart';
 import '../../data/modelos/interacao_via.dart';
+import '../../data/modelos/traducao_croqui.dart';
 import '../../idioma/controlador_idioma_app.dart';
 import '../../i18n/generated/strings.g.dart';
 import '../../navigation/construtor_reativo_pagina.dart';
@@ -13,6 +14,7 @@ import '../../theme/cores_app.dart';
 import '../../utils/formatador_escalada.dart';
 import '../../widgets/caderneta/modal_registro_cadena.dart';
 import '../../widgets/compartilhamento/modal_compartilhamento_entidade.dart';
+import '../../widgets/traducao/selo_transparencia_traducao.dart';
 import '../../widgets/via/barra_inferior_acoes_via.dart';
 import '../../widgets/via/bolha_alerta_seguranca_via.dart';
 import '../../widgets/via/cabecalho_e_heroi_via.dart';
@@ -227,7 +229,11 @@ class _CorpoDetalhesViaState extends State<CorpoDetalhesVia> {
       _viewModel = widget.viewModel!;
       _gerenciaViaVm = false;
     } else {
-      _viewModel = ViaViewModel(escalada: widget.escalada);
+      _viewModel = ViaViewModel(
+        escalada: widget.escalada,
+        cragId: widget.cragId,
+        croqui: widget.croqui,
+      );
       _gerenciaViaVm = true;
     }
 
@@ -682,6 +688,20 @@ class _CorpoDetalhesViaState extends State<CorpoDetalhesVia> {
                       ),
                     ),
                     const SizedBox(height: 18),
+                    if (_viewModel.statusTransparenciaTraducao !=
+                        StatusTransparenciaTraducao.nenhum) ...[
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: SeloTransparenciaTraducao(
+                          status: _viewModel.statusTransparenciaTraducao,
+                          siglaIdiomaOriginal:
+                              _viewModel.siglaIdiomaOriginalCroqui,
+                          aoAlternarOriginal:
+                              _viewModel.alternarExibirOriginalTraducao,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     SecaoTextosETecnicasVia(
                       cragId: widget.cragId,
                       secoes: _viewModel.secoesTexto,

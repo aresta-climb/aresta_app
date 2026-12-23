@@ -84,7 +84,6 @@ class ConjuntoDadosCroqui {
           resultado.add(MetadadosIndice(
             id: item.id,
             nome: item.nome,
-            descricao: item.descricao,
             caminhoRelativo: item.url,
             checksumSha256Croqui: item.checksum,
             localizacao: item.latitude != null && item.longitude != null
@@ -114,7 +113,6 @@ class ConjuntoDadosCroqui {
           resultado.add(MetadadosIndice(
             id: mapa['id']?.toString() ?? '',
             nome: mapa['nome']?.toString() ?? '',
-            descricao: mapa['descricao']?.toString() ?? '',
             caminhoRelativo: mapa['url']?.toString() ?? '',
             checksumSha256Croqui: mapa['checksum']?.toString() ?? '',
             localizacao: lat != null && lon != null
