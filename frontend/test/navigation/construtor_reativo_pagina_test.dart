@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -49,6 +50,22 @@ class _RepoLazyFalha extends DatasetRepository {
     String id, {
     bool indiceJaSincronizado = false,
   }) async => null;
+}
+
+class _RepoLazyContador extends DatasetRepository {
+  int chamadasGetCroqui = 0;
+  final Completer<Croqui?> completer = Completer<Croqui?>();
+
+  _RepoLazyContador({required super.editorDeCroqui});
+
+  @override
+  Future<Croqui?> getCroqui(
+    String id, {
+    bool indiceJaSincronizado = false,
+  }) {
+    chamadasGetCroqui++;
+    return completer.future;
+  }
 }
 
 void main() {
@@ -663,6 +680,180 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(mockObserver.hasPopped, isTrue);
+      },
+    );
+
+    testWidgets(
+      'deduplica chamadas concorrentes pós-frame de getCroqui para o mesmo cragId e poda cirurgicamente apenas o nó inválido preservando SettingsNode no topo',
+      (WidgetTester tester) async {
+        // 1. Três PageListenableBuilders da mesma linhagem montando juntos disparam getCroqui apenas 1 vez
+        final repoContador = _RepoLazyContador(editorDeCroqui: editor);
+        repoContador.activeDataset.value = TopoDataset(
+          picosDisponiveis: const [],
+          picosBaixados: const [
+            ResumoPico(
+              id: 'crag_dedup',
+              nome: 'Crag Dedup',
+              local: 'MG',
+              isDownloaded: true,
+            ),
+          ],
+          croquisBaixados: const [],
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Column(
+              children: [
+                Expanded(
+                  child: PageListenableBuilder(
+                    datasetRepo: repoContador,
+                    cragId: 'crag_dedup',
+                    builder: (_, p, _, _, _, _) => Text('P:${p.nome}'),
+                  ),
+                ),
+                Expanded(
+                  child: PageListenableBuilder(
+                    datasetRepo: repoContador,
+                    cragId: 'crag_dedup',
+                    setorNome: 'Setor A',
+                    builder: (_, _, _, s, _, _) => Text('S:${s?.nome}'),
+                  ),
+                ),
+                Expanded(
+                  child: PageListenableBuilder(
+                    datasetRepo: repoContador,
+                    cragId: 'crag_dedup',
+                    setorNome: 'Setor A',
+                    escaladaNome: 'Via A',
+                    builder: (_, _, _, _, _, e) => Text('V:${e?.nome}'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(repoContador.chamadasGetCroqui, equals(1));
+
+        final croquiResolvido = Croqui(
+          id: 'crag_dedup',
+          picos: [
+            Pico(
+              nome: 'Pico Dedup',
+              setoresOuGrupos: [
+                SetorOuGrupo(
+                  setor: ArquivoSetor(
+                    conteudo: Setor(
+                      nome: 'Setor A',
+                      escaladas: [
+                        Escalada(viaEsportiva: ViaEsportiva(nome: 'Via A')),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        );
+        repoContador.completer.complete(croquiResolvido);
+        repoContador.activeDataset.value = TopoDataset(
+          picosDisponiveis: const [],
+          picosBaixados: [
+            ResumoPico(
+              id: 'crag_dedup',
+              nome: 'Pico Dedup',
+              local: 'MG',
+              isDownloaded: true,
+              pico: croquiResolvido.picos.first,
+              croqui: croquiResolvido,
+            ),
+          ],
+          croquisBaixados: [croquiResolvido],
+        );
+        await tester.pump();
+
+        expect(find.text('P:Pico Dedup'), findsOneWidget);
+        expect(find.text('S:Setor A'), findsOneWidget);
+        expect(find.text('V:Via A'), findsOneWidget);
+
+        // 2. Poda cirúrgica na árvore: Home -> Pico -> Setor Removido -> SettingsNode
+        // Quando Setor Removido desaparece em segundo plano, SettingsNode no topo é preservado e reancorado em PicoNode!
+        final sync = SyncService(datasetRepository: repo);
+        final picoComSetor = Pico(
+          nome: 'Pico Base',
+          setoresOuGrupos: [
+            SetorOuGrupo(
+              setor: ArquivoSetor(conteudo: Setor(nome: 'Setor Efemero')),
+            ),
+          ],
+        );
+        final croquiBase = Croqui(id: 'pico_poda', picos: [picoComSetor]);
+        repo.activeDataset.value = TopoDataset(
+          picosDisponiveis: const [],
+          picosBaixados: [
+            ResumoPico(
+              id: 'pico_poda',
+              nome: 'Pico Base',
+              local: 'MG',
+              isDownloaded: true,
+              pico: picoComSetor,
+              croqui: croquiBase,
+            ),
+          ],
+          croquisBaixados: [croquiBase],
+        );
+
+        const noPico = PicoNode(cragId: 'pico_poda', parent: HomeNode());
+        const noSetor = SetorNode(
+          cragId: 'pico_poda',
+          setorNome: 'Setor Efemero',
+          parent: noPico,
+        );
+        const noSettings = SettingsNode(noSetor);
+        final tree = TreeNavigationController(
+          estadoInicial: const ArvoreNavegacao(noAtual: noSettings),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: construirTemaEscuro(),
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: repo,
+              syncService: sync,
+              treeController: tree,
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(tree.currentNode, isA<SettingsNode>());
+
+        // Remove 'Setor Efemero' do Pico enquanto o usuário está em SettingsNode
+        final picoSemSetor = Pico(nome: 'Pico Base');
+        final croquiSemSetor = Croqui(id: 'pico_poda', picos: [picoSemSetor]);
+        repo.activeDataset.value = TopoDataset(
+          picosDisponiveis: const [],
+          picosBaixados: [
+            ResumoPico(
+              id: 'pico_poda',
+              nome: 'Pico Base',
+              local: 'MG',
+              isDownloaded: true,
+              pico: picoSemSetor,
+              croqui: croquiSemSetor,
+            ),
+          ],
+          croquisBaixados: [croquiSemSetor],
+        );
+        await tester.pump();
+        await tester.pump();
+
+        // SettingsNode continua no topo, mas agora ancorado diretamente em PicoNode!
+        expect(tree.currentNode, isA<SettingsNode>());
+        expect(tree.currentNode.parent, isA<PicoNode>());
       },
     );
   });
