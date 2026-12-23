@@ -233,6 +233,26 @@ void main() {
         ).map((m) => m.id),
         equals(['c']),
       );
+
+      // Reutiliza o índice Fuzzy memoizado na mesma lista e combina filtros em filtrarEOrdenarCatalogo
+      expect(
+        FiltradorCatalogoExplorar.filtrarEOrdenarCatalogo(
+          todosPicos: todos,
+          termoBusca: 'pedra',
+          modalidadesAtivas: const {},
+          perfisGrauPorPico: const {},
+          minGrauVia: null,
+          maxGrauVia: null,
+          minGrauBoulder: null,
+          maxGrauBoulder: null,
+          apenasSalvosOffline: true,
+          estaBaixado: (id) => id == 'b',
+          raioMaximoKm: 60.0,
+          proximidadePorId: proximidades,
+          ordem: OrdemOrdenacaoPico.proximidade,
+        ).map((m) => m.id),
+        equals(['b']),
+      );
     });
   });
 }
