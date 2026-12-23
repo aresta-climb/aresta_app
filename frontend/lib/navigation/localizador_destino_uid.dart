@@ -38,10 +38,11 @@ class DestinoUidLocalizado {
 
 /// Resultado estruturado do diagnóstico e localização de um [uid] universal.
 ///
-/// Distingue três estados:
+/// Distingue quatro estados:
 /// - [encontrado] (`destino != null`): O croqui está disponível (memória, `/downloads`, `/temp_cache` ou baixado da CDN) e o nó de navegação está pronto.
 /// - [bloqueadoSemConexao] (`destino == null && itemSemConexao != null`): O [uid] foi identificado no `catalogo.db` ou índice local, mas o croqui não está disponível localmente e não pôde ser baixado por falta de conexão.
-/// - Inexistente (`destino == null && itemSemConexao == null`): O [uid] não foi encontrado no acervo local nem remoto.
+/// - [semConexaoSemItemLocal] (`destino == null && itemSemConexao == null && falhaSemConexao`): O [uid] ainda não consta localmente e a tentativa de sincronização do catálogo falhou por ausência de internet.
+/// - Inexistente (`destino == null && itemSemConexao == null && !falhaSemConexao`): O [uid] não foi encontrado no acervo local nem remoto.
 class ResultadoBuscaDestinoUid {
   /// Destino resolvido com árvore de navegação pronta para ativação.
   final DestinoUidLocalizado? destino;
@@ -49,9 +50,13 @@ class ResultadoBuscaDestinoUid {
   /// Metadados da entidade e do croqui hospedeiro obtidos do catálogo/índice local quando o croqui não pôde ser carregado por falta de conexão.
   final ItemCatalogoBusca? itemSemConexao;
 
+  /// Indica que a consulta remota do catálogo para um [uid] inédito falhou por indisponibilidade de conexão.
+  final bool falhaSemConexao;
+
   const ResultadoBuscaDestinoUid({
     this.destino,
     this.itemSemConexao,
+    this.falhaSemConexao = false,
   });
 
   /// Indica se o destino foi localizado e carregado com sucesso.
@@ -59,6 +64,10 @@ class ResultadoBuscaDestinoUid {
 
   /// Indica se a entidade foi identificada no catálogo/índice local, mas o croqui não está disponível offline nem pôde ser baixado.
   bool get bloqueadoSemConexao => destino == null && itemSemConexao != null;
+
+  /// Indica se um [uid] ausente no catálogo local não pôde ser verificado por falta de conexão com a internet.
+  bool get semConexaoSemItemLocal =>
+      destino == null && itemSemConexao == null && falhaSemConexao;
 }
 
 /// Localizador independente de entidades de escalada a partir de identificadores estáveis NanoID 14c.
@@ -170,9 +179,12 @@ class LocalizadorDestinoUid {
       final sync = syncService ?? SyncService.instance;
       if (sync != null &&
           (syncService != null || identical(sync.datasetRepository, datasetRepo))) {
+        if (await sync.isNetworkDisabled()) {
+          return const ResultadoBuscaDestinoUid(falhaSemConexao: true);
+        }
         await sync.syncIndex();
         if (sync.syncStatus.value == SyncStatus.offline) {
-          return const ResultadoBuscaDestinoUid();
+          return const ResultadoBuscaDestinoUid(falhaSemConexao: true);
         }
         indiceJaSincronizado = true;
         itemLocal = await _obterItemLocal(uid);

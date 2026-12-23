@@ -16,6 +16,7 @@ class GerenciadorDeepLinks {
   final AppLinks _appLinks;
   final DeepLinkNavigatorService _navigatorService;
   StreamSubscription<Uri>? _subscricaoLinks;
+  Uri? _linkInicialConsumido;
   Uri? _ultimoLinkProcessado;
   DateTime? _instanteUltimoLink;
 
@@ -38,8 +39,10 @@ class GerenciadorDeepLinks {
   }
 
   /// Registra um link inicial que já foi resolvido durante o bootstrap de *Cold Start*,
-  /// evitando que [inicializar] ou a [AppLinks.uriLinkStream] o processem novamente.
+  /// evitando que [inicializar] o reprocesse independentemente do tempo decorrido na splash
+  /// ou na confirmação visual, além de bloquear duplicatas imediatas na [AppLinks.uriLinkStream].
   void registrarLinkInicialJaProcessado(Uri uri) {
+    _linkInicialConsumido = uri;
     _ultimoLinkProcessado = uri;
     _instanteUltimoLink = DateTime.now();
   }
@@ -49,7 +52,10 @@ class GerenciadorDeepLinks {
     // 1. Trata Cold Start (link que inicializou a abertura do app)
     try {
       final initialUri = await _appLinks.getInitialLink();
-      if (initialUri != null && !_ehDuplicataRecente(initialUri)) {
+      if (initialUri != null &&
+          initialUri != _linkInicialConsumido &&
+          !_ehDuplicataRecente(initialUri)) {
+        _linkInicialConsumido = initialUri;
         AppLogger.instance.logInfo('[DeepLinks] Cold Start detectado: $initialUri');
         if (context != null && !context.mounted) {
           await _navigatorService.processarLink(initialUri, tipoStart: 'cold_start');

@@ -30,21 +30,26 @@ lib/navigation/
 └── gerenciador_deep_links.dart          - Escuta de links externos em cold start e warm start
 ```
 
-## Deep Links (`aresta.cc` e `arestaclimb.com`)
+## Deep Links (`aresta.cc`, `arestaclimb.com` e `previa.arestaclimb.com`)
 
 - **Rotas suportadas**:
   - `https://aresta.cc/<uid>` e `https://aresta.cc/m/<uid>` (abre no mapa).
   - `https://aresta.cc/s/<uid>` e `https://aresta.cc/sm/<uid>` (`/ms/<uid>`): compartilhamento (`origem_link: 'compartilhamento'`).
   - `https://aresta.cc/q/<uid>` e `https://aresta.cc/qm/<uid>` (`/mq/<uid>`): placas QR Code (`origem_link: 'qrcode'`).
   - `https://arestaclimb.com/croquis/<uid>[/<slug>]` e `aresta://arestaclimb.com/croquis/...` com suporte a `?mapa=1` e parâmetros UTM.
+  - `https://previa.arestaclimb.com/<codigo>` e `aresta://previa/<codigo>`: sessões experimentais de prévia, sempre precedidas de confirmação explícita via `ModalConfirmacaoPreviaExperimental` (inclusive quando escaneadas pelo `QRScannerPage` das Configurações, enquanto QR Codes oficiais `aresta.cc` escaneados nas Configurações são roteados diretamente para o `DeepLinkNavigatorService`).
   - Mapeamento estático das 8 placas antigas em `app.arestaclimb.com/br_mg_igarape_pedra_grande/...`.
-- **Resolução (`LocalizadorDestinoUid`)**: Busca o NanoID 14c no índice em memória, em `/downloads`, em `/temp_cache`, na sessão online e no `catalogo.db`. Quando o croqui não está disponível localmente e o aparelho está offline, retorna os dados do catálogo para exibição do `ModalCroquiSemConexao`.
+- **Portão de Termos, *Cold Start* e *Warm Start***:
+  - Nenhum I/O remoto ou resolução antecipada de *Cold Start* é disparado enquanto `acceptedLegalVersion < kLegalVersion`.
+  - Links de prévia recebidos no *Cold Start* são retidos sem conexão de rede na splash e apresentados no pós-frame do `TreeNavigationWrapper` para confirmação explícita; o `GerenciadorDeepLinks` deduplica o link inicial sem janela de expiração prematura.
+  - Transições bem-sucedidas em *Warm Start* limpam rotas imperativas sobrepostas no `appNavigatorKey` (`popUntil((r) => r.isFirst)`) para revelar a tela de destino.
+- **Resolução (`LocalizadorDestinoUid`)**: Busca o NanoID 14c no índice em memória, em `/downloads`, em `/temp_cache`, na sessão online e no `catalogo.db`. Quando o croqui está catalogado mas indisponível localmente offline, retorna os dados do catálogo para exibição do `ModalCroquiSemConexao`; quando um `uid` inédito falha em `syncIndex()` por ausência de rede (`semConexaoSemItemLocal`), exibe aviso explícito de falta de conexão em vez de *"Link não encontrado"*.
 
 ## Componentes Principais
 
-- **`NavNode`**: Armazena somente identificadores em texto (`cragId`, `setorNome`, `escaladaNome`, `mapaCaminhoImagem`), sem reter instâncias Protobuf.
-- **`ArvoreNavegacao`**: Imutável. Calcula transições (`navegarPara`), retorno (`voltar`, saltando `PerfilNode` quando o usuário não está autenticado), retorno à raiz (`irParaRaiz`) e poda de nós do Mapa Global clássico (`podarNosMapaGlobal`) quando o novo Mapa 3D experimental é ativado.
-- **`PageListenableBuilder`**: Lê os IDs do `NavNode` e injeta os objetos atuais de `DatasetRepository` na página, atualizando a UI quando o croqui muda em segundo plano.
+- **`NavNode`**: Armazena somente identificadores em texto (`cragId`, `setorNome`, `escaladaNome`, `mapaCaminhoImagem`), sem reter instâncias Protobuf; `MapasCarrosselNode` inclui o caminho relativo completo da imagem em `toString()` e diferencia o contexto de via em `isSameNode` para preservar `ViaNode` intermediários na pilha.
+- **`ArvoreNavegacao` e `NavegadorArvore`**: Imutável no domínio e reativo na camada de apresentação. Calcula transições (`navegarPara`), retorno (`voltar`, saltando `PerfilNode` quando o usuário não está autenticado), retorno à raiz (`irParaRaiz`), poda de nós do Mapa Global clássico (`podarNosMapaGlobal`) e poda cirúrgica de entidades removidas (`podarNoInvalido`), além de avaliar interceptadores de saída vinculados ao nó proprietário (`registrarInterceptadorSaida`) em `goBack()`, `goHome()` e transições externas.
+- **`PageListenableBuilder`**: Lê os IDs do `NavNode`, deduplica requisições concorrentes pós-frame de `getCroqui` por `cragId`, resolve `ViaNode` mesmo quando `setorNome` não é informado e injeta os objetos atuais de `DatasetRepository` na página, podando cirurgicamente apenas o nó inválido quando uma entidade deixa de existir.
 - **`TreeNavigationWrapper`**: Mantém as 4 abas base (`Início`, `Explorar`, `Comunidade` e `Perfil`) em um `IndexedStack` (pausando `TickerMode` e isolando foco via `ExcludeFocus` nas abas inativas ou cobertas para evitar restauração involuntária de campos de texto ao retornar), empilha `MeusCroquisNode` e subpáginas declarativamente em `Navigator(pages: ...)` preservando chaves únicas por `cragId` e trata o botão voltar do sistema via `PopScope`.
 
 ## Uso da API `AppNav`
