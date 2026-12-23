@@ -96,11 +96,16 @@ class MapasCarrosselNode extends NavNode {
   @override
   bool isSameNode(NavNode other) {
     if (other is! MapasCarrosselNode) return false;
-    return cragId == other.cragId &&
-        mapas.length == other.mapas.length &&
-        (mapas.isNotEmpty
-            ? mapas.first.mapaCaminhoImagem == other.mapas.first.mapaCaminhoImagem
-            : true);
+    if (cragId != other.cragId || mapas.length != other.mapas.length) {
+      return false;
+    }
+    for (var i = 0; i < mapas.length; i++) {
+      if (mapas[i].mapaCaminhoImagem != other.mapas[i].mapaCaminhoImagem ||
+          mapas[i].escaladaContextNome != other.mapas[i].escaladaContextNome) {
+        return false;
+      }
+    }
+    return true;
   }
 
   @override
@@ -130,7 +135,7 @@ class MapasCarrosselNode extends NavNode {
 
   @override
   String toString() =>
-      'MapasCarrosselNode($cragId, ${mapas.map((m) => m.mapaCaminhoImagem.split('/').last).join(',')})';
+      'MapasCarrosselNode($cragId, ${mapas.map((m) => m.escaladaContextNome != null ? '${m.mapaCaminhoImagem}@${m.escaladaContextNome}' : m.mapaCaminhoImagem).join(',')})';
 }
 
 /// Nó que representa o Modal Bottom Sheet de Controles (ordenação e filtros) aberto sobre a página de exploração.

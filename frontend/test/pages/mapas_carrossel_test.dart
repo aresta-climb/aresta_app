@@ -1,4 +1,4 @@
-﻿// SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+// SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:async';
@@ -1029,6 +1029,55 @@ void main() {
         );
         expect(mapaPage.grupoContext?.nome, equals('Grupo Principal'));
         expect(mapaPage.setorContext?.nome, equals('Setor Interno'));
+      },
+    );
+
+    testWidgets(
+      'didUpdateWidget reposiciona para initialIndex quando usuário deslizou manualmente para outra página e pai reenvia o índice inicial',
+      (tester) async {
+        final pico = Pico()..nome = 'Pico Ressincronizar';
+        const mapas = [
+          CarrosselItemData(mapaCaminhoImagem: 'm1.png'),
+          CarrosselItemData(mapaCaminhoImagem: 'm2.png'),
+        ];
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MapasCarrosselPage(
+              pico: pico,
+              cragId: '1',
+              mapas: mapas,
+              initialIndex: 0,
+              mapBuilder: (_, index, _) => DummyMapaInterativo(index),
+            ),
+          ),
+        );
+        expect(find.text('01 de 02'), findsOneWidget);
+
+        // Usuário avança manualmente para a página 2 (initialIndex do widget ainda era 0)
+        await tester.tap(find.byIcon(Icons.chevron_right));
+        await tester.pumpAndSettle();
+        expect(find.text('02 de 02'), findsOneWidget);
+
+        // Atualização declarativa solicita novamente initialIndex: 0
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MapasCarrosselPage(
+              pico: pico,
+              cragId: '1',
+              mapas: const [
+                CarrosselItemData(mapaCaminhoImagem: 'm1.png'),
+                CarrosselItemData(mapaCaminhoImagem: 'm2.png'),
+              ],
+              initialIndex: 0,
+              mapBuilder: (_, index, _) => DummyMapaInterativo(index),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('01 de 02'), findsOneWidget);
+        expect(find.text('MapaInterativo 0'), findsOneWidget);
       },
     );
   });

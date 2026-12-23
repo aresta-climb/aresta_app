@@ -81,7 +81,7 @@ class _MapasCarrosselPageState extends State<MapasCarrosselPage> {
       mapas: widget.mapas,
       preCarregadorDisco: widget.preCarregadorDisco,
     );
-    if (widget.initialIndex != oldWidget.initialIndex &&
+    if (widget.initialIndex != _viewModel.indiceAtual &&
         _viewModel.sincronizarIndiceInicial(widget.initialIndex) &&
         _pageController.hasClients) {
       _pageController.jumpToPage(_viewModel.indiceAtual);
