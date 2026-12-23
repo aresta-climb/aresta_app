@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+inicio: "HOME"
+explorar: "ONTDEKKEN"
+meusCroquis: "TOPO'S"
+comunidade: "COMMUNITY"
+perfil: "PROFIEL"
+inicioCurto: "Home"
+gps: "GPS"
+mapaGlobalTitulo: "Wereldkaart"
+qrTituloPagina: "QR-code scannen"
+qrAponteCamera: "Richt de camera op de\nQR-code van de repository"
+gpsDesligadoUltimaConhecida: "GPS uitgeschakeld; centreren op laatst bekende locatie."
+gpsAtiveAparelho: "Schakel GPS in op je toestel om op je locatie te centreren."
+gpsPermissaoNegada: "Locatietoestemming geweigerd."
+gpsSinalIndisponivel: "Kon op dit moment geen GPS-signaal ontvangen."

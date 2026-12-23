@@ -6,7 +6,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../navigation/funcoes_navegacao.dart';
 import '../../theme/cores_app.dart';
 
@@ -226,13 +226,13 @@ class _BotaoVoltarComRetornoInicioState
     }
 
     final dicaResolvida = widget.dica == 'Voltar'
-        ? context.tr(ChaveTexto.comumVoltar)
+        ? context.textos.comum.voltar
         : widget.dica;
 
     return Semantics(
       button: true,
       label: dicaResolvida,
-      hint: context.tr(ChaveTexto.comumSegureParaInicio),
+      hint: context.textos.comum.segureParaInicio,
       excludeSemantics: true,
       onTap: _executarVoltar,
       onLongPress: _executarIrParaInicio,
@@ -289,20 +289,23 @@ class _PilulaIndicadoraInicio extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final entrada = (progresso * 3.0).clamp(0.0, 1.0);
+    final ehRtl = Directionality.of(context) == TextDirection.rtl;
+    final direcaoDeslocamento = ehRtl ? -1.0 : 1.0;
     return CompositedTransformFollower(
       link: eloCamada,
       showWhenUnlinked: false,
-      targetAnchor: Alignment.centerRight,
-      followerAnchor: Alignment.centerLeft,
-      offset: Offset(6.0 * entrada, 0),
+      // CompositedTransformFollower exige Alignment fisico; resolvido via Directionality.
+      targetAnchor: ehRtl ? Alignment.centerLeft : Alignment.centerRight,
+      followerAnchor: ehRtl ? Alignment.centerRight : Alignment.centerLeft,
+      offset: Offset(6.0 * entrada * direcaoDeslocamento, 0),
       child: IgnorePointer(
         child: Align(
-          alignment: Alignment.centerLeft,
+          alignment: AlignmentDirectional.centerStart,
           child: Opacity(
             opacity: entrada,
             child: Transform.scale(
               scale: 0.90 + 0.10 * entrada,
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: cores.caveShadow.withValues(alpha: 0.96),
@@ -325,7 +328,7 @@ class _PilulaIndicadoraInicio extends StatelessWidget {
                     children: [
                       Positioned.fill(
                         child: FractionallySizedBox(
-                          alignment: Alignment.centerLeft,
+                          alignment: AlignmentDirectional.centerStart,
                           widthFactor: progresso,
                           child: ColoredBox(
                             color: corDestaque.withValues(alpha: 0.30),
@@ -347,12 +350,11 @@ class _PilulaIndicadoraInicio extends StatelessWidget {
                             ),
                             const SizedBox(width: 5),
                             Text(
-                              context.tr(ChaveTexto.navInicioCurto),
+                              context.textos.navegacao.inicioCurto,
                               style: TextStyle(
                                 color: cores.chalkWhite,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w800,
-                                letterSpacing: 0.3,
                                 decoration: TextDecoration.none,
                               ),
                             ),

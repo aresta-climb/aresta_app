@@ -3,7 +3,7 @@
 
 import 'package:flutter/material.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../navigation/funcoes_navegacao.dart';
 import '../../theme/cores_app.dart';
 import '../../view/function_library/biblioteca_funcoes_comuns.dart';
@@ -52,26 +52,27 @@ class ExplorarLocalPage extends StatelessWidget {
     return ValueListenableBuilder<IdiomaApp>(
       valueListenable: ControladorIdiomaApp.instancia.notificadorIdioma,
       builder: (context, _, _) {
-        final tituloSobre = context.tr(ChaveTexto.picoSubSobreLocal);
-        final subSobre = context.tr(ChaveTexto.picoSubSobreLocalSubtitulo);
+        final tituloSobre = context.textos.pico.subSobreLocal;
+        final subSobre = context.textos.pico.subSobreLocalSubtitulo;
 
         return Scaffold(
           backgroundColor: context.colors.deepBasalt,
           appBar: buildCommonAppBar(
             context,
-            context.tr(ChaveTexto.picoSubExplorarTitulo),
+            context.textos.pico.subExplorarTitulo,
             subtitle: pico.nome,
             backgroundColor: context.colors.deepBasalt,
             foregroundColor: context.colors.chalkWhite,
           ),
           body: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
+            padding: EdgeInsetsDirectional.fromSTEB(
               20,
               20,
               20,
               20 + MediaQuery.of(context).padding.bottom,
             ),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (vm.exibirConteudoBaseExplorar) ...[
                   OfflineMarkdown(
@@ -82,8 +83,8 @@ class ExplorarLocalPage extends StatelessWidget {
                 ],
                 if (vm.urlGoogleMaps != null)
                   PicoMenuCard(
-                    title: context.tr(ChaveTexto.picoSubAbrirMaps),
-                    subtitle: context.tr(ChaveTexto.picoSubAbrirMapsSubtitulo),
+                    title: context.textos.pico.subAbrirMaps,
+                    subtitle: context.textos.pico.subAbrirMapsSubtitulo,
                     icon: Icons.map_outlined,
                     iconColor: context.colors.rustIron,
                     backgroundColor: context.colors.caveShadow,

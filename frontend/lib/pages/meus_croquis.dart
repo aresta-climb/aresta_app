@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
-import '../idioma/tradutor_app.dart';
+import '../idioma/controlador_idioma_app.dart';
 import '../navigation/funcoes_navegacao.dart';
 import '../theme/cores_app.dart';
 import '../view/function_library/biblioteca_funcoes_comuns.dart';
@@ -78,14 +78,14 @@ class _MeusCroquisPageState extends State<MeusCroquisPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 16, 16, 20),
+                  padding: const EdgeInsetsDirectional.fromSTEB(12, 16, 16, 20),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       BotaoVoltarComRetornoInicio(
                         key: const Key('btn_voltar_meus_croquis'),
                         corIcone: cores.chalkWhite,
-                        dica: context.tr(ChaveTexto.comumVoltar),
+                        dica: context.textos.comum.voltar,
                         aoVoltar: () => AppNav.back(context),
                       ),
                       const SizedBox(width: 4),
@@ -94,22 +94,20 @@ class _MeusCroquisPageState extends State<MeusCroquisPage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              context.tr(ChaveTexto.meusCroquisTitulo),
+                              context.textos.meus_croquis.croquisTitulo,
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 24,
                                 fontWeight: FontWeight.w900,
-                                letterSpacing: -0.5,
                               ),
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              context.tr(ChaveTexto.meusCroquisSubtitulo),
+                              context.textos.meus_croquis.croquisSubtitulo,
                               style: TextStyle(
                                 color: cores.dryMoss,
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w800,
-                                letterSpacing: 1.1,
                               ),
                             ),
                           ],
@@ -145,7 +143,7 @@ class _MeusCroquisPageState extends State<MeusCroquisPage> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
-                                  context.tr(ChaveTexto.meusCroquisVazio),
+                                  context.textos.meus_croquis.croquisVazio,
                                   textAlign: TextAlign.center,
                                   style: TextStyle(color: cores.ashGrey),
                                 ),
@@ -161,9 +159,7 @@ class _MeusCroquisPageState extends State<MeusCroquisPage> {
                                     size: 18,
                                   ),
                                   label: Text(
-                                    context.tr(
-                                      ChaveTexto.meusCroquisExplorarBtn,
-                                    ),
+                                    context.textos.meus_croquis.croquisExplorarBtn,
                                   ),
                                   style: OutlinedButton.styleFrom(
                                     foregroundColor: cores.chalkWhite,

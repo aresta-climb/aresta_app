@@ -222,7 +222,7 @@ void main() {
       );
       expect(
         scrollView.padding,
-        const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 12),
       );
     });
   });

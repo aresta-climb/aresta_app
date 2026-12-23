@@ -4,7 +4,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
+import '../../i18n/generated/strings.g.dart';
 import '../../theme/cores_app.dart';
 import '../../view/view_models/card_croqui_view_model.dart';
 import '../../view/view_models/explorar_view_model.dart';
@@ -29,9 +30,9 @@ enum PosicaoEncaixeGaveta {
 
   /// Rótulo localizado exibido nos botões da alça da gaveta.
   String get rotulo => switch (this) {
-        PosicaoEncaixeGaveta.mapa => tr(ChaveTexto.explorarModoMapa),
-        PosicaoEncaixeGaveta.dividir => tr(ChaveTexto.explorarModoDividir),
-        PosicaoEncaixeGaveta.lista => tr(ChaveTexto.explorarModoLista),
+        PosicaoEncaixeGaveta.mapa => t.explorar.modoMapa,
+        PosicaoEncaixeGaveta.dividir => t.explorar.modoDividir,
+        PosicaoEncaixeGaveta.lista => t.explorar.modoLista,
       };
 }
 
@@ -336,7 +337,7 @@ class _GavetaDeslizanteExplorarState extends State<GavetaDeslizanteExplorar>
                             keyboardDismissBehavior:
                                 ScrollViewKeyboardDismissBehavior.onDrag,
                             physics: const BouncingScrollPhysics(),
-                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                            padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 20),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
@@ -347,10 +348,7 @@ class _GavetaDeslizanteExplorarState extends State<GavetaDeslizanteExplorar>
                                     padding: const EdgeInsets.only(top: 24),
                                     child: Center(
                                       child: Text(
-                                        context.tr(
-                                          ChaveTexto
-                                              .explorarNenhumPicoEncontrado,
-                                        ),
+                                        context.textos.explorar.nenhumPicoEncontrado,
                                         style: TextStyle(
                                           color: colors.ashGrey,
                                           fontSize: 15,
@@ -450,7 +448,7 @@ class _GavetaDeslizanteExplorarState extends State<GavetaDeslizanteExplorar>
         _animarParaEncaixe(maisProximo);
       },
       child: Padding(
-        padding: EdgeInsets.fromLTRB(16, 6, 16, mostraCabecalho ? 4 : 6),
+        padding: EdgeInsetsDirectional.fromSTEB(16, 6, 16, mostraCabecalho ? 4 : 6),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -467,18 +465,19 @@ class _GavetaDeslizanteExplorarState extends State<GavetaDeslizanteExplorar>
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    context.tr(
-                      ChaveTexto.explorarContagemPicos,
-                      {'n': totalCards},
-                    ),
-                    style: TextStyle(
-                      color: colors.dryMoss,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 1.3,
+                  Expanded(
+                    child: Text(
+                      context.textos.explorar.contagemPicos(n: totalCards),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: colors.dryMoss,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.all(2),
                     decoration: BoxDecoration(

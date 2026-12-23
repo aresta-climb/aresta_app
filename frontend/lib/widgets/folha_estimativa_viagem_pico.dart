@@ -4,7 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../idioma/tradutor_app.dart';
+import '../idioma/controlador_idioma_app.dart';
 import '../theme/cores_app.dart';
 
 /// Assinatura injetável para abertura de URIs externas (compatível com [launchUrl]).
@@ -98,8 +98,8 @@ class FolhaEstimativaViagemPico extends StatelessWidget {
     return SafeArea(
       top: false,
       child: Container(
-        margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        margin: const EdgeInsetsDirectional.fromSTEB(12, 0, 12, 12),
+        padding: const EdgeInsetsDirectional.fromSTEB(20, 12, 20, 20),
         decoration: BoxDecoration(
           color: cores.caveShadow,
           borderRadius: BorderRadius.circular(24),
@@ -140,7 +140,7 @@ class FolhaEstimativaViagemPico extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        context.tr(ChaveTexto.viagemSheetTitulo),
+                        context.textos.explorar.viagemSheetTitulo,
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 16,
@@ -168,7 +168,7 @@ class FolhaEstimativaViagemPico extends StatelessWidget {
               children: [
                 Expanded(
                   child: _BlocoMetricaViagem(
-                    rotulo: context.tr(ChaveTexto.viagemSheetTempoMedioRotulo),
+                    rotulo: context.textos.explorar.viagemSheetTempoMedioRotulo,
                     valor: tempoMedio,
                     icone: Icons.schedule_rounded,
                   ),
@@ -176,9 +176,7 @@ class FolhaEstimativaViagemPico extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: _BlocoMetricaViagem(
-                    rotulo: context.tr(
-                      ChaveTexto.viagemSheetDistanciaEstradaRotulo,
-                    ),
+                    rotulo: context.textos.explorar.viagemSheetDistanciaEstradaRotulo,
                     valor: distanciaEstradaKm,
                     icone: Icons.route_rounded,
                   ),
@@ -187,7 +185,7 @@ class FolhaEstimativaViagemPico extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             Text(
-              context.tr(ChaveTexto.viagemSheetNotaExplicativa),
+              context.textos.explorar.viagemSheetNotaExplicativa,
               style: TextStyle(
                 color: cores.ashGrey,
                 fontSize: 12.5,
@@ -206,7 +204,7 @@ class FolhaEstimativaViagemPico extends StatelessWidget {
                   ),
                   icon: const Icon(Icons.traffic_rounded, size: 18),
                   label: Text(
-                    context.tr(ChaveTexto.viagemSheetVerTransitoMapsBtn),
+                    context.textos.explorar.viagemSheetVerTransitoMapsBtn,
                     style: const TextStyle(
                       fontWeight: FontWeight.w700,
                       fontSize: 13.5,
@@ -239,7 +237,7 @@ class FolhaEstimativaViagemPico extends StatelessWidget {
                   ),
                 ),
                 child: Text(
-                  context.tr(ChaveTexto.viagemSheetFecharBtn),
+                  context.textos.explorar.viagemSheetFecharBtn,
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 13.5,

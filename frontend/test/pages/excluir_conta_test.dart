@@ -4,7 +4,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:frontend/idioma/tradutor_app.dart';
+import 'package:frontend/i18n/generated/strings.g.dart';
+import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/pages/excluir_conta.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/view/view_models/excluir_conta_view_model.dart';
@@ -38,35 +39,35 @@ void main() {
         );
 
         expect(find.byKey(const Key('pagina_excluir_conta')), findsOneWidget);
-        expect(find.text(tr(ChaveTexto.perfilPrivacidadeZonaPerigo)), findsOneWidget);
+        expect(find.text(t.perfil.privacidadeZonaPerigo), findsOneWidget);
         expect(
-          find.text(tr(ChaveTexto.perfilExcluirAlertaIrreversivelTitulo)),
+          find.text(t.perfil.excluirAlertaIrreversivelTitulo),
           findsOneWidget,
         );
         expect(
-          find.text(tr(ChaveTexto.perfilExcluirPerdaEcossistema)),
+          find.text(t.perfil.excluirPerdaEcossistema),
           findsOneWidget,
         );
         expect(
-          find.text(tr(ChaveTexto.perfilExcluirPerdaFoto)),
+          find.text(t.perfil.excluirPerdaFoto),
           findsOneWidget,
         );
         expect(
           find.text(
-            tr(ChaveTexto.perfilExcluirPerdaCadernetaComDados, {
-              'cadenas': 12,
-              'tentativas': 5,
-              'vias': 9,
-            }),
+            t.perfil.excluirPerdaCadernetaComDados(
+              cadenas: 12,
+              tentativas: 5,
+              vias: 9,
+            ),
           ),
           findsOneWidget,
         );
         expect(
-          find.text(tr(ChaveTexto.perfilExcluirPermaneceContribuicoes)),
+          find.text(t.perfil.excluirPermaneceContribuicoes),
           findsOneWidget,
         );
         expect(
-          find.text(tr(ChaveTexto.perfilExcluirPermaneceCroquisOffline)),
+          find.text(t.perfil.excluirPermaneceCroquisOffline),
           findsOneWidget,
         );
         expect(find.text('João Magalhães 🧗‍♂️'), findsOneWidget);
@@ -86,14 +87,14 @@ void main() {
         );
 
         expect(
-          find.text(tr(ChaveTexto.perfilExcluirPerdaCadernetaVazia)),
+          find.text(t.perfil.excluirPerdaCadernetaVazia),
           findsOneWidget,
         );
         expect(
-          find.text(tr(ChaveTexto.perfilExcluirInstrucaoPalavraChave)),
+          find.text(t.perfil.excluirInstrucaoPalavraChave),
           findsOneWidget,
         );
-        expect(find.text(tr(ChaveTexto.comumExcluirCaixaAlta)), findsOneWidget);
+        expect(find.text(t.comum.excluirCaixaAlta), findsOneWidget);
       },
     );
 
@@ -211,7 +212,7 @@ void main() {
         // Carregamento bloqueante ativo: PopScope bloqueia pop e exibe progresso
         expect(find.byType(CircularProgressIndicator), findsOneWidget);
         expect(
-          find.text(tr(ChaveTexto.perfilExcluirEmAndamento)),
+          find.text(t.perfil.excluirEmAndamento),
           findsOneWidget,
         );
         final popScope = tester.widget<PopScope>(find.byType(PopScope));

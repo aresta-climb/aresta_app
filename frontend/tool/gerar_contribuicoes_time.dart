@@ -19,7 +19,6 @@ import 'package:yaml/yaml.dart';
 
 const Set<String> _precisoesValidas = {'mes', 'mes_aproximado'};
 const Set<String> _areasValidas = {'design', 'marketing', 'growth', 'codigo'};
-const List<String> _idiomasObrigatorios = ['pt', 'en', 'es', 'de', 'nl'];
 const Set<String> _placeholdersCreditosIgnorados = {
   'autores do croqui original',
 };
@@ -128,14 +127,6 @@ Map<String, dynamic> _validarMembroCurado(Map<String, dynamic> m) {
     }
   }
 
-  final resumo = m['resumo'];
-  if (resumo is! Map ||
-      _idiomasObrigatorios.any((i) => (resumo[i] as String? ?? '').isEmpty)) {
-    throw FormatException(
-      'Membro ${m['id']} sem resumo traduzido para $_idiomasObrigatorios.',
-    );
-  }
-
   return <String, dynamic>{
     'id': m['id'],
     'nome': m['nome'],
@@ -147,7 +138,6 @@ Map<String, dynamic> _validarMembroCurado(Map<String, dynamic> m) {
     'precisao_inicio': precIni,
     'data_fim': dataFim,
     'precisao_fim': precFim,
-    'resumo': Map<String, String>.from(resumo),
   };
 }
 

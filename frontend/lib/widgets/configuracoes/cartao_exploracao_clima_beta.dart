@@ -3,7 +3,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 
 /// Cartão declarativo (Dumb UI) na tela de Configurações para ligar ou desligar o
@@ -62,17 +62,16 @@ class CartaoExploracaoClimaBeta extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          context.tr(ChaveTexto.configExploracaoClimaBetaTitulo),
+                          context.textos.configuracoes.exploracaoClimaBetaTitulo,
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 14,
                             fontWeight: FontWeight.w900,
-                            letterSpacing: 0.5,
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          context.tr(ChaveTexto.configExploracaoClimaBetaSub),
+                          context.textos.configuracoes.exploracaoClimaBetaSub,
                           style: TextStyle(
                             color: cores.ashGrey,
                             fontSize: 12,
@@ -90,7 +89,7 @@ class CartaoExploracaoClimaBeta extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      context.tr(ChaveTexto.configExploracaoClimaBetaSwitch),
+                      context.textos.configuracoes.exploracaoClimaBetaSwitch,
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 14,

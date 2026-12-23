@@ -10,7 +10,7 @@ import '../services/firebase/app_logger.dart';
 import '../services/repositorio_dataset.dart';
 import '../services/feedback/feedback_metadata_collector.dart';
 import '../aresta_api/proto/generated/croqui.pb.dart';
-import '../idioma/tradutor_app.dart';
+import '../idioma/controlador_idioma_app.dart';
 import '../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../view/function_library/via_functions.dart';
 import '../utils/consulta_dataset.dart';
@@ -852,16 +852,15 @@ class _MapaInterativoPageState extends State<MapaInterativoPage>
         break;
     }
 
-    String previewDescricao = '';
-    if (descricao != null && descricao.isNotEmpty) {
-      previewDescricao = stripMarkdownForSubtitle(descricao);
-    }
-
     String getLabelsForRef(Mapa_Referencia ref) {
       return extrairRotuloReferencia(widget.mapa, ref);
     }
 
     final resolved = _refToResolved[ref];
+    final previewDescricao = (descricao != null && descricao.isNotEmpty)
+        ? stripMarkdownForSubtitle(descricao)
+        : '';
+
     return _buildBaseCard(
       title: title,
       subtitle: subtitle,
@@ -873,7 +872,7 @@ class _MapaInterativoPageState extends State<MapaInterativoPage>
           _updateFeedbackNode();
         });
       },
-      actionLabel: context.tr(ChaveTexto.croquiMaisInfo),
+      actionLabel: context.textos.pico.croquiMaisInfo,
       onAction: () {
         bool isOriginal = false;
         if (widget.initialSelectedId != null &&
@@ -904,7 +903,7 @@ class _MapaInterativoPageState extends State<MapaInterativoPage>
         }
       },
       secondaryActionLabel: escalada.mapas.isNotEmpty
-          ? context.tr(ChaveTexto.croquiVerMapas)
+          ? context.textos.pico.croquiVerMapas
           : null,
       onSecondaryAction: escalada.mapas.isNotEmpty
           ? () {
@@ -959,10 +958,10 @@ class _MapaInterativoPageState extends State<MapaInterativoPage>
           _updateFeedbackNode();
         });
       },
-      actionLabel: context.tr(ChaveTexto.croquiIrParaSetor),
+      actionLabel: context.textos.pico.croquiIrParaSetor,
       onAction: () => AppNav.toSetor(context, setor: setor),
       secondaryActionLabel: setor.mapas.isNotEmpty
-          ? context.tr(ChaveTexto.croquiVerMapas)
+          ? context.textos.pico.croquiVerMapas
           : null,
       onSecondaryAction: setor.mapas.isNotEmpty
           ? () {
@@ -1036,10 +1035,10 @@ class _MapaInterativoPageState extends State<MapaInterativoPage>
           _updateFeedbackNode();
         });
       },
-      actionLabel: context.tr(ChaveTexto.croquiIrParaGrupo),
+      actionLabel: context.textos.pico.croquiIrParaGrupo,
       onAction: () => AppNav.toGrupo(context, grupo: grupo),
       secondaryActionLabel: grupo.mapas.isNotEmpty
-          ? context.tr(ChaveTexto.croquiVerMapas)
+          ? context.textos.pico.croquiVerMapas
           : null,
       onSecondaryAction: grupo.mapas.isNotEmpty
           ? () {
@@ -1429,7 +1428,9 @@ class _MapaInterativoPageState extends State<MapaInterativoPage>
                     opacity: 1.0,
                     duration: const Duration(milliseconds: 250),
                     curve: Curves.easeIn,
-                    child: InteractiveViewer(
+                    child: Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: InteractiveViewer(
                       transformationController: _transformationController,
                       boundaryMargin: EdgeInsets.zero,
                       minScale: 1.0,
@@ -1586,6 +1587,7 @@ class _MapaInterativoPageState extends State<MapaInterativoPage>
                         ),
                       ),
                     ),
+                    ),
                   );
                 },
               ),
@@ -1606,7 +1608,7 @@ class _MapaInterativoPageState extends State<MapaInterativoPage>
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Align(
-                      alignment: Alignment.centerRight,
+                      alignment: AlignmentDirectional.centerEnd,
                       child: FloatingActionButton(
                         heroTag: 'recentralizar_mapa_interativo',
                         backgroundColor:
@@ -1616,9 +1618,7 @@ class _MapaInterativoPageState extends State<MapaInterativoPage>
                         foregroundColor: AppColors.brandColor,
                         mini: true,
                         onPressed: _recentralizarImagem,
-                        tooltip: context.tr(
-                          ChaveTexto.croquiCentralizarTooltip,
-                        ),
+                        tooltip: context.textos.pico.croquiCentralizarTooltip,
                         child: const Icon(Icons.my_location),
                       ),
                     ),
@@ -1722,7 +1722,7 @@ class _MapaInterativoPageState extends State<MapaInterativoPage>
           aoVoltar: () => AppNav.back(context),
         ),
         title: Text(
-          context.tr(ChaveTexto.croquiTituloPagina),
+          context.textos.pico.croquiTituloPagina,
           style: const TextStyle(color: Colors.white),
         ),
         iconTheme: const IconThemeData(color: Colors.white),

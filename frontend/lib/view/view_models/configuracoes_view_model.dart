@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../services/editor_croqui.dart';
 import '../../services/preferencias/controlador_exploracao_clima_beta.dart';
 import '../../services/repositorio_dataset.dart';
@@ -77,7 +78,7 @@ class SettingsViewModel extends ChangeNotifier {
     mostrarDialogConexao(
       context,
       datasetRepo,
-      titulo: tr(ChaveTexto.explorarTrocarServing),
+      titulo: t.explorar.trocarServing,
     );
   }
 }

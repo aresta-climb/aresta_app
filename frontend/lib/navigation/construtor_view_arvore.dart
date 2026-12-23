@@ -142,6 +142,7 @@ Widget construirPaginaParaNo({
           return ApoiePicoPage(
             pico: pico,
             cragId: cragId,
+            croqui: croqui,
           );
         } else if (node is MapasCarrosselNode) {
           return MapasCarrosselPage(
@@ -166,16 +167,18 @@ Widget construirPaginaParaNo({
             setor: setor!,
             grupoContext: grupo,
             cragId: cragId,
+            croqui: croqui,
             scrollToEscalada: scrollToEscalada,
           );
         } else if (node is GrupoNode) {
-          return GrupoPage(grupo: grupo!, cragId: cragId);
+          return GrupoPage(grupo: grupo!, cragId: cragId, croqui: croqui);
         } else {
           return ViaPage(
             pico: pico,
             escalada: escalada!,
             setor: setor,
             grupo: grupo,
+            croqui: croqui,
             cragId: cragId,
           );
         }
@@ -271,10 +274,10 @@ Page? construirPaginaModalParaNo(NavNode node) {
             final bottomPadding = MediaQuery.of(context).padding.bottom;
             return ListView(
               controller: scrollController,
-              padding: EdgeInsets.only(
+              padding: EdgeInsetsDirectional.only(
                 top: 20,
-                left: 20,
-                right: 20,
+                start: 20,
+                end: 20,
                 bottom: 20 + bottomPadding,
               ),
               children: [

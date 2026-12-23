@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+termosTitulo: "Termini di utilizzo"
+politicaTitulo: "Informativa sulla privacy"
+erroTermos: "Errore nel caricamento dei termini. Riprova più tardi."
+erroPolitica: "Errore nel caricamento dell'informativa sulla privacy."
+bannerAtualizacao: "🌟 Abbiamo aggiornato i nostri documenti legali. Leggili e conferma la tua accettazione."
+dataAtualizacao: "Data di aggiornamento: {data}"
+aceitoEm: "Accettato il {data} alle {hora}"
+concordoCheckbox: "Ho letto e accetto i Termini di utilizzo e l'Informativa sulla privacy."
+aceitarContinuar: "Accetta i termini e continua"
+selecionarIdiomaTooltip: "Cambia lingua"

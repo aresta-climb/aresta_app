@@ -6,7 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../main.dart';
 import '../../navigation/arvore_navegacao.dart';
 import '../../theme/cores_app.dart';
@@ -80,7 +81,6 @@ Widget buildActionCard(
                     color: context.colors.chalkWhite,
                     fontSize: 14,
                     fontWeight: FontWeight.w900,
-                    letterSpacing: 0.5,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -141,17 +141,16 @@ Widget buildTermsCard(BuildContext context) {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  context.tr(ChaveTexto.comunidadeTermosTitulo),
+                  context.textos.comunidade.termosTitulo,
                   style: TextStyle(
                     color: context.colors.chalkWhite,
                     fontSize: 14,
                     fontWeight: FontWeight.w900,
-                    letterSpacing: 0.5,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  context.tr(ChaveTexto.comunidadeTermosSub),
+                  context.textos.comunidade.termosSub,
                   style: TextStyle(
                     color: context.colors.ashGrey,
                     fontSize: 12,
@@ -191,9 +190,7 @@ Widget buildFooter(BuildContext context) {
         child: Column(
           children: [
             Text(
-              context.tr(ChaveTexto.comunidadeRodapeVersao, {
-                'versao': version,
-              }),
+              context.textos.comunidade.rodapeVersao(versao: version),
               style: TextStyle(
                 color: context.colors.dryMoss,
                 fontSize: 12,
@@ -202,7 +199,7 @@ Widget buildFooter(BuildContext context) {
             ),
             const SizedBox(height: 8),
             Text(
-              context.tr(ChaveTexto.comunidadeIniciativaLivre),
+              context.textos.comunidade.iniciativaLivre,
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: context.colors.ashGrey,
@@ -234,7 +231,7 @@ Future<void> launchURL(BuildContext context, String url) async {
     );
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr(ChaveTexto.comumErroAbrirLink))),
+        SnackBar(content: Text(t.comum.erroAbrirLink)),
       );
     }
   }
@@ -316,7 +313,7 @@ class _TermsBottomSheetContentState extends State<_TermsBottomSheetContent> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+      padding: const EdgeInsetsDirectional.fromSTEB(24, 16, 24, 24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -344,12 +341,11 @@ class _TermsBottomSheetContentState extends State<_TermsBottomSheetContent> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  context.tr(ChaveTexto.comunidadeTermosModalHeader),
+                  context.textos.comunidade.termosModalHeader,
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 16,
                     fontWeight: FontWeight.w900,
-                    letterSpacing: 0.5,
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -398,19 +394,16 @@ class _TermsBottomSheetContentState extends State<_TermsBottomSheetContent> {
                         color: context.colors.rustIron,
                         fontSize: 22,
                         fontWeight: FontWeight.w900,
-                        letterSpacing: 0.5,
                       ),
                       h2: TextStyle(
                         color: context.colors.rustIron,
                         fontSize: 20,
                         fontWeight: FontWeight.w900,
-                        letterSpacing: 0.5,
                       ),
                       h3: TextStyle(
                         color: context.colors.rustIron,
                         fontSize: 18,
                         fontWeight: FontWeight.w900,
-                        letterSpacing: 0.5,
                       ),
                       strong: const TextStyle(
                         fontWeight: FontWeight.w700,
@@ -443,12 +436,11 @@ class _TermsBottomSheetContentState extends State<_TermsBottomSheetContent> {
                 ),
                 alignment: Alignment.center,
                 child: Text(
-                  context.tr(ChaveTexto.comumFecharCaixaAlta),
+                  context.textos.comum.fecharCaixaAlta,
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 14,
                     fontWeight: FontWeight.w900,
-                    letterSpacing: 0.5,
                   ),
                 ),
               ),
@@ -499,7 +491,7 @@ void showLinkOverlay(
     ),
     builder: (context) {
       return Padding(
-        padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+        padding: const EdgeInsetsDirectional.fromSTEB(24, 16, 24, 0),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -525,7 +517,6 @@ void showLinkOverlay(
                       color: Colors.white,
                       fontSize: 16,
                       fontWeight: FontWeight.w900,
-                      letterSpacing: 0.5,
                     ),
                   ),
                 ),
@@ -563,12 +554,11 @@ void showLinkOverlay(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      context.tr(ChaveTexto.comumAcessar),
+                      context.textos.comum.acessar,
                       style: TextStyle(
                         color: context.colors.deepBasalt,
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
-                        letterSpacing: 1.0,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -592,7 +582,7 @@ void showLinkOverlay(
                       ),
                       alignment: Alignment.center,
                       child: Text(
-                        context.tr(ChaveTexto.comumFecharCaixaAlta),
+                        context.textos.comum.fecharCaixaAlta,
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 14,
@@ -618,7 +608,7 @@ void showLinkOverlay(
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
-                                content: Text(tr(ChaveTexto.comumLinkCopiado)),
+                                content: Text(t.comum.linkCopiado),
                               ),
                             );
                           }
@@ -638,7 +628,7 @@ void showLinkOverlay(
                       ),
                       alignment: Alignment.center,
                       child: Text(
-                        context.tr(ChaveTexto.comumAbrirLink),
+                        context.textos.comum.abrirLink,
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 14,
@@ -730,7 +720,7 @@ class _PrivacyBottomSheetContentState
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+      padding: const EdgeInsetsDirectional.fromSTEB(24, 16, 24, 24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -758,12 +748,11 @@ class _PrivacyBottomSheetContentState
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  context.tr(ChaveTexto.comunidadePoliticaModalHeader),
+                  context.textos.comunidade.politicaModalHeader,
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 16,
                     fontWeight: FontWeight.w900,
-                    letterSpacing: 0.5,
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -804,19 +793,16 @@ class _PrivacyBottomSheetContentState
                         color: context.colors.rustIron,
                         fontSize: 22,
                         fontWeight: FontWeight.w900,
-                        letterSpacing: 0.5,
                       ),
                       h2: TextStyle(
                         color: context.colors.rustIron,
                         fontSize: 20,
                         fontWeight: FontWeight.w900,
-                        letterSpacing: 0.5,
                       ),
                       h3: TextStyle(
                         color: context.colors.rustIron,
                         fontSize: 18,
                         fontWeight: FontWeight.w900,
-                        letterSpacing: 0.5,
                       ),
                       strong: const TextStyle(
                         fontWeight: FontWeight.w700,
@@ -849,12 +835,11 @@ class _PrivacyBottomSheetContentState
                 ),
                 alignment: Alignment.center,
                 child: Text(
-                  context.tr(ChaveTexto.comumFecharCaixaAlta),
+                  context.textos.comum.fecharCaixaAlta,
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 14,
                     fontWeight: FontWeight.w900,
-                    letterSpacing: 0.5,
                   ),
                 ),
               ),
@@ -934,7 +919,7 @@ Future<void> acionarLinkComunidade(
       ..clearSnackBars()
       ..showSnackBar(
         SnackBar(
-          content: Text('${context.tr(ChaveTexto.comumErroAbrirLink)} ($url)'),
+          content: Text('${context.textos.comum.erroAbrirLink} ($url)'),
         ),
       );
   }

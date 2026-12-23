@@ -3,7 +3,7 @@
 
 import 'package:flutter/material.dart';
 import '../../data/modelos/interacao_via.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 import '../../view/view_models/formulario_alerta_via_view_model.dart';
 
@@ -90,15 +90,15 @@ class _FormularioAlertaViaSheetState extends State<_FormularioAlertaViaSheet> {
       builder: (context, _) {
         return SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 20, 24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
                   modoEdicao
-                      ? context.tr(ChaveTexto.alertaEditarModalTitulo)
-                      : context.tr(ChaveTexto.alertaReportarModalTitulo),
+                      ? context.textos.alerta.editarModalTitulo
+                      : context.textos.alerta.reportarModalTitulo,
                   style: TextStyle(
                     color: cores.chalkWhite,
                     fontSize: 18,
@@ -108,8 +108,8 @@ class _FormularioAlertaViaSheetState extends State<_FormularioAlertaViaSheet> {
                 const SizedBox(height: 4),
                 Text(
                   modoEdicao
-                      ? context.tr(ChaveTexto.alertaEditarModalSub)
-                      : context.tr(ChaveTexto.alertaReportarModalSub),
+                      ? context.textos.alerta.editarModalSub
+                      : context.textos.alerta.reportarModalSub,
                   style: TextStyle(color: cores.ashGrey, fontSize: 13),
                 ),
                 const SizedBox(height: 14),
@@ -172,9 +172,9 @@ class _FormularioAlertaViaSheetState extends State<_FormularioAlertaViaSheet> {
                   maxLength: AlertaSegurancaVia.limiteCaracteresDetalhe,
                   style: TextStyle(color: cores.chalkWhite, fontSize: 14),
                   decoration: InputDecoration(
-                    labelText: context.tr(ChaveTexto.alertaDetalheLabel),
+                    labelText: context.textos.alerta.detalheLabel,
                     labelStyle: TextStyle(color: cores.ashGrey),
-                    hintText: context.tr(ChaveTexto.alertaDetalheHint),
+                    hintText: context.textos.alerta.detalheHint,
                     hintStyle: TextStyle(
                       color: cores.ashGrey.withValues(alpha: 0.6),
                     ),
@@ -203,8 +203,8 @@ class _FormularioAlertaViaSheetState extends State<_FormularioAlertaViaSheet> {
                   ),
                   child: Text(
                     modoEdicao
-                        ? context.tr(ChaveTexto.comumSalvarAlteracoes)
-                        : context.tr(ChaveTexto.alertaEnviarBtn),
+                        ? context.textos.comum.salvarAlteracoes
+                        : context.textos.alerta.enviarBtn,
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 15,
@@ -292,13 +292,13 @@ class _FormularioEditarComentarioViaState
 
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 20, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              context.tr(ChaveTexto.viaEditarComentarioTitulo),
+              context.textos.via.editarComentarioTitulo,
               style: TextStyle(
                 color: cores.chalkWhite,
                 fontSize: 18,
@@ -307,7 +307,7 @@ class _FormularioEditarComentarioViaState
             ),
             const SizedBox(height: 4),
             Text(
-              context.tr(ChaveTexto.viaEditarComentarioSubtitulo),
+              context.textos.via.editarComentarioSubtitulo,
               style: TextStyle(color: cores.ashGrey, fontSize: 13),
             ),
             const SizedBox(height: 14),
@@ -342,7 +342,7 @@ class _FormularioEditarComentarioViaState
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    child: Text(context.tr(ChaveTexto.comumCancelar)),
+                    child: Text(context.textos.comum.cancelar),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -367,7 +367,7 @@ class _FormularioEditarComentarioViaState
                       ),
                     ),
                     child: Text(
-                      context.tr(ChaveTexto.comumSalvarAlteracoes),
+                      context.textos.comum.salvarAlteracoes,
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ),
@@ -397,21 +397,21 @@ Future<bool?> exibirDialogoConfirmarExclusaoInteracao(
       ),
       title: Text(
         ehAlerta
-            ? dialogCtx.tr(ChaveTexto.alertaExcluirModalTitulo)
-            : dialogCtx.tr(ChaveTexto.viaExcluirComentarioTitulo),
+            ? dialogCtx.textos.alerta.excluirModalTitulo
+            : dialogCtx.textos.via.excluirComentarioTitulo,
         style: TextStyle(color: cores.chalkWhite, fontWeight: FontWeight.bold),
       ),
       content: Text(
         ehAlerta
-            ? dialogCtx.tr(ChaveTexto.alertaExcluirModalCorpo)
-            : dialogCtx.tr(ChaveTexto.viaExcluirComentarioCorpo),
+            ? dialogCtx.textos.alerta.excluirModalCorpo
+            : dialogCtx.textos.via.excluirComentarioCorpo,
         style: TextStyle(color: cores.ashGrey, fontSize: 13),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(dialogCtx).pop(false),
           child: Text(
-            dialogCtx.tr(ChaveTexto.comumCancelar),
+            dialogCtx.textos.comum.cancelar,
             style: TextStyle(color: cores.ashGrey),
           ),
         ),
@@ -422,7 +422,7 @@ Future<bool?> exibirDialogoConfirmarExclusaoInteracao(
             foregroundColor: Colors.white,
           ),
           onPressed: () => Navigator.of(dialogCtx).pop(true),
-          child: Text(dialogCtx.tr(ChaveTexto.comumExcluir)),
+          child: Text(dialogCtx.textos.comum.excluir),
         ),
       ],
     ),

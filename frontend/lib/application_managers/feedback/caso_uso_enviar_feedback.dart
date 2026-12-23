@@ -9,7 +9,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:feedback/feedback.dart';
 import '../../data/modelos/tipo_feedback.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
 import '../../main.dart';
 import '../../services/firebase/app_logger.dart';
 import '../../services/firebase/telemetria.dart';
@@ -85,7 +85,7 @@ class SubmitFeedbackUseCase {
         if (contextoAtivo != null && contextoAtivo.mounted) {
           ScaffoldMessenger.of(contextoAtivo).showSnackBar(
             SnackBar(
-              content: Text(tr(ChaveTexto.feedbackIndisponivelSemAtestacao)),
+              content: Text(t.feedback.indisponivelSemAtestacao),
               backgroundColor: AppColors.light.rustIron,
             ),
           );
@@ -111,7 +111,7 @@ class SubmitFeedbackUseCase {
     if (contextoAtivo != null && contextoAtivo.mounted) {
       ScaffoldMessenger.of(contextoAtivo).showSnackBar(
         SnackBar(
-          content: Text(tr(ChaveTexto.feedbackRecebidoObrigado)),
+          content: Text(t.feedback.recebidoObrigado),
           backgroundColor: AppColors.light.beastHide,
         ),
       );

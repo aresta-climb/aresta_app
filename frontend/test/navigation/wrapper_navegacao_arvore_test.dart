@@ -29,7 +29,7 @@ import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/http/sync_service.dart';
-import 'package:frontend/idioma/tradutor_app.dart';
+import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/widgets/bottom_sheets/modal_croqui_sem_conexao.dart';
 import 'package:frontend/widgets/compartilhamento/modal_compartilhamento_entidade.dart';
@@ -292,8 +292,8 @@ void main() {
         await tester.drag(listViewFinder, const Offset(-2500, 0));
         await tester.pumpAndSettle();
 
-        expect(find.text('VER MAIS ->'), findsOneWidget);
-        await tester.tap(find.text('VER MAIS ->'));
+        expect(find.text('VER MAIS'), findsOneWidget);
+        await tester.tap(find.text('VER MAIS'));
         await tester.pumpAndSettle();
 
         // Deve ter mudado para a aba Explorar (BrowseNode)

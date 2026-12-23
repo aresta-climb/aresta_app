@@ -17,6 +17,7 @@
     <application
         android:label="Aresta"
         android:name="${applicationName}"
+        android:supportsRtl="true"
         android:enableOnBackInvokedCallback="false"
         android:usesCleartextTraffic="${usesCleartextTraffic}"
         android:icon="@mipmap/ic_launcher">

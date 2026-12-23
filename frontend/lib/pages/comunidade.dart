@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
-import '../idioma/tradutor_app.dart';
+import '../idioma/controlador_idioma_app.dart';
 import '../theme/cores_app.dart';
 import '../view/function_library/comunidade_functions.dart';
 import '../view/view_models/comunidade_view_model.dart';
@@ -42,12 +42,11 @@ class ComunidadePage extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          context.tr(ChaveTexto.comunidadeHeader),
+                          context.textos.comunidade.header,
                           style: TextStyle(
                             color: context.colors.dryMoss,
                             fontSize: 12,
                             fontWeight: FontWeight.w900,
-                            letterSpacing: 1.5,
                           ),
                         ),
                       ),
@@ -60,8 +59,8 @@ class ComunidadePage extends StatelessWidget {
                   const SizedBox(height: 24),
                   buildActionCard(
                     context,
-                    title: context.tr(ChaveTexto.comunidadeSobreTimeTitulo),
-                    subtitle: context.tr(ChaveTexto.comunidadeSobreTimeSub),
+                    title: context.textos.comunidade.sobreTimeTitulo,
+                    subtitle: context.textos.comunidade.sobreTimeSub,
                     iconData: Icons.groups_outlined,
                     iconBgColor: context.colors.dryMoss,
                     onTap: navegarParaSobreTime,

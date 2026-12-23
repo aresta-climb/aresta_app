@@ -6,7 +6,8 @@ import 'package:flutter/services.dart';
 import '../../data/modelos/cadena.dart';
 import '../../data/modelos/perfil_escalador.dart';
 import '../../data/modelos/tipo_ascensao.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../services/autenticacao/servico_autenticacao.dart';
 import '../../services/caderneta/catalogo_vias_caderneta.dart';
 import '../../services/caderneta/repositorio_caderneta.dart';
@@ -38,7 +39,7 @@ class HubPerfilCadernetaViewModel extends ChangeNotifier {
   String get funcaoAtleta =>
       _funcaoAtletaFixa ??
       perfil.clubeAssociacao ??
-      tr(ChaveTexto.perfilEscaladorPadrao);
+      t.perfil.escaladorPadrao;
 
   /// Função customizada opcional para apuração do total de picos.
   final int Function()? _obterTotalPicos;
@@ -145,7 +146,7 @@ class HubPerfilCadernetaViewModel extends ChangeNotifier {
 
   /// Nome público esportivo do atleta (exibindo rótulo genérico localizado apenas em modo offline antes da definição do nome).
   String get nomeAtleta => perfil.autorNomePublico.isEmpty
-      ? tr(ChaveTexto.perfilEscaladorPadrao)
+      ? t.perfil.escaladorPadrao
       : perfil.autorNomePublico;
 
   /// Clube ou associação opcional cadastrada no perfil.
@@ -190,7 +191,7 @@ class HubPerfilCadernetaViewModel extends ChangeNotifier {
   /// Rótulo do atalho de croquis offline no menu, com a contagem entre parênteses
   /// apenas quando houver ao menos um croqui salvo (ex.: `Meus croquis offline (3)`).
   String get rotuloMenuCroquisOffline {
-    final rotulo = tr(ChaveTexto.perfilMeusCroquisOffline);
+    final rotulo = t.perfil.meusCroquisOffline;
     final total = totalCroquisSalvos;
     return total > 0 ? '$rotulo ($total)' : rotulo;
   }
@@ -271,14 +272,14 @@ class HubPerfilCadernetaViewModel extends ChangeNotifier {
         AppLogger.instance.logAviso(
           'Exclusão de conta adiada por ausência de conexão: $e',
         );
-        _mensagemErroExclusao = tr(ChaveTexto.perfilSemConexaoExcluir);
+        _mensagemErroExclusao = t.perfil.semConexaoExcluir;
       } else {
         AppLogger.instance.logError(
           'Falha inesperada ao excluir conta do escalador',
           error: e,
           stackTrace: stackTrace,
         );
-        _mensagemErroExclusao = tr(ChaveTexto.perfilErroExcluirConta);
+        _mensagemErroExclusao = t.perfil.erroExcluirConta;
       }
       notifyListeners();
       return false;

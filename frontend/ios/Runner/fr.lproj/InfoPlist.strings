@@ -1,0 +1,6 @@
+/* SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors */
+/* SPDX-License-Identifier: MPL-2.0 */
+
+"NSCameraUsageDescription" = "Cette application a besoin d'accéder à l'appareil photo pour scanner les QR codes.";
+"NSPhotoLibraryUsageDescription" = "Cette application a besoin d'accéder à la photothèque pour sélectionner des fichiers et des images.";
+"NSLocationWhenInUseUsageDescription" = "Cette application a besoin d'accéder à votre position pour les cartes et le calcul des distances.";

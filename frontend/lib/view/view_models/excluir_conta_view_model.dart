@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/foundation.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
 import '../../services/firebase/app_logger.dart';
 import '../../utils/validador_confirmacao_exclusao_conta.dart';
 
@@ -99,7 +99,7 @@ class ExcluirContaViewModel extends ChangeNotifier {
         stackTrace: stackTrace,
       );
       _excluindo = false;
-      _mensagemErro = tr(ChaveTexto.perfilErroExcluirConta);
+      _mensagemErro = t.perfil.erroExcluirConta;
       _notificarSeguro();
       return false;
     }

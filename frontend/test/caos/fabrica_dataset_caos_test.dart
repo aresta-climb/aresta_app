@@ -4,7 +4,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/data/modelos/interacao_via.dart';
-import 'package:frontend/idioma/tradutor_app.dart';
+import 'package:frontend/i18n/generated/strings.g.dart';
+import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/pages/caderneta.dart';
 import 'package:frontend/pages/explorar.dart';
 import 'package:frontend/pages/home.dart';
@@ -175,7 +176,7 @@ void main() {
     );
 
     testWidgets(
-      'AmbienteAppCaos isola SeletorFotoPerfilFake, Clima, UrlLauncher e envolve em EscopoIdiomaApp ciclando os 5 idiomas por seed',
+      'AmbienteAppCaos isola SeletorFotoPerfilFake, Clima, UrlLauncher e envolve em TranslationProvider ciclando os 9 idiomas por seed',
       (tester) async {
         final ambiente = await AmbienteAppCaos.inicializar();
         addTearDown(ambiente.limpar);
@@ -188,7 +189,7 @@ void main() {
         final motor = ambiente.criarMotor(tester: tester);
         final idiomasObservados = <IdiomaApp>{};
 
-        for (var seed = 0; seed < 5; seed++) {
+        for (var seed = 0; seed < IdiomaApp.values.length; seed++) {
           final res = await motor.executarSessao(
             seed: seed + 1,
             dataset: TipoDatasetCaos.normal,
@@ -198,10 +199,11 @@ void main() {
 
           final elemento = tester.element(find.byType(Scaffold).first);
           expect(
-            elemento.dependOnInheritedWidgetOfExactType<EscopoIdiomaApp>(),
+            elemento.dependOnInheritedWidgetOfExactType<
+                InheritedLocaleData<AppLocale, Translations>>(),
             isNotNull,
           );
-          idiomasObservados.add(EscopoIdiomaApp.observar(elemento));
+          idiomasObservados.add(elemento.idiomaApp);
         }
 
         expect(idiomasObservados, containsAll(IdiomaApp.values));

@@ -4,7 +4,8 @@
 import 'package:flutter/material.dart';
 
 import '../../data/modelos/modelos_contribuicoes_time.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 import '../../utils/formatador_data_contribuicao.dart';
 
@@ -35,11 +36,11 @@ class BarraPeriodoContribuidor extends StatelessWidget {
     );
     final fim = membro.fimProjeto;
     final rotuloFim = fim == null
-        ? tr(ChaveTexto.timePresente)
+        ? t.comunidade.timePresente
         : formatarMarcoTemporalContribuicao(fim.data, fim.precisao, idioma);
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 14),
       decoration: BoxDecoration(
         color: cores.darkPine.withValues(alpha: 0.55),
         borderRadius: BorderRadius.circular(18),
@@ -88,7 +89,7 @@ class BarraPeriodoContribuidor extends StatelessWidget {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 6),
                       child: Stack(
-                        alignment: Alignment.centerLeft,
+                        alignment: AlignmentDirectional.centerStart,
                         children: [
                           Container(
                             height: 2,
@@ -96,7 +97,7 @@ class BarraPeriodoContribuidor extends StatelessWidget {
                           ),
                           Transform.scale(
                             scaleX: fatorLinha,
-                            alignment: Alignment.centerLeft,
+                            alignment: AlignmentDirectional.centerStart,
                             child: Container(
                               height: 2.5,
                               decoration: BoxDecoration(
@@ -252,7 +253,6 @@ class _BotaoRedeSocialDestacadoState extends State<BotaoRedeSocialDestacado> {
                     color: widget.corTexto,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: 0.2,
                   ),
                 ),
                 const SizedBox(width: 6),

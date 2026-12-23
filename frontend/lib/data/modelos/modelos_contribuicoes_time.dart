@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
+import '../../idioma/controlador_idioma_app.dart';
 
 /// Grau de certeza de um marco mensal do período de participação no projeto.
 ///
@@ -44,10 +45,10 @@ enum AreaContribuicao {
 
   /// Rótulo localizado da área.
   String get rotulo => switch (this) {
-        AreaContribuicao.codigo => tr(ChaveTexto.timeAreaCodigo),
-        AreaContribuicao.design => tr(ChaveTexto.timeAreaDesign),
-        AreaContribuicao.marketing => tr(ChaveTexto.timeAreaMarketing),
-        AreaContribuicao.growth => tr(ChaveTexto.timeAreaGrowth),
+        AreaContribuicao.codigo => t.comunidade.timeAreaCodigo,
+        AreaContribuicao.design => t.comunidade.timeAreaDesign,
+        AreaContribuicao.marketing => t.comunidade.timeAreaMarketing,
+        AreaContribuicao.growth => t.comunidade.timeAreaGrowth,
       };
 }
 
@@ -69,7 +70,6 @@ class MembroContribuidor {
   final List<AreaContribuicao> areas;
   final MarcoTemporalContribuicao inicioProjeto;
   final MarcoTemporalContribuicao? fimProjeto;
-  final Map<String, String> resumo;
 
   const MembroContribuidor({
     required this.id,
@@ -80,20 +80,25 @@ class MembroContribuidor {
     required this.areas,
     required this.inicioProjeto,
     this.fimProjeto,
-    required this.resumo,
   });
 
   /// Verdadeiro quando a pessoa segue ativa no projeto até o presente (`fimProjeto == null`).
   bool get emAtividade => fimProjeto == null;
 
-  /// Parágrafo geral sobre a participação da pessoa no idioma selecionado.
-  String resumoNoIdioma(IdiomaApp idioma) {
-    final texto = resumo[idioma.codigoIso];
-    if (texto == null) {
-      throw StateError('Resumo sem tradução para ${idioma.codigoIso}.');
-    }
-    return texto;
+  /// Parágrafo geral sobre a participação da pessoa obtido diretamente do `slang`.
+  String resumoLocalizado(Translations textos) {
+    return switch (id) {
+      'eduardo' => textos.comunidade.timeResumos.eduardo,
+      'evandro' => textos.comunidade.timeResumos.evandro,
+      'lorena' => textos.comunidade.timeResumos.lorena,
+      'renato' => textos.comunidade.timeResumos.renato,
+      _ => throw StateError('Resumo não cadastrado no slang para o membro $id.'),
+    };
   }
+
+  /// Parágrafo geral sobre a participação da pessoa no [idioma] informado (via `slang`).
+  String resumoNoIdioma(IdiomaApp idioma) =>
+      resumoLocalizado(idioma.appLocale.buildSync());
 
   factory MembroContribuidor.deMapa(Map<String, dynamic> mapa) {
     final areasBrutas = mapa['areas'];
@@ -118,11 +123,6 @@ class MembroContribuidor {
       }
     }
 
-    final resumoBruto = mapa['resumo'];
-    if (resumoBruto is! Map || resumoBruto.isEmpty) {
-      throw const FormatException('MembroContribuidor exige resumo multilíngue.');
-    }
-
     return MembroContribuidor(
       id: mapa['id'] as String,
       nome: mapa['nome'] as String,
@@ -132,9 +132,6 @@ class MembroContribuidor {
       areas: List<AreaContribuicao>.unmodifiable(areasOrdenadas),
       inicioProjeto: inicio,
       fimProjeto: fim,
-      resumo: Map<String, String>.unmodifiable(
-        Map<String, String>.from(resumoBruto),
-      ),
     );
   }
 

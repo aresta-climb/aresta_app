@@ -8,7 +8,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../data/modelos/dados_cartao_compartilhamento.dart';
 import '../../data/modelos/interacao_via.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../services/compartilhamento/servico_compartilhamento.dart';
 import '../../services/comunidade/repositorio_interacoes_via.dart';
 import '../../services/firebase/app_logger.dart';
@@ -137,8 +138,8 @@ class ViaViewModel extends ChangeNotifier {
   /// Rótulo do bloco de grau oficial do conquistador.
   String get rotuloGrauOficial =>
       escalada.whichTipo() == Escalada_Tipo.viaMultiplasEnfiadas
-      ? tr(ChaveTexto.viaGrauMaximo)
-      : tr(ChaveTexto.viaGrauOficial);
+      ? t.via.grauMaximo
+      : t.via.grauOficial;
 
   /// Grau oficial formatado (ou `'Projeto'`), retornando `null` quando indefinido ou em highline.
   String? get grauOficialExibicao =>

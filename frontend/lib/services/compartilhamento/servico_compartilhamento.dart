@@ -5,7 +5,8 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../data/modelos/dados_cartao_compartilhamento.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../firebase/telemetria.dart';
 import '../repositorio_dataset.dart';
 import 'capturador_imagem_cartao.dart';
@@ -292,11 +293,7 @@ class ServicoCompartilhamento {
         resolverNomeCroqui(idCroqui, nomePreferencial: nomePico);
     final locLimpa = (localizacao ?? '').trim();
     final sufixoLocal = locLimpa.isNotEmpty ? ' ($locLimpa)' : '';
-    final mensagem = tr(ChaveTexto.shareConfiraPico, {
-      'pico': nomeCroquiResolvido,
-      'loc': sufixoLocal,
-      'url': url,
-    });
+    final mensagem = t.compartilhamento.confiraPico(pico: nomeCroquiResolvido, loc: sufixoLocal, url: url);
 
     await TelemetryService.instance.logCompartilharEntidade(
       idCroqui: idCroqui,
@@ -324,11 +321,7 @@ class ServicoCompartilhamento {
     final refGrupo = emPortugues
         ? _formatarArtigoGrupo(nomeGrupo)
         : nomeGrupo.trim();
-    final mensagem = tr(ChaveTexto.shareConfiraGrupo, {
-      'grupo': refGrupo,
-      'pico': nomeCroquiResolvido,
-      'url': url,
-    });
+    final mensagem = t.compartilhamento.confiraGrupo(grupo: refGrupo, pico: nomeCroquiResolvido, url: url);
 
     await TelemetryService.instance.logCompartilharEntidade(
       idCroqui: idCroqui,
@@ -356,11 +349,7 @@ class ServicoCompartilhamento {
     final refSetor = emPortugues
         ? _formatarArtigoSetor(nomeSetor)
         : nomeSetor.trim();
-    final mensagem = tr(ChaveTexto.shareConfiraSetor, {
-      'setor': refSetor,
-      'pico': nomeCroquiResolvido,
-      'url': url,
-    });
+    final mensagem = t.compartilhamento.confiraSetor(setor: refSetor, pico: nomeCroquiResolvido, url: url);
 
     await TelemetryService.instance.logCompartilharEntidade(
       idCroqui: idCroqui,
@@ -397,13 +386,7 @@ class ServicoCompartilhamento {
               ? ' ${_formatarLocativoSetor(setorLimpo)}'
               : ' ($setorLimpo)')
         : '';
-    final mensagem = tr(ChaveTexto.shareConfiraEscalada, {
-      'via': nomeEscalada,
-      'grau': sufixoGrau,
-      'setor': trechoSetor,
-      'pico': nomeCroquiResolvido,
-      'url': url,
-    });
+    final mensagem = t.compartilhamento.confiraEscalada(via: nomeEscalada, grau: sufixoGrau, setor: trechoSetor, pico: nomeCroquiResolvido, url: url);
 
     await TelemetryService.instance.logCompartilharEntidade(
       idCroqui: idCroqui,

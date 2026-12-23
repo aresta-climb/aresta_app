@@ -4,7 +4,8 @@
 import 'package:flutter/material.dart';
 import '../data/modelos/cadena.dart';
 import '../data/modelos/interacao_via.dart';
-import '../idioma/tradutor_app.dart';
+import '../i18n/generated/strings.g.dart';
+import '../idioma/controlador_idioma_app.dart';
 import '../navigation/funcoes_navegacao.dart';
 import '../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../view/function_library/funcoes_caderneta.dart';
@@ -86,7 +87,7 @@ class _CadernetaPageState extends State<CadernetaPage> {
       construtorViewModel: () => _viewModel.criarViewModelEdicao(cadena),
       onSalvo: (_) {
         despachanteSnack.exibir(
-          texto: tr(ChaveTexto.cadAscensaoAtualizadaToast),
+          texto: t.caderneta.ascensaoAtualizadaToast,
           duracao: const Duration(seconds: 2),
         );
       },
@@ -98,7 +99,7 @@ class _CadernetaPageState extends State<CadernetaPage> {
     if (!navegou && mounted) {
       exibirSnackBarFlutuanteSeguro(
         context,
-        texto: tr(ChaveTexto.cadViaIndisponivelOffline),
+        texto: t.caderneta.viaIndisponivelOffline,
       );
     }
   }
@@ -116,9 +117,9 @@ class _CadernetaPageState extends State<CadernetaPage> {
     _viewModel.iniciarResolucaoMeuAlertaComDesfazer(item.alerta);
     exibirSnackBarFlutuanteSeguro(
       context,
-      texto: tr(ChaveTexto.alertaResolvidoToast),
+      texto: t.alerta.resolvidoToast,
       duracao: const Duration(seconds: 4),
-      rotuloAcao: tr(ChaveTexto.comumDesfazer),
+      rotuloAcao: t.comum.desfazer,
       aoAcionar: () => _viewModel.desfazerResolucaoMeuAlerta(uidAlerta),
     );
   }
@@ -136,8 +137,8 @@ class _CadernetaPageState extends State<CadernetaPage> {
         );
         despachanteSnack.exibir(
           texto: ok
-              ? tr(ChaveTexto.alertaAtualizadoToast)
-              : tr(ChaveTexto.alertaFalhaAtualizarToast),
+              ? t.alerta.atualizadoToast
+              : t.alerta.falhaAtualizarToast,
           duracao: const Duration(seconds: 2),
         );
       },
@@ -154,7 +155,7 @@ class _CadernetaPageState extends State<CadernetaPage> {
       final ok = await _viewModel.excluirMeuAlerta(item.alerta);
       if (ok) {
         despachanteSnack.exibir(
-          texto: tr(ChaveTexto.alertaExcluidoToast),
+          texto: t.alerta.excluidoToast,
           duracao: const Duration(seconds: 2),
         );
       }
@@ -170,7 +171,7 @@ class _CadernetaPageState extends State<CadernetaPage> {
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
           appBar: buildCommonAppBar(
             context,
-            context.tr(ChaveTexto.cadTituloPagina),
+            context.textos.caderneta.tituloPagina,
             onBack: () => AppNav.back(context),
           ),
           body: SafeArea(

@@ -3,7 +3,8 @@
 
 import 'package:flutter/material.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import 'card_croqui_view_model.dart';
 import '../../navigation/funcoes_navegacao.dart';
 import '../../services/repositorio_dataset.dart';
@@ -104,7 +105,7 @@ class MeusCroquisViewModel extends ChangeNotifier {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(tr(ChaveTexto.meusCroquisErroAbrir)),
+          content: Text(t.meus_croquis.croquisErroAbrir),
         ),
       );
     }

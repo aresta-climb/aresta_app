@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+confiraPico: "Scopri la guida di {pico}{loc} su Aresta:\n{url}"
+confiraGrupo: "Scopri {grupo} a {pico} su Aresta:\n{url}"
+confiraSetor: "Scopri {setor} a {pico} su Aresta:\n{url}"
+confiraEscalada: "Scopri {via}{grau}{setor} a {pico} su Aresta:\n{url}"
+modalTitulo: "Condividi"
+modalSubtitulo: "Scegli tra una card visiva per le Stories o un link cliccabile"
+btnImagemStories: "Condividi immagine (Stories)"
+btnLinkRapido: "Condividi link (WhatsApp)"
+linkCopiadoParaStoriesToast: "Link copiato! Incollalo nell'adesivo Link delle Stories se vuoi."
+acaoToastCaderneta: "Condividi"
+seloAscensaoTooltip: "Condividi salita"
+cardTipoPico: "FALESIA DI ARRAMPICATA"
+cardTipoGrupo: "GRUPPO DI SETTORI"
+cardTipoSetor: "SETTORE DI ARRAMPICATA"
+cardFaixaGraus: "Gradi {faixa}"
+cardContagemSetores(plural):
+  one: "1 settore"
+  other: "{n} settori"
+cardContagemEscaladas(plural):
+  one: "1 salita"
+  other: "{n} salite"

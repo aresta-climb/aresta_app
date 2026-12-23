@@ -15,7 +15,7 @@ import '../../data/modelos/cadena.dart';
 import '../../data/modelos/interacao_via.dart';
 import '../../data/modelos/tipo_ascensao.dart';
 import '../../data/modelos/tipo_escalada.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../navigation/arvore_navegacao.dart';
 import '../../navigation/funcoes_navegacao.dart';
 import '../../navigation/wrapper_navegacao_arvore.dart';

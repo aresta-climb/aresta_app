@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
 import '../../services/dataset/modelos/metadados_indice.dart';
 import 'card_croqui_view_model.dart';
 
@@ -100,7 +100,7 @@ class _MapaPicoMetadados extends MapaPicoViewModel {
 
   @override
   String get nome => _metadados.nome.isEmpty
-      ? tr(ChaveTexto.comumPico)
+      ? t.comum.pico
       : _metadados.nome;
 
   @override
@@ -195,7 +195,7 @@ class _MapaPicoValores extends MapaPicoViewModel {
       localizacao: localizacao.toUpperCase(),
       descricao: descricao,
       textoEstatisticas:
-          '$totalSetores ${tr(ChaveTexto.modSetoresMinusculo)} • $totalEscaladas ${tr(ChaveTexto.modEscaladasMinusculo)}',
+          '$totalSetores ${t.modalidades.setoresMinusculo} • $totalEscaladas ${t.modalidades.escaladasMinusculo}',
       caminhoMiniatura:
           caminhoMiniatura.isNotEmpty ? caminhoMiniatura : 'thumbnails/$id.webp',
       salvoOffline: estaBaixado,

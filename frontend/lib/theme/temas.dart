@@ -13,6 +13,7 @@ ThemeData construirTemaClaro() {
   final cores = AppColors.light;
   return ThemeData(
     fontFamily: 'Montserrat',
+    fontFamilyFallback: const ['NotoSansArabic'],
     useMaterial3: true,
     brightness: Brightness.light,
     colorScheme: ColorScheme.fromSeed(
@@ -41,15 +42,19 @@ ThemeData construirTemaClaro() {
       surfaceTintColor: Colors.transparent,
       textStyle: TextStyle(
         fontFamily: 'Montserrat',
+        fontFamilyFallback: const ['NotoSansArabic'],
         color: cores.fishBone,
       ),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      insetPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      insetPadding: const EdgeInsets.symmetric(
+        horizontal: 16,
+      ).copyWith(top: 8, bottom: 16),
       backgroundColor: cores.obsidianBrown,
       contentTextStyle: TextStyle(
         fontFamily: 'Montserrat',
+        fontFamilyFallback: const ['NotoSansArabic'],
         color: cores.chalkWhite,
         fontSize: 13,
         fontWeight: FontWeight.w600,
@@ -72,6 +77,7 @@ ThemeData construirTemaEscuro() {
   final cores = AppColors.dark;
   return ThemeData(
     fontFamily: 'Montserrat',
+    fontFamilyFallback: const ['NotoSansArabic'],
     useMaterial3: true,
     brightness: Brightness.dark,
     colorScheme: ColorScheme.fromSeed(
@@ -100,15 +106,19 @@ ThemeData construirTemaEscuro() {
       surfaceTintColor: Colors.transparent,
       textStyle: TextStyle(
         fontFamily: 'Montserrat',
+        fontFamilyFallback: const ['NotoSansArabic'],
         color: cores.fishBone,
       ),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      insetPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      insetPadding: const EdgeInsets.symmetric(
+        horizontal: 16,
+      ).copyWith(top: 8, bottom: 16),
       backgroundColor: cores.caveShadow,
       contentTextStyle: TextStyle(
         fontFamily: 'Montserrat',
+        fontFamilyFallback: const ['NotoSansArabic'],
         color: cores.chalkWhite,
         fontSize: 13,
         fontWeight: FontWeight.w600,

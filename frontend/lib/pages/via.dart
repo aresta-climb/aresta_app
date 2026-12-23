@@ -4,7 +4,8 @@
 import 'package:flutter/material.dart';
 import '../aresta_api/proto/generated/croqui.pb.dart';
 import '../data/modelos/dados_cartao_compartilhamento.dart';
-import '../idioma/tradutor_app.dart';
+import '../i18n/generated/strings.g.dart';
+import '../idioma/controlador_idioma_app.dart';
 import '../navigation/construtor_reativo_pagina.dart';
 import '../navigation/funcoes_navegacao.dart';
 import '../theme/cores_app.dart';
@@ -35,6 +36,9 @@ class ViaPage extends StatefulWidget {
   /// Grupo pai opcional.
   final Grupo? grupo;
 
+  /// Objeto Croqui pai opcional para carregamento de traduções.
+  final Croqui? croqui;
+
   /// Preserva compatibilidade com chamadas vindas diretamente da `SetorPage`.
   final bool fromSetorPage;
 
@@ -55,6 +59,7 @@ class ViaPage extends StatefulWidget {
     this.pico,
     this.setor,
     this.grupo,
+    this.croqui,
     this.fromSetorPage = false,
     this.fromMapaPage = false,
     this.viewModel,
@@ -132,7 +137,7 @@ class _ViaPageState extends State<ViaPage> {
     );
     if (!_viewModel.usuarioEstaAutenticado) {
       despachanteSnack.exibir(
-        texto: tr(ChaveTexto.viaEntreParaReportarToast),
+        texto: t.via.entreParaReportarToast,
         duracao: const Duration(seconds: 3),
       );
       return;
@@ -146,7 +151,7 @@ class _ViaPageState extends State<ViaPage> {
         );
         if (sucesso) {
           despachanteSnack.exibir(
-            texto: tr(ChaveTexto.viaAlertaRegistradoToast),
+            texto: t.via.alertaRegistradoToast,
             duracao: const Duration(seconds: 2),
           );
         }
@@ -199,7 +204,7 @@ class _ViaPageState extends State<ViaPage> {
                     color: cores.ashGrey,
                     size: 20,
                   ),
-                  tooltip: context.tr(ChaveTexto.viaReportarAlertaTooltip),
+                  tooltip: context.textos.via.reportarAlertaTooltip,
                   onPressed: () => _abrirModalReportarAlerta(context),
                 ),
               if (_viewModel.possuiUid)
@@ -209,7 +214,7 @@ class _ViaPageState extends State<ViaPage> {
                     color: cores.chalkWhite,
                     size: 20,
                   ),
-                  tooltip: context.tr(ChaveTexto.viaCompartilharTooltip),
+                  tooltip: context.textos.via.compartilharTooltip,
                   onPressed: () {
                     final resumo = _cadernetaViewModel.resumoAscensao;
                     final seloPessoal =
@@ -246,6 +251,7 @@ class _ViaPageState extends State<ViaPage> {
               pico: widget.pico,
               setor: widget.setor,
               grupo: widget.grupo,
+              croqui: widget.croqui,
               fromMapaPage: widget.fromMapaPage,
               viewModel: _viewModel,
               cadernetaViewModel: _cadernetaViewModel,

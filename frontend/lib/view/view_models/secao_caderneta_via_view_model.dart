@@ -5,7 +5,8 @@ import 'package:flutter/foundation.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../data/modelos/cadena.dart';
 import '../../data/modelos/tipo_escalada.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
+import '../../idioma/controlador_idioma_app.dart';
 import '../../services/caderneta/repositorio_caderneta.dart';
 import '../../services/comunidade/repositorio_interacoes_via.dart';
 import '../../utils/formatador_escalada.dart';
@@ -69,12 +70,9 @@ class SecaoCadernetaViaViewModel extends ChangeNotifier {
     final dia = ascensao.dataAscensao.day.toString().padLeft(2, '0');
     final mes = ascensao.dataAscensao.month.toString().padLeft(2, '0');
     if (ascensao.isCadena) {
-      return tr(ChaveTexto.cadEncadenadaEm, {
-        'data': '$dia/$mes',
-        'estilo': ascensao.tipoAscensao.rotulo,
-      });
+      return t.caderneta.encadenadaEm(data: '$dia/$mes', estilo: ascensao.tipoAscensao.rotulo);
     }
-    return tr(ChaveTexto.cadTentativaEm, {'data': '$dia/$mes'});
+    return t.caderneta.tentativaEm(data: '$dia/$mes');
   }
 
   /// Notas privadas formatadas entre aspas tipográficas, ou `null` quando vazias.
@@ -86,8 +84,8 @@ class SecaoCadernetaViaViewModel extends ChangeNotifier {
 
   /// Rótulo contextual do botão de ação principal.
   String get rotuloBotao => possuiAscensao
-      ? tr(ChaveTexto.cadNovaAscensaoBtn)
-      : tr(ChaveTexto.cadRegistrarCadenaBtn);
+      ? t.caderneta.novaAscensaoBtn
+      : t.caderneta.registrarCadenaBtn;
 
   /// Constrói um [RegistroCadenaViewModel] pré-configurado com os metadados da [escalada].
   RegistroCadenaViewModel criarViewModelRegistro() {

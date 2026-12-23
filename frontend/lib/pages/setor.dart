@@ -4,7 +4,7 @@
 import 'package:flutter/material.dart';
 import '../aresta_api/proto/generated/croqui.pb.dart';
 import '../data/modelos/dados_cartao_compartilhamento.dart';
-import '../idioma/tradutor_app.dart';
+import '../idioma/controlador_idioma_app.dart';
 import '../navigation/funcoes_navegacao.dart';
 import '../services/firebase/app_logger.dart';
 import '../widgets/compartilhamento/modal_compartilhamento_entidade.dart';
@@ -38,6 +38,9 @@ class SetorPage extends StatefulWidget {
   /// O identificador do croqui/pico para eventos de telemetria e persistência de filtros.
   final String cragId;
 
+  /// Objeto Croqui opcional para carregamento reativo de traduções.
+  final Croqui? croqui;
+
   /// Escalada alvo opcional para navegação direta com rolagem e realce.
   final Escalada? scrollToEscalada;
 
@@ -49,6 +52,7 @@ class SetorPage extends StatefulWidget {
     required this.setor,
     this.grupoContext,
     required this.cragId,
+    this.croqui,
     this.scrollToEscalada,
     this.coverProviderFutureOverride,
   });
@@ -314,9 +318,9 @@ class _SetorPageState extends State<SetorPage> with TickerProviderStateMixin {
                     widget.setor.nome.toUpperCase(),
                     style: const TextStyle(
                       fontFamily: 'BebasNeue',
+                      fontFamilyFallback: ['Montserrat', 'NotoSansArabic'],
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
-                      letterSpacing: 1.5,
                       color: Colors.white,
                     ),
                   )
@@ -329,7 +333,7 @@ class _SetorPageState extends State<SetorPage> with TickerProviderStateMixin {
                     Icons.share_outlined,
                     color: context.colors.chalkWhite,
                   ),
-                  tooltip: context.tr(ChaveTexto.setorCompartilharTooltip),
+                  tooltip: context.textos.pico.setorCompartilharTooltip,
                   onPressed: () {
                     exibirModalCompartilhamentoEntidade(
                       context,
@@ -435,9 +439,9 @@ class _SetorPageState extends State<SetorPage> with TickerProviderStateMixin {
                               widget.setor.nome.toUpperCase(),
                               style: TextStyle(
                                 fontFamily: 'BebasNeue',
+                                fontFamilyFallback: const ['Montserrat', 'NotoSansArabic'],
                                 fontSize: 20 + (8 * t),
                                 fontWeight: FontWeight.bold,
-                                letterSpacing: 1.5,
                                 color: Colors.white,
                               ),
                               maxLines: t > 0.5 ? 2 : 1,
@@ -462,7 +466,12 @@ class _SetorPageState extends State<SetorPage> with TickerProviderStateMixin {
                   // Descrição do Setor em Markdown
                   if (widget.setor.descricao.isNotEmpty)
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                        16,
+                        16,
+                        16,
+                        8,
+                      ),
                       child: OfflineMarkdown(
                         data: widget.setor.descricao,
                         cragId: widget.cragId,
@@ -472,7 +481,7 @@ class _SetorPageState extends State<SetorPage> with TickerProviderStateMixin {
                   // Mapa Thumbnail do Setor
                   if (validMapas.isNotEmpty)
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                      padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 12),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(10),
                         child: AspectRatio(
@@ -546,7 +555,7 @@ class _SetorPageState extends State<SetorPage> with TickerProviderStateMixin {
 
           // 3. Conteúdo da aba ativa: Lista de Escaladas
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(
+            padding: EdgeInsetsDirectional.fromSTEB(
               16,
               12,
               16,
@@ -585,7 +594,7 @@ class _SetorPageState extends State<SetorPage> with TickerProviderStateMixin {
             padding: const EdgeInsets.symmetric(vertical: 40),
             child: Center(
               child: Text(
-                context.tr(ChaveTexto.setorNenhumaEscaladaFiltrosAtuais),
+                context.textos.pico.setorNenhumaEscaladaFiltrosAtuais,
                 style: TextStyle(color: colors.ashGrey, fontSize: 14),
               ),
             ),

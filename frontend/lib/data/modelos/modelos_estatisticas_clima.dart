@@ -1,7 +1,31 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
-import '../../idioma/modelo_idioma_app.dart';
+import '../../i18n/generated/strings.g.dart';
+
+/// Identificador tipado da descrição localizada de cada fonte climática ou orbital.
+enum ChaveDescricaoFonteClima {
+  rainViewer,
+  cemaden,
+  inpe,
+  firms,
+  srtm,
+  blueMarble;
+
+  /// Resolve a descrição localizada desta fonte a partir de [textos] do `slang`.
+  String resolver(Translations textos) => switch (this) {
+    ChaveDescricaoFonteClima.rainViewer =>
+      textos.caderneta.estatClimaFonteRainViewerDesc,
+    ChaveDescricaoFonteClima.cemaden =>
+      textos.caderneta.estatClimaFonteCemadenDesc,
+    ChaveDescricaoFonteClima.inpe => textos.caderneta.estatClimaFonteInpeDesc,
+    ChaveDescricaoFonteClima.firms =>
+      textos.caderneta.estatClimaFonteFirmsDesc,
+    ChaveDescricaoFonteClima.srtm => textos.caderneta.estatClimaFonteSrtmDesc,
+    ChaveDescricaoFonteClima.blueMarble =>
+      textos.caderneta.estatClimaFonteBlueMarbleDesc,
+  };
+}
 
 /// Classificação das fontes de dados utilizadas pelo radar climático e topográfico do Aresta.
 enum CategoriaFonteClimaMapa {
@@ -15,7 +39,7 @@ class FonteDadosClimaMapa {
   final String nome;
   final String resolucaoEspacial;
   final CategoriaFonteClimaMapa categoria;
-  final ChaveTexto chaveDescricao;
+  final ChaveDescricaoFonteClima chaveDescricao;
 
   const FonteDadosClimaMapa({
     required this.id,
@@ -24,6 +48,9 @@ class FonteDadosClimaMapa {
     required this.categoria,
     required this.chaveDescricao,
   });
+
+  /// Obtém a descrição localizada desta fonte usando [textos].
+  String obterDescricao(Translations textos) => chaveDescricao.resolver(textos);
 }
 
 /// Catálogo das fontes externas que alimentam a camada de clima e fogo.
@@ -39,21 +66,21 @@ abstract final class FontesDadosClimaAresta {
       nome: 'RainViewer',
       resolucaoEspacial: '~1,1 km / 10min',
       categoria: CategoriaFonteClimaMapa.meteorologiaRadar,
-      chaveDescricao: ChaveTexto.estatClimaFonteRainViewerDesc,
+      chaveDescricao: ChaveDescricaoFonteClima.rainViewer,
     ),
     FonteDadosClimaMapa(
       id: 'cemaden',
       nome: 'CEMADEN',
       resolucaoEspacial: 'PCDs solo / 10min',
       categoria: CategoriaFonteClimaMapa.meteorologiaRadar,
-      chaveDescricao: ChaveTexto.estatClimaFonteCemadenDesc,
+      chaveDescricao: ChaveDescricaoFonteClima.cemaden,
     ),
     FonteDadosClimaMapa(
       id: 'inpe_bdqueimadas',
       nome: 'INPE BDQueimadas',
       resolucaoEspacial: '375m–1km / diário',
       categoria: CategoriaFonteClimaMapa.meteorologiaRadar,
-      chaveDescricao: ChaveTexto.estatClimaFonteInpeDesc,
+      chaveDescricao: ChaveDescricaoFonteClima.inpe,
     ),
   ];
 
@@ -64,21 +91,21 @@ abstract final class FontesDadosClimaAresta {
       nome: 'NASA FIRMS (VIIRS 375m / MODIS)',
       resolucaoEspacial: '375 m / ~12h',
       categoria: CategoriaFonteClimaMapa.missaoPublicaNasa,
-      chaveDescricao: ChaveTexto.estatClimaFonteFirmsDesc,
+      chaveDescricao: ChaveDescricaoFonteClima.firms,
     ),
     FonteDadosClimaMapa(
       id: 'nasa_srtm',
       nome: 'NASA SRTM (30m)',
       resolucaoEspacial: '30 m (DEM)',
       categoria: CategoriaFonteClimaMapa.missaoPublicaNasa,
-      chaveDescricao: ChaveTexto.estatClimaFonteSrtmDesc,
+      chaveDescricao: ChaveDescricaoFonteClima.srtm,
     ),
     FonteDadosClimaMapa(
       id: 'nasa_blue_marble',
       nome: 'NASA Blue Marble',
       resolucaoEspacial: '500 m (Global)',
       categoria: CategoriaFonteClimaMapa.missaoPublicaNasa,
-      chaveDescricao: ChaveTexto.estatClimaFonteBlueMarbleDesc,
+      chaveDescricao: ChaveDescricaoFonteClima.blueMarble,
     ),
   ];
 }

@@ -4,7 +4,7 @@
 import 'dart:convert';
 import 'dart:math';
 import 'package:crypto/crypto.dart';
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
 
 final RegExp _regexCooldownAposSegundos = RegExp(
   r'for security purposes,\s*you can only request this after (\d+) seconds?',
@@ -16,30 +16,30 @@ final RegExp _regexCooldownCadaSegundos = RegExp(
   caseSensitive: false,
 );
 
-/// Mapa de chaves localizadas para mensagens de erro retornadas pelo servidor GoTrue / OAuth / OTP.
-const Map<String, ChaveTexto> _chavesErrosServidorAutenticacao = {
-  'invalid api key': ChaveTexto.authSrvChaveInvalida,
-  'no api key': ChaveTexto.authSrvChaveInvalida,
-  'token has expired or is invalid': ChaveTexto.authSrvCodigoExpirado,
-  'otp_expired': ChaveTexto.authSrvCodigoExpirado,
-  'unable to validate email': ChaveTexto.authSrvEmailInvalido,
-  'invalid_email': ChaveTexto.authSrvEmailInvalido,
-  'provider_disabled': ChaveTexto.authSrvProvedorDesabilitado,
-  'provider is not enabled': ChaveTexto.authSrvProvedorDesabilitado,
-  'otp_disabled': ChaveTexto.authSrvProvedorDesabilitado,
-  'unacceptable audience': ChaveTexto.authSrvCredencialInvalida,
-  'bad_jwt': ChaveTexto.authSrvCredencialInvalida,
-  'invalid_grant': ChaveTexto.authSrvCredencialInvalida,
-  'nonce': ChaveTexto.authSrvCredencialInvalida,
-  'email rate limit exceeded': ChaveTexto.authSrvLimiteEnvio,
-  'over_email_send_rate_limit': ChaveTexto.authSrvLimiteEnvio,
-  'rate limit': ChaveTexto.authSrvLimiteEnvio,
-  'for security purposes': ChaveTexto.authSrvLimiteEnvio,
-  'expired': ChaveTexto.authSrvSessaoExpirada,
-  'invalid token': ChaveTexto.authSrvSessaoExpirada,
-  'refresh_token_not_found': ChaveTexto.authSrvSessaoExpirada,
-  'access_denied': ChaveTexto.authSrvCancelado,
-  'user_cancelled': ChaveTexto.authSrvCancelado,
+/// Mapa de resolvedores localizados para mensagens de erro retornadas pelo servidor GoTrue / OAuth / OTP.
+final Map<String, String Function()> _errosServidorAutenticacao = {
+  'invalid api key': () => t.auth.srvChaveInvalida,
+  'no api key': () => t.auth.srvChaveInvalida,
+  'token has expired or is invalid': () => t.auth.srvCodigoExpirado,
+  'otp_expired': () => t.auth.srvCodigoExpirado,
+  'unable to validate email': () => t.auth.srvEmailInvalido,
+  'invalid_email': () => t.auth.srvEmailInvalido,
+  'provider_disabled': () => t.auth.srvProvedorDesabilitado,
+  'provider is not enabled': () => t.auth.srvProvedorDesabilitado,
+  'otp_disabled': () => t.auth.srvProvedorDesabilitado,
+  'unacceptable audience': () => t.auth.srvCredencialInvalida,
+  'bad_jwt': () => t.auth.srvCredencialInvalida,
+  'invalid_grant': () => t.auth.srvCredencialInvalida,
+  'nonce': () => t.auth.srvCredencialInvalida,
+  'email rate limit exceeded': () => t.auth.srvLimiteEnvio,
+  'over_email_send_rate_limit': () => t.auth.srvLimiteEnvio,
+  'rate limit': () => t.auth.srvLimiteEnvio,
+  'for security purposes': () => t.auth.srvLimiteEnvio,
+  'expired': () => t.auth.srvSessaoExpirada,
+  'invalid token': () => t.auth.srvSessaoExpirada,
+  'refresh_token_not_found': () => t.auth.srvSessaoExpirada,
+  'access_denied': () => t.auth.srvCancelado,
+  'user_cancelled': () => t.auth.srvCancelado,
 };
 
 const List<String> _padroesErroEntradaUsuario = [
@@ -67,23 +67,19 @@ String traduzirMensagemServidorAutenticacao(
   final matchApos = _regexCooldownAposSegundos.firstMatch(limpo);
   if (matchApos != null) {
     final segundos = int.parse(matchApos.group(1)!);
-    return segundos == 1
-        ? tr(ChaveTexto.authSrvCooldownAposUm)
-        : tr(ChaveTexto.authSrvCooldownAposVarios, {'s': '$segundos'});
+    return t.auth.srvCooldownApos(n: segundos);
   }
 
   final matchCada = _regexCooldownCadaSegundos.firstMatch(limpo);
   if (matchCada != null) {
     final segundos = int.parse(matchCada.group(1)!);
-    return segundos == 1
-        ? tr(ChaveTexto.authSrvCooldownCadaUm)
-        : tr(ChaveTexto.authSrvCooldownCadaVarios, {'s': '$segundos'});
+    return t.auth.srvCooldownCada(n: segundos);
   }
 
   final minusculo = limpo.toLowerCase();
-  for (final entrada in _chavesErrosServidorAutenticacao.entries) {
+  for (final entrada in _errosServidorAutenticacao.entries) {
     if (minusculo.contains(entrada.key)) {
-      return tr(entrada.value);
+      return entrada.value();
     }
   }
   return limpo;

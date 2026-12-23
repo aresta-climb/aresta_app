@@ -3,7 +3,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
-import '../idioma/tradutor_app.dart';
+import '../idioma/controlador_idioma_app.dart';
 import '../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../theme/cores_app.dart';
 
@@ -34,7 +34,7 @@ class _QRScannerPageState extends State<QRScannerPage> {
           backgroundColor: context.colors.deepBasalt,
           appBar: buildCommonAppBar(
             context,
-            context.tr(ChaveTexto.qrTituloPagina),
+            context.textos.navegacao.qrTituloPagina,
           ),
           body: Stack(
             children: [
@@ -93,7 +93,7 @@ class _QRScannerPageState extends State<QRScannerPage> {
                       ),
                     ),
                     child: Text(
-                      context.tr(ChaveTexto.qrAponteCamera),
+                      context.textos.navegacao.qrAponteCamera,
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: Colors.white,

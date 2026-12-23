@@ -1,0 +1,12 @@
+base_locale: pt-BR
+fallback_strategy: base_locale
+input_directory: lib/i18n
+input_file_pattern: .i18n.yaml
+output_directory: lib/i18n/generated
+output_file_name: strings.g.dart
+namespaces: true
+flutter_integration: true
+translate_var: t
+lazy: false
+timestamp: false
+string_interpolation: braces

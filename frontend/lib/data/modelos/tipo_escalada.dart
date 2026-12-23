@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
-import '../../idioma/tradutor_app.dart';
+import '../../i18n/generated/strings.g.dart';
 
 /// Define as modalidades de escalada suportadas para registro de ascensões.
 ///
@@ -30,10 +30,10 @@ enum TipoEscalada {
 
   /// Rótulo localizado para apresentação na interface.
   String get rotulo => switch (this) {
-    TipoEscalada.guiado => tr(ChaveTexto.estiloGuiado),
-    TipoEscalada.topRope => tr(ChaveTexto.estiloTopRope),
-    TipoEscalada.boulder => tr(ChaveTexto.modBoulder),
-    TipoEscalada.solo => tr(ChaveTexto.estiloSolo),
+    TipoEscalada.guiado => t.modalidades.estiloGuiado,
+    TipoEscalada.topRope => t.modalidades.estiloTopRope,
+    TipoEscalada.boulder => t.modalidades.boulder,
+    TipoEscalada.solo => t.modalidades.estiloSolo,
   };
 
   /// Retorna `true` se a modalidade for bloco / boulder.
