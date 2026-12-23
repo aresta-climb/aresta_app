@@ -4,6 +4,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
+import 'package:frontend/utils/matematica_layout_segura.dart';
 
 /// Implementação simulada para evitar chamadas reais do Crashlytics/Sentry durante testes
 class MockAppLogger implements AppLogger {
@@ -124,5 +125,31 @@ class MockAppLogger implements AppLogger {
         stackTrace: stackTrace,
       );
     }
+  }
+
+  @override
+  void supervisionar(
+    Future<Object?> futuro,
+    String contextMessage, {
+    bool classificarRede = false,
+  }) {
+    dispararSemAguardar(
+      futuro,
+      aoCapturarErro: (erro, stackTrace) {
+        if (classificarRede) {
+          logFalhaSyncOuDownload(
+            contextMessage,
+            error: erro,
+            stackTrace: stackTrace,
+          );
+        } else {
+          logError(
+            contextMessage,
+            error: erro,
+            stackTrace: stackTrace,
+          );
+        }
+      },
+    );
   }
 }
