@@ -163,5 +163,49 @@ void main() {
       expect(toquesCompactos, equals(1));
       expect(toquesExpandidos, equals(1));
     });
+
+    testWidgets(
+      'PilulaExpandidaPicoGlobo posiciona sem ArgumentError em viewport estreita menor que 248 px',
+      (tester) async {
+        const pico = MarcadorPicoGlobo(
+          id: 'p_estreito',
+          nome: 'Pico Estreito',
+          uf: 'MG',
+          latitude: -19.5,
+          longitude: -43.5,
+          altitudeBaseMetros: 800,
+          altitudePicoMetros: 1200,
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SizedBox(
+                width: 180,
+                height: 300,
+                child: Stack(
+                  children: [
+                    PilulaExpandidaPicoGlobo(
+                      pico: pico,
+                      ponto: const PontoProjetadoTela(
+                        x: 90,
+                        y: 150,
+                        profundidade: 10,
+                        visivel: true,
+                      ),
+                      tamanhoTela: const Size(180, 300),
+                      lodAtual: 2.0,
+                      aoTocar: () {},
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const Key('pilula_lupa_p_estreito')), findsOneWidget);
+      },
+    );
   });
 }

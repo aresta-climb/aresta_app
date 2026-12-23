@@ -3,6 +3,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../../utils/matematica_layout_segura.dart';
 import 'componentes_marcador_globo.dart';
 import 'controlador_camera_globo.dart';
 import 'malha_relevo_lod.dart';
@@ -232,8 +233,12 @@ abstract final class CamadaMarcadoresGloboExplorar {
       final pos = posicoesSemColisao[i];
       widgets.add(
         Positioned(
-          left: (pos.dx - 28).clamp(8.0, tamanho.width - 64.0),
-          top: (pos.dy - 12).clamp(limiteSuperior, limiteInferior - 24.0),
+          left: clampSeguro(pos.dx - 28, 8.0, tamanho.width - 64.0),
+          top: clampSeguro(
+            pos.dy - 12,
+            limiteSuperior,
+            limiteInferior - 24.0,
+          ),
           child: GestureDetector(
             key: Key('cluster_uf_${cluster.uf}'),
             onTap: () {
@@ -398,7 +403,7 @@ abstract final class CamadaMarcadoresGloboExplorar {
 
       widgets.add(
         Positioned(
-          left: (c.pos.dx - 70).clamp(6.0, tamanho.width - 146.0),
+          left: clampSeguro(c.pos.dx - 70, 6.0, tamanho.width - 146.0),
           top: c.pos.dy - 9,
           width: 140,
           child: IgnorePointer(

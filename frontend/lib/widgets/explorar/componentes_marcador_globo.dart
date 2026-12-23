@@ -6,6 +6,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../data/modelos/modelos_clima_pico.dart';
 import '../../idioma/tradutor_app.dart';
+import '../../utils/matematica_layout_segura.dart';
 import '../clima/selo_umidade_pico.dart';
 import 'controlador_camera_globo.dart';
 import 'malha_relevo_lod.dart';
@@ -267,7 +268,7 @@ class PilulaExpandidaPicoGlobo extends StatelessWidget {
         : const Color(0xFFF4F3ED);
 
     return Positioned(
-      left: (ponto.x - 118).clamp(6.0, tamanhoTela.width - 242.0),
+      left: clampSeguro(ponto.x - 118, 6.0, tamanhoTela.width - 242.0),
       top: mostrarAltitudeMar ? ponto.y - 46 : ponto.y - 34,
       width: 236,
       child: Align(
