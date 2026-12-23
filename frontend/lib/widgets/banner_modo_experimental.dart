@@ -53,6 +53,19 @@ class _BannerModoExperimentalState extends State<BannerModoExperimental>
     );
   }
 
+  @override
+  void didUpdateWidget(covariant BannerModoExperimental oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.editorDeCroqui, widget.editorDeCroqui)) {
+      oldWidget.editorDeCroqui.notificadorGatilhoRecarregamento.removeListener(
+        _aoDispararRecarregamento,
+      );
+      widget.editorDeCroqui.notificadorGatilhoRecarregamento.addListener(
+        _aoDispararRecarregamento,
+      );
+    }
+  }
+
   void _aoDispararRecarregamento() {
     if (!mounted) return;
     _animacaoController.forward(from: 0.0).then((_) {

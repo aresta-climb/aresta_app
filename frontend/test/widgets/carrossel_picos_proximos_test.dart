@@ -802,6 +802,72 @@ void main() {
         expect(verMaisAcionado, isTrue);
       },
     );
+
+    testWidgets(
+      'didUpdateWidget transfere ouvinte e propaga última localização conhecida ao trocar HomeViewModel',
+      (WidgetTester tester) async {
+        mockGeolocator.currentPositionResult = Position(
+          latitude: -20.0,
+          longitude: -44.0,
+          timestamp: DateTime.now(),
+          accuracy: 5.0,
+          altitude: 1000.0,
+          heading: 0.0,
+          speed: 0.0,
+          speedAccuracy: 0.0,
+          altitudeAccuracy: 0.0,
+          headingAccuracy: 0.0,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: NearbyCragsCarousel(
+                key: const ValueKey('carrossel_swap'),
+                viewModel: viewModel,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('PICO A'), findsWidgets);
+
+        final outroRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
+        outroRepo.activeDataset.value = TopoDataset(
+          availablePicos: [
+            <String, dynamic>{
+              'id': 'pico_novo_vm',
+              'nome': 'Pico Novo VM',
+              'caminhoRelativo': 'picos/pico_novo_vm/compilado.binarypb',
+              'latitude': -20.02,
+              'longitude': -44.02,
+              'isDownloaded': false,
+              'thumbnailUrl': '',
+            },
+          ],
+          downloadedPicos: const [],
+        );
+        final novoViewModel = HomeViewModel(
+          datasetRepo: outroRepo,
+          syncService: fakeSyncService,
+        );
+        addTearDown(novoViewModel.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: NearbyCragsCarousel(
+                key: const ValueKey('carrossel_swap'),
+                viewModel: novoViewModel,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('PICO NOVO VM'), findsWidgets);
+      },
+    );
   });
 
   group('NearbyCragsCarousel - Testes Unitários de Funções Puras', () {
