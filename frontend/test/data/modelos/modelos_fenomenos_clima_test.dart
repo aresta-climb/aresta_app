@@ -414,5 +414,84 @@ void main() {
         throwsFormatException,
       );
     });
+
+    test(
+      'rejeita NaN, Infinity e coordenadas fora de faixa com FormatException em RastroPassadoTempestade, BolhaChuvaRegional e BolhaIncendioRegional',
+      () {
+        const contornoValido = [
+          [-43.1, -19.1],
+          [-42.9, -19.1],
+          [-43.0, -18.9],
+        ];
+        expect(
+          () => RastroPassadoTempestade.deMapa({
+            'horas_atras': double.infinity,
+            'contorno': contornoValido,
+          }),
+          throwsFormatException,
+        );
+        expect(
+          () => BolhaChuvaRegional.deMapa({
+            'id': 'b_nan',
+            'lat': double.nan,
+            'lon': -43.0,
+            'intensidade_mm_h': 2.0,
+            'deslocamento_rumo_graus': 90.0,
+            'deslocamento_kmh': 10.0,
+            'fonte_deslocamento': 'radar',
+            'contorno_externo': contornoValido,
+          }),
+          throwsFormatException,
+        );
+        expect(
+          () => BolhaChuvaRegional.deMapa({
+            'id': 'b_inf',
+            'lat': -19.0,
+            'lon': -43.0,
+            'intensidade_mm_h': double.infinity,
+            'deslocamento_rumo_graus': 90.0,
+            'deslocamento_kmh': 10.0,
+            'fonte_deslocamento': 'radar',
+            'contorno_externo': contornoValido,
+          }),
+          throwsFormatException,
+        );
+        expect(
+          () => BolhaChuvaRegional.deMapa({
+            'id': 'b_bounds',
+            'lat': -95.0,
+            'lon': -43.0,
+            'intensidade_mm_h': 2.0,
+            'deslocamento_rumo_graus': 90.0,
+            'deslocamento_kmh': 10.0,
+            'fonte_deslocamento': 'radar',
+            'contorno_externo': contornoValido,
+          }),
+          throwsFormatException,
+        );
+        expect(
+          () => BolhaIncendioRegional.deMapa({
+            'id': 'f_inf',
+            'lat': -19.0,
+            'lon': -43.0,
+            'potencia_frp_mw': 20.0,
+            'total_focos': double.infinity,
+            'contorno_externo': contornoValido,
+          }),
+          throwsFormatException,
+        );
+        expect(
+          () => BolhaIncendioRegional.deMapa({
+            'id': 'f_bounds',
+            'lat': -19.0,
+            'lon': 220.0,
+            'potencia_frp_mw': 20.0,
+            'total_focos': 3,
+            'contorno_externo': contornoValido,
+          }),
+          throwsFormatException,
+        );
+      },
+    );
   });
 }

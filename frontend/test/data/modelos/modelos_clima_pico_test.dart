@@ -460,5 +460,81 @@ void main() {
         );
       },
     );
+
+    test(
+      'rejeita NaN e Infinity com FormatException em Chuva24hPico, RegistroHistoricoChuvaPico e CotaAltimetricaPico',
+      () {
+        expect(
+          () => Chuva24hPico.deMapa({'status': 'medido', 'mm': double.nan}),
+          throwsFormatException,
+        );
+        expect(
+          () => Chuva24hPico.deMapa({
+            'status': 'medido',
+            'mm': double.infinity,
+          }),
+          throwsFormatException,
+        );
+        expect(
+          () => Chuva24hPico.deMapa({
+            'status': 'medido',
+            'mm': 4.0,
+            'distancia_km': double.nan,
+          }),
+          throwsFormatException,
+        );
+        expect(
+          () => RegistroHistoricoChuvaPico.deMapa({
+            'pico_id': 'p1',
+            'data': '2026-11-25',
+            'status': 'medido',
+            'mm': 4.0,
+            'distancia_km': double.infinity,
+          }),
+          throwsFormatException,
+        );
+        expect(
+          () => CotaAltimetricaPico.deMapa({
+            'altitude_base_m': double.nan,
+            'altitude_pico_m': 1200,
+          }),
+          throwsFormatException,
+        );
+        expect(
+          () => CotaAltimetricaPico.deMapa({
+            'altitude_base_m': 800,
+            'altitude_pico_m': 1200,
+            'altitude_ponto_m': double.infinity,
+          }),
+          throwsFormatException,
+        );
+        expect(
+          () => CotaAltimetricaPico.deMapa({
+            'altitude_base_m': 800,
+            'altitude_pico_m': 1200,
+            'dimensao_grade': double.nan,
+            'grade_dem_m': [800, 900, 1000, 1100],
+          }),
+          throwsFormatException,
+        );
+        expect(
+          () => CotaAltimetricaPico.deMapa({
+            'altitude_base_m': 800,
+            'altitude_pico_m': 1200,
+            'raio_grade_graus': double.infinity,
+            'grade_dem_m': [800, 900, 1000, 1100],
+          }),
+          throwsFormatException,
+        );
+        expect(
+          () => CotaAltimetricaPico.deMapa({
+            'altitude_base_m': 800,
+            'altitude_pico_m': 1200,
+            'grade_dem_m': [double.nan, 900, 1000, 1100],
+          }),
+          throwsFormatException,
+        );
+      },
+    );
   });
 }

@@ -97,6 +97,7 @@ class RastroPassadoTempestade {
     final horas = mapa['horas_atras'];
     final contornoBruto = mapa['contorno'];
     if (horas is! num ||
+        !horas.toDouble().isFinite ||
         horas <= 0 ||
         contornoBruto is! List ||
         contornoBruto.length < 3) {
@@ -256,10 +257,19 @@ class BolhaChuvaRegional {
         id.isEmpty ||
         lat is! num ||
         lon is! num ||
+        !lat.toDouble().isFinite ||
+        !lon.toDouble().isFinite ||
+        lat < -90.0 ||
+        lat > 90.0 ||
+        lon < -180.0 ||
+        lon > 180.0 ||
         mmHora is! num ||
+        !mmHora.toDouble().isFinite ||
         mmHora < 0 ||
         rumo is! num ||
+        !rumo.toDouble().isFinite ||
         velKmh is! num ||
+        !velKmh.toDouble().isFinite ||
         velKmh < 0 ||
         (fonteDeslocamento != 'radar' && fonteDeslocamento != 'indisponivel') ||
         contornoBruto is! List ||
@@ -433,9 +443,17 @@ class BolhaIncendioRegional {
         id.isEmpty ||
         lat is! num ||
         lon is! num ||
+        !lat.toDouble().isFinite ||
+        !lon.toDouble().isFinite ||
+        lat < -90.0 ||
+        lat > 90.0 ||
+        lon < -180.0 ||
+        lon > 180.0 ||
         frp is! num ||
+        !frp.toDouble().isFinite ||
         frp <= 0 ||
         focos is! num ||
+        !focos.toDouble().isFinite ||
         focos < 1 ||
         contornoBruto is! List ||
         contornoBruto.length < 3) {
