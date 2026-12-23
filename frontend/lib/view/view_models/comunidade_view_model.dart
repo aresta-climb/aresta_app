@@ -27,7 +27,8 @@ class ItemCanalComunidade {
   });
 
   /// Dispara a navegação para o link externo com rastreamento e tratamento de erros.
-  Future<bool> executar() => abrirLinkExterno(url, rotulo);
+  Future<bool> executar() =>
+      abrirLinkExterno(url, rotulo, origem: 'comunidade');
 }
 
 /// Modelo de apresentação para a página de comunidade ([ComunidadePage]).

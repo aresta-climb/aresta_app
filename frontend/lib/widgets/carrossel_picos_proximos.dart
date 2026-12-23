@@ -578,7 +578,11 @@ class _NearbyCragsCarouselState extends State<NearbyCragsCarousel> {
               dados: pico.paraCardCroquiViewModel(),
               downloadingCrags: widget.viewModel.downloadingCrags,
               onDownload: () => _handleDownload(pico.id, pico.nome),
-              onOpen: () => widget.viewModel.abrirPico(context, pico.id),
+              onOpen: () => widget.viewModel.abrirPico(
+                context,
+                pico.id,
+                origem: 'home_picos_proximos',
+              ),
             ),
           ),
         );

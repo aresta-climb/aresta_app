@@ -266,6 +266,10 @@ void main() {
         'offline',
       );
       expect(
+        mockTelemetry.recordedParams['acao_croqui']!['detalhe'],
+        'offline',
+      );
+      expect(
         mockTelemetry.recordedParams['acao_croqui']!['primeira_visita'],
         'true',
       );
@@ -275,7 +279,7 @@ void main() {
       );
 
       // Segunda visita ao mesmo pico na mesma sessão: dispara novamente apenas 1 vez,
-      // com primeira_visita 'false' e camada de resolução 'memoria'
+      // com primeira_visita 'false', camada de resolução 'memoria' e detalhe preservado como 'offline'
       mockTelemetry.clear();
       await tester.runAsync(() async {
         await handlePicoSelection(context, mockRepo, dummyPico, source: 'home');
@@ -294,6 +298,10 @@ void main() {
       expect(
         mockTelemetry.recordedParams['acao_croqui']!['modo_acesso'],
         'memoria',
+      );
+      expect(
+        mockTelemetry.recordedParams['acao_croqui']!['detalhe'],
+        'offline',
       );
     },
   );
@@ -375,6 +383,10 @@ void main() {
       expect(
         mockTelemetry.recordedParams['acao_croqui']!['modo_acesso'],
         equals('temp_cache'),
+      );
+      expect(
+        mockTelemetry.recordedParams['acao_croqui']!['detalhe'],
+        equals('online'),
       );
       expect(
         mockTelemetry.recordedParams['acao_croqui']!['duracao_ms'],
@@ -1022,12 +1034,19 @@ void main() {
           findsNothing,
         );
 
-        // Ao baixar 1 croqui: seção aparece reativamente e "VER TODOS ->" empilha MeusCroquisNode
+        // Ao baixar 1 croqui: seção aparece reativamente, toque no card registra origem 'home_salvos_offline'
+        // e "VER TODOS ->" empilha MeusCroquisNode
+        final mockTelemetry = MockTelemetryService();
+        TelemetryService.instance = mockTelemetry;
         final croquiSalvo = Croqui(
           id: 'serra_cipo',
           nome: 'Serra do Cipó',
           picos: [Pico(nome: 'Serra do Cipó', estado: 'MG')],
         );
+        final dirSalvo = Directory('${tempDir.path}/downloads/serra_cipo')
+          ..createSync(recursive: true);
+        File('${dirSalvo.path}/compilado.binarypb')
+            .writeAsBytesSync(croquiSalvo.writeToBuffer());
         mockRepo.activeDataset.value = TopoDataset(
           availablePicos: [],
           croquisBaixados: [croquiSalvo],
@@ -1039,11 +1058,23 @@ void main() {
           find.byKey(const Key('secao_croquis_salvos_home')),
           findsOneWidget,
         );
-        await tester.tap(
-          find.byKey(const Key('card_home_croqui_salvo_serra_cipo')),
-        );
+        await tester.runAsync(() async {
+          await tester.tap(
+            find.byKey(const Key('card_home_croqui_salvo_serra_cipo')),
+          );
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        });
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 350));
+
+        expect(
+          mockTelemetry.recordedParams['acao_croqui']?['origem'],
+          equals('home_salvos_offline'),
+        );
+        expect(
+          mockTelemetry.recordedParams['acao_croqui']?['detalhe'],
+          equals('offline'),
+        );
 
         tree.navigateTo(const HomeNode());
         await tester.pumpAndSettle();

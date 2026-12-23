@@ -165,6 +165,10 @@ void main() {
           equals('offline'),
         );
         expect(
+          mockTelemetry.recordedParams['acao_croqui']!['detalhe'],
+          equals('offline'),
+        );
+        expect(
           mockTelemetry.recordedParams['acao_croqui']!['primeira_visita'],
           equals('true'),
         );
@@ -177,6 +181,24 @@ void main() {
               .where((t) => t.nome == 'abrir_croqui')
               .length,
           equals(1),
+        );
+
+        // Segunda abertura em memória na mesma sessão: preserva detalhe 'offline' mesmo com modo_acesso 'memoria'
+        mockTelemetry.clear();
+        final contextoScaffold = tester.element(find.byType(Scaffold));
+        await tester.runAsync(() async {
+          await viewModel.abrirCroqui(contextoScaffold, 'pico_meus_croquis_1');
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        });
+        await tester.pump();
+        await tester.pump();
+        expect(
+          mockTelemetry.recordedParams['acao_croqui']!['modo_acesso'],
+          equals('memoria'),
+        );
+        expect(
+          mockTelemetry.recordedParams['acao_croqui']!['detalhe'],
+          equals('offline'),
         );
       },
     );

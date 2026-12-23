@@ -802,6 +802,62 @@ void main() {
         expect(verMaisAcionado, isTrue);
       },
     );
+
+    testWidgets(
+      'Ao tocar em um card do carrossel de picos próximos, registra telemetria com origem home_picos_proximos e detalhe offline',
+      (WidgetTester tester) async {
+        final mockTelemetry = MockTelemetryService();
+        TelemetryService.instance = mockTelemetry;
+
+        final croquiB = Croqui(
+          id: 'pico_b',
+          nome: 'Pico B',
+          picos: [Pico(nome: 'Pico B')],
+        );
+        final dirB = Directory('${tempDir.path}/downloads/pico_b')
+          ..createSync(recursive: true);
+        File('${dirB.path}/compilado.binarypb')
+            .writeAsBytesSync(croquiB.writeToBuffer());
+
+        mockGeolocator.currentPositionResult = Position(
+          latitude: -22.0,
+          longitude: -45.0,
+          timestamp: DateTime.now(),
+          accuracy: 5.0,
+          altitude: 1000.0,
+          heading: 0.0,
+          speed: 0.0,
+          speedAccuracy: 0.0,
+          altitudeAccuracy: 0.0,
+          headingAccuracy: 0.0,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: NearbyCragsCarousel(viewModel: viewModel),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.runAsync(() async {
+          await tester.tap(find.text('PICO B').first);
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        });
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(
+          mockTelemetry.recordedParams['acao_croqui']?['origem'],
+          equals('home_picos_proximos'),
+        );
+        expect(
+          mockTelemetry.recordedParams['acao_croqui']?['detalhe'],
+          equals('offline'),
+        );
+      },
+    );
   });
 
   group('NearbyCragsCarousel - Testes Unitários de Funções Puras', () {

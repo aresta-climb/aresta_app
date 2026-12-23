@@ -144,10 +144,11 @@ class TelemetryService {
   ///
   /// - [idCroqui]: Identificador único do croqui.
   /// - [acao]: Ação realizada (ex: `'abrir_croqui'`, `'buscar'`).
-  /// - [origem]: Origem de navegação (ex: `'home'`, `'explorar'`, `'meus_croquis'`).
-  /// - [modoAcesso]: Modo de acesso do croqui (`'offline'`, `'online'`, `'memoria'`, `'temp_cache'` ou `'cdn_online'`).
+  /// - [origem]: Origem de navegação (ex: `'home_salvos_offline'`, `'home_picos_proximos'`, `'explorar'`, `'meus_croquis'`).
+  /// - [modoAcesso]: Camada de leitura do croqui (`'offline'`, `'online'`, `'memoria'`, `'temp_cache'` ou `'cdn_online'`).
   /// - [primeiraVisita]: Indica se é a primeira vez que o usuário abre este croqui específico no dispositivo.
   /// - [duracaoMs]: Duração em milissegundos até a interatividade da página.
+  /// - [detalhe]: Status de disponibilidade do croqui (`'offline'` se baixado permanentemente ou `'online'` se sob demanda), preservado mesmo quando a leitura ocorre em `'memoria'`.
   Future<void> logAcaoCroqui(
     String idCroqui,
     String acao, {
@@ -155,6 +156,7 @@ class TelemetryService {
     String? modoAcesso,
     bool? primeiraVisita,
     int? duracaoMs,
+    String? detalhe,
   }) {
     final params = <String, Object>{'id_croqui': idCroqui, 'acao': acao};
     if (origem != null) {
@@ -168,6 +170,9 @@ class TelemetryService {
     }
     if (duracaoMs != null) {
       params['duracao_ms'] = duracaoMs;
+    }
+    if (detalhe != null) {
+      params['detalhe'] = detalhe;
     }
     return _logEvent('acao_croqui', params);
   }

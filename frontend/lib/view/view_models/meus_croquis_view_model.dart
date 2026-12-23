@@ -98,6 +98,7 @@ class MeusCroquisViewModel extends ChangeNotifier {
           modoAcesso: camadaResolucao,
           primeiraVisita: primeiraVisita,
           duracaoMs: duracaoMs,
+          detalhe: 'offline',
         ),
       );
       datasetRepo.updatePriorityAfterNavigation(cragId);
