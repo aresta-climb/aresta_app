@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:frontend/services/firebase/remote_config.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -43,9 +44,7 @@ class AppVersionChecker extends StatefulWidget {
     required bool isIOS,
   }) {
     if (isIOS) {
-      return remoteConfig.storeUrlIos.isNotEmpty
-          ? remoteConfig.storeUrlIos
-          : 'https://apps.apple.com/app/idXXXXXXXXX';
+      return remoteConfig.storeUrlIos.trim();
     } else {
       return 'market://details?id=app.escalada.croquis';
     }
@@ -131,14 +130,18 @@ class _AppVersionCheckerState extends State<AppVersionChecker> {
     }
   }
 
+  bool get _ehPlataformaIos =>
+      defaultTargetPlatform == TargetPlatform.iOS || Platform.isIOS;
+
   /// Abre a loja de aplicativos correta baseado no sistema operacional do dispositivo.
   void _launchStore() {
     final remoteConfig =
         _effectiveRemoteConfig ?? RemoteConfigService.instance;
     final url = AppVersionChecker.getStoreUrl(
       remoteConfig,
-      isIOS: Platform.isIOS,
+      isIOS: _ehPlataformaIos,
     );
+    if (url.isEmpty) return;
     launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
   }
 
@@ -149,12 +152,18 @@ class _AppVersionCheckerState extends State<AppVersionChecker> {
     final hardMinVersion = remoteConfig.hardMinVersion;
     final softMinVersion = remoteConfig.softMinVersion;
     final recommendedVersion = remoteConfig.recommendedVersion;
+    final temUrlLoja = AppVersionChecker.getStoreUrl(
+      remoteConfig,
+      isIOS: _ehPlataformaIos,
+    ).isNotEmpty;
 
     // Se for exigida atualização crítica (Hard Block), substitui a visualização pelo bloqueio total
     if (hardMinVersion > 0 &&
         _currentBuildNumber > 0 &&
         _currentBuildNumber < hardMinVersion) {
-      return AppVersionHardBlockScreen(onUpdatePressed: _launchStore);
+      return AppVersionHardBlockScreen(
+        onUpdatePressed: temUrlLoja ? _launchStore : null,
+      );
     }
 
     final bool showSoftBanner =
@@ -218,14 +227,15 @@ class _AppVersionCheckerState extends State<AppVersionChecker> {
                         ),
                       ),
                     ),
-                    TextButton(
-                      onPressed: _launchStore,
-                      style: TextButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        visualDensity: VisualDensity.compact,
+                    if (temUrlLoja)
+                      TextButton(
+                        onPressed: _launchStore,
+                        style: TextButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        child: Text(context.textos.sistema.atualizar),
                       ),
-                      child: Text(context.textos.sistema.atualizar),
-                    ),
                   ],
                 ),
               ),
@@ -242,9 +252,9 @@ class _AppVersionCheckerState extends State<AppVersionChecker> {
 
 /// Widget standalone da tela de bloqueio duro, extraído para permitir testes manuais e modularidade.
 class AppVersionHardBlockScreen extends StatelessWidget {
-  final VoidCallback onUpdatePressed;
+  final VoidCallback? onUpdatePressed;
 
-  const AppVersionHardBlockScreen({super.key, required this.onUpdatePressed});
+  const AppVersionHardBlockScreen({super.key, this.onUpdatePressed});
 
   @override
   Widget build(BuildContext context) {
@@ -290,29 +300,31 @@ class AppVersionHardBlockScreen extends StatelessWidget {
                   ),
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: 48),
-                SizedBox(
-                  width: double.infinity,
-                  height: 56,
-                  child: FilledButton(
-                    onPressed: onUpdatePressed,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: Colors.red.shade900,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+                if (onUpdatePressed != null) ...[
+                  const SizedBox(height: 48),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 56,
+                    child: FilledButton(
+                      onPressed: onUpdatePressed,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: Colors.red.shade900,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        elevation: 0,
                       ),
-                      elevation: 0,
-                    ),
-                    child: Text(
-                      context.textos.sistema.atualizarAgora,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
+                      child: Text(
+                        context.textos.sistema.atualizarAgora,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   ),
-                ),
+                ],
               ],
             ),
           ),

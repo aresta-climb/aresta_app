@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/widgets/verificador_versao_app.dart';
@@ -365,11 +366,10 @@ void main() {
       },
     );
     test(
-      'getStoreUrl retorna a url correta baseada no Remote Config e Plataforma',
+      'getStoreUrl retorna vazio no iOS sem storeUrlIos configurado (sem placeholder idXXXXXXXXX)',
       () {
         final fakeConfig = FakeRemoteConfigService();
 
-        // Quando vazio, retorna padrão
         fakeConfig._iosUrl = '';
         expect(
           AppVersionChecker.getStoreUrl(fakeConfig, isIOS: false),
@@ -377,10 +377,9 @@ void main() {
         );
         expect(
           AppVersionChecker.getStoreUrl(fakeConfig, isIOS: true),
-          'https://apps.apple.com/app/idXXXXXXXXX',
+          isEmpty,
         );
 
-        // Quando preenchido, retorna o remote config
         fakeConfig._iosUrl = 'https://testflight.apple.com/test';
         expect(
           AppVersionChecker.getStoreUrl(fakeConfig, isIOS: false),
@@ -390,6 +389,41 @@ void main() {
           AppVersionChecker.getStoreUrl(fakeConfig, isIOS: true),
           'https://testflight.apple.com/test',
         );
+      },
+    );
+
+    testWidgets(
+      'oculta botão de loja no banner suave e na AppVersionHardBlockScreen quando URL da loja está vazia no iOS',
+      (WidgetTester tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+        PackageInfo.setMockInitialValues(
+          appName: 'Aresta',
+          packageName: 'app.escalada.croquis',
+          version: '0.2.8',
+          buildNumber: '10',
+          buildSignature: '',
+        );
+
+        final fakeConfig = FakeRemoteConfigService()
+          ..updateVersions(soft: 100)
+          .._iosUrl = '   ';
+        await tester.pumpWidget(
+          MaterialApp(
+            home: AppVersionChecker(
+              remoteConfigService: fakeConfig,
+              child: const Scaffold(body: Text('Conteudo')),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(TextButton), findsNothing);
+
+        fakeConfig.updateVersions(hard: 200);
+        await tester.pumpAndSettle();
+        expect(find.byType(AppVersionHardBlockScreen), findsOneWidget);
+        expect(find.byType(FilledButton), findsNothing);
       },
     );
   });
