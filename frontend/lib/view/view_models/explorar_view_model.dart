@@ -11,6 +11,7 @@ import '../../idioma/tradutor_app.dart';
 import '../../services/clima/localizador_gps_usuario.dart';
 import '../../services/clima/servico_clima_altimetria.dart';
 import '../../services/dataset/modelos/metadados_indice.dart';
+import '../../services/firebase/app_logger.dart';
 import '../../services/firebase/telemetria.dart';
 import '../../services/http/servico_download_segundo_plano.dart';
 import '../../services/http/sync_service.dart';
@@ -112,7 +113,11 @@ class ExplorarViewModel extends ChangeNotifier {
     ControladorIdiomaApp.instancia.notificadorIdioma.addListener(_notificarSeAtivo);
     _preferenciaBeta.notificadorAtivo.addListener(_aoAlterarPreferenciaBeta);
     _servicoClima.addListener(_aoAtualizarClima);
-    unawaited(_inicializarDadosAuxiliares());
+    AppLogger.instance.supervisionar(
+      _inicializarDadosAuxiliares(),
+      '[ExplorarViewModel] Falha ao inicializar dados auxiliares',
+      classificarRede: true,
+    );
   }
 
   /// Indica se o usuário habilitou nas Configurações o novo modo Globo 3D + Clima Beta.
@@ -149,7 +154,11 @@ class ExplorarViewModel extends ChangeNotifier {
       _timerAtualizacaoClima = null;
       _radarClimaMapaAtivo = false;
     } else {
-      unawaited(_hidratarClimaSeBetaAtivo());
+      AppLogger.instance.supervisionar(
+        _hidratarClimaSeBetaAtivo(),
+        '[ExplorarViewModel] Falha ao hidratar clima ao ativar modo experimental',
+        classificarRede: true,
+      );
     }
     notifyListeners();
   }
@@ -184,7 +193,10 @@ class ExplorarViewModel extends ChangeNotifier {
     }
   }
 
-  void _aoMudarCatalogo() => unawaited(recarregarPerfisGrauCatalogo());
+  void _aoMudarCatalogo() => AppLogger.instance.supervisionar(
+        recarregarPerfisGrauCatalogo(),
+        '[ExplorarViewModel] Falha ao recarregar perfis de grau do catálogo',
+      );
 
   void _aoAtualizarDataset() {
     _cacheProximidadePorId = null;
@@ -195,10 +207,11 @@ class ExplorarViewModel extends ChangeNotifier {
 
   void _dispararSincronizacaoClimaOportunista({bool forcar = false}) {
     if (!_preferenciaBeta.ativo || !_servicoClima.inicializado || _descartado) return;
-    unawaited(_servicoClima.sincronizarSeNecessario(
-      forcar: forcar,
-      idsPicosCatalogo: _idsPicosComCoordenada,
-    ));
+    AppLogger.instance.supervisionar(
+      _servicoClima.sincronizarSeNecessario(forcar: forcar, idsPicosCatalogo: _idsPicosComCoordenada),
+      '[ExplorarViewModel] Falha na sincronização oportunista de clima',
+      classificarRede: true,
+    );
   }
 
   void _aoAtualizarClima() {
@@ -512,20 +525,14 @@ class ExplorarViewModel extends ChangeNotifier {
   }
 
   /// Calcula o destino geográfico e o nível de detalhe alvo para voar até um pico selecionado na gaveta.
-  ({
-    double latitude,
-    double longitude,
-    double? altitudeBaseMetros,
-    double destinoLod,
-  })? calcularDestinoVooPico(String picoId, {required double lodAtual}) {
+  ({double latitude, double longitude, double? altitudeBaseMetros, double destinoLod})? calcularDestinoVooPico(String picoId, {required double lodAtual}) {
     for (final m in picosFiltrados) {
       if (m.id != picoId) continue;
       if (m.latitude == null || m.longitude == null) return null;
       return (
         latitude: m.latitude!,
         longitude: m.longitude!,
-        altitudeBaseMetros:
-            obterCotaAltimetricaPico(picoId)?.altitudeBaseMetros.toDouble(),
+        altitudeBaseMetros: obterCotaAltimetricaPico(picoId)?.altitudeBaseMetros.toDouble(),
         destinoLod: lodAtual >= 2.25 ? 3.65 : math.max(2.35, lodAtual),
       );
     }
@@ -569,11 +576,7 @@ class ExplorarViewModel extends ChangeNotifier {
   /// Sugestões rápidas clicáveis na barra de pesquisa (exibidas apenas com Globo Beta e localização ativos).
   List<MetadadosIndice> get sugestoesBuscaComLocalizacao {
     final dataset = repositorioDataset.activeDataset.value;
-    if (!_preferenciaBeta.ativo ||
-        localizacaoUsuarioAtiva == null ||
-        dataset == null) {
-      return const [];
-    }
+    if (!_preferenciaBeta.ativo || localizacaoUsuarioAtiva == null || dataset == null) return const [];
     return FiltradorCatalogoExplorar.sugerirCroquisPorBuscaProximidade(
       todos: dataset.metadadosDisponiveis,
       termoBusca: _termoBusca,
@@ -581,23 +584,17 @@ class ExplorarViewModel extends ChangeNotifier {
     );
   }
 
-  /// Seleciona um croqui clicado nas sugestões da busca (com GPS ativo), forçando o modo dividido,
-  /// rolando a lista inferior até o cartão correspondente e solicitando a rota rodoviária até o pico.
+  /// Seleciona um croqui clicado nas sugestões da busca (com GPS ativo), forçando o modo dividido e rota.
   void selecionarCroquiNaBuscaComLocalizacao(String picoId) {
     if (localizacaoUsuarioAtiva == null) return;
     _timerDebounce?.cancel();
     _termoBusca = '';
-    if (!picosFiltrados.any((m) => m.id == picoId)) {
-      _limparFiltrosInterno();
-    }
+    if (!picosFiltrados.any((m) => m.id == picoId)) _limparFiltrosInterno();
     _picoSelecionadoId = picoId;
     notifyListeners();
     _solicitacaoModoDivididoAutoScroll.value++;
     _sequenciaRotaBusca++;
-    _solicitacaoRotaBuscaUsuario.value = (
-      picoId: picoId,
-      sequencia: _sequenciaRotaBusca,
-    );
+    _solicitacaoRotaBuscaUsuario.value = (picoId: picoId, sequencia: _sequenciaRotaBusca);
   }
 
   void alterarTermoBusca(String novoTermo) {
