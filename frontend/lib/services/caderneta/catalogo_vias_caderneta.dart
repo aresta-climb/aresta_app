@@ -39,6 +39,8 @@ class CatalogoViasCaderneta extends ChangeNotifier {
 
   final Map<String, _DadosEscaladaCatalogo> _cacheCatalogo = {};
   int? _versaoCatalogoHidratada;
+  Future<void>? _atualizacaoEmVoo;
+  bool _reexecutarAposVoo = false;
   bool _descartado = false;
 
   /// Cria o índice reativo de vias e inicia a escuta da caderneta e do catálogo local.
@@ -78,8 +80,28 @@ class CatalogoViasCaderneta extends ChangeNotifier {
   }
 
   /// Sincroniza o cache em memória com os registros do SQLite (`catalogo.db`)
-  /// para todos os `escaladaUid` presentes na caderneta do usuário.
-  Future<void> atualizar() async {
+  /// para todos os `escaladaUid` presentes na caderneta do usuário, coalescendo chamadas concorrentes.
+  Future<void> atualizar() {
+    if (_catalogo == null || _descartado) return Future<void>.value();
+    if (_atualizacaoEmVoo != null) {
+      _reexecutarAposVoo = true;
+      return _atualizacaoEmVoo!;
+    }
+    return _atualizacaoEmVoo = _executarCicloAtualizacao();
+  }
+
+  Future<void> _executarCicloAtualizacao() async {
+    try {
+      do {
+        _reexecutarAposVoo = false;
+        await _atualizarUmaPassada();
+      } while (_reexecutarAposVoo && !_descartado);
+    } finally {
+      _atualizacaoEmVoo = null;
+    }
+  }
+
+  Future<void> _atualizarUmaPassada() async {
     final catalogo = _catalogo;
     if (catalogo == null || _descartado) return;
 
@@ -96,11 +118,15 @@ class CatalogoViasCaderneta extends ChangeNotifier {
 
     var alterou = invalidarCache && _cacheCatalogo.isNotEmpty;
 
-    for (final uid in uidsDistintos) {
-      if (proximoCache.containsKey(uid)) continue;
-      final item = await catalogo.obterItemPorUid(uid);
+    final uidsFaltantes = uidsDistintos
+        .where((uid) => !proximoCache.containsKey(uid))
+        .toList(growable: false);
+    if (uidsFaltantes.isNotEmpty) {
+      final itensPorUid = await catalogo.obterItensPorUids(uidsFaltantes);
       if (_descartado) return;
-      if (item != null) {
+      for (final uid in uidsFaltantes) {
+        final item = itensPorUid[uid];
+        if (item == null) continue;
         final novo = _DadosEscaladaCatalogo(
           nome: item.nome,
           grau: normalizarGrauEscalada(
