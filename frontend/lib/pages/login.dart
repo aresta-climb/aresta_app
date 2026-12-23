@@ -81,7 +81,7 @@ class _LoginPageState extends State<LoginPage> {
       if (!concluido || !mounted) return;
     }
     if (mounted && _vm.aoAutenticarComSucesso == null) {
-      AppNav.toPerfil(context);
+      AppNav.concluirPosAutenticacao(context);
     }
   }
 
