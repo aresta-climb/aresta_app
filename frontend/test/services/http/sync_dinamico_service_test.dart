@@ -1134,5 +1134,48 @@ void main() {
         );
       },
     );
+
+    test(
+      'supervisiona aoRetornarAoPrimeiroPlano e ticks de iniciarAgendamentoPeriodico contra falha inesperada de I/O local sem vazar erro na Zone',
+      () async {
+        final loggerLocal = AppLogger.instance as MockAppLogger;
+        loggerLocal.recordedErrors.clear();
+
+        const storage = SyncStorage();
+        final clienteOffline = ClienteHttpAresta.paraTestes(
+          MockClient((_) async => throw const SocketException('Sem rede')),
+        );
+        final servicoDiscoFalho = SyncDinamicoService(
+          uriBase: Uri.parse('https://dinamico.arestaclimb.com'),
+          buscadorIndice: BuscadorIndiceEtag(
+            client: clienteOffline,
+            retryDelay: Duration.zero,
+          ),
+          armazemArtefato: ArmazemArtefatoSha256(
+            storage: storage,
+            network: SyncNetwork(clienteOffline, Duration.zero),
+          ),
+          storage: storage,
+          obterDiretorioDocumentos: () async =>
+              throw const FileSystemException('Diretório de documentos inacessível'),
+          obterDiretorioTemporario: () async => dirTemp,
+          intervaloSincronizacao: const Duration(milliseconds: 35),
+          relogio: () => agoraSimulado,
+        );
+        addTearDown(servicoDiscoFalho.dispose);
+
+        final errosZona = <Object>[];
+        await runZonedGuarded(() async {
+          servicoDiscoFalho.aoRetornarAoPrimeiroPlano();
+          await Future<void>.delayed(const Duration(milliseconds: 90));
+          servicoDiscoFalho.pararAgendamentoPeriodico();
+        }, (erro, _) {
+          errosZona.add(erro);
+        });
+
+        expect(errosZona, isEmpty);
+        expect(loggerLocal.recordedErrors, isNotEmpty);
+      },
+    );
   });
 }

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/catalogo.dart';
@@ -11,11 +12,20 @@ import 'package:frontend/data/modelos/tipo_escalada.dart';
 import 'package:frontend/services/caderneta/catalogo_vias_caderneta.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/editor_croqui.dart';
+import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import '../../mocks/mock_app_logger.dart';
+
+class _RepositorioCatalogoFalha extends RepositorioCatalogo {
+  @override
+  Future<ItemCatalogoBusca?> obterItemPorUid(String uid) async {
+    throw StateError('Banco SQLite do catálogo indisponível');
+  }
+}
 
 class _PathProviderTemporarioFake extends Fake
     with MockPlatformInterfaceMixin
@@ -410,5 +420,48 @@ void main() {
 
       catalogoVias.dispose();
     });
+
+    test(
+      'supervisiona chamadas unawaited de atualizar() no construtor e em _aoMudarFonteDeDados reportando ao AppLogger',
+      () async {
+        final mockLogger = MockAppLogger();
+        AppLogger.instance = mockLogger;
+        addTearDown(AppLogger.resetForTesting);
+
+        await repoCaderneta.salvarCadena(
+          Cadena.criar(
+            escaladaUid: 'viaFalhaSql01',
+            dataAscensao: DateTime(2026, 10, 10),
+            tipoAscensao: TipoAscensao.aVista,
+            tipoEscalada: TipoEscalada.guiado,
+          ),
+        );
+
+        final errosZona = <Object>[];
+        await runZonedGuarded(() async {
+          final catalogoVias = CatalogoViasCaderneta(
+            repositorioCaderneta: repoCaderneta,
+            repositorioCatalogo: _RepositorioCatalogoFalha(),
+          );
+          addTearDown(catalogoVias.dispose);
+          await Future<void>.delayed(const Duration(milliseconds: 35));
+
+          await repoCaderneta.salvarCadena(
+            Cadena.criar(
+              escaladaUid: 'viaFalhaSql02',
+              dataAscensao: DateTime(2026, 10, 11),
+              tipoAscensao: TipoAscensao.flash,
+              tipoEscalada: TipoEscalada.guiado,
+            ),
+          );
+          await Future<void>.delayed(const Duration(milliseconds: 35));
+        }, (erro, _) {
+          errosZona.add(erro);
+        });
+
+        expect(errosZona, isEmpty);
+        expect(mockLogger.recordedErrors.length, greaterThanOrEqualTo(2));
+      },
+    );
   });
 }
