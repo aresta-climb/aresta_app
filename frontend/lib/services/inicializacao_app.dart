@@ -98,6 +98,9 @@ Future<bool> setupAppServices(
   SyncService syncService, {
   Workmanager? workmanager,
   SyncDinamicoService? syncDinamicoService,
+  bool permitirRedeRemota = true,
+  int? acceptedLegalVersion,
+  int versaoLegalExigida = 0,
 }) async {
   // Cancela com segurança qualquer migração em segundo plano ativa (Foreground Takeover)
   await MigracaoBackgroundOrchestrator.cancelarMigracaoSegundoPlano(
@@ -110,12 +113,19 @@ Future<bool> setupAppServices(
     if (syncDinamicoService != null) syncDinamicoService.inicializar(),
   ]);
 
+  final termosAceitos =
+      versaoLegalExigida <= 0 ||
+      (acceptedLegalVersion ?? 0) >= versaoLegalExigida;
   final needsMigration = await syncService.checkNeedsMigration();
-  if (!needsMigration) {
+  if (!needsMigration && permitirRedeRemota && termosAceitos) {
     // Roda em background sem bloquear o fluxo principal (independente da flag beta)
     syncService.syncIndex();
     if (syncDinamicoService != null) {
-      unawaited(syncDinamicoService.sincronizar());
+      AppLogger.instance.supervisionar(
+        syncDinamicoService.sincronizar(),
+        '[InicializacaoApp] Falha ao sincronizar índice dinâmico no boot',
+        classificarRede: true,
+      );
     }
   }
   return needsMigration;
@@ -191,11 +201,15 @@ class ResultadoResolucaoColdStart {
   /// Metadados da entidade/croqui quando o link inicial aponta para um croqui não baixado e sem conexão.
   final ItemCatalogoBusca? itemSemConexaoInicial;
 
+  /// Link inicial de prévia experimental retido para confirmação explícita após a montagem da UI.
+  final Uri? linkPreviaPendenteConfirmacao;
+
   const ResultadoResolucaoColdStart({
     required this.treeController,
     this.linkInicialProcessado,
     this.mensagemAvisoInicial,
     this.itemSemConexaoInicial,
+    this.linkPreviaPendenteConfirmacao,
   });
 }
 
@@ -211,8 +225,14 @@ Future<ResultadoResolucaoColdStart> resolverDestinoInicialColdStart(
   AppLinks? appLinks,
   SyncService? syncService,
   TreeNavigationController? treeController,
+  int? acceptedLegalVersion,
+  int versaoLegalExigida = 0,
 }) async {
   final controller = treeController ?? TreeNavigationController();
+  if (versaoLegalExigida > 0 &&
+      (acceptedLegalVersion ?? 0) < versaoLegalExigida) {
+    return ResultadoResolucaoColdStart(treeController: controller);
+  }
 
   Uri? initialUri;
 
@@ -230,6 +250,14 @@ Future<ResultadoResolucaoColdStart> resolverDestinoInicialColdStart(
 
   if (initialUri == null) {
     return ResultadoResolucaoColdStart(treeController: controller);
+  }
+
+  if (EditorDeCroqui.extrairCodigoPreviaDeLink(initialUri) != null) {
+    return ResultadoResolucaoColdStart(
+      treeController: controller,
+      linkInicialProcessado: initialUri,
+      linkPreviaPendenteConfirmacao: initialUri,
+    );
   }
 
   String? mensagemAviso;

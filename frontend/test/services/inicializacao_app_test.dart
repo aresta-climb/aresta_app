@@ -1076,6 +1076,60 @@ void main() {
         expect(needsMig2, isTrue);
         await Future<void>.delayed(const Duration(milliseconds: 80));
         expect(chamadasIndiceDinamico, equals(callsAntes));
+
+        // Quando permitirRedeRemota == false (Termos de Uso pendentes), setupAppServices também NÃO dispara syncIndex nem sincronizar()
+        SharedPreferences.setMockInitialValues({
+          'cached_data_version': NetworkConstants.kDataVersion,
+        });
+        final needsMigSemTermos = await setupAppServices(
+          repo,
+          sync,
+          workmanager: wm,
+          syncDinamicoService: syncDinamico,
+          acceptedLegalVersion: 0,
+          versaoLegalExigida: 2,
+        );
+        expect(needsMigSemTermos, isFalse);
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        expect(chamadasIndiceDinamico, equals(callsAntes));
+      },
+    );
+
+    test(
+      'resolverDestinoInicialColdStart ignora deep links antes do aceite vigente dos Termos e retém prévia experimental após aceite',
+      () async {
+        final mockAppLinks = _MockAppLinks();
+        final uriPrevia = Uri.parse('https://previa.arestaclimb.com/k9x2-p83a');
+        when(
+          () => mockAppLinks.getInitialLink(),
+        ).thenAnswer((_) async => uriPrevia);
+
+        final editor = EditorDeCroqui();
+        final repo = DatasetRepository(editorDeCroqui: editor);
+        addTearDown(() => repo.repositorioCatalogo.fechar());
+
+        // Termos pendentes: não consome nem processa link inicial
+        final resultadoSemTermos = await resolverDestinoInicialColdStart(
+          repo,
+          appLinks: mockAppLinks,
+          acceptedLegalVersion: 0,
+          versaoLegalExigida: 2,
+        );
+        expect(resultadoSemTermos.linkInicialProcessado, isNull);
+        expect(resultadoSemTermos.linkPreviaPendenteConfirmacao, isNull);
+
+        // Termos aceitos: retém prévia experimental para confirmação pós-frame
+        final resultado = await resolverDestinoInicialColdStart(
+          repo,
+          appLinks: mockAppLinks,
+          acceptedLegalVersion: 2,
+          versaoLegalExigida: 2,
+        );
+
+        expect(editor.isExperimentalMode.value, isFalse);
+        expect(resultado.treeController.currentNode, isA<HomeNode>());
+        expect(resultado.linkInicialProcessado, equals(uriPrevia));
+        expect(resultado.linkPreviaPendenteConfirmacao, equals(uriPrevia));
       },
     );
   });
