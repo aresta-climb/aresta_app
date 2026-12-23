@@ -18,8 +18,9 @@ Tela de consulta de setores e escaladas de um pico (atende `SetoresNode` e `Indi
 3. **Ordenação (`BarraOrdenacaoExploracao`)**:
    - Opções `[ PADRÃO | GRAU | ALFABÉTICO ]` com inversão `[ ▲ / ▼ ]`.
    - Na aba `Setores`, a ordenação por grau usa a mediana dos pesos das escaladas filtradas de cada setor.
-4. **Ocultação Contextual**:
+4. **Ocultação Contextual e Virtualização**:
    - Setores sem escaladas compatíveis com o filtro ativo são omitidos da lista.
+   - Tanto a aba `Setores` quanto as abas de modalidade utilizam `SliverList.builder` (com pré-agrupamento em `O(V)` das escaladas filtradas por setor/grupo) para construir apenas os cartões visíveis na viewport.
 
 ---
 
