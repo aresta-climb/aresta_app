@@ -208,6 +208,7 @@ class ModalConfirmacaoSaida extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               child: TextButton(
+                key: const Key('btn_sair_sem_salvar_guardiao'),
                 onPressed: onSairSemSalvar,
                 child: Text(
                   context.tr(ChaveTexto.offlineSairSemSalvar),

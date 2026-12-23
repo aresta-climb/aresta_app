@@ -629,6 +629,13 @@ class ExecutorJornadaSmoke {
       '[SmokeCI] 9. Validando CadernetaPage, exclusão de alerta próprio, refresh_token e exclusão de conta...',
     );
     _executarSeContextoMontado(AppNav.home);
+    await _aguardarFrameUi();
+    await pilotoUi.bombarDurante(const Duration(milliseconds: 300));
+    if (pilotoUi.existeElementoVisivelPorKey('btn_sair_sem_salvar_guardiao')) {
+      await pilotoUi.tocarPorKey('btn_sair_sem_salvar_guardiao');
+      await _aguardarFrameUi();
+      await pilotoUi.bombarDurante(const Duration(milliseconds: 300));
+    }
     await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');
     await pilotoUi.bombarDurante(const Duration(milliseconds: 400));
     await pilotoUi.tocarPorKey('btn_nav_perfil');
