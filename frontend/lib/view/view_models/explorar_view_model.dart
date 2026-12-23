@@ -21,7 +21,7 @@ import '../../services/repositorio_dataset.dart';
 import '../../widgets/carrossel_picos_proximos.dart';
 import '../../widgets/explorar/componentes_marcador_globo.dart';
 import '../function_library/funcoes_explorar.dart';
-import '../function_library/funcoes_home.dart' show calcularPicosMaisProximos, formatarDistanciaKm;
+import '../function_library/funcoes_home.dart' show calcularPicosMaisProximos;
 import 'card_croqui_view_model.dart';
 import 'filtrador_catalogo_explorar.dart';
 import 'historico_chuva_pico_view_model.dart';
@@ -81,6 +81,8 @@ class ExplorarViewModel extends ChangeNotifier {
   bool _buscandoLocalizacao = false;
   Map<String, PicoProximo>? _cacheProximidadePorId;
   List<PicoRelevoReferencia>? _cacheReferenciasRelevoCatalogo;
+  List<MetadadosIndice>? _cachePicosFiltrados;
+  int _assinaturaCachePicosFiltrados = 0;
   Map<String, PerfilGrauPico> _perfisGrauPorPico = const {};
 
   final ValueNotifier<int> _solicitacaoScrollSetimoPico = ValueNotifier<int>(0);
@@ -443,46 +445,55 @@ class ExplorarViewModel extends ChangeNotifier {
     return dataset.croquisBaixados.any((c) => c.id == picoId);
   }
 
-  /// Lista de picos filtrados por busca, modalidade, faixa de grau, alcance e offline, ordenados pelo critério ativo.
+  /// Lista memoizada de picos filtrados por busca, modalidade, faixa de grau, alcance e offline.
   List<MetadadosIndice> get picosFiltrados {
     final dataset = repositorioDataset.activeDataset.value;
-    if (dataset == null) return [];
+    if (dataset == null) return const [];
+
+    final assinatura = Object.hash(
+      dataset,
+      _termoBusca,
+      _ordem,
+      Object.hashAllUnordered(_modalidadesAtivas),
+      _minGrauVia,
+      _maxGrauVia,
+      _minGrauBoulder,
+      _maxGrauBoulder,
+      _raioMaximoKm,
+      _apenasSalvosOffline,
+      _latitudeUsuario,
+      _longitudeUsuario,
+      _perfisGrauPorPico,
+      repositorioDataset.calculadoraDistanciaEstrada.value,
+    );
+    final cache = _cachePicosFiltrados;
+    if (cache != null && _assinaturaCachePicosFiltrados == assinatura) {
+      return cache;
+    }
 
     final todosPicos = dataset.metadadosDisponiveis;
-    final proximidadePorId = localizacaoUsuarioAtiva != null
-        ? _obterProximidadePorId(todosPicos)
-        : const <String, PicoProximo>{};
-
-    final filtrados = FiltradorCatalogoExplorar.filtrarPorBuscaDifusa(
-      todosPicos,
-      _termoBusca,
-    ).where((m) {
-      if (!FiltradorCatalogoExplorar.atendeModalidades(m, _modalidadesAtivas)) {
-        return false;
-      }
-      if (!FiltradorCatalogoExplorar.atendeFaixasGrau(
-        metadados: m,
+    final resultado = List<MetadadosIndice>.unmodifiable(
+      FiltradorCatalogoExplorar.filtrarEOrdenarCatalogo(
+        todosPicos: todosPicos,
+        termoBusca: _termoBusca,
+        modalidadesAtivas: _modalidadesAtivas,
         perfisGrauPorPico: _perfisGrauPorPico,
         minGrauVia: _minGrauVia,
         maxGrauVia: _maxGrauVia,
         minGrauBoulder: _minGrauBoulder,
         maxGrauBoulder: _maxGrauBoulder,
-      )) {
-        return false;
-      }
-      if (_apenasSalvosOffline && !estaBaixado(m.id)) return false;
-      if (_raioMaximoKm != null && proximidadePorId.isNotEmpty) {
-        final prox = proximidadePorId[m.id];
-        if (prox == null || prox.distanciaKm > _raioMaximoKm!) return false;
-      }
-      return true;
-    }).toList();
-
-    return FiltradorCatalogoExplorar.ordenarPicosFiltrados(
-      itens: filtrados,
-      ordem: _ordem,
-      proximidadePorId: proximidadePorId,
+        apenasSalvosOffline: _apenasSalvosOffline,
+        estaBaixado: estaBaixado,
+        raioMaximoKm: _raioMaximoKm,
+        proximidadePorId: localizacaoUsuarioAtiva != null
+            ? _obterProximidadePorId(todosPicos)
+            : const <String, PicoProximo>{},
+        ordem: _ordem,
+      ),
     );
+    _cachePicosFiltrados = resultado;
+    _assinaturaCachePicosFiltrados = assinatura;
+    return resultado;
   }
 
   /// Projeta os picos filtrados em marcadores visuais imutáveis para renderização na superfície do globo.
@@ -493,6 +504,7 @@ class ExplorarViewModel extends ChangeNotifier {
               id: m.id,
               nome: m.nome,
               caminhoRelativo: m.caminhoRelativo,
+              estado: m.estado,
               latitude: m.latitude!,
               longitude: m.longitude!,
               cota: obterCotaAltimetricaPico(m.id),
@@ -515,6 +527,7 @@ class ExplorarViewModel extends ChangeNotifier {
             id: m.id,
             nome: m.nome,
             caminhoRelativo: m.caminhoRelativo,
+            estado: m.estado,
             latitude: m.latitude!,
             longitude: m.longitude!,
             cota: obterCotaAltimetricaPico(m.id),
@@ -548,30 +561,11 @@ class ExplorarViewModel extends ChangeNotifier {
         (localizacaoUsuarioAtiva != null && dataset != null && filtrados.isNotEmpty)
             ? _obterProximidadePorId(dataset.metadadosDisponiveis)
             : const <String, PicoProximo>{};
-
-    return filtrados.map((m) {
-      final prox = proximidadePorId[m.id];
-      String textoDist = '';
-      String? distanciaRotaKm;
-      if (prox != null) {
-        if (prox.duracaoMinutos != null) {
-          final estimativa = EstimativaViagemPico(
-            distanciaMetros: prox.distanciaKm * 1000.0,
-            duracaoMinutos: prox.duracaoMinutos,
-          );
-          textoDist = estimativa.formatarBadge();
-          distanciaRotaKm = estimativa.formatarDistanciaKm();
-        } else {
-          textoDist = formatarDistanciaKm(prox.distanciaKm);
-        }
-      }
-      return mapearMetadadosParaCard(
-        m,
-        salvoOffline: estaBaixado(m.id),
-        textoDistancia: textoDist.isNotEmpty ? textoDist : null,
-        distanciaRotaKm: distanciaRotaKm,
-      );
-    }).toList();
+    return FiltradorCatalogoExplorar.projetarCardsPicos(
+      filtrados: filtrados,
+      proximidadePorId: proximidadePorId,
+      estaBaixado: estaBaixado,
+    );
   }
 
   /// Sugestões rápidas clicáveis na barra de pesquisa (exibidas apenas com Globo Beta e localização ativos).
