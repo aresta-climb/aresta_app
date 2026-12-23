@@ -177,5 +177,53 @@ void main() {
 
       vm.dispose();
     });
+
+    test(
+      'calcularPaginaAlvoFling é resiliente a lista vazia de mapas e valores NaN/Infinity',
+      () {
+        final vmVazio = MapasCarrosselViewModel(
+          pico: Pico()..nome = 'Sem Mapas',
+          cragId: 'vazio',
+          mapas: const [],
+        );
+        addTearDown(vmVazio.dispose);
+
+        expect(
+          vmVazio.calcularPaginaAlvoFling(
+            indiceInicio: 0,
+            velocidadePixelsPorSegundoDx: -600.0,
+            paginaAtualControlador: 0.0,
+          ),
+          equals(0),
+        );
+        expect(
+          vmVazio.calcularPaginaAlvoFling(
+            indiceInicio: 0,
+            velocidadePixelsPorSegundoDx: 600.0,
+            paginaAtualControlador: null,
+          ),
+          equals(0),
+        );
+
+        final vmNaoVazio = MapasCarrosselViewModel(
+          pico: Pico()..nome = 'Com Mapas',
+          cragId: 'com_mapas',
+          mapas: const [
+            CarrosselItemData(mapaCaminhoImagem: 'a.webp'),
+            CarrosselItemData(mapaCaminhoImagem: 'b.webp'),
+          ],
+        );
+        addTearDown(vmNaoVazio.dispose);
+
+        expect(
+          vmNaoVazio.calcularPaginaAlvoFling(
+            indiceInicio: 1,
+            velocidadePixelsPorSegundoDx: double.nan,
+            paginaAtualControlador: double.nan,
+          ),
+          equals(1),
+        );
+      },
+    );
   });
 }

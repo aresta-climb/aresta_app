@@ -7,6 +7,7 @@ import '../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../navigation/arvore_navegacao.dart';
 import '../../pages/mapa_interativo.dart';
 import '../../services/firebase/app_logger.dart';
+import '../../utils/matematica_layout_segura.dart';
 import '../../widgets/provedor_imagem_aresta.dart';
 
 /// Assinatura para pré-carregamento assíncrono de imagens de mapa no cache em disco.
@@ -130,16 +131,21 @@ class MapasCarrosselViewModel extends ChangeNotifier {
     required double velocidadePixelsPorSegundoDx,
     required double? paginaAtualControlador,
   }) {
+    if (_mapas.isEmpty) return 0;
     final ultimoIndice = _mapas.length - 1;
-    if (velocidadePixelsPorSegundoDx < -velocidadeMinimaFling) {
-      return (indiceInicio + 1).clamp(0, ultimoIndice);
+    if (velocidadePixelsPorSegundoDx.isFinite) {
+      if (velocidadePixelsPorSegundoDx < -velocidadeMinimaFling) {
+        return clampInteiroSeguro(indiceInicio + 1, 0, ultimoIndice);
+      }
+      if (velocidadePixelsPorSegundoDx > velocidadeMinimaFling) {
+        return clampInteiroSeguro(indiceInicio - 1, 0, ultimoIndice);
+      }
     }
-    if (velocidadePixelsPorSegundoDx > velocidadeMinimaFling) {
-      return (indiceInicio - 1).clamp(0, ultimoIndice);
-    }
-    return (paginaAtualControlador ?? indiceInicio.toDouble())
-        .round()
-        .clamp(0, ultimoIndice);
+    final paginaBase =
+        (paginaAtualControlador != null && paginaAtualControlador.isFinite)
+            ? paginaAtualControlador
+            : indiceInicio.toDouble();
+    return clampInteiroSeguro(paginaBase.round(), 0, ultimoIndice);
   }
 
   /// Resolve o [Mapa], [Setor] e [Grupo] correspondentes a um [item] do carrossel.

@@ -14,6 +14,7 @@ import '../theme/cores_app.dart';
 import '../utils/extrator_detalhes_tecnicos_via.dart';
 import '../utils/filtro_grau_escalada.dart';
 import '../utils/indexador_escaladas.dart';
+import '../utils/matematica_layout_segura.dart';
 import '../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../view/function_library/markdown_offline.dart';
 import '../view/function_library/setor_functions.dart';
@@ -351,9 +352,8 @@ class _SetorPageState extends State<SetorPage> with TickerProviderStateMixin {
                       final collapsedHeight =
                           MediaQuery.of(context).padding.top + kToolbarHeight;
                       const expandedHeight = 300.0;
-                      double t = (top - collapsedHeight) /
-                          (expandedHeight - collapsedHeight);
-                      t = t.clamp(0.0, 1.0);
+                      final faixa = expandedHeight - collapsedHeight;
+                      final t = clampSeguro(faixa > 0 ? (top - collapsedHeight) / faixa : 0.0, 0.0, 1.0);
 
                       return Stack(
                         fit: StackFit.expand,

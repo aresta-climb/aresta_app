@@ -10,6 +10,7 @@ import '../services/firebase/telemetria.dart';
 import '../widgets/compartilhamento/modal_compartilhamento_entidade.dart';
 import '../services/gerenciador_filtros_croqui.dart';
 import '../theme/cores_app.dart';
+import '../utils/matematica_layout_segura.dart';
 import '../utils/extrator_detalhes_tecnicos_via.dart';
 import '../utils/filtro_grau_escalada.dart';
 import '../utils/indexador_escaladas.dart';
@@ -373,9 +374,12 @@ class _GrupoPageState extends State<GrupoPage>
                       final collapsedHeight =
                           MediaQuery.of(context).padding.top + kToolbarHeight;
                       const expandedHeight = 300.0;
-                      double t =
-                          (top - collapsedHeight) / (expandedHeight - collapsedHeight);
-                      t = t.clamp(0.0, 1.0);
+                      final faixa = expandedHeight - collapsedHeight;
+                      final t = clampSeguro(
+                        faixa > 0 ? (top - collapsedHeight) / faixa : 0.0,
+                        0.0,
+                        1.0,
+                      );
 
                       return Stack(
                         fit: StackFit.expand,

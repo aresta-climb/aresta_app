@@ -534,5 +534,39 @@ void main() {
 
     expect(find.text('Boulder V4'), findsOneWidget);
   });
+
+  testWidgets(
+    'SetorPage com capa não produz NaN no cabeçalho colapsável quando padding superior iguala ou excede expandedHeight',
+    (WidgetTester tester) async {
+      final setor = Setor()
+        ..nome = 'Setor Topo Alto'
+        ..caminhoImagemCapa = 'imagens/capa_setor.webp';
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: construirTemaEscuro(),
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(360, 640),
+              padding: EdgeInsets.only(top: 300.0 - kToolbarHeight),
+            ),
+            child: SetorPage(
+              setor: setor,
+              cragId: 'crag_setor_safe',
+              coverProviderFutureOverride: Future<ImageProvider?>.value(null),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('SETOR TOPO ALTO'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('SETOR TOPO ALTO')).dx.isFinite,
+        isTrue,
+      );
+    },
+  );
 }
 
