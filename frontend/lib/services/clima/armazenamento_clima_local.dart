@@ -3,6 +3,7 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'package:path_provider/path_provider.dart';
 
 import '../firebase/app_logger.dart';
@@ -11,8 +12,8 @@ import '../../data/modelos/modelos_clima_pico.dart';
 /// Persistência local com rotação atômica de cópia única de segurança (`atual` + `seguranca`).
 ///
 /// Garante que apenas duas versões coexistam no disco do dispositivo (descartando dados
-/// antigos a cada atualização) e recupera automaticamente a cópia de segurança caso
-/// o arquivo ativo sofra escrita incompleta ou corrupção.
+/// antigos a cada atualização), executa I/O assíncrono não bloqueante e delega a
+/// serialização/decodificação JSON para `Isolate.run` (Princípio IX).
 class ArmazenamentoClimaLocal {
   static const String nomeArquivoAtual = 'clima_altimetria_atual.json';
   static const String nomeArquivoSeguranca = 'clima_altimetria_seguranca.json';
@@ -33,28 +34,26 @@ class ArmazenamentoClimaLocal {
   /// para `seguranca` (descartando cópias antigas) e atualizando `atual` atomicamente.
   Future<void> salvarSnapshot(SnapshotClimaAltimetria snapshot) async {
     final dirBase = await _provedorDiretorioBase();
-    final diretorio = Directory(dirBase);
-    if (!diretorio.existsSync()) {
-      diretorio.createSync(recursive: true);
-    }
+    await Directory(dirBase).create(recursive: true);
 
     final caminhoAtual = '$dirBase/$nomeArquivoAtual';
     final caminhoSeguranca = '$dirBase/$nomeArquivoSeguranca';
     final caminhoTmp = '$caminhoAtual.tmp';
 
-    final jsonTexto = jsonEncode(snapshot.paraMapa());
+    final mapaSnapshot = snapshot.paraMapa();
+    final jsonTexto = await Isolate.run(() => jsonEncode(mapaSnapshot));
     final arquivoTmp = File(caminhoTmp);
     await arquivoTmp.writeAsString(jsonTexto, flush: true);
 
     final arquivoAtual = File(caminhoAtual);
-    final atualValido = _tentarLerArquivo(arquivoAtual);
+    final atualValido = await _tentarLerArquivo(arquivoAtual);
     if (atualValido != null) {
       await arquivoAtual.copy(caminhoSeguranca);
     } else {
       await arquivoTmp.copy(caminhoSeguranca);
     }
 
-    if (arquivoAtual.existsSync()) {
+    if (await arquivoAtual.exists()) {
       await arquivoAtual.delete();
     }
     await arquivoTmp.rename(caminhoAtual);
@@ -64,13 +63,13 @@ class ArmazenamentoClimaLocal {
   Future<SnapshotClimaAltimetria?> lerSnapshot() async {
     final dirBase = await _provedorDiretorioBase();
     final arquivoAtual = File('$dirBase/$nomeArquivoAtual');
-    final lidoAtual = _tentarLerArquivo(arquivoAtual);
+    final lidoAtual = await _tentarLerArquivo(arquivoAtual);
     if (lidoAtual != null) {
       return lidoAtual;
     }
 
     final arquivoSeguranca = File('$dirBase/$nomeArquivoSeguranca');
-    final lidoSeguranca = _tentarLerArquivo(arquivoSeguranca);
+    final lidoSeguranca = await _tentarLerArquivo(arquivoSeguranca);
     if (lidoSeguranca != null) {
       AppLogger.instance.logAviso(
         '[ArmazenamentoClimaLocal] Arquivo atual ausente ou corrompido; restaurando cópia única de segurança.',
@@ -88,12 +87,17 @@ class ArmazenamentoClimaLocal {
     return _tentarLerArquivo(File('$dirBase/$nomeArquivoSeguranca'));
   }
 
-  static SnapshotClimaAltimetria? _tentarLerArquivo(File arquivo) {
-    if (!arquivo.existsSync()) return null;
+  static Future<SnapshotClimaAltimetria?> _tentarLerArquivo(
+    File arquivo,
+  ) async {
+    if (!await arquivo.exists()) return null;
     try {
-      final mapa = jsonDecode(arquivo.readAsStringSync());
-      if (mapa is! Map<String, dynamic>) return null;
-      return SnapshotClimaAltimetria.deMapa(mapa);
+      final conteudo = await arquivo.readAsString();
+      return await Isolate.run(() {
+        final mapa = jsonDecode(conteudo);
+        if (mapa is! Map<String, dynamic>) return null;
+        return SnapshotClimaAltimetria.deMapa(mapa);
+      });
     } catch (_) {
       return null;
     }
@@ -105,13 +109,12 @@ class ArmazenamentoClimaLocal {
   /// Grava atomicamente (via `.tmp`) o histórico de chuva sincronizado para uso offline.
   Future<void> salvarHistoricoChuva(HistoricoChuvaSincronizado historico) async {
     final dirBase = await _provedorDiretorioBase();
-    final diretorio = Directory(dirBase);
-    if (!diretorio.existsSync()) {
-      diretorio.createSync(recursive: true);
-    }
+    await Directory(dirBase).create(recursive: true);
     final caminho = '$dirBase/$nomeArquivoHistoricoChuva';
     final arquivoTmp = File('$caminho.tmp');
-    await arquivoTmp.writeAsString(jsonEncode(historico.paraMapa()), flush: true);
+    final mapaHistorico = historico.paraMapa();
+    final jsonHistorico = await Isolate.run(() => jsonEncode(mapaHistorico));
+    await arquivoTmp.writeAsString(jsonHistorico, flush: true);
     await arquivoTmp.rename(caminho);
   }
 
@@ -120,10 +123,13 @@ class ArmazenamentoClimaLocal {
   Future<HistoricoChuvaSincronizado?> lerHistoricoChuva() async {
     final dirBase = await _provedorDiretorioBase();
     final arquivo = File('$dirBase/$nomeArquivoHistoricoChuva');
-    if (!arquivo.existsSync()) return null;
+    if (!await arquivo.exists()) return null;
     try {
-      return HistoricoChuvaSincronizado.deMapa(
-        Map<String, dynamic>.from(jsonDecode(arquivo.readAsStringSync()) as Map),
+      final conteudo = await arquivo.readAsString();
+      return await Isolate.run(
+        () => HistoricoChuvaSincronizado.deMapa(
+          Map<String, dynamic>.from(jsonDecode(conteudo) as Map),
+        ),
       );
     } catch (e, st) {
       AppLogger.instance.logError(
