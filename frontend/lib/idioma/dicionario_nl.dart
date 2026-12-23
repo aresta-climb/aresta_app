@@ -106,6 +106,9 @@ const Map<ChaveTexto, String> dicionarioHolandes = {
   ChaveTexto.sistemaSessaoPreviaEncerradaTitulo: 'Voorbeeldsessie beëindigd',
   ChaveTexto.sistemaSessaoPreviaEncerradaCorpo:
       'De verbinding met de Desktop Editor is verbroken. Omdat de voorbeeldmodus tijdelijk is, hebben we automatisch de officiële Aresta Climb-catalogus hersteld.',
+  ChaveTexto.sistemaConfirmarPreviaTitulo: 'Experimentele modus openen?',
+  ChaveTexto.sistemaConfirmarPreviaCorpo:
+      'Je staat op het punt de app te verbinden met de experimentele sessie of server "{alvo}". Wil je doorgaan?',
   ChaveTexto.sistemaFaseBetaTitulo: 'Open Bètafase',
   ChaveTexto.sistemaFaseBetaIntro:
       'Aresta Climb is een onafhankelijk initiatief dat actief samen met de klimgemeenschap wordt ontwikkeld.',

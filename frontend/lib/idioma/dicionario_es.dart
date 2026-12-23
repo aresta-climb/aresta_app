@@ -104,6 +104,9 @@ const Map<ChaveTexto, String> dicionarioEspanhol = {
   ChaveTexto.sistemaSessaoPreviaEncerradaTitulo: 'Sesión de Vista Previa Cerrada',
   ChaveTexto.sistemaSessaoPreviaEncerradaCorpo:
       'La conexión con el Editor de Escritorio ha finalizado. Como la vista previa es temporal, restauramos automáticamente el catálogo oficial de Aresta Climb.',
+  ChaveTexto.sistemaConfirmarPreviaTitulo: '¿Entrar en Modo Experimental?',
+  ChaveTexto.sistemaConfirmarPreviaCorpo:
+      'Estás a punto de conectar la aplicación a la sesión o servidor experimental "{alvo}". ¿Deseas continuar?',
   ChaveTexto.sistemaFaseBetaTitulo: 'Fase Beta Abierta',
   ChaveTexto.sistemaFaseBetaIntro:
       'Aresta Climb es una iniciativa independiente en desarrollo activo junto a la comunidad escaladora.',

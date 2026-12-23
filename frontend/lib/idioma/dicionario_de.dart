@@ -105,6 +105,9 @@ const Map<ChaveTexto, String> dicionarioAlemao = {
   ChaveTexto.sistemaSessaoPreviaEncerradaTitulo: 'Vorschau-Sitzung beendet',
   ChaveTexto.sistemaSessaoPreviaEncerradaCorpo:
       'Die Verbindung zum Desktop-Editor wurde getrennt. Wir haben automatisch den offiziellen Aresta-Climb-Katalog wiederhergestellt.',
+  ChaveTexto.sistemaConfirmarPreviaTitulo: 'Experimentellen Modus aktivieren?',
+  ChaveTexto.sistemaConfirmarPreviaCorpo:
+      'Du bist dabei, die App mit der experimentellen Sitzung oder dem Server „{alvo}“ zu verbinden. Möchtest du fortfahren?',
   ChaveTexto.sistemaFaseBetaTitulo: 'Offene Beta-Phase',
   ChaveTexto.sistemaFaseBetaIntro:
       'Aresta Climb ist eine unabhängige Initiative und wird aktiv gemeinsam mit der Kletter-Community entwickelt.',

@@ -102,6 +102,9 @@ const Map<ChaveTexto, String> dicionarioIngles = {
   ChaveTexto.sistemaSessaoPreviaEncerradaTitulo: 'Preview Session Ended',
   ChaveTexto.sistemaSessaoPreviaEncerradaCorpo:
       'The connection with Desktop Editor has ended. Since preview mode is temporary, we automatically restored the official Aresta Climb catalog for you.',
+  ChaveTexto.sistemaConfirmarPreviaTitulo: 'Enter Experimental Mode?',
+  ChaveTexto.sistemaConfirmarPreviaCorpo:
+      'You are about to connect the app to the experimental session or server "{alvo}". Do you want to continue?',
   ChaveTexto.sistemaFaseBetaTitulo: 'Open Beta Phase',
   ChaveTexto.sistemaFaseBetaIntro:
       'Aresta Climb is an independent initiative in active development alongside the climbing community.',

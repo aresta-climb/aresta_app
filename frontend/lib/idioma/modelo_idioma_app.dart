@@ -183,6 +183,8 @@ enum ChaveTexto {
   sistemaSair,
   sistemaSessaoPreviaEncerradaTitulo,
   sistemaSessaoPreviaEncerradaCorpo,
+  sistemaConfirmarPreviaTitulo,
+  sistemaConfirmarPreviaCorpo,
   sistemaFaseBetaTitulo,
   sistemaFaseBetaIntro,
   sistemaFaseBetaItem1Titulo,
