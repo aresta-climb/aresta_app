@@ -688,6 +688,29 @@ void main() {
 
         expect(curvas, isNotNull);
         expect(notificacoesDuranteConsulta, equals(0));
+
+        // Após o Isolate.run concluir fora do build, notifica uma vez e entrega as curvas extraídas
+        for (var tentativa = 0;
+            tentativa < 40 && notificacoesDuranteConsulta == 0;
+            tentativa++) {
+          await Future<void>.delayed(const Duration(milliseconds: 30));
+        }
+        expect(notificacoesDuranteConsulta, equals(1));
+        final curvasProntas = vm.obterCurvasNivelVisiveis(
+          controlador: ctrl,
+          tamanhoTela: const ui.Size(400, 800),
+          picosReferencia: const [
+            PicoRelevoReferencia(
+              id: 'igarape',
+              latitude: -20.07,
+              longitude: -44.32,
+              altitudeBaseMetros: 980,
+              altitudePicoMetros: 1430,
+            ),
+          ],
+        );
+        expect(curvasProntas, isNotNull);
+        expect(curvasProntas!.chaveBloco, isNot(equals(0)));
       },
     );
 

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:async';
-import 'dart:collection';
 import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -13,11 +12,10 @@ import '../../services/clima/servico_elevacao_offline.dart';
 import '../../services/clima/servico_malha_viaria_offline.dart';
 import '../../services/firebase/app_logger.dart';
 import '../../utils/construtor_rede_viaria_aresta.dart';
-import '../../utils/extrator_curvas_nivel_mundo.dart';
-import '../../utils/geometria_clipping_mapa.dart';
 import '../../widgets/explorar/componentes_marcador_globo.dart';
 import '../../widgets/explorar/controlador_camera_globo.dart';
 import '../../widgets/explorar/malha_relevo_lod.dart';
+import 'cache_curvas_nivel_globo.dart';
 
 /// ViewModel de apresentação da cena interativa do Globo/Mapa na aba `Explorar` (MVVM).
 ///
@@ -30,7 +28,7 @@ class CenaGloboExplorarViewModel extends ChangeNotifier {
   static const double duracaoVoltaLuzViariaSegundos = 1.35;
   static const double duracaoRetracaoRapidaSegundos = 0.28;
   static const double duracaoIdaRotaUsuarioSegundos = 0.95;
-  static const int limiteCacheTilesCurvas = 32;
+  static const int limiteCacheTilesCurvas = 64;
 
   final Future<MalhaGeograficaGlobo> Function() _carregarMalha;
   final Future<ui.Image> Function() _carregarTextura;
@@ -51,10 +49,7 @@ class CenaGloboExplorarViewModel extends ChangeNotifier {
   bool _retraindoRapidoParaRotaUsuario = false;
   bool _modoRotaUsuarioAtivo = false;
 
-  final LinkedHashMap<int, List<CurvaNivelMundo>> _cacheTilesCurvas =
-      LinkedHashMap<int, List<CurvaNivelMundo>>();
-  ConjuntoCurvasNivelMundo? _curvasMemoizadas;
-  int _chaveConjuntoCurvasMemoizado = 0;
+  late final CacheCurvasNivelGlobo _cacheCurvas;
 
   String? _sonarPicoId;
   String? _sonarBolhaId;
@@ -79,6 +74,12 @@ class CenaGloboExplorarViewModel extends ChangeNotifier {
         _carregarTextura = carregarTextura ?? TexturaGloboNasa.carregarDoAssetBundle,
         _servicoElevacao = servicoElevacao ?? ServicoElevacaoOffline.instancia,
         _servicoMalhaViaria = servicoMalhaViaria ?? ServicoMalhaViariaOffline.instancia {
+    _cacheCurvas = CacheCurvasNivelGlobo(
+      limiteCacheTiles: limiteCacheTilesCurvas,
+      aoConcluirExtracao: () {
+        if (!_descartado) notifyListeners();
+      },
+    );
     if (lodInicialCamera >= ControladorCameraGlobo.limiarAtivacaoLuzViaria) {
       _alvoLuzViaria = _progressoLuzViaria = 1.0;
     }
@@ -321,112 +322,21 @@ class CenaGloboExplorarViewModel extends ChangeNotifier {
   }
 
   /// Obtém as curvas de nível ancoradas em coordenadas fixas do mundo para a região visível,
-  /// solicitando tiles Terrarium sob demanda e reutilizando o cache `O(1)` durante o movimento da câmera.
+  /// despachando extrações inéditas para `Isolate.run` e reutilizando o cache `O(1)` no movimento da câmera.
   ConjuntoCurvasNivelMundo? obterCurvasNivelVisiveis({
     required ControladorCameraGlobo controlador,
     required ui.Size tamanhoTela,
     required List<PicoRelevoReferencia> picosReferencia,
   }) {
-    final lod = controlador.lod;
-    if (lod < 2.70 || tamanhoTela.isEmpty) return null;
-
-    final janela = GeometriaClippingMapa.calcularJanelaVisivelCamera(
-      modo3D: controlador.modo3D,
-      latitudeCentral: controlador.latitudeCentral,
-      longitudeCentral: controlador.longitudeCentral,
-      lod: lod,
-      raioAparentePx: controlador.raioAparentePx,
-      escala2D:
-          controlador.modo3D ? 1.0 : controlador.calcularEscala2D(tamanhoTela),
-      tamanhoTela: tamanhoTela,
-      fatorMargem: 1.08,
-    );
-
+    if (controlador.lod < 2.70 || tamanhoTela.isEmpty) return null;
     sincronizarReferenciasRelevo(picosReferencia, notificar: false);
-
-    final nivel = ExtratorCurvasNivelMundo.resolverNivelDetalhe(lod);
-    final versao = _servicoElevacao.versaoDados;
-    final assinaturaPicos =
-        ConstrutorRedeViariaAresta.calcularAssinaturaPicos(picosReferencia);
-
-    final tilesMacro = ExtratorCurvasNivelMundo.listarTilesVisiveis(
-      janela: janela,
-      camadaFina: false,
+    return _cacheCurvas.obterCurvasVisiveis(
+      controlador: controlador,
+      tamanhoTela: tamanhoTela,
+      picosReferencia: picosReferencia,
+      snapshotElevacao: _servicoElevacao.obterSnapshotEnviavel(),
+      versaoDadosElevacao: _servicoElevacao.versaoDados,
     );
-    final incluirFinos = lod >= 3.50;
-    final tilesFinos = incluirFinos
-        ? ExtratorCurvasNivelMundo.listarTilesVisiveis(
-            janela: janela,
-            camadaFina: true,
-          )
-        : const <({int tx, int ty})>[];
-
-    var chaveConjunto = Object.hash(incluirFinos, versao, assinaturaPicos);
-    for (final t in tilesMacro) {
-      chaveConjunto = Object.hash(chaveConjunto, t.tx, t.ty);
-    }
-    for (final t in tilesFinos) {
-      chaveConjunto = Object.hash(chaveConjunto, 100000 + t.tx, 100000 + t.ty);
-    }
-
-    final existente = _curvasMemoizadas;
-    if (existente != null && _chaveConjuntoCurvasMemoizado == chaveConjunto) {
-      return existente;
-    }
-
-    double amostrarTerrenoFixo(double lat, double lon) =>
-        GeradorRelevoLod.amostrarTerrenoRegionalContinuo(
-          latitude: lat,
-          longitude: lon,
-          picosReferencia: picosReferencia,
-          ehTerraConfirmada: null,
-          amostradorElevacaoReal: amostrarElevacaoReal,
-        );
-
-    List<CurvaNivelMundo> obterTileCacheado(int tx, int ty, bool fina) {
-      final k = ExtratorCurvasNivelMundo.calcularChaveTileMundo(
-        camadaFina: fina,
-        tx: tx,
-        ty: ty,
-        versaoDadosElevacao: versao,
-        assinaturaPicos: assinaturaPicos,
-      );
-      final hit = _cacheTilesCurvas.remove(k);
-      if (hit != null) {
-        _cacheTilesCurvas[k] = hit;
-        return hit;
-      }
-      final geradas = ExtratorCurvasNivelMundo.extrairTileCanonicoMundo(
-        tx: tx,
-        ty: ty,
-        camadaFina: fina,
-        amostrarElevacaoMetros: amostrarTerrenoFixo,
-        picosReferencia: picosReferencia,
-      );
-      _cacheTilesCurvas[k] = geradas;
-      while (_cacheTilesCurvas.length > limiteCacheTilesCurvas) {
-        _cacheTilesCurvas.remove(_cacheTilesCurvas.keys.first);
-      }
-      return geradas;
-    }
-
-    final reunidas = <CurvaNivelMundo>[];
-    for (final t in tilesMacro) {
-      reunidas.addAll(obterTileCacheado(t.tx, t.ty, false));
-    }
-    for (final t in tilesFinos) {
-      reunidas.addAll(obterTileCacheado(t.tx, t.ty, true));
-    }
-
-    final lote = ConjuntoCurvasNivelMundo(
-      chaveBloco: chaveConjunto,
-      nivelDetalhe: nivel,
-      versaoDadosElevacao: versao,
-      curvas: List<CurvaNivelMundo>.unmodifiable(reunidas),
-    );
-    _curvasMemoizadas = lote;
-    _chaveConjuntoCurvasMemoizado = chaveConjunto;
-    return lote;
   }
 
   /// Atualiza a preferência de acessibilidade (`MediaQuery.disableAnimations`).
@@ -579,9 +489,10 @@ class CenaGloboExplorarViewModel extends ChangeNotifier {
     _sonarBolhaId = pico.umidade.bolhaIdAssociada;
     _progressoSonar = 0.0;
 
-    controlador.definirElevacaoReferenciaCamera(
-      pico.altitudeBaseMetros.toDouble(),
-    );
+    final altitudeBase = pico.altitudeBaseMetros;
+    if (altitudeBase != null) {
+      controlador.definirElevacaoReferenciaCamera(altitudeBase.toDouble());
+    }
 
     final lodAtual = controlador.lod;
     final jaEstavaSelecionado = pico.id == picoSelecionadoAtualId;
@@ -627,6 +538,7 @@ class CenaGloboExplorarViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _descartado = true;
+    _cacheCurvas.descartar();
     _servicoElevacao.removeListener(_aoAtualizarTilesElevacao);
     _servicoMalhaViaria.removeListener(_aoAtualizarMalhaViaria);
     _timerEstrelasAmbiente?.cancel();
