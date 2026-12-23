@@ -75,6 +75,7 @@ abstract final class PintorTerrenoVetoresGlobo {
     final posicoes = List<Offset>.filled(totalVerts, Offset.zero);
     final cores = List<Color>.filled(totalVerts, Colors.transparent);
     final visiveis = List<bool>.filled(totalVerts, false);
+    final ehTerraVerts = List<bool>.filled(totalVerts, false);
     final profundidades = List<double>.filled(totalVerts, 0.0);
     final elevs = List<double>.filled(totalVerts, 0.0);
 
@@ -85,6 +86,7 @@ abstract final class PintorTerrenoVetoresGlobo {
         final lon = lonMin + i * passoMundo;
         final ehTerra =
             dadosMalha?.contemPontoTerrestre(latitude: lat, longitude: lon);
+        ehTerraVerts[idx] = ehTerra == true;
         final el = GeradorRelevoLod.amostrarTerrenoRegionalContinuo(
           latitude: lat,
           longitude: lon,
@@ -130,7 +132,9 @@ abstract final class PintorTerrenoVetoresGlobo {
         if (!visiveis[idx]) continue;
 
         final el = elevs[idx];
-        final alfaCosta = ControladorCameraGlobo.smoothstep(1.0, 10.0, el);
+        final alfaCosta = ehTerraVerts[idx]
+            ? 1.0
+            : ControladorCameraGlobo.smoothstep(1.0, 10.0, el);
         final alfaVert = opacidadeBase * alfaCosta;
         if (alfaVert <= 0.01) continue;
 

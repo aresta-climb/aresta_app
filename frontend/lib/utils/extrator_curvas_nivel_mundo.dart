@@ -257,6 +257,7 @@ abstract final class ExtratorCurvasNivelMundo {
         var ehEscarpa = false;
         if (geracao <= 1) {
           for (final p in picosReferencia) {
+            if (!p.temGradeDemReal) continue;
             final dx = (meio.dx - p.longitude) * cosLat;
             final dy = meio.dy - p.latitude;
             if (dx * dx + dy * dy <= raioPicoGraus2) {
