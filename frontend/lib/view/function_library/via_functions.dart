@@ -243,6 +243,7 @@ class _CorpoDetalhesViaState extends State<CorpoDetalhesVia> {
     } else {
       _cadernetaViewModel = SecaoCadernetaViaViewModel(
         escalada: widget.escalada,
+        cragId: widget.cragId,
         repositorioInteracoes: _viewModel.repositorioInteracoes,
       );
       _gerenciaCadernetaVm = true;

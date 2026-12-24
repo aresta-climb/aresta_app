@@ -13,6 +13,7 @@ import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:frontend/application_managers/feedback/orquestrador_feedback.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
+import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
 import 'package:frontend/data/modelos/cadena.dart';
 import 'package:frontend/data/modelos/interacao_via.dart';
 import 'package:frontend/data/modelos/item_fila_interacao.dart';
@@ -41,7 +42,8 @@ import '../fakes/servico_compartilhamento_fake.dart';
 import '../mocks/mock_geolocator_platform.dart';
 import '../services/autenticacao/servico_autenticacao_fake.dart';
 import '../services/caderneta/cliente_cadenas_supabase_fake.dart';
-import '../services/comunidade/cliente_fila_interacoes_supabase_fake.dart';
+import '../services/comunidade/cliente_interacoes_comunidade_supabase_fake.dart';
+import '../services/http/leitor_comunidade_dinamica_fake.dart';
 import '../services/plataforma_lancador_url_fake.dart';
 import 'motor_robo_caotico.dart';
 import 'receita_crash_robo.dart';
@@ -54,7 +56,7 @@ class EstadoDatasetCaos {
   /// Lista inicial de cadenas para popular a Caderneta antes da exploração.
   final List<Cadena> cadenasIniciais;
 
-  /// Eventos iniciais de `fila_interacoes` (alertas Waze, votos e comentários públicos).
+  /// Eventos iniciais de `interacoes_comunidade` (alertas Waze, votos e comentários públicos).
   final List<ItemFilaInteracao> interacoesIniciais;
 
   /// Constrói o estado inicial do dataset de caos.
@@ -259,6 +261,7 @@ abstract final class FabricaDatasetCaos {
 
     final interacoes = <ItemFilaInteracao>[
       ItemFilaInteracao.alertaSeguranca(
+        picoId: 'serra_do_cipo',
         autorIdPublico: autorIdOutroCaos,
         autorNomePublico: 'Clara Rocha',
         escaladaUid: 'viaNormCaos001',
@@ -268,6 +271,7 @@ abstract final class FabricaDatasetCaos {
         criadoEm: DateTime.utc(2026, 6, 1, 10),
       ),
       ItemFilaInteracao.alertaSeguranca(
+        picoId: 'serra_do_cipo',
         autorIdPublico: autorIdPublicoCaos,
         autorNomePublico: 'Escalador Caos',
         escaladaUid: 'viaNormCaos002',
@@ -277,6 +281,7 @@ abstract final class FabricaDatasetCaos {
         criadoEm: DateTime.utc(2026, 6, 2, 11),
       ),
       ItemFilaInteracao.votoGrau(
+        picoId: 'serra_do_cipo',
         autorIdPublico: autorIdOutroCaos,
         autorNomePublico: 'Clara Rocha',
         escaladaUid: 'viaNormCaos001',
@@ -286,6 +291,7 @@ abstract final class FabricaDatasetCaos {
       ),
       ItemFilaInteracao.comentario(
         id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+        picoId: 'serra_do_cipo',
         autorIdPublico: autorIdOutroCaos,
         autorNomePublico: 'Clara Rocha',
         autorAvatarUrl: SeletorFotoPerfilFake.dataUriWebpPadrao,
@@ -296,6 +302,7 @@ abstract final class FabricaDatasetCaos {
       ),
       ItemFilaInteracao.comentario(
         id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2',
+        picoId: 'serra_do_cipo',
         autorIdPublico: autorIdPublicoCaos,
         autorNomePublico: 'Escalador Caos',
         autorAvatarUrl: SeletorFotoPerfilFake.dataUriWebpPadrao,
@@ -526,6 +533,7 @@ abstract final class FabricaDatasetCaos {
     final comentarioLimite = '🧗${'B' * 278}';
     final interacoesToxicas = <ItemFilaInteracao>[
       ItemFilaInteracao.alertaSeguranca(
+        picoId: 'pico_toxico_texto_extremo',
         autorIdPublico: autorIdOutroCaos,
         autorNomePublico: 'Escalador Extremo',
         escaladaUid: 'viaToxTexto001',
@@ -535,6 +543,7 @@ abstract final class FabricaDatasetCaos {
         criadoEm: DateTime.utc(2026, 7, 1, 9),
       ),
       ItemFilaInteracao.alertaSeguranca(
+        picoId: 'pico_toxico_texto_extremo',
         autorIdPublico: autorIdPublicoCaos,
         autorNomePublico: 'Escalador Caos',
         escaladaUid: 'viaToxTexto001',
@@ -544,6 +553,7 @@ abstract final class FabricaDatasetCaos {
         criadoEm: DateTime.utc(2026, 7, 1, 10),
       ),
       ItemFilaInteracao.alertaSeguranca(
+        picoId: 'pico_toxico_texto_extremo',
         autorIdPublico: autorIdOutroCaos,
         autorNomePublico: 'Escalador Extremo',
         escaladaUid: 'viaToxTexto001',
@@ -552,6 +562,7 @@ abstract final class FabricaDatasetCaos {
         criadoEm: DateTime.utc(2026, 7, 1, 11),
       ),
       ItemFilaInteracao.alertaSeguranca(
+        picoId: 'pico_toxico_texto_extremo',
         autorIdPublico: autorIdPublicoCaos,
         autorNomePublico: 'Escalador Caos',
         escaladaUid: 'viaToxTexto001',
@@ -561,6 +572,7 @@ abstract final class FabricaDatasetCaos {
         criadoEm: DateTime.utc(2026, 7, 1, 12),
       ),
       ItemFilaInteracao.alertaSeguranca(
+        picoId: 'pico_toxico_texto_extremo',
         autorIdPublico: autorIdPublicoCaos,
         autorNomePublico: 'Escalador Caos',
         escaladaUid: 'viaOrfaCaos404',
@@ -570,6 +582,7 @@ abstract final class FabricaDatasetCaos {
         criadoEm: DateTime.utc(2026, 7, 1, 13),
       ),
       ItemFilaInteracao.votoGrau(
+        picoId: 'pico_toxico_texto_extremo',
         autorIdPublico: autorIdOutroCaos,
         autorNomePublico: 'Escalador Extremo',
         escaladaUid: 'viaToxTexto001',
@@ -578,6 +591,7 @@ abstract final class FabricaDatasetCaos {
         criadoEm: DateTime.utc(2026, 7, 1, 14),
       ),
       ItemFilaInteracao.votoGrau(
+        picoId: 'pico_toxico_texto_extremo',
         autorIdPublico: autorIdPublicoCaos,
         autorNomePublico: 'Escalador Caos',
         escaladaUid: 'viaToxTexto001',
@@ -587,6 +601,7 @@ abstract final class FabricaDatasetCaos {
       ),
       ItemFilaInteracao.comentario(
         id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
+        picoId: 'pico_toxico_texto_extremo',
         autorIdPublico: autorIdPublicoCaos,
         autorNomePublico: 'Escalador Caos',
         autorAvatarUrl: SeletorFotoPerfilFake.dataUriWebpPadrao,
@@ -644,7 +659,7 @@ class AmbienteAppCaos {
   RepositorioCadernetaLocal? _cadernetaAtual;
   RepositorioInteracoesViaMemoria? _interacoesAtual;
   ClienteCadenasFake? _clienteCadenasAtual;
-  ClienteFilaInteracoesFake? _clienteFilaAtual;
+  ClienteInteracoesComunidadeFake? _clienteFilaAtual;
 
   AmbienteAppCaos._(this.diretorioTemporario, this._urlLauncherOriginal);
 
@@ -731,21 +746,34 @@ class AmbienteAppCaos {
         );
         ServicoAutenticacaoLocal.instancia = servicoAuth;
 
-        final clienteFila = ClienteFilaInteracoesFake()
+        final clienteFila = ClienteInteracoesComunidadeFake()
           ..semearItens(estado.interacoesIniciais);
+        final leitorComunidade = LeitorComunidadeDinamicaFake(
+          indiceInicial: IndiceDinamico(geradoEm: '2026-07-02T00:00:00Z'),
+          pacotesIniciais: _construirPacotesComunidade(
+            estado.interacoesIniciais,
+          ),
+        );
         final repoInteracoes = RepositorioInteracoesViaMemoria(
           repositorioCaderneta: repoCaderneta,
           servicoAutenticacao: servicoAuth,
           clienteFila: clienteFila,
+          leitorComunidade: leitorComunidade,
           preferencias: prefs,
         );
         RepositorioInteracoesViaMemoria.instancia = repoInteracoes;
 
-        final uidsParaSincronizar = estado.interacoesIniciais
-            .map((i) => i.escaladaUid)
-            .toSet();
-        if (uidsParaSincronizar.isNotEmpty) {
-          await repoInteracoes.sincronizarEscaladasEmLote(uidsParaSincronizar);
+        final uidsPorPico = <String, Set<String>>{};
+        for (final item in estado.interacoesIniciais) {
+          uidsPorPico
+              .putIfAbsent(item.picoId, () => <String>{})
+              .add(item.escaladaUid);
+        }
+        for (final entrada in uidsPorPico.entries) {
+          await repoInteracoes.sincronizarEscaladasEmLote(
+            entrada.value,
+            picoId: entrada.key,
+          );
         }
         await repoInteracoes.sincronizarMeusAlertasContribuidos();
 
@@ -965,6 +993,104 @@ class AmbienteAppCaos {
       }
     }
     return null;
+  }
+
+  static Map<String, ComunidadePico> _construirPacotesComunidade(
+    List<ItemFilaInteracao> itens,
+  ) {
+    final porPico = <String, Map<String, List<ItemFilaInteracao>>>{};
+    for (final item in itens) {
+      porPico
+          .putIfAbsent(item.picoId, () => <String, List<ItemFilaInteracao>>{})
+          .putIfAbsent(item.escaladaUid, () => <ItemFilaInteracao>[])
+          .add(item);
+    }
+
+    TipoAscensaoComunidade_Enum mapearAscensao(TipoAscensao? tipo) =>
+        switch (tipo) {
+          TipoAscensao.aVista => TipoAscensaoComunidade_Enum.A_VISTA,
+          TipoAscensao.flash => TipoAscensaoComunidade_Enum.FLASH,
+          TipoAscensao.trabalhado => TipoAscensaoComunidade_Enum.TRABALHADO,
+          TipoAscensao.tentativa => TipoAscensaoComunidade_Enum.TENTATIVA,
+          null => TipoAscensaoComunidade_Enum.INDEFINIDO,
+        };
+
+    CategoriaAlertaComunidade_Enum mapearCategoria(
+      CategoriaAlertaSeguranca cat,
+    ) => switch (cat) {
+      CategoriaAlertaSeguranca.fauna => CategoriaAlertaComunidade_Enum.FAUNA,
+      CategoriaAlertaSeguranca.rochaAgarraInstavel =>
+        CategoriaAlertaComunidade_Enum.ROCHA_AGARRA_INSTAVEL,
+      CategoriaAlertaSeguranca.protecaoPrecaria =>
+        CategoriaAlertaComunidade_Enum.PROTECAO_PRECARIA,
+      CategoriaAlertaSeguranca.exposicaoE4Mais =>
+        CategoriaAlertaComunidade_Enum.EXPOSICAO_E4_MAIS,
+    };
+
+    final pacotes = <String, ComunidadePico>{};
+    for (final picoEntry in porPico.entries) {
+      final escaladas = <ComunidadeEscalada>[];
+      for (final escEntry in picoEntry.value.entries) {
+        final votos = <VotoGrauComunidade>[];
+        final comentarios = <ComentarioComunidade>[];
+        final alertas = <AlertaAtivoComunidade>[];
+        for (final item in escEntry.value) {
+          switch (item.tipo) {
+            case TipoFilaInteracao.votoGrau:
+              final voto = VotoGrauComunidade(
+                autorIdPublico: item.autorIdPublico,
+                tipoAscensao: mapearAscensao(item.tipoAscensao),
+                criadoEm: item.criadoEm.toIso8601String(),
+              );
+              if (item.deltaGrau != null) voto.deltaGrau = item.deltaGrau!;
+              if (item.grauSugerido != null) {
+                voto.grauSugerido = item.grauSugerido!;
+              }
+              votos.add(voto);
+            case TipoFilaInteracao.comentario:
+              comentarios.add(
+                ComentarioComunidade(
+                  uid: item.id,
+                  autorIdPublico: item.autorIdPublico,
+                  autorNomePublico: item.autorNomePublico,
+                  autorAvatarUrl: item.autorAvatarUrl ?? '',
+                  tipoAscensao: mapearAscensao(item.tipoAscensao),
+                  texto: item.textoComentario ?? '',
+                  criadoEm: item.criadoEm.toIso8601String(),
+                ),
+              );
+            case TipoFilaInteracao.alertaSeguranca:
+              alertas.add(
+                AlertaAtivoComunidade(
+                  uid: item.alertaAlvoUid!,
+                  categoria: mapearCategoria(item.categoriaAlerta!),
+                  detalhe: item.textoComentario ?? '',
+                  autorIdPublico: item.autorIdPublico,
+                  autorNomePublico: item.autorNomePublico,
+                  criadoEm: item.criadoEm.toIso8601String(),
+                  confirmadoresUids: [item.autorIdPublico],
+                ),
+              );
+            case TipoFilaInteracao.confirmacaoAlerta:
+              break;
+          }
+        }
+        escaladas.add(
+          ComunidadeEscalada(
+            escaladaUid: escEntry.key,
+            votosGrau: votos,
+            comentarios: comentarios,
+            alertasAtivos: alertas,
+          ),
+        );
+      }
+      pacotes[picoEntry.key] = ComunidadePico(
+        picoId: picoEntry.key,
+        geradoEm: '2026-07-02T00:00:00Z',
+        escaladas: escaladas,
+      );
+    }
+    return pacotes;
   }
 
   /// Remove o diretório temporário criado e restaura singletons globais após a sessão.

@@ -1134,5 +1134,347 @@ void main() {
         );
       },
     );
+
+    Uint8List criarComunidadeBytes(
+      String picoId, {
+      String geradoEm = '2026-12-24T05:00:00Z',
+      String comentarioTexto = 'Crux tecnico.',
+    }) {
+      return Uint8List.fromList(
+        ComunidadePico(
+          picoId: picoId,
+          geradoEm: geradoEm,
+          escaladas: [
+            ComunidadeEscalada(
+              escaladaUid: 'ESCALADAVALID1',
+              votosGrau: [
+                VotoGrauComunidade(
+                  autorIdPublico: 'AUTORA00000001',
+                  deltaGrau: 0,
+                  criadoEm: geradoEm,
+                ),
+              ],
+              comentarios: [
+                ComentarioComunidade(
+                  uid: 'com-001',
+                  autorIdPublico: 'AUTORA00000001',
+                  autorNomePublico: 'Alice',
+                  texto: comentarioTexto,
+                  criadoEm: geradoEm,
+                ),
+              ],
+            ),
+          ],
+        ).writeToBuffer(),
+      );
+    }
+
+    test(
+      'sincroniza COMUNIDADE em 4 camadas e purga offline + temp_cache + RAM sem vestígios quando COMUNIDADE é omitido do índice (inclusive resumo nulo)',
+      () async {
+        await _criarPicoOficialBaixado(dirDocs, 'cipo');
+        await _criarPicoOficialBaixado(dirDocs, 'lapinha');
+
+        final prevCipo = _criarPrevisaoBytes('cipo');
+        final shaPrevCipo = sha256.convert(prevCipo).toString();
+        final comCipo = criarComunidadeBytes('cipo');
+        final shaComCipo = sha256.convert(comCipo).toString();
+        final comLapinha = criarComunidadeBytes('lapinha');
+        final shaComLapinha = sha256.convert(comLapinha).toString();
+        final comUrcaV1 = criarComunidadeBytes('urca', comentarioTexto: 'Beta V1');
+        final shaComUrcaV1 = sha256.convert(comUrcaV1).toString();
+        final comUrcaV2 = criarComunidadeBytes('urca', comentarioTexto: 'Beta V2');
+        final shaComUrcaV2 = sha256.convert(comUrcaV2).toString();
+
+        var publicarComunidade = true;
+        var usarUrcaV2 = false;
+        var reqComUrca = 0;
+
+        server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => server.close(force: true));
+        server.listen((req) async {
+          if (req.uri.path == '/v1/indice.binarypb') {
+            final resumos = <ResumoDinamicoPico>[
+              ResumoDinamicoPico(
+                picoId: 'cipo',
+                atualizadoEm: '2026-12-24T05:00:00Z',
+                alertaInmetMaximo: NivelAlertaInmet_Enum.NENHUM,
+                arquivos: [
+                  ArtefatoDinamicoPico(
+                    tipo: TipoArtefatoDinamico_Enum.PREVISAO,
+                    caminhoRelativo: 'v1/picos/cipo/previsao.binarypb',
+                    checksumSha256: shaPrevCipo,
+                  ),
+                  if (publicarComunidade)
+                    ArtefatoDinamicoPico(
+                      tipo: TipoArtefatoDinamico_Enum.COMUNIDADE,
+                      caminhoRelativo: 'v1/picos/cipo/comunidade.binarypb',
+                      checksumSha256: shaComCipo,
+                    ),
+                ],
+              ),
+              if (publicarComunidade)
+                ResumoDinamicoPico(
+                  picoId: 'lapinha',
+                  atualizadoEm: '2026-12-24T05:00:00Z',
+                  alertaInmetMaximo: NivelAlertaInmet_Enum.NENHUM,
+                  arquivos: [
+                    ArtefatoDinamicoPico(
+                      tipo: TipoArtefatoDinamico_Enum.COMUNIDADE,
+                      caminhoRelativo: 'v1/picos/lapinha/comunidade.binarypb',
+                      checksumSha256: shaComLapinha,
+                    ),
+                  ],
+                ),
+              if (publicarComunidade)
+                ResumoDinamicoPico(
+                  picoId: 'urca',
+                  atualizadoEm: '2026-12-24T05:00:00Z',
+                  alertaInmetMaximo: NivelAlertaInmet_Enum.NENHUM,
+                  arquivos: [
+                    ArtefatoDinamicoPico(
+                      tipo: TipoArtefatoDinamico_Enum.COMUNIDADE,
+                      caminhoRelativo: 'v1/picos/urca/comunidade.binarypb',
+                      checksumSha256: usarUrcaV2 ? shaComUrcaV2 : shaComUrcaV1,
+                    ),
+                  ],
+                ),
+            ];
+            final idxBytes = IndiceDinamico(
+              geradoEm: publicarComunidade
+                  ? '2026-12-24T05:00:00Z'
+                  : '2026-12-24T05:10:00Z',
+              resumosPicos: resumos,
+            ).writeToBuffer();
+            req.response
+              ..statusCode = HttpStatus.ok
+              ..headers.set(
+                'etag',
+                !publicarComunidade
+                    ? '"etag-com-off"'
+                    : (usarUrcaV2 ? '"etag-com-v2"' : '"etag-com-on"'),
+              )
+              ..add(idxBytes);
+            await req.response.close();
+          } else if (req.uri.path == '/v1/picos/cipo/previsao.binarypb') {
+            req.response
+              ..statusCode = HttpStatus.ok
+              ..add(prevCipo);
+            await req.response.close();
+          } else if (req.uri.path == '/v1/picos/cipo/comunidade.binarypb') {
+            req.response
+              ..statusCode = HttpStatus.ok
+              ..add(comCipo);
+            await req.response.close();
+          } else if (req.uri.path == '/v1/picos/lapinha/comunidade.binarypb') {
+            req.response
+              ..statusCode = HttpStatus.ok
+              ..add(comLapinha);
+            await req.response.close();
+          } else if (req.uri.path == '/v1/picos/urca/comunidade.binarypb') {
+            reqComUrca++;
+            req.response
+              ..statusCode = HttpStatus.ok
+              ..add(usarUrcaV2 ? comUrcaV2 : comUrcaV1);
+            await req.response.close();
+          } else {
+            req.response.statusCode = HttpStatus.notFound;
+            await req.response.close();
+          }
+        });
+
+        final servico = criarServico(
+          uriBase: Uri.parse('http://127.0.0.1:${server.port}'),
+        );
+        addTearDown(servico.dispose);
+
+        // 1. Sync baixa PREVISAO + COMUNIDADE para picos oficiais (cipo e lapinha)
+        final res1 = await servico.sincronizar(forcar: true);
+        expect(res1.sucesso, isTrue);
+        expect(
+          await File('${dirDocs.path}/dinamico/picos/cipo/previsao.binarypb')
+              .exists(),
+          isTrue,
+        );
+        expect(
+          await File('${dirDocs.path}/dinamico/picos/cipo/comunidade.binarypb')
+              .exists(),
+          isTrue,
+        );
+        expect(
+          await File(
+            '${dirDocs.path}/dinamico/picos/lapinha/comunidade.binarypb',
+          ).exists(),
+          isTrue,
+        );
+
+        // 2. Pico online (urca): baixa da CDN -> grava em temp_cache -> hit em RAM
+        final u1 = await servico.obterComunidadePico('urca');
+        expect(u1?.picoId, equals('urca'));
+        expect(reqComUrca, equals(1));
+        final uRam = await servico.obterComunidadePico('urca');
+        expect(uRam?.picoId, equals('urca'));
+        expect(reqComUrca, equals(1));
+        expect(
+          await Directory('${dirTemp.path}/temp_cache/dinamico/urca').exists(),
+          isTrue,
+        );
+
+        // Leitura offline de cipo popula RAM também
+        final c1 = await servico.obterComunidadePico('cipo');
+        expect(c1?.escaladas.single.votosGrau.single.deltaGrau, equals(0));
+
+        // 2b. Atualização de SHA-256 de urca invalida cache RAM e baixa V2
+        usarUrcaV2 = true;
+        expect((await servico.sincronizar(forcar: true)).sucesso, isTrue);
+        final u2 = await servico.obterComunidadePico('urca');
+        expect(u2?.escaladas.single.comentarios.single.texto, equals('Beta V2'));
+        expect(reqComUrca, equals(2));
+
+        // 3. Novo índice omite COMUNIDADE de cipo (mantendo PREVISAO) e omite lapinha/urca completamente
+        final tmpOrfaoOffline = File(
+          '${dirDocs.path}/dinamico/picos/cipo/comunidade.binarypb.orfao.tmp',
+        );
+        await tmpOrfaoOffline.writeAsBytes(const <int>[1, 2, 3], flush: true);
+        publicarComunidade = false;
+        final res2 = await servico.sincronizar(forcar: true);
+        expect(res2.sucesso, isTrue);
+
+        // cipo: previsao.binarypb preservada, comunidade.binarypb e .tmp órfão removidos!
+        expect(
+          await File('${dirDocs.path}/dinamico/picos/cipo/previsao.binarypb')
+              .exists(),
+          isTrue,
+        );
+        expect(await tmpOrfaoOffline.exists(), isFalse);
+        expect(
+          await File('${dirDocs.path}/dinamico/picos/cipo/comunidade.binarypb')
+              .exists(),
+          isFalse,
+        );
+        // lapinha (resumo == null no índice): comunidade.binarypb removida mesmo sem specs!
+        expect(
+          await File(
+            '${dirDocs.path}/dinamico/picos/lapinha/comunidade.binarypb',
+          ).exists(),
+          isFalse,
+        );
+        expect(await servico.obterComunidadePico('cipo'), isNull);
+        expect(await servico.obterComunidadePico('lapinha'), isNull);
+
+        // urca (pico online com arquivo antigo em temp_cache): expurga temp_cache e retorna null sem salva-vidas!
+        expect(
+          await servico.obterArtefatoPico(
+            'urca',
+            TipoArtefatoDinamico_Enum.COMUNIDADE,
+          ),
+          isNull,
+        );
+        expect(await servico.obterComunidadePico('urca'), isNull);
+        final arquivosTempUrca = Directory(
+          '${dirTemp.path}/temp_cache/dinamico/urca',
+        )
+            .listSync()
+            .where((e) => e.path.contains('comunidade.binarypb'))
+            .toList();
+        expect(arquivosTempUrca, isEmpty);
+
+        // garantirArtefatosOfflinePico quando resumo == null limpa comunidade obsoleta deixada em disco
+        final fantasma = File(
+          '${dirDocs.path}/dinamico/picos/lapinha/comunidade.binarypb',
+        );
+        await fantasma.parent.create(recursive: true);
+        await fantasma.writeAsBytes(comLapinha);
+        expect(await servico.garantirArtefatosOfflinePico('lapinha'), isTrue);
+        expect(await fantasma.exists(), isFalse);
+      },
+    );
+
+    test(
+      'obterComunidadePico suporta cold start offline sem índice e rejeita pico_id divergente em rede e disco com logError',
+      () async {
+        final comLocal = criarComunidadeBytes('cipo');
+        final comOutroPico = criarComunidadeBytes('outro_pico');
+        final shaOutro = sha256.convert(comOutroPico).toString();
+
+        // 1. Cold start totalmente offline sem índice lê arquivo offline já persistido
+        final arqOffCipo = File(
+          '${dirDocs.path}/dinamico/picos/cipo/comunidade.binarypb',
+        );
+        await arqOffCipo.parent.create(recursive: true);
+        await arqOffCipo.writeAsBytes(comLocal);
+
+        server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => server.close(force: true));
+        server.listen((req) async {
+          if (req.uri.path == '/v1/indice.binarypb') {
+            final idxBytes = IndiceDinamico(
+              geradoEm: '2026-12-24T05:00:00Z',
+              resumosPicos: [
+                ResumoDinamicoPico(
+                  picoId: 'serra_alvo',
+                  atualizadoEm: '2026-12-24T05:00:00Z',
+                  alertaInmetMaximo: NivelAlertaInmet_Enum.NENHUM,
+                  arquivos: [
+                    ArtefatoDinamicoPico(
+                      tipo: TipoArtefatoDinamico_Enum.COMUNIDADE,
+                      caminhoRelativo: 'v1/picos/serra_alvo/comunidade.binarypb',
+                      checksumSha256: shaOutro,
+                    ),
+                  ],
+                ),
+              ],
+            ).writeToBuffer();
+            req.response
+              ..statusCode = HttpStatus.ok
+              ..headers.set('etag', '"e-alvo"')
+              ..add(idxBytes);
+            await req.response.close();
+          } else if (req.uri.path == '/v1/picos/serra_alvo/comunidade.binarypb') {
+            req.response
+              ..statusCode = HttpStatus.ok
+              ..add(comOutroPico);
+            await req.response.close();
+          } else {
+            req.response.statusCode = HttpStatus.notFound;
+            await req.response.close();
+          }
+        });
+
+        final servico = criarServico(
+          uriBase: Uri.parse('http://127.0.0.1:${server.port}'),
+        );
+        addTearDown(servico.dispose);
+
+        final lidaOffline = await servico.obterComunidadePico('cipo');
+        expect(lidaOffline?.picoId, equals('cipo'));
+
+        // 2. Payload remoto com pico_id divergente é barrado em validarBytes sem sujar temp_cache
+        await servico.sincronizar(forcar: true);
+        expect(await servico.obterComunidadePico('serra_alvo'), isNull);
+        expect(
+          Directory('${dirTemp.path}/temp_cache/dinamico/serra_alvo')
+              .existsSync(),
+          isFalse,
+        );
+
+        // 3. Payload offline em disco com pico_id divergente registra logError no Sentry
+        final loggerLocal = AppLogger.instance as MockAppLogger;
+        final arqOffErrado = File(
+          '${dirDocs.path}/dinamico/picos/serra_alvo/comunidade.binarypb',
+        );
+        await arqOffErrado.parent.create(recursive: true);
+        await arqOffErrado.writeAsBytes(comOutroPico);
+        expect(await servico.obterComunidadePico('serra_alvo'), isNull);
+        expect(
+          loggerLocal.recordedErrors.any(
+            (e) => e['contextMessage']
+                .toString()
+                .contains('Falha ao decodificar comunidade local'),
+          ),
+          isTrue,
+        );
+      },
+    );
   });
 }

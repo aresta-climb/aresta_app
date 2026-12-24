@@ -27,6 +27,7 @@ import 'package:frontend/data/modelos/tipo_escalada.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
+import 'package:frontend/services/comunidade/repositorio_interacoes_via.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
@@ -1008,7 +1009,10 @@ void main() {
           obterDiretorioTemporario: () async =>
               Directory('${dirTemp.path}/temp')..createSync(recursive: true),
         );
-        addTearDown(syncDinamico.dispose);
+        addTearDown(() {
+          syncDinamico.dispose();
+          RepositorioInteracoesViaMemoria.redefinirParaTestes();
+        });
 
         final wm = _MockWorkmanager();
         when(() => wm.cancelByUniqueName(any())).thenAnswer((_) async {});

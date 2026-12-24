@@ -14,6 +14,7 @@ void main() {
       final instante = DateTime.utc(2026, 11, 19, 18, 0);
 
       final voto = ItemFilaInteracao.votoGrau(
+        picoId: 'br_mg_serra_do_cipo',
         autorIdPublico: 'c3Lk9P1x4Vw8Mn',
         autorNomePublico: 'Mariana Silva',
         escaladaUid: 'x8siJek3FiG3aB',
@@ -22,7 +23,11 @@ void main() {
         tipoAscensao: TipoAscensao.flash,
         criadoEm: instante,
       );
-      final votoRestaurado = ItemFilaInteracao.fromJson(voto.toJson());
+      final votoJson = voto.toJson();
+      expect(votoJson['pico_id'], 'br_mg_serra_do_cipo');
+      expect(votoJson.containsKey('status'), isFalse);
+      final votoRestaurado = ItemFilaInteracao.fromJson(votoJson);
+      expect(votoRestaurado.picoId, 'br_mg_serra_do_cipo');
       expect(votoRestaurado.tipo, TipoFilaInteracao.votoGrau);
       expect(votoRestaurado.deltaGrau, 1);
       expect(votoRestaurado.grauSugerido, GrauVia_GrauVia.BR_7B.value);
@@ -30,6 +35,7 @@ void main() {
 
       final comentario = ItemFilaInteracao.comentario(
         id: 'm8Kq2L1x9Y7zWq',
+        picoId: 'br_mg_serra_do_cipo',
         autorIdPublico: 'c3Lk9P1x4Vw8Mn',
         autorNomePublico: 'Mariana Silva',
         autorAvatarUrl: '  https://cdn.aresta.cc/avatars/mariana.webp  ',
@@ -48,6 +54,7 @@ void main() {
       expect(comentarioRestaurado.tipoAscensao, TipoAscensao.aVista);
 
       final alerta = ItemFilaInteracao.alertaSeguranca(
+        picoId: 'br_mg_serra_do_cipo',
         autorIdPublico: 'c3Lk9P1x4Vw8Mn',
         autorNomePublico: 'Carlos',
         escaladaUid: 'x8siJek3FiG3aB',
@@ -61,6 +68,7 @@ void main() {
       expect(alertaRestaurado.alertaAlvoUid, 'a1B2c3D4e5F6g7');
 
       final confirmacao = ItemFilaInteracao.confirmacaoAlerta(
+        picoId: 'br_mg_serra_do_cipo',
         autorIdPublico: 'c3Lk9P1x4Vw8Mn',
         autorNomePublico: 'Ana',
         escaladaUid: 'x8siJek3FiG3aB',
@@ -81,6 +89,7 @@ void main() {
         autorIdPublico: 'z9Yx8Wv7Ut6Sr5',
         autorNomePublico: '  Mariana Oficial  ',
       );
+      expect(reconciliado.picoId, 'br_mg_serra_do_cipo');
       expect(reconciliado.autorIdPublico, 'z9Yx8Wv7Ut6Sr5');
       expect(reconciliado.autorNomePublico, 'Mariana Oficial');
       expect(reconciliado.deltaGrau, voto.deltaGrau);
@@ -92,6 +101,26 @@ void main() {
       expect(() => TipoFilaInteracao.deCodigoBanco('INVALIDO'), throwsArgumentError);
       expect(
         () => ItemFilaInteracao.votoGrau(
+          picoId: '../invalido',
+          autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+          autorNomePublico: 'Ana',
+          escaladaUid: 'x8siJek3FiG3aB',
+          deltaGrau: 0,
+        ),
+        throwsFormatException,
+      );
+      expect(
+        () => ItemFilaInteracao.fromJson({
+          'autor_id_publico': 'c3Lk9P1x4Vw8Mn',
+          'escalada_uid': 'x8siJek3FiG3aB',
+          'tipo': 'VOTO_GRAU',
+          'delta_grau': 0,
+        }),
+        throwsFormatException,
+      );
+      expect(
+        () => ItemFilaInteracao.votoGrau(
+          picoId: 'br_mg_serra_do_cipo',
           autorIdPublico: 'curto',
           autorNomePublico: 'Ana',
           escaladaUid: 'x8siJek3FiG3aB',
@@ -101,6 +130,7 @@ void main() {
       );
       expect(
         () => ItemFilaInteracao.votoGrau(
+          picoId: 'br_mg_serra_do_cipo',
           autorIdPublico: 'c3Lk9P1x4Vw8Mn',
           autorNomePublico: 'Ana',
           escaladaUid: 'x8siJek3FiG3aB',
@@ -110,6 +140,7 @@ void main() {
       );
       expect(
         () => ItemFilaInteracao.comentario(
+          picoId: 'br_mg_serra_do_cipo',
           autorIdPublico: 'c3Lk9P1x4Vw8Mn',
           autorNomePublico: '   ',
           escaladaUid: 'x8siJek3FiG3aB',
@@ -119,6 +150,7 @@ void main() {
       );
       expect(
         () => ItemFilaInteracao.alertaSeguranca(
+          picoId: 'br_mg_serra_do_cipo',
           autorIdPublico: 'c3Lk9P1x4Vw8Mn',
           autorNomePublico: 'Ana',
           escaladaUid: 'x8siJek3FiG3aB',
@@ -130,6 +162,7 @@ void main() {
       );
 
       final semCriadoEm = ItemFilaInteracao.fromJson({
+        'pico_id': 'br_mg_serra_do_cipo',
         'autor_id_publico': 'c3Lk9P1x4Vw8Mn',
         'autor_nome_publico': '',
         'escalada_uid': 'x8siJek3FiG3aB',
@@ -146,6 +179,7 @@ void main() {
 
       final itens = [
         ItemFilaInteracao.votoGrau(
+          picoId: 'br_mg_serra_do_cipo',
           autorIdPublico: 'c3Lk9P1x4Vw8Mn',
           autorNomePublico: 'Mariana',
           escaladaUid: 'x8siJek3FiG3aB',
@@ -154,6 +188,7 @@ void main() {
           criadoEm: t1,
         ),
         ItemFilaInteracao.comentario(
+          picoId: 'br_mg_serra_do_cipo',
           autorIdPublico: 'c3Lk9P1x4Vw8Mn',
           autorNomePublico: 'Mariana',
           escaladaUid: 'x8siJek3FiG3aB',
@@ -162,6 +197,7 @@ void main() {
           criadoEm: t1,
         ),
         ItemFilaInteracao.comentario(
+          picoId: 'br_mg_serra_do_cipo',
           autorIdPublico: 'd4Ml0Q2y5Wx9No',
           autorNomePublico: 'Pedro',
           escaladaUid: 'x8siJek3FiG3aB',
@@ -170,6 +206,7 @@ void main() {
           criadoEm: t2,
         ),
         ItemFilaInteracao.alertaSeguranca(
+          picoId: 'br_mg_serra_do_cipo',
           autorIdPublico: 'c3Lk9P1x4Vw8Mn',
           autorNomePublico: 'Mariana',
           escaladaUid: 'x8siJek3FiG3aB',
@@ -179,6 +216,7 @@ void main() {
           criadoEm: t1,
         ),
         ItemFilaInteracao.alertaSeguranca(
+          picoId: 'br_mg_serra_do_cipo',
           autorIdPublico: 'd4Ml0Q2y5Wx9No',
           autorNomePublico: 'Pedro',
           escaladaUid: 'x8siJek3FiG3aB',
@@ -188,6 +226,7 @@ void main() {
           criadoEm: t1,
         ),
         ItemFilaInteracao.confirmacaoAlerta(
+          picoId: 'br_mg_serra_do_cipo',
           autorIdPublico: 'd4Ml0Q2y5Wx9No',
           autorNomePublico: 'Pedro',
           escaladaUid: 'x8siJek3FiG3aB',
@@ -196,6 +235,7 @@ void main() {
           criadoEm: t2,
         ),
         ItemFilaInteracao.alertaSeguranca(
+          picoId: 'br_mg_serra_do_cipo',
           autorIdPublico: 'd4Ml0Q2y5Wx9No',
           autorNomePublico: 'Pedro',
           escaladaUid: 'x8siJek3FiG3aB',
@@ -204,6 +244,7 @@ void main() {
           criadoEm: t2,
         ),
         ItemFilaInteracao.confirmacaoAlerta(
+          picoId: 'br_mg_serra_do_cipo',
           autorIdPublico: 'c3Lk9P1x4Vw8Mn',
           autorNomePublico: 'Mariana',
           escaladaUid: 'x8siJek3FiG3aB',
@@ -226,6 +267,7 @@ void main() {
 
       expect(dados.alertasAtivos, hasLength(1));
       expect(dados.alertasAtivos.single.uid, 'alertaAbelha01');
+      expect(dados.alertasAtivos.single.picoId, 'br_mg_serra_do_cipo');
       // Pedro já reforçou via alertaSeguranca na mesma categoria, logo seu confirmacaoAlerta repetido NÃO soma de novo (Mariana + Pedro = 2)!
       expect(dados.alertasAtivos.single.confirmacoesAtivas, 2);
       expect(dados.alertasAtivos.single.detalhe, 'Continua ativo');
@@ -241,6 +283,7 @@ void main() {
       final eventos = [
         // Eu crio alerta na via 1 e tento auto-confirmar +1 três vezes
         ItemFilaInteracao.alertaSeguranca(
+          picoId: 'br_mg_serra_do_cipo',
           autorIdPublico: eu,
           autorNomePublico: 'Mariana',
           escaladaUid: 'viaCriadaPorMi',
@@ -251,6 +294,7 @@ void main() {
         ),
         // Duplicata de alertaSeguranca pela mesma autora na mesma categoria não soma novamente
         ItemFilaInteracao.alertaSeguranca(
+          picoId: 'br_mg_serra_do_cipo',
           autorIdPublico: eu,
           autorNomePublico: 'Mariana',
           escaladaUid: 'viaCriadaPorMi',
@@ -261,6 +305,7 @@ void main() {
         ),
         // Segundo alerta ativo criado por mim em outra via (testa ordenação por ultimaInteracaoEm entre ativos)
         ItemFilaInteracao.alertaSeguranca(
+          picoId: 'br_mg_serra_do_cipo',
           autorIdPublico: eu,
           autorNomePublico: 'Mariana',
           escaladaUid: 'viaCriadaRecen',
@@ -269,6 +314,7 @@ void main() {
           criadoEm: t3,
         ),
         ItemFilaInteracao.confirmacaoAlerta(
+          picoId: 'br_mg_serra_do_cipo',
           autorIdPublico: eu,
           autorNomePublico: 'Mariana',
           escaladaUid: 'viaCriadaPorMi',
@@ -278,6 +324,7 @@ void main() {
         ),
         // Pedro confirma duas vezes — só deve somar 1 vez (total = 2)
         ItemFilaInteracao.confirmacaoAlerta(
+          picoId: 'br_mg_serra_do_cipo',
           autorIdPublico: pedro,
           autorNomePublico: 'Pedro',
           escaladaUid: 'viaCriadaPorMi',
@@ -286,6 +333,7 @@ void main() {
           criadoEm: t2,
         ),
         ItemFilaInteracao.confirmacaoAlerta(
+          picoId: 'br_mg_serra_do_cipo',
           autorIdPublico: pedro,
           autorNomePublico: 'Pedro',
           escaladaUid: 'viaCriadaPorMi',
@@ -295,6 +343,7 @@ void main() {
         ),
         // Pedro cria alerta na via 2, eu confirmo (+1), e depois é resolvido
         ItemFilaInteracao.alertaSeguranca(
+          picoId: 'br_mg_serra_do_cipo',
           autorIdPublico: pedro,
           autorNomePublico: 'Pedro',
           escaladaUid: 'viaConfirmada1',
@@ -304,6 +353,7 @@ void main() {
           criadoEm: t1,
         ),
         ItemFilaInteracao.confirmacaoAlerta(
+          picoId: 'br_mg_serra_do_cipo',
           autorIdPublico: eu,
           autorNomePublico: 'Mariana',
           escaladaUid: 'viaConfirmada1',
@@ -312,6 +362,7 @@ void main() {
           criadoEm: t2,
         ),
         ItemFilaInteracao.confirmacaoAlerta(
+          picoId: 'br_mg_serra_do_cipo',
           autorIdPublico: pedro,
           autorNomePublico: 'Pedro',
           escaladaUid: 'viaConfirmada1',
@@ -351,21 +402,23 @@ void main() {
       final contratoYaml = File(
         'lib/aresta_api/openapi/interacoes_comunidade.yaml',
       ).readAsStringSync().replaceAll('\r\n', '\n');
-      expect(contratoYaml, contains('/rest/v1/fila_interacoes:'));
+      expect(contratoYaml, contains('/rest/v1/interacoes_comunidade:'));
       for (final cat in CategoriaAlertaSeguranca.values) {
         expect(contratoYaml, contains(cat.codigoBanco));
       }
       expect(contratoYaml.contains('VIA_MOLHADA'), isFalse);
-      expect(contratoYaml, contains('AtualizacaoComentarioFilaPostgrest'));
-      expect(contratoYaml, contains('AtualizacaoAlertaFilaPostgrest'));
+      expect(contratoYaml, contains('AtualizacaoComentarioComunidadePostgrest'));
+      expect(contratoYaml, contains('AtualizacaoAlertaComunidadePostgrest'));
 
       final dtoRoundTrip = ItemFilaInteracao.deContrato(
         eventos.first.paraContrato(),
       );
+      expect(dtoRoundTrip.picoId, 'br_mg_serra_do_cipo');
       expect(dtoRoundTrip.alertaAlvoUid, eventos.first.alertaAlvoUid);
       expect(dtoRoundTrip.categoriaAlerta, CategoriaAlertaSeguranca.fauna);
 
       final comAuto = ItemFilaInteracao.comentario(
+        picoId: 'br_mg_serra_do_cipo',
         autorIdPublico: eu,
         autorNomePublico: 'Mariana',
         escaladaUid: 'viaCriadaPorMi',
@@ -380,6 +433,7 @@ void main() {
         [
           comEditado,
           ItemFilaInteracao.votoGrau(
+            picoId: 'br_mg_serra_do_cipo',
             autorIdPublico: eu,
             autorNomePublico: 'Mariana',
             escaladaUid: 'viaCriadaPorMi',

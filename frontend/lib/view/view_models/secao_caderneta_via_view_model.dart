@@ -21,6 +21,9 @@ class SecaoCadernetaViaViewModel extends ChangeNotifier {
   /// Escalada Protobuf atualmente exibida na tela de detalhes.
   final Escalada escalada;
 
+  /// Identificador canônico (`id_slug`) do pico pai encaminhado às interações comunitárias.
+  final String cragId;
+
   /// Repositório local-first da caderneta esportiva.
   final RepositorioCaderneta repositorio;
 
@@ -30,6 +33,7 @@ class SecaoCadernetaViaViewModel extends ChangeNotifier {
   /// Inicializa o ViewModel conectando ouvintes reativos à caderneta e ao idioma.
   SecaoCadernetaViaViewModel({
     required this.escalada,
+    required this.cragId,
     RepositorioCaderneta? repositorio,
     RepositorioInteracoesVia? repositorioInteracoes,
   }) : repositorio = repositorio ?? RepositorioCadernetaLocal.instancia,
@@ -98,6 +102,7 @@ class SecaoCadernetaViaViewModel extends ChangeNotifier {
         : 0;
 
     return RegistroCadenaViewModel(
+      picoId: cragId,
       escaladaUid: escalada.uid,
       nomeEscalada: obterNomeEscalada(escalada),
       tipoEscaladaPadrao: tipoEscalada,

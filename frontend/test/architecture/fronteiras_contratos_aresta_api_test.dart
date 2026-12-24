@@ -43,6 +43,7 @@ void main() {
     '/api/v1/perfil/',
     '/v1/indice.binarypb',
     '/v1/picos/',
+    '/LICENCA.txt',
   ];
 
   group('Fronteiras de Repositório e Contratos Canônicos (aresta_api)', () {

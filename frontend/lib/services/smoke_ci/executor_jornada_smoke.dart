@@ -217,6 +217,15 @@ class ExecutorJornadaSmoke {
             previsao.series.isNotEmpty,
         'PrevisaoPicoDetalhada de $idCroquiSmoke não foi obtida/decodificada.',
       );
+      final comunidade = await dinamico.obterComunidadePico(idCroquiSmoke);
+      _exigirInvariante(
+        comunidade != null &&
+            comunidade.picoId == idCroquiSmoke &&
+            comunidade.escaladas.any(
+              (e) => e.alertasAtivos.any((a) => a.uid == 'altFaunaSmk001'),
+            ),
+        'ComunidadePico de $idCroquiSmoke não foi obtida/decodificada com alerta inicial altFaunaSmk001.',
+      );
       if (!dinamicoLocal) {
         _exigirInvariante(
           ServicoClimaAltimetria.instancia.temSnapshotClima,
@@ -240,9 +249,12 @@ class ExecutorJornadaSmoke {
             Directory('${dirDocs.path}/dinamico/picos/$idCroquiSmoke');
         final arquivoPrevisaoOffline =
             File('${dirDinamicoPico.path}/previsao.binarypb');
+        final arquivoComunidadeOffline =
+            File('${dirDinamicoPico.path}/comunidade.binarypb');
         _exigirInvariante(
-          await arquivoPrevisaoOffline.exists(),
-          'Artefato dinâmico offline previsao.binarypb não foi persistido após downloadCrag.',
+          await arquivoPrevisaoOffline.exists() &&
+              await arquivoComunidadeOffline.exists(),
+          'Artefatos dinâmicos offline previsao.binarypb e comunidade.binarypb não foram persistidos após downloadCrag.',
         );
         final excluiu = await datasetRepo.deleteCrag(idCroquiSmoke);
         _exigirInvariante(
@@ -586,7 +598,10 @@ class ExecutorJornadaSmoke {
     await pilotoUi.aguardarElementoPorKey('bolha_alerta_PROTECAO_PRECARIA');
 
     // Drena a outbox offline agora que o servidor voltará a responder 201
-    await repositorioInteracoes.sincronizarEscalada(escalada.uid);
+    await repositorioInteracoes.sincronizarEscalada(
+      escalada.uid,
+      picoId: idCroquiSmoke,
+    );
     await pilotoUi.bombarDurante(const Duration(milliseconds: 120));
 
     // Edita o próprio alerta recém-criado para ROCHA_AGARRA_INSTAVEL
@@ -702,11 +717,15 @@ class ExecutorJornadaSmoke {
     final previsaoOfflinePreservada = File(
       '${dirDocsPosAgendamento.path}/dinamico/picos/$idCroquiSmoke/previsao.binarypb',
     );
+    final comunidadeOfflinePreservada = File(
+      '${dirDocsPosAgendamento.path}/dinamico/picos/$idCroquiSmoke/comunidade.binarypb',
+    );
     _exigirInvariante(
       !servicoAutenticacao.estaAutenticado &&
           repositorioCaderneta.calcularEstatisticas().totalCadenas == 0 &&
           datasetRepo.isPicoDownloaded(idCroquiSmoke) &&
-          await previsaoOfflinePreservada.exists(),
+          await previsaoOfflinePreservada.exists() &&
+          await comunidadeOfflinePreservada.exists(),
       'Agendamento de exclusão deve limpar sessão/caderneta preservando o croqui offline baixado.',
     );
     final estadoAposAgendar = await _consultarEstadoExclusaoServidor();
@@ -717,12 +736,10 @@ class ExecutorJornadaSmoke {
           scopesLogout.contains('global'),
       'ServidorSmokeCi não registrou carência de exclusão e logout?scope=global.',
     );
-    final interacoesAutorEmCarencia = await _listarInteracoesDoAutorNoServidor(
-      autorIdAntesExclusao,
-    );
-    _exigirInvariante(
-      interacoesAutorEmCarencia.isEmpty,
-      'Interações públicas do autor deveriam estar ocultas durante a carência.',
+    await _validarGetAnonimoInteracoesBloqueado();
+    await _validarVisibilidadeComunidadeNaBorda(
+      autorIdPublico: autorIdAntesExclusao,
+      esperarContribuicoesAutor: false,
     );
     etapas.add('agendamento_exclusao_e_ocultacao_ui');
 
@@ -762,8 +779,8 @@ class ExecutorJornadaSmoke {
     _exigirInvariante(
       escritasBloqueadas['perfis'] == 0 &&
           escritasBloqueadas['cadenas'] == 0 &&
-          escritasBloqueadas['fila_interacoes'] == 0,
-      'Nenhuma escrita remota em perfis/cadenas/fila_interacoes deve ocorrer durante carência.',
+          escritasBloqueadas['interacoes_comunidade'] == 0,
+      'Nenhuma escrita remota em perfis/cadenas/interacoes_comunidade deve ocorrer durante carência.',
     );
     etapas.add('portao_carencia_persistido_offline_ui');
 
@@ -778,13 +795,13 @@ class ExecutorJornadaSmoke {
       'Cancelamento da exclusão não restaurou acesso autenticado e caderneta.',
     );
     final estadoAposCancelar = await _consultarEstadoExclusaoServidor();
-    final interacoesAposCancelar = await _listarInteracoesDoAutorNoServidor(
-      autorIdAntesExclusao,
-    );
     _exigirInvariante(
-      estadoAposCancelar['em_carencia'] == false &&
-          interacoesAposCancelar.isNotEmpty,
-      'Cancelamento no servidor não desativou carência nem reexibiu interações do autor.',
+      estadoAposCancelar['em_carencia'] == false,
+      'Cancelamento no servidor não desativou carência.',
+    );
+    await _validarVisibilidadeComunidadeNaBorda(
+      autorIdPublico: autorIdAntesExclusao,
+      esperarContribuicoesAutor: true,
     );
     etapas.add('cancelamento_exclusao_restaurado_ui');
     etapas.add('caderneta_alertas_refresh_e_exclusao_ui');
@@ -813,21 +830,46 @@ class ExecutorJornadaSmoke {
     );
   }
 
-  Future<List<dynamic>> _listarInteracoesDoAutorNoServidor(
-    String autorIdPublico,
-  ) async {
+  Future<void> _validarGetAnonimoInteracoesBloqueado() async {
     final resp = await ClienteHttpAresta.instancia.get(
-      configuracao.uriBase.replace(
-        path: rotaListarFilaInteracoes,
-        queryParameters: <String, String>{
-          'autor_id_publico': 'eq.$autorIdPublico',
-        },
-      ),
+      configuracao.uriBase.replace(path: rotaListarInteracoesComunidade),
     );
     _exigirInvariante(
-      resp.statusCode == 200,
-      'Falha ao consultar interações do autor (${resp.statusCode}).',
+      resp.statusCode == 401,
+      'GET anônimo em $rotaListarInteracoesComunidade deveria retornar 401 (recebeu ${resp.statusCode}).',
     );
-    return jsonDecode(resp.body) as List<dynamic>;
+  }
+
+  Future<void> _validarVisibilidadeComunidadeNaBorda({
+    required String autorIdPublico,
+    required bool esperarContribuicoesAutor,
+  }) async {
+    final dinamico = syncDinamicoService!;
+    final res = await dinamico.sincronizar(forcar: true);
+    _exigirInvariante(
+      res.sucesso,
+      'Falha ao sincronizar índice dinâmico para validar comunidade em borda.',
+    );
+    final comunidade = await dinamico.obterComunidadePico(idCroquiSmoke);
+    _exigirInvariante(
+      comunidade != null,
+      'ComunidadePico de $idCroquiSmoke ausente após sincronização em borda.',
+    );
+    final possuiContribuicaoAutor = comunidade!.escaladas.any(
+      (esc) =>
+          esc.votosGrau.any((v) => v.autorIdPublico == autorIdPublico) ||
+          esc.comentarios.any((c) => c.autorIdPublico == autorIdPublico) ||
+          esc.alertasAtivos.any(
+            (a) =>
+                a.autorIdPublico == autorIdPublico ||
+                a.confirmadoresUids.contains(autorIdPublico),
+          ),
+    );
+    _exigirInvariante(
+      possuiContribuicaoAutor == esperarContribuicoesAutor,
+      esperarContribuicoesAutor
+          ? 'Cancelamento da exclusão não restaurou contribuições do autor em comunidade.binarypb.'
+          : 'Contribuições públicas do autor deveriam estar ocultas em comunidade.binarypb durante carência.',
+    );
   }
 }
