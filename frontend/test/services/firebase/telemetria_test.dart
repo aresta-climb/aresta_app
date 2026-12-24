@@ -170,14 +170,15 @@ void main() {
       );
     });
 
-    test('logAcaoCroqui com modoAcesso e primeiraVisita false', () async {
+    test('logAcaoCroqui com modoAcesso, detalhe e primeiraVisita false', () async {
       await TelemetryService.instance.logAcaoCroqui(
         'crag1',
         'abrir_croqui',
-        origem: 'home',
+        origem: 'home_salvos_offline',
         modoAcesso: 'memoria',
         primeiraVisita: false,
         duracaoMs: 120,
+        detalhe: 'offline',
       );
       expect(fakeAnalytics.recordedEvents, contains('acao_croqui'));
       expect(
@@ -191,6 +192,10 @@ void main() {
       expect(
         fakeAnalytics.recordedParams['acao_croqui']!['duracao_ms'],
         120,
+      );
+      expect(
+        fakeAnalytics.recordedParams['acao_croqui']!['detalhe'],
+        'offline',
       );
     });
 

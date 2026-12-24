@@ -12,11 +12,12 @@ import '../../services/repositorio_dataset.dart';
 import '../../utils/paginas_croqui.dart' as paginas_croqui;
 import '../function_library/comunidade_functions.dart';
 
-/// Assinatura para abertura de links externos com nome amigável do serviço.
+/// Assinatura para abertura de links externos com nome amigável do serviço e origem de telemetria.
 typedef AbridorLinkExternoSubpagina = Future<void> Function(
   String url,
-  String nomeServico,
-);
+  String nomeServico, {
+  required String origem,
+});
 
 /// Assinatura para disparo de URIs nativas (ex.: `mailto:`) pelo sistema operacional.
 typedef AbridorUriNativaSubpagina = Future<bool> Function(Uri uri);
@@ -268,7 +269,7 @@ class SubpaginasPicoViewModel {
   Future<void> abrirGoogleMaps() async {
     final url = urlGoogleMaps;
     if (url == null) return;
-    await _abrirLinkExterno(url, 'Google Maps');
+    await _abrirLinkExterno(url, 'Google Maps', origem: 'explorar_local');
   }
 
   /// Abre a página externa de filiação da associação local do pico quando configurada.
@@ -277,6 +278,7 @@ class SubpaginasPicoViewModel {
     await _abrirLinkExterno(
       pico.urlFiliacaoAssociacao.trim(),
       pico.nomeAssociacao,
+      origem: 'comunidade_pico',
     );
   }
 

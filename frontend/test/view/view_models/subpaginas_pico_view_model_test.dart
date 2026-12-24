@@ -83,8 +83,8 @@ void main() {
         pico: pico,
         cragId: 'serra_cipo',
         croqui: croqui,
-        aoAbrirLinkExterno: (url, servico) async {
-          linksAbertos.add('$servico|$url');
+        aoAbrirLinkExterno: (url, servico, {required origem}) async {
+          linksAbertos.add('$origem|$servico|$url');
         },
       );
 
@@ -107,8 +107,8 @@ void main() {
       expect(
         linksAbertos,
         equals([
-          'Google Maps|https://maps.app.goo.gl/cipo',
-          'AMEC|https://amec.org.br/filiacao',
+          'explorar_local|Google Maps|https://maps.app.goo.gl/cipo',
+          'comunidade_pico|AMEC|https://amec.org.br/filiacao',
         ]),
       );
     });
@@ -119,8 +119,8 @@ void main() {
         pico: Pico()..nome = 'Sem Links',
         cragId: 'sem_links',
         croqui: Croqui(),
-        aoAbrirLinkExterno: (url, servico) async {
-          linksAbertos.add('$servico|$url');
+        aoAbrirLinkExterno: (url, servico, {required origem}) async {
+          linksAbertos.add('$origem|$servico|$url');
         },
       );
 
