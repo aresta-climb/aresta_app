@@ -771,11 +771,11 @@ class _Translations$perfil$nl extends Translations$perfil$pt_BR {
 	@override String get excluirOQueSeraApagadoTitulo => 'WAT DEFINITIEF WORDT GEWIST';
 	@override String get excluirPerdaEcossistema => 'Je inlogaccount en openbare profiel in het hele ecosysteem (Aresta Climb, Fixalog en Aresta Editor), inclusief naam, club/vereniging, openbare ID en koppeling met Google, Apple of e-mail.';
 	@override String get excluirPerdaFoto => 'Je profielfoto wordt na de bedenktijd van 7 dagen definitief van onze servers verwijderd.';
-	@override String get excluirPerdaInteracoes => 'Al je graadstemmen, bèta-opmerkingen en veiligheidswaarschuwingen uit de app worden binnen enkele minuten (tot 10 min) verborgen en na 7 dagen definitief gewist.';
+	@override String get excluirPerdaInteracoes => 'Al je graadstemmen, bèta-opmerkingen en veiligheidswaarschuwingen uit de app worden binnen 30 minuten verborgen en na 7 dagen definitief gewist.';
 	@override String get excluirPerdaCadernetaVazia => 'Je volledige privélogboek in de cloud en op dit toestel.';
 	@override String excluirPerdaCadernetaComDados({required Object cadenas, required Object tentativas, required Object vias}) => 'Je volledige privélogboek in de cloud en op dit toestel (beklimmingen: ${cadenas} · pogingen: ${tentativas} · routes: ${vias}).';
 	@override String get excluirOQuePermaneceTitulo => 'WAT BEWAARD BLIJFT';
-	@override String get excluirPermaneceContribuicoes => 'Openbare topo-bijdragen op GitHub blijven in de open projectgeschiedenis (ODbL 1.0-licentie).';
+	@override String get excluirPermaneceContribuicoes => 'Openbare bijdragen op GitHub — topo\'s onder ODbL 1.0, broncode onder MPL 2.0 en openbare issues — blijven in de open projectgeschiedenis.';
 	@override String get excluirPermaneceCroquisOffline => 'Offline opgeslagen topo\'s blijven op dit toestel bewaard.';
 	@override String get excluirCheckboxCiencia => 'Ik begrijp dat mijn account, logboek en app-interacties na 7 dagen definitief worden gewist en dat deze actie daarna NIET ongedaan kan worden gemaakt.';
 	@override String get excluirInstrucaoNome => 'Typ hieronder je profielnaam om te bevestigen:';
@@ -1601,11 +1601,11 @@ extension on TranslationsNl {
 			'perfil.excluirOQueSeraApagadoTitulo' => 'WAT DEFINITIEF WORDT GEWIST',
 			'perfil.excluirPerdaEcossistema' => 'Je inlogaccount en openbare profiel in het hele ecosysteem (Aresta Climb, Fixalog en Aresta Editor), inclusief naam, club/vereniging, openbare ID en koppeling met Google, Apple of e-mail.',
 			'perfil.excluirPerdaFoto' => 'Je profielfoto wordt na de bedenktijd van 7 dagen definitief van onze servers verwijderd.',
-			'perfil.excluirPerdaInteracoes' => 'Al je graadstemmen, bèta-opmerkingen en veiligheidswaarschuwingen uit de app worden binnen enkele minuten (tot 10 min) verborgen en na 7 dagen definitief gewist.',
+			'perfil.excluirPerdaInteracoes' => 'Al je graadstemmen, bèta-opmerkingen en veiligheidswaarschuwingen uit de app worden binnen 30 minuten verborgen en na 7 dagen definitief gewist.',
 			'perfil.excluirPerdaCadernetaVazia' => 'Je volledige privélogboek in de cloud en op dit toestel.',
 			'perfil.excluirPerdaCadernetaComDados' => ({required Object cadenas, required Object tentativas, required Object vias}) => 'Je volledige privélogboek in de cloud en op dit toestel (beklimmingen: ${cadenas} · pogingen: ${tentativas} · routes: ${vias}).',
 			'perfil.excluirOQuePermaneceTitulo' => 'WAT BEWAARD BLIJFT',
-			'perfil.excluirPermaneceContribuicoes' => 'Openbare topo-bijdragen op GitHub blijven in de open projectgeschiedenis (ODbL 1.0-licentie).',
+			'perfil.excluirPermaneceContribuicoes' => 'Openbare bijdragen op GitHub — topo\'s onder ODbL 1.0, broncode onder MPL 2.0 en openbare issues — blijven in de open projectgeschiedenis.',
 			'perfil.excluirPermaneceCroquisOffline' => 'Offline opgeslagen topo\'s blijven op dit toestel bewaard.',
 			'perfil.excluirCheckboxCiencia' => 'Ik begrijp dat mijn account, logboek en app-interacties na 7 dagen definitief worden gewist en dat deze actie daarna NIET ongedaan kan worden gemaakt.',
 			'perfil.excluirInstrucaoNome' => 'Typ hieronder je profielnaam om te bevestigen:',

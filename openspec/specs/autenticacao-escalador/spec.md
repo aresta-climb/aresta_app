@@ -85,7 +85,7 @@ Ao concluir a autenticação por código OTP de e-mail, Google ou Apple, caso a 
 - **THEN** `precisaCompletarPerfil` MUST avaliar como `false` e o sistema MUST bloquear diretamente no portão `PaginaContaExclusaoAgendada` sem abrir o onboarding
 
 ### Requirement: Confirmação Reforçada e Ponto de Entrada Resguardado para Exclusão de Conta
-O acesso ao agendamento de exclusão definitiva MUST permanecer dentro de **Dados e Privacidade** (oculto sem conta e fora do menu principal), abrir tela dedicada de *Zona de Perigo* detalhando carência de 7 dias, ocultação no app em poucos minutos, purga total e e-mail final, exigir trava dupla e bloquear saída até agendar na nuvem, executar `logout?scope=global` e limpar apenas dados de conta.
+O acesso ao agendamento de exclusão definitiva MUST permanecer dentro de **Dados e Privacidade** (oculto sem conta e fora do menu principal), abrir tela dedicada de *Zona de Perigo* detalhando carência de 7 dias, ocultação no app em até 30 minutos, purga total e e-mail final, exigir trava dupla e bloquear saída até agendar na nuvem, executar `logout?scope=global` e limpar apenas dados de conta.
 
 #### Scenario: Ponto de entrada de exclusão resguardado dentro de Dados e Privacidade
 - **WHEN** o escalador autenticado visualiza o Hub do Perfil
@@ -93,7 +93,7 @@ O acesso ao agendamento de exclusão definitiva MUST permanecer dentro de **Dado
 
 #### Scenario: Tela dedicada apresenta impactos reais e aviso de irreversibilidade
 - **WHEN** o escalador aciona a opção de exclusão de conta dentro de **Dados e Privacidade**
-- **THEN** o sistema MUST abrir uma tela dedicada de *Zona de Perigo* informando a carência reversível de 7 dias, a ocultação das contribuições no app em poucos minutos (até 10 minutos), a irreversibilidade após os 7 dias e o envio de e-mail final de confirmação; listando a perda definitiva da conta unificada (Aresta Climb, Fixalog e Aresta Editor), foto no R2, todas as interações comunitárias no app (votos, comentários e alertas) e caderneta privada (com totais reais quando > 0); e esclarecendo que contribuições públicas enviadas ao GitHub permanecem no histórico aberto (ODbL 1.0) e croquis offline continuam no aparelho
+- **THEN** o sistema MUST abrir uma tela dedicada de *Zona de Perigo* informando a carência reversível de 7 dias, a ocultação das contribuições no app em até 30 minutos, a irreversibilidade após os 7 dias e o envio de e-mail final de confirmação; listando a perda definitiva da conta unificada (Aresta Climb, Fixalog e Aresta Editor), foto no R2, todas as interações comunitárias no app (votos, comentários e alertas) e caderneta privada (com totais reais quando > 0); e esclarecendo que contribuições públicas enviadas ao GitHub permanecem no histórico aberto (ODbL 1.0 e MPL 2.0) e croquis offline continuam no aparelho
 
 #### Scenario: Trava dupla valida ciência e nome com tolerância a caixa, acentos e emojis originais
 - **WHEN** o escalador interage com a tela dedicada de exclusão de conta

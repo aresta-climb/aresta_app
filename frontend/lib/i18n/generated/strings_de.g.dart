@@ -771,11 +771,11 @@ class _Translations$perfil$de extends Translations$perfil$pt_BR {
 	@override String get excluirOQueSeraApagadoTitulo => 'WAS DAUERHAFT GELÖSCHT WIRD';
 	@override String get excluirPerdaEcossistema => 'Dein Zugangskonto und öffentliches Profil im gesamten Ökosystem (Aresta Climb, Fixalog und Aresta Editor), samt Name, Verein/Verband, öffentlicher ID und Google-, Apple- oder E-Mail-Verknüpfung.';
 	@override String get excluirPerdaFoto => 'Dein Profilbild wird nach Ablauf der 7 Tage dauerhaft von unseren Servern entfernt.';
-	@override String get excluirPerdaInteracoes => 'Alle deine Gradstimmen, Beta-Kommentare und Sicherheitswarnungen aus der App werden innerhalb weniger Minuten (bis zu 10 Min.) ausgeblendet und nach 7 Tagen dauerhaft gelöscht.';
+	@override String get excluirPerdaInteracoes => 'Alle deine Gradstimmen, Beta-Kommentare und Sicherheitswarnungen aus der App werden innerhalb von bis zu 30 Minuten ausgeblendet und nach 7 Tagen dauerhaft gelöscht.';
 	@override String get excluirPerdaCadernetaVazia => 'Dein gesamtes privates Tourenbuch in der Cloud und auf diesem Gerät.';
 	@override String excluirPerdaCadernetaComDados({required Object cadenas, required Object tentativas, required Object vias}) => 'Dein gesamtes privates Tourenbuch in der Cloud und auf diesem Gerät (Begehungen: ${cadenas} · Versuche: ${tentativas} · Routen: ${vias}).';
 	@override String get excluirOQuePermaneceTitulo => 'WAS ERHALTEN BLEIBT';
-	@override String get excluirPermaneceContribuicoes => 'Öffentliche Topo-Beiträge über GitHub bleiben in der offenen Projekthistorie erhalten (ODbL-1.0-Lizenz).';
+	@override String get excluirPermaneceContribuicoes => 'Öffentliche Beiträge auf GitHub — Topos unter ODbL 1.0, Quellcode unter MPL 2.0 und öffentliche Issues — bleiben in der offenen Projekthistorie erhalten.';
 	@override String get excluirPermaneceCroquisOffline => 'Offline gespeicherte Topos bleiben auf diesem Gerät erhalten.';
 	@override String get excluirCheckboxCiencia => 'Ich verstehe, dass mein Konto, Tourenbuch und meine App-Interaktionen nach 7 Tagen dauerhaft gelöscht werden und diese Aktion danach NICHT rückgängig gemacht werden kann.';
 	@override String get excluirInstrucaoNome => 'Gib zur Bestätigung unten deinen Profilnamen ein:';
@@ -1601,11 +1601,11 @@ extension on TranslationsDe {
 			'perfil.excluirOQueSeraApagadoTitulo' => 'WAS DAUERHAFT GELÖSCHT WIRD',
 			'perfil.excluirPerdaEcossistema' => 'Dein Zugangskonto und öffentliches Profil im gesamten Ökosystem (Aresta Climb, Fixalog und Aresta Editor), samt Name, Verein/Verband, öffentlicher ID und Google-, Apple- oder E-Mail-Verknüpfung.',
 			'perfil.excluirPerdaFoto' => 'Dein Profilbild wird nach Ablauf der 7 Tage dauerhaft von unseren Servern entfernt.',
-			'perfil.excluirPerdaInteracoes' => 'Alle deine Gradstimmen, Beta-Kommentare und Sicherheitswarnungen aus der App werden innerhalb weniger Minuten (bis zu 10 Min.) ausgeblendet und nach 7 Tagen dauerhaft gelöscht.',
+			'perfil.excluirPerdaInteracoes' => 'Alle deine Gradstimmen, Beta-Kommentare und Sicherheitswarnungen aus der App werden innerhalb von bis zu 30 Minuten ausgeblendet und nach 7 Tagen dauerhaft gelöscht.',
 			'perfil.excluirPerdaCadernetaVazia' => 'Dein gesamtes privates Tourenbuch in der Cloud und auf diesem Gerät.',
 			'perfil.excluirPerdaCadernetaComDados' => ({required Object cadenas, required Object tentativas, required Object vias}) => 'Dein gesamtes privates Tourenbuch in der Cloud und auf diesem Gerät (Begehungen: ${cadenas} · Versuche: ${tentativas} · Routen: ${vias}).',
 			'perfil.excluirOQuePermaneceTitulo' => 'WAS ERHALTEN BLEIBT',
-			'perfil.excluirPermaneceContribuicoes' => 'Öffentliche Topo-Beiträge über GitHub bleiben in der offenen Projekthistorie erhalten (ODbL-1.0-Lizenz).',
+			'perfil.excluirPermaneceContribuicoes' => 'Öffentliche Beiträge auf GitHub — Topos unter ODbL 1.0, Quellcode unter MPL 2.0 und öffentliche Issues — bleiben in der offenen Projekthistorie erhalten.',
 			'perfil.excluirPermaneceCroquisOffline' => 'Offline gespeicherte Topos bleiben auf diesem Gerät erhalten.',
 			'perfil.excluirCheckboxCiencia' => 'Ich verstehe, dass mein Konto, Tourenbuch und meine App-Interaktionen nach 7 Tagen dauerhaft gelöscht werden und diese Aktion danach NICHT rückgängig gemacht werden kann.',
 			'perfil.excluirInstrucaoNome' => 'Gib zur Bestätigung unten deinen Profilnamen ein:',

@@ -823,11 +823,11 @@ class _Translations$perfil$ar extends Translations$perfil$pt_BR {
 	@override String get excluirOQueSeraApagadoTitulo => 'ما الذي سيتم حذفه نهائيًا';
 	@override String get excluirPerdaEcossistema => 'حساب تسجيل الدخول وملفك العام في منظومة Aresta بالكامل (Aresta Climb وFixalog وAresta Editor)، بما في ذلك الاسم والنادي/الجمعية والمعرّف العام وربط Google أو Apple أو البريد الإلكتروني.';
 	@override String get excluirPerdaFoto => 'ستتم إزالة صورة ملفك الشخصي نهائيًا من خوادمنا بعد فترة السماح البالغة 7 أيام.';
-	@override String get excluirPerdaInteracoes => 'ستختفي جميع أصوات درجات الصعوبة وتعليقات بيتا وتنبيهات السلامة المرسلة من التطبيق خلال دقائق قليلة (حتى 10 دقائق) وتُحذف نهائيًا بعد 7 أيام.';
+	@override String get excluirPerdaInteracoes => 'ستختفي جميع أصوات درجات الصعوبة وتعليقات بيتا وتنبيهات السلامة المرسلة من التطبيق خلال مدة تصل إلى 30 دقيقة وتُحذف نهائيًا بعد 7 أيام.';
 	@override String get excluirPerdaCadernetaVazia => 'سجل التسلق الخاص بك بالكامل في السحابة وعلى هذا الجهاز.';
 	@override String excluirPerdaCadernetaComDados({required Object cadenas, required Object tentativas, required Object vias}) => 'سجل التسلق الخاص بك بالكامل في السحابة وعلى هذا الجهاز (الإنجازات: ${cadenas} · المحاولات: ${tentativas} · المسارات: ${vias}).';
 	@override String get excluirOQuePermaneceTitulo => 'ما الذي سيبقى';
-	@override String get excluirPermaneceContribuicoes => 'تبقى مساهمات المخططات العامة المرسلة إلى GitHub ضمن السجل المفتوح للمشروع (رخصة ODbL 1.0).';
+	@override String get excluirPermaneceContribuicoes => 'تبقى المساهمات العامة المرسلة إلى GitHub — المخططات برخصة ODbL 1.0 والشيفرة المصدرية برخصة MPL 2.0 والبلاغات العامة — ضمن السجل المفتوح للمشروع.';
 	@override String get excluirPermaneceCroquisOffline => 'تبقى مخططات التسلق المحفوظة دون إنترنت على هذا الجهاز.';
 	@override String get excluirCheckboxCiencia => 'أدرك أن حسابي وسجل تسلقي وتفاعلاتي في التطبيق ستُحذف نهائيًا بعد 7 أيام، وبعد انتهاء المهلة لا يمكن التراجع عن هذا الإجراء.';
 	@override String get excluirInstrucaoNome => 'للتأكيد، اكتب اسم ملفك الشخصي أدناه:';
@@ -1657,11 +1657,11 @@ extension on TranslationsAr {
 			'perfil.excluirOQueSeraApagadoTitulo' => 'ما الذي سيتم حذفه نهائيًا',
 			'perfil.excluirPerdaEcossistema' => 'حساب تسجيل الدخول وملفك العام في منظومة Aresta بالكامل (Aresta Climb وFixalog وAresta Editor)، بما في ذلك الاسم والنادي/الجمعية والمعرّف العام وربط Google أو Apple أو البريد الإلكتروني.',
 			'perfil.excluirPerdaFoto' => 'ستتم إزالة صورة ملفك الشخصي نهائيًا من خوادمنا بعد فترة السماح البالغة 7 أيام.',
-			'perfil.excluirPerdaInteracoes' => 'ستختفي جميع أصوات درجات الصعوبة وتعليقات بيتا وتنبيهات السلامة المرسلة من التطبيق خلال دقائق قليلة (حتى 10 دقائق) وتُحذف نهائيًا بعد 7 أيام.',
+			'perfil.excluirPerdaInteracoes' => 'ستختفي جميع أصوات درجات الصعوبة وتعليقات بيتا وتنبيهات السلامة المرسلة من التطبيق خلال مدة تصل إلى 30 دقيقة وتُحذف نهائيًا بعد 7 أيام.',
 			'perfil.excluirPerdaCadernetaVazia' => 'سجل التسلق الخاص بك بالكامل في السحابة وعلى هذا الجهاز.',
 			'perfil.excluirPerdaCadernetaComDados' => ({required Object cadenas, required Object tentativas, required Object vias}) => 'سجل التسلق الخاص بك بالكامل في السحابة وعلى هذا الجهاز (الإنجازات: ${cadenas} · المحاولات: ${tentativas} · المسارات: ${vias}).',
 			'perfil.excluirOQuePermaneceTitulo' => 'ما الذي سيبقى',
-			'perfil.excluirPermaneceContribuicoes' => 'تبقى مساهمات المخططات العامة المرسلة إلى GitHub ضمن السجل المفتوح للمشروع (رخصة ODbL 1.0).',
+			'perfil.excluirPermaneceContribuicoes' => 'تبقى المساهمات العامة المرسلة إلى GitHub — المخططات برخصة ODbL 1.0 والشيفرة المصدرية برخصة MPL 2.0 والبلاغات العامة — ضمن السجل المفتوح للمشروع.',
 			'perfil.excluirPermaneceCroquisOffline' => 'تبقى مخططات التسلق المحفوظة دون إنترنت على هذا الجهاز.',
 			'perfil.excluirCheckboxCiencia' => 'أدرك أن حسابي وسجل تسلقي وتفاعلاتي في التطبيق ستُحذف نهائيًا بعد 7 أيام، وبعد انتهاء المهلة لا يمكن التراجع عن هذا الإجراء.',
 			'perfil.excluirInstrucaoNome' => 'للتأكيد، اكتب اسم ملفك الشخصي أدناه:',

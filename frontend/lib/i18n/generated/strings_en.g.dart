@@ -771,11 +771,11 @@ class _Translations$perfil$en extends Translations$perfil$pt_BR {
 	@override String get excluirOQueSeraApagadoTitulo => 'WHAT WILL BE PERMANENTLY DELETED';
 	@override String get excluirPerdaEcossistema => 'Your sign-in account and public profile across the entire ecosystem (Aresta Climb, Fixalog, and Aresta Editor), including name, club/association, public ID, and Google, Apple, or email link.';
 	@override String get excluirPerdaFoto => 'Your profile photo will be permanently removed from our servers after the 7-day grace period.';
-	@override String get excluirPerdaInteracoes => 'All your grade votes, beta comments, and safety alerts submitted in the app are hidden within a few minutes (up to 10 min) and permanently erased after 7 days.';
+	@override String get excluirPerdaInteracoes => 'All your grade votes, beta comments, and safety alerts submitted in the app are hidden within 30 minutes and permanently erased after 7 days.';
 	@override String get excluirPerdaCadernetaVazia => 'Your entire private ascent logbook in the cloud and on this device.';
 	@override String excluirPerdaCadernetaComDados({required Object cadenas, required Object tentativas, required Object vias}) => 'Your entire private logbook in the cloud and on this device (sends: ${cadenas} · attempts: ${tentativas} · routes: ${vias}).';
 	@override String get excluirOQuePermaneceTitulo => 'WHAT REMAINS';
-	@override String get excluirPermaneceContribuicoes => 'Public topo contributions submitted to GitHub remain in the open project history (ODbL 1.0 license).';
+	@override String get excluirPermaneceContribuicoes => 'Public contributions submitted to GitHub — topos under ODbL 1.0, source code under MPL 2.0, and public issues — remain in the open project history.';
 	@override String get excluirPermaneceCroquisOffline => 'Offline topos downloaded on this device remain saved locally.';
 	@override String get excluirCheckboxCiencia => 'I understand that my account, logbook, and in-app interactions will be permanently erased after 7 days and that after that deadline this action CANNOT be undone.';
 	@override String get excluirInstrucaoNome => 'To confirm, type your profile name below:';
@@ -1601,11 +1601,11 @@ extension on TranslationsEn {
 			'perfil.excluirOQueSeraApagadoTitulo' => 'WHAT WILL BE PERMANENTLY DELETED',
 			'perfil.excluirPerdaEcossistema' => 'Your sign-in account and public profile across the entire ecosystem (Aresta Climb, Fixalog, and Aresta Editor), including name, club/association, public ID, and Google, Apple, or email link.',
 			'perfil.excluirPerdaFoto' => 'Your profile photo will be permanently removed from our servers after the 7-day grace period.',
-			'perfil.excluirPerdaInteracoes' => 'All your grade votes, beta comments, and safety alerts submitted in the app are hidden within a few minutes (up to 10 min) and permanently erased after 7 days.',
+			'perfil.excluirPerdaInteracoes' => 'All your grade votes, beta comments, and safety alerts submitted in the app are hidden within 30 minutes and permanently erased after 7 days.',
 			'perfil.excluirPerdaCadernetaVazia' => 'Your entire private ascent logbook in the cloud and on this device.',
 			'perfil.excluirPerdaCadernetaComDados' => ({required Object cadenas, required Object tentativas, required Object vias}) => 'Your entire private logbook in the cloud and on this device (sends: ${cadenas} · attempts: ${tentativas} · routes: ${vias}).',
 			'perfil.excluirOQuePermaneceTitulo' => 'WHAT REMAINS',
-			'perfil.excluirPermaneceContribuicoes' => 'Public topo contributions submitted to GitHub remain in the open project history (ODbL 1.0 license).',
+			'perfil.excluirPermaneceContribuicoes' => 'Public contributions submitted to GitHub — topos under ODbL 1.0, source code under MPL 2.0, and public issues — remain in the open project history.',
 			'perfil.excluirPermaneceCroquisOffline' => 'Offline topos downloaded on this device remain saved locally.',
 			'perfil.excluirCheckboxCiencia' => 'I understand that my account, logbook, and in-app interactions will be permanently erased after 7 days and that after that deadline this action CANNOT be undone.',
 			'perfil.excluirInstrucaoNome' => 'To confirm, type your profile name below:',

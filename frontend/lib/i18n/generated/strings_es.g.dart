@@ -771,11 +771,11 @@ class _Translations$perfil$es extends Translations$perfil$pt_BR {
 	@override String get excluirOQueSeraApagadoTitulo => 'QUÉ SE BORRARÁ PERMANENTEMENTE';
 	@override String get excluirPerdaEcossistema => 'Tu cuenta de acceso y perfil público en todo el ecosistema (Aresta Climb, Fixalog y Aresta Editor), incluyendo nombre, club/asociación, ID público y vínculo con Google, Apple o correo.';
 	@override String get excluirPerdaFoto => 'Tu foto de perfil se eliminará permanentemente de nuestros servidores tras el período de 7 días.';
-	@override String get excluirPerdaInteracoes => 'Todos tus votos de grado, comentarios de beta y alertas de seguridad enviados desde la app quedan ocultos en pocos minutos (hasta 10 min) y se borran permanentemente tras 7 días.';
+	@override String get excluirPerdaInteracoes => 'Todos tus votos de grado, comentarios de beta y alertas de seguridad enviados desde la app quedan ocultos en hasta 30 minutos y se borran permanentemente tras 7 días.';
 	@override String get excluirPerdaCadernetaVazia => 'Toda tu libreta privada de ascensiones en la nube y en este dispositivo.';
 	@override String excluirPerdaCadernetaComDados({required Object cadenas, required Object tentativas, required Object vias}) => 'Toda tu libreta privada en la nube y en este dispositivo (encadenes: ${cadenas} · pegues: ${tentativas} · vías: ${vias}).';
 	@override String get excluirOQuePermaneceTitulo => 'QUÉ PERMANECE';
-	@override String get excluirPermaneceContribuicoes => 'Las contribuciones públicas de croquis enviadas a GitHub permanecen en el historial abierto del proyecto (licencia abierta ODbL 1.0).';
+	@override String get excluirPermaneceContribuicoes => 'Las contribuciones públicas enviadas a GitHub — croquis bajo licencia ODbL 1.0, código fuente bajo licencia MPL 2.0 e incidencias públicas — permanecen en el historial abierto del proyecto.';
 	@override String get excluirPermaneceCroquisOffline => 'Los croquis descargados offline siguen guardados en este dispositivo.';
 	@override String get excluirCheckboxCiencia => 'Entiendo que mi cuenta, libreta e interacciones en la app se borrarán permanentemente tras 7 días y que, pasado ese plazo, esta acción NO se puede deshacer.';
 	@override String get excluirInstrucaoNome => 'Para confirmar, escribe tu nombre de perfil abajo:';
@@ -1601,11 +1601,11 @@ extension on TranslationsEs {
 			'perfil.excluirOQueSeraApagadoTitulo' => 'QUÉ SE BORRARÁ PERMANENTEMENTE',
 			'perfil.excluirPerdaEcossistema' => 'Tu cuenta de acceso y perfil público en todo el ecosistema (Aresta Climb, Fixalog y Aresta Editor), incluyendo nombre, club/asociación, ID público y vínculo con Google, Apple o correo.',
 			'perfil.excluirPerdaFoto' => 'Tu foto de perfil se eliminará permanentemente de nuestros servidores tras el período de 7 días.',
-			'perfil.excluirPerdaInteracoes' => 'Todos tus votos de grado, comentarios de beta y alertas de seguridad enviados desde la app quedan ocultos en pocos minutos (hasta 10 min) y se borran permanentemente tras 7 días.',
+			'perfil.excluirPerdaInteracoes' => 'Todos tus votos de grado, comentarios de beta y alertas de seguridad enviados desde la app quedan ocultos en hasta 30 minutos y se borran permanentemente tras 7 días.',
 			'perfil.excluirPerdaCadernetaVazia' => 'Toda tu libreta privada de ascensiones en la nube y en este dispositivo.',
 			'perfil.excluirPerdaCadernetaComDados' => ({required Object cadenas, required Object tentativas, required Object vias}) => 'Toda tu libreta privada en la nube y en este dispositivo (encadenes: ${cadenas} · pegues: ${tentativas} · vías: ${vias}).',
 			'perfil.excluirOQuePermaneceTitulo' => 'QUÉ PERMANECE',
-			'perfil.excluirPermaneceContribuicoes' => 'Las contribuciones públicas de croquis enviadas a GitHub permanecen en el historial abierto del proyecto (licencia abierta ODbL 1.0).',
+			'perfil.excluirPermaneceContribuicoes' => 'Las contribuciones públicas enviadas a GitHub — croquis bajo licencia ODbL 1.0, código fuente bajo licencia MPL 2.0 e incidencias públicas — permanecen en el historial abierto del proyecto.',
 			'perfil.excluirPermaneceCroquisOffline' => 'Los croquis descargados offline siguen guardados en este dispositivo.',
 			'perfil.excluirCheckboxCiencia' => 'Entiendo que mi cuenta, libreta e interacciones en la app se borrarán permanentemente tras 7 días y que, pasado ese plazo, esta acción NO se puede deshacer.',
 			'perfil.excluirInstrucaoNome' => 'Para confirmar, escribe tu nombre de perfil abajo:',

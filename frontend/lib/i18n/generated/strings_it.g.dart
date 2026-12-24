@@ -771,11 +771,11 @@ class _Translations$perfil$it extends Translations$perfil$pt_BR {
 	@override String get excluirOQueSeraApagadoTitulo => 'COSA VERRÀ CANCELLATO PERMANENTEMENTE';
 	@override String get excluirPerdaEcossistema => 'Il tuo account di accesso e profilo pubblico nell\'intero ecosistema (Aresta Climb, Fixalog e Aresta Editor), inclusi nome, club/associazione, ID pubblico e collegamento a Google, Apple o e-mail.';
 	@override String get excluirPerdaFoto => 'La tua foto profilo verrà rimossa permanentemente dai nostri server al termine dei 7 giorni.';
-	@override String get excluirPerdaInteracoes => 'Tutti i tuoi voti sul grado, commenti beta e segnalazioni di sicurezza inviati dall\'app vengono nascosti in pochi minuti (fino a 10 min) e cancellati definitivamente dopo 7 giorni.';
+	@override String get excluirPerdaInteracoes => 'Tutti i tuoi voti sul grado, commenti beta e segnalazioni di sicurezza inviati dall\'app vengono nascosti entro 30 minuti e cancellati definitivamente dopo 7 giorni.';
 	@override String get excluirPerdaCadernetaVazia => 'Tutto il tuo diario privato delle salite nel cloud e su questo dispositivo.';
 	@override String excluirPerdaCadernetaComDados({required Object cadenas, required Object tentativas, required Object vias}) => 'Tutto il tuo diario privato nel cloud e su questo dispositivo (salite: ${cadenas} · tentativi: ${tentativas} · vie: ${vias}).';
 	@override String get excluirOQuePermaneceTitulo => 'COSA RIMANE';
-	@override String get excluirPermaneceContribuicoes => 'I contributi pubblici alle relazioni inviati su GitHub rimangono nella cronologia aperta del progetto (licenza ODbL 1.0).';
+	@override String get excluirPermaneceContribuicoes => 'I contributi pubblici inviati su GitHub — relazioni con licenza ODbL 1.0, codice sorgente con licenza MPL 2.0 e segnalazioni pubbliche — rimangono nella cronologia aperta del progetto.';
 	@override String get excluirPermaneceCroquisOffline => 'Le relazioni salvate offline rimangono su questo dispositivo.';
 	@override String get excluirCheckboxCiencia => 'Comprendo che il mio account, diario e interazioni nell\'app verranno eliminati definitivamente dopo 7 giorni e che dopo tale termine l\'azione NON può essere annullata.';
 	@override String get excluirInstrucaoNome => 'Per confermare, digita qui sotto il tuo nome profilo:';
@@ -1601,11 +1601,11 @@ extension on TranslationsIt {
 			'perfil.excluirOQueSeraApagadoTitulo' => 'COSA VERRÀ CANCELLATO PERMANENTEMENTE',
 			'perfil.excluirPerdaEcossistema' => 'Il tuo account di accesso e profilo pubblico nell\'intero ecosistema (Aresta Climb, Fixalog e Aresta Editor), inclusi nome, club/associazione, ID pubblico e collegamento a Google, Apple o e-mail.',
 			'perfil.excluirPerdaFoto' => 'La tua foto profilo verrà rimossa permanentemente dai nostri server al termine dei 7 giorni.',
-			'perfil.excluirPerdaInteracoes' => 'Tutti i tuoi voti sul grado, commenti beta e segnalazioni di sicurezza inviati dall\'app vengono nascosti in pochi minuti (fino a 10 min) e cancellati definitivamente dopo 7 giorni.',
+			'perfil.excluirPerdaInteracoes' => 'Tutti i tuoi voti sul grado, commenti beta e segnalazioni di sicurezza inviati dall\'app vengono nascosti entro 30 minuti e cancellati definitivamente dopo 7 giorni.',
 			'perfil.excluirPerdaCadernetaVazia' => 'Tutto il tuo diario privato delle salite nel cloud e su questo dispositivo.',
 			'perfil.excluirPerdaCadernetaComDados' => ({required Object cadenas, required Object tentativas, required Object vias}) => 'Tutto il tuo diario privato nel cloud e su questo dispositivo (salite: ${cadenas} · tentativi: ${tentativas} · vie: ${vias}).',
 			'perfil.excluirOQuePermaneceTitulo' => 'COSA RIMANE',
-			'perfil.excluirPermaneceContribuicoes' => 'I contributi pubblici alle relazioni inviati su GitHub rimangono nella cronologia aperta del progetto (licenza ODbL 1.0).',
+			'perfil.excluirPermaneceContribuicoes' => 'I contributi pubblici inviati su GitHub — relazioni con licenza ODbL 1.0, codice sorgente con licenza MPL 2.0 e segnalazioni pubbliche — rimangono nella cronologia aperta del progetto.',
 			'perfil.excluirPermaneceCroquisOffline' => 'Le relazioni salvate offline rimangono su questo dispositivo.',
 			'perfil.excluirCheckboxCiencia' => 'Comprendo che il mio account, diario e interazioni nell\'app verranno eliminati definitivamente dopo 7 giorni e che dopo tale termine l\'azione NON può essere annullata.',
 			'perfil.excluirInstrucaoNome' => 'Per confermare, digita qui sotto il tuo nome profilo:',

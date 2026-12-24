@@ -771,11 +771,11 @@ class _Translations$perfil$ja extends Translations$perfil$pt_BR {
 	@override String get excluirOQueSeraApagadoTitulo => '完全に削除されるもの';
 	@override String get excluirPerdaEcossistema => 'Arestaエコシステム全体（Aresta Climb、Fixalog、Aresta Editor）のアカウントと公開プロフィール（名前、クラブ／協会、公開ID、Google・Apple・メール連携を含む）。';
 	@override String get excluirPerdaFoto => 'プロフィール写真は7日間の猶予期間後にサーバーから完全に削除されます。';
-	@override String get excluirPerdaInteracoes => 'アプリから投稿したすべてのグレード投票・ベータコメント・安全アラートは数分以内（最大10分）に非表示となり、7日後に完全に削除されます。';
+	@override String get excluirPerdaInteracoes => 'アプリから投稿したすべてのグレード投票・ベータコメント・安全アラートは最大30分以内に非表示となり、7日後に完全に削除されます。';
 	@override String get excluirPerdaCadernetaVazia => 'クラウドおよびこの端末上のすべてのプライベートログブック。';
 	@override String excluirPerdaCadernetaComDados({required Object cadenas, required Object tentativas, required Object vias}) => 'クラウドおよびこの端末上のすべてのプライベートログブック（完登：${cadenas} · トライ：${tentativas} · ルート：${vias}）。';
 	@override String get excluirOQuePermaneceTitulo => '残るもの';
-	@override String get excluirPermaneceContribuicoes => 'GitHubへ送信した公開トポへの貢献は、プロジェクトの公開履歴に残ります（ODbL 1.0ライセンス）。';
+	@override String get excluirPermaneceContribuicoes => 'GitHubへ送信した公開貢献（ODbL 1.0ライセンスのトポ、MPL 2.0ライセンスのソースコード、公開Issue）はプロジェクトの公開履歴に残ります。';
 	@override String get excluirPermaneceCroquisOffline => 'この端末にオフライン保存されたトポはそのまま残ります。';
 	@override String get excluirCheckboxCiencia => 'アカウント・ログブック・アプリ内の投稿が7日後に完全削除され、期限後は取り消せないことを理解しました。';
 	@override String get excluirInstrucaoNome => '確認のため、下にプロフィール名を入力してください：';
@@ -1601,11 +1601,11 @@ extension on TranslationsJa {
 			'perfil.excluirOQueSeraApagadoTitulo' => '完全に削除されるもの',
 			'perfil.excluirPerdaEcossistema' => 'Arestaエコシステム全体（Aresta Climb、Fixalog、Aresta Editor）のアカウントと公開プロフィール（名前、クラブ／協会、公開ID、Google・Apple・メール連携を含む）。',
 			'perfil.excluirPerdaFoto' => 'プロフィール写真は7日間の猶予期間後にサーバーから完全に削除されます。',
-			'perfil.excluirPerdaInteracoes' => 'アプリから投稿したすべてのグレード投票・ベータコメント・安全アラートは数分以内（最大10分）に非表示となり、7日後に完全に削除されます。',
+			'perfil.excluirPerdaInteracoes' => 'アプリから投稿したすべてのグレード投票・ベータコメント・安全アラートは最大30分以内に非表示となり、7日後に完全に削除されます。',
 			'perfil.excluirPerdaCadernetaVazia' => 'クラウドおよびこの端末上のすべてのプライベートログブック。',
 			'perfil.excluirPerdaCadernetaComDados' => ({required Object cadenas, required Object tentativas, required Object vias}) => 'クラウドおよびこの端末上のすべてのプライベートログブック（完登：${cadenas} · トライ：${tentativas} · ルート：${vias}）。',
 			'perfil.excluirOQuePermaneceTitulo' => '残るもの',
-			'perfil.excluirPermaneceContribuicoes' => 'GitHubへ送信した公開トポへの貢献は、プロジェクトの公開履歴に残ります（ODbL 1.0ライセンス）。',
+			'perfil.excluirPermaneceContribuicoes' => 'GitHubへ送信した公開貢献（ODbL 1.0ライセンスのトポ、MPL 2.0ライセンスのソースコード、公開Issue）はプロジェクトの公開履歴に残ります。',
 			'perfil.excluirPermaneceCroquisOffline' => 'この端末にオフライン保存されたトポはそのまま残ります。',
 			'perfil.excluirCheckboxCiencia' => 'アカウント・ログブック・アプリ内の投稿が7日後に完全削除され、期限後は取り消せないことを理解しました。',
 			'perfil.excluirInstrucaoNome' => '確認のため、下にプロフィール名を入力してください：',

@@ -771,11 +771,11 @@ class _Translations$perfil$fr extends Translations$perfil$pt_BR {
 	@override String get excluirOQueSeraApagadoTitulo => 'CE QUI SERA SUPPRIMÉ DÉFINITIVEMENT';
 	@override String get excluirPerdaEcossistema => 'Votre compte de connexion et votre profil public dans tout l\'écosystème (Aresta Climb, Fixalog et Aresta Editor), y compris votre nom, club/association, identifiant public et liaison Google, Apple ou e-mail.';
 	@override String get excluirPerdaFoto => 'Votre photo de profil sera supprimée définitivement de nos serveurs après le délai de 7 jours.';
-	@override String get excluirPerdaInteracoes => 'Tous vos votes de cotation, commentaires de méthode et alertes de sécurité envoyés via l\'app sont masqués en quelques minutes (jusqu\'à 10 min) et supprimés définitivement après 7 jours.';
+	@override String get excluirPerdaInteracoes => 'Tous vos votes de cotation, commentaires de méthode et alertes de sécurité envoyés via l\'app sont masqués sous 30 minutes et supprimés définitivement après 7 jours.';
 	@override String get excluirPerdaCadernetaVazia => 'Tout votre carnet privé d\'ascensions dans le cloud et sur cet appareil.';
 	@override String excluirPerdaCadernetaComDados({required Object cadenas, required Object tentativas, required Object vias}) => 'Tout votre carnet privé dans le cloud et sur cet appareil (enchaînements : ${cadenas} · essais : ${tentativas} · voies : ${vias}).';
 	@override String get excluirOQuePermaneceTitulo => 'CE QUI EST CONSERVÉ';
-	@override String get excluirPermaneceContribuicoes => 'Les contributions publiques de topos soumises sur GitHub restent dans l\'historique ouvert du projet (licence ODbL 1.0).';
+	@override String get excluirPermaneceContribuicoes => 'Les contributions publiques soumises sur GitHub — topos sous licence ODbL 1.0, code source sous licence MPL 2.0 et tickets publics — restent dans l\'historique ouvert du projet.';
 	@override String get excluirPermaneceCroquisOffline => 'Les topos enregistrés hors ligne restent stockés sur cet appareil.';
 	@override String get excluirCheckboxCiencia => 'Je comprends que mon compte, mon carnet et mes interactions dans l\'app seront supprimés définitivement après 7 jours et qu\'après ce délai cette action NE PEUT PAS être annulée.';
 	@override String get excluirInstrucaoNome => 'Pour confirmer, saisissez votre nom de profil ci-dessous :';
@@ -1601,11 +1601,11 @@ extension on TranslationsFr {
 			'perfil.excluirOQueSeraApagadoTitulo' => 'CE QUI SERA SUPPRIMÉ DÉFINITIVEMENT',
 			'perfil.excluirPerdaEcossistema' => 'Votre compte de connexion et votre profil public dans tout l\'écosystème (Aresta Climb, Fixalog et Aresta Editor), y compris votre nom, club/association, identifiant public et liaison Google, Apple ou e-mail.',
 			'perfil.excluirPerdaFoto' => 'Votre photo de profil sera supprimée définitivement de nos serveurs après le délai de 7 jours.',
-			'perfil.excluirPerdaInteracoes' => 'Tous vos votes de cotation, commentaires de méthode et alertes de sécurité envoyés via l\'app sont masqués en quelques minutes (jusqu\'à 10 min) et supprimés définitivement après 7 jours.',
+			'perfil.excluirPerdaInteracoes' => 'Tous vos votes de cotation, commentaires de méthode et alertes de sécurité envoyés via l\'app sont masqués sous 30 minutes et supprimés définitivement après 7 jours.',
 			'perfil.excluirPerdaCadernetaVazia' => 'Tout votre carnet privé d\'ascensions dans le cloud et sur cet appareil.',
 			'perfil.excluirPerdaCadernetaComDados' => ({required Object cadenas, required Object tentativas, required Object vias}) => 'Tout votre carnet privé dans le cloud et sur cet appareil (enchaînements : ${cadenas} · essais : ${tentativas} · voies : ${vias}).',
 			'perfil.excluirOQuePermaneceTitulo' => 'CE QUI EST CONSERVÉ',
-			'perfil.excluirPermaneceContribuicoes' => 'Les contributions publiques de topos soumises sur GitHub restent dans l\'historique ouvert du projet (licence ODbL 1.0).',
+			'perfil.excluirPermaneceContribuicoes' => 'Les contributions publiques soumises sur GitHub — topos sous licence ODbL 1.0, code source sous licence MPL 2.0 et tickets publics — restent dans l\'historique ouvert du projet.',
 			'perfil.excluirPermaneceCroquisOffline' => 'Les topos enregistrés hors ligne restent stockés sur cet appareil.',
 			'perfil.excluirCheckboxCiencia' => 'Je comprends que mon compte, mon carnet et mes interactions dans l\'app seront supprimés définitivement après 7 jours et qu\'après ce délai cette action NE PEUT PAS être annulée.',
 			'perfil.excluirInstrucaoNome' => 'Pour confirmer, saisissez votre nom de profil ci-dessous :',
