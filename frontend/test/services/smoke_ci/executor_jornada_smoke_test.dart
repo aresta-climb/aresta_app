@@ -192,6 +192,7 @@ void main() {
       await ControladorIdiomaApp.garantirFormatacaoDatasInicializada();
       final servidor = await ServidorSmokeCi.iniciar(tokenEsperado: tokenSmoke);
       SyncDinamicoService? syncDinamicoService;
+      _ServicoAutenticacaoComLatenciaUpload? servicoAuthLatencia;
       try {
         registrarMockCanalAutenticacaoOidc(
           servidor,
@@ -234,12 +235,15 @@ void main() {
           obterUrlSupabase: () => cfg.uriBase.toString(),
           obterAnonKeySupabase: () => 'smoke-anon-key',
         );
-        servicoAuth = atrasoAtualizacaoPerfil > Duration.zero
-            ? _ServicoAutenticacaoComLatenciaUpload(
-                servicoBase,
-                atrasoAtualizacaoPerfil,
-              )
-            : servicoBase;
+        if (atrasoAtualizacaoPerfil > Duration.zero) {
+          servicoAuthLatencia = _ServicoAutenticacaoComLatenciaUpload(
+            servicoBase,
+            atrasoAtualizacaoPerfil,
+          );
+          servicoAuth = servicoAuthLatencia;
+        } else {
+          servicoAuth = servicoBase;
+        }
         ServicoAutenticacaoLocal.instancia = servicoAuth;
 
         final repoInteracoes = RepositorioInteracoesViaMemoria(
@@ -314,6 +318,7 @@ void main() {
         relatorioServidor = await futuroRelatorio;
         await Future<void>.delayed(const Duration(milliseconds: 20));
       } finally {
+        await servicoAuthLatencia?.aguardarAtualizacoesPendentes();
         syncDinamicoService?.dispose();
         await servidor.encerrar();
       }
@@ -579,8 +584,18 @@ class _ServicoAutenticacaoSemVinculo extends ServicoAutenticacaoFake {
 class _ServicoAutenticacaoComLatenciaUpload implements ServicoAutenticacao {
   final ServicoAutenticacao _delegado;
   final Duration _atraso;
+  final List<Future<void>> _atualizacoesPendentes = <Future<void>>[];
 
   _ServicoAutenticacaoComLatenciaUpload(this._delegado, this._atraso);
+
+  Future<void> aguardarAtualizacoesPendentes() async {
+    if (_atualizacoesPendentes.isEmpty) {
+      return;
+    }
+    await Future.wait<void>(
+      List<Future<void>>.of(_atualizacoesPendentes),
+    );
+  }
 
   @override
   ValueListenable<PerfilEscalador> get perfilListenable =>
@@ -627,16 +642,22 @@ class _ServicoAutenticacaoComLatenciaUpload implements ServicoAutenticacao {
     bool removerFoto = false,
     String? novoClubeAssociacao,
     bool atualizarClubeAssociacao = false,
-  }) async {
-    await Future<void>.delayed(_atraso);
-    return _delegado.atualizarPerfilRemoto(
-      novoNome: novoNome,
-      novaFotoUrl: novaFotoUrl,
-      novosBytesFotoWebp: novosBytesFotoWebp,
-      removerFoto: removerFoto,
-      novoClubeAssociacao: novoClubeAssociacao,
-      atualizarClubeAssociacao: atualizarClubeAssociacao,
-    );
+  }) {
+    final operacao = () async {
+      await Future<void>.delayed(_atraso);
+      return _delegado.atualizarPerfilRemoto(
+        novoNome: novoNome,
+        novaFotoUrl: novaFotoUrl,
+        novosBytesFotoWebp: novosBytesFotoWebp,
+        removerFoto: removerFoto,
+        novoClubeAssociacao: novoClubeAssociacao,
+        atualizarClubeAssociacao: atualizarClubeAssociacao,
+      );
+    }();
+    final rastreador = operacao.then<void>((_) {}, onError: (_, _) {});
+    _atualizacoesPendentes.add(rastreador);
+    rastreador.whenComplete(() => _atualizacoesPendentes.remove(rastreador));
+    return operacao;
   }
 
   @override
