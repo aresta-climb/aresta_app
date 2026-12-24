@@ -9,15 +9,18 @@ import 'package:crypto/crypto.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/clima.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/clima_dinamico.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/identidade_perfil.dart';
+import 'package:frontend/aresta_api/openapi/generated/dart/interacoes_comunidade.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/midia_perfil.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/perfil.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
+import 'package:frontend/services/clima/decodificador_indice_dinamico.dart';
 
 /// Micro-servidor HTTP local vinculado exclusivamente ao loopback (`127.0.0.1`)
 /// para orquestrar OTP, OIDC `id_token` com `nonce` SHA-256, Refresh Token, Supabase PostgREST (`perfis`,
-/// `cadenas`, `fila_interacoes`), catálogo Protobuf v5 e coleta de evidências do Smoke Test no CI.
+/// `cadenas`, `interacoes_comunidade`), catálogo Protobuf v5, índice dinâmico (`previsao.binarypb` e
+/// `comunidade.binarypb`) e coleta de evidências do Smoke Test no CI.
 class ServidorSmokeCi {
   /// Identificador determinístico do croqui Protobuf servido localmente durante o smoke test.
   static const String idCroquiSmoke = 'serra_smoke_ci';
@@ -54,6 +57,9 @@ class ServidorSmokeCi {
   static final String _caminhoRelativoPrevisao = rotaObterPrevisaoPico
       .replaceFirst(RegExp(r'^/+'), '')
       .replaceAll('{pico_id}', idCroquiSmoke);
+  static final String _caminhoRelativoComunidade = rotaObterComunidadePico
+      .replaceFirst(RegExp(r'^/+'), '')
+      .replaceAll('{pico_id}', idCroquiSmoke);
 
   final HttpServer _servidor;
 
@@ -79,13 +85,21 @@ class ServidorSmokeCi {
   final List<String> _scopesLogoutRecebidos = <String>[];
   int _escritasBloqueadasCarenciaPerfis = 0;
   int _escritasBloqueadasCarenciaCadenas = 0;
-  int _escritasBloqueadasCarenciaFila = 0;
+  int _escritasBloqueadasCarenciaInteracoes = 0;
   int _requisicoesBloqueadasOffline = 0;
   final Map<String, Uint8List> _avataresPorCaminho = <String, Uint8List>{};
   final Map<String, Map<String, dynamic>> _cadenasPorId =
       <String, Map<String, dynamic>>{};
-  final List<Map<String, dynamic>> _filaInteracoes = <Map<String, dynamic>>[];
+  final List<Map<String, dynamic>> _interacoesComunidade =
+      <Map<String, dynamic>>[];
   final Set<String> _emailsOtpSolicitados = <String>{};
+
+  int _versaoComunidade = 1;
+  DateTime _comunidadeGeradaEmUtc = DateTime.now().toUtc();
+  Uint8List? _bytesComunidadeSmokeCache;
+  String? _checksumComunidadeSmokeCache;
+  late Uint8List _bytesIndiceDinamicoCache;
+  late String _etagDinamicoAtual;
 
   int _contadorRenovacoes = 0;
   int _contadorFilaIds = 10;
@@ -99,18 +113,231 @@ class ServidorSmokeCi {
     this._bytesPrevisaoSmoke,
     this._checksumPrevisaoSmoke,
   ) {
-    _filaInteracoes.add(<String, dynamic>{
+    _interacoesComunidade.add(<String, dynamic>{
       'id': '00000000-0000-4000-8000-000000000001',
       'autor_id_publico': autorIdOutroSmoke,
       'autor_nome_publico': 'Escaladora Local',
+      'pico_id': idCroquiSmoke,
       'escalada_uid': uidEscaladaSmoke,
       'tipo': 'ALERTA_SEGURANCA',
       'alerta_alvo_uid': uidAlertaInicialSmoke,
       'categoria_alerta': 'FAUNA',
       'texto_comentario': 'Marimbondos no crux',
-      'status': 'PENDENTE',
       'criado_em': '2026-11-20T10:00:00.000Z',
     });
+    _reconstruirSnapshotDinamico();
+  }
+
+  static CategoriaAlertaComunidade_Enum _categoriaAlertaProto(String? codigo) {
+    return switch (codigo) {
+      'FAUNA' => CategoriaAlertaComunidade_Enum.FAUNA,
+      'ROCHA_AGARRA_INSTAVEL' =>
+        CategoriaAlertaComunidade_Enum.ROCHA_AGARRA_INSTAVEL,
+      'PROTECAO_PRECARIA' => CategoriaAlertaComunidade_Enum.PROTECAO_PRECARIA,
+      'EXPOSICAO_E4_MAIS' => CategoriaAlertaComunidade_Enum.EXPOSICAO_E4_MAIS,
+      _ => CategoriaAlertaComunidade_Enum.INDEFINIDO,
+    };
+  }
+
+  void _reconstruirSnapshotDinamico({bool avancarVersao = false}) {
+    if (avancarVersao) {
+      _versaoComunidade++;
+      final agora = DateTime.now().toUtc();
+      final minimo = _comunidadeGeradaEmUtc.add(const Duration(seconds: 1));
+      _comunidadeGeradaEmUtc = agora.isAfter(minimo) ? agora : minimo;
+    }
+
+    final visiveis = _interacoesComunidade
+        .where((i) {
+          if (i['pico_id'] != idCroquiSmoke) return false;
+          if (_exclusaoAgendadaEm != null &&
+              i['autor_id_publico'] == _autorIdPublicoAtual) {
+            return false;
+          }
+          return true;
+        })
+        .toList(growable: false)
+      ..sort(
+        (a, b) => (a['criado_em'] as String).compareTo(
+          b['criado_em'] as String,
+        ),
+      );
+
+    final porEscalada = <String, List<Map<String, dynamic>>>{};
+    for (final item in visiveis) {
+      final uidVia = (item['escalada_uid'] as String?)?.trim() ?? '';
+      if (uidVia.isEmpty) continue;
+      porEscalada.putIfAbsent(uidVia, () => <Map<String, dynamic>>[]).add(item);
+    }
+
+    final escaladasProto = <ComunidadeEscalada>[];
+    final uidsOrdenados = porEscalada.keys.toList()..sort();
+    for (final uidVia in uidsOrdenados) {
+      final itensVia = porEscalada[uidVia]!;
+      final votosPorAutor = <String, VotoGrauComunidade>{};
+      final comentarios = <ComentarioComunidade>[];
+      final alertasBase = <String, Map<String, dynamic>>{};
+      final ativoPorAlerta = <String, bool>{};
+      final confirmadoresPorAlerta = <String, List<String>>{};
+
+      for (final item in itensVia) {
+        final tipo = item['tipo'] as String?;
+        final autor = (item['autor_id_publico'] as String?)?.trim() ?? '';
+        final criadoEm = (item['criado_em'] as String?)?.trim() ??
+            _comunidadeGeradaEmUtc.toIso8601String();
+        if (tipo == 'VOTO_GRAU') {
+          final voto = VotoGrauComunidade(
+            autorIdPublico: autor,
+            criadoEm: criadoEm,
+          );
+          if (item['delta_grau'] is num) {
+            voto.deltaGrau = (item['delta_grau'] as num).toInt();
+          }
+          if (item['grau_sugerido'] is num) {
+            voto.grauSugerido = (item['grau_sugerido'] as num).toInt();
+          }
+          votosPorAutor[autor] = voto;
+        } else if (tipo == 'COMENTARIO') {
+          final texto = (item['texto_comentario'] as String?)?.trim() ?? '';
+          if (texto.isEmpty) continue;
+          final comentario = ComentarioComunidade(
+            uid: (item['id'] as String).trim(),
+            autorIdPublico: autor,
+            autorNomePublico: autor == _autorIdPublicoAtual
+                ? _nomePerfilAtual
+                : ((item['autor_nome_publico'] as String?)?.trim() ?? ''),
+            texto: texto,
+            criadoEm: criadoEm,
+          );
+          final avatar = autor == _autorIdPublicoAtual
+              ? _avatarUrlAtual
+              : item['autor_avatar_url'] as String?;
+          if (avatar != null && avatar.trim().isNotEmpty) {
+            comentario.autorAvatarUrl = avatar.trim();
+          }
+          if (item['tipo_ascensao'] is num) {
+            final estilo = TipoAscensaoComunidade_Enum.valueOf(
+              (item['tipo_ascensao'] as num).toInt(),
+            );
+            if (estilo != null) {
+              comentario.tipoAscensao = estilo;
+            }
+          }
+          comentarios.add(comentario);
+        } else if (tipo == 'ALERTA_SEGURANCA') {
+          final alvoUid =
+              ((item['alerta_alvo_uid'] as String?)?.trim().isNotEmpty ?? false)
+                  ? (item['alerta_alvo_uid'] as String).trim()
+                  : (item['id'] as String).trim();
+          alertasBase[alvoUid] = item;
+          ativoPorAlerta[alvoUid] = true;
+          confirmadoresPorAlerta.putIfAbsent(alvoUid, () => <String>[]);
+        } else if (tipo == 'CONFIRMACAO_ALERTA') {
+          final alvoUid = (item['alerta_alvo_uid'] as String?)?.trim() ?? '';
+          if (!alertasBase.containsKey(alvoUid)) continue;
+          if (item['alerta_ativo'] == false) {
+            ativoPorAlerta[alvoUid] = false;
+          } else {
+            ativoPorAlerta[alvoUid] = true;
+            final autorCriador =
+                (alertasBase[alvoUid]!['autor_id_publico'] as String?)?.trim();
+            final lista = confirmadoresPorAlerta[alvoUid]!;
+            if (autor.isNotEmpty &&
+                autor != autorCriador &&
+                !lista.contains(autor)) {
+              lista.add(autor);
+            }
+          }
+        }
+      }
+
+      final alertasAtivos = <AlertaAtivoComunidade>[];
+      for (final entrada in alertasBase.entries) {
+        if (ativoPorAlerta[entrada.key] != true) continue;
+        final base = entrada.value;
+        final autor = (base['autor_id_publico'] as String?)?.trim() ?? '';
+        final alerta = AlertaAtivoComunidade(
+          uid: entrada.key,
+          categoria: _categoriaAlertaProto(base['categoria_alerta'] as String?),
+          autorIdPublico: autor,
+          autorNomePublico: autor == _autorIdPublicoAtual
+              ? _nomePerfilAtual
+              : ((base['autor_nome_publico'] as String?)?.trim() ?? ''),
+          criadoEm: (base['criado_em'] as String?)?.trim() ??
+              _comunidadeGeradaEmUtc.toIso8601String(),
+          confirmadoresUids: confirmadoresPorAlerta[entrada.key] ?? const [],
+        );
+        final detalhe = (base['texto_comentario'] as String?)?.trim();
+        if (detalhe != null && detalhe.isNotEmpty) {
+          alerta.detalhe = detalhe;
+        }
+        alertasAtivos.add(alerta);
+      }
+
+      if (votosPorAutor.isNotEmpty ||
+          comentarios.isNotEmpty ||
+          alertasAtivos.isNotEmpty) {
+        escaladasProto.add(
+          ComunidadeEscalada(
+            escaladaUid: uidVia,
+            votosGrau: votosPorAutor.values,
+            comentarios: comentarios,
+            alertasAtivos: alertasAtivos,
+          ),
+        );
+      }
+    }
+
+    if (escaladasProto.isNotEmpty) {
+      final comunidade = ComunidadePico(
+        picoId: idCroquiSmoke,
+        geradoEm: _comunidadeGeradaEmUtc.toIso8601String(),
+        escaladas: escaladasProto,
+      );
+      _bytesComunidadeSmokeCache = Uint8List.fromList(
+        comunidade.writeToBuffer(),
+      );
+      _checksumComunidadeSmokeCache = sha256
+          .convert(_bytesComunidadeSmokeCache!)
+          .toString();
+    } else {
+      _bytesComunidadeSmokeCache = null;
+      _checksumComunidadeSmokeCache = null;
+    }
+
+    final arquivosDinamicos = <ArtefatoDinamicoPico>[
+      ArtefatoDinamicoPico(
+        tipo: TipoArtefatoDinamico_Enum.PREVISAO,
+        caminhoRelativo: _caminhoRelativoPrevisao,
+        checksumSha256: _checksumPrevisaoSmoke,
+      ),
+      if (_checksumComunidadeSmokeCache != null)
+        ArtefatoDinamicoPico(
+          tipo: TipoArtefatoDinamico_Enum.COMUNIDADE,
+          caminhoRelativo: _caminhoRelativoComunidade,
+          checksumSha256: _checksumComunidadeSmokeCache!,
+        ),
+    ];
+
+    final indiceDinamico = IndiceDinamico(
+      geradoEm: _comunidadeGeradaEmUtc.toIso8601String(),
+      resumosPicos: [
+        ResumoDinamicoPico(
+          picoId: idCroquiSmoke,
+          atualizadoEm: '2026-12-19T14:00:00Z',
+          alertaInmetMaximo: NivelAlertaInmet_Enum.NENHUM,
+          arquivos: arquivosDinamicos,
+        ),
+      ],
+    );
+    _bytesIndiceDinamicoCache = Uint8List.fromList(
+      indiceDinamico.writeToBuffer(),
+    );
+    final hashIndice = sha256
+        .convert(_bytesIndiceDinamicoCache)
+        .toString()
+        .substring(0, 12);
+    _etagDinamicoAtual = '"etag-dinamico-smoke-ci-v$_versaoComunidade-$hashIndice"';
   }
 
   /// Porta TCP efêmera alocada em `127.0.0.1`.
@@ -361,7 +588,7 @@ class ServidorSmokeCi {
           'escritas_bloqueadas_carencia': <String, int>{
             'perfis': _escritasBloqueadasCarenciaPerfis,
             'cadenas': _escritasBloqueadasCarenciaCadenas,
-            'fila_interacoes': _escritasBloqueadasCarenciaFila,
+            'interacoes_comunidade': _escritasBloqueadasCarenciaInteracoes,
           },
           'requisicoes_bloqueadas_offline': _requisicoesBloqueadasOffline,
         });
@@ -472,35 +699,17 @@ class ServidorSmokeCi {
 
       if (req.method == 'GET' && caminho == rotaObterIndiceDinamico) {
         await req.drain<void>();
-        const etagDinamico = '"etag-dinamico-smoke-ci-v1"';
         if (req.headers.value(HttpHeaders.ifNoneMatchHeader)?.trim() ==
-            etagDinamico) {
+            _etagDinamicoAtual) {
           req.response.statusCode = HttpStatus.notModified;
-          req.response.headers.set('etag', etagDinamico);
+          req.response.headers.set('etag', _etagDinamicoAtual);
           await req.response.close();
           return;
         }
-        final indiceDinamico = IndiceDinamico(
-          geradoEm: DateTime.now().toUtc().toIso8601String(),
-          resumosPicos: [
-            ResumoDinamicoPico(
-              picoId: idCroquiSmoke,
-              atualizadoEm: '2026-12-19T14:00:00Z',
-              alertaInmetMaximo: NivelAlertaInmet_Enum.NENHUM,
-              arquivos: [
-                ArtefatoDinamicoPico(
-                  tipo: TipoArtefatoDinamico_Enum.PREVISAO,
-                  caminhoRelativo: _caminhoRelativoPrevisao,
-                  checksumSha256: _checksumPrevisaoSmoke,
-                ),
-              ],
-            ),
-          ],
-        );
         req.response.statusCode = HttpStatus.ok;
         req.response.headers.set('content-type', 'application/x-protobuf');
-        req.response.headers.set('etag', etagDinamico);
-        req.response.add(indiceDinamico.writeToBuffer());
+        req.response.headers.set('etag', _etagDinamicoAtual);
+        req.response.add(_bytesIndiceDinamicoCache);
         await req.response.close();
         return;
       }
@@ -510,6 +719,21 @@ class ServidorSmokeCi {
         req.response.statusCode = HttpStatus.ok;
         req.response.headers.set('content-type', 'application/x-protobuf');
         req.response.add(_bytesPrevisaoSmoke);
+        await req.response.close();
+        return;
+      }
+
+      if (req.method == 'GET' && caminho == '/$_caminhoRelativoComunidade') {
+        await req.drain<void>();
+        final bytesComunidade = _bytesComunidadeSmokeCache;
+        if (bytesComunidade == null) {
+          req.response.statusCode = HttpStatus.notFound;
+          await req.response.close();
+          return;
+        }
+        req.response.statusCode = HttpStatus.ok;
+        req.response.headers.set('content-type', 'application/x-protobuf');
+        req.response.add(bytesComunidade);
         await req.response.close();
         return;
       }
@@ -821,13 +1045,31 @@ class ServidorSmokeCi {
         }
       }
 
-      if (caminho == '/rest/v1/fila_interacoes') {
+      if (caminho == rotaListarInteracoesComunidade) {
         if (req.method == 'GET') {
           await req.drain<void>();
-          final filtrados = _filaInteracoes
+          if (!_possuiBearerValido(req)) {
+            await _responderJson(req.response, 401, <String, dynamic>{
+              'msg': 'JWT ausente para consulta autenticada de interacoes_comunidade.',
+            });
+            return;
+          }
+          final meusAlertasUids = _interacoesComunidade
+              .where(
+                (i) =>
+                    i['tipo'] == 'ALERTA_SEGURANCA' &&
+                    i['autor_id_publico'] == _autorIdPublicoAtual,
+              )
+              .map((i) => (i['alerta_alvo_uid'] ?? i['id']).toString())
+              .toSet();
+          final filtrados = _interacoesComunidade
               .where((i) {
-                if (_exclusaoAgendadaEm != null &&
-                    i['autor_id_publico'] == _autorIdPublicoAtual) {
+                final ehDoAutor =
+                    i['autor_id_publico'] == _autorIdPublicoAtual;
+                final ehConfirmacaoEmAlertaDoAutor =
+                    i['tipo'] == 'CONFIRMACAO_ALERTA' &&
+                    meusAlertasUids.contains(i['alerta_alvo_uid']?.toString());
+                if (!ehDoAutor && !ehConfirmacaoEmAlertaDoAutor) {
                   return false;
                 }
                 return _itemCasaComFiltrosPostgrest(i, req.uri.queryParameters);
@@ -844,7 +1086,7 @@ class ServidorSmokeCi {
 
         if (_exclusaoAgendadaEm != null) {
           await req.drain<void>();
-          _escritasBloqueadasCarenciaFila++;
+          _escritasBloqueadasCarenciaInteracoes++;
           await _responderJson(req.response, 403, <String, dynamic>{
             'code': '42501',
             'message': 'Conta em carência de exclusão.',
@@ -868,17 +1110,37 @@ class ServidorSmokeCi {
             final itens = decodificado is List<dynamic>
                 ? decodificado
                 : <dynamic>[decodificado];
+            final validados = <Map<String, dynamic>>[];
             for (final bruto in itens.whereType<Map<String, dynamic>>()) {
+              if (bruto.containsKey('status')) {
+                await _responderJson(req.response, 400, <String, dynamic>{
+                  'code': 'PGRST204',
+                  'message': 'Coluna legada status não existe em interacoes_comunidade.',
+                });
+                return;
+              }
+              final picoId = (bruto['pico_id'] as String?)?.trim() ?? '';
+              if (!DecodificadorIndiceDinamico.regexPicoIdValido.hasMatch(
+                picoId,
+              )) {
+                await _responderJson(req.response, 400, <String, dynamic>{
+                  'code': '23502',
+                  'message': 'pico_id obrigatório ou inválido em interacoes_comunidade.',
+                });
+                return;
+              }
               final mapa = Map<String, dynamic>.from(bruto);
               final id = (mapa['id'] as String?)?.trim() ?? '';
               if (id.isEmpty) {
                 mapa['id'] =
                     '00000000-0000-4000-8000-${(++_contadorFilaIds).toString().padLeft(12, '0')}';
               }
-              mapa['status'] ??= 'PENDENTE';
+              mapa['pico_id'] = picoId;
               mapa['criado_em'] ??= DateTime.now().toUtc().toIso8601String();
-              _filaInteracoes.add(mapa);
+              validados.add(mapa);
             }
+            _interacoesComunidade.addAll(validados);
+            _reconstruirSnapshotDinamico(avancarVersao: true);
           }
           await _responderJson(req.response, 201, const <dynamic>[]);
           return;
@@ -886,7 +1148,14 @@ class ServidorSmokeCi {
 
         if (req.method == 'PATCH') {
           final corpo = await _lerJsonCorpo(req);
-          for (final item in _filaInteracoes) {
+          if (corpo.containsKey('status')) {
+            await _responderJson(req.response, 400, <String, dynamic>{
+              'code': 'PGRST204',
+              'message': 'Coluna legada status não existe em interacoes_comunidade.',
+            });
+            return;
+          }
+          for (final item in _interacoesComunidade) {
             if (_itemCasaComFiltrosPostgrest(item, req.uri.queryParameters)) {
               for (final entry in corpo.entries) {
                 if (entry.value == null) {
@@ -897,6 +1166,7 @@ class ServidorSmokeCi {
               }
             }
           }
+          _reconstruirSnapshotDinamico(avancarVersao: true);
           req.response.statusCode = 204;
           await req.response.close();
           return;
@@ -904,9 +1174,10 @@ class ServidorSmokeCi {
 
         if (req.method == 'DELETE') {
           await req.drain<void>();
-          _filaInteracoes.removeWhere(
+          _interacoesComunidade.removeWhere(
             (i) => _itemCasaComFiltrosPostgrest(i, req.uri.queryParameters),
           );
+          _reconstruirSnapshotDinamico(avancarVersao: true);
           req.response.statusCode = 204;
           await req.response.close();
           return;
@@ -931,6 +1202,7 @@ class ServidorSmokeCi {
         _exclusaoAgendadaEm ??= DateTime.now().toUtc().add(
           const Duration(days: 7),
         );
+        _reconstruirSnapshotDinamico(avancarVersao: true);
         await _responderJson(req.response, 200, <String, dynamic>{
           'exclusao_agendada_em': _exclusaoAgendadaEm!.toIso8601String(),
         });
@@ -953,6 +1225,7 @@ class ServidorSmokeCi {
           return;
         }
         _exclusaoAgendadaEm = null;
+        _reconstruirSnapshotDinamico(avancarVersao: true);
         req.response.statusCode = 204;
         await req.response.close();
         return;

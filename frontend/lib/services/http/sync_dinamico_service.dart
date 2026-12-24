@@ -61,6 +61,29 @@ class _EntradaPrevisaoRam {
   });
 }
 
+class _EntradaComunidadeRam {
+  final String checksum;
+  final ComunidadePico comunidade;
+
+  const _EntradaComunidadeRam({
+    required this.checksum,
+    required this.comunidade,
+  });
+}
+
+/// Contrato de leitura da camada comunitária aberta (`ComunidadePico`) em borda.
+///
+/// Implementado por [SyncDinamicoService] em produção e por uma biblioteca Fake
+/// determinística em memória nos testes `FakeAsync` de widget e caos.
+abstract interface class LeitorComunidadeDinamica implements Listenable {
+  /// Último Protobuf [IndiceDinamico] validado em memória, ou `null` se ausente.
+  IndiceDinamico? get indiceAtual;
+
+  /// Lê e decodifica `ComunidadePico` de [picoId], ou `null` quando o pico não
+  /// possui contribuições públicas anunciadas no índice dinâmico.
+  Future<ComunidadePico?> obterComunidadePico(String picoId);
+}
+
 /// Orquestrador independente dos dados dinâmicos servidos em `dinamico.arestaclimb.com`.
 ///
 /// Compõe [BuscadorIndiceEtag], [ArmazemArtefatoSha256], [SyncStorage] e
@@ -69,9 +92,10 @@ class _EntradaPrevisaoRam {
 ///   jamais tocando ou lendo o diretório do Modo Experimental.
 /// - Serializa mutações offline por `picoId` e revalida posse em `<docs>/downloads/` antes
 ///   do commit atômico para impedir arquivos zumbis após exclusão concorrente de croquis.
-/// - Notifica ouvintes (como `ServicoClimaAltimetria`) sempre que um novo `IndiceDinamico`
-///   válido é hidratado ou sincronizado.
-class SyncDinamicoService extends ChangeNotifier {
+/// - Notifica ouvintes (como `ServicoClimaAltimetria` e `RepositorioInteracoesViaMemoria`)
+///   sempre que um novo `IndiceDinamico` válido é hidratado ou sincronizado.
+class SyncDinamicoService extends ChangeNotifier
+    implements LeitorComunidadeDinamica {
   /// Intervalo padrão de TTL e atualização periódica em primeiro plano (10 minutos).
   static const Duration intervaloPadrao = Duration(minutes: 10);
 
@@ -79,11 +103,16 @@ class SyncDinamicoService extends ChangeNotifier {
   static const Set<TipoArtefatoDinamico_Enum> tiposSuportados =
       <TipoArtefatoDinamico_Enum>{
     TipoArtefatoDinamico_Enum.PREVISAO,
+    TipoArtefatoDinamico_Enum.COMUNIDADE,
   };
 
-  /// Nome de arquivo fallback de previsão derivado do contrato canônico `aresta_api`.
-  static final String _nomeArquivoFallbackPrevisao =
-      rotaObterPrevisaoPico.split('/').last;
+  /// Nomes de arquivo fallback derivados dos contratos canônicos em `aresta_api`.
+  static final Map<TipoArtefatoDinamico_Enum, String>
+      _nomeArquivoFallbackPorTipo = <TipoArtefatoDinamico_Enum, String>{
+    TipoArtefatoDinamico_Enum.PREVISAO: rotaObterPrevisaoPico.split('/').last,
+    TipoArtefatoDinamico_Enum.COMUNIDADE:
+        rotaObterComunidadePico.split('/').last,
+  };
 
   final Uri _uriBase;
   final BuscadorIndiceEtag _buscadorIndice;
@@ -106,6 +135,7 @@ class SyncDinamicoService extends ChangeNotifier {
   Completer<ResultadoSyncDinamico>? _completerForcadaPendente;
   final Map<String, Future<void>> _travasPorPico = {};
   final Map<String, _EntradaPrevisaoRam> _cachePrevisaoRam = {};
+  final Map<String, _EntradaComunidadeRam> _cacheComunidadeRam = {};
   Timer? _timerPeriodico;
   bool _descartado = false;
 
@@ -132,6 +162,7 @@ class SyncDinamicoService extends ChangeNotifier {
         _redeDesabilitada = redeDesabilitada;
 
   /// Último Protobuf [IndiceDinamico] validado em memória, ou `null` se ausente.
+  @override
   IndiceDinamico? get indiceAtual => _indiceAtual;
 
   /// Último cabeçalho `ETag` (RFC 9110) associado a [indiceAtual], ou `null` se ausente.
@@ -391,6 +422,19 @@ class SyncDinamicoService extends ChangeNotifier {
 
     final dirDocs = await _obterDiretorioDocumentos();
     final dirTemp = await _obterDiretorioTemporario();
+    if (_indiceAtual != null) {
+      for (final picoId in picosOficiais) {
+        if (_resumosPorPico[picoId]
+                ?.obterArtefato(TipoArtefatoDinamico_Enum.COMUNIDADE) ==
+            null) {
+          await _purgarComunidadeObsoletaDoPico(
+            picoId,
+            dirDocs: dirDocs,
+            dirTemp: dirTemp,
+          );
+        }
+      }
+    }
     final specs = <EspecificacaoArtefatoSha256>[
       for (final picoId in picosOficiais)
         if (_resumosPorPico[picoId] case final resumo?)
@@ -423,16 +467,22 @@ class SyncDinamicoService extends ChangeNotifier {
     }
     if (_indiceAtual == null) return false;
 
+    final dirDocs = await _obterDiretorioDocumentos();
+    final dirTemp = await _obterDiretorioTemporario();
     final resumo = _resumosPorPico[picoId];
+    if (resumo?.obterArtefato(TipoArtefatoDinamico_Enum.COMUNIDADE) == null) {
+      await _purgarComunidadeObsoletaDoPico(
+        picoId,
+        dirDocs: dirDocs,
+        dirTemp: dirTemp,
+      );
+    }
     if (resumo == null) return true;
 
     final artefatosSuportados = resumo.arquivos
         .where((a) => tiposSuportados.contains(a.tipo))
         .toList(growable: false);
     if (artefatosSuportados.isEmpty) return true;
-
-    final dirDocs = await _obterDiretorioDocumentos();
-    final dirTemp = await _obterDiretorioTemporario();
 
     return _executarSerializadoPorPico(picoId, () async {
       var todosOk = true;
@@ -468,6 +518,7 @@ class SyncDinamicoService extends ChangeNotifier {
         '${dirDocs.path}/dinamico/picos/$picoId',
       );
       _cachePrevisaoRam.remove(picoId);
+      _cacheComunidadeRam.remove(picoId);
     });
   }
 
@@ -491,6 +542,16 @@ class SyncDinamicoService extends ChangeNotifier {
     final dirDocs = await _obterDiretorioDocumentos();
     final dirTemp = await _obterDiretorioTemporario();
     final artefato = _resumosPorPico[picoId]?.obterArtefato(tipo);
+    if (tipo == TipoArtefatoDinamico_Enum.COMUNIDADE &&
+        _indiceAtual != null &&
+        artefato == null) {
+      await _purgarComunidadeObsoletaDoPico(
+        picoId,
+        dirDocs: dirDocs,
+        dirTemp: dirTemp,
+      );
+      return null;
+    }
 
     final spec = artefato != null
         ? _criarSpecArtefato(
@@ -501,7 +562,7 @@ class SyncDinamicoService extends ChangeNotifier {
           )
         : EspecificacaoArtefatoSha256(
             picoId: picoId,
-            nomeArquivo: _nomeArquivoFallbackPrevisao,
+            nomeArquivo: _nomeArquivoFallbackPorTipo[tipo]!,
             urlRemota: Uri(),
             checksumSha256: '',
             diretorioOffline: '${dirDocs.path}/dinamico/picos/$picoId',
@@ -567,6 +628,78 @@ class SyncDinamicoService extends ChangeNotifier {
     } catch (e, stackTrace) {
       AppLogger.instance.logError(
         '[SyncDinamicoService] Falha ao decodificar previsão local de "$picoId"',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      return null;
+    }
+  }
+
+  /// Lê e decodifica `ComunidadePico` de [picoId] em 4 camadas (`RAM → offline →
+  /// temp_cache → CDN`), validando Protobuf em `Isolate.run` e retornando `null`
+  /// sem ler vestígios antigos quando o índice carregado não anuncia `COMUNIDADE`.
+  @override
+  Future<ComunidadePico?> obterComunidadePico(String picoId) async {
+    DecodificadorIndiceDinamico.validarPicoId(picoId);
+    await inicializar();
+
+    final artefatoDeclarado = _resumosPorPico[picoId]
+        ?.obterArtefato(TipoArtefatoDinamico_Enum.COMUNIDADE);
+    if (_indiceAtual != null && artefatoDeclarado == null) {
+      final dirDocs = await _obterDiretorioDocumentos();
+      final dirTemp = await _obterDiretorioTemporario();
+      await _purgarComunidadeObsoletaDoPico(
+        picoId,
+        dirDocs: dirDocs,
+        dirTemp: dirTemp,
+      );
+      return null;
+    }
+
+    final emRam = _cacheComunidadeRam[picoId];
+    if (emRam != null &&
+        (artefatoDeclarado == null ||
+            emRam.checksum == artefatoDeclarado.checksumSha256)) {
+      return emRam.comunidade;
+    }
+
+    ComunidadePico? decodificadaDuranteValidacao;
+    final leitura = await obterArtefatoPico(
+      picoId,
+      TipoArtefatoDinamico_Enum.COMUNIDADE,
+      validarBytes: (bytes) async {
+        final decodificada = await DecodificadorIndiceDinamico
+            .decodificarComunidadeEmSegundoPlano(bytes);
+        if (decodificada.picoId != picoId) {
+          throw FormatException(
+            'ComunidadePico diverge do pico "$picoId": '
+            'recebido "${decodificada.picoId}".',
+          );
+        }
+        decodificadaDuranteValidacao = decodificada;
+      },
+    );
+    if (leitura == null) return null;
+
+    try {
+      final comunidade = decodificadaDuranteValidacao ??
+          await DecodificadorIndiceDinamico.decodificarComunidadeEmSegundoPlano(
+            leitura.bytes,
+          );
+      if (comunidade.picoId != picoId) {
+        throw FormatException(
+          'ComunidadePico local diverge do pico "$picoId": '
+          'recebido "${comunidade.picoId}".',
+        );
+      }
+      _cacheComunidadeRam[picoId] = _EntradaComunidadeRam(
+        checksum: leitura.checksumEfetivo,
+        comunidade: comunidade,
+      );
+      return comunidade;
+    } catch (e, stackTrace) {
+      AppLogger.instance.logError(
+        '[SyncDinamicoService] Falha ao decodificar comunidade local de "$picoId"',
         error: e,
         stackTrace: stackTrace,
       );
@@ -687,10 +820,41 @@ class SyncDinamicoService extends ChangeNotifier {
     });
   }
 
+  Future<void> _purgarComunidadeObsoletaDoPico(
+    String picoId, {
+    required Directory dirDocs,
+    required Directory dirTemp,
+  }) {
+    final nomeComunidade =
+        _nomeArquivoFallbackPorTipo[TipoArtefatoDinamico_Enum.COMUNIDADE]!;
+    return _executarSerializadoPorPico(picoId, () async {
+      final prefixo = '$nomeComunidade.';
+      for (final diretorio in [
+        Directory('${dirDocs.path}/dinamico/picos/$picoId'),
+        Directory('${dirTemp.path}/temp_cache/dinamico/$picoId'),
+      ]) {
+        if (!await diretorio.exists()) continue;
+        await for (final entity in diretorio.list()) {
+          if (entity is! File) continue;
+          final fileName = entity.path.replaceAll(r'\', '/').split('/').last;
+          if (fileName == nomeComunidade || fileName.startsWith(prefixo)) {
+            await _storage.deleteFile(entity.path);
+          }
+        }
+      }
+      _cacheComunidadeRam.remove(picoId);
+    });
+  }
+
   void _invalidarCacheRamObsoleto() {
     _cachePrevisaoRam.removeWhere((picoId, entrada) {
       final artefato =
           _resumosPorPico[picoId]?.obterArtefato(TipoArtefatoDinamico_Enum.PREVISAO);
+      return artefato == null || artefato.checksumSha256 != entrada.checksum;
+    });
+    _cacheComunidadeRam.removeWhere((picoId, entrada) {
+      final artefato = _resumosPorPico[picoId]
+          ?.obterArtefato(TipoArtefatoDinamico_Enum.COMUNIDADE);
       return artefato == null || artefato.checksumSha256 != entrada.checksum;
     });
   }

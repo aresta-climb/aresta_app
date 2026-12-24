@@ -12,7 +12,9 @@ lib/data/
     ├── cadena.dart                  - Registro individual de ascensão ou tentativa
     ├── estatisticas_caderneta.dart  - Agregado de métricas e pirâmides de grau da caderneta
     ├── interacao_via.dart           - Modelos de alertas de segurança, consenso de grau e comentários
-    ├── item_fila_interacao.dart     - Item da tabela `public.fila_interacoes` e funções de consolidação
+    ├── item_fila_interacao.dart     - Item da tabela `public.interacoes_comunidade` (`pico_id` obrigatório, sem `status`)
+    ├── consolidador_interacoes_fila.dart - Redutores puros de consolidação de votos, comentários e episódios de alerta
+    ├── mutacao_fila_interacao.dart  - Mutação pendente/otimista de edição ou exclusão (`PATCH`/`DELETE`) vinculada a `pico_id`
     ├── metadados_feedback.dart          - Metadados de dispositivo, navegação e hashes para feedback
     ├── modelos_clima_pico.dart          - Chuva 24 h e histórico diário medido (CEMADEN), cotas altimétricas DEM 30m, estado de umidade observado (`Possivelmente úmido`, `Seco`, `Sem medição`) e snapshot consolidado
     ├── modelos_estatisticas_clima.dart  - Catálogo das 6 fontes observadas da camada de clima e fogo (3 meteorológicas/satélite + 3 missões NASA, sem modelos de previsão)
@@ -47,18 +49,19 @@ Dados de identificação e sessão do usuário:
 - `TipoAscensao`: Indica se houve cadena (`isCadena`) e define a ordem de prioridade (`prioridadeVisual`: À Vista > Flash > Trabalhado > Tentativa).
 - `TipoEscalada`: Rótulos em português e conversão para códigos persistidos.
 
-### Comunidade e Segurança (`modelos/interacao_via.dart` e `modelos/item_fila_interacao.dart`)
-- `CategoriaAlertaSeguranca`: Enum alinhado à constraint `chk_fila_categoria_alerta` do Supabase:
+### Comunidade e Segurança (`modelos/interacao_via.dart`, `modelos/item_fila_interacao.dart` e `modelos/mutacao_fila_interacao.dart`)
+- `CategoriaAlertaSeguranca`: Enum alinhado à constraint de categoria de alerta do Supabase:
   - `fauna` (`FAUNA`, `🐝`, `"Fauna"`)
   - `rochaAgarraInstavel` (`ROCHA_AGARRA_INSTAVEL`, `🪨`, `"Rocha ou Agarra Instável"`)
   - `protecaoPrecaria` (`PROTECAO_PRECARIA`, `🔩`, `"Proteção Precária"`)
   - `exposicaoE4Mais` (`EXPOSICAO_E4_MAIS`, `⚠️`, `"Exposição E4+"`)
-- `AlertaSegurancaVia`: Alerta identificado por NanoID 14c (`uid`), associado a `escaladaUid`, com detalhe opcional de até 100 caracteres, contagem `confirmacoesAtivas` e conjunto `confirmadoresUids` (máximo de 1 confirmação positiva por `autorIdPublico`).
+- `AlertaSegurancaVia`: Alerta identificado por NanoID 14c (`uid`), associado a `escaladaUid` e opcionalmente ao `picoId` (`id_slug`), com detalhe opcional de até 100 caracteres, contagem `confirmacoesAtivas` e conjunto `confirmadoresUids` (máximo de 1 confirmação positiva por `autorIdPublico`).
 - `AlertaContribuidoCaderneta` e `PapelContribuicaoAlerta`: Representam alertas criados (`CRIADO POR VOCÊ`) ou confirmados (`CONFIRMADO (+1)`) pelo usuário para listagem na `CadernetaPage`.
 - `ConsensoGrauVia`: Agregado de votos de grau (`grauSugerido`, `totalVotos`, `distribuicaoDeltas` de `-2` a `+2` e `resumoTendencia`).
 - `ComentarioComunidadeVia`: Comentário público de até 280 caracteres com `autorIdPublico`, `autorNomePublico` e `estiloAscensao` opcional.
 - `DadosComunidadeVia`: Agrupa `consensoGrau`, `alertasAtivos` e `comentarios` de uma via.
-- `ItemFilaInteracao`: Representa eventos de `public.fila_interacoes` (`VOTO_GRAU`, `COMENTARIO`, `ALERTA_SEGURANCA`, `CONFIRMACAO_ALERTA`) e expõe `consolidarItensFilaEmDadosComunidade` e `consolidarAlertasContribuidosPeloAutor`.
+- `ItemFilaInteracao`: Representa eventos de `public.interacoes_comunidade` (`VOTO_GRAU`, `COMENTARIO`, `ALERTA_SEGURANCA`, `CONFIRMACAO_ALERTA`) com `picoId` obrigatório validado Fail-Fast (`^[A-Za-z0-9_-]{1,128}$`), sem coluna `status`, usando `LinhaInteracaoComunidadePostgrest`, e expõe `consolidarItensFilaEmDadosComunidade` e `consolidarAlertasContribuidosPeloAutor`.
+- `MutacaoFilaInteracao`: Representa edições e exclusões (`editarComentario`, `excluirComentario`, `editarAlerta`, `excluirAlerta`) com `picoId` obrigatório, aplicadas no *outbox* e no *overlay* otimista até o próximo snapshot em borda.
 
 ### `FeedbackMetadata` (`modelos/metadados_feedback.dart`)
 Dados anexados a envios de feedback in-app:

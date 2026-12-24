@@ -121,6 +121,12 @@ Future<bool> setupAppServices(
   auth.configurarLimpadorInteracoesLocais(
     RepositorioInteracoesViaMemoria.instancia.limparDadosContaLocal,
   );
+  if (syncDinamicoService != null) {
+    final repoInteracoes = RepositorioInteracoesViaMemoria.instancia;
+    if (repoInteracoes is RepositorioInteracoesViaMemoria) {
+      repoInteracoes.configurarLeitorComunidade(syncDinamicoService);
+    }
+  }
 
   await Future.wait([
     datasetRepo.init(),

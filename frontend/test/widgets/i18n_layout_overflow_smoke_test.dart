@@ -38,7 +38,8 @@ import '../mocks/mock_geolocator_platform.dart';
 import '../mocks/mock_telemetria.dart';
 import '../services/autenticacao/servico_autenticacao_fake.dart';
 import '../services/caderneta/cliente_cadenas_supabase_fake.dart';
-import '../services/comunidade/cliente_fila_interacoes_supabase_fake.dart';
+import '../services/comunidade/cliente_interacoes_comunidade_supabase_fake.dart';
+import '../services/http/leitor_comunidade_dinamica_fake.dart';
 
 class _FakePathProvider extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
@@ -102,7 +103,8 @@ void main() {
     RepositorioInteracoesViaMemoria.instancia = RepositorioInteracoesViaMemoria(
       repositorioCaderneta: caderneta,
       servicoAutenticacao: auth,
-      clienteFila: ClienteFilaInteracoesFake(),
+      clienteFila: ClienteInteracoesComunidadeFake(),
+      leitorComunidade: LeitorComunidadeDinamicaFake(),
       preferencias: prefs,
     );
     editor = EditorDeCroqui();

@@ -29,6 +29,9 @@ class ViaViewModel extends ChangeNotifier {
   /// Escalada Protobuf exibida na página.
   final Escalada escalada;
 
+  /// Identificador canônico (`id_slug`) do pico pai.
+  final String cragId;
+
   /// Repositório reativo de interações comunitárias e alertas de segurança.
   final RepositorioInteracoesVia repositorioInteracoes;
 
@@ -39,7 +42,6 @@ class ViaViewModel extends ChangeNotifier {
   final TelemetryService? _telemetria;
   final Future<void> Function(String texto) _copiadorAreaTransferencia;
   final Future<bool> Function(Uri uri) _lancadorUrlExterna;
-  final String? _cragIdTraducao;
   final GerenciadorTraducaoCroqui? _gerenciadorTraducao;
   ValueNotifier<EstadoTraducaoCroqui>? _notificadorTraducao;
   final Map<String, Timer> _timersResolucaoPendente = {};
@@ -48,7 +50,7 @@ class ViaViewModel extends ChangeNotifier {
   /// Cria uma instância de [ViaViewModel].
   ViaViewModel({
     required this.escalada,
-    String? cragId,
+    required this.cragId,
     Croqui? croqui,
     GerenciadorTraducaoCroqui? gerenciadorTraducao,
     RepositorioInteracoesVia? repositorioInteracoes,
@@ -61,8 +63,7 @@ class ViaViewModel extends ChangeNotifier {
            repositorioInteracoes ?? RepositorioInteracoesViaMemoria.instancia,
        _servicoCompartilhamento = servicoCompartilhamento,
        _telemetria = telemetria,
-       _cragIdTraducao = cragId,
-       _gerenciadorTraducao = (cragId != null && cragId.isNotEmpty)
+       _gerenciadorTraducao = cragId.isNotEmpty
            ? (gerenciadorTraducao ?? DatasetRepository.instance?.gerenciadorTraducao)
            : gerenciadorTraducao,
        _copiadorAreaTransferencia =
@@ -73,27 +74,26 @@ class ViaViewModel extends ChangeNotifier {
            ((uri) => launchUrl(uri, mode: LaunchMode.externalApplication)) {
     this.repositorioInteracoes.alteracoesListenable.addListener(_notificar);
     ControladorIdiomaApp.instancia.notificadorIdioma.addListener(_notificar);
-    if (_cragIdTraducao != null &&
-        _cragIdTraducao.isNotEmpty &&
-        _gerenciadorTraducao != null) {
+    if (cragId.isNotEmpty && _gerenciadorTraducao != null) {
       _notificadorTraducao = _gerenciadorTraducao.obterNotificador(
-        _cragIdTraducao,
+        cragId,
         croqui: croqui,
       );
       _notificadorTraducao!.addListener(_notificar);
       if (croqui != null) {
-        unawaited(_gerenciadorTraducao.garantirCarregado(_cragIdTraducao, croqui));
+        unawaited(_gerenciadorTraducao.garantirCarregado(cragId, croqui));
       }
     }
     _sincronizarInteracoesSeAtivo();
   }
 
   void _sincronizarInteracoesSeAtivo() {
-    if (!possuiUid) return;
+    if (!possuiUid || cragId.trim().isEmpty) return;
     unawaited(
       repositorioInteracoes
           .sincronizarEscalada(
             escalada.uid,
+            picoId: cragId,
             codigoGrauOficial: codigoGrauOficial,
             ehBoulder: ehBoulder,
           )
@@ -143,8 +143,8 @@ class ViaViewModel extends ChangeNotifier {
 
   /// Alterna entre a tradução ativa e o idioma original para o croqui desta via.
   void alternarExibirOriginalTraducao() {
-    if (_cragIdTraducao != null && _cragIdTraducao.isNotEmpty) {
-      _gerenciadorTraducao?.alternarExibirOriginal(_cragIdTraducao);
+    if (cragId.isNotEmpty) {
+      _gerenciadorTraducao?.alternarExibirOriginal(cragId);
     }
   }
 
@@ -426,6 +426,7 @@ class ViaViewModel extends ChangeNotifier {
     }
     try {
       await repositorioInteracoes.editarComentario(
+        picoId: cragId,
         escaladaUid: escalada.uid,
         comentarioUid: comentarioUid,
         novoTexto: novoTexto,
@@ -448,6 +449,7 @@ class ViaViewModel extends ChangeNotifier {
     }
     try {
       await repositorioInteracoes.excluirComentario(
+        picoId: cragId,
         escaladaUid: escalada.uid,
         comentarioUid: comentarioUid,
       );
@@ -469,6 +471,7 @@ class ViaViewModel extends ChangeNotifier {
   }) async {
     try {
       await repositorioInteracoes.reportarAlerta(
+        picoId: cragId,
         escaladaUid: escalada.uid,
         categoria: categoria,
         detalhe: detalhe,
@@ -495,6 +498,7 @@ class ViaViewModel extends ChangeNotifier {
     }
     try {
       await repositorioInteracoes.editarAlerta(
+        picoId: cragId,
         escaladaUid: escalada.uid,
         alertaUid: alertaUid,
         novaCategoria: novaCategoria,
@@ -519,6 +523,7 @@ class ViaViewModel extends ChangeNotifier {
     _timersResolucaoPendente.remove(alertaUid)?.cancel();
     try {
       await repositorioInteracoes.excluirAlerta(
+        picoId: cragId,
         escaladaUid: escalada.uid,
         alertaUid: alertaUid,
       );
@@ -540,6 +545,7 @@ class ViaViewModel extends ChangeNotifier {
   }) async {
     try {
       await repositorioInteracoes.confirmarAlerta(
+        picoId: cragId,
         escaladaUid: escalada.uid,
         alertaUid: alertaUid,
         aindaEstaLa: aindaEstaLa,

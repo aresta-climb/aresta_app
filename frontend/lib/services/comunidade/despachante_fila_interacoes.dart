@@ -9,17 +9,21 @@ import '../autenticacao/servico_autenticacao.dart';
 import '../caderneta/repositorio_caderneta.dart';
 import '../firebase/app_logger.dart';
 import 'armazenamento_fila_interacoes.dart';
-import 'cliente_fila_interacoes_supabase.dart';
+import 'cliente_interacoes_comunidade_supabase.dart';
 
-/// Orquestra a fila persistente de envio offline (*outbox*) para `public.fila_interacoes`,
-/// coalescendo inserções, edições e exclusões locais e reconciliando sessão/perfil em `401`/`403`.
+/// Orquestra a fila persistente de envio offline (*outbox*) e o overlay otimista confirmado
+/// para `public.interacoes_comunidade`, coalescendo apenas mutações sobre itens ainda retidos
+/// localmente e reconciliando sessão/perfil em `401`/`403`.
 class DespachanteFilaInteracoes {
   final RepositorioCaderneta _repositorioCaderneta;
   final ServicoAutenticacao _servicoAutenticacao;
   final ArmazenamentoFilaInteracoes _armazenamentoFila;
+  final DateTime Function() _relogio;
 
   final List<ItemFilaInteracao> _filaPendente = [];
   final List<MutacaoFilaInteracao> _mutacoesPendentes = [];
+  final List<ItemOtimistaConfirmado> _itensOtimistasConfirmados = [];
+  final List<MutacaoOtimistaConfirmada> _mutacoesOtimistasConfirmadas = [];
   bool _carregada = false;
 
   /// Cria uma instância de [DespachanteFilaInteracoes].
@@ -27,18 +31,29 @@ class DespachanteFilaInteracoes {
     required RepositorioCaderneta repositorioCaderneta,
     required ServicoAutenticacao servicoAutenticacao,
     required ArmazenamentoFilaInteracoes armazenamentoFila,
+    DateTime Function()? relogio,
   }) : _repositorioCaderneta = repositorioCaderneta,
        _servicoAutenticacao = servicoAutenticacao,
-       _armazenamentoFila = armazenamentoFila;
+       _armazenamentoFila = armazenamentoFila,
+       _relogio = relogio ?? (() => DateTime.now().toUtc());
 
   /// Itens de criação atualmente retidos na fila offline aguardando conectividade ou sessão válida.
-  List<ItemFilaInteracao> get itensPendentes => List.unmodifiable(_filaPendente);
+  List<ItemFilaInteracao> get itensPendentes =>
+      List.unmodifiable(_filaPendente);
 
   /// Mutações de edição/exclusão atualmente retidas na fila offline.
   List<MutacaoFilaInteracao> get mutacoesPendentes =>
       List.unmodifiable(_mutacoesPendentes);
 
-  /// Garante a hidratação inicial da fila offline a partir do armazenamento local.
+  /// Inserções já confirmadas (`2xx`) no Supabase mantidas em overlay até o próximo snapshot do R2.
+  List<ItemOtimistaConfirmado> get itensOtimistasConfirmados =>
+      List.unmodifiable(_itensOtimistasConfirmados);
+
+  /// Mutações (`PATCH`/`DELETE`) já confirmadas (`2xx`) no Supabase mantidas em overlay até o R2.
+  List<MutacaoOtimistaConfirmada> get mutacoesOtimistasConfirmadas =>
+      List.unmodifiable(_mutacoesOtimistasConfirmadas);
+
+  /// Garante a hidratação inicial da fila offline e do overlay otimista a partir do disco.
   Future<void> garantirCarregada() async {
     if (_carregada) return;
     _carregada = true;
@@ -48,11 +63,32 @@ class DespachanteFilaInteracoes {
     _mutacoesPendentes
       ..clear()
       ..addAll(await _armazenamentoFila.carregarMutacoesPendentes());
+    _itensOtimistasConfirmados
+      ..clear()
+      ..addAll(await _armazenamentoFila.carregarItensOtimistasConfirmados());
+    _mutacoesOtimistasConfirmadas
+      ..clear()
+      ..addAll(await _armazenamentoFila.carregarMutacoesOtimistasConfirmadas());
+  }
+
+  /// Expurga entradas do overlay otimista de [picoId] já refletidas no snapshot da borda (`<= corteUtc`).
+  Future<void> expurgarOtimismoAte(String picoId, DateTime corteUtc) async {
+    await garantirCarregada();
+    final atualizado = await _armazenamentoFila.expurgarOtimismoAte(
+      picoId,
+      corteUtc,
+    );
+    _itensOtimistasConfirmados
+      ..clear()
+      ..addAll(atualizado.itens);
+    _mutacoesOtimistasConfirmadas
+      ..clear()
+      ..addAll(atualizado.mutacoes);
   }
 
   /// Adiciona [novosItens] à fila (substituindo voto anterior da mesma via) e drena em [cliente].
   Future<void> enfileirarEDespachar(
-    ClienteFilaInteracoes cliente,
+    ClienteInteracoesComunidade cliente,
     List<ItemFilaInteracao> novosItens,
   ) async {
     await garantirCarregada();
@@ -69,11 +105,12 @@ class DespachanteFilaInteracoes {
     await drenar(cliente);
   }
 
-  /// Registra uma edição ou exclusão, coalescendo em memória caso o item original ainda esteja
-  /// retido em [_filaPendente] (sem jamais enviar tráfego desnecessário à rede), ou enfileirando
-  /// em [_mutacoesPendentes] e drenando quando `cliente` estiver disponível.
+  /// Registra uma edição ou exclusão: coalesce em memória **somente** se o item alvo ainda estiver
+  /// em [_filaPendente] (nunca enviado ao PostgREST). Se já foi enviado (inclusive quando presente
+  /// em [_itensOtimistasConfirmados]), enfileira em [_mutacoesPendentes] e dispara `PATCH`/`DELETE`
+  /// real no Supabase quando `cliente` estiver disponível.
   Future<void> registrarMutacao(
-    ClienteFilaInteracoes? cliente,
+    ClienteInteracoesComunidade? cliente,
     MutacaoFilaInteracao mutacao,
   ) async {
     await garantirCarregada();
@@ -100,7 +137,9 @@ class DespachanteFilaInteracoes {
       case TipoMutacaoFilaInteracao.editarComentario:
         final idx = _filaPendente.indexWhere(
           (p) =>
-              p.tipo == TipoFilaInteracao.comentario && p.id == mutacao.alvoUid,
+              p.tipo == TipoFilaInteracao.comentario &&
+              p.id == mutacao.alvoUid &&
+              p.autorIdPublico == mutacao.autorIdPublico,
         );
         if (idx < 0) return false;
         _filaPendente[idx] = _filaPendente[idx].comTextoComentario(
@@ -111,14 +150,17 @@ class DespachanteFilaInteracoes {
         final antes = _filaPendente.length;
         _filaPendente.removeWhere(
           (p) =>
-              p.tipo == TipoFilaInteracao.comentario && p.id == mutacao.alvoUid,
+              p.tipo == TipoFilaInteracao.comentario &&
+              p.id == mutacao.alvoUid &&
+              p.autorIdPublico == mutacao.autorIdPublico,
         );
         return _filaPendente.length != antes;
       case TipoMutacaoFilaInteracao.editarAlerta:
         final idx = _filaPendente.indexWhere(
           (p) =>
               p.tipo == TipoFilaInteracao.alertaSeguranca &&
-              p.alertaAlvoUid == mutacao.alvoUid,
+              p.alertaAlvoUid == mutacao.alvoUid &&
+              p.autorIdPublico == mutacao.autorIdPublico,
         );
         if (idx < 0) return false;
         _filaPendente[idx] = _filaPendente[idx].comEdicaoAlerta(
@@ -131,7 +173,8 @@ class DespachanteFilaInteracoes {
         _filaPendente.removeWhere(
           (p) =>
               p.tipo == TipoFilaInteracao.alertaSeguranca &&
-              p.alertaAlvoUid == mutacao.alvoUid,
+              p.alertaAlvoUid == mutacao.alvoUid &&
+              p.autorIdPublico == mutacao.autorIdPublico,
         );
         return _filaPendente.length != antes;
     }
@@ -150,16 +193,50 @@ class DespachanteFilaInteracoes {
     return aEhComentario == bEhComentario;
   }
 
-  /// Limpa integralmente a fila pendente, mutações pendentes e cache em disco da conta.
+  void _registrarItemOtimistaConfirmado(ItemFilaInteracao item) {
+    if (item.tipo == TipoFilaInteracao.votoGrau) {
+      _itensOtimistasConfirmados.removeWhere(
+        (e) =>
+            e.item.tipo == TipoFilaInteracao.votoGrau &&
+            e.item.escaladaUid == item.escaladaUid,
+      );
+    } else if (item.tipo == TipoFilaInteracao.comentario) {
+      _itensOtimistasConfirmados.removeWhere(
+        (e) =>
+            e.item.tipo == TipoFilaInteracao.comentario && e.item.id == item.id,
+      );
+    }
+    _itensOtimistasConfirmados.add(
+      ItemOtimistaConfirmado(item: item, enviadoEm: _relogio().toUtc()),
+    );
+  }
+
+  void _registrarMutacaoOtimistaConfirmada(MutacaoFilaInteracao mutacao) {
+    _mutacoesOtimistasConfirmadas.removeWhere(
+      (e) =>
+          e.mutacao.alvoUid == mutacao.alvoUid &&
+          _pertenceAoMesmoDominio(e.mutacao.tipo, mutacao.tipo),
+    );
+    _mutacoesOtimistasConfirmadas.add(
+      MutacaoOtimistaConfirmada(
+        mutacao: mutacao,
+        enviadoEm: _relogio().toUtc(),
+      ),
+    );
+  }
+
+  /// Limpa integralmente a fila pendente, mutações pendentes, overlay otimista e cache da conta.
   Future<void> limparDadosContaLocal() async {
     _filaPendente.clear();
     _mutacoesPendentes.clear();
+    _itensOtimistasConfirmados.clear();
+    _mutacoesOtimistasConfirmadas.clear();
     _carregada = false;
     await _armazenamentoFila.limparTodosDadosConta();
   }
 
   /// Envia os itens e mutações pendentes para [cliente] com token JWT e reconciliação automática.
-  Future<void> drenar(ClienteFilaInteracoes cliente) async {
+  Future<void> drenar(ClienteInteracoesComunidade cliente) async {
     await garantirCarregada();
     if (_filaPendente.isEmpty && _mutacoesPendentes.isEmpty) return;
 
@@ -193,11 +270,13 @@ class DespachanteFilaInteracoes {
   }
 
   Future<PerfilEscalador> _drenarInsercoes(
-    ClienteFilaInteracoes cliente,
+    ClienteInteracoesComunidade cliente,
     PerfilEscalador perfilInicial,
   ) async {
     var perfilAtual = perfilInicial;
     final restantes = <ItemFilaInteracao>[];
+    var alterouOverlay = false;
+
     for (var i = 0; i < _filaPendente.length; i++) {
       var item = _filaPendente[i];
       if (perfilAtual.estaAutenticado && validarUid(perfilAtual.autorIdPublico)) {
@@ -208,7 +287,12 @@ class DespachanteFilaInteracoes {
       }
 
       try {
-        await cliente.inserirInteracao(item, accessToken: perfilAtual.accessToken);
+        await cliente.inserirInteracao(
+          item,
+          accessToken: perfilAtual.accessToken,
+        );
+        _registrarItemOtimistaConfirmado(item);
+        alterouOverlay = true;
       } catch (erroInicial, stackInicial) {
         if (_ehConflitoDuplicado(erroInicial)) continue;
         if (perfilAtual.estaAutenticado && _ehFalhaSessaoOuRls(erroInicial)) {
@@ -238,6 +322,8 @@ class DespachanteFilaInteracoes {
               item,
               accessToken: perfilAtual.accessToken,
             );
+            _registrarItemOtimistaConfirmado(item);
+            alterouOverlay = true;
             continue;
           } catch (erroRetentativa, stackRetentativa) {
             if (_ehConflitoDuplicado(erroRetentativa)) continue;
@@ -274,15 +360,22 @@ class DespachanteFilaInteracoes {
       ..clear()
       ..addAll(restantes);
     await _armazenamentoFila.salvarItensPendentes(_filaPendente);
+    if (alterouOverlay) {
+      await _armazenamentoFila.salvarItensOtimistasConfirmados(
+        _itensOtimistasConfirmados,
+      );
+    }
     return perfilAtual;
   }
 
   Future<void> _drenarMutacoes(
-    ClienteFilaInteracoes cliente,
+    ClienteInteracoesComunidade cliente,
     PerfilEscalador perfilInicial,
   ) async {
     var perfilAtual = perfilInicial;
     final restantes = <MutacaoFilaInteracao>[];
+    var alterouOverlay = false;
+
     for (var i = 0; i < _mutacoesPendentes.length; i++) {
       var mut = _mutacoesPendentes[i];
       if (perfilAtual.estaAutenticado && validarUid(perfilAtual.autorIdPublico)) {
@@ -291,6 +384,8 @@ class DespachanteFilaInteracoes {
 
       try {
         await _executarMutacaoRemota(cliente, mut, perfilAtual.accessToken);
+        _registrarMutacaoOtimistaConfirmada(mut);
+        alterouOverlay = true;
       } catch (erroInicial, stackInicial) {
         if (_ehConflitoDuplicado(erroInicial)) continue;
         if (perfilAtual.estaAutenticado && _ehFalhaSessaoOuRls(erroInicial)) {
@@ -314,6 +409,8 @@ class DespachanteFilaInteracoes {
             }
             mut = mut.comAutor(perfilAtual.autorIdPublico);
             await _executarMutacaoRemota(cliente, mut, perfilAtual.accessToken);
+            _registrarMutacaoOtimistaConfirmada(mut);
+            alterouOverlay = true;
             continue;
           } catch (erroRetentativa, stackRetentativa) {
             if (_ehConflitoDuplicado(erroRetentativa)) continue;
@@ -350,10 +447,15 @@ class DespachanteFilaInteracoes {
       ..clear()
       ..addAll(restantes);
     await _armazenamentoFila.salvarMutacoesPendentes(_mutacoesPendentes);
+    if (alterouOverlay) {
+      await _armazenamentoFila.salvarMutacoesOtimistasConfirmadas(
+        _mutacoesOtimistasConfirmadas,
+      );
+    }
   }
 
   Future<void> _executarMutacaoRemota(
-    ClienteFilaInteracoes cliente,
+    ClienteInteracoesComunidade cliente,
     MutacaoFilaInteracao mutacao,
     String? accessToken,
   ) {

@@ -39,3 +39,13 @@ bool validarUid(String? uid, [int comprimento = comprimentoPadraoUid]) {
   }
   return true;
 }
+
+/// Padrão canônico e seguro exigido para identificadores de pico (`id_slug`) em caminhos e contratos.
+final RegExp regexPicoIdValido = RegExp(r'^[A-Za-z0-9_-]{1,128}$');
+
+/// Valida [picoId] contra [regexPicoIdValido], lançando [FormatException] se vazio, longo demais ou inseguro.
+void validarPicoIdSeguro(String picoId) {
+  if (!regexPicoIdValido.hasMatch(picoId)) {
+    throw FormatException('pico_id inválido ou inseguro: "$picoId".');
+  }
+}

@@ -25,7 +25,7 @@ import 'package:frontend/services/caderneta/cliente_cadenas_supabase.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/clima/cliente_clima_altimetria.dart';
 import 'package:frontend/services/clima/servico_clima_altimetria.dart';
-import 'package:frontend/services/comunidade/cliente_fila_interacoes_supabase.dart';
+import 'package:frontend/services/comunidade/cliente_interacoes_comunidade_supabase.dart';
 import 'package:frontend/services/comunidade/repositorio_interacoes_via.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/http/sync_dinamico_service.dart';
@@ -249,10 +249,11 @@ void main() {
         final repoInteracoes = RepositorioInteracoesViaMemoria(
           repositorioCaderneta: repoCaderneta,
           servicoAutenticacao: servicoAuth,
-          clienteFila: ClienteFilaInteracoesSupabase(
+          clienteFila: ClienteInteracoesComunidadeSupabase(
             resolvedorBaseUrl: () => cfg.uriBase.toString(),
             resolvedorAnonKey: () => 'smoke-anon-key',
           ),
+          leitorComunidade: syncDinamicoService,
         );
         RepositorioInteracoesViaMemoria.instancia = repoInteracoes;
         servicoBase.configurarLimpadorInteracoesLocais(

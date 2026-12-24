@@ -15,7 +15,7 @@ import '../caderneta/cliente_cadenas_supabase.dart';
 import '../caderneta/repositorio_caderneta.dart';
 import '../clima/cliente_clima_altimetria.dart';
 import '../clima/servico_clima_altimetria.dart';
-import '../comunidade/cliente_fila_interacoes_supabase.dart';
+import '../comunidade/cliente_interacoes_comunidade_supabase.dart';
 import '../comunidade/repositorio_interacoes_via.dart';
 import '../editor_croqui.dart';
 import '../http/sync_dinamico_service.dart';
@@ -88,10 +88,11 @@ Future<void> iniciarSmokeCi() async {
   final repoInteracoes = RepositorioInteracoesViaMemoria(
     repositorioCaderneta: repoCaderneta,
     servicoAutenticacao: servicoAuth,
-    clienteFila: ClienteFilaInteracoesSupabase(
+    clienteFila: ClienteInteracoesComunidadeSupabase(
       resolvedorBaseUrl: () => configuracao.uriBase.toString(),
       resolvedorAnonKey: () => 'smoke-anon-key-ci',
     ),
+    leitorComunidade: syncDinamicoService,
   );
   // ignore: invalid_use_of_visible_for_testing_member
   RepositorioInteracoesViaMemoria.instancia = repoInteracoes;

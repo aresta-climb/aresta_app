@@ -41,6 +41,9 @@ class BolhaAlertaMapaApresentacao {
 /// ViewModel (MVVM) responsável por sincronizar em lote os alertas ativos das vias de um [Mapa]
 /// e projetar suas bolhas vermelhas estilo Waze nas coordenadas exatas da parede/setor.
 class AlertasMapaInterativoViewModel extends ChangeNotifier {
+  /// Identificador canônico (`id_slug`) do pico ao qual o mapa pertence.
+  final String picoId;
+
   /// Repositório reativo compartilhado de alertas e interações.
   final RepositorioInteracoesVia repositorioInteracoes;
 
@@ -56,6 +59,7 @@ class AlertasMapaInterativoViewModel extends ChangeNotifier {
 
   /// Cria uma instância de [AlertasMapaInterativoViewModel] e dispara a busca em lote inicial.
   AlertasMapaInterativoViewModel({
+    required this.picoId,
     required Mapa mapa,
     required Map<Mapa_Referencia, ResolvedDataset> referenciasResolvidas,
     RepositorioInteracoesVia? repositorioInteracoes,
@@ -89,15 +93,15 @@ class AlertasMapaInterativoViewModel extends ChangeNotifier {
         }
       }
     }
-    if (novosUids.isEmpty) return;
+    if (novosUids.isEmpty || picoId.trim().isEmpty) return;
     unawaited(
-      repositorioInteracoes.sincronizarEscaladasEmLote(novosUids).catchError((
-        Object e,
-      ) {
-        AppLogger.instance.logAviso(
-          'Sincronização em lote de alertas do mapa adiada: $e',
-        );
-      }),
+      repositorioInteracoes
+          .sincronizarEscaladasEmLote(novosUids, picoId: picoId)
+          .catchError((Object e) {
+            AppLogger.instance.logAviso(
+              'Sincronização em lote de alertas do mapa adiada: $e',
+            );
+          }),
     );
   }
 
@@ -227,6 +231,7 @@ class AlertasMapaInterativoViewModel extends ChangeNotifier {
   }) async {
     try {
       await repositorioInteracoes.confirmarAlerta(
+        picoId: picoId,
         escaladaUid: escaladaUid,
         alertaUid: alertaUid,
         aindaEstaLa: aindaEstaLa,
@@ -251,6 +256,7 @@ class AlertasMapaInterativoViewModel extends ChangeNotifier {
   }) async {
     try {
       await repositorioInteracoes.editarAlerta(
+        picoId: picoId,
         escaladaUid: escaladaUid,
         alertaUid: alertaUid,
         novaCategoria: novaCategoria,
@@ -272,6 +278,7 @@ class AlertasMapaInterativoViewModel extends ChangeNotifier {
     _resolucoesPendentes.remove(alertaUid)?.timer.cancel();
     try {
       await repositorioInteracoes.excluirAlerta(
+        picoId: picoId,
         escaladaUid: escaladaUid,
         alertaUid: alertaUid,
       );

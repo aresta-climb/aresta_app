@@ -251,6 +251,7 @@ void main() {
 
         final cadernetaVm = SecaoCadernetaViaViewModel(
           escalada: escalada,
+          cragId: 'crag1',
           repositorio: repo,
         );
         addTearDown(cadernetaVm.dispose);
@@ -350,6 +351,7 @@ void main() {
         );
         final repoFake = RepositorioInteracoesViaFake();
         await repoFake.registrarAvaliacaoAscensao(
+          picoId: 'crag1',
           escaladaUid: 'viaEdicaoAutor01',
           deltaGrau: 0,
           comentarioPublico: 'Meu comentário inicial',
@@ -360,6 +362,7 @@ void main() {
             .single
             .uid;
         await repoFake.reportarAlerta(
+          picoId: 'crag1',
           escaladaUid: 'viaEdicaoAutor01',
           categoria: CategoriaAlertaSeguranca.fauna,
           detalhe: 'Abelhas no crux',
@@ -367,6 +370,7 @@ void main() {
 
         final viaVm = ViaViewModel(
           escalada: escalada,
+          cragId: 'crag1',
           repositorioInteracoes: repoFake,
         );
         addTearDown(viaVm.dispose);
