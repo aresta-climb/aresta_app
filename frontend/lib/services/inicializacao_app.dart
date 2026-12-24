@@ -13,7 +13,9 @@ import 'package:frontend/application_managers/migracao/migracao_background_orche
 import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/navigation/localizador_destino_uid.dart';
 import 'package:frontend/navigation/servico_navegacao_deep_link.dart';
+import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
+import 'package:frontend/services/comunidade/repositorio_interacoes_via.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
@@ -101,6 +103,23 @@ Future<bool> setupAppServices(
   // Cancela com segurança qualquer migração em segundo plano ativa (Foreground Takeover)
   await MigracaoBackgroundOrchestrator.cancelarMigracaoSegundoPlano(
     workmanager: workmanager,
+  );
+
+  // Conecta na raiz de composição o limpador de interações sem ciclo de importação
+  final auth = ServicoAutenticacaoLocal.instancia;
+  if (auth is! ServicoAutenticacaoLocal) {
+    final erro = StateError(
+      'Instância de ServicoAutenticacao (${auth.runtimeType}) não suporta configuração do limpador de interações locais.',
+    );
+    AppLogger.instance.logError(
+      'Falha ao conectar limpador de interações locais na inicialização do app',
+      error: erro,
+      stackTrace: StackTrace.current,
+    );
+    throw erro;
+  }
+  auth.configurarLimpadorInteracoesLocais(
+    RepositorioInteracoesViaMemoria.instancia.limparDadosContaLocal,
   );
 
   await Future.wait([

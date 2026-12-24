@@ -234,5 +234,11 @@ void main() {
       ),
       throwsStateError,
     );
+
+    fake.erroSimulado = null;
+    await fake.limparDadosContaLocal();
+    expect(fake.obterDadosEscalada('x8siJek3FiG3aB').alertasAtivos, isEmpty);
+    expect(fake.obterMeusAlertasContribuidos(), isEmpty);
+    expect(fake.obterDeltaVotoUsuario('x8siJek3FiG3aB'), isNull);
   });
 }

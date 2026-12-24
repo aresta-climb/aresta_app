@@ -9,6 +9,7 @@ import 'package:frontend/data/modelos/item_fila_interacao.dart';
 import 'package:frontend/data/modelos/perfil_escalador.dart';
 import 'package:frontend/data/modelos/tipo_ascensao.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
+import 'package:frontend/services/comunidade/armazenamento_fila_interacoes.dart';
 import 'package:frontend/services/comunidade/cliente_fila_interacoes_supabase.dart';
 import 'package:frontend/services/comunidade/repositorio_interacoes_via.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -769,6 +770,64 @@ void main() {
       expect(consensoFinal.totalVotos, 3);
       expect(consensoFinal.possuiConsensoMinimo, isTrue);
       expect(consensoFinal.grauSugerido, '7c');
+    },
+  );
+
+  test(
+    'limparDadosContaLocal zera caches em memória, outbox, alertas persistidos e notifica ouvintes',
+    () async {
+      final prefs = await SharedPreferences.getInstance();
+      final repoCaderneta = RepositorioCadernetaLocal(preferencias: prefs);
+      await repoCaderneta.inicializar();
+      await repoCaderneta.salvarPerfil(
+        PerfilEscalador(
+          autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+          autorNomePublico: 'Mariana',
+          userId: 'uuid-limpar-interacoes',
+          accessToken: 'jwt-limpar',
+        ),
+      );
+      final clienteOffline = ClienteFilaInteracoesFake()
+        ..erroSimulado = const SocketException('Sem sinal');
+      final repo = RepositorioInteracoesViaMemoria(
+        repositorioCaderneta: repoCaderneta,
+        clienteFila: clienteOffline,
+        preferencias: prefs,
+      );
+
+      await repo.registrarAvaliacaoAscensao(
+        escaladaUid: 'x8siJek3FiG3aB',
+        deltaGrau: 1,
+        comentarioPublico: 'Beta offline',
+      );
+      await repo.reportarAlerta(
+        escaladaUid: 'x8siJek3FiG3aB',
+        categoria: CategoriaAlertaSeguranca.fauna,
+        detalhe: 'Marimbondos',
+      );
+      expect(repo.obterMeusAlertasContribuidos(), isNotEmpty);
+      expect(repo.obterDeltaVotoUsuario('x8siJek3FiG3aB'), 1);
+
+      var notificacoes = 0;
+      repo.alteracoesListenable.addListener(() => notificacoes++);
+      await repo.limparDadosContaLocal();
+
+      expect(notificacoes, 1);
+      expect(repo.obterMeusAlertasContribuidos(), isEmpty);
+      expect(repo.obterDadosEscalada('x8siJek3FiG3aB').alertasAtivos, isEmpty);
+      expect(repo.obterDeltaVotoUsuario('x8siJek3FiG3aB'), isNull);
+      expect(
+        prefs.getString(ArmazenamentoFilaInteracoes.chaveFilaPendente),
+        isNull,
+      );
+      expect(
+        prefs.getString(ArmazenamentoFilaInteracoes.chaveMutacoesPendentes),
+        isNull,
+      );
+      expect(
+        prefs.getString(ArmazenamentoFilaInteracoes.chaveCacheAlertasUsuario),
+        isNull,
+      );
     },
   );
 }

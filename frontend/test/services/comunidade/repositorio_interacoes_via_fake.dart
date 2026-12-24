@@ -346,4 +346,12 @@ class RepositorioInteracoesViaFake implements RepositorioInteracoesVia {
       _versao.value++;
     }
   }
+
+  @override
+  Future<void> limparDadosContaLocal() async {
+    _dados.clear();
+    _votosUsuario.clear();
+    _meusAlertas.clear();
+    _versao.value++;
+  }
 }

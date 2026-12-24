@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/data/modelos/cadena.dart';
 import 'package:frontend/data/modelos/tipo_ascensao.dart';
 import 'package:frontend/data/modelos/tipo_escalada.dart';
+import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
 import 'package:frontend/pages/hub_perfil_caderneta.dart';
@@ -416,16 +417,18 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(
             theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
-            home: Builder(
-              builder: (context) => ElevatedButton(
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => HubPerfilCadernetaPage(viewModel: vm),
-                    ),
-                  );
-                },
-                child: const Text('Abrir Hub Logado'),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => HubPerfilCadernetaPage(viewModel: vm),
+                      ),
+                    );
+                  },
+                  child: const Text('Abrir Hub Logado'),
+                ),
               ),
             ),
           ),
@@ -459,7 +462,8 @@ void main() {
         expect(repositorio.obterPerfil().estaAutenticado, isTrue);
 
         // 2. Falha de rede ao confirmar exibe banner inline na própria tela de exclusão
-        authFake.erroAoExcluirConta = Exception('Sem conexão com a internet');
+        await ControladorIdiomaApp.garantirFormatacaoDatasInicializada();
+        authFake.erroAoAgendarExclusaoConta = Exception('Sem conexão com a internet');
         await abrirTelaExclusaoPelaPrivacidade();
         final nomePerfil = repositorio.obterPerfil().autorNomePublico;
         await tester.ensureVisible(
@@ -488,8 +492,9 @@ void main() {
         );
         expect(find.textContaining('conexão'), findsOneWidget);
 
-        // 3. Tentar novamente com sucesso exclui conta, fecha tela de exclusão e desempilha o Hub
-        authFake.erroAoExcluirConta = null;
+        // 3. Tentar novamente com sucesso agenda exclusão, exibe confirmação com data e desempilha o Hub
+        authFake.erroAoAgendarExclusaoConta = null;
+        authFake.exclusaoAgendadaEmSimulada = DateTime.utc(2026, 12, 31, 4, 15);
         await tester.ensureVisible(
           find.byKey(const Key('btn_confirmar_exclusao_conta')),
         );
@@ -499,6 +504,7 @@ void main() {
         expect(find.byKey(const Key('pagina_excluir_conta')), findsNothing);
         expect(find.byType(HubPerfilCadernetaPage), findsNothing);
         expect(repositorio.obterPerfil().estaAutenticado, isFalse);
+        expect(find.textContaining('a partir de'), findsOneWidget);
       },
     );
 

@@ -41,12 +41,21 @@ class PerfilEscalador {
   /// Indica se a linha deste usuário autenticado já foi persistida/confirmada em `public.perfis`.
   final bool perfilRemotoConfirmado;
 
+  /// Data/hora UTC a partir da qual a conta está agendada para exclusão definitiva (`null` se ativa).
+  final DateTime? exclusaoAgendadaEm;
+
   /// Indica se este perfil está atualmente vinculado a uma conta autenticada.
   bool get estaAutenticado => userId != null && userId!.trim().isNotEmpty;
 
+  /// Indica se a conta autenticada está em período de carência de 7 dias para exclusão definitiva.
+  bool get estaEmCarenciaExclusao =>
+      estaAutenticado && exclusaoAgendadaEm != null;
+
   /// Indica se a conta autenticada está no primeiro login pendente de conclusão do perfil público.
   bool get precisaCompletarPerfil =>
-      estaAutenticado && (!perfilRemotoConfirmado || autorNomePublico.isEmpty);
+      estaAutenticado &&
+      !estaEmCarenciaExclusao &&
+      (!perfilRemotoConfirmado || autorNomePublico.isEmpty);
 
   /// Cria uma instância imutável de [PerfilEscalador], sanitizando limites sem defaults sintéticos.
   PerfilEscalador({
@@ -58,11 +67,13 @@ class PerfilEscalador {
     String? accessToken,
     String? refreshToken,
     this.perfilRemotoConfirmado = false,
+    DateTime? exclusaoAgendadaEm,
   }) : autorNomePublico = _sanitizarNome(autorNomePublico),
        clubeAssociacao = _sanitizarClube(clubeAssociacao),
        fotoUrl = _sanitizarOpcional(fotoUrl),
        accessToken = _sanitizarOpcional(accessToken),
-       refreshToken = _sanitizarOpcional(refreshToken);
+       refreshToken = _sanitizarOpcional(refreshToken),
+       exclusaoAgendadaEm = exclusaoAgendadaEm?.toUtc();
 
   /// Cria uma nova identidade local gerando um [autorIdPublico] NanoID 14c automaticamente.
   factory PerfilEscalador.criarPadrao({
@@ -73,6 +84,7 @@ class PerfilEscalador {
     String? accessToken,
     String? refreshToken,
     bool perfilRemotoConfirmado = false,
+    DateTime? exclusaoAgendadaEm,
   }) {
     return PerfilEscalador(
       autorIdPublico: gerarUid(),
@@ -83,6 +95,7 @@ class PerfilEscalador {
       accessToken: accessToken,
       refreshToken: refreshToken,
       perfilRemotoConfirmado: perfilRemotoConfirmado,
+      exclusaoAgendadaEm: exclusaoAgendadaEm,
     );
   }
 
@@ -113,6 +126,18 @@ class PerfilEscalador {
     return aparado.isEmpty ? null : aparado;
   }
 
+  static DateTime? _parsearExclusaoAgendadaEm(dynamic valor) {
+    if (valor == null) return null;
+    if (valor is! String) {
+      throw const FormatException(
+        'Campo exclusao_agendada_em inválido: esperado String ISO-8601.',
+      );
+    }
+    final aparado = valor.trim();
+    if (aparado.isEmpty) return null;
+    return DateTime.parse(aparado).toUtc();
+  }
+
   /// Converte a instância em um mapa compatível com persistência local.
   Map<String, dynamic> toMap() {
     return {
@@ -124,6 +149,7 @@ class PerfilEscalador {
       'access_token': accessToken,
       'refresh_token': refreshToken,
       'perfil_remoto_confirmado': perfilRemotoConfirmado,
+      'exclusao_agendada_em': exclusaoAgendadaEm?.toUtc().toIso8601String(),
     };
   }
 
@@ -141,6 +167,9 @@ class PerfilEscalador {
       refreshToken: map['refresh_token'] as String?,
       perfilRemotoConfirmado:
           (map['perfil_remoto_confirmado'] as bool?) ?? false,
+      exclusaoAgendadaEm: _parsearExclusaoAgendadaEm(
+        map['exclusao_agendada_em'],
+      ),
     );
   }
 
@@ -161,11 +190,13 @@ class PerfilEscalador {
     String? accessToken,
     String? refreshToken,
     bool? perfilRemotoConfirmado,
+    DateTime? exclusaoAgendadaEm,
     bool limparUserId = false,
     bool limparFotoUrl = false,
     bool limparClubeAssociacao = false,
     bool limparAccessToken = false,
     bool limparRefreshToken = false,
+    bool limparExclusaoAgendadaEm = false,
   }) {
     return PerfilEscalador(
       autorIdPublico: autorIdPublico ?? this.autorIdPublico,
@@ -184,6 +215,9 @@ class PerfilEscalador {
       perfilRemotoConfirmado: limparUserId
           ? false
           : (perfilRemotoConfirmado ?? this.perfilRemotoConfirmado),
+      exclusaoAgendadaEm: (limparUserId || limparExclusaoAgendadaEm)
+          ? null
+          : (exclusaoAgendadaEm ?? this.exclusaoAgendadaEm),
     );
   }
 
@@ -198,7 +232,8 @@ class PerfilEscalador {
         other.fotoUrl == fotoUrl &&
         other.accessToken == accessToken &&
         other.refreshToken == refreshToken &&
-        other.perfilRemotoConfirmado == perfilRemotoConfirmado;
+        other.perfilRemotoConfirmado == perfilRemotoConfirmado &&
+        other.exclusaoAgendadaEm == exclusaoAgendadaEm;
   }
 
   @override
@@ -211,6 +246,7 @@ class PerfilEscalador {
     accessToken,
     refreshToken,
     perfilRemotoConfirmado,
+    exclusaoAgendadaEm,
   );
 
   @override

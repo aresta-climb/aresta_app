@@ -766,22 +766,36 @@ class _Translations$perfil$es extends Translations$perfil$pt_BR {
 	@override String get nomeObrigatorioErro => 'Ingresa tu nombre público para mostrar (hasta 50 caracteres).';
 	@override String get concluirCadastroBtn => 'Guardar y continuar';
 	@override String get privacidadeZonaPerigo => 'ZONA DE PELIGRO';
-	@override String get excluirAlertaIrreversivelTitulo => 'Esta acción NO se puede deshacer';
-	@override String get excluirAlertaIrreversivelCorpo => 'Al confirmar, tu cuenta y tus datos personales se borrarán de forma permanente e inmediata. No existe recuperación ni copia de seguridad posterior.';
+	@override String get excluirAlertaIrreversivelTitulo => 'Eliminación irreversible tras 7 días';
+	@override String get excluirAlertaIrreversivelCorpo => 'Tu cuenta entrará en un período de gracia de 7 días y se cerrarán todas las sesiones activas. Puedes cancelar iniciando sesión antes del plazo; tras 7 días, la eliminación es definitiva y NO se puede deshacer. Enviaremos un correo de confirmación al completarse.';
 	@override String get excluirOQueSeraApagadoTitulo => 'QUÉ SE BORRARÁ PERMANENTEMENTE';
 	@override String get excluirPerdaEcossistema => 'Tu cuenta de acceso y perfil público en todo el ecosistema (Aresta Climb, Fixalog y Aresta Editor), incluyendo nombre, club/asociación, ID público y vínculo con Google, Apple o correo.';
-	@override String get excluirPerdaFoto => 'Tu foto de perfil se eliminará permanentemente de nuestros servidores.';
+	@override String get excluirPerdaFoto => 'Tu foto de perfil se eliminará permanentemente de nuestros servidores tras el período de 7 días.';
+	@override String get excluirPerdaInteracoes => 'Todos tus votos de grado, comentarios de beta y alertas de seguridad enviados desde la app quedan ocultos en hasta 30 minutos y se borran permanentemente tras 7 días.';
 	@override String get excluirPerdaCadernetaVazia => 'Toda tu libreta privada de ascensiones en la nube y en este dispositivo.';
 	@override String excluirPerdaCadernetaComDados({required Object cadenas, required Object tentativas, required Object vias}) => 'Toda tu libreta privada en la nube y en este dispositivo (encadenes: ${cadenas} · pegues: ${tentativas} · vías: ${vias}).';
 	@override String get excluirOQuePermaneceTitulo => 'QUÉ PERMANECE';
-	@override String get excluirPermaneceContribuicoes => 'Las contribuciones comunitarias anteriores (votos de grado, comentarios de beta, alertas y colaboraciones en croquis) permanecen en el archivo de forma desidentificada (licencia abierta ODbL 1.0).';
+	@override String get excluirPermaneceContribuicoes => 'Las contribuciones públicas enviadas a GitHub — croquis bajo licencia ODbL 1.0, código fuente bajo licencia MPL 2.0 e incidencias públicas — permanecen en el historial abierto del proyecto.';
 	@override String get excluirPermaneceCroquisOffline => 'Los croquis descargados offline siguen guardados en este dispositivo.';
-	@override String get excluirCheckboxCiencia => 'Entiendo que perderé permanentemente mi cuenta y toda mi libreta, y que esta acción NO se puede deshacer.';
+	@override String get excluirCheckboxCiencia => 'Entiendo que mi cuenta, libreta e interacciones en la app se borrarán permanentemente tras 7 días y que, pasado ese plazo, esta acción NO se puede deshacer.';
 	@override String get excluirInstrucaoNome => 'Para confirmar, escribe tu nombre de perfil abajo:';
 	@override String get excluirInstrucaoPalavraChave => 'Para confirmar, escribe la palabra abajo:';
 	@override String excluirCampoHint({required Object alvo}) => 'Escribe "${alvo}"';
-	@override String get excluirBtnDefinitivo => 'Eliminar cuenta permanentemente';
-	@override String get excluirEmAndamento => 'Eliminando cuenta permanentemente...';
+	@override String get excluirBtnDefinitivo => 'Programar eliminación en 7 días';
+	@override String get excluirEmAndamento => 'Programando eliminación de cuenta...';
+	@override String excluirAgendamentoConfirmado({required Object data}) => 'Eliminación programada. Tu cuenta se borrará definitivamente a partir de ${data}.';
+	@override String get excluirSemContaAtiva => 'No hay ninguna cuenta autenticada activa para eliminar.';
+	@override String get excluirPerfilNaoEncontrado => 'No encontramos tu perfil público en la nube. Completa tu perfil o inténtalo de nuevo.';
+	@override String get carenciaTitulo => 'Eliminación de cuenta programada';
+	@override String carenciaSubtitulo({required Object data}) => 'Tu cuenta se eliminará definitivamente a partir de ${data}.';
+	@override String get carenciaCorpo => 'Durante los 7 días de gracia, tus contribuciones en la app permanecen ocultas y el acceso queda bloqueado hasta que canceles la eliminación o cierres sesión. Al completarse la eliminación, enviaremos un correo de confirmación.';
+	@override String get carenciaCancelarBtn => 'Cancelar eliminación y volver a la app';
+	@override String get carenciaCancelando => 'Cancelando eliminación...';
+	@override String get carenciaSairBtn => 'Cerrar sesión';
+	@override String get carenciaContaJaExcluida => 'Esta cuenta ya fue eliminada definitivamente y no se puede recuperar. Cierra sesión para seguir usando la app sin cuenta.';
+	@override String get carenciaSessaoExpirada => 'Tu sesión ha expirado. Cierra sesión e inicia sesión nuevamente para cancelar la eliminación.';
+	@override String get carenciaSemConexao => 'Sin conexión a internet. Conéctate para cancelar la eliminación o cierra sesión.';
+	@override String get carenciaErroTecnico => 'No se pudo cancelar la eliminación en este momento. Inténtalo de nuevo en unos instantes.';
 }
 
 // Path: pico
@@ -1582,22 +1596,36 @@ extension on TranslationsEs {
 			'perfil.nomeObrigatorioErro' => 'Ingresa tu nombre público para mostrar (hasta 50 caracteres).',
 			'perfil.concluirCadastroBtn' => 'Guardar y continuar',
 			'perfil.privacidadeZonaPerigo' => 'ZONA DE PELIGRO',
-			'perfil.excluirAlertaIrreversivelTitulo' => 'Esta acción NO se puede deshacer',
-			'perfil.excluirAlertaIrreversivelCorpo' => 'Al confirmar, tu cuenta y tus datos personales se borrarán de forma permanente e inmediata. No existe recuperación ni copia de seguridad posterior.',
+			'perfil.excluirAlertaIrreversivelTitulo' => 'Eliminación irreversible tras 7 días',
+			'perfil.excluirAlertaIrreversivelCorpo' => 'Tu cuenta entrará en un período de gracia de 7 días y se cerrarán todas las sesiones activas. Puedes cancelar iniciando sesión antes del plazo; tras 7 días, la eliminación es definitiva y NO se puede deshacer. Enviaremos un correo de confirmación al completarse.',
 			'perfil.excluirOQueSeraApagadoTitulo' => 'QUÉ SE BORRARÁ PERMANENTEMENTE',
 			'perfil.excluirPerdaEcossistema' => 'Tu cuenta de acceso y perfil público en todo el ecosistema (Aresta Climb, Fixalog y Aresta Editor), incluyendo nombre, club/asociación, ID público y vínculo con Google, Apple o correo.',
-			'perfil.excluirPerdaFoto' => 'Tu foto de perfil se eliminará permanentemente de nuestros servidores.',
+			'perfil.excluirPerdaFoto' => 'Tu foto de perfil se eliminará permanentemente de nuestros servidores tras el período de 7 días.',
+			'perfil.excluirPerdaInteracoes' => 'Todos tus votos de grado, comentarios de beta y alertas de seguridad enviados desde la app quedan ocultos en hasta 30 minutos y se borran permanentemente tras 7 días.',
 			'perfil.excluirPerdaCadernetaVazia' => 'Toda tu libreta privada de ascensiones en la nube y en este dispositivo.',
 			'perfil.excluirPerdaCadernetaComDados' => ({required Object cadenas, required Object tentativas, required Object vias}) => 'Toda tu libreta privada en la nube y en este dispositivo (encadenes: ${cadenas} · pegues: ${tentativas} · vías: ${vias}).',
 			'perfil.excluirOQuePermaneceTitulo' => 'QUÉ PERMANECE',
-			'perfil.excluirPermaneceContribuicoes' => 'Las contribuciones comunitarias anteriores (votos de grado, comentarios de beta, alertas y colaboraciones en croquis) permanecen en el archivo de forma desidentificada (licencia abierta ODbL 1.0).',
+			'perfil.excluirPermaneceContribuicoes' => 'Las contribuciones públicas enviadas a GitHub — croquis bajo licencia ODbL 1.0, código fuente bajo licencia MPL 2.0 e incidencias públicas — permanecen en el historial abierto del proyecto.',
 			'perfil.excluirPermaneceCroquisOffline' => 'Los croquis descargados offline siguen guardados en este dispositivo.',
-			'perfil.excluirCheckboxCiencia' => 'Entiendo que perderé permanentemente mi cuenta y toda mi libreta, y que esta acción NO se puede deshacer.',
+			'perfil.excluirCheckboxCiencia' => 'Entiendo que mi cuenta, libreta e interacciones en la app se borrarán permanentemente tras 7 días y que, pasado ese plazo, esta acción NO se puede deshacer.',
 			'perfil.excluirInstrucaoNome' => 'Para confirmar, escribe tu nombre de perfil abajo:',
 			'perfil.excluirInstrucaoPalavraChave' => 'Para confirmar, escribe la palabra abajo:',
 			'perfil.excluirCampoHint' => ({required Object alvo}) => 'Escribe "${alvo}"',
-			'perfil.excluirBtnDefinitivo' => 'Eliminar cuenta permanentemente',
-			'perfil.excluirEmAndamento' => 'Eliminando cuenta permanentemente...',
+			'perfil.excluirBtnDefinitivo' => 'Programar eliminación en 7 días',
+			'perfil.excluirEmAndamento' => 'Programando eliminación de cuenta...',
+			'perfil.excluirAgendamentoConfirmado' => ({required Object data}) => 'Eliminación programada. Tu cuenta se borrará definitivamente a partir de ${data}.',
+			'perfil.excluirSemContaAtiva' => 'No hay ninguna cuenta autenticada activa para eliminar.',
+			'perfil.excluirPerfilNaoEncontrado' => 'No encontramos tu perfil público en la nube. Completa tu perfil o inténtalo de nuevo.',
+			'perfil.carenciaTitulo' => 'Eliminación de cuenta programada',
+			'perfil.carenciaSubtitulo' => ({required Object data}) => 'Tu cuenta se eliminará definitivamente a partir de ${data}.',
+			'perfil.carenciaCorpo' => 'Durante los 7 días de gracia, tus contribuciones en la app permanecen ocultas y el acceso queda bloqueado hasta que canceles la eliminación o cierres sesión. Al completarse la eliminación, enviaremos un correo de confirmación.',
+			'perfil.carenciaCancelarBtn' => 'Cancelar eliminación y volver a la app',
+			'perfil.carenciaCancelando' => 'Cancelando eliminación...',
+			'perfil.carenciaSairBtn' => 'Cerrar sesión',
+			'perfil.carenciaContaJaExcluida' => 'Esta cuenta ya fue eliminada definitivamente y no se puede recuperar. Cierra sesión para seguir usando la app sin cuenta.',
+			'perfil.carenciaSessaoExpirada' => 'Tu sesión ha expirado. Cierra sesión e inicia sesión nuevamente para cancelar la eliminación.',
+			'perfil.carenciaSemConexao' => 'Sin conexión a internet. Conéctate para cancelar la eliminación o cierra sesión.',
+			'perfil.carenciaErroTecnico' => 'No se pudo cancelar la eliminación en este momento. Inténtalo de nuevo en unos instantes.',
 			'pico.compartilharTooltip' => 'Compartir zona',
 			'pico.excluirGuiaTooltip' => 'Eliminar guía',
 			'pico.buscarBoulderTooltip' => 'Buscar bloque',

@@ -15,6 +15,7 @@ import '../caderneta/repositorio_caderneta.dart';
 import 'armazenamento_fila_interacoes.dart';
 import 'cliente_fila_interacoes_supabase.dart';
 import 'despachante_fila_interacoes.dart';
+import 'sincronizador_leitura_interacoes.dart';
 
 /// Contrato reativo da camada de dados comunitários e alertas de segurança estilo Waze por via.
 abstract interface class RepositorioInteracoesVia {
@@ -68,7 +69,10 @@ abstract interface class RepositorioInteracoesVia {
   });
 
   /// Exclui permanentemente um comentário criado pelo próprio escalador.
-  Future<void> excluirComentario({required String escaladaUid, required String comentarioUid});
+  Future<void> excluirComentario({
+    required String escaladaUid,
+    required String comentarioUid,
+  });
 
   /// Registra um novo alerta de segurança na via (ou reforça alerta ativo da mesma categoria).
   Future<AlertaSegurancaVia> reportarAlerta({
@@ -86,7 +90,10 @@ abstract interface class RepositorioInteracoesVia {
   });
 
   /// Exclui permanentemente um alerta de segurança criado pelo próprio escalador.
-  Future<void> excluirAlerta({required String escaladaUid, required String alertaUid});
+  Future<void> excluirAlerta({
+    required String escaladaUid,
+    required String alertaUid,
+  });
 
   /// Registra a resposta do escalador à pergunta *"Ainda está lá?"* sobre [alertaUid].
   Future<void> confirmarAlerta({
@@ -94,21 +101,28 @@ abstract interface class RepositorioInteracoesVia {
     required String alertaUid,
     required bool aindaEstaLa,
   });
+
+  /// Remove integralmente a fila offline, caches de alertas e votos locais da conta excluída.
+  Future<void> limparDadosContaLocal();
 }
 
 /// Implementação reativa local-first de [RepositorioInteracoesVia] integrada ao Supabase e fila offline.
 class RepositorioInteracoesViaMemoria implements RepositorioInteracoesVia {
   /// Chave usada no `SharedPreferences` para persistir a fila de envio offline (*outbox*).
-  static const String chaveFilaPendente = ArmazenamentoFilaInteracoes.chaveFilaPendente;
+  static const String chaveFilaPendente =
+      ArmazenamentoFilaInteracoes.chaveFilaPendente;
   static RepositorioInteracoesVia? _instanciaCompartilhada;
 
   /// Instância singleton padrão conectada ao [ClienteFilaInteracoesSupabase].
-  static RepositorioInteracoesVia get instancia => _instanciaCompartilhada ??=
-      RepositorioInteracoesViaMemoria(clienteFila: ClienteFilaInteracoesSupabase());
+  static RepositorioInteracoesVia get instancia =>
+      _instanciaCompartilhada ??= RepositorioInteracoesViaMemoria(
+        clienteFila: ClienteFilaInteracoesSupabase(),
+      );
 
   /// Permite injetar instância substituta em testes de integração.
   @visibleForTesting
-  static set instancia(RepositorioInteracoesVia? valor) => _instanciaCompartilhada = valor;
+  static set instancia(RepositorioInteracoesVia? valor) =>
+      _instanciaCompartilhada = valor;
 
   /// Restaura a instância compartilhada para o estado inicial entre testes.
   @visibleForTesting
@@ -118,6 +132,11 @@ class RepositorioInteracoesViaMemoria implements RepositorioInteracoesVia {
   final ClienteFilaInteracoes? _clienteFila;
   final ArmazenamentoFilaInteracoes _armazenamentoFila;
   final DespachanteFilaInteracoes _despachante;
+  late final SincronizadorLeituraInteracoes _sincronizadorLeitura =
+      SincronizadorLeituraInteracoes(
+        armazenamentoFila: _armazenamentoFila,
+        despachante: _despachante,
+      );
   bool _cacheCarregado = false;
 
   final Map<String, DadosComunidadeVia> _dadosPorEscalada = {};
@@ -161,10 +180,12 @@ class RepositorioInteracoesViaMemoria implements RepositorioInteracoesVia {
   ValueListenable<int> get alteracoesListenable => _versaoNotifier;
 
   @override
-  bool get usuarioEstaAutenticado => _repositorioCaderneta.obterPerfil().estaAutenticado;
+  bool get usuarioEstaAutenticado =>
+      _repositorioCaderneta.obterPerfil().estaAutenticado;
 
   @override
-  String get autorIdPublicoAtual => _repositorioCaderneta.obterPerfil().autorIdPublico;
+  String get autorIdPublicoAtual =>
+      _repositorioCaderneta.obterPerfil().autorIdPublico;
 
   @override
   int? obterDeltaVotoUsuario(String escaladaUid) =>
@@ -196,20 +217,11 @@ class RepositorioInteracoesViaMemoria implements RepositorioInteracoesVia {
       _versaoNotifier.value++;
       return;
     }
-
-    await _despachante.drenar(cliente);
-    try {
-      final remotos = await cliente.buscarInteracoesRelacionadasAoAutor(autorId);
-      await _armazenamentoFila.substituirTodosEventosAlertas(
-        aplicarMutacoesSobreItens(remotos, _despachante.mutacoesPendentes),
-      );
+    if (await _sincronizadorLeitura.sincronizarMeusAlertasContribuidos(
+      cliente: cliente,
+      autorId: autorId,
+    )) {
       _versaoNotifier.value++;
-    } catch (e, stackTrace) {
-      DespachanteFilaInteracoes.registrarFalhaRede(
-        'Falha ao sincronizar alertas contribuídos da Caderneta',
-        e,
-        stackTrace,
-      );
     }
   }
 
@@ -224,103 +236,34 @@ class RepositorioInteracoesViaMemoria implements RepositorioInteracoesVia {
     if (cliente == null || !validarUid(uidVia)) return;
 
     await _hidratarEstadoLocalSeNecessario();
-    await _despachante.drenar(cliente);
-
-    try {
-      final remotos = await cliente.buscarInteracoesPendentes(uidVia);
-      final combinados = _ordenarComMutacoesDaVia(uidVia, [
-        ...remotos,
-        ..._despachante.itensPendentes.where((i) => i.escaladaUid == uidVia),
-      ]);
-      _votosLocaisPorAutor[uidVia] = {
-        for (final i in combinados)
-          if (i.tipo == TipoFilaInteracao.votoGrau &&
-              (i.tipoAscensao == null || i.tipoAscensao!.isCadena))
-            i.autorIdPublico: (
-              deltaGrau: i.deltaGrau,
-              grauSugerido: i.grauSugerido,
-            ),
-      };
-      _armazenamentoFila.atualizarEventosDaVia(uidVia, combinados);
-      await _armazenamentoFila.persistirMemoriaAlertas();
-      _dadosPorEscalada[uidVia] = consolidarItensFilaEmDadosComunidade(
-        combinados,
-        codigoGrauOficial: codigoGrauOficial,
-        ehBoulder: ehBoulder,
-        avataresPorAutor: _mapaAvatarPerfilLocal(),
-      );
-      _versaoNotifier.value++;
-    } catch (e, stackTrace) {
-      DespachanteFilaInteracoes.registrarFalhaRede(
-        'Falha ao consultar fila_interacoes para $uidVia',
-        e,
-        stackTrace,
-      );
-    }
+    final resultado = await _sincronizadorLeitura.sincronizarEscalada(
+      cliente: cliente,
+      uidVia: uidVia,
+      avataresPorAutor: _mapaAvatarPerfilLocal(),
+      codigoGrauOficial: codigoGrauOficial,
+      ehBoulder: ehBoulder,
+    );
+    if (resultado == null) return;
+    _votosLocaisPorAutor[uidVia] = resultado.votosPorAutor;
+    _dadosPorEscalada[uidVia] = resultado.dados;
+    _versaoNotifier.value++;
   }
 
   @override
-  Future<void> sincronizarEscaladasEmLote(
-    Iterable<String> escaladaUids,
-  ) async {
+  Future<void> sincronizarEscaladasEmLote(Iterable<String> escaladaUids) async {
     final cliente = _clienteFila;
     if (cliente == null) return;
-    final uidsValidos = escaladaUids
-        .map((u) => u.trim())
-        .where(validarUid)
-        .toSet()
-        .toList(growable: false);
-    if (uidsValidos.isEmpty) return;
-
     await _hidratarEstadoLocalSeNecessario();
-    await _despachante.drenar(cliente);
-
-    try {
-      final remotos = await cliente.buscarInteracoesPendentesEmLote(uidsValidos);
-      final porVia = <String, List<ItemFilaInteracao>>{
-        for (final uid in uidsValidos) uid: <ItemFilaInteracao>[],
-      };
-      for (final i in remotos) {
-        porVia[i.escaladaUid]?.add(i);
-      }
-      for (final p in _despachante.itensPendentes) {
-        porVia[p.escaladaUid]?.add(p);
-      }
-      for (final e in porVia.entries) {
-        final itens = _ordenarComMutacoesDaVia(e.key, e.value);
-        _armazenamentoFila.atualizarEventosDaVia(e.key, itens);
-        final cons = consolidarItensFilaEmDadosComunidade(
-          itens,
-          ehBoulder: false,
-          avataresPorAutor: _mapaAvatarPerfilLocal(),
-        );
-        final ant = _dadosPorEscalada[e.key];
-        _dadosPorEscalada[e.key] = DadosComunidadeVia(
-          consensoGrau: ant != null && ant.consensoGrau.possuiVotos
-              ? ant.consensoGrau
-              : cons.consensoGrau,
-          alertasAtivos: cons.alertasAtivos,
-          comentarios: cons.comentarios,
-        );
-      }
-      await _armazenamentoFila.persistirMemoriaAlertas();
-      _versaoNotifier.value++;
-    } catch (e, stackTrace) {
-      DespachanteFilaInteracoes.registrarFalhaRede(
-        'Falha ao consultar fila_interacoes em lote (${uidsValidos.length} vias)',
-        e,
-        stackTrace,
-      );
-    }
+    final atualizados = await _sincronizadorLeitura.sincronizarEscaladasEmLote(
+      cliente: cliente,
+      escaladaUids: escaladaUids,
+      dadosAtuais: _dadosPorEscalada,
+      avataresPorAutor: _mapaAvatarPerfilLocal(),
+    );
+    if (atualizados == null) return;
+    _dadosPorEscalada.addAll(atualizados);
+    _versaoNotifier.value++;
   }
-
-  List<ItemFilaInteracao> _ordenarComMutacoesDaVia(
-    String uidVia,
-    Iterable<ItemFilaInteracao> eventos,
-  ) => aplicarMutacoesSobreItens(
-    eventos,
-    _despachante.mutacoesPendentes.where((m) => m.escaladaUid == uidVia),
-  )..sort((a, b) => a.criadoEm.compareTo(b.criadoEm));
 
   @override
   Future<void> registrarAvaliacaoAscensao({
@@ -334,7 +277,8 @@ class RepositorioInteracoesViaMemoria implements RepositorioInteracoesVia {
   }) async {
     final uidVia = _exigirEscaladaUidNaoVazio(escaladaUid);
     final registrarVoto =
-        deltaGrau != null && (estiloAscensao == null || estiloAscensao.isCadena);
+        deltaGrau != null &&
+        (estiloAscensao == null || estiloAscensao.isCadena);
     if (registrarVoto && (deltaGrau < -2 || deltaGrau > 2)) {
       throw ArgumentError.value(deltaGrau, 'deltaGrau', 'Esperado -2..+2.');
     }
@@ -346,10 +290,19 @@ class RepositorioInteracoesViaMemoria implements RepositorioInteracoesVia {
     if (registrarVoto) {
       codEfetivo =
           grauSugerido ??
-          deslocarCodigoGrau(codigoGrauOficial, deltaGrau, ehBoulder: ehBoulder);
-      final votos = Map<String, ({int? deltaGrau, int? grauSugerido})>.from(
-        _votosLocaisPorAutor[uidVia] ?? const {},
-      )..[perfil.autorIdPublico] = (deltaGrau: deltaGrau, grauSugerido: codEfetivo);
+          deslocarCodigoGrau(
+            codigoGrauOficial,
+            deltaGrau,
+            ehBoulder: ehBoulder,
+          );
+      final votos =
+          Map<String, ({int? deltaGrau, int? grauSugerido})>.from(
+              _votosLocaisPorAutor[uidVia] ?? const {},
+            )
+            ..[perfil.autorIdPublico] = (
+              deltaGrau: deltaGrau,
+              grauSugerido: codEfetivo,
+            );
       _votosLocaisPorAutor[uidVia] = votos;
       novoConsenso = consolidarConsensoDeVotos(
         votos: votos.values.toList(growable: false),
@@ -611,16 +564,22 @@ class RepositorioInteracoesViaMemoria implements RepositorioInteracoesVia {
   Future<void> _hidratarDadosViaAPartirCacheAlertas(String uidVia) async {
     await _hidratarEstadoLocalSeNecessario();
     if (_dadosPorEscalada.containsKey(uidVia)) return;
-    final evs = [
-      ...?_armazenamentoFila.eventosAlertasPorVia[uidVia],
-      ..._despachante.itensPendentes.where((i) => i.escaladaUid == uidVia),
-    ];
-    if (evs.isEmpty) return;
-    _dadosPorEscalada[uidVia] = consolidarItensFilaEmDadosComunidade(
-      aplicarMutacoesSobreItens(evs, _despachante.mutacoesPendentes),
-      ehBoulder: false,
+    final hidratado = _sincronizadorLeitura.hidratarDadosViaAPartirCacheAlertas(
+      uidVia: uidVia,
       avataresPorAutor: _mapaAvatarPerfilLocal(),
     );
+    if (hidratado != null) {
+      _dadosPorEscalada[uidVia] = hidratado;
+    }
+  }
+
+  @override
+  Future<void> limparDadosContaLocal() async {
+    _dadosPorEscalada.clear();
+    _votosLocaisPorAutor.clear();
+    _cacheCarregado = false;
+    await _despachante.limparDadosContaLocal();
+    _versaoNotifier.value++;
   }
 
   static String _exigirEscaladaUidNaoVazio(String escaladaUid) {

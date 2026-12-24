@@ -35,6 +35,7 @@ import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/smoke_ci/configuracao_smoke_ci.dart';
 import 'package:frontend/services/smoke_ci/executor_jornada_smoke.dart';
 import 'package:frontend/theme/temas.dart';
+import 'package:frontend/widgets/portao_conta_exclusao_agendada.dart';
 import '../../fakes/cliente_clima_altimetria_fake.dart';
 import '../../fakes/seletor_foto_perfil_fake.dart';
 import '../../mocks/mock_geolocator_platform.dart';
@@ -188,8 +189,10 @@ void main() {
     late RepositorioCadernetaLocal repoCaderneta;
 
     await tester.runAsync(() async {
+      await ControladorIdiomaApp.garantirFormatacaoDatasInicializada();
       final servidor = await ServidorSmokeCi.iniciar(tokenEsperado: tokenSmoke);
       SyncDinamicoService? syncDinamicoService;
+      _ServicoAutenticacaoComLatenciaUpload? servicoAuthLatencia;
       try {
         registrarMockCanalAutenticacaoOidc(
           servidor,
@@ -232,12 +235,15 @@ void main() {
           obterUrlSupabase: () => cfg.uriBase.toString(),
           obterAnonKeySupabase: () => 'smoke-anon-key',
         );
-        servicoAuth = atrasoAtualizacaoPerfil > Duration.zero
-            ? _ServicoAutenticacaoComLatenciaUpload(
-                servicoBase,
-                atrasoAtualizacaoPerfil,
-              )
-            : servicoBase;
+        if (atrasoAtualizacaoPerfil > Duration.zero) {
+          servicoAuthLatencia = _ServicoAutenticacaoComLatenciaUpload(
+            servicoBase,
+            atrasoAtualizacaoPerfil,
+          );
+          servicoAuth = servicoAuthLatencia;
+        } else {
+          servicoAuth = servicoBase;
+        }
         ServicoAutenticacaoLocal.instancia = servicoAuth;
 
         final repoInteracoes = RepositorioInteracoesViaMemoria(
@@ -249,6 +255,13 @@ void main() {
           ),
         );
         RepositorioInteracoesViaMemoria.instancia = repoInteracoes;
+        servicoBase.configurarLimpadorInteracoesLocais(
+          repoInteracoes.limparDadosContaLocal,
+        );
+
+        final navKeySmoke = GlobalKey<NavigatorState>();
+        final geracaoArvoreRaiz = ValueNotifier<int>(0);
+        addTearDown(geracaoArvoreRaiz.dispose);
 
         await tester.pumpWidget(
           TranslationProvider(
@@ -257,16 +270,25 @@ void main() {
               builder: (context, idiomaAtual, _) => BetterFeedback(
                 localeOverride: idiomaAtual.localeFeedbackCompativel,
                 child: MaterialApp(
+                  navigatorKey: navKeySmoke,
                   locale: idiomaAtual.locale,
                   supportedLocales: AppLocaleUtils.supportedLocales,
                   localizationsDelegates: GlobalMaterialLocalizations.delegates,
                   themeMode: ThemeMode.dark,
                   theme: construirTemaClaro().copyWith(platform: plataforma),
                   darkTheme: construirTemaEscuro().copyWith(platform: plataforma),
-                  home: TreeNavigationWrapper(
-                    key: TreeNavigationWrapper.navKey,
-                    datasetRepo: datasetRepo,
-                    syncService: syncService,
+                  home: ValueListenableBuilder<int>(
+                    valueListenable: geracaoArvoreRaiz,
+                    builder: (context, geracao, _) => PortaoContaExclusaoAgendada(
+                      key: ValueKey<int>(geracao),
+                      navigatorKey: navKeySmoke,
+                      servicoAutenticacao: servicoAuth,
+                      child: TreeNavigationWrapper(
+                        key: TreeNavigationWrapper.navKey,
+                        datasetRepo: datasetRepo,
+                        syncService: syncService,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -285,6 +307,9 @@ void main() {
           servicoAutenticacao: servicoAuth,
           repositorioInteracoes: repoInteracoes,
           timeoutInvarianteAssincrona: timeoutInvarianteAssincrona,
+          aoRemontarArvoreRaiz: () async {
+            geracaoArvoreRaiz.value++;
+          },
           aguardarFrameUi: () => Future<void>.delayed(
             const Duration(milliseconds: 5),
           ),
@@ -293,6 +318,7 @@ void main() {
         relatorioServidor = await futuroRelatorio;
         await Future<void>.delayed(const Duration(milliseconds: 20));
       } finally {
+        await servicoAuthLatencia?.aguardarAtualizacoesPendentes();
         syncDinamicoService?.dispose();
         await servidor.encerrar();
       }
@@ -342,11 +368,15 @@ void main() {
         'alerta_waze_outbox_e_confirmacao_ui',
         'bolha_alerta_mapa_interativo_confirmada_ui',
         'meu_alerta_excluido_caderneta_ui',
+        'agendamento_exclusao_e_ocultacao_ui',
+        'portao_carencia_persistido_offline_ui',
+        'cancelamento_exclusao_restaurado_ui',
         'caderneta_alertas_refresh_e_exclusao_ui',
       ]),
     );
-    expect(servicoAuth.estaAutenticado, isFalse);
-    expect(repoCaderneta.calcularEstatisticas().totalCadenas, 0);
+    expect(servicoAuth.estaAutenticado, isTrue);
+    expect(servicoAuth.obterPerfil().estaEmCarenciaExclusao, isFalse);
+    expect(repoCaderneta.calcularEstatisticas().totalCadenas, greaterThanOrEqualTo(1));
   }
 
   testWidgets(
@@ -554,12 +584,26 @@ class _ServicoAutenticacaoSemVinculo extends ServicoAutenticacaoFake {
 class _ServicoAutenticacaoComLatenciaUpload implements ServicoAutenticacao {
   final ServicoAutenticacao _delegado;
   final Duration _atraso;
+  final List<Future<void>> _atualizacoesPendentes = <Future<void>>[];
 
   _ServicoAutenticacaoComLatenciaUpload(this._delegado, this._atraso);
+
+  Future<void> aguardarAtualizacoesPendentes() async {
+    if (_atualizacoesPendentes.isEmpty) {
+      return;
+    }
+    await Future.wait<void>(
+      List<Future<void>>.of(_atualizacoesPendentes),
+    );
+  }
 
   @override
   ValueListenable<PerfilEscalador> get perfilListenable =>
       _delegado.perfilListenable;
+
+  @override
+  ValueListenable<bool> get contaJaExcluidaListenable =>
+      _delegado.contaJaExcluidaListenable;
 
   @override
   PerfilEscalador obterPerfil() => _delegado.obterPerfil();
@@ -598,21 +642,34 @@ class _ServicoAutenticacaoComLatenciaUpload implements ServicoAutenticacao {
     bool removerFoto = false,
     String? novoClubeAssociacao,
     bool atualizarClubeAssociacao = false,
-  }) async {
-    await Future<void>.delayed(_atraso);
-    return _delegado.atualizarPerfilRemoto(
-      novoNome: novoNome,
-      novaFotoUrl: novaFotoUrl,
-      novosBytesFotoWebp: novosBytesFotoWebp,
-      removerFoto: removerFoto,
-      novoClubeAssociacao: novoClubeAssociacao,
-      atualizarClubeAssociacao: atualizarClubeAssociacao,
-    );
+  }) {
+    final operacao = () async {
+      await Future<void>.delayed(_atraso);
+      return _delegado.atualizarPerfilRemoto(
+        novoNome: novoNome,
+        novaFotoUrl: novaFotoUrl,
+        novosBytesFotoWebp: novosBytesFotoWebp,
+        removerFoto: removerFoto,
+        novoClubeAssociacao: novoClubeAssociacao,
+        atualizarClubeAssociacao: atualizarClubeAssociacao,
+      );
+    }();
+    final rastreador = operacao.then<void>((_) {}, onError: (_, _) {});
+    _atualizacoesPendentes.add(rastreador);
+    rastreador.whenComplete(() => _atualizacoesPendentes.remove(rastreador));
+    return operacao;
   }
 
   @override
   Future<void> encerrarSessao() => _delegado.encerrarSessao();
 
   @override
-  Future<void> excluirConta() => _delegado.excluirConta();
+  Future<DateTime> agendarExclusaoConta() => _delegado.agendarExclusaoConta();
+
+  @override
+  Future<void> cancelarExclusaoConta() => _delegado.cancelarExclusaoConta();
+
+  @override
+  Future<void> sincronizarIdiomaPreferido(String codigoIdioma) =>
+      _delegado.sincronizarIdiomaPreferido(codigoIdioma);
 }

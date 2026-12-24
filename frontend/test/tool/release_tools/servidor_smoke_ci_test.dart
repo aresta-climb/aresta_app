@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/clima.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/clima_dinamico.dart';
+import 'package:frontend/aresta_api/openapi/generated/dart/perfil.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
@@ -182,7 +183,7 @@ void main() {
     );
 
     test(
-      'suporta Magic Code OTP, rejeita grant_type legado, suporta refresh_token, fila_interacoes com falha 503 e excluir_minha_conta',
+      'suporta Magic Code OTP, rejeita grant_type legado, suporta refresh_token, fila_interacoes com falha 503 e ciclo completo de carência/offline/cancelamento (PEA-0036)',
       () async {
         final client = HttpClient();
         addTearDown(client.close);
@@ -349,17 +350,179 @@ void main() {
         await respPatch.drain<void>();
         expect(respPatch.statusCode, 204);
 
-        // DELETE via RPC excluir_minha_conta remove dados do autor
-        final reqExcluirConta = await client.postUrl(
-          servidor.uriLocalHost.replace(path: '/rest/v1/rpc/excluir_minha_conta'),
+        // Sem perfil remoto, agendar/cancelar exclusão retorna 404 PT404; sem JWT retorna 401
+        final reqAgendarSemJwt = await client.postUrl(
+          servidor.uriLocalHost.replace(path: rotaAgendarExclusaoMinhaConta),
         );
-        reqExcluirConta.headers.set('Authorization', 'Bearer token-valido');
-        reqExcluirConta.write('{}');
-        final respExcluirConta = await reqExcluirConta.close();
-        await respExcluirConta.drain<void>();
-        expect(respExcluirConta.statusCode, 204);
+        reqAgendarSemJwt.write('{}');
+        final respAgendarSemJwt = await reqAgendarSemJwt.close();
+        await respAgendarSemJwt.drain<void>();
+        expect(respAgendarSemJwt.statusCode, 401);
 
-        final reqGetAposExcluir = await client.getUrl(
+        final reqAgendarSemPerfil = await client.postUrl(
+          servidor.uriLocalHost.replace(path: rotaAgendarExclusaoMinhaConta),
+        );
+        reqAgendarSemPerfil.headers.set('Authorization', 'Bearer token-valido');
+        reqAgendarSemPerfil.write('{}');
+        final respAgendarSemPerfil = await reqAgendarSemPerfil.close();
+        final bodySemPerfil = jsonDecode(
+          await utf8.decoder.bind(respAgendarSemPerfil).join(),
+        ) as Map<String, dynamic>;
+        expect(respAgendarSemPerfil.statusCode, 404);
+        expect(bodySemPerfil['code'], 'PT404');
+
+        // Cria perfil remoto com idioma_preferido
+        final reqCriarPerfil = await client.postUrl(
+          servidor.uriLocalHost.replace(path: rotaUpsertPerfil),
+        );
+        reqCriarPerfil.headers.contentType = ContentType.json;
+        reqCriarPerfil.write(jsonEncode(<String, dynamic>{
+          'user_id': 'usr_smoke_ci',
+          'autor_id_publico': 'autSmokeCi0001',
+          'autor_nome_publico': 'Escalador Smoke',
+          'idioma_preferido': 'pt-BR',
+        }));
+        final respCriarPerfil = await reqCriarPerfil.close();
+        await respCriarPerfil.drain<void>();
+        expect(respCriarPerfil.statusCode, 200);
+
+        // Agendar exclusão (carência de 7 dias) é idempotente e oculta interações do autor
+        final reqAgendar = await client.postUrl(
+          servidor.uriLocalHost.replace(path: rotaAgendarExclusaoMinhaConta),
+        );
+        reqAgendar.headers.set('Authorization', 'Bearer token-valido');
+        reqAgendar.write('{}');
+        final respAgendar = await reqAgendar.close();
+        expect(respAgendar.statusCode, 200);
+        final jsonAgendar = jsonDecode(
+          await utf8.decoder.bind(respAgendar).join(),
+        ) as Map<String, dynamic>;
+        final dataPrevista = jsonAgendar['exclusao_agendada_em'] as String;
+        expect(DateTime.parse(dataPrevista).isUtc, isTrue);
+
+        // Logout global registrado em /__smoke__/estado-exclusao
+        final reqLogout = await client.postUrl(
+          servidor.uriLocalHost.replace(
+            path: rotaEncerrarSessaoAuth,
+            queryParameters: const <String, String>{'scope': 'global'},
+          ),
+        );
+        reqLogout.headers.set('Authorization', 'Bearer token-valido');
+        final respLogout = await reqLogout.close();
+        await respLogout.drain<void>();
+        expect(respLogout.statusCode, 204);
+
+        // Interações do autor ficam ocultas durante carência, mas de terceiros continuam visíveis
+        final reqGetEmCarencia = await client.getUrl(
+          servidor.uriLocalHost.replace(
+            path: '/rest/v1/fila_interacoes',
+            queryParameters: <String, String>{
+              'escalada_uid': 'eq.${ServidorSmokeCi.uidEscaladaSmoke}',
+            },
+          ),
+        );
+        final respGetEmCarencia = await reqGetEmCarencia.close();
+        final visiveisEmCarencia = jsonDecode(
+          await utf8.decoder.bind(respGetEmCarencia).join(),
+        ) as List<dynamic>;
+        expect(
+          visiveisEmCarencia.where((i) => i['autor_id_publico'] == 'autSmokeCi0001'),
+          isEmpty,
+        );
+        expect(
+          visiveisEmCarencia.where(
+            (i) => i['autor_id_publico'] == ServidorSmokeCi.autorIdOutroSmoke,
+          ),
+          hasLength(1),
+        );
+
+        // Escritas em perfis, cadenas e fila_interacoes retornam 403 e contabilizam telemetria
+        final reqWritePerfil = await client.postUrl(
+          servidor.uriLocalHost.replace(path: rotaUpsertPerfil),
+        );
+        reqWritePerfil.headers.contentType = ContentType.json;
+        reqWritePerfil.write(jsonEncode(<String, dynamic>{'autor_nome_publico': 'Bloqueado'}));
+        final respWritePerfil = await reqWritePerfil.close();
+        await respWritePerfil.drain<void>();
+        expect(respWritePerfil.statusCode, 403);
+
+        final reqWriteCadena = await client.postUrl(
+          servidor.uriLocalHost.replace(path: '/rest/v1/cadenas'),
+        );
+        reqWriteCadena.headers.contentType = ContentType.json;
+        reqWriteCadena.write(jsonEncode(<String, dynamic>{'id': 'cad-bloqueada'}));
+        final respWriteCadena = await reqWriteCadena.close();
+        await respWriteCadena.drain<void>();
+        expect(respWriteCadena.statusCode, 403);
+
+        final reqWriteFila = await client.postUrl(
+          servidor.uriLocalHost.replace(path: '/rest/v1/fila_interacoes'),
+        );
+        reqWriteFila.headers.contentType = ContentType.json;
+        reqWriteFila.write(jsonEncode(<String, dynamic>{'tipo': 'COMENTARIO'}));
+        final respWriteFila = await reqWriteFila.close();
+        await respWriteFila.drain<void>();
+        expect(respWriteFila.statusCode, 403);
+
+        // Modo offline destrói socket real nas rotas da API mantendo /__smoke__/* acessível
+        final reqOff = await client.postUrl(
+          servidor.uriLocalHost.replace(path: '/__smoke__/configurar-offline'),
+        );
+        reqOff.headers.contentType = ContentType.json;
+        reqOff.write(jsonEncode(<String, dynamic>{'offline': true}));
+        final respOff = await reqOff.close();
+        await respOff.drain<void>();
+        expect(respOff.statusCode, 200);
+
+        await expectLater(
+          () async {
+            final reqBloq = await client.getUrl(
+              servidor.uriLocalHost.replace(path: rotaConsultarPerfis),
+            );
+            await reqBloq.close();
+          },
+          throwsA(anyOf(isA<HttpException>(), isA<SocketException>())),
+        );
+
+        final reqOn = await client.postUrl(
+          servidor.uriLocalHost.replace(path: '/__smoke__/configurar-offline'),
+        );
+        reqOn.headers.contentType = ContentType.json;
+        reqOn.write(jsonEncode(<String, dynamic>{'offline': false}));
+        final respOn = await reqOn.close();
+        await respOn.drain<void>();
+        expect(respOn.statusCode, 200);
+
+        // Telemetria de /__smoke__/estado-exclusao confirma tudo
+        final reqEstado = await client.getUrl(
+          servidor.uriLocalHost.replace(path: '/__smoke__/estado-exclusao'),
+        );
+        final respEstado = await reqEstado.close();
+        final estado = jsonDecode(
+          await utf8.decoder.bind(respEstado).join(),
+        ) as Map<String, dynamic>;
+        expect(estado['em_carencia'], isTrue);
+        expect(estado['exclusao_agendada_em'], dataPrevista);
+        expect(estado['idioma_preferido'], 'pt-BR');
+        expect(estado['scopes_logout'], contains('global'));
+        expect(estado['requisicoes_bloqueadas_offline'], greaterThanOrEqualTo(1));
+        final bloqueadas =
+            estado['escritas_bloqueadas_carencia'] as Map<String, dynamic>;
+        expect(bloqueadas['perfis'], 1);
+        expect(bloqueadas['cadenas'], 1);
+        expect(bloqueadas['fila_interacoes'], 1);
+
+        // Cancelar exclusão retorna 204 e volta a exibir interações do autor
+        final reqCancelar = await client.postUrl(
+          servidor.uriLocalHost.replace(path: rotaCancelarExclusaoMinhaConta),
+        );
+        reqCancelar.headers.set('Authorization', 'Bearer token-valido');
+        reqCancelar.write('{}');
+        final respCancelar = await reqCancelar.close();
+        await respCancelar.drain<void>();
+        expect(respCancelar.statusCode, 204);
+
+        final reqGetAposCancelar = await client.getUrl(
           servidor.uriLocalHost.replace(
             path: '/rest/v1/fila_interacoes',
             queryParameters: <String, String>{
@@ -367,11 +530,11 @@ void main() {
             },
           ),
         );
-        final respGetAposExcluir = await reqGetAposExcluir.close();
-        final restantesAutor = jsonDecode(
-          await utf8.decoder.bind(respGetAposExcluir).join(),
+        final respGetAposCancelar = await reqGetAposCancelar.close();
+        final visiveisAposCancelar = jsonDecode(
+          await utf8.decoder.bind(respGetAposCancelar).join(),
         ) as List<dynamic>;
-        expect(restantesAutor, isEmpty);
+        expect(visiveisAposCancelar, hasLength(1));
       },
     );
 

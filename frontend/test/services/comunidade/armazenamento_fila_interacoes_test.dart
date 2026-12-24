@@ -167,4 +167,44 @@ void main() {
       expect(outroArmazenamento.eventosAlertasPorVia.containsKey('x8siJek3FiG3aB'), isFalse);
     },
   );
+
+  test(
+    'limparTodosDadosConta limpa fila pendente, mutações, cache de alertas em disco e mapa em memória',
+    () async {
+      final prefs = await SharedPreferences.getInstance();
+      final armazenamento = ArmazenamentoFilaInteracoes(preferencias: prefs);
+      final alerta = ItemFilaInteracao.alertaSeguranca(
+        autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+        autorNomePublico: 'Mariana',
+        escaladaUid: 'x8siJek3FiG3aB',
+        alertaAlvoUid: 'alertaLimpar01',
+        categoriaAlerta: CategoriaAlertaSeguranca.fauna,
+      );
+      await armazenamento.salvarItensPendentes([alerta]);
+      await armazenamento.salvarMutacoesPendentes([
+        MutacaoFilaInteracao.excluirAlerta(
+          alvoUid: 'alertaLimpar01',
+          escaladaUid: 'x8siJek3FiG3aB',
+          autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+        ),
+      ]);
+      await armazenamento.adicionarEventoAlerta(alerta);
+
+      await armazenamento.limparTodosDadosConta();
+
+      expect(armazenamento.eventosAlertasPorVia, isEmpty);
+      expect(
+        prefs.getString(ArmazenamentoFilaInteracoes.chaveFilaPendente),
+        isNull,
+      );
+      expect(
+        prefs.getString(ArmazenamentoFilaInteracoes.chaveMutacoesPendentes),
+        isNull,
+      );
+      expect(
+        prefs.getString(ArmazenamentoFilaInteracoes.chaveCacheAlertasUsuario),
+        isNull,
+      );
+    },
+  );
 }

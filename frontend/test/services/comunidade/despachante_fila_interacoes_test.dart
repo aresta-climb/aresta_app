@@ -11,6 +11,7 @@ import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/comunidade/armazenamento_fila_interacoes.dart';
 import 'package:frontend/services/comunidade/cliente_fila_interacoes_supabase.dart';
 import 'package:frontend/services/comunidade/despachante_fila_interacoes.dart';
+import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../autenticacao/servico_autenticacao_fake.dart';
 import 'cliente_fila_interacoes_supabase_fake.dart';
@@ -364,6 +365,93 @@ void main() {
       await despachante.drenar(clienteFake);
       expect(despachante.mutacoesPendentes, isEmpty);
       expect(clienteFake.itensInseridos, isEmpty);
+    },
+  );
+
+  test(
+    'não drena fila em carência, interrompe drenagem em 403 de carência sem Sentry e limpa tudo em limparDadosContaLocal',
+    () async {
+      AppLogger.resetForTesting();
+      addTearDown(AppLogger.resetForTesting);
+      final errosSentry = <String>[];
+      AppLogger.instance.aoRegistrarErroOuCrash =
+          (erro, st, msg, {required fatal}) => errosSentry.add(msg);
+
+      final prefs = await SharedPreferences.getInstance();
+      final repoCad = RepositorioCadernetaLocal(preferencias: prefs);
+      await repoCad.inicializar();
+      await repoCad.salvarPerfil(
+        PerfilEscalador(
+          autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+          autorNomePublico: 'Mariana',
+          userId: 'uuid-carencia-fila',
+          accessToken: 'jwt-inicial',
+          exclusaoAgendadaEm: DateTime.utc(2026, 12, 31, 4, 15),
+        ),
+      );
+
+      final authFake = ServicoAutenticacaoFake(repositorio: repoCad);
+      final armazenamento = ArmazenamentoFilaInteracoes(preferencias: prefs);
+      final despachante = DespachanteFilaInteracoes(
+        repositorioCaderneta: repoCad,
+        servicoAutenticacao: authFake,
+        armazenamentoFila: armazenamento,
+      );
+      final clienteFake = ClienteFilaInteracoesFake();
+
+      final item = ItemFilaInteracao.votoGrau(
+        autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+        autorNomePublico: 'Mariana',
+        escaladaUid: 'x8siJek3FiG3aB',
+        deltaGrau: 1,
+      );
+      await despachante.enfileirarEDespachar(clienteFake, [item]);
+      expect(clienteFake.itensInseridos, isEmpty);
+      expect(despachante.itensPendentes, hasLength(1));
+
+      // Ativa a conta localmente mas servidor devolve 403 e reconciliação descobre carência -> interrompe sem Sentry
+      await repoCad.salvarPerfil(
+        repoCad.obterPerfil().copyWith(limparExclusaoAgendadaEm: true),
+      );
+      authFake.aoGarantirSessao = ({required bool forcarRenovacaoToken}) async {
+        final emCarencia = repoCad.obterPerfil().copyWith(
+          exclusaoAgendadaEm: DateTime.utc(2026, 12, 31, 4, 15),
+        );
+        await repoCad.salvarPerfil(emCarencia);
+        return emCarencia;
+      };
+      clienteFake.filaErrosInsercao.add(
+        const ExcecaoHttpFilaInteracoes(codigoStatusHttp: 403, message: 'RLS'),
+      );
+      await despachante.drenar(clienteFake);
+      expect(errosSentry, isEmpty);
+      expect(despachante.itensPendentes, hasLength(1));
+
+      // Também cobre mutações pendentes sob 403 -> carência
+      await repoCad.salvarPerfil(
+        repoCad.obterPerfil().copyWith(limparExclusaoAgendadaEm: true),
+      );
+      await despachante.limparDadosContaLocal();
+      expect(despachante.itensPendentes, isEmpty);
+      expect(despachante.mutacoesPendentes, isEmpty);
+
+      await despachante.registrarMutacao(
+        null,
+        MutacaoFilaInteracao.excluirComentario(
+          alvoUid: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
+          escaladaUid: 'x8siJek3FiG3aB',
+          autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+        ),
+      );
+      clienteFake.filaErrosInsercao.add(
+        const ExcecaoHttpFilaInteracoes(codigoStatusHttp: 403, message: 'RLS'),
+      );
+      await despachante.drenar(clienteFake);
+      expect(errosSentry, isEmpty);
+      expect(despachante.mutacoesPendentes, hasLength(1));
+
+      await despachante.limparDadosContaLocal();
+      expect(despachante.mutacoesPendentes, isEmpty);
     },
   );
 }

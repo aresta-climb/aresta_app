@@ -170,6 +170,9 @@ void main() {
               'alerta_resolucao_desfeita_snackbar_ui',
               'bolha_alerta_mapa_interativo_confirmada_ui',
               'meu_alerta_excluido_caderneta_ui',
+              'agendamento_exclusao_e_ocultacao_ui',
+              'portao_carencia_persistido_offline_ui',
+              'cancelamento_exclusao_restaurado_ui',
             ]),
           );
           expect(ServicoClimaAltimetria.instancia.temSnapshotClima, isTrue);

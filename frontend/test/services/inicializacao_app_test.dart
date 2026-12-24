@@ -25,6 +25,7 @@ import 'package:frontend/data/modelos/cadena.dart';
 import 'package:frontend/data/modelos/tipo_ascensao.dart';
 import 'package:frontend/data/modelos/tipo_escalada.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
+import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
@@ -41,6 +42,7 @@ import 'package:frontend/services/inicializacao_app.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import '../mocks/mock_app_logger.dart';
 import '../mocks/mock_telemetria.dart';
+import 'autenticacao/servico_autenticacao_fake.dart';
 
 class _MockWorkmanager extends Mock implements Workmanager {}
 
@@ -349,6 +351,37 @@ void main() {
               .escaladaUid,
           equals('viaPersistida1'),
         );
+      },
+    );
+
+    test(
+      'falha rápido com StateError e reporta ao Sentry se ServicoAutenticacaoLocal.instancia não for ServicoAutenticacaoLocal',
+      () async {
+        final errosSentry = <String>[];
+        AppLogger.instance.aoRegistrarErroOuCrash =
+            (erro, st, msg, {required fatal}) => errosSentry.add(msg);
+        addTearDown(() {
+          AppLogger.resetForTesting();
+          ServicoAutenticacaoLocal.redefinirParaTestes();
+        });
+
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final repoCad = RepositorioCadernetaLocal(preferencias: prefs);
+        await repoCad.inicializar();
+        ServicoAutenticacaoLocal.instancia = ServicoAutenticacaoFake(
+          repositorio: repoCad,
+        );
+
+        await expectLater(
+          setupAppServices(
+            datasetRepo,
+            syncService,
+            workmanager: mockWorkmanager,
+          ),
+          throwsA(isA<StateError>()),
+        );
+        expect(errosSentry, hasLength(1));
       },
     );
   });

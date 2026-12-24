@@ -189,4 +189,13 @@ class ArmazenamentoFilaInteracoes {
     await prefs.remove(chaveFilaPendente);
     await prefs.remove(chaveMutacoesPendentes);
   }
+
+  /// Remove todas as chaves de fila/cache comunitário da conta em disco e limpa a memória.
+  Future<void> limparTodosDadosConta() async {
+    _eventosAlertasPorVia.clear();
+    final prefs = await _obterPrefs();
+    await prefs.remove(chaveFilaPendente);
+    await prefs.remove(chaveMutacoesPendentes);
+    await prefs.remove(chaveCacheAlertasUsuario);
+  }
 }

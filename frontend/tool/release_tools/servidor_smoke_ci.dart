@@ -10,6 +10,7 @@ import 'package:frontend/aresta_api/openapi/generated/dart/clima.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/clima_dinamico.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/identidade_perfil.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/midia_perfil.dart';
+import 'package:frontend/aresta_api/openapi/generated/dart/perfil.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
@@ -72,6 +73,14 @@ class ServidorSmokeCi {
   String _autorIdPublicoAtual = 'autSmokeCi0001';
   String? _avatarUrlAtual;
   String? _clubeAssociacaoAtual;
+  DateTime? _exclusaoAgendadaEm;
+  String _idiomaPreferidoAtual = 'pt-BR';
+  bool _modoOffline = false;
+  final List<String> _scopesLogoutRecebidos = <String>[];
+  int _escritasBloqueadasCarenciaPerfis = 0;
+  int _escritasBloqueadasCarenciaCadenas = 0;
+  int _escritasBloqueadasCarenciaFila = 0;
+  int _requisicoesBloqueadasOffline = 0;
   final Map<String, Uint8List> _avataresPorCaminho = <String, Uint8List>{};
   final Map<String, Map<String, dynamic>> _cadenasPorId =
       <String, Map<String, dynamic>>{};
@@ -324,9 +333,48 @@ class ServidorSmokeCi {
     return true;
   }
 
+  static bool _possuiBearerValido(HttpRequest req) {
+    final auth = req.headers.value(HttpHeaders.authorizationHeader) ?? '';
+    return auth.startsWith('Bearer ') && auth.trim().length > 7;
+  }
+
   Future<void> _tratarRequisicao(HttpRequest req) async {
     final caminho = req.uri.path;
     try {
+      if (req.method == 'POST' && caminho == '/__smoke__/configurar-offline') {
+        final corpo = await _lerJsonCorpo(req);
+        _modoOffline = corpo['offline'] == true;
+        await _responderJson(req.response, 200, <String, dynamic>{
+          'offline': _modoOffline,
+        });
+        return;
+      }
+
+      if (req.method == 'GET' && caminho == '/__smoke__/estado-exclusao') {
+        await req.drain<void>();
+        await _responderJson(req.response, 200, <String, dynamic>{
+          'em_carencia': _exclusaoAgendadaEm != null,
+          'exclusao_agendada_em':
+              _exclusaoAgendadaEm?.toUtc().toIso8601String(),
+          'idioma_preferido': _idiomaPreferidoAtual,
+          'scopes_logout': List<String>.from(_scopesLogoutRecebidos),
+          'escritas_bloqueadas_carencia': <String, int>{
+            'perfis': _escritasBloqueadasCarenciaPerfis,
+            'cadenas': _escritasBloqueadasCarenciaCadenas,
+            'fila_interacoes': _escritasBloqueadasCarenciaFila,
+          },
+          'requisicoes_bloqueadas_offline': _requisicoesBloqueadasOffline,
+        });
+        return;
+      }
+
+      if (_modoOffline && !caminho.startsWith('/__smoke__/')) {
+        _requisicoesBloqueadasOffline++;
+        final socket = await req.response.detachSocket(writeHeaders: false);
+        socket.destroy();
+        return;
+      }
+
       if (req.method == 'GET' && caminho == '/indice.binarypb') {
         await req.drain<void>();
         req.response.statusCode = 200;
@@ -356,6 +404,14 @@ class ServidorSmokeCi {
       }
 
       if (req.method == 'PUT' && caminho == rotaEnviarAvatarMidiaPerfil) {
+        if (_exclusaoAgendadaEm != null) {
+          await req.drain<void>();
+          await _responderJson(req.response, 403, <String, dynamic>{
+            'erro': 'conta_em_carencia',
+            'mensagem': 'Conta em carência de exclusão.',
+          });
+          return;
+        }
         final bytes = await req.fold<List<int>>(
           <int>[],
           (acc, c) => acc..addAll(c),
@@ -382,6 +438,13 @@ class ServidorSmokeCi {
 
       if (req.method == 'DELETE' && caminho == rotaRemoverMidiaPerfil) {
         await req.drain<void>();
+        if (_exclusaoAgendadaEm != null) {
+          await _responderJson(req.response, 403, <String, dynamic>{
+            'erro': 'conta_em_carencia',
+            'mensagem': 'Conta em carência de exclusão.',
+          });
+          return;
+        }
         final prefixo = construirPrefixoR2MidiaPerfil(_autorIdPublicoAtual);
         final chaves = _avataresPorCaminho.keys
             .where((k) => k.startsWith(prefixo))
@@ -635,7 +698,22 @@ class ServidorSmokeCi {
         return;
       }
 
-      if (caminho == '/rest/v1/perfis') {
+      if (req.method == 'POST' && caminho == rotaEncerrarSessaoAuth) {
+        await req.drain<void>();
+        if (!_possuiBearerValido(req)) {
+          await _responderJson(req.response, 401, <String, dynamic>{
+            'msg': 'JWT ausente para encerramento de sessão.',
+          });
+          return;
+        }
+        final escopo = (req.uri.queryParameters['scope'] ?? 'local').trim();
+        _scopesLogoutRecebidos.add(escopo.isEmpty ? 'local' : escopo);
+        req.response.statusCode = 204;
+        await req.response.close();
+        return;
+      }
+
+      if (caminho == rotaConsultarPerfis) {
         if (req.method == 'GET') {
           await req.drain<void>();
           if (!_possuiPerfilRemoto) {
@@ -649,8 +727,20 @@ class ServidorSmokeCi {
               'autor_nome_publico': _nomePerfilAtual,
               'avatar_url': _avatarUrlAtual,
               'clube_associacao': _clubeAssociacaoAtual,
+              'exclusao_agendada_em':
+                  _exclusaoAgendadaEm?.toUtc().toIso8601String(),
+              'idioma_preferido': _idiomaPreferidoAtual,
             },
           ]);
+          return;
+        }
+        if (_exclusaoAgendadaEm != null) {
+          await req.drain<void>();
+          _escritasBloqueadasCarenciaPerfis++;
+          await _responderJson(req.response, 403, <String, dynamic>{
+            'code': '42501',
+            'message': 'Conta em carência de exclusão.',
+          });
           return;
         }
         final corpo = await _lerJsonCorpo(req);
@@ -673,6 +763,12 @@ class ServidorSmokeCi {
           _clubeAssociacaoAtual =
               (novoClube != null && novoClube.isNotEmpty) ? novoClube : null;
         }
+        if (corpo.containsKey('idioma_preferido')) {
+          final novoIdioma = (corpo['idioma_preferido'] as String?)?.trim();
+          if (novoIdioma != null && novoIdioma.isNotEmpty) {
+            _idiomaPreferidoAtual = novoIdioma;
+          }
+        }
         await _responderJson(req.response, 200, <dynamic>[]);
         return;
       }
@@ -685,6 +781,15 @@ class ServidorSmokeCi {
             200,
             _cadenasPorId.values.toList(growable: false),
           );
+          return;
+        }
+        if (_exclusaoAgendadaEm != null) {
+          await req.drain<void>();
+          _escritasBloqueadasCarenciaCadenas++;
+          await _responderJson(req.response, 403, <String, dynamic>{
+            'code': '42501',
+            'message': 'Conta em carência de exclusão.',
+          });
           return;
         }
         if (req.method == 'POST') {
@@ -720,9 +825,13 @@ class ServidorSmokeCi {
         if (req.method == 'GET') {
           await req.drain<void>();
           final filtrados = _filaInteracoes
-              .where(
-                (i) => _itemCasaComFiltrosPostgrest(i, req.uri.queryParameters),
-              )
+              .where((i) {
+                if (_exclusaoAgendadaEm != null &&
+                    i['autor_id_publico'] == _autorIdPublicoAtual) {
+                  return false;
+                }
+                return _itemCasaComFiltrosPostgrest(i, req.uri.queryParameters);
+              })
               .toList(growable: false)
             ..sort(
               (a, b) => (a['criado_em'] as String).compareTo(
@@ -730,6 +839,16 @@ class ServidorSmokeCi {
               ),
             );
           await _responderJson(req.response, 200, filtrados);
+          return;
+        }
+
+        if (_exclusaoAgendadaEm != null) {
+          await req.drain<void>();
+          _escritasBloqueadasCarenciaFila++;
+          await _responderJson(req.response, 403, <String, dynamic>{
+            'code': '42501',
+            'message': 'Conta em carência de exclusão.',
+          });
           return;
         }
 
@@ -794,25 +913,46 @@ class ServidorSmokeCi {
         }
       }
 
-      if (req.method == 'POST' &&
-          caminho == '/rest/v1/rpc/excluir_minha_conta') {
+      if (req.method == 'POST' && caminho == rotaAgendarExclusaoMinhaConta) {
         await req.drain<void>();
-        final auth = req.headers.value(HttpHeaders.authorizationHeader) ?? '';
-        if (!auth.startsWith('Bearer ') || auth.trim().length <= 7) {
+        if (!_possuiBearerValido(req)) {
           await _responderJson(req.response, 401, <String, dynamic>{
-            'msg': 'JWT ausente para exclusão de conta.',
+            'msg': 'JWT ausente para agendamento de exclusão.',
           });
           return;
         }
-        _cadenasPorId.clear();
-        _avataresPorCaminho.clear();
-        _avatarUrlAtual = null;
-        _clubeAssociacaoAtual = null;
-        _possuiPerfilRemoto = false;
-        _filaInteracoes.removeWhere(
-          (i) => i['autor_id_publico'] == _autorIdPublicoAtual,
+        if (!_possuiPerfilRemoto) {
+          await _responderJson(req.response, 404, <String, dynamic>{
+            'code': 'PT404',
+            'message': 'Perfil não encontrado para agendamento de exclusão.',
+          });
+          return;
+        }
+        _exclusaoAgendadaEm ??= DateTime.now().toUtc().add(
+          const Duration(days: 7),
         );
-        _nomePerfilAtual = 'Escalador Smoke CI';
+        await _responderJson(req.response, 200, <String, dynamic>{
+          'exclusao_agendada_em': _exclusaoAgendadaEm!.toIso8601String(),
+        });
+        return;
+      }
+
+      if (req.method == 'POST' && caminho == rotaCancelarExclusaoMinhaConta) {
+        await req.drain<void>();
+        if (!_possuiBearerValido(req)) {
+          await _responderJson(req.response, 401, <String, dynamic>{
+            'msg': 'JWT ausente para cancelamento de exclusão.',
+          });
+          return;
+        }
+        if (!_possuiPerfilRemoto) {
+          await _responderJson(req.response, 404, <String, dynamic>{
+            'code': 'PT404',
+            'message': 'Perfil não encontrado para cancelamento de exclusão.',
+          });
+          return;
+        }
+        _exclusaoAgendadaEm = null;
         req.response.statusCode = 204;
         await req.response.close();
         return;

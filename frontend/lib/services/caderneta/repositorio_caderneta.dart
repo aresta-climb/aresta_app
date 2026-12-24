@@ -81,7 +81,8 @@ class RepositorioCadernetaLocal implements RepositorioCaderneta {
 
   final ArmazenamentoLocalCaderneta _armazenamento;
   final ClienteCadenas? _clienteCadenas;
-  final Future<PerfilEscalador> Function()? _aoRenovarSessaoExpirada;
+  final Future<PerfilEscalador> Function({required bool forcarRenovacaoToken})?
+  _aoReconciliarSessao;
 
   final ValueNotifier<List<Cadena>> _cadenasNotifier =
       ValueNotifier<List<Cadena>>(const []);
@@ -97,12 +98,13 @@ class RepositorioCadernetaLocal implements RepositorioCaderneta {
     SharedPreferences? preferencias,
     ArmazenamentoLocalCaderneta? armazenamento,
     ClienteCadenas? clienteCadenas,
-    Future<PerfilEscalador> Function()? aoRenovarSessaoExpirada,
+    Future<PerfilEscalador> Function({required bool forcarRenovacaoToken})?
+    aoReconciliarSessao,
   }) : _armazenamento =
            armazenamento ??
            ArmazenamentoLocalCaderneta(preferencias: preferencias),
        _clienteCadenas = clienteCadenas,
-       _aoRenovarSessaoExpirada = aoRenovarSessaoExpirada;
+       _aoReconciliarSessao = aoReconciliarSessao;
 
   @override
   ValueListenable<List<Cadena>> get cadenasNotifier => _cadenasNotifier;
@@ -124,7 +126,9 @@ class RepositorioCadernetaLocal implements RepositorioCaderneta {
       ..addAll(await _armazenamento.carregarIdsExclusaoPendentes());
     _cadenasNotifier.value = List.unmodifiable(_cadenas);
 
-    if (_clienteCadenas != null && _perfilNotifier.value.estaAutenticado) {
+    if (_clienteCadenas != null &&
+        _perfilNotifier.value.estaAutenticado &&
+        !_perfilNotifier.value.estaEmCarenciaExclusao) {
       unawaited(sincronizarComNuvem());
     }
   }
@@ -148,7 +152,10 @@ class RepositorioCadernetaLocal implements RepositorioCaderneta {
         idsUpsertPendentes: _idsUpsertPendentes,
         idsExclusaoPendentes: _idsExclusaoPendentes,
       );
-      if (_clienteCadenas != null && obterPerfil().estaAutenticado) {
+      final perfilAtual = obterPerfil();
+      if (_clienteCadenas != null &&
+          perfilAtual.estaAutenticado &&
+          !perfilAtual.estaEmCarenciaExclusao) {
         await sincronizarComNuvem();
       }
     }
@@ -168,7 +175,10 @@ class RepositorioCadernetaLocal implements RepositorioCaderneta {
       idsUpsertPendentes: _idsUpsertPendentes,
       idsExclusaoPendentes: _idsExclusaoPendentes,
     );
-    if (_clienteCadenas != null && obterPerfil().estaAutenticado) {
+    final perfilAtual = obterPerfil();
+    if (_clienteCadenas != null &&
+        perfilAtual.estaAutenticado &&
+        !perfilAtual.estaEmCarenciaExclusao) {
       await sincronizarComNuvem();
     }
   }
@@ -177,7 +187,9 @@ class RepositorioCadernetaLocal implements RepositorioCaderneta {
   Future<void> sincronizarComNuvem() async {
     final cliente = _clienteCadenas;
     final perfilInicial = obterPerfil();
-    if (cliente == null || !perfilInicial.estaAutenticado) {
+    if (cliente == null ||
+        !perfilInicial.estaAutenticado ||
+        perfilInicial.estaEmCarenciaExclusao) {
       return;
     }
 
@@ -191,20 +203,34 @@ class RepositorioCadernetaLocal implements RepositorioCaderneta {
     try {
       await _executarRodadaSincronizacao(cliente, perfilInicial);
     } catch (erroInicial, stackInicial) {
-      if (_ehErroNaoAutorizado(erroInicial)) {
+      if (_ehFalhaSessaoOuRls(erroInicial)) {
         try {
-          final renovador = _aoRenovarSessaoExpirada;
-          final perfilRenovado = renovador != null
-              ? await renovador()
+          final eh401 =
+              (erroInicial as ExcecaoComStatusHttp).codigoStatusHttp == 401;
+          final reconciliador = _aoReconciliarSessao;
+          final perfilReconciliado = reconciliador != null
+              ? await reconciliador(forcarRenovacaoToken: eh401)
               : await ServicoAutenticacaoLocal.instancia
                     .garantirSessaoEPerfilSincronizados(
-                      forcarRenovacaoToken: true,
+                      forcarRenovacaoToken: eh401,
                     );
-          await _executarRodadaSincronizacao(cliente, perfilRenovado);
+          if (!perfilReconciliado.estaAutenticado ||
+              perfilReconciliado.estaEmCarenciaExclusao) {
+            AppLogger.instance.logAviso(
+              'Sincronização de cadenas pausada após reconciliação '
+              '(conta desautenticada ou em carência de exclusão).',
+            );
+            await _armazenamento.salvarFilaSincronizacao(
+              idsUpsertPendentes: _idsUpsertPendentes,
+              idsExclusaoPendentes: _idsExclusaoPendentes,
+            );
+            return;
+          }
+          await _executarRodadaSincronizacao(cliente, perfilReconciliado);
           return;
         } catch (erroRetentativa, stackRetentativa) {
           _registrarFalhaSincronizacao(
-            'Sincronização de cadenas adiada após tentativa de renovar sessão',
+            'Sincronização de cadenas adiada após tentativa de reconciliar sessão',
             erroRetentativa,
             stackRetentativa,
           );
@@ -286,8 +312,9 @@ class RepositorioCadernetaLocal implements RepositorioCaderneta {
     _cadenasNotifier.value = List.unmodifiable(_cadenas);
   }
 
-  static bool _ehErroNaoAutorizado(Object erro) =>
-      erro is ExcecaoComStatusHttp && erro.codigoStatusHttp == 401;
+  static bool _ehFalhaSessaoOuRls(Object erro) =>
+      erro is ExcecaoComStatusHttp &&
+      (erro.codigoStatusHttp == 401 || erro.codigoStatusHttp == 403);
 
   static void _registrarFalhaSincronizacao(
     String contexto,

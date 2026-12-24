@@ -389,6 +389,13 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
           ),
           const SizedBox(height: 10),
           _construirLinhaItem(
+            icone: Icons.forum_outlined,
+            corIcone: _corPerigo,
+            texto: context.textos.perfil.excluirPerdaInteracoes,
+            corTexto: cores.chalkWhite,
+          ),
+          const SizedBox(height: 10),
+          _construirLinhaItem(
             icone: Icons.menu_book_outlined,
             corIcone: _corPerigo,
             texto: textoCaderneta,
