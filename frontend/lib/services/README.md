@@ -13,10 +13,10 @@ Este diretório concentra os repositórios, clientes de rede, persistência loca
 | `http/` | `ClienteHttpAresta`, primitivas compartilhadas por composição (`BuscadorIndiceEtag` e `ArmazemArtefatoSha256`), `SyncService` (com coalescência atômica por `picoId` em downloads concorrentes e gancho *best-effort* de artefatos dinâmicos), `SyncDinamicoService` (índice dinâmico e artefatos tipados em `<docs>/dinamico/` e `<temp>/temp_cache/dinamico/`), `SyncIsolate`, `SyncNetwork`, `SyncStorage`, `ServicoCroquiOnline` e `ServicoDownloadSegundoPlano` |
 | `catalogo/` | Banco SQLite local (`catalogo.db` / `RepositorioCatalogo`) com sincronização incremental, busca textual e agregação offline de perfis de grau por croqui (`PerfilGrauPico`) |
 | `clima/` | Condição hídrica observada em janela conservadora de 4 dias (`CalculadoraUmidadePico.avaliarUmidadeObservada`, combinando histórico diário medido por pluviômetros CEMADEN, acumulado de 24 h e célula de radar sobre o pico, com estado explícito `Sem medição` quando ausente), projeção pura de 14 dias de chuva medida (`ProjetorHistoricoChuvaPico`), malha regional SRTM offline de alta resolução + fusão com grades locais `30m` dos picos sincronizadas via Supabase (`ServicoElevacaoOffline`, com sincronização em lote silenciosa fora do `build` e zero chamadas HTTP do celular a provedores externos de relevo), contornos reais de tempestade ao vivo com deslocamento medido entre quadros do radar (`BolhaChuvaRegional`), zonas ativas de incêndio florestal detectadas por satélite (`NASA FIRMS VIIRS 375m` / `INPE BDQueimadas NASA MODIS-VIIRS`, `BolhaIncendioRegional`), leitura reativa do índice dinâmico Protobuf em borda no Cloudflare R2 (`dinamico.arestaclimb.com/v1/indice.binarypb`, PEA-0017) coordenada pelo `SyncDinamicoService` com validação direta de `IndiceDinamico` e `PrevisaoPicoDetalhada` em `Isolate.run` (`DecodificadorIndiceDinamico`, sem duplicar o clima em JSON no disco), altimetria externa (`snapshots_altimetria_picos`) e histórico diário (`historico_chuva_picos`, TTL `6 h`) no Supabase coordenados por `ServicoClimaAltimetria` (com curto-circuito antes do Supabase quando o R2 falhar por ausência de conectividade, mantendo independência em erros HTTP do servidor R2 como `HTTP 500`), localização GPS (`LocalizadorGpsUsuario`) e cache local atômico (`ArmazenamentoClimaLocal`) |
-| `autenticacao/` | Autenticação sem senha (`ServicoAutenticacaoLocal`), canal nativo (`AutenticadorNativoCanal`), cliente GoTrue (`ClienteSupabaseAutenticacao`), perfil/Storage (`SincronizadorPerfilSupabase`) e tradução de erros (`tradutor_erros_autenticacao.dart`) |
+| `autenticacao/` | Autenticação sem senha (`ServicoAutenticacaoLocal`), contrato/exceções (`contrato_servico_autenticacao.dart`), coordenador de carência de 7 dias/logout/idioma (`CoordenadorExclusaoConta`), listener de idioma (`SincronizadorIdiomaPerfil`), canal nativo (`AutenticadorNativoCanal`), cliente GoTrue (`ClienteSupabaseAutenticacao`), perfil/R2 (`SincronizadorPerfilSupabase`) e tradução de erros (`tradutor_erros_autenticacao.dart`) |
 | `midia/` | Seleção nativa de foto de perfil (`SeletorFotoPerfilNativo`), correção EXIF, corte `256x256` e compressão WebP |
 | `caderneta/` | Persistência local de ascensões (`RepositorioCadernetaLocal`), sincronização com `public.cadenas` (`ClienteCadenasSupabase`), estatísticas e hidratação de vias |
-| `comunidade/` | Sincronização de votos de grau, comentários e alertas de segurança com `public.fila_interacoes` (`ClienteFilaInteracoesSupabase`, `RepositorioInteracoesViaMemoria`, `ArmazenamentoFilaInteracoes`) |
+| `comunidade/` | Sincronização de votos de grau, comentários e alertas de segurança com `public.fila_interacoes` (`ClienteFilaInteracoesSupabase`, `RepositorioInteracoesViaMemoria`, `SincronizadorLeituraInteracoes`, `DespachanteFilaInteracoes`, `ArmazenamentoFilaInteracoes`) |
 | `compartilhamento/` | Formatação e compartilhamento de links curtos `aresta.cc` (`ServicoCompartilhamento`) |
 | `time/` | Leitura validada do histórico embarcado de contribuições e créditos de croquis (`RepositorioContribuicoesTime`) |
 | `notificacoes/` | Notificações nativas de progresso e conclusão de download (`GerenciadorNotificacaoDownload`) |
@@ -30,16 +30,17 @@ Este diretório concentra os repositórios, clientes de rede, persistência loca
 
 ## Autenticação Sem Senha e Sincronização de Perfil (`autenticacao/` e `midia/`)
 
-1. **`ServicoAutenticacaoLocal`**:
-   - Valida formato de e-mail e código OTP numérico de 6 dígitos.
-   - Executa `solicitarCodigoOtpEmail`, `verificarCodigoOtpEmail`, `entrarComGoogle`, `entrarComApple`, `atualizarPerfilRemoto`, `encerrarSessao` e `excluirContaPermanentemente`.
-   - Mantém o `autorIdPublico` (NanoID 14c) e as cadenas locais ao autenticar ou encerrar sessão.
+1. **`ServicoAutenticacaoLocal` e `CoordenadorExclusaoConta`**:
+   - Valida formato de e-mail e código OTP numérico de 6 a 8 dígitos.
+   - Executa `solicitarCodigoOtpEmail`, `verificarCodigoOtpEmail`, `entrarComGoogle`, `entrarComApple`, `atualizarPerfilRemoto`, `encerrarSessao` (`logout?scope=local`), `agendarExclusaoConta` (carência de 7 dias + `logout?scope=global`, preservando croquis offline), `cancelarExclusaoConta` e `sincronizarIdiomaPreferido`.
+   - Mantém o `autorIdPublico` (NanoID 14c) ao encerrar sessão e limpa apenas dados locais da conta ao agendar exclusão.
 2. **`ClienteSupabaseAutenticacao`**:
-   - Envia e verifica códigos OTP (`/auth/v1/otp` e `/auth/v1/verify`) e autentica sessões OIDC sociais exclusivamente via `grant_type=id_token` com geração e verificação criptográfica de `nonce` SHA-256.
+   - Envia e verifica códigos OTP (`/auth/v1/otp` e `/auth/v1/verify`), revoga sessões (`/auth/v1/logout?scope=local|global`), aciona RPCs `agendar_exclusao_minha_conta` e `cancelar_exclusao_minha_conta`, e autentica sessões OIDC sociais exclusivamente via `grant_type=id_token` com geração e verificação criptográfica de `nonce` SHA-256.
    - No Android, usa `CredentialManager` (`GetGoogleIdOption.setNonce`) sem fallback de navegador externo (tratando `NoCredentialException` como aviso amigável sem poluir o Sentry); no iOS, usa `ASWebAuthenticationSession` direto em `accounts.google.com` + `oauth2.googleapis.com/token` (Google) e `ASAuthorizationAppleIDProvider` (Apple).
    - Suporta chaves públicas Supabase nos formatos JWT (`eyJ...`) e opaco (`sb_publishable_...`), omitindo `Authorization: Bearer` quando a chave não é um JWT de sessão.
-3. **`SincronizadorPerfilSupabase`**:
-   - Lê e grava `public.perfis` (`/rest/v1/perfis?on_conflict=user_id`), envia avatares WebP para `avatars/<userId>/avatar.webp` e atualiza metadados em `/auth/v1/user`.
+3. **`SincronizadorPerfilSupabase` e `SincronizadorIdiomaPerfil`**:
+   - Lê e grava `public.perfis` (`/rest/v1/perfis?on_conflict=user_id`, incluindo `exclusao_agendada_em` UTC e `idioma_preferido`), envia avatares WebP para o Cloudflare R2 e atualiza metadados em `/auth/v1/user`.
+   - `SincronizadorIdiomaPerfil` observa `ControladorIdiomaApp` fora da árvore de widgets com debounce de 300ms (*last-write-wins*).
 
 ---
 

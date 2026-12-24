@@ -669,6 +669,8 @@ void main() {
         throwsA(
           isA<ExcecaoAutenticacao>()
               .having((e) => e.codigoStatusHttp, 'codigoStatusHttp', 400)
+              .having((e) => e.codigoErroServidor, 'codigoErroServidor', 'refresh_token_not_found')
+              .having((e) => e.sessaoRevogada, 'sessaoRevogada', isTrue)
               .having((e) => e.ehErroUsuario, 'ehErroUsuario', isFalse),
         ),
       );
@@ -686,29 +688,45 @@ void main() {
       expect(linha.clubeAssociacao, 'CEB');
     });
 
-    test('excluirContaAutenticada limpa pasta R2 Fail-Fast antes do RPC public.excluir_minha_conta', () async {
-      final ordemChamadas = <String>[];
-      var falharR2 = false;
+    test('agendarExclusaoContaAutenticada, cancelarExclusaoContaAutenticada e encerrarSessaoRemota seguem contratos da PEA-0036', () async {
+      final chamadas = <String>[];
       final clienteHttp = ClienteHttpAresta.paraTestes(
         MockClient((request) async {
-          ordemChamadas.add('${request.method} ${request.url.path}');
-          if (request.url.path == '/api/v1/perfil/midia' &&
-              request.method == 'DELETE') {
-            if (falharR2) {
-              return http.Response('{"erro":"Falha R2"}', 500);
+          chamadas.add('${request.method} ${request.url.path}${request.url.hasQuery ? '?${request.url.query}' : ''}');
+          if (request.url.path.endsWith('/rest/v1/rpc/agendar_exclusao_minha_conta')) {
+            if (request.headers['Authorization'] == 'Bearer jwt-pt404') {
+              return http.Response(jsonEncode({'code': 'PT404', 'message': 'Perfil ausente'}), 404);
+            }
+            if (request.headers['Authorization'] == 'Bearer jwt-malformado') {
+              return http.Response(jsonEncode({'exclusao_agendada_em': 'invalido'}), 200);
+            }
+            if (request.headers['Authorization'] == 'Bearer jwt-500') {
+              return http.Response(jsonEncode({'code': 500, 'error_code': 'internal_error', 'msg': 'Erro'}), 500);
             }
             return http.Response(
-              '{"autor_id_publico":"$idPublicoLocal","arquivos_removidos":1}',
+              jsonEncode({'exclusao_agendada_em': '2026-12-31T04:15:00Z'}),
               200,
             );
           }
-          if (request.headers['Authorization'] == 'Bearer jwt-invalido') {
-            return http.Response(
-              jsonEncode({'message': 'JWT expired'}),
-              401,
-            );
+          if (request.url.path.endsWith('/rest/v1/rpc/cancelar_exclusao_minha_conta')) {
+            if (request.headers['Authorization'] == 'Bearer jwt-pt404') {
+              return http.Response(jsonEncode({'code': 'PT404', 'message': 'Conta purgada'}), 404);
+            }
+            if (request.headers['Authorization'] == 'Bearer jwt-pgrst202') {
+              return http.Response(jsonEncode({'code': 'PGRST202', 'message': 'Funcao ausente'}), 404);
+            }
+            if (request.headers['Authorization'] == 'Bearer jwt-401') {
+              return http.Response(jsonEncode({'code': 401, 'error_code': 'bad_jwt', 'msg': 'JWT'}), 401);
+            }
+            return http.Response('', 204);
           }
-          return http.Response('', 204);
+          if (request.url.path.endsWith('/auth/v1/logout')) {
+            if (request.headers['Authorization'] == 'Bearer jwt-500') {
+              return http.Response(jsonEncode({'error': 'server_error'}), 500);
+            }
+            return http.Response('', 204);
+          }
+          return http.Response('{}', 200);
         }),
       );
 
@@ -717,51 +735,122 @@ void main() {
         obterUrlSupabase: () => urlBase,
       );
 
-      await cliente.excluirContaAutenticada(
+      // 1. Agendamento retorna DateTime UTC e NÃO chama DELETE R2
+      final data = await cliente.agendarExclusaoContaAutenticada(
         anonKey: anonKey,
         accessToken: 'jwt-valido',
       );
-      expect(
-        ordemChamadas,
-        equals([
-          'DELETE /api/v1/perfil/midia',
-          'POST /rest/v1/rpc/excluir_minha_conta',
-        ]),
-      );
-
-      // Se a limpeza R2 falhar, aborta Fail-Fast antes de chamar excluir_minha_conta
-      ordemChamadas.clear();
-      falharR2 = true;
-      await expectLater(
-        () => cliente.excluirContaAutenticada(
-          anonKey: anonKey,
-          accessToken: 'jwt-valido',
-        ),
-        throwsA(isA<ExcecaoAutenticacao>()),
-      );
-      expect(ordemChamadas, equals(['DELETE /api/v1/perfil/midia']));
-      falharR2 = false;
-
-      // limparMidiaR2: false pula DELETE R2 quando usuário nunca completou perfil
-      ordemChamadas.clear();
-      await cliente.excluirContaAutenticada(
-        anonKey: anonKey,
-        accessToken: 'jwt-valido',
-        limparMidiaR2: false,
-      );
-      expect(ordemChamadas, equals(['POST /rest/v1/rpc/excluir_minha_conta']));
+      expect(data, equals(DateTime.utc(2026, 12, 31, 4, 15)));
+      expect(chamadas, equals(['POST /rest/v1/rpc/agendar_exclusao_minha_conta']));
 
       await expectLater(
-        () => cliente.excluirContaAutenticada(
-          anonKey: anonKey,
-          accessToken: 'jwt-invalido',
-          limparMidiaR2: false,
+        () => cliente.agendarExclusaoContaAutenticada(anonKey: anonKey, accessToken: 'jwt-pt404'),
+        throwsA(
+          isA<ExcecaoAutenticacao>()
+              .having((e) => e.codigoStatusHttp, 'codigoStatusHttp', 404)
+              .having((e) => e.codigoErroServidor, 'codigoErroServidor', 'PT404')
+              .having((e) => e.ehErroUsuario, 'ehErroUsuario', isTrue),
         ),
+      );
+      await expectLater(
+        () => cliente.agendarExclusaoContaAutenticada(anonKey: anonKey, accessToken: 'jwt-malformado'),
+        throwsA(
+          isA<ExcecaoAutenticacao>()
+              .having((e) => e.payloadMalformado, 'payloadMalformado', isTrue)
+              .having((e) => e.ehErroUsuario, 'ehErroUsuario', isFalse),
+        ),
+      );
+      await expectLater(
+        () => cliente.agendarExclusaoContaAutenticada(anonKey: anonKey, accessToken: 'jwt-500'),
+        throwsA(
+          isA<ExcecaoAutenticacao>()
+              .having((e) => e.codigoStatusHttp, 'codigoStatusHttp', 500)
+              .having((e) => e.codigoErroServidor, 'codigoErroServidor', 'internal_error'),
+        ),
+      );
+
+      // 2. Cancelamento distingue 204, PT404, PGRST202 e 401 (com precedência error_code > code String > error)
+      await cliente.cancelarExclusaoContaAutenticada(anonKey: anonKey, accessToken: 'jwt-valido');
+      await expectLater(
+        () => cliente.cancelarExclusaoContaAutenticada(anonKey: anonKey, accessToken: 'jwt-pt404'),
+        throwsA(
+          isA<ExcecaoAutenticacao>()
+              .having((e) => e.codigoStatusHttp, 'codigoStatusHttp', 404)
+              .having((e) => e.codigoErroServidor, 'codigoErroServidor', 'PT404')
+              .having((e) => e.ehErroUsuario, 'ehErroUsuario', isTrue),
+        ),
+      );
+      await expectLater(
+        () => cliente.cancelarExclusaoContaAutenticada(anonKey: anonKey, accessToken: 'jwt-pgrst202'),
+        throwsA(
+          isA<ExcecaoAutenticacao>()
+              .having((e) => e.codigoStatusHttp, 'codigoStatusHttp', 404)
+              .having((e) => e.codigoErroServidor, 'codigoErroServidor', 'PGRST202')
+              .having((e) => e.ehErroUsuario, 'ehErroUsuario', isFalse),
+        ),
+      );
+      await expectLater(
+        () => cliente.cancelarExclusaoContaAutenticada(anonKey: anonKey, accessToken: 'jwt-401'),
         throwsA(
           isA<ExcecaoAutenticacao>()
               .having((e) => e.codigoStatusHttp, 'codigoStatusHttp', 401)
-              .having((e) => e.ehErroUsuario, 'ehErroUsuario', isFalse),
+              .having((e) => e.codigoErroServidor, 'codigoErroServidor', 'bad_jwt')
+              .having((e) => e.ehErroUsuario, 'ehErroUsuario', isTrue),
         ),
+      );
+
+      // 3. Logout envia escopo local/global e falha em 5xx
+      chamadas.clear();
+      await cliente.encerrarSessaoRemota(
+        anonKey: anonKey,
+        accessToken: 'jwt-valido',
+        escopo: 'global',
+      );
+      await cliente.encerrarSessaoRemota(
+        anonKey: anonKey,
+        accessToken: 'jwt-valido',
+        escopo: 'local',
+      );
+      expect(
+        chamadas,
+        equals([
+          'POST /auth/v1/logout?scope=global',
+          'POST /auth/v1/logout?scope=local',
+        ]),
+      );
+      await expectLater(
+        () => cliente.encerrarSessaoRemota(
+          anonKey: anonKey,
+          accessToken: 'jwt-500',
+          escopo: 'global',
+        ),
+        throwsA(
+          isA<ExcecaoAutenticacao>()
+              .having((e) => e.codigoStatusHttp, 'codigoStatusHttp', 500)
+              .having((e) => e.codigoErroServidor, 'codigoErroServidor', 'server_error'),
+        ),
+      );
+
+      // 4. Precedência de extrairCodigoErroServidor e classificação de sessão revogada
+      expect(
+        ClienteSupabaseAutenticacao.extrairCodigoErroServidor({'code': 400, 'error_code': 'session_not_found', 'error': 'invalid'}),
+        equals('session_not_found'),
+      );
+      expect(
+        ClienteSupabaseAutenticacao.extrairCodigoErroServidor({'code': 'PT404'}),
+        equals('PT404'),
+      );
+      expect(
+        ClienteSupabaseAutenticacao.extrairCodigoErroServidor({'code': 400, 'error': 'invalid_grant'}),
+        equals('invalid_grant'),
+      );
+      expect(
+        ClienteSupabaseAutenticacao.ehSessaoRevogadaServidor(statusCode: 403, codigoErro: 'user_banned'),
+        isTrue,
+      );
+      expect(
+        ClienteSupabaseAutenticacao.ehSessaoRevogadaServidor(statusCode: 500, codigoErro: 'internal'),
+        isFalse,
       );
     });
   });

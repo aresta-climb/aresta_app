@@ -53,6 +53,10 @@ void main() {
           findsOneWidget,
         );
         expect(
+          find.text(t.perfil.excluirPerdaInteracoes),
+          findsOneWidget,
+        );
+        expect(
           find.text(
             t.perfil.excluirPerdaCadernetaComDados(
               cadenas: 12,

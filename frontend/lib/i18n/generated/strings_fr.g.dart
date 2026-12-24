@@ -766,22 +766,36 @@ class _Translations$perfil$fr extends Translations$perfil$pt_BR {
 	@override String get nomeObrigatorioErro => 'Saisissez votre nom public d\'affichage (jusqu\'à 50 caractères).';
 	@override String get concluirCadastroBtn => 'Enregistrer et continuer';
 	@override String get privacidadeZonaPerigo => 'ZONE DE DANGER';
-	@override String get excluirAlertaIrreversivelTitulo => 'Cette action est IRRÉVERSIBLE';
-	@override String get excluirAlertaIrreversivelCorpo => 'Une fois confirmée, votre compte et vos données personnelles seront supprimés définitivement et immédiatement. Aucune récupération ni sauvegarde n\'est possible.';
+	@override String get excluirAlertaIrreversivelTitulo => 'Suppression irréversible après 7 jours';
+	@override String get excluirAlertaIrreversivelCorpo => 'Votre compte entrera en délai de grâce de 7 jours et toutes les sessions actives seront déconnectées. Vous pourrez annuler en vous reconnectant avant l\'échéance ; passé 7 jours, la suppression est définitive et IRRÉVERSIBLE. Un e-mail de confirmation sera envoyé à la fin.';
 	@override String get excluirOQueSeraApagadoTitulo => 'CE QUI SERA SUPPRIMÉ DÉFINITIVEMENT';
 	@override String get excluirPerdaEcossistema => 'Votre compte de connexion et votre profil public dans tout l\'écosystème (Aresta Climb, Fixalog et Aresta Editor), y compris votre nom, club/association, identifiant public et liaison Google, Apple ou e-mail.';
-	@override String get excluirPerdaFoto => 'Votre photo de profil sera supprimée définitivement de nos serveurs.';
+	@override String get excluirPerdaFoto => 'Votre photo de profil sera supprimée définitivement de nos serveurs après le délai de 7 jours.';
+	@override String get excluirPerdaInteracoes => 'Tous vos votes de cotation, commentaires de méthode et alertes de sécurité envoyés via l\'app sont masqués en quelques minutes (jusqu\'à 10 min) et supprimés définitivement après 7 jours.';
 	@override String get excluirPerdaCadernetaVazia => 'Tout votre carnet privé d\'ascensions dans le cloud et sur cet appareil.';
 	@override String excluirPerdaCadernetaComDados({required Object cadenas, required Object tentativas, required Object vias}) => 'Tout votre carnet privé dans le cloud et sur cet appareil (enchaînements : ${cadenas} · essais : ${tentativas} · voies : ${vias}).';
 	@override String get excluirOQuePermaneceTitulo => 'CE QUI EST CONSERVÉ';
-	@override String get excluirPermaneceContribuicoes => 'Vos contributions communautaires passées (votes de cotation, commentaires de méthode, alertes et contributions aux topos) restent dans la base ouverte de façon anonymisée (licence ODbL 1.0).';
+	@override String get excluirPermaneceContribuicoes => 'Les contributions publiques de topos soumises sur GitHub restent dans l\'historique ouvert du projet (licence ODbL 1.0).';
 	@override String get excluirPermaneceCroquisOffline => 'Les topos enregistrés hors ligne restent stockés sur cet appareil.';
-	@override String get excluirCheckboxCiencia => 'Je comprends que je perdrai définitivement mon compte et tout mon carnet, et que cette action NE PEUT PAS être annulée.';
+	@override String get excluirCheckboxCiencia => 'Je comprends que mon compte, mon carnet et mes interactions dans l\'app seront supprimés définitivement après 7 jours et qu\'après ce délai cette action NE PEUT PAS être annulée.';
 	@override String get excluirInstrucaoNome => 'Pour confirmer, saisissez votre nom de profil ci-dessous :';
 	@override String get excluirInstrucaoPalavraChave => 'Pour confirmer, saisissez le mot ci-dessous :';
 	@override String excluirCampoHint({required Object alvo}) => 'Saisissez « ${alvo} »';
-	@override String get excluirBtnDefinitivo => 'Supprimer le compte définitivement';
-	@override String get excluirEmAndamento => 'Suppression définitive du compte...';
+	@override String get excluirBtnDefinitivo => 'Planifier la suppression sous 7 jours';
+	@override String get excluirEmAndamento => 'Planification de la suppression...';
+	@override String excluirAgendamentoConfirmado({required Object data}) => 'Suppression planifiée. Votre compte sera supprimé définitivement à partir du ${data}.';
+	@override String get excluirSemContaAtiva => 'Aucun compte connecté actif à supprimer.';
+	@override String get excluirPerfilNaoEncontrado => 'Profil public introuvable dans le cloud. Complétez votre profil ou réessayez.';
+	@override String get carenciaTitulo => 'Suppression du compte planifiée';
+	@override String carenciaSubtitulo({required Object data}) => 'Votre compte sera supprimé définitivement à partir du ${data}.';
+	@override String get carenciaCorpo => 'Pendant le délai de grâce de 7 jours, vos contributions dans l\'app restent masquées et l\'accès est bloqué jusqu\'à l\'annulation ou la déconnexion. Un e-mail de confirmation sera envoyé une fois la suppression terminée.';
+	@override String get carenciaCancelarBtn => 'Annuler la suppression et revenir à l\'app';
+	@override String get carenciaCancelando => 'Annulation de la suppression...';
+	@override String get carenciaSairBtn => 'Se déconnecter';
+	@override String get carenciaContaJaExcluida => 'Ce compte a déjà été supprimé définitivement et ne peut plus être restauré. Déconnectez-vous pour continuer sans compte.';
+	@override String get carenciaSessaoExpirada => 'Votre session a expiré. Déconnectez-vous puis reconnectez-vous pour annuler la suppression.';
+	@override String get carenciaSemConexao => 'Aucune connexion Internet. Connectez-vous pour annuler la suppression ou déconnectez-vous.';
+	@override String get carenciaErroTecnico => 'Impossible d\'annuler la suppression pour le moment. Réessayez dans quelques instants.';
 }
 
 // Path: pico
@@ -1582,22 +1596,36 @@ extension on TranslationsFr {
 			'perfil.nomeObrigatorioErro' => 'Saisissez votre nom public d\'affichage (jusqu\'à 50 caractères).',
 			'perfil.concluirCadastroBtn' => 'Enregistrer et continuer',
 			'perfil.privacidadeZonaPerigo' => 'ZONE DE DANGER',
-			'perfil.excluirAlertaIrreversivelTitulo' => 'Cette action est IRRÉVERSIBLE',
-			'perfil.excluirAlertaIrreversivelCorpo' => 'Une fois confirmée, votre compte et vos données personnelles seront supprimés définitivement et immédiatement. Aucune récupération ni sauvegarde n\'est possible.',
+			'perfil.excluirAlertaIrreversivelTitulo' => 'Suppression irréversible après 7 jours',
+			'perfil.excluirAlertaIrreversivelCorpo' => 'Votre compte entrera en délai de grâce de 7 jours et toutes les sessions actives seront déconnectées. Vous pourrez annuler en vous reconnectant avant l\'échéance ; passé 7 jours, la suppression est définitive et IRRÉVERSIBLE. Un e-mail de confirmation sera envoyé à la fin.',
 			'perfil.excluirOQueSeraApagadoTitulo' => 'CE QUI SERA SUPPRIMÉ DÉFINITIVEMENT',
 			'perfil.excluirPerdaEcossistema' => 'Votre compte de connexion et votre profil public dans tout l\'écosystème (Aresta Climb, Fixalog et Aresta Editor), y compris votre nom, club/association, identifiant public et liaison Google, Apple ou e-mail.',
-			'perfil.excluirPerdaFoto' => 'Votre photo de profil sera supprimée définitivement de nos serveurs.',
+			'perfil.excluirPerdaFoto' => 'Votre photo de profil sera supprimée définitivement de nos serveurs après le délai de 7 jours.',
+			'perfil.excluirPerdaInteracoes' => 'Tous vos votes de cotation, commentaires de méthode et alertes de sécurité envoyés via l\'app sont masqués en quelques minutes (jusqu\'à 10 min) et supprimés définitivement après 7 jours.',
 			'perfil.excluirPerdaCadernetaVazia' => 'Tout votre carnet privé d\'ascensions dans le cloud et sur cet appareil.',
 			'perfil.excluirPerdaCadernetaComDados' => ({required Object cadenas, required Object tentativas, required Object vias}) => 'Tout votre carnet privé dans le cloud et sur cet appareil (enchaînements : ${cadenas} · essais : ${tentativas} · voies : ${vias}).',
 			'perfil.excluirOQuePermaneceTitulo' => 'CE QUI EST CONSERVÉ',
-			'perfil.excluirPermaneceContribuicoes' => 'Vos contributions communautaires passées (votes de cotation, commentaires de méthode, alertes et contributions aux topos) restent dans la base ouverte de façon anonymisée (licence ODbL 1.0).',
+			'perfil.excluirPermaneceContribuicoes' => 'Les contributions publiques de topos soumises sur GitHub restent dans l\'historique ouvert du projet (licence ODbL 1.0).',
 			'perfil.excluirPermaneceCroquisOffline' => 'Les topos enregistrés hors ligne restent stockés sur cet appareil.',
-			'perfil.excluirCheckboxCiencia' => 'Je comprends que je perdrai définitivement mon compte et tout mon carnet, et que cette action NE PEUT PAS être annulée.',
+			'perfil.excluirCheckboxCiencia' => 'Je comprends que mon compte, mon carnet et mes interactions dans l\'app seront supprimés définitivement après 7 jours et qu\'après ce délai cette action NE PEUT PAS être annulée.',
 			'perfil.excluirInstrucaoNome' => 'Pour confirmer, saisissez votre nom de profil ci-dessous :',
 			'perfil.excluirInstrucaoPalavraChave' => 'Pour confirmer, saisissez le mot ci-dessous :',
 			'perfil.excluirCampoHint' => ({required Object alvo}) => 'Saisissez « ${alvo} »',
-			'perfil.excluirBtnDefinitivo' => 'Supprimer le compte définitivement',
-			'perfil.excluirEmAndamento' => 'Suppression définitive du compte...',
+			'perfil.excluirBtnDefinitivo' => 'Planifier la suppression sous 7 jours',
+			'perfil.excluirEmAndamento' => 'Planification de la suppression...',
+			'perfil.excluirAgendamentoConfirmado' => ({required Object data}) => 'Suppression planifiée. Votre compte sera supprimé définitivement à partir du ${data}.',
+			'perfil.excluirSemContaAtiva' => 'Aucun compte connecté actif à supprimer.',
+			'perfil.excluirPerfilNaoEncontrado' => 'Profil public introuvable dans le cloud. Complétez votre profil ou réessayez.',
+			'perfil.carenciaTitulo' => 'Suppression du compte planifiée',
+			'perfil.carenciaSubtitulo' => ({required Object data}) => 'Votre compte sera supprimé définitivement à partir du ${data}.',
+			'perfil.carenciaCorpo' => 'Pendant le délai de grâce de 7 jours, vos contributions dans l\'app restent masquées et l\'accès est bloqué jusqu\'à l\'annulation ou la déconnexion. Un e-mail de confirmation sera envoyé une fois la suppression terminée.',
+			'perfil.carenciaCancelarBtn' => 'Annuler la suppression et revenir à l\'app',
+			'perfil.carenciaCancelando' => 'Annulation de la suppression...',
+			'perfil.carenciaSairBtn' => 'Se déconnecter',
+			'perfil.carenciaContaJaExcluida' => 'Ce compte a déjà été supprimé définitivement et ne peut plus être restauré. Déconnectez-vous pour continuer sans compte.',
+			'perfil.carenciaSessaoExpirada' => 'Votre session a expiré. Déconnectez-vous puis reconnectez-vous pour annuler la suppression.',
+			'perfil.carenciaSemConexao' => 'Aucune connexion Internet. Connectez-vous pour annuler la suppression ou déconnectez-vous.',
+			'perfil.carenciaErroTecnico' => 'Impossible d\'annuler la suppression pour le moment. Réessayez dans quelques instants.',
 			'pico.compartilharTooltip' => 'Partager le site',
 			'pico.excluirGuiaTooltip' => 'Supprimer le topo hors ligne',
 			'pico.buscarBoulderTooltip' => 'Rechercher un bloc',

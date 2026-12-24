@@ -9,6 +9,7 @@ import '../../i18n/generated/strings.g.dart';
 import '../../idioma/controlador_idioma_app.dart';
 import '../../navigation/wrapper_navegacao_arvore.dart';
 import '../../theme/temas.dart';
+import '../../widgets/portao_conta_exclusao_agendada.dart';
 import '../autenticacao/servico_autenticacao.dart';
 import '../caderneta/cliente_cadenas_supabase.dart';
 import '../caderneta/repositorio_caderneta.dart';
@@ -41,6 +42,7 @@ Future<void> iniciarSmokeCi() async {
   final editor = EditorDeCroqui();
   await Future.wait(<Future<void>>[
     editor.loadFromDisk(),
+    ControladorIdiomaApp.garantirFormatacaoDatasInicializada(),
     ControladorIdiomaApp.instancia.carregarDoDisco(),
     ControladorExploracaoClimaBeta.instancia.carregarDoDisco(),
   ]);
@@ -93,6 +95,12 @@ Future<void> iniciarSmokeCi() async {
   );
   // ignore: invalid_use_of_visible_for_testing_member
   RepositorioInteracoesViaMemoria.instancia = repoInteracoes;
+  servicoAuth.configurarLimpadorInteracoesLocais(
+    repoInteracoes.limparDadosContaLocal,
+  );
+
+  final navKeySmoke = GlobalKey<NavigatorState>();
+  final geracaoArvoreRaiz = ValueNotifier<int>(0);
 
   runApp(
     TranslationProvider(
@@ -102,6 +110,7 @@ Future<void> iniciarSmokeCi() async {
           return BetterFeedback(
             localeOverride: idiomaAtual.localeFeedbackCompativel,
             child: MaterialApp(
+              navigatorKey: navKeySmoke,
               title: 'Aresta Climb Smoke CI',
               debugShowCheckedModeBanner: false,
               locale: idiomaAtual.locale,
@@ -110,10 +119,18 @@ Future<void> iniciarSmokeCi() async {
               themeMode: ThemeMode.dark,
               theme: construirTemaClaro(),
               darkTheme: construirTemaEscuro(),
-              home: TreeNavigationWrapper(
-                key: TreeNavigationWrapper.navKey,
-                datasetRepo: datasetRepo,
-                syncService: syncService,
+              home: ValueListenableBuilder<int>(
+                valueListenable: geracaoArvoreRaiz,
+                builder: (context, geracao, _) => PortaoContaExclusaoAgendada(
+                  key: ValueKey<int>(geracao),
+                  navigatorKey: navKeySmoke,
+                  servicoAutenticacao: servicoAuth,
+                  child: TreeNavigationWrapper(
+                    key: TreeNavigationWrapper.navKey,
+                    datasetRepo: datasetRepo,
+                    syncService: syncService,
+                  ),
+                ),
               ),
             ),
           );
@@ -130,6 +147,9 @@ Future<void> iniciarSmokeCi() async {
     repositorioCaderneta: repoCaderneta,
     servicoAutenticacao: servicoAuth,
     repositorioInteracoes: repoInteracoes,
+    aoRemontarArvoreRaiz: () async {
+      geracaoArvoreRaiz.value++;
+    },
   );
   await executor.executarEEnviarRelatorio();
 }

@@ -150,15 +150,25 @@ class DespachanteFilaInteracoes {
     return aEhComentario == bEhComentario;
   }
 
+  /// Limpa integralmente a fila pendente, mutações pendentes e cache em disco da conta.
+  Future<void> limparDadosContaLocal() async {
+    _filaPendente.clear();
+    _mutacoesPendentes.clear();
+    _carregada = false;
+    await _armazenamentoFila.limparTodosDadosConta();
+  }
+
   /// Envia os itens e mutações pendentes para [cliente] com token JWT e reconciliação automática.
   Future<void> drenar(ClienteFilaInteracoes cliente) async {
     await garantirCarregada();
     if (_filaPendente.isEmpty && _mutacoesPendentes.isEmpty) return;
 
     var perfilAtual = await _prepararPerfilAutenticado();
+    if (perfilAtual.estaEmCarenciaExclusao) return;
 
     if (_filaPendente.isNotEmpty) {
       perfilAtual = await _drenarInsercoes(cliente, perfilAtual);
+      if (perfilAtual.estaEmCarenciaExclusao) return;
     }
     if (_mutacoesPendentes.isNotEmpty) {
       await _drenarMutacoes(cliente, perfilAtual);
@@ -209,6 +219,17 @@ class DespachanteFilaInteracoes {
                 .garantirSessaoEPerfilSincronizados(
                   forcarRenovacaoToken: eh401,
                 );
+            if (!perfilAtual.estaAutenticado ||
+                perfilAtual.estaEmCarenciaExclusao) {
+              AppLogger.instance.logAviso(
+                'Drenagem de interações interrompida após reconciliação '
+                '(conta desautenticada ou em carência de exclusão).',
+              );
+              restantes
+                ..add(item)
+                ..addAll(_filaPendente.sublist(i + 1));
+              break;
+            }
             item = item.comAutor(
               autorIdPublico: perfilAtual.autorIdPublico,
               autorNomePublico: perfilAtual.autorNomePublico,
@@ -280,6 +301,17 @@ class DespachanteFilaInteracoes {
                 .garantirSessaoEPerfilSincronizados(
                   forcarRenovacaoToken: eh401,
                 );
+            if (!perfilAtual.estaAutenticado ||
+                perfilAtual.estaEmCarenciaExclusao) {
+              AppLogger.instance.logAviso(
+                'Drenagem de mutações interrompida após reconciliação '
+                '(conta desautenticada ou em carência de exclusão).',
+              );
+              restantes
+                ..add(mut)
+                ..addAll(_mutacoesPendentes.sublist(i + 1));
+              break;
+            }
             mut = mut.comAutor(perfilAtual.autorIdPublico);
             await _executarMutacaoRemota(cliente, mut, perfilAtual.accessToken);
             continue;

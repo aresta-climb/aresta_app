@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import '../../aresta_api/openapi/generated/dart/identidade_perfil.dart';
 import '../../aresta_api/openapi/generated/dart/midia_perfil.dart';
 import '../../aresta_api/openapi/generated/dart/perfil.dart';
+import '../../i18n/generated/strings.g.dart';
 import '../../utils/gerador_uid.dart';
 import '../firebase/app_logger.dart';
 import '../http/cliente_http_aresta.dart';
@@ -20,12 +21,34 @@ typedef DadosLinhaPerfilRemoto = ({
   String? fotoUrl,
   String? clubeAssociacao,
   bool existeNoServidor,
+  DateTime? exclusaoAgendadaEm,
+  String? idiomaPreferido,
+  bool respondeuDoServidor,
 });
 
 /// Serviço modular responsável por sincronizar metadados do perfil do escalador
 /// com a tabela `public.perfis` (PostgREST), o bucket Cloudflare R2 `aresta-serving`
 /// (`midia_perfil`) e os metadados de conta no GoTrue (`PUT /auth/v1/user`).
 class SincronizadorPerfilSupabase {
+  static final RegExp _regexIsoComFuso = RegExp(r'(?:Z|[+-]\d{2}:\d{2})$');
+
+  /// Valida e converte um timestamp ISO-8601 com fuso explícito para UTC.
+  static DateTime? parsearTimestampUtcComFuso(dynamic valor) {
+    if (valor == null) return null;
+    if (valor is! String) {
+      throw const FormatException(
+        'Timestamp exclusao_agendada_em inválido: esperado String ISO-8601.',
+      );
+    }
+    final aparado = valor.trim();
+    if (aparado.isEmpty) return null;
+    if (!_regexIsoComFuso.hasMatch(aparado)) {
+      throw FormatException(
+        'Timestamp exclusao_agendada_em sem fuso horário explícito: $aparado',
+      );
+    }
+    return DateTime.parse(aparado).toUtc();
+  }
   final ClienteHttpAresta _clienteHttp;
   final ConversorBytesWebp? _conversorWebpCustomizado;
 
@@ -63,8 +86,8 @@ class SincronizadorPerfilSupabase {
   /// Extrai os campos de identidade do payload `user` retornado pelo GoTrue e
   /// consulta `public.perfis` sem criar automaticamente linhas com defaults sintéticos.
   ///
-  /// Quando `public.perfis` retorna lista vazia, `perfilExisteNoServidor` é `false`
-  /// para conduzir o usuário ao fluxo explícito de conclusão de perfil no 1º login.
+  /// Quando [exigirRespostaRemota] é `true` (fluxos de login), qualquer falha de rede,
+  /// HTTP ou contrato aborta a operação (fail-closed) sem recorrer ao cache local.
   Future<ResultadoProvedorAutenticacao> extrairESincronizarUsuario({
     required String baseUrl,
     required String anonKey,
@@ -73,6 +96,8 @@ class SincronizadorPerfilSupabase {
     required Map<String, dynamic> usuario,
     required String autorIdPublicoLocal,
     String nomeFallback = '',
+    DateTime? exclusaoAgendadaEmSugerida,
+    bool exigirRespostaRemota = false,
   }) async {
     final userId = usuario['id'].toString();
     final metadados = usuario['user_metadata'] as Map<String, dynamic>?;
@@ -95,6 +120,9 @@ class SincronizadorPerfilSupabase {
         ? (metadados!['autor_id_publico'] as String)
         : autorIdPublicoLocal;
     var existeNoServidor = false;
+    DateTime? exclusaoAgendadaEm = exclusaoAgendadaEmSugerida;
+    String? idiomaPreferido;
+    var respondeuDoServidor = false;
 
     if (accessToken != null && accessToken.isNotEmpty) {
       final consultado = await consultarLinhaPerfis(
@@ -106,12 +134,17 @@ class SincronizadorPerfilSupabase {
         nomeSugerido: nomeEfetivo,
         fotoUrlSugerida: fotoEfetiva,
         clubeSugerido: clubeEfetivo,
+        exclusaoAgendadaEmSugerida: exclusaoAgendadaEmSugerida,
+        exigirRespostaRemota: exigirRespostaRemota,
       );
       autorIdEfetivo = consultado.autorIdPublico;
       nomeEfetivo = consultado.nomePublico;
       fotoEfetiva = consultado.fotoUrl;
       clubeEfetivo = consultado.clubeAssociacao;
       existeNoServidor = consultado.existeNoServidor;
+      exclusaoAgendadaEm = consultado.exclusaoAgendadaEm;
+      idiomaPreferido = consultado.idiomaPreferido;
+      respondeuDoServidor = consultado.respondeuDoServidor;
     }
 
     return ResultadoProvedorAutenticacao(
@@ -123,10 +156,17 @@ class SincronizadorPerfilSupabase {
       refreshToken: refreshToken,
       autorIdPublicoRemoto: autorIdEfetivo,
       perfilExisteNoServidor: existeNoServidor,
+      exclusaoAgendadaEm: exclusaoAgendadaEm,
+      idiomaPreferido: idiomaPreferido,
+      respondeuDoServidor: respondeuDoServidor,
     );
   }
 
-  /// Consulta a linha do escalador em `public.perfis` sem realizar upsert automático quando ausente.
+  /// Consulta a linha do escalador em `public.perfis` em modo *fail-closed*.
+  ///
+  /// Erros HTTP (`401`, `403`, `5xx`) e violações de contrato sempre lançam [ExcecaoAutenticacao].
+  /// Falhas puras de conectividade/timeout só preservam o estado em cache quando
+  /// [exigirRespostaRemota] é `false` (reconciliação/renovação do mesmo `userId`).
   Future<DadosLinhaPerfilRemoto> consultarLinhaPerfis({
     required String baseUrl,
     required String anonKey,
@@ -136,59 +176,148 @@ class SincronizadorPerfilSupabase {
     required String nomeSugerido,
     required String? fotoUrlSugerida,
     String? clubeSugerido,
+    DateTime? exclusaoAgendadaEmSugerida,
+    bool exigirRespostaRemota = false,
   }) async {
     var idFinal = autorIdPublicoSugerido;
     var nomeFinal = nomeSugerido;
     var fotoFinal = fotoUrlSugerida;
     var clubeFinal = clubeSugerido;
     var existeNoServidor = false;
+    DateTime? exclusaoAgendadaEm;
+    String? idiomaPreferido;
 
     final uri = Uri.parse(
-      '$baseUrl$rotaConsultarPerfis?user_id=eq.$userId&select=autor_id_publico,autor_nome_publico,avatar_url,clube_associacao',
+      '$baseUrl$rotaConsultarPerfis?user_id=eq.$userId&select=autor_id_publico,autor_nome_publico,avatar_url,clube_associacao,exclusao_agendada_em,idioma_preferido',
     );
 
+    final Response consulta;
     try {
-      final consulta = await _clienteHttp.get(
+      consulta = await _clienteHttp.get(
         uri,
         headers: {
           'apikey': anonKey,
           'Authorization': 'Bearer $accessToken',
         },
       );
-
-      if (consulta.statusCode >= 200 && consulta.statusCode < 300) {
-        final lista = jsonDecode(consulta.body) as List<dynamic>;
-        if (lista.isNotEmpty) {
-          final linhaBruta = lista.first as Map<String, dynamic>;
-          final idBanco = linhaBruta['autor_id_publico'] as String?;
-          final nomeBanco = linhaBruta['autor_nome_publico'] as String?;
-          final fotoBanco = linhaBruta['avatar_url'] as String?;
-          final clubeBanco = linhaBruta['clube_associacao'] as String?;
-          if (validarUid(idBanco)) {
-            idFinal = idBanco!;
-          }
-          if (nomeBanco != null && nomeBanco.trim().isNotEmpty) {
-            nomeFinal = nomeBanco.trim();
-            existeNoServidor = true;
-          }
-          fotoFinal = (fotoBanco != null && fotoBanco.trim().isNotEmpty)
-              ? fotoBanco.trim()
-              : null;
-          clubeFinal = (clubeBanco != null && clubeBanco.trim().isNotEmpty)
-              ? clubeBanco.trim()
-              : null;
+    } catch (e, stackTrace) {
+      if (AppLogger.isFalhaConexaoOuTimeout(e)) {
+        AppLogger.instance.logAviso(
+          'Falha de conexão ao consultar public.perfis no Supabase ($e)',
+        );
+        if (exigirRespostaRemota) {
+          throw ExcecaoAutenticacao(
+            t.auth.semConexao,
+            ehErroUsuario: false,
+            causaTecnica: 'Falha de rede em GET $rotaConsultarPerfis: $e',
+          );
         }
-      } else {
-        throw HttpException(
-          'HTTP ${consulta.statusCode}: ${consulta.body}',
-          uri: uri,
+        return (
+          autorIdPublico: idFinal,
+          nomePublico: nomeFinal,
+          fotoUrl: fotoFinal,
+          clubeAssociacao: clubeFinal,
+          existeNoServidor: false,
+          exclusaoAgendadaEm: exclusaoAgendadaEmSugerida,
+          idiomaPreferido: null,
+          respondeuDoServidor: false,
         );
       }
+      AppLogger.instance.logError(
+        'Falha inesperada ao consultar public.perfis no Supabase',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      throw ExcecaoAutenticacao(
+        t.auth.servicoIndisponivel,
+        ehErroUsuario: false,
+        causaTecnica: 'Erro inesperado em GET $rotaConsultarPerfis: $e',
+      );
+    }
+
+    if (consulta.statusCode == 401) {
+      throw ExcecaoAutenticacao(
+        t.auth.srvSessaoExpirada,
+        codigoStatusHttp: 401,
+        ehErroUsuario: false,
+        causaTecnica: 'HTTP 401 $rotaConsultarPerfis: ${consulta.body}',
+      );
+    }
+
+    if (consulta.statusCode < 200 || consulta.statusCode >= 300) {
+      final erroHttp = HttpException(
+        'HTTP ${consulta.statusCode}: ${consulta.body}',
+        uri: uri,
+      );
+      AppLogger.instance.logError(
+        'Falha HTTP ao consultar public.perfis no Supabase',
+        error: erroHttp,
+        stackTrace: StackTrace.current,
+      );
+      throw ExcecaoAutenticacao(
+        t.auth.servicoIndisponivel,
+        codigoStatusHttp: consulta.statusCode,
+        ehErroUsuario: false,
+        causaTecnica:
+            'HTTP ${consulta.statusCode} $rotaConsultarPerfis: ${consulta.body}',
+      );
+    }
+
+    try {
+      final decodificado = jsonDecode(consulta.body);
+      if (decodificado is! List<dynamic>) {
+        throw FormatException(
+          'Resposta de GET $rotaConsultarPerfis não é uma lista JSON.',
+        );
+      }
+      if (decodificado.isNotEmpty) {
+        final linhaBruta = decodificado.first;
+        if (linhaBruta is! Map<String, dynamic>) {
+          throw FormatException(
+            'Item retornado em GET $rotaConsultarPerfis não é um objeto JSON.',
+          );
+        }
+        final idBanco = linhaBruta['autor_id_publico'] as String?;
+        final nomeBanco = linhaBruta['autor_nome_publico'] as String?;
+        final fotoBanco = linhaBruta['avatar_url'] as String?;
+        final clubeBanco = linhaBruta['clube_associacao'] as String?;
+        exclusaoAgendadaEm = parsearTimestampUtcComFuso(
+          linhaBruta['exclusao_agendada_em'],
+        );
+        final idiomaBruto = linhaBruta['idioma_preferido'];
+        if (idiomaBruto != null && idiomaBruto is! String) {
+          throw FormatException(
+            'Campo idioma_preferido inválido em GET $rotaConsultarPerfis.',
+          );
+        }
+        idiomaPreferido = (idiomaBruto as String?)?.trim();
+        if (idiomaPreferido != null && idiomaPreferido.isEmpty) {
+          idiomaPreferido = null;
+        }
+        if (validarUid(idBanco)) {
+          idFinal = idBanco!;
+        }
+        if (nomeBanco != null && nomeBanco.trim().isNotEmpty) {
+          nomeFinal = nomeBanco.trim();
+          existeNoServidor = true;
+        }
+        fotoFinal = (fotoBanco != null && fotoBanco.trim().isNotEmpty)
+            ? fotoBanco.trim()
+            : null;
+        clubeFinal = (clubeBanco != null && clubeBanco.trim().isNotEmpty)
+            ? clubeBanco.trim()
+            : null;
+      }
     } catch (e, stackTrace) {
-      _registrarFalhaSincronizacao(
-        'Falha ao consultar public.perfis no Supabase',
-        e,
-        stackTrace,
+      AppLogger.instance.logError(
+        'Payload fora do contrato em GET public.perfis',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      throw ExcecaoAutenticacao(
+        t.auth.servicoIndisponivel,
+        ehErroUsuario: false,
+        causaTecnica: 'Payload inválido em GET $rotaConsultarPerfis: $e',
       );
     }
 
@@ -198,6 +327,9 @@ class SincronizadorPerfilSupabase {
       fotoUrl: fotoFinal,
       clubeAssociacao: clubeFinal,
       existeNoServidor: existeNoServidor,
+      exclusaoAgendadaEm: exclusaoAgendadaEm,
+      idiomaPreferido: idiomaPreferido,
+      respondeuDoServidor: true,
     );
   }
 
@@ -216,6 +348,7 @@ class SincronizadorPerfilSupabase {
     Uint8List? bytesFotoWebp,
     bool removerFoto = false,
     String? clubeFinal,
+    String? idiomaPreferido,
   }) async {
     final baseMidia = urlMidiaPerfil.trim().replaceAll(RegExp(r'/+$'), '');
     final fotoJaNoR2 =
@@ -236,6 +369,7 @@ class SincronizadorPerfilSupabase {
       nomePublico: nomeFinal,
       fotoUrl: urlFotoResolvida,
       clubeAssociacao: clubeFinal,
+      idiomaPreferido: idiomaPreferido,
     );
 
     // 2. Processa remoção ou upload da foto 512x512 WebP no Cloudflare R2
@@ -429,8 +563,8 @@ class SincronizadorPerfilSupabase {
     }
   }
 
-  /// Realiza upsert da linha do escalador na tabela `public.perfis` via PostgREST,
-  /// serializando explicitamente `null` em `avatar_url` e `clube_associacao` quando limpos.
+  /// Realiza upsert *Fail-Fast* da linha do escalador na tabela `public.perfis` via PostgREST,
+  /// omitindo `idioma_preferido` quando `null` e lançando [ExcecaoAutenticacao] em respostas não-2xx.
   Future<void> upsertLinhaPerfis({
     required String baseUrl,
     required String anonKey,
@@ -440,17 +574,20 @@ class SincronizadorPerfilSupabase {
     required String nomePublico,
     required String? fotoUrl,
     String? clubeAssociacao,
+    String? idiomaPreferido,
   }) async {
     final uri = Uri.parse('$baseUrl$rotaUpsertPerfil?on_conflict=user_id');
+    final payload = LinhaPerfilPublico(
+      userId: userId,
+      autorIdPublico: autorIdPublico,
+      autorNomePublico: nomePublico,
+      avatarUrl: fotoUrl,
+      clubeAssociacao: clubeAssociacao,
+      idiomaPreferido: idiomaPreferido,
+    );
+    final Response resposta;
     try {
-      final payload = LinhaPerfilPublico(
-        userId: userId,
-        autorIdPublico: autorIdPublico,
-        autorNomePublico: nomePublico,
-        avatarUrl: fotoUrl,
-        clubeAssociacao: clubeAssociacao,
-      );
-      final resposta = await _clienteHttp.post(
+      resposta = await _clienteHttp.post(
         uri,
         headers: {
           'apikey': anonKey,
@@ -460,17 +597,37 @@ class SincronizadorPerfilSupabase {
         },
         body: jsonEncode(payload.toJson()),
       );
-      if (resposta.statusCode < 200 || resposta.statusCode >= 300) {
-        throw HttpException(
-          'HTTP ${resposta.statusCode}: ${resposta.body}',
-          uri: uri,
-        );
-      }
     } catch (e, stackTrace) {
       _registrarFalhaSincronizacao(
         'Falha ao realizar upsert em public.perfis no Supabase',
         e,
         stackTrace,
+      );
+      throw ExcecaoAutenticacao(
+        AppLogger.isFalhaConexaoOuTimeout(e)
+            ? t.auth.semConexao
+            : t.auth.servicoIndisponivel,
+        ehErroUsuario: false,
+        causaTecnica: 'Falha em POST $rotaUpsertPerfil: $e',
+      );
+    }
+
+    if (resposta.statusCode < 200 || resposta.statusCode >= 300) {
+      final erroHttp = HttpException(
+        'HTTP ${resposta.statusCode}: ${resposta.body}',
+        uri: uri,
+      );
+      _registrarFalhaSincronizacao(
+        'Falha ao realizar upsert em public.perfis no Supabase',
+        erroHttp,
+        StackTrace.current,
+      );
+      throw ExcecaoAutenticacao(
+        t.auth.servicoIndisponivel,
+        codigoStatusHttp: resposta.statusCode,
+        ehErroUsuario: false,
+        causaTecnica:
+            'HTTP ${resposta.statusCode} $rotaUpsertPerfil: ${resposta.body}',
       );
     }
   }

@@ -766,22 +766,36 @@ class _Translations$perfil$en extends Translations$perfil$pt_BR {
 	@override String get nomeObrigatorioErro => 'Enter your public display name (up to 50 characters).';
 	@override String get concluirCadastroBtn => 'Save and continue';
 	@override String get privacidadeZonaPerigo => 'DANGER ZONE';
-	@override String get excluirAlertaIrreversivelTitulo => 'This action CANNOT be undone';
-	@override String get excluirAlertaIrreversivelCorpo => 'Once confirmed, your account and personal data will be permanently and immediately erased. There is no recovery or backup.';
+	@override String get excluirAlertaIrreversivelTitulo => 'Permanent deletion after 7 days';
+	@override String get excluirAlertaIrreversivelCorpo => 'Your account will enter a 7-day grace period and all active sessions will be signed out. You can cancel by signing in again before the deadline; after 7 days, deletion is permanent and CANNOT be undone. We will send a final confirmation email once deletion is complete.';
 	@override String get excluirOQueSeraApagadoTitulo => 'WHAT WILL BE PERMANENTLY DELETED';
 	@override String get excluirPerdaEcossistema => 'Your sign-in account and public profile across the entire ecosystem (Aresta Climb, Fixalog, and Aresta Editor), including name, club/association, public ID, and Google, Apple, or email link.';
-	@override String get excluirPerdaFoto => 'Your profile photo will be permanently removed from our servers.';
+	@override String get excluirPerdaFoto => 'Your profile photo will be permanently removed from our servers after the 7-day grace period.';
+	@override String get excluirPerdaInteracoes => 'All your grade votes, beta comments, and safety alerts submitted in the app are hidden within a few minutes (up to 10 min) and permanently erased after 7 days.';
 	@override String get excluirPerdaCadernetaVazia => 'Your entire private ascent logbook in the cloud and on this device.';
 	@override String excluirPerdaCadernetaComDados({required Object cadenas, required Object tentativas, required Object vias}) => 'Your entire private logbook in the cloud and on this device (sends: ${cadenas} · attempts: ${tentativas} · routes: ${vias}).';
 	@override String get excluirOQuePermaneceTitulo => 'WHAT REMAINS';
-	@override String get excluirPermaneceContribuicoes => 'Past community contributions (grade votes, beta comments, safety hazards, and topo edits) remain in the open dataset without personal attribution (ODbL 1.0 license).';
+	@override String get excluirPermaneceContribuicoes => 'Public topo contributions submitted to GitHub remain in the open project history (ODbL 1.0 license).';
 	@override String get excluirPermaneceCroquisOffline => 'Offline topos downloaded on this device remain saved locally.';
-	@override String get excluirCheckboxCiencia => 'I understand that I will permanently lose my account and entire logbook, and that this action CANNOT be undone.';
+	@override String get excluirCheckboxCiencia => 'I understand that my account, logbook, and in-app interactions will be permanently erased after 7 days and that after that deadline this action CANNOT be undone.';
 	@override String get excluirInstrucaoNome => 'To confirm, type your profile name below:';
 	@override String get excluirInstrucaoPalavraChave => 'To confirm, type the word below:';
 	@override String excluirCampoHint({required Object alvo}) => 'Type "${alvo}"';
-	@override String get excluirBtnDefinitivo => 'Permanently delete account';
-	@override String get excluirEmAndamento => 'Permanently deleting account...';
+	@override String get excluirBtnDefinitivo => 'Schedule deletion in 7 days';
+	@override String get excluirEmAndamento => 'Scheduling account deletion...';
+	@override String excluirAgendamentoConfirmado({required Object data}) => 'Deletion scheduled. Your account will be permanently deleted starting on ${data}.';
+	@override String get excluirSemContaAtiva => 'No active signed-in account to delete.';
+	@override String get excluirPerfilNaoEncontrado => 'We could not find your public profile in the cloud. Complete your profile or try again.';
+	@override String get carenciaTitulo => 'Account deletion scheduled';
+	@override String carenciaSubtitulo({required Object data}) => 'Your account will be permanently deleted starting on ${data}.';
+	@override String get carenciaCorpo => 'During the 7-day grace period, your in-app contributions stay hidden and access remains locked until you cancel deletion or sign out. Once deletion completes, we will send a confirmation email.';
+	@override String get carenciaCancelarBtn => 'Cancel deletion and return to app';
+	@override String get carenciaCancelando => 'Cancelling deletion...';
+	@override String get carenciaSairBtn => 'Sign out';
+	@override String get carenciaContaJaExcluida => 'This account has already been permanently deleted and can no longer be restored. Sign out to continue using the app without an account.';
+	@override String get carenciaSessaoExpirada => 'Your session expired. Sign out and sign in again to cancel deletion.';
+	@override String get carenciaSemConexao => 'No internet connection. Go online to cancel deletion or sign out.';
+	@override String get carenciaErroTecnico => 'Could not cancel deletion right now. Please try again shortly.';
 }
 
 // Path: pico
@@ -1582,22 +1596,36 @@ extension on TranslationsEn {
 			'perfil.nomeObrigatorioErro' => 'Enter your public display name (up to 50 characters).',
 			'perfil.concluirCadastroBtn' => 'Save and continue',
 			'perfil.privacidadeZonaPerigo' => 'DANGER ZONE',
-			'perfil.excluirAlertaIrreversivelTitulo' => 'This action CANNOT be undone',
-			'perfil.excluirAlertaIrreversivelCorpo' => 'Once confirmed, your account and personal data will be permanently and immediately erased. There is no recovery or backup.',
+			'perfil.excluirAlertaIrreversivelTitulo' => 'Permanent deletion after 7 days',
+			'perfil.excluirAlertaIrreversivelCorpo' => 'Your account will enter a 7-day grace period and all active sessions will be signed out. You can cancel by signing in again before the deadline; after 7 days, deletion is permanent and CANNOT be undone. We will send a final confirmation email once deletion is complete.',
 			'perfil.excluirOQueSeraApagadoTitulo' => 'WHAT WILL BE PERMANENTLY DELETED',
 			'perfil.excluirPerdaEcossistema' => 'Your sign-in account and public profile across the entire ecosystem (Aresta Climb, Fixalog, and Aresta Editor), including name, club/association, public ID, and Google, Apple, or email link.',
-			'perfil.excluirPerdaFoto' => 'Your profile photo will be permanently removed from our servers.',
+			'perfil.excluirPerdaFoto' => 'Your profile photo will be permanently removed from our servers after the 7-day grace period.',
+			'perfil.excluirPerdaInteracoes' => 'All your grade votes, beta comments, and safety alerts submitted in the app are hidden within a few minutes (up to 10 min) and permanently erased after 7 days.',
 			'perfil.excluirPerdaCadernetaVazia' => 'Your entire private ascent logbook in the cloud and on this device.',
 			'perfil.excluirPerdaCadernetaComDados' => ({required Object cadenas, required Object tentativas, required Object vias}) => 'Your entire private logbook in the cloud and on this device (sends: ${cadenas} · attempts: ${tentativas} · routes: ${vias}).',
 			'perfil.excluirOQuePermaneceTitulo' => 'WHAT REMAINS',
-			'perfil.excluirPermaneceContribuicoes' => 'Past community contributions (grade votes, beta comments, safety hazards, and topo edits) remain in the open dataset without personal attribution (ODbL 1.0 license).',
+			'perfil.excluirPermaneceContribuicoes' => 'Public topo contributions submitted to GitHub remain in the open project history (ODbL 1.0 license).',
 			'perfil.excluirPermaneceCroquisOffline' => 'Offline topos downloaded on this device remain saved locally.',
-			'perfil.excluirCheckboxCiencia' => 'I understand that I will permanently lose my account and entire logbook, and that this action CANNOT be undone.',
+			'perfil.excluirCheckboxCiencia' => 'I understand that my account, logbook, and in-app interactions will be permanently erased after 7 days and that after that deadline this action CANNOT be undone.',
 			'perfil.excluirInstrucaoNome' => 'To confirm, type your profile name below:',
 			'perfil.excluirInstrucaoPalavraChave' => 'To confirm, type the word below:',
 			'perfil.excluirCampoHint' => ({required Object alvo}) => 'Type "${alvo}"',
-			'perfil.excluirBtnDefinitivo' => 'Permanently delete account',
-			'perfil.excluirEmAndamento' => 'Permanently deleting account...',
+			'perfil.excluirBtnDefinitivo' => 'Schedule deletion in 7 days',
+			'perfil.excluirEmAndamento' => 'Scheduling account deletion...',
+			'perfil.excluirAgendamentoConfirmado' => ({required Object data}) => 'Deletion scheduled. Your account will be permanently deleted starting on ${data}.',
+			'perfil.excluirSemContaAtiva' => 'No active signed-in account to delete.',
+			'perfil.excluirPerfilNaoEncontrado' => 'We could not find your public profile in the cloud. Complete your profile or try again.',
+			'perfil.carenciaTitulo' => 'Account deletion scheduled',
+			'perfil.carenciaSubtitulo' => ({required Object data}) => 'Your account will be permanently deleted starting on ${data}.',
+			'perfil.carenciaCorpo' => 'During the 7-day grace period, your in-app contributions stay hidden and access remains locked until you cancel deletion or sign out. Once deletion completes, we will send a confirmation email.',
+			'perfil.carenciaCancelarBtn' => 'Cancel deletion and return to app',
+			'perfil.carenciaCancelando' => 'Cancelling deletion...',
+			'perfil.carenciaSairBtn' => 'Sign out',
+			'perfil.carenciaContaJaExcluida' => 'This account has already been permanently deleted and can no longer be restored. Sign out to continue using the app without an account.',
+			'perfil.carenciaSessaoExpirada' => 'Your session expired. Sign out and sign in again to cancel deletion.',
+			'perfil.carenciaSemConexao' => 'No internet connection. Go online to cancel deletion or sign out.',
+			'perfil.carenciaErroTecnico' => 'Could not cancel deletion right now. Please try again shortly.',
 			'pico.compartilharTooltip' => 'Share crag',
 			'pico.excluirGuiaTooltip' => 'Delete offline guide',
 			'pico.buscarBoulderTooltip' => 'Search boulder',

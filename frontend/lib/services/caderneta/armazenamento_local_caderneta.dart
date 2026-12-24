@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../data/modelos/cadena.dart';
 import '../../data/modelos/perfil_escalador.dart';
+import '../firebase/app_logger.dart';
 
 /// Adaptador modular de persistência local em disco da Caderneta Esportiva e Perfil.
 ///
@@ -45,8 +46,13 @@ class ArmazenamentoLocalCaderneta {
     if (jsonPerfil != null && jsonPerfil.isNotEmpty) {
       try {
         return PerfilEscalador.fromJson(jsonPerfil);
-      } catch (_) {
-        // Prossegue para regeneração resiliente do perfil padrão.
+      } catch (erro, stackTrace) {
+        // Falha fechada: registra erro no Sentry e regenera perfil desautenticado.
+        AppLogger.instance.logError(
+          '[ArmazenamentoLocalCaderneta] Perfil local corrompido; redefinindo para perfil desautenticado',
+          error: erro,
+          stackTrace: stackTrace,
+        );
       }
     }
     final perfilPadrao = PerfilEscalador.criarPadrao();
@@ -137,8 +143,8 @@ class ArmazenamentoLocalCaderneta {
 
   /// Remove todas as ascensões, filas de mutação e dados de perfil salvos no dispositivo.
   Future<void> limparDadosLocais() async {
-    final prefs = _preferencias;
-    if (prefs == null) return;
+    await inicializar();
+    final prefs = _preferencias!;
     await prefs.remove(chaveCadenas);
     await prefs.remove(chaveIdsUpsertPendentes);
     await prefs.remove(chaveIdsExclusaoPendentes);

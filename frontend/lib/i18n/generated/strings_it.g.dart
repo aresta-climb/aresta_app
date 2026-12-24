@@ -766,22 +766,36 @@ class _Translations$perfil$it extends Translations$perfil$pt_BR {
 	@override String get nomeObrigatorioErro => 'Inserisci il tuo nome pubblico visualizzato (fino a 50 caratteri).';
 	@override String get concluirCadastroBtn => 'Salva e continua';
 	@override String get privacidadeZonaPerigo => 'ZONA DI PERICOLO';
-	@override String get excluirAlertaIrreversivelTitulo => 'Questa azione NON può essere annullata';
-	@override String get excluirAlertaIrreversivelCorpo => 'Dopo la conferma, il tuo account e i tuoi dati personali verranno cancellati in modo permanente e immediato. Non esiste alcun recupero o backup.';
+	@override String get excluirAlertaIrreversivelTitulo => 'Eliminazione irreversibile dopo 7 giorni';
+	@override String get excluirAlertaIrreversivelCorpo => 'Il tuo account entrerà in un periodo di grazia di 7 giorni e tutte le sessioni attive verranno chiuse. Puoi annullare accedendo prima della scadenza; dopo 7 giorni l\'eliminazione è definitiva e NON può essere annullata. Invieremo un\'e-mail finale a eliminazione completata.';
 	@override String get excluirOQueSeraApagadoTitulo => 'COSA VERRÀ CANCELLATO PERMANENTEMENTE';
 	@override String get excluirPerdaEcossistema => 'Il tuo account di accesso e profilo pubblico nell\'intero ecosistema (Aresta Climb, Fixalog e Aresta Editor), inclusi nome, club/associazione, ID pubblico e collegamento a Google, Apple o e-mail.';
-	@override String get excluirPerdaFoto => 'La tua foto profilo verrà rimossa permanentemente dai nostri server.';
+	@override String get excluirPerdaFoto => 'La tua foto profilo verrà rimossa permanentemente dai nostri server al termine dei 7 giorni.';
+	@override String get excluirPerdaInteracoes => 'Tutti i tuoi voti sul grado, commenti beta e segnalazioni di sicurezza inviati dall\'app vengono nascosti in pochi minuti (fino a 10 min) e cancellati definitivamente dopo 7 giorni.';
 	@override String get excluirPerdaCadernetaVazia => 'Tutto il tuo diario privato delle salite nel cloud e su questo dispositivo.';
 	@override String excluirPerdaCadernetaComDados({required Object cadenas, required Object tentativas, required Object vias}) => 'Tutto il tuo diario privato nel cloud e su questo dispositivo (salite: ${cadenas} · tentativi: ${tentativas} · vie: ${vias}).';
 	@override String get excluirOQuePermaneceTitulo => 'COSA RIMANE';
-	@override String get excluirPermaneceContribuicoes => 'I precedenti contributi alla comunità (voti sul grado, commenti beta, segnalazioni e modifiche alle relazioni) restano nell\'archivio aperto in forma anonima (licenza ODbL 1.0).';
+	@override String get excluirPermaneceContribuicoes => 'I contributi pubblici alle relazioni inviati su GitHub rimangono nella cronologia aperta del progetto (licenza ODbL 1.0).';
 	@override String get excluirPermaneceCroquisOffline => 'Le relazioni salvate offline rimangono su questo dispositivo.';
-	@override String get excluirCheckboxCiencia => 'Comprendo che perderò permanentemente il mio account e tutto il mio diario, e che questa azione NON può essere annullata.';
+	@override String get excluirCheckboxCiencia => 'Comprendo che il mio account, diario e interazioni nell\'app verranno eliminati definitivamente dopo 7 giorni e che dopo tale termine l\'azione NON può essere annullata.';
 	@override String get excluirInstrucaoNome => 'Per confermare, digita qui sotto il tuo nome profilo:';
 	@override String get excluirInstrucaoPalavraChave => 'Per confermare, digita qui sotto la parola:';
 	@override String excluirCampoHint({required Object alvo}) => 'Digita "${alvo}"';
-	@override String get excluirBtnDefinitivo => 'Elimina account definitivamente';
-	@override String get excluirEmAndamento => 'Eliminazione definitiva dell\'account...';
+	@override String get excluirBtnDefinitivo => 'Programma eliminazione tra 7 giorni';
+	@override String get excluirEmAndamento => 'Programmazione eliminazione account...';
+	@override String excluirAgendamentoConfirmado({required Object data}) => 'Eliminazione programmata. Il tuo account verrà eliminato definitivamente a partire dal ${data}.';
+	@override String get excluirSemContaAtiva => 'Nessun account autenticato attivo da eliminare.';
+	@override String get excluirPerfilNaoEncontrado => 'Profilo pubblico non trovato nel cloud. Completa il profilo o riprova.';
+	@override String get carenciaTitulo => 'Eliminazione account programmata';
+	@override String carenciaSubtitulo({required Object data}) => 'Il tuo account verrà eliminato definitivamente a partire dal ${data}.';
+	@override String get carenciaCorpo => 'Durante i 7 giorni di grazia, i tuoi contributi nell\'app restano nascosti e l\'accesso è bloccato finché non annulli l\'eliminazione o esci dall\'account. Al termine invieremo un\'e-mail di conferma.';
+	@override String get carenciaCancelarBtn => 'Annulla eliminazione e torna all\'app';
+	@override String get carenciaCancelando => 'Annullamento eliminazione...';
+	@override String get carenciaSairBtn => 'Esci dall\'account';
+	@override String get carenciaContaJaExcluida => 'Questo account è già stato eliminato definitivamente e non può più essere ripristinato. Esci per continuare a usare l\'app senza account.';
+	@override String get carenciaSessaoExpirada => 'La tua sessione è scaduta. Esci e accedi di nuovo per annullare l\'eliminazione.';
+	@override String get carenciaSemConexao => 'Nessuna connessione a internet. Connettiti per annullare l\'eliminazione o esci dall\'account.';
+	@override String get carenciaErroTecnico => 'Impossibile annullare l\'eliminazione in questo momento. Riprova tra poco.';
 }
 
 // Path: pico
@@ -1582,22 +1596,36 @@ extension on TranslationsIt {
 			'perfil.nomeObrigatorioErro' => 'Inserisci il tuo nome pubblico visualizzato (fino a 50 caratteri).',
 			'perfil.concluirCadastroBtn' => 'Salva e continua',
 			'perfil.privacidadeZonaPerigo' => 'ZONA DI PERICOLO',
-			'perfil.excluirAlertaIrreversivelTitulo' => 'Questa azione NON può essere annullata',
-			'perfil.excluirAlertaIrreversivelCorpo' => 'Dopo la conferma, il tuo account e i tuoi dati personali verranno cancellati in modo permanente e immediato. Non esiste alcun recupero o backup.',
+			'perfil.excluirAlertaIrreversivelTitulo' => 'Eliminazione irreversibile dopo 7 giorni',
+			'perfil.excluirAlertaIrreversivelCorpo' => 'Il tuo account entrerà in un periodo di grazia di 7 giorni e tutte le sessioni attive verranno chiuse. Puoi annullare accedendo prima della scadenza; dopo 7 giorni l\'eliminazione è definitiva e NON può essere annullata. Invieremo un\'e-mail finale a eliminazione completata.',
 			'perfil.excluirOQueSeraApagadoTitulo' => 'COSA VERRÀ CANCELLATO PERMANENTEMENTE',
 			'perfil.excluirPerdaEcossistema' => 'Il tuo account di accesso e profilo pubblico nell\'intero ecosistema (Aresta Climb, Fixalog e Aresta Editor), inclusi nome, club/associazione, ID pubblico e collegamento a Google, Apple o e-mail.',
-			'perfil.excluirPerdaFoto' => 'La tua foto profilo verrà rimossa permanentemente dai nostri server.',
+			'perfil.excluirPerdaFoto' => 'La tua foto profilo verrà rimossa permanentemente dai nostri server al termine dei 7 giorni.',
+			'perfil.excluirPerdaInteracoes' => 'Tutti i tuoi voti sul grado, commenti beta e segnalazioni di sicurezza inviati dall\'app vengono nascosti in pochi minuti (fino a 10 min) e cancellati definitivamente dopo 7 giorni.',
 			'perfil.excluirPerdaCadernetaVazia' => 'Tutto il tuo diario privato delle salite nel cloud e su questo dispositivo.',
 			'perfil.excluirPerdaCadernetaComDados' => ({required Object cadenas, required Object tentativas, required Object vias}) => 'Tutto il tuo diario privato nel cloud e su questo dispositivo (salite: ${cadenas} · tentativi: ${tentativas} · vie: ${vias}).',
 			'perfil.excluirOQuePermaneceTitulo' => 'COSA RIMANE',
-			'perfil.excluirPermaneceContribuicoes' => 'I precedenti contributi alla comunità (voti sul grado, commenti beta, segnalazioni e modifiche alle relazioni) restano nell\'archivio aperto in forma anonima (licenza ODbL 1.0).',
+			'perfil.excluirPermaneceContribuicoes' => 'I contributi pubblici alle relazioni inviati su GitHub rimangono nella cronologia aperta del progetto (licenza ODbL 1.0).',
 			'perfil.excluirPermaneceCroquisOffline' => 'Le relazioni salvate offline rimangono su questo dispositivo.',
-			'perfil.excluirCheckboxCiencia' => 'Comprendo che perderò permanentemente il mio account e tutto il mio diario, e che questa azione NON può essere annullata.',
+			'perfil.excluirCheckboxCiencia' => 'Comprendo che il mio account, diario e interazioni nell\'app verranno eliminati definitivamente dopo 7 giorni e che dopo tale termine l\'azione NON può essere annullata.',
 			'perfil.excluirInstrucaoNome' => 'Per confermare, digita qui sotto il tuo nome profilo:',
 			'perfil.excluirInstrucaoPalavraChave' => 'Per confermare, digita qui sotto la parola:',
 			'perfil.excluirCampoHint' => ({required Object alvo}) => 'Digita "${alvo}"',
-			'perfil.excluirBtnDefinitivo' => 'Elimina account definitivamente',
-			'perfil.excluirEmAndamento' => 'Eliminazione definitiva dell\'account...',
+			'perfil.excluirBtnDefinitivo' => 'Programma eliminazione tra 7 giorni',
+			'perfil.excluirEmAndamento' => 'Programmazione eliminazione account...',
+			'perfil.excluirAgendamentoConfirmado' => ({required Object data}) => 'Eliminazione programmata. Il tuo account verrà eliminato definitivamente a partire dal ${data}.',
+			'perfil.excluirSemContaAtiva' => 'Nessun account autenticato attivo da eliminare.',
+			'perfil.excluirPerfilNaoEncontrado' => 'Profilo pubblico non trovato nel cloud. Completa il profilo o riprova.',
+			'perfil.carenciaTitulo' => 'Eliminazione account programmata',
+			'perfil.carenciaSubtitulo' => ({required Object data}) => 'Il tuo account verrà eliminato definitivamente a partire dal ${data}.',
+			'perfil.carenciaCorpo' => 'Durante i 7 giorni di grazia, i tuoi contributi nell\'app restano nascosti e l\'accesso è bloccato finché non annulli l\'eliminazione o esci dall\'account. Al termine invieremo un\'e-mail di conferma.',
+			'perfil.carenciaCancelarBtn' => 'Annulla eliminazione e torna all\'app',
+			'perfil.carenciaCancelando' => 'Annullamento eliminazione...',
+			'perfil.carenciaSairBtn' => 'Esci dall\'account',
+			'perfil.carenciaContaJaExcluida' => 'Questo account è già stato eliminato definitivamente e non può più essere ripristinato. Esci per continuare a usare l\'app senza account.',
+			'perfil.carenciaSessaoExpirada' => 'La tua sessione è scaduta. Esci e accedi di nuovo per annullare l\'eliminazione.',
+			'perfil.carenciaSemConexao' => 'Nessuna connessione a internet. Connettiti per annullare l\'eliminazione o esci dall\'account.',
+			'perfil.carenciaErroTecnico' => 'Impossibile annullare l\'eliminazione in questo momento. Riprova tra poco.',
 			'pico.compartilharTooltip' => 'Condividi falesia',
 			'pico.excluirGuiaTooltip' => 'Elimina guida offline',
 			'pico.buscarBoulderTooltip' => 'Cerca boulder',
