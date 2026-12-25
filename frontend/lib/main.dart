@@ -55,9 +55,12 @@ export 'package:frontend/services/inicializacao_app.dart'
         detectarExecucaoFirebaseTestLab,
         executarComSentryInicializado,
         kCanalCicloVidaNativo,
+        kGitCommitDataDefinida,
+        kGitShaDefinido,
         kSentryDsn,
         registrarOuvintesLiveReload,
         resolverDestinoInicialColdStart,
+        resolverMetadadosCommitBuild,
         setupAppServices;
 export 'package:frontend/theme/temas.dart'
     show construirTemaClaro, construirTemaEscuro;
@@ -69,6 +72,7 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   final emRoboLoja = await detectarExecucaoFirebaseTestLab();
+  final metadadosCommit = await resolverMetadadosCommitBuild();
 
   Future<void> inicializarEExecutarAplicativo() async {
     // Configura a gestão de memória e teto de cache de bitmaps para Vitals do Android
@@ -154,6 +158,8 @@ void main() async {
   await executarComSentryInicializado(
     dsn: kSentryDsn,
     emRoboLoja: emRoboLoja,
+    gitSha: metadadosCommit.gitSha,
+    gitCommitData: metadadosCommit.gitCommitData,
     appRunner: inicializarEExecutarAplicativo,
   );
 }

@@ -32,8 +32,9 @@ Abstração sobre `firebase_app_check`:
 ### 5. `app_logger.dart`
 Serviço único de logging do projeto (`test/architecture/isolamento_logs_arquitetura_test.dart` proíbe `print` e `debugPrint` fora deste arquivo):
 - **`logInfo` e `logAviso`**: Imprimem no console em debug e registram breadcrumbs no Crashlytics e no Sentry.
-- **`logError` e `logCrash`**: Enviam exceção e `StackTrace` ao Crashlytics e ao Sentry (`fatal: true` em `logCrash`), rastreando capturas assíncronas em voo para flush via `aguardarEnviosSentryPendentes()` antes do encerramento de isolates em segundo plano (WorkManager).
-- **`logFalhaSyncOuDownload`**: Rebaixa falhas transitórias de rede/transporte (`SocketException`, timeouts, falhas nativas de DNS no Android/iOS como `Unable to resolve host` / `NSURLErrorDomain`, HTTP `408`, `429`, `502`, `503`, `504`) para `logAviso` e reporta códigos HTTP definitivos (`400`, `401`, `403`, `404`, `422`, `500`) como erro.
+- **`logError` e `logCrash`**: Enviam exceção e `StackTrace` ao Crashlytics e ao Sentry (`fatal: true` em `logCrash`), aceitando `fingerprint` explícito no `Scope` do Sentry para agrupar falhas equivalentes entre múltiplos chamadores e rastreando capturas assíncronas em voo para flush via `aguardarEnviosSentryPendentes()` antes do encerramento de isolates em segundo plano (WorkManager).
+- **`gerarFingerprintFalhaSync`**: Constrói um `fingerprint` determinístico (`[servico, tipoErro, host+path, statusHttp]`) normalizando a URI sem query strings voláteis para impedir a explosão de issues duplicadas no Sentry.
+- **`logFalhaSyncOuDownload`**: Rebaixa falhas transitórias de rede/transporte (`SocketException`, timeouts, falhas nativas de DNS no Android/iOS como `Unable to resolve host` / `NSURLErrorDomain`, HTTP `408`, `429`, `502`, `503`, `504`) para `logAviso` e reporta códigos HTTP definitivos (`400`, `401`, `403`, `404`, `422`, `500`) como erro (propagando `fingerprint` opcional).
 
 ### 6. Símbolos de Desofuscação (CI/CD)
 Os workflows de release enviam os `dSYMs` do iOS (`Runner.xcarchive`) e os arquivos `.symbols` do Dart (`--split-debug-info=build/symbols`) ao Crashlytics usando a credencial `FIREBASE_SERVICE_ACCOUNT_JSON`.

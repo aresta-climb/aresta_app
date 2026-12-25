@@ -153,7 +153,12 @@ jobs:
       - name: Compilar IPA Oficial do iOS (Puro da Loja)
         working-directory: frontend
         run: |
-          flutter build ipa --release --obfuscate --split-debug-info=build/symbols --export-options-plist=ios/ExportOptions.plist
+          GIT_SHA=$(git rev-parse --short=8 HEAD)
+          GIT_COMMIT_DATA=$(git show -s --format=%cs HEAD)
+          echo "Compilando IPA com GIT_SHA=$GIT_SHA GIT_COMMIT_DATA=$GIT_COMMIT_DATA"
+          flutter build ipa --release --obfuscate --split-debug-info=build/symbols --export-options-plist=ios/ExportOptions.plist \
+            --dart-define=GIT_SHA="$GIT_SHA" \
+            --dart-define=GIT_COMMIT_DATA="$GIT_COMMIT_DATA"
 
           APP_PLIST="build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app/Info.plist"
           SDK_NAME=$(/usr/libexec/PlistBuddy -c "Print :DTSDKName" "$APP_PLIST")

@@ -8,6 +8,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
 import 'package:frontend/constants/constantes_rede.dart';
@@ -1474,6 +1475,109 @@ void main() {
           ),
           isTrue,
         );
+      },
+    );
+
+    test(
+      'aplica cooldown diferenciado pós-falha (30s conectividade preservando flag offline, 5min erro servidor), respeita forcar=true e envia fingerprint estável',
+      () async {
+        var agora = DateTime.utc(2026, 12, 25, 10, 0);
+        var chamadasIndice = 0;
+        var modo = 'offline'; // 'offline' | 'http500' | 'corrompido' | 'ok'
+
+        final cliente = ClienteHttpAresta.paraTestes(
+          MockClient((req) async {
+            chamadasIndice++;
+            if (modo == 'offline') {
+              throw const SocketException('Sem sinal');
+            }
+            if (modo == 'http500') {
+              return http.Response('erro', HttpStatus.internalServerError);
+            }
+            if (modo == 'corrompido') {
+              return http.Response.bytes(
+                const <int>[0xFF, 0xFF, 0xFF],
+                HttpStatus.ok,
+                headers: const {'etag': '"bad"'},
+              );
+            }
+            return http.Response.bytes(
+              _criarIndiceBytes(previsoesPorPico: const {}),
+              HttpStatus.ok,
+              headers: const {'etag': '"ok-v1"'},
+            );
+          }),
+        );
+
+        const storage = SyncStorage();
+        final servico = SyncDinamicoService(
+          uriBase: Uri.parse('https://dinamico.arestaclimb.com'),
+          buscadorIndice: BuscadorIndiceEtag(
+            client: cliente,
+            retryDelay: Duration.zero,
+          ),
+          armazemArtefato: ArmazemArtefatoSha256(
+            storage: storage,
+            network: SyncNetwork(cliente, Duration.zero),
+          ),
+          storage: storage,
+          obterDiretorioDocumentos: () async => dirDocs,
+          obterDiretorioTemporario: () async => dirTemp,
+          relogio: () => agora,
+        );
+        addTearDown(servico.dispose);
+
+        // 1. Falha de conectividade -> cooldown curto de 30s mantendo teveFalhaConectividade == true
+        final rOff1 = await servico.sincronizar();
+        expect(rOff1.sucesso, isFalse);
+        expect(rOff1.teveFalhaConectividade, isTrue);
+        final chamadasPosOff1 = chamadasIndice;
+
+        agora = agora.add(const Duration(seconds: 29));
+        final rOffCooldown = await servico.sincronizar();
+        expect(rOffCooldown.sucesso, isFalse);
+        expect(rOffCooldown.ignoradoPorTtl, isTrue);
+        expect(rOffCooldown.teveFalhaConectividade, isTrue);
+        expect(chamadasIndice, equals(chamadasPosOff1));
+
+        // Após 30s retoma automaticamente e agora encontra HTTP 500 -> cooldown longo de 5 min
+        agora = agora.add(const Duration(seconds: 1));
+        modo = 'http500';
+        final r500 = await servico.sincronizar();
+        expect(r500.sucesso, isFalse);
+        expect(r500.teveFalhaConectividade, isFalse);
+        final chamadasPos500 = chamadasIndice;
+        expect(chamadasPos500, greaterThan(chamadasPosOff1));
+
+        agora = agora.add(const Duration(minutes: 4, seconds: 59));
+        final r500Cooldown = await servico.sincronizar();
+        expect(r500Cooldown.sucesso, isFalse);
+        expect(r500Cooldown.ignoradoPorTtl, isTrue);
+        expect(r500Cooldown.teveFalhaConectividade, isFalse);
+        expect(chamadasIndice, equals(chamadasPos500));
+
+        // 2. forcar: true fura o cooldown de 5 min imediatamente; payload corrompido envia fingerprint estável
+        final loggerLocal = AppLogger.instance as MockAppLogger;
+        loggerLocal.recordedErrors.clear();
+        modo = 'corrompido';
+        final rCorrompido = await servico.sincronizar(forcar: true);
+        expect(rCorrompido.sucesso, isFalse);
+        expect(
+          loggerLocal.recordedErrors.last['fingerprint'],
+          equals([
+            'sync-dinamico',
+            'InvalidProtocolBufferException',
+            'dinamico.arestaclimb.com/v1/indice.binarypb',
+            'sem-status',
+          ]),
+        );
+
+        // 3. Após 5 min do erro de servidor, retoma automaticamente e limpa cooldown ao ter sucesso
+        agora = agora.add(const Duration(minutes: 5));
+        modo = 'ok';
+        final rOk = await servico.sincronizar();
+        expect(rOk.sucesso, isTrue);
+        expect(servico.indiceAtual, isNotNull);
       },
     );
   });
