@@ -25,7 +25,9 @@ import 'package:frontend/data/modelos/cadena.dart';
 import 'package:frontend/data/modelos/tipo_ascensao.dart';
 import 'package:frontend/data/modelos/tipo_escalada.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
+import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
+import 'package:frontend/services/comunidade/repositorio_interacoes_via.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
@@ -41,6 +43,7 @@ import 'package:frontend/services/inicializacao_app.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import '../mocks/mock_app_logger.dart';
 import '../mocks/mock_telemetria.dart';
+import 'autenticacao/servico_autenticacao_fake.dart';
 
 class _MockWorkmanager extends Mock implements Workmanager {}
 
@@ -349,6 +352,37 @@ void main() {
               .escaladaUid,
           equals('viaPersistida1'),
         );
+      },
+    );
+
+    test(
+      'falha rápido com StateError e reporta ao Sentry se ServicoAutenticacaoLocal.instancia não for ServicoAutenticacaoLocal',
+      () async {
+        final errosSentry = <String>[];
+        AppLogger.instance.aoRegistrarErroOuCrash =
+            (erro, st, msg, {required fatal}) => errosSentry.add(msg);
+        addTearDown(() {
+          AppLogger.resetForTesting();
+          ServicoAutenticacaoLocal.redefinirParaTestes();
+        });
+
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final repoCad = RepositorioCadernetaLocal(preferencias: prefs);
+        await repoCad.inicializar();
+        ServicoAutenticacaoLocal.instancia = ServicoAutenticacaoFake(
+          repositorio: repoCad,
+        );
+
+        await expectLater(
+          setupAppServices(
+            datasetRepo,
+            syncService,
+            workmanager: mockWorkmanager,
+          ),
+          throwsA(isA<StateError>()),
+        );
+        expect(errosSentry, hasLength(1));
       },
     );
   });
@@ -878,8 +912,8 @@ void main() {
     );
 
     test(
-      'configurarOpcoesSentrySegundoPlano configura opções puras de Dart para isolate do WorkManager',
-      () {
+      'configurarOpcoesSentrySegundoPlano configura opções puras de Dart com redação e tags para isolate do WorkManager',
+      () async {
         final opcoesDev = SentryOptions();
         configurarOpcoesSentrySegundoPlano(
           opcoesDev,
@@ -891,14 +925,48 @@ void main() {
         expect(opcoesDev.sendDefaultPii, isFalse);
         expect(opcoesDev.maxBreadcrumbs, equals(100));
         expect(opcoesDev.attachStacktrace, isTrue);
+        expect(opcoesDev.beforeSend, isNotNull);
+        expect(opcoesDev.beforeBreadcrumb, isNotNull);
 
         final opcoesProd = SentryOptions();
         configurarOpcoesSentrySegundoPlano(
           opcoesProd,
           dsn: 'https://pub@o1.ingest.sentry.io/1',
           emModoDesenvolvimento: false,
+          gitSha: 'abc12345',
+          gitCommitData: '2026-12-25',
         );
         expect(opcoesProd.environment, equals('production'));
+
+        final eventoRedigido = await opcoesProd.beforeSend!(
+          SentryEvent(
+            message: SentryMessage(
+              'Falha sync para ana@aresta.cc com Bearer segredo_bg em https://previa.arestaclimb.com/abcd-efgh',
+            ),
+          ),
+          Hint(),
+        );
+        expect(eventoRedigido?.message?.formatted, contains('[EMAIL_REDACTED]'));
+        expect(
+          eventoRedigido?.message?.formatted,
+          isNot(contains('segredo_bg')),
+        );
+        expect(
+          eventoRedigido?.message?.formatted,
+          isNot(contains('abcd-efgh')),
+        );
+        expect(eventoRedigido?.tags?['git_sha'], equals('abc12345'));
+        expect(eventoRedigido?.tags?['git_commit_data'], equals('2026-12-25'));
+
+        final crumbRedigido = opcoesProd.beforeBreadcrumb!(
+          Breadcrumb(
+            message: 'Sync com Bearer token_bg_1 para bob@aresta.cc',
+          ),
+          Hint(),
+        );
+        expect(crumbRedigido?.message, contains('[EMAIL_REDACTED]'));
+        expect(crumbRedigido?.message, isNot(contains('token_bg_1')));
+        expect(opcoesProd.beforeBreadcrumb!(null, Hint()), isNull);
       },
     );
 
@@ -1040,7 +1108,10 @@ void main() {
           obterDiretorioTemporario: () async =>
               Directory('${dirTemp.path}/temp')..createSync(recursive: true),
         );
-        addTearDown(syncDinamico.dispose);
+        addTearDown(() {
+          syncDinamico.dispose();
+          RepositorioInteracoesViaMemoria.redefinirParaTestes();
+        });
 
         final wm = _MockWorkmanager();
         when(() => wm.cancelByUniqueName(any())).thenAnswer((_) async {});
@@ -1130,6 +1201,97 @@ void main() {
         expect(resultado.treeController.currentNode, isA<HomeNode>());
         expect(resultado.linkInicialProcessado, equals(uriPrevia));
         expect(resultado.linkPreviaPendenteConfirmacao, equals(uriPrevia));
+      },
+    );
+
+    test(
+      'resolverMetadadosCommitBuild prioriza --dart-define, consulta canal nativo obterMetadadosBuild como fallback e injeta tags git_sha/git_commit_data no Sentry sem alterar release',
+      () async {
+        // 1. --dart-define preenchido prevalece sem acionar o canal nativo
+        var chamouCanalNativo = false;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(kCanalCicloVidaNativo, (call) async {
+          chamouCanalNativo = true;
+          if (call.method == 'obterMetadadosBuild') {
+            return <String, String>{
+              'gitSha': '99999999-dirty',
+              'gitCommitData': '2026-12-01',
+            };
+          }
+          return null;
+        });
+        addTearDown(() {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(kCanalCicloVidaNativo, null);
+        });
+
+        final deDefine = await resolverMetadadosCommitBuild(
+          shaDefinido: '636793c9',
+          dataDefinida: '2026-12-24',
+        );
+        expect(chamouCanalNativo, isFalse);
+        expect(deDefine.gitSha, equals('636793c9'));
+        expect(deDefine.gitCommitData, equals('2026-12-24'));
+
+        // 2. Sem --dart-define, consulta obterMetadadosBuild no canal nativo
+        final deNativo = await resolverMetadadosCommitBuild(
+          shaDefinido: '',
+          dataDefinida: '',
+        );
+        expect(chamouCanalNativo, isTrue);
+        expect(deNativo.gitSha, equals('99999999-dirty'));
+        expect(deNativo.gitCommitData, equals('2026-12-01'));
+
+        // 3. Sem handler nativo (ex.: iOS/desktop) ou sob PlatformException, retorna vazio com segurança
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(kCanalCicloVidaNativo, null);
+        final semHandler = await resolverMetadadosCommitBuild(
+          shaDefinido: '',
+          dataDefinida: '',
+        );
+        expect(semHandler.gitSha, isEmpty);
+        expect(semHandler.gitCommitData, isEmpty);
+
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(kCanalCicloVidaNativo, (call) async {
+          throw PlatformException(code: 'ERRO_BUILD_META');
+        });
+        final erroPlataforma = await resolverMetadadosCommitBuild(
+          shaDefinido: '',
+          dataDefinida: '',
+        );
+        expect(erroPlataforma.gitSha, isEmpty);
+        expect(erroPlataforma.gitCommitData, isEmpty);
+
+        // 4. configurarOpcoesInicializacaoSentry injeta git_sha e git_commit_data em beforeSend sem alterar release
+        final opcoes = SentryFlutterOptions();
+        opcoes.release = 'app.escalada.croquis@0.7.4-dev+115';
+        configurarOpcoesInicializacaoSentry(
+          opcoes,
+          dsn: 'https://pub@o1.ingest.sentry.io/1',
+          emRoboLoja: true,
+          emModoDesenvolvimento: true,
+          gitSha: '636793c9-dirty',
+          gitCommitData: '2026-12-25',
+        );
+        expect(opcoes.release, equals('app.escalada.croquis@0.7.4-dev+115'));
+        final evento = SentryEvent();
+        final processado = await opcoes.beforeSend?.call(evento, Hint());
+        expect(processado?.tags?['robo_loja'], equals('true'));
+        expect(processado?.tags?['git_sha'], equals('636793c9-dirty'));
+        expect(processado?.tags?['git_commit_data'], equals('2026-12-25'));
+
+        // 5. configurarOpcoesSentrySegundoPlano também injeta git_sha / git_commit_data
+        final opcoesBg = SentryOptions();
+        configurarOpcoesSentrySegundoPlano(
+          opcoesBg,
+          dsn: 'https://pub@o1.ingest.sentry.io/1',
+          gitSha: '636793c9',
+          gitCommitData: '2026-12-24',
+        );
+        final eventoBg = await opcoesBg.beforeSend?.call(SentryEvent(), Hint());
+        expect(eventoBg?.tags?['git_sha'], equals('636793c9'));
+        expect(eventoBg?.tags?['git_commit_data'], equals('2026-12-24'));
       },
     );
   });

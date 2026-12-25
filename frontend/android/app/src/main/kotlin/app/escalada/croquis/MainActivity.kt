@@ -74,6 +74,14 @@ class MainActivity : FlutterActivity() {
                     val valor = Settings.System.getString(contentResolver, "firebase.test.lab")
                     result.success("true".equals(valor, ignoreCase = true))
                 }
+                "obterMetadadosBuild" -> {
+                    result.success(
+                        mapOf(
+                            "gitSha" to BuildConfig.ARESTA_GIT_SHA,
+                            "gitCommitData" to BuildConfig.ARESTA_GIT_DATA
+                        )
+                    )
+                }
                 else -> result.notImplemented()
             }
         }

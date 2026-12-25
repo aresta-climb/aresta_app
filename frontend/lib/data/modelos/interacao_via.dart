@@ -9,7 +9,7 @@ import 'tipo_ascensao.dart';
 /// Categorias canônicas de alerta de segurança estilo Waze nas vias e setores.
 ///
 /// Espelha exatamente os valores permitidos pela restrição `chk_fila_categoria_alerta`
-/// na tabela `public.fila_interacoes` do Supabase, associando a cada categoria o emoji
+/// na tabela `public.interacoes_comunidade` do Supabase, associando a cada categoria o emoji
 /// renderizado na bolha vermelha flutuante da `ViaPage`.
 enum CategoriaAlertaSeguranca {
   /// Presença de abelhas, marimbondos, cobras, aves em ninho ou outros animais na via.
@@ -24,7 +24,7 @@ enum CategoriaAlertaSeguranca {
   /// Lance exposto severo (E4+), risco de queda no chão ou proteção distante.
   exposicaoE4Mais(codigoBanco: 'EXPOSICAO_E4_MAIS', emoji: '⚠️');
 
-  /// Identificador textual persistido em `public.fila_interacoes.categoria_alerta`.
+  /// Identificador textual persistido em `public.interacoes_comunidade.categoria_alerta`.
   final String codigoBanco;
 
   /// Emoji exibido dentro da bolha vermelha de alerta na tela da via.
@@ -102,7 +102,7 @@ enum EstadoInteracaoAlertaUsuario {
 /// direito do croqui/cartão de grau e confirmado rapidamente via *"Ainda está lá?"*.
 @immutable
 class AlertaSegurancaVia {
-  /// Limite máximo de caracteres para detalhes opcionais do alerta (`chk_fila_interacoes_payload_por_tipo`).
+  /// Limite máximo de caracteres para detalhes opcionais do alerta (`interacoes_comunidade`).
   static const int limiteCaracteresDetalhe = 100;
 
   /// Identificador único NanoID 14c do alerta.
@@ -110,6 +110,9 @@ class AlertaSegurancaVia {
 
   /// Identificador único NanoID 14c da escalada associada.
   final String escaladaUid;
+
+  /// Identificador canônico (`id_slug`) do pico ao qual a escalada pertence, quando conhecido.
+  final String? picoId;
 
   /// Categoria semântica do risco reportado.
   final CategoriaAlertaSeguranca categoria;
@@ -136,6 +139,7 @@ class AlertaSegurancaVia {
   const AlertaSegurancaVia({
     required this.uid,
     required this.escaladaUid,
+    this.picoId,
     required this.categoria,
     this.detalhe,
     this.autorIdPublico,
@@ -149,6 +153,7 @@ class AlertaSegurancaVia {
   factory AlertaSegurancaVia.criar({
     String? uid,
     required String escaladaUid,
+    String? picoId,
     required CategoriaAlertaSeguranca categoria,
     String? detalhe,
     String? autorIdPublico,
@@ -167,6 +172,7 @@ class AlertaSegurancaVia {
     }
     final nomeLimpo = autorNomePublico?.trim();
     final idLimpo = autorIdPublico?.trim();
+    final picoLimpo = picoId?.trim();
     final autorIdEfetivo = (idLimpo != null && idLimpo.isNotEmpty)
         ? idLimpo
         : null;
@@ -179,6 +185,7 @@ class AlertaSegurancaVia {
     return AlertaSegurancaVia(
       uid: uid ?? gerarUid(),
       escaladaUid: escaladaUid,
+      picoId: (picoLimpo != null && picoLimpo.isNotEmpty) ? picoLimpo : null,
       categoria: categoria,
       detalhe: (detalheLimpo != null && detalheLimpo.isNotEmpty)
           ? detalheLimpo
@@ -225,6 +232,7 @@ class AlertaSegurancaVia {
 
   /// Retorna uma nova cópia com os campos informados atualizados e validados sob Fail-Fast.
   AlertaSegurancaVia copyWith({
+    String? picoId,
     CategoriaAlertaSeguranca? categoria,
     String? detalhe,
     bool limparDetalhe = false,
@@ -251,6 +259,7 @@ class AlertaSegurancaVia {
     return AlertaSegurancaVia(
       uid: uid,
       escaladaUid: escaladaUid,
+      picoId: picoId ?? this.picoId,
       categoria: categoria ?? this.categoria,
       detalhe: novoDetalhe,
       autorIdPublico: autorIdPublico,
@@ -562,6 +571,7 @@ class DadosComunidadeVia {
   /// Registra ou reforça um alerta em [categoria], retornando `(novoEstado, alerta, jaContribuira)`.
   (DadosComunidadeVia, AlertaSegurancaVia, bool) comAlertaReportado({
     required String escaladaUid,
+    String? picoId,
     required CategoriaAlertaSeguranca categoria,
     required String autorIdPublico,
     required String autorNomePublico,
@@ -574,6 +584,7 @@ class DadosComunidadeVia {
       final jaContribuira = ant.jaConfirmadoPor(autorIdPublico);
       final det = detalhe?.trim();
       final res = ant.copyWith(
+        picoId: ant.picoId ?? picoId,
         confirmacoesAtivas: jaContribuira
             ? ant.confirmacoesAtivas
             : ant.confirmacoesAtivas + 1,
@@ -589,6 +600,7 @@ class DadosComunidadeVia {
     }
     final novo = AlertaSegurancaVia.criar(
       escaladaUid: escaladaUid,
+      picoId: picoId,
       categoria: categoria,
       detalhe: detalhe,
       autorIdPublico: autorIdPublico,

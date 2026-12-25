@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/http/buscador_indice_etag.dart';
@@ -232,6 +233,57 @@ void main() {
         );
         expect(resTimeout, isA<IndiceEtagOffline>());
         expect((resTimeout as IndiceEtagOffline).erro, isA<TimeoutException>());
+      },
+    );
+
+    test(
+      'envia fingerprint estável sem query string em erros HTTP definitivos e 304 inesperado',
+      () async {
+        final uriDinamico = Uri.parse(
+          'https://dinamico.arestaclimb.com/v1/indice.binarypb',
+        );
+        final cliente500 = ClienteHttpAresta.paraTestes(
+          MockClient((_) async => http.Response('erro', HttpStatus.internalServerError)),
+        );
+        final buscador500 = BuscadorIndiceEtag(
+          client: cliente500,
+          retryDelay: Duration.zero,
+        );
+
+        await buscador500.buscarBinarioComEtag(
+          uriDinamico,
+          forceBypassCache: true,
+        );
+        expect(logger.recordedErrors, hasLength(1));
+        expect(
+          logger.recordedErrors.last['fingerprint'],
+          equals([
+            'buscador-indice-etag',
+            'ErroSincronizacao',
+            'dinamico.arestaclimb.com/v1/indice.binarypb',
+            'http-500',
+          ]),
+        );
+
+        logger.recordedErrors.clear();
+        final cliente304 = ClienteHttpAresta.paraTestes(
+          MockClient((_) async => http.Response('', HttpStatus.notModified)),
+        );
+        final buscador304 = BuscadorIndiceEtag(
+          client: cliente304,
+          retryDelay: Duration.zero,
+        );
+        await buscador304.buscarBinarioComEtag(uriDinamico);
+        expect(logger.recordedErrors, hasLength(1));
+        expect(
+          logger.recordedErrors.last['fingerprint'],
+          equals([
+            'buscador-indice-etag',
+            'ErroSincronizacao',
+            'dinamico.arestaclimb.com/v1/indice.binarypb',
+            'http-304',
+          ]),
+        );
       },
     );
   });

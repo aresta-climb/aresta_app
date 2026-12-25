@@ -113,6 +113,7 @@ class _ViaPageState extends State<ViaPage> {
     } else {
       _cadernetaViewModel = SecaoCadernetaViaViewModel(
         escalada: widget.escalada,
+        cragId: widget.cragId,
         repositorioInteracoes: _viewModel.repositorioInteracoes,
       );
       _gerenciaCadernetaVm = true;

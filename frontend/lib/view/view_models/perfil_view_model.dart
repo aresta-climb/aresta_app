@@ -37,12 +37,18 @@ class PerfilViewModel extends ChangeNotifier {
   /// Função opcional para obter o nome legível da via a partir de seu `escaladaUid`.
   final String? Function(String escaladaUid)? obterNomeDaVia;
 
+  /// Função opcional para obter sincronamente o `pico_id` (`id_slug`) da via a partir de seu `escaladaUid`.
+  final String? Function(String escaladaUid)? obterPicoIdDaVia;
+
+  /// Função opcional assíncrona para resolver sob demanda o `pico_id` (`id_slug`) via `catalogo.db`.
+  final Future<String?> Function(String escaladaUid)? resolverPicoIdDaVia;
+
   final ValueChanged<Cadena>? _aoEditarCadena;
   final ValueChanged<Cadena>? _aoExcluirCadena;
   final ValueChanged<Cadena>? _aoTocarVia;
   final Listenable? _escutaMetadados;
   final CatalogoViasCaderneta? _catalogoViasProprio;
-  final Map<String, ({String escaladaUid, Timer timer})>
+  final Map<String, ({String escaladaUid, String? picoId, Timer timer})>
   _resolucoesAlertasPendentes = {};
 
   bool _modoVias = true;
@@ -55,6 +61,8 @@ class PerfilViewModel extends ChangeNotifier {
     this.duracaoJanelaDesfazer = const Duration(seconds: 4),
     this.obterGrauDaVia,
     this.obterNomeDaVia,
+    this.obterPicoIdDaVia,
+    this.resolverPicoIdDaVia,
     ValueChanged<Cadena>? aoEditarCadena,
     ValueChanged<Cadena>? aoExcluirCadena,
     ValueChanged<Cadena>? aoTocarVia,
@@ -95,15 +103,20 @@ class PerfilViewModel extends ChangeNotifier {
     ValueChanged<Cadena>? aoTocarVia,
   }) {
     final repo = repositorio ?? RepositorioCadernetaLocal.instancia;
+    final repoInteracoes =
+        repositorioInteracoes ?? RepositorioInteracoesViaMemoria.instancia;
     final catalogoVias = CatalogoViasCaderneta(
       repositorioCaderneta: repo,
+      repositorioInteracoes: repoInteracoes,
       datasetRepo: datasetRepo ?? DatasetRepository.instance,
     );
     return PerfilViewModel(
       repositorio: repo,
-      repositorioInteracoes: repositorioInteracoes,
+      repositorioInteracoes: repoInteracoes,
       obterNomeDaVia: catalogoVias.obterNomeDaVia,
       obterGrauDaVia: catalogoVias.obterGrauDaVia,
+      obterPicoIdDaVia: catalogoVias.obterPicoIdDaVia,
+      resolverPicoIdDaVia: catalogoVias.resolverPicoIdDaVia,
       aoEditarCadena: aoEditarCadena,
       aoExcluirCadena: aoExcluirCadena,
       aoTocarVia: aoTocarVia,
@@ -128,10 +141,10 @@ class PerfilViewModel extends ChangeNotifier {
     for (final p in pendentes) {
       p.value.timer.cancel();
       AppLogger.instance.supervisionar(
-        repositorioInteracoes.confirmarAlerta(
-          escaladaUid: p.value.escaladaUid,
+        _efetivarResolucaoAlerta(
           alertaUid: p.key,
-          aindaEstaLa: false,
+          escaladaUid: p.value.escaladaUid,
+          picoIdInicial: p.value.picoId,
         ),
         'Falha ao confirmar resolução pendente do alerta ${p.key} no dispose',
         classificarRede: true,
@@ -177,18 +190,69 @@ class PerfilViewModel extends ChangeNotifier {
   /// Título formatado da seção de alertas na Caderneta.
   String get tituloSecaoMeusAlertas => t.caderneta.meusAlertasContagem(n: '${meusAlertas.length}');
 
+  String? _obterPicoIdAlertaSincrono(AlertaSegurancaVia alerta) {
+    final direto = alerta.picoId?.trim();
+    if (direto != null && direto.isNotEmpty) return direto;
+    final catalogado = obterPicoIdDaVia?.call(alerta.escaladaUid)?.trim();
+    return (catalogado != null && catalogado.isNotEmpty) ? catalogado : null;
+  }
+
+  Future<String?> _resolverPicoIdAlerta({
+    required String escaladaUid,
+    String? picoIdInicial,
+  }) async {
+    final inicial = picoIdInicial?.trim();
+    if (inicial != null && inicial.isNotEmpty) return inicial;
+    final sincrono = obterPicoIdDaVia?.call(escaladaUid)?.trim();
+    if (sincrono != null && sincrono.isNotEmpty) return sincrono;
+    final resolvido = (await resolverPicoIdDaVia?.call(escaladaUid))?.trim();
+    return (resolvido != null && resolvido.isNotEmpty) ? resolvido : null;
+  }
+
+  Future<void> _efetivarResolucaoAlerta({
+    required String alertaUid,
+    required String escaladaUid,
+    String? picoIdInicial,
+  }) async {
+    try {
+      final picoId = await _resolverPicoIdAlerta(
+        escaladaUid: escaladaUid,
+        picoIdInicial: picoIdInicial,
+      );
+      if (picoId == null) {
+        throw StateError(
+          'picoId não resolvido para encerrar alerta $alertaUid da via $escaladaUid.',
+        );
+      }
+      await repositorioInteracoes.confirmarAlerta(
+        picoId: picoId,
+        escaladaUid: escaladaUid,
+        alertaUid: alertaUid,
+        aindaEstaLa: false,
+      );
+    } catch (e, stackTrace) {
+      AppLogger.instance.logError(
+        'Falha ao encerrar alerta $alertaUid pela Caderneta',
+        error: e,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
   /// Marca otimisticamente [alerta] como resolvido na Caderneta e agenda o envio após [duracaoJanelaDesfazer].
   void iniciarResolucaoMeuAlertaComDesfazer(AlertaSegurancaVia alerta) {
     _resolucoesAlertasPendentes.remove(alerta.uid)?.timer.cancel();
+    final picoIdInicial = _obterPicoIdAlertaSincrono(alerta);
     _resolucoesAlertasPendentes[alerta.uid] = (
       escaladaUid: alerta.escaladaUid,
+      picoId: picoIdInicial,
       timer: Timer(duracaoJanelaDesfazer, () {
         _resolucoesAlertasPendentes.remove(alerta.uid);
         AppLogger.instance.supervisionar(
-          repositorioInteracoes.confirmarAlerta(
-            escaladaUid: alerta.escaladaUid,
+          _efetivarResolucaoAlerta(
             alertaUid: alerta.uid,
-            aindaEstaLa: false,
+            escaladaUid: alerta.escaladaUid,
+            picoIdInicial: picoIdInicial,
           ),
           'Falha ao confirmar resolução do alerta ${alerta.uid} na Caderneta',
           classificarRede: true,
@@ -214,7 +278,17 @@ class PerfilViewModel extends ChangeNotifier {
     String? detalhe,
   }) async {
     try {
+      final picoId = await _resolverPicoIdAlerta(
+        escaladaUid: alerta.escaladaUid,
+        picoIdInicial: alerta.picoId,
+      );
+      if (picoId == null) {
+        throw StateError(
+          'picoId não resolvido para editar alerta ${alerta.uid} da via ${alerta.escaladaUid}.',
+        );
+      }
       await repositorioInteracoes.editarAlerta(
+        picoId: picoId,
         escaladaUid: alerta.escaladaUid,
         alertaUid: alerta.uid,
         novaCategoria: novaCategoria,
@@ -235,7 +309,17 @@ class PerfilViewModel extends ChangeNotifier {
   Future<bool> excluirMeuAlerta(AlertaSegurancaVia alerta) async {
     _resolucoesAlertasPendentes.remove(alerta.uid)?.timer.cancel();
     try {
+      final picoId = await _resolverPicoIdAlerta(
+        escaladaUid: alerta.escaladaUid,
+        picoIdInicial: alerta.picoId,
+      );
+      if (picoId == null) {
+        throw StateError(
+          'picoId não resolvido para excluir alerta ${alerta.uid} da via ${alerta.escaladaUid}.',
+        );
+      }
       await repositorioInteracoes.excluirAlerta(
+        picoId: picoId,
         escaladaUid: alerta.escaladaUid,
         alertaUid: alerta.uid,
       );

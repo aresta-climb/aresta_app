@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Inicialização Antecipada do Sentry no Cold Start com Redação de Dados Sensíveis
-`SentryFlutter.init` MUST envolver todo o cold start logo após `WidgetsFlutterBinding.ensureInitialized()` com `sendDefaultPii = false`, `attachViewHierarchy = false` e filtro `beforeSend`/`beforeBreadcrumb` que mascara JWTs, `refresh_token`, e-mails e códigos de prévia, restringindo telemetria de deep link a `utm_*`.
+`SentryFlutter.init` MUST envolver todo o cold start logo após `WidgetsFlutterBinding.ensureInitialized()` com `sendDefaultPii = false`, `attachViewHierarchy = false` e filtro `beforeSend`/`beforeBreadcrumb` (aplicado também ao isolate do WorkManager em `configurarOpcoesSentrySegundoPlano`) que mascara JWTs, `refresh_token`, e-mails e códigos de prévia, restringindo telemetria de deep link a `utm_*`.
 
 #### Scenario: Exceção durante inicialização de armazenamento no cold start é capturada pelo Sentry
 - **WHEN** ocorre um erro inesperado durante a inicialização dos repositórios locais ou migração na partida a frio antes de `runApp`

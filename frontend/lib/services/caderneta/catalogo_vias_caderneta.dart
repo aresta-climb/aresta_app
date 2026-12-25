@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../utils/formatador_escalada.dart' as formatador_escalada;
+import '../comunidade/repositorio_interacoes_via.dart';
 import '../firebase/app_logger.dart';
 import '../repositorio_dataset.dart';
 import 'repositorio_caderneta.dart';
@@ -13,17 +14,20 @@ class _DadosEscaladaCatalogo {
   final String nome;
   final String? grau;
   final String croquiUid;
+  final String? picoId;
 
   const _DadosEscaladaCatalogo({
     required this.nome,
     required this.grau,
     required this.croquiUid,
+    this.picoId,
   });
 
   bool equivalenteA(_DadosEscaladaCatalogo outro) =>
       nome == outro.nome &&
       grau == outro.grau &&
-      croquiUid == outro.croquiUid;
+      croquiUid == outro.croquiUid &&
+      picoId == outro.picoId;
 }
 
 /// Ponte reativa entre a [RepositorioCaderneta] e o catálogo local de escaladas.
@@ -34,6 +38,7 @@ class _DadosEscaladaCatalogo {
 /// síncrono imediato para funcionamento offline e em sessões online sob demanda.
 class CatalogoViasCaderneta extends ChangeNotifier {
   final RepositorioCaderneta _repositorioCaderneta;
+  final RepositorioInteracoesVia? _repositorioInteracoes;
   final DatasetRepository? _datasetRepo;
   final RepositorioCatalogo? _catalogo;
 
@@ -43,15 +48,20 @@ class CatalogoViasCaderneta extends ChangeNotifier {
   bool _reexecutarAposVoo = false;
   bool _descartado = false;
 
-  /// Cria o índice reativo de vias e inicia a escuta da caderneta e do catálogo local.
+  /// Cria o índice reativo de vias e inicia a escuta da caderneta, alertas e catálogo local.
   CatalogoViasCaderneta({
     required RepositorioCaderneta repositorioCaderneta,
+    RepositorioInteracoesVia? repositorioInteracoes,
     RepositorioCatalogo? repositorioCatalogo,
     DatasetRepository? datasetRepo,
   }) : _repositorioCaderneta = repositorioCaderneta,
+       _repositorioInteracoes = repositorioInteracoes,
        _datasetRepo = datasetRepo,
        _catalogo = repositorioCatalogo ?? datasetRepo?.repositorioCatalogo {
     _repositorioCaderneta.cadenasNotifier.addListener(_aoMudarFonteDeDados);
+    _repositorioInteracoes?.alteracoesListenable.addListener(
+      _aoMudarFonteDeDados,
+    );
     _catalogo?.versaoNotificador.addListener(_aoMudarFonteDeDados);
     _datasetRepo?.activeDataset.addListener(_aoMudarFonteDeDados);
     AppLogger.instance.supervisionar(
@@ -111,10 +121,14 @@ class CatalogoViasCaderneta extends ChangeNotifier {
         ? <String, _DadosEscaladaCatalogo>{}
         : Map<String, _DadosEscaladaCatalogo>.from(_cacheCatalogo);
 
-    final uidsDistintos = _repositorioCaderneta.cadenasNotifier.value
-        .map((c) => c.escaladaUid)
-        .where((uid) => uid.isNotEmpty)
-        .toSet();
+    final uidsDistintos = <String>{
+      for (final c in _repositorioCaderneta.cadenasNotifier.value)
+        if (c.escaladaUid.isNotEmpty) c.escaladaUid,
+      for (final a
+          in _repositorioInteracoes?.obterMeusAlertasContribuidos() ??
+              const [])
+        if (a.alerta.escaladaUid.isNotEmpty) a.alerta.escaladaUid,
+    };
 
     var alterou = invalidarCache && _cacheCatalogo.isNotEmpty;
 
@@ -127,6 +141,13 @@ class CatalogoViasCaderneta extends ChangeNotifier {
       for (final uid in uidsFaltantes) {
         final item = itensPorUid[uid];
         if (item == null) continue;
+        final slugDireto = item.idSlug.trim();
+        final picoId = slugDireto.isNotEmpty
+            ? slugDireto
+            : (item.croquiUid.isNotEmpty
+                  ? (await catalogo.obterIdSlugPorUid(item.croquiUid))?.trim()
+                  : null);
+        if (_descartado) return;
         final novo = _DadosEscaladaCatalogo(
           nome: item.nome,
           grau: normalizarGrauEscalada(
@@ -134,6 +155,7 @@ class CatalogoViasCaderneta extends ChangeNotifier {
             tipoEscalada: item.escaladaTipo,
           ),
           croquiUid: item.croquiUid,
+          picoId: (picoId != null && picoId.isNotEmpty) ? picoId : null,
         );
         final anterior = _cacheCatalogo[uid];
         if (anterior == null || !anterior.equivalenteA(novo)) {
@@ -173,13 +195,34 @@ class CatalogoViasCaderneta extends ChangeNotifier {
     );
     if (localizacao == null) return null;
 
+    // Preserva exclusivamente o id_slug canônico (`croqui.id`), jamais o croquiUid NanoID 14c.
+    final possuiSlugExplicito = croquis.any(
+      (c) => c.id.isNotEmpty && c.id == localizacao.idCroqui,
+    );
     return _DadosEscaladaCatalogo(
       nome: formatador_escalada.obterNomeEscalada(localizacao.escalada),
       grau: normalizarGrauEscalada(
         formatador_escalada.obterTextoGrauEscalada(localizacao.escalada),
       ),
       croquiUid: localizacao.croquiUid,
+      picoId: possuiSlugExplicito ? localizacao.idCroqui : null,
     );
+  }
+
+  /// Retorna o `pico_id` canônico (`id_slug`) da via [escaladaUid] a partir do cache
+  /// local ou croquis carregados em memória, jamais devolvendo `croquiUid` NanoID 14c.
+  String? obterPicoIdDaVia(String escaladaUid) =>
+      _buscarDadosEscalada(escaladaUid)?.picoId;
+
+  /// Resolve sob demanda o `pico_id` canônico (`id_slug`) de [escaladaUid], consultando
+  /// o SQLite (`catalogo.db`) quando a via aparece apenas em *"Meus Alertas"* sem cadena local.
+  Future<String?> resolverPicoIdDaVia(String escaladaUid) async {
+    final sincrono = obterPicoIdDaVia(escaladaUid);
+    if (sincrono != null && sincrono.isNotEmpty) return sincrono;
+    final catalogo = _catalogo;
+    if (catalogo == null) return null;
+    final slug = (await catalogo.obterIdSlugPorUid(escaladaUid))?.trim();
+    return (slug != null && slug.isNotEmpty) ? slug : null;
   }
 
   /// Retorna o nome legível da via ou bloco correspondente a [escaladaUid],
@@ -214,6 +257,9 @@ class CatalogoViasCaderneta extends ChangeNotifier {
   void dispose() {
     _descartado = true;
     _repositorioCaderneta.cadenasNotifier.removeListener(_aoMudarFonteDeDados);
+    _repositorioInteracoes?.alteracoesListenable.removeListener(
+      _aoMudarFonteDeDados,
+    );
     _catalogo?.versaoNotificador.removeListener(_aoMudarFonteDeDados);
     _datasetRepo?.activeDataset.removeListener(_aoMudarFonteDeDados);
     super.dispose();

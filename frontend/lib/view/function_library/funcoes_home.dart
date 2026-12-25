@@ -144,9 +144,9 @@ List<PicoProximo> calcularPicosMaisProximos({
 
 /// Navega para a página de detalhes de um pico selecionado (local ou sob demanda online).
 ///
-/// Registra evento de telemetria [abrir_croqui] com a [source] de origem, o [modoAcesso]
-/// (`'offline'` se estiver previamente baixado ou `'online'` se sob demanda) e se é
-/// a [primeiraVisita] do usuário a este croqui.
+/// Registra evento de telemetria [abrir_croqui] com a [source] de origem, a camada
+/// real de resolução em `modo_acesso`, o status permanente em `detalhe` (`'offline'`
+/// se previamente baixado ou `'online'` se sob demanda) e se é a [primeiraVisita].
 ///
 /// Caso o carregamento retorne nulo ou sem picos:
 /// - Se o croqui não estiver salvo localmente (`!isBaixado`), registra apenas aviso operacional
@@ -236,6 +236,7 @@ Future<void> handlePicoSelection(
         modoAcesso: camadaResolucao,
         primeiraVisita: primeiraVisita,
         duracaoMs: duracaoMs,
+        detalhe: modoAcesso,
       ),
     );
 
@@ -325,7 +326,11 @@ Widget buildHomeBody(
                 builder: (context, _) {
                   return SecaoCroquisSalvosHome(
                     croquisSalvos: viewModel.croquisSalvos,
-                    aoAbrirCroqui: (id) => viewModel.abrirPico(context, id),
+                    aoAbrirCroqui: (id) => viewModel.abrirPico(
+                      context,
+                      id,
+                      origem: 'home_salvos_offline',
+                    ),
                     aoVerTodos: () => AppNav.toMeusCroquis(context),
                   );
                 },

@@ -10,14 +10,17 @@ import 'package:frontend/data/modelos/mutacao_fila_interacao.dart';
 import 'package:frontend/data/modelos/perfil_escalador.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/comunidade/armazenamento_fila_interacoes.dart';
-import 'package:frontend/services/comunidade/cliente_fila_interacoes_supabase.dart';
+import 'package:frontend/services/comunidade/cliente_interacoes_comunidade_supabase.dart';
 import 'package:frontend/services/comunidade/despachante_fila_interacoes.dart';
+import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../autenticacao/servico_autenticacao_fake.dart';
-import 'cliente_fila_interacoes_supabase_fake.dart';
+import 'cliente_interacoes_comunidade_supabase_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  const picoPadrao = 'serra_do_cipo';
 
   test(
     'DespachanteFilaInteracoes reconcilia 401/403, descarta conflitos 409 de +1 duplicado e interrompe em queda de rede',
@@ -36,7 +39,7 @@ void main() {
       );
 
       final authFake = ServicoAutenticacaoFake(repositorio: repoCaderneta);
-      final clienteFake = ClienteFilaInteracoesFake();
+      final clienteFake = ClienteInteracoesComunidadeFake();
       final armazenamento = ArmazenamentoFilaInteracoes(preferencias: prefs);
       final despachante = DespachanteFilaInteracoes(
         repositorioCaderneta: repoCaderneta,
@@ -49,13 +52,14 @@ void main() {
 
       // 1. Conflito 409 no envio inicial é descartado de forma idempotente
       clienteFake.filaErrosInsercao.add(
-        const ExcecaoHttpFilaInteracoes(
+        const ExcecaoHttpInteracoesComunidade(
           codigoStatusHttp: 409,
           message: 'Conflito 23505 duplicado',
         ),
       );
       await despachante.enfileirarEDespachar(clienteFake, [
         ItemFilaInteracao.confirmacaoAlerta(
+          picoId: picoPadrao,
           autorIdPublico: 'c3Lk9P1x4Vw8Mn',
           autorNomePublico: 'Mariana',
           escaladaUid: 'x8siJek3FiG3aB',
@@ -67,17 +71,18 @@ void main() {
 
       // 2. Erro 401 seguido de 409 na retentativa também descarta sem reter na fila
       clienteFake.filaErrosInsercao.addAll([
-        const ExcecaoHttpFilaInteracoes(
+        const ExcecaoHttpInteracoesComunidade(
           codigoStatusHttp: 401,
           message: 'JWT expirado',
         ),
-        const ExcecaoHttpFilaInteracoes(
+        const ExcecaoHttpInteracoesComunidade(
           codigoStatusHttp: 409,
           message: 'Já registrado na retentativa',
         ),
       ]);
       await despachante.enfileirarEDespachar(clienteFake, [
         ItemFilaInteracao.confirmacaoAlerta(
+          picoId: picoPadrao,
           autorIdPublico: 'c3Lk9P1x4Vw8Mn',
           autorNomePublico: 'Mariana',
           escaladaUid: 'x8siJek3FiG3aB',
@@ -87,10 +92,43 @@ void main() {
       ]);
       expect(despachante.itensPendentes, isEmpty);
 
-      // 3. Queda real de rede preserva a ordem dos itens subsequentes
+      // 3. Erro HTTP 500 retém o item problemático sem bloquear itens seguintes
+      clienteFake.filaErrosInsercao.add(
+        const ExcecaoHttpInteracoesComunidade(
+          codigoStatusHttp: 500,
+          message: 'Erro interno temporário',
+        ),
+      );
+      await despachante.enfileirarEDespachar(clienteFake, [
+        ItemFilaInteracao.votoGrau(
+          picoId: picoPadrao,
+          autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+          autorNomePublico: 'Mariana',
+          escaladaUid: 'x8siJek3FiG3aB',
+          deltaGrau: 1,
+        ),
+        ItemFilaInteracao.alertaSeguranca(
+          picoId: picoPadrao,
+          autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+          autorNomePublico: 'Mariana',
+          escaladaUid: 'x8siJek3FiG3aB',
+          alertaAlvoUid: 'alertaOk500001',
+          categoriaAlerta: CategoriaAlertaSeguranca.fauna,
+        ),
+      ]);
+      expect(despachante.itensPendentes, hasLength(1));
+      expect(
+        clienteFake.itensInseridos.any(
+          (i) => i.alertaAlvoUid == 'alertaOk500001',
+        ),
+        isTrue,
+      );
+
+      // 4. Queda real de rede preserva a ordem dos itens subsequentes
       clienteFake.erroSimulado = const SocketException('Sem sinal');
       await despachante.enfileirarEDespachar(clienteFake, [
         ItemFilaInteracao.alertaSeguranca(
+          picoId: picoPadrao,
           autorIdPublico: 'c3Lk9P1x4Vw8Mn',
           autorNomePublico: 'Mariana',
           escaladaUid: 'x8siJek3FiG3aB',
@@ -98,6 +136,7 @@ void main() {
           categoriaAlerta: CategoriaAlertaSeguranca.rochaAgarraInstavel,
         ),
         ItemFilaInteracao.votoGrau(
+          picoId: picoPadrao,
           autorIdPublico: 'c3Lk9P1x4Vw8Mn',
           autorNomePublico: 'Mariana',
           escaladaUid: 'x8siJek3FiG3aB',
@@ -105,6 +144,137 @@ void main() {
         ),
       ]);
       expect(despachante.itensPendentes, hasLength(2));
+    },
+  );
+
+  test(
+    'promove inserções 2xx ao overlay otimista, substitui voto anterior da mesma via, força PATCH/DELETE real sobre itens já enviados e expurga por corteUtc',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final repoCad = RepositorioCadernetaLocal(preferencias: prefs);
+      await repoCad.inicializar();
+      await repoCad.salvarPerfil(
+        PerfilEscalador(
+          autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+          autorNomePublico: 'Mariana',
+          userId: 'uuid-mariana',
+          accessToken: 'jwt-mariana',
+          refreshToken: 'refresh-mariana',
+        ),
+      );
+
+      var agora = DateTime.utc(2026, 12, 24, 10, 1, 0);
+      final authFake = ServicoAutenticacaoFake(repositorio: repoCad);
+      final clienteFake = ClienteInteracoesComunidadeFake();
+      final armazenamento = ArmazenamentoFilaInteracoes(preferencias: prefs);
+      final despachante = DespachanteFilaInteracoes(
+        repositorioCaderneta: repoCad,
+        servicoAutenticacao: authFake,
+        armazenamentoFila: armazenamento,
+        relogio: () => agora,
+      );
+
+      // 1. Envia comentário e voto com sucesso -> entram em itensOtimistasConfirmados com enviadoEm = 10:01
+      final comentario = ItemFilaInteracao.comentario(
+        id: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
+        picoId: picoPadrao,
+        autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+        autorNomePublico: 'Mariana',
+        escaladaUid: 'x8siJek3FiG3aB',
+        textoComentario: 'Beta original',
+      );
+      await despachante.enfileirarEDespachar(clienteFake, [
+        comentario,
+        ItemFilaInteracao.votoGrau(
+          picoId: picoPadrao,
+          autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+          autorNomePublico: 'Mariana',
+          escaladaUid: 'x8siJek3FiG3aB',
+          deltaGrau: 1,
+        ),
+      ]);
+      expect(despachante.itensPendentes, isEmpty);
+      expect(despachante.itensOtimistasConfirmados, hasLength(2));
+      expect(
+        despachante.itensOtimistasConfirmados.first.enviadoEm,
+        DateTime.utc(2026, 12, 24, 10, 1, 0),
+      );
+
+      // 2. Novo voto na mesma via (após 401 -> refresh -> 2xx às 10:02) substitui o voto anterior no overlay
+      agora = DateTime.utc(2026, 12, 24, 10, 2, 0);
+      clienteFake.filaErrosInsercao.add(
+        const ExcecaoHttpInteracoesComunidade(
+          codigoStatusHttp: 401,
+          message: 'JWT expirado',
+        ),
+      );
+      await despachante.enfileirarEDespachar(clienteFake, [
+        ItemFilaInteracao.votoGrau(
+          picoId: picoPadrao,
+          autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+          autorNomePublico: 'Mariana',
+          escaladaUid: 'x8siJek3FiG3aB',
+          deltaGrau: -1,
+        ),
+      ]);
+      final votosOverlay = despachante.itensOtimistasConfirmados
+          .where((e) => e.item.tipo == TipoFilaInteracao.votoGrau)
+          .toList();
+      expect(votosOverlay, hasLength(1));
+      expect(votosOverlay.single.item.deltaGrau, -1);
+      expect(votosOverlay.single.enviadoEm, DateTime.utc(2026, 12, 24, 10, 2));
+
+      // 3. Editar comentário que JÁ está em itensOtimistasConfirmados NÃO é absorvido:
+      //    envia PATCH real no PostgREST e grava em mutacoesOtimistasConfirmadas com enviadoEm = 10:03!
+      agora = DateTime.utc(2026, 12, 24, 10, 3, 0);
+      await despachante.registrarMutacao(
+        clienteFake,
+        MutacaoFilaInteracao.editarComentario(
+          alvoUid: comentario.id,
+          picoId: picoPadrao,
+          escaladaUid: 'x8siJek3FiG3aB',
+          autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+          novoTexto: 'Beta editada remotamente',
+        ),
+      );
+      expect(despachante.mutacoesPendentes, isEmpty);
+      expect(
+        clienteFake.itensInseridos
+            .firstWhere((i) => i.id == comentario.id)
+            .textoComentario,
+        'Beta editada remotamente',
+      );
+      expect(despachante.mutacoesOtimistasConfirmadas, hasLength(1));
+      expect(
+        despachante.mutacoesOtimistasConfirmadas.single.enviadoEm,
+        DateTime.utc(2026, 12, 24, 10, 3, 0),
+      );
+
+      // 4. Reabertura a frio reidrata ambos os overlays e expurgarOtimismoAte(10:02) remove <= 10:02
+      //    mantendo a mutação de 10:03 intacta (evita ressurreição em snapshot intermediário!)
+      final despachanteReaberto = DespachanteFilaInteracoes(
+        repositorioCaderneta: repoCad,
+        servicoAutenticacao: authFake,
+        armazenamentoFila: ArmazenamentoFilaInteracoes(preferencias: prefs),
+        relogio: () => agora,
+      );
+      await despachanteReaberto.garantirCarregada();
+      expect(despachanteReaberto.itensOtimistasConfirmados, hasLength(2));
+      expect(despachanteReaberto.mutacoesOtimistasConfirmadas, hasLength(1));
+
+      await despachanteReaberto.expurgarOtimismoAte(
+        picoPadrao,
+        DateTime.utc(2026, 12, 24, 10, 2, 0),
+      );
+      expect(despachanteReaberto.itensOtimistasConfirmados, isEmpty);
+      expect(despachanteReaberto.mutacoesOtimistasConfirmadas, hasLength(1));
+
+      await despachanteReaberto.expurgarOtimismoAte(
+        picoPadrao,
+        DateTime.utc(2026, 12, 24, 10, 10, 0),
+      );
+      expect(despachanteReaberto.mutacoesOtimistasConfirmadas, isEmpty);
     },
   );
 
@@ -125,7 +295,7 @@ void main() {
         ),
       );
       final authFake = ServicoAutenticacaoFake(repositorio: repoCaderneta);
-      final clienteFake = ClienteFilaInteracoesFake();
+      final clienteFake = ClienteInteracoesComunidadeFake();
       final armazenamento = ArmazenamentoFilaInteracoes(preferencias: prefs);
       final despachante = DespachanteFilaInteracoes(
         repositorioCaderneta: repoCaderneta,
@@ -137,12 +307,14 @@ void main() {
       clienteFake.erroSimulado = const SocketException('Offline inicial');
       final comOffline = ItemFilaInteracao.comentario(
         id: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
+        picoId: picoPadrao,
         autorIdPublico: 'c3Lk9P1x4Vw8Mn',
         autorNomePublico: 'Mariana',
         escaladaUid: 'x8siJek3FiG3aB',
         textoComentario: 'Rascunho offline',
       );
       final alertaOffline = ItemFilaInteracao.alertaSeguranca(
+        picoId: picoPadrao,
         autorIdPublico: 'c3Lk9P1x4Vw8Mn',
         autorNomePublico: 'Mariana',
         escaladaUid: 'x8siJek3FiG3aB',
@@ -159,6 +331,7 @@ void main() {
         clienteFake,
         MutacaoFilaInteracao.editarComentario(
           alvoUid: comOffline.id,
+          picoId: picoPadrao,
           escaladaUid: 'x8siJek3FiG3aB',
           autorIdPublico: 'c3Lk9P1x4Vw8Mn',
           novoTexto: 'Rascunho editado offline',
@@ -168,6 +341,7 @@ void main() {
         clienteFake,
         MutacaoFilaInteracao.editarAlerta(
           alvoUid: 'alertaOff00001',
+          picoId: picoPadrao,
           escaladaUid: 'x8siJek3FiG3aB',
           autorIdPublico: 'c3Lk9P1x4Vw8Mn',
           novaCategoria: CategoriaAlertaSeguranca.protecaoPrecaria,
@@ -188,6 +362,7 @@ void main() {
         clienteFake,
         MutacaoFilaInteracao.excluirComentario(
           alvoUid: comOffline.id,
+          picoId: picoPadrao,
           escaladaUid: 'x8siJek3FiG3aB',
           autorIdPublico: 'c3Lk9P1x4Vw8Mn',
         ),
@@ -196,6 +371,7 @@ void main() {
         clienteFake,
         MutacaoFilaInteracao.excluirAlerta(
           alvoUid: 'alertaOff00001',
+          picoId: picoPadrao,
           escaladaUid: 'x8siJek3FiG3aB',
           autorIdPublico: 'c3Lk9P1x4Vw8Mn',
         ),
@@ -207,12 +383,14 @@ void main() {
       clienteFake.erroSimulado = null;
       final comRemoto = ItemFilaInteracao.comentario(
         id: 'a17ac10b-58cc-4372-a567-0e02b2c3d479',
+        picoId: picoPadrao,
         autorIdPublico: 'c3Lk9P1x4Vw8Mn',
         autorNomePublico: 'Mariana',
         escaladaUid: 'x8siJek3FiG3aB',
         textoComentario: 'No ar',
       );
       final alertaRemoto = ItemFilaInteracao.alertaSeguranca(
+        picoId: picoPadrao,
         autorIdPublico: 'c3Lk9P1x4Vw8Mn',
         autorNomePublico: 'Mariana',
         escaladaUid: 'x8siJek3FiG3aB',
@@ -221,11 +399,11 @@ void main() {
       );
       clienteFake.semearItens([comRemoto, alertaRemoto]);
 
-      // Sem cliente (null), acumula e substitui mutação anterior do mesmo domínio
       await despachante.registrarMutacao(
         null,
         MutacaoFilaInteracao.editarComentario(
           alvoUid: comRemoto.id,
+          picoId: picoPadrao,
           escaladaUid: 'x8siJek3FiG3aB',
           autorIdPublico: 'c3Lk9P1x4Vw8Mn',
           novoTexto: 'Versão 1',
@@ -235,6 +413,7 @@ void main() {
         null,
         MutacaoFilaInteracao.editarAlerta(
           alvoUid: 'alertaRem00001',
+          picoId: picoPadrao,
           escaladaUid: 'x8siJek3FiG3aB',
           autorIdPublico: 'c3Lk9P1x4Vw8Mn',
           novaCategoria: CategoriaAlertaSeguranca.rochaAgarraInstavel,
@@ -245,6 +424,7 @@ void main() {
         null,
         MutacaoFilaInteracao.excluirComentario(
           alvoUid: comRemoto.id,
+          picoId: picoPadrao,
           escaladaUid: 'x8siJek3FiG3aB',
           autorIdPublico: 'c3Lk9P1x4Vw8Mn',
         ),
@@ -253,6 +433,7 @@ void main() {
         null,
         MutacaoFilaInteracao.editarComentario(
           alvoUid: comRemoto.id,
+          picoId: picoPadrao,
           escaladaUid: 'x8siJek3FiG3aB',
           autorIdPublico: 'c3Lk9P1x4Vw8Mn',
           novoTexto: 'Versão 2',
@@ -260,26 +441,12 @@ void main() {
       );
       expect(despachante.mutacoesPendentes, hasLength(2));
 
-      // Exercita 401 -> refresh ok na 1ª mutação, e 409 descartado na 2ª
-      clienteFake.filaErrosInsercao.addAll([
-        const ExcecaoHttpFilaInteracoes(
+      clienteFake.filaErrosInsercao.add(
+        const ExcecaoHttpInteracoesComunidade(
           codigoStatusHttp: 401,
           message: 'JWT expirado',
         ),
-        const ExcecaoHttpFilaInteracoes(
-          codigoStatusHttp: 409,
-          message: 'Conflito 409',
-        ),
-      ]);
-      // Na 1ª mutação (editarAlerta): 401 -> refresh -> sucesso (consome 2ª entrada se não cuidarmos: vamos colocar apenas 401 primeiro!)
-      clienteFake.filaErrosInsercao
-        ..clear()
-        ..add(
-          const ExcecaoHttpFilaInteracoes(
-            codigoStatusHttp: 401,
-            message: 'JWT expirado',
-          ),
-        );
+      );
       await despachante.drenar(clienteFake);
       expect(despachante.mutacoesPendentes, isEmpty);
       expect(
@@ -288,15 +455,20 @@ void main() {
             .textoComentario,
         'Versão 2',
       );
+      expect(despachante.mutacoesOtimistasConfirmadas, hasLength(2));
 
-      // Exercita 409 inicial, 401+409 na retentativa, 403+500 na retentativa, 500 inicial, 401+offline na retentativa e offline inicial
+      // Exercita 409 inicial, 401+409 na retentativa, 403+500 na retentativa, 500 inicial, 401+offline e offline direto
       clienteFake.filaErrosInsercao.add(
-        const ExcecaoHttpFilaInteracoes(codigoStatusHttp: 409, message: 'Dup'),
+        const ExcecaoHttpInteracoesComunidade(
+          codigoStatusHttp: 409,
+          message: 'Dup',
+        ),
       );
       await despachante.registrarMutacao(
         clienteFake,
         MutacaoFilaInteracao.excluirComentario(
           alvoUid: comRemoto.id,
+          picoId: picoPadrao,
           escaladaUid: 'x8siJek3FiG3aB',
           autorIdPublico: 'c3Lk9P1x4Vw8Mn',
         ),
@@ -304,59 +476,76 @@ void main() {
       expect(despachante.mutacoesPendentes, isEmpty);
 
       clienteFake.filaErrosInsercao.addAll([
-        const ExcecaoHttpFilaInteracoes(codigoStatusHttp: 401, message: '401'),
-        const ExcecaoHttpFilaInteracoes(codigoStatusHttp: 409, message: '409'),
+        const ExcecaoHttpInteracoesComunidade(
+          codigoStatusHttp: 401,
+          message: '401',
+        ),
+        const ExcecaoHttpInteracoesComunidade(
+          codigoStatusHttp: 409,
+          message: '409',
+        ),
       ]);
       await despachante.registrarMutacao(
         clienteFake,
         MutacaoFilaInteracao.excluirAlerta(
           alvoUid: 'alertaRem00001',
+          picoId: picoPadrao,
           escaladaUid: 'x8siJek3FiG3aB',
           autorIdPublico: 'c3Lk9P1x4Vw8Mn',
         ),
       );
       expect(despachante.mutacoesPendentes, isEmpty);
 
-      // 403 + 500 retém na fila; depois drena excluirComentario + excluirAlerta com sucesso
       clienteFake.filaErrosInsercao.addAll([
-        const ExcecaoHttpFilaInteracoes(codigoStatusHttp: 403, message: 'RLS'),
-        const ExcecaoHttpFilaInteracoes(codigoStatusHttp: 500, message: '500'),
+        const ExcecaoHttpInteracoesComunidade(
+          codigoStatusHttp: 403,
+          message: 'RLS',
+        ),
+        const ExcecaoHttpInteracoesComunidade(
+          codigoStatusHttp: 500,
+          message: '500',
+        ),
       ]);
       await despachante.registrarMutacao(
         clienteFake,
         MutacaoFilaInteracao.excluirComentario(
           alvoUid: comRemoto.id,
+          picoId: picoPadrao,
           escaladaUid: 'x8siJek3FiG3aB',
           autorIdPublico: 'c3Lk9P1x4Vw8Mn',
         ),
       );
       expect(despachante.mutacoesPendentes, hasLength(1));
 
-      // 500 inicial seguido de SocketException na próxima mutação
       await despachante.registrarMutacao(
         null,
         MutacaoFilaInteracao.excluirAlerta(
           alvoUid: 'alertaRem00001',
+          picoId: picoPadrao,
           escaladaUid: 'x8siJek3FiG3aB',
           autorIdPublico: 'c3Lk9P1x4Vw8Mn',
         ),
       );
       clienteFake.filaErrosInsercao.addAll([
-        const ExcecaoHttpFilaInteracoes(codigoStatusHttp: 500, message: '500'),
+        const ExcecaoHttpInteracoesComunidade(
+          codigoStatusHttp: 500,
+          message: '500',
+        ),
         const SocketException('Sem rede'),
       ]);
       await despachante.drenar(clienteFake);
       expect(despachante.mutacoesPendentes, hasLength(2));
 
-      // 401 seguido de SocketException na retentativa preserva itens subsequentes
       clienteFake.filaErrosInsercao.addAll([
-        const ExcecaoHttpFilaInteracoes(codigoStatusHttp: 401, message: '401'),
+        const ExcecaoHttpInteracoesComunidade(
+          codigoStatusHttp: 401,
+          message: '401',
+        ),
         const SocketException('Queda na retentativa'),
       ]);
       await despachante.drenar(clienteFake);
       expect(despachante.mutacoesPendentes, hasLength(2));
 
-      // Offline direto preserva ambos, e quando online drena excluirComentario + excluirAlerta!
       clienteFake.erroSimulado = const SocketException('Sem sinal');
       await despachante.drenar(clienteFake);
       expect(despachante.mutacoesPendentes, hasLength(2));
@@ -378,6 +567,7 @@ void main() {
       final armazenamentoPre = ArmazenamentoFilaInteracoes(preferencias: prefs);
       final votoDisco = ItemFilaInteracao.votoGrau(
         id: '11111111-1111-4111-8111-111111111111',
+        picoId: picoPadrao,
         autorIdPublico: 'c3Lk9P1x4Vw8Mn',
         autorNomePublico: 'Mariana',
         escaladaUid: 'x8siJek3FiG3aB',
@@ -398,7 +588,7 @@ void main() {
       );
 
       final authFake = ServicoAutenticacaoFake(repositorio: repoCaderneta);
-      final clienteFake = ClienteFilaInteracoesFake();
+      final clienteFake = ClienteInteracoesComunidadeFake();
       final armazenamento = ArmazenamentoFilaInteracoes(preferencias: prefs);
       final despachante = DespachanteFilaInteracoes(
         repositorioCaderneta: repoCaderneta,
@@ -430,6 +620,7 @@ void main() {
       // 2. Comentário editado, alerta excluído E novo item enfileirado enquanto o POST inicial está em trânsito
       final comEmVoo = ItemFilaInteracao.comentario(
         id: '22222222-2222-4222-8222-222222222222',
+        picoId: picoPadrao,
         autorIdPublico: 'c3Lk9P1x4Vw8Mn',
         autorNomePublico: 'Mariana',
         escaladaUid: 'x8siJek3FiG3aB',
@@ -437,6 +628,7 @@ void main() {
       );
       final alertaEmVoo = ItemFilaInteracao.alertaSeguranca(
         id: '33333333-3333-4333-8333-333333333333',
+        picoId: picoPadrao,
         autorIdPublico: 'c3Lk9P1x4Vw8Mn',
         autorNomePublico: 'Mariana',
         escaladaUid: 'x8siJek3FiG3aB',
@@ -465,6 +657,7 @@ void main() {
         clienteFake,
         MutacaoFilaInteracao.editarComentario(
           alvoUid: comEmVoo.id,
+          picoId: picoPadrao,
           escaladaUid: 'x8siJek3FiG3aB',
           autorIdPublico: 'c3Lk9P1x4Vw8Mn',
           novoTexto: 'Texto editado durante o POST',
@@ -473,6 +666,7 @@ void main() {
       // b) Novo voto chega em outra via durante a janela de rede -> deve ser preservado e enviado!
       final novoVotoDuranteRede = ItemFilaInteracao.votoGrau(
         id: '44444444-4444-4444-8444-444444444444',
+        picoId: picoPadrao,
         autorIdPublico: 'c3Lk9P1x4Vw8Mn',
         autorNomePublico: 'Mariana',
         escaladaUid: 'y9tjKfl4GjH4bC',
@@ -503,6 +697,7 @@ void main() {
       // c) Exclusão de comentário enquanto seu POST inicial está em voo -> despacha DELETE logo após o POST
       final comExcluirEmVoo = ItemFilaInteracao.comentario(
         id: '55555555-5555-4555-8555-555555555555',
+        picoId: picoPadrao,
         autorIdPublico: 'c3Lk9P1x4Vw8Mn',
         autorNomePublico: 'Mariana',
         escaladaUid: 'x8siJek3FiG3aB',
@@ -524,6 +719,7 @@ void main() {
         clienteFake,
         MutacaoFilaInteracao.excluirComentario(
           alvoUid: comExcluirEmVoo.id,
+          picoId: picoPadrao,
           escaladaUid: 'x8siJek3FiG3aB',
           autorIdPublico: 'c3Lk9P1x4Vw8Mn',
         ),
@@ -540,6 +736,7 @@ void main() {
       clienteFake.erroSimulado = const SocketException('Sem sinal');
       final rascunhoMariana = ItemFilaInteracao.comentario(
         id: '66666666-6666-4666-8666-666666666666',
+        picoId: picoPadrao,
         autorIdPublico: 'c3Lk9P1x4Vw8Mn',
         autorNomePublico: 'Mariana',
         escaladaUid: 'x8siJek3FiG3aB',
@@ -550,12 +747,15 @@ void main() {
 
       await despachante.removerPendentesDoAutor('c3Lk9P1x4Vw8Mn');
       expect(despachante.itensPendentes, isEmpty);
+      expect(despachante.itensOtimistasConfirmados, isEmpty);
+      expect(despachante.mutacoesOtimistasConfirmadas, isEmpty);
 
       // Defesa em profundidade: mesmo que restem em disco itens e mutações de outro autor, drenar() sob Usuário B jamais os reatribui nem publica
       await armazenamento.salvarItensPendentes([rascunhoMariana]);
       await armazenamento.salvarMutacoesPendentes([
         MutacaoFilaInteracao.editarComentario(
           alvoUid: 'a17ac10b-58cc-4372-a567-0e02b2c3d479',
+          picoId: picoPadrao,
           escaladaUid: 'x8siJek3FiG3aB',
           autorIdPublico: 'c3Lk9P1x4Vw8Mn',
           novoTexto: 'Mutação órfã de Mariana',
@@ -589,17 +789,117 @@ void main() {
       // Reconciliação 403 do mesmo userId atualiza mutações pendentes do próprio usuário
       authFake.autorIdPublicoRemotoReconciliado = 'p9PedroCanonic';
       clienteFake.filaErrosInsercao.add(
-        const ExcecaoHttpFilaInteracoes(codigoStatusHttp: 403, message: 'RLS'),
+        const ExcecaoHttpInteracoesComunidade(
+          codigoStatusHttp: 403,
+          message: 'RLS',
+        ),
       );
       await despachanteUsuarioB.registrarMutacao(
         clienteFake,
         MutacaoFilaInteracao.excluirAlerta(
           alvoUid: 'alertaPedro001',
+          picoId: picoPadrao,
           escaladaUid: 'x8siJek3FiG3aB',
           autorIdPublico: 'd4Ml0Q2y5Wx9No',
         ),
       );
       expect(despachanteUsuarioB.mutacoesPendentes, isEmpty);
+    },
+  );
+
+  test(
+    'não drena fila em carência, interrompe drenagem em 403 de carência sem Sentry e limpa tudo em limparDadosContaLocal',
+    () async {
+      AppLogger.resetForTesting();
+      addTearDown(AppLogger.resetForTesting);
+      final errosSentry = <String>[];
+      AppLogger.instance.aoRegistrarErroOuCrash =
+          (erro, st, msg, {required fatal}) => errosSentry.add(msg);
+
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final repoCad = RepositorioCadernetaLocal(preferencias: prefs);
+      await repoCad.inicializar();
+      await repoCad.salvarPerfil(
+        PerfilEscalador(
+          autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+          autorNomePublico: 'Mariana',
+          userId: 'uuid-carencia-fila',
+          accessToken: 'jwt-inicial',
+          exclusaoAgendadaEm: DateTime.utc(2026, 12, 31, 4, 15),
+        ),
+      );
+
+      final authFake = ServicoAutenticacaoFake(repositorio: repoCad);
+      final armazenamento = ArmazenamentoFilaInteracoes(preferencias: prefs);
+      final despachante = DespachanteFilaInteracoes(
+        repositorioCaderneta: repoCad,
+        servicoAutenticacao: authFake,
+        armazenamentoFila: armazenamento,
+      );
+      final clienteFake = ClienteInteracoesComunidadeFake();
+
+      final item = ItemFilaInteracao.votoGrau(
+        picoId: picoPadrao,
+        autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+        autorNomePublico: 'Mariana',
+        escaladaUid: 'x8siJek3FiG3aB',
+        deltaGrau: 1,
+      );
+      await despachante.enfileirarEDespachar(clienteFake, [item]);
+      expect(clienteFake.itensInseridos, isEmpty);
+      expect(despachante.itensPendentes, hasLength(1));
+
+      await repoCad.salvarPerfil(
+        repoCad.obterPerfil().copyWith(limparExclusaoAgendadaEm: true),
+      );
+      authFake.aoGarantirSessao = ({required bool forcarRenovacaoToken}) async {
+        final emCarencia = repoCad.obterPerfil().copyWith(
+          exclusaoAgendadaEm: DateTime.utc(2026, 12, 31, 4, 15),
+        );
+        await repoCad.salvarPerfil(emCarencia);
+        return emCarencia;
+      };
+      clienteFake.filaErrosInsercao.add(
+        const ExcecaoHttpInteracoesComunidade(
+          codigoStatusHttp: 403,
+          message: 'RLS',
+        ),
+      );
+      await despachante.drenar(clienteFake);
+      expect(errosSentry, isEmpty);
+      expect(despachante.itensPendentes, hasLength(1));
+
+      await repoCad.salvarPerfil(
+        repoCad.obterPerfil().copyWith(limparExclusaoAgendadaEm: true),
+      );
+      await despachante.limparDadosContaLocal();
+      expect(despachante.itensPendentes, isEmpty);
+      expect(despachante.mutacoesPendentes, isEmpty);
+      expect(despachante.itensOtimistasConfirmados, isEmpty);
+      expect(despachante.mutacoesOtimistasConfirmadas, isEmpty);
+
+      await despachante.registrarMutacao(
+        null,
+        MutacaoFilaInteracao.excluirComentario(
+          alvoUid: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
+          picoId: picoPadrao,
+          escaladaUid: 'x8siJek3FiG3aB',
+          autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+        ),
+      );
+      clienteFake.filaErrosInsercao.add(
+        const ExcecaoHttpInteracoesComunidade(
+          codigoStatusHttp: 403,
+          message: 'RLS',
+        ),
+      );
+      await despachante.drenar(clienteFake);
+      expect(errosSentry, isEmpty);
+      expect(despachante.mutacoesPendentes, hasLength(1));
+
+      await despachante.limparDadosContaLocal();
+      expect(despachante.mutacoesPendentes, isEmpty);
     },
   );
 }

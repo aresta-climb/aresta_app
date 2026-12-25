@@ -18,8 +18,11 @@ class RepositorioInteracoesViaFake implements RepositorioInteracoesVia {
   final List<AlertaContribuidoCaderneta> _meusAlertas = [];
   final ValueNotifier<int> _versao = ValueNotifier<int>(0);
 
-  /// Lista de `escaladaUid` sincronizados via [sincronizarEscalada].
+  /// Lista de `escaladaUid` sincronizados via [sincronizarEscalada] ou [sincronizarEscaladasEmLote].
   final List<String> escaladasSincronizadas = [];
+
+  /// Lista de `picoId` recebidos nas chamadas de sincronização e escrita.
+  final List<String> picosRecebidos = [];
 
   /// Indica se o usuário simulado está autenticado para votar e interagir com alertas.
   bool autenticadoSimulado = true;
@@ -79,27 +82,32 @@ class RepositorioInteracoesViaFake implements RepositorioInteracoesVia {
   @override
   Future<void> sincronizarEscalada(
     String escaladaUid, {
+    required String picoId,
     int? codigoGrauOficial,
     bool ehBoulder = false,
   }) async {
     if (erroSimulado != null) {
       throw erroSimulado!;
     }
+    picosRecebidos.add(picoId);
     escaladasSincronizadas.add(escaladaUid);
   }
 
   @override
   Future<void> sincronizarEscaladasEmLote(
-    Iterable<String> escaladaUids,
-  ) async {
+    Iterable<String> escaladaUids, {
+    required String picoId,
+  }) async {
     if (erroSimulado != null) {
       throw erroSimulado!;
     }
+    picosRecebidos.add(picoId);
     escaladasSincronizadas.addAll(escaladaUids);
   }
 
   @override
   Future<void> registrarAvaliacaoAscensao({
+    required String picoId,
     required String escaladaUid,
     int? deltaGrau,
     int? codigoGrauOficial,
@@ -111,6 +119,7 @@ class RepositorioInteracoesViaFake implements RepositorioInteracoesVia {
     if (erroSimulado != null) {
       throw erroSimulado!;
     }
+    picosRecebidos.add(picoId);
     final atual = obterDadosEscalada(escaladaUid);
     final registrarVoto =
         deltaGrau != null && (estiloAscensao == null || estiloAscensao.isCadena);
@@ -170,6 +179,7 @@ class RepositorioInteracoesViaFake implements RepositorioInteracoesVia {
 
   @override
   Future<void> editarComentario({
+    required String picoId,
     required String escaladaUid,
     required String comentarioUid,
     required String novoTexto,
@@ -177,6 +187,7 @@ class RepositorioInteracoesViaFake implements RepositorioInteracoesVia {
     if (erroSimulado != null) {
       throw erroSimulado!;
     }
+    picosRecebidos.add(picoId);
     _dados[escaladaUid] = obterDadosEscalada(escaladaUid).comComentarioEditado(
       comentarioUid: comentarioUid,
       autorIdPublico: autorIdSimulado,
@@ -187,12 +198,14 @@ class RepositorioInteracoesViaFake implements RepositorioInteracoesVia {
 
   @override
   Future<void> excluirComentario({
+    required String picoId,
     required String escaladaUid,
     required String comentarioUid,
   }) async {
     if (erroSimulado != null) {
       throw erroSimulado!;
     }
+    picosRecebidos.add(picoId);
     _dados[escaladaUid] = obterDadosEscalada(escaladaUid).semComentarioDoAutor(
       comentarioUid: comentarioUid,
       autorIdPublico: autorIdSimulado,
@@ -202,6 +215,7 @@ class RepositorioInteracoesViaFake implements RepositorioInteracoesVia {
 
   @override
   Future<AlertaSegurancaVia> reportarAlerta({
+    required String picoId,
     required String escaladaUid,
     required CategoriaAlertaSeguranca categoria,
     String? detalhe,
@@ -209,9 +223,11 @@ class RepositorioInteracoesViaFake implements RepositorioInteracoesVia {
     if (erroSimulado != null) {
       throw erroSimulado!;
     }
+    picosRecebidos.add(picoId);
     final atual = obterDadosEscalada(escaladaUid);
     final novo = AlertaSegurancaVia.criar(
       escaladaUid: escaladaUid,
+      picoId: picoId,
       categoria: categoria,
       detalhe: detalhe,
       autorIdPublico: autorIdSimulado,
@@ -235,6 +251,7 @@ class RepositorioInteracoesViaFake implements RepositorioInteracoesVia {
 
   @override
   Future<AlertaSegurancaVia> editarAlerta({
+    required String picoId,
     required String escaladaUid,
     required String alertaUid,
     required CategoriaAlertaSeguranca novaCategoria,
@@ -243,6 +260,7 @@ class RepositorioInteracoesViaFake implements RepositorioInteracoesVia {
     if (erroSimulado != null) {
       throw erroSimulado!;
     }
+    picosRecebidos.add(picoId);
     if (!_dados.containsKey(escaladaUid)) {
       final idxMeu = _meusAlertas.indexWhere((m) => m.alerta.uid == alertaUid);
       if (idxMeu >= 0) {
@@ -274,12 +292,14 @@ class RepositorioInteracoesViaFake implements RepositorioInteracoesVia {
 
   @override
   Future<void> excluirAlerta({
+    required String picoId,
     required String escaladaUid,
     required String alertaUid,
   }) async {
     if (erroSimulado != null) {
       throw erroSimulado!;
     }
+    picosRecebidos.add(picoId);
     if (!_dados.containsKey(escaladaUid)) {
       final idxMeu = _meusAlertas.indexWhere((m) => m.alerta.uid == alertaUid);
       if (idxMeu >= 0) {
@@ -298,6 +318,7 @@ class RepositorioInteracoesViaFake implements RepositorioInteracoesVia {
 
   @override
   Future<void> confirmarAlerta({
+    required String picoId,
     required String escaladaUid,
     required String alertaUid,
     required bool aindaEstaLa,
@@ -305,6 +326,7 @@ class RepositorioInteracoesViaFake implements RepositorioInteracoesVia {
     if (erroSimulado != null) {
       throw erroSimulado!;
     }
+    picosRecebidos.add(picoId);
     final atual = obterDadosEscalada(escaladaUid);
     final lista = List<AlertaSegurancaVia>.from(atual.alertasAtivos);
     final idx = lista.indexWhere((a) => a.uid == alertaUid);
@@ -345,5 +367,13 @@ class RepositorioInteracoesViaFake implements RepositorioInteracoesVia {
       );
       _versao.value++;
     }
+  }
+
+  @override
+  Future<void> limparDadosContaLocal() async {
+    _dados.clear();
+    _votosUsuario.clear();
+    _meusAlertas.clear();
+    _versao.value++;
   }
 }

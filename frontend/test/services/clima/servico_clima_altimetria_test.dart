@@ -870,5 +870,132 @@ void main() {
         );
       },
     );
+
+    test(
+      'aplica cooldown diferenciado pós-falha (30s conectividade / 5min erro HTTP definitivo), envia fingerprint estável e permite bypass com forcar=true',
+      () async {
+        var agora = DateTime.utc(2026, 12, 25, 11, 0);
+        final errosCapturados = <Map<String, dynamic>>[];
+        AppLogger.instance.sentryCaptureOverride = (
+          excecao, {
+          stackTrace,
+          reason,
+          fatal = false,
+          contextosExtras,
+          fingerprint,
+        }) async {
+          errosCapturados.add({
+            'excecao': excecao,
+            'reason': reason,
+            'fatal': fatal,
+            'fingerprint': fingerprint,
+          });
+        };
+
+        final fakeRemoto = ClienteClimaAltimetriaFake(
+          snapshotInicial: SnapshotClimaAltimetria(
+            geradoEm: agora,
+            bolhasChuva: const [],
+            altimetriaPorPico: const {
+              'pico_a': CotaAltimetricaPico(
+                altitudeBaseMetros: 300,
+                altitudePicoMetros: 800,
+              ),
+            },
+          ),
+        );
+
+        final servico = ServicoClimaAltimetria(
+          armazenamento: ArmazenamentoClimaMemoriaFake(),
+          fonteRemota: fakeRemoto,
+          relogioUtc: () => agora,
+        );
+        addTearDown(servico.dispose);
+        await servico.inicializar();
+
+        // 1. Falha de conectividade -> cooldown de 30s
+        fakeRemoto.erroSimulado = const SocketException('Sem rede');
+        expect(await servico.sincronizarSeNecessario(), isFalse);
+        expect(fakeRemoto.totalChamadas, equals(1));
+
+        agora = agora.add(const Duration(seconds: 29));
+        expect(await servico.sincronizarSeNecessario(), isFalse);
+        expect(fakeRemoto.totalChamadas, equals(1));
+
+        // Após 30s tenta novamente -> agora encontra HTTP 404 definitivo -> cooldown de 5 min + fingerprint estável
+        agora = agora.add(const Duration(seconds: 1));
+        fakeRemoto.erroSimulado = HttpException(
+          'Erro HTTP 404 ao consultar /rest/v1/snapshots_altimetria_picos (atual).',
+          uri: Uri.parse(
+            'https://yzkhiaoqtxvvcyyuwmqg.supabase.co/rest/v1/snapshots_altimetria_picos?slot=eq.atual&limit=1',
+          ),
+        );
+        expect(await servico.sincronizarSeNecessario(), isFalse);
+        expect(fakeRemoto.totalChamadas, equals(2));
+        expect(errosCapturados, hasLength(1));
+        expect(
+          errosCapturados.last['fingerprint'],
+          equals([
+            'servico-clima-altimetria',
+            'HttpException',
+            'yzkhiaoqtxvvcyyuwmqg.supabase.co/rest/v1/snapshots_altimetria_picos',
+            'http-404',
+          ]),
+        );
+
+        // Dentro dos 5 min, chamadas automáticas são suprimidas sem repetir requisição nem evento Sentry
+        agora = agora.add(const Duration(minutes: 4, seconds: 59));
+        expect(await servico.sincronizarSeNecessario(), isFalse);
+        expect(fakeRemoto.totalChamadas, equals(2));
+        expect(errosCapturados, hasLength(1));
+
+        // forcar: true fura o cooldown imediatamente
+        expect(await servico.sincronizarSeNecessario(forcar: true), isFalse);
+        expect(fakeRemoto.totalChamadas, equals(3));
+
+        // Após 5 min do erro, volta a tentar e sucesso limpa o cooldown (também testa histórico falhando com cooldown de 5 min)
+        agora = agora.add(const Duration(minutes: 5));
+        fakeRemoto.erroSimulado = null;
+        fakeRemoto.erroHistoricoSimulado = HttpException(
+          'Erro HTTP 500 ao consultar /rest/v1/historico_chuva_picos.',
+          uri: Uri.parse(
+            'https://yzkhiaoqtxvvcyyuwmqg.supabase.co/rest/v1/historico_chuva_picos?data=gte.2026-12-11',
+          ),
+        );
+        expect(await servico.sincronizarSeNecessario(), isTrue);
+        expect(fakeRemoto.totalChamadas, equals(4));
+        expect(fakeRemoto.totalChamadasHistorico, equals(1));
+        expect(
+          errosCapturados.last['fingerprint'],
+          equals([
+            'servico-clima-historico',
+            'HttpException',
+            'yzkhiaoqtxvvcyyuwmqg.supabase.co/rest/v1/historico_chuva_picos',
+            'http-500',
+          ]),
+        );
+
+        // Nova sincronização após 2 min (forçando só altimetria via novo pico) não repete histórico dentro do cooldown de 5 min
+        agora = agora.add(const Duration(minutes: 2));
+        expect(
+          await servico.sincronizarSeNecessario(
+            idsPicosCatalogo: const ['pico_novo_sem_alt'],
+          ),
+          isTrue,
+        );
+        expect(fakeRemoto.totalChamadasHistorico, equals(1));
+
+        // Após 5 min da falha do histórico, retoma a consulta de histórico e grava com sucesso
+        agora = agora.add(const Duration(minutes: 3));
+        fakeRemoto.erroHistoricoSimulado = null;
+        expect(
+          await servico.sincronizarSeNecessario(
+            idsPicosCatalogo: const ['pico_novo_sem_alt'],
+          ),
+          isTrue,
+        );
+        expect(fakeRemoto.totalChamadasHistorico, equals(2));
+      },
+    );
   });
 }

@@ -358,12 +358,14 @@ class _GlobalSearchState extends State<GlobalSearch> {
       } else {
         final primeiraVisita = await RegistroPrimeiraVisita.instancia
             .registrarEVerificarPrimeiraVisita(idSlug);
+        final statusDownload = isDownloaded ? 'offline' : 'online';
         TelemetryService.instance.logAcaoCroqui(
           idSlug,
           'abrir_croqui',
           origem: 'busca_global',
-          modoAcesso: isDownloaded ? 'offline' : 'online',
+          modoAcesso: statusDownload,
           primeiraVisita: primeiraVisita,
+          detalhe: statusDownload,
         );
       }
 

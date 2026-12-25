@@ -149,6 +149,50 @@ bool ehErroEntradaUsuarioServidor(Map<String, dynamic> mapa) {
   return false;
 }
 
+/// Códigos retornados por GoTrue que indicam sessão definitivamente revogada ou conta purgada.
+const Set<String> _codigosSessaoRevogada = <String>{
+  'refresh_token_not_found',
+  'session_not_found',
+  'invalid_grant',
+  'user_not_found',
+  'bad_jwt',
+};
+
+/// Extrai o código estruturado de erro retornado por GoTrue ou PostgREST.
+///
+/// Respeita estritamente a precedência: `error_code` (string GoTrue) →
+/// `code` apenas quando `String` (PostgREST, ignorando o status numérico do GoTrue) →
+/// `error` (string GoTrue).
+String? extrairCodigoErroServidorAutenticacao(Map<String, dynamic> mapa) {
+  final errorCode = mapa['error_code'];
+  if (errorCode is String && errorCode.trim().isNotEmpty) {
+    return errorCode.trim();
+  }
+  final code = mapa['code'];
+  if (code is String && code.trim().isNotEmpty) {
+    return code.trim();
+  }
+  final error = mapa['error'];
+  if (error is String && error.trim().isNotEmpty) {
+    return error.trim();
+  }
+  return null;
+}
+
+/// Indica se a resposta de renovação de token sinaliza sessão definitivamente revogada ou purgada.
+bool ehSessaoRevogadaServidorAutenticacao({
+  required int statusCode,
+  required String? codigoErro,
+}) {
+  final normalizado = codigoErro?.trim().toLowerCase();
+  if (normalizado == null || normalizado.isEmpty) return false;
+  if ((statusCode == 400 || statusCode == 401) &&
+      _codigosSessaoRevogada.contains(normalizado)) {
+    return true;
+  }
+  return statusCode == 403 && normalizado == 'user_banned';
+}
+
 /// Gera um `rawNonce` criptograficamente seguro para vinculação de sessões OIDC (`id_token`).
 String gerarRawNonceOidc([int tamanho = 32]) {
   const caracteres =

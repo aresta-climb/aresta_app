@@ -20,14 +20,14 @@ aresta_app/
 
 > **Fronteiras do Ecossistema Aresta**:
 > - **Submódulos neste repositório**: `frontend/lib/aresta_api/` (contratos canônicos `.proto`, `.sql`, OpenAPI 3.1, PEAs e bindings Dart gerados) e `frontend/legal/repo/` (Termos de Uso, Política de Privacidade e portal `arestaclimb.com`).
-> - **Infraestrutura de Backend (`aresta-climb/aresta_backend`)**: todas as Supabase Edge Functions (`sincronizar-clima-picos`, `app-feedback`, `git-proxy`, `create-pr`), migrations PostgreSQL (`supabase/migrations/`), regras PowerSync e Cloudflare Workers (`catalogo`, `app-links`, `previa`, `feedback`, `alertas`, `fixalog`) residem exclusivamente no repositório `aresta_backend`.
-> - **Base de Croquis e Editor (`aresta-climb/aresta_db`)**: acervo aberto de croquis/interações, Aresta Editor Desktop e pipeline de compilação `.binarypb` e `catalogo.db`.
+> - **Infraestrutura de Backend (`aresta-climb/aresta_backend`)**: todas as Supabase Edge Functions (`atualizar-dados-dinamicos`, `app-feedback`, `git-proxy`, `create-pr`), migrations PostgreSQL (`supabase/migrations/`), regras PowerSync e Cloudflare Workers (`catalogo`, `dinamico`, `app-links`, `previa`, `feedback`, `alertas`, `fixalog`) residem exclusivamente no repositório `aresta_backend`.
+> - **Base de Croquis e Editor (`aresta-climb/aresta_db`)**: acervo aberto de croquis, Aresta Editor Desktop e pipeline de compilação `.binarypb` e `catalogo.db`.
 
 ---
 
 ## Visão Geral
 
-O Aresta Climb distribui croquis, betas, mapas de setores, coordenadas GPS e descrições de picos para uso sem conexão de rede em campo, com suporte multilíngue reativo offline em **Português**, **English**, **Español**, **Deutsch** e **Nederlands**. O aplicativo também inclui perfil de escalador, caderneta de ascensões, votação de consenso de grau e alertas de risco nas vias, com sincronização em nuvem via Supabase.
+O Aresta Climb distribui croquis, betas, mapas de setores, coordenadas GPS e descrições de picos para uso sem conexão de rede em campo, com suporte multilíngue reativo offline em **Português**, **English**, **Español**, **Deutsch** e **Nederlands**. O aplicativo também inclui perfil de escalador, caderneta de ascensões, votação de consenso de grau e alertas de risco nas vias — com leitura pública 100% em borda/offline via `dinamico.arestaclimb.com` (ODbL 1.0) e escrita autenticada em nuvem via Supabase (`interacoes_comunidade`).
 
 Os dados dos guias usam arquivos `.binarypb` (Protocol Buffers) e imagens WebP, distribuídos pela CDN ou por sessão WebSocket do Editor Desktop.
 

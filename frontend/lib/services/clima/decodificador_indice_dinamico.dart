@@ -8,6 +8,8 @@ import 'package:protobuf/protobuf.dart' show PbFieldType;
 
 import '../../aresta_api/proto/generated/dinamico.pb.dart';
 import '../../data/modelos/modelos_clima_pico.dart';
+import '../../utils/gerador_uid.dart' as gerador_uid;
+import 'decodificador_comunidade_dinamica.dart';
 
 /// Utilitários de acesso sobre [ResumoDinamicoPico] validado pelo [DecodificadorIndiceDinamico].
 extension ResumoDinamicoPicoExtensao on ResumoDinamicoPico {
@@ -20,8 +22,9 @@ extension ResumoDinamicoPicoExtensao on ResumoDinamicoPico {
   }
 }
 
-/// Decodificador e validador canônico de `IndiceDinamico` (`v1/indice.binarypb`) e
-/// `PrevisaoPicoDetalhada` (`v1/picos/{pico_id}/previsao.binarypb`) com validação Fail-Fast.
+/// Decodificador e validador canônico de `IndiceDinamico` (`v1/indice.binarypb`),
+/// `PrevisaoPicoDetalhada` (`v1/picos/{pico_id}/previsao.binarypb`) e
+/// `ComunidadePico` (`v1/picos/{pico_id}/comunidade.binarypb`) com validação Fail-Fast.
 ///
 /// Delega a desserialização Protobuf e as checagens de contrato, unicidade e segurança para
 /// um Isolate dedicado via [Isolate.run], preservando o orçamento de meio frame do UI Isolate
@@ -29,19 +32,24 @@ extension ResumoDinamicoPicoExtensao on ResumoDinamicoPico {
 /// redundantes e jamais fabricando zeros sobre sentinelas IEEE-754 `NaN` ou `-1`.
 abstract final class DecodificadorIndiceDinamico {
   /// Padrão seguro exigido para identificadores de pico usados em caminhos de disco e URLs.
-  static final RegExp regexPicoIdValido = RegExp(r'^[A-Za-z0-9_-]+$');
+  static final RegExp regexPicoIdValido = gerador_uid.regexPicoIdValido;
 
   /// Padrão canônico para checksums SHA-256 hexadecimais minúsculos (64 caracteres).
   static final RegExp regexSha256Hex = RegExp(r'^[0-9a-f]{64}$');
 
   static final RegExp _regexDataLocal = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 
+  /// Limite máximo de caracteres para comentários públicos de beta.
+  static const int limiteTextoComentarioComunidade =
+      DecodificadorComunidadeDinamica.limiteTextoComentarioComunidade;
+
+  /// Limite máximo de caracteres para detalhe textual de alertas de segurança.
+  static const int limiteDetalheAlertaComunidade =
+      DecodificadorComunidadeDinamica.limiteDetalheAlertaComunidade;
+
   /// Valida [picoId] contra [regexPicoIdValido], lançando [FormatException] se inseguro.
-  static void validarPicoId(String picoId) {
-    if (!regexPicoIdValido.hasMatch(picoId)) {
-      throw FormatException('pico_id inválido ou inseguro: "$picoId".');
-    }
-  }
+  static void validarPicoId(String picoId) =>
+      gerador_uid.validarPicoIdSeguro(picoId);
 
   /// Valida [caminho] contra traversal/esquemas/nomes reservados e retorna o nome-base seguro.
   static String extrairNomeArquivoSeguro(String caminho) {
@@ -225,6 +233,15 @@ abstract final class DecodificadorIndiceDinamico {
     }
     return previsao;
   }
+
+  /// Decodifica e valida `ComunidadePico` em segundo plano via [Isolate.run].
+  static Future<ComunidadePico> decodificarComunidadeEmSegundoPlano(
+    Uint8List bytes,
+  ) => DecodificadorComunidadeDinamica.decodificarEmSegundoPlano(bytes);
+
+  /// Executa desserialização Protobuf e validação estrita Fail-Fast de `ComunidadePico`.
+  static ComunidadePico decodificarComunidadeSincrono(Uint8List bytes) =>
+      DecodificadorComunidadeDinamica.decodificarSincrono(bytes);
 
   static void _validarENormalizarResumosPicos(IndiceDinamico indice) {
     final picosVistos = <String>{};

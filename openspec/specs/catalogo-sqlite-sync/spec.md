@@ -52,11 +52,15 @@ Quando `versao_local` divergir de `versao_destino`, o sincronizador DEVE (MUST) 
 - **THEN** o repositório adiciona automaticamente as colunas ausentes via `ALTER TABLE catalogo_croquis ADD COLUMN` preservando integralmente os registros já armazenados.
 
 ### Requirement: Fallback para Download Completo (`full_download`)
-Quando o endpoint `/sync` retornar `acao: "full_download"`, quando `versao_local` estiver vazia ou quando a API de deltas falhar, o sistema DEVE (MUST) realizar o download do arquivo completo `$baseUrl/catalogo.db` para um arquivo temporário (`.tmp`), validar sua abertura SQLite e substituir atomicamente o `catalogo.db` local.
+Em downloads integrais de `$baseUrl/catalogo.db` (`full_download`, `versao_local` vazia, falha de deltas ou prévia experimental), o sistema MUST baixar para `.tmp` e validar em background o cabeçalho SQLite (`"SQLite format 3\x00"`) e `PRAGMA quick_check == "ok"` antes da substituição atômica.
 
 #### Scenario: Histórico de versão desconhecido no servidor (`full_download`)
-- **WHEN** o endpoint `/sync` responde com `acao: "full_download"`
-- **THEN** o sincronizador baixa `$baseUrl/catalogo.db` em arquivo temporário, fecha a conexão ativa do `sqflite`, substitui o arquivo `catalogo.db` atomicamente e reabre a conexão na nova versão.
+- **WHEN** o endpoint `/sync` responde com `acao: "full_download"` e os bytes baixados possuem cabeçalho SQLite válido e `PRAGMA quick_check == "ok"`
+- **THEN** o sincronizador valida o `.tmp` fora da thread principal, fecha a conexão ativa, substitui `catalogo.db` atomicamente e reabre a conexão na nova versão
+
+#### Scenario: Payload truncado ou HTML de portal cativo recebido no lugar de `catalogo.db`
+- **WHEN** o download de `$baseUrl/catalogo.db` retorna bytes sem o cabeçalho `"SQLite format 3\x00"` ou reprovados no `PRAGMA quick_check`
+- **THEN** o sistema MUST remover o arquivo `.tmp`, preservar o `catalogo.db` anterior intacto e registrar a falha de integridade na observabilidade
 
 ### Requirement: Isolamento e Sincronização Direta do `catalogo.db` no Modo Experimental
 No Modo Experimental, o `RepositorioCatalogo` DEVE (MUST) usar o arquivo isolado `<docs>/editor/experimental/catalogo.db` e o `SyncService` DEVE (MUST) sincronizá-lo baixando diretamente `$baseUrl/catalogo.db?v=<versaoCatalogo>` do servidor do Editor Desktop (LAN ou Cloudflare Relay) sempre que o arquivo experimental local não existir ou sua `versao_catalogo` divergir de `indice.versaoCatalogo`, sem consultar o endpoint de deltas de produção e sem extrair o preload oficial.
@@ -79,3 +83,10 @@ O `RepositorioCatalogo` DEVE (MUST) serializar as operações de abertura, leitu
 #### Scenario: Substituição atômica de banco sem colisão com leituras concorrentes
 - **WHEN** `substituirBancoCompleto` é executado concorrentemente com chamadas de leitura (`listarCroquis`, `listarEntidadesDetalhadas` ou `obterIdSlugPorUid`)
 - **THEN** o `RepositorioCatalogo` serializa o fechamento, a limpeza de resíduos `-wal`/`-shm`/`-journal` e a renomeação do `.tmp` antes de permitir que novas leituras abram a conexão SQLite.
+
+### Requirement: Consulta Relacional em Lote por Conjunto de UIDs (`obterItensPorUids`)
+O `RepositorioCatalogo` DEVE (MUST) expor o método serializado `obterItensPorUids(Iterable<String> uids)` executando consulta parametrizada `WHERE e.uid IN (?, ...)` fatiada em lotes seguros abaixo do limite de variáveis do SQLite (`<= 500` UIDs por fatia), e `CatalogoViasCaderneta.atualizar` DEVE (MUST) resolver todos os UIDs ausentes do cache de memória por meio dessa consulta em lote em vez de executar chamadas `N+1` individuais a `obterItemPorUid`.
+
+#### Scenario: Hidratação da caderneta com múltiplas ascensões inéditas no cache
+- **WHEN** `CatalogoViasCaderneta.atualizar` processa uma lista de ascensões contendo múltiplos `viaId`s distintos ainda não presentes no cache em memória
+- **THEN** o serviço resolve todos os UIDs faltantes via `RepositorioCatalogo.obterItensPorUids` em consulta(s) em lote `WHERE e.uid IN (...)` sem disparar uma query SQLite separada por via.

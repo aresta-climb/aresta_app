@@ -239,7 +239,7 @@ class EditorDeCroqui {
       if (host == dominioPrevia) {
         return true;
       }
-      if (_isHostRedeLocalPrivada(host)) {
+      if (ehIpv4PrivadoRfc1918(host)) {
         return true;
       }
     }
@@ -293,8 +293,6 @@ class EditorDeCroqui {
     }
     return 'http://${uri.host}:${uri.port}';
   }
-
-  static bool _isHostRedeLocalPrivada(String host) => ehIpv4PrivadoRfc1918(host);
 
   static bool _ehHandshakeEditorValido(String corpo) {
     try {

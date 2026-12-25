@@ -1,12 +1,41 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:io';
 import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/aresta_api/openapi/generated/dart/idiomas_oficiais.dart';
+import 'package:frontend/i18n/generated/strings.g.dart';
 import 'package:frontend/idioma/catalogo_idiomas_app.dart';
 
 void main() {
   group('IdiomaApp (Catálogo Oficial dos 9 Idiomas - PEA-0023)', () {
+    test('mantém paridade exata 1:1 entre IdiomaApp, AppLocale (slang), pastas i18n e idiomasOficiaisAresta de aresta_api', () {
+      expect(
+        IdiomaApp.values.map((e) => e.codigoIso).toList(),
+        idiomasOficiaisAresta,
+      );
+      expect(
+        AppLocale.values.map((e) => e.languageCode).toSet(),
+        idiomasOficiaisAresta.toSet(),
+      );
+      expect(AppLocale.values.length, idiomasOficiaisAresta.length);
+
+      final dirI18n = Directory('lib/i18n').existsSync()
+          ? Directory('lib/i18n')
+          : Directory('frontend/lib/i18n');
+      final pastasIdiomas = dirI18n
+          .listSync()
+          .whereType<Directory>()
+          .map((d) => d.uri.pathSegments.where((s) => s.isNotEmpty).last)
+          .where((nome) => nome != 'generated')
+          .map((nome) => nome.split('-').first.toLowerCase())
+          .toList()
+        ..sort();
+      final esperadosOrdenados = List<String>.from(idiomasOficiaisAresta)..sort();
+      expect(pastasIdiomas, esperadosOrdenados);
+    });
+
     test('expõe exatamente os 9 idiomas oficiais com tag BCP 47, sigla ISO, nome autônimo e flag RTL', () {
       expect(
         IdiomaApp.values.map((e) => e.codigoBcp47).toList(),

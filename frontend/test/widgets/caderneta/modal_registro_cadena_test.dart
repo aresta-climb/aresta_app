@@ -381,6 +381,7 @@ void main() {
         final vm = RegistroCadenaViewModel(
           escaladaUid: 'x8siJek3FiG3aB',
           nomeEscalada: 'Via Deslize',
+          picoId: 'pedra_rachada',
           grauSugerido: GrauVia_GrauVia.BR_7A.value,
           codigoGrauOficial: GrauVia_GrauVia.BR_7A.value,
           exibirContribuicaoPublica: true,

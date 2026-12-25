@@ -10,9 +10,11 @@ import '../firebase/app_logger.dart';
 import '../firebase/remote_config.dart';
 import '../http/cliente_http_aresta.dart';
 
-/// Exceção tipada de transporte da tabela `public.fila_interacoes`, expondo [codigoStatusHttp]
-/// para distinguir expiração de JWT (`401`), violação de RLS (`403`) e falhas transitórias.
-class ExcecaoHttpFilaInteracoes implements HttpException, ExcecaoComStatusHttp {
+/// Exceção tipada de transporte da tabela `public.interacoes_comunidade`, expondo
+/// [codigoStatusHttp] para distinguir expiração de JWT (`401`), violação de RLS (`403`)
+/// e falhas transitórias.
+class ExcecaoHttpInteracoesComunidade
+    implements HttpException, ExcecaoComStatusHttp {
   /// Código de status HTTP retornado pelo PostgREST.
   @override
   final int codigoStatusHttp;
@@ -23,43 +25,37 @@ class ExcecaoHttpFilaInteracoes implements HttpException, ExcecaoComStatusHttp {
   @override
   final Uri? uri;
 
-  /// Cria uma instância imutável de [ExcecaoHttpFilaInteracoes].
-  const ExcecaoHttpFilaInteracoes({
+  /// Cria uma instância imutável de [ExcecaoHttpInteracoesComunidade].
+  const ExcecaoHttpInteracoesComunidade({
     required this.codigoStatusHttp,
     required this.message,
     this.uri,
   });
 
   @override
-  String toString() => 'ExcecaoHttpFilaInteracoes($codigoStatusHttp): $message';
+  String toString() =>
+      'ExcecaoHttpInteracoesComunidade($codigoStatusHttp): $message';
 }
 
-/// Contrato de comunicação HTTP com a tabela `public.fila_interacoes` (PostgREST).
+/// Contrato de comunicação HTTP autenticada com a tabela `public.interacoes_comunidade` (PostgREST).
 ///
-/// Separa a serialização/transporte de rede da orquestração reativa e da fila
-/// offline de [RepositorioInteracoesVia], viabilizando Fakes determinísticos em memória.
-abstract interface class ClienteFilaInteracoes {
-  /// Consulta todas as interações com `status = 'PENDENTE'` para [escaladaUid] via leitura pública.
-  Future<List<ItemFilaInteracao>> buscarInteracoesPendentes(String escaladaUid);
+/// Toda leitura pública da comunidade ocorre exclusivamente via `dinamico.arestaclimb.com`
+/// (`ComunidadePico` Protobuf). Este cliente realiza apenas escritas autenticadas e a leitura
+/// restrita ao titular autenticado para *"Meus Alertas"* na Caderneta.
+abstract interface class ClienteInteracoesComunidade {
+  /// Consulta via JWT autenticado as linhas da tabela `public.interacoes_comunidade`
+  /// visíveis ao titular sob RLS (próprias linhas + confirmações em alertas próprios).
+  Future<List<ItemFilaInteracao>> buscarInteracoesRelacionadasAoAutor({
+    required String accessToken,
+  });
 
-  /// Consulta em uma única chamada HTTP todas as interações `PENDENTE` para o conjunto [escaladaUids].
-  Future<List<ItemFilaInteracao>> buscarInteracoesPendentesEmLote(
-    Iterable<String> escaladaUids,
-  );
-
-  /// Localiza as vias em que [autorIdPublico] criou ou confirmou alertas `PENDENTE` e retorna
-  /// todos os eventos pendentes dessas vias para consolidar status e contagens na Caderneta.
-  Future<List<ItemFilaInteracao>> buscarInteracoesRelacionadasAoAutor(
-    String autorIdPublico,
-  );
-
-  /// Insere um novo evento na tabela `public.fila_interacoes` autenticado pelo perfil do escalador.
+  /// Insere um novo evento em `public.interacoes_comunidade` autenticado pelo perfil do escalador.
   Future<void> inserirInteracao(
     ItemFilaInteracao item, {
     String? accessToken,
   });
 
-  /// Atualiza o texto de um `COMENTARIO` pendente pertencente a [autorIdPublico] sob RLS.
+  /// Atualiza o texto de um `COMENTARIO` pertencente a [autorIdPublico] sob RLS.
   Future<void> atualizarComentario({
     required String comentarioId,
     required String autorIdPublico,
@@ -67,14 +63,14 @@ abstract interface class ClienteFilaInteracoes {
     String? accessToken,
   });
 
-  /// Exclui permanentemente um `COMENTARIO` pendente pertencente a [autorIdPublico] sob RLS.
+  /// Exclui permanentemente um `COMENTARIO` pertencente a [autorIdPublico] sob RLS.
   Future<void> excluirComentario({
     required String comentarioId,
     required String autorIdPublico,
     String? accessToken,
   });
 
-  /// Atualiza a categoria e/ou o detalhe de um `ALERTA_SEGURANCA` pendente pertencente a [autorIdPublico].
+  /// Atualiza a categoria e/ou o detalhe de um `ALERTA_SEGURANCA` pertencente a [autorIdPublico].
   Future<void> atualizarAlerta({
     required String alertaAlvoUid,
     required String autorIdPublico,
@@ -83,7 +79,7 @@ abstract interface class ClienteFilaInteracoes {
     String? accessToken,
   });
 
-  /// Exclui permanentemente um `ALERTA_SEGURANCA` pendente pertencente a [autorIdPublico] sob RLS.
+  /// Exclui permanentemente um `ALERTA_SEGURANCA` pertencente a [autorIdPublico] sob RLS.
   Future<void> excluirAlerta({
     required String alertaAlvoUid,
     required String autorIdPublico,
@@ -91,14 +87,15 @@ abstract interface class ClienteFilaInteracoes {
   });
 }
 
-/// Implementação de produção de [ClienteFilaInteracoes] apoiada em [ClienteHttpAresta].
-class ClienteFilaInteracoesSupabase implements ClienteFilaInteracoes {
+/// Implementação de produção de [ClienteInteracoesComunidade] apoiada em [ClienteHttpAresta].
+class ClienteInteracoesComunidadeSupabase
+    implements ClienteInteracoesComunidade {
   final ClienteHttpAresta _clienteHttp;
   final String Function() _resolvedorBaseUrl;
   final String Function() _resolvedorAnonKey;
 
-  /// Cria uma instância de [ClienteFilaInteracoesSupabase].
-  ClienteFilaInteracoesSupabase({
+  /// Cria uma instância de [ClienteInteracoesComunidadeSupabase].
+  ClienteInteracoesComunidadeSupabase({
     ClienteHttpAresta? clienteHttp,
     String Function()? resolvedorBaseUrl,
     String Function()? resolvedorAnonKey,
@@ -132,93 +129,30 @@ class ClienteFilaInteracoesSupabase implements ClienteFilaInteracoes {
   Uri _construirUriRota(String rota, Map<String, String> parametros) =>
       Uri.parse('$_baseUrl$rota').replace(queryParameters: parametros);
 
-  static String _escaparElementoListaPostgrest(String valor) {
-    if (RegExp(r'[,"()\s]').hasMatch(valor)) {
-      final escapado = valor.replaceAll(r'\', r'\\').replaceAll('"', r'\"');
-      return '"$escapado"';
-    }
-    return valor;
-  }
-
   @override
-  Future<List<ItemFilaInteracao>> buscarInteracoesPendentes(
-    String escaladaUid,
-  ) async {
-    final uidLimpo = escaladaUid.trim();
-    if (uidLimpo.isEmpty) {
-      return const [];
+  Future<List<ItemFilaInteracao>> buscarInteracoesRelacionadasAoAutor({
+    required String accessToken,
+  }) async {
+    final tokenLimpo = accessToken.trim();
+    if (tokenLimpo.isEmpty) {
+      throw const ExcecaoHttpInteracoesComunidade(
+        codigoStatusHttp: 401,
+        message:
+            'Token JWT autenticado obrigatório para consultar interacoes_comunidade.',
+      );
     }
 
-    final uri = _construirUriRota(rotaListarFilaInteracoes, {
-      'escalada_uid': 'eq.$uidLimpo',
-      'status': 'eq.PENDENTE',
+    final uri = _construirUriRota(rotaListarInteracoesComunidade, const {
       'order': 'criado_em.asc',
       'select': '*',
     });
-    return _executarGetLista(uri);
-  }
-
-  @override
-  Future<List<ItemFilaInteracao>> buscarInteracoesPendentesEmLote(
-    Iterable<String> escaladaUids,
-  ) async {
-    final uidsUnicos = escaladaUids
-        .map((u) => u.trim())
-        .where((u) => u.isNotEmpty)
-        .toSet()
-        .toList(growable: false);
-    if (uidsUnicos.isEmpty) {
-      return const [];
-    }
-
-    final elementos = uidsUnicos.map(_escaparElementoListaPostgrest).join(',');
-    final uri = _construirUriRota(rotaListarFilaInteracoes, {
-      'escalada_uid': 'in.($elementos)',
-      'status': 'eq.PENDENTE',
-      'order': 'criado_em.asc',
-      'select': '*',
-    });
-    return _executarGetLista(uri);
-  }
-
-  @override
-  Future<List<ItemFilaInteracao>> buscarInteracoesRelacionadasAoAutor(
-    String autorIdPublico,
-  ) async {
-    final autorLimpo = autorIdPublico.trim();
-    if (autorLimpo.isEmpty) {
-      return const [];
-    }
-
-    final uriAutor = _construirUriRota(rotaListarFilaInteracoes, {
-      'autor_id_publico': 'eq.$autorLimpo',
-      'status': 'eq.PENDENTE',
-      'order': 'criado_em.asc',
-      'select': '*',
-    });
-    final proprios = await _executarGetLista(uriAutor);
-    final viasDeAlerta = proprios
-        .where(
-          (i) =>
-              i.tipo == TipoFilaInteracao.alertaSeguranca ||
-              i.tipo == TipoFilaInteracao.confirmacaoAlerta,
-        )
-        .map((i) => i.escaladaUid)
-        .toSet();
-    if (viasDeAlerta.isEmpty) {
-      return const [];
-    }
-    return buscarInteracoesPendentesEmLote(viasDeAlerta);
-  }
-
-  Future<List<ItemFilaInteracao>> _executarGetLista(Uri uri) async {
     final resposta = await _clienteHttp.get(
       uri,
-      headers: _construirCabecalhos(),
+      headers: _construirCabecalhos(accessToken: tokenLimpo),
     );
 
     if (resposta.statusCode < 200 || resposta.statusCode >= 300) {
-      throw ExcecaoHttpFilaInteracoes(
+      throw ExcecaoHttpInteracoesComunidade(
         codigoStatusHttp: resposta.statusCode,
         message: 'HTTP ${resposta.statusCode}: ${resposta.body}',
         uri: uri,
@@ -228,7 +162,11 @@ class ClienteFilaInteracoesSupabase implements ClienteFilaInteracoes {
     final decodificado = jsonDecode(resposta.body) as List<dynamic>;
     return decodificado
         .whereType<Map<String, dynamic>>()
-        .map((m) => ItemFilaInteracao.deContrato(LinhaFilaInteracaoPostgrest.fromJson(m)))
+        .map(
+          (m) => ItemFilaInteracao.deContrato(
+            LinhaInteracaoComunidadePostgrest.fromJson(m),
+          ),
+        )
         .toList(growable: false);
   }
 
@@ -237,7 +175,7 @@ class ClienteFilaInteracoesSupabase implements ClienteFilaInteracoes {
     ItemFilaInteracao item, {
     String? accessToken,
   }) async {
-    final uri = Uri.parse('$_baseUrl$rotaInserirFilaInteracao');
+    final uri = Uri.parse('$_baseUrl$rotaInserirInteracaoComunidade');
     final incluirUuidProprio = ItemFilaInteracao.ehUuidValido(item.id);
     final dto = item.paraContrato(incluirId: incluirUuidProprio);
 
@@ -251,7 +189,7 @@ class ClienteFilaInteracoesSupabase implements ClienteFilaInteracoes {
     );
 
     if (resposta.statusCode < 200 || resposta.statusCode >= 300) {
-      throw ExcecaoHttpFilaInteracoes(
+      throw ExcecaoHttpInteracoesComunidade(
         codigoStatusHttp: resposta.statusCode,
         message: 'HTTP ${resposta.statusCode}: ${resposta.body}',
         uri: uri,
@@ -266,13 +204,12 @@ class ClienteFilaInteracoesSupabase implements ClienteFilaInteracoes {
     required String novoTexto,
     String? accessToken,
   }) {
-    final uri = _construirUriRota(rotaAtualizarFilaInteracao, {
+    final uri = _construirUriRota(rotaAtualizarInteracaoComunidade, {
       'id': 'eq.${comentarioId.trim()}',
       'autor_id_publico': 'eq.${autorIdPublico.trim()}',
       'tipo': 'eq.COMENTARIO',
-      'status': 'eq.PENDENTE',
     });
-    final payload = AtualizacaoComentarioFilaPostgrest(
+    final payload = AtualizacaoComentarioComunidadePostgrest(
       textoComentario: novoTexto.trim(),
     );
     return _enviarMutacaoRest(
@@ -289,11 +226,10 @@ class ClienteFilaInteracoesSupabase implements ClienteFilaInteracoes {
     required String autorIdPublico,
     String? accessToken,
   }) {
-    final uri = _construirUriRota(rotaExcluirFilaInteracao, {
+    final uri = _construirUriRota(rotaExcluirInteracaoComunidade, {
       'id': 'eq.${comentarioId.trim()}',
       'autor_id_publico': 'eq.${autorIdPublico.trim()}',
       'tipo': 'eq.COMENTARIO',
-      'status': 'eq.PENDENTE',
     });
     return _enviarMutacaoRest(
       metodo: 'DELETE',
@@ -310,14 +246,13 @@ class ClienteFilaInteracoesSupabase implements ClienteFilaInteracoes {
     String? detalhe,
     String? accessToken,
   }) {
-    final uri = _construirUriRota(rotaAtualizarFilaInteracao, {
+    final uri = _construirUriRota(rotaAtualizarInteracaoComunidade, {
       'alerta_alvo_uid': 'eq.${alertaAlvoUid.trim()}',
       'autor_id_publico': 'eq.${autorIdPublico.trim()}',
       'tipo': 'eq.ALERTA_SEGURANCA',
-      'status': 'eq.PENDENTE',
     });
     final detalheLimpo = detalhe?.trim();
-    final payload = AtualizacaoAlertaFilaPostgrest(
+    final payload = AtualizacaoAlertaComunidadePostgrest(
       categoriaAlerta: categoria.codigoBanco,
       textoComentario:
           (detalheLimpo != null && detalheLimpo.isNotEmpty) ? detalheLimpo : null,
@@ -336,11 +271,10 @@ class ClienteFilaInteracoesSupabase implements ClienteFilaInteracoes {
     required String autorIdPublico,
     String? accessToken,
   }) {
-    final uri = _construirUriRota(rotaExcluirFilaInteracao, {
+    final uri = _construirUriRota(rotaExcluirInteracaoComunidade, {
       'alerta_alvo_uid': 'eq.${alertaAlvoUid.trim()}',
       'autor_id_publico': 'eq.${autorIdPublico.trim()}',
       'tipo': 'eq.ALERTA_SEGURANCA',
-      'status': 'eq.PENDENTE',
     });
     return _enviarMutacaoRest(
       metodo: 'DELETE',
@@ -370,7 +304,7 @@ class ClienteFilaInteracoesSupabase implements ClienteFilaInteracoes {
     final resposta = await _clienteHttp.send(requisicao);
     final corpo = await resposta.stream.bytesToString();
     if (resposta.statusCode < 200 || resposta.statusCode >= 300) {
-      throw ExcecaoHttpFilaInteracoes(
+      throw ExcecaoHttpInteracoesComunidade(
         codigoStatusHttp: resposta.statusCode,
         message: 'HTTP ${resposta.statusCode}: $corpo',
         uri: uri,

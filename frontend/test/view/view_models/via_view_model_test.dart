@@ -81,6 +81,7 @@ void main() {
 
     final vm = ViaViewModel(
       escalada: escalada,
+      cragId: 'serra_do_cipo',
       repositorioInteracoes: repoFake,
       copiadorAreaTransferencia: (texto) async => textoCopiado = texto,
       lancadorUrlExterna: (uri) async {
@@ -145,6 +146,7 @@ void main() {
     });
 
     final movel = ViaViewModel(
+      cragId: 'serra_do_cipo',
       escalada: Escalada(
         betas: [
           MidiaBeta(
@@ -206,6 +208,7 @@ void main() {
     );
 
     final movelPura = ViaViewModel(
+      cragId: 'serra_do_cipo',
       escalada: Escalada(
         viaMovel: ViaMovel(
           nome: 'Fenda Limpa',
@@ -219,6 +222,7 @@ void main() {
 
     // 2. Boulder
     final boulder = ViaViewModel(
+      cragId: 'serra_do_cipo',
       escalada: Escalada(
         boulder: Boulder(
           nome: 'Ovo da Serpente',
@@ -244,6 +248,7 @@ void main() {
 
     // 3. Via Múltiplas Enfiadas com enfiadas filhas
     final multi = ViaViewModel(
+      cragId: 'serra_do_cipo',
       escalada: Escalada(
         viaMultiplasEnfiadas: ViaMultiplasEnfiadas(
           nome: 'Parede Sul',
@@ -333,6 +338,7 @@ void main() {
     expect(multi.midiasBeta.single.url, 'https://youtu.be/multi');
 
     final multiFixa = ViaViewModel(
+      cragId: 'serra_do_cipo',
       escalada: Escalada(
         viaMultiplasEnfiadas: ViaMultiplasEnfiadas(
           nome: 'Parede Norte Fixa',
@@ -347,6 +353,7 @@ void main() {
 
     // 4. Highline
     final highline = ViaViewModel(
+      cragId: 'serra_do_cipo',
       escalada: Escalada(
         highline: Highline(
           nome: 'Travessia dos Ventos',
@@ -374,6 +381,7 @@ void main() {
 
     // 5. Escalada vazia sem chave Pix nem grau
     final vazia = ViaViewModel(
+      cragId: 'serra_do_cipo',
       escalada: Escalada(),
       repositorioInteracoes: repoFake,
     );
@@ -414,6 +422,7 @@ void main() {
 
     // Via sem UID não expõe recursos dependentes de identificador remoto
     final vmSemUid = ViaViewModel(
+      cragId: 'serra_do_cipo',
       escalada: Escalada(
         viaEsportiva: ViaEsportiva(
           nome: 'Via Sem UID',
@@ -433,6 +442,7 @@ void main() {
     // Falha transitória inicial de sincronização é absorvida com log de aviso sem quebrar dados locais
     repoFake.erroSimulado = StateError('Falha inicial de sync');
     final vm = ViaViewModel(
+      cragId: 'serra_do_cipo',
       escalada: Escalada(
         uid: uidVia,
         viaEsportiva: ViaEsportiva(
@@ -458,6 +468,7 @@ void main() {
     String? linkCompartilhado;
     final telemetriaFake = MockTelemetryService();
     final vmComServicos = ViaViewModel(
+      cragId: 'crag1',
       escalada: Escalada(
         uid: uidVia,
         viaEsportiva: ViaEsportiva(
@@ -529,6 +540,7 @@ void main() {
     const uidVia = 'viaInterativa01';
 
     final vm = ViaViewModel(
+      cragId: 'serra_do_cipo',
       escalada: Escalada(
         uid: uidVia,
         viaEsportiva: ViaEsportiva(
@@ -590,6 +602,7 @@ void main() {
 
     // 6. Edição e exclusão de comentários e alertas próprios + guardas de UID/autenticação/erro
     await repoFake.registrarAvaliacaoAscensao(
+      picoId: 'serra_do_cipo',
       escaladaUid: uidVia,
       deltaGrau: 0,
       comentarioPublico: 'Beta original',

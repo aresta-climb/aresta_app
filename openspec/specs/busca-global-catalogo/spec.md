@@ -32,7 +32,15 @@ Cada item da lista de resultados da Busca Global pertencente a um croqui salvo l
 - **THEN** o item baixado exibe a badge **`Offline`** destacada com ícone de confirmação, enquanto o item não baixado exibe o indicador de carregamento na nuvem.
 
 ### Requirement: Navegação Direta por UID a partir da Busca Global
-Ao tocar em qualquer resultado da Busca Global (pico, grupo, setor ou escalada), o sistema DEVE (MUST) bloquear imediatamente toques subsequentes (`0 ms`) e exibir o feedback visual modal bloqueante de carregamento (`barrierDismissible: false`) caso a resolução ultrapasse o limiar visual de `150 ms` enquanto resolve e carrega a entidade através do seu `uid` e `id_slug` (utilizando o `LocalizadorDestinoUid` / carregamento sob demanda quando o croqui não estiver baixado localmente), fechando o modal de carregamento (se aberto) antes de navegar para o destino ou de exibir uma única instância do modal *bottom sheet* de ausência de conexão (`ModalCroquiSemConexao`). Caso a resolução conclua ou falhe em menos de `150 ms` (ex: croqui já em disco/cache ou falha imediata em Modo Avião), o sistema DEVE transicionar diretamente para o destino ou para o `ModalCroquiSemConexao` sem piscar o modal intermediário de carregamento. Caso o croqui não esteja salvo em `/downloads` nem no cache volátil `/temp_cache` e o dispositivo esteja sem conexão à internet, o sistema DEVE apresentar o modal *bottom sheet* contextual informando os dados da entidade e do croqui hospedeiro com a opção **"Tentar novamente"**, que ao restabelecer a conexão fecha o modal e navega diretamente para a entidade selecionada.
+Ao tocar em um resultado da Busca Global, o sistema MUST bloquear toques concorrentes (`0 ms`), desacoplar o carregamento do ciclo de vida da rota da busca, cancelar temporizadores no descarte e exibir carregamento bloqueante apenas após `150 ms`. Ao concluir ou falhar (mesmo com a busca desmontada), MUST remover a rota de carregamento antes de abrir o destino ou exibir `ModalCroquiSemConexao`.
+
+#### Scenario: Toque em pico ou via não baixados na Busca Global conclui navegação mesmo após fechamento da busca
+- **WHEN** o usuário toca em um pico (`ResumoPico`) ou entidade (`uid`) não baixados nos resultados da Busca Global e a rota da Busca Global se fecha enquanto o download sob demanda está em andamento
+- **THEN** o carregamento prossegue no contexto do navegador raiz, remove o diálogo de carregamento exatamente ao concluir e abre a página do croqui ou entidade sem travar o spinner na tela
+
+#### Scenario: Desmontagem da Busca Global antes de 150 ms ou durante requisição em voo
+- **WHEN** o componente de Busca Global é desmontado antes de o temporizador de `150 ms` disparar ou enquanto uma resolução remota por `uid` está em andamento
+- **THEN** o temporizador pendente é cancelado sem acessar nós de foco descartados e qualquer diálogo de carregamento já aberto no navegador raiz é removido no bloco de finalização independentemente de `mounted`
 
 #### Scenario: Toque em via de um croqui não baixado na Busca Global
 - **WHEN** o usuário toca em uma escalada nos resultados da Busca Global cujo croqui ainda não está salvo localmente, há conexão com a internet e o download sob demanda leva mais de `150 ms`
@@ -64,3 +72,10 @@ O widget `GlobalSearch` DEVE (MUST) escutar alterações em `RepositorioCatalogo
 #### Scenario: Isolamento de resultados na Busca Global ao entrar ou sair do Modo Experimental
 - **WHEN** o usuário alterna entre o Modo Oficial e o Modo Experimental
 - **THEN** o `DatasetRepository` limpa as sessões online em memória do modo anterior e a `GlobalSearch` exibe exclusivamente as entidades pertencentes ao catálogo e índice do modo ativo.
+
+### Requirement: Memoização de Índice `Fuzzy` e Virtualização da Lista de Resultados na Busca Global
+O componente `GlobalSearch` DEVE (MUST) pré-normalizar as chaves textuais pesquisáveis ao carregar os itens do catálogo, memoizar a instância do índice `Fuzzy` por combinação de conjunto de dados e filtro de categoria ativo (evitando reconstruir o índice a cada tecla digitada) e renderizar a lista de resultados de forma virtualizada sob demanda dentro da área expandida (sem `shrinkWrap: true`).
+
+#### Scenario: Digitação sucessiva de caracteres mantendo o mesmo filtro de categoria
+- **WHEN** o usuário digita múltiplos caracteres consecutivos na Busca Global sem trocar o chip de categoria nem atualizar a versão do catálogo
+- **THEN** a busca reutiliza o índice `Fuzzy` já memoizado para aquela categoria e constrói apenas os `ListTile`s visíveis na janela de rolagem.

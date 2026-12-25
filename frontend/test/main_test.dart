@@ -34,7 +34,13 @@ import 'package:frontend/constants/legal_version.g.dart';
 import 'package:frontend/constants/constantes_rede.dart';
 import 'package:frontend/services/firebase/performance_telemetria.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
+import 'package:frontend/idioma/controlador_idioma_app.dart';
+import 'package:frontend/pages/conta_exclusao_agendada.dart';
+import 'package:frontend/pages/excluir_conta.dart';
+import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
+import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/theme/cores_app.dart';
+import 'package:frontend/widgets/verificador_versao_app.dart';
 import 'package:frontend/widgets/bottom_sheets/modal_croqui_sem_conexao.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
@@ -42,6 +48,7 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'mocks/mock_telemetria.dart';
 import 'mocks/mock_geolocator_platform.dart';
+import 'services/autenticacao/servico_autenticacao_fake.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -62,8 +69,13 @@ class MockAssetBundle extends Fake implements AssetBundle {
 class FakeRemoteConfigService extends Fake
     with ChangeNotifier
     implements RemoteConfigService {
+  final int _hardMinVersion;
+
+  FakeRemoteConfigService({int hardMinVersion = 0})
+    : _hardMinVersion = hardMinVersion;
+
   @override
-  int get hardMinVersion => 0;
+  int get hardMinVersion => _hardMinVersion;
 
   @override
   int get recommendedVersion => 0;
@@ -1823,6 +1835,233 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Dialogo Sob Feedback'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'MyApp fecha BetterFeedback antes de PaginaExcluirConta (rootNavigator) e preserva o nó da árvore ao fechar PaginaExcluirConta',
+    (WidgetTester tester) async {
+      final controller = TreeNavigationController();
+      controller.navigateTo(const PerfilNode(HomeNode()));
+
+      await tester.pumpWidget(
+        MyApp(
+          datasetRepo: mockRepo,
+          syncService: mockSync,
+          needsMigration: false,
+          remoteConfigService: FakeRemoteConfigService(),
+          acceptedLegalVersion: kLegalVersion,
+          resolucaoInicialColdStart: Future.value(
+            ResultadoResolucaoColdStart(treeController: controller),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final ctxRaiz = appNavigatorKey.currentContext!;
+      unawaited(
+        abrirPaginaExcluirConta(
+          ctxRaiz,
+          nomePublico: 'Mariana',
+          aoExecutarExclusao: () async => null,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(PaginaExcluirConta), findsOneWidget);
+
+      final ctxExcluir = tester.element(find.byType(PaginaExcluirConta));
+      BetterFeedback.of(ctxExcluir).show((_) {});
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(BetterFeedback.of(ctxExcluir).isVisible, isTrue);
+
+      // 1º Voltar fecha apenas o BetterFeedback sem fechar PaginaExcluirConta
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(BetterFeedback.of(ctxExcluir).isVisible, isFalse);
+      expect(find.byType(PaginaExcluirConta), findsOneWidget);
+      expect(controller.currentNode, isA<PerfilNode>());
+
+      // 2º Voltar fecha apenas PaginaExcluirConta preservando PerfilNode na árvore
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(PaginaExcluirConta), findsNothing);
+      expect(controller.currentNode, isA<PerfilNode>());
+    },
+  );
+
+  testWidgets(
+    'MyApp fecha modal raiz e bloqueia handlePopRoute ao entrar em carência mantendo TreeNavigationController vivo até o cancelamento',
+    (WidgetTester tester) async {
+      await ControladorIdiomaApp.garantirFormatacaoDatasInicializada();
+      final prefs = await SharedPreferences.getInstance();
+      final repoCaderneta = RepositorioCadernetaLocal(preferencias: prefs);
+      await repoCaderneta.inicializar();
+      RepositorioCadernetaLocal.instancia = repoCaderneta;
+      final authFake = ServicoAutenticacaoFake(repositorio: repoCaderneta);
+      ServicoAutenticacaoLocal.instancia = authFake;
+      addTearDown(() {
+        ServicoAutenticacaoLocal.redefinirParaTestes();
+        RepositorioCadernetaLocal.instancia = null;
+        ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
+      });
+
+      await authFake.entrarComGoogle();
+
+      final controllerColdStart = TreeNavigationController();
+      final pico = Pico()
+        ..nome = 'Pico Carência'
+        ..setoresOuGrupos.add(
+          SetorOuGrupo()
+            ..setor = (ArquivoSetor()
+              ..conteudo = (Setor()
+                ..uid = 'sCarencia12345'
+                ..nome = 'Setor Carência')),
+        );
+      final croqui = Croqui()
+        ..id = 'br_mg_pico_carencia'
+        ..uid = 'pCarencia12345'
+        ..picos.add(pico);
+      mockRepo.activeDataset.value = TopoDataset(
+        picosBaixados: [
+          {
+            'id': 'br_mg_pico_carencia',
+            'data': {'pico': pico, 'croqui': croqui},
+          },
+        ],
+        picosDisponiveis: [],
+      );
+      const setorNode = SetorNode(
+        setorNome: 'Setor Carência',
+        cragId: 'br_mg_pico_carencia',
+        parent: PicoNode(
+          cragId: 'br_mg_pico_carencia',
+          parent: HomeNode(),
+        ),
+      );
+      controllerColdStart.navigateTo(setorNode);
+
+      final completerColdStart = Completer<ResultadoResolucaoColdStart>();
+      await tester.pumpWidget(
+        MyApp(
+          datasetRepo: mockRepo,
+          syncService: mockSync,
+          needsMigration: false,
+          remoteConfigService: FakeRemoteConfigService(),
+          acceptedLegalVersion: kLegalVersion,
+          resolucaoInicialColdStart: completerColdStart.future,
+        ),
+      );
+      await tester.pump();
+      completerColdStart.complete(
+        ResultadoResolucaoColdStart(treeController: controllerColdStart),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(SetorPage), findsOneWidget);
+
+      // Abre um diálogo raiz sobre o Navigator principal antes de entrar em carência
+      unawaited(
+        showDialog<void>(
+          context: appNavigatorKey.currentContext!,
+          builder: (_) => const AlertDialog(title: Text('Modal Raiz Aberto')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Modal Raiz Aberto'), findsOneWidget);
+
+      // Conta entra em carência remotamente
+      final dataCarencia = DateTime.utc(2026, 12, 31, 4, 0);
+      await repoCaderneta.salvarPerfil(
+        repoCaderneta.obterPerfil().copyWith(exclusaoAgendadaEm: dataCarencia),
+      );
+      await tester.pumpAndSettle();
+
+      // Modal raiz foi fechado (popUntil(isFirst)) e portão bloqueante está ativo
+      expect(find.text('Modal Raiz Aberto'), findsNothing);
+      expect(find.byType(PaginaContaExclusaoAgendada), findsOneWidget);
+
+      // Botão voltar do SO não fecha o portão nem altera o nó oculto da árvore
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(PaginaContaExclusaoAgendada), findsOneWidget);
+      expect(controllerColdStart.currentNode, equals(setorNode));
+
+      // Cancelar exclusão restaura a navegação preservando o TreeNavigationController sem crash
+      await tester.drag(
+        find.descendant(
+          of: find.byType(PaginaContaExclusaoAgendada),
+          matching: find.byType(SingleChildScrollView),
+        ),
+        const Offset(0, -300),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('btn_cancelar_exclusao_agendada')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PaginaContaExclusaoAgendada), findsNothing);
+      expect(find.byType(SetorPage), findsOneWidget);
+      expect(controllerColdStart.currentNode, equals(setorNode));
+    },
+  );
+
+  testWidgets(
+    'MyApp exibe AppVersionHardBlockScreen acima do portão bloqueante de carência e sincroniza idioma quando fora da carência',
+    (WidgetTester tester) async {
+      await ControladorIdiomaApp.garantirFormatacaoDatasInicializada();
+      final prefs = await SharedPreferences.getInstance();
+      final repoCaderneta = RepositorioCadernetaLocal(preferencias: prefs);
+      await repoCaderneta.inicializar();
+      RepositorioCadernetaLocal.instancia = repoCaderneta;
+      final authFake = ServicoAutenticacaoFake(
+        repositorio: repoCaderneta,
+        exclusaoAgendadaEmSimulada: DateTime.utc(2026, 12, 31, 4, 0),
+      );
+      ServicoAutenticacaoLocal.instancia = authFake;
+      addTearDown(() {
+        ServicoAutenticacaoLocal.redefinirParaTestes();
+        RepositorioCadernetaLocal.instancia = null;
+        ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
+      });
+
+      await authFake.entrarComGoogle();
+
+      // 1. Hard Block (hardMinVersion = 999 > buildNumber 10) tem precedência sobre carência
+      await tester.pumpWidget(
+        MyApp(
+          datasetRepo: mockRepo,
+          syncService: mockSync,
+          needsMigration: false,
+          remoteConfigService: FakeRemoteConfigService(hardMinVersion: 999),
+          acceptedLegalVersion: kLegalVersion,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AppVersionHardBlockScreen), findsOneWidget);
+      expect(find.byType(PaginaContaExclusaoAgendada), findsNothing);
+
+      // 2. Sem Hard Block e após cancelar carência, alteração de idioma sincroniza idioma_preferido
+      await authFake.cancelarExclusaoConta();
+      await tester.pumpWidget(
+        MyApp(
+          key: const ValueKey('app_sync_idioma'),
+          datasetRepo: mockRepo,
+          syncService: mockSync,
+          needsMigration: false,
+          remoteConfigService: FakeRemoteConfigService(),
+          acceptedLegalVersion: kLegalVersion,
+        ),
+      );
+      await tester.pump();
+
+      ControladorIdiomaApp.instancia.definirIdiomaEmMemoria(IdiomaApp.ingles);
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(authFake.idiomasSincronizados, equals(<String>['en']));
+
+      await tester.pumpWidget(const SizedBox.shrink());
     },
   );
 }

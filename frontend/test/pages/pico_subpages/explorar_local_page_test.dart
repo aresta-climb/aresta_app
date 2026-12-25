@@ -26,7 +26,7 @@ void main() {
     required Pico pico,
     required String cragId,
     required Croqui croqui,
-    Future<void> Function(String url, String nomeServico)? aoAbrirLinkExterno,
+    Future<void> Function(String url, String nomeServico, {required String origem})? aoAbrirLinkExterno,
     TreeNavigationController? treeController,
   }) {
     final page = ExplorarLocalPage(
@@ -71,7 +71,7 @@ void main() {
             pico: pico,
             cragId: 'tartaruga',
             croqui: Croqui(),
-            aoAbrirLinkExterno: (url, nome) async {
+            aoAbrirLinkExterno: (url, nome, {required origem}) async {
               urlAberta = url;
             },
           ),
@@ -106,7 +106,7 @@ void main() {
             pico: pico,
             cragId: 'pedra_filha',
             croqui: Croqui(),
-            aoAbrirLinkExterno: (url, nome) async {
+            aoAbrirLinkExterno: (url, nome, {required origem}) async {
               urlAberta = url;
             },
           ),
@@ -257,6 +257,10 @@ void main() {
         expect(
           mockTelemetria.recordedParams['link_externo']!['url'],
           'https://maps.app.goo.gl/pedraDoBau',
+        );
+        expect(
+          mockTelemetria.recordedParams['link_externo']!['origem'],
+          equals('explorar_local'),
         );
       },
     );

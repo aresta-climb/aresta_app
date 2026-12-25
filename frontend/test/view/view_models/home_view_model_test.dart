@@ -366,6 +366,9 @@ void main() {
         );
         final context = tester.element(find.byType(Scaffold));
 
+        final mockTelemetria = MockTelemetryService();
+        TelemetryService.instance = mockTelemetria;
+
         await tester.runAsync(() async {
           await vm.sincronizarManual(context);
           await vm.baixarPico('pico_dl');
@@ -374,13 +377,31 @@ void main() {
           // abrirPico com dataset nulo, encontrado e fallback orElse
           final datasetSalvo = repositorio.activeDataset.value;
           repositorio.activeDataset.value = null;
-          await vm.abrirPico(context, 'pico_dl');
+          await vm.abrirPico(context, 'pico_dl', origem: 'home_salvos_offline');
 
           repositorio.activeDataset.value = datasetSalvo;
-          await vm.abrirPico(context, 'pico_dl');
-          await vm.abrirPico(context, 'pico_ausente');
+          repositorio.gerenciadorSessaoOnline.registrarCroquiOnline(
+            'pico_dl',
+            Croqui(
+              id: 'pico_dl',
+              nome: 'Pico DL',
+              picos: [Pico(nome: 'Pico DL')],
+            ),
+          );
+          await vm.abrirPico(context, 'pico_dl', origem: 'home_picos_proximos');
+          await Future<void>.delayed(const Duration(milliseconds: 350));
+          await vm.abrirPico(
+            context,
+            'pico_ausente',
+            origem: 'home_salvos_offline',
+          );
         });
         await tester.pump();
+        await tester.pump();
+        expect(
+          mockTelemetria.recordedParams['acao_croqui']?['origem'],
+          equals('home_picos_proximos'),
+        );
       },
     );
   });

@@ -1349,6 +1349,153 @@ void main() {
         await tester.runAsync(() => repoCatalogo.fechar());
       },
     );
+
+    testWidgets(
+      'registra detalhe offline e online ao abrir setor pela Busca Global via catalogo.db',
+      (WidgetTester tester) async {
+        const uidCroquiOff = 'cUidDetalheOff';
+        const uidSetorOff = 'sUidDetalheOff';
+        const uidCroquiOn = 'cUidDetalheOn1';
+        const uidSetorOn = 'sUidDetalheOn1';
+
+        final croquiOff = Croqui()
+          ..id = 'pico_detalhe_off'
+          ..uid = uidCroquiOff
+          ..picos.add(
+            Pico()
+              ..nome = 'Pico Detalhe Offline'
+              ..setoresOuGrupos.add(
+                SetorOuGrupo()
+                  ..setor = (ArquivoSetor()
+                    ..conteudo = (Setor()
+                      ..uid = uidSetorOff
+                      ..nome = 'Setor Detalhe Offline')),
+              ),
+          );
+        final croquiOn = Croqui()
+          ..id = 'pico_detalhe_on'
+          ..uid = uidCroquiOn
+          ..picos.add(
+            Pico()
+              ..nome = 'Pico Detalhe Online'
+              ..setoresOuGrupos.add(
+                SetorOuGrupo()
+                  ..setor = (ArquivoSetor()
+                    ..conteudo = (Setor()
+                      ..uid = uidSetorOn
+                      ..nome = 'Setor Detalhe Online')),
+              ),
+          );
+        repo.gerenciadorSessaoOnline.registrarCroquiOnline(
+          'pico_detalhe_off',
+          croquiOff,
+        );
+        repo.gerenciadorSessaoOnline.registrarCroquiOnline(
+          'pico_detalhe_on',
+          croquiOn,
+        );
+
+        final treeController = TreeNavigationController();
+        const resumoOff = ResumoPico(
+          id: 'pico_detalhe_off',
+          nome: 'Pico Detalhe Offline',
+          local: 'MG',
+          isDownloaded: true,
+        );
+
+        await tester.runAsync(() async {
+          await repoCatalogo.aplicarDelta(
+            const RespostaSyncCatalogo(
+              acao: 'apply_delta',
+              versaoDestino: 'v_detalhe',
+              upserts: UpsertsSyncCatalogo(
+                croquis: [
+                  CatalogoCroqui(
+                    croquiUid: uidCroquiOff,
+                    idSlug: 'pico_detalhe_off',
+                    nome: 'Pico Detalhe Offline',
+                    cidade: 'BH',
+                    estado: 'MG',
+                  ),
+                  CatalogoCroqui(
+                    croquiUid: uidCroquiOn,
+                    idSlug: 'pico_detalhe_on',
+                    nome: 'Pico Detalhe Online',
+                    cidade: 'BH',
+                    estado: 'MG',
+                  ),
+                ],
+                entidades: [
+                  CatalogoEntidade(
+                    uid: uidSetorOff,
+                    tipo: 'setor',
+                    croquiUid: uidCroquiOff,
+                    nome: 'Setor Detalhe Offline',
+                  ),
+                  CatalogoEntidade(
+                    uid: uidSetorOn,
+                    tipo: 'setor',
+                    croquiUid: uidCroquiOn,
+                    nome: 'Setor Detalhe Online',
+                  ),
+                ],
+              ),
+            ),
+          );
+
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Scaffold(
+                body: GlobalSearch(
+                  datasetRepo: repo,
+                  downloadedPicos: const [resumoOff],
+                  treeController: treeController,
+                ),
+              ),
+            ),
+          );
+          await Future.delayed(const Duration(milliseconds: 80));
+        });
+        await tester.pump();
+
+        // 1. Setor de croqui baixado offline
+        await tester.enterText(find.byType(TextField), 'Setor Detalhe Offline');
+        await tester.pump();
+        await tester.runAsync(() async {
+          await tester.tap(find.widgetWithText(ListTile, 'Setor Detalhe Offline'));
+          await Future.delayed(const Duration(milliseconds: 50));
+        });
+        await tester.pump();
+        expect(
+          mockTelemetry.recordedParams['acao_croqui']?['origem'],
+          equals('busca_global'),
+        );
+        expect(
+          mockTelemetry.recordedParams['acao_croqui']?['detalhe'],
+          equals('offline'),
+        );
+
+        // 2. Setor de croqui online (não baixado)
+        mockTelemetry.clear();
+        await tester.enterText(find.byType(TextField), 'Setor Detalhe Online');
+        await tester.pump();
+        await tester.runAsync(() async {
+          await tester.tap(find.widgetWithText(ListTile, 'Setor Detalhe Online'));
+          await Future.delayed(const Duration(milliseconds: 50));
+        });
+        await tester.pump();
+        expect(
+          mockTelemetry.recordedParams['acao_croqui']?['origem'],
+          equals('busca_global'),
+        );
+        expect(
+          mockTelemetry.recordedParams['acao_croqui']?['detalhe'],
+          equals('online'),
+        );
+
+        await tester.runAsync(() => repoCatalogo.fechar());
+      },
+    );
   });
 }
 

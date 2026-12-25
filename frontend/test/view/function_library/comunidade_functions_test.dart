@@ -258,11 +258,15 @@ void main() {
     });
 
     group('abrirLinkExterno e acionarCanalComunidade (Issue #26)', () {
-      test('abre URL com LaunchMode.platformDefault, retorna true e registra telemetria', () async {
-        const url = 'https://instagram.com/arestaclimb';
-        const servico = 'Instagram';
+      test('abre URL com LaunchMode.platformDefault, retorna true e registra telemetria com origem informada', () async {
+        const url = 'https://maps.app.goo.gl/serraCipo';
+        const servico = 'Google Maps';
 
-        final abriu = await abrirLinkExterno(url, servico);
+        final abriu = await abrirLinkExterno(
+          url,
+          servico,
+          origem: 'explorar_local',
+        );
 
         expect(abriu, isTrue);
         expect(mockLauncher.lastLaunchedUrl, equals(url));
@@ -273,7 +277,7 @@ void main() {
         expect(mockTelemetria.recordedEvents, contains('link_externo'));
         final params = mockTelemetria.recordedParams['link_externo']!;
         expect(params['acao'], equals('abrir_link_externo'));
-        expect(params['origem'], equals('comunidade'));
+        expect(params['origem'], equals('explorar_local'));
         expect(params['detalhe'], equals(url));
         expect(mockLogger.recordedErrors, isEmpty);
         expect(mockLogger.recordedWarnings, isEmpty);
@@ -284,7 +288,11 @@ void main() {
         const url = 'https://chat.whatsapp.com/invalido';
         const servico = 'WhatsApp';
 
-        final abriu = await abrirLinkExterno(url, servico);
+        final abriu = await abrirLinkExterno(
+          url,
+          servico,
+          origem: 'comunidade',
+        );
 
         expect(abriu, isFalse);
         expect(mockTelemetria.recordedEvents, contains('link_externo'));
@@ -301,7 +309,11 @@ void main() {
         const url = 'https://www.instagram.com/arestaclimb/';
         const servico = 'Instagram';
 
-        final abriu = await abrirLinkExterno(url, servico);
+        final abriu = await abrirLinkExterno(
+          url,
+          servico,
+          origem: 'comunidade',
+        );
 
         expect(abriu, isFalse);
         expect(mockTelemetria.recordedEvents, contains('link_externo'));
@@ -314,7 +326,7 @@ void main() {
         );
       });
 
-      testWidgets('acionarLinkComunidade exibe SnackBar com a URL somente quando a abertura retorna false', (WidgetTester tester) async {
+      testWidgets('acionarLinkComunidade registra origem comunidade e exibe SnackBar somente quando a abertura retorna false', (WidgetTester tester) async {
         await tester.pumpWidget(
           buildTestableWidget(
             Builder(
@@ -330,10 +342,14 @@ void main() {
           ),
         );
 
-        // Sucesso: nenhum SnackBar
+        // Sucesso: nenhum SnackBar e origem 'comunidade'
         await tester.tap(find.text('Abrir Instagram'));
         await tester.pumpAndSettle();
         expect(find.byType(SnackBar), findsNothing);
+        expect(
+          mockTelemetria.recordedParams['link_externo']?['origem'],
+          equals('comunidade'),
+        );
 
         // Recusa do SO: exibe SnackBar com a URL
         mockLauncher.shouldFail = true;

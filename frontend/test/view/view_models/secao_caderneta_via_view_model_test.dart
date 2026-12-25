@@ -36,7 +36,10 @@ void main() {
 
         final escaladaSemUid = Escalada()
           ..viaEsportiva = (ViaEsportiva()..nome = 'Via Sem UID');
-        final vm = SecaoCadernetaViaViewModel(escalada: escaladaSemUid);
+        final vm = SecaoCadernetaViaViewModel(
+          escalada: escaladaSemUid,
+          cragId: 'serra_do_cipo',
+        );
 
         expect(vm.possuiAscensao, isFalse);
         expect(vm.isCadena, isFalse);
@@ -56,6 +59,7 @@ void main() {
           ..viaEsportiva = (ViaEsportiva()..nome = 'Via Teste');
         final vm = SecaoCadernetaViaViewModel(
           escalada: escalada,
+          cragId: 'serra_do_cipo',
           repositorio: repositorio,
         );
 
@@ -82,6 +86,7 @@ void main() {
           ..viaEsportiva = (ViaEsportiva()..nome = 'Via Master');
         final vm = SecaoCadernetaViaViewModel(
           escalada: escalada,
+          cragId: 'serra_do_cipo',
           repositorio: repositorio,
         );
 
@@ -126,9 +131,11 @@ void main() {
             ..dificuldade = GrauVia_GrauVia.BR_7A);
         final vmVia = SecaoCadernetaViaViewModel(
           escalada: via,
+          cragId: 'serra_do_cipo',
           repositorio: repositorio,
         );
         final registroVia = vmVia.criarViewModelRegistro();
+        expect(registroVia.picoId, equals('serra_do_cipo'));
         expect(registroVia.escaladaUid, equals('via_7a_uid'));
         expect(registroVia.nomeEscalada, equals('Aresta Clássica'));
         expect(registroVia.tipoEscalada, equals(TipoEscalada.guiado));
@@ -144,6 +151,7 @@ void main() {
             ..dificuldade = GrauBoulder_GrauBoulder.V4);
         final vmBoulder = SecaoCadernetaViaViewModel(
           escalada: boulder,
+          cragId: 'serra_do_cipo',
           repositorio: repositorio,
         );
         final registroBoulder = vmBoulder.criarViewModelRegistro();
@@ -162,6 +170,7 @@ void main() {
       () async {
         final interacoesFake = RepositorioInteracoesViaFake();
         await interacoesFake.registrarAvaliacaoAscensao(
+          picoId: 'serra_do_cipo',
           escaladaUid: 'viaComVotoPrev',
           deltaGrau: -1,
           codigoGrauOficial: GrauVia_GrauVia.BR_7B.value,
@@ -175,6 +184,7 @@ void main() {
             ..dificuldade = GrauVia_GrauVia.BR_7B);
         final vmComVoto = SecaoCadernetaViaViewModel(
           escalada: viaComVoto,
+          cragId: 'serra_do_cipo',
           repositorio: repositorio,
           repositorioInteracoes: interacoesFake,
         );
@@ -190,6 +200,7 @@ void main() {
           ..highline = (Highline()..nome = 'Travessia Aérea');
         final vmHighline = SecaoCadernetaViaViewModel(
           escalada: highline,
+          cragId: 'serra_do_cipo',
           repositorio: repositorio,
           repositorioInteracoes: interacoesFake,
         );
@@ -202,6 +213,7 @@ void main() {
           ..viaEsportiva = (ViaEsportiva()..nome = 'Rascunho Local');
         final vmSemUid = SecaoCadernetaViaViewModel(
           escalada: semUid,
+          cragId: 'serra_do_cipo',
           repositorio: repositorio,
           repositorioInteracoes: interacoesFake,
         );

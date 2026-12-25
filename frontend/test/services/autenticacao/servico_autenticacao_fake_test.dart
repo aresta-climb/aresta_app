@@ -113,18 +113,35 @@ void main() {
       expect(anonimo.estaAutenticado, isFalse);
 
       await expectLater(
-        fake.excluirConta,
+        fake.agendarExclusaoConta,
         throwsA(isA<ExcecaoAutenticacao>()),
       );
 
       await fake.entrarComGoogle();
-      fake.erroAoExcluirConta = StateError('Offline na exclusão');
-      await expectLater(fake.excluirConta, throwsStateError);
+      fake.erroAoAgendarExclusaoConta = StateError('Offline na exclusão');
+      await expectLater(fake.agendarExclusaoConta, throwsStateError);
 
-      fake.erroAoExcluirConta = null;
-      await fake.excluirConta();
+      fake.erroAoAgendarExclusaoConta = null;
+      final dataAgendada = await fake.agendarExclusaoConta();
+      expect(dataAgendada.isUtc, isTrue);
       expect(fake.estaAutenticado, isFalse);
-      expect(fake.totalContasExcluidas, 1);
+      expect(fake.totalContasAgendadasExclusao, 1);
+
+      // Re-login em conta em carência e cancelamento
+      fake.exclusaoAgendadaEmSimulada = dataAgendada;
+      final reLogado = await fake.entrarComGoogle();
+      expect(reLogado.estaEmCarenciaExclusao, isTrue);
+
+      fake.erroAoCancelarExclusaoConta = StateError('Sem sinal');
+      await expectLater(fake.cancelarExclusaoConta, throwsStateError);
+
+      fake.erroAoCancelarExclusaoConta = null;
+      await fake.cancelarExclusaoConta();
+      expect(fake.obterPerfil().estaEmCarenciaExclusao, isFalse);
+      expect(fake.totalExclusoesCanceladas, 1);
+
+      await fake.sincronizarIdiomaPreferido('es');
+      expect(fake.idiomasSincronizados, equals(['es']));
     });
 
     test('simula onboarding de 1º login sem perfil remoto para OTP (em branco) e OAuth (pré-preenchido)', () async {
