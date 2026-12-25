@@ -9,6 +9,8 @@
 # packages, and plugins designed to encourage good coding practices.
 analyzer:
   errors:
+    # Mantido até que os pacotes de terceiros (`feedback` e `flutter_markdown_plus`)
+    # migrem para `package:material_ui/material_ui.dart` no Flutter 3.50+; não remover antes disso.
     deprecated_member_use: ignore
   exclude:
     - build/**
