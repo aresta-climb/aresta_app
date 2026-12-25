@@ -24,7 +24,7 @@ void main() {
 
   group('PaginaExcluirConta', () {
     testWidgets(
-      'exibe aviso de irreversibilidade, impactos reais da caderneta e nota do que permanece',
+      'exibe introdução neutra no topo, impactos reais enxutos no meio e concentra a Zona de Perigo no bloco de confirmação',
       (tester) async {
         await tester.pumpWidget(
           criarApp(
@@ -39,23 +39,11 @@ void main() {
         );
 
         expect(find.byKey(const Key('pagina_excluir_conta')), findsOneWidget);
-        expect(find.text(t.perfil.privacidadeZonaPerigo), findsOneWidget);
-        expect(
-          find.text(t.perfil.excluirAlertaIrreversivelTitulo),
-          findsOneWidget,
-        );
-        expect(
-          find.text(t.perfil.excluirPerdaEcossistema),
-          findsOneWidget,
-        );
-        expect(
-          find.text(t.perfil.excluirPerdaFoto),
-          findsOneWidget,
-        );
-        expect(
-          find.text(t.perfil.excluirPerdaInteracoes),
-          findsOneWidget,
-        );
+        expect(find.text(t.perfil.excluirIntroducaoTitulo), findsOneWidget);
+        expect(find.text(t.perfil.excluirIntroducaoCorpo), findsOneWidget);
+        expect(find.text(t.perfil.excluirOQueSeraApagadoTitulo), findsOneWidget);
+        expect(find.text(t.perfil.excluirPerdaEcossistema), findsOneWidget);
+        expect(find.text(t.perfil.excluirPerdaInteracoes), findsOneWidget);
         expect(
           find.text(
             t.perfil.excluirPerdaCadernetaComDados(
@@ -66,15 +54,61 @@ void main() {
           ),
           findsOneWidget,
         );
+        expect(find.text(t.perfil.excluirOQuePermaneceTitulo), findsOneWidget);
+        expect(
+          find.text(t.perfil.excluirPermaneceCroquisOffline),
+          findsOneWidget,
+        );
         expect(
           find.text(t.perfil.excluirPermaneceContribuicoes),
           findsOneWidget,
         );
         expect(
-          find.text(t.perfil.excluirPermaneceCroquisOffline),
+          find.byKey(const Key('bloco_zona_perigo_exclusao_conta')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('bloco_zona_perigo_exclusao_conta')),
+            matching: find.text(t.perfil.privacidadeZonaPerigo),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('bloco_zona_perigo_exclusao_conta')),
+            matching: find.byKey(const Key('campo_confirmacao_exclusao_conta')),
+          ),
           findsOneWidget,
         );
         expect(find.text('João Magalhães 🧗‍♂️'), findsOneWidget);
+
+        // Hierarquia vertical progressiva: introdução -> apagado -> permanece -> zona de perigo
+        final yIntro = tester
+            .getTopLeft(find.text(t.perfil.excluirIntroducaoTitulo))
+            .dy;
+        final yApagado = tester
+            .getTopLeft(find.text(t.perfil.excluirOQueSeraApagadoTitulo))
+            .dy;
+        final yPermanece = tester
+            .getTopLeft(find.text(t.perfil.excluirOQuePermaneceTitulo))
+            .dy;
+        final yPerigo = tester
+            .getTopLeft(find.byKey(const Key('bloco_zona_perigo_exclusao_conta')))
+            .dy;
+        expect(yIntro, lessThan(yApagado));
+        expect(yApagado, lessThan(yPermanece));
+        expect(yPermanece, lessThan(yPerigo));
+
+        // Tipografia confortável para leitura em tela móvel
+        final textoIntro = tester.widget<Text>(
+          find.text(t.perfil.excluirIntroducaoCorpo),
+        );
+        expect(textoIntro.style?.fontSize, greaterThanOrEqualTo(15.0));
+        final textoItem = tester.widget<Text>(
+          find.text(t.perfil.excluirPerdaEcossistema),
+        );
+        expect(textoItem.style?.fontSize, greaterThanOrEqualTo(14.5));
       },
     );
 
