@@ -105,7 +105,13 @@ jobs:
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
           STORE_FILE: upload-keystore.jks
-        run: flutter build appbundle --release --obfuscate --split-debug-info=build/symbols
+        run: |
+          GIT_SHA=$(git rev-parse --short=8 HEAD)
+          GIT_COMMIT_DATA=$(git show -s --format=%cs HEAD)
+          echo "Compilando AAB com GIT_SHA=$GIT_SHA GIT_COMMIT_DATA=$GIT_COMMIT_DATA"
+          flutter build appbundle --release --obfuscate --split-debug-info=build/symbols \
+            --dart-define=GIT_SHA="$GIT_SHA" \
+            --dart-define=GIT_COMMIT_DATA="$GIT_COMMIT_DATA"
 
       - name: Empacotar Símbolos de Depuração Nativos
         working-directory: ./frontend

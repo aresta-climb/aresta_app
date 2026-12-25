@@ -99,6 +99,12 @@ class SyncDinamicoService extends ChangeNotifier
   /// Intervalo padrão de TTL e atualização periódica em primeiro plano (10 minutos).
   static const Duration intervaloPadrao = Duration(minutes: 10);
 
+  /// Cooldown curto após falha de conectividade/transporte antes de nova tentativa automática.
+  static const Duration cooldownFalhaConectividade = Duration(seconds: 30);
+
+  /// Cooldown longo após erro definitivo do servidor ou validação Fail-Fast antes de nova tentativa automática.
+  static const Duration cooldownFalhaServidor = Duration(minutes: 5);
+
   /// Tipos de artefatos dinâmicos consumidos por esta versão do aplicativo.
   static const Set<TipoArtefatoDinamico_Enum> tiposSuportados =
       <TipoArtefatoDinamico_Enum>{
@@ -128,6 +134,8 @@ class SyncDinamicoService extends ChangeNotifier
   String? _etagAtual;
   Map<String, ResumoDinamicoPico> _resumosPorPico = const {};
   DateTime? _ultimaSincronizacaoEm;
+  DateTime? _proximaTentativaAposFalhaEm;
+  bool _ultimaFalhaFoiConectividade = false;
   Future<void>? _inicializacaoEmVoo;
   bool _inicializado = false;
   Future<ResultadoSyncDinamico>? _sincronizacaoEmVoo;
@@ -266,6 +274,16 @@ class SyncDinamicoService extends ChangeNotifier
     }
 
     if (respeitarTtl &&
+        _proximaTentativaAposFalhaEm != null &&
+        _relogio().isBefore(_proximaTentativaAposFalhaEm!)) {
+      return ResultadoSyncDinamico(
+        sucesso: false,
+        ignoradoPorTtl: true,
+        teveFalhaConectividade: _ultimaFalhaFoiConectividade,
+      );
+    }
+
+    if (respeitarTtl &&
         _indiceAtual != null &&
         _ultimaSincronizacaoEm != null &&
         _relogio().difference(_ultimaSincronizacaoEm!) <
@@ -319,12 +337,24 @@ class SyncDinamicoService extends ChangeNotifier
           '[SyncDinamicoService] Divergência de integridade persistente após bypass de cache '
           '(artefatosComFalha=${rodada.resultado.artefatosComFalha}).',
           stackTrace: StackTrace.current,
+          fingerprint: const <String>[
+            'sync-dinamico',
+            'divergencia-integridade-pos-bypass',
+          ],
         );
       }
     }
 
     if (rodada.resultado.sucesso && rodada.resultado.artefatosComFalha == 0) {
       _ultimaSincronizacaoEm = _relogio();
+      _proximaTentativaAposFalhaEm = null;
+      _ultimaFalhaFoiConectividade = false;
+    } else {
+      _ultimaFalhaFoiConectividade = rodada.resultado.teveFalhaConectividade;
+      final espera = _ultimaFalhaFoiConectividade
+          ? cooldownFalhaConectividade
+          : cooldownFalhaServidor;
+      _proximaTentativaAposFalhaEm = _relogio().add(espera);
     }
     return rodada.resultado;
   }
@@ -388,6 +418,11 @@ class SyncDinamicoService extends ChangeNotifier
             '[SyncDinamicoService] Payload de v1/indice.binarypb rejeitado pela validação Fail-Fast',
             error: e,
             stackTrace: stackTrace,
+            fingerprint: AppLogger.gerarFingerprintFalhaSync(
+              servico: 'sync-dinamico',
+              error: e,
+              uri: uriIndice,
+            ),
           );
           return (
             resultado: const ResultadoSyncDinamico(sucesso: false),

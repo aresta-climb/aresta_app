@@ -597,7 +597,7 @@ void main() {
         };
 
         AppLogger.instance.sentryCaptureOverride =
-            (exception, {stackTrace, reason, fatal = false, contextosExtras}) async {
+            (exception, {stackTrace, reason, fatal = false, contextosExtras, fingerprint}) async {
           errosSentry.add({
             'exception': exception,
             'stackTrace': stackTrace,
@@ -649,7 +649,7 @@ void main() {
 
         AppLogger.instance.sentryBreadcrumbOverride = breadcrumbsSentry.add;
         AppLogger.instance.sentryCaptureOverride =
-            (exception, {stackTrace, reason, fatal = false, contextosExtras}) async {
+            (exception, {stackTrace, reason, fatal = false, contextosExtras, fingerprint}) async {
           capturouExcecaoSentry = true;
         };
 
@@ -695,7 +695,7 @@ void main() {
         AppLogger.instance.sentryBreadcrumbOverride = (_) => throw StateError('Falha simulada Sentry breadcrumb');
         AppLogger.instance.crashlyticsOverride = (_, _, {reason, printDetails = false, fatal = false}) =>
             throw StateError('Falha simulada Crashlytics recordError');
-        AppLogger.instance.sentryCaptureOverride = (_, {stackTrace, reason, fatal = false, contextosExtras}) =>
+        AppLogger.instance.sentryCaptureOverride = (_, {stackTrace, reason, fatal = false, contextosExtras, fingerprint}) =>
             throw StateError('Falha simulada Sentry capture');
 
         expect(() => AppLogger.instance.logInfo('Teste resiliência info'), returnsNormally);
@@ -780,6 +780,7 @@ void main() {
           reason,
           fatal = false,
           contextosExtras,
+          fingerprint,
         }) async {
           contextosCapturados = contextosExtras;
         };
@@ -1084,6 +1085,7 @@ void main() {
               reason,
               fatal = false,
               contextosExtras,
+              fingerprint,
             }) {
               chamadas++;
               if (chamadas == 1) {
@@ -1117,6 +1119,130 @@ void main() {
 
         expect(finalizado, isTrue);
         expect(erroAssincronoDisparado, isTrue);
+      },
+    );
+
+    test(
+      'gerarFingerprintFalhaSync produz chave determinística sem query string e configurarEscopoSentry/logFalhaSyncOuDownload propagam fingerprint ao Sentry',
+      () {
+        // 1. HttpException com URI contendo query string volátil
+        final fp1 = AppLogger.gerarFingerprintFalhaSync(
+          servico: 'servico-clima-altimetria',
+          error: HttpException(
+            'Erro HTTP 404 ao consultar /rest/v1/estado_clima_picos (atual).',
+            uri: Uri.parse(
+              'https://yzkhiaoqtxvvcyyuwmqg.supabase.co/rest/v1/estado_clima_picos?slot=eq.atual&limit=1',
+            ),
+          ),
+        );
+        final fp2 = AppLogger.gerarFingerprintFalhaSync(
+          servico: 'servico-clima-altimetria',
+          error: HttpException(
+            'Erro HTTP 404 ao consultar /rest/v1/estado_clima_picos (copia_seguranca).',
+            uri: Uri.parse(
+              'https://yzkhiaoqtxvvcyyuwmqg.supabase.co/rest/v1/estado_clima_picos?slot=eq.copia_seguranca&limit=1',
+            ),
+          ),
+        );
+        expect(fp1, equals([
+          'servico-clima-altimetria',
+          'HttpException',
+          'yzkhiaoqtxvvcyyuwmqg.supabase.co/rest/v1/estado_clima_picos',
+          'http-404',
+        ]));
+        expect(fp1, equals(fp2));
+
+        // 2. ExcecaoComStatusHttp e URI/status explícitos
+        final fpExcecaoTipada = AppLogger.gerarFingerprintFalhaSync(
+          servico: 'buscador-indice-etag',
+          error: const _ExcecaoHttpTeste(500, 'Erro interno'),
+          uri: Uri.parse('https://dinamico.arestaclimb.com/v1/indice.binarypb?t=12345'),
+        );
+        expect(fpExcecaoTipada, equals([
+          'buscador-indice-etag',
+          '_ExcecaoHttpTeste',
+          'dinamico.arestaclimb.com/v1/indice.binarypb',
+          'http-500',
+        ]));
+
+        // 3. Sem erro, com status explícito e sem URI
+        final fpSemUri = AppLogger.gerarFingerprintFalhaSync(
+          servico: 'sync-dinamico',
+          statusCode: 304,
+        );
+        expect(fpSemUri, equals([
+          'sync-dinamico',
+          'ErroSincronizacao',
+          'sem-uri',
+          'http-304',
+        ]));
+
+        // 4. Sem status HTTP
+        final fpFormat = AppLogger.gerarFingerprintFalhaSync(
+          servico: 'sync-dinamico',
+          error: const FormatException('Protobuf inválido'),
+          uri: Uri.parse('https://dinamico.arestaclimb.com/v1/indice.binarypb'),
+        );
+        expect(fpFormat, equals([
+          'sync-dinamico',
+          'FormatException',
+          'dinamico.arestaclimb.com/v1/indice.binarypb',
+          'sem-status',
+        ]));
+
+        // 5. configurarEscopoSentry aplica fingerprint quando não vazio e preserva padrão quando vazio/nulo
+        final options = SentryOptions(
+          dsn: 'https://examplePublicKey@o0.ingest.sentry.io/0',
+        );
+        final scopeComFp = Scope(options);
+        AppLogger.configurarEscopoSentry(
+          scopeComFp,
+          'Falha HTTP 404',
+          fatal: true,
+          fingerprint: fp1,
+        );
+        expect(scopeComFp.fingerprint, equals(fp1));
+
+        final scopeSemFp = Scope(options);
+        AppLogger.configurarEscopoSentry(
+          scopeSemFp,
+          'Falha genérica',
+          fatal: false,
+          fingerprint: const [],
+        );
+        expect(scopeSemFp.fingerprint, isEmpty);
+
+        // 6. logFalhaSyncOuDownload / logCrash / logError propagam fingerprint para sentryCaptureOverride e MockAppLogger
+        AppLogger.resetForTesting();
+        addTearDown(AppLogger.resetForTesting);
+        List<String>? fpCapturado;
+        AppLogger.instance.sentryCaptureOverride = (
+          exception, {
+          stackTrace,
+          reason,
+          fatal = false,
+          contextosExtras,
+          fingerprint,
+        }) async {
+          fpCapturado = fingerprint;
+        };
+
+        AppLogger.instance.logFalhaSyncOuDownload(
+          'Falha HTTP 404',
+          error: const HttpException('Erro HTTP 404'),
+          stackTrace: StackTrace.fromString('stack'),
+          fingerprint: fp1,
+        );
+        expect(fpCapturado, equals(fp1));
+
+        final mockLogger = MockAppLogger();
+        mockLogger.logFalhaSyncOuDownload(
+          'Falha HTTP 404',
+          error: const HttpException('Erro HTTP 404'),
+          stackTrace: StackTrace.fromString('stack'),
+          fingerprint: fp1,
+        );
+        expect(mockLogger.recordedErrors.last['fingerprint'], equals(fp1));
       },
     );
   });

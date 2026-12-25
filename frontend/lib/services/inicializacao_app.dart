@@ -309,15 +309,79 @@ const String kSentryDsn = String.fromEnvironment(
       'https://a9b8f04560a98ff2186ca8cdb654d22a@o4511980548849664.ingest.us.sentry.io/4512313345966080',
 );
 
+/// SHA curto do commit Git injetado em tempo de compilação pelos workflows oficiais
+/// de release (`--dart-define=GIT_SHA=...`).
+const String kGitShaDefinido = String.fromEnvironment('GIT_SHA');
+
+/// Data ISO (`YYYY-MM-DD`) do commit Git injetada em tempo de compilação pelos
+/// workflows oficiais de release (`--dart-define=GIT_COMMIT_DATA=...`).
+const String kGitCommitDataDefinida = String.fromEnvironment('GIT_COMMIT_DATA');
+
+/// Resolve os metadados de rastreabilidade do commit (`gitSha` e `gitCommitData`) do build.
+///
+/// Prioriza os valores embutidos via `--dart-define` (injetados no CI de release Android/iOS).
+/// Quando ausentes (ex.: `flutter run` local no Android), consulta `obterMetadadosBuild` no
+/// canal nativo [kCanalCicloVidaNativo] (`BuildConfig.ARESTA_GIT_SHA`/`ARESTA_GIT_DATA`).
+/// Em plataformas sem handler nativo (iOS local, desktop ou testes), retorna strings vazias.
+Future<({String gitSha, String gitCommitData})> resolverMetadadosCommitBuild({
+  String shaDefinido = kGitShaDefinido,
+  String dataDefinida = kGitCommitDataDefinida,
+  MethodChannel canal = kCanalCicloVidaNativo,
+}) async {
+  final shaLimpo = shaDefinido.trim();
+  final dataLimpa = dataDefinida.trim();
+  if (shaLimpo.isNotEmpty) {
+    return (gitSha: shaLimpo, gitCommitData: dataLimpa);
+  }
+  try {
+    final resposta = await canal.invokeMethod<Map<Object?, Object?>>(
+      'obterMetadadosBuild',
+    );
+    final gitSha = (resposta?['gitSha'] as String?)?.trim() ?? '';
+    final gitCommitData =
+        (resposta?['gitCommitData'] as String?)?.trim() ?? '';
+    return (gitSha: gitSha, gitCommitData: gitCommitData);
+  } on MissingPluginException {
+    return (gitSha: '', gitCommitData: '');
+  } on PlatformException {
+    return (gitSha: '', gitCommitData: '');
+  }
+}
+
+void _configurarTagsEventoSentry(
+  SentryOptions options, {
+  bool emRoboLoja = false,
+  String gitSha = '',
+  String gitCommitData = '',
+}) {
+  final shaLimpo = gitSha.trim();
+  final dataLimpa = gitCommitData.trim();
+  final tagsFixas = <String, String>{
+    if (emRoboLoja) 'robo_loja': 'true',
+    if (shaLimpo.isNotEmpty) 'git_sha': shaLimpo,
+    if (dataLimpa.isNotEmpty) 'git_commit_data': dataLimpa,
+  };
+  if (tagsFixas.isEmpty) return;
+  options.beforeSend = (SentryEvent event, Hint hint) {
+    event.tags = <String, String>{
+      ...?event.tags,
+      ...tagsFixas,
+    };
+    return event;
+  };
+}
+
 /// Configura as opções de inicialização do [SentryFlutter] aplicando o ambiente operacional
 /// (`development`, `pre_launch_report` ou `production`), habilitando tombstones nativos no
-/// Android 11+ e injetando a tag `robo_loja: "true"` quando o aplicativo está sendo exercitado
-/// pelo Firebase Test Lab / Relatório de Pré-lançamento.
+/// Android 11+ e injetando as tags `robo_loja`, `git_sha` e `git_commit_data` via `beforeSend`
+/// sem alterar `options.release` (preservando o vínculo com símbolos de desofuscação).
 void configurarOpcoesInicializacaoSentry(
   SentryFlutterOptions options, {
   required String dsn,
   required bool emRoboLoja,
   bool emModoDesenvolvimento = kModoDesenvolvimento,
+  String gitSha = kGitShaDefinido,
+  String gitCommitData = kGitCommitDataDefinida,
 }) {
   options.dsn = dsn;
   options.sendDefaultPii = false;
@@ -330,15 +394,12 @@ void configurarOpcoesInicializacaoSentry(
   } else {
     options.environment = 'production';
   }
-  if (emRoboLoja) {
-    options.beforeSend = (SentryEvent event, Hint hint) {
-      event.tags = <String, String>{
-        ...?event.tags,
-        'robo_loja': 'true',
-      };
-      return event;
-    };
-  }
+  _configurarTagsEventoSentry(
+    options,
+    emRoboLoja: emRoboLoja,
+    gitSha: gitSha,
+    gitCommitData: gitCommitData,
+  );
 }
 
 /// Configura as opções puras de Dart do [Sentry] para isolates em segundo plano (WorkManager),
@@ -347,12 +408,19 @@ void configurarOpcoesSentrySegundoPlano(
   SentryOptions options, {
   required String dsn,
   bool emModoDesenvolvimento = kModoDesenvolvimento,
+  String gitSha = kGitShaDefinido,
+  String gitCommitData = kGitCommitDataDefinida,
 }) {
   options.dsn = dsn;
   options.sendDefaultPii = false;
   options.maxBreadcrumbs = 100;
   options.attachStacktrace = true;
   options.environment = emModoDesenvolvimento ? 'development' : 'production';
+  _configurarTagsEventoSentry(
+    options,
+    gitSha: gitSha,
+    gitCommitData: gitCommitData,
+  );
 }
 
 /// Inicializa o [SentryFlutter] antes de executar [appRunner] quando [dsn] não estiver vazio,
@@ -363,6 +431,8 @@ Future<void> executarComSentryInicializado({
   required bool emRoboLoja,
   required Future<void> Function() appRunner,
   bool emModoDesenvolvimento = kModoDesenvolvimento,
+  String gitSha = kGitShaDefinido,
+  String gitCommitData = kGitCommitDataDefinida,
   Future<void> Function(
     FlutterOptionsConfiguration optionsConfiguration, {
     AppRunner? appRunner,
@@ -379,6 +449,8 @@ Future<void> executarComSentryInicializado({
       dsn: dsn,
       emRoboLoja: emRoboLoja,
       emModoDesenvolvimento: emModoDesenvolvimento,
+      gitSha: gitSha,
+      gitCommitData: gitCommitData,
     ),
     appRunner: appRunner,
   );

@@ -21,6 +21,12 @@ import 'projetor_historico_chuva_pico.dart';
 class ServicoClimaAltimetria extends ChangeNotifier {
   static const Duration ttlSincronizacao = Duration(minutes: 10);
 
+  /// Cooldown curto após falha de conectividade/transporte antes de nova tentativa automática.
+  static const Duration cooldownFalhaConectividade = Duration(seconds: 30);
+
+  /// Cooldown longo após erro HTTP definitivo ou falha de parse antes de nova tentativa automática.
+  static const Duration cooldownFalhaServidor = Duration(minutes: 5);
+
   /// Intervalo mínimo entre consultas ao histórico diário (fechado uma vez por dia no servidor).
   static const Duration ttlHistoricoChuva = Duration(hours: 6);
   static const String caminhoAssetSementeAltimetria =
@@ -65,6 +71,8 @@ class ServicoClimaAltimetria extends ChangeNotifier {
   DateTime? _geradoEmClimaUtc;
   String? _etagIndiceDinamico;
   DateTime? _ultimaSincronizacaoUtc;
+  DateTime? _proximaTentativaSincronizacaoEm;
+  DateTime? _proximaTentativaHistoricoEm;
   Future<bool>? _sincronizacaoEmAndamento;
   Future<void>? _inicializacaoEmVoo;
   SyncDinamicoService? _syncDinamicoService;
@@ -208,21 +216,39 @@ class ServicoClimaAltimetria extends ChangeNotifier {
     required bool sincronizarIndiceDinamico,
   }) async {
     final agora = _relogioUtc();
+    if (!forcar &&
+        _proximaTentativaSincronizacaoEm != null &&
+        agora.isBefore(_proximaTentativaSincronizacaoEm!)) {
+      return false;
+    }
+
     final syncDinamico = _syncDinamicoService;
     if (syncDinamico != null) {
       try {
-        return await _executarSincronizacaoAcoplada(
+        final ok = await _executarSincronizacaoAcoplada(
           syncDinamico: syncDinamico,
           forcar: forcar,
           idsPicosCatalogo: idsPicosCatalogo,
           sincronizarIndiceDinamico: sincronizarIndiceDinamico,
           agora: agora,
         );
+        if (ok) {
+          _proximaTentativaSincronizacaoEm = null;
+        }
+        return ok;
       } catch (e, st) {
+        final espera = AppLogger.isFalhaConexaoOuTimeout(e)
+            ? cooldownFalhaConectividade
+            : cooldownFalhaServidor;
+        _proximaTentativaSincronizacaoEm = agora.add(espera);
         AppLogger.instance.logFalhaSyncOuDownload(
           '[ServicoClimaAltimetria] Sincronização remota indisponível; mantendo cache local',
           error: e,
           stackTrace: st,
+          fingerprint: AppLogger.gerarFingerprintFalhaSync(
+            servico: 'servico-clima-altimetria',
+            error: e,
+          ),
         );
         return false;
       }
@@ -273,8 +299,9 @@ class ServicoClimaAltimetria extends ChangeNotifier {
           _aplicarSnapshotEmMemoria(consolidado);
         }
         _ultimaSincronizacaoUtc = agora;
+        _proximaTentativaSincronizacaoEm = null;
         _registrarAlertaObservabilidadeSeDegradado(geradoAtual);
-        await _sincronizarHistoricoSeNecessario(agora);
+        await _sincronizarHistoricoSeNecessario(agora, forcar: forcar);
         if (_descartado) return false;
         notifyListeners();
         return true;
@@ -297,16 +324,25 @@ class ServicoClimaAltimetria extends ChangeNotifier {
       if (_descartado) return false;
       _aplicarSnapshotEmMemoria(consolidado);
       _ultimaSincronizacaoUtc = agora;
+      _proximaTentativaSincronizacaoEm = null;
       _registrarAlertaObservabilidadeSeDegradado(remoto.geradoEm);
-      await _sincronizarHistoricoSeNecessario(agora);
+      await _sincronizarHistoricoSeNecessario(agora, forcar: forcar);
       if (_descartado) return false;
       notifyListeners();
       return true;
     } catch (e, st) {
+      final espera = AppLogger.isFalhaConexaoOuTimeout(e)
+          ? cooldownFalhaConectividade
+          : cooldownFalhaServidor;
+      _proximaTentativaSincronizacaoEm = agora.add(espera);
       AppLogger.instance.logFalhaSyncOuDownload(
         '[ServicoClimaAltimetria] Sincronização remota indisponível; mantendo cache local',
         error: e,
         stackTrace: st,
+        fingerprint: AppLogger.gerarFingerprintFalhaSync(
+          servico: 'servico-clima-altimetria',
+          error: e,
+        ),
       );
       return false;
     }
@@ -365,7 +401,7 @@ class ServicoClimaAltimetria extends ChangeNotifier {
       }
     }
 
-    await _sincronizarHistoricoSeNecessario(agora);
+    await _sincronizarHistoricoSeNecessario(agora, forcar: forcar);
     if (_descartado) return false;
     if (sucessoDinamico) {
       _ultimaSincronizacaoUtc = agora;
@@ -397,8 +433,17 @@ class ServicoClimaAltimetria extends ChangeNotifier {
   }
 
   /// Atualiza o histórico de chuva observada quando o TTL de 6 h expira, persistindo-o para uso
-  /// offline. Falhas são reportadas (offline vira apenas breadcrumb) e preservam o cache anterior.
-  Future<void> _sincronizarHistoricoSeNecessario(DateTime agoraUtc) async {
+  /// offline. Falhas são reportadas (offline vira apenas breadcrumb) com cooldown diferenciado
+  /// (`30 s` conectividade / `5 min` erro definitivo) e preservam o cache anterior.
+  Future<void> _sincronizarHistoricoSeNecessario(
+    DateTime agoraUtc, {
+    bool forcar = false,
+  }) async {
+    if (!forcar &&
+        _proximaTentativaHistoricoEm != null &&
+        agoraUtc.isBefore(_proximaTentativaHistoricoEm!)) {
+      return;
+    }
     final ultima = _historicoAtualizadoEmUtc;
     if (ultima != null && agoraUtc.difference(ultima) < ttlHistoricoChuva) {
       return;
@@ -416,11 +461,20 @@ class ServicoClimaAltimetria extends ChangeNotifier {
       );
       await _armazenamento.salvarHistoricoChuva(historico);
       _aplicarHistoricoEmMemoria(historico);
+      _proximaTentativaHistoricoEm = null;
     } catch (e, st) {
+      final espera = AppLogger.isFalhaConexaoOuTimeout(e)
+          ? cooldownFalhaConectividade
+          : cooldownFalhaServidor;
+      _proximaTentativaHistoricoEm = agoraUtc.add(espera);
       AppLogger.instance.logFalhaSyncOuDownload(
         '[ServicoClimaAltimetria] Falha ao sincronizar o histórico de chuva observada',
         error: e,
         stackTrace: st,
+        fingerprint: AppLogger.gerarFingerprintFalhaSync(
+          servico: 'servico-clima-historico',
+          error: e,
+        ),
       );
     }
   }

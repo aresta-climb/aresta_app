@@ -1050,5 +1050,96 @@ void main() {
         expect(chamadasIndiceDinamico, equals(callsAntes));
       },
     );
+
+    test(
+      'resolverMetadadosCommitBuild prioriza --dart-define, consulta canal nativo obterMetadadosBuild como fallback e injeta tags git_sha/git_commit_data no Sentry sem alterar release',
+      () async {
+        // 1. --dart-define preenchido prevalece sem acionar o canal nativo
+        var chamouCanalNativo = false;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(kCanalCicloVidaNativo, (call) async {
+          chamouCanalNativo = true;
+          if (call.method == 'obterMetadadosBuild') {
+            return <String, String>{
+              'gitSha': '99999999-dirty',
+              'gitCommitData': '2026-12-01',
+            };
+          }
+          return null;
+        });
+        addTearDown(() {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(kCanalCicloVidaNativo, null);
+        });
+
+        final deDefine = await resolverMetadadosCommitBuild(
+          shaDefinido: '636793c9',
+          dataDefinida: '2026-12-24',
+        );
+        expect(chamouCanalNativo, isFalse);
+        expect(deDefine.gitSha, equals('636793c9'));
+        expect(deDefine.gitCommitData, equals('2026-12-24'));
+
+        // 2. Sem --dart-define, consulta obterMetadadosBuild no canal nativo
+        final deNativo = await resolverMetadadosCommitBuild(
+          shaDefinido: '',
+          dataDefinida: '',
+        );
+        expect(chamouCanalNativo, isTrue);
+        expect(deNativo.gitSha, equals('99999999-dirty'));
+        expect(deNativo.gitCommitData, equals('2026-12-01'));
+
+        // 3. Sem handler nativo (ex.: iOS/desktop) ou sob PlatformException, retorna vazio com segurança
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(kCanalCicloVidaNativo, null);
+        final semHandler = await resolverMetadadosCommitBuild(
+          shaDefinido: '',
+          dataDefinida: '',
+        );
+        expect(semHandler.gitSha, isEmpty);
+        expect(semHandler.gitCommitData, isEmpty);
+
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(kCanalCicloVidaNativo, (call) async {
+          throw PlatformException(code: 'ERRO_BUILD_META');
+        });
+        final erroPlataforma = await resolverMetadadosCommitBuild(
+          shaDefinido: '',
+          dataDefinida: '',
+        );
+        expect(erroPlataforma.gitSha, isEmpty);
+        expect(erroPlataforma.gitCommitData, isEmpty);
+
+        // 4. configurarOpcoesInicializacaoSentry injeta git_sha e git_commit_data em beforeSend sem alterar release
+        final opcoes = SentryFlutterOptions();
+        opcoes.release = 'app.escalada.croquis@0.7.4-dev+115';
+        configurarOpcoesInicializacaoSentry(
+          opcoes,
+          dsn: 'https://pub@o1.ingest.sentry.io/1',
+          emRoboLoja: true,
+          emModoDesenvolvimento: true,
+          gitSha: '636793c9-dirty',
+          gitCommitData: '2026-12-25',
+        );
+        expect(opcoes.release, equals('app.escalada.croquis@0.7.4-dev+115'));
+        final evento = SentryEvent();
+        final processado = await opcoes.beforeSend?.call(evento, Hint());
+        expect(processado?.tags?['robo_loja'], equals('true'));
+        expect(processado?.tags?['git_sha'], equals('636793c9-dirty'));
+        expect(processado?.tags?['git_commit_data'], equals('2026-12-25'));
+
+        // 5. configurarOpcoesSentrySegundoPlano também injeta git_sha / git_commit_data
+        final opcoesBg = SentryOptions();
+        configurarOpcoesSentrySegundoPlano(
+          opcoesBg,
+          dsn: 'https://pub@o1.ingest.sentry.io/1',
+          gitSha: '636793c9',
+          gitCommitData: '2026-12-24',
+        );
+        final eventoBg = await opcoesBg.beforeSend?.call(SentryEvent(), Hint());
+        expect(eventoBg?.tags?['git_sha'], equals('636793c9'));
+        expect(eventoBg?.tags?['git_commit_data'], equals('2026-12-24'));
+      },
+    );
   });
 }

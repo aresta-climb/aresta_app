@@ -114,6 +114,42 @@ void main() {
           reason:
               'Dependências Android (ex.: flutter_local_notifications 23+ e androidx.core 1.19.0) exigem compileSdk >= 37.',
         );
+        expect(
+          appBuildGradle,
+          contains('ARESTA_GIT_SHA'),
+          reason:
+              'build.gradle.kts deve expor BuildConfig.ARESTA_GIT_SHA para rastreabilidade automática em builds locais Android.',
+        );
+        expect(
+          appBuildGradle,
+          contains('ARESTA_GIT_DATA'),
+          reason:
+              'build.gradle.kts deve expor BuildConfig.ARESTA_GIT_DATA para rastreabilidade da data do commit em builds locais Android.',
+        );
+        expect(
+          androidYaml,
+          contains('--dart-define=GIT_SHA='),
+          reason:
+              'build_android.yml deve injetar GIT_SHA via --dart-define no build oficial de release.',
+        );
+        expect(
+          androidYaml,
+          contains('--dart-define=GIT_COMMIT_DATA='),
+          reason:
+              'build_android.yml deve injetar GIT_COMMIT_DATA via --dart-define no build oficial de release.',
+        );
+        expect(
+          iosYaml,
+          contains('--dart-define=GIT_SHA='),
+          reason:
+              'build_ios.yml deve injetar GIT_SHA via --dart-define no build oficial de release.',
+        );
+        expect(
+          iosYaml,
+          contains('--dart-define=GIT_COMMIT_DATA='),
+          reason:
+              'build_ios.yml deve injetar GIT_COMMIT_DATA via --dart-define no build oficial de release.',
+        );
       },
     );
   });
