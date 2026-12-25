@@ -270,24 +270,6 @@ class _SetoresPageState extends State<SetoresPage>
     return calcularFaixasGrauDisponiveis(viasBase);
   }
 
-  /// Retorna a lista de escaladas de um setor específico que atendem aos filtros ativos.
-  List<ItemIndiceEscalada> _obterEscaladasFiltradasDoSetor(String setorNome) {
-    final viasDoSetor = _todasEscaladas.where((v) => v.setor.nome == setorNome).toList();
-    if (!_estadoFiltros.temFiltrosAtivos) {
-      return viasDoSetor;
-    }
-    return _estadoFiltros.filtrarEscaladas(viasDoSetor);
-  }
-
-  /// Retorna a lista de escaladas de um grupo específico que atendem aos filtros ativos.
-  List<ItemIndiceEscalada> _obterEscaladasFiltradasDoGrupo(String grupoNome) {
-    final viasDoGrupo = _todasEscaladas.where((v) => v.grupo?.nome == grupoNome).toList();
-    if (!_estadoFiltros.temFiltrosAtivos) {
-      return viasDoGrupo;
-    }
-    return _estadoFiltros.filtrarEscaladas(viasDoGrupo);
-  }
-
   /// Obtém a lista ordenada de setores e grupos, aplicando filtros quando existirem.
   List<SetorOuGrupo> _obterSetoresOuGruposOrdenados() {
     if (_estadoFiltros.temFiltrosAtivos) {
@@ -486,46 +468,58 @@ class _SetoresPageState extends State<SetoresPage>
       );
     }
 
-    return SliverToBoxAdapter(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: setoresOuGruposOrdenados.map((sg) {
-          if (sg.whichTipo() == SetorOuGrupo_Tipo.setor &&
-              sg.setor.hasConteudo()) {
-            final setor = sg.setor.conteudo;
-            final viasFiltradas = _obterEscaladasFiltradasDoSetor(setor.nome);
-            final escaladasFiltradas = _estadoFiltros.temFiltrosAtivos
-                ? viasFiltradas.map((e) => e.escalada)
-                : null;
+    Map<String, List<Escalada>>? escaladasFiltradasPorSetor;
+    Map<String, List<Escalada>>? escaladasFiltradasPorGrupo;
+    if (_estadoFiltros.temFiltrosAtivos) {
+      escaladasFiltradasPorSetor = <String, List<Escalada>>{};
+      escaladasFiltradasPorGrupo = <String, List<Escalada>>{};
+      for (final item in _estadoFiltros.filtrarEscaladas(_todasEscaladas)) {
+        (escaladasFiltradasPorSetor[item.setor.nome] ??= <Escalada>[]).add(
+          item.escalada,
+        );
+        final nomeGrupo = item.grupo?.nome;
+        if (nomeGrupo != null && nomeGrupo.isNotEmpty) {
+          (escaladasFiltradasPorGrupo[nomeGrupo] ??= <Escalada>[]).add(
+            item.escalada,
+          );
+        }
+      }
+    }
 
-            return buildSectorTile(
-              context,
-              setor,
-              widget.cragId,
-              escaladasFiltradas: escaladasFiltradas,
-            );
-          } else if (sg.whichTipo() == SetorOuGrupo_Tipo.grupo &&
-              sg.grupo.hasConteudo()) {
-            final grupo = sg.grupo.conteudo;
-            final viasFiltradas = _obterEscaladasFiltradasDoGrupo(grupo.nome);
-            final escaladasFiltradas = _estadoFiltros.temFiltrosAtivos
-                ? viasFiltradas.map((e) => e.escalada)
-                : null;
-
-            return buildGrupoTile(
-              context,
-              grupo,
-              widget.cragId,
-              escaladasFiltradas: escaladasFiltradas,
-            );
-          }
-          return const SizedBox.shrink();
-        }).toList(),
-      ),
+    return SliverList.builder(
+      itemCount: setoresOuGruposOrdenados.length,
+      itemBuilder: (context, index) {
+        final sg = setoresOuGruposOrdenados[index];
+        if (sg.whichTipo() == SetorOuGrupo_Tipo.setor &&
+            sg.setor.hasConteudo()) {
+          final setor = sg.setor.conteudo;
+          return buildSectorTile(
+            context,
+            setor,
+            widget.cragId,
+            escaladasFiltradas: escaladasFiltradasPorSetor != null
+                ? (escaladasFiltradasPorSetor[setor.nome] ?? const <Escalada>[])
+                : null,
+          );
+        }
+        if (sg.whichTipo() == SetorOuGrupo_Tipo.grupo &&
+            sg.grupo.hasConteudo()) {
+          final grupo = sg.grupo.conteudo;
+          return buildGrupoTile(
+            context,
+            grupo,
+            widget.cragId,
+            escaladasFiltradas: escaladasFiltradasPorGrupo != null
+                ? (escaladasFiltradasPorGrupo[grupo.nome] ?? const <Escalada>[])
+                : null,
+          );
+        }
+        return const SizedBox.shrink();
+      },
     );
   }
 
-  /// Constrói o sliver da lista de escaladas de uma modalidade.
+  /// Constrói o sliver virtualizado da lista de escaladas de uma modalidade.
   Widget _buildSliverModalidade(BuildContext context, String modalidade) {
     final colors = context.colors;
     final viasFiltradas = _estadoFiltros.filtrarEscaladas(
@@ -559,36 +553,35 @@ class _SetoresPageState extends State<SetoresPage>
       );
     }
 
-    return SliverToBoxAdapter(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: viasFiltradas.map((item) {
-          return CardIndiceEscalada(
-            item: item,
-            onTap: () {
-              TelemetryService.instance.logAcaoEscalada(
-                widget.cragId,
-                item.setor.nome,
-                item.nome,
-                'abrir_detalhes',
-                'exploracao_${modalidade.toLowerCase()}',
+    return SliverList.builder(
+      itemCount: viasFiltradas.length,
+      itemBuilder: (context, index) {
+        final item = viasFiltradas[index];
+        return CardIndiceEscalada(
+          item: item,
+          onTap: () {
+            TelemetryService.instance.logAcaoEscalada(
+              widget.cragId,
+              item.setor.nome,
+              item.nome,
+              'abrir_detalhes',
+              'exploracao_${modalidade.toLowerCase()}',
+            );
+            if (widget.onViaTap != null) {
+              widget.onViaTap!(item);
+            } else {
+              AppNav.toVia(
+                context,
+                escalada: item.escalada,
+                pico: widget.pico,
+                setor: item.setor,
+                grupo: item.grupo,
+                cragId: widget.cragId,
               );
-              if (widget.onViaTap != null) {
-                widget.onViaTap!(item);
-              } else {
-                AppNav.toVia(
-                  context,
-                  escalada: item.escalada,
-                  pico: widget.pico,
-                  setor: item.setor,
-                  grupo: item.grupo,
-                  cragId: widget.cragId,
-                );
-              }
-            },
-          );
-        }).toList(),
-      ),
+            }
+          },
+        );
+      },
     );
   }
 }

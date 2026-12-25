@@ -27,6 +27,37 @@ class _RepositorioCatalogoFalha extends RepositorioCatalogo {
   Future<ItemCatalogoBusca?> obterItemPorUid(String uid) async {
     throw StateError('Banco SQLite do catálogo indisponível');
   }
+
+  @override
+  Future<Map<String, ItemCatalogoBusca>> obterItensPorUids(
+    Iterable<String> uids,
+  ) async {
+    throw StateError('Banco SQLite do catálogo indisponível');
+  }
+}
+
+class _RepositorioCatalogoContadorLotes extends RepositorioCatalogo {
+  int chamadasUnitarias = 0;
+  int chamadasEmLote = 0;
+
+  _RepositorioCatalogoContadorLotes({
+    super.provedorCaminhoBanco,
+    super.fabricaBanco,
+  });
+
+  @override
+  Future<ItemCatalogoBusca?> obterItemPorUid(String uid) {
+    chamadasUnitarias++;
+    return super.obterItemPorUid(uid);
+  }
+
+  @override
+  Future<Map<String, ItemCatalogoBusca>> obterItensPorUids(
+    Iterable<String> uids,
+  ) {
+    chamadasEmLote++;
+    return super.obterItensPorUids(uids);
+  }
 }
 
 class _PathProviderTemporarioFake extends Fake
@@ -479,6 +510,108 @@ void main() {
 
         expect(errosZona, isEmpty);
         expect(mockLogger.recordedErrors.length, greaterThanOrEqualTo(2));
+      },
+    );
+
+    test(
+      'hidrata múltiplas cadenas e alertas inéditos em uma única consulta em lote obterItensPorUids sem N+1 queries',
+      () async {
+        final catalogoContado = _RepositorioCatalogoContadorLotes(
+          provedorCaminhoBanco: () async => '${dirTemp.path}/catalogo_lote.db',
+          fabricaBanco: databaseFactoryFfi,
+        );
+        addTearDown(catalogoContado.fechar);
+
+        await catalogoContado.aplicarDelta(
+          const RespostaSyncCatalogo(
+            acao: 'apply_delta',
+            versaoDestino: 'v_batch',
+            upserts: UpsertsSyncCatalogo(
+              croquis: [
+                CatalogoCroqui(
+                  croquiUid: 'c_batch_1',
+                  idSlug: 'br_mg_batch',
+                  nome: 'Pico Batch',
+                ),
+              ],
+              entidades: [
+                CatalogoEntidade(
+                  uid: 'via_b1',
+                  tipo: 'escalada',
+                  croquiUid: 'c_batch_1',
+                  nome: 'Via B1',
+                  escaladaGrau: '6a',
+                  escaladaTipo: 'esportiva',
+                ),
+                CatalogoEntidade(
+                  uid: 'via_b2',
+                  tipo: 'escalada',
+                  croquiUid: 'c_batch_1',
+                  nome: 'Via B2',
+                  escaladaGrau: '7a',
+                  escaladaTipo: 'esportiva',
+                ),
+                CatalogoEntidade(
+                  uid: 'via_b3',
+                  tipo: 'escalada',
+                  croquiUid: 'c_batch_1',
+                  nome: 'Via B3',
+                  escaladaGrau: '8a',
+                  escaladaTipo: 'esportiva',
+                ),
+                CatalogoEntidade(
+                  uid: 'via_alerta_batch',
+                  tipo: 'escalada',
+                  croquiUid: 'c_batch_1',
+                  nome: 'Via Alerta Batch',
+                  escaladaGrau: '6sup',
+                  escaladaTipo: 'esportiva',
+                ),
+              ],
+            ),
+          ),
+        );
+
+        for (final uid in const ['via_b1', 'via_b2', 'via_b3']) {
+          await repoCaderneta.salvarCadena(
+            Cadena.criar(
+              escaladaUid: uid,
+              dataAscensao: DateTime(2026, 11, 1),
+              tipoAscensao: TipoAscensao.aVista,
+              tipoEscalada: TipoEscalada.guiado,
+            ),
+          );
+        }
+        final repoInteracoesBatch = RepositorioInteracoesViaFake();
+        await repoInteracoesBatch.reportarAlerta(
+          picoId: 'br_mg_batch',
+          escaladaUid: 'via_alerta_batch',
+          categoria: CategoriaAlertaSeguranca.fauna,
+        );
+
+        catalogoContado.chamadasUnitarias = 0;
+        catalogoContado.chamadasEmLote = 0;
+
+        final catalogoVias = CatalogoViasCaderneta(
+          repositorioCaderneta: repoCaderneta,
+          repositorioInteracoes: repoInteracoesBatch,
+          repositorioCatalogo: catalogoContado,
+        );
+        addTearDown(catalogoVias.dispose);
+        await catalogoVias.atualizar();
+
+        expect(catalogoContado.chamadasUnitarias, equals(0));
+        expect(catalogoContado.chamadasEmLote, equals(1));
+        expect(catalogoVias.obterNomeDaVia('via_b1'), equals('Via B1'));
+        expect(catalogoVias.obterNomeDaVia('via_b3'), equals('Via B3'));
+        expect(
+          catalogoVias.obterNomeDaVia('via_alerta_batch'),
+          equals('Via Alerta Batch'),
+        );
+        expect(
+          catalogoVias.obterPicoIdDaVia('via_alerta_batch'),
+          equals('br_mg_batch'),
+        );
       },
     );
 

@@ -269,6 +269,14 @@ void main() {
         );
         expect(notificacoes, equals(1));
         expect(servico.versaoDados, equals(versaoInicial + 2));
+
+        final snap1 = servico.obterSnapshotEnviavel();
+        final snap2 = servico.obterSnapshotEnviavel();
+        expect(snap2, same(snap1));
+        expect(
+          snap1.amostrarElevacaoReal(latitude: -20.40, longitude: -43.50),
+          closeTo(1240.0, 1.0),
+        );
       },
     );
   });

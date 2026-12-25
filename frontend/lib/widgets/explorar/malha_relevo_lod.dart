@@ -75,6 +75,14 @@ class MalhaGeograficaGlobo {
 
   /// Retorna a malha geográfica já decodificada em RAM, evitando flash inicial ao reabrir a aba.
   static MalhaGeograficaGlobo? get cacheMemoria => _cacheMemoria;
+  static final Expando<Uint8List> _cacheBitmaskTerra = Expando<Uint8List>(
+    'BitmaskTerraOceanoMalhaGlobo',
+  );
+  static const int _colsBitmask = 360;
+  static const int _rowsBitmask = 180;
+  static const int _celulaOceanoPuro = 0;
+  static const int _celulaTerraPura = 1;
+  static const int _celulaMistaFronteira = 2;
 
   final List<PoligonoGeografico> continentes;
   final List<Offset> brasil;
@@ -82,6 +90,7 @@ class MalhaGeograficaGlobo {
   final List<LocalidadeRegionalMapa> localidadesProximas;
   final List<RodoviaRegionalMapa> rodoviasProximas;
   final String versaoMalhaViaria;
+  final Uint8List? _bitmaskPrecomputado;
 
   const MalhaGeograficaGlobo({
     required this.continentes,
@@ -90,7 +99,8 @@ class MalhaGeograficaGlobo {
     this.localidadesProximas = const [],
     this.rodoviasProximas = const [],
     this.versaoMalhaViaria = '',
-  });
+    Uint8List? bitmaskPrecomputado,
+  }) : _bitmaskPrecomputado = bitmaskPrecomputado;
 
   /// Retorna uma nova instância imutável substituindo as rodovias pela cópia offline sincronizada.
   MalhaGeograficaGlobo comRodoviasAtualizadas(
@@ -104,6 +114,7 @@ class MalhaGeograficaGlobo {
         localidadesProximas: localidadesProximas,
         rodoviasProximas: novasRodovias,
         versaoMalhaViaria: versaoMalhaViaria ?? this.versaoMalhaViaria,
+        bitmaskPrecomputado: _bitmaskPrecomputado ?? _cacheBitmaskTerra[this],
       );
 
   /// Carrega e decodifica o ativo binário compacto em `Isolate.run`, mantendo cache em RAM sem pausas de GC.
@@ -127,7 +138,7 @@ class MalhaGeograficaGlobo {
 
   static MalhaGeograficaGlobo _decodificarBinarioEmIsolate(Uint8List bytes) {
     final d = CodificadorMalhaBinaria.decodificarMalhaGlobo(bytes);
-    return MalhaGeograficaGlobo(
+    final provisoria = MalhaGeograficaGlobo(
       continentes: d.continentes,
       brasil: d.brasil,
       estados: d.estados,
@@ -135,22 +146,91 @@ class MalhaGeograficaGlobo {
       rodoviasProximas: d.rodovias,
       versaoMalhaViaria: d.versaoMalhaViaria,
     );
+    final bitmask = provisoria._construirBitmaskTerraOceano();
+    return MalhaGeograficaGlobo(
+      continentes: d.continentes,
+      brasil: d.brasil,
+      estados: d.estados,
+      localidadesProximas: d.localidades,
+      rodoviasProximas: d.rodovias,
+      versaoMalhaViaria: d.versaoMalhaViaria,
+      bitmaskPrecomputado: bitmask,
+    );
   }
 
-  /// Determina em espaço geográfico exato `(longitude, latitude)` se o ponto pertence à terra firme
-  /// (Brasil ou massas continentais), evitando qualquer recorte incorreto de horizonte 3D sobre estados internos.
-  bool contemPontoTerrestre({
+  Uint8List _obterOuConstruirBitmask() {
+    final direto = _bitmaskPrecomputado;
+    if (direto != null) return direto;
+    final emCache = _cacheBitmaskTerra[this];
+    if (emCache != null) return emCache;
+    final construido = _construirBitmaskTerraOceano();
+    _cacheBitmaskTerra[this] = construido;
+    return construido;
+  }
+
+  Uint8List _construirBitmaskTerraOceano() {
+    final grade = Uint8List(_colsBitmask * _rowsBitmask);
+
+    void marcarArestasAnel(List<Offset> anel) {
+      if (anel.length < 2) return;
+      for (var i = 0, j = anel.length - 1; i < anel.length; j = i++) {
+        final x0 = anel[j].dx;
+        final y0 = anel[j].dy;
+        final x1 = anel[i].dx;
+        final y1 = anel[i].dy;
+        if ((x1 - x0).abs() > 180.0) continue;
+        final passos = math.max(
+              (x1 - x0).abs().ceil(),
+              (y1 - y0).abs().ceil(),
+            ) *
+            4 +
+            1;
+        for (var s = 0; s <= passos; s++) {
+          final t = s / passos;
+          final lon = x0 + (x1 - x0) * t;
+          final lat = y0 + (y1 - y0) * t;
+          final c = (lon + 180.0).floor().clamp(0, _colsBitmask - 1);
+          final r = (lat + 90.0).floor().clamp(0, _rowsBitmask - 1);
+          for (var dr = -1; dr <= 1; dr++) {
+            final rr = r + dr;
+            if (rr < 0 || rr >= _rowsBitmask) continue;
+            for (var dc = -1; dc <= 1; dc++) {
+              final cc = (c + dc) % _colsBitmask;
+              grade[rr * _colsBitmask + (cc < 0 ? cc + _colsBitmask : cc)] =
+                  _celulaMistaFronteira;
+            }
+          }
+        }
+      }
+    }
+
+    marcarArestasAnel(brasil);
+    for (final cont in continentes) {
+      marcarArestasAnel(cont.verticesLonLat);
+    }
+
+    for (var r = 0; r < _rowsBitmask; r++) {
+      final latCentro = r - 89.5;
+      final offsetLinha = r * _colsBitmask;
+      for (var c = 0; c < _colsBitmask; c++) {
+        if (grade[offsetLinha + c] == _celulaMistaFronteira) continue;
+        final lonCentro = c - 179.5;
+        grade[offsetLinha + c] = contemPontoTerrestrePoligonalExato(
+          latitude: latCentro,
+          longitude: lonCentro,
+        )
+            ? _celulaTerraPura
+            : _celulaOceanoPuro;
+      }
+    }
+    return grade;
+  }
+
+  /// Avalia por raycasting poligonal exato se `(longitude, latitude)` pertence à terra firme.
+  bool contemPontoTerrestrePoligonalExato({
     required double latitude,
     required double longitude,
   }) {
-    // Atalho O(1) para o interior continental brasileiro (Minas Gerais, Goiás, interior SP/BA),
-    // eliminando milhares de raycasts poligonais por quadro longe do litoral atlântico.
-    if (latitude >= -22.4 &&
-        latitude <= -5.0 &&
-        longitude >= -58.0 &&
-        longitude <= -41.6) {
-      return true;
-    }
     if (_pontoEmAnelLonLat(longitude, latitude, brasil)) return true;
     for (final cont in continentes) {
       if (_pontoEmAnelLonLat(longitude, latitude, cont.verticesLonLat)) {
@@ -158,6 +238,24 @@ class MalhaGeograficaGlobo {
       }
     }
     return false;
+  }
+
+  /// Determina em `O(1)` nas células interiores (via bitmask pré-computado) e com precisão exata
+  /// nas células costeiras se `(longitude, latitude)` pertence à terra firme.
+  bool contemPontoTerrestre({
+    required double latitude,
+    required double longitude,
+  }) {
+    final grade = _obterOuConstruirBitmask();
+    final c = (longitude + 180.0).floor().clamp(0, _colsBitmask - 1);
+    final r = (latitude + 90.0).floor().clamp(0, _rowsBitmask - 1);
+    final celula = grade[r * _colsBitmask + c];
+    if (celula == _celulaOceanoPuro) return false;
+    if (celula == _celulaTerraPura) return true;
+    return contemPontoTerrestrePoligonalExato(
+      latitude: latitude,
+      longitude: longitude,
+    );
   }
 
   static bool _pontoEmAnelLonLat(
@@ -209,9 +307,9 @@ abstract final class GeradorRelevoLod {
     return somaCota / somaPeso;
   }
 
-  /// Amostra o campo topográfico real contínuo em `(latitude, longitude)`, priorizando
-  /// as malhas locais `NASA SRTM 30m` dos picos e os tiles `AWS Terrarium` / grade regional SRTM
-  /// providos por [amostradorElevacaoReal], sem gerar ondas senoidais procedurais irreais.
+  /// Amostra o campo topográfico real contínuo em `(latitude, longitude)` exclusivamente a partir
+  /// das malhas locais `NASA SRTM 30m` ([PicoRelevoReferencia.temGradeDemReal]) e da grade regional SRTM
+  /// provida por [amostradorElevacaoReal], retornando `0.0` (superfície plana) onde não houver medição real.
   static double amostrarTerrenoRegionalContinuo({
     required double latitude,
     required double longitude,
@@ -221,26 +319,15 @@ abstract final class GeradorRelevoLod {
   }) {
     if (ehTerraConfirmada == false) return 0.0;
 
-    var somaDem = 0.0;
-    var pesoDem = 0.0;
     var somaDemReal = 0.0;
     var pesoDemReal = 0.0;
-    var ganhoCumeSintetico = 0.0;
-    var somaPlanalto = 0.0;
-    var pesoPlanalto = 0.0;
-    var menorDist2 = double.infinity;
 
     final cosLat = math.max(0.35, math.cos(latitude * _grausParaRad));
     for (final p in picosReferencia) {
+      if (!p.temGradeDemReal) continue;
       final dx = (longitude - p.longitude) * cosLat;
       final dy = latitude - p.latitude;
       final d2 = dx * dx + dy * dy;
-      if (d2 < menorDist2) menorDist2 = d2;
-
-      final wReg = 1.0 / (0.020 + d2);
-      somaPlanalto += p.altitudeBaseMetros * wReg;
-      pesoPlanalto += wReg;
-
       if (d2 < 0.045) {
         final am = amostrarElevacaoObjetoComPeso(
           latitude: latitude,
@@ -248,17 +335,8 @@ abstract final class GeradorRelevoLod {
           pico: p,
         );
         if (am.peso > 0.0) {
-          somaDem += am.elevacaoMetros * am.peso;
-          pesoDem += am.peso;
-          if (p.temGradeDemReal) {
-            somaDemReal += am.elevacaoMetros * am.peso;
-            pesoDemReal += am.peso;
-          }
-        }
-        if (!p.temGradeDemReal && p.altitudePicoMetros > p.altitudeBaseMetros + 20) {
-          final prom = (p.altitudePicoMetros - p.altitudeBaseMetros).toDouble();
-          final domo = prom * math.exp(-d2 / 0.0009);
-          if (domo > ganhoCumeSintetico) ganhoCumeSintetico = domo;
+          somaDemReal += am.elevacaoMetros * am.peso;
+          pesoDemReal += am.peso;
         }
       }
     }
@@ -273,77 +351,35 @@ abstract final class GeradorRelevoLod {
         final mistura = pesoDemReal.clamp(0.0, 1.0);
         return baseReal * (1.0 - mistura) + cotaLocalReal * mistura;
       }
-      // Preserva proeminência real de cumes íngremes sem escavar valas circulares no entorno
-      return baseReal + ganhoCumeSintetico;
+      return baseReal;
     }
 
-    if (picosReferencia.isEmpty) return 0.0;
-    if (ehTerraConfirmada == null && menorDist2 >= 8.5) return 0.0;
-
-    final atenDist = ehTerraConfirmada == true
-        ? 1.0 - 0.35 * ((math.sqrt(menorDist2) - 2.0) / 4.0).clamp(0.0, 1.0)
-        : 1.0 - ((math.sqrt(menorDist2) - 1.4) / 1.5).clamp(0.0, 1.0);
-    final pisoContinental = ehTerraConfirmada == true ? 180.0 : 8.0;
-    final cotaRegional =
-        math.max(pisoContinental, (somaPlanalto / pesoPlanalto) * atenDist);
-
-    if (pesoDem <= 0.0) return cotaRegional;
-    final cotaLocal = somaDem / pesoDem;
-    final mistura = pesoDem.clamp(0.0, 1.0);
-    return cotaRegional * (1.0 - mistura) + cotaLocal * mistura;
+    if (pesoDemReal <= 0.0) return 0.0;
+    return somaDemReal / pesoDemReal;
   }
 
-  /// Avalia em `O(1)` a cota altimétrica e o peso espacial (`0.0 .. 1.0`) de um único [pico] em `(latitude, longitude)`.
+  /// Avalia em `O(1)` a cota altimétrica medida e o peso espacial (`0.0 .. 1.0`) de [pico] em `(latitude, longitude)`,
+  /// retornando superfície plana `(0.0, 0.0)` quando o pico ainda não possuir grade DEM real.
   static ({double elevacaoMetros, double peso}) amostrarElevacaoObjetoComPeso({
     required double latitude,
     required double longitude,
     required PicoRelevoReferencia pico,
   }) {
-    if (pico.temGradeDemReal) {
-      final cosLat = math.max(0.35, math.cos(pico.latitude * _grausParaRad));
-      final uNorm = (longitude - pico.longitude) * cosLat / pico.raioGradeDemGraus;
-      final vNorm = (latitude - pico.latitude) / pico.raioGradeDemGraus;
-      final distRadial = math.sqrt(uNorm * uNorm + vNorm * vNorm);
-      if (distRadial >= 1.38) {
-        return (elevacaoMetros: 0.0, peso: 0.0);
-      }
-      final uDem = (longitude - pico.longitude) / pico.raioGradeDemGraus;
-      final cotaDem = _interpolarBilinearDem(pico, uDem, vNorm);
-      final tBorda = ((distRadial - 0.72) / (1.38 - 0.72)).clamp(0.0, 1.0);
-      final peso = 1.0 - tBorda * tBorda * (3.0 - 2.0 * tBorda);
-      return (elevacaoMetros: cotaDem, peso: peso);
-    }
-
-    final dx =
-        (longitude - pico.longitude) * math.cos(pico.latitude * _grausParaRad);
-    final dy = latitude - pico.latitude;
-    final d2 = dx * dx + dy * dy;
-    if (d2 >= 0.0064) {
+    if (!pico.temGradeDemReal) {
       return (elevacaoMetros: 0.0, peso: 0.0);
     }
-
-    if (pico.altitudeBaseMetros <= 30 && dy < -0.022) {
-      return (elevacaoMetros: -25.0, peso: 1.0);
+    final cosLat = math.max(0.35, math.cos(pico.latitude * _grausParaRad));
+    final uNorm = (longitude - pico.longitude) * cosLat / pico.raioGradeDemGraus;
+    final vNorm = (latitude - pico.latitude) / pico.raioGradeDemGraus;
+    final distRadial = math.sqrt(uNorm * uNorm + vNorm * vNorm);
+    if (distRadial >= 1.38) {
+      return (elevacaoMetros: 0.0, peso: 0.0);
     }
-
-    final semente = _sementeDeterministica(pico.id);
-    final baseFloor = pico.altitudeBaseMetros.toDouble();
-    final prominencia = math.max(
-      120.0,
-      (pico.altitudePicoMetros - pico.altitudeBaseMetros).toDouble(),
-    );
-
-    final cumePrincipal = math.exp(-d2 / 0.0016) * prominencia;
-    final sx1 = dx - 0.018 * math.cos(semente);
-    final sy1 = dy + 0.014 * math.sin(semente);
-    final crista1 =
-        math.exp(-(sx1 * sx1 + sy1 * sy1) / 0.0014) * (prominencia * 0.42);
-
-    final dist = math.sqrt(d2);
-    final tBorda = ((dist - 0.045) / (0.080 - 0.045)).clamp(0.0, 1.0);
+    final uDem = (longitude - pico.longitude) / pico.raioGradeDemGraus;
+    final cotaDem = _interpolarBilinearDem(pico, uDem, vNorm);
+    final tBorda = ((distRadial - 0.72) / (1.38 - 0.72)).clamp(0.0, 1.0);
     final peso = 1.0 - tBorda * tBorda * (3.0 - 2.0 * tBorda);
-    final cotaLocal = baseFloor + cumePrincipal + crista1;
-    return (elevacaoMetros: cotaLocal, peso: peso);
+    return (elevacaoMetros: cotaDem, peso: peso);
   }
 
   static double _interpolarBilinearDem(
@@ -380,14 +416,5 @@ abstract final class GeradorRelevoLod {
     final ganhoAgulha = (p.altitudePicoMetros - zCentroGrade).clamp(0.0, 180.0);
     final r2 = uNorm * uNorm + vNorm * vNorm;
     return baseBilinear + ganhoAgulha * math.exp(-r2 / 0.055);
-  }
-
-  static double _sementeDeterministica(String id) {
-    var hash = 2166136261;
-    for (var i = 0; i < id.length; i++) {
-      hash ^= id.codeUnitAt(i);
-      hash = (hash * 16777619) & 0x7fffffff;
-    }
-    return (hash % 628) / 100.0;
   }
 }

@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
@@ -106,6 +107,51 @@ class ItemCatalogoBusca {
 /// em $O(1)$ e consultas relacionais para a Busca Global, serializando todas as operações
 /// de acesso a disco e SQLite para evitar race conditions.
 class RepositorioCatalogo {
+  /// Limite máximo de variáveis SQLite por fatia em consultas `WHERE uid IN (?, ...)` (`<= 500 < 999`).
+  static const int tamanhoMaximoLoteUids = 500;
+  static const int _tamanhoMaximoLoteCroquis = 400;
+
+  static const String _sqlPrefixoEntidadesPorUids = '''
+    SELECT
+      e.uid,
+      e.tipo,
+      e.croqui_uid,
+      c.id_slug,
+      e.nome,
+      e.escalada_grau,
+      e.escalada_tipo,
+      e.setor_uid,
+      s.nome AS setor_nome,
+      e.grupo_uid,
+      g.nome AS grupo_nome,
+      c.nome AS pico_nome,
+      c.cidade,
+      c.estado
+    FROM catalogo_aresta e
+    JOIN catalogo_croquis c ON c.croqui_uid = e.croqui_uid
+    LEFT JOIN catalogo_aresta s ON s.uid = e.setor_uid
+    LEFT JOIN catalogo_aresta g ON g.uid = e.grupo_uid
+  ''';
+
+  static const String _sqlPrefixoCroquisPorUids = '''
+    SELECT
+      c.croqui_uid AS uid,
+      'pico' AS tipo,
+      c.croqui_uid,
+      c.id_slug,
+      c.nome,
+      NULL AS escalada_grau,
+      NULL AS escalada_tipo,
+      NULL AS setor_uid,
+      NULL AS setor_nome,
+      NULL AS grupo_uid,
+      NULL AS grupo_nome,
+      c.nome AS pico_nome,
+      c.cidade,
+      c.estado
+    FROM catalogo_croquis c
+  ''';
+
   /// Query parametrizada estática para resolução de `id_slug` por UID.
   ///
   /// Mantida como `static const` com placeholders `?` para garantir reutilização
@@ -661,6 +707,78 @@ class RepositorioCatalogo {
         return ItemCatalogoBusca.deMapa(linhas.first);
       }
       return null;
+    });
+  }
+
+  /// Resolve em lote os metadados enriquecidos ([ItemCatalogoBusca]) de múltiplos [uids] ou `id_slug`s,
+  /// fatiando as cláusulas `WHERE ... IN (?, ...)` em lotes `<= 500` sob [_executarSerializado]
+  /// para eliminar laços `N+1` e respeitar `SQLITE_MAX_VARIABLE_NUMBER`.
+  Future<Map<String, ItemCatalogoBusca>> obterItensPorUids(
+    Iterable<String> uids,
+  ) {
+    final unicos =
+        uids.where((u) => u.isNotEmpty).toSet().toList(growable: false);
+    if (unicos.isEmpty) {
+      return Future<Map<String, ItemCatalogoBusca>>.value(
+        const <String, ItemCatalogoBusca>{},
+      );
+    }
+
+    return _executarSerializado(() async {
+      if (!await _arquivoExiste()) {
+        return const <String, ItemCatalogoBusca>{};
+      }
+      final db = await _obterBanco();
+      final resultado = <String, ItemCatalogoBusca>{};
+
+      for (var inicio = 0;
+          inicio < unicos.length;
+          inicio += tamanhoMaximoLoteUids) {
+        final fim = math.min(inicio + tamanhoMaximoLoteUids, unicos.length);
+        final fatia = unicos.sublist(inicio, fim);
+        final marcadores = List<String>.filled(fatia.length, '?').join(',');
+        final linhas = await db.rawQuery(
+          '$_sqlPrefixoEntidadesPorUids WHERE e.uid IN ($marcadores)',
+          fatia,
+        );
+        for (final linha in linhas) {
+          final item = ItemCatalogoBusca.deMapa(linha);
+          resultado[item.uid] = item;
+        }
+      }
+
+      final restantes = unicos
+          .where((u) => !resultado.containsKey(u))
+          .toSet()
+          .toList(growable: false);
+      if (restantes.isNotEmpty) {
+        final conjuntoRestantes = restantes.toSet();
+        for (var inicio = 0;
+            inicio < restantes.length;
+            inicio += _tamanhoMaximoLoteCroquis) {
+          final fim = math.min(
+            inicio + _tamanhoMaximoLoteCroquis,
+            restantes.length,
+          );
+          final fatia = restantes.sublist(inicio, fim);
+          final marcadores = List<String>.filled(fatia.length, '?').join(',');
+          final linhas = await db.rawQuery(
+            '$_sqlPrefixoCroquisPorUids WHERE c.croqui_uid IN ($marcadores) OR c.id_slug IN ($marcadores)',
+            <Object?>[...fatia, ...fatia],
+          );
+          for (final linha in linhas) {
+            final item = ItemCatalogoBusca.deMapa(linha);
+            if (conjuntoRestantes.contains(item.uid)) {
+              resultado[item.uid] = item;
+            }
+            if (conjuntoRestantes.contains(item.idSlug)) {
+              resultado[item.idSlug] = item;
+            }
+          }
+        }
+      }
+
+      return resultado;
     });
   }
 

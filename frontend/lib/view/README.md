@@ -41,8 +41,10 @@ lib/view/
     ├── secao_caderneta_via_view_model.dart - Resumo pessoal de ascensões dentro da ViaPage
     ├── registro_cadena_view_model.dart   - Registro/edição de cadena, voto de grau e nota pública opcional
     ├── home_view_model.dart              - Estado da Home, croquis salvos offline e picos próximos
-    ├── explorar_view_model.dart          - Busca, ordenação, clima/incêndios e downloads da aba Explorar
-    ├── cena_globo_explorar_view_model.dart - Estado interativo do Globo/Mapa (hidratação de assets, sincronização silenciosa de referências de relevo fora do build, memoização de curvas e rede viária Aresta, luz viária bidirecional, sonar e foco de câmera)
+    ├── explorar_view_model.dart          - Busca memoizada, ordenação, clima/incêndios e downloads da aba Explorar
+    ├── filtrador_catalogo_explorar.dart  - Busca difusa com índice Fuzzy memoizado, filtros de modalidade/grau e ordenação do catálogo
+    ├── cena_globo_explorar_view_model.dart - Estado interativo do Globo/Mapa (hidratação de assets, sincronização silenciosa de referências de relevo fora do build, rede viária Aresta, luz viária bidirecional, sonar e foco de câmera)
+    ├── cache_curvas_nivel_globo.dart     - Coordenador assíncrono em Isolate.run e cache LRU das isolinhas em coordenadas fixas do mundo
     ├── meus_croquis_view_model.dart      - Listagem e exclusão de croquis locais
     ├── pico_view_model.dart              - Estado online/offline, condição hídrica/histórico de chuva, polling ETag, roteamento do Hub e ações do Pico
     ├── historico_chuva_pico_view_model.dart - Formatação e normalização pura do gráfico de 14 dias de chuva observada (PEA-0015)

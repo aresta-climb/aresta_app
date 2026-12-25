@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:io';
+import 'dart:isolate';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
@@ -161,33 +162,12 @@ abstract final class ProvedorImagemAresta {
         downloadsRoot = editor.downloadsPath(docsDir.path);
       }
 
-      if (ehThumbnail) {
-        final thumbDownloads = File(
-          ValidadorCaminhoConfinado.resolverCaminhoConfinado(
-            downloadsRoot,
-            'thumbnails/$slugPico.webp',
-          ),
-        );
-        if (thumbDownloads.existsSync()) {
-          provedorBase = ImagemArquivoAresta(thumbDownloads, checksumSha256: hashEfetivo);
-          origemResolucao = 'downloads';
-        }
-      }
-
       final downloadsPicoPath = slugPico.isEmpty
           ? ''
           : ValidadorCaminhoConfinado.resolverCaminhoConfinado(
               downloadsRoot,
               slugPico,
             );
-      if (provedorBase == null && downloadsPicoPath.isNotEmpty) {
-        File? localFile = _buscarArquivoNoDiretorio(downloadsPicoPath, caminho);
-        if (localFile != null && localFile.existsSync()) {
-          provedorBase = ImagemArquivoAresta(localFile, checksumSha256: hashEfetivo);
-          origemResolucao = 'downloads';
-        }
-      }
-
 
       // 2. Cache Temporário Volátil (/temp_cache)
       String cacheRoot = caminhoCacheVolatil ?? '';
@@ -197,7 +177,8 @@ abstract final class ProvedorImagemAresta {
       }
 
       String caminhoLocalCache = cleanPath;
-      if (caminhoLocalCache.startsWith('http://') || caminhoLocalCache.startsWith('https://')) {
+      if (caminhoLocalCache.startsWith('http://') ||
+          caminhoLocalCache.startsWith('https://')) {
         final uri = Uri.tryParse(caminhoLocalCache);
         if (uri != null) {
           caminhoLocalCache = uri.path;
@@ -211,22 +192,24 @@ abstract final class ProvedorImagemAresta {
           ? '$cacheRoot/thumbnails/$picoId.webp${hashEfetivo != null && hashEfetivo.isNotEmpty ? '.$hashEfetivo' : ''}'
           : '$cacheRoot/$picoId/$caminhoLocalCache${hashEfetivo != null && hashEfetivo.isNotEmpty ? '.$hashEfetivo' : ''}';
 
-      if (provedorBase == null) {
-        if (hashEfetivo != null && hashEfetivo.isNotEmpty) {
-          final arquivoCacheHash = File(caminhoDestinoCache);
-          if (arquivoCacheHash.existsSync()) {
-            provedorBase = ImagemArquivoAresta(arquivoCacheHash, checksumSha256: hashEfetivo);
-            origemResolucao = 'temp_cache';
-          }
-        }
-
-        if (provedorBase == null) {
-          final cachePicoPath = '$cacheRoot/$picoId';
-          File? cacheFile = _buscarArquivoNoDiretorio(cachePicoPath, caminho);
-          if (cacheFile != null && cacheFile.existsSync()) {
-            provedorBase = ImagemArquivoAresta(cacheFile, checksumSha256: hashEfetivo);
-            origemResolucao = 'temp_cache';
-          }
+      if (slugPico.isNotEmpty) {
+        final resultadoLocal = await _resolverArquivoLocalEmIsolate(
+          slugPico: slugPico,
+          caminho: caminho,
+          ehThumbnail: ehThumbnail,
+          downloadsRoot: downloadsRoot,
+          downloadsPicoPath: downloadsPicoPath,
+          cacheRoot: cacheRoot,
+          caminhoDestinoCache: caminhoDestinoCache,
+          hashEfetivo: hashEfetivo,
+          baseUrlOficial: '${RemoteConfigService.instance.officialServerUrl}/',
+        );
+        if (resultadoLocal != null) {
+          provedorBase = ImagemArquivoAresta(
+            File(resultadoLocal.caminhoArquivo),
+            checksumSha256: hashEfetivo,
+          );
+          origemResolucao = resultadoLocal.origem;
         }
       }
 
@@ -397,7 +380,10 @@ abstract final class ProvedorImagemAresta {
           .get(Uri.parse(urlFinal))
           .timeout(tempoLimiteDownload);
       if (response.statusCode == 200) {
-        final hashCalculado = sha256.convert(response.bodyBytes).toString();
+        final bytesResposta = response.bodyBytes;
+        final hashCalculado = await Isolate.run(
+          () => sha256.convert(bytesResposta).toString(),
+        );
         if (hashCalculado.toLowerCase() != hashEsperado.trim().toLowerCase()) {
           throw FormatException(
             'Checksum SHA-256 divergente para imagem online ($urlFinal): esperado=$hashEsperado, recebido=$hashCalculado',
@@ -406,11 +392,11 @@ abstract final class ProvedorImagemAresta {
         final arquivoDestino = File(caminhoDestino);
         await arquivoDestino.parent.create(recursive: true);
         final arquivoTmp = File('$caminhoDestino.tmp');
-        await arquivoTmp.writeAsBytes(response.bodyBytes, flush: true);
+        await arquivoTmp.writeAsBytes(bytesResposta, flush: true);
         await arquivoTmp.rename(caminhoDestino);
 
         // Expurga versões anteriores do mesmo arquivo com hashes divergentes
-        _expurgarVersoesAntigas(caminhoDestino);
+        await _expurgarVersoesAntigas(caminhoDestino);
 
         return ImagemArquivoAresta(File(caminhoDestino), checksumSha256: hashEsperado);
       } else {
@@ -439,7 +425,7 @@ abstract final class ProvedorImagemAresta {
   /// Quando uma nova versão da mesma mídia é baixada com um novo hash, esta rotina localiza
   /// e deleta do mesmo diretório quaisquer arquivos irmãos que possuam o mesmo `<nome_original>`
   /// mas com hash anterior divergente, prevenindo o acúmulo desnecessário de cache em disco.
-  static void _expurgarVersoesAntigas(String caminhoArquivoSalvo) {
+  static Future<void> _expurgarVersoesAntigas(String caminhoArquivoSalvo) async {
     final arquivoRecemSalvo = File(caminhoArquivoSalvo);
     final diretorioPai = arquivoRecemSalvo.parent;
     final nomeArquivoRecemSalvo =
@@ -449,13 +435,13 @@ abstract final class ProvedorImagemAresta {
         nomeArquivoRecemSalvo.substring(0, indiceUltimoPonto);
     final prefixoVersoesIrmas = '$nomeOriginalDaMidia.';
 
-    for (final entidade in diretorioPai.listSync()) {
+    await for (final entidade in diretorioPai.list()) {
       if (entidade is! File) continue;
       final nomeArquivoIrmao =
           entidade.path.replaceAll(r'\', '/').split('/').last;
       if (nomeArquivoIrmao.startsWith(prefixoVersoesIrmas) &&
           nomeArquivoIrmao != nomeArquivoRecemSalvo) {
-        entidade.deleteSync();
+        await entidade.delete();
       }
     }
   }
@@ -480,17 +466,86 @@ abstract final class ProvedorImagemAresta {
     return 'picos/$picoId';
   }
 
-  /// Busca um arquivo em um diretório através de caminho direto ou busca recursiva.
-  static File? _buscarArquivoNoDiretorio(String rootDir, String path) {
-    if (!Directory(rootDir).existsSync()) return null;
+  /// Executa todas as verificações de existência e varreduras recursivas em `/downloads` e `/temp_cache`
+  /// em um único turno de `Isolate.run`, preservando o orçamento de meio frame do UI Isolate.
+  static Future<({String caminhoArquivo, String origem})?>
+      _resolverArquivoLocalEmIsolate({
+    required String slugPico,
+    required String caminho,
+    required bool ehThumbnail,
+    required String downloadsRoot,
+    required String downloadsPicoPath,
+    required String cacheRoot,
+    required String caminhoDestinoCache,
+    required String? hashEfetivo,
+    required String baseUrlOficial,
+  }) =>
+          Isolate.run(() async {
+            if (ehThumbnail) {
+              final thumbDownloads = File(
+                ValidadorCaminhoConfinado.resolverCaminhoConfinado(
+                  downloadsRoot,
+                  'thumbnails/$slugPico.webp',
+                ),
+              );
+              if (await thumbDownloads.exists()) {
+                return (
+                  caminhoArquivo: thumbDownloads.path,
+                  origem: 'downloads',
+                );
+              }
+            }
 
-    final baseUrl = '${RemoteConfigService.instance.officialServerUrl}/';
+            if (downloadsPicoPath.isNotEmpty) {
+              final localFile = await _buscarArquivoNoDiretorio(
+                downloadsPicoPath,
+                caminho,
+                baseUrlOficial: baseUrlOficial,
+              );
+              if (localFile != null) {
+                return (caminhoArquivo: localFile.path, origem: 'downloads');
+              }
+            }
+
+            if (hashEfetivo != null && hashEfetivo.isNotEmpty) {
+              final arquivoCacheHash = File(caminhoDestinoCache);
+              if (await arquivoCacheHash.exists()) {
+                return (
+                  caminhoArquivo: arquivoCacheHash.path,
+                  origem: 'temp_cache',
+                );
+              }
+            }
+
+            final cacheFile = await _buscarArquivoNoDiretorio(
+              '$cacheRoot/$slugPico',
+              caminho,
+              baseUrlOficial: baseUrlOficial,
+            );
+            if (cacheFile != null) {
+              return (caminhoArquivo: cacheFile.path, origem: 'temp_cache');
+            }
+            return null;
+          });
+
+  /// Busca assincronamente um arquivo em um diretório através de caminho direto ou busca recursiva.
+  static Future<File?> _buscarArquivoNoDiretorio(
+    String rootDir,
+    String path, {
+    required String baseUrlOficial,
+  }) async {
+    final dir = Directory(rootDir);
+    if (!await dir.exists()) return null;
+
     String cleanUrl = Uri.decodeFull(path);
-    if (cleanUrl.startsWith(baseUrl)) {
-      final relativePath = cleanUrl.replaceFirst(baseUrl, '');
+    if (cleanUrl.startsWith(baseUrlOficial)) {
+      final relativePath = cleanUrl.replaceFirst(baseUrlOficial, '');
       final directFile = File('$rootDir/$relativePath');
-      if (ValidadorCaminhoConfinado.estaDentroDaRaiz(rootDir, directFile.path) &&
-          directFile.existsSync()) {
+      if (ValidadorCaminhoConfinado.estaDentroDaRaiz(
+            rootDir,
+            directFile.path,
+          ) &&
+          await directFile.exists()) {
         return directFile;
       }
     }
@@ -504,7 +559,7 @@ abstract final class ProvedorImagemAresta {
     }
     final directFile = File('$rootDir/$cleanPath');
     if (ValidadorCaminhoConfinado.estaDentroDaRaiz(rootDir, directFile.path) &&
-        directFile.existsSync()) {
+        await directFile.exists()) {
       return directFile;
     }
 
@@ -515,9 +570,7 @@ abstract final class ProvedorImagemAresta {
           ? searchName.substring(0, searchName.lastIndexOf('.'))
           : searchName;
 
-      final dir = Directory(rootDir);
-      final entities = dir.listSync(recursive: true);
-      for (var entity in entities) {
+      await for (final entity in dir.list(recursive: true)) {
         if (entity is File) {
           final String ePath = entity.path.replaceAll('\\', '/');
           final String eName = ePath.split('/').last;

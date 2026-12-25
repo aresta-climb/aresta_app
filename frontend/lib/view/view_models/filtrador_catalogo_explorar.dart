@@ -8,11 +8,15 @@ import '../../services/repositorio_dataset.dart';
 import '../../widgets/carrossel_picos_proximos.dart';
 import '../function_library/biblioteca_funcoes_comuns.dart';
 import '../function_library/funcoes_home.dart';
+import 'card_croqui_view_model.dart';
 import 'explorar_view_model.dart';
 
-/// Utilitário puro e sem estado para filtragem difusa, critérios de modalidade/grau
+/// Utilitário para filtragem difusa memoizada, critérios de modalidade/grau
 /// e ordenação do catálogo de picos em [ExplorarViewModel].
 abstract final class FiltradorCatalogoExplorar {
+  static List<MetadadosIndice>? _ultimaListaFuzzy;
+  static int _ultimoTamanhoFuzzy = -1;
+  static Fuzzy<MetadadosIndice>? _ultimoIndiceFuzzy;
   /// Avalia se o pico [metadados] possui ao menos uma das [modalidadesAtivas] selecionadas.
   static bool atendeModalidades(
     MetadadosIndice metadados,
@@ -67,35 +71,93 @@ abstract final class FiltradorCatalogoExplorar {
         perfil.atendeIntervaloBoulder(minGrauBoulder, maxGrauBoulder);
   }
 
-  /// Executa busca difusa ponderada por nome e localização formatada quando [termoBusca] não é vazio.
+  /// Executa busca difusa ponderada por nome e localização formatada quando [termoBusca] não é vazio,
+  /// reutilizando o índice [Fuzzy] e as chaves pré-normalizadas para a mesma lista [todos].
   static List<MetadadosIndice> filtrarPorBuscaDifusa(
     List<MetadadosIndice> todos,
     String termoBusca,
   ) {
     if (termoBusca.isEmpty) return todos.toList();
-    final fuse = Fuzzy<MetadadosIndice>(
-      todos,
-      options: FuzzyOptions(
-        keys: [
-          WeightedKey(
-            name: 'nome',
-            getter: (MetadadosIndice c) => normalizeSearchString(c.nome),
-            weight: 1.0,
+    Fuzzy<MetadadosIndice>? fuse = _ultimoIndiceFuzzy;
+    if (fuse == null ||
+        !identical(_ultimaListaFuzzy, todos) ||
+        _ultimoTamanhoFuzzy != todos.length) {
+      final normalizados = <MetadadosIndice, ({String nome, String local})>{
+        for (final item in todos)
+          item: (
+            nome: normalizeSearchString(item.nome),
+            local: normalizeSearchString(item.localizacaoFormatada),
           ),
-          WeightedKey(
-            name: 'local',
-            getter: (MetadadosIndice c) =>
-                normalizeSearchString(c.localizacaoFormatada),
-            weight: 0.5,
-          ),
-        ],
-        threshold: 0.4,
-      ),
-    );
+      };
+      fuse = Fuzzy<MetadadosIndice>(
+        todos,
+        options: FuzzyOptions(
+          keys: [
+            WeightedKey(
+              name: 'nome',
+              getter: (MetadadosIndice c) => normalizados[c]!.nome,
+              weight: 1.0,
+            ),
+            WeightedKey(
+              name: 'local',
+              getter: (MetadadosIndice c) => normalizados[c]!.local,
+              weight: 0.5,
+            ),
+          ],
+          threshold: 0.4,
+        ),
+      );
+      _ultimaListaFuzzy = todos;
+      _ultimoTamanhoFuzzy = todos.length;
+      _ultimoIndiceFuzzy = fuse;
+    }
     return fuse
         .search(normalizeSearchString(termoBusca))
         .map((r) => r.item)
         .toList();
+  }
+
+  /// Combina busca difusa, filtros de modalidade, faixa de grau, offline, raio e ordenação em um único passo.
+  static List<MetadadosIndice> filtrarEOrdenarCatalogo({
+    required List<MetadadosIndice> todosPicos,
+    required String termoBusca,
+    required Set<ModalidadeExploracaoPico> modalidadesAtivas,
+    required Map<String, PerfilGrauPico> perfisGrauPorPico,
+    required int? minGrauVia,
+    required int? maxGrauVia,
+    required int? minGrauBoulder,
+    required int? maxGrauBoulder,
+    required bool apenasSalvosOffline,
+    required bool Function(String picoId) estaBaixado,
+    required double? raioMaximoKm,
+    required Map<String, PicoProximo> proximidadePorId,
+    required OrdemOrdenacaoPico ordem,
+  }) {
+    final filtrados = filtrarPorBuscaDifusa(todosPicos, termoBusca).where((m) {
+      if (!atendeModalidades(m, modalidadesAtivas)) return false;
+      if (!atendeFaixasGrau(
+        metadados: m,
+        perfisGrauPorPico: perfisGrauPorPico,
+        minGrauVia: minGrauVia,
+        maxGrauVia: maxGrauVia,
+        minGrauBoulder: minGrauBoulder,
+        maxGrauBoulder: maxGrauBoulder,
+      )) {
+        return false;
+      }
+      if (apenasSalvosOffline && !estaBaixado(m.id)) return false;
+      if (raioMaximoKm != null && proximidadePorId.isNotEmpty) {
+        final prox = proximidadePorId[m.id];
+        if (prox == null || prox.distanciaKm > raioMaximoKm) return false;
+      }
+      return true;
+    }).toList();
+
+    return ordenarPicosFiltrados(
+      itens: filtrados,
+      ordem: ordem,
+      proximidadePorId: proximidadePorId,
+    );
   }
 
   /// Ordena os picos filtrados conforme o critério [ordem] e o mapa opcional [proximidadePorId].
@@ -151,5 +213,36 @@ abstract final class FiltradorCatalogoExplorar {
       proximidadePorId: proximidadePorId,
     );
     return ordenados.take(limite).toList(growable: false);
+  }
+
+  /// Projeta os metadados filtrados em [CardCroquiViewModel] prontos para a Dumb UI com badges de viagem/distância.
+  static List<CardCroquiViewModel> projetarCardsPicos({
+    required List<MetadadosIndice> filtrados,
+    required Map<String, PicoProximo> proximidadePorId,
+    required bool Function(String picoId) estaBaixado,
+  }) {
+    return filtrados.map((m) {
+      final prox = proximidadePorId[m.id];
+      String textoDist = '';
+      String? distanciaRotaKm;
+      if (prox != null) {
+        if (prox.duracaoMinutos != null) {
+          final estimativa = EstimativaViagemPico(
+            distanciaMetros: prox.distanciaKm * 1000.0,
+            duracaoMinutos: prox.duracaoMinutos,
+          );
+          textoDist = estimativa.formatarBadge();
+          distanciaRotaKm = estimativa.formatarDistanciaKm();
+        } else {
+          textoDist = formatarDistanciaKm(prox.distanciaKm);
+        }
+      }
+      return mapearMetadadosParaCard(
+        m,
+        salvoOffline: estaBaixado(m.id),
+        textoDistancia: textoDist.isNotEmpty ? textoDist : null,
+        distanciaRotaKm: distanciaRotaKm,
+      );
+    }).toList();
   }
 }

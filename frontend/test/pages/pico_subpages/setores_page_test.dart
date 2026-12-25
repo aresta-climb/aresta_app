@@ -783,5 +783,64 @@ void main() {
       expect(find.text('Teto Sombrio'), findsOneWidget);
       expect(find.text('Bloco Alvorada'), findsOneWidget);
     });
+
+    testWidgets(
+      'virtualiza listas extensas de setores e escaladas com SliverList.builder sem montar itens fora da viewport até rolar',
+      (tester) async {
+        final picoExtenso = Pico()..nome = 'Pico Extenso';
+        picoExtenso.setoresOuGrupos.add(SetorOuGrupo()); // entrada vazia tolerada
+        for (var i = 0; i < 40; i++) {
+          final setor = Setor()
+            ..nome = 'Setor Virtual $i'
+            ..escaladas.addAll([
+              Escalada()
+                ..viaEsportiva = (ViaEsportiva()
+                  ..nome = 'Via Virtual ${i * 2}'
+                  ..dificuldade = GrauVia_GrauVia.BR_6),
+              Escalada()
+                ..viaEsportiva = (ViaEsportiva()
+                  ..nome = 'Via Virtual ${i * 2 + 1}'
+                  ..dificuldade = GrauVia_GrauVia.BR_7B),
+            ]);
+          picoExtenso.setoresOuGrupos.add(
+            SetorOuGrupo(setor: ArquivoSetor(conteudo: setor)),
+          );
+        }
+
+        await tester.pumpWidget(
+          criarAmbiente(pico: picoExtenso, cragId: 'pico-extenso'),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Setor Virtual 0'), findsOneWidget);
+        expect(find.text('Setor Virtual 39'), findsNothing);
+
+        await tester.scrollUntilVisible(
+          find.text('Setor Virtual 39'),
+          350.0,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('Setor Virtual 39'), findsOneWidget);
+
+        // Volta ao topo e alterna para a aba Esportivas (80)
+        await tester.scrollUntilVisible(
+          find.text('Esportivas (80)'),
+          -350.0,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(find.text('Esportivas (80)'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Via Virtual 0'), findsOneWidget);
+        expect(find.text('Via Virtual 79'), findsNothing);
+
+        await tester.scrollUntilVisible(
+          find.text('Via Virtual 79'),
+          350.0,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('Via Virtual 79'), findsOneWidget);
+      },
+    );
   });
 }

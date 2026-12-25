@@ -178,7 +178,12 @@ void main() {
           ),
         ),
       );
-      await tester.pump();
+      for (var i = 0; i < 4; i++) {
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 25)),
+        );
+      }
       await tester.pumpAndSettle();
 
       final Image localImg = tester.widget(find.byType(Image));
@@ -189,14 +194,29 @@ void main() {
   });
 
   test(
-    'extrairSiglaUfPico resolve sigla pelo id, caminhoRelativo e faixas geograficas',
+    'extrairSiglaUfPico prioriza estado oficial do índice, faz fallback para slug br_<uf>_ e nunca inventa UF por coordenadas',
     () {
+      expect(
+        extrairSiglaUfPico(
+          id: 'pico_sc_serra',
+          caminhoRelativo: '',
+          estado: 'sc',
+        ),
+        equals('SC'),
+      );
+      expect(
+        extrairSiglaUfPico(
+          id: 'pico_norte',
+          caminhoRelativo: '',
+          estado: 'PA',
+        ),
+        equals('PA'),
+      );
       expect(
         extrairSiglaUfPico(
           id: 'br_mg_serra_cipo',
           caminhoRelativo: '',
-          latitude: 0,
-          longitude: 0,
+          estado: '   ',
         ),
         equals('MG'),
       );
@@ -204,84 +224,28 @@ void main() {
         extrairSiglaUfPico(
           id: 'custom_1',
           caminhoRelativo: 'croquis/br_rj_urca/compilado.binarypb',
-          latitude: 0,
-          longitude: 0,
         ),
         equals('RJ'),
       );
       expect(
         extrairSiglaUfPico(
-          id: 'c1',
-          caminhoRelativo: '',
-          latitude: -22.9,
-          longitude: -43.2,
+          id: 'pico_sem_uf',
+          caminhoRelativo: 'experimental/pico.binarypb',
+          estado: '',
         ),
-        equals('RJ'),
-      );
-      expect(
-        extrairSiglaUfPico(
-          id: 'c2',
-          caminhoRelativo: '',
-          latitude: -20.3,
-          longitude: -40.3,
-        ),
-        equals('ES'),
-      );
-      expect(
-        extrairSiglaUfPico(
-          id: 'c3',
-          caminhoRelativo: '',
-          latitude: -23.5,
-          longitude: -46.6,
-        ),
-        equals('SP'),
-      );
-      expect(
-        extrairSiglaUfPico(
-          id: 'c4',
-          caminhoRelativo: '',
-          latitude: -19.5,
-          longitude: -44.0,
-        ),
-        equals('MG'),
-      );
-      expect(
-        extrairSiglaUfPico(
-          id: 'c5',
-          caminhoRelativo: '',
-          latitude: -29.0,
-          longitude: -51.0,
-        ),
-        equals('RS'),
-      );
-      expect(
-        extrairSiglaUfPico(
-          id: 'c6',
-          caminhoRelativo: '',
-          latitude: -12.5,
-          longitude: -41.5,
-        ),
-        equals('BA'),
-      );
-      expect(
-        extrairSiglaUfPico(
-          id: 'c7',
-          caminhoRelativo: '',
-          latitude: -16.0,
-          longitude: -56.0,
-        ),
-        equals('BR'),
+        equals(''),
       );
     },
   );
 
   test(
-    'construirMarcadorGloboPico e resolverAlvoDownloadExplorar normalizam marcadores e alvos de download',
+    'construirMarcadorGloboPico omite altitude sintética quando cota é nula e preserva cota real medida',
     () {
       final marcadorPadrao = construirMarcadorGloboPico(
         id: 'br_mg_cipo',
         nome: '',
         caminhoRelativo: '',
+        estado: 'MG',
         latitude: -19.3,
         longitude: -43.6,
         cota: null,
@@ -289,8 +253,8 @@ void main() {
       );
       expect(marcadorPadrao.uf, equals('MG'));
       expect(marcadorPadrao.nome, isNotEmpty);
-      expect(marcadorPadrao.altitudePicoMetros, equals(920));
-      expect(marcadorPadrao.altitudeBaseMetros, equals(640));
+      expect(marcadorPadrao.altitudePicoMetros, isNull);
+      expect(marcadorPadrao.altitudeBaseMetros, isNull);
 
       final marcadorComCota = construirMarcadorGloboPico(
         id: 'br_mg_igarape',

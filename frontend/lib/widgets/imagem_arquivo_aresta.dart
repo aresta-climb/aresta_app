@@ -120,7 +120,7 @@ class ImagemArquivoAresta extends ImageProvider<ChaveImagemArquivoAresta> {
     ChaveImagemArquivoAresta key, {
     required ImageDecoderCallback decode,
   }) async {
-    final bytes = arquivo.readAsBytesSync();
+    final bytes = await arquivo.readAsBytes();
     if (bytes.isEmpty) {
       PaintingBinding.instance.imageCache.evict(key);
       throw StateError('O arquivo $arquivo está vazio e não pode ser decodificado.');

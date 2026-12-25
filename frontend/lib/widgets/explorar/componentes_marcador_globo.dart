@@ -42,8 +42,8 @@ class MarcadorPicoGlobo {
   final String setorPrincipal;
   final double latitude;
   final double longitude;
-  final int altitudeBaseMetros;
-  final int altitudePicoMetros;
+  final int? altitudeBaseMetros;
+  final int? altitudePicoMetros;
   final int dimensaoGradeDem;
   final double raioGradeDemGraus;
   final List<int> gradeDemMetros;
@@ -69,8 +69,8 @@ class MarcadorPicoGlobo {
         id: id,
         latitude: latitude,
         longitude: longitude,
-        altitudeBaseMetros: altitudeBaseMetros,
-        altitudePicoMetros: altitudePicoMetros,
+        altitudeBaseMetros: altitudeBaseMetros ?? 0,
+        altitudePicoMetros: altitudePicoMetros ?? 0,
         dimensaoGradeDem: dimensaoGradeDem,
         raioGradeDemGraus: raioGradeDemGraus,
         gradeDemMetros: gradeDemMetros,
@@ -262,7 +262,9 @@ class PilulaExpandidaPicoGlobo extends StatelessWidget {
     final corUmidade = estaUmido
         ? PaletaUmidadePico.corDestaque(pico.umidade.nivel)
         : PaletaUmidadePico.corPontoArestaPadrao;
-    final mostrarAltitudeMar = lodAtual >= 1.75 && pico.altitudePicoMetros > 0;
+    final altitudePico = pico.altitudePicoMetros;
+    final mostrarAltitudeMar =
+        lodAtual >= 1.75 && altitudePico != null && altitudePico > 0;
     final corTextoPrimario = estaUmido
         ? PaletaUmidadePico.corTexto(pico.umidade.nivel)
         : const Color(0xFFF4F3ED);
@@ -349,7 +351,9 @@ class PilulaExpandidaPicoGlobo extends StatelessWidget {
                               const SizedBox(width: 3),
                               Flexible(
                                 child: Text(
-                                  context.textos.explorar.acimaDoMar(metros: pico.altitudePicoMetros),
+                                  context.textos.explorar.acimaDoMar(
+                                    metros: altitudePico,
+                                  ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(

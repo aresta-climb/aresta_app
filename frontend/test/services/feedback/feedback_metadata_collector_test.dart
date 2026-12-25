@@ -5,7 +5,9 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
+import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/feedback/feedback_metadata_collector.dart';
+import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:device_info_plus/device_info_plus.dart';
@@ -369,6 +371,65 @@ void main() {
       expect(metadata.breadcrumbs.length, 1);
       expect(metadata.breadcrumbs.first['evento'], 'acao_croqui');
       expect(metadata.breadcrumbs.first['parametros'], {'id_croqui': 'pico_override'});
+    });
+
+    test('audita arquivo legado <picoId>.binarypb, miniatura em temp_cache e índice sem checksum esperado em Isolate.run', () async {
+      final croquiBytes = [21, 22, 23];
+      final thumbBytes = [31, 32, 33];
+
+      final indice = Indice(
+        croquis: [
+          ResumoCroqui(id: 'pico_legado'),
+        ],
+      );
+      await File('${tempDocsDir.path}/indice.binarypb')
+          .writeAsBytes(indice.writeToBuffer());
+
+      final pastaLegado = Directory('${tempDocsDir.path}/downloads/pico_legado')
+        ..createSync(recursive: true);
+      await File('${pastaLegado.path}/pico_legado.binarypb')
+          .writeAsBytes(croquiBytes);
+
+      final pastaThumbCache = Directory('${tempCacheDir.path}/thumbnails')
+        ..createSync(recursive: true);
+      await File('${pastaThumbCache.path}/pico_legado.webp')
+          .writeAsBytes(thumbBytes);
+
+      final collector = FeedbackMetadataCollector(
+        getDocsPathOverride: () async => tempDocsDir.path,
+        getTempCachePathOverride: () async => tempCacheDir.path,
+        getCragIdOverride: () => 'pico_legado',
+      );
+
+      final metadata = await collector.collect();
+
+      expect(metadata.modoAcessoCroqui, equals('offline'));
+      expect(metadata.croquiStatus, equals('INTEGRO'));
+      expect(
+        metadata.croquiSha256Real,
+        equals(sha256.convert(croquiBytes).toString()),
+      );
+      expect(metadata.thumbnailStatus, equals('INTEGRO'));
+      expect(
+        metadata.thumbnailSha256Real,
+        equals(sha256.convert(thumbBytes).toString()),
+      );
+
+      // Cobre integração direta com DatasetRepository.instance quando getIsPicoDownloadedOverride não é fornecido
+      final repo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
+      repo.activeDataset.value = ConjuntoDadosCroqui(
+        picosBaixados: const [
+          ResumoPico(
+            id: 'pico_legado',
+            nome: 'Pico Legado',
+            local: 'MG',
+            isDownloaded: true,
+          ),
+        ],
+      );
+      final comRepo = await collector.collect();
+      expect(comRepo.modoAcessoCroqui, equals('offline'));
+      expect(comRepo.croquiStatus, equals('INTEGRO'));
     });
   });
 }

@@ -13,75 +13,54 @@ import '../view_models/card_croqui_view_model.dart';
 
 export '../../widgets/card_pico.dart';
 
-/// Extrai a sigla da Unidade Federativa (`UF`, ex.: `'MG'`, `'RJ'`) a partir do slug/caminho
-/// padronizado do catálogo (`br_mg_...`) ou aproxima pela coordenada geográfica.
+final RegExp _padraoUfDuasLetras = RegExp(r'^[A-Za-z]{2}$');
+final RegExp _padraoSlugBrUf = RegExp(r'(?:^|/|_)br_([a-zA-Z]{2})(?:_|/)');
+
+/// Extrai a sigla da Unidade Federativa (`UF`, ex.: `'MG'`, `'RJ'`) priorizando o campo oficial
+/// [estado] do índice/catálogo e recorrendo apenas ao prefixo canônico `br_<uf>_` do slug,
+/// sem aproximar estados por retângulos de latitude/longitude.
 String extrairSiglaUfPico({
   required String id,
   required String caminhoRelativo,
-  required double latitude,
-  required double longitude,
+  String estado = '',
 }) {
-  final padraoBr = RegExp(r'(?:^|/|_)br_([a-zA-Z]{2})(?:_|/)');
-  final mId = padraoBr.firstMatch(id);
+  final estadoLimpo = estado.trim();
+  if (_padraoUfDuasLetras.hasMatch(estadoLimpo)) {
+    return estadoLimpo.toUpperCase();
+  }
+
+  final mId = _padraoSlugBrUf.firstMatch(id);
   if (mId != null) return mId.group(1)!.toUpperCase();
 
-  final mCam = padraoBr.firstMatch(caminhoRelativo);
+  final mCam = _padraoSlugBrUf.firstMatch(caminhoRelativo);
   if (mCam != null) return mCam.group(1)!.toUpperCase();
 
-  if (latitude >= -23.4 &&
-      latitude <= -20.7 &&
-      longitude >= -44.9 &&
-      longitude <= -40.9) {
-    return 'RJ';
-  }
-  if (latitude >= -21.4 &&
-      latitude <= -17.8 &&
-      longitude >= -41.9 &&
-      longitude <= -39.6) {
-    return 'ES';
-  }
-  if (latitude >= -25.3 &&
-      latitude <= -19.7 &&
-      longitude >= -53.1 &&
-      longitude <= -44.1) {
-    return 'SP';
-  }
-  if (latitude >= -22.9 &&
-      latitude <= -14.2 &&
-      longitude >= -51.1 &&
-      longitude <= -39.8) {
-    return 'MG';
-  }
-  if (latitude < -25.3) return 'RS';
-  if (latitude > -14.2) return 'BA';
-  return 'BR';
+  return '';
 }
 
-/// Constrói um [MarcadorPicoGlobo] imutável a partir dos dados geográficos, cota DEM e estado de umidade.
+/// Constrói um [MarcadorPicoGlobo] imutável a partir dos dados geográficos, cota DEM real (quando medida) e estado de umidade.
 MarcadorPicoGlobo construirMarcadorGloboPico({
   required String id,
   required String nome,
   required String caminhoRelativo,
+  String estado = '',
   required double latitude,
   required double longitude,
   required CotaAltimetricaPico? cota,
   required EstadoUmidadePico umidade,
 }) {
-  final picoAlt = cota?.altitudePicoMetros ?? 920;
-  final baseAlt = cota?.altitudeBaseMetros ?? math.max(0, picoAlt - 280);
   return MarcadorPicoGlobo(
     id: id,
     nome: nome.isEmpty ? t.comum.pico : nome,
     uf: extrairSiglaUfPico(
       id: id,
       caminhoRelativo: caminhoRelativo,
-      latitude: latitude,
-      longitude: longitude,
+      estado: estado,
     ),
     latitude: latitude,
     longitude: longitude,
-    altitudeBaseMetros: baseAlt,
-    altitudePicoMetros: picoAlt,
+    altitudeBaseMetros: cota?.altitudeBaseMetros,
+    altitudePicoMetros: cota?.altitudePicoMetros,
     dimensaoGradeDem: cota?.dimensaoGradeDem ?? 0,
     raioGradeDemGraus: cota?.raioGradeDemGraus ?? 0.024,
     gradeDemMetros: cota?.gradeDemMetros ?? const [],

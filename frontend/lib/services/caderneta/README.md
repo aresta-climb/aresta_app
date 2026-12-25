@@ -29,7 +29,7 @@ Este diretório gerencia o armazenamento local, a sincronização remota e o cá
 
 ### `CatalogoViasCaderneta` (`catalogo_vias_caderneta.dart`)
 - Escuta `cadenasNotifier`, `RepositorioCatalogo.versaoNotificador` (`catalogo.db`) e `DatasetRepository.activeDataset`.
-- Resolve nomes de vias (`obterNomeDaVia`), graus (`obterGrauDaVia`) e total de picos distintos (`obterTotalPicosDistintos`) consultando `catalogo.db` e os croquis em memória (`lib/utils/formatador_escalada.dart`).
+- Resolve nomes de vias (`obterNomeDaVia`), graus (`obterGrauDaVia`) e total de picos distintos (`obterTotalPicosDistintos`) hidratando em lote todos os UIDs inéditos via `RepositorioCatalogo.obterItensPorUids` (sem laços `N+1`) e usando os croquis em memória (`lib/utils/formatador_escalada.dart`) como fallback síncrono.
 
 ---
 

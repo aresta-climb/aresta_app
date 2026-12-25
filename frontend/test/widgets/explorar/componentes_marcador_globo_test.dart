@@ -162,6 +162,42 @@ void main() {
       await tester.tap(find.byKey(const Key('pilula_lupa_p_molhado')));
       expect(toquesCompactos, equals(1));
       expect(toquesExpandidos, equals(1));
+
+      // Quando altitudePicoMetros é nula (sem medição SRTM), PilulaExpandidaPicoGlobo omite o selo de metros mesmo em LOD alto
+      const picoSemAltitude = MarcadorPicoGlobo(
+        id: 'p_sem_cota',
+        nome: 'Pico Sem SRTM',
+        uf: 'SC',
+        latitude: -27.5,
+        longitude: -48.5,
+        altitudeBaseMetros: null,
+        altitudePicoMetros: null,
+      );
+      expect(picoSemAltitude.paraReferenciaRelevo().altitudePicoMetros, equals(0));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 400,
+              height: 600,
+              child: Stack(
+                children: [
+                  PilulaExpandidaPicoGlobo(
+                    pico: picoSemAltitude,
+                    ponto: ponto,
+                    tamanhoTela: const Size(400, 600),
+                    lodAtual: 3.2,
+                    aoTocar: () {},
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Pico Sem SRTM'), findsOneWidget);
+      expect(find.byIcon(Icons.terrain_rounded), findsNothing);
+      expect(find.textContaining('920'), findsNothing);
     });
 
     testWidgets(

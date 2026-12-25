@@ -31,6 +31,8 @@ class GlobalSearchResult {
   final bool isDownloaded;
   final bool isPico;
   final String categoriaFiltro;
+  final String tituloNormalizado;
+  final String subtituloNormalizado;
 
   GlobalSearchResult({
     required this.title,
@@ -41,7 +43,8 @@ class GlobalSearchResult {
     this.isDownloaded = true,
     this.isPico = false,
     this.categoriaFiltro = 'Todos',
-  });
+  })  : tituloNormalizado = normalizeSearchString(title),
+        subtituloNormalizado = normalizeSearchString(subtitle);
 }
 
 /// Barra e tela de Busca Global alimentada pelo catálogo SQLite (`catalogo.db`)
@@ -76,6 +79,7 @@ class _GlobalSearchState extends State<GlobalSearch> {
 
   List<GlobalSearchResult> _allData = [];
   List<GlobalSearchResult> _filteredResults = [];
+  final Map<String, Fuzzy<GlobalSearchResult>> _indicesFuzzyPorFiltro = {};
 
   final List<String> _filters = const [
     'Todos',
@@ -420,6 +424,7 @@ class _GlobalSearchState extends State<GlobalSearch> {
       if (mounted) {
         setState(() {
           _allData = aggregatedData;
+          _indicesFuzzyPorFiltro.clear();
           _isLoading = false;
           _hasLoadedData = true;
         });
@@ -825,6 +830,34 @@ class _GlobalSearchState extends State<GlobalSearch> {
     _applyFilters();
   }
 
+  Fuzzy<GlobalSearchResult> _obterIndiceFuzzyAtivo() {
+    return _indicesFuzzyPorFiltro.putIfAbsent(_selectedFilter, () {
+      final dadosFiltrados = _selectedFilter == 'Todos'
+          ? _allData
+          : _allData
+              .where((item) => item.categoriaFiltro == _selectedFilter)
+              .toList(growable: false);
+      return Fuzzy<GlobalSearchResult>(
+        dadosFiltrados,
+        options: FuzzyOptions(
+          keys: [
+            WeightedKey(
+              name: 'title',
+              getter: (GlobalSearchResult i) => i.tituloNormalizado,
+              weight: 1.0,
+            ),
+            WeightedKey(
+              name: 'subtitle',
+              getter: (GlobalSearchResult i) => i.subtituloNormalizado,
+              weight: 0.5,
+            ),
+          ],
+          threshold: 0.4,
+        ),
+      );
+    });
+  }
+
   void _applyFilters() {
     if (_searchQuery.isEmpty) {
       setState(() {
@@ -833,30 +866,7 @@ class _GlobalSearchState extends State<GlobalSearch> {
       return;
     }
 
-    final typeFilteredData = _allData.where((item) {
-      if (_selectedFilter == 'Todos') return true;
-      return item.categoriaFiltro == _selectedFilter;
-    }).toList();
-
-    final fuse = Fuzzy<GlobalSearchResult>(
-      typeFilteredData,
-      options: FuzzyOptions(
-        keys: [
-          WeightedKey(
-            name: 'title',
-            getter: (GlobalSearchResult i) => normalizeSearchString(i.title),
-            weight: 1.0,
-          ),
-          WeightedKey(
-            name: 'subtitle',
-            getter: (GlobalSearchResult i) => normalizeSearchString(i.subtitle),
-            weight: 0.5,
-          ),
-        ],
-        threshold: 0.4,
-      ),
-    );
-
+    final fuse = _obterIndiceFuzzyAtivo();
     final queryLower = normalizeSearchString(_searchQuery);
     final results = fuse.search(queryLower).toList();
 
@@ -1035,7 +1045,6 @@ class _GlobalSearchState extends State<GlobalSearch> {
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: ListView.separated(
-                    shrinkWrap: true,
                     itemCount: _filteredResults.length,
                     separatorBuilder: (context, index) => Divider(
                       color: context.colors.graniteEdge.withValues(alpha: 0.5),

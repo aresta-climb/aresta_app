@@ -59,6 +59,16 @@ void main() {
         longitude: -43.62,
         altitudeBaseMetros: 740,
         altitudePicoMetros: 1460,
+        dimensaoGradeDem: 2,
+        raioGradeDemGraus: 0.024,
+        gradeDemMetros: [740, 960, 1200, 1460],
+      );
+      const picoSemDem = PicoRelevoReferencia(
+        id: 'sem_dem',
+        latitude: -19.32,
+        longitude: -43.62,
+        altitudeBaseMetros: 740,
+        altitudePicoMetros: 1460,
       );
 
       double domoMontanha(double lat, double lon) {
@@ -102,6 +112,14 @@ void main() {
       expect(resPerto.curvas.length, greaterThan(resLonge.curvas.length));
       expect(resPerto.curvas.any((c) => c.ehMestra), isTrue);
       expect(resPerto.curvas.any((c) => c.ehEscarpaPico), isTrue);
+      final resSemDemPico = ExtratorCurvasNivelMundo.extrairCurvasBloco(
+        janela: janelaAproximada,
+        nivelDetalhe: 2,
+        versaoDadosElevacao: 1,
+        amostrarElevacaoMetros: domoMontanha,
+        picosReferencia: const [picoSemDem],
+      );
+      expect(resSemDemPico.curvas.any((c) => c.ehEscarpaPico), isFalse);
       expect(resPerto.curvas.any((c) => c.ancoraRotuloLonLat != null), isTrue);
       expect(resPerto.curvas.any((c) => c.geracaoDetalhe == 2), isTrue);
 

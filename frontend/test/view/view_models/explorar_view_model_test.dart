@@ -872,8 +872,8 @@ void main() {
         );
         final mSemNome = marcadores.firstWhere((m) => m.id == 'p_sem_nome');
         expect(mSemNome.nome, isNotEmpty);
-        expect(mSemNome.altitudePicoMetros, equals(920));
-        expect(mSemNome.altitudeBaseMetros, equals(640));
+        expect(mSemNome.altitudePicoMetros, isNull);
+        expect(mSemNome.altitudeBaseMetros, isNull);
 
         final vooLonge = viewModel.calcularDestinoVooPico('p_igarape', lodAtual: 1.0);
         expect(vooLonge, isNotNull);
