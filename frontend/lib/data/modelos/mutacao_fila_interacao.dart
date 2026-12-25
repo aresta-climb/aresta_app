@@ -39,7 +39,7 @@ enum TipoMutacaoFilaInteracao {
 }
 
 /// Representação imutável de uma mutação pendente (edição ou exclusão) de autoria do usuário
-/// na fila offline (*outbox*) de `public.fila_interacoes`.
+/// na fila offline (*outbox*) de `public.interacoes_comunidade`.
 @immutable
 class MutacaoFilaInteracao {
   /// Operação a executar no PostgREST.
@@ -47,6 +47,9 @@ class MutacaoFilaInteracao {
 
   /// Identificador do comentário (`id`) ou do alerta (`alerta_alvo_uid`) alvo.
   final String alvoUid;
+
+  /// Identificador canônico (`id_slug`) do pico ao qual a escalada pertence (`^[A-Za-z0-9_-]{1,128}$`).
+  final String picoId;
 
   /// NanoID 14c da escalada associada.
   final String escaladaUid;
@@ -66,6 +69,7 @@ class MutacaoFilaInteracao {
   const MutacaoFilaInteracao._({
     required this.tipo,
     required this.alvoUid,
+    required this.picoId,
     required this.escaladaUid,
     required this.autorIdPublico,
     this.novoTexto,
@@ -76,11 +80,13 @@ class MutacaoFilaInteracao {
   /// Constrói uma mutação validada de edição de comentário (`1..280` caracteres).
   factory MutacaoFilaInteracao.editarComentario({
     required String alvoUid,
+    required String picoId,
     required String escaladaUid,
     required String autorIdPublico,
     required String novoTexto,
     DateTime? criadoEm,
   }) {
+    validarPicoIdSeguro(picoId);
     final alvoLimpo = _exigirNaoVazio(alvoUid, 'alvoUid');
     _exigirUid(escaladaUid, 'escaladaUid');
     _exigirUid(autorIdPublico, 'autorIdPublico');
@@ -96,6 +102,7 @@ class MutacaoFilaInteracao {
     return MutacaoFilaInteracao._(
       tipo: TipoMutacaoFilaInteracao.editarComentario,
       alvoUid: alvoLimpo,
+      picoId: picoId,
       escaladaUid: escaladaUid,
       autorIdPublico: autorIdPublico,
       novoTexto: textoLimpo,
@@ -106,16 +113,19 @@ class MutacaoFilaInteracao {
   /// Constrói uma mutação validada de exclusão de comentário.
   factory MutacaoFilaInteracao.excluirComentario({
     required String alvoUid,
+    required String picoId,
     required String escaladaUid,
     required String autorIdPublico,
     DateTime? criadoEm,
   }) {
+    validarPicoIdSeguro(picoId);
     final alvoLimpo = _exigirNaoVazio(alvoUid, 'alvoUid');
     _exigirUid(escaladaUid, 'escaladaUid');
     _exigirUid(autorIdPublico, 'autorIdPublico');
     return MutacaoFilaInteracao._(
       tipo: TipoMutacaoFilaInteracao.excluirComentario,
       alvoUid: alvoLimpo,
+      picoId: picoId,
       escaladaUid: escaladaUid,
       autorIdPublico: autorIdPublico,
       criadoEm: (criadoEm ?? DateTime.now()).toUtc(),
@@ -125,12 +135,14 @@ class MutacaoFilaInteracao {
   /// Constrói uma mutação validada de edição de alerta de segurança (`<= 100` caracteres).
   factory MutacaoFilaInteracao.editarAlerta({
     required String alvoUid,
+    required String picoId,
     required String escaladaUid,
     required String autorIdPublico,
     required CategoriaAlertaSeguranca novaCategoria,
     String? detalhe,
     DateTime? criadoEm,
   }) {
+    validarPicoIdSeguro(picoId);
     _exigirUid(alvoUid, 'alvoUid');
     _exigirUid(escaladaUid, 'escaladaUid');
     _exigirUid(autorIdPublico, 'autorIdPublico');
@@ -146,6 +158,7 @@ class MutacaoFilaInteracao {
     return MutacaoFilaInteracao._(
       tipo: TipoMutacaoFilaInteracao.editarAlerta,
       alvoUid: alvoUid,
+      picoId: picoId,
       escaladaUid: escaladaUid,
       autorIdPublico: autorIdPublico,
       novaCategoria: novaCategoria,
@@ -159,16 +172,19 @@ class MutacaoFilaInteracao {
   /// Constrói uma mutação validada de exclusão de alerta de segurança.
   factory MutacaoFilaInteracao.excluirAlerta({
     required String alvoUid,
+    required String picoId,
     required String escaladaUid,
     required String autorIdPublico,
     DateTime? criadoEm,
   }) {
+    validarPicoIdSeguro(picoId);
     _exigirUid(alvoUid, 'alvoUid');
     _exigirUid(escaladaUid, 'escaladaUid');
     _exigirUid(autorIdPublico, 'autorIdPublico');
     return MutacaoFilaInteracao._(
       tipo: TipoMutacaoFilaInteracao.excluirAlerta,
       alvoUid: alvoUid,
+      picoId: picoId,
       escaladaUid: escaladaUid,
       autorIdPublico: autorIdPublico,
       criadoEm: (criadoEm ?? DateTime.now()).toUtc(),
@@ -177,12 +193,20 @@ class MutacaoFilaInteracao {
 
   /// Reconstrói [MutacaoFilaInteracao] a partir do JSON armazenado na fila local.
   factory MutacaoFilaInteracao.fromJson(Map<String, dynamic> json) {
+    final picoIdBruto = json['pico_id'];
+    if (picoIdBruto is! String) {
+      throw const FormatException(
+        'Campo obrigatório pico_id ausente ou inválido em MutacaoFilaInteracao.',
+      );
+    }
+    validarPicoIdSeguro(picoIdBruto);
     final tipo = TipoMutacaoFilaInteracao.deCodigo(json['tipo'] as String);
     final catTexto = json['nova_categoria'] as String?;
     final criadoTexto = json['criado_em'] as String?;
     return MutacaoFilaInteracao._(
       tipo: tipo,
       alvoUid: json['alvo_uid'] as String,
+      picoId: picoIdBruto,
       escaladaUid: json['escalada_uid'] as String,
       autorIdPublico: json['autor_id_publico'] as String,
       novoTexto: json['novo_texto'] as String?,
@@ -200,6 +224,7 @@ class MutacaoFilaInteracao {
     return <String, dynamic>{
       'tipo': tipo.codigo,
       'alvo_uid': alvoUid,
+      'pico_id': picoId,
       'escalada_uid': escaladaUid,
       'autor_id_publico': autorIdPublico,
       if (novoTexto != null) 'novo_texto': novoTexto,
@@ -214,6 +239,7 @@ class MutacaoFilaInteracao {
     return MutacaoFilaInteracao._(
       tipo: tipo,
       alvoUid: alvoUid,
+      picoId: picoId,
       escaladaUid: escaladaUid,
       autorIdPublico: autorIdPublico,
       novoTexto: novoTexto,

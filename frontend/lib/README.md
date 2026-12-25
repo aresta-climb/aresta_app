@@ -18,14 +18,15 @@ Repositório central dos guias de escalada:
 
 ### Autenticação, Mídia, Caderneta e Comunidade (`autenticacao/`, `midia/`, `caderneta/`, `comunidade/`)
 - **`ServicoAutenticacaoLocal`**: Coordena login sem senha (código OTP de 6 dígitos por e-mail, Google e Apple), atualização de perfil, saída e exclusão de conta, mantendo o `autorIdPublico` (NanoID 14c) e as cadenas locais.
-- **`ClienteSupabaseAutenticacao` e `SincronizadorPerfilSupabase`**: Comunicam-se com Supabase Auth (`/auth/v1`), tabela `public.perfis` (`/rest/v1/perfis`), RPC `excluir_minha_conta` e bucket `avatars` no Supabase Storage.
+- **`ClienteSupabaseAutenticacao` e `SincronizadorPerfilSupabase`**: Comunicam-se com Supabase Auth (`/auth/v1`), tabela `public.perfis` (`/rest/v1/perfis`), RPCs `agendar_exclusao_minha_conta`/`cancelar_exclusao_minha_conta` e mídia de perfil no Cloudflare R2.
 - **`SeletorFotoPerfilNativo`**: Usa o canal `app.escalada.croquis/seletor_midia` (Android e iOS) para corrigir EXIF, recortar a imagem em `256x256` e comprimir em WebP (`data:image/webp;base64,...`).
-- **`RepositorioCadernetaLocal`, `ClienteCadenasSupabase` e `CatalogoViasCaderneta`**: Armazenam ascensões localmente, sincronizam com `public.cadenas`, calculam estatísticas (`CompiladorEstatisticasCaderneta`) e resolvem nomes/graus de vias pelo `catalogo.db` e memória.
-- **`RepositorioInteracoesViaMemoria` e `ClienteFilaInteracoesSupabase`**: Sincronizam votos de grau (`-2` a `+2`), comentários públicos e alertas de segurança (`FAUNA`, `ROCHA_AGARRA_INSTAVEL`, `PROTECAO_PRECARIA`, `EXPOSICAO_E4_MAIS`) com `public.fila_interacoes`, mantendo fila offline e deduplicação por `autorIdPublico`.
+- **`RepositorioCadernetaLocal`, `ClienteCadenasSupabase` e `CatalogoViasCaderneta`**: Armazenam ascensões localmente, sincronizam com `public.cadenas`, calculam estatísticas (`CompiladorEstatisticasCaderneta`) e resolvem nomes, graus e `picoId` (`id_slug`) de vias pelo `catalogo.db` e memória.
+- **`RepositorioInteracoesViaMemoria`, `ClienteInteracoesComunidadeSupabase` e `LeitorComunidadeDinamica`**: Leem 100% da comunidade pública (votos de grau, betas e alertas de segurança) em borda/offline via `SyncDinamicoService` (`dinamico.arestaclimb.com/v1/picos/{pico_id}/comunidade.binarypb`, ODbL 1.0), enviam escritas e sincronizam *Meus Alertas* de forma estritamente autenticada em `public.interacoes_comunidade` (com `pico_id` obrigatório e sem `status`), aplicando mesclagem estrutural `outbox > overlayOtimista > base ComunidadePico`.
 
 ### Rede e Sincronização (`http/`)
 - **`ClienteHttpAresta`**: Único ponto de acesso ao pacote `http`, mantendo pool de conexões Keep-Alive.
 - **`SyncService`**: Executa sincronização em duas fases: Fase 1 valida `indice.binarypb` e atualiza `catalogo.db`; Fase 2 baixa miniaturas e atualiza croquis salvos em background.
+- **`SyncDinamicoService` e `LeitorComunidadeDinamica`**: Sincronizam `v1/indice.binarypb` e artefatos dinâmicos (`PREVISAO` e `COMUNIDADE`) em `<docs>/dinamico/` e `<temp>/temp_cache/dinamico/` com `ETag`/`304`, validação SHA-256 em `Isolate.run` e remoção atômica de `comunidade.binarypb` quando um pico deixa de anunciar contribuições públicas.
 - **`SyncIsolate`, `SyncNetwork` e `SyncStorage`**: Executam download HTTP com suporte a ETag (`304`), validação SHA-256 em `Isolate` e gravação via arquivo `.tmp` antes da substituição final (`compilado.binarypb`).
 - **`ServicoCroquiOnline` e `ServicoDownloadSegundoPlano`**: Carregam croquis sob demanda com `?v=<sha256>` e gerenciam downloads em segundo plano com notificação nativa.
 

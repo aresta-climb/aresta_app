@@ -89,6 +89,7 @@ void main() {
     );
     final vm = ViaViewModel(
       escalada: escalada,
+      cragId: 'crag1',
       repositorioInteracoes: repoFake,
     );
     addTearDown(vm.dispose);
@@ -235,10 +236,12 @@ void main() {
     );
     final cadernetaVm = SecaoCadernetaViaViewModel(
       escalada: escalada,
+      cragId: 'br_mg_serra_do_cipo',
       repositorio: repoCaderneta,
     );
     final viaVm = ViaViewModel(
       escalada: escalada,
+      cragId: 'br_mg_serra_do_cipo',
       servicoCompartilhamento: fakeServico,
       copiadorAreaTransferencia: (texto) async => pixCopiado = texto,
       lancadorUrlExterna: (uri) async {
@@ -353,10 +356,12 @@ void main() {
     final repoCaderneta = RepositorioCadernetaLocal();
     final cadernetaVm = SecaoCadernetaViaViewModel(
       escalada: escalada,
+      cragId: 'crag1',
       repositorio: repoCaderneta,
     );
     final viaVm = ViaViewModel(
       escalada: escalada,
+      cragId: 'crag1',
       servicoCompartilhamento: fakeServico,
     );
     addTearDown(() {
@@ -504,10 +509,12 @@ void main() {
     );
     final viaVm = ViaViewModel(
       escalada: escalada,
+      cragId: 'crag1',
       repositorioInteracoes: repoFake,
     );
     final cadernetaVm = SecaoCadernetaViaViewModel(
       escalada: escalada,
+      cragId: 'crag1',
       repositorio: repoCaderneta,
       repositorioInteracoes: repoFake,
     );
@@ -613,6 +620,7 @@ void main() {
     );
     final cadernetaVm = SecaoCadernetaViaViewModel(
       escalada: escalada,
+      cragId: 'crag1',
       repositorio: repoCaderneta,
     );
     addTearDown(cadernetaVm.dispose);

@@ -13,7 +13,9 @@ import 'package:frontend/application_managers/migracao/migracao_background_orche
 import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/navigation/localizador_destino_uid.dart';
 import 'package:frontend/navigation/servico_navegacao_deep_link.dart';
+import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
+import 'package:frontend/services/comunidade/repositorio_interacoes_via.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
@@ -103,6 +105,29 @@ Future<bool> setupAppServices(
   await MigracaoBackgroundOrchestrator.cancelarMigracaoSegundoPlano(
     workmanager: workmanager,
   );
+
+  // Conecta na raiz de composição o limpador de interações sem ciclo de importação
+  final auth = ServicoAutenticacaoLocal.instancia;
+  if (auth is! ServicoAutenticacaoLocal) {
+    final erro = StateError(
+      'Instância de ServicoAutenticacao (${auth.runtimeType}) não suporta configuração do limpador de interações locais.',
+    );
+    AppLogger.instance.logError(
+      'Falha ao conectar limpador de interações locais na inicialização do app',
+      error: erro,
+      stackTrace: StackTrace.current,
+    );
+    throw erro;
+  }
+  auth.configurarLimpadorInteracoesLocais(
+    RepositorioInteracoesViaMemoria.instancia.limparDadosContaLocal,
+  );
+  if (syncDinamicoService != null) {
+    final repoInteracoes = RepositorioInteracoesViaMemoria.instancia;
+    if (repoInteracoes is RepositorioInteracoesViaMemoria) {
+      repoInteracoes.configurarLeitorComunidade(syncDinamicoService);
+    }
+  }
 
   await Future.wait([
     datasetRepo.init(),
@@ -285,15 +310,90 @@ const String kSentryDsn = String.fromEnvironment(
       'https://a9b8f04560a98ff2186ca8cdb654d22a@o4511980548849664.ingest.us.sentry.io/4512313345966080',
 );
 
+/// SHA curto do commit Git injetado em tempo de compilação pelos workflows oficiais
+/// de release (`--dart-define=GIT_SHA=...`).
+const String kGitShaDefinido = String.fromEnvironment('GIT_SHA');
+
+/// Data ISO (`YYYY-MM-DD`) do commit Git injetada em tempo de compilação pelos
+/// workflows oficiais de release (`--dart-define=GIT_COMMIT_DATA=...`).
+const String kGitCommitDataDefinida = String.fromEnvironment('GIT_COMMIT_DATA');
+
+/// Resolve os metadados de rastreabilidade do commit (`gitSha` e `gitCommitData`) do build.
+///
+/// Prioriza os valores embutidos via `--dart-define` (injetados no CI de release Android/iOS).
+/// Quando ausentes (ex.: `flutter run` local no Android), consulta `obterMetadadosBuild` no
+/// canal nativo [kCanalCicloVidaNativo] (`BuildConfig.ARESTA_GIT_SHA`/`ARESTA_GIT_DATA`).
+/// Em plataformas sem handler nativo (iOS local, desktop ou testes), retorna strings vazias.
+Future<({String gitSha, String gitCommitData})> resolverMetadadosCommitBuild({
+  String shaDefinido = kGitShaDefinido,
+  String dataDefinida = kGitCommitDataDefinida,
+  MethodChannel canal = kCanalCicloVidaNativo,
+}) async {
+  final shaLimpo = shaDefinido.trim();
+  final dataLimpa = dataDefinida.trim();
+  if (shaLimpo.isNotEmpty) {
+    return (gitSha: shaLimpo, gitCommitData: dataLimpa);
+  }
+  try {
+    final resposta = await canal.invokeMethod<Map<Object?, Object?>>(
+      'obterMetadadosBuild',
+    );
+    final gitSha = (resposta?['gitSha'] as String?)?.trim() ?? '';
+    final gitCommitData =
+        (resposta?['gitCommitData'] as String?)?.trim() ?? '';
+    return (gitSha: gitSha, gitCommitData: gitCommitData);
+  } on MissingPluginException {
+    return (gitSha: '', gitCommitData: '');
+  } on PlatformException {
+    return (gitSha: '', gitCommitData: '');
+  }
+}
+
+void _configurarFiltrosETagsEventoSentry(
+  SentryOptions options, {
+  bool emRoboLoja = false,
+  String gitSha = '',
+  String gitCommitData = '',
+}) {
+  final shaLimpo = gitSha.trim();
+  final dataLimpa = gitCommitData.trim();
+  final tagsFixas = <String, String>{
+    if (shaLimpo.isNotEmpty) 'git_sha': shaLimpo,
+    if (dataLimpa.isNotEmpty) 'git_commit_data': dataLimpa,
+  };
+  options.beforeSend = (SentryEvent event, Hint hint) {
+    final eventoRedigido = RedatorEventosSentry.redigirEvento(
+      event,
+      hint: hint,
+      emRoboLoja: emRoboLoja,
+    );
+    if (tagsFixas.isNotEmpty) {
+      eventoRedigido.tags = <String, String>{
+        ...?eventoRedigido.tags,
+        ...tagsFixas,
+      };
+    }
+    return eventoRedigido;
+  };
+  options.beforeBreadcrumb = (Breadcrumb? breadcrumb, Hint hint) =>
+      breadcrumb == null
+      ? null
+      : RedatorEventosSentry.redigirBreadcrumb(breadcrumb, hint);
+}
+
 /// Configura as opções de inicialização do [SentryFlutter] aplicando o ambiente operacional
 /// (`development`, `pre_launch_report` ou `production`), habilitando tombstones nativos no
-/// Android 11+, desativando captura automática de PII e hierarquia de views e registrando
-/// [RedatorEventosSentry] em `beforeSend` e `beforeBreadcrumb` (com tag `robo_loja: "true"` no Test Lab).
+/// Android 11+, desativando captura automática de PII e hierarquia de views, registrando
+/// [RedatorEventosSentry] em `beforeSend` e `beforeBreadcrumb` e injetando as tags
+/// `robo_loja`, `git_sha` e `git_commit_data` sem alterar `options.release`
+/// (preservando o vínculo com símbolos de desofuscação).
 void configurarOpcoesInicializacaoSentry(
   SentryFlutterOptions options, {
   required String dsn,
   required bool emRoboLoja,
   bool emModoDesenvolvimento = kModoDesenvolvimento,
+  String gitSha = kGitShaDefinido,
+  String gitCommitData = kGitCommitDataDefinida,
 }) {
   options.dsn = dsn;
   options.sendDefaultPii = false;
@@ -308,30 +408,34 @@ void configurarOpcoesInicializacaoSentry(
   } else {
     options.environment = 'production';
   }
-  options.beforeSend = (SentryEvent event, Hint hint) =>
-      RedatorEventosSentry.redigirEvento(
-        event,
-        hint: hint,
-        emRoboLoja: emRoboLoja,
-      );
-  options.beforeBreadcrumb = (Breadcrumb? breadcrumb, Hint hint) =>
-      breadcrumb == null
-      ? null
-      : RedatorEventosSentry.redigirBreadcrumb(breadcrumb, hint);
+  _configurarFiltrosETagsEventoSentry(
+    options,
+    emRoboLoja: emRoboLoja,
+    gitSha: gitSha,
+    gitCommitData: gitCommitData,
+  );
 }
 
 /// Configura as opções puras de Dart do [Sentry] para isolates em segundo plano (WorkManager),
-/// evitando inicializar ou encerrar o SDK nativo compartilhado com o processo principal de UI.
+/// aplicando [RedatorEventosSentry] em `beforeSend`/`beforeBreadcrumb` junto às tags de build
+/// e evitando inicializar ou encerrar o SDK nativo compartilhado com o processo principal de UI.
 void configurarOpcoesSentrySegundoPlano(
   SentryOptions options, {
   required String dsn,
   bool emModoDesenvolvimento = kModoDesenvolvimento,
+  String gitSha = kGitShaDefinido,
+  String gitCommitData = kGitCommitDataDefinida,
 }) {
   options.dsn = dsn;
   options.sendDefaultPii = false;
   options.maxBreadcrumbs = 100;
   options.attachStacktrace = true;
   options.environment = emModoDesenvolvimento ? 'development' : 'production';
+  _configurarFiltrosETagsEventoSentry(
+    options,
+    gitSha: gitSha,
+    gitCommitData: gitCommitData,
+  );
 }
 
 /// Inicializa o [SentryFlutter] antes de executar [appRunner] quando [dsn] não estiver vazio,
@@ -342,6 +446,8 @@ Future<void> executarComSentryInicializado({
   required bool emRoboLoja,
   required Future<void> Function() appRunner,
   bool emModoDesenvolvimento = kModoDesenvolvimento,
+  String gitSha = kGitShaDefinido,
+  String gitCommitData = kGitCommitDataDefinida,
   FutureOr<void> Function(SentryFlutterOptions)? aoConfigurarOpcoes,
   Future<void> Function(
     FlutterOptionsConfiguration optionsConfiguration, {
@@ -360,6 +466,8 @@ Future<void> executarComSentryInicializado({
         dsn: dsn,
         emRoboLoja: emRoboLoja,
         emModoDesenvolvimento: emModoDesenvolvimento,
+        gitSha: gitSha,
+        gitCommitData: gitCommitData,
       );
       await aoConfigurarOpcoes?.call(options);
     },

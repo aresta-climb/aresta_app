@@ -33,6 +33,28 @@ val tarefaReleaseSolicitada = gradle.startParameter.taskNames.any {
     it.contains("Release", ignoreCase = true)
 }
 
+fun executarGitSeguro(vararg argumentos: String): String = runCatching {
+    val diretorioRepo = rootProject.projectDir.parentFile
+    val execucao = providers.exec {
+        workingDir = diretorioRepo
+        commandLine("git", *argumentos)
+        isIgnoreExitValue = true
+    }
+    if (execucao.result.get().exitValue == 0) {
+        execucao.standardOutput.asText.get().trim()
+    } else {
+        ""
+    }
+}.getOrDefault("")
+
+val gitShaCurtoLocal = executarGitSeguro("rev-parse", "--short=8", "HEAD")
+    .replace(Regex("[^0-9a-fA-F]"), "")
+val arvoreGitSuja = gitShaCurtoLocal.isNotEmpty() &&
+    executarGitSeguro("status", "--porcelain").isNotEmpty()
+val gitShaBuildLocal = if (arvoreGitSuja) "$gitShaCurtoLocal-dirty" else gitShaCurtoLocal
+val gitDataBuildLocal = executarGitSeguro("show", "-s", "--format=%cs", "HEAD")
+    .replace(Regex("[^0-9-]"), "")
+
 android {
     namespace = "app.escalada.croquis"
     compileSdk = maxOf(37, flutter.compileSdkVersion)
@@ -58,6 +80,8 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         buildConfigField("boolean", "ARESTA_SMOKE_CI", habilitarSmokeCi.toString())
+        buildConfigField("String", "ARESTA_GIT_SHA", "\"$gitShaBuildLocal\"")
+        buildConfigField("String", "ARESTA_GIT_DATA", "\"$gitDataBuildLocal\"")
         manifestPlaceholders["usesCleartextTraffic"] = habilitarSmokeCi.toString()
     }
 

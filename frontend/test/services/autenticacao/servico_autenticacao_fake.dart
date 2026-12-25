@@ -14,6 +14,7 @@ import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 /// sem exigir fallbacks sintéticos no código de produção.
 class ServicoAutenticacaoFake implements ServicoAutenticacao {
   final RepositorioCaderneta _repositorio;
+  final ValueNotifier<bool> _contaJaExcluida = ValueNotifier<bool>(false);
 
   /// Código OTP numérico de 6 a 8 dígitos aceito como válido neste Fake.
   String codigoOtpEsperado;
@@ -27,6 +28,9 @@ class ServicoAutenticacaoFake implements ServicoAutenticacao {
 
   /// URL de foto sugerida opcionalmente por provedores OAuth (Google/Apple) no 1º login.
   String? fotoSugeridaOAuth;
+
+  /// Quando preenchido, simula conta agendada para exclusão retornada no login.
+  DateTime? exclusaoAgendadaEmSimulada;
 
   /// Quando `true`, lança [ExcecaoAutenticacaoCancelada] na próxima chamada a Google ou Apple.
   bool cancelarProximoLoginSocial;
@@ -46,8 +50,15 @@ class ServicoAutenticacaoFake implements ServicoAutenticacao {
   /// Exceção determinística opcional lançada em [garantirSessaoEPerfilSincronizados].
   Object? erroAoGarantirSessao;
 
-  /// Exceção determinística opcional lançada em [excluirConta].
-  Object? erroAoExcluirConta;
+  /// Callback opcional para personalizar o resultado de [garantirSessaoEPerfilSincronizados].
+  Future<PerfilEscalador> Function({required bool forcarRenovacaoToken})?
+  aoGarantirSessao;
+
+  /// Exceção determinística opcional lançada em [agendarExclusaoConta].
+  Object? erroAoAgendarExclusaoConta;
+
+  /// Exceção determinística opcional lançada em [cancelarExclusaoConta].
+  Object? erroAoCancelarExclusaoConta;
 
   /// Identificador público canônico opcional devolvido ao reconciliar `public.perfis`.
   String? autorIdPublicoRemotoReconciliado;
@@ -61,8 +72,14 @@ class ServicoAutenticacaoFake implements ServicoAutenticacao {
   /// Contador de renovações de token realizadas em [garantirSessaoEPerfilSincronizados].
   int totalRenovacoesToken = 0;
 
-  /// Contador de exclusões definitivas de conta concluídas com sucesso.
-  int totalContasExcluidas = 0;
+  /// Contador de agendamentos de exclusão concluídos com sucesso.
+  int totalContasAgendadasExclusao = 0;
+
+  /// Contador de cancelamentos de exclusão concluídos com sucesso.
+  int totalExclusoesCanceladas = 0;
+
+  /// Histórico de códigos de idioma enviados a [sincronizarIdiomaPreferido].
+  final List<String> idiomasSincronizados = <String>[];
 
   /// Cria uma instância configurável de [ServicoAutenticacaoFake].
   ServicoAutenticacaoFake({
@@ -71,19 +88,30 @@ class ServicoAutenticacaoFake implements ServicoAutenticacao {
     this.simularPrimeiroLoginSemPerfil = false,
     this.nomeSugeridoOAuth,
     this.fotoSugeridaOAuth,
+    this.exclusaoAgendadaEmSimulada,
     this.cancelarProximoLoginSocial = false,
     this.cancelarApenasUmaVez = false,
     this.erroAoSolicitarOtp,
     this.erroAoVerificarOtp,
     this.erroNoLoginSocial,
     this.erroAoGarantirSessao,
-    this.erroAoExcluirConta,
+    this.aoGarantirSessao,
+    this.erroAoAgendarExclusaoConta,
+    this.erroAoCancelarExclusaoConta,
     this.autorIdPublicoRemotoReconciliado,
   }) : _repositorio = repositorio ?? RepositorioCadernetaLocal.instancia;
+
+  /// Permite configurar o estado de conta já purgada em testes do portão bloqueante.
+  void definirContaJaExcluida(bool valor) {
+    _contaJaExcluida.value = valor;
+  }
 
   @override
   ValueListenable<PerfilEscalador> get perfilListenable =>
       _repositorio.perfilNotifier;
+
+  @override
+  ValueListenable<bool> get contaJaExcluidaListenable => _contaJaExcluida;
 
   @override
   PerfilEscalador obterPerfil() => _repositorio.obterPerfil();
@@ -132,6 +160,8 @@ class ServicoAutenticacaoFake implements ServicoAutenticacao {
         accessToken: 'jwt_fake_otp',
         refreshToken: 'refresh_fake_otp',
         perfilRemotoConfirmado: !simularPrimeiroLoginSemPerfil,
+        exclusaoAgendadaEm: exclusaoAgendadaEmSimulada,
+        limparExclusaoAgendadaEm: exclusaoAgendadaEmSimulada == null,
       ),
     );
     return _repositorio.obterPerfil();
@@ -178,6 +208,8 @@ class ServicoAutenticacaoFake implements ServicoAutenticacao {
         accessToken: 'jwt_$userId',
         refreshToken: 'refresh_$userId',
         perfilRemotoConfirmado: !simularPrimeiroLoginSemPerfil,
+        exclusaoAgendadaEm: exclusaoAgendadaEmSimulada,
+        limparExclusaoAgendadaEm: exclusaoAgendadaEmSimulada == null,
       ),
     );
     return _repositorio.obterPerfil();
@@ -189,6 +221,9 @@ class ServicoAutenticacaoFake implements ServicoAutenticacao {
   }) async {
     final atual = _repositorio.obterPerfil();
     if (!atual.estaAutenticado) return atual;
+    if (aoGarantirSessao != null) {
+      return aoGarantirSessao!(forcarRenovacaoToken: forcarRenovacaoToken);
+    }
     if (erroAoGarantirSessao != null) {
       Error.throwWithStackTrace(erroAoGarantirSessao!, StackTrace.current);
     }
@@ -263,21 +298,63 @@ class ServicoAutenticacaoFake implements ServicoAutenticacao {
   Future<void> encerrarSessao() async {
     final atual = _repositorio.obterPerfil();
     if (!atual.estaAutenticado) return;
+    _contaJaExcluida.value = false;
     await _repositorio.salvarPerfil(atual.copyWith(limparUserId: true));
   }
 
   @override
-  Future<void> excluirConta() async {
+  Future<DateTime> agendarExclusaoConta() async {
     if (!estaAutenticado) {
       throw const ExcecaoAutenticacao(
         'Nenhuma conta autenticada ativa para excluir.',
         ehErroUsuario: true,
       );
     }
-    if (erroAoExcluirConta != null) {
-      Error.throwWithStackTrace(erroAoExcluirConta!, StackTrace.current);
+    if (erroAoAgendarExclusaoConta != null) {
+      Error.throwWithStackTrace(
+        erroAoAgendarExclusaoConta!,
+        StackTrace.current,
+      );
     }
-    totalContasExcluidas++;
+    totalContasAgendadasExclusao++;
+    final dataPrevista =
+        exclusaoAgendadaEmSimulada ??
+        DateTime.now().toUtc().add(const Duration(days: 7));
     await _repositorio.limparDadosContaExcluida();
+    return dataPrevista;
+  }
+
+  @override
+  Future<void> cancelarExclusaoConta() async {
+    if (!estaAutenticado) {
+      throw const ExcecaoAutenticacao(
+        'Sua sessão expirou.',
+        codigoStatusHttp: 401,
+        ehErroUsuario: true,
+      );
+    }
+    if (erroAoCancelarExclusaoConta != null) {
+      final erro = erroAoCancelarExclusaoConta!;
+      if (erro is ExcecaoAutenticacao &&
+          erro.codigoStatusHttp == 404 &&
+          erro.codigoErroServidor == 'PT404') {
+        _contaJaExcluida.value = true;
+      }
+      Error.throwWithStackTrace(erro, StackTrace.current);
+    }
+    totalExclusoesCanceladas++;
+    exclusaoAgendadaEmSimulada = null;
+    _contaJaExcluida.value = false;
+    await _repositorio.salvarPerfil(
+      _repositorio.obterPerfil().copyWith(limparExclusaoAgendadaEm: true),
+    );
+  }
+
+  @override
+  Future<void> sincronizarIdiomaPreferido(String codigoIdioma) async {
+    final normalizado = normalizarIdiomaPreferido(codigoIdioma);
+    if (normalizado != null) {
+      idiomasSincronizados.add(normalizado);
+    }
   }
 }

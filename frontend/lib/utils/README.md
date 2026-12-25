@@ -26,6 +26,7 @@ Converte strings SVG Path Data (`M ... C ...`) em objetos `ui.Path` e avalia toq
 - **`gerador_uid.dart`**: Gera e valida `NanoID 14c` Base62 (`[0-9a-zA-Z]`) e `UUID v4`.
 - **`validador_caminho_confinado.dart`**: Valida slugs canônicos (`^[a-z0-9_-]+$`), rejeita `..`, barras invertidas e caminhos absolutos e garante confinamento `p.isWithin` na raiz autorizada contra *Path Traversal*.
 - **`validador_confirmacao_exclusao_conta.dart`**: Valida a digitação do nome público na confirmação de exclusão de conta ignorando caixa, espaços extras, acentos/diacríticos e emojis opcionais (rejeitando emojis novos/excedentes), com fallback para palavra-chave localizada quando o nome não contém texto digitável.
+- **`formatador_data_exclusao.dart`**: Converte timestamps UTC de agendamento de exclusão para o fuso horário local do aparelho formatado no idioma ativo (usado pela tela de carência e pela confirmação no Hub).
 - **`formatador_creditos.dart`**: Filtra placeholders genéricos (`"Desconhecido"`, `"Sem autor"`, etc.) e formata listas de autores (`"Croqui por ..."`).
 - **`formatador_escalada.dart`**: Formata graus brasileiros e escala V, extrai nomes e códigos numéricos oficiais e localiza escaladas por `uid` em coleções de `Croqui`.
 - **`calculadora_delta_grau.dart`**: Desloca códigos de grau por deltas inteiros (`-2` a `+2`), gera rótulos de votação e agrega votos em `ConsensoGrauVia`.

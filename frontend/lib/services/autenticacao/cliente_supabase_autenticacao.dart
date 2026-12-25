@@ -3,12 +3,10 @@
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 import '../../aresta_api/openapi/generated/dart/midia_perfil.dart';
 import '../../aresta_api/openapi/generated/dart/perfil.dart';
 import '../../i18n/generated/strings.g.dart';
-import '../firebase/app_logger.dart';
 import '../firebase/remote_config.dart';
 import '../http/cliente_http_aresta.dart';
 import 'autenticador_nativo.dart';
@@ -78,6 +76,19 @@ class ClienteSupabaseAutenticacao {
 
   static bool _ehFormatoJwt(String valor) =>
       valor.split('.').length == 3 && valor.startsWith('eyJ');
+
+  /// Extrai o código estruturado de erro retornado por GoTrue ou PostgREST.
+  static String? extrairCodigoErroServidor(Map<String, dynamic> mapa) =>
+      extrairCodigoErroServidorAutenticacao(mapa);
+
+  /// Indica se a resposta de renovação de token sinaliza sessão definitivamente revogada ou purgada.
+  static bool ehSessaoRevogadaServidor({
+    required int statusCode,
+    required String? codigoErro,
+  }) => ehSessaoRevogadaServidorAutenticacao(
+    statusCode: statusCode,
+    codigoErro: codigoErro,
+  );
 
   static Map<String, dynamic> _decodificarJsonSeguro(String corpo) {
     final limpo = corpo.trim();
@@ -172,6 +183,7 @@ class ClienteSupabaseAutenticacao {
       refreshToken: refreshToken,
       usuario: usuario,
       autorIdPublicoLocal: autorIdPublicoLocal,
+      exigirRespostaRemota: true,
     );
   }
 
@@ -348,6 +360,7 @@ class ClienteSupabaseAutenticacao {
       usuario: usuarioEnriquecido,
       autorIdPublicoLocal: autorIdPublicoLocal,
       nomeFallback: nomeFallback,
+      exigirRespostaRemota: true,
     );
   }
 
@@ -357,6 +370,7 @@ class ClienteSupabaseAutenticacao {
     required String autorIdPublicoLocal,
     String nomeFallback = '',
     required String anonKey,
+    DateTime? exclusaoAgendadaEmLocal,
   }) async {
     final baseUrl = _baseUrl;
     final tokenLimpo = refreshToken.trim();
@@ -369,12 +383,18 @@ class ClienteSupabaseAutenticacao {
 
     final mapa = _decodificarJsonSeguro(resposta.body);
     if (resposta.statusCode < 200 || resposta.statusCode >= 300) {
+      final codigoErro = extrairCodigoErroServidor(mapa);
       throw ExcecaoAutenticacao(
         extrairMensagemErroAutenticacao(
           mapa,
           t.auth.srvSessaoExpirada,
         ),
         codigoStatusHttp: resposta.statusCode,
+        codigoErroServidor: codigoErro,
+        sessaoRevogada: ehSessaoRevogadaServidor(
+          statusCode: resposta.statusCode,
+          codigoErro: codigoErro,
+        ),
         ehErroUsuario: false,
         causaTecnica:
             'HTTP ${resposta.statusCode} $rotaTrocarTokenAuth?grant_type=refresh_token: ${resposta.body}',
@@ -393,6 +413,8 @@ class ClienteSupabaseAutenticacao {
       usuario: usuario,
       autorIdPublicoLocal: autorIdPublicoLocal,
       nomeFallback: nomeFallback,
+      exclusaoAgendadaEmSugerida: exclusaoAgendadaEmLocal,
+      exigirRespostaRemota: false,
     );
   }
 
@@ -405,6 +427,8 @@ class ClienteSupabaseAutenticacao {
     required String nomePublico,
     required String? fotoUrl,
     String? clubeAssociacao,
+    DateTime? exclusaoAgendadaEmSugerida,
+    bool exigirRespostaRemota = false,
   }) {
     return _sincronizadorPerfil.consultarLinhaPerfis(
       baseUrl: _baseUrl,
@@ -415,12 +439,37 @@ class ClienteSupabaseAutenticacao {
       nomeSugerido: nomePublico,
       fotoUrlSugerida: fotoUrl,
       clubeSugerido: clubeAssociacao,
+      exclusaoAgendadaEmSugerida: exclusaoAgendadaEmSugerida,
+      exigirRespostaRemota: exigirRespostaRemota,
+    );
+  }
+
+  /// Realiza upsert *Fail-Fast* na tabela `public.perfis` (usado para atualizar `idioma_preferido` preservando a linha fresca).
+  Future<void> upsertLinhaPerfis({
+    required String anonKey,
+    required String accessToken,
+    required String userId,
+    required String autorIdPublico,
+    required String nomePublico,
+    required String? fotoUrl,
+    String? clubeAssociacao,
+    String? idiomaPreferido,
+  }) {
+    return _sincronizadorPerfil.upsertLinhaPerfis(
+      baseUrl: _baseUrl,
+      anonKey: anonKey,
+      accessToken: accessToken,
+      userId: userId,
+      autorIdPublico: autorIdPublico,
+      nomePublico: nomePublico,
+      fotoUrl: fotoUrl,
+      clubeAssociacao: clubeAssociacao,
+      idiomaPreferido: idiomaPreferido,
     );
   }
 
   /// Sincroniza alterações de nome, foto e clube com `public.perfis`, Cloudflare R2 e GoTrue.
-  Future<({String? fotoUrl, bool confirmadoNoServidor})>
-  sincronizarPerfilAtualizado({
+  Future<String?> sincronizarPerfilAtualizado({
     required String anonKey,
     required String accessToken,
     required String userId,
@@ -430,6 +479,7 @@ class ClienteSupabaseAutenticacao {
     Uint8List? bytesFotoWebp,
     bool removerFoto = false,
     String? clubeFinal,
+    String? idiomaPreferido,
   }) {
     return _sincronizadorPerfil.sincronizarPerfilAtualizado(
       baseUrl: _baseUrl,
@@ -443,71 +493,77 @@ class ClienteSupabaseAutenticacao {
       bytesFotoWebp: bytesFotoWebp,
       removerFoto: removerFoto,
       clubeFinal: clubeFinal,
+      idiomaPreferido: idiomaPreferido,
     );
   }
 
-  /// Revoga no servidor a sessão GoTrue ativa (`POST /auth/v1/logout?scope=local`)
-  /// usando a rota canônica compilada em `openapi/generated/dart/perfil.dart`.
-  ///
-  /// Falhas transitórias de rede ou tokens já expirados (`401`/`403`) não bloqueiam
-  /// o encerramento local da sessão em campo sem sinal.
-  Future<void> encerrarSessaoRemota({
+  /// Agenda a exclusão definitiva da conta autenticada com carência de 7 dias via RPC
+  /// `POST /rest/v1/rpc/agendar_exclusao_minha_conta`, preservando o avatar no R2 durante o prazo.
+  Future<DateTime> agendarExclusaoContaAutenticada({
     required String anonKey,
     required String accessToken,
   }) async {
-    final uri = Uri.parse(
-      '$_baseUrl$rotaEncerrarSessaoAuth',
-    ).replace(queryParameters: const {'scope': 'local'});
+    final baseUrl = _baseUrl;
+    final resposta = await _clienteHttp.post(
+      Uri.parse('$baseUrl$rotaAgendarExclusaoMinhaConta'),
+      headers: {
+        'apikey': anonKey,
+        'Authorization': 'Bearer $accessToken',
+        'Content-Type': 'application/json',
+      },
+      body: '{}',
+    );
+
+    final mapa = _decodificarJsonSeguro(resposta.body);
+    if (resposta.statusCode < 200 || resposta.statusCode >= 300) {
+      final codigoErro = extrairCodigoErroServidor(mapa);
+      final ehPerfilAusente =
+          resposta.statusCode == 404 && codigoErro == 'PT404';
+      throw ExcecaoAutenticacao(
+        ehPerfilAusente
+            ? t.perfil.excluirPerfilNaoEncontrado
+            : extrairMensagemErroAutenticacao(
+                mapa,
+                t.perfil.erroExcluirConta,
+              ),
+        codigoStatusHttp: resposta.statusCode,
+        codigoErroServidor: codigoErro,
+        ehErroUsuario: ehPerfilAusente,
+        causaTecnica:
+            'HTTP ${resposta.statusCode} $rotaAgendarExclusaoMinhaConta: ${resposta.body}',
+      );
+    }
+
     try {
-      final resposta = await _clienteHttp.post(
-        uri,
-        headers: {
-          'apikey': anonKey.trim(),
-          'Authorization': 'Bearer $accessToken',
-        },
+      final dto = RespostaAgendamentoExclusaoConta.fromJson(mapa);
+      final dataUtc = SincronizadorPerfilSupabase.parsearTimestampUtcComFuso(
+        dto.exclusaoAgendadaEm,
       );
-      if (resposta.statusCode >= 200 && resposta.statusCode < 300) {
-        return;
+      if (dataUtc == null) {
+        throw const FormatException('exclusao_agendada_em vazio na resposta 2xx.');
       }
-      if (resposta.statusCode == 401 || resposta.statusCode == 403) {
-        return;
-      }
-      throw HttpException(
-        'HTTP ${resposta.statusCode} $rotaEncerrarSessaoAuth: ${resposta.body}',
-        uri: uri,
+      return dataUtc;
+    } catch (e) {
+      throw ExcecaoAutenticacao(
+        t.perfil.erroExcluirConta,
+        codigoStatusHttp: resposta.statusCode,
+        payloadMalformado: true,
+        ehErroUsuario: false,
+        causaTecnica:
+            'Payload inválido em $rotaAgendarExclusaoMinhaConta: $e (${resposta.body})',
       );
-    } catch (erro, stackTrace) {
-      if (AppLogger.isFalhaConexaoOuTimeout(erro)) {
-        AppLogger.instance.logAviso(
-          '[Autenticacao] Revogação remota de logout adiada por falta de conexão ($erro)',
-        );
-      } else {
-        AppLogger.instance.logError(
-          '[Autenticacao] Falha inesperada ao revogar sessão em $rotaEncerrarSessaoAuth',
-          error: erro,
-          stackTrace: stackTrace,
-        );
-      }
     }
   }
 
-  /// Limpa a pasta do usuário no Cloudflare R2 (*Fail-Fast*) quando há perfil remoto confirmado
-  /// e em seguida executa a exclusão irreversível da conta via RPC `public.excluir_minha_conta`.
-  Future<void> excluirContaAutenticada({
+  /// Cancela o agendamento de exclusão de conta dentro da carência de 7 dias via RPC
+  /// `POST /rest/v1/rpc/cancelar_exclusao_minha_conta`.
+  Future<void> cancelarExclusaoContaAutenticada({
     required String anonKey,
     required String accessToken,
-    bool limparMidiaR2 = true,
   }) async {
-    if (limparMidiaR2) {
-      await _sincronizadorPerfil.removerMidiaPerfilR2(
-        urlMidiaPerfil: _urlMidiaPerfil,
-        accessToken: accessToken,
-      );
-    }
-
     final baseUrl = _baseUrl;
     final resposta = await _clienteHttp.post(
-      Uri.parse('$baseUrl$rotaExcluirMinhaConta'),
+      Uri.parse('$baseUrl$rotaCancelarExclusaoMinhaConta'),
       headers: {
         'apikey': anonKey,
         'Authorization': 'Bearer $accessToken',
@@ -518,15 +574,54 @@ class ClienteSupabaseAutenticacao {
 
     if (resposta.statusCode < 200 || resposta.statusCode >= 300) {
       final mapa = _decodificarJsonSeguro(resposta.body);
+      final codigoErro = extrairCodigoErroServidor(mapa);
+      final ehContaPurgada =
+          resposta.statusCode == 404 && codigoErro == 'PT404';
+      final eh401 = resposta.statusCode == 401;
       throw ExcecaoAutenticacao(
-        extrairMensagemErroAutenticacao(
-          mapa,
-          'Não foi possível excluir a conta neste momento.',
-        ),
+        ehContaPurgada
+            ? t.perfil.carenciaContaJaExcluida
+            : (eh401
+                  ? t.perfil.carenciaSessaoExpirada
+                  : t.perfil.carenciaErroTecnico),
         codigoStatusHttp: resposta.statusCode,
+        codigoErroServidor: codigoErro,
+        ehErroUsuario: ehContaPurgada || eh401,
+        causaTecnica:
+            'HTTP ${resposta.statusCode} $rotaCancelarExclusaoMinhaConta: ${resposta.body}',
+      );
+    }
+  }
+
+  /// Revoga a sessão autenticada no GoTrue (`POST /auth/v1/logout?scope=local|global`).
+  Future<void> encerrarSessaoRemota({
+    required String anonKey,
+    required String accessToken,
+    String escopo = 'local',
+  }) async {
+    final uri = Uri.parse(
+      '$_baseUrl$rotaEncerrarSessaoAuth',
+    ).replace(queryParameters: {'scope': escopo});
+    final resposta = await _clienteHttp.post(
+      uri,
+      headers: {
+        'apikey': anonKey.trim(),
+        'Authorization': 'Bearer $accessToken',
+        'Content-Type': 'application/json',
+      },
+      body: '{}',
+    );
+
+    if (resposta.statusCode < 200 || resposta.statusCode >= 300) {
+      final mapa = _decodificarJsonSeguro(resposta.body);
+      final codigoErro = extrairCodigoErroServidor(mapa);
+      throw ExcecaoAutenticacao(
+        t.auth.srvSessaoExpirada,
+        codigoStatusHttp: resposta.statusCode,
+        codigoErroServidor: codigoErro,
         ehErroUsuario: false,
         causaTecnica:
-            'HTTP ${resposta.statusCode} $rotaExcluirMinhaConta: ${resposta.body}',
+            'HTTP ${resposta.statusCode} $rotaEncerrarSessaoAuth?scope=$escopo: ${resposta.body}',
       );
     }
   }

@@ -38,6 +38,7 @@ void main() {
           ..viaEsportiva = (ViaEsportiva()..nome = 'Fenda da Esperança');
         final vm = SecaoCadernetaViaViewModel(
           escalada: escalada,
+          cragId: 'serra_do_cipo',
           repositorio: repositorio,
         );
         addTearDown(vm.dispose);
@@ -46,7 +47,11 @@ void main() {
           MaterialApp(
             theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
             home: Scaffold(
-              body: SecaoCadernetaVia(escalada: escalada, viewModel: vm),
+              body: SecaoCadernetaVia(
+                escalada: escalada,
+                cragId: 'serra_do_cipo',
+                viewModel: vm,
+              ),
             ),
           ),
         );
@@ -108,7 +113,12 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(
             theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
-            home: Scaffold(body: SecaoCadernetaVia(escalada: escalada)),
+            home: Scaffold(
+              body: SecaoCadernetaVia(
+                escalada: escalada,
+                cragId: 'serra_do_cipo',
+              ),
+            ),
           ),
         );
 
@@ -129,6 +139,7 @@ void main() {
           ..viaEsportiva = (ViaEsportiva()..nome = 'Via Ciclo Secao');
         final vm = SecaoCadernetaViaViewModel(
           escalada: escalada,
+          cragId: 'serra_do_cipo',
           repositorio: repositorio,
         );
         addTearDown(vm.dispose);
@@ -137,7 +148,11 @@ void main() {
           MaterialApp(
             theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
             home: Scaffold(
-              body: SecaoCadernetaVia(escalada: escalada, viewModel: vm),
+              body: SecaoCadernetaVia(
+                escalada: escalada,
+                cragId: 'serra_do_cipo',
+                viewModel: vm,
+              ),
             ),
           ),
         );
@@ -184,7 +199,12 @@ void main() {
               datasetRepo: datasetRepo,
               syncService: syncService,
               treeController: treeController,
-              child: Scaffold(body: SecaoCadernetaVia(escalada: escalada)),
+              child: Scaffold(
+                body: SecaoCadernetaVia(
+                  escalada: escalada,
+                  cragId: 'serra_do_cipo',
+                ),
+              ),
             ),
           ),
         );

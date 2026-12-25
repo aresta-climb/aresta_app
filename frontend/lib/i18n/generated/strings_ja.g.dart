@@ -752,7 +752,7 @@ class _Translations$perfil$ja extends Translations$perfil$pt_BR {
 	@override String get alterarFoto => 'プロフィール写真を変更';
 	@override String get nomeAtletaLabel => 'クライマー名';
 	@override String get privacidadeTitulo => 'データとプライバシー';
-	@override String get privacidadeCorpo => 'Aresta Climbはあなたのデータ主権とプライバシーを尊重します。ログブックは完全に非公開です。公開のグレード投票や安全アラートには公開投稿者IDのみが使用され、個人情報は公開されません。';
+	@override String get privacidadeCorpo => 'ログブックは非公開です。グレード投票・コメント・安全アラートは公開IDのみを使い、個人情報は公開されません。';
 	@override String get idPublicoLabel => '公開投稿者ID（NanoID）';
 	@override String get copiarIdTooltip => '公開IDをコピー';
 	@override String get sairPergunta => '本当にログアウトしますか？';
@@ -766,22 +766,35 @@ class _Translations$perfil$ja extends Translations$perfil$pt_BR {
 	@override String get nomeObrigatorioErro => '公開表示名を入力してください（50文字以内）。';
 	@override String get concluirCadastroBtn => '保存して続ける';
 	@override String get privacidadeZonaPerigo => '危険ゾーン';
-	@override String get excluirAlertaIrreversivelTitulo => 'この操作は取り消せません';
-	@override String get excluirAlertaIrreversivelCorpo => '確定すると、アカウントと個人データは即座に完全削除されます。後から復元やバックアップを行うことはできません。';
-	@override String get excluirOQueSeraApagadoTitulo => '完全に削除されるもの';
-	@override String get excluirPerdaEcossistema => 'Arestaエコシステム全体（Aresta Climb、Fixalog、Aresta Editor）のアカウントと公開プロフィール（名前、クラブ／協会、公開ID、Google・Apple・メール連携を含む）。';
-	@override String get excluirPerdaFoto => 'プロフィール写真はサーバーから完全に削除されます。';
-	@override String get excluirPerdaCadernetaVazia => 'クラウドおよびこの端末上のすべてのプライベートログブック。';
-	@override String excluirPerdaCadernetaComDados({required Object cadenas, required Object tentativas, required Object vias}) => 'クラウドおよびこの端末上のすべてのプライベートログブック（完登：${cadenas} · トライ：${tentativas} · ルート：${vias}）。';
+	@override String get excluirIntroducaoTitulo => 'アカウント削除の申請';
+	@override String get excluirIntroducaoCorpo => 'すぐには削除されません。7日間の一時停止中に再ログインすればキャンセルできます。期限後は完全に削除され、完了メールをお送りします。';
+	@override String get excluirOQueSeraApagadoTitulo => '7日後に削除されるもの';
+	@override String get excluirPerdaEcossistema => 'Aresta Climb・Fixalog・Editorのアカウント、プロフィール、写真（全セッションは即ログアウト）。';
+	@override String get excluirPerdaInteracoes => 'アプリ内の投票・コメント・アラート（30分以内に非表示）。';
+	@override String get excluirPerdaCadernetaVazia => 'クラウドとこの端末の非公開ログブック。';
+	@override String excluirPerdaCadernetaComDados({required Object cadenas, required Object tentativas, required Object vias}) => '非公開ログブック（完登 ${cadenas} · トライ ${tentativas} · ルート ${vias}）。';
 	@override String get excluirOQuePermaneceTitulo => '残るもの';
-	@override String get excluirPermaneceContribuicoes => '過去のコミュニティ投稿（グレード投票、ベータコメント、危険アラート、トポ編集）は個人と紐づかない形でオープンデータとして保持されます（ODbL 1.0ライセンス）。';
-	@override String get excluirPermaneceCroquisOffline => 'この端末にオフライン保存されたトポはそのまま残ります。';
-	@override String get excluirCheckboxCiencia => 'アカウントとログブック全体が完全に失われ、この操作を取り消せないことを理解しました。';
-	@override String get excluirInstrucaoNome => '確認のため、下にプロフィール名を入力してください：';
-	@override String get excluirInstrucaoPalavraChave => '確認のため、下に次の単語を入力してください：';
+	@override String get excluirPermaneceContribuicoes => 'GitHubへの公開貢献（ODbL 1.0 / MPL 2.0）はそのまま残ります。';
+	@override String get excluirPermaneceCroquisOffline => '端末に保存したオフライントポは残ります。';
+	@override String get excluirCheckboxCiencia => '7日後の削除は取り消せないことを理解しました。';
+	@override String get excluirInstrucaoNome => '確認のためプロフィール名を入力：';
+	@override String get excluirInstrucaoPalavraChave => '確認のため下の単語を入力：';
 	@override String excluirCampoHint({required Object alvo}) => '「${alvo}」と入力';
-	@override String get excluirBtnDefinitivo => 'アカウントを完全に削除';
-	@override String get excluirEmAndamento => 'アカウントを完全に削除しています...';
+	@override String get excluirBtnDefinitivo => '7日後の削除を予約';
+	@override String get excluirEmAndamento => 'アカウント削除を予約しています...';
+	@override String excluirAgendamentoConfirmado({required Object data}) => '削除を予約しました。${data} 以降にアカウントは完全に削除されます。';
+	@override String get excluirSemContaAtiva => '削除対象のログイン済みアカウントがありません。';
+	@override String get excluirPerfilNaoEncontrado => 'クラウド上に公開プロフィールが見つかりませんでした。プロフィールを完了するか再試行してください。';
+	@override String get carenciaTitulo => 'アカウント削除を予約済み';
+	@override String carenciaSubtitulo({required Object data}) => 'このアカウントは ${data} 以降に完全に削除されます。';
+	@override String get carenciaCorpo => '7日間の猶予期間中はアプリ内の投稿が非表示となり、削除をキャンセルするかログアウトするまで利用が制限されます。削除完了時に確認メールを送信します。';
+	@override String get carenciaCancelarBtn => '削除をキャンセルしてアプリへ戻る';
+	@override String get carenciaCancelando => '削除をキャンセルしています...';
+	@override String get carenciaSairBtn => 'ログアウト';
+	@override String get carenciaContaJaExcluida => 'このアカウントはすでに完全に削除されており復元できません。ログアウトしてアカウントなしで続行してください。';
+	@override String get carenciaSessaoExpirada => 'セッションの有効期限が切れました。一度ログアウトして再ログインし、削除をキャンセルしてください。';
+	@override String get carenciaSemConexao => 'インターネットに接続されていません。削除をキャンセルするには接続するか、ログアウトしてください。';
+	@override String get carenciaErroTecnico => '現在削除をキャンセルできませんでした。しばらくしてから再試行してください。';
 }
 
 // Path: pico
@@ -1568,7 +1581,7 @@ extension on TranslationsJa {
 			_ => null,
 		} ?? switch (path) {
 			'perfil.privacidadeTitulo' => 'データとプライバシー',
-			'perfil.privacidadeCorpo' => 'Aresta Climbはあなたのデータ主権とプライバシーを尊重します。ログブックは完全に非公開です。公開のグレード投票や安全アラートには公開投稿者IDのみが使用され、個人情報は公開されません。',
+			'perfil.privacidadeCorpo' => 'ログブックは非公開です。グレード投票・コメント・安全アラートは公開IDのみを使い、個人情報は公開されません。',
 			'perfil.idPublicoLabel' => '公開投稿者ID（NanoID）',
 			'perfil.copiarIdTooltip' => '公開IDをコピー',
 			'perfil.sairPergunta' => '本当にログアウトしますか？',
@@ -1582,22 +1595,35 @@ extension on TranslationsJa {
 			'perfil.nomeObrigatorioErro' => '公開表示名を入力してください（50文字以内）。',
 			'perfil.concluirCadastroBtn' => '保存して続ける',
 			'perfil.privacidadeZonaPerigo' => '危険ゾーン',
-			'perfil.excluirAlertaIrreversivelTitulo' => 'この操作は取り消せません',
-			'perfil.excluirAlertaIrreversivelCorpo' => '確定すると、アカウントと個人データは即座に完全削除されます。後から復元やバックアップを行うことはできません。',
-			'perfil.excluirOQueSeraApagadoTitulo' => '完全に削除されるもの',
-			'perfil.excluirPerdaEcossistema' => 'Arestaエコシステム全体（Aresta Climb、Fixalog、Aresta Editor）のアカウントと公開プロフィール（名前、クラブ／協会、公開ID、Google・Apple・メール連携を含む）。',
-			'perfil.excluirPerdaFoto' => 'プロフィール写真はサーバーから完全に削除されます。',
-			'perfil.excluirPerdaCadernetaVazia' => 'クラウドおよびこの端末上のすべてのプライベートログブック。',
-			'perfil.excluirPerdaCadernetaComDados' => ({required Object cadenas, required Object tentativas, required Object vias}) => 'クラウドおよびこの端末上のすべてのプライベートログブック（完登：${cadenas} · トライ：${tentativas} · ルート：${vias}）。',
+			'perfil.excluirIntroducaoTitulo' => 'アカウント削除の申請',
+			'perfil.excluirIntroducaoCorpo' => 'すぐには削除されません。7日間の一時停止中に再ログインすればキャンセルできます。期限後は完全に削除され、完了メールをお送りします。',
+			'perfil.excluirOQueSeraApagadoTitulo' => '7日後に削除されるもの',
+			'perfil.excluirPerdaEcossistema' => 'Aresta Climb・Fixalog・Editorのアカウント、プロフィール、写真（全セッションは即ログアウト）。',
+			'perfil.excluirPerdaInteracoes' => 'アプリ内の投票・コメント・アラート（30分以内に非表示）。',
+			'perfil.excluirPerdaCadernetaVazia' => 'クラウドとこの端末の非公開ログブック。',
+			'perfil.excluirPerdaCadernetaComDados' => ({required Object cadenas, required Object tentativas, required Object vias}) => '非公開ログブック（完登 ${cadenas} · トライ ${tentativas} · ルート ${vias}）。',
 			'perfil.excluirOQuePermaneceTitulo' => '残るもの',
-			'perfil.excluirPermaneceContribuicoes' => '過去のコミュニティ投稿（グレード投票、ベータコメント、危険アラート、トポ編集）は個人と紐づかない形でオープンデータとして保持されます（ODbL 1.0ライセンス）。',
-			'perfil.excluirPermaneceCroquisOffline' => 'この端末にオフライン保存されたトポはそのまま残ります。',
-			'perfil.excluirCheckboxCiencia' => 'アカウントとログブック全体が完全に失われ、この操作を取り消せないことを理解しました。',
-			'perfil.excluirInstrucaoNome' => '確認のため、下にプロフィール名を入力してください：',
-			'perfil.excluirInstrucaoPalavraChave' => '確認のため、下に次の単語を入力してください：',
+			'perfil.excluirPermaneceContribuicoes' => 'GitHubへの公開貢献（ODbL 1.0 / MPL 2.0）はそのまま残ります。',
+			'perfil.excluirPermaneceCroquisOffline' => '端末に保存したオフライントポは残ります。',
+			'perfil.excluirCheckboxCiencia' => '7日後の削除は取り消せないことを理解しました。',
+			'perfil.excluirInstrucaoNome' => '確認のためプロフィール名を入力：',
+			'perfil.excluirInstrucaoPalavraChave' => '確認のため下の単語を入力：',
 			'perfil.excluirCampoHint' => ({required Object alvo}) => '「${alvo}」と入力',
-			'perfil.excluirBtnDefinitivo' => 'アカウントを完全に削除',
-			'perfil.excluirEmAndamento' => 'アカウントを完全に削除しています...',
+			'perfil.excluirBtnDefinitivo' => '7日後の削除を予約',
+			'perfil.excluirEmAndamento' => 'アカウント削除を予約しています...',
+			'perfil.excluirAgendamentoConfirmado' => ({required Object data}) => '削除を予約しました。${data} 以降にアカウントは完全に削除されます。',
+			'perfil.excluirSemContaAtiva' => '削除対象のログイン済みアカウントがありません。',
+			'perfil.excluirPerfilNaoEncontrado' => 'クラウド上に公開プロフィールが見つかりませんでした。プロフィールを完了するか再試行してください。',
+			'perfil.carenciaTitulo' => 'アカウント削除を予約済み',
+			'perfil.carenciaSubtitulo' => ({required Object data}) => 'このアカウントは ${data} 以降に完全に削除されます。',
+			'perfil.carenciaCorpo' => '7日間の猶予期間中はアプリ内の投稿が非表示となり、削除をキャンセルするかログアウトするまで利用が制限されます。削除完了時に確認メールを送信します。',
+			'perfil.carenciaCancelarBtn' => '削除をキャンセルしてアプリへ戻る',
+			'perfil.carenciaCancelando' => '削除をキャンセルしています...',
+			'perfil.carenciaSairBtn' => 'ログアウト',
+			'perfil.carenciaContaJaExcluida' => 'このアカウントはすでに完全に削除されており復元できません。ログアウトしてアカウントなしで続行してください。',
+			'perfil.carenciaSessaoExpirada' => 'セッションの有効期限が切れました。一度ログアウトして再ログインし、削除をキャンセルしてください。',
+			'perfil.carenciaSemConexao' => 'インターネットに接続されていません。削除をキャンセルするには接続するか、ログアウトしてください。',
+			'perfil.carenciaErroTecnico' => '現在削除をキャンセルできませんでした。しばらくしてから再試行してください。',
 			'pico.compartilharTooltip' => '岩場をシェア',
 			'pico.excluirGuiaTooltip' => 'ガイドを削除',
 			'pico.buscarBoulderTooltip' => 'ボルダーを検索',

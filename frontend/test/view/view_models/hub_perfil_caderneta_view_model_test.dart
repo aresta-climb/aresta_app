@@ -204,7 +204,7 @@ void main() {
       vm.dispose();
     });
 
-    test('excluirConta remove conta autenticada, limpa caderneta e expõe erro amigável em falha de rede/servidor', () async {
+    test('agendarExclusaoConta agenda exclusão autenticada, limpa caderneta e expõe erro amigável em falha de rede/servidor', () async {
       final authFake = ServicoAutenticacaoFake(repositorio: repositorio);
       await authFake.entrarComGoogle();
       await repositorio.salvarCadena(
@@ -220,32 +220,34 @@ void main() {
       );
       addTearDown(vm.dispose);
 
-      // 1. Falha transitória de rede -> retorna false com mensagem amigável sem apagar dados locais
-      authFake.erroAoExcluirConta = const SocketException('Sem rede');
-      expect(await vm.excluirConta(), isFalse);
+      // 1. Falha transitória de rede -> retorna null com mensagem amigável sem apagar dados locais
+      authFake.erroAoAgendarExclusaoConta = const SocketException('Sem rede');
+      expect(await vm.agendarExclusaoConta(), isNull);
       expect(vm.mensagemErroExclusao, contains('conexão'));
       expect(vm.estaAutenticado, isTrue);
       expect(vm.totalCadenas, 1);
 
       // 2. ExcecaoAutenticacao explícita -> expõe mensagem da exceção
-      authFake.erroAoExcluirConta = const ExcecaoAutenticacao(
+      authFake.erroAoAgendarExclusaoConta = const ExcecaoAutenticacao(
         'Não foi possível excluir a conta agora.',
         ehErroUsuario: false,
       );
-      expect(await vm.excluirConta(), isFalse);
+      expect(await vm.agendarExclusaoConta(), isNull);
       expect(vm.mensagemErroExclusao, 'Não foi possível excluir a conta agora.');
 
       // 2b. Exceção operacional inesperada -> registra em AppLogger e expõe mensagem genérica
-      authFake.erroAoExcluirConta = StateError('Erro inesperado');
-      expect(await vm.excluirConta(), isFalse);
+      authFake.erroAoAgendarExclusaoConta = StateError('Erro inesperado');
+      expect(await vm.agendarExclusaoConta(), isNull);
       expect(
         vm.mensagemErroExclusao,
         'Não foi possível excluir a conta neste momento.',
       );
 
-      // 3. Sucesso -> limpa sessão, caderneta e erro
-      authFake.erroAoExcluirConta = null;
-      expect(await vm.excluirConta(), isTrue);
+      // 3. Sucesso -> retorna data UTC confirmada, limpa sessão, caderneta e erro
+      authFake.erroAoAgendarExclusaoConta = null;
+      final dataPrevista = DateTime.utc(2026, 12, 31, 4, 15);
+      authFake.exclusaoAgendadaEmSimulada = dataPrevista;
+      expect(await vm.agendarExclusaoConta(), equals(dataPrevista));
       expect(vm.mensagemErroExclusao, isNull);
       expect(vm.estaAutenticado, isFalse);
       expect(vm.totalCadenas, 0);
@@ -406,7 +408,7 @@ void main() {
         await vm.atualizarNome('Atleta Integrado');
         expect(vm.nomeAtleta, 'Atleta Integrado');
 
-        expect(await vm.excluirConta(), isTrue);
+        expect(await vm.agendarExclusaoConta(), isNotNull);
         expect(vm.estaAutenticado, isFalse);
       },
     );

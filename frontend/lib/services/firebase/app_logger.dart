@@ -74,6 +74,7 @@ class AppLogger {
     String? reason,
     bool fatal,
     Map<String, Map<String, dynamic>>? contextosExtras,
+    List<String>? fingerprint,
   })?
   sentryCaptureOverride;
 
@@ -149,14 +150,16 @@ class AppLogger {
     }
   }
 
-  /// Configura o escopo do evento Sentry com nível de severidade, contexto da falha
-  /// e eventuais contextos estruturados extras (como `receita_robo_caotico`).
+  /// Configura o escopo do evento Sentry com nível de severidade, contexto da falha,
+  /// eventuais contextos estruturados extras (como `receita_robo_caotico`) e [fingerprint]
+  /// explícito para agrupamento estável entre chamadores distintos.
   @visibleForTesting
   static void configurarEscopoSentry(
     Scope scope,
     String contextMessage, {
     required bool fatal,
     Map<String, Map<String, dynamic>>? contextosExtras,
+    List<String>? fingerprint,
   }) {
     scope.level = fatal ? SentryLevel.fatal : SentryLevel.error;
     scope.setContexts('contexto_erro', {
@@ -167,6 +170,9 @@ class AppLogger {
       for (final entrada in contextosExtras.entries) {
         scope.setContexts(entrada.key, entrada.value);
       }
+    }
+    if (fingerprint != null && fingerprint.isNotEmpty) {
+      scope.fingerprint = List<String>.unmodifiable(fingerprint);
     }
   }
 
@@ -209,6 +215,7 @@ class AppLogger {
     required StackTrace stackTrace,
     required bool fatal,
     Map<String, Map<String, dynamic>>? contextosExtras,
+    List<String>? fingerprint,
   }) {
     if (!_podeAcessarSentry(ehBreadcrumb: false)) return;
 
@@ -220,6 +227,7 @@ class AppLogger {
           reason: contextMessage,
           fatal: fatal,
           contextosExtras: contextosExtras,
+          fingerprint: fingerprint,
         );
         _rastrearEnvioSentry(futuro);
       } else {
@@ -231,6 +239,7 @@ class AppLogger {
             contextMessage,
             fatal: fatal,
             contextosExtras: contextosExtras,
+            fingerprint: fingerprint,
           ),
         );
         _rastrearEnvioSentry(futuro);
@@ -311,6 +320,35 @@ class AppLogger {
     final correspondencia = _padraoCodigoStatusHttp.firstMatch(textoSemHashes);
     if (correspondencia == null) return null;
     return int.parse(correspondencia.group(1)!);
+  }
+
+  /// Gera um fingerprint determinístico para agrupar falhas equivalentes de rede/sincronização
+  /// no Sentry independentemente do ViewModel ou pilha de chamada que acionou o serviço.
+  ///
+  /// Normaliza a URI mantendo apenas `host + path` (removendo query strings voláteis como
+  /// `?slot=eq.atual` ou cache-busters `?t=...`) e extrai o código HTTP quando disponível.
+  static List<String> gerarFingerprintFalhaSync({
+    required String servico,
+    Object? error,
+    Uri? uri,
+    int? statusCode,
+  }) {
+    final tipo = error != null ? error.runtimeType.toString() : 'ErroSincronizacao';
+    final uriEfetiva = uri ?? (error is HttpException ? error.uri : null);
+    final rota = uriEfetiva != null
+        ? '${uriEfetiva.host}${uriEfetiva.path}'
+        : 'sem-uri';
+    var codigo = statusCode;
+    if (codigo == null && error is ExcecaoComStatusHttp) {
+      codigo = error.codigoStatusHttp;
+    }
+    if (codigo == null && error != null) {
+      final texto = (error is HttpException ? error.message : error.toString())
+          .replaceAll(_padraoHashHexadecimal, '');
+      codigo = _extrairCodigoStatusHttp(texto);
+    }
+    final statusRotulo = codigo != null ? 'http-$codigo' : 'sem-status';
+    return List<String>.unmodifiable(<String>[servico, tipo, rota, statusRotulo]);
   }
 
   /// Indica se [codigo] representa uma falha HTTP transitória de gateway, timeout ou rate-limit.
@@ -442,6 +480,7 @@ class AppLogger {
     required StackTrace stackTrace,
     bool fatal = false,
     Map<String, Map<String, dynamic>>? contextosExtras,
+    List<String>? fingerprint,
   }) {
     // Sempre imprime no console apenas para debug local.
     final prefixo = fatal ? '💥 [AppLogger CRASH]' : '🛑 [AppLogger]';
@@ -463,6 +502,7 @@ class AppLogger {
       stackTrace: stackTrace,
       fatal: fatal,
       contextosExtras: contextosExtras,
+      fingerprint: fingerprint,
     );
 
     if (!_podeAcessarCrashlytics(ehLog: false)) return;
@@ -500,6 +540,7 @@ class AppLogger {
     dynamic error,
     required StackTrace stackTrace,
     Map<String, Map<String, dynamic>>? contextosExtras,
+    List<String>? fingerprint,
   }) {
     logError(
       contextMessage,
@@ -507,6 +548,7 @@ class AppLogger {
       stackTrace: stackTrace,
       fatal: true,
       contextosExtras: contextosExtras,
+      fingerprint: fingerprint,
     );
   }
 
@@ -519,6 +561,7 @@ class AppLogger {
     String contextMessage, {
     dynamic error,
     required StackTrace stackTrace,
+    List<String>? fingerprint,
   }) {
     final ehConexaoOuTimeout =
         isFalhaConexaoOuTimeout(error) || isFalhaConexaoOuTimeout(contextMessage);
@@ -531,6 +574,7 @@ class AppLogger {
         contextMessage,
         error: error,
         stackTrace: stackTrace,
+        fingerprint: fingerprint,
       );
     }
   }

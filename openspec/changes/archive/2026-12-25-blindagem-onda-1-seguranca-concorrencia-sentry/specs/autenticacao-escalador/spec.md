@@ -25,7 +25,7 @@ O manifesto Android MUST desabilitar o backup automático irrestrito em nuvem da
 - **THEN** `allowBackup` MUST estar desabilitado no Android, builds `release` sem `key.properties` MUST falhar e o `Info.plist` MUST NOT declarar microfone nem localização contínua
 
 ### Requirement: Exclusão Mútua na Renovação de Sessão e Revogação Remota no Logout
-A renovação via `refresh_token` MUST deduplicar chamadas concorrentes em uma única requisição compartilhada (sem sincronização recursiva), `encerrarSessao` MUST invocar `POST /auth/v1/logout` antes da limpeza local e falhas HTTP de perfil MUST manter `perfilRemotoConfirmado == false`.
+A renovação via `refresh_token` MUST deduplicar chamadas concorrentes em uma única requisição compartilhada (sem sincronização recursiva), `encerrarSessao` MUST limpar imediatamente o cofre local e a fila/overlay comunitário disparando `POST /auth/v1/logout?scope=local` de forma não bloqueante e falhas HTTP de perfil MUST manter `perfilRemotoConfirmado == false`.
 
 #### Scenario: Duas requisições simultâneas com JWT expirado compartilham um único refresh
 - **WHEN** a sincronização da caderneta e a fila comunitária recebem `HTTP 401` simultaneamente e solicitam renovação de sessão

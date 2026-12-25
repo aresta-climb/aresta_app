@@ -6,6 +6,7 @@ import '../i18n/generated/strings.g.dart';
 import '../idioma/controlador_idioma_app.dart';
 import '../navigation/funcoes_navegacao.dart';
 import '../theme/cores_app.dart';
+import '../utils/formatador_data_exclusao.dart';
 import '../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../view/function_library/funcoes_hub_perfil_caderneta.dart';
 import '../view/view_models/hub_perfil_caderneta_view_model.dart';
@@ -131,19 +132,36 @@ class _HubPerfilCadernetaPageState extends State<HubPerfilCadernetaPage> {
   }
 
   Future<void> _confirmarExclusaoConta(BuildContext context) async {
-    final excluiu = await abrirPaginaExcluirConta(
+    DateTime? dataConfirmada;
+    final agendou = await abrirPaginaExcluirConta(
       context,
       nomePublico: _viewModel.perfil.autorNomePublico,
       totalCadenas: _viewModel.totalCadenas,
       totalTentativas: _viewModel.totalTentativas,
       totalVias: _viewModel.totalVias,
       aoExecutarExclusao: () async {
-        final sucesso = await _viewModel.excluirConta();
-        if (sucesso) return null;
+        dataConfirmada = await _viewModel.agendarExclusaoConta();
+        if (dataConfirmada != null) return null;
         return _viewModel.mensagemErroExclusao ?? t.perfil.erroExcluirConta;
       },
     );
-    if (excluiu == true && context.mounted) {
+    if (agendou == true && context.mounted) {
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      final idioma = context.idiomaApp;
+      if (dataConfirmada != null && messenger != null) {
+        final dataFormatada = formatarDataHoraExclusaoLocal(
+          dataConfirmada!,
+          idioma: idioma,
+        );
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              t.perfil.excluirAgendamentoConfirmado(data: dataFormatada),
+            ),
+            duration: const Duration(seconds: 6),
+          ),
+        );
+      }
       AppNav.back(context);
     }
   }

@@ -257,32 +257,32 @@ class HubPerfilCadernetaViewModel extends ChangeNotifier {
     await _servicoAutenticacao.encerrarSessao();
   }
 
-  /// Exclui irreversivelmente a conta autenticada no Cloudflare R2 e Supabase e limpa os dados locais.
-  Future<bool> excluirConta() async {
+  /// Agenda a exclusão definitiva da conta com carência de 7 dias, revogando todas as sessões
+  /// e limpando os dados locais da conta. Retorna o timestamp UTC confirmado ou `null` em erro.
+  Future<DateTime?> agendarExclusaoConta() async {
     _mensagemErroExclusao = null;
     try {
-      await _servicoAutenticacao.excluirConta();
-      return true;
+      return await _servicoAutenticacao.agendarExclusaoConta();
     } on ExcecaoAutenticacao catch (e) {
       _mensagemErroExclusao = e.mensagem;
       notifyListeners();
-      return false;
+      return null;
     } catch (e, stackTrace) {
       if (AppLogger.isFalhaConexaoOuTimeout(e)) {
         AppLogger.instance.logAviso(
-          'Exclusão de conta adiada por ausência de conexão: $e',
+          'Agendamento de exclusão de conta adiado por ausência de conexão: $e',
         );
         _mensagemErroExclusao = t.perfil.semConexaoExcluir;
       } else {
         AppLogger.instance.logError(
-          'Falha inesperada ao excluir conta do escalador',
+          'Falha inesperada ao agendar exclusão de conta do escalador',
           error: e,
           stackTrace: stackTrace,
         );
         _mensagemErroExclusao = t.perfil.erroExcluirConta;
       }
       notifyListeners();
-      return false;
+      return null;
     }
   }
 }

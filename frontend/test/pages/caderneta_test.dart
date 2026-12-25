@@ -463,6 +463,7 @@ void main() {
     testWidgets('exibe alertas criados e confirmados na Caderneta e permite resolver com Desfazer', (tester) async {
       final repoAlertas = RepositorioInteracoesViaFake();
       final criado = await repoAlertas.reportarAlerta(
+        picoId: 'serra_do_cipo',
         escaladaUid: 'via-1',
         categoria: CategoriaAlertaSeguranca.fauna,
         detalhe: 'Colmeia ativa',
@@ -470,6 +471,7 @@ void main() {
       final alertaDeOutro = AlertaSegurancaVia.criar(
         uid: 'alertaOutro001',
         escaladaUid: 'via-2',
+        picoId: 'serra_do_cipo',
         categoria: CategoriaAlertaSeguranca.exposicaoE4Mais,
         autorIdPublico: 'outroAutor0001',
       );
@@ -478,6 +480,7 @@ void main() {
         DadosComunidadeVia(alertasAtivos: [alertaDeOutro]),
       );
       await repoAlertas.confirmarAlerta(
+        picoId: 'serra_do_cipo',
         escaladaUid: 'via-2',
         alertaUid: 'alertaOutro001',
         aindaEstaLa: true,

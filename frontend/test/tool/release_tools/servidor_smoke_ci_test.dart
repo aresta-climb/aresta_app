@@ -7,6 +7,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/clima.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/clima_dinamico.dart';
+import 'package:frontend/aresta_api/openapi/generated/dart/interacoes_comunidade.dart';
+import 'package:frontend/aresta_api/openapi/generated/dart/perfil.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
@@ -182,7 +184,7 @@ void main() {
     );
 
     test(
-      'suporta Magic Code OTP, rejeita grant_type legado, suporta refresh_token, fila_interacoes com falha 503 e excluir_minha_conta',
+      'suporta Magic Code OTP, rejeita grant_type legado, suporta refresh_token, interacoes_comunidade autenticada com validação pico_id/status, falha 503 e ciclo completo de carência/comunidade.binarypb/offline/cancelamento (PEA-0036 + PEA-0037)',
       () async {
         final client = HttpClient();
         addTearDown(client.close);
@@ -267,23 +269,80 @@ void main() {
         ) as Map<String, dynamic>;
         expect(jsonRefresh['access_token'], contains('renovado'));
 
-        // 4. Fila de interações semeada + falha 503 controlada + CRUD
-        final reqGetInicial = await client.getUrl(
+        // 4. interacoes_comunidade exige Bearer no GET (401 anônimo), rejeita status/pico_id inválido e suporta falha 503 + CRUD
+        final reqGetSemJwt = await client.getUrl(
           servidor.uriLocalHost.replace(
-            path: '/rest/v1/fila_interacoes',
+            path: rotaListarInteracoesComunidade,
             queryParameters: <String, String>{
               'escalada_uid': 'eq.${ServidorSmokeCi.uidEscaladaSmoke}',
-              'status': 'eq.PENDENTE',
             },
           ),
         );
-        final respGetInicial = await reqGetInicial.close();
-        expect(respGetInicial.statusCode, 200);
-        final listaInicial = jsonDecode(
-          await utf8.decoder.bind(respGetInicial).join(),
+        final respGetSemJwt = await reqGetSemJwt.close();
+        await respGetSemJwt.drain<void>();
+        expect(respGetSemJwt.statusCode, 401);
+
+        final reqGetAutenticadoInicial = await client.getUrl(
+          servidor.uriLocalHost.replace(path: rotaListarInteracoesComunidade),
+        );
+        reqGetAutenticadoInicial.headers.set(
+          'Authorization',
+          'Bearer token-valido',
+        );
+        final respGetAutenticadoInicial = await reqGetAutenticadoInicial.close();
+        expect(respGetAutenticadoInicial.statusCode, 200);
+        final listaInicialAutor = jsonDecode(
+          await utf8.decoder.bind(respGetAutenticadoInicial).join(),
         ) as List<dynamic>;
-        expect(listaInicial, hasLength(1));
-        expect(listaInicial.first['alerta_alvo_uid'], 'altFaunaSmk001');
+        // RLS oculta alerta de terceiro no PostgREST autenticado até o autor contribuir
+        expect(listaInicialAutor, isEmpty);
+
+        // Rejeita POST sem pico_id válido (400) e POST com coluna legada status (400)
+        final reqPostSemPico = await client.postUrl(
+          servidor.uriLocalHost.replace(path: rotaInserirInteracaoComunidade),
+        );
+        reqPostSemPico.headers.contentType = ContentType.json;
+        reqPostSemPico.write(jsonEncode(<String, dynamic>{
+          'id': '00000000-0000-4000-8000-000000000098',
+          'autor_id_publico': 'autSmokeCi0001',
+          'escalada_uid': ServidorSmokeCi.uidEscaladaSmoke,
+          'tipo': 'COMENTARIO',
+          'texto_comentario': 'Sem pico_id',
+        }));
+        final respPostSemPico = await reqPostSemPico.close();
+        await respPostSemPico.drain<void>();
+        expect(respPostSemPico.statusCode, 400);
+
+        final reqPostComStatus = await client.postUrl(
+          servidor.uriLocalHost.replace(path: rotaInserirInteracaoComunidade),
+        );
+        reqPostComStatus.headers.contentType = ContentType.json;
+        reqPostComStatus.write(jsonEncode(<String, dynamic>{
+          'id': '00000000-0000-4000-8000-000000000097',
+          'autor_id_publico': 'autSmokeCi0001',
+          'pico_id': ServidorSmokeCi.idCroquiSmoke,
+          'escalada_uid': ServidorSmokeCi.uidEscaladaSmoke,
+          'tipo': 'COMENTARIO',
+          'texto_comentario': 'Status legado',
+          'status': 'PENDENTE',
+        }));
+        final respPostComStatus = await reqPostComStatus.close();
+        await respPostComStatus.drain<void>();
+        expect(respPostComStatus.statusCode, 400);
+
+        // Captura ETag inicial do índice dinâmico antes de mutações
+        final reqIdxAntes = await client.getUrl(
+          servidor.uriLocalHost.replace(path: rotaObterIndiceDinamico),
+        );
+        final respIdxAntes = await reqIdxAntes.close();
+        final etagAntes = respIdxAntes.headers.value('etag')!;
+        final bytesIdxAntes = await respIdxAntes.fold<List<int>>(
+          <int>[],
+          (acc, c) => acc..addAll(c),
+        );
+        final geradoEmAntes = DateTime.parse(
+          IndiceDinamico.fromBuffer(bytesIdxAntes).geradoEm,
+        );
 
         // Ativa 1 falha 503 na próxima escrita
         final reqArmarFalha = await client.postUrl(
@@ -298,13 +357,14 @@ void main() {
         expect(respArmarFalha.statusCode, 200);
 
         final reqPost503 = await client.postUrl(
-          servidor.uriLocalHost.replace(path: '/rest/v1/fila_interacoes'),
+          servidor.uriLocalHost.replace(path: rotaInserirInteracaoComunidade),
         );
         reqPost503.headers.contentType = ContentType.json;
         reqPost503.write(jsonEncode(<String, dynamic>{
           'id': '00000000-0000-4000-8000-000000000099',
           'autor_id_publico': 'autSmokeCi0001',
           'autor_nome_publico': 'Escalador Smoke',
+          'pico_id': ServidorSmokeCi.idCroquiSmoke,
           'escalada_uid': ServidorSmokeCi.uidEscaladaSmoke,
           'tipo': 'COMENTARIO',
           'texto_comentario': 'Beta inicial',
@@ -313,15 +373,16 @@ void main() {
         await respPost503.drain<void>();
         expect(respPost503.statusCode, 503);
 
-        // Segunda escrita deve suceder normalmente
+        // Segunda escrita deve suceder normalmente e avançar ETag/geradoEm em comunidade.binarypb
         final reqPost201 = await client.postUrl(
-          servidor.uriLocalHost.replace(path: '/rest/v1/fila_interacoes'),
+          servidor.uriLocalHost.replace(path: rotaInserirInteracaoComunidade),
         );
         reqPost201.headers.contentType = ContentType.json;
         reqPost201.write(jsonEncode(<String, dynamic>{
           'id': '00000000-0000-4000-8000-000000000099',
           'autor_id_publico': 'autSmokeCi0001',
           'autor_nome_publico': 'Escalador Smoke',
+          'pico_id': ServidorSmokeCi.idCroquiSmoke,
           'escalada_uid': ServidorSmokeCi.uidEscaladaSmoke,
           'tipo': 'COMENTARIO',
           'texto_comentario': 'Beta inicial',
@@ -333,7 +394,7 @@ void main() {
         // PATCH comentário
         final reqPatch = await client.patchUrl(
           servidor.uriLocalHost.replace(
-            path: '/rest/v1/fila_interacoes',
+            path: rotaAtualizarInteracaoComunidade,
             queryParameters: <String, String>{
               'id': 'eq.00000000-0000-4000-8000-000000000099',
               'autor_id_publico': 'eq.autSmokeCi0001',
@@ -349,29 +410,284 @@ void main() {
         await respPatch.drain<void>();
         expect(respPatch.statusCode, 204);
 
-        // DELETE via RPC excluir_minha_conta remove dados do autor
-        final reqExcluirConta = await client.postUrl(
-          servidor.uriLocalHost.replace(path: '/rest/v1/rpc/excluir_minha_conta'),
+        final reqIdxDepois = await client.getUrl(
+          servidor.uriLocalHost.replace(path: rotaObterIndiceDinamico),
         );
-        reqExcluirConta.headers.set('Authorization', 'Bearer token-valido');
-        reqExcluirConta.write('{}');
-        final respExcluirConta = await reqExcluirConta.close();
-        await respExcluirConta.drain<void>();
-        expect(respExcluirConta.statusCode, 204);
-
-        final reqGetAposExcluir = await client.getUrl(
+        final respIdxDepois = await reqIdxDepois.close();
+        expect(respIdxDepois.headers.value('etag'), isNot(equals(etagAntes)));
+        final bytesIdxDepois = await respIdxDepois.fold<List<int>>(
+          <int>[],
+          (acc, c) => acc..addAll(c),
+        );
+        final idxDepois = IndiceDinamico.fromBuffer(bytesIdxDepois);
+        expect(
+          DateTime.parse(idxDepois.geradoEm).isAfter(geradoEmAntes),
+          isTrue,
+        );
+        final artefatoComDepois = idxDepois.resumosPicos.single.arquivos
+            .firstWhere((a) => a.tipo == TipoArtefatoDinamico_Enum.COMUNIDADE);
+        final reqComDepois = await client.getUrl(
           servidor.uriLocalHost.replace(
-            path: '/rest/v1/fila_interacoes',
+            path: '/${artefatoComDepois.caminhoRelativo}',
+          ),
+        );
+        final respComDepois = await reqComDepois.close();
+        final bytesComDepois = await respComDepois.fold<List<int>>(
+          <int>[],
+          (acc, c) => acc..addAll(c),
+        );
+        expect(
+          sha256.convert(bytesComDepois).toString(),
+          equals(artefatoComDepois.checksumSha256),
+        );
+        final comDepois = ComunidadePico.fromBuffer(bytesComDepois);
+        expect(
+          comDepois.escaladas.single.comentarios.single.texto,
+          equals('Beta editado'),
+        );
+
+        // Sem perfil remoto, agendar/cancelar exclusão retorna 404 PT404; sem JWT retorna 401
+        final reqAgendarSemJwt = await client.postUrl(
+          servidor.uriLocalHost.replace(path: rotaAgendarExclusaoMinhaConta),
+        );
+        reqAgendarSemJwt.write('{}');
+        final respAgendarSemJwt = await reqAgendarSemJwt.close();
+        await respAgendarSemJwt.drain<void>();
+        expect(respAgendarSemJwt.statusCode, 401);
+
+        final reqAgendarSemPerfil = await client.postUrl(
+          servidor.uriLocalHost.replace(path: rotaAgendarExclusaoMinhaConta),
+        );
+        reqAgendarSemPerfil.headers.set('Authorization', 'Bearer token-valido');
+        reqAgendarSemPerfil.write('{}');
+        final respAgendarSemPerfil = await reqAgendarSemPerfil.close();
+        final bodySemPerfil = jsonDecode(
+          await utf8.decoder.bind(respAgendarSemPerfil).join(),
+        ) as Map<String, dynamic>;
+        expect(respAgendarSemPerfil.statusCode, 404);
+        expect(bodySemPerfil['code'], 'PT404');
+
+        // Cria perfil remoto com idioma_preferido
+        final reqCriarPerfil = await client.postUrl(
+          servidor.uriLocalHost.replace(path: rotaUpsertPerfil),
+        );
+        reqCriarPerfil.headers.contentType = ContentType.json;
+        reqCriarPerfil.write(jsonEncode(<String, dynamic>{
+          'user_id': 'usr_smoke_ci',
+          'autor_id_publico': 'autSmokeCi0001',
+          'autor_nome_publico': 'Escalador Smoke',
+          'idioma_preferido': 'pt-BR',
+        }));
+        final respCriarPerfil = await reqCriarPerfil.close();
+        await respCriarPerfil.drain<void>();
+        expect(respCriarPerfil.statusCode, 200);
+
+        // Agendar exclusão (carência de 7 dias) é idempotente e oculta interações do autor
+        final reqAgendar = await client.postUrl(
+          servidor.uriLocalHost.replace(path: rotaAgendarExclusaoMinhaConta),
+        );
+        reqAgendar.headers.set('Authorization', 'Bearer token-valido');
+        reqAgendar.write('{}');
+        final respAgendar = await reqAgendar.close();
+        expect(respAgendar.statusCode, 200);
+        final jsonAgendar = jsonDecode(
+          await utf8.decoder.bind(respAgendar).join(),
+        ) as Map<String, dynamic>;
+        final dataPrevista = jsonAgendar['exclusao_agendada_em'] as String;
+        expect(DateTime.parse(dataPrevista).isUtc, isTrue);
+
+        // Logout global registrado em /__smoke__/estado-exclusao
+        final reqLogout = await client.postUrl(
+          servidor.uriLocalHost.replace(
+            path: rotaEncerrarSessaoAuth,
+            queryParameters: const <String, String>{'scope': 'global'},
+          ),
+        );
+        reqLogout.headers.set('Authorization', 'Bearer token-valido');
+        final respLogout = await reqLogout.close();
+        await respLogout.drain<void>();
+        expect(respLogout.statusCode, 204);
+
+        // Interações do autor ficam ocultas em comunidade.binarypb durante carência, mas de terceiros continuam visíveis
+        final reqComCarencia = await client.getUrl(
+          servidor.uriLocalHost.replace(
+            path: rotaObterComunidadePico.replaceAll(
+              '{pico_id}',
+              ServidorSmokeCi.idCroquiSmoke,
+            ),
+          ),
+        );
+        final respComCarencia = await reqComCarencia.close();
+        expect(respComCarencia.statusCode, 200);
+        final comCarencia = ComunidadePico.fromBuffer(
+          await respComCarencia.fold<List<int>>(
+            <int>[],
+            (acc, c) => acc..addAll(c),
+          ),
+        );
+        expect(comCarencia.escaladas.single.comentarios, isEmpty);
+        expect(
+          comCarencia.escaladas.single.alertasAtivos.single.autorIdPublico,
+          equals(ServidorSmokeCi.autorIdOutroSmoke),
+        );
+
+        // Escritas em perfis, cadenas e interacoes_comunidade retornam 403 e contabilizam telemetria
+        final reqWritePerfil = await client.postUrl(
+          servidor.uriLocalHost.replace(path: rotaUpsertPerfil),
+        );
+        reqWritePerfil.headers.contentType = ContentType.json;
+        reqWritePerfil.write(jsonEncode(<String, dynamic>{'autor_nome_publico': 'Bloqueado'}));
+        final respWritePerfil = await reqWritePerfil.close();
+        await respWritePerfil.drain<void>();
+        expect(respWritePerfil.statusCode, 403);
+
+        final reqWriteCadena = await client.postUrl(
+          servidor.uriLocalHost.replace(path: '/rest/v1/cadenas'),
+        );
+        reqWriteCadena.headers.contentType = ContentType.json;
+        reqWriteCadena.write(jsonEncode(<String, dynamic>{'id': 'cad-bloqueada'}));
+        final respWriteCadena = await reqWriteCadena.close();
+        await respWriteCadena.drain<void>();
+        expect(respWriteCadena.statusCode, 403);
+
+        final reqWriteInteracao = await client.postUrl(
+          servidor.uriLocalHost.replace(path: rotaInserirInteracaoComunidade),
+        );
+        reqWriteInteracao.headers.contentType = ContentType.json;
+        reqWriteInteracao.write(jsonEncode(<String, dynamic>{
+          'pico_id': ServidorSmokeCi.idCroquiSmoke,
+          'tipo': 'COMENTARIO',
+        }));
+        final respWriteInteracao = await reqWriteInteracao.close();
+        await respWriteInteracao.drain<void>();
+        expect(respWriteInteracao.statusCode, 403);
+
+        // Modo offline destrói socket real nas rotas da API mantendo /__smoke__/* acessível
+        final reqOff = await client.postUrl(
+          servidor.uriLocalHost.replace(path: '/__smoke__/configurar-offline'),
+        );
+        reqOff.headers.contentType = ContentType.json;
+        reqOff.write(jsonEncode(<String, dynamic>{'offline': true}));
+        final respOff = await reqOff.close();
+        await respOff.drain<void>();
+        expect(respOff.statusCode, 200);
+
+        await expectLater(
+          () async {
+            final reqBloq = await client.getUrl(
+              servidor.uriLocalHost.replace(path: rotaConsultarPerfis),
+            );
+            await reqBloq.close();
+          },
+          throwsA(anyOf(isA<HttpException>(), isA<SocketException>())),
+        );
+
+        final reqOn = await client.postUrl(
+          servidor.uriLocalHost.replace(path: '/__smoke__/configurar-offline'),
+        );
+        reqOn.headers.contentType = ContentType.json;
+        reqOn.write(jsonEncode(<String, dynamic>{'offline': false}));
+        final respOn = await reqOn.close();
+        await respOn.drain<void>();
+        expect(respOn.statusCode, 200);
+
+        // Telemetria de /__smoke__/estado-exclusao confirma tudo
+        final reqEstado = await client.getUrl(
+          servidor.uriLocalHost.replace(path: '/__smoke__/estado-exclusao'),
+        );
+        final respEstado = await reqEstado.close();
+        final estado = jsonDecode(
+          await utf8.decoder.bind(respEstado).join(),
+        ) as Map<String, dynamic>;
+        expect(estado['em_carencia'], isTrue);
+        expect(estado['exclusao_agendada_em'], dataPrevista);
+        expect(estado['idioma_preferido'], 'pt-BR');
+        expect(estado['scopes_logout'], contains('global'));
+        expect(estado['requisicoes_bloqueadas_offline'], greaterThanOrEqualTo(1));
+        final bloqueadas =
+            estado['escritas_bloqueadas_carencia'] as Map<String, dynamic>;
+        expect(bloqueadas['perfis'], 1);
+        expect(bloqueadas['cadenas'], 1);
+        expect(bloqueadas['interacoes_comunidade'], 1);
+
+        // Cancelar exclusão retorna 204 e volta a exibir interações do autor em comunidade.binarypb
+        final reqCancelar = await client.postUrl(
+          servidor.uriLocalHost.replace(path: rotaCancelarExclusaoMinhaConta),
+        );
+        reqCancelar.headers.set('Authorization', 'Bearer token-valido');
+        reqCancelar.write('{}');
+        final respCancelar = await reqCancelar.close();
+        await respCancelar.drain<void>();
+        expect(respCancelar.statusCode, 204);
+
+        final reqComRestaurada = await client.getUrl(
+          servidor.uriLocalHost.replace(
+            path: rotaObterComunidadePico.replaceAll(
+              '{pico_id}',
+              ServidorSmokeCi.idCroquiSmoke,
+            ),
+          ),
+        );
+        final respComRestaurada = await reqComRestaurada.close();
+        expect(respComRestaurada.statusCode, 200);
+        final comRestaurada = ComunidadePico.fromBuffer(
+          await respComRestaurada.fold<List<int>>(
+            <int>[],
+            (acc, c) => acc..addAll(c),
+          ),
+        );
+        expect(
+          comRestaurada.escaladas.single.comentarios.single.texto,
+          equals('Beta editado'),
+        );
+
+        // Excluir todas as interações omite COMUNIDADE do índice e devolve 404 para comunidade.binarypb
+        final reqDelAutor = await client.deleteUrl(
+          servidor.uriLocalHost.replace(
+            path: rotaExcluirInteracaoComunidade,
             queryParameters: <String, String>{
-              'autor_id_publico': 'eq.autSmokeCi0001',
+              'id': 'eq.00000000-0000-4000-8000-000000000099',
             },
           ),
         );
-        final respGetAposExcluir = await reqGetAposExcluir.close();
-        final restantesAutor = jsonDecode(
-          await utf8.decoder.bind(respGetAposExcluir).join(),
-        ) as List<dynamic>;
-        expect(restantesAutor, isEmpty);
+        await (await reqDelAutor.close()).drain<void>();
+        final reqDelTerceiro = await client.deleteUrl(
+          servidor.uriLocalHost.replace(
+            path: rotaExcluirInteracaoComunidade,
+            queryParameters: <String, String>{
+              'id': 'eq.00000000-0000-4000-8000-000000000001',
+            },
+          ),
+        );
+        await (await reqDelTerceiro.close()).drain<void>();
+
+        final reqIdxVazio = await client.getUrl(
+          servidor.uriLocalHost.replace(path: rotaObterIndiceDinamico),
+        );
+        final respIdxVazio = await reqIdxVazio.close();
+        final idxVazio = IndiceDinamico.fromBuffer(
+          await respIdxVazio.fold<List<int>>(
+            <int>[],
+            (acc, c) => acc..addAll(c),
+          ),
+        );
+        expect(
+          idxVazio.resumosPicos.single.arquivos.any(
+            (a) => a.tipo == TipoArtefatoDinamico_Enum.COMUNIDADE,
+          ),
+          isFalse,
+        );
+        final reqCom404 = await client.getUrl(
+          servidor.uriLocalHost.replace(
+            path: rotaObterComunidadePico.replaceAll(
+              '{pico_id}',
+              ServidorSmokeCi.idCroquiSmoke,
+            ),
+          ),
+        );
+        final respCom404 = await reqCom404.close();
+        await respCom404.drain<void>();
+        expect(respCom404.statusCode, 404);
       },
     );
 
@@ -512,9 +828,13 @@ void main() {
         expect(indiceDinamico.resumosPicos, hasLength(1));
         final resumoDin = indiceDinamico.resumosPicos.single;
         expect(resumoDin.picoId, equals(ServidorSmokeCi.idCroquiSmoke));
-        expect(resumoDin.arquivos, hasLength(1));
-        final artefatoPrev = resumoDin.arquivos.single;
-        expect(artefatoPrev.tipo, equals(TipoArtefatoDinamico_Enum.PREVISAO));
+        expect(resumoDin.arquivos, hasLength(2));
+        final artefatoPrev = resumoDin.arquivos.firstWhere(
+          (a) => a.tipo == TipoArtefatoDinamico_Enum.PREVISAO,
+        );
+        final artefatoCom = resumoDin.arquivos.firstWhere(
+          (a) => a.tipo == TipoArtefatoDinamico_Enum.COMUNIDADE,
+        );
 
         final reqPrevisao = await client.getUrl(
           servidor.uriLocalHost.replace(path: '/${artefatoPrev.caminhoRelativo}'),
@@ -532,6 +852,26 @@ void main() {
         final previsao = PrevisaoPicoDetalhada.fromBuffer(bytesPrevisao);
         expect(previsao.picoId, equals(ServidorSmokeCi.idCroquiSmoke));
         expect(previsao.series, isNotEmpty);
+
+        final reqCom = await client.getUrl(
+          servidor.uriLocalHost.replace(path: '/${artefatoCom.caminhoRelativo}'),
+        );
+        final respCom = await reqCom.close();
+        expect(respCom.statusCode, 200);
+        final bytesCom = await respCom.fold<List<int>>(
+          <int>[],
+          (acc, c) => acc..addAll(c),
+        );
+        expect(
+          sha256.convert(bytesCom).toString(),
+          equals(artefatoCom.checksumSha256),
+        );
+        final comunidade = ComunidadePico.fromBuffer(bytesCom);
+        expect(comunidade.picoId, equals(ServidorSmokeCi.idCroquiSmoke));
+        expect(
+          comunidade.escaladas.single.alertasAtivos.single.uid,
+          equals(ServidorSmokeCi.uidAlertaInicialSmoke),
+        );
 
         final reqDinamico304 = await client.getUrl(
           servidor.uriLocalHost.replace(path: rotaObterIndiceDinamico),

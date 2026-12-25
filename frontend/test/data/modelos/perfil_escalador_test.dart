@@ -226,5 +226,71 @@ void main() {
       expect(deslogado.autorIdPublico, autorIdValido);
       expect(deslogado.autorNomePublico, 'Escalador Offline');
     });
+
+    test(
+      'exclusaoAgendadaEm normaliza para UTC, ativa estaEmCarenciaExclusao, desativa precisaCompletarPerfil e persiste em toMap/fromMap',
+      () {
+        final dataLocal = DateTime(2026, 12, 31, 4, 15);
+        final emCarencia = PerfilEscalador(
+          autorIdPublico: autorIdValido,
+          autorNomePublico: '',
+          userId: 'usr-carencia',
+          accessToken: 'jwt-carencia',
+          perfilRemotoConfirmado: false,
+          exclusaoAgendadaEm: dataLocal,
+        );
+
+        expect(emCarencia.exclusaoAgendadaEm?.isUtc, isTrue);
+        expect(emCarencia.exclusaoAgendadaEm, equals(dataLocal.toUtc()));
+        expect(emCarencia.estaEmCarenciaExclusao, isTrue);
+        expect(emCarencia.precisaCompletarPerfil, isFalse);
+
+        final mapa = emCarencia.toMap();
+        expect(mapa['exclusao_agendada_em'], dataLocal.toUtc().toIso8601String());
+        expect(mapa.containsKey('access_token'), isFalse);
+
+        final restaurado = PerfilEscalador.fromJson(emCarencia.toJson());
+        final esperadoSemToken = emCarencia.copyWith(limparAccessToken: true);
+        expect(restaurado, equals(esperadoSemToken));
+        expect(restaurado.hashCode, equals(esperadoSemToken.hashCode));
+
+        final semCarencia = emCarencia.copyWith(limparExclusaoAgendadaEm: true);
+        expect(semCarencia.exclusaoAgendadaEm, isNull);
+        expect(semCarencia.estaEmCarenciaExclusao, isFalse);
+        expect(semCarencia, isNot(equals(emCarencia)));
+
+        final deslogado = emCarencia.copyWith(limparUserId: true);
+        expect(deslogado.exclusaoAgendadaEm, isNull);
+        expect(deslogado.estaEmCarenciaExclusao, isFalse);
+
+        final vazio = PerfilEscalador.fromMap({
+          'autor_id_publico': autorIdValido,
+          'exclusao_agendada_em': '   ',
+        });
+        expect(vazio.exclusaoAgendadaEm, isNull);
+      },
+    );
+
+    test(
+      'fromMap lança FormatException quando exclusao_agendada_em possui ISO inválido ou tipo incorreto',
+      () {
+        expect(
+          () => PerfilEscalador.fromMap({
+            'autor_id_publico': autorIdValido,
+            'user_id': 'usr-1',
+            'exclusao_agendada_em': 'nao-eh-iso-valido',
+          }),
+          throwsFormatException,
+        );
+        expect(
+          () => PerfilEscalador.fromMap({
+            'autor_id_publico': autorIdValido,
+            'user_id': 'usr-1',
+            'exclusao_agendada_em': 123456,
+          }),
+          throwsFormatException,
+        );
+      },
+    );
   });
 }

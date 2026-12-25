@@ -363,6 +363,7 @@ class ServicoPerformance {
     required String modoAcesso,
     required bool primeiraVisita,
     required int duracaoMs,
+    String? detalhe,
   }) async {
     await registrarTrace(
       'abrir_croqui',
@@ -381,6 +382,7 @@ class ServicoPerformance {
       modoAcesso: modoAcesso,
       primeiraVisita: primeiraVisita,
       duracaoMs: duracaoMs,
+      detalhe: detalhe,
     );
   }
 

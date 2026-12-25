@@ -44,6 +44,9 @@ class RegistroCadenaViewModel extends ChangeNotifier {
   static const int limiteComentarioPublico =
       ComentarioComunidadeVia.limiteCaracteres;
 
+  /// Identificador canônico (`id_slug`) do pico pai (obrigatório quando [exibirContribuicaoPublica] for `true`).
+  final String? picoId;
+
   /// Identificador NanoID 14c estável da via associada.
   final String escaladaUid;
 
@@ -79,6 +82,7 @@ class RegistroCadenaViewModel extends ChangeNotifier {
 
   /// Inicializa o ViewModel com valores padrão ou fornecidos pelo chamador.
   RegistroCadenaViewModel({
+    this.picoId,
     required this.escaladaUid,
     required this.nomeEscalada,
     TipoEscalada tipoEscaladaPadrao = TipoEscalada.guiado,
@@ -364,7 +368,14 @@ class RegistroCadenaViewModel extends ChangeNotifier {
         escaladaUid.trim().isNotEmpty) {
       final temComentario = _comentarioPublico.trim().isNotEmpty;
       if (permiteVotarGrau || temComentario) {
+        final picoIdLimpo = picoId?.trim();
+        if (picoIdLimpo == null || picoIdLimpo.isEmpty) {
+          throw StateError(
+            'picoId obrigatório para publicar contribuição comunitária da via $escaladaUid.',
+          );
+        }
         await repositorioInteracoes.registrarAvaliacaoAscensao(
+          picoId: picoIdLimpo,
           escaladaUid: escaladaUid,
           deltaGrau: permiteVotarGrau ? _deltaGrau : null,
           codigoGrauOficial: permiteVotarGrau ? codigoGrauOficial : null,

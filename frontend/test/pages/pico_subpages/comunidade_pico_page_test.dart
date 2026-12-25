@@ -78,7 +78,7 @@ void main() {
                 pico: pico,
                 cragId: 'serra_cipo',
                 croqui: croqui,
-                aoAbrirLinkExterno: (url, nome) async {
+                aoAbrirLinkExterno: (url, nome, {required origem}) async {
                   urlAberta = url;
                 },
               ),
@@ -181,6 +181,10 @@ void main() {
         expect(
           mockTelemetria.recordedParams['link_externo']!['url'],
           equals('https://amec.org.br/filiacao'),
+        );
+        expect(
+          mockTelemetria.recordedParams['link_externo']!['origem'],
+          equals('comunidade_pico'),
         );
       },
     );

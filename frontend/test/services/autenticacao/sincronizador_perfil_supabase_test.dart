@@ -266,8 +266,7 @@ void main() {
         fotoFinal: dataUri,
         clubeFinal: 'FEMERJ',
       );
-      expect(resPublica.fotoUrl, equals(urlAvatarR2));
-      expect(resPublica.confirmadoNoServidor, isTrue);
+      expect(resPublica, equals(urlAvatarR2));
       final reqPutR2 = requisicoes.firstWhere(
         (r) => r.url.path == '/api/v1/perfil/midia/avatar.webp',
       );
@@ -285,7 +284,7 @@ void main() {
         nomeFinal: 'Atleta Google',
         fotoFinal: 'https://lh3.googleusercontent.com/foto.jpg',
       );
-      expect(resDeOAuth.fotoUrl, equals(urlAvatarR2));
+      expect(resDeOAuth, equals(urlAvatarR2));
 
       // Foto externa OAuth com 404 resulta em null sem derrubar o cadastro do nome
       final resDeOAuth404 = await sincronizador.sincronizarPerfilAtualizado(
@@ -298,7 +297,7 @@ void main() {
         nomeFinal: 'Atleta Google',
         fotoFinal: 'https://lh3.googleusercontent.com/erro.jpg',
       );
-      expect(resDeOAuth404.fotoUrl, isNull);
+      expect(resDeOAuth404, isNull);
 
       // 3. URL que já está no R2 é preservada sem novo upload
       requisicoes.clear();
@@ -312,7 +311,7 @@ void main() {
         nomeFinal: 'Atleta R2',
         fotoFinal: urlAvatarR2,
       );
-      expect(resMantida.fotoUrl, equals(urlAvatarR2));
+      expect(resMantida, equals(urlAvatarR2));
       expect(
         requisicoes.any((r) => r.url.path.startsWith('/api/v1/perfil/midia')),
         isFalse,
@@ -330,7 +329,7 @@ void main() {
         fotoFinal: null,
         removerFoto: true,
       );
-      expect(resRemovida.fotoUrl, isNull);
+      expect(resRemovida, isNull);
 
       r2DeleteFalhar = true;
       await expectLater(
@@ -361,7 +360,7 @@ void main() {
         nomeFinal: 'Atleta WebP',
         fotoFinal: dataUri,
       );
-      expect(resFallback.fotoUrl, equals(dataUri));
+      expect(resFallback, equals(dataUri));
 
       final resSemVirgula = await sincronizador.sincronizarPerfilAtualizado(
         baseUrl: baseUrl,
@@ -373,7 +372,7 @@ void main() {
         nomeFinal: 'Atleta WebP',
         fotoFinal: 'data:image/webp;base64_invalido',
       );
-      expect(resSemVirgula.fotoUrl, equals('data:image/webp;base64_invalido'));
+      expect(resSemVirgula, equals('data:image/webp;base64_invalido'));
 
       final resBase64Invalido = await sincronizador.sincronizarPerfilAtualizado(
         baseUrl: baseUrl,
@@ -386,16 +385,17 @@ void main() {
         fotoFinal: 'data:image/webp;base64,%%%invalido%%%',
       );
       expect(
-        resBase64Invalido.fotoUrl,
+        resBase64Invalido,
         equals('data:image/webp;base64,%%%invalido%%%'),
       );
     });
 
-    test('rejeita falhas de rede transitórias com logAviso e reporta erros HTTP definitivos com StackTrace em logError', () async {
+    test('rejeita falhas de rede transitórias com logAviso na reconciliação, aborta login offline e falha fechado em HTTP não-2xx ou payload inválido', () async {
       final mockLogger = MockAppLogger();
       AppLogger.instance = mockLogger;
       addTearDown(AppLogger.resetForTesting);
 
+      final dataCarencia = DateTime.utc(2026, 12, 31, 4, 15);
       final clienteComFalhaRede = ClienteHttpAresta.paraTestes(
         MockClient((_) async => throw Exception('Sem conexão com a internet')),
       );
@@ -403,79 +403,243 @@ void main() {
         clienteHttp: clienteComFalhaRede,
       );
 
-      final resLogin = await sincronizador.extrairESincronizarUsuario(
+      // 1. No login (exigirRespostaRemota: true), falha de rede/timeout ABORTA sem usar cache
+      await expectLater(
+        () => sincronizador.extrairESincronizarUsuario(
+          baseUrl: baseUrl,
+          anonKey: anonKey,
+          accessToken: 'jwt-offline',
+          usuario: {'id': 'usr-1'},
+          autorIdPublicoLocal: idLocal,
+          nomeFallback: 'Atleta Local',
+          exigirRespostaRemota: true,
+        ),
+        throwsA(isA<ExcecaoAutenticacao>()),
+      );
+
+      // 2. Na reconciliação (exigirRespostaRemota: false), offline preserva exclusaoAgendadaEm em cache
+      final resReconciliacaoOffline = await sincronizador.consultarLinhaPerfis(
         baseUrl: baseUrl,
         anonKey: anonKey,
         accessToken: 'jwt-offline',
-        usuario: {'id': 'usr-1'},
-        autorIdPublicoLocal: idLocal,
-        nomeFallback: 'Atleta Local',
+        userId: 'usr-1',
+        autorIdPublicoSugerido: idLocal,
+        nomeSugerido: 'Atleta Local',
+        fotoUrlSugerida: null,
+        exclusaoAgendadaEmSugerida: dataCarencia,
       );
-      expect(resLogin.autorIdPublicoRemoto, equals(idLocal));
-      expect(resLogin.nomeExibicao, equals('Atleta Local'));
+      expect(resReconciliacaoOffline.respondeuDoServidor, isFalse);
+      expect(resReconciliacaoOffline.exclusaoAgendadaEm, equals(dataCarencia));
+      expect(resReconciliacaoOffline.idiomaPreferido, isNull);
 
-      // Também exercita falha de rede no download de foto OAuth externa e no conversor padrão
-      await sincronizador.sincronizarPerfilAtualizado(
+      // 3. upsertLinhaPerfis agora falha explicitamente offline com logAviso
+      await expectLater(
+        () => sincronizador.sincronizarPerfilAtualizado(
+          baseUrl: baseUrl,
+          urlMidiaPerfil: urlMidia,
+          anonKey: anonKey,
+          accessToken: 'jwt-offline',
+          userId: 'usr-1',
+          autorIdPublico: idLocal,
+          nomeFinal: 'Atleta Local',
+          fotoFinal: 'https://lh3.googleusercontent.com/offline.jpg',
+        ),
+        throwsA(isA<ExcecaoAutenticacao>()),
+      );
+      expect(mockLogger.recordedWarnings, isNotEmpty);
+      expect(mockLogger.recordedErrors, isEmpty);
+
+      // 4. Falha no download de foto OAuth externa e PUT R2/PUT user com erro continuam isoladas após upsert 201
+      mockLogger.recordedWarnings.clear();
+      final clienteOAuthOffline = ClienteHttpAresta.paraTestes(
+        MockClient((request) async {
+          if (request.url.path.endsWith('/rest/v1/perfis') &&
+              request.method == 'POST') {
+            return http.Response('{}', 201);
+          }
+          throw Exception('Sem conexão com a internet');
+        }),
+      );
+      final sincOAuthOffline = SincronizadorPerfilSupabase(
+        clienteHttp: clienteOAuthOffline,
+      );
+      await sincOAuthOffline.sincronizarPerfilAtualizado(
         baseUrl: baseUrl,
         urlMidiaPerfil: urlMidia,
         anonKey: anonKey,
-        accessToken: 'jwt-offline',
+        accessToken: 'jwt-1',
         userId: 'usr-1',
         autorIdPublico: idLocal,
         nomeFinal: 'Atleta Local',
         fotoFinal: 'https://lh3.googleusercontent.com/offline.jpg',
       );
-
       final dataUri = 'data:image/webp;base64,${base64Encode(_webpTeste())}';
-      final fotoMantida = await sincronizador.sincronizarPerfilAtualizado(
+      final fotoMantida = await sincOAuthOffline.sincronizarPerfilAtualizado(
         baseUrl: baseUrl,
         urlMidiaPerfil: urlMidia,
         anonKey: anonKey,
-        accessToken: 'jwt-offline',
+        accessToken: 'jwt-1',
         userId: 'usr-1',
         autorIdPublico: idLocal,
         nomeFinal: 'Atleta Local',
         fotoFinal: dataUri,
       );
-      expect(fotoMantida.fotoUrl, equals(dataUri));
-      expect(fotoMantida.confirmadoNoServidor, isFalse);
+      expect(fotoMantida, equals(dataUri));
       expect(mockLogger.recordedWarnings, isNotEmpty);
       expect(mockLogger.recordedErrors, isEmpty);
 
-      // Simula erros HTTP definitivos nas 4 fronteiras (GET perfis, PUT R2, PUT user e POST perfis)
+      // 5. HTTP 401 em GET perfis lança 401 sem poluir Sentry; 403/500/payload inválido falham fechado com Sentry
       mockLogger.recordedWarnings.clear();
-      final clienteErroServidor = ClienteHttpAresta.paraTestes(
-        MockClient((request) async {
-          if (request.url.path.endsWith('/rest/v1/perfis') &&
-              request.method == 'GET') {
-            return http.Response('{"message":"RLS denied"}', 403);
-          }
-          if (request.url.path == '/api/v1/perfil/midia/avatar.webp') {
-            return http.Response('{"erro":"Bucket error"}', 403);
-          }
-          if (request.url.path.endsWith('/auth/v1/user') &&
-              request.method == 'PUT') {
-            return http.Response('{"msg":"Internal error"}', 500);
-          }
-          if (request.url.path.endsWith('/rest/v1/perfis') &&
-              request.method == 'POST') {
-            return http.Response('{"message":"Constraint violation"}', 400);
-          }
-          return http.Response('{}', 500);
-        }),
+      final cliente401 = ClienteHttpAresta.paraTestes(
+        MockClient((_) async => http.Response('{"message":"JWT expired"}', 401)),
       );
-      final sincronizadorErro = SincronizadorPerfilSupabase(
-        clienteHttp: clienteErroServidor,
+      await expectLater(
+        () => SincronizadorPerfilSupabase(clienteHttp: cliente401)
+            .consultarLinhaPerfis(
+              baseUrl: baseUrl,
+              anonKey: anonKey,
+              accessToken: 'jwt-exp',
+              userId: 'usr-1',
+              autorIdPublicoSugerido: idLocal,
+              nomeSugerido: 'A',
+              fotoUrlSugerida: null,
+            ),
+        throwsA(
+          isA<ExcecaoAutenticacao>().having(
+            (e) => e.codigoStatusHttp,
+            'codigoStatusHttp',
+            401,
+          ),
+        ),
+      );
+      expect(mockLogger.recordedErrors, isEmpty);
+
+      // 403 em GET perfis, 400/403 em POST perfis, payload sem fuso / tipo inválido / não-lista / item não-objeto
+      for (final resposta in [
+        http.Response('{"message":"RLS denied"}', 403),
+        http.Response('{"nao_eh_lista":true}', 200),
+        http.Response('[123]', 200),
+        http.Response(
+          jsonEncode([
+            {
+              'autor_id_publico': idLocal,
+              'autor_nome_publico': 'A',
+              'exclusao_agendada_em': '2026-12-31T04:15:00', // sem fuso explícito
+            },
+          ]),
+          200,
+        ),
+        http.Response(
+          jsonEncode([
+            {
+              'autor_id_publico': idLocal,
+              'autor_nome_publico': 'A',
+              'exclusao_agendada_em': 999999,
+            },
+          ]),
+          200,
+        ),
+        http.Response(
+          jsonEncode([
+            {
+              'autor_id_publico': idLocal,
+              'autor_nome_publico': 'A',
+              'idioma_preferido': 42,
+            },
+          ]),
+          200,
+        ),
+      ]) {
+        final sincInvalido = SincronizadorPerfilSupabase(
+          clienteHttp: ClienteHttpAresta.paraTestes(
+            MockClient((_) async => resposta),
+          ),
+        );
+        await expectLater(
+          () => sincInvalido.consultarLinhaPerfis(
+            baseUrl: baseUrl,
+            anonKey: anonKey,
+            accessToken: 'jwt-valido',
+            userId: 'usr-1',
+            autorIdPublicoSugerido: idLocal,
+            nomeSugerido: 'A',
+            fotoUrlSugerida: null,
+          ),
+          throwsA(isA<ExcecaoAutenticacao>()),
+        );
+      }
+
+      // Falha inesperada (não-rede) em GET perfis e POST perfis registra Sentry e falha fechado
+      final sincErroInesperado = SincronizadorPerfilSupabase(
+        clienteHttp: ClienteHttpAresta.paraTestes(
+          MockClient((_) async => throw StateError('Falha inesperada HTTP')),
+        ),
+      );
+      await expectLater(
+        () => sincErroInesperado.consultarLinhaPerfis(
+          baseUrl: baseUrl,
+          anonKey: anonKey,
+          accessToken: 'jwt-valido',
+          userId: 'usr-1',
+          autorIdPublicoSugerido: idLocal,
+          nomeSugerido: 'A',
+          fotoUrlSugerida: null,
+        ),
+        throwsA(isA<ExcecaoAutenticacao>()),
+      );
+      await expectLater(
+        () => sincErroInesperado.upsertLinhaPerfis(
+          baseUrl: baseUrl,
+          anonKey: anonKey,
+          accessToken: 'jwt-valido',
+          userId: 'usr-1',
+          autorIdPublico: idLocal,
+          nomePublico: 'Atleta',
+          fotoUrl: null,
+        ),
+        throwsA(isA<ExcecaoAutenticacao>()),
       );
 
-      await sincronizadorErro.extrairESincronizarUsuario(
-        baseUrl: baseUrl,
-        anonKey: anonKey,
-        accessToken: 'jwt-valido',
-        usuario: {'id': 'usr-1'},
-        autorIdPublicoLocal: idLocal,
+      // POST perfis 403 falha fechado com Sentry
+      final sincUpsert403 = SincronizadorPerfilSupabase(
+        clienteHttp: ClienteHttpAresta.paraTestes(
+          MockClient((_) async => http.Response('{"message":"RLS blocked"}', 403)),
+        ),
       );
-      final resultadoErro = await sincronizadorErro.sincronizarPerfilAtualizado(
+      await expectLater(
+        () => sincUpsert403.upsertLinhaPerfis(
+          baseUrl: baseUrl,
+          anonKey: anonKey,
+          accessToken: 'jwt-valido',
+          userId: 'usr-1',
+          autorIdPublico: idLocal,
+          nomePublico: 'Atleta',
+          fotoUrl: null,
+        ),
+        throwsA(
+          isA<ExcecaoAutenticacao>().having(
+            (e) => e.codigoStatusHttp,
+            'codigoStatusHttp',
+            403,
+          ),
+        ),
+      );
+
+      // PUT R2 403 e PUT user 500 reportam logError
+      final sincMidiaErro = SincronizadorPerfilSupabase(
+        clienteHttp: ClienteHttpAresta.paraTestes(
+          MockClient((request) async {
+            if (request.url.path.endsWith('/rest/v1/perfis')) {
+              return http.Response('{}', 201);
+            }
+            if (request.url.path == '/api/v1/perfil/midia/avatar.webp') {
+              return http.Response('{"erro":"Bucket error"}', 403);
+            }
+            return http.Response('{"msg":"Internal error"}', 500);
+          }),
+        ),
+      );
+      await sincMidiaErro.sincronizarPerfilAtualizado(
         baseUrl: baseUrl,
         urlMidiaPerfil: urlMidia,
         anonKey: anonKey,
@@ -485,13 +649,79 @@ void main() {
         nomeFinal: 'Atleta Local',
         fotoFinal: dataUri,
       );
-      expect(resultadoErro.confirmadoNoServidor, isFalse);
 
-      expect(mockLogger.recordedErrors.length, equals(4));
+      expect(mockLogger.recordedErrors.length, equals(11));
       for (final registro in mockLogger.recordedErrors) {
         expect(registro['stackTrace'], isNotNull);
       }
       expect(mockLogger.recordedWarnings, isEmpty);
+    });
+
+    test('lê exclusao_agendada_em UTC e idioma_preferido em consultarLinhaPerfis e omite idioma_preferido quando nulo em upsertLinhaPerfis', () async {
+      final corposPost = <Map<String, dynamic>>[];
+      final clienteHttp = ClienteHttpAresta.paraTestes(
+        MockClient((request) async {
+          if (request.method == 'GET' && request.url.path.endsWith('/rest/v1/perfis')) {
+            expect(request.url.queryParameters['select'], contains('exclusao_agendada_em'));
+            expect(request.url.queryParameters['select'], contains('idioma_preferido'));
+            return http.Response(
+              jsonEncode([
+                {
+                  'autor_id_publico': idLocal,
+                  'autor_nome_publico': 'Escalador',
+                  'avatar_url': null,
+                  'clube_associacao': null,
+                  'exclusao_agendada_em': '2026-12-31T04:15:00+00:00',
+                  'idioma_preferido': 'es',
+                },
+              ]),
+              200,
+            );
+          }
+          if (request.method == 'POST' && request.url.path.endsWith('/rest/v1/perfis')) {
+            corposPost.add(jsonDecode(request.body) as Map<String, dynamic>);
+            return http.Response('{}', 201);
+          }
+          return http.Response('{}', 200);
+        }),
+      );
+      final sinc = SincronizadorPerfilSupabase(clienteHttp: clienteHttp);
+
+      final dados = await sinc.consultarLinhaPerfis(
+        baseUrl: baseUrl,
+        anonKey: anonKey,
+        accessToken: 'jwt-1',
+        userId: 'usr-1',
+        autorIdPublicoSugerido: idLocal,
+        nomeSugerido: '',
+        fotoUrlSugerida: null,
+      );
+      expect(dados.respondeuDoServidor, isTrue);
+      expect(dados.exclusaoAgendadaEm, equals(DateTime.utc(2026, 12, 31, 4, 15)));
+      expect(dados.idiomaPreferido, equals('es'));
+
+      await sinc.upsertLinhaPerfis(
+        baseUrl: baseUrl,
+        anonKey: anonKey,
+        accessToken: 'jwt-1',
+        userId: 'usr-1',
+        autorIdPublico: idLocal,
+        nomePublico: 'Escalador',
+        fotoUrl: null,
+      );
+      expect(corposPost.last.containsKey('idioma_preferido'), isFalse);
+
+      await sinc.upsertLinhaPerfis(
+        baseUrl: baseUrl,
+        anonKey: anonKey,
+        accessToken: 'jwt-1',
+        userId: 'usr-1',
+        autorIdPublico: idLocal,
+        nomePublico: 'Escalador',
+        fotoUrl: null,
+        idiomaPreferido: 'fr',
+      );
+      expect(corposPost.last['idioma_preferido'], equals('fr'));
     });
   });
 }

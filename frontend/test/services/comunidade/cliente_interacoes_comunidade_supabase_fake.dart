@@ -3,19 +3,23 @@
 
 import 'package:frontend/data/modelos/interacao_via.dart';
 import 'package:frontend/data/modelos/item_fila_interacao.dart';
-import 'package:frontend/services/comunidade/cliente_fila_interacoes_supabase.dart';
+import 'package:frontend/services/comunidade/cliente_interacoes_comunidade_supabase.dart';
 
-/// Biblioteca `test-only` de Fake determinístico em memória para [ClienteFilaInteracoes].
+/// Biblioteca `test-only` de Fake determinístico em memória para [ClienteInteracoesComunidade].
 ///
-/// Simula a tabela `public.fila_interacoes` do Supabase em memória (incluindo RLS de autoria
-/// nas edições e exclusões, inspeção de `accessToken` e injeção determinística de falhas).
-class ClienteFilaInteracoesFake implements ClienteFilaInteracoes {
+/// Simula a tabela `public.interacoes_comunidade` do Supabase em memória (exigindo JWT na leitura
+/// autenticada, aplicando filtro opcional de RLS por autor, inspecionando `accessToken` e permitindo
+/// injeção determinística de falhas).
+class ClienteInteracoesComunidadeFake implements ClienteInteracoesComunidade {
   final List<ItemFilaInteracao> _tabelaRemota = [];
 
   /// Fila opcional de erros consumidos sequencialmente a cada escrita ou mutação.
   final List<Object> filaErrosInsercao = [];
 
-  /// Último `accessToken` recebido em escrita ou mutação.
+  /// Fila opcional de erros consumidos sequencialmente em [buscarInteracoesRelacionadasAoAutor].
+  final List<Object> filaErrosLeitura = [];
+
+  /// Último `accessToken` recebido em leitura, escrita ou mutação.
   String? ultimoAccessTokenInsercao;
 
   /// Total de chamadas efetivas a `inserirInteracao` (após verificação de erro).
@@ -24,18 +28,21 @@ class ClienteFilaInteracoesFake implements ClienteFilaInteracoes {
   /// Barreira assíncrona opcional acionada durante `inserirInteracao` antes da persistência na tabela simulada.
   Future<void> Function(ItemFilaInteracao item)? aoAntesDeInserir;
 
+  /// Quando definido, simula a política RLS `Meus Alertas` filtrando linhas deste autor.
+  String? autorAutenticadoRls;
+
   /// Quando definido, lança este erro nas consultas e escritas.
   Object? erroSimulado;
 
   /// Lista somente-leitura de todos os itens atualmente armazenados na tabela simulada.
   List<ItemFilaInteracao> get itensInseridos => List.unmodifiable(_tabelaRemota);
 
-  /// Semeia itens pendentes previamente existentes no banco remoto.
+  /// Semeia itens previamente existentes no banco remoto.
   void semearItens(Iterable<ItemFilaInteracao> itens) {
     _tabelaRemota.addAll(itens);
   }
 
-  void _consumirErroSeConfigurado() {
+  void _consumirErroEscritaSeConfigurado() {
     if (filaErrosInsercao.isNotEmpty) {
       throw filaErrosInsercao.removeAt(0);
     }
@@ -45,49 +52,45 @@ class ClienteFilaInteracoesFake implements ClienteFilaInteracoes {
   }
 
   @override
-  Future<List<ItemFilaInteracao>> buscarInteracoesPendentes(
-    String escaladaUid,
-  ) async {
+  Future<List<ItemFilaInteracao>> buscarInteracoesRelacionadasAoAutor({
+    required String accessToken,
+  }) async {
+    if (filaErrosLeitura.isNotEmpty) {
+      throw filaErrosLeitura.removeAt(0);
+    }
     if (erroSimulado != null) {
       throw erroSimulado!;
     }
-    return _tabelaRemota
-        .where((i) => i.escaladaUid == escaladaUid)
-        .toList(growable: false);
-  }
+    final tokenLimpo = accessToken.trim();
+    if (tokenLimpo.isEmpty) {
+      throw const ExcecaoHttpInteracoesComunidade(
+        codigoStatusHttp: 401,
+        message: 'Token JWT obrigatório.',
+      );
+    }
+    ultimoAccessTokenInsercao = tokenLimpo;
 
-  @override
-  Future<List<ItemFilaInteracao>> buscarInteracoesPendentesEmLote(
-    Iterable<String> escaladaUids,
-  ) async {
-    if (erroSimulado != null) {
-      throw erroSimulado!;
+    final autorRls = autorAutenticadoRls?.trim();
+    if (autorRls == null || autorRls.isEmpty) {
+      return List<ItemFilaInteracao>.unmodifiable(_tabelaRemota);
     }
-    final conjunto = escaladaUids.map((u) => u.trim()).toSet();
-    return _tabelaRemota
-        .where((i) => conjunto.contains(i.escaladaUid))
-        .toList(growable: false);
-  }
-
-  @override
-  Future<List<ItemFilaInteracao>> buscarInteracoesRelacionadasAoAutor(
-    String autorIdPublico,
-  ) async {
-    if (erroSimulado != null) {
-      throw erroSimulado!;
-    }
-    final autor = autorIdPublico.trim();
-    final vias = _tabelaRemota
+    final alertasCriadosPeloAutor = _tabelaRemota
         .where(
           (i) =>
-              i.autorIdPublico == autor &&
-              (i.tipo == TipoFilaInteracao.alertaSeguranca ||
-                  i.tipo == TipoFilaInteracao.confirmacaoAlerta),
+              i.tipo == TipoFilaInteracao.alertaSeguranca &&
+              i.autorIdPublico == autorRls &&
+              i.alertaAlvoUid != null,
         )
-        .map((i) => i.escaladaUid)
+        .map((i) => i.alertaAlvoUid!)
         .toSet();
-    if (vias.isEmpty) return const [];
-    return buscarInteracoesPendentesEmLote(vias);
+    return _tabelaRemota
+        .where(
+          (i) =>
+              i.autorIdPublico == autorRls ||
+              (i.tipo == TipoFilaInteracao.confirmacaoAlerta &&
+                  alertasCriadosPeloAutor.contains(i.alertaAlvoUid)),
+        )
+        .toList(growable: false);
   }
 
   @override
@@ -95,7 +98,7 @@ class ClienteFilaInteracoesFake implements ClienteFilaInteracoes {
     ItemFilaInteracao item, {
     String? accessToken,
   }) async {
-    _consumirErroSeConfigurado();
+    _consumirErroEscritaSeConfigurado();
     chamadasInsercao++;
     ultimoAccessTokenInsercao = accessToken;
     final gancho = aoAntesDeInserir;
@@ -112,7 +115,7 @@ class ClienteFilaInteracoesFake implements ClienteFilaInteracoes {
     required String novoTexto,
     String? accessToken,
   }) async {
-    _consumirErroSeConfigurado();
+    _consumirErroEscritaSeConfigurado();
     ultimoAccessTokenInsercao = accessToken;
     for (var i = 0; i < _tabelaRemota.length; i++) {
       final atual = _tabelaRemota[i];
@@ -130,7 +133,7 @@ class ClienteFilaInteracoesFake implements ClienteFilaInteracoes {
     required String autorIdPublico,
     String? accessToken,
   }) async {
-    _consumirErroSeConfigurado();
+    _consumirErroEscritaSeConfigurado();
     ultimoAccessTokenInsercao = accessToken;
     _tabelaRemota.removeWhere(
       (atual) =>
@@ -148,7 +151,7 @@ class ClienteFilaInteracoesFake implements ClienteFilaInteracoes {
     String? detalhe,
     String? accessToken,
   }) async {
-    _consumirErroSeConfigurado();
+    _consumirErroEscritaSeConfigurado();
     ultimoAccessTokenInsercao = accessToken;
     for (var i = 0; i < _tabelaRemota.length; i++) {
       final atual = _tabelaRemota[i];
@@ -169,7 +172,7 @@ class ClienteFilaInteracoesFake implements ClienteFilaInteracoes {
     required String autorIdPublico,
     String? accessToken,
   }) async {
-    _consumirErroSeConfigurado();
+    _consumirErroEscritaSeConfigurado();
     ultimoAccessTokenInsercao = accessToken;
     _tabelaRemota.removeWhere(
       (atual) =>
