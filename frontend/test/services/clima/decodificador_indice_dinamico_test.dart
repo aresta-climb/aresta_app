@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
 import 'package:frontend/data/modelos/modelos_clima_pico.dart';
 import 'package:frontend/services/clima/decodificador_indice_dinamico.dart';
+import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:protobuf/protobuf.dart';
 
 /// Constrói bytes brutos de um `ArtefatoDinamicoPico` com wire controlado para testar
@@ -575,6 +576,10 @@ void main() {
             Uint8List.fromList(indice.writeToBuffer());
 
         // pico_id inválido (traversal / barra / vazio)
+        expect(
+          DecodificadorIndiceDinamico.regexPicoIdValido.hasMatch('br_mg_cipo'),
+          isTrue,
+        );
         for (final idRuim in ['', '../etc', 'cipo/sub', 'cipo com espaco']) {
           final idx = criarIndiceValidoBase();
           idx.resumosPicos.first.picoId = idRuim;
@@ -1381,6 +1386,148 @@ void main() {
           ),
           throwsFormatException,
         );
+      },
+    );
+
+    test(
+      'rejeita ResumoDiaPrevisao com contexto diagnóstico (pico, data, campo, valor) sem alterar fingerprint do Sentry',
+      () {
+        Uint8List bytes(IndiceDinamico indice) =>
+            Uint8List.fromList(indice.writeToBuffer());
+
+        final chuvaNeg = criarIndiceValidoBase();
+        chuvaNeg.resumosPicos.first.picoId = 'br_mg_araxa_bocaina_boulders';
+        chuvaNeg.resumosPicos.first.diasPrevisao.first.dataLocal = '2026-12-29';
+        chuvaNeg.resumosPicos.first.diasPrevisao.first.chuvaMinMm = -0.12;
+
+        FormatException? erroChuva;
+        try {
+          DecodificadorIndiceDinamico.decodificarIndiceSincrono(bytes(chuvaNeg));
+        } on FormatException catch (e) {
+          erroChuva = e;
+        }
+        expect(erroChuva, isNotNull);
+        expect(erroChuva!.message, contains('pico=br_mg_araxa_bocaina_boulders'));
+        expect(erroChuva.message, contains('data=2026-12-29'));
+        expect(erroChuva.message, contains('campo=chuva_min_mm'));
+        expect(erroChuva.message, matches(RegExp(r'valor=-0\.1[12]')));
+
+        // Mesmo com número de 3 dígitos (ex.: -500.0), não dispara falso http-500 no fingerprint
+        final chuva500 = criarIndiceValidoBase();
+        chuva500.resumosPicos.first.diasPrevisao.first.chuvaMedianaMm = -500.0;
+        FormatException? erro500;
+        try {
+          DecodificadorIndiceDinamico.decodificarIndiceSincrono(bytes(chuva500));
+        } on FormatException catch (e) {
+          erro500 = e;
+        }
+        expect(erro500, isNotNull);
+        expect(erro500!.message, contains('campo=chuva_mediana_mm'));
+        expect(
+          AppLogger.gerarFingerprintFalhaSync(
+            servico: 'sync-dinamico',
+            error: erro500,
+            uri: Uri.parse('https://dinamico.arestaclimb.com/v1/indice.binarypb'),
+          ),
+          equals(<String>[
+            'sync-dinamico',
+            'FormatException',
+            'dinamico.arestaclimb.com/v1/indice.binarypb',
+            'sem-status',
+          ]),
+        );
+
+        final tempInf = criarIndiceValidoBase();
+        tempInf.resumosPicos.first.diasPrevisao.first.tempMaxC = double.infinity;
+        FormatException? erroTemp;
+        try {
+          DecodificadorIndiceDinamico.decodificarIndiceSincrono(bytes(tempInf));
+        } on FormatException catch (e) {
+          erroTemp = e;
+        }
+        expect(erroTemp, isNotNull);
+        expect(erroTemp!.message, contains('pico=cipo'));
+        expect(erroTemp.message, contains('data=2026-12-19'));
+        expect(erroTemp.message, contains('campo=temp_max_c'));
+      },
+    );
+
+    test(
+      'valida paridade física de SeriePrevisaoFonte preservando NaN e temperaturas negativas e rejeitando valores fora de faixa com contexto diagnóstico',
+      () {
+        Uint8List bytes(PrevisaoPicoDetalhada p) =>
+            Uint8List.fromList(p.writeToBuffer());
+
+        // Temperaturas negativas, bordas 0/100/360 e NaN são válidos
+        final valida = criarPrevisaoValidaBase();
+        final s = valida.series.first;
+        s.tempC
+          ..clear()
+          ..addAll([-8.5, double.nan, 32.0]);
+        s.pontoOrvalhoC
+          ..clear()
+          ..addAll([-12.0, double.nan]);
+        s.umidadePct.addAll([0.0, 100.0, double.nan]);
+        s.chuvaMm
+          ..clear()
+          ..addAll([0.0, 4.2, double.nan]);
+        s.probChuvaPct.addAll([0.0, 100.0, double.nan]);
+        s.ventoKmh.addAll([0.0, 45.0, double.nan]);
+        s.rajadaKmh.addAll([0.0, 70.0, double.nan]);
+        s.ventoDirGraus.addAll([0.0, 360.0, double.nan]);
+        s.radiacaoSolarWm2.addAll([0.0, 1100.0, double.nan]);
+        s.indiceUv.addAll([0.0, 12.0, double.nan]);
+        s.indiceUvCeuLimpo.addAll([0.0, 13.0, double.nan]);
+        s.neblinaPct.addAll([0.0, 100.0, double.nan]);
+
+        final dec = DecodificadorIndiceDinamico.decodificarPrevisaoSincrono(
+          bytes(valida),
+        );
+        expect(dec.series.single.tempC.first, closeTo(-8.5, 1e-4));
+        expect(dec.series.single.chuvaMm[2].isNaN, isTrue);
+
+        void esperarRejeicao(
+          void Function(SeriePrevisaoFonte serie) corromper,
+          String campoEsperado,
+        ) {
+          final p = criarPrevisaoValidaBase();
+          corromper(p.series.first);
+          FormatException? capturada;
+          try {
+            DecodificadorIndiceDinamico.decodificarPrevisaoSincrono(bytes(p));
+          } on FormatException catch (e) {
+            capturada = e;
+          }
+          expect(
+            capturada,
+            isNotNull,
+            reason: 'deveria rejeitar violação física em $campoEsperado',
+          );
+          expect(capturada!.message, contains('pico=cipo'));
+          expect(capturada.message, contains('fonte=open_meteo_ecmwf'));
+          expect(capturada.message, contains('campo=$campoEsperado'));
+        }
+
+        esperarRejeicao((sr) => sr.chuvaMm.add(-0.02), 'chuva_mm');
+        esperarRejeicao((sr) => sr.ventoKmh.add(-0.5), 'vento_kmh');
+        esperarRejeicao((sr) => sr.rajadaKmh.add(-1.0), 'rajada_kmh');
+        esperarRejeicao(
+          (sr) => sr.radiacaoSolarWm2.add(-2.0),
+          'radiacao_solar_wm2',
+        );
+        esperarRejeicao((sr) => sr.indiceUv.add(-0.1), 'indice_uv');
+        esperarRejeicao(
+          (sr) => sr.indiceUvCeuLimpo.add(-0.2),
+          'indice_uv_ceu_limpo',
+        );
+        esperarRejeicao((sr) => sr.umidadePct.add(-0.5), 'umidade_pct');
+        esperarRejeicao((sr) => sr.umidadePct.add(100.5), 'umidade_pct');
+        esperarRejeicao((sr) => sr.probChuvaPct.add(-1.0), 'prob_chuva_pct');
+        esperarRejeicao((sr) => sr.probChuvaPct.add(101.0), 'prob_chuva_pct');
+        esperarRejeicao((sr) => sr.neblinaPct.add(-0.1), 'neblina_pct');
+        esperarRejeicao((sr) => sr.neblinaPct.add(105.0), 'neblina_pct');
+        esperarRejeicao((sr) => sr.ventoDirGraus.add(-1.0), 'vento_dir_graus');
+        esperarRejeicao((sr) => sr.ventoDirGraus.add(360.5), 'vento_dir_graus');
       },
     );
   });
