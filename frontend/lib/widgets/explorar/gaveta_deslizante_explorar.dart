@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../idioma/controlador_idioma_app.dart';
 import '../../i18n/generated/strings.g.dart';
 import '../../theme/cores_app.dart';
+import '../../utils/matematica_layout_segura.dart';
 import '../../view/view_models/card_croqui_view_model.dart';
 import '../../view/view_models/explorar_view_model.dart';
 import 'cartao_item_gaveta_explorar.dart';
@@ -174,8 +175,16 @@ class _GavetaDeslizanteExplorarState extends State<GavetaDeslizanteExplorar>
   }
 
   void _publicarAlturaEmPixels() {
-    final px = (_alturaTotalDisponivel * _fracaoAtual)
-        .clamp(28.0, _alturaTotalDisponivel);
+    final alturaDisponivel =
+        _alturaTotalDisponivel.isFinite && _alturaTotalDisponivel > 0
+            ? _alturaTotalDisponivel
+            : 0.0;
+    final pisoMinimo = alturaDisponivel < 28.0 ? alturaDisponivel : 28.0;
+    final px = clampSeguro(
+      alturaDisponivel * _fracaoAtual,
+      pisoMinimo,
+      alturaDisponivel,
+    );
     if ((widget.alturaGavetaPx.value - px).abs() > 0.2) {
       widget.alturaGavetaPx.value = px;
     }
@@ -277,9 +286,15 @@ class _GavetaDeslizanteExplorarState extends State<GavetaDeslizanteExplorar>
 
     return LayoutBuilder(
       builder: (context, restricoes) {
-        _alturaTotalDisponivel = restricoes.maxHeight;
-        final alturaPx = (_alturaTotalDisponivel * _fracaoAtual).clamp(
-          28.0,
+        _alturaTotalDisponivel =
+            restricoes.maxHeight.isFinite && restricoes.maxHeight > 0
+                ? restricoes.maxHeight
+                : 0.0;
+        final pisoMinimo =
+            _alturaTotalDisponivel < 28.0 ? _alturaTotalDisponivel : 28.0;
+        final alturaPx = clampSeguro(
+          _alturaTotalDisponivel * _fracaoAtual,
+          pisoMinimo,
           _alturaTotalDisponivel,
         );
         if ((_ultimaAlturaLayoutPublicada - _alturaTotalDisponivel).abs() >
@@ -290,7 +305,7 @@ class _GavetaDeslizanteExplorarState extends State<GavetaDeslizanteExplorar>
           });
         }
 
-        final raioTopo = ((1.0 - _fracaoAtual) * 260.0).clamp(0.0, 24.0);
+        final raioTopo = clampSeguro((1.0 - _fracaoAtual) * 260.0, 0.0, 24.0);
 
         return Align(
           alignment: Alignment.bottomCenter,
@@ -312,7 +327,9 @@ class _GavetaDeslizanteExplorarState extends State<GavetaDeslizanteExplorar>
                 ),
               ],
             ),
-            child: ListenableBuilder(
+            child: alturaPx < 18.0
+                ? const SizedBox.shrink()
+                : ListenableBuilder(
               listenable: vm,
               builder: (context, _) {
                 final cards = vm.picosCards;
@@ -428,11 +445,16 @@ class _GavetaDeslizanteExplorarState extends State<GavetaDeslizanteExplorar>
       onVerticalDragStart: (_) =>
           FocusManager.instance.primaryFocus?.unfocus(),
       onVerticalDragUpdate: (detalhes) {
+        if (!_alturaTotalDisponivel.isFinite || _alturaTotalDisponivel <= 0) {
+          return;
+        }
         _animadorAltura.stop();
         setState(() {
-          _fracaoAtual =
-              (_fracaoAtual - detalhes.delta.dy / _alturaTotalDisponivel)
-                  .clamp(0.034, 1.0);
+          _fracaoAtual = clampSeguro(
+            _fracaoAtual - detalhes.delta.dy / _alturaTotalDisponivel,
+            0.034,
+            1.0,
+          );
         });
       },
       onVerticalDragEnd: (_) {

@@ -34,10 +34,18 @@ double? _lerMilimetrosConformeStatus(
   Object? mm,
 ) {
   if (status != StatusMedicaoChuva.medido) return null;
-  if (mm is! num || mm < 0) {
+  if (mm is! num || !mm.toDouble().isFinite || mm < 0) {
     throw const FormatException('Chuva medida sem milímetros válidos.');
   }
   return mm.toDouble();
+}
+
+double? _lerDistanciaKmOpcional(Object? distancia) {
+  if (distancia == null) return null;
+  if (distancia is! num || !distancia.toDouble().isFinite || distancia < 0) {
+    throw const FormatException('Distância de pluviômetro inválida.');
+  }
+  return distancia.toDouble();
 }
 
 /// Acumulado das últimas 24 h medido pelo pluviômetro CEMADEN associado ao pico.
@@ -64,7 +72,7 @@ class Chuva24hPico {
       status: status,
       milimetros: _lerMilimetrosConformeStatus(status, mapa['mm']),
       estacaoNome: mapa['estacao_nome'] as String?,
-      distanciaKm: distancia is num ? distancia.toDouble() : null,
+      distanciaKm: _lerDistanciaKmOpcional(distancia),
       leituraEm: leitura is String ? DateTime.parse(leitura).toUtc() : null,
     );
   }
@@ -117,7 +125,7 @@ class RegistroHistoricoChuvaPico {
       status: status,
       milimetros: _lerMilimetrosConformeStatus(status, mapa['mm']),
       estacaoNome: mapa['estacao_nome'] as String?,
-      distanciaKm: distancia is num ? distancia.toDouble() : null,
+      distanciaKm: _lerDistanciaKmOpcional(distancia),
     );
   }
 
@@ -214,6 +222,8 @@ class CotaAltimetricaPico {
     final pico = mapa['altitude_pico_m'];
     if (base is! num ||
         pico is! num ||
+        !base.toDouble().isFinite ||
+        !pico.toDouble().isFinite ||
         base < -50 ||
         pico > 4500 ||
         pico < base) {
@@ -223,7 +233,15 @@ class CotaAltimetricaPico {
     }
 
     final pontoRaw = mapa['altitude_ponto_m'];
-    final ponto = pontoRaw is num ? pontoRaw.round() : null;
+    int? ponto;
+    if (pontoRaw != null) {
+      if (pontoRaw is! num || !pontoRaw.toDouble().isFinite) {
+        throw const FormatException(
+          'altitude_ponto_m inválida em CotaAltimetricaPico.',
+        );
+      }
+      ponto = pontoRaw.round();
+    }
 
     var dimGrade = 0;
     var raioGraus = 0.024;
@@ -237,6 +255,11 @@ class CotaAltimetricaPico {
         );
       }
       final dimRaw = mapa['dimensao_grade'];
+      if (dimRaw != null && (dimRaw is! num || !dimRaw.toDouble().isFinite)) {
+        throw const FormatException(
+          'Dimensão da grade DEM inválida em CotaAltimetricaPico.',
+        );
+      }
       dimGrade = dimRaw is num
           ? dimRaw.round()
           : math.sqrt(gradeBruta.length).round();
@@ -247,14 +270,16 @@ class CotaAltimetricaPico {
       }
       final raioRaw = mapa['raio_grade_graus'];
       if (raioRaw != null) {
-        if (raioRaw is! num || raioRaw <= 0) {
+        if (raioRaw is! num ||
+            !raioRaw.toDouble().isFinite ||
+            raioRaw <= 0) {
           throw const FormatException('Raio angular da grade DEM inválido.');
         }
         raioGraus = raioRaw.toDouble();
       }
       final convertida = <int>[];
       for (final item in gradeBruta) {
-        if (item is! num) {
+        if (item is! num || !item.toDouble().isFinite) {
           throw const FormatException('Amostra não numérica na grade DEM.');
         }
         convertida.add(item.round());

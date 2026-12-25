@@ -951,6 +951,8 @@ class _Translations$sistema$nl extends Translations$sistema$pt_BR {
 	@override String get migracaoTitulo => 'DATABASE-UPDATE';
 	@override String get migracaoCorpo => 'Deze nieuwe versie bevat structurele verbeteringen aan de topocatalogus en moet eenmalig online synchroniseren.';
 	@override String get migracaoTentarNovamente => 'Opnieuw proberen';
+	@override String get confirmarPreviaTitulo => 'Experimentele modus openen?';
+	@override String confirmarPreviaCorpo({required Object alvo}) => 'Je staat op het punt de app te verbinden met de experimentele sessie of server "${alvo}". Wil je doorgaan?';
 }
 
 // Path: traducao_croqui
@@ -1759,6 +1761,8 @@ extension on TranslationsNl {
 			'sistema.migracaoTitulo' => 'DATABASE-UPDATE',
 			'sistema.migracaoCorpo' => 'Deze nieuwe versie bevat structurele verbeteringen aan de topocatalogus en moet eenmalig online synchroniseren.',
 			'sistema.migracaoTentarNovamente' => 'Opnieuw proberen',
+			'sistema.confirmarPreviaTitulo' => 'Experimentele modus openen?',
+			'sistema.confirmarPreviaCorpo' => ({required Object alvo}) => 'Je staat op het punt de app te verbinden met de experimentele sessie of server "${alvo}". Wil je doorgaan?',
 			'traducao_croqui.traduzidoPorIa' => 'Vertaald door AI',
 			'traducao_croqui.traducaoDesatualizada' => 'Vertaling is mogelijk verouderd',
 			'traducao_croqui.verOriginal' => 'Origineel bekijken',

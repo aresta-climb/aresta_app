@@ -951,6 +951,8 @@ class _Translations$sistema$en extends Translations$sistema$pt_BR {
 	@override String get migracaoTitulo => 'DATABASE UPDATE';
 	@override String get migracaoCorpo => 'This new app version includes structural updates to the topo catalog and needs to sync online once.';
 	@override String get migracaoTentarNovamente => 'Try Again';
+	@override String get confirmarPreviaTitulo => 'Enter Experimental Mode?';
+	@override String confirmarPreviaCorpo({required Object alvo}) => 'You are about to connect the app to the experimental session or server "${alvo}". Do you want to continue?';
 }
 
 // Path: traducao_croqui
@@ -1759,6 +1761,8 @@ extension on TranslationsEn {
 			'sistema.migracaoTitulo' => 'DATABASE UPDATE',
 			'sistema.migracaoCorpo' => 'This new app version includes structural updates to the topo catalog and needs to sync online once.',
 			'sistema.migracaoTentarNovamente' => 'Try Again',
+			'sistema.confirmarPreviaTitulo' => 'Enter Experimental Mode?',
+			'sistema.confirmarPreviaCorpo' => ({required Object alvo}) => 'You are about to connect the app to the experimental session or server "${alvo}". Do you want to continue?',
 			'traducao_croqui.traduzidoPorIa' => 'Translated by AI',
 			'traducao_croqui.traducaoDesatualizada' => 'Translation may be outdated',
 			'traducao_croqui.verOriginal' => 'View original',

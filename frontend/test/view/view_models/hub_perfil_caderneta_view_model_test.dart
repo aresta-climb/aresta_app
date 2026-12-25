@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -412,5 +413,40 @@ void main() {
         expect(vm.estaAutenticado, isFalse);
       },
     );
+
+    test(
+      'não lança FlutterError quando agendarExclusaoConta falha assincronamente após dispose do ViewModel',
+      () async {
+        final completerExclusao = Completer<DateTime>();
+        final authLento = _ServicoAutenticacaoExclusaoLenta(
+          repositorio: repositorio,
+          completer: completerExclusao,
+        );
+        final vm = HubPerfilCadernetaViewModel(
+          repositorio: repositorio,
+          servicoAutenticacao: authLento,
+        );
+
+        final futuroExclusao = vm.agendarExclusaoConta();
+        vm.dispose();
+
+        completerExclusao.completeError(
+          const ExcecaoAutenticacao('Falha tardia', ehErroUsuario: false),
+        );
+        expect(await futuroExclusao, isNull);
+      },
+    );
   });
+}
+
+class _ServicoAutenticacaoExclusaoLenta extends ServicoAutenticacaoFake {
+  final Completer<DateTime> completer;
+
+  _ServicoAutenticacaoExclusaoLenta({
+    required super.repositorio,
+    required this.completer,
+  });
+
+  @override
+  Future<DateTime> agendarExclusaoConta() => completer.future;
 }

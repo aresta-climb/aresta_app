@@ -137,6 +137,7 @@ class _NearbyCragsCarouselState extends State<NearbyCragsCarousel> {
   bool _isLoading = true;
   bool _permissionDenied = false;
   double? _lastUserLat;
+  double? _lastUserLon;
   StreamSubscription<Position>? _positionSubscription;
 
   @override
@@ -147,6 +148,21 @@ class _NearbyCragsCarouselState extends State<NearbyCragsCarousel> {
       _aoAtualizarViewModel,
     );
     _initLocation();
+  }
+
+  @override
+  void didUpdateWidget(covariant NearbyCragsCarousel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.viewModel, widget.viewModel)) {
+      oldWidget.viewModel.removeListener(_aoAtualizarViewModel);
+      widget.viewModel.addListener(_aoAtualizarViewModel);
+      if (_lastUserLat != null && _lastUserLon != null) {
+        widget.viewModel.atualizarLocalizacaoUsuario(
+          _lastUserLat!,
+          _lastUserLon!,
+        );
+      }
+    }
   }
 
   @override
@@ -314,6 +330,7 @@ class _NearbyCragsCarouselState extends State<NearbyCragsCarousel> {
   void _applyPosition(Position position) {
     if (!mounted) return;
     _lastUserLat = position.latitude;
+    _lastUserLon = position.longitude;
     _saveLocationToCache(position.latitude, position.longitude);
     widget.viewModel.atualizarLocalizacaoUsuario(position.latitude, position.longitude);
     setState(() {
@@ -383,6 +400,7 @@ class _NearbyCragsCarouselState extends State<NearbyCragsCarousel> {
 
   Future<void> _saveLocationToCache(double lat, double lon) async {
     _lastUserLat = lat;
+    _lastUserLon = lon;
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setDouble(_kLastKnownLatKey, lat);
@@ -406,6 +424,7 @@ class _NearbyCragsCarouselState extends State<NearbyCragsCarousel> {
 
       if (cachedLat != null && cachedLon != null) {
         _lastUserLat = cachedLat;
+        _lastUserLon = cachedLon;
         widget.viewModel.atualizarLocalizacaoUsuario(cachedLat, cachedLon);
         setState(() {
           _isLoading = false;

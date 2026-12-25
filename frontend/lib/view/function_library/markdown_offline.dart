@@ -29,8 +29,17 @@ class OfflineMarkdown extends StatefulWidget {
 }
 
 class _OfflineMarkdownState extends State<OfflineMarkdown> {
-  // Guarda os image providers criados para limpar da memória depois
-  final List<ImageProvider> _imageProviders = [];
+  final Set<ImageProvider> _imageProviders = <ImageProvider>{};
+  final Map<String, Future<ImageProvider?>> _futurosPorCaminho =
+      <String, Future<ImageProvider?>>{};
+
+  void _expurgarImagensEmMemoria() {
+    for (final provider in _imageProviders) {
+      provider.evict();
+    }
+    _imageProviders.clear();
+    _futurosPorCaminho.clear();
+  }
 
   @override
   void didUpdateWidget(OfflineMarkdown oldWidget) {
@@ -39,11 +48,14 @@ class _OfflineMarkdownState extends State<OfflineMarkdown> {
     // ou do identificador do pico, prevenindo invalidação desnecessária e repinturas
     // durante reconstruções de tela ou preservação de rolagem.
     if (widget.data != oldWidget.data || widget.cragId != oldWidget.cragId) {
-      for (var provider in _imageProviders) {
-        provider.evict();
-      }
-      _imageProviders.clear();
+      _expurgarImagensEmMemoria();
     }
+  }
+
+  @override
+  void dispose() {
+    _expurgarImagensEmMemoria();
+    super.dispose();
   }
 
   @override
@@ -161,11 +173,17 @@ class _OfflineMarkdownState extends State<OfflineMarkdown> {
               );
             }
 
-            return FutureBuilder<ImageProvider?>(
-              future: ProvedorImagemAresta.resolver(
+            final chaveCache = '${widget.cragId}::$path';
+            final futuroImagem = _futurosPorCaminho.putIfAbsent(
+              chaveCache,
+              () => ProvedorImagemAresta.resolver(
                 picoId: widget.cragId,
                 caminho: path,
               ),
+            );
+
+            return FutureBuilder<ImageProvider?>(
+              future: futuroImagem,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const SizedBox(

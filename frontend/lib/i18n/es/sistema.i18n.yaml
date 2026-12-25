@@ -31,3 +31,5 @@ migracaoErro: "No se pudo actualizar la base de datos. Verifica tu conexión a i
 migracaoTitulo: "ACTUALIZACIÓN DE BASE DE DATOS"
 migracaoCorpo: "Esta nueva versión incluye mejoras estructurales en el catálogo y necesita sincronizar por internet una sola vez."
 migracaoTentarNovamente: "Reintentar"
+confirmarPreviaTitulo: "¿Entrar en Modo Experimental?"
+confirmarPreviaCorpo: "Estás a punto de conectar la aplicación a la sesión o servidor experimental \"{alvo}\". ¿Deseas continuar?"

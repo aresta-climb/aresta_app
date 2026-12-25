@@ -31,3 +31,5 @@ migracaoErro: "Impossibile aggiornare il database. Controlla la connessione a in
 migracaoTitulo: "AGGIORNAMENTO DEL DATABASE"
 migracaoCorpo: "Questa nuova versione dell'app include aggiornamenti strutturali al catalogo delle guide e richiede una singola sincronizzazione online."
 migracaoTentarNovamente: "Riprova"
+confirmarPreviaTitulo: "Attivare la modalità sperimentale?"
+confirmarPreviaCorpo: "Stai per connettere l’app alla sessione o al server sperimentale \"{alvo}\". Vuoi continuare?"

@@ -286,5 +286,57 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byIcon(Icons.broken_image), findsOneWidget);
     });
+
+    testWidgets(
+      'memoriza Future de imagem entre rebuilds do pai sem piscar CircularProgressIndicator e expurga cache no dispose',
+      (WidgetTester tester) async {
+        PaintingBinding.instance.imageCache.clear();
+        PaintingBinding.instance.imageCache.clearLiveImages();
+
+        final downloadsDir = Directory('${tempDir.path}/downloads/crag_pureza')
+          ..createSync(recursive: true);
+        File('${downloadsDir.path}/parede.png').writeAsBytesSync(bytesPng1);
+
+        final gatilhoPai = ValueNotifier<int>(0);
+        addTearDown(gatilhoPai.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: ValueListenableBuilder<int>(
+                valueListenable: gatilhoPai,
+                builder: (context, contador, _) => Column(
+                  children: [
+                    Text('Rebuild $contador'),
+                    const OfflineMarkdown(
+                      data: '![Parede](parede.png)',
+                      cragId: 'crag_pureza',
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(Image), findsOneWidget);
+        expect(
+          PaintingBinding.instance.imageCache.liveImageCount,
+          greaterThan(0),
+        );
+
+        // Rebuild do pai com mesmo data e cragId: FutureBuilder mantém snapshot resolvido sem voltar para waiting
+        gatilhoPai.value++;
+        await tester.pump();
+        expect(find.text('Rebuild 1'), findsOneWidget);
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+        expect(find.byType(Image), findsOneWidget);
+
+        // Desmontar OfflineMarkdown deve expurgar os ImageProviders registrados em dispose()
+        await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
+        await tester.pump();
+        expect(PaintingBinding.instance.imageCache.liveImageCount, equals(0));
+      },
+    );
   });
 }

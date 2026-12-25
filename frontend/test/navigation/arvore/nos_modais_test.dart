@@ -164,5 +164,66 @@ void main() {
       expect(controlesComId.cragIdAssociado, equals('pico_a'));
       expect(controlesSemId.cragIdAssociado, isNull);
     });
+
+    test(
+      'MapasCarrosselNode inclui caminho relativo completo em toString e preserva ViaNode intermediário em isSameNode',
+      () {
+        const mapaPastaA = MapasCarrosselNode(
+          cragId: 'pico_a',
+          initialIndex: 0,
+          mapas: [CarrosselItemData(mapaCaminhoImagem: 'setor_a/mapa.webp')],
+          parent: raiz,
+        );
+        const mapaPastaB = MapasCarrosselNode(
+          cragId: 'pico_a',
+          initialIndex: 0,
+          mapas: [CarrosselItemData(mapaCaminhoImagem: 'setor_b/mapa.webp')],
+          parent: raiz,
+        );
+        expect(mapaPastaA.toString(), contains('setor_a/mapa.webp'));
+        expect(mapaPastaA.toString(), isNot(equals(mapaPastaB.toString())));
+        expect(mapaPastaA.isSameNode(mapaPastaB), isFalse);
+
+        // Fluxo Setor -> Mapa (sem foco em via) -> Via -> Mapa (focado na Via 1): preserva ViaNode na pilha!
+        const noSetor = SetorNode(
+          cragId: 'pico_a',
+          setorNome: 'Vale',
+          parent: PicoNode(cragId: 'pico_a', parent: raiz),
+        );
+        const mapaDoSetor = MapasCarrosselNode(
+          cragId: 'pico_a',
+          initialIndex: 0,
+          mapas: [
+            CarrosselItemData(
+              mapaCaminhoImagem: 'setor_a/mapa.webp',
+              setorContextNome: 'Vale',
+            ),
+          ],
+          parent: noSetor,
+        );
+        const noVia = ViaNode(
+          cragId: 'pico_a',
+          setorNome: 'Vale',
+          escaladaNome: 'Via 1',
+          parent: mapaDoSetor,
+        );
+        const mapaDaVia = MapasCarrosselNode(
+          cragId: 'pico_a',
+          initialIndex: 0,
+          mapas: [
+            CarrosselItemData(
+              mapaCaminhoImagem: 'setor_a/mapa.webp',
+              setorContextNome: 'Vale',
+              escaladaContextNome: 'Via 1',
+            ),
+          ],
+          parent: noVia,
+        );
+
+        expect(mapaDoSetor.isSameNode(mapaDaVia), isFalse);
+        final arvore = const ArvoreNavegacao(noAtual: noVia).navegarPara(mapaDaVia);
+        expect(arvore.noAtual.parent, isA<ViaNode>());
+      },
+    );
   });
 }

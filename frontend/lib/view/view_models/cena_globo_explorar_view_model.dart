@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 import '../../data/modelos/modelos_relevo_topografico.dart';
 import '../../services/clima/servico_elevacao_offline.dart';
 import '../../services/clima/servico_malha_viaria_offline.dart';
+import '../../services/firebase/app_logger.dart';
 import '../../utils/construtor_rede_viaria_aresta.dart';
 import '../../utils/extrator_curvas_nivel_mundo.dart';
 import '../../utils/geometria_clipping_mapa.dart';
@@ -74,21 +75,15 @@ class CenaGloboExplorarViewModel extends ChangeNotifier {
     Future<ui.Image> Function()? carregarTextura,
     ServicoElevacaoOffline? servicoElevacao,
     ServicoMalhaViariaOffline? servicoMalhaViaria,
-  })  : _carregarMalha =
-            carregarMalha ?? MalhaGeograficaGlobo.carregarDoAssetBundle,
-        _carregarTextura =
-            carregarTextura ?? TexturaGloboNasa.carregarDoAssetBundle,
-        _servicoElevacao =
-            servicoElevacao ?? ServicoElevacaoOffline.instancia,
-        _servicoMalhaViaria =
-            servicoMalhaViaria ?? ServicoMalhaViariaOffline.instancia {
+  })  : _carregarMalha = carregarMalha ?? MalhaGeograficaGlobo.carregarDoAssetBundle,
+        _carregarTextura = carregarTextura ?? TexturaGloboNasa.carregarDoAssetBundle,
+        _servicoElevacao = servicoElevacao ?? ServicoElevacaoOffline.instancia,
+        _servicoMalhaViaria = servicoMalhaViaria ?? ServicoMalhaViariaOffline.instancia {
     if (lodInicialCamera >= ControladorCameraGlobo.limiarAtivacaoLuzViaria) {
-      _alvoLuzViaria = 1.0;
-      _progressoLuzViaria = 1.0;
+      _alvoLuzViaria = _progressoLuzViaria = 1.0;
     }
     _malha = carregarMalha == null ? MalhaGeograficaGlobo.cacheMemoria : null;
-    _texturaNasa =
-        carregarTextura == null ? TexturaGloboNasa.cacheMemoria : null;
+    _texturaNasa = carregarTextura == null ? TexturaGloboNasa.cacheMemoria : null;
     _aplicarSnapshotViarioSeDisponivel(notificar: false);
     _servicoElevacao.addListener(_aoAtualizarTilesElevacao);
     _servicoMalhaViaria.addListener(_aoAtualizarMalhaViaria);
@@ -131,11 +126,7 @@ class CenaGloboExplorarViewModel extends ChangeNotifier {
   /// e a cópia offline da malha viária OSM (disparando sincronização em segundo plano se online).
   Future<void> inicializarAssetsSeNecessario() async {
     final precisaMalhaOuTextura = _malha == null || _texturaNasa == null;
-    if (!precisaMalhaOuTextura &&
-        _servicoElevacao.inicializado &&
-        _servicoMalhaViaria.inicializado) {
-      return;
-    }
+    if (!precisaMalhaOuTextura && _servicoElevacao.inicializado && _servicoMalhaViaria.inicializado) return;
 
     _hidratandoAssets = true;
     try {
@@ -152,13 +143,16 @@ class CenaGloboExplorarViewModel extends ChangeNotifier {
         _texturaNasa = resultados[1] as ui.Image;
       }
       _aplicarSnapshotViarioSeDisponivel(notificar: false);
+    } catch (e, stackTrace) {
+      AppLogger.instance.logError('[CenaGloboExplorarViewModel] Falha ao hidratar assets do globo', error: e, stackTrace: stackTrace);
+      return;
     } finally {
       _hidratandoAssets = false;
     }
-    unawaited(
-      _servicoMalhaViaria.sincronizarSeDisponivel(
-        versaoSementeEmbarcada: _malha?.versaoMalhaViaria,
-      ),
+    AppLogger.instance.supervisionar(
+      _servicoMalhaViaria.sincronizarSeDisponivel(versaoSementeEmbarcada: _malha?.versaoMalhaViaria),
+      '[CenaGloboExplorarViewModel] Falha ao sincronizar malha viária offline',
+      classificarRede: true,
     );
     notifyListeners();
   }
@@ -198,32 +192,32 @@ class CenaGloboExplorarViewModel extends ChangeNotifier {
     List<RodoviaRegionalMapa> rodovias,
     List<LocalidadeRegionalMapa> localidades,
     List<PicoRelevoReferencia> picos,
-  ) =>
-      Isolate.run(() => ConstrutorRedeViariaAresta.construir(
-            rodovias: rodovias,
-            localidades: localidades,
-            picos: picos,
-          ));
+  ) => Isolate.run(() => ConstrutorRedeViariaAresta.construir(rodovias: rodovias, localidades: localidades, picos: picos));
 
-  void _agendarConstrucaoRedeViariaBackground(
-    MalhaGeograficaGlobo malhaAlvo,
-    List<PicoRelevoReferencia> picosAlvo,
-    int assinatura,
-  ) {
+  void _agendarConstrucaoRedeViariaBackground(MalhaGeograficaGlobo malhaAlvo, List<PicoRelevoReferencia> picosAlvo, int assinatura) {
     if (identical(_malhaEmConstrucaoBg, malhaAlvo) && _assinaturaEmConstrucaoBg == assinatura) return;
     _malhaEmConstrucaoBg = malhaAlvo;
     _assinaturaEmConstrucaoBg = assinatura;
-    unawaited(_construirRedeEmIsolate(
-      malhaAlvo.rodoviasProximas,
-      malhaAlvo.localidadesProximas,
-      List<PicoRelevoReferencia>.unmodifiable(picosAlvo),
-    ).then((construida) {
-      if (_descartado || !identical(_malha, malhaAlvo)) return;
-      _malhaMemoizada = malhaAlvo;
-      _assinaturaPicosMemoizada = assinatura;
-      _redeViariaMemoizada = construida;
-      notifyListeners();
-    }));
+    _construirRedeEmIsolate(malhaAlvo.rodoviasProximas, malhaAlvo.localidadesProximas, List<PicoRelevoReferencia>.unmodifiable(picosAlvo)).then<void>(
+      (construida) {
+        if (identical(_malhaEmConstrucaoBg, malhaAlvo) && _assinaturaEmConstrucaoBg == assinatura) {
+          _malhaEmConstrucaoBg = null;
+          _assinaturaEmConstrucaoBg = -1;
+        }
+        if (_descartado || !identical(_malha, malhaAlvo)) return;
+        _malhaMemoizada = malhaAlvo;
+        _assinaturaPicosMemoizada = assinatura;
+        _redeViariaMemoizada = construida;
+        notifyListeners();
+      },
+      onError: (Object e, StackTrace st) {
+        if (identical(_malhaEmConstrucaoBg, malhaAlvo) && _assinaturaEmConstrucaoBg == assinatura) {
+          _malhaEmConstrucaoBg = null;
+          _assinaturaEmConstrucaoBg = -1;
+        }
+        AppLogger.instance.logError('[CenaGloboExplorarViewModel] Falha ao construir rede viária em Isolate', error: e, stackTrace: st);
+      },
+    );
   }
 
   /// Obtém em `O(1)` a [RedeViariaArestaGlobo] ativa sem bloquear o Isolate de UI em malhas densas.
@@ -615,15 +609,8 @@ class CenaGloboExplorarViewModel extends ChangeNotifier {
     final proximoLod =
         (controlador.lod + 0.90).clamp(0.0, ControladorCameraGlobo.lodMaximo);
     if (!controlador.modo3D && posicaoToque != null) {
-      final coord = controlador.converterTelaParaCoordenada2D(
-        pontoTela: posicaoToque,
-        tamanhoTela: tamanhoTela,
-      );
-      controlador.iniciarVooParabolico(
-        destinoLat: coord.latitude,
-        destinoLon: coord.longitude,
-        destinoLod: proximoLod,
-      );
+      final coord = controlador.converterTelaParaCoordenada2D(pontoTela: posicaoToque, tamanhoTela: tamanhoTela);
+      controlador.iniciarVooParabolico(destinoLat: coord.latitude, destinoLon: coord.longitude, destinoLod: proximoLod);
       return;
     }
     controlador.iniciarVooParabolico(

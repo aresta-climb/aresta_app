@@ -2328,6 +2328,12 @@ class Translations$sistema$pt_BR {
 
 	/// pt-BR: 'Tentar Novamente'
 	String get migracaoTentarNovamente => 'Tentar Novamente';
+
+	/// pt-BR: 'Entrar no Modo Experimental?'
+	String get confirmarPreviaTitulo => 'Entrar no Modo Experimental?';
+
+	/// pt-BR: 'Você está prestes a conectar o aplicativo à sessão ou servidor experimental "{alvo}". Deseja continuar?'
+	String confirmarPreviaCorpo({required Object alvo}) => 'Você está prestes a conectar o aplicativo à sessão ou servidor experimental "${alvo}". Deseja continuar?';
 }
 
 // Path: traducao_croqui
@@ -3292,6 +3298,8 @@ extension on Translations {
 			'sistema.migracaoTitulo' => 'ATUALIZAÇÃO DE BASE DE DADOS',
 			'sistema.migracaoCorpo' => 'Esta nova versão do aplicativo inclui atualizações estruturais no catálogo de croquis e precisa sincronizar pela internet uma única vez.',
 			'sistema.migracaoTentarNovamente' => 'Tentar Novamente',
+			'sistema.confirmarPreviaTitulo' => 'Entrar no Modo Experimental?',
+			'sistema.confirmarPreviaCorpo' => ({required Object alvo}) => 'Você está prestes a conectar o aplicativo à sessão ou servidor experimental "${alvo}". Deseja continuar?',
 			'traducao_croqui.traduzidoPorIa' => 'Traduzido por IA',
 			'traducao_croqui.traducaoDesatualizada' => 'Tradução pode estar desatualizada',
 			'traducao_croqui.verOriginal' => 'Ver original',

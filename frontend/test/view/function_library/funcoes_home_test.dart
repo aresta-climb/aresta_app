@@ -53,6 +53,7 @@ void main() {
   late DatasetRepository mockRepo;
   late EditorDeCroqui mockEditor;
   late SyncService mockSync;
+  late HomeViewModel homeViewModel;
   late Directory tempDir;
 
   setUpAll(() {
@@ -72,9 +73,14 @@ void main() {
     mockRepo = DatasetRepository(editorDeCroqui: mockEditor);
     mockSync = SyncService(datasetRepository: mockRepo);
     mockSync.syncStatus.value = SyncStatus.updated;
+    homeViewModel = HomeViewModel(
+      datasetRepo: mockRepo,
+      syncService: mockSync,
+    );
   });
 
   tearDown(() async {
+    homeViewModel.dispose();
     AppLogger.resetForTesting();
     try {
       if (tempDir.existsSync()) {
@@ -90,8 +96,7 @@ void main() {
           builder: (context) {
             return buildHomeBody(
               context,
-              mockRepo,
-              mockSync,
+              homeViewModel,
               (index) {}, // onSwitchTab
             );
           },
@@ -1218,6 +1223,117 @@ void main() {
         expect(
           compararPicosPorProximidade(comTempoEmpatadoMaisPerto, comTempoCurto),
           lessThan(0),
+        );
+      },
+    );
+
+    testWidgets(
+      'handlePicoSelection bloqueia botão Voltar durante carregamento e remove apenas sua DialogRoute via removeRoute mesmo se o contexto chamador desmontar',
+      (WidgetTester tester) async {
+        final liberarRede = Completer<http.Response>();
+        final croquiRemoto = Croqui(
+          id: 'pico_blindado',
+          nome: 'Pico Blindado',
+          picos: [Pico(nome: 'Pico Blindado')],
+        );
+        final clienteLento = ClienteHttpAresta.paraTestes(
+          MockClient((_) => liberarRede.future),
+        );
+        final repoLento = DatasetRepository(
+          editorDeCroqui: mockEditor,
+          servicoCroquiOnline: ServicoCroquiOnline(
+            client: clienteLento,
+            sessaoOnline: mockRepo.gerenciadorSessaoOnline,
+          ),
+        );
+        repoLento.indiceData.value = Indice(
+          croquis: [
+            ResumoCroqui(
+              id: 'pico_blindado',
+              nome: 'Pico Blindado',
+              caminhoRelativo: 'picos/pico_blindado/compilado.binarypb',
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: repoLento,
+              syncService: mockSync,
+            ),
+          ),
+        );
+        await tester.pump();
+
+        // Monta um widget efêmero cujo BuildContext será desmontado enquanto getCroqui ainda aguarda
+        final mostrarEfemero = ValueNotifier<bool>(true);
+        addTearDown(mostrarEfemero.dispose);
+        final navRaiz = Navigator.of(
+          tester.element(find.byType(TreeNavigationWrapper)),
+          rootNavigator: true,
+        );
+        late BuildContext ctxModalEfemero;
+        final rotaModal = MaterialPageRoute<void>(
+          builder: (_) => ValueListenableBuilder<bool>(
+            valueListenable: mostrarEfemero,
+            builder: (_, ativo, _) {
+              if (!ativo) return const SizedBox.shrink();
+              return Builder(
+                builder: (ctx) {
+                  ctxModalEfemero = ctx;
+                  return const Scaffold(body: Text('Rota Efemera'));
+                },
+              );
+            },
+          ),
+        );
+        unawaited(navRaiz.push(rotaModal));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('Rota Efemera'), findsOneWidget);
+
+        late Future<void> futuroSelecao;
+        await tester.runAsync(() async {
+          futuroSelecao = handlePicoSelection(
+            ctxModalEfemero,
+            repoLento,
+            'pico_blindado',
+            source: 'busca_global',
+          );
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        });
+        await tester.pump();
+
+        // 1. Spinner visível e protegido contra botão Voltar (PopScope(canPop: false))
+        expect(find.byType(CircularProgressIndicator), findsWidgets);
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        expect(find.byType(CircularProgressIndicator), findsWidgets);
+
+        // 2. Desmonta o contexto chamador ANTES do término de getCroqui
+        mostrarEfemero.value = false;
+        navRaiz.removeRoute(rotaModal);
+        await tester.pump();
+        expect(ctxModalEfemero.mounted, isFalse);
+
+        // 3. Libera a rede: o spinner DEVE ser removido (sem travar a tela nem dar pop na rota raiz '/') e navegar para PicoNode!
+        await tester.runAsync(() async {
+          liberarRede.complete(
+            http.Response.bytes(croquiRemoto.writeToBuffer(), 200),
+          );
+          await futuroSelecao;
+          await Future<void>.delayed(const Duration(milliseconds: 350));
+        });
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(find.byType(TreeNavigationWrapper), findsOneWidget);
+        expect(
+          TreeNavigationWrapper.currentTreeController?.currentNode,
+          isA<PicoNode>(),
         );
       },
     );

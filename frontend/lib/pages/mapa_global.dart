@@ -131,34 +131,42 @@ class _MapaGlobalPageState extends State<MapaGlobalPage> {
   }
 
   Future<void> _centralizarNoUsuario({required bool solicitadoPeloBotao}) async {
-    final resultado = await _viewModel.consultarLocalizacaoUsuario(
-      solicitadoPeloBotao: solicitadoPeloBotao,
-    );
-    if (!mounted) return;
-
-    final coord = resultado.coordenada;
-    if (coord != null && _controladorMapa != null) {
-      await _controladorMapa!.animateCamera(
-        CameraUpdate.newCameraPosition(
-          CameraPosition(
-            target: LatLng(coord.latitude, coord.longitude),
-            zoom: 7.0,
-          ),
-        ),
+    try {
+      final resultado = await _viewModel.consultarLocalizacaoUsuario(
+        solicitadoPeloBotao: solicitadoPeloBotao,
       );
-      return;
-    }
+      if (!mounted) return;
 
-    final aviso = resultado.aviso;
-    if (aviso != null) {
-      ScaffoldMessenger.of(context)
-        ..clearSnackBars()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(aviso),
-            duration: const Duration(seconds: 3),
+      final coord = resultado.coordenada;
+      if (coord != null && _controladorMapa != null) {
+        await _controladorMapa!.animateCamera(
+          CameraUpdate.newCameraPosition(
+            CameraPosition(
+              target: LatLng(coord.latitude, coord.longitude),
+              zoom: 7.0,
+            ),
           ),
         );
+        return;
+      }
+
+      final aviso = resultado.aviso;
+      if (aviso != null) {
+        ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(aviso),
+              duration: const Duration(seconds: 3),
+            ),
+          );
+      }
+    } catch (erro, stackTrace) {
+      _viewModel.registrarErro(
+        'Falha ao centralizar câmera no usuário no Mapa Global',
+        erro: erro,
+        stackTrace: stackTrace,
+      );
     }
   }
 

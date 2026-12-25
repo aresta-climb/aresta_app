@@ -4,6 +4,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/foundation.dart';
+import '../../utils/matematica_layout_segura.dart';
 import 'geometria_geoide_globo.dart';
 
 export 'geometria_geoide_globo.dart';
@@ -252,6 +253,9 @@ class ControladorCameraGlobo extends ChangeNotifier {
     required Offset pontoFocalTela,
     required Size tamanhoTela,
   }) {
+    if (!fatorEscala.isFinite || fatorEscala <= 0 || !tamanhoTela.width.isFinite || !tamanhoTela.height.isFinite || tamanhoTela.width <= 0 || tamanhoTela.height <= 0) {
+      return;
+    }
     _ultimoTamanhoTela = tamanhoTela;
     _vooAtivo = null;
     _velLon = 0.0;
@@ -260,18 +264,14 @@ class ControladorCameraGlobo extends ChangeNotifier {
     if (!_modo3D) {
       final cy = calcularCentroVerticalOptico(tamanhoTela);
       final escalaAntes = calcularEscala2D(tamanhoTela);
-      _latitudeCentral =
-          _limitarLatitude2D(_latitudeCentral, tamanhoTela, cy, escalaAntes);
-      final lonAncora = _longitudeCentral +
-          ((pontoFocalTela.dx - tamanhoTela.width * 0.5) / escalaAntes) /
-              _grausParaRad;
-      final latAncora = _latitudeCentral +
-          ((cy - pontoFocalTela.dy) / escalaAntes) / _grausParaRad;
+      _latitudeCentral = _limitarLatitude2D(_latitudeCentral, tamanhoTela, cy, escalaAntes);
+      final lonAncora = _longitudeCentral + ((pontoFocalTela.dx - tamanhoTela.width * 0.5) / escalaAntes) / _grausParaRad;
+      final latAncora = _latitudeCentral + ((cy - pontoFocalTela.dy) / escalaAntes) / _grausParaRad;
 
       final razaoTotal = _escalaMaxima2D / _escalaMinima2D(tamanhoTela);
-      final deltaLod =
-          lodMaximo * (math.log(fatorEscala) / math.log(razaoTotal));
-      _lod = (_lod + deltaLod).clamp(lodMinimo, lodMaximo);
+      if (!razaoTotal.isFinite || razaoTotal <= 1.0) return;
+      final deltaLod = lodMaximo * (math.log(fatorEscala) / math.log(razaoTotal));
+      _lod = clampSeguro(_lod + deltaLod, lodMinimo, lodMaximo);
 
       final escalaDepois = calcularEscala2D(tamanhoTela);
       _longitudeCentral = GeometriaGeoideGlobo.normalizarLongitude(
@@ -301,7 +301,7 @@ class ControladorCameraGlobo extends ChangeNotifier {
             )
           : null;
       final deltaLod = math.log(fatorEscala) / math.log(7.6);
-      _lod = (_lod + deltaLod).clamp(lodMinimo, lodMaximo);
+      _lod = clampSeguro(_lod + deltaLod, lodMinimo, lodMaximo);
       if (ancora3D != null) {
         final grausPorPx = (1.0 / raioAparentePx) / _grausParaRad;
         final cosTilt =
@@ -501,18 +501,12 @@ class ControladorCameraGlobo extends ChangeNotifier {
     return minEsc * math.pow(maxEsc / minEsc, t).toDouble();
   }
 
-  double _limitarLatitude2D(
-    double latitudeAlvo,
-    Size tamanhoTela, [
-    double? cyPre,
-    double? escalaPre,
-  ]) {
+  double _limitarLatitude2D(double latitudeAlvo, Size tamanhoTela, [double? cyPre, double? escalaPre]) {
     final cy = cyPre ?? calcularCentroVerticalOptico(tamanhoTela);
     final escala2D = escalaPre ?? calcularEscala2D(tamanhoTela);
     final limiteSuperior = 85.0 - (cy / escala2D) / _grausParaRad;
-    final limiteInferior =
-        -85.0 + ((tamanhoTela.height - cy) / escala2D) / _grausParaRad;
-    return latitudeAlvo.clamp(limiteInferior, limiteSuperior);
+    final limiteInferior = -85.0 + ((tamanhoTela.height - cy) / escala2D) / _grausParaRad;
+    return clampSeguro(latitudeAlvo, limiteInferior, limiteSuperior, padraoNaoFinito: 0.0);
   }
 
   /// Converte um ponto em pixels na tela para `(latitude, longitude)` exatos no plano 2D atual.

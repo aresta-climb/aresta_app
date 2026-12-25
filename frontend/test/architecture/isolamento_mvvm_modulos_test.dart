@@ -84,6 +84,7 @@ void main() {
         'lib/utils/construtor_rede_viaria_aresta.dart',
         'lib/utils/extrator_curvas_nivel_mundo.dart',
         'lib/utils/geometria_clipping_mapa.dart',
+        'lib/utils/matematica_layout_segura.dart',
         'lib/utils/modelos_apresentacao_via.dart',
         'lib/utils/extrator_detalhes_tecnicos_via.dart',
       ];
@@ -149,6 +150,7 @@ void main() {
         'lib/utils/construtor_rede_viaria_aresta.dart',
         'lib/utils/extrator_curvas_nivel_mundo.dart',
         'lib/utils/geometria_clipping_mapa.dart',
+        'lib/utils/matematica_layout_segura.dart',
         'lib/utils/modelos_apresentacao_via.dart',
         'lib/utils/extrator_detalhes_tecnicos_via.dart',
         'lib/services/autenticacao',

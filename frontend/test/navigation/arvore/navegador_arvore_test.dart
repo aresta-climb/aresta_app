@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/navigation/arvore/modelo_arvore_navegacao.dart';
 import 'package:frontend/navigation/arvore/navegador_arvore.dart';
@@ -110,5 +111,71 @@ void main() {
       controller.podarNosMapaGlobal();
       expect(notificacoes, 1);
     });
+
+    test(
+      'registrarInterceptadorSaida preserva interceptador em subpáginas e conclui transição alvo (goHome, goBack ou navigateTo externo) ao autorizar',
+      () {
+        const picoA = PicoNode(cragId: 'pico_a', parent: BrowseNode(HomeNode()));
+        const setorA = SetorNode(
+          cragId: 'pico_a',
+          setorNome: 'Setor 1',
+          parent: picoA,
+        );
+        const viaA = ViaNode(
+          cragId: 'pico_a',
+          setorNome: 'Setor 1',
+          escaladaNome: 'Via 1',
+          parent: setorA,
+        );
+
+        final controller = TreeNavigationController(
+          estadoInicial: const ArvoreNavegacao(noAtual: picoA),
+        );
+
+        VoidCallback? acaoProsseguirPendente;
+        int acionamentos = 0;
+        // Substituir interceptador existente para o mesmo nó remove o anterior sem duplicar
+        controller.registrarInterceptadorSaida(picoA, (_) => false);
+        controller.registrarInterceptadorSaida(picoA, (prosseguir) {
+          acionamentos++;
+          acaoProsseguirPendente = prosseguir;
+          return true;
+        });
+
+        // 1. Navegar para Setor e Via do mesmo Pico NÃO dispara o interceptador
+        controller.navigateTo(setorA);
+        controller.navigateTo(viaA);
+        expect(acionamentos, equals(0));
+        expect(controller.currentNode, isA<ViaNode>());
+
+        // 2. Voltar de Via para Setor (ainda dentro de picoA) NÃO dispara o interceptador
+        expect(controller.goBack(), isTrue);
+        expect(acionamentos, equals(0));
+        expect(controller.currentNode, isA<SetorNode>());
+
+        // 3. Acionar goHome() a partir de ViaNode intercepta a saída de picoA e, ao confirmar, vai DIRETO para HomeNode!
+        controller.navigateTo(viaA);
+        controller.goHome();
+        expect(acionamentos, equals(1));
+        expect(controller.currentNode, isA<ViaNode>());
+
+        acaoProsseguirPendente!();
+        expect(controller.currentNode, isA<HomeNode>());
+
+        // 4. Re-registrar e trocar de aba (navigateTo ComunidadeNode) também intercepta e conclui a ida para ComunidadeNode
+        controller.navigateTo(picoA);
+        controller.registrarInterceptadorSaida(picoA, (prosseguir) {
+          acionamentos++;
+          acaoProsseguirPendente = prosseguir;
+          return true;
+        });
+        controller.navigateTo(const ComunidadeNode(HomeNode()));
+        expect(acionamentos, equals(2));
+        expect(controller.currentNode, isA<PicoNode>());
+
+        acaoProsseguirPendente!();
+        expect(controller.currentNode, isA<ComunidadeNode>());
+      },
+    );
   });
 }

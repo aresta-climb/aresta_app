@@ -9,6 +9,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 import 'package:frontend/application_managers/segundo_plano/despachante_segundo_plano.dart';
+import 'package:frontend/application_managers/feedback/caso_uso_enviar_feedback.dart';
 import 'package:frontend/application_managers/feedback/orquestrador_feedback.dart';
 import 'package:frontend/constants/legal_version.g.dart';
 import 'package:frontend/navigation/funcoes_navegacao.dart';
@@ -128,17 +129,21 @@ void main() async {
 
     registrarOuvintesLiveReload(editorDeCroqui, datasetRepo, syncService);
 
-    // Sincronização inicial na inicialização (já com Sentry ativo)
+    // Sincronização inicial na inicialização (já com Sentry ativo e respeitando aceite dos Termos)
     final needsMigration = await setupAppServices(
       datasetRepo,
       syncService,
       syncDinamicoService: syncDinamicoService,
+      acceptedLegalVersion: acceptedLegalVersion,
+      versaoLegalExigida: kLegalVersion,
     );
     final resolucaoColdStart = needsMigration
         ? null
         : resolverDestinoInicialColdStart(
             datasetRepo,
             syncService: syncService,
+            acceptedLegalVersion: acceptedLegalVersion,
+            versaoLegalExigida: kLegalVersion,
           );
 
     runApp(
@@ -203,6 +208,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   late bool _aguardandoColdStart;
   ResultadoResolucaoColdStart? _resultadoColdStart;
   NetworkFeedbackTrigger? _networkFeedbackTrigger;
+  FeedbackController? _feedbackControllerRaiz;
   SincronizadorIdiomaPerfil? _sincronizadorIdiomaPerfil;
   bool _appEmPrimeiroPlano = true;
   int _geracaoCicloVidaDinamico = 0;
@@ -258,7 +264,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       _aoExpirarSessaoExperimental,
     );
 
-    if (!_needsMigration) {
+    if (!_needsMigration && _hasAcceptedTerms) {
       widget.syncDinamicoService?.iniciarAgendamentoPeriodico();
     }
 
@@ -296,7 +302,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     if (oldWidget.syncDinamicoService != widget.syncDinamicoService) {
       _geracaoCicloVidaDinamico++;
       oldWidget.syncDinamicoService?.pararAgendamentoPeriodico();
-      if (!_needsMigration && _appEmPrimeiroPlano) {
+      if (!_needsMigration && _hasAcceptedTerms && _appEmPrimeiroPlano) {
         widget.syncDinamicoService?.iniciarAgendamentoPeriodico();
       }
     }
@@ -311,8 +317,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     if (dinamico == null) return;
     switch (state) {
       case AppLifecycleState.resumed:
-        if (!_needsMigration) {
-          unawaited(_retomarSyncDinamicoNoPrimeiroPlano(dinamico));
+        if (!_needsMigration && _hasAcceptedTerms) {
+          AppLogger.instance.supervisionar(
+            _retomarSyncDinamicoNoPrimeiroPlano(dinamico),
+            '[MyApp] Falha ao retomar SyncDinamicoService no primeiro plano',
+            classificarRede: true,
+          );
         }
       case AppLifecycleState.paused:
       case AppLifecycleState.inactive:
@@ -329,6 +339,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     if (await widget.syncService.isNetworkDisabled()) return;
     if (!mounted ||
         _needsMigration ||
+        !_hasAcceptedTerms ||
         !_appEmPrimeiroPlano ||
         geracao != _geracaoCicloVidaDinamico ||
         !identical(widget.syncDinamicoService, dinamico)) {
@@ -340,6 +351,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   @override
   void dispose() {
     _geracaoCicloVidaDinamico++;
+    _feedbackControllerRaiz = null;
     WidgetsBinding.instance.removeObserver(this);
     widget.syncDinamicoService?.pararAgendamentoPeriodico();
     widget.datasetRepo.editorDeCroqui.notificadorSessaoExpirada.removeListener(
@@ -348,6 +360,18 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     _networkFeedbackTrigger?.dispose();
     _sincronizadorIdiomaPerfil?.dispose();
     super.dispose();
+  }
+
+  @override
+  Future<bool> didPopRoute() async {
+    final controladorFeedback = _feedbackControllerRaiz;
+    if ((controladorFeedback?.isVisible ?? false) ||
+        SubmitFeedbackUseCase.isFeedbackOpen.value) {
+      controladorFeedback?.hide();
+      SubmitFeedbackUseCase.isFeedbackOpen.value = false;
+      return true;
+    }
+    return super.didPopRoute();
   }
 
   /// Intercepta notificações de rota enviadas pelo canal nativo do Flutter (`SystemChannels.navigation`)
@@ -382,9 +406,22 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       'accepted_legal_timestamp',
       DateTime.now().toIso8601String(),
     );
+    if (!mounted) return;
     setState(() {
       _acceptedLegalVersion = kLegalVersion;
     });
+    if (!_needsMigration) {
+      widget.syncService.syncIndex();
+      final dinamico = widget.syncDinamicoService;
+      if (dinamico != null) {
+        dinamico.iniciarAgendamentoPeriodico();
+        AppLogger.instance.supervisionar(
+          _retomarSyncDinamicoNoPrimeiroPlano(dinamico),
+          '[MyApp] Falha ao iniciar SyncDinamicoService após aceite dos Termos',
+          classificarRede: true,
+        );
+      }
+    }
   }
 
   bool get _hasAcceptedTerms => _acceptedLegalVersion >= kLegalVersion;
@@ -417,6 +454,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                 linkInicialProcessado: _resultadoColdStart?.linkInicialProcessado,
                 mensagemAvisoInicial: _resultadoColdStart?.mensagemAvisoInicial,
                 itemSemConexaoInicial: _resultadoColdStart?.itemSemConexaoInicial,
+                linkPreviaPendenteConfirmacao:
+                    _resultadoColdStart?.linkPreviaPendenteConfirmacao,
                 key: TreeNavigationWrapper.navKey,
               ),
             ),
@@ -463,7 +502,11 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                           brightness: Brightness.dark,
                           extensions: const [AppColors.dark],
                         ),
-                        child: customFeedbackBuilder(context, onSubmit, scrollController),
+                        child: customFeedbackBuilder(
+                          context,
+                          onSubmit,
+                          scrollController,
+                        ),
                       );
                     },
                     themeMode: ThemeMode.dark,
@@ -495,69 +538,90 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                         Colors.yellow,
                       ],
                     ),
-                    localizationsDelegates: [GlobalFeedbackLocalizationsDelegate()],
+                    localizationsDelegates: [
+                      GlobalFeedbackLocalizationsDelegate(),
+                    ],
                     localeOverride: idiomaAtual.localeFeedbackCompativel,
-                    child: MaterialApp(
-                      navigatorKey: appNavigatorKey,
-                      title: 'Aresta Climb',
-                      debugShowCheckedModeBanner: false,
-                      locale: idiomaAtual.locale,
-                      supportedLocales: AppLocaleUtils.supportedLocales,
-                      localizationsDelegates:
-                          GlobalMaterialLocalizations.delegates,
-                      themeMode: ThemeMode.dark, // Temporário: fixado em dark mode
-                      theme: construirTemaClaro(),
-                      darkTheme: construirTemaEscuro(),
-                      // Força o Navigator raiz a inicializar sempre apenas a rota '/' (home),
-                      // mesmo que a engine informe um defaultRouteName externo em Cold Start.
-                      routes: <String, WidgetBuilder>{
-                        Navigator.defaultRouteName: _construirTelaRaiz,
-                      },
-                      onGenerateInitialRoutes: (String initialRouteName) {
-                        return Navigator.defaultGenerateInitialRoutes(
-                          appNavigatorKey.currentState!,
-                          Navigator.defaultRouteName,
+                    child: Builder(
+                      builder: (feedbackContext) {
+                        _feedbackControllerRaiz = BetterFeedback.of(
+                          feedbackContext,
                         );
-                      },
-                      // Banner global para modo experimental/editor que persiste em todas as telas
-                      builder: (context, child) {
-                        Widget effectiveChild = child!;
+                        return MaterialApp(
+                          navigatorKey: appNavigatorKey,
+                          title: 'Aresta Climb',
+                          debugShowCheckedModeBanner: false,
+                          locale: idiomaAtual.locale,
+                          supportedLocales: AppLocaleUtils.supportedLocales,
+                          localizationsDelegates:
+                              GlobalMaterialLocalizations.delegates,
+                          themeMode:
+                              ThemeMode.dark, // Temporário: fixado em dark mode
+                          theme: construirTemaClaro(),
+                          darkTheme: construirTemaEscuro(),
+                          // Força o Navigator raiz a inicializar sempre apenas a rota '/' (home),
+                          // mesmo que a engine informe um defaultRouteName externo em Cold Start.
+                          routes: <String, WidgetBuilder>{
+                            Navigator.defaultRouteName: _construirTelaRaiz,
+                          },
+                          onGenerateInitialRoutes: (String initialRouteName) {
+                            return Navigator.defaultGenerateInitialRoutes(
+                              appNavigatorKey.currentState!,
+                              Navigator.defaultRouteName,
+                            );
+                          },
+                          // Banner global para modo experimental/editor que persiste em todas as telas
+                          builder: (context, child) {
+                            Widget effectiveChild = child!;
 
-                        if (_needsMigration && _hasAcceptedTerms) {
-                          effectiveChild = DatabaseMigrationScreen(
-                            syncService: widget.syncService,
-                            onMigrationComplete: () {
-                              setState(() {
-                                _needsMigration = false;
-                              });
-                              final dinamico = widget.syncDinamicoService;
-                              if (dinamico != null) {
-                                unawaited(
-                                  _retomarSyncDinamicoNoPrimeiroPlano(dinamico),
-                                );
-                              }
-                            },
-                          );
-                        }
-
-                        return AppVersionChecker(
-                          remoteConfigService: widget.remoteConfigService,
-                          child: Stack(
-                            children: [
-                              effectiveChild,
-                              BannerModoExperimental(
-                                editorDeCroqui: widget.datasetRepo.editorDeCroqui,
-                                onSairModoExperimental: () async {
-                                  await widget.datasetRepo.editorDeCroqui.nukeExperimentalData();
-                                  await widget.datasetRepo.init();
-                                  final navContext = TreeNavigationWrapper.navKey.currentContext;
-                                  if (navContext != null && navContext.mounted) {
-                                    AppNav.home(navContext);
+                            if (_needsMigration && _hasAcceptedTerms) {
+                              effectiveChild = DatabaseMigrationScreen(
+                                syncService: widget.syncService,
+                                onMigrationComplete: () {
+                                  setState(() {
+                                    _needsMigration = false;
+                                  });
+                                  final dinamico = widget.syncDinamicoService;
+                                  if (dinamico != null) {
+                                    AppLogger.instance.supervisionar(
+                                      _retomarSyncDinamicoNoPrimeiroPlano(
+                                        dinamico,
+                                      ),
+                                      '[MyApp] Falha ao retomar SyncDinamicoService após migração',
+                                      classificarRede: true,
+                                    );
                                   }
                                 },
+                              );
+                            }
+
+                            return AppVersionChecker(
+                              remoteConfigService: widget.remoteConfigService,
+                              child: Stack(
+                                children: [
+                                  effectiveChild,
+                                  BannerModoExperimental(
+                                    editorDeCroqui:
+                                        widget.datasetRepo.editorDeCroqui,
+                                    onSairModoExperimental: () async {
+                                      await widget
+                                          .datasetRepo
+                                          .editorDeCroqui
+                                          .nukeExperimentalData();
+                                      await widget.datasetRepo.init();
+                                      final navContext = TreeNavigationWrapper
+                                          .navKey
+                                          .currentContext;
+                                      if (navContext != null &&
+                                          navContext.mounted) {
+                                        AppNav.home(navContext);
+                                      }
+                                    },
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
+                            );
+                          },
                         );
                       },
                     ),

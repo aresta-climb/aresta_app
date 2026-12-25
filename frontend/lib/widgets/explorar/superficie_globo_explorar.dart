@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../../data/modelos/modelos_clima_pico.dart';
+import '../../utils/matematica_layout_segura.dart';
 import '../../data/modelos/modelos_rede_viaria_aresta.dart';
 import '../../view/view_models/cena_globo_explorar_view_model.dart';
 import 'botao_camada_clima_mapa.dart';
@@ -199,7 +200,11 @@ class _SuperficieGloboExplorarState extends State<SuperficieGloboExplorar>
     _ultimoInstante = decorrido;
     final dt = anterior == null
         ? 0.0166
-        : ((decorrido - anterior).inMicroseconds / 1e6).clamp(0.004, 0.05);
+        : clampSeguro(
+            (decorrido - anterior).inMicroseconds / 1e6,
+            0.004,
+            0.05,
+          );
 
     _cena.avancarQuadro(
       dtSegundos: dt,
@@ -287,9 +292,17 @@ class _SuperficieGloboExplorarState extends State<SuperficieGloboExplorar>
                   widget.controlador.iniciarInteracaoManual();
                 },
                 onScaleUpdate: (detalhes) {
-                  final fatorIncremental =
-                      detalhes.scale / _escalaAnteriorPinch;
-                  _escalaAnteriorPinch = detalhes.scale;
+                  final escalaValida =
+                      detalhes.scale.isFinite &&
+                      detalhes.scale > 0 &&
+                      _escalaAnteriorPinch.isFinite &&
+                      _escalaAnteriorPinch > 0;
+                  final fatorIncremental = escalaValida
+                      ? detalhes.scale / _escalaAnteriorPinch
+                      : 1.0;
+                  if (detalhes.scale.isFinite && detalhes.scale > 0) {
+                    _escalaAnteriorPinch = detalhes.scale;
+                  }
                   widget.controlador.aplicarGestoContinuo(
                     dxPx: detalhes.focalPointDelta.dx,
                     dyPx: detalhes.focalPointDelta.dy,

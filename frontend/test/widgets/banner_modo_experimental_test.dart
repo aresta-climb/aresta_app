@@ -118,4 +118,62 @@ void main() {
     expect(find.byType(BannerModoExperimental), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 400));
   });
+
+  testWidgets(
+    'didUpdateWidget migra ouvinte de pulso ao substituir instância de EditorDeCroqui',
+    (WidgetTester tester) async {
+      final editorA = EditorDeCroqui()..isExperimentalMode.value = true;
+      final editorB = EditorDeCroqui()..isExperimentalMode.value = true;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Stack(
+              children: [
+                BannerModoExperimental(
+                  key: const ValueKey('banner_swap'),
+                  editorDeCroqui: editorA,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Stack(
+              children: [
+                BannerModoExperimental(
+                  key: const ValueKey('banner_swap'),
+                  editorDeCroqui: editorB,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      Color obterCorFundoAtual() {
+        final container = tester.widgetList<Container>(find.byType(Container)).first;
+        return container.color!;
+      }
+
+      final corRepouso = obterCorFundoAtual();
+
+      // Pulso no editor antigo não deve animar o banner
+      editorA.dispararPulsoRecarregamento();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(obterCorFundoAtual(), equals(corRepouso));
+
+      // Pulso no novo editor deve animar o banner
+      editorB.dispararPulsoRecarregamento();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(obterCorFundoAtual(), isNot(equals(corRepouso)));
+      await tester.pump(const Duration(milliseconds: 500));
+    },
+  );
 }

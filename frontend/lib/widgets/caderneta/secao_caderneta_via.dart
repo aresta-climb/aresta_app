@@ -37,20 +37,40 @@ class SecaoCadernetaVia extends StatefulWidget {
 }
 
 class _SecaoCadernetaViaState extends State<SecaoCadernetaVia> {
-  late final SecaoCadernetaViaViewModel _viewModel;
+  late SecaoCadernetaViaViewModel _viewModel;
   bool _gerenciaCicloVida = false;
 
   @override
   void initState() {
     super.initState();
+    _vincularViewModel();
+  }
+
+  void _vincularViewModel() {
     if (widget.viewModel != null) {
       _viewModel = widget.viewModel!;
+      _gerenciaCicloVida = false;
     } else {
       _viewModel = SecaoCadernetaViaViewModel(
         escalada: widget.escalada,
         cragId: widget.cragId,
       );
       _gerenciaCicloVida = true;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant SecaoCadernetaVia oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final trocouViewModelExterno =
+        !identical(oldWidget.viewModel, widget.viewModel);
+    final trocouEscaladaSemExterno =
+        widget.viewModel == null && oldWidget.escalada != widget.escalada;
+    if (trocouViewModelExterno || trocouEscaladaSemExterno) {
+      if (_gerenciaCicloVida) {
+        _viewModel.dispose();
+      }
+      _vincularViewModel();
     }
   }
 

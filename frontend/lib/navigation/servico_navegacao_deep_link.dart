@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../i18n/generated/strings.g.dart';
+import '../main.dart' show appNavigatorKey;
 import '../services/editor_croqui.dart';
 import '../services/firebase/app_logger.dart';
 import '../services/firebase/performance_telemetria.dart';
@@ -13,6 +14,7 @@ import '../services/http/servico_download_segundo_plano.dart';
 import '../services/http/sync_service.dart';
 import '../services/repositorio_dataset.dart';
 import '../widgets/bottom_sheets/modal_croqui_sem_conexao.dart';
+import '../widgets/modal_confirmacao_previa_experimental.dart';
 import 'analisador_rotas_deep_link.dart';
 import 'arvore_navegacao.dart';
 import 'localizador_destino_uid.dart';
@@ -153,13 +155,26 @@ class DeepLinkNavigatorService {
 
     final codigoPrevia = EditorDeCroqui.extrairCodigoPreviaDeLink(link);
     if (codigoPrevia != null) {
+      final codigoFormatado = EditorDeCroqui.formatarCodigo(codigoPrevia);
+      final ctxModal = (context != null && context.mounted)
+          ? context
+          : appNavigatorKey.currentContext;
+      if (ctxModal != null && ctxModal.mounted) {
+        final confirmado = await ModalConfirmacaoPreviaExperimental.confirmar(
+          ctxModal,
+          identificadorAlvo: codigoFormatado.toUpperCase(),
+        );
+        if (!confirmado) return false;
+      }
+
       final conector = conectorSessaoPrevia ?? _conectarSessaoPreviaPadrao;
       final idCroqui = await conector(codigoPrevia);
       if (idCroqui == null) {
-        final msg = t.sistema.previaFalhaConectar(codigo: EditorDeCroqui.formatarCodigo(codigoPrevia));
+        final msg = t.sistema.previaFalhaConectar(codigo: codigoFormatado);
         _notificarAviso(msg, mensageiro, corErro);
         return false;
       }
+      _fecharRotasImperativasSobrepostas(tipoStart);
       if (idCroqui.isNotEmpty) {
         treeController.navigateTo(
           PicoNode(cragId: idCroqui, parent: const HomeNode()),
@@ -229,6 +244,36 @@ class DeepLinkNavigatorService {
       return false;
     }
 
+    if (diagnostico.semConexaoSemItemLocal) {
+      cronometro.stop();
+      final int duracaoErroMs = _calcularDuracaoTelemetria(
+        tipoStart,
+        cronometro.elapsedMilliseconds,
+      );
+
+      AppLogger.instance.logAviso(
+        'Deep Link com UID inédito bloqueado por falta de conexão: "$uid"',
+      );
+
+      await ServicoPerformance.instancia.registrarAberturaDeepLink(
+        idCroqui: uid,
+        destino: 'uid_desconhecido',
+        sucesso: false,
+        tipoStart: tipoStart ?? 'warm_start',
+        duracaoMs: duracaoErroMs,
+        origemLink: rota.origemLink,
+        abrirMapa: rota.abrirMapa,
+        motivoErro: 'uid_inedito_sem_conexao',
+        parametrosUtm: parametrosUtm,
+        servicoTelemetria: telemetryService,
+      );
+
+      if (notificarFalha) {
+        _notificarAviso(t.comum.semConexao, mensageiro, corErro);
+      }
+      return false;
+    }
+
     final destino = diagnostico.destino;
     if (destino == null) {
       cronometro.stop();
@@ -267,6 +312,7 @@ class DeepLinkNavigatorService {
                 ? 'offline'
                 : 'memoria');
 
+    _fecharRotasImperativasSobrepostas(tipoStart);
     treeController.navigateTo(destino.noNavegacao);
     await ServicoPerformance.instancia.concluirMedicaoPosFrame(
       cronometro,
@@ -290,6 +336,12 @@ class DeepLinkNavigatorService {
       },
     );
     return true;
+  }
+
+  void _fecharRotasImperativasSobrepostas(String? tipoStart) {
+    if (tipoStart == 'warm_start') {
+      appNavigatorKey.currentState?.popUntil((route) => route.isFirst);
+    }
   }
 
   void _notificarAviso(

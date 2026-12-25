@@ -3,6 +3,8 @@
 
 import 'no_navegacao.dart';
 import 'nos_globais.dart';
+import 'nos_modais.dart';
+import 'nos_pico.dart';
 
 /// Modelo de domínio puro e imutável que representa o estado e as regras estruturais
 /// da árvore de navegação do aplicativo.
@@ -115,6 +117,75 @@ class ArvoreNavegacao {
       }
     }
     return ArvoreNavegacao(noAtual: ancestralValido);
+  }
+
+  /// Remove cirurgicamente um nó inválido pertencente a [cragId] (e seus descendentes
+  /// dependentes daquele croqui/grupo/setor/via), reancorando nós globais sobreviventes
+  /// ao ancestral válido imediatamente anterior.
+  ArvoreNavegacao podarNoInvalido({
+    required String cragId,
+    String? grupoNome,
+    String? setorNome,
+    String? escaladaNome,
+  }) {
+    bool ehNoInvalido(NavNode no) {
+      if (no.cragIdAssociado != cragId) return false;
+      if (escaladaNome != null) {
+        return (no is ViaNode && no.escaladaNome == escaladaNome) ||
+            (no is MapasCarrosselNode &&
+                no.mapas.any((m) => m.escaladaContextNome == escaladaNome));
+      }
+      if (setorNome != null) {
+        return (no is SetorNode && no.setorNome == setorNome) ||
+            (no is ViaNode && no.setorNome == setorNome) ||
+            (no is MapasCarrosselNode &&
+                no.mapas.any((m) => m.setorContextNome == setorNome));
+      }
+      if (grupoNome != null) {
+        return (no is GrupoNode && no.grupoNome == grupoNome) ||
+            (no is SetorNode && no.grupoNome == grupoNome) ||
+            (no is ViaNode && no.grupoNome == grupoNome) ||
+            (no is MapasCarrosselNode &&
+                no.mapas.any((m) => m.grupoContextNome == grupoNome));
+      }
+      return true;
+    }
+
+    final nos = caminho;
+    if (!nos.any(ehNoInvalido)) {
+      return this;
+    }
+
+    NavNode ancestralValido = nos.first;
+    var houvePoda = false;
+    for (final no in nos.skip(1)) {
+      if (ehNoInvalido(no)) {
+        houvePoda = true;
+        continue;
+      }
+      if (!houvePoda) {
+        ancestralValido = no;
+        continue;
+      }
+      final reancorado = _reancorarNoGlobal(no, ancestralValido);
+      if (reancorado != null) {
+        ancestralValido = reancorado;
+      }
+    }
+    return ArvoreNavegacao(noAtual: ancestralValido);
+  }
+
+  static NavNode? _reancorarNoGlobal(NavNode no, NavNode pai) {
+    if (no is SettingsNode) return SettingsNode(pai);
+    if (no is SobreTimeNode) return SobreTimeNode(pai);
+    if (no is LoginNode) return LoginNode(pai);
+    if (no is PerfilNode) return PerfilNode(pai);
+    if (no is CadernetaNode) return CadernetaNode(pai);
+    if (no is MeusCroquisNode) return MeusCroquisNode(pai);
+    if (no is EstatisticasClimaNode) return EstatisticasClimaNode(pai);
+    if (no is BrowseNode) return BrowseNode(pai);
+    if (no is ComunidadeNode) return ComunidadeNode(pai);
+    return null;
   }
 
   @override

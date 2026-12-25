@@ -452,6 +452,40 @@ void main() {
       );
     }
   });
+
+  testWidgets(
+    'GrupoPage com capa não produz NaN no cabeçalho colapsável quando padding superior iguala ou excede expandedHeight',
+    (WidgetTester tester) async {
+      final grupo = Grupo()
+        ..nome = 'Grupo Topo Alto'
+        ..caminhoImagemCapa = 'imagens/capa_grupo.webp';
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(360, 640),
+              padding: EdgeInsets.only(top: 300.0 - kToolbarHeight),
+            ),
+            child: GrupoPage(
+              grupo: grupo,
+              cragId: 'crag_grupo_safe',
+              coverProviderFutureOverride: Future<ImageProvider?>.value(null),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('GRUPO TOPO ALTO'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('GRUPO TOPO ALTO')).dx.isFinite,
+        isTrue,
+      );
+    },
+  );
 }
 
 

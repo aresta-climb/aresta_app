@@ -232,5 +232,94 @@ void main() {
         expect(treeController.currentNode, isA<CadernetaNode>());
       },
     );
+
+    testWidgets(
+      'didUpdateWidget atualiza ViewModel interno ou externo ao trocar escalada ou viewModel sem vazar instância anterior',
+      (tester) async {
+        RepositorioCadernetaLocal.instancia = repositorio;
+
+        await repositorio.salvarCadena(
+          Cadena.criar(
+            escaladaUid: 'via_swap_a',
+            dataAscensao: DateTime(2026, 7, 1),
+            tipoAscensao: TipoAscensao.aVista,
+          ),
+        );
+        await repositorio.salvarCadena(
+          Cadena.criar(
+            escaladaUid: 'via_swap_b',
+            dataAscensao: DateTime(2026, 7, 15),
+            tipoAscensao: TipoAscensao.tentativa,
+          ),
+        );
+
+        final escaladaA = Escalada()
+          ..uid = 'via_swap_a'
+          ..viaEsportiva = (ViaEsportiva()..nome = 'Via A');
+        final escaladaB = Escalada()
+          ..uid = 'via_swap_b'
+          ..viaEsportiva = (ViaEsportiva()..nome = 'Via B');
+        final escaladaC = Escalada()
+          ..uid = 'via_swap_c'
+          ..viaEsportiva = (ViaEsportiva()..nome = 'Via C');
+        final vmExternoC = SecaoCadernetaViaViewModel(
+          cragId: 'serra_do_cipo',
+          escalada: escaladaC,
+          repositorio: repositorio,
+        );
+        addTearDown(vmExternoC.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: Scaffold(
+              body: SecaoCadernetaVia(
+                key: const ValueKey('secao_swap'),
+                cragId: 'serra_do_cipo',
+                escalada: escaladaA,
+              ),
+            ),
+          ),
+        );
+        expect(find.textContaining('Encadenada em 01/07'), findsOneWidget);
+
+        // Troca escalada mantendo gerenciamento interno de ViewModel
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: Scaffold(
+              body: SecaoCadernetaVia(
+                key: const ValueKey('secao_swap'),
+                cragId: 'serra_do_cipo',
+                escalada: escaladaB,
+              ),
+            ),
+          ),
+        );
+        expect(find.text('Tentativa em 15/07'), findsOneWidget);
+
+        // Troca para ViewModel injetado externamente (descartando o interno anterior)
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: Scaffold(
+              body: SecaoCadernetaVia(
+                key: const ValueKey('secao_swap'),
+                cragId: 'serra_do_cipo',
+                escalada: escaladaC,
+                viewModel: vmExternoC,
+              ),
+            ),
+          ),
+        );
+        expect(find.text('Registrar Cadena / Tentativa'), findsOneWidget);
+
+        // Desmonta sem descartar vmExternoC
+        await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
+        void noop() {}
+        expect(() => vmExternoC.addListener(noop), returnsNormally);
+        vmExternoC.removeListener(noop);
+      },
+    );
   });
 }

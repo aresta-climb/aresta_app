@@ -951,6 +951,8 @@ class _Translations$sistema$es extends Translations$sistema$pt_BR {
 	@override String get migracaoTitulo => 'ACTUALIZACIÓN DE BASE DE DATOS';
 	@override String get migracaoCorpo => 'Esta nueva versión incluye mejoras estructurales en el catálogo y necesita sincronizar por internet una sola vez.';
 	@override String get migracaoTentarNovamente => 'Reintentar';
+	@override String get confirmarPreviaTitulo => '¿Entrar en Modo Experimental?';
+	@override String confirmarPreviaCorpo({required Object alvo}) => 'Estás a punto de conectar la aplicación a la sesión o servidor experimental "${alvo}". ¿Deseas continuar?';
 }
 
 // Path: traducao_croqui
@@ -1759,6 +1761,8 @@ extension on TranslationsEs {
 			'sistema.migracaoTitulo' => 'ACTUALIZACIÓN DE BASE DE DATOS',
 			'sistema.migracaoCorpo' => 'Esta nueva versión incluye mejoras estructurales en el catálogo y necesita sincronizar por internet una sola vez.',
 			'sistema.migracaoTentarNovamente' => 'Reintentar',
+			'sistema.confirmarPreviaTitulo' => '¿Entrar en Modo Experimental?',
+			'sistema.confirmarPreviaCorpo' => ({required Object alvo}) => 'Estás a punto de conectar la aplicación a la sesión o servidor experimental "${alvo}". ¿Deseas continuar?',
 			'traducao_croqui.traduzidoPorIa' => 'Traducido por IA',
 			'traducao_croqui.traducaoDesatualizada' => 'La traducción puede estar desactualizada',
 			'traducao_croqui.verOriginal' => 'Ver original',

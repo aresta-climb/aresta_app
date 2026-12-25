@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -21,6 +22,19 @@ import 'package:frontend/widgets/card_pico.dart';
 import '../fakes/google_maps_platform_fake.dart';
 import '../mocks/mock_app_logger.dart';
 import '../mocks/mock_geolocator_platform.dart';
+
+class _GoogleMapsPlatformFalhaCamera extends GoogleMapsPlatformFake {
+  @override
+  Future<void> animateCamera(
+    CameraUpdate cameraUpdate, {
+    required int mapId,
+  }) async {
+    throw PlatformException(
+      code: 'MAP_CAMERA_ERR',
+      message: 'Controlador nativo indisponível',
+    );
+  }
+}
 
 class _LocalizadorFalha extends LocalizadorGpsUsuario {
   const _LocalizadorFalha();
@@ -499,5 +513,59 @@ void main() {
       await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
       await tester.pumpAndSettle();
     });
+
+    testWidgets(
+      'captura falha assíncrona em _centralizarNoUsuario (animateCamera) sem vazar erro não tratado e registra via ViewModel',
+      (tester) async {
+        GoogleMapsFlutterPlatform.instance = _GoogleMapsPlatformFalhaCamera();
+        geolocatorFalso.isLocationServiceEnabledResult = true;
+        geolocatorFalso.currentPositionResult = Position(
+          latitude: -19.92,
+          longitude: -43.94,
+          timestamp: DateTime(2026),
+          accuracy: 5,
+          altitude: 850,
+          heading: 0,
+          speed: 0,
+          speedAccuracy: 0,
+          altitudeAccuracy: 0,
+          headingAccuracy: 0,
+        );
+
+        final vm = MapaGlobalViewModel(
+          repositorioDataset: repositorio,
+          servicoSincronizacao: servicoSync,
+        );
+        addTearDown(vm.dispose);
+
+        await tester.pumpWidget(
+          construirApp(
+            MapaGlobalPage(
+              viewModel: vm,
+              carregadorIconePino: (_, {tamanho = 85, aoFalharAsset}) async =>
+                  BitmapDescriptor.defaultMarker,
+              carregadorIconeRotulo: (_) async => BitmapDescriptor.defaultMarker,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        loggerFalso.recordedErrors.clear();
+        await tester.tap(
+          find.byKey(const Key('btn_minha_localizacao_mapa_global')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(
+          loggerFalso.recordedErrors.any(
+            (e) => (e['contextMessage'] as String).contains(
+              'centralizar câmera no usuário no Mapa Global',
+            ),
+          ),
+          isTrue,
+        );
+      },
+    );
   });
 }

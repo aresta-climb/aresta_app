@@ -31,3 +31,5 @@ migracaoErro: "Impossible de mettre à jour la base de données. Vérifiez votre
 migracaoTitulo: "MISE À JOUR DE LA BASE DE DONNÉES"
 migracaoCorpo: "Cette nouvelle version de l'application inclut des mises à jour structurelles du catalogue de topos et nécessite une synchronisation unique par Internet."
 migracaoTentarNovamente: "Réessayer"
+confirmarPreviaTitulo: "Passer en mode expérimental ?"
+confirmarPreviaCorpo: "Vous êtes sur le point de connecter l’application à la session ou au serveur expérimental « {alvo} ». Voulez-vous continuer ?"

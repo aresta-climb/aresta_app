@@ -1007,6 +1007,8 @@ class _Translations$sistema$ar extends Translations$sistema$pt_BR {
 	@override String get migracaoTitulo => 'تحديث قاعدة البيانات';
 	@override String get migracaoCorpo => 'يتضمن هذا الإصدار الجديد من التطبيق تحديثات هيكلية في كتالوج مخططات التسلق ويحتاج إلى المزامنة عبر الإنترنت مرة واحدة.';
 	@override String get migracaoTentarNovamente => 'إعادة المحاولة';
+	@override String get confirmarPreviaTitulo => 'الدخول إلى الوضع التجريبي؟';
+	@override String confirmarPreviaCorpo({required Object alvo}) => 'أنت على وشك توصيل التطبيق بالجلسة أو الخادم التجريبي "${alvo}". هل تريد المتابعة؟';
 }
 
 // Path: traducao_croqui
@@ -1815,6 +1817,8 @@ extension on TranslationsAr {
 			'sistema.migracaoTitulo' => 'تحديث قاعدة البيانات',
 			'sistema.migracaoCorpo' => 'يتضمن هذا الإصدار الجديد من التطبيق تحديثات هيكلية في كتالوج مخططات التسلق ويحتاج إلى المزامنة عبر الإنترنت مرة واحدة.',
 			'sistema.migracaoTentarNovamente' => 'إعادة المحاولة',
+			'sistema.confirmarPreviaTitulo' => 'الدخول إلى الوضع التجريبي؟',
+			'sistema.confirmarPreviaCorpo' => ({required Object alvo}) => 'أنت على وشك توصيل التطبيق بالجلسة أو الخادم التجريبي "${alvo}". هل تريد المتابعة؟',
 			'traducao_croqui.traduzidoPorIa' => 'مترجم بالذكاء الاصطناعي',
 			'traducao_croqui.traducaoDesatualizada' => 'قد تكون الترجمة قديمة',
 			'traducao_croqui.verOriginal' => 'عرض النص الأصلي',

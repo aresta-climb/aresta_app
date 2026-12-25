@@ -31,3 +31,5 @@ migracaoErro: "Could not update the database. Please check your internet connect
 migracaoTitulo: "DATABASE UPDATE"
 migracaoCorpo: "This new app version includes structural updates to the topo catalog and needs to sync online once."
 migracaoTentarNovamente: "Try Again"
+confirmarPreviaTitulo: "Enter Experimental Mode?"
+confirmarPreviaCorpo: "You are about to connect the app to the experimental session or server \"{alvo}\". Do you want to continue?"

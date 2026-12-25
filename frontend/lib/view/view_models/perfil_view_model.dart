@@ -85,14 +85,10 @@ class PerfilViewModel extends ChangeNotifier {
     ControladorIdiomaApp.instancia.notificadorIdioma.addListener(
       _aoAtualizarRepositorio,
     );
-    unawaited(
-      this.repositorioInteracoes.sincronizarMeusAlertasContribuidos().catchError(
-        (Object e) {
-          AppLogger.instance.logAviso(
-            'Sincronização de alertas na Caderneta adiada: $e',
-          );
-        },
-      ),
+    AppLogger.instance.supervisionar(
+      this.repositorioInteracoes.sincronizarMeusAlertasContribuidos(),
+      'Sincronização de alertas na Caderneta falhou',
+      classificarRede: true,
     );
   }
 
@@ -144,12 +140,14 @@ class PerfilViewModel extends ChangeNotifier {
     _resolucoesAlertasPendentes.clear();
     for (final p in pendentes) {
       p.value.timer.cancel();
-      unawaited(
+      AppLogger.instance.supervisionar(
         _efetivarResolucaoAlerta(
           alertaUid: p.key,
           escaladaUid: p.value.escaladaUid,
           picoIdInicial: p.value.picoId,
         ),
+        'Falha ao confirmar resolução pendente do alerta ${p.key} no dispose',
+        classificarRede: true,
       );
     }
     repositorio.cadenasNotifier.removeListener(_aoAtualizarRepositorio);
@@ -250,12 +248,14 @@ class PerfilViewModel extends ChangeNotifier {
       picoId: picoIdInicial,
       timer: Timer(duracaoJanelaDesfazer, () {
         _resolucoesAlertasPendentes.remove(alerta.uid);
-        unawaited(
+        AppLogger.instance.supervisionar(
           _efetivarResolucaoAlerta(
             alertaUid: alerta.uid,
             escaladaUid: alerta.escaladaUid,
             picoIdInicial: picoIdInicial,
           ),
+          'Falha ao confirmar resolução do alerta ${alerta.uid} na Caderneta',
+          classificarRede: true,
         );
       }),
     );

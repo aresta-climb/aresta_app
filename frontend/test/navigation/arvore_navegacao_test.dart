@@ -198,7 +198,7 @@ void main() {
       );
       expect(
         node.toString(),
-        'MapasCarrosselNode(pico_santuario, map1.png,map2.png)',
+        'MapasCarrosselNode(pico_santuario, assets/map1.png,assets/map2.png)',
       );
     });
 

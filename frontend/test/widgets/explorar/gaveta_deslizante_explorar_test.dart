@@ -412,5 +412,59 @@ void main() {
         await tester.pumpAndSettle();
       },
     );
+
+    testWidgets(
+      'suporta maxHeight comprimido (< 28 px e 0 px) em tela dividida sem lançar ArgumentError nem propagar NaN',
+      (WidgetTester tester) async {
+        final alturaPx = ValueNotifier<double>(0);
+        addTearDown(alturaPx.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SizedBox(
+                width: 320,
+                height: 12,
+                child: Stack(
+                  children: [
+                    GavetaDeslizanteExplorar(
+                      viewModel: viewModel,
+                      alturaGavetaPx: alturaPx,
+                      aoAbrirPico: (_) {},
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(alturaPx.value.isFinite, isTrue);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SizedBox(
+                width: 320,
+                height: 0,
+                child: Stack(
+                  children: [
+                    GavetaDeslizanteExplorar(
+                      viewModel: viewModel,
+                      alturaGavetaPx: alturaPx,
+                      aoAbrirPico: (_) {},
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(alturaPx.value.isFinite, isTrue);
+      },
+    );
   });
 }

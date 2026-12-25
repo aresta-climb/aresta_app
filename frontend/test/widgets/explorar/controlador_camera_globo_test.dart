@@ -488,5 +488,51 @@ void main() {
         expect(ctrlPac.longitudeCentral.abs(), greaterThan(165.0));
       },
     );
+
+    test(
+      'mantém câmera finita e sem ArgumentError diante de fatorEscala <= 0/NaN e viewport 2D extremamente baixa',
+      () {
+        final ctrl = ControladorCameraGlobo(
+          latitudeInicial: -20.0,
+          longitudeInicial: -44.0,
+          lodInicial: 0.0,
+          modo3DInicial: false,
+        );
+        addTearDown(ctrl.dispose);
+
+        // Viewport larga e baixa onde cy/escala2D inverte limiteInferior > limiteSuperior em _limitarLatitude2D
+        const telaBaixa = Size(900, 80);
+        ctrl.atualizarAlturaGaveta(400);
+        expect(
+          () => ctrl.aplicarArrasto(
+            dxPx: 15,
+            dyPx: -30,
+            tamanhoTela: telaBaixa,
+          ),
+          returnsNormally,
+        );
+        expect(ctrl.latitudeCentral.isFinite, isTrue);
+
+        final lodAntes = ctrl.lod;
+        ctrl.aplicarZoomFocal(
+          fatorEscala: 0.0,
+          pontoFocalTela: const Offset(100, 40),
+          tamanhoTela: const Size(400, 800),
+        );
+        ctrl.aplicarZoomFocal(
+          fatorEscala: -2.0,
+          pontoFocalTela: const Offset(100, 40),
+          tamanhoTela: const Size(400, 800),
+        );
+        ctrl.aplicarZoomFocal(
+          fatorEscala: double.nan,
+          pontoFocalTela: const Offset(100, 40),
+          tamanhoTela: const Size(400, 800),
+        );
+        expect(ctrl.lod, equals(lodAntes));
+        expect(ctrl.latitudeCentral.isFinite, isTrue);
+        expect(ctrl.longitudeCentral.isFinite, isTrue);
+      },
+    );
   });
 }

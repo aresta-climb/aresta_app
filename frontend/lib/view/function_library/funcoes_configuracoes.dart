@@ -18,9 +18,14 @@ import '../../theme/gerenciador_tema.dart';
 import '../../theme/cores_app.dart';
 import 'package:frontend/widgets/verificador_versao_app.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../navigation/analisador_rotas_deep_link.dart';
+import '../../navigation/arvore_navegacao.dart';
 import '../../navigation/funcoes_navegacao.dart';
+import '../../navigation/localizador_destino_uid.dart';
+import '../../navigation/servico_navegacao_deep_link.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../../widgets/modal_beta_aberto.dart';
+import '../../widgets/modal_confirmacao_previa_experimental.dart';
 
 /// Normaliza a URL do editor, garantindo scheme correto e removendo formatações espúrias (ex: de QR Codes).
 @visibleForTesting
@@ -204,270 +209,316 @@ void mostrarDialogConexao(
   WidgetBuilder? construtorScannerQr,
 }) {
   final BuildContext parentContext = context;
-  final EditorDeCroqui configService = datasetRepo.editorDeCroqui;
-  // Inicia vazio, pois a URL atual já é exibida na interface de configurações
-  final TextEditingController urlController = TextEditingController();
-  bool isLoading = false;
-  final brandColor = const Color(0xFFC04F34);
-
   showDialog(
     context: parentContext,
-    builder: (dialogContext) {
-      return StatefulBuilder(
-        builder: (dialogContext, setDialogState) {
-          Future<void> executarConexao(String urlAlvo) async {
-            final url = urlAlvo.trim();
-            if (url.isEmpty) return;
+    builder: (_) => _DialogoConexaoEditor(
+      parentContext: parentContext,
+      datasetRepo: datasetRepo,
+      titulo: titulo,
+      client: client,
+      syncService: syncService,
+      construtorScannerQr: construtorScannerQr,
+    ),
+  );
+}
 
-            setDialogState(() => isLoading = true);
+class _DialogoConexaoEditor extends StatefulWidget {
+  final BuildContext parentContext;
+  final DatasetRepository datasetRepo;
+  final String? titulo;
+  final ClienteHttpAresta? client;
+  final SyncService? syncService;
+  final WidgetBuilder? construtorScannerQr;
 
-            final success = await conectarEditor(
-              dialogContext,
-              datasetRepo,
-              configService,
-              url,
-              client: client,
-              syncService: syncService,
-            );
-            if (dialogContext.mounted) {
-              setDialogState(() => isLoading = false);
-              if (success) {
-                Navigator.of(dialogContext).pop();
-                final navContext =
-                    TreeNavigationWrapper.navKey.currentContext ??
-                    parentContext;
-                navegarAposConexaoExperimental(navContext, datasetRepo);
-                if (navContext.mounted) {
-                  ScaffoldMessenger.of(navContext).showSnackBar(
-                    SnackBar(
-                      content: Text(t.configuracoes.conectadoEditorToast),
-                    ),
-                  );
-                }
-              }
-            }
-          }
+  const _DialogoConexaoEditor({
+    required this.parentContext,
+    required this.datasetRepo,
+    this.titulo,
+    this.client,
+    this.syncService,
+    this.construtorScannerQr,
+  });
 
-          return AlertDialog(
-            backgroundColor: context.colors.caveShadow,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(color: context.colors.graniteEdge),
+  @override
+  State<_DialogoConexaoEditor> createState() => _DialogoConexaoEditorState();
+}
+
+class _DialogoConexaoEditorState extends State<_DialogoConexaoEditor> {
+  static const Color _corDestaque = Color(0xFFC04F34);
+  late final TextEditingController _urlController;
+  bool _carregando = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _urlController = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _urlController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _executarConexao(String urlAlvo) async {
+    final url = urlAlvo.trim();
+    if (url.isEmpty || _carregando) return;
+
+    setState(() => _carregando = true);
+
+    final sucesso = await conectarEditor(
+      context,
+      widget.datasetRepo,
+      widget.datasetRepo.editorDeCroqui,
+      url,
+      client: widget.client,
+      syncService: widget.syncService,
+    );
+    if (!mounted) return;
+    setState(() => _carregando = false);
+    if (sucesso) {
+      Navigator.of(context).pop();
+      final navContext =
+          TreeNavigationWrapper.navKey.currentContext ?? widget.parentContext;
+      if (!navContext.mounted) return;
+      navegarAposConexaoExperimental(navContext, widget.datasetRepo);
+      ScaffoldMessenger.of(navContext).showSnackBar(
+        SnackBar(
+          content: Text(t.configuracoes.conectadoEditorToast),
+        ),
+      );
+    }
+  }
+
+  Future<void> _aoEscanearQrCode() async {
+    TelemetryService.instance.logAcaoConfiguracoes('abrir_qr_scanner');
+    final urlEscaneada = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: widget.construtorScannerQr ?? (_) => const QRScannerPage(),
+      ),
+    );
+    if (!mounted || urlEscaneada == null || urlEscaneada.trim().isEmpty) {
+      return;
+    }
+
+    final limpa = urlEscaneada.trim();
+    if (DeepLinkRouteParser.parse(limpa) != null) {
+      final navContext =
+          TreeNavigationWrapper.navKey.currentContext ?? widget.parentContext;
+      final wrapperState = TreeNavigationWrapper.navKey.currentState;
+      Navigator.of(context).pop();
+      final navegador = wrapperState?.deepLinkNavigator ??
+          DeepLinkNavigatorService(
+            datasetRepo: widget.datasetRepo,
+            treeController:
+                TreeNavigationWrapper.currentTreeController ??
+                TreeNavigationController(),
+            syncService: widget.syncService,
+            localizadorUid: LocalizadorDestinoUid(
+              datasetRepo: widget.datasetRepo,
+              syncService: widget.syncService,
             ),
-            title: Column(
-              children: [
-                Icon(Icons.link, color: brandColor, size: 32),
-                const SizedBox(height: 8),
-                Text(
-                  titulo ?? dialogContext.textos.configuracoes.conectarEditorTitulo,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+          );
+      await navegador.processarLink(
+        limpa,
+        context: navContext.mounted ? navContext : null,
+        tipoStart: 'warm_start',
+      );
+      return;
+    }
+
+    _urlController.text = urlEscaneada;
+    final confirmado = await ModalConfirmacaoPreviaExperimental.confirmar(
+      context,
+      identificadorAlvo:
+          ModalConfirmacaoPreviaExperimental.extrairIdentificadorLegivel(
+            urlEscaneada,
+          ),
+    );
+    if (!mounted || !confirmado) return;
+    await _executarConexao(urlEscaneada);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cores = context.colors;
+    final textos = context.textos;
+    return AlertDialog(
+      backgroundColor: cores.caveShadow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: cores.graniteEdge),
+      ),
+      title: Column(
+        children: [
+          const Icon(Icons.link, color: _corDestaque, size: 32),
+          const SizedBox(height: 8),
+          Text(
+            widget.titulo ?? textos.configuracoes.conectarEditorTitulo,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+      contentPadding: const EdgeInsetsDirectional.fromSTEB(24, 20, 24, 0),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              textos.configuracoes.conectarEditorInstrucao,
+              style: TextStyle(color: cores.ashGrey, fontSize: 13),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _urlController,
+              style: const TextStyle(color: Colors.white, fontSize: 14),
+              decoration: InputDecoration(
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
                 ),
-              ],
+                hintText: textos.configuracoes.conectarEditorHint,
+                hintStyle: TextStyle(
+                  color: cores.ashGrey.withValues(alpha: 0.5),
+                  fontSize: 13,
+                ),
+                filled: true,
+                fillColor: cores.deepBasalt,
+                enabledBorder: OutlineInputBorder(
+                  borderSide: BorderSide(color: cores.graniteEdge),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderSide: const BorderSide(color: _corDestaque),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
             ),
-            contentPadding: const EdgeInsetsDirectional.fromSTEB(24, 20, 24, 0),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: OutlinedButton.icon(
+                icon: const Icon(
+                  Icons.qr_code_scanner,
+                  color: _corDestaque,
+                  size: 20,
+                ),
+                label: Text(
+                  textos.configuracoes.escanearQrBtn,
+                  style: const TextStyle(
+                    color: _corDestaque,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(
+                    color: _corDestaque.withValues(alpha: 0.5),
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onPressed: _aoEscanearQrCode,
+              ),
+            ),
+            const SizedBox(height: 14),
+            GestureDetector(
+              onTap: () async {
+                final uri = Uri.parse('https://arestaclimb.com/editor');
+                if (await canLaunchUrl(uri)) {
+                  await launchUrl(uri, mode: LaunchMode.externalApplication);
+                }
+              },
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
+                  Icon(
+                    Icons.help_outline_rounded,
+                    size: 14,
+                    color: cores.ashGrey,
+                  ),
+                  const SizedBox(width: 4),
                   Text(
-                    dialogContext.textos.configuracoes.conectarEditorInstrucao,
+                    textos.configuracoes.comoFuncionaEditor,
                     style: TextStyle(
-                      color: context.colors.ashGrey,
-                      fontSize: 13,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: urlController,
-                    style: const TextStyle(color: Colors.white, fontSize: 14),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 14,
-                      ),
-                      hintText: dialogContext.textos.configuracoes.conectarEditorHint,
-                      hintStyle: TextStyle(
-                        color: context.colors.ashGrey.withValues(alpha: 0.5),
-                        fontSize: 13,
-                      ),
-                      filled: true,
-                      fillColor: context.colors.deepBasalt,
-                      enabledBorder: OutlineInputBorder(
-                        borderSide: BorderSide(
-                          color: context.colors.graniteEdge,
-                        ),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderSide: BorderSide(color: brandColor),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: OutlinedButton.icon(
-                      icon: Icon(
-                        Icons.qr_code_scanner,
-                        color: brandColor,
-                        size: 20,
-                      ),
-                      label: Text(
-                        dialogContext.textos.configuracoes.escanearQrBtn,
-                        style: TextStyle(
-                          color: brandColor,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
-                        ),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        side: BorderSide(
-                          color: brandColor.withValues(alpha: 0.5),
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      onPressed: () async {
-                        TelemetryService.instance.logAcaoConfiguracoes(
-                          'abrir_qr_scanner',
-                        );
-                        // Abre o scanner no Root Navigator para sobrepor completamente o diálogo
-                        final urlEscaneada = await Navigator.of(dialogContext)
-                            .push<String>(
-                          MaterialPageRoute(
-                            builder: construtorScannerQr ??
-                                (context) => const QRScannerPage(),
-                          ),
-                        );
-                        if (!dialogContext.mounted) return;
-                        if (urlEscaneada != null &&
-                            urlEscaneada.trim().isNotEmpty) {
-                          urlController.text = urlEscaneada;
-                          await executarConexao(urlEscaneada);
-                        }
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  GestureDetector(
-                    onTap: () async {
-                      final uri = Uri.parse('https://arestaclimb.com/editor');
-                      if (await canLaunchUrl(uri)) {
-                        await launchUrl(uri, mode: LaunchMode.externalApplication);
-                      }
-                    },
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.help_outline_rounded,
-                          size: 14,
-                          color: context.colors.ashGrey,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          dialogContext.textos.configuracoes.comoFuncionaEditor,
-                          style: TextStyle(
-                            color: context.colors.ashGrey,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            decoration: TextDecoration.underline,
-                            decorationColor: context.colors.ashGrey,
-                          ),
-                        ),
-                      ],
+                      color: cores.ashGrey,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      decoration: TextDecoration.underline,
+                      decorationColor: cores.ashGrey,
                     ),
                   ),
                 ],
               ),
             ),
-            actions: [
-              Padding(
-                padding: const EdgeInsetsDirectional.only(bottom: 8, end: 8),
-                child: TextButton(
-                  onPressed: () {
-                    if (isLoading) {
-                      return;
-                    }
-                    Navigator.of(dialogContext).pop();
-                  },
-                  child: Text(
-                    dialogContext.textos.comum.cancelarCaixaAlta,
-                    style: TextStyle(
-                      color: context.colors.ashGrey,
+          ],
+        ),
+      ),
+      actions: [
+        Padding(
+          padding: const EdgeInsetsDirectional.only(bottom: 8, end: 8),
+          child: TextButton(
+            onPressed: _carregando ? null : () => Navigator.of(context).pop(),
+            child: Text(
+              textos.comum.cancelarCaixaAlta,
+              style: TextStyle(
+                color: cores.ashGrey,
+                fontWeight: FontWeight.bold,
+                fontSize: 12,
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsetsDirectional.only(bottom: 8, end: 8),
+          child: ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _corDestaque,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 24,
+                vertical: 12,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              elevation: 0,
+            ),
+            onPressed: _carregando
+                ? null
+                : () => _executarConexao(_urlController.text),
+            child: _carregando
+                ? const SizedBox(
+                    height: 16,
+                    width: 16,
+                    child: CircularProgressIndicator(
+                      color: Colors.white,
+                      strokeWidth: 2,
+                    ),
+                  )
+                : Text(
+                    textos.configuracoes.conectarBtn,
+                    style: const TextStyle(
+                      color: Colors.white,
                       fontWeight: FontWeight.bold,
                       fontSize: 12,
                     ),
                   ),
-                ),
-              ),
-              Builder(
-                builder: (buttonContext) {
-                  final VoidCallback? onConnect = isLoading
-                      ? null
-                      : () async {
-                          await executarConexao(urlController.text);
-                        };
-
-                  Widget buttonChild;
-                  if (isLoading) {
-                    buttonChild = const SizedBox(
-                      height: 16,
-                      width: 16,
-                      child: CircularProgressIndicator(
-                        color: Colors.white,
-                        strokeWidth: 2,
-                      ),
-                    );
-                  } else {
-                    buttonChild = Text(
-                      dialogContext.textos.configuracoes.conectarBtn,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
-                      ),
-                    );
-                  }
-
-                  return Padding(
-                    padding: const EdgeInsetsDirectional.only(bottom: 8, end: 8),
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: brandColor,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 12,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        elevation: 0,
-                      ),
-                      onPressed: onConnect,
-                      child: buttonChild,
-                    ),
-                  );
-                },
-              ),
-            ],
-          );
-        },
-      );
-    },
-  );
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 Widget buildEditorCard({
@@ -662,86 +713,10 @@ Widget buildEditorCard({
                     ),
                   ),
                         if (!isEditor)
-                          FutureBuilder<bool>(
-                            future: configService.hasExperimentalData(),
-                            builder: (context, snapshot) {
-                              if (snapshot.data == true) {
-                                return Padding(
-                                  padding: const EdgeInsets.only(top: 12.0),
-                                  child: GestureDetector(
-                                    onTap: () async {
-                                      TelemetryService.instance
-                                          .logAcaoConfiguracoes(
-                                            'reativar_experimental',
-                                          );
-                                      await configService
-                                          .activateExperimental();
-                                      await datasetRepo.init();
-                                      final navContext =
-                                          TreeNavigationWrapper
-                                              .navKey
-                                              .currentContext ??
-                                          (context.mounted ? context : null);
-                                      if (navContext != null &&
-                                          navContext.mounted) {
-                                        navegarAposConexaoExperimental(
-                                          navContext,
-                                          datasetRepo,
-                                        );
-                                        ScaffoldMessenger.of(
-                                          navContext,
-                                        ).showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              t.configuracoes.reativandoExpToast,
-                                            ),
-                                          ),
-                                        );
-                                      }
-                                    },
-                                    child: Container(
-                                      width: double.infinity,
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 14,
-                                        horizontal: 12,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: Colors.transparent,
-                                        border: Border.all(
-                                          color: context.colors.graniteEdge,
-                                        ),
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      alignment: Alignment.center,
-                                      child: Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          Icon(
-                                            Icons.history_rounded,
-                                            color: context.colors.ashGrey,
-                                            size: 18,
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Flexible(
-                                            child: Text(
-                                              context.textos.configuracoes.reativarExpBtn,
-                                              textAlign: TextAlign.center,
-                                              style: TextStyle(
-                                                color: context.colors.ashGrey,
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w900,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              }
-                              return const SizedBox.shrink();
-                            },
+                          _BotaoReativarExperimental(
+                            parentContext: context,
+                            datasetRepo: datasetRepo,
+                            configService: configService,
                           ),
                         if (isEditor) ...[
                           const SizedBox(height: 12),
@@ -1154,28 +1129,154 @@ Widget buildLegalLinks(BuildContext context) {
 ///
 /// Ao ser tocado, exibe o [ModalBetaAberto] com detalhes do projeto e atalho para envio de feedback.
 Widget buildVersaoBetaFooter(BuildContext context) {
-  return FutureBuilder<PackageInfo>(
-    future: PackageInfo.fromPlatform(),
-    builder: (context, snapshot) {
-      final versao = snapshot.data?.version ?? '0.2.8';
-      return Center(
-        child: InkWell(
-          onTap: () => exibirModalBetaAberto(context),
-          borderRadius: BorderRadius.circular(8),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Text(
-              context.textos.sistema.rodapeVersaoBeta(versao: versao),
-              style: TextStyle(
-                color: context.colors.ashGrey,
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
+  return const _RodapeVersaoBeta();
+}
+
+class _BotaoReativarExperimental extends StatefulWidget {
+  final BuildContext parentContext;
+  final DatasetRepository datasetRepo;
+  final EditorDeCroqui configService;
+
+  const _BotaoReativarExperimental({
+    required this.parentContext,
+    required this.datasetRepo,
+    required this.configService,
+  });
+
+  @override
+  State<_BotaoReativarExperimental> createState() =>
+      _BotaoReativarExperimentalState();
+}
+
+class _BotaoReativarExperimentalState
+    extends State<_BotaoReativarExperimental> {
+  late Future<bool> _temDadosExperimentaisFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _temDadosExperimentaisFuture = widget.configService.hasExperimentalData();
+  }
+
+  @override
+  void didUpdateWidget(covariant _BotaoReativarExperimental oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.configService, widget.configService)) {
+      _temDadosExperimentaisFuture = widget.configService.hasExperimentalData();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<bool>(
+      future: _temDadosExperimentaisFuture,
+      builder: (context, snapshot) {
+        if (snapshot.data != true) {
+          return const SizedBox.shrink();
+        }
+        return Padding(
+          padding: const EdgeInsets.only(top: 12.0),
+          child: GestureDetector(
+            onTap: () async {
+              final contextoPai = widget.parentContext;
+              final datasetRepo = widget.datasetRepo;
+              TelemetryService.instance.logAcaoConfiguracoes(
+                'reativar_experimental',
+              );
+              await widget.configService.activateExperimental();
+              await datasetRepo.init();
+              final navContext =
+                  TreeNavigationWrapper.navKey.currentContext ??
+                  (contextoPai.mounted ? contextoPai : null);
+              if (navContext != null && navContext.mounted) {
+                navegarAposConexaoExperimental(navContext, datasetRepo);
+                ScaffoldMessenger.of(navContext).showSnackBar(
+                  SnackBar(
+                    content: Text(t.configuracoes.reativandoExpToast),
+                  ),
+                );
+              }
+            },
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+              decoration: BoxDecoration(
+                color: Colors.transparent,
+                border: Border.all(color: context.colors.graniteEdge),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              alignment: Alignment.center,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.history_rounded,
+                    color: context.colors.ashGrey,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      context.textos.configuracoes.reativarExpBtn,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: context.colors.ashGrey,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-        ),
-      );
-    },
-  );
+        );
+      },
+    );
+  }
+}
+
+class _RodapeVersaoBeta extends StatefulWidget {
+  const _RodapeVersaoBeta();
+
+  @override
+  State<_RodapeVersaoBeta> createState() => _RodapeVersaoBetaState();
+}
+
+class _RodapeVersaoBetaState extends State<_RodapeVersaoBeta> {
+  late final Future<PackageInfo> _infoPacoteFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _infoPacoteFuture = PackageInfo.fromPlatform();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<PackageInfo>(
+      future: _infoPacoteFuture,
+      builder: (context, snapshot) {
+        final versao = snapshot.data?.version ?? '0.2.8';
+        return Center(
+          child: InkWell(
+            onTap: () => exibirModalBetaAberto(context),
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Text(
+                context.textos.sistema.rodapeVersaoBeta(versao: versao),
+                style: TextStyle(
+                  color: context.colors.ashGrey,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
 }
 

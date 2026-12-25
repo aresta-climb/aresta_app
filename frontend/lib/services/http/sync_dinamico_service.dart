@@ -747,7 +747,11 @@ class SyncDinamicoService extends ChangeNotifier
     pararAgendamentoPeriodico();
     if (_descartado) return;
     _timerPeriodico = Timer.periodic(_intervaloSincronizacao, (_) {
-      unawaited(_sincronizarInterno(forcar: false, respeitarTtl: false));
+      AppLogger.instance.supervisionar(
+        _sincronizarInterno(forcar: false, respeitarTtl: false),
+        '[SyncDinamicoService] Falha na rodada periódica de sincronização dinâmica',
+        classificarRede: true,
+      );
     });
   }
 
@@ -760,7 +764,11 @@ class SyncDinamicoService extends ChangeNotifier
   /// Retoma o agendamento periódico e dispara sincronização protegida pelo TTL de 10 min.
   void aoRetornarAoPrimeiroPlano() {
     iniciarAgendamentoPeriodico();
-    unawaited(sincronizar());
+    AppLogger.instance.supervisionar(
+      sincronizar(),
+      '[SyncDinamicoService] Falha ao sincronizar no retorno ao primeiro plano',
+      classificarRede: true,
+    );
   }
 
   @override

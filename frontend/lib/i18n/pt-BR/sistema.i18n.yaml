@@ -31,3 +31,5 @@ migracaoErro: "Não foi possível atualizar o banco de dados. Verifique sua cone
 migracaoTitulo: "ATUALIZAÇÃO DE BASE DE DADOS"
 migracaoCorpo: "Esta nova versão do aplicativo inclui atualizações estruturais no catálogo de croquis e precisa sincronizar pela internet uma única vez."
 migracaoTentarNovamente: "Tentar Novamente"
+confirmarPreviaTitulo: "Entrar no Modo Experimental?"
+confirmarPreviaCorpo: "Você está prestes a conectar o aplicativo à sessão ou servidor experimental \"{alvo}\". Deseja continuar?"

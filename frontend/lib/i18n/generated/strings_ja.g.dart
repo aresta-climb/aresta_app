@@ -951,6 +951,8 @@ class _Translations$sistema$ja extends Translations$sistema$pt_BR {
 	@override String get migracaoTitulo => 'データベースの更新';
 	@override String get migracaoCorpo => 'この新バージョンではトポカタログの構造が更新されているため、初回のみオンライン同期が必要です。';
 	@override String get migracaoTentarNovamente => '再試行';
+	@override String get confirmarPreviaTitulo => '実験モードに切り替えますか？';
+	@override String confirmarPreviaCorpo({required Object alvo}) => 'アプリを実験セッションまたはサーバー「${alvo}」に接続しようとしています。続行しますか？';
 }
 
 // Path: traducao_croqui
@@ -1759,6 +1761,8 @@ extension on TranslationsJa {
 			'sistema.migracaoTitulo' => 'データベースの更新',
 			'sistema.migracaoCorpo' => 'この新バージョンではトポカタログの構造が更新されているため、初回のみオンライン同期が必要です。',
 			'sistema.migracaoTentarNovamente' => '再試行',
+			'sistema.confirmarPreviaTitulo' => '実験モードに切り替えますか？',
+			'sistema.confirmarPreviaCorpo' => ({required Object alvo}) => 'アプリを実験セッションまたはサーバー「${alvo}」に接続しようとしています。続行しますか？',
 			'traducao_croqui.traduzidoPorIa' => 'AIによる翻訳',
 			'traducao_croqui.traducaoDesatualizada' => '翻訳が古い可能性があります',
 			'traducao_croqui.verOriginal' => '原文を見る',

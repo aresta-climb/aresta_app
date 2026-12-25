@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/catalogo.dart';
@@ -8,9 +9,11 @@ import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import 'package:frontend/services/clima/armazenamento_clima_local.dart';
 import 'package:frontend/data/modelos/modelos_clima_pico.dart';
+import 'package:frontend/services/clima/localizador_gps_usuario.dart';
 import 'package:frontend/services/clima/servico_clima_altimetria.dart';
 import 'package:frontend/services/dataset/modelos/metadados_indice.dart';
 import 'package:frontend/services/editor_croqui.dart';
+import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/registro_primeira_visita.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
@@ -27,8 +30,27 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../fakes/cliente_clima_altimetria_fake.dart';
+import '../../mocks/mock_app_logger.dart';
 import '../../mocks/mock_geolocator_platform.dart';
 import '../../mocks/mock_telemetria.dart';
+
+class _LocalizadorCacheExplosivo extends LocalizadorGpsUsuario {
+  const _LocalizadorCacheExplosivo();
+
+  @override
+  Future<({double latitude, double longitude})?> lerCoordenadaCache() async {
+    throw StateError('Falha inesperada ao ler cache GPS');
+  }
+}
+
+class _ServicoClimaExplosivo extends ServicoClimaAltimetria {
+  _ServicoClimaExplosivo({required super.armazenamento, required super.fonteRemota});
+
+  @override
+  Future<void> inicializar() async {
+    throw StateError('Falha inesperada ao inicializar clima em Explorar');
+  }
+}
 
 class _PlataformaCaminhosFake extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
@@ -994,6 +1016,48 @@ void main() {
           contains(ModalidadeExploracaoPico.boulder),
         );
         expect(vmOff.picosFiltrados.single.id, equals('p_cipo'));
+      },
+    );
+
+    test(
+      'supervisiona tarefas unawaited de inicialização e hidratação de clima reportando ao AppLogger sem vazar erro na Zone',
+      () async {
+        final mockLogger = MockAppLogger();
+        AppLogger.instance = mockLogger;
+        addTearDown(AppLogger.resetForTesting);
+
+        final pref = ControladorExploracaoClimaBeta.criarIsolado(
+          ativoInicial: false,
+        );
+        final srvClimaFalho = _ServicoClimaExplosivo(
+          armazenamento: ArmazenamentoClimaLocal(
+            provedorDiretorioBase: () async => '${tempDir.path}/clima_err_sup',
+          ),
+          fonteRemota: fakeClima,
+        );
+        addTearDown(srvClimaFalho.dispose);
+
+        final errosZona = <Object>[];
+        await runZonedGuarded(() async {
+          final vm = ExplorarViewModel(
+            repositorioDataset: repositorio,
+            servicoSincronizacao: servicoSync,
+            telemetria: mockTelemetria,
+            servicoClima: srvClimaFalho,
+            localizadorGps: const _LocalizadorCacheExplosivo(),
+            preferenciaBeta: pref,
+          );
+          addTearDown(vm.dispose);
+          await Future<void>.delayed(const Duration(milliseconds: 40));
+
+          await pref.definirAtivo(true);
+          await Future<void>.delayed(const Duration(milliseconds: 40));
+        }, (erro, _) {
+          errosZona.add(erro);
+        });
+
+        expect(errosZona, isEmpty);
+        expect(mockLogger.recordedErrors.length, greaterThanOrEqualTo(2));
       },
     );
   });

@@ -951,6 +951,8 @@ class _Translations$sistema$fr extends Translations$sistema$pt_BR {
 	@override String get migracaoTitulo => 'MISE À JOUR DE LA BASE DE DONNÉES';
 	@override String get migracaoCorpo => 'Cette nouvelle version de l\'application inclut des mises à jour structurelles du catalogue de topos et nécessite une synchronisation unique par Internet.';
 	@override String get migracaoTentarNovamente => 'Réessayer';
+	@override String get confirmarPreviaTitulo => 'Passer en mode expérimental ?';
+	@override String confirmarPreviaCorpo({required Object alvo}) => 'Vous êtes sur le point de connecter l’application à la session ou au serveur expérimental « ${alvo} ». Voulez-vous continuer ?';
 }
 
 // Path: traducao_croqui
@@ -1759,6 +1761,8 @@ extension on TranslationsFr {
 			'sistema.migracaoTitulo' => 'MISE À JOUR DE LA BASE DE DONNÉES',
 			'sistema.migracaoCorpo' => 'Cette nouvelle version de l\'application inclut des mises à jour structurelles du catalogue de topos et nécessite une synchronisation unique par Internet.',
 			'sistema.migracaoTentarNovamente' => 'Réessayer',
+			'sistema.confirmarPreviaTitulo' => 'Passer en mode expérimental ?',
+			'sistema.confirmarPreviaCorpo' => ({required Object alvo}) => 'Vous êtes sur le point de connecter l’application à la session ou au serveur expérimental « ${alvo} ». Voulez-vous continuer ?',
 			'traducao_croqui.traduzidoPorIa' => 'Traduit par IA',
 			'traducao_croqui.traducaoDesatualizada' => 'La traduction peut être obsolète',
 			'traducao_croqui.verOriginal' => 'Voir l\'original',

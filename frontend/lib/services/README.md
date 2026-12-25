@@ -21,10 +21,10 @@ Este diretório concentra os repositórios, clientes de rede, persistência loca
 | `time/` | Leitura validada do histórico embarcado de contribuições e créditos de croquis (`RepositorioContribuicoesTime`) |
 | `notificacoes/` | Notificações nativas de progresso e conclusão de download (`GerenciadorNotificacaoDownload`) |
 | `feedback/` | Coleta de diagnóstico, auditoria SHA-256 e fila local de envio para a Edge Function `app-feedback` |
-| `firebase/` | Isolamento de Firebase e Sentry (`AppLogger`, `TelemetryService`, `ServicoPerformance`, `RemoteConfigService`, `ValidadorApp`) |
+| `firebase/` | Isolamento de Firebase e Sentry (`AppLogger` com `supervisionar` para `Future`s em segundo plano, `TelemetryService`, `ServicoPerformance`, `RemoteConfigService`, `ValidadorApp`) |
 | `smoke_ci/` | Utilitários de validação pós-build em emuladores de CI (não importados por `lib/main.dart`) |
 | `gerenciador_filtros_croqui.dart` | Estado compartilhado de filtros e ordenação durante a navegação em um croqui |
-| `inicializacao_app.dart` | Configuração de memória, modo edge-to-edge, bootstrap de serviços locais, resolução de metadados de commit (`git_sha` / `git_commit_data`) e configuração do Sentry, listeners de Live Reload e migração de termos |
+| `inicializacao_app.dart` | Configuração de memória, modo edge-to-edge, bootstrap de serviços locais (com bloqueio de I/O remoto e retenção de prévia até o aceite vigente dos Termos de Uso), resolução de metadados de commit (`git_sha` / `git_commit_data`) e configuração do Sentry, listeners de Live Reload e migração de termos |
 
 ---
 

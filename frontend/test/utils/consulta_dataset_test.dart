@@ -437,6 +437,32 @@ void main() {
       expect(resVia.grupo?.nome, 'Falésia do Sol');
       expect(resVia.setor?.nome, 'Setor das Sombras');
       expect(resVia.escalada?.viaEsportiva.nome, 'Via do Grupo');
+
+      // Resolve escalada mesmo quando setorNome não é informado (tanto dentro de grupo quanto em setor avulso)
+      final resViaSemSetorNoGrupo = DatasetResolver.resolve(
+        pico: pico,
+        grupoNome: 'Falésia do Sol',
+        escaladaNome: 'Via do Grupo',
+      );
+      expect(resViaSemSetorNoGrupo.grupo?.nome, 'Falésia do Sol');
+      expect(resViaSemSetorNoGrupo.setor?.nome, 'Setor das Sombras');
+      expect(resViaSemSetorNoGrupo.escalada?.nome, 'Via do Grupo');
+
+      final resViaSemSetorNemGrupo = DatasetResolver.resolve(
+        pico: pico,
+        escaladaNome: 'Via do Grupo',
+      );
+      expect(resViaSemSetorNemGrupo.grupo?.nome, 'Falésia do Sol');
+      expect(resViaSemSetorNemGrupo.setor?.nome, 'Setor das Sombras');
+      expect(resViaSemSetorNemGrupo.escalada?.nome, 'Via do Grupo');
+
+      final resViaDiretaSemSetor = DatasetResolver.resolve(
+        pico: pico,
+        escaladaNome: 'Via Direta',
+      );
+      expect(resViaDiretaSemSetor.grupo, isNull);
+      expect(resViaDiretaSemSetor.setor?.nome, 'Setor da Entrada');
+      expect(resViaDiretaSemSetor.escalada?.nome, 'Via Direta');
     });
 
     test('método estático resolve deve lançar exceção se entidade nomeada não existir', () {

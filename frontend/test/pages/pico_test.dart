@@ -603,12 +603,17 @@ void main() {
     );
     await tester.pump();
 
-    // Quando noAtual é SetorNode (parent é PicoNode com mesmo cragId), onBackInterceptor deve retornar false
-    // e PRESERVAR treeController.onBackInterceptor intacto para a saída posterior do PicoNode.
-    expect(treeController.onBackInterceptor, isNotNull);
-    final intercepted = treeController.onBackInterceptor!();
-    expect(intercepted, isFalse);
-    expect(treeController.onBackInterceptor, isNotNull);
+    // Quando noAtual é SetorNode (parent é PicoNode com mesmo cragId), goBack volta para PicoNode sem exibir modal,
+    // preservando o interceptador vinculado ao PicoNode para a saída posterior para HomeNode.
+    expect(treeController.goBack(), isTrue);
+    await tester.pump();
+    expect(treeController.currentNode, isA<PicoNode>());
+    expect(find.byType(ModalConfirmacaoSaida), findsNothing);
+
+    expect(treeController.goBack(), isTrue);
+    await tester.pump();
+    expect(treeController.currentNode, isA<PicoNode>());
+    expect(find.byType(ModalConfirmacaoSaida), findsOneWidget);
   });
 
   testWidgets(
@@ -656,14 +661,12 @@ void main() {
       await tester.pump();
       expect(treeController.currentNode, isA<MapasCarrosselNode>());
       expect(find.byType(ModalConfirmacaoSaida), findsNothing);
-      expect(treeController.onBackInterceptor, isNotNull);
 
       // Volta de MapasCarrosselNode -> PicoNode: não abre modal e preserva interceptor
       expect(treeController.goBack(), isTrue);
       await tester.pump();
       expect(treeController.currentNode, isA<PicoNode>());
       expect(find.byType(ModalConfirmacaoSaida), findsNothing);
-      expect(treeController.onBackInterceptor, isNotNull);
 
       // Entra em ExplorarLocalNode (ex.: abrir Google Maps) e volta para PicoNode
       treeController.navigateTo(
@@ -673,7 +676,6 @@ void main() {
       await tester.pump();
       expect(treeController.currentNode, isA<PicoNode>());
       expect(find.byType(ModalConfirmacaoSaida), findsNothing);
-      expect(treeController.onBackInterceptor, isNotNull);
 
       // Agora tenta sair do PicoNode para BrowseNode: deve interceptar e exibir o Guardião
       expect(treeController.goBack(), isTrue);
@@ -835,10 +837,9 @@ void main() {
     );
     await tester.pump();
 
-    // Quando noAtual é PicoNode (parent é HomeNode), onBackInterceptor deve interceptar e mostrar modal
-    expect(treeController.onBackInterceptor, isNotNull);
-    final intercepted = treeController.onBackInterceptor!();
-    expect(intercepted, isTrue);
+    // Quando noAtual é PicoNode (parent é HomeNode), goBack intercepta a saída e mostra o modal
+    expect(treeController.goBack(), isTrue);
+    expect(treeController.currentNode, isA<PicoNode>());
 
     await tester.pump();
     expect(find.byType(ModalConfirmacaoSaida), findsOneWidget);
@@ -847,6 +848,7 @@ void main() {
   testWidgets('PicoDetailsPage cancela onBackInterceptor e encerra polling quando o pico passa a estar baixado', (
     tester,
   ) async {
+    ModalConfirmacaoSaida.resetarSessaoParaTestes();
     final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
     final syncService = SyncService(datasetRepository: datasetRepo);
     final treeController = TreeNavigationController(
@@ -882,9 +884,6 @@ void main() {
     );
     await tester.pump();
 
-    // Como não estava baixado, interceptor de saída deve estar ativo
-    expect(treeController.onBackInterceptor, isNotNull);
-
     // Agora simulamos que o pico foi baixado (notificação do activeDataset)
     datasetRepo.activeDataset.value = ConjuntoDadosCroqui(
       picosDisponiveis: [
@@ -896,8 +895,11 @@ void main() {
     );
     await tester.pump();
 
-    // Com o pico baixado, o interceptor de saída deve ser cancelado automaticamente
-    expect(treeController.onBackInterceptor, isNull);
+    // Com o pico baixado, goBack transita diretamente para HomeNode sem exibir o Guardião
+    expect(treeController.goBack(), isTrue);
+    await tester.pump();
+    expect(treeController.currentNode, isA<HomeNode>());
+    expect(find.byType(ModalConfirmacaoSaida), findsNothing);
   });
 
   testWidgets('PicoDetailsPage deve limpar o cache de caminhos ao ser descartada (dispose)', (
@@ -2758,6 +2760,154 @@ void main() {
           find.text('Januária, MG • 1 SETORES • 1 escaladas (1 esportivas)'),
           findsOneWidget,
         );
+      },
+    );
+
+    testWidgets(
+      'não descarta PicoViewModel injetado externamente ao desmontar ou trocar viewModel e suporta padding de topo extremo sem ArgumentError',
+      (tester) async {
+        final repo = _FakeDatasetRepository();
+        final picoA = Pico()..nome = 'Pico Externo A';
+        final croquiA = Croqui()
+          ..id = 'br_mg_externo_a'
+          ..nome = 'Externo A'
+          ..picos.add(picoA);
+        final picoB = Pico()..nome = 'Pico Externo B';
+        final croquiB = Croqui()
+          ..id = 'br_mg_externo_b'
+          ..nome = 'Externo B'
+          ..picos.add(picoB);
+
+        final vmExternoA = PicoViewModel(
+          pico: picoA,
+          croqui: croquiA,
+          cragId: croquiA.id,
+          datasetRepo: repo,
+          servicoClima: servicoClima,
+        );
+        final vmExternoB = PicoViewModel(
+          pico: picoB,
+          croqui: croquiB,
+          cragId: croquiB.id,
+          datasetRepo: repo,
+          servicoClima: servicoClima,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: construirTemaEscuro(),
+            home: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(360, 640),
+                padding: EdgeInsets.only(top: 320),
+              ),
+              child: PicoDetailsPage(viewModel: vmExternoA),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(find.text('PICO EXTERNO A'), findsOneWidget);
+
+        // Troca para construtorViewModel próprio e depois de volta para ViewModel externo via didUpdateWidget (mantendo mesma árvore pai)
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: construirTemaEscuro(),
+            home: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(360, 640),
+                padding: EdgeInsets.only(top: 320),
+              ),
+              child: PicoDetailsPage(
+                construtorViewModel: () => PicoViewModel(
+                  pico: picoA,
+                  croqui: croquiA,
+                  cragId: croquiA.id,
+                  datasetRepo: repo,
+                  servicoClima: servicoClima,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(find.text('PICO EXTERNO A'), findsOneWidget);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: construirTemaEscuro(),
+            home: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(360, 640),
+                padding: EdgeInsets.only(top: 320),
+              ),
+              child: PicoDetailsPage(viewModel: vmExternoB),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(find.text('PICO EXTERNO B'), findsOneWidget);
+
+        // Desmonta completamente PicoDetailsPage
+        await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
+        await tester.pump();
+
+        // Ambos os ViewModels externos continuam vivos (adicionar ouvinte não lança FlutterError de ChangeNotifier descartado)
+        void ouvinteNoop() {}
+        expect(() => vmExternoA.addListener(ouvinteNoop), returnsNormally);
+        expect(() => vmExternoB.addListener(ouvinteNoop), returnsNormally);
+        vmExternoA.removeListener(ouvinteNoop);
+        vmExternoB.removeListener(ouvinteNoop);
+        vmExternoA.dispose();
+        vmExternoB.dispose();
+      },
+    );
+
+    testWidgets(
+      'goHome a partir de subpágina de croqui online intercepta saída e conclui retorno direto para HomeNode ao escolher Sair sem Salvar',
+      (tester) async {
+        ModalConfirmacaoSaida.resetarSessaoParaTestes();
+        final repo = _FakeDatasetRepository();
+        const noPico = PicoNode(
+          cragId: 'online_go_home',
+          parent: BrowseNode(HomeNode()),
+        );
+        const noExplorar = ExplorarLocalNode(
+          cragId: 'online_go_home',
+          parent: noPico,
+        );
+        final tree = TreeNavigationController(
+          estadoInicial: const ArvoreNavegacao(noAtual: noExplorar),
+        );
+        final sync = SyncService(datasetRepository: repo);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: construirTemaEscuro(),
+            home: TreeNavigationWrapper(
+              datasetRepo: repo,
+              syncService: sync,
+              treeController: tree,
+              child: _criarPicoDetailsPage(
+                pico: Pico()..nome = 'Pico Home Direto',
+                croqui: Croqui()..id = 'online_go_home',
+                cragId: 'online_go_home',
+                datasetRepo: repo,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        tree.goHome();
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ModalConfirmacaoSaida), findsOneWidget);
+        expect(tree.currentNode, isA<ExplorarLocalNode>());
+
+        await tester.tap(find.text('Sair sem Salvar'));
+        await tester.pumpAndSettle();
+
+        expect(tree.currentNode, isA<HomeNode>());
       },
     );
   });

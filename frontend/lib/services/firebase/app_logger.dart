@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
+import '../../utils/matematica_layout_segura.dart';
 import '../http/cliente_http_aresta.dart';
 
 /// Indica se a compilação em modo release foi marcada como execução local (`--dart-define=RELEASE_LOCAL=true`),
@@ -577,5 +578,33 @@ class AppLogger {
         fingerprint: fingerprint,
       );
     }
+  }
+
+  /// Executa [futuro] em segundo plano sem bloquear o chamador, capturando e reportando
+  /// qualquer exceção assíncrona ao Sentry/Crashlytics (ou rebaixando quedas transitórias de
+  /// conectividade quando [classificarRede] for `true`).
+  void supervisionar(
+    Future<Object?> futuro,
+    String contextMessage, {
+    bool classificarRede = false,
+  }) {
+    dispararSemAguardar(
+      futuro,
+      aoCapturarErro: (erro, stackTrace) {
+        if (classificarRede) {
+          logFalhaSyncOuDownload(
+            contextMessage,
+            error: erro,
+            stackTrace: stackTrace,
+          );
+        } else {
+          logError(
+            contextMessage,
+            error: erro,
+            stackTrace: stackTrace,
+          );
+        }
+      },
+    );
   }
 }

@@ -1092,5 +1092,67 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
       },
     );
+
+    testWidgets(
+      'ignora ScaleUpdateDetails com scale <= 0 ou NaN sem corromper _escalaAnteriorPinch ou LOD',
+      (WidgetTester tester) async {
+        final ctrl = ControladorCameraGlobo(
+          latitudeInicial: -20.0,
+          longitudeInicial: -44.0,
+          lodInicial: 1.5,
+        );
+        addTearDown(ctrl.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SuperficieGloboExplorar(
+                controlador: ctrl,
+                picos: picosTeste,
+                bolhasAtivas: const [],
+                picoSelecionadoId: null,
+                aoSelecionarPicoNoMapa: (_) {},
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final detectorEscala = tester
+            .widgetList<GestureDetector>(find.byType(GestureDetector))
+            .firstWhere((g) => g.onScaleUpdate != null);
+
+        detectorEscala.onScaleStart!(ScaleStartDetails());
+        detectorEscala.onScaleUpdate!(
+          ScaleUpdateDetails(
+            scale: 0.0,
+            localFocalPoint: const Offset(200, 300),
+            focalPoint: const Offset(200, 300),
+            pointerCount: 2,
+          ),
+        );
+        detectorEscala.onScaleUpdate!(
+          ScaleUpdateDetails(
+            scale: double.infinity,
+            localFocalPoint: const Offset(200, 300),
+            focalPoint: const Offset(200, 300),
+            pointerCount: 2,
+          ),
+        );
+        detectorEscala.onScaleUpdate!(
+          ScaleUpdateDetails(
+            scale: 1.2,
+            localFocalPoint: const Offset(200, 300),
+            focalPoint: const Offset(200, 300),
+            pointerCount: 2,
+          ),
+        );
+
+        expect(ctrl.lod.isFinite, isTrue);
+        expect(ctrl.latitudeCentral.isFinite, isTrue);
+        expect(ctrl.longitudeCentral.isFinite, isTrue);
+        expect(ctrl.lod, greaterThan(1.5));
+      },
+    );
   });
 }

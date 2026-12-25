@@ -951,6 +951,8 @@ class _Translations$sistema$de extends Translations$sistema$pt_BR {
 	@override String get migracaoTitulo => 'DATENBANK-UPDATE';
 	@override String get migracaoCorpo => 'Diese neue Version enthält strukturelle Verbesserungen am Topo-Katalog und muss einmalig online synchronisiert werden.';
 	@override String get migracaoTentarNovamente => 'Erneut versuchen';
+	@override String get confirmarPreviaTitulo => 'Experimentellen Modus aktivieren?';
+	@override String confirmarPreviaCorpo({required Object alvo}) => 'Du bist dabei, die App mit der experimentellen Sitzung oder dem Server „${alvo}“ zu verbinden. Möchtest du fortfahren?';
 }
 
 // Path: traducao_croqui
@@ -1759,6 +1761,8 @@ extension on TranslationsDe {
 			'sistema.migracaoTitulo' => 'DATENBANK-UPDATE',
 			'sistema.migracaoCorpo' => 'Diese neue Version enthält strukturelle Verbesserungen am Topo-Katalog und muss einmalig online synchronisiert werden.',
 			'sistema.migracaoTentarNovamente' => 'Erneut versuchen',
+			'sistema.confirmarPreviaTitulo' => 'Experimentellen Modus aktivieren?',
+			'sistema.confirmarPreviaCorpo' => ({required Object alvo}) => 'Du bist dabei, die App mit der experimentellen Sitzung oder dem Server „${alvo}“ zu verbinden. Möchtest du fortfahren?',
 			'traducao_croqui.traduzidoPorIa' => 'KI-übersetzt',
 			'traducao_croqui.traducaoDesatualizada' => 'Übersetzung möglicherweise veraltet',
 			'traducao_croqui.verOriginal' => 'Original anzeigen',

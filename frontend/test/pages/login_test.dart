@@ -369,5 +369,55 @@ void main() {
       expect(servicoFake.obterPerfil().precisaCompletarPerfil, isFalse);
       expect(callbackSucesso, 1);
     });
+
+    testWidgets(
+      'retorna diretamente para a página de conteúdo anterior (ex.: ViaNode) após login contextual em vez de desviar para PerfilNode',
+      (tester) async {
+        final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
+        final syncService = SyncService(datasetRepository: datasetRepo);
+        const noViaOrigem = ViaNode(
+          cragId: 'serra_cipo',
+          setorNome: 'Setor Sol',
+          escaladaNome: 'Via Estrela',
+          parent: SetorNode(
+            cragId: 'serra_cipo',
+            setorNome: 'Setor Sol',
+            parent: PicoNode(cragId: 'serra_cipo', parent: HomeNode()),
+          ),
+        );
+        final treeController = TreeNavigationController(
+          estadoInicial: const ArvoreNavegacao(
+            noAtual: LoginNode(noViaOrigem),
+          ),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: datasetRepo,
+              syncService: syncService,
+              treeController: treeController,
+              child: LoginPage(
+                construtorViewModel: () =>
+                    LoginViewModel(servicoAutenticacao: servicoFake),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('btn_login_google')));
+        await tester.pumpAndSettle();
+
+        expect(servicoFake.estaAutenticado, isTrue);
+        expect(treeController.currentNode, isA<ViaNode>());
+        expect(
+          (treeController.currentNode as ViaNode).escaladaNome,
+          equals('Via Estrela'),
+        );
+      },
+    );
   });
 }

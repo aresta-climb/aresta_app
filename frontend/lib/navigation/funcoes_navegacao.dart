@@ -571,6 +571,29 @@ abstract final class AppNav {
     }
   }
 
+  /// Conclui a transição após login bem-sucedido a partir de [LoginNode]:
+  /// retorna diretamente ao nó de conteúdo anterior (ex.: [ViaNode], [SetorNode],
+  /// [PicoNode], [CadernetaNode], [MeusCroquisNode]) quando o login foi aberto
+  /// contextualmente, ou navega para [PerfilNode] quando iniciado de uma aba base.
+  static void concluirPosAutenticacao(BuildContext context) {
+    final ctrl = _ctrl(context);
+    final atual = ctrl?.currentNode;
+    if (ctrl != null && atual is LoginNode) {
+      final pai = atual.parent;
+      final veioDeAbaBase =
+          pai == null ||
+          pai is HomeNode ||
+          pai is BrowseNode ||
+          pai is ComunidadeNode ||
+          pai is PerfilNode;
+      if (!veioDeAbaBase) {
+        ctrl.goBack();
+        return;
+      }
+    }
+    toPerfil(context);
+  }
+
   /// Navega para a página de Caderneta Esportiva pessoal ([CadernetaNode]) na árvore de nós.
   static void toCaderneta(BuildContext context) {
     final ctrl = _ctrl(context);

@@ -31,3 +31,5 @@ migracaoErro: "データベースを更新できませんでした。インタ�
 migracaoTitulo: "データベースの更新"
 migracaoCorpo: "この新バージョンではトポカタログの構造が更新されているため、初回のみオンライン同期が必要です。"
 migracaoTentarNovamente: "再試行"
+confirmarPreviaTitulo: "実験モードに切り替えますか？"
+confirmarPreviaCorpo: "アプリを実験セッションまたはサーバー「{alvo}」に接続しようとしています。続行しますか？"

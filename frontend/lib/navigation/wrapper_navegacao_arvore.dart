@@ -6,6 +6,7 @@ import 'package:feedback/feedback.dart';
 import 'package:flutter/material.dart';
 
 import 'package:frontend/application_managers/feedback/caso_uso_enviar_feedback.dart';
+import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/navigation/localizador_destino_uid.dart';
 import 'package:frontend/navigation/servico_navegacao_deep_link.dart';
@@ -29,6 +30,7 @@ import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/view/function_library/biblioteca_funcoes_comuns.dart';
 import 'package:frontend/view/view_models/explorar_view_model.dart';
 import 'package:frontend/view/view_models/home_view_model.dart';
+import 'package:frontend/view/view_models/hub_perfil_caderneta_view_model.dart';
 import 'package:frontend/widgets/portao_conta_exclusao_agendada.dart';
 import 'package:frontend/widgets/bottom_sheets/modal_croqui_sem_conexao.dart';
 
@@ -45,6 +47,7 @@ class TreeNavigationWrapper extends StatefulWidget {
   final Uri? linkInicialProcessado;
   final String? mensagemAvisoInicial;
   final ItemCatalogoBusca? itemSemConexaoInicial;
+  final Uri? linkPreviaPendenteConfirmacao;
   final Widget? child; // Utilizado puramente para injeção em testes
 
   const TreeNavigationWrapper({
@@ -56,6 +59,7 @@ class TreeNavigationWrapper extends StatefulWidget {
     this.linkInicialProcessado,
     this.mensagemAvisoInicial,
     this.itemSemConexaoInicial,
+    this.linkPreviaPendenteConfirmacao,
     this.child,
   });
 
@@ -149,7 +153,21 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
     }
     gerenciadorDeepLinks.inicializar(context: context);
 
-    if (widget.itemSemConexaoInicial != null) {
+    if (widget.linkPreviaPendenteConfirmacao != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          AppLogger.instance.supervisionar(
+            deepLinkNavigator.processarLink(
+              widget.linkPreviaPendenteConfirmacao!,
+              context: context,
+              tipoStart: 'cold_start',
+            ),
+            '[TreeNavigationWrapper] Falha ao processar prévia inicial retida no Cold Start',
+            classificarRede: true,
+          );
+        }
+      });
+    } else if (widget.itemSemConexaoInicial != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           ModalCroquiSemConexao.mostrar(
@@ -413,7 +431,15 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
                   ? envolverAba(2, const ComunidadePage())
                   : const SizedBox.shrink(),
               (_abasVisitadas.contains(3) && (tabIndex == 3 || estaAutenticado))
-                  ? envolverAba(3, const PerfilPage())
+                  ? envolverAba(
+                      3,
+                      PerfilPage(
+                        construtorViewModel: () =>
+                            HubPerfilCadernetaViewModel.comCatalogo(
+                              datasetRepo: widget.datasetRepo,
+                            ),
+                      ),
+                    )
                   : const SizedBox.shrink(),
             ],
           ),

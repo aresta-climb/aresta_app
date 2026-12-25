@@ -4,6 +4,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/navigation/arvore/modelo_arvore_navegacao.dart';
 import 'package:frontend/navigation/arvore/nos_globais.dart';
+import 'package:frontend/navigation/arvore/nos_modais.dart';
 import 'package:frontend/navigation/arvore/nos_pico.dart';
 
 void main() {
@@ -163,6 +164,112 @@ void main() {
       expect(podadaComSettings.noAtual, isA<SobreTimeNode>());
       expect(podadaComSettings.noAtual.parent, isA<SettingsNode>());
       expect(podadaComSettings.noAtual.parent?.parent, isA<BrowseNode>());
+    });
+
+    test('podarNoInvalido poda via, setor, grupo ou pico inteiro e reancora todos os nós globais sobreviventes', () {
+      const arvoreIntacta = ArvoreNavegacao(noAtual: BrowseNode(HomeNode()));
+      expect(
+        identical(
+          arvoreIntacta.podarNoInvalido(cragId: 'inexistente'),
+          arvoreIntacta,
+        ),
+        isTrue,
+      );
+
+      const noPico = PicoNode(cragId: 'cipo', parent: HomeNode());
+      const noGrupo = GrupoNode(
+        cragId: 'cipo',
+        grupoNome: 'Grupo 1',
+        parent: noPico,
+      );
+      const noVia = ViaNode(
+        cragId: 'cipo',
+        grupoNome: 'Grupo 1',
+        setorNome: 'Setor 1',
+        escaladaNome: 'Via Removida',
+        parent: noGrupo,
+      );
+      const noMapaVia = MapasCarrosselNode(
+        cragId: 'cipo',
+        initialIndex: 0,
+        mapas: [
+          CarrosselItemData(
+            mapaCaminhoImagem: 'm.webp',
+            grupoContextNome: 'Grupo 1',
+            setorContextNome: 'Setor 1',
+            escaladaContextNome: 'Via Removida',
+          ),
+        ],
+        parent: noVia,
+      );
+
+      // Poda por escaladaNome reancorando cadeia completa de nós globais
+      const cadeiaGlobais = ComunidadeNode(
+        BrowseNode(
+          EstatisticasClimaNode(
+            MeusCroquisNode(
+              CadernetaNode(
+                PerfilNode(
+                  LoginNode(
+                    SobreTimeNode(
+                      SettingsNode(noMapaVia),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final podadaVia = const ArvoreNavegacao(noAtual: cadeiaGlobais)
+          .podarNoInvalido(cragId: 'cipo', escaladaNome: 'Via Removida');
+      expect(podadaVia.noAtual, isA<ComunidadeNode>());
+      expect(podadaVia.caminho[2], isA<GrupoNode>());
+
+      // Poda por grupoNome
+      final podadaGrupo = podadaVia.podarNoInvalido(
+        cragId: 'cipo',
+        grupoNome: 'Grupo 1',
+      );
+      expect(podadaGrupo.caminho[1], isA<PicoNode>());
+      expect(podadaGrupo.caminho[2], isA<SettingsNode>());
+
+      // Nó não-global (ex.: TextNode de outro pico) após poda não é reancorado indevidamente
+      const noTexto = TextNode(
+        title: 'T',
+        content: 'C',
+        cragId: 'outro',
+        parent: noPico,
+      );
+      final podadaPico = const ArvoreNavegacao(noAtual: noTexto)
+          .podarNoInvalido(cragId: 'cipo');
+      expect(podadaPico.noAtual, isA<HomeNode>());
+
+      // Poda de MapasCarrosselNode diretamente ancorado no PicoNode por setorNome e por grupoNome
+      const noMapaDireto = MapasCarrosselNode(
+        cragId: 'cipo',
+        initialIndex: 0,
+        mapas: [
+          CarrosselItemData(
+            mapaCaminhoImagem: 'm.webp',
+            grupoContextNome: 'Grupo Mapa',
+            setorContextNome: 'Setor Mapa',
+          ),
+        ],
+        parent: noPico,
+      );
+      expect(
+        const ArvoreNavegacao(noAtual: noMapaDireto)
+            .podarNoInvalido(cragId: 'cipo', setorNome: 'Setor Mapa')
+            .noAtual,
+        isA<PicoNode>(),
+      );
+      expect(
+        const ArvoreNavegacao(noAtual: noMapaDireto)
+            .podarNoInvalido(cragId: 'cipo', grupoNome: 'Grupo Mapa')
+            .noAtual,
+        isA<PicoNode>(),
+      );
     });
   });
 }

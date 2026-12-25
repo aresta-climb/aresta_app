@@ -9,9 +9,12 @@ import 'package:frontend/aresta_api/openapi/generated/dart/catalogo.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
+import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
+import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
+import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/widgets/bottom_sheets/modal_croqui_sem_conexao.dart';
 import 'package:frontend/widgets/busca_global.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -1075,6 +1078,198 @@ void main() {
 
         await tester.runAsync(() async {
           await repoCatalogo.fechar();
+        });
+      },
+    );
+
+    testWidgets(
+      'GlobalSearch abre ResumoPico fechando a rota de busca com contexto raiz estável e remove DialogRoute de carregamento se desmontada após 150ms',
+      (WidgetTester tester) async {
+        // 1. Tocar em ResumoPico dentro de uma MaterialPageRoute sobre TreeNavigationWrapper fecha a busca e navega para PicoNode
+        final picoLegado = Pico()..nome = 'Pico Resumo Rota';
+        final croquiLegado = Croqui()
+          ..id = 'pico_resumo_rota'
+          ..picos.add(picoLegado);
+        repo.gerenciadorSessaoOnline.registrarCroquiOnline(
+          'pico_resumo_rota',
+          croquiLegado,
+        );
+        const resumoLegado = ResumoPico(
+          id: 'pico_resumo_rota',
+          nome: 'Pico Resumo Rota',
+          local: 'Ouro Preto, MG',
+          isDownloaded: true,
+        );
+        repo.activeDataset.value = TopoDataset(
+          availablePicos: const [],
+          downloadedPicos: const [resumoLegado],
+        );
+
+        final tree = TreeNavigationController();
+        final sync = SyncService(datasetRepository: repo);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: repo,
+              syncService: sync,
+              treeController: tree,
+              child: const Scaffold(body: Text('Base Busca')),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final navRaiz = Navigator.of(
+          tester.element(find.byType(TreeNavigationWrapper)),
+          rootNavigator: true,
+        );
+        unawaited(
+          navRaiz.push(
+            MaterialPageRoute<void>(
+              builder: (_) => Scaffold(
+                body: GlobalSearch(
+                  datasetRepo: repo,
+                  downloadedPicos: const [resumoLegado],
+                  treeController: tree,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 80)),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        await tester.enterText(find.byType(TextField), 'Pico Resumo Rota');
+        await tester.pump();
+        expect(
+          find.widgetWithText(ListTile, 'Pico Resumo Rota'),
+          findsOneWidget,
+        );
+
+        await tester.runAsync(() async {
+          await tester.tap(find.widgetWithText(ListTile, 'Pico Resumo Rota'));
+          await Future<void>.delayed(const Duration(milliseconds: 350));
+        });
+        await tester.pumpAndSettle();
+
+        expect(find.byType(GlobalSearch), findsNothing);
+        expect(tree.currentNode, isA<PicoNode>());
+        expect((tree.currentNode as PicoNode).cragId, equals('pico_resumo_rota'));
+
+        // 2. Se GlobalSearch for desmontada após os 150ms com o diálogo "Abrindo..." visível, o finally remove a DialogRoute sem vazar spinner
+        final dbPath = '${tempDir.path}/catalogo_desmonte.db';
+        Completer<void>? travaDesmonte;
+        late RepositorioCatalogo catalogoDesmonte;
+        late DatasetRepository repoDesmonte;
+        await tester.runAsync(() async {
+          catalogoDesmonte = RepositorioCatalogo(
+            provedorCaminhoBanco: () async {
+              if (travaDesmonte != null) {
+                await travaDesmonte.future;
+              }
+              return dbPath;
+            },
+            fabricaBanco: databaseFactoryFfiNoIsolate,
+          );
+          repoDesmonte = DatasetRepository(
+            editorDeCroqui: EditorDeCroqui(),
+            repositorioCatalogo: catalogoDesmonte,
+          );
+          repoDesmonte.loadEmpty();
+          await catalogoDesmonte.aplicarDelta(
+            const RespostaSyncCatalogo(
+              acao: 'apply_delta',
+              versaoDestino: 'v_desmonte',
+              upserts: UpsertsSyncCatalogo(
+                croquis: [
+                  CatalogoCroqui(
+                    croquiUid: 'cUidDesmonte01',
+                    idSlug: 'br_mg_desmonte',
+                    nome: 'Serra Desmonte',
+                  ),
+                ],
+                entidades: [
+                  CatalogoEntidade(
+                    uid: 'vUidDesmonte01',
+                    tipo: 'escalada',
+                    croquiUid: 'cUidDesmonte01',
+                    nome: 'Via Desmonte',
+                    escaladaGrau: '6a',
+                    escaladaTipo: 'esportiva',
+                  ),
+                ],
+              ),
+            ),
+          );
+        });
+
+        final mostrarBusca = ValueNotifier<bool>(true);
+        addTearDown(mostrarBusca.dispose);
+        final rotaBuscaDesmonte = MaterialPageRoute<void>(
+          builder: (_) => Scaffold(
+            body: ValueListenableBuilder<bool>(
+              valueListenable: mostrarBusca,
+              builder: (_, visivel, _) => visivel
+                  ? GlobalSearch(
+                      datasetRepo: repoDesmonte,
+                      downloadedPicos: const [],
+                      treeController: tree,
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ),
+        );
+        unawaited(navRaiz.push(rotaBuscaDesmonte));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 80)),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+
+        await tester.enterText(find.byType(TextField), 'Via Desmonte');
+        await tester.pump();
+
+        travaDesmonte = Completer<void>();
+        await tester.runAsync(() async {
+          await tester.tap(find.widgetWithText(ListTile, 'Via Desmonte'));
+        });
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 170)),
+        );
+        await tester.pump(const Duration(milliseconds: 170));
+        await tester.pump();
+        expect(find.text('Abrindo Via Desmonte...'), findsOneWidget);
+
+        // Desmonta o GlobalSearch enquanto o diálogo "Abrindo Via Desmonte..." está ativo no Root Navigator
+        mostrarBusca.value = false;
+        await tester.pump();
+        expect(find.byType(GlobalSearch), findsNothing);
+        expect(find.text('Abrindo Via Desmonte...'), findsOneWidget);
+
+        travaDesmonte.complete();
+        for (var i = 0;
+            i < 50 && find.text('Abrindo Via Desmonte...').evaluate().isNotEmpty;
+            i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 25)),
+          );
+          await tester.pump(const Duration(milliseconds: 40));
+        }
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(find.text('Abrindo Via Desmonte...'), findsNothing);
+        expect(tester.takeException(), isNull);
+
+        await tester.runAsync(() async {
+          await repoCatalogo.fechar();
+          await catalogoDesmonte.fechar();
         });
       },
     );

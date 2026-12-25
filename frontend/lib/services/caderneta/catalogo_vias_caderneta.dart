@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../utils/formatador_escalada.dart' as formatador_escalada;
 import '../comunidade/repositorio_interacoes_via.dart';
+import '../firebase/app_logger.dart';
 import '../repositorio_dataset.dart';
 import 'repositorio_caderneta.dart';
 
@@ -61,7 +62,10 @@ class CatalogoViasCaderneta extends ChangeNotifier {
     );
     _catalogo?.versaoNotificador.addListener(_aoMudarFonteDeDados);
     _datasetRepo?.activeDataset.addListener(_aoMudarFonteDeDados);
-    unawaited(atualizar());
+    AppLogger.instance.supervisionar(
+      atualizar(),
+      '[CatalogoViasCaderneta] Falha ao hidratar vias do catálogo',
+    );
   }
 
   /// Normaliza strings brutas de graduação vindas do catálogo SQLite ou de Protobufs
@@ -77,7 +81,10 @@ class CatalogoViasCaderneta extends ChangeNotifier {
   void _aoMudarFonteDeDados() {
     if (_descartado) return;
     notifyListeners();
-    unawaited(atualizar());
+    AppLogger.instance.supervisionar(
+      atualizar(),
+      '[CatalogoViasCaderneta] Falha ao atualizar vias do catálogo',
+    );
   }
 
   /// Sincroniza o cache em memória com os registros do SQLite (`catalogo.db`)

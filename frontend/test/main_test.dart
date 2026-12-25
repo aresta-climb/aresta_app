@@ -3,6 +3,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'package:feedback/feedback.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:frontend/services/firebase/remote_config.dart';
 import 'package:flutter/material.dart';
@@ -35,6 +36,7 @@ import 'package:frontend/services/firebase/performance_telemetria.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/pages/conta_exclusao_agendada.dart';
+import 'package:frontend/pages/excluir_conta.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/theme/cores_app.dart';
@@ -1674,6 +1676,219 @@ void main() {
 
       // Desmontar cancela timer sem vazar
       await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'MyApp não inicia agendamento periódico do SyncDinamicoService antes do aceite dos Termos e exibe confirmação de prévia retida no Cold Start',
+    (WidgetTester tester) async {
+      var chamadasDinamico = 0;
+      const storage = SyncStorage();
+      final dirDocs = Directory('${tempDir.path}/docs_termos')
+        ..createSync(recursive: true);
+      final dirTmp = Directory('${tempDir.path}/tmp_termos')
+        ..createSync(recursive: true);
+      final clienteDinamico = ClienteHttpAresta.paraTestes(
+        MockClient((req) async {
+          chamadasDinamico++;
+          return http.Response.bytes(
+            IndiceDinamico(geradoEm: '2026-12-22T10:00:00Z').writeToBuffer(),
+            200,
+            headers: {'etag': '"e1"'},
+          );
+        }),
+      );
+      final syncDinamico = SyncDinamicoService(
+        uriBase: Uri.parse('http://127.0.0.1:9999'),
+        buscadorIndice: BuscadorIndiceEtag(
+          client: clienteDinamico,
+          retryDelay: Duration.zero,
+        ),
+        armazemArtefato: ArmazemArtefatoSha256(
+          storage: storage,
+          network: SyncNetwork(clienteDinamico, Duration.zero),
+        ),
+        storage: storage,
+        obterDiretorioDocumentos: () async => dirDocs,
+        obterDiretorioTemporario: () async => dirTmp,
+        intervaloSincronizacao: const Duration(seconds: 30),
+      );
+      addTearDown(syncDinamico.dispose);
+
+      // Antes de aceitar os termos, agendamento periódico fica inativo mesmo após 45 segundos
+      await tester.pumpWidget(
+        MyApp(
+          datasetRepo: mockRepo,
+          syncService: mockSync,
+          syncDinamicoService: syncDinamico,
+          needsMigration: false,
+          remoteConfigService: FakeRemoteConfigService(),
+          acceptedLegalVersion: 0,
+          assetBundle: MockAssetBundle({
+            'legal/repo/public/docs/termos-de-uso.md': '# Termos',
+            'legal/repo/public/docs/politica-de-privacidade.md': '# Política',
+          }),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 45));
+      expect(find.byType(TermsOfUsePage), findsOneWidget);
+      expect(chamadasDinamico, equals(0));
+
+      // Ao aceitar os Termos, inicia imediatamente o SyncDinamicoService e seu agendamento periódico
+      await tester.ensureVisible(find.byType(CheckboxListTile));
+      await tester.tap(find.byType(CheckboxListTile));
+      await tester.pump();
+      await tester.ensureVisible(find.byType(FilledButton));
+      await tester.tap(find.byType(FilledButton));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 60)),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(chamadasDinamico, greaterThanOrEqualTo(1));
+      // Drena o timer de 3s do NetworkFeedbackTrigger disparado pelo syncIndex inicial
+      await tester.pump(const Duration(seconds: 4));
+    },
+  );
+
+  testWidgets(
+    'MyApp exibe ModalConfirmacaoPreviaExperimental pós-frame quando linkPreviaPendenteConfirmacao vem retido do Cold Start',
+    (WidgetTester tester) async {
+      final uriPrevia = Uri.parse('https://previa.arestaclimb.com/k9x2-p83a');
+      await tester.pumpWidget(
+        MyApp(
+          datasetRepo: mockRepo,
+          syncService: mockSync,
+          needsMigration: false,
+          remoteConfigService: FakeRemoteConfigService(),
+          acceptedLegalVersion: kLegalVersion,
+          resolucaoInicialColdStart: Future.value(
+            ResultadoResolucaoColdStart(
+              treeController: TreeNavigationController(),
+              linkInicialProcessado: uriPrevia,
+              linkPreviaPendenteConfirmacao: uriPrevia,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+
+      expect(
+        find.byKey(const Key('btn_cancelar_previa_experimental')),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.byKey(const Key('btn_cancelar_previa_experimental')),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(mockEditor.isExperimentalMode.value, isFalse);
+    },
+  );
+
+  testWidgets(
+    'MyApp fecha primeiramente o BetterFeedback ao acionar Voltar sem desempilhar DialogRoute subjacente no appNavigatorKey',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        MyApp(
+          datasetRepo: mockRepo,
+          syncService: mockSync,
+          needsMigration: false,
+          remoteConfigService: FakeRemoteConfigService(),
+          acceptedLegalVersion: kLegalVersion,
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      final ctxRaiz = appNavigatorKey.currentContext!;
+      late BuildContext ctxDialogo;
+      unawaited(
+        showDialog<void>(
+          context: ctxRaiz,
+          builder: (dCtx) {
+            ctxDialogo = dCtx;
+            return const AlertDialog(title: Text('Dialogo Sob Feedback'));
+          },
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Dialogo Sob Feedback'), findsOneWidget);
+
+      BetterFeedback.of(ctxDialogo).show((_) {});
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(BetterFeedback.of(ctxDialogo).isVisible, isTrue);
+
+      // 1º Voltar: fecha apenas o BetterFeedback, preservando o DialogRoute aberto!
+      final tratouFeedback = await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tratouFeedback, isTrue);
+      expect(BetterFeedback.of(ctxDialogo).isVisible, isFalse);
+      expect(find.text('Dialogo Sob Feedback'), findsOneWidget);
+
+      // 2º Voltar: agora sim fecha o DialogRoute subjacente
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Dialogo Sob Feedback'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'MyApp fecha BetterFeedback antes de PaginaExcluirConta (rootNavigator) e preserva o nó da árvore ao fechar PaginaExcluirConta',
+    (WidgetTester tester) async {
+      final controller = TreeNavigationController();
+      controller.navigateTo(const PerfilNode(HomeNode()));
+
+      await tester.pumpWidget(
+        MyApp(
+          datasetRepo: mockRepo,
+          syncService: mockSync,
+          needsMigration: false,
+          remoteConfigService: FakeRemoteConfigService(),
+          acceptedLegalVersion: kLegalVersion,
+          resolucaoInicialColdStart: Future.value(
+            ResultadoResolucaoColdStart(treeController: controller),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final ctxRaiz = appNavigatorKey.currentContext!;
+      unawaited(
+        abrirPaginaExcluirConta(
+          ctxRaiz,
+          nomePublico: 'Mariana',
+          aoExecutarExclusao: () async => null,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(PaginaExcluirConta), findsOneWidget);
+
+      final ctxExcluir = tester.element(find.byType(PaginaExcluirConta));
+      BetterFeedback.of(ctxExcluir).show((_) {});
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(BetterFeedback.of(ctxExcluir).isVisible, isTrue);
+
+      // 1º Voltar fecha apenas o BetterFeedback sem fechar PaginaExcluirConta
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(BetterFeedback.of(ctxExcluir).isVisible, isFalse);
+      expect(find.byType(PaginaExcluirConta), findsOneWidget);
+      expect(controller.currentNode, isA<PerfilNode>());
+
+      // 2º Voltar fecha apenas PaginaExcluirConta preservando PerfilNode na árvore
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(PaginaExcluirConta), findsNothing);
+      expect(controller.currentNode, isA<PerfilNode>());
     },
   );
 

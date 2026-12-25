@@ -31,3 +31,5 @@ migracaoErro: "Datenbank konnte nicht aktualisiert werden. Bitte prüfe deine In
 migracaoTitulo: "DATENBANK-UPDATE"
 migracaoCorpo: "Diese neue Version enthält strukturelle Verbesserungen am Topo-Katalog und muss einmalig online synchronisiert werden."
 migracaoTentarNovamente: "Erneut versuchen"
+confirmarPreviaTitulo: "Experimentellen Modus aktivieren?"
+confirmarPreviaCorpo: "Du bist dabei, die App mit der experimentellen Sitzung oder dem Server „{alvo}“ zu verbinden. Möchtest du fortfahren?"

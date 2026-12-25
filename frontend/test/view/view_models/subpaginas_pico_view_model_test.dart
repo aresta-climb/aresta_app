@@ -1,11 +1,14 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
+import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/view/view_models/subpaginas_pico_view_model.dart';
+import '../../mocks/mock_app_logger.dart';
 import '../../mocks/mock_telemetria.dart';
 
 void main() {
@@ -195,6 +198,44 @@ void main() {
         equals('Sugestão/Correção Pedra & Fogo #1 (100%)'),
       );
     });
+
+    test(
+      'copiarChavePix supervisiona PlatformException da área de transferência via AppLogger sem vazar erro na Zone',
+      () async {
+        final mockLogger = MockAppLogger();
+        AppLogger.instance = mockLogger;
+        addTearDown(AppLogger.resetForTesting);
+
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'Clipboard.setData') {
+            throw PlatformException(
+              code: 'CLIPBOARD_DENIED',
+              message: 'Área de transferência bloqueada pelo SO',
+            );
+          }
+          return null;
+        });
+
+        final vm = SubpaginasPicoViewModel(
+          pico: Pico()
+            ..nome = 'Pico Pix'
+            ..chavePixManutencao = 'pix@aresta.app',
+          cragId: 'pico_pix',
+        );
+
+        final errosZona = <Object>[];
+        await runZonedGuarded(() async {
+          vm.copiarChavePix();
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }, (erro, _) {
+          errosZona.add(erro);
+        });
+
+        expect(errosZona, isEmpty);
+        expect(mockLogger.recordedErrors, isNotEmpty);
+      },
+    );
 
     test('resolve siglaIdiomaOriginal, fallbacks de página e alternarExibirOriginal sem gerenciadorTraducao', () {
       final pagina = PaginaTexto(
