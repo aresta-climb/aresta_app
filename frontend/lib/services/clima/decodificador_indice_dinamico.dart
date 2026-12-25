@@ -4,12 +4,11 @@
 import 'dart:isolate';
 import 'dart:typed_data';
 
-import 'package:protobuf/protobuf.dart' show PbFieldType;
-
 import '../../aresta_api/proto/generated/dinamico.pb.dart';
 import '../../data/modelos/modelos_clima_pico.dart';
 import '../../utils/gerador_uid.dart' as gerador_uid;
 import 'decodificador_comunidade_dinamica.dart';
+import 'decodificador_previsao_dinamica.dart';
 
 /// Utilitários de acesso sobre [ResumoDinamicoPico] validado pelo [DecodificadorIndiceDinamico].
 extension ResumoDinamicoPicoExtensao on ResumoDinamicoPico {
@@ -36,8 +35,6 @@ abstract final class DecodificadorIndiceDinamico {
 
   /// Padrão canônico para checksums SHA-256 hexadecimais minúsculos (64 caracteres).
   static final RegExp regexSha256Hex = RegExp(r'^[0-9a-f]{64}$');
-
-  static final RegExp _regexDataLocal = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 
   /// Limite máximo de caracteres para comentários públicos de beta.
   static const int limiteTextoComentarioComunidade =
@@ -206,33 +203,11 @@ abstract final class DecodificadorIndiceDinamico {
   /// Decodifica e valida `PrevisaoPicoDetalhada` em segundo plano via [Isolate.run].
   static Future<PrevisaoPicoDetalhada> decodificarPrevisaoEmSegundoPlano(
     Uint8List bytes,
-  ) {
-    final copiaSegura = Uint8List.fromList(bytes);
-    return Isolate.run(() => decodificarPrevisaoSincrono(copiaSegura));
-  }
+  ) => DecodificadorPrevisaoDinamica.decodificarEmSegundoPlano(bytes);
 
   /// Executa desserialização Protobuf e validação estrita Fail-Fast de `PrevisaoPicoDetalhada`.
-  static PrevisaoPicoDetalhada decodificarPrevisaoSincrono(Uint8List bytes) {
-    if (bytes.isEmpty) {
-      throw const FormatException('Payload binário de PrevisaoPicoDetalhada vazio.');
-    }
-
-    final previsao = PrevisaoPicoDetalhada.fromBuffer(bytes);
-    validarPicoId(previsao.picoId);
-
-    final gerado = DateTime.tryParse(previsao.geradoEm);
-    if (previsao.geradoEm.isEmpty || gerado == null) {
-      throw const FormatException('Timestamp gerado_em inválido em PrevisaoPicoDetalhada.');
-    }
-
-    for (final alerta in previsao.alertasInmet) {
-      _validarAlertaInmet(alerta);
-    }
-    for (final serie in previsao.series) {
-      _validarSeriePrevisao(serie);
-    }
-    return previsao;
-  }
+  static PrevisaoPicoDetalhada decodificarPrevisaoSincrono(Uint8List bytes) =>
+      DecodificadorPrevisaoDinamica.decodificarSincrono(bytes);
 
   /// Decodifica e valida `ComunidadePico` em segundo plano via [Isolate.run].
   static Future<ComunidadePico> decodificarComunidadeEmSegundoPlano(
@@ -264,7 +239,10 @@ abstract final class DecodificadorIndiceDinamico {
         );
       }
       for (final dia in resumo.diasPrevisao) {
-        _validarResumoDiaPrevisao(dia);
+        DecodificadorPrevisaoDinamica.validarResumoDiaPrevisao(
+          dia,
+          picoId: resumo.picoId,
+        );
       }
 
       final arquivosValidos = <ArtefatoDinamicoPico>[];
@@ -308,84 +286,6 @@ abstract final class DecodificadorIndiceDinamico {
         resumo.arquivos
           ..clear()
           ..addAll(arquivosValidos);
-      }
-    }
-  }
-
-  static void _validarResumoDiaPrevisao(ResumoDiaPrevisao dia) {
-    if (!_regexDataLocal.hasMatch(dia.dataLocal) ||
-        DateTime.tryParse(dia.dataLocal) == null) {
-      throw FormatException(
-        'data_local inválida em ResumoDiaPrevisao: "${dia.dataLocal}".',
-      );
-    }
-    if (dia.totalModelos < 0 ||
-        dia.modelosComChuva < 0 ||
-        dia.modelosComChuva > dia.totalModelos) {
-      throw const FormatException(
-        'Contagem de modelos inválida em ResumoDiaPrevisao.',
-      );
-    }
-    for (final chuva in [dia.chuvaMinMm, dia.chuvaMedianaMm, dia.chuvaMaxMm]) {
-      if (chuva.isInfinite || (chuva.isFinite && chuva < 0)) {
-        throw const FormatException(
-          'Valor de chuva inválido em ResumoDiaPrevisao.',
-        );
-      }
-    }
-    for (final temp in [dia.tempMinC, dia.tempMaxC]) {
-      if (temp.isInfinite) {
-        throw const FormatException(
-          'Valor de temperatura infinito em ResumoDiaPrevisao.',
-        );
-      }
-    }
-  }
-
-  static void _validarAlertaInmet(AlertaOficialInmet alerta) {
-    if (alerta.idAviso.isEmpty ||
-        alerta.evento.isEmpty ||
-        alerta.nivel == NivelAlertaInmet_Enum.INDEFINIDO) {
-      throw const FormatException(
-        'Campos obrigatórios ou nível inválidos em AlertaOficialInmet.',
-      );
-    }
-    for (final ts in [alerta.inicioUtc, alerta.fimUtc]) {
-      if (ts.isNotEmpty && DateTime.tryParse(ts) == null) {
-        throw const FormatException(
-          'Timestamp inválido em AlertaOficialInmet.',
-        );
-      }
-    }
-  }
-
-  static void _validarSeriePrevisao(SeriePrevisaoFonte serie) {
-    if (serie.fonteId.isEmpty ||
-        serie.passoHoras <= 0 ||
-        serie.horizonteHoras < 0 ||
-        serie.resolucaoNativaHoras <= 0 ||
-        DateTime.tryParse(serie.coletadoEm) == null ||
-        DateTime.tryParse(serie.inicioUtc) == null) {
-      throw const FormatException(
-        'Metadados inválidos em SeriePrevisaoFonte.',
-      );
-    }
-    for (final codigo in serie.codigoWmo) {
-      if (codigo != -1 && (codigo < 0 || codigo > 99)) {
-        throw FormatException(
-          'codigo_wmo fora do intervalo válido (-1 ou 0..99): $codigo.',
-        );
-      }
-    }
-    for (final fi in serie.info_.fieldInfo.values) {
-      if (fi.isRepeated && (fi.type & PbFieldType.FLOAT_BIT) != 0) {
-        for (final valor in serie.getField(fi.tagNumber) as List<double>) {
-          if (valor.isInfinite) {
-            throw const FormatException(
-              'Valor IEEE-754 infinito inválido em SeriePrevisaoFonte.',
-            );
-          }
-        }
       }
     }
   }
