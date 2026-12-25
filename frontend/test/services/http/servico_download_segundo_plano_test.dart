@@ -98,6 +98,7 @@ void main() {
     });
 
     tearDown(() async {
+      await syncService.tarefaMidiasEmSegundoPlano;
       SyncService.baseUrlOverride = null;
       await servidorLocal.close(force: true);
       if (await dirTemp.exists()) {

@@ -373,6 +373,48 @@ class ArmazenamentoFilaInteracoes {
     await prefs.remove(chaveMutacoesPendentes);
   }
 
+  /// Remove do disco e da memória todos os itens pendentes, mutações, overlay otimista e cache de alertas de [autorIdPublico].
+  Future<void> expurgarDadosDoAutor(String autorIdPublico) async {
+    final alvo = autorIdPublico.trim();
+    if (alvo.isEmpty) return;
+
+    final itensRestantes = (await carregarItensPendentes())
+        .where((i) => i.autorIdPublico != alvo)
+        .toList(growable: false);
+    await salvarItensPendentes(itensRestantes);
+
+    final mutacoesRestantes = (await carregarMutacoesPendentes())
+        .where((m) => m.autorIdPublico != alvo)
+        .toList(growable: false);
+    await salvarMutacoesPendentes(mutacoesRestantes);
+
+    final itensOtimistasRestantes = (await carregarItensOtimistasConfirmados())
+        .where((e) => e.item.autorIdPublico != alvo)
+        .toList(growable: false);
+    await salvarItensOtimistasConfirmados(itensOtimistasRestantes);
+
+    final mutacoesOtimistasRestantes =
+        (await carregarMutacoesOtimistasConfirmadas())
+            .where((e) => e.mutacao.autorIdPublico != alvo)
+            .toList(growable: false);
+    await salvarMutacoesOtimistasConfirmadas(mutacoesOtimistasRestantes);
+
+    for (final uidVia in _eventosAlertasPorVia.keys.toList(growable: false)) {
+      final filtrados = _eventosAlertasPorVia[uidVia]!
+          .where((ev) => ev.autorIdPublico != alvo)
+          .toList();
+      if (filtrados.isEmpty) {
+        _eventosAlertasPorVia.remove(uidVia);
+      } else {
+        _eventosAlertasPorVia[uidVia] = filtrados;
+      }
+    }
+    final cacheRestante = (await carregarCacheAlertasUsuario())
+        .where((ev) => ev.autorIdPublico != alvo)
+        .toList(growable: false);
+    await salvarCacheAlertasUsuario(cacheRestante);
+  }
+
   /// Remove todas as chaves de fila, overlay otimista e cache comunitário da conta em disco e memória.
   Future<void> limparTodosDadosConta() async {
     _eventosAlertasPorVia.clear();

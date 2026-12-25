@@ -7,6 +7,7 @@ import 'package:markdown/markdown.dart' as md;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
+import '../../utils/validador_caminho_confinado.dart';
 import '../../widgets/provedor_imagem_aresta.dart';
 import 'biblioteca_funcoes_comuns.dart';
 import 'construtor_elemento_small.dart';
@@ -56,13 +57,23 @@ class _OfflineMarkdownState extends State<OfflineMarkdown> {
           builders: {'small': ConstrutorElementoSmall()},
           onTapLink: (text, href, title) async {
             if (href != null) {
+              final uri = Uri.tryParse(href.trim());
+              final esquema = uri?.scheme.toLowerCase();
+              if (uri == null ||
+                  !uri.hasAuthority ||
+                  (esquema != 'https' && esquema != 'http')) {
+                AppLogger.instance.logAviso(
+                  '[OfflineMarkdown] Esquema de link externo bloqueado: $href',
+                );
+                return;
+              }
               TelemetryService.instance.logLinkExterno(
                 href,
                 'markdown_offline',
               );
               try {
                 await launchUrl(
-                  Uri.parse(href),
+                  uri,
                   mode: LaunchMode.externalApplication,
                 );
               } catch (e, stackTrace) {
@@ -76,6 +87,18 @@ class _OfflineMarkdownState extends State<OfflineMarkdown> {
           },
           imageBuilder: (Uri uri, String? title, String? alt) {
             final String path = Uri.decodeFull(uri.toString());
+            final bool ehUrlHttp =
+                path.startsWith('http://') || path.startsWith('https://');
+            if (!ValidadorCaminhoConfinado.ehSlugPicoValido(widget.cragId)) {
+              return const Icon(Icons.broken_image, color: Colors.grey);
+            }
+            if (!ehUrlHttp) {
+              try {
+                ValidadorCaminhoConfinado.normalizarCaminhoMidiaRelativo(path);
+              } on ExcecaoCaminhoNaoConfinado {
+                return const Icon(Icons.broken_image, color: Colors.grey);
+              }
+            }
 
             Widget buildZoomableImage(ImageProvider provider) {
               _imageProviders.add(provider);

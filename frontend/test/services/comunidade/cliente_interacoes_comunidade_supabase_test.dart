@@ -290,4 +290,36 @@ void main() {
       );
     },
   );
+
+  test(
+    'codifica parâmetros de query PostgREST com Uri.replace impedindo injeção via &, # e %',
+    () async {
+      final cliente = ClienteInteracoesComunidadeSupabase(
+        resolvedorBaseUrl: () => baseUrl,
+        resolvedorAnonKey: () => 'sb_publishable_teste123',
+      );
+
+      await cliente.atualizarComentario(
+        comentarioId: 'abc&or=(id.neq.0)#frag%20',
+        autorIdPublico: 'autor&injetado=1',
+        novoTexto: 'Seguro',
+        accessToken: 'jwt-mariana',
+      );
+
+      expect(
+        ultimaUriRequisitada?.queryParameters['id'],
+        equals('eq.abc&or=(id.neq.0)#frag%20'),
+      );
+      expect(
+        ultimaUriRequisitada?.queryParameters['autor_id_publico'],
+        equals('eq.autor&injetado=1'),
+      );
+      expect(ultimaUriRequisitada?.queryParameters.containsKey('or'), isFalse);
+      expect(
+        ultimaUriRequisitada?.queryParameters.containsKey('injetado'),
+        isFalse,
+      );
+      expect(ultimaUriRequisitada?.fragment, isEmpty);
+    },
+  );
 }

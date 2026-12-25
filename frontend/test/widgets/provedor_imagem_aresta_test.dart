@@ -1,8 +1,10 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:async';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -34,6 +36,7 @@ class MockPathProviderPlatform extends PathProviderPlatform
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  HttpOverrides.global = null;
   late Directory tempDownloadsDir;
   late Directory tempCacheDir;
   late MockPathProviderPlatform mockPlatform;
@@ -62,6 +65,20 @@ void main() {
   });
 
   group('ProvedorImagemAresta', () {
+    test('recorre a RemoteConfigService.officialServerUrl quando EditorDeCroqui ainda não foi inicializado', () async {
+      final provedor = await ProvedorImagemAresta.resolver(
+        picoId: 'pico_sem_editor',
+        caminho: 'foto_inicial.webp',
+        caminhoDownloads: tempDownloadsDir.path,
+        caminhoCacheVolatil: tempCacheDir.path,
+      );
+      expect(provedor, isA<NetworkImage>());
+      expect(
+        (provedor as NetworkImage).url,
+        startsWith(RemoteConfigService.instance.officialServerUrl),
+      );
+    });
+
     test('resolve para ImagemArquivoAresta se a imagem existir no diretório permanente /downloads', () async {
       final picoDir = Directory('${tempDownloadsDir.path}/pico_1');
       await picoDir.create(recursive: true);
@@ -102,10 +119,11 @@ void main() {
 
     test('resolve para ImagemArquivoAresta com baseDir padrão e hash de cache-busting quando baixada da CDN', () async {
       final cliente = _ClienteHttpEspiao();
+      final hashReal = _ClienteHttpEspiao.sha256Padrao;
       final provedor = await ProvedorImagemAresta.resolver(
         picoId: 'pico_1',
         caminho: 'imagens/setor.webp',
-        checksumSha256: 'abc123hash',
+        checksumSha256: hashReal,
         baseUrl: 'https://cdn.arestaclimb.com',
         caminhoDownloads: tempDownloadsDir.path,
         caminhoCacheVolatil: tempCacheDir.path,
@@ -115,18 +133,19 @@ void main() {
       expect(provedor, isA<ImagemArquivoAresta>());
       expect(
         cliente.urlsRequisitadas.first.toString(),
-        equals('https://cdn.arestaclimb.com/picos/pico_1/imagens/setor.webp?v=abc123hash'),
+        equals('https://cdn.arestaclimb.com/picos/pico_1/imagens/setor.webp?v=$hashReal'),
       );
     });
 
     test('prioriza SyncService.baseUrlOverride quando baseUrl não é informada explicitamente', () async {
       SyncService.baseUrlOverride = 'http://127.0.0.1:45678/';
       final cliente = _ClienteHttpEspiao();
+      final hashReal = _ClienteHttpEspiao.sha256Padrao;
 
       final provedor = await ProvedorImagemAresta.resolver(
         picoId: 'pico_smoke',
         caminho: 'mapas/setor_smoke.png',
-        checksumSha256: 'sha_smoke_map',
+        checksumSha256: hashReal,
         caminhoDownloads: tempDownloadsDir.path,
         caminhoCacheVolatil: tempCacheDir.path,
         clienteHttp: ClienteHttpAresta.paraTestes(cliente),
@@ -135,16 +154,17 @@ void main() {
       expect(provedor, isA<ImagemArquivoAresta>());
       expect(
         cliente.urlsRequisitadas.first.toString(),
-        equals('http://127.0.0.1:45678/picos/pico_smoke/mapas/setor_smoke.png?v=sha_smoke_map'),
+        equals('http://127.0.0.1:45678/picos/pico_smoke/mapas/setor_smoke.png?v=$hashReal'),
       );
     });
 
     test('preserva URLs já absolutas que comecem com http ou https', () async {
       final cliente = _ClienteHttpEspiao();
+      final hashReal = _ClienteHttpEspiao.sha256Padrao;
       final provedor = await ProvedorImagemAresta.resolver(
         picoId: 'pico_1',
         caminho: 'https://cdn.externa.com/fotos/via.jpg',
-        checksumSha256: 'xyz789',
+        checksumSha256: hashReal,
         caminhoDownloads: tempDownloadsDir.path,
         caminhoCacheVolatil: tempCacheDir.path,
         clienteHttp: ClienteHttpAresta.paraTestes(cliente),
@@ -153,7 +173,7 @@ void main() {
       expect(provedor, isA<ImagemArquivoAresta>());
       expect(
         cliente.urlsRequisitadas.first.toString(),
-        equals('https://cdn.externa.com/fotos/via.jpg?v=xyz789'),
+        equals('https://cdn.externa.com/fotos/via.jpg?v=$hashReal'),
       );
     });
 
@@ -167,10 +187,11 @@ void main() {
         );
 
       final cliente = _ClienteHttpEspiao();
+      final hashReal = _ClienteHttpEspiao.sha256Padrao;
       final provedor = await ProvedorImagemAresta.resolver(
         picoId: 'pedra_grande',
         caminho: 'imagens/setor.webp',
-        checksumSha256: 'abc123hash',
+        checksumSha256: hashReal,
         baseUrl: 'https://cdn.arestaclimb.com',
         caminhoDownloads: tempDownloadsDir.path,
         caminhoCacheVolatil: tempCacheDir.path,
@@ -180,7 +201,7 @@ void main() {
       expect(provedor, isA<ImagemArquivoAresta>());
       expect(
         cliente.urlsRequisitadas.first.toString(),
-        equals('https://cdn.arestaclimb.com/picos/br_mg_igarape_pedra_grande/imagens/setor.webp?v=abc123hash'),
+        equals('https://cdn.arestaclimb.com/picos/br_mg_igarape_pedra_grande/imagens/setor.webp?v=$hashReal'),
       );
     });
 
@@ -191,10 +212,11 @@ void main() {
 
     test('normaliza caminhos com barras iniciais corretamente', () async {
       final cliente = _ClienteHttpEspiao();
+      final hashReal = _ClienteHttpEspiao.sha256Padrao;
       final provedor = await ProvedorImagemAresta.resolver(
         picoId: 'pico_1',
         caminho: '/imagens/setor.webp',
-        checksumSha256: 'hash123',
+        checksumSha256: hashReal,
         baseUrl: 'https://cdn.arestaclimb.com',
         caminhoDownloads: tempDownloadsDir.path,
         caminhoCacheVolatil: tempCacheDir.path,
@@ -204,16 +226,17 @@ void main() {
       expect(provedor, isA<ImagemArquivoAresta>());
       expect(
         cliente.urlsRequisitadas.first.toString(),
-        equals('https://cdn.arestaclimb.com/picos/pico_1/imagens/setor.webp?v=hash123'),
+        equals('https://cdn.arestaclimb.com/picos/pico_1/imagens/setor.webp?v=$hashReal'),
       );
     });
 
     test('adiciona &v=<hash> se a URL remota já possuir parâmetros de query', () async {
       final cliente = _ClienteHttpEspiao();
+      final hashReal = _ClienteHttpEspiao.sha256Padrao;
       final provedor = await ProvedorImagemAresta.resolver(
         picoId: 'pico_1',
         caminho: 'https://servidor.com/imagem.webp?token=abc',
-        checksumSha256: 'xyz999',
+        checksumSha256: hashReal,
         caminhoDownloads: tempDownloadsDir.path,
         caminhoCacheVolatil: tempCacheDir.path,
         clienteHttp: ClienteHttpAresta.paraTestes(cliente),
@@ -222,7 +245,7 @@ void main() {
       expect(provedor, isA<ImagemArquivoAresta>());
       expect(
         cliente.urlsRequisitadas.first.toString(),
-        equals('https://servidor.com/imagem.webp?token=abc&v=xyz999'),
+        equals('https://servidor.com/imagem.webp?token=abc&v=$hashReal'),
       );
     });
 
@@ -255,12 +278,13 @@ void main() {
     });
 
     test('auto-resolve checksumSha256 a partir do DatasetRepository para download da CDN', () async {
+      final hashReal = _ClienteHttpEspiao.sha256Padrao;
       final repo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
       final croqui = Croqui()
         ..arquivosExternos.add(
           ArquivoExterno(
             caminho: 'fotos/via.jpg',
-            checksumSha256: 'sha_auto_remote_888',
+            checksumSha256: hashReal,
           ),
         );
       repo.indexarMidiasDoCroqui('pico_1', croqui);
@@ -276,16 +300,17 @@ void main() {
       );
 
       expect(provedor, isA<ImagemArquivoAresta>());
-      expect(cliente.urlsRequisitadas.first.toString(), contains('?v=sha_auto_remote_888'));
+      expect(cliente.urlsRequisitadas.first.toString(), contains('?v=$hashReal'));
     });
 
     test('TDD 3.3: auto-resolve checksumSha256 para download da CDN a partir de sessão online com fallback dinâmico', () async {
+      final hashReal = _ClienteHttpEspiao.sha256Padrao;
       final repo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
       final croqui = Croqui()
         ..arquivosExternos.add(
           ArquivoExterno(
             caminho: 'mapas/mapa_online.webp',
-            checksumSha256: 'sha_online_live_reload',
+            checksumSha256: hashReal,
           ),
         );
       repo.gerenciadorSessaoOnline.registrarCroquiOnline('pico_online_teste', croqui);
@@ -302,7 +327,7 @@ void main() {
       );
 
       expect(provedor, isA<ImagemArquivoAresta>());
-      expect(cliente.urlsRequisitadas.first.toString(), contains('?v=sha_online_live_reload'));
+      expect(cliente.urlsRequisitadas.first.toString(), contains('?v=$hashReal'));
     });
 
     test('resolve usando caminhos padrão quando caminhoDownloads e caminhoCacheVolatil são nulos', () async {
@@ -564,7 +589,7 @@ void main() {
 
       test('TDD 2.2: baixa imagem da CDN, persiste em temp_cache com <caminho>.<hash> e resolve localmente na segunda chamada', () async {
         final cliente = _ClienteHttpEspiao();
-        const hash = 'hash_sha256_valido_123';
+        final hash = _ClienteHttpEspiao.sha256Padrao;
 
         // 1ª chamada: Baixa e salva no temp_cache
         final provedor1 = await ProvedorImagemAresta.resolver(
@@ -612,17 +637,18 @@ void main() {
         expect(outraMidia.existsSync(), isTrue);
 
         final cliente = _ClienteHttpEspiao();
+        final hashNovo = _ClienteHttpEspiao.sha256Padrao;
         await ProvedorImagemAresta.resolver(
           picoId: 'pico_remoto',
           caminho: 'setor1/foto.png',
-          checksumSha256: 'hash_novo_999',
+          checksumSha256: hashNovo,
           baseUrl: 'https://cdn.arestaclimb.com',
           caminhoDownloads: tempDownloadsDir.path,
           caminhoCacheVolatil: tempCacheDir.path,
           clienteHttp: ClienteHttpAresta.paraTestes(cliente),
         );
 
-        final versaoNova = File('${pastaSetor.path}/foto.png.hash_novo_999');
+        final versaoNova = File('${pastaSetor.path}/foto.png.$hashNovo');
         expect(versaoNova.existsSync(), isTrue);
         expect(versaoAntiga.existsSync(), isFalse, reason: 'Versão antiga deve ser expurgada');
         expect(outraMidia.existsSync(), isTrue, reason: 'Outras mídias não devem ser afetadas');
@@ -630,7 +656,7 @@ void main() {
 
       test('TDD 2.4: deduplica downloads concorrentes para a mesma mídia em paralelo', () async {
         final cliente = _ClienteHttpEspiao(atraso: const Duration(milliseconds: 30));
-        const hash = 'hash_concorrente_888';
+        final hash = _ClienteHttpEspiao.sha256Padrao;
 
         final resultados = await Future.wait([
           ProvedorImagemAresta.resolver(
@@ -671,7 +697,7 @@ void main() {
 
       test('TDD 2.5: resolve e cacheia miniatura global sob temp_cache/thumbnails/<picoId>.webp.<hash>', () async {
         final cliente = _ClienteHttpEspiao();
-        const hashThumb = 'hash_thumb_777';
+        final hashThumb = _ClienteHttpEspiao.sha256Padrao;
 
         final provedor = await ProvedorImagemAresta.resolver(
           picoId: 'pico_global',
@@ -814,11 +840,12 @@ void main() {
       test('reutiliza a mesma instância de ClienteHttpAresta em múltiplos downloads consecutivos sem nunca fechar o cliente subjacente', () async {
         final clienteEspiao = _ClienteHttpEspiao();
         final clienteAresta = ClienteHttpAresta.paraTestes(clienteEspiao);
+        final hashReal = _ClienteHttpEspiao.sha256Padrao;
 
         final p1 = await ProvedorImagemAresta.resolver(
           picoId: 'pico_reuso',
           caminho: 'setor/foto_1.webp',
-          checksumSha256: 'hash_1',
+          checksumSha256: hashReal,
           baseUrl: 'https://cdn.arestaclimb.com',
           caminhoDownloads: tempDownloadsDir.path,
           caminhoCacheVolatil: tempCacheDir.path,
@@ -827,7 +854,7 @@ void main() {
         final p2 = await ProvedorImagemAresta.resolver(
           picoId: 'pico_reuso',
           caminho: 'setor/foto_2.webp',
-          checksumSha256: 'hash_2',
+          checksumSha256: hashReal,
           baseUrl: 'https://cdn.arestaclimb.com',
           caminhoDownloads: tempDownloadsDir.path,
           caminhoCacheVolatil: tempCacheDir.path,
@@ -863,10 +890,11 @@ void main() {
         expect(imgLocal.checksumSha256, equals('hash_capa_interna_1200'));
 
         final cliente = _ClienteHttpEspiao();
+        final hashCapaRemota = _ClienteHttpEspiao.sha256Padrao;
         final provedorRemoto = await ProvedorImagemAresta.resolver(
           picoId: 'pico_remoto_capa',
           caminho: 'imagens/thumbnail.webp',
-          checksumSha256: 'hash_capa_remota_1200',
+          checksumSha256: hashCapaRemota,
           baseUrl: 'https://cdn.arestaclimb.com',
           caminhoDownloads: tempDownloadsDir.path,
           caminhoCacheVolatil: tempCacheDir.path,
@@ -881,11 +909,11 @@ void main() {
         );
         expect(
           cliente.urlsRequisitadas.first.queryParameters['v'],
-          equals('hash_capa_remota_1200'),
+          equals(hashCapaRemota),
         );
 
         final arquivoSalvo = File(
-          '${tempCacheDir.path}/pico_remoto_capa/imagens/thumbnail.webp.hash_capa_remota_1200',
+          '${tempCacheDir.path}/pico_remoto_capa/imagens/thumbnail.webp.$hashCapaRemota',
         );
         expect(arquivoSalvo.existsSync(), isTrue);
       });
@@ -898,11 +926,12 @@ void main() {
         await legacyFile.writeAsBytes([1, 1, 1]);
 
         final cliente = _ClienteHttpEspiao();
+        final hashCatalogo = _ClienteHttpEspiao.sha256Padrao;
         // Sem informar caminhoDownloads explícito, downloadsRoot = $docsDir/downloads
         final provedor = await ProvedorImagemAresta.resolver(
           picoId: 'pico_isolado',
           caminho: 'thumbnails/pico_isolado.webp',
-          checksumSha256: 'hash_catalogo_600',
+          checksumSha256: hashCatalogo,
           baseUrl: 'https://cdn.arestaclimb.com',
           caminhoCacheVolatil: tempCacheDir.path,
           clienteHttp: ClienteHttpAresta.paraTestes(cliente),
@@ -912,6 +941,39 @@ void main() {
         // Como não havia em $docsDir/downloads/thumbnails/, precisou baixar da CDN (ignorando $docsDir/thumbnails/)
         expect(cliente.chamadas, equals(1));
       });
+
+      test('descarta resposta HTTP 200 de portal cativo com SHA-256 divergente sem gravar no temp_cache e registra logError', () async {
+        final bytesPortalCativo = utf8.encode('<html><body>Login Wi-Fi</body></html>');
+        final clientePortalCativo = _ClienteHttpEspiao(
+          bytesResposta: bytesPortalCativo,
+        );
+        final hashEsperado = _ClienteHttpEspiao.sha256Padrao;
+
+        final provedor = await ProvedorImagemAresta.resolver(
+          picoId: 'pico_portal_cativo',
+          caminho: 'setor/foto_integra.webp',
+          checksumSha256: hashEsperado,
+          baseUrl: 'https://cdn.arestaclimb.com',
+          caminhoDownloads: tempDownloadsDir.path,
+          caminhoCacheVolatil: tempCacheDir.path,
+          clienteHttp: ClienteHttpAresta.paraTestes(clientePortalCativo),
+        );
+
+        expect(provedor, isNull);
+        expect(
+          Directory('${tempCacheDir.path}/pico_portal_cativo').existsSync(),
+          isFalse,
+          reason: 'Nenhum arquivo corrompido ou .tmp pode ser persistido em disco',
+        );
+        expect(
+          mockLogger.recordedErrors.any(
+            (e) =>
+                e['error'].toString().contains('SHA-256') ||
+                e['contextMessage'].toString().contains('Falha ao baixar e persistir imagem'),
+          ),
+          isTrue,
+        );
+      });
     });
 
     group('preCarregarNoDisco', () {
@@ -919,7 +981,7 @@ void main() {
         PaintingBinding.instance.imageCache.clear();
         PaintingBinding.instance.imageCache.clearLiveImages();
         final cliente = _ClienteHttpEspiao();
-        const hashPre = 'hash_disco_123';
+        final hashPre = _ClienteHttpEspiao.sha256Padrao;
 
         final arquivo = await ProvedorImagemAresta.preCarregarNoDisco(
           picoId: 'pico_disco',
@@ -985,7 +1047,7 @@ void main() {
 
       test('deduplicação: requisições concorrentes para a mesma mídia executam apenas um download HTTP', () async {
         final cliente = _ClienteHttpEspiao(atraso: const Duration(milliseconds: 50));
-        const hashConcorrente = 'hash_concorrente';
+        final hashConcorrente = _ClienteHttpEspiao.sha256Padrao;
 
         final futuros = await Future.wait<File?>([
           ProvedorImagemAresta.preCarregarNoDisco(
@@ -1049,7 +1111,7 @@ void main() {
           final provedor = await ProvedorImagemAresta.resolver(
             picoId: 'pico_prioriza',
             caminho: 'imagens/thumbnail.webp',
-            checksumSha256: 'hash_capa_123',
+            checksumSha256: _ClienteHttpEspiao.sha256Padrao,
             caminhoDownloads: tempDownloadsDir.path,
             caminhoCacheVolatil: tempCacheDir.path,
             clienteHttp: ClienteHttpAresta.paraTestes(clienteEspiao),
@@ -1076,7 +1138,7 @@ void main() {
           final provedor = await ProvedorImagemAresta.resolver(
             picoId: 'pico_sem_thumb_local',
             caminho: 'imagens/thumbnail.webp',
-            checksumSha256: 'hash_capa_remota_456',
+            checksumSha256: _ClienteHttpEspiao.sha256Padrao,
             caminhoDownloads: tempDownloadsDir.path,
             caminhoCacheVolatil: tempCacheDir.path,
             clienteHttp: ClienteHttpAresta.paraTestes(clienteEspiao),
@@ -1144,10 +1206,11 @@ void main() {
 
         // 2. Camada cdn_remoto (primeira busca remota que grava no temp_cache)
         final cliente = _ClienteHttpEspiao();
+        final hashCdn = _ClienteHttpEspiao.sha256Padrao;
         await ProvedorImagemAresta.resolver(
           picoId: 'pico_origem',
           caminho: 'setor/mapa_remoto.webp',
-          checksumSha256: 'sha_cdn_123',
+          checksumSha256: hashCdn,
           baseUrl: 'https://cdn.arestaclimb.com',
           caminhoDownloads: tempDownloadsDir.path,
           caminhoCacheVolatil: tempCacheDir.path,
@@ -1162,7 +1225,7 @@ void main() {
         await ProvedorImagemAresta.resolver(
           picoId: 'pico_origem',
           caminho: 'setor/mapa_remoto.webp',
-          checksumSha256: 'sha_cdn_123',
+          checksumSha256: hashCdn,
           baseUrl: 'https://cdn.arestaclimb.com',
           caminhoDownloads: tempDownloadsDir.path,
           caminhoCacheVolatil: tempCacheDir.path,
@@ -1172,6 +1235,65 @@ void main() {
           ProvedorImagemAresta.obterUltimaOrigemImagem('setor/mapa_remoto.webp', picoId: 'pico_origem'),
           equals('temp_cache'),
         );
+        expect(
+          ProvedorImagemAresta.obterUltimaOrigemImagem('./setor/mapa_remoto.webp'),
+          equals('temp_cache'),
+        );
+        expect(
+          ProvedorImagemAresta.obterUltimaOrigemImagem('/setor/mapa_remoto.webp', picoId: 'outro_pico'),
+          equals('temp_cache'),
+        );
+        expect(
+          ProvedorImagemAresta.obterUltimaOrigemImagem('inexistente.webp', picoId: 'outro_pico'),
+          isNull,
+        );
+      });
+
+      test('extrai hash de ?v=, suporta URL versionada /v1/, barra inicial em arquivo local, clienteHttp padrão com servidor local e bloqueia picoId inválido com logError', () async {
+        // 1. Barra inicial em arquivo local existente + ?v= na query string
+        final picoLocalDir = Directory('${tempDownloadsDir.path}/pico_query');
+        await picoLocalDir.create(recursive: true);
+        final arqLocal = File('${picoLocalDir.path}/foto_v.webp');
+        await arqLocal.writeAsBytes(_ClienteHttpEspiao.bytesPadrao);
+
+        final provLocal = await ProvedorImagemAresta.resolver(
+          picoId: 'pico_query',
+          caminho: '/foto_v.webp?v=${_ClienteHttpEspiao.sha256Padrao}',
+          caminhoDownloads: tempDownloadsDir.path,
+          caminhoCacheVolatil: tempCacheDir.path,
+        );
+        expect(provLocal, isA<ImagemArquivoAresta>());
+        expect(
+          (provLocal as ImagemArquivoAresta).checksumSha256,
+          equals(_ClienteHttpEspiao.sha256Padrao),
+        );
+
+        // 2. Servidor HTTP local real exercitando ClienteHttpAresta.instancia padrão e prefixo /v1/
+        final servidor = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => servidor.close(force: true));
+        servidor.listen((req) async {
+          req.response.statusCode = 200;
+          req.response.add(_ClienteHttpEspiao.bytesPadrao);
+          await req.response.close();
+        });
+
+        final provRemotoV1 = await ProvedorImagemAresta.resolver(
+          picoId: 'pico_v1',
+          caminho: 'http://127.0.0.1:${servidor.port}/v1/foto.png?v=${_ClienteHttpEspiao.sha256Padrao}',
+          caminhoDownloads: tempDownloadsDir.path,
+          caminhoCacheVolatil: tempCacheDir.path,
+        );
+        expect(provRemotoV1, isA<ImagemArquivoAresta>());
+
+        // 3. picoId com tentativa de path traversal é bloqueado e reporta logError
+        final provInvalido = await ProvedorImagemAresta.resolver(
+          picoId: '../escape',
+          caminho: 'foto.webp',
+          caminhoDownloads: tempDownloadsDir.path,
+          caminhoCacheVolatil: tempCacheDir.path,
+        );
+        expect(provInvalido, isNull);
+        expect(mockLogger.recordedErrors, isNotEmpty);
       });
     });
   });
@@ -1212,13 +1334,23 @@ class _ClienteHttpComErroGrave extends http.BaseClient {
 }
 
 class _ClienteHttpEspiao extends http.BaseClient {
+  static const List<int> bytesPadrao = <int>[
+    137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1,
+    0, 0, 0, 1, 8, 6, 0, 0, 0, 31, 21, 196, 137, 0, 0, 0, 10, 73, 68, 65, 84,
+    120, 156, 99, 0, 1, 0, 0, 5, 0, 1, 13, 10, 45, 180, 0, 0, 0, 0, 73, 69,
+    78, 68, 174, 66, 96, 130,
+  ];
+  static final String sha256Padrao = sha256.convert(bytesPadrao).toString();
+
   final Duration atraso;
+  final List<int> bytesResposta;
   int chamadas = 0;
   bool foiFechado = false;
   final List<Uri> urlsRequisitadas = [];
 
   _ClienteHttpEspiao({
     this.atraso = Duration.zero,
+    this.bytesResposta = bytesPadrao,
   });
 
   @override
@@ -1235,14 +1367,10 @@ class _ClienteHttpEspiao extends http.BaseClient {
       await Future.delayed(atraso);
     }
 
-    const bytes = <int>[
-      137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 31, 21, 196, 137, 0, 0, 0, 10, 73, 68, 65, 84, 120, 156, 99, 0, 1, 0, 0, 5, 0, 1, 13, 10, 45, 180, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130
-    ];
-
     return http.StreamedResponse(
-      Stream.value(bytes),
+      Stream.value(bytesResposta),
       200,
-      contentLength: bytes.length,
+      contentLength: bytesResposta.length,
       headers: {'content-type': 'image/png'},
     );
   }

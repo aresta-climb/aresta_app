@@ -395,10 +395,20 @@ class TelemetryService {
       params['duracao_ms'] = duracaoMs;
     }
     if (parametrosUtm != null) {
-      params.addAll(parametrosUtm);
+      for (final entrada in parametrosUtm.entries) {
+        if (_chavesUtmPermitidas.contains(entrada.key)) {
+          params[entrada.key] = entrada.value;
+        }
+      }
     }
     return _logEvent('deep_link_aberto', params);
   }
+
+  static const Set<String> _chavesUtmPermitidas = {
+    'utm_source',
+    'utm_medium',
+    'utm_campaign',
+  };
 
   /// Registra a performance de inicialização do aplicativo até a interatividade real (`HomePage`).
   Future<void> logPerformanceAberturaApp({

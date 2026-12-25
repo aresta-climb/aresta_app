@@ -126,6 +126,9 @@ class ClienteInteracoesComunidadeSupabase
     };
   }
 
+  Uri _construirUriRota(String rota, Map<String, String> parametros) =>
+      Uri.parse('$_baseUrl$rota').replace(queryParameters: parametros);
+
   @override
   Future<List<ItemFilaInteracao>> buscarInteracoesRelacionadasAoAutor({
     required String accessToken,
@@ -139,11 +142,10 @@ class ClienteInteracoesComunidadeSupabase
       );
     }
 
-    final uri = Uri.parse(
-      '$_baseUrl$rotaListarInteracoesComunidade'
-      '?order=criado_em.asc'
-      '&select=*',
-    );
+    final uri = _construirUriRota(rotaListarInteracoesComunidade, const {
+      'order': 'criado_em.asc',
+      'select': '*',
+    });
     final resposta = await _clienteHttp.get(
       uri,
       headers: _construirCabecalhos(accessToken: tokenLimpo),
@@ -202,12 +204,11 @@ class ClienteInteracoesComunidadeSupabase
     required String novoTexto,
     String? accessToken,
   }) {
-    final uri = Uri.parse(
-      '$_baseUrl$rotaAtualizarInteracaoComunidade'
-      '?id=eq.${Uri.encodeQueryComponent(comentarioId.trim())}'
-      '&autor_id_publico=eq.${Uri.encodeQueryComponent(autorIdPublico.trim())}'
-      '&tipo=eq.COMENTARIO',
-    );
+    final uri = _construirUriRota(rotaAtualizarInteracaoComunidade, {
+      'id': 'eq.${comentarioId.trim()}',
+      'autor_id_publico': 'eq.${autorIdPublico.trim()}',
+      'tipo': 'eq.COMENTARIO',
+    });
     final payload = AtualizacaoComentarioComunidadePostgrest(
       textoComentario: novoTexto.trim(),
     );
@@ -225,12 +226,11 @@ class ClienteInteracoesComunidadeSupabase
     required String autorIdPublico,
     String? accessToken,
   }) {
-    final uri = Uri.parse(
-      '$_baseUrl$rotaExcluirInteracaoComunidade'
-      '?id=eq.${Uri.encodeQueryComponent(comentarioId.trim())}'
-      '&autor_id_publico=eq.${Uri.encodeQueryComponent(autorIdPublico.trim())}'
-      '&tipo=eq.COMENTARIO',
-    );
+    final uri = _construirUriRota(rotaExcluirInteracaoComunidade, {
+      'id': 'eq.${comentarioId.trim()}',
+      'autor_id_publico': 'eq.${autorIdPublico.trim()}',
+      'tipo': 'eq.COMENTARIO',
+    });
     return _enviarMutacaoRest(
       metodo: 'DELETE',
       uri: uri,
@@ -246,12 +246,11 @@ class ClienteInteracoesComunidadeSupabase
     String? detalhe,
     String? accessToken,
   }) {
-    final uri = Uri.parse(
-      '$_baseUrl$rotaAtualizarInteracaoComunidade'
-      '?alerta_alvo_uid=eq.${Uri.encodeQueryComponent(alertaAlvoUid.trim())}'
-      '&autor_id_publico=eq.${Uri.encodeQueryComponent(autorIdPublico.trim())}'
-      '&tipo=eq.ALERTA_SEGURANCA',
-    );
+    final uri = _construirUriRota(rotaAtualizarInteracaoComunidade, {
+      'alerta_alvo_uid': 'eq.${alertaAlvoUid.trim()}',
+      'autor_id_publico': 'eq.${autorIdPublico.trim()}',
+      'tipo': 'eq.ALERTA_SEGURANCA',
+    });
     final detalheLimpo = detalhe?.trim();
     final payload = AtualizacaoAlertaComunidadePostgrest(
       categoriaAlerta: categoria.codigoBanco,
@@ -272,12 +271,11 @@ class ClienteInteracoesComunidadeSupabase
     required String autorIdPublico,
     String? accessToken,
   }) {
-    final uri = Uri.parse(
-      '$_baseUrl$rotaExcluirInteracaoComunidade'
-      '?alerta_alvo_uid=eq.${Uri.encodeQueryComponent(alertaAlvoUid.trim())}'
-      '&autor_id_publico=eq.${Uri.encodeQueryComponent(autorIdPublico.trim())}'
-      '&tipo=eq.ALERTA_SEGURANCA',
-    );
+    final uri = _construirUriRota(rotaExcluirInteracaoComunidade, {
+      'alerta_alvo_uid': 'eq.${alertaAlvoUid.trim()}',
+      'autor_id_publico': 'eq.${autorIdPublico.trim()}',
+      'tipo': 'eq.ALERTA_SEGURANCA',
+    });
     return _enviarMutacaoRest(
       metodo: 'DELETE',
       uri: uri,

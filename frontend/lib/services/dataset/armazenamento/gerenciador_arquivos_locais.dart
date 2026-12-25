@@ -3,6 +3,7 @@
 
 import 'dart:io';
 import '../../../aresta_api/proto/generated/croqui.pb.dart';
+import '../../../utils/validador_caminho_confinado.dart';
 import '../../firebase/app_logger.dart';
 import '../normalizador_croqui.dart';
 
@@ -20,22 +21,22 @@ class GerenciadorArquivosLocais {
   /// executa uma migração transparente (*lazy rename*) no mesmo diretório antes de desserializar.
   Future<Croqui?> carregarCroqui(String downloadsPath, String picoId) async {
     try {
-      final canonicalFile = File('$downloadsPath/$picoId/compilado.binarypb');
+      final slug = ValidadorCaminhoConfinado.validarSlugPico(picoId);
+      final pastaPico = ValidadorCaminhoConfinado.resolverCaminhoConfinado(
+        downloadsPath,
+        slug,
+      );
+      final canonicalFile = File('$pastaPico/compilado.binarypb');
       if (await canonicalFile.exists()) {
         final bytes = await canonicalFile.readAsBytes();
         return NormalizadorCroqui.deBuffer(bytes);
       }
 
-      final legacyFile = File('$downloadsPath/$picoId/$picoId.binarypb');
+      final legacyFile = File('$pastaPico/$slug.binarypb');
       if (await legacyFile.exists()) {
-        try {
-          await legacyFile.rename(canonicalFile.path);
-          final bytes = await canonicalFile.readAsBytes();
-          return NormalizadorCroqui.deBuffer(bytes);
-        } catch (_) {
-          final bytes = await legacyFile.readAsBytes();
-          return NormalizadorCroqui.deBuffer(bytes);
-        }
+        await legacyFile.rename(canonicalFile.path);
+        final bytes = await canonicalFile.readAsBytes();
+        return NormalizadorCroqui.deBuffer(bytes);
       }
     } catch (e, stackTrace) {
       AppLogger.instance.logError(
@@ -49,21 +50,35 @@ class GerenciadorArquivosLocais {
 
   /// Verifica se o croqui do [picoId] está presente no diretório de downloads (canônico ou legado).
   Future<bool> verificarPicoBaixado(String downloadsPath, String picoId) async {
-    final canonicalFile = File('$downloadsPath/$picoId/compilado.binarypb');
-    if (await canonicalFile.exists()) return true;
+    try {
+      final slug = ValidadorCaminhoConfinado.validarSlugPico(picoId);
+      final pastaPico = ValidadorCaminhoConfinado.resolverCaminhoConfinado(
+        downloadsPath,
+        slug,
+      );
+      final canonicalFile = File('$pastaPico/compilado.binarypb');
+      if (await canonicalFile.exists()) return true;
 
-    final legacyFile = File('$downloadsPath/$picoId/$picoId.binarypb');
-    return legacyFile.exists();
+      final legacyFile = File('$pastaPico/$slug.binarypb');
+      return await legacyFile.exists();
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Exclui a pasta do pico do armazenamento local.
   Future<bool> excluirPico(String downloadsPath, String picoId) async {
     try {
-      final dir = Directory('$downloadsPath/$picoId');
+      final slug = ValidadorCaminhoConfinado.validarSlugPico(picoId);
+      final pastaPico = ValidadorCaminhoConfinado.resolverCaminhoConfinado(
+        downloadsPath,
+        slug,
+      );
+      final dir = Directory(pastaPico);
       if (await dir.exists()) {
         await dir.delete(recursive: true);
         AppLogger.instance.logInfo(
-          '[GerenciadorArquivosLocais] Pasta do pico $picoId excluída com sucesso.',
+          '[GerenciadorArquivosLocais] Pasta do pico $slug excluída com sucesso.',
         );
         return true;
       }

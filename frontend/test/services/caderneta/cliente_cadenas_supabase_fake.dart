@@ -20,6 +20,13 @@ class ClienteCadenasFake implements ClienteCadenas {
   /// Último `accessToken` recebido nas operações autenticadas.
   String? ultimoAccessToken;
 
+  /// Contador de consultas remotas `listarCadenasDoUsuario` executadas.
+  int chamadasListagem = 0;
+
+  /// Barreira assíncrona opcional acionada após capturar o snapshot remoto de `listarCadenasDoUsuario`
+  /// e antes de entregar a resposta ao cliente (simulando latência de retorno HTTP 3G/4G).
+  Future<void> Function()? aoRetornarListagemEmTransito;
+
   void _verificarFalhaInjetada() {
     if (filaErros.isNotEmpty) {
       throw filaErros.removeAt(0);
@@ -52,8 +59,14 @@ class ClienteCadenasFake implements ClienteCadenas {
     required String accessToken,
   }) async {
     _verificarFalhaInjetada();
+    chamadasListagem++;
     ultimoAccessToken = accessToken;
-    return cadenasDaConta(userId);
+    final snapshotEmTransito = cadenasDaConta(userId);
+    final gancho = aoRetornarListagemEmTransito;
+    if (gancho != null) {
+      await gancho();
+    }
+    return snapshotEmTransito;
   }
 
   @override

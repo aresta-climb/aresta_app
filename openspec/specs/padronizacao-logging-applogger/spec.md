@@ -91,7 +91,6 @@ Os métodos `AppLogger.instance.logError`, `AppLogger.instance.logCrash` e `AppL
 - **WHEN** `AppLogger.instance.logCrash` é invocado pelo motor do robô caótico passando `contextosExtras: {'receita_robo_caotico': receita.toJson()}`
 - **THEN** o `AppLogger` DEVE configurar o `Scope` do Sentry com `SentryLevel.fatal`, registrar o contexto padrão `contexto_erro` e registrar adicionalmente `scope.setContexts('receita_robo_caotico', ...)` sem poluir a trilha de breadcrumbs normais do aplicativo.
 
-
 ### Requirement: Resumos Agregados de Sincronização Não Devem Gerar Falsos Erros de Rede
 Os logs agregados da Fase 2 (`_executarAtualizacaoMidiasEmSegundoPlano`) e os tratadores de falha de `ArmazemArtefatoSha256.baixarParaTmpValidado` MUST utilizar `logAviso` em português refletindo o diagnóstico tipado (conectividade ou status HTTP) e `logFalhaSyncOuDownload` em exceções, delegando `logError`/`logCrash` aos pontos de falha individual ou definitiva (`tratarErroDownloadIsolate`, `SyncNetwork.baixarArquivoComDiagnostico`, SHA-256 em `baixarParaTmpValidado` e divergência persistente pós-bypass em `SyncDinamicoService`).
 
@@ -104,15 +103,19 @@ Os logs agregados da Fase 2 (`_executarAtualizacaoMidiasEmSegundoPlano`) e os tr
 - **THEN** `baixarParaTmpValidado` registra breadcrumb contextual via `AppLogger.instance.logAviso` em português informando o código HTTP real (sem o texto legado em inglês `(null returned)`).
 
 ### Requirement: Inspeção de Códigos de Status HTTP na Classificação de Desconexão
-O método `AppLogger.isFalhaConexaoOuTimeout` MUST inspecionar códigos de status HTTP presentes em exceções tipadas de resposta HTTP e em mensagens de `HttpException` antes de classificá-las como falha transitória de conectividade. Apenas códigos HTTP transitórios de gateway, timeout ou rate-limit (`408`, `429`, `502`, `503` e `504`) ou exceções puras de transporte sem código de status HTTP MUST retornar `true`; códigos definitivos de cliente, autenticação, autorização ou erro interno do servidor (como `400`, `401`, `403`, `404`, `422` e `500`) MUST retornar `false` para que sejam registrados como erros reais no Sentry e no Crashlytics.
+`AppLogger.isFalhaConexaoOuTimeout` MUST remover hashes hexadecimais (32–64 chars) antes da análise textual e retornar `true` apenas para transporte puro ou códigos HTTP transitórios (`408`, `429`, `502`, `503`, `504`) em contexto explícito de status HTTP, retornando `false` para `400`/`401`/`403`/`404`/`422`/`500` e erros de domínio.
 
 #### Scenario: HttpException contendo erro HTTP 400 ou 500 não é rebaixada para aviso offline
 - **WHEN** `AppLogger.isFalhaConexaoOuTimeout` recebe uma `HttpException` ou exceção de serviço contendo status HTTP `400`, `401`, `403`, `404`, `422` ou `500` (ex.: `HttpException: Falha ao autenticar no Supabase (400): provider_disabled`)
 - **THEN** o método MUST retornar `false`, garantindo que a falha seja enviada como erro real com `StackTrace` ao Sentry e ao Crashlytics
 
 #### Scenario: HttpException pura de transporte ou com código HTTP transitório retorna verdadeiro
-- **WHEN** `AppLogger.isFalhaConexaoOuTimeout` recebe uma `HttpException('Connection closed before full header was received')` sem código HTTP ou com status transitório (`408`, `429`, `502`, `503`, `504`)
+- **WHEN** `AppLogger.isFalhaConexaoOuTimeout` recebe uma `HttpException('Connection closed before full header was received')` sem código HTTP ou com status HTTP transitório explícito (`HTTP 502`, `status 503`, `erro 504`, `429 Too Many Requests`)
 - **THEN** o método MUST retornar `true`, permitindo o rebaixamento para `logAviso`
+
+#### Scenario: Falha de checksum ou HTTP 404 com URL contendo dígitos 502/503/504/429 dentro de hash SHA-256 não é suprimida
+- **WHEN** `AppLogger.isFalhaConexaoOuTimeout` recebe uma falha de verificação SHA-256 ou erro `HTTP 404`/`500` cuja URL contém `?v=a1b2504c9d...` ou `?v=f0429e502a...`
+- **THEN** o método MUST ignorar os dígitos contidos no hash hexadecimal e retornar `false`, reportando o erro real ao Sentry
 
 ### Requirement: Agrupamento Estável por Fingerprint no `AppLogger` e no Escopo do Sentry
 O `AppLogger` SHALL aceitar um parâmetro opcional `List<String>? fingerprint` em `logError`, `logCrash`, `logFalhaSyncOuDownload` e `configurarEscopoSentry` (aplicando `scope.fingerprint` quando não vazio) e SHALL prover o gerador puro `AppLogger.gerarFingerprintFalhaSync` baseado em serviço, tipo da exceção, `host + path` sem query string e status HTTP.
@@ -135,3 +138,14 @@ A inicialização do Sentry (`inicializacao_app.dart`) SHALL resolver `git_sha` 
 #### Scenario: Build local Android sem `--dart-define` resolve `git_sha` e `git_commit_data` pelo canal nativo
 - **WHEN** `resolverMetadadosCommitBuild` executa sem `--dart-define` e o canal `app.escalada.croquis/ciclo_vida` responde `obterMetadadosBuild` com `{'gitSha': '636793c9-dirty', 'gitCommitData': '2026-12-25'}`
 - **THEN** os valores retornados DEVEM ser propagados para as tags `git_sha` e `git_commit_data` do Sentry, tolerando ausência do plugin nativo em plataformas sem handler.
+
+### Requirement: Inicialização Antecipada do Sentry no Cold Start com Redação de Dados Sensíveis
+`SentryFlutter.init` MUST envolver todo o cold start logo após `WidgetsFlutterBinding.ensureInitialized()` com `sendDefaultPii = false`, `attachViewHierarchy = false` e filtro `beforeSend`/`beforeBreadcrumb` (aplicado também ao isolate do WorkManager em `configurarOpcoesSentrySegundoPlano`) que mascara JWTs, `refresh_token`, e-mails e códigos de prévia, restringindo telemetria de deep link a `utm_*`.
+
+#### Scenario: Exceção durante inicialização de armazenamento no cold start é capturada pelo Sentry
+- **WHEN** ocorre um erro inesperado durante a inicialização dos repositórios locais ou migração na partida a frio antes de `runApp`
+- **THEN** o Sentry já inicializado MUST receber o evento com `StackTrace` completo
+
+#### Scenario: Evento de erro contendo token Bearer, e-mail ou código de prévia é higienizado antes do envio
+- **WHEN** uma exceção contendo `Bearer eyJ...`, `refresh_token=...`, e-mail de usuário ou URL `previa.arestaclimb.com/K9X2-P83A` é capturada
+- **THEN** o callback `beforeSend` MUST mascarar os segredos e dados pessoais antes da transmissão do evento ao servidor do Sentry

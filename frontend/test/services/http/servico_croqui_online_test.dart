@@ -60,8 +60,15 @@ void main() {
   tearDown(() async {
     servico.dispose();
     verifyNever(() => mockClient.close());
-    if (await tempDir.exists()) {
-      await tempDir.delete(recursive: true);
+    for (var tentativa = 0; tentativa < 5; tentativa++) {
+      if (!await tempDir.exists()) break;
+      try {
+        await tempDir.delete(recursive: true);
+        break;
+      } on FileSystemException {
+        if (tentativa == 4) rethrow;
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+      }
     }
   });
 
@@ -701,6 +708,7 @@ void main() {
         intervalo: const Duration(milliseconds: 20),
         aoAtualizar: (id, croqui) {
           callbackChamado = true;
+          servico.cancelarPolling('pico_timer');
           if (!completerCallback.isCompleted) {
             completerCallback.complete();
           }

@@ -8,6 +8,7 @@ import '../../data/modelos/perfil_escalador.dart';
 import '../../i18n/generated/strings.g.dart';
 import '../../idioma/controlador_idioma_app.dart';
 import '../caderneta/repositorio_caderneta.dart';
+import '../comunidade/armazenamento_fila_interacoes.dart';
 import '../firebase/app_logger.dart';
 import '../firebase/remote_config.dart';
 import '../http/cliente_http_aresta.dart';
@@ -42,6 +43,7 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
   final ClienteSupabaseAutenticacao _clienteSupabase;
   final String Function() _obterAnonKeySupabase;
   final String Function() _obterCodigoIdiomaAtual;
+  final Future<void> Function(String autorIdPublico)? _aoLimparSessaoAutor;
   Future<void> Function()? _aoLimparInteracoesLocais;
 
   final ValueNotifier<bool> _contaJaExcluidaNotifier = ValueNotifier<bool>(
@@ -59,6 +61,7 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
     String Function()? obterUrlSupabase,
     String Function()? obterUrlMidiaPerfil,
     String Function()? obterAnonKeySupabase,
+    Future<void> Function(String autorIdPublico)? aoLimparSessaoAutor,
     Future<void> Function()? aoLimparInteracoesLocais,
     String Function()? obterCodigoIdiomaAtual,
   }) : _repositorio = repositorio ?? RepositorioCadernetaLocal.instancia,
@@ -72,13 +75,19 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
        _obterAnonKeySupabase =
            obterAnonKeySupabase ??
            (() => RemoteConfigService.instance.supabaseAnonKey),
+       _aoLimparSessaoAutor =
+           aoLimparSessaoAutor ?? _expurgarFilaComunidadeDoAutor,
        _aoLimparInteracoesLocais = aoLimparInteracoesLocais,
        _obterCodigoIdiomaAtual =
            obterCodigoIdiomaAtual ??
            (() => ControladorIdiomaApp.instancia.idiomaAtual.codigoBcp47);
 
-  /// Configura na raiz de composição o callback responsável por limpar fila/cache de interações
-  /// ao agendar exclusão de conta, evitando ciclo de importação entre autenticação e comunidade.
+  static Future<void> _expurgarFilaComunidadeDoAutor(String autorIdPublico) =>
+      ArmazenamentoFilaInteracoes().expurgarDadosDoAutor(autorIdPublico);
+
+  /// Configura na raiz de composição o callback responsável por limpar fila, overlay otimista
+  /// e cache de interações ao encerrar sessão, revogar acesso ou agendar exclusão de conta,
+  /// evitando ciclo de importação entre autenticação e comunidade.
   void configurarLimpadorInteracoesLocais(Future<void> Function()? limpador) {
     _aoLimparInteracoesLocais = limpador;
   }
@@ -151,6 +160,8 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
     );
     final atual = _repositorio.obterPerfil();
     if (atual.estaAutenticado) {
+      await _aoLimparSessaoAutor?.call(atual.autorIdPublico);
+      await _aoLimparInteracoesLocais?.call();
       await _repositorio.salvarPerfil(atual.copyWith(limparUserId: true));
     }
     return _repositorio.obterPerfil();
@@ -160,6 +171,7 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
     required PerfilEscalador perfilAtual,
     required ResultadoProvedorAutenticacao resultado,
     required String anonKey,
+    bool sincronizarCaderneta = true,
     int? geracaoEsperada,
     String? userIdEsperado,
   }) async {
@@ -218,7 +230,6 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
       limparExclusaoAgendadaEm: exclusaoFinal == null,
     );
     await _repositorio.salvarPerfil(novoPerfil);
-
     if (!novoPerfil.estaEmCarenciaExclusao) {
       if (resultado.respondeuDoServidor &&
           resultado.perfilExisteNoServidor &&
@@ -237,7 +248,9 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
           ),
         );
       }
-      await _repositorio.sincronizarComNuvem();
+      if (sincronizarCaderneta) {
+        await _repositorio.sincronizarComNuvem();
+      }
     }
     return _repositorio.obterPerfil();
   }
@@ -424,6 +437,7 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
         perfilAtual: atual,
         resultado: renovado,
         anonKey: anonKey,
+        sincronizarCaderneta: false,
         geracaoEsperada: geracaoInicial,
         userIdEsperado: userIdInicial,
       );
@@ -591,6 +605,8 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
     final tokenAnterior = atual.accessToken;
     _geracaoSessao++;
     _contaJaExcluidaNotifier.value = false;
+    await _aoLimparSessaoAutor?.call(atual.autorIdPublico);
+    await _aoLimparInteracoesLocais?.call();
     await _repositorio.salvarPerfil(atual.copyWith(limparUserId: true));
     unawaited(
       _coordenadorExclusao.encerrarSessaoRemotaBestEffort(

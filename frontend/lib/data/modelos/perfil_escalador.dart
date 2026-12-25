@@ -138,7 +138,11 @@ class PerfilEscalador {
     return DateTime.parse(aparado).toUtc();
   }
 
-  /// Converte a instância em um mapa compatível com persistência local.
+  /// Converte a instância em um mapa compatível com persistência local de metadados públicos.
+  ///
+  /// Credenciais sensíveis (`access_token` e `refresh_token`) são intencionalmente omitidas
+  /// para nunca residirem em texto plano em `SharedPreferences`, sendo persistidas exclusivamente
+  /// no cofre criptografado por hardware (`ArmazenamentoSeguroSessao`).
   Map<String, dynamic> toMap() {
     return {
       'autor_id_publico': autorIdPublico,
@@ -146,14 +150,12 @@ class PerfilEscalador {
       'clube_associacao': clubeAssociacao,
       'user_id': userId,
       'foto_url': fotoUrl,
-      'access_token': accessToken,
-      'refresh_token': refreshToken,
       'perfil_remoto_confirmado': perfilRemotoConfirmado,
       'exclusao_agendada_em': exclusaoAgendadaEm?.toUtc().toIso8601String(),
     };
   }
 
-  /// Reconstrói uma instância a partir de um [Map].
+  /// Reconstrói uma instância a partir de um [Map] de metadados públicos.
   factory PerfilEscalador.fromMap(Map<String, dynamic> map) {
     final idRecebido = map['autor_id_publico'] as String?;
     final idValido = validarUid(idRecebido) ? idRecebido! : gerarUid();
@@ -163,8 +165,6 @@ class PerfilEscalador {
       clubeAssociacao: map['clube_associacao'] as String?,
       userId: map['user_id'] as String?,
       fotoUrl: (map['foto_url'] ?? map['avatar_url']) as String?,
-      accessToken: map['access_token'] as String?,
-      refreshToken: map['refresh_token'] as String?,
       perfilRemotoConfirmado:
           (map['perfil_remoto_confirmado'] as bool?) ?? false,
       exclusaoAgendadaEm: _parsearExclusaoAgendadaEm(

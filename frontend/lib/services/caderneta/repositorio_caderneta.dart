@@ -92,6 +92,8 @@ class RepositorioCadernetaLocal implements RepositorioCaderneta {
   final List<Cadena> _cadenas = [];
   final Set<String> _idsUpsertPendentes = <String>{};
   final Set<String> _idsExclusaoPendentes = <String>{};
+  Future<void>? _sincronizacaoEmAndamento;
+  bool _novaRodadaSolicitada = false;
 
   /// Construtor com suporte opcional a [ClienteCadenas] para sincronização PostgREST.
   RepositorioCadernetaLocal({
@@ -184,13 +186,36 @@ class RepositorioCadernetaLocal implements RepositorioCaderneta {
   }
 
   @override
-  Future<void> sincronizarComNuvem() async {
+  Future<void> sincronizarComNuvem() {
+    if (_sincronizacaoEmAndamento != null) {
+      _novaRodadaSolicitada = true;
+      return _sincronizacaoEmAndamento!;
+    }
+    final futuro = _executarSincronizacaoSerializada();
+    _sincronizacaoEmAndamento = futuro;
+    return futuro;
+  }
+
+  Future<void> _executarSincronizacaoSerializada() async {
+    try {
+      do {
+        _novaRodadaSolicitada = false;
+        final concluiuSemErro = await _executarCicloSincronizacaoComNuvem();
+        if (!concluiuSemErro) break;
+      } while (_novaRodadaSolicitada &&
+          (_idsUpsertPendentes.isNotEmpty || _idsExclusaoPendentes.isNotEmpty));
+    } finally {
+      _sincronizacaoEmAndamento = null;
+    }
+  }
+
+  Future<bool> _executarCicloSincronizacaoComNuvem() async {
     final cliente = _clienteCadenas;
     final perfilInicial = obterPerfil();
     if (cliente == null ||
         !perfilInicial.estaAutenticado ||
         perfilInicial.estaEmCarenciaExclusao) {
-      return;
+      return false;
     }
 
     for (final local in _cadenas) {
@@ -202,6 +227,7 @@ class RepositorioCadernetaLocal implements RepositorioCaderneta {
 
     try {
       await _executarRodadaSincronizacao(cliente, perfilInicial);
+      return true;
     } catch (erroInicial, stackInicial) {
       if (_ehFalhaSessaoOuRls(erroInicial)) {
         try {
@@ -224,10 +250,10 @@ class RepositorioCadernetaLocal implements RepositorioCaderneta {
               idsUpsertPendentes: _idsUpsertPendentes,
               idsExclusaoPendentes: _idsExclusaoPendentes,
             );
-            return;
+            return false;
           }
           await _executarRodadaSincronizacao(cliente, perfilReconciliado);
-          return;
+          return true;
         } catch (erroRetentativa, stackRetentativa) {
           _registrarFalhaSincronizacao(
             'Sincronização de cadenas adiada após tentativa de reconciliar sessão',
@@ -238,7 +264,7 @@ class RepositorioCadernetaLocal implements RepositorioCaderneta {
             idsUpsertPendentes: _idsUpsertPendentes,
             idsExclusaoPendentes: _idsExclusaoPendentes,
           );
-          return;
+          return false;
         }
       }
 
@@ -251,6 +277,7 @@ class RepositorioCadernetaLocal implements RepositorioCaderneta {
         idsUpsertPendentes: _idsUpsertPendentes,
         idsExclusaoPendentes: _idsExclusaoPendentes,
       );
+      return false;
     }
   }
 
@@ -267,7 +294,9 @@ class RepositorioCadernetaLocal implements RepositorioCaderneta {
         userId: userId,
         accessToken: token,
       );
-      _idsExclusaoPendentes.remove(idExclusao);
+      if (!_cadenas.any((c) => c.id == idExclusao)) {
+        _idsExclusaoPendentes.remove(idExclusao);
+      }
     }
 
     final pendentesEnvio = _cadenas
@@ -282,7 +311,9 @@ class RepositorioCadernetaLocal implements RepositorioCaderneta {
         accessToken: token,
       );
       for (final enviada in pendentesEnvio) {
-        _idsUpsertPendentes.remove(enviada.id);
+        if (_cadenas.any((c) => c == enviada)) {
+          _idsUpsertPendentes.remove(enviada.id);
+        }
       }
     }
 
@@ -296,6 +327,10 @@ class RepositorioCadernetaLocal implements RepositorioCaderneta {
         if (!validarUid(local.escaladaUid)) local.id: local,
       for (final remota in remotas)
         if (!_idsExclusaoPendentes.contains(remota.id)) remota.id: remota,
+      for (final local in _cadenas)
+        if (_idsUpsertPendentes.contains(local.id) &&
+            !_idsExclusaoPendentes.contains(local.id))
+          local.id: local,
     };
 
     final ordenadas = mescladasPorId.values.toList()

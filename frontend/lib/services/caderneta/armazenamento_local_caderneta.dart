@@ -5,13 +5,15 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../data/modelos/cadena.dart';
 import '../../data/modelos/perfil_escalador.dart';
+import '../autenticacao/armazenamento_seguro_sessao.dart';
 import '../firebase/app_logger.dart';
 
 /// Adaptador modular de persistência local em disco da Caderneta Esportiva e Perfil.
 ///
-/// Isola a serialização JSON, as chaves de armazenamento em [SharedPreferences], a fila
-/// de mutações offline pendentes (`upsert` e `delete`) e a recuperação resiliente contra
-/// dados corrompidos, mantendo `RepositorioCadernetaLocal` focado no estado reativo.
+/// Isola os metadados públicos em [SharedPreferences] enquanto confina segredos de sessão
+/// (`access_token` e `refresh_token`) exclusivamente em [ArmazenamentoSeguroSessao],
+/// executando migração transparente única de registros legados e preservando chaves
+/// persistidas sem sobrescrita destrutiva em caso de corrupção de JSON.
 class ArmazenamentoLocalCaderneta {
   /// Chave de armazenamento persistente da lista de ascensões ([Cadena]).
   static const String chaveCadenas = 'aresta_cadenas_v1';
@@ -28,31 +30,86 @@ class ArmazenamentoLocalCaderneta {
       'aresta_cadenas_exclusao_pendentes_v1';
 
   SharedPreferences? _preferencias;
+  final ArmazenamentoSeguroSessao _armazenamentoSeguro;
 
-  /// Cria o adaptador de armazenamento aceitando opcionalmente uma instância de [SharedPreferences].
-  ArmazenamentoLocalCaderneta({SharedPreferences? preferencias})
-    : _preferencias = preferencias;
+  /// Cria o adaptador de armazenamento aceitando opcionalmente [SharedPreferences] e [ArmazenamentoSeguroSessao].
+  ArmazenamentoLocalCaderneta({
+    SharedPreferences? preferencias,
+    ArmazenamentoSeguroSessao armazenamentoSeguro =
+        const ArmazenamentoSeguroSessaoKeystore(),
+  }) : _preferencias = preferencias,
+       _armazenamentoSeguro = armazenamentoSeguro;
 
   /// Inicializa a instância subjacente de [SharedPreferences] caso não tenha sido injetada.
   Future<void> inicializar() async {
     _preferencias ??= await SharedPreferences.getInstance();
   }
 
-  /// Carrega o [PerfilEscalador] persistido localmente ou cria, salva e retorna
-  /// um novo perfil padrão caso ainda não exista ou caso o JSON esteja corrompido.
+  /// Carrega o [PerfilEscalador] persistido localmente hidratando tokens do cofre seguro,
+  /// migra uma única vez tokens legados de [SharedPreferences] e evita sobrescrever a chave
+  /// persistida caso o JSON salvo esteja corrompido.
   Future<PerfilEscalador> carregarOuCriarPerfil() async {
     await inicializar();
-    final jsonPerfil = _preferencias!.getString(chavePerfil);
+    final prefs = _preferencias!;
+    final jsonPerfil = prefs.getString(chavePerfil);
     if (jsonPerfil != null && jsonPerfil.isNotEmpty) {
       try {
-        return PerfilEscalador.fromJson(jsonPerfil);
+        final mapa = json.decode(jsonPerfil) as Map<String, dynamic>;
+        final possuiChaveLegada =
+            mapa.containsKey('access_token') ||
+            mapa.containsKey('refresh_token');
+        final accessLegado = (mapa['access_token'] as String?)?.trim();
+        final refreshLegado = (mapa['refresh_token'] as String?)?.trim();
+
+        var tokensCofre = await _armazenamentoSeguro.lerTokens();
+        final temAccessLegado = accessLegado != null && accessLegado.isNotEmpty;
+        final temRefreshLegado =
+            refreshLegado != null && refreshLegado.isNotEmpty;
+
+        if (temAccessLegado || temRefreshLegado) {
+          final accessMigrado =
+              tokensCofre.accessToken ?? (temAccessLegado ? accessLegado : null);
+          final refreshMigrado =
+              tokensCofre.refreshToken ??
+              (temRefreshLegado ? refreshLegado : null);
+          await _armazenamentoSeguro.salvarTokens(
+            accessToken: accessMigrado,
+            refreshToken: refreshMigrado,
+          );
+          tokensCofre = TokensSessao(
+            accessToken: accessMigrado,
+            refreshToken: refreshMigrado,
+          );
+        }
+
+        final perfilBase = PerfilEscalador.fromMap(mapa);
+        if (!perfilBase.estaAutenticado) {
+          if (tokensCofre.possuiTokens) {
+            await _armazenamentoSeguro.limparTokens();
+          }
+          if (possuiChaveLegada) {
+            await prefs.setString(chavePerfil, perfilBase.toJson());
+          }
+          return perfilBase;
+        }
+
+        final perfilHidratado = perfilBase.copyWith(
+          accessToken: tokensCofre.accessToken,
+          refreshToken: tokensCofre.refreshToken,
+        );
+
+        if (possuiChaveLegada) {
+          await prefs.setString(chavePerfil, perfilHidratado.toJson());
+        }
+
+        return perfilHidratado;
       } catch (erro, stackTrace) {
-        // Falha fechada: registra erro no Sentry e regenera perfil desautenticado.
         AppLogger.instance.logError(
-          '[ArmazenamentoLocalCaderneta] Perfil local corrompido; redefinindo para perfil desautenticado',
+          '[ArmazenamentoLocalCaderneta] JSON local de perfil corrompido; preservando chave persistida sem sobrescrita destrutiva.',
           error: erro,
           stackTrace: stackTrace,
         );
+        return PerfilEscalador.criarPadrao();
       }
     }
     final perfilPadrao = PerfilEscalador.criarPadrao();
@@ -60,8 +117,8 @@ class ArmazenamentoLocalCaderneta {
     return perfilPadrao;
   }
 
-  /// Carrega todas as ascensões ([Cadena]) salvas localmente, retornando lista vazia
-  /// quando o armazenamento estiver vazio ou corrompido.
+  /// Carrega todas as ascensões ([Cadena]) salvas localmente, registrando erro e retornando
+  /// lista vazia quando o JSON armazenado estiver corrompido.
   Future<List<Cadena>> carregarCadenas() async {
     await inicializar();
     final jsonCadenas = _preferencias!.getString(chaveCadenas);
@@ -74,7 +131,12 @@ class ArmazenamentoLocalCaderneta {
         for (final item in lista)
           if (item is Map<String, dynamic>) Cadena.fromMap(item),
       ];
-    } catch (_) {
+    } catch (erro, stackTrace) {
+      AppLogger.instance.logError(
+        '[ArmazenamentoLocalCaderneta] JSON local de cadenas corrompido.',
+        error: erro,
+        stackTrace: stackTrace,
+      );
       return const [];
     }
   }
@@ -96,7 +158,12 @@ class ArmazenamentoLocalCaderneta {
     try {
       final lista = json.decode(bruto) as List<dynamic>;
       return lista.whereType<String>().toSet();
-    } catch (_) {
+    } catch (erro, stackTrace) {
+      AppLogger.instance.logError(
+        '[ArmazenamentoLocalCaderneta] Fila de sincronização corrompida na chave $chave.',
+        error: erro,
+        stackTrace: stackTrace,
+      );
       return <String>{};
     }
   }
@@ -136,12 +203,18 @@ class ArmazenamentoLocalCaderneta {
     }
   }
 
-  /// Persiste atomicamente o [perfil] do escalador quando o armazenamento está inicializado.
+  /// Persiste os metadados públicos do [perfil] em [SharedPreferences] e seus tokens no cofre seguro.
   Future<void> salvarPerfil(PerfilEscalador perfil) async {
-    await _preferencias?.setString(chavePerfil, perfil.toJson());
+    final prefs = _preferencias;
+    if (prefs == null) return;
+    await prefs.setString(chavePerfil, perfil.toJson());
+    await _armazenamentoSeguro.salvarTokens(
+      accessToken: perfil.accessToken,
+      refreshToken: perfil.refreshToken,
+    );
   }
 
-  /// Remove todas as ascensões, filas de mutação e dados de perfil salvos no dispositivo.
+  /// Remove todas as ascensões, filas de mutação, perfil público e tokens do cofre seguro.
   Future<void> limparDadosLocais() async {
     await inicializar();
     final prefs = _preferencias!;
@@ -149,5 +222,6 @@ class ArmazenamentoLocalCaderneta {
     await prefs.remove(chaveIdsUpsertPendentes);
     await prefs.remove(chaveIdsExclusaoPendentes);
     await prefs.remove(chavePerfil);
+    await _armazenamentoSeguro.limparTokens();
   }
 }

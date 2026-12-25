@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
-package com.example.frontend
+package app.escalada.croquis
 
 import android.app.Activity
 import android.content.Intent

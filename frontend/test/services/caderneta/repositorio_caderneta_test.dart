@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'dart:io';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/data/modelos/cadena.dart';
 import 'package:frontend/data/modelos/tipo_ascensao.dart';
@@ -21,6 +23,7 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     repositorio = RepositorioCadernetaLocal(preferencias: prefs);
     await repositorio.inicializar();
@@ -392,6 +395,104 @@ void main() {
       expect(repoReaberto.obterPerfil().estaAutenticado, isFalse);
       expect(repoReaberto.obterPerfil().autorIdPublico, isNot(equals(idPublicoAntigo)));
     });
+
+    test(
+      'serializa sincronizarComNuvem sob exclusão mútua, preserva nova ascensão salva durante listagem em trânsito e não ressuscita ascensão excluída durante listagem em trânsito',
+      () async {
+        final prefs = await SharedPreferences.getInstance();
+        final clienteFake = ClienteCadenasFake();
+
+        final cadenaRemotaAntiga = Cadena(
+          id: '22222222-2222-4222-8222-222222222222',
+          userId: 'uuid-atleta-conc',
+          escaladaUid: 'm8Kq2L1x9Y7zWq',
+          dataAscensao: DateTime(2026, 8, 10),
+          tipoAscensao: TipoAscensao.aVista,
+        );
+        clienteFake.semearCadenas('uuid-atleta-conc', [cadenaRemotaAntiga]);
+
+        final repoConc = RepositorioCadernetaLocal(
+          preferencias: prefs,
+          clienteCadenas: clienteFake,
+        );
+        await repoConc.inicializar();
+        await repoConc.salvarPerfil(
+          repoConc.obterPerfil().copyWith(
+            userId: 'uuid-atleta-conc',
+            accessToken: 'jwt-conc',
+            refreshToken: 'ref-conc',
+          ),
+        );
+        await repoConc.sincronizarComNuvem();
+        expect(repoConc.cadenasNotifier.value.single.id, cadenaRemotaAntiga.id);
+
+        // 1. Chamadas simultâneas de sincronizarComNuvem sem mutações locais compartilham a mesma execução
+        final listagemEmVoo1 = Completer<void>();
+        final liberarListagem1 = Completer<void>();
+        final contagensAntes = clienteFake.chamadasListagem;
+        clienteFake.aoRetornarListagemEmTransito = () async {
+          if (!listagemEmVoo1.isCompleted) listagemEmVoo1.complete();
+          await liberarListagem1.future;
+        };
+
+        final syncA = repoConc.sincronizarComNuvem();
+        await listagemEmVoo1.future;
+        final syncB = repoConc.sincronizarComNuvem();
+        liberarListagem1.complete();
+        await Future.wait([syncA, syncB]);
+        expect(
+          clienteFake.chamadasListagem - contagensAntes,
+          equals(1),
+          reason: 'Chamadas concorrentes sem novas mutações locais devem coalescer em 1 listagem',
+        );
+
+        // 2. Enquanto uma listagem remota está em trânsito, escalador salva nova ascensão E exclui a antiga
+        final listagemEmVoo2 = Completer<void>();
+        final liberarListagem2 = Completer<void>();
+        var primeiraPassagem = true;
+        clienteFake.aoRetornarListagemEmTransito = () async {
+          if (primeiraPassagem) {
+            primeiraPassagem = false;
+            listagemEmVoo2.complete();
+            await liberarListagem2.future;
+          }
+        };
+
+        final syncEmTransito = repoConc.sincronizarComNuvem();
+        await listagemEmVoo2.future;
+
+        final novaCadenaEmVoo = Cadena.criar(
+          escaladaUid: 'x8siJek3FiG3aB',
+          dataAscensao: DateTime(2026, 10, 20),
+          tipoAscensao: TipoAscensao.flash,
+          notasPrivadas: 'Criada durante listagem remota em trânsito',
+        );
+        final futuroSalvar = repoConc.salvarCadena(novaCadenaEmVoo);
+        final futuroExcluir = repoConc.excluirCadena(cadenaRemotaAntiga.id);
+
+        // Libera a resposta desatualizada da 1ª listagem (que ainda continha cadenaRemotaAntiga e NÃO continha novaCadenaEmVoo)
+        liberarListagem2.complete();
+        await Future.wait([syncEmTransito, futuroSalvar, futuroExcluir]);
+
+        // Nem novaCadenaEmVoo pode ser perdida, nem cadenaRemotaAntiga pode ressuscitar!
+        expect(
+          repoConc.cadenasNotifier.value.map((c) => c.id),
+          equals([novaCadenaEmVoo.id]),
+        );
+        expect(
+          clienteFake.cadenasDaConta('uuid-atleta-conc').map((c) => c.id),
+          equals([novaCadenaEmVoo.id]),
+        );
+
+        // E no disco local (SharedPreferences) também permanece íntegra
+        final repoRecarregado = RepositorioCadernetaLocal(preferencias: prefs);
+        await repoRecarregado.inicializar();
+        expect(
+          repoRecarregado.cadenasNotifier.value.map((c) => c.id),
+          equals([novaCadenaEmVoo.id]),
+        );
+      },
+    );
 
     test(
       'ignora sincronização em nuvem enquanto a conta está em carência de exclusão',

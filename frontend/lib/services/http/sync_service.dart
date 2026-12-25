@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../aresta_api/openapi/generated/dart/catalogo.dart';
 import '../../aresta_api/proto/generated/indice.pb.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
+import '../../utils/validador_caminho_confinado.dart';
 import '../dataset/normalizador_croqui.dart';
 import '../repositorio_dataset.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
@@ -75,6 +76,7 @@ class SyncService {
   static SyncService? get instance => _instance;
 
   final DatasetRepository datasetRepository;
+  final ClienteHttpAresta clienteHttp;
   final SyncStorage _storage;
   final SyncNetwork _network;
   final ArmazemArtefatoSha256 _armazemArtefato;
@@ -114,9 +116,14 @@ class SyncService {
     if (updates != null) {
       if (updates.filesToDelete.isNotEmpty ||
           updates.filesToRename.isNotEmpty) {
+        final docsDir = await getApplicationDocumentsDirectory();
+        final raizDownloads = datasetRepository.editorDeCroqui.downloadsPath(
+          docsDir.path,
+        );
         await _storage.applyAtomicFileUpdates(
           filesToDelete: updates.filesToDelete,
           filesToRename: updates.filesToRename,
+          diretorioRaizConfinado: raizDownloads,
         );
       }
       for (final entry in updates.metadataToUpdate.entries) {
@@ -152,6 +159,9 @@ class SyncService {
   )?
   mockIsolateSpawn;
 
+  @visibleForTesting
+  void Function(DownloadIsolateArgs)? pontoEntradaDownloadIsolate;
+
   SyncService({
     required this.datasetRepository,
     ClienteHttpAresta? client,
@@ -160,14 +170,18 @@ class SyncService {
     ArmazemArtefatoSha256? armazemArtefato,
     this.remoteConfigService,
     this.syncDinamicoService,
-  }) : _storage = storage ?? SyncStorage(),
+    bool registrarComoInstanciaGlobal = true,
+  }) : clienteHttp = client ?? ClienteHttpAresta.instancia,
+       _storage = storage ?? SyncStorage(),
        _network = network ?? SyncNetwork(client ?? ClienteHttpAresta.instancia),
        _armazemArtefato = armazemArtefato ??
            ArmazemArtefatoSha256(
              storage: storage ?? const SyncStorage(),
              network: network ?? SyncNetwork(client ?? ClienteHttpAresta.instancia),
            ) {
-    _instance = this;
+    if (registrarComoInstanciaGlobal) {
+      _instance = this;
+    }
     picoAbertoId.addListener(() {
       final currentOpenId = picoAbertoId.value;
       final idsToCommit = _pendenciasAtomicas.keys
@@ -437,6 +451,7 @@ class SyncService {
           await _storage.applyAtomicFileUpdates(
             filesToDelete: updates.filesToDelete,
             filesToRename: updates.filesToRename,
+            diretorioRaizConfinado: downloadsDir.path,
           );
         }
         for (final entry in updates.metadataToUpdate.entries) {
@@ -901,9 +916,14 @@ class SyncService {
 
         if (globalUpdates.filesToDelete.isNotEmpty ||
             globalUpdates.filesToRename.isNotEmpty) {
+          final docsDir = await getApplicationDocumentsDirectory();
+          final raizDownloads = datasetRepository.editorDeCroqui.downloadsPath(
+            docsDir.path,
+          );
           await _storage.applyAtomicFileUpdates(
             filesToDelete: globalUpdates.filesToDelete,
             filesToRename: globalUpdates.filesToRename,
+            diretorioRaizConfinado: raizDownloads,
           );
         }
 
@@ -1229,10 +1249,13 @@ class SyncService {
         if (updates.teveFalhaConectividade) {
           break;
         }
-        final picoFilePath =
-            '${downloadsDir.path}/${newResumo.id}/compilado.binarypb';
-        final legacyPicoFilePath =
-            '${downloadsDir.path}/${newResumo.id}/${newResumo.id}.binarypb';
+        final slugId = ValidadorCaminhoConfinado.validarSlugPico(newResumo.id);
+        final pastaPico = ValidadorCaminhoConfinado.resolverCaminhoConfinado(
+          downloadsDir.path,
+          slugId,
+        );
+        final picoFilePath = '$pastaPico/compilado.binarypb';
+        final legacyPicoFilePath = '$pastaPico/$slugId.binarypb';
         if (await File(picoFilePath).exists() ||
             await File(legacyPicoFilePath).exists()) {
           bool needsUpdate = false;
@@ -1365,8 +1388,12 @@ class SyncService {
           .toSet();
 
       for (var oldId in oldIds) {
-        if (!newIdsWithThumbs.contains(oldId)) {
-          final thumbPath = '${thumbnailsDir.path}/$oldId.webp';
+        if (!newIdsWithThumbs.contains(oldId) &&
+            ValidadorCaminhoConfinado.ehSlugPicoValido(oldId)) {
+          final thumbPath = ValidadorCaminhoConfinado.resolverCaminhoConfinado(
+            thumbnailsDir.path,
+            '$oldId.webp',
+          );
           if (await File(thumbPath).exists()) {
             updates.filesToDelete.add(thumbPath);
           }
@@ -1379,11 +1406,14 @@ class SyncService {
       for (var newResumo in newIndice.croquis) {
         if (newResumo.checksumSha256Thumbnail.isEmpty) continue;
 
-        final id = newResumo.id;
+        final id = ValidadorCaminhoConfinado.validarSlugPico(newResumo.id);
         final newHash = newResumo.checksumSha256Thumbnail;
         final oldHash = oldHashes[id];
 
-        final thumbPath = '${thumbnailsDir.path}/$id.webp';
+        final thumbPath = ValidadorCaminhoConfinado.resolverCaminhoConfinado(
+          thumbnailsDir.path,
+          '$id.webp',
+        );
         final thumbFile = File(thumbPath);
 
         bool needsDownload = false;
@@ -1479,7 +1509,7 @@ class SyncService {
 
     final baseUrl =
         baseUrlOverride ?? datasetRepository.editorDeCroqui.activeBaseUrl;
-    final id = latestResumo.id;
+    final id = ValidadorCaminhoConfinado.validarSlugPico(latestResumo.id);
 
     if (baseUrl.isEmpty) {
       AppLogger.instance.logError(
@@ -1489,9 +1519,11 @@ class SyncService {
       updates.hasErrors = true;
       return updates;
     }
+    final receivePort = ReceivePort();
+    final errorPort = ReceivePort();
+    final exitPort = ReceivePort();
+    var concluiuFluxoIsolate = false;
     try {
-      final receivePort = ReceivePort();
-
       String? tempCacheDirPath;
       try {
         final tempDir = await getTemporaryDirectory();
@@ -1506,17 +1538,51 @@ class SyncService {
         tempCacheDirPath: tempCacheDirPath,
       );
 
+      errorPort.listen((dynamic erroBruto) {
+        if (concluiuFluxoIsolate) return;
+        concluiuFluxoIsolate = true;
+        updates.hasErrors = true;
+        final parErro = erroBruto as List<dynamic>;
+        final Object erroIsolate = parErro[0] as Object;
+        final trilhaIsolate = StackTrace.fromString(parErro[1].toString());
+        AppLogger.instance.logError(
+          'Erro fatal não tratado no Isolate de download do croqui $id',
+          error: erroIsolate,
+          stackTrace: trilhaIsolate,
+        );
+        receivePort.close();
+      });
+
+      exitPort.listen((_) async {
+        await Future<void>.delayed(Duration.zero);
+        if (concluiuFluxoIsolate) return;
+        concluiuFluxoIsolate = true;
+        updates.hasErrors = true;
+        AppLogger.instance.logError(
+          'Isolate de download do croqui $id encerrou abruptamente sem enviar resultado.',
+          stackTrace: StackTrace.current,
+        );
+        receivePort.close();
+      });
+
       AppLogger.instance.logInfo('[SyncService] Iniciando download do croqui $id a partir de: $baseUrl');
       if (mockIsolateSpawn != null) {
         await mockIsolateSpawn!(downloadIsolateMain, args);
       } else {
-        await Isolate.spawn(downloadIsolateMain, args);
+        await Isolate.spawn(
+          pontoEntradaDownloadIsolate ?? downloadIsolateMain,
+          args,
+          errorsAreFatal: true,
+          onError: errorPort.sendPort,
+          onExit: exitPort.sendPort,
+        );
       }
 
       await for (final message in receivePort) {
         if (message is double) {
           downloadingCrags.value = {...downloadingCrags.value, id: message};
         } else if (message is DownloadIsolateResult) {
+          concluiuFluxoIsolate = true;
           receivePort.close();
 
           if (message.error != null) {
@@ -1558,6 +1624,10 @@ class SyncService {
       updates.hasErrors = true;
       return updates;
     } finally {
+      concluiuFluxoIsolate = true;
+      receivePort.close();
+      errorPort.close();
+      exitPort.close();
       if (limparProgressoAoConcluir) {
         downloadingCrags.value = {...downloadingCrags.value}..remove(id);
       }

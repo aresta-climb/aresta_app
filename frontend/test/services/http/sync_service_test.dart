@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -2192,6 +2193,50 @@ void main() {
       );
 
       test(
+        'captura erro fatal não tratado e encerramento abrupto do Isolate real via portas onError e onExit sem travar a fila de download',
+        () async {
+          final mockLogger = MockAppLogger();
+          AppLogger.instance = mockLogger;
+
+          const picoId = 'pico_isolate_abrupto';
+          final resumo = ResumoCroqui(
+            id: picoId,
+            nome: 'Pico Isolate Abrupto',
+            caminhoRelativo: '$picoId/compilado.binarypb',
+            checksumSha256Croqui: 'hash_abrupto',
+          );
+          final indice = Indice(croquis: [resumo]);
+          await datasetRepository.loadIndiceToMemory(indice);
+
+          final servico = SyncService(
+            datasetRepository: datasetRepository,
+            storage: storage,
+            client: ClienteHttpAresta.paraTestes(_SyncTestFakeClient(indice)),
+          );
+          SyncService.baseUrlOverride = 'http://127.0.0.1:18080';
+
+          // 1. Erro fatal não capturado no Isolate real (onError)
+          servico.pontoEntradaDownloadIsolate = _isolateDownloadComErroFatal;
+          final resultadoErroFatal = await servico
+              .downloadCrag(resumo)
+              .timeout(const Duration(seconds: 3));
+          expect(resultadoErroFatal, isFalse);
+          expect(servico.downloadingCrags.value.containsKey(picoId), isFalse);
+          expect(mockLogger.recordedErrors, isNotEmpty);
+
+          // 2. Saída abrupta sem enviar DownloadIsolateResult (onExit)
+          mockLogger.recordedErrors.clear();
+          servico.pontoEntradaDownloadIsolate = _isolateDownloadComSaidaAbrupta;
+          final resultadoSaidaAbrupta = await servico
+              .downloadCrag(resumo)
+              .timeout(const Duration(seconds: 3));
+          expect(resultadoSaidaAbrupta, isFalse);
+          expect(servico.downloadingCrags.value.containsKey(picoId), isFalse);
+          expect(mockLogger.recordedErrors, isNotEmpty);
+        },
+      );
+
+      test(
         'downloadCrag aguardando Fase 2 nao deve entrar em deadlock quando outro pico acionar retentativaInterna',
         () async {
           const picoA = 'pico_a_sem_deadlock_retentativa';
@@ -2746,6 +2791,14 @@ void main() {
       );
     },
   );
+}
+
+void _isolateDownloadComErroFatal(DownloadIsolateArgs args) {
+  throw StateError('Falha fatal simulada no Isolate de download');
+}
+
+void _isolateDownloadComSaidaAbrupta(DownloadIsolateArgs args) {
+  Isolate.exit();
 }
 
 class _SyncTestFakeClient extends http.BaseClient {

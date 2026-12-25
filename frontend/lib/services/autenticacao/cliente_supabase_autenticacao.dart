@@ -597,13 +597,15 @@ class ClienteSupabaseAutenticacao {
   Future<void> encerrarSessaoRemota({
     required String anonKey,
     required String accessToken,
-    required String escopo,
+    String escopo = 'local',
   }) async {
-    final baseUrl = _baseUrl;
+    final uri = Uri.parse(
+      '$_baseUrl$rotaEncerrarSessaoAuth',
+    ).replace(queryParameters: {'scope': escopo});
     final resposta = await _clienteHttp.post(
-      Uri.parse('$baseUrl$rotaEncerrarSessaoAuth?scope=$escopo'),
+      uri,
       headers: {
-        'apikey': anonKey,
+        'apikey': anonKey.trim(),
         'Authorization': 'Bearer $accessToken',
         'Content-Type': 'application/json',
       },

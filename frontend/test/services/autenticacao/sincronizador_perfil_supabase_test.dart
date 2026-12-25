@@ -117,6 +117,22 @@ void main() {
       expect(resPendente.accessToken, isNull);
       expect(resPendente.nomeExibicao, equals('Pendente'));
       expect(resPendente.perfilExisteNoServidor, isFalse);
+
+      // 4. userId com caracteres especiais (&, #, %) é codificado integralmente como literal em user_id
+      const uidEspecial = 'usr&select=*#frag%99';
+      await sincronizador.consultarLinhaPerfis(
+        baseUrl: baseUrl,
+        anonKey: anonKey,
+        accessToken: 'jwt-esp',
+        userId: uidEspecial,
+        autorIdPublicoSugerido: idLocal,
+        nomeSugerido: 'Teste',
+        fotoUrlSugerida: null,
+      );
+      expect(
+        requisicoes.last.url.queryParameters['user_id'],
+        equals('eq.$uidEspecial'),
+      );
     });
 
     test('extrairESincronizarUsuario respeita prioridade de metadados OAuth (full_name/name, avatar_url/picture) e rejeita NanoID inválido', () async {
@@ -239,7 +255,7 @@ void main() {
 
       // 1. Data URI convertida e enviada ao R2 após upsert inicial em public.perfis
       final dataUri = 'data:image/webp;base64,${base64Encode([1, 2, 3, 4])}';
-      final urlPublica = await sincronizador.sincronizarPerfilAtualizado(
+      final resPublica = await sincronizador.sincronizarPerfilAtualizado(
         baseUrl: baseUrl,
         urlMidiaPerfil: urlMidia,
         anonKey: anonKey,
@@ -250,7 +266,7 @@ void main() {
         fotoFinal: dataUri,
         clubeFinal: 'FEMERJ',
       );
-      expect(urlPublica, equals(urlAvatarR2));
+      expect(resPublica, equals(urlAvatarR2));
       final reqPutR2 = requisicoes.firstWhere(
         (r) => r.url.path == '/api/v1/perfil/midia/avatar.webp',
       );
@@ -258,7 +274,7 @@ void main() {
       expect(reqPutR2.headers['Authorization'], equals('Bearer jwt-1'));
 
       // 2. Foto externa OAuth (Google) baixada, convertida para WebP e enviada ao R2
-      final urlDeOAuth = await sincronizador.sincronizarPerfilAtualizado(
+      final resDeOAuth = await sincronizador.sincronizarPerfilAtualizado(
         baseUrl: baseUrl,
         urlMidiaPerfil: urlMidia,
         anonKey: anonKey,
@@ -268,10 +284,10 @@ void main() {
         nomeFinal: 'Atleta Google',
         fotoFinal: 'https://lh3.googleusercontent.com/foto.jpg',
       );
-      expect(urlDeOAuth, equals(urlAvatarR2));
+      expect(resDeOAuth, equals(urlAvatarR2));
 
       // Foto externa OAuth com 404 resulta em null sem derrubar o cadastro do nome
-      final urlDeOAuth404 = await sincronizador.sincronizarPerfilAtualizado(
+      final resDeOAuth404 = await sincronizador.sincronizarPerfilAtualizado(
         baseUrl: baseUrl,
         urlMidiaPerfil: urlMidia,
         anonKey: anonKey,
@@ -281,11 +297,11 @@ void main() {
         nomeFinal: 'Atleta Google',
         fotoFinal: 'https://lh3.googleusercontent.com/erro.jpg',
       );
-      expect(urlDeOAuth404, isNull);
+      expect(resDeOAuth404, isNull);
 
       // 3. URL que já está no R2 é preservada sem novo upload
       requisicoes.clear();
-      final urlMantida = await sincronizador.sincronizarPerfilAtualizado(
+      final resMantida = await sincronizador.sincronizarPerfilAtualizado(
         baseUrl: baseUrl,
         urlMidiaPerfil: urlMidia,
         anonKey: anonKey,
@@ -295,14 +311,14 @@ void main() {
         nomeFinal: 'Atleta R2',
         fotoFinal: urlAvatarR2,
       );
-      expect(urlMantida, equals(urlAvatarR2));
+      expect(resMantida, equals(urlAvatarR2));
       expect(
         requisicoes.any((r) => r.url.path.startsWith('/api/v1/perfil/midia')),
         isFalse,
       );
 
       // 4. Remoção de foto chama DELETE /api/v1/perfil/midia e propaga falha Fail-Fast em erro HTTP
-      final urlRemovida = await sincronizador.sincronizarPerfilAtualizado(
+      final resRemovida = await sincronizador.sincronizarPerfilAtualizado(
         baseUrl: baseUrl,
         urlMidiaPerfil: urlMidia,
         anonKey: anonKey,
@@ -313,7 +329,7 @@ void main() {
         fotoFinal: null,
         removerFoto: true,
       );
-      expect(urlRemovida, isNull);
+      expect(resRemovida, isNull);
 
       r2DeleteFalhar = true;
       await expectLater(
@@ -334,7 +350,7 @@ void main() {
 
       // 5. Fallback para Data URI quando R2 está indisponível ou base64 é malformado
       r2Disponivel = false;
-      final urlFallback = await sincronizador.sincronizarPerfilAtualizado(
+      final resFallback = await sincronizador.sincronizarPerfilAtualizado(
         baseUrl: baseUrl,
         urlMidiaPerfil: urlMidia,
         anonKey: anonKey,
@@ -344,9 +360,9 @@ void main() {
         nomeFinal: 'Atleta WebP',
         fotoFinal: dataUri,
       );
-      expect(urlFallback, equals(dataUri));
+      expect(resFallback, equals(dataUri));
 
-      final urlSemVirgula = await sincronizador.sincronizarPerfilAtualizado(
+      final resSemVirgula = await sincronizador.sincronizarPerfilAtualizado(
         baseUrl: baseUrl,
         urlMidiaPerfil: urlMidia,
         anonKey: anonKey,
@@ -356,9 +372,9 @@ void main() {
         nomeFinal: 'Atleta WebP',
         fotoFinal: 'data:image/webp;base64_invalido',
       );
-      expect(urlSemVirgula, equals('data:image/webp;base64_invalido'));
+      expect(resSemVirgula, equals('data:image/webp;base64_invalido'));
 
-      final urlBase64Invalido = await sincronizador.sincronizarPerfilAtualizado(
+      final resBase64Invalido = await sincronizador.sincronizarPerfilAtualizado(
         baseUrl: baseUrl,
         urlMidiaPerfil: urlMidia,
         anonKey: anonKey,
@@ -368,7 +384,10 @@ void main() {
         nomeFinal: 'Atleta WebP',
         fotoFinal: 'data:image/webp;base64,%%%invalido%%%',
       );
-      expect(urlBase64Invalido, equals('data:image/webp;base64,%%%invalido%%%'));
+      expect(
+        resBase64Invalido,
+        equals('data:image/webp;base64,%%%invalido%%%'),
+      );
     });
 
     test('rejeita falhas de rede transitórias com logAviso na reconciliação, aborta login offline e falha fechado em HTTP não-2xx ou payload inválido', () async {

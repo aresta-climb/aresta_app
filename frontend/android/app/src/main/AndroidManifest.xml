@@ -17,6 +17,8 @@
     <application
         android:label="Aresta"
         android:name="${applicationName}"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
         android:supportsRtl="true"
         android:enableOnBackInvokedCallback="false"
         android:usesCleartextTraffic="${usesCleartextTraffic}"

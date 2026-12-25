@@ -10,12 +10,15 @@ import 'package:frontend/services/autenticacao/autenticador_nativo.dart';
 import 'package:frontend/services/autenticacao/cliente_supabase_autenticacao.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/autenticacao/tradutor_erros_autenticacao.dart';
+import 'package:frontend/services/caderneta/armazenamento_local_caderneta.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../caderneta/cliente_cadenas_supabase_fake.dart';
+import 'armazenamento_seguro_sessao_fake.dart';
 
 String _jwtTesteComNonce(String rawNonce) {
   final h = base64UrlEncode(utf8.encode('{"alg":"RS256","typ":"JWT"}'))
@@ -50,11 +53,21 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late RepositorioCadernetaLocal repositorio;
+  late ArmazenamentoSeguroSessaoFake cofreSessao;
+  late ClienteCadenasFake clienteCadenasFake;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
-    repositorio = RepositorioCadernetaLocal(preferencias: prefs);
+    cofreSessao = ArmazenamentoSeguroSessaoFake();
+    clienteCadenasFake = ClienteCadenasFake();
+    repositorio = RepositorioCadernetaLocal(
+      armazenamento: ArmazenamentoLocalCaderneta(
+        preferencias: prefs,
+        armazenamentoSeguro: cofreSessao,
+      ),
+      clienteCadenas: clienteCadenasFake,
+    );
     await repositorio.inicializar();
     RepositorioCadernetaLocal.instancia = repositorio;
     ServicoAutenticacaoLocal.redefinirParaTestes();
@@ -1533,6 +1546,123 @@ void main() {
         await fRevTardio;
         expect(servico.estaAutenticado, isFalse);
       });
+    });
+
+    test('deduplica renovações concorrentes de refresh_token sem disparar sync recursivo da caderneta, revoga POST /auth/v1/logout, protege agendarExclusaoConta de token nulo e falha rápido em erro HTTP no upsert de public.perfis', () async {
+      var chamadasRefresh = 0;
+      var chamadasLogout = 0;
+      var retornarTokenNuloNoRefresh = false;
+      var falharUpsertPerfis = false;
+      final autoresLimpados = <String>[];
+      var interacoesLimpas = 0;
+
+      final clienteFake = ClienteHttpAresta.paraTestes(
+        MockClient((request) async {
+          if (request.url.path.endsWith('/auth/v1/token') &&
+              request.url.queryParameters['grant_type'] == 'refresh_token') {
+            chamadasRefresh++;
+            await Future<void>.delayed(const Duration(milliseconds: 25));
+            return http.Response(
+              jsonEncode({
+                if (!retornarTokenNuloNoRefresh)
+                  'access_token': 'jwt-unico-$chamadasRefresh',
+                'refresh_token': 'rt-unico-$chamadasRefresh',
+                'user': {'id': 'usr-conc-1'},
+              }),
+              200,
+            );
+          }
+          if (request.url.path.endsWith('/auth/v1/logout')) {
+            chamadasLogout++;
+            expect(request.method, equals('POST'));
+            expect(request.url.queryParameters['scope'], equals('local'));
+            return http.Response('', 204);
+          }
+          if (request.url.path.endsWith('/rest/v1/perfis')) {
+            if (request.method == 'POST' && falharUpsertPerfis) {
+              return http.Response('{"message":"Erro no banco"}', 500);
+            }
+            return http.Response('[]', 200);
+          }
+          if (request.url.path.endsWith(
+            '/rest/v1/rpc/agendar_exclusao_minha_conta',
+          )) {
+            return http.Response('{"message":"JWT expired"}', 401);
+          }
+          return http.Response('{}', 200);
+        }),
+      );
+
+      final servico = ServicoAutenticacaoLocal(
+        repositorio: repositorio,
+        clienteHttp: clienteFake,
+        obterUrlSupabase: () => 'https://yzkhiaoqtxvvcyyuwmqg.supabase.co',
+        obterUrlMidiaPerfil: () => 'https://serving.arestaclimb.com',
+        obterAnonKeySupabase: () => 'anon-key-1',
+        aoLimparSessaoAutor: (autorId) async {
+          autoresLimpados.add(autorId);
+        },
+        aoLimparInteracoesLocais: () async {
+          interacoesLimpas++;
+        },
+      );
+
+      final autorIdInicial = repositorio.obterPerfil().autorIdPublico;
+      await repositorio.salvarPerfil(
+        repositorio.obterPerfil().copyWith(
+          userId: 'usr-conc-1',
+          accessToken: 'jwt-antigo',
+          refreshToken: 'rt-inicial',
+          perfilRemotoConfirmado: false,
+        ),
+      );
+      expect(clienteCadenasFake.ultimoAccessToken, isNull);
+
+      // 1. Duas renovações simultâneas compartilham o mesmo refresh e NÃO disparam sincronizarComNuvem
+      final resultados = await Future.wait([
+        servico.garantirSessaoEPerfilSincronizados(forcarRenovacaoToken: true),
+        servico.garantirSessaoEPerfilSincronizados(forcarRenovacaoToken: true),
+      ]);
+      expect(chamadasRefresh, equals(1));
+      expect(resultados[0].accessToken, equals('jwt-unico-1'));
+      expect(resultados[1].accessToken, equals('jwt-unico-1'));
+      expect(clienteCadenasFake.ultimoAccessToken, isNull);
+
+      // 2. Falha HTTP 500 no upsert de public.perfis falha rápido e preserva perfilRemotoConfirmado == false
+      falharUpsertPerfis = true;
+      await expectLater(
+        () => servico.atualizarPerfilRemoto(
+          novoNome: 'Escalador Sem Confirmacao',
+        ),
+        throwsA(isA<ExcecaoAutenticacao>()),
+      );
+      expect(repositorio.obterPerfil().perfilRemotoConfirmado, isFalse);
+
+      // 3. agendarExclusaoConta com refresh retornando accessToken nulo lança ExcecaoAutenticacao limpa sem crash de null-check
+      retornarTokenNuloNoRefresh = true;
+      await expectLater(
+        servico.agendarExclusaoConta,
+        throwsA(isA<ExcecaoAutenticacao>()),
+      );
+      retornarTokenNuloNoRefresh = false;
+
+      // Restaura token válido para testar logout remoto + limpeza do cofre e da fila/overlay
+      await repositorio.salvarPerfil(
+        repositorio.obterPerfil().copyWith(
+          userId: 'usr-conc-1',
+          accessToken: 'jwt-ativo-logout',
+          refreshToken: 'rt-ativo-logout',
+        ),
+      );
+      expect(cofreSessao.dadosPersistidos, isNotEmpty);
+
+      await servico.encerrarSessao();
+      await Future<void>.delayed(Duration.zero);
+      expect(chamadasLogout, equals(1));
+      expect(autoresLimpados, equals([autorIdInicial]));
+      expect(interacoesLimpas, equals(1));
+      expect(cofreSessao.dadosPersistidos, isEmpty);
+      expect(servico.estaAutenticado, isFalse);
     });
   });
 }

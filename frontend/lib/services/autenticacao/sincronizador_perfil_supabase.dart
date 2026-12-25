@@ -187,8 +187,12 @@ class SincronizadorPerfilSupabase {
     DateTime? exclusaoAgendadaEm;
     String? idiomaPreferido;
 
-    final uri = Uri.parse(
-      '$baseUrl$rotaConsultarPerfis?user_id=eq.$userId&select=autor_id_publico,autor_nome_publico,avatar_url,clube_associacao,exclusao_agendada_em,idioma_preferido',
+    final uri = Uri.parse('$baseUrl$rotaConsultarPerfis').replace(
+      queryParameters: {
+        'user_id': 'eq.$userId',
+        'select':
+            'autor_id_publico,autor_nome_publico,avatar_url,clube_associacao,exclusao_agendada_em,idioma_preferido',
+      },
     );
 
     final Response consulta;
@@ -335,7 +339,7 @@ class SincronizadorPerfilSupabase {
 
   /// Sincroniza alterações confirmadas de perfil com `public.perfis` (PostgREST),
   /// Cloudflare R2 (`PUT /api/v1/perfil/midia/avatar.webp` ou `DELETE /api/v1/perfil/midia`)
-  /// e GoTrue (`PUT /auth/v1/user`).
+  /// e GoTrue (`PUT /auth/v1/user`), falhando explicitamente caso `public.perfis` não confirme.
   Future<String?> sincronizarPerfilAtualizado({
     required String baseUrl,
     String urlMidiaPerfil = urlServidorPadraoMidiaPerfil,
@@ -576,7 +580,9 @@ class SincronizadorPerfilSupabase {
     String? clubeAssociacao,
     String? idiomaPreferido,
   }) async {
-    final uri = Uri.parse('$baseUrl$rotaUpsertPerfil?on_conflict=user_id');
+    final uri = Uri.parse(
+      '$baseUrl$rotaUpsertPerfil',
+    ).replace(queryParameters: const {'on_conflict': 'user_id'});
     final payload = LinhaPerfilPublico(
       userId: userId,
       autorIdPublico: autorIdPublico,

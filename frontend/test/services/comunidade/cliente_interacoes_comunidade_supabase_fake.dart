@@ -22,6 +22,12 @@ class ClienteInteracoesComunidadeFake implements ClienteInteracoesComunidade {
   /// Último `accessToken` recebido em leitura, escrita ou mutação.
   String? ultimoAccessTokenInsercao;
 
+  /// Total de chamadas efetivas a `inserirInteracao` (após verificação de erro).
+  int chamadasInsercao = 0;
+
+  /// Barreira assíncrona opcional acionada durante `inserirInteracao` antes da persistência na tabela simulada.
+  Future<void> Function(ItemFilaInteracao item)? aoAntesDeInserir;
+
   /// Quando definido, simula a política RLS `Meus Alertas` filtrando linhas deste autor.
   String? autorAutenticadoRls;
 
@@ -93,7 +99,12 @@ class ClienteInteracoesComunidadeFake implements ClienteInteracoesComunidade {
     String? accessToken,
   }) async {
     _consumirErroEscritaSeConfigurado();
+    chamadasInsercao++;
     ultimoAccessTokenInsercao = accessToken;
+    final gancho = aoAntesDeInserir;
+    if (gancho != null) {
+      await gancho(item);
+    }
     _tabelaRemota.add(item);
   }
 

@@ -299,10 +299,28 @@ class AppLogger {
     }
   }
 
-  static final RegExp _padraoCodigoStatusHttp = RegExp(
-    r'(?:\b(?:http|status)\s*[:/]?\s*|\()([1-5]\d{2})\b',
+  static final RegExp _padraoHashHexadecimal = RegExp(
+    r'\b[0-9a-f]{32,64}\b',
     caseSensitive: false,
   );
+
+  static final RegExp _padraoCodigoStatusHttp = RegExp(
+    r'(?:\b(?:http(?:/\d(?:\.\d)?)?|status)\s*[:=/]?\s*|\(\s*)([1-5]\d{2})\b',
+    caseSensitive: false,
+  );
+
+  static final RegExp _padraoStatusTransitorioContextual = RegExp(
+    r'\b(?:http(?:/\d(?:\.\d)?)?|status|code|codigo|código|erro|error)\s*[:=/]?\s*(?:408|429|502|503|504)\b'
+    r'|\(\s*(?:408|429|502|503|504)\s*\)'
+    r'|\b(?:408|429|502|503|504)\s+(?:bad gateway|service unavailable|gateway timeout|too many requests|request timeout)\b',
+    caseSensitive: false,
+  );
+
+  static int? _extrairCodigoStatusHttp(String textoSemHashes) {
+    final correspondencia = _padraoCodigoStatusHttp.firstMatch(textoSemHashes);
+    if (correspondencia == null) return null;
+    return int.parse(correspondencia.group(1)!);
+  }
 
   /// Gera um fingerprint determinístico para agrupar falhas equivalentes de rede/sincronização
   /// no Sentry independentemente do ViewModel ou pilha de chamada que acionou o serviço.
@@ -325,11 +343,9 @@ class AppLogger {
       codigo = error.codigoStatusHttp;
     }
     if (codigo == null && error != null) {
-      final texto = error is HttpException ? error.message : error.toString();
-      final match = _padraoCodigoStatusHttp.firstMatch(texto);
-      if (match != null) {
-        codigo = int.parse(match.group(1)!);
-      }
+      final texto = (error is HttpException ? error.message : error.toString())
+          .replaceAll(_padraoHashHexadecimal, '');
+      codigo = _extrairCodigoStatusHttp(texto);
     }
     final statusRotulo = codigo != null ? 'http-$codigo' : 'sem-status';
     return List<String>.unmodifiable(<String>[servico, tipo, rota, statusRotulo]);
@@ -362,9 +378,10 @@ class AppLogger {
 
     // 3. HttpException: inspeciona se há código HTTP na mensagem antes de tratar como transporte puro
     if (error is HttpException) {
-      final correspondencia = _padraoCodigoStatusHttp.firstMatch(error.message);
-      if (correspondencia != null) {
-        return isCodigoHttpTransitorio(int.parse(correspondencia.group(1)!));
+      final mensagemLimpa = error.message.replaceAll(_padraoHashHexadecimal, '');
+      final codigoHttp = _extrairCodigoStatusHttp(mensagemLimpa);
+      if (codigoHttp != null) {
+        return isCodigoHttpTransitorio(codigoHttp);
       }
       return true;
     }
@@ -391,14 +408,19 @@ class AppLogger {
       }
     }
 
-    // 6. Análise por mensagem textual
-    final msg = error.toString().toLowerCase();
+    // 6. Análise por mensagem textual (removendo hashes MD5/SHA-1/SHA-256 para evitar falso-positivo numérico)
+    final msg = error
+        .toString()
+        .toLowerCase()
+        .replaceAll(_padraoHashHexadecimal, '');
 
-    // Códigos de erro HTTP transitórios (Gateway/CDN/Rate-limit)
-    if (msg.contains('504') ||
-        msg.contains('502') ||
-        msg.contains('503') ||
-        msg.contains('429') ||
+    final codigoExplicito = _extrairCodigoStatusHttp(msg);
+    if (codigoExplicito != null) {
+      return isCodigoHttpTransitorio(codigoExplicito);
+    }
+
+    // Códigos de erro HTTP transitórios em contexto explícito (Gateway/CDN/Rate-limit)
+    if (_padraoStatusTransitorioContextual.hasMatch(msg) ||
         msg.contains('gateway timeout') ||
         msg.contains('bad gateway') ||
         msg.contains('service unavailable') ||

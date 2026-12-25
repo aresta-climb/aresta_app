@@ -481,4 +481,95 @@ void main() {
       );
     },
   );
+
+  test(
+    'expurgarDadosDoAutor remove fila, mutações, overlay otimista e alertas apenas do autor encerrado preservando outros autores',
+    () async {
+      final prefs = await SharedPreferences.getInstance();
+      final armazenamento = ArmazenamentoFilaInteracoes(preferencias: prefs);
+      final alertaA = ItemFilaInteracao.alertaSeguranca(
+        picoId: picoPadrao,
+        autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+        autorNomePublico: 'Mariana',
+        escaladaUid: 'x8siJek3FiG3aB',
+        alertaAlvoUid: 'alertaAbelha01',
+        categoriaAlerta: CategoriaAlertaSeguranca.fauna,
+        detalhe: 'Vespas',
+      );
+      final votoB = ItemFilaInteracao.votoGrau(
+        picoId: picoPadrao,
+        autorIdPublico: 'outroAutor9999',
+        autorNomePublico: 'Outro',
+        escaladaUid: 'x8siJek3FiG3aB',
+        deltaGrau: 1,
+      );
+      final alertaB = ItemFilaInteracao.alertaSeguranca(
+        picoId: picoPadrao,
+        autorIdPublico: 'outroAutor9999',
+        autorNomePublico: 'Outro',
+        escaladaUid: 'viaCompart0001',
+        alertaAlvoUid: 'alertaOutro001',
+        categoriaAlerta: CategoriaAlertaSeguranca.fauna,
+      );
+      final mutA = MutacaoFilaInteracao.editarComentario(
+        alvoUid: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
+        picoId: picoPadrao,
+        escaladaUid: 'x8siJek3FiG3aB',
+        autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+        novoTexto: 'Novo texto',
+      );
+      final mutB = MutacaoFilaInteracao.excluirComentario(
+        alvoUid: 'a17ac10b-58cc-4372-a567-0e02b2c3d479',
+        picoId: picoPadrao,
+        escaladaUid: 'x8siJek3FiG3aB',
+        autorIdPublico: 'outroAutor9999',
+      );
+      final agora = DateTime.utc(2026, 12, 24, 12, 0);
+
+      await armazenamento.salvarItensPendentes([alertaA, votoB]);
+      await armazenamento.salvarMutacoesPendentes([mutA, mutB]);
+      await armazenamento.salvarItensOtimistasConfirmados([
+        ItemOtimistaConfirmado(item: alertaA, enviadoEm: agora),
+        ItemOtimistaConfirmado(item: votoB, enviadoEm: agora),
+      ]);
+      await armazenamento.salvarMutacoesOtimistasConfirmadas([
+        MutacaoOtimistaConfirmada(mutacao: mutA, enviadoEm: agora),
+        MutacaoOtimistaConfirmada(mutacao: mutB, enviadoEm: agora),
+      ]);
+      await armazenamento.substituirTodosEventosAlertas([alertaA, alertaB]);
+
+      await armazenamento.expurgarDadosDoAutor('c3Lk9P1x4Vw8Mn');
+
+      expect(
+        (await armazenamento.carregarItensPendentes()).single.autorIdPublico,
+        equals('outroAutor9999'),
+      );
+      expect(
+        (await armazenamento.carregarMutacoesPendentes()).single.autorIdPublico,
+        equals('outroAutor9999'),
+      );
+      expect(
+        (await armazenamento.carregarItensOtimistasConfirmados())
+            .single
+            .item
+            .autorIdPublico,
+        equals('outroAutor9999'),
+      );
+      expect(
+        (await armazenamento.carregarMutacoesOtimistasConfirmadas())
+            .single
+            .mutacao
+            .autorIdPublico,
+        equals('outroAutor9999'),
+      );
+      expect(
+        armazenamento.eventosAlertasPorVia.containsKey('x8siJek3FiG3aB'),
+        isFalse,
+      );
+      expect(
+        armazenamento.eventosAlertasPorVia['viaCompart0001'],
+        hasLength(1),
+      );
+    },
+  );
 }

@@ -68,7 +68,7 @@ export 'package:frontend/theme/temas.dart'
 void main() async {
   ServicoPerformance.instancia.iniciarCronometroColdStart();
 
-  // Garante que o Flutter esteja pronto antes de consultar o canal nativo e inicializar o Sentry
+  // Garante que o Flutter esteja pronto antes de fazer I/O de arquivo, consultar o canal nativo e inicializar o Sentry
   WidgetsFlutterBinding.ensureInitialized();
 
   final emRoboLoja = await detectarExecucaoFirebaseTestLab();
@@ -154,7 +154,7 @@ void main() async {
   }
 
   // Inicializa o Sentry ANTES de initFirebase() e setupAppServices() para que nenhuma
-  // exceção ou breadcrumb do Cold Start escape da observabilidade.
+  // exceção ou breadcrumb do Cold Start escape da observabilidade e redação de PII.
   await executarComSentryInicializado(
     dsn: kSentryDsn,
     emRoboLoja: emRoboLoja,

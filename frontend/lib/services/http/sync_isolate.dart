@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../aresta_api/proto/generated/indice.pb.dart';
+import '../../utils/validador_caminho_confinado.dart';
 import '../dataset/normalizador_croqui.dart';
 import '../firebase/app_logger.dart';
 import 'cliente_http_aresta.dart';
@@ -95,15 +96,18 @@ Future<void> downloadIsolateMain(DownloadIsolateArgs args) async {
   try {
     final storage = SyncStorage();
     final newResumo = ResumoCroqui.fromBuffer(args.newResumoBytes);
-    final id = newResumo.id;
+    final id = ValidadorCaminhoConfinado.validarSlugPico(newResumo.id);
     final url = '${args.baseUrl}/${newResumo.caminhoRelativo}';
-    final picoDirPath = '${args.downloadsDirPath}/$id';
+    final picoDirPath = ValidadorCaminhoConfinado.resolverCaminhoConfinado(
+      args.downloadsDirPath,
+      id,
+    );
     final picoFilePath = '$picoDirPath/compilado.binarypb';
     final tmpPicoFilePath = '$picoDirPath/compilado.binarypb.tmp';
     final legacyPicoFilePath = '$picoDirPath/$id.binarypb';
 
     final List<String> errosDownloads = [];
-    String? ultimoRastreamentoPilha;
+    String ultimoRastreamentoPilha = StackTrace.current.toString();
     bool teveDivergenciaIntegridade = false;
     bool teveFalhaConectividade = false;
 
@@ -128,16 +132,21 @@ Future<void> downloadIsolateMain(DownloadIsolateArgs args) async {
           expectedHash.isNotEmpty &&
           caminhoRelativo != null &&
           caminhoRelativo.isNotEmpty) {
-        final caminhoLimpo = caminhoRelativo.startsWith('/')
-            ? caminhoRelativo.substring(1)
-            : caminhoRelativo;
+        final caminhoLimpo =
+            ValidadorCaminhoConfinado.normalizarCaminhoMidiaRelativo(
+              caminhoRelativo,
+            );
         final String caminhoNoCache;
         if (caminhoLimpo.startsWith('thumbnails/')) {
-          caminhoNoCache =
-              '${args.tempCacheDirPath}/thumbnails/$id.webp.$expectedHash';
+          caminhoNoCache = ValidadorCaminhoConfinado.resolverCaminhoConfinado(
+            args.tempCacheDirPath!,
+            'thumbnails/$id.webp.$expectedHash',
+          );
         } else {
-          caminhoNoCache =
-              '${args.tempCacheDirPath}/$id/$caminhoLimpo.$expectedHash';
+          caminhoNoCache = ValidadorCaminhoConfinado.resolverCaminhoConfinado(
+            args.tempCacheDirPath!,
+            '$id/$caminhoLimpo.$expectedHash',
+          );
         }
 
         final arquivoCache = File(caminhoNoCache);
@@ -245,8 +254,7 @@ Future<void> downloadIsolateMain(DownloadIsolateArgs args) async {
           filesToDelete: [],
           filesToRename: {},
           error: 'Falha ao baixar binarypb de $url$detalhe',
-          rastreamentoPilha:
-              ultimoRastreamentoPilha ?? StackTrace.current.toString(),
+          rastreamentoPilha: ultimoRastreamentoPilha,
           teveDivergenciaIntegridade: teveDivergenciaIntegridade,
           teveFalhaConectividade: teveFalhaConectividade,
         ),
@@ -293,7 +301,12 @@ Future<void> downloadIsolateMain(DownloadIsolateArgs args) async {
     if (oldPicoData != null) {
       for (var oldExt in oldPicoData.arquivosExternos) {
         if (!newContent.containsKey(oldExt.caminho)) {
-          filesToDelete.add('$picoDirPath/${oldExt.caminho}');
+          filesToDelete.add(
+            ValidadorCaminhoConfinado.resolverCaminhoConfinado(
+              picoDirPath,
+              oldExt.caminho,
+            ),
+          );
         }
       }
     } else {
@@ -342,8 +355,15 @@ Future<void> downloadIsolateMain(DownloadIsolateArgs args) async {
     final List<({String remotePath, String localPath, String checksum})>
         midiasPendentes = [];
     for (var newExt in newPicoData.arquivosExternos) {
-      String localPath = newExt.caminho;
-      if (localPath.startsWith('/')) localPath = localPath.substring(1);
+      final String localPath =
+          ValidadorCaminhoConfinado.normalizarCaminhoMidiaRelativo(
+            newExt.caminho,
+          );
+      final caminhoArquivoLocal =
+          ValidadorCaminhoConfinado.resolverCaminhoConfinado(
+            picoDirPath,
+            localPath,
+          );
 
       bool needsDownload = false;
       if (oldContent.containsKey(newExt.caminho)) {
@@ -351,7 +371,7 @@ Future<void> downloadIsolateMain(DownloadIsolateArgs args) async {
       } else {
         final existingFileValid = await storage
             .verificarIntegridadeArquivoExistente(
-              '$picoDirPath/$localPath',
+              caminhoArquivoLocal,
               newExt.checksumSha256,
             );
         needsDownload = !existingFileValid;
@@ -406,8 +426,7 @@ Future<void> downloadIsolateMain(DownloadIsolateArgs args) async {
             filesToDelete: [],
             filesToRename: {},
             error: 'Falha em downloads de imagens$detalhe',
-            rastreamentoPilha:
-                ultimoRastreamentoPilha ?? StackTrace.current.toString(),
+            rastreamentoPilha: ultimoRastreamentoPilha,
             teveDivergenciaIntegridade: teveDivergenciaIntegridade,
             teveFalhaConectividade: teveFalhaConectividade,
           ),

@@ -288,19 +288,22 @@ class SubpaginasPicoViewModel {
     TelemetryService.instance.logApoioPix(cragId);
   }
 
+  static Uri _montarUriEmailContato(String assunto) {
+    return Uri(
+      scheme: 'mailto',
+      path: 'contato@aresta.app',
+    ).replace(
+      queryParameters: {'subject': assunto},
+    );
+  }
+
   /// Abre o cliente de e-mail padrão para contato sobre patrocínio do pico.
   Future<void> abrirContatoPatrocinio() async {
-    await _abrirUri(
-      Uri.parse('mailto:contato@aresta.app?subject=Patrocinio ${pico.nome}'),
-    );
+    await _abrirUri(_montarUriEmailContato('Patrocinio ${pico.nome}'));
   }
 
   /// Abre o cliente de e-mail padrão para envio de sugestão ou correção sobre o pico.
   Future<void> abrirEnvioSugestao() async {
-    await _abrirUri(
-      Uri.parse(
-        'mailto:contato@aresta.app?subject=Sugestão/Correção ${pico.nome}',
-      ),
-    );
+    await _abrirUri(_montarUriEmailContato('Sugestão/Correção ${pico.nome}'));
   }
 }

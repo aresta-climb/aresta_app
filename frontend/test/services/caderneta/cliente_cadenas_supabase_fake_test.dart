@@ -59,5 +59,18 @@ void main() {
       () => fake.excluirCadenaRemota(c2.id, userId: 'usr-1', accessToken: 'jwt'),
       throwsStateError,
     );
+
+    fake.erroSimulado = null;
+    var interceptouEmTransito = false;
+    fake.aoRetornarListagemEmTransito = () async {
+      interceptouEmTransito = true;
+    };
+    final aposGancho = await fake.listarCadenasDoUsuario(
+      userId: 'usr-1',
+      accessToken: 'jwt-ok',
+    );
+    expect(interceptouEmTransito, isTrue);
+    expect(aposGancho, hasLength(1));
+    expect(fake.chamadasListagem, greaterThanOrEqualTo(3));
   });
 }

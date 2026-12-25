@@ -535,7 +535,7 @@ void main() {
         clienteHttp: clienteHttp,
         obterUrlSupabase: () => urlBase,
       );
-      final urlR2 = await clienteProd.sincronizarPerfilAtualizado(
+      final fotoUrlProd = await clienteProd.sincronizarPerfilAtualizado(
         anonKey: anonKey,
         accessToken: 'jwt-1',
         userId: 'usr-1',
@@ -545,7 +545,7 @@ void main() {
         bytesFotoWebp: bytesWebp,
       );
       expect(
-        urlR2,
+        fotoUrlProd,
         equals(
           'https://serving.arestaclimb.com/perfil/$idPublicoLocal/avatar.webp?v=$hashValido',
         ),
@@ -852,6 +852,26 @@ void main() {
         ClienteSupabaseAutenticacao.ehSessaoRevogadaServidor(statusCode: 500, codigoErro: 'internal'),
         isFalse,
       );
+    });
+
+    test('encerrarSessaoRemota utiliza scope=local por padrão e codifica parâmetros de query com segurança', () async {
+      Uri? uriRecebida;
+      final cliente = ClienteSupabaseAutenticacao(
+        obterUrlSupabase: () => urlBase,
+        clienteHttp: ClienteHttpAresta.paraTestes(
+          MockClient((req) async {
+            uriRecebida = req.url;
+            return http.Response('', 204);
+          }),
+        ),
+      );
+
+      await cliente.encerrarSessaoRemota(
+        anonKey: anonKey,
+        accessToken: 'jwt-logout',
+      );
+      expect(uriRecebida?.path, equals('/auth/v1/logout'));
+      expect(uriRecebida?.queryParameters['scope'], equals('local'));
     });
   });
 }

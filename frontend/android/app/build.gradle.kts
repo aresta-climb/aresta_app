@@ -23,6 +23,16 @@ val habilitarSmokeCi = providers.gradleProperty("arestaSmokeCi")
     .orElse(false)
     .get()
 
+val permitirAssinaturaDebugSmoke = habilitarSmokeCi ||
+    providers.gradleProperty("allowDebugSignForCiSmoke")
+        .map { it.toBoolean() }
+        .orElse(false)
+        .get()
+
+val tarefaReleaseSolicitada = gradle.startParameter.taskNames.any {
+    it.contains("Release", ignoreCase = true)
+}
+
 fun executarGitSeguro(vararg argumentos: String): String = runCatching {
     val diretorioRepo = rootProject.projectDir.parentFile
     val execucao = providers.exec {
@@ -46,7 +56,7 @@ val gitDataBuildLocal = executarGitSeguro("show", "-s", "--format=%cs", "HEAD")
     .replace(Regex("[^0-9-]"), "")
 
 android {
-    namespace = "com.example.frontend"
+    namespace = "app.escalada.croquis"
     compileSdk = maxOf(37, flutter.compileSdkVersion)
     ndkVersion = flutter.ndkVersion
 
@@ -91,10 +101,24 @@ android {
 
     buildTypes {
         release {
-            // Usa a chave oficial de release quando disponível (CI/CD ou key.properties);
-            // caso contrário, faz fallback para a chave local de debug para permitir testes locais em --release.
-            signingConfig = if (signingConfigs.getByName("release").storeFile != null) {
-                signingConfigs.getByName("release")
+            val configAssinaturaRelease = signingConfigs.getByName("release")
+            val possuiChaveReleaseCompleta =
+                configAssinaturaRelease.storeFile != null &&
+                configAssinaturaRelease.storeFile!!.exists() &&
+                !configAssinaturaRelease.keyAlias.isNullOrBlank() &&
+                !configAssinaturaRelease.keyPassword.isNullOrBlank() &&
+                !configAssinaturaRelease.storePassword.isNullOrBlank()
+            if (!possuiChaveReleaseCompleta &&
+                tarefaReleaseSolicitada &&
+                !permitirAssinaturaDebugSmoke
+            ) {
+                throw GradleException(
+                    "Assinatura oficial de release ausente (key.properties ou variáveis KEY_ALIAS/KEY_PASSWORD/STORE_FILE/STORE_PASSWORD). " +
+                        "Para smoke local controlado passe -PallowDebugSignForCiSmoke=true."
+                )
+            }
+            signingConfig = if (possuiChaveReleaseCompleta) {
+                configAssinaturaRelease
             } else {
                 signingConfigs.getByName("debug")
             }

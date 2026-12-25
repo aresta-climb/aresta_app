@@ -97,11 +97,13 @@ class DeepLinkNavigatorService {
       final instanciaAtiva = SyncService.instance;
       final servicoSync = syncService ??
           ((instanciaAtiva != null &&
-                  identical(instanciaAtiva.datasetRepository, datasetRepo))
+                  identical(instanciaAtiva.datasetRepository, datasetRepo) &&
+                  identical(instanciaAtiva.clienteHttp, _httpClient))
               ? instanciaAtiva
               : SyncService(
                   datasetRepository: datasetRepo,
                   client: _httpClient,
+                  registrarComoInstanciaGlobal: instanciaAtiva == null,
                 ));
       await servicoSync.syncIndex(auto: false, forceBypassCache: true);
       await servicoSync.tarefaMidiasEmSegundoPlano;

@@ -20,6 +20,7 @@ import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/classificador_dispositivo.dart';
+import 'package:frontend/services/firebase/redator_eventos_sentry.dart';
 import 'package:frontend/services/http/sync_dinamico_service.dart';
 import 'package:frontend/services/http/sync_service.dart';
 
@@ -348,7 +349,7 @@ Future<({String gitSha, String gitCommitData})> resolverMetadadosCommitBuild({
   }
 }
 
-void _configurarTagsEventoSentry(
+void _configurarFiltrosETagsEventoSentry(
   SentryOptions options, {
   bool emRoboLoja = false,
   String gitSha = '',
@@ -357,24 +358,35 @@ void _configurarTagsEventoSentry(
   final shaLimpo = gitSha.trim();
   final dataLimpa = gitCommitData.trim();
   final tagsFixas = <String, String>{
-    if (emRoboLoja) 'robo_loja': 'true',
     if (shaLimpo.isNotEmpty) 'git_sha': shaLimpo,
     if (dataLimpa.isNotEmpty) 'git_commit_data': dataLimpa,
   };
-  if (tagsFixas.isEmpty) return;
   options.beforeSend = (SentryEvent event, Hint hint) {
-    event.tags = <String, String>{
-      ...?event.tags,
-      ...tagsFixas,
-    };
-    return event;
+    final eventoRedigido = RedatorEventosSentry.redigirEvento(
+      event,
+      hint: hint,
+      emRoboLoja: emRoboLoja,
+    );
+    if (tagsFixas.isNotEmpty) {
+      eventoRedigido.tags = <String, String>{
+        ...?eventoRedigido.tags,
+        ...tagsFixas,
+      };
+    }
+    return eventoRedigido;
   };
+  options.beforeBreadcrumb = (Breadcrumb? breadcrumb, Hint hint) =>
+      breadcrumb == null
+      ? null
+      : RedatorEventosSentry.redigirBreadcrumb(breadcrumb, hint);
 }
 
 /// Configura as opções de inicialização do [SentryFlutter] aplicando o ambiente operacional
 /// (`development`, `pre_launch_report` ou `production`), habilitando tombstones nativos no
-/// Android 11+ e injetando as tags `robo_loja`, `git_sha` e `git_commit_data` via `beforeSend`
-/// sem alterar `options.release` (preservando o vínculo com símbolos de desofuscação).
+/// Android 11+, desativando captura automática de PII e hierarquia de views, registrando
+/// [RedatorEventosSentry] em `beforeSend` e `beforeBreadcrumb` e injetando as tags
+/// `robo_loja`, `git_sha` e `git_commit_data` sem alterar `options.release`
+/// (preservando o vínculo com símbolos de desofuscação).
 void configurarOpcoesInicializacaoSentry(
   SentryFlutterOptions options, {
   required String dsn,
@@ -385,6 +397,8 @@ void configurarOpcoesInicializacaoSentry(
 }) {
   options.dsn = dsn;
   options.sendDefaultPii = false;
+  options.attachViewHierarchy = false;
+  options.reportViewHierarchyIdentifiers = false;
   options.maxBreadcrumbs = 100;
   options.enableTombstone = true;
   if (emModoDesenvolvimento) {
@@ -394,7 +408,7 @@ void configurarOpcoesInicializacaoSentry(
   } else {
     options.environment = 'production';
   }
-  _configurarTagsEventoSentry(
+  _configurarFiltrosETagsEventoSentry(
     options,
     emRoboLoja: emRoboLoja,
     gitSha: gitSha,
@@ -403,7 +417,8 @@ void configurarOpcoesInicializacaoSentry(
 }
 
 /// Configura as opções puras de Dart do [Sentry] para isolates em segundo plano (WorkManager),
-/// evitando inicializar ou encerrar o SDK nativo compartilhado com o processo principal de UI.
+/// aplicando [RedatorEventosSentry] em `beforeSend`/`beforeBreadcrumb` junto às tags de build
+/// e evitando inicializar ou encerrar o SDK nativo compartilhado com o processo principal de UI.
 void configurarOpcoesSentrySegundoPlano(
   SentryOptions options, {
   required String dsn,
@@ -416,7 +431,7 @@ void configurarOpcoesSentrySegundoPlano(
   options.maxBreadcrumbs = 100;
   options.attachStacktrace = true;
   options.environment = emModoDesenvolvimento ? 'development' : 'production';
-  _configurarTagsEventoSentry(
+  _configurarFiltrosETagsEventoSentry(
     options,
     gitSha: gitSha,
     gitCommitData: gitCommitData,
@@ -425,7 +440,7 @@ void configurarOpcoesSentrySegundoPlano(
 
 /// Inicializa o [SentryFlutter] antes de executar [appRunner] quando [dsn] não estiver vazio,
 /// garantindo que erros e breadcrumbs disparados durante o Cold Start (`initFirebase`,
-/// `setupAppServices` e resolução inicial de deep links) já sejam capturados pelo Sentry.
+/// `setupAppServices` e resolução inicial de deep links) já sejam capturados e redigidos pelo Sentry.
 Future<void> executarComSentryInicializado({
   required String dsn,
   required bool emRoboLoja,
@@ -433,6 +448,7 @@ Future<void> executarComSentryInicializado({
   bool emModoDesenvolvimento = kModoDesenvolvimento,
   String gitSha = kGitShaDefinido,
   String gitCommitData = kGitCommitDataDefinida,
+  FutureOr<void> Function(SentryFlutterOptions)? aoConfigurarOpcoes,
   Future<void> Function(
     FlutterOptionsConfiguration optionsConfiguration, {
     AppRunner? appRunner,
@@ -444,14 +460,17 @@ Future<void> executarComSentryInicializado({
     return;
   }
   await inicializadorSentry(
-    (options) => configurarOpcoesInicializacaoSentry(
-      options,
-      dsn: dsn,
-      emRoboLoja: emRoboLoja,
-      emModoDesenvolvimento: emModoDesenvolvimento,
-      gitSha: gitSha,
-      gitCommitData: gitCommitData,
-    ),
+    (options) async {
+      configurarOpcoesInicializacaoSentry(
+        options,
+        dsn: dsn,
+        emRoboLoja: emRoboLoja,
+        emModoDesenvolvimento: emModoDesenvolvimento,
+        gitSha: gitSha,
+        gitCommitData: gitCommitData,
+      );
+      await aoConfigurarOpcoes?.call(options);
+    },
     appRunner: appRunner,
   );
 }

@@ -185,23 +185,64 @@ class RemoteConfigService extends ChangeNotifier {
         : NetworkConstants.kDefaultDiscordCommunityUrl;
   }
 
+  static String _dominioRaizCanonica(String urlPadrao) {
+    final partes = Uri.parse(urlPadrao).host.toLowerCase().split('.');
+    return partes.sublist(partes.length - 2).join('.');
+  }
+
+  static String? _extrairOrigemSupabaseAutorizada(String urlCandidata) {
+    final uri = Uri.tryParse(urlCandidata);
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        !uri.hasAuthority ||
+        uri.userInfo.isNotEmpty) {
+      return null;
+    }
+    final host = uri.host.toLowerCase();
+    final sufixoSupabase =
+        '.${_dominioRaizCanonica(NetworkConstants.kDefaultSupabaseUrl)}';
+    final raizAresta = _dominioRaizCanonica(
+      NetworkConstants.kDefaultServingBaseUrl,
+    );
+    final dominioAutorizado =
+        host.endsWith(sufixoSupabase) ||
+        host == raizAresta ||
+        host.endsWith('.$raizAresta');
+    if (!dominioAutorizado) {
+      return null;
+    }
+    return uri.origin;
+  }
+
   /// URL base do projeto Supabase para autenticação e sincronização.
   ///
-  /// Caso `supabase_url` não esteja definido explicitamente no Remote Config,
-  /// extrai a origem de `feedback_edge_function_url` (quando customizada) ou
-  /// utiliza [NetworkConstants.kDefaultSupabaseUrl].
+  /// Exige esquema `https://` e domínio oficial autorizado (`*.supabase.co` ou
+  /// `*.arestaclimb.com`). Valores inválidos são reportados ao Sentry via [AppLogger]
+  /// e substituídos por [NetworkConstants.kDefaultSupabaseUrl].
   String get supabaseUrl {
     final value = getString('supabase_url').trim();
-    if (value.isNotEmpty) return value;
+    if (value.isNotEmpty) {
+      final origemValidada = _extrairOrigemSupabaseAutorizada(value);
+      if (origemValidada != null) {
+        return origemValidada;
+      }
+      AppLogger.instance.logError(
+        '🔧 [RemoteConfig] supabase_url remota rejeitada fora de domínio oficial autorizado: $value',
+        stackTrace: StackTrace.current,
+      );
+      return NetworkConstants.kDefaultSupabaseUrl;
+    }
     final feedbackRemoto = getString('feedback_edge_function_url').trim();
     if (feedbackRemoto.isNotEmpty &&
         feedbackRemoto != NetworkConstants.kDefaultFeedbackEdgeFunctionUrl) {
-      final uriFeedback = Uri.tryParse(feedbackRemoto);
-      if (uriFeedback != null &&
-          uriFeedback.hasScheme &&
-          uriFeedback.hasAuthority) {
-        return uriFeedback.origin;
+      final origemFeedback = _extrairOrigemSupabaseAutorizada(feedbackRemoto);
+      if (origemFeedback != null) {
+        return origemFeedback;
       }
+      AppLogger.instance.logError(
+        '🔧 [RemoteConfig] Origem de feedback_edge_function_url rejeitada para supabaseUrl: $feedbackRemoto',
+        stackTrace: StackTrace.current,
+      );
     }
     return NetworkConstants.kDefaultSupabaseUrl;
   }

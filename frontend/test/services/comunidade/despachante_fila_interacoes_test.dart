@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/data/modelos/interacao_via.dart';
@@ -557,6 +558,256 @@ void main() {
   );
 
   test(
+    'garante inicialização atômica, mutex em drenar(), conversão de edição/exclusão sobre POST em voo, preservação de novos itens e isolamento multiusuário',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+
+      // Pré-grava 1 item no disco antes de instanciar o despachante para validar _carregamentoInicial atômico
+      final armazenamentoPre = ArmazenamentoFilaInteracoes(preferencias: prefs);
+      final votoDisco = ItemFilaInteracao.votoGrau(
+        id: '11111111-1111-4111-8111-111111111111',
+        picoId: picoPadrao,
+        autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+        autorNomePublico: 'Mariana',
+        escaladaUid: 'x8siJek3FiG3aB',
+        deltaGrau: 1,
+      );
+      await armazenamentoPre.salvarItensPendentes([votoDisco]);
+
+      final repoCaderneta = RepositorioCadernetaLocal(preferencias: prefs);
+      await repoCaderneta.inicializar();
+      await repoCaderneta.salvarPerfil(
+        PerfilEscalador(
+          autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+          autorNomePublico: 'Mariana',
+          userId: 'uuid-mariana',
+          accessToken: 'jwt-mariana',
+          refreshToken: 'refresh-mariana',
+        ),
+      );
+
+      final authFake = ServicoAutenticacaoFake(repositorio: repoCaderneta);
+      final clienteFake = ClienteInteracoesComunidadeFake();
+      final armazenamento = ArmazenamentoFilaInteracoes(preferencias: prefs);
+      final despachante = DespachanteFilaInteracoes(
+        repositorioCaderneta: repoCaderneta,
+        servicoAutenticacao: authFake,
+        armazenamentoFila: armazenamento,
+      );
+
+      // 1. Dois gatilhos simultâneos de drenar() (abertura da via + reconexão) enviam cada item exatamente 1 vez
+      final postEmVoo1 = Completer<void>();
+      final liberarPost1 = Completer<void>();
+      clienteFake.aoAntesDeInserir = (_) async {
+        if (!postEmVoo1.isCompleted) postEmVoo1.complete();
+        await liberarPost1.future;
+      };
+
+      final d1 = despachante.drenar(clienteFake);
+      await postEmVoo1.future;
+      final d2 = despachante.drenar(clienteFake);
+      liberarPost1.complete();
+      await Future.wait([d1, d2]);
+
+      expect(
+        clienteFake.chamadasInsercao,
+        equals(1),
+        reason: 'Gatilhos simultâneos de drenar() não podem duplicar o POST remoto',
+      );
+      expect(despachante.itensPendentes, isEmpty);
+
+      // 2. Comentário editado, alerta excluído E novo item enfileirado enquanto o POST inicial está em trânsito
+      final comEmVoo = ItemFilaInteracao.comentario(
+        id: '22222222-2222-4222-8222-222222222222',
+        picoId: picoPadrao,
+        autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+        autorNomePublico: 'Mariana',
+        escaladaUid: 'x8siJek3FiG3aB',
+        textoComentario: 'Texto original em voo',
+      );
+      final alertaEmVoo = ItemFilaInteracao.alertaSeguranca(
+        id: '33333333-3333-4333-8333-333333333333',
+        picoId: picoPadrao,
+        autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+        autorNomePublico: 'Mariana',
+        escaladaUid: 'x8siJek3FiG3aB',
+        alertaAlvoUid: 'alertaVoo00001',
+        categoriaAlerta: CategoriaAlertaSeguranca.fauna,
+      );
+
+      final postComIniciou = Completer<void>();
+      final liberarPostCom = Completer<void>();
+      clienteFake.aoAntesDeInserir = (item) async {
+        if (item.id == comEmVoo.id && !postComIniciou.isCompleted) {
+          postComIniciou.complete();
+          await liberarPostCom.future;
+        }
+      };
+
+      final envioLote = despachante.enfileirarEDespachar(clienteFake, [
+        comEmVoo,
+        alertaEmVoo,
+      ]);
+      await postComIniciou.future;
+
+      // Enquanto comEmVoo aguarda resposta do POST:
+      // a) Usuária edita comEmVoo -> deve virar PATCH subsequente logo após o POST confirmar
+      final futuroEdicao = despachante.registrarMutacao(
+        clienteFake,
+        MutacaoFilaInteracao.editarComentario(
+          alvoUid: comEmVoo.id,
+          picoId: picoPadrao,
+          escaladaUid: 'x8siJek3FiG3aB',
+          autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+          novoTexto: 'Texto editado durante o POST',
+        ),
+      );
+      // b) Novo voto chega em outra via durante a janela de rede -> deve ser preservado e enviado!
+      final novoVotoDuranteRede = ItemFilaInteracao.votoGrau(
+        id: '44444444-4444-4444-8444-444444444444',
+        picoId: picoPadrao,
+        autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+        autorNomePublico: 'Mariana',
+        escaladaUid: 'y9tjKfl4GjH4bC',
+        deltaGrau: -1,
+      );
+      final futuroNovoVoto = despachante.enfileirarEDespachar(clienteFake, [
+        novoVotoDuranteRede,
+      ]);
+
+      liberarPostCom.complete();
+      await Future.wait([envioLote, futuroEdicao, futuroNovoVoto]);
+      clienteFake.aoAntesDeInserir = null;
+
+      expect(despachante.itensPendentes, isEmpty);
+      expect(despachante.mutacoesPendentes, isEmpty);
+      expect(
+        clienteFake.itensInseridos
+            .firstWhere((i) => i.id == comEmVoo.id)
+            .textoComentario,
+        equals('Texto editado durante o POST'),
+      );
+      expect(
+        clienteFake.itensInseridos.any((i) => i.id == novoVotoDuranteRede.id),
+        isTrue,
+        reason: 'Novo item enfileirado durante a drenagem anterior não pode ser apagado',
+      );
+
+      // c) Exclusão de comentário enquanto seu POST inicial está em voo -> despacha DELETE logo após o POST
+      final comExcluirEmVoo = ItemFilaInteracao.comentario(
+        id: '55555555-5555-4555-8555-555555555555',
+        picoId: picoPadrao,
+        autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+        autorNomePublico: 'Mariana',
+        escaladaUid: 'x8siJek3FiG3aB',
+        textoComentario: 'Será apagado em voo',
+      );
+      final postDelIniciou = Completer<void>();
+      final liberarPostDel = Completer<void>();
+      clienteFake.aoAntesDeInserir = (item) async {
+        if (item.id == comExcluirEmVoo.id && !postDelIniciou.isCompleted) {
+          postDelIniciou.complete();
+          await liberarPostDel.future;
+        }
+      };
+      final envioDel = despachante.enfileirarEDespachar(clienteFake, [
+        comExcluirEmVoo,
+      ]);
+      await postDelIniciou.future;
+      final futuroExclusao = despachante.registrarMutacao(
+        clienteFake,
+        MutacaoFilaInteracao.excluirComentario(
+          alvoUid: comExcluirEmVoo.id,
+          picoId: picoPadrao,
+          escaladaUid: 'x8siJek3FiG3aB',
+          autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+        ),
+      );
+      liberarPostDel.complete();
+      await Future.wait([envioDel, futuroExclusao]);
+      clienteFake.aoAntesDeInserir = null;
+      expect(
+        clienteFake.itensInseridos.any((i) => i.id == comExcluirEmVoo.id),
+        isFalse,
+      );
+
+      // 3. Isolamento multiusuário: Usuário A cria rascunhos offline e encerra sessão; Usuário B loga
+      clienteFake.erroSimulado = const SocketException('Sem sinal');
+      final rascunhoMariana = ItemFilaInteracao.comentario(
+        id: '66666666-6666-4666-8666-666666666666',
+        picoId: picoPadrao,
+        autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+        autorNomePublico: 'Mariana',
+        escaladaUid: 'x8siJek3FiG3aB',
+        textoComentario: 'Rascunho privado de Mariana',
+      );
+      await despachante.enfileirarEDespachar(clienteFake, [rascunhoMariana]);
+      expect(despachante.itensPendentes, hasLength(1));
+
+      await despachante.removerPendentesDoAutor('c3Lk9P1x4Vw8Mn');
+      expect(despachante.itensPendentes, isEmpty);
+      expect(despachante.itensOtimistasConfirmados, isEmpty);
+      expect(despachante.mutacoesOtimistasConfirmadas, isEmpty);
+
+      // Defesa em profundidade: mesmo que restem em disco itens e mutações de outro autor, drenar() sob Usuário B jamais os reatribui nem publica
+      await armazenamento.salvarItensPendentes([rascunhoMariana]);
+      await armazenamento.salvarMutacoesPendentes([
+        MutacaoFilaInteracao.editarComentario(
+          alvoUid: 'a17ac10b-58cc-4372-a567-0e02b2c3d479',
+          picoId: picoPadrao,
+          escaladaUid: 'x8siJek3FiG3aB',
+          autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+          novoTexto: 'Mutação órfã de Mariana',
+        ),
+      ]);
+      final despachanteUsuarioB = DespachanteFilaInteracoes(
+        repositorioCaderneta: repoCaderneta,
+        servicoAutenticacao: authFake,
+        armazenamentoFila: armazenamento,
+      );
+      await repoCaderneta.salvarPerfil(
+        PerfilEscalador(
+          autorIdPublico: 'd4Ml0Q2y5Wx9No',
+          autorNomePublico: 'Pedro',
+          userId: 'uuid-pedro',
+          accessToken: 'jwt-pedro',
+          refreshToken: 'refresh-pedro',
+        ),
+      );
+      clienteFake.erroSimulado = null;
+      await despachanteUsuarioB.drenar(clienteFake);
+
+      expect(
+        clienteFake.itensInseridos.any((i) => i.id == rascunhoMariana.id),
+        isFalse,
+        reason: 'Rascunho de Mariana jamais pode ser publicado sob a conta de Pedro',
+      );
+      expect(despachanteUsuarioB.itensPendentes, isEmpty);
+      expect(despachanteUsuarioB.mutacoesPendentes, isEmpty);
+
+      // Reconciliação 403 do mesmo userId atualiza mutações pendentes do próprio usuário
+      authFake.autorIdPublicoRemotoReconciliado = 'p9PedroCanonic';
+      clienteFake.filaErrosInsercao.add(
+        const ExcecaoHttpInteracoesComunidade(
+          codigoStatusHttp: 403,
+          message: 'RLS',
+        ),
+      );
+      await despachanteUsuarioB.registrarMutacao(
+        clienteFake,
+        MutacaoFilaInteracao.excluirAlerta(
+          alvoUid: 'alertaPedro001',
+          picoId: picoPadrao,
+          escaladaUid: 'x8siJek3FiG3aB',
+          autorIdPublico: 'd4Ml0Q2y5Wx9No',
+        ),
+      );
+      expect(despachanteUsuarioB.mutacoesPendentes, isEmpty);
+    },
+  );
+
+  test(
     'não drena fila em carência, interrompe drenagem em 403 de carência sem Sentry e limpa tudo em limparDadosContaLocal',
     () async {
       AppLogger.resetForTesting();
@@ -565,6 +816,7 @@ void main() {
       AppLogger.instance.aoRegistrarErroOuCrash =
           (erro, st, msg, {required fatal}) => errosSentry.add(msg);
 
+      SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       final repoCad = RepositorioCadernetaLocal(preferencias: prefs);
       await repoCad.inicializar();

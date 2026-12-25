@@ -12,6 +12,7 @@ import '../firebase/app_logger.dart';
 import '../dataset/sessao_online/gerenciador_sessao_online.dart';
 import '../dataset/normalizador_croqui.dart';
 import '../../utils/construtor_caminho_trajeto.dart';
+import '../../utils/validador_caminho_confinado.dart';
 import 'armazem_artefato_sha256.dart';
 import 'cliente_http_aresta.dart';
 
@@ -89,6 +90,7 @@ class ServicoCroquiOnline {
     String? checksumSha256,
   }) async {
     try {
+      final slugPico = ValidadorCaminhoConfinado.validarSlugPico(picoId);
       String? hashEfetivo = checksumSha256;
       final uriOriginal = Uri.parse(url);
       if (hashEfetivo == null || hashEfetivo.isEmpty) {
@@ -98,7 +100,12 @@ class ServicoCroquiOnline {
       // Verificação prévia no cache volátil (temp_cache)
       if (hashEfetivo != null && hashEfetivo.isNotEmpty) {
         final cacheDir = await _obterDiretorioCache();
-        final arquivoCache = File('$cacheDir/$picoId/compilado.binarypb.$hashEfetivo');
+        final arquivoCache = File(
+          ValidadorCaminhoConfinado.resolverCaminhoConfinado(
+            cacheDir,
+            '$slugPico/compilado.binarypb.$hashEfetivo',
+          ),
+        );
         if (await arquivoCache.exists()) {
           try {
             final bytes = await arquivoCache.readAsBytes();
@@ -206,10 +213,15 @@ class ServicoCroquiOnline {
   /// Procura e carrega qualquer versão anterior de `compilado.binarypb.<hash>`
   /// presente no diretório de cache volátil do pico como salva-vidas quando a rede falha.
   Future<Croqui?> _carregarVersaoAnteriorDoCacheVolatil(String picoId) async {
+    if (!ValidadorCaminhoConfinado.ehSlugPicoValido(picoId)) return null;
     final cacheDir = await _obterDiretorioCache();
+    final dirPicoConfinado = ValidadorCaminhoConfinado.resolverCaminhoConfinado(
+      cacheDir,
+      picoId,
+    );
     Croqui? croquiDecodificado;
     final anterior = await _armazemArtefato.carregarVersaoAnteriorDoCacheVolatil(
-      diretorioCache: '$cacheDir/$picoId',
+      diretorioCache: dirPicoConfinado,
       nomeArquivo: 'compilado.binarypb',
       validarBytes: (bytes) {
         croquiDecodificado = NormalizadorCroqui.deBuffer(bytes);
@@ -259,9 +271,15 @@ class ServicoCroquiOnline {
     required String checksumSha256,
   }) async {
     try {
+      final slugPico = ValidadorCaminhoConfinado.validarSlugPico(picoId);
       final cacheDir = await _obterDiretorioCache();
+      final dirPicoConfinado =
+          ValidadorCaminhoConfinado.resolverCaminhoConfinado(
+            cacheDir,
+            slugPico,
+          );
       await _armazemArtefato.salvarEmCacheVolatil(
-        diretorioCache: '$cacheDir/$picoId',
+        diretorioCache: dirPicoConfinado,
         nomeArquivo: 'compilado.binarypb',
         bytes: bytes,
         checksumSha256: checksumSha256,

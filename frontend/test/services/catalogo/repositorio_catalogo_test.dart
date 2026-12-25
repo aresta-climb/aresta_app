@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,8 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/catalogo.dart';
 import 'package:frontend/aresta_api/sql/generated/dart/catalogo_sql.dart';
 import 'package:frontend/services/catalogo/repositorio_catalogo.dart';
+import 'package:frontend/services/firebase/app_logger.dart';
+import '../../mocks/mock_app_logger.dart';
 
 class _PathProviderFake extends Fake
     with MockPlatformInterfaceMixin
@@ -728,6 +731,161 @@ void main() {
         );
         expect(linhasIdx, isEmpty);
         await dbInspecao.close();
+      },
+    );
+
+    test(
+      'substituirBancoCompleto rejeita HTML de portal cativo sem cabeçalho SQLite, remove .tmp, preserva catalogo.db ativo e registra logError',
+      () async {
+        final mockLogger = MockAppLogger();
+        AppLogger.instance = mockLogger;
+        addTearDown(AppLogger.resetForTesting);
+
+        await repositorio.aplicarDelta(
+          const RespostaSyncCatalogo(
+            acao: 'apply_delta',
+            versaoDestino: 'versao_integra_anterior',
+            upserts: UpsertsSyncCatalogo(
+              croquis: [
+                CatalogoCroqui(
+                  croquiUid: 'c_anterior',
+                  idSlug: 'br_mg_serra_cipo',
+                  nome: 'Serra do Cipó',
+                ),
+              ],
+              entidades: [],
+            ),
+          ),
+        );
+
+        final bytesPortalCativo = Uint8List.fromList(
+          utf8.encode('<html><body>Autentique no Wi-Fi</body></html>'),
+        );
+
+        await expectLater(
+          () => repositorio.substituirBancoCompleto(bytesPortalCativo),
+          throwsA(isA<FormatException>()),
+        );
+
+        expect(File('$caminhoBanco.tmp').existsSync(), isFalse);
+        expect(
+          await repositorio.obterVersaoCatalogo(),
+          equals('versao_integra_anterior'),
+        );
+        expect(
+          await repositorio.obterIdSlugPorUid('c_anterior'),
+          equals('br_mg_serra_cipo'),
+        );
+        expect(mockLogger.recordedErrors, isNotEmpty);
+      },
+    );
+
+    test(
+      'substituirBancoCompleto rejeita banco com cabeçalho SQLite mas páginas corrompidas no PRAGMA quick_check, remove .tmp e preserva catalogo.db anterior',
+      () async {
+        final mockLogger = MockAppLogger();
+        AppLogger.instance = mockLogger;
+        addTearDown(AppLogger.resetForTesting);
+
+        await repositorio.aplicarDelta(
+          const RespostaSyncCatalogo(
+            acao: 'apply_delta',
+            versaoDestino: 'versao_estavel_ativa',
+          ),
+        );
+
+        // Constrói um SQLite real com múltiplas páginas e corrompe páginas internas mantendo os 100 bytes do header
+        final caminhoCorrupto = '${dirTemp.path}/remoto_corrompido.db';
+        final dbCorrupto = await databaseFactoryFfi.openDatabase(caminhoCorrupto);
+        for (final ddl in comandosDdlCatalogo) {
+          await dbCorrupto.execute(ddl);
+        }
+        for (var i = 0; i < 60; i++) {
+          await dbCorrupto.insert(
+            'catalogo_croquis',
+            LinhaCatalogoCroquis(
+              croquiUid: 'uid_$i',
+              idSlug: 'br_mg_pico_$i',
+              nome: 'Pico $i ' * 20,
+            ).toMap(),
+          );
+        }
+        await dbCorrupto.close();
+
+        final bytesCorrompidos = Uint8List.fromList(
+          await File(caminhoCorrupto).readAsBytes(),
+        );
+        // Sobrescreve páginas B-tree a partir do offset 120 com lixo binário preservando "SQLite format 3\x00"
+        for (var i = 120; i < bytesCorrompidos.length; i++) {
+          bytesCorrompidos[i] = 0xFF;
+        }
+
+        await expectLater(
+          () => repositorio.substituirBancoCompleto(bytesCorrompidos),
+          throwsA(isA<FormatException>()),
+        );
+
+        expect(File('$caminhoBanco.tmp').existsSync(), isFalse);
+        expect(
+          await repositorio.obterVersaoCatalogo(),
+          equals('versao_estavel_ativa'),
+        );
+        expect(mockLogger.recordedErrors, isNotEmpty);
+      },
+    );
+
+    test(
+      'carregarPerfisGrauPorCroqui retorna mapa vazio sem banco e agrega graus de vias e boulders ignorando highline',
+      () async {
+        expect(await repositorio.carregarPerfisGrauPorCroqui(), isEmpty);
+
+        await repositorio.aplicarDelta(
+          const RespostaSyncCatalogo(
+            acao: 'apply_delta',
+            versaoDestino: 'v_graus_1',
+            upserts: UpsertsSyncCatalogo(
+              croquis: [
+                CatalogoCroqui(
+                  croquiUid: 'c_grau',
+                  idSlug: 'br_mg_cipo_grau',
+                  nome: 'Serra do Cipó',
+                ),
+              ],
+              entidades: [
+                CatalogoEntidade(
+                  uid: 'e_via',
+                  tipo: 'escalada',
+                  croquiUid: 'c_grau',
+                  nome: 'Via 6sup',
+                  escaladaTipo: 'esportiva',
+                  escaladaGrau: '6sup',
+                ),
+                CatalogoEntidade(
+                  uid: 'e_boulder',
+                  tipo: 'escalada',
+                  croquiUid: 'c_grau',
+                  nome: 'Boulder V4',
+                  escaladaTipo: 'boulder',
+                  escaladaGrau: 'V4',
+                ),
+                CatalogoEntidade(
+                  uid: 'e_highline',
+                  tipo: 'escalada',
+                  croquiUid: 'c_grau',
+                  nome: 'Highline 50m',
+                  escaladaTipo: 'highline',
+                  escaladaGrau: '50m',
+                ),
+              ],
+            ),
+          ),
+        );
+
+        final perfis = await repositorio.carregarPerfisGrauPorCroqui();
+        expect(perfis.containsKey('c_grau'), isTrue);
+        expect(perfis.containsKey('br_mg_cipo_grau'), isTrue);
+        expect(perfis['c_grau']!.contagemPorPesoVia, isNotEmpty);
+        expect(perfis['c_grau']!.contagemPorPesoBoulder, isNotEmpty);
       },
     );
   });

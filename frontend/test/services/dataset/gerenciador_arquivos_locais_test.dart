@@ -101,5 +101,31 @@ void main() {
       final sucesso = await gerenciador.excluirPico(tempDir.path, 'pico_fantasma');
       expect(sucesso, isFalse);
     });
+
+    test('bloqueia tentativa de path traversal (../) em carregarCroqui, verificarPicoBaixado e excluirPico sem apagar diretório vizinho', () async {
+      final downloadsSub = Directory('${tempDir.path}/downloads')
+        ..createSync(recursive: true);
+      final pastaProtegida = Directory('${tempDir.path}/shared_prefs')
+        ..createSync(recursive: true);
+      final segredo = File('${pastaProtegida.path}/prefs.xml')
+        ..writeAsStringSync('<map/>');
+
+      expect(
+        await gerenciador.carregarCroqui(downloadsSub.path, '../shared_prefs'),
+        isNull,
+      );
+      expect(
+        await gerenciador.verificarPicoBaixado(
+          downloadsSub.path,
+          '../shared_prefs',
+        ),
+        isFalse,
+      );
+      expect(
+        await gerenciador.excluirPico(downloadsSub.path, '../shared_prefs'),
+        isFalse,
+      );
+      expect(segredo.existsSync(), isTrue);
+    });
   });
 }

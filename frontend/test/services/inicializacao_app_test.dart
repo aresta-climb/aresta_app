@@ -834,7 +834,7 @@ void main() {
     );
 
     test(
-      'configurarOpcoesInicializacaoSentry define environment correto e injeta tag robo_loja em eventos do Test Lab',
+      'configurarOpcoesInicializacaoSentry desativa PII e hierarquia de views, aplica redator em todos os ambientes e injeta tag robo_loja no Test Lab',
       () async {
         // 1. Modo desenvolvimento / RELEASE_LOCAL
         final opcoesDev = SentryFlutterOptions();
@@ -847,9 +847,12 @@ void main() {
         expect(opcoesDev.dsn, equals('https://pub@o1.ingest.sentry.io/1'));
         expect(opcoesDev.environment, equals('development'));
         expect(opcoesDev.sendDefaultPii, isFalse);
+        expect(opcoesDev.attachViewHierarchy, isFalse);
+        expect(opcoesDev.reportViewHierarchyIdentifiers, isFalse);
         expect(opcoesDev.maxBreadcrumbs, equals(100));
         expect(opcoesDev.enableTombstone, isTrue);
-        expect(opcoesDev.beforeSend, isNull);
+        expect(opcoesDev.beforeSend, isNotNull);
+        expect(opcoesDev.beforeBreadcrumb, isNotNull);
 
         // 2. Modo release oficial em aparelho real de usuário final
         final opcoesProd = SentryFlutterOptions();
@@ -860,8 +863,32 @@ void main() {
           emModoDesenvolvimento: false,
         );
         expect(opcoesProd.environment, equals('production'));
+        expect(opcoesProd.attachViewHierarchy, isFalse);
         expect(opcoesProd.enableTombstone, isTrue);
-        expect(opcoesProd.beforeSend, isNull);
+        expect(opcoesProd.beforeSend, isNotNull);
+
+        final eventoComSegredo = SentryEvent(
+          message: SentryMessage(
+            'Erro Bearer tok_secreto para user@aresta.cc em https://previa.arestaclimb.com/K9X2-P83A/meta',
+          ),
+          tags: const {'existente': 'ok'},
+        );
+        final eventoProd = await opcoesProd.beforeSend!(
+          eventoComSegredo,
+          Hint(),
+        );
+        expect(eventoProd?.message?.formatted, isNot(contains('tok_secreto')));
+        expect(eventoProd?.message?.formatted, isNot(contains('user@aresta.cc')));
+        expect(eventoProd?.message?.formatted, isNot(contains('K9X2-P83A')));
+        expect(eventoProd?.tags?['existente'], equals('ok'));
+        expect(eventoProd?.tags?.containsKey('robo_loja'), isFalse);
+
+        final crumbProcessado = opcoesProd.beforeBreadcrumb!(
+          Breadcrumb(message: 'Login de user@aresta.cc com refresh_token=abc'),
+          Hint(),
+        );
+        expect(crumbProcessado?.message, isNot(contains('user@aresta.cc')));
+        expect(crumbProcessado?.message, isNot(contains('abc')));
 
         // 3. Modo release oficial em aparelho físico do Firebase Test Lab
         final opcoesRobo = SentryFlutterOptions();
@@ -885,8 +912,8 @@ void main() {
     );
 
     test(
-      'configurarOpcoesSentrySegundoPlano configura opções puras de Dart para isolate do WorkManager',
-      () {
+      'configurarOpcoesSentrySegundoPlano configura opções puras de Dart com redação e tags para isolate do WorkManager',
+      () async {
         final opcoesDev = SentryOptions();
         configurarOpcoesSentrySegundoPlano(
           opcoesDev,
@@ -898,20 +925,92 @@ void main() {
         expect(opcoesDev.sendDefaultPii, isFalse);
         expect(opcoesDev.maxBreadcrumbs, equals(100));
         expect(opcoesDev.attachStacktrace, isTrue);
+        expect(opcoesDev.beforeSend, isNotNull);
+        expect(opcoesDev.beforeBreadcrumb, isNotNull);
 
         final opcoesProd = SentryOptions();
         configurarOpcoesSentrySegundoPlano(
           opcoesProd,
           dsn: 'https://pub@o1.ingest.sentry.io/1',
           emModoDesenvolvimento: false,
+          gitSha: 'abc12345',
+          gitCommitData: '2026-12-25',
         );
         expect(opcoesProd.environment, equals('production'));
+
+        final eventoRedigido = await opcoesProd.beforeSend!(
+          SentryEvent(
+            message: SentryMessage(
+              'Falha sync para ana@aresta.cc com Bearer segredo_bg em https://previa.arestaclimb.com/abcd-efgh',
+            ),
+          ),
+          Hint(),
+        );
+        expect(eventoRedigido?.message?.formatted, contains('[EMAIL_REDACTED]'));
+        expect(
+          eventoRedigido?.message?.formatted,
+          isNot(contains('segredo_bg')),
+        );
+        expect(
+          eventoRedigido?.message?.formatted,
+          isNot(contains('abcd-efgh')),
+        );
+        expect(eventoRedigido?.tags?['git_sha'], equals('abc12345'));
+        expect(eventoRedigido?.tags?['git_commit_data'], equals('2026-12-25'));
+
+        final crumbRedigido = opcoesProd.beforeBreadcrumb!(
+          Breadcrumb(
+            message: 'Sync com Bearer token_bg_1 para bob@aresta.cc',
+          ),
+          Hint(),
+        );
+        expect(crumbRedigido?.message, contains('[EMAIL_REDACTED]'));
+        expect(crumbRedigido?.message, isNot(contains('token_bg_1')));
+        expect(opcoesProd.beforeBreadcrumb!(null, Hint()), isNull);
       },
     );
 
     test(
-      'executarComSentryInicializado inicializa o Sentry antes do appRunner quando DSN está definido e executa direto quando vazio',
+      'executarComSentryInicializado envolve o bootstrap desde o início capturando falhas precoces com redação e suporta DSN vazio',
       () async {
+        final eventosEnviados = <SentryEvent>[];
+
+        await executarComSentryInicializado(
+          dsn: 'https://examplePublicKey@o0.ingest.sentry.io/0',
+          emRoboLoja: false,
+          aoConfigurarOpcoes: (options) {
+            options.autoInitializeNativeSdk = false;
+            options.enableTimeToFullDisplayTracing = false;
+            options.enableFramesTracking = false;
+            final beforeSendPadrao = options.beforeSend!;
+            options.beforeSend = (evento, hint) async {
+              final redigido = await beforeSendPadrao(evento, hint);
+              if (redigido != null) {
+                eventosEnviados.add(redigido);
+              }
+              return null;
+            };
+          },
+          appRunner: () async {
+            expect(Sentry.isEnabled, isTrue);
+            await Sentry.captureException(
+              StateError('Falha precoce para ana@aresta.cc com Bearer segredo_1'),
+              stackTrace: StackTrace.current,
+            );
+          },
+        );
+        await Sentry.close();
+
+        expect(eventosEnviados, hasLength(1));
+        expect(
+          eventosEnviados.single.exceptions?.single.value,
+          contains('[EMAIL_REDACTED]'),
+        );
+        expect(
+          eventosEnviados.single.exceptions?.single.value,
+          isNot(contains('segredo_1')),
+        );
+
         final ordem = <String>[];
         SentryFlutterOptions? opcoesCapturadas;
 

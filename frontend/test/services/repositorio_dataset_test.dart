@@ -2061,9 +2061,34 @@ void main() {
           await Future<void>.delayed(const Duration(milliseconds: 50));
           expect(repoComCatalogo.calculadoraDistanciaEstrada.value.possuiMalha, isTrue);
 
-          // Se o banco for substituído por bytes inválidos, reverte para calculadora vazia
+          // Sob a blindagem de integridade (PEA-0018), bytes inválidos são rejeitados
+          // preservando o catalogo.db anterior e sua malha viária intactos
+          await expectLater(
+            repoComCatalogo.repositorioCatalogo.substituirBancoCompleto(
+              Uint8List.fromList([1, 2, 3]),
+            ),
+            throwsA(isA<FormatException>()),
+          );
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          expect(repoComCatalogo.calculadoraDistanciaEstrada.value.possuiMalha, isTrue);
+
+          // Quando substituído por um catalogo.db SQLite íntegro sem malha viária, reverte para calculadora vazia
+          final caminhoCatalogoVazio = '${tempDir.path}/catalogo_vazio_valido.db';
+          final repoVazio = RepositorioCatalogo(
+            provedorCaminhoBanco: () async => caminhoCatalogoVazio,
+            fabricaBanco: databaseFactoryFfi,
+          );
+          await repoVazio.aplicarDelta(
+            const RespostaSyncCatalogo(
+              acao: 'apply_delta',
+              versaoAtual: 'v_vazio',
+              upserts: UpsertsSyncCatalogo(croquis: [], entidades: []),
+              deletes: DeletesSyncCatalogo(croquis: [], entidades: []),
+            ),
+          );
+          await repoVazio.fechar();
           await repoComCatalogo.repositorioCatalogo.substituirBancoCompleto(
-            Uint8List.fromList([1, 2, 3]),
+            File(caminhoCatalogoVazio).readAsBytesSync(),
           );
           await Future<void>.delayed(const Duration(milliseconds: 50));
           expect(repoComCatalogo.calculadoraDistanciaEstrada.value.possuiMalha, isFalse);
