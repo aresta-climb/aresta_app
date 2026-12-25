@@ -7,10 +7,14 @@ import '../idioma/controlador_idioma_app.dart';
 import '../theme/cores_app.dart';
 import '../view/view_models/excluir_conta_view_model.dart';
 
-/// Abre a tela dedicada de exclusão permanente de conta em modo modal de tela cheia.
+/// Abre a tela dedicada de exclusão de conta em modo modal de tela cheia no `Navigator` raiz.
 ///
-/// Retorna `true` quando a exclusão remota e a limpeza local concluem com sucesso,
-/// ou `false`/`null` quando o escalador cancela a operação.
+/// Usar `rootNavigator: true` garante que o botão/gesto Voltar do sistema operacional feche
+/// apenas este modal (ou respeite o bloqueio durante o envio) sem recuar a árvore nem
+/// minimizar o aplicativo, e permite ao `PortaoContaExclusaoAgendada` descartá-lo via `popUntil`.
+///
+/// Retorna `true` quando o agendamento remoto e a limpeza local concluem com sucesso,
+/// ou `false`/`null` quando o escalador cancela ou fecha a tela.
 Future<bool?> abrirPaginaExcluirConta(
   BuildContext context, {
   required String nomePublico,
@@ -19,7 +23,7 @@ Future<bool?> abrirPaginaExcluirConta(
   int totalTentativas = 0,
   int totalVias = 0,
 }) {
-  return Navigator.of(context).push<bool>(
+  return Navigator.of(context, rootNavigator: true).push<bool>(
     MaterialPageRoute<bool>(
       fullscreenDialog: true,
       builder: (_) => PaginaExcluirConta(
@@ -33,16 +37,17 @@ Future<bool?> abrirPaginaExcluirConta(
   );
 }
 
-/// Tela dedicada de *Zona de Perigo* para confirmação reforçada da exclusão definitiva da conta.
+/// Tela dedicada para solicitação de exclusão de conta com carência de 7 dias.
 ///
-/// Exibe aviso proeminente de irreversibilidade, detalha tudo o que será perdido (com contagens
-/// reais da caderneta quando disponíveis) e o que permanece desidentificado/offline, exige
-/// ciência explícita mais digitação do nome de perfil e bloqueia o retorno até concluir a remoção.
+/// Organiza o conteúdo em progressão calma-para-perigo: inicia com uma introdução neutra
+/// explicando a pausa reversível de 7 dias, resume de forma enxuta o que será apagado e
+/// o que continua salvo, e concentra o destaque de *Zona de Perigo* exclusivamente no
+/// bloco final de confirmação (trava dupla com ciência + digitação do nome ou palavra-chave).
 class PaginaExcluirConta extends StatefulWidget {
   /// Nome público cadastrado no perfil do escalador (pode conter acentos ou emojis).
   final String nomePublico;
 
-  /// Callback assíncrono que executa a exclusão remota; retorna `null` em sucesso ou a mensagem de erro.
+  /// Callback assíncrono que executa o agendamento remoto; retorna `null` em sucesso ou a mensagem de erro.
   final Future<String?> Function() aoExecutarExclusao;
 
   /// Quantidade real de cadenas registradas na caderneta do escalador.
@@ -159,7 +164,7 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
                 style: TextStyle(
                   color: cores.chalkWhite,
                   fontWeight: FontWeight.bold,
-                  fontSize: 18,
+                  fontSize: 19,
                 ),
               ),
             ),
@@ -169,8 +174,8 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _construirBannerIrreversivel(context, cores),
-                    const SizedBox(height: 18),
+                    _construirIntroducao(context, cores),
+                    const SizedBox(height: 16),
                     _construirCartaoPerdas(
                       context,
                       cores,
@@ -178,8 +183,8 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
                     ),
                     const SizedBox(height: 14),
                     _construirCartaoPermanece(context, cores),
-                    const SizedBox(height: 20),
-                    _construirBlocoConfirmacao(
+                    const SizedBox(height: 22),
+                    _construirBlocoZonaPerigo(
                       context,
                       cores,
                       excluindo: excluindo,
@@ -187,82 +192,12 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
                       usaFallback: alvo.usaPalavraChaveFallback,
                       corBordaCampo: corBordaCampo,
                     ),
-                    if (_viewModel.mensagemErro != null) ...[
-                      const SizedBox(height: 16),
-                      _construirBannerErro(
-                        cores,
-                        _viewModel.mensagemErro!,
-                      ),
-                    ],
-                    const SizedBox(height: 20),
-                    ElevatedButton(
-                      key: const Key('btn_confirmar_exclusao_conta'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _corPerigo,
-                        foregroundColor: cores.chalkWhite,
-                        disabledBackgroundColor: _corPerigo.withValues(
-                          alpha: 0.25,
-                        ),
-                        disabledForegroundColor: cores.chalkWhite.withValues(
-                          alpha: 0.5,
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      onPressed: _viewModel.podeConfirmarExclusao
-                          ? _aoConfirmarExclusao
-                          : null,
-                      child: excluindo
-                          ? Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.2,
-                                    color: cores.chalkWhite,
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Flexible(
-                                  child: Text(
-                                    context.textos.perfil.excluirEmAndamento,
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 14,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            )
-                          : Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(
-                                  Icons.delete_forever_rounded,
-                                  size: 20,
-                                ),
-                                const SizedBox(width: 8),
-                                Flexible(
-                                  child: Text(
-                                    context.textos.perfil.excluirBtnDefinitivo,
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 15,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                    ),
                     const SizedBox(height: 10),
                     TextButton(
                       key: const Key('btn_cancelar_exclusao_conta'),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
                       onPressed: excluindo
                           ? null
                           : () => Navigator.of(context).pop(false),
@@ -270,6 +205,7 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
                         context.textos.comum.cancelar,
                         style: const TextStyle(
                           color: Color(0xFF94A3B8),
+                          fontSize: 15,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -284,32 +220,37 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
     );
   }
 
-  Widget _construirBannerIrreversivel(BuildContext context, AppColors cores) {
+  Widget _construirIntroducao(BuildContext context, AppColors cores) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: _corPerigoEscuro,
+        color: cores.caveShadow,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _corPerigo, width: 1.5),
+        border: Border.all(color: cores.graniteEdge),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(
-                Icons.warning_amber_rounded,
-                color: _corPerigo,
-                size: 26,
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Icon(
+                  Icons.info_outline_rounded,
+                  color: cores.ashGrey,
+                  size: 22,
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  context.textos.perfil.privacidadeZonaPerigo,
-                  style: const TextStyle(
-                    color: _corPerigo,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
+                  context.textos.perfil.excluirIntroducaoTitulo,
+                  style: TextStyle(
+                    color: cores.chalkWhite,
+                    fontSize: 19,
+                    fontWeight: FontWeight.bold,
+                    height: 1.25,
                   ),
                 ),
               ),
@@ -317,21 +258,11 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
           ),
           const SizedBox(height: 10),
           Text(
-            context.textos.perfil.excluirAlertaIrreversivelTitulo,
+            context.textos.perfil.excluirIntroducaoCorpo,
             style: TextStyle(
-              color: cores.chalkWhite,
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              height: 1.25,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            context.textos.perfil.excluirAlertaIrreversivelCorpo,
-            style: const TextStyle(
-              color: _corPerigoTextoClaro,
-              fontSize: 13,
-              height: 1.45,
+              color: cores.chalkWhite.withValues(alpha: 0.88),
+              fontSize: 15,
+              height: 1.48,
             ),
           ),
         ],
@@ -351,55 +282,47 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
             vias: widget.totalVias,
           )
         : context.textos.perfil.excluirPerdaCadernetaVazia;
+    final corTexto = cores.chalkWhite.withValues(alpha: 0.9);
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: cores.caveShadow,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: _corPerigo.withValues(alpha: 0.35),
-          width: 1.2,
-        ),
+        border: Border.all(color: cores.graniteEdge),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             context.textos.perfil.excluirOQueSeraApagadoTitulo,
-            style: const TextStyle(
-              color: _corPerigoTextoClaro,
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
+            style: TextStyle(
+              color: cores.chalkWhite,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              height: 1.3,
             ),
           ),
           const SizedBox(height: 12),
           _construirLinhaItem(
-            icone: Icons.person_off_rounded,
-            corIcone: _corPerigo,
+            icone: Icons.person_off_outlined,
+            corIcone: cores.ashGrey,
             texto: context.textos.perfil.excluirPerdaEcossistema,
-            corTexto: cores.chalkWhite,
-          ),
-          const SizedBox(height: 10),
-          _construirLinhaItem(
-            icone: Icons.no_photography_outlined,
-            corIcone: _corPerigo,
-            texto: context.textos.perfil.excluirPerdaFoto,
-            corTexto: cores.chalkWhite,
+            corTexto: corTexto,
           ),
           const SizedBox(height: 10),
           _construirLinhaItem(
             icone: Icons.forum_outlined,
-            corIcone: _corPerigo,
+            corIcone: cores.ashGrey,
             texto: context.textos.perfil.excluirPerdaInteracoes,
-            corTexto: cores.chalkWhite,
+            corTexto: corTexto,
           ),
           const SizedBox(height: 10),
           _construirLinhaItem(
             icone: Icons.menu_book_outlined,
-            corIcone: _corPerigo,
+            corIcone: cores.ashGrey,
             texto: textoCaderneta,
-            corTexto: cores.chalkWhite,
+            corTexto: corTexto,
           ),
         ],
       ),
@@ -407,8 +330,10 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
   }
 
   Widget _construirCartaoPermanece(BuildContext context, AppColors cores) {
+    final corTexto = cores.chalkWhite.withValues(alpha: 0.86);
+
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: cores.caveShadow,
         borderRadius: BorderRadius.circular(16),
@@ -419,25 +344,26 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
         children: [
           Text(
             context.textos.perfil.excluirOQuePermaneceTitulo,
-            style: const TextStyle(
-              color: Color(0xFF94A3B8),
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
+            style: TextStyle(
+              color: cores.chalkWhite,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              height: 1.3,
             ),
           ),
           const SizedBox(height: 12),
           _construirLinhaItem(
-            icone: Icons.public_outlined,
-            corIcone: const Color(0xFF94A3B8),
-            texto: context.textos.perfil.excluirPermaneceContribuicoes,
-            corTexto: cores.ashGrey,
+            icone: Icons.offline_pin_outlined,
+            corIcone: cores.ashGrey,
+            texto: context.textos.perfil.excluirPermaneceCroquisOffline,
+            corTexto: corTexto,
           ),
           const SizedBox(height: 10),
           _construirLinhaItem(
-            icone: Icons.offline_pin_outlined,
-            corIcone: const Color(0xFF94A3B8),
-            texto: context.textos.perfil.excluirPermaneceCroquisOffline,
-            corTexto: cores.ashGrey,
+            icone: Icons.public_outlined,
+            corIcone: cores.ashGrey,
+            texto: context.textos.perfil.excluirPermaneceContribuicoes,
+            corTexto: corTexto,
           ),
         ],
       ),
@@ -455,20 +381,20 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 2),
-          child: Icon(icone, color: corIcone, size: 18),
+          child: Icon(icone, color: corIcone, size: 20),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 12),
         Expanded(
           child: Text(
             texto,
-            style: TextStyle(color: corTexto, fontSize: 13, height: 1.4),
+            style: TextStyle(color: corTexto, fontSize: 15, height: 1.42),
           ),
         ),
       ],
     );
   }
 
-  Widget _construirBlocoConfirmacao(
+  Widget _construirBlocoZonaPerigo(
     BuildContext context,
     AppColors cores, {
     required bool excluindo,
@@ -481,15 +407,37 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
         : context.textos.perfil.excluirInstrucaoNome;
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      key: const Key('bloco_zona_perigo_exclusao_conta'),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: cores.caveShadow,
+        color: _corPerigoEscuro,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: cores.graniteEdge),
+        border: Border.all(color: _corPerigo, width: 1.4),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.warning_amber_rounded,
+                color: _corPerigo,
+                size: 22,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  context.textos.perfil.privacidadeZonaPerigo,
+                  style: const TextStyle(
+                    color: _corPerigoTextoClaro,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
           Material(
             type: MaterialType.transparency,
             child: CheckboxListTile(
@@ -497,10 +445,9 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
               value: _viewModel.cienciaConfirmada,
               controlAffinity: ListTileControlAffinity.leading,
               contentPadding: EdgeInsets.zero,
-              dense: true,
               activeColor: _corPerigo,
               checkColor: cores.chalkWhite,
-              side: const BorderSide(color: Color(0xFF94A3B8), width: 1.5),
+              side: const BorderSide(color: _corPerigoTextoClaro, width: 1.5),
               onChanged: excluindo
                   ? null
                   : (valor) =>
@@ -509,21 +456,25 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
                 context.textos.perfil.excluirCheckboxCiencia,
                 style: TextStyle(
                   color: cores.chalkWhite,
-                  fontSize: 13,
+                  fontSize: 14.5,
                   fontWeight: FontWeight.w600,
                   height: 1.4,
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           Text(
             instrucao,
-            style: TextStyle(color: cores.ashGrey, fontSize: 13, height: 1.35),
+            style: TextStyle(
+              color: cores.chalkWhite.withValues(alpha: 0.9),
+              fontSize: 14.5,
+              height: 1.4,
+            ),
           ),
           const SizedBox(height: 8),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
               color: cores.deepBasalt,
               borderRadius: BorderRadius.circular(10),
@@ -534,7 +485,7 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
               style: TextStyle(
                 color: cores.chalkWhite,
                 fontWeight: FontWeight.bold,
-                fontSize: 14,
+                fontSize: 15,
               ),
             ),
           ),
@@ -553,7 +504,7 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
                 alvo: alvoTexto,
               ),
               hintStyle: TextStyle(
-                color: cores.ashGrey.withValues(alpha: 0.6),
+                color: cores.ashGrey.withValues(alpha: 0.7),
               ),
               filled: true,
               fillColor: cores.deepBasalt,
@@ -575,6 +526,69 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
               ),
             ),
           ),
+          if (_viewModel.mensagemErro != null) ...[
+            const SizedBox(height: 14),
+            _construirBannerErro(cores, _viewModel.mensagemErro!),
+          ],
+          const SizedBox(height: 18),
+          ElevatedButton(
+            key: const Key('btn_confirmar_exclusao_conta'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _corPerigo,
+              foregroundColor: cores.chalkWhite,
+              disabledBackgroundColor: _corPerigo.withValues(alpha: 0.25),
+              disabledForegroundColor: cores.chalkWhite.withValues(alpha: 0.55),
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            onPressed: _viewModel.podeConfirmarExclusao
+                ? _aoConfirmarExclusao
+                : null,
+            child: excluindo
+                ? Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.2,
+                          color: cores.chalkWhite,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Flexible(
+                        child: Text(
+                          context.textos.perfil.excluirEmAndamento,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.delete_forever_rounded, size: 20),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          context.textos.perfil.excluirBtnDefinitivo,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
         ],
       ),
     );
@@ -585,7 +599,7 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
       key: const Key('banner_erro_exclusao_conta'),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: _corPerigoEscuro,
+        color: cores.deepBasalt,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: _corPerigo),
       ),
@@ -599,8 +613,8 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
               mensagem,
               style: TextStyle(
                 color: cores.chalkWhite,
-                fontSize: 13,
-                height: 1.35,
+                fontSize: 14,
+                height: 1.4,
               ),
             ),
           ),

@@ -471,33 +471,45 @@ class ModalDadosPrivacidade extends StatelessWidget {
 
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+        padding: const EdgeInsetsDirectional.fromSTEB(24, 12, 24, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: cores.graniteEdge,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
             Text(
               context.textos.perfil.privacidadeTitulo,
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
                 color: cores.chalkWhite,
                 fontWeight: FontWeight.bold,
+                fontSize: 20,
               ),
             ),
             const SizedBox(height: 12),
             Text(
               context.textos.perfil.privacidadeCorpo,
               style: TextStyle(
-                color: cores.ashGrey,
-                fontSize: 13,
-                height: 1.4,
+                color: cores.chalkWhite.withValues(alpha: 0.88),
+                fontSize: 15,
+                height: 1.5,
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 18),
             Container(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: cores.caveShadow,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: cores.graniteEdge),
               ),
               child: Row(
@@ -511,17 +523,17 @@ class ModalDadosPrivacidade extends StatelessWidget {
                           context.textos.perfil.idPublicoLabel,
                           style: const TextStyle(
                             color: Color(0xFF94A3B8),
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 6),
                         Text(
                           autorIdPublico,
                           style: TextStyle(
                             color: cores.chalkWhite,
                             fontFamily: 'monospace',
-                            fontSize: 14,
+                            fontSize: 15,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -546,43 +558,35 @@ class ModalDadosPrivacidade extends StatelessWidget {
             if (aoSolicitarExclusaoConta != null) ...[
               const SizedBox(height: 20),
               Divider(color: cores.graniteEdge, height: 1),
-              const SizedBox(height: 14),
-              Text(
-                context.textos.perfil.privacidadeZonaPerigo,
-                style: TextStyle(
-                  color: const Color(0xFFEF4444).withValues(alpha: 0.8),
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 12),
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: TextButton.icon(
                   key: const Key('btn_abrir_exclusao_conta'),
                   style: TextButton.styleFrom(
-                    foregroundColor: const Color(0xFFEF4444),
+                    foregroundColor: const Color(0xFFF87171),
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 8,
+                      horizontal: 8,
+                      vertical: 12,
                     ),
+                    minimumSize: const Size(0, 48),
                   ),
                   onPressed: () {
                     aoSolicitarExclusaoConta!();
                     Navigator.of(context).pop();
                   },
-                  icon: const Icon(Icons.delete_forever_outlined, size: 18),
+                  icon: const Icon(Icons.delete_outline_rounded, size: 20),
                   label: Text(
                     context.textos.perfil.excluirConta,
                     style: const TextStyle(
-                      fontSize: 13,
+                      fontSize: 15,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
               ),
             ],
-            const SizedBox(height: 8),
+            const SizedBox(height: 4),
           ],
         ),
       ),

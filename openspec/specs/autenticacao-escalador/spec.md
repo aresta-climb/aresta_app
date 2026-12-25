@@ -85,15 +85,19 @@ Ao concluir a autenticação por código OTP de e-mail, Google ou Apple, caso a 
 - **THEN** `precisaCompletarPerfil` MUST avaliar como `false` e o sistema MUST bloquear diretamente no portão `PaginaContaExclusaoAgendada` sem abrir o onboarding
 
 ### Requirement: Confirmação Reforçada e Ponto de Entrada Resguardado para Exclusão de Conta
-O acesso ao agendamento de exclusão definitiva MUST permanecer dentro de **Dados e Privacidade** (oculto sem conta e fora do menu principal), abrir tela dedicada de *Zona de Perigo* detalhando carência de 7 dias, ocultação no app em até 30 minutos, purga total e e-mail final, exigir trava dupla e bloquear saída até agendar na nuvem, executar `logout?scope=global` e limpar apenas dados de conta.
+O acesso ao agendamento de exclusão MUST permanecer no rodapé de **Dados e Privacidade** (oculto sem conta e sem cabeçalho alarmista), abrir a tela dedicada no `Navigator` raiz para fechamento via botão Voltar do SO, exibir introdução e impactos neutros e concisos, concentrar a *Zona de Perigo* apenas na confirmação com trava dupla no rodapé e bloquear saída até agendar na nuvem, executar `logout?scope=global` e limpar dados de conta.
 
 #### Scenario: Ponto de entrada de exclusão resguardado dentro de Dados e Privacidade
-- **WHEN** o escalador autenticado visualiza o Hub do Perfil
-- **THEN** o menu principal MUST NOT exibir um item direto de exclusão de conta ao lado de **Sair**, disponibilizando a ação de exclusão exclusivamente no rodapé do modal **Dados e Privacidade** (e ocultando-a quando não houver conta autenticada)
+- **WHEN** o escalador autenticado visualiza o Hub do Perfil e abre o modal **Dados e Privacidade**
+- **THEN** o menu principal MUST NOT exibir um item direto de exclusão de conta ao lado de **Sair**, o modal **Dados e Privacidade** MUST apresentar texto enxuto com tipografia legível e disponibilizar a ação de exclusão exclusivamente em seu rodapé sem cabeçalho alarmista de *Zona de Perigo* (ocultando-a quando não houver conta autenticada)
 
 #### Scenario: Tela dedicada apresenta impactos reais e aviso de irreversibilidade
 - **WHEN** o escalador aciona a opção de exclusão de conta dentro de **Dados e Privacidade**
-- **THEN** o sistema MUST abrir uma tela dedicada de *Zona de Perigo* informando a carência reversível de 7 dias, a ocultação das contribuições no app em até 30 minutos, a irreversibilidade após os 7 dias e o envio de e-mail final de confirmação; listando a perda definitiva da conta unificada (Aresta Climb, Fixalog e Aresta Editor), foto no R2, todas as interações comunitárias no app (votos, comentários e alertas) e caderneta privada (com totais reais quando > 0); e esclarecendo que contribuições públicas enviadas ao GitHub permanecem no histórico aberto (ODbL 1.0 e MPL 2.0) e croquis offline continuam no aparelho
+- **THEN** o sistema MUST abrir a tela dedicada de exclusão no `Navigator` raiz apresentando, em ordem progressiva e tipografia legível: (1) introdução neutra explicando o propósito da tela, a carência reversível de 7 dias e o e-mail final de confirmação; (2) resumo neutro e conciso do que será apagado após 7 dias — conta, perfil e foto no ecossistema (Aresta Climb, Fixalog e Aresta Editor) com encerramento imediato de sessões, interações no app (votos, comentários e alertas ocultos em até 30 minutos) e caderneta privada (com totais reais quando > 0); (3) resumo neutro do que permanece — croquis offline no aparelho e contribuições públicas no GitHub (ODbL 1.0 e MPL 2.0); e (4) o destaque visual de *Zona de Perigo* concentrado exclusivamente no bloco final de confirmação (checkbox de ciência, campo de digitação e botão destrutivo)
+
+#### Scenario: Botão Voltar do sistema fecha apenas a tela de exclusão sem sair do aplicativo
+- **WHEN** a tela dedicada de exclusão de conta está aberta sobre a árvore de navegação sem envio em andamento e o escalador aciona o botão ou gesto Voltar do sistema operacional
+- **THEN** o sistema MUST fechar apenas o modal de exclusão retornando à tela anterior da árvore, sem retroceder o nó ativo do `TreeNavigationController` e sem minimizar ou fechar o aplicativo
 
 #### Scenario: Trava dupla valida ciência e nome com tolerância a caixa, acentos e emojis originais
 - **WHEN** o escalador interage com a tela dedicada de exclusão de conta

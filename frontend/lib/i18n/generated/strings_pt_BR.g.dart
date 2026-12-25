@@ -1774,8 +1774,8 @@ class Translations$perfil$pt_BR {
 	/// pt-BR: 'Dados e Privacidade'
 	String get privacidadeTitulo => 'Dados e Privacidade';
 
-	/// pt-BR: 'O Aresta Climb respeita a soberania e a privacidade dos seus dados. Sua caderneta é estritamente privada. Contribuições públicas de graduação e alertas utilizam exclusivamente seu ID de Autor público, sem expor dados pessoais.'
-	String get privacidadeCorpo => 'O Aresta Climb respeita a soberania e a privacidade dos seus dados. Sua caderneta é estritamente privada. Contribuições públicas de graduação e alertas utilizam exclusivamente seu ID de Autor público, sem expor dados pessoais.';
+	/// pt-BR: 'Sua caderneta é privada. Votos de grau, comentários e alertas usam apenas seu ID público, sem expor dados pessoais.'
+	String get privacidadeCorpo => 'Sua caderneta é privada. Votos de grau, comentários e alertas usam apenas seu ID público, sem expor dados pessoais.';
 
 	/// pt-BR: 'ID DE AUTOR PÚBLICO (NANOID)'
 	String get idPublicoLabel => 'ID DE AUTOR PÚBLICO (NANOID)';
@@ -1813,50 +1813,47 @@ class Translations$perfil$pt_BR {
 	/// pt-BR: 'Salvar e continuar'
 	String get concluirCadastroBtn => 'Salvar e continuar';
 
-	/// pt-BR: 'ZONA DE PERIGO'
-	String get privacidadeZonaPerigo => 'ZONA DE PERIGO';
+	/// pt-BR: 'Zona de perigo'
+	String get privacidadeZonaPerigo => 'Zona de perigo';
 
-	/// pt-BR: 'Exclusão irreversível após 7 dias'
-	String get excluirAlertaIrreversivelTitulo => 'Exclusão irreversível após 7 dias';
+	/// pt-BR: 'Solicitar exclusão da conta'
+	String get excluirIntroducaoTitulo => 'Solicitar exclusão da conta';
 
-	/// pt-BR: 'Sua conta entrará em carência de 7 dias e todas as sessões ativas serão encerradas. Você pode cancelar entrando novamente antes do prazo; após 7 dias, a exclusão é definitiva e não pode ser desfeita. Enviaremos um e-mail final quando a exclusão for concluída.'
-	String get excluirAlertaIrreversivelCorpo => 'Sua conta entrará em carência de 7 dias e todas as sessões ativas serão encerradas. Você pode cancelar entrando novamente antes do prazo; após 7 dias, a exclusão é definitiva e não pode ser desfeita. Enviaremos um e-mail final quando a exclusão for concluída.';
+	/// pt-BR: 'Nada é apagado na hora. Sua conta entra em pausa por 7 dias e você pode cancelar entrando de novo. Depois disso, tudo é apagado sem volta e avisamos por e-mail.'
+	String get excluirIntroducaoCorpo => 'Nada é apagado na hora. Sua conta entra em pausa por 7 dias e você pode cancelar entrando de novo. Depois disso, tudo é apagado sem volta e avisamos por e-mail.';
 
-	/// pt-BR: 'O QUE SERÁ APAGADO PERMANENTEMENTE'
-	String get excluirOQueSeraApagadoTitulo => 'O QUE SERÁ APAGADO PERMANENTEMENTE';
+	/// pt-BR: 'O que será apagado após 7 dias'
+	String get excluirOQueSeraApagadoTitulo => 'O que será apagado após 7 dias';
 
-	/// pt-BR: 'Sua conta de acesso e perfil público em todo o ecossistema (Aresta Climb, Fixalog e Aresta Editor), incluindo nome, clube/associação, ID público e vínculo com Google, Apple ou e-mail.'
-	String get excluirPerdaEcossistema => 'Sua conta de acesso e perfil público em todo o ecossistema (Aresta Climb, Fixalog e Aresta Editor), incluindo nome, clube/associação, ID público e vínculo com Google, Apple ou e-mail.';
+	/// pt-BR: 'Conta, perfil e foto (Aresta Climb, Fixalog e Editor) — sessões saem na hora.'
+	String get excluirPerdaEcossistema => 'Conta, perfil e foto (Aresta Climb, Fixalog e Editor) — sessões saem na hora.';
 
-	/// pt-BR: 'Sua foto de perfil será removida permanentemente dos nossos servidores após o prazo de 7 dias.'
-	String get excluirPerdaFoto => 'Sua foto de perfil será removida permanentemente dos nossos servidores após o prazo de 7 dias.';
+	/// pt-BR: 'Votos, comentários e alertas do app (ocultos em até 30 min).'
+	String get excluirPerdaInteracoes => 'Votos, comentários e alertas do app (ocultos em até 30 min).';
 
-	/// pt-BR: 'Todos os seus votos de grau, comentários de beta e alertas de segurança enviados pelo app ficam ocultos em até 30 minutos e são apagados permanentemente após 7 dias.'
-	String get excluirPerdaInteracoes => 'Todos os seus votos de grau, comentários de beta e alertas de segurança enviados pelo app ficam ocultos em até 30 minutos e são apagados permanentemente após 7 dias.';
+	/// pt-BR: 'Sua caderneta privada na nuvem e neste aparelho.'
+	String get excluirPerdaCadernetaVazia => 'Sua caderneta privada na nuvem e neste aparelho.';
 
-	/// pt-BR: 'Toda a sua caderneta privada de ascensões na nuvem e neste dispositivo.'
-	String get excluirPerdaCadernetaVazia => 'Toda a sua caderneta privada de ascensões na nuvem e neste dispositivo.';
+	/// pt-BR: 'Caderneta privada ({cadenas} cadenas · {tentativas} tentativas · {vias} vias).'
+	String excluirPerdaCadernetaComDados({required Object cadenas, required Object tentativas, required Object vias}) => 'Caderneta privada (${cadenas} cadenas · ${tentativas} tentativas · ${vias} vias).';
 
-	/// pt-BR: 'Toda a sua caderneta privada na nuvem e neste dispositivo (cadenas: {cadenas} · tentativas: {tentativas} · vias: {vias}).'
-	String excluirPerdaCadernetaComDados({required Object cadenas, required Object tentativas, required Object vias}) => 'Toda a sua caderneta privada na nuvem e neste dispositivo (cadenas: ${cadenas} · tentativas: ${tentativas} · vias: ${vias}).';
+	/// pt-BR: 'O que continua'
+	String get excluirOQuePermaneceTitulo => 'O que continua';
 
-	/// pt-BR: 'O QUE PERMANECE'
-	String get excluirOQuePermaneceTitulo => 'O QUE PERMANECE';
+	/// pt-BR: 'Contribuições públicas no GitHub (ODbL 1.0 / MPL 2.0) continuam lá.'
+	String get excluirPermaneceContribuicoes => 'Contribuições públicas no GitHub (ODbL 1.0 / MPL 2.0) continuam lá.';
 
-	/// pt-BR: 'Contribuições públicas enviadas ao GitHub — croquis sob licença ODbL 1.0, código-fonte sob licença MPL 2.0 e issues públicas — permanecem no histórico aberto do projeto.'
-	String get excluirPermaneceContribuicoes => 'Contribuições públicas enviadas ao GitHub — croquis sob licença ODbL 1.0, código-fonte sob licença MPL 2.0 e issues públicas — permanecem no histórico aberto do projeto.';
+	/// pt-BR: 'Croquis offline continuam neste aparelho.'
+	String get excluirPermaneceCroquisOffline => 'Croquis offline continuam neste aparelho.';
 
-	/// pt-BR: 'Os croquis baixados offline continuam salvos neste aparelho.'
-	String get excluirPermaneceCroquisOffline => 'Os croquis baixados offline continuam salvos neste aparelho.';
+	/// pt-BR: 'Entendo que após 7 dias a exclusão não pode ser desfeita.'
+	String get excluirCheckboxCiencia => 'Entendo que após 7 dias a exclusão não pode ser desfeita.';
 
-	/// pt-BR: 'Entendo que minha conta, caderneta e interações no app serão apagadas permanentemente após 7 dias e que, após esse prazo, esta ação NÃO pode ser desfeita.'
-	String get excluirCheckboxCiencia => 'Entendo que minha conta, caderneta e interações no app serão apagadas permanentemente após 7 dias e que, após esse prazo, esta ação NÃO pode ser desfeita.';
+	/// pt-BR: 'Digite seu nome de perfil para confirmar:'
+	String get excluirInstrucaoNome => 'Digite seu nome de perfil para confirmar:';
 
-	/// pt-BR: 'Para confirmar, digite seu nome de perfil abaixo:'
-	String get excluirInstrucaoNome => 'Para confirmar, digite seu nome de perfil abaixo:';
-
-	/// pt-BR: 'Para confirmar, digite a palavra abaixo:'
-	String get excluirInstrucaoPalavraChave => 'Para confirmar, digite a palavra abaixo:';
+	/// pt-BR: 'Digite a palavra abaixo para confirmar:'
+	String get excluirInstrucaoPalavraChave => 'Digite a palavra abaixo para confirmar:';
 
 	/// pt-BR: 'Digite "{alvo}"'
 	String excluirCampoHint({required Object alvo}) => 'Digite "${alvo}"';
@@ -3117,7 +3114,7 @@ extension on Translations {
 			_ => null,
 		} ?? switch (path) {
 			'perfil.privacidadeTitulo' => 'Dados e Privacidade',
-			'perfil.privacidadeCorpo' => 'O Aresta Climb respeita a soberania e a privacidade dos seus dados. Sua caderneta é estritamente privada. Contribuições públicas de graduação e alertas utilizam exclusivamente seu ID de Autor público, sem expor dados pessoais.',
+			'perfil.privacidadeCorpo' => 'Sua caderneta é privada. Votos de grau, comentários e alertas usam apenas seu ID público, sem expor dados pessoais.',
 			'perfil.idPublicoLabel' => 'ID DE AUTOR PÚBLICO (NANOID)',
 			'perfil.copiarIdTooltip' => 'Copiar ID público',
 			'perfil.sairPergunta' => 'Deseja realmente sair?',
@@ -3130,21 +3127,20 @@ extension on Translations {
 			'perfil.clubePesquisarHint' => 'Filtrar clube ou associação...',
 			'perfil.nomeObrigatorioErro' => 'Informe seu nome público de exibição (até 50 caracteres).',
 			'perfil.concluirCadastroBtn' => 'Salvar e continuar',
-			'perfil.privacidadeZonaPerigo' => 'ZONA DE PERIGO',
-			'perfil.excluirAlertaIrreversivelTitulo' => 'Exclusão irreversível após 7 dias',
-			'perfil.excluirAlertaIrreversivelCorpo' => 'Sua conta entrará em carência de 7 dias e todas as sessões ativas serão encerradas. Você pode cancelar entrando novamente antes do prazo; após 7 dias, a exclusão é definitiva e não pode ser desfeita. Enviaremos um e-mail final quando a exclusão for concluída.',
-			'perfil.excluirOQueSeraApagadoTitulo' => 'O QUE SERÁ APAGADO PERMANENTEMENTE',
-			'perfil.excluirPerdaEcossistema' => 'Sua conta de acesso e perfil público em todo o ecossistema (Aresta Climb, Fixalog e Aresta Editor), incluindo nome, clube/associação, ID público e vínculo com Google, Apple ou e-mail.',
-			'perfil.excluirPerdaFoto' => 'Sua foto de perfil será removida permanentemente dos nossos servidores após o prazo de 7 dias.',
-			'perfil.excluirPerdaInteracoes' => 'Todos os seus votos de grau, comentários de beta e alertas de segurança enviados pelo app ficam ocultos em até 30 minutos e são apagados permanentemente após 7 dias.',
-			'perfil.excluirPerdaCadernetaVazia' => 'Toda a sua caderneta privada de ascensões na nuvem e neste dispositivo.',
-			'perfil.excluirPerdaCadernetaComDados' => ({required Object cadenas, required Object tentativas, required Object vias}) => 'Toda a sua caderneta privada na nuvem e neste dispositivo (cadenas: ${cadenas} · tentativas: ${tentativas} · vias: ${vias}).',
-			'perfil.excluirOQuePermaneceTitulo' => 'O QUE PERMANECE',
-			'perfil.excluirPermaneceContribuicoes' => 'Contribuições públicas enviadas ao GitHub — croquis sob licença ODbL 1.0, código-fonte sob licença MPL 2.0 e issues públicas — permanecem no histórico aberto do projeto.',
-			'perfil.excluirPermaneceCroquisOffline' => 'Os croquis baixados offline continuam salvos neste aparelho.',
-			'perfil.excluirCheckboxCiencia' => 'Entendo que minha conta, caderneta e interações no app serão apagadas permanentemente após 7 dias e que, após esse prazo, esta ação NÃO pode ser desfeita.',
-			'perfil.excluirInstrucaoNome' => 'Para confirmar, digite seu nome de perfil abaixo:',
-			'perfil.excluirInstrucaoPalavraChave' => 'Para confirmar, digite a palavra abaixo:',
+			'perfil.privacidadeZonaPerigo' => 'Zona de perigo',
+			'perfil.excluirIntroducaoTitulo' => 'Solicitar exclusão da conta',
+			'perfil.excluirIntroducaoCorpo' => 'Nada é apagado na hora. Sua conta entra em pausa por 7 dias e você pode cancelar entrando de novo. Depois disso, tudo é apagado sem volta e avisamos por e-mail.',
+			'perfil.excluirOQueSeraApagadoTitulo' => 'O que será apagado após 7 dias',
+			'perfil.excluirPerdaEcossistema' => 'Conta, perfil e foto (Aresta Climb, Fixalog e Editor) — sessões saem na hora.',
+			'perfil.excluirPerdaInteracoes' => 'Votos, comentários e alertas do app (ocultos em até 30 min).',
+			'perfil.excluirPerdaCadernetaVazia' => 'Sua caderneta privada na nuvem e neste aparelho.',
+			'perfil.excluirPerdaCadernetaComDados' => ({required Object cadenas, required Object tentativas, required Object vias}) => 'Caderneta privada (${cadenas} cadenas · ${tentativas} tentativas · ${vias} vias).',
+			'perfil.excluirOQuePermaneceTitulo' => 'O que continua',
+			'perfil.excluirPermaneceContribuicoes' => 'Contribuições públicas no GitHub (ODbL 1.0 / MPL 2.0) continuam lá.',
+			'perfil.excluirPermaneceCroquisOffline' => 'Croquis offline continuam neste aparelho.',
+			'perfil.excluirCheckboxCiencia' => 'Entendo que após 7 dias a exclusão não pode ser desfeita.',
+			'perfil.excluirInstrucaoNome' => 'Digite seu nome de perfil para confirmar:',
+			'perfil.excluirInstrucaoPalavraChave' => 'Digite a palavra abaixo para confirmar:',
 			'perfil.excluirCampoHint' => ({required Object alvo}) => 'Digite "${alvo}"',
 			'perfil.excluirBtnDefinitivo' => 'Agendar exclusão em 7 dias',
 			'perfil.excluirEmAndamento' => 'Agendando exclusão da conta...',

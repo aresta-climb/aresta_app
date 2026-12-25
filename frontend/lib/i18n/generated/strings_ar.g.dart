@@ -804,7 +804,7 @@ class _Translations$perfil$ar extends Translations$perfil$pt_BR {
 	@override String get alterarFoto => 'تغيير صورة الملف الشخصي';
 	@override String get nomeAtletaLabel => 'اسم المتسلق';
 	@override String get privacidadeTitulo => 'البيانات والخصوصية';
-	@override String get privacidadeCorpo => 'يحترم Aresta Climb سيادة بياناتك وخصوصيتك. سجل التسلق الخاص بك سري تمامًا. تستخدم المساهمات العامة لتقييم الدرجات وتنبيهات السلامة معرّف المؤلف العام فقط دون كشف بياناتك الشخصية.';
+	@override String get privacidadeCorpo => 'سجل تسلقك خاص تمامًا. تستخدم الأصوات والتعليقات والتنبيهات معرّفك العام فقط دون كشف بيانات شخصية.';
 	@override String get idPublicoLabel => 'معرّف المؤلف العام (NANOID)';
 	@override String get copiarIdTooltip => 'نسخ المعرّف العام';
 	@override String get sairPergunta => 'هل تريد تسجيل الخروج من حسابك؟';
@@ -818,20 +818,19 @@ class _Translations$perfil$ar extends Translations$perfil$pt_BR {
 	@override String get nomeObrigatorioErro => 'أدخل اسم العرض العام الخاص بك (حتى 50 حرفًا).';
 	@override String get concluirCadastroBtn => 'حفظ ومتابعة';
 	@override String get privacidadeZonaPerigo => 'منطقة الخطر';
-	@override String get excluirAlertaIrreversivelTitulo => 'حذف نهائي لا يمكن التراجع عنه بعد 7 أيام';
-	@override String get excluirAlertaIrreversivelCorpo => 'سيدخل حسابك فترة سماح مدتها 7 أيام وسيتم تسجيل خروج جميع الجلسات النشطة. يمكنك الإلغاء بتسجيل الدخول مجددًا قبل انتهاء المهلة؛ وبعد 7 أيام يصبح الحذف نهائيًا ولا يمكن التراجع عنه. سنرسل بريدًا إلكترونيًا للتأكيد عند اكتمال الحذف.';
-	@override String get excluirOQueSeraApagadoTitulo => 'ما الذي سيتم حذفه نهائيًا';
-	@override String get excluirPerdaEcossistema => 'حساب تسجيل الدخول وملفك العام في منظومة Aresta بالكامل (Aresta Climb وFixalog وAresta Editor)، بما في ذلك الاسم والنادي/الجمعية والمعرّف العام وربط Google أو Apple أو البريد الإلكتروني.';
-	@override String get excluirPerdaFoto => 'ستتم إزالة صورة ملفك الشخصي نهائيًا من خوادمنا بعد فترة السماح البالغة 7 أيام.';
-	@override String get excluirPerdaInteracoes => 'ستختفي جميع أصوات درجات الصعوبة وتعليقات بيتا وتنبيهات السلامة المرسلة من التطبيق خلال مدة تصل إلى 30 دقيقة وتُحذف نهائيًا بعد 7 أيام.';
-	@override String get excluirPerdaCadernetaVazia => 'سجل التسلق الخاص بك بالكامل في السحابة وعلى هذا الجهاز.';
-	@override String excluirPerdaCadernetaComDados({required Object cadenas, required Object tentativas, required Object vias}) => 'سجل التسلق الخاص بك بالكامل في السحابة وعلى هذا الجهاز (الإنجازات: ${cadenas} · المحاولات: ${tentativas} · المسارات: ${vias}).';
-	@override String get excluirOQuePermaneceTitulo => 'ما الذي سيبقى';
-	@override String get excluirPermaneceContribuicoes => 'تبقى المساهمات العامة المرسلة إلى GitHub — المخططات برخصة ODbL 1.0 والشيفرة المصدرية برخصة MPL 2.0 والبلاغات العامة — ضمن السجل المفتوح للمشروع.';
-	@override String get excluirPermaneceCroquisOffline => 'تبقى مخططات التسلق المحفوظة دون إنترنت على هذا الجهاز.';
-	@override String get excluirCheckboxCiencia => 'أدرك أن حسابي وسجل تسلقي وتفاعلاتي في التطبيق ستُحذف نهائيًا بعد 7 أيام، وبعد انتهاء المهلة لا يمكن التراجع عن هذا الإجراء.';
-	@override String get excluirInstrucaoNome => 'للتأكيد، اكتب اسم ملفك الشخصي أدناه:';
-	@override String get excluirInstrucaoPalavraChave => 'للتأكيد، اكتب الكلمة أدناه:';
+	@override String get excluirIntroducaoTitulo => 'طلب حذف الحساب';
+	@override String get excluirIntroducaoCorpo => 'لا يُحذف شيء فورًا. يتوقف حسابك مؤقتًا لمدة 7 أيام ويمكنك الإلغاء بتسجيل الدخول مجددًا. بعد ذلك يُحذف كل شيء نهائيًا ونرسل لك بريدًا للتأكيد.';
+	@override String get excluirOQueSeraApagadoTitulo => 'ما الذي سيُحذف بعد 7 أيام';
+	@override String get excluirPerdaEcossistema => 'الحساب والملف الشخصي والصورة (Aresta Climb وFixalog وEditor) — وتُغلق الجلسات فورًا.';
+	@override String get excluirPerdaInteracoes => 'الأصوات والتعليقات والتنبيهات في التطبيق (تختفي خلال 30 دقيقة).';
+	@override String get excluirPerdaCadernetaVazia => 'سجل التسلق الخاص بك في السحابة وعلى هذا الجهاز.';
+	@override String excluirPerdaCadernetaComDados({required Object cadenas, required Object tentativas, required Object vias}) => 'سجل التسلق الخاص (${cadenas} إنجازات · ${tentativas} محاولات · ${vias} مسارات).';
+	@override String get excluirOQuePermaneceTitulo => 'ما الذي يبقى';
+	@override String get excluirPermaneceContribuicoes => 'المساهمات العامة على GitHub (رخصتا ODbL 1.0 وMPL 2.0) تبقى هناك.';
+	@override String get excluirPermaneceCroquisOffline => 'تبقى المخططات المحفوظة دون إنترنت على هذا الجهاز.';
+	@override String get excluirCheckboxCiencia => 'أدرك أن الحذف بعد 7 أيام لا يمكن التراجع عنه.';
+	@override String get excluirInstrucaoNome => 'اكتب اسم ملفك الشخصي للتأكيد:';
+	@override String get excluirInstrucaoPalavraChave => 'اكتب الكلمة أدناه للتأكيد:';
 	@override String excluirCampoHint({required Object alvo}) => 'اكتب "${alvo}"';
 	@override String get excluirBtnDefinitivo => 'جدولة الحذف خلال 7 أيام';
 	@override String get excluirEmAndamento => 'جارٍ جدولة حذف الحساب...';
@@ -1638,7 +1637,7 @@ extension on TranslationsAr {
 			_ => null,
 		} ?? switch (path) {
 			'perfil.privacidadeTitulo' => 'البيانات والخصوصية',
-			'perfil.privacidadeCorpo' => 'يحترم Aresta Climb سيادة بياناتك وخصوصيتك. سجل التسلق الخاص بك سري تمامًا. تستخدم المساهمات العامة لتقييم الدرجات وتنبيهات السلامة معرّف المؤلف العام فقط دون كشف بياناتك الشخصية.',
+			'perfil.privacidadeCorpo' => 'سجل تسلقك خاص تمامًا. تستخدم الأصوات والتعليقات والتنبيهات معرّفك العام فقط دون كشف بيانات شخصية.',
 			'perfil.idPublicoLabel' => 'معرّف المؤلف العام (NANOID)',
 			'perfil.copiarIdTooltip' => 'نسخ المعرّف العام',
 			'perfil.sairPergunta' => 'هل تريد تسجيل الخروج من حسابك؟',
@@ -1652,20 +1651,19 @@ extension on TranslationsAr {
 			'perfil.nomeObrigatorioErro' => 'أدخل اسم العرض العام الخاص بك (حتى 50 حرفًا).',
 			'perfil.concluirCadastroBtn' => 'حفظ ومتابعة',
 			'perfil.privacidadeZonaPerigo' => 'منطقة الخطر',
-			'perfil.excluirAlertaIrreversivelTitulo' => 'حذف نهائي لا يمكن التراجع عنه بعد 7 أيام',
-			'perfil.excluirAlertaIrreversivelCorpo' => 'سيدخل حسابك فترة سماح مدتها 7 أيام وسيتم تسجيل خروج جميع الجلسات النشطة. يمكنك الإلغاء بتسجيل الدخول مجددًا قبل انتهاء المهلة؛ وبعد 7 أيام يصبح الحذف نهائيًا ولا يمكن التراجع عنه. سنرسل بريدًا إلكترونيًا للتأكيد عند اكتمال الحذف.',
-			'perfil.excluirOQueSeraApagadoTitulo' => 'ما الذي سيتم حذفه نهائيًا',
-			'perfil.excluirPerdaEcossistema' => 'حساب تسجيل الدخول وملفك العام في منظومة Aresta بالكامل (Aresta Climb وFixalog وAresta Editor)، بما في ذلك الاسم والنادي/الجمعية والمعرّف العام وربط Google أو Apple أو البريد الإلكتروني.',
-			'perfil.excluirPerdaFoto' => 'ستتم إزالة صورة ملفك الشخصي نهائيًا من خوادمنا بعد فترة السماح البالغة 7 أيام.',
-			'perfil.excluirPerdaInteracoes' => 'ستختفي جميع أصوات درجات الصعوبة وتعليقات بيتا وتنبيهات السلامة المرسلة من التطبيق خلال مدة تصل إلى 30 دقيقة وتُحذف نهائيًا بعد 7 أيام.',
-			'perfil.excluirPerdaCadernetaVazia' => 'سجل التسلق الخاص بك بالكامل في السحابة وعلى هذا الجهاز.',
-			'perfil.excluirPerdaCadernetaComDados' => ({required Object cadenas, required Object tentativas, required Object vias}) => 'سجل التسلق الخاص بك بالكامل في السحابة وعلى هذا الجهاز (الإنجازات: ${cadenas} · المحاولات: ${tentativas} · المسارات: ${vias}).',
-			'perfil.excluirOQuePermaneceTitulo' => 'ما الذي سيبقى',
-			'perfil.excluirPermaneceContribuicoes' => 'تبقى المساهمات العامة المرسلة إلى GitHub — المخططات برخصة ODbL 1.0 والشيفرة المصدرية برخصة MPL 2.0 والبلاغات العامة — ضمن السجل المفتوح للمشروع.',
-			'perfil.excluirPermaneceCroquisOffline' => 'تبقى مخططات التسلق المحفوظة دون إنترنت على هذا الجهاز.',
-			'perfil.excluirCheckboxCiencia' => 'أدرك أن حسابي وسجل تسلقي وتفاعلاتي في التطبيق ستُحذف نهائيًا بعد 7 أيام، وبعد انتهاء المهلة لا يمكن التراجع عن هذا الإجراء.',
-			'perfil.excluirInstrucaoNome' => 'للتأكيد، اكتب اسم ملفك الشخصي أدناه:',
-			'perfil.excluirInstrucaoPalavraChave' => 'للتأكيد، اكتب الكلمة أدناه:',
+			'perfil.excluirIntroducaoTitulo' => 'طلب حذف الحساب',
+			'perfil.excluirIntroducaoCorpo' => 'لا يُحذف شيء فورًا. يتوقف حسابك مؤقتًا لمدة 7 أيام ويمكنك الإلغاء بتسجيل الدخول مجددًا. بعد ذلك يُحذف كل شيء نهائيًا ونرسل لك بريدًا للتأكيد.',
+			'perfil.excluirOQueSeraApagadoTitulo' => 'ما الذي سيُحذف بعد 7 أيام',
+			'perfil.excluirPerdaEcossistema' => 'الحساب والملف الشخصي والصورة (Aresta Climb وFixalog وEditor) — وتُغلق الجلسات فورًا.',
+			'perfil.excluirPerdaInteracoes' => 'الأصوات والتعليقات والتنبيهات في التطبيق (تختفي خلال 30 دقيقة).',
+			'perfil.excluirPerdaCadernetaVazia' => 'سجل التسلق الخاص بك في السحابة وعلى هذا الجهاز.',
+			'perfil.excluirPerdaCadernetaComDados' => ({required Object cadenas, required Object tentativas, required Object vias}) => 'سجل التسلق الخاص (${cadenas} إنجازات · ${tentativas} محاولات · ${vias} مسارات).',
+			'perfil.excluirOQuePermaneceTitulo' => 'ما الذي يبقى',
+			'perfil.excluirPermaneceContribuicoes' => 'المساهمات العامة على GitHub (رخصتا ODbL 1.0 وMPL 2.0) تبقى هناك.',
+			'perfil.excluirPermaneceCroquisOffline' => 'تبقى المخططات المحفوظة دون إنترنت على هذا الجهاز.',
+			'perfil.excluirCheckboxCiencia' => 'أدرك أن الحذف بعد 7 أيام لا يمكن التراجع عنه.',
+			'perfil.excluirInstrucaoNome' => 'اكتب اسم ملفك الشخصي للتأكيد:',
+			'perfil.excluirInstrucaoPalavraChave' => 'اكتب الكلمة أدناه للتأكيد:',
 			'perfil.excluirCampoHint' => ({required Object alvo}) => 'اكتب "${alvo}"',
 			'perfil.excluirBtnDefinitivo' => 'جدولة الحذف خلال 7 أيام',
 			'perfil.excluirEmAndamento' => 'جارٍ جدولة حذف الحساب...',
