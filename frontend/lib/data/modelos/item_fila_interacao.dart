@@ -4,12 +4,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 import '../../aresta_api/openapi/generated/dart/interacoes_comunidade.dart';
-import '../../utils/calculadora_delta_grau.dart';
 import '../../utils/gerador_uid.dart';
 import 'interacao_via.dart';
 import 'tipo_ascensao.dart';
 
-/// Tipos canônicos de eventos na tabela `public.fila_interacoes` do Supabase.
+export 'consolidador_interacoes_fila.dart';
+
+/// Tipos canônicos de eventos na tabela `public.interacoes_comunidade` do Supabase.
 enum TipoFilaInteracao {
   /// Sugestão democrática de grau (`delta_grau` `-2..+2` e/ou `grau_sugerido`).
   votoGrau('VOTO_GRAU'),
@@ -23,12 +24,12 @@ enum TipoFilaInteracao {
   /// Confirmação *"Ainda está lá?"* (`alerta_ativo = true` ou `false`).
   confirmacaoAlerta('CONFIRMACAO_ALERTA');
 
-  /// Valor textual persistido na coluna `tipo` de `public.fila_interacoes`.
+  /// Valor textual persistido na coluna `tipo` de `public.interacoes_comunidade`.
   final String codigoBanco;
 
   const TipoFilaInteracao(this.codigoBanco);
 
-  /// Indica se a política RLS (`fila_interacoes_insercao_autenticada`) exige JWT autenticado
+  /// Indica se a política RLS (`interacoes_comunidade_insercao_autenticada`) exige JWT autenticado
   /// e vínculo válido em `public.perfis` (obrigatório para todos os tipos de escrita comunitária).
   bool get exigeContaAutenticada => true;
 
@@ -47,7 +48,7 @@ enum TipoFilaInteracao {
   }
 }
 
-/// Representação imutável e validada de uma linha em `public.fila_interacoes`.
+/// Representação imutável e validada de uma linha em `public.interacoes_comunidade`.
 ///
 /// Projetada tanto para o tráfego PostgREST (`SELECT`/`INSERT`) quanto para a fila
 /// persistente local (*offline outbox*) quando o escalador está sem sinal na rocha.
@@ -55,6 +56,9 @@ enum TipoFilaInteracao {
 class ItemFilaInteracao {
   /// Identificador local ou remoto do registro.
   final String id;
+
+  /// Identificador canônico (`id_slug`) do pico ao qual a escalada pertence (`^[A-Za-z0-9_-]{1,128}$`).
+  final String picoId;
 
   /// NanoID 14c público do autor (sem expor `user_id` privado).
   final String autorIdPublico;
@@ -97,6 +101,7 @@ class ItemFilaInteracao {
 
   const ItemFilaInteracao._({
     required this.id,
+    required this.picoId,
     required this.autorIdPublico,
     required this.autorNomePublico,
     this.autorAvatarUrl,
@@ -115,6 +120,7 @@ class ItemFilaInteracao {
   /// Constrói um evento validado de `VOTO_GRAU`.
   factory ItemFilaInteracao.votoGrau({
     String? id,
+    required String picoId,
     required String autorIdPublico,
     required String autorNomePublico,
     required String escaladaUid,
@@ -123,6 +129,7 @@ class ItemFilaInteracao {
     TipoAscensao? tipoAscensao,
     DateTime? criadoEm,
   }) {
+    validarPicoIdSeguro(picoId);
     _exigirUidValido(autorIdPublico, 'autorIdPublico');
     _exigirUidValido(escaladaUid, 'escaladaUid');
     if (deltaGrau < -2 || deltaGrau > 2) {
@@ -134,6 +141,7 @@ class ItemFilaInteracao {
     }
     return ItemFilaInteracao._(
       id: id ?? gerarUid(),
+      picoId: picoId,
       autorIdPublico: autorIdPublico,
       autorNomePublico: _normalizarNome(autorNomePublico),
       escaladaUid: escaladaUid,
@@ -148,6 +156,7 @@ class ItemFilaInteracao {
   /// Constrói um evento validado de `COMENTARIO` público (`1..280` caracteres).
   factory ItemFilaInteracao.comentario({
     String? id,
+    required String picoId,
     required String autorIdPublico,
     required String autorNomePublico,
     String? autorAvatarUrl,
@@ -156,6 +165,7 @@ class ItemFilaInteracao {
     TipoAscensao? tipoAscensao,
     DateTime? criadoEm,
   }) {
+    validarPicoIdSeguro(picoId);
     _exigirUidValido(autorIdPublico, 'autorIdPublico');
     _exigirUidValido(escaladaUid, 'escaladaUid');
     final limpo = textoComentario.trim();
@@ -168,6 +178,7 @@ class ItemFilaInteracao {
     }
     return ItemFilaInteracao._(
       id: id ?? const Uuid().v4(),
+      picoId: picoId,
       autorIdPublico: autorIdPublico,
       autorNomePublico: _normalizarNome(autorNomePublico),
       autorAvatarUrl: _normalizarAvatar(autorAvatarUrl),
@@ -182,6 +193,7 @@ class ItemFilaInteracao {
   /// Constrói um evento validado de `ALERTA_SEGURANCA` estilo Waze.
   factory ItemFilaInteracao.alertaSeguranca({
     String? id,
+    required String picoId,
     required String autorIdPublico,
     required String autorNomePublico,
     required String escaladaUid,
@@ -190,6 +202,7 @@ class ItemFilaInteracao {
     String? detalhe,
     DateTime? criadoEm,
   }) {
+    validarPicoIdSeguro(picoId);
     _exigirUidValido(autorIdPublico, 'autorIdPublico');
     _exigirUidValido(escaladaUid, 'escaladaUid');
     _exigirUidValido(alertaAlvoUid, 'alertaAlvoUid');
@@ -204,6 +217,7 @@ class ItemFilaInteracao {
     }
     return ItemFilaInteracao._(
       id: id ?? alertaAlvoUid,
+      picoId: picoId,
       autorIdPublico: autorIdPublico,
       autorNomePublico: _normalizarNome(autorNomePublico),
       escaladaUid: escaladaUid,
@@ -220,6 +234,7 @@ class ItemFilaInteracao {
   /// Constrói um evento validado de `CONFIRMACAO_ALERTA` (*"Ainda está lá?"*).
   factory ItemFilaInteracao.confirmacaoAlerta({
     String? id,
+    required String picoId,
     required String autorIdPublico,
     required String autorNomePublico,
     required String escaladaUid,
@@ -227,11 +242,13 @@ class ItemFilaInteracao {
     required bool alertaAtivo,
     DateTime? criadoEm,
   }) {
+    validarPicoIdSeguro(picoId);
     _exigirUidValido(autorIdPublico, 'autorIdPublico');
     _exigirUidValido(escaladaUid, 'escaladaUid');
     _exigirUidValido(alertaAlvoUid, 'alertaAlvoUid');
     return ItemFilaInteracao._(
       id: id ?? gerarUid(),
+      picoId: picoId,
       autorIdPublico: autorIdPublico,
       autorNomePublico: _normalizarNome(autorNomePublico),
       escaladaUid: escaladaUid,
@@ -242,21 +259,28 @@ class ItemFilaInteracao {
     );
   }
 
-  /// Reconstrói [ItemFilaInteracao] a partir do DTO canônico [LinhaFilaInteracaoPostgrest].
-  factory ItemFilaInteracao.deContrato(LinhaFilaInteracaoPostgrest contrato) =>
-      ItemFilaInteracao.fromJson(contrato.toJson());
+  /// Reconstrói [ItemFilaInteracao] a partir do DTO canônico [LinhaInteracaoComunidadePostgrest].
+  factory ItemFilaInteracao.deContrato(
+    LinhaInteracaoComunidadePostgrest contrato,
+  ) => ItemFilaInteracao.fromJson(contrato.toJson());
 
-  /// Converte para o DTO canônico [LinhaFilaInteracaoPostgrest] do `aresta_api`.
-  LinhaFilaInteracaoPostgrest paraContrato({
+  /// Converte para o DTO canônico [LinhaInteracaoComunidadePostgrest] do `aresta_api`.
+  LinhaInteracaoComunidadePostgrest paraContrato({
     bool incluirId = true,
     bool incluirAvatarLocal = false,
-  }) =>
-      LinhaFilaInteracaoPostgrest.fromJson(
-        toJson(incluirId: incluirId, incluirAvatarLocal: incluirAvatarLocal),
-      );
+  }) => LinhaInteracaoComunidadePostgrest.fromJson(
+    toJson(incluirId: incluirId, incluirAvatarLocal: incluirAvatarLocal),
+  );
 
   /// Reconstrói [ItemFilaInteracao] a partir de JSON PostgREST ou cache local.
   factory ItemFilaInteracao.fromJson(Map<String, dynamic> json) {
+    final picoIdBruto = json['pico_id'];
+    if (picoIdBruto is! String) {
+      throw const FormatException(
+        'Campo obrigatório pico_id ausente ou inválido em ItemFilaInteracao.',
+      );
+    }
+    validarPicoIdSeguro(picoIdBruto);
     final tipo = TipoFilaInteracao.deCodigoBanco(json['tipo'] as String);
     final catTexto = json['categoria_alerta'] as String?;
     final codAscensao = json['tipo_ascensao'] as int?;
@@ -265,6 +289,7 @@ class ItemFilaInteracao {
 
     return ItemFilaInteracao._(
       id: (idBruto != null && idBruto.isNotEmpty) ? idBruto : gerarUid(),
+      picoId: picoIdBruto,
       autorIdPublico: json['autor_id_publico'] as String,
       autorNomePublico: _normalizarNome(json['autor_nome_publico'] as String?),
       autorAvatarUrl: _normalizarAvatar(json['autor_avatar_url'] as String?),
@@ -287,7 +312,7 @@ class ItemFilaInteracao {
     );
   }
 
-  /// Converte para o payload exato aceito por `INSERT INTO public.fila_interacoes`.
+  /// Converte para o payload exato aceito por `INSERT INTO public.interacoes_comunidade`.
   ///
   /// Quando [incluirAvatarLocal] é `true` (cache offline em disco), preserva `autor_avatar_url`
   /// sem enviá-lo em inserções PostgREST que não exijam a coluna no schema remoto.
@@ -297,6 +322,7 @@ class ItemFilaInteracao {
   }) {
     return <String, dynamic>{
       if (incluirId) 'id': id,
+      'pico_id': picoId,
       'autor_id_publico': autorIdPublico,
       'autor_nome_publico': autorNomePublico,
       if (incluirAvatarLocal && autorAvatarUrl != null)
@@ -311,7 +337,6 @@ class ItemFilaInteracao {
       if (deltaGrau != null) 'delta_grau': deltaGrau,
       if (tipoAscensao != null) 'tipo_ascensao': tipoAscensao!.codigo,
       if (textoComentario != null) 'texto_comentario': textoComentario,
-      'status': 'PENDENTE',
       'criado_em': criadoEm.toUtc().toIso8601String(),
     };
   }
@@ -333,6 +358,7 @@ class ItemFilaInteracao {
     _exigirUidValido(autorIdPublico, 'autorIdPublico');
     return ItemFilaInteracao._(
       id: id,
+      picoId: picoId,
       autorIdPublico: autorIdPublico,
       autorNomePublico: _normalizarNome(autorNomePublico),
       autorAvatarUrl: autorAvatarUrl,
@@ -361,6 +387,7 @@ class ItemFilaInteracao {
     }
     return ItemFilaInteracao._(
       id: id,
+      picoId: picoId,
       autorIdPublico: autorIdPublico,
       autorNomePublico: autorNomePublico,
       autorAvatarUrl: autorAvatarUrl,
@@ -393,6 +420,7 @@ class ItemFilaInteracao {
     }
     return ItemFilaInteracao._(
       id: id,
+      picoId: picoId,
       autorIdPublico: autorIdPublico,
       autorNomePublico: autorNomePublico,
       autorAvatarUrl: autorAvatarUrl,
@@ -433,216 +461,4 @@ class ItemFilaInteracao {
     }
     return limpo.length > 50 ? limpo.substring(0, 50) : limpo;
   }
-}
-
-/// Redutor puro que projeta os eventos cronológicos de `fila_interacoes` em [DadosComunidadeVia],
-/// garantindo deduplicação estrita de 1 confirmação positiva por `autorIdPublico` em cada alerta.
-DadosComunidadeVia consolidarItensFilaEmDadosComunidade(
-  Iterable<ItemFilaInteracao> itens, {
-  int? codigoGrauOficial,
-  required bool ehBoulder,
-  Map<String, String> avataresPorAutor = const {},
-}) {
-  final ordenados = itens.toList()
-    ..sort((a, b) => a.criadoEm.compareTo(b.criadoEm));
-
-  final votosPorAutor = <String, ({int? deltaGrau, int? grauSugerido})>{};
-  final comentarios = <ComentarioComunidadeVia>[];
-
-  for (final item in ordenados) {
-    switch (item.tipo) {
-      case TipoFilaInteracao.votoGrau:
-        if (item.tipoAscensao == null || item.tipoAscensao!.isCadena) {
-          votosPorAutor[item.autorIdPublico] = (
-            deltaGrau: item.deltaGrau,
-            grauSugerido: item.grauSugerido,
-          );
-        }
-      case TipoFilaInteracao.comentario:
-        final texto = item.textoComentario?.trim();
-        if (texto != null && texto.isNotEmpty) {
-          comentarios.insert(
-            0,
-            ComentarioComunidadeVia(
-              uid: item.id.trim(),
-              autorIdPublico: item.autorIdPublico,
-              autorNomePublico: item.autorNomePublico,
-              autorAvatarUrl:
-                  item.autorAvatarUrl ?? avataresPorAutor[item.autorIdPublico],
-              criadoEm: item.criadoEm,
-              estiloAscensao: item.tipoAscensao,
-              texto: texto,
-            ),
-          );
-        }
-      case TipoFilaInteracao.alertaSeguranca:
-      case TipoFilaInteracao.confirmacaoAlerta:
-        break;
-    }
-  }
-
-  final alertasAtivos = _consolidarEpisodiosDeAlerta(ordenados)
-      .where((ep) => ep.ativo)
-      .map((ep) => ep.alerta)
-      .toList()
-      .reversed
-      .toList(growable: false);
-
-  return DadosComunidadeVia(
-    consensoGrau: consolidarConsensoDeVotos(
-      votos: votosPorAutor.values.toList(growable: false),
-      codigoGrauOficial: codigoGrauOficial,
-      ehBoulder: ehBoulder,
-    ),
-    alertasAtivos: alertasAtivos,
-    comentarios: List.unmodifiable(comentarios),
-  );
-}
-
-class _EpisodioAlertaConsolidado {
-  AlertaSegurancaVia alerta;
-  bool ativo = true;
-  DateTime ultimaInteracaoEm;
-
-  _EpisodioAlertaConsolidado({
-    required this.alerta,
-    required this.ultimaInteracaoEm,
-  });
-}
-
-List<_EpisodioAlertaConsolidado> _consolidarEpisodiosDeAlerta(
-  List<ItemFilaInteracao> eventosOrdenados, {
-  String? autorFoco,
-}) {
-  final episodios = <_EpisodioAlertaConsolidado>[];
-  final aliasParaPrincipal = <String, String>{};
-
-  for (final ev in eventosOrdenados) {
-    if (ev.tipo == TipoFilaInteracao.alertaSeguranca) {
-      final cat = ev.categoriaAlerta;
-      final uid = ev.alertaAlvoUid;
-      if (cat == null || uid == null) continue;
-      final idxAtivo = episodios.indexWhere(
-        (ep) => ep.ativo && ep.alerta.categoria == cat,
-      );
-      if (idxAtivo >= 0) {
-        final ep = episodios[idxAtivo];
-        aliasParaPrincipal[uid] = ep.alerta.uid;
-        final jaContou = ep.alerta.jaConfirmadoPor(ev.autorIdPublico);
-        ep.alerta = ep.alerta.copyWith(
-          confirmacoesAtivas: jaContou
-              ? ep.alerta.confirmacoesAtivas
-              : ep.alerta.confirmacoesAtivas + 1,
-          confirmadoresUids: {...ep.alerta.confirmadoresUids, ev.autorIdPublico},
-          detalhe: ev.textoComentario ?? ep.alerta.detalhe,
-        );
-        if (ev.autorIdPublico == autorFoco) {
-          ep.ultimaInteracaoEm = ev.criadoEm;
-        }
-      } else {
-        aliasParaPrincipal[uid] = uid;
-        episodios.add(
-          _EpisodioAlertaConsolidado(
-            alerta: AlertaSegurancaVia.criar(
-              uid: uid,
-              escaladaUid: ev.escaladaUid,
-              categoria: cat,
-              detalhe: ev.textoComentario,
-              autorIdPublico: ev.autorIdPublico,
-              autorNomePublico: ev.autorNomePublico,
-              criadoEm: ev.criadoEm,
-            ),
-            ultimaInteracaoEm: ev.criadoEm,
-          ),
-        );
-      }
-    } else if (ev.tipo == TipoFilaInteracao.confirmacaoAlerta) {
-      final alvoBruto = ev.alertaAlvoUid;
-      final ativo = ev.alertaAtivo;
-      if (alvoBruto == null || ativo == null) continue;
-      final alvoUid = aliasParaPrincipal[alvoBruto] ?? alvoBruto;
-      final idx = episodios.lastIndexWhere(
-        (ep) => ep.ativo && ep.alerta.uid == alvoUid,
-      );
-      if (idx >= 0) {
-        final ep = episodios[idx];
-        if (ativo) {
-          if (!ep.alerta.jaConfirmadoPor(ev.autorIdPublico)) {
-            ep.alerta = ep.alerta.copyWith(
-              confirmacoesAtivas: ep.alerta.confirmacoesAtivas + 1,
-              confirmadoresUids: {
-                ...ep.alerta.confirmadoresUids,
-                ev.autorIdPublico,
-              },
-            );
-          }
-          if (ev.autorIdPublico == autorFoco) {
-            ep.ultimaInteracaoEm = ev.criadoEm;
-          }
-        } else {
-          ep.ativo = false;
-          ep.ultimaInteracaoEm = ev.criadoEm;
-        }
-      }
-    }
-  }
-  return episodios;
-}
-
-/// Consolida todos os alertas criados (`CRIADO POR VOCÊ`) ou confirmados (`CONFIRMADO (+1)`) por
-/// [autorIdPublico] para exibição rápida na `CadernetaPage`, ordenando ativos primeiro.
-List<AlertaContribuidoCaderneta> consolidarAlertasContribuidosPeloAutor(
-  Iterable<ItemFilaInteracao> itens, {
-  required String autorIdPublico,
-}) {
-  final autorLimpo = autorIdPublico.trim();
-  if (autorLimpo.isEmpty) return const [];
-
-  final porVia = <String, List<ItemFilaInteracao>>{};
-  for (final item in itens) {
-    if (item.tipo == TipoFilaInteracao.alertaSeguranca ||
-        item.tipo == TipoFilaInteracao.confirmacaoAlerta) {
-      porVia.putIfAbsent(item.escaladaUid, () => <ItemFilaInteracao>[]).add(item);
-    }
-  }
-
-  final resultado = <AlertaContribuidoCaderneta>[];
-
-  for (final eventosVia in porVia.values) {
-    eventosVia.sort((a, b) => a.criadoEm.compareTo(b.criadoEm));
-    final episodios = _consolidarEpisodiosDeAlerta(
-      eventosVia,
-      autorFoco: autorLimpo,
-    );
-
-    for (final ep in episodios) {
-      if (ep.alerta.foiCriadoPor(autorLimpo)) {
-        resultado.add(
-          AlertaContribuidoCaderneta(
-            alerta: ep.alerta,
-            papel: PapelContribuicaoAlerta.criadoPorMim,
-            ativo: ep.ativo,
-            ultimaInteracaoEm: ep.ultimaInteracaoEm,
-          ),
-        );
-      } else if (ep.alerta.jaConfirmadoPor(autorLimpo)) {
-        resultado.add(
-          AlertaContribuidoCaderneta(
-            alerta: ep.alerta,
-            papel: PapelContribuicaoAlerta.confirmadoPorMim,
-            ativo: ep.ativo,
-            ultimaInteracaoEm: ep.ultimaInteracaoEm,
-          ),
-        );
-      }
-    }
-  }
-
-  resultado.sort((a, b) {
-    if (a.ativo != b.ativo) {
-      return a.ativo ? -1 : 1;
-    }
-    return b.ultimaInteracaoEm.compareTo(a.ultimaInteracaoEm);
-  });
-  return List.unmodifiable(resultado);
 }

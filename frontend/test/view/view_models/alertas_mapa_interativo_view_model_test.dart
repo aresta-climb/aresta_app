@@ -127,6 +127,7 @@ void main() {
       );
 
       final vm = AlertasMapaInterativoViewModel(
+        picoId: 'pedra_do_bau',
         mapa: mapa,
         referenciasResolvidas: {
           refVia: ResolvedDataset(
@@ -187,6 +188,7 @@ void main() {
 
       // Edição e exclusão de alerta criado pelo próprio autor no mapa
       final meuAlertaMapa = await repoFake.reportarAlerta(
+        picoId: 'pedra_do_bau',
         escaladaUid: uidFarao,
         categoria: CategoriaAlertaSeguranca.protecaoPrecaria,
         detalhe: 'Chapeleta 1 solta',
@@ -354,6 +356,7 @@ void main() {
       RepositorioInteracoesViaMemoria.instancia = repoFake;
       addTearDown(RepositorioInteracoesViaMemoria.redefinirParaTestes);
       final vmPadrao = AlertasMapaInterativoViewModel(
+        picoId: 'pedra_do_bau',
         mapa: Mapa(),
         referenciasResolvidas: const {},
       );

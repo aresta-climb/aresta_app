@@ -56,6 +56,7 @@ void main() {
       final agora = DateTime.utc(2026, 11, 19, 12, 0);
       final alerta = AlertaSegurancaVia.criar(
         escaladaUid: 'x8siJek3FiG3aB',
+        picoId: '  serra_cipo  ',
         categoria: CategoriaAlertaSeguranca.fauna,
         detalhe: '  Enxame próximo à terceira chapeleta  ',
         autorNomePublico: 'Mariana Silva',
@@ -64,6 +65,7 @@ void main() {
 
       expect(alerta.uid.length, 14);
       expect(alerta.escaladaUid, 'x8siJek3FiG3aB');
+      expect(alerta.picoId, 'serra_cipo');
       expect(alerta.categoria, CategoriaAlertaSeguranca.fauna);
       expect(alerta.detalhe, 'Enxame próximo à terceira chapeleta');
       expect(alerta.autorNomePublico, 'Mariana Silva');
@@ -71,10 +73,12 @@ void main() {
       expect(alerta.confirmacoesAtivas, 1);
 
       final confirmado = alerta.copyWith(
+        picoId: 'pedra_do_bau',
         confirmacoesAtivas: 3,
         detalhe: 'Atualizado',
       );
       expect(confirmado.uid, alerta.uid);
+      expect(confirmado.picoId, 'pedra_do_bau');
       expect(confirmado.confirmacoesAtivas, 3);
       expect(confirmado.detalhe, 'Atualizado');
 
@@ -333,6 +337,19 @@ void main() {
         () => alertaParaLimpar.copyWith(detalhe: 'z' * 101),
         throwsArgumentError,
       );
+
+      final (comAlerta, alertaReportado, jaContribuira) =
+          const DadosComunidadeVia.vazio().comAlertaReportado(
+            escaladaUid: 'x8siJek3FiG3aB',
+            picoId: 'serra_cipo',
+            categoria: CategoriaAlertaSeguranca.fauna,
+            autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+            autorNomePublico: 'Mariana',
+            detalhe: 'Vespas',
+          );
+      expect(jaContribuira, isFalse);
+      expect(alertaReportado.picoId, 'serra_cipo');
+      expect(comAlerta.alertasAtivos.single.picoId, 'serra_cipo');
 
       expect(ConsensoGrauVia.minimoVotosParaExibicao, 3);
       expect(const ConsensoGrauVia.vazio().possuiConsensoMinimo, isFalse);

@@ -56,6 +56,7 @@ class MockTelemetryService implements TelemetryService {
     String? modoAcesso,
     bool? primeiraVisita,
     int? duracaoMs,
+    String? detalhe,
   }) async {
     recordedEvents.add('acao_croqui');
     final params = <String, dynamic>{'id_croqui': idCroqui, 'acao': acao};
@@ -70,6 +71,9 @@ class MockTelemetryService implements TelemetryService {
     }
     if (duracaoMs != null) {
       params['duracao_ms'] = duracaoMs;
+    }
+    if (detalhe != null) {
+      params['detalhe'] = detalhe;
     }
     recordedParams['acao_croqui'] = params;
   }

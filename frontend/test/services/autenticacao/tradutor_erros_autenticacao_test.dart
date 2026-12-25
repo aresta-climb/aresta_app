@@ -103,6 +103,21 @@ void main() {
         traduzirMensagemServidorAutenticacao('access_denied', 'Padrão'),
         equals('Autenticação cancelada pelo escalador.'),
       );
+      for (final chave in const <String>[
+        'no api key',
+        'otp_disabled',
+        'bad_jwt',
+        'nonce',
+        'rate limit',
+        'for security purposes',
+        'invalid token',
+        'user_cancelled',
+      ]) {
+        expect(
+          traduzirMensagemServidorAutenticacao(chave, 'Padrão'),
+          isNot(equals(chave)),
+        );
+      }
       expect(
         traduzirMensagemServidorAutenticacao(
           '  Erro customizado em português  ',
@@ -294,6 +309,61 @@ void main() {
         isNull,
       );
       expect(extrairSegundosCooldownServidor(const <String, dynamic>{}), isNull);
+    });
+
+    test('extrairCodigoErroServidorAutenticacao respeita precedência error_code > String code > error e classifica revogação', () {
+      expect(
+        extrairCodigoErroServidorAutenticacao({
+          'code': 400,
+          'error_code': 'refresh_token_not_found',
+          'error': 'invalid_grant',
+        }),
+        equals('refresh_token_not_found'),
+      );
+      expect(
+        extrairCodigoErroServidorAutenticacao({
+          'code': 'PT404',
+          'error': 'ignored',
+        }),
+        equals('PT404'),
+      );
+      expect(
+        extrairCodigoErroServidorAutenticacao({
+          'code': 400,
+          'error': 'invalid_grant',
+        }),
+        equals('invalid_grant'),
+      );
+      expect(extrairCodigoErroServidorAutenticacao({'code': 500}), isNull);
+
+      expect(
+        ehSessaoRevogadaServidorAutenticacao(
+          statusCode: 400,
+          codigoErro: 'refresh_token_not_found',
+        ),
+        isTrue,
+      );
+      expect(
+        ehSessaoRevogadaServidorAutenticacao(
+          statusCode: 500,
+          codigoErro: 'refresh_token_not_found',
+        ),
+        isFalse,
+      );
+      expect(
+        ehSessaoRevogadaServidorAutenticacao(
+          statusCode: 400,
+          codigoErro: 'provider_disabled',
+        ),
+        isFalse,
+      );
+      expect(
+        ehSessaoRevogadaServidorAutenticacao(
+          statusCode: 401,
+          codigoErro: null,
+        ),
+        isFalse,
+      );
     });
   });
 }

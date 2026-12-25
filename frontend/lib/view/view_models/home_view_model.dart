@@ -173,8 +173,15 @@ class HomeViewModel extends ChangeNotifier {
   }
 
   /// Abre a tela de detalhes de um pico a partir do seu identificador único.
-  Future<void> abrirPico(BuildContext context, String picoId) async {
+  ///
+  /// O parâmetro [origem] identifica a seção exata da tela inicial que originou
+  /// a abertura (ex.: `'home_salvos_offline'` ou `'home_picos_proximos'`).
+  Future<void> abrirPico(
+    BuildContext context,
+    String picoId, {
+    required String origem,
+  }) async {
     if (datasetRepo.activeDataset.value == null) return;
-    await handlePicoSelection(context, datasetRepo, picoId, source: 'home');
+    await handlePicoSelection(context, datasetRepo, picoId, source: origem);
   }
 }

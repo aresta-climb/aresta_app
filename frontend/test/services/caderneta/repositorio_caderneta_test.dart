@@ -11,6 +11,7 @@ import 'package:frontend/data/modelos/tipo_escalada.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/cliente_cadenas_supabase.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
+import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../autenticacao/servico_autenticacao_fake.dart';
 import 'cliente_cadenas_supabase_fake.dart';
@@ -293,7 +294,7 @@ void main() {
       repoSinc = RepositorioCadernetaLocal(
         preferencias: prefs,
         clienteCadenas: clienteFake,
-        aoRenovarSessaoExpirada: () async {
+        aoReconciliarSessao: ({required bool forcarRenovacaoToken}) async {
           renovacoes401++;
           final novo = repoSinc.obterPerfil().copyWith(
             accessToken: 'jwt-renovado-$renovacoes401',
@@ -490,6 +491,90 @@ void main() {
           repoRecarregado.cadenasNotifier.value.map((c) => c.id),
           equals([novaCadenaEmVoo.id]),
         );
+      },
+    );
+
+    test(
+      'ignora sincronização em nuvem enquanto a conta está em carência de exclusão',
+      () async {
+        final prefs = await SharedPreferences.getInstance();
+        final clienteFake = ClienteCadenasFake();
+        final repoCarencia = RepositorioCadernetaLocal(
+          preferencias: prefs,
+          clienteCadenas: clienteFake,
+        );
+        await repoCarencia.inicializar();
+        await repoCarencia.salvarPerfil(
+          repoCarencia.obterPerfil().copyWith(
+            userId: 'uuid-carencia',
+            accessToken: 'jwt-carencia',
+            exclusaoAgendadaEm: DateTime.utc(2026, 12, 31, 4, 15),
+          ),
+        );
+
+        final reaberto = RepositorioCadernetaLocal(
+          preferencias: prefs,
+          clienteCadenas: clienteFake,
+        );
+        await reaberto.inicializar();
+        final cadena = Cadena.criar(
+          escaladaUid: 'x8siJek3FiG3aB',
+          dataAscensao: DateTime(2026, 12, 24),
+        );
+        await reaberto.salvarCadena(cadena);
+        await reaberto.excluirCadena(cadena.id);
+        await reaberto.sincronizarComNuvem();
+
+        expect(clienteFake.cadenasDaConta('uuid-carencia'), isEmpty);
+      },
+    );
+
+    test(
+      'trata HTTP 403 como sinal de reconciliação e encerra com logAviso sem Sentry quando conta entrou em carência',
+      () async {
+        AppLogger.resetForTesting();
+        addTearDown(AppLogger.resetForTesting);
+        final errosSentry = <String>[];
+        AppLogger.instance.aoRegistrarErroOuCrash =
+            (erro, st, msg, {required fatal}) => errosSentry.add(msg);
+
+        final prefs = await SharedPreferences.getInstance();
+        final clienteFake = ClienteCadenasFake()
+          ..filaErros.add(
+            const ExcecaoHttpCadenas(
+              codigoStatusHttp: 403,
+              message: 'RLS blocked during grace period',
+            ),
+          );
+
+        late RepositorioCadernetaLocal repo;
+        var reconciliou = 0;
+        repo = RepositorioCadernetaLocal(
+          preferencias: prefs,
+          clienteCadenas: clienteFake,
+          aoReconciliarSessao: ({required bool forcarRenovacaoToken}) async {
+            reconciliou++;
+            expect(forcarRenovacaoToken, isFalse);
+            final atualizado = repo.obterPerfil().copyWith(
+              exclusaoAgendadaEm: DateTime.utc(2026, 12, 31, 4, 15),
+            );
+            await repo.salvarPerfil(atualizado);
+            return atualizado;
+          },
+        );
+        await repo.inicializar();
+        await repo.salvarPerfil(
+          repo.obterPerfil().copyWith(
+            userId: 'uuid-403',
+            accessToken: 'jwt-403',
+          ),
+        );
+
+        await repo.sincronizarComNuvem();
+
+        expect(reconciliou, 1);
+        expect(repo.obterPerfil().estaEmCarenciaExclusao, isTrue);
+        expect(errosSentry, isEmpty);
       },
     );
   });

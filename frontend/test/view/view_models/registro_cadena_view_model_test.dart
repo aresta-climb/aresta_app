@@ -62,6 +62,7 @@ void main() {
       expect(vm.tipoAscensao, TipoAscensao.flash);
       expect(vm.tentativas, 3);
       expect(vm.podeDecrementarTentativas, isTrue);
+      expect(vm.dataAscensao, equals(data));
       expect(vm.dataAscensaoFormatada, '20/05/2026');
       expect(vm.notasPrivadas, 'Passada de calcanhar');
       expect(vm.grauSugerido, 4);
@@ -245,6 +246,7 @@ void main() {
         );
 
         final vm = RegistroCadenaViewModel(
+          picoId: 'serra_do_cipo',
           escaladaUid: 'x8siJek3FiG3aB',
           nomeEscalada: 'Via Deslize',
           grauSugerido: GrauVia_GrauVia.BR_7A.value,
@@ -297,6 +299,18 @@ void main() {
         expect(dadosVia.consensoGrau.grauSugerido, '7b');
         expect(dadosVia.comentarios, hasLength(1));
         expect(dadosVia.comentarios.single.texto, 'Chapeleta 3 longa, levar fita.');
+        expect(interacoesFake.picosRecebidos, contains('serra_do_cipo'));
+
+        // Falha rápido (StateError) se tentar publicar contribuição comunitária sem picoId
+        final vmSemPico = RegistroCadenaViewModel(
+          escaladaUid: 'x8siJek3FiG3aB',
+          nomeEscalada: 'Via Sem Pico',
+          exibirContribuicaoPublica: true,
+          repositorio: repositorio,
+          repositorioInteracoes: interacoesFake,
+        );
+        await expectLater(vmSemPico.salvar, throwsStateError);
+        vmSemPico.dispose();
       },
     );
 
@@ -314,6 +328,7 @@ void main() {
         );
 
         final vm = RegistroCadenaViewModel(
+          picoId: 'serra_do_cipo',
           escaladaUid: 'viaTentativa01',
           nomeEscalada: 'Projeto Duro',
           codigoGrauOficial: GrauVia_GrauVia.BR_8A.value,
@@ -352,6 +367,7 @@ void main() {
 
         // Salvar Tentativa COM comentário público registra apenas o beta textual, sem voto de grau
         final vmComBeta = RegistroCadenaViewModel(
+          picoId: 'serra_do_cipo',
           escaladaUid: 'viaTentativa01',
           nomeEscalada: 'Projeto Duro',
           tipoAscensaoPadrao: TipoAscensao.tentativa,

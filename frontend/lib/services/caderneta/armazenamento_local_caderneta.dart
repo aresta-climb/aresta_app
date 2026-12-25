@@ -216,8 +216,8 @@ class ArmazenamentoLocalCaderneta {
 
   /// Remove todas as ascensões, filas de mutação, perfil público e tokens do cofre seguro.
   Future<void> limparDadosLocais() async {
-    final prefs = _preferencias;
-    if (prefs == null) return;
+    await inicializar();
+    final prefs = _preferencias!;
     await prefs.remove(chaveCadenas);
     await prefs.remove(chaveIdsUpsertPendentes);
     await prefs.remove(chaveIdsExclusaoPendentes);

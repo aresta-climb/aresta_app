@@ -19,12 +19,16 @@ class SecaoCadernetaVia extends StatefulWidget {
   /// Escalada Protobuf exibida na página.
   final Escalada escalada;
 
+  /// Identificador canônico (`id_slug`) do pico pai encaminhado às contribuições comunitárias.
+  final String cragId;
+
   /// ViewModel opcional injetado externamente.
   final SecaoCadernetaViaViewModel? viewModel;
 
   const SecaoCadernetaVia({
     super.key,
     required this.escalada,
+    required this.cragId,
     this.viewModel,
   });
 
@@ -47,7 +51,10 @@ class _SecaoCadernetaViaState extends State<SecaoCadernetaVia> {
       _viewModel = widget.viewModel!;
       _gerenciaCicloVida = false;
     } else {
-      _viewModel = SecaoCadernetaViaViewModel(escalada: widget.escalada);
+      _viewModel = SecaoCadernetaViaViewModel(
+        escalada: widget.escalada,
+        cragId: widget.cragId,
+      );
       _gerenciaCicloVida = true;
     }
   }

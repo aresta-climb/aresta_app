@@ -1,0 +1,39 @@
+# Proposal: Carência de 7 Dias na Exclusão de Conta, Portão Bloqueante e Smoke CI (`aresta_app`)
+
+- **Governança PEA:** [PEA-0036](../../../frontend/lib/aresta_api/peas/PEA-0036-carencia-exclusao-conta-e-purga-total.md) (aprovada e integrada na `main` de `aresta_api` via `aresta-climb/aresta_api#36`).
+
+## Why
+
+Atualmente o aplicativo móvel (`aresta_app`) aciona `excluir_minha_conta` com remoção imediata e irreversível de avatar no R2 e da conta no Supabase, sem período de arrependimento, sem revogação global de sessões em outros aparelhos e sem limpeza da fila offline de interações comunitárias. Conforme a `PEA-0036`, o usuário precisa de uma carência reversível de **7 dias**: durante esse período as contribuições somem em poucos minutos, todas as sessões ativas são encerradas, os croquis baixados offline permanecem intactos e qualquer re-login em qualquer app do ecossistema é bloqueado por um portão dedicado na raiz até que o escalador cancele a exclusão ou saia da conta.
+
+## What Changes
+
+1. **Contratos `aresta_api` (`9430b88`)**:
+   - Consome `rotaAgendarExclusaoMinhaConta`, `rotaCancelarExclusaoMinhaConta`, `rotaEncerrarSessaoAuth`, `LinhaPerfilPublico` (`exclusaoAgendadaEm`, `idiomaPreferido`) e `RespostaAgendamentoExclusaoConta`, removendo em corte limpo `rotaExcluirMinhaConta` e `excluirConta()`.
+2. **Modelo, Persistência, Concorrência e Sincronização (`PerfilEscalador`, `ArmazenamentoLocalCaderneta`, `RepositorioCaderneta`, `ArmazenamentoFilaInteracoes`, `DespachanteFilaInteracoes`, `RepositorioInteracoesVia`, `SincronizadorPerfilSupabase`, `SincronizadorIdiomaPerfil`, `ClienteSupabaseAutenticacao`, `ServicoAutenticacao`)**:
+   - Persiste `exclusaoAgendadaEm` (`DateTime?` UTC) em `PerfilEscalador` e no armazenamento local (JSON corrompido falha fechado para perfil desautenticado com `logError` no Sentry, sem loop de crash nem liberação de acesso).
+   - Lê `exclusao_agendada_em` e `idioma_preferido` de `public.perfis` com semântica fail-closed: no login (OTP/Google/Apple), qualquer falha de `GET /rest/v1/perfis` — inclusive timeout/offline — aborta a entrada; na reconciliação/renovação do mesmo `userId`, apenas falhas de transporte preservam o cache em disco enquanto `401` aciona 1 renovação via `refresh_token`, `403`/`5xx`/payload inválido falham fechado com Sentry, e `[]` quando o portão já está ativo é tratado como conta purgada. Refatora `upsertLinhaPerfis` para falhar explicitamente em respostas não-2xx (Regra do Escoteiro).
+   - Trata revogação definitiva de `refresh_token` (`refresh_token_not_found`, `session_not_found`, `invalid_grant`, `user_not_found`) encerrando apenas a sessão local com `logAviso` (sem ruído no Sentry e preservando croquis offline).
+   - Protege mutações assíncronas de sessão com contador monotônico de geração (`_geracaoSessao`) e re-leitura do estado atual antes de gravar, eliminando corridas de escrita perdida entre reconciliação, logout, cancelamento e agendamento.
+   - Sincroniza `idioma_preferido` via `SincronizadorIdiomaPerfil` dedicado (fora da camada de widget, com debounce e *last-write-wins*), sempre usando a linha recém-lida do servidor antes do upsert para jamais sobrescrever nome, avatar ou clube editados em outro app, omitindo `idioma_preferido` em edições normais que não alterem o idioma e nunca gravando durante carência.
+   - **Corte limpo:** substitui `excluirConta()` por `agendarExclusaoConta()` retornando o `DateTime` UTC devolvido pelo servidor, executando `POST /rest/v1/rpc/agendar_exclusao_minha_conta` (com tratamento de `PT404`, reconciliação em timeout de resultado incerto e validação de payload), aguardando `POST /auth/v1/logout?scope=global` (tratando falhas pós-RPC sem reverter o agendamento já persistido) e limpando apenas dados da conta local via callback injetado na raiz de composição (sem ciclo de dependências), preservando `<docs>/downloads/` e `<docs>/dinamico/`.
+   - Adiciona `cancelarExclusaoConta()` (tratando `204`, `404/PT404`, `401`/sessão revogada, offline e `404/PGRST202`/`5xx` com observabilidade `AppLogger`/Sentry) e atualiza `encerrarSessao()` com `POST /auth/v1/logout?scope=local` não bloqueante.
+   - Bloqueia envios de `RepositorioCadernetaLocal` e `DespachanteFilaInteracoes` durante a carência e trata `403` em ambos como gatilho de reconciliação (virando `logAviso` caso a conta tenha entrado em carência).
+3. **Interface, 9 Idiomas (`slang`) e Portão Bloqueante na Raiz**:
+   - Atualiza `PaginaExcluirConta` (exibindo feedback com a data "a partir de <data>" ao concluir o agendamento) e os 9 arquivos `frontend/lib/i18n/<lang>/perfil.i18n.yaml` regenerados via `dart run slang`.
+   - Cria `ContaExclusaoAgendadaViewModel`, `PaginaContaExclusaoAgendada` e o wrapper raiz `PortaoContaExclusaoAgendada` montado na rota raiz `'/'` (`_construirTelaRaiz` em `lib/main.dart` e `home` em `main_smoke_ci.dart`, com acesso a `ModalRoute` e `Overlay`), mantendo `TreeNavigationWrapper` vivo sob `Offstage` (sem descartar `_resultadoColdStart.treeController` nem reprocessar deep links), bloqueando `onPopInvokedWithResult` da árvore oculta via `InheritedWidget`, preservando o diálogo de `AppVersionChecker` acima do portão e fechando modais raiz abertos (`popUntil(isFirst)`) ao entrar em carência.
+4. **Smoke CI Camada 3 (`ServidorSmokeCi`, `ExecutorJornadaSmoke`, `main_smoke_ci.dart`)**:
+   - Valida ponta a ponta: agendamento + `scope=global` preservando croqui offline + interações do autor ocultas + zero escritas em carência + re-login bloqueado + **prova real de persistência offline em disco** (servidor em modo offline + `RepositorioCadernetaLocal.inicializar()` do disco + remontagem da árvore raiz mantendo o portão) + cancelamento restaurando app e caderneta.
+
+## Capabilities
+
+### Modified Capabilities
+- `autenticacao-escalador`: evolução do fluxo de exclusão para agendamento com carência de 7 dias, tratamento de sessão revogada, `logout?scope=global`/`local`, exclusão de carência do onboarding, portão bloqueante na raiz com persistência offline e cancelamento de exclusão.
+- `perfil-publico-e-midia-r2`: leitura fail-closed de `exclusao_agendada_em` (estrita no login, cache apenas offline na reconciliação), `upsertLinhaPerfis` fail-fast, e sincronização de `idioma_preferido` baseada na linha fresca do servidor via serviço dedicado.
+- `smoke-test-pos-build`: validação ponta a ponta da Camada 3 no binário descartável de Smoke CI, incluindo prova offline em disco da persistência do portão e verificação de telemetria no servidor local.
+
+## Impact
+
+- **Código de produção (`frontend/lib/`)**: `data/modelos/perfil_escalador.dart`, `services/caderneta/{armazenamento_local_caderneta.dart,repositorio_caderneta.dart}`, `services/comunidade/{armazenamento_fila_interacoes.dart,despachante_fila_interacoes.dart,repositorio_interacoes_via.dart}`, `services/autenticacao/{sincronizador_perfil_supabase.dart,sincronizador_idioma_perfil.dart,cliente_supabase_autenticacao.dart,servico_autenticacao.dart}`, `services/inicializacao_app.dart`, `view/view_models/{hub_perfil_caderneta_view_model.dart,excluir_conta_view_model.dart,conta_exclusao_agendada_view_model.dart}`, `pages/{hub_perfil_caderneta.dart,excluir_conta.dart,conta_exclusao_agendada.dart}`, `widgets/autenticacao/portao_conta_exclusao_agendada.dart`, `main.dart`, `main_smoke_ci.dart`, `smoke_ci/executor_jornada_smoke.dart`, 9 arquivos `i18n/<lang>/perfil.i18n.yaml` + `i18n/generated/strings_*.g.dart`.
+- **Ferramentas de CI (`frontend/tool/release_tools/`)**: `servidor_smoke_ci.dart`.
+- **Testes (`frontend/test/`)**: espelhamento 1:1 com 100% de cobertura comportamental em todos os módulos novos e tocados, `test/main_test.dart` cobrindo cold start + modal raiz, atualização de `servico_autenticacao_fake.dart` + `servico_autenticacao_fake_test.dart`, zero mocks de código interno.

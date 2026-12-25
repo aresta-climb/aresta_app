@@ -17,6 +17,8 @@ import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
 import 'package:frontend/pages/tela_migracao_banco.dart';
 import 'package:frontend/pages/tela_splash_inicial.dart';
 import 'package:frontend/pages/termos_de_uso.dart';
+import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
+import 'package:frontend/services/autenticacao/sincronizador_idioma_perfil.dart';
 import 'package:frontend/services/clima/servico_clima_altimetria.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/editor_croqui.dart';
@@ -35,6 +37,7 @@ import 'package:frontend/theme/temas.dart';
 import 'package:frontend/theme/gerenciador_tema.dart';
 import 'i18n/generated/strings.g.dart';
 import 'idioma/controlador_idioma_app.dart';
+import 'package:frontend/widgets/portao_conta_exclusao_agendada.dart';
 import 'package:frontend/widgets/verificador_versao_app.dart';
 import 'package:frontend/widgets/banner_modo_experimental.dart';
 import 'package:frontend/widgets/modal_sessao_experimental_encerrada.dart';
@@ -53,9 +56,12 @@ export 'package:frontend/services/inicializacao_app.dart'
         detectarExecucaoFirebaseTestLab,
         executarComSentryInicializado,
         kCanalCicloVidaNativo,
+        kGitCommitDataDefinida,
+        kGitShaDefinido,
         kSentryDsn,
         registrarOuvintesLiveReload,
         resolverDestinoInicialColdStart,
+        resolverMetadadosCommitBuild,
         setupAppServices;
 export 'package:frontend/theme/temas.dart'
     show construirTemaClaro, construirTemaEscuro;
@@ -67,6 +73,7 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   final emRoboLoja = await detectarExecucaoFirebaseTestLab();
+  final metadadosCommit = await resolverMetadadosCommitBuild();
 
   Future<void> inicializarEExecutarAplicativo() async {
     // Configura a gestão de memória e teto de cache de bitmaps para Vitals do Android
@@ -156,6 +163,8 @@ void main() async {
   await executarComSentryInicializado(
     dsn: kSentryDsn,
     emRoboLoja: emRoboLoja,
+    gitSha: metadadosCommit.gitSha,
+    gitCommitData: metadadosCommit.gitCommitData,
     appRunner: inicializarEExecutarAplicativo,
   );
 }
@@ -200,6 +209,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   ResultadoResolucaoColdStart? _resultadoColdStart;
   NetworkFeedbackTrigger? _networkFeedbackTrigger;
   FeedbackController? _feedbackControllerRaiz;
+  SincronizadorIdiomaPerfil? _sincronizadorIdiomaPerfil;
   bool _appEmPrimeiroPlano = true;
   int _geracaoCicloVidaDinamico = 0;
 
@@ -270,6 +280,11 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           dispatcher: 'connectivity_plus',
         );
       },
+    );
+
+    _sincronizadorIdiomaPerfil = SincronizadorIdiomaPerfil(
+      notificadorIdioma: ControladorIdiomaApp.instancia.notificadorIdioma,
+      servicoAutenticacao: ServicoAutenticacaoLocal.instancia,
     );
   }
 
@@ -343,6 +358,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       _aoExpirarSessaoExperimental,
     );
     _networkFeedbackTrigger?.dispose();
+    _sincronizadorIdiomaPerfil?.dispose();
     super.dispose();
   }
 
@@ -429,16 +445,19 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               key: ValueKey('tela_splash_inicial'),
               exibirIndicadorCarregamento: true,
             )
-          : TreeNavigationWrapper(
-              datasetRepo: widget.datasetRepo,
-              syncService: widget.syncService,
-              treeController: _resultadoColdStart?.treeController,
-              linkInicialProcessado: _resultadoColdStart?.linkInicialProcessado,
-              mensagemAvisoInicial: _resultadoColdStart?.mensagemAvisoInicial,
-              itemSemConexaoInicial: _resultadoColdStart?.itemSemConexaoInicial,
-              linkPreviaPendenteConfirmacao:
-                  _resultadoColdStart?.linkPreviaPendenteConfirmacao,
-              key: TreeNavigationWrapper.navKey,
+          : PortaoContaExclusaoAgendada(
+              navigatorKey: appNavigatorKey,
+              child: TreeNavigationWrapper(
+                datasetRepo: widget.datasetRepo,
+                syncService: widget.syncService,
+                treeController: _resultadoColdStart?.treeController,
+                linkInicialProcessado: _resultadoColdStart?.linkInicialProcessado,
+                mensagemAvisoInicial: _resultadoColdStart?.mensagemAvisoInicial,
+                itemSemConexaoInicial: _resultadoColdStart?.itemSemConexaoInicial,
+                linkPreviaPendenteConfirmacao:
+                    _resultadoColdStart?.linkPreviaPendenteConfirmacao,
+                key: TreeNavigationWrapper.navKey,
+              ),
             ),
     );
   }

@@ -875,13 +875,17 @@ class _PrivacyBottomSheetContentState
 }
 
 /// Abre uma URL externa utilizando o modo padrão da plataforma ([LaunchMode.platformDefault]),
-/// registrando telemetria de engajamento (`link_externo`), rebaixando recusas silenciosas do
-/// sistema operacional (`launched == false`) para [AppLogger.logAviso] e reservando [AppLogger.logError]
-/// apenas para exceções inesperadas da plataforma.
-Future<bool> abrirLinkExterno(String url, String nomeServico) async {
+/// registrando telemetria de engajamento (`link_externo`) com a [origem] real do acionamento,
+/// rebaixando recusas silenciosas do sistema operacional (`launched == false`) para
+/// [AppLogger.logAviso] e reservando [AppLogger.logError] apenas para exceções inesperadas.
+Future<bool> abrirLinkExterno(
+  String url,
+  String nomeServico, {
+  required String origem,
+}) async {
   TelemetryService.instance.logLinkExterno(
     url,
-    'comunidade',
+    origem,
     detalhe: url,
   );
   try {
@@ -913,7 +917,11 @@ Future<void> acionarLinkComunidade(
   required String url,
   required String nomeServico,
 }) async {
-  final abriu = await abrirLinkExterno(url, nomeServico);
+  final abriu = await abrirLinkExterno(
+    url,
+    nomeServico,
+    origem: 'comunidade',
+  );
   if (!abriu && context.mounted) {
     ScaffoldMessenger.of(context)
       ..clearSnackBars()

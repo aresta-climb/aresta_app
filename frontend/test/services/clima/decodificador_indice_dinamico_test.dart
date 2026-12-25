@@ -447,10 +447,10 @@ void main() {
     test(
       'ignora silenciosamente artefato com tipo futuro desconhecido em unknownFields (varint puro) mantendo artefatos conhecidos',
       () async {
-        // Campo 1, wire type 0 (varint) => tag 0x08, valor 0x02 (ex.: futuro COMUNIDADE = 2)
+        // Campo 1, wire type 0 (varint) => tag 0x08, valor 0x63 (enum futuro desconhecido 99)
         final artefatoFuturo = _codificarArtefatoComCampoTipoBruto(
-          bytesCampoTipo: const [0x08, 0x02],
-          caminhoRelativo: 'v1/picos/cipo/comunidade.binarypb',
+          bytesCampoTipo: const [0x08, 0x63],
+          caminhoRelativo: 'v1/picos/cipo/futuro_99.binarypb',
           checksumSha256: 'b' * 64,
         );
         final bytes = _codificarIndiceComArtefatoBruto(artefatoFuturo);
@@ -551,10 +551,10 @@ void main() {
           throwsFormatException,
         );
 
-        // Wire misto: varint futuro + fixed32 no campo 1 (tag 0x0D + 4 bytes)
+        // Wire misto: varint futuro (99) + fixed32 no campo 1 (tag 0x0D + 4 bytes)
         final wireMisto = _codificarIndiceComArtefatoBruto(
           _codificarArtefatoComCampoTipoBruto(
-            bytesCampoTipo: const [0x08, 0x02, 0x0D, 0x01, 0x02, 0x03, 0x04],
+            bytesCampoTipo: const [0x08, 0x63, 0x0D, 0x01, 0x02, 0x03, 0x04],
             caminhoRelativo: 'v1/picos/cipo/outro.binarypb',
             checksumSha256: 'b' * 64,
           ),
@@ -1053,6 +1053,331 @@ void main() {
         expect(
           () => DecodificadorIndiceDinamico.decodificarSincrono(
             bytes(saudeDataInvalida),
+          ),
+          throwsFormatException,
+        );
+      },
+    );
+
+    ComunidadePico criarComunidadeValidaBase() {
+      return ComunidadePico(
+        picoId: 'br_mg_serra_do_cipo',
+        geradoEm: '2026-12-24T04:10:00Z',
+        escaladas: [
+          ComunidadeEscalada(
+            escaladaUid: 'ESCALADAVALID1',
+            votosGrau: [
+              VotoGrauComunidade(
+                autorIdPublico: 'AUTORA00000001',
+                deltaGrau: 0,
+                tipoAscensao: TipoAscensaoComunidade_Enum.A_VISTA,
+                criadoEm: '2026-12-24T03:00:00Z',
+              ),
+              VotoGrauComunidade(
+                autorIdPublico: 'AUTORB00000002',
+                grauSugerido: 18,
+                tipoAscensao: TipoAscensaoComunidade_Enum.INDEFINIDO,
+                criadoEm: '2026-12-24T03:05:00Z',
+              ),
+            ],
+            comentarios: [
+              ComentarioComunidade(
+                uid: 'coment-uuid-001',
+                autorIdPublico: 'AUTORA00000001',
+                autorNomePublico: 'Alice',
+                autorAvatarUrl:
+                    'https://serving.arestaclimb.com/perfil/AUTORA00000001/avatar.webp',
+                tipoAscensao: TipoAscensaoComunidade_Enum.A_VISTA,
+                texto: 'Crux bem técnico na segunda costura.',
+                criadoEm: '2026-12-24T03:10:00Z',
+              ),
+            ],
+            alertasAtivos: [
+              AlertaAtivoComunidade(
+                uid: 'ALERTAVALID001',
+                categoria: CategoriaAlertaComunidade_Enum.FAUNA,
+                detalhe: 'Abelhas na parada.',
+                autorIdPublico: 'AUTORB00000002',
+                autorNomePublico: 'Bruno',
+                criadoEm: '2026-12-24T03:20:00Z',
+                confirmadoresUids: ['AUTORA00000001', 'AUTORB00000002'],
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+
+    test(
+      'decodificarComunidadeEmSegundoPlano decodifica ComunidadePico em Isolate.run preservando delta_grau = 0 explícito e alertas ativos',
+      () async {
+        final bytes = Uint8List.fromList(
+          criarComunidadeValidaBase().writeToBuffer(),
+        );
+
+        final comunidade = await DecodificadorIndiceDinamico
+            .decodificarComunidadeEmSegundoPlano(bytes);
+
+        expect(comunidade.picoId, equals('br_mg_serra_do_cipo'));
+        expect(comunidade.geradoEm, equals('2026-12-24T04:10:00Z'));
+        expect(comunidade.escaladas, hasLength(1));
+        final esc = comunidade.escaladas.single;
+        expect(esc.escaladaUid, equals('ESCALADAVALID1'));
+        expect(esc.votosGrau, hasLength(2));
+        expect(esc.votosGrau.first.hasDeltaGrau(), isTrue);
+        expect(esc.votosGrau.first.deltaGrau, equals(0));
+        expect(esc.votosGrau.first.hasGrauSugerido(), isFalse);
+        expect(esc.votosGrau.last.hasDeltaGrau(), isFalse);
+        expect(esc.votosGrau.last.hasGrauSugerido(), isTrue);
+        expect(esc.votosGrau.last.grauSugerido, equals(18));
+        expect(esc.comentarios.single.texto, contains('Crux'));
+        expect(
+          esc.alertasAtivos.single.confirmadoresUids,
+          equals(['AUTORA00000001', 'AUTORB00000002']),
+        );
+      },
+    );
+
+    test(
+      'decodificarComunidadeSincrono rejeita payload vazio, pico_id inválido ou >128 chars, gerado_em inválido e escalada_uid inválido ou duplicado',
+      () {
+        Uint8List bytes(ComunidadePico c) =>
+            Uint8List.fromList(c.writeToBuffer());
+
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarComunidadeSincrono(
+            Uint8List(0),
+          ),
+          throwsFormatException,
+        );
+
+        final picoLongo = criarComunidadeValidaBase()..picoId = 'a' * 129;
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarComunidadeSincrono(
+            bytes(picoLongo),
+          ),
+          throwsFormatException,
+        );
+
+        final picoInseguro = criarComunidadeValidaBase()..picoId = '../etc';
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarComunidadeSincrono(
+            bytes(picoInseguro),
+          ),
+          throwsFormatException,
+        );
+
+        final dataInvalida = criarComunidadeValidaBase()..geradoEm = 'ruim';
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarComunidadeSincrono(
+            bytes(dataInvalida),
+          ),
+          throwsFormatException,
+        );
+
+        final escUidInvalido = criarComunidadeValidaBase();
+        escUidInvalido.escaladas.first.escaladaUid = 'curto';
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarComunidadeSincrono(
+            bytes(escUidInvalido),
+          ),
+          throwsFormatException,
+        );
+
+        final escDuplicada = criarComunidadeValidaBase();
+        escDuplicada.escaladas.add(
+          ComunidadeEscalada(escaladaUid: 'ESCALADAVALID1'),
+        );
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarComunidadeSincrono(
+            bytes(escDuplicada),
+          ),
+          throwsFormatException,
+        );
+      },
+    );
+
+    test(
+      'decodificarComunidadeSincrono rejeita votos sem nota, delta_grau fora de -2..+2, autor inválido ou duplicado e timestamp inválido',
+      () {
+        Uint8List bytes(ComunidadePico c) =>
+            Uint8List.fromList(c.writeToBuffer());
+
+        final semNota = criarComunidadeValidaBase();
+        semNota.escaladas.first.votosGrau.first.clearDeltaGrau();
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarComunidadeSincrono(
+            bytes(semNota),
+          ),
+          throwsFormatException,
+        );
+
+        final deltaFora = criarComunidadeValidaBase();
+        deltaFora.escaladas.first.votosGrau.first.deltaGrau = 3;
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarComunidadeSincrono(
+            bytes(deltaFora),
+          ),
+          throwsFormatException,
+        );
+
+        final autorInvalido = criarComunidadeValidaBase();
+        autorInvalido.escaladas.first.votosGrau.first.autorIdPublico = 'x';
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarComunidadeSincrono(
+            bytes(autorInvalido),
+          ),
+          throwsFormatException,
+        );
+
+        final autorDuplicado = criarComunidadeValidaBase();
+        autorDuplicado.escaladas.first.votosGrau.last.autorIdPublico =
+            'AUTORA00000001';
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarComunidadeSincrono(
+            bytes(autorDuplicado),
+          ),
+          throwsFormatException,
+        );
+
+        final dataVotoInvalida = criarComunidadeValidaBase();
+        dataVotoInvalida.escaladas.first.votosGrau.first.criadoEm = '';
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarComunidadeSincrono(
+            bytes(dataVotoInvalida),
+          ),
+          throwsFormatException,
+        );
+      },
+    );
+
+    test(
+      'decodificarComunidadeSincrono rejeita comentários e alertas com limites textuais excedidos, duplicidade, enum INDEFINIDO ou UIDs inválidos',
+      () {
+        Uint8List bytes(ComunidadePico c) =>
+            Uint8List.fromList(c.writeToBuffer());
+
+        // Comentário: uid vazio, uid duplicado, autor inválido, texto vazio, texto > 280, criadoEm inválido
+        final comUidVazio = criarComunidadeValidaBase();
+        comUidVazio.escaladas.first.comentarios.first.uid = '';
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarComunidadeSincrono(
+            bytes(comUidVazio),
+          ),
+          throwsFormatException,
+        );
+
+        final comUidDup = criarComunidadeValidaBase();
+        comUidDup.escaladas.first.comentarios.add(
+          comUidDup.escaladas.first.comentarios.first.deepCopy(),
+        );
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarComunidadeSincrono(
+            bytes(comUidDup),
+          ),
+          throwsFormatException,
+        );
+
+        final comAutorInv = criarComunidadeValidaBase();
+        comAutorInv.escaladas.first.comentarios.first.autorIdPublico = 'inv';
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarComunidadeSincrono(
+            bytes(comAutorInv),
+          ),
+          throwsFormatException,
+        );
+
+        final comTextoVazio = criarComunidadeValidaBase();
+        comTextoVazio.escaladas.first.comentarios.first.texto = '   ';
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarComunidadeSincrono(
+            bytes(comTextoVazio),
+          ),
+          throwsFormatException,
+        );
+
+        final comTextoLongo = criarComunidadeValidaBase();
+        comTextoLongo.escaladas.first.comentarios.first.texto = 'a' * 281;
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarComunidadeSincrono(
+            bytes(comTextoLongo),
+          ),
+          throwsFormatException,
+        );
+
+        final comDataInv = criarComunidadeValidaBase();
+        comDataInv.escaladas.first.comentarios.first.criadoEm = 'nao-iso';
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarComunidadeSincrono(
+            bytes(comDataInv),
+          ),
+          throwsFormatException,
+        );
+
+        // Alerta: uid inválido, uid duplicado, categoria INDEFINIDO, detalhe > 100, autor inválido, criadoEm inválido, confirmador inválido
+        final altUidInv = criarComunidadeValidaBase();
+        altUidInv.escaladas.first.alertasAtivos.first.uid = 'curto';
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarComunidadeSincrono(
+            bytes(altUidInv),
+          ),
+          throwsFormatException,
+        );
+
+        final altUidDup = criarComunidadeValidaBase();
+        altUidDup.escaladas.first.alertasAtivos.add(
+          altUidDup.escaladas.first.alertasAtivos.first.deepCopy(),
+        );
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarComunidadeSincrono(
+            bytes(altUidDup),
+          ),
+          throwsFormatException,
+        );
+
+        final altCatIndef = criarComunidadeValidaBase();
+        altCatIndef.escaladas.first.alertasAtivos.first.categoria =
+            CategoriaAlertaComunidade_Enum.INDEFINIDO;
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarComunidadeSincrono(
+            bytes(altCatIndef),
+          ),
+          throwsFormatException,
+        );
+
+        final altDetalheLongo = criarComunidadeValidaBase();
+        altDetalheLongo.escaladas.first.alertasAtivos.first.detalhe = 'x' * 101;
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarComunidadeSincrono(
+            bytes(altDetalheLongo),
+          ),
+          throwsFormatException,
+        );
+
+        final altAutorInv = criarComunidadeValidaBase();
+        altAutorInv.escaladas.first.alertasAtivos.first.autorIdPublico = 'ruim';
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarComunidadeSincrono(
+            bytes(altAutorInv),
+          ),
+          throwsFormatException,
+        );
+
+        final altDataInv = criarComunidadeValidaBase();
+        altDataInv.escaladas.first.alertasAtivos.first.criadoEm = 'ruim';
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarComunidadeSincrono(
+            bytes(altDataInv),
+          ),
+          throwsFormatException,
+        );
+
+        final altConfInv = criarComunidadeValidaBase();
+        altConfInv.escaladas.first.alertasAtivos.first.confirmadoresUids
+            .add('inv');
+        expect(
+          () => DecodificadorIndiceDinamico.decodificarComunidadeSincrono(
+            bytes(altConfInv),
           ),
           throwsFormatException,
         );

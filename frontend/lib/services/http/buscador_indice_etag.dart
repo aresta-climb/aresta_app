@@ -133,6 +133,11 @@ class BuscadorIndiceEtag {
               '[BuscadorIndiceEtag] Erro ao buscar índice em $uriEfetiva',
               error: e,
               stackTrace: stackTrace,
+              fingerprint: AppLogger.gerarFingerprintFalhaSync(
+                servico: 'buscador-indice-etag',
+                error: e,
+                uri: uriBase,
+              ),
             );
           }
         }
@@ -164,6 +169,11 @@ class BuscadorIndiceEtag {
           AppLogger.instance.logError(
             '[BuscadorIndiceEtag] $mensagem',
             stackTrace: StackTrace.current,
+            fingerprint: AppLogger.gerarFingerprintFalhaSync(
+              servico: 'buscador-indice-etag',
+              uri: uriBase,
+              statusCode: HttpStatus.notModified,
+            ),
           );
         }
         return IndiceEtagErroServidor(
@@ -192,6 +202,11 @@ class BuscadorIndiceEtag {
         AppLogger.instance.logError(
           '[BuscadorIndiceEtag] $mensagem',
           stackTrace: StackTrace.current,
+          fingerprint: AppLogger.gerarFingerprintFalhaSync(
+            servico: 'buscador-indice-etag',
+            uri: uriBase,
+            statusCode: statusCode,
+          ),
         );
       }
     }

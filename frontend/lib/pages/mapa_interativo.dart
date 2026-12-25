@@ -195,6 +195,7 @@ class _MapaInterativoPageState extends State<MapaInterativoPage>
 
     _buildReferenceMaps();
     _alertasViewModel = AlertasMapaInterativoViewModel(
+      picoId: widget.cragId,
       mapa: widget.mapa,
       referenciasResolvidas: _refToResolved,
     );

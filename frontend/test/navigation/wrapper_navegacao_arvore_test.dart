@@ -17,6 +17,7 @@ import 'package:frontend/navigation/funcoes_navegacao.dart';
 import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/pages/comunidade.dart';
+import 'package:frontend/pages/excluir_conta.dart';
 import 'package:frontend/pages/explorar.dart';
 import 'package:frontend/pages/home.dart';
 import 'package:frontend/pages/hub_perfil_caderneta.dart';
@@ -1194,6 +1195,66 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
         expect(find.byType(ModalCompartilhamentoEntidade), findsNothing);
+        expect(controller.currentNode, isA<ComunidadeNode>());
+
+        // 3b. abrirPaginaExcluirConta no Navigator raiz fecha apenas o modal no botão voltar do SO
+        final completadorExclusao = Completer<String?>();
+        unawaited(
+          abrirPaginaExcluirConta(
+            ctxInterno,
+            nomePublico: 'Renato',
+            aoExecutarExclusao: () => completadorExclusao.future,
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byKey(const Key('pagina_excluir_conta')), findsOneWidget);
+
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byKey(const Key('pagina_excluir_conta')), findsNothing);
+        expect(controller.currentNode, isA<ComunidadeNode>());
+
+        // Enquanto exclusão está em andamento, botão voltar do SO permanece bloqueado sem recuar a árvore
+        unawaited(
+          abrirPaginaExcluirConta(
+            ctxInterno,
+            nomePublico: 'Renato',
+            aoExecutarExclusao: () => completadorExclusao.future,
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.ensureVisible(
+          find.byKey(const Key('checkbox_ciencia_exclusao_conta')),
+        );
+        await tester.tap(
+          find.byKey(const Key('checkbox_ciencia_exclusao_conta')),
+        );
+        await tester.ensureVisible(
+          find.byKey(const Key('campo_confirmacao_exclusao_conta')),
+        );
+        await tester.enterText(
+          find.byKey(const Key('campo_confirmacao_exclusao_conta')),
+          'renato',
+        );
+        await tester.pump();
+        await tester.ensureVisible(
+          find.byKey(const Key('btn_confirmar_exclusao_conta')),
+        );
+        await tester.tap(find.byKey(const Key('btn_confirmar_exclusao_conta')));
+        await tester.pump();
+
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        expect(find.byKey(const Key('pagina_excluir_conta')), findsOneWidget);
+        expect(controller.currentNode, isA<ComunidadeNode>());
+
+        completadorExclusao.complete(null);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byKey(const Key('pagina_excluir_conta')), findsNothing);
         expect(controller.currentNode, isA<ComunidadeNode>());
 
         // 4. Alternar idioma notifica TreeNavigationWrapper._aoMudarIdioma sem perder o nó atual

@@ -46,6 +46,7 @@ void main() {
       );
 
       final vm = AlertasMapaInterativoViewModel(
+        picoId: 'serra_do_cipo',
         mapa: mapa,
         referenciasResolvidas: {
           ref: ResolvedDataset(
@@ -164,6 +165,7 @@ void main() {
       // 3. Alerta criado pelo próprio usuário no mapa permite editar categoria/detalhe e excluir com confirmação
       repoFake.semearDados(uidVia, const DadosComunidadeVia.vazio());
       await repoFake.reportarAlerta(
+        picoId: 'serra_do_cipo',
         escaladaUid: uidVia,
         categoria: CategoriaAlertaSeguranca.fauna,
         detalhe: 'Vespas na parada',

@@ -752,7 +752,7 @@ class _Translations$perfil$nl extends Translations$perfil$pt_BR {
 	@override String get alterarFoto => 'Profielfoto wijzigen';
 	@override String get nomeAtletaLabel => 'Naam van de klimmer';
 	@override String get privacidadeTitulo => 'Gegevens & Privacy';
-	@override String get privacidadeCorpo => 'Aresta Climb respecteert jouw privacy. Je logboek is strikt privé. Openbare graadstemmen en waarschuwingen gebruiken enkel je anonieme Auteurs-ID zonder persoonlijke gegevens te delen.';
+	@override String get privacidadeCorpo => 'Je logboek is privé. Graadstemmen, opmerkingen en waarschuwingen gebruiken alleen je openbare ID, zonder persoonlijke gegevens te tonen.';
 	@override String get idPublicoLabel => 'OPENBARE AUTEURS-ID (NANOID)';
 	@override String get copiarIdTooltip => 'Openbare ID kopiëren';
 	@override String get sairPergunta => 'Weet je zeker dat je wilt uitloggen?';
@@ -765,23 +765,36 @@ class _Translations$perfil$nl extends Translations$perfil$pt_BR {
 	@override String get clubePesquisarHint => 'Filter club of vereniging...';
 	@override String get nomeObrigatorioErro => 'Voer je openbare weergavenaam in (maximaal 50 tekens).';
 	@override String get concluirCadastroBtn => 'Opslaan en doorgaan';
-	@override String get privacidadeZonaPerigo => 'GEVARENZONE';
-	@override String get excluirAlertaIrreversivelTitulo => 'Deze actie kan NIET ongedaan worden gemaakt';
-	@override String get excluirAlertaIrreversivelCorpo => 'Na bevestiging worden je account en persoonlijke gegevens direct en definitief gewist. Herstel of back-up achteraf is niet mogelijk.';
-	@override String get excluirOQueSeraApagadoTitulo => 'WAT DEFINITIEF WORDT GEWIST';
-	@override String get excluirPerdaEcossistema => 'Je inlogaccount en openbare profiel in het hele ecosysteem (Aresta Climb, Fixalog en Aresta Editor), inclusief naam, club/vereniging, openbare ID en koppeling met Google, Apple of e-mail.';
-	@override String get excluirPerdaFoto => 'Je profielfoto wordt definitief verwijderd van onze servers.';
-	@override String get excluirPerdaCadernetaVazia => 'Je volledige privélogboek in de cloud en op dit toestel.';
-	@override String excluirPerdaCadernetaComDados({required Object cadenas, required Object tentativas, required Object vias}) => 'Je volledige privélogboek in de cloud en op dit toestel (beklimmingen: ${cadenas} · pogingen: ${tentativas} · routes: ${vias}).';
-	@override String get excluirOQuePermaneceTitulo => 'WAT BEWAARD BLIJFT';
-	@override String get excluirPermaneceContribuicoes => 'Eerdere communitybijdragen (graadstemmen, bèta-opmerkingen, waarschuwingen en topo-bijdragen) blijven anoniem bewaard onder de open ODbL 1.0-licentie.';
-	@override String get excluirPermaneceCroquisOffline => 'Offline opgeslagen topo\'s blijven op dit toestel bewaard.';
-	@override String get excluirCheckboxCiencia => 'Ik begrijp dat ik mijn account en volledige logboek definitief verlies en dat deze actie NIET ongedaan kan worden gemaakt.';
-	@override String get excluirInstrucaoNome => 'Typ hieronder je profielnaam om te bevestigen:';
-	@override String get excluirInstrucaoPalavraChave => 'Typ hieronder het woord om te bevestigen:';
+	@override String get privacidadeZonaPerigo => 'Gevarenzone';
+	@override String get excluirIntroducaoTitulo => 'Accountverwijdering aanvragen';
+	@override String get excluirIntroducaoCorpo => 'Er wordt niets direct gewist. Je account pauzeert 7 dagen en je kunt annuleren door opnieuw in te loggen. Daarna is verwijdering definitief en sturen we een e-mail.';
+	@override String get excluirOQueSeraApagadoTitulo => 'Wat na 7 dagen wordt gewist';
+	@override String get excluirPerdaEcossistema => 'Account, profiel en foto (Aresta Climb, Fixalog en Editor) — sessies worden direct uitgelogd.';
+	@override String get excluirPerdaInteracoes => 'Stemmen, opmerkingen en waarschuwingen in de app (binnen 30 min verborgen).';
+	@override String get excluirPerdaCadernetaVazia => 'Je privélogboek in de cloud en op dit toestel.';
+	@override String excluirPerdaCadernetaComDados({required Object cadenas, required Object tentativas, required Object vias}) => 'Privélogboek (${cadenas} beklimmingen · ${tentativas} pogingen · ${vias} routes).';
+	@override String get excluirOQuePermaneceTitulo => 'Wat bewaard blijft';
+	@override String get excluirPermaneceContribuicoes => 'Openbare bijdragen op GitHub (ODbL 1.0 / MPL 2.0) blijven daar staan.';
+	@override String get excluirPermaneceCroquisOffline => 'Offline topo\'s blijven op dit toestel bewaard.';
+	@override String get excluirCheckboxCiencia => 'Ik begrijp dat de verwijdering na 7 dagen onomkeerbaar is.';
+	@override String get excluirInstrucaoNome => 'Typ je profielnaam om te bevestigen:';
+	@override String get excluirInstrucaoPalavraChave => 'Typ het woord hieronder om te bevestigen:';
 	@override String excluirCampoHint({required Object alvo}) => 'Typ "${alvo}"';
-	@override String get excluirBtnDefinitivo => 'Account definitief verwijderen';
-	@override String get excluirEmAndamento => 'Account definitief verwijderen...';
+	@override String get excluirBtnDefinitivo => 'Verwijdering over 7 dagen plannen';
+	@override String get excluirEmAndamento => 'Accountverwijdering plannen...';
+	@override String excluirAgendamentoConfirmado({required Object data}) => 'Verwijdering gepland. Je account wordt definitief gewist vanaf ${data}.';
+	@override String get excluirSemContaAtiva => 'Geen actief ingelogd account om te verwijderen.';
+	@override String get excluirPerfilNaoEncontrado => 'Openbaar profiel niet gevonden in de cloud. Voltooi je profiel of probeer opnieuw.';
+	@override String get carenciaTitulo => 'Accountverwijdering gepland';
+	@override String carenciaSubtitulo({required Object data}) => 'Je account wordt definitief verwijderd vanaf ${data}.';
+	@override String get carenciaCorpo => 'Tijdens de bedenktijd van 7 dagen zijn je bijdragen in de app verborgen en blijft de toegang geblokkeerd totdat je de verwijdering annuleert of uitlogt. Na voltooiing ontvang je een bevestigingsmail.';
+	@override String get carenciaCancelarBtn => 'Verwijdering annuleren en terug naar de app';
+	@override String get carenciaCancelando => 'Verwijdering annuleren...';
+	@override String get carenciaSairBtn => 'Uitloggen';
+	@override String get carenciaContaJaExcluida => 'Dit account is al definitief verwijderd en kan niet meer worden hersteld. Log uit om de app zonder account te gebruiken.';
+	@override String get carenciaSessaoExpirada => 'Je sessie is verlopen. Log uit en log opnieuw in om de verwijdering te annuleren.';
+	@override String get carenciaSemConexao => 'Geen internetverbinding. Maak verbinding om te annuleren of log uit.';
+	@override String get carenciaErroTecnico => 'Kan verwijdering momenteel niet annuleren. Probeer het zo opnieuw.';
 }
 
 // Path: pico
@@ -1570,7 +1583,7 @@ extension on TranslationsNl {
 			_ => null,
 		} ?? switch (path) {
 			'perfil.privacidadeTitulo' => 'Gegevens & Privacy',
-			'perfil.privacidadeCorpo' => 'Aresta Climb respecteert jouw privacy. Je logboek is strikt privé. Openbare graadstemmen en waarschuwingen gebruiken enkel je anonieme Auteurs-ID zonder persoonlijke gegevens te delen.',
+			'perfil.privacidadeCorpo' => 'Je logboek is privé. Graadstemmen, opmerkingen en waarschuwingen gebruiken alleen je openbare ID, zonder persoonlijke gegevens te tonen.',
 			'perfil.idPublicoLabel' => 'OPENBARE AUTEURS-ID (NANOID)',
 			'perfil.copiarIdTooltip' => 'Openbare ID kopiëren',
 			'perfil.sairPergunta' => 'Weet je zeker dat je wilt uitloggen?',
@@ -1583,23 +1596,36 @@ extension on TranslationsNl {
 			'perfil.clubePesquisarHint' => 'Filter club of vereniging...',
 			'perfil.nomeObrigatorioErro' => 'Voer je openbare weergavenaam in (maximaal 50 tekens).',
 			'perfil.concluirCadastroBtn' => 'Opslaan en doorgaan',
-			'perfil.privacidadeZonaPerigo' => 'GEVARENZONE',
-			'perfil.excluirAlertaIrreversivelTitulo' => 'Deze actie kan NIET ongedaan worden gemaakt',
-			'perfil.excluirAlertaIrreversivelCorpo' => 'Na bevestiging worden je account en persoonlijke gegevens direct en definitief gewist. Herstel of back-up achteraf is niet mogelijk.',
-			'perfil.excluirOQueSeraApagadoTitulo' => 'WAT DEFINITIEF WORDT GEWIST',
-			'perfil.excluirPerdaEcossistema' => 'Je inlogaccount en openbare profiel in het hele ecosysteem (Aresta Climb, Fixalog en Aresta Editor), inclusief naam, club/vereniging, openbare ID en koppeling met Google, Apple of e-mail.',
-			'perfil.excluirPerdaFoto' => 'Je profielfoto wordt definitief verwijderd van onze servers.',
-			'perfil.excluirPerdaCadernetaVazia' => 'Je volledige privélogboek in de cloud en op dit toestel.',
-			'perfil.excluirPerdaCadernetaComDados' => ({required Object cadenas, required Object tentativas, required Object vias}) => 'Je volledige privélogboek in de cloud en op dit toestel (beklimmingen: ${cadenas} · pogingen: ${tentativas} · routes: ${vias}).',
-			'perfil.excluirOQuePermaneceTitulo' => 'WAT BEWAARD BLIJFT',
-			'perfil.excluirPermaneceContribuicoes' => 'Eerdere communitybijdragen (graadstemmen, bèta-opmerkingen, waarschuwingen en topo-bijdragen) blijven anoniem bewaard onder de open ODbL 1.0-licentie.',
-			'perfil.excluirPermaneceCroquisOffline' => 'Offline opgeslagen topo\'s blijven op dit toestel bewaard.',
-			'perfil.excluirCheckboxCiencia' => 'Ik begrijp dat ik mijn account en volledige logboek definitief verlies en dat deze actie NIET ongedaan kan worden gemaakt.',
-			'perfil.excluirInstrucaoNome' => 'Typ hieronder je profielnaam om te bevestigen:',
-			'perfil.excluirInstrucaoPalavraChave' => 'Typ hieronder het woord om te bevestigen:',
+			'perfil.privacidadeZonaPerigo' => 'Gevarenzone',
+			'perfil.excluirIntroducaoTitulo' => 'Accountverwijdering aanvragen',
+			'perfil.excluirIntroducaoCorpo' => 'Er wordt niets direct gewist. Je account pauzeert 7 dagen en je kunt annuleren door opnieuw in te loggen. Daarna is verwijdering definitief en sturen we een e-mail.',
+			'perfil.excluirOQueSeraApagadoTitulo' => 'Wat na 7 dagen wordt gewist',
+			'perfil.excluirPerdaEcossistema' => 'Account, profiel en foto (Aresta Climb, Fixalog en Editor) — sessies worden direct uitgelogd.',
+			'perfil.excluirPerdaInteracoes' => 'Stemmen, opmerkingen en waarschuwingen in de app (binnen 30 min verborgen).',
+			'perfil.excluirPerdaCadernetaVazia' => 'Je privélogboek in de cloud en op dit toestel.',
+			'perfil.excluirPerdaCadernetaComDados' => ({required Object cadenas, required Object tentativas, required Object vias}) => 'Privélogboek (${cadenas} beklimmingen · ${tentativas} pogingen · ${vias} routes).',
+			'perfil.excluirOQuePermaneceTitulo' => 'Wat bewaard blijft',
+			'perfil.excluirPermaneceContribuicoes' => 'Openbare bijdragen op GitHub (ODbL 1.0 / MPL 2.0) blijven daar staan.',
+			'perfil.excluirPermaneceCroquisOffline' => 'Offline topo\'s blijven op dit toestel bewaard.',
+			'perfil.excluirCheckboxCiencia' => 'Ik begrijp dat de verwijdering na 7 dagen onomkeerbaar is.',
+			'perfil.excluirInstrucaoNome' => 'Typ je profielnaam om te bevestigen:',
+			'perfil.excluirInstrucaoPalavraChave' => 'Typ het woord hieronder om te bevestigen:',
 			'perfil.excluirCampoHint' => ({required Object alvo}) => 'Typ "${alvo}"',
-			'perfil.excluirBtnDefinitivo' => 'Account definitief verwijderen',
-			'perfil.excluirEmAndamento' => 'Account definitief verwijderen...',
+			'perfil.excluirBtnDefinitivo' => 'Verwijdering over 7 dagen plannen',
+			'perfil.excluirEmAndamento' => 'Accountverwijdering plannen...',
+			'perfil.excluirAgendamentoConfirmado' => ({required Object data}) => 'Verwijdering gepland. Je account wordt definitief gewist vanaf ${data}.',
+			'perfil.excluirSemContaAtiva' => 'Geen actief ingelogd account om te verwijderen.',
+			'perfil.excluirPerfilNaoEncontrado' => 'Openbaar profiel niet gevonden in de cloud. Voltooi je profiel of probeer opnieuw.',
+			'perfil.carenciaTitulo' => 'Accountverwijdering gepland',
+			'perfil.carenciaSubtitulo' => ({required Object data}) => 'Je account wordt definitief verwijderd vanaf ${data}.',
+			'perfil.carenciaCorpo' => 'Tijdens de bedenktijd van 7 dagen zijn je bijdragen in de app verborgen en blijft de toegang geblokkeerd totdat je de verwijdering annuleert of uitlogt. Na voltooiing ontvang je een bevestigingsmail.',
+			'perfil.carenciaCancelarBtn' => 'Verwijdering annuleren en terug naar de app',
+			'perfil.carenciaCancelando' => 'Verwijdering annuleren...',
+			'perfil.carenciaSairBtn' => 'Uitloggen',
+			'perfil.carenciaContaJaExcluida' => 'Dit account is al definitief verwijderd en kan niet meer worden hersteld. Log uit om de app zonder account te gebruiken.',
+			'perfil.carenciaSessaoExpirada' => 'Je sessie is verlopen. Log uit en log opnieuw in om de verwijdering te annuleren.',
+			'perfil.carenciaSemConexao' => 'Geen internetverbinding. Maak verbinding om te annuleren of log uit.',
+			'perfil.carenciaErroTecnico' => 'Kan verwijdering momenteel niet annuleren. Probeer het zo opnieuw.',
 			'pico.compartilharTooltip' => 'Gebied delen',
 			'pico.excluirGuiaTooltip' => 'Gids verwijderen',
 			'pico.buscarBoulderTooltip' => 'Boulder zoeken',

@@ -752,7 +752,7 @@ class _Translations$perfil$de extends Translations$perfil$pt_BR {
 	@override String get alterarFoto => 'Profilbild ändern';
 	@override String get nomeAtletaLabel => 'Name des Kletterers';
 	@override String get privacidadeTitulo => 'Daten & Datenschutz';
-	@override String get privacidadeCorpo => 'Aresta Climb schützt deine Datenhoheit. Dein Tourenbuch ist privat. Öffentliche Gradstimmen und Warnungen nutzen ausschließlich deine anonyme Autor-ID.';
+	@override String get privacidadeCorpo => 'Dein Tourenbuch bleibt privat. Gradstimmen, Kommentare und Warnungen nutzen nur deine öffentliche ID, ohne persönliche Daten offenzulegen.';
 	@override String get idPublicoLabel => 'ÖFFENTLICHE AUTOR-ID (NANOID)';
 	@override String get copiarIdTooltip => 'Öffentliche ID kopieren';
 	@override String get sairPergunta => 'Wirklich abmelden?';
@@ -765,23 +765,36 @@ class _Translations$perfil$de extends Translations$perfil$pt_BR {
 	@override String get clubePesquisarHint => 'Verein oder Verband filtern...';
 	@override String get nomeObrigatorioErro => 'Gib deinen öffentlichen Anzeigenamen ein (bis zu 50 Zeichen).';
 	@override String get concluirCadastroBtn => 'Speichern und weiter';
-	@override String get privacidadeZonaPerigo => 'GEFAHRENZONE';
-	@override String get excluirAlertaIrreversivelTitulo => 'Diese Aktion kann NICHT rückgängig gemacht werden';
-	@override String get excluirAlertaIrreversivelCorpo => 'Nach Bestätigung werden dein Konto und deine persönlichen Daten sofort und dauerhaft gelöscht. Eine Wiederherstellung ist nicht möglich.';
-	@override String get excluirOQueSeraApagadoTitulo => 'WAS DAUERHAFT GELÖSCHT WIRD';
-	@override String get excluirPerdaEcossistema => 'Dein Zugangskonto und öffentliches Profil im gesamten Ökosystem (Aresta Climb, Fixalog und Aresta Editor), samt Name, Verein/Verband, öffentlicher ID und Google-, Apple- oder E-Mail-Verknüpfung.';
-	@override String get excluirPerdaFoto => 'Dein Profilbild wird dauerhaft von unseren Servern entfernt.';
-	@override String get excluirPerdaCadernetaVazia => 'Dein gesamtes privates Tourenbuch in der Cloud und auf diesem Gerät.';
-	@override String excluirPerdaCadernetaComDados({required Object cadenas, required Object tentativas, required Object vias}) => 'Dein gesamtes privates Tourenbuch in der Cloud und auf diesem Gerät (Begehungen: ${cadenas} · Versuche: ${tentativas} · Routen: ${vias}).';
-	@override String get excluirOQuePermaneceTitulo => 'WAS ERHALTEN BLEIBT';
-	@override String get excluirPermaneceContribuicoes => 'Frühere Community-Beiträge (Gradstimmen, Beta-Kommentare, Warnungen und Topo-Beiträge) bleiben ohne Personenbezug im offenen Bestand erhalten (ODbL-1.0-Lizenz).';
-	@override String get excluirPermaneceCroquisOffline => 'Offline gespeicherte Topos bleiben auf diesem Gerät erhalten.';
-	@override String get excluirCheckboxCiencia => 'Ich verstehe, dass mein Konto und mein gesamtes Tourenbuch dauerhaft verloren gehen und diese Aktion NICHT rückgängig gemacht werden kann.';
-	@override String get excluirInstrucaoNome => 'Gib zur Bestätigung unten deinen Profilnamen ein:';
-	@override String get excluirInstrucaoPalavraChave => 'Gib zur Bestätigung unten das Wort ein:';
+	@override String get privacidadeZonaPerigo => 'Gefahrenzone';
+	@override String get excluirIntroducaoTitulo => 'Kontolöschung anfragen';
+	@override String get excluirIntroducaoCorpo => 'Nichts wird sofort gelöscht. Dein Konto pausiert 7 Tage und du kannst dich jederzeit wieder anmelden, um abzubrechen. Danach ist die Löschung endgültig und wir senden eine Bestätigungs-E-Mail.';
+	@override String get excluirOQueSeraApagadoTitulo => 'Was nach 7 Tagen gelöscht wird';
+	@override String get excluirPerdaEcossistema => 'Konto, Profil und Foto (Aresta Climb, Fixalog und Editor) — Sitzungen werden sofort beendet.';
+	@override String get excluirPerdaInteracoes => 'Stimmen, Kommentare und Warnungen in der App (innerhalb von 30 Min. ausgeblendet).';
+	@override String get excluirPerdaCadernetaVazia => 'Dein privates Tourenbuch in der Cloud und auf diesem Gerät.';
+	@override String excluirPerdaCadernetaComDados({required Object cadenas, required Object tentativas, required Object vias}) => 'Privates Tourenbuch (${cadenas} Begehungen · ${tentativas} Versuche · ${vias} Routen).';
+	@override String get excluirOQuePermaneceTitulo => 'Was erhalten bleibt';
+	@override String get excluirPermaneceContribuicoes => 'Öffentliche Beiträge auf GitHub (ODbL 1.0 / MPL 2.0) bleiben dort erhalten.';
+	@override String get excluirPermaneceCroquisOffline => 'Offline-Topos bleiben auf diesem Gerät.';
+	@override String get excluirCheckboxCiencia => 'Ich verstehe, dass die Löschung nach 7 Tagen endgültig ist.';
+	@override String get excluirInstrucaoNome => 'Gib deinen Profilnamen zur Bestätigung ein:';
+	@override String get excluirInstrucaoPalavraChave => 'Gib das Wort unten zur Bestätigung ein:';
 	@override String excluirCampoHint({required Object alvo}) => 'Gib „${alvo}“ ein';
-	@override String get excluirBtnDefinitivo => 'Konto dauerhaft löschen';
-	@override String get excluirEmAndamento => 'Konto wird dauerhaft gelöscht...';
+	@override String get excluirBtnDefinitivo => 'Löschung in 7 Tagen planen';
+	@override String get excluirEmAndamento => 'Kontolöschung wird geplant...';
+	@override String excluirAgendamentoConfirmado({required Object data}) => 'Löschung geplant. Dein Konto wird ab dem ${data} endgültig gelöscht.';
+	@override String get excluirSemContaAtiva => 'Kein aktives angemeldetes Konto zum Löschen.';
+	@override String get excluirPerfilNaoEncontrado => 'Öffentliches Profil in der Cloud nicht gefunden. Vervollständige dein Profil oder versuche es erneut.';
+	@override String get carenciaTitulo => 'Kontolöschung geplant';
+	@override String carenciaSubtitulo({required Object data}) => 'Dein Konto wird ab dem ${data} endgültig gelöscht.';
+	@override String get carenciaCorpo => 'Während der 7-tägigen Karenzzeit bleiben deine App-Beiträge ausgeblendet und der Zugriff gesperrt, bis du die Löschung abbrichst oder dich abmeldest. Nach Abschluss senden wir eine Bestätigungs-E-Mail.';
+	@override String get carenciaCancelarBtn => 'Löschung abbrechen und zur App';
+	@override String get carenciaCancelando => 'Löschung wird abgebrochen...';
+	@override String get carenciaSairBtn => 'Abmelden';
+	@override String get carenciaContaJaExcluida => 'Dieses Konto wurde bereits endgültig gelöscht und kann nicht wiederhergestellt werden. Melde dich ab, um die App ohne Konto zu nutzen.';
+	@override String get carenciaSessaoExpirada => 'Deine Sitzung ist abgelaufen. Melde dich ab und erneut an, um die Löschung abzubrechen.';
+	@override String get carenciaSemConexao => 'Keine Internetverbindung. Verbinde dich, um die Löschung abzubrechen, oder melde dich ab.';
+	@override String get carenciaErroTecnico => 'Die Löschung konnte momentan nicht abgebrochen werden. Bitte versuche es gleich erneut.';
 }
 
 // Path: pico
@@ -1570,7 +1583,7 @@ extension on TranslationsDe {
 			_ => null,
 		} ?? switch (path) {
 			'perfil.privacidadeTitulo' => 'Daten & Datenschutz',
-			'perfil.privacidadeCorpo' => 'Aresta Climb schützt deine Datenhoheit. Dein Tourenbuch ist privat. Öffentliche Gradstimmen und Warnungen nutzen ausschließlich deine anonyme Autor-ID.',
+			'perfil.privacidadeCorpo' => 'Dein Tourenbuch bleibt privat. Gradstimmen, Kommentare und Warnungen nutzen nur deine öffentliche ID, ohne persönliche Daten offenzulegen.',
 			'perfil.idPublicoLabel' => 'ÖFFENTLICHE AUTOR-ID (NANOID)',
 			'perfil.copiarIdTooltip' => 'Öffentliche ID kopieren',
 			'perfil.sairPergunta' => 'Wirklich abmelden?',
@@ -1583,23 +1596,36 @@ extension on TranslationsDe {
 			'perfil.clubePesquisarHint' => 'Verein oder Verband filtern...',
 			'perfil.nomeObrigatorioErro' => 'Gib deinen öffentlichen Anzeigenamen ein (bis zu 50 Zeichen).',
 			'perfil.concluirCadastroBtn' => 'Speichern und weiter',
-			'perfil.privacidadeZonaPerigo' => 'GEFAHRENZONE',
-			'perfil.excluirAlertaIrreversivelTitulo' => 'Diese Aktion kann NICHT rückgängig gemacht werden',
-			'perfil.excluirAlertaIrreversivelCorpo' => 'Nach Bestätigung werden dein Konto und deine persönlichen Daten sofort und dauerhaft gelöscht. Eine Wiederherstellung ist nicht möglich.',
-			'perfil.excluirOQueSeraApagadoTitulo' => 'WAS DAUERHAFT GELÖSCHT WIRD',
-			'perfil.excluirPerdaEcossistema' => 'Dein Zugangskonto und öffentliches Profil im gesamten Ökosystem (Aresta Climb, Fixalog und Aresta Editor), samt Name, Verein/Verband, öffentlicher ID und Google-, Apple- oder E-Mail-Verknüpfung.',
-			'perfil.excluirPerdaFoto' => 'Dein Profilbild wird dauerhaft von unseren Servern entfernt.',
-			'perfil.excluirPerdaCadernetaVazia' => 'Dein gesamtes privates Tourenbuch in der Cloud und auf diesem Gerät.',
-			'perfil.excluirPerdaCadernetaComDados' => ({required Object cadenas, required Object tentativas, required Object vias}) => 'Dein gesamtes privates Tourenbuch in der Cloud und auf diesem Gerät (Begehungen: ${cadenas} · Versuche: ${tentativas} · Routen: ${vias}).',
-			'perfil.excluirOQuePermaneceTitulo' => 'WAS ERHALTEN BLEIBT',
-			'perfil.excluirPermaneceContribuicoes' => 'Frühere Community-Beiträge (Gradstimmen, Beta-Kommentare, Warnungen und Topo-Beiträge) bleiben ohne Personenbezug im offenen Bestand erhalten (ODbL-1.0-Lizenz).',
-			'perfil.excluirPermaneceCroquisOffline' => 'Offline gespeicherte Topos bleiben auf diesem Gerät erhalten.',
-			'perfil.excluirCheckboxCiencia' => 'Ich verstehe, dass mein Konto und mein gesamtes Tourenbuch dauerhaft verloren gehen und diese Aktion NICHT rückgängig gemacht werden kann.',
-			'perfil.excluirInstrucaoNome' => 'Gib zur Bestätigung unten deinen Profilnamen ein:',
-			'perfil.excluirInstrucaoPalavraChave' => 'Gib zur Bestätigung unten das Wort ein:',
+			'perfil.privacidadeZonaPerigo' => 'Gefahrenzone',
+			'perfil.excluirIntroducaoTitulo' => 'Kontolöschung anfragen',
+			'perfil.excluirIntroducaoCorpo' => 'Nichts wird sofort gelöscht. Dein Konto pausiert 7 Tage und du kannst dich jederzeit wieder anmelden, um abzubrechen. Danach ist die Löschung endgültig und wir senden eine Bestätigungs-E-Mail.',
+			'perfil.excluirOQueSeraApagadoTitulo' => 'Was nach 7 Tagen gelöscht wird',
+			'perfil.excluirPerdaEcossistema' => 'Konto, Profil und Foto (Aresta Climb, Fixalog und Editor) — Sitzungen werden sofort beendet.',
+			'perfil.excluirPerdaInteracoes' => 'Stimmen, Kommentare und Warnungen in der App (innerhalb von 30 Min. ausgeblendet).',
+			'perfil.excluirPerdaCadernetaVazia' => 'Dein privates Tourenbuch in der Cloud und auf diesem Gerät.',
+			'perfil.excluirPerdaCadernetaComDados' => ({required Object cadenas, required Object tentativas, required Object vias}) => 'Privates Tourenbuch (${cadenas} Begehungen · ${tentativas} Versuche · ${vias} Routen).',
+			'perfil.excluirOQuePermaneceTitulo' => 'Was erhalten bleibt',
+			'perfil.excluirPermaneceContribuicoes' => 'Öffentliche Beiträge auf GitHub (ODbL 1.0 / MPL 2.0) bleiben dort erhalten.',
+			'perfil.excluirPermaneceCroquisOffline' => 'Offline-Topos bleiben auf diesem Gerät.',
+			'perfil.excluirCheckboxCiencia' => 'Ich verstehe, dass die Löschung nach 7 Tagen endgültig ist.',
+			'perfil.excluirInstrucaoNome' => 'Gib deinen Profilnamen zur Bestätigung ein:',
+			'perfil.excluirInstrucaoPalavraChave' => 'Gib das Wort unten zur Bestätigung ein:',
 			'perfil.excluirCampoHint' => ({required Object alvo}) => 'Gib „${alvo}“ ein',
-			'perfil.excluirBtnDefinitivo' => 'Konto dauerhaft löschen',
-			'perfil.excluirEmAndamento' => 'Konto wird dauerhaft gelöscht...',
+			'perfil.excluirBtnDefinitivo' => 'Löschung in 7 Tagen planen',
+			'perfil.excluirEmAndamento' => 'Kontolöschung wird geplant...',
+			'perfil.excluirAgendamentoConfirmado' => ({required Object data}) => 'Löschung geplant. Dein Konto wird ab dem ${data} endgültig gelöscht.',
+			'perfil.excluirSemContaAtiva' => 'Kein aktives angemeldetes Konto zum Löschen.',
+			'perfil.excluirPerfilNaoEncontrado' => 'Öffentliches Profil in der Cloud nicht gefunden. Vervollständige dein Profil oder versuche es erneut.',
+			'perfil.carenciaTitulo' => 'Kontolöschung geplant',
+			'perfil.carenciaSubtitulo' => ({required Object data}) => 'Dein Konto wird ab dem ${data} endgültig gelöscht.',
+			'perfil.carenciaCorpo' => 'Während der 7-tägigen Karenzzeit bleiben deine App-Beiträge ausgeblendet und der Zugriff gesperrt, bis du die Löschung abbrichst oder dich abmeldest. Nach Abschluss senden wir eine Bestätigungs-E-Mail.',
+			'perfil.carenciaCancelarBtn' => 'Löschung abbrechen und zur App',
+			'perfil.carenciaCancelando' => 'Löschung wird abgebrochen...',
+			'perfil.carenciaSairBtn' => 'Abmelden',
+			'perfil.carenciaContaJaExcluida' => 'Dieses Konto wurde bereits endgültig gelöscht und kann nicht wiederhergestellt werden. Melde dich ab, um die App ohne Konto zu nutzen.',
+			'perfil.carenciaSessaoExpirada' => 'Deine Sitzung ist abgelaufen. Melde dich ab und erneut an, um die Löschung abzubrechen.',
+			'perfil.carenciaSemConexao' => 'Keine Internetverbindung. Verbinde dich, um die Löschung abzubrechen, oder melde dich ab.',
+			'perfil.carenciaErroTecnico' => 'Die Löschung konnte momentan nicht abgebrochen werden. Bitte versuche es gleich erneut.',
 			'pico.compartilharTooltip' => 'Gebiet teilen',
 			'pico.excluirGuiaTooltip' => 'Führer löschen',
 			'pico.buscarBoulderTooltip' => 'Boulder suchen',

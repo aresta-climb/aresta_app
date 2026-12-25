@@ -33,5 +33,14 @@ void main() {
       expect(validarUid('x8siJek@FiG3aB'), isFalse); // símbolo
       expect(validarUid('x8siJek FiG3aB'), isFalse); // espaço
     });
+
+    test('validarPicoIdSeguro aceita slugs seguros de até 128 chars e rejeita traversal ou excesso', () {
+      expect(() => validarPicoIdSeguro('serra_do_cipo-01'), returnsNormally);
+      expect(() => validarPicoIdSeguro('a' * 128), returnsNormally);
+      expect(() => validarPicoIdSeguro(''), throwsFormatException);
+      expect(() => validarPicoIdSeguro('a' * 129), throwsFormatException);
+      expect(() => validarPicoIdSeguro('../segredo'), throwsFormatException);
+      expect(() => validarPicoIdSeguro('pico com espaco'), throwsFormatException);
+    });
   });
 }

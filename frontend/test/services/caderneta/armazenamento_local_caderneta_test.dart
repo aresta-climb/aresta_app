@@ -307,5 +307,59 @@ void main() {
         expect(await armazenamento.carregarIdsExclusaoPendentes(), isEmpty);
       },
     );
+
+    test(
+      'carregarOuCriarPerfil falha fechado para perfil desautenticado com logError quando exclusao_agendada_em está corrompida',
+      () async {
+        AppLogger.resetForTesting();
+        addTearDown(AppLogger.resetForTesting);
+        final errosSentry = <String>[];
+        AppLogger.instance.aoRegistrarErroOuCrash =
+            (erro, st, msg, {required fatal}) => errosSentry.add(msg);
+
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(
+          ArmazenamentoLocalCaderneta.chavePerfil,
+          json.encode({
+            'autor_id_publico': 'x8siJek3FiG3aB',
+            'autor_nome_publico': 'Atleta',
+            'user_id': 'usr-corrompido',
+            'access_token': 'jwt-corrompido',
+            'exclusao_agendada_em': 'data-corrompida',
+          }),
+        );
+
+        final armazenamento = ArmazenamentoLocalCaderneta(preferencias: prefs);
+        final recuperado = await armazenamento.carregarOuCriarPerfil();
+
+        expect(recuperado.estaAutenticado, isFalse);
+        expect(recuperado.exclusaoAgendadaEm, isNull);
+        expect(errosSentry, isNotEmpty);
+      },
+    );
+
+    test(
+      'limparDadosLocais inicializa SharedPreferences sob demanda e apaga dados persistidos',
+      () async {
+        final prefs = await SharedPreferences.getInstance();
+        final gravador = ArmazenamentoLocalCaderneta(preferencias: prefs);
+        await gravador.salvarPerfil(
+          PerfilEscalador.criarPadrao(userId: 'usr-limpar', autorNomePublico: 'A'),
+        );
+        await gravador.salvarCadenas([
+          Cadena.criar(
+            escaladaUid: 'x8siJek3FiG3aB',
+            dataAscensao: DateTime(2026, 10, 10),
+          ),
+        ]);
+
+        // Nova instância sem preferencias pré-injetadas não pode ser no-op silencioso
+        final limpadorFrio = ArmazenamentoLocalCaderneta();
+        await limpadorFrio.limparDadosLocais();
+
+        expect(prefs.getString(ArmazenamentoLocalCaderneta.chavePerfil), isNull);
+        expect(prefs.getString(ArmazenamentoLocalCaderneta.chaveCadenas), isNull);
+      },
+    );
   });
 }

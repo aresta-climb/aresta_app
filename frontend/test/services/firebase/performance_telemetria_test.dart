@@ -311,11 +311,13 @@ void main() {
         modoAcesso: 'temp_cache',
         primeiraVisita: true,
         duracaoMs: 45,
+        detalhe: 'online',
       );
       expect(fakePerformance.tracesCriadas.last.nome, equals('abrir_croqui'));
       expect(fakePerformance.tracesCriadas.last.atributos['modo_acesso'], equals('temp_cache'));
       expect(mockTelemetry.recordedParams['acao_croqui']!['duracao_ms'], equals(45));
       expect(mockTelemetry.recordedParams['acao_croqui']!['modo_acesso'], equals('temp_cache'));
+      expect(mockTelemetry.recordedParams['acao_croqui']!['detalhe'], equals('online'));
 
       await ServicoPerformance.instancia.registrarNavegacaoInternaCroqui(
         idCroqui: 'pico_1',

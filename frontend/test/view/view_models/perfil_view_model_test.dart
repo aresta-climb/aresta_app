@@ -352,11 +352,13 @@ void main() {
           repoAlertas.erroSimulado = null;
 
           final alerta1 = await repoAlertas.reportarAlerta(
+            picoId: 'serra_do_cipo',
             escaladaUid: 'viaFaraoUid001',
             categoria: CategoriaAlertaSeguranca.fauna,
             detalhe: 'Colmeia na 4ª costura',
           );
           final alerta2 = await repoAlertas.reportarAlerta(
+            picoId: 'serra_do_cipo',
             escaladaUid: 'viaLunarUid002',
             categoria: CategoriaAlertaSeguranca.rochaAgarraInstavel,
           );
@@ -382,6 +384,7 @@ void main() {
 
           // Edição e exclusão direta em Meus Alertas na Caderneta (com sucesso e com falha)
           final alerta3 = await repoAlertas.reportarAlerta(
+            picoId: 'serra_do_cipo',
             escaladaUid: 'viaSolarUid003',
             categoria: CategoriaAlertaSeguranca.fauna,
             detalhe: 'Marimbondos',
@@ -420,11 +423,77 @@ void main() {
             isFalse,
           );
 
-          // Resolução pendente no dispose também efetiva confirmação
+          // Resolução pendente no dispose também efetiva confirmação propagando picoId
           vm.iniciarResolucaoMeuAlertaComDesfazer(alerta2);
           vm.dispose();
           await Future<void>.delayed(Duration.zero);
           expect(repoAlertas.obterDadosEscalada('viaLunarUid002').alertasAtivos, isEmpty);
+
+          // Resolve picoId via callbacks quando alerta não traz picoId embutido, e falha rápido se irrecuperável
+          final alertaSemPico = AlertaSegurancaVia.criar(
+            uid: 'alertaSemPico1',
+            escaladaUid: 'viaResolvida01',
+            categoria: CategoriaAlertaSeguranca.fauna,
+            autorIdPublico: repoAlertas.autorIdSimulado,
+          );
+          repoAlertas.semearDados(
+            'viaResolvida01',
+            DadosComunidadeVia(alertasAtivos: [alertaSemPico]),
+          );
+          final vmResolver = PerfilViewModel(
+            repositorio: repositorio,
+            repositorioInteracoes: repoAlertas,
+            obterPicoIdDaVia: (uid) =>
+                uid == 'viaSincrona001' ? 'pico_sincrono' : null,
+            resolverPicoIdDaVia: (uid) async =>
+                uid == 'viaResolvida01' ? 'pico_assincrono' : null,
+          );
+          expect(
+            await vmResolver.editarMeuAlerta(
+              alertaSemPico,
+              CategoriaAlertaSeguranca.protecaoPrecaria,
+            ),
+            isTrue,
+          );
+          expect(repoAlertas.picosRecebidos, contains('pico_assincrono'));
+
+          final alertaSincrono = AlertaSegurancaVia.criar(
+            uid: 'alertaSincron1',
+            escaladaUid: 'viaSincrona001',
+            categoria: CategoriaAlertaSeguranca.fauna,
+            autorIdPublico: repoAlertas.autorIdSimulado,
+          );
+          repoAlertas.semearDados(
+            'viaSincrona001',
+            DadosComunidadeVia(alertasAtivos: [alertaSincrono]),
+          );
+          expect(
+            await vmResolver.editarMeuAlerta(
+              alertaSincrono,
+              CategoriaAlertaSeguranca.rochaAgarraInstavel,
+            ),
+            isTrue,
+          );
+          vmResolver.iniciarResolucaoMeuAlertaComDesfazer(alertaSincrono);
+
+          final alertaOrfao = AlertaSegurancaVia.criar(
+            uid: 'alertaOrfao001',
+            escaladaUid: 'viaSemPico0001',
+            categoria: CategoriaAlertaSeguranca.fauna,
+            autorIdPublico: repoAlertas.autorIdSimulado,
+          );
+          expect(
+            await vmResolver.editarMeuAlerta(
+              alertaOrfao,
+              CategoriaAlertaSeguranca.protecaoPrecaria,
+            ),
+            isFalse,
+          );
+          expect(await vmResolver.excluirMeuAlerta(alertaOrfao), isFalse);
+          vmResolver.iniciarResolucaoMeuAlertaComDesfazer(alertaOrfao);
+          vmResolver.dispose();
+          await Future<void>.delayed(Duration.zero);
+          expect(repoAlertas.picosRecebidos, contains('pico_sincrono'));
         },
       );
 
@@ -437,10 +506,12 @@ void main() {
 
           final repoAlertas = RepositorioInteracoesViaFake();
           final alertaA = await repoAlertas.reportarAlerta(
+            picoId: 'serra_do_cipo',
             escaladaUid: 'viaSup01',
             categoria: CategoriaAlertaSeguranca.fauna,
           );
           final alertaB = await repoAlertas.reportarAlerta(
+            picoId: 'serra_do_cipo',
             escaladaUid: 'viaSup02',
             categoria: CategoriaAlertaSeguranca.protecaoPrecaria,
           );

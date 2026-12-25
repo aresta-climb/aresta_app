@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/identidade_perfil.dart';
+import 'package:frontend/i18n/generated/strings.g.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/view/view_models/edicao_perfil_view_model.dart';
 import 'package:frontend/widgets/perfil/dialogos_hub_perfil.dart';
@@ -214,23 +215,39 @@ void main() {
     );
 
     testWidgets(
-      'exibe opção discreta de excluir conta quando autenticado e aciona callback fechando o modal',
+      'exibe opção discreta de excluir conta sem cabeçalho de Zona de Perigo quando autenticado, com tipografia legível e sem overflow em tela ultracompacta',
       (tester) async {
+        tester.view.physicalSize = const Size(320, 568);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
         var solicitouExclusao = false;
 
         await tester.pumpWidget(
-          envolverComTema(
-            Builder(
-              builder: (context) => ElevatedButton(
-                onPressed: () {
-                  exibirModalDadosPrivacidade(
-                    context,
-                    autorIdPublico: 'abc123xyz78901',
-                    aoCopiarId: () {},
-                    aoSolicitarExclusaoConta: () => solicitouExclusao = true,
-                  );
-                },
-                child: const Text('Abrir'),
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: const TextScaler.linear(1.5)),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () {
+                    exibirModalDadosPrivacidade(
+                      context,
+                      autorIdPublico: 'abc123xyz78901',
+                      aoCopiarId: () {},
+                      aoSolicitarExclusaoConta: () => solicitouExclusao = true,
+                    );
+                  },
+                  child: const Text('Abrir'),
+                ),
               ),
             ),
           ),
@@ -239,12 +256,24 @@ void main() {
         await tester.tap(find.text('Abrir'));
         await tester.pumpAndSettle();
 
-        expect(find.text('ZONA DE PERIGO'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        expect(find.text(t.perfil.privacidadeCorpo), findsOneWidget);
+        expect(find.text(t.perfil.privacidadeZonaPerigo), findsNothing);
+        expect(find.text('ZONA DE PERIGO'), findsNothing);
+
+        final textoCorpo = tester.widget<Text>(
+          find.text(t.perfil.privacidadeCorpo),
+        );
+        expect(textoCorpo.style?.fontSize, greaterThanOrEqualTo(15.0));
+
         expect(
           find.byKey(const Key('btn_abrir_exclusao_conta')),
           findsOneWidget,
         );
 
+        await tester.ensureVisible(
+          find.byKey(const Key('btn_abrir_exclusao_conta')),
+        );
         await tester.tap(find.byKey(const Key('btn_abrir_exclusao_conta')));
         await tester.pumpAndSettle();
 

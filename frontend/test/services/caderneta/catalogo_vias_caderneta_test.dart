@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/catalogo.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/data/modelos/cadena.dart';
+import 'package:frontend/data/modelos/interacao_via.dart';
 import 'package:frontend/data/modelos/tipo_ascensao.dart';
 import 'package:frontend/data/modelos/tipo_escalada.dart';
 import 'package:frontend/services/caderneta/catalogo_vias_caderneta.dart';
@@ -19,6 +20,7 @@ import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../../mocks/mock_app_logger.dart';
+import '../comunidade/repositorio_interacoes_via_fake.dart';
 
 class _RepositorioCatalogoFalha extends RepositorioCatalogo {
   @override
@@ -171,6 +173,14 @@ void main() {
       // Duas escaladas no mesmo croqui contam como 1 pico distinto
       expect(catalogoVias.obterTotalPicosDistintos(), equals(1));
       expect(catalogoVias.obterNomeDaVia('viaPedra1NanoX'), equals('Via Deslize'));
+      expect(
+        catalogoVias.obterPicoIdDaVia('viaPedra1NanoX'),
+        equals('br_mg_sabara_pedra_rachada'),
+      );
+      expect(
+        catalogoVias.obterPicoIdDaVia('viaPedra1NanoX'),
+        isNot(equals('croquiPedraR14')),
+      );
       // Normaliza '6sup' do catálogo para '6ºsup' compatível com a pirâmide de graus
       expect(catalogoVias.obterGrauDaVia('viaPedra1NanoX'), equals('6ºsup'));
       expect(catalogoVias.obterNomeDaVia('blocoPedra2Nan'), equals('Bloco da Gruta'));
@@ -410,10 +420,18 @@ void main() {
         catalogoVias.obterNomeDaVia('viaOffline0001'),
         equals('Via da Sessão Offline'),
       );
+      expect(
+        catalogoVias.obterPicoIdDaVia('viaOffline0001'),
+        equals('br_sp_sao_bento'),
+      );
       expect(catalogoVias.obterGrauDaVia('viaOffline0001'), equals('7c'));
       expect(
         catalogoVias.obterNomeDaVia('blocoOnline001'),
         equals('Boulder do Grupo Online'),
+      );
+      expect(
+        catalogoVias.obterPicoIdDaVia('blocoOnline001'),
+        equals('br_mg_ouro_preto'),
       );
       expect(catalogoVias.obterGrauDaVia('blocoOnline001'), equals('VB/V0'));
       expect(catalogoVias.obterTotalPicosDistintos(), equals(2));
@@ -461,6 +479,138 @@ void main() {
 
         expect(errosZona, isEmpty);
         expect(mockLogger.recordedErrors.length, greaterThanOrEqualTo(2));
+      },
+    );
+
+    test(
+      'resolve picoId (id_slug) para vias apenas de Meus Alertas sem cadena local e nunca devolve croquiUid NanoID',
+      () async {
+        await repoCatalogo.aplicarDelta(
+          const RespostaSyncCatalogo(
+            acao: 'apply_delta',
+            versaoDestino: 'v_alertas',
+            upserts: UpsertsSyncCatalogo(
+              croquis: [
+                CatalogoCroqui(
+                  croquiUid: 'crqNanoId14001',
+                  idSlug: 'serra_das_agulhas',
+                  nome: 'Serra das Agulhas',
+                ),
+                CatalogoCroqui(
+                  croquiUid: 'crqSemSlug0002',
+                  idSlug: '',
+                  nome: 'Croqui Sem Slug',
+                ),
+              ],
+              entidades: [
+                CatalogoEntidade(
+                  uid: 'viaApenasAlt01',
+                  tipo: 'escalada',
+                  croquiUid: 'crqNanoId14001',
+                  nome: 'Via do Alerta',
+                  escaladaGrau: '7a',
+                  escaladaTipo: 'esportiva',
+                ),
+                CatalogoEntidade(
+                  uid: 'viaSobDemanda2',
+                  tipo: 'escalada',
+                  croquiUid: 'crqNanoId14001',
+                  nome: 'Via Sob Demanda',
+                  escaladaGrau: '6sup',
+                  escaladaTipo: 'esportiva',
+                ),
+                CatalogoEntidade(
+                  uid: 'viaSemSlug0003',
+                  tipo: 'escalada',
+                  croquiUid: 'crqSemSlug0002',
+                  nome: 'Via Sem Slug',
+                  escaladaGrau: '5',
+                  escaladaTipo: 'esportiva',
+                ),
+              ],
+            ),
+          ),
+        );
+
+        final repoInteracoes = RepositorioInteracoesViaFake();
+        await repoInteracoes.reportarAlerta(
+          picoId: 'serra_das_agulhas',
+          escaladaUid: 'viaApenasAlt01',
+          categoria: CategoriaAlertaSeguranca.fauna,
+        );
+        await repoInteracoes.reportarAlerta(
+          picoId: 'serra_das_agulhas',
+          escaladaUid: 'viaSemSlug0003',
+          categoria: CategoriaAlertaSeguranca.fauna,
+        );
+
+        final croquiApenasUid = Croqui(
+          uid: 'crqSoUidNano14',
+          picos: [
+            Pico(
+              nome: 'Sem Slug',
+              setoresOuGrupos: [
+                SetorOuGrupo(
+                  setor: ArquivoSetor(
+                    conteudo: Setor(
+                      escaladas: [
+                        Escalada(
+                          uid: 'viaCroquiSoUid',
+                          viaEsportiva: ViaEsportiva(nome: 'Via Só UID'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        );
+        final datasetRepo = DatasetRepository(
+          editorDeCroqui: EditorDeCroqui(),
+          repositorioCatalogo: repoCatalogo,
+        );
+        datasetRepo.activeDataset.value = ConjuntoDadosCroqui(
+          croquisBaixados: [croquiApenasUid],
+        );
+
+        final catalogoVias = CatalogoViasCaderneta(
+          repositorioCaderneta: repoCaderneta,
+          repositorioInteracoes: repoInteracoes,
+          repositorioCatalogo: repoCatalogo,
+          datasetRepo: datasetRepo,
+        );
+        await catalogoVias.atualizar();
+
+        // Via presente apenas em Meus Alertas (sem cadena!) é hidratada com id_slug canônico
+        expect(
+          catalogoVias.obterPicoIdDaVia('viaApenasAlt01'),
+          equals('serra_das_agulhas'),
+        );
+        expect(
+          await catalogoVias.resolverPicoIdDaVia('viaApenasAlt01'),
+          equals('serra_das_agulhas'),
+        );
+
+        // Via fora do cache é resolvida sob demanda pelo SQLite
+        expect(catalogoVias.obterPicoIdDaVia('viaSobDemanda2'), isNull);
+        expect(
+          await catalogoVias.resolverPicoIdDaVia('viaSobDemanda2'),
+          equals('serra_das_agulhas'),
+        );
+
+        // Croqui sem id_slug (somente croquiUid NanoID) jamais devolve o NanoID como picoId
+        expect(catalogoVias.obterPicoIdDaVia('viaSemSlug0003'), isNull);
+        expect(catalogoVias.obterPicoIdDaVia('viaCroquiSoUid'), isNull);
+        expect(await catalogoVias.resolverPicoIdDaVia('viaInexistente'), isNull);
+
+        final semCatalogo = CatalogoViasCaderneta(
+          repositorioCaderneta: repoCaderneta,
+        );
+        expect(await semCatalogo.resolverPicoIdDaVia('viaSobDemanda2'), isNull);
+        semCatalogo.dispose();
+
+        catalogoVias.dispose();
       },
     );
   });

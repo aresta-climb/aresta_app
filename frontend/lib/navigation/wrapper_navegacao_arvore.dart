@@ -31,6 +31,7 @@ import 'package:frontend/view/function_library/biblioteca_funcoes_comuns.dart';
 import 'package:frontend/view/view_models/explorar_view_model.dart';
 import 'package:frontend/view/view_models/home_view_model.dart';
 import 'package:frontend/view/view_models/hub_perfil_caderneta_view_model.dart';
+import 'package:frontend/widgets/portao_conta_exclusao_agendada.dart';
 import 'package:frontend/widgets/bottom_sheets/modal_croqui_sem_conexao.dart';
 
 /// O ponto de entrada principal para a navegação do aplicativo.
@@ -526,7 +527,9 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
-        if (didPop) return;
+        if (didPop || PortaoContaExclusaoAgendada.estaBloqueado(context)) {
+          return;
+        }
 
         // Se o feedback estiver aberto, apenas feche o feedback
         if (SubmitFeedbackUseCase.isFeedbackOpen.value) {

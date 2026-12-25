@@ -41,6 +41,7 @@ class MockAppLogger implements AppLogger {
     String? reason,
     bool fatal,
     Map<String, Map<String, dynamic>>? contextosExtras,
+    List<String>? fingerprint,
   })?
   sentryCaptureOverride;
 
@@ -73,6 +74,7 @@ class MockAppLogger implements AppLogger {
     required StackTrace stackTrace,
     bool fatal = false,
     Map<String, Map<String, dynamic>>? contextosExtras,
+    List<String>? fingerprint,
   }) {
     final excecaoEfetiva = error ?? Exception(contextMessage);
     aoRegistrarErroOuCrash?.call(
@@ -87,6 +89,7 @@ class MockAppLogger implements AppLogger {
       'stackTrace': stackTrace,
       'fatal': fatal,
       'contextosExtras': contextosExtras,
+      'fingerprint': fingerprint,
     });
   }
 
@@ -96,6 +99,7 @@ class MockAppLogger implements AppLogger {
     dynamic error,
     required StackTrace stackTrace,
     Map<String, Map<String, dynamic>>? contextosExtras,
+    List<String>? fingerprint,
   }) {
     logError(
       contextMessage,
@@ -103,6 +107,7 @@ class MockAppLogger implements AppLogger {
       stackTrace: stackTrace,
       fatal: true,
       contextosExtras: contextosExtras,
+      fingerprint: fingerprint,
     );
   }
 
@@ -111,6 +116,7 @@ class MockAppLogger implements AppLogger {
     String contextMessage, {
     dynamic error,
     required StackTrace stackTrace,
+    List<String>? fingerprint,
   }) {
     final ehConexaoOuTimeout =
         AppLogger.isFalhaConexaoOuTimeout(error) || AppLogger.isFalhaConexaoOuTimeout(contextMessage);
@@ -123,6 +129,7 @@ class MockAppLogger implements AppLogger {
         contextMessage,
         error: error,
         stackTrace: stackTrace,
+        fingerprint: fingerprint,
       );
     }
   }
