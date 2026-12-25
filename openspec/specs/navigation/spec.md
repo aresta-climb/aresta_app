@@ -82,7 +82,7 @@ A árvore de navegação declarativa DEVE (MUST) manter uma rota unificada para 
 
 
 ### Requirement: Preservação de Instâncias de Páginas e ViewModels na Pilha Declarativa
-O controlador de navegação em árvore (`TreeNavigationWrapper`) DEVE (MUST) preservar e reutilizar as instâncias de `Page` e seus respectivos ViewModels para nós que permanecem inalterados na pilha de rotas durante transições de navegação (push ou pop), evitando reconstruções e reinstanciações de rotas subjacentes.
+O controlador de navegação em árvore (`TreeNavigationWrapper`) DEVE (MUST) preservar e reutilizar as instâncias de `Page` e seus respectivos ViewModels para nós que permanecem inalterados na pilha de rotas durante transições de navegação (push ou pop), evitando reconstruções e reinstanciações de rotas subjacentes. Como páginas em cache não remontam ao retornar de subpáginas filhas, interceptadores de retorno (`onBackInterceptor`) DEVEM (MUST) permanecer ativos enquanto a navegação permanecer no mesmo croqui (`staysInSameCroqui == true`), e toda rota modal imperativa sobreposta à árvore DEVE (MUST) ser aberta no `Navigator` raiz (`rootNavigator: true` / `useRootNavigator: true`) acima do `PopScope` do `TreeNavigationWrapper`.
 
 #### Scenario: Empilhamento de nova página sobre a página do Pico
 - **WHEN** o usuário está na página de detalhes do Pico (`PicoNode`) e navega para um Setor (`SetorNode`), Via (`ViaNode`) ou Mapa (`MapasCarrosselNode`)
@@ -96,7 +96,7 @@ O `PageListenableBuilder` DEVE (MUST) resolver e disponibilizar a instância com
 - **THEN** ele obtém a instância cacheada de `DatasetResolver` do `Pico`/`Croqui` atual e resolve o setor, grupo e escalada sem reindexar o pico
 
 ### Requirement: Minimização Não-Destrutiva ao Acionar Retorno na Raiz da Navegação
-Quando o usuário acionar o comando de retorno do sistema operacional estando na raiz da tela inicial (`HomeNode`), o sistema DEVE (MUST) enviar a tarefa do aplicativo para segundo plano preservando a atividade principal e o motor de renderização vivos em memória, evitando a destruição da atividade e forçar um novo *Cold Start* na reabertura subsequente.
+Quando o usuário acionar o comando de retorno do sistema operacional estando na raiz da tela inicial (`HomeNode`), o sistema DEVE (MUST) enviar a tarefa do aplicativo para segundo plano preservando a atividade principal e o motor de renderização vivos em memória, evitando a destruição da atividade e forçar um novo *Cold Start* na reabertura subsequente. Como a `FlutterEngine` permanece residente em memória entre dias quando minimizada, guardas de sessão em memória que precisam reiniciar periodicamente DEVEM (MUST) vincular seu estado à data civil local (com relógio injetável para testes) em vez de depender de uma flag `static bool` simples.
 
 #### Scenario: Botão ou gesto Voltar acionado na raiz da Home no Android
 - **WHEN** o usuário está na raiz da aba inicial (`HomeNode`) sem diálogos ou painéis de feedback abertos e aciona o gesto ou botão "Voltar" do sistema
