@@ -31,6 +31,7 @@ srvProvedorDesabilitado: "サーバー側でこの認証プロバイダーが無
 srvCredencialInvalida: "サーバーで端末の認証情報を検証できませんでした。"
 srvLimiteEnvio: "コード送信の上限に達しました。しばらく待ってから再試行してください。"
 srvSessaoExpirada: "セッションの有効期限が切れました。再度ログインしてください。"
+srvContaSuspensa: "このアカウントは停止または無効化されています。"
 srvCancelado: "ログインがキャンセルされました。"
 validacaoCodigo6Digitos: "メールで届いた6〜8桁の数字コードを入力してください。"
 servicoIndisponivel: "現在認証サービスを利用できません。"

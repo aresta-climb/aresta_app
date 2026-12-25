@@ -147,6 +147,7 @@ class _Translations$auth$es extends Translations$auth$pt_BR {
 	@override String get srvCredencialInvalida => 'No se pudo validar la credencial nativa en el servidor.';
 	@override String get srvLimiteEnvio => 'Límite de envío alcanzado. Espera unos instantes e inténtalo de nuevo.';
 	@override String get srvSessaoExpirada => 'Tu sesión expiró. Inicia sesión nuevamente.';
+	@override String get srvContaSuspensa => 'Esta cuenta ha sido suspendida o desactivada.';
 	@override String get srvCancelado => 'Autenticación cancelada por el escalador.';
 	@override String get validacaoCodigo6Digitos => 'Ingresa el código numérico de 6 a 8 dígitos enviado por correo.';
 	@override String get servicoIndisponivel => 'Servicio de autenticación no disponible en este momento.';
@@ -1135,6 +1136,7 @@ extension on TranslationsEs {
 			'auth.srvCredencialInvalida' => 'No se pudo validar la credencial nativa en el servidor.',
 			'auth.srvLimiteEnvio' => 'Límite de envío alcanzado. Espera unos instantes e inténtalo de nuevo.',
 			'auth.srvSessaoExpirada' => 'Tu sesión expiró. Inicia sesión nuevamente.',
+			'auth.srvContaSuspensa' => 'Esta cuenta ha sido suspendida o desactivada.',
 			'auth.srvCancelado' => 'Autenticación cancelada por el escalador.',
 			'auth.validacaoCodigo6Digitos' => 'Ingresa el código numérico de 6 a 8 dígitos enviado por correo.',
 			'auth.servicoIndisponivel' => 'Servicio de autenticación no disponible en este momento.',
@@ -1579,9 +1581,9 @@ extension on TranslationsEs {
 			'perfil.erroExcluirConta' => 'No se pudo eliminar la cuenta en este momento.',
 			'perfil.dialogEditarTitulo' => 'Editar Perfil',
 			'perfil.alterarFoto' => 'Cambiar foto de perfil',
-			'perfil.nomeAtletaLabel' => 'Nombre del escalador',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.nomeAtletaLabel' => 'Nombre del escalador',
 			'perfil.privacidadeTitulo' => 'Datos y Privacidad',
 			'perfil.privacidadeCorpo' => 'Tu libreta es privada. Tus votos de grado, comentarios y alertas usan solo tu ID público, sin exponer datos personales.',
 			'perfil.idPublicoLabel' => 'ID DE AUTOR PÚBLICO (NANOID)',

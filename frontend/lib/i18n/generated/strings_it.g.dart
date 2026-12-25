@@ -147,6 +147,7 @@ class _Translations$auth$it extends Translations$auth$pt_BR {
 	@override String get srvCredencialInvalida => 'Impossibile verificare le credenziali native sul server.';
 	@override String get srvLimiteEnvio => 'Limite di invio codici raggiunto. Attendi qualche istante e riprova.';
 	@override String get srvSessaoExpirada => 'La tua sessione è scaduta. Accedi di nuovo.';
+	@override String get srvContaSuspensa => 'Questo account è stato sospeso o disattivato.';
 	@override String get srvCancelado => 'Autenticazione annullata dall\'arrampicatore.';
 	@override String get validacaoCodigo6Digitos => 'Inserisci il codice numerico da 6 a 8 cifre inviato via e-mail.';
 	@override String get servicoIndisponivel => 'Servizio di autenticazione momentaneamente non disponibile.';
@@ -1135,6 +1136,7 @@ extension on TranslationsIt {
 			'auth.srvCredencialInvalida' => 'Impossibile verificare le credenziali native sul server.',
 			'auth.srvLimiteEnvio' => 'Limite di invio codici raggiunto. Attendi qualche istante e riprova.',
 			'auth.srvSessaoExpirada' => 'La tua sessione è scaduta. Accedi di nuovo.',
+			'auth.srvContaSuspensa' => 'Questo account è stato sospeso o disattivato.',
 			'auth.srvCancelado' => 'Autenticazione annullata dall\'arrampicatore.',
 			'auth.validacaoCodigo6Digitos' => 'Inserisci il codice numerico da 6 a 8 cifre inviato via e-mail.',
 			'auth.servicoIndisponivel' => 'Servizio di autenticazione momentaneamente non disponibile.',
@@ -1579,9 +1581,9 @@ extension on TranslationsIt {
 			'perfil.erroExcluirConta' => 'Impossibile eliminare l\'account al momento.',
 			'perfil.dialogEditarTitulo' => 'Modifica profilo',
 			'perfil.alterarFoto' => 'Cambia foto profilo',
-			'perfil.nomeAtletaLabel' => 'Nome dell\'arrampicatore',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.nomeAtletaLabel' => 'Nome dell\'arrampicatore',
 			'perfil.privacidadeTitulo' => 'Dati e privacy',
 			'perfil.privacidadeCorpo' => 'Il tuo diario è privato. Voti sul grado, commenti e segnalazioni usano solo il tuo ID pubblico, senza esporre dati personali.',
 			'perfil.idPublicoLabel' => 'ID AUTORE PUBBLICO (NANOID)',

@@ -154,19 +154,45 @@ class RemoteConfigService extends ChangeNotifier {
   String get storeUrlIos => getString('store_url_ios');
 
   /// URL do endpoint seguro de feedback do aplicativo (Edge Function Supabase).
+  ///
+  /// Exige esquema `https://` e domínio oficial autorizado (`*.supabase.co` ou
+  /// `*.arestaclimb.com`). Valores inválidos são reportados ao Sentry via [AppLogger]
+  /// e substituídos por [NetworkConstants.kDefaultFeedbackEdgeFunctionUrl].
   String get feedbackEdgeFunctionUrl {
-    final value = getString('feedback_edge_function_url');
-    return value.isNotEmpty
-        ? value
-        : NetworkConstants.kDefaultFeedbackEdgeFunctionUrl;
+    final value = getString('feedback_edge_function_url').trim();
+    if (value.isEmpty) {
+      return NetworkConstants.kDefaultFeedbackEdgeFunctionUrl;
+    }
+    final uriValidada = _validarUriAutorizada(value, permitirSupabase: true);
+    if (uriValidada != null) {
+      return uriValidada.toString();
+    }
+    AppLogger.instance.logError(
+      '🔧 [RemoteConfig] feedback_edge_function_url remota rejeitada fora de domínio oficial autorizado: $value',
+      stackTrace: StackTrace.current,
+    );
+    return NetworkConstants.kDefaultFeedbackEdgeFunctionUrl;
   }
 
   /// URL base do servidor de dados de escalada (Cloudflare Serving).
+  ///
+  /// Exige esquema `https://` e domínio oficial `arestaclimb.com` ou subdomínio
+  /// `*.arestaclimb.com`. Valores inválidos são reportados ao Sentry via [AppLogger]
+  /// e substituídos por [NetworkConstants.kDefaultServingBaseUrl].
   String get servingBaseUrl {
-    final value = getString('serving_base_url');
-    return value.isNotEmpty
-        ? value
-        : NetworkConstants.kDefaultServingBaseUrl;
+    final value = getString('serving_base_url').trim();
+    if (value.isEmpty) {
+      return NetworkConstants.kDefaultServingBaseUrl;
+    }
+    final uriValidada = _validarUriAutorizada(value);
+    if (uriValidada != null) {
+      return uriValidada.toString().replaceFirst(RegExp(r'/+$'), '');
+    }
+    AppLogger.instance.logError(
+      '🔧 [RemoteConfig] serving_base_url remota rejeitada fora de domínio oficial autorizado: $value',
+      stackTrace: StackTrace.current,
+    );
+    return NetworkConstants.kDefaultServingBaseUrl;
   }
 
   /// URL de convite para a comunidade oficial do WhatsApp.
@@ -190,7 +216,10 @@ class RemoteConfigService extends ChangeNotifier {
     return partes.sublist(partes.length - 2).join('.');
   }
 
-  static String? _extrairOrigemSupabaseAutorizada(String urlCandidata) {
+  static Uri? _validarUriAutorizada(
+    String urlCandidata, {
+    bool permitirSupabase = false,
+  }) {
     final uri = Uri.tryParse(urlCandidata);
     if (uri == null ||
         uri.scheme != 'https' ||
@@ -199,20 +228,24 @@ class RemoteConfigService extends ChangeNotifier {
       return null;
     }
     final host = uri.host.toLowerCase();
-    final sufixoSupabase =
-        '.${_dominioRaizCanonica(NetworkConstants.kDefaultSupabaseUrl)}';
     final raizAresta = _dominioRaizCanonica(
       NetworkConstants.kDefaultServingBaseUrl,
     );
-    final dominioAutorizado =
-        host.endsWith(sufixoSupabase) ||
-        host == raizAresta ||
-        host.endsWith('.$raizAresta');
-    if (!dominioAutorizado) {
-      return null;
+    if (host == raizAresta || host.endsWith('.$raizAresta')) {
+      return uri;
     }
-    return uri.origin;
+    if (permitirSupabase) {
+      final sufixoSupabase =
+          '.${_dominioRaizCanonica(NetworkConstants.kDefaultSupabaseUrl)}';
+      if (host.endsWith(sufixoSupabase)) {
+        return uri;
+      }
+    }
+    return null;
   }
+
+  static String? _extrairOrigemSupabaseAutorizada(String urlCandidata) =>
+      _validarUriAutorizada(urlCandidata, permitirSupabase: true)?.origin;
 
   /// URL base do projeto Supabase para autenticação e sincronização.
   ///

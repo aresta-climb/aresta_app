@@ -284,6 +284,9 @@ class Translations$auth$pt_BR {
 	/// pt-BR: 'Sua sessão expirou. Faça login novamente.'
 	String get srvSessaoExpirada => 'Sua sessão expirou. Faça login novamente.';
 
+	/// pt-BR: 'Esta conta foi suspensa ou desativada.'
+	String get srvContaSuspensa => 'Esta conta foi suspensa ou desativada.';
+
 	/// pt-BR: 'Autenticação cancelada pelo escalador.'
 	String get srvCancelado => 'Autenticação cancelada pelo escalador.';
 
@@ -2672,6 +2675,7 @@ extension on Translations {
 			'auth.srvCredencialInvalida' => 'Não foi possível validar a credencial nativa no servidor.',
 			'auth.srvLimiteEnvio' => 'Limite de envio de códigos atingido. Aguarde alguns instantes e tente novamente.',
 			'auth.srvSessaoExpirada' => 'Sua sessão expirou. Faça login novamente.',
+			'auth.srvContaSuspensa' => 'Esta conta foi suspensa ou desativada.',
 			'auth.srvCancelado' => 'Autenticação cancelada pelo escalador.',
 			'auth.validacaoCodigo6Digitos' => 'Informe o código numérico de 6 a 8 dígitos enviado por e-mail.',
 			'auth.servicoIndisponivel' => 'Serviço de autenticação indisponível no momento.',
@@ -3116,9 +3120,9 @@ extension on Translations {
 			'perfil.erroExcluirConta' => 'Não foi possível excluir a conta neste momento.',
 			'perfil.dialogEditarTitulo' => 'Editar Perfil',
 			'perfil.alterarFoto' => 'Alterar foto de perfil',
-			'perfil.nomeAtletaLabel' => 'Nome do atleta',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.nomeAtletaLabel' => 'Nome do atleta',
 			'perfil.privacidadeTitulo' => 'Dados e Privacidade',
 			'perfil.privacidadeCorpo' => 'Sua caderneta é privada. Votos de grau, comentários e alertas usam apenas seu ID público, sem expor dados pessoais.',
 			'perfil.idPublicoLabel' => 'ID DE AUTOR PÚBLICO (NANOID)',

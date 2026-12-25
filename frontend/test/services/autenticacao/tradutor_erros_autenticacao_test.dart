@@ -100,16 +100,26 @@ void main() {
         equals('Sua sessão expirou. Faça login novamente.'),
       );
       expect(
+        traduzirMensagemServidorAutenticacao('user_banned', 'Padrão'),
+        equals('Esta conta foi suspensa ou desativada.'),
+      );
+      expect(
+        traduzirMensagemServidorAutenticacao('User is banned', 'Padrão'),
+        equals('Esta conta foi suspensa ou desativada.'),
+      );
+      expect(
         traduzirMensagemServidorAutenticacao('access_denied', 'Padrão'),
         equals('Autenticação cancelada pelo escalador.'),
       );
       for (final chave in const <String>[
         'no api key',
         'otp_disabled',
+        'unacceptable audience',
         'bad_jwt',
         'nonce',
         'rate limit',
         'for security purposes',
+        'expired',
         'invalid token',
         'user_cancelled',
       ]) {
@@ -189,6 +199,14 @@ void main() {
       );
       expect(
         ehErroEntradaUsuarioServidor({'error_code': 'over_email_send_rate_limit'}),
+        isTrue,
+      );
+      expect(
+        ehErroEntradaUsuarioServidor({'error_code': 'user_banned', 'msg': 'User is banned'}),
+        isTrue,
+      );
+      expect(
+        ehErroEntradaUsuarioServidor({'msg': 'User is banned until 2099-01-01'}),
         isTrue,
       );
 
@@ -356,6 +374,13 @@ void main() {
           codigoErro: 'provider_disabled',
         ),
         isFalse,
+      );
+      expect(
+        ehSessaoRevogadaServidorAutenticacao(
+          statusCode: 403,
+          codigoErro: 'user_banned',
+        ),
+        isTrue,
       );
       expect(
         ehSessaoRevogadaServidorAutenticacao(

@@ -147,6 +147,7 @@ class _Translations$auth$en extends Translations$auth$pt_BR {
 	@override String get srvCredencialInvalida => 'Could not validate native credentials on the server.';
 	@override String get srvLimiteEnvio => 'Code send limit reached. Please wait a moment and try again.';
 	@override String get srvSessaoExpirada => 'Your session has expired. Please sign in again.';
+	@override String get srvContaSuspensa => 'This account has been suspended or disabled.';
 	@override String get srvCancelado => 'Sign-in cancelled by climber.';
 	@override String get validacaoCodigo6Digitos => 'Enter the 6 to 8-digit numeric code sent by email.';
 	@override String get servicoIndisponivel => 'Authentication service is currently unavailable.';
@@ -1135,6 +1136,7 @@ extension on TranslationsEn {
 			'auth.srvCredencialInvalida' => 'Could not validate native credentials on the server.',
 			'auth.srvLimiteEnvio' => 'Code send limit reached. Please wait a moment and try again.',
 			'auth.srvSessaoExpirada' => 'Your session has expired. Please sign in again.',
+			'auth.srvContaSuspensa' => 'This account has been suspended or disabled.',
 			'auth.srvCancelado' => 'Sign-in cancelled by climber.',
 			'auth.validacaoCodigo6Digitos' => 'Enter the 6 to 8-digit numeric code sent by email.',
 			'auth.servicoIndisponivel' => 'Authentication service is currently unavailable.',
@@ -1579,9 +1581,9 @@ extension on TranslationsEn {
 			'perfil.erroExcluirConta' => 'Could not delete account right now.',
 			'perfil.dialogEditarTitulo' => 'Edit Profile',
 			'perfil.alterarFoto' => 'Change profile photo',
-			'perfil.nomeAtletaLabel' => 'Climber name',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.nomeAtletaLabel' => 'Climber name',
 			'perfil.privacidadeTitulo' => 'Data & Privacy',
 			'perfil.privacidadeCorpo' => 'Your logbook is private. Grade votes, comments, and safety alerts use only your public ID without exposing personal data.',
 			'perfil.idPublicoLabel' => 'PUBLIC AUTHOR ID (NANOID)',

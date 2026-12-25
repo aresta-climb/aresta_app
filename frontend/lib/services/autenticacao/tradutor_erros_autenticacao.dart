@@ -38,6 +38,8 @@ final Map<String, String Function()> _errosServidorAutenticacao = {
   'expired': () => t.auth.srvSessaoExpirada,
   'invalid token': () => t.auth.srvSessaoExpirada,
   'refresh_token_not_found': () => t.auth.srvSessaoExpirada,
+  'user_banned': () => t.auth.srvContaSuspensa,
+  'user is banned': () => t.auth.srvContaSuspensa,
   'access_denied': () => t.auth.srvCancelado,
   'user_cancelled': () => t.auth.srvCancelado,
 };
@@ -52,6 +54,8 @@ const List<String> _padroesErroEntradaUsuario = [
   'over_email_send_rate_limit',
   'email rate limit exceeded',
   'over_request_rate_limit',
+  'user_banned',
+  'user is banned',
 ];
 
 /// Traduz uma mensagem de erro bruta retornada pelo servidor GoTrue/OAuth/OTP para português.
