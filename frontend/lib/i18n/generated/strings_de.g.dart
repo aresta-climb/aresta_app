@@ -147,6 +147,7 @@ class _Translations$auth$de extends Translations$auth$pt_BR {
 	@override String get srvCredencialInvalida => 'Anmeldedaten konnten nicht bestätigt werden.';
 	@override String get srvLimiteEnvio => 'Sendelimit erreicht. Bitte kurz warten und erneut versuchen.';
 	@override String get srvSessaoExpirada => 'Deine Sitzung ist abgelaufen. Bitte neu anmelden.';
+	@override String get srvContaSuspensa => 'Dieses Konto wurde gesperrt oder deaktiviert.';
 	@override String get srvCancelado => 'Anmeldung abgebrochen.';
 	@override String get validacaoCodigo6Digitos => 'Gib den per E-Mail gesendeten 6- bis 8-stelligen Zahlencode ein.';
 	@override String get servicoIndisponivel => 'Authentifizierungsdienst ist derzeit nicht verfügbar.';
@@ -1135,6 +1136,7 @@ extension on TranslationsDe {
 			'auth.srvCredencialInvalida' => 'Anmeldedaten konnten nicht bestätigt werden.',
 			'auth.srvLimiteEnvio' => 'Sendelimit erreicht. Bitte kurz warten und erneut versuchen.',
 			'auth.srvSessaoExpirada' => 'Deine Sitzung ist abgelaufen. Bitte neu anmelden.',
+			'auth.srvContaSuspensa' => 'Dieses Konto wurde gesperrt oder deaktiviert.',
 			'auth.srvCancelado' => 'Anmeldung abgebrochen.',
 			'auth.validacaoCodigo6Digitos' => 'Gib den per E-Mail gesendeten 6- bis 8-stelligen Zahlencode ein.',
 			'auth.servicoIndisponivel' => 'Authentifizierungsdienst ist derzeit nicht verfügbar.',
@@ -1579,9 +1581,9 @@ extension on TranslationsDe {
 			'perfil.erroExcluirConta' => 'Konto konnte momentan nicht gelöscht werden.',
 			'perfil.dialogEditarTitulo' => 'Profil bearbeiten',
 			'perfil.alterarFoto' => 'Profilbild ändern',
-			'perfil.nomeAtletaLabel' => 'Name des Kletterers',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.nomeAtletaLabel' => 'Name des Kletterers',
 			'perfil.privacidadeTitulo' => 'Daten & Datenschutz',
 			'perfil.privacidadeCorpo' => 'Dein Tourenbuch bleibt privat. Gradstimmen, Kommentare und Warnungen nutzen nur deine öffentliche ID, ohne persönliche Daten offenzulegen.',
 			'perfil.idPublicoLabel' => 'ÖFFENTLICHE AUTOR-ID (NANOID)',

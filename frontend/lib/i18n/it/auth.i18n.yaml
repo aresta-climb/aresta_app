@@ -31,6 +31,7 @@ srvProvedorDesabilitado: "Il provider di autenticazione non è abilitato sul ser
 srvCredencialInvalida: "Impossibile verificare le credenziali native sul server."
 srvLimiteEnvio: "Limite di invio codici raggiunto. Attendi qualche istante e riprova."
 srvSessaoExpirada: "La tua sessione è scaduta. Accedi di nuovo."
+srvContaSuspensa: "Questo account è stato sospeso o disattivato."
 srvCancelado: "Autenticazione annullata dall'arrampicatore."
 validacaoCodigo6Digitos: "Inserisci il codice numerico da 6 a 8 cifre inviato via e-mail."
 servicoIndisponivel: "Servizio di autenticazione momentaneamente non disponibile."

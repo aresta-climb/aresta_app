@@ -31,6 +31,7 @@ srvProvedorDesabilitado: "Ce fournisseur d'authentification n'est pas activé su
 srvCredencialInvalida: "Impossible de valider les identifiants natifs sur le serveur."
 srvLimiteEnvio: "Limite d'envoi de codes atteinte. Patientez quelques instants et réessayez."
 srvSessaoExpirada: "Votre session a expiré. Veuillez vous reconnecter."
+srvContaSuspensa: "Ce compte a été suspendu ou désactivé."
 srvCancelado: "Connexion annulée par le grimpeur."
 validacaoCodigo6Digitos: "Saisissez le code numérique de 6 à 8 chiffres envoyé par e-mail."
 servicoIndisponivel: "Service d'authentification indisponible pour le moment."

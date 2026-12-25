@@ -31,6 +31,7 @@ srvProvedorDesabilitado: "Provedor de autenticação não está habilitado no se
 srvCredencialInvalida: "Não foi possível validar a credencial nativa no servidor."
 srvLimiteEnvio: "Limite de envio de códigos atingido. Aguarde alguns instantes e tente novamente."
 srvSessaoExpirada: "Sua sessão expirou. Faça login novamente."
+srvContaSuspensa: "Esta conta foi suspensa ou desativada."
 srvCancelado: "Autenticação cancelada pelo escalador."
 validacaoCodigo6Digitos: "Informe o código numérico de 6 a 8 dígitos enviado por e-mail."
 servicoIndisponivel: "Serviço de autenticação indisponível no momento."

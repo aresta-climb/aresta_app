@@ -38,20 +38,20 @@ jobs:
     steps:
       - name: Gerar GitHub App Token
         id: app-token
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ secrets.BOT_CLIENT_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
 
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref_git != '' && inputs.ref_git || inputs.tag_name }}
           token: ${{ steps.app-token.outputs.token }}
           submodules: 'recursive'
 
       - name: Baixar Pacote Candidato de Release
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: pacote-candidato-release
           path: pacote-candidato-release
@@ -72,16 +72,16 @@ jobs:
           df -h
 
       - name: Setup Java
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: 'temurin'
           java-version: '21'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version: '3.50.0'
           channel: 'stable'
@@ -168,7 +168,9 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           sudo chmod 666 /dev/kvm || true
 
-          curl -sSL "https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar" -o "$RUNNER_TEMP/bundletool.jar"
+          BUNDLETOOL_SHA256="2d4ad908faea64047c1cc9cb747e6aa667c6ab192e09607bd16b67246a8cd6ae"
+          curl -fsSL "https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar" -o "$RUNNER_TEMP/bundletool.jar"
+          echo "${BUNDLETOOL_SHA256}  $RUNNER_TEMP/bundletool.jar" | sha256sum -c -
 
           export ANDROID_SDK_ROOT="$ANDROID_HOME"
           export ANDROID_USER_HOME="$HOME/.android"
@@ -247,7 +249,7 @@ jobs:
 
       - name: Publicar Evidência do Smoke Test Android
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: evidencia-smoke-android-${{ inputs.tag_name }}
           path: frontend/build/evidencia-smoke-android.json
@@ -255,7 +257,7 @@ jobs:
           retention-days: 30
 
       - name: Salvar Artefatos de Release Android Aprovados (Staging e Auditoria)
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-release-${{ inputs.tag_name }}
           path: android-staging-archive.tar.gz
@@ -269,20 +271,20 @@ jobs:
     steps:
       - name: Gerar GitHub App Token
         id: app-token
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ secrets.BOT_CLIENT_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
 
       - name: Checkout da Tag Oficial
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.tag_name }}
           token: ${{ steps.app-token.outputs.token }}
           submodules: 'recursive'
 
       - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version: '3.50.0'
           channel: 'stable'
@@ -293,7 +295,7 @@ jobs:
         run: flutter pub get
 
       - name: Baixar Artefatos Android Aprovados no Smoke Test
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: android-release-${{ inputs.tag_name }}
           path: .
@@ -341,7 +343,7 @@ jobs:
           echo "Arquivo whatsnew-pt-BR criado com sucesso em frontend/build/whatsnew/whatsnew-pt-BR"
 
       - name: Upload para Google Play Console
-        uses: r0adkll/upload-google-play@v1
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.ANDROID_PLAY_STORE_CONFIG_JSON }}
           packageName: app.escalada.croquis

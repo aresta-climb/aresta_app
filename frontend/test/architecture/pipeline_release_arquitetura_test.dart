@@ -150,6 +150,14 @@ void main() {
           reason:
               'build_ios.yml deve injetar GIT_COMMIT_DATA via --dart-define no build oficial de release.',
         );
+        expect(
+          iosYaml.contains('firebase-ios-sdk/raw/main/Crashlytics/upload-symbols'),
+          isFalse,
+          reason:
+              'build_ios.yml não deve baixar upload-symbols da branch mutável main; deve usar commit imutável com verificação SHA-256.',
+        );
+        expect(iosYaml, contains('shasum -a 256 -c -'));
+        expect(androidYaml, contains('sha256sum -c -'));
       },
     );
   });

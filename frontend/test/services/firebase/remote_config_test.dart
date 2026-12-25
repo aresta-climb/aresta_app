@@ -202,7 +202,11 @@ void main() {
       expect(RemoteConfigService.instance.storeUrlIos, 'https://custom.app.store');
     });
 
-    test('Acessar feedbackEdgeFunctionUrl retorna valor do mock', () {
+    test('Acessar feedbackEdgeFunctionUrl valida https em domínios oficiais e rejeita hosts externos reportando ao Sentry', () {
+      final mockLogger = MockAppLogger();
+      AppLogger.instance = mockLogger;
+      addTearDown(AppLogger.resetForTesting);
+
       when(
         () => mockFirebaseRemoteConfig.getString('feedback_edge_function_url'),
       ).thenReturn('https://remote.supabase.co/functions/v1/app-feedback');
@@ -210,16 +214,72 @@ void main() {
         RemoteConfigService.instance.feedbackEdgeFunctionUrl,
         'https://remote.supabase.co/functions/v1/app-feedback',
       );
+
+      when(
+        () => mockFirebaseRemoteConfig.getString('feedback_edge_function_url'),
+      ).thenReturn('https://feedback.arestaclimb.com/v1/app-feedback');
+      expect(
+        RemoteConfigService.instance.feedbackEdgeFunctionUrl,
+        'https://feedback.arestaclimb.com/v1/app-feedback',
+      );
+      expect(mockLogger.recordedErrors, isEmpty);
+
+      for (final urlMaliciosa in [
+        'http://remote.supabase.co/functions/v1/app-feedback',
+        'https://evil.example.com/functions/v1/app-feedback',
+        'https://supabase.co/functions/v1/app-feedback',
+        'https://usuario:senha@remote.supabase.co/functions/v1/app-feedback',
+        '::url_invalida::',
+      ]) {
+        when(
+          () => mockFirebaseRemoteConfig.getString('feedback_edge_function_url'),
+        ).thenReturn(urlMaliciosa);
+        expect(
+          RemoteConfigService.instance.feedbackEdgeFunctionUrl,
+          NetworkConstants.kDefaultFeedbackEdgeFunctionUrl,
+        );
+      }
+      expect(mockLogger.recordedErrors.length, equals(5));
     });
 
-    test('Acessar servingBaseUrl retorna valor do mock', () {
+    test('Acessar servingBaseUrl valida estritamente https em *.arestaclimb.com, normaliza barra final e rejeita domínios externos', () {
+      final mockLogger = MockAppLogger();
+      AppLogger.instance = mockLogger;
+      addTearDown(AppLogger.resetForTesting);
+
       when(
         () => mockFirebaseRemoteConfig.getString('serving_base_url'),
-      ).thenReturn('https://remote.serving.arestaclimb.com');
+      ).thenReturn('https://remote.serving.arestaclimb.com/');
       expect(
         RemoteConfigService.instance.servingBaseUrl,
         'https://remote.serving.arestaclimb.com',
       );
+
+      when(
+        () => mockFirebaseRemoteConfig.getString('serving_base_url'),
+      ).thenReturn('https://arestaclimb.com');
+      expect(
+        RemoteConfigService.instance.servingBaseUrl,
+        'https://arestaclimb.com',
+      );
+      expect(mockLogger.recordedErrors, isEmpty);
+
+      for (final urlMaliciosa in [
+        'http://serving.arestaclimb.com',
+        'https://evil.example.com',
+        'https://outro.supabase.co',
+        'https://usuario:senha@serving.arestaclimb.com',
+        '::url_invalida::',
+      ]) {
+        when(
+          () => mockFirebaseRemoteConfig.getString('serving_base_url'),
+        ).thenReturn(urlMaliciosa);
+        expect(
+          RemoteConfigService.instance.servingBaseUrl,
+          NetworkConstants.kDefaultServingBaseUrl,
+        );
+      }
+      expect(mockLogger.recordedErrors.length, equals(5));
     });
 
     test('Acessar whatsappCommunityUrl retorna valor do mock', () {

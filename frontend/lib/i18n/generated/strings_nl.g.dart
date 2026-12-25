@@ -147,6 +147,7 @@ class _Translations$auth$nl extends Translations$auth$pt_BR {
 	@override String get srvCredencialInvalida => 'Kan inloggegevens niet valideren op de server.';
 	@override String get srvLimiteEnvio => 'Verzendlimiet bereikt. Wacht even en probeer het opnieuw.';
 	@override String get srvSessaoExpirada => 'Je sessie is verlopen. Log opnieuw in.';
+	@override String get srvContaSuspensa => 'Dit account is opgeschort of uitgeschakeld.';
 	@override String get srvCancelado => 'Inloggen geannuleerd.';
 	@override String get validacaoCodigo6Digitos => 'Voer de 6- tot 8-cijferige code in die per e-mail is verzonden.';
 	@override String get servicoIndisponivel => 'Authenticatieservice is momenteel niet beschikbaar.';
@@ -1135,6 +1136,7 @@ extension on TranslationsNl {
 			'auth.srvCredencialInvalida' => 'Kan inloggegevens niet valideren op de server.',
 			'auth.srvLimiteEnvio' => 'Verzendlimiet bereikt. Wacht even en probeer het opnieuw.',
 			'auth.srvSessaoExpirada' => 'Je sessie is verlopen. Log opnieuw in.',
+			'auth.srvContaSuspensa' => 'Dit account is opgeschort of uitgeschakeld.',
 			'auth.srvCancelado' => 'Inloggen geannuleerd.',
 			'auth.validacaoCodigo6Digitos' => 'Voer de 6- tot 8-cijferige code in die per e-mail is verzonden.',
 			'auth.servicoIndisponivel' => 'Authenticatieservice is momenteel niet beschikbaar.',
@@ -1579,9 +1581,9 @@ extension on TranslationsNl {
 			'perfil.erroExcluirConta' => 'Account kan momenteel niet worden verwijderd.',
 			'perfil.dialogEditarTitulo' => 'Profiel bewerken',
 			'perfil.alterarFoto' => 'Profielfoto wijzigen',
-			'perfil.nomeAtletaLabel' => 'Naam van de klimmer',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.nomeAtletaLabel' => 'Naam van de klimmer',
 			'perfil.privacidadeTitulo' => 'Gegevens & Privacy',
 			'perfil.privacidadeCorpo' => 'Je logboek is privé. Graadstemmen, opmerkingen en waarschuwingen gebruiken alleen je openbare ID, zonder persoonlijke gegevens te tonen.',
 			'perfil.idPublicoLabel' => 'OPENBARE AUTEURS-ID (NANOID)',

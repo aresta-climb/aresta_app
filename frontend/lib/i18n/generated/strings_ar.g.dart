@@ -151,6 +151,7 @@ class _Translations$auth$ar extends Translations$auth$pt_BR {
 	@override String get srvCredencialInvalida => 'تعذّر التحقق من بيانات الاعتماد الأصلية على الخادم.';
 	@override String get srvLimiteEnvio => 'تم الوصول إلى حد إرسال الرموز. انتظر قليلًا ثم حاول مرة أخرى.';
 	@override String get srvSessaoExpirada => 'انتهت صلاحية جلستك. يُرجى تسجيل الدخول مرة أخرى.';
+	@override String get srvContaSuspensa => 'تم تعليق هذا الحساب أو تعطيله.';
 	@override String get srvCancelado => 'تم إلغاء تسجيل الدخول من قِبل المتسلق.';
 	@override String get validacaoCodigo6Digitos => 'أدخل الرمز الرقمي المكوّن من 6 إلى 8 أرقام المرسل عبر البريد الإلكتروني.';
 	@override String get servicoIndisponivel => 'خدمة المصادقة غير متاحة حاليًا.';
@@ -1191,6 +1192,7 @@ extension on TranslationsAr {
 			'auth.srvCredencialInvalida' => 'تعذّر التحقق من بيانات الاعتماد الأصلية على الخادم.',
 			'auth.srvLimiteEnvio' => 'تم الوصول إلى حد إرسال الرموز. انتظر قليلًا ثم حاول مرة أخرى.',
 			'auth.srvSessaoExpirada' => 'انتهت صلاحية جلستك. يُرجى تسجيل الدخول مرة أخرى.',
+			'auth.srvContaSuspensa' => 'تم تعليق هذا الحساب أو تعطيله.',
 			'auth.srvCancelado' => 'تم إلغاء تسجيل الدخول من قِبل المتسلق.',
 			'auth.validacaoCodigo6Digitos' => 'أدخل الرمز الرقمي المكوّن من 6 إلى 8 أرقام المرسل عبر البريد الإلكتروني.',
 			'auth.servicoIndisponivel' => 'خدمة المصادقة غير متاحة حاليًا.',
@@ -1635,9 +1637,9 @@ extension on TranslationsAr {
 			'perfil.erroExcluirConta' => 'تعذّر حذف الحساب في الوقت الحالي.',
 			'perfil.dialogEditarTitulo' => 'تعديل الملف الشخصي',
 			'perfil.alterarFoto' => 'تغيير صورة الملف الشخصي',
-			'perfil.nomeAtletaLabel' => 'اسم المتسلق',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.nomeAtletaLabel' => 'اسم المتسلق',
 			'perfil.privacidadeTitulo' => 'البيانات والخصوصية',
 			'perfil.privacidadeCorpo' => 'سجل تسلقك خاص تمامًا. تستخدم الأصوات والتعليقات والتنبيهات معرّفك العام فقط دون كشف بيانات شخصية.',
 			'perfil.idPublicoLabel' => 'معرّف المؤلف العام (NANOID)',

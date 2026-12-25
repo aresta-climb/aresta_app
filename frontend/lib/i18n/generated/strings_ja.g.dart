@@ -147,6 +147,7 @@ class _Translations$auth$ja extends Translations$auth$pt_BR {
 	@override String get srvCredencialInvalida => 'サーバーで端末の認証情報を検証できませんでした。';
 	@override String get srvLimiteEnvio => 'コード送信の上限に達しました。しばらく待ってから再試行してください。';
 	@override String get srvSessaoExpirada => 'セッションの有効期限が切れました。再度ログインしてください。';
+	@override String get srvContaSuspensa => 'このアカウントは停止または無効化されています。';
 	@override String get srvCancelado => 'ログインがキャンセルされました。';
 	@override String get validacaoCodigo6Digitos => 'メールで届いた6〜8桁の数字コードを入力してください。';
 	@override String get servicoIndisponivel => '現在認証サービスを利用できません。';
@@ -1135,6 +1136,7 @@ extension on TranslationsJa {
 			'auth.srvCredencialInvalida' => 'サーバーで端末の認証情報を検証できませんでした。',
 			'auth.srvLimiteEnvio' => 'コード送信の上限に達しました。しばらく待ってから再試行してください。',
 			'auth.srvSessaoExpirada' => 'セッションの有効期限が切れました。再度ログインしてください。',
+			'auth.srvContaSuspensa' => 'このアカウントは停止または無効化されています。',
 			'auth.srvCancelado' => 'ログインがキャンセルされました。',
 			'auth.validacaoCodigo6Digitos' => 'メールで届いた6〜8桁の数字コードを入力してください。',
 			'auth.servicoIndisponivel' => '現在認証サービスを利用できません。',
@@ -1579,9 +1581,9 @@ extension on TranslationsJa {
 			'perfil.erroExcluirConta' => '現在アカウントを削除できませんでした。',
 			'perfil.dialogEditarTitulo' => 'プロフィールを編集',
 			'perfil.alterarFoto' => 'プロフィール写真を変更',
-			'perfil.nomeAtletaLabel' => 'クライマー名',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.nomeAtletaLabel' => 'クライマー名',
 			'perfil.privacidadeTitulo' => 'データとプライバシー',
 			'perfil.privacidadeCorpo' => 'ログブックは非公開です。グレード投票・コメント・安全アラートは公開IDのみを使い、個人情報は公開されません。',
 			'perfil.idPublicoLabel' => '公開投稿者ID（NanoID）',
