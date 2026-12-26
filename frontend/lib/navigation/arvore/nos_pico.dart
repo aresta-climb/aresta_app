@@ -315,25 +315,3 @@ class ApoiePicoNode extends PicoContextNode {
   @override
   String toString() => 'ApoiePicoNode($cragId)';
 }
-
-/// Nó que representa a tela de rotas de GPS e localização do pico.
-class GPSNode extends PicoContextNode {
-  const GPSNode({
-    required super.cragId,
-    required NavNode parent,
-  }) : super(parent: parent);
-
-  @override
-  NavNode copyWithMergedAncestor(covariant GPSNode matchingAncestor) {
-    return GPSNode(cragId: cragId, parent: matchingAncestor.parent!);
-  }
-
-  @override
-  String get rotuloAmigavel => 'GPS';
-
-  @override
-  String obterCaminhoCurto() => 'Início -> Pico ($cragId) -> GPS';
-
-  @override
-  String toString() => 'GPSNode($cragId)';
-}

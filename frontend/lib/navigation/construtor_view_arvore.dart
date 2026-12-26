@@ -9,7 +9,6 @@ import 'package:frontend/data/modelos/traducao_croqui.dart';
 import 'package:frontend/navigation/pagina_modal_bottom_sheet.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/navigation/construtor_reativo_pagina.dart';
-import 'package:frontend/pages/gps.dart';
 import 'package:frontend/pages/grupo.dart';
 import 'package:frontend/pages/mapa_global.dart';
 import 'package:frontend/pages/mapas_carrossel.dart';
@@ -187,10 +186,6 @@ Widget construirPaginaParaNo({
         }
       },
     );
-  }
-
-  if (node is GPSNode) {
-    return const GPSPage();
   }
 
   if (node is MeusCroquisNode) {

@@ -187,7 +187,7 @@ void main() {
       expect((controller.currentNode as ViaNode).escaladaNome, '');
     });
 
-    testWidgets('toSetor, toGrupo, toIndiceEscaladas e toGPS empilham os respectivos nós herdando o contexto do pico', (
+    testWidgets('toSetor, toGrupo e toIndiceEscaladas empilham os respectivos nós herdando o contexto do pico', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -212,7 +212,6 @@ void main() {
       AppNav.toGrupo(context, grupo: Grupo()..nome = 'G');
       AppNav.toIndiceEscaladas(context);
       AppNav.toVia(context, escalada: Escalada());
-      AppNav.toGPS(context);
       expect(controller.currentNode, isA<HomeNode>());
 
       // Navega para PicoNode
@@ -243,13 +242,6 @@ void main() {
 
       AppNav.toIndiceEscaladas(context);
       expect(controller.currentNode, isA<IndiceEscaladasNode>());
-
-      AppNav.toGPS(context);
-      expect(controller.currentNode, isA<GPSNode>());
-      final gpsNode = controller.currentNode;
-      // Chamar toGPS já estando em GPSNode é idempotente
-      AppNav.toGPS(context);
-      expect(identical(controller.currentNode, gpsNode), isTrue);
     });
 
     testWidgets(
