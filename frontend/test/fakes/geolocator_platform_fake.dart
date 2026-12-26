@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:math' as math;
-import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
-class MockGeolocatorPlatform extends GeolocatorPlatform with MockPlatformInterfaceMixin {
+/// Biblioteca Fake determinística de [GeolocatorPlatform] para simular GPS, permissões e cálculo geodésico.
+class GeolocatorPlatformFake extends GeolocatorPlatform
+    with MockPlatformInterfaceMixin {
   bool isLocationServiceEnabledResult = true;
   LocationPermission checkPermissionResult = LocationPermission.always;
   LocationPermission requestPermissionResult = LocationPermission.always;
@@ -35,7 +36,7 @@ class MockGeolocatorPlatform extends GeolocatorPlatform with MockPlatformInterfa
       Position(
         latitude: -20.0,
         longitude: -44.0,
-        timestamp: DateTime.now(),
+        timestamp: DateTime.utc(2026, 1, 1),
         accuracy: 5.0,
         altitude: 1000.0,
         heading: 0.0,
@@ -54,20 +55,25 @@ class MockGeolocatorPlatform extends GeolocatorPlatform with MockPlatformInterfa
   }
 
   @override
-  Future<bool> isLocationServiceEnabled() async => isLocationServiceEnabledResult;
+  Future<bool> isLocationServiceEnabled() async =>
+      isLocationServiceEnabledResult;
 
   @override
   Future<LocationPermission> checkPermission() async => checkPermissionResult;
 
   @override
-  Future<LocationPermission> requestPermission() async => requestPermissionResult;
+  Future<LocationPermission> requestPermission() async =>
+      requestPermissionResult;
 
   @override
-  Future<Position?> getLastKnownPosition({bool forceLocationManager = false}) async =>
-      lastKnownPositionResult;
+  Future<Position?> getLastKnownPosition({
+    bool forceLocationManager = false,
+  }) async => lastKnownPositionResult;
 
   @override
-  Future<Position> getCurrentPosition({LocationSettings? locationSettings}) async {
+  Future<Position> getCurrentPosition({
+    LocationSettings? locationSettings,
+  }) async {
     lastCurrentPositionSettings = locationSettings;
     if (currentPositionException != null) {
       throw currentPositionException!;
@@ -78,7 +84,7 @@ class MockGeolocatorPlatform extends GeolocatorPlatform with MockPlatformInterfa
     return Position(
       latitude: -20.0,
       longitude: -44.0,
-      timestamp: DateTime.now(),
+      timestamp: DateTime.utc(2026, 1, 1),
       accuracy: 5.0,
       altitude: 1000.0,
       heading: 0.0,
@@ -96,7 +102,7 @@ class MockGeolocatorPlatform extends GeolocatorPlatform with MockPlatformInterfa
     double endLatitude,
     double endLongitude,
   ) {
-    const double earthRadius = 6378137.0; // metros
+    const double earthRadius = 6378137.0;
     final double dLat = _toRadians(endLatitude - startLatitude);
     final double dLon = _toRadians(endLongitude - startLongitude);
 

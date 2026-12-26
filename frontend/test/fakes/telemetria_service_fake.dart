@@ -5,13 +5,18 @@ import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:frontend/services/firebase/classificador_dispositivo.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 
-class MockTelemetryService implements TelemetryService {
+/// Biblioteca Fake determinística de [TelemetryService] em memória para auditoria de eventos analíticos.
+class TelemetriaServiceFake implements TelemetryService {
   @override
   FirebaseAnalytics? debugAnalytics;
 
+  /// Lista cronológica de nomes de eventos emitidos.
   final List<String> recordedEvents = [];
+
+  /// Últimos parâmetros registrados indexados pelo nome do evento.
   final Map<String, Map<String, dynamic>> recordedParams = {};
 
+  /// Limpa os eventos e parâmetros acumulados entre etapas de um teste.
   void clear() {
     recordedEvents.clear();
     recordedParams.clear();
@@ -30,9 +35,7 @@ class MockTelemetryService implements TelemetryService {
   }
 
   @override
-  Future<String?> getAppInstanceId() async {
-    return 'mock_app_instance_id';
-  }
+  Future<String?> getAppInstanceId() async => 'fake_app_instance_id';
 
   @override
   Future<void> logAtualizarCroqui(
@@ -60,21 +63,13 @@ class MockTelemetryService implements TelemetryService {
   }) async {
     recordedEvents.add('acao_croqui');
     final params = <String, dynamic>{'id_croqui': idCroqui, 'acao': acao};
-    if (origem != null) {
-      params['origem'] = origem;
-    }
-    if (modoAcesso != null) {
-      params['modo_acesso'] = modoAcesso;
-    }
+    if (origem != null) params['origem'] = origem;
+    if (modoAcesso != null) params['modo_acesso'] = modoAcesso;
     if (primeiraVisita != null) {
       params['primeira_visita'] = primeiraVisita ? 'true' : 'false';
     }
-    if (duracaoMs != null) {
-      params['duracao_ms'] = duracaoMs;
-    }
-    if (detalhe != null) {
-      params['detalhe'] = detalhe;
-    }
+    if (duracaoMs != null) params['duracao_ms'] = duracaoMs;
+    if (detalhe != null) params['detalhe'] = detalhe;
     recordedParams['acao_croqui'] = params;
   }
 
@@ -90,12 +85,8 @@ class MockTelemetryService implements TelemetryService {
       'id_croqui': idCroqui,
       'nome_setor': nomeSetor,
     };
-    if (modoAcesso != null) {
-      params['modo_acesso'] = modoAcesso;
-    }
-    if (duracaoMs != null) {
-      params['duracao_ms'] = duracaoMs;
-    }
+    if (modoAcesso != null) params['modo_acesso'] = modoAcesso;
+    if (duracaoMs != null) params['duracao_ms'] = duracaoMs;
     recordedParams['abrir_setor'] = params;
   }
 
@@ -111,12 +102,8 @@ class MockTelemetryService implements TelemetryService {
       'id_croqui': idCroqui,
       'nome_grupo': nomeGrupo,
     };
-    if (modoAcesso != null) {
-      params['modo_acesso'] = modoAcesso;
-    }
-    if (duracaoMs != null) {
-      params['duracao_ms'] = duracaoMs;
-    }
+    if (modoAcesso != null) params['modo_acesso'] = modoAcesso;
+    if (duracaoMs != null) params['duracao_ms'] = duracaoMs;
     recordedParams['abrir_grupo'] = params;
   }
 
@@ -133,15 +120,9 @@ class MockTelemetryService implements TelemetryService {
       'id_croqui': idCroqui,
       'nome_setor': nomeSetor,
     };
-    if (modoAcesso != null) {
-      params['modo_acesso'] = modoAcesso;
-    }
-    if (origemImagem != null) {
-      params['origem_imagem'] = origemImagem;
-    }
-    if (duracaoMs != null) {
-      params['duracao_ms'] = duracaoMs;
-    }
+    if (modoAcesso != null) params['modo_acesso'] = modoAcesso;
+    if (origemImagem != null) params['origem_imagem'] = origemImagem;
+    if (duracaoMs != null) params['duracao_ms'] = duracaoMs;
     recordedParams['abrir_mapa'] = params;
   }
 
@@ -163,12 +144,8 @@ class MockTelemetryService implements TelemetryService {
       'acao': acao,
       'origem': origem,
     };
-    if (modoAcesso != null) {
-      params['modo_acesso'] = modoAcesso;
-    }
-    if (duracaoMs != null) {
-      params['duracao_ms'] = duracaoMs;
-    }
+    if (modoAcesso != null) params['modo_acesso'] = modoAcesso;
+    if (duracaoMs != null) params['duracao_ms'] = duracaoMs;
     recordedParams['acao_escalada'] = params;
   }
 
@@ -223,7 +200,11 @@ class MockTelemetryService implements TelemetryService {
   }
 
   @override
-  Future<void> logLinkExterno(String url, String origem, {String? detalhe}) async {
+  Future<void> logLinkExterno(
+    String url,
+    String origem, {
+    String? detalhe,
+  }) async {
     recordedEvents.add('link_externo');
     recordedParams['link_externo'] = {
       'acao': 'abrir_link_externo',
@@ -249,9 +230,7 @@ class MockTelemetryService implements TelemetryService {
       'acao': acao,
       'origem': origemModalidade,
     };
-    if (detalhe != null) {
-      params['detalhe'] = detalhe;
-    }
+    if (detalhe != null) params['detalhe'] = detalhe;
     recordedParams['acao_indice_escaladas'] = params;
   }
 
@@ -279,24 +258,12 @@ class MockTelemetryService implements TelemetryService {
       params['tipo_start'] = tipoStart;
       params['origem'] = tipoStart;
     }
-    if (origemLink != null) {
-      params['origem_link'] = origemLink;
-    }
-    if (abrirMapa != null) {
-      params['abrir_mapa'] = abrirMapa ? 'true' : 'false';
-    }
-    if (motivoErro != null) {
-      params['motivo_erro'] = motivoErro;
-    }
-    if (modoAcesso != null) {
-      params['modo_acesso'] = modoAcesso;
-    }
-    if (duracaoMs != null) {
-      params['duracao_ms'] = duracaoMs;
-    }
-    if (parametrosUtm != null) {
-      params.addAll(parametrosUtm);
-    }
+    if (origemLink != null) params['origem_link'] = origemLink;
+    if (abrirMapa != null) params['abrir_mapa'] = abrirMapa ? 'true' : 'false';
+    if (motivoErro != null) params['motivo_erro'] = motivoErro;
+    if (modoAcesso != null) params['modo_acesso'] = modoAcesso;
+    if (duracaoMs != null) params['duracao_ms'] = duracaoMs;
+    if (parametrosUtm != null) params.addAll(parametrosUtm);
     recordedParams['deep_link_aberto'] = params;
   }
 
@@ -333,24 +300,16 @@ class MockTelemetryService implements TelemetryService {
       'acao': fase,
       'duracao_ms': duracaoMs,
     };
-    if (statusHttp != null) {
-      params['status_http'] = statusHttp;
-    }
-    if (origem != null) {
-      params['origem'] = origem;
-    }
-    if (modo != null) {
-      params['modo'] = modo;
-    }
+    if (statusHttp != null) params['status_http'] = statusHttp;
+    if (origem != null) params['origem'] = origem;
+    if (modo != null) params['modo'] = modo;
     if (teveAtualizacao != null) {
       params['teve_atualizacao'] = teveAtualizacao ? 'true' : 'false';
     }
     if (qtdPicosAtualizados != null) {
       params['qtd_picos_atualizados'] = qtdPicosAtualizados;
     }
-    if (qtdThumbs != null) {
-      params['qtd_thumbs'] = qtdThumbs;
-    }
+    if (qtdThumbs != null) params['qtd_thumbs'] = qtdThumbs;
     recordedParams['performance_sync_index'] = params;
   }
 
@@ -366,13 +325,9 @@ class MockTelemetryService implements TelemetryService {
       'acao': acao,
       'origem': origem ?? 'modal_beta',
     };
-    if (canal != null) {
-      params['canal'] = canal;
-    }
+    if (canal != null) params['canal'] = canal;
     final infoDetalhe = detalhe ?? canal;
-    if (infoDetalhe != null) {
-      params['detalhe'] = infoDetalhe;
-    }
+    if (infoDetalhe != null) params['detalhe'] = infoDetalhe;
     recordedParams['acao_beta_aberto'] = params;
   }
 
@@ -536,9 +491,7 @@ class MockTelemetryService implements TelemetryService {
       'tier_dispositivo': ClassificadorDispositivo.instancia.tierDispositivo,
       'ram_gb': ClassificadorDispositivo.instancia.ramGb,
     };
-    if (idCroqui != null) {
-      params['id_croqui'] = idCroqui;
-    }
+    if (idCroqui != null) params['id_croqui'] = idCroqui;
     recordedParams['fluidez_sessao_tela'] = params;
   }
 
@@ -550,6 +503,3 @@ class MockTelemetryService implements TelemetryService {
     }
   }
 }
-
-/// Alias em português para [MockTelemetryService].
-typedef MockTelemetria = MockTelemetryService;

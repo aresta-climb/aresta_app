@@ -1,15 +1,19 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
-import 'package:flutter_test/flutter_test.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/utils/matematica_layout_segura.dart';
 
-/// Implementação simulada para evitar chamadas reais do Crashlytics/Sentry durante testes
-class MockAppLogger implements AppLogger {
+/// Biblioteca Fake determinística de [AppLogger] para inspeção de logs, avisos e erros sem rede externa.
+class AppLoggerFake implements AppLogger {
+  /// Erros e crashes capturados durante o teste.
   final List<Map<String, dynamic>> recordedErrors = [];
+
+  /// Mensagens informativas capturadas.
   final List<String> recordedInfos = [];
+
+  /// Avisos operacionais e falhas transitórias de rede capturadas.
   final List<String> recordedWarnings = [];
 
   @override
@@ -119,7 +123,8 @@ class MockAppLogger implements AppLogger {
     List<String>? fingerprint,
   }) {
     final ehConexaoOuTimeout =
-        AppLogger.isFalhaConexaoOuTimeout(error) || AppLogger.isFalhaConexaoOuTimeout(contextMessage);
+        AppLogger.isFalhaConexaoOuTimeout(error) ||
+        AppLogger.isFalhaConexaoOuTimeout(contextMessage);
 
     if (ehConexaoOuTimeout) {
       final detalhe = error != null ? ' ($error)' : '';
