@@ -15,8 +15,8 @@ import '../../widgets/traducao/selo_transparencia_traducao.dart';
 
 /// Subpágina declarativa (Dumb UI) que exibe o conteúdo base opcional de Comunidade,
 /// as subpáginas de `Croqui.paginas.comunidade.subpaginas` e o card estruturado de
-/// associação local do pico via [SubpaginasPicoViewModel] e [AppNav].
-class ComunidadePicoPage extends StatelessWidget {
+/// associação local do pico gerenciando o ciclo de vida de [SubpaginasPicoViewModel].
+class ComunidadePicoPage extends StatefulWidget {
   /// Dados gerais do pico.
   final Pico pico;
 
@@ -42,15 +42,62 @@ class ComunidadePicoPage extends StatelessWidget {
   });
 
   @override
+  State<ComunidadePicoPage> createState() => _ComunidadePicoPageState();
+}
+
+class _ComunidadePicoPageState extends State<ComunidadePicoPage> {
+  late SubpaginasPicoViewModel _viewModel;
+  bool _gerenciaViewModel = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _vincularViewModel();
+  }
+
+  @override
+  void didUpdateWidget(covariant ComunidadePicoPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final mudouDependenciasProprias = _gerenciaViewModel &&
+        (widget.cragId != oldWidget.cragId ||
+            widget.pico != oldWidget.pico ||
+            widget.croqui != oldWidget.croqui ||
+            widget.aoAbrirLinkExterno != oldWidget.aoAbrirLinkExterno);
+    if (widget.viewModel != oldWidget.viewModel || mudouDependenciasProprias) {
+      if (_gerenciaViewModel) {
+        _viewModel.dispose();
+      }
+      _vincularViewModel();
+    }
+  }
+
+  void _vincularViewModel() {
+    if (widget.viewModel != null) {
+      _viewModel = widget.viewModel!;
+      _gerenciaViewModel = false;
+    } else {
+      _viewModel = SubpaginasPicoViewModel(
+        pico: widget.pico,
+        cragId: widget.cragId,
+        croqui: widget.croqui,
+        aoAbrirLinkExterno: widget.aoAbrirLinkExterno,
+      );
+      _gerenciaViewModel = true;
+    }
+    _viewModel.garantirTraducaoCarregada();
+  }
+
+  @override
+  void dispose() {
+    if (_gerenciaViewModel) {
+      _viewModel.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final vm = viewModel ??
-        SubpaginasPicoViewModel(
-          pico: pico,
-          cragId: cragId,
-          croqui: croqui,
-          aoAbrirLinkExterno: aoAbrirLinkExterno,
-        );
-    vm.garantirTraducaoCarregada();
+    final vm = _viewModel;
 
     return ListenableBuilder(
       listenable: Listenable.merge([
@@ -64,7 +111,7 @@ class ComunidadePicoPage extends StatelessWidget {
           appBar: buildCommonAppBar(
             context,
             context.textos.pico.subComunidadeTitulo,
-            subtitle: pico.nome,
+            subtitle: widget.pico.nome,
             backgroundColor: context.colors.deepBasalt,
             foregroundColor: context.colors.chalkWhite,
           ),
@@ -92,7 +139,7 @@ class ComunidadePicoPage extends StatelessWidget {
                 if (vm.exibirConteudoBaseComunidade) ...[
                   OfflineMarkdown(
                     data: vm.conteudoBaseComunidade,
-                    cragId: cragId,
+                    cragId: widget.cragId,
                   ),
                   const SizedBox(height: 24),
                 ],
@@ -109,9 +156,9 @@ class ComunidadePicoPage extends StatelessWidget {
                       context,
                       titulo: pagina.titulo,
                       conteudo: pagina.conteudo.conteudo,
-                      cragId: cragId,
+                      cragId: widget.cragId,
                       icone: Icons.people_outline,
-                      croqui: croqui,
+                      croqui: widget.croqui,
                       entidadeUid: pagina.uid,
                       campoTitulo: CamposTraducaoCroqui.titulo,
                       campoConteudo: CamposTraducaoCroqui.conteudo,
@@ -120,7 +167,7 @@ class ComunidadePicoPage extends StatelessWidget {
                 if (vm.exibirAssociacaoLocal)
                   PicoMenuCard(
                     title: context.textos.pico.subAssociacaoLocal,
-                    subtitle: pico.nomeAssociacao,
+                    subtitle: widget.pico.nomeAssociacao,
                     icon: Icons.groups,
                     iconColor: context.colors.clayEarth,
                     backgroundColor: context.colors.caveShadow,

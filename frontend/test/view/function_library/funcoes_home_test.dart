@@ -23,9 +23,9 @@ import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:geolocator/geolocator.dart';
-import '../../mocks/mock_geolocator_platform.dart';
-import '../../mocks/mock_telemetria.dart';
-import '../../mocks/mock_app_logger.dart';
+import '../../fakes/geolocator_platform_fake.dart';
+import '../../fakes/telemetria_service_fake.dart';
+import '../../fakes/app_logger_fake.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -65,7 +65,7 @@ void main() {
     AppLogger.resetForTesting();
     SharedPreferences.setMockInitialValues({});
     RegistroPrimeiraVisita.resetForTesting();
-    GeolocatorPlatform.instance = MockGeolocatorPlatform();
+    GeolocatorPlatform.instance = GeolocatorPlatformFake();
     tempDir = await Directory.systemTemp.createTemp('home_fn_test');
     PathProviderPlatform.instance = MockPathProviderPlatform(tempDir.path);
 
@@ -215,7 +215,7 @@ void main() {
   testWidgets(
     'handlePicoSelection dispara telemetria de abrir_croqui exatamente uma vez com origem, modoAcesso, duracaoMs e primeiraVisita',
     (WidgetTester tester) async {
-      final mockTelemetry = MockTelemetryService();
+      final mockTelemetry = TelemetriaServiceFake();
       TelemetryService.instance = mockTelemetry;
 
       final croqui = Croqui(
@@ -314,7 +314,7 @@ void main() {
   testWidgets(
     'handlePicoSelection registra croqui online na sessao e navega para PicoNode',
     (WidgetTester tester) async {
-      final mockTelemetry = MockTelemetryService();
+      final mockTelemetry = TelemetriaServiceFake();
       TelemetryService.instance = mockTelemetry;
 
       final dummyCroqui = Croqui(
@@ -403,7 +403,7 @@ void main() {
   testWidgets(
     'handlePicoSelection funciona com ResumoPico e dispara telemetria exatamente uma vez',
     (WidgetTester tester) async {
-      final mockTelemetry = MockTelemetryService();
+      final mockTelemetry = TelemetriaServiceFake();
       TelemetryService.instance = mockTelemetry;
 
       final croquiTipado = Croqui(
@@ -552,8 +552,8 @@ void main() {
   testWidgets(
     'handlePicoSelection para croqui não salvo offline registra apenas logAviso (sem logError/logCrash) e exibe SnackBar contextual com Tentar novamente',
     (WidgetTester tester) async {
-      final mockLogger = MockAppLogger();
-      final mockTelemetry = MockTelemetryService();
+      final mockLogger = AppLoggerFake();
+      final mockTelemetry = TelemetriaServiceFake();
       AppLogger.instance = mockLogger;
       TelemetryService.instance = mockTelemetry;
 
@@ -603,7 +603,7 @@ void main() {
   testWidgets(
     'handlePicoSelection reexecuta abertura ao tocar em Tentar novamente na SnackBar',
     (WidgetTester tester) async {
-      final mockLogger = MockAppLogger();
+      final mockLogger = AppLoggerFake();
       AppLogger.instance = mockLogger;
 
       const dummyPico = ResumoPico(
@@ -662,7 +662,7 @@ void main() {
   testWidgets(
     'handlePicoSelection registra logError de integridade quando croqui marcado como salvo offline retorna nulo',
     (WidgetTester tester) async {
-      final mockLogger = MockAppLogger();
+      final mockLogger = AppLoggerFake();
       AppLogger.instance = mockLogger;
 
       mockRepo.activeDataset.value = TopoDataset(
@@ -1041,7 +1041,7 @@ void main() {
 
         // Ao baixar 1 croqui: seção aparece reativamente, toque no card registra origem 'home_salvos_offline'
         // e "VER TODOS ->" empilha MeusCroquisNode
-        final mockTelemetry = MockTelemetryService();
+        final mockTelemetry = TelemetriaServiceFake();
         TelemetryService.instance = mockTelemetry;
         final croquiSalvo = Croqui(
           id: 'serra_cipo',
@@ -1095,7 +1095,7 @@ void main() {
     testWidgets(
       'handlePicoSelection aceita CardCroquiViewModel, PicoProximoViewModel, MetadadosIndice, String e ignora id vazio',
       (WidgetTester tester) async {
-        final mockTelemetry = MockTelemetryService();
+        final mockTelemetry = TelemetriaServiceFake();
         TelemetryService.instance = mockTelemetry;
 
         for (final idValido in ['id_proximo_vm', 'id_meta', 'id_string_direta']) {
@@ -1335,6 +1335,51 @@ void main() {
           TreeNavigationWrapper.currentTreeController?.currentNode,
           isA<PicoNode>(),
         );
+
+        // Exercita acionarAberturaPicoHome com Tentar novamente na SnackBar
+        mockRepo.activeDataset.value = ConjuntoDadosCroqui.vazio();
+        final homeVm = HomeViewModel(
+          datasetRepo: mockRepo,
+          syncService: mockSync,
+        );
+        addTearDown(homeVm.dispose);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: mockRepo,
+              syncService: mockSync,
+            ),
+          ),
+        );
+        await tester.pump();
+        final ctxHome = tester.element(find.byType(TreeNavigationWrapper));
+        await tester.runAsync(
+          () => acionarAberturaPicoHome(
+            ctxHome,
+            homeVm,
+            'pico_home_retry',
+            origem: 'home',
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        mockRepo.gerenciadorSessaoOnline.registrarCroquiOnline(
+          'pico_home_retry',
+          Croqui(
+            id: 'pico_home_retry',
+            nome: 'Pico Home Retry',
+            picos: [Pico(nome: 'Pico Home Retry')],
+          ),
+        );
+        await tester.tap(find.text('Tentar novamente'));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 5));
       },
     );
   });

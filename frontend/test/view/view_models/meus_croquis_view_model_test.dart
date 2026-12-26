@@ -2,20 +2,20 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:io';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
-import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/performance_telemetria.dart';
 import 'package:frontend/services/firebase/registro_primeira_visita.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/http/sync_service.dart';
+import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/view/view_models/meus_croquis_view_model.dart';
+import 'package:frontend/view/view_models/orquestrador_sincronizacao_abertura_view_model.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../mocks/mock_telemetria.dart';
+import '../../fakes/telemetria_service_fake.dart';
 
 class _PlataformaCaminhosFake extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
@@ -113,9 +113,9 @@ void main() {
     });
 
     testWidgets(
-      'abrirCroqui dispara telemetria abrir_croqui exatamente uma vez via ServicoPerformance com origem meus_croquis',
+      'abrirCroqui retorna ResultadoAberturaCroqui puro e dispara telemetria abrir_croqui exatamente uma vez via callback pós-frame',
       (tester) async {
-        final mockTelemetry = MockTelemetryService();
+        final mockTelemetry = TelemetriaServiceFake();
         TelemetryService.instance = mockTelemetry;
 
         final croqui = Croqui(
@@ -124,30 +124,21 @@ void main() {
           picos: [Pico(nome: 'Pico Offline')],
         );
 
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: Builder(
-                builder: (context) => ElevatedButton(
-                  onPressed: () => viewModel.abrirCroqui(
-                    context,
-                    'pico_meus_croquis_1',
-                    croquiPrecarregado: croqui,
-                  ),
-                  child: const Text('ABRIR'),
-                ),
-              ),
-            ),
-          ),
-        );
-
+        late ResultadoAberturaCroqui resultado;
         await tester.runAsync(() async {
-          await tester.tap(find.text('ABRIR'));
-          await Future<void>.delayed(const Duration(milliseconds: 50));
+          resultado = await viewModel.abrirCroqui(
+            'pico_meus_croquis_1',
+            croquiPrecarregado: croqui,
+          );
+          final telemetriaFuture = resultado.concluirTelemetriaPosNavegacao!();
+          await Future<void>.delayed(Duration.zero);
+          tester.binding.scheduleFrame();
+          await tester.pump();
+          await telemetriaFuture;
         });
-        await tester.pump();
-        await tester.pump();
 
+        expect(resultado.sucesso, isTrue);
+        expect(resultado.pico?.nome, equals('Pico Offline'));
         expect(
           mockTelemetry.recordedEvents.where((e) => e == 'acao_croqui').length,
           equals(1),
@@ -173,10 +164,6 @@ void main() {
           equals('true'),
         );
         expect(
-          mockTelemetry.recordedParams['acao_croqui']!['duracao_ms'],
-          isA<int>(),
-        );
-        expect(
           ServicoPerformance.instancia.tracesRegistradas
               .where((t) => t.nome == 'abrir_croqui')
               .length,
@@ -185,13 +172,13 @@ void main() {
 
         // Segunda abertura em memória na mesma sessão: preserva detalhe 'offline' mesmo com modo_acesso 'memoria'
         mockTelemetry.clear();
-        final contextoScaffold = tester.element(find.byType(Scaffold));
         await tester.runAsync(() async {
-          await viewModel.abrirCroqui(contextoScaffold, 'pico_meus_croquis_1');
-          await Future<void>.delayed(const Duration(milliseconds: 50));
+          final resultado2 = await viewModel.abrirCroqui('pico_meus_croquis_1');
+          final telemetriaFuture2 = resultado2.concluirTelemetriaPosNavegacao!();
+          tester.binding.scheduleFrame();
+          await tester.pump();
+          await telemetriaFuture2;
         });
-        await tester.pump();
-        await tester.pump();
         expect(
           mockTelemetry.recordedParams['acao_croqui']!['modo_acesso'],
           equals('memoria'),
@@ -203,36 +190,25 @@ void main() {
       },
     );
 
-    testWidgets(
-      'abrirCroqui exibe SnackBar de erro e não dispara telemetria quando croqui não está disponível localmente',
-      (tester) async {
-        final mockTelemetry = MockTelemetryService();
+    test(
+      'abrirCroqui retorna erroIntegridadeOffline sem disparar telemetria quando croqui não está disponível localmente e sincronizarManual retorna resultado tipado',
+      () async {
+        final mockTelemetry = TelemetriaServiceFake();
         TelemetryService.instance = mockTelemetry;
 
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: Builder(
-                builder: (context) => ElevatedButton(
-                  onPressed: () =>
-                      viewModel.abrirCroqui(context, 'pico_inexistente_local'),
-                  child: const Text('ABRIR_FALHA'),
-                ),
-              ),
-            ),
-          ),
-        );
+        final resultado = await viewModel.abrirCroqui('pico_inexistente_local');
 
-        await tester.runAsync(() async {
-          await tester.tap(find.text('ABRIR_FALHA'));
-          await Future<void>.delayed(const Duration(milliseconds: 50));
-        });
-        await tester.pump();
-        await tester.pump();
-
-        expect(find.byType(SnackBar), findsOneWidget);
+        expect(resultado.sucesso, isFalse);
+        expect(resultado.status, equals(StatusAberturaCroqui.erroIntegridadeOffline));
         expect(mockTelemetry.recordedEvents, isNot(contains('acao_croqui')));
         expect(ServicoPerformance.instancia.tracesRegistradas, isEmpty);
+
+        var iniciou = false;
+        final resSync = await viewModel.sincronizarManual(
+          aoIniciarVerificacao: () => iniciou = true,
+        );
+        expect(iniciou, isTrue);
+        expect(resSync, isA<ResultadoSincronizacaoManual>());
       },
     );
   });

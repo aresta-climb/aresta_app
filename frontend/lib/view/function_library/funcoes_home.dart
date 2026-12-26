@@ -4,24 +4,19 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
-import '../../services/repositorio_dataset.dart';
 import '../../navigation/funcoes_navegacao.dart';
 import '../../navigation/wrapper_navegacao_arvore.dart';
-import '../../services/firebase/performance_telemetria.dart';
-import '../../services/firebase/registro_primeira_visita.dart';
-import '../../services/firebase/app_logger.dart';
 import '../../theme/cores_app.dart';
 import '../../i18n/generated/strings.g.dart';
 import '../../idioma/controlador_idioma_app.dart';
+import '../../utils/calculadora_distancia_estrada.dart';
 import '../../widgets/home/secao_croquis_salvos_home.dart';
 import '../../widgets/home/secao_guia_rapido_home.dart';
 import '../../widgets/carrossel_picos_proximos.dart';
 import '../../widgets/busca_global.dart';
 import '../../widgets/app_bar_home_aresta.dart';
-import '../../aresta_api/proto/generated/croqui.pb.dart';
-import '../../services/dataset/modelos/metadados_indice.dart';
 import '../view_models/home_view_model.dart';
-import '../view_models/card_croqui_view_model.dart';
+import '../view_models/orquestrador_sincronizacao_abertura_view_model.dart';
 import '../view_models/pico_proximo_view_model.dart';
 
 /// Formata uma distância em quilômetros para leitura humana (ex: `'450 m'` ou `'12.3 km'`).
@@ -79,26 +74,11 @@ List<PicoProximo> calcularPicosMaisProximos({
       : null;
 
   for (final item in picosDisponiveis) {
-    final double? picoLat;
-    final double? picoLon;
-    final String idCroqui;
-
-    if (item is MetadadosIndice) {
-      picoLat = item.latitude;
-      picoLon = item.longitude;
-      idCroqui = item.id.isNotEmpty ? item.id : item.croquiUid;
-    } else if (item is ResumoPico) {
-      picoLat = item.latitude;
-      picoLon = item.longitude;
-      idCroqui = item.id;
-    } else if (item is Map) {
-      final mapa = Map<String, dynamic>.from(item);
-      picoLat = (mapa['latitude'] as num?)?.toDouble();
-      picoLon = (mapa['longitude'] as num?)?.toDouble();
-      idCroqui = mapa['id']?.toString() ?? '';
-    } else {
-      continue;
-    }
+    final extraido = extrairCoordenadasItemCatalogo(item);
+    if (extraido == null) continue;
+    final double? picoLat = extraido.latitude;
+    final double? picoLon = extraido.longitude;
+    final String idCroqui = extraido.id;
 
     if (picoLat != null && picoLon != null) {
       if (usarMalha) {
@@ -154,33 +134,14 @@ List<PicoProximo> calcularPicosMaisProximos({
 ///   e exibe [SnackBar] contextualizada informando a necessidade de conexão com ação `"Tentar novamente"`.
 /// - Se o croqui constava como salvo offline (`isBaixado`), registra erro de integridade no
 ///   Crashlytics ([AppLogger.logError]) e orienta o usuário a sincronizar novamente.
-Future<void> handlePicoSelection(
-  BuildContext context,
-  DatasetRepository datasetRepo,
-  dynamic pico, {
-  String source = 'home',
-  RegistroPrimeiraVisita? registroPrimeiraVisita,
+/// Executa na camada de View a abertura de um croqui resolvida por uma função de domínio
+/// (exibindo indicador de carregamento no `Navigator` raiz, navegando via [AppNav.toPico]
+/// ou apresentando [SnackBar] de erro/conectividade com ação de nova tentativa).
+Future<void> executarAberturaCroquiNaView(
+  BuildContext context, {
+  required Future<ResultadoAberturaCroqui> Function() resolverAbertura,
+  required VoidCallback aoTentarNovamente,
 }) async {
-  String id = '';
-  if (pico is CardCroquiViewModel) {
-    id = pico.id;
-  } else if (pico is PicoProximoViewModel) {
-    id = pico.id;
-  } else if (pico is MetadadosIndice) {
-    id = pico.id;
-  } else if (pico is ResumoPico) {
-    id = pico.id;
-  } else if (pico is Map) {
-    id = pico['id']?.toString() ?? '';
-  } else if (pico is String) {
-    id = pico;
-  }
-  if (id.isEmpty) return;
-
-  final cronometro = Stopwatch()..start();
-  final isBaixado = datasetRepo.isPicoDownloaded(id);
-  final modoAcesso = isBaixado ? 'offline' : 'online';
-
   if (!context.mounted) return;
 
   final navegadorRaiz = Navigator.of(context, rootNavigator: true);
@@ -197,14 +158,16 @@ Future<void> handlePicoSelection(
   );
   unawaited(navegadorRaiz.push<void>(rotaCarregamento));
 
-  Croqui? croqui;
+  final ResultadoAberturaCroqui resultado;
   try {
-    croqui = await datasetRepo.getCroqui(id);
+    resultado = await resolverAbertura();
   } finally {
     if (rotaCarregamento.isActive && navegadorRaiz.mounted) {
       navegadorRaiz.removeRoute(rotaCarregamento);
     }
   }
+
+  if (resultado.status == StatusAberturaCroqui.entradaVazia) return;
 
   final ctxAtivo = context.mounted
       ? context
@@ -213,52 +176,19 @@ Future<void> handlePicoSelection(
   final coresAtivas =
       Theme.of(ctxAtivo).extension<AppColors>() ?? coresIniciais;
 
-  if (croqui != null && croqui.picos.isNotEmpty) {
-    datasetRepo.gerenciadorSessaoOnline.registrarCroquiOnline(id, croqui);
-    datasetRepo.indexarMidiasDoCroqui(id, croqui);
-
+  if (resultado.sucesso) {
     AppNav.toPico(
       ctxAtivo,
-      pico: croqui.picos.first,
-      croqui: croqui,
-      cragId: id,
+      pico: resultado.pico!,
+      croqui: resultado.croqui!,
+      cragId: resultado.cragId,
     );
-
-    final registro = registroPrimeiraVisita ?? RegistroPrimeiraVisita.instancia;
-    final primeiraVisita = await registro.registrarEVerificarPrimeiraVisita(id);
-    final String camadaResolucao =
-        datasetRepo.obterUltimaOrigemResolucao(id) ?? modoAcesso;
-    await ServicoPerformance.instancia.concluirMedicaoPosFrame(
-      cronometro,
-      (duracaoMs) => ServicoPerformance.instancia.registrarAbrirCroqui(
-        idCroqui: id,
-        origem: source,
-        modoAcesso: camadaResolucao,
-        primeiraVisita: primeiraVisita,
-        duracaoMs: duracaoMs,
-        detalhe: modoAcesso,
-      ),
-    );
-
-    Future.delayed(const Duration(milliseconds: 300), () {
-      datasetRepo.updatePriorityAfterNavigation(id);
-      datasetRepo.triggerHomeReset();
-    });
-  } else if (isBaixado) {
-    AppLogger.instance.logError(
-      'Falha de integridade ao abrir croqui salvo offline: $id (origem: $source)',
-      error: Exception('Croqui nulo ou sem picos após consulta ao armazenamento local'),
-      stackTrace: StackTrace.current,
-    );
+    await resultado.concluirTelemetriaPosNavegacao?.call();
+  } else if (resultado.status == StatusAberturaCroqui.erroIntegridadeOffline) {
     ScaffoldMessenger.maybeOf(ctxAtivo)?.showSnackBar(
-      SnackBar(
-        content: Text(t.home.erroAbrirSalvo),
-      ),
+      SnackBar(content: Text(t.home.erroAbrirSalvo)),
     );
   } else {
-    AppLogger.instance.logAviso(
-      'Não foi possível abrir o croqui online $id (origem: $source): sem conexão ou indisponível.',
-    );
     ScaffoldMessenger.maybeOf(ctxAtivo)?.showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
@@ -284,19 +214,57 @@ Future<void> handlePicoSelection(
           textColor: coresAtivas.beastHide,
           onPressed: () {
             if (ctxAtivo.mounted) {
-              handlePicoSelection(
-                ctxAtivo,
-                datasetRepo,
-                pico,
-                source: source,
-                registroPrimeiraVisita: registroPrimeiraVisita,
-              );
+              aoTentarNovamente();
             }
           },
         ),
       ),
     );
   }
+}
+
+/// Aciona a abertura de um pico na tela inicial delegando a resolução ao [HomeViewModel].
+Future<void> acionarAberturaPicoHome(
+  BuildContext context,
+  HomeViewModel viewModel,
+  String picoId, {
+  required String origem,
+}) async {
+  if (viewModel.carregando || picoId.isEmpty) return;
+  await executarAberturaCroquiNaView(
+    context,
+    resolverAbertura: () => viewModel.abrirPico(picoId, origem: origem),
+    aoTentarNovamente: () =>
+        acionarAberturaPicoHome(context, viewModel, picoId, origem: origem),
+  );
+}
+
+Future<void> handlePicoSelection(
+  BuildContext context,
+  Object datasetRepo,
+  dynamic pico, {
+  String source = 'home',
+  Object? registroPrimeiraVisita,
+}) async {
+  final id = extrairIdentificadorAlvoCroqui(pico);
+  if (id.isEmpty) return;
+  await executarAberturaCroquiNaView(
+    context,
+    resolverAbertura: () => resolverAberturaCroquiPorFonte(
+      datasetRepo,
+      id,
+      origem: source,
+      registroPrimeiraVisita: registroPrimeiraVisita,
+      agendarResetHome: true,
+    ),
+    aoTentarNovamente: () => handlePicoSelection(
+      context,
+      datasetRepo,
+      pico,
+      source: source,
+      registroPrimeiraVisita: registroPrimeiraVisita,
+    ),
+  );
 }
 
 /// Constrói o corpo principal da página inicial refatorada (Dumb UI).
@@ -326,8 +294,9 @@ Widget buildHomeBody(
                 builder: (context, _) {
                   return SecaoCroquisSalvosHome(
                     croquisSalvos: viewModel.croquisSalvos,
-                    aoAbrirCroqui: (id) => viewModel.abrirPico(
+                    aoAbrirCroqui: (id) => acionarAberturaPicoHome(
                       context,
+                      viewModel,
                       id,
                       origem: 'home_salvos_offline',
                     ),
@@ -411,9 +380,7 @@ Widget _buildSearchBar(BuildContext context, HomeViewModel viewModel) {
               body: GlobalSearch(
                 datasetRepo: viewModel.datasetRepo,
                 treeController: controladorArvore,
-                downloadedPicos:
-                    viewModel.datasetRepo.activeDataset.value?.downloadedPicos ??
-                        const <ResumoPico>[],
+                downloadedPicos: viewModel.picosBaixadosParaBusca,
               ),
             ),
           ),

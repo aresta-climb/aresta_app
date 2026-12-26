@@ -14,13 +14,13 @@ import 'package:frontend/services/dataset/modelos/metadados_indice.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/firebase/registro_primeira_visita.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../mocks/mock_telemetria.dart';
+import '../../fakes/telemetria_service_fake.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:frontend/main.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:geolocator/geolocator.dart';
-import '../../mocks/mock_geolocator_platform.dart';
+import '../../fakes/geolocator_platform_fake.dart';
 
 class _PlataformaCaminhosMock extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
@@ -50,7 +50,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     RegistroPrimeiraVisita.resetForTesting();
-    GeolocatorPlatform.instance = MockGeolocatorPlatform();
+    GeolocatorPlatform.instance = GeolocatorPlatformFake();
     tempDir = await Directory.systemTemp.createTemp('meus_croquis_test_');
     PathProviderPlatform.instance = _PlataformaCaminhosMock(tempDir.path);
     final editor = EditorDeCroqui();
@@ -389,7 +389,7 @@ void main() {
     testWidgets('ao clicar em ABRIR OFFLINE carrega croqui de compilado.binarypb e abre tela do pico sem piscar/voltar', (
       WidgetTester tester,
     ) async {
-      final mockTelemetry = MockTelemetryService();
+      final mockTelemetry = TelemetriaServiceFake();
       TelemetryService.instance = mockTelemetry;
 
       final picoOfflineDir = Directory('${tempDir.path}/downloads/pico_offline_teste')

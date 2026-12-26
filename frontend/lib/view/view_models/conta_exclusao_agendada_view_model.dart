@@ -25,6 +25,16 @@ class ContaExclusaoAgendadaViewModel extends ChangeNotifier {
     );
   }
 
+  /// Cria uma instância resolvendo a fonte de autenticação na camada de ViewModel
+  /// sem exigir que a página Dumb UI importe `services/autenticacao/`.
+  factory ContaExclusaoAgendadaViewModel.deFonte(Object? servicoAutenticacao) {
+    return ContaExclusaoAgendadaViewModel(
+      servicoAutenticacao:
+          (servicoAutenticacao as ServicoAutenticacao?) ??
+          ServicoAutenticacaoLocal.instancia,
+    );
+  }
+
   /// Timestamp UTC previsto para exclusão definitiva da conta, quando em carência.
   DateTime? get exclusaoAgendadaEm =>
       _servicoAutenticacao.obterPerfil().exclusaoAgendadaEm;

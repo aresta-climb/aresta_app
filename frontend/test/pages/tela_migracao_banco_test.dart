@@ -8,7 +8,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:frontend/pages/tela_migracao_banco.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
-import '../mocks/mock_telemetria.dart';
+import '../fakes/telemetria_service_fake.dart';
 
 class FakeSyncService extends Fake implements SyncService {
   int migrationCallCount = 0;
@@ -34,7 +34,7 @@ void main() {
     late StreamController<List<ConnectivityResult>> connectivityController;
 
     setUp(() {
-      TelemetryService.instance = MockTelemetryService();
+      TelemetryService.instance = TelemetriaServiceFake();
       fakeSyncService = FakeSyncService();
       connectivityController = StreamController<List<ConnectivityResult>>.broadcast();
     });

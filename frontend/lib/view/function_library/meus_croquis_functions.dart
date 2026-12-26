@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../idioma/controlador_idioma_app.dart';
 import '../view_models/card_croqui_view_model.dart';
+import '../view_models/resolvedor_midia_view_model.dart';
 import '../../theme/cores_app.dart';
-import '../../widgets/provedor_imagem_aresta.dart';
 
 /// Card interativo para exibição de um croqui baixado na aba Meus Croquis a partir de [CardCroquiViewModel] (Dumb UI).
 ///
@@ -102,7 +102,7 @@ class OfflineCragCard extends StatelessWidget {
                   child: dados.caminhoMiniatura.trim().isEmpty
                       ? _construirCapaPadraoAresta()
                       : FutureBuilder<ImageProvider?>(
-                          future: ProvedorImagemAresta.resolver(
+                          future: ResolvedorMidiaViewModel.resolver(
                             picoId: id,
                             caminho: dados.caminhoMiniatura,
                             checksumSha256: dados.checksumSha256,

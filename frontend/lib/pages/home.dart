@@ -3,6 +3,7 @@
 
 import 'package:flutter/material.dart';
 import '../idioma/controlador_idioma_app.dart';
+import '../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../view/function_library/funcoes_home.dart';
 import '../view/view_models/home_view_model.dart';
 import '../theme/cores_app.dart';
@@ -36,7 +37,10 @@ class HomePage extends StatelessWidget {
               color: context.colors.dryMoss,
               backgroundColor: context.colors.caveShadow,
               onRefresh: () async {
-                await viewModel.sincronizarManual(context);
+                await executarSincronizacaoManualNaView(
+                  context,
+                  viewModel.sincronizarManual,
+                );
               },
               child: buildHomeBody(context, viewModel, onSwitchTab),
             ),

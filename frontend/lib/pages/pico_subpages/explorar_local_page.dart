@@ -15,8 +15,8 @@ import '../../widgets/traducao/selo_transparencia_traducao.dart';
 
 /// Subpágina declarativa (Dumb UI) que apresenta o conteúdo base opcional de Explorar,
 /// atalho para o Google Maps e as subpáginas de `Croqui.paginas.explorar.subpaginas`
-/// delegando projeções ao [SubpaginasPicoViewModel].
-class ExplorarLocalPage extends StatelessWidget {
+/// gerenciando o ciclo de vida de [SubpaginasPicoViewModel] fora de `build()`.
+class ExplorarLocalPage extends StatefulWidget {
   /// Dados gerais do pico.
   final Pico pico;
 
@@ -42,15 +42,62 @@ class ExplorarLocalPage extends StatelessWidget {
   });
 
   @override
+  State<ExplorarLocalPage> createState() => _ExplorarLocalPageState();
+}
+
+class _ExplorarLocalPageState extends State<ExplorarLocalPage> {
+  late SubpaginasPicoViewModel _viewModel;
+  bool _gerenciaViewModel = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _vincularViewModel();
+  }
+
+  @override
+  void didUpdateWidget(covariant ExplorarLocalPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final mudouDependenciasProprias = _gerenciaViewModel &&
+        (widget.cragId != oldWidget.cragId ||
+            widget.pico != oldWidget.pico ||
+            widget.croqui != oldWidget.croqui ||
+            widget.aoAbrirLinkExterno != oldWidget.aoAbrirLinkExterno);
+    if (widget.viewModel != oldWidget.viewModel || mudouDependenciasProprias) {
+      if (_gerenciaViewModel) {
+        _viewModel.dispose();
+      }
+      _vincularViewModel();
+    }
+  }
+
+  void _vincularViewModel() {
+    if (widget.viewModel != null) {
+      _viewModel = widget.viewModel!;
+      _gerenciaViewModel = false;
+    } else {
+      _viewModel = SubpaginasPicoViewModel(
+        pico: widget.pico,
+        cragId: widget.cragId,
+        croqui: widget.croqui,
+        aoAbrirLinkExterno: widget.aoAbrirLinkExterno,
+      );
+      _gerenciaViewModel = true;
+    }
+    _viewModel.garantirTraducaoCarregada();
+  }
+
+  @override
+  void dispose() {
+    if (_gerenciaViewModel) {
+      _viewModel.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final vm = viewModel ??
-        SubpaginasPicoViewModel(
-          pico: pico,
-          cragId: cragId,
-          croqui: croqui,
-          aoAbrirLinkExterno: aoAbrirLinkExterno,
-        );
-    vm.garantirTraducaoCarregada();
+    final vm = _viewModel;
 
     return ListenableBuilder(
       listenable: Listenable.merge([
@@ -67,7 +114,7 @@ class ExplorarLocalPage extends StatelessWidget {
           appBar: buildCommonAppBar(
             context,
             context.textos.pico.subExplorarTitulo,
-            subtitle: pico.nome,
+            subtitle: widget.pico.nome,
             backgroundColor: context.colors.deepBasalt,
             foregroundColor: context.colors.chalkWhite,
           ),
@@ -95,7 +142,7 @@ class ExplorarLocalPage extends StatelessWidget {
                 if (vm.exibirConteudoBaseExplorar) ...[
                   OfflineMarkdown(
                     data: vm.conteudoBaseExplorar,
-                    cragId: cragId,
+                    cragId: widget.cragId,
                   ),
                   const SizedBox(height: 24),
                 ],
@@ -123,9 +170,9 @@ class ExplorarLocalPage extends StatelessWidget {
                       context,
                       titulo: pagina.titulo,
                       conteudo: pagina.conteudo.conteudo,
-                      cragId: cragId,
+                      cragId: widget.cragId,
                       icone: Icons.explore_outlined,
-                      croqui: croqui,
+                      croqui: widget.croqui,
                       entidadeUid: pagina.uid,
                       campoTitulo: CamposTraducaoCroqui.titulo,
                       campoConteudo: CamposTraducaoCroqui.conteudo,
@@ -143,11 +190,11 @@ class ExplorarLocalPage extends StatelessWidget {
                     onTap: () => AppNav.toTextoModal(
                       context,
                       titulo: tituloSobre,
-                      conteudo: pico.descricao,
-                      cragId: cragId,
+                      conteudo: widget.pico.descricao,
+                      cragId: widget.cragId,
                       icone: Icons.menu_book,
-                      croqui: croqui,
-                      entidadeUid: croqui.uid,
+                      croqui: widget.croqui,
+                      entidadeUid: widget.croqui.uid,
                       campoConteudo: CamposTraducaoCroqui.resumo,
                     ),
                   ),

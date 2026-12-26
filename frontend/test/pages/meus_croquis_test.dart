@@ -18,7 +18,7 @@ import 'package:frontend/main.dart';
 import 'package:frontend/services/firebase/registro_primeira_visita.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:geolocator/geolocator.dart';
-import '../mocks/mock_geolocator_platform.dart';
+import '../fakes/geolocator_platform_fake.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
@@ -42,7 +42,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     RegistroPrimeiraVisita.resetForTesting();
-    GeolocatorPlatform.instance = MockGeolocatorPlatform();
+    GeolocatorPlatform.instance = GeolocatorPlatformFake();
     tempDir = await Directory.systemTemp.createTemp('meus_croquis_page_test_');
     PathProviderPlatform.instance = _PlataformaCaminhosMock(tempDir.path);
 

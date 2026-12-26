@@ -12,8 +12,8 @@ import 'package:frontend/pages/home.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
-import '../mocks/mock_telemetria.dart';
-import '../mocks/mock_geolocator_platform.dart';
+import '../fakes/telemetria_service_fake.dart';
+import '../fakes/geolocator_platform_fake.dart';
 import 'package:frontend/widgets/micro_badge_beta.dart';
 import 'package:frontend/widgets/modal_beta_aberto.dart';
 import 'package:frontend/theme/cores_app.dart';
@@ -63,14 +63,14 @@ void main() {
   late Directory tempDir;
   late DatasetRepository repo;
   late FakeSyncService syncService;
-  late MockGeolocatorPlatform mockGeolocator;
+  late GeolocatorPlatformFake mockGeolocator;
 
   setUp(() async {
-    TelemetryService.instance = MockTelemetryService();
+    TelemetryService.instance = TelemetriaServiceFake();
     SharedPreferences.setMockInitialValues({});
     tempDir = await Directory.systemTemp.createTemp('home_page_test_');
     PathProviderPlatform.instance = _FakePathProviderPlatform(tempDir.path);
-    mockGeolocator = MockGeolocatorPlatform();
+    mockGeolocator = GeolocatorPlatformFake();
     GeolocatorPlatform.instance = mockGeolocator;
     repo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
     syncService = FakeSyncService(repo);
@@ -175,7 +175,7 @@ void main() {
     final brandFinder = find.text('ARESTA CLIMB');
     expect(brandFinder, findsOneWidget);
 
-    final mockTelemetry = MockTelemetryService();
+    final mockTelemetry = TelemetriaServiceFake();
     TelemetryService.instance = mockTelemetry;
 
     await tester.tap(brandFinder);

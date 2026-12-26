@@ -2,16 +2,24 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/services/firebase/remote_config.dart';
 import 'package:frontend/view/view_models/sobre_time_view_model.dart';
+import '../../fakes/firebase_remote_config_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test(
-    'carrega contribuidores e créditos de croqui do asset real, abre e fecha a linha do tempo notificando a UI',
+    'carrega contribuidores e créditos de croqui do asset real, expõe URL do Discord e gerencia linha do tempo',
     () async {
+      final fakeRemote = FirebaseRemoteConfigFake()
+        ..valoresRemotos['discord_community_url'] =
+            'https://discord.gg/aresta_teste';
+      RemoteConfigService.instance.debugRemoteConfig = fakeRemote;
+      addTearDown(() => RemoteConfigService.instance.debugRemoteConfig = null);
       final vm = SobreTimeViewModel();
       addTearDown(vm.dispose);
+      expect(vm.urlComunidadeDiscord, 'https://discord.gg/aresta_teste');
       var notificacoes = 0;
       vm.addListener(() => notificacoes++);
 

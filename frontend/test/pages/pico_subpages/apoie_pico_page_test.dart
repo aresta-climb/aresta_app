@@ -8,13 +8,13 @@ import 'package:frontend/pages/pico_subpages/apoie_pico_page.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/view/view_models/subpaginas_pico_view_model.dart';
-import '../../mocks/mock_telemetria.dart';
+import '../../fakes/telemetria_service_fake.dart';
 
 void main() {
-  late MockTelemetryService mockTelemetria;
+  late TelemetriaServiceFake mockTelemetria;
 
   setUp(() {
-    mockTelemetria = MockTelemetryService();
+    mockTelemetria = TelemetriaServiceFake();
     TelemetryService.instance = mockTelemetria;
   });
 
@@ -89,6 +89,38 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(urisAbertas.length, equals(2));
+
+      // Reconfigura widget em didUpdateWidget (próprio -> muda pico -> muda apenas croqui -> desmontagem)
+      final picoEstavel = Pico()..nome = 'Outro1';
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(extensions: const [AppColors.dark]),
+          home: ApoiePicoPage(
+            pico: picoEstavel,
+            cragId: 'o1',
+            croqui: Croqui(id: 'o1'),
+          ),
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(extensions: const [AppColors.dark]),
+          home: ApoiePicoPage(
+            pico: picoEstavel,
+            cragId: 'o1',
+            croqui: Croqui(id: 'o1_v2'),
+          ),
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(extensions: const [AppColors.dark]),
+          home: ApoiePicoPage(pico: Pico()..nome = 'Outro2', cragId: 'o2'),
+        ),
+      );
+      expect(find.text('Outro2'), findsOneWidget);
+      await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
+      expect(vm.descartado, isFalse);
     });
   });
 }

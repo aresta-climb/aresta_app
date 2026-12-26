@@ -2,23 +2,23 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import '../../aresta_api/proto/generated/indice.pb.dart';
 import '../../idioma/controlador_idioma_app.dart';
-import 'card_croqui_view_model.dart';
-import 'pico_proximo_view_model.dart';
-import '../../services/repositorio_dataset.dart';
-import '../../services/http/sync_service.dart';
-import '../../services/http/servico_download_segundo_plano.dart';
 import '../../services/dataset/modelos/metadados_indice.dart';
-import '../function_library/biblioteca_funcoes_comuns.dart';
-import '../function_library/funcoes_home.dart';
+import '../../services/firebase/app_logger.dart';
+import '../../services/firebase/registro_primeira_visita.dart';
+import '../../services/http/servico_download_segundo_plano.dart';
+import '../../services/http/sync_service.dart';
+import '../../services/repositorio_dataset.dart';
+import '../function_library/funcoes_home.dart' show calcularPicosMaisProximos;
+import 'card_croqui_view_model.dart';
+import 'orquestrador_sincronizacao_abertura_view_model.dart';
+import 'pico_proximo_view_model.dart';
 
-/// Modelo de apresentação e gerenciador de estado para a tela [HomePage] (MVVM).
+/// Modelo de apresentação e gerenciador de estado puro para a tela `HomePage` (MVVM).
 ///
-/// Encapsula o cálculo geodésico de picos próximos ao usuário, monitoramento de downloads,
-/// sincronização manual e acionamento de navegação para detalhes do croqui, mantendo a interface (Dumb UI)
-/// completamente livre de referências diretas a repositórios e serviços de rede.
+/// Encapsula o cálculo geodésico/rodoviário de picos próximos ao usuário, monitoramento de downloads,
+/// sincronização manual e resolução de abertura de croquis sem importar `material.dart` nem `BuildContext`.
 class HomeViewModel extends ChangeNotifier {
   /// Repositório central de dados de escalada.
   final DatasetRepository datasetRepo;
@@ -108,6 +108,23 @@ class HomeViewModel extends ChangeNotifier {
   /// Indica se há ao menos um croqui salvo localmente para exibição rápida na Home.
   bool get possuiCroquisSalvos => croquisSalvos.isNotEmpty;
 
+  /// Retorna os resumos de picos baixados no dataset ativo para consumo desacoplado pela Busca Global.
+  List<ResumoPico> get picosBaixadosParaBusca =>
+      datasetRepo.activeDataset.value?.downloadedPicos ?? const <ResumoPico>[];
+
+  /// Registra no [AppLogger] falhas de leitura ou gravação do cache local de coordenadas GPS do carrossel.
+  void registrarErroLocalizacaoCache(
+    String mensagem, {
+    required Object erro,
+    required StackTrace stackTrace,
+  }) {
+    AppLogger.instance.logError(
+      mensagem,
+      error: erro,
+      stackTrace: stackTrace,
+    );
+  }
+
   List<MetadadosIndice> get _picosDisponiveis {
     final dataset = datasetRepo.activeDataset.value;
     if (dataset == null) return const [];
@@ -151,10 +168,15 @@ class HomeViewModel extends ChangeNotifier {
     return resultado;
   }
 
-  /// Dispara a sincronização manual dos dados com o servidor remoto.
-  Future<void> sincronizarManual(BuildContext context) async {
-    await handleManualSync(context, datasetRepo, syncService);
-  }
+  /// Executa a sincronização manual dos dados retornando o desfecho tipado para a View.
+  Future<ResultadoSincronizacaoManual> sincronizarManual({
+    VoidCallback? aoIniciarVerificacao,
+  }) =>
+      executarSincronizacaoManualDominio(
+        datasetRepo,
+        syncService,
+        aoIniciarVerificacao: aoIniciarVerificacao,
+      );
 
   /// Aciona o download dos dados de um pico específico em segundo plano.
   Future<bool> baixarPico(String picoId) async {
@@ -172,16 +194,25 @@ class HomeViewModel extends ChangeNotifier {
     return await syncService.downloadCrag(resumoFallback);
   }
 
-  /// Abre a tela de detalhes de um pico a partir do seu identificador único.
-  ///
-  /// O parâmetro [origem] identifica a seção exata da tela inicial que originou
-  /// a abertura (ex.: `'home_salvos_offline'` ou `'home_picos_proximos'`).
-  Future<void> abrirPico(
-    BuildContext context,
+  /// Resolve a abertura de um pico a partir do seu identificador único, retornando
+  /// [ResultadoAberturaCroqui] para a camada de View navegar ou exibir aviso de conectividade.
+  Future<ResultadoAberturaCroqui> abrirPico(
     String picoId, {
     required String origem,
+    RegistroPrimeiraVisita? registroPrimeiraVisita,
   }) async {
-    if (datasetRepo.activeDataset.value == null) return;
-    await handlePicoSelection(context, datasetRepo, picoId, source: origem);
+    if (datasetRepo.activeDataset.value == null) {
+      return const ResultadoAberturaCroqui(
+        status: StatusAberturaCroqui.entradaVazia,
+        cragId: '',
+      );
+    }
+    return resolverAberturaCroquiDominio(
+      datasetRepo,
+      picoId,
+      origem: origem,
+      registroPrimeiraVisita: registroPrimeiraVisita,
+      agendarResetHome: true,
+    );
   }
 }
