@@ -7,14 +7,14 @@ import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/view/view_models/mapas_carrossel_view_model.dart';
-import '../../mocks/mock_app_logger.dart';
+import '../../fakes/app_logger_fake.dart';
 
 void main() {
   group('MapasCarrosselViewModel', () {
-    late MockAppLogger mockLogger;
+    late AppLoggerFake mockLogger;
 
     setUp(() {
-      mockLogger = MockAppLogger();
+      mockLogger = AppLoggerFake();
       AppLogger.instance = mockLogger;
     });
 

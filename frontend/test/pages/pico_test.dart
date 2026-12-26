@@ -40,8 +40,8 @@ import '../fakes/servico_compartilhamento_fake.dart';
 import 'package:frontend/utils/construtor_caminho_trajeto.dart';
 import 'package:frontend/view/view_models/pico_view_model.dart';
 import '../fakes/cliente_clima_altimetria_fake.dart';
-import '../mocks/mock_telemetria.dart';
-import '../mocks/mock_geolocator_platform.dart';
+import '../fakes/telemetria_service_fake.dart';
+import '../fakes/geolocator_platform_fake.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter/material.dart';
 
@@ -128,7 +128,7 @@ void main() {
   testWidgets('PicoDetailsPage should call logAcaoCroqui on search tap', (
     tester,
   ) async {
-    final mockTelemetry = MockTelemetryService();
+    final mockTelemetry = TelemetriaServiceFake();
     TelemetryService.instance = mockTelemetry;
 
     await tester.pumpWidget(
@@ -152,7 +152,7 @@ void main() {
   testWidgets('PicoDetailsPage should call logAcaoCroqui on delete tap', (
     tester,
   ) async {
-    final mockTelemetry = MockTelemetryService();
+    final mockTelemetry = TelemetriaServiceFake();
     TelemetryService.instance = mockTelemetry;
 
     await tester.pumpWidget(
@@ -251,7 +251,7 @@ void main() {
   testWidgets(
     'PicoDetailsPage abre PicoSearchDelegate no Root Navigator, fecha busca pelo botão Voltar do sistema sem desempilhar PicoNode e navega ao selecionar resultado',
     (tester) async {
-      final mockTelemetry = MockTelemetryService();
+      final mockTelemetry = TelemetriaServiceFake();
       TelemetryService.instance = mockTelemetry;
 
       final datasetRepo = _FakeDatasetRepository();
@@ -344,7 +344,7 @@ void main() {
   testWidgets('PicoDetailsPage should call logAcaoCroqui on FAB tap', (
     tester,
   ) async {
-    final mockTelemetry = MockTelemetryService();
+    final mockTelemetry = TelemetriaServiceFake();
     TelemetryService.instance = mockTelemetry;
 
     await tester.pumpWidget(
@@ -378,7 +378,7 @@ void main() {
     // so we can simulate the event being triggered by the search delegate indirectly
     // or just assume the first 4 cover the main UI components. Since the user requested 5 tests,
     // we just register the test that verifies if the telemetry instance supports it properly.
-    final mockTelemetry = MockTelemetryService();
+    final mockTelemetry = TelemetriaServiceFake();
     TelemetryService.instance = mockTelemetry;
 
     // Simulate the line: TelemetryService.instance.logAcaoEscalada(...)
@@ -440,7 +440,7 @@ void main() {
   testWidgets('PicoDetailsPage search overlay opens and closes correctly', (
     tester,
   ) async {
-    final mockTelemetry = MockTelemetryService();
+    final mockTelemetry = TelemetriaServiceFake();
     TelemetryService.instance = mockTelemetry;
 
     final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
@@ -1010,7 +1010,7 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
 
-      final mockTelemetry = MockTelemetryService();
+      final mockTelemetry = TelemetriaServiceFake();
       TelemetryService.instance = mockTelemetry;
 
       final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
@@ -1060,7 +1060,7 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
 
-      final mockTelemetry = MockTelemetryService();
+      final mockTelemetry = TelemetriaServiceFake();
       TelemetryService.instance = mockTelemetry;
 
       final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
@@ -1191,7 +1191,7 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
 
-      final mockTelemetry = MockTelemetryService();
+      final mockTelemetry = TelemetriaServiceFake();
       TelemetryService.instance = mockTelemetry;
 
       final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
@@ -1994,7 +1994,7 @@ void main() {
 
         setUp(() {
           HttpOverrides.global = null;
-          TelemetryService.instance = MockTelemetryService();
+          TelemetryService.instance = TelemetriaServiceFake();
           SharedPreferences.setMockInitialValues({
             'cached_data_version': NetworkConstants.kDataVersion,
           });
@@ -2325,7 +2325,7 @@ void main() {
           (WidgetTester tester) async {
             // MeusCroquisNode agora é empilhado sobre a aba Início, que solicita a localização
             // no carrossel de picos próximos: a fronteira nativa do GPS usa o fake determinístico.
-            GeolocatorPlatform.instance = MockGeolocatorPlatform();
+            GeolocatorPlatform.instance = GeolocatorPlatformFake();
             tester.view.physicalSize = const Size(800, 2400);
             tester.view.devicePixelRatio = 1.0;
             addTearDown(tester.view.resetPhysicalSize);

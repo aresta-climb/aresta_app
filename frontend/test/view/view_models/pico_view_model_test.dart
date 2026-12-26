@@ -28,8 +28,8 @@ import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../fakes/cliente_clima_altimetria_fake.dart';
-import '../../mocks/mock_app_logger.dart';
-import '../../mocks/mock_telemetria.dart';
+import '../../fakes/app_logger_fake.dart';
+import '../../fakes/telemetria_service_fake.dart';
 
 class _FakePathProviderPlatform extends Fake
     with MockPlatformInterfaceMixin
@@ -121,7 +121,7 @@ void main() {
       buildNumber: '100',
       buildSignature: '',
     );
-    TelemetryService.instance = MockTelemetryService();
+    TelemetryService.instance = TelemetriaServiceFake();
 
     tempDir = await Directory.systemTemp.createTemp('pico_view_model_test_');
     PathProviderPlatform.instance = _FakePathProviderPlatform(tempDir.path);
@@ -910,7 +910,7 @@ void main() {
     test(
       'sincronizarDadosCroqui, decisões de navegação do Hub (Regras/Comunidade/Setores/Explorar) e resolução de busca interna operam via ViewModel',
       () {
-        final mockTelemetria = MockTelemetryService();
+        final mockTelemetria = TelemetriaServiceFake();
         TelemetryService.instance = mockTelemetria;
         addTearDown(TelemetryService.resetForTesting);
 
@@ -1046,7 +1046,7 @@ void main() {
     test(
       'resolverAberturaRegras e resolverAberturaComunidade abrem texto direto quando há apenas conteúdo base e submenu quando há base + subpágina',
       () {
-        final mockTelemetria = MockTelemetryService();
+        final mockTelemetria = TelemetriaServiceFake();
         TelemetryService.instance = mockTelemetria;
         addTearDown(TelemetryService.resetForTesting);
 
@@ -1122,7 +1122,7 @@ void main() {
     test(
       'supervisiona _inicializarClimaPico no construtor e ao ativar preferência experimental sem vazar erro na Zone',
       () async {
-        final mockLogger = MockAppLogger();
+        final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;
         addTearDown(AppLogger.resetForTesting);
 
@@ -1159,6 +1159,17 @@ void main() {
 
         expect(errosZona, isEmpty);
         expect(mockLogger.recordedErrors.length, greaterThanOrEqualTo(2));
+
+        final vmCompartilhamento = PicoViewModel(
+          pico: pico,
+          croqui: croqui..uid = 'uid_croqui_teste',
+          cragId: cragId,
+          datasetRepo: repositorio,
+        );
+        addTearDown(vmCompartilhamento.dispose);
+        final dadosCartao = vmCompartilhamento.construirDadosCompartilhamento();
+        expect(dadosCartao.idCroqui, equals(cragId));
+        expect(dadosCartao.titulo, equals(pico.nome));
       },
     );
   });

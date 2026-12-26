@@ -14,7 +14,7 @@ import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/view/function_library/via_functions.dart';
 import 'package:frontend/view/view_models/via_view_model.dart';
 import 'package:frontend/widgets/via/secoes_detalhes_via.dart';
-import '../../mocks/mock_telemetria.dart';
+import '../../fakes/telemetria_service_fake.dart';
 
 void main() {
   Widget envolver(Widget filho) {
@@ -225,7 +225,7 @@ void main() {
   });
 
   testWidgets('CorpoDetalhesVia coordena navegação de croqui interativo (ida e retorno) via ViaViewModel', (tester) async {
-    final telemetria = MockTelemetryService();
+    final telemetria = TelemetriaServiceFake();
     TelemetryService.instance = telemetria;
 
     final escaladaRef = Escalada(

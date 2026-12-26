@@ -4,8 +4,13 @@
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
+import 'package:frontend/navigation/arvore_navegacao.dart';
+import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
 import 'package:frontend/pages/grupo.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
+import 'package:frontend/services/editor_croqui.dart';
+import 'package:frontend/services/http/sync_service.dart';
+import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/widgets/painel_filtros_indice.dart';
 import 'package:frontend/widgets/barra_ordenacao_exploracao.dart';
 import 'package:frontend/widgets/card_indice_escalada.dart';
@@ -15,7 +20,7 @@ import 'package:frontend/services/gerenciador_filtros_croqui.dart';
 import 'package:frontend/utils/filtro_grau_escalada.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import '../fakes/servico_compartilhamento_fake.dart';
-import '../mocks/mock_telemetria.dart';
+import '../fakes/telemetria_service_fake.dart';
 
 void main() {
   tearDown(() {
@@ -98,7 +103,7 @@ void main() {
   });
 
   testWidgets('GrupoPage dispara logAlterarOrdenacao ao alternar critérios de ordenação', (tester) async {
-    final mockTelemetria = MockTelemetryService();
+    final mockTelemetria = TelemetriaServiceFake();
     TelemetryService.instance = mockTelemetria;
 
     final grupo = Grupo()
@@ -484,6 +489,143 @@ void main() {
         tester.getTopLeft(find.text('GRUPO TOPO ALTO')).dx.isFinite,
         isTrue,
       );
+    },
+  );
+
+  testWidgets(
+    'GrupoPage cobre mapas válidos, ordenação decrescente de setores, didUpdateWidget de croqui e abertura de via (callback e AppNav.toVia)',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final repo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
+      addTearDown(repo.repositorioCatalogo.fechar);
+      final sync = SyncService(
+        datasetRepository: repo,
+        registrarComoInstanciaGlobal: false,
+      );
+
+      final via = Escalada(
+        uid: 'uid_via_g1',
+        viaEsportiva: ViaEsportiva(
+          nome: 'Via Grupo 1',
+          dificuldade: GrauVia_GrauVia.BR_6,
+        ),
+      );
+      final setorA = Setor(uid: 's_a', nome: 'Setor A', escaladas: [via]);
+      final setorB = Setor(uid: 's_b', nome: 'Setor B', escaladas: [via]);
+      final grupoCompleto = Grupo(
+        uid: 'g_comp',
+        nome: 'Grupo Completo',
+        mapas: [
+          Mapa(
+            caminhoImagemMapa: 'mapas/g.webp',
+            larguraMapa: 800,
+            alturaMapa: 600,
+          ),
+        ],
+        setores: [
+          ArquivoSetor(conteudo: setorA),
+          ArquivoSetor(conteudo: setorB),
+        ],
+      );
+
+      GerenciadorFiltrosCroqui.instance.atualizarFiltros(
+        'crag_g_full',
+        const EstadoFiltrosUnificado(
+          tipoOrdenacao: TipoOrdenacaoExploracao.padrao,
+          direcaoCrescente: false,
+        ),
+      );
+      addTearDown(
+        () => GerenciadorFiltrosCroqui.instance.atualizarFiltros(
+          'crag_g_full',
+          const EstadoFiltrosUnificado(),
+        ),
+      );
+
+      String? viaTocada;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: GrupoPage(
+            grupo: grupoCompleto,
+            cragId: 'crag_g_full',
+            croqui: Croqui(id: 'crag_g_full'),
+            onViaTap: (item) => viaTocada = item.nome,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      // didUpdateWidget trocando apenas croqui
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: GrupoPage(
+            grupo: grupoCompleto,
+            cragId: 'crag_g_full',
+            croqui: Croqui(id: 'crag_g_full_v2'),
+            onViaTap: (item) => viaTocada = item.nome,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      await tester.tap(find.text('Esportivas (2)'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byType(CardIndiceEscalada).first);
+      await tester.pump();
+      expect(viaTocada, equals('Via Grupo 1'));
+
+      // Sem onViaTap: navega para ViaNode via AppNav.toVia
+      final pico = Pico(
+        nome: 'Pico Grupo',
+        setoresOuGrupos: [
+          SetorOuGrupo(grupo: ArquivoGrupo(conteudo: grupoCompleto)),
+        ],
+      );
+      final croqui = Croqui(id: 'crag_g_nav', picos: [pico]);
+      repo.gerenciadorSessaoOnline.registrarCroquiOnline('crag_g_nav', croqui);
+      final ctrl = TreeNavigationController();
+      ctrl.navigateTo(
+        GrupoNode(
+          grupoNome: 'Grupo Completo',
+          cragId: 'crag_g_nav',
+          parent: PicoNode(cragId: 'crag_g_nav', parent: HomeNode()),
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: TreeNavigationWrapper(
+            key: TreeNavigationWrapper.navKey,
+            datasetRepo: repo,
+            syncService: sync,
+            treeController: ctrl,
+            child: GrupoPage(
+              grupo: grupoCompleto,
+              cragId: 'crag_g_nav',
+              croqui: croqui,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('Esportivas (2)'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byType(CardIndiceEscalada).first);
+      await tester.pump();
+      expect(ctrl.currentNode, isA<ViaNode>());
     },
   );
 }

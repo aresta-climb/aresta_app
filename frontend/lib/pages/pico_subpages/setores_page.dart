@@ -6,16 +6,15 @@ import '../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../i18n/generated/strings.g.dart';
 import '../../idioma/controlador_idioma_app.dart';
 import '../../navigation/funcoes_navegacao.dart';
-import '../../services/firebase/telemetria.dart';
 import '../../theme/cores_app.dart';
 import '../../utils/extrator_detalhes_tecnicos_via.dart';
 import '../../utils/filtro_grau_escalada.dart';
 import '../../utils/indexador_escaladas.dart';
 import '../../view/function_library/pico_functions.dart';
 import '../../view/function_library/biblioteca_funcoes_comuns.dart';
+import '../../view/view_models/exploracao_croqui_view_model.dart';
 import '../../widgets/card_indice_escalada.dart';
 import '../../widgets/mapa_thumbnail.dart';
-import '../../services/gerenciador_filtros_croqui.dart';
 import '../../widgets/painel_filtros_indice.dart';
 
 /// Tela unificada de exploração de setores e escaladas de um pico.
@@ -65,31 +64,28 @@ class _SetoresPageState extends State<SetoresPage>
   TabController? _tabController;
   int _indiceAbaAtual = 0;
 
-  late EstadoFiltrosUnificado _estadoFiltros;
+  late final ExploracaoCroquiViewModel _viewModel;
+  EstadoFiltrosUnificado get _estadoFiltros => _viewModel.estadoFiltros;
 
   @override
   void initState() {
     super.initState();
-    _estadoFiltros =
-        GerenciadorFiltrosCroqui.instance.obterFiltros(widget.cragId);
-    GerenciadorFiltrosCroqui.instance.addListener(_onFiltrosGlobaisAlterados);
+    _viewModel = ExploracaoCroquiViewModel(
+      cragId: widget.cragId,
+      croqui: widget.croqui,
+    );
+    _viewModel.addListener(_onFiltrosGlobaisAlterados);
     _inicializarDados();
   }
 
   void _onFiltrosGlobaisAlterados() {
-    final atualizado =
-        GerenciadorFiltrosCroqui.instance.obterFiltros(widget.cragId);
-    if (atualizado != _estadoFiltros && mounted) {
-      setState(() {
-        _estadoFiltros = atualizado;
-      });
+    if (mounted) {
+      setState(() {});
     }
   }
 
   void _atualizarEstadoFiltros(EstadoFiltrosUnificado novo) {
-    _estadoFiltros = novo;
-    GerenciadorFiltrosCroqui.instance.atualizarFiltros(widget.cragId, novo);
-    setState(() {});
+    _viewModel.atualizarFiltros(novo);
   }
 
   /// Indexa todas as escaladas do pico e organiza as modalidades em ordem preferencial.
@@ -149,12 +145,7 @@ class _SetoresPageState extends State<SetoresPage>
           _tabController!.index != _indiceAbaAtual) {
         final novaAba = _abasDisponiveis[_tabController!.index];
         _indiceAbaAtual = _tabController!.index;
-        TelemetryService.instance.logAcaoIndiceEscaladas(
-          widget.cragId,
-          'trocar_aba',
-          modalidade: novaAba,
-          detalhe: novaAba,
-        );
+        _viewModel.registrarTrocaAba(novaAba: novaAba, detalhe: novaAba);
         setState(() {});
       }
     });
@@ -165,15 +156,18 @@ class _SetoresPageState extends State<SetoresPage>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.pico != widget.pico || oldWidget.cragId != widget.cragId) {
       _tabController?.dispose();
-      _estadoFiltros =
-          GerenciadorFiltrosCroqui.instance.obterFiltros(widget.cragId);
+      _viewModel.atualizarContexto(
+        novoCragId: widget.cragId,
+        novoCroqui: widget.croqui,
+      );
       _inicializarDados();
     }
   }
 
   @override
   void dispose() {
-    GerenciadorFiltrosCroqui.instance.removeListener(_onFiltrosGlobaisAlterados);
+    _viewModel.removeListener(_onFiltrosGlobaisAlterados);
+    _viewModel.dispose();
     _tabController?.dispose();
     super.dispose();
   }
@@ -560,12 +554,10 @@ class _SetoresPageState extends State<SetoresPage>
         return CardIndiceEscalada(
           item: item,
           onTap: () {
-            TelemetryService.instance.logAcaoEscalada(
-              widget.cragId,
-              item.setor.nome,
-              item.nome,
-              'abrir_detalhes',
-              'exploracao_${modalidade.toLowerCase()}',
+            _viewModel.registrarAberturaVia(
+              nomeSetor: item.setor.nome,
+              nomeVia: item.nome,
+              origem: 'exploracao_${modalidade.toLowerCase()}',
             );
             if (widget.onViaTap != null) {
               widget.onViaTap!(item);

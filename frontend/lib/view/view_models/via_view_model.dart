@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../data/modelos/dados_cartao_compartilhamento.dart';
+import '../../services/compartilhamento/construtor_cartao_compartilhamento.dart';
 import '../../data/modelos/interacao_via.dart';
 import '../../data/modelos/traducao_croqui.dart';
 import '../../i18n/generated/strings.g.dart';
@@ -354,7 +355,7 @@ class ViaViewModel extends ChangeNotifier {
           grupo: grupo,
           resolvedorExterno: resolvedorExterno,
         );
-    return DadosCartaoCompartilhamento.deEscalada(
+    return ConstrutorCartaoCompartilhamento.deEscalada(
       idCroqui: cragId,
       escalada: escalada,
       pico: pico,

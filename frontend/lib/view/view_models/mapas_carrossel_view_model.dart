@@ -8,7 +8,7 @@ import '../../navigation/arvore_navegacao.dart';
 import '../../pages/mapa_interativo.dart';
 import '../../services/firebase/app_logger.dart';
 import '../../utils/matematica_layout_segura.dart';
-import '../../widgets/provedor_imagem_aresta.dart';
+import '../../services/midia/provedor_imagem_aresta.dart';
 
 /// Assinatura para pré-carregamento assíncrono de imagens de mapa no cache em disco.
 typedef PreCarregadorDiscoMapa = Future<File?> Function({

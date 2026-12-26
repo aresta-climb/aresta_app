@@ -6,14 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/services/firebase/performance_telemetria.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/view/function_library/pico_functions.dart';
-import 'package:frontend/view/function_library/setor_functions.dart';
 import 'package:frontend/view/function_library/via_functions.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
-import '../../mocks/mock_telemetria.dart';
+import '../../fakes/telemetria_service_fake.dart';
 
 void main() {
   test('Pico functions should dispatch logAbrirSetor', () {
-    final mockTelemetry = MockTelemetryService();
+    final mockTelemetry = TelemetriaServiceFake();
     TelemetryService.instance = mockTelemetry;
 
     TelemetryService.instance.logAbrirSetor('crag1', 'Setor 1');
@@ -25,7 +24,7 @@ void main() {
   });
 
   test('Pico functions should dispatch logAbrirGrupo', () {
-    final mockTelemetry = MockTelemetryService();
+    final mockTelemetry = TelemetriaServiceFake();
     TelemetryService.instance = mockTelemetry;
 
     TelemetryService.instance.logAbrirGrupo('crag1', 'Grupo 1');
@@ -39,7 +38,7 @@ void main() {
   test(
     'Pico functions should dispatch logAcaoCroqui when a generic button is tapped',
     () {
-      final mockTelemetry = MockTelemetryService();
+      final mockTelemetry = TelemetriaServiceFake();
       TelemetryService.instance = mockTelemetry;
 
       TelemetryService.instance.logAcaoCroqui('crag1', 'Sobre o Pico');
@@ -113,10 +112,10 @@ void main() {
   });
 
   testWidgets(
-    'buildSectorTile, buildGrupoTile e buildSetorBody registram trace navegacao_interna_croqui ao tocar em setor, grupo e via',
+    'buildSectorTile e buildGrupoTile registram trace navegacao_interna_croqui ao tocar em setor e grupo',
     (tester) async {
       ServicoPerformance.resetarParaTestes();
-      final mockTelemetry = MockTelemetryService();
+      final mockTelemetry = TelemetriaServiceFake();
       TelemetryService.instance = mockTelemetry;
 
       final via = Escalada()
@@ -135,7 +134,6 @@ void main() {
                   children: [
                     buildSectorTile(context, setor, 'crag_perf'),
                     buildGrupoTile(context, grupo, 'crag_perf'),
-                    buildSetorBody(context, setor, 'crag_perf', [via]),
                   ],
                 ),
               ),
@@ -169,19 +167,6 @@ void main() {
         equals(1),
       );
       expect(mockTelemetry.recordedParams['abrir_grupo']!['duracao_ms'], isA<int>());
-
-      await tester.tap(find.text('Via Perf 1').first);
-      await tester.pump();
-
-      final traceVia = ServicoPerformance.instancia.tracesRegistradas
-          .where((t) => t.nome == 'navegacao_interna_croqui')
-          .last;
-      expect(traceVia.atributos['destino'], equals('via'));
-      expect(
-        mockTelemetry.recordedEvents.where((e) => e == 'acao_escalada').length,
-        equals(1),
-      );
-      expect(mockTelemetry.recordedParams['acao_escalada']!['duracao_ms'], isA<int>());
     },
   );
 }

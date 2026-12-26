@@ -11,120 +11,32 @@ import '../../i18n/generated/strings.g.dart';
 import '../../navigation/construtor_reativo_pagina.dart';
 import '../../navigation/funcoes_navegacao.dart';
 import '../../theme/cores_app.dart';
-import '../../utils/formatador_escalada.dart';
 import '../../widgets/caderneta/modal_registro_cadena.dart';
 import '../../widgets/compartilhamento/modal_compartilhamento_entidade.dart';
 import '../../widgets/traducao/selo_transparencia_traducao.dart';
 import '../../widgets/via/barra_inferior_acoes_via.dart';
 import '../../widgets/via/bolha_alerta_seguranca_via.dart';
 import '../../widgets/via/cabecalho_e_heroi_via.dart';
+import '../../widgets/via/cartao_resumo_ascensao_via.dart';
 import '../../widgets/via/secoes_detalhes_via.dart';
 import '../../widgets/via/snackbar_flutuante_seguro.dart';
 import '../view_models/secao_caderneta_via_view_model.dart';
 import '../view_models/via_view_model.dart';
 
-export '../../utils/formatador_escalada.dart' show obterCodigoGrauOficial;
-
-/// Retorna o nome da escalada com base em sua modalidade ativa.
-String getEscaladaNome(Escalada escalada) => obterNomeEscalada(escalada);
+export '../../utils/formatador_escalada.dart'
+    show
+        formatGradeString,
+        getEscaladaNome,
+        getGradeSortWeight,
+        getGrauString,
+        getGrauValue,
+        getProtecoesString,
+        getProtecoesValue,
+        obterCodigoGrauOficial;
 
 /// Retorna o rótulo da modalidade da escalada (`'Esportiva'`, `'Mista'`, `'Móvel'`, `'Boulder'`, `'Multienfiada'`, `'Highline'`).
 String getModalidadeEscalada(Escalada escalada) =>
     ExtratorDetalhesTecnicosVia.extrairModalidade(escalada);
-
-/// Retorna a string formatada de proteções na notação `X+Y` (`<intermediárias>+<parada>`).
-String getProtecoesString(Escalada escalada) {
-  var intermediarias = 0;
-  var parada = 0;
-
-  switch (escalada.whichTipo()) {
-    case Escalada_Tipo.viaEsportiva:
-      intermediarias = escalada.viaEsportiva.quantidadeProtecoesIntermediarias;
-      parada = escalada.viaEsportiva.quantidadeProtecoesParada;
-    case Escalada_Tipo.viaMovel:
-      intermediarias = escalada.viaMovel.quantidadeProtecoesIntermediarias;
-      parada = escalada.viaMovel.quantidadeProtecoesParada;
-    case Escalada_Tipo.viaMultiplasEnfiadas:
-      intermediarias =
-          escalada.viaMultiplasEnfiadas.quantidadeCosturasIntermediarias;
-      parada = escalada.viaMultiplasEnfiadas.quantidadeEquipamentosParada;
-    default:
-      return '';
-  }
-
-  if (intermediarias > 0 || parada > 0) {
-    return '$intermediarias+$parada';
-  }
-  return '';
-}
-
-/// Retorna a string formatada do grau/dificuldade da escalada.
-String getGrauString(Escalada escalada) => obterTextoGrauEscalada(escalada);
-
-/// Formata uma string de dificuldade (`BR_4`, `BR_6SUP`, `V4`) adicionando `'º'` quando aplicável.
-String formatGradeString(String name) => formatarTextoGrau(name);
-
-/// Calcula um peso inteiro monotônico para ordenação numérica de graus brasileiros e escala V.
-int getGradeSortWeight(String gradeName) {
-  if (gradeName.contains('INDEFINIDO')) return 9998;
-  if (gradeName.contains('PROJETO')) return 9999;
-
-  final limpo = gradeName.replaceAll('BR_', '').replaceAll('V', '');
-  final partes = limpo.split('_BARRA_');
-  final primeiro = partes[0];
-
-  if (primeiro == 'B') {
-    return 10 + (partes.length > 1 ? 2 : 0);
-  }
-
-  final numero =
-      int.tryParse(primeiro.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-  var pesoLetra = 0;
-  if (primeiro.endsWith('A')) {
-    pesoLetra = 10;
-  } else if (primeiro.endsWith('B')) {
-    pesoLetra = 20;
-  } else if (primeiro.endsWith('C')) {
-    pesoLetra = 30;
-  } else if (primeiro.endsWith('SUP')) {
-    pesoLetra = 5;
-  }
-
-  final pesoBarra = partes.length > 1 ? 2 : 0;
-  return (numero + 1) * 100 + pesoLetra + pesoBarra;
-}
-
-/// Retorna um valor numérico representando a dificuldade da [escalada] para ordenação em listas.
-int getGrauValue(Escalada escalada) {
-  switch (escalada.whichTipo()) {
-    case Escalada_Tipo.viaEsportiva:
-      return getGradeSortWeight(escalada.viaEsportiva.dificuldade.name);
-    case Escalada_Tipo.viaMovel:
-      return getGradeSortWeight(escalada.viaMovel.dificuldade.name);
-    case Escalada_Tipo.boulder:
-      return getGradeSortWeight(escalada.boulder.dificuldade.name);
-    case Escalada_Tipo.viaMultiplasEnfiadas:
-      return getGradeSortWeight(
-        escalada.viaMultiplasEnfiadas.dificuldadeMaxima.name,
-      );
-    default:
-      return 9998;
-  }
-}
-
-/// Retorna a soma de proteções fixas intermediárias e de parada para ordenação.
-int getProtecoesValue(Escalada escalada) {
-  switch (escalada.whichTipo()) {
-    case Escalada_Tipo.viaEsportiva:
-      return escalada.viaEsportiva.quantidadeProtecoesIntermediarias +
-          escalada.viaEsportiva.quantidadeProtecoesParada;
-    case Escalada_Tipo.viaMovel:
-      return escalada.viaMovel.quantidadeProtecoesIntermediarias +
-          escalada.viaMovel.quantidadeProtecoesParada;
-    default:
-      return 0;
-  }
-}
 
 /// Constrói o corpo declarativo da página de detalhes da Via.
 Widget buildViaBody(
@@ -154,34 +66,16 @@ Widget buildViaBody(
 /// Corpo reativo (Dumb UI) no estilo *Passaporte da Via + Barra no Polegar*, compondo
 /// o cartão unificado superior, as seções modulares abaixo da dobra e o dock inferior.
 class CorpoDetalhesVia extends StatefulWidget {
-  /// Escalada Protobuf exibida.
   final Escalada escalada;
-
-  /// Identificador do croqui.
   final String cragId;
-
-  /// Pico pai opcional.
   final Pico? pico;
-
-  /// Setor pai opcional.
   final Setor? setor;
-
-  /// Grupo pai opcional.
   final Grupo? grupo;
-
-  /// Objeto Croqui pai opcional para carregamento de traduções.
   final Croqui? croqui;
-
-  /// Indica se a navegação partiu diretamente da `MapaPage`.
   final bool fromMapaPage;
-
-  /// ViewModel opcional injetado externamente pela `ViaPage` ou testes.
   final ViaViewModel? viewModel;
-
-  /// ViewModel opcional da seção de caderneta pessoal.
   final SecaoCadernetaViaViewModel? cadernetaViewModel;
 
-  /// Cria uma instância de [CorpoDetalhesVia].
   const CorpoDetalhesVia({
     super.key,
     required this.escalada,
@@ -341,10 +235,7 @@ class _CorpoDetalhesViaState extends State<CorpoDetalhesVia> {
       estadoUsuario: _viewModel.estadoInteracaoDoAlerta(alerta),
       aoResponder: (aindaEstaLa) async {
         if (aindaEstaLa) {
-          await _viewModel.confirmarAlerta(
-            alerta.uid,
-            aindaEstaLa: true,
-          );
+          await _viewModel.confirmarAlerta(alerta.uid, aindaEstaLa: true);
           return;
         }
 
@@ -501,7 +392,6 @@ class _CorpoDetalhesViaState extends State<CorpoDetalhesVia> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Cartão Unificado "Passaporte da Via" (Direção C)
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
@@ -523,134 +413,20 @@ class _CorpoDetalhesViaState extends State<CorpoDetalhesVia> {
                           ),
                           if (resumoAscensao != null) ...[
                             const SizedBox(height: 12),
-                            InkWell(
-                              onTap: () => _abrirRegistroCadena(context),
-                              borderRadius: BorderRadius.circular(12),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 10,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: _cadernetaViewModel.isCadena
-                                      ? cores.darkPine.withValues(alpha: 0.7)
-                                      : cores.deepBasalt,
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: _cadernetaViewModel.isCadena
-                                        ? cores.fernGreen.withValues(alpha: 0.7)
-                                        : cores.graniteEdge,
+                            CartaoResumoAscensaoVia(
+                              resumoAscensao: resumoAscensao,
+                              citacaoNotas: citacaoNotas,
+                              isCadena: _cadernetaViewModel.isCadena,
+                              possuiUidCompartilhavel: _viewModel.possuiUid,
+                              aoEditarRegistro: () =>
+                                  _abrirRegistroCadena(context),
+                              aoCompartilharSelo: () =>
+                                  _abrirCompartilhamentoEscalada(
+                                    context,
+                                    estadoCroqui: estadoCroqui,
                                   ),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Icon(
-                                          _cadernetaViewModel.isCadena
-                                              ? Icons.check_circle_rounded
-                                              : Icons.refresh_rounded,
-                                          size: 18,
-                                          color: _cadernetaViewModel.isCadena
-                                              ? cores.fernGreen
-                                              : cores.rustIron,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: Text(
-                                            resumoAscensao,
-                                            style: TextStyle(
-                                              color: cores.chalkWhite,
-                                              fontWeight: FontWeight.w800,
-                                              fontSize: 13,
-                                            ),
-                                          ),
-                                        ),
-                                        if (_viewModel.possuiUid)
-                                          IconButton(
-                                            key: const Key(
-                                              'btn_compartilhar_selo_ascensao',
-                                            ),
-                                            icon: Icon(
-                                              Icons.ios_share_rounded,
-                                              size: 17,
-                                              color: cores.chalkWhite.withValues(
-                                                alpha: 0.85,
-                                              ),
-                                            ),
-                                            padding: EdgeInsets.zero,
-                                            constraints: const BoxConstraints(
-                                              minWidth: 32,
-                                              minHeight: 32,
-                                            ),
-                                            visualDensity: VisualDensity.compact,
-                                            tooltip: context.textos.compartilhamento.seloAscensaoTooltip,
-                                            onPressed: () =>
-                                                _abrirCompartilhamentoEscalada(
-                                                  context,
-                                                  estadoCroqui: estadoCroqui,
-                                                ),
-                                          ),
-                                      ],
-                                    ),
-                                    if (citacaoNotas != null) ...[
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        citacaoNotas,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: cores.ashGrey,
-                                          fontStyle: FontStyle.italic,
-                                          fontSize: 12,
-                                        ),
-                                      ),
-                                    ],
-                                    const SizedBox(height: 6),
-                                    Align(
-                                      alignment: AlignmentDirectional.centerStart,
-                                      child: InkWell(
-                                        key: const Key('btn_ver_caderneta_via'),
-                                        borderRadius: BorderRadius.circular(8),
-                                        onTap: () => AppNav.toCaderneta(context),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            vertical: 2,
-                                            horizontal: 4,
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Text(
-                                                context.textos.caderneta.verNaCaderneta,
-                                                style: TextStyle(
-                                                  color:
-                                                      _cadernetaViewModel
-                                                          .isCadena
-                                                      ? cores.fernGreen
-                                                      : cores.beastHide,
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.w800,
-                                                ),
-                                              ),
-                                              const SizedBox(width: 2),
-                                              Icon(
-                                                Icons.chevron_right_rounded,
-                                                size: 16,
-                                                color:
-                                                    _cadernetaViewModel.isCadena
-                                                    ? cores.fernGreen
-                                                    : cores.beastHide,
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
+                              aoAbrirCaderneta: () =>
+                                  AppNav.toCaderneta(context),
                             ),
                           ],
                           if (estadoCroqui.possuiCroqui ||

@@ -6,9 +6,11 @@ import 'package:flutter/foundation.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../i18n/generated/strings.g.dart';
 import '../../idioma/controlador_idioma_app.dart';
+import '../../data/modelos/dados_cartao_compartilhamento.dart';
 import '../../data/modelos/modelos_clima_pico.dart';
 import '../../data/modelos/traducao_croqui.dart';
 import '../../services/clima/servico_clima_altimetria.dart';
+import '../../services/compartilhamento/construtor_cartao_compartilhamento.dart';
 import '../../services/firebase/app_logger.dart';
 import '../../services/firebase/telemetria.dart';
 import '../../services/http/servico_download_segundo_plano.dart';
@@ -572,5 +574,14 @@ class PicoViewModel extends ChangeNotifier {
       return ResultadoBuscaSetorPico(resultado);
     }
     return null;
+  }
+
+  /// Monta o DTO imutável do cartão editorial de compartilhamento para o pico e croqui ativos.
+  DadosCartaoCompartilhamento construirDadosCompartilhamento() {
+    return ConstrutorCartaoCompartilhamento.dePico(
+      idCroqui: cragId,
+      croqui: croqui,
+      pico: pico,
+    );
   }
 }

@@ -840,6 +840,17 @@ void main() {
           scrollable: find.byType(Scrollable).first,
         );
         expect(find.text('Via Virtual 79'), findsOneWidget);
+
+        // Reconfiguração de cragId/croqui via didUpdateWidget
+        await tester.pumpWidget(
+          criarAmbiente(
+            pico: pico,
+            cragId: 'pedra-bela-atualizada',
+            croqui: croqui,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Setores (3)'), findsOneWidget);
       },
     );
   });
