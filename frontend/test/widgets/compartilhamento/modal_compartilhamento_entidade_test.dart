@@ -9,7 +9,7 @@ import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/widgets/compartilhamento/modal_compartilhamento_entidade.dart';
 import '../../fakes/servico_compartilhamento_fake.dart';
-import '../../mocks/mock_telemetria.dart';
+import '../../fakes/telemetria_service_fake.dart';
 
 void main() {
   final pngMinimo = MemoryImage(ServicoCompartilhamentoFake.pngMinimoValido);
@@ -31,10 +31,10 @@ void main() {
   );
 
   group('ModalCompartilhamentoEntidade', () {
-    late MockTelemetryService mockTelemetry;
+    late TelemetriaServiceFake mockTelemetry;
 
     setUp(() {
-      mockTelemetry = MockTelemetryService();
+      mockTelemetry = TelemetriaServiceFake();
       TelemetryService.instance = mockTelemetry;
     });
 
