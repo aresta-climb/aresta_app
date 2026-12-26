@@ -34,8 +34,8 @@ class ArestaHomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   void _executarSincronizacao(BuildContext context) {
     if (onSync != null) {
       onSync!();
-    } else {
-      viewModel?.sincronizarManual(context);
+    } else if (viewModel != null) {
+      executarSincronizacaoManualNaView(context, viewModel!.sincronizarManual);
     }
   }
 

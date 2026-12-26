@@ -12,13 +12,13 @@ import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/widgets/linha_localizacao_setor.dart';
 
-import '../mocks/mock_telemetria.dart';
+import '../fakes/telemetria_service_fake.dart';
 
 void main() {
-  late MockTelemetryService mockTelemetry;
+  late TelemetriaServiceFake mockTelemetry;
 
   setUp(() {
-    mockTelemetry = MockTelemetryService();
+    mockTelemetry = TelemetriaServiceFake();
     TelemetryService.instance = mockTelemetry;
   });
 

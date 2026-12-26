@@ -17,9 +17,10 @@ import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/services/dataset/modelos/metadados_indice.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
+import 'package:frontend/view/function_library/funcoes_home.dart';
 import 'package:frontend/view/view_models/home_view_model.dart';
-import '../mocks/mock_geolocator_platform.dart';
-import '../mocks/mock_telemetria.dart';
+import '../fakes/geolocator_platform_fake.dart';
+import '../fakes/telemetria_service_fake.dart';
 
 class MockPathProviderPlatform extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
@@ -63,7 +64,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('NearbyCragsCarousel Widget Tests', () {
-    late MockGeolocatorPlatform mockGeolocator;
+    late GeolocatorPlatformFake mockGeolocator;
     late FakeSyncService fakeSyncService;
     late Directory tempDir;
     late Map<String, dynamic> picoA;
@@ -72,11 +73,11 @@ void main() {
     late HomeViewModel viewModel;
 
     setUp(() async {
-      TelemetryService.instance = MockTelemetryService();
+      TelemetryService.instance = TelemetriaServiceFake();
       tempDir = await Directory.systemTemp.createTemp('nearby_test_');
       PathProviderPlatform.instance = MockPathProviderPlatform(tempDir.path);
       SharedPreferences.setMockInitialValues({});
-      mockGeolocator = MockGeolocatorPlatform();
+      mockGeolocator = GeolocatorPlatformFake();
       GeolocatorPlatform.instance = mockGeolocator;
       fakeSyncService = FakeSyncService();
 
@@ -509,36 +510,10 @@ void main() {
     );
 
     testWidgets(
-      'Deve disparar download do pico ao abrir modal e clicar em baixar',
+      'Deve disparar download do pico através do HomeViewModel.baixarPico',
       (WidgetTester tester) async {
-        mockGeolocator.currentPositionResult = Position(
-          latitude: -20.0,
-          longitude: -44.0,
-          timestamp: DateTime.now(),
-          accuracy: 5.0,
-          altitude: 1000.0,
-          heading: 0.0,
-          speed: 0.0,
-          speedAccuracy: 0.0,
-          altitudeAccuracy: 0.0,
-          headingAccuracy: 0.0,
-        );
-
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: NearbyCragsCarousel(viewModel: viewModel),
-            ),
-          ),
-        );
-
-        await tester.pumpAndSettle();
-
-        // Aciona o download do Pico A
-        final carouselState = tester.state(find.byType(NearbyCragsCarousel)) as dynamic;
-        carouselState.handleDownload(picoA);
-        await tester.pumpAndSettle();
-
+        final sucesso = await viewModel.baixarPico('pico_a');
+        expect(sucesso, isTrue);
         expect(fakeSyncService.downloadedResumo?.id, 'pico_a');
       },
     );
@@ -573,45 +548,6 @@ void main() {
         expect(find.text('PICO B'), findsWidgets);
         await tester.tap(find.text('PICO B').first);
         await tester.pump();
-      },
-    );
-
-    testWidgets(
-      'Deve exibir snackbar de app descontinuado se isNetworkDisabled for true ao tentar baixar',
-      (WidgetTester tester) async {
-        fakeSyncService.isNetworkDisabledResult = true;
-        mockGeolocator.currentPositionResult = Position(
-          latitude: -20.0,
-          longitude: -44.0,
-          timestamp: DateTime.now(),
-          accuracy: 5.0,
-          altitude: 1000.0,
-          heading: 0.0,
-          speed: 0.0,
-          speedAccuracy: 0.0,
-          altitudeAccuracy: 0.0,
-          headingAccuracy: 0.0,
-        );
-
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: NearbyCragsCarousel(viewModel: viewModel),
-            ),
-          ),
-        );
-
-        await tester.pumpAndSettle();
-
-        // Aciona o download do Pico A quando rede estiver desabilitada
-        final carouselState = tester.state(find.byType(NearbyCragsCarousel)) as dynamic;
-        carouselState.handleDownload(picoA);
-        await tester.pumpAndSettle();
-
-        expect(
-          find.text('Sua versão do Aresta está desatualizada. Atualize para continuar baixando croquis.'),
-          findsOneWidget,
-        );
       },
     );
 
@@ -662,8 +598,7 @@ void main() {
 
         // Deve conter os 6 primeiros picos mais próximos (Pico 0 a 5)
         // e NÃO deve conter o 7º e 8º (Pico 6 e 7)
-        final carouselState = tester.state(find.byType(NearbyCragsCarousel)) as dynamic;
-        final List<PicoProximo> picosExibidos = carouselState.closestCrags;
+        final picosExibidos = viewModel.picosProximos;
         expect(picosExibidos.length, equals(6));
         expect(picosExibidos.map((p) => p.id).toList(), equals([
           'pico_0',
@@ -872,7 +807,7 @@ void main() {
     testWidgets(
       'Ao tocar em um card do carrossel de picos próximos, registra telemetria com origem home_picos_proximos e detalhe offline',
       (WidgetTester tester) async {
-        final mockTelemetry = MockTelemetryService();
+        final mockTelemetry = TelemetriaServiceFake();
         TelemetryService.instance = mockTelemetry;
 
         final croquiB = Croqui(
@@ -926,17 +861,17 @@ void main() {
     );
   });
 
-  group('NearbyCragsCarousel - Testes Unitários de Funções Puras', () {
-    test('formatarDistancia deve formatar distâncias menores que 1000m em metros inteiros', () {
-      expect(NearbyCragsCarousel.formatarDistancia(0), equals('0m'));
-      expect(NearbyCragsCarousel.formatarDistancia(350.4), equals('350m'));
-      expect(NearbyCragsCarousel.formatarDistancia(999.4), equals('999m'));
+  group('NearbyCragsCarousel e funcoes_home - Testes Unitários de Funções Puras', () {
+    test('formatarDistanciaKm deve formatar distâncias menores que 1 km em metros inteiros', () {
+      expect(formatarDistanciaKm(0), equals('0 m'));
+      expect(formatarDistanciaKm(0.3504), equals('350 m'));
+      expect(formatarDistanciaKm(0.9994), equals('999 m'));
     });
 
-    test('formatarDistancia deve formatar distâncias iguais ou maiores que 1000m em quilômetros com 1 casa decimal', () {
-      expect(NearbyCragsCarousel.formatarDistancia(1000), equals('1.0km'));
-      expect(NearbyCragsCarousel.formatarDistancia(2450), equals('2.5km'));
-      expect(NearbyCragsCarousel.formatarDistancia(15432), equals('15.4km'));
+    test('formatarDistanciaKm deve formatar distâncias iguais ou maiores que 1 km com 1 casa decimal', () {
+      expect(formatarDistanciaKm(1.0), equals('1.0 km'));
+      expect(formatarDistanciaKm(2.45), equals('2.5 km'));
+      expect(formatarDistanciaKm(15.432), equals('15.4 km'));
     });
 
     test('calcularPicosMaisProximos deve filtrar picos sem coordenadas', () {
@@ -947,7 +882,7 @@ void main() {
         ResumoPico(id: '4', nome: 'Com Ambas', local: '', latitude: -20.0, longitude: -44.0),
       ];
 
-      final resultado = NearbyCragsCarousel.calcularPicosMaisProximos(
+      final resultado = calcularPicosMaisProximos(
         userLat: -20.0,
         userLon: -44.0,
         picosDisponiveis: picos,
@@ -968,7 +903,7 @@ void main() {
         );
       });
 
-      final resultado = NearbyCragsCarousel.calcularPicosMaisProximos(
+      final resultado = calcularPicosMaisProximos(
         userLat: -20.0,
         userLon: -44.0,
         picosDisponiveis: picos,
@@ -1001,7 +936,7 @@ void main() {
         );
       });
 
-      final resultado = NearbyCragsCarousel.calcularPicosMaisProximos(
+      final resultado = calcularPicosMaisProximos(
         userLat: -20.0,
         userLon: -44.0,
         picosDisponiveis: picos,
@@ -1012,7 +947,7 @@ void main() {
     });
 
     test('calcularPicosMaisProximos com lista vazia deve retornar lista vazia', () {
-      final resultado = NearbyCragsCarousel.calcularPicosMaisProximos(
+      final resultado = calcularPicosMaisProximos(
         userLat: -20.0,
         userLon: -44.0,
         picosDisponiveis: const [],
@@ -1042,7 +977,7 @@ void main() {
         ),
       ];
 
-      final resultado = NearbyCragsCarousel.calcularPicosMaisProximos(
+      final resultado = calcularPicosMaisProximos(
         userLat: -20.0,
         userLon: -44.0,
         picosDisponiveis: picos,

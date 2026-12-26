@@ -12,11 +12,11 @@ import 'package:frontend/view/view_models/home_view_model.dart';
 import 'package:frontend/widgets/app_bar_home_aresta.dart';
 import 'package:frontend/widgets/micro_badge_beta.dart';
 import 'package:frontend/widgets/modal_beta_aberto.dart';
-import '../mocks/mock_telemetria.dart';
+import '../fakes/telemetria_service_fake.dart';
 
 void main() {
   setUpAll(() {
-    TelemetryService.instance = MockTelemetryService();
+    TelemetryService.instance = TelemetriaServiceFake();
   });
 
   Widget criarAppTeste({

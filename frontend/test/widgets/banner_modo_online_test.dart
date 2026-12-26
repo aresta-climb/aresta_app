@@ -5,13 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/widgets/banner_modo_online.dart';
-import '../mocks/mock_telemetria.dart';
+import '../fakes/telemetria_service_fake.dart';
 
 void main() {
-  late MockTelemetryService mockTelemetria;
+  late TelemetriaServiceFake mockTelemetria;
 
   setUp(() {
-    mockTelemetria = MockTelemetryService();
+    mockTelemetria = TelemetriaServiceFake();
     TelemetryService.instance = mockTelemetria;
   });
 

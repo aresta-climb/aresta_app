@@ -3,8 +3,8 @@
 
 import 'package:flutter/material.dart';
 
+import '../../data/modelos/item_catalogo_busca.dart';
 import '../../idioma/controlador_idioma_app.dart';
-import '../../services/catalogo/repositorio_catalogo.dart';
 import '../../theme/cores_app.dart';
 import '../../view/function_library/biblioteca_funcoes_comuns.dart';
 

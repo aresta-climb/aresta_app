@@ -10,7 +10,7 @@ import 'package:frontend/services/firebase/remote_config.dart';
 import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
-import '../mocks/mock_telemetria.dart';
+import '../fakes/telemetria_service_fake.dart';
 
 class FakeRemoteConfigService extends ChangeNotifier implements RemoteConfigService {
   int _hard = 0;
@@ -85,7 +85,7 @@ void main() {
         buildSignature: '',
       );
       fakeConfig = FakeRemoteConfigService();
-      TelemetryService.instance = MockTelemetryService();
+      TelemetryService.instance = TelemetriaServiceFake();
     });
 
     testWidgets('Deve exibir o filho imediatamente no primeiro frame sem tela preta', (
@@ -245,7 +245,7 @@ void main() {
         expect(find.text('App Normal'), findsNothing);
         expect(find.text('ATUALIZAÇÃO\nNECESSÁRIA'), findsOneWidget);
 
-        final mockTelemetry = TelemetryService.instance as MockTelemetryService;
+        final mockTelemetry = TelemetryService.instance as TelemetriaServiceFake;
         expect(mockTelemetry.recordedEvents.contains('migracao_db'), isTrue);
         expect(
           mockTelemetry.recordedParams['migracao_db']?['acao'],
@@ -281,7 +281,7 @@ void main() {
           findsOneWidget,
         );
 
-        final mockTelemetry = TelemetryService.instance as MockTelemetryService;
+        final mockTelemetry = TelemetryService.instance as TelemetriaServiceFake;
         expect(mockTelemetry.recordedEvents.contains('migracao_db'), isTrue);
         expect(
           mockTelemetry.recordedParams['migracao_db']?['acao'],
@@ -317,7 +317,7 @@ void main() {
           findsOneWidget,
         );
 
-        final mockTelemetry = TelemetryService.instance as MockTelemetryService;
+        final mockTelemetry = TelemetryService.instance as TelemetriaServiceFake;
         expect(mockTelemetry.recordedEvents.contains('migracao_db'), isTrue);
         expect(
           mockTelemetry.recordedParams['migracao_db']?['acao'],

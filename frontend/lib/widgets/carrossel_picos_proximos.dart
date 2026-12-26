@@ -5,14 +5,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../i18n/generated/strings.g.dart';
 import '../idioma/controlador_idioma_app.dart';
-import '../services/firebase/app_logger.dart';
 import '../theme/cores_app.dart';
+import '../view/function_library/funcoes_home.dart' show acionarAberturaPicoHome;
 import '../view/view_models/home_view_model.dart';
 import '../view/view_models/pico_proximo_view_model.dart';
 import '../view/view_models/card_croqui_view_model.dart';
-import '../view/function_library/funcoes_home.dart' as home_functions;
 import 'card_pico.dart';
 
 /// Representa um pico de escalada com distância e duração opcional calculadas para exibição no carrossel.
@@ -100,32 +98,6 @@ class NearbyCragsCarousel extends StatefulWidget {
     this.onVerMais,
   });
 
-  /// Calcula as distâncias geodésicas entre o usuário e uma lista de picos,
-  /// retornando os [limite] picos mais próximos ordenados por distância crescente.
-  static List<PicoProximo> calcularPicosMaisProximos({
-    required double userLat,
-    required double userLon,
-    required List<dynamic> picosDisponiveis,
-    int? limite = kLimitePicosProximos,
-  }) {
-    return home_functions.calcularPicosMaisProximos(
-      userLat: userLat,
-      userLon: userLon,
-      picosDisponiveis: picosDisponiveis,
-      limite: limite,
-    );
-  }
-
-  /// Formata uma distância em metros para uma string amigável ao usuário (ex: '350m' ou '12.4km').
-  static String formatarDistancia(double metros) {
-    if (metros < 1000) {
-      return '${metros.round()}m';
-    } else {
-      final double km = metros / 1000;
-      return '${km.toStringAsFixed(1)}km';
-    }
-  }
-
   @override
   State<NearbyCragsCarousel> createState() => _NearbyCragsCarouselState();
 }
@@ -177,79 +149,6 @@ class _NearbyCragsCarouselState extends State<NearbyCragsCarousel> {
 
   void _aoAtualizarViewModel() {
     if (mounted) setState(() {});
-  }
-
-  Future<void> _handleDownload(String id, String name) async {
-    if (await widget.viewModel.syncService.isNetworkDisabled()) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              t.comum.versaoDesatualizadaToast,
-            ),
-          ),
-        );
-      }
-      return;
-    }
-
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(t.comum.baixando(nome: name))),
-      );
-    }
-
-    final success = await widget.viewModel.baixarPico(id);
-
-    if (mounted) {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            success
-                ? t.comum.baixadoSucesso(nome: name)
-                : t.comum.falhaBaixar(nome: name),
-          ),
-          backgroundColor: success ? Colors.green : Colors.red,
-        ),
-      );
-    }
-  }
-
-  @visibleForTesting
-  List<PicoProximo> get closestCrags {
-    return widget.viewModel.picosProximos
-        .map((p) => PicoProximo(pico: p, distanciaKm: p.distanciaKm ?? 0.0))
-        .toList();
-  }
-
-  @visibleForTesting
-  void handleDownload(dynamic crag) async {
-    final String id;
-    final String name;
-
-    final padraoPico = t.comum.pico;
-    if (crag is PicoProximoViewModel) {
-      id = crag.id;
-      name = crag.nome.isEmpty ? padraoPico : crag.nome;
-    } else if (crag is PicoProximo) {
-      id = crag.id;
-      name = crag.nome.isEmpty ? padraoPico : crag.nome;
-    } else if (crag is CardCroquiViewModel) {
-      id = crag.id;
-      name = crag.nome.isEmpty ? padraoPico : crag.nome;
-    } else if (crag is Map) {
-      id = crag['id']?.toString() ?? '';
-      name = crag['nome']?.toString() ?? padraoPico;
-    } else {
-      try {
-        id = (crag.id as String?) ?? '';
-        name = (crag.nome as String?) ?? padraoPico;
-      } catch (_) {
-        return;
-      }
-    }
-    await _handleDownload(id, name);
   }
 
   Future<void> _initLocation() async {
@@ -401,50 +300,32 @@ class _NearbyCragsCarouselState extends State<NearbyCragsCarousel> {
   Future<void> _saveLocationToCache(double lat, double lon) async {
     _lastUserLat = lat;
     _lastUserLon = lon;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setDouble(_kLastKnownLatKey, lat);
-      await prefs.setDouble(_kLastKnownLonKey, lon);
-    } catch (e, stackTrace) {
-      AppLogger.instance.logError(
-        'Erro ao persistir localização em cache',
-        error: e,
-        stackTrace: stackTrace,
-      );
-    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble(_kLastKnownLatKey, lat);
+    await prefs.setDouble(_kLastKnownLonKey, lon);
   }
 
   Future<void> _fallbackToCachedLocationOrFinish() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final cachedLat = prefs.getDouble(_kLastKnownLatKey);
-      final cachedLon = prefs.getDouble(_kLastKnownLonKey);
+    final prefs = await SharedPreferences.getInstance();
+    final cachedLat = prefs.getDouble(_kLastKnownLatKey);
+    final cachedLon = prefs.getDouble(_kLastKnownLonKey);
 
-      if (!mounted) return;
+    if (!mounted) return;
 
-      if (cachedLat != null && cachedLon != null) {
-        _lastUserLat = cachedLat;
-        _lastUserLon = cachedLon;
-        widget.viewModel.atualizarLocalizacaoUsuario(cachedLat, cachedLon);
-        setState(() {
-          _isLoading = false;
-          _permissionDenied = false;
-        });
-        return;
-      }
-    } catch (e, stackTrace) {
-      AppLogger.instance.logError(
-        'Erro ao ler localização do cache',
-        error: e,
-        stackTrace: stackTrace,
-      );
-    }
-
-    if (mounted) {
+    if (cachedLat != null && cachedLon != null) {
+      _lastUserLat = cachedLat;
+      _lastUserLon = cachedLon;
+      widget.viewModel.atualizarLocalizacaoUsuario(cachedLat, cachedLon);
       setState(() {
         _isLoading = false;
+        _permissionDenied = false;
       });
+      return;
     }
+
+    setState(() {
+      _isLoading = false;
+    });
   }
 
   @override
@@ -596,9 +477,9 @@ class _NearbyCragsCarouselState extends State<NearbyCragsCarousel> {
             child: CragCard(
               dados: pico.paraCardCroquiViewModel(),
               downloadingCrags: widget.viewModel.downloadingCrags,
-              onDownload: () => _handleDownload(pico.id, pico.nome),
-              onOpen: () => widget.viewModel.abrirPico(
+              onOpen: () => acionarAberturaPicoHome(
                 context,
+                widget.viewModel,
                 pico.id,
                 origem: 'home_picos_proximos',
               ),

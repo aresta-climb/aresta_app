@@ -17,8 +17,8 @@ import 'package:frontend/theme/cores_app.dart';
 import 'package:feedback/feedback.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/widgets/modal_beta_aberto.dart';
-import '../mocks/mock_app_logger.dart';
-import '../mocks/mock_telemetria.dart';
+import '../fakes/app_logger_fake.dart';
+import '../fakes/telemetria_service_fake.dart';
 
 class _FakePathProviderPlatform extends Fake
     with MockPlatformInterfaceMixin
@@ -60,10 +60,10 @@ class MockUrlLauncherPlatform extends Fake
 }
 
 void main() {
-  late MockAppLogger mockLogger;
+  late AppLoggerFake mockLogger;
   late MockUrlLauncherPlatform mockLauncher;
   late FakeRemoteConfigService fakeRemoteConfig;
-  late MockTelemetryService mockTelemetry;
+  late TelemetriaServiceFake mockTelemetry;
   late Directory diretorioTemp;
 
   setUp(() {
@@ -78,9 +78,9 @@ void main() {
     PathProviderPlatform.instance = _FakePathProviderPlatform(diretorioTemp.path);
     FeedbackOrchestrator.debugIsConfiguredOverride = null;
     SubmitFeedbackUseCase.ultimoEnvioConcluido = false;
-    mockTelemetry = MockTelemetryService();
+    mockTelemetry = TelemetriaServiceFake();
     TelemetryService.instance = mockTelemetry;
-    mockLogger = MockAppLogger();
+    mockLogger = AppLoggerFake();
     AppLogger.instance = mockLogger;
     mockLauncher = MockUrlLauncherPlatform();
     UrlLauncherPlatform.instance = mockLauncher;

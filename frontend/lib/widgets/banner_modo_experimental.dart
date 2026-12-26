@@ -3,7 +3,7 @@
 
 import 'package:flutter/material.dart';
 import '../idioma/controlador_idioma_app.dart';
-import '../services/editor_croqui.dart';
+import '../view/view_models/banner_modo_experimental_view_model.dart';
 
 /// Widget modular e desacoplado que exibe o banner superior durante o modo experimental ativo.
 ///
@@ -12,7 +12,7 @@ import '../services/editor_croqui.dart';
 /// - Executa uma animação de pulso luminoso sutil (transição de cor/brilho) ao receber eventos de Hot Reload.
 /// - Oferece um botão de ação rápida [ SAIR ✕ ] para permitir ao usuário retornar à biblioteca oficial.
 class BannerModoExperimental extends StatefulWidget {
-  final EditorDeCroqui editorDeCroqui;
+  final Object editorDeCroqui;
   final VoidCallback? onSairModoExperimental;
 
   const BannerModoExperimental({
@@ -29,10 +29,12 @@ class _BannerModoExperimentalState extends State<BannerModoExperimental>
     with SingleTickerProviderStateMixin {
   late final AnimationController _animacaoController;
   late final Animation<Color?> _corAnimacao;
+  late BannerModoExperimentalViewModel _viewModel;
 
   @override
   void initState() {
     super.initState();
+    _viewModel = BannerModoExperimentalViewModel.deFonte(widget.editorDeCroqui);
     _animacaoController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 300),
@@ -48,21 +50,16 @@ class _BannerModoExperimentalState extends State<BannerModoExperimental>
       ),
     );
 
-    widget.editorDeCroqui.notificadorGatilhoRecarregamento.addListener(
-      _aoDispararRecarregamento,
-    );
+    _viewModel.gatilhoRecarregamento.addListener(_aoDispararRecarregamento);
   }
 
   @override
   void didUpdateWidget(covariant BannerModoExperimental oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.editorDeCroqui, widget.editorDeCroqui)) {
-      oldWidget.editorDeCroqui.notificadorGatilhoRecarregamento.removeListener(
-        _aoDispararRecarregamento,
-      );
-      widget.editorDeCroqui.notificadorGatilhoRecarregamento.addListener(
-        _aoDispararRecarregamento,
-      );
+      _viewModel.gatilhoRecarregamento.removeListener(_aoDispararRecarregamento);
+      _viewModel = BannerModoExperimentalViewModel.deFonte(widget.editorDeCroqui);
+      _viewModel.gatilhoRecarregamento.addListener(_aoDispararRecarregamento);
     }
   }
 
@@ -77,9 +74,7 @@ class _BannerModoExperimentalState extends State<BannerModoExperimental>
 
   @override
   void dispose() {
-    widget.editorDeCroqui.notificadorGatilhoRecarregamento.removeListener(
-      _aoDispararRecarregamento,
-    );
+    _viewModel.gatilhoRecarregamento.removeListener(_aoDispararRecarregamento);
     _animacaoController.dispose();
     super.dispose();
   }
@@ -87,7 +82,7 @@ class _BannerModoExperimentalState extends State<BannerModoExperimental>
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<bool>(
-      valueListenable: widget.editorDeCroqui.isExperimentalMode,
+      valueListenable: _viewModel.modoExperimentalAtivo,
       builder: (context, isExperimental, _) {
         if (!isExperimental) return const SizedBox.shrink();
 

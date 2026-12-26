@@ -4,9 +4,40 @@
 import '../../aresta_api/proto/generated/indice.pb.dart';
 import '../../i18n/generated/strings.g.dart';
 import '../../services/dataset/modelos/metadados_indice.dart';
+import '../../services/dataset/modelos/resumo_pico.dart';
 import '../../utils/calculadora_distancia_estrada.dart';
 import '../function_library/funcoes_home.dart';
 import 'card_croqui_view_model.dart';
+
+/// Extrai identificador e coordenadas geográficas de um item de catálogo ([MetadadosIndice], [ResumoPico] ou [Map])
+/// na camada de ViewModel para manter funções de UI desacopladas de modelos de `services/`.
+({String id, double? latitude, double? longitude})? extrairCoordenadasItemCatalogo(
+  Object? item,
+) {
+  if (item is MetadadosIndice) {
+    return (
+      id: item.id.isNotEmpty ? item.id : item.croquiUid,
+      latitude: item.latitude,
+      longitude: item.longitude,
+    );
+  }
+  if (item is ResumoPico) {
+    return (
+      id: item.id,
+      latitude: item.latitude,
+      longitude: item.longitude,
+    );
+  }
+  if (item is Map) {
+    final mapa = Map<String, dynamic>.from(item);
+    return (
+      id: mapa['id']?.toString() ?? '',
+      latitude: (mapa['latitude'] as num?)?.toDouble(),
+      longitude: (mapa['longitude'] as num?)?.toDouble(),
+    );
+  }
+  return null;
+}
 
 /// ViewModel de item que representa um pico próximo ao usuário para carrosséis ou listas (Dumb UI).
 ///
