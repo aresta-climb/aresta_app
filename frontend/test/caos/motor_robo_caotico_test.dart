@@ -5,7 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
-import '../mocks/mock_app_logger.dart';
+import '../fakes/app_logger_fake.dart';
 import 'motor_robo_caotico.dart';
 import 'receita_crash_robo.dart';
 
@@ -142,7 +142,7 @@ void main() {
     testWidgets(
       'Captura crash, encolhe caminho por busca binária (shrinking), salva receita JSON e reporta ao AppLogger.logCrash',
       (tester) async {
-        final mockLogger = MockAppLogger();
+        final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;
 
         final motor = MotorRoboCaotico(
@@ -223,7 +223,7 @@ void main() {
     testWidgets(
       'executarCampanhaPorTempo roda até esgotar o orçamento de tempo, deduplica falhas repetidas e consolida relatório final',
       (tester) async {
-        final mockLogger = MockAppLogger();
+        final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;
 
         int sessoesIniciadas = 0;
@@ -259,7 +259,7 @@ void main() {
     testWidgets(
       'Detecta erros tratados registrados via AppLogger.logError (mesmo dentro de try/catch), encolhe receita e envia ao Sentry',
       (tester) async {
-        final mockLogger = MockAppLogger();
+        final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;
 
         final motor = MotorRoboCaotico(

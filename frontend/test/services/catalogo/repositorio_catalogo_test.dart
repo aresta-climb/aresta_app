@@ -13,7 +13,7 @@ import 'package:frontend/aresta_api/openapi/generated/dart/catalogo.dart';
 import 'package:frontend/aresta_api/sql/generated/dart/catalogo_sql.dart';
 import 'package:frontend/services/catalogo/repositorio_catalogo.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
-import '../../mocks/mock_app_logger.dart';
+import '../../fakes/app_logger_fake.dart';
 
 class _PathProviderFake extends Fake
     with MockPlatformInterfaceMixin
@@ -737,7 +737,7 @@ void main() {
     test(
       'substituirBancoCompleto rejeita HTML de portal cativo sem cabeçalho SQLite, remove .tmp, preserva catalogo.db ativo e registra logError',
       () async {
-        final mockLogger = MockAppLogger();
+        final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;
         addTearDown(AppLogger.resetForTesting);
 
@@ -783,7 +783,7 @@ void main() {
     test(
       'substituirBancoCompleto rejeita banco com cabeçalho SQLite mas páginas corrompidas no PRAGMA quick_check, remove .tmp e preserva catalogo.db anterior',
       () async {
-        final mockLogger = MockAppLogger();
+        final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;
         addTearDown(AppLogger.resetForTesting);
 

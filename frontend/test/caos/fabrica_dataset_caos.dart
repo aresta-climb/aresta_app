@@ -39,7 +39,7 @@ import 'package:url_launcher_platform_interface/url_launcher_platform_interface.
 import '../fakes/cliente_clima_altimetria_fake.dart';
 import '../fakes/seletor_foto_perfil_fake.dart';
 import '../fakes/servico_compartilhamento_fake.dart';
-import '../mocks/mock_geolocator_platform.dart';
+import '../fakes/geolocator_platform_fake.dart';
 import '../services/autenticacao/servico_autenticacao_fake.dart';
 import '../services/caderneta/cliente_cadenas_supabase_fake.dart';
 import '../services/comunidade/cliente_interacoes_comunidade_supabase_fake.dart';
@@ -669,7 +669,7 @@ class AmbienteAppCaos {
     FeedbackOrchestrator.debugIsConfiguredOverride = false;
     final tempDir = Directory.systemTemp.createTempSync('aresta_caos_app_');
     PathProviderPlatform.instance = _FakePathProviderCaos(tempDir.path);
-    GeolocatorPlatform.instance = MockGeolocatorPlatform();
+    GeolocatorPlatform.instance = GeolocatorPlatformFake();
     final urlLauncherAnterior = UrlLauncherPlatform.instance;
     UrlLauncherPlatform.instance = PlataformaLancadorUrlFake();
     return AmbienteAppCaos._(tempDir, urlLauncherAnterior);
