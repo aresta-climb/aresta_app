@@ -7,7 +7,6 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:mocktail/mocktail.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/traducao_croqui.pb.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
@@ -17,7 +16,8 @@ import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/utils/construtor_caminho_trajeto.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
-import '../../mocks/mock_app_logger.dart';
+import '../../fakes/app_logger_fake.dart';
+import '../../fakes/cliente_http_fake.dart';
 
 class MockPathProviderPlatform extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
@@ -34,24 +34,18 @@ class MockPathProviderPlatform extends PathProviderPlatform
   Future<String?> getLibraryPath() async => tempPath;
 }
 
-class MockHttpClient extends Mock implements http.Client {}
-
 void main() {
-  late MockHttpClient mockClient;
+  late ClienteHttpFake clienteFake;
   late GerenciadorSessaoOnline sessaoOnline;
   late ServicoCroquiOnline servico;
   late Directory tempDir;
 
-  setUpAll(() {
-    registerFallbackValue(Uri.parse('https://exemplo.com'));
-  });
-
   setUp(() async {
-    mockClient = MockHttpClient();
+    clienteFake = ClienteHttpFake();
     sessaoOnline = GerenciadorSessaoOnline();
     tempDir = await Directory.systemTemp.createTemp('online_test_');
     servico = ServicoCroquiOnline(
-      client: ClienteHttpAresta.paraTestes(mockClient),
+      client: ClienteHttpAresta.paraTestes(clienteFake),
       sessaoOnline: sessaoOnline,
       caminhoCacheVolatil: tempDir.path,
     );
@@ -59,7 +53,7 @@ void main() {
 
   tearDown(() async {
     servico.dispose();
-    verifyNever(() => mockClient.close());
+    expect(clienteFake.foiFechado, isFalse);
     for (var tentativa = 0; tentativa < 5; tentativa++) {
       if (!await tempDir.exists()) break;
       try {
@@ -78,16 +72,11 @@ void main() {
       final bytes = croquiMock.writeToBuffer();
       final hashReal = sha256.convert(bytes).toString();
 
-      when(() => mockClient.get(
-            any(),
-            headers: any(named: 'headers'),
-          )).thenAnswer(
-        (_) async => http.Response.bytes(
-          bytes,
-          200,
-          headers: {'etag': '"v1-hash"'},
-        ),
-      );
+      clienteFake.manipulador = (_) async => http.Response.bytes(
+            bytes,
+            200,
+            headers: {'etag': '"v1-hash"'},
+          );
 
       final resultado = await servico.carregarCroquiRemoto(
         'https://servidor.com/croquis/pico_online/compilado.binarypb?v=hash_antigo_despejado_pela_cdn',
@@ -128,7 +117,7 @@ void main() {
       expect(sessaoOnline.obterCroquiOnline('pico_cached'), isNotNull);
 
       // Garante que NENHUMA chamada HTTP foi feita ao client
-      verifyNever(() => mockClient.get(any(), headers: any(named: 'headers')));
+      expect(clienteFake.requisicoes, isEmpty);
     });
 
     test('carregarCroquiRemoto expurga versões anteriores do compilado.binarypb no temp_cache após gravação atômica', () async {
@@ -145,8 +134,7 @@ void main() {
       final croquiNovo = Croqui(id: 'pico_expurgo', nome: 'Pico Novo');
       final bytesNovo = croquiNovo.writeToBuffer();
       final hashRealNovo = sha256.convert(bytesNovo).toString();
-      when(() => mockClient.get(any(), headers: any(named: 'headers')))
-          .thenAnswer((_) async => http.Response.bytes(bytesNovo, 200));
+      clienteFake.manipulador = (_) async => http.Response.bytes(bytesNovo, 200);
 
       final resultado = await servico.carregarCroquiRemoto(
         'https://servidor.com/pico_expurgo/compilado.binarypb?v=$hashRealNovo',
@@ -168,8 +156,7 @@ void main() {
       final arquivoAntigo = File('${cacheDir.path}/compilado.binarypb.hash_antigo_salvo');
       await arquivoAntigo.writeAsBytes(croquiAnterior.writeToBuffer());
 
-      when(() => mockClient.get(any(), headers: any(named: 'headers')))
-          .thenThrow(const SocketException('Sem conexão na rocha'));
+      clienteFake.erroPadrao = const SocketException('Sem conexão na rocha');
 
       final resultado = await servico.carregarCroquiRemoto(
         'https://servidor.com/pico_fallback/compilado.binarypb?v=hash_novo_indice',
@@ -191,8 +178,7 @@ void main() {
       );
       await File('${cacheDir.path}/compilado.binarypb.hash_corrompido').writeAsBytes([255, 255, 255]);
 
-      when(() => mockClient.get(any(), headers: any(named: 'headers')))
-          .thenThrow(const SocketException('Sem conexão na rocha'));
+      clienteFake.erroPadrao = const SocketException('Sem conexão na rocha');
 
       final resultado = await servico.carregarCroquiRemoto(
         'https://servidor.com/pico_fallback_corrompido/compilado.binarypb?v=hash_novo',
@@ -216,10 +202,10 @@ void main() {
       await File('${cacheDir.path}/compilado.binarypb.$hashEsperado').writeAsBytes([255, 255, 255]);
 
       Uri? uriRequisitada;
-      when(() => mockClient.get(any(), headers: any(named: 'headers'))).thenAnswer((inv) async {
-        uriRequisitada = inv.positionalArguments.first as Uri;
+      clienteFake.manipulador = (req) async {
+        uriRequisitada = req.url;
         return http.Response.bytes(bytesValidos, 200);
-      });
+      };
 
       final resultado = await servico.carregarCroquiRemoto(
         'https://servidor.com/pico_corrompido_cache/compilado.binarypb',
@@ -234,11 +220,10 @@ void main() {
 
     test('carregarCroquiRemoto retorna null em caso de erro HTTP 404 sem retentar erro permanente', () async {
       var chamadas = 0;
-      when(() => mockClient.get(any(), headers: any(named: 'headers')))
-          .thenAnswer((_) async {
+      clienteFake.manipulador = (_) async {
         chamadas++;
         return http.Response('Not Found', 404);
-      });
+      };
 
       final resultado = await servico.carregarCroquiRemoto(
         'https://servidor.com/croquis/pico_404.binarypb',
@@ -261,7 +246,7 @@ void main() {
       );
 
       final servicoComTimeoutsCurtos = ServicoCroquiOnline(
-        client: ClienteHttpAresta.paraTestes(mockClient),
+        client: ClienteHttpAresta.paraTestes(clienteFake),
         sessaoOnline: sessaoOnline,
         caminhoCacheVolatil: tempDir.path,
         timeoutsTentativas: const [
@@ -275,7 +260,7 @@ void main() {
       final bytesValidos = croquiValido.writeToBuffer();
 
       var tentativa = 0;
-      when(() => mockClient.get(any(), headers: any(named: 'headers'))).thenAnswer((_) async {
+      clienteFake.manipulador = (_) async {
         tentativa++;
         if (tentativa == 1) {
           // Simula buraco negro pós-TCP que estoura o timeout de 30ms da 1ª tentativa
@@ -283,7 +268,7 @@ void main() {
           return http.Response.bytes(bytesValidos, 200);
         }
         return http.Response.bytes(bytesValidos, 200);
-      });
+      };
 
       final resultado = await servicoComTimeoutsCurtos.carregarCroquiRemoto(
         'https://servidor.com/pico_retry/compilado.binarypb?v=hash_retry',
@@ -298,7 +283,7 @@ void main() {
 
     test('carregarCroquiRemoto retenta na 2ª tentativa quando a 1ª tentativa retorna erro HTTP transitório (503)', () async {
       final servicoRapido = ServicoCroquiOnline(
-        client: ClienteHttpAresta.paraTestes(mockClient),
+        client: ClienteHttpAresta.paraTestes(clienteFake),
         sessaoOnline: sessaoOnline,
         caminhoCacheVolatil: tempDir.path,
         intervaloEntreTentativas: const Duration(milliseconds: 5),
@@ -308,13 +293,13 @@ void main() {
       final bytesValidos = croquiValido.writeToBuffer();
 
       var tentativa = 0;
-      when(() => mockClient.get(any(), headers: any(named: 'headers'))).thenAnswer((_) async {
+      clienteFake.manipulador = (_) async {
         tentativa++;
         if (tentativa == 1) {
           return http.Response('Service Unavailable', 503);
         }
         return http.Response.bytes(bytesValidos, 200);
-      });
+      };
 
       final resultado = await servicoRapido.carregarCroquiRemoto(
         'https://servidor.com/pico_503/compilado.binarypb?v=hash_503',
@@ -334,10 +319,10 @@ void main() {
         etag: '"etag_atual"',
       );
 
-      when(() => mockClient.get(
-            any(),
-            headers: {'If-None-Match': '"etag_atual"'},
-          )).thenAnswer((_) async => http.Response('', 304));
+      clienteFake.manipulador = (req) async {
+        expect(req.headers['If-None-Match'], '"etag_atual"');
+        return http.Response('', 304);
+      };
 
       final houveAtualizacao = await servico.verificarAtualizacaoEtag(
         'pico_1',
@@ -356,16 +341,14 @@ void main() {
       );
 
       final croquiAtualizado = Croqui(id: 'pico_1', nome: 'Pedra Nova');
-      when(() => mockClient.get(
-            any(),
-            headers: {'If-None-Match': '"etag_antigo"'},
-          )).thenAnswer(
-        (_) async => http.Response.bytes(
+      clienteFake.manipulador = (req) async {
+        expect(req.headers['If-None-Match'], '"etag_antigo"');
+        return http.Response.bytes(
           croquiAtualizado.writeToBuffer(),
           200,
           headers: {'etag': '"etag_novo"'},
-        ),
-      );
+        );
+      };
 
       final houveAtualizacao = await servico.verificarAtualizacaoEtag(
         'pico_1',
@@ -377,11 +360,12 @@ void main() {
     });
 
     test('carregarCroquiRemoto trata exceções de rede (ex: SocketException) retornando null e registrando apenas logAviso', () async {
-      final mockLogger = MockAppLogger();
+      final mockLogger = AppLoggerFake();
       AppLogger.instance = mockLogger;
 
-      when(() => mockClient.get(any(), headers: any(named: 'headers')))
-          .thenThrow(const SocketException('Falha de conexão com o servidor'));
+      clienteFake.erroPadrao = const SocketException(
+        'Falha de conexão com o servidor',
+      );
 
       final resultado = await servico.carregarCroquiRemoto(
         'https://servidor.com/croquis/pico_offline.binarypb',
@@ -395,11 +379,10 @@ void main() {
     });
 
     test('carregarCroquiRemoto registra erro no Crashlytics em caso de HTTP 500/404 e apenas logAviso em HTTP 503 transitório', () async {
-      final mockLogger = MockAppLogger();
+      final mockLogger = AppLoggerFake();
       AppLogger.instance = mockLogger;
 
-      when(() => mockClient.get(any(), headers: any(named: 'headers')))
-          .thenAnswer((_) async => http.Response('Server error', 500));
+      clienteFake.manipulador = (_) async => http.Response('Server error', 500);
 
       final resultado500 = await servico.carregarCroquiRemoto(
         'https://servidor.com/croquis/pico_500.binarypb',
@@ -412,8 +395,8 @@ void main() {
       mockLogger.recordedErrors.clear();
       mockLogger.recordedWarnings.clear();
 
-      when(() => mockClient.get(any(), headers: any(named: 'headers')))
-          .thenAnswer((_) async => http.Response('Service Unavailable', 503));
+      clienteFake.manipulador =
+          (_) async => http.Response('Service Unavailable', 503);
 
       final resultado503 = await servico.carregarCroquiRemoto(
         'https://servidor.com/croquis/pico_503.binarypb',
@@ -432,10 +415,7 @@ void main() {
         etag: '"etag_atual"',
       );
 
-      when(() => mockClient.get(
-            any(),
-            headers: any(named: 'headers'),
-          )).thenThrow(const HttpException('Conexão abortada'));
+      clienteFake.erroPadrao = const HttpException('Conexão abortada');
 
       final houveAtualizacao = await servico.verificarAtualizacaoEtag(
         'pico_1',
@@ -446,8 +426,7 @@ void main() {
     });
 
     test('iniciarPollingEtag gerencia timers e cancelarPolling encerra polling específico', () async {
-      when(() => mockClient.get(any(), headers: any(named: 'headers')))
-          .thenAnswer((_) async => http.Response('', 304));
+      clienteFake.manipulador = (_) async => http.Response('', 304);
 
       servico.iniciarPollingEtag(
         'pico_1',
@@ -474,7 +453,7 @@ void main() {
 
     test('iniciarPollingEtag não agenda timer se o pico já estiver baixado', () async {
       final servicoComCheck = ServicoCroquiOnline(
-        client: ClienteHttpAresta.paraTestes(mockClient),
+        client: ClienteHttpAresta.paraTestes(clienteFake),
         sessaoOnline: sessaoOnline,
         caminhoCacheVolatil: tempDir.path,
         verificarPicoBaixado: (id) => id == 'pico_baixado',
@@ -486,14 +465,14 @@ void main() {
       );
 
       expect(servicoComCheck.isPollingAtivo('pico_baixado'), isFalse);
-      verifyNever(() => mockClient.get(any(), headers: any(named: 'headers')));
+      expect(clienteFake.requisicoes, isEmpty);
       servicoComCheck.dispose();
     });
 
     test('verificarAtualizacaoEtag cancela polling e não faz requisição HTTP se o pico estiver baixado', () async {
       bool baixado = false;
       final servicoComCheck = ServicoCroquiOnline(
-        client: ClienteHttpAresta.paraTestes(mockClient),
+        client: ClienteHttpAresta.paraTestes(clienteFake),
         sessaoOnline: sessaoOnline,
         caminhoCacheVolatil: tempDir.path,
         verificarPicoBaixado: (id) => baixado,
@@ -516,7 +495,7 @@ void main() {
 
       expect(resultado, isFalse);
       expect(servicoComCheck.isPollingAtivo('pico_1'), isFalse);
-      verifyNever(() => mockClient.get(any(), headers: any(named: 'headers')));
+      expect(clienteFake.requisicoes, isEmpty);
       servicoComCheck.dispose();
     });
 
@@ -537,13 +516,13 @@ void main() {
 
       expect(resultado, isFalse);
       expect(servico.isPollingAtivo('pico_sem_sessao'), isFalse);
-      verifyNever(() => mockClient.get(any(), headers: any(named: 'headers')));
+      expect(clienteFake.requisicoes, isEmpty);
     });
 
     test('verificarAtualizacaoEtag e timer de polling permanecem dormentes sem disparar HTTP quando WebSocket de Live Reload estiver conectado', () async {
       bool wsConectado = true;
       final servicoComWs = ServicoCroquiOnline(
-        client: ClienteHttpAresta.paraTestes(mockClient),
+        client: ClienteHttpAresta.paraTestes(clienteFake),
         sessaoOnline: sessaoOnline,
         caminhoCacheVolatil: tempDir.path,
         verificarLiveReloadAtivo: () => wsConectado,
@@ -557,19 +536,18 @@ void main() {
         'https://servidor.com/pico_ws.binarypb',
       );
       expect(resultadoComWs, isFalse);
-      verifyNever(() => mockClient.get(any(), headers: any(named: 'headers')));
+      expect(clienteFake.requisicoes, isEmpty);
 
       // 2. Quando o WebSocket cai (wsConectado = false), o polling volta a executar normalmente
       wsConectado = false;
-      when(() => mockClient.get(any(), headers: any(named: 'headers')))
-          .thenAnswer((_) async => http.Response('', 304));
+      clienteFake.manipulador = (_) async => http.Response('', 304);
 
       final resultadoSemWs = await servicoComWs.verificarAtualizacaoEtag(
         'pico_ws',
         'https://servidor.com/pico_ws.binarypb',
       );
       expect(resultadoSemWs, isFalse);
-      verify(() => mockClient.get(any(), headers: any(named: 'headers'))).called(1);
+      expect(clienteFake.requisicoes, hasLength(1));
 
       servicoComWs.dispose();
     });
@@ -584,16 +562,14 @@ void main() {
       final croquiAtualizado = Croqui(id: 'pico_1', nome: 'Pedra Nova');
       final bytesAtualizados = croquiAtualizado.writeToBuffer();
       final hashReal = sha256.convert(bytesAtualizados).toString();
-      when(() => mockClient.get(
-            any(),
-            headers: {'If-None-Match': '"etag_antigo"'},
-          )).thenAnswer(
-        (_) async => http.Response.bytes(
+      clienteFake.manipulador = (req) async {
+        expect(req.headers['If-None-Match'], '"etag_antigo"');
+        return http.Response.bytes(
           bytesAtualizados,
           200,
           headers: {'etag': '"etag_novo"'},
-        ),
-      );
+        );
+      };
 
       final houveAtualizacao = await servico.verificarAtualizacaoEtag(
         'pico_1',
@@ -622,15 +598,14 @@ void main() {
       final croquiRecarregado = Croqui(id: 'pico_1', nome: 'Pedra Recarregada');
       final bytesRecarregado = croquiRecarregado.writeToBuffer();
       final hashReal = sha256.convert(bytesRecarregado).toString();
-      when(() => mockClient.get(
-            any(that: predicate<Uri>((uri) => uri.queryParameters.containsKey('t'))),
-          )).thenAnswer(
-        (_) async => http.Response.bytes(
+      clienteFake.manipulador = (req) async {
+        expect(req.url.queryParameters.containsKey('t'), isTrue);
+        return http.Response.bytes(
           bytesRecarregado,
           200,
           headers: {'etag': '"etag_2"'},
-        ),
-      );
+        );
+      };
 
       final resultado = await servico.recarregarCroquiOnline(
         'https://servidor.com/croquis/pico_1.binarypb',
@@ -651,14 +626,13 @@ void main() {
     test('usa getTemporaryDirectory quando caminhoCacheVolatil for nulo', () async {
       PathProviderPlatform.instance = MockPathProviderPlatform(tempDir.path);
       final servicoPadrao = ServicoCroquiOnline(
-        client: ClienteHttpAresta.paraTestes(mockClient),
+        client: ClienteHttpAresta.paraTestes(clienteFake),
         sessaoOnline: sessaoOnline,
       );
 
       final croquiMock = Croqui(id: 'pico_default', nome: 'Pedra Default');
-      when(() => mockClient.get(any())).thenAnswer(
-        (_) async => http.Response.bytes(croquiMock.writeToBuffer(), 200),
-      );
+      clienteFake.manipulador =
+          (_) async => http.Response.bytes(croquiMock.writeToBuffer(), 200);
 
       final res = await servicoPadrao.carregarCroquiRemoto(
         'https://servidor.com/croqui.binarypb',
@@ -679,9 +653,11 @@ void main() {
 
     test('verificarAtualizacaoEtag com 200 e bytes corrompidos trata exceção e retorna true', () async {
       sessaoOnline.registrarCroquiOnline('pico_corrompido', Croqui(id: 'pico_corrompido'), etag: '"etag_1"');
-      when(() => mockClient.get(any(), headers: any(named: 'headers'))).thenAnswer(
-        (_) async => http.Response.bytes(Uint8List.fromList([255, 255, 255]), 200, headers: {'etag': '"etag_2"'}),
-      );
+      clienteFake.manipulador = (_) async => http.Response.bytes(
+            Uint8List.fromList([255, 255, 255]),
+            200,
+            headers: {'etag': '"etag_2"'},
+          );
 
       final resultado = await servico.verificarAtualizacaoEtag(
         'pico_corrompido',
@@ -696,9 +672,11 @@ void main() {
       sessaoOnline.registrarCroquiOnline('pico_timer', Croqui(id: 'pico_timer', nome: 'Pedra Timer'), etag: '"etag_1"');
       final novoCroqui = Croqui(id: 'pico_timer', nome: 'Pedra Timer Nova');
 
-      when(() => mockClient.get(any(), headers: any(named: 'headers'))).thenAnswer(
-        (_) async => http.Response.bytes(novoCroqui.writeToBuffer(), 200, headers: {'etag': '"etag_2"'}),
-      );
+      clienteFake.manipulador = (_) async => http.Response.bytes(
+            novoCroqui.writeToBuffer(),
+            200,
+            headers: {'etag': '"etag_2"'},
+          );
 
       bool callbackChamado = false;
       final completerCallback = Completer<void>();
@@ -728,22 +706,21 @@ void main() {
     });
 
     test('_salvarEmCacheVolatil trata exceção ao falhar gravação em disco e registra via logError', () async {
-      final mockLogger = MockAppLogger();
+      final mockLogger = AppLoggerFake();
       AppLogger.instance = mockLogger;
 
       final arquivoFalso = File('${tempDir.path}/bloqueio');
       await arquivoFalso.writeAsString('bloqueado');
 
       final servicoComErroCache = ServicoCroquiOnline(
-        client: ClienteHttpAresta.paraTestes(mockClient),
+        client: ClienteHttpAresta.paraTestes(clienteFake),
         sessaoOnline: sessaoOnline,
         caminhoCacheVolatil: arquivoFalso.path,
       );
 
       final croquiMock = Croqui(id: 'pico_erro_cache', nome: 'Pedra Erro Cache');
-      when(() => mockClient.get(any())).thenAnswer(
-        (_) async => http.Response.bytes(croquiMock.writeToBuffer(), 200),
-      );
+      clienteFake.manipulador =
+          (_) async => http.Response.bytes(croquiMock.writeToBuffer(), 200);
 
       final res = await servicoComErroCache.carregarCroquiRemoto(
         'https://servidor.com/croqui.binarypb',
@@ -761,12 +738,12 @@ void main() {
     });
 
     test('verificarAtualizacaoEtag com SocketException registra logAviso e não dispara logError', () async {
-      final mockLogger = MockAppLogger();
+      final mockLogger = AppLoggerFake();
       AppLogger.instance = mockLogger;
 
       sessaoOnline.registrarCroquiOnline('pico_offline', Croqui(id: 'pico_offline'), etag: '"etag_1"');
-      when(() => mockClient.get(any(), headers: any(named: 'headers'))).thenThrow(
-        const SocketException('Failed host lookup: serving.arestaclimb.com'),
+      clienteFake.erroPadrao = const SocketException(
+        'Failed host lookup: serving.arestaclimb.com',
       );
 
       final resultado = await servico.verificarAtualizacaoEtag(
@@ -784,13 +761,11 @@ void main() {
     });
 
     test('verificarAtualizacaoEtag com erro inesperado registra logError', () async {
-      final mockLogger = MockAppLogger();
+      final mockLogger = AppLoggerFake();
       AppLogger.instance = mockLogger;
 
       sessaoOnline.registrarCroquiOnline('pico_inesperado', Croqui(id: 'pico_inesperado'), etag: '"etag_1"');
-      when(() => mockClient.get(any(), headers: any(named: 'headers'))).thenThrow(
-        const FormatException('Malformed payload'),
-      );
+      clienteFake.erroPadrao = const FormatException('Malformed payload');
 
       final resultado = await servico.verificarAtualizacaoEtag(
         'pico_inesperado',
@@ -813,13 +788,11 @@ void main() {
       );
 
       final novoCroqui = Croqui(id: picoId)..picos.add(Pico()..nome = 'Versão Nova');
-      when(() => mockClient.get(any(), headers: any(named: 'headers'))).thenAnswer(
-        (_) async => http.Response(
-          String.fromCharCodes(novoCroqui.writeToBuffer()),
-          200,
-          headers: {'etag': '"etag_novo"'},
-        ),
-      );
+      clienteFake.manipulador = (_) async => http.Response(
+            String.fromCharCodes(novoCroqui.writeToBuffer()),
+            200,
+            headers: {'etag': '"etag_novo"'},
+          );
 
       final resultado = await servico.verificarAtualizacaoEtag(
         picoId,
@@ -898,7 +871,7 @@ void main() {
         });
 
         final loggerAnterior = AppLogger.instance;
-        final loggerFake = MockAppLogger();
+        final loggerFake = AppLoggerFake();
         AppLogger.instance = loggerFake;
         final clienteReal = http.Client();
         final servicoReal = ServicoCroquiOnline(

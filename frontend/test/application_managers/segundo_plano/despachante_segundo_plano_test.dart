@@ -13,8 +13,8 @@ import 'package:frontend/application_managers/migracao/migracao_background_orche
 import 'package:frontend/services/feedback/feedback_network_service.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
-import '../../mocks/mock_telemetria.dart';
-import '../../mocks/mock_app_logger.dart';
+import '../../fakes/telemetria_service_fake.dart';
+import '../../fakes/app_logger_fake.dart';
 
 class FakePathProviderPlatform extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
@@ -53,7 +53,7 @@ void main() {
       tempDir = await Directory.systemTemp.createTemp('bg_dispatcher_test_');
       PathProviderPlatform.instance = FakePathProviderPlatform(tempDir.path);
       SharedPreferences.setMockInitialValues({});
-      TelemetryService.instance = MockTelemetryService();
+      TelemetryService.instance = TelemetriaServiceFake();
     });
 
     tearDown(() async {
@@ -171,7 +171,7 @@ void main() {
       'callbackDispatcher captura falha na inicialização do Firebase e registra via logError',
       () async {
         final fakeWm = WorkmanagerFake();
-        final mockLogger = MockAppLogger();
+        final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;
 
         callbackDispatcher(
@@ -201,7 +201,7 @@ void main() {
 
     test('callbackDispatcher sem argumentos utiliza instância padrão e exercita initFirebase e Sentry padrão quando sem override', () async {
       final fakeWm = WorkmanagerFake();
-      final mockLogger = MockAppLogger();
+      final mockLogger = AppLoggerFake();
       AppLogger.instance = mockLogger;
 
       callbackDispatcher(
@@ -257,7 +257,7 @@ void main() {
     test(
       'aceita tarefa desconhecida sem lançar erro e registra via logError',
       () async {
-        final mockLogger = MockAppLogger();
+        final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;
 
         final result = await BackgroundDispatcher.executarTarefa(
@@ -278,7 +278,7 @@ void main() {
     test(
       'captura ExcecaoHttpFeedback 503 ou SocketException registrando apenas logAviso e relançando para ativar backoff do Workmanager',
       () async {
-        final mockLogger = MockAppLogger();
+        final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;
 
         await expectLater(
@@ -316,7 +316,7 @@ void main() {
     test(
       'captura erro definitivo (HTTP 500) registrando logError e relançando para backoff',
       () async {
-        final mockLogger = MockAppLogger();
+        final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;
 
         await expectLater(

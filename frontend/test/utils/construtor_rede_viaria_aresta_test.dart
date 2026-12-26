@@ -3,6 +3,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/utils/construtor_rede_viaria_aresta.dart';
+import 'package:frontend/services/clima/carregador_ativos_globo.dart';
 import 'package:frontend/widgets/explorar/malha_relevo_lod.dart';
 
 void main() {
@@ -56,7 +57,7 @@ void main() {
     });
 
     test('propaga caminhos mínimos pelas rodovias federais BR-xxx desde Belo Horizonte até cada pico e gera assinatura determinística', () async {
-      final malhaReal = await MalhaGeograficaGlobo.carregarDoAssetBundle();
+      final malhaReal = await CarregadorAtivosGlobo.carregarMalha();
       const picosAresta = <PicoRelevoReferencia>[
         PicoRelevoReferencia(
           id: 'cipo',

@@ -12,7 +12,7 @@ import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/view/view_models/login_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../fakes/seletor_foto_perfil_fake.dart';
-import '../../mocks/mock_app_logger.dart';
+import '../../fakes/app_logger_fake.dart';
 import '../../services/autenticacao/servico_autenticacao_fake.dart';
 
 class _ServicoAutenticacaoLento extends ServicoAutenticacaoFake {
@@ -32,7 +32,7 @@ void main() {
 
   late RepositorioCadernetaLocal repositorio;
   late ServicoAutenticacaoFake servicoFake;
-  late MockAppLogger mockLogger;
+  late AppLoggerFake mockLogger;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -44,7 +44,7 @@ void main() {
     servicoFake = ServicoAutenticacaoFake(repositorio: repositorio);
     ServicoAutenticacaoLocal.instancia = servicoFake;
 
-    mockLogger = MockAppLogger();
+    mockLogger = AppLoggerFake();
     AppLogger.instance = mockLogger;
   });
 

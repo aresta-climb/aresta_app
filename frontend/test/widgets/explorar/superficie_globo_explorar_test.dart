@@ -13,7 +13,7 @@ import 'package:frontend/services/clima/servico_clima_altimetria.dart';
 import 'package:frontend/services/clima/servico_elevacao_offline.dart';
 import 'package:frontend/view/view_models/cena_globo_explorar_view_model.dart';
 import 'package:frontend/widgets/explorar/controlador_camera_globo.dart';
-import 'package:frontend/widgets/explorar/malha_relevo_lod.dart';
+import 'package:frontend/services/clima/carregador_ativos_globo.dart';
 import 'package:frontend/widgets/explorar/superficie_globo_explorar.dart';
 
 import '../../fakes/cliente_clima_altimetria_fake.dart';
@@ -172,8 +172,8 @@ void main() {
         );
         await tester.pump();
 
-        expect(MalhaGeograficaGlobo.cacheMemoria, isNotNull);
-        expect(TexturaGloboNasa.cacheMemoria, isNotNull);
+        expect(CarregadorAtivosGlobo.cacheMalhaMemoria, isNotNull);
+        expect(CarregadorAtivosGlobo.cacheTexturaMemoria, isNotNull);
         expect(find.text('MG 3'), findsOneWidget);
         expect(find.text('RJ 1'), findsOneWidget);
       },

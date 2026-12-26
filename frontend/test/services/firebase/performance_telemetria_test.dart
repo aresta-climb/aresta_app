@@ -9,8 +9,8 @@ import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/classificador_dispositivo.dart';
 import 'package:frontend/services/firebase/performance_telemetria.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
-import '../../mocks/mock_app_logger.dart';
-import '../../mocks/mock_telemetria.dart';
+import '../../fakes/app_logger_fake.dart';
+import '../../fakes/telemetria_service_fake.dart';
 
 /// Fake determinístico de [Trace] do Firebase Performance para testes de fronteira.
 class FakeTrace implements Trace {
@@ -102,14 +102,14 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late FakeFirebasePerformance fakePerformance;
-  late MockTelemetryService mockTelemetry;
-  late MockAppLogger mockLogger;
+  late TelemetriaServiceFake mockTelemetry;
+  late AppLoggerFake mockLogger;
 
   setUp(() {
     ServicoPerformance.resetarParaTestes();
     fakePerformance = FakeFirebasePerformance();
-    mockTelemetry = MockTelemetryService();
-    mockLogger = MockAppLogger();
+    mockTelemetry = TelemetriaServiceFake();
+    mockLogger = AppLoggerFake();
     TelemetryService.instance = mockTelemetry;
     AppLogger.instance = mockLogger;
   });

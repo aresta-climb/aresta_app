@@ -16,7 +16,7 @@ import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import 'package:frontend/constants/constantes_rede.dart';
 import 'package:frontend/services/dataset/armazenamento/extrator_assets_preload.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
-import '../../../mocks/mock_app_logger.dart';
+import '../../../fakes/app_logger_fake.dart';
 
 /// Implementação determinística em memória de [AssetBundle] para testes sem mocks.
 class _BundlePreloadFake extends CachingAssetBundle {
@@ -39,14 +39,14 @@ class _BundlePreloadFake extends CachingAssetBundle {
 void main() {
   late Directory tempDir;
   late _BundlePreloadFake bundleFake;
-  late MockAppLogger mockLogger;
+  late AppLoggerFake mockLogger;
   late ExtratorAssetsPreload extrator;
 
   setUp(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     tempDir = await Directory.systemTemp.createTemp('extrator_preload_test');
     bundleFake = _BundlePreloadFake();
-    mockLogger = MockAppLogger();
+    mockLogger = AppLoggerFake();
     AppLogger.instance = mockLogger;
     SharedPreferences.setMockInitialValues({});
     extrator = ExtratorAssetsPreload();

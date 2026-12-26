@@ -11,7 +11,7 @@ import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/inicializar_firebase.dart';
 import 'package:frontend/services/firebase/performance_telemetria.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
-import '../../mocks/mock_app_logger.dart';
+import '../../fakes/app_logger_fake.dart';
 
 class _FakeCrashlytics extends Fake implements FirebaseCrashlytics {
   bool? coletaHabilitada;
@@ -286,7 +286,7 @@ void main() {
     'initAnalytics e TelemetryService.initialize desativam coleta fora de release (!kReleaseMode) e absorvem falhas do SDK',
     () async {
       TelemetryService.resetForTesting();
-      final mockLogger = MockAppLogger();
+      final mockLogger = AppLoggerFake();
       AppLogger.instance = mockLogger;
       final fakeAnalytics = _FakeAnalytics();
 

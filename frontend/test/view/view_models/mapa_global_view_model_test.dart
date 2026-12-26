@@ -13,8 +13,8 @@ import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/view/view_models/mapa_global_view_model.dart';
-import '../../mocks/mock_app_logger.dart';
-import '../../mocks/mock_geolocator_platform.dart';
+import '../../fakes/app_logger_fake.dart';
+import '../../fakes/geolocator_platform_fake.dart';
 
 class _LocalizadorGpsComFalhaInesperada extends LocalizadorGpsUsuario {
   const _LocalizadorGpsComFalhaInesperada();
@@ -32,17 +32,17 @@ void main() {
 
   late DatasetRepository repositorio;
   late SyncService servicoSync;
-  late MockGeolocatorPlatform geolocatorFalso;
-  late MockAppLogger loggerFalso;
+  late GeolocatorPlatformFake geolocatorFalso;
+  late AppLoggerFake loggerFalso;
   late AppLogger loggerOriginal;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
-    geolocatorFalso = MockGeolocatorPlatform();
+    geolocatorFalso = GeolocatorPlatformFake();
     GeolocatorPlatform.instance = geolocatorFalso;
     loggerOriginal = AppLogger.instance;
-    loggerFalso = MockAppLogger();
+    loggerFalso = AppLoggerFake();
     AppLogger.instance = loggerFalso;
 
     final editor = EditorDeCroqui();

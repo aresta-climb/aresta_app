@@ -8,14 +8,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
-import '../../mocks/mock_app_logger.dart';
+import '../../fakes/app_logger_fake.dart';
 
 void main() {
   group('AppLogger Mock Tests', () {
-    late MockAppLogger mockLogger;
+    late AppLoggerFake mockLogger;
 
     setUp(() {
-      mockLogger = MockAppLogger();
+      mockLogger = AppLoggerFake();
       AppLogger.instance = mockLogger;
     });
 
@@ -58,14 +58,14 @@ void main() {
       expect(mockLogger.recordedErrors.first['fatal'], isTrue);
     });
 
-    test('logInfo deve registrar mensagem informativa no MockAppLogger', () {
+    test('logInfo deve registrar mensagem informativa no AppLoggerFake', () {
       AppLogger.instance.logInfo('Live reload conectado');
 
       expect(mockLogger.recordedInfos.length, 1);
       expect(mockLogger.recordedInfos.first, 'Live reload conectado');
     });
 
-    test('logAviso deve registrar aviso no MockAppLogger', () {
+    test('logAviso deve registrar aviso no AppLoggerFake', () {
       AppLogger.instance.logAviso(
         'Aviso de rede lenta',
       );
@@ -771,7 +771,7 @@ void main() {
         });
         expect(scope.contexts['receita_robo_caotico'], receitaMock);
 
-        // Verifica também via logCrash / logError com sentryCaptureOverride e MockAppLogger
+        // Verifica também via logCrash / logError com sentryCaptureOverride e AppLoggerFake
         AppLogger.resetForTesting();
         Map<String, Map<String, dynamic>>? contextosCapturados;
         AppLogger.instance.sentryCaptureOverride = (
@@ -795,7 +795,7 @@ void main() {
         expect(contextosCapturados, isNotNull);
         expect(contextosCapturados!['receita_robo_caotico'], receitaMock);
 
-        final mockLogger = MockAppLogger();
+        final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;
         AppLogger.instance.logCrash(
           'Crash mock com receita',
@@ -1024,7 +1024,7 @@ void main() {
         );
 
         // logFalhaSyncOuDownload rebaixa a exceção iOS offline para logAviso sem acionar erro/crash
-        final mockLogger = MockAppLogger();
+        final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;
         AppLogger.instance.logFalhaSyncOuDownload(
           'Falha ao buscar configurações no iOS offline',
@@ -1264,7 +1264,7 @@ void main() {
         );
         expect(scopeSemFp.fingerprint, isEmpty);
 
-        // 6. logFalhaSyncOuDownload / logCrash / logError propagam fingerprint para sentryCaptureOverride e MockAppLogger
+        // 6. logFalhaSyncOuDownload / logCrash / logError propagam fingerprint para sentryCaptureOverride e AppLoggerFake
         AppLogger.resetForTesting();
         addTearDown(AppLogger.resetForTesting);
         List<String>? fpCapturado;
@@ -1287,7 +1287,7 @@ void main() {
         );
         expect(fpCapturado, equals(fp1));
 
-        final mockLogger = MockAppLogger();
+        final mockLogger = AppLoggerFake();
         mockLogger.logFalhaSyncOuDownload(
           'Falha HTTP 404',
           error: const HttpException('Erro HTTP 404'),

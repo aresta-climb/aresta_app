@@ -34,8 +34,8 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../fakes/cliente_clima_altimetria_fake.dart';
-import '../mocks/mock_geolocator_platform.dart';
-import '../mocks/mock_telemetria.dart';
+import '../fakes/geolocator_platform_fake.dart';
+import '../fakes/telemetria_service_fake.dart';
 import '../services/autenticacao/servico_autenticacao_fake.dart';
 import '../services/caderneta/cliente_cadenas_supabase_fake.dart';
 import '../services/comunidade/cliente_interacoes_comunidade_supabase_fake.dart';
@@ -83,10 +83,10 @@ void main() {
       buildNumber: '1',
       buildSignature: '',
     );
-    TelemetryService.instance = MockTelemetryService();
+    TelemetryService.instance = TelemetriaServiceFake();
     tempDir = await Directory.systemTemp.createTemp('i18n_overflow_smoke_');
     PathProviderPlatform.instance = _FakePathProvider(tempDir.path);
-    GeolocatorPlatform.instance = MockGeolocatorPlatform();
+    GeolocatorPlatform.instance = GeolocatorPlatformFake();
     ControladorExploracaoClimaBeta.instancia.restaurarPadraoEmMemoria();
     ServicoClimaAltimetria.instancia = ServicoClimaAltimetria(
       armazenamento: ArmazenamentoClimaMemoriaFake(),

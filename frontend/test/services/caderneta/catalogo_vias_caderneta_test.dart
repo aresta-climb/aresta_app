@@ -19,7 +19,7 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import '../../mocks/mock_app_logger.dart';
+import '../../fakes/app_logger_fake.dart';
 import '../comunidade/repositorio_interacoes_via_fake.dart';
 
 class _RepositorioCatalogoFalha extends RepositorioCatalogo {
@@ -473,7 +473,7 @@ void main() {
     test(
       'supervisiona chamadas unawaited de atualizar() no construtor e em _aoMudarFonteDeDados reportando ao AppLogger',
       () async {
-        final mockLogger = MockAppLogger();
+        final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;
         addTearDown(AppLogger.resetForTesting);
 

@@ -11,19 +11,19 @@ import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/http/armazem_artefato_sha256.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:frontend/services/http/sync_rede.dart';
-import '../../mocks/mock_app_logger.dart';
+import '../../fakes/app_logger_fake.dart';
 
 void main() {
   late HttpServer servidor;
   late String urlBase;
   late Directory tempDir;
   late Future<void> Function(HttpRequest request) tratador;
-  late MockAppLogger logger;
+  late AppLoggerFake logger;
 
   String hashBytes(List<int> bytes) => sha256.convert(bytes).toString();
 
   setUp(() async {
-    logger = MockAppLogger();
+    logger = AppLoggerFake();
     AppLogger.instance = logger;
     tempDir = await Directory.systemTemp.createTemp('armazem_sha256_test_');
     servidor = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);

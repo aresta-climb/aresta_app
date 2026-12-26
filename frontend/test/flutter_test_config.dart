@@ -7,7 +7,7 @@ import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/idioma/controlador_idioma_app.dart';
-import 'mocks/mock_app_links_platform.dart';
+import 'fakes/app_links_platform_fake.dart';
 
 /// Configuração global executada pelo executor de testes do Flutter antes de cada arquivo de teste.
 ///
@@ -15,7 +15,7 @@ import 'mocks/mock_app_links_platform.dart';
 /// memória e inicializa as tabelas de data do `intl` para manter a suíte determinística sem
 /// inserir detecção de ambiente de teste na produção.
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
-  AppLinksPlatform.instance = MockAppLinksPlatform();
+  AppLinksPlatform.instance = AppLinksPlatformFake();
   FlutterSecureStoragePlatform.instance = TestFlutterSecureStoragePlatform(
     <String, String>{},
   );

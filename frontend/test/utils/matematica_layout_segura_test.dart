@@ -6,7 +6,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/utils/matematica_layout_segura.dart';
-import '../mocks/mock_app_logger.dart';
+import '../fakes/app_logger_fake.dart';
 
 void main() {
   group('clampSeguro e extensão ClampDoubleSeguro', () {
@@ -46,10 +46,10 @@ void main() {
   });
 
   group('dispararSemAguardar e AppLogger.supervisionar', () {
-    late MockAppLogger mockLogger;
+    late AppLoggerFake mockLogger;
 
     setUp(() {
-      mockLogger = MockAppLogger();
+      mockLogger = AppLoggerFake();
       AppLogger.instance = mockLogger;
     });
 

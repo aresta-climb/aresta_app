@@ -37,13 +37,13 @@ import 'package:frontend/widgets/bottom_sheets/modal_croqui_sem_conexao.dart';
 import 'package:frontend/widgets/compartilhamento/modal_compartilhamento_entidade.dart';
 import 'package:frontend/widgets/folha_estimativa_viagem_pico.dart';
 import 'package:frontend/widgets/perfil/dialogos_hub_perfil.dart';
-import 'package:frontend/data/modelos/dados_cartao_compartilhamento.dart';
+import 'package:frontend/services/compartilhamento/construtor_cartao_compartilhamento.dart';
 import 'package:frontend/pages/configuracoes.dart';
 import 'package:frontend/pages/mapas_carrossel.dart';
 import 'package:frontend/pages/pico_subpages/setores_page.dart';
 import 'package:frontend/services/preferencias/controlador_exploracao_clima_beta.dart';
-import '../mocks/mock_telemetria.dart';
-import '../mocks/mock_geolocator_platform.dart';
+import '../fakes/telemetria_service_fake.dart';
+import '../fakes/geolocator_platform_fake.dart';
 import '../services/autenticacao/servico_autenticacao_fake.dart';
 
 class _FakePathProviderPlatform extends PathProviderPlatform
@@ -69,13 +69,13 @@ void main() {
     late DatasetRepository repo;
     late SyncService syncService;
     late EditorDeCroqui editor;
-    late MockGeolocatorPlatform mockGeolocator;
+    late GeolocatorPlatformFake mockGeolocator;
 
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
       tempDir = await Directory.systemTemp.createTemp('tree_nav_wrapper_test_');
       PathProviderPlatform.instance = _FakePathProviderPlatform(tempDir.path);
-      mockGeolocator = MockGeolocatorPlatform();
+      mockGeolocator = GeolocatorPlatformFake();
       GeolocatorPlatform.instance = mockGeolocator;
 
       editor = EditorDeCroqui();
@@ -164,7 +164,7 @@ void main() {
     });
 
     testWidgets('registra telemetria de cancelar_feedback ao fechar feedback sem envio', (tester) async {
-      final mockTelemetry = MockTelemetryService();
+      final mockTelemetry = TelemetriaServiceFake();
       TelemetryService.instance = mockTelemetry;
       SubmitFeedbackUseCase.ultimoEnvioConcluido = false;
 
@@ -204,7 +204,7 @@ void main() {
     });
 
     testWidgets('não registra cancelar_feedback quando envio for concluído com sucesso', (tester) async {
-      final mockTelemetry = MockTelemetryService();
+      final mockTelemetry = TelemetriaServiceFake();
       TelemetryService.instance = mockTelemetry;
 
       late BuildContext buildContext;
@@ -1180,7 +1180,7 @@ void main() {
         unawaited(
           exibirModalCompartilhamentoEntidade(
             ctxInterno,
-            dados: DadosCartaoCompartilhamento.dePico(
+            dados: ConstrutorCartaoCompartilhamento.dePico(
               idCroqui: 'serra_cipo',
               croqui: croqui,
               pico: pico,

@@ -27,7 +27,7 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:sqflite_common_ffi/sqflite_common_ffi.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
-import '../mocks/mock_telemetria.dart';
+import '../fakes/telemetria_service_fake.dart';
 
 class _FakeUrlLauncher extends UrlLauncherPlatform {
   String? ultimaUrl;
@@ -62,7 +62,7 @@ void main() {
   late DatasetRepository datasetRepo;
   late TreeNavigationController treeController;
   late DeepLinkNavigatorService service;
-  late MockTelemetryService mockTelemetry;
+  late TelemetriaServiceFake mockTelemetry;
 
   late Pico picoTeste;
   late Croqui croquiTeste;
@@ -83,7 +83,7 @@ void main() {
     dirTemp = Directory.systemTemp.createTempSync('servico_deep_link_test_');
     PathProviderPlatform.instance = _FakePathProvider(dirTemp.path);
 
-    mockTelemetry = MockTelemetryService();
+    mockTelemetry = TelemetriaServiceFake();
     TelemetryService.instance = mockTelemetry;
     editorDeCroqui = EditorDeCroqui();
     repositorioCatalogo = RepositorioCatalogo(

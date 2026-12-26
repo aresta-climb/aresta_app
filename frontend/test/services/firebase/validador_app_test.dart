@@ -7,20 +7,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/validador_app.dart';
 import '../../fakes/firebase_app_check_fake.dart';
-import '../../mocks/mock_app_logger.dart';
+import '../../fakes/app_logger_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late FirebaseAppCheckFake fakeFirebaseAppCheck;
   late AppCheckService service;
-  late MockAppLogger mockLogger;
+  late AppLoggerFake mockLogger;
 
   setUp(() {
     fakeFirebaseAppCheck = FirebaseAppCheckFake();
     service = AppCheckService.instance;
     service.debugAppCheck = fakeFirebaseAppCheck;
-    mockLogger = MockAppLogger();
+    mockLogger = AppLoggerFake();
     AppLogger.instance = mockLogger;
   });
 

@@ -6,7 +6,7 @@ import 'package:frontend/services/clima/localizador_gps_usuario.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../mocks/mock_geolocator_platform.dart';
+import '../../fakes/geolocator_platform_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -15,7 +15,7 @@ void main() {
     test(
       'deve ler e gravar cache local e tratar GPS desligado, permissoes negadas, fallback lastKnown e sucesso',
       () async {
-        final geo = MockGeolocatorPlatform();
+        final geo = GeolocatorPlatformFake();
         GeolocatorPlatform.instance = geo;
         const localizador = LocalizadorGpsUsuario();
 

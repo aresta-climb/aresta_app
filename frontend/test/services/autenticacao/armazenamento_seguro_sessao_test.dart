@@ -7,7 +7,7 @@ import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/services/autenticacao/armazenamento_seguro_sessao.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
-import '../../mocks/mock_app_logger.dart';
+import '../../fakes/app_logger_fake.dart';
 
 class _PlataformaCofreComFalha extends FlutterSecureStoragePlatform {
   @override
@@ -48,7 +48,7 @@ class _PlataformaCofreComFalha extends FlutterSecureStoragePlatform {
 void main() {
   late FlutterSecureStoragePlatform plataformaOriginal;
   late Map<String, String> mapaEmMemoria;
-  late MockAppLogger mockLogger;
+  late AppLoggerFake mockLogger;
 
   setUp(() {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -57,7 +57,7 @@ void main() {
     FlutterSecureStoragePlatform.instance = TestFlutterSecureStoragePlatform(
       mapaEmMemoria,
     );
-    mockLogger = MockAppLogger();
+    mockLogger = AppLoggerFake();
     AppLogger.instance = mockLogger;
   });
 

@@ -8,7 +8,7 @@ import 'package:frontend/services/dataset/armazenamento/gerenciador_arquivos_loc
 import 'package:frontend/services/dataset/normalizador_croqui.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 
-import '../../../mocks/mock_app_logger.dart';
+import '../../../fakes/app_logger_fake.dart';
 
 void main() {
   late Directory tempDir;
@@ -110,7 +110,7 @@ void main() {
     test(
       'carregarCroqui reporta erro ao AppLogger e retorna null quando compilado.binarypb está corrompido',
       () async {
-        final mockLogger = MockAppLogger();
+        final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;
 
         final picoDir = Directory('${tempDir.path}/pico_corrompido');

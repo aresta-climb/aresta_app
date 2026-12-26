@@ -17,7 +17,7 @@ import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/view/view_models/perfil_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import '../../mocks/mock_app_logger.dart';
+import '../../fakes/app_logger_fake.dart';
 import '../../services/comunidade/repositorio_interacoes_via_fake.dart';
 
 void main() {
@@ -500,7 +500,7 @@ void main() {
       test(
         'classifica erro de sincronização inicial e supervisiona confirmarAlerta no timer e no dispose via AppLogger',
         () async {
-          final mockLogger = MockAppLogger();
+          final mockLogger = AppLoggerFake();
           AppLogger.instance = mockLogger;
           addTearDown(AppLogger.resetForTesting);
 
