@@ -1,4 +1,4 @@
-﻿// SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+// SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter_test/flutter_test.dart';
@@ -6,8 +6,8 @@ import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/view/view_models/comunidade_view_model.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
-import '../../mocks/mock_telemetria.dart';
-import '../../mocks/mock_app_logger.dart';
+import '../../fakes/telemetria_service_fake.dart';
+import '../../fakes/app_logger_fake.dart';
 import '../../pages/comunidade_test.dart';
 
 void main() {
@@ -19,8 +19,8 @@ void main() {
   setUp(() {
     mockLauncher = MockUrlLauncherPlatform();
     UrlLauncherPlatform.instance = mockLauncher;
-    TelemetryService.instance = MockTelemetryService();
-    AppLogger.instance = MockAppLogger();
+    TelemetryService.instance = TelemetriaServiceFake();
+    AppLogger.instance = AppLoggerFake();
     fakeRemoteConfig = FakeRemoteConfigService();
   });
 
@@ -97,6 +97,14 @@ void main() {
 
       mockLauncher.shouldFail = true;
       expect(await vm.instagram.executar(), isFalse);
+
+      var notificacoes = 0;
+      vm.addListener(() => notificacoes++);
+      fakeRemoteConfig.notifyListeners();
+      expect(notificacoes, equals(1));
+
+      vm.dispose();
+      expect(vm.descartado, isTrue);
     });
   });
 }
