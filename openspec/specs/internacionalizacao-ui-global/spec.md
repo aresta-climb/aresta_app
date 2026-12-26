@@ -1,5 +1,9 @@
 # Spec: Internacionalização Global da UI (PEA-0023 — Fase 1)
 
+## Purpose
+
+Define a arquitetura tipada de internacionalização global da interface do aplicativo nos nove idiomas oficiais em BCP 47, incluindo detecção de idioma no arranque, suporte integral a direcionalidade RTL e carregamento localizado dos documentos legais.
+
 ## Requirements
 
 ### Requirement: Motor tipado slang em BCP 47 nos 9 idiomas oficiais

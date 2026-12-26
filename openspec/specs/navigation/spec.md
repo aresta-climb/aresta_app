@@ -186,3 +186,10 @@ Quando um nó de via referenciar o nome de uma escalada sem informar o nome do s
 #### Scenario: Abertura de nó de via contendo apenas identificador do croqui e nome da escalada
 - **WHEN** a árvore navega para uma via cujo nome de setor está omitido
 - **THEN** o sistema localiza a escalada e seu setor hospedeiro no pico e renderiza a página da via sem falhar com erro de entidade não encontrada
+
+### Requirement: Ausência de Nós e Rotas Órfãs na Árvore Declarativa
+A árvore de navegação declarativa DEVE (MUST) conter exclusivamente nós e construtores de página que possuam fluxos ativos alcançáveis pelo usuário ou por links profundos suportados, sem manter rotas legadas inertes de localização GPS avulsa sem consumidores.
+
+#### Scenario: Resolução completa dos nós suportados pela árvore declarativa
+- **WHEN** o construtor declarativo da árvore mapeia os tipos de nós válidos do aplicativo
+- **THEN** apenas nós ativos de produto são registrados, sem ramificações ou páginas placeholder legadas de GPS sem ponto de entrada.
