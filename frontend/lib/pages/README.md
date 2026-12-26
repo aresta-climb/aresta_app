@@ -1,6 +1,6 @@
 # Páginas (`lib/pages/`)
 
-Este diretório contém as telas do aplicativo. As páginas montam a estrutura de `Scaffold` e conectam eventos ao ViewModel correspondente. Em todas as páginas secundárias, a barra superior utiliza `BotaoVoltarComRetornoInicio` (toque volta um nível; segurar retorna à Home).
+Este diretório contém as telas declarativas (Dumb UI / MVVM) do aplicativo, sem qualquer importação direta de `lib/services/` (`isolamento_mvvm_modulos_test.dart`). As páginas montam a estrutura de `Scaffold` e conectam eventos ao ViewModel correspondente. Em todas as páginas secundárias, a barra superior utiliza `BotaoVoltarComRetornoInicio` (toque volta um nível; segurar retorna à Home).
 
 ---
 
@@ -20,8 +20,7 @@ Este diretório contém as telas do aplicativo. As páginas montam a estrutura d
 | `SetorPage` | `setor.dart` | Detalhes de um setor com capa, descrição, mapa, abas de modalidade e lista de escaladas. |
 | `ViaPage` | `via.dart` | Página de detalhes de uma escalada (`ViaViewModel`), contendo cabeçalho, croqui, grau oficial, consenso e votação de grau, alertas de segurança, seção da caderneta, atributos técnicos, enfiadas, vídeos/betas, comentários e chave Pix. |
 | `MapasCarrosselPage` | `mapas_carrossel.dart` | Carrossel horizontal entre instâncias de `MapaInterativoPage`. |
-| `MapaInterativoPage` | `mapa_interativo.dart` | Visualizador de croqui com pan/zoom, traçados vetoriais, bolhas de alerta sobre as vias, cartão de seleção e botão para subir na hierarquia de mapas. |
-| `GPSPage` | `gps.dart` | Tela auxiliar de coordenadas e localização. |
+| `MapaInterativoPage` | `mapa_interativo.dart` | Visualizador de croqui com pan/zoom, traçados vetoriais, bolhas de alerta sobre as vias, cartão de seleção e botão para subir na hierarquia de mapas (`MapaInterativoViewModel` + `AlertasMapaInterativoViewModel`). |
 | `QRScannerPage` | `qr_scanner.dart` | Leitura de QR Codes para deep links e sessões do Editor Desktop. |
 | `SettingsPage` | `configuracoes.dart` | Configuração de idioma (`CartaoPreferenciaIdioma`), tema, visibilidade das interações de perfil/caderneta e conexão com o Editor Desktop. |
 | `SobreTimePage` | `sobre_time.dart` | Exibição igualitária das pessoas contribuidoras sobre campo de estrelas em deriva lenta (`FundoCampoEstrelas`), com linha do tempo vertical animada (`PainelLinhaTempoContribuidor`) e seção de créditos reais aos mantenedores e autores de croquis (`SecaoCreditosMantenedoresCroqui`). |

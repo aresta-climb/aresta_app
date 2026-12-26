@@ -6,6 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   final regexImport = RegExp(r'''import\s+['"]([^'"]+)['"]''');
+  final regexStaticMutavel = RegExp(
+    r'^\s*static\s+(?!const\b|final\b)(?:[A-Za-z0-9_<>,?]+\s+(?:Function\([^)]*\)\??\s+)?)[A-Za-z_]\w*\s*[;=]',
+    multiLine: true,
+  );
+  final regexHerancaMock = RegExp(r'\b(?:extends|implements|with)\s+Mock\b');
 
   List<File> listarArquivosDart(String caminhoRelativo) {
     final entidade = FileSystemEntity.typeSync(caminhoRelativo);
@@ -21,62 +26,69 @@ void main() {
         .toList();
   }
 
+  String removerComentariosLinha(File arquivo) {
+    return arquivo
+        .readAsLinesSync()
+        .where((l) => !l.trimLeft().startsWith('//'))
+        .join('\n');
+  }
+
+  bool ehArtefatoGeradoExternamente(String caminhoRelativoLib) {
+    return caminhoRelativoLib.startsWith('aresta_api/') ||
+        caminhoRelativoLib.endsWith('.g.dart') ||
+        caminhoRelativoLib == 'firebase_options.dart';
+  }
+
   test(
-    'Camada de interface declarativa (Dumb UI / MVVM) não importa serviços diretamente',
+    '100% da camada Dumb UI (pages, widgets e function_library) não importa services/ nem mantém estado estático mutável',
     () {
       const alvosUiModular = <String>[
-        'lib/pages/login.dart',
-        'lib/pages/caderneta.dart',
-        'lib/pages/configuracoes.dart',
-        'lib/pages/hub_perfil_caderneta.dart',
-        'lib/pages/explorar.dart',
-        'lib/pages/estatisticas_clima.dart',
-        'lib/pages/mapa_global.dart',
-        'lib/pages/via.dart',
-        'lib/widgets/app_bar_home_aresta.dart',
-        'lib/widgets/autenticacao',
-        'lib/widgets/caderneta',
-        'lib/widgets/clima',
-        'lib/widgets/configuracoes',
-        'lib/widgets/explorar',
-        'lib/widgets/home',
-        'lib/widgets/navegacao',
-        'lib/widgets/perfil',
-        'lib/widgets/traducao',
-        'lib/widgets/via',
-        'lib/view/function_library/funcoes_caderneta.dart',
-        'lib/view/function_library/funcoes_explorar.dart',
-        'lib/view/function_library/funcoes_hub_perfil_caderneta.dart',
-        'lib/view/function_library/mapa',
-        'lib/view/function_library/via_functions.dart',
+        'lib/pages',
+        'lib/widgets',
+        'lib/view/function_library',
       ];
 
-      final violacoes = <String>[];
+      final violacoesImport = <String>[];
+      final violacoesStatic = <String>[];
+
       for (final alvo in alvosUiModular) {
         for (final arquivo in listarArquivosDart(alvo)) {
           final caminho = arquivo.path.replaceAll('\\', '/');
-          final conteudo = arquivo.readAsStringSync();
-          for (final match in regexImport.allMatches(conteudo)) {
+          final codigoSemComentarios = removerComentariosLinha(arquivo);
+          for (final match in regexImport.allMatches(codigoSemComentarios)) {
             final importado = match.group(1)!;
             if (importado.contains('services/')) {
-              violacoes.add('$caminho -> $importado');
+              violacoesImport.add('$caminho -> $importado');
             }
+          }
+          for (final match in regexStaticMutavel.allMatches(
+            codigoSemComentarios,
+          )) {
+            violacoesStatic.add('$caminho -> ${match.group(0)!.trim()}');
           }
         }
       }
 
       expect(
-        violacoes,
+        violacoesImport,
         isEmpty,
         reason:
-            'Páginas e widgets Dumb UI devem delegar acesso a serviços e repositórios '
-            'exclusivamente aos seus ViewModels:\n${violacoes.join('\n')}',
+            'Páginas, widgets e bibliotecas auxiliares Dumb UI devem delegar '
+            'acesso a serviços exclusivamente aos seus ViewModels:\n'
+            '${violacoesImport.join('\n')}',
+      );
+      expect(
+        violacoesStatic,
+        isEmpty,
+        reason:
+            'Componentes e auxiliares Dumb UI não podem manter estado estático mutável:\n'
+            '${violacoesStatic.join('\n')}',
       );
     },
   );
 
   test(
-    'Modelos de domínio em lib/data/modelos e utilitários puros permanecem sem acoplamento com serviços ou UI',
+    '100% dos modelos de domínio em lib/data/modelos e utilitários puros permanecem sem acoplamento com serviços ou UI',
     () {
       const escoposPuros = <String>[
         'lib/data/modelos',
@@ -92,8 +104,7 @@ void main() {
       for (final escopo in escoposPuros) {
         for (final arquivo in listarArquivosDart(escopo)) {
           final caminho = arquivo.path.replaceAll('\\', '/');
-          if (caminho.endsWith('/dados_cartao_compartilhamento.dart')) continue;
-          final conteudo = arquivo.readAsStringSync();
+          final conteudo = removerComentariosLinha(arquivo);
           for (final match in regexImport.allMatches(conteudo)) {
             final importado = match.group(1)!;
             if (importado.contains('services/') ||
@@ -117,92 +128,90 @@ void main() {
   );
 
   test(
-    'Pintores e widgets Dumb UI de explorar não mantêm estado estático mutável',
+    '100% dos ViewModels em lib/view/view_models e controladores de preferência permanecem puros (sem material/widgets/cupertino nem BuildContext)',
     () {
-      final regexStaticMutavel =
-          RegExp(r'\bstatic\s+(?!const\b|final\b)[A-Za-z0-9_<>,?]+\s+\w+\s*[;=]');
+      final arquivosPuros = <File>[
+        ...listarArquivosDart('lib/view/view_models'),
+        ...listarArquivosDart('lib/services/preferencias'),
+      ];
       final violacoes = <String>[];
-      for (final arquivo in listarArquivosDart('lib/widgets/explorar')) {
+      for (final arquivo in arquivosPuros) {
         final caminho = arquivo.path.replaceAll('\\', '/');
-        if (caminho.endsWith('/malha_relevo_lod.dart')) continue;
-        final conteudo = arquivo.readAsStringSync();
-        for (final match in regexStaticMutavel.allMatches(conteudo)) {
-          violacoes.add('$caminho -> ${match.group(0)!.trim()}');
+        final linhasCodigo = removerComentariosLinha(arquivo);
+        for (final match in regexImport.allMatches(linhasCodigo)) {
+          final importado = match.group(1)!;
+          if (importado == 'package:flutter/material.dart' ||
+              importado == 'package:flutter/widgets.dart' ||
+              importado == 'package:flutter/cupertino.dart') {
+            violacoes.add('$caminho importa $importado');
+          }
+        }
+        if (RegExp(r'\bBuildContext\b').hasMatch(linhasCodigo)) {
+          violacoes.add('$caminho referencia BuildContext');
         }
       }
-
       expect(
         violacoes,
         isEmpty,
         reason:
-            'Caches e estado mutável devem residir em instâncias de ViewModel, nunca em campos estáticos de widgets/pintores:\n'
+            'ViewModels devem operar sem acoplamento à árvore de widgets:\n'
             '${violacoes.join('\n')}',
       );
     },
   );
 
   test(
-    'Módulos refatorados possuem espelhamento 1:1 de testes e tamanho modular (< 650 linhas)',
+    '100% dos arquivos Dart não gerados em lib/ possuem <= 650 linhas, espelhamento 1:1 em test/ e zero testes duplicados órfãos',
     () {
-      const escopos = <String>[
-        'lib/data/modelos',
-        'lib/utils/codificador_malha_binaria.dart',
-        'lib/utils/construtor_rede_viaria_aresta.dart',
-        'lib/utils/extrator_curvas_nivel_mundo.dart',
-        'lib/utils/geometria_clipping_mapa.dart',
-        'lib/utils/matematica_layout_segura.dart',
-        'lib/utils/modelos_apresentacao_via.dart',
-        'lib/utils/extrator_detalhes_tecnicos_via.dart',
-        'lib/services/autenticacao',
-        'lib/services/caderneta',
-        'lib/services/clima',
-        'lib/services/comunidade',
-        'lib/services/preferencias',
-        'lib/services/traducao',
-        'lib/idioma/catalogo_idiomas_app.dart',
-        'lib/idioma/controlador_idioma_app.dart',
-        'lib/widgets/autenticacao',
-        'lib/widgets/caderneta',
-        'lib/widgets/clima',
-        'lib/widgets/configuracoes',
-        'lib/widgets/explorar',
-        'lib/widgets/home',
-        'lib/widgets/navegacao',
-        'lib/widgets/perfil',
-        'lib/widgets/traducao',
-        'lib/widgets/via',
-        'lib/view/function_library/funcoes_explorar.dart',
-        'lib/view/function_library/mapa',
-        'lib/view/view_models',
-        'lib/pages/login.dart',
-        'lib/pages/caderneta.dart',
-        'lib/pages/configuracoes.dart',
-        'lib/pages/hub_perfil_caderneta.dart',
-        'lib/pages/explorar.dart',
-        'lib/pages/estatisticas_clima.dart',
-        'lib/pages/mapa_global.dart',
-        'lib/pages/via.dart',
-      ];
-
       final semTeste = <String>[];
       final monolitos = <String>[];
 
-      for (final escopo in escopos) {
-        for (final arquivo in listarArquivosDart(escopo)) {
-          final caminhoLib = arquivo.path.replaceAll('\\', '/');
-          final relativo = caminhoLib.substring('lib/'.length);
-          final caminhoTeste =
-              'test/${relativo.substring(0, relativo.length - 5)}_test.dart';
-          if (!File(caminhoTeste).existsSync()) {
-            semTeste.add('$caminhoLib (esperado: $caminhoTeste)');
-          }
+      for (final arquivo in listarArquivosDart('lib')) {
+        final caminhoLib = arquivo.path.replaceAll('\\', '/');
+        final relativo = caminhoLib.substring('lib/'.length);
+        if (ehArtefatoGeradoExternamente(relativo)) {
+          continue;
+        }
 
-          final totalLinhas = arquivo.readAsLinesSync().length;
-          if (totalLinhas > 650) {
-            monolitos.add('$caminhoLib ($totalLinhas linhas)');
-          }
+        final caminhoTeste =
+            'test/${relativo.substring(0, relativo.length - 5)}_test.dart';
+        if (!File(caminhoTeste).existsSync()) {
+          semTeste.add('$caminhoLib (esperado: $caminhoTeste)');
+        }
+
+        final totalLinhas = arquivo.readAsLinesSync().length;
+        if (totalLinhas > 650) {
+          monolitos.add('$caminhoLib ($totalLinhas linhas)');
         }
       }
+
+      final testesPorNome = <String, List<String>>{};
+      for (final arquivoTeste in listarArquivosDart('test')) {
+        final caminhoTeste = arquivoTeste.path.replaceAll('\\', '/');
+        if (!caminhoTeste.endsWith('_test.dart')) {
+          continue;
+        }
+        final nomeArquivo = caminhoTeste.split('/').last;
+        testesPorNome
+            .putIfAbsent(nomeArquivo, () => <String>[])
+            .add(caminhoTeste);
+      }
+
+      final duplicatasNaoEspelhadas = <String>[];
+      testesPorNome.forEach((nome, caminhos) {
+        if (caminhos.length <= 1) {
+          return;
+        }
+        final todosEspelhamModuloReal = caminhos.every((caminhoTeste) {
+          final relativoTeste = caminhoTeste.substring('test/'.length);
+          final caminhoLibCorrespondente =
+              'lib/${relativoTeste.substring(0, relativoTeste.length - '_test.dart'.length)}.dart';
+          return File(caminhoLibCorrespondente).existsSync();
+        });
+        if (!todosEspelhamModuloReal) {
+          duplicatasNaoEspelhadas.add('$nome -> ${caminhos.join(', ')}');
+        }
+      });
 
       expect(
         semTeste,
@@ -213,43 +222,77 @@ void main() {
         monolitos,
         isEmpty,
         reason:
-            'Arquivos excedendo limite modular de responsabilidade única:\n'
+            'Arquivos excedendo limite modular de 650 linhas:\n'
             '${monolitos.join('\n')}',
+      );
+      expect(
+        duplicatasNaoEspelhadas,
+        isEmpty,
+        reason:
+            'Arquivos *_test.dart duplicados fora do caminho espelhado 1:1:\n'
+            '${duplicatasNaoEspelhadas.join('\n')}',
       );
     },
   );
 
   test(
-    'ViewModels e controladores de preferência sem acoplamento de árvore permanecem puros (sem material.dart nem BuildContext)',
+    'Manifesto e suíte de testes proíbem mocktail/mockito/extends Mock e exigem *_fake_test.dart para todo *_fake.dart',
     () {
-      const arquivosPuros = <String>[
-        'lib/view/view_models/explorar_view_model.dart',
-        'lib/view/view_models/cena_globo_explorar_view_model.dart',
-        'lib/view/view_models/mapa_global_view_model.dart',
-        'lib/view/view_models/mapa_pico_view_model.dart',
-        'lib/view/view_models/via_view_model.dart',
-        'lib/view/view_models/registro_cadena_view_model.dart',
-        'lib/view/view_models/secao_caderneta_via_view_model.dart',
-        'lib/view/view_models/hub_perfil_caderneta_view_model.dart',
-        'lib/view/view_models/historico_chuva_pico_view_model.dart',
-        'lib/services/preferencias/controlador_exploracao_clima_beta.dart',
-      ];
-      for (final caminho in arquivosPuros) {
-        final linhasCodigo = File(caminho)
-            .readAsLinesSync()
-            .where((l) => !l.trimLeft().startsWith('//'))
-            .join('\n');
-        expect(
-          linhasCodigo.contains('package:flutter/material.dart'),
-          isFalse,
-          reason: '$caminho não deve importar material.dart',
-        );
-        expect(
-          RegExp(r'\bBuildContext\b').hasMatch(linhasCodigo),
-          isFalse,
-          reason: '$caminho não deve depender de BuildContext',
-        );
+      final pubspec = File('pubspec.yaml').readAsStringSync();
+      expect(
+        RegExp(r'^\s*(?:mocktail|mockito)\s*:', multiLine: true).hasMatch(
+          pubspec,
+        ),
+        isFalse,
+        reason: 'pubspec.yaml não pode declarar mocktail ou mockito.',
+      );
+      expect(
+        Directory('test/mocks').existsSync(),
+        isFalse,
+        reason: 'O diretório legado test/mocks/ não deve existir.',
+      );
+
+      final violacoesMock = <String>[];
+      final fakesSemTeste = <String>[];
+
+      for (final arquivo in listarArquivosDart('test')) {
+        final caminho = arquivo.path.replaceAll('\\', '/');
+        if (caminho.endsWith('_fake.dart')) {
+          final caminhoTesteFake =
+              '${caminho.substring(0, caminho.length - '_fake.dart'.length)}_fake_test.dart';
+          if (!File(caminhoTesteFake).existsSync()) {
+            fakesSemTeste.add('$caminho (esperado: $caminhoTesteFake)');
+          }
+        }
+
+        final codigo = removerComentariosLinha(arquivo);
+        for (final match in regexImport.allMatches(codigo)) {
+          final importado = match.group(1)!;
+          if (importado.startsWith('package:mocktail/') ||
+              importado.startsWith('package:mockito/')) {
+            violacoesMock.add('$caminho importa $importado');
+          }
+        }
+        if (caminho != 'test/architecture/isolamento_mvvm_modulos_test.dart' &&
+            regexHerancaMock.hasMatch(codigo)) {
+          violacoesMock.add('$caminho declara classe Mock dinâmica');
+        }
       }
+
+      expect(
+        violacoesMock,
+        isEmpty,
+        reason:
+            'Proibido uso de frameworks de mock na suíte de testes:\n'
+            '${violacoesMock.join('\n')}',
+      );
+      expect(
+        fakesSemTeste,
+        isEmpty,
+        reason:
+            'Toda biblioteca *_fake.dart deve possuir seu *_fake_test.dart espelhado:\n'
+            '${fakesSemTeste.join('\n')}',
+      );
     },
   );
 }

@@ -13,7 +13,6 @@ lib/view/
 │   ├── funcoes_home.dart                 - Seções (incluindo SecaoCroquisSalvosHome condicional) e abertura de croquis da Home
 │   ├── funcoes_explorar.dart             - Lista, ordenação e progresso de download do Explorar
 │   ├── pico_functions.dart               - Cabeçalhos, cartões e PicoSearchDelegate
-│   ├── grupo_functions.dart              - Listagem de subsetores de um grupo
 │   ├── setor_functions.dart              - Itens de vias e rótulos de setor
 │   ├── via_functions.dart                - CorpoDetalhesVia e conversão de graus/proteções
 │   ├── meus_croquis_functions.dart       - Lista de croquis baixados
@@ -22,8 +21,7 @@ lib/view/
 │   ├── funcoes_caderneta.dart            - Histórico de ascensões e confirmação de exclusão
 │   ├── funcoes_configuracoes.dart        - Tema, preferências e conexão com Editor Desktop
 │   ├── sobre_time_functions.dart         - Cartões e dados dos integrantes
-│   ├── gps_functions.dart                - Auxiliares da tela de GPS
-│   ├── markdown_offline.dart             - Renderizador Markdown com leitura de imagens em disco
+│   ├── markdown_offline.dart             - Renderizador Markdown com leitura de imagens via `ResolvedorMidiaViewModel`
 │   ├── sintaxe_tag_small.dart            - Parser da tag <small> em Markdown
 │   ├── construtor_elemento_small.dart    - Renderização da tag <small> (escala 80%)
 │   └── mapa/
@@ -54,8 +52,23 @@ lib/view/
     ├── mapa_pico_view_model.dart         - Coordenadas e título de pico para o Google Maps
     ├── card_croqui_view_model.dart       - Dados de apresentação de cartões de croqui
     ├── pico_proximo_view_model.dart      - Distância geográfica até o usuário e status offline
-    ├── comunidade_view_model.dart        - Links comunitários
-    └── configuracoes_view_model.dart     - Preferências e modo de desenvolvedor
+    ├── comunidade_view_model.dart        - Links comunitários reativos (`ChangeNotifier`)
+    ├── configuracoes_view_model.dart     - Preferências e modo de desenvolvedor
+    ├── orquestrador_sincronizacao_abertura_view_model.dart - Resultados tipados de sincronização manual/serving e abertura de croquis
+    ├── resolvedor_midia_view_model.dart  - Resolução e pré-carregamento desacoplado de imagens para Dumb UI
+    ├── telemetria_ui_view_model.dart     - Telemetria visual, links externos auditados e métricas pós-frame
+    ├── exploracao_croqui_view_model.dart - Estado compartilhado de filtros, tradução e compartilhamento de Setores/Grupo/Setor
+    ├── conexao_servidor_view_model.dart  - Conexão híbrida, ativação e limpeza de sessões do Editor Desktop / Prévia
+    ├── busca_global_view_model.dart      - Estado, debounce e índice `Fuzzy` memoizado da Busca Global
+    ├── coletor_itens_busca_global.dart   - Coletor unificado de entidades de `catalogo.db`, sessão online e resumos para a Busca Global
+    ├── mapa_interativo_view_model.dart   - Resolução de referências, feedback ativo, imagem e métricas do `MapaInterativoPage`
+    ├── portao_conta_exclusao_agendada_view_model.dart - Reconciliação com rate-limit e bloqueio de carência de exclusão
+    ├── migracao_banco_view_model.dart    - Orquestração e auto-retry reativo da tela de migração de banco
+    ├── termos_de_uso_view_model.dart     - Carregamento por idioma, carimbo de aceite e links dos Termos de Uso
+    ├── verificador_versao_app_view_model.dart - Verificação não bloqueante de versão (`hard`/`soft`/`recommended`)
+    ├── compartilhamento_entidade_view_model.dart - Captura PNG de Stories e link rápido do modal de compartilhamento
+    ├── controlador_sessao_modais_view_model.dart - Travas de reentrância e janela diária local dos modais globais
+    └── banner_modo_experimental_view_model.dart - Notificadores de modo experimental e pulso de Live Reload
 ```
 
 ---
