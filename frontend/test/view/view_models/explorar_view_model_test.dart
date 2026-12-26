@@ -30,9 +30,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../fakes/cliente_clima_altimetria_fake.dart';
-import '../../mocks/mock_app_logger.dart';
-import '../../mocks/mock_geolocator_platform.dart';
-import '../../mocks/mock_telemetria.dart';
+import '../../fakes/app_logger_fake.dart';
+import '../../fakes/geolocator_platform_fake.dart';
+import '../../fakes/telemetria_service_fake.dart';
 
 class _LocalizadorCacheExplosivo extends LocalizadorGpsUsuario {
   const _LocalizadorCacheExplosivo();
@@ -73,7 +73,7 @@ void main() {
   late DatasetRepository repositorio;
   late SyncService servicoSync;
   late EditorDeCroqui editor;
-  late MockTelemetryService mockTelemetria;
+  late TelemetriaServiceFake mockTelemetria;
   late ServicoClimaAltimetria servicoClima;
   late ClienteClimaAltimetriaFake fakeClima;
   late ControladorExploracaoClimaBeta prefBetaAtiva;
@@ -94,7 +94,7 @@ void main() {
       repositorioCatalogo: repoCatalogo,
     );
     servicoSync = SyncService(datasetRepository: repositorio);
-    mockTelemetria = MockTelemetryService();
+    mockTelemetria = TelemetriaServiceFake();
     TelemetryService.instance = mockTelemetria;
 
     fakeClima = ClienteClimaAltimetriaFake(
@@ -157,8 +157,10 @@ void main() {
 
   tearDown(() async {
     ControladorExploracaoClimaBeta.instancia.restaurarPadraoEmMemoria();
+    await viewModel.aguardarTarefasPendentes();
     viewModel.dispose();
     servicoClima.dispose();
+    ServicoClimaAltimetria.redefinirParaTestes();
     await repoCatalogo.fechar();
     if (tempDir.existsSync()) {
       try {
@@ -400,12 +402,8 @@ void main() {
           ],
           croquisBaixados: [Croqui(id: 'p_igarape', nome: 'Pedra Grande')],
         );
-        // Aguarda a sincronizacao seletiva automatica disparada ao detectar picos novos no dataset
-        for (var i = 0;
-            i < 40 && viewModel.obterAltitudePico('p_igarape') == null;
-            i++) {
-          await Future<void>.delayed(const Duration(milliseconds: 25));
-        }
+        // Aguarda determinísticamente a sincronização seletiva automática disparada ao detectar picos novos no dataset
+        await viewModel.aguardarTarefasPendentes();
 
         viewModel.atualizarLocalizacaoUsuario(-20.00, -44.00);
 
@@ -532,36 +530,34 @@ void main() {
           telemetria: mockTelemetria,
           servicoClima: servicoRadarOportunista,
           preferenciaBeta: prefBetaAtiva,
-          intervaloAtualizacaoClima: const Duration(milliseconds: 40),
+          intervaloAtualizacaoClima: const Duration(milliseconds: 15),
         );
-        for (
-          var i = 0;
-          i < 30 && fakeRadarOportunista.totalChamadas < 1;
-          i++
-        ) {
-          await Future<void>.delayed(const Duration(milliseconds: 20));
-        }
+        await vmRadarOportunista.aguardarTarefasPendentes();
         await servicoRadarOportunista.sincronizarSeNecessario();
         final chamadasAntesBotaoRadar = fakeRadarOportunista.totalChamadas;
         relogioRadar = DateTime.utc(2026, 11, 25, 13, 11);
+        final segundoTickRadar = Completer<void>();
+        fakeRadarOportunista.aoBuscarSnapshot = (total) {
+          if (total >= chamadasAntesBotaoRadar + 2 &&
+              !segundoTickRadar.isCompleted) {
+            segundoTickRadar.complete();
+          }
+        };
         vmRadarOportunista.definirRadarClimaMapaAtivo(true);
-        for (
-          var i = 0;
-          i < 40 &&
-              fakeRadarOportunista.totalChamadas < chamadasAntesBotaoRadar + 2;
-          i++
-        ) {
-          await Future<void>.delayed(const Duration(milliseconds: 20));
-        }
+        expect(vmRadarOportunista.atualizacaoPeriodicaClimaAtiva, isTrue);
+        await segundoTickRadar.future.timeout(const Duration(seconds: 5));
+        await vmRadarOportunista.aguardarTarefasPendentes();
+        fakeRadarOportunista.aoBuscarSnapshot = null;
         // Dispara sincronização imediata ao ativar + atualização periódica automática
         expect(
           fakeRadarOportunista.totalChamadas,
           greaterThanOrEqualTo(chamadasAntesBotaoRadar + 2),
         );
         vmRadarOportunista.definirRadarClimaMapaAtivo(false);
+        expect(vmRadarOportunista.atualizacaoPeriodicaClimaAtiva, isFalse);
+        await vmRadarOportunista.aguardarTarefasPendentes();
         await servicoRadarOportunista.sincronizarSeNecessario();
         final chamadasAposDesligar = fakeRadarOportunista.totalChamadas;
-        await Future<void>.delayed(const Duration(milliseconds: 80));
         expect(fakeRadarOportunista.totalChamadas, equals(chamadasAposDesligar));
         vmRadarOportunista.dispose();
         servicoRadarOportunista.dispose();
@@ -575,6 +571,7 @@ void main() {
             provedorDiretorioBase: () async => '${tempDir.path}/beta_gate',
           ),
           fonteRemota: fakeClimaBeta,
+          relogioUtc: () => DateTime.utc(2026, 11, 25, 14),
         );
         final prefDinamica = ControladorExploracaoClimaBeta.criarIsolado();
         final vmBeta = ExplorarViewModel(
@@ -583,16 +580,16 @@ void main() {
           servicoClima: servicoClimaBeta,
           preferenciaBeta: prefDinamica,
         );
+        await vmBeta.aguardarTarefasPendentes();
         vmBeta.atualizarLocalizacaoUsuario(-19.92, -43.94);
         vmBeta.alterarTermoBusca('Pedra');
-        await Future<void>.delayed(const Duration(milliseconds: 25));
         expect(vmBeta.globoClimaBetaAtivo, isFalse);
         expect(fakeClimaBeta.totalChamadas, equals(0));
         expect(vmBeta.sugestoesBuscaComLocalizacao, isEmpty);
 
         // Ao ativar o toggle nas Configurações, hidrata clima reativamente e habilita sugestões de rota
         await prefDinamica.definirAtivo(true);
-        await Future<void>.delayed(const Duration(milliseconds: 35));
+        await vmBeta.aguardarTarefasPendentes();
         expect(vmBeta.globoClimaBetaAtivo, isTrue);
         expect(fakeClimaBeta.totalChamadas, greaterThanOrEqualTo(1));
         vmBeta.definirRadarClimaMapaAtivo(true);
@@ -715,7 +712,7 @@ void main() {
     test(
       'obterLocalizacaoTempoReal hidrata cache previo e trata GPS desligado, permissoes negadas, fallback lastKnown e sucesso',
       () async {
-        final geo = MockGeolocatorPlatform();
+        final geo = GeolocatorPlatformFake();
         GeolocatorPlatform.instance = geo;
 
         SharedPreferences.setMockInitialValues({
@@ -730,7 +727,7 @@ void main() {
           servicoClima: servicoClima,
         );
         addTearDown(vmGps.dispose);
-        await Future<void>.delayed(const Duration(milliseconds: 30));
+        await vmGps.aguardarTarefasPendentes();
         expect(vmGps.latitudeUsuario, closeTo(-19.92, 0.001));
         expect(vmGps.longitudeUsuario, closeTo(-43.94, 0.001));
 
@@ -749,7 +746,7 @@ void main() {
           servicoClima: servicoClima,
         );
         addTearDown(vmSemCache.dispose);
-        await Future<void>.delayed(const Duration(milliseconds: 25));
+        await vmSemCache.aguardarTarefasPendentes();
         final resDesligado = await vmSemCache.obterLocalizacaoTempoReal();
         expect(resDesligado.coordenada, isNull);
         expect(resDesligado.aviso, contains('GPS'));
@@ -980,7 +977,7 @@ void main() {
           preferenciaBeta: pref,
         );
         addTearDown(vmOff.dispose);
-        await Future<void>.delayed(const Duration(milliseconds: 30));
+        await vmOff.aguardarTarefasPendentes();
 
         expect(vmOff.globoClimaBetaAtivo, isFalse);
         expect(clienteIsolado.totalChamadas, equals(0));
@@ -998,13 +995,14 @@ void main() {
 
         // Liga o modo experimental: hidrata clima, libera radar e sugestões de rota 3D
         await pref.definirAtivo(true);
-        await Future<void>.delayed(const Duration(milliseconds: 35));
+        await vmOff.aguardarTarefasPendentes();
         expect(vmOff.globoClimaBetaAtivo, isTrue);
         expect(clienteIsolado.totalChamadas, equals(1));
         expect(vmOff.sugestoesBuscaComLocalizacao, isNotEmpty);
 
         vmOff.definirRadarClimaMapaAtivo(true);
         expect(vmOff.radarClimaMapaAtivo, isTrue);
+        await vmOff.aguardarTarefasPendentes();
 
         // Desliga novamente: cancela radar e sugestões 3D mas preserva filtros clássicos ativos
         await pref.definirAtivo(false);
@@ -1022,7 +1020,7 @@ void main() {
     test(
       'supervisiona tarefas unawaited de inicialização e hidratação de clima reportando ao AppLogger sem vazar erro na Zone',
       () async {
-        final mockLogger = MockAppLogger();
+        final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;
         addTearDown(AppLogger.resetForTesting);
 
@@ -1048,10 +1046,10 @@ void main() {
             preferenciaBeta: pref,
           );
           addTearDown(vm.dispose);
-          await Future<void>.delayed(const Duration(milliseconds: 40));
+          await vm.aguardarTarefasPendentes();
 
           await pref.definirAtivo(true);
-          await Future<void>.delayed(const Duration(milliseconds: 40));
+          await vm.aguardarTarefasPendentes();
         }, (erro, _) {
           errosZona.add(erro);
         });

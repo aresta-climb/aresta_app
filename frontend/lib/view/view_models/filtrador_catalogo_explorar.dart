@@ -1,12 +1,17 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:math' as math;
 import 'package:fuzzy/fuzzy.dart';
 
+import '../../data/modelos/modelos_clima_pico.dart';
+import '../../data/modelos/modelos_rede_viaria_aresta.dart';
 import '../../services/dataset/modelos/metadados_indice.dart';
 import '../../services/repositorio_dataset.dart';
 import '../../widgets/carrossel_picos_proximos.dart';
+import '../../widgets/explorar/componentes_marcador_globo.dart';
 import '../function_library/biblioteca_funcoes_comuns.dart';
+import '../function_library/funcoes_explorar.dart';
 import '../function_library/funcoes_home.dart';
 import 'card_croqui_view_model.dart';
 import 'explorar_view_model.dart';
@@ -244,5 +249,93 @@ abstract final class FiltradorCatalogoExplorar {
         distanciaRotaKm: distanciaRotaKm,
       );
     }).toList();
+  }
+
+  /// Constrói o mapa indexado de proximidade geográfica/viária por `id` de pico.
+  static Map<String, PicoProximo> construirMapaProximidade({
+    required double userLat,
+    required double userLon,
+    required List<MetadadosIndice> todosPicos,
+    required CalculadoraDistanciaEstrada? calculadoraDistancia,
+  }) {
+    final calculados = calcularPicosMaisProximos(
+      userLat: userLat,
+      userLon: userLon,
+      picosDisponiveis: todosPicos,
+      limite: null,
+      calculadoraDistancia: calculadoraDistancia,
+    );
+    return <String, PicoProximo>{
+      for (final item in calculados) item.id: item,
+    };
+  }
+
+  /// Projeta os picos filtrados em marcadores visuais imutáveis para renderização na superfície do globo.
+  static List<MarcadorPicoGlobo> projetarMarcadoresGlobo({
+    required List<MetadadosIndice> picosFiltrados,
+    required bool radarClimaMapaAtivo,
+    required CotaAltimetricaPico? Function(String picoId) obterCota,
+    required EstadoUmidadePico Function(String picoId) obterUmidade,
+  }) =>
+      [
+        for (final m in picosFiltrados)
+          if (m.latitude != null && m.longitude != null)
+            construirMarcadorGloboPico(
+              id: m.id,
+              nome: m.nome,
+              caminhoRelativo: m.caminhoRelativo,
+              estado: m.estado,
+              latitude: m.latitude!,
+              longitude: m.longitude!,
+              cota: obterCota(m.id),
+              umidade: radarClimaMapaAtivo
+                  ? obterUmidade(m.id)
+                  : const EstadoUmidadePico.seco(),
+            ),
+      ];
+
+  /// Projeta referências topográficas e viárias imutáveis de todo o catálogo ativo.
+  static List<PicoRelevoReferencia> projetarReferenciasRelevo({
+    required List<MetadadosIndice> metadadosDisponiveis,
+    required CotaAltimetricaPico? Function(String picoId) obterCota,
+  }) =>
+      List<PicoRelevoReferencia>.unmodifiable([
+        for (final m in metadadosDisponiveis)
+          if (m.id.isNotEmpty && m.latitude != null && m.longitude != null)
+            construirMarcadorGloboPico(
+              id: m.id,
+              nome: m.nome,
+              caminhoRelativo: m.caminhoRelativo,
+              estado: m.estado,
+              latitude: m.latitude!,
+              longitude: m.longitude!,
+              cota: obterCota(m.id),
+              umidade: const EstadoUmidadePico.seco(),
+            ).paraReferenciaRelevo(),
+      ]);
+
+  /// Calcula o destino geográfico e o nível de detalhe alvo para voar até um pico selecionado na gaveta.
+  static ({
+    double latitude,
+    double longitude,
+    double? altitudeBaseMetros,
+    double destinoLod,
+  })? calcularDestinoVooPico({
+    required String picoId,
+    required List<MetadadosIndice> picosFiltrados,
+    required double lodAtual,
+    required CotaAltimetricaPico? Function(String picoId) obterCota,
+  }) {
+    for (final m in picosFiltrados) {
+      if (m.id != picoId) continue;
+      if (m.latitude == null || m.longitude == null) return null;
+      return (
+        latitude: m.latitude!,
+        longitude: m.longitude!,
+        altitudeBaseMetros: obterCota(picoId)?.altitudeBaseMetros.toDouble(),
+        destinoLod: lodAtual >= 2.25 ? 3.65 : math.max(2.35, lodAtual),
+      );
+    }
+    return null;
   }
 }

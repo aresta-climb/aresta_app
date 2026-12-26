@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
+import 'package:frontend/data/modelos/modelos_clima_pico.dart';
 import 'package:frontend/services/dataset/modelos/metadados_indice.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/view/view_models/explorar_view_model.dart';
@@ -252,6 +254,66 @@ void main() {
           ordem: OrdemOrdenacaoPico.proximidade,
         ).map((m) => m.id),
         equals(['b']),
+      );
+    });
+
+    test('projeta marcadores do globo, referências de relevo, proximidade e destino de voo', () {
+      final comCoord = ResumoCroqui(
+        id: 'p_ig',
+        nome: 'Pedra Grande',
+        estado: 'MG',
+        caminhoRelativo: 'mg/igarape/compilado.binarypb',
+        localizacao: Coordenada(latitude: -200700000, longitude: -443000000),
+      );
+      final semCoord = criarPico(id: 'p_sem', nome: 'Sem Coord');
+      final lista = [comCoord, semCoord];
+
+      final mapaProx = FiltradorCatalogoExplorar.construirMapaProximidade(
+        userLat: -19.92,
+        userLon: -43.94,
+        todosPicos: lista,
+        calculadoraDistancia: null,
+      );
+      expect(mapaProx.keys, equals(['p_ig']));
+
+      const cota = CotaAltimetricaPico(
+        altitudeBaseMetros: 980,
+        altitudePicoMetros: 1430,
+      );
+      final marcadores = FiltradorCatalogoExplorar.projetarMarcadoresGlobo(
+        picosFiltrados: lista,
+        radarClimaMapaAtivo: true,
+        obterCota: (id) => id == 'p_ig' ? cota : null,
+        obterUmidade: (_) => const EstadoUmidadePico.semMedicao(),
+      );
+      expect(marcadores.single.id, equals('p_ig'));
+      expect(
+        marcadores.single.umidade.nivel,
+        equals(NivelUmidadePico.semMedicao),
+      );
+
+      final refs = FiltradorCatalogoExplorar.projetarReferenciasRelevo(
+        metadadosDisponiveis: lista,
+        obterCota: (id) => id == 'p_ig' ? cota : null,
+      );
+      expect(refs.single.altitudePicoMetros, equals(1430));
+
+      final voo = FiltradorCatalogoExplorar.calcularDestinoVooPico(
+        picoId: 'p_ig',
+        picosFiltrados: lista,
+        lodAtual: 1.0,
+        obterCota: (id) => id == 'p_ig' ? cota : null,
+      );
+      expect(voo?.destinoLod, closeTo(2.35, 1e-4));
+      expect(voo?.altitudeBaseMetros, equals(980.0));
+      expect(
+        FiltradorCatalogoExplorar.calcularDestinoVooPico(
+          picoId: 'p_sem',
+          picosFiltrados: lista,
+          lodAtual: 1.0,
+          obterCota: (_) => null,
+        ),
+        isNull,
       );
     });
   });

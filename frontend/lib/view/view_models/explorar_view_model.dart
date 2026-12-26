@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:async';
-import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
 import '../../data/modelos/modelos_clima_pico.dart';
@@ -21,7 +20,6 @@ import '../../services/repositorio_dataset.dart';
 import '../../widgets/carrossel_picos_proximos.dart';
 import '../../widgets/explorar/componentes_marcador_globo.dart';
 import '../function_library/funcoes_explorar.dart';
-import '../function_library/funcoes_home.dart' show calcularPicosMaisProximos;
 import 'card_croqui_view_model.dart';
 import 'filtrador_catalogo_explorar.dart';
 import 'historico_chuva_pico_view_model.dart';
@@ -93,6 +91,7 @@ class ExplorarViewModel extends ChangeNotifier {
   int _sequenciaRotaBusca = 0;
   Timer? _timerDebounce;
   Timer? _timerAtualizacaoClima;
+  Future<void>? _tarefaAuxiliarEmAndamento;
   bool _descartado = false;
 
   ExplorarViewModel({
@@ -116,11 +115,51 @@ class ExplorarViewModel extends ChangeNotifier {
     ControladorIdiomaApp.instancia.notificadorIdioma.addListener(_notificarSeAtivo);
     _preferenciaBeta.notificadorAtivo.addListener(_aoAlterarPreferenciaBeta);
     _servicoClima.addListener(_aoAtualizarClima);
-    AppLogger.instance.supervisionar(
+    _supervisionarTarefa(
       _inicializarDadosAuxiliares(),
       '[ExplorarViewModel] Falha ao inicializar dados auxiliares',
       classificarRede: true,
     );
+  }
+
+  /// Registra e supervisiona uma tarefa assíncrona reativa para que sua conclusão
+  /// possa ser aguardada de forma determinística via [aguardarTarefasPendentes].
+  void _supervisionarTarefa(
+    Future<void> tarefa,
+    String contexto, {
+    bool classificarRede = false,
+  }) {
+    AppLogger.instance.supervisionar(
+      tarefa,
+      contexto,
+      classificarRede: classificarRede,
+    );
+    final anterior = _tarefaAuxiliarEmAndamento;
+    late final Future<void> encadeada;
+    encadeada = () async {
+      if (anterior != null) {
+        await anterior;
+      }
+      try {
+        await tarefa;
+      } catch (_) {
+        // Exceção já capturada e reportada por AppLogger.instance.supervisionar.
+      } finally {
+        if (identical(_tarefaAuxiliarEmAndamento, encadeada)) {
+          _tarefaAuxiliarEmAndamento = null;
+        }
+      }
+    }();
+    _tarefaAuxiliarEmAndamento = encadeada;
+  }
+
+  /// Aguarda deterministicamente a conclusão de todas as tarefas assíncronas reativas
+  /// disparadas em segundo plano por este ViewModel (hidratação inicial, catálogo e clima).
+  Future<void> aguardarTarefasPendentes() async {
+    while (_tarefaAuxiliarEmAndamento != null) {
+      final atual = _tarefaAuxiliarEmAndamento!;
+      await atual;
+    }
   }
 
   /// Indica se o usuário habilitou nas Configurações o novo modo Globo 3D + Clima Beta.
@@ -157,7 +196,7 @@ class ExplorarViewModel extends ChangeNotifier {
       _timerAtualizacaoClima = null;
       _radarClimaMapaAtivo = false;
     } else {
-      AppLogger.instance.supervisionar(
+      _supervisionarTarefa(
         _hidratarClimaSeBetaAtivo(),
         '[ExplorarViewModel] Falha ao hidratar clima ao ativar modo experimental',
         classificarRede: true,
@@ -196,7 +235,7 @@ class ExplorarViewModel extends ChangeNotifier {
     }
   }
 
-  void _aoMudarCatalogo() => AppLogger.instance.supervisionar(
+  void _aoMudarCatalogo() => _supervisionarTarefa(
         recarregarPerfisGrauCatalogo(),
         '[ExplorarViewModel] Falha ao recarregar perfis de grau do catálogo',
       );
@@ -210,7 +249,7 @@ class ExplorarViewModel extends ChangeNotifier {
 
   void _dispararSincronizacaoClimaOportunista({bool forcar = false}) {
     if (!_preferenciaBeta.ativo || !_servicoClima.inicializado || _descartado) return;
-    AppLogger.instance.supervisionar(
+    _supervisionarTarefa(
       _servicoClima.sincronizarSeNecessario(forcar: forcar, idsPicosCatalogo: _idsPicosComCoordenada),
       '[ExplorarViewModel] Falha na sincronização oportunista de clima',
       classificarRede: true,
@@ -366,6 +405,10 @@ class ExplorarViewModel extends ChangeNotifier {
   /// Indica se o botão opcional de bolhas de chuva/fogo na seção `Mapa` está ligado (inicia sempre desligado).
   bool get radarClimaMapaAtivo => _radarClimaMapaAtivo;
 
+  /// Indica se o temporizador periódico de renovação automática do radar está agendado.
+  bool get atualizacaoPeriodicaClimaAtiva =>
+      _timerAtualizacaoClima?.isActive ?? false;
+
   /// Liga ou desliga a visualização opcional das bolhas de chuva e incêndio sobre o mapa,
   /// sincronizando imediatamente ao ativar e renovando automaticamente a cada 10 minutos.
   void definirRadarClimaMapaAtivo(bool ativo) {
@@ -405,22 +448,13 @@ class ExplorarViewModel extends ChangeNotifier {
 
   Map<String, PicoProximo> _obterProximidadePorId(
     List<MetadadosIndice> todosPicos,
-  ) {
-    final existente = _cacheProximidadePorId;
-    if (existente != null) return existente;
-    final calculados = calcularPicosMaisProximos(
-      userLat: _latitudeUsuario!,
-      userLon: _longitudeUsuario!,
-      picosDisponiveis: todosPicos,
-      limite: null,
-      calculadoraDistancia: repositorioDataset.calculadoraDistanciaEstrada.value,
-    );
-    final mapa = <String, PicoProximo>{
-      for (final item in calculados) item.id: item,
-    };
-    _cacheProximidadePorId = mapa;
-    return mapa;
-  }
+  ) =>
+      _cacheProximidadePorId ??= FiltradorCatalogoExplorar.construirMapaProximidade(
+        userLat: _latitudeUsuario!,
+        userLon: _longitudeUsuario!,
+        todosPicos: todosPicos,
+        calculadoraDistancia: repositorioDataset.calculadoraDistanciaEstrada.value,
+      );
 
   /// Limpa busca e filtros, define ordenação por proximidade e solicita rolagem até o 7º pico.
   void focarSetimoPicoProximo() {
@@ -450,22 +484,12 @@ class ExplorarViewModel extends ChangeNotifier {
     final dataset = repositorioDataset.activeDataset.value;
     if (dataset == null) return const [];
 
-    final assinatura = Object.hash(
-      dataset,
-      _termoBusca,
-      _ordem,
-      Object.hashAllUnordered(_modalidadesAtivas),
-      _minGrauVia,
-      _maxGrauVia,
-      _minGrauBoulder,
-      _maxGrauBoulder,
-      _raioMaximoKm,
-      _apenasSalvosOffline,
-      _latitudeUsuario,
-      _longitudeUsuario,
-      _perfisGrauPorPico,
+    final assinatura = Object.hashAll([
+      dataset, _termoBusca, _ordem, Object.hashAllUnordered(_modalidadesAtivas),
+      _minGrauVia, _maxGrauVia, _minGrauBoulder, _maxGrauBoulder, _raioMaximoKm,
+      _apenasSalvosOffline, _latitudeUsuario, _longitudeUsuario, _perfisGrauPorPico,
       repositorioDataset.calculadoraDistanciaEstrada.value,
-    );
+    ]);
     final cache = _cachePicosFiltrados;
     if (cache != null && _assinaturaCachePicosFiltrados == assinatura) {
       return cache;
@@ -497,22 +521,13 @@ class ExplorarViewModel extends ChangeNotifier {
   }
 
   /// Projeta os picos filtrados em marcadores visuais imutáveis para renderização na superfície do globo.
-  List<MarcadorPicoGlobo> get marcadoresGlobo => [
-        for (final m in picosFiltrados)
-          if (m.latitude != null && m.longitude != null)
-            construirMarcadorGloboPico(
-              id: m.id,
-              nome: m.nome,
-              caminhoRelativo: m.caminhoRelativo,
-              estado: m.estado,
-              latitude: m.latitude!,
-              longitude: m.longitude!,
-              cota: obterCotaAltimetricaPico(m.id),
-              umidade: _radarClimaMapaAtivo
-                  ? obterUmidadePico(m.id)
-                  : const EstadoUmidadePico.seco(),
-            ),
-      ];
+  List<MarcadorPicoGlobo> get marcadoresGlobo =>
+      FiltradorCatalogoExplorar.projetarMarcadoresGlobo(
+        picosFiltrados: picosFiltrados,
+        radarClimaMapaAtivo: _radarClimaMapaAtivo,
+        obterCota: obterCotaAltimetricaPico,
+        obterUmidade: obterUmidadePico,
+      );
 
   /// Referências topográficas e viárias imutáveis de todo o catálogo ativo (invariantes a busca e filtros).
   List<PicoRelevoReferencia> get referenciasRelevoCatalogo {
@@ -520,38 +535,22 @@ class ExplorarViewModel extends ChangeNotifier {
     if (existente != null) return existente;
     final dataset = repositorioDataset.activeDataset.value;
     if (dataset == null) return const [];
-    final construidas = List<PicoRelevoReferencia>.unmodifiable([
-      for (final m in dataset.metadadosDisponiveis)
-        if (m.id.isNotEmpty && m.latitude != null && m.longitude != null)
-          construirMarcadorGloboPico(
-            id: m.id,
-            nome: m.nome,
-            caminhoRelativo: m.caminhoRelativo,
-            estado: m.estado,
-            latitude: m.latitude!,
-            longitude: m.longitude!,
-            cota: obterCotaAltimetricaPico(m.id),
-            umidade: const EstadoUmidadePico.seco(),
-          ).paraReferenciaRelevo(),
-    ]);
+    final construidas = FiltradorCatalogoExplorar.projetarReferenciasRelevo(
+      metadadosDisponiveis: dataset.metadadosDisponiveis,
+      obterCota: obterCotaAltimetricaPico,
+    );
     _cacheReferenciasRelevoCatalogo = construidas;
     return construidas;
   }
 
   /// Calcula o destino geográfico e o nível de detalhe alvo para voar até um pico selecionado na gaveta.
-  ({double latitude, double longitude, double? altitudeBaseMetros, double destinoLod})? calcularDestinoVooPico(String picoId, {required double lodAtual}) {
-    for (final m in picosFiltrados) {
-      if (m.id != picoId) continue;
-      if (m.latitude == null || m.longitude == null) return null;
-      return (
-        latitude: m.latitude!,
-        longitude: m.longitude!,
-        altitudeBaseMetros: obterCotaAltimetricaPico(picoId)?.altitudeBaseMetros.toDouble(),
-        destinoLod: lodAtual >= 2.25 ? 3.65 : math.max(2.35, lodAtual),
+  ({double latitude, double longitude, double? altitudeBaseMetros, double destinoLod})? calcularDestinoVooPico(String picoId, {required double lodAtual}) =>
+      FiltradorCatalogoExplorar.calcularDestinoVooPico(
+        picoId: picoId,
+        picosFiltrados: picosFiltrados,
+        lodAtual: lodAtual,
+        obterCota: obterCotaAltimetricaPico,
       );
-    }
-    return null;
-  }
 
   /// Cartões de apresentação prontos para exibição na gaveta deslizante com badges de distância/viagem.
   List<CardCroquiViewModel> get picosCards {
