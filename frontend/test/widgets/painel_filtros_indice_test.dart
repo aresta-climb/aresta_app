@@ -11,7 +11,7 @@ import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/utils/filtro_grau_escalada.dart';
 import 'package:frontend/widgets/painel_filtros_indice.dart';
-import '../mocks/mock_telemetria.dart';
+import '../fakes/telemetria_service_fake.dart';
 
 void main() {
   Widget criarAmbiente(Widget child) {
@@ -25,7 +25,7 @@ void main() {
 
   group('PainelFiltrosIndice - Widget Tests', () {
     testWidgets('renderiza no modo colapsado com chips dos filtros ativos ao invés de apenas contador', (tester) async {
-      final estado = const EstadoFiltrosIndice(
+      final estado = const EstadoFiltrosUnificado(
         apenasClassicas: true,
         setores: {'Falésia Norte'},
       );
@@ -33,11 +33,11 @@ void main() {
       await tester.pumpWidget(
         criarAmbiente(
           PainelFiltrosIndice(
-            estado: estado,
-            modalidade: 'Esportiva',
+            estadoUnificado: estado,
+            abaAtiva: 'Esportiva',
             setoresDisponiveis: const ['Falésia Norte', 'Face Leste'],
             conquistadoresDisponiveis: const ['Alice', 'Bob'],
-            onFiltrosChanged: (_) {},
+            onFiltrosUnificadosChanged: (_) {},
           ),
         ),
       );
@@ -55,11 +55,11 @@ void main() {
       await tester.pumpWidget(
         criarAmbiente(
           PainelFiltrosIndice(
-            estado: const EstadoFiltrosIndice(),
-            modalidade: 'Esportiva',
+            estadoUnificado: const EstadoFiltrosUnificado(),
+            abaAtiva: 'Esportiva',
             setoresDisponiveis: const ['Setor 1', 'Setor 2'],
             conquistadoresDisponiveis: const ['Carlos'],
-            onFiltrosChanged: (_) {},
+            onFiltrosUnificadosChanged: (_) {},
           ),
         ),
       );
@@ -78,17 +78,17 @@ void main() {
     });
 
     testWidgets('seleciona setor no dropdown adiciona ao estado e renderiza chip com X', (tester) async {
-      EstadoFiltrosIndice? novoEstado;
+      EstadoFiltrosUnificado? novoEstado;
 
       await tester.pumpWidget(
         criarAmbiente(
           PainelFiltrosIndice(
-            estado: const EstadoFiltrosIndice(),
-            modalidade: 'Esportiva',
+            estadoUnificado: const EstadoFiltrosUnificado(),
+            abaAtiva: 'Esportiva',
             setoresDisponiveis: const ['Falésia Central', 'Setor do Bosque'],
             conquistadoresDisponiveis: const [],
             inicialmenteExpandido: true,
-            onFiltrosChanged: (estado) {
+            onFiltrosUnificadosChanged: (estado) {
               novoEstado = estado;
             },
           ),
@@ -108,16 +108,16 @@ void main() {
       expect(novoEstado?.setores.contains('Falésia Central'), isTrue);
 
       // Agora renderiza com o setor selecionado para validar o chip e sua remoção
-      EstadoFiltrosIndice? estadoRemovido;
+      EstadoFiltrosUnificado? estadoRemovido;
       await tester.pumpWidget(
         criarAmbiente(
           PainelFiltrosIndice(
-            estado: const EstadoFiltrosIndice(setores: {'Falésia Central'}),
-            modalidade: 'Esportiva',
+            estadoUnificado: const EstadoFiltrosUnificado(setores: {'Falésia Central'}),
+            abaAtiva: 'Esportiva',
             setoresDisponiveis: const ['Falésia Central', 'Setor do Bosque'],
             conquistadoresDisponiveis: const [],
             inicialmenteExpandido: true,
-            onFiltrosChanged: (estado) {
+            onFiltrosUnificadosChanged: (estado) {
               estadoRemovido = estado;
             },
           ),
@@ -137,17 +137,17 @@ void main() {
     });
 
     testWidgets('seleciona conquistador no dropdown adiciona ao estado e renderiza chip com X', (tester) async {
-      EstadoFiltrosIndice? novoEstado;
+      EstadoFiltrosUnificado? novoEstado;
 
       await tester.pumpWidget(
         criarAmbiente(
           PainelFiltrosIndice(
-            estado: const EstadoFiltrosIndice(),
-            modalidade: 'Esportiva',
+            estadoUnificado: const EstadoFiltrosUnificado(),
+            abaAtiva: 'Esportiva',
             setoresDisponiveis: const ['Setor 1'],
             conquistadoresDisponiveis: const ['Alice', 'Bob'],
             inicialmenteExpandido: true,
-            onFiltrosChanged: (estado) {
+            onFiltrosUnificadosChanged: (estado) {
               novoEstado = estado;
             },
           ),
@@ -168,16 +168,16 @@ void main() {
       expect(novoEstado?.conquistadores.contains('Alice'), isTrue);
 
       // Renderiza com o conquistador ativo e testa remoção com o X
-      EstadoFiltrosIndice? estadoRemovido;
+      EstadoFiltrosUnificado? estadoRemovido;
       await tester.pumpWidget(
         criarAmbiente(
           PainelFiltrosIndice(
-            estado: const EstadoFiltrosIndice(conquistadores: {'Alice'}),
-            modalidade: 'Esportiva',
+            estadoUnificado: const EstadoFiltrosUnificado(conquistadores: {'Alice'}),
+            abaAtiva: 'Esportiva',
             setoresDisponiveis: const ['Setor 1'],
             conquistadoresDisponiveis: const ['Alice', 'Bob'],
             inicialmenteExpandido: true,
-            onFiltrosChanged: (estado) {
+            onFiltrosUnificadosChanged: (estado) {
               estadoRemovido = estado;
             },
           ),
@@ -194,21 +194,21 @@ void main() {
     });
 
     testWidgets('botão limpar redefine todos os filtros ativos', (tester) async {
-      EstadoFiltrosIndice? estadoResetado;
+      EstadoFiltrosUnificado? estadoResetado;
 
       await tester.pumpWidget(
         criarAmbiente(
           PainelFiltrosIndice(
-            estado: const EstadoFiltrosIndice(
+            estadoUnificado: const EstadoFiltrosUnificado(
               apenasClassicas: true,
               setores: {'Setor 1'},
               conquistadores: {'Daniel'},
             ),
-            modalidade: 'Esportiva',
+            abaAtiva: 'Esportiva',
             setoresDisponiveis: const ['Setor 1'],
             conquistadoresDisponiveis: const ['Daniel'],
             inicialmenteExpandido: true,
-            onFiltrosChanged: (estado) {
+            onFiltrosUnificadosChanged: (estado) {
               estadoResetado = estado;
             },
           ),
@@ -231,13 +231,13 @@ void main() {
       await tester.pumpWidget(
         criarAmbiente(
           PainelFiltrosIndice(
-            estado: const EstadoFiltrosIndice(),
-            modalidade: 'Esportiva',
+            estadoUnificado: const EstadoFiltrosUnificado(),
+            abaAtiva: 'Esportiva',
             setoresDisponiveis: const [],
             conquistadoresDisponiveis: const [],
             possuiConquistadores: true,
             inicialmenteExpandido: true,
-            onFiltrosChanged: (_) {},
+            onFiltrosUnificadosChanged: (_) {},
           ),
         ),
       );
@@ -251,15 +251,15 @@ void main() {
       await tester.pumpWidget(
         criarAmbiente(
           PainelFiltrosIndice(
-            estado: const EstadoFiltrosIndice(
+            estadoUnificado: const EstadoFiltrosUnificado(
               setores: {'Setor 1'},
               conquistadores: {'Alice'},
             ),
-            modalidade: 'Esportiva',
+            abaAtiva: 'Esportiva',
             setoresDisponiveis: const ['Setor 1'],
             conquistadoresDisponiveis: const ['Alice'],
             inicialmenteExpandido: true,
-            onFiltrosChanged: (_) {},
+            onFiltrosUnificadosChanged: (_) {},
           ),
         ),
       );
@@ -273,13 +273,13 @@ void main() {
       await tester.pumpWidget(
         criarAmbiente(
           PainelFiltrosIndice(
-            estado: const EstadoFiltrosIndice(),
-            modalidade: 'Boulder',
+            estadoUnificado: const EstadoFiltrosUnificado(),
+            abaAtiva: 'Boulder',
             setoresDisponiveis: const ['Bloco 1'],
             conquistadoresDisponiveis: const [],
             possuiConquistadores: false,
             inicialmenteExpandido: true,
-            onFiltrosChanged: (_) {},
+            onFiltrosUnificadosChanged: (_) {},
           ),
         ),
       );
@@ -289,11 +289,11 @@ void main() {
     });
 
     testWidgets('renderiza chips de grau, setor e conquistador no modo colapsado e permite remoção via X', (tester) async {
-      EstadoFiltrosIndice? novoEstado;
+      EstadoFiltrosUnificado? novoEstado;
 
-      final estado = const EstadoFiltrosIndice(
-        minGrauValor: 705, // 6ºsup
-        maxGrauValor: 1310, // 12a
+      final estado = const EstadoFiltrosUnificado(
+        minGrauPorModalidade: {'Via': 705},
+        maxGrauPorModalidade: {'Via': 1310},
         setores: {'Setor Família I'},
         conquistadores: {'Mecena'},
       );
@@ -301,12 +301,12 @@ void main() {
       await tester.pumpWidget(
         criarAmbiente(
           PainelFiltrosIndice(
-            estado: estado,
-            modalidade: 'Esportiva',
+            estadoUnificado: estado,
+            abaAtiva: 'Esportiva',
             setoresDisponiveis: const ['Setor Família I'],
             conquistadoresDisponiveis: const ['Mecena'],
             inicialmenteExpandido: false,
-            onFiltrosChanged: (e) => novoEstado = e,
+            onFiltrosUnificadosChanged: (e) => novoEstado = e,
           ),
         ),
       );
@@ -324,21 +324,21 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(novoEstado, isNotNull);
-      expect(novoEstado?.minGrauValor, isNull);
-      expect(novoEstado?.maxGrauValor, isNull);
+      expect(novoEstado?.minGrauPorModalidade, isEmpty);
+      expect(novoEstado?.maxGrauPorModalidade, isEmpty);
     });
 
     testWidgets('oculta botão apenas clássicas se temClassicasDisponiveis for falso', (tester) async {
       await tester.pumpWidget(
         criarAmbiente(
           PainelFiltrosIndice(
-            estado: const EstadoFiltrosIndice(),
-            modalidade: 'Esportiva',
+            estadoUnificado: const EstadoFiltrosUnificado(),
+            abaAtiva: 'Esportiva',
             setoresDisponiveis: const ['Setor 1'],
             conquistadoresDisponiveis: const ['Alice'],
             temClassicasDisponiveis: false,
             inicialmenteExpandido: true,
-            onFiltrosChanged: (_) {},
+            onFiltrosUnificadosChanged: (_) {},
           ),
         ),
       );
@@ -351,13 +351,13 @@ void main() {
       await tester.pumpWidget(
         criarAmbiente(
           PainelFiltrosIndice(
-            estado: const EstadoFiltrosIndice(),
-            modalidade: 'Esportiva',
+            estadoUnificado: const EstadoFiltrosUnificado(),
+            abaAtiva: 'Esportiva',
             setoresDisponiveis: const ['Setor 1'],
             conquistadoresDisponiveis: const ['Alice'],
             temClassicasDisponiveis: true,
             inicialmenteExpandido: true,
-            onFiltrosChanged: (_) {},
+            onFiltrosUnificadosChanged: (_) {},
           ),
         ),
       );
@@ -368,10 +368,10 @@ void main() {
   });
 
   group('PainelFiltrosIndice - Telemetria', () {
-    late MockTelemetryService mockTelemetry;
+    late TelemetriaServiceFake mockTelemetry;
 
     setUp(() {
-      mockTelemetry = MockTelemetryService();
+      mockTelemetry = TelemetriaServiceFake();
       TelemetryService.instance = mockTelemetry;
     });
 
@@ -380,11 +380,11 @@ void main() {
         criarAmbiente(
           PainelFiltrosIndice(
             cragId: 'crag_pedra',
-            estado: const EstadoFiltrosIndice(),
-            modalidade: 'Esportiva',
+            estadoUnificado: const EstadoFiltrosUnificado(),
+            abaAtiva: 'Esportiva',
             setoresDisponiveis: const ['Setor 1'],
             conquistadoresDisponiveis: const [],
-            onFiltrosChanged: (_) {},
+            onFiltrosUnificadosChanged: (_) {},
           ),
         ),
       );
@@ -417,12 +417,12 @@ void main() {
         criarAmbiente(
           PainelFiltrosIndice(
             cragId: 'crag_pedra',
-            estado: const EstadoFiltrosIndice(),
-            modalidade: 'Esportiva',
+            estadoUnificado: const EstadoFiltrosUnificado(),
+            abaAtiva: 'Esportiva',
             setoresDisponiveis: const ['Setor Alpha'],
             conquistadoresDisponiveis: const [],
             inicialmenteExpandido: true,
-            onFiltrosChanged: (_) {},
+            onFiltrosUnificadosChanged: (_) {},
           ),
         ),
       );
@@ -446,12 +446,12 @@ void main() {
         criarAmbiente(
           PainelFiltrosIndice(
             cragId: 'crag_pedra',
-            estado: const EstadoFiltrosIndice(),
-            modalidade: 'Esportiva',
+            estadoUnificado: const EstadoFiltrosUnificado(),
+            abaAtiva: 'Esportiva',
             setoresDisponiveis: const [],
             conquistadoresDisponiveis: const ['Carlos'],
             inicialmenteExpandido: true,
-            onFiltrosChanged: (_) {},
+            onFiltrosUnificadosChanged: (_) {},
           ),
         ),
       );
@@ -476,13 +476,13 @@ void main() {
         criarAmbiente(
           PainelFiltrosIndice(
             cragId: 'crag_pedra',
-            estado: const EstadoFiltrosIndice(apenasClassicas: false),
-            modalidade: 'Esportiva',
+            estadoUnificado: const EstadoFiltrosUnificado(apenasClassicas: false),
+            abaAtiva: 'Esportiva',
             setoresDisponiveis: const [],
             conquistadoresDisponiveis: const [],
             temClassicasDisponiveis: true,
             inicialmenteExpandido: true,
-            onFiltrosChanged: (_) {},
+            onFiltrosUnificadosChanged: (_) {},
           ),
         ),
       );
@@ -504,12 +504,12 @@ void main() {
         criarAmbiente(
           PainelFiltrosIndice(
             cragId: 'crag_pedra',
-            estado: const EstadoFiltrosIndice(),
-            modalidade: 'Esportiva',
+            estadoUnificado: const EstadoFiltrosUnificado(),
+            abaAtiva: 'Esportiva',
             setoresDisponiveis: const [],
             conquistadoresDisponiveis: const [],
             inicialmenteExpandido: true,
-            onFiltrosChanged: (_) {},
+            onFiltrosUnificadosChanged: (_) {},
           ),
         ),
       );
@@ -535,12 +535,12 @@ void main() {
         criarAmbiente(
           PainelFiltrosIndice(
             cragId: 'crag_pedra',
-            estado: const EstadoFiltrosIndice(apenasClassicas: true),
-            modalidade: 'Esportiva',
+            estadoUnificado: const EstadoFiltrosUnificado(apenasClassicas: true),
+            abaAtiva: 'Esportiva',
             setoresDisponiveis: const [],
             conquistadoresDisponiveis: const [],
             inicialmenteExpandido: true,
-            onFiltrosChanged: (_) {},
+            onFiltrosUnificadosChanged: (_) {},
           ),
         ),
       );
@@ -1615,11 +1615,11 @@ void main() {
             child: Scaffold(
               body: PainelFiltrosIndice(
                 cragId: 'pedra_bela',
-                estado: const EstadoFiltrosIndice(),
-                modalidade: 'Esportiva',
+                estadoUnificado: const EstadoFiltrosUnificado(),
+                abaAtiva: 'Esportiva',
                 setoresDisponiveis: const ['Setor 1'],
                 conquistadoresDisponiveis: const [],
-                onFiltrosChanged: (_) {},
+                onFiltrosUnificadosChanged: (_) {},
               ),
             ),
           ),
@@ -1664,11 +1664,11 @@ void main() {
             child: Scaffold(
               body: PainelFiltrosIndice(
                 cragId: 'pedra_bela',
-                estado: const EstadoFiltrosIndice(),
-                modalidade: 'Esportiva',
+                estadoUnificado: const EstadoFiltrosUnificado(),
+                abaAtiva: 'Esportiva',
                 setoresDisponiveis: const ['Setor 1'],
                 conquistadoresDisponiveis: const [],
-                onFiltrosChanged: (_) {},
+                onFiltrosUnificadosChanged: (_) {},
               ),
             ),
           ),
@@ -1721,11 +1721,11 @@ void main() {
             child: Scaffold(
               body: PainelFiltrosIndice(
                 cragId: 'pedra_bela',
-                estado: const EstadoFiltrosIndice(),
-                modalidade: 'Esportiva',
+                estadoUnificado: const EstadoFiltrosUnificado(),
+                abaAtiva: 'Esportiva',
                 setoresDisponiveis: const ['Setor 1'],
                 conquistadoresDisponiveis: const [],
-                onFiltrosChanged: (_) {},
+                onFiltrosUnificadosChanged: (_) {},
               ),
             ),
           ),
@@ -1776,11 +1776,11 @@ void main() {
             child: Scaffold(
               body: PainelFiltrosIndice(
                 cragId: 'pedra_bela',
-                estado: const EstadoFiltrosIndice(),
-                modalidade: 'Esportiva',
+                estadoUnificado: const EstadoFiltrosUnificado(),
+                abaAtiva: 'Esportiva',
                 setoresDisponiveis: const ['Setor 1'],
                 conquistadoresDisponiveis: const [],
-                onFiltrosChanged: (_) {},
+                onFiltrosUnificadosChanged: (_) {},
               ),
             ),
           ),
@@ -1915,12 +1915,12 @@ void main() {
       await tester.pumpWidget(
         criarAmbiente(
           PainelFiltrosIndice(
-            estado: const EstadoFiltrosIndice(),
-            modalidade: 'Esportiva',
+            estadoUnificado: const EstadoFiltrosUnificado(),
+            abaAtiva: 'Esportiva',
             setoresDisponiveis: const ['Setor 1'],
             conquistadoresDisponiveis: const [],
             inicialmenteExpandido: true,
-            onFiltrosChanged: (_) {},
+            onFiltrosUnificadosChanged: (_) {},
           ),
         ),
       );
@@ -2059,6 +2059,17 @@ void main() {
       expect(estadoAtual.isModalidadeAtivaNosSetores('Boulder'), isFalse);
       expect(estadoAtual.minGrauPorModalidade.containsKey('Boulder'), isFalse);
       expect(find.text('Modalidade inativa'), findsOneWidget);
+
+      // Reabilitar o chip de Boulder restaura o conjunto completo de modalidades e Limpar na aba Setores zera EstadoFiltrosUnificado
+      await tester.tap(find.widgetWithText(FilterChip, 'Boulder'));
+      await tester.pumpAndSettle();
+      expect(estadoAtual.modalidadesAtivas, isEmpty);
+
+      await tester.tap(find.text('GRAU'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Limpar'));
+      await tester.pumpAndSettle();
+      expect(estadoAtual, equals(const EstadoFiltrosUnificado()));
     });
   });
 }
