@@ -5,7 +5,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import '../services/firebase/app_logger.dart';
+import '../firebase/app_logger.dart';
 
 /// Chave de cache imutável para [ImagemArquivoAresta], incorporando o caminho,
 /// escala e o checksum SHA-256 para invalidação reativa no [ImageCache].

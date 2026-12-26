@@ -5,15 +5,15 @@ import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:frontend/widgets/imagem_arquivo_aresta.dart';
+import 'package:frontend/services/midia/imagem_arquivo_aresta.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
-import '../mocks/mock_app_logger.dart';
+import '../../fakes/app_logger_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory tempDir;
   late File arquivoImagem;
-  late MockAppLogger mockLogger;
+  late AppLoggerFake mockLogger;
 
   // Bytes válidos de PNG de 1x1 pixel transparente
   final bytesPng1 = <int>[
@@ -25,7 +25,7 @@ void main() {
   ];
 
   setUp(() async {
-    mockLogger = MockAppLogger();
+    mockLogger = AppLoggerFake();
     AppLogger.instance = mockLogger;
     tempDir = await Directory.systemTemp.createTemp('aresta_img_widget_test_');
     arquivoImagem = File('${tempDir.path}/imagem_teste.png');
@@ -235,6 +235,29 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 15));
       }
       expect(erroCapturado, isA<StateError>());
+
+      // Sem callback onError local, FlutterError.onError formata informationCollector com Caminho e SHA256
+      FlutterErrorDetails? detalhesFlutterError;
+      final anteriorOnError = FlutterError.onError;
+      FlutterError.onError = (detalhes) {
+        detalhesFlutterError = detalhes;
+      };
+      addTearDown(() => FlutterError.onError = anteriorOnError);
+
+      final completerRelatorio = imgVazia.loadImage(
+        key,
+        (buffer, {getTargetSize}) async => throw StateError('Inalcançável'),
+      );
+      final listenerSemOnError = ImageStreamListener((_, _) {});
+      completerRelatorio.addListener(listenerSemOnError);
+      addTearDown(() => completerRelatorio.removeListener(listenerSemOnError));
+      for (var i = 0; i < 20 && detalhesFlutterError == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 15));
+      }
+      expect(detalhesFlutterError, isNotNull);
+      final textoDiagnostico = detalhesFlutterError.toString();
+      expect(textoDiagnostico, contains('Caminho:'));
+      expect(textoDiagnostico, contains('SHA256: hash_vazio'));
     });
 
     test('ImagemArquivoAresta loadImage com arquivo válido executa decode', () async {

@@ -9,7 +9,7 @@ import '../aresta_api/proto/generated/croqui.pb.dart';
 import '../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../navigation/funcoes_navegacao.dart';
 import '../navigation/arvore_navegacao.dart';
-import 'provedor_imagem_aresta.dart';
+import '../view/view_models/resolvedor_midia_view_model.dart';
 
 class MapaThumbnail extends StatefulWidget {
   final List<Mapa> mapas;
@@ -69,7 +69,7 @@ class _MapaThumbnailState extends State<MapaThumbnail> {
   void _iniciarPreCarregamentoMapasSubsequentes() {
     if (widget.mapas.length <= 1) return;
 
-    final preCarregador = widget.preCarregadorDisco ?? ProvedorImagemAresta.preCarregarNoDisco;
+    final preCarregador = widget.preCarregadorDisco ?? ResolvedorMidiaViewModel.preCarregarNoDisco;
     for (int i = 1; i < widget.mapas.length; i++) {
       final mapa = widget.mapas[i];
       if (mapa.caminhoImagemMapa.isNotEmpty) {
@@ -249,7 +249,7 @@ Future<ImageProvider?> resolveImagePathProvider(
   int? larguraAlvo,
   int? alturaAlvo,
 }) async {
-  return ProvedorImagemAresta.resolver(
+  return ResolvedorMidiaViewModel.resolver(
     picoId: cragId,
     caminho: path,
     larguraAlvo: larguraAlvo,

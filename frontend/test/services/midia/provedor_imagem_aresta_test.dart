@@ -16,10 +16,10 @@ import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:frontend/services/http/sync_service.dart';
-import 'package:frontend/widgets/provedor_imagem_aresta.dart';
-import 'package:frontend/widgets/imagem_arquivo_aresta.dart';
+import 'package:frontend/services/midia/provedor_imagem_aresta.dart';
+import 'package:frontend/services/midia/imagem_arquivo_aresta.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
-import '../mocks/mock_app_logger.dart';
+import '../../fakes/app_logger_fake.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
@@ -40,10 +40,10 @@ void main() {
   late Directory tempDownloadsDir;
   late Directory tempCacheDir;
   late MockPathProviderPlatform mockPlatform;
-  late MockAppLogger mockLogger;
+  late AppLoggerFake mockLogger;
 
   setUp(() async {
-    mockLogger = MockAppLogger();
+    mockLogger = AppLoggerFake();
     AppLogger.instance = mockLogger;
     tempDownloadsDir = await Directory.systemTemp.createTemp('downloads_img_test_');
     tempCacheDir = await Directory.systemTemp.createTemp('cache_img_test_');

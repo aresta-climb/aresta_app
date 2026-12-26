@@ -4,11 +4,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
-import 'package:url_launcher/url_launcher.dart';
-import 'package:frontend/services/firebase/telemetria.dart';
-import 'package:frontend/services/firebase/app_logger.dart';
 import '../../utils/validador_caminho_confinado.dart';
-import '../../widgets/provedor_imagem_aresta.dart';
+import '../view_models/resolvedor_midia_view_model.dart';
+import '../view_models/telemetria_ui_view_model.dart';
 import 'biblioteca_funcoes_comuns.dart';
 import 'construtor_elemento_small.dart';
 import 'sintaxe_tag_small.dart';
@@ -69,32 +67,7 @@ class _OfflineMarkdownState extends State<OfflineMarkdown> {
           builders: {'small': ConstrutorElementoSmall()},
           onTapLink: (text, href, title) async {
             if (href != null) {
-              final uri = Uri.tryParse(href.trim());
-              final esquema = uri?.scheme.toLowerCase();
-              if (uri == null ||
-                  !uri.hasAuthority ||
-                  (esquema != 'https' && esquema != 'http')) {
-                AppLogger.instance.logAviso(
-                  '[OfflineMarkdown] Esquema de link externo bloqueado: $href',
-                );
-                return;
-              }
-              TelemetryService.instance.logLinkExterno(
-                href,
-                'markdown_offline',
-              );
-              try {
-                await launchUrl(
-                  uri,
-                  mode: LaunchMode.externalApplication,
-                );
-              } catch (e, stackTrace) {
-                AppLogger.instance.logError(
-                  'abrir_link_markdown',
-                  error: e,
-                  stackTrace: stackTrace,
-                );
-              }
+              await TelemetriaUiViewModel.abrirLinkMarkdownAuditado(href);
             }
           },
           imageBuilder: (Uri uri, String? title, String? alt) {
@@ -176,7 +149,7 @@ class _OfflineMarkdownState extends State<OfflineMarkdown> {
             final chaveCache = '${widget.cragId}::$path';
             final futuroImagem = _futurosPorCaminho.putIfAbsent(
               chaveCache,
-              () => ProvedorImagemAresta.resolver(
+              () => ResolvedorMidiaViewModel.resolver(
                 picoId: widget.cragId,
                 caminho: path,
               ),

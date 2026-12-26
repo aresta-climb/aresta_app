@@ -16,7 +16,7 @@ import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
-import '../mocks/mock_telemetria.dart';
+import '../fakes/telemetria_service_fake.dart';
 
 final Uint8List kTransparentImage = Uint8List.fromList([
   0x89,
@@ -119,7 +119,7 @@ void main() {
   testWidgets(
     'tocar no MapaThumbnail navega para MapasCarrosselNode sem disparar abrir_mapa duplicado antes da renderização',
     (tester) async {
-      final mockTelemetry = MockTelemetryService();
+      final mockTelemetry = TelemetriaServiceFake();
       TelemetryService.instance = mockTelemetry;
 
       final editor = EditorDeCroqui();

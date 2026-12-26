@@ -6,13 +6,13 @@ import 'dart:isolate';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
-import '../services/repositorio_dataset.dart';
-import '../services/editor_croqui.dart';
-import '../services/firebase/app_logger.dart';
-import '../services/firebase/remote_config.dart';
-import '../services/http/cliente_http_aresta.dart';
-import '../services/http/sync_service.dart';
-import '../utils/validador_caminho_confinado.dart';
+import '../repositorio_dataset.dart';
+import '../editor_croqui.dart';
+import '../firebase/app_logger.dart';
+import '../firebase/remote_config.dart';
+import '../http/cliente_http_aresta.dart';
+import '../http/sync_service.dart';
+import '../../utils/validador_caminho_confinado.dart';
 import 'imagem_arquivo_aresta.dart';
 
 /// Provedor unificado e em camadas para resolução de imagens do ecossistema Aresta.

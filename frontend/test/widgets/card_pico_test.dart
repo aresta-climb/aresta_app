@@ -989,6 +989,22 @@ void main() {
             await tester.pumpWidget(buildTestCard(crag: metadados));
             await tester.pump();
 
+            // Toca no CragCard sem onDownload/onOpen personalizados para exercitar _acaoDownloadPadrao
+            await tester.pumpWidget(
+              MaterialApp(
+                home: Scaffold(
+                  body: CragCard.deMetadados(
+                    metadados: metadados,
+                    downloadingCrags: ValueNotifier(const {}),
+                  ),
+                ),
+              ),
+            );
+            await tester.tap(find.byType(CragCard));
+            await tester.pump();
+            await tester.pumpWidget(buildTestCard(crag: metadados));
+            await tester.pump();
+
             expect(tester.takeException(), isNull);
 
             final containers = tester.widgetList<Container>(
