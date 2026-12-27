@@ -66,11 +66,7 @@ void main() {
 
     tearDown(() {
       RepositorioCadernetaLocal.instancia = null;
-      if (tempDir.existsSync()) {
-        try {
-          tempDir.deleteSync(recursive: true);
-        } catch (_) {}
-      }
+      excluirDiretorioTemporarioSeguro(tempDir);
     });
 
     testWidgets('resolve SettingsNode para SettingsPage', (tester) async {

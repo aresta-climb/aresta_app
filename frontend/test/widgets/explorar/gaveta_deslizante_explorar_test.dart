@@ -20,6 +20,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../fakes/cliente_clima_altimetria_fake.dart';
 import '../../fakes/telemetria_service_fake.dart';
+import '../../fakes/path_provider_platform_fake.dart';
 
 void main() {
   sqfliteFfiInit();
@@ -127,11 +128,7 @@ void main() {
     viewModel.dispose();
     servicoClima.dispose();
     await catalogo.fechar();
-    if (await dirTemp.exists()) {
-      try {
-        await dirTemp.delete(recursive: true);
-      } catch (_) {}
-    }
+    excluirDiretorioTemporarioSeguro(dirTemp);
   });
 
   group('GavetaDeslizanteExplorar', () {

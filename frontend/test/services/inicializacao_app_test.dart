@@ -72,11 +72,7 @@ void main() {
 
   tearDown(() async {
     SyncService.baseUrlOverride = null;
-    if (dirTemp.existsSync()) {
-      try {
-        dirTemp.deleteSync(recursive: true);
-      } catch (_) {}
-    }
+    excluirDiretorioTemporarioSeguro(dirTemp);
   });
 
   group('Gestão de Memória e Vitals (configurarGestaoMemoria)', () {

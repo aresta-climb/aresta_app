@@ -103,7 +103,7 @@ void main() {
       expect(card.salvoOffline, isFalse);
       expect(card.checksumSha256, 'hash_cipo');
 
-      const vmComMiniaturaCustom = MapaPicoViewModel.deValores(
+      final vmComMiniaturaCustom = MapaPicoViewModel.deValores(
         id: 'custom',
         nome: 'Custom',
         caminhoMiniatura: 'custom/thumb.webp',

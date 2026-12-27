@@ -10,6 +10,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:frontend/main.dart';
+import 'package:frontend/main.dart' as app_main;
+import 'package:frontend/services/inicializacao_app.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/services/http/armazem_artefato_sha256.dart';
@@ -111,11 +113,7 @@ void main() {
   });
 
   tearDown(() async {
-    try {
-      if (tempDir.existsSync()) {
-        await tempDir.delete(recursive: true);
-      }
-    } catch (_) {}
+    excluirDiretorioTemporarioSeguro(tempDir);
   });
 
   testWidgets(
@@ -2118,6 +2116,118 @@ void main() {
       ControladorIdiomaApp.instancia.definirIdiomaEmMemoria(IdiomaApp.ingles);
       await tester.pump(const Duration(milliseconds: 350));
       expect(auth.backend.idiomasSincronizados, equals(<String>['en']));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'main() executa bootstrap completo (Workmanager, Firebase, debounce de modo, Cold Start e runApp) nos fluxos normal e de migração',
+    (WidgetTester tester) async {
+      final workmanagerFake = WorkmanagerFake();
+      var firebaseInicializado = 0;
+      Widget? widgetExecutado;
+      final clienteHttp = ClienteHttpAresta.paraTestes(
+        ClienteHttpFake.comRequisicao((_) async => http.Response('', 304)),
+      );
+
+      SharedPreferences.setMockInitialValues({
+        'accepted_legal_version': kLegalVersion,
+        'cached_data_version': NetworkConstants.kDataVersion,
+      });
+
+      app_main.configuracaoBootstrapParaTestes = ConfiguracaoBootstrapApp(
+        workmanager: workmanagerFake,
+        executarApp: (w) => widgetExecutado = w,
+        inicializarFirebase: () async => firebaseInicializado++,
+        clienteHttp: clienteHttp,
+        assetBundle: AssetBundleFake(),
+        duracaoDebounceModo: Duration.zero,
+        dsnSentry: '',
+      );
+      addTearDown(() {
+        app_main.configuracaoBootstrapParaTestes = null;
+      });
+
+      await tester.runAsync(() async {
+        await app_main.main();
+        final app = widgetExecutado! as MyApp;
+        // Exercita o ouvinte onModeChange com debounce determinístico (disparo duplo cobre cancel())
+        app.datasetRepo.editorDeCroqui.editorUrl.value = 'http://192.168.1.8:8080';
+        app.datasetRepo.editorDeCroqui.editorUrl.value = 'http://192.168.1.9:8080';
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        await app.resolucaoInicialColdStart;
+        await app.syncService.tarefaMidiasEmSegundoPlano;
+        app.syncDinamicoService?.pararAgendamentoPeriodico();
+      });
+
+      expect(workmanagerFake.chamadasInitialize, equals(1));
+      expect(firebaseInicializado, equals(1));
+      expect(widgetExecutado, isA<MyApp>());
+      final appNormal = widgetExecutado! as MyApp;
+      expect(appNormal.needsMigration, isFalse);
+      expect(appNormal.acceptedLegalVersion, equals(kLegalVersion));
+      expect(appNormal.resolucaoInicialColdStart, isNotNull);
+
+      // Fluxo com migração pendente: resolucaoInicialColdStart permanece nulo
+      SharedPreferences.setMockInitialValues({
+        'accepted_legal_version': kLegalVersion,
+        'cached_data_version': 0,
+      });
+      widgetExecutado = null;
+      await tester.runAsync(() async {
+        await app_main.main();
+        final appMigracao = widgetExecutado! as MyApp;
+        await appMigracao.syncService.tarefaMidiasEmSegundoPlano;
+        appMigracao.syncDinamicoService?.pararAgendamentoPeriodico();
+      });
+      final appMigracao = widgetExecutado! as MyApp;
+      expect(appMigracao.needsMigration, isTrue);
+      expect(appMigracao.resolucaoInicialColdStart, isNull);
+    },
+  );
+
+  testWidgets(
+    'MyApp.didUpdateWidget substitui agendamento periódico ao trocar syncDinamicoService',
+    (WidgetTester tester) async {
+      final dinamicoA = SyncDinamicoService(
+        redeDesabilitada: () async => true,
+      );
+      final dinamicoB = SyncDinamicoService(
+        redeDesabilitada: () async => true,
+      );
+      addTearDown(() {
+        dinamicoA.pararAgendamentoPeriodico();
+        dinamicoB.pararAgendamentoPeriodico();
+      });
+
+      await tester.pumpWidget(
+        MyApp(
+          datasetRepo: mockRepo,
+          syncService: mockSync,
+          syncDinamicoService: dinamicoA,
+          needsMigration: false,
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
+          acceptedLegalVersion: kLegalVersion,
+        ),
+      );
+      await tester.pump();
+
+      final outroEditor = EditorDeCroqui();
+      final outroRepo = DatasetRepository(editorDeCroqui: outroEditor);
+
+      await tester.pumpWidget(
+        MyApp(
+          datasetRepo: outroRepo,
+          syncService: mockSync,
+          syncDinamicoService: dinamicoB,
+          needsMigration: false,
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
+          acceptedLegalVersion: kLegalVersion,
+        ),
+      );
+      await tester.pump();
+      expect(find.byType(MyApp), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
     },

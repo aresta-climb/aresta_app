@@ -10,6 +10,7 @@ import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/http/sync_armazenamento.dart';
 import '../../fakes/app_logger_fake.dart';
+import '../../fakes/path_provider_platform_fake.dart';
 
 void main() {
   late SyncStorage storage;
@@ -21,11 +22,7 @@ void main() {
   });
 
   tearDown(() {
-    try {
-      if (tempDir.existsSync()) {
-        tempDir.deleteSync(recursive: true);
-      }
-    } catch (_) {}
+    excluirDiretorioTemporarioSeguro(tempDir);
   });
 
   group('SyncStorage - Indice', () {

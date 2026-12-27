@@ -158,10 +158,7 @@ class ExecutorJornadaSmoke {
     );
     SyncService.baseUrlOverride = configuracao.uriBase.toString();
     await syncService.syncIndex(auto: false);
-    final tarefaMidias = syncService.tarefaMidiasEmSegundoPlano;
-    if (tarefaMidias != null) {
-      await tarefaMidias;
-    }
+    await syncService.tarefaMidiasEmSegundoPlano;
 
     final croqui = await datasetRepo.getCroqui(
       idCroquiSmoke,

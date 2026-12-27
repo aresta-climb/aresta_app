@@ -1075,6 +1075,52 @@ group('handleManualSync', () {
       expect(GerenciadorFeedbackSheet.modoNeutroForcado.value, isFalse);
     },
   );
+
+  testWidgets(
+    'buildCommonAppBar usa AppNav.back por padrão quando onBack é omitido e stripMarkdownForSubtitle preserva rótulo de links',
+    (tester) async {
+      expect(
+        stripMarkdownForSubtitle(
+          'Confira [Guia do Aresta](https://arestaclimb.com) agora.',
+        ),
+        contains('Guia do Aresta'),
+      );
+      expect(
+        stripMarkdownForSubtitle(
+          'Confira [Guia do Aresta](https://arestaclimb.com) agora.',
+        ),
+        isNot(contains('https://arestaclimb.com')),
+      );
+
+      final repoLocal = DatasetRepository(editorDeCroqui: EditorDeCroqui());
+      final syncLocal = SyncService(datasetRepository: repoLocal);
+      final tree = TreeNavigationController();
+      tree.navigateTo(const SettingsNode(HomeNode()));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+          home: TreeNavigationWrapper(
+            key: TreeNavigationWrapper.navKey,
+            datasetRepo: repoLocal,
+            syncService: syncLocal,
+            treeController: tree,
+            child: Builder(
+              builder: (ctx) => Scaffold(
+                appBar: buildCommonAppBar(ctx, 'Tela Filha'),
+                body: const SizedBox.shrink(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.pumpAndSettle();
+      expect(tree.currentNode, isA<HomeNode>());
+    },
+  );
 });
 
 }

@@ -34,8 +34,13 @@ void main() {
       await expectLater(fake.getInitialLink(), throwsA(isA<StateError>()));
       await expectLater(fake.getInitialLinkString(), throwsA(isA<StateError>()));
 
+      fake.erroAoObterStream = StateError('stream_indisponivel');
+      expect(() => fake.uriLinkStream, throwsA(isA<StateError>()));
+      expect(() => fake.stringLinkStream, throwsA(isA<StateError>()));
+
       fake.resetar();
       expect(await fake.getInitialLink(), isNull);
+      expect(fake.uriLinkStream, isA<Stream<Uri>>());
     });
   });
 }

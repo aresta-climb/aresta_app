@@ -67,7 +67,9 @@ class SeletorFotoPerfilFake implements SeletorFotoPerfil {
     if (indiceVirgula != -1) {
       try {
         return base64Decode(uri.substring(indiceVirgula + 1));
-      } catch (_) {}
+      } on FormatException {
+        return webpMinimoValido;
+      }
     }
     return webpMinimoValido;
   }

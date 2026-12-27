@@ -3,8 +3,7 @@
 
 /// Utilitário puro responsável pela formatação e conversão de tamanhos em bytes
 /// para representações textuais legíveis para humanos (B, KB, MB, GB).
-class FormatadorTamanho {
-  const FormatadorTamanho._();
+abstract final class FormatadorTamanho {
 
   /// Converte uma quantidade de [bytes] em uma [String] amigável e legível.
   ///

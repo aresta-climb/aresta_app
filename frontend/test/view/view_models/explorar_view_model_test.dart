@@ -134,11 +134,7 @@ void main() {
     servicoClima.dispose();
     ServicoClimaAltimetria.redefinirParaTestes();
     await repoCatalogo.fechar();
-    if (tempDir.existsSync()) {
-      try {
-        tempDir.deleteSync(recursive: true);
-      } catch (_) {}
-    }
+    excluirDiretorioTemporarioSeguro(tempDir);
   });
 
   group('ExplorarViewModel', () {

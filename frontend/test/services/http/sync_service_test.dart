@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/services.dart';
 import 'dart:isolate';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
@@ -1866,7 +1867,7 @@ void _executarSuiteMigracaoECatalogo() {
 
           // Sem deadlock: downloadCrag falha por hash stale, busca índice fresco sem travar na Fase 2 e conclui!
           final ok = await manualFuture.timeout(const Duration(seconds: 5));
-          final falhasFase2 = await servico.tarefaMidiasEmSegundoPlano!.timeout(
+          final falhasFase2 = await servico.tarefaMidiasEmSegundoPlano.timeout(
             const Duration(seconds: 5),
           );
 
@@ -2324,7 +2325,7 @@ void _executarSuiteMigracaoECatalogo() {
           final okManualA = await manualAFuture.timeout(
             const Duration(seconds: 3),
           );
-          final falhasFase2 = await servico.tarefaMidiasEmSegundoPlano!.timeout(
+          final falhasFase2 = await servico.tarefaMidiasEmSegundoPlano.timeout(
             const Duration(seconds: 3),
           );
 
@@ -2893,11 +2894,7 @@ void _executarSuiteSincronizacaoDelta() {
 
     tearDown(() async {
       await SyncService.instance?.tarefaMidiasEmSegundoPlano;
-      try {
-        if (tempDir.existsSync()) {
-          tempDir.deleteSync(recursive: true);
-        }
-      } catch (_) {}
+      excluirDiretorioTemporarioSeguro(tempDir);
     });
 
     test('não baixa o croqui de novo se sha256sum é o mesmo', () async {
@@ -3480,11 +3477,7 @@ void _executarSuiteSincronizacaoDelta() {
       await SyncService.instance?.tarefaMidiasEmSegundoPlano;
       editor.isExperimentalMode.value = false;
       editor.editorUrl.value = null;
-      try {
-        if (tempDir.existsSync()) {
-          tempDir.deleteSync(recursive: true);
-        }
-      } catch (_) {}
+      excluirDiretorioTemporarioSeguro(tempDir);
     });
 
     test(
@@ -3980,10 +3973,7 @@ void _executarSuiteSincronizacaoDelta() {
 
         // 3. Run sync
         await syncServiceFake.syncIndex();
-      await syncServiceFake.tarefaMidiasEmSegundoPlano;
-        await syncServiceFake.tarefaMidiasEmSegundoPlano;
-        final failed = await (syncServiceFake.tarefaMidiasEmSegundoPlano ??
-            Future.value(<String>[]));
+        final failed = await syncServiceFake.tarefaMidiasEmSegundoPlano;
 
         // 4. Verify that failedPicos is ultimately empty because the bypass succeeded!
         expect(
@@ -4023,11 +4013,7 @@ void _executarSuiteSincronizacaoDelta() {
 
     tearDown(() async {
       await SyncService.instance?.tarefaMidiasEmSegundoPlano;
-      try {
-        if (tempDir.existsSync()) {
-          tempDir.deleteSync(recursive: true);
-        }
-      } catch (_) {}
+      excluirDiretorioTemporarioSeguro(tempDir);
     });
 
     test('deve salvar etag ao baixar indice.binarypb com sucesso', () async {
@@ -4192,11 +4178,7 @@ void _executarSuiteSincronizacaoDelta() {
 
     tearDown(() async {
       await SyncService.instance?.tarefaMidiasEmSegundoPlano;
-      if (tempDir.existsSync()) {
-        try {
-          tempDir.deleteSync(recursive: true);
-        } catch (_) {}
-      }
+      excluirDiretorioTemporarioSeguro(tempDir);
     });
 
     test('deve baixar o croqui e seus arquivos externos com sucesso', () async {
@@ -4790,11 +4772,7 @@ void _executarSuiteSincronizacaoDelta() {
 
     tearDown(() async {
       await SyncService.instance?.tarefaMidiasEmSegundoPlano;
-      try {
-        if (tempDir.existsSync()) {
-          tempDir.deleteSync(recursive: true);
-        }
-      } catch (_) {}
+      excluirDiretorioTemporarioSeguro(tempDir);
     });
 
     test(
@@ -5669,6 +5647,147 @@ void _executarSuiteSincronizacaoDelta() {
         );
         await syncFalhaStorage.syncIndex(auto: false);
         expect(syncFalhaStorage.syncStatus.value, equals(SyncStatus.error));
+      },
+    );
+
+    test(
+      'isNetworkDisabled assume buildNumber 0 quando PackageInfo falha e _atualizarIndiceBypassEmMemoria usa activeBaseUrl quando baseUrlOverride é nulo',
+      () async {
+        // 1. Falha de PackageInfo.fromPlatform -> _cachedBuildNumber = 0 (< softMinVersion 1)
+        const canalPackageInfo = MethodChannel(
+          'dev.fluttercommunity.plus/package_info',
+        );
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(
+              canalPackageInfo,
+              (_) async => throw PlatformException(code: 'PKG_ERR'),
+            );
+        addTearDown(() {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(canalPackageInfo, null);
+        });
+
+        final syncPkgErro = SyncService(
+          datasetRepository: repo,
+          remoteConfigService: criarRemoteConfigRealTeste(
+            softMinVersion: 1,
+          ).servico,
+          registrarComoInstanciaGlobal: false,
+        );
+        expect(await syncPkgErro.isNetworkDisabled(), isTrue);
+
+        // 2. Divergência SHA-256 durante Fase 2 em andamento com baseUrlOverride == null
+        SyncService.baseUrlOverride = null;
+        final fase2Travada = Completer<void>();
+        final fase2Iniciou = Completer<void>();
+
+        final indiceV1 = Indice(
+          croquis: [
+            ResumoCroqui(
+              id: 'pico_bg',
+              nome: 'Pico BG',
+              caminhoRelativo: 'picos/pico_bg.binarypb',
+              checksumSha256Croqui: 'hash_v2_bg',
+            ),
+            ResumoCroqui(
+              id: 'pico_manual',
+              nome: 'Pico Manual',
+              caminhoRelativo: 'picos/pico_manual.binarypb',
+              checksumSha256Croqui: 'hash_stale',
+            ),
+          ],
+        );
+        final indiceV2 = Indice(
+          croquis: [
+            ResumoCroqui(
+              id: 'pico_manual',
+              nome: 'Pico Manual',
+              caminhoRelativo: 'picos/pico_manual.binarypb',
+              checksumSha256Croqui: 'hash_fresco',
+            ),
+          ],
+        );
+
+        // Cria arquivo local antigo de pico_bg para acionar a Fase 2 durante syncIndex
+        final pastaBg = Directory('${editor.downloadsPath(tempDir.path)}/pico_bg')
+          ..createSync(recursive: true);
+        File('${pastaBg.path}/pico_bg.binarypb').writeAsBytesSync([1, 2, 3]);
+        final indiceAntigo = Indice(
+          croquis: [
+            ResumoCroqui(
+              id: 'pico_bg',
+              nome: 'Pico BG',
+              checksumSha256Croqui: 'hash_v1_bg',
+            ),
+          ],
+        );
+        File(editor.indicePath(tempDir.path))
+          ..parent.createSync(recursive: true)
+          ..writeAsBytesSync(indiceAntigo.writeToBuffer());
+
+        var chamouBypass = false;
+        final cliente = ClienteHttpAresta.paraTestes(
+          ClienteHttpFake(
+            manipulador: (req) async {
+              if (req.url.query.contains('t=')) {
+                chamouBypass = true;
+                return http.Response.bytes(indiceV2.writeToBuffer(), 200);
+              }
+              return http.Response.bytes(indiceV1.writeToBuffer(), 200);
+            },
+          ),
+        );
+        final syncBypass = SyncService(
+          datasetRepository: repo,
+          client: cliente,
+          network: SyncNetwork(cliente, Duration.zero),
+          registrarComoInstanciaGlobal: false,
+        );
+        var tentativasManual = 0;
+        syncBypass.executorIsolateDownload = (_, args) async {
+          final resumo = ResumoCroqui.fromBuffer(args.newResumoBytes);
+          if (resumo.id == 'pico_bg') {
+            if (!fase2Iniciou.isCompleted) fase2Iniciou.complete();
+            await fase2Travada.future;
+            args.sendPort.send(
+              DownloadIsolateResult(
+                filesToDelete: const [],
+                filesToRename: const {},
+              ),
+            );
+            return;
+          }
+          tentativasManual++;
+          if (tentativasManual == 1) {
+            args.sendPort.send(
+              DownloadIsolateResult(
+                filesToDelete: const [],
+                filesToRename: const {},
+                error: 'SHA mismatch',
+                teveDivergenciaIntegridade: true,
+              ),
+            );
+          } else {
+            args.sendPort.send(
+              DownloadIsolateResult(
+                filesToDelete: const [],
+                filesToRename: const {},
+              ),
+            );
+          }
+        };
+
+        await syncBypass.syncIndex(auto: false);
+        await fase2Iniciou.future;
+
+        final okManual = await syncBypass.downloadCrag(
+          indiceV1.croquis.last,
+        );
+        fase2Travada.complete();
+        await syncBypass.tarefaMidiasEmSegundoPlano;
+
+        expect(chamouBypass, isTrue);
+        expect(okManual, isTrue);
       },
     );
   });

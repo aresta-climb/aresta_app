@@ -163,6 +163,37 @@ void main() {
             atualizarMetadadosPico: (_, _) async {},
           );
       expect(okDescontinuado, isFalse);
+
+      // Exercita fallback com logAviso quando diretório temporário é indisponível
+      final originalPathProvider = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = PathProviderPlatformFake(
+        dir.path,
+        erroTemporario: StateError('temp_indisponivel'),
+      );
+      addTearDown(() => PathProviderPlatform.instance = originalPathProvider);
+
+      repo.indiceData.value = Indice(
+        croquis: [ResumoCroqui(id: 'cipo', caminhoRelativo: 'cipo.binarypb')],
+      );
+      final updatesTempErro =
+          await ExecutorIsolateDownloadCroqui.baixarOuAtualizarPico(
+            newResumo: ResumoCroqui(id: 'cipo', caminhoRelativo: 'cipo.binarypb'),
+            downloadsDir: dir,
+            datasetRepository: repo,
+            baseUrlOverride: 'https://serving.arestaclimb.com/v4',
+            downloadingCrags: progresso,
+            executorIsolateDownload: (_, args) async {
+              expect(args.tempCacheDirPath, isNull);
+              args.sendPort.send(
+                DownloadIsolateResult(
+                  filesToDelete: const [],
+                  filesToRename: const {},
+                ),
+              );
+            },
+            pontoEntradaDownloadIsolate: null,
+          );
+      expect(updatesTempErro.hasErrors, isFalse);
     },
   );
 }

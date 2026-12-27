@@ -14,6 +14,9 @@ class AppLinksPlatformFake extends AppLinksPlatform
   /// Exceção determinística opcional lançada ao consultar o link inicial.
   Object? erroLinkInicial;
 
+  /// Exceção determinística opcional lançada sincronamente ao acessar os streams de link.
+  Object? erroAoObterStream;
+
   /// Controlador em memória para emissão determinística de deep links em *warm start*.
   final StreamController<Uri> uriStreamController =
       StreamController<Uri>.broadcast();
@@ -43,16 +46,28 @@ class AppLinksPlatformFake extends AppLinksPlatform
   Future<String?> getLatestLinkString() async => initialLink?.toString();
 
   @override
-  Stream<String> get stringLinkStream =>
-      uriStreamController.stream.map((uri) => uri.toString());
+  Stream<String> get stringLinkStream {
+    final erro = erroAoObterStream;
+    if (erro != null) {
+      throw erro;
+    }
+    return uriStreamController.stream.map((uri) => uri.toString());
+  }
 
   @override
-  Stream<Uri> get uriLinkStream => uriStreamController.stream;
+  Stream<Uri> get uriLinkStream {
+    final erro = erroAoObterStream;
+    if (erro != null) {
+      throw erro;
+    }
+    return uriStreamController.stream;
+  }
 
   /// Restaura o estado configurável entre testes mantendo o stream aberto para o singleton [AppLinks].
   void resetar() {
     initialLink = null;
     erroLinkInicial = null;
+    erroAoObterStream = null;
   }
 
   /// Libera o stream em memória ao final do teste.

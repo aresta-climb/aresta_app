@@ -45,11 +45,7 @@ void main() {
     });
 
     tearDown(() async {
-      try {
-        if (tempDir.existsSync()) {
-          await tempDir.delete(recursive: true);
-        }
-      } catch (_) {}
+      excluirDiretorioTemporarioSeguro(tempDir);
     });
 
     testWidgets(

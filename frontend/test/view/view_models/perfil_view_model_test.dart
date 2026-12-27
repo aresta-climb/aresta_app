@@ -20,6 +20,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../../fakes/app_logger_fake.dart';
 import '../../fakes/fabrica_servicos_reais_teste.dart';
+import '../../fakes/path_provider_platform_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -233,11 +234,7 @@ void main() {
             'perfil_vm_catalogo_test_',
           );
           addTearDown(() async {
-            if (tempDir.existsSync()) {
-              try {
-                await tempDir.delete(recursive: true);
-              } catch (_) {}
-            }
+            excluirDiretorioTemporarioSeguro(tempDir);
           });
           final datasetRepo = DatasetRepository(
             editorDeCroqui: EditorDeCroqui(),

@@ -2025,11 +2025,7 @@ void main() {
           SyncService.catalogoUrlOverride = null;
           GerenciadorNotificacaoDownload.instancia = null;
           PathProviderPlatform.instance = originalPathProvider;
-          if (tempDirSync.existsSync()) {
-            try {
-              tempDirSync.deleteSync(recursive: true);
-            } catch (_) {}
-          }
+          excluirDiretorioTemporarioSeguro(tempDirSync);
         });
 
         testWidgets(
@@ -2570,11 +2566,7 @@ void main() {
       ControladorExploracaoClimaBeta.instancia.restaurarPadraoEmMemoria();
       servicoClima.dispose();
       ServicoClimaAltimetria.redefinirParaTestes();
-      if (dirClima.existsSync()) {
-        try {
-          await dirClima.delete(recursive: true);
-        } catch (_) {}
-      }
+      excluirDiretorioTemporarioSeguro(dirClima);
     });
 
     testWidgets(

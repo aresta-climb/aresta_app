@@ -71,15 +71,9 @@ void main() {
     repositorioDataset = DatasetRepository(editorDeCroqui: editorDeCroqui);
   });
 
-  tearDown(() async {
-    try {
-      if (await pastaTemp.exists()) {
-        await pastaTemp.delete(recursive: true);
-      }
-      if (await pastaDocs.exists()) {
-        await pastaDocs.delete(recursive: true);
-      }
-    } catch (_) {}
+  tearDown(() {
+    excluirDiretorioTemporarioSeguro(pastaTemp);
+    excluirDiretorioTemporarioSeguro(pastaDocs);
   });
 
   testWidgets(

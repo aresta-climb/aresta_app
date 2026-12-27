@@ -436,6 +436,36 @@ void main() {
       expect(resultado.length, 1);
       expect(resultado.first.rotuloFormatado, '1 de 2 boulders - v5');
     });
+
+    test('consolidarGrupo contabiliza vias móveis, multienfiadas e highlines com filtro parcial', () {
+      final movel = Escalada()
+        ..viaMovel = (ViaMovel()
+          ..nome = 'Fenda 1'
+          ..dificuldade = GrauVia_GrauVia.BR_6SUP);
+      final multi = Escalada()
+        ..viaMultiplasEnfiadas = (ViaMultiplasEnfiadas()..nome = 'Paredão');
+      final highline = Escalada()
+        ..highline = (Highline()
+          ..nome = 'Fita Alta'
+          ..distancia = 80);
+      final setor = Setor()
+        ..nome = 'Setor Misto'
+        ..escaladas.addAll([movel, multi, highline]);
+      final grupo = Grupo()
+        ..nome = 'Grupo Diverso'
+        ..setores.add(ArquivoSetor()..conteudo = setor);
+
+      final resultado = ConsolidadorModalidades.consolidarGrupo(
+        grupo,
+        escaladasFiltradas: [movel, multi, highline],
+      );
+
+      expect(resultado.map((r) => r.modalidade), containsAll([
+        ModalidadeEscaladaEnum.movel,
+        ModalidadeEscaladaEnum.multienfiada,
+        ModalidadeEscaladaEnum.highline,
+      ]));
+    });
   });
 }
 
