@@ -7,10 +7,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:frontend/widgets/carrossel_picos_proximos.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/editor_croqui.dart';
+import 'package:frontend/services/http/sync_isolate.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
@@ -18,55 +18,58 @@ import 'package:frontend/services/dataset/modelos/metadados_indice.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/view/function_library/funcoes_home.dart';
 import 'package:frontend/view/view_models/home_view_model.dart';
+import 'package:http/http.dart' as http;
+import '../fakes/cliente_http_fake.dart';
+import '../fakes/fabrica_servicos_reais_teste.dart';
 import '../fakes/geolocator_platform_fake.dart';
 import '../fakes/telemetria_service_fake.dart';
-import '../fakes/path_provider_platform_fake.dart';
-class FakeSyncService extends Fake implements SyncService {
-  bool isNetworkDisabledResult = false;
-  bool downloadSuccess = true;
-  ResumoCroqui? downloadedResumo;
-  final ValueNotifier<Map<String, double>> _downloadingCrags = ValueNotifier({});
-
-  @override
-  ValueNotifier<Map<String, double>> get downloadingCrags => _downloadingCrags;
-
-  @override
-  Future<bool> isNetworkDisabled() async => isNetworkDisabledResult;
-
-  @override
-  Future<bool> downloadCrag(
-    ResumoCroqui resumo, {
-    Future<void> Function()? antesDeIniciar,
-  }) async {
-    await antesDeIniciar?.call();
-    downloadedResumo = resumo;
-    return downloadSuccess;
-  }
-}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('NearbyCragsCarousel Widget Tests', () {
     late GeolocatorPlatformFake mockGeolocator;
-    late FakeSyncService fakeSyncService;
+    late SyncService syncService;
+    late Future<void> Function() limparSync;
     late Directory tempDir;
     late Map<String, dynamic> picoA;
     late Map<String, dynamic> picoB;
     late DatasetRepository datasetRepo;
     late HomeViewModel viewModel;
+    String? ultimoIdBaixado;
 
     setUp(() async {
       TelemetryService.instance = TelemetriaServiceFake();
-      tempDir = await Directory.systemTemp.createTemp('nearby_test_');
-      PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
       SharedPreferences.setMockInitialValues({});
       mockGeolocator = GeolocatorPlatformFake();
       GeolocatorPlatform.instance = mockGeolocator;
-      fakeSyncService = FakeSyncService();
+      ultimoIdBaixado = null;
 
-      final editorDeCroqui = EditorDeCroqui();
-      datasetRepo = DatasetRepository(editorDeCroqui: editorDeCroqui);
+      final bundle = await criarSyncEDatasetReaisTeste(
+        prefixoDir: 'nearby_test_',
+        clienteHttp: ClienteHttpFake.comRequisicao((req) async {
+          return http.Response('', 304);
+        }),
+      );
+      tempDir = bundle.dirTemp;
+      datasetRepo = bundle.datasetRepo;
+      syncService = bundle.syncService;
+      limparSync = bundle.limpar;
+      syncService.executorIsolateDownload = (_, args) async {
+        final resumo = ResumoCroqui.fromBuffer(args.newResumoBytes);
+        ultimoIdBaixado = resumo.id;
+        args.sendPort.send(
+          DownloadIsolateResult(
+            filesToDelete: const [],
+            filesToRename: const {},
+            newPicoDataBytes: Croqui(
+              id: resumo.id,
+              nome: resumo.nome,
+              picos: [Pico(nome: resumo.nome)],
+            ).writeToBuffer(),
+          ),
+        );
+      };
       
       picoA = <String, dynamic>{
         'id': 'pico_a',
@@ -109,14 +112,12 @@ void main() {
 
       viewModel = HomeViewModel(
         datasetRepo: datasetRepo,
-        syncService: fakeSyncService,
+        syncService: syncService,
       );
     });
 
     tearDown(() async {
-      if (await tempDir.exists()) {
-        await tempDir.delete(recursive: true);
-      }
+      await limparSync();
     });
 
     testWidgets(
@@ -496,9 +497,11 @@ void main() {
     testWidgets(
       'Deve disparar download do pico através do HomeViewModel.baixarPico',
       (WidgetTester tester) async {
-        final sucesso = await viewModel.baixarPico('pico_a');
+        final sucesso = await tester.runAsync(
+          () => viewModel.baixarPico('pico_a'),
+        );
         expect(sucesso, isTrue);
-        expect(fakeSyncService.downloadedResumo?.id, 'pico_a');
+        expect(ultimoIdBaixado, 'pico_a');
       },
     );
 
@@ -768,7 +771,7 @@ void main() {
         );
         final novoViewModel = HomeViewModel(
           datasetRepo: outroRepo,
-          syncService: fakeSyncService,
+          syncService: syncService,
         );
         addTearDown(novoViewModel.dispose);
 

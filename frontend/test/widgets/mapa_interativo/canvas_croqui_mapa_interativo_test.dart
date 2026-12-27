@@ -2,42 +2,22 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/utils/consulta_dataset.dart';
 import 'package:frontend/view/view_models/alertas_mapa_interativo_view_model.dart';
 import 'package:frontend/widgets/mapa_interativo/canvas_croqui_mapa_interativo.dart';
-import '../../services/comunidade/repositorio_interacoes_via_fake.dart';
-
-class _ProvedorImagemTesteSincrono
-    extends ImageProvider<_ProvedorImagemTesteSincrono> {
-  final ImageInfo info;
-  const _ProvedorImagemTesteSincrono(this.info);
-
-  @override
-  Future<_ProvedorImagemTesteSincrono> obtainKey(
-    ImageConfiguration configuration,
-  ) {
-    return SynchronousFuture<_ProvedorImagemTesteSincrono>(this);
-  }
-
-  @override
-  ImageStreamCompleter loadImage(
-    _ProvedorImagemTesteSincrono key,
-    ImageDecoderCallback decode,
-  ) {
-    return OneFrameImageStreamCompleter(
-      SynchronousFuture<ImageInfo>(info.clone()),
-    );
-  }
-}
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../fakes/fabrica_servicos_reais_teste.dart';
+import '../../fakes/provedor_imagem_teste_fake.dart';
 
 void main() {
   testWidgets(
     'CanvasCroquiMapaInterativo exibe carregamento, renderiza marcadores selecionados, aciona toque e delega arrasto panorâmico',
     (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final comunidade = await criarInteracoesViaRealTeste();
       final imgTeste = (await tester.runAsync(
         () => createTestImage(width: 400, height: 400),
       ))!;
@@ -75,7 +55,7 @@ void main() {
             ),
           ),
         },
-        repositorioInteracoes: RepositorioInteracoesViaFake(),
+        repositorioInteracoes: comunidade.repositorio,
       );
       final transformController = TransformationController();
       String? uidTocado;
@@ -121,7 +101,7 @@ void main() {
 
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
-      completer.complete(_ProvedorImagemTesteSincrono(ImageInfo(image: imgTeste)));
+      completer.complete(ProvedorImagemTesteFake(ImageInfo(image: imgTeste)));
       await tester.pumpAndSettle();
 
       expect(renderizouQuadro, isTrue);

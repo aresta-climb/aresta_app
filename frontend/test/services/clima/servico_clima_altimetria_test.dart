@@ -20,15 +20,6 @@ import '../../fakes/cliente_clima_altimetria_fake.dart';
 import '../../fakes/asset_bundle_fake.dart';
 import '../../fakes/cliente_http_fake.dart';
 
-class _ArmazenamentoContado extends ArmazenamentoClimaMemoriaFake {
-  int totalGravacoesSnapshot = 0;
-
-  @override
-  Future<void> salvarSnapshot(SnapshotClimaAltimetria snapshot) async {
-    totalGravacoesSnapshot++;
-    await super.salvarSnapshot(snapshot);
-  }
-}
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   HttpOverrides.global = null;
@@ -652,7 +643,7 @@ void main() {
 
         // 4. Novo ServicoClimaAltimetria vinculado depois de SyncDinamicoService já ter IndiceDinamico
         //    projeta sincronamente em memória com ZERO gravações redundantes em JSON!
-        final armContado = _ArmazenamentoContado();
+        final armContado = ArmazenamentoClimaMemoriaFake();
         final servicoTardio = ServicoClimaAltimetria(
           armazenamento: armContado,
           fonteRemota: fakeSupabase,
@@ -661,13 +652,13 @@ void main() {
         );
         addTearDown(servicoTardio.dispose);
         expect(servicoTardio.temSnapshotClima, isTrue);
-        expect(armContado.totalGravacoesSnapshot, equals(0));
+        expect(armContado.totalSalvamentosSnapshot, equals(0));
 
         // Re-vincular novamente continua sem regravar JSON em disco
         servicoTardio
           ..vincularSyncDinamico(null)
           ..vincularSyncDinamico(syncDinamico);
-        expect(armContado.totalGravacoesSnapshot, equals(0));
+        expect(armContado.totalSalvamentosSnapshot, equals(0));
 
         // 5. sincronizarIndiceDinamico: false evita segundo GET R2 mantendo altimetria + histórico
         final reqsAntesSkip = requisicoesIndiceR2;

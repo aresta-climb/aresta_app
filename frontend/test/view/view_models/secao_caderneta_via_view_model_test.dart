@@ -10,7 +10,7 @@ import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/view/view_models/secao_caderneta_via_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../services/comunidade/repositorio_interacoes_via_fake.dart';
+import '../../fakes/fabrica_servicos_reais_teste.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -168,8 +168,9 @@ void main() {
     test(
       'criarViewModelRegistro pré-carrega delta existente do usuário e desabilita contribuição pública em Highline ou via sem UID',
       () async {
-        final interacoesFake = RepositorioInteracoesViaFake();
-        await interacoesFake.registrarAvaliacaoAscensao(
+        final comunidade = await criarInteracoesViaRealTeste();
+        final interacoes = comunidade.repositorio;
+        await interacoes.registrarAvaliacaoAscensao(
           picoId: 'serra_do_cipo',
           escaladaUid: 'viaComVotoPrev',
           deltaGrau: -1,
@@ -186,7 +187,7 @@ void main() {
           escalada: viaComVoto,
           cragId: 'serra_do_cipo',
           repositorio: repositorio,
-          repositorioInteracoes: interacoesFake,
+          repositorioInteracoes: interacoes,
         );
         final regComVoto = vmComVoto.criarViewModelRegistro();
         expect(regComVoto.deltaGrau, equals(-1));
@@ -202,7 +203,7 @@ void main() {
           escalada: highline,
           cragId: 'serra_do_cipo',
           repositorio: repositorio,
-          repositorioInteracoes: interacoesFake,
+          repositorioInteracoes: interacoes,
         );
         final regHighline = vmHighline.criarViewModelRegistro();
         expect(regHighline.exibirContribuicaoPublica, isFalse);
@@ -215,7 +216,7 @@ void main() {
           escalada: semUid,
           cragId: 'serra_do_cipo',
           repositorio: repositorio,
-          repositorioInteracoes: interacoesFake,
+          repositorioInteracoes: interacoes,
         );
         final regSemUid = vmSemUid.criarViewModelRegistro();
         expect(regSemUid.exibirContribuicaoPublica, isFalse);

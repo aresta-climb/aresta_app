@@ -11,25 +11,16 @@ import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import '../fakes/app_logger_fake.dart';
+import '../fakes/fabrica_servicos_reais_teste.dart';
+import '../fakes/firebase_remote_config_fake.dart';
 import '../fakes/telemetria_service_fake.dart';
 import '../fakes/plataforma_lancador_url_fake.dart';
 
-class FakeRemoteConfigService extends Fake
-    with ChangeNotifier
-    implements RemoteConfigService {
-  String url = 'https://chat.whatsapp.com/JmxWeLSmGTT66AREtrKyjA';
-  String discordUrl = 'https://discord.gg/NT9uSKJWYs';
-
-  @override
-  String get whatsappCommunityUrl => url;
-
-  @override
-  String get discordCommunityUrl => discordUrl;
-}
 void main() {
   late AppLoggerFake mockLogger;
   late PlataformaLancadorUrlFake mockLauncher;
-  late FakeRemoteConfigService fakeRemoteConfig;
+  late RemoteConfigService remoteConfig;
+  late FirebaseRemoteConfigFake remoteConfigSdkFake;
   late TelemetriaServiceFake mockTelemetria;
 
   setUp(() {
@@ -39,8 +30,13 @@ void main() {
     AppLogger.instance = mockLogger;
     mockLauncher = PlataformaLancadorUrlFake();
     UrlLauncherPlatform.instance = mockLauncher;
-    fakeRemoteConfig = FakeRemoteConfigService();
-    RemoteConfigService.instance = fakeRemoteConfig;
+    final rc = criarRemoteConfigRealTeste(
+      whatsappCommunityUrl: 'https://chat.whatsapp.com/JmxWeLSmGTT66AREtrKyjA',
+      discordCommunityUrl: 'https://discord.gg/NT9uSKJWYs',
+      instalarComoInstanciaGlobal: true,
+    );
+    remoteConfig = rc.servico;
+    remoteConfigSdkFake = rc.sdkFake;
   });
 
   Widget createTestWidget() {
@@ -106,7 +102,8 @@ void main() {
 
   testWidgets('Ao clicar no card do WhatsApp, consome dinamicamente a URL do RemoteConfigService', (WidgetTester tester) async {
     setScreenSize(tester);
-    fakeRemoteConfig.url = 'https://chat.whatsapp.com/NovaComunidade123';
+    remoteConfigSdkFake.valoresRemotos['whatsapp_community_url'] =
+        'https://chat.whatsapp.com/NovaComunidade123';
     await tester.pumpWidget(createTestWidget());
     await tester.pumpAndSettle();
 
@@ -120,7 +117,8 @@ void main() {
 
   testWidgets('Ao clicar no card do Discord, consome dinamicamente a URL do RemoteConfigService', (WidgetTester tester) async {
     setScreenSize(tester);
-    fakeRemoteConfig.discordUrl = 'https://discord.gg/NovoDiscord123';
+    remoteConfigSdkFake.valoresRemotos['discord_community_url'] =
+        'https://discord.gg/NovoDiscord123';
     await tester.pumpWidget(createTestWidget());
     await tester.pumpAndSettle();
 
@@ -247,7 +245,7 @@ void main() {
     expect(mockTelemetria.recordedEvents, contains('link_externo'));
     params = mockTelemetria.recordedParams['link_externo']!;
     expect(params['origem'], 'comunidade');
-    expect(params['detalhe'], fakeRemoteConfig.discordCommunityUrl);
+    expect(params['detalhe'], remoteConfig.discordCommunityUrl);
 
     // 5. GitHub
     mockTelemetria.clear();
@@ -408,7 +406,7 @@ void main() {
     'ComunidadePage gerencia ciclo de vida em initState, didUpdateWidget e dispose sem descartar ViewModel externo',
     (WidgetTester tester) async {
       setScreenSize(tester);
-      final vmExterno = ComunidadeViewModel.doServico(servico: fakeRemoteConfig);
+      final vmExterno = ComunidadeViewModel.doServico(servico: remoteConfig);
       addTearDown(() {
         if (!vmExterno.descartado) vmExterno.dispose();
       });

@@ -10,7 +10,7 @@ import 'package:frontend/data/modelos/tipo_escalada.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/view/view_models/registro_cadena_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../services/comunidade/repositorio_interacoes_via_fake.dart';
+import '../../fakes/fabrica_servicos_reais_teste.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -235,7 +235,10 @@ void main() {
     test(
       'gerencia delta de grau (-2..+2), comentário público e envia contribuição quando autenticado',
       () async {
-        final interacoesFake = RepositorioInteracoesViaFake();
+        final comunidade = await criarInteracoesViaRealTeste(
+          repositorioCaderneta: repositorio,
+        );
+        final interacoes = comunidade.repositorio;
         await repositorio.salvarPerfil(
           PerfilEscalador(
             autorIdPublico: 'c3Lk9P1x4Vw8Mn',
@@ -254,7 +257,7 @@ void main() {
           deltaGrauInicial: -1,
           exibirContribuicaoPublica: true,
           repositorio: repositorio,
-          repositorioInteracoes: interacoesFake,
+          repositorioInteracoes: interacoes,
         );
 
         expect(vm.deltaGrau, -1);
@@ -295,11 +298,16 @@ void main() {
         final salva = await vm.salvar();
         expect(salva.grauSugerido, GrauVia_GrauVia.BR_7B.value);
 
-        final dadosVia = interacoesFake.obterDadosEscalada('x8siJek3FiG3aB');
+        final dadosVia = interacoes.obterDadosEscalada('x8siJek3FiG3aB');
         expect(dadosVia.consensoGrau.grauSugerido, '7b');
         expect(dadosVia.comentarios, hasLength(1));
         expect(dadosVia.comentarios.single.texto, 'Chapeleta 3 longa, levar fita.');
-        expect(interacoesFake.picosRecebidos, contains('serra_do_cipo'));
+        expect(
+          comunidade.clienteRemoto.itensInseridos.any(
+            (i) => i.picoId == 'serra_do_cipo',
+          ),
+          isTrue,
+        );
 
         // Falha rápido (StateError) se tentar publicar contribuição comunitária sem picoId
         final vmSemPico = RegistroCadenaViewModel(
@@ -307,7 +315,7 @@ void main() {
           nomeEscalada: 'Via Sem Pico',
           exibirContribuicaoPublica: true,
           repositorio: repositorio,
-          repositorioInteracoes: interacoesFake,
+          repositorioInteracoes: interacoes,
         );
         await expectLater(vmSemPico.salvar, throwsStateError);
         vmSemPico.dispose();
@@ -317,7 +325,10 @@ void main() {
     test(
       'bloqueia voto de grau quando estilo é Tentativa, permitindo apenas nota privada e beta opcional',
       () async {
-        final interacoesFake = RepositorioInteracoesViaFake();
+        final comunidade = await criarInteracoesViaRealTeste(
+          repositorioCaderneta: repositorio,
+        );
+        final interacoesFake = comunidade.repositorio;
         await repositorio.salvarPerfil(
           PerfilEscalador(
             autorIdPublico: 'c3Lk9P1x4Vw8Mn',

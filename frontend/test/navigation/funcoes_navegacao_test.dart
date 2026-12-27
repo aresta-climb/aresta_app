@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../services/autenticacao/servico_autenticacao_fake.dart';
+import '../fakes/fabrica_servicos_reais_teste.dart';
 import 'package:frontend/main.dart';
 import 'package:frontend/pages/home.dart';
 import 'package:frontend/pages/pico.dart';
@@ -374,11 +374,11 @@ void main() {
         final prefs = await SharedPreferences.getInstance();
         final repoCaderneta = RepositorioCadernetaLocal(preferencias: prefs);
         await repoCaderneta.inicializar();
-        RepositorioCadernetaLocal.instancia = repoCaderneta;
-        final servicoAuth = ServicoAutenticacaoFake(
+        final auth = await criarAutenticacaoRealTeste(
           repositorio: repoCaderneta,
+          instalarComoInstanciaGlobal: true,
         );
-        ServicoAutenticacaoLocal.instancia = servicoAuth;
+        final servicoAuth = auth.servico;
 
         await tester.pumpWidget(
           MaterialApp(

@@ -187,15 +187,15 @@ Future<ResultadoSincronizacaoManual> executarSincronizacaoManualDominio(
       TipoResultadoSincronizacaoManual.offline,
     );
   }
-  if (status == SyncStatus.error) {
-    return const ResultadoSincronizacaoManual(
-      TipoResultadoSincronizacaoManual.erro,
-    );
-  }
   if (falhas.isNotEmpty) {
     return ResultadoSincronizacaoManual(
       TipoResultadoSincronizacaoManual.concluidoComFalhas,
       falhas: falhas,
+    );
+  }
+  if (status == SyncStatus.error) {
+    return const ResultadoSincronizacaoManual(
+      TipoResultadoSincronizacaoManual.erro,
     );
   }
   if (!possuiBaixados) {
@@ -255,15 +255,15 @@ Future<ResultadoSincronizacaoManual> executarSincronizacaoServingDominio(
       TipoResultadoSincronizacaoManual.offlineServing,
     );
   }
-  if (status == SyncStatus.error) {
-    return const ResultadoSincronizacaoManual(
-      TipoResultadoSincronizacaoManual.erroServing,
-    );
-  }
   if (falhas.isNotEmpty) {
     return ResultadoSincronizacaoManual(
       TipoResultadoSincronizacaoManual.sincronizadoComFalhasServing,
       falhas: falhas,
+    );
+  }
+  if (status == SyncStatus.error) {
+    return const ResultadoSincronizacaoManual(
+      TipoResultadoSincronizacaoManual.erroServing,
     );
   }
   if (status == SyncStatus.justUpdated || status == SyncStatus.updated) {

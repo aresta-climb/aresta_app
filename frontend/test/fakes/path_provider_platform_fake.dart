@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'dart:io';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
@@ -41,6 +42,12 @@ class PathProviderPlatformFake extends PathProviderPlatform
 
   /// Exceção determinística padrão lançada por qualquer método quando um erro específico não é definido.
   Object? erroPadrao;
+
+  /// Contador de chamadas a [getApplicationDocumentsPath] para verificar deduplicação de leituras.
+  int totalChamadasDocumentos = 0;
+
+  /// Bloqueador assíncrono opcional aguardado por [getApplicationDocumentsPath] antes de responder.
+  Completer<void>? bloqueadorDocumentos;
 
   /// Cria um [PathProviderPlatformFake] apontando para [caminhoBase].
   PathProviderPlatformFake(
@@ -87,6 +94,11 @@ class PathProviderPlatformFake extends PathProviderPlatform
 
   @override
   Future<String?> getApplicationDocumentsPath() async {
+    totalChamadasDocumentos++;
+    final bloqueador = bloqueadorDocumentos;
+    if (bloqueador != null && !bloqueador.isCompleted) {
+      await bloqueador.future;
+    }
     final erro = erroDocumentos ?? erroPadrao;
     if (erro != null) {
       throw erro;

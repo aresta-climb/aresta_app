@@ -53,11 +53,11 @@ class ClienteHttpAresta {
   static final ClienteHttpAresta instancia =
       ClienteHttpAresta._(_criarClienteNativo());
 
-  /// Fábrica exclusiva para testes automatizados que permite encapsular um `MockClient`
-  /// ou cliente falso sem expor `http.Client` nas assinaturas de produção.
+  /// Fábrica exclusiva para testes automatizados que permite encapsular um cliente HTTP
+  /// falso determinístico sem expor `http.Client` nas assinaturas de produção.
   @visibleForTesting
-  factory ClienteHttpAresta.paraTestes(http.Client clienteMock) {
-    return ClienteHttpAresta._(clienteMock);
+  factory ClienteHttpAresta.paraTestes(http.Client clienteFake) {
+    return ClienteHttpAresta._(clienteFake);
   }
 
   /// Constrói o cliente nativo baseado em `dart:io` com pool Keep-Alive de 120 segundos.

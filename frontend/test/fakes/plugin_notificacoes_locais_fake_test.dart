@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -162,6 +163,36 @@ void main() {
       expect(() => fake.cancelAll(), throwsUnimplementedError);
       expect(() => fake.androidFake!.cancelAll(), throwsUnimplementedError);
       expect(() => fake.iosFake!.cancelAll(), throwsUnimplementedError);
+    });
+
+    test('suporta bloqueadores Completer e callbacks em permissão, foreground service e show', () async {
+      final fake = PluginNotificacoesLocaisFake();
+      final bloqPerm = Completer<bool?>();
+      final bloqFg = Completer<void>();
+      final bloqShow = Completer<void>();
+      var fgIniciado = false;
+      var antesDeExibir = false;
+
+      fake.androidFake!.bloqueadorPermissao = bloqPerm;
+      fake.androidFake!.bloqueadorStartForegroundService = bloqFg;
+      fake.androidFake!.aoIniciarForegroundService = () => fgIniciado = true;
+      fake.bloqueadorShow = bloqShow;
+      fake.aoAntesDeExibir = () => antesDeExibir = true;
+
+      final fPerm = fake.androidFake!.requestNotificationsPermission();
+      final fFg = fake.androidFake!.startForegroundService(id: 1);
+      final fShow = fake.show(id: 1);
+      await Future<void>.delayed(Duration.zero);
+      expect(fgIniciado, isTrue);
+      expect(antesDeExibir, isTrue);
+
+      bloqPerm.complete(true);
+      bloqFg.complete();
+      bloqShow.complete();
+      expect(await fPerm, isTrue);
+      await fFg;
+      await fShow;
+      expect(fake.notificacoesExibidas, hasLength(1));
     });
   });
 }

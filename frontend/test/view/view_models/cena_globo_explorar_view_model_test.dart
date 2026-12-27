@@ -17,8 +17,9 @@ import 'package:frontend/widgets/explorar/componentes_marcador_globo.dart';
 import 'package:frontend/widgets/explorar/controlador_camera_globo.dart';
 import 'package:frontend/widgets/explorar/malha_relevo_lod.dart';
 
-import '../../fakes/cliente_clima_altimetria_fake.dart';
 import '../../fakes/app_logger_fake.dart';
+import '../../fakes/cliente_clima_altimetria_fake.dart';
+import '../../fakes/fonte_malha_viaria_fake.dart';
 
 class _RodoviaFalhaEmIsolate extends RodoviaRegionalMapa {
   const _RodoviaFalhaEmIsolate()
@@ -27,31 +28,6 @@ class _RodoviaFalhaEmIsolate extends RodoviaRegionalMapa {
   @override
   List<ui.Offset> get verticesLonLat =>
       throw StateError('Falha simulada dentro do Isolate de rede viária');
-}
-
-class _ServicoMalhaViariaSyncExplosivo extends ServicoMalhaViariaOffline {
-  @override
-  Future<bool> sincronizarSeDisponivel({
-    bool forcar = false,
-    String? versaoSementeEmbarcada,
-  }) async {
-    throw StateError('Falha inesperada ao sincronizar malha viária');
-  }
-}
-
-class _FonteMalhaViariaDeterministica implements FonteRemotaMalhaViaria {
-  String? versaoRemota;
-  SnapshotMalhaViariaOffline? snapshotRemoto;
-
-  @override
-  Future<String?> consultarVersaoRemota() async => versaoRemota;
-
-  @override
-  Future<SnapshotMalhaViariaOffline> buscarSnapshotRemoto() async {
-    final snap = snapshotRemoto;
-    if (snap == null) throw const HttpException('Sem snapshot');
-    return snap;
-  }
 }
 
 Future<ui.Image> _criarImagem1x1() async {
@@ -122,7 +98,7 @@ void main() {
 
       final tempViario = await Directory.systemTemp.createTemp('cena_vm_viario_');
       addTearDown(() => tempViario.delete(recursive: true));
-      final fonteViaria = _FonteMalhaViariaDeterministica();
+      final fonteViaria = FonteMalhaViariaFake(versaoRemota: null);
       final servicoViario = ServicoMalhaViariaOffline(
         armazenamento: ArmazenamentoMalhaViariaLocal(
           provedorDiretorioBase: () async => tempViario.path,
@@ -747,7 +723,7 @@ void main() {
           armazenamento: ArmazenamentoMalhaViariaLocal(
             provedorDiretorioBase: () async => tempViario.path,
           ),
-          fonteRemota: _FonteMalhaViariaDeterministica(),
+          fonteRemota: FonteMalhaViariaFake(versaoRemota: null),
         );
         addTearDown(servicoViario.dispose);
 
@@ -823,7 +799,14 @@ void main() {
           await Future<void>.delayed(const Duration(milliseconds: 40));
 
           // 2. Falha em sincronizarSeDisponivel e no Isolate de rede viária: reporta ao AppLogger e destrava nova tentativa
-          final servicoViarioExplosivo = _ServicoMalhaViariaSyncExplosivo();
+          final servicoViarioExplosivo = ServicoMalhaViariaOffline(
+            armazenamento: ArmazenamentoMalhaViariaLocal(
+              provedorDiretorioBase: () async => null,
+            ),
+            fonteRemota: FonteMalhaViariaFake(versaoRemota: null),
+            relogioUtc: () =>
+                throw StateError('Falha inesperada ao sincronizar malha viária'),
+          );
           addTearDown(servicoViarioExplosivo.dispose);
           final rodoviasMutaveis = List<RodoviaRegionalMapa>.generate(
             70,

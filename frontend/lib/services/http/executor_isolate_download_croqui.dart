@@ -68,7 +68,7 @@ abstract final class ExecutorIsolateDownloadCroqui {
       void Function(DownloadIsolateArgs),
       DownloadIsolateArgs,
     )?
-    mockIsolateSpawn,
+    executorIsolateDownload,
     required void Function(DownloadIsolateArgs)? pontoEntradaDownloadIsolate,
     bool limparProgressoAoConcluir = true,
   }) async {
@@ -158,8 +158,8 @@ abstract final class ExecutorIsolateDownloadCroqui {
       AppLogger.instance.logInfo(
         '[SyncService] Iniciando download do croqui $id a partir de: $baseUrl',
       );
-      if (mockIsolateSpawn != null) {
-        await mockIsolateSpawn(downloadIsolateMain, args);
+      if (executorIsolateDownload != null) {
+        await executorIsolateDownload(downloadIsolateMain, args);
       } else {
         await Isolate.spawn(
           pontoEntradaDownloadIsolate ?? downloadIsolateMain,

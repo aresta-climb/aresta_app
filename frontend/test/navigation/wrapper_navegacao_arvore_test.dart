@@ -43,7 +43,7 @@ import 'package:frontend/pages/pico_subpages/setores_page.dart';
 import 'package:frontend/services/preferencias/controlador_exploracao_clima_beta.dart';
 import '../fakes/telemetria_service_fake.dart';
 import '../fakes/geolocator_platform_fake.dart';
-import '../services/autenticacao/servico_autenticacao_fake.dart';
+import '../fakes/fabrica_servicos_reais_teste.dart';
 import '../fakes/path_provider_platform_fake.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -715,11 +715,11 @@ void main() {
         final prefs = await SharedPreferences.getInstance();
         final repoCaderneta = RepositorioCadernetaLocal(preferencias: prefs);
         await repoCaderneta.inicializar();
-        RepositorioCadernetaLocal.instancia = repoCaderneta;
-        final servicoAuth = ServicoAutenticacaoFake(
+        final auth = await criarAutenticacaoRealTeste(
           repositorio: repoCaderneta,
+          instalarComoInstanciaGlobal: true,
         );
-        ServicoAutenticacaoLocal.instancia = servicoAuth;
+        final servicoAuth = auth.servico;
         addTearDown(() {
           ServicoAutenticacaoLocal.redefinirParaTestes();
         });
@@ -796,11 +796,11 @@ void main() {
         final prefs = await SharedPreferences.getInstance();
         final repoCaderneta = RepositorioCadernetaLocal(preferencias: prefs);
         await repoCaderneta.inicializar();
-        RepositorioCadernetaLocal.instancia = repoCaderneta;
-        final servicoAuth = ServicoAutenticacaoFake(
+        final auth = await criarAutenticacaoRealTeste(
           repositorio: repoCaderneta,
+          instalarComoInstanciaGlobal: true,
         );
-        ServicoAutenticacaoLocal.instancia = servicoAuth;
+        final servicoAuth = auth.servico;
         addTearDown(() {
           ServicoAutenticacaoLocal.redefinirParaTestes();
         });
@@ -1625,9 +1625,11 @@ void main() {
         final prefs = await SharedPreferences.getInstance();
         final repoCaderneta = RepositorioCadernetaLocal(preferencias: prefs);
         await repoCaderneta.inicializar();
-        RepositorioCadernetaLocal.instancia = repoCaderneta;
-        final servicoAuth = ServicoAutenticacaoFake(repositorio: repoCaderneta);
-        ServicoAutenticacaoLocal.instancia = servicoAuth;
+        final auth = await criarAutenticacaoRealTeste(
+          repositorio: repoCaderneta,
+          instalarComoInstanciaGlobal: true,
+        );
+        final servicoAuth = auth.servico;
         addTearDown(() {
           ServicoAutenticacaoLocal.redefinirParaTestes();
           ModalConfirmacaoSaida.resetarSessaoParaTestes();

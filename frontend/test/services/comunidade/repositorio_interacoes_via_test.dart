@@ -14,9 +14,9 @@ import 'package:frontend/services/comunidade/cliente_interacoes_comunidade_supab
 import 'package:frontend/services/comunidade/repositorio_interacoes_via.dart';
 import 'package:frontend/services/http/sync_dinamico_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../autenticacao/servico_autenticacao_fake.dart';
-import '../http/leitor_comunidade_dinamica_fake.dart';
-import 'cliente_interacoes_comunidade_supabase_fake.dart';
+import '../../fakes/fabrica_servicos_reais_teste.dart';
+import '../../fakes/leitor_comunidade_dinamica_fake.dart';
+import '../../fakes/cliente_interacoes_comunidade_supabase_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -752,18 +752,22 @@ void main() {
         ),
       );
 
-      final authFake = ServicoAutenticacaoFake(repositorio: repoCaderneta);
+      final auth = await criarAutenticacaoRealTeste(
+        repositorio: repoCaderneta,
+      );
       final clienteFake = ClienteInteracoesComunidadeFake();
       final leitorFake = LeitorComunidadeDinamicaFake();
       final repo = RepositorioInteracoesViaMemoria(
         repositorioCaderneta: repoCaderneta,
-        servicoAutenticacao: authFake,
+        servicoAutenticacao: auth.servico,
         clienteFila: clienteFake,
         leitorComunidade: leitorFake,
         preferencias: prefs,
       );
 
-      authFake.erroAoGarantirSessao = const SocketException('Sem rede inicial');
+      auth.backend.erroAoRenovarToken = const SocketException(
+        'Sem rede inicial',
+      );
       clienteFake.filaErrosInsercao.add(
         const SocketException('Sem rede inicial'),
       );
@@ -782,7 +786,7 @@ void main() {
         1,
       );
 
-      authFake.erroAoGarantirSessao = null;
+      auth.backend.erroAoRenovarToken = null;
       await repo.registrarAvaliacaoAscensao(
         picoId: picoPadrao,
         escaladaUid: 'x8siJek3FiG3aB',
@@ -808,11 +812,11 @@ void main() {
         deltaGrau: -1,
         codigoGrauOficial: GrauVia_GrauVia.BR_7A.value,
       );
-      expect(authFake.totalRenovacoesToken, 2);
+      expect(auth.backend.totalRenovacoesToken, 2);
       expect(clienteFake.ultimoAccessTokenInsercao, 'jwt_renovado_2');
       expect(clienteFake.itensInseridos.last.deltaGrau, -1);
 
-      authFake.autorIdPublicoRemotoReconciliado = 'z9Yx8Wv7Ut6Sr5';
+      auth.backend.autorIdPublicoRemoto = 'z9Yx8Wv7Ut6Sr5';
       clienteFake.filaErrosInsercao.add(
         const ExcecaoHttpInteracoesComunidade(
           codigoStatusHttp: 403,

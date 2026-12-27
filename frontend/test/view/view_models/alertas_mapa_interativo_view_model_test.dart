@@ -3,19 +3,30 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
+import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
 import 'package:frontend/data/modelos/interacao_via.dart';
 import 'package:frontend/services/comunidade/repositorio_interacoes_via.dart';
 import 'package:frontend/utils/consulta_dataset.dart';
 import 'package:frontend/view/view_models/alertas_mapa_interativo_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../services/comunidade/repositorio_interacoes_via_fake.dart';
+import '../../fakes/cliente_interacoes_comunidade_supabase_fake.dart';
+import '../../fakes/fabrica_servicos_reais_teste.dart';
+import '../../fakes/leitor_comunidade_dinamica_fake.dart';
+import '../../fakes/shared_preferences_platform_fake.dart';
 
 void main() {
-  late RepositorioInteracoesViaFake repoFake;
+  late RepositorioInteracoesViaMemoria repo;
+  late LeitorComunidadeDinamicaFake leitor;
+  late SharedPreferencesPlatformFake prefsPlataforma;
+  late ClienteInteracoesComunidadeFake clienteRemoto;
 
-  setUp(() {
+  setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    repoFake = RepositorioInteracoesViaFake();
+    final comunidade = await criarInteracoesViaRealTeste();
+    repo = comunidade.repositorio;
+    leitor = comunidade.leitorComunidade;
+    prefsPlataforma = comunidade.prefsPlataforma;
+    clienteRemoto = comunidade.clienteRemoto;
   });
 
   test(
@@ -25,27 +36,55 @@ void main() {
       const uidSetorVia = 'setorViaUid789';
       const uidGrupoVia = 'grupoViaUid321';
 
-      final alertaAbelha = AlertaSegurancaVia.criar(
-        uid: 'alertaAbelha01',
+      semearComunidadeEscaladaNoLeitor(
+        leitor,
+        picoId: 'pedra_do_bau',
         escaladaUid: uidFarao,
-        categoria: CategoriaAlertaSeguranca.fauna,
-        detalhe: 'Colmeia na 4ª chapeleta',
+        alertasAtivos: [
+          AlertaAtivoComunidade(
+            uid: 'alertaAbelha01',
+            categoria: CategoriaAlertaComunidade_Enum.FAUNA,
+            detalhe: 'Colmeia na 4ª chapeleta',
+            autorIdPublico: 'outroAutor0001',
+            autorNomePublico: 'Outro Escalador',
+            criadoEm: '2026-11-20T12:00:00Z',
+            confirmadoresUids: const ['outroAutor0001'],
+          ),
+        ],
+        notificar: false,
       );
-      final alertaBloco = AlertaSegurancaVia.criar(
-        uid: 'alertaBloco002',
+      semearComunidadeEscaladaNoLeitor(
+        leitor,
+        picoId: 'pedra_do_bau',
         escaladaUid: uidSetorVia,
-        categoria: CategoriaAlertaSeguranca.rochaAgarraInstavel,
+        alertasAtivos: [
+          AlertaAtivoComunidade(
+            uid: 'alertaBloco002',
+            categoria: CategoriaAlertaComunidade_Enum.ROCHA_AGARRA_INSTAVEL,
+            autorIdPublico: 'outroAutor0001',
+            autorNomePublico: 'Outro Escalador',
+            criadoEm: '2026-11-20T12:00:00Z',
+            confirmadoresUids: const ['outroAutor0001'],
+          ),
+        ],
+        notificar: false,
       );
-      final alertaMolhada = AlertaSegurancaVia.criar(
-        uid: 'alertaMolhada3',
+      semearComunidadeEscaladaNoLeitor(
+        leitor,
+        picoId: 'pedra_do_bau',
         escaladaUid: uidGrupoVia,
-        categoria: CategoriaAlertaSeguranca.exposicaoE4Mais,
+        alertasAtivos: [
+          AlertaAtivoComunidade(
+            uid: 'alertaMolhada3',
+            categoria: CategoriaAlertaComunidade_Enum.EXPOSICAO_E4_MAIS,
+            autorIdPublico: 'outroAutor0001',
+            autorNomePublico: 'Outro Escalador',
+            criadoEm: '2026-11-20T12:00:00Z',
+            confirmadoresUids: const ['outroAutor0001'],
+          ),
+        ],
+        notificar: false,
       );
-
-      repoFake
-        ..semearDados(uidFarao, DadosComunidadeVia(alertasAtivos: [alertaAbelha]))
-        ..semearDados(uidSetorVia, DadosComunidadeVia(alertasAtivos: [alertaBloco]))
-        ..semearDados(uidGrupoVia, DadosComunidadeVia(alertasAtivos: [alertaMolhada]));
 
       final viaFarao = Escalada(
         uid: uidFarao,
@@ -144,15 +183,12 @@ void main() {
           ),
           refPagina: ResolvedDataset(tipo: TipoEntidadeResolved.pagina),
         },
-        repositorioInteracoes: repoFake,
+        repositorioInteracoes: repo,
         duracaoJanelaDesfazer: const Duration(milliseconds: 50),
       );
 
       await Future<void>.delayed(Duration.zero);
-      expect(
-        repoFake.escaladasSincronizadas,
-        containsAll([uidFarao, uidSetorVia, uidGrupoVia]),
-      );
+      expect(leitor.consultas, contains('pedra_do_bau'));
 
       final bolhas = vm.bolhasNoMapa;
       expect(bolhas, hasLength(3));
@@ -187,7 +223,7 @@ void main() {
       );
 
       // Edição e exclusão de alerta criado pelo próprio autor no mapa
-      final meuAlertaMapa = await repoFake.reportarAlerta(
+      final meuAlertaMapa = await repo.reportarAlerta(
         picoId: 'pedra_do_bau',
         escaladaUid: uidFarao,
         categoria: CategoriaAlertaSeguranca.protecaoPrecaria,
@@ -204,8 +240,9 @@ void main() {
       );
       vm.iniciarResolucaoAlertaComDesfazer(uidFarao, meuAlertaMapa.uid);
       expect(await vm.excluirAlerta(uidFarao, meuAlertaMapa.uid), isTrue);
+      expect(clienteRemoto.itensInseridos, isNotEmpty);
 
-      repoFake.erroSimulado = StateError('Erro de confirmação');
+      // Edição/exclusão de alerta de terceiro falha por autoria; confirmação falha por erro de armazenamento
       expect(
         await vm.editarAlerta(
           uidFarao,
@@ -215,36 +252,56 @@ void main() {
         isFalse,
       );
       expect(await vm.excluirAlerta(uidFarao, 'alertaAbelha01'), isFalse);
+      prefsPlataforma.erroAoGravar = StateError('Erro de confirmação');
       expect(
         await vm.confirmarAlerta(
-          uidFarao,
-          'alertaAbelha01',
+          uidSetorVia,
+          'alertaBloco002',
           aindaEstaLa: true,
         ),
         isFalse,
       );
+      prefsPlataforma.erroAoGravar = null;
 
-      // atualizarContextoMapa lida com falha de sync e projeta retângulo, polígono e linhas alternativas
+      // Falha na sincronização em lote é absorvida com aviso sem quebrar o ViewModel
+      final vmSyncErro = AlertasMapaInterativoViewModel(
+        picoId: '../invalido',
+        mapa: mapa,
+        referenciasResolvidas: {
+          refVia: ResolvedDataset(
+            tipo: TipoEntidadeResolved.escalada,
+            escalada: viaFarao,
+          ),
+        },
+        repositorioInteracoes: repo,
+      );
+      await Future<void>.delayed(Duration.zero);
+      vmSyncErro.dispose();
+
+      // atualizarContextoMapa projeta retângulo, polígono e linhas alternativas
       const uidRet = 'viaRetangulo01';
       const uidPol = 'viaPoligono002';
       const uidCaixa = 'viaLinhaCaixa3';
       const uidNos = 'viaLinhaNos004';
       const uidSit = 'boulderSit0005';
-      repoFake.erroSimulado = null;
       for (final u in [uidRet, uidPol, uidCaixa, uidNos, uidSit]) {
-        repoFake.semearDados(
-          u,
-          DadosComunidadeVia(
-            alertasAtivos: [
-              AlertaSegurancaVia.criar(
-                escaladaUid: u,
-                categoria: CategoriaAlertaSeguranca.protecaoPrecaria,
-              ),
-            ],
-          ),
+        semearComunidadeEscaladaNoLeitor(
+          leitor,
+          picoId: 'pedra_do_bau',
+          escaladaUid: u,
+          alertasAtivos: [
+            AlertaAtivoComunidade(
+              uid: 'alt$u'.substring(0, 14),
+              categoria: CategoriaAlertaComunidade_Enum.PROTECAO_PRECARIA,
+              autorIdPublico: 'outroAutor0001',
+              autorNomePublico: 'Escalador',
+              criadoEm: '2026-11-20T12:00:00Z',
+              confirmadoresUids: const ['outroAutor0001'],
+            ),
+          ],
+          notificar: false,
         );
       }
-      repoFake.erroSimulado = StateError('Sync adiado');
 
       final refRet = Mapa_Referencia(alvoUid: uidRet, pontosUids: ['p_ret']);
       final refPol = Mapa_Referencia(alvoUid: uidPol, pontosUids: ['p_pol']);
@@ -339,21 +396,20 @@ void main() {
         },
       );
       await Future<void>.delayed(Duration.zero);
-      repoFake.erroSimulado = null;
       expect(vm.bolhasNoMapa, hasLength(5));
       expect(vm.obterAlertasDoSetor(setor2Andar), hasLength(1));
 
       // Resolução definitiva por expiração e por dispose
       vm.iniciarResolucaoAlertaComDesfazer(uidSetorVia, 'alertaBloco002');
       await Future<void>.delayed(const Duration(milliseconds: 70));
-      expect(repoFake.obterDadosEscalada(uidSetorVia).alertasAtivos, isEmpty);
+      expect(repo.obterDadosEscalada(uidSetorVia).alertasAtivos, isEmpty);
 
       vm.iniciarResolucaoAlertaComDesfazer(uidGrupoVia, 'alertaMolhada3');
       vm.dispose();
       await Future<void>.delayed(Duration.zero);
-      expect(repoFake.obterDadosEscalada(uidGrupoVia).alertasAtivos, isEmpty);
+      expect(repo.obterDadosEscalada(uidGrupoVia).alertasAtivos, isEmpty);
 
-      RepositorioInteracoesViaMemoria.instancia = repoFake;
+      RepositorioInteracoesViaMemoria.instancia = repo;
       addTearDown(RepositorioInteracoesViaMemoria.redefinirParaTestes);
       final vmPadrao = AlertasMapaInterativoViewModel(
         picoId: 'pedra_do_bau',

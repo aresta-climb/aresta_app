@@ -4,7 +4,6 @@
 import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
-import '../../services/firebase/app_logger.dart';
 import '../../services/firebase/telemetria.dart';
 import '../../services/http/sync_service.dart';
 
@@ -71,21 +70,12 @@ class MigracaoBancoViewModel extends ChangeNotifier {
     }
     _atualizarEtapa(EtapaMigracao.sincronizando);
 
-    try {
-      final sucesso = await _syncService.executarMigracao();
-      if (_descartado) return;
-      if (sucesso) {
-        _atualizarEtapa(EtapaMigracao.concluido);
-        aoConcluirMigracao();
-      } else {
-        _atualizarEtapa(EtapaMigracao.erro);
-      }
-    } catch (e, stackTrace) {
-      AppLogger.instance.logError(
-        'Erro inesperado na tela de migração de banco',
-        error: e,
-        stackTrace: stackTrace,
-      );
+    final sucesso = await _syncService.executarMigracao();
+    if (_descartado) return;
+    if (sucesso) {
+      _atualizarEtapa(EtapaMigracao.concluido);
+      aoConcluirMigracao();
+    } else {
       _atualizarEtapa(EtapaMigracao.erro);
     }
   }

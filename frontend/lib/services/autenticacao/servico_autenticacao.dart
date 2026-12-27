@@ -23,14 +23,14 @@ export 'contrato_servico_autenticacao.dart';
 class ServicoAutenticacaoLocal implements ServicoAutenticacao {
   static final RegExp _regexCodigoOtp = RegExp(r'^\d{6,8}$');
 
-  static ServicoAutenticacao? _instanciaCompartilhada;
+  static ServicoAutenticacaoLocal? _instanciaCompartilhada;
 
   /// Instância compartilhada padrão do serviço de autenticação.
-  static ServicoAutenticacao get instancia =>
+  static ServicoAutenticacaoLocal get instancia =>
       _instanciaCompartilhada ??= ServicoAutenticacaoLocal();
 
   /// Permite substituir a instância compartilhada em testes de integração.
-  static set instancia(ServicoAutenticacao? valor) {
+  static set instancia(ServicoAutenticacaoLocal? valor) {
     _instanciaCompartilhada = valor;
   }
 

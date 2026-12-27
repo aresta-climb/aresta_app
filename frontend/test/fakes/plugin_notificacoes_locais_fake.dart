@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -36,6 +37,9 @@ class ImplementacaoAndroidNotificacoesFake extends Fake
   Object? erroAoSolicitarPermissao;
   Object? erroAoIniciarServicoPrimeiroPlano;
   Object? erroAoPararServicoPrimeiroPlano;
+  Completer<bool?>? bloqueadorPermissao;
+  Completer<void>? bloqueadorStartForegroundService;
+  void Function()? aoIniciarForegroundService;
 
   @override
   Future<void> createNotificationChannel(
@@ -53,6 +57,9 @@ class ImplementacaoAndroidNotificacoesFake extends Fake
       throw erroAoSolicitarPermissao!;
     }
     chamadasSolicitarPermissao++;
+    if (bloqueadorPermissao != null) {
+      return bloqueadorPermissao!.future;
+    }
     return resultadoPermissao;
   }
 
@@ -68,6 +75,10 @@ class ImplementacaoAndroidNotificacoesFake extends Fake
   }) async {
     if (erroAoIniciarServicoPrimeiroPlano != null) {
       throw erroAoIniciarServicoPrimeiroPlano!;
+    }
+    aoIniciarForegroundService?.call();
+    if (bloqueadorStartForegroundService != null) {
+      await bloqueadorStartForegroundService!.future;
     }
     servicosIniciados.add(
       RegistroNotificacaoExibida(
@@ -134,6 +145,9 @@ class PluginNotificacoesLocaisFake extends Fake
   Object? erroAoInicializar;
   Object? erroAoExibir;
   Object? erroAoCancelar;
+  Completer<void>? bloqueadorShow;
+  void Function()? aoAntesDeExibir;
+  Future<void> Function(int id, String? titulo, String? corpo)? aoExibirAsync;
 
   final List<RegistroNotificacaoExibida> notificacoesExibidas = [];
   final List<int> idsCancelados = [];
@@ -189,6 +203,14 @@ class PluginNotificacoesLocaisFake extends Fake
   }) async {
     if (erroAoExibir != null) {
       throw erroAoExibir!;
+    }
+    aoAntesDeExibir?.call();
+    final callbackAsync = aoExibirAsync;
+    if (callbackAsync != null) {
+      await callbackAsync(id, title, body);
+    }
+    if (bloqueadorShow != null) {
+      await bloqueadorShow!.future;
     }
     notificacoesExibidas.add(
       RegistroNotificacaoExibida(

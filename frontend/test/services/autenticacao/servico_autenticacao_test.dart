@@ -14,8 +14,8 @@ import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
-import '../caderneta/cliente_cadenas_supabase_fake.dart';
-import 'armazenamento_seguro_sessao_fake.dart';
+import '../../fakes/cliente_cadenas_supabase_fake.dart';
+import '../../fakes/armazenamento_seguro_sessao_fake.dart';
 import '../../fakes/autenticador_nativo_fake.dart';
 import '../../fakes/cliente_http_fake.dart';
 

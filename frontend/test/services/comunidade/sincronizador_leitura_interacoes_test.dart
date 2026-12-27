@@ -10,15 +10,17 @@ import 'package:frontend/data/modelos/item_fila_interacao.dart';
 import 'package:frontend/data/modelos/mutacao_fila_interacao.dart';
 import 'package:frontend/data/modelos/perfil_escalador.dart';
 import 'package:frontend/data/modelos/tipo_ascensao.dart';
+import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/comunidade/armazenamento_fila_interacoes.dart';
 import 'package:frontend/services/comunidade/cliente_interacoes_comunidade_supabase.dart';
 import 'package:frontend/services/comunidade/despachante_fila_interacoes.dart';
 import 'package:frontend/services/comunidade/sincronizador_leitura_interacoes.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../autenticacao/servico_autenticacao_fake.dart';
-import '../http/leitor_comunidade_dinamica_fake.dart';
-import 'cliente_interacoes_comunidade_supabase_fake.dart';
+import '../../fakes/backend_auth_http_fake.dart';
+import '../../fakes/cliente_interacoes_comunidade_supabase_fake.dart';
+import '../../fakes/fabrica_servicos_reais_teste.dart';
+import '../../fakes/leitor_comunidade_dinamica_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -33,7 +35,8 @@ void main() {
   Future<
     ({
       RepositorioCadernetaLocal repoCad,
-      ServicoAutenticacaoFake authFake,
+      ServicoAutenticacaoLocal auth,
+      BackendAuthHttpFake backend,
       ArmazenamentoFilaInteracoes armazenamento,
       DespachanteFilaInteracoes despachante,
       SincronizadorLeituraInteracoes sincronizador,
@@ -52,11 +55,11 @@ void main() {
     if (perfil != null) {
       await repoCad.salvarPerfil(perfil);
     }
-    final authFake = ServicoAutenticacaoFake(repositorio: repoCad);
+    final authBundle = await criarAutenticacaoRealTeste(repositorio: repoCad);
     final armazenamento = ArmazenamentoFilaInteracoes(preferencias: prefs);
     final despachante = DespachanteFilaInteracoes(
       repositorioCaderneta: repoCad,
-      servicoAutenticacao: authFake,
+      servicoAutenticacao: authBundle.servico,
       armazenamentoFila: armazenamento,
       relogio: relogio,
     );
@@ -64,11 +67,12 @@ void main() {
       armazenamentoFila: armazenamento,
       despachante: despachante,
       repositorioCaderneta: repoCad,
-      servicoAutenticacao: authFake,
+      servicoAutenticacao: authBundle.servico,
     );
     return (
       repoCad: repoCad,
-      authFake: authFake,
+      auth: authBundle.servico,
+      backend: authBundle.backend,
       armazenamento: armazenamento,
       despachante: despachante,
       sincronizador: sincronizador,
@@ -123,7 +127,7 @@ void main() {
       );
 
       // Falha ao preparar token inicial retorna false
-      c.authFake.erroAoGarantirSessao = const SocketException('Sem sinal');
+      c.backend.erroAoRenovarToken = const SocketException('Sem sinal');
       expect(
         await c.sincronizador.sincronizarMeusAlertasContribuidos(
           cliente: c.clienteFake,
@@ -131,7 +135,7 @@ void main() {
         ),
         isFalse,
       );
-      c.authFake.erroAoGarantirSessao = null;
+      c.backend.erroAoRenovarToken = null;
 
       // PostgREST sob RLS retorna apenas a confirmação da própria Ana em um alerta criado por terceiro (uidTerceiro),
       // além de um alerta próprio e um segundo alerta de terceiro já encerrado presente apenas no cache anterior.
@@ -290,13 +294,7 @@ void main() {
           message: '401',
         ),
       );
-      c.authFake.aoGarantirSessao = ({required bool forcarRenovacaoToken}) async {
-        final emCarencia = c.repoCad.obterPerfil().copyWith(
-          exclusaoAgendadaEm: DateTime.utc(2026, 12, 31, 4, 15),
-        );
-        await c.repoCad.salvarPerfil(emCarencia);
-        return emCarencia;
-      };
+      c.backend.exclusaoAgendadaEm = DateTime.utc(2026, 12, 31, 4, 15);
       expect(
         await c.sincronizador.sincronizarMeusAlertasContribuidos(
           cliente: c.clienteFake,
@@ -309,7 +307,7 @@ void main() {
       await c.repoCad.salvarPerfil(
         c.repoCad.obterPerfil().copyWith(limparExclusaoAgendadaEm: true),
       );
-      c.authFake.aoGarantirSessao = null;
+      c.backend.exclusaoAgendadaEm = null;
       c.clienteFake.erroSimulado = const SocketException('Sem sinal');
       expect(
         await c.sincronizador.sincronizarMeusAlertasContribuidos(

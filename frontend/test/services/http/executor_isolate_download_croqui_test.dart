@@ -14,10 +14,6 @@ import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import '../../fakes/app_logger_fake.dart';
 import '../../fakes/path_provider_platform_fake.dart';
-class _EditorBaseVazia extends EditorDeCroqui {
-  @override
-  String get activeBaseUrl => '';
-}
 
 void main() {
   test(
@@ -70,7 +66,7 @@ void main() {
         datasetRepository: repo,
         baseUrlOverride: null,
         downloadingCrags: progresso,
-        mockIsolateSpawn: null,
+        executorIsolateDownload: null,
         pontoEntradaDownloadIsolate: null,
       );
       expect(semIndice.hasErrors, isTrue);
@@ -83,14 +79,15 @@ void main() {
         datasetRepository: repo,
         baseUrlOverride: null,
         downloadingCrags: progresso,
-        mockIsolateSpawn: null,
+        executorIsolateDownload: null,
         pontoEntradaDownloadIsolate: null,
       );
       expect(ausente.hasErrors, isTrue);
 
-      // 3. baseUrl vazia
+      // 3. baseUrl vazia (modo experimental sem URL definida)
+      final editorBaseVazia = EditorDeCroqui()..isExperimentalMode.value = true;
       final repoBaseVazia = DatasetRepository(
-        editorDeCroqui: _EditorBaseVazia(),
+        editorDeCroqui: editorBaseVazia,
       );
       addTearDown(repoBaseVazia.repositorioCatalogo.fechar);
       repoBaseVazia.indiceData.value = Indice(
@@ -102,7 +99,7 @@ void main() {
         datasetRepository: repoBaseVazia,
         baseUrlOverride: null,
         downloadingCrags: progresso,
-        mockIsolateSpawn: null,
+        executorIsolateDownload: null,
         pontoEntradaDownloadIsolate: null,
       );
       expect(semBase.hasErrors, isTrue);
@@ -115,7 +112,7 @@ void main() {
         datasetRepository: repo,
         baseUrlOverride: 'http://127.0.0.1:9',
         downloadingCrags: progresso,
-        mockIsolateSpawn: (_, _) async => throw StateError('falha spawn'),
+        executorIsolateDownload: (_, _) async => throw StateError('falha spawn'),
         pontoEntradaDownloadIsolate: null,
       );
       expect(erroSpawn.hasErrors, isTrue);
