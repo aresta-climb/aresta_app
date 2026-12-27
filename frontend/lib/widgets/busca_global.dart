@@ -314,6 +314,8 @@ class _GlobalSearchState extends State<GlobalSearch> {
                       child: TextField(
                         controller: _searchController,
                         focusNode: _searchFocusNode,
+                        onTapOutside: (_) =>
+                            FocusManager.instance.primaryFocus?.unfocus(),
                         onChanged: _viewModel.atualizarConsulta,
                         style: TextStyle(color: searchTextColor),
                         cursorColor: const Color(0xFFC04F34),

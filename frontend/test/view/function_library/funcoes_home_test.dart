@@ -546,6 +546,18 @@ void main() {
 
       expect(find.byIcon(Icons.search), findsNWidgets(2));
       expect(find.text('Buscar picos, setores ou vias...'), findsOneWidget);
+
+      // Tocar na barra de busca empilha rota de Busca Global com buildFeedbackButton na AppBar
+      await tester.tap(find.text('Buscar picos, setores ou vias...'));
+      await tester.pumpAndSettle();
+      expect(find.byType(GlobalSearch), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byIcon(Icons.warning_amber_rounded),
+        ),
+        findsOneWidget,
+      );
     },
   );
 

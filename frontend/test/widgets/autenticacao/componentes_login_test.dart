@@ -48,6 +48,7 @@ void main() {
       );
 
       expect(find.text('ARESTA CLIMB'), findsOneWidget);
+      expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
       expect(find.text('Entrar na sua conta'), findsOneWidget);
       expect(find.text('Subtítulo sem senha'), findsOneWidget);
       expect(find.text('ou receba um código por e-mail'), findsOneWidget);
@@ -169,6 +170,17 @@ void main() {
         find.byKey(const Key('campo_login_codigo_otp')),
         '123456',
       );
+      await tester.pump();
+      final editOtp = tester.widget<EditableText>(
+        find.descendant(
+          of: find.byKey(const Key('campo_login_codigo_otp')),
+          matching: find.byType(EditableText),
+        ),
+      );
+      expect(editOtp.focusNode.hasFocus, isTrue);
+      await tester.tap(find.byKey(const Key('banner_info_otp_login')));
+      await tester.pump();
+      expect(editOtp.focusNode.hasFocus, isFalse);
       expect(codigoDigitado, equals('123456'));
 
       await tester.tap(find.byKey(const Key('btn_confirmar_codigo_otp')));

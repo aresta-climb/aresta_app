@@ -1,27 +1,60 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+import 'package:feedback/feedback.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/application_managers/feedback/caso_uso_enviar_feedback.dart';
+import 'package:frontend/application_managers/feedback/orquestrador_feedback.dart';
 import 'package:frontend/aresta_api/proto/generated/beta.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/data/modelos/cadena.dart';
 import 'package:frontend/data/modelos/interacao_via.dart';
 import 'package:frontend/data/modelos/perfil_escalador.dart';
 import 'package:frontend/data/modelos/tipo_ascensao.dart';
+import 'package:frontend/data/modelos/tipo_feedback.dart';
+import 'package:frontend/i18n/generated/strings.g.dart';
+import 'package:frontend/idioma/controlador_idioma_app.dart';
+import 'package:frontend/navigation/arvore_navegacao.dart';
+import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
 import 'package:frontend/pages/via.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/compartilhamento/servico_compartilhamento.dart';
 import 'package:frontend/services/comunidade/repositorio_interacoes_via.dart';
+import 'package:frontend/services/editor_croqui.dart';
+import 'package:frontend/services/firebase/telemetria.dart';
+import 'package:frontend/services/http/sync_service.dart';
+import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/view/view_models/secao_caderneta_via_view_model.dart';
 import 'package:frontend/view/view_models/via_view_model.dart';
 import 'package:frontend/widgets/caderneta/modal_registro_cadena.dart';
 import 'package:frontend/widgets/compartilhamento/modal_compartilhamento_entidade.dart';
+import 'package:frontend/widgets/feedback/construtor_feedback_usuario.dart';
 import 'package:frontend/widgets/via/bolha_alerta_seguranca_via.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../fakes/servico_compartilhamento_fake.dart';
+import '../fakes/telemetria_service_fake.dart';
 import '../services/comunidade/repositorio_interacoes_via_fake.dart';
+
+class _PathProviderViaTemp extends PathProviderPlatform
+    with MockPlatformInterfaceMixin {
+  final String caminho;
+  _PathProviderViaTemp(this.caminho);
+
+  @override
+  Future<String?> getApplicationDocumentsPath() async => caminho;
+  @override
+  Future<String?> getApplicationSupportPath() async => caminho;
+  @override
+  Future<String?> getTemporaryPath() async => '$caminho/tmp';
+}
 
 void main() {
   setUp(() {
@@ -692,4 +725,171 @@ void main() {
     expect(find.byType(ViaPage), findsNothing);
     expect(find.text('Abrir Via'), findsOneWidget);
   });
+
+  testWidgets(
+    'ViaPage expõe buildFeedbackButton contextual na AppBar, enfileira feedback offline com cragId e não causa overflow em 320px nos idiomas pt-BR, de, ar e ja',
+    (tester) async {
+      final dirTemp = await tester.runAsync(
+        () => Directory.systemTemp.createTemp('via_feedback_e2e_'),
+      );
+      final pathOriginal = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _PathProviderViaTemp(dirTemp!.path);
+      final telemetriaFake = TelemetriaServiceFake();
+      TelemetryService.instance = telemetriaFake;
+      FeedbackOrchestrator.debugIsConfiguredOverride = true;
+      SubmitFeedbackUseCase.ultimoEnvioConcluido = false;
+      addTearDown(() async {
+        PathProviderPlatform.instance = pathOriginal;
+        FeedbackOrchestrator.debugIsConfiguredOverride = null;
+        TelemetryService.resetForTesting();
+        ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        await tester.runAsync(() async {
+          if (dirTemp.existsSync()) {
+            dirTemp.deleteSync(recursive: true);
+          }
+        });
+      });
+
+      final repo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
+      final sync = SyncService(datasetRepository: repo);
+      final pico = Pico(
+        nome: 'Parque Estadual da Serra do Cipó — Setor Grande Face Oeste',
+      );
+      final escalada = Escalada(
+        uid: 'uidViaFeedback01',
+        viaEsportiva: ViaEsportiva(
+          nome: 'Aresta do Sol',
+          dificuldade: GrauVia_GrauVia.BR_7B,
+        ),
+      );
+      final tree = TreeNavigationController(
+        estadoInicial: const ArvoreNavegacao(
+          noAtual: ViaNode(
+            escaladaNome: 'Aresta do Sol',
+            cragId: 'crag1',
+            parent: PicoNode(cragId: 'crag1', parent: HomeNode()),
+          ),
+        ),
+      );
+
+      // 1. Valida ausência de overflow em 320x640 com 3 ações na AppBar em pt-BR, de, ar (RTL) e ja
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(320, 640);
+
+      for (final idioma in [
+        IdiomaApp.portugues,
+        IdiomaApp.alemao,
+        IdiomaApp.arabe,
+        IdiomaApp.japones,
+      ]) {
+        ControladorIdiomaApp.instancia.definirIdiomaEmMemoria(idioma);
+        await tester.pumpWidget(
+          TranslationProvider(
+            child: BetterFeedback(
+              feedbackBuilder: (ctx, onSubmit, scroll) =>
+                  construtorFeedbackUsuario(ctx, onSubmit, scroll),
+              child: MaterialApp(
+                locale: idioma.locale,
+                supportedLocales: AppLocaleUtils.supportedLocales,
+                localizationsDelegates: GlobalMaterialLocalizations.delegates,
+                theme: ThemeData.dark().copyWith(
+                  extensions: const [AppColors.dark],
+                ),
+                home: TreeNavigationWrapper(
+                  key: TreeNavigationWrapper.navKey,
+                  datasetRepo: repo,
+                  syncService: sync,
+                  treeController: tree,
+                  child: ViaPage(
+                    escalada: escalada,
+                    cragId: 'crag1',
+                    pico: pico,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const Key('btn_reportar_alerta_via')), findsOneWidget);
+        expect(find.byIcon(Icons.share_outlined), findsOneWidget);
+        expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+      }
+
+      // 2. Jornada E2E de feedback contextual em pt-BR com enfileiramento offline
+      ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
+      tester.view.physicalSize = const Size(400, 840);
+      await tester.pumpWidget(
+        TranslationProvider(
+          child: BetterFeedback(
+            feedbackBuilder: (ctx, onSubmit, scroll) =>
+                construtorFeedbackUsuario(ctx, onSubmit, scroll),
+            child: MaterialApp(
+              theme: ThemeData.dark().copyWith(
+                extensions: const [AppColors.dark],
+              ),
+              home: TreeNavigationWrapper(
+                key: TreeNavigationWrapper.navKey,
+                datasetRepo: repo,
+                syncService: sync,
+                treeController: tree,
+                child: ViaPage(
+                  escalada: escalada,
+                  cragId: 'crag1',
+                  pico: pico,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.warning_amber_rounded));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SegmentedButton<TipoFeedback>), findsOneWidget);
+      expect(find.text('Sobre o Croqui'), findsOneWidget);
+      expect(find.text('Sobre o App'), findsOneWidget);
+
+      final ctxVia = tester.element(find.byType(ViaPage));
+      final ctrlFeedback = BetterFeedback.of(ctxVia);
+      expect(ctrlFeedback.isVisible, isTrue);
+
+      telemetriaFake.clear();
+      await tester.runAsync(() async {
+        await ctrlFeedback.onFeedback!(
+          UserFeedback(
+            text: 'Chapeleta 3 solta na Aresta do Sol',
+            screenshot: Uint8List.fromList([1, 2, 3, 4]),
+            extra: const {'tipo_feedback': 'croqui'},
+          ),
+        );
+      });
+      await tester.pumpAndSettle();
+
+      expect(SubmitFeedbackUseCase.ultimoEnvioConcluido, isTrue);
+      // Submissão concluída emite apenas enviar_feedback (sem cancelar_feedback espúrio no hide())
+      expect(telemetriaFake.recordedEvents, equals(['acao_feedback']));
+      expect(
+        telemetriaFake.recordedParams['acao_feedback']?['acao'],
+        equals('enviar_feedback'),
+      );
+      final filaDir = Directory('${dirTemp.path}/feedback_queue');
+      final arquivosJson = filaDir
+          .listSync()
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.json'))
+          .toList();
+      expect(arquivosJson, hasLength(1));
+      final payload = jsonDecode(arquivosJson.single.readAsStringSync())
+          as Map<String, dynamic>;
+      final meta = payload['metadata'] as Map<String, dynamic>;
+      expect(meta['croqui_id'], 'crag1');
+      expect(meta['tipo_feedback'], 'croqui');
+    },
+  );
 }

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../i18n/generated/strings.g.dart';
 import '../idioma/controlador_idioma_app.dart';
 import '../theme/cores_app.dart';
+import '../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../view/view_models/excluir_conta_view_model.dart';
 
 /// Abre a tela dedicada de exclusão de conta em modo modal de tela cheia no `Navigator` raiz.
@@ -167,6 +168,14 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
                   fontSize: 19,
                 ),
               ),
+              actions: [
+                if (!excluindo)
+                  buildFeedbackButton(
+                    context,
+                    color: cores.ashGrey,
+                    forcarModoNeutroApp: true,
+                  ),
+              ],
             ),
             body: SafeArea(
               child: SingleChildScrollView(
@@ -493,6 +502,7 @@ class _PaginaExcluirContaState extends State<PaginaExcluirConta> {
           TextField(
             key: const Key('campo_confirmacao_exclusao_conta'),
             controller: _controladorConfirmacao,
+            onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
             enabled: !excluindo,
             autocorrect: false,
             enableSuggestions: false,

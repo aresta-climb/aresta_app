@@ -438,6 +438,16 @@ void main() {
 
       await tester.enterText(find.byType(TextField), 'Italianos');
       await tester.pump();
+      final editBusca = tester.widget<EditableText>(find.byType(EditableText));
+      expect(editBusca.focusNode.hasFocus, isTrue);
+
+      // Tocar fora do campo de busca (ex.: botão de filtro de categoria) desfoca sem apagar a consulta
+      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+      expect(editBusca.focusNode.hasFocus, isFalse);
+      expect(editBusca.controller.text, 'Italianos');
 
       expect(find.widgetWithText(ListTile, 'Italianos'), findsOneWidget);
 
