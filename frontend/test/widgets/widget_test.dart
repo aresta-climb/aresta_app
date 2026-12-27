@@ -84,7 +84,7 @@ void main() {
     );
     await tester.pump();
 
-    // Verifica se a página inicial e a 5ª aba de Perfil na barra inferior estão presentes (sem botão redundante no topo)
+    // Verifica se a página inicial e a 3ª aba de Perfil na barra inferior estão presentes (sem botão redundante no topo)
     expect(find.byKey(const Key('btn_home_perfil')), findsNothing);
     expect(find.byKey(const Key('btn_nav_perfil')), findsOneWidget);
   });

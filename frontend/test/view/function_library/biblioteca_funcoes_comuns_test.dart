@@ -640,6 +640,14 @@ group('handleManualSync', () {
 
       expect(find.byType(BotaoVoltarComRetornoInicio), findsOneWidget);
 
+      // Toque simples volta exatamente um nível na árvore (SettingsNode -> BrowseNode)
+      await tester.tap(find.byType(BotaoVoltarComRetornoInicio));
+      await tester.pumpAndSettle();
+      expect(tree.currentNode, isA<BrowseNode>());
+
+      tree.navigateTo(const SettingsNode(BrowseNode(HomeNode())));
+      await tester.pumpAndSettle();
+
       // Segurar retorna direto à raiz (HomeNode)
       final centro = tester.getCenter(find.byType(BotaoVoltarComRetornoInicio));
       final gesto = await tester.startGesture(centro);
@@ -653,7 +661,7 @@ group('handleManualSync', () {
   );
 
   testWidgets(
-    'buildPrimaryBottomNav renderiza 4 abas (INÍCIO, EXPLORAR, COMUNIDADE e PERFIL, sem CROQUIS), registra telemetria e aciona toque longo na aba Perfil',
+    'buildPrimaryBottomNav renderiza 3 abas (INÍCIO, EXPLORAR e PERFIL, sem COMUNIDADE nem CROQUIS), registra telemetria canônica e aciona toque longo na aba Perfil',
     (WidgetTester tester) async {
       final mockTelemetry = TelemetriaServiceFake();
       TelemetryService.instance = mockTelemetry;
@@ -680,18 +688,23 @@ group('handleManualSync', () {
 
       expect(find.text('INÍCIO'), findsOneWidget);
       expect(find.text('EXPLORAR'), findsOneWidget);
-      expect(find.text('CROQUIS'), findsNothing);
-      expect(find.text('COMUNIDADE'), findsOneWidget);
       expect(find.text('PERFIL'), findsOneWidget);
+      expect(find.text('CROQUIS'), findsNothing);
+      expect(find.text('COMUNIDADE'), findsNothing);
 
-      await tester.tap(find.text('COMUNIDADE'));
+      await tester.tap(find.text('INÍCIO'));
       await tester.pump();
-      expect(abaTocada, 2);
-      expect(mockTelemetry.recordedParams['navegar_aba']?['acao'], 'comunidade');
+      expect(abaTocada, 0);
+      expect(mockTelemetry.recordedParams['navegar_aba']?['acao'], 'inicio');
+
+      await tester.tap(find.text('EXPLORAR'));
+      await tester.pump();
+      expect(abaTocada, 1);
+      expect(mockTelemetry.recordedParams['navegar_aba']?['acao'], 'explorar');
 
       await tester.tap(find.byKey(const Key('btn_nav_perfil')));
       await tester.pump();
-      expect(abaTocada, 3);
+      expect(abaTocada, 2);
       expect(mockTelemetry.recordedParams['navegar_aba']?['acao'], 'perfil');
 
       await tester.longPress(find.byKey(const Key('btn_nav_perfil')));
@@ -894,6 +907,53 @@ group('handleManualSync', () {
       BetterFeedback.of(tester.element(find.byType(Scaffold).first)).hide();
       await tester.pumpAndSettle();
       expect(GerenciadorFeedbackSheet.modoNeutroForcado.value, isFalse);
+    },
+  );
+
+  test(
+    'stripMarkdownForSubtitle remove imagens, preserva texto de links e limpa tabelas e formatação Markdown',
+    () {
+      expect(stripMarkdownForSubtitle(''), isEmpty);
+      expect(
+        stripMarkdownForSubtitle(
+          '# Setor ![foto](img.png) com [Serra do Cipó](https://arestaclimb.com) e **calcário**',
+        ),
+        equals('Setor com Serra do Cipó e calcário'),
+      );
+      expect(
+        stripMarkdownForSubtitle('| Via | Grau |\n|:---:|:---:|\n| Sol | 7a |'),
+        equals('Via Grau Sol 7a'),
+      );
+    },
+  );
+
+  testWidgets(
+    'buildCommonAppBar renderiza subtítulo e cores globais dark canônicas',
+    (WidgetTester tester) async {
+      expect(beastHide, equals(AppColors.dark.beastHide));
+      expect(rustIron, equals(AppColors.dark.rustIron));
+      expect(fishBone, equals(AppColors.dark.fishBone));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+          home: Scaffold(
+            appBar: PreferredSize(
+              preferredSize: const Size.fromHeight(kToolbarHeight),
+              child: Builder(
+                builder: (context) => buildCommonAppBar(
+                  context,
+                  'Serra do Cipó',
+                  subtitle: 'Santana do Riacho',
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Serra do Cipó'), findsOneWidget);
+      expect(find.text('Santana do Riacho'), findsOneWidget);
     },
   );
 });

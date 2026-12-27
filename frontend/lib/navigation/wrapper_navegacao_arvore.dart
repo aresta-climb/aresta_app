@@ -15,11 +15,9 @@ import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/navigation/construtor_view_arvore.dart';
 import 'package:frontend/navigation/funcoes_navegacao.dart';
 import 'package:frontend/pages/explorar.dart';
-import 'package:frontend/pages/comunidade.dart';
 import 'package:frontend/pages/home.dart';
 import 'package:frontend/pages/perfil.dart';
 import 'package:frontend/data/modelos/perfil_escalador.dart';
-import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/preferencias/controlador_exploracao_clima_beta.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
@@ -37,8 +35,8 @@ import 'package:frontend/widgets/feedback/construtor_feedback_usuario.dart';
 
 /// O ponto de entrada principal para a navegação do aplicativo.
 ///
-/// Orquestra a árvore de navegação reativa ([TreeNavigationController]), mantendo as 4 abas
-/// principais (Home, Browse, Comunidade e Perfil) em um [IndexedStack] persistente
+/// Orquestra a árvore de navegação reativa ([TreeNavigationController]), mantendo as 3 abas
+/// principais (`Início`, `Explorar` e `Perfil`) em um [IndexedStack] persistente
 /// e empilhando telas e modais filhos de forma declarativa e resiliente a vazamentos de memória.
 class TreeNavigationWrapper extends StatefulWidget {
   final DatasetRepository datasetRepo;
@@ -357,24 +355,14 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
         treeController.navigateTo(BrowseNode(const HomeNode()));
       }
     } else if (index == 2) {
-      if (treeController.currentNode is! ComunidadeNode) {
-        treeController.navigateTo(ComunidadeNode(const HomeNode()));
-      }
-    } else if (index == 3) {
-      if (ServicoAutenticacaoLocal.instancia.estaAutenticado) {
-        if (treeController.currentNode is! PerfilNode) {
-          treeController.navigateTo(const PerfilNode(HomeNode()));
-        }
-      } else {
-        AppNav.abrirPerfilOuLogin(context);
+      if (treeController.currentNode is! PerfilNode) {
+        treeController.navigateTo(const PerfilNode(HomeNode()));
       }
     }
   }
 
   static bool _ehAbaPrimariaSemPerfil(NavNode? n) =>
-      n is HomeNode ||
-      n is BrowseNode ||
-      n is ComunidadeNode;
+      n is HomeNode || n is BrowseNode;
 
   static bool _ehAbaBase(NavNode n) =>
       _ehAbaPrimariaSemPerfil(n) ||
@@ -388,8 +376,7 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
   Widget _buildTabsWidget(NavNode node, {required bool cobertaPorPilha}) {
     int tabIndex = 0;
     if (node is BrowseNode) tabIndex = 1;
-    if (node is ComunidadeNode) tabIndex = 2;
-    if (node is PerfilNode) tabIndex = 3;
+    if (node is PerfilNode) tabIndex = 2;
     _abasVisitadas.add(tabIndex);
 
     Widget envolverAba(int indiceAba, Widget filho) {
@@ -407,9 +394,6 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
       valueListenable: RepositorioCadernetaLocal.instancia.perfilNotifier,
       builder: (context, perfil, _) {
         final estaAutenticado = perfil.estaAutenticado;
-        if (tabIndex != 3 && !estaAutenticado) {
-          _abasVisitadas.remove(3);
-        }
         return Scaffold(
           body: IndexedStack(
             index: tabIndex,
@@ -432,11 +416,8 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
                     )
                   : const SizedBox.shrink(),
               _abasVisitadas.contains(2)
-                  ? envolverAba(2, const ComunidadePage())
-                  : const SizedBox.shrink(),
-              (_abasVisitadas.contains(3) && (tabIndex == 3 || estaAutenticado))
                   ? envolverAba(
-                      3,
+                      2,
                       PerfilPage(
                         construtorViewModel: () =>
                             HubPerfilCadernetaViewModel.comCatalogo(
@@ -469,7 +450,7 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
       // 1. Extraímos o caminho completo da raiz até o nó atual
       final fullPath = treeController.currentNode.path;
 
-      // 2. A página base é estritamente a nossa aba (Home, Browse, Comunidade, Perfil).
+      // 2. A página base é estritamente a nossa aba (Início, Explorar ou Perfil).
       // Como ela contém um IndexedStack, evitamos desmontá-la para preservar scrolls infinitos e abas de usuário.
       final indiceBase = fullPath.lastIndexWhere(_ehAbaBase);
       final baseNode = fullPath[indiceBase];
