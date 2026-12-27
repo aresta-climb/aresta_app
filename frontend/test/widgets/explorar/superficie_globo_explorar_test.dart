@@ -122,6 +122,24 @@ void main() {
     ),
   ];
 
+  Future<void> aguardarAtivosGlobo(WidgetTester tester) async {
+    await tester.pump();
+    for (var i = 0;
+        i < 120 &&
+            (CarregadorAtivosGlobo.cacheMalhaMemoria == null ||
+                CarregadorAtivosGlobo.cacheTexturaMemoria == null);
+        i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+    }
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump();
+  }
+
   Future<void> aguardarElementoDeIsolate(
     WidgetTester tester,
     Finder finder,
@@ -161,16 +179,8 @@ void main() {
             ),
           ),
         );
-        // Desbloqueia Isolate.run e os dois passos nativos do codec da textura NASA
-        await tester.pump();
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 150)),
-        );
-        await tester.pump();
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 150)),
-        );
-        await tester.pump();
+        // Aguarda deterministicamente o Isolate.run da malha e o codec nativo da textura NASA
+        await aguardarAtivosGlobo(tester);
 
         expect(CarregadorAtivosGlobo.cacheMalhaMemoria, isNotNull);
         expect(CarregadorAtivosGlobo.cacheTexturaMemoria, isNotNull);
@@ -212,11 +222,7 @@ void main() {
             ),
           ),
         );
-        await tester.pump();
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 120)),
-        );
-        await tester.pump();
+        await aguardarAtivosGlobo(tester);
         expect(
           find.byKey(const Key('marcador_localizacao_usuario')),
           findsOneWidget,
@@ -881,11 +887,7 @@ void main() {
             ),
           ),
         );
-        await tester.pump();
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 120)),
-        );
-        await tester.pump();
+        await aguardarAtivosGlobo(tester);
 
         // Valida também o ramo sem animações (acessibilidade disableAnimations) na ida e na volta
         await tester.pumpWidget(
@@ -1003,15 +1005,7 @@ void main() {
           ),
         );
         // Aguarda hidratação de malha e textura NASA finalizar (_hidratandoAssets = false)
-        await tester.pump();
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 150)),
-        );
-        await tester.pump();
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 150)),
-        );
-        await tester.pump();
+        await aguardarAtivosGlobo(tester);
 
         // Aproxima câmera para LOD >= 2.70 (ativa curvas de nível no LayoutBuilder durante flushLayout!)
         ctrl.definirLod(3.15);
