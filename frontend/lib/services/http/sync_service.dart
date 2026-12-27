@@ -186,12 +186,14 @@ class SyncService {
   );
 
   Future<List<String>>? _activeSyncFuture;
-  Future<List<String>>? _tarefaMidiasEmSegundoPlano;
+  Future<List<String>> _tarefaMidiasEmSegundoPlano = Future<List<String>>.value(
+    const <String>[],
+  );
   bool _fase2EmAndamento = false;
   Future<List<String>>? _syncBypassPendenteFuture;
   bool _bypassPendenteAuto = true;
 
-  Future<List<String>>? get tarefaMidiasEmSegundoPlano =>
+  Future<List<String>> get tarefaMidiasEmSegundoPlano =>
       _tarefaMidiasEmSegundoPlano;
 
   Future<void> _atualizarIndiceBypassEmMemoria() async {
@@ -270,9 +272,8 @@ class SyncService {
         if (fase1 != null) {
           await fase1.catchError((_) => <String>[]);
         }
-        final fase2 = _tarefaMidiasEmSegundoPlano;
-        if (_fase2EmAndamento && fase2 != null) {
-          await fase2.catchError((_) => <String>[]);
+        if (_fase2EmAndamento) {
+          await _tarefaMidiasEmSegundoPlano.catchError((_) => <String>[]);
         }
       }
       final autoEfetivo = _bypassPendenteAuto;
@@ -596,6 +597,4 @@ class SyncService {
       }
     }
   }
-
-  void dispose() {}
 }

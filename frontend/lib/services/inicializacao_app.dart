@@ -3,26 +3,37 @@
 
 import 'dart:async';
 import 'package:app_links/app_links.dart';
-import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 
 import 'package:frontend/application_managers/migracao/migracao_background_orchestrator.dart';
+import 'package:frontend/application_managers/segundo_plano/despachante_segundo_plano.dart';
+import 'package:frontend/constants/legal_version.g.dart';
+import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/navigation/localizador_destino_uid.dart';
 import 'package:frontend/navigation/servico_navegacao_deep_link.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
+import 'package:frontend/services/clima/servico_clima_altimetria.dart';
 import 'package:frontend/services/comunidade/repositorio_interacoes_via.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/classificador_dispositivo.dart';
+import 'package:frontend/services/firebase/inicializar_firebase.dart';
+import 'package:frontend/services/firebase/performance_telemetria.dart';
 import 'package:frontend/services/firebase/redator_eventos_sentry.dart';
+import 'package:frontend/services/http/buscador_indice_etag.dart';
+import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:frontend/services/http/sync_dinamico_service.dart';
 import 'package:frontend/services/http/sync_service.dart';
+import 'package:frontend/services/notificacoes/gerenciador_notificacao_download.dart';
+import 'package:frontend/services/preferencias/controlador_exploracao_clima_beta.dart';
+import 'package:frontend/theme/gerenciador_tema.dart';
 
 /// Configura os parâmetros de gestão de memória e teto LRU do Flutter para
 /// garantir conformidade com os novos requisitos técnicos do Google Play (Android Vitals).
@@ -488,5 +499,139 @@ Future<void> executarComSentryInicializado({
       await aoConfigurarOpcoes?.call(options);
     },
     appRunner: appRunner,
+  );
+}
+
+/// Estado inicializado entregue à fábrica do widget raiz em [executarBootstrapAplicativo].
+typedef ContextoBootstrapApp = ({
+  DatasetRepository datasetRepo,
+  SyncService syncService,
+  SyncDinamicoService syncDinamicoService,
+  bool needsMigration,
+  int acceptedLegalVersion,
+  Future<ResultadoResolucaoColdStart>? resolucaoColdStart,
+});
+
+/// Fronteiras externas injetáveis para testar [executarBootstrapAplicativo] de ponta a ponta.
+class ConfiguracaoBootstrapApp {
+  final Workmanager? workmanager;
+  final void Function(Widget)? executarApp;
+  final Future<void> Function()? inicializarFirebase;
+  final ClienteHttpAresta? clienteHttp;
+  final AssetBundle? assetBundle;
+  final Duration duracaoDebounceModo;
+  final String? dsnSentry;
+
+  const ConfiguracaoBootstrapApp({
+    this.workmanager,
+    this.executarApp,
+    this.inicializarFirebase,
+    this.clienteHttp,
+    this.assetBundle,
+    this.duracaoDebounceModo = const Duration(milliseconds: 50),
+    this.dsnSentry,
+  });
+}
+
+/// Orquestra o bootstrap integral do aplicativo (Cold Start, Sentry, Firebase, repositórios,
+/// sincronização inicial e `runApp`), isolando fronteiras externas via [configuracao].
+Future<void> executarBootstrapAplicativo({
+  required Widget Function(ContextoBootstrapApp) construirApp,
+  ConfiguracaoBootstrapApp? configuracao,
+}) async {
+  ServicoPerformance.instancia.iniciarCronometroColdStart();
+  WidgetsFlutterBinding.ensureInitialized();
+
+  final emRoboLoja = await detectarExecucaoFirebaseTestLab();
+  final metadadosCommit = await resolverMetadadosCommitBuild();
+
+  Future<void> inicializarEExecutarAplicativo() async {
+    configurarGestaoMemoria();
+    (configuracao?.workmanager ?? Workmanager()).initialize(callbackDispatcher);
+
+    final editorDeCroqui = EditorDeCroqui();
+    int? acceptedLegalVersion;
+
+    await Future.wait([
+      configurarExibicaoPontaAPonta(),
+      GerenciadorNotificacaoDownload.instancia.inicializar(),
+      (configuracao?.inicializarFirebase ?? initFirebase)(),
+      ThemeController().loadTheme(),
+      ControladorIdiomaApp.instancia.carregarDoDisco(),
+      ControladorExploracaoClimaBeta.instancia.carregarDoDisco(),
+      SharedPreferences.getInstance().then((prefs) async {
+        acceptedLegalVersion = await migrarTermosLegais(prefs);
+      }),
+      editorDeCroqui.loadFromDisk(),
+    ]);
+
+    late final SyncService syncService;
+    final clienteHttp = configuracao?.clienteHttp;
+    final syncDinamicoService = SyncDinamicoService(
+      buscadorIndice: clienteHttp != null
+          ? BuscadorIndiceEtag(client: clienteHttp, retryDelay: Duration.zero)
+          : null,
+      redeDesabilitada: () => syncService.isNetworkDisabled(),
+    );
+    final datasetRepo = DatasetRepository(
+      editorDeCroqui: editorDeCroqui,
+      syncDinamicoService: syncDinamicoService,
+      assetBundle: configuracao?.assetBundle,
+    );
+    syncService = SyncService(
+      datasetRepository: datasetRepo,
+      client: clienteHttp,
+      syncDinamicoService: syncDinamicoService,
+    );
+    ServicoClimaAltimetria.instancia.vincularSyncDinamico(syncDinamicoService);
+
+    Timer? debounceModo;
+    final atrasoDebounce =
+        configuracao?.duracaoDebounceModo ?? const Duration(milliseconds: 50);
+    void onModeChange() {
+      debounceModo?.cancel();
+      debounceModo = Timer(atrasoDebounce, () async {
+        await datasetRepo.init();
+        syncService.syncIndex();
+      });
+    }
+
+    editorDeCroqui.editorUrl.addListener(onModeChange);
+    editorDeCroqui.isExperimentalMode.addListener(onModeChange);
+    registrarOuvintesLiveReload(editorDeCroqui, datasetRepo, syncService);
+
+    final needsMigration = await setupAppServices(
+      datasetRepo,
+      syncService,
+      syncDinamicoService: syncDinamicoService,
+      acceptedLegalVersion: acceptedLegalVersion,
+      versaoLegalExigida: kLegalVersion,
+    );
+    final resolucaoColdStart = needsMigration
+        ? null
+        : resolverDestinoInicialColdStart(
+            datasetRepo,
+            syncService: syncService,
+            acceptedLegalVersion: acceptedLegalVersion,
+            versaoLegalExigida: kLegalVersion,
+          );
+
+    final widgetRaiz = construirApp((
+      datasetRepo: datasetRepo,
+      syncService: syncService,
+      syncDinamicoService: syncDinamicoService,
+      needsMigration: needsMigration,
+      acceptedLegalVersion: acceptedLegalVersion ?? 0,
+      resolucaoColdStart: resolucaoColdStart,
+    ));
+    (configuracao?.executarApp ?? runApp)(widgetRaiz);
+  }
+
+  await executarComSentryInicializado(
+    dsn: configuracao?.dsnSentry ?? kSentryDsn,
+    emRoboLoja: emRoboLoja,
+    gitSha: metadadosCommit.gitSha,
+    gitCommitData: metadadosCommit.gitCommitData,
+    appRunner: inicializarEExecutarAplicativo,
   );
 }

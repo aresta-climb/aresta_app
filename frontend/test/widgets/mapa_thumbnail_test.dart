@@ -98,11 +98,7 @@ void main() {
   });
 
   tearDown(() async {
-    try {
-      if (await tempDir.exists()) {
-        await tempDir.delete(recursive: true);
-      }
-    } catch (_) {}
+    excluirDiretorioTemporarioSeguro(tempDir);
   });
 
   testWidgets(

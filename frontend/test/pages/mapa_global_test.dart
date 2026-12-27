@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,6 +30,7 @@ import '../fakes/google_maps_platform_fake.dart';
 void main() {
   late DatasetRepository repositorio;
   late SyncService servicoSync;
+  late Directory dirTemp;
   late Future<void> Function() limparSync;
   late GeolocatorPlatformFake geolocatorFalso;
   late AppLoggerFake loggerFalso;
@@ -57,6 +59,7 @@ void main() {
     );
     repositorio = bundle.datasetRepo;
     servicoSync = bundle.syncService;
+    dirTemp = bundle.dirTemp;
     limparSync = bundle.limpar;
     servicoSync.executorIsolateDownload = (_, args) async {
       final resumo = ResumoCroqui.fromBuffer(args.newResumoBytes);
@@ -316,7 +319,11 @@ void main() {
       final cardAbrir = tester.widget<CragCard>(find.byType(CragCard));
       await tester.runAsync(() async {
         cardAbrir.onOpen?.call();
-        await Future<void>.delayed(const Duration(milliseconds: 30));
+        final arquivoPrioridade = File('${dirTemp.path}/recent_picos.yaml');
+        for (var i = 0; i < 60 && !arquivoPrioridade.existsSync(); i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 20));
       });
       await tester.pump();
 

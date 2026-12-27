@@ -50,19 +50,6 @@ class _DatabaseMigrationScreenState extends State<DatabaseMigrationScreen> {
     super.dispose();
   }
 
-  String _obterTextoEtapa(BuildContext context, EtapaMigracao etapa) {
-    switch (etapa) {
-      case EtapaMigracao.verificando:
-        return context.textos.sistema.migracaoVerificando;
-      case EtapaMigracao.sincronizando:
-        return context.textos.sistema.migracaoBaixando;
-      case EtapaMigracao.concluido:
-        return context.textos.comum.catalogoAtualizadoSucesso;
-      case EtapaMigracao.erro:
-        return context.textos.sistema.migracaoErro;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -133,7 +120,7 @@ class _DatabaseMigrationScreenState extends State<DatabaseMigrationScreen> {
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          _obterTextoEtapa(context, _viewModel.etapa),
+                          context.textos.sistema.migracaoBaixando,
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             color: Colors.white,
@@ -143,7 +130,7 @@ class _DatabaseMigrationScreenState extends State<DatabaseMigrationScreen> {
                         ),
                       ] else if (isError) ...[
                         Text(
-                          _obterTextoEtapa(context, _viewModel.etapa),
+                          context.textos.sistema.migracaoErro,
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             color: Colors.white,

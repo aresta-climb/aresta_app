@@ -40,17 +40,11 @@ void main() {
     PathProviderPlatform.instance = mockPlatform;
   });
 
-  tearDown(() async {
+  tearDown(() {
     SyncService.baseUrlOverride = null;
     AppLogger.resetForTesting();
-    try {
-      if (await tempDownloadsDir.exists()) {
-        await tempDownloadsDir.delete(recursive: true);
-      }
-      if (await tempCacheDir.exists()) {
-        await tempCacheDir.delete(recursive: true);
-      }
-    } catch (_) {}
+    excluirDiretorioTemporarioSeguro(tempDownloadsDir);
+    excluirDiretorioTemporarioSeguro(tempCacheDir);
   });
 
   group('ProvedorImagemAresta', () {

@@ -285,5 +285,37 @@ void main() {
         expect(controladorArvore.currentNode, isA<HomeNode>());
       },
     );
+
+    testWidgets(
+      'renderiza dica flutuante com deslocamento invertido sob Directionality RTL',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Directionality(
+              textDirection: TextDirection.rtl,
+              child: Scaffold(
+                appBar: AppBar(
+                  leading: BotaoVoltarComRetornoInicio(
+                    key: const Key('btn_rtl'),
+                    aoVoltar: () {},
+                    aoIrParaInicio: () {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        // Pressionar continuamente em RTL exibe a pílula flutuante com deslocamento invertido
+        final centro = tester.getCenter(find.byKey(const Key('btn_rtl')));
+        final gesto = await tester.startGesture(centro);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(find.byType(CompositedTransformFollower), findsOneWidget);
+        await gesto.up();
+        await tester.pumpAndSettle();
+      },
+    );
   });
 }

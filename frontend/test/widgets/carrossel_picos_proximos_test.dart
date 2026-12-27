@@ -975,6 +975,87 @@ void main() {
       expect(resultado.last.id, equals('pico_longe'));
       expect(resultado.first.distanciaKm, lessThan(resultado.last.distanciaKm));
     });
+
+    test('PicoProximo expõe latitude, longitude (Map, objeto e fallback) e copyWith', () {
+      const deMapa = PicoProximo(
+        pico: {'id': 'p1', 'nome': 'Pico Mapa', 'latitude': -20.5, 'longitude': -44.2},
+        distanciaKm: 12.0,
+        duracaoMinutos: 25,
+      );
+      expect(deMapa.latitude, -20.5);
+      expect(deMapa.longitude, -44.2);
+
+      final deResumo = PicoProximo(
+        pico: const ResumoPico(
+          id: 'p2',
+          nome: 'Pico Resumo',
+          local: 'MG',
+          latitude: -19.1,
+          longitude: -43.9,
+        ),
+        distanciaKm: 5.0,
+      );
+      expect(deResumo.latitude, -19.1);
+      expect(deResumo.longitude, -43.9);
+
+      const semCoords = PicoProximo(pico: 'invalido', distanciaKm: 1.0);
+      expect(semCoords.latitude, isNull);
+      expect(semCoords.longitude, isNull);
+
+      final copiado = deMapa.copyWith(distanciaKm: 3.5, duracaoMinutos: 10);
+      expect(copiado.id, 'p1');
+      expect(copiado.distanciaKm, 3.5);
+      expect(copiado.duracaoMinutos, 10);
+      final copiadoPadrao = deMapa.copyWith();
+      expect(copiadoPadrao.distanciaKm, 12.0);
+      expect(copiadoPadrao.duracaoMinutos, 25);
+    });
   });
+
+  testWidgets(
+    'NearbyCragsCarousel abre configurações do SO e recorre ao cache quando requestPermission retorna deniedForever',
+    (tester) async {
+      final mockGeolocator = GeolocatorPlatformFake()
+        ..isLocationServiceEnabledResult = true
+        ..checkPermissionResult = LocationPermission.denied
+        ..requestPermissionResult = LocationPermission.denied;
+      GeolocatorPlatform.instance = mockGeolocator;
+      SharedPreferences.setMockInitialValues({});
+
+      final bundle = (await tester.runAsync(
+        () => criarSyncEDatasetReaisTeste(
+          prefixoDir: 'carrossel_denied_forever_',
+        ),
+      ))!;
+      addTearDown(() => bundle.limpar());
+      bundle.datasetRepo.loadEmpty();
+      final vm = HomeViewModel(
+        datasetRepo: bundle.datasetRepo,
+        syncService: bundle.syncService,
+      );
+      addTearDown(vm.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: NearbyCragsCarousel(viewModel: vm)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. Primeira tentativa: usuário nega temporariamente (denied)
+      await tester.tap(find.text('Permitir Localização'));
+      await tester.pumpAndSettle();
+      expect(mockGeolocator.openAppSettingsCalled, isFalse);
+      expect(find.text('Permitir Localização'), findsOneWidget);
+
+      // 2. Segunda tentativa: usuário nega permanentemente (deniedForever) -> abre configurações do SO
+      mockGeolocator.requestPermissionResult = LocationPermission.deniedForever;
+      await tester.tap(find.text('Permitir Localização'));
+      await tester.pumpAndSettle();
+
+      expect(mockGeolocator.openAppSettingsCalled, isTrue);
+      expect(find.text('Permitir Localização'), findsOneWidget);
+    },
+  );
 }
 

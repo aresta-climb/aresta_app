@@ -8,6 +8,7 @@ library;
 import 'dart:io';
 import 'dart:isolate';
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
@@ -154,26 +155,15 @@ class FeedbackMetadataCollector {
     String deviceModel = 'unknown';
     String osVersion = 'unknown';
     try {
-      if (getDeviceInfoOverride != null) {
-        final info = await getDeviceInfoOverride!();
-        if (info is AndroidDeviceInfo) {
-          deviceModel = '${info.brand} ${info.model}';
-          osVersion = info.version.release;
-        } else if (info is IosDeviceInfo) {
-          deviceModel = info.utsname.machine;
-          osVersion = info.systemVersion;
-        }
-      } else {
-        final deviceInfo = DeviceInfoPlugin();
-        if (Platform.isAndroid) {
-          final androidInfo = await deviceInfo.androidInfo;
-          deviceModel = '${androidInfo.brand} ${androidInfo.model}';
-          osVersion = androidInfo.version.release;
-        } else if (Platform.isIOS) {
-          final iosInfo = await deviceInfo.iosInfo;
-          deviceModel = iosInfo.utsname.machine;
-          osVersion = iosInfo.systemVersion;
-        }
+      final BaseDeviceInfo? info = getDeviceInfoOverride != null
+          ? await getDeviceInfoOverride!()
+          : await _obterInfoDispositivoPadrao();
+      if (info is AndroidDeviceInfo) {
+        deviceModel = '${info.brand} ${info.model}';
+        osVersion = info.version.release;
+      } else if (info is IosDeviceInfo) {
+        deviceModel = info.utsname.machine;
+        osVersion = info.systemVersion;
       }
     } catch (_) {}
 
@@ -498,25 +488,26 @@ class FeedbackMetadataCollector {
         );
       });
 
+  Future<BaseDeviceInfo?> _obterInfoDispositivoPadrao() async {
+    final deviceInfo = DeviceInfoPlugin();
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      return deviceInfo.androidInfo;
+    }
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      return deviceInfo.iosInfo;
+    }
+    return null;
+  }
+
   /// Constrói uma representação em string do caminho canônico mais curto percorrido na árvore.
-  String _getNodePath(dynamic node) {
-    if (node == null) return '';
-    if (node is NavNode) {
-      if (globalActiveNodeOverride != null) {
-        final parentPath = node.parent?.obterCaminhoCurto();
-        if (parentPath != null && parentPath.isNotEmpty) {
-          return '$parentPath -> $globalActiveNodeOverride';
-        }
-        return globalActiveNodeOverride!;
+  String _getNodePath(NavNode node) {
+    if (globalActiveNodeOverride != null) {
+      final parentPath = node.parent?.obterCaminhoCurto();
+      if (parentPath != null && parentPath.isNotEmpty) {
+        return '$parentPath -> $globalActiveNodeOverride';
       }
-      return node.obterCaminhoCurto();
+      return globalActiveNodeOverride!;
     }
-    String path = globalActiveNodeOverride ?? node.toString();
-    var current = node.parent;
-    while (current != null) {
-      path = '${current.toString()} -> $path';
-      current = current.parent;
-    }
-    return path;
+    return node.obterCaminhoCurto();
   }
 }

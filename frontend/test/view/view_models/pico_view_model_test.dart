@@ -855,7 +855,11 @@ void main() {
         expect(fakeClima.totalChamadas, equals(0));
 
         await prefBeta.definirAtivo(true);
-        await Future<void>.delayed(const Duration(milliseconds: 120));
+        for (var i = 0;
+            i < 100 && vm.umidadePico.nivel != NivelUmidadePico.possivelmenteUmido;
+            i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
         expect(fakeClima.totalChamadas, equals(1));
         expect(fakeClima.totalChamadasHistorico, equals(1));
         expect(vm.exibirStatusUmidade, isTrue);

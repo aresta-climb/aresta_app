@@ -169,5 +169,101 @@ void main() {
       expect(mockTelemetry.recordedParams['abrir_grupo']!['duracao_ms'], isA<int>());
     },
   );
+
+  testWidgets(
+    'buildGrupoTile usa precomputados quando setores estão vazios, e utilitários resolvem setores/escaladas dentro de Grupos',
+    (tester) async {
+      final viaNoGrupo = Escalada()
+        ..viaEsportiva = (ViaEsportiva()..nome = 'Via Dentro do Grupo');
+      final setorNoGrupo = Setor()
+        ..nome = 'Setor Aninhado'
+        ..escaladas.add(viaNoGrupo);
+      final grupoComSetor = Grupo()
+        ..nome = 'Grupo Com Setor'
+        ..setores.add(ArquivoSetor()..conteudo = setorNoGrupo);
+      final grupoPrecomputado = Grupo()
+        ..nome = 'Grupo Precomputado'
+        ..precomputados = PrecomputadosGrupo(totalEscaladas: 12);
+
+      final pico = Pico()
+        ..setoresOuGrupos.add(
+          SetorOuGrupo()..grupo = (ArquivoGrupo()..conteudo = grupoComSetor),
+        );
+
+      final todosSetores = getAllSetoresFromPico(pico);
+      expect(todosSetores.map((s) => s.nome), equals(['Setor Aninhado']));
+      expect(findSetorForEscalada(pico, viaNoGrupo)?.nome, equals('Setor Aninhado'));
+      expect(
+        findSetorForEscalada(
+          pico,
+          Escalada()..viaEsportiva = (ViaEsportiva()..nome = 'Ausente'),
+        ),
+        isNull,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => buildGrupoTile(
+                context,
+                grupoPrecomputado,
+                'crag_precomp',
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.textContaining('12'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'PicoSearchDelegate renderiza resultados vazios, buildResults e limpa a busca pelo botão clear',
+    (tester) async {
+      final pico = Pico()
+        ..setoresOuGrupos.add(
+          SetorOuGrupo()
+            ..setor = (ArquivoSetor()
+              ..conteudo = (Setor()
+                ..nome = 'Setor Principal'
+                ..escaladas.add(
+                  Escalada()..viaEsportiva = (ViaEsportiva()..nome = 'Via Sol'),
+                ))),
+        );
+      final delegate = PicoSearchDelegate(pico, 'crag_search');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => showSearch<Object?>(
+                  context: context,
+                  delegate: delegate,
+                ),
+                child: const Text('Abrir Busca Pico'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Abrir Busca Pico'));
+      await tester.pumpAndSettle();
+
+      // Digita termo sem correspondência e submete para exercitar buildResults e estado vazio
+      await tester.enterText(find.byType(TextField), 'termo_inexistente_xyz');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Nenhum resultado encontrado.'), findsOneWidget);
+
+      // Limpa a busca pelo ícone clear em buildActions
+      await tester.tap(find.byIcon(Icons.clear));
+      await tester.pumpAndSettle();
+      expect(delegate.query, isEmpty);
+    },
+  );
 }
 

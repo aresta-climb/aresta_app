@@ -56,9 +56,9 @@ void main() {
     });
 
     test('implementa igualdade por valor e hashCode corretamente', () {
-      const statsA = EstatisticasPico(totalVias: 10, totalSetores: 2);
-      const statsB = EstatisticasPico(totalVias: 10, totalSetores: 2);
-      const statsC = EstatisticasPico(totalVias: 5, totalSetores: 1);
+      final statsA = EstatisticasPico(totalVias: 10, totalSetores: 2);
+      final statsB = EstatisticasPico(totalVias: 10, totalSetores: 2);
+      final statsC = EstatisticasPico(totalVias: 5, totalSetores: 1);
 
       expect(statsA, equals(statsB));
       expect(statsA.hashCode, equals(statsB.hashCode));

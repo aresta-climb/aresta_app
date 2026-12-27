@@ -331,7 +331,9 @@ class MotorRoboCaotico {
           RepositorioInteracoesViaMemoria.instancia.alteracoesListenable.value;
       qtdCadenas =
           RepositorioCadernetaLocal.instancia.cadenasNotifier.value.length;
-    } catch (_) {}
+    } on Object {
+      return (autenticado, versaoInteracoes, qtdCadenas);
+    }
     return (autenticado, versaoInteracoes, qtdCadenas);
   }
 

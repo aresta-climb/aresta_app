@@ -3,6 +3,7 @@
 
 import 'dart:io';
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
@@ -162,6 +163,59 @@ void main() {
         setorSemGrupo.obterCaminhoCurto(),
         'Início -> Pico (bau) -> Setor (Falésia Sul)',
       );
+    });
+
+    test('coleta modelo e versão de dispositivos iOS via override e trata plataforma padrão Android/iOS/desktop', () async {
+      final dispositivoIos = IosDeviceInfo.setMockInitialValues(
+        name: 'iPhone 15',
+        systemName: 'iOS',
+        systemVersion: '18.2',
+        model: 'iPhone',
+        modelName: 'iPhone 15 Pro',
+        localizedModel: 'iPhone',
+        freeDiskSize: 1024,
+        totalDiskSize: 4096,
+        isPhysicalDevice: true,
+        isiOSAppOnMac: false,
+        isiOSAppOnVision: false,
+        physicalRamSize: 8192,
+        availableRamSize: 4096,
+        utsname: IosUtsname.setMockInitialValues(
+          sysname: 'Darwin',
+          nodename: 'iphone',
+          release: '24.0.0',
+          version: '24',
+          machine: 'iPhone16,1',
+        ),
+      );
+
+      final coletorIos = FeedbackMetadataCollector(
+        getAppInstanceIdOverride: () async => 'inst_ios',
+        getDeviceInfoOverride: () async => dispositivoIos,
+      );
+      final metaIos = await coletorIos.collect();
+      expect(metaIos.deviceModel, 'iPhone16,1');
+      expect(metaIos.osVersion, '18.2');
+
+      // Exercita resolução padrão por plataforma (iOS e Linux/desktop)
+      final coletorPadrao = FeedbackMetadataCollector(
+        getAppInstanceIdOverride: () async => 'inst_padrao',
+      );
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      try {
+        final metaPadraoIos = await coletorPadrao.collect();
+        expect(metaPadraoIos.deviceModel, 'unknown');
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      try {
+        final metaPadraoLinux = await coletorPadrao.collect();
+        expect(metaPadraoLinux.deviceModel, 'unknown');
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
     });
   });
 
@@ -511,6 +565,22 @@ void main() {
           () => collector.collect(ignorarContextoCroqui: true),
         );
         expect(metaIgnorado?.croquiId, isNull);
+
+        // Cobre globalActiveNodeOverride com nó filho (parent != null) e nó raiz (parent == null)
+        FeedbackMetadataCollector.globalActiveNodeOverride = 'ModalFeedback';
+        addTearDown(() {
+          FeedbackMetadataCollector.globalActiveNodeOverride = null;
+        });
+        final metaComPai = await tester.runAsync(() => collector.collect());
+        expect(
+          metaComPai?.navigationTree,
+          equals('Início -> Pico (serra_cipo) -> ModalFeedback'),
+        );
+
+        tree.navigateTo(const HomeNode());
+        await tester.pump();
+        final metaRaiz = await tester.runAsync(() => collector.collect());
+        expect(metaRaiz?.navigationTree, equals('ModalFeedback'));
       },
     );
   });

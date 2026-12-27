@@ -49,11 +49,7 @@ void main() {
 
   tearDown(() async {
     await repoCatalogo.fechar();
-    if (dirTemp.existsSync()) {
-      try {
-        dirTemp.deleteSync(recursive: true);
-      } catch (_) {}
-    }
+    excluirDiretorioTemporarioSeguro(dirTemp);
   });
 
   group('CatalogoViasCaderneta', () {
@@ -265,6 +261,33 @@ void main() {
       );
       await catalogoVias.atualizar();
 
+      expect(catalogoVias.obterNomeDaVia('viaMutavel0001'), equals('Via K2'));
+      expect(catalogoVias.obterGrauDaVia('viaMutavel0001'), equals('5ºsup/6a'));
+
+      // Delta com dados equivalentes para a mesma escalada preserva o cache consistente
+      var notificacoes = 0;
+      catalogoVias.addListener(() => notificacoes++);
+      await repoCatalogo.aplicarDelta(
+        const RespostaSyncCatalogo(
+          acao: 'apply_delta',
+          versaoDestino: 'v3',
+          upserts: UpsertsSyncCatalogo(
+            croquis: [],
+            entidades: [
+              CatalogoEntidade(
+                uid: 'viaMutavel0001',
+                tipo: 'escalada',
+                croquiUid: 'croquiDelta001',
+                nome: 'Via K2',
+                escaladaGrau: '5sup/6a',
+                escaladaTipo: 'tradicional',
+              ),
+            ],
+          ),
+        ),
+      );
+      await catalogoVias.atualizar();
+      expect(notificacoes, greaterThanOrEqualTo(1));
       expect(catalogoVias.obterNomeDaVia('viaMutavel0001'), equals('Via K2'));
       expect(catalogoVias.obterGrauDaVia('viaMutavel0001'), equals('5ºsup/6a'));
 
@@ -677,6 +700,12 @@ void main() {
           datasetRepo: datasetRepo,
         );
         await catalogoVias.atualizar();
+
+        // Segunda atualização idêntica não emite nova notificação (exercita equivalência por valor)
+        var notificacoes = 0;
+        catalogoVias.addListener(() => notificacoes++);
+        await catalogoVias.atualizar();
+        expect(notificacoes, equals(0));
 
         // Via presente apenas em Meus Alertas (sem cadena!) é hidratada com id_slug canônico
         expect(

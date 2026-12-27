@@ -23,11 +23,7 @@ void main() {
   });
 
   tearDown(() async {
-    try {
-      if (tempDir.existsSync()) {
-        await tempDir.delete(recursive: true);
-      }
-    } catch (_) {}
+    excluirDiretorioTemporarioSeguro(tempDir);
   });
   Widget buildTestCard({
     required MetadadosIndice crag,

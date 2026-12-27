@@ -90,11 +90,7 @@ void main() {
     SeletorFotoPerfilNativo.redefinirParaTestes();
     ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
     ServicoClimaAltimetria.redefinirParaTestes();
-    try {
-      if (tempDir.existsSync()) {
-        tempDir.deleteSync(recursive: true);
-      }
-    } catch (_) {}
+    excluirDiretorioTemporarioSeguro(tempDir);
   });
 
   void configurarViewportMovel(WidgetTester tester) {

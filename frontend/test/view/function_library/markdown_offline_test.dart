@@ -21,11 +21,7 @@ void main() {
   });
 
   tearDownAll(() async {
-    try {
-      if (tempDir.existsSync()) {
-        await tempDir.delete(recursive: true);
-      }
-    } catch (_) {}
+    excluirDiretorioTemporarioSeguro(tempDir);
   });
 
   // Bytes válidos de PNG de 1x1 pixel transparente

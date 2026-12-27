@@ -644,15 +644,126 @@ void main() {
       });
 
       test('FaixaGrauDisponivel implementa igualdade e toString de forma consistente', () {
-        const faixa1 = FaixaGrauDisponivel(minValor: 500, maxValor: 900);
-        const faixa2 = FaixaGrauDisponivel(minValor: 500, maxValor: 900);
-        const faixa3 = FaixaGrauDisponivel(minValor: 600, maxValor: 900);
+        final faixa1 = FaixaGrauDisponivel(minValor: 500, maxValor: 900);
+        final faixa2 = FaixaGrauDisponivel(minValor: 500, maxValor: 900);
+        final faixa3 = FaixaGrauDisponivel(minValor: 600, maxValor: 900);
 
         expect(faixa1, equals(faixa2));
         expect(faixa1.hashCode, equals(faixa2.hashCode));
         expect(faixa1, isNot(equals(faixa3)));
         expect(faixa1.toString(), contains('500'));
         expect(faixa1.toString(), contains('900'));
+      });
+
+      test('ordena escaladas com mesmo grau por nome, filtra setores por grupos e ordena setores por padrao decrescente e empate de grau', () {
+        final grupoA = Grupo(nome: 'Grupo A');
+        final grupoB = Grupo(nome: 'Grupo B');
+        final setorBeta = Setor(
+          nome: 'Setor Beta',
+          escaladas: [
+            Escalada(
+              viaEsportiva: ViaEsportiva(
+                nome: 'Via B',
+                dificuldade: GrauVia_GrauVia.BR_7A,
+              ),
+            ),
+          ],
+        );
+        final setorAlfa = Setor(
+          nome: 'Setor Alfa',
+          escaladas: [
+            Escalada(
+              viaEsportiva: ViaEsportiva(
+                nome: 'Via A',
+                dificuldade: GrauVia_GrauVia.BR_7A,
+              ),
+            ),
+          ],
+        );
+        final setorGrupoB = Setor(
+          nome: 'Setor Excluido',
+          escaladas: [
+            Escalada(
+              viaEsportiva: ViaEsportiva(
+                nome: 'Via C',
+                dificuldade: GrauVia_GrauVia.BR_5,
+              ),
+            ),
+          ],
+        );
+        final setorSemEscaladas = Setor(nome: 'Setor Vazio');
+
+        final todasEscaladas = [
+          ItemIndiceEscalada(
+            escalada: setorBeta.escaladas.first,
+            setor: setorBeta,
+            grupo: grupoA,
+            cragId: 'c1',
+          ),
+          ItemIndiceEscalada(
+            escalada: setorAlfa.escaladas.first,
+            setor: setorAlfa,
+            grupo: grupoA,
+            cragId: 'c1',
+          ),
+          ItemIndiceEscalada(
+            escalada: setorGrupoB.escaladas.first,
+            setor: setorGrupoB,
+            grupo: grupoB,
+            cragId: 'c1',
+          ),
+        ];
+
+        // Desempate alfabético na ordenação por grau de escaladas
+        const estadoGrau = EstadoFiltrosUnificado(
+          tipoOrdenacao: TipoOrdenacaoExploracao.grau,
+          direcaoCrescente: true,
+        );
+        final ordenadas = estadoGrau.filtrarEscaladas(todasEscaladas);
+        expect(ordenadas.map((e) => e.nome).toList(), equals(['Via C', 'Via A', 'Via B']));
+
+        final itensEstrutura = [
+          SetorOuGrupo(setor: ArquivoSetor(conteudo: setorBeta)),
+          SetorOuGrupo(setor: ArquivoSetor(conteudo: setorAlfa)),
+          SetorOuGrupo(setor: ArquivoSetor(conteudo: setorGrupoB)),
+          SetorOuGrupo(setor: ArquivoSetor(conteudo: setorSemEscaladas)),
+        ];
+
+        // Filtro por grupos ignora setor do grupo B e mantém setor sem escaladas (grupo == null)
+        const estadoGrupo = EstadoFiltrosUnificado(
+          grupos: {'Grupo A'},
+          tipoOrdenacao: TipoOrdenacaoExploracao.padrao,
+          direcaoCrescente: false,
+        );
+        final filtradosGrupo = estadoGrupo.filtrarSetores(
+          itensEstrutura,
+          todasEscaladas,
+        );
+        expect(
+          filtradosGrupo.map((sg) => sg.setor.conteudo.nome).toList(),
+          equals(['Setor Alfa', 'Setor Beta']),
+        );
+
+        // Desempate alfabético na ordenação por mediana de grau entre setores
+        final ordenadosGrau = estadoGrau.filtrarSetores(
+          [
+            SetorOuGrupo(setor: ArquivoSetor(conteudo: setorBeta)),
+            SetorOuGrupo(setor: ArquivoSetor(conteudo: setorAlfa)),
+          ],
+          todasEscaladas,
+        );
+        expect(
+          ordenadosGrau.map((sg) => sg.setor.conteudo.nome).toList(),
+          equals(['Setor Alfa', 'Setor Beta']),
+        );
+
+        // Setor sem escaladas com filtro de grupos exercita orElse quando ainda não há filtros de via ativos
+        final somenteGrupo = const EstadoFiltrosUnificado(grupos: {'Grupo A'})
+            .filtrarSetores(
+          [SetorOuGrupo(setor: ArquivoSetor(conteudo: setorSemEscaladas))],
+          todasEscaladas,
+        );
+        expect(somenteGrupo, isEmpty);
       });
     });
   });

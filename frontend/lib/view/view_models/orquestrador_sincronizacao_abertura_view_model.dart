@@ -168,8 +168,7 @@ Future<ResultadoSincronizacaoManual> executarSincronizacaoManualDominio(
   final futuroDinamico = dinamico?.sincronizar(forcar: true);
 
   await syncService.syncIndex(auto: false);
-  final falhas = await (syncService.tarefaMidiasEmSegundoPlano ??
-      Future.value(<String>[]));
+  final falhas = await syncService.tarefaMidiasEmSegundoPlano;
   if (futuroDinamico != null) {
     await futuroDinamico;
   }
@@ -236,8 +235,7 @@ Future<ResultadoSincronizacaoManual> executarSincronizacaoServingDominio(
   final futuroDinamico = dinamico?.sincronizar(forcar: true);
 
   await syncService.syncIndex(auto: false, forceBypassCache: true);
-  final falhas = await (syncService.tarefaMidiasEmSegundoPlano ??
-      Future.value(<String>[]));
+  final falhas = await syncService.tarefaMidiasEmSegundoPlano;
   if (futuroDinamico != null) {
     await futuroDinamico;
   }

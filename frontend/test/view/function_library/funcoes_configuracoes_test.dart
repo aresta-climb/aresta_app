@@ -501,11 +501,7 @@ void main() {
     tearDown(() async {
       await configService.nukeExperimentalData();
       GerenciadorNotificacaoDownload.instancia = null;
-      try {
-        if (await tempDir.exists()) {
-          await tempDir.delete(recursive: true);
-        }
-      } catch (_) {}
+      excluirDiretorioTemporarioSeguro(tempDir);
     });
 
     testWidgets(
@@ -1328,8 +1324,8 @@ void main() {
         await tester.runAsync(() => novoConfig.nukeExperimentalData());
         await tester.pump(const Duration(seconds: 5));
 
-        // Exercita seleção explícita da opção Tema Escuro no modo manual
-        ThemeController().setThemeMode(ThemeMode.dark);
+        // Exercita seleção explícita da opção Tema Escuro, Tema Claro e alternância do Switch manual/automático
+        ThemeController().setThemeMode(ThemeMode.system);
         await tester.pumpWidget(
           MaterialApp(
             theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
@@ -1339,8 +1335,22 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+
+        // Alterna Switch de automático -> manual (dark), exibe estado não selecionado (light) e volta para automático
+        await tester.tap(find.byType(Switch));
+        await tester.pumpAndSettle();
+        expect(ThemeController().themeMode.value, equals(ThemeMode.dark));
+
+        ThemeController().setThemeMode(ThemeMode.light);
+        await tester.pumpAndSettle();
+
         await tester.tap(find.byIcon(Icons.dark_mode));
-        await tester.pump();
+        await tester.pumpAndSettle();
+        expect(ThemeController().themeMode.value, equals(ThemeMode.dark));
+
+        await tester.tap(find.byType(Switch));
+        await tester.pumpAndSettle();
+        expect(ThemeController().themeMode.value, equals(ThemeMode.system));
       },
     );
   });

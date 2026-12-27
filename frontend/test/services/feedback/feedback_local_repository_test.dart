@@ -133,5 +133,15 @@ void main() {
 
       expect(oldFile.existsSync(), isFalse);
     });
+
+    test('lockAndGetPendingTasks registra erro e destrava arquivo JSON corrompido', () async {
+      final corrompido = File('${queueDir.path}/corrompido.json');
+      await corrompido.writeAsString('{invalido');
+
+      final tarefas = await repo.lockAndGetPendingTasks();
+      expect(tarefas, isEmpty);
+      expect(corrompido.existsSync(), isTrue);
+      expect(File('${queueDir.path}/corrompido.json.processing').existsSync(), isFalse);
+    });
   });
 }

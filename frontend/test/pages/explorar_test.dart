@@ -156,7 +156,9 @@ void main() {
       relogioUtc: () => DateTime.utc(2026, 11, 25, 14),
     );
     await servicoClima.inicializar();
-    await servicoClima.sincronizarSeNecessario();
+    await servicoClima.sincronizarSeNecessario(
+      idsPicosCatalogo: const ['br_mg_igarape'],
+    );
   });
 
   tearDown(() async {

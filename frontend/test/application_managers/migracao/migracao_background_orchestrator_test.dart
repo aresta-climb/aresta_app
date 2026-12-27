@@ -188,11 +188,16 @@ void main() {
     );
 
     test(
-      'agendarMigracaoPosAtualizacao sem argumentos utiliza Workmanager padrão',
+      'agendarMigracaoPosAtualizacao propaga erro quando o Workmanager falha ao registrar tarefa',
       () async {
-        try {
-          await MigracaoBackgroundOrchestrator.agendarMigracaoPosAtualizacao();
-        } catch (_) {}
+        workmanagerFake.erroAoRegistrar = StateError('Workmanager indisponível');
+
+        await expectLater(
+          MigracaoBackgroundOrchestrator.agendarMigracaoPosAtualizacao(
+            workmanager: workmanagerFake,
+          ),
+          throwsA(isA<StateError>()),
+        );
       },
     );
 
