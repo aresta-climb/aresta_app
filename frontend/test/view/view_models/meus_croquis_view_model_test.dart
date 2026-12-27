@@ -184,6 +184,10 @@ void main() {
           mockTelemetry.recordedParams['acao_croqui']!['detalhe'],
           equals('offline'),
         );
+        expect(
+          File('${tempDir.path}/recent_picos.yaml').existsSync(),
+          isTrue,
+        );
       },
     );
 

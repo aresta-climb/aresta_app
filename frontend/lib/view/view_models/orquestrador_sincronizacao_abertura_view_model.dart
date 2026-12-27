@@ -393,7 +393,7 @@ Future<ResultadoAberturaCroqui> resolverAberturaCroquiDominio(
             datasetRepo.triggerHomeReset();
           });
         } else {
-          datasetRepo.updatePriorityAfterNavigation(id);
+          await datasetRepo.updatePriorityAfterNavigation(id);
         }
       },
     );
