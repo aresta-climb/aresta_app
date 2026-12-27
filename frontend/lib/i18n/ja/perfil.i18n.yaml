@@ -63,3 +63,6 @@ carenciaContaJaExcluida: "このアカウントはすでに完全に削除され
 carenciaSessaoExpirada: "セッションの有効期限が切れました。一度ログアウトして再ログインし、削除をキャンセルしてください。"
 carenciaSemConexao: "インターネットに接続されていません。削除をキャンセルするには接続するか、ログアウトしてください。"
 carenciaErroTecnico: "現在削除をキャンセルできませんでした。しばらくしてから再試行してください。"
+secaoContaEscaladas: "アカウントと登攀"
+secaoAplicativoComunidade: "アプリとコミュニティ"
+conviteLoginSubtitulo: "クラウドでログブックを同期し、グレード投票・安全アラート・コメントに参加しましょう。"

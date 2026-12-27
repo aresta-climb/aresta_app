@@ -63,3 +63,6 @@ carenciaContaJaExcluida: "Questo account è già stato eliminato definitivamente
 carenciaSessaoExpirada: "La tua sessione è scaduta. Esci e accedi di nuovo per annullare l'eliminazione."
 carenciaSemConexao: "Nessuna connessione a internet. Connettiti per annullare l'eliminazione o esci dall'account."
 carenciaErroTecnico: "Impossibile annullare l'eliminazione in questo momento. Riprova tra poco."
+secaoContaEscaladas: "ACCOUNT E ARRAMPICATE"
+secaoAplicativoComunidade: "APP E COMUNITÀ"
+conviteLoginSubtitulo: "Sincronizza il tuo diario nel cloud e partecipa con voti, segnalazioni e commenti."

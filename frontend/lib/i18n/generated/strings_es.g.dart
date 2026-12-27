@@ -401,7 +401,6 @@ class _Translations$comunidade$es extends Translations$comunidade$pt_BR {
 	final TranslationsEs _root; // ignore: unused_field
 
 	// Translations
-	@override String get header => 'MEDIOS, APOYOS Y COMUNIDAD';
 	@override String get sobreTimeTitulo => 'SOBRE EL EQUIPO';
 	@override String get sobreTimeSub => 'Conoce a los desarrolladores y colaboradores del proyecto Aresta.';
 	@override String get whatsappTitulo => 'GRUPO DE WHATSAPP';
@@ -714,7 +713,6 @@ class _Translations$navegacao$es extends Translations$navegacao$pt_BR {
 	@override String get inicio => 'INICIO';
 	@override String get explorar => 'EXPLORAR';
 	@override String get meusCroquis => 'CROQUIS';
-	@override String get comunidade => 'COMUNIDAD';
 	@override String get perfil => 'PERFIL';
 	@override String get inicioCurto => 'Inicio';
 	@override String get gps => 'GPS';
@@ -796,6 +794,9 @@ class _Translations$perfil$es extends Translations$perfil$pt_BR {
 	@override String get carenciaSessaoExpirada => 'Tu sesión ha expirado. Cierra sesión e inicia sesión nuevamente para cancelar la eliminación.';
 	@override String get carenciaSemConexao => 'Sin conexión a internet. Conéctate para cancelar la eliminación o cierra sesión.';
 	@override String get carenciaErroTecnico => 'No se pudo cancelar la eliminación en este momento. Inténtalo de nuevo en unos instantes.';
+	@override String get secaoContaEscaladas => 'CUENTA Y ESCALADAS';
+	@override String get secaoAplicativoComunidade => 'APLICACIÓN Y COMUNIDAD';
+	@override String get conviteLoginSubtitulo => 'Sincroniza tu libreta en la nube y participa con votos, alertas y comentarios.';
 }
 
 // Path: pico
@@ -1309,7 +1310,6 @@ extension on TranslationsEs {
 			'comum.atualizadoHaDias' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n, one: 'actualizado hace 1 día', other: 'actualizado hace ${n} días', ), 
 			'comum.atualizadoHaHoras' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n, one: 'actualizado hace 1 hora', other: 'actualizado hace ${n} horas', ), 
 			'comum.atualizadoHaMinutos' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n, one: 'actualizado hace 1 minuto', other: 'actualizado hace ${n} minutos', ), 
-			'comunidade.header' => 'MEDIOS, APOYOS Y COMUNIDAD',
 			'comunidade.sobreTimeTitulo' => 'SOBRE EL EQUIPO',
 			'comunidade.sobreTimeSub' => 'Conoce a los desarrolladores y colaboradores del proyecto Aresta.',
 			'comunidade.whatsappTitulo' => 'GRUPO DE WHATSAPP',
@@ -1553,7 +1553,6 @@ extension on TranslationsEs {
 			'navegacao.inicio' => 'INICIO',
 			'navegacao.explorar' => 'EXPLORAR',
 			'navegacao.meusCroquis' => 'CROQUIS',
-			'navegacao.comunidade' => 'COMUNIDAD',
 			'navegacao.perfil' => 'PERFIL',
 			'navegacao.inicioCurto' => 'Inicio',
 			'navegacao.gps' => 'GPS',
@@ -1581,10 +1580,10 @@ extension on TranslationsEs {
 			'perfil.erroExcluirConta' => 'No se pudo eliminar la cuenta en este momento.',
 			'perfil.dialogEditarTitulo' => 'Editar Perfil',
 			'perfil.alterarFoto' => 'Cambiar foto de perfil',
-			_ => null,
-		} ?? switch (path) {
 			'perfil.nomeAtletaLabel' => 'Nombre del escalador',
 			'perfil.privacidadeTitulo' => 'Datos y Privacidad',
+			_ => null,
+		} ?? switch (path) {
 			'perfil.privacidadeCorpo' => 'Tu libreta es privada. Tus votos de grado, comentarios y alertas usan solo tu ID público, sin exponer datos personales.',
 			'perfil.idPublicoLabel' => 'ID DE AUTOR PÚBLICO (NANOID)',
 			'perfil.copiarIdTooltip' => 'Copiar ID público',
@@ -1628,6 +1627,9 @@ extension on TranslationsEs {
 			'perfil.carenciaSessaoExpirada' => 'Tu sesión ha expirado. Cierra sesión e inicia sesión nuevamente para cancelar la eliminación.',
 			'perfil.carenciaSemConexao' => 'Sin conexión a internet. Conéctate para cancelar la eliminación o cierra sesión.',
 			'perfil.carenciaErroTecnico' => 'No se pudo cancelar la eliminación en este momento. Inténtalo de nuevo en unos instantes.',
+			'perfil.secaoContaEscaladas' => 'CUENTA Y ESCALADAS',
+			'perfil.secaoAplicativoComunidade' => 'APLICACIÓN Y COMUNIDAD',
+			'perfil.conviteLoginSubtitulo' => 'Sincroniza tu libreta en la nube y participa con votos, alertas y comentarios.',
 			'pico.compartilharTooltip' => 'Compartir zona',
 			'pico.excluirGuiaTooltip' => 'Eliminar guía',
 			'pico.buscarBoulderTooltip' => 'Buscar bloque',

@@ -63,3 +63,6 @@ carenciaContaJaExcluida: "تم حذف هذا الحساب نهائيًا بال�
 carenciaSessaoExpirada: "انتهت صلاحية جلستك. سجّل الخروج ثم ادخل مجددًا لإلغاء الحذف."
 carenciaSemConexao: "لا يوجد اتصال بالإنترنت. اتصل بالإنترنت لإلغاء الحذف أو سجّل الخروج."
 carenciaErroTecnico: "تعذّر إلغاء الحذف حاليًا. حاول مرة أخرى بعد قليل."
+secaoContaEscaladas: "الحساب والتسلقات"
+secaoAplicativoComunidade: "التطبيق والمجتمع"
+conviteLoginSubtitulo: "زامن سجل التسلق في السحابة وشارك بالتصويت على الدرجات والتنبيهات والتعليقات."
