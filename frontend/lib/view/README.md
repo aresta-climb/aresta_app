@@ -9,15 +9,15 @@ Este diretório contém os construtores de interface (`function_library/`) e os 
 ```text
 lib/view/
 ├── function_library/                     - Funções e widgets declarativos por tela
-│   ├── biblioteca_funcoes_comuns.dart    - AppBar padrão (com BotaoVoltarComRetornoInicio), barra inferior de 4 abas, busca e feedback
+│   ├── biblioteca_funcoes_comuns.dart    - AppBar padrão (com BotaoVoltarComRetornoInicio), barra inferior de 3 abas (Início, Explorar, Perfil), busca e feedback
 │   ├── funcoes_home.dart                 - Seções (incluindo SecaoCroquisSalvosHome condicional) e abertura de croquis da Home
 │   ├── funcoes_explorar.dart             - Lista, ordenação e progresso de download do Explorar
 │   ├── pico_functions.dart               - Cabeçalhos, cartões e PicoSearchDelegate
 │   ├── setor_functions.dart              - Itens de vias e rótulos de setor
 │   ├── via_functions.dart                - CorpoDetalhesVia e conversão de graus/proteções
 │   ├── meus_croquis_functions.dart       - Lista de croquis baixados
-│   ├── comunidade_functions.dart         - Cartões e abertura resiliente de links externos da aba Comunidade (`LaunchMode.platformDefault` + `SnackBar`)
-│   ├── funcoes_hub_perfil_caderneta.dart - Cabeçalho com avatar/câmera, métricas e menu do Perfil
+│   ├── comunidade_functions.dart         - Cartões institucionais/sociais e abertura resiliente de links externos da seção Comunidade integrada ao Perfil (`LaunchMode.platformDefault` + `SnackBar`)
+│   ├── funcoes_hub_perfil_caderneta.dart - Cabeçalho com avatar/câmera, métricas, convite de login e as 2 seções do Perfil (`Conta e Escaladas` e `Aplicativo e Comunidade`)
 │   ├── funcoes_caderneta.dart            - Histórico de ascensões e confirmação de exclusão
 │   ├── funcoes_configuracoes.dart        - Tema, preferências e conexão com Editor Desktop
 │   ├── sobre_time_functions.dart         - Cartões e dados dos integrantes

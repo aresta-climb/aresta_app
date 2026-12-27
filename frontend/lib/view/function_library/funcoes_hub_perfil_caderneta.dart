@@ -5,6 +5,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
+import '../view_models/comunidade_view_model.dart';
+import 'comunidade_functions.dart';
 
 /// Constrói um [ImageProvider] a partir de uma URL remota (`http`/`https`) ou Data URI (`data:image/...;base64,...`).
 ImageProvider<Object>? construirProvedorAvatarPerfil(String? avatarUrl) {
@@ -34,10 +36,109 @@ ImageProvider<Object>? construirProvedorAvatarPerfil(String? avatarUrl) {
   return null;
 }
 
+/// Constrói o rótulo tipográfico de cada uma das duas seções da central de Perfil (`PEA-0014`).
+Widget buildRotuloSecaoHubPerfil(String rotulo, {Key? key}) {
+  return Builder(
+    builder: (context) {
+      return Padding(
+        key: key,
+        padding: const EdgeInsetsDirectional.only(start: 4, bottom: 12),
+        child: Text(
+          rotulo,
+          style: TextStyle(
+            color: context.colors.dryMoss,
+            fontSize: 12,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// Constrói o cartão de convite discreto para autenticação e sincronização na nuvem
+/// exibido no topo da Seção 1 quando o escalador está desautenticado.
+Widget buildCartaoConviteLoginPerfil({
+  required VoidCallback onEntrarNaConta,
+}) {
+  return Builder(
+    builder: (context) {
+      final cores = context.colors;
+      return Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: const Key('item_menu_entrar_conta'),
+          onTap: onEntrarNaConta,
+          borderRadius: BorderRadius.circular(18),
+          child: Container(
+            padding: const EdgeInsetsDirectional.all(18),
+            decoration: BoxDecoration(
+              color: cores.caveShadow,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: AppColors.brandColor.withValues(alpha: 0.45),
+                width: 1.2,
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: AppColors.brandColor.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.login_rounded,
+                    color: AppColors.brandColor,
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        context.textos.perfil.entrarConta,
+                        style: TextStyle(
+                          color: cores.chalkWhite,
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        context.textos.perfil.conviteLoginSubtitulo,
+                        style: TextStyle(
+                          color: cores.ashGrey,
+                          fontSize: 12.5,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: Color(0xFF94A3B8),
+                  size: 22,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
 /// Constrói o cabeçalho centralizado de identidade do atleta no Hub de Perfil.
 ///
 /// Renderiza o avatar circular envolvido pelo anel de acento da marca (com selo de câmera
-/// para troca da foto de perfil), o nome esportivo em destaque, o rótulo de função e o botão cápsula de edição.
+/// direcional para troca da foto de perfil), o nome esportivo, o rótulo de função e o botão cápsula de edição.
 Widget buildCabecalhoHubPerfil({
   required String nome,
   required String funcao,
@@ -55,14 +156,13 @@ Widget buildCabecalhoHubPerfil({
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // Avatar central com anel de acento vibrante e botão de troca de foto
           Stack(
             clipBehavior: Clip.none,
             children: [
               GestureDetector(
                 onTap: acaoFoto,
                 child: Container(
-                  padding: const EdgeInsets.all(3),
+                  padding: const EdgeInsetsDirectional.all(3),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     border: Border.all(
@@ -84,8 +184,8 @@ Widget buildCabecalhoHubPerfil({
                   ),
                 ),
               ),
-              Positioned(
-                right: -2,
+              PositionedDirectional(
+                end: -2,
                 bottom: -2,
                 child: Material(
                   color: const Color(0xFFE05A47),
@@ -97,7 +197,7 @@ Widget buildCabecalhoHubPerfil({
                     customBorder: const CircleBorder(),
                     onTap: acaoFoto,
                     child: Padding(
-                      padding: const EdgeInsets.all(6),
+                      padding: const EdgeInsetsDirectional.all(6),
                       child: Icon(
                         Icons.camera_alt_rounded,
                         size: 15,
@@ -110,7 +210,6 @@ Widget buildCabecalhoHubPerfil({
             ],
           ),
           const SizedBox(height: 14),
-          // Nome do atleta
           Text(
             nome,
             textAlign: TextAlign.center,
@@ -121,7 +220,6 @@ Widget buildCabecalhoHubPerfil({
             ),
           ),
           const SizedBox(height: 4),
-          // Subtítulo / Função esportiva
           Text(
             funcao,
             textAlign: TextAlign.center,
@@ -132,13 +230,15 @@ Widget buildCabecalhoHubPerfil({
             ),
           ),
           const SizedBox(height: 12),
-          // Botão pílula "Editar perfil"
           InkWell(
             key: const Key('btn_editar_perfil_hub'),
             onTap: onEditarPerfil,
             borderRadius: BorderRadius.circular(20),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+              padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: 16,
+                vertical: 7,
+              ),
               decoration: BoxDecoration(
                 color: cores.caveShadow,
                 borderRadius: BorderRadius.circular(20),
@@ -169,11 +269,10 @@ Widget buildBarraMetricasHub({
 }) {
   return Builder(
     builder: (context) {
-      // Cores vibrantes em harmonia com o design oficial
-      const corCadenas = Color(0xFF22C55E); // Verde esmeralda vivo
-      const corTentativas = Color(0xFFE05A47); // Coral/ferrugem vivo
-      const corPicos = Color(0xFF94A3B8); // Slate/cinza límpido
-      const corVias = Color(0xFFE05A47); // Coral/laranja vivo
+      const corCadenas = Color(0xFF22C55E);
+      const corTentativas = Color(0xFFE05A47);
+      const corPicos = Color(0xFF94A3B8);
+      const corVias = Color(0xFFE05A47);
 
       return IntrinsicHeight(
         child: Row(
@@ -245,7 +344,10 @@ Widget buildCardMetricaHub({
 
       return Container(
         key: key,
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 3),
+        padding: const EdgeInsetsDirectional.symmetric(
+          vertical: 14,
+          horizontal: 3,
+        ),
         decoration: BoxDecoration(
           color: cores.caveShadow,
           borderRadius: BorderRadius.circular(16),
@@ -256,7 +358,6 @@ Widget buildCardMetricaHub({
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // Selo circular com ícone temático
             Container(
               width: 32,
               height: 32,
@@ -267,7 +368,6 @@ Widget buildCardMetricaHub({
               child: Icon(icone, color: corIcone, size: 18),
             ),
             const SizedBox(height: 10),
-            // Valor numérico
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
@@ -281,7 +381,6 @@ Widget buildCardMetricaHub({
               ),
             ),
             const SizedBox(height: 4),
-            // Rótulo da métrica
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
@@ -301,29 +400,20 @@ Widget buildCardMetricaHub({
   );
 }
 
-/// Constrói o menu de navegação e opções em lista modular vertical.
-Widget buildMenuOpcoesHub({
+/// Constrói os cartões de ação da Seção 1 (`Conta e Escaladas`) da central de Perfil:
+/// `Minha caderneta`, `Meus croquis offline`, `Dados e privacidade` e — somente quando
+/// [onConfirmarSaida] é fornecido (usuário autenticado) — `Sair`.
+Widget buildSecaoContaEscaladasHub({
   required VoidCallback onAbrirCaderneta,
   ({String rotulo, VoidCallback aoAbrir})? atalhoCroquisOffline,
-  required VoidCallback onAbrirConfiguracoes,
   required VoidCallback onAbrirDadosPrivacidade,
-  required VoidCallback onConfirmarSaida,
-  VoidCallback? onEntrarNaConta,
+  VoidCallback? onConfirmarSaida,
 }) {
   return Builder(
     builder: (context) {
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (onEntrarNaConta != null) ...[
-            buildItemMenuHub(
-              key: const Key('item_menu_entrar_conta'),
-              icone: Icons.login_rounded,
-              titulo: context.textos.perfil.entrarConta,
-              onTap: onEntrarNaConta,
-            ),
-            const SizedBox(height: 10),
-          ],
           buildItemMenuHub(
             key: const Key('item_menu_minha_caderneta'),
             icone: Icons.menu_book_outlined,
@@ -341,26 +431,135 @@ Widget buildMenuOpcoesHub({
           ],
           const SizedBox(height: 10),
           buildItemMenuHub(
-            key: const Key('item_menu_configuracoes'),
-            icone: Icons.settings_outlined,
-            titulo: context.textos.configuracoes.titulo,
-            onTap: onAbrirConfiguracoes,
-          ),
-          const SizedBox(height: 10),
-          buildItemMenuHub(
             key: const Key('item_menu_dados_privacidade'),
             icone: Icons.lock_outline_rounded,
             titulo: context.textos.perfil.dadosPrivacidade,
             onTap: onAbrirDadosPrivacidade,
           ),
-          const SizedBox(height: 10),
+          if (onConfirmarSaida != null) ...[
+            const SizedBox(height: 10),
+            buildItemMenuHub(
+              key: const Key('item_menu_sair'),
+              icone: Icons.logout_rounded,
+              titulo: context.textos.perfil.sair,
+              onTap: onConfirmarSaida,
+              isPerigo: true,
+            ),
+          ],
+        ],
+      );
+    },
+  );
+}
+
+/// Constrói a Seção 2 (`Aplicativo e Comunidade`) da central de Perfil (`PEA-0014`),
+/// reunindo `Configurações`, `Sobre o Time`, os 5 canais externos oficiais de
+/// [ComunidadeViewModel], `Termos de Uso e Privacidade` e o rodapé de versão.
+Widget buildSecaoAplicativoComunidadeHub({
+  required ComunidadeViewModel comunidadeViewModel,
+  required VoidCallback onAbrirConfiguracoes,
+  VoidCallback? onAbrirSobreTime,
+}) {
+  return Builder(
+    builder: (context) {
+      final vm = comunidadeViewModel;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           buildItemMenuHub(
-            key: const Key('item_menu_sair'),
-            icone: Icons.logout_rounded,
-            titulo: context.textos.perfil.sair,
-            onTap: onConfirmarSaida,
-            isPerigo: true,
+            key: const Key('item_menu_configuracoes'),
+            icone: Icons.settings_outlined,
+            titulo: context.textos.configuracoes.titulo,
+            onTap: onAbrirConfiguracoes,
           ),
+          const SizedBox(height: 12),
+          buildActionCard(
+            context,
+            key: const Key('item_comunidade_sobre_time'),
+            title: context.textos.comunidade.sobreTimeTitulo,
+            subtitle: context.textos.comunidade.sobreTimeSub,
+            iconData: Icons.groups_outlined,
+            iconBgColor: context.colors.dryMoss,
+            onTap: onAbrirSobreTime ?? navegarParaSobreTime,
+          ),
+          const SizedBox(height: 12),
+          buildActionCard(
+            context,
+            key: const Key('item_comunidade_whatsapp'),
+            title: vm.whatsapp.titulo,
+            subtitle: vm.whatsapp.subtitulo,
+            iconData: Icons.chat_bubble_outline,
+            iconBgColor: const Color(0xFF128C7E),
+            onTap: () => acionarLinkComunidade(
+              context,
+              url: vm.whatsapp.url,
+              nomeServico: vm.whatsapp.rotulo,
+            ),
+          ),
+          const SizedBox(height: 12),
+          buildActionCard(
+            context,
+            key: const Key('item_comunidade_instagram'),
+            title: vm.instagram.titulo,
+            subtitle: vm.instagram.subtitulo,
+            iconData: Icons.camera_alt_outlined,
+            iconBgColor: const Color(0xFFE1306C),
+            onTap: () => acionarLinkComunidade(
+              context,
+              url: vm.instagram.url,
+              nomeServico: vm.instagram.rotulo,
+            ),
+          ),
+          const SizedBox(height: 12),
+          buildActionCard(
+            context,
+            key: const Key('item_comunidade_linkedin'),
+            title: vm.linkedin.titulo,
+            subtitle: vm.linkedin.subtitulo,
+            iconData: Icons.work_outline,
+            iconBgColor: const Color(0xFF0A66C2),
+            onTap: () => acionarLinkComunidade(
+              context,
+              url: vm.linkedin.url,
+              nomeServico: vm.linkedin.rotulo,
+            ),
+          ),
+          const SizedBox(height: 12),
+          buildActionCard(
+            context,
+            key: const Key('item_comunidade_discord'),
+            title: vm.discord.titulo,
+            subtitle: vm.discord.subtitulo,
+            iconData: Icons.discord,
+            iconBgColor: const Color(0xFF5865F2),
+            onTap: () => acionarLinkComunidade(
+              context,
+              url: vm.discord.url,
+              nomeServico: vm.discord.rotulo,
+            ),
+          ),
+          const SizedBox(height: 12),
+          buildActionCard(
+            context,
+            key: const Key('item_comunidade_github'),
+            title: vm.github.titulo,
+            subtitle: vm.github.subtitulo,
+            iconData: Icons.code,
+            iconBgColor: const Color(0xFF333333),
+            onTap: () => acionarLinkComunidade(
+              context,
+              url: vm.github.url,
+              nomeServico: vm.github.rotulo,
+            ),
+          ),
+          const SizedBox(height: 12),
+          buildTermsCard(
+            context,
+            key: const Key('item_comunidade_termos'),
+          ),
+          const SizedBox(height: 28),
+          buildFooter(context),
         ],
       );
     },
@@ -388,7 +587,10 @@ Widget buildItemMenuHub({
           onTap: onTap,
           borderRadius: BorderRadius.circular(16),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+            padding: const EdgeInsetsDirectional.symmetric(
+              horizontal: 18,
+              vertical: 16,
+            ),
             decoration: BoxDecoration(
               color: cores.caveShadow,
               borderRadius: BorderRadius.circular(16),
