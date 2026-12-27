@@ -11,6 +11,7 @@ import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/pages/configuracoes.dart';
 import 'package:frontend/pages/explorar.dart';
 import 'package:frontend/pages/home.dart';
+import 'package:frontend/pages/hub_perfil_caderneta.dart';
 import 'package:frontend/pages/pico.dart';
 import 'package:frontend/pages/termos_de_uso.dart';
 import 'package:frontend/pages/via.dart';
@@ -18,14 +19,18 @@ import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/clima/servico_clima_altimetria.dart';
 import 'package:frontend/services/comunidade/repositorio_interacoes_via.dart';
 import 'package:frontend/services/editor_croqui.dart';
+import 'package:frontend/services/firebase/remote_config.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/preferencias/controlador_exploracao_clima_beta.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/theme/temas.dart';
+import 'package:frontend/view/function_library/biblioteca_funcoes_comuns.dart';
+import 'package:frontend/view/view_models/comunidade_view_model.dart';
 import 'package:frontend/view/view_models/configuracoes_view_model.dart';
 import 'package:frontend/view/view_models/explorar_view_model.dart';
 import 'package:frontend/view/view_models/home_view_model.dart';
+import 'package:frontend/view/view_models/hub_perfil_caderneta_view_model.dart';
 import 'package:frontend/view/view_models/pico_view_model.dart';
 import 'package:frontend/view/view_models/via_view_model.dart';
 import 'package:geolocator/geolocator.dart';
@@ -34,6 +39,7 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:shared_preferences/shared_preferences.dart';
 import '../fakes/cliente_clima_altimetria_fake.dart';
 import '../fakes/geolocator_platform_fake.dart';
+import '../fakes/remote_config_service_fake.dart';
 import '../fakes/telemetria_service_fake.dart';
 import '../services/autenticacao/servico_autenticacao_fake.dart';
 import '../services/caderneta/cliente_cadenas_supabase_fake.dart';
@@ -54,6 +60,10 @@ void main() {
   late DatasetRepository repo;
   late SyncService syncService;
   late EditorDeCroqui editor;
+  late RepositorioCadernetaLocal caderneta;
+  late ServicoAutenticacaoFake auth;
+  late RemoteConfigService remoteConfigOriginal;
+  late RemoteConfigServiceFake remoteConfigFake;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -64,6 +74,9 @@ void main() {
       buildNumber: '1',
       buildSignature: '',
     );
+    remoteConfigOriginal = RemoteConfigService.instance;
+    remoteConfigFake = RemoteConfigServiceFake();
+    RemoteConfigService.instance = remoteConfigFake;
     TelemetryService.instance = TelemetriaServiceFake();
     tempDir = await Directory.systemTemp.createTemp('i18n_overflow_smoke_');
     PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
@@ -74,13 +87,13 @@ void main() {
       fonteRemota: ClienteClimaAltimetriaFake(),
     );
     final prefs = await SharedPreferences.getInstance();
-    final caderneta = RepositorioCadernetaLocal(
+    caderneta = RepositorioCadernetaLocal(
       preferencias: prefs,
       clienteCadenas: ClienteCadenasFake(),
     );
     await caderneta.inicializar();
     RepositorioCadernetaLocal.instancia = caderneta;
-    final auth = ServicoAutenticacaoFake(repositorio: caderneta);
+    auth = ServicoAutenticacaoFake(repositorio: caderneta);
     RepositorioInteracoesViaMemoria.instancia = RepositorioInteracoesViaMemoria(
       repositorioCaderneta: caderneta,
       servicoAutenticacao: auth,
@@ -95,6 +108,8 @@ void main() {
   });
 
   tearDown(() async {
+    RemoteConfigService.instance = remoteConfigOriginal;
+    remoteConfigFake.dispose();
     ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
     if (await tempDir.exists()) {
       await tempDir.delete(recursive: true);
@@ -289,6 +304,71 @@ void main() {
           );
           await tester.pump(const Duration(milliseconds: 200));
           expect(find.byKey(const Key('seletor_idioma_termos')), findsOneWidget);
+
+          // 7. Barra inferior principal de 3 abas + HubPerfilCadernetaPage (desautenticado e autenticado - PEA-0014)
+          await tester.pumpWidget(
+            montarComIdioma(
+              idioma,
+              Builder(
+                builder: (ctx) => Scaffold(
+                  body: HubPerfilCadernetaPage(
+                    construtorViewModel: () =>
+                        HubPerfilCadernetaViewModel.comCatalogo(
+                          repositorio: caderneta,
+                          servicoAutenticacao: auth,
+                          datasetRepo: repo,
+                        ),
+                    construtorComunidadeViewModel: () =>
+                        ComunidadeViewModel.doServico(
+                          servico: remoteConfigFake,
+                        ),
+                  ),
+                  bottomNavigationBar: buildPrimaryBottomNav(
+                    ctx,
+                    2,
+                    (_) {},
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 200));
+          expect(
+            tester
+                .widget<BottomNavigationBar>(find.byType(BottomNavigationBar))
+                .items
+                .length,
+            equals(3),
+          );
+          expect(
+            find.byKey(const Key('item_menu_entrar_conta')),
+            findsOneWidget,
+          );
+          await tester.drag(
+            find.descendant(
+              of: find.byType(HubPerfilCadernetaPage),
+              matching: find.byType(Scrollable),
+            ),
+            const Offset(0, -520),
+          );
+          await tester.pump(const Duration(milliseconds: 200));
+
+          await auth.entrarComGoogle();
+          await tester.pump(const Duration(milliseconds: 200));
+          await tester.drag(
+            find.descendant(
+              of: find.byType(HubPerfilCadernetaPage),
+              matching: find.byType(Scrollable),
+            ),
+            const Offset(0, 520),
+          );
+          await tester.pump(const Duration(milliseconds: 200));
+          expect(
+            find.byKey(const Key('btn_editar_perfil_hub')),
+            findsOneWidget,
+          );
+          await auth.encerrarSessao();
+          await tester.pump(const Duration(milliseconds: 200));
         } finally {
           await tester.pumpWidget(const SizedBox.shrink());
           FlutterError.onError = handlerOriginal;

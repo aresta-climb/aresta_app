@@ -327,6 +327,8 @@ abstract final class VerificadorInvariantesServidorSmoke {
       '[SmokeCI] 10. Validando re-login no portão bloqueante, persistência offline em disco e cancelamento...',
     );
     await pilotoUi.tocarPorKey('btn_nav_perfil');
+    await pilotoUi.aguardarElementoPorKey('item_menu_entrar_conta');
+    await pilotoUi.tocarPorKey('item_menu_entrar_conta');
     await pilotoUi.aguardarElementoPorKey('btn_login_google');
     await pilotoUi.tocarPorKey('btn_login_google');
     await pilotoUi.aguardarElementoPorKey('pagina_conta_exclusao_agendada');

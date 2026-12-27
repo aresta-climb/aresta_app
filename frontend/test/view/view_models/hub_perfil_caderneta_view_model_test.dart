@@ -436,6 +436,49 @@ void main() {
         expect(await futuroExclusao, isNull);
       },
     );
+
+    test(
+      'projeta contagem reativa em memória para fixture sintética fixa de 120 croquis salvos offline sem I/O de disco',
+      () {
+        final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
+        final croquisSinteticos = List<Croqui>.generate(
+          120,
+          (indice) => Croqui(
+            id: 'croqui_escala_$indice',
+            uid: 'uid_escala_$indice',
+            picos: [Pico(nome: 'Pico Escala $indice')],
+          ),
+        );
+        datasetRepo.activeDataset.value = ConjuntoDadosCroqui(
+          croquisBaixados: croquisSinteticos,
+        );
+
+        final vm = HubPerfilCadernetaViewModel.comCatalogo(
+          repositorio: repositorio,
+          datasetRepo: datasetRepo,
+        );
+        addTearDown(vm.dispose);
+
+        expect(vm.totalCroquisSalvos, equals(120));
+        expect(
+          vm.rotuloMenuCroquisOffline,
+          equals('Meus croquis offline (120)'),
+        );
+
+        var notificacoes = 0;
+        vm.addListener(() => notificacoes++);
+
+        datasetRepo.activeDataset.value = ConjuntoDadosCroqui(
+          croquisBaixados: croquisSinteticos.sublist(0, 119),
+        );
+        expect(notificacoes, greaterThanOrEqualTo(1));
+        expect(vm.totalCroquisSalvos, equals(119));
+        expect(
+          vm.rotuloMenuCroquisOffline,
+          equals('Meus croquis offline (119)'),
+        );
+      },
+    );
   });
 }
 

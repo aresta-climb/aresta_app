@@ -198,6 +198,12 @@ class ExecutorJornadaSmoke {
     await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');
     await pilotoUi.bombarDurante(const Duration(milliseconds: 250));
     await pilotoUi.tocarPorKey('btn_nav_perfil');
+    await pilotoUi.aguardarElementoPorKey('item_menu_entrar_conta');
+    _exigirInvariante(
+      !pilotoUi.existeElementoVisivelPorKey('item_menu_sair'),
+      'Botão Sair não deve ficar visível no Perfil desautenticado.',
+    );
+    await pilotoUi.tocarPorKey('item_menu_entrar_conta');
     await pilotoUi.tocarPorKey('btn_abrir_configuracoes_login');
     await pilotoUi.aguardarElementoPorKey('cartao_preferencia_idioma');
     await pilotoUi.tocarPorKey('chip_config_idioma_en');
@@ -248,6 +254,8 @@ class ExecutorJornadaSmoke {
       '[SmokeCI] 4. Validando provedor Apple por plataforma...',
     );
     await pilotoUi.tocarPorKey('btn_nav_perfil');
+    await pilotoUi.aguardarElementoPorKey('item_menu_entrar_conta');
+    await pilotoUi.tocarPorKey('item_menu_entrar_conta');
     await pilotoUi.aguardarElementoPorKey('btn_login_google');
     var ehIos = false;
     _executarSeContextoMontado((ctx) {
@@ -269,6 +277,8 @@ class ExecutorJornadaSmoke {
       await pilotoUi.aguardarAusenciaPorKey('item_menu_sair');
       await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');
       await pilotoUi.tocarPorKey('btn_nav_perfil');
+      await pilotoUi.aguardarElementoPorKey('item_menu_entrar_conta');
+      await pilotoUi.tocarPorKey('item_menu_entrar_conta');
       await pilotoUi.aguardarElementoPorKey('btn_login_google');
     } else {
       _exigirInvariante(
