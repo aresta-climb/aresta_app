@@ -180,6 +180,10 @@ void main() {
 
       expect(find.text('Comunidade Externa'), findsOneWidget);
       expect(find.text('ACESSAR '), findsOneWidget);
+      expect(
+        find.byKey(const Key('btn_fechar_topo_link_overlay')),
+        findsOneWidget,
+      );
 
       await tester.tap(find.text('ACESSAR '));
       await tester.pumpAndSettle();

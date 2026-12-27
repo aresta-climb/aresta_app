@@ -185,10 +185,20 @@ void main() {
       expect(picoBaixado?.id, 'bau');
       expect(find.byType(CragCard), findsNothing);
 
-      // Abre modal novamente e aciona abertura do pico
+      // Abre modal novamente, valida botão fechar explícito >= 48x48 e reabre para abertura do pico
       marcadores.first.onTap?.call();
       await tester.pumpAndSettle();
+      final btnFecharPico = find.byKey(const Key('btn_fechar_modal_pico_mapa'));
+      expect(btnFecharPico, findsOneWidget);
+      final tamFechar = tester.getSize(btnFecharPico);
+      expect(tamFechar.width, greaterThanOrEqualTo(48.0));
+      expect(tamFechar.height, greaterThanOrEqualTo(48.0));
+      await tester.tap(btnFecharPico);
+      await tester.pumpAndSettle();
+      expect(find.byType(CragCard), findsNothing);
 
+      marcadores.first.onTap?.call();
+      await tester.pumpAndSettle();
       final cardAbrir = tester.widget<CragCard>(find.byType(CragCard));
       cardAbrir.onOpen?.call();
       await tester.pumpAndSettle();

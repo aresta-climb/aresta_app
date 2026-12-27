@@ -8,6 +8,7 @@ import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 import '../../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../../view/view_models/telemetria_ui_view_model.dart';
+import '../bottom_sheets/cabecalho_modal_aresta.dart';
 
 /// Abre uma URL externa a partir dos documentos legais, exibindo [SnackBar] de erro caso o SO recuse.
 Future<void> launchURL(BuildContext context, String url) async {
@@ -121,45 +122,34 @@ class _ModalDocumentoLegalMarkdownState
         : context.textos.comunidade.politicaModalHeader;
 
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(24, 16, 24, 24),
+      padding: const EdgeInsetsDirectional.fromSTEB(24, 16, 16, 24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: context.colors.graniteEdge,
-                borderRadius: BorderRadius.circular(2),
+          CabecalhoModalAresta(
+            titulo: titulo,
+            leading: Icon(
+              widget.iconeCabecalho,
+              color: context.colors.rustIron,
+              size: 24,
+            ),
+            acoes: [
+              buildFeedbackButton(
+                context,
+                color: context.colors.ashGrey,
+                forcarModoNeutroApp: true,
               ),
+            ],
+            chaveBotaoFechar: const Key('btn_fechar_modal_documento_legal'),
+            padding: EdgeInsets.zero,
+            estiloTitulo: const TextStyle(
+              color: Colors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.w900,
             ),
           ),
-          const SizedBox(height: 24),
-          Row(
-            children: [
-              Icon(
-                widget.iconeCabecalho,
-                color: context.colors.rustIron,
-                size: 24,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  titulo,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              buildFeedbackButton(context, color: context.colors.ashGrey),
-            ],
-          ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
           Flexible(
             child: FutureBuilder<String>(
               future: DefaultAssetBundle.of(

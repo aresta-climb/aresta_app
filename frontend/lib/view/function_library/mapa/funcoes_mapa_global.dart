@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
+import '../../../idioma/controlador_idioma_app.dart';
 import '../../../widgets/card_pico.dart';
 import '../../view_models/mapa_pico_view_model.dart';
 
@@ -58,19 +59,45 @@ void exibirModalPicoMapa({
                   color: Theme.of(modalContext).cardColor,
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: CragCard(
-                  dados: cardDados,
-                  downloadingCrags: picosEmDownload,
-                  onDownload: () {
-                    aoBaixar();
-                    Navigator.of(modalContext).pop();
-                  },
-                  onOpen: aoAbrir != null
-                      ? () {
-                          Navigator.of(modalContext).pop();
-                          aoAbrir();
-                        }
-                      : null,
+                child: Stack(
+                  children: [
+                    CragCard(
+                      dados: cardDados,
+                      downloadingCrags: picosEmDownload,
+                      onDownload: () {
+                        aoBaixar();
+                        Navigator.of(modalContext).pop();
+                      },
+                      onOpen: aoAbrir != null
+                          ? () {
+                              Navigator.of(modalContext).pop();
+                              aoAbrir();
+                            }
+                          : null,
+                    ),
+                    PositionedDirectional(
+                      top: 4,
+                      end: 4,
+                      child: Material(
+                        color: Colors.black.withValues(alpha: 0.55),
+                        shape: const CircleBorder(),
+                        child: IconButton(
+                          key: const Key('btn_fechar_modal_pico_mapa'),
+                          constraints: const BoxConstraints(
+                            minWidth: 48,
+                            minHeight: 48,
+                          ),
+                          tooltip: modalContext.textos.comum.fechar,
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                          onPressed: () => Navigator.of(modalContext).pop(),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],

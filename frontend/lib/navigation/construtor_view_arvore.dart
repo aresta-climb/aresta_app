@@ -9,6 +9,7 @@ import 'package:frontend/data/modelos/traducao_croqui.dart';
 import 'package:frontend/navigation/pagina_modal_bottom_sheet.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/navigation/construtor_reativo_pagina.dart';
+import 'package:frontend/navigation/funcoes_navegacao.dart';
 import 'package:frontend/pages/grupo.dart';
 import 'package:frontend/pages/mapa_global.dart';
 import 'package:frontend/pages/mapas_carrossel.dart';
@@ -39,6 +40,7 @@ import 'package:frontend/view/view_models/hub_perfil_caderneta_view_model.dart';
 import 'package:frontend/view/view_models/mapa_global_view_model.dart';
 import 'package:frontend/view/view_models/meus_croquis_view_model.dart';
 import 'package:frontend/view/view_models/perfil_view_model.dart';
+import 'package:frontend/widgets/bottom_sheets/cabecalho_modal_aresta.dart';
 import 'package:frontend/widgets/traducao/selo_transparencia_traducao.dart';
 
 /// Constrói e resolve a página ([Widget]) correspondente a um nó ([NavNode]) da árvore de navegação.
@@ -319,88 +321,67 @@ Page? construirPaginaModalParaNo(NavNode node) {
                     ])
                   : StatusTransparenciaTraducao.nenhum;
 
-          return ListView(
-            controller: scrollController,
-            padding: EdgeInsetsDirectional.only(
-              top: 20,
-              start: 20,
-              end: 20,
-              bottom: 20 + bottomPadding,
-            ),
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Column(
-                children: [
-                  Center(
-                    child: Container(
-                      width: 32,
-                      height: 4,
-                      margin: const EdgeInsets.only(bottom: 16),
-                      decoration: BoxDecoration(
-                        color: AppColors.brandColor.withValues(alpha: 0.5),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
+              CabecalhoModalAresta(
+                titulo: tituloResolvido.toUpperCase(),
+                leading: node.icon != null
+                    ? Icon(
+                        node.icon,
+                        color: AppColors.brandColor,
+                        size: 24,
+                      )
+                    : null,
+                acoes: [buildFeedbackButton(context, color: Colors.white)],
+                chaveBotaoFechar: const Key('btn_fechar_modal_texto_arvore'),
+                aoFechar: () => AppNav.back(context),
+                padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 12, 8),
+                estiloTitulo: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                  color: Colors.white,
+                ),
+              ),
+              Expanded(
+                child: ListView(
+                  controller: scrollController,
+                  padding: EdgeInsetsDirectional.only(
+                    top: 8,
+                    start: 20,
+                    end: 20,
+                    bottom: 20 + bottomPadding,
                   ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        child: Row(
-                          children: [
-                            if (node.icon != null) ...[
-                              Icon(
-                                node.icon,
-                                color: AppColors.brandColor,
-                                size: 24,
-                              ),
-                              const SizedBox(width: 8),
-                            ],
-                            Expanded(
-                              child: Text(
-                                tituloResolvido.toUpperCase(),
-                                style: const TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w900,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                          ],
+                  children: [
+                    if (statusSelo != StatusTransparenciaTraducao.nenhum &&
+                        estadoTraducao != null &&
+                        gerenciador != null) ...[
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: SeloTransparenciaTraducao(
+                          status: statusSelo,
+                          siglaIdiomaOriginal:
+                              estadoTraducao.resolvedor.siglaIdiomaOriginal,
+                          aoAlternarOriginal: () =>
+                              gerenciador.alternarExibirOriginal(node.cragId),
                         ),
                       ),
-                      buildFeedbackButton(context, color: Colors.white),
+                      const SizedBox(height: 16),
                     ],
-                  ),
-                ],
-              ),
-              if (statusSelo != StatusTransparenciaTraducao.nenhum &&
-                  estadoTraducao != null &&
-                  gerenciador != null) ...[
-                const SizedBox(height: 12),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: SeloTransparenciaTraducao(
-                    status: statusSelo,
-                    siglaIdiomaOriginal:
-                        estadoTraducao.resolvedor.siglaIdiomaOriginal,
-                    aoAlternarOriginal: () =>
-                        gerenciador.alternarExibirOriginal(node.cragId),
-                  ),
+                    Builder(
+                      builder: (context) {
+                        final content = MarkdownUtils.cleanModalContent(
+                          conteudoResolvido,
+                          tituloResolvido,
+                        );
+                        return OfflineMarkdown(
+                          data: content,
+                          cragId: node.cragId,
+                        );
+                      },
+                    ),
+                  ],
                 ),
-              ],
-              const SizedBox(height: 16),
-              Builder(
-                builder: (context) {
-                  final content = MarkdownUtils.cleanModalContent(
-                    conteudoResolvido,
-                    tituloResolvido,
-                  );
-                  return OfflineMarkdown(
-                    data: content,
-                    cragId: node.cragId,
-                  );
-                },
               ),
             ],
           );

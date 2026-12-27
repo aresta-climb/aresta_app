@@ -133,10 +133,21 @@ class _TermsOfUsePageState extends State<TermsOfUsePage> {
                   style: const TextStyle(fontSize: 16),
                 ),
                 leading: IconButton(
+                  key: const Key('btn_fechar_politica_termos'),
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
+                  tooltip: sheetContext.textos.comum.fechar,
                   icon: const Icon(Icons.close),
                   onPressed: () => Navigator.pop(sheetContext),
                 ),
-                actions: [buildFeedbackButton(sheetContext)],
+                actions: [
+                  buildFeedbackButton(
+                    sheetContext,
+                    forcarModoNeutroApp: true,
+                  ),
+                ],
               ),
               body: SingleChildScrollView(
                 padding: EdgeInsetsDirectional.fromSTEB(

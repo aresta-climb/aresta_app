@@ -82,6 +82,22 @@ void main() {
 
       expect(find.text('Conectar Teste'), findsOneWidget);
 
+      // Digita URL, valida foco e toca no cabeçalho para desfocar via onTapOutside sem perder o texto
+      await tester.enterText(
+        find.byType(TextField),
+        'https://previa.arestaclimb.com/sessao',
+      );
+      await tester.pump();
+      final editable = tester.widget<EditableText>(find.byType(EditableText));
+      expect(editable.focusNode.hasFocus, isTrue);
+      await tester.tap(find.text('Conectar Teste'));
+      await tester.pump();
+      expect(editable.focusNode.hasFocus, isFalse);
+      expect(
+        editable.controller.text,
+        'https://previa.arestaclimb.com/sessao',
+      );
+
       await tester.tap(find.byIcon(Icons.qr_code_scanner));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Fechar QR'));

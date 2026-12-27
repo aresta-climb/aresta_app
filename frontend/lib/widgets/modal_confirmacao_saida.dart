@@ -8,6 +8,7 @@ import '../theme/cores_app.dart';
 import '../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../view/view_models/controlador_sessao_modais_view_model.dart';
 import '../view/view_models/telemetria_ui_view_model.dart';
+import 'bottom_sheets/cabecalho_modal_aresta.dart';
 
 /// Modal de confirmação e conscientização ("Guardião de Saída") exibido
 /// quando o usuário tenta sair de um croqui explorado online sem tê-lo salvo offline.
@@ -110,57 +111,37 @@ class ModalConfirmacaoSaida extends StatelessWidget {
 
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+        padding: const EdgeInsetsDirectional.fromSTEB(24, 16, 16, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
+            CabecalhoModalAresta(
+              titulo:
+                  context.textos.meus_croquis.offlineSalvarParaPedraTitulo,
+              leading: Container(
+                padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: context.colors.graniteEdge,
-                  borderRadius: BorderRadius.circular(2),
+                  color: const Color(0xFFC05244).withValues(alpha: 0.2),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.signal_wifi_off_rounded,
+                  color: Color(0xFFC05244),
+                  size: 24,
                 ),
               ),
-            ),
-            const SizedBox(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFC05244).withValues(alpha: 0.2),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.signal_wifi_off_rounded,
-                          color: Color(0xFFC05244),
-                          size: 24,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          context.textos.meus_croquis.offlineSalvarParaPedraTitulo,
-                          style: TextStyle(
-                            color: context.colors.chalkWhite,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 16,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+              acoes: [
                 buildFeedbackButton(context, color: context.colors.chalkWhite),
               ],
+              chaveBotaoFechar:
+                  const Key('btn_fechar_modal_confirmacao_saida'),
+              padding: EdgeInsets.zero,
+              estiloTitulo: TextStyle(
+                color: context.colors.chalkWhite,
+                fontWeight: FontWeight.w900,
+                fontSize: 16,
+              ),
             ),
             const SizedBox(height: 14),
             Text(

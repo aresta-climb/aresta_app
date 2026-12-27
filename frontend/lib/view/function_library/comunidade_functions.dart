@@ -10,6 +10,7 @@ import '../../idioma/controlador_idioma_app.dart';
 import '../../main.dart';
 import '../../navigation/arvore_navegacao.dart';
 import '../../theme/cores_app.dart';
+import '../../widgets/bottom_sheets/cabecalho_modal_aresta.dart';
 import '../../widgets/comunidade/modais_documentos_legais.dart';
 import '../view_models/telemetria_ui_view_model.dart';
 
@@ -223,36 +224,22 @@ void showLinkOverlay(
     ),
     builder: (context) {
       return Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(24, 16, 24, 0),
+        padding: const EdgeInsetsDirectional.fromSTEB(24, 16, 16, 0),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: context.colors.graniteEdge,
-                borderRadius: BorderRadius.circular(2),
+            CabecalhoModalAresta(
+              titulo: title,
+              leading: Icon(iconData, color: iconColor, size: 24),
+              chaveBotaoFechar: const Key('btn_fechar_topo_link_overlay'),
+              padding: EdgeInsets.zero,
+              estiloTitulo: const TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w900,
               ),
             ),
-            const SizedBox(height: 24),
-            Row(
-              children: [
-                Icon(iconData, color: iconColor, size: 24),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
             GestureDetector(
               onTap: () async {
                 if (link.isNotEmpty) {

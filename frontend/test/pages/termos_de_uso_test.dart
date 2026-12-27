@@ -410,12 +410,25 @@ void main() {
       md.onTapLink!('Site', 'https://arestaclimb.com/erro', 'site');
       await tester.pumpAndSettle();
       expect(fakeLauncher.chamadas, 3);
-      // Modal de privacidade quando carga falhou
+      // Modal de privacidade quando carga falhou e fechamento explícito >= 48x48
       md.onTapLink!('Privacidade', '#privacy-policy', 'priv');
       await tester.pumpAndSettle();
       expect(
         find.textContaining('Erro ao carregar a política'),
         findsOneWidget,
+      );
+      final btnFecharPolitica = find.byKey(
+        const Key('btn_fechar_politica_termos'),
+      );
+      expect(btnFecharPolitica, findsOneWidget);
+      final tamPolitica = tester.getSize(btnFecharPolitica);
+      expect(tamPolitica.width, greaterThanOrEqualTo(48.0));
+      expect(tamPolitica.height, greaterThanOrEqualTo(48.0));
+      await tester.tap(btnFecharPolitica);
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Erro ao carregar a política'),
+        findsNothing,
       );
     },
   );

@@ -7,6 +7,7 @@ import '../../data/modelos/item_catalogo_busca.dart';
 import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 import '../../view/function_library/biblioteca_funcoes_comuns.dart';
+import 'cabecalho_modal_aresta.dart';
 
 /// Modal *bottom sheet* exibido quando o usuário tenta abrir (por Deep Link ou Busca Global)
 /// uma escalada, setor, grupo ou pico cujo croqui não está salvo em `/downloads` nem
@@ -107,61 +108,44 @@ class _ModalCroquiSemConexaoState extends State<ModalCroquiSemConexao> {
     final nomeCroqui = widget.item.picoNome;
 
     return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: context.colors.graniteEdge,
-                  borderRadius: BorderRadius.circular(2),
-                ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CabecalhoModalAresta(
+            titulo: context.textos.meus_croquis.offlineSemConexaoTitulo,
+            leading: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFC05244).withValues(alpha: 0.2),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.cloud_off_rounded,
+                color: Color(0xFFC05244),
+                size: 24,
               ),
             ),
-            const SizedBox(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFC05244).withValues(alpha: 0.2),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.cloud_off_rounded,
-                          color: Color(0xFFC05244),
-                          size: 24,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          context.textos.meus_croquis.offlineSemConexaoTitulo,
-                          style: TextStyle(
-                            color: context.colors.chalkWhite,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 16,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                buildFeedbackButton(context, color: context.colors.chalkWhite),
-              ],
+            acoes: [
+              buildFeedbackButton(context, color: context.colors.chalkWhite),
+            ],
+            chaveBotaoFechar: const Key('btn_fechar_modal_croqui_sem_conexao'),
+            aoFechar: () => Navigator.of(context).pop(false),
+            padding: const EdgeInsetsDirectional.fromSTEB(24, 16, 12, 8),
+            estiloTitulo: TextStyle(
+              color: context.colors.chalkWhite,
+              fontWeight: FontWeight.w900,
+              fontSize: 16,
             ),
-            const SizedBox(height: 16),
-            Container(
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsetsDirectional.fromSTEB(24, 8, 24, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
               width: double.infinity,
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
@@ -266,8 +250,11 @@ class _ModalCroquiSemConexaoState extends State<ModalCroquiSemConexao> {
                 ),
               ),
             ),
-          ],
-        ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
