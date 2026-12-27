@@ -344,7 +344,7 @@ void main() {
     );
 
     testWidgets(
-      'AppNav.toLogin, abrirPerfilOuLogin, toPerfil, toCaderneta e canGoBack operam como no-op seguro quando não há TreeNavigationWrapper montado',
+      'AppNav.toLogin, toPerfil, toCaderneta e canGoBack operam como no-op seguro quando não há TreeNavigationWrapper montado',
       (tester) async {
         await tester.pumpWidget(
           MaterialApp(
@@ -359,7 +359,6 @@ void main() {
         AppNav.toMapas(context, cragId: 'test_crag', mapas: const []);
 
         AppNav.toLogin(context);
-        AppNav.abrirPerfilOuLogin(context);
         AppNav.toPerfil(context);
         AppNav.toCaderneta(context);
         await tester.pumpAndSettle();
@@ -369,7 +368,7 @@ void main() {
     );
 
     testWidgets(
-      'AppNav.toLogin, abrirPerfilOuLogin, toPerfil, toCaderneta e toSettings empilham nós quando TreeNavigationController está presente',
+      'AppNav.toPerfil, toLogin, toCaderneta, toSettings e toMeusCroquis preservam PerfilNode sem salto deslogado e propagam origemEntrada (PEA-0014)',
       (tester) async {
         final prefs = await SharedPreferences.getInstance();
         final repoCaderneta = RepositorioCadernetaLocal(preferencias: prefs);
@@ -395,75 +394,85 @@ void main() {
         final context = tester.element(find.text('Host'));
         final controller = TreeNavigationWrapper.currentTreeController!;
 
-        // Desautenticado: abrirPerfilOuLogin leva a LoginNode
-        AppNav.abrirPerfilOuLogin(context);
-        expect(controller.currentNode, isA<LoginNode>());
+        // 1. A partir da HomeNode: toMeusCroquis registra origem 'home_salvos_offline'
+        AppNav.toMeusCroquis(context);
+        expect(controller.currentNode, isA<MeusCroquisNode>());
+        expect(
+          (controller.currentNode as MeusCroquisNode).origemEntrada,
+          'home_salvos_offline',
+        );
+        AppNav.back(context);
+        expect(controller.currentNode, isA<HomeNode>());
 
-        // A partir de LoginNode, toPerfil substitui pelo PerfilNode reancorando no pai
+        // 2. Desautenticado em PerfilNode: toSettings, toMeusCroquis e toLogin preservam PerfilNode como pai
         AppNav.toPerfil(context);
         expect(controller.currentNode, isA<PerfilNode>());
         expect(controller.currentNode.parent, isA<HomeNode>());
 
-        // Desautenticado em PerfilNode: toSettings e toMeusCroquis saltam PerfilNode reancorando em HomeNode
         AppNav.toSettings(context);
         expect(controller.currentNode, isA<SettingsNode>());
-        expect(controller.currentNode.parent, isA<HomeNode>());
-        AppNav.back(context);
-        expect(controller.currentNode, isA<HomeNode>());
-
-        AppNav.toPerfil(context);
-        AppNav.toMeusCroquis(context);
-        expect(controller.currentNode, isA<MeusCroquisNode>());
-        expect(controller.currentNode.parent, isA<HomeNode>());
-        AppNav.back(context);
-        expect(controller.currentNode, isA<HomeNode>());
-
-        AppNav.toBrowse(context, naRaiz: true);
-        expect(controller.currentNode, isA<BrowseNode>());
-        expect(controller.currentNode.parent, isA<HomeNode>());
-        AppNav.back(context);
-        expect(controller.currentNode, isA<HomeNode>());
-
-        // A partir de HomeNode -> LoginNode, toSettings vai direto a SettingsNode pulando PerfilNode
-        AppNav.toLogin(context);
-        expect(controller.currentNode, isA<LoginNode>());
-        AppNav.toSettings(context);
-        expect(controller.currentNode, isA<SettingsNode>());
-        expect(controller.currentNode.parent, isA<LoginNode>());
-        AppNav.back(context);
-        expect(controller.currentNode, isA<LoginNode>());
-
-        // A partir de PerfilNode, toLogin substitui pelo LoginNode reancorando no pai
-        AppNav.toPerfil(context);
-        AppNav.toLogin(context);
-        expect(controller.currentNode, isA<LoginNode>());
-        expect(controller.currentNode.parent, isA<HomeNode>());
-
-        // Desautenticado no Login: toMeusCroquis empilha sobre LoginNode e o Voltar retorna ao Login
-        AppNav.toMeusCroquis(context);
-        expect(controller.currentNode, isA<MeusCroquisNode>());
-        expect(controller.currentNode.parent, isA<LoginNode>());
-        AppNav.back(context);
-        expect(controller.currentNode, isA<LoginNode>());
-
-        // Autenticado: abrirPerfilOuLogin leva direto a PerfilNode
-        controller.navigateTo(const HomeNode());
-        await servicoAuth.entrarComGoogle();
-        AppNav.abrirPerfilOuLogin(context);
-        expect(controller.currentNode, isA<PerfilNode>());
-
-        // Autenticado em PerfilNode: toMeusCroquis preserva o Perfil na pilha para o Voltar
-        AppNav.toMeusCroquis(context);
-        expect(controller.currentNode, isA<MeusCroquisNode>());
         expect(controller.currentNode.parent, isA<PerfilNode>());
         AppNav.back(context);
         expect(controller.currentNode, isA<PerfilNode>());
 
-        AppNav.toCaderneta(context);
-        expect(controller.currentNode, isA<CadernetaNode>());
+        AppNav.toMeusCroquis(context);
+        expect(controller.currentNode, isA<MeusCroquisNode>());
+        expect(controller.currentNode.parent, isA<PerfilNode>());
+        expect(
+          (controller.currentNode as MeusCroquisNode).origemEntrada,
+          'perfil_meus_croquis',
+        );
+        AppNav.back(context);
+        expect(controller.currentNode, isA<PerfilNode>());
+
+        // 3. A partir de PerfilNode, toLogin empilha LoginNode sobre PerfilNode (cancelar com Voltar retorna ao Perfil)
+        AppNav.toLogin(context);
+        expect(controller.currentNode, isA<LoginNode>());
+        expect(controller.currentNode.parent, isA<PerfilNode>());
+
+        // No Login desautenticado: toMeusCroquis registra 'login_offline' e toSettings empilha sobre LoginNode
+        AppNav.toMeusCroquis(context);
+        expect(controller.currentNode, isA<MeusCroquisNode>());
+        expect(controller.currentNode.parent, isA<LoginNode>());
+        expect(
+          (controller.currentNode as MeusCroquisNode).origemEntrada,
+          'login_offline',
+        );
+        AppNav.back(context);
+        expect(controller.currentNode, isA<LoginNode>());
 
         AppNav.toSettings(context);
         expect(controller.currentNode, isA<SettingsNode>());
+        expect(controller.currentNode.parent, isA<LoginNode>());
+        AppNav.back(context);
+        expect(controller.currentNode, isA<LoginNode>());
+
+        // Cancelar login retorna para PerfilNode
+        AppNav.back(context);
+        expect(controller.currentNode, isA<PerfilNode>());
+
+        // Concluir autenticação a partir de LoginNode(PerfilNode(HomeNode())) poda de volta para PerfilNode(HomeNode()) sem ciclo
+        AppNav.toLogin(context);
+        await servicoAuth.entrarComGoogle();
+        AppNav.concluirPosAutenticacao(context);
+        expect(controller.currentNode, isA<PerfilNode>());
+        expect(controller.currentNode.parent, isA<HomeNode>());
+
+        // A partir de outro nó (ex.: BrowseNode), toMeusCroquis usa 'meus_croquis'
+        AppNav.toBrowse(context, naRaiz: true);
+        expect(controller.currentNode, isA<BrowseNode>());
+        AppNav.toMeusCroquis(context);
+        expect(
+          (controller.currentNode as MeusCroquisNode).origemEntrada,
+          'meus_croquis',
+        );
+        AppNav.back(context);
+        expect(controller.currentNode, isA<BrowseNode>());
+
+        AppNav.toPerfil(context);
+        AppNav.toCaderneta(context);
+        expect(controller.currentNode, isA<CadernetaNode>());
+        expect(controller.currentNode.parent, isA<PerfilNode>());
       },
     );
 
@@ -650,7 +659,7 @@ void main() {
     );
 
     testWidgets(
-      'AppNav.toLogin, abrirPerfilOuLogin, toPerfil e toCaderneta estão sempre ativos por padrão na árvore',
+      'AppNav.toLogin, toPerfil e toCaderneta estão sempre ativos por padrão na árvore',
       (tester) async {
         await tester.pumpWidget(
           MaterialApp(

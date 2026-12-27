@@ -71,24 +71,20 @@ void main() {
     });
 
     test(
-      'goBack pula PerfilNode intermediário quando o escalador não está autenticado e mantém quando autenticado',
+      'goBack preserva PerfilNode intermediário tanto desautenticado quanto autenticado (PEA-0014)',
       () {
-        var autenticado = false;
         final controller = TreeNavigationController(
           estadoInicial: const ArvoreNavegacao(
             noAtual: SettingsNode(PerfilNode(HomeNode())),
           ),
-          verificarUsuarioAutenticado: () => autenticado,
         );
 
         expect(controller.goBack(), isTrue);
-        expect(controller.currentNode, isA<HomeNode>());
-
-        autenticado = true;
-        controller.navigateTo(PerfilNode(controller.currentNode));
-        controller.navigateTo(SettingsNode(controller.currentNode));
-        expect(controller.goBack(), isTrue);
         expect(controller.currentNode, isA<PerfilNode>());
+
+        expect(controller.goBack(), isTrue);
+        expect(controller.currentNode, isA<HomeNode>());
+        expect(controller.goBack(), isFalse);
       },
     );
 
@@ -162,19 +158,19 @@ void main() {
         acaoProsseguirPendente!();
         expect(controller.currentNode, isA<HomeNode>());
 
-        // 4. Re-registrar e trocar de aba (navigateTo ComunidadeNode) também intercepta e conclui a ida para ComunidadeNode
+        // 4. Re-registrar e trocar de aba (navigateTo PerfilNode) também intercepta e conclui a ida para PerfilNode
         controller.navigateTo(picoA);
         controller.registrarInterceptadorSaida(picoA, (prosseguir) {
           acionamentos++;
           acaoProsseguirPendente = prosseguir;
           return true;
         });
-        controller.navigateTo(const ComunidadeNode(HomeNode()));
+        controller.navigateTo(const PerfilNode(HomeNode()));
         expect(acionamentos, equals(2));
         expect(controller.currentNode, isA<PicoNode>());
 
         acaoProsseguirPendente!();
-        expect(controller.currentNode, isA<ComunidadeNode>());
+        expect(controller.currentNode, isA<PerfilNode>());
       },
     );
   });
