@@ -10,25 +10,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/i18n/generated/strings.g.dart';
 import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/widgets/modal_beta_aberto.dart';
 import 'package:frontend/view/view_models/configuracoes_view_model.dart';
-
-class FakePathProviderPlatform extends Fake
-    with MockPlatformInterfaceMixin
-    implements PathProviderPlatform {
-  final String tempPath;
-  FakePathProviderPlatform(this.tempPath);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async {
-    return tempPath;
-  }
-}
-
+import '../fakes/path_provider_platform_fake.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -39,7 +26,7 @@ void main() {
   setUp(() async {
     tempDir = await Directory.systemTemp.createTemp('settings_test_');
     SharedPreferences.setMockInitialValues({});
-    PathProviderPlatform.instance = FakePathProviderPlatform(tempDir.path);
+    PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
 
     mockEditor = EditorDeCroqui();
     mockRepo = DatasetRepository(editorDeCroqui: mockEditor);

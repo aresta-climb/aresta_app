@@ -10,23 +10,9 @@ import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/widgets/configuracoes/dialogo_conexao_editor.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../fakes/telemetria_service_fake.dart';
-
-class _PathProviderTemp extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String path;
-  _PathProviderTemp(this.path);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => path;
-  @override
-  Future<String?> getApplicationSupportPath() async => path;
-  @override
-  Future<String?> getTemporaryPath() async => path;
-}
-
+import '../../fakes/path_provider_platform_fake.dart';
 void main() {
   late Directory dirTemp;
   late DatasetRepository repo;
@@ -35,7 +21,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     TelemetryService.instance = TelemetriaServiceFake();
     dirTemp = await Directory.systemTemp.createTemp('dialogo_editor_test_');
-    PathProviderPlatform.instance = _PathProviderTemp(dirTemp.path);
+    PathProviderPlatform.instance = PathProviderPlatformFake(dirTemp.path);
     repo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
   });
 

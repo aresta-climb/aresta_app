@@ -23,7 +23,6 @@ import 'package:frontend/services/http/sync_dinamico_service.dart';
 import 'package:frontend/services/http/sync_rede.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:frontend/services/preferencias/controlador_exploracao_clima_beta.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/view/view_models/card_croqui_view_model.dart';
@@ -41,6 +40,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../fakes/cliente_clima_altimetria_fake.dart';
 import '../fakes/geolocator_platform_fake.dart';
 import '../fakes/telemetria_service_fake.dart';
+import '../fakes/cliente_http_fake.dart';
 
 class FakeDatasetRepository extends DatasetRepository {
   FakeDatasetRepository({
@@ -724,7 +724,7 @@ void main() {
       final indiceBytes =
           IndiceDinamico(geradoEm: '2026-12-19T16:00:00Z').writeToBuffer();
       final clienteFake = ClienteHttpAresta.paraTestes(
-        MockClient((req) async {
+        ClienteHttpFake.comRequisicao((req) async {
           if (req.url.path == '/v1/indice.binarypb') {
             requisicoesIndiceDinamico++;
             return http.Response.bytes(

@@ -15,25 +15,9 @@ import 'package:frontend/services/dataset/sessao_online/gerenciador_sessao_onlin
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/utils/construtor_caminho_trajeto.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import '../../fakes/app_logger_fake.dart';
 import '../../fakes/cliente_http_fake.dart';
-
-class MockPathProviderPlatform extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String tempPath;
-  MockPathProviderPlatform(this.tempPath);
-
-  @override
-  Future<String?> getTemporaryPath() async => tempPath;
-  @override
-  Future<String?> getApplicationDocumentsPath() async => tempPath;
-  @override
-  Future<String?> getApplicationSupportPath() async => tempPath;
-  @override
-  Future<String?> getLibraryPath() async => tempPath;
-}
-
+import '../../fakes/path_provider_platform_fake.dart';
 void main() {
   late ClienteHttpFake clienteFake;
   late GerenciadorSessaoOnline sessaoOnline;
@@ -624,7 +608,7 @@ void main() {
     });
 
     test('usa getTemporaryDirectory quando caminhoCacheVolatil for nulo', () async {
-      PathProviderPlatform.instance = MockPathProviderPlatform(tempDir.path);
+      PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
       final servicoPadrao = ServicoCroquiOnline(
         client: ClienteHttpAresta.paraTestes(clienteFake),
         sessaoOnline: sessaoOnline,

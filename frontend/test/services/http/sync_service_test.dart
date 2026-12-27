@@ -7,7 +7,6 @@ import 'dart:io';
 import 'dart:isolate';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/catalogo.dart';
@@ -20,7 +19,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:frontend/services/http/sync_armazenamento.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:http/http.dart' as http;
 import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
@@ -38,6 +36,9 @@ import 'package:frontend/services/firebase/remote_config.dart';
 import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:frontend/services/firebase/performance_telemetria.dart';
 import 'package:frontend/utils/construtor_caminho_trajeto.dart';
+import '../../fakes/path_provider_platform_fake.dart';
+import '../../fakes/asset_bundle_fake.dart';
+import '../../fakes/cliente_http_fake.dart';
 
 class FakeRemoteConfigService extends ChangeNotifier implements RemoteConfigService {
   final int _hard = 0;
@@ -83,23 +84,6 @@ class FakeRemoteConfigService extends ChangeNotifier implements RemoteConfigServ
 }
 
 // Mock simple PathProviderPlatform
-class MockPathProviderPlatform extends Fake
-    with MockPlatformInterfaceMixin
-    implements PathProviderPlatform {
-  final String path;
-  MockPathProviderPlatform(this.path);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async {
-    return path;
-  }
-
-  @override
-  Future<String?> getTemporaryPath() async {
-    return path;
-  }
-}
-
 void main() {
   group('SyncService - Suite Delta e Fluxos Isolados', _executarSuiteSincronizacaoDelta);
   group('SyncService - Suite Migração, Catálogo e Resiliência', _executarSuiteMigracaoECatalogo);
@@ -118,7 +102,7 @@ void _executarSuiteMigracaoECatalogo() {
     TelemetryService.instance = TelemetriaServiceFake();
 
     tempDir = await Directory.systemTemp.createTemp('sync_service_test');
-    PathProviderPlatform.instance = MockPathProviderPlatform(tempDir.path);
+    PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
 
     storage = SyncStorage();
     // Inicia a instancia para n dar erro
@@ -238,7 +222,7 @@ void _executarSuiteMigracaoECatalogo() {
       };
 
       try {
-        final fakeClient = _SyncTestFakeClient(newIndice);
+        final fakeClient = _criarClienteSyncBasicoFake(newIndice);
         final testSyncService = SyncService(
           datasetRepository: datasetRepository,
           storage: storage,
@@ -360,7 +344,7 @@ void _executarSuiteMigracaoECatalogo() {
         final indice = Indice(croquis: [resumo]);
         datasetRepository.indiceData.value = indice;
 
-        final fakeClient = _SyncTestFakeClient(indice);
+        final fakeClient = _criarClienteSyncBasicoFake(indice);
         final testSyncService = SyncService(
           datasetRepository: datasetRepository,
           storage: storage,
@@ -429,7 +413,7 @@ void _executarSuiteMigracaoECatalogo() {
               ..checksumSha256Thumbnail = 'NEW_THUMB_HASH',
           );
 
-        final clienteQuedaRede = _SyncTestFakeClient(
+        final clienteQuedaRede = _criarClienteSyncBasicoFake(
           novoIndice,
           falharMidiaComSocketException: true,
         );
@@ -492,7 +476,7 @@ void _executarSuiteMigracaoECatalogo() {
               ..checksumSha256Croqui = 'NEW_HASH',
           );
         final clienteSemThumb = ClienteHttpAresta.paraTestes(
-          _SyncTestFakeClient(
+          _criarClienteSyncBasicoFake(
             novoIndiceSemThumb,
             falharMidiaComSocketException: true,
           ),
@@ -728,7 +712,7 @@ void _executarSuiteMigracaoECatalogo() {
         if (arqCatalogo.existsSync()) {
           arqCatalogo.deleteSync();
         }
-        datasetRepository.assetBundle = _EmptyAssetBundle();
+        datasetRepository.assetBundle = AssetBundleFake();
         await syncService.syncIndex(auto: false);
         await syncService.tarefaMidiasEmSegundoPlano;
         expect(chamadasSyncEndpoint, equals(1));
@@ -927,7 +911,7 @@ void _executarSuiteMigracaoECatalogo() {
         final testSyncService = SyncService(
           datasetRepository: datasetRepository,
           storage: storage,
-          client: ClienteHttpAresta.paraTestes(_SyncTestFakeClient(indiceNovo)),
+          client: ClienteHttpAresta.paraTestes(_criarClienteSyncBasicoFake(indiceNovo)),
         );
 
         testSyncService.mockIsolateSpawn = (mainFunc, args) async {
@@ -1986,7 +1970,7 @@ void _executarSuiteMigracaoECatalogo() {
           final servico = SyncService(
             datasetRepository: datasetRepository,
             storage: storage,
-            client: ClienteHttpAresta.paraTestes(_SyncTestFakeClient(indiceV2)),
+            client: ClienteHttpAresta.paraTestes(_criarClienteSyncBasicoFake(indiceV2)),
           );
 
           // Simula um isolate que devolve um .tmp inexistente (violação de invariante no commit)
@@ -2221,7 +2205,7 @@ void _executarSuiteMigracaoECatalogo() {
           final servico = SyncService(
             datasetRepository: datasetRepository,
             storage: storage,
-            client: ClienteHttpAresta.paraTestes(_SyncTestFakeClient(indice)),
+            client: ClienteHttpAresta.paraTestes(_criarClienteSyncBasicoFake(indice)),
           );
           SyncService.baseUrlOverride = 'http://127.0.0.1:18080';
 
@@ -2810,39 +2794,6 @@ void _isolateDownloadComErroFatal(DownloadIsolateArgs args) {
 void _isolateDownloadComSaidaAbrupta(DownloadIsolateArgs args) {
   Isolate.exit();
 }
-
-class _SyncTestFakeClient extends http.BaseClient {
-  final Indice indice;
-  final bool falharMidiaComSocketException;
-  _SyncTestFakeClient(
-    this.indice, {
-    this.falharMidiaComSocketException = false,
-  });
-
-  @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) async {
-    if (request.url.path.endsWith('indice.binarypb')) {
-      final bytes = indice.writeToBuffer();
-      return http.StreamedResponse(
-        Stream.value(bytes),
-        200,
-        headers: {'etag': 'TEST_ETAG'},
-      );
-    }
-    if (falharMidiaComSocketException) {
-      throw const SocketException('Connection timed out');
-    }
-    return http.StreamedResponse(Stream.value([]), 404);
-  }
-}
-
-class _EmptyAssetBundle extends CachingAssetBundle {
-  @override
-  Future<ByteData> load(String key) async {
-    throw FlutterError('Asset ausente: $key');
-  }
-}
-
 late HttpServer localServer;
 Map<String, List<int>> mockServerResponses = {};
 List<String> requestedPaths = [];
@@ -2867,83 +2818,6 @@ Future<void> setupLocalServer() async {
 Future<void> teardownLocalServer() async {
   await localServer.close(force: true);
 }
-
-class _DeltaPathProviderPlatform extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String tempPath;
-  _DeltaPathProviderPlatform(this.tempPath);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => tempPath;
-  @override
-  Future<String?> getApplicationSupportPath() async => tempPath;
-  @override
-  Future<String?> getLibraryPath() async => tempPath;
-}
-
-class _ErrorClient extends http.BaseClient {
-  @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) async {
-    throw const SocketException('Failed host lookup');
-  }
-}
-
-class FakeClient extends http.BaseClient {
-  final Indice newIndice;
-  final Indice? freshIndiceForBypass;
-  final Map<String, List<int>> mockFiles;
-  final String? etagToReturn;
-  final List<String> requestedUrls = [];
-  final List<String> requestedFullUrls = [];
-  final Map<String, String> receivedHeaders = {};
-
-  FakeClient(
-    this.newIndice, [
-    this.mockFiles = const {},
-    this.etagToReturn,
-    this.freshIndiceForBypass,
-  ]) {
-    mockServerResponses.clear();
-    mockServerResponses.addAll(mockFiles);
-  }
-
-  @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) async {
-    requestedUrls.add(request.url.path);
-    requestedFullUrls.add(request.url.toString());
-    receivedHeaders.addAll(request.headers);
-
-    if (request.url.path.endsWith('indice.binarypb')) {
-      if (etagToReturn != null &&
-          request.headers['If-None-Match'] == etagToReturn &&
-          !request.url.query.contains('t=')) {
-        return http.StreamedResponse(const Stream.empty(), 304);
-      }
-
-      final indiceToReturn =
-          (freshIndiceForBypass != null && request.url.query.contains('t='))
-          ? freshIndiceForBypass!
-          : newIndice;
-
-      final bytes = indiceToReturn.writeToBuffer();
-      return http.StreamedResponse(
-        Stream.value(bytes),
-        200,
-        headers: etagToReturn != null ? {'etag': etagToReturn!} : {},
-      );
-    }
-
-    for (var entry in mockFiles.entries) {
-      if (request.url.path.endsWith(entry.key)) {
-        return http.StreamedResponse(Stream.value(entry.value), 200);
-      }
-    }
-
-    // Simulate network drop during pico download
-    throw const SocketException('Network dropped');
-  }
-}
-
 void _executarSuiteSincronizacaoDelta() {
   tearDown(() {
     SyncService.baseUrlOverride = null;
@@ -3056,7 +2930,7 @@ void _executarSuiteSincronizacaoDelta() {
       TestWidgetsFlutterBinding.ensureInitialized();
       HttpOverrides.global = null;
       tempDir = await Directory.systemTemp.createTemp('sync_delta_test');
-      PathProviderPlatform.instance = _DeltaPathProviderPlatform(tempDir.path);
+      PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
 
       // Setup EditorDeCroqui downloadsPath for tempDir
       downloadsDir = Directory(editor.downloadsPath(tempDir.path));
@@ -3092,7 +2966,7 @@ void _executarSuiteSincronizacaoDelta() {
       await indiceFile.parent.create(recursive: true);
       await indiceFile.writeAsBytes(oldIndice.writeToBuffer());
 
-      final fakeClient = FakeClient(newIndice);
+      final fakeClient = _criarClienteSyncFake(newIndice);
       final syncService =
           SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
             ..mockIsolateSpawn = (mainFunc, args) async {
@@ -3117,7 +2991,7 @@ void _executarSuiteSincronizacaoDelta() {
               ..checksumSha256Croqui = 'HASH',
           );
 
-        final fakeClient = FakeClient(newIndice);
+        final fakeClient = _criarClienteSyncFake(newIndice);
         final syncService = SyncService(
           datasetRepository: repo,
           client: ClienteHttpAresta.paraTestes(fakeClient),
@@ -3164,7 +3038,7 @@ void _executarSuiteSincronizacaoDelta() {
         final oldPicoFile = File('${picoDir.path}/$picoId.binarypb');
         await oldPicoFile.writeAsBytes(Croqui().writeToBuffer());
 
-        final fakeClient = FakeClient(newIndice);
+        final fakeClient = _criarClienteSyncFake(newIndice);
         final syncService = SyncService(
           datasetRepository: repo,
           client: ClienteHttpAresta.paraTestes(fakeClient),
@@ -3241,7 +3115,7 @@ void _executarSuiteSincronizacaoDelta() {
       await indiceFile.parent.create(recursive: true);
       await indiceFile.writeAsBytes(oldIndice.writeToBuffer());
 
-      final fakeClient = FakeClient(newIndice, {
+      final fakeClient = _criarClienteSyncFake(newIndice, {
         'picos/$picoId.binarypb': croqui.writeToBuffer(),
       });
       final syncService =
@@ -3304,7 +3178,7 @@ void _executarSuiteSincronizacaoDelta() {
                 .toString(),
         );
 
-      final fakeClient = FakeClient(newIndice, {
+      final fakeClient = _criarClienteSyncFake(newIndice, {
         'picos/$picoId.binarypb': newCroqui.writeToBuffer(),
         'picos/imagem.webp': [2],
       });
@@ -3360,7 +3234,7 @@ void _executarSuiteSincronizacaoDelta() {
                 .toString(),
         );
 
-      final fakeClient = FakeClient(newIndice, {
+      final fakeClient = _criarClienteSyncFake(newIndice, {
         'picos/$picoId.binarypb': newCroqui.writeToBuffer(),
       });
       final syncService =
@@ -3413,7 +3287,7 @@ void _executarSuiteSincronizacaoDelta() {
                   .toString(),
           );
 
-        final fakeClient = FakeClient(newIndice, {
+        final fakeClient = _criarClienteSyncFake(newIndice, {
           'picos/$picoId.binarypb': newCroqui.writeToBuffer(),
           'picos/nova.webp': [3],
         });
@@ -3511,7 +3385,7 @@ void _executarSuiteSincronizacaoDelta() {
                 .toString(),
         );
 
-      final fakeClient = FakeClient(newIndice, {
+      final fakeClient = _criarClienteSyncFake(newIndice, {
         'picos/$picoId.binarypb': newCroqui.writeToBuffer(),
         'picos/atualizada.webp': [22],
         'picos/nova.webp': [44],
@@ -3588,7 +3462,7 @@ void _executarSuiteSincronizacaoDelta() {
 
         // Note que a "valida.webp" NÃO está no FakeClient, para garantir que não vamos tentar baixá-la!
         // Se tentarmos baixar e der erro, o sync vai falhar, provando que o hash check local não funcionou.
-        final fakeClient = FakeClient(newIndice, {
+        final fakeClient = _criarClienteSyncFake(newIndice, {
           'picos/$picoId.binarypb': newCroqui.writeToBuffer(),
           'picos/nova.webp': [44],
         });
@@ -3643,7 +3517,7 @@ void _executarSuiteSincronizacaoDelta() {
       TestWidgetsFlutterBinding.ensureInitialized();
       HttpOverrides.global = null;
       tempDir = await Directory.systemTemp.createTemp('sync_thumbnails_test');
-      PathProviderPlatform.instance = _DeltaPathProviderPlatform(tempDir.path);
+      PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
       thumbnailsDir = Directory('${editor.downloadsPath(tempDir.path)}/thumbnails');
     });
 
@@ -3668,7 +3542,7 @@ void _executarSuiteSincronizacaoDelta() {
               ..checksumSha256Thumbnail = sha256.convert([10]).toString(),
           );
 
-        final fakeClient = FakeClient(newIndice, {
+        final fakeClient = _criarClienteSyncFake(newIndice, {
           'thumbnails/pico_thumb.webp': [10],
         });
         final syncService =
@@ -3682,7 +3556,7 @@ void _executarSuiteSincronizacaoDelta() {
 
         // Verifica que a URL da thumbnail foi requisitada com ?v=
         final expectedHash = sha256.convert([10]).toString();
-        final thumbUrl = fakeClient.requestedFullUrls.firstWhere(
+        final thumbUrl = fakeClient.urlsRequisitadas.firstWhere(
           (u) => u.contains('pico_thumb.webp'),
           orElse: () => '',
         );
@@ -3723,7 +3597,7 @@ void _executarSuiteSincronizacaoDelta() {
               ..checksumSha256Thumbnail = sha256.convert([42]).toString(),
           );
 
-        final fakeClient = FakeClient(newIndice, {
+        final fakeClient = _criarClienteSyncFake(newIndice, {
           'thumbnails/pico_exp.webp': [42],
         });
         final syncService =
@@ -3778,7 +3652,7 @@ void _executarSuiteSincronizacaoDelta() {
       await indiceFile.parent.create(recursive: true);
       await indiceFile.writeAsBytes(oldIndice.writeToBuffer());
 
-      final fakeClient = FakeClient(newIndice, {
+      final fakeClient = _criarClienteSyncFake(newIndice, {
         'thumbnails/$picoId.webp': [11], // Mock pra caso tente baixar
       });
       final syncService =
@@ -3829,7 +3703,7 @@ void _executarSuiteSincronizacaoDelta() {
         await indiceFile.parent.create(recursive: true);
         await indiceFile.writeAsBytes(oldIndice.writeToBuffer());
 
-        final fakeClient = FakeClient(newIndice, {});
+        final fakeClient = _criarClienteSyncFake(newIndice, {});
         final syncService =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
               ..mockIsolateSpawn = (mainFunc, args) async {
@@ -3888,7 +3762,7 @@ void _executarSuiteSincronizacaoDelta() {
         await indiceFile.parent.create(recursive: true);
         await indiceFile.writeAsBytes(oldIndice.writeToBuffer());
 
-        final mockClient = FakeClient(newIndice, {});
+        final mockClient = _criarClienteSyncFake(newIndice, {});
 
         final syncService =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(mockClient))
@@ -3930,7 +3804,7 @@ void _executarSuiteSincronizacaoDelta() {
       TestWidgetsFlutterBinding.ensureInitialized();
       HttpOverrides.global = null;
       tempDir = Directory.systemTemp.createTempSync('sync_test');
-      PathProviderPlatform.instance = _DeltaPathProviderPlatform(tempDir.path);
+      PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
     });
 
     tearDown(() async {
@@ -3973,7 +3847,7 @@ void _executarSuiteSincronizacaoDelta() {
               ..checksumSha256Croqui = 'NEW_CHECKSUM',
           );
 
-        final fakeClient = FakeClient(newIndice, {
+        final fakeClient = _criarClienteSyncFake(newIndice, {
           'picos/pico_orfao.binarypb': newCroqui.writeToBuffer(),
         });
         final syncService =
@@ -4032,7 +3906,7 @@ void _executarSuiteSincronizacaoDelta() {
               ..checksumSha256Croqui = 'NEW_CHECKSUM',
           );
 
-        final fakeClient = FakeClient(newIndice);
+        final fakeClient = _criarClienteSyncFake(newIndice);
         final syncService =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
               ..mockIsolateSpawn = (mainFunc, args) async {
@@ -4063,7 +3937,7 @@ void _executarSuiteSincronizacaoDelta() {
       'deve definir syncStatus para offline se falhar ao buscar o indice.binarypb na nuvem',
       () async {
         // Simula uma falha de rede completa para fetchIndiceWithRetries retornar null
-        final errorClient = _ErrorClient();
+        final errorClient = ClienteHttpFake(erroPadrao: const SocketException('Failed host lookup'));
         final syncService =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(errorClient))
               ..mockIsolateSpawn = (mainFunc, args) async {
@@ -4133,7 +4007,7 @@ void _executarSuiteSincronizacaoDelta() {
               ..checksumSha256Croqui = correctHash,
           );
 
-        final fakeClient = FakeClient(
+        final fakeClient = _criarClienteSyncFake(
           staleIndice,
           {'picos/$picoId.binarypb': croquiBytes},
           null,
@@ -4189,7 +4063,7 @@ void _executarSuiteSincronizacaoDelta() {
       TestWidgetsFlutterBinding.ensureInitialized();
       HttpOverrides.global = null;
       tempDir = Directory.systemTemp.createTempSync('sync_etag_test');
-      PathProviderPlatform.instance = _DeltaPathProviderPlatform(tempDir.path);
+      PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
     });
 
     tearDown(() async {
@@ -4203,7 +4077,7 @@ void _executarSuiteSincronizacaoDelta() {
 
     test('deve salvar etag ao baixar indice.binarypb com sucesso', () async {
       final newIndice = Indice()..croquis.add(ResumoCroqui()..id = 'pico1');
-      final fakeClient = FakeClient(newIndice, {}, 'mock_etag_123');
+      final fakeClient = _criarClienteSyncFake(newIndice, {}, 'mock_etag_123');
       final syncServiceFake =
           SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
             ..mockIsolateSpawn = (mainFunc, args) async {
@@ -4223,7 +4097,7 @@ void _executarSuiteSincronizacaoDelta() {
       () async {
         final newIndice = Indice()
           ..croquis.add(ResumoCroqui()..id = 'pico_fake_nao_deve_baixar');
-        final fakeClient = FakeClient(newIndice, {}, 'mock_etag_123');
+        final fakeClient = _criarClienteSyncFake(newIndice, {}, 'mock_etag_123');
         final syncServiceFake =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
               ..mockIsolateSpawn = (mainFunc, args) async {
@@ -4241,7 +4115,7 @@ void _executarSuiteSincronizacaoDelta() {
       await syncServiceFake.tarefaMidiasEmSegundoPlano;
         await syncServiceFake.tarefaMidiasEmSegundoPlano;
 
-        expect(fakeClient.receivedHeaders['If-None-Match'], 'mock_etag_123');
+        expect(fakeClient.cabecalhosRecebidos['If-None-Match'], 'mock_etag_123');
 
         final finalBytes = indiceFile.readAsBytesSync();
         final finalIndice = Indice.fromBuffer(finalBytes);
@@ -4264,7 +4138,7 @@ void _executarSuiteSincronizacaoDelta() {
     test(
       'nao deve recarregar DatasetRepo em memoria se ja estiver carregado e retornar 304',
       () async {
-        final fakeClient = FakeClient(Indice(), {}, 'mock_etag_123');
+        final fakeClient = _criarClienteSyncFake(Indice(), {}, 'mock_etag_123');
         final syncServiceFake =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
               ..mockIsolateSpawn = (mainFunc, args) async {
@@ -4311,7 +4185,7 @@ void _executarSuiteSincronizacaoDelta() {
               ..id = 'pico_local_recuperado'
               ..nome = 'Pico Local Recuperado',
           );
-        final fakeClient = FakeClient(Indice(), {}, 'mock_etag_123');
+        final fakeClient = _criarClienteSyncFake(Indice(), {}, 'mock_etag_123');
         final syncServiceFake =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
               ..mockIsolateSpawn = (mainFunc, args) async {
@@ -4358,7 +4232,7 @@ void _executarSuiteSincronizacaoDelta() {
 
     setUp(() {
       tempDir = Directory.systemTemp.createTempSync('sync_download_test');
-      PathProviderPlatform.instance = _DeltaPathProviderPlatform(tempDir.path);
+      PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
     });
 
     tearDown(() async {
@@ -4389,7 +4263,7 @@ void _executarSuiteSincronizacaoDelta() {
                 .toString(),
         );
 
-      final client = FakeClient(newIndice, {
+      final client = _criarClienteSyncFake(newIndice, {
         'picos/$picoId.binarypb': croqui.writeToBuffer(),
         'picos/imagens/capa.webp': [1, 2, 3],
       });
@@ -4433,7 +4307,7 @@ void _executarSuiteSincronizacaoDelta() {
                 .toString(),
         );
 
-      final client = FakeClient(newIndice, {
+      final client = _criarClienteSyncFake(newIndice, {
         'picos/$picoId.binarypb': croqui.writeToBuffer(),
       });
 
@@ -4486,7 +4360,7 @@ void _executarSuiteSincronizacaoDelta() {
           );
 
         // O FakeClient possui o novo índice e o arquivo correto (que bate com correctHash)
-        final client = FakeClient(newIndice, {
+        final client = _criarClienteSyncFake(newIndice, {
           'picos/$picoId.binarypb': croqui.writeToBuffer(),
         });
 
@@ -4525,7 +4399,7 @@ void _executarSuiteSincronizacaoDelta() {
             ..checksumSha256Croqui = 'hash_completamente_errado',
         );
 
-      final client = FakeClient(newIndice, {
+      final client = _criarClienteSyncFake(newIndice, {
         'picos/$picoId.binarypb': croqui.writeToBuffer(),
       });
       editor.editorUrl.value =
@@ -4569,7 +4443,7 @@ void _executarSuiteSincronizacaoDelta() {
 
       // We serve the main croqui, but DO NOT serve capa.webp!
       // If it tries to download capa.webp, it will fail (because FakeClient will return 404/error).
-      final client = FakeClient(newIndice, {
+      final client = _criarClienteSyncFake(newIndice, {
         'picos/$picoId.binarypb': croquiBytes,
       });
 
@@ -4626,7 +4500,7 @@ void _executarSuiteSincronizacaoDelta() {
         );
 
       // We serve BOTH the croqui and the capa.webp, because it needs to redownload capa.webp.
-      final client = FakeClient(newIndice, {
+      final client = _criarClienteSyncFake(newIndice, {
         'picos/$picoId.binarypb': croquiBytes,
         'picos/capa.webp': fileData,
       });
@@ -4684,7 +4558,7 @@ void _executarSuiteSincronizacaoDelta() {
           );
 
         // We DO NOT serve the croqui from FakeClient. If it tries to download, it will fail!
-        final client = FakeClient(newIndice, {});
+        final client = _criarClienteSyncFake(newIndice, {});
 
         editor.editorUrl.value =
             'http://${localServer.address.address}:${localServer.port}/v3';
@@ -4732,7 +4606,7 @@ void _executarSuiteSincronizacaoDelta() {
           );
 
         // We SERVE the croqui because it should be redownloaded.
-        final client = FakeClient(newIndice, {
+        final client = _criarClienteSyncFake(newIndice, {
           'picos/$picoId.binarypb': croquiBytes,
         });
 
@@ -4801,7 +4675,7 @@ void _executarSuiteSincronizacaoDelta() {
         // O FakeClient possui o novo índice e o arquivo correto (que bate com correctHash)
         // Definimos etagToReturn = 'old_etag' para simular que a CDN tem um cache preso e retornará 304
         // se não houver o bypass '?t='.
-        final client = FakeClient(newIndice, {
+        final client = _criarClienteSyncFake(newIndice, {
           'picos/$picoId.binarypb': croquiBytes,
         }, 'old_etag');
 
@@ -4861,7 +4735,7 @@ void _executarSuiteSincronizacaoDelta() {
     setUp(() async {
       TestWidgetsFlutterBinding.ensureInitialized();
       tempDir = await Directory.systemTemp.createTemp('sync_migracao_test_');
-      PathProviderPlatform.instance = _DeltaPathProviderPlatform(tempDir.path);
+      PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
       SharedPreferences.setMockInitialValues({});
 
       editor = EditorDeCroqui();
@@ -4915,7 +4789,7 @@ void _executarSuiteSincronizacaoDelta() {
           ..checksumSha256Croqui = correctHash,
       );
 
-      final client = FakeClient(indice, {
+      final client = _criarClienteSyncFake(indice, {
         'picos/$picoId.binarypb': croquiBytes,
       });
 
@@ -4956,7 +4830,7 @@ void _executarSuiteSincronizacaoDelta() {
       TestWidgetsFlutterBinding.ensureInitialized();
       HttpOverrides.global = null;
       tempDir = Directory.systemTemp.createTempSync('sync_count_test');
-      PathProviderPlatform.instance = _DeltaPathProviderPlatform(tempDir.path);
+      PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
     });
 
     tearDown(() async {
@@ -5006,7 +4880,7 @@ void _executarSuiteSincronizacaoDelta() {
               ..checksumSha256Croqui = correctHash,
           );
 
-        final fakeClient = FakeClient(
+        final fakeClient = _criarClienteSyncFake(
           newIndice,
           {'picos/$picoId.binarypb': croquiBytes},
         );
@@ -5053,7 +4927,7 @@ void _executarSuiteSincronizacaoDelta() {
               ..checksumSha256Croqui = correctHash,
           );
 
-        final fakeClient = FakeClient(newIndice);
+        final fakeClient = _criarClienteSyncFake(newIndice);
         final syncService =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
               ..mockIsolateSpawn = (mainFunc, args) async {
@@ -5075,7 +4949,7 @@ void _executarSuiteSincronizacaoDelta() {
     test(
       'deve manter quantidadeCroquisBaixadosAtualizadosNoUltimoSync em 0 em 304 Not Modified',
       () async {
-        final fakeClient = FakeClient(Indice(), {}, 'mock_etag_123');
+        final fakeClient = _criarClienteSyncFake(Indice(), {}, 'mock_etag_123');
         final syncService =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
               ..mockIsolateSpawn = (mainFunc, args) async {
@@ -5142,7 +5016,7 @@ void _executarSuiteSincronizacaoDelta() {
               ..checksumSha256Croqui = newHash,
           );
 
-        final fakeClient = FakeClient(newIndice, {
+        final fakeClient = _criarClienteSyncFake(newIndice, {
           '$picoId/$picoId.binarypb': newBytes,
         });
 
@@ -5234,7 +5108,7 @@ void _executarSuiteSincronizacaoDelta() {
               ..checksumSha256Croqui = newHash,
           );
 
-        final fakeClient = FakeClient(newIndice, {
+        final fakeClient = _criarClienteSyncFake(newIndice, {
           '$picoId/$picoId.binarypb': newBytes,
           '$picoId/foto_topo.webp': newImgBytes,
         });
@@ -5285,7 +5159,7 @@ void _executarSuiteSincronizacaoDelta() {
               ..checksumSha256Thumbnail = thumbHash,
           );
 
-        final fakeClient = FakeClient(newIndice, {
+        final fakeClient = _criarClienteSyncFake(newIndice, {
           'thumbnails/$picoId.webp': thumbBytes,
         });
         final syncService =
@@ -5358,7 +5232,7 @@ void _executarSuiteSincronizacaoDelta() {
               ..checksumSha256Croqui = newHash,
           );
 
-        final fakeClient = FakeClient(newIndice, {
+        final fakeClient = _criarClienteSyncFake(newIndice, {
           '$picoId/$picoId.binarypb': newBytes,
         });
 
@@ -5449,7 +5323,7 @@ void _executarSuiteSincronizacaoDelta() {
               ..checksumSha256Croqui = newHash,
           );
 
-        final fakeClient = FakeClient(newIndice, {
+        final fakeClient = _criarClienteSyncFake(newIndice, {
           '$picoId/compilado.binarypb': newBytes,
         });
 
@@ -5487,7 +5361,7 @@ void _executarSuiteSincronizacaoDelta() {
               ..id = 'pico_coalesce'
               ..nome = 'Pico Coalesce',
           );
-        final fakeClient = FakeClient(localIndice, {}, 'etag_coalesce');
+        final fakeClient = _criarClienteSyncFake(localIndice, {}, 'etag_coalesce');
         final syncService =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
               ..mockIsolateSpawn = (mainFunc, args) async {
@@ -5507,7 +5381,7 @@ void _executarSuiteSincronizacaoDelta() {
         expect(results[1], equals(results[2]));
 
         // FakeClient só deve ter recebido 1 única requisição HTTP para indice.binarypb
-        final indiceRequests = fakeClient.requestedUrls
+        final indiceRequests = fakeClient.caminhosRequisitados
             .where((url) => url.endsWith('indice.binarypb'))
             .length;
         expect(
@@ -5522,7 +5396,7 @@ void _executarSuiteSincronizacaoDelta() {
       'deve definir syncStatus para error se o servidor oficial retornar HTTP 500 em indice.binarypb',
       () async {
         editor.isExperimentalMode.value = false;
-        final statusClient = _StatusCodeClient(500);
+        final statusClient = ClienteHttpFake(respostaPadrao: http.Response('', 500));
         final syncService =
             SyncService(
               datasetRepository: repo,
@@ -5567,7 +5441,7 @@ void _executarSuiteSincronizacaoDelta() {
         await expDownloadsDir.create(recursive: true);
         await File('${expDownloadsDir.path}/dummy.txt').writeAsString('exp');
 
-        final status404Client = _StatusCodeClient(404);
+        final status404Client = ClienteHttpFake(respostaPadrao: http.Response('', 404));
         final syncService =
             SyncService(
               datasetRepository: repo,
@@ -5614,7 +5488,7 @@ void _executarSuiteSincronizacaoDelta() {
               ..checksumSha256Thumbnail = thumbHash,
           );
 
-        final fakeClient = FakeClient(
+        final fakeClient = _criarClienteSyncFake(
           newIndice,
           {'pico_perf.webp': thumbBytes},
           '"etag-perf-1"',
@@ -5657,7 +5531,7 @@ void _executarSuiteSincronizacaoDelta() {
         // 3. Sync Offline
         final syncOffline = SyncService(
           datasetRepository: repo,
-          client: ClienteHttpAresta.paraTestes(_ErrorClient()),
+          client: ClienteHttpAresta.paraTestes(ClienteHttpFake(erroPadrao: const SocketException('Failed host lookup'))),
         );
         await syncOffline.syncIndex(auto: true);
         final traceFase1Offline = ServicoPerformance.instancia.tracesRegistradas
@@ -5672,7 +5546,7 @@ void _executarSuiteSincronizacaoDelta() {
       () async {
         final tempDir = Directory.systemTemp.createTempSync('sync_41_');
         addTearDown(() => tempDir.deleteSync(recursive: true));
-        PathProviderPlatform.instance = _DeltaPathProviderPlatform(tempDir.path);
+        PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
 
         final croqui = Croqui(id: 'gravata', nome: 'Pedreira Dr. Gravatá');
         final croquiBytes = croqui.writeToBuffer();
@@ -5684,7 +5558,7 @@ void _executarSuiteSincronizacaoDelta() {
           checksumSha256Croqui: croquiHash,
         );
         final indice = Indice(croquis: [resumo]);
-        final fakeClient = FakeClient(
+        final fakeClient = _criarClienteSyncFake(
           indice,
           {'gravata/compilado.binarypb': croquiBytes},
           '"etag-41"',
@@ -5728,7 +5602,7 @@ void _executarSuiteSincronizacaoDelta() {
       () async {
         final tempDir = Directory.systemTemp.createTempSync('sync_41_fase2_');
         addTearDown(() => tempDir.deleteSync(recursive: true));
-        PathProviderPlatform.instance = _DeltaPathProviderPlatform(tempDir.path);
+        PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
 
         final croquiNovo = Croqui(id: 'gravata_f2', nome: 'Gravatá Fase 2');
         final croquiBytes = croquiNovo.writeToBuffer();
@@ -5765,7 +5639,7 @@ void _executarSuiteSincronizacaoDelta() {
         );
 
         // Caso 1: downloadCrag manual em voo (pausado em antesDeIniciar) conclui com sucesso
-        final fakeClientOk = FakeClient(
+        final fakeClientOk = _criarClienteSyncFake(
           newIndice,
           {'gravata_f2/compilado.binarypb': croquiBytes},
           '"etag-f2-ok"',
@@ -5791,7 +5665,7 @@ void _executarSuiteSincronizacaoDelta() {
 
         // Caso 2: downloadCrag manual em voo falha em antesDeIniciar -> Fase 2 registra falha sem duplicar isolate
         await indiceFile.writeAsBytes(oldIndice.writeToBuffer());
-        final fakeClientFail = FakeClient(
+        final fakeClientFail = _criarClienteSyncFake(
           newIndice,
           {'gravata_f2/compilado.binarypb': croquiBytes},
           '"etag-f2-fail"',
@@ -5856,13 +5730,59 @@ class _StorageComErroReadEtag extends SyncStorage {
   }
 }
 
-class _StatusCodeClient extends http.BaseClient {
-  final int statusCode;
+ClienteHttpFake _criarClienteSyncBasicoFake(
+  Indice indice, {
+  bool falharMidiaComSocketException = false,
+}) {
+  return ClienteHttpFake(
+    manipulador: (request) async {
+      if (request.url.path.endsWith('indice.binarypb')) {
+        return http.Response.bytes(
+          indice.writeToBuffer(),
+          200,
+          headers: {'etag': 'TEST_ETAG'},
+        );
+      }
+      if (falharMidiaComSocketException) {
+        throw const SocketException('Connection timed out');
+      }
+      return http.Response.bytes(const [], 404);
+    },
+  );
+}
 
-  _StatusCodeClient(this.statusCode);
-
-  @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) async {
-    return http.StreamedResponse(const Stream.empty(), statusCode);
-  }
+ClienteHttpFake _criarClienteSyncFake(
+  Indice newIndice, [
+  Map<String, List<int>> mockFiles = const {},
+  String? etagToReturn,
+  Indice? freshIndiceForBypass,
+]) {
+  mockServerResponses.clear();
+  mockServerResponses.addAll(mockFiles);
+  return ClienteHttpFake(
+    manipulador: (request) async {
+      if (request.url.path.endsWith('indice.binarypb')) {
+        if (etagToReturn != null &&
+            request.headers['If-None-Match'] == etagToReturn &&
+            !request.url.query.contains('t=')) {
+          return http.Response('', 304);
+        }
+        final indiceToReturn =
+            (freshIndiceForBypass != null && request.url.query.contains('t='))
+            ? freshIndiceForBypass
+            : newIndice;
+        return http.Response.bytes(
+          indiceToReturn.writeToBuffer(),
+          200,
+          headers: etagToReturn != null ? {'etag': etagToReturn} : const {},
+        );
+      }
+      for (final entry in mockFiles.entries) {
+        if (request.url.path.endsWith(entry.key)) {
+          return http.Response.bytes(entry.value, 200);
+        }
+      }
+      throw const SocketException('Network dropped');
+    },
+  );
 }

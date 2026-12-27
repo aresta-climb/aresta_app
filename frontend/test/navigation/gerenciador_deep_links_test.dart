@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
-import 'dart:async';
 import 'package:app_links/app_links.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
@@ -11,25 +10,11 @@ import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/services/firebase/performance_telemetria.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/editor_croqui.dart';
-
-/// Fake determinístico de [AppLinks] para testes de fronteira sem mocks.
-class FakeAppLinks extends Fake implements AppLinks {
-  Uri? linkInicial;
-  final Stream<Uri> _fluxoLinks;
-
-  FakeAppLinks(this._fluxoLinks);
-
-  @override
-  Future<Uri?> getInitialLink() async => linkInicial;
-
-  @override
-  Stream<Uri> get uriLinkStream => _fluxoLinks;
-}
-
+import 'package:app_links_platform_interface/app_links_platform_interface.dart';
+import '../fakes/app_links_platform_fake.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  late FakeAppLinks fakeAppLinks;
-  late StreamController<Uri> uriStreamController;
+  late AppLinksPlatformFake fakeAppLinks;
   late EditorDeCroqui editorDeCroqui;
   late DatasetRepository datasetRepo;
   late TreeNavigationController treeController;
@@ -38,8 +23,14 @@ void main() {
 
   setUp(() {
     ServicoPerformance.resetarParaTestes();
-    uriStreamController = StreamController<Uri>.broadcast();
-    fakeAppLinks = FakeAppLinks(uriStreamController.stream);
+    final plataformaAtual = AppLinksPlatform.instance;
+    if (plataformaAtual is AppLinksPlatformFake &&
+        !plataformaAtual.uriStreamController.isClosed) {
+      fakeAppLinks = plataformaAtual..resetar();
+    } else {
+      fakeAppLinks = AppLinksPlatformFake();
+      AppLinksPlatform.instance = fakeAppLinks;
+    }
 
     editorDeCroqui = EditorDeCroqui();
     datasetRepo = DatasetRepository(editorDeCroqui: editorDeCroqui);
@@ -66,14 +57,14 @@ void main() {
     );
 
     gerenciador = GerenciadorDeepLinks(
-      appLinks: fakeAppLinks,
+      appLinks: AppLinks(),
       navigatorService: navigatorService,
     );
   });
 
   tearDown(() {
     gerenciador.dispose();
-    uriStreamController.close();
+    fakeAppLinks.resetar();
     ServicoPerformance.resetarParaTestes();
   });
 
@@ -81,7 +72,7 @@ void main() {
     final initialUri = Uri.parse(
       'https://aresta.cc/pQ9mRt2Kx1Vw8L',
     );
-    fakeAppLinks.linkInicial = initialUri;
+    fakeAppLinks.initialLink = initialUri;
 
     await gerenciador.inicializar();
 
@@ -96,7 +87,7 @@ void main() {
   });
 
   test('ignora Cold Start quando initialLink for nulo', () async {
-    fakeAppLinks.linkInicial = null;
+    fakeAppLinks.initialLink = null;
 
     await gerenciador.inicializar();
 
@@ -104,7 +95,7 @@ void main() {
   });
 
   test('processa links recebidos no Warm Start via stream e registra warm_start_deep_link', () async {
-    fakeAppLinks.linkInicial = null;
+    fakeAppLinks.initialLink = null;
 
     await gerenciador.inicializar();
     expect(treeController.currentNode, isA<HomeNode>());
@@ -113,7 +104,7 @@ void main() {
     final warmUri = Uri.parse(
       'https://aresta.cc/pQ9mRt2Kx1Vw8L',
     );
-    uriStreamController.add(warmUri);
+    fakeAppLinks.uriStreamController.add(warmUri);
 
     // Aguarda processamento assíncrono
     await Future.delayed(const Duration(milliseconds: 50));
@@ -128,7 +119,7 @@ void main() {
 
   test('ignora disparo duplicado imediato da mesma URI entre Cold Start e stream ou no Warm Start', () async {
     final uri = Uri.parse('https://aresta.cc/pQ9mRt2Kx1Vw8L');
-    fakeAppLinks.linkInicial = uri;
+    fakeAppLinks.initialLink = uri;
 
     await gerenciador.inicializar();
     expect(treeController.currentNode, isA<PicoNode>());
@@ -138,7 +129,7 @@ void main() {
     expect(treeController.currentNode, isA<HomeNode>());
 
     // Emite a mesma URI imediatamente na stream (comportamento padrão do app_links no Android)
-    uriStreamController.add(uri);
+    fakeAppLinks.uriStreamController.add(uri);
     await Future.delayed(const Duration(milliseconds: 50));
 
     // Deve ter ignorado a duplicata imediata, permanecendo na HomeNode
@@ -149,7 +140,7 @@ void main() {
     'registrarLinkInicialJaProcessado evita reprocessar o mesmo link inicial no inicializar() e na stream',
     () async {
       final uri = Uri.parse('https://aresta.cc/pQ9mRt2Kx1Vw8L');
-      fakeAppLinks.linkInicial = uri;
+      fakeAppLinks.initialLink = uri;
 
       gerenciador.registrarLinkInicialJaProcessado(uri);
       await gerenciador.inicializar();
@@ -158,7 +149,7 @@ void main() {
       expect(treeController.currentNode, isA<HomeNode>());
 
       // Se a stream emitir o mesmo link logo em seguida, também deve ser ignorado
-      uriStreamController.add(uri);
+      fakeAppLinks.uriStreamController.add(uri);
       await Future.delayed(const Duration(milliseconds: 50));
       expect(treeController.currentNode, isA<HomeNode>());
     },
@@ -168,7 +159,7 @@ void main() {
     'registrarLinkInicialJaProcessado mantém deduplicação do getInitialLink mesmo após expirar a janela de 2 segundos',
     () async {
       final uri = Uri.parse('https://aresta.cc/pQ9mRt2Kx1Vw8L');
-      fakeAppLinks.linkInicial = uri;
+      fakeAppLinks.initialLink = uri;
 
       gerenciador.registrarLinkInicialJaProcessado(uri);
       await Future<void>.delayed(const Duration(milliseconds: 2150));
@@ -178,7 +169,7 @@ void main() {
       expect(treeController.currentNode, isA<HomeNode>());
 
       // Mas um novo toque explícito do usuário via uriLinkStream após 2s continua funcionando normalmente
-      uriStreamController.add(uri);
+      fakeAppLinks.uriStreamController.add(uri);
       await Future<void>.delayed(const Duration(milliseconds: 50));
       expect(treeController.currentNode, isA<PicoNode>());
     },

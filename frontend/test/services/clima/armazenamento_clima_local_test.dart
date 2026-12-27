@@ -7,18 +7,7 @@ import 'package:frontend/data/modelos/modelos_clima_pico.dart';
 import 'package:frontend/services/clima/armazenamento_clima_local.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
-
-class _PathProviderDocumentosFake extends Fake
-    with MockPlatformInterfaceMixin
-    implements PathProviderPlatform {
-  final String caminho;
-  _PathProviderDocumentosFake(this.caminho);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => caminho;
-}
-
+import '../../fakes/path_provider_platform_fake.dart';
 void main() {
   late Directory dirTemp;
   late PathProviderPlatform plataformaOriginal;
@@ -55,7 +44,7 @@ void main() {
       'deve usar diretorio padrao de documentos, criar subpasta ausente e manter estritamente atual + copia_seguranca',
       () async {
         final subDir = '${dirTemp.path}/aninhado';
-        PathProviderPlatform.instance = _PathProviderDocumentosFake(subDir);
+        PathProviderPlatform.instance = PathProviderPlatformFake(subDir);
         final armazenamento = ArmazenamentoClimaLocal();
 
         expect(await armazenamento.lerSnapshot(), isNull);

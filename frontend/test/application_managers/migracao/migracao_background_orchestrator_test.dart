@@ -7,7 +7,6 @@ import 'package:http/http.dart' as http;
 import 'package:workmanager/workmanager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:frontend/application_managers/migracao/migracao_background_orchestrator.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import 'package:frontend/constants/constantes_rede.dart';
@@ -21,20 +20,7 @@ import 'package:frontend/services/firebase/app_logger.dart';
 import '../../fakes/telemetria_service_fake.dart';
 import '../../fakes/app_logger_fake.dart';
 import '../../fakes/workmanager_fake.dart';
-
-class _PathProviderPlatformMigracao extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String tempPath;
-  _PathProviderPlatformMigracao(this.tempPath);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => tempPath;
-  @override
-  Future<String?> getApplicationSupportPath() async => tempPath;
-  @override
-  Future<String?> getLibraryPath() async => tempPath;
-}
-
+import '../../fakes/path_provider_platform_fake.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -51,7 +37,7 @@ void main() {
       HttpOverrides.global = null;
       TelemetryService.instance = TelemetriaServiceFake();
       tempDir = await Directory.systemTemp.createTemp('migracao_test_');
-      PathProviderPlatform.instance = _PathProviderPlatformMigracao(
+      PathProviderPlatform.instance = PathProviderPlatformFake(
         tempDir.path,
       );
       SharedPreferences.setMockInitialValues({});

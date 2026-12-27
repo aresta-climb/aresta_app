@@ -44,6 +44,7 @@ import '../fakes/telemetria_service_fake.dart';
 import '../fakes/geolocator_platform_fake.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter/material.dart';
+import '../fakes/path_provider_platform_fake.dart';
 
 class _NotificadorDownloadComLatencia extends GerenciadorNotificacaoDownload {
   final Completer<void> chegouNaNotificacao = Completer<void>.sync();
@@ -85,18 +86,6 @@ class _FakeDatasetRepository extends DatasetRepository {
     return resultadoDelete;
   }
 }
-
-class _MockPathProvider extends PathProviderPlatform {
-  final String path;
-  _MockPathProvider(this.path);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => path;
-
-  @override
-  Future<String?> getTemporaryPath() async => path;
-}
-
 PicoDetailsPage _criarPicoDetailsPage({
   required Pico pico,
   required Croqui croqui,
@@ -1671,7 +1660,7 @@ void main() {
       setUp(() async {
         plataformaAnterior = PathProviderPlatform.instance;
         tempDir = await Directory.systemTemp.createTemp('pico_page_test_');
-        PathProviderPlatform.instance = _MockPathProvider(tempDir.path);
+        PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
       });
 
       Future<void> bombearResolucaoCapa(WidgetTester tester) async {
@@ -2011,7 +2000,7 @@ void main() {
           tempDirSync = Directory.systemTemp.createTempSync(
             'pico_page_sync_real_',
           );
-          PathProviderPlatform.instance = _MockPathProvider(tempDirSync.path);
+          PathProviderPlatform.instance = PathProviderPlatformFake(tempDirSync.path);
           datasetRepoReal = DatasetRepository(editorDeCroqui: EditorDeCroqui());
         });
 

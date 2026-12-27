@@ -1,42 +1,16 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/widgets/comunidade/modais_documentos_legais.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import '../../fakes/telemetria_service_fake.dart';
-
-class _UrlLauncherDocFake extends Fake
-    with MockPlatformInterfaceMixin
-    implements UrlLauncherPlatform {
-  final List<String> abertas = [];
-  @override
-  Future<bool> canLaunch(String url) async => true;
-  @override
-  Future<bool> launchUrl(String url, LaunchOptions options) async {
-    abertas.add(url);
-    return true;
-  }
-}
-
-class _AssetBundleTeste extends CachingAssetBundle {
-  final Map<String, String> textos;
-  _AssetBundleTeste(this.textos);
-
-  @override
-  Future<ByteData> load(String key) async {
-    final bytes = utf8.encode(textos[key] ?? '# Documento');
-    return ByteData.sublistView(Uint8List.fromList(bytes));
-  }
-}
-
+import '../../fakes/plataforma_lancador_url_fake.dart';
+import '../../fakes/asset_bundle_fake.dart';
 void main() {
   late TelemetriaServiceFake telemetria;
 
@@ -56,7 +30,7 @@ void main() {
         35,
         (i) => 'Parágrafo longo de cláusula jurídica número $i para habilitar rolagem.',
       ).join('\n\n');
-      final bundle = _AssetBundleTeste({
+      final bundle = AssetBundleFake(textoPadrao: '# Documento', textosIniciais: {
         'legal/repo/public/docs/termos-de-uso.md':
             '# Termos\n\n[Privacidade](PRIVACIDADE)\n\n[Site](https://arestaclimb.com)\n\n$paragrafosLongos',
         'legal/repo/public/docs/politica-de-privacidade.md':
@@ -115,12 +89,12 @@ void main() {
       await tester.pumpAndSettle();
 
       // Aciona link externo e link cruzado para Política de Privacidade
-      final launcher = _UrlLauncherDocFake();
+      final launcher = PlataformaLancadorUrlFake();
       UrlLauncherPlatform.instance = launcher;
       final markdown = tester.widget<MarkdownBody>(find.byType(MarkdownBody));
       markdown.onTapLink!('Site', 'https://arestaclimb.com', '');
       await tester.pumpAndSettle();
-      expect(launcher.abertas, contains('https://arestaclimb.com'));
+      expect(launcher.urlsAbertas, contains('https://arestaclimb.com'));
 
       markdown.onTapLink!('Privacidade', 'PRIVACIDADE', '');
       await tester.pumpAndSettle();

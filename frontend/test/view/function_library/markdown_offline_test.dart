@@ -7,61 +7,16 @@ import 'package:flutter/material.dart';
 import 'package:frontend/view/function_library/markdown_offline.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
-import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
-
-class _UrlLauncherEspiao extends Fake
-    with MockPlatformInterfaceMixin
-    implements UrlLauncherPlatform {
-  final List<String> urlsAbertas = [];
-  bool falharNoLaunch = false;
-
-  @override
-  LinkDelegate? get linkDelegate => null;
-
-  @override
-  Future<bool> launchUrl(String url, LaunchOptions options) async {
-    if (falharNoLaunch) {
-      throw Exception('Falha simulada ao abrir navegador externo');
-    }
-    urlsAbertas.add(url);
-    return true;
-  }
-}
-
-class MockPathProviderPlatform extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String tempPath;
-  MockPathProviderPlatform(this.tempPath);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => tempPath;
-  @override
-  Future<String?> getApplicationSupportPath() async => tempPath;
-  @override
-  Future<String?> getLibraryPath() async => tempPath;
-  @override
-  Future<String?> getTemporaryPath() async => tempPath;
-  @override
-  Future<String?> getExternalStoragePath() async => tempPath;
-  @override
-  Future<List<String>?> getExternalCachePaths() async => [];
-  @override
-  Future<List<String>?> getExternalStoragePaths({
-    StorageDirectory? type,
-  }) async => [];
-  @override
-  Future<String?> getDownloadsPath() async => tempPath;
-}
-
+import '../../fakes/path_provider_platform_fake.dart';
+import '../../fakes/plataforma_lancador_url_fake.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory tempDir;
 
   setUpAll(() async {
     tempDir = await Directory.systemTemp.createTemp('offline_md_test_');
-    PathProviderPlatform.instance = MockPathProviderPlatform(tempDir.path);
+    PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
     EditorDeCroqui(); // Inicializa o singleton
   });
 
@@ -237,7 +192,7 @@ void main() {
       WidgetTester tester,
     ) async {
       final launcherOriginal = UrlLauncherPlatform.instance;
-      final launcherEspiao = _UrlLauncherEspiao();
+      final launcherEspiao = PlataformaLancadorUrlFake();
       UrlLauncherPlatform.instance = launcherEspiao;
       addTearDown(() => UrlLauncherPlatform.instance = launcherOriginal);
 
@@ -278,7 +233,7 @@ void main() {
       );
 
       // Falha ao lançar URL externa registra logError sem derrubar UI, e cragId inválido exibe broken_image
-      launcherEspiao.falharNoLaunch = true;
+      launcherEspiao.erroSimulado = Exception('Falha simulada ao abrir navegador externo');
       await tester.tap(find.text('SiteSeguro'));
       await tester.pump();
 

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:ui';
-import 'package:firebase_performance/firebase_performance.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
@@ -10,104 +9,19 @@ import 'package:frontend/services/firebase/classificador_dispositivo.dart';
 import 'package:frontend/services/firebase/performance_telemetria.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import '../../fakes/app_logger_fake.dart';
+import '../../fakes/firebase_performance_fake.dart';
 import '../../fakes/telemetria_service_fake.dart';
-
-/// Fake determinístico de [Trace] do Firebase Performance para testes de fronteira.
-class FakeTrace implements Trace {
-  final String nome;
-  bool iniciada = false;
-  bool finalizada = false;
-  final Map<String, String> atributos = {};
-  final Map<String, int> metricas = {};
-
-  FakeTrace(this.nome);
-
-  @override
-  Future<void> start() async {
-    iniciada = true;
-  }
-
-  @override
-  Future<void> stop() async {
-    finalizada = true;
-  }
-
-  @override
-  void putAttribute(String name, String value) {
-    atributos[name] = value;
-  }
-
-  @override
-  String? getAttribute(String name) => atributos[name];
-
-  @override
-  Map<String, String> getAttributes() => Map.unmodifiable(atributos);
-
-  @override
-  void removeAttribute(String name) {
-    atributos.remove(name);
-  }
-
-  @override
-  void setMetric(String name, int value) {
-    metricas[name] = value;
-  }
-
-  @override
-  int getMetric(String name) => metricas[name] ?? 0;
-
-  @override
-  void incrementMetric(String name, int value) {
-    metricas[name] = (metricas[name] ?? 0) + value;
-  }
-}
-
-/// Fake determinístico de [FirebasePerformance] para validar o contrato real sem rede.
-class FakeFirebasePerformance extends Fake implements FirebasePerformance {
-  bool? coletaHabilitada;
-  bool lancarErroAoConfigurar = false;
-  bool lancarErroNaTrace = false;
-  final List<FakeTrace> tracesCriadas = [];
-
-  @override
-  Future<void> setPerformanceCollectionEnabled(bool enabled) async {
-    if (lancarErroAoConfigurar) {
-      throw Exception('Falha simulada no SDK Firebase Performance');
-    }
-    coletaHabilitada = enabled;
-  }
-
-  @override
-  Future<bool> isPerformanceCollectionEnabled() async {
-    return coletaHabilitada ?? false;
-  }
-
-  @override
-  Trace newTrace(String name) {
-    if (lancarErroNaTrace) {
-      throw Exception('Falha simulada ao criar trace');
-    }
-    final trace = FakeTrace(name);
-    tracesCriadas.add(trace);
-    return trace;
-  }
-
-  @override
-  HttpMetric newHttpMetric(String url, HttpMethod httpMethod) {
-    throw UnimplementedError();
-  }
-}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late FakeFirebasePerformance fakePerformance;
+  late FirebasePerformanceFake fakePerformance;
   late TelemetriaServiceFake mockTelemetry;
   late AppLoggerFake mockLogger;
 
   setUp(() {
     ServicoPerformance.resetarParaTestes();
-    fakePerformance = FakeFirebasePerformance();
+    fakePerformance = FirebasePerformanceFake();
     mockTelemetry = TelemetriaServiceFake();
     mockLogger = AppLoggerFake();
     TelemetryService.instance = mockTelemetry;
@@ -184,7 +98,7 @@ void main() {
     test(
       'absorve falhas do SDK ao inicializar ou criar trace registrando logError sem quebrar o app',
       () async {
-        fakePerformance.lancarErroAoConfigurar = true;
+        fakePerformance.erroAoConfigurar = Exception('Falha simulada no SDK Firebase Performance');
         await ServicoPerformance.instancia.inicializar(
           emModoDebug: false,
           performanceInstance: fakePerformance,
@@ -192,7 +106,7 @@ void main() {
         expect(mockLogger.recordedErrors, isNotEmpty);
 
         mockLogger.recordedErrors.clear();
-        fakePerformance.lancarErroNaTrace = true;
+        fakePerformance.erroNaTrace = Exception('Falha simulada ao criar trace');
         await ServicoPerformance.instancia.registrarTrace(
           'trace_com_falha',
           duracaoMs: 100,

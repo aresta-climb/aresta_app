@@ -11,48 +11,10 @@ import 'package:frontend/pages/termos_de_uso.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import '../fakes/telemetria_service_fake.dart';
-
-class _FakeUrlLauncherTermos extends UrlLauncherPlatform {
-  bool retornarFalso = false;
-  bool lancarErro = false;
-  int chamadas = 0;
-
-  @override
-  LinkDelegate? get linkDelegate => null;
-
-  @override
-  Future<bool> launchUrl(String url, LaunchOptions options) async {
-    chamadas++;
-    if (lancarErro) throw StateError('falha simulada');
-    return !retornarFalso;
-  }
-}
-
-class MockAssetBundle extends Fake implements AssetBundle {
-  final Map<String, String> mockFiles;
-
-  MockAssetBundle(this.mockFiles);
-
-  @override
-  Future<String> loadString(String key, {bool cache = true}) async {
-    if (mockFiles.containsKey(key)) {
-      return mockFiles[key]!;
-    }
-    throw FlutterError('Unable to load asset: $key');
-  }
-}
-
-class _BundleAssincrono extends Fake implements AssetBundle {
-  final Completer<String> completer = Completer<String>();
-
-  @override
-  Future<String> loadString(String key, {bool cache = true}) =>
-      completer.future;
-}
-
+import '../fakes/plataforma_lancador_url_fake.dart';
+import '../fakes/asset_bundle_fake.dart';
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -76,7 +38,7 @@ void main() {
           onAccepted: () {},
           isUpdatingTerms: isUpdatingTerms,
           showAcceptButton: showAcceptButton,
-          assetBundle: MockAssetBundle(files),
+          assetBundle: AssetBundleFake(textosIniciais: files),
         ),
       ),
     );
@@ -355,7 +317,7 @@ void main() {
                         builder: (_) => TermsOfUsePage(
                           onAccepted: () {},
                           showAcceptButton: false,
-                          assetBundle: MockAssetBundle(defaultFiles),
+                          assetBundle: AssetBundleFake(textosIniciais: defaultFiles),
                         ),
                       ),
                     ).then((_) => voltou = true);
@@ -386,7 +348,7 @@ void main() {
               home: TermsOfUsePage(
                 onAccepted: () {},
                 showAcceptButton: false,
-                assetBundle: MockAssetBundle(const {}),
+                assetBundle: AssetBundleFake(),
               ),
             ),
           ),
@@ -396,20 +358,20 @@ void main() {
 
       final md = tester.widget<MarkdownBody>(find.byType(MarkdownBody).first);
       final launcherOriginal = UrlLauncherPlatform.instance;
-      final fakeLauncher = _FakeUrlLauncherTermos()..retornarFalso = true;
+      final fakeLauncher = PlataformaLancadorUrlFake(resultadoSimulado: false);
       UrlLauncherPlatform.instance = fakeLauncher;
       addTearDown(() => UrlLauncherPlatform.instance = launcherOriginal);
 
       // Link externo com fallback para externalApplication (launchUrl retorna false)
       md.onTapLink!('Site', 'https://arestaclimb.com', 'site');
       await tester.pumpAndSettle();
-      expect(fakeLauncher.chamadas, 2);
+      expect(fakeLauncher.urlsAbertas.length, 2);
 
       // Link externo com exceção capturada e registrada via AppLogger
-      fakeLauncher.lancarErro = true;
+      fakeLauncher.erroSimulado = StateError('falha simulada');
       md.onTapLink!('Site', 'https://arestaclimb.com/erro', 'site');
       await tester.pumpAndSettle();
-      expect(fakeLauncher.chamadas, 3);
+      expect(fakeLauncher.urlsAbertas.length, 3);
       // Modal de privacidade quando carga falhou e fechamento explícito >= 48x48
       md.onTapLink!('Privacidade', '#privacy-policy', 'priv');
       await tester.pumpAndSettle();
@@ -436,7 +398,8 @@ void main() {
   testWidgets(
     'não chama setState após dispose quando carregamento assíncrono dos termos conclui com sucesso ou erro depois da desmontagem',
     (WidgetTester tester) async {
-      final bundleSucesso = _BundleAssincrono();
+      final completerSucesso = Completer<String>();
+      final bundleSucesso = AssetBundleFake(aoCarregarString: (_) => completerSucesso.future);
       await tester.pumpWidget(
         MaterialApp(
           home: TermsOfUsePage(
@@ -446,11 +409,12 @@ void main() {
         ),
       );
       await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
-      bundleSucesso.completer.complete('# Termos tardios');
+      completerSucesso.complete('# Termos tardios');
       await tester.pump();
       expect(tester.takeException(), isNull);
 
-      final bundleFalha = _BundleAssincrono();
+      final completerFalha = Completer<String>();
+      final bundleFalha = AssetBundleFake(aoCarregarString: (_) => completerFalha.future);
       await tester.pumpWidget(
         MaterialApp(
           home: TermsOfUsePage(
@@ -460,7 +424,7 @@ void main() {
         ),
       );
       await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
-      bundleFalha.completer.completeError(FlutterError('Falha tardia'));
+      completerFalha.completeError(FlutterError('Falha tardia'));
       await tester.pump();
       expect(tester.takeException(), isNull);
     },

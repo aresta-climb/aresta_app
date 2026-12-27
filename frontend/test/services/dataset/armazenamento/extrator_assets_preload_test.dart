@@ -7,8 +7,6 @@
 library;
 
 import 'dart:io';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -17,35 +15,17 @@ import 'package:frontend/constants/constantes_rede.dart';
 import 'package:frontend/services/dataset/armazenamento/extrator_assets_preload.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import '../../../fakes/app_logger_fake.dart';
-
-/// Implementação determinística em memória de [AssetBundle] para testes sem mocks.
-class _BundlePreloadFake extends CachingAssetBundle {
-  final Map<String, Uint8List> _arquivos = {};
-
-  void registrarAsset(String chave, List<int> bytes) {
-    _arquivos[chave] = Uint8List.fromList(bytes);
-  }
-
-  @override
-  Future<ByteData> load(String key) async {
-    final bytes = _arquivos[key];
-    if (bytes == null) {
-      throw FlutterError('Asset não encontrado no bundle fake: $key');
-    }
-    return ByteData.sublistView(bytes);
-  }
-}
-
+import '../../../fakes/asset_bundle_fake.dart';
 void main() {
   late Directory tempDir;
-  late _BundlePreloadFake bundleFake;
+  late AssetBundleFake bundleFake;
   late AppLoggerFake mockLogger;
   late ExtratorAssetsPreload extrator;
 
   setUp(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     tempDir = await Directory.systemTemp.createTemp('extrator_preload_test');
-    bundleFake = _BundlePreloadFake();
+    bundleFake = AssetBundleFake();
     mockLogger = AppLoggerFake();
     AppLogger.instance = mockLogger;
     SharedPreferences.setMockInitialValues({});

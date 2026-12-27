@@ -11,7 +11,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import '../fakes/path_provider_platform_fake.dart';
 
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/catalogo.dart';
@@ -39,75 +39,56 @@ import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:http/http.dart' as http;
 import 'package:sqflite_common_ffi/sqflite_common_ffi.dart';
 
-class _ThrowingPathProviderPlatform extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  @override
-  Future<String?> getApplicationDocumentsPath() async =>
-      throw Exception('Falha simulada no diretório de documentos');
-}
-
-class _FakeIndiceHttpClient extends http.BaseClient {
-  final Indice indiceRemoto;
-  final Map<String, List<int>> croquisRemotosPorCaminho;
-  final Completer<void>? bloqueadorIndice;
-  final bool simularOffline;
-  int chamadasIndice = 0;
-  final List<Uri> urlsCroquiRequisitadas = [];
-
-  _FakeIndiceHttpClient(
-    this.indiceRemoto, {
-    this.croquisRemotosPorCaminho = const {},
-    this.bloqueadorIndice,
-    this.simularOffline = false,
-  });
-
-  @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) async {
-    if (request.url.path.endsWith('indice.binarypb')) {
-      chamadasIndice++;
-      if (simularOffline) {
-        throw const SocketException('Sem conexão simulada');
-      }
-      if (bloqueadorIndice != null) {
-        await bloqueadorIndice!.future;
-      }
-      return http.StreamedResponse(
-        Stream.value(indiceRemoto.writeToBuffer()),
-        200,
-        headers: {'etag': '"etag-getcroqui"'},
-      );
-    }
-    if (simularOffline) {
-      urlsCroquiRequisitadas.add(request.url);
-      throw const SocketException('Sem conexão simulada');
-    }
-    for (final entry in croquisRemotosPorCaminho.entries) {
-      if (request.url.path.endsWith(entry.key)) {
-        urlsCroquiRequisitadas.add(request.url);
-        return http.StreamedResponse(
-          Stream.value(entry.value),
+({
+  ClienteHttpFake cliente,
+  int Function() chamadasIndice,
+  List<Uri> urlsCroquiRequisitadas,
+}) _criarClienteIndiceFake(
+  Indice indiceRemoto, {
+  Map<String, List<int>> croquisRemotosPorCaminho = const {},
+  Completer<void>? bloqueadorIndice,
+  bool simularOffline = false,
+}) {
+  var totalIndice = 0;
+  final urlsCroqui = <Uri>[];
+  final cliente = ClienteHttpFake(
+    manipulador: (request) async {
+      if (request.url.path.endsWith('indice.binarypb')) {
+        totalIndice++;
+        if (simularOffline) {
+          throw const SocketException('Sem conexão simulada');
+        }
+        if (bloqueadorIndice != null) {
+          await bloqueadorIndice.future;
+        }
+        return http.Response.bytes(
+          indiceRemoto.writeToBuffer(),
           200,
-          headers: {'etag': '"etag-croqui-cdn"'},
+          headers: {'etag': '"etag-getcroqui"'},
         );
       }
-    }
-    return http.StreamedResponse(const Stream.empty(), 404);
-  }
-}
-
-class MockPathProviderPlatform extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String tempPath;
-  MockPathProviderPlatform(this.tempPath);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => tempPath;
-  @override
-  Future<String?> getApplicationSupportPath() async => tempPath;
-  @override
-  Future<String?> getLibraryPath() async => tempPath;
-  @override
-  Future<String?> getTemporaryPath() async => '$tempPath/temp_cache';
+      if (simularOffline) {
+        urlsCroqui.add(request.url);
+        throw const SocketException('Sem conexão simulada');
+      }
+      for (final entry in croquisRemotosPorCaminho.entries) {
+        if (request.url.path.endsWith(entry.key)) {
+          urlsCroqui.add(request.url);
+          return http.Response.bytes(
+            entry.value,
+            200,
+            headers: {'etag': '"etag-croqui-cdn"'},
+          );
+        }
+      }
+      return http.Response.bytes(const [], 404);
+    },
+  );
+  return (
+    cliente: cliente,
+    chamadasIndice: () => totalIndice,
+    urlsCroquiRequisitadas: urlsCroqui,
+  );
 }
 
 void main() {
@@ -119,7 +100,10 @@ void main() {
   setUp(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     tempDir = await Directory.systemTemp.createTemp('dataset_test');
-    PathProviderPlatform.instance = MockPathProviderPlatform(tempDir.path);
+    PathProviderPlatform.instance = PathProviderPlatformFake(
+      tempDir.path,
+      caminhoTemporario: '${tempDir.path}/temp_cache',
+    );
 
     editor = EditorDeCroqui();
     repo = DatasetRepository(editorDeCroqui: editor);
@@ -710,14 +694,14 @@ void main() {
             ),
           ],
         );
-        final fakeHttpClient = _FakeIndiceHttpClient(
+        final fakeHttpClient = _criarClienteIndiceFake(
           indiceRemoto,
           croquisRemotosPorCaminho: {
             'picos/$picoId/compilado.binarypb': bytesRede,
           },
           bloqueadorIndice: bloqueadorIndice,
         );
-        final clienteHttp = ClienteHttpAresta.paraTestes(fakeHttpClient);
+        final clienteHttp = ClienteHttpAresta.paraTestes(fakeHttpClient.cliente);
         final repoOtimista = DatasetRepository(
           editorDeCroqui: editor,
           gerenciadorSessaoOnline: repo.gerenciadorSessaoOnline,
@@ -772,7 +756,7 @@ void main() {
         );
         await Future<void>.delayed(const Duration(milliseconds: 20));
         expect(
-          fakeHttpClient.chamadasIndice,
+          fakeHttpClient.chamadasIndice(),
           equals(1),
           reason: 'Deve ter disparado syncIndex silenciosamente em background',
         );
@@ -807,7 +791,7 @@ void main() {
         );
         expect(resultadoSemReSync?.nome, equals('Croqui Fresco da CDN'));
         expect(
-          fakeHttpClient.chamadasIndice,
+          fakeHttpClient.chamadasIndice(),
           equals(1),
           reason:
               'Não deve chamar syncIndex novamente quando indiceJaSincronizado=true',
@@ -833,13 +817,13 @@ void main() {
             ),
           ],
         );
-        final fakeHttpClient = _FakeIndiceHttpClient(
+        final fakeHttpClient = _criarClienteIndiceFake(
           indiceRemoto,
           croquisRemotosPorCaminho: {
             'picos/$picoId/compilado.binarypb': bytesRede,
           },
         );
-        final clienteHttp = ClienteHttpAresta.paraTestes(fakeHttpClient);
+        final clienteHttp = ClienteHttpAresta.paraTestes(fakeHttpClient.cliente);
         final repoFallback = DatasetRepository(
           editorDeCroqui: editor,
           gerenciadorSessaoOnline: repo.gerenciadorSessaoOnline,
@@ -863,7 +847,7 @@ void main() {
         final resultado = await repoFallback.getCroqui(picoId);
 
         expect(resultado?.nome, equals('Pico Descoberto no Sync'));
-        expect(fakeHttpClient.chamadasIndice, equals(1));
+        expect(fakeHttpClient.chamadasIndice(), equals(1));
         expect(
           fakeHttpClient.urlsCroquiRequisitadas.single.queryParameters['v'],
           equals(hashReal),
@@ -893,11 +877,11 @@ void main() {
         await indiceFile.parent.create(recursive: true);
         await indiceFile.writeAsBytes(indiceNoDisco.writeToBuffer());
 
-        final fakeOfflineHttp = _FakeIndiceHttpClient(
+        final fakeOfflineHttp = _criarClienteIndiceFake(
           Indice(),
           simularOffline: true,
         );
-        final clienteHttp = ClienteHttpAresta.paraTestes(fakeOfflineHttp);
+        final clienteHttp = ClienteHttpAresta.paraTestes(fakeOfflineHttp.cliente);
         final repoOffline = DatasetRepository(
           editorDeCroqui: editor,
           gerenciadorSessaoOnline: repo.gerenciadorSessaoOnline,
@@ -934,7 +918,7 @@ void main() {
             fakeOfflineHttp.urlsCroquiRequisitadas.length;
         expect(chamadasCroquiAposCasoA, greaterThan(0));
         expect(
-          fakeOfflineHttp.chamadasIndice,
+          fakeOfflineHttp.chamadasIndice(),
           equals(0),
           reason:
               'Quando carregarCroquiRemoto falha offline, não deve disparar syncIndex em background',
@@ -2000,10 +1984,16 @@ void main() {
           expect(repo.activeDataset.value?.picosDisponiveis, isEmpty);
 
           repo.activeDataset.value = null;
-          PathProviderPlatform.instance = _ThrowingPathProviderPlatform();
+          PathProviderPlatform.instance = PathProviderPlatformFake(
+      '',
+      erroDocumentos: Exception('Falha simulada no diretório de documentos'),
+    );
           await repo.loadIndiceToMemory(Indice());
           expect(repo.activeDataset.value?.picosDisponiveis, isEmpty);
-          PathProviderPlatform.instance = MockPathProviderPlatform(tempDir.path);
+          PathProviderPlatform.instance = PathProviderPlatformFake(
+      tempDir.path,
+      caminhoTemporario: '${tempDir.path}/temp_cache',
+    );
         },
       );
 

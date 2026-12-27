@@ -10,7 +10,6 @@ import 'package:feedback/feedback.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:frontend/application_managers/feedback/caso_uso_enviar_feedback.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/navigation/funcoes_navegacao.dart';
@@ -45,22 +44,7 @@ import 'package:frontend/services/preferencias/controlador_exploracao_clima_beta
 import '../fakes/telemetria_service_fake.dart';
 import '../fakes/geolocator_platform_fake.dart';
 import '../services/autenticacao/servico_autenticacao_fake.dart';
-
-class _FakePathProviderPlatform extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String tempPath;
-  _FakePathProviderPlatform(this.tempPath);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => tempPath;
-  @override
-  Future<String?> getApplicationSupportPath() async => tempPath;
-  @override
-  Future<String?> getLibraryPath() async => tempPath;
-  @override
-  Future<String?> getTemporaryPath() async => tempPath;
-}
-
+import '../fakes/path_provider_platform_fake.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -74,7 +58,7 @@ void main() {
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
       tempDir = await Directory.systemTemp.createTemp('tree_nav_wrapper_test_');
-      PathProviderPlatform.instance = _FakePathProviderPlatform(tempDir.path);
+      PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
       mockGeolocator = GeolocatorPlatformFake();
       GeolocatorPlatform.instance = mockGeolocator;
 

@@ -29,7 +29,8 @@ class RegistroTarefaUnicaWorkmanagerFake {
 
 /// Biblioteca `test-only` de Fake determinístico em memória para a fronteira nativa [Workmanager].
 ///
-/// Registra agendamentos únicos e cancelamentos por nome sem depender de canais nativos Android/iOS,
+/// Registra inicializações, handlers de `executeTask`, agendamentos únicos e
+/// cancelamentos por nome sem depender de canais nativos Android/iOS,
 /// permitindo também simular falhas determinísticas do plugin.
 class WorkmanagerFake extends Fake implements Workmanager {
   /// Histórico ordenado de tarefas únicas agendadas via [registerOneOffTask].
@@ -38,11 +39,41 @@ class WorkmanagerFake extends Fake implements Workmanager {
   /// Histórico ordenado de nomes únicos cancelados via [cancelByUniqueName].
   final List<String> nomesUnicosCancelados = [];
 
+  /// Último manipulador registrado via [executeTask].
+  BackgroundTaskHandler? ultimoHandlerRegistrado;
+
+  /// Quantidade de invocações a [executeTask].
+  int chamadasExecuteTask = 0;
+
+  /// Quantidade de invocações a [initialize].
+  int chamadasInitialize = 0;
+
+  /// Último `callbackDispatcher` entregue a [initialize].
+  Function? ultimoDispatcherInicializado;
+
   /// Exceção opcional lançada ao invocar [registerOneOffTask].
   Object? erroAoRegistrar;
 
   /// Exceção opcional lançada ao invocar [cancelByUniqueName].
   Object? erroAoCancelar;
+
+  @override
+  Future<void> initialize(
+    Function callbackDispatcher, {
+    @Deprecated('Use debug mode configuration instead') bool isInDebugMode = false,
+  }) async {
+    chamadasInitialize++;
+    ultimoDispatcherInicializado = callbackDispatcher;
+  }
+
+  @override
+  void executeTask(
+    BackgroundTaskHandler backgroundTask, {
+    BackgroundTaskStoppedHandler? onTaskStopped,
+  }) {
+    chamadasExecuteTask++;
+    ultimoHandlerRegistrado = backgroundTask;
+  }
 
   @override
   Future<void> registerOneOffTask(

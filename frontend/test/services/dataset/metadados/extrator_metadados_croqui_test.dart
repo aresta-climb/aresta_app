@@ -7,20 +7,7 @@ import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
-
-class _FakePathProviderPlatform extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String tempPath;
-  _FakePathProviderPlatform(this.tempPath);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => tempPath;
-
-  @override
-  Future<String?> getTemporaryPath() async => '$tempPath/temp_cache';
-}
-
+import '../../../fakes/path_provider_platform_fake.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory diretorioTemp;
@@ -30,7 +17,7 @@ void main() {
 
   setUp(() async {
     diretorioTemp = await Directory.systemTemp.createTemp('metadados_test_');
-    PathProviderPlatform.instance = _FakePathProviderPlatform(diretorioTemp.path);
+    PathProviderPlatform.instance = PathProviderPlatformFake(diretorioTemp.path, caminhoTemporario: '${diretorioTemp.path}/temp_cache');
     editor = EditorDeCroqui();
     repositorio = DatasetRepository(editorDeCroqui: editor);
     extrator = ExtratorMetadadosCroqui(repository: repositorio);

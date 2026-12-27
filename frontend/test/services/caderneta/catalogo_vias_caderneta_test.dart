@@ -16,11 +16,11 @@ import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../../fakes/app_logger_fake.dart';
 import '../comunidade/repositorio_interacoes_via_fake.dart';
+import '../../fakes/path_provider_platform_fake.dart';
 
 class _RepositorioCatalogoFalha extends RepositorioCatalogo {
   @override
@@ -59,20 +59,6 @@ class _RepositorioCatalogoContadorLotes extends RepositorioCatalogo {
     return super.obterItensPorUids(uids);
   }
 }
-
-class _PathProviderTemporarioFake extends Fake
-    with MockPlatformInterfaceMixin
-    implements PathProviderPlatform {
-  final String caminho;
-  _PathProviderTemporarioFake(this.caminho);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => caminho;
-
-  @override
-  Future<String?> getTemporaryPath() async => '$caminho/temp';
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
@@ -86,7 +72,7 @@ void main() {
     dirTemp = await Directory.systemTemp.createTemp(
       'catalogo_vias_caderneta_test_',
     );
-    PathProviderPlatform.instance = _PathProviderTemporarioFake(dirTemp.path);
+    PathProviderPlatform.instance = PathProviderPlatformFake(dirTemp.path, caminhoTemporario: '${dirTemp.path}/temp');
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     repoCaderneta = RepositorioCadernetaLocal(preferencias: prefs);

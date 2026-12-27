@@ -12,18 +12,8 @@ import 'package:frontend/services/http/sync_armazenamento.dart';
 import 'package:frontend/services/http/sync_isolate.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import '../../fakes/app_logger_fake.dart';
-
-class _PathTemp extends PathProviderPlatform with MockPlatformInterfaceMixin {
-  final String path;
-  _PathTemp(this.path);
-  @override
-  Future<String?> getApplicationDocumentsPath() async => path;
-  @override
-  Future<String?> getTemporaryPath() async => path;
-}
-
+import '../../fakes/path_provider_platform_fake.dart';
 class _EditorBaseVazia extends EditorDeCroqui {
   @override
   String get activeBaseUrl => '';
@@ -38,7 +28,7 @@ void main() {
       addTearDown(AppLogger.resetForTesting);
 
       final dir = await Directory.systemTemp.createTemp('exec_isolate_test_');
-      PathProviderPlatform.instance = _PathTemp(dir.path);
+      PathProviderPlatform.instance = PathProviderPlatformFake(dir.path);
       final repo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
       addTearDown(() async {
         await repo.repositorioCatalogo.fechar();

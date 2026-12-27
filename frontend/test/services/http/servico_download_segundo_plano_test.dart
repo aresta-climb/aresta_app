@@ -15,34 +15,13 @@ import 'package:frontend/services/http/servico_download_segundo_plano.dart';
 import 'package:frontend/services/http/sync_isolate.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
-import 'package:http/http.dart' as http;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../fakes/gerenciador_notificacao_download_fake.dart';
 import '../../fakes/app_logger_fake.dart';
 import '../../fakes/telemetria_service_fake.dart';
-
-class _CaminhoTemporarioPlatform extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String caminho;
-  _CaminhoTemporarioPlatform(this.caminho);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => caminho;
-  @override
-  Future<String?> getApplicationSupportPath() async => caminho;
-  @override
-  Future<String?> getTemporaryPath() async => '$caminho/tmp';
-}
-
-class _ClienteRedeOffline extends http.BaseClient {
-  @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) async {
-    throw const SocketException('Sem conexão com a internet');
-  }
-}
-
+import '../../fakes/path_provider_platform_fake.dart';
+import '../../fakes/cliente_http_fake.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   HttpOverrides.global = null;
@@ -60,7 +39,7 @@ void main() {
 
     setUp(() async {
       dirTemp = await Directory.systemTemp.createTemp('dl_bg_test_');
-      PathProviderPlatform.instance = _CaminhoTemporarioPlatform(dirTemp.path);
+      PathProviderPlatform.instance = PathProviderPlatformFake(dirTemp.path);
       SharedPreferences.setMockInitialValues({});
 
       logger = AppLoggerFake();
@@ -171,7 +150,7 @@ void main() {
         await servidorLocal.close(force: true);
         final syncOffline = SyncService(
           datasetRepository: repositorio,
-          client: ClienteHttpAresta.paraTestes(_ClienteRedeOffline()),
+          client: ClienteHttpAresta.paraTestes(ClienteHttpFake(erroPadrao: const SocketException('Sem conexão com a internet'))),
         );
         final servico = ServicoDownloadSegundoPlano(
           syncService: syncOffline,

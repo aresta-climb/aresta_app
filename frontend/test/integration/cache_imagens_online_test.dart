@@ -11,21 +11,7 @@ import 'package:frontend/pages/pico_subpages/explorar_local_page.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
-
-class _MockPathProviderPlatform extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String tempDir;
-  final String docDir;
-
-  _MockPathProviderPlatform({required this.tempDir, required this.docDir});
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => docDir;
-
-  @override
-  Future<String?> getTemporaryPath() async => tempDir;
-}
+import '../fakes/path_provider_platform_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -72,9 +58,10 @@ void main() {
     pastaTemp = await Directory.systemTemp.createTemp('teste_cache_temp_');
     pastaDocs = await Directory.systemTemp.createTemp('teste_cache_docs_');
 
-    PathProviderPlatform.instance = _MockPathProviderPlatform(
-      tempDir: pastaTemp.path,
-      docDir: pastaDocs.path,
+    PathProviderPlatform.instance = PathProviderPlatformFake(
+      pastaDocs.path,
+      caminhoDocumentos: pastaDocs.path,
+      caminhoTemporario: pastaTemp.path,
     );
 
     editorDeCroqui = EditorDeCroqui();

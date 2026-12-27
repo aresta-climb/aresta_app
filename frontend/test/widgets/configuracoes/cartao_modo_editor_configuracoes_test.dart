@@ -12,50 +12,24 @@ import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/widgets/configuracoes/cartao_modo_editor_configuracoes.dart';
 import 'package:frontend/widgets/verificador_versao_app.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import '../../fakes/telemetria_service_fake.dart';
-
-class _PathProviderTemp extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String path;
-  _PathProviderTemp(this.path);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => path;
-  @override
-  Future<String?> getApplicationSupportPath() async => path;
-  @override
-  Future<String?> getTemporaryPath() async => path;
-}
-
-class _UrlLauncherCartaoFake extends Fake
-    with MockPlatformInterfaceMixin
-    implements UrlLauncherPlatform {
-  final List<String> abertas = [];
-  @override
-  Future<bool> canLaunch(String url) async => true;
-  @override
-  Future<bool> launchUrl(String url, LaunchOptions options) async {
-    abertas.add(url);
-    return true;
-  }
-}
-
+import '../../fakes/path_provider_platform_fake.dart';
+import '../../fakes/plataforma_lancador_url_fake.dart';
 void main() {
   late Directory dirTemp;
   late EditorDeCroqui editor;
   late DatasetRepository repo;
-  late _UrlLauncherCartaoFake launcher;
+  late PlataformaLancadorUrlFake launcher;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     TelemetryService.instance = TelemetriaServiceFake();
-    launcher = _UrlLauncherCartaoFake();
+    launcher = PlataformaLancadorUrlFake();
     UrlLauncherPlatform.instance = launcher;
     dirTemp = await Directory.systemTemp.createTemp('cartao_editor_test_');
-    PathProviderPlatform.instance = _PathProviderTemp(dirTemp.path);
+    PathProviderPlatform.instance = PathProviderPlatformFake(dirTemp.path);
     editor = EditorDeCroqui();
     repo = DatasetRepository(editorDeCroqui: editor);
   });
@@ -99,7 +73,7 @@ void main() {
         () => Future<void>.delayed(const Duration(milliseconds: 30)),
       );
       await tester.pump();
-      expect(launcher.abertas, contains('https://arestaclimb.com/editor'));
+      expect(launcher.urlsAbertas, contains('https://arestaclimb.com/editor'));
 
       // 2. Modo oficial: abre diálogo de conexão e cancela
       await tester.tap(find.text(t.configuracoes.conectarEditorPreviaBtn));

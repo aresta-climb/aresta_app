@@ -4,7 +4,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:frontend/theme/cores_app.dart';
@@ -14,32 +13,9 @@ import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
 import '../../fakes/app_logger_fake.dart';
 import '../../fakes/telemetria_service_fake.dart';
-
-class MockUrlLauncherPlatform extends Fake
-    with MockPlatformInterfaceMixin
-    implements UrlLauncherPlatform {
-  String? lastLaunchedUrl;
-  LaunchOptions? lastLaunchOptions;
-  bool shouldFail = false;
-  bool shouldThrow = false;
-
-  @override
-  Future<bool> canLaunch(String url) async => !shouldFail;
-
-  @override
-  Future<bool> launchUrl(String url, LaunchOptions options) async {
-    lastLaunchedUrl = url;
-    lastLaunchOptions = options;
-    if (shouldThrow) {
-      throw Exception('Falha ao abrir URL nativa');
-    }
-    if (shouldFail) return false;
-    return true;
-  }
-}
-
+import '../../fakes/plataforma_lancador_url_fake.dart';
 void main() {
-  late MockUrlLauncherPlatform mockLauncher;
+  late PlataformaLancadorUrlFake mockLauncher;
   late AppLoggerFake mockLogger;
   late TelemetriaServiceFake mockTelemetria;
 
@@ -48,7 +24,7 @@ void main() {
     TelemetryService.instance = mockTelemetria;
     mockLogger = AppLoggerFake();
     AppLogger.instance = mockLogger;
-    mockLauncher = MockUrlLauncherPlatform();
+    mockLauncher = PlataformaLancadorUrlFake();
     UrlLauncherPlatform.instance = mockLauncher;
     PackageInfo.setMockInitialValues(
       appName: 'Aresta Climb',
@@ -188,7 +164,7 @@ void main() {
       await tester.tap(find.text('ACESSAR '));
       await tester.pumpAndSettle();
 
-      expect(mockLauncher.lastLaunchedUrl, equals('https://example.com/link'));
+      expect(mockLauncher.ultimaUrl, equals('https://example.com/link'));
     });
 
     testWidgets('launchURL tenta abrir URL com sucesso e trata exceção com SnackBar', (WidgetTester tester) async {
@@ -205,15 +181,15 @@ void main() {
 
       await tester.tap(find.text('Test Launch'));
       await tester.pumpAndSettle();
-      expect(mockLauncher.lastLaunchedUrl, equals('https://example.com/test'));
+      expect(mockLauncher.ultimaUrl, equals('https://example.com/test'));
 
       // Teste de falha booleana (fallback para external)
-      mockLauncher.shouldFail = true;
+      mockLauncher.resultadoSimulado = false;
       await tester.tap(find.text('Test Launch'));
       await tester.pumpAndSettle();
 
       // Teste de exceção nativa -> registra no AppLogger com StackTrace e exibe SnackBar
-      mockLauncher.shouldThrow = true;
+      mockLauncher.erroSimulado = Exception('Falha ao abrir URL nativa');
       await tester.tap(find.text('Test Launch'));
       await tester.pumpAndSettle();
       expect(find.text('Erro ao abrir o link.'), findsOneWidget);
@@ -277,9 +253,9 @@ void main() {
         );
 
         expect(abriu, isTrue);
-        expect(mockLauncher.lastLaunchedUrl, equals(url));
+        expect(mockLauncher.ultimaUrl, equals(url));
         expect(
-          mockLauncher.lastLaunchOptions?.mode,
+          mockLauncher.ultimasOpcoes?.mode,
           equals(PreferredLaunchMode.platformDefault),
         );
         expect(mockTelemetria.recordedEvents, contains('link_externo'));
@@ -292,7 +268,7 @@ void main() {
       });
 
       test('retorna false e registra erro no AppLogger quando launchUrl lanca excecao', () async {
-        mockLauncher.shouldThrow = true;
+        mockLauncher.erroSimulado = Exception('Falha ao abrir URL nativa');
         const url = 'https://chat.whatsapp.com/invalido';
         const servico = 'WhatsApp';
 
@@ -313,7 +289,7 @@ void main() {
       });
 
       test('retorna false e registra apenas logAviso (sem logError) quando o SO recusa abrir o link', () async {
-        mockLauncher.shouldFail = true;
+        mockLauncher.resultadoSimulado = false;
         const url = 'https://www.instagram.com/arestaclimb/';
         const servico = 'Instagram';
 
@@ -360,7 +336,7 @@ void main() {
         );
 
         // Recusa do SO: exibe SnackBar com a URL
-        mockLauncher.shouldFail = true;
+        mockLauncher.resultadoSimulado = false;
         await tester.tap(find.text('Abrir Instagram'));
         await tester.pumpAndSettle();
         expect(find.byType(SnackBar), findsOneWidget);
@@ -428,9 +404,9 @@ void main() {
         await tester.tap(find.text('ABRIR LINK'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
-        expect(mockLauncher.lastLaunchedUrl, 'https://arestaclimb.com/canal');
+        expect(mockLauncher.ultimaUrl, 'https://arestaclimb.com/canal');
 
-        mockLauncher.shouldFail = true;
+        mockLauncher.resultadoSimulado = false;
         await tester.tap(find.text('Abrir Overlay Link'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));

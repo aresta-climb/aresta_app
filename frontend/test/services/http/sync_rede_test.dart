@@ -6,13 +6,13 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:frontend/services/http/sync_rede.dart';
 import '../../fakes/app_logger_fake.dart';
+import '../../fakes/cliente_http_fake.dart';
 
 void main() {
   late HttpServer servidor;
@@ -94,7 +94,7 @@ void main() {
       // Falha de conexao e erro generico com retries
       int tentativas = 0;
       final clienteFalho = ClienteHttpAresta.paraTestes(
-        MockClient(( _) async {
+        ClienteHttpFake.comRequisicao(( _) async {
           tentativas++;
           if (tentativas == 1) {
             throw const SocketException('Sem rede');
@@ -279,7 +279,7 @@ void main() {
 
     test('deve retornar DownloadArquivoFalhaConectividade em SocketException ou status transitorio 503/429', () async {
       final clienteSemRede = ClienteHttpAresta.paraTestes(
-        MockClient((_) async => throw const SocketException('Rede indisponivel')),
+        ClienteHttpFake.comRequisicao((_) async => throw const SocketException('Rede indisponivel')),
       );
       final redeOffline = SyncNetwork(clienteSemRede, Duration.zero);
       final resSocket = await redeOffline.baixarArquivoComDiagnostico(
@@ -406,7 +406,7 @@ void main() {
       AppLogger.instance = mockLogger;
       addTearDown(AppLogger.resetForTesting);
 
-      final client404 = MockClient((_) async => http.Response('Not Found', 404));
+      final client404 = ClienteHttpFake.comRequisicao((_) async => http.Response('Not Found', 404));
       final network = SyncNetwork(
         ClienteHttpAresta.paraTestes(client404),
         Duration.zero,
@@ -436,7 +436,7 @@ void main() {
       AppLogger.instance = mockLogger;
       addTearDown(AppLogger.resetForTesting);
 
-      final client404 = MockClient((_) async => http.Response('Not Found', 404));
+      final client404 = ClienteHttpFake.comRequisicao((_) async => http.Response('Not Found', 404));
       final network404 = SyncNetwork(
         ClienteHttpAresta.paraTestes(client404),
         Duration.zero,
@@ -450,7 +450,7 @@ void main() {
       expect(mockLogger.recordedErrors, isEmpty);
       expect(mockLogger.recordedWarnings, isNotEmpty);
 
-      final clientErroEstado = MockClient(
+      final clientErroEstado = ClienteHttpFake.comRequisicao(
         (_) async => throw StateError('Falha inesperada de estado HTTP'),
       );
       final networkErro = SyncNetwork(

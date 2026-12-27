@@ -8,21 +8,8 @@ import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/view/view_models/resolvedor_midia_view_model.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import '../../fakes/app_logger_fake.dart';
-
-class _PathProviderMidiaFake extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String caminho;
-  _PathProviderMidiaFake(this.caminho);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => caminho;
-
-  @override
-  Future<String?> getTemporaryPath() async => '$caminho/temp';
-}
-
+import '../../fakes/path_provider_platform_fake.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -32,7 +19,7 @@ void main() {
   setUp(() async {
     pathOriginal = PathProviderPlatform.instance;
     dirTemp = await Directory.systemTemp.createTemp('resolvedor_midia_vm_');
-    PathProviderPlatform.instance = _PathProviderMidiaFake(dirTemp.path);
+    PathProviderPlatform.instance = PathProviderPlatformFake(dirTemp.path, caminhoTemporario: '${dirTemp.path}/temp');
     EditorDeCroqui();
     AppLogger.instance = AppLoggerFake();
   });

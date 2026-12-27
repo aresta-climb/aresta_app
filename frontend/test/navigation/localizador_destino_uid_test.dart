@@ -18,18 +18,7 @@ import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:sqflite_common_ffi/sqflite_common_ffi.dart';
-
-class _FakePathProvider extends PathProviderPlatform {
-  final String caminhoBase;
-  _FakePathProvider(this.caminhoBase);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => caminhoBase;
-
-  @override
-  Future<String?> getTemporaryPath() async => '$caminhoBase/temp';
-}
-
+import '../fakes/path_provider_platform_fake.dart';
 void main() {
   sqfliteFfiInit();
 
@@ -60,7 +49,7 @@ void main() {
   setUp(() async {
     HttpOverrides.global = null;
     dirTemp = await Directory.systemTemp.createTemp('localizador_uid_test_');
-    PathProviderPlatform.instance = _FakePathProvider(dirTemp.path);
+    PathProviderPlatform.instance = PathProviderPlatformFake(dirTemp.path, caminhoTemporario: '${dirTemp.path}/temp');
 
     editorDeCroqui = EditorDeCroqui();
     repositorioCatalogo = RepositorioCatalogo(

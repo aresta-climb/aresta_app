@@ -20,7 +20,7 @@ import 'package:frontend/services/midia/seletor_foto_perfil.dart';
 import 'package:frontend/utils/gerador_uid.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import '../fakes/seletor_foto_perfil_fake.dart';
-import '../services/plataforma_lancador_url_fake.dart';
+import '../fakes/plataforma_lancador_url_fake.dart';
 import 'fabrica_dataset_caos.dart';
 import 'receita_crash_robo.dart';
 

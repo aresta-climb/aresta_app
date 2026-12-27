@@ -16,11 +16,9 @@ import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/http/sync_isolate.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:frontend/i18n/generated/strings.g.dart';
 import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/services/notificacoes/gerenciador_notificacao_download.dart';
@@ -32,24 +30,10 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../../fakes/gerenciador_notificacao_download_fake.dart';
 import '../../fakes/geolocator_platform_fake.dart';
 import '../../fakes/telemetria_service_fake.dart';
-import '../../services/plataforma_lancador_url_fake.dart';
+import '../../fakes/plataforma_lancador_url_fake.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
-
-class FakePathProviderPlatform extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String tempPath;
-  FakePathProviderPlatform(this.tempPath);
-
-  @override
-  Future<String?> getTemporaryPath() async => tempPath;
-  @override
-  Future<String?> getApplicationDocumentsPath() async => tempPath;
-  @override
-  Future<String?> getApplicationSupportPath() async => tempPath;
-  @override
-  Future<String?> getLibraryPath() async => tempPath;
-}
-
+import '../../fakes/path_provider_platform_fake.dart';
+import '../../fakes/cliente_http_fake.dart';
 void main() {
   setUpAll(() {
     SharedPreferences.setMockInitialValues({});
@@ -205,7 +189,7 @@ void main() {
           return dir;
         });
         final plataformaAnterior = PathProviderPlatform.instance;
-        PathProviderPlatform.instance = FakePathProviderPlatform(dirTemp!.path);
+        PathProviderPlatform.instance = PathProviderPlatformFake(dirTemp!.path);
 
         final indiceExp = Indice(
           versaoCatalogo: 'v_exp_01',
@@ -219,7 +203,7 @@ void main() {
         ).readAsBytesSync();
         var requisicoesCatalogo = 0;
 
-        final mockHttpClient = MockClient((request) async {
+        final mockHttpClient = ClienteHttpFake.comRequisicao((request) async {
           if (request.url.path.endsWith('/indice.binarypb')) {
             return http.Response.bytes(indiceExp.writeToBuffer(), 200);
           } else if (request.url.path.endsWith('/catalogo.db')) {
@@ -506,7 +490,7 @@ void main() {
 
     setUp(() async {
       tempDir = await Directory.systemTemp.createTemp('settings_dialog_test_');
-      PathProviderPlatform.instance = FakePathProviderPlatform(tempDir.path);
+      PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
       GerenciadorNotificacaoDownload.instancia = GerenciadorNotificacaoDownloadFake();
       GeolocatorPlatform.instance = GeolocatorPlatformFake();
 
@@ -539,7 +523,7 @@ void main() {
           ),
         );
 
-        final mockHttpClient = MockClient((request) async {
+        final mockHttpClient = ClienteHttpFake.comRequisicao((request) async {
           if (request.url.path.endsWith('indice.binarypb')) {
             return http.Response.bytes(indice.writeToBuffer(), 200);
           } else if (request.url.path.endsWith('pico_unico.binarypb')) {
@@ -634,7 +618,7 @@ void main() {
           ),
         );
 
-        final mockHttpClient = MockClient((request) async {
+        final mockHttpClient = ClienteHttpFake.comRequisicao((request) async {
           if (request.url.path.endsWith('indice.binarypb')) {
             return http.Response.bytes(indice.writeToBuffer(), 200);
           }
@@ -836,7 +820,7 @@ void main() {
         final croqui = Croqui(id: 'pico_qr_sucesso', nome: 'Pedra do QR');
         croqui.picos.add(Pico(nome: 'Pedra do QR'));
 
-        final mockHttpClient = MockClient((request) async {
+        final mockHttpClient = ClienteHttpFake.comRequisicao((request) async {
           if (request.url.path.endsWith('indice.binarypb')) {
             return http.Response.bytes(indice.writeToBuffer(), 200);
           } else if (request.url.path.endsWith('pico_qr_sucesso.binarypb')) {
@@ -931,7 +915,7 @@ void main() {
     testWidgets(
       'ao escanear QR Code quando servidor falha, deve tentar auto-conectar e manter diálogo aberto com a URL no campo',
       (WidgetTester tester) async {
-        final mockHttpClient = MockClient((request) async {
+        final mockHttpClient = ClienteHttpFake.comRequisicao((request) async {
           return http.Response('Server Error', 500);
         });
 

@@ -6,12 +6,12 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/testing.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/http/armazem_artefato_sha256.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:frontend/services/http/sync_rede.dart';
 import '../../fakes/app_logger_fake.dart';
+import '../../fakes/cliente_http_fake.dart';
 
 void main() {
   late HttpServer servidor;
@@ -323,7 +323,7 @@ void main() {
 
         var chamadas = 0;
         final clienteOffline = ClienteHttpAresta.paraTestes(
-          MockClient((_) async {
+          ClienteHttpFake.comRequisicao((_) async {
             chamadas++;
             throw const SocketException('Sem sinal');
           }),
@@ -548,7 +548,7 @@ void main() {
       () async {
         // 1. Falha de conectividade -> apenas logAviso em português (zero logError, sem "(null returned)")
         final clienteOffline = ClienteHttpAresta.paraTestes(
-          MockClient((_) async => throw const SocketException('Sem rede')),
+          ClienteHttpFake.comRequisicao((_) async => throw const SocketException('Sem rede')),
         );
         final armazemOffline = ArmazemArtefatoSha256(
           network: SyncNetwork(clienteOffline, Duration.zero),

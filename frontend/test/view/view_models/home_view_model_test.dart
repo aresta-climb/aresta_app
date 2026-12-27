@@ -18,22 +18,10 @@ import 'package:frontend/services/firebase/registro_primeira_visita.dart';
 import '../../fakes/app_logger_fake.dart';
 import '../../fakes/telemetria_service_fake.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-class _CaminhosTesteHomeVm extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String dir;
-  _CaminhosTesteHomeVm(this.dir);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => dir;
-  @override
-  Future<String?> getTemporaryPath() async => '$dir/tmp';
-}
-
+import '../../fakes/path_provider_platform_fake.dart';
+import '../../fakes/cliente_http_fake.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory tempDir;
@@ -322,12 +310,12 @@ void main() {
       (WidgetTester tester) async {
         SharedPreferences.setMockInitialValues({});
         RegistroPrimeiraVisita.resetForTesting();
-        PathProviderPlatform.instance = _CaminhosTesteHomeVm(tempDir.path);
+        PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
         final mockTelemetry = TelemetriaServiceFake();
         TelemetryService.instance = mockTelemetry;
 
         final clienteHttp = ClienteHttpAresta.paraTestes(
-          MockClient(( _) async => http.Response('Offline', 500)),
+          ClienteHttpFake.comRequisicao(( _) async => http.Response('Offline', 500)),
         );
         final syncLocal = SyncService(
           datasetRepository: repositorio,

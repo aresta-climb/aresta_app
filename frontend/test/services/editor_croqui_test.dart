@@ -9,25 +9,12 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/remote_config.dart';
-
-class _PathProviderEditorFake extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String caminho;
-  final bool falhar;
-  _PathProviderEditorFake(this.caminho, {this.falhar = false});
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async {
-    if (falhar) throw const FileSystemException('Falha simulada de disco');
-    return caminho;
-  }
-}
+import '../fakes/path_provider_platform_fake.dart';
+import '../fakes/cliente_http_fake.dart';
 
 void main() {
   late EditorDeCroqui editor;
@@ -191,7 +178,7 @@ void main() {
 
   group('Resolução Híbrida (Smart LAN-First)', () {
     test('deve resolver para LAN local quando o handshake local responder 200', () async {
-      final mockClient = MockClient((request) async {
+      final mockClient = ClienteHttpFake.comRequisicao((request) async {
         if (request.url.path == '/k9x2p83a/meta') {
           return http.Response(
             jsonEncode({
@@ -219,7 +206,7 @@ void main() {
     });
 
     test('deve derivar urlLocal de ipLocal e portaLocal RFC-1918 em GET /{codigo}/meta quando urlLocal vier nulo', () async {
-      final mockClient = MockClient((request) async {
+      final mockClient = ClienteHttpFake.comRequisicao((request) async {
         if (request.url.path == '/k9x2p83a/meta') {
           return http.Response(
             jsonEncode({
@@ -259,7 +246,7 @@ void main() {
 
       for (final urlSuspeita in urlsMaliciosas) {
         var sondouHandshake = false;
-        final mockClient = MockClient((request) async {
+        final mockClient = ClienteHttpFake.comRequisicao((request) async {
           if (request.url.path == '/k9x2p83a/meta') {
             return http.Response(
               jsonEncode({
@@ -291,7 +278,7 @@ void main() {
     });
 
     test('deve rejeitar /handshake HTTP 200 de portal cativo sem JSON status conectado e cair para o relay', () async {
-      final mockClient = MockClient((request) async {
+      final mockClient = ClienteHttpFake.comRequisicao((request) async {
         if (request.url.path == '/k9x2p83a/meta') {
           return http.Response(
             jsonEncode({
@@ -316,7 +303,7 @@ void main() {
     });
 
     test('deve fazer fallback para Cloudflare Relay quando a LAN falhar ou der timeout', () async {
-      final mockClient = MockClient((request) async {
+      final mockClient = ClienteHttpFake.comRequisicao((request) async {
         if (request.url.path == '/k9x2p83a/meta') {
           return http.Response(
             jsonEncode({
@@ -580,7 +567,7 @@ void main() {
             dirTemp.deleteSync(recursive: true);
           }
         });
-        PathProviderPlatform.instance = _PathProviderEditorFake(dirTemp.path);
+        PathProviderPlatform.instance = PathProviderPlatformFake(dirTemp.path);
 
         final pastaExperimental =
             Directory('${dirTemp.path}/editor/experimental')
@@ -624,7 +611,7 @@ void main() {
             dirTemp.deleteSync(recursive: true);
           }
         });
-        PathProviderPlatform.instance = _PathProviderEditorFake(dirTemp.path);
+        PathProviderPlatform.instance = PathProviderPlatformFake(dirTemp.path);
 
         String? baseUrlObservadaNoListener;
         bool configJaPersistidaNoListener = false;
@@ -660,13 +647,13 @@ void main() {
             dirTemp.deleteSync(recursive: true);
           }
         });
-        PathProviderPlatform.instance = _PathProviderEditorFake(dirTemp.path);
+        PathProviderPlatform.instance = PathProviderPlatformFake(dirTemp.path);
 
         expect(EditorDeCroqui.instance, same(editor));
         expect(EditorDeCroqui.instanciaOuNula, same(editor));
 
         final clienteBrokerFora = ClienteHttpAresta.paraTestes(
-          MockClient((_) async => throw const SocketException('broker fora')),
+          ClienteHttpFake.comRequisicao((_) async => throw const SocketException('broker fora')),
         );
         expect(
           await editor.resolverUrlHibrida('k9x2-p83a', client: clienteBrokerFora),
@@ -761,9 +748,9 @@ void main() {
         editorBoot.encerrarEscutaLiveReload();
 
         // 6. Falha de I/O no PathProvider exercita blocos defensivos de leitura/escrita/limpeza
-        PathProviderPlatform.instance = _PathProviderEditorFake(
+        PathProviderPlatform.instance = PathProviderPlatformFake(
           dirTemp.path,
-          falhar: true,
+          erroDocumentos: const FileSystemException('Falha simulada de disco'),
         );
         expect(await editorBoot.hasExperimentalData(), isFalse);
         await editorBoot.setDevMode(false);

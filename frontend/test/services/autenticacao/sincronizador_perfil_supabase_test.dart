@@ -9,8 +9,8 @@ import 'package:frontend/services/autenticacao/sincronizador_perfil_supabase.dar
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import '../../fakes/app_logger_fake.dart';
+import '../../fakes/cliente_http_fake.dart';
 
 Uint8List _webpTeste() => Uint8List.fromList([
   0x52, 0x49, 0x46, 0x46, 0x10, 0x00, 0x00, 0x00,
@@ -31,7 +31,7 @@ void main() {
     test('extrairESincronizarUsuario lê linha existente em public.perfis ou sinaliza 1º login sem auto-upsert quando vazia', () async {
       final requisicoes = <http.Request>[];
       final clienteHttp = ClienteHttpAresta.paraTestes(
-        MockClient((request) async {
+        ClienteHttpFake.comRequisicao((request) async {
           requisicoes.add(request);
           if (request.url.path.endsWith('/rest/v1/perfis')) {
             if (request.method == 'GET') {
@@ -137,7 +137,7 @@ void main() {
 
     test('extrairESincronizarUsuario respeita prioridade de metadados OAuth (full_name/name, avatar_url/picture) e rejeita NanoID inválido', () async {
       final clienteHttp = ClienteHttpAresta.paraTestes(
-        MockClient((request) async {
+        ClienteHttpFake.comRequisicao((request) async {
           if (request.method == 'GET') {
             return http.Response(
               jsonEncode([
@@ -201,7 +201,7 @@ void main() {
           '$urlMidia/perfil/$idLocal/avatar.webp?v=$hashValido';
 
       final clienteHttp = ClienteHttpAresta.paraTestes(
-        MockClient((request) async {
+        ClienteHttpFake.comRequisicao((request) async {
           requisicoes.add(request);
           if (request.url.host == 'lh3.googleusercontent.com') {
             if (request.url.path.contains('erro')) {
@@ -397,7 +397,7 @@ void main() {
 
       final dataCarencia = DateTime.utc(2026, 12, 31, 4, 15);
       final clienteComFalhaRede = ClienteHttpAresta.paraTestes(
-        MockClient((_) async => throw Exception('Sem conexão com a internet')),
+        ClienteHttpFake.comRequisicao((_) async => throw Exception('Sem conexão com a internet')),
       );
       final sincronizador = SincronizadorPerfilSupabase(
         clienteHttp: clienteComFalhaRede,
@@ -452,7 +452,7 @@ void main() {
       // 4. Falha no download de foto OAuth externa e PUT R2/PUT user com erro continuam isoladas após upsert 201
       mockLogger.recordedWarnings.clear();
       final clienteOAuthOffline = ClienteHttpAresta.paraTestes(
-        MockClient((request) async {
+        ClienteHttpFake.comRequisicao((request) async {
           if (request.url.path.endsWith('/rest/v1/perfis') &&
               request.method == 'POST') {
             return http.Response('{}', 201);
@@ -491,7 +491,7 @@ void main() {
       // 5. HTTP 401 em GET perfis lança 401 sem poluir Sentry; 403/500/payload inválido falham fechado com Sentry
       mockLogger.recordedWarnings.clear();
       final cliente401 = ClienteHttpAresta.paraTestes(
-        MockClient((_) async => http.Response('{"message":"JWT expired"}', 401)),
+        ClienteHttpFake.comRequisicao((_) async => http.Response('{"message":"JWT expired"}', 401)),
       );
       await expectLater(
         () => SincronizadorPerfilSupabase(clienteHttp: cliente401)
@@ -552,7 +552,7 @@ void main() {
       ]) {
         final sincInvalido = SincronizadorPerfilSupabase(
           clienteHttp: ClienteHttpAresta.paraTestes(
-            MockClient((_) async => resposta),
+            ClienteHttpFake.comRequisicao((_) async => resposta),
           ),
         );
         await expectLater(
@@ -572,7 +572,7 @@ void main() {
       // Falha inesperada (não-rede) em GET perfis e POST perfis registra Sentry e falha fechado
       final sincErroInesperado = SincronizadorPerfilSupabase(
         clienteHttp: ClienteHttpAresta.paraTestes(
-          MockClient((_) async => throw StateError('Falha inesperada HTTP')),
+          ClienteHttpFake.comRequisicao((_) async => throw StateError('Falha inesperada HTTP')),
         ),
       );
       await expectLater(
@@ -603,7 +603,7 @@ void main() {
       // POST perfis 403 falha fechado com Sentry
       final sincUpsert403 = SincronizadorPerfilSupabase(
         clienteHttp: ClienteHttpAresta.paraTestes(
-          MockClient((_) async => http.Response('{"message":"RLS blocked"}', 403)),
+          ClienteHttpFake.comRequisicao((_) async => http.Response('{"message":"RLS blocked"}', 403)),
         ),
       );
       await expectLater(
@@ -628,7 +628,7 @@ void main() {
       // PUT R2 403 e PUT user 500 reportam logError
       final sincMidiaErro = SincronizadorPerfilSupabase(
         clienteHttp: ClienteHttpAresta.paraTestes(
-          MockClient((request) async {
+          ClienteHttpFake.comRequisicao((request) async {
             if (request.url.path.endsWith('/rest/v1/perfis')) {
               return http.Response('{}', 201);
             }
@@ -660,7 +660,7 @@ void main() {
     test('lê exclusao_agendada_em UTC e idioma_preferido em consultarLinhaPerfis e omite idioma_preferido quando nulo em upsertLinhaPerfis', () async {
       final corposPost = <Map<String, dynamic>>[];
       final clienteHttp = ClienteHttpAresta.paraTestes(
-        MockClient((request) async {
+        ClienteHttpFake.comRequisicao((request) async {
           if (request.method == 'GET' && request.url.path.endsWith('/rest/v1/perfis')) {
             expect(request.url.queryParameters['select'], contains('exclusao_agendada_em'));
             expect(request.url.queryParameters['select'], contains('idioma_preferido'));

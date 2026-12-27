@@ -25,7 +25,6 @@ import 'package:frontend/view/view_models/explorar_view_model.dart';
 import 'package:frontend/view/view_models/home_view_model.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -33,6 +32,7 @@ import '../../fakes/cliente_clima_altimetria_fake.dart';
 import '../../fakes/app_logger_fake.dart';
 import '../../fakes/geolocator_platform_fake.dart';
 import '../../fakes/telemetria_service_fake.dart';
+import '../../fakes/path_provider_platform_fake.dart';
 
 class _LocalizadorCacheExplosivo extends LocalizadorGpsUsuario {
   const _LocalizadorCacheExplosivo();
@@ -51,18 +51,6 @@ class _ServicoClimaExplosivo extends ServicoClimaAltimetria {
     throw StateError('Falha inesperada ao inicializar clima em Explorar');
   }
 }
-
-class _PlataformaCaminhosFake extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String caminhoTemp;
-  _PlataformaCaminhosFake(this.caminhoTemp);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => caminhoTemp;
-  @override
-  Future<String?> getTemporaryPath() async => caminhoTemp;
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   HttpOverrides.global = null;
@@ -83,7 +71,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     prefBetaAtiva = ControladorExploracaoClimaBeta.criarIsolado(ativoInicial: true);
     tempDir = Directory.systemTemp.createTempSync('browse_vm_test_');
-    PathProviderPlatform.instance = _PlataformaCaminhosFake(tempDir.path);
+    PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
     editor = EditorDeCroqui();
     repoCatalogo = RepositorioCatalogo(
       provedorCaminhoBanco: () async => '${tempDir.path}/catalogo.db',

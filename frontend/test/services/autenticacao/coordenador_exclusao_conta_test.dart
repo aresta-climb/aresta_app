@@ -14,8 +14,8 @@ import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fakes/cliente_http_fake.dart';
 
 void main() {
   final dataUtc = DateTime.utc(2026, 12, 31, 4, 0);
@@ -61,7 +61,7 @@ void main() {
     int Function()? obterGeracao,
     void Function()? avancarGeracao,
   }) {
-    final clienteHttp = ClienteHttpAresta.paraTestes(MockClient(manipuladorHttp));
+    final clienteHttp = ClienteHttpAresta.paraTestes(ClienteHttpFake.comRequisicao(manipuladorHttp));
     return CoordenadorExclusaoConta(
       repositorio: repo,
       clienteSupabase: ClienteSupabaseAutenticacao(

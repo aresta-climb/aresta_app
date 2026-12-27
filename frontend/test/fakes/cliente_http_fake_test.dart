@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -39,10 +40,47 @@ void main() {
         cliente.contarRequisicoes((r) => r.url.path == '/din'),
         2,
       );
+      expect(cliente.caminhosRequisitados, ['/estatico', '/din', '/din']);
+      expect(cliente.urisRequisitadas, hasLength(3));
+      expect(cliente.urlsRequisitadas.first, 'https://exemplo.com/estatico');
+      expect(cliente.cabecalhosRecebidos['If-None-Match'], '"etag-1"');
 
       expect(cliente.foiFechado, isFalse);
       cliente.close();
       expect(cliente.foiFechado, isTrue);
+    });
+
+    test('suporta manipulador tipado comRequisicao (inclusive StreamedRequest) e manipuladorStream', () async {
+      final clienteReq = ClienteHttpFake.comRequisicao((req) async {
+        return http.Response('${req.method}:${req.body}', 201);
+      });
+
+      final rPost = await clienteReq.post(
+        Uri.parse('https://exemplo.com/itens'),
+        body: 'payload',
+      );
+      expect(rPost.statusCode, 201);
+      expect(rPost.body, 'POST:payload');
+
+      final streamedReq = http.StreamedRequest(
+        'PUT',
+        Uri.parse('https://exemplo.com/stream'),
+      );
+      streamedReq.sink.add([65, 66]);
+      unawaited(streamedReq.sink.close());
+      final rPut = await http.Response.fromStream(await clienteReq.send(streamedReq));
+      expect(rPut.body, 'PUT:AB');
+
+      final clienteStream = ClienteHttpFake(
+        manipuladorStream: (req) async => http.StreamedResponse(
+          Stream<List<int>>.value([79, 75]),
+          202,
+          request: req,
+        ),
+      );
+      final rStream = await clienteStream.get(Uri.parse('https://exemplo.com/s'));
+      expect(rStream.statusCode, 202);
+      expect(rStream.body, 'OK');
     });
 
     test('retorna respostaPadrao ou lança erroPadrao quando não há rota nem manipulador', () async {

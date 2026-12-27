@@ -16,23 +16,10 @@ import 'package:frontend/view/view_models/card_croqui_view_model.dart';
 import 'package:frontend/view/view_models/orquestrador_sincronizacao_abertura_view_model.dart';
 import 'package:frontend/view/view_models/pico_proximo_view_model.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../fakes/app_logger_fake.dart';
 import '../../fakes/telemetria_service_fake.dart';
-
-class _CaminhosOrquestradorFake extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String caminho;
-  _CaminhosOrquestradorFake(this.caminho);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => caminho;
-
-  @override
-  Future<String?> getTemporaryPath() async => '$caminho/temp';
-}
-
+import '../../fakes/path_provider_platform_fake.dart';
 class _SyncControlado extends SyncService {
   bool redeDesabilitada = false;
   List<String> falhasSimuladas = const [];
@@ -73,7 +60,7 @@ void main() {
     TelemetryService.instance = TelemetriaServiceFake();
     AppLogger.instance = AppLoggerFake();
     dirTemp = Directory.systemTemp.createTempSync('orq_sync_abertura_');
-    PathProviderPlatform.instance = _CaminhosOrquestradorFake(dirTemp.path);
+    PathProviderPlatform.instance = PathProviderPlatformFake(dirTemp.path, caminhoTemporario: '${dirTemp.path}/temp');
     repo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
     sync = _SyncControlado(repo);
   });

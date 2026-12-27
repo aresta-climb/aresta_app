@@ -13,7 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import '../../fakes/telemetria_service_fake.dart';
 import '../../services/comunidade/repositorio_interacoes_via_fake.dart';
-import '../../services/plataforma_lancador_url_fake.dart';
+import '../../fakes/plataforma_lancador_url_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

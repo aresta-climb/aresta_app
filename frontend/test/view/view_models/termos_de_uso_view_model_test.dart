@@ -6,40 +6,23 @@ import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/view/view_models/termos_de_uso_view_model.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import '../../fakes/app_logger_fake.dart';
 import '../../fakes/asset_bundle_fake.dart';
 import '../../fakes/telemetria_service_fake.dart';
-
-class _LauncherTermosFake extends Fake
-    with MockPlatformInterfaceMixin
-    implements UrlLauncherPlatform {
-  int chamadas = 0;
-  bool falharPrimeira = false;
-  bool lancarErro = false;
-
-  @override
-  Future<bool> launchUrl(String url, LaunchOptions options) async {
-    chamadas++;
-    if (lancarErro) throw Exception('Falha URL');
-    if (falharPrimeira && chamadas == 1) return false;
-    return true;
-  }
-}
-
+import '../../fakes/plataforma_lancador_url_fake.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late AppLoggerFake logger;
   late TelemetriaServiceFake telemetria;
-  late _LauncherTermosFake launcher;
+  late PlataformaLancadorUrlFake launcher;
 
   setUp(() {
     logger = AppLoggerFake();
     telemetria = TelemetriaServiceFake();
-    launcher = _LauncherTermosFake();
+    launcher = PlataformaLancadorUrlFake();
     AppLogger.instance = logger;
     TelemetryService.instance = telemetria;
     UrlLauncherPlatform.instance = launcher;
@@ -103,11 +86,11 @@ void main() {
     expect(await vm.processarToqueLink('#privacy-policy'), isTrue);
     expect(await vm.processarToqueLink('politica-de-privacidade.md'), isTrue);
 
-    launcher.falharPrimeira = true;
+    launcher.aoAbrirUrl = (_, _) async => launcher.urlsAbertas.length > 1;
     expect(await vm.processarToqueLink('https://arestaclimb.com'), isFalse);
-    expect(launcher.chamadas, equals(2));
+    expect(launcher.urlsAbertas.length, equals(2));
 
-    launcher.lancarErro = true;
+    launcher.erroSimulado = Exception('Falha URL');
     expect(await vm.processarToqueLink('https://arestaclimb.com'), isFalse);
 
     vm.registrarAberturaPoliticaPrivacidade();

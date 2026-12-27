@@ -20,7 +20,6 @@ import 'package:frontend/services/http/sync_armazenamento.dart';
 import 'package:frontend/services/http/sync_dinamico_service.dart';
 import 'package:frontend/services/http/sync_rede.dart';
 import 'package:frontend/services/http/sync_service.dart';
-import 'package:http/testing.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/pages/setor.dart';
 import 'package:frontend/pages/tela_splash_inicial.dart';
@@ -44,28 +43,14 @@ import 'package:frontend/widgets/verificador_versao_app.dart';
 import 'package:frontend/widgets/bottom_sheets/modal_croqui_sem_conexao.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'fakes/cliente_http_fake.dart';
 import 'fakes/telemetria_service_fake.dart';
 import 'fakes/geolocator_platform_fake.dart';
 import 'fakes/workmanager_fake.dart';
 import 'services/autenticacao/servico_autenticacao_fake.dart';
 import 'package:geolocator/geolocator.dart';
-
-class MockAssetBundle extends Fake implements AssetBundle {
-  final Map<String, String> mockFiles;
-
-  MockAssetBundle(this.mockFiles);
-
-  @override
-  Future<String> loadString(String key, {bool cache = true}) async {
-    if (mockFiles.containsKey(key)) {
-      return mockFiles[key]!;
-    }
-    throw FlutterError('Unable to load asset: $key');
-  }
-}
-
+import 'fakes/path_provider_platform_fake.dart';
+import 'fakes/asset_bundle_fake.dart';
 class FakeRemoteConfigService extends Fake
     with ChangeNotifier
     implements RemoteConfigService {
@@ -100,20 +85,6 @@ class FakeRemoteConfigService extends Fake
   @override
   Future<void> initialize() async {}
 }
-
-class MockPathProviderPlatform extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String tempPath;
-  MockPathProviderPlatform(this.tempPath);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => tempPath;
-  @override
-  Future<String?> getApplicationSupportPath() async => tempPath;
-  @override
-  Future<String?> getLibraryPath() async => tempPath;
-}
-
 class _DatasetRepositoryRastreador extends DatasetRepository {
   int chamadasInit = 0;
   int chamadasNotificarSessaoOnline = 0;
@@ -184,14 +155,6 @@ class _ImageCacheRastreadorMain extends ImageCache {
     super.clearLiveImages();
   }
 }
-
-class _Fake304HttpClient extends http.BaseClient {
-  @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) async {
-    return http.StreamedResponse(const Stream.empty(), 304);
-  }
-}
-
 class _SyncServiceRedeControlada extends SyncService {
   Completer<bool>? verificacaoRedePendente;
 
@@ -216,7 +179,7 @@ void main() {
 
   setUp(() async {
     tempDir = await Directory.systemTemp.createTemp('main_test_');
-    PathProviderPlatform.instance = MockPathProviderPlatform(tempDir.path);
+    PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
     GeolocatorPlatform.instance = GeolocatorPlatformFake();
     mockEditor = EditorDeCroqui();
     mockRepo = DatasetRepository(editorDeCroqui: mockEditor);
@@ -645,7 +608,7 @@ void main() {
 
       final fakeSync = SyncService(
         datasetRepository: mockRepo,
-        client: ClienteHttpAresta.paraTestes(_Fake304HttpClient()),
+        client: ClienteHttpAresta.paraTestes(ClienteHttpFake(respostaPadrao: http.Response('', 304))),
       );
       fakeSync.syncStatus.value = SyncStatus.updated;
 
@@ -735,7 +698,7 @@ void main() {
         needsMigration: false,
         remoteConfigService: FakeRemoteConfigService(),
         acceptedLegalVersion: 0,
-        assetBundle: MockAssetBundle({
+        assetBundle: AssetBundleFake(textosIniciais: {
           'legal/repo/public/docs/termos-de-uso.md': 'Terms',
           'legal/repo/public/docs/politica-de-privacidade.md': 'Privacy',
         }),
@@ -786,7 +749,7 @@ void main() {
           needsMigration: false,
           remoteConfigService: FakeRemoteConfigService(),
           acceptedLegalVersion: outdatedVersion,
-          assetBundle: MockAssetBundle({
+          assetBundle: AssetBundleFake(textosIniciais: {
             'legal/repo/public/docs/termos-de-uso.md': 'Terms',
             'legal/repo/public/docs/politica-de-privacidade.md': 'Privacy',
           }),
@@ -1520,7 +1483,7 @@ void main() {
       final indiceBytes =
           IndiceDinamico(geradoEm: '2026-12-19T15:00:00Z').writeToBuffer();
       final clienteFake = ClienteHttpAresta.paraTestes(
-        MockClient((req) async {
+        ClienteHttpFake.comRequisicao((req) async {
           chamadasDinamico++;
           return http.Response.bytes(
             indiceBytes,
@@ -1617,7 +1580,7 @@ void main() {
       // Troca da instância de syncDinamicoService em didUpdateWidget cancela o antigo e agenda o novo
       var chamadasDinamico2 = 0;
       final clienteFake2 = ClienteHttpAresta.paraTestes(
-        MockClient((req) async {
+        ClienteHttpFake.comRequisicao((req) async {
           chamadasDinamico2++;
           return http.Response.bytes(
             indiceBytes,
@@ -1687,7 +1650,7 @@ void main() {
       // Corrida resumed -> paused enquanto isNetworkDisabled() aguarda NÃO reativa timer em background!
       var chamadasCorrida = 0;
       final clienteCorrida = ClienteHttpAresta.paraTestes(
-        MockClient((req) async {
+        ClienteHttpFake.comRequisicao((req) async {
           chamadasCorrida++;
           return http.Response.bytes(
             indiceBytes,
@@ -1757,7 +1720,7 @@ void main() {
       final dirTmp = Directory('${tempDir.path}/tmp_termos')
         ..createSync(recursive: true);
       final clienteDinamico = ClienteHttpAresta.paraTestes(
-        MockClient((req) async {
+        ClienteHttpFake.comRequisicao((req) async {
           chamadasDinamico++;
           return http.Response.bytes(
             IndiceDinamico(geradoEm: '2026-12-22T10:00:00Z').writeToBuffer(),
@@ -1792,7 +1755,7 @@ void main() {
           needsMigration: false,
           remoteConfigService: FakeRemoteConfigService(),
           acceptedLegalVersion: 0,
-          assetBundle: MockAssetBundle({
+          assetBundle: AssetBundleFake(textosIniciais: {
             'legal/repo/public/docs/termos-de-uso.md': '# Termos',
             'legal/repo/public/docs/politica-de-privacidade.md': '# Política',
           }),

@@ -7,10 +7,10 @@ import 'package:frontend/services/firebase/remote_config.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/view/view_models/verificador_versao_app_view_model.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import '../../fakes/firebase_remote_config_fake.dart';
 import '../../fakes/telemetria_service_fake.dart';
+import '../../fakes/plataforma_lancador_url_fake.dart';
 
 class _RemoteVersaoFake extends Fake
     with ChangeNotifier
@@ -32,28 +32,15 @@ class _RemoteVersaoFake extends Fake
 
   void notificar() => notifyListeners();
 }
-
-class _LauncherVersaoFake extends Fake
-    with MockPlatformInterfaceMixin
-    implements UrlLauncherPlatform {
-  String? ultimaUrl;
-
-  @override
-  Future<bool> launchUrl(String url, LaunchOptions options) async {
-    ultimaUrl = url;
-    return true;
-  }
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late TelemetriaServiceFake telemetria;
-  late _LauncherVersaoFake launcher;
+  late PlataformaLancadorUrlFake launcher;
 
   setUp(() {
     telemetria = TelemetriaServiceFake();
-    launcher = _LauncherVersaoFake();
+    launcher = PlataformaLancadorUrlFake();
     TelemetryService.instance = telemetria;
     UrlLauncherPlatform.instance = launcher;
     PackageInfo.setMockInitialValues(

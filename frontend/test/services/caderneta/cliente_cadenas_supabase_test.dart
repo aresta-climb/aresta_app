@@ -8,7 +8,7 @@ import 'package:frontend/data/modelos/cadena.dart';
 import 'package:frontend/data/modelos/tipo_ascensao.dart';
 import 'package:frontend/services/caderneta/cliente_cadenas_supabase.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
-import 'package:http/testing.dart';
+import '../../fakes/cliente_http_fake.dart';
 
 void main() {
   late HttpServer servidor;
@@ -159,7 +159,7 @@ void main() {
     Uri? uriPadrao;
     final padrao = ClienteCadenasSupabase(
       clienteHttp: ClienteHttpAresta.paraTestes(
-        MockClient((req) async {
+        ClienteHttpFake.comRequisicao((req) async {
           uriPadrao = req.url;
           return Response('[]', 200);
         }),

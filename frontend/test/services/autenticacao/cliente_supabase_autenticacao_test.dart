@@ -10,7 +10,8 @@ import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/autenticacao/tradutor_erros_autenticacao.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
+import '../../fakes/autenticador_nativo_fake.dart';
+import '../../fakes/cliente_http_fake.dart';
 
 String _construirJwtComNonce(String sub, String rawNonce) {
   final header = base64UrlEncode(utf8.encode('{"alg":"RS256","typ":"JWT"}'))
@@ -25,38 +26,6 @@ String _construirJwtComNonce(String sub, String rawNonce) {
   ).replaceAll('=', '');
   return '$header.$payload.assinatura';
 }
-
-class _FakeAutenticadorNativo implements AutenticadorNativo {
-  CredencialNativaOAuth? Function(String rawNonce)? geradorGoogle;
-  CredencialNativaOAuth? Function(String rawNonce)? geradorApple;
-  String? ultimoRawNonceGoogle;
-  String? ultimoWebClientIdGoogle;
-  String? ultimoIosClientIdGoogle;
-  String? ultimoRawNonceApple;
-
-  _FakeAutenticadorNativo({this.geradorGoogle, this.geradorApple});
-
-  @override
-  Future<CredencialNativaOAuth?> solicitarCredencialGoogle({
-    required String rawNonce,
-    required String webClientId,
-    required String iosClientId,
-  }) async {
-    ultimoRawNonceGoogle = rawNonce;
-    ultimoWebClientIdGoogle = webClientId;
-    ultimoIosClientIdGoogle = iosClientId;
-    return geradorGoogle?.call(rawNonce);
-  }
-
-  @override
-  Future<CredencialNativaOAuth?> solicitarCredencialApple({
-    required String rawNonce,
-  }) async {
-    ultimoRawNonceApple = rawNonce;
-    return geradorApple?.call(rawNonce);
-  }
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -70,7 +39,7 @@ void main() {
     test('solicitarCodigoOtpEmail e verificarCodigoOtpEmail realizam fluxo Magic Code 6 a 8 dígitos, expõem segundosCooldownServidor e não fabricam nome padrão', () async {
       final requisicoes = <http.Request>[];
       final clienteHttp = ClienteHttpAresta.paraTestes(
-        MockClient((request) async {
+        ClienteHttpFake.comRequisicao((request) async {
           requisicoes.add(request);
           if (request.url.path.endsWith('/auth/v1/otp')) {
             final body = jsonDecode(request.body) as Map<String, dynamic>;
@@ -257,7 +226,7 @@ void main() {
       Map<String, dynamic>? ultimoCorpoIdToken;
       var rejeitarAudience = false;
       final clienteHttp = ClienteHttpAresta.paraTestes(
-        MockClient((request) async {
+        ClienteHttpFake.comRequisicao((request) async {
           if (request.url.path.endsWith('/auth/v1/token') &&
               request.url.queryParameters['grant_type'] == 'id_token') {
             ultimoCorpoIdToken =
@@ -286,7 +255,7 @@ void main() {
         }),
       );
 
-      final fakeNativo = _FakeAutenticadorNativo(
+      final fakeNativo = AutenticadorNativoFake(
         geradorGoogle: (rawNonce) => CredencialNativaOAuth(
           idToken: _construirJwtComNonce('sub-google', rawNonce),
           nonce: rawNonce,
@@ -400,7 +369,7 @@ void main() {
     test('autenticarAppleOAuth valida id_token nativo + nonce SHA-256, trata cancelamento silencioso e falha rápido sem navegador', () async {
       var desabilitarProvedor = false;
       final clienteHttp = ClienteHttpAresta.paraTestes(
-        MockClient((request) async {
+        ClienteHttpFake.comRequisicao((request) async {
           if (request.url.path.endsWith('/auth/v1/token') &&
               request.url.queryParameters['grant_type'] == 'id_token') {
             if (desabilitarProvedor) {
@@ -432,7 +401,7 @@ void main() {
         }),
       );
 
-      final fakeNativo = _FakeAutenticadorNativo(
+      final fakeNativo = AutenticadorNativoFake(
         geradorApple: (rawNonce) => CredencialNativaOAuth(
           idToken: _construirJwtComNonce('sub-apple', rawNonce),
           nonce: rawNonce,
@@ -507,7 +476,7 @@ void main() {
 
       final hostsMidia = <String>[];
       final clienteHttp = ClienteHttpAresta.paraTestes(
-        MockClient((request) async {
+        ClienteHttpFake.comRequisicao((request) async {
           if (request.url.path == '/api/v1/perfil/midia/avatar.webp') {
             hostsMidia.add(request.url.origin);
             return http.Response(
@@ -588,7 +557,7 @@ void main() {
 
     test('renovarSessaoComRefreshToken e garantirLinhaPerfisSincronizada renovam JWT e reconciliam public.perfis', () async {
       final clienteHttp = ClienteHttpAresta.paraTestes(
-        MockClient((request) async {
+        ClienteHttpFake.comRequisicao((request) async {
           if (request.url.path.endsWith('/auth/v1/token') &&
               request.url.queryParameters['grant_type'] == 'refresh_token') {
             final body = jsonDecode(request.body) as Map<String, dynamic>;
@@ -691,7 +660,7 @@ void main() {
     test('agendarExclusaoContaAutenticada, cancelarExclusaoContaAutenticada e encerrarSessaoRemota seguem contratos da PEA-0036', () async {
       final chamadas = <String>[];
       final clienteHttp = ClienteHttpAresta.paraTestes(
-        MockClient((request) async {
+        ClienteHttpFake.comRequisicao((request) async {
           chamadas.add('${request.method} ${request.url.path}${request.url.hasQuery ? '?${request.url.query}' : ''}');
           if (request.url.path.endsWith('/rest/v1/rpc/agendar_exclusao_minha_conta')) {
             if (request.headers['Authorization'] == 'Bearer jwt-pt404') {
@@ -859,7 +828,7 @@ void main() {
       final cliente = ClienteSupabaseAutenticacao(
         obterUrlSupabase: () => urlBase,
         clienteHttp: ClienteHttpAresta.paraTestes(
-          MockClient((req) async {
+          ClienteHttpFake.comRequisicao((req) async {
             uriRecebida = req.url;
             return http.Response('', 204);
           }),

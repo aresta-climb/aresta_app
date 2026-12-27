@@ -2,18 +2,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:frontend/view/function_library/mapa/marcador_mapa.dart';
-
-class _AssetBundleComFalha extends CachingAssetBundle {
-  @override
-  Future<ByteData> load(String key) async {
-    throw FlutterError('Asset não encontrado: $key');
-  }
-}
-
+import '../../../fakes/asset_bundle_fake.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -63,7 +55,7 @@ void main() {
       final descriptor = await criarBitmapMarcadorPino(
         'assets/inexistente.png',
         tamanho: 65,
-        bundle: _AssetBundleComFalha(),
+        bundle: AssetBundleFake(),
         aoFalharAsset: (mensagem, erro, stack) {
           mensagemCapturada = mensagem;
           erroCapturado = erro;

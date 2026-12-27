@@ -9,7 +9,7 @@ import 'package:frontend/data/modelos/interacao_via.dart';
 import 'package:frontend/data/modelos/item_fila_interacao.dart';
 import 'package:frontend/services/comunidade/cliente_interacoes_comunidade_supabase.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
-import 'package:http/testing.dart';
+import '../../fakes/cliente_http_fake.dart';
 
 void main() {
   late HttpServer servidor;
@@ -169,7 +169,7 @@ void main() {
       Uri? uriPadraoConsultada;
       final clientePadrao = ClienteInteracoesComunidadeSupabase(
         clienteHttp: ClienteHttpAresta.paraTestes(
-          MockClient((req) async {
+          ClienteHttpFake.comRequisicao((req) async {
             uriPadraoConsultada = req.url;
             return Response('[]', 200);
           }),

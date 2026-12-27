@@ -11,18 +11,7 @@ import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/view/view_models/card_croqui_view_model.dart';
 import 'package:frontend/widgets/card_pico.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
-
-class _MockPathProvider extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String path;
-  _MockPathProvider(this.path);
-  @override
-  Future<String?> getApplicationDocumentsPath() async => path;
-  @override
-  Future<String?> getTemporaryPath() async => path;
-}
-
+import '../fakes/path_provider_platform_fake.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory tempDir;
@@ -30,7 +19,7 @@ void main() {
   setUp(() async {
     EditorDeCroqui();
     tempDir = await Directory.systemTemp.createTemp('card_pico_test_');
-    PathProviderPlatform.instance = _MockPathProvider(tempDir.path);
+    PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
   });
 
   tearDown(() async {

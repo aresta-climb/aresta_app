@@ -5,7 +5,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -31,22 +30,7 @@ import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/theme/cores_app.dart';
-
-class _FakePathProviderPlatform extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String tempPath;
-  _FakePathProviderPlatform(this.tempPath);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => tempPath;
-  @override
-  Future<String?> getApplicationSupportPath() async => tempPath;
-  @override
-  Future<String?> getLibraryPath() async => tempPath;
-  @override
-  Future<String?> getTemporaryPath() async => '$tempPath/temp_cache';
-}
-
+import '../fakes/path_provider_platform_fake.dart';
 class DummyNavNode extends NavNode {
   const DummyNavNode();
 
@@ -68,7 +52,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       RepositorioCadernetaLocal.instancia = null;
       tempDir = await Directory.systemTemp.createTemp('construtor_view_arvore_test_');
-      PathProviderPlatform.instance = _FakePathProviderPlatform(tempDir.path);
+      PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path, caminhoTemporario: '${tempDir.path}/temp_cache');
       editor = EditorDeCroqui();
       repo = DatasetRepository(
         editorDeCroqui: editor,
