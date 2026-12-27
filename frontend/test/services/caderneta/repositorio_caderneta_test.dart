@@ -13,8 +13,8 @@ import 'package:frontend/services/caderneta/cliente_cadenas_supabase.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../autenticacao/servico_autenticacao_fake.dart';
-import 'cliente_cadenas_supabase_fake.dart';
+import '../../fakes/fabrica_servicos_reais_teste.dart';
+import '../../fakes/cliente_cadenas_supabase_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -365,14 +365,16 @@ void main() {
         preferencias: prefs,
         clienteCadenas: clienteFake,
       );
-      final authPadraoFake = ServicoAutenticacaoFake(repositorio: repoReaberto);
-      ServicoAutenticacaoLocal.instancia = authPadraoFake;
+      await repoReaberto.inicializar();
+      final authPadrao = await criarAutenticacaoRealTeste(
+        repositorio: repoReaberto,
+        instalarComoInstanciaGlobal: true,
+      );
       addTearDown(ServicoAutenticacaoLocal.redefinirParaTestes);
 
-      await repoReaberto.inicializar();
       await repoReaberto.sincronizarComNuvem();
 
-      expect(authPadraoFake.totalRenovacoesToken, greaterThanOrEqualTo(1));
+      expect(authPadrao.backend.totalRenovacoesToken, greaterThanOrEqualTo(1));
       final naNuvem = clienteFake.cadenasDaConta('uuid-atleta-1');
       expect(
         naNuvem.map((c) => c.id),

@@ -27,7 +27,7 @@ import 'package:frontend/theme/gerenciador_tema.dart';
 import 'package:frontend/widgets/verificador_versao_app.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import '../../fakes/gerenciador_notificacao_download_fake.dart';
+import '../../fakes/fabrica_servicos_reais_teste.dart';
 import '../../fakes/geolocator_platform_fake.dart';
 import '../../fakes/telemetria_service_fake.dart';
 import '../../fakes/plataforma_lancador_url_fake.dart';
@@ -491,7 +491,7 @@ void main() {
     setUp(() async {
       tempDir = await Directory.systemTemp.createTemp('settings_dialog_test_');
       PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
-      GerenciadorNotificacaoDownload.instancia = GerenciadorNotificacaoDownloadFake();
+      criarNotificacaoDownloadRealTeste(instalarComoInstanciaGlobal: true);
       GeolocatorPlatform.instance = GeolocatorPlatformFake();
 
       configService = EditorDeCroqui();
@@ -536,7 +536,7 @@ void main() {
           datasetRepository: datasetRepo,
           client: ClienteHttpAresta.paraTestes(mockHttpClient),
         );
-        testSyncService.mockIsolateSpawn = (entryPoint, args) async {
+        testSyncService.executorIsolateDownload = (entryPoint, args) async {
           args.sendPort.send(DownloadIsolateResult(
             filesToDelete: [],
             filesToRename: {},
@@ -833,7 +833,7 @@ void main() {
           datasetRepository: datasetRepo,
           client: ClienteHttpAresta.paraTestes(mockHttpClient),
         );
-        testSyncService.mockIsolateSpawn = (entryPoint, args) async {
+        testSyncService.executorIsolateDownload = (entryPoint, args) async {
           args.sendPort.send(DownloadIsolateResult(
             filesToDelete: [],
             filesToRename: {},

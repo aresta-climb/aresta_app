@@ -4,15 +4,15 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/services/autenticacao/armazenamento_seguro_sessao.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
-import '../../fakes/app_logger_fake.dart';
+import 'app_logger_fake.dart';
 import 'armazenamento_seguro_sessao_fake.dart';
 
 void main() {
-  late AppLoggerFake mockLogger;
+  late AppLoggerFake loggerFake;
 
   setUp(() {
-    mockLogger = AppLoggerFake();
-    AppLogger.instance = mockLogger;
+    loggerFake = AppLoggerFake();
+    AppLogger.instance = loggerFake;
   });
 
   tearDown(AppLogger.resetForTesting);
@@ -68,13 +68,13 @@ void main() {
 
       final lidoSobFalha = await fake.lerTokens();
       expect(lidoSobFalha.possuiTokens, isFalse);
-      expect(mockLogger.recordedErrors, hasLength(1));
+      expect(loggerFake.recordedErrors, hasLength(1));
 
       await fake.salvarTokens(accessToken: 'jwt_2', refreshToken: 'rt_2');
-      expect(mockLogger.recordedErrors, hasLength(2));
+      expect(loggerFake.recordedErrors, hasLength(2));
 
       await fake.limparTokens();
-      expect(mockLogger.recordedErrors, hasLength(3));
+      expect(loggerFake.recordedErrors, hasLength(3));
     });
   });
 }

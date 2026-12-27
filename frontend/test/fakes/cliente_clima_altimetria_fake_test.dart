@@ -199,7 +199,14 @@ void main() {
           atualizadoEm: DateTime.utc(2026, 11, 25, 12),
         );
         await arm.salvarHistoricoChuva(hist);
+        expect(arm.totalSalvamentosHistorico, equals(1));
+        expect(arm.totalLeiturasSnapshot, equals(3));
         expect((await arm.lerHistoricoChuva())!.registros.single.milimetros, 8.4);
+
+        arm.erroAoLer = StateError('falha leitura');
+        await expectLater(arm.lerSnapshot(), throwsStateError);
+        arm.erroAoSalvar = StateError('falha escrita');
+        await expectLater(arm.salvarSnapshot(s1), throwsStateError);
       },
     );
   });

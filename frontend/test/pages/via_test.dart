@@ -13,7 +13,6 @@ import 'package:frontend/application_managers/feedback/orquestrador_feedback.dar
 import 'package:frontend/aresta_api/proto/generated/beta.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/data/modelos/cadena.dart';
-import 'package:frontend/data/modelos/interacao_via.dart';
 import 'package:frontend/data/modelos/perfil_escalador.dart';
 import 'package:frontend/data/modelos/tipo_ascensao.dart';
 import 'package:frontend/data/modelos/tipo_feedback.dart';
@@ -40,7 +39,8 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:shared_preferences/shared_preferences.dart';
 import '../fakes/servico_compartilhamento_fake.dart';
 import '../fakes/telemetria_service_fake.dart';
-import '../services/comunidade/repositorio_interacoes_via_fake.dart';
+import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
+import '../fakes/fabrica_servicos_reais_teste.dart';
 import '../fakes/path_provider_platform_fake.dart';
 void main() {
   setUp(() {
@@ -98,9 +98,10 @@ void main() {
   });
 
   testWidgets('ViaPage permite reportar alerta pelo AppBar, exibe bolha vermelha flutuante e confirma Ainda está lá?', (tester) async {
-    final repoFake = RepositorioInteracoesViaFake();
+    final comunidade = await criarInteracoesViaRealTeste();
+    final repo = comunidade.repositorio;
     final escalada = Escalada(
-      uid: 'via-uid-alerta1',
+      uid: 'viaUidAlerta01',
       viaEsportiva: ViaEsportiva(
         nome: 'Via das Abelhas',
         dificuldade: GrauVia_GrauVia.BR_6SUP,
@@ -109,7 +110,7 @@ void main() {
     final vm = ViaViewModel(
       escalada: escalada,
       cragId: 'crag1',
-      repositorioInteracoes: repoFake,
+      repositorioInteracoes: repo,
     );
     addTearDown(vm.dispose);
 
@@ -160,7 +161,15 @@ void main() {
     Navigator.of(tester.element(find.text('✓ Reportado por você'))).pop();
     await tester.pumpAndSettle();
 
-    repoFake.autorIdSimulado = 'segundoEscalad1';
+    await comunidade.repositorioCaderneta.salvarPerfil(
+      PerfilEscalador(
+        autorIdPublico: 'segundoEscal01',
+        autorNomePublico: 'Segundo Escalador',
+        userId: 'usr_segundo',
+        accessToken: 'jwt_segundo',
+        perfilRemotoConfirmado: true,
+      ),
+    );
     await tester.tap(find.byKey(const Key('bolha_alerta_FAUNA')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('btn_confirmar_alerta_ativo')));
@@ -208,10 +217,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(BolhaEmojiAlertaVia), findsNothing);
     await tester.pump(const Duration(seconds: 5));
-    expect(repoFake.obterDadosEscalada('via-uid-alerta1').alertasAtivos, isEmpty);
+    expect(repo.obterDadosEscalada('viaUidAlerta01').alertasAtivos, isEmpty);
 
     // 5. Sem conta autenticada: reporte de alerta orienta login na aba Perfil e não há pílulas de voto direto
-    repoFake.autenticadoSimulado = false;
+    await comunidade.repositorioCaderneta.salvarPerfil(
+      PerfilEscalador(
+        autorIdPublico: 'segundoEscal01',
+        autorNomePublico: '',
+      ),
+    );
     await tester.tap(find.byKey(const Key('btn_reportar_alerta_via')));
     await tester.pumpAndSettle();
     expect(
@@ -504,9 +518,6 @@ void main() {
   });
 
   testWidgets('ViaPage atualiza consenso de grau e notas da comunidade ao registrar cadena com voto e beta público', (tester) async {
-    final repoFake = RepositorioInteracoesViaFake();
-    RepositorioInteracoesViaMemoria.instancia = repoFake;
-
     final prefs = await SharedPreferences.getInstance();
     final repoCaderneta = RepositorioCadernetaLocal(preferencias: prefs);
     await repoCaderneta.inicializar();
@@ -518,6 +529,12 @@ void main() {
         accessToken: 'jwt-mariana',
       ),
     );
+    final comunidade = await criarInteracoesViaRealTeste(
+      repositorioCaderneta: repoCaderneta,
+      instalarComoInstanciaGlobal: true,
+    );
+    final repo = comunidade.repositorio;
+    addTearDown(RepositorioInteracoesViaMemoria.redefinirParaTestes);
 
     final escalada = Escalada(
       uid: 'x8siJek3FiG3aB',
@@ -529,13 +546,13 @@ void main() {
     final viaVm = ViaViewModel(
       escalada: escalada,
       cragId: 'crag1',
-      repositorioInteracoes: repoFake,
+      repositorioInteracoes: repo,
     );
     final cadernetaVm = SecaoCadernetaViaViewModel(
       escalada: escalada,
       cragId: 'crag1',
       repositorio: repoCaderneta,
-      repositorioInteracoes: repoFake,
+      repositorioInteracoes: repo,
     );
     addTearDown(() {
       viaVm.dispose();
@@ -554,7 +571,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(repoFake.escaladasSincronizadas, contains('x8siJek3FiG3aB'));
+    expect(comunidade.leitorComunidade.consultas, contains('crag1'));
     expect(find.text('Sem votos'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('btn_registrar_cadena')));
@@ -601,16 +618,22 @@ void main() {
     expect(find.text('FLASH ★'), findsOneWidget);
 
     // Quando a via acumula 3 votos válidos, revela o grau comunitário estático (7b) e o gráfico
-    repoFake.semearDados(
-      'x8siJek3FiG3aB',
-      DadosComunidadeVia(
-        consensoGrau: const ConsensoGrauVia(
-          grauSugerido: '7b',
-          totalVotos: 3,
-          distribuicaoDeltas: {1: 3},
+    semearComunidadeEscaladaNoLeitor(
+      comunidade.leitorComunidade,
+      picoId: 'crag1',
+      escaladaUid: 'x8siJek3FiG3aB',
+      votosGrau: [
+        VotoGrauComunidade(
+          autorIdPublico: 'outroAutor0001',
+          deltaGrau: 1,
+          tipoAscensao: TipoAscensaoComunidade_Enum.A_VISTA,
         ),
-        comentarios: repoFake.obterDadosEscalada('x8siJek3FiG3aB').comentarios,
-      ),
+        VotoGrauComunidade(
+          autorIdPublico: 'outroAutor0002',
+          deltaGrau: 1,
+          tipoAscensao: TipoAscensaoComunidade_Enum.FLASH,
+        ),
+      ],
     );
     await tester.pumpAndSettle();
     expect(find.text('7b'), findsWidgets);

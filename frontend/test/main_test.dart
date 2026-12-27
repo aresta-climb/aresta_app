@@ -5,7 +5,6 @@ import 'dart:async';
 import 'dart:io';
 import 'package:feedback/feedback.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:frontend/services/firebase/remote_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +17,7 @@ import 'package:frontend/services/http/buscador_indice_etag.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:frontend/services/http/sync_armazenamento.dart';
 import 'package:frontend/services/http/sync_dinamico_service.dart';
+import 'package:frontend/services/http/sync_isolate.dart';
 import 'package:frontend/services/http/sync_rede.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/editor_croqui.dart';
@@ -46,98 +46,12 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'fakes/cliente_http_fake.dart';
 import 'fakes/telemetria_service_fake.dart';
 import 'fakes/geolocator_platform_fake.dart';
+import 'fakes/backend_auth_http_fake.dart';
 import 'fakes/workmanager_fake.dart';
-import 'services/autenticacao/servico_autenticacao_fake.dart';
 import 'package:geolocator/geolocator.dart';
 import 'fakes/path_provider_platform_fake.dart';
 import 'fakes/asset_bundle_fake.dart';
-class FakeRemoteConfigService extends Fake
-    with ChangeNotifier
-    implements RemoteConfigService {
-  final int _hardMinVersion;
-
-  FakeRemoteConfigService({int hardMinVersion = 0})
-    : _hardMinVersion = hardMinVersion;
-
-  @override
-  int get hardMinVersion => _hardMinVersion;
-
-  @override
-  int get recommendedVersion => 0;
-
-  @override
-  int get softMinVersion => 0;
-
-  @override
-  int getInt(String key) => 0;
-  @override
-  bool getBool(String key) => false;
-  @override
-  String getString(String key) => "";
-
-  final String _iosUrl = "";
-  @override
-  String get storeUrlIos => _iosUrl;
-
-  @override
-  void clearInitFuture() {}
-
-  @override
-  Future<void> initialize() async {}
-}
-class _DatasetRepositoryRastreador extends DatasetRepository {
-  int chamadasInit = 0;
-  int chamadasNotificarSessaoOnline = 0;
-  String? ultimoPicoNotificado;
-  Future<void> Function()? aoInicializar;
-
-  _DatasetRepositoryRastreador({required super.editorDeCroqui});
-
-  @override
-  Future<void> init() async {
-    chamadasInit++;
-    final callback = aoInicializar;
-    if (callback != null) {
-      await callback();
-    }
-  }
-
-  @override
-  void notificarAtualizacaoSessaoOnline(String picoId) {
-    chamadasNotificarSessaoOnline++;
-    ultimoPicoNotificado = picoId;
-    super.notificarAtualizacaoSessaoOnline(picoId);
-  }
-}
-
-class _SyncServiceRastreador extends SyncService {
-  int chamadasSyncIndex = 0;
-  bool? ultimoAuto;
-  bool? ultimoForceBypassCache;
-  bool precisaMigracao = false;
-  Future<List<String>> Function({bool auto, bool forceBypassCache})?
-      aoSincronizarIndice;
-
-  _SyncServiceRastreador({required super.datasetRepository});
-
-  @override
-  Future<bool> checkNeedsMigration() async => precisaMigracao;
-
-  @override
-  Future<List<String>> syncIndex({
-    bool auto = true,
-    bool forceBypassCache = false,
-  }) async {
-    chamadasSyncIndex++;
-    ultimoAuto = auto;
-    ultimoForceBypassCache = forceBypassCache;
-    final callback = aoSincronizarIndice;
-    if (callback != null) {
-      return callback(auto: auto, forceBypassCache: forceBypassCache);
-    }
-    return <String>[];
-  }
-}
+import 'fakes/fabrica_servicos_reais_teste.dart';
 
 class _ImageCacheRastreadorMain extends ImageCache {
   int chamadasClear = 0;
@@ -153,20 +67,6 @@ class _ImageCacheRastreadorMain extends ImageCache {
   void clearLiveImages() {
     chamadasClearLiveImages++;
     super.clearLiveImages();
-  }
-}
-class _SyncServiceRedeControlada extends SyncService {
-  Completer<bool>? verificacaoRedePendente;
-
-  _SyncServiceRedeControlada({required super.datasetRepository});
-
-  @override
-  Future<bool> isNetworkDisabled() async {
-    final pendente = verificacaoRedePendente;
-    if (pendente != null) {
-      return pendente.future;
-    }
-    return false;
   }
 }
 
@@ -226,7 +126,7 @@ void main() {
           datasetRepo: mockRepo,
           syncService: mockSync,
           needsMigration: false,
-          remoteConfigService: FakeRemoteConfigService(),
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
           acceptedLegalVersion: 0,
         ),
       );
@@ -240,35 +140,60 @@ void main() {
   test(
     'setupAppServices awaits datasetRepo.init() before calling syncIndex',
     () async {
-      bool initCalled = false;
-      final repoRastreador = _DatasetRepositoryRastreador(
-        editorDeCroqui: EditorDeCroqui(),
-      )
-        ..aoInicializar = () async {
-          await Future<void>.delayed(const Duration(milliseconds: 50));
-          initCalled = true;
-        };
-      final syncRastreador = _SyncServiceRastreador(
-        datasetRepository: repoRastreador,
-      )
-        ..aoSincronizarIndice = ({bool auto = true, bool forceBypassCache = false}) async {
-          expect(
-            initCalled,
-            isTrue,
-            reason: 'init() should be awaited before syncIndex()',
-          );
-          return <String>[];
-        };
+      SharedPreferences.setMockInitialValues({
+        'cached_data_version': NetworkConstants.kDataVersion,
+      });
+      var datasetJaInicializadoNoSync = false;
+      var chamadasIndice = 0;
+      final requisicaoIndiceRecebida = Completer<void>();
+      late DatasetRepository repoReal;
+
+      final bundle = await criarSyncEDatasetReaisTeste(
+        prefixoDir: 'main_setup_order_',
+        clienteHttp: ClienteHttpFake.comRequisicao((req) async {
+          if (req.url.path.endsWith('indice.binarypb')) {
+            chamadasIndice++;
+            datasetJaInicializadoNoSync =
+                repoReal.activeDataset.value?.availablePicos.any(
+                  (p) => p.id == 'pico_pre_init',
+                ) ??
+                false;
+            if (!requisicaoIndiceRecebida.isCompleted) {
+              requisicaoIndiceRecebida.complete();
+            }
+            return http.Response('', 304);
+          }
+          return http.Response('Não encontrado', 404);
+        }),
+      );
+      addTearDown(bundle.limpar);
+      repoReal = bundle.datasetRepo;
+
+      final indiceLocal = Indice(
+        croquis: [
+          ResumoCroqui(id: 'pico_pre_init', nome: 'Pico Pré Init'),
+        ],
+      );
+      final arquivoIndice = File(
+        bundle.editor.indicePath(bundle.dirTemp.path),
+      )..createSync(recursive: true);
+      arquivoIndice.writeAsBytesSync(indiceLocal.writeToBuffer());
 
       final result = await setupAppServices(
-        repoRastreador,
-        syncRastreador,
+        bundle.datasetRepo,
+        bundle.syncService,
         workmanager: WorkmanagerFake(),
       );
+      await requisicaoIndiceRecebida.future.timeout(const Duration(seconds: 2));
+      await bundle.syncService.tarefaMidiasEmSegundoPlano;
 
       expect(result, isFalse);
-      expect(repoRastreador.chamadasInit, 1);
-      expect(syncRastreador.chamadasSyncIndex, 1);
+      expect(chamadasIndice, 1);
+      expect(
+        datasetJaInicializadoNoSync,
+        isTrue,
+        reason: 'init() should be awaited before syncIndex()',
+      );
     },
   );
 
@@ -280,7 +205,7 @@ void main() {
           datasetRepo: mockRepo,
           syncService: mockSync,
           needsMigration: false,
-          remoteConfigService: FakeRemoteConfigService(),
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
           acceptedLegalVersion: kLegalVersion,
         ),
       );
@@ -311,7 +236,7 @@ void main() {
           datasetRepo: mockRepo,
           syncService: mockSync,
           needsMigration: false,
-          remoteConfigService: FakeRemoteConfigService(),
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
           acceptedLegalVersion: outdatedVersion,
         ),
       );
@@ -334,7 +259,7 @@ void main() {
         datasetRepo: mockRepo,
         syncService: mockSync,
         needsMigration: false,
-        remoteConfigService: FakeRemoteConfigService(),
+        remoteConfigService: criarRemoteConfigRealTeste().servico,
         acceptedLegalVersion: kLegalVersion,
       ),
     );
@@ -366,7 +291,7 @@ void main() {
           datasetRepo: mockRepo,
           syncService: mockSync,
           needsMigration: false,
-          remoteConfigService: FakeRemoteConfigService(),
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
           acceptedLegalVersion: kLegalVersion,
         ),
       );
@@ -400,7 +325,7 @@ void main() {
           datasetRepo: mockRepo,
           syncService: mockSync,
           needsMigration: false,
-          remoteConfigService: FakeRemoteConfigService(),
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
           acceptedLegalVersion: kLegalVersion,
         ),
       );
@@ -426,7 +351,7 @@ void main() {
           datasetRepo: mockRepo,
           syncService: mockSync,
           needsMigration: false,
-          remoteConfigService: FakeRemoteConfigService(),
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
           acceptedLegalVersion: kLegalVersion,
         ),
       );
@@ -452,7 +377,7 @@ void main() {
           datasetRepo: mockRepo,
           syncService: mockSync,
           needsMigration: false,
-          remoteConfigService: FakeRemoteConfigService(),
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
           acceptedLegalVersion: kLegalVersion,
         ),
       );
@@ -478,7 +403,7 @@ void main() {
           datasetRepo: mockRepo,
           syncService: mockSync,
           needsMigration: false,
-          remoteConfigService: FakeRemoteConfigService(),
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
           acceptedLegalVersion: kLegalVersion,
         ),
       );
@@ -506,7 +431,7 @@ void main() {
           datasetRepo: mockRepo,
           syncService: mockSync,
           needsMigration: false,
-          remoteConfigService: FakeRemoteConfigService(),
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
           acceptedLegalVersion: kLegalVersion,
         ),
       );
@@ -532,7 +457,7 @@ void main() {
           datasetRepo: mockRepo,
           syncService: mockSync,
           needsMigration: false,
-          remoteConfigService: FakeRemoteConfigService(),
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
           acceptedLegalVersion: kLegalVersion,
         ),
       );
@@ -560,7 +485,7 @@ void main() {
           datasetRepo: mockRepo,
           syncService: mockSync,
           needsMigration: false,
-          remoteConfigService: FakeRemoteConfigService(),
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
           acceptedLegalVersion: kLegalVersion,
         ),
       );
@@ -626,7 +551,7 @@ void main() {
           datasetRepo: mockRepo,
           syncService: fakeSync,
           needsMigration: false,
-          remoteConfigService: FakeRemoteConfigService(),
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
           acceptedLegalVersion: kLegalVersion,
         ),
       );
@@ -671,7 +596,7 @@ void main() {
           datasetRepo: mockRepo,
           syncService: mockSync,
           needsMigration: false,
-          remoteConfigService: FakeRemoteConfigService(),
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
           acceptedLegalVersion: kLegalVersion,
         ),
       );
@@ -696,7 +621,7 @@ void main() {
         datasetRepo: mockRepo,
         syncService: mockSync,
         needsMigration: false,
-        remoteConfigService: FakeRemoteConfigService(),
+        remoteConfigService: criarRemoteConfigRealTeste().servico,
         acceptedLegalVersion: 0,
         assetBundle: AssetBundleFake(textosIniciais: {
           'legal/repo/public/docs/termos-de-uso.md': 'Terms',
@@ -747,7 +672,7 @@ void main() {
           datasetRepo: mockRepo,
           syncService: mockSync,
           needsMigration: false,
-          remoteConfigService: FakeRemoteConfigService(),
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
           acceptedLegalVersion: outdatedVersion,
           assetBundle: AssetBundleFake(textosIniciais: {
             'legal/repo/public/docs/termos-de-uso.md': 'Terms',
@@ -800,7 +725,7 @@ void main() {
           datasetRepo: mockRepo,
           syncService: mockSync,
           needsMigration: true,
-          remoteConfigService: FakeRemoteConfigService(),
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
           acceptedLegalVersion: kLegalVersion,
         ),
       );
@@ -821,7 +746,7 @@ void main() {
           datasetRepo: mockRepo,
           syncService: mockSync,
           needsMigration: true,
-          remoteConfigService: FakeRemoteConfigService(),
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
           acceptedLegalVersion: 0, // Not accepted yet
         ),
       );
@@ -914,38 +839,64 @@ void main() {
     });
 
     test('registrarOuvintesLiveReload deve sincronizar indice sem chamada redundante a datasetRepo.init() quando eventoLiveReload emitir', () async {
-      final editorLocal = EditorDeCroqui();
-      final datasetRastreador = _DatasetRepositoryRastreador(
-        editorDeCroqui: editorLocal,
+      final requisicoesIndice = <Uri>[];
+      final bundle = await criarSyncEDatasetReaisTeste(
+        prefixoDir: 'main_live_reload_sync_',
+        clienteHttp: ClienteHttpFake.comRequisicao((req) async {
+          if (req.url.path.endsWith('indice.binarypb')) {
+            requisicoesIndice.add(req.url);
+            return http.Response('', 304);
+          }
+          return http.Response('Não encontrado', 404);
+        }),
       );
-      final syncRastreador = _SyncServiceRastreador(
-        datasetRepository: datasetRastreador,
+      addTearDown(bundle.limpar);
+      bundle.datasetRepo.activeDataset.value = ConjuntoDadosCroqui(
+        picosBaixados: const [],
+        picosDisponiveis: const [
+          ResumoPico(id: 'marcador_memoria', nome: 'Marcador Memória', local: 'MG'),
+        ],
       );
 
-      registrarOuvintesLiveReload(editorLocal, datasetRastreador, syncRastreador);
+      registrarOuvintesLiveReload(
+        bundle.editor,
+        bundle.datasetRepo,
+        bundle.syncService,
+      );
 
-      // Emite um evento de recarregamento
-      editorLocal.eventoLiveReload.value = LiveReloadEvent(
+      bundle.editor.eventoLiveReload.value = LiveReloadEvent(
         setorId: 'br_mg_ferros_setor1',
         timestamp: DateTime.now(),
       );
 
       await Future<void>.delayed(const Duration(milliseconds: 100));
+      await bundle.syncService.tarefaMidiasEmSegundoPlano;
 
-      expect(syncRastreador.chamadasSyncIndex, 1);
-      expect(syncRastreador.ultimoAuto, isFalse);
-      expect(syncRastreador.ultimoForceBypassCache, isTrue);
-      expect(datasetRastreador.chamadasInit, 0);
+      expect(requisicoesIndice, hasLength(1));
+      expect(requisicoesIndice.first.queryParameters.containsKey('t'), isTrue);
+      expect(bundle.syncService.lastSyncWasAuto.value, isFalse);
+      // Preservar o dataset populado em memória comprova que init() não foi chamado sobre disco vazio
+      expect(
+        bundle.datasetRepo.activeDataset.value?.availablePicos.any(
+          (p) => p.id == 'marcador_memoria',
+        ),
+        isTrue,
+      );
     });
 
     test('registrarOuvintesLiveReload deve recarregar croquis ativos em sessão online ao receber eventoLiveReload sem init redundante', () async {
-      final editorLocal = EditorDeCroqui();
-      final datasetRastreador = _DatasetRepositoryRastreador(
-        editorDeCroqui: editorLocal,
+      final requisicoesIndice = <Uri>[];
+      final bundle = await criarSyncEDatasetReaisTeste(
+        prefixoDir: 'main_live_reload_online_',
+        clienteHttp: ClienteHttpFake.comRequisicao((req) async {
+          if (req.url.path.endsWith('indice.binarypb')) {
+            requisicoesIndice.add(req.url);
+            return http.Response('', 304);
+          }
+          return http.Response('Não encontrado', 404);
+        }),
       );
-      final syncRastreador = _SyncServiceRastreador(
-        datasetRepository: datasetRastreador,
-      );
+      addTearDown(bundle.limpar);
       final clienteOnlineFake = ClienteHttpFake(
         manipulador: (_) async => http.Response.bytes(
           Croqui(id: 'pico_online_1', nome: 'Pico Recarregado').writeToBuffer(),
@@ -954,76 +905,89 @@ void main() {
       );
       final servicoOnlineReal = ServicoCroquiOnline(
         client: ClienteHttpAresta.paraTestes(clienteOnlineFake),
-        sessaoOnline: datasetRastreador.gerenciadorSessaoOnline,
+        sessaoOnline: bundle.datasetRepo.gerenciadorSessaoOnline,
         caminhoCacheVolatil: '${tempDir.path}/live_online_cache',
       );
       addTearDown(servicoOnlineReal.dispose);
 
-      datasetRastreador.gerenciadorSessaoOnline.registrarCroquiOnline(
+      bundle.datasetRepo.gerenciadorSessaoOnline.registrarCroquiOnline(
         'pico_online_1',
         Croqui(id: 'pico_online_1'),
       );
-      datasetRastreador.activeDataset.value = ConjuntoDadosCroqui(
+      bundle.datasetRepo.activeDataset.value = ConjuntoDadosCroqui(
         picosBaixados: [],
         picosDisponiveis: [
           {'id': 'pico_online_1', 'url': 'https://servidor.com/croqui.binarypb'},
         ],
       );
+      var notificacoesDataset = 0;
+      bundle.datasetRepo.activeDataset.addListener(() => notificacoesDataset++);
 
       registrarOuvintesLiveReload(
-        editorLocal,
-        datasetRastreador,
-        syncRastreador,
+        bundle.editor,
+        bundle.datasetRepo,
+        bundle.syncService,
         servicoCroquiOnline: servicoOnlineReal,
       );
 
-      editorLocal.eventoLiveReload.value = LiveReloadEvent(
+      bundle.editor.eventoLiveReload.value = LiveReloadEvent(
         setorId: 'setor_1',
         timestamp: DateTime.now(),
       );
 
       await Future<void>.delayed(const Duration(milliseconds: 100));
+      await bundle.syncService.tarefaMidiasEmSegundoPlano;
 
-      expect(syncRastreador.chamadasSyncIndex, 1);
-      expect(syncRastreador.ultimoAuto, isFalse);
-      expect(syncRastreador.ultimoForceBypassCache, isTrue);
-      expect(datasetRastreador.chamadasInit, 0);
+      expect(requisicoesIndice, hasLength(1));
+      expect(requisicoesIndice.first.queryParameters.containsKey('t'), isTrue);
+      expect(bundle.syncService.lastSyncWasAuto.value, isFalse);
       expect(clienteOnlineFake.requisicoes, hasLength(1));
       expect(
         clienteOnlineFake.requisicoes.first.url.toString(),
         startsWith('https://servidor.com/croqui.binarypb?t='),
       );
-      expect(datasetRastreador.chamadasNotificarSessaoOnline, 1);
-      expect(datasetRastreador.ultimoPicoNotificado, 'pico_online_1');
+      expect(notificacoesDataset, greaterThanOrEqualTo(1));
+      expect(
+        bundle.datasetRepo.gerenciadorSessaoOnline
+            .obterCroquiOnline('pico_online_1')
+            ?.nome,
+        'Pico Recarregado',
+      );
     });
 
     test('registrarOuvintesLiveReload deve purgar cache inativo do Flutter via clear() sem invocar clearLiveImages() ao receber eventoLiveReload', () async {
-      final editorLocal = EditorDeCroqui();
-      final datasetRastreador = _DatasetRepositoryRastreador(
-        editorDeCroqui: editorLocal,
+      final requisicoesIndice = <Uri>[];
+      final bundle = await criarSyncEDatasetReaisTeste(
+        prefixoDir: 'main_live_reload_cache_',
+        clienteHttp: ClienteHttpFake.comRequisicao((req) async {
+          if (req.url.path.endsWith('indice.binarypb')) {
+            requisicoesIndice.add(req.url);
+            return http.Response('', 304);
+          }
+          return http.Response('Não encontrado', 404);
+        }),
       );
-      final syncRastreador = _SyncServiceRastreador(
-        datasetRepository: datasetRastreador,
-      );
+      addTearDown(bundle.limpar);
       final imageCacheRastreador = _ImageCacheRastreadorMain();
 
       registrarOuvintesLiveReload(
-        editorLocal,
-        datasetRastreador,
-        syncRastreador,
+        bundle.editor,
+        bundle.datasetRepo,
+        bundle.syncService,
         imageCache: imageCacheRastreador,
       );
 
-      editorLocal.eventoLiveReload.value = LiveReloadEvent(
+      bundle.editor.eventoLiveReload.value = LiveReloadEvent(
         setorId: 'setor_1',
         timestamp: DateTime.now(),
       );
 
       await Future<void>.delayed(const Duration(milliseconds: 100));
+      await bundle.syncService.tarefaMidiasEmSegundoPlano;
 
-      expect(syncRastreador.chamadasSyncIndex, 1);
-      expect(syncRastreador.ultimoAuto, isFalse);
-      expect(syncRastreador.ultimoForceBypassCache, isTrue);
+      expect(requisicoesIndice, hasLength(1));
+      expect(requisicoesIndice.first.queryParameters.containsKey('t'), isTrue);
+      expect(bundle.syncService.lastSyncWasAuto.value, isFalse);
       expect(imageCacheRastreador.chamadasClear, 1);
       expect(imageCacheRastreador.chamadasClearLiveImages, 0);
     });
@@ -1031,14 +995,6 @@ void main() {
     testWidgets(
       'Live Reload via WebSocket preserva estritamente a rolagem da tela ativa',
       (WidgetTester tester) async {
-        final editorLocal = EditorDeCroqui();
-        final datasetRastreador = _DatasetRepositoryRastreador(
-          editorDeCroqui: editorLocal,
-        );
-        final syncRastreador = _SyncServiceRastreador(
-          datasetRepository: datasetRastreador,
-        );
-
         final vias = List.generate(
           25,
           (i) => Escalada(viaEsportiva: ViaEsportiva(nome: 'Via $i')),
@@ -1050,53 +1006,94 @@ void main() {
         pico.setoresOuGrupos.add(
           SetorOuGrupo()..setor = (ArquivoSetor()..conteudo = setor),
         );
-        final croqui = Croqui();
+        final croqui = Croqui(id: 'crag1', nome: 'Pico Live', picos: [pico]);
 
-        datasetRastreador.activeDataset.value = ConjuntoDadosCroqui(
-          picosBaixados: [
-            {
-              'id': 'crag1',
-              'data': {'pico': pico, 'croqui': croqui},
-            },
-          ],
-          picosDisponiveis: [],
+        final setorAtualizado = Setor()
+          ..nome = 'Setor Live'
+          ..descricao = 'Nova descrição vinda do Live Reload'
+          ..escaladas.addAll(vias);
+        final picoAtualizado = Pico()..nome = 'Pico Live';
+        picoAtualizado.setoresOuGrupos.add(
+          SetorOuGrupo()..setor = (ArquivoSetor()..conteudo = setorAtualizado),
+        );
+        final croquiAtualizado = Croqui(
+          id: 'crag1',
+          nome: 'Pico Live',
+          picos: [picoAtualizado],
         );
 
-        syncRastreador.aoSincronizarIndice = ({
-          bool auto = true,
-          bool forceBypassCache = false,
-        }) async {
-          final setorAtualizado = Setor()
-            ..nome = 'Setor Live'
-            ..descricao = 'Nova descrição vinda do Live Reload'
-            ..escaladas.addAll(vias);
-          final picoAtualizado = Pico()..nome = 'Pico Live';
-          picoAtualizado.setoresOuGrupos.add(
-            SetorOuGrupo()..setor = (ArquivoSetor()..conteudo = setorAtualizado),
-          );
+        final indiceAtualizado = Indice(
+          croquis: [
+            ResumoCroqui(
+              id: 'crag1',
+              nome: 'Pico Live',
+              caminhoRelativo: 'picos/crag1/compilado.binarypb',
+              checksumSha256Croqui: 'c' * 64,
+            ),
+          ],
+        );
+        final bundle = await tester.runAsync(
+          () => criarSyncEDatasetReaisTeste(
+            prefixoDir: 'main_live_reload_scroll_',
+            clienteHttp: ClienteHttpFake.comRequisicao((req) async {
+              if (req.url.path.endsWith('indice.binarypb')) {
+                return http.Response.bytes(indiceAtualizado.writeToBuffer(), 200);
+              }
+              return http.Response('Não encontrado', 404);
+            }),
+          ),
+        );
+        addTearDown(bundle!.limpar);
 
-          datasetRastreador.activeDataset.value = ConjuntoDadosCroqui(
-            picosBaixados: [
-              {
-                'id': 'crag1',
-                'data': {'pico': picoAtualizado, 'croqui': croqui},
-              },
-            ],
-            picosDisponiveis: [],
+        final dirCrag = Directory(
+          '${bundle.editor.downloadsPath(bundle.dirTemp.path)}/crag1',
+        )..createSync(recursive: true);
+        File('${dirCrag.path}/compilado.binarypb')
+            .writeAsBytesSync(croqui.writeToBuffer());
+
+        bundle.datasetRepo.activeDataset.value = ConjuntoDadosCroqui(
+          picosBaixados: [
+            ResumoPico(
+              id: 'crag1',
+              nome: 'Pico Live',
+              local: 'MG',
+              isDownloaded: true,
+              pico: pico,
+              croqui: croqui,
+            ),
+          ],
+          picosDisponiveis: [
+            ResumoPico(
+              id: 'crag1',
+              nome: 'Pico Live',
+              local: 'MG',
+              isDownloaded: true,
+              pico: pico,
+              croqui: croqui,
+            ),
+          ],
+        );
+
+        bundle.syncService.executorIsolateDownload = (_, args) async {
+          args.sendPort.send(
+            DownloadIsolateResult(
+              filesToDelete: const [],
+              filesToRename: const {},
+              newPicoDataBytes: croquiAtualizado.writeToBuffer(),
+            ),
           );
-          return <String>[];
         };
 
         registrarOuvintesLiveReload(
-          editorLocal,
-          datasetRastreador,
-          syncRastreador,
+          bundle.editor,
+          bundle.datasetRepo,
+          bundle.syncService,
         );
 
         await tester.pumpWidget(
           MaterialApp(
             home: PageListenableBuilder(
-              datasetRepo: datasetRastreador,
+              datasetRepo: bundle.datasetRepo,
               cragId: 'crag1',
               setorNome: 'Setor Live',
               builder: (context, p, c, s, g, e) {
@@ -1120,13 +1117,18 @@ void main() {
         expect(posicaoAntes, greaterThan(180.0));
 
         // Dispara o evento de Live Reload
-        editorLocal.eventoLiveReload.value = LiveReloadEvent(
-          setorId: 'setor_1',
-          timestamp: DateTime.now(),
-        );
+        await tester.runAsync(() async {
+          bundle.editor.eventoLiveReload.value = LiveReloadEvent(
+            setorId: 'setor_1',
+            timestamp: DateTime.now(),
+          );
+          await Future<void>.delayed(const Duration(milliseconds: 80));
+          await bundle.syncService.tarefaMidiasEmSegundoPlano;
+        });
 
         await tester.pump(const Duration(milliseconds: 100));
         await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 5));
 
         final scrollableStateApos = tester.state<ScrollableState>(find.byType(Scrollable).first);
         expect(scrollableStateApos.position.pixels, equals(posicaoAntes));
@@ -1162,7 +1164,7 @@ void main() {
           datasetRepo: mockRepo,
           syncService: mockSync,
           needsMigration: false,
-          remoteConfigService: FakeRemoteConfigService(),
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
           acceptedLegalVersion: kLegalVersion,
         ),
       );
@@ -1195,7 +1197,7 @@ void main() {
           datasetRepo: mockRepo,
           syncService: mockSync,
           needsMigration: false,
-          remoteConfigService: FakeRemoteConfigService(),
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
           acceptedLegalVersion: kLegalVersion,
         ),
       );
@@ -1222,7 +1224,7 @@ void main() {
           datasetRepo: mockRepo,
           syncService: mockSync,
           needsMigration: false,
-          remoteConfigService: FakeRemoteConfigService(),
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
           acceptedLegalVersion: kLegalVersion,
         ),
       );
@@ -1267,7 +1269,7 @@ void main() {
           datasetRepo: mockRepo,
           syncService: mockSync,
           needsMigration: false,
-          remoteConfigService: FakeRemoteConfigService(),
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
           acceptedLegalVersion: kLegalVersion,
           resolucaoInicialColdStart: completerColdStart.future,
         ),
@@ -1331,7 +1333,7 @@ void main() {
           datasetRepo: mockRepo,
           syncService: mockSync,
           needsMigration: false,
-          remoteConfigService: FakeRemoteConfigService(),
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
           acceptedLegalVersion: kLegalVersion,
           resolucaoInicialColdStart: completerColdStart.future,
         ),
@@ -1374,7 +1376,7 @@ void main() {
           datasetRepo: mockRepo,
           syncService: mockSync,
           needsMigration: false,
-          remoteConfigService: FakeRemoteConfigService(),
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
           acceptedLegalVersion: kLegalVersion,
           resolucaoInicialColdStart: completerColdStart.future,
         ),
@@ -1408,7 +1410,7 @@ void main() {
           datasetRepo: mockRepo,
           syncService: mockSync,
           needsMigration: true,
-          remoteConfigService: FakeRemoteConfigService(),
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
           acceptedLegalVersion: kLegalVersion,
           resolucaoInicialColdStart: completerColdStart.future,
         ),
@@ -1437,7 +1439,7 @@ void main() {
           datasetRepo: mockRepo,
           syncService: mockSync,
           needsMigration: false,
-          remoteConfigService: FakeRemoteConfigService(),
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
           acceptedLegalVersion: kLegalVersion,
           resolucaoInicialColdStart: completerColdStart.future,
         ),
@@ -1523,7 +1525,7 @@ void main() {
           syncService: mockSync,
           syncDinamicoService: syncDinamico,
           needsMigration: false,
-          remoteConfigService: FakeRemoteConfigService(),
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
           acceptedLegalVersion: kLegalVersion,
         ),
       );
@@ -1613,7 +1615,7 @@ void main() {
           syncService: mockSync,
           syncDinamicoService: syncDinamico2,
           needsMigration: false,
-          remoteConfigService: FakeRemoteConfigService(),
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
           acceptedLegalVersion: kLegalVersion,
         ),
       );
@@ -1627,7 +1629,7 @@ void main() {
           syncService: mockSync,
           syncDinamicoService: syncDinamico2,
           needsMigration: true,
-          remoteConfigService: FakeRemoteConfigService(),
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
           acceptedLegalVersion: kLegalVersion,
         ),
       );
@@ -1676,11 +1678,34 @@ void main() {
         intervaloSincronizacao: const Duration(minutes: 10),
       );
       addTearDown(syncDinamicoCorrida.dispose);
-      final syncRedeAtrasada = _SyncServiceRedeControlada(
-        datasetRepository: mockRepo,
+      final completerRede = Completer<void>();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            const MethodChannel('dev.fluttercommunity.plus/package_info'),
+            (call) async {
+              await completerRede.future;
+              return <String, dynamic>{
+                'appName': 'Aresta',
+                'packageName': 'com.aresta.climb',
+                'version': '1.0.0',
+                'buildNumber': '10',
+                'buildSignature': '',
+              };
+            },
+          );
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(
+              const MethodChannel('dev.fluttercommunity.plus/package_info'),
+              null,
+            ),
       );
-      final completerRede = Completer<bool>();
-      syncRedeAtrasada.verificacaoRedePendente = completerRede;
+      final rcRedeAtrasada = criarRemoteConfigRealTeste(softMinVersion: 1);
+      final syncRedeAtrasada = SyncService(
+        datasetRepository: mockRepo,
+        remoteConfigService: rcRedeAtrasada.servico,
+        registrarComoInstanciaGlobal: false,
+      );
 
       await tester.pumpWidget(
         MyApp(
@@ -1689,16 +1714,16 @@ void main() {
           syncService: syncRedeAtrasada,
           syncDinamicoService: syncDinamicoCorrida,
           needsMigration: false,
-          remoteConfigService: FakeRemoteConfigService(),
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
           acceptedLegalVersion: kLegalVersion,
         ),
       );
       await tester.pump();
-      // Inicia em paused -> dispara resumed (fica suspenso no await isNetworkDisabled) -> imediatamente vai para paused!
+      // Inicia em paused -> dispara resumed (fica suspenso no await PackageInfo dentro de isNetworkDisabled) -> imediatamente vai para paused!
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-      completerRede.complete(false);
+      completerRede.complete();
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
       );
@@ -1753,7 +1778,7 @@ void main() {
           syncService: mockSync,
           syncDinamicoService: syncDinamico,
           needsMigration: false,
-          remoteConfigService: FakeRemoteConfigService(),
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
           acceptedLegalVersion: 0,
           assetBundle: AssetBundleFake(textosIniciais: {
             'legal/repo/public/docs/termos-de-uso.md': '# Termos',
@@ -1790,7 +1815,7 @@ void main() {
           datasetRepo: mockRepo,
           syncService: mockSync,
           needsMigration: false,
-          remoteConfigService: FakeRemoteConfigService(),
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
           acceptedLegalVersion: kLegalVersion,
           resolucaoInicialColdStart: Future.value(
             ResultadoResolucaoColdStart(
@@ -1826,7 +1851,7 @@ void main() {
           datasetRepo: mockRepo,
           syncService: mockSync,
           needsMigration: false,
-          remoteConfigService: FakeRemoteConfigService(),
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
           acceptedLegalVersion: kLegalVersion,
         ),
       );
@@ -1880,7 +1905,7 @@ void main() {
           datasetRepo: mockRepo,
           syncService: mockSync,
           needsMigration: false,
-          remoteConfigService: FakeRemoteConfigService(),
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
           acceptedLegalVersion: kLegalVersion,
           resolucaoInicialColdStart: Future.value(
             ResultadoResolucaoColdStart(treeController: controller),
@@ -1930,16 +1955,17 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       final repoCaderneta = RepositorioCadernetaLocal(preferencias: prefs);
       await repoCaderneta.inicializar();
-      RepositorioCadernetaLocal.instancia = repoCaderneta;
-      final authFake = ServicoAutenticacaoFake(repositorio: repoCaderneta);
-      ServicoAutenticacaoLocal.instancia = authFake;
+      final auth = await criarAutenticacaoRealTeste(
+        repositorio: repoCaderneta,
+        instalarComoInstanciaGlobal: true,
+      );
       addTearDown(() {
         ServicoAutenticacaoLocal.redefinirParaTestes();
         RepositorioCadernetaLocal.instancia = null;
         ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
       });
 
-      await authFake.entrarComGoogle();
+      await auth.servico.entrarComGoogle();
 
       final controllerColdStart = TreeNavigationController();
       final pico = Pico()
@@ -1980,7 +2006,7 @@ void main() {
           datasetRepo: mockRepo,
           syncService: mockSync,
           needsMigration: false,
-          remoteConfigService: FakeRemoteConfigService(),
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
           acceptedLegalVersion: kLegalVersion,
           resolucaoInicialColdStart: completerColdStart.future,
         ),
@@ -2045,19 +2071,20 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       final repoCaderneta = RepositorioCadernetaLocal(preferencias: prefs);
       await repoCaderneta.inicializar();
-      RepositorioCadernetaLocal.instancia = repoCaderneta;
-      final authFake = ServicoAutenticacaoFake(
+      final auth = await criarAutenticacaoRealTeste(
         repositorio: repoCaderneta,
-        exclusaoAgendadaEmSimulada: DateTime.utc(2026, 12, 31, 4, 0),
+        backend: BackendAuthHttpFake(
+          exclusaoAgendadaEm: DateTime.utc(2026, 12, 31, 4, 0),
+        ),
+        instalarComoInstanciaGlobal: true,
       );
-      ServicoAutenticacaoLocal.instancia = authFake;
       addTearDown(() {
         ServicoAutenticacaoLocal.redefinirParaTestes();
         RepositorioCadernetaLocal.instancia = null;
         ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
       });
 
-      await authFake.entrarComGoogle();
+      await auth.servico.entrarComGoogle();
 
       // 1. Hard Block (hardMinVersion = 999 > buildNumber 10) tem precedência sobre carência
       await tester.pumpWidget(
@@ -2065,7 +2092,7 @@ void main() {
           datasetRepo: mockRepo,
           syncService: mockSync,
           needsMigration: false,
-          remoteConfigService: FakeRemoteConfigService(hardMinVersion: 999),
+          remoteConfigService: criarRemoteConfigRealTeste(hardMinVersion: 999).servico,
           acceptedLegalVersion: kLegalVersion,
         ),
       );
@@ -2075,14 +2102,14 @@ void main() {
       expect(find.byType(PaginaContaExclusaoAgendada), findsNothing);
 
       // 2. Sem Hard Block e após cancelar carência, alteração de idioma sincroniza idioma_preferido
-      await authFake.cancelarExclusaoConta();
+      await auth.servico.cancelarExclusaoConta();
       await tester.pumpWidget(
         MyApp(
           key: const ValueKey('app_sync_idioma'),
           datasetRepo: mockRepo,
           syncService: mockSync,
           needsMigration: false,
-          remoteConfigService: FakeRemoteConfigService(),
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
           acceptedLegalVersion: kLegalVersion,
         ),
       );
@@ -2090,7 +2117,7 @@ void main() {
 
       ControladorIdiomaApp.instancia.definirIdiomaEmMemoria(IdiomaApp.ingles);
       await tester.pump(const Duration(milliseconds: 350));
-      expect(authFake.idiomasSincronizados, equals(<String>['en']));
+      expect(auth.backend.idiomasSincronizados, equals(<String>['en']));
 
       await tester.pumpWidget(const SizedBox.shrink());
     },

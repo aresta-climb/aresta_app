@@ -22,6 +22,9 @@ class GoogleMapsPlatformFake extends GoogleMapsFlutterPlatform
   /// Identificadores de mapas descartados via [dispose].
   final List<int> mapasDescartados = [];
 
+  /// Exceção determinística opcional lançada por [animateCamera].
+  Object? erroAnimateCamera;
+
   @override
   Future<void> init(int mapId) async {}
 
@@ -90,6 +93,10 @@ class GoogleMapsPlatformFake extends GoogleMapsFlutterPlatform
     CameraUpdate cameraUpdate, {
     required int mapId,
   }) async {
+    final erro = erroAnimateCamera;
+    if (erro != null) {
+      throw erro;
+    }
     atualizacoesCameraAnimadas.add(cameraUpdate);
   }
 

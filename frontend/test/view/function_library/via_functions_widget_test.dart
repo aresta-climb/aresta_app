@@ -11,7 +11,7 @@ import 'package:frontend/view/function_library/via_functions.dart';
 import 'package:frontend/view/view_models/secao_caderneta_via_view_model.dart';
 import 'package:frontend/view/view_models/via_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../services/comunidade/repositorio_interacoes_via_fake.dart';
+import '../../fakes/fabrica_servicos_reais_teste.dart';
 
 void main() {
   group('via_functions _buildTopBadges (Map Buttons)', () {
@@ -343,27 +343,28 @@ void main() {
         SharedPreferences.setMockInitialValues({});
 
         final escalada = Escalada(
-          uid: 'viaEdicaoAutor01',
+          uid: 'viaEdicaoAut01',
           viaEsportiva: ViaEsportiva(
             nome: 'Via Autoral',
             dificuldade: GrauVia_GrauVia.BR_7A,
           ),
         );
-        final repoFake = RepositorioInteracoesViaFake();
-        await repoFake.registrarAvaliacaoAscensao(
+        final comunidade = await criarInteracoesViaRealTeste();
+        final repo = comunidade.repositorio;
+        await repo.registrarAvaliacaoAscensao(
           picoId: 'crag1',
-          escaladaUid: 'viaEdicaoAutor01',
+          escaladaUid: 'viaEdicaoAut01',
           deltaGrau: 0,
           comentarioPublico: 'Meu comentário inicial',
         );
-        final comUid = repoFake
-            .obterDadosEscalada('viaEdicaoAutor01')
+        final comUid = repo
+            .obterDadosEscalada('viaEdicaoAut01')
             .comentarios
             .single
             .uid;
-        await repoFake.reportarAlerta(
+        await repo.reportarAlerta(
           picoId: 'crag1',
-          escaladaUid: 'viaEdicaoAutor01',
+          escaladaUid: 'viaEdicaoAut01',
           categoria: CategoriaAlertaSeguranca.fauna,
           detalhe: 'Abelhas no crux',
         );
@@ -371,7 +372,7 @@ void main() {
         final viaVm = ViaViewModel(
           escalada: escalada,
           cragId: 'crag1',
-          repositorioInteracoes: repoFake,
+          repositorioInteracoes: repo,
         );
         addTearDown(viaVm.dispose);
 
@@ -436,7 +437,7 @@ void main() {
         // 2. Editar (com falha e sucesso) e excluir alerta do autor na ViaPage
         final bolhaFauna = find.byKey(const Key('bolha_alerta_FAUNA'));
         await tester.ensureVisible(bolhaFauna);
-        repoFake.erroSimulado = StateError('Erro simulado');
+        comunidade.prefsPlataforma.erroAoGravar = StateError('Erro simulado');
         await tester.tap(bolhaFauna);
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('btn_editar_alerta_modal')));
@@ -451,7 +452,7 @@ void main() {
             .clearSnackBars();
         await tester.pumpAndSettle();
 
-        repoFake.erroSimulado = null;
+        comunidade.prefsPlataforma.erroAoGravar = null;
         await tester.tap(bolhaFauna);
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('btn_editar_alerta_modal')));

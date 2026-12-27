@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
+import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
 import 'package:frontend/data/modelos/interacao_via.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/utils/consulta_dataset.dart';
@@ -11,7 +12,7 @@ import 'package:frontend/view/view_models/alertas_mapa_interativo_view_model.dar
 import 'package:frontend/widgets/via/bolha_alerta_seguranca_via.dart';
 import 'package:frontend/widgets/via/camada_bolhas_alerta_mapa.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../services/comunidade/repositorio_interacoes_via_fake.dart';
+import '../../fakes/fabrica_servicos_reais_teste.dart';
 
 void main() {
   setUp(() {
@@ -22,14 +23,25 @@ void main() {
     'CamadaBolhasAlertaMapa renderiza bolhas estilo Waze ancoradas no mapa e permite confirmar ou Desfazer',
     (tester) async {
       const uidVia = 'viaMapaAlerta1';
-      final alerta = AlertaSegurancaVia.criar(
-        uid: 'alertaMapa0001',
+      final comunidade = await criarInteracoesViaRealTeste();
+      final repo = comunidade.repositorio;
+      semearComunidadeEscaladaNoLeitor(
+        comunidade.leitorComunidade,
+        picoId: 'serra_do_cipo',
         escaladaUid: uidVia,
-        categoria: CategoriaAlertaSeguranca.fauna,
-        detalhe: 'Marimbondos no diedro',
+        alertasAtivos: [
+          AlertaAtivoComunidade(
+            uid: 'alertaMapa0001',
+            categoria: CategoriaAlertaComunidade_Enum.FAUNA,
+            detalhe: 'Marimbondos no diedro',
+            autorIdPublico: 'outroAutor0001',
+            autorNomePublico: 'Outro Escalador',
+            criadoEm: '2026-11-20T12:00:00Z',
+            confirmadoresUids: const ['outroAutor0001'],
+          ),
+        ],
       );
-      final repoFake = RepositorioInteracoesViaFake()
-        ..semearDados(uidVia, DadosComunidadeVia(alertasAtivos: [alerta]));
+      await repo.sincronizarEscalada(uidVia, picoId: 'serra_do_cipo');
 
       final ref = Mapa_Referencia(alvoUid: uidVia, pontosUids: ['p1']);
       final mapa = Mapa(
@@ -57,7 +69,7 @@ void main() {
             ),
           ),
         },
-        repositorioInteracoes: repoFake,
+        repositorioInteracoes: repo,
         duracaoJanelaDesfazer: const Duration(seconds: 4),
       );
       final transformController = TransformationController();
@@ -135,7 +147,7 @@ void main() {
       await tester.tap(find.byKey(const Key('btn_confirmar_alerta_ativo')));
       await tester.pumpAndSettle();
       expect(
-        repoFake.obterDadosEscalada(uidVia).alertasAtivos.single.confirmacoesAtivas,
+        repo.obterDadosEscalada(uidVia).alertasAtivos.single.confirmacoesAtivas,
         2,
       );
 
@@ -163,8 +175,13 @@ void main() {
       expect(find.byType(BolhaEmojiAlertaVia), findsOneWidget);
 
       // 3. Alerta criado pelo próprio usuário no mapa permite editar categoria/detalhe e excluir com confirmação
-      repoFake.semearDados(uidVia, const DadosComunidadeVia.vazio());
-      await repoFake.reportarAlerta(
+      semearComunidadeEscaladaNoLeitor(
+        comunidade.leitorComunidade,
+        picoId: 'serra_do_cipo',
+        escaladaUid: uidVia,
+      );
+      await repo.limparDadosContaLocal();
+      await repo.reportarAlerta(
         picoId: 'serra_do_cipo',
         escaladaUid: uidVia,
         categoria: CategoriaAlertaSeguranca.fauna,
@@ -173,7 +190,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Edição com falha mostra aviso amigável; edição com sucesso atualiza o emoji no mapa
-      repoFake.erroSimulado = StateError('Conflito');
+      comunidade.prefsPlataforma.erroAoGravar = StateError('Conflito');
       await tester.tap(find.byType(BolhaEmojiAlertaVia));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('btn_editar_alerta_modal')));
@@ -185,7 +202,7 @@ void main() {
           .clearSnackBars();
       await tester.pumpAndSettle();
 
-      repoFake.erroSimulado = null;
+      comunidade.prefsPlataforma.erroAoGravar = null;
       await tester.tap(find.byType(BolhaEmojiAlertaVia));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('btn_editar_alerta_modal')));

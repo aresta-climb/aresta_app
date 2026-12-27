@@ -3,26 +3,30 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
+import 'package:frontend/services/firebase/remote_config.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/view/view_models/comunidade_view_model.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
+import '../../fakes/app_logger_fake.dart';
+import '../../fakes/fabrica_servicos_reais_teste.dart';
 import '../../fakes/plataforma_lancador_url_fake.dart';
 import '../../fakes/telemetria_service_fake.dart';
-import '../../fakes/app_logger_fake.dart';
-import '../../pages/comunidade_test.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late PlataformaLancadorUrlFake mockLauncher;
-  late FakeRemoteConfigService fakeRemoteConfig;
+  late RemoteConfigService remoteConfig;
 
   setUp(() {
     mockLauncher = PlataformaLancadorUrlFake();
     UrlLauncherPlatform.instance = mockLauncher;
     TelemetryService.instance = TelemetriaServiceFake();
     AppLogger.instance = AppLoggerFake();
-    fakeRemoteConfig = FakeRemoteConfigService();
+    remoteConfig = criarRemoteConfigRealTeste(
+      whatsappCommunityUrl: 'https://chat.whatsapp.com/JmxWeLSmGTT66AREtrKyjA',
+      discordCommunityUrl: 'https://discord.gg/NT9uSKJWYs',
+    ).servico;
   });
 
   group('ComunidadeViewModel', () {
@@ -69,20 +73,20 @@ void main() {
     });
 
     test('ComunidadeViewModel.doServico carrega URLs do RemoteConfigService', () {
-      final vm = ComunidadeViewModel.doServico(servico: fakeRemoteConfig);
+      final vm = ComunidadeViewModel.doServico(servico: remoteConfig);
 
-      expect(vm.whatsapp.url, fakeRemoteConfig.whatsappCommunityUrl);
-      expect(vm.discord.url, fakeRemoteConfig.discordCommunityUrl);
+      expect(vm.whatsapp.url, remoteConfig.whatsappCommunityUrl);
+      expect(vm.discord.url, remoteConfig.discordCommunityUrl);
       expect(vm.instagram.url, contains('instagram.com/arestaclimb'));
       expect(vm.linkedin.url, contains('linkedin.com/company/arestaclimb'));
       expect(vm.github.url, contains('github.com/aresta-climb'));
     });
 
     test('executar em cada canal dispara a URL esperada via launcher e retorna Future<bool>', () async {
-      final vm = ComunidadeViewModel.doServico(servico: fakeRemoteConfig);
+      final vm = ComunidadeViewModel.doServico(servico: remoteConfig);
 
       expect(await vm.whatsapp.executar(), isTrue);
-      expect(mockLauncher.ultimaUrl, fakeRemoteConfig.whatsappCommunityUrl);
+      expect(mockLauncher.ultimaUrl, remoteConfig.whatsappCommunityUrl);
 
       expect(await vm.instagram.executar(), isTrue);
       expect(mockLauncher.ultimaUrl, 'https://www.instagram.com/arestaclimb/');
@@ -91,7 +95,7 @@ void main() {
       expect(mockLauncher.ultimaUrl, 'https://www.linkedin.com/company/arestaclimb/');
 
       expect(await vm.discord.executar(), isTrue);
-      expect(mockLauncher.ultimaUrl, fakeRemoteConfig.discordCommunityUrl);
+      expect(mockLauncher.ultimaUrl, remoteConfig.discordCommunityUrl);
 
       expect(await vm.github.executar(), isTrue);
       expect(mockLauncher.ultimaUrl, 'https://github.com/aresta-climb');
@@ -101,7 +105,8 @@ void main() {
 
       var notificacoes = 0;
       vm.addListener(() => notificacoes++);
-      fakeRemoteConfig.notifyListeners();
+      remoteConfig.clearInitFuture();
+      await remoteConfig.initialize();
       expect(notificacoes, equals(1));
 
       vm.dispose();

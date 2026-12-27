@@ -5,44 +5,36 @@ import 'dart:async';
 import 'dart:io';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:frontend/data/modelos/perfil_escalador.dart';
+import 'package:frontend/services/autenticacao/autenticador_nativo.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/view/view_models/login_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../fakes/seletor_foto_perfil_fake.dart';
 import '../../fakes/app_logger_fake.dart';
-import '../../services/autenticacao/servico_autenticacao_fake.dart';
-
-class _ServicoAutenticacaoLento extends ServicoAutenticacaoFake {
-  final Completer<void> liberador = Completer<void>();
-
-  _ServicoAutenticacaoLento({required super.repositorio});
-
-  @override
-  Future<PerfilEscalador> entrarComApple() async {
-    await liberador.future;
-    return super.entrarComApple();
-  }
-}
+import '../../fakes/autenticador_nativo_fake.dart';
+import '../../fakes/backend_auth_http_fake.dart';
+import '../../fakes/fabrica_servicos_reais_teste.dart';
+import '../../fakes/seletor_foto_perfil_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late RepositorioCadernetaLocal repositorio;
-  late ServicoAutenticacaoFake servicoFake;
+  late ServicoAutenticacaoLocal servicoAuth;
+  late BackendAuthHttpFake backend;
+  late AutenticadorNativoFake autenticadorNativo;
   late AppLoggerFake mockLogger;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    repositorio = RepositorioCadernetaLocal(preferencias: prefs);
-    await repositorio.inicializar();
-    RepositorioCadernetaLocal.instancia = repositorio;
-
-    servicoFake = ServicoAutenticacaoFake(repositorio: repositorio);
-    ServicoAutenticacaoLocal.instancia = servicoFake;
+    final auth = await criarAutenticacaoRealTeste(
+      instalarComoInstanciaGlobal: true,
+    );
+    repositorio = auth.repositorio;
+    servicoAuth = auth.servico;
+    backend = auth.backend;
+    autenticadorNativo = auth.autenticadorNativo;
 
     mockLogger = AppLoggerFake();
     AppLogger.instance = mockLogger;
@@ -105,7 +97,7 @@ void main() {
       vm.definirCodigoOtp('123456');
       expect(await vm.confirmarCodigoEmail(), isTrue);
       expect(autenticado, equals(1));
-      expect(servicoFake.estaAutenticado, isTrue);
+      expect(servicoAuth.estaAutenticado, isTrue);
       expect(vm.aguardandoCodigoOtp, isFalse);
 
       vm.dispose();
@@ -115,7 +107,7 @@ void main() {
       fakeAsync((async) {
         var agora = DateTime.utc(2026, 11, 19, 12, 0, 0);
         final vm = LoginViewModel(
-          servicoAutenticacao: servicoFake,
+          servicoAutenticacao: servicoAuth,
           obterAgora: () => agora,
         );
         vm.definirEmail('janela@aresta.com');
@@ -144,7 +136,7 @@ void main() {
         async.flushMicrotasks();
         expect(bloqueado, isFalse);
         expect(vm.mensagemErro, contains('29s'));
-        expect(servicoFake.totalEnviosOtp, equals(6));
+        expect(backend.totalEnviosOtp, equals(6));
         expect(mockLogger.recordedErrors, isEmpty);
 
         // Avança o relógio além de 60s da primeira solicitação -> timer encerra e libera novo envio
@@ -157,7 +149,7 @@ void main() {
         vm.reenviarCodigoEmail().then((v) => reenviadoAposJanela = v);
         async.flushMicrotasks();
         expect(reenviadoAposJanela, isTrue);
-        expect(servicoFake.totalEnviosOtp, equals(7));
+        expect(backend.totalEnviosOtp, equals(7));
 
         vm.dispose();
       });
@@ -166,12 +158,17 @@ void main() {
     test('trata ExcecaoAutenticacaoCancelada silenciosamente e diferencia offline (logAviso) de erro real (logError)', () async {
       var abriuConfiguracoes = 0;
       final vm = LoginViewModel(
-        servicoAutenticacao: servicoFake,
+        servicoAutenticacao: servicoAuth,
         aoAbrirConfiguracoes: () => abriuConfiguracoes++,
       );
+      final geradorGooglePadrao = autenticadorNativo.geradorGoogle;
+      final geradorApplePadrao = autenticadorNativo.geradorApple;
 
       // 1. Cancelamento voluntário no Google/Apple: sem mensagemErro e sem logError
-      servicoFake.cancelarProximoLoginSocial = true;
+      autenticadorNativo.geradorGoogle = (_) =>
+          const CredencialNativaOAuth(cancelado: true);
+      autenticadorNativo.geradorApple = (_) =>
+          const CredencialNativaOAuth(cancelado: true);
       expect(await vm.entrarComGoogle(), isFalse);
       expect(vm.mensagemErro, isNull);
       expect(mockLogger.recordedErrors, isEmpty);
@@ -181,19 +178,20 @@ void main() {
       expect(mockLogger.recordedErrors, isEmpty);
 
       // 2. Queda de conexão (SocketException): mensagem offline amigável + logAviso
-      servicoFake.cancelarProximoLoginSocial = false;
-      servicoFake.erroNoLoginSocial = const SocketException('Failed host lookup');
+      autenticadorNativo.geradorGoogle = geradorGooglePadrao;
+      autenticadorNativo.geradorApple = geradorApplePadrao;
+      backend.erroNoLoginSocial = const SocketException('Failed host lookup');
       expect(await vm.entrarComGoogle(), isFalse);
       expect(vm.mensagemErro, contains('Sem conexão com a internet'));
       expect(mockLogger.recordedWarnings, isNotEmpty);
       expect(mockLogger.recordedErrors, isEmpty);
 
       // 3. ExcecaoAutenticacao operacional (ex.: HTTP 400 provider_disabled): registra logError com StackTrace
-      servicoFake.erroNoLoginSocial = const ExcecaoAutenticacao(
-        'Provedor de autenticação não está habilitado no servidor.',
+      backend.erroNoLoginSocial = const ExcecaoAutenticacao(
+        'provider_disabled',
         codigoStatusHttp: 400,
+        codigoErroServidor: 'provider_disabled',
         ehErroUsuario: false,
-        causaTecnica: 'HTTP 400 provider_disabled',
       );
       expect(await vm.entrarComApple(), isFalse);
       expect(
@@ -205,7 +203,7 @@ void main() {
 
       // 4. ExcecaoAutenticacao com status HTTP transitório 503: registra logAviso sem abrir erro no Sentry
       mockLogger.recordedWarnings.clear();
-      servicoFake.erroNoLoginSocial = const ExcecaoAutenticacao(
+      backend.erroNoLoginSocial = const ExcecaoAutenticacao(
         'Serviço temporariamente indisponível.',
         codigoStatusHttp: 503,
         ehErroUsuario: false,
@@ -216,22 +214,22 @@ void main() {
 
       // 4b. Dispositivo Android sem conta Google cadastrada (semCredencialDispositivo: true): logAviso sem poluir Sentry
       mockLogger.recordedWarnings.clear();
-      servicoFake.erroNoLoginSocial = const ExcecaoAutenticacao(
-        'Nenhuma conta Google encontrada neste aparelho.',
-        ehErroUsuario: false,
+      backend.erroNoLoginSocial = null;
+      autenticadorNativo.geradorGoogle = (_) => const CredencialNativaOAuth(
         semCredencialDispositivo: true,
-        causaTecnica: 'sem_credencial_dispositivo: No credentials available',
+        erroNativo: 'No credentials available',
       );
       expect(await vm.entrarComGoogle(), isFalse);
       expect(
         vm.mensagemErro,
-        equals('Nenhuma conta Google encontrada neste aparelho.'),
+        contains('Google'),
       );
       expect(mockLogger.recordedWarnings, isNotEmpty);
       expect(mockLogger.recordedErrors.length, equals(1));
 
       // 5. Exceção inesperada genérica: registra logError com StackTrace e exibe mensagem genérica
-      servicoFake.erroNoLoginSocial = StateError('Falha inesperada');
+      autenticadorNativo.geradorGoogle = (_) =>
+          throw StateError('Falha inesperada');
       expect(await vm.entrarComGoogle(), isFalse);
       expect(
         vm.mensagemErro,
@@ -247,8 +245,12 @@ void main() {
     });
 
     test('não lança FlutterError quando entrarComApple conclui após dispose do LoginViewModel (Fixes ARESTA-APP-G)', () async {
-      final servicoLento = _ServicoAutenticacaoLento(repositorio: repositorio);
-      final vm = LoginViewModel(servicoAutenticacao: servicoLento);
+      final liberador = Completer<void>();
+      final authLento = await criarAutenticacaoRealTeste(
+        repositorio: repositorio,
+        backend: BackendAuthHttpFake()..bloqueadorLoginSocial = liberador,
+      );
+      final vm = LoginViewModel(servicoAutenticacao: authLento.servico);
       var notificacoes = 0;
       vm.addListener(() => notificacoes++);
 
@@ -259,7 +261,7 @@ void main() {
       vm.dispose();
 
       // Conclui a operação assíncrona após o dispose -> NÃO deve chamar notifyListeners()
-      servicoLento.liberador.complete();
+      liberador.complete();
       await expectLater(futuroApple, completes);
       expect(notificacoes, equals(1));
     });
@@ -279,9 +281,9 @@ void main() {
 
       fakeAsync((async) {
         var agora = DateTime.utc(2026, 12, 9, 12, 0, 0);
-        servicoFake.codigoOtpEsperado = '12345678';
+        backend.codigoOtpEsperado = '12345678';
         final vm = LoginViewModel(
-          servicoAutenticacao: servicoFake,
+          servicoAutenticacao: servicoAuth,
           obterAgora: () => agora,
         );
         vm.definirEmail('otp8@aresta.com');
@@ -301,7 +303,7 @@ void main() {
         expect(vm.podeSolicitarCodigoOtp, isTrue);
 
         // Quando o servidor responde rate-limit com segundosCooldownServidor, sincroniza o contador
-        servicoFake.erroAoSolicitarOtp = const ExcecaoAutenticacao(
+        backend.erroAoSolicitarOtp = const ExcecaoAutenticacao(
           'Por motivos de segurança, você só pode solicitar um novo código após 42 segundos.',
           codigoStatusHttp: 429,
           ehErroUsuario: true,
@@ -313,7 +315,7 @@ void main() {
         expect(bloqueadoSrv, isFalse);
         expect(vm.segundosRestantesReenvio, equals(42));
 
-        servicoFake.erroAoSolicitarOtp = null;
+        backend.erroAoSolicitarOtp = null;
         vm.definirCodigoOtp('12345678');
         bool? confirmado8;
         vm.confirmarCodigoEmail().then((v) => confirmado8 = v);
@@ -330,7 +332,7 @@ void main() {
         dataUriRetorno: 'data:image/webp;base64,UklGRg==',
       );
       final vmFoto = LoginViewModel(
-        servicoAutenticacao: servicoFake,
+        servicoAutenticacao: servicoAuth,
         seletorFotoPerfil: seletorFake,
       );
       expect(
@@ -343,7 +345,7 @@ void main() {
     test('abrirCroquisOffline limpa erro pendente e aciona callback aoAbrirCroquisOffline', () async {
       var abriuCroquis = false;
       final vmCroquis = LoginViewModel(
-        servicoAutenticacao: servicoFake,
+        servicoAutenticacao: servicoAuth,
         aoAbrirCroquisOffline: () => abriuCroquis = true,
       );
       vmCroquis.definirEmail('invalido');

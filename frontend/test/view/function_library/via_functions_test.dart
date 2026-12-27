@@ -12,7 +12,7 @@ import 'package:frontend/view/function_library/via_functions.dart';
 import 'package:frontend/widgets/mapa_thumbnail.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../services/comunidade/repositorio_interacoes_via_fake.dart';
+import '../../fakes/fabrica_servicos_reais_teste.dart';
 
 void main() {
   group('getGrauString', () {
@@ -737,19 +737,15 @@ void main() {
         );
         RepositorioCadernetaLocal.instancia = repoCaderneta;
 
-        final repoFake = RepositorioInteracoesViaFake();
-        final alertaProprio = AlertaSegurancaVia.criar(
-          uid: 'alertaProp0001',
+        final comunidade = await criarInteracoesViaRealTeste(
+          repositorioCaderneta: repoCaderneta,
+          instalarComoInstanciaGlobal: true,
+        );
+        await comunidade.repositorio.reportarAlerta(
+          picoId: 'crag1',
           escaladaUid: 'viaCompleta001',
           categoria: CategoriaAlertaSeguranca.fauna,
-          autorIdPublico: 'c3Lk9P1x4Vw8Mn',
-          autorNomePublico: 'Mariana Silva',
         );
-        repoFake.semearDados(
-          'viaCompleta001',
-          DadosComunidadeVia(alertasAtivos: [alertaProprio]),
-        );
-        RepositorioInteracoesViaMemoria.instancia = repoFake;
         addTearDown(RepositorioInteracoesViaMemoria.redefinirParaTestes);
 
         final esc = Escalada(
@@ -823,12 +819,17 @@ void main() {
         await tester.pump(const Duration(seconds: 4));
         await tester.pumpAndSettle();
         expect(
-          repoFake.obterDadosEscalada('viaCompleta001').consensoGrau.totalVotos,
+          comunidade.repositorio
+              .obterDadosEscalada('viaCompleta001')
+              .consensoGrau
+              .totalVotos,
           0,
         );
 
         // 2. Falha ao editar alerta próprio exibe toast de erro e mantém alerta
-        repoFake.erroSimulado = StateError('Erro simulado de rede');
+        comunidade.prefsPlataforma.erroAoGravar = StateError(
+          'Erro simulado de rede',
+        );
         await tester.tap(find.byKey(const Key('bolha_alerta_FAUNA')));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('btn_editar_alerta_modal')));
@@ -838,12 +839,14 @@ void main() {
         await tester.pump(const Duration(seconds: 2));
         await tester.pumpAndSettle();
         expect(
-          repoFake.obterDadosEscalada('viaCompleta001').alertasAtivos,
+          comunidade.repositorio
+              .obterDadosEscalada('viaCompleta001')
+              .alertasAtivos,
           hasLength(1),
         );
 
         // 3. Exclusão confirmada do alerta próprio remove a bolha da via
-        repoFake.erroSimulado = null;
+        comunidade.prefsPlataforma.erroAoGravar = null;
         await tester.tap(find.byKey(const Key('bolha_alerta_FAUNA')));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('btn_excluir_alerta_modal')));
@@ -855,7 +858,9 @@ void main() {
         await tester.pump(const Duration(seconds: 2));
         await tester.pumpAndSettle();
         expect(
-          repoFake.obterDadosEscalada('viaCompleta001').alertasAtivos,
+          comunidade.repositorio
+              .obterDadosEscalada('viaCompleta001')
+              .alertasAtivos,
           isEmpty,
         );
 

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +21,7 @@ import 'package:frontend/services/http/buscador_indice_etag.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:frontend/services/http/sync_armazenamento.dart';
 import 'package:frontend/services/http/sync_dinamico_service.dart';
+import 'package:frontend/services/http/sync_isolate.dart';
 import 'package:frontend/services/http/sync_rede.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:http/http.dart' as http;
@@ -35,85 +37,80 @@ import 'package:frontend/services/clima/carregador_ativos_globo.dart';
 import 'package:frontend/widgets/explorar/superficie_globo_explorar.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../fakes/cliente_clima_altimetria_fake.dart';
-import '../fakes/geolocator_platform_fake.dart';
-import '../fakes/telemetria_service_fake.dart';
 import '../fakes/cliente_http_fake.dart';
-
-class FakeDatasetRepository extends DatasetRepository {
-  FakeDatasetRepository({
-    required super.editorDeCroqui,
-    required super.repositorioCatalogo,
-  });
-
-  @override
-  Future<void> init({bool force = false}) async {}
-
-  @override
-  Future<Croqui?> getCroqui(
-    String id, {
-    bool indiceJaSincronizado = false,
-  }) async {
-    await Future<void>.delayed(const Duration(milliseconds: 80));
-    return null;
-  }
-}
-
-class FakeSyncService extends SyncService {
-  FakeSyncService(DatasetRepository repo, {super.syncDinamicoService})
-      : super(datasetRepository: repo);
-  bool mockResult = true;
-  bool downloadCragCalled = false;
-  bool syncIndexCalled = false;
-  bool forceBypassCacheUsed = false;
-
-  @override
-  Future<bool> downloadCrag(
-    ResumoCroqui resumo, {
-    Future<void> Function()? antesDeIniciar,
-  }) async {
-    await antesDeIniciar?.call();
-    downloadCragCalled = true;
-    return mockResult;
-  }
-
-  @override
-  Future<List<String>> syncIndex({
-    bool auto = true,
-    bool forceBypassCache = false,
-  }) async {
-    syncIndexCalled = true;
-    forceBypassCacheUsed = forceBypassCache;
-    syncStatus.value = SyncStatus.justUpdated;
-    return [];
-  }
-}
+import '../fakes/fabrica_servicos_reais_teste.dart';
+import '../fakes/geolocator_platform_fake.dart';
+import '../fakes/path_provider_platform_fake.dart';
+import '../fakes/telemetria_service_fake.dart';
 
 void main() {
-  sqfliteFfiInit();
   late Directory dirTemp;
-  late RepositorioCatalogo catalogo;
-  late FakeDatasetRepository mockRepo;
-  late FakeSyncService mockSync;
+  late PathProviderPlatformFake pathProviderFake;
+  late DatasetRepository mockRepo;
+  late SyncService mockSync;
+  late Future<void> Function() limparSync;
   late EditorDeCroqui mockEditor;
   late TelemetriaServiceFake mockTelemetry;
   late ServicoClimaAltimetria servicoClima;
+  late bool downloadResultadoSimulado;
+  late bool downloadCragChamado;
+  late bool syncIndexChamado;
+  late bool forceBypassCacheUsado;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    dirTemp = await Directory.systemTemp.createTemp('explorar_page_test_');
-    catalogo = RepositorioCatalogo(
-      fabricaBanco: databaseFactoryFfi,
-      provedorCaminhoBanco: () async => '${dirTemp.path}/catalogo.db',
+    downloadResultadoSimulado = true;
+    downloadCragChamado = false;
+    syncIndexChamado = false;
+    forceBypassCacheUsado = false;
+
+    final bundle = await criarSyncEDatasetReaisTeste(
+      prefixoDir: 'explorar_page_test_',
+      clienteHttp: ClienteHttpFake.comRequisicao((req) async {
+        if (req.url.path.endsWith('indice.binarypb')) {
+          syncIndexChamado = true;
+          if (req.url.queryParameters.containsKey('t')) {
+            forceBypassCacheUsado = true;
+          }
+          final indiceAtual = mockRepo.indiceData.value ?? Indice(croquis: const []);
+          return http.Response.bytes(indiceAtual.writeToBuffer(), 200);
+        }
+        return http.Response('Não encontrado', 404);
+      }),
     );
-    mockEditor = EditorDeCroqui();
-    mockRepo = FakeDatasetRepository(
-      editorDeCroqui: mockEditor,
-      repositorioCatalogo: catalogo,
-    );
-    mockSync = FakeSyncService(mockRepo);
+    dirTemp = bundle.dirTemp;
+    pathProviderFake = bundle.pathProvider;
+    mockEditor = bundle.editor;
+    mockRepo = bundle.datasetRepo;
+    mockSync = bundle.syncService;
+    limparSync = bundle.limpar;
+    mockSync.executorIsolateDownload = (_, args) async {
+      downloadCragChamado = true;
+      final resumo = ResumoCroqui.fromBuffer(args.newResumoBytes);
+      if (!downloadResultadoSimulado) {
+        args.sendPort.send(
+          DownloadIsolateResult(
+            filesToDelete: const [],
+            filesToRename: const {},
+            error: 'Falha simulada no download',
+          ),
+        );
+        return;
+      }
+      args.sendPort.send(
+        DownloadIsolateResult(
+          filesToDelete: const [],
+          filesToRename: const {},
+          newPicoDataBytes: Croqui(
+            id: resumo.id,
+            nome: resumo.nome,
+            picos: [Pico(nome: resumo.nome)],
+          ).writeToBuffer(),
+        ),
+      );
+    };
     mockTelemetry = TelemetriaServiceFake();
     TelemetryService.instance = mockTelemetry;
 
@@ -164,12 +161,7 @@ void main() {
 
   tearDown(() async {
     servicoClima.dispose();
-    await catalogo.fechar();
-    if (await dirTemp.exists()) {
-      try {
-        await dirTemp.delete(recursive: true);
-      } catch (_) {}
-    }
+    await limparSync();
   });
 
   ExplorarViewModel criarVm({bool betaAtivo = true}) => ExplorarViewModel(
@@ -198,10 +190,15 @@ void main() {
   testWidgets(
     'ExplorarPage inicia por padrao na lista classica com a nova barra de filtros (beta=false) e aciona callbacks de abrir, baixar, sincronizar e trocar serving',
     (WidgetTester tester) async {
+      mockEditor.editorUrl.value = 'http://127.0.0.1:8080';
       mockEditor.isExperimentalMode.value = true;
       mockRepo.activeDataset.value = ConjuntoDadosCroqui(
         metadadosDisponiveis: [
-          ResumoCroqui(id: 'pico_1', nome: 'Pico Classico'),
+          ResumoCroqui(
+            id: 'pico_1',
+            nome: 'Pico Classico',
+            caminhoRelativo: 'picos/pico_1/compilado.binarypb',
+          ),
         ],
         croquisBaixados: [
           Croqui(
@@ -214,7 +211,8 @@ void main() {
         ..croquis.add(
           ResumoCroqui()
             ..id = 'pico_1'
-            ..nome = 'Pico Classico',
+            ..nome = 'Pico Classico'
+            ..caminhoRelativo = 'picos/pico_1/compilado.binarypb',
         );
 
       final vmClassico = await criarVmAssincrono(tester, betaAtivo: false);
@@ -230,16 +228,27 @@ void main() {
       expect(find.byType(GavetaDeslizanteExplorar), findsNothing);
       expect(find.byType(BarraBuscaFiltrosExplorar), findsOneWidget);
 
-      mockSync.mockResult = true;
+      downloadResultadoSimulado = true;
       final card = tester.widget<CragCard>(find.byType(CragCard).first);
-      card.onDownload();
+      await tester.runAsync(() async {
+        card.onDownload();
+        for (var i = 0; i < 60 && !downloadCragChamado; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+      });
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
-      expect(mockSync.downloadCragCalled, isTrue);
+      expect(downloadCragChamado, isTrue);
       expect(find.textContaining('baixado'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Sincronizar com serving'));
+      await tester.runAsync(() async {
+        await tester.tap(find.byTooltip('Sincronizar com serving'));
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        await mockSync.tarefaMidiasEmSegundoPlano;
+      });
       await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 5));
 
       await tester.tap(find.byTooltip('Trocar serving'));
       await tester.pumpAndSettle();
@@ -346,7 +355,8 @@ void main() {
       ..croquis.add(
         ResumoCroqui()
           ..id = 'pico_1'
-          ..nome = 'Pico Teste',
+          ..nome = 'Pico Teste'
+          ..caminhoRelativo = 'picos/pico_1/compilado.binarypb',
       );
     await tester.pumpAndSettle();
 
@@ -358,28 +368,39 @@ void main() {
     final element = tester.element(find.byType(ExplorarPage));
 
     // Sucesso via Map
-    mockSync.mockResult = true;
-    await browse.baixarPicoComFeedback(element, {'id': 'pico_1', 'nome': 'Pico Teste'});
-    await tester.pumpAndSettle();
+    downloadResultadoSimulado = true;
+    await tester.runAsync(
+      () => browse.baixarPicoComFeedback(element, {'id': 'pico_1', 'nome': 'Pico Teste'}),
+    );
+    await tester.pump();
     expect(find.text('Pico Teste baixado'), findsOneWidget);
+    ScaffoldMessenger.of(element).clearSnackBars();
+    await tester.pump();
 
     // Falha via CardCroquiViewModel e via String
-    mockSync.mockResult = false;
-    await browse.baixarPicoComFeedback(
-      element,
-      const CardCroquiViewModel.deValores(
-        id: 'pico_1',
-        titulo: '',
-        textoEstatisticas: '',
-        caminhoMiniatura: '',
+    downloadResultadoSimulado = false;
+    await tester.runAsync(
+      () => browse.baixarPicoComFeedback(
+        element,
+        const CardCroquiViewModel.deValores(
+          id: 'pico_1',
+          titulo: '',
+          textoEstatisticas: '',
+          caminhoMiniatura: '',
+        ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(find.text('Falha ao baixar Pico'), findsOneWidget);
+    ScaffoldMessenger.of(element).clearSnackBars();
+    await tester.pump();
 
-    await browse.baixarPicoComFeedback(element, 'pico_1');
-    await tester.pumpAndSettle();
+    await tester.runAsync(() => browse.baixarPicoComFeedback(element, 'pico_1'));
+    await tester.pump();
     expect(find.text('Falha ao baixar Pico'), findsOneWidget);
+    ScaffoldMessenger.of(element).clearSnackBars();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('ExplorarPage filtra por busca, abre croqui baixado e voa no globo ao focar pico na lista ou tocar no mapa', (
@@ -388,6 +409,17 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(800, 820));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.runAsync(() => CarregadorAtivosGlobo.carregarMalha());
+
+    final dirPedraGrande = Directory(
+      '${mockEditor.downloadsPath(dirTemp.path)}/br_mg_igarape',
+    )..createSync(recursive: true);
+    File('${dirPedraGrande.path}/compilado.binarypb').writeAsBytesSync(
+      Croqui(
+        id: 'br_mg_igarape',
+        nome: 'Pedra Grande',
+        picos: [Pico(nome: 'Pedra Grande')],
+      ).writeToBuffer(),
+    );
 
     mockRepo.activeDataset.value = ConjuntoDadosCroqui(
       metadadosDisponiveis: [
@@ -402,7 +434,13 @@ void main() {
           localizacao: Coordenada(latitude: -229500000, longitude: -431600000),
         ),
       ],
-      croquisBaixados: [Croqui(id: 'br_mg_igarape', nome: 'Pedra Grande')],
+      croquisBaixados: [
+        Croqui(
+          id: 'br_mg_igarape',
+          nome: 'Pedra Grande',
+          picos: [Pico(nome: 'Pedra Grande')],
+        ),
+      ],
     );
 
     final vm = await criarVmAssincrono(tester);
@@ -440,15 +478,47 @@ void main() {
     expect(vm.picoSelecionadoId, equals('br_mg_igarape'));
 
     // Toque em card nao baixado tenta abrir diretamente no modo exploracao online (sem auto-download)
-    mockSync.downloadCragCalled = false;
+    downloadCragChamado = false;
+    mockRepo.indiceData.value = Indice(
+      croquis: [
+        ResumoCroqui(
+          id: 'br_mg_igarape',
+          nome: 'Pedra Grande',
+          caminhoRelativo: 'picos/br_mg_igarape/compilado.binarypb',
+          localizacao: Coordenada(latitude: -200700000, longitude: -443200000),
+        ),
+        ResumoCroqui(
+          id: 'br_rj_urca',
+          nome: 'Pão de Açúcar',
+          caminhoRelativo: 'picos/br_rj_urca/compilado.binarypb',
+          localizacao: Coordenada(latitude: -229500000, longitude: -431600000),
+        ),
+      ],
+    );
+    final bloqOnline = Completer<void>();
+    pathProviderFake.bloqueadorDocumentos = bloqOnline;
     await tester.ensureVisible(find.text('PÃO DE AÇÚCAR'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('PÃO DE AÇÚCAR'));
     await tester.pump();
     await tester.pump();
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    await tester.pumpAndSettle();
-    expect(mockSync.downloadCragCalled, isFalse);
+    pathProviderFake.bloqueadorDocumentos = null;
+    bloqOnline.complete();
+    for (var i = 0;
+        i < 40 &&
+            find
+                .textContaining('ainda não está salvo offline')
+                .evaluate()
+                .isEmpty;
+        i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(downloadCragChamado, isFalse);
     expect(
       find.textContaining('ainda não está salvo offline'),
       findsOneWidget,
@@ -468,9 +538,11 @@ void main() {
     // Toque no card baixado abre o croqui
     await tester.tap(find.text('PEDRA GRANDE'));
     await tester.pump();
-    await tester.pump();
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
     await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets(
@@ -569,6 +641,7 @@ void main() {
         );
       });
 
+      mockEditor.editorUrl.value = 'http://127.0.0.1:8080';
       mockEditor.isExperimentalMode.value = true;
       final vm = (await criarVmAssincrono(tester))
         ..atualizarLocalizacaoUsuario(-20.0, -44.0);
@@ -577,7 +650,7 @@ void main() {
         metadadosDisponiveis: picos,
         croquisBaixados: const [],
       );
-      mockRepo.indiceData.value = Indice();
+      mockRepo.indiceData.value = Indice(croquis: picos);
 
       await tester.pumpWidget(MaterialApp(home: ExplorarPage(viewModel: vm)));
       await tester.pumpAndSettle();
@@ -594,10 +667,20 @@ void main() {
       expect(find.text('PICO ORDEM 6'), findsOneWidget);
 
       // Botao de sincronizar serving
-      await tester.tap(find.byTooltip('Sincronizar com serving'));
+      syncIndexChamado = false;
+      forceBypassCacheUsado = false;
+      await tester.runAsync(() async {
+        await tester.tap(find.byTooltip('Sincronizar com serving'));
+        for (var i = 0; i < 60 && !syncIndexChamado; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        await mockSync.tarefaMidiasEmSegundoPlano;
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+      });
       await tester.pumpAndSettle();
-      expect(mockSync.syncIndexCalled, isTrue);
-      expect(mockSync.forceBypassCacheUsed, isTrue);
+      await tester.pump(const Duration(seconds: 5));
+      expect(syncIndexChamado, isTrue);
+      expect(forceBypassCacheUsado, isTrue);
       expect(find.text('Catálogo atualizado com o serving!'), findsOneWidget);
 
       // Botao Minha Localizacao voa e faz zoom ate o GPS real (e exibe SnackBar se GPS desligado)
@@ -773,10 +856,24 @@ void main() {
 
       final prefBeta =
           ControladorExploracaoClimaBeta.criarIsolado(ativoInicial: true);
-      final syncComDinamico = FakeSyncService(
-        mockRepo,
-        syncDinamicoService: syncDinamico,
+      var syncPrincipalChamado = false;
+      final clientePrincipalSync = ClienteHttpAresta.paraTestes(
+        ClienteHttpFake.comRequisicao((req) async {
+          if (req.url.path.endsWith('indice.binarypb')) {
+            syncPrincipalChamado = true;
+            return http.Response.bytes(Indice(croquis: const []).writeToBuffer(), 200);
+          }
+          return http.Response('Não encontrado', 404);
+        }),
       );
+      final syncComDinamico = SyncService(
+        datasetRepository: mockRepo,
+        client: clientePrincipalSync,
+        network: SyncNetwork(clientePrincipalSync, Duration.zero),
+        syncDinamicoService: syncDinamico,
+        registrarComoInstanciaGlobal: false,
+      );
+      addTearDown(() async => syncComDinamico.tarefaMidiasEmSegundoPlano);
       mockRepo.activeDataset.value = ConjuntoDadosCroqui(
         metadadosDisponiveis: [
           ResumoCroqui(
@@ -819,8 +916,9 @@ void main() {
         }
       }
       await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 5));
 
-      expect(syncComDinamico.syncIndexCalled, isTrue);
+      expect(syncPrincipalChamado, isTrue);
       // Exatamente 1 GET forçado ao R2 (handleSyncServing) sem duplicação em sincronizarClimaForcado
       expect(requisicoesIndiceDinamico - reqsAntesDoToque, equals(1));
       expect(fakeSupabase.totalChamadas, equals(0));

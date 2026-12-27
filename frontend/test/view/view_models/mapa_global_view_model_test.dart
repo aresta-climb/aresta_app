@@ -7,7 +7,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import 'package:frontend/idioma/controlador_idioma_app.dart';
-import 'package:frontend/services/clima/localizador_gps_usuario.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/http/sync_service.dart';
@@ -15,17 +14,6 @@ import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/view/view_models/mapa_global_view_model.dart';
 import '../../fakes/app_logger_fake.dart';
 import '../../fakes/geolocator_platform_fake.dart';
-
-class _LocalizadorGpsComFalhaInesperada extends LocalizadorGpsUsuario {
-  const _LocalizadorGpsComFalhaInesperada();
-
-  @override
-  Future<ResultadoLocalizacaoGps> obterPosicaoAtual({
-    ({double latitude, double longitude})? coordenadaFallback,
-  }) async {
-    throw StateError('Falha inesperada no provedor nativo de GPS');
-  }
-}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -224,10 +212,12 @@ void main() {
     });
 
     test('consultarLocalizacaoUsuario e registrarErro encaminham falhas inesperadas ao AppLogger com StackTrace', () async {
+      geolocatorFalso.erroServicoLocalizacao = StateError(
+        'Falha inesperada no provedor nativo de GPS',
+      );
       final vm = MapaGlobalViewModel(
         repositorioDataset: repositorio,
         servicoSincronizacao: servicoSync,
-        localizadorGps: const _LocalizadorGpsComFalhaInesperada(),
       );
       addTearDown(vm.dispose);
 

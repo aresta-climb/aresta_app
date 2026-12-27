@@ -28,29 +28,13 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import '../../fakes/cliente_clima_altimetria_fake.dart';
 import '../../fakes/app_logger_fake.dart';
+import '../../fakes/cliente_clima_altimetria_fake.dart';
+import '../../fakes/fabrica_servicos_reais_teste.dart';
 import '../../fakes/geolocator_platform_fake.dart';
-import '../../fakes/telemetria_service_fake.dart';
 import '../../fakes/path_provider_platform_fake.dart';
+import '../../fakes/telemetria_service_fake.dart';
 
-class _LocalizadorCacheExplosivo extends LocalizadorGpsUsuario {
-  const _LocalizadorCacheExplosivo();
-
-  @override
-  Future<({double latitude, double longitude})?> lerCoordenadaCache() async {
-    throw StateError('Falha inesperada ao ler cache GPS');
-  }
-}
-
-class _ServicoClimaExplosivo extends ServicoClimaAltimetria {
-  _ServicoClimaExplosivo({required super.armazenamento, required super.fonteRemota});
-
-  @override
-  Future<void> inicializar() async {
-    throw StateError('Falha inesperada ao inicializar clima em Explorar');
-  }
-}
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   HttpOverrides.global = null;
@@ -1015,13 +999,21 @@ void main() {
         final pref = ControladorExploracaoClimaBeta.criarIsolado(
           ativoInicial: false,
         );
-        final srvClimaFalho = _ServicoClimaExplosivo(
-          armazenamento: ArmazenamentoClimaLocal(
-            provedorDiretorioBase: () async => '${tempDir.path}/clima_err_sup',
+        // Valor corrompido em SharedPreferences dispara erro real de leitura em LocalizadorGpsUsuario.lerCoordenadaCache()
+        SharedPreferences.setMockInitialValues({
+          LocalizadorGpsUsuario.chaveCacheLatitude: 'valor_corrompido',
+        });
+        addTearDown(() => SharedPreferences.setMockInitialValues({}));
+
+        final climaFalho = criarClimaRealTeste(
+          armazenamento: ArmazenamentoClimaMemoriaFake(
+            erroAoLer: StateError(
+              'Falha inesperada ao inicializar clima em Explorar',
+            ),
           ),
           fonteRemota: fakeClima,
         );
-        addTearDown(srvClimaFalho.dispose);
+        addTearDown(climaFalho.servico.dispose);
 
         final errosZona = <Object>[];
         await runZonedGuarded(() async {
@@ -1029,8 +1021,8 @@ void main() {
             repositorioDataset: repositorio,
             servicoSincronizacao: servicoSync,
             telemetria: mockTelemetria,
-            servicoClima: srvClimaFalho,
-            localizadorGps: const _LocalizadorCacheExplosivo(),
+            servicoClima: climaFalho.servico,
+            localizadorGps: const LocalizadorGpsUsuario(),
             preferenciaBeta: pref,
           );
           addTearDown(vm.dispose);

@@ -35,10 +35,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../fakes/cliente_clima_altimetria_fake.dart';
 import '../fakes/geolocator_platform_fake.dart';
 import '../fakes/telemetria_service_fake.dart';
-import '../services/autenticacao/servico_autenticacao_fake.dart';
-import '../services/caderneta/cliente_cadenas_supabase_fake.dart';
-import '../services/comunidade/cliente_interacoes_comunidade_supabase_fake.dart';
-import '../services/http/leitor_comunidade_dinamica_fake.dart';
+import '../fakes/fabrica_servicos_reais_teste.dart';
+import '../fakes/cliente_cadenas_supabase_fake.dart';
+import '../fakes/cliente_interacoes_comunidade_supabase_fake.dart';
+import '../fakes/leitor_comunidade_dinamica_fake.dart';
 import '../fakes/path_provider_platform_fake.dart';
 import '../fakes/asset_bundle_fake.dart';
 void main() {
@@ -80,7 +80,9 @@ void main() {
     );
     await caderneta.inicializar();
     RepositorioCadernetaLocal.instancia = caderneta;
-    final auth = ServicoAutenticacaoFake(repositorio: caderneta);
+    final auth = (await criarAutenticacaoRealTeste(
+      repositorio: caderneta,
+    )).servico;
     RepositorioInteracoesViaMemoria.instancia = RepositorioInteracoesViaMemoria(
       repositorioCaderneta: caderneta,
       servicoAutenticacao: auth,

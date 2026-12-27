@@ -28,10 +28,10 @@ import 'package:frontend/view/view_models/via_view_model.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../fakes/telemetria_service_fake.dart';
-import '../../services/autenticacao/servico_autenticacao_fake.dart';
-import '../../services/caderneta/cliente_cadenas_supabase_fake.dart';
-import '../../services/comunidade/cliente_interacoes_comunidade_supabase_fake.dart';
-import '../../services/http/leitor_comunidade_dinamica_fake.dart';
+import '../../fakes/fabrica_servicos_reais_teste.dart';
+import '../../fakes/cliente_cadenas_supabase_fake.dart';
+import '../../fakes/cliente_interacoes_comunidade_supabase_fake.dart';
+import '../../fakes/leitor_comunidade_dinamica_fake.dart';
 import '../../fakes/path_provider_platform_fake.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -56,7 +56,9 @@ void main() {
     );
     await caderneta.inicializar();
     RepositorioCadernetaLocal.instancia = caderneta;
-    final auth = ServicoAutenticacaoFake(repositorio: caderneta);
+    final auth = (await criarAutenticacaoRealTeste(
+      repositorio: caderneta,
+    )).servico;
     RepositorioInteracoesViaMemoria.instancia = RepositorioInteracoesViaMemoria(
       repositorioCaderneta: caderneta,
       servicoAutenticacao: auth,

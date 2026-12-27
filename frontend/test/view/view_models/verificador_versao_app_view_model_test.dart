@@ -1,37 +1,17 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/services/firebase/remote_config.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/view/view_models/verificador_versao_app_view_model.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
+import '../../fakes/fabrica_servicos_reais_teste.dart';
 import '../../fakes/firebase_remote_config_fake.dart';
 import '../../fakes/telemetria_service_fake.dart';
 import '../../fakes/plataforma_lancador_url_fake.dart';
 
-class _RemoteVersaoFake extends Fake
-    with ChangeNotifier
-    implements RemoteConfigService {
-  @override
-  int hardMinVersion = 0;
-
-  @override
-  int softMinVersion = 0;
-
-  @override
-  int recommendedVersion = 0;
-
-  @override
-  String storeUrlIos = 'https://apps.apple.com/app/aresta/id123';
-
-  @override
-  Future<void> initialize() async {}
-
-  void notificar() => notifyListeners();
-}
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -58,8 +38,11 @@ void main() {
   });
 
   test('classifica bloqueio duro, banner suave e recomendado, fecha banner e abre loja oficial', () async {
-    final remote = _RemoteVersaoFake()..recommendedVersion = 15;
-    final vm = VerificadorVersaoAppViewModel(remoteConfigService: remote);
+    final (:servico, :sdkFake) = criarRemoteConfigRealTeste(
+      recommendedVersion: 15,
+      storeUrlIos: 'https://apps.apple.com/app/aresta/id123',
+    );
+    final vm = VerificadorVersaoAppViewModel(remoteConfigService: servico);
     addTearDown(vm.dispose);
 
     await Future<void>.delayed(Duration.zero);
@@ -71,20 +54,22 @@ void main() {
     vm.fecharBannerRecomendado();
     expect(vm.exibirBannerRecomendado, isFalse);
 
-    remote.softMinVersion = 12;
-    remote.notificar();
+    sdkFake.valoresRemotos['soft_min_version'] = 12;
+    servico.clearInitFuture();
+    await servico.initialize();
     expect(vm.exibirBannerSuave, isTrue);
 
-    remote.hardMinVersion = 20;
-    remote.notificar();
+    sdkFake.valoresRemotos['hard_min_version'] = 20;
+    servico.clearInitFuture();
+    await servico.initialize();
     expect(vm.exigeBloqueioDuro, isTrue);
 
     expect(
-      VerificadorVersaoAppViewModel.obterUrlLojaDeFonte(remote, isIOS: true),
+      VerificadorVersaoAppViewModel.obterUrlLojaDeFonte(servico, isIOS: true),
       equals('https://apps.apple.com/app/aresta/id123'),
     );
     expect(
-      VerificadorVersaoAppViewModel.obterUrlLojaDeFonte(remote, isIOS: false),
+      VerificadorVersaoAppViewModel.obterUrlLojaDeFonte(servico, isIOS: false),
       contains('market://details'),
     );
 

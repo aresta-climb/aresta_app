@@ -109,6 +109,7 @@ class PicoViewModel extends ChangeNotifier {
   final ServicoCroquiOnline _servicoCroquiOnline;
   final ServicoClimaAltimetria _servicoClima;
   final ControladorExploracaoClimaBeta _preferenciaBeta;
+  final Duration intervaloPollingOnline;
   late final ValueNotifier<EstadoTraducaoCroqui> _notificadorTraducao;
   bool _isInitiallyDownloaded;
   bool _disposed = false;
@@ -121,6 +122,7 @@ class PicoViewModel extends ChangeNotifier {
     ServicoCroquiOnline? servicoCroquiOnline,
     ServicoClimaAltimetria? servicoClima,
     ControladorExploracaoClimaBeta? preferenciaBeta,
+    this.intervaloPollingOnline = const Duration(seconds: 30),
   })  : _pico = pico,
         _croqui = croqui,
         _servicoCroquiOnline = servicoCroquiOnline ??
@@ -418,6 +420,7 @@ class PicoViewModel extends ChangeNotifier {
           _servicoCroquiOnline.iniciarPollingEtag(
             cragId,
             url,
+            intervalo: intervaloPollingOnline,
             aoAtualizar: (picoId, croquiAtualizado) {
               datasetRepo.notificarAtualizacaoSessaoOnline(picoId);
               final isExperimental =

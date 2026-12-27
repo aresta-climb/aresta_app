@@ -7,74 +7,36 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/widgets/verificador_versao_app.dart';
 import 'package:frontend/services/firebase/remote_config.dart';
-import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
+import '../fakes/fabrica_servicos_reais_teste.dart';
+import '../fakes/firebase_remote_config_fake.dart';
 import '../fakes/telemetria_service_fake.dart';
 
-class FakeRemoteConfigService extends ChangeNotifier implements RemoteConfigService {
-  int _hard = 0;
-  int _soft = 0;
-  int _rec = 0;
-
-  @override
-  int get hardMinVersion => _hard;
-  @override
-  int get softMinVersion => _soft;
-  @override
-  int get recommendedVersion => _rec;
-
-  void updateVersions({int? hard, int? soft, int? recommended}) {
-    if (hard != null) _hard = hard;
-    if (soft != null) _soft = soft;
-    if (recommended != null) _rec = recommended;
-    notifyListeners();
+Future<void> _atualizarVersoesRemotas(
+  RemoteConfigService servico,
+  FirebaseRemoteConfigFake sdkFake, {
+  int? hard,
+  int? soft,
+  int? recommended,
+  String? storeUrlIos,
+}) async {
+  if (hard != null) sdkFake.valoresRemotos['hard_min_version'] = hard;
+  if (soft != null) sdkFake.valoresRemotos['soft_min_version'] = soft;
+  if (recommended != null) {
+    sdkFake.valoresRemotos['recommended_version'] = recommended;
   }
-
-  @override
-  int getInt(String key) => 0;
-  @override
-  bool getBool(String key) => false;
-  @override
-  String getString(String key) => "";
-
-  String _iosUrl = "";
-  @override
-  String get storeUrlIos => _iosUrl;
-  @override
-  String get feedbackEdgeFunctionUrl => "";
-  @override
-  String get whatsappCommunityUrl => "";
-  @override
-  String get discordCommunityUrl => "";
-  @override
-  String get servingBaseUrl => "";
-  @override
-  String get officialServerUrl => "";
-  @override
-  String get supabaseUrl => "";
-  @override
-  String get supabaseAnonKey => "";
-
-  Completer<void>? initCompleter;
-
-  @override
-  Future<void> initialize() async {
-    if (initCompleter != null) {
-      await initCompleter!.future;
-    }
+  if (storeUrlIos != null) {
+    sdkFake.valoresRemotos['store_url_ios'] = storeUrlIos;
   }
-
-  @override
-  FirebaseRemoteConfig? debugRemoteConfig;
-
-  @override
-  void clearInitFuture() {}
+  servico.clearInitFuture();
+  await servico.initialize();
 }
 
 void main() {
   group('AppVersionChecker Widget Tests', () {
-    late FakeRemoteConfigService fakeConfig;
+    late RemoteConfigService remoteConfig;
+    late FirebaseRemoteConfigFake remoteSdkFake;
 
     setUp(() {
       PackageInfo.setMockInitialValues(
@@ -84,7 +46,9 @@ void main() {
         buildNumber: '10', // Versão atual: 10
         buildSignature: '',
       );
-      fakeConfig = FakeRemoteConfigService();
+      final rc = criarRemoteConfigRealTeste();
+      remoteConfig = rc.servico;
+      remoteSdkFake = rc.sdkFake;
       TelemetryService.instance = TelemetriaServiceFake();
     });
 
@@ -94,7 +58,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: AppVersionChecker(
-            remoteConfigService: fakeConfig,
+            remoteConfigService: remoteConfig,
             child: const Text('App Normal'),
           ),
         ),
@@ -115,12 +79,15 @@ void main() {
       (WidgetTester tester) async {
         // Simula um future de rede travado/pendurado no Remote Config
         final completer = Completer<void>();
-        fakeConfig.initCompleter = completer;
+        remoteSdkFake.aoBuscarEAtivar = () async {
+          await completer.future;
+          return true;
+        };
 
         await tester.pumpWidget(
           MaterialApp(
             home: AppVersionChecker(
-              remoteConfigService: fakeConfig,
+              remoteConfigService: remoteConfig,
               child: const Text('App Offline Funcional'),
             ),
           ),
@@ -149,7 +116,7 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(
             home: AppVersionChecker(
-              remoteConfigService: fakeConfig,
+              remoteConfigService: remoteConfig,
               child: const Text('App Normal'),
             ),
           ),
@@ -160,7 +127,7 @@ void main() {
         expect(find.text('ATUALIZAÇÃO\nNECESSÁRIA'), findsNothing);
 
         // Simula a chegada assíncrona de uma versão de bloqueio vinda do Remote Config em background
-        fakeConfig.updateVersions(hard: 15);
+        await _atualizarVersoesRemotas(remoteConfig, remoteSdkFake, hard: 15);
         await tester.pump();
 
         // A tela de bloqueio deve surgir reativamente sem reiniciar o app
@@ -172,13 +139,13 @@ void main() {
     testWidgets(
       'didUpdateWidget deve trocar de instância do RemoteConfigService e atualizar listeners',
       (WidgetTester tester) async {
-        final configA = FakeRemoteConfigService();
-        final configB = FakeRemoteConfigService();
+        final configA = criarRemoteConfigRealTeste();
+        final configB = criarRemoteConfigRealTeste();
 
         await tester.pumpWidget(
           MaterialApp(
             home: AppVersionChecker(
-              remoteConfigService: configA,
+              remoteConfigService: configA.servico,
               child: const Text('App Normal'),
             ),
           ),
@@ -191,7 +158,7 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(
             home: AppVersionChecker(
-              remoteConfigService: configB,
+              remoteConfigService: configB.servico,
               child: const Text('App Normal'),
             ),
           ),
@@ -199,7 +166,11 @@ void main() {
         await tester.pump();
 
         // configB dispara nova versão hard
-        configB.updateVersions(hard: 20);
+        await _atualizarVersoesRemotas(
+          configB.servico,
+          configB.sdkFake,
+          hard: 20,
+        );
         await tester.pump();
 
         expect(find.text('ATUALIZAÇÃO\nNECESSÁRIA'), findsOneWidget);
@@ -212,7 +183,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: AppVersionChecker(
-            remoteConfigService: fakeConfig,
+            remoteConfigService: remoteConfig,
             child: const Text('App Normal'),
           ),
         ),
@@ -230,12 +201,12 @@ void main() {
     testWidgets(
       'Deve exibir erro crítico quando hardMinVersion for maior que buildNumber e disparar clique no botão',
       (WidgetTester tester) async {
-        fakeConfig._hard = 11;
+        remoteSdkFake.valoresRemotos['hard_min_version'] = 11;
 
         await tester.pumpWidget(
           MaterialApp(
             home: AppVersionChecker(
-              remoteConfigService: fakeConfig,
+              remoteConfigService: remoteConfig,
               child: const Text('App Normal'),
             ),
           ),
@@ -261,12 +232,12 @@ void main() {
     testWidgets(
       'Deve exibir banner soft quando softMinVersion for maior que buildNumber e disparar clique no botão',
       (WidgetTester tester) async {
-        fakeConfig._soft = 11;
+        remoteSdkFake.valoresRemotos['soft_min_version'] = 11;
 
         await tester.pumpWidget(
           MaterialApp(
             home: AppVersionChecker(
-              remoteConfigService: fakeConfig,
+              remoteConfigService: remoteConfig,
               child: const Text('App Normal'),
             ),
           ),
@@ -297,12 +268,12 @@ void main() {
     testWidgets(
       'Deve exibir banner recommended quando recommendedVersion for maior',
       (WidgetTester tester) async {
-        fakeConfig._rec = 11;
+        remoteSdkFake.valoresRemotos['recommended_version'] = 11;
 
         await tester.pumpWidget(
           MaterialApp(
             home: AppVersionChecker(
-              remoteConfigService: fakeConfig,
+              remoteConfigService: remoteConfig,
               child: const Text('App Normal'),
             ),
           ),
@@ -329,12 +300,12 @@ void main() {
     testWidgets(
       'Deve permitir fechar o banner de atualização recomendada ao clicar no X',
       (WidgetTester tester) async {
-        fakeConfig._rec = 11;
+        remoteSdkFake.valoresRemotos['recommended_version'] = 11;
 
         await tester.pumpWidget(
           MaterialApp(
             home: AppVersionChecker(
-              remoteConfigService: fakeConfig,
+              remoteConfigService: remoteConfig,
               child: const Text('App Normal'),
             ),
           ),
@@ -368,25 +339,25 @@ void main() {
     test(
       'getStoreUrl retorna vazio no iOS sem storeUrlIos configurado (sem placeholder idXXXXXXXXX)',
       () {
-        final fakeConfig = FakeRemoteConfigService();
+        final rc = criarRemoteConfigRealTeste(storeUrlIos: '');
 
-        fakeConfig._iosUrl = '';
         expect(
-          AppVersionChecker.getStoreUrl(fakeConfig, isIOS: false),
+          AppVersionChecker.getStoreUrl(rc.servico, isIOS: false),
           'market://details?id=app.escalada.croquis',
         );
         expect(
-          AppVersionChecker.getStoreUrl(fakeConfig, isIOS: true),
+          AppVersionChecker.getStoreUrl(rc.servico, isIOS: true),
           isEmpty,
         );
 
-        fakeConfig._iosUrl = 'https://testflight.apple.com/test';
+        rc.sdkFake.valoresRemotos['store_url_ios'] =
+            'https://testflight.apple.com/test';
         expect(
-          AppVersionChecker.getStoreUrl(fakeConfig, isIOS: false),
+          AppVersionChecker.getStoreUrl(rc.servico, isIOS: false),
           'market://details?id=app.escalada.croquis',
         );
         expect(
-          AppVersionChecker.getStoreUrl(fakeConfig, isIOS: true),
+          AppVersionChecker.getStoreUrl(rc.servico, isIOS: true),
           'https://testflight.apple.com/test',
         );
       },
@@ -406,13 +377,14 @@ void main() {
           buildSignature: '',
         );
 
-        final fakeConfig = FakeRemoteConfigService()
-          ..updateVersions(soft: 100)
-          .._iosUrl = '   ';
+        final rc = criarRemoteConfigRealTeste(
+          softMinVersion: 100,
+          storeUrlIos: '   ',
+        );
         await tester.pumpWidget(
           MaterialApp(
             home: AppVersionChecker(
-              remoteConfigService: fakeConfig,
+              remoteConfigService: rc.servico,
               child: const Scaffold(body: Text('Conteudo')),
             ),
           ),
@@ -420,7 +392,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(TextButton), findsNothing);
 
-        fakeConfig.updateVersions(hard: 200);
+        await _atualizarVersoesRemotas(rc.servico, rc.sdkFake, hard: 200);
         await tester.pumpAndSettle();
         expect(find.byType(AppVersionHardBlockScreen), findsOneWidget);
         expect(find.byType(FilledButton), findsNothing);

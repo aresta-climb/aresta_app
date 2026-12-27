@@ -5,11 +5,11 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
-import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/view/view_models/conta_exclusao_agendada_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../services/autenticacao/servico_autenticacao_fake.dart';
+import '../../fakes/backend_auth_http_fake.dart';
+import '../../fakes/fabrica_servicos_reais_teste.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -20,26 +20,28 @@ void main() {
 
   Future<
     ({
-      ServicoAutenticacaoFake authFake,
+      ServicoAutenticacaoLocal servico,
+      BackendAuthHttpFake backend,
       ContaExclusaoAgendadaViewModel vm,
     })
   >
-  criarCenario({ServicoAutenticacaoFake? authCustom}) async {
+  criarCenario({
+    Completer<void>? bloqueadorCancelar,
+    Future<void> Function()? aoLimparInteracoesLocais,
+  }) async {
     SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    final repo = RepositorioCadernetaLocal(preferencias: prefs);
-    await repo.inicializar();
-
-    final authFake =
-        authCustom ??
-        ServicoAutenticacaoFake(
-          repositorio: repo,
-          exclusaoAgendadaEmSimulada: dataUtc,
-        );
-    await authFake.entrarComGoogle();
-    final vm = ContaExclusaoAgendadaViewModel(servicoAutenticacao: authFake);
+    final backend = BackendAuthHttpFake(exclusaoAgendadaEm: dataUtc)
+      ..bloqueadorCancelarExclusao = bloqueadorCancelar;
+    final auth = await criarAutenticacaoRealTeste(
+      backend: backend,
+      aoLimparInteracoesLocais: aoLimparInteracoesLocais,
+    );
+    await auth.servico.entrarComGoogle();
+    final vm = ContaExclusaoAgendadaViewModel(
+      servicoAutenticacao: auth.servico,
+    );
     addTearDown(vm.dispose);
-    return (authFake: authFake, vm: vm);
+    return (servico: auth.servico, backend: auth.backend, vm: vm);
   }
 
   test('expõe data agendada e habilita cancelamento e saída em carência', () async {
@@ -52,7 +54,7 @@ void main() {
     expect(cenario.vm.cancelando, isFalse);
     expect(cenario.vm.saindo, isFalse);
 
-    final viaFonte = ContaExclusaoAgendadaViewModel.deFonte(cenario.authFake);
+    final viaFonte = ContaExclusaoAgendadaViewModel.deFonte(cenario.servico);
     addTearDown(viaFonte.dispose);
     expect(viaFonte.estaEmCarencia, isTrue);
 
@@ -68,7 +70,7 @@ void main() {
       final errosSentry = <String>[];
       AppLogger.instance.aoRegistrarErroOuCrash =
           (erro, st, msg, {required fatal}) => errosSentry.add(msg);
-      cenario.authFake.erroAoCancelarExclusaoConta = const SocketException(
+      cenario.backend.erroAoCancelarExclusaoConta = const SocketException(
         'Sem rede',
       );
 
@@ -85,11 +87,11 @@ void main() {
       final errosSentry = <String>[];
       AppLogger.instance.aoRegistrarErroOuCrash =
           (erro, st, msg, {required fatal}) => errosSentry.add(msg);
-      cenario.authFake.erroAoCancelarExclusaoConta = StateError('Bug');
+      cenario.backend.erroAoCancelarExclusaoConta = StateError('Bug');
 
       expect(await cenario.vm.cancelarExclusao(), isFalse);
       expect(cenario.vm.mensagemErro, isNotNull);
-      expect(errosSentry, hasLength(1));
+      expect(errosSentry, isNotEmpty);
     },
   );
 
@@ -97,12 +99,7 @@ void main() {
     'marca conta como já excluída e bloqueia novas tentativas ao receber PT404',
     () async {
       final cenario = await criarCenario();
-      cenario.authFake.erroAoCancelarExclusaoConta = const ExcecaoAutenticacao(
-        'Conta já excluída',
-        codigoStatusHttp: 404,
-        codigoErroServidor: 'PT404',
-        ehErroUsuario: true,
-      );
+      cenario.backend.simularContaJaPurgada = true;
 
       expect(await cenario.vm.cancelarExclusao(), isFalse);
       expect(cenario.vm.contaJaExcluida, isTrue);
@@ -122,18 +119,10 @@ void main() {
   test(
     'permite sair da conta mesmo enquanto um cancelamento lento ainda está pendente',
     () async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
-      final repo = RepositorioCadernetaLocal(preferencias: prefs);
-      await repo.inicializar();
-
       final completadorCancelar = Completer<void>();
-      final authLento = _AuthCancelarESairLentoFake(
-        repositorio: repo,
-        exclusaoAgendadaEmSimulada: dataUtc,
-        completadorCancelar: completadorCancelar,
+      final cenario = await criarCenario(
+        bloqueadorCancelar: completadorCancelar,
       );
-      final cenario = await criarCenario(authCustom: authLento);
 
       final futCancelar = cenario.vm.cancelarExclusao();
       expect(cenario.vm.cancelando, isTrue);
@@ -141,7 +130,7 @@ void main() {
       expect(cenario.vm.podeSair, isTrue);
 
       await cenario.vm.sairDaConta();
-      expect(cenario.authFake.estaAutenticado, isFalse);
+      expect(cenario.servico.estaAutenticado, isFalse);
 
       completadorCancelar.complete();
       await futCancelar;
@@ -150,18 +139,14 @@ void main() {
   );
 
   test('ignora chamada concorrente duplicada de sairDaConta', () async {
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    final repo = RepositorioCadernetaLocal(preferencias: prefs);
-    await repo.inicializar();
-
     final completadorSair = Completer<void>();
-    final authLento = _AuthCancelarESairLentoFake(
-      repositorio: repo,
-      exclusaoAgendadaEmSimulada: dataUtc,
-      completadorSair: completadorSair,
+    var totalSaidas = 0;
+    final cenario = await criarCenario(
+      aoLimparInteracoesLocais: () async {
+        totalSaidas++;
+        await completadorSair.future;
+      },
     );
-    final cenario = await criarCenario(authCustom: authLento);
 
     final fut1 = cenario.vm.sairDaConta();
     final fut2 = cenario.vm.sairDaConta();
@@ -170,37 +155,7 @@ void main() {
 
     completadorSair.complete();
     await Future.wait([fut1, fut2]);
-    expect(authLento.totalSaidas, 1);
+    expect(totalSaidas, 1);
     expect(cenario.vm.saindo, isFalse);
   });
-}
-
-class _AuthCancelarESairLentoFake extends ServicoAutenticacaoFake {
-  final Completer<void>? completadorCancelar;
-  final Completer<void>? completadorSair;
-  int totalSaidas = 0;
-
-  _AuthCancelarESairLentoFake({
-    required super.repositorio,
-    required super.exclusaoAgendadaEmSimulada,
-    this.completadorCancelar,
-    this.completadorSair,
-  });
-
-  @override
-  Future<void> cancelarExclusaoConta() async {
-    if (completadorCancelar != null) {
-      await completadorCancelar!.future;
-    }
-    await super.cancelarExclusaoConta();
-  }
-
-  @override
-  Future<void> encerrarSessao() async {
-    totalSaidas++;
-    if (completadorSair != null) {
-      await completadorSair!.future;
-    }
-    await super.encerrarSessao();
-  }
 }

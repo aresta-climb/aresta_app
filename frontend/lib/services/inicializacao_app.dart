@@ -110,19 +110,7 @@ Future<bool> setupAppServices(
   );
 
   // Conecta na raiz de composição o limpador de interações sem ciclo de importação
-  final auth = ServicoAutenticacaoLocal.instancia;
-  if (auth is! ServicoAutenticacaoLocal) {
-    final erro = StateError(
-      'Instância de ServicoAutenticacao (${auth.runtimeType}) não suporta configuração do limpador de interações locais.',
-    );
-    AppLogger.instance.logError(
-      'Falha ao conectar limpador de interações locais na inicialização do app',
-      error: erro,
-      stackTrace: StackTrace.current,
-    );
-    throw erro;
-  }
-  auth.configurarLimpadorInteracoesLocais(
+  ServicoAutenticacaoLocal.instancia.configurarLimpadorInteracoesLocais(
     RepositorioInteracoesViaMemoria.instancia.limparDadosContaLocal,
   );
   if (syncDinamicoService != null) {

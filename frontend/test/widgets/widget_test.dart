@@ -9,52 +9,8 @@ import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:frontend/services/firebase/remote_config.dart';
-import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:frontend/view/view_models/meus_croquis_view_model.dart';
-
-class FakeRemoteConfigService extends ChangeNotifier implements RemoteConfigService {
-  final int _hard = 0;
-  int _soft = 0;
-  final int _rec = 0;
-
-  @override
-  int get hardMinVersion => _hard;
-  @override
-  int get softMinVersion => _soft;
-  @override
-  int get recommendedVersion => _rec;
-  @override
-  int getInt(String key) => 0;
-  @override
-  bool getBool(String key) => false;
-  @override
-  String getString(String key) => "";
-
-  final String _iosUrl = "";
-  @override
-  String get storeUrlIos => _iosUrl;
-  @override
-  String get feedbackEdgeFunctionUrl => "";
-  @override
-  String get whatsappCommunityUrl => "";
-  @override
-  String get discordCommunityUrl => "";
-  @override
-  String get servingBaseUrl => "";
-  @override
-  String get officialServerUrl => "";
-  @override
-  String get supabaseUrl => "";
-  @override
-  String get supabaseAnonKey => "";
-  @override
-  Future<void> initialize() async {}
-  @override
-  FirebaseRemoteConfig? debugRemoteConfig;
-  @override
-  void clearInitFuture() {}
-}
+import '../fakes/fabrica_servicos_reais_teste.dart';
 
 void main() {
   testWidgets('Teste de carregamento da Home page', (
@@ -100,14 +56,13 @@ void main() {
         buildSignature: '',
       );
 
-      final fakeRemote = FakeRemoteConfigService();
-      fakeRemote._soft = 11; // isNetworkDisabled == true
+      final remoteReal = criarRemoteConfigRealTeste(softMinVersion: 11).servico;
 
       final editorDeCroqui = EditorDeCroqui();
       final testRepo = DatasetRepository(editorDeCroqui: editorDeCroqui);
       final testSync = SyncService(
         datasetRepository: testRepo,
-        remoteConfigService: fakeRemote,
+        remoteConfigService: remoteReal,
       );
       testSync.syncStatus.value = SyncStatus.updated;
 

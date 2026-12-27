@@ -66,6 +66,10 @@ class ServidorSmokeCi {
   /// Token efêmero exigido para aceitar o relatório final em `/__smoke__/relatorio`.
   final String tokenEsperado;
 
+  /// Atraso sintético opcional aplicado em `PUT /api/v1/perfil/midia/avatar.webp` para
+  /// validar comportamento assíncrono de upload e timeout de invariantes em testes locais.
+  final Duration atrasoUploadAvatar;
+
   final Uint8List _bytesCroqui;
   final Uint8List _bytesIndice;
   final Uint8List _bytesPrevisaoSmoke;
@@ -111,8 +115,9 @@ class ServidorSmokeCi {
     this._bytesCroqui,
     this._bytesIndice,
     this._bytesPrevisaoSmoke,
-    this._checksumPrevisaoSmoke,
-  ) {
+    this._checksumPrevisaoSmoke, {
+    this.atrasoUploadAvatar = Duration.zero,
+  }) {
     _interacoesComunidade.add(<String, dynamic>{
       'id': '00000000-0000-4000-8000-000000000001',
       'autor_id_publico': autorIdOutroSmoke,
@@ -448,6 +453,7 @@ class ServidorSmokeCi {
   static Future<ServidorSmokeCi> iniciar({
     required String tokenEsperado,
     int porta = 0,
+    Duration atrasoUploadAvatar = Duration.zero,
   }) async {
     final httpServer = await HttpServer.bind(
       InternetAddress.loopbackIPv4,
@@ -462,6 +468,7 @@ class ServidorSmokeCi {
       bytesIndice,
       bytesPrevisao,
       checksumPrevisao,
+      atrasoUploadAvatar: atrasoUploadAvatar,
     );
     httpServer.listen(instancia._tratarRequisicao);
     return instancia;
@@ -631,6 +638,9 @@ class ServidorSmokeCi {
       }
 
       if (req.method == 'PUT' && caminho == rotaEnviarAvatarMidiaPerfil) {
+        if (atrasoUploadAvatar > Duration.zero) {
+          await Future<void>.delayed(atrasoUploadAvatar);
+        }
         if (_exclusaoAgendadaEm != null) {
           await req.drain<void>();
           await _responderJson(req.response, 403, <String, dynamic>{

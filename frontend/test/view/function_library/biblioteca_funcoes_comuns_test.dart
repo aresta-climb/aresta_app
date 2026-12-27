@@ -14,18 +14,28 @@ import 'package:frontend/view/function_library/biblioteca_funcoes_comuns.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/application_managers/feedback/orquestrador_feedback.dart';
 import 'package:feedback/feedback.dart';
+import 'package:frontend/services/feedback/feedback_local_repository.dart';
+import 'package:frontend/services/feedback/feedback_queue_service.dart';
+import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
+import '../../fakes/app_logger_fake.dart';
+import '../../fakes/fabrica_servicos_reais_teste.dart';
+import '../../fakes/path_provider_platform_fake.dart';
 import '../../fakes/telemetria_service_fake.dart';
 import 'package:flutter/services.dart';
+import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/http/armazem_artefato_sha256.dart';
 import 'package:frontend/services/http/buscador_indice_etag.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:frontend/services/http/sync_armazenamento.dart';
 import 'package:frontend/services/http/sync_dinamico_service.dart';
+import 'package:frontend/services/http/sync_isolate.dart';
 import 'package:frontend/services/http/sync_rede.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:http/http.dart' as http;
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/application_managers/feedback/caso_uso_enviar_feedback.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
@@ -42,46 +52,6 @@ DatasetRepository _criarRepositorioComPicoBaixado() {
     downloadedPicos: [{}],
   );
   return repo;
-}
-
-class _CasoUsoEnviarFeedbackRastreador extends SubmitFeedbackUseCase {
-  UserFeedback? ultimoFeedback;
-  int chamadas = 0;
-
-  @override
-  Future<void> execute(BuildContext context, UserFeedback feedback) async {
-    chamadas++;
-    ultimoFeedback = feedback;
-  }
-}
-
-class _SyncServiceControlado extends SyncService {
-  bool networkDisabled = false;
-  List<String> mockFailed = [];
-  void Function()? onSyncIndex;
-
-  _SyncServiceControlado(
-    DatasetRepository datasetRepository, {
-    super.syncDinamicoService,
-  }) : super(datasetRepository: datasetRepository) {
-    syncStatus.value = SyncStatus.updated;
-  }
-
-  @override
-  Future<bool> isNetworkDisabled() async => networkDisabled;
-
-  @override
-  Future<List<String>> syncIndex({
-    bool auto = true,
-    bool forceBypassCache = false,
-  }) async {
-    onSyncIndex?.call();
-    return mockFailed;
-  }
-
-  @override
-  Future<List<String>>? get tarefaMidiasEmSegundoPlano =>
-      Future.value(mockFailed);
 }
 
 void main() {
@@ -359,32 +329,78 @@ void main() {
     testWidgets('deve delegar para SubmitFeedbackUseCase em processFeedbackSubmission', (
       WidgetTester tester,
     ) async {
+      final dirTemp = Directory.systemTemp.createTempSync('feedback_submit_');
+      addTearDown(() => excluirDiretorioTemporarioSeguro(dirTemp));
+      final telemetria = TelemetriaServiceFake();
+      TelemetryService.instance = telemetria;
+      addTearDown(TelemetryService.resetForTesting);
+      PackageInfo.setMockInitialValues(
+        appName: 'Aresta',
+        packageName: 'com.aresta.climb',
+        version: '1.0.0',
+        buildNumber: '10',
+        buildSignature: '',
+      );
+
       late BuildContext contextoCapturado;
       await tester.pumpWidget(
-        MaterialApp(
-          home: Builder(
-            builder: (context) {
-              contextoCapturado = context;
-              return const SizedBox.shrink();
-            },
+        BetterFeedback(
+          child: MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) {
+                  contextoCapturado = context;
+                  return const SizedBox.shrink();
+                },
+              ),
+            ),
           ),
         ),
       );
 
-      final casoUsoRastreador = _CasoUsoEnviarFeedbackRastreador();
+      final repoLocal = FeedbackLocalRepository(
+        getSupportDirectoryOverride: () async => dirTemp,
+      );
+      final casoUsoReal = SubmitFeedbackUseCase(
+        queueService: FeedbackQueueService(
+          getSupportDirectoryOverride: () async => dirTemp,
+          registerOneOffTaskOverride: (
+            taskName, {
+            uniqueName,
+            inputData,
+            initialDelay,
+            constraints,
+            backoffPolicy,
+            backoffPolicyDelay,
+          }) async {},
+        ),
+        telemetryService: telemetria,
+        emModoReleaseOverride: false,
+      );
       final dummyFeedback = UserFeedback(
-        text: 'Test text',
+        text: 'Texto de teste real',
         screenshot: Uint8List(0),
       );
 
-      await processFeedbackSubmission(
-        contextoCapturado,
-        dummyFeedback,
-        useCase: casoUsoRastreador,
+      await tester.runAsync(
+        () => processFeedbackSubmission(
+          contextoCapturado,
+          dummyFeedback,
+          useCase: casoUsoReal,
+        ),
       );
+      await tester.pump();
 
-      expect(casoUsoRastreador.chamadas, 1);
-      expect(casoUsoRastreador.ultimoFeedback, same(dummyFeedback));
+      expect(telemetria.recordedEvents, contains('acao_feedback'));
+      expect(
+        telemetria.recordedParams['acao_feedback']?['acao'],
+        'enviar_feedback',
+      );
+      final enfileirados = await tester.runAsync(
+        () => repoLocal.lockAndGetPendingTasks(),
+      );
+      expect(enfileirados, hasLength(1));
+      expect(enfileirados!.first.description, 'Texto de teste real');
     });
   });
 
@@ -428,164 +444,124 @@ void main() {
 
 
 group('handleManualSync', () {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    AppLogger.instance = AppLoggerFake();
+    TelemetryService.instance = TelemetriaServiceFake();
+    PackageInfo.setMockInitialValues(
+      appName: 'Aresta',
+      packageName: 'com.aresta.climb',
+      version: '1.0.0',
+      buildNumber: '10',
+      buildSignature: '',
+    );
+  });
+
+  tearDown(() {
+    AppLogger.resetForTesting();
+    TelemetryService.resetForTesting();
+  });
+
   testWidgets('deve exibir SnackBar de erro de rede se offline (isNetworkDisabled = true)', (WidgetTester tester) async {
-    final mockRepo = _criarRepositorioComPicoBaixado();
-    final mockSync = _SyncServiceControlado(mockRepo);
-    mockSync.networkDisabled = true;
+    final rcBundle = criarRemoteConfigRealTeste(softMinVersion: 999);
+    final bundle = await tester.runAsync(
+      () => criarSyncEDatasetReaisTeste(
+        prefixoDir: 'manual_sync_outdated_',
+        remoteConfigService: rcBundle.servico,
+      ),
+    );
+    addTearDown(bundle!.limpar);
 
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: Builder(
           builder: (context) => ElevatedButton(
-            onPressed: () => handleManualSync(context, mockRepo, mockSync),
+            onPressed: () => handleManualSync(context, bundle.datasetRepo, bundle.syncService),
             child: const Text('Update'),
           ),
         ),
       ),
     ));
 
-    await tester.tap(find.text('Update'));
-    await tester.pump(); // Inicia a snacbkbar
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Update'));
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+    });
+    await tester.pump();
 
     expect(find.text('Sua versão do Aresta está desatualizada. Atualize para continuar baixando croquis.'), findsOneWidget);
   });
 
   testWidgets('deve exibir SnackBar de offline se syncStatus for offline', (WidgetTester tester) async {
-    final mockRepo = _criarRepositorioComPicoBaixado();
-    final mockSync = _SyncServiceControlado(mockRepo);
-    mockSync.syncStatus.value = SyncStatus.offline;
+    final bundle = await tester.runAsync(
+      () => criarSyncEDatasetReaisTeste(
+        prefixoDir: 'manual_sync_offline_',
+        clienteHttp: ClienteHttpFake.comRequisicao(
+          (_) async => throw const SocketException('Sem rede'),
+        ),
+      ),
+    );
+    addTearDown(bundle!.limpar);
 
     await tester.pumpWidget(MaterialApp(
       theme: ThemeData(extensions: const [AppColors.light]),
       home: Scaffold(
         body: Builder(
           builder: (context) => ElevatedButton(
-            onPressed: () => handleManualSync(context, mockRepo, mockSync),
+            onPressed: () => handleManualSync(context, bundle.datasetRepo, bundle.syncService),
             child: const Text('Update'),
           ),
         ),
       ),
     ));
 
-    await tester.tap(find.text('Update'));
-    await tester.pumpAndSettle(); // Aguarda os asyncs
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Update'));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pumpAndSettle();
 
     expect(find.text('Sem conexão com a internet.'), findsOneWidget);
   });
 
   testWidgets('deve exibir SnackBar de falhas se failed.isNotEmpty', (WidgetTester tester) async {
-    final mockRepo = _criarRepositorioComPicoBaixado();
-    final mockSync = _SyncServiceControlado(mockRepo);
-    mockSync.mockFailed = ['Croqui 1'];
-    mockSync.syncStatus.value = SyncStatus.updated;
-
-    await tester.pumpWidget(MaterialApp(
-      theme: ThemeData(extensions: const [AppColors.light]),
-      home: Scaffold(
-        body: Builder(
-          builder: (context) => ElevatedButton(
-            onPressed: () => handleManualSync(context, mockRepo, mockSync),
-            child: const Text('Update'),
-          ),
+    final indiceFalha = Indice(
+      croquis: [
+        ResumoCroqui(
+          id: 'croqui_1',
+          nome: 'Croqui 1',
+          caminhoRelativo: 'picos/croqui_1/compilado.binarypb',
+          checksumSha256Croqui: 'a' * 64,
         ),
-      ),
-    ));
-
-    await tester.tap(find.text('Update'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Concluído com falhas: Croqui 1'), findsOneWidget);
-  });
-
-  testWidgets('deve exibir SnackBar de sucesso se status for updated', (WidgetTester tester) async {
-    final mockRepo = _criarRepositorioComPicoBaixado();
-    final mockSync = _SyncServiceControlado(mockRepo);
-    mockRepo.activeDataset.value = TopoDataset(
-      availablePicos: [],
-      downloadedPicos: [{'id': 'pico_1', 'nome': 'Pico 1'}],
+      ],
     );
-    mockSync.syncStatus.value = SyncStatus.justUpdated;
-
-    await tester.pumpWidget(MaterialApp(
-      theme: ThemeData(extensions: const [AppColors.light]),
-      home: Scaffold(
-        body: Builder(
-          builder: (context) => ElevatedButton(
-            onPressed: () => handleManualSync(context, mockRepo, mockSync),
-            child: const Text('Update'),
-          ),
-        ),
+    final bundle = await tester.runAsync(
+      () => criarSyncEDatasetReaisTeste(
+        prefixoDir: 'manual_sync_failed_',
+        clienteHttp: ClienteHttpFake.comRequisicao((req) async {
+          if (req.url.path.endsWith('indice.binarypb')) {
+            return http.Response.bytes(indiceFalha.writeToBuffer(), 200);
+          }
+          return http.Response('Não encontrado', 404);
+        }),
       ),
-    ));
-
-    await tester.tap(find.text('Update'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Croquis foram atualizados!'), findsOneWidget);
-  });
-
-  testWidgets('quando downloadedPicos for vazio e status for justUpdated, deve exibir Catálogo atualizado com sucesso!', (WidgetTester tester) async {
-    final mockRepo = _criarRepositorioComPicoBaixado();
-    final mockSync = _SyncServiceControlado(mockRepo);
-    mockRepo.activeDataset.value = TopoDataset(
-      availablePicos: [],
-      downloadedPicos: [],
     );
-    mockSync.syncStatus.value = SyncStatus.justUpdated;
-
-    await tester.pumpWidget(MaterialApp(
-      theme: ThemeData(extensions: const [AppColors.light]),
-      home: Scaffold(
-        body: Builder(
-          builder: (context) => ElevatedButton(
-            onPressed: () => handleManualSync(context, mockRepo, mockSync),
-            child: const Text('Update'),
-          ),
-        ),
-      ),
-    ));
-
-    await tester.tap(find.text('Update'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Catálogo atualizado com sucesso!'), findsOneWidget);
-  });
-
-  testWidgets('quando downloadedPicos for vazio e status for noNewUpdates, deve exibir Catálogo já está atualizado.', (WidgetTester tester) async {
-    final mockRepo = _criarRepositorioComPicoBaixado();
-    final mockSync = _SyncServiceControlado(mockRepo);
-    mockRepo.activeDataset.value = TopoDataset(
-      availablePicos: [],
-      downloadedPicos: [],
+    addTearDown(bundle!.limpar);
+    final dirCrag = Directory(
+      '${bundle.editor.downloadsPath(bundle.dirTemp.path)}/croqui_1',
+    )..createSync(recursive: true);
+    File('${dirCrag.path}/compilado.binarypb').writeAsBytesSync(
+      Croqui(id: 'croqui_1', nome: 'Croqui 1', picos: [Pico(nome: 'Croqui 1')])
+          .writeToBuffer(),
     );
-    mockSync.syncStatus.value = SyncStatus.noNewUpdates;
-
-    await tester.pumpWidget(MaterialApp(
-      theme: ThemeData(extensions: const [AppColors.light]),
-      home: Scaffold(
-        body: Builder(
-          builder: (context) => ElevatedButton(
-            onPressed: () => handleManualSync(context, mockRepo, mockSync),
-            child: const Text('Update'),
-          ),
+    bundle.syncService.executorIsolateDownload = (_, args) async {
+      args.sendPort.send(
+        DownloadIsolateResult(
+          filesToDelete: const [],
+          filesToRename: const {},
+          error: 'Erro simulado',
         ),
-      ),
-    ));
-
-    await tester.tap(find.text('Update'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Catálogo já está atualizado.'), findsOneWidget);
-  });
-
-  testWidgets('não deve exibir SnackBar de resultado quando a sessão experimental expira e é encerrada durante handleManualSync', (WidgetTester tester) async {
-    final mockRepo = _criarRepositorioComPicoBaixado();
-    final mockSync = _SyncServiceControlado(mockRepo);
-    mockRepo.editorDeCroqui.isExperimentalMode.value = true;
-    mockSync.onSyncIndex = () {
-      // Simula o encerramento automático da sessão experimental durante o syncIndex
-      mockRepo.editorDeCroqui.isExperimentalMode.value = false;
-      mockSync.syncStatus.value = SyncStatus.updated;
+      );
     };
 
     await tester.pumpWidget(MaterialApp(
@@ -593,17 +569,212 @@ group('handleManualSync', () {
       home: Scaffold(
         body: Builder(
           builder: (context) => ElevatedButton(
-            onPressed: () => handleManualSync(context, mockRepo, mockSync),
+            onPressed: () => handleManualSync(context, bundle.datasetRepo, bundle.syncService),
             child: const Text('Update'),
           ),
         ),
       ),
     ));
 
-    await tester.tap(find.text('Update'));
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Update'));
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      await bundle.syncService.tarefaMidiasEmSegundoPlano;
+    });
     await tester.pumpAndSettle();
 
+    expect(find.text('Concluído com falhas: Croqui 1'), findsOneWidget);
+  });
+
+  testWidgets('deve exibir SnackBar de sucesso se status for updated', (WidgetTester tester) async {
+    final indiceP1 = Indice(
+      croquis: [
+        ResumoCroqui(
+          id: 'pico_1',
+          nome: 'Pico 1',
+          caminhoRelativo: 'picos/pico_1/compilado.binarypb',
+        ),
+      ],
+    );
+    final bundle = await tester.runAsync(
+      () => criarSyncEDatasetReaisTeste(
+        prefixoDir: 'manual_sync_updated_',
+        clienteHttp: ClienteHttpFake.comRequisicao((req) async {
+          if (req.url.path.endsWith('indice.binarypb')) {
+            return http.Response.bytes(indiceP1.writeToBuffer(), 200);
+          }
+          return http.Response('Não encontrado', 404);
+        }),
+      ),
+    );
+    addTearDown(bundle!.limpar);
+    final dirP1 = Directory(
+      '${bundle.editor.downloadsPath(bundle.dirTemp.path)}/pico_1',
+    )..createSync(recursive: true);
+    File('${dirP1.path}/compilado.binarypb').writeAsBytesSync(
+      Croqui(id: 'pico_1', nome: 'Pico 1', picos: [Pico(nome: 'Pico 1')])
+          .writeToBuffer(),
+    );
+    bundle.datasetRepo.activeDataset.value = TopoDataset(
+      availablePicos: [],
+      downloadedPicos: [{'id': 'pico_1', 'nome': 'Pico 1'}],
+    );
+    bundle.syncService.executorIsolateDownload = (_, args) async {
+      args.sendPort.send(
+        DownloadIsolateResult(
+          filesToDelete: const [],
+          filesToRename: const {},
+        ),
+      );
+    };
+
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData(extensions: const [AppColors.light]),
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => ElevatedButton(
+            onPressed: () => handleManualSync(context, bundle.datasetRepo, bundle.syncService),
+            child: const Text('Update'),
+          ),
+        ),
+      ),
+    ));
+
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Update'));
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      await bundle.syncService.tarefaMidiasEmSegundoPlano;
+    });
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5));
+
+    expect(find.text('Croquis foram atualizados!'), findsOneWidget);
+  });
+
+  testWidgets('quando downloadedPicos for vazio e status for justUpdated, deve exibir Catálogo atualizado com sucesso!', (WidgetTester tester) async {
+    final bundle = await tester.runAsync(
+      () => criarSyncEDatasetReaisTeste(
+        prefixoDir: 'manual_sync_cat_upd_',
+        clienteHttp: ClienteHttpFake.comRequisicao((req) async {
+          if (req.url.path.endsWith('indice.binarypb')) {
+            return http.Response.bytes(Indice(croquis: const []).writeToBuffer(), 200);
+          }
+          return http.Response('Não encontrado', 404);
+        }),
+      ),
+    );
+    addTearDown(bundle!.limpar);
+    bundle.datasetRepo.activeDataset.value = TopoDataset(
+      availablePicos: [],
+      downloadedPicos: [],
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData(extensions: const [AppColors.light]),
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => ElevatedButton(
+            onPressed: () => handleManualSync(context, bundle.datasetRepo, bundle.syncService),
+            child: const Text('Update'),
+          ),
+        ),
+      ),
+    ));
+
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Update'));
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      await bundle.syncService.tarefaMidiasEmSegundoPlano;
+    });
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5));
+
+    expect(find.text('Catálogo atualizado com sucesso!'), findsOneWidget);
+  });
+
+  testWidgets('quando downloadedPicos for vazio e status for noNewUpdates, deve exibir Catálogo já está atualizado.', (WidgetTester tester) async {
+    final bundle = await tester.runAsync(
+      () => criarSyncEDatasetReaisTeste(
+        prefixoDir: 'manual_sync_cat_304_',
+        clienteHttp: ClienteHttpFake.comRequisicao(
+          (_) async => http.Response('', 304),
+        ),
+      ),
+    );
+    addTearDown(bundle!.limpar);
+    bundle.datasetRepo.activeDataset.value = TopoDataset(
+      availablePicos: [],
+      downloadedPicos: [],
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData(extensions: const [AppColors.light]),
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => ElevatedButton(
+            onPressed: () => handleManualSync(context, bundle.datasetRepo, bundle.syncService),
+            child: const Text('Update'),
+          ),
+        ),
+      ),
+    ));
+
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Update'));
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      await bundle.syncService.tarefaMidiasEmSegundoPlano;
+    });
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5));
+
+    expect(find.text('Catálogo já está atualizado.'), findsOneWidget);
+  });
+
+  testWidgets('não deve exibir SnackBar de resultado quando a sessão experimental expira e é encerrada durante handleManualSync', (WidgetTester tester) async {
+    final bundle = await tester.runAsync(
+      () => criarSyncEDatasetReaisTeste(
+        prefixoDir: 'manual_sync_exp_404_',
+        clienteHttp: ClienteHttpFake.comRequisicao(
+          (_) async => http.Response('Not found', 404),
+        ),
+      ),
+    );
+    addTearDown(bundle!.limpar);
+    await tester.runAsync(() async {
+      bundle.editor.editorUrl.value = 'http://192.168.1.50:8080';
+      bundle.editor.isExperimentalMode.value = true;
+      await bundle.datasetRepo.init();
+    });
+
+    Future<void>? futuroSync;
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData(extensions: const [AppColors.light]),
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => ElevatedButton(
+            onPressed: () {
+              futuroSync = handleManualSync(
+                context,
+                bundle.datasetRepo,
+                bundle.syncService,
+              );
+            },
+            child: const Text('Update'),
+          ),
+        ),
+      ),
+    ));
+
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Update'));
+      await futuroSync;
+      await bundle.syncService.tarefaMidiasEmSegundoPlano;
+    });
+    await tester.pumpAndSettle();
+
+    expect(futuroSync, isNotNull);
     expect(find.byType(SnackBar), findsNothing);
+    expect(bundle.editor.isExperimentalMode.value, isFalse);
   });
 
   testWidgets(
@@ -743,11 +914,18 @@ group('handleManualSync', () {
       );
       addTearDown(syncDinamico.dispose);
 
-      final repo = _criarRepositorioComPicoBaixado();
-      final sync = _SyncServiceControlado(
-        repo,
-        syncDinamicoService: syncDinamico,
+      final bundle = await tester.runAsync(
+        () => criarSyncEDatasetReaisTeste(
+          prefixoDir: 'manual_sync_dyn_bundle_',
+          clienteHttp: ClienteHttpFake.comRequisicao(
+            (_) async => http.Response('', 304),
+          ),
+          syncDinamicoService: syncDinamico,
+        ),
       );
+      addTearDown(bundle!.limpar);
+      final repo = bundle.datasetRepo;
+      final sync = bundle.syncService;
 
       late BuildContext capturedContext;
       await tester.pumpWidget(
@@ -771,6 +949,7 @@ group('handleManualSync', () {
       await tester.runAsync(() => handleSyncServing(capturedContext, repo, sync));
       expect(queriesRecebidas, hasLength(2));
       expect(queriesRecebidas.last.containsKey('t'), isTrue);
+      await tester.pump(const Duration(seconds: 5));
     },
   );
 
@@ -785,7 +964,7 @@ group('handleManualSync', () {
       });
 
       final repo = _criarRepositorioComPicoBaixado();
-      final sync = _SyncServiceControlado(repo);
+      final sync = SyncService(datasetRepository: repo);
       final tree = TreeNavigationController(
         estadoInicial: const ArvoreNavegacao(
           noAtual: LoginNode(

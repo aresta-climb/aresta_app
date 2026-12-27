@@ -26,12 +26,12 @@ void main() {
 
     test('permite criar instância para testes e encaminha chamadas get, post, head e send', () async {
       final metodosRecebidos = <String>[];
-      final clienteMock = ClienteHttpFake.comRequisicao((request) async {
+      final clienteFake = ClienteHttpFake.comRequisicao((request) async {
         metodosRecebidos.add('${request.method}:${request.url}');
         return http.Response('ok-${request.method}', 200);
       });
 
-      final cliente = ClienteHttpAresta.paraTestes(clienteMock);
+      final cliente = ClienteHttpAresta.paraTestes(clienteFake);
       final uri = Uri.parse('https://serving.arestaclimb.com/v4/teste');
 
       final respGet = await cliente.get(uri, headers: {'X-Teste': '1'});

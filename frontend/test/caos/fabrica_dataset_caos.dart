@@ -39,10 +39,12 @@ import '../fakes/cliente_clima_altimetria_fake.dart';
 import '../fakes/seletor_foto_perfil_fake.dart';
 import '../fakes/servico_compartilhamento_fake.dart';
 import '../fakes/geolocator_platform_fake.dart';
-import '../services/autenticacao/servico_autenticacao_fake.dart';
-import '../services/caderneta/cliente_cadenas_supabase_fake.dart';
-import '../services/comunidade/cliente_interacoes_comunidade_supabase_fake.dart';
-import '../services/http/leitor_comunidade_dinamica_fake.dart';
+import 'package:frontend/services/autenticacao/autenticador_nativo.dart';
+import '../fakes/autenticador_nativo_fake.dart';
+import '../fakes/fabrica_servicos_reais_teste.dart';
+import '../fakes/cliente_cadenas_supabase_fake.dart';
+import '../fakes/cliente_interacoes_comunidade_supabase_fake.dart';
+import '../fakes/leitor_comunidade_dinamica_fake.dart';
 import '../fakes/plataforma_lancador_url_fake.dart';
 import 'motor_robo_caotico.dart';
 import 'receita_crash_robo.dart';
@@ -719,12 +721,30 @@ class AmbienteAppCaos {
         }
         RepositorioCadernetaLocal.instancia = repoCaderneta;
 
-        final servicoAuth = ServicoAutenticacaoFake(
-          repositorio: repoCaderneta,
-          cancelarProximoLoginSocial: seed % 5 == 0,
-          cancelarApenasUmaVez: true,
+        var cancelarProximoLogin = seed % 5 == 0;
+        final autenticadorBase = AutenticadorNativoFake.jwtDeterministico();
+        CredencialNativaOAuth? gerarComCancelamentoOpcional(
+          String rawNonce,
+          CredencialNativaOAuth? Function(String)? base,
+        ) {
+          if (cancelarProximoLogin) {
+            cancelarProximoLogin = false;
+            return const CredencialNativaOAuth(cancelado: true);
+          }
+          return base?.call(rawNonce);
+        }
+        final autenticadorCaos = AutenticadorNativoFake(
+          geradorGoogle: (n) =>
+              gerarComCancelamentoOpcional(n, autenticadorBase.geradorGoogle),
+          geradorApple: (n) =>
+              gerarComCancelamentoOpcional(n, autenticadorBase.geradorApple),
         );
-        ServicoAutenticacaoLocal.instancia = servicoAuth;
+        final authCaos = await criarAutenticacaoRealTeste(
+          repositorio: repoCaderneta,
+          autenticadorNativo: autenticadorCaos,
+          instalarComoInstanciaGlobal: true,
+        );
+        final servicoAuth = authCaos.servico;
 
         final clienteFila = ClienteInteracoesComunidadeFake()
           ..semearItens(estado.interacoesIniciais);

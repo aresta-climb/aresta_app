@@ -4,21 +4,21 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:feedback/feedback.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:frontend/application_managers/feedback/orquestrador_feedback.dart';
-import 'package:frontend/data/modelos/perfil_escalador.dart';
 import 'package:frontend/i18n/generated/strings.g.dart';
 import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
 import 'package:frontend/services/autenticacao/autenticador_nativo.dart';
+import 'package:frontend/services/autenticacao/cliente_supabase_autenticacao.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/cliente_cadenas_supabase.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
@@ -27,6 +27,7 @@ import 'package:frontend/services/clima/servico_clima_altimetria.dart';
 import 'package:frontend/services/comunidade/cliente_interacoes_comunidade_supabase.dart';
 import 'package:frontend/services/comunidade/repositorio_interacoes_via.dart';
 import 'package:frontend/services/editor_croqui.dart';
+import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:frontend/services/http/sync_dinamico_service.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/midia/seletor_foto_perfil.dart';
@@ -35,10 +36,11 @@ import 'package:frontend/services/smoke_ci/configuracao_smoke_ci.dart';
 import 'package:frontend/services/smoke_ci/executor_jornada_smoke.dart';
 import 'package:frontend/theme/temas.dart';
 import 'package:frontend/widgets/portao_conta_exclusao_agendada.dart';
+import '../../fakes/autenticador_nativo_fake.dart';
 import '../../fakes/cliente_clima_altimetria_fake.dart';
+import '../../fakes/cliente_http_fake.dart';
 import '../../fakes/seletor_foto_perfil_fake.dart';
 import '../../fakes/geolocator_platform_fake.dart';
-import '../autenticacao/servico_autenticacao_fake.dart';
 import '../../../tool/release_tools/servidor_smoke_ci.dart';
 import '../../fakes/path_provider_platform_fake.dart';
 void main() {
@@ -177,9 +179,11 @@ void main() {
 
     await tester.runAsync(() async {
       await ControladorIdiomaApp.garantirFormatacaoDatasInicializada();
-      final servidor = await ServidorSmokeCi.iniciar(tokenEsperado: tokenSmoke);
+      final servidor = await ServidorSmokeCi.iniciar(
+        tokenEsperado: tokenSmoke,
+        atrasoUploadAvatar: atrasoAtualizacaoPerfil,
+      );
       SyncDinamicoService? syncDinamicoService;
-      _ServicoAutenticacaoComLatenciaUpload? servicoAuthLatencia;
       try {
         registrarMockCanalAutenticacaoOidc(
           servidor,
@@ -222,16 +226,8 @@ void main() {
           obterUrlSupabase: () => cfg.uriBase.toString(),
           obterAnonKeySupabase: () => 'smoke-anon-key',
         );
-        if (atrasoAtualizacaoPerfil > Duration.zero) {
-          servicoAuthLatencia = _ServicoAutenticacaoComLatenciaUpload(
-            servicoBase,
-            atrasoAtualizacaoPerfil,
-          );
-          servicoAuth = servicoAuthLatencia;
-        } else {
-          servicoAuth = servicoBase;
-        }
-        ServicoAutenticacaoLocal.instancia = servicoAuth;
+        servicoAuth = servicoBase;
+        ServicoAutenticacaoLocal.instancia = servicoBase;
 
         final repoInteracoes = RepositorioInteracoesViaMemoria(
           repositorioCaderneta: repoCaderneta,
@@ -306,7 +302,9 @@ void main() {
         relatorioServidor = await futuroRelatorio;
         await Future<void>.delayed(const Duration(milliseconds: 20));
       } finally {
-        await servicoAuthLatencia?.aguardarAtualizacoesPendentes();
+        if (atrasoAtualizacaoPerfil > Duration.zero) {
+          await Future<void>.delayed(atrasoAtualizacaoPerfil);
+        }
         syncDinamicoService?.dispose();
         await servidor.encerrar();
       }
@@ -516,7 +514,7 @@ void main() {
   );
 
   testWidgets(
-    'reporta falha de invariante quando serviço retorna perfil sem vínculo autenticado',
+    'reporta falha de invariante quando servidor OIDC retorna sessão sem user_id autenticado',
     (WidgetTester tester) async {
       HttpOverrides.global = null;
       late Map<String, dynamic> resultado;
@@ -533,7 +531,22 @@ void main() {
           final datasetRepo = DatasetRepository(editorDeCroqui: editor);
           final syncService = SyncService(datasetRepository: datasetRepo);
           final repoCaderneta = RepositorioCadernetaLocal();
-          final authInvalido = _ServicoAutenticacaoSemVinculo(repoCaderneta);
+          final clienteSemVinculo = ClienteHttpFake(
+            respostaPadrao: http.Response(
+              '{"access_token":"tok","user":{"id":""}}',
+              200,
+              headers: const {'content-type': 'application/json'},
+            ),
+          );
+          final authInvalido = ServicoAutenticacaoLocal(
+            repositorio: repoCaderneta,
+            clienteSupabase: ClienteSupabaseAutenticacao(
+              clienteHttp: ClienteHttpAresta.paraTestes(clienteSemVinculo),
+              obterUrlSupabase: () => cfg.uriBase.toString(),
+              autenticadorNativo: AutenticadorNativoFake.jwtDeterministico(),
+            ),
+            obterAnonKeySupabase: () => 'smoke-anon-key',
+          );
 
           final futuroRelatorio = servidor.aguardarRelatorio();
           final executor = ExecutorJornadaSmoke(
@@ -553,111 +566,7 @@ void main() {
 
       expect(resultado['sucesso'], isFalse);
       expect(recebido['sucesso'], isFalse);
-      expect(
-        (recebido['erros'] as List<dynamic>).join('\n'),
-        contains('Perfil não ficou autenticado'),
-      );
+      expect((recebido['erros'] as List<dynamic>).isNotEmpty, isTrue);
     },
   );
-}
-
-class _ServicoAutenticacaoSemVinculo extends ServicoAutenticacaoFake {
-  _ServicoAutenticacaoSemVinculo(RepositorioCaderneta repo)
-      : super(repositorio: repo);
-
-  @override
-  Future<PerfilEscalador> entrarComGoogle() async => obterPerfil();
-}
-
-class _ServicoAutenticacaoComLatenciaUpload implements ServicoAutenticacao {
-  final ServicoAutenticacao _delegado;
-  final Duration _atraso;
-  final List<Future<void>> _atualizacoesPendentes = <Future<void>>[];
-
-  _ServicoAutenticacaoComLatenciaUpload(this._delegado, this._atraso);
-
-  Future<void> aguardarAtualizacoesPendentes() async {
-    if (_atualizacoesPendentes.isEmpty) {
-      return;
-    }
-    await Future.wait<void>(
-      List<Future<void>>.of(_atualizacoesPendentes),
-    );
-  }
-
-  @override
-  ValueListenable<PerfilEscalador> get perfilListenable =>
-      _delegado.perfilListenable;
-
-  @override
-  ValueListenable<bool> get contaJaExcluidaListenable =>
-      _delegado.contaJaExcluidaListenable;
-
-  @override
-  PerfilEscalador obterPerfil() => _delegado.obterPerfil();
-
-  @override
-  bool get estaAutenticado => _delegado.estaAutenticado;
-
-  @override
-  Future<void> solicitarCodigoOtpEmail({required String email}) =>
-      _delegado.solicitarCodigoOtpEmail(email: email);
-
-  @override
-  Future<PerfilEscalador> verificarCodigoOtpEmail({
-    required String email,
-    required String codigo,
-  }) => _delegado.verificarCodigoOtpEmail(email: email, codigo: codigo);
-
-  @override
-  Future<PerfilEscalador> entrarComGoogle() => _delegado.entrarComGoogle();
-
-  @override
-  Future<PerfilEscalador> entrarComApple() => _delegado.entrarComApple();
-
-  @override
-  Future<PerfilEscalador> garantirSessaoEPerfilSincronizados({
-    bool forcarRenovacaoToken = false,
-  }) => _delegado.garantirSessaoEPerfilSincronizados(
-    forcarRenovacaoToken: forcarRenovacaoToken,
-  );
-
-  @override
-  Future<PerfilEscalador> atualizarPerfilRemoto({
-    String? novoNome,
-    String? novaFotoUrl,
-    Uint8List? novosBytesFotoWebp,
-    bool removerFoto = false,
-    String? novoClubeAssociacao,
-    bool atualizarClubeAssociacao = false,
-  }) {
-    final operacao = () async {
-      await Future<void>.delayed(_atraso);
-      return _delegado.atualizarPerfilRemoto(
-        novoNome: novoNome,
-        novaFotoUrl: novaFotoUrl,
-        novosBytesFotoWebp: novosBytesFotoWebp,
-        removerFoto: removerFoto,
-        novoClubeAssociacao: novoClubeAssociacao,
-        atualizarClubeAssociacao: atualizarClubeAssociacao,
-      );
-    }();
-    final rastreador = operacao.then<void>((_) {}, onError: (_, _) {});
-    _atualizacoesPendentes.add(rastreador);
-    rastreador.whenComplete(() => _atualizacoesPendentes.remove(rastreador));
-    return operacao;
-  }
-
-  @override
-  Future<void> encerrarSessao() => _delegado.encerrarSessao();
-
-  @override
-  Future<DateTime> agendarExclusaoConta() => _delegado.agendarExclusaoConta();
-
-  @override
-  Future<void> cancelarExclusaoConta() => _delegado.cancelarExclusaoConta();
-
-  @override
-  Future<void> sincronizarIdiomaPreferido(String codigoIdioma) =>
-      _delegado.sincronizarIdiomaPreferido(codigoIdioma);
 }

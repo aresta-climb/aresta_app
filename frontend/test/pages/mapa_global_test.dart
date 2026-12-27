@@ -7,81 +7,36 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:google_maps_flutter_platform_interface/google_maps_flutter_platform_interface.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import 'package:frontend/pages/mapa_global.dart';
-import 'package:frontend/services/clima/localizador_gps_usuario.dart';
-import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
+import 'package:frontend/services/http/sync_isolate.dart';
 import 'package:frontend/services/http/sync_service.dart';
+import 'package:frontend/services/notificacoes/gerenciador_notificacao_download.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/view/view_models/mapa_global_view_model.dart';
 import 'package:frontend/widgets/card_pico.dart';
-import '../fakes/google_maps_platform_fake.dart';
 import '../fakes/app_logger_fake.dart';
+import '../fakes/cliente_http_fake.dart';
+import '../fakes/fabrica_servicos_reais_teste.dart';
 import '../fakes/geolocator_platform_fake.dart';
-
-class _GoogleMapsPlatformFalhaCamera extends GoogleMapsPlatformFake {
-  @override
-  Future<void> animateCamera(
-    CameraUpdate cameraUpdate, {
-    required int mapId,
-  }) async {
-    throw PlatformException(
-      code: 'MAP_CAMERA_ERR',
-      message: 'Controlador nativo indisponível',
-    );
-  }
-}
-
-class _LocalizadorFalha extends LocalizadorGpsUsuario {
-  const _LocalizadorFalha();
-
-  @override
-  Future<ResultadoLocalizacaoGps> obterPosicaoAtual({
-    ({double latitude, double longitude})? coordenadaFallback,
-  }) async {
-    throw StateError('Falha inesperada GPS no widget');
-  }
-}
-
-class _SyncServiceSucesso extends SyncService {
-  _SyncServiceSucesso(DatasetRepository repo) : super(datasetRepository: repo);
-
-  @override
-  Future<bool> downloadCrag(
-    ResumoCroqui resumo, {
-    Future<void> Function()? antesDeIniciar,
-  }) async {
-    await antesDeIniciar?.call();
-    return true;
-  }
-}
-
-class _DatasetRepositoryLocal extends DatasetRepository {
-  _DatasetRepositoryLocal({required super.editorDeCroqui});
-
-  @override
-  Future<Croqui?> getCroqui(
-    String id, {
-    bool indiceJaSincronizado = false,
-  }) async {
-    return Croqui(id: id, picos: [Pico(nome: 'Pedra do Baú')]);
-  }
-}
+import '../fakes/google_maps_platform_fake.dart';
 
 void main() {
   late DatasetRepository repositorio;
   late SyncService servicoSync;
+  late Future<void> Function() limparSync;
   late GeolocatorPlatformFake geolocatorFalso;
   late AppLoggerFake loggerFalso;
   late AppLogger loggerOriginal;
   late GoogleMapsFlutterPlatform plataformaMapaOriginal;
   late GoogleMapsPlatformFake plataformaMapaFake;
 
-  setUp(() {
+  setUp(() async {
     SharedPreferences.setMockInitialValues({});
     geolocatorFalso = GeolocatorPlatformFake();
     GeolocatorPlatform.instance = geolocatorFalso;
@@ -92,9 +47,35 @@ void main() {
     plataformaMapaFake = GoogleMapsPlatformFake();
     GoogleMapsFlutterPlatform.instance = plataformaMapaFake;
 
-    final editor = EditorDeCroqui();
-    repositorio = _DatasetRepositoryLocal(editorDeCroqui: editor);
-    servicoSync = SyncService(datasetRepository: repositorio);
+    criarNotificacaoDownloadRealTeste(instalarComoInstanciaGlobal: true);
+
+    final bundle = await criarSyncEDatasetReaisTeste(
+      prefixoDir: 'mapa_global_test_',
+      clienteHttp: ClienteHttpFake.comRequisicao(
+        (_) async => http.Response('', 304),
+      ),
+    );
+    repositorio = bundle.datasetRepo;
+    servicoSync = bundle.syncService;
+    limparSync = bundle.limpar;
+    servicoSync.executorIsolateDownload = (_, args) async {
+      final resumo = ResumoCroqui.fromBuffer(args.newResumoBytes);
+      args.sendPort.send(
+        DownloadIsolateResult(
+          filesToDelete: const [],
+          filesToRename: const {},
+          newPicoDataBytes: Croqui(
+            id: resumo.id,
+            nome: resumo.nome,
+            picos: [Pico(nome: resumo.nome)],
+          ).writeToBuffer(),
+        ),
+      );
+    };
+    repositorio.gerenciadorSessaoOnline.registrarCroquiOnline(
+      'bau',
+      Croqui(id: 'bau', picos: [Pico(nome: 'Pedra do Baú')]),
+    );
     repositorio.activeDataset.value = ConjuntoDadosCroqui(
       metadadosDisponiveis: [
         ResumoCroqui(
@@ -113,7 +94,9 @@ void main() {
     );
   });
 
-  tearDown(() {
+  tearDown(() async {
+    await limparSync();
+    GerenciadorNotificacaoDownload.instancia = null;
     GoogleMapsFlutterPlatform.instance = plataformaMapaOriginal;
     AppLogger.instance = loggerOriginal;
   });
@@ -281,7 +264,6 @@ void main() {
     testWidgets('toque no marcador abre BottomSheet, baixa com sucesso/falha e aciona abertura do pico', (
       tester,
     ) async {
-      final syncSucesso = _SyncServiceSucesso(repositorio);
       repositorio.indiceData.value = Indice(
         croquis: [
           ResumoCroqui(
@@ -293,7 +275,7 @@ void main() {
       );
       final vm = MapaGlobalViewModel(
         repositorioDataset: repositorio,
-        servicoSincronizacao: syncSucesso,
+        servicoSincronizacao: servicoSync,
         picoIdsIniciais: const ['bau'],
       );
       addTearDown(vm.dispose);
@@ -316,8 +298,15 @@ void main() {
 
       expect(find.byType(CragCard), findsOneWidget);
       final card = tester.widget<CragCard>(find.byType(CragCard));
-      card.onDownload();
-      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        card.onDownload();
+        for (var i = 0; i < 60 && !vm.estaBaixado('bau'); i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 15));
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+      });
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
 
       expect(find.text('Pedra do Baú baixado'), findsOneWidget);
 
@@ -325,8 +314,11 @@ void main() {
       mapa.markers.first.onTap?.call();
       await tester.pumpAndSettle();
       final cardAbrir = tester.widget<CragCard>(find.byType(CragCard));
-      cardAbrir.onOpen?.call();
-      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        cardAbrir.onOpen?.call();
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+      });
+      await tester.pump();
 
       // Exercita falha de download quando índice está ausente
       repositorio.indiceData.value = null;
@@ -335,15 +327,22 @@ void main() {
       tester.widget<CragCard>(find.byType(CragCard)).onDownload();
       await tester.pumpAndSettle();
       expect(find.text('Falha ao baixar Pedra do Baú'), findsOneWidget);
+
+      ScaffoldMessenger.of(
+        tester.element(find.byType(Scaffold).first),
+      ).clearSnackBars();
+      await tester.pump(const Duration(seconds: 5));
     });
 
     testWidgets('encaminha falhas inesperadas de GPS e carregamento de ícones ao AppLogger via ViewModel', (
       tester,
     ) async {
+      geolocatorFalso.erroServicoLocalizacao = StateError(
+        'Falha inesperada GPS no widget',
+      );
       final vm = MapaGlobalViewModel(
         repositorioDataset: repositorio,
         servicoSincronizacao: servicoSync,
-        localizadorGps: const _LocalizadorFalha(),
       );
       addTearDown(vm.dispose);
 
@@ -517,7 +516,11 @@ void main() {
     testWidgets(
       'captura falha assíncrona em _centralizarNoUsuario (animateCamera) sem vazar erro não tratado e registra via ViewModel',
       (tester) async {
-        GoogleMapsFlutterPlatform.instance = _GoogleMapsPlatformFalhaCamera();
+        GoogleMapsFlutterPlatform.instance = GoogleMapsPlatformFake()
+          ..erroAnimateCamera = PlatformException(
+            code: 'MAP_CAMERA_ERR',
+            message: 'Controlador nativo indisponível',
+          );
         geolocatorFalso.isLocationServiceEnabledResult = true;
         geolocatorFalso.currentPositionResult = Position(
           latitude: -19.92,

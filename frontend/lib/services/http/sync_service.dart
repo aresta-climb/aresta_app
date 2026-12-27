@@ -69,7 +69,7 @@ class SyncService {
     void Function(DownloadIsolateArgs),
     DownloadIsolateArgs,
   )?
-  mockIsolateSpawn;
+  executorIsolateDownload;
 
   @visibleForTesting
   void Function(DownloadIsolateArgs)? pontoEntradaDownloadIsolate;
@@ -571,7 +571,7 @@ class SyncService {
     datasetRepository: datasetRepository,
     baseUrlOverride: baseUrlOverride,
     downloadingCrags: downloadingCrags,
-    mockIsolateSpawn: mockIsolateSpawn,
+    executorIsolateDownload: executorIsolateDownload,
     pontoEntradaDownloadIsolate: pontoEntradaDownloadIsolate,
     limparProgressoAoConcluir: limparProgressoAoConcluir,
   );

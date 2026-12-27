@@ -26,6 +26,10 @@ class LeitorComunidadeDinamicaFake extends ChangeNotifier
   @override
   IndiceDinamico? get indiceAtual => _indiceAtual;
 
+  /// Consulta síncrona do pacote atualmente registrado em memória sem contabilizar em [consultas].
+  ComunidadePico? comunidadeDoPicoEmMemoria(String picoId) =>
+      _pacotesPorPico[picoId];
+
   /// Define o índice dinâmico simulado e notifica ouvintes quando [notificar] for `true`.
   void definirIndice(IndiceDinamico? indice, {bool notificar = true}) {
     _indiceAtual = indice;

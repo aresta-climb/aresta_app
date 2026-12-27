@@ -14,8 +14,8 @@ import 'package:frontend/services/comunidade/cliente_interacoes_comunidade_supab
 import 'package:frontend/services/comunidade/despachante_fila_interacoes.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../autenticacao/servico_autenticacao_fake.dart';
-import 'cliente_interacoes_comunidade_supabase_fake.dart';
+import '../../fakes/fabrica_servicos_reais_teste.dart';
+import '../../fakes/cliente_interacoes_comunidade_supabase_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -38,12 +38,14 @@ void main() {
         ),
       );
 
-      final authFake = ServicoAutenticacaoFake(repositorio: repoCaderneta);
+      final auth = await criarAutenticacaoRealTeste(
+        repositorio: repoCaderneta,
+      );
       final clienteFake = ClienteInteracoesComunidadeFake();
       final armazenamento = ArmazenamentoFilaInteracoes(preferencias: prefs);
       final despachante = DespachanteFilaInteracoes(
         repositorioCaderneta: repoCaderneta,
-        servicoAutenticacao: authFake,
+        servicoAutenticacao: auth.servico,
         armazenamentoFila: armazenamento,
       );
 
@@ -165,12 +167,12 @@ void main() {
       );
 
       var agora = DateTime.utc(2026, 12, 24, 10, 1, 0);
-      final authFake = ServicoAutenticacaoFake(repositorio: repoCad);
+      final auth = await criarAutenticacaoRealTeste(repositorio: repoCad);
       final clienteFake = ClienteInteracoesComunidadeFake();
       final armazenamento = ArmazenamentoFilaInteracoes(preferencias: prefs);
       final despachante = DespachanteFilaInteracoes(
         repositorioCaderneta: repoCad,
-        servicoAutenticacao: authFake,
+        servicoAutenticacao: auth.servico,
         armazenamentoFila: armazenamento,
         relogio: () => agora,
       );
@@ -255,7 +257,7 @@ void main() {
       //    mantendo a mutação de 10:03 intacta (evita ressurreição em snapshot intermediário!)
       final despachanteReaberto = DespachanteFilaInteracoes(
         repositorioCaderneta: repoCad,
-        servicoAutenticacao: authFake,
+        servicoAutenticacao: auth.servico,
         armazenamentoFila: ArmazenamentoFilaInteracoes(preferencias: prefs),
         relogio: () => agora,
       );
@@ -294,12 +296,14 @@ void main() {
           refreshToken: 'refresh-mariana',
         ),
       );
-      final authFake = ServicoAutenticacaoFake(repositorio: repoCaderneta);
+      final auth = await criarAutenticacaoRealTeste(
+        repositorio: repoCaderneta,
+      );
       final clienteFake = ClienteInteracoesComunidadeFake();
       final armazenamento = ArmazenamentoFilaInteracoes(preferencias: prefs);
       final despachante = DespachanteFilaInteracoes(
         repositorioCaderneta: repoCaderneta,
-        servicoAutenticacao: authFake,
+        servicoAutenticacao: auth.servico,
         armazenamentoFila: armazenamento,
       );
 
@@ -587,12 +591,14 @@ void main() {
         ),
       );
 
-      final authFake = ServicoAutenticacaoFake(repositorio: repoCaderneta);
+      final auth = await criarAutenticacaoRealTeste(
+        repositorio: repoCaderneta,
+      );
       final clienteFake = ClienteInteracoesComunidadeFake();
       final armazenamento = ArmazenamentoFilaInteracoes(preferencias: prefs);
       final despachante = DespachanteFilaInteracoes(
         repositorioCaderneta: repoCaderneta,
-        servicoAutenticacao: authFake,
+        servicoAutenticacao: auth.servico,
         armazenamentoFila: armazenamento,
       );
 
@@ -763,7 +769,7 @@ void main() {
       ]);
       final despachanteUsuarioB = DespachanteFilaInteracoes(
         repositorioCaderneta: repoCaderneta,
-        servicoAutenticacao: authFake,
+        servicoAutenticacao: auth.servico,
         armazenamentoFila: armazenamento,
       );
       await repoCaderneta.salvarPerfil(
@@ -787,7 +793,8 @@ void main() {
       expect(despachanteUsuarioB.mutacoesPendentes, isEmpty);
 
       // Reconciliação 403 do mesmo userId atualiza mutações pendentes do próprio usuário
-      authFake.autorIdPublicoRemotoReconciliado = 'p9PedroCanonic';
+      auth.backend.userIdRemoto = 'uuid-pedro';
+      auth.backend.autorIdPublicoRemoto = 'p9PedroCanonic';
       clienteFake.filaErrosInsercao.add(
         const ExcecaoHttpInteracoesComunidade(
           codigoStatusHttp: 403,
@@ -830,11 +837,11 @@ void main() {
         ),
       );
 
-      final authFake = ServicoAutenticacaoFake(repositorio: repoCad);
+      final auth = await criarAutenticacaoRealTeste(repositorio: repoCad);
       final armazenamento = ArmazenamentoFilaInteracoes(preferencias: prefs);
       final despachante = DespachanteFilaInteracoes(
         repositorioCaderneta: repoCad,
-        servicoAutenticacao: authFake,
+        servicoAutenticacao: auth.servico,
         armazenamentoFila: armazenamento,
       );
       final clienteFake = ClienteInteracoesComunidadeFake();
@@ -853,13 +860,7 @@ void main() {
       await repoCad.salvarPerfil(
         repoCad.obterPerfil().copyWith(limparExclusaoAgendadaEm: true),
       );
-      authFake.aoGarantirSessao = ({required bool forcarRenovacaoToken}) async {
-        final emCarencia = repoCad.obterPerfil().copyWith(
-          exclusaoAgendadaEm: DateTime.utc(2026, 12, 31, 4, 15),
-        );
-        await repoCad.salvarPerfil(emCarencia);
-        return emCarencia;
-      };
+      auth.backend.exclusaoAgendadaEm = DateTime.utc(2026, 12, 31, 4, 15);
       clienteFake.filaErrosInsercao.add(
         const ExcecaoHttpInteracoesComunidade(
           codigoStatusHttp: 403,
