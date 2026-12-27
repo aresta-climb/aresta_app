@@ -6,7 +6,7 @@ import 'package:frontend/services/gerenciador_filtros_croqui.dart';
 import 'package:frontend/utils/filtro_grau_escalada.dart';
 
 void main() {
-  group('GerenciadorFiltrosCroqui Unit Tests', () {
+  group('GerenciadorFiltrosCroqui - Gestão de Filtros', () {
     late GerenciadorFiltrosCroqui gerenciador;
 
     setUp(() {

@@ -21,7 +21,7 @@ O verificador arquitetural DEVE (MUST) auditar 100% dos modelos de apresentaçã
 - **THEN** a verificação arquitetural falha imediatamente exigindo retorno de estado ou resultado de domínio puro para a camada visual.
 
 ### Requirement: Teto Modular de Tamanho e Espelhamento Integral 1:1 de Testes
-Todo módulo de código-fonte não gerado da aplicação DEVE (MUST) possuir no máximo 650 linhas e DEVE (MUST) possuir um arquivo de teste comportamental correspondente no exato caminho relativo espelhado na árvore de testes (ressalvado exclusivamente o arquivo de opções geradas de inicialização de plataforma externa), sem arquivos de teste duplicados em diretórios paralelos.
+Todo módulo de código-fonte não gerado da aplicação DEVE (MUST) possuir no máximo 650 linhas e DEVE (MUST) possuir um arquivo de teste comportamental correspondente no exato caminho relativo espelhado na árvore de testes (ressalvado exclusivamente o arquivo de opções geradas de inicialização de plataforma externa), sem arquivos de teste duplicados ou órfãos fora dos diretórios transversais canônicos (`architecture`, `fakes`, `caos`, `integration`, `smoke_ci`, `tool`, `legal` e `protobuf`).
 
 #### Scenario: Módulo de produção excede o limite modular de linhas
 - **WHEN** qualquer arquivo de produção não gerado ultrapassa 650 linhas
@@ -30,6 +30,10 @@ Todo módulo de código-fonte não gerado da aplicação DEVE (MUST) possuir no 
 #### Scenario: Novo módulo criado sem teste espelhado correspondente
 - **WHEN** um módulo de lógica ou interface é adicionado ou movido na árvore de produção sem o respectivo arquivo de teste no caminho espelhado exato
 - **THEN** a suíte de arquitetura falha apontando o caminho esperado do teste espelhado.
+
+#### Scenario: Arquivo de teste órfão adicionado fora dos diretórios transversais canônicos
+- **WHEN** qualquer arquivo `*_test.dart` sem módulo correspondente em `lib/` é criado fora dos diretórios transversais canônicos (`architecture`, `fakes`, `caos`, `integration`, `smoke_ci`, `tool`, `legal` e `protobuf`)
+- **THEN** a suíte de arquitetura falha apontando o arquivo órfão para consolidação no espelhamento 1:1 ou classificação em `test/integration/`.
 
 ### Requirement: Proibição de Frameworks de Mock e Exigência de Fakes Determinísticos Testados
 O manifesto de dependências e toda a suíte de testes DEVEM (MUST) operar sem bibliotecas de geração ou interceptação dinâmica de mocks, sem `MockClient` (`package:http/testing.dart`) e sem declarações explícitas de `noSuchMethod`, utilizando instâncias reais para componentes e serviços internos do projeto (montadas sobre fábricas determinísticas de teste quando necessário) e bibliotecas determinísticas de Fakes centralizadas exclusivamente em `test/fakes/*_fake.dart` (ou servidores locais) para fronteiras externas, onde cada biblioteca de Fake DEVE (MUST) possuir seu próprio arquivo de teste comportamental espelhado (`*_fake_test.dart`). O uso de `extends Fake` ou `MockPlatformInterfaceMixin` É PERMITIDO exclusivamente dentro de bibliotecas `test/fakes/*_fake.dart` que implementam SDKs externos volumosos ou interfaces de plataforma, sendo estritamente proibido declarar `extends Fake`, stubs ad-hoc de fronteiras externas ou subclasses/fakes de serviços internos (`lib/services/` e `lib/application_managers/`) em arquivos `*_test.dart`.
@@ -58,8 +62,12 @@ A suíte de testes DEVE (MUST) isolar e restaurar centralmente singletons e plat
 - **THEN** a configuração global da suíte restaura automaticamente as referências padrão ao término do caso, impedindo contaminação dos testes subsequentes.
 
 ### Requirement: Cobertura Comportamental Integral Sem Supressões Artificiais
-Todo código de produção não gerado em `lib/` DEVE (MUST) atingir 100% de cobertura de linhas exercitada exclusivamente por testes comportamentais pela interface pública, sem diretivas `coverage:ignore` e sem código morto ou ramos defensivos inalcançáveis.
+Todo código de produção não gerado em `lib/` DEVE (MUST) atingir 100% de cobertura de linhas exercitada exclusivamente por testes comportamentais pela interface pública, sem diretivas `coverage:ignore`, sem blocos `catch (...) {}` vazios na suíte de testes e com verificação bloqueante em toda Pull Request.
 
 #### Scenario: Verificação de cobertura da suíte integral após fechamento das lacunas
 - **WHEN** a suíte integral de testes é executada com coleta de cobertura sobre `lib/` (excluindo artefatos gerados de `aresta_api/`, `*.g.dart` e `firebase_options.dart`)
-- **THEN** 100,00% das linhas executáveis são cobertas por testes comportamentais com zero linhas descobertas e zero diretivas `coverage:ignore` em `lib/`.
+- **THEN** 100,00% das linhas executáveis são cobertas por testes comportamentais com zero linhas descobertas, zero diretivas `coverage:ignore` em `lib/` e zero blocos vazios `catch (...) {}` em `test/`.
+
+#### Scenario: Regressão de cobertura abaixo de 100% em Pull Request
+- **WHEN** o workflow de validação de Pull Request executa a coleta de cobertura e o verificador de linha de corte mínima (`--minimo=100`) encontra qualquer linha não gerada descoberta
+- **THEN** o verificador imprime os arquivos e linhas descobertas e falha o check de CI com código de saída diferente de zero, impedindo o merge até a restauração dos 100%.

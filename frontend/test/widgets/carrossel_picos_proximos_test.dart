@@ -27,7 +27,7 @@ import '../fakes/telemetria_service_fake.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('NearbyCragsCarousel Widget Tests', () {
+  group('CarrosselPicosProximos - Carrossel de Picos Próximos', () {
     late GeolocatorPlatformFake mockGeolocator;
     late SyncService syncService;
     late Future<void> Function() limparSync;

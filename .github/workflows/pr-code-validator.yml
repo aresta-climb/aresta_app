@@ -36,6 +36,8 @@ jobs:
           flutter pub get
           flutter analyze --fatal-infos --fatal-warnings
 
-      - name: Executar Suíte de Testes (TDD e Conformidade SPDX)
+      - name: Executar Suíte de Testes e Gate de Cobertura 100%
         working-directory: ./frontend
-        run: flutter test
+        run: |
+          flutter test --coverage
+          dart run tool/coverage_report.dart --minimo=100

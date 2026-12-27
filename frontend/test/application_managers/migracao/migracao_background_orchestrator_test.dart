@@ -24,7 +24,7 @@ import '../../fakes/path_provider_platform_fake.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('MigracaoBackgroundOrchestrator Unit Tests', () {
+  group('MigracaoBackgroundOrchestrator - Orquestração em Segundo Plano', () {
     late Directory tempDir;
     late WorkmanagerFake workmanagerFake;
     late DatasetRepository datasetRepo;

@@ -24,6 +24,8 @@ import 'package:frontend/services/http/sync_rede.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/pages/setor.dart';
+import 'package:frontend/pages/meus_croquis.dart';
+import 'package:frontend/view/view_models/meus_croquis_view_model.dart';
 import 'package:frontend/pages/tela_splash_inicial.dart';
 import 'package:frontend/navigation/construtor_reativo_pagina.dart';
 import 'package:frontend/pages/termos_de_uso.dart';
@@ -795,7 +797,7 @@ void main() {
     },
   );
 
-  group('setupAppServices & Foreground Takeover Tests', () {
+  group('setupAppServices e Retomada em Primeiro Plano', () {
     late WorkmanagerFake workmanagerFake;
 
     setUp(() {
@@ -1134,7 +1136,7 @@ void main() {
     );
   });
 
-  group('Gestão de Memória e Vitals Tests', () {
+  group('Gestão de Memória e Sinais Vitais', () {
     test('configurarGestaoMemoria deve definir teto LRU do imageCache para 100 MB por padrão', () {
       configurarGestaoMemoria(caminhoMeminfo: '/caminho/inexistente/meminfo');
       expect(
@@ -2232,6 +2234,99 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  group('Carregamento inicial da Home e bloqueio suave de versão', () {
+    testWidgets('Teste de carregamento da Home page', (
+      WidgetTester tester,
+    ) async {
+      final editorDeCroqui = EditorDeCroqui();
+      final testRepo = DatasetRepository(editorDeCroqui: editorDeCroqui);
+      final testSync = SyncService(datasetRepository: testRepo);
+
+      testRepo.activeDataset.value = ConjuntoDadosCroqui(
+        picosDisponiveis: [],
+        picosBaixados: [],
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: testRepo,
+              syncService: testSync,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byKey(const Key('btn_home_perfil')), findsNothing);
+      expect(find.byKey(const Key('btn_nav_perfil')), findsOneWidget);
+    });
+
+    testWidgets(
+      'Botão de sync mostra aviso quando aplicativo está obsoleto (soft block)',
+      (WidgetTester tester) async {
+        PackageInfo.setMockInitialValues(
+          appName: 'Aresta',
+          packageName: 'com.aresta.climb',
+          version: '1.0.0',
+          buildNumber: '10',
+          buildSignature: '',
+        );
+
+        final remoteReal =
+            criarRemoteConfigRealTeste(softMinVersion: 11).servico;
+
+        final editorDeCroqui = EditorDeCroqui();
+        final testRepo = DatasetRepository(editorDeCroqui: editorDeCroqui);
+        final testSync = SyncService(
+          datasetRepository: testRepo,
+          remoteConfigService: remoteReal,
+        );
+        testSync.syncStatus.value = SyncStatus.updated;
+
+        testRepo.activeDataset.value = ConjuntoDadosCroqui(
+          picosDisponiveis: [],
+          picosBaixados: [
+            {
+              'id': 'pico_teste',
+              'nome': 'Pico Teste',
+              'local': 'Local Teste',
+              'imagem_capa': '',
+            },
+          ],
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MeusCroquisPage(
+              viewModel: MeusCroquisViewModel(
+                datasetRepo: testRepo,
+                syncService: testSync,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final syncButton = find.byIcon(Icons.sync);
+        expect(syncButton, findsOneWidget);
+
+        await tester.tap(syncButton);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(
+          find.text(
+            'Sua versão do Aresta está desatualizada. Atualize para continuar baixando croquis.',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+  });
 }
 
 

@@ -27,7 +27,7 @@ class MockNavigatorObserver extends NavigatorObserver {
 }
 
 void main() {
-  group('PageListenableBuilder Hot-Reload Tests', () {
+  group('PageListenableBuilder - Atualização Reativa e Hot Reload', () {
     late DatasetRepository repo;
     late EditorDeCroqui editor;
     late Directory tempDir;

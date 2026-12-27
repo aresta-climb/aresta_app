@@ -293,7 +293,7 @@ void main() {
     );
   });
 
-  group('buildEditorCard experimental mode tests', () {
+  group('buildEditorCard - Modo Experimental', () {
     late EditorDeCroqui configService;
     late DatasetRepository datasetRepo;
 

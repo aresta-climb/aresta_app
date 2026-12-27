@@ -39,7 +39,7 @@ void main() {
   });
 
 
-  group('ImagemArquivoAresta Widget Test', () {
+  group('ImagemArquivoAresta - Renderização de Imagem Local', () {
     testWidgets('renderiza widget Image utilizando ImagemArquivoAresta', (tester) async {
       final provedor = ImagemArquivoAresta(
         arquivoImagem,
