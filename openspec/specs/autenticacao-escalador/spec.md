@@ -6,16 +6,16 @@ Provê autenticação opcional e estritamente sem senha para o escalador (proteg
 
 ## Requirements
 
-### Requirement: Proteção de Acesso por Feature Flag
-O acesso à tela de login e aos pontos de entrada do perfil e da caderneta MUST permanecer integralmente protegido pela flag de recursos `ConfiguracaoRecursos.perfilHabilitado`, mantendo-se oculto por padrão em compilações convencionais de produção sem chave ou flag explícita.
+### Requirement: Acesso Direto à Aba Perfil sem Bloqueio Obrigatório de Login
+A navegação para a aba `Perfil` MUST renderizar diretamente a central de perfil e aplicativo mesmo quando o escalador estiver desautenticado ou sem internet, empilhando a tela de login exclusivamente sob ação explícita de autenticação (como tocar no convite `Entrar na conta` ou tentar registrar uma interação comunitária autenticada em uma via).
 
-#### Scenario: Aplicativo em compilação padrão com flag desabilitada
-- **WHEN** `ConfiguracaoRecursos.perfilHabilitado` avalia como `false`
-- **THEN** a barra superior da tela inicial MUST exibir o atalho direto de Configurações em vez do botão de Perfil/Login, mantendo o fluxo de autenticação inacessível ao usuário final
+#### Scenario: Toque na aba Perfil sem sessão ativa abre a central sem exigir login
+- **WHEN** o escalador desautenticado seleciona a aba `Perfil` na barra inferior principal
+- **THEN** o sistema exibe imediatamente a central `Perfil` sem redirecionar para a tela de login
 
-#### Scenario: Aplicativo com flag habilitada e escalador desautenticado
-- **WHEN** `ConfiguracaoRecursos.perfilHabilitado` avalia como `true` e o escalador toca no botão de Perfil na tela inicial estando desautenticado
-- **THEN** o sistema MUST navegar para a tela de autenticação sem senha
+#### Scenario: Cancelamento voluntário na tela de login aberta pelo Perfil retorna ao Perfil
+- **WHEN** o escalador desautenticado toca em `Entrar na conta` dentro da aba `Perfil` e em seguida aciona o comando Voltar sem concluir o login
+- **THEN** o sistema desempilha a tela de login e retorna diretamente à aba `Perfil`
 
 ### Requirement: Autenticação Exclusivamente Sem Senha com Código OTP de 6 a 8 Dígitos por E-mail
 O sistema MUST NOT exibir, trafegar ou armazenar senhas. Para autenticação por e-mail, o sistema MUST operar via código numérico de 6 a 8 dígitos (`/auth/v1/otp` com `create_user: true` e `/auth/v1/verify` com `type: "email"`), expondo dicas de autopreenchimento (`email` e `oneTimeCode`), submissão direta pelo teclado e bloqueio mínimo de 3 segundos entre envios, sincronizado com respostas `after X seconds` do servidor e limite de 6 solicitações a cada 60 segundos.
@@ -63,7 +63,7 @@ Quando o escalador cancelar ou fechar voluntariamente o seletor nativo do Google
 - **THEN** o `LoginViewModel` MUST ignorar notificações subsequentes sem lançar `FlutterError` de uso após `dispose`
 
 ### Requirement: Proibição de Contas Sintéticas de Fallback em Produção
-O sistema MUST NOT gerar contas locais fictícias (`usr_*`) nem abrir navegador externo quando a chave do servidor estiver ausente ou o provedor nativo falhar. Na ausência de conta Google no Android, o sistema MUST exibir orientação localizada e registrar apenas aviso sem erro na observabilidade. Sem sessão ativa, **Abrir configurações do app** MUST abrir `SettingsPage` saltando `PerfilPage` na ida e na volta.
+O sistema MUST NOT gerar contas locais fictícias (`usr_*`) nem abrir navegador externo quando a chave do servidor estiver ausente ou o provedor nativo falhar. Na ausência de conta Google no Android, o sistema MUST exibir orientação localizada e registrar apenas aviso sem erro na observabilidade. Na tela de login sem sessão ativa, os atalhos **Meus croquis offline** e **Abrir configurações do app** MUST empilhar diretamente suas páginas e retornar à tela anterior ao acionar Voltar.
 
 #### Scenario: Ausência de configuração do servidor falha explicitamente
 - **WHEN** uma tentativa de login social ou por código OTP ocorre sem chave pública do servidor configurada, com retorno nulo do canal nativo ou com código de erro nativo de configuração/plataforma
@@ -72,6 +72,10 @@ O sistema MUST NOT gerar contas locais fictícias (`usr_*`) nem abrir navegador 
 #### Scenario: Dispositivo Android sem conta Google cadastrada orienta o escalador sem reportar erro
 - **WHEN** o escalador ou um robô de testes aciona **Continuar com o Google** em um dispositivo Android sem nenhuma conta Google adicionada ao sistema operacional
 - **THEN** o sistema MUST encerrar o estado de carregamento, registrar apenas um aviso contextual na observabilidade (sem gerar issue de erro no Sentry ou Crashlytics) e exibir mensagem amigável instruindo a adição de uma conta Google nas configurações do aparelho
+
+#### Scenario: Atalhos offline na tela de login abrem croquis e configurações sem exigir conta
+- **WHEN** o escalador desautenticado está na tela de login e aciona **Meus croquis offline** ou **Abrir configurações do app**
+- **THEN** o sistema empilha imediatamente a página solicitada sem exigir autenticação ou internet e retorna à tela de login ao acionar Voltar
 
 ### Requirement: Condução Obrigatória ao Onboarding de Perfil no Primeiro Login
 Ao concluir a autenticação por código OTP de e-mail, Google ou Apple, caso a conta esteja ativa (sem carência de exclusão) e ainda não possua linha persistida em `public.perfis`, o sistema MUST apresentar imediatamente a etapa de conclusão do perfil público antes de liberar interações comunitárias autenticadas ou finalizar o fluxo de entrada.
