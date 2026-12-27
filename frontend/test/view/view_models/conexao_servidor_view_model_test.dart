@@ -14,24 +14,11 @@ import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/view/view_models/conexao_servidor_view_model.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../fakes/app_logger_fake.dart';
 import '../../fakes/cliente_http_fake.dart';
 import '../../fakes/telemetria_service_fake.dart';
-
-class _PathConexaoFake extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String caminho;
-  _PathConexaoFake(this.caminho);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => caminho;
-
-  @override
-  Future<String?> getTemporaryPath() async => '$caminho/temp';
-}
-
+import '../../fakes/path_provider_platform_fake.dart';
 class _SyncConexaoControlado extends SyncService {
   _SyncConexaoControlado(DatasetRepository repo, ClienteHttpAresta client)
       : super(datasetRepository: repo, client: client);
@@ -56,7 +43,7 @@ void main() {
     TelemetryService.instance = telemetria;
     AppLogger.instance = AppLoggerFake();
     dirTemp = Directory.systemTemp.createTempSync('conexao_servidor_vm_');
-    PathProviderPlatform.instance = _PathConexaoFake(dirTemp.path);
+    PathProviderPlatform.instance = PathProviderPlatformFake(dirTemp.path, caminhoTemporario: '${dirTemp.path}/temp');
   });
 
   tearDown(() {

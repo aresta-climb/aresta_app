@@ -119,7 +119,7 @@ void main() {
       expect(fake.idsCancelados, [10]);
     });
 
-    test('simula falhas determinísticas em todas as operações configuradas e noSuchMethod', () async {
+    test('simula falhas determinísticas em todas as operações configuradas e métodos não implementados', () async {
       final fake = PluginNotificacoesLocaisFake();
       fake.erroAoInicializar = StateError('erro init');
       fake.erroAoExibir = StateError('erro show');
@@ -159,9 +159,9 @@ void main() {
         throwsStateError,
       );
 
-      expect(() => fake.cancelAll(), throwsNoSuchMethodError);
-      expect(() => fake.androidFake!.cancelAll(), throwsNoSuchMethodError);
-      expect(() => fake.iosFake!.cancelAll(), throwsNoSuchMethodError);
+      expect(() => fake.cancelAll(), throwsUnimplementedError);
+      expect(() => fake.androidFake!.cancelAll(), throwsUnimplementedError);
+      expect(() => fake.iosFake!.cancelAll(), throwsUnimplementedError);
     });
   });
 }

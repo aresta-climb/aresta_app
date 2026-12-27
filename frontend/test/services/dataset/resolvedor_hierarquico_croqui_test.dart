@@ -11,23 +11,13 @@ import 'package:frontend/services/dataset/sessao_online/gerenciador_sessao_onlin
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/http/servico_croqui_online.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
-
-class _PathTemp extends PathProviderPlatform with MockPlatformInterfaceMixin {
-  final String path;
-  _PathTemp(this.path);
-  @override
-  Future<String?> getApplicationDocumentsPath() async => path;
-  @override
-  Future<String?> getTemporaryPath() async => path;
-}
-
+import '../../fakes/path_provider_platform_fake.dart';
 void main() {
   test(
     'IndexadorSha256MidiaCroqui e ResolvedorHierarquicoCroqui indexam mídias em O(1) e resolvem croqui em memória e disco',
     () async {
       final dir = await Directory.systemTemp.createTemp('res_hier_croqui_');
-      PathProviderPlatform.instance = _PathTemp(dir.path);
+      PathProviderPlatform.instance = PathProviderPlatformFake(dir.path);
       addTearDown(() async {
         if (await dir.exists()) await dir.delete(recursive: true);
       });

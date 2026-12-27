@@ -6,7 +6,6 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:frontend/aresta_api/openapi/generated/dart/catalogo.dart';
@@ -14,17 +13,7 @@ import 'package:frontend/aresta_api/sql/generated/dart/catalogo_sql.dart';
 import 'package:frontend/services/catalogo/repositorio_catalogo.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import '../../fakes/app_logger_fake.dart';
-
-class _PathProviderFake extends Fake
-    with MockPlatformInterfaceMixin
-    implements PathProviderPlatform {
-  final String caminho;
-  _PathProviderFake(this.caminho);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => caminho;
-}
-
+import '../../fakes/path_provider_platform_fake.dart';
 void main() {
   sqfliteFfiInit();
 
@@ -428,7 +417,7 @@ void main() {
         expect(File('$outraSubPasta/catalogo.db').existsSync(), isTrue);
         await repoSubst.fechar();
 
-        PathProviderPlatform.instance = _PathProviderFake(dirTemp.path);
+        PathProviderPlatform.instance = PathProviderPlatformFake(dirTemp.path);
         final repoPadrao = RepositorioCatalogo();
         expect(await repoPadrao.obterVersaoCatalogo(), isEmpty);
         await repoPadrao.fechar();

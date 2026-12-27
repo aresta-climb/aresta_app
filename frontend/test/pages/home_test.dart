@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:frontend/pages/home.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/http/sync_service.dart';
@@ -21,22 +20,7 @@ import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/i18n/generated/strings.g.dart';
 import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/view/view_models/home_view_model.dart';
-
-class _FakePathProviderPlatform extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String tempPath;
-  _FakePathProviderPlatform(this.tempPath);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => tempPath;
-  @override
-  Future<String?> getApplicationSupportPath() async => tempPath;
-  @override
-  Future<String?> getLibraryPath() async => tempPath;
-  @override
-  Future<String?> getTemporaryPath() async => tempPath;
-}
-
+import '../fakes/path_provider_platform_fake.dart';
 class FakeSyncService extends SyncService {
   FakeSyncService(DatasetRepository repo) : super(datasetRepository: repo);
 
@@ -69,7 +53,7 @@ void main() {
     TelemetryService.instance = TelemetriaServiceFake();
     SharedPreferences.setMockInitialValues({});
     tempDir = await Directory.systemTemp.createTemp('home_page_test_');
-    PathProviderPlatform.instance = _FakePathProviderPlatform(tempDir.path);
+    PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
     mockGeolocator = GeolocatorPlatformFake();
     GeolocatorPlatform.instance = mockGeolocator;
     repo = DatasetRepository(editorDeCroqui: EditorDeCroqui());

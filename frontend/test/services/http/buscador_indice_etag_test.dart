@@ -6,11 +6,11 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/http/buscador_indice_etag.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
 import '../../fakes/app_logger_fake.dart';
+import '../../fakes/cliente_http_fake.dart';
 
 void main() {
   late HttpServer servidor;
@@ -190,7 +190,7 @@ void main() {
       () async {
         var tentativas = 0;
         final clienteFalho = ClienteHttpAresta.paraTestes(
-          MockClient((_) async {
+          ClienteHttpFake.comRequisicao((_) async {
             tentativas++;
             if (tentativas == 1) {
               throw const SocketException('Sem rede');
@@ -216,7 +216,7 @@ void main() {
 
         // Timeout por tentativa
         final clienteLento = ClienteHttpAresta.paraTestes(
-          MockClient((_) async {
+          ClienteHttpFake.comRequisicao((_) async {
             await Future<void>.delayed(const Duration(milliseconds: 200));
             throw StateError('nao deveria chegar');
           }),
@@ -243,7 +243,7 @@ void main() {
           'https://dinamico.arestaclimb.com/v1/indice.binarypb',
         );
         final cliente500 = ClienteHttpAresta.paraTestes(
-          MockClient((_) async => http.Response('erro', HttpStatus.internalServerError)),
+          ClienteHttpFake.comRequisicao((_) async => http.Response('erro', HttpStatus.internalServerError)),
         );
         final buscador500 = BuscadorIndiceEtag(
           client: cliente500,
@@ -267,7 +267,7 @@ void main() {
 
         logger.recordedErrors.clear();
         final cliente304 = ClienteHttpAresta.paraTestes(
-          MockClient((_) async => http.Response('', HttpStatus.notModified)),
+          ClienteHttpFake.comRequisicao((_) async => http.Response('', HttpStatus.notModified)),
         );
         final buscador304 = BuscadorIndiceEtag(
           client: cliente304,

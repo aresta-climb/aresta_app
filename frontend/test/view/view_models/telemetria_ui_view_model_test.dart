@@ -6,45 +6,23 @@ import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/remote_config.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/view/view_models/telemetria_ui_view_model.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import '../../fakes/app_logger_fake.dart';
 import '../../fakes/firebase_remote_config_fake.dart';
 import '../../fakes/telemetria_service_fake.dart';
-
-class _UrlLauncherTelemetriaFake extends Fake
-    with MockPlatformInterfaceMixin
-    implements UrlLauncherPlatform {
-  bool falharRetorno = false;
-  bool lancarExcecao = false;
-  int chamadas = 0;
-  bool falharApenasPrimeira = false;
-
-  @override
-  Future<bool> launchUrl(String url, LaunchOptions options) async {
-    chamadas++;
-    if (lancarExcecao) {
-      throw Exception('Falha simulada do launcher');
-    }
-    if (falharApenasPrimeira && chamadas == 1) {
-      return false;
-    }
-    return !falharRetorno;
-  }
-}
-
+import '../../fakes/plataforma_lancador_url_fake.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late TelemetriaServiceFake telemetria;
   late AppLoggerFake logger;
-  late _UrlLauncherTelemetriaFake launcher;
+  late PlataformaLancadorUrlFake launcher;
   late RemoteConfigService remoteOriginal;
 
   setUp(() {
     telemetria = TelemetriaServiceFake();
     logger = AppLoggerFake();
-    launcher = _UrlLauncherTelemetriaFake();
+    launcher = PlataformaLancadorUrlFake();
     TelemetryService.instance = telemetria;
     AppLogger.instance = logger;
     UrlLauncherPlatform.instance = launcher;
@@ -149,17 +127,17 @@ void main() {
       isTrue,
     );
 
-    launcher.falharApenasPrimeira = true;
-    launcher.chamadas = 0;
+    launcher.urlsAbertas.clear();
+    launcher.aoAbrirUrl = (_, _) async => launcher.urlsAbertas.length > 1;
     expect(
       await TelemetriaUiViewModel.abrirUrlComFallbackExterno(
         'https://arestaclimb.com',
       ),
       isTrue,
     );
-    expect(launcher.chamadas, 2);
+    expect(launcher.urlsAbertas.length, 2);
 
-    launcher.falharApenasPrimeira = false;
+    launcher.aoAbrirUrl = null;
     expect(
       await TelemetriaUiViewModel.abrirUrlComFallbackExterno(
         'https://arestaclimb.com',
@@ -168,7 +146,7 @@ void main() {
       isTrue,
     );
 
-    launcher.falharRetorno = true;
+    launcher.resultadoSimulado = false;
     expect(
       await TelemetriaUiViewModel.abrirLinkSobreTimeAuditado(
         'https://github.com/aresta-climb',
@@ -185,7 +163,7 @@ void main() {
       isFalse,
     );
 
-    launcher.lancarExcecao = true;
+    launcher.erroSimulado = Exception('Falha simulada do launcher');
     await TelemetriaUiViewModel.abrirWhatsappBetaAberto();
     await TelemetriaUiViewModel.abrirInstagramBetaAberto();
     expect(

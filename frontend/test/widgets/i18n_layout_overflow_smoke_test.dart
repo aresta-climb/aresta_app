@@ -31,7 +31,6 @@ import 'package:frontend/view/view_models/via_view_model.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../fakes/cliente_clima_altimetria_fake.dart';
 import '../fakes/geolocator_platform_fake.dart';
@@ -40,26 +39,8 @@ import '../services/autenticacao/servico_autenticacao_fake.dart';
 import '../services/caderneta/cliente_cadenas_supabase_fake.dart';
 import '../services/comunidade/cliente_interacoes_comunidade_supabase_fake.dart';
 import '../services/http/leitor_comunidade_dinamica_fake.dart';
-
-class _FakePathProvider extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String caminho;
-  _FakePathProvider(this.caminho);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => caminho;
-  @override
-  Future<String?> getApplicationSupportPath() async => caminho;
-  @override
-  Future<String?> getTemporaryPath() async => caminho;
-}
-
-class _FakeAssetBundleLegal extends Fake implements AssetBundle {
-  @override
-  Future<String> loadString(String key, {bool cache = true}) async =>
-      '### Legal\n[Privacy](#privacy-policy)';
-}
-
+import '../fakes/path_provider_platform_fake.dart';
+import '../fakes/asset_bundle_fake.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -85,7 +66,7 @@ void main() {
     );
     TelemetryService.instance = TelemetriaServiceFake();
     tempDir = await Directory.systemTemp.createTemp('i18n_overflow_smoke_');
-    PathProviderPlatform.instance = _FakePathProvider(tempDir.path);
+    PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
     GeolocatorPlatform.instance = GeolocatorPlatformFake();
     ControladorExploracaoClimaBeta.instancia.restaurarPadraoEmMemoria();
     ServicoClimaAltimetria.instancia = ServicoClimaAltimetria(
@@ -302,7 +283,7 @@ void main() {
               TermsOfUsePage(
                 onAccepted: () {},
                 showAcceptButton: true,
-                assetBundle: _FakeAssetBundleLegal(),
+                assetBundle: AssetBundleFake(textoPadrao: '### Legal\n[Privacy](#privacy-policy)'),
               ),
             ),
           );

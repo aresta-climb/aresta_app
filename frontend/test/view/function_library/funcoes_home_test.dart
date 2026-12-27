@@ -6,7 +6,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
@@ -29,26 +28,11 @@ import '../../fakes/app_logger_fake.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:frontend/main.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/services/firebase/registro_primeira_visita.dart';
-
-class MockPathProviderPlatform extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String tempPath;
-  MockPathProviderPlatform(this.tempPath);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => tempPath;
-  @override
-  Future<String?> getApplicationSupportPath() async => tempPath;
-  @override
-  Future<String?> getLibraryPath() async => tempPath;
-  @override
-  Future<String?> getTemporaryPath() async => '$tempPath/temp_cache';
-}
-
+import '../../fakes/path_provider_platform_fake.dart';
+import '../../fakes/cliente_http_fake.dart';
 void main() {
   late DatasetRepository mockRepo;
   late EditorDeCroqui mockEditor;
@@ -67,7 +51,7 @@ void main() {
     RegistroPrimeiraVisita.resetForTesting();
     GeolocatorPlatform.instance = GeolocatorPlatformFake();
     tempDir = await Directory.systemTemp.createTemp('home_fn_test');
-    PathProviderPlatform.instance = MockPathProviderPlatform(tempDir.path);
+    PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path, caminhoTemporario: '${tempDir.path}/temp_cache');
 
     mockEditor = EditorDeCroqui();
     mockRepo = DatasetRepository(editorDeCroqui: mockEditor);
@@ -1164,7 +1148,7 @@ void main() {
         // Verifica que o diálogo de carregamento (CircularProgressIndicator) é exibido durante a abertura
         final liberarRede = Completer<http.Response>();
         final clienteLento = ClienteHttpAresta.paraTestes(
-          MockClient((_) => liberarRede.future),
+          ClienteHttpFake.comRequisicao((_) => liberarRede.future),
         );
         final repoLento = DatasetRepository(
           editorDeCroqui: mockEditor,
@@ -1249,7 +1233,7 @@ void main() {
           picos: [Pico(nome: 'Pico Blindado')],
         );
         final clienteLento = ClienteHttpAresta.paraTestes(
-          MockClient((_) => liberarRede.future),
+          ClienteHttpFake.comRequisicao((_) => liberarRede.future),
         );
         final repoLento = DatasetRepository(
           editorDeCroqui: mockEditor,

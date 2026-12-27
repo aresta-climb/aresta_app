@@ -1,21 +1,10 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/services/time/repositorio_contribuicoes_time.dart';
-
-/// Fronteira externa (bundle de assets) com conteúdo determinístico corrompido.
-class _BundleConteudoFixo extends CachingAssetBundle {
-  final String conteudo;
-  _BundleConteudoFixo(this.conteudo);
-
-  @override
-  Future<ByteData> load(String key) async =>
-      ByteData.sublistView(Uint8List.fromList(conteudo.codeUnits));
-}
-
+import '../../fakes/asset_bundle_fake.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -46,7 +35,7 @@ void main() {
 
   test('falha explicitamente quando o asset está corrompido', () async {
     final repositorio = RepositorioContribuicoesTime(
-      bundle: _BundleConteudoFixo('{"gerado_em": "x", "membros": []}'),
+      bundle: AssetBundleFake(textoPadrao: '{"gerado_em": "x", "membros": []}'),
     );
     await expectLater(repositorio.carregar(), throwsFormatException);
   });

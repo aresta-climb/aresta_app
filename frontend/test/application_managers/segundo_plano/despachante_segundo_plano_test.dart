@@ -5,8 +5,6 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
-import 'package:workmanager/workmanager.dart';
 
 import 'package:frontend/application_managers/segundo_plano/despachante_segundo_plano.dart';
 import 'package:frontend/application_managers/migracao/migracao_background_orchestrator.dart';
@@ -15,34 +13,8 @@ import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import '../../fakes/telemetria_service_fake.dart';
 import '../../fakes/app_logger_fake.dart';
-
-class FakePathProviderPlatform extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String tempPath;
-  FakePathProviderPlatform(this.tempPath);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => tempPath;
-  @override
-  Future<String?> getApplicationSupportPath() async => tempPath;
-  @override
-  Future<String?> getLibraryPath() async => tempPath;
-}
-
-class WorkmanagerFake extends Fake implements Workmanager {
-  BackgroundTaskHandler? ultimoHandlerRegistrado;
-  int chamadasExecuteTask = 0;
-
-  @override
-  void executeTask(
-    BackgroundTaskHandler backgroundTask, {
-    BackgroundTaskStoppedHandler? onTaskStopped,
-  }) {
-    chamadasExecuteTask++;
-    ultimoHandlerRegistrado = backgroundTask;
-  }
-}
-
+import '../../fakes/path_provider_platform_fake.dart';
+import '../../fakes/workmanager_fake.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -51,7 +23,7 @@ void main() {
 
     setUp(() async {
       tempDir = await Directory.systemTemp.createTemp('bg_dispatcher_test_');
-      PathProviderPlatform.instance = FakePathProviderPlatform(tempDir.path);
+      PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
       SharedPreferences.setMockInitialValues({});
       TelemetryService.instance = TelemetriaServiceFake();
     });

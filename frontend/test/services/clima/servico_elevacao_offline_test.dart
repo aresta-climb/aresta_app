@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:io';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/data/modelos/modelos_clima_pico.dart';
 import 'package:frontend/services/clima/armazenamento_clima_local.dart';
@@ -10,20 +9,7 @@ import 'package:frontend/services/clima/servico_clima_altimetria.dart';
 import 'package:frontend/services/clima/servico_elevacao_offline.dart';
 
 import '../../fakes/cliente_clima_altimetria_fake.dart';
-
-class _AssetBundleCorrompido extends CachingAssetBundle {
-  @override
-  Future<ByteData> load(String key) {
-    final corrompido = Uint8List.fromList([1, 2, 3, 4]);
-    return Future.value(ByteData.sublistView(corrompido));
-  }
-}
-
-class _AssetBundleTotalmenteFalho extends CachingAssetBundle {
-  @override
-  Future<ByteData> load(String key) => Future.error(StateError('Ausente'));
-}
-
+import '../../fakes/asset_bundle_fake.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -164,7 +150,7 @@ void main() {
       'degrada de forma controlada quando o binário de altimetria está corrompido ou ausente',
       () async {
         final srvCorrompido = ServicoElevacaoOffline(
-          assetBundle: _AssetBundleCorrompido(),
+          assetBundle: AssetBundleFake(binarioPadrao: const [1, 2, 3, 4]),
         );
         addTearDown(srvCorrompido.dispose);
         await srvCorrompido.inicializar();
@@ -172,7 +158,7 @@ void main() {
         expect(srvCorrompido.gradeRegionalOffline, isNull);
 
         final srvAmbosFalhos = ServicoElevacaoOffline(
-          assetBundle: _AssetBundleTotalmenteFalho(),
+          assetBundle: AssetBundleFake(erroPadrao: Exception('Asset indisponível')),
         );
         addTearDown(srvAmbosFalhos.dispose);
         await srvAmbosFalhos.inicializar();
@@ -238,7 +224,7 @@ void main() {
         );
 
         final servico = ServicoElevacaoOffline(
-          assetBundle: _AssetBundleTotalmenteFalho(),
+          assetBundle: AssetBundleFake(erroPadrao: Exception('Asset indisponível')),
           servicoClima: servicoClima,
         );
         addTearDown(servico.dispose);

@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/autenticacao/servico_autenticacao_fake.dart';
 import 'package:frontend/main.dart';
@@ -23,22 +22,7 @@ import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/preferencias/controlador_exploracao_clima_beta.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-
-class _FakePathProviderPlatform extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String tempPath;
-  _FakePathProviderPlatform(this.tempPath);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => tempPath;
-  @override
-  Future<String?> getApplicationSupportPath() async => tempPath;
-  @override
-  Future<String?> getLibraryPath() async => tempPath;
-  @override
-  Future<String?> getTemporaryPath() async => tempPath;
-}
-
+import '../fakes/path_provider_platform_fake.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
@@ -51,7 +35,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     tempDir = await Directory.systemTemp.createTemp('funcoes_navegacao_test_');
-    PathProviderPlatform.instance = _FakePathProviderPlatform(tempDir.path);
+    PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
 
     editor = EditorDeCroqui();
     repo = DatasetRepository(

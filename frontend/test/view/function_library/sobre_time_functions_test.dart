@@ -2,43 +2,25 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import 'package:frontend/view/function_library/sobre_time_functions.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import '../../fakes/app_logger_fake.dart';
 import '../../fakes/telemetria_service_fake.dart';
-
-class _UrlLauncherFake extends Fake
-    with MockPlatformInterfaceMixin
-    implements UrlLauncherPlatform {
-  String? ultimaUrl;
-  bool deveLancarExcecao = false;
-  bool deveFalhar = false;
-
-  @override
-  Future<bool> launchUrl(String url, LaunchOptions options) async {
-    ultimaUrl = url;
-    if (deveLancarExcecao) {
-      throw Exception('Falha ao abrir URL nativa');
-    }
-    return !deveFalhar;
-  }
-}
-
+import '../../fakes/plataforma_lancador_url_fake.dart';
 void main() {
   group('abrirLinkSobreTime', () {
     late AppLoggerFake logger;
     late TelemetriaServiceFake telemetria;
-    late _UrlLauncherFake launcher;
+    late PlataformaLancadorUrlFake launcher;
 
     setUp(() {
       logger = AppLoggerFake();
       AppLogger.instance = logger;
       telemetria = TelemetriaServiceFake();
       TelemetryService.instance = telemetria;
-      launcher = _UrlLauncherFake();
+      launcher = PlataformaLancadorUrlFake();
       UrlLauncherPlatform.instance = launcher;
     });
 
@@ -56,7 +38,7 @@ void main() {
     });
 
     test('trata exceção ao abrir link registrando erro no AppLogger', () async {
-      launcher.deveLancarExcecao = true;
+      launcher.erroSimulado = Exception('Falha ao abrir URL nativa');
       const url = 'https://github.com/invalido';
       await abrirLinkSobreTime(url, 'GitHub');
 
@@ -72,7 +54,7 @@ void main() {
     });
 
     test('registra erro no AppLogger quando launchUrl retorna false sem lançar exceção', () async {
-      launcher.deveFalhar = true;
+      launcher.resultadoSimulado = false;
       const url = 'https://github.com/semApp';
       await abrirLinkSobreTime(url, 'GitHub');
 

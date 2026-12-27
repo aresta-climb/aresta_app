@@ -26,7 +26,6 @@ import 'package:frontend/services/http/sync_dinamico_service.dart';
 import 'package:frontend/services/http/sync_rede.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/application_managers/feedback/caso_uso_enviar_feedback.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
@@ -34,6 +33,7 @@ import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/widgets/feedback/construtor_feedback_usuario.dart';
 import 'package:frontend/widgets/navegacao/botao_voltar_com_retorno_inicio.dart';
+import '../../fakes/cliente_http_fake.dart';
 
 DatasetRepository _criarRepositorioComPicoBaixado() {
   final repo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
@@ -716,7 +716,7 @@ group('handleManualSync', () {
       final indiceBytes =
           IndiceDinamico(geradoEm: '2026-12-19T15:00:00Z').writeToBuffer();
       final clienteFake = ClienteHttpAresta.paraTestes(
-        MockClient((req) async {
+        ClienteHttpFake.comRequisicao((req) async {
           queriesRecebidas.add(req.url.queryParameters);
           return http.Response.bytes(
             indiceBytes,

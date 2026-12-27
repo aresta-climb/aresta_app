@@ -49,6 +49,12 @@ class AppLinksPlatformFake extends AppLinksPlatform
   @override
   Stream<Uri> get uriLinkStream => uriStreamController.stream;
 
+  /// Restaura o estado configurável entre testes mantendo o stream aberto para o singleton [AppLinks].
+  void resetar() {
+    initialLink = null;
+    erroLinkInicial = null;
+  }
+
   /// Libera o stream em memória ao final do teste.
   void dispose() {
     uriStreamController.close();

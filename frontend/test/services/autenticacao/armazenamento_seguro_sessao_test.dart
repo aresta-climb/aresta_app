@@ -8,43 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/services/autenticacao/armazenamento_seguro_sessao.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import '../../fakes/app_logger_fake.dart';
-
-class _PlataformaCofreComFalha extends FlutterSecureStoragePlatform {
-  @override
-  Future<bool> containsKey({
-    required String key,
-    required Map<String, String> options,
-  }) async => throw PlatformException(code: 'KEYSTORE_CORROMPIDO');
-
-  @override
-  Future<void> delete({
-    required String key,
-    required Map<String, String> options,
-  }) async => throw PlatformException(code: 'KEYSTORE_FALHA_DELETE');
-
-  @override
-  Future<void> deleteAll({required Map<String, String> options}) async =>
-      throw PlatformException(code: 'KEYSTORE_FALHA_CLEAR');
-
-  @override
-  Future<String?> read({
-    required String key,
-    required Map<String, String> options,
-  }) async => throw PlatformException(code: 'KEYSTORE_FALHA_LEITURA');
-
-  @override
-  Future<Map<String, String>> readAll({
-    required Map<String, String> options,
-  }) async => throw PlatformException(code: 'KEYSTORE_FALHA_READALL');
-
-  @override
-  Future<void> write({
-    required String key,
-    required String value,
-    required Map<String, String> options,
-  }) async => throw PlatformException(code: 'KEYSTORE_FALHA_ESCRITA');
-}
-
+import '../../fakes/flutter_secure_storage_platform_fake.dart';
 void main() {
   late FlutterSecureStoragePlatform plataformaOriginal;
   late Map<String, String> mapaEmMemoria;
@@ -135,7 +99,14 @@ void main() {
     });
 
     test('captura PlatformException do Keystore/Keychain, reporta ao Sentry via AppLogger e degrada sessão para deslogada', () async {
-      FlutterSecureStoragePlatform.instance = _PlataformaCofreComFalha();
+      FlutterSecureStoragePlatform.instance = FlutterSecureStoragePlatformFake(
+        erroContainsKey: PlatformException(code: 'KEYSTORE_CORROMPIDO'),
+        erroDelete: PlatformException(code: 'KEYSTORE_FALHA_DELETE'),
+        erroDeleteAll: PlatformException(code: 'KEYSTORE_FALHA_CLEAR'),
+        erroRead: PlatformException(code: 'KEYSTORE_FALHA_LEITURA'),
+        erroReadAll: PlatformException(code: 'KEYSTORE_FALHA_READALL'),
+        erroWrite: PlatformException(code: 'KEYSTORE_FALHA_ESCRITA'),
+      );
       const cofre = ArmazenamentoSeguroSessaoKeystore();
 
       final tokens = await cofre.lerTokens();

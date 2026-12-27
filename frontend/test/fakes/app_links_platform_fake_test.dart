@@ -33,6 +33,9 @@ void main() {
       fake.erroLinkInicial = StateError('canal_indisponivel');
       await expectLater(fake.getInitialLink(), throwsA(isA<StateError>()));
       await expectLater(fake.getInitialLinkString(), throwsA(isA<StateError>()));
+
+      fake.resetar();
+      expect(await fake.getInitialLink(), isNull);
     });
   });
 }

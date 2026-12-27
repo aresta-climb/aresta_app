@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 /// Registro imutável de uma notificação exibida ou iniciada em primeiro plano pelo Fake.
 class RegistroNotificacaoExibida {
@@ -23,7 +24,7 @@ class RegistroNotificacaoExibida {
 }
 
 /// Implementação Fake determinística de [AndroidFlutterLocalNotificationsPlugin] para testes.
-class ImplementacaoAndroidNotificacoesFake
+class ImplementacaoAndroidNotificacoesFake extends Fake
     implements AndroidFlutterLocalNotificationsPlugin {
   final List<AndroidNotificationChannel> canaisCriados = [];
   final List<RegistroNotificacaoExibida> servicosIniciados = [];
@@ -86,13 +87,10 @@ class ImplementacaoAndroidNotificacoesFake
     }
     chamadasPararServicoPrimeiroPlano++;
   }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 /// Implementação Fake determinística de [IOSFlutterLocalNotificationsPlugin] para testes.
-class ImplementacaoIOSNotificacoesFake
+class ImplementacaoIOSNotificacoesFake extends Fake
     implements IOSFlutterLocalNotificationsPlugin {
   int chamadasSolicitarPermissao = 0;
   bool ultimoAlertaSolicitado = false;
@@ -120,16 +118,14 @@ class ImplementacaoIOSNotificacoesFake
     ultimoSomSolicitado = sound;
     return resultadoPermissao;
   }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 /// Fake determinístico em memória de [FlutterLocalNotificationsPlugin] para testes de comportamento.
 ///
 /// Permite inspecionar notificações exibidas, canceladas, canais criados e simular
 /// plataformas específicas (Android, iOS ou nenhuma) e falhas determinísticas de I/O.
-class PluginNotificacoesLocaisFake implements FlutterLocalNotificationsPlugin {
+class PluginNotificacoesLocaisFake extends Fake
+    implements FlutterLocalNotificationsPlugin {
   ImplementacaoAndroidNotificacoesFake? androidFake;
   ImplementacaoIOSNotificacoesFake? iosFake;
 
@@ -211,7 +207,4 @@ class PluginNotificacoesLocaisFake implements FlutterLocalNotificationsPlugin {
     }
     idsCancelados.add(id);
   }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

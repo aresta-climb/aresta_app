@@ -12,7 +12,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:frontend/application_managers/feedback/orquestrador_feedback.dart';
 import 'package:frontend/data/modelos/perfil_escalador.dart';
@@ -41,19 +40,7 @@ import '../../fakes/seletor_foto_perfil_fake.dart';
 import '../../fakes/geolocator_platform_fake.dart';
 import '../autenticacao/servico_autenticacao_fake.dart';
 import '../../../tool/release_tools/servidor_smoke_ci.dart';
-
-class _PathProviderTemp extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String dir;
-  _PathProviderTemp(this.dir);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => dir;
-
-  @override
-  Future<String?> getTemporaryPath() async => dir;
-}
-
+import '../../fakes/path_provider_platform_fake.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   HttpOverrides.global = null;
@@ -77,7 +64,7 @@ void main() {
     SeletorFotoPerfilNativo.redefinirParaTestes();
     ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
     tempDir = Directory.systemTemp.createTempSync('smoke_executor_aresta_');
-    PathProviderPlatform.instance = _PathProviderTemp(tempDir.path);
+    PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
     GeolocatorPlatform.instance = GeolocatorPlatformFake();
   });
 

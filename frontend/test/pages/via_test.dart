@@ -37,25 +37,11 @@ import 'package:frontend/widgets/compartilhamento/modal_compartilhamento_entidad
 import 'package:frontend/widgets/feedback/construtor_feedback_usuario.dart';
 import 'package:frontend/widgets/via/bolha_alerta_seguranca_via.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../fakes/servico_compartilhamento_fake.dart';
 import '../fakes/telemetria_service_fake.dart';
 import '../services/comunidade/repositorio_interacoes_via_fake.dart';
-
-class _PathProviderViaTemp extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String caminho;
-  _PathProviderViaTemp(this.caminho);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => caminho;
-  @override
-  Future<String?> getApplicationSupportPath() async => caminho;
-  @override
-  Future<String?> getTemporaryPath() async => '$caminho/tmp';
-}
-
+import '../fakes/path_provider_platform_fake.dart';
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -733,7 +719,7 @@ void main() {
         () => Directory.systemTemp.createTemp('via_feedback_e2e_'),
       );
       final pathOriginal = PathProviderPlatform.instance;
-      PathProviderPlatform.instance = _PathProviderViaTemp(dirTemp!.path);
+      PathProviderPlatform.instance = PathProviderPlatformFake(dirTemp!.path);
       final telemetriaFake = TelemetriaServiceFake();
       TelemetryService.instance = telemetriaFake;
       FeedbackOrchestrator.debugIsConfiguredOverride = true;

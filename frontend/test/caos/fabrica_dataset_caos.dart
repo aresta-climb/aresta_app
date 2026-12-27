@@ -9,7 +9,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:frontend/application_managers/feedback/orquestrador_feedback.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
@@ -44,9 +43,10 @@ import '../services/autenticacao/servico_autenticacao_fake.dart';
 import '../services/caderneta/cliente_cadenas_supabase_fake.dart';
 import '../services/comunidade/cliente_interacoes_comunidade_supabase_fake.dart';
 import '../services/http/leitor_comunidade_dinamica_fake.dart';
-import '../services/plataforma_lancador_url_fake.dart';
+import '../fakes/plataforma_lancador_url_fake.dart';
 import 'motor_robo_caotico.dart';
 import 'receita_crash_robo.dart';
+import '../fakes/path_provider_platform_fake.dart';
 
 /// Estrutura imutável com o estado inicial de catálogo, caderneta e interações comunitárias para o robô caótico.
 class EstadoDatasetCaos {
@@ -627,26 +627,6 @@ abstract final class FabricaDatasetCaos {
     );
   }
 }
-
-class _FakePathProviderCaos extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String caminhoTemporario;
-
-  _FakePathProviderCaos(this.caminhoTemporario);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => caminhoTemporario;
-
-  @override
-  Future<String?> getApplicationSupportPath() async => caminhoTemporario;
-
-  @override
-  Future<String?> getLibraryPath() async => caminhoTemporario;
-
-  @override
-  Future<String?> getTemporaryPath() async => caminhoTemporario;
-}
-
 /// Ambiente que monta a árvore real de navegação do aplicativo (`TreeNavigationWrapper`)
 /// alimentada pelos datasets da [FabricaDatasetCaos] para execução do [MotorRoboCaotico].
 class AmbienteAppCaos {
@@ -668,7 +648,7 @@ class AmbienteAppCaos {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     FeedbackOrchestrator.debugIsConfiguredOverride = false;
     final tempDir = Directory.systemTemp.createTempSync('aresta_caos_app_');
-    PathProviderPlatform.instance = _FakePathProviderCaos(tempDir.path);
+    PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
     GeolocatorPlatform.instance = GeolocatorPlatformFake();
     final urlLauncherAnterior = UrlLauncherPlatform.instance;
     UrlLauncherPlatform.instance = PlataformaLancadorUrlFake();

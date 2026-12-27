@@ -6,48 +6,18 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:frontend/services/autenticacao/autenticador_nativo.dart';
 import 'package:frontend/services/autenticacao/cliente_supabase_autenticacao.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
-import 'package:frontend/services/autenticacao/tradutor_erros_autenticacao.dart';
 import 'package:frontend/services/caderneta/armazenamento_local_caderneta.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../caderneta/cliente_cadenas_supabase_fake.dart';
 import 'armazenamento_seguro_sessao_fake.dart';
-
-String _jwtTesteComNonce(String rawNonce) {
-  final h = base64UrlEncode(utf8.encode('{"alg":"RS256","typ":"JWT"}'))
-      .replaceAll('=', '');
-  final p = base64UrlEncode(
-    utf8.encode(jsonEncode({'sub': 'u1', 'nonce': calcularSha256Hex(rawNonce)})),
-  ).replaceAll('=', '');
-  return '$h.$p.sig';
-}
-
-class _FakeAutenticadorNativo implements AutenticadorNativo {
-  @override
-  Future<CredencialNativaOAuth?> solicitarCredencialGoogle({
-    required String rawNonce,
-    required String webClientId,
-    required String iosClientId,
-  }) async => CredencialNativaOAuth(
-    idToken: _jwtTesteComNonce(rawNonce),
-    nonce: rawNonce,
-  );
-
-  @override
-  Future<CredencialNativaOAuth?> solicitarCredencialApple({
-    required String rawNonce,
-  }) async => CredencialNativaOAuth(
-    idToken: _jwtTesteComNonce(rawNonce),
-    nonce: rawNonce,
-  );
-}
+import '../../fakes/autenticador_nativo_fake.dart';
+import '../../fakes/cliente_http_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -201,7 +171,7 @@ void main() {
     test('fluxo OTP de 6 a 8 dígitos, Google e Apple distinguem 1º login sem perfil remoto (precisaCompletarPerfil) de conta existente', () async {
       var possuiLinhaPerfis = false;
       final clienteFake = ClienteHttpAresta.paraTestes(
-        MockClient((request) async {
+        ClienteHttpFake.comRequisicao((request) async {
           if (request.url.path.endsWith('/auth/v1/otp')) {
             return http.Response('{}', 200);
           }
@@ -270,7 +240,7 @@ void main() {
       final clienteSupabase = ClienteSupabaseAutenticacao(
         clienteHttp: clienteFake,
         obterUrlSupabase: () => 'https://yzkhiaoqtxvvcyyuwmqg.supabase.co',
-        autenticadorNativo: _FakeAutenticadorNativo(),
+        autenticadorNativo: AutenticadorNativoFake.jwtDeterministico(),
       );
       final servico = ServicoAutenticacaoLocal(
         repositorio: repositorio,
@@ -340,7 +310,7 @@ void main() {
           'https://serving.arestaclimb.com/perfil/$idLocal/avatar.webp?v=$hashValido';
 
       final clienteFake = ClienteHttpAresta.paraTestes(
-        MockClient((request) async {
+        ClienteHttpFake.comRequisicao((request) async {
           requisicoes.add(request);
           if (request.url.path == '/api/v1/perfil/midia/avatar.webp' &&
               request.method == 'PUT') {
@@ -424,7 +394,7 @@ void main() {
       var chamadasRefresh = 0;
       var chamadasPerfis = 0;
       final clienteFake = ClienteHttpAresta.paraTestes(
-        MockClient((request) async {
+        ClienteHttpFake.comRequisicao((request) async {
           if (request.url.path.endsWith('/auth/v1/token') &&
               request.url.queryParameters['grant_type'] == 'refresh_token') {
             chamadasRefresh++;
@@ -502,7 +472,7 @@ void main() {
       final servicoVazio = ServicoAutenticacaoLocal(
         repositorio: repositorio,
         clienteHttp: ClienteHttpAresta.paraTestes(
-          MockClient((_) async => http.Response('[]', 200)),
+          ClienteHttpFake.comRequisicao((_) async => http.Response('[]', 200)),
         ),
         obterUrlSupabase: () => 'https://yzkhiaoqtxvvcyyuwmqg.supabase.co',
         obterAnonKeySupabase: () => 'anon-key-1',
@@ -533,7 +503,7 @@ void main() {
         Future<void> Function()? aoLimparInteracoesLocais,
       }) => ServicoAutenticacaoLocal(
         repositorio: repositorio,
-        clienteHttp: ClienteHttpAresta.paraTestes(MockClient(handler)),
+        clienteHttp: ClienteHttpAresta.paraTestes(ClienteHttpFake.comRequisicao(handler)),
         obterUrlSupabase: () => 'https://yzkhiaoqtxvvcyyuwmqg.supabase.co',
         obterUrlMidiaPerfil: () => 'https://serving.arestaclimb.com',
         obterAnonKeySupabase: () => 'anon-key-1',
@@ -803,7 +773,7 @@ void main() {
         Future<http.Response> Function(http.Request request) handler,
       ) => ServicoAutenticacaoLocal(
         repositorio: repositorio,
-        clienteHttp: ClienteHttpAresta.paraTestes(MockClient(handler)),
+        clienteHttp: ClienteHttpAresta.paraTestes(ClienteHttpFake.comRequisicao(handler)),
         obterUrlSupabase: () => 'https://yzkhiaoqtxvvcyyuwmqg.supabase.co',
         obterAnonKeySupabase: () => 'anon-key-1',
         obterCodigoIdiomaAtual: () => 'pt-BR',
@@ -965,7 +935,7 @@ void main() {
       ) => ServicoAutenticacaoLocal(
         repositorio: repositorio,
         clienteHttp: ClienteHttpAresta.paraTestes(
-          MockClient((request) async {
+          ClienteHttpFake.comRequisicao((request) async {
             if (request.url.path.endsWith('/rest/v1/perfis') &&
                 request.method == 'GET') {
               return portaGetPerfis.future;
@@ -1094,7 +1064,7 @@ void main() {
         final servico = ServicoAutenticacaoLocal(
           repositorio: repositorio,
           clienteHttp: ClienteHttpAresta.paraTestes(
-            MockClient((request) async {
+            ClienteHttpFake.comRequisicao((request) async {
               if (request.url.path.endsWith('/rest/v1/perfis') &&
                   request.method == 'GET') {
                 return http.Response(
@@ -1139,7 +1109,7 @@ void main() {
         final servico = ServicoAutenticacaoLocal(
           repositorio: repositorio,
           clienteHttp: ClienteHttpAresta.paraTestes(
-            MockClient((request) async {
+            ClienteHttpFake.comRequisicao((request) async {
               if (request.url.path.endsWith('/rest/v1/perfis') &&
                   request.method == 'GET') {
                 return http.Response(
@@ -1179,7 +1149,7 @@ void main() {
         final servico = ServicoAutenticacaoLocal(
           repositorio: repositorio,
           clienteHttp: ClienteHttpAresta.paraTestes(
-            MockClient((_) async => http.Response('[]', 200)),
+            ClienteHttpFake.comRequisicao((_) async => http.Response('[]', 200)),
           ),
           obterUrlSupabase: () => 'https://yzkhiaoqtxvvcyyuwmqg.supabase.co',
           obterAnonKeySupabase: () => 'anon-key-1',
@@ -1224,7 +1194,7 @@ void main() {
         final servico = ServicoAutenticacaoLocal(
           repositorio: repositorio,
           clienteHttp: ClienteHttpAresta.paraTestes(
-            MockClient((request) async {
+            ClienteHttpFake.comRequisicao((request) async {
               if (request.url.path.endsWith('/auth/v1/token')) {
                 chamadasRefresh++;
                 return http.Response(
@@ -1270,7 +1240,7 @@ void main() {
         final servico = ServicoAutenticacaoLocal(
           repositorio: repositorio,
           clienteHttp: ClienteHttpAresta.paraTestes(
-            MockClient((request) async {
+            ClienteHttpFake.comRequisicao((request) async {
               if (request.url.path.endsWith('/auth/v1/token')) {
                 chamadasRefresh++;
                 return http.Response(
@@ -1337,7 +1307,7 @@ void main() {
         final servico = ServicoAutenticacaoLocal(
           repositorio: repositorio,
           clienteHttp: ClienteHttpAresta.paraTestes(
-            MockClient((request) async {
+            ClienteHttpFake.comRequisicao((request) async {
               if (request.url.path.endsWith('/auth/v1/token')) {
                 return http.Response(
                   jsonEncode({
@@ -1395,7 +1365,7 @@ void main() {
         final servico = ServicoAutenticacaoLocal(
           repositorio: repositorio,
           clienteHttp: ClienteHttpAresta.paraTestes(
-            MockClient((request) async {
+            ClienteHttpFake.comRequisicao((request) async {
               chamadasGet++;
               if (chamadasGet == 1) return portaGet.future;
               return http.Response(
@@ -1432,7 +1402,7 @@ void main() {
         final servico = ServicoAutenticacaoLocal(
           repositorio: repositorio,
           clienteHttp: ClienteHttpAresta.paraTestes(
-            MockClient((request) async {
+            ClienteHttpFake.comRequisicao((request) async {
               if (request.url.path.endsWith('/auth/v1/token')) {
                 return http.Response(
                   jsonEncode({
@@ -1467,7 +1437,7 @@ void main() {
         final servico = ServicoAutenticacaoLocal(
           repositorio: repositorio,
           clienteHttp: ClienteHttpAresta.paraTestes(
-            MockClient((request) async {
+            ClienteHttpFake.comRequisicao((request) async {
               if (request.url.path.endsWith('/auth/v1/token')) {
                 return http.Response(
                   jsonEncode({
@@ -1498,7 +1468,7 @@ void main() {
         final servico = ServicoAutenticacaoLocal(
           repositorio: repositorio,
           clienteHttp: ClienteHttpAresta.paraTestes(
-            MockClient((request) async {
+            ClienteHttpFake.comRequisicao((request) async {
               if (request.url.path.endsWith('/auth/v1/token')) {
                 return portaRefresh.future;
               }
@@ -1557,7 +1527,7 @@ void main() {
       var interacoesLimpas = 0;
 
       final clienteFake = ClienteHttpAresta.paraTestes(
-        MockClient((request) async {
+        ClienteHttpFake.comRequisicao((request) async {
           if (request.url.path.endsWith('/auth/v1/token') &&
               request.url.queryParameters['grant_type'] == 'refresh_token') {
             chamadasRefresh++;

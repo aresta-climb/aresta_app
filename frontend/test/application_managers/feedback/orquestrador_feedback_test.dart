@@ -12,24 +12,11 @@ import 'package:frontend/services/firebase/validador_app.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import '../../fakes/cliente_http_feedback_fake.dart';
 import '../../fakes/firebase_app_check_fake.dart';
 import '../../fakes/app_logger_fake.dart';
+import '../../fakes/path_provider_platform_fake.dart';
 import '../../fakes/telemetria_service_fake.dart';
-
-class _PathProviderTempFake extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String caminhoBase;
-  _PathProviderTempFake(this.caminhoBase);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => '$caminhoBase/docs';
-  @override
-  Future<String?> getApplicationSupportPath() async => caminhoBase;
-  @override
-  Future<String?> getTemporaryPath() async => '$caminhoBase/temp';
-}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -51,7 +38,11 @@ void main() {
       mockLogger = AppLoggerFake();
       AppLogger.instance = mockLogger;
       tempDir = await Directory.systemTemp.createTemp('worker_test');
-      PathProviderPlatform.instance = _PathProviderTempFake(tempDir.path);
+      PathProviderPlatform.instance = PathProviderPlatformFake(
+        tempDir.path,
+        caminhoDocumentos: '${tempDir.path}/docs',
+        caminhoTemporario: '${tempDir.path}/temp',
+      );
       queueDir = Directory('${tempDir.path}/feedback_queue');
       await queueDir.create();
     });

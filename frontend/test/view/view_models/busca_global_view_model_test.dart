@@ -12,24 +12,11 @@ import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/view/view_models/busca_global_view_model.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../../fakes/app_logger_fake.dart';
 import '../../fakes/telemetria_service_fake.dart';
-
-class _PathBuscaVmFake extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String caminho;
-  _PathBuscaVmFake(this.caminho);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => caminho;
-
-  @override
-  Future<String?> getTemporaryPath() async => '$caminho/temp';
-}
-
+import '../../fakes/path_provider_platform_fake.dart';
 void main() {
   sqfliteFfiInit();
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -47,7 +34,7 @@ void main() {
     TelemetryService.instance = telemetria;
     AppLogger.instance = logger;
     dirTemp = Directory.systemTemp.createTempSync('busca_global_vm_');
-    PathProviderPlatform.instance = _PathBuscaVmFake(dirTemp.path);
+    PathProviderPlatform.instance = PathProviderPlatformFake(dirTemp.path, caminhoTemporario: '${dirTemp.path}/temp');
     repo = DatasetRepository(
       editorDeCroqui: EditorDeCroqui(),
       repositorioCatalogo: RepositorioCatalogo(

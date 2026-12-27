@@ -6,6 +6,7 @@ import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/view/view_models/comunidade_view_model.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
+import '../../fakes/plataforma_lancador_url_fake.dart';
 import '../../fakes/telemetria_service_fake.dart';
 import '../../fakes/app_logger_fake.dart';
 import '../../pages/comunidade_test.dart';
@@ -13,11 +14,11 @@ import '../../pages/comunidade_test.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late MockUrlLauncherPlatform mockLauncher;
+  late PlataformaLancadorUrlFake mockLauncher;
   late FakeRemoteConfigService fakeRemoteConfig;
 
   setUp(() {
-    mockLauncher = MockUrlLauncherPlatform();
+    mockLauncher = PlataformaLancadorUrlFake();
     UrlLauncherPlatform.instance = mockLauncher;
     TelemetryService.instance = TelemetriaServiceFake();
     AppLogger.instance = AppLoggerFake();
@@ -81,21 +82,21 @@ void main() {
       final vm = ComunidadeViewModel.doServico(servico: fakeRemoteConfig);
 
       expect(await vm.whatsapp.executar(), isTrue);
-      expect(mockLauncher.lastLaunchedUrl, fakeRemoteConfig.whatsappCommunityUrl);
+      expect(mockLauncher.ultimaUrl, fakeRemoteConfig.whatsappCommunityUrl);
 
       expect(await vm.instagram.executar(), isTrue);
-      expect(mockLauncher.lastLaunchedUrl, 'https://www.instagram.com/arestaclimb/');
+      expect(mockLauncher.ultimaUrl, 'https://www.instagram.com/arestaclimb/');
 
       expect(await vm.linkedin.executar(), isTrue);
-      expect(mockLauncher.lastLaunchedUrl, 'https://www.linkedin.com/company/arestaclimb/');
+      expect(mockLauncher.ultimaUrl, 'https://www.linkedin.com/company/arestaclimb/');
 
       expect(await vm.discord.executar(), isTrue);
-      expect(mockLauncher.lastLaunchedUrl, fakeRemoteConfig.discordCommunityUrl);
+      expect(mockLauncher.ultimaUrl, fakeRemoteConfig.discordCommunityUrl);
 
       expect(await vm.github.executar(), isTrue);
-      expect(mockLauncher.lastLaunchedUrl, 'https://github.com/aresta-climb');
+      expect(mockLauncher.ultimaUrl, 'https://github.com/aresta-climb');
 
-      mockLauncher.shouldFail = true;
+      mockLauncher.resultadoSimulado = false;
       expect(await vm.instagram.executar(), isFalse);
 
       var notificacoes = 0;

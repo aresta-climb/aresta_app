@@ -15,8 +15,8 @@ import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import '../fakes/telemetria_service_fake.dart';
+import '../fakes/path_provider_platform_fake.dart';
 
 final Uint8List kTransparentImage = Uint8List.fromList([
   0x89,
@@ -87,25 +87,13 @@ final Uint8List kTransparentImage = Uint8List.fromList([
   0x60,
   0x82,
 ]);
-
-class MockPathProviderPlatform extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String tempPath;
-  MockPathProviderPlatform(this.tempPath);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => tempPath;
-  @override
-  Future<String?> getTemporaryPath() async => tempPath;
-}
-
 void main() {
   late Directory tempDir;
 
   setUp(() async {
     EditorDeCroqui();
     tempDir = await Directory.systemTemp.createTemp('mapa_thumb_test_');
-    PathProviderPlatform.instance = MockPathProviderPlatform(tempDir.path);
+    PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
   });
 
   tearDown(() async {

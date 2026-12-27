@@ -9,7 +9,6 @@ import 'package:frontend/pages/mapa_interativo.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:frontend/services/firebase/performance_telemetria.dart';
@@ -25,6 +24,8 @@ import 'package:frontend/data/modelos/interacao_via.dart';
 import 'package:frontend/services/comunidade/repositorio_interacoes_via.dart';
 import 'package:frontend/widgets/via/bolha_alerta_seguranca_via.dart';
 import '../services/comunidade/repositorio_interacoes_via_fake.dart';
+import '../fakes/path_provider_platform_fake.dart';
+import '../fakes/canvas_registrador_fake.dart';
 
 final Uint8List kTransparentImage = Uint8List.fromList([
   0x89,
@@ -95,32 +96,6 @@ final Uint8List kTransparentImage = Uint8List.fromList([
   0x60,
   0x82,
 ]);
-
-class MockPathProviderPlatform extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String tempPath;
-  MockPathProviderPlatform(this.tempPath);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => tempPath;
-  @override
-  Future<String?> getApplicationSupportPath() async => tempPath;
-  @override
-  Future<String?> getLibraryPath() async => tempPath;
-  @override
-  Future<String?> getTemporaryPath() async => tempPath;
-  @override
-  Future<String?> getExternalStoragePath() async => tempPath;
-  @override
-  Future<List<String>?> getExternalCachePaths() async => [];
-  @override
-  Future<List<String>?> getExternalStoragePaths({
-    StorageDirectory? type,
-  }) async => [];
-  @override
-  Future<String?> getDownloadsPath() async => tempPath;
-}
-
 void main() {
   group('MapHelper', () {
     test('resolveMapaAndContext should find map in pico.mapasGerais', () {
@@ -646,7 +621,7 @@ void main() {
     setUpAll(() async {
       tempDir = await Directory.systemTemp.createTemp('mapa_interativo_test_');
       EditorDeCroqui(); // Instancia o singleton
-      PathProviderPlatform.instance = MockPathProviderPlatform(tempDir.path);
+      PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
     });
 
     tearDownAll(() async {
@@ -2907,7 +2882,7 @@ void main() {
     });
 
     test('MarkerPainter _paintMarcadores pinta círculo identificador no estilo Ouroboulder em repouso (fundo preto neutro, sem borda branca)', () {
-      final canvas = CanvasRegistrador();
+      final canvas = CanvasRegistradorFake();
       final painter = MarkerPainter(
         polygon: [const Offset(10, 10), const Offset(90, 90)],
         minX: 10,
@@ -2962,7 +2937,7 @@ void main() {
     });
 
     test('MarkerPainter _paintMarcadores aplica raio padrão 19px e fonte ampliada quando não especificado', () {
-      final canvas = CanvasRegistrador();
+      final canvas = CanvasRegistradorFake();
       final painter = MarkerPainter(
         polygon: [const Offset(10, 10), const Offset(90, 90)],
         minX: 10,
@@ -2997,7 +2972,7 @@ void main() {
     });
 
     test('MarkerPainter _paintMarcadores pinta círculo identificador com fundo escuro e borda colorida quando isSelected', () {
-      final canvas = CanvasRegistrador();
+      final canvas = CanvasRegistradorFake();
       final painter = MarkerPainter(
         polygon: [const Offset(10, 10), const Offset(90, 90)],
         minX: 10,
@@ -3053,7 +3028,7 @@ void main() {
     });
 
     test('MarkerPainter _paintMarcadores desenha pulso de highlight branco no círculo quando highlightIntensity > 0 e não selecionado', () {
-      final canvas = CanvasRegistrador();
+      final canvas = CanvasRegistradorFake();
       final painter = MarkerPainter(
         polygon: [const Offset(10, 10), const Offset(90, 90)],
         minX: 10,
@@ -3106,7 +3081,7 @@ void main() {
     });
 
     test('MarkerPainter _paintMarcadores renderiza nó SETA_DIRECIONAL orientado pelo ângulo da tangente', () {
-      final canvas = CanvasRegistrador();
+      final canvas = CanvasRegistradorFake();
       final painter = MarkerPainter(
         polygon: [const Offset(10, 10), const Offset(90, 90)],
         minX: 10,
@@ -3149,7 +3124,7 @@ void main() {
     });
 
     test('MarkerPainter _paintLinha desenha com espessura proporcional à escala e halos moderados', () {
-      final canvas = CanvasRegistrador();
+      final canvas = CanvasRegistradorFake();
       final painter = MarkerPainter(
         polygon: [const Offset(10, 10), const Offset(90, 90)],
         minX: 10,
@@ -3193,7 +3168,7 @@ void main() {
     });
 
     test('MarkerPainter _paintLinha desenha com fallback quando compilado não possui caminhoSvg', () {
-      final canvas = CanvasRegistrador();
+      final canvas = CanvasRegistradorFake();
       final painter = MarkerPainter(
         polygon: [const Offset(10, 10), const Offset(50, 50)],
         minX: 0,
@@ -4719,57 +4694,4 @@ class _ProvedorImagemTesteSincrono extends ImageProvider<_ProvedorImagemTesteSin
       SynchronousFuture<ImageInfo>(info.clone()),
     );
   }
-}
-
-
-class RegistroCirculo {
-  final double raio;
-  final Paint paint;
-  RegistroCirculo(this.raio, this.paint);
-}
-
-class RegistroCaminho {
-  final Paint paint;
-  RegistroCaminho(this.paint);
-}
-
-class CanvasRegistrador extends Fake implements Canvas {
-  final List<RegistroCirculo> circulos = [];
-  final List<RegistroCaminho> caminhos = [];
-
-  @override
-  void drawCircle(Offset c, double radius, Paint paint) {
-    circulos.add(RegistroCirculo(radius, Paint()
-      ..color = paint.color
-      ..style = paint.style
-      ..strokeWidth = paint.strokeWidth
-      ..maskFilter = paint.maskFilter));
-  }
-
-  @override
-  void drawPath(Path path, Paint paint) {
-    caminhos.add(RegistroCaminho(Paint()
-      ..color = paint.color
-      ..style = paint.style
-      ..strokeWidth = paint.strokeWidth
-      ..maskFilter = paint.maskFilter));
-  }
-
-  @override
-  void drawParagraph(Paragraph paragraph, Offset offset) {}
-
-  @override
-  void drawLine(Offset p1, Offset p2, Paint paint) {}
-
-  @override
-  void save() {}
-
-  @override
-  void restore() {}
-
-  @override
-  void translate(double dx, double dy) {}
-
-  @override
-  void rotate(double radians) {}
 }

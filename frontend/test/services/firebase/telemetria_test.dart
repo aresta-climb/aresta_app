@@ -1,75 +1,33 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
-import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/classificador_dispositivo.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/feedback/gravador_breadcrumbs.dart';
 import '../../fakes/app_logger_fake.dart';
-
-/// Fake determinístico de [FirebaseAnalytics] para testes de fronteira sem rede.
-class FakeFirebaseAnalytics extends Fake implements FirebaseAnalytics {
-  final List<String> recordedEvents = [];
-  final Map<String, Map<String, dynamic>> recordedParams = {};
-  bool? coletaHabilitada;
-  bool lancarErroNoLogEvent = false;
-  bool lancarErroNoAppInstanceId = false;
-  bool lancarErroAoConfigurar = false;
-
-  @override
-  Future<void> setAnalyticsCollectionEnabled(bool enabled) async {
-    if (lancarErroAoConfigurar) {
-      throw Exception('Erro ao configurar analytics');
-    }
-    coletaHabilitada = enabled;
-  }
-
-  @override
-  Future<void> logEvent({
-    required String name,
-    Map<String, Object?>? parameters,
-    AnalyticsCallOptions? callOptions,
-    List<AnalyticsEventItem>? items,
-  }) async {
-    if (lancarErroNoLogEvent) {
-      throw Exception('Falha simulada no logEvent');
-    }
-    recordedEvents.add(name);
-    if (parameters != null) {
-      recordedParams[name] = Map<String, dynamic>.from(parameters);
-    }
-  }
-
-  @override
-  Future<String?> get appInstanceId async {
-    if (lancarErroNoAppInstanceId) {
-      throw Exception('Falha simulada no appInstanceId');
-    }
-    return 'fake_app_instance_id';
-  }
-}
+import '../../fakes/firebase_analytics_fake.dart';
 
 void main() {
   group('TelemetryService Eventos de Negócio', () {
-    late FakeFirebaseAnalytics fakeAnalytics;
+    late FirebaseAnalyticsFake fakeAnalytics;
 
     setUp(() {
       TelemetryService.resetForTesting();
       GravadorBreadcrumbs.resetForTesting();
-      fakeAnalytics = FakeFirebaseAnalytics();
+      fakeAnalytics = FirebaseAnalyticsFake();
       TelemetryService.instance.debugAnalytics = fakeAnalytics;
     });
 
     test('logAcaoExplorar', () async {
       await TelemetryService.instance.logAcaoExplorar('crag1', 'baixar');
-      expect(fakeAnalytics.recordedEvents, contains('acao_explorar'));
+      expect(fakeAnalytics.eventosRegistrados, contains('acao_explorar'));
       expect(
-        fakeAnalytics.recordedParams['acao_explorar']!['id_croqui'],
+        fakeAnalytics.parametrosPorEvento['acao_explorar']!['id_croqui'],
         'crag1',
       );
-      expect(fakeAnalytics.recordedParams['acao_explorar']!['acao'], 'baixar');
+      expect(fakeAnalytics.parametrosPorEvento['acao_explorar']!['acao'], 'baixar');
     });
 
     test('logAcaoFeedback registra evento básico e parâmetros enriquecidos', () async {
@@ -79,11 +37,11 @@ void main() {
         temCroqui: true,
         idCroqui: 'br_mg_pedra_grande',
       );
-      expect(fakeAnalytics.recordedEvents, contains('acao_feedback'));
-      expect(fakeAnalytics.recordedParams['acao_feedback']!['acao'], 'abrir_feedback');
-      expect(fakeAnalytics.recordedParams['acao_feedback']!['origem'], 'app_bar');
-      expect(fakeAnalytics.recordedParams['acao_feedback']!['tem_croqui'], 'true');
-      expect(fakeAnalytics.recordedParams['acao_feedback']!['id_croqui'], 'br_mg_pedra_grande');
+      expect(fakeAnalytics.eventosRegistrados, contains('acao_feedback'));
+      expect(fakeAnalytics.parametrosPorEvento['acao_feedback']!['acao'], 'abrir_feedback');
+      expect(fakeAnalytics.parametrosPorEvento['acao_feedback']!['origem'], 'app_bar');
+      expect(fakeAnalytics.parametrosPorEvento['acao_feedback']!['tem_croqui'], 'true');
+      expect(fakeAnalytics.parametrosPorEvento['acao_feedback']!['id_croqui'], 'br_mg_pedra_grande');
 
       await TelemetryService.instance.logAcaoFeedback(
         'enviar_feedback',
@@ -91,9 +49,9 @@ void main() {
         idCroqui: 'br_mg_pedra_grande',
         qtdCaracteres: 42,
       );
-      expect(fakeAnalytics.recordedParams['acao_feedback']!['acao'], 'enviar_feedback');
-      expect(fakeAnalytics.recordedParams['acao_feedback']!['tipo_feedback'], 'croqui');
-      expect(fakeAnalytics.recordedParams['acao_feedback']!['qtd_caracteres'], 42);
+      expect(fakeAnalytics.parametrosPorEvento['acao_feedback']!['acao'], 'enviar_feedback');
+      expect(fakeAnalytics.parametrosPorEvento['acao_feedback']!['tipo_feedback'], 'croqui');
+      expect(fakeAnalytics.parametrosPorEvento['acao_feedback']!['qtd_caracteres'], 42);
 
       await TelemetryService.instance.logAcaoFeedback(
         'despacho_feedback',
@@ -101,10 +59,10 @@ void main() {
         dispatcher: 'connectivity_plus',
         erro: 'erro_teste',
       );
-      expect(fakeAnalytics.recordedParams['acao_feedback']!['acao'], 'despacho_feedback');
-      expect(fakeAnalytics.recordedParams['acao_feedback']!['status'], 'sucesso');
-      expect(fakeAnalytics.recordedParams['acao_feedback']!['dispatcher'], 'connectivity_plus');
-      expect(fakeAnalytics.recordedParams['acao_feedback']!['erro'], 'erro_teste');
+      expect(fakeAnalytics.parametrosPorEvento['acao_feedback']!['acao'], 'despacho_feedback');
+      expect(fakeAnalytics.parametrosPorEvento['acao_feedback']!['status'], 'sucesso');
+      expect(fakeAnalytics.parametrosPorEvento['acao_feedback']!['dispatcher'], 'connectivity_plus');
+      expect(fakeAnalytics.parametrosPorEvento['acao_feedback']!['erro'], 'erro_teste');
     });
 
     test('getAppInstanceId retorna valor do fake', () async {
@@ -118,18 +76,18 @@ void main() {
         'sha123',
         '2026-06-04T10:00:00.000Z',
       );
-      expect(fakeAnalytics.recordedEvents, contains('atualizar_croqui'));
+      expect(fakeAnalytics.eventosRegistrados, contains('atualizar_croqui'));
       expect(
-        fakeAnalytics.recordedParams['atualizar_croqui']!['id_croqui'],
+        fakeAnalytics.parametrosPorEvento['atualizar_croqui']!['id_croqui'],
         'crag1',
       );
       expect(
-        fakeAnalytics.recordedParams['atualizar_croqui']!['versao'],
+        fakeAnalytics.parametrosPorEvento['atualizar_croqui']!['versao'],
         'sha123',
       );
       expect(
         fakeAnalytics
-            .recordedParams['atualizar_croqui']!['timestamp_atualizacao'],
+            .parametrosPorEvento['atualizar_croqui']!['timestamp_atualizacao'],
         '2026-06-04T10:00:00.000Z',
       );
     });
@@ -140,13 +98,13 @@ void main() {
         'abrir_croqui',
         origem: 'explorar',
       );
-      expect(fakeAnalytics.recordedEvents, contains('acao_croqui'));
+      expect(fakeAnalytics.eventosRegistrados, contains('acao_croqui'));
       expect(
-        fakeAnalytics.recordedParams['acao_croqui']!['acao'],
+        fakeAnalytics.parametrosPorEvento['acao_croqui']!['acao'],
         'abrir_croqui',
       );
       expect(
-        fakeAnalytics.recordedParams['acao_croqui']!['origem'],
+        fakeAnalytics.parametrosPorEvento['acao_croqui']!['origem'],
         'explorar',
       );
     });
@@ -159,13 +117,13 @@ void main() {
         modoAcesso: 'offline',
         primeiraVisita: true,
       );
-      expect(fakeAnalytics.recordedEvents, contains('acao_croqui'));
+      expect(fakeAnalytics.eventosRegistrados, contains('acao_croqui'));
       expect(
-        fakeAnalytics.recordedParams['acao_croqui']!['modo_acesso'],
+        fakeAnalytics.parametrosPorEvento['acao_croqui']!['modo_acesso'],
         'offline',
       );
       expect(
-        fakeAnalytics.recordedParams['acao_croqui']!['primeira_visita'],
+        fakeAnalytics.parametrosPorEvento['acao_croqui']!['primeira_visita'],
         'true',
       );
     });
@@ -180,21 +138,21 @@ void main() {
         duracaoMs: 120,
         detalhe: 'offline',
       );
-      expect(fakeAnalytics.recordedEvents, contains('acao_croqui'));
+      expect(fakeAnalytics.eventosRegistrados, contains('acao_croqui'));
       expect(
-        fakeAnalytics.recordedParams['acao_croqui']!['modo_acesso'],
+        fakeAnalytics.parametrosPorEvento['acao_croqui']!['modo_acesso'],
         'memoria',
       );
       expect(
-        fakeAnalytics.recordedParams['acao_croqui']!['primeira_visita'],
+        fakeAnalytics.parametrosPorEvento['acao_croqui']!['primeira_visita'],
         'false',
       );
       expect(
-        fakeAnalytics.recordedParams['acao_croqui']!['duracao_ms'],
+        fakeAnalytics.parametrosPorEvento['acao_croqui']!['duracao_ms'],
         120,
       );
       expect(
-        fakeAnalytics.recordedParams['acao_croqui']!['detalhe'],
+        fakeAnalytics.parametrosPorEvento['acao_croqui']!['detalhe'],
         'offline',
       );
     });
@@ -206,21 +164,21 @@ void main() {
         modoAcesso: 'offline',
         duracaoMs: 250,
       );
-      expect(fakeAnalytics.recordedEvents, contains('abrir_setor'));
+      expect(fakeAnalytics.eventosRegistrados, contains('abrir_setor'));
       expect(
-        fakeAnalytics.recordedParams['abrir_setor']!['id_croqui'],
+        fakeAnalytics.parametrosPorEvento['abrir_setor']!['id_croqui'],
         'crag1',
       );
       expect(
-        fakeAnalytics.recordedParams['abrir_setor']!['nome_setor'],
+        fakeAnalytics.parametrosPorEvento['abrir_setor']!['nome_setor'],
         'Setor Central',
       );
       expect(
-        fakeAnalytics.recordedParams['abrir_setor']!['modo_acesso'],
+        fakeAnalytics.parametrosPorEvento['abrir_setor']!['modo_acesso'],
         'offline',
       );
       expect(
-        fakeAnalytics.recordedParams['abrir_setor']!['duracao_ms'],
+        fakeAnalytics.parametrosPorEvento['abrir_setor']!['duracao_ms'],
         250,
       );
     });
@@ -232,21 +190,21 @@ void main() {
         modoAcesso: 'online',
         duracaoMs: 180,
       );
-      expect(fakeAnalytics.recordedEvents, contains('abrir_grupo'));
+      expect(fakeAnalytics.eventosRegistrados, contains('abrir_grupo'));
       expect(
-        fakeAnalytics.recordedParams['abrir_grupo']!['id_croqui'],
+        fakeAnalytics.parametrosPorEvento['abrir_grupo']!['id_croqui'],
         'crag1',
       );
       expect(
-        fakeAnalytics.recordedParams['abrir_grupo']!['nome_grupo'],
+        fakeAnalytics.parametrosPorEvento['abrir_grupo']!['nome_grupo'],
         'Bloco Principal',
       );
       expect(
-        fakeAnalytics.recordedParams['abrir_grupo']!['modo_acesso'],
+        fakeAnalytics.parametrosPorEvento['abrir_grupo']!['modo_acesso'],
         'online',
       );
       expect(
-        fakeAnalytics.recordedParams['abrir_grupo']!['duracao_ms'],
+        fakeAnalytics.parametrosPorEvento['abrir_grupo']!['duracao_ms'],
         180,
       );
     });
@@ -259,25 +217,25 @@ void main() {
         origemImagem: 'cache',
         duracaoMs: 310,
       );
-      expect(fakeAnalytics.recordedEvents, contains('abrir_mapa'));
+      expect(fakeAnalytics.eventosRegistrados, contains('abrir_mapa'));
       expect(
-        fakeAnalytics.recordedParams['abrir_mapa']!['id_croqui'],
+        fakeAnalytics.parametrosPorEvento['abrir_mapa']!['id_croqui'],
         'crag1',
       );
       expect(
-        fakeAnalytics.recordedParams['abrir_mapa']!['nome_setor'],
+        fakeAnalytics.parametrosPorEvento['abrir_mapa']!['nome_setor'],
         'Setor Central',
       );
       expect(
-        fakeAnalytics.recordedParams['abrir_mapa']!['modo_acesso'],
+        fakeAnalytics.parametrosPorEvento['abrir_mapa']!['modo_acesso'],
         'temp_cache',
       );
       expect(
-        fakeAnalytics.recordedParams['abrir_mapa']!['origem_imagem'],
+        fakeAnalytics.parametrosPorEvento['abrir_mapa']!['origem_imagem'],
         'cache',
       );
       expect(
-        fakeAnalytics.recordedParams['abrir_mapa']!['duracao_ms'],
+        fakeAnalytics.parametrosPorEvento['abrir_mapa']!['duracao_ms'],
         310,
       );
     });
@@ -292,33 +250,33 @@ void main() {
         modoAcesso: 'offline',
         duracaoMs: 95,
       );
-      expect(fakeAnalytics.recordedEvents, contains('acao_escalada'));
+      expect(fakeAnalytics.eventosRegistrados, contains('acao_escalada'));
       expect(
-        fakeAnalytics.recordedParams['acao_escalada']!['id_croqui'],
+        fakeAnalytics.parametrosPorEvento['acao_escalada']!['id_croqui'],
         'crag1',
       );
       expect(
-        fakeAnalytics.recordedParams['acao_escalada']!['nome_setor'],
+        fakeAnalytics.parametrosPorEvento['acao_escalada']!['nome_setor'],
         'Setor Central',
       );
       expect(
-        fakeAnalytics.recordedParams['acao_escalada']!['nome_escalada'],
+        fakeAnalytics.parametrosPorEvento['acao_escalada']!['nome_escalada'],
         'Fissura',
       );
       expect(
-        fakeAnalytics.recordedParams['acao_escalada']!['acao'],
+        fakeAnalytics.parametrosPorEvento['acao_escalada']!['acao'],
         'ver_mapa',
       );
       expect(
-        fakeAnalytics.recordedParams['acao_escalada']!['origem'],
+        fakeAnalytics.parametrosPorEvento['acao_escalada']!['origem'],
         'detalhe',
       );
       expect(
-        fakeAnalytics.recordedParams['acao_escalada']!['modo_acesso'],
+        fakeAnalytics.parametrosPorEvento['acao_escalada']!['modo_acesso'],
         'offline',
       );
       expect(
-        fakeAnalytics.recordedParams['acao_escalada']!['duracao_ms'],
+        fakeAnalytics.parametrosPorEvento['acao_escalada']!['duracao_ms'],
         95,
       );
     });
@@ -330,21 +288,21 @@ void main() {
         modalidade: 'Esportiva',
         detalhe: '5º a 8ºb',
       );
-      expect(fakeAnalytics.recordedEvents, contains('acao_indice_escaladas'));
+      expect(fakeAnalytics.eventosRegistrados, contains('acao_indice_escaladas'));
       expect(
-        fakeAnalytics.recordedParams['acao_indice_escaladas']!['id_croqui'],
+        fakeAnalytics.parametrosPorEvento['acao_indice_escaladas']!['id_croqui'],
         'crag1',
       );
       expect(
-        fakeAnalytics.recordedParams['acao_indice_escaladas']!['acao'],
+        fakeAnalytics.parametrosPorEvento['acao_indice_escaladas']!['acao'],
         'filtrar_grau',
       );
       expect(
-        fakeAnalytics.recordedParams['acao_indice_escaladas']!['origem'],
+        fakeAnalytics.parametrosPorEvento['acao_indice_escaladas']!['origem'],
         'indice_esportiva',
       );
       expect(
-        fakeAnalytics.recordedParams['acao_indice_escaladas']!['detalhe'],
+        fakeAnalytics.parametrosPorEvento['acao_indice_escaladas']!['detalhe'],
         '5º a 8ºb',
       );
 
@@ -355,7 +313,7 @@ void main() {
         modalidade: 'indice_boulder',
       );
       expect(
-        fakeAnalytics.recordedParams['acao_indice_escaladas']!['origem'],
+        fakeAnalytics.parametrosPorEvento['acao_indice_escaladas']!['origem'],
         'indice_boulder',
       );
     });
@@ -379,8 +337,8 @@ void main() {
           'utm_term': 'descartado',
         },
       );
-      expect(fakeAnalytics.recordedEvents, contains('deep_link_aberto'));
-      final params = fakeAnalytics.recordedParams['deep_link_aberto']!;
+      expect(fakeAnalytics.eventosRegistrados, contains('deep_link_aberto'));
+      final params = fakeAnalytics.parametrosPorEvento['deep_link_aberto']!;
       expect(params['id_croqui'], 'br_mg_igarape_pedra_grande');
       expect(params['destino'], 'setor');
       expect(params['sucesso'], 'true');
@@ -404,8 +362,8 @@ void main() {
         sucesso: false,
         motivoErro: 'sem_conexao',
       );
-      expect(fakeAnalytics.recordedEvents, contains('deep_link_aberto'));
-      final params = fakeAnalytics.recordedParams['deep_link_aberto']!;
+      expect(fakeAnalytics.eventosRegistrados, contains('deep_link_aberto'));
+      final params = fakeAnalytics.parametrosPorEvento['deep_link_aberto']!;
       expect(params['id_croqui'], 'br_mg_igarape_pedra_grande');
       expect(params['sucesso'], 'false');
       expect(params['motivo_erro'], 'sem_conexao');
@@ -416,8 +374,8 @@ void main() {
         'abrir_modal',
         origem: 'home',
       );
-      expect(fakeAnalytics.recordedEvents, contains('acao_beta_aberto'));
-      var params = fakeAnalytics.recordedParams['acao_beta_aberto']!;
+      expect(fakeAnalytics.eventosRegistrados, contains('acao_beta_aberto'));
+      var params = fakeAnalytics.parametrosPorEvento['acao_beta_aberto']!;
       expect(params['acao'], 'abrir_modal');
       expect(params['origem'], 'home');
 
@@ -426,7 +384,7 @@ void main() {
         canal: 'whatsapp',
         detalhe: 'https://chat.whatsapp.com/teste',
       );
-      params = fakeAnalytics.recordedParams['acao_beta_aberto']!;
+      params = fakeAnalytics.parametrosPorEvento['acao_beta_aberto']!;
       expect(params['acao'], 'clique_canal');
       expect(params['canal'], 'whatsapp');
       expect(params['detalhe'], 'https://chat.whatsapp.com/teste');
@@ -434,8 +392,8 @@ void main() {
 
     test('logApoioPix ao copiar chave pix', () async {
       await TelemetryService.instance.logApoioPix('br_mg_igarape_pedra_grande');
-      expect(fakeAnalytics.recordedEvents, contains('apoio_pico'));
-      final params = fakeAnalytics.recordedParams['apoio_pico']!;
+      expect(fakeAnalytics.eventosRegistrados, contains('apoio_pico'));
+      final params = fakeAnalytics.parametrosPorEvento['apoio_pico']!;
       expect(params['id_croqui'], 'br_mg_igarape_pedra_grande');
       expect(params['acao'], 'copiar_pix');
     });
@@ -445,8 +403,8 @@ void main() {
         'br_mg_igarape_pedra_grande',
         'confirmar_saida',
       );
-      expect(fakeAnalytics.recordedEvents, contains('guardiao_saida'));
-      final params = fakeAnalytics.recordedParams['guardiao_saida']!;
+      expect(fakeAnalytics.eventosRegistrados, contains('guardiao_saida'));
+      final params = fakeAnalytics.parametrosPorEvento['guardiao_saida']!;
       expect(params['id_croqui'], 'br_mg_igarape_pedra_grande');
       expect(params['acao'], 'confirmar_saida');
     });
@@ -455,8 +413,8 @@ void main() {
       await TelemetryService.instance.logSalvarOfflineBanner(
         'br_mg_igarape_pedra_grande',
       );
-      expect(fakeAnalytics.recordedEvents, contains('banner_modo_online'));
-      final params = fakeAnalytics.recordedParams['banner_modo_online']!;
+      expect(fakeAnalytics.eventosRegistrados, contains('banner_modo_online'));
+      final params = fakeAnalytics.parametrosPorEvento['banner_modo_online']!;
       expect(params['id_croqui'], 'br_mg_igarape_pedra_grande');
       expect(params['acao'], 'banner_salvar_offline');
     });
@@ -466,16 +424,16 @@ void main() {
         'br_mg_igarape_pedra_grande',
         'setores',
       );
-      expect(fakeAnalytics.recordedEvents, contains('navegacao_pico_hub'));
-      final params = fakeAnalytics.recordedParams['navegacao_pico_hub']!;
+      expect(fakeAnalytics.eventosRegistrados, contains('navegacao_pico_hub'));
+      final params = fakeAnalytics.parametrosPorEvento['navegacao_pico_hub']!;
       expect(params['id_croqui'], 'br_mg_igarape_pedra_grande');
       expect(params['acao'], 'setores');
     });
 
     test('logAlterarOrdenacao em setores ou vias', () async {
       await TelemetryService.instance.logAlterarOrdenacao('setor', 'grau');
-      expect(fakeAnalytics.recordedEvents, contains('alterar_ordenacao'));
-      final params = fakeAnalytics.recordedParams['alterar_ordenacao']!;
+      expect(fakeAnalytics.eventosRegistrados, contains('alterar_ordenacao'));
+      final params = fakeAnalytics.parametrosPorEvento['alterar_ordenacao']!;
       expect(params['acao'], 'alterar_ordenacao');
       expect(params['origem'], 'setor');
       expect(params['detalhe'], 'grau');
@@ -483,8 +441,8 @@ void main() {
 
     test('logAcaoConfiguracoes', () async {
       await TelemetryService.instance.logAcaoConfiguracoes('limpar_cache');
-      expect(fakeAnalytics.recordedEvents, contains('acao_configuracoes'));
-      expect(fakeAnalytics.recordedParams['acao_configuracoes']!['acao'], 'limpar_cache');
+      expect(fakeAnalytics.eventosRegistrados, contains('acao_configuracoes'));
+      expect(fakeAnalytics.parametrosPorEvento['acao_configuracoes']!['acao'], 'limpar_cache');
     });
 
     test('logLinkExterno com detalhe opcional', () async {
@@ -493,8 +451,8 @@ void main() {
         'comunidade',
         detalhe: 'https://instagram.com/aresta',
       );
-      expect(fakeAnalytics.recordedEvents, contains('link_externo'));
-      final params = fakeAnalytics.recordedParams['link_externo']!;
+      expect(fakeAnalytics.eventosRegistrados, contains('link_externo'));
+      final params = fakeAnalytics.parametrosPorEvento['link_externo']!;
       expect(params['url'], 'https://instagram.com/aresta');
       expect(params['origem'], 'comunidade');
       expect(params['detalhe'], 'https://instagram.com/aresta');
@@ -503,7 +461,7 @@ void main() {
         'https://aresta.app',
         'home',
       );
-      expect(fakeAnalytics.recordedParams['link_externo']!['detalhe'], 'https://aresta.app');
+      expect(fakeAnalytics.parametrosPorEvento['link_externo']!['detalhe'], 'https://aresta.app');
     });
 
     test('logCompartilharEntidade registra página, mapa e formato escolhido', () async {
@@ -513,8 +471,8 @@ void main() {
         uid: 'hv7YWgTBQGyWOX',
         abrirMapa: false,
       );
-      expect(fakeAnalytics.recordedEvents, contains('compartilhar_entidade'));
-      var params = fakeAnalytics.recordedParams['compartilhar_entidade']!;
+      expect(fakeAnalytics.eventosRegistrados, contains('compartilhar_entidade'));
+      var params = fakeAnalytics.parametrosPorEvento['compartilhar_entidade']!;
       expect(params['id_croqui'], 'br_mg_igarape_pedra_grande');
       expect(params['tipo_entidade'], 'setor');
       expect(params['uid'], 'hv7YWgTBQGyWOX');
@@ -529,7 +487,7 @@ void main() {
         abrirMapa: true,
         formato: 'imagem_stories',
       );
-      params = fakeAnalytics.recordedParams['compartilhar_entidade']!;
+      params = fakeAnalytics.parametrosPorEvento['compartilhar_entidade']!;
       expect(params['abrir_mapa'], 'true');
       expect(params['origem'], 'mapa_interativo');
       expect(params['formato'], 'imagem_stories');
@@ -537,53 +495,53 @@ void main() {
 
     test('logBuscaCroquis e logBuscaEscaladas', () async {
       await TelemetryService.instance.logBuscaCroquis('pedra', 5);
-      expect(fakeAnalytics.recordedEvents, contains('busca_croquis'));
-      expect(fakeAnalytics.recordedParams['busca_croquis']!['query'], 'pedra');
-      expect(fakeAnalytics.recordedParams['busca_croquis']!['numero_resultados'], 5);
+      expect(fakeAnalytics.eventosRegistrados, contains('busca_croquis'));
+      expect(fakeAnalytics.parametrosPorEvento['busca_croquis']!['query'], 'pedra');
+      expect(fakeAnalytics.parametrosPorEvento['busca_croquis']!['numero_resultados'], 5);
 
       await TelemetryService.instance.logBuscaEscaladas('via_teste', 2, 'crag1');
-      expect(fakeAnalytics.recordedEvents, contains('busca_escaladas'));
-      expect(fakeAnalytics.recordedParams['busca_escaladas']!['query'], 'via_teste');
-      expect(fakeAnalytics.recordedParams['busca_escaladas']!['numero_resultados'], 2);
-      expect(fakeAnalytics.recordedParams['busca_escaladas']!['id_croqui'], 'crag1');
+      expect(fakeAnalytics.eventosRegistrados, contains('busca_escaladas'));
+      expect(fakeAnalytics.parametrosPorEvento['busca_escaladas']!['query'], 'via_teste');
+      expect(fakeAnalytics.parametrosPorEvento['busca_escaladas']!['numero_resultados'], 2);
+      expect(fakeAnalytics.parametrosPorEvento['busca_escaladas']!['id_croqui'], 'crag1');
     });
 
     test('logResultadoSincronizacao e logNavegacaoHierarquica', () async {
       await TelemetryService.instance.logResultadoSincronizacao('sucesso');
-      expect(fakeAnalytics.recordedEvents, contains('resultado_sincronizacao'));
-      expect(fakeAnalytics.recordedParams['resultado_sincronizacao']!['acao'], 'sucesso');
+      expect(fakeAnalytics.eventosRegistrados, contains('resultado_sincronizacao'));
+      expect(fakeAnalytics.parametrosPorEvento['resultado_sincronizacao']!['acao'], 'sucesso');
 
       await TelemetryService.instance.logNavegacaoHierarquica('crag1', 'grupo_a');
-      expect(fakeAnalytics.recordedEvents, contains('navegacao_hierarquica_mapa'));
-      expect(fakeAnalytics.recordedParams['navegacao_hierarquica_mapa']!['id_croqui'], 'crag1');
-      expect(fakeAnalytics.recordedParams['navegacao_hierarquica_mapa']!['acao'], 'grupo_a');
+      expect(fakeAnalytics.eventosRegistrados, contains('navegacao_hierarquica_mapa'));
+      expect(fakeAnalytics.parametrosPorEvento['navegacao_hierarquica_mapa']!['id_croqui'], 'crag1');
+      expect(fakeAnalytics.parametrosPorEvento['navegacao_hierarquica_mapa']!['acao'], 'grupo_a');
     });
 
     test('logDatabaseMigrationScreenOpened e logDatabaseMigrationTryAgain', () async {
       await TelemetryService.instance.logDatabaseMigrationScreenOpened();
-      expect(fakeAnalytics.recordedEvents, contains('migracao_db'));
-      expect(fakeAnalytics.recordedParams['migracao_db']!['acao'], 'aberta_tela_migracao');
+      expect(fakeAnalytics.eventosRegistrados, contains('migracao_db'));
+      expect(fakeAnalytics.parametrosPorEvento['migracao_db']!['acao'], 'aberta_tela_migracao');
 
       await TelemetryService.instance.logDatabaseMigrationTryAgain();
-      expect(fakeAnalytics.recordedParams['migracao_db']!['acao'], 'tentar_novamente_clicado_tela_migracao');
+      expect(fakeAnalytics.parametrosPorEvento['migracao_db']!['acao'], 'tentar_novamente_clicado_tela_migracao');
     });
 
     test('logAppVersion avisos e bloqueios', () async {
       await TelemetryService.instance.logAppVersionHardBlock();
-      expect(fakeAnalytics.recordedEvents, contains('migracao_db'));
-      expect(fakeAnalytics.recordedParams['migracao_db']!['acao'], 'tela_hard_block_mostrada');
+      expect(fakeAnalytics.eventosRegistrados, contains('migracao_db'));
+      expect(fakeAnalytics.parametrosPorEvento['migracao_db']!['acao'], 'tela_hard_block_mostrada');
 
       await TelemetryService.instance.logAppVersionSoftBlock();
-      expect(fakeAnalytics.recordedParams['migracao_db']!['acao'], 'banner_soft_block_mostrado');
+      expect(fakeAnalytics.parametrosPorEvento['migracao_db']!['acao'], 'banner_soft_block_mostrado');
 
       await TelemetryService.instance.logAppVersionRecommendedUpdate();
-      expect(fakeAnalytics.recordedParams['migracao_db']!['acao'], 'banner_versao_recomendada_mostrado');
+      expect(fakeAnalytics.parametrosPorEvento['migracao_db']!['acao'], 'banner_versao_recomendada_mostrado');
     });
 
     test('logEvento genérico', () async {
       await TelemetryService.instance.logEvento('evento_custom', parametros: {'chave': 'valor'});
-      expect(fakeAnalytics.recordedEvents, contains('evento_custom'));
-      expect(fakeAnalytics.recordedParams['evento_custom']!['chave'], 'valor');
+      expect(fakeAnalytics.eventosRegistrados, contains('evento_custom'));
+      expect(fakeAnalytics.parametrosPorEvento['evento_custom']!['chave'], 'valor');
     });
   });
 
@@ -604,7 +562,7 @@ void main() {
       'Should logError when _logEvent fails',
       () async {
         TelemetryService.resetForTesting();
-        final fake = FakeFirebaseAnalytics()..lancarErroNoLogEvent = true;
+        final fake = FirebaseAnalyticsFake()..erroNoLogEvent = Exception('Falha simulada no logEvent');
         TelemetryService.instance.debugAnalytics = fake;
         final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;
@@ -623,7 +581,7 @@ void main() {
       'Should logError and return null when getAppInstanceId fails',
       () async {
         TelemetryService.resetForTesting();
-        final fake = FakeFirebaseAnalytics()..lancarErroNoAppInstanceId = true;
+        final fake = FirebaseAnalyticsFake()..erroNoAppInstanceId = Exception('Falha simulada no appInstanceId');
         TelemetryService.instance.debugAnalytics = fake;
         final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;
@@ -642,7 +600,7 @@ void main() {
       'initialize desativa coleta analítica em modo debug',
       () async {
         TelemetryService.resetForTesting();
-        final fake = FakeFirebaseAnalytics();
+        final fake = FirebaseAnalyticsFake();
 
         await TelemetryService.instance.initialize(
           isDebugMode: true,
@@ -657,7 +615,7 @@ void main() {
       'initialize captura erro ao desativar coleta analítica e registra logError',
       () async {
         TelemetryService.resetForTesting();
-        final fake = FakeFirebaseAnalytics()..lancarErroAoConfigurar = true;
+        final fake = FirebaseAnalyticsFake()..erroAoConfigurar = Exception('Erro ao configurar analytics');
         final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;
 
@@ -679,7 +637,7 @@ void main() {
       () async {
         TelemetryService.resetForTesting();
         GravadorBreadcrumbs.resetForTesting();
-        final fake = FakeFirebaseAnalytics();
+        final fake = FirebaseAnalyticsFake();
         TelemetryService.instance.debugAnalytics = fake;
         final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;
@@ -698,7 +656,7 @@ void main() {
       () async {
         TelemetryService.resetForTesting();
         GravadorBreadcrumbs.resetForTesting();
-        final fake = FakeFirebaseAnalytics();
+        final fake = FirebaseAnalyticsFake();
         TelemetryService.instance.debugAnalytics = fake;
         final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;
@@ -749,7 +707,7 @@ void main() {
       () async {
         TelemetryService.resetForTesting();
         GravadorBreadcrumbs.resetForTesting();
-        final fake = FakeFirebaseAnalytics();
+        final fake = FirebaseAnalyticsFake();
         TelemetryService.instance.debugAnalytics = fake;
         final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;

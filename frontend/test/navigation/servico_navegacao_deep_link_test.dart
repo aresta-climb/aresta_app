@@ -22,37 +22,13 @@ import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/widgets/bottom_sheets/modal_croqui_sem_conexao.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:sqflite_common_ffi/sqflite_common_ffi.dart';
-import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import '../fakes/telemetria_service_fake.dart';
-
-class _FakeUrlLauncher extends UrlLauncherPlatform {
-  String? ultimaUrl;
-
-  @override
-  LinkDelegate? get linkDelegate => null;
-
-  @override
-  Future<bool> launchUrl(String url, LaunchOptions options) async {
-    ultimaUrl = url;
-    return true;
-  }
-}
-
-class _FakePathProvider extends PathProviderPlatform {
-  final String caminhoBase;
-  _FakePathProvider(this.caminhoBase);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => caminhoBase;
-
-  @override
-  Future<String?> getTemporaryPath() async => '$caminhoBase/temp';
-}
-
+import '../fakes/path_provider_platform_fake.dart';
+import '../fakes/plataforma_lancador_url_fake.dart';
+import '../fakes/cliente_http_fake.dart';
 void main() {
   sqfliteFfiInit();
 
@@ -81,7 +57,7 @@ void main() {
 
   setUp(() {
     dirTemp = Directory.systemTemp.createTempSync('servico_deep_link_test_');
-    PathProviderPlatform.instance = _FakePathProvider(dirTemp.path);
+    PathProviderPlatform.instance = PathProviderPlatformFake(dirTemp.path, caminhoTemporario: '${dirTemp.path}/temp');
 
     mockTelemetry = TelemetriaServiceFake();
     TelemetryService.instance = mockTelemetry;
@@ -580,7 +556,7 @@ void main() {
     });
 
     test('usa launchUrl padrão para abrir resumo de PR e navega para BrowseNode quando a prévia tem múltiplos croquis ou falha quando retorna null', () async {
-      final fakeLauncher = _FakeUrlLauncher();
+      final fakeLauncher = PlataformaLancadorUrlFake();
       UrlLauncherPlatform.instance = fakeLauncher;
 
       final resResumo = await service.processarLink(
@@ -631,7 +607,7 @@ void main() {
             ..nome = 'Pedra Grande',
         );
       final clienteUnico = ClienteHttpAresta.paraTestes(
-        MockClient((req) async {
+        ClienteHttpFake.comRequisicao((req) async {
           if (req.url.path.endsWith('/meta')) {
             return http.Response(
               jsonEncode({'codigo': 'pr000042'}),
@@ -676,7 +652,7 @@ void main() {
           ResumoCroqui()..id = 'c2',
         ]);
       final clienteMulti = ClienteHttpAresta.paraTestes(
-        MockClient((req) async {
+        ClienteHttpFake.comRequisicao((req) async {
           if (req.url.path.endsWith('/indice.binarypb')) {
             return http.Response.bytes(indiceMulti.writeToBuffer(), 200);
           }
@@ -708,7 +684,7 @@ void main() {
 
       // Erro 404 no indice.binarypb e exceção de rede
       final cliente404 = ClienteHttpAresta.paraTestes(
-        MockClient((_) async => http.Response('', 404)),
+        ClienteHttpFake.comRequisicao((_) async => http.Response('', 404)),
       );
       final servicoPadrao404 = DeepLinkNavigatorService(
         datasetRepo: datasetRepo,
@@ -723,7 +699,7 @@ void main() {
       );
 
       final clienteExcecao = ClienteHttpAresta.paraTestes(
-        MockClient((_) async => throw const SocketException('falha')),
+        ClienteHttpFake.comRequisicao((_) async => throw const SocketException('falha')),
       );
       final servicoPadraoExcecao = DeepLinkNavigatorService(
         datasetRepo: datasetRepo,
@@ -747,7 +723,7 @@ void main() {
             ResumoCroqui()..id = 'c_previa_2',
           ]);
         final clientePrevia = ClienteHttpAresta.paraTestes(
-          MockClient((req) async {
+          ClienteHttpFake.comRequisicao((req) async {
             if (req.url.path.endsWith('/indice.binarypb')) {
               return http.Response.bytes(indicePrevia.writeToBuffer(), 200);
             }
@@ -913,7 +889,7 @@ void main() {
 
         // 4. UID inédito quando offline informa falta de conexão em vez de link não encontrado
         final clienteOffline = ClienteHttpAresta.paraTestes(
-          MockClient((_) async => throw const SocketException('Sem sinal')),
+          ClienteHttpFake.comRequisicao((_) async => throw const SocketException('Sem sinal')),
         );
         final syncOffline = SyncService(
           datasetRepository: datasetRepo,

@@ -236,7 +236,7 @@ void main() {
   );
 
   test(
-    'Manifesto e suíte de testes proíbem mocktail/mockito/extends Mock e exigem *_fake_test.dart para todo *_fake.dart',
+    'Manifesto e suíte de testes proíbem mocktail/mockito/extends Mock/MockClient/noSuchMethod, exigem *_fake_test.dart e vedam stubs ad-hoc de fronteiras externas em *_test.dart',
     () {
       final pubspec = File('pubspec.yaml').readAsStringSync();
       expect(
@@ -252,11 +252,29 @@ void main() {
         reason: 'O diretório legado test/mocks/ não deve existir.',
       );
 
+      final regexMockClient = RegExp(r'\bMockClient\b');
+      final regexNoSuchMethod = RegExp(r'\bnoSuchMethod\b');
+      final regexMockPlatformMixin = RegExp(r'\bMockPlatformInterfaceMixin\b');
+      final regexStubFronteiraInline = RegExp(
+        r'^\s*(?:abstract\s+|base\s+|final\s+)?class\s+\w+[^{]*\b(?:'
+        r'PathProviderPlatform|UrlLauncherPlatform|AssetBundle|CachingAssetBundle|'
+        r'http\.BaseClient|FirebaseAnalytics|FirebaseCrashlytics|FirebasePerformance|'
+        r'Trace|FirebaseRemoteConfig|FirebaseAppCheck|Workmanager|AppLinks|'
+        r'AppLinksPlatform|FlutterSecureStoragePlatform|AutenticadorNativo|Canvas|'
+        r'GeolocatorPlatform|GoogleMapsFlutterPlatform|FlutterLocalNotificationsPlugin'
+        r')\b[^{]*\{',
+        multiLine: true,
+      );
+
       final violacoesMock = <String>[];
       final fakesSemTeste = <String>[];
+      final stubsFronteiraInline = <String>[];
 
       for (final arquivo in listarArquivosDart('test')) {
         final caminho = arquivo.path.replaceAll('\\', '/');
+        final ehBibliotecaFake =
+            caminho.startsWith('test/fakes/') && caminho.endsWith('_fake.dart');
+
         if (caminho.endsWith('_fake.dart')) {
           final caminhoTesteFake =
               '${caminho.substring(0, caminho.length - '_fake.dart'.length)}_fake_test.dart';
@@ -265,17 +283,39 @@ void main() {
           }
         }
 
+        if (caminho == 'test/architecture/isolamento_mvvm_modulos_test.dart') {
+          continue;
+        }
+
         final codigo = removerComentariosLinha(arquivo);
         for (final match in regexImport.allMatches(codigo)) {
           final importado = match.group(1)!;
           if (importado.startsWith('package:mocktail/') ||
-              importado.startsWith('package:mockito/')) {
+              importado.startsWith('package:mockito/') ||
+              importado == 'package:http/testing.dart') {
             violacoesMock.add('$caminho importa $importado');
           }
         }
-        if (caminho != 'test/architecture/isolamento_mvvm_modulos_test.dart' &&
-            regexHerancaMock.hasMatch(codigo)) {
+        if (regexHerancaMock.hasMatch(codigo)) {
           violacoesMock.add('$caminho declara classe Mock dinâmica');
+        }
+        if (regexMockClient.hasMatch(codigo)) {
+          violacoesMock.add('$caminho referencia MockClient');
+        }
+        if (regexNoSuchMethod.hasMatch(codigo)) {
+          violacoesMock.add('$caminho declara noSuchMethod dinâmico');
+        }
+        if (!ehBibliotecaFake && regexMockPlatformMixin.hasMatch(codigo)) {
+          stubsFronteiraInline.add(
+            '$caminho usa MockPlatformInterfaceMixin fora de test/fakes/*_fake.dart',
+          );
+        }
+        if (!ehBibliotecaFake) {
+          for (final m in regexStubFronteiraInline.allMatches(codigo)) {
+            stubsFronteiraInline.add(
+              '$caminho declara stub ad-hoc de fronteira externa: ${m.group(0)!.trim()}',
+            );
+          }
         }
       }
 
@@ -283,7 +323,7 @@ void main() {
         violacoesMock,
         isEmpty,
         reason:
-            'Proibido uso de frameworks de mock na suíte de testes:\n'
+            'Proibido uso de frameworks de mock, MockClient ou noSuchMethod na suíte de testes:\n'
             '${violacoesMock.join('\n')}',
       );
       expect(
@@ -292,6 +332,13 @@ void main() {
         reason:
             'Toda biblioteca *_fake.dart deve possuir seu *_fake_test.dart espelhado:\n'
             '${fakesSemTeste.join('\n')}',
+      );
+      expect(
+        stubsFronteiraInline,
+        isEmpty,
+        reason:
+            'Fronteiras externas devem usar exclusivamente bibliotecas determinísticas em test/fakes/*_fake.dart:\n'
+            '${stubsFronteiraInline.join('\n')}',
       );
     },
   );

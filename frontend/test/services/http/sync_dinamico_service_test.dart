@@ -9,7 +9,6 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
 import 'package:frontend/constants/constantes_rede.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
@@ -20,6 +19,7 @@ import 'package:frontend/services/http/sync_armazenamento.dart';
 import 'package:frontend/services/http/sync_dinamico_service.dart';
 import 'package:frontend/services/http/sync_rede.dart';
 import '../../fakes/app_logger_fake.dart';
+import '../../fakes/cliente_http_fake.dart';
 
 Uint8List _criarPrevisaoBytes(String picoId, {String geradoEm = '2026-12-19T14:00:00Z', double tempC = 22.0}) {
   final previsao = PrevisaoPicoDetalhada(
@@ -965,7 +965,7 @@ void main() {
       () async {
         // 1. Fase 1 offline (SocketException) -> teveFalhaConectividade == true
         final clienteOffline = ClienteHttpAresta.paraTestes(
-          MockClient((_) async => throw const SocketException('Sem rede')),
+          ClienteHttpFake.comRequisicao((_) async => throw const SocketException('Sem rede')),
         );
         const storage = SyncStorage();
         final servicoOffline = SyncDinamicoService(
@@ -1148,7 +1148,7 @@ void main() {
 
         const storage = SyncStorage();
         final clienteOffline = ClienteHttpAresta.paraTestes(
-          MockClient((_) async => throw const SocketException('Sem rede')),
+          ClienteHttpFake.comRequisicao((_) async => throw const SocketException('Sem rede')),
         );
         final servicoDiscoFalho = SyncDinamicoService(
           uriBase: Uri.parse('https://dinamico.arestaclimb.com'),
@@ -1533,7 +1533,7 @@ void main() {
         var modo = 'offline'; // 'offline' | 'http500' | 'corrompido' | 'ok'
 
         final cliente = ClienteHttpAresta.paraTestes(
-          MockClient((req) async {
+          ClienteHttpFake.comRequisicao((req) async {
             chamadasIndice++;
             if (modo == 'offline') {
               throw const SocketException('Sem sinal');

@@ -4,8 +4,8 @@
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
+import '../../fakes/cliente_http_fake.dart';
 
 void main() {
   group('ClienteHttpAresta', () {
@@ -26,7 +26,7 @@ void main() {
 
     test('permite criar instância para testes e encaminha chamadas get, post, head e send', () async {
       final metodosRecebidos = <String>[];
-      final clienteMock = MockClient((request) async {
+      final clienteMock = ClienteHttpFake.comRequisicao((request) async {
         metodosRecebidos.add('${request.method}:${request.url}');
         return http.Response('ok-${request.method}', 200);
       });

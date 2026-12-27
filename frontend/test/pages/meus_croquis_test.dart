@@ -20,19 +20,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:geolocator/geolocator.dart';
 import '../fakes/geolocator_platform_fake.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
-
-class _PlataformaCaminhosMock extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String caminhoTemp;
-  _PlataformaCaminhosMock(this.caminhoTemp);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => caminhoTemp;
-  @override
-  Future<String?> getTemporaryPath() async => caminhoTemp;
-}
-
+import '../fakes/path_provider_platform_fake.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory tempDir;
@@ -44,7 +32,7 @@ void main() {
     RegistroPrimeiraVisita.resetForTesting();
     GeolocatorPlatform.instance = GeolocatorPlatformFake();
     tempDir = await Directory.systemTemp.createTemp('meus_croquis_page_test_');
-    PathProviderPlatform.instance = _PlataformaCaminhosMock(tempDir.path);
+    PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
 
     final editor = EditorDeCroqui();
     repositorio = DatasetRepository(editorDeCroqui: editor);

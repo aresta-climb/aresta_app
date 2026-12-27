@@ -13,22 +13,9 @@ import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/view/view_models/meus_croquis_view_model.dart';
 import 'package:frontend/view/view_models/orquestrador_sincronizacao_abertura_view_model.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../fakes/telemetria_service_fake.dart';
-
-class _PlataformaCaminhosFake extends PathProviderPlatform
-    with MockPlatformInterfaceMixin {
-  final String caminho;
-  _PlataformaCaminhosFake(this.caminho);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => caminho;
-
-  @override
-  Future<String?> getTemporaryPath() async => caminho;
-}
-
+import '../../fakes/path_provider_platform_fake.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -43,7 +30,7 @@ void main() {
     ServicoPerformance.resetarParaTestes();
     TelemetryService.resetForTesting();
     tempDir = Directory.systemTemp.createTempSync('aresta_meus_croquis_vm_test_');
-    PathProviderPlatform.instance = _PlataformaCaminhosFake(tempDir.path);
+    PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
     final editor = EditorDeCroqui();
     repositorio = DatasetRepository(editorDeCroqui: editor);
     servicoSync = SyncService(datasetRepository: repositorio);

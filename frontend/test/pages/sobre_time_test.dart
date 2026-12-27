@@ -4,7 +4,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
@@ -20,32 +19,20 @@ import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/widgets/fundo_campo_estrelas.dart';
 import 'package:frontend/widgets/sobre_time/secao_creditos_mantenedores_croqui.dart';
 import '../fakes/telemetria_service_fake.dart';
+import '../fakes/plataforma_lancador_url_fake.dart';
 
 class _RemoteConfigFake extends Fake implements RemoteConfigService {
   @override
   String get discordCommunityUrl => 'https://discord.gg/NT9uSKJWYs';
 }
-
-class _UrlLauncherFake extends Fake
-    with MockPlatformInterfaceMixin
-    implements UrlLauncherPlatform {
-  String? ultimaUrl;
-
-  @override
-  Future<bool> launchUrl(String url, LaunchOptions options) async {
-    ultimaUrl = url;
-    return true;
-  }
-}
-
 void main() {
   late TelemetriaServiceFake telemetria;
-  late _UrlLauncherFake launcher;
+  late PlataformaLancadorUrlFake launcher;
 
   setUp(() {
     telemetria = TelemetriaServiceFake();
     TelemetryService.instance = telemetria;
-    launcher = _UrlLauncherFake();
+    launcher = PlataformaLancadorUrlFake();
     UrlLauncherPlatform.instance = launcher;
     RemoteConfigService.instance = _RemoteConfigFake();
   });

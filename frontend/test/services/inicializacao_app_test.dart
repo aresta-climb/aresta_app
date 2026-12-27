@@ -10,7 +10,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -45,20 +44,7 @@ import '../fakes/app_logger_fake.dart';
 import '../fakes/telemetria_service_fake.dart';
 import '../fakes/workmanager_fake.dart';
 import 'autenticacao/servico_autenticacao_fake.dart';
-
-class _PathProviderInicializacaoFake extends Fake
-    with MockPlatformInterfaceMixin
-    implements PathProviderPlatform {
-  final String caminho;
-  _PathProviderInicializacaoFake(this.caminho);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => caminho;
-
-  @override
-  Future<String?> getTemporaryPath() async => '$caminho/temp';
-}
-
+import '../fakes/path_provider_platform_fake.dart';
 class _ImageCacheRastreador extends ImageCache {
   int limpezas = 0;
 
@@ -79,8 +65,9 @@ void main() {
   setUp(() async {
     HttpOverrides.global = null;
     dirTemp = await Directory.systemTemp.createTemp('inicializacao_app_test_');
-    PathProviderPlatform.instance = _PathProviderInicializacaoFake(
+    PathProviderPlatform.instance = PathProviderPlatformFake(
       dirTemp.path,
+      caminhoTemporario: '${dirTemp.path}/temp',
     );
     TelemetryService.instance = TelemetriaServiceFake();
   });

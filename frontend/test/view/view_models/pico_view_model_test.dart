@@ -24,52 +24,13 @@ import 'package:frontend/view/view_models/pico_view_model.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../fakes/cliente_clima_altimetria_fake.dart';
 import '../../fakes/app_logger_fake.dart';
 import '../../fakes/telemetria_service_fake.dart';
-
-class _FakePathProviderPlatform extends Fake
-    with MockPlatformInterfaceMixin
-    implements PathProviderPlatform {
-  final String path;
-  _FakePathProviderPlatform(this.path);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => path;
-
-  @override
-  Future<String?> getTemporaryPath() async => path;
-}
-
-class _ClienteHttpRastreavel extends http.BaseClient {
-  bool foiFechado = false;
-  final List<int> bytesResposta;
-  final Map<String, String> headersResposta;
-
-  _ClienteHttpRastreavel({
-    this.bytesResposta = const [],
-    this.headersResposta = const {},
-  });
-
-  @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) async {
-    return http.StreamedResponse(
-      Stream.value(bytesResposta),
-      200,
-      headers: headersResposta,
-    );
-  }
-
-  @override
-  void close() {
-    foiFechado = true;
-    super.close();
-  }
-}
-
+import '../../fakes/cliente_http_fake.dart';
+import '../../fakes/path_provider_platform_fake.dart';
 class _ServicoCroquiOnlineComGatilho extends ServicoCroquiOnline {
   Future<bool> Function()? dispararTickPolling;
 
@@ -124,7 +85,7 @@ void main() {
     TelemetryService.instance = TelemetriaServiceFake();
 
     tempDir = await Directory.systemTemp.createTemp('pico_view_model_test_');
-    PathProviderPlatform.instance = _FakePathProviderPlatform(tempDir.path);
+    PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
 
     repositorio = DatasetRepository(editorDeCroqui: EditorDeCroqui());
     pico = Pico()
@@ -578,7 +539,9 @@ void main() {
     test(
       'PicoViewModel.dispose() não descarta o ServicoCroquiOnline compartilhado nem fecha seu cliente HTTP',
       () {
-        final clienteRastreavel = _ClienteHttpRastreavel();
+        final clienteRastreavel = ClienteHttpFake(
+          respostaPadrao: http.Response.bytes(const [], 200),
+        );
         final servico = ServicoCroquiOnline(
           client: ClienteHttpAresta.paraTestes(clienteRastreavel),
           sessaoOnline: repositorio.gerenciadorSessaoOnline,
@@ -605,9 +568,12 @@ void main() {
           ..id = cragId
           ..nome = 'Pedra do Baú V2'
           ..picos.add(pico);
-        final clienteRastreavel = _ClienteHttpRastreavel(
-          bytesResposta: croquiNovo.writeToBuffer(),
-          headersResposta: {'etag': '"etag-v2"'},
+        final clienteRastreavel = ClienteHttpFake(
+          respostaPadrao: http.Response.bytes(
+            croquiNovo.writeToBuffer(),
+            200,
+            headers: {'etag': '"etag-v2"'},
+          ),
         );
         final servico = _ServicoCroquiOnlineComGatilho(
           client: ClienteHttpAresta.paraTestes(clienteRastreavel),

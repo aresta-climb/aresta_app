@@ -3,65 +3,15 @@
 
 import 'dart:async';
 import 'package:flutter/foundation.dart';
-import 'package:firebase_analytics/firebase_analytics.dart';
-import 'package:firebase_crashlytics/firebase_crashlytics.dart';
-import 'package:firebase_performance/firebase_performance.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/inicializar_firebase.dart';
 import 'package:frontend/services/firebase/performance_telemetria.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import '../../fakes/app_logger_fake.dart';
-
-class _FakeCrashlytics extends Fake implements FirebaseCrashlytics {
-  bool? coletaHabilitada;
-  Object? ultimoErroFatal;
-  Object? ultimoErroNaoFatal;
-
-  @override
-  Future<void> setCrashlyticsCollectionEnabled(bool enabled) async {
-    coletaHabilitada = enabled;
-  }
-
-  @override
-  Future<void> recordFlutterFatalError(FlutterErrorDetails details) async {
-    ultimoErroFatal = details.exception;
-  }
-
-  @override
-  Future<void> recordError(
-    dynamic exception,
-    StackTrace? stack, {
-    dynamic reason,
-    Iterable<Object> information = const [],
-    bool? printDetails,
-    bool fatal = false,
-  }) async {
-    ultimoErroNaoFatal = exception;
-  }
-}
-
-class _FakePerformance extends Fake implements FirebasePerformance {
-  bool? habilitado;
-
-  @override
-  Future<void> setPerformanceCollectionEnabled(bool enabled) async {
-    habilitado = enabled;
-  }
-}
-
-class _FakeAnalytics extends Fake implements FirebaseAnalytics {
-  bool? coletaHabilitada;
-  bool lancarErro = false;
-
-  @override
-  Future<void> setAnalyticsCollectionEnabled(bool enabled) async {
-    if (lancarErro) {
-      throw Exception('Falha simulada no Analytics');
-    }
-    coletaHabilitada = enabled;
-  }
-}
+import '../../fakes/firebase_analytics_fake.dart';
+import '../../fakes/firebase_crashlytics_fake.dart';
+import '../../fakes/firebase_performance_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -192,7 +142,7 @@ void main() {
         PlatformDispatcher.instance.onError = plataformaAnteriorOriginal;
       });
 
-      final fakeCrash = _FakeCrashlytics();
+      final fakeCrash = FirebaseCrashlyticsFake();
       Object? erroFlutterEncadeado;
       Object? erroPlataformaEncadeado;
 
@@ -204,7 +154,11 @@ void main() {
         return false;
       };
 
-      await initCrashlytics(crashlyticsInstance: fakeCrash);
+      await initCrashlytics(isDebugMode: true, crashlyticsInstance: fakeCrash);
+      expect(fakeCrash.coletaHabilitada, isTrue);
+
+      fakeCrash.coletaHabilitada = false;
+      await initCrashlytics(isDebugMode: false, crashlyticsInstance: fakeCrash);
       expect(fakeCrash.coletaHabilitada, isTrue);
 
       // Dispara FlutterError.onError -> deve acionar Crashlytics E handler anterior
@@ -270,14 +224,14 @@ void main() {
   test(
     'initPerformance desativa coleta em modo debug e ativa fora do modo debug',
     () async {
-      final fakePerf = _FakePerformance();
+      final fakePerf = FirebasePerformanceFake();
 
       await initPerformance(isDebugMode: true, performanceInstance: fakePerf);
-      expect(fakePerf.habilitado, isFalse);
+      expect(fakePerf.coletaHabilitada, isFalse);
       expect(ServicoPerformance.instancia.coletaAtiva, isFalse);
 
       await initPerformance(isDebugMode: false, performanceInstance: fakePerf);
-      expect(fakePerf.habilitado, isTrue);
+      expect(fakePerf.coletaHabilitada, isTrue);
       expect(ServicoPerformance.instancia.coletaAtiva, isTrue);
     },
   );
@@ -288,7 +242,7 @@ void main() {
       TelemetryService.resetForTesting();
       final mockLogger = AppLoggerFake();
       AppLogger.instance = mockLogger;
-      final fakeAnalytics = _FakeAnalytics();
+      final fakeAnalytics = FirebaseAnalyticsFake();
 
       // Por padrão (em debug/profile, onde !kReleaseMode é true), desativa a coleta analítica
       await initAnalytics(analyticsInstance: fakeAnalytics);
@@ -306,7 +260,7 @@ void main() {
       expect(fakeAnalytics.coletaHabilitada, isNull);
 
       // Absorve erro caso o SDK nativo falhe ao desativar a coleta
-      fakeAnalytics.lancarErro = true;
+      fakeAnalytics.erroAoConfigurar = Exception('Falha simulada no Analytics');
       await initAnalytics(isDebugMode: true, analyticsInstance: fakeAnalytics);
       expect(mockLogger.recordedErrors, isNotEmpty);
       AppLogger.resetForTesting();

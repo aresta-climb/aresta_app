@@ -4,7 +4,6 @@
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/testing.dart';
 import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
 import 'package:frontend/data/modelos/modelos_clima_pico.dart';
 import 'package:frontend/services/clima/armazenamento_clima_local.dart';
@@ -18,6 +17,8 @@ import 'package:frontend/services/http/sync_dinamico_service.dart';
 import 'package:frontend/services/http/sync_rede.dart';
 
 import '../../fakes/cliente_clima_altimetria_fake.dart';
+import '../../fakes/asset_bundle_fake.dart';
+import '../../fakes/cliente_http_fake.dart';
 
 class _ArmazenamentoContado extends ArmazenamentoClimaMemoriaFake {
   int totalGravacoesSnapshot = 0;
@@ -28,16 +29,6 @@ class _ArmazenamentoContado extends ArmazenamentoClimaMemoriaFake {
     await super.salvarSnapshot(snapshot);
   }
 }
-
-class _AssetBundleFalho extends CachingAssetBundle {
-  @override
-  Future<ByteData> load(String key) => Future.error(StateError('Asset ausente'));
-
-  @override
-  Future<String> loadString(String key, {bool cache = true}) =>
-      Future.error(StateError('Asset corrompido'));
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   HttpOverrides.global = null;
@@ -272,7 +263,7 @@ void main() {
         final servicoAssetFalho = ServicoClimaAltimetria(
           armazenamento: ArmazenamentoClimaMemoriaFake(),
           fonteRemota: fake,
-          assetBundle: _AssetBundleFalho(),
+          assetBundle: AssetBundleFake(erroPadrao: Exception('Asset ausente no bundle')),
         );
         await servicoAssetFalho.inicializar();
         expect(
@@ -768,7 +759,7 @@ void main() {
 
         // Cenário A: R2 falha por ausência de rede (SocketException) -> curto-circuita Supabase!
         final clienteOffline = ClienteHttpAresta.paraTestes(
-          MockClient((_) async => throw const SocketException('Sem sinal')),
+          ClienteHttpFake.comRequisicao((_) async => throw const SocketException('Sem sinal')),
         );
         final syncOffline = SyncDinamicoService(
           uriBase: Uri.parse('https://dinamico.arestaclimb.com'),

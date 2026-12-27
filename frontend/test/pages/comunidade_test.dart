@@ -3,7 +3,6 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import 'package:frontend/pages/comunidade.dart';
 import 'package:frontend/view/view_models/comunidade_view_model.dart';
@@ -13,6 +12,7 @@ import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import '../fakes/app_logger_fake.dart';
 import '../fakes/telemetria_service_fake.dart';
+import '../fakes/plataforma_lancador_url_fake.dart';
 
 class FakeRemoteConfigService extends Fake
     with ChangeNotifier
@@ -26,30 +26,9 @@ class FakeRemoteConfigService extends Fake
   @override
   String get discordCommunityUrl => discordUrl;
 }
-
-class MockUrlLauncherPlatform extends Fake
-    with MockPlatformInterfaceMixin
-    implements UrlLauncherPlatform {
-  bool shouldThrow = false;
-  bool shouldFail = false;
-  String? lastLaunchedUrl;
-  LaunchOptions? lastLaunchOptions;
-
-  @override
-  Future<bool> launchUrl(String url, LaunchOptions options) async {
-    lastLaunchedUrl = url;
-    lastLaunchOptions = options;
-    if (shouldThrow) {
-      throw Exception('Falha ao abrir URL nativa');
-    }
-    if (shouldFail) return false;
-    return true;
-  }
-}
-
 void main() {
   late AppLoggerFake mockLogger;
-  late MockUrlLauncherPlatform mockLauncher;
+  late PlataformaLancadorUrlFake mockLauncher;
   late FakeRemoteConfigService fakeRemoteConfig;
   late TelemetriaServiceFake mockTelemetria;
 
@@ -58,7 +37,7 @@ void main() {
     TelemetryService.instance = mockTelemetria;
     mockLogger = AppLoggerFake();
     AppLogger.instance = mockLogger;
-    mockLauncher = MockUrlLauncherPlatform();
+    mockLauncher = PlataformaLancadorUrlFake();
     UrlLauncherPlatform.instance = mockLauncher;
     fakeRemoteConfig = FakeRemoteConfigService();
     RemoteConfigService.instance = fakeRemoteConfig;
@@ -103,25 +82,25 @@ void main() {
     await tester.pumpWidget(createTestWidget());
     await tester.pumpAndSettle();
 
-    mockLauncher.shouldThrow = false;
+    mockLauncher.erroSimulado = null;
 
     // WhatsApp
     await tester.tap(find.text('GRUPO DO WHATSAPP'), warnIfMissed: false);
     await tester.pumpAndSettle();
-    expect(mockLauncher.lastLaunchedUrl, 'https://chat.whatsapp.com/JmxWeLSmGTT66AREtrKyjA');
+    expect(mockLauncher.ultimaUrl, 'https://chat.whatsapp.com/JmxWeLSmGTT66AREtrKyjA');
     expect(mockLogger.recordedErrors, isEmpty);
 
     // Instagram
     await tester.tap(find.text('INSTAGRAM OFICIAL'), warnIfMissed: false);
     await tester.pumpAndSettle();
-    expect(mockLauncher.lastLaunchedUrl, 'https://www.instagram.com/arestaclimb/');
+    expect(mockLauncher.ultimaUrl, 'https://www.instagram.com/arestaclimb/');
     expect(mockLogger.recordedErrors, isEmpty);
 
     // Discord
     await tester.ensureVisible(find.text('DISCORD DOS DESENVOLVEDORES'));
     await tester.tap(find.text('DISCORD DOS DESENVOLVEDORES'));
     await tester.pumpAndSettle();
-    expect(mockLauncher.lastLaunchedUrl, 'https://discord.gg/NT9uSKJWYs');
+    expect(mockLauncher.ultimaUrl, 'https://discord.gg/NT9uSKJWYs');
     expect(mockLogger.recordedErrors, isEmpty);
   });
 
@@ -131,11 +110,11 @@ void main() {
     await tester.pumpWidget(createTestWidget());
     await tester.pumpAndSettle();
 
-    mockLauncher.shouldThrow = false;
+    mockLauncher.erroSimulado = null;
     await tester.tap(find.text('GRUPO DO WHATSAPP'), warnIfMissed: false);
     await tester.pumpAndSettle();
 
-    expect(mockLauncher.lastLaunchedUrl, 'https://chat.whatsapp.com/NovaComunidade123');
+    expect(mockLauncher.ultimaUrl, 'https://chat.whatsapp.com/NovaComunidade123');
     expect(mockLogger.recordedErrors, isEmpty);
   });
 
@@ -145,12 +124,12 @@ void main() {
     await tester.pumpWidget(createTestWidget());
     await tester.pumpAndSettle();
 
-    mockLauncher.shouldThrow = false;
+    mockLauncher.erroSimulado = null;
     await tester.ensureVisible(find.text('DISCORD DOS DESENVOLVEDORES'));
     await tester.tap(find.text('DISCORD DOS DESENVOLVEDORES'));
     await tester.pumpAndSettle();
 
-    expect(mockLauncher.lastLaunchedUrl, 'https://discord.gg/NovoDiscord123');
+    expect(mockLauncher.ultimaUrl, 'https://discord.gg/NovoDiscord123');
     expect(mockLogger.recordedErrors, isEmpty);
   });
 
@@ -159,7 +138,7 @@ void main() {
     await tester.pumpWidget(createTestWidget());
     await tester.pumpAndSettle();
 
-    mockLauncher.shouldThrow = true;
+    mockLauncher.erroSimulado = Exception('Falha ao abrir URL nativa');
 
     // 1. WhatsApp
     await tester.ensureVisible(find.text('GRUPO DO WHATSAPP'));
@@ -295,14 +274,14 @@ void main() {
     ];
 
     for (final (cardTitle, expectedHost) in cardsEHosts) {
-      mockLauncher.shouldThrow = false;
-      mockLauncher.lastLaunchedUrl = null;
+      mockLauncher.erroSimulado = null;
+      mockLauncher.urlsAbertas.clear();
 
       await tester.ensureVisible(find.text(cardTitle));
       await tester.tap(find.text(cardTitle));
       await tester.pumpAndSettle();
 
-      final launchedUrl = mockLauncher.lastLaunchedUrl;
+      final launchedUrl = mockLauncher.ultimaUrl;
       expect(launchedUrl, isNotNull, reason: 'Card "$cardTitle" deve disparar uma URL');
 
       final uri = Uri.tryParse(launchedUrl!);
@@ -397,7 +376,7 @@ void main() {
 
     await tester.tap(find.text('CANAL DO ZAP'), warnIfMissed: false);
     await tester.pumpAndSettle();
-    expect(mockLauncher.lastLaunchedUrl, 'https://chat.whatsapp.com/custom');
+    expect(mockLauncher.ultimaUrl, 'https://chat.whatsapp.com/custom');
   });
 
   testWidgets(
@@ -407,12 +386,12 @@ void main() {
       await tester.pumpWidget(createTestWidget());
       await tester.pumpAndSettle();
 
-      mockLauncher.shouldFail = true;
+      mockLauncher.resultadoSimulado = false;
       await tester.tap(find.text('INSTAGRAM OFICIAL'), warnIfMissed: false);
       await tester.pumpAndSettle();
 
       expect(
-        mockLauncher.lastLaunchOptions?.mode,
+        mockLauncher.ultimasOpcoes?.mode,
         equals(PreferredLaunchMode.platformDefault),
       );
       expect(mockLogger.recordedErrors, isEmpty);

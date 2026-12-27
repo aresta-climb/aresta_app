@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import 'package:frontend/application_managers/feedback/caso_uso_enviar_feedback.dart';
 import 'package:frontend/application_managers/feedback/orquestrador_feedback.dart';
@@ -19,49 +18,17 @@ import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/widgets/modal_beta_aberto.dart';
 import '../fakes/app_logger_fake.dart';
 import '../fakes/telemetria_service_fake.dart';
-
-class _FakePathProviderPlatform extends Fake
-    with MockPlatformInterfaceMixin
-    implements PathProviderPlatform {
-  final String caminho;
-  _FakePathProviderPlatform(this.caminho);
-
-  @override
-  Future<String?> getApplicationSupportPath() async => caminho;
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => caminho;
-
-  @override
-  Future<String?> getTemporaryPath() async => caminho;
-}
-
+import '../fakes/path_provider_platform_fake.dart';
+import '../fakes/plataforma_lancador_url_fake.dart';
 class FakeRemoteConfigService extends Fake implements RemoteConfigService {
   String url = 'https://chat.whatsapp.com/JmxWeLSmGTT66AREtrKyjA';
 
   @override
   String get whatsappCommunityUrl => url;
 }
-
-class MockUrlLauncherPlatform extends Fake
-    with MockPlatformInterfaceMixin
-    implements UrlLauncherPlatform {
-  bool shouldThrow = false;
-  String? lastLaunchedUrl;
-
-  @override
-  Future<bool> launchUrl(String url, LaunchOptions options) async {
-    lastLaunchedUrl = url;
-    if (shouldThrow) {
-      throw Exception('Falha ao abrir URL nativa');
-    }
-    return true;
-  }
-}
-
 void main() {
   late AppLoggerFake mockLogger;
-  late MockUrlLauncherPlatform mockLauncher;
+  late PlataformaLancadorUrlFake mockLauncher;
   late FakeRemoteConfigService fakeRemoteConfig;
   late TelemetriaServiceFake mockTelemetry;
   late Directory diretorioTemp;
@@ -75,14 +42,14 @@ void main() {
       buildSignature: '',
     );
     diretorioTemp = Directory.systemTemp.createTempSync('modal_beta_test_');
-    PathProviderPlatform.instance = _FakePathProviderPlatform(diretorioTemp.path);
+    PathProviderPlatform.instance = PathProviderPlatformFake(diretorioTemp.path);
     FeedbackOrchestrator.debugIsConfiguredOverride = null;
     SubmitFeedbackUseCase.ultimoEnvioConcluido = false;
     mockTelemetry = TelemetriaServiceFake();
     TelemetryService.instance = mockTelemetry;
     mockLogger = AppLoggerFake();
     AppLogger.instance = mockLogger;
-    mockLauncher = MockUrlLauncherPlatform();
+    mockLauncher = PlataformaLancadorUrlFake();
     UrlLauncherPlatform.instance = mockLauncher;
     fakeRemoteConfig = FakeRemoteConfigService();
     RemoteConfigService.instance = fakeRemoteConfig;
@@ -309,7 +276,7 @@ void main() {
     await tester.tap(botaoWhatsapp);
     await tester.pumpAndSettle();
 
-    expect(mockLauncher.lastLaunchedUrl, equals('https://chat.whatsapp.com/JmxWeLSmGTT66AREtrKyjA'));
+    expect(mockLauncher.ultimaUrl, equals('https://chat.whatsapp.com/JmxWeLSmGTT66AREtrKyjA'));
   });
 
   testWidgets('Abre URL nativa do Instagram por padrão quando nenhum callback é fornecido', (tester) async {
@@ -321,11 +288,11 @@ void main() {
     await tester.tap(botaoInstagram);
     await tester.pumpAndSettle();
 
-    expect(mockLauncher.lastLaunchedUrl, equals('https://www.instagram.com/arestaclimb/'));
+    expect(mockLauncher.ultimaUrl, equals('https://www.instagram.com/arestaclimb/'));
   });
 
   testWidgets('Registra erro no AppLogger caso ocorra falha ao abrir links nativos', (tester) async {
-    mockLauncher.shouldThrow = true;
+    mockLauncher.erroSimulado = Exception('Falha ao abrir URL nativa');
 
     await tester.pumpWidget(criarWidgetTeste());
     await tester.tap(find.text('Abrir Modal'));

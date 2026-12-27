@@ -5,10 +5,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:workmanager/workmanager.dart';
 import 'workmanager_fake.dart';
 
+void _dispatcherDummy() {}
+
 void main() {
   group('WorkmanagerFake', () {
-    test('registra tarefas únicas com restrições e cancelamentos por nome', () async {
+    test('registra initialize, executeTask, tarefas únicas e cancelamentos por nome', () async {
       final fake = WorkmanagerFake();
+
+      await fake.initialize(_dispatcherDummy);
+      expect(fake.chamadasInitialize, 1);
+      expect(fake.ultimoDispatcherInicializado, same(_dispatcherDummy));
+
+      fake.executeTask((task, inputData) async => true);
+      expect(fake.chamadasExecuteTask, 1);
+      expect(await fake.ultimoHandlerRegistrado!('t1', null), isTrue);
 
       await fake.registerOneOffTask(
         'unico_1',
