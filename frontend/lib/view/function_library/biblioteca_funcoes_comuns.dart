@@ -35,7 +35,11 @@ Color get mossRock => _currentColors.mossRock;
 Color get clayEarth => _currentColors.clayEarth;
 Color get weatheredIron => _currentColors.weatheredIron;
 
-Widget buildFeedbackButton(BuildContext context, {Color? color}) {
+Widget buildFeedbackButton(
+  BuildContext context, {
+  Color? color,
+  bool forcarModoNeutroApp = false,
+}) {
   return IconButton(
     icon: Icon(Icons.warning_amber_rounded, color: color ?? Colors.black),
     tooltip: context.textos.comum.enviarFeedbackTooltip,
@@ -52,6 +56,7 @@ Widget buildFeedbackButton(BuildContext context, {Color? color}) {
         return;
       }
 
+      GerenciadorFeedbackSheet.modoNeutroForcado.value = forcarModoNeutroApp;
       final temCroqui = temCroquiAtivoNaArvore(context);
       final cragId = obterCragIdAtivoNaArvore();
       TelemetriaUiViewModel.registrarAberturaFeedback(
@@ -60,7 +65,10 @@ Widget buildFeedbackButton(BuildContext context, {Color? color}) {
         idCroqui: cragId,
       );
 
-      GerenciadorFeedbackSheet.sincronizarDimensoes(context);
+      GerenciadorFeedbackSheet.sincronizarDimensoes(
+        context,
+        temCroquiAtivo: temCroqui,
+      );
 
       BetterFeedback.of(context).show((UserFeedback feedback) async {
         await processFeedbackSubmission(context, feedback);

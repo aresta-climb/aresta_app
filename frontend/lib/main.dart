@@ -367,6 +367,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     final controladorFeedback = _feedbackControllerRaiz;
     if ((controladorFeedback?.isVisible ?? false) ||
         SubmitFeedbackUseCase.isFeedbackOpen.value) {
+      GerenciadorFeedbackSheet.modoNeutroForcado.value = false;
       controladorFeedback?.hide();
       SubmitFeedbackUseCase.isFeedbackOpen.value = false;
       return true;

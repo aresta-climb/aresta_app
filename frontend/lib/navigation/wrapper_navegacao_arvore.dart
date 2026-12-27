@@ -33,6 +33,7 @@ import 'package:frontend/view/view_models/home_view_model.dart';
 import 'package:frontend/view/view_models/hub_perfil_caderneta_view_model.dart';
 import 'package:frontend/widgets/portao_conta_exclusao_agendada.dart';
 import 'package:frontend/widgets/bottom_sheets/modal_croqui_sem_conexao.dart';
+import 'package:frontend/widgets/feedback/construtor_feedback_usuario.dart';
 
 /// O ponto de entrada principal para a navegação do aplicativo.
 ///
@@ -221,11 +222,14 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
     final wasOpen = _ultimoFeedbackAberto;
     _ultimoFeedbackAberto = isVisible;
 
-    if (wasOpen && !isVisible && !SubmitFeedbackUseCase.ultimoEnvioConcluido) {
-      TelemetryService.instance.logAcaoFeedback(
-        'cancelar_feedback',
-        origem: 'descarte_usuario',
-      );
+    if (wasOpen && !isVisible) {
+      GerenciadorFeedbackSheet.modoNeutroForcado.value = false;
+      if (!SubmitFeedbackUseCase.ultimoEnvioConcluido) {
+        TelemetryService.instance.logAcaoFeedback(
+          'cancelar_feedback',
+          origem: 'descarte_usuario',
+        );
+      }
     }
     if (isVisible) {
       SubmitFeedbackUseCase.ultimoEnvioConcluido = false;

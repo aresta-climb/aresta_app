@@ -5,6 +5,11 @@ import 'package:feedback/feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/data/modelos/tipo_feedback.dart';
+import 'package:frontend/navigation/arvore_navegacao.dart';
+import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
+import 'package:frontend/services/editor_croqui.dart';
+import 'package:frontend/services/http/sync_service.dart';
+import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/widgets/feedback/construtor_feedback_usuario.dart';
 import 'package:frontend/theme/cores_app.dart';
 
@@ -405,6 +410,108 @@ void main() {
           GerenciadorFeedbackSheet.fracaoAlturaSheet.value,
           closeTo(fracaoEsperada, 0.001),
         );
+      },
+    );
+
+    testWidgets(
+      'isola cragId da folha ativa sem atravessar LoginNode/PerfilNode e desfoca TextField via onTapOutside',
+      (WidgetTester tester) async {
+        final repo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
+        final sync = SyncService(datasetRepository: repo);
+        final tree = TreeNavigationController(
+          estadoInicial: const ArvoreNavegacao(
+            noAtual: LoginNode(
+              ViaNode(
+                escaladaNome: 'Via Teste',
+                cragId: 'bau',
+                parent: PicoNode(cragId: 'bau', parent: HomeNode()),
+              ),
+            ),
+          ),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: repo,
+              syncService: sync,
+              treeController: tree,
+              child: Scaffold(
+                body: Builder(
+                  builder: (context) => construtorFeedbackUsuario(
+                    context,
+                    (String text, {Map<String, dynamic>? extras}) async {},
+                    null,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        // Em LoginNode empilhado sobre ViaNode('bau'), o feedback DEVE ser neutro (sem cragId nem SegmentedButton)
+        expect(obterCragIdAtivoNaArvore(), isNull);
+        expect(find.byType(SegmentedButton<TipoFeedback>), findsNothing);
+
+        // Cobertura de resolverCragIdFolhaAtivaNaArvore em ControlesNode, TextNode vazio e modoNeutroForcado
+        expect(
+          resolverCragIdFolhaAtivaNaArvore(
+            const ControlesNode(
+              cragId: null,
+              parent: PicoNode(cragId: 'bau', parent: HomeNode()),
+            ),
+          ),
+          'bau',
+        );
+        expect(
+          resolverCragIdFolhaAtivaNaArvore(
+            const TextNode(
+              title: 'Acesso',
+              content: 'Trilha',
+              cragId: '',
+              parent: HomeNode(),
+            ),
+          ),
+          isNull,
+        );
+        expect(obterCragIdAtivoNaArvore(() => ''), isNull);
+        expect(obterCragIdAtivoNaArvore(() => 'pico_resolvido'), 'pico_resolvido');
+
+        tree.navigateTo(
+          const ViaNode(
+            escaladaNome: 'Via Teste',
+            cragId: 'bau',
+            parent: PicoNode(cragId: 'bau', parent: HomeNode()),
+          ),
+        );
+        await tester.pump();
+        expect(obterCragIdAtivoNaArvore(), 'bau');
+        expect(find.byType(SegmentedButton<TipoFeedback>), findsOneWidget);
+
+        GerenciadorFeedbackSheet.modoNeutroForcado.value = true;
+        addTearDown(
+          () => GerenciadorFeedbackSheet.modoNeutroForcado.value = false,
+        );
+        await tester.pump();
+        expect(obterCragIdAtivoNaArvore(), isNull);
+        expect(find.byType(SegmentedButton<TipoFeedback>), findsNothing);
+
+        // Digita sugestão e toca fora para desfocar via onTapOutside preservando rascunho
+        await tester.enterText(
+          find.byKey(const Key('text_input_field')),
+          'Texto preservado no iOS',
+        );
+        await tester.pump();
+        final editable = tester.widget<EditableText>(find.byType(EditableText));
+        expect(editable.focusNode.hasFocus, isTrue);
+
+        await tester.tap(find.text('Sobre o que é a sugestão?'));
+        await tester.pump();
+        expect(editable.focusNode.hasFocus, isFalse);
+        expect(editable.controller.text, 'Texto preservado no iOS');
       },
     );
   });

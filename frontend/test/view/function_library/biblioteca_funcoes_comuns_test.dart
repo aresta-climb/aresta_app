@@ -9,6 +9,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
 import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
+import 'package:frontend/data/modelos/tipo_feedback.dart';
 import 'package:frontend/view/function_library/biblioteca_funcoes_comuns.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/application_managers/feedback/orquestrador_feedback.dart';
@@ -31,6 +32,7 @@ import 'package:frontend/application_managers/feedback/caso_uso_enviar_feedback.
 import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
 import 'package:frontend/theme/cores_app.dart';
+import 'package:frontend/widgets/feedback/construtor_feedback_usuario.dart';
 import 'package:frontend/widgets/navegacao/botao_voltar_com_retorno_inicio.dart';
 
 DatasetRepository _criarRepositorioComPicoBaixado() {
@@ -769,6 +771,129 @@ group('handleManualSync', () {
       await tester.runAsync(() => handleSyncServing(capturedContext, repo, sync));
       expect(queriesRecebidas, hasLength(2));
       expect(queriesRecebidas.last.containsKey('t'), isTrue);
+    },
+  );
+
+  testWidgets(
+    'buildFeedbackButton sobre LoginNode empilhado acima de ViaNode abre folha neutra sem SegmentedButton',
+    (WidgetTester tester) async {
+      final mockTelemetry = TelemetriaServiceFake();
+      TelemetryService.instance = mockTelemetry;
+      FeedbackOrchestrator.debugIsConfiguredOverride = true;
+      addTearDown(() {
+        FeedbackOrchestrator.debugIsConfiguredOverride = null;
+      });
+
+      final repo = _criarRepositorioComPicoBaixado();
+      final sync = _SyncServiceControlado(repo);
+      final tree = TreeNavigationController(
+        estadoInicial: const ArvoreNavegacao(
+          noAtual: LoginNode(
+            ViaNode(
+              escaladaNome: 'Via Central',
+              cragId: 'bau',
+              parent: PicoNode(cragId: 'bau', parent: HomeNode()),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(
+        BetterFeedback(
+          feedbackBuilder: (ctx, onSubmit, scroll) =>
+              construtorFeedbackUsuario(ctx, onSubmit, scroll),
+          child: MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: repo,
+              syncService: sync,
+              treeController: tree,
+              child: Scaffold(
+                appBar: AppBar(
+                  actions: [
+                    Builder(
+                      builder: (context) => buildFeedbackButton(
+                        context,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byIcon(Icons.warning_amber_rounded));
+      await tester.pumpAndSettle();
+
+      expect(
+        mockTelemetry.recordedParams['acao_feedback']?['tem_croqui'],
+        'false',
+      );
+      expect(find.byType(SegmentedButton<TipoFeedback>), findsNothing);
+      expect(find.text('Sobre o Croqui'), findsNothing);
+
+      // Fecha a folha atual e testa forcarModoNeutroApp: true mesmo com currentNode = ViaNode('bau')
+      final feedbackCtrl = BetterFeedback.of(
+        tester.element(find.byType(Scaffold).first),
+      );
+      feedbackCtrl.hide();
+      await tester.pumpAndSettle();
+
+      tree.navigateTo(
+        const ViaNode(
+          escaladaNome: 'Via Central',
+          cragId: 'bau',
+          parent: PicoNode(cragId: 'bau', parent: HomeNode()),
+        ),
+      );
+      await tester.pumpWidget(
+        BetterFeedback(
+          feedbackBuilder: (ctx, onSubmit, scroll) =>
+              construtorFeedbackUsuario(ctx, onSubmit, scroll),
+          child: MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: repo,
+              syncService: sync,
+              treeController: tree,
+              child: Scaffold(
+                appBar: AppBar(
+                  actions: [
+                    Builder(
+                      builder: (context) => buildFeedbackButton(
+                        context,
+                        color: Colors.white,
+                        forcarModoNeutroApp: true,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      mockTelemetry.clear();
+      await tester.tap(find.byIcon(Icons.warning_amber_rounded));
+      await tester.pumpAndSettle();
+      expect(GerenciadorFeedbackSheet.modoNeutroForcado.value, isTrue);
+      expect(
+        mockTelemetry.recordedParams['acao_feedback']?['tem_croqui'],
+        'false',
+      );
+      expect(find.byType(SegmentedButton<TipoFeedback>), findsNothing);
+      expect(find.text('Sobre o Croqui'), findsNothing);
+
+      // Ao descartar o feedback, TreeNavigationWrapper reseta modoNeutroForcado para false
+      BetterFeedback.of(tester.element(find.byType(Scaffold).first)).hide();
+      await tester.pumpAndSettle();
+      expect(GerenciadorFeedbackSheet.modoNeutroForcado.value, isFalse);
     },
   );
 });
