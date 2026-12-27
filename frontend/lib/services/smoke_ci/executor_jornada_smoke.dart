@@ -3,26 +3,19 @@
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../aresta_api/openapi/generated/dart/identidade_perfil.dart';
-import '../../aresta_api/openapi/generated/dart/interacoes_comunidade.dart';
 import '../../constants/constantes_rede.dart';
 import '../../constants/legal_version.g.dart';
-import '../../data/modelos/cadena.dart';
 import '../../data/modelos/interacao_via.dart';
-import '../../data/modelos/tipo_ascensao.dart';
-import '../../data/modelos/tipo_escalada.dart';
 import '../../idioma/controlador_idioma_app.dart';
 import '../../navigation/arvore_navegacao.dart';
 import '../../navigation/funcoes_navegacao.dart';
 import '../../navigation/wrapper_navegacao_arvore.dart';
 import '../autenticacao/servico_autenticacao.dart';
 import '../caderneta/repositorio_caderneta.dart';
-import '../clima/servico_clima_altimetria.dart';
 import '../comunidade/repositorio_interacoes_via.dart';
 import '../firebase/app_logger.dart';
 import '../http/cliente_http_aresta.dart';
@@ -31,23 +24,11 @@ import '../http/sync_service.dart';
 import '../repositorio_dataset.dart';
 import 'configuracao_smoke_ci.dart';
 import 'piloto_arvore_ui_smoke.dart';
+import 'verificador_invariantes_servidor_smoke.dart';
 
 /// Executa a jornada completa de ponta a ponta do Smoke Test pós-build no binário descartável de CI.
-///
-/// Conduz telas e modais reais na árvore ofuscada via [PilotoArvoreUiSmoke], cobrindo:
-/// 1. Aceite de Termos Legais, inicialização SQLite/Caderneta e abertura de Croqui Protobuf v5;
-/// 2. Login Magic Code OTP (6 dígitos) + logout via diálogo real;
-/// 3. Login Apple ID nativo no iOS Simulator (ou validação de ocultação no Android);
-/// 4. Login Google nativo (`id_token` no Android; PKCE `callbackUrl` no iOS) + edição de perfil;
-/// 5. Registro de Cadena, voto de grau (`+1`) e beta público via `ModalRegistroCadena`;
-/// 6. Edição de comentário público na `ViaPage`;
-/// 7. Reporte de alerta Waze com falha offline `503` controlada + drenagem de *outbox* + confirmação `+1`;
-/// 8. Conferência da `CadernetaPage`, renovação `refresh_token` e exclusão de conta via diálogo real.
 class ExecutorJornadaSmoke {
-  /// Identificador do croqui determinístico servido pelo micro-servidor local de CI.
   static const String idCroquiSmoke = 'serra_smoke_ci';
-
-  /// Código OTP numérico de 6 dígitos aceito pelo servidor local de smoke.
   static const String codigoOtpSmoke = '654321';
 
   final ConfiguracaoSmokeCi configuracao;
@@ -95,25 +76,18 @@ class ExecutorJornadaSmoke {
     return false;
   }
 
-  static void _exigirInvariante(bool condicao, String mensagem) {
-    if (!condicao) {
-      throw StateError(mensagem);
-    }
-  }
+  static void _exigirInvariante(bool condicao, String mensagem) =>
+      VerificadorInvariantesServidorSmoke.exigirInvariante(condicao, mensagem);
 
   Future<void> _aguardarInvarianteAssincrona(
     bool Function() condicao,
     String mensagem,
   ) async {
-    if (condicao()) {
-      return;
-    }
+    if (condicao()) return;
     final limite = DateTime.now().add(timeoutInvarianteAssincrona);
     while (DateTime.now().isBefore(limite)) {
       await _aguardarFrameUi();
-      if (condicao()) {
-        return;
-      }
+      if (condicao()) return;
     }
     throw StateError(mensagem);
   }
@@ -130,7 +104,13 @@ class ExecutorJornadaSmoke {
       final arvoreMontada = contextoInicial != null && contextoInicial.mounted;
 
       if (!arvoreMontada) {
-        await _executarJornadaSemArvore(etapas);
+        await VerificadorInvariantesServidorSmoke.executarJornadaSemArvore(
+          idCroquiSmoke: idCroquiSmoke,
+          datasetRepo: datasetRepo,
+          servicoAutenticacao: servicoAutenticacao,
+          repositorioCaderneta: repositorioCaderneta,
+          etapas: etapas,
+        );
       } else {
         await _executarJornadaComUiReal(etapas);
       }
@@ -193,115 +173,14 @@ class ExecutorJornadaSmoke {
     );
     etapas.add('croqui_protobuf_aberto');
 
-    final dinamicoLocal = syncDinamicoService == null;
-    final dinamico = syncDinamicoService ??
-        SyncDinamicoService(uriBase: configuracao.uriBase);
-    try {
-      final resDin = await dinamico.sincronizar(forcar: true);
-      _exigirInvariante(
-        resDin.sucesso &&
-            dinamico.indiceAtual != null &&
-            dinamico.etagAtual != null &&
-            dinamico.resumosPorPico.containsKey(idCroquiSmoke),
-        'Falha ao sincronizar índice dinâmico R2 em loopback.',
-      );
-      final res304 = await dinamico.sincronizar(forcar: true);
-      _exigirInvariante(
-        res304.sucesso && !res304.indiceAtualizado && !res304.ignoradoPorTtl,
-        'Revalidação condicional ETag/304 do índice dinâmico falhou.',
-      );
-      final previsao = await dinamico.obterPrevisaoPico(idCroquiSmoke);
-      _exigirInvariante(
-        previsao != null &&
-            previsao.picoId == idCroquiSmoke &&
-            previsao.series.isNotEmpty,
-        'PrevisaoPicoDetalhada de $idCroquiSmoke não foi obtida/decodificada.',
-      );
-      final comunidade = await dinamico.obterComunidadePico(idCroquiSmoke);
-      _exigirInvariante(
-        comunidade != null &&
-            comunidade.picoId == idCroquiSmoke &&
-            comunidade.escaladas.any(
-              (e) => e.alertasAtivos.any((a) => a.uid == 'altFaunaSmk001'),
-            ),
-        'ComunidadePico de $idCroquiSmoke não foi obtida/decodificada com alerta inicial altFaunaSmk001.',
-      );
-      if (!dinamicoLocal) {
-        _exigirInvariante(
-          ServicoClimaAltimetria.instancia.temSnapshotClima,
-          'ServicoClimaAltimetria não recebeu IndiceDinamico reativamente.',
-        );
-        final resumoSmoke = datasetRepo.indiceData.value?.croquis
-            .where((c) => c.id == idCroquiSmoke)
-            .firstOrNull;
-        _exigirInvariante(
-          resumoSmoke != null,
-          'ResumoCroqui $idCroquiSmoke ausente no índice local de smoke.',
-        );
-        final baixou = await syncService.downloadCrag(resumoSmoke!);
-        await syncService.tarefaMidiasEmSegundoPlano;
-        _exigirInvariante(
-          baixou,
-          'Falha ao baixar croqui $idCroquiSmoke no smoke offline.',
-        );
-        final dirDocs = await getApplicationDocumentsDirectory();
-        final dirDinamicoPico =
-            Directory('${dirDocs.path}/dinamico/picos/$idCroquiSmoke');
-        final arquivoPrevisaoOffline =
-            File('${dirDinamicoPico.path}/previsao.binarypb');
-        final arquivoComunidadeOffline =
-            File('${dirDinamicoPico.path}/comunidade.binarypb');
-        _exigirInvariante(
-          await arquivoPrevisaoOffline.exists() &&
-              await arquivoComunidadeOffline.exists(),
-          'Artefatos dinâmicos offline previsao.binarypb e comunidade.binarypb não foram persistidos após downloadCrag.',
-        );
-        final excluiu = await datasetRepo.deleteCrag(idCroquiSmoke);
-        _exigirInvariante(
-          excluiu && !await dirDinamicoPico.exists(),
-          'Exclusão oficial deleteCrag não removeu artefatos dinâmicos offline de $idCroquiSmoke.',
-        );
-      }
-      etapas.add('indice_dinamico_e_previsao_validados');
-    } finally {
-      if (dinamicoLocal) {
-        dinamico.dispose();
-      }
-    }
-  }
-
-  Future<void> _executarJornadaSemArvore(List<String> etapas) async {
-    final perfilAutenticado = await servicoAutenticacao.entrarComGoogle();
-    _exigirInvariante(
-      perfilAutenticado.estaAutenticado,
-      'Perfil não ficou autenticado após entrarComGoogle().',
+    await VerificadorInvariantesServidorSmoke.validarIndiceDinamicoEPrevisao(
+      configuracao: configuracao,
+      idCroquiSmoke: idCroquiSmoke,
+      datasetRepo: datasetRepo,
+      syncService: syncService,
+      syncDinamicoService: syncDinamicoService,
     );
-    etapas.add('login_google_nativo_ui_concluido');
-
-    final perfilSincronizado = await servicoAutenticacao.atualizarPerfilRemoto(
-      novoNome: 'Escalador Smoke Validado',
-    );
-    _exigirInvariante(
-      perfilSincronizado.autorNomePublico == 'Escalador Smoke Validado',
-      'Falha ao atualizar nome público remoto no perfil.',
-    );
-    etapas.add('perfil_editado_modal_ui_sincronizado');
-
-    final croqui = await datasetRepo.getCroqui(
-      idCroquiSmoke,
-      indiceJaSincronizado: true,
-    );
-    final escalada = croqui!.picos.first.setoresOuGrupos.first.setor.conteudo.escaladas.first;
-    final cadena = Cadena.criar(
-      userId: perfilSincronizado.userId,
-      escaladaUid: escalada.uid,
-      dataAscensao: DateTime.utc(2026, 11, 21),
-      tipoAscensao: TipoAscensao.aVista,
-      tipoEscalada: TipoEscalada.guiado,
-      notasPrivadas: 'Validação automática pós-build CI',
-    );
-    await repositorioCaderneta.salvarCadena(cadena);
-    etapas.add('cadena_voto_e_beta_modal_ui_registrados');
+    etapas.add('indice_dinamico_e_previsao_validados');
   }
 
   Future<void> _executarJornadaComUiReal(List<String> etapas) async {
@@ -313,7 +192,6 @@ class ExecutorJornadaSmoke {
     final setor = pico.setoresOuGrupos.first.setor.conteudo;
     final escalada = setor.escaladas.first;
 
-    // 3. Atalho de Configurações/Idioma sem conta + Login Magic Code OTP (6 dígitos) + Logout pela UI real
     AppLogger.instance.logInfo(
       '[SmokeCI] 3. Validando atalho de configurações/idioma e Magic Code OTP na UI real...',
     );
@@ -366,8 +244,9 @@ class ExecutorJornadaSmoke {
     );
     etapas.add('login_magic_code_otp_ui_concluido');
 
-    // 4. Validação Apple por plataforma + Logout (no iOS)
-    AppLogger.instance.logInfo('[SmokeCI] 4. Validando provedor Apple por plataforma...');
+    AppLogger.instance.logInfo(
+      '[SmokeCI] 4. Validando provedor Apple por plataforma...',
+    );
     await pilotoUi.tocarPorKey('btn_nav_perfil');
     await pilotoUi.aguardarElementoPorKey('btn_login_google');
     var ehIos = false;
@@ -399,7 +278,6 @@ class ExecutorJornadaSmoke {
     }
     etapas.add('login_apple_ui_validado');
 
-    // 5. Login Google Nativo (Android id_token / iOS PKCE) + Upload de Foto + Edição de Perfil
     AppLogger.instance.logInfo(
       '[SmokeCI] 5. Executando login Google nativo, upload de foto e edição de perfil na UI...',
     );
@@ -440,12 +318,12 @@ class ExecutorJornadaSmoke {
     await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');
     etapas.add('perfil_editado_modal_ui_sincronizado');
 
-    // 6. Navegação declarativa até ViaPage + Registro de Cadena, Voto e Beta + Cartão Estático
     AppLogger.instance.logInfo(
       '[SmokeCI] 6. Navegando (Pico -> Setor -> Via), abrindo ModalRegistroCadena e validando consenso estático...',
     );
     _executarSeContextoMontado(
-      (ctx) => AppNav.toPico(ctx, pico: pico, croqui: croqui, cragId: croqui.id),
+      (ctx) =>
+          AppNav.toPico(ctx, pico: pico, croqui: croqui, cragId: croqui.id),
     );
     await _aguardarFrameUi();
     await pilotoUi.bombarDurante(const Duration(milliseconds: 160));
@@ -507,7 +385,6 @@ class ExecutorJornadaSmoke {
     );
     etapas.add('consenso_estatico_sem_pilulas_via_ui');
 
-    // 7. Expansão, Edição e Exclusão do Comentário Público na ViaPage
     AppLogger.instance.logInfo(
       '[SmokeCI] 7. Editando e excluindo comentário público na ViaPage...',
     );
@@ -547,7 +424,6 @@ class ExecutorJornadaSmoke {
     );
     etapas.add('comentario_excluido_pelo_autor_ui');
 
-    // 8. Alerta Waze: MapaInterativoPage (+1 em FAUNA) + retenção Offline (503) + Drenagem + Edição + Desfazer
     AppLogger.instance.logInfo(
       '[SmokeCI] 8. Testando bolha no MapaInterativoPage (+1) e alerta Waze (outbox 503, edição e Desfazer)...',
     );
@@ -578,7 +454,9 @@ class ExecutorJornadaSmoke {
     await pilotoUi.bombarDurante(const Duration(milliseconds: 450));
 
     final respFalha = await ClienteHttpAresta.instancia.post(
-      configuracao.uriBase.replace(path: '/__smoke__/falhar-proxima-escrita-fila'),
+      configuracao.uriBase.replace(
+        path: '/__smoke__/falhar-proxima-escrita-fila',
+      ),
       headers: const <String, String>{'Content-Type': 'application/json'},
       body: jsonEncode(<String, dynamic>{'quantidade': 1}),
     );
@@ -597,14 +475,12 @@ class ExecutorJornadaSmoke {
     await pilotoUi.aguardarAusenciaPorKey('btn_enviar_alerta_via');
     await pilotoUi.aguardarElementoPorKey('bolha_alerta_PROTECAO_PRECARIA');
 
-    // Drena a outbox offline agora que o servidor voltará a responder 201
     await repositorioInteracoes.sincronizarEscalada(
       escalada.uid,
       picoId: idCroquiSmoke,
     );
     await pilotoUi.bombarDurante(const Duration(milliseconds: 120));
 
-    // Edita o próprio alerta recém-criado para ROCHA_AGARRA_INSTAVEL
     await pilotoUi.tocarPorKey('bolha_alerta_PROTECAO_PRECARIA');
     await pilotoUi.tocarPorKey('btn_editar_alerta_modal');
     await pilotoUi.tocarPorKey('opcao_alerta_ROCHA_AGARRA_INSTAVEL');
@@ -617,7 +493,6 @@ class ExecutorJornadaSmoke {
     await pilotoUi.aguardarElementoPorKey('bolha_alerta_ROCHA_AGARRA_INSTAVEL');
     etapas.add('alerta_editado_pelo_autor_ui');
 
-    // Resolve otimistamente e aciona "Desfazer" na SnackBar antes do fim da janela
     await pilotoUi.tocarPorKey('bolha_alerta_ROCHA_AGARRA_INSTAVEL');
     await pilotoUi.tocarPorKey(
       'btn_confirmar_alerta_resolvido',
@@ -642,7 +517,6 @@ class ExecutorJornadaSmoke {
     );
     etapas.add('alerta_waze_outbox_e_confirmacao_ui');
 
-    // 9. CadernetaPage (Meus Alertas + Exclusão pelo Autor + Cadenas) + Refresh Token + Exclusão de Conta
     AppLogger.instance.logInfo(
       '[SmokeCI] 9. Validando CadernetaPage, exclusão de alerta próprio, refresh_token e exclusão de conta...',
     );
@@ -688,195 +562,20 @@ class ExecutorJornadaSmoke {
       'Renovação de sessão via refresh_token não atualizou o accessToken.',
     );
 
-    final autorIdAntesExclusao = servicoAutenticacao
-        .obterPerfil()
-        .autorIdPublico;
-    final resumoSmokeAntesExclusao = datasetRepo.indiceData.value?.croquis
-        .where((c) => c.id == idCroquiSmoke)
-        .firstOrNull;
-    if (resumoSmokeAntesExclusao != null) {
-      await syncService.downloadCrag(resumoSmokeAntesExclusao);
-      await syncService.tarefaMidiasEmSegundoPlano;
-    }
-
-    _executarSeContextoMontado(AppNav.back);
-    await pilotoUi.aguardarAusenciaPorKey('item_meu_alerta_altFaunaSmk001');
-    await pilotoUi.bombarDurante(const Duration(milliseconds: 450));
-    await pilotoUi.aguardarElementoPorKey('item_menu_dados_privacidade');
-    _exigirInvariante(
-      !pilotoUi.existeElementoVisivelPorKey('item_menu_excluir_conta'),
-      'Botão Excluir conta não deve aparecer diretamente no menu principal do Hub.',
-    );
-    await pilotoUi.tocarPorKey('item_menu_dados_privacidade');
-    await pilotoUi.aguardarElementoPorKey('btn_abrir_exclusao_conta');
-    await pilotoUi.tocarPorKey('btn_abrir_exclusao_conta');
-    await pilotoUi.aguardarElementoPorKey('pagina_excluir_conta');
-    await pilotoUi.tocarPorKey('checkbox_ciencia_exclusao_conta');
-    await pilotoUi.digitarPorKey(
-      'campo_confirmacao_exclusao_conta',
-      servicoAutenticacao.obterPerfil().autorNomePublico.toLowerCase(),
-    );
-    await pilotoUi.tocarPorKey('btn_confirmar_exclusao_conta');
-    await pilotoUi.aguardarAusenciaPorKey('pagina_excluir_conta');
-    await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');
-    await pilotoUi.bombarDurante(const Duration(milliseconds: 400));
-    final dirDocsPosAgendamento = await getApplicationDocumentsDirectory();
-    final previsaoOfflinePreservada = File(
-      '${dirDocsPosAgendamento.path}/dinamico/picos/$idCroquiSmoke/previsao.binarypb',
-    );
-    final comunidadeOfflinePreservada = File(
-      '${dirDocsPosAgendamento.path}/dinamico/picos/$idCroquiSmoke/comunidade.binarypb',
-    );
-    _exigirInvariante(
-      !servicoAutenticacao.estaAutenticado &&
-          repositorioCaderneta.calcularEstatisticas().totalCadenas == 0 &&
-          datasetRepo.isPicoDownloaded(idCroquiSmoke) &&
-          await previsaoOfflinePreservada.exists() &&
-          await comunidadeOfflinePreservada.exists(),
-      'Agendamento de exclusão deve limpar sessão/caderneta preservando o croqui offline baixado.',
-    );
-    final estadoAposAgendar = await _consultarEstadoExclusaoServidor();
-    final scopesLogout = (estadoAposAgendar['scopes_logout'] as List<dynamic>)
-        .cast<String>();
-    _exigirInvariante(
-      estadoAposAgendar['em_carencia'] == true &&
-          scopesLogout.contains('global'),
-      'ServidorSmokeCi não registrou carência de exclusão e logout?scope=global.',
-    );
-    await _validarGetAnonimoInteracoesBloqueado();
-    await _validarVisibilidadeComunidadeNaBorda(
-      autorIdPublico: autorIdAntesExclusao,
-      esperarContribuicoesAutor: false,
-    );
-    etapas.add('agendamento_exclusao_e_ocultacao_ui');
-
-    // 10. Re-login em carência -> Portão Bloqueante -> Prova offline em disco -> Cancelamento
-    AppLogger.instance.logInfo(
-      '[SmokeCI] 10. Validando re-login no portão bloqueante, persistência offline em disco e cancelamento...',
-    );
-    await pilotoUi.tocarPorKey('btn_nav_perfil');
-    await pilotoUi.aguardarElementoPorKey('btn_login_google');
-    await pilotoUi.tocarPorKey('btn_login_google');
-    await pilotoUi.aguardarElementoPorKey('pagina_conta_exclusao_agendada');
-    await pilotoUi.aguardarElementoPorKey('btn_cancelar_exclusao_agendada');
-    _exigirInvariante(
-      servicoAutenticacao.obterPerfil().estaEmCarenciaExclusao,
-      'Re-login de conta em carência não preservou estaEmCarenciaExclusao.',
-    );
-
-    // Ativa corte real de socket no servidor, relê estado do disco e remonta árvore raiz
-    await _configurarModoOfflineServidor(true);
-    try {
-      await repositorioCaderneta.inicializar();
-      await aoRemontarArvoreRaiz?.call();
-      await pilotoUi.bombarDurante(const Duration(milliseconds: 250));
-      await pilotoUi.aguardarElementoPorKey('pagina_conta_exclusao_agendada');
-      _exigirInvariante(
-        servicoAutenticacao.obterPerfil().estaEmCarenciaExclusao,
-        'Portão bloqueante não persistiu em disco após reinicialização offline.',
-      );
-    } finally {
-      await _configurarModoOfflineServidor(false);
-    }
-
-    final estadoAntesCancelar = await _consultarEstadoExclusaoServidor();
-    final escritasBloqueadas =
-        estadoAntesCancelar['escritas_bloqueadas_carencia']
-            as Map<String, dynamic>;
-    _exigirInvariante(
-      escritasBloqueadas['perfis'] == 0 &&
-          escritasBloqueadas['cadenas'] == 0 &&
-          escritasBloqueadas['interacoes_comunidade'] == 0,
-      'Nenhuma escrita remota em perfis/cadenas/interacoes_comunidade deve ocorrer durante carência.',
-    );
-    etapas.add('portao_carencia_persistido_offline_ui');
-
-    await pilotoUi.tocarPorKey('btn_cancelar_exclusao_agendada');
-    await pilotoUi.aguardarAusenciaPorKey('pagina_conta_exclusao_agendada');
-    await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');
-    await _aguardarInvarianteAssincrona(
-      () =>
-          servicoAutenticacao.estaAutenticado &&
-          !servicoAutenticacao.obterPerfil().estaEmCarenciaExclusao &&
-          repositorioCaderneta.calcularEstatisticas().totalCadenas >= 1,
-      'Cancelamento da exclusão não restaurou acesso autenticado e caderneta.',
-    );
-    final estadoAposCancelar = await _consultarEstadoExclusaoServidor();
-    _exigirInvariante(
-      estadoAposCancelar['em_carencia'] == false,
-      'Cancelamento no servidor não desativou carência.',
-    );
-    await _validarVisibilidadeComunidadeNaBorda(
-      autorIdPublico: autorIdAntesExclusao,
-      esperarContribuicoesAutor: true,
-    );
-    etapas.add('cancelamento_exclusao_restaurado_ui');
-    etapas.add('caderneta_alertas_refresh_e_exclusao_ui');
-  }
-
-  Future<Map<String, dynamic>> _consultarEstadoExclusaoServidor() async {
-    final resp = await ClienteHttpAresta.instancia.get(
-      configuracao.uriBase.replace(path: '/__smoke__/estado-exclusao'),
-    );
-    _exigirInvariante(
-      resp.statusCode == 200,
-      'Falha ao consultar /__smoke__/estado-exclusao (${resp.statusCode}).',
-    );
-    return jsonDecode(resp.body) as Map<String, dynamic>;
-  }
-
-  Future<void> _configurarModoOfflineServidor(bool offline) async {
-    final resp = await ClienteHttpAresta.instancia.post(
-      configuracao.uriBase.replace(path: '/__smoke__/configurar-offline'),
-      headers: const <String, String>{'Content-Type': 'application/json'},
-      body: jsonEncode(<String, dynamic>{'offline': offline}),
-    );
-    _exigirInvariante(
-      resp.statusCode == 200,
-      'Falha ao configurar modo offline=$offline (${resp.statusCode}).',
-    );
-  }
-
-  Future<void> _validarGetAnonimoInteracoesBloqueado() async {
-    final resp = await ClienteHttpAresta.instancia.get(
-      configuracao.uriBase.replace(path: rotaListarInteracoesComunidade),
-    );
-    _exigirInvariante(
-      resp.statusCode == 401,
-      'GET anônimo em $rotaListarInteracoesComunidade deveria retornar 401 (recebeu ${resp.statusCode}).',
-    );
-  }
-
-  Future<void> _validarVisibilidadeComunidadeNaBorda({
-    required String autorIdPublico,
-    required bool esperarContribuicoesAutor,
-  }) async {
-    final dinamico = syncDinamicoService!;
-    final res = await dinamico.sincronizar(forcar: true);
-    _exigirInvariante(
-      res.sucesso,
-      'Falha ao sincronizar índice dinâmico para validar comunidade em borda.',
-    );
-    final comunidade = await dinamico.obterComunidadePico(idCroquiSmoke);
-    _exigirInvariante(
-      comunidade != null,
-      'ComunidadePico de $idCroquiSmoke ausente após sincronização em borda.',
-    );
-    final possuiContribuicaoAutor = comunidade!.escaladas.any(
-      (esc) =>
-          esc.votosGrau.any((v) => v.autorIdPublico == autorIdPublico) ||
-          esc.comentarios.any((c) => c.autorIdPublico == autorIdPublico) ||
-          esc.alertasAtivos.any(
-            (a) =>
-                a.autorIdPublico == autorIdPublico ||
-                a.confirmadoresUids.contains(autorIdPublico),
-          ),
-    );
-    _exigirInvariante(
-      possuiContribuicaoAutor == esperarContribuicoesAutor,
-      esperarContribuicoesAutor
-          ? 'Cancelamento da exclusão não restaurou contribuições do autor em comunidade.binarypb.'
-          : 'Contribuições públicas do autor deveriam estar ocultas em comunidade.binarypb durante carência.',
+    await VerificadorInvariantesServidorSmoke.executarCicloExclusaoContaECarenciaUi(
+      configuracao: configuracao,
+      idCroquiSmoke: idCroquiSmoke,
+      datasetRepo: datasetRepo,
+      syncService: syncService,
+      syncDinamicoService: syncDinamicoService,
+      servicoAutenticacao: servicoAutenticacao,
+      repositorioCaderneta: repositorioCaderneta,
+      pilotoUi: pilotoUi,
+      executarEmContextoNavegacao: (acao) =>
+          _executarSeContextoMontado((ctx) => acao(ctx)),
+      aoRemontarArvoreRaiz: aoRemontarArvoreRaiz,
+      aguardarInvarianteAssincrona: _aguardarInvarianteAssincrona,
+      etapas: etapas,
     );
   }
 }

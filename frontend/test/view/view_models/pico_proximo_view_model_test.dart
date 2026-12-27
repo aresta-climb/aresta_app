@@ -2,11 +2,43 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/services/dataset/modelos/resumo_pico.dart';
 import 'package:frontend/view/view_models/pico_proximo_view_model.dart';
+import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 
 void main() {
   group('PicoProximoViewModel Tests', () {
+    test('extrairCoordenadasItemCatalogo suporta MetadadosIndice, ResumoPico, Map e ignora tipo desconhecido', () {
+      final meta = ResumoCroqui(
+        croquiUid: 'uid_fallback',
+        localizacao: Coordenada(latitude: -200000000, longitude: -440000000),
+      );
+      final extMeta = extrairCoordenadasItemCatalogo(meta);
+      expect(extMeta?.id, 'uid_fallback');
+      expect(extMeta?.latitude, -20.0);
+
+      const resumo = ResumoPico(
+        id: 'pico_1',
+        nome: 'Pico 1',
+        local: 'MG',
+        latitude: -19.5,
+        longitude: -43.5,
+      );
+      final extResumo = extrairCoordenadasItemCatalogo(resumo);
+      expect(extResumo?.id, 'pico_1');
+      expect(extResumo?.latitude, -19.5);
+
+      final extMapa = extrairCoordenadasItemCatalogo({
+        'id': 'mapa_1',
+        'latitude': -21.0,
+        'longitude': -45.0,
+      });
+      expect(extMapa?.id, 'mapa_1');
+      expect(extMapa?.longitude, -45.0);
+
+      expect(extrairCoordenadasItemCatalogo(42), isNull);
+    });
     test('criação direta com dados primitivos e formatação de distância', () {
       const vmMetro = PicoProximoViewModel(
         id: 'pedra_bela',

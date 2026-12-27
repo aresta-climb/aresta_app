@@ -42,6 +42,15 @@ class SubpaginasPicoViewModel {
   final AbridorLinkExternoSubpagina _abrirLinkExterno;
   final AbridorUriNativaSubpagina _abrirUri;
   final GerenciadorTraducaoCroqui? _gerenciadorTraducao;
+  bool _descartado = false;
+
+  /// Indica se este ViewModel teve seu ciclo de vida encerrado via [dispose].
+  bool get descartado => _descartado;
+
+  /// Libera o ciclo de vida lógico desta instância quando descartada pela subpágina proprietária.
+  void dispose() {
+    _descartado = true;
+  }
 
   /// Cria uma instância de [SubpaginasPicoViewModel].
   SubpaginasPicoViewModel({

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../aresta_api/openapi/generated/dart/previa.dart';
 import '../idioma/controlador_idioma_app.dart';
 import '../theme/cores_app.dart';
+import '../view/view_models/controlador_sessao_modais_view_model.dart';
 
 /// Diálogo declarativo de confirmação explícita antes de ativar o Modo Experimental
 /// (conexão com sessão de prévia `previa.arestaclimb.com` ou servidor do Editor Desktop).
@@ -12,10 +13,6 @@ import '../theme/cores_app.dart';
 /// Apresenta o código da sessão ou endereço do servidor identificado para que o escalador
 /// autorize conscientemente a troca temporária da base oficial.
 class ModalConfirmacaoPreviaExperimental extends StatelessWidget {
-  static final Expando<bool> _exibindoPorNavigator = Expando<bool>(
-    'ModalConfirmacaoPreviaPorNavigator',
-  );
-  static bool _forcarResetTestes = false;
   static final RegExp _padraoCodigo8 = RegExp(r'^[a-zA-Z0-9]{8}$');
   static final String _hostPreviaPadrao =
       Uri.parse(urlServidorPadraoPrevia).host.toLowerCase();
@@ -31,7 +28,8 @@ class ModalConfirmacaoPreviaExperimental extends StatelessWidget {
   /// Reinicia a trava de exibição única para isolamento entre testes de widget.
   @visibleForTesting
   static void resetarParaTestes() {
-    _forcarResetTestes = true;
+    ControladorSessaoModaisViewModel.instancia
+        .resetarConfirmacaoPreviaParaTestes();
   }
 
   /// Extrai um rótulo curto e legível (código `XXXX-XXXX` ou `host:porta`) a partir de [bruto].
@@ -82,12 +80,10 @@ class ModalConfirmacaoPreviaExperimental extends StatelessWidget {
         ? context.state as NavigatorState
         : Navigator.maybeOf(context, rootNavigator: true);
     if (navegadorRaiz == null || !navegadorRaiz.mounted) return false;
-    if (_forcarResetTestes) {
-      _exibindoPorNavigator[navegadorRaiz] = false;
-      _forcarResetTestes = false;
+    final sessaoModais = ControladorSessaoModaisViewModel.instancia;
+    if (!sessaoModais.tentarIniciarConfirmacaoPrevia(navegadorRaiz)) {
+      return false;
     }
-    if (_exibindoPorNavigator[navegadorRaiz] == true) return false;
-    _exibindoPorNavigator[navegadorRaiz] = true;
     try {
       final resposta = await navegadorRaiz.push<bool>(
         RawDialogRoute<bool>(
@@ -101,7 +97,7 @@ class ModalConfirmacaoPreviaExperimental extends StatelessWidget {
       );
       return resposta == true;
     } finally {
-      _exibindoPorNavigator[navegadorRaiz] = false;
+      sessaoModais.encerrarConfirmacaoPrevia(navegadorRaiz);
     }
   }
 

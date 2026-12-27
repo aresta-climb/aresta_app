@@ -1,33 +1,18 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
-import 'dart:io';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:frontend/services/firebase/remote_config.dart';
-import 'package:package_info_plus/package_info_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
-import 'package:frontend/services/firebase/telemetria.dart';
 import '../idioma/controlador_idioma_app.dart';
+import '../view/view_models/verificador_versao_app_view_model.dart';
 
-/// Widget de controle mestre e não-bloqueante de versão do aplicativo.
+/// Widget declarativo (Dumb UI / MVVM) de controle mestre e não-bloqueante de versão do aplicativo.
 ///
-/// Este widget engloba a raiz da aplicação (abaixo de `MaterialApp`).
-/// Sua função é consultar a versão local instalada via `PackageInfo` e checar contra os
-/// requisitos do Firebase `RemoteConfigService` de forma totalmente assíncrona e reativa.
-///
-/// Seguindo os princípios de engenharia *offline-first*:
-/// - A interface gráfica (`child`) é renderizada imediatamente no primeiro frame sem bloqueio de rede.
-/// - O `RemoteConfigService` é ouvido de forma reativa (`ChangeNotifier`); quando novas regras chegam em
-///   segundo plano, o widget atualiza a UI sem travar o aplicativo.
-///
-/// Baseado na versão atual, ele pode:
-/// - Bloquear a UI exibindo uma tela crítica de interrupção (Hard Block) se a versão for menor que a `hard_min_version`.
-/// - Mostrar um banner permanente laranja (Soft Block UI) recomendando a atualização se a versão for menor que `soft_min_version`.
-/// - Mostrar um banner azul sugerindo atualização caso exista uma `recommended_version`.
+/// Renderiza `child` imediatamente no primeiro quadro (*offline-first*) e observa
+/// [VerificadorVersaoAppViewModel] para aplicar bloqueio crítico (`hard_min_version`),
+/// banner permanente laranja (`soft_min_version`) ou banner azul descartável (`recommended_version`).
 class AppVersionChecker extends StatefulWidget {
   final Widget child;
-  final RemoteConfigService? remoteConfigService;
+  final Object? remoteConfigService;
 
   const AppVersionChecker({
     super.key,
@@ -40,213 +25,121 @@ class AppVersionChecker extends StatefulWidget {
 
   @visibleForTesting
   static String getStoreUrl(
-    RemoteConfigService remoteConfig, {
+    Object? remoteConfig, {
     required bool isIOS,
-  }) {
-    if (isIOS) {
-      return remoteConfig.storeUrlIos.trim();
-    } else {
-      return 'market://details?id=app.escalada.croquis';
-    }
-  }
+  }) =>
+      VerificadorVersaoAppViewModel.obterUrlLojaDeFonte(
+        remoteConfig,
+        isIOS: isIOS,
+      );
 }
 
 class _AppVersionCheckerState extends State<AppVersionChecker> {
-  int _currentBuildNumber = 0;
-  bool _isRecommendedBannerClosed = false;
-  RemoteConfigService? _effectiveRemoteConfig;
+  late final VerificadorVersaoAppViewModel _viewModel;
 
   @override
   void initState() {
     super.initState();
-    _effectiveRemoteConfig =
-        widget.remoteConfigService ?? RemoteConfigService.instance;
-    _effectiveRemoteConfig?.addListener(_onRemoteConfigChanged);
-
-    // Dispara a inicialização/fetch em segundo plano sem travar a interface
-    _effectiveRemoteConfig?.initialize();
-
-    // Carrega o build number local de forma assíncrona
-    _loadPackageInfo();
+    _viewModel = VerificadorVersaoAppViewModel(
+      remoteConfigService: widget.remoteConfigService,
+    );
   }
 
   @override
   void didUpdateWidget(covariant AppVersionChecker oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final newRemoteConfig =
-        widget.remoteConfigService ?? RemoteConfigService.instance;
-    if (_effectiveRemoteConfig != newRemoteConfig) {
-      _effectiveRemoteConfig?.removeListener(_onRemoteConfigChanged);
-      _effectiveRemoteConfig = newRemoteConfig;
-      _effectiveRemoteConfig?.addListener(_onRemoteConfigChanged);
-    }
+    _viewModel.atualizarFonteRemota(widget.remoteConfigService);
   }
 
   @override
   void dispose() {
-    _effectiveRemoteConfig?.removeListener(_onRemoteConfigChanged);
+    _viewModel.dispose();
     super.dispose();
-  }
-
-  void _onRemoteConfigChanged() {
-    if (mounted) {
-      _checkAndLogTelemetry();
-      setState(() {});
-    }
-  }
-
-  /// Carrega as informações do pacote instaladas localmente no SO.
-  Future<void> _loadPackageInfo() async {
-    try {
-      final packageInfo = await PackageInfo.fromPlatform();
-      final buildNumber = int.tryParse(packageInfo.buildNumber) ?? 0;
-
-      if (mounted) {
-        setState(() {
-          _currentBuildNumber = buildNumber;
-        });
-        _checkAndLogTelemetry();
-      }
-    } catch (_) {
-      // Falhas ao ler PackageInfo mantêm buildNumber como 0 de forma segura
-    }
-  }
-
-  void _checkAndLogTelemetry() {
-    if (_currentBuildNumber <= 0) return;
-
-    final remoteConfig =
-        _effectiveRemoteConfig ?? RemoteConfigService.instance;
-    final hardMinVersion = remoteConfig.hardMinVersion;
-    final softMinVersion = remoteConfig.softMinVersion;
-    final recommendedVersion = remoteConfig.recommendedVersion;
-
-    if (hardMinVersion > 0 && _currentBuildNumber < hardMinVersion) {
-      TelemetryService.instance.logAppVersionHardBlock();
-    } else if (softMinVersion > 0 && _currentBuildNumber < softMinVersion) {
-      TelemetryService.instance.logAppVersionSoftBlock();
-    } else if (recommendedVersion > 0 && _currentBuildNumber < recommendedVersion) {
-      TelemetryService.instance.logAppVersionRecommendedUpdate();
-    }
-  }
-
-  bool get _ehPlataformaIos =>
-      defaultTargetPlatform == TargetPlatform.iOS || Platform.isIOS;
-
-  /// Abre a loja de aplicativos correta baseado no sistema operacional do dispositivo.
-  void _launchStore() {
-    final remoteConfig =
-        _effectiveRemoteConfig ?? RemoteConfigService.instance;
-    final url = AppVersionChecker.getStoreUrl(
-      remoteConfig,
-      isIOS: _ehPlataformaIos,
-    );
-    if (url.isEmpty) return;
-    launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
   }
 
   @override
   Widget build(BuildContext context) {
-    final remoteConfig =
-        _effectiveRemoteConfig ?? RemoteConfigService.instance;
-    final hardMinVersion = remoteConfig.hardMinVersion;
-    final softMinVersion = remoteConfig.softMinVersion;
-    final recommendedVersion = remoteConfig.recommendedVersion;
-    final temUrlLoja = AppVersionChecker.getStoreUrl(
-      remoteConfig,
-      isIOS: _ehPlataformaIos,
-    ).isNotEmpty;
+    return ListenableBuilder(
+      listenable: _viewModel,
+      builder: (context, _) {
+        final temUrlLoja = _viewModel.temUrlLoja;
 
-    // Se for exigida atualização crítica (Hard Block), substitui a visualização pelo bloqueio total
-    if (hardMinVersion > 0 &&
-        _currentBuildNumber > 0 &&
-        _currentBuildNumber < hardMinVersion) {
-      return AppVersionHardBlockScreen(
-        onUpdatePressed: temUrlLoja ? _launchStore : null,
-      );
-    }
+        if (_viewModel.exigeBloqueioDuro) {
+          return AppVersionHardBlockScreen(
+            onUpdatePressed: temUrlLoja ? _viewModel.abrirLoja : null,
+          );
+        }
 
-    final bool showSoftBanner =
-        softMinVersion > 0 &&
-        _currentBuildNumber > 0 &&
-        _currentBuildNumber < softMinVersion;
+        final showSoftBanner = _viewModel.exibirBannerSuave;
+        final showRecBanner = _viewModel.exibirBannerRecomendado;
 
-    final bool showRecBanner =
-        !showSoftBanner &&
-        recommendedVersion > 0 &&
-        _currentBuildNumber > 0 &&
-        _currentBuildNumber < recommendedVersion &&
-        !_isRecommendedBannerClosed;
+        Widget content = widget.child;
 
-    Widget content = widget.child;
-
-    if (showSoftBanner || showRecBanner) {
-      content = Column(
-        children: [
-          Material(
-            color: showSoftBanner
-                ? Colors.orange.shade800
-                : Colors.blue.shade800,
-            child: SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16.0,
-                  vertical: 8.0,
-                ),
-                child: Row(
-                  children: [
-                    if (showSoftBanner)
-                      const Icon(
-                        Icons.warning_amber_rounded,
-                        color: Colors.white,
-                        size: 20,
-                      )
-                    else
-                      GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            _isRecommendedBannerClosed = true;
-                          });
-                        },
-                        child: const Icon(
-                          Icons.close,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                      ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        showSoftBanner
-                            ? context.textos.sistema.atualizeParaBaixar
-                            : context.textos.sistema.atualizacaoRecomendada,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 13,
-                        ),
-                      ),
+        if (showSoftBanner || showRecBanner) {
+          content = Column(
+            children: [
+              Material(
+                color: showSoftBanner
+                    ? Colors.orange.shade800
+                    : Colors.blue.shade800,
+                child: SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16.0,
+                      vertical: 8.0,
                     ),
-                    if (temUrlLoja)
-                      TextButton(
-                        onPressed: _launchStore,
-                        style: TextButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          visualDensity: VisualDensity.compact,
+                    child: Row(
+                      children: [
+                        if (showSoftBanner)
+                          const Icon(
+                            Icons.warning_amber_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          )
+                        else
+                          GestureDetector(
+                            onTap: _viewModel.fecharBannerRecomendado,
+                            child: const Icon(
+                              Icons.close,
+                              color: Colors.white,
+                              size: 20,
+                            ),
+                          ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            showSoftBanner
+                                ? context.textos.sistema.atualizeParaBaixar
+                                : context.textos.sistema.atualizacaoRecomendada,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                            ),
+                          ),
                         ),
-                        child: Text(context.textos.sistema.atualizar),
-                      ),
-                  ],
+                        if (temUrlLoja)
+                          TextButton(
+                            onPressed: _viewModel.abrirLoja,
+                            style: TextButton.styleFrom(
+                              foregroundColor: Colors.white,
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            child: Text(context.textos.sistema.atualizar),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-          Expanded(child: content),
-        ],
-      );
-    }
+              Expanded(child: content),
+            ],
+          );
+        }
 
-    return content;
+        return content;
+      },
+    );
   }
 }
 

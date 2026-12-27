@@ -20,8 +20,8 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../fakes/gerenciador_notificacao_download_fake.dart';
-import '../../mocks/mock_app_logger.dart';
-import '../../mocks/mock_telemetria.dart';
+import '../../fakes/app_logger_fake.dart';
+import '../../fakes/telemetria_service_fake.dart';
 
 class _CaminhoTemporarioPlatform extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
@@ -56,16 +56,16 @@ void main() {
     late DatasetRepository repositorio;
     late SyncService syncService;
     late GerenciadorNotificacaoDownloadFake notificadorFake;
-    late MockAppLogger logger;
+    late AppLoggerFake logger;
 
     setUp(() async {
       dirTemp = await Directory.systemTemp.createTemp('dl_bg_test_');
       PathProviderPlatform.instance = _CaminhoTemporarioPlatform(dirTemp.path);
       SharedPreferences.setMockInitialValues({});
 
-      logger = MockAppLogger();
+      logger = AppLoggerFake();
       AppLogger.instance = logger;
-      TelemetryService.instance = MockTelemetryService();
+      TelemetryService.instance = TelemetriaServiceFake();
 
       respostasServidor = {};
       contagemRequisicoesPorCaminho = {};

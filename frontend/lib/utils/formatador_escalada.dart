@@ -233,3 +233,115 @@ LocalizacaoEscaladaCroqui? localizarEscaladaPorUidEmCroquis(
   }
   return null;
 }
+
+/// Calcula um peso inteiro monotônico para ordenação numérica de graus brasileiros e escala V.
+int calcularPesoOrdenacaoGrau(String nomeGrau) {
+  if (nomeGrau.contains('INDEFINIDO')) return 9998;
+  if (nomeGrau.contains('PROJETO')) return 9999;
+
+  final limpo = nomeGrau.replaceAll('BR_', '').replaceAll('V', '');
+  final partes = limpo.split('_BARRA_');
+  final primeiro = partes[0];
+
+  if (primeiro == 'B') {
+    return 10 + (partes.length > 1 ? 2 : 0);
+  }
+
+  final numero =
+      int.tryParse(primeiro.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+  var pesoLetra = 0;
+  if (primeiro.endsWith('A')) {
+    pesoLetra = 10;
+  } else if (primeiro.endsWith('B')) {
+    pesoLetra = 20;
+  } else if (primeiro.endsWith('C')) {
+    pesoLetra = 30;
+  } else if (primeiro.endsWith('SUP')) {
+    pesoLetra = 5;
+  }
+
+  final pesoBarra = partes.length > 1 ? 2 : 0;
+  return (numero + 1) * 100 + pesoLetra + pesoBarra;
+}
+
+/// Retorna um valor numérico representando a dificuldade da [escalada] para ordenação em listas.
+int obterValorOrdenacaoGrau(Escalada escalada) {
+  switch (escalada.whichTipo()) {
+    case Escalada_Tipo.viaEsportiva:
+      return calcularPesoOrdenacaoGrau(escalada.viaEsportiva.dificuldade.name);
+    case Escalada_Tipo.viaMovel:
+      return calcularPesoOrdenacaoGrau(escalada.viaMovel.dificuldade.name);
+    case Escalada_Tipo.boulder:
+      return calcularPesoOrdenacaoGrau(escalada.boulder.dificuldade.name);
+    case Escalada_Tipo.viaMultiplasEnfiadas:
+      return calcularPesoOrdenacaoGrau(
+        escalada.viaMultiplasEnfiadas.dificuldadeMaxima.name,
+      );
+    default:
+      return 9998;
+  }
+}
+
+/// Retorna a string formatada de proteções na notação `X+Y` (`<intermediárias>+<parada>`).
+String obterTextoProtecoesEscalada(Escalada escalada) {
+  var intermediarias = 0;
+  var parada = 0;
+
+  switch (escalada.whichTipo()) {
+    case Escalada_Tipo.viaEsportiva:
+      intermediarias = escalada.viaEsportiva.quantidadeProtecoesIntermediarias;
+      parada = escalada.viaEsportiva.quantidadeProtecoesParada;
+    case Escalada_Tipo.viaMovel:
+      intermediarias = escalada.viaMovel.quantidadeProtecoesIntermediarias;
+      parada = escalada.viaMovel.quantidadeProtecoesParada;
+    case Escalada_Tipo.viaMultiplasEnfiadas:
+      intermediarias =
+          escalada.viaMultiplasEnfiadas.quantidadeCosturasIntermediarias;
+      parada = escalada.viaMultiplasEnfiadas.quantidadeEquipamentosParada;
+    default:
+      return '';
+  }
+
+  if (intermediarias > 0 || parada > 0) {
+    return '$intermediarias+$parada';
+  }
+  return '';
+}
+
+/// Retorna a soma de proteções fixas intermediárias e de parada para ordenação.
+int obterTotalProtecoesOrdenacao(Escalada escalada) {
+  switch (escalada.whichTipo()) {
+    case Escalada_Tipo.viaEsportiva:
+      return escalada.viaEsportiva.quantidadeProtecoesIntermediarias +
+          escalada.viaEsportiva.quantidadeProtecoesParada;
+    case Escalada_Tipo.viaMovel:
+      return escalada.viaMovel.quantidadeProtecoesIntermediarias +
+          escalada.viaMovel.quantidadeProtecoesParada;
+    default:
+      return 0;
+  }
+}
+
+/// Alias compatível para extração do nome legível da [escalada].
+String getEscaladaNome(Escalada escalada) => obterNomeEscalada(escalada);
+
+/// Alias compatível para formatação de proteções `X+Y` da [escalada].
+String getProtecoesString(Escalada escalada) =>
+    obterTextoProtecoesEscalada(escalada);
+
+/// Alias compatível para formatação do grau oficial da [escalada].
+String getGrauString(Escalada escalada) => obterTextoGrauEscalada(escalada);
+
+/// Alias compatível para formatação textual de enums de dificuldade (`BR_4`, `V4`).
+String formatGradeString(String name) => formatarTextoGrau(name);
+
+/// Alias compatível para peso numérico de ordenação de dificuldade.
+int getGradeSortWeight(String gradeName) =>
+    calcularPesoOrdenacaoGrau(gradeName);
+
+/// Alias compatível para valor de ordenação de dificuldade de uma [escalada].
+int getGrauValue(Escalada escalada) => obterValorOrdenacaoGrau(escalada);
+
+/// Alias compatível para contagem total de proteções de uma [escalada].
+int getProtecoesValue(Escalada escalada) =>
+    obterTotalProtecoesOrdenacao(escalada);

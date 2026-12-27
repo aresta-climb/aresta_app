@@ -4,7 +4,6 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:mocktail/mocktail.dart';
 import 'package:workmanager/workmanager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -19,8 +18,9 @@ import 'package:frontend/services/http/sync_rede.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
-import '../../mocks/mock_telemetria.dart';
-import '../../mocks/mock_app_logger.dart';
+import '../../fakes/telemetria_service_fake.dart';
+import '../../fakes/app_logger_fake.dart';
+import '../../fakes/workmanager_fake.dart';
 
 class _PathProviderPlatformMigracao extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
@@ -35,21 +35,12 @@ class _PathProviderPlatformMigracao extends PathProviderPlatform
   Future<String?> getLibraryPath() async => tempPath;
 }
 
-class _MockWorkmanager extends Mock implements Workmanager {}
-
-class _FakeConstraints extends Fake implements Constraints {}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUpAll(() {
-    registerFallbackValue(_FakeConstraints());
-    registerFallbackValue(ExistingWorkPolicy.replace);
-  });
-
   group('MigracaoBackgroundOrchestrator Unit Tests', () {
     late Directory tempDir;
-    late _MockWorkmanager mockWorkmanager;
+    late WorkmanagerFake workmanagerFake;
     late DatasetRepository datasetRepo;
     late SyncService syncService;
     late HttpServer servidor;
@@ -58,7 +49,7 @@ void main() {
 
     setUp(() async {
       HttpOverrides.global = null;
-      TelemetryService.instance = MockTelemetryService();
+      TelemetryService.instance = TelemetriaServiceFake();
       tempDir = await Directory.systemTemp.createTemp('migracao_test_');
       PathProviderPlatform.instance = _PathProviderPlatformMigracao(
         tempDir.path,
@@ -98,7 +89,7 @@ void main() {
         client: cliente,
         network: SyncNetwork(cliente, Duration.zero),
       );
-      mockWorkmanager = _MockWorkmanager();
+      workmanagerFake = WorkmanagerFake();
     });
 
     tearDown(() async {
@@ -149,51 +140,33 @@ void main() {
     test(
       'agendarMigracaoPosAtualizacao registra OneOffTask no Workmanager com constraint de rede',
       () async {
-        when(
-          () => mockWorkmanager.registerOneOffTask(
-            any(),
-            any(),
-            constraints: any(named: 'constraints'),
-            existingWorkPolicy: any(named: 'existingWorkPolicy'),
-          ),
-        ).thenAnswer((_) async {});
-
         await MigracaoBackgroundOrchestrator.agendarMigracaoPosAtualizacao(
-          workmanager: mockWorkmanager,
+          workmanager: workmanagerFake,
         );
 
-        verify(
-          () => mockWorkmanager.registerOneOffTask(
-            'migracao_pos_update',
-            MigracaoBackgroundOrchestrator.kNomeTarefaMigracao,
-            constraints: any(
-              named: 'constraints',
-              that: isA<Constraints>().having(
-                (c) => c.networkType,
-                'networkType',
-                NetworkType.connected,
-              ),
-            ),
-            existingWorkPolicy: ExistingWorkPolicy.replace,
-          ),
-        ).called(1);
+        expect(workmanagerFake.tarefasUnicasRegistradas, hasLength(1));
+        final tarefa = workmanagerFake.tarefasUnicasRegistradas.first;
+        expect(tarefa.nomeUnico, 'migracao_pos_update');
+        expect(
+          tarefa.nomeTarefa,
+          MigracaoBackgroundOrchestrator.kNomeTarefaMigracao,
+        );
+        expect(tarefa.restricoes?.networkType, NetworkType.connected);
+        expect(tarefa.politicaExistente, ExistingWorkPolicy.replace);
       },
     );
 
     test(
       'cancelarMigracaoSegundoPlano chama cancelByUniqueName no Workmanager',
       () async {
-        when(
-          () => mockWorkmanager.cancelByUniqueName(any()),
-        ).thenAnswer((_) async {});
-
         await MigracaoBackgroundOrchestrator.cancelarMigracaoSegundoPlano(
-          workmanager: mockWorkmanager,
+          workmanager: workmanagerFake,
         );
 
-        verify(
-          () => mockWorkmanager.cancelByUniqueName('migracao_pos_update'),
-        ).called(1);
+        expect(
+          workmanagerFake.nomesUnicosCancelados,
+          ['migracao_pos_update'],
+        );
       },
     );
 
@@ -250,17 +223,15 @@ void main() {
     test(
       'cancelarMigracaoSegundoPlano captura exceção do Workmanager e registra no AppLogger via logError',
       () async {
-        final mockLogger = MockAppLogger();
+        final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;
         addTearDown(AppLogger.resetForTesting);
 
-        when(
-          () => mockWorkmanager.cancelByUniqueName(any()),
-        ).thenThrow(Exception('Falha nativa'));
+        workmanagerFake.erroAoCancelar = Exception('Falha nativa');
 
         await expectLater(
           MigracaoBackgroundOrchestrator.cancelarMigracaoSegundoPlano(
-            workmanager: mockWorkmanager,
+            workmanager: workmanagerFake,
           ),
           completes,
         );

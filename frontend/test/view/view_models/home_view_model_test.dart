@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:io';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/view/view_models/home_view_model.dart';
+import 'package:frontend/view/view_models/orquestrador_sincronizacao_abertura_view_model.dart';
 import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/http/sync_service.dart';
@@ -12,9 +12,11 @@ import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
+import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/firebase/registro_primeira_visita.dart';
-import '../../mocks/mock_telemetria.dart';
+import '../../fakes/app_logger_fake.dart';
+import '../../fakes/telemetria_service_fake.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -321,7 +323,7 @@ void main() {
         SharedPreferences.setMockInitialValues({});
         RegistroPrimeiraVisita.resetForTesting();
         PathProviderPlatform.instance = _CaminhosTesteHomeVm(tempDir.path);
-        final mockTelemetry = MockTelemetryService();
+        final mockTelemetry = TelemetriaServiceFake();
         TelemetryService.instance = mockTelemetry;
 
         final clienteHttp = ClienteHttpAresta.paraTestes(
@@ -361,23 +363,22 @@ void main() {
         );
         expect(vm.picosProximos, isEmpty);
 
-        await tester.pumpWidget(
-          const MaterialApp(home: Scaffold(body: SizedBox())),
-        );
-        final context = tester.element(find.byType(Scaffold));
-
-        final mockTelemetria = MockTelemetryService();
+        final mockTelemetria = TelemetriaServiceFake();
         TelemetryService.instance = mockTelemetria;
 
         await tester.runAsync(() async {
-          await vm.sincronizarManual(context);
+          await vm.sincronizarManual();
           await vm.baixarPico('pico_dl');
           await vm.baixarPico('pico_fallback_inexistente');
 
           // abrirPico com dataset nulo, encontrado e fallback orElse
           final datasetSalvo = repositorio.activeDataset.value;
           repositorio.activeDataset.value = null;
-          await vm.abrirPico(context, 'pico_dl', origem: 'home_salvos_offline');
+          final rSemDataset = await vm.abrirPico(
+            'pico_dl',
+            origem: 'home_salvos_offline',
+          );
+          expect(rSemDataset.status, StatusAberturaCroqui.entradaVazia);
 
           repositorio.activeDataset.value = datasetSalvo;
           repositorio.gerenciadorSessaoOnline.registrarCroquiOnline(
@@ -388,19 +389,49 @@ void main() {
               picos: [Pico(nome: 'Pico DL')],
             ),
           );
-          await vm.abrirPico(context, 'pico_dl', origem: 'home_picos_proximos');
+          final rSucesso = await vm.abrirPico(
+            'pico_dl',
+            origem: 'home_picos_proximos',
+          );
+          expect(rSucesso.sucesso, isTrue);
+          final telemetriaFuture = rSucesso.concluirTelemetriaPosNavegacao!();
+          tester.binding.scheduleFrame();
+          await tester.pump();
+          await telemetriaFuture;
           await Future<void>.delayed(const Duration(milliseconds: 350));
-          await vm.abrirPico(
-            context,
+
+          final rAusente = await vm.abrirPico(
             'pico_ausente',
             origem: 'home_salvos_offline',
           );
+          expect(rAusente.sucesso, isFalse);
         });
-        await tester.pump();
         await tester.pump();
         expect(
           mockTelemetria.recordedParams['acao_croqui']?['origem'],
           equals('home_picos_proximos'),
+        );
+
+        final loggerFake = AppLoggerFake();
+        AppLogger.instance = loggerFake;
+        addTearDown(AppLogger.resetForTesting);
+        expect(vm.picosBaixadosParaBusca, isEmpty);
+        repositorio.activeDataset.value = ConjuntoDadosCroqui(
+          picosBaixados: const [
+            ResumoPico(id: 'pico_dl', nome: 'Pico DL', local: 'MG'),
+          ],
+        );
+        expect(vm.picosBaixadosParaBusca, hasLength(1));
+        vm.registrarErroLocalizacaoCache(
+          'Falha simulada de cache GPS',
+          erro: StateError('gps'),
+          stackTrace: StackTrace.current,
+        );
+        expect(
+          loggerFake.recordedErrors.any(
+            (e) => e['contextMessage'] == 'Falha simulada de cache GPS',
+          ),
+          isTrue,
         );
       },
     );

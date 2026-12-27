@@ -8,18 +8,18 @@ import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/view/view_models/subpaginas_pico_view_model.dart';
-import '../../mocks/mock_app_logger.dart';
-import '../../mocks/mock_telemetria.dart';
+import '../../fakes/app_logger_fake.dart';
+import '../../fakes/telemetria_service_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('SubpaginasPicoViewModel', () {
-    late MockTelemetryService mockTelemetria;
+    late TelemetriaServiceFake mockTelemetria;
     String? textoCopiado;
 
     setUp(() {
-      mockTelemetria = MockTelemetryService();
+      mockTelemetria = TelemetriaServiceFake();
       TelemetryService.instance = mockTelemetria;
       textoCopiado = null;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -202,7 +202,7 @@ void main() {
     test(
       'copiarChavePix supervisiona PlatformException da área de transferência via AppLogger sem vazar erro na Zone',
       () async {
-        final mockLogger = MockAppLogger();
+        final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;
         addTearDown(AppLogger.resetForTesting);
 

@@ -1,0 +1,148 @@
+// SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+// SPDX-License-Identifier: MPL-2.0
+
+import 'dart:async';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../services/firebase/remote_config.dart';
+import '../../services/firebase/telemetria.dart';
+
+/// Modelo de apresentação (MVVM) do verificador não bloqueante de versão instalada do aplicativo.
+///
+/// Consulta `PackageInfo` em segundo plano, escuta [RemoteConfigService] reativamente,
+/// classifica o estado entre bloqueio duro (*Hard Block*), aviso permanente (*Soft Block*)
+/// e sugestão descartável (*Recommended*), e emite os eventos analíticos correspondentes.
+class VerificadorVersaoAppViewModel extends ChangeNotifier {
+  static const String _urlPlayStoreAndroid =
+      'market://details?id=app.escalada.croquis';
+
+  RemoteConfigService _remoteConfig;
+  int _numeroBuildAtual = 0;
+  bool _bannerRecomendadoFechado = false;
+  bool _descartado = false;
+
+  /// Cria uma instância de [VerificadorVersaoAppViewModel] e inicia a leitura assíncrona da versão.
+  VerificadorVersaoAppViewModel({Object? remoteConfigService})
+      : _remoteConfig =
+            (remoteConfigService as RemoteConfigService?) ??
+            RemoteConfigService.instance {
+    _remoteConfig.addListener(_aoMudarRemoteConfig);
+    unawaited(_remoteConfig.initialize());
+    unawaited(_carregarPackageInfo());
+  }
+
+  /// Resolve a URL da loja oficial correspondente à plataforma (`iOS` via Remote Config ou `Android` via Play Store).
+  static String obterUrlLojaDeFonte(
+    Object? remoteConfigService, {
+    required bool isIOS,
+  }) {
+    final servico =
+        (remoteConfigService as RemoteConfigService?) ??
+        RemoteConfigService.instance;
+    if (isIOS) {
+      return servico.storeUrlIos.trim();
+    }
+    return _urlPlayStoreAndroid;
+  }
+
+  bool get _ehPlataformaIos =>
+      defaultTargetPlatform == TargetPlatform.iOS || Platform.isIOS;
+
+  /// URL da loja oficial aplicável à plataforma em execução.
+  String get urlLojaPlataformaAtual =>
+      obterUrlLojaDeFonte(_remoteConfig, isIOS: _ehPlataformaIos);
+
+  /// Indica se há URL de loja configurada para exibir botões de atualização.
+  bool get temUrlLoja => urlLojaPlataformaAtual.isNotEmpty;
+
+  /// Indica se a versão instalada é inferior à `hard_min_version` e exige bloqueio integral.
+  bool get exigeBloqueioDuro =>
+      _remoteConfig.hardMinVersion > 0 &&
+      _numeroBuildAtual > 0 &&
+      _numeroBuildAtual < _remoteConfig.hardMinVersion;
+
+  /// Indica se deve ser exibido o banner laranja permanente (`soft_min_version`).
+  bool get exibirBannerSuave =>
+      !exigeBloqueioDuro &&
+      _remoteConfig.softMinVersion > 0 &&
+      _numeroBuildAtual > 0 &&
+      _numeroBuildAtual < _remoteConfig.softMinVersion;
+
+  /// Indica se deve ser exibido o banner azul descartável (`recommended_version`).
+  bool get exibirBannerRecomendado =>
+      !exigeBloqueioDuro &&
+      !exibirBannerSuave &&
+      _remoteConfig.recommendedVersion > 0 &&
+      _numeroBuildAtual > 0 &&
+      _numeroBuildAtual < _remoteConfig.recommendedVersion &&
+      !_bannerRecomendadoFechado;
+
+  /// Atualiza a instância observada de [RemoteConfigService] caso o widget pai seja reconstruído com outra fonte.
+  void atualizarFonteRemota(Object? novaFonte) {
+    final novoServico =
+        (novaFonte as RemoteConfigService?) ?? RemoteConfigService.instance;
+    if (!identical(novoServico, _remoteConfig)) {
+      _remoteConfig.removeListener(_aoMudarRemoteConfig);
+      _remoteConfig = novoServico;
+      _remoteConfig.addListener(_aoMudarRemoteConfig);
+      _aoMudarRemoteConfig();
+    }
+  }
+
+  /// Fecha o banner de atualização recomendada durante a sessão atual.
+  void fecharBannerRecomendado() {
+    if (_descartado || _bannerRecomendadoFechado) return;
+    _bannerRecomendadoFechado = true;
+    notifyListeners();
+  }
+
+  /// Abre a loja oficial de aplicativos correspondente ao sistema operacional.
+  Future<void> abrirLoja() async {
+    final url = urlLojaPlataformaAtual;
+    if (url.isEmpty) return;
+    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  }
+
+  void _aoMudarRemoteConfig() {
+    if (_descartado) return;
+    _verificarERegistrarTelemetria();
+    notifyListeners();
+  }
+
+  Future<void> _carregarPackageInfo() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      final buildNumber = int.tryParse(info.buildNumber) ?? 0;
+      if (_descartado) return;
+      _numeroBuildAtual = buildNumber;
+      _verificarERegistrarTelemetria();
+      notifyListeners();
+    } catch (_) {
+      // Ambientes sem plugin PackageInfo registrado mantêm buildNumber == 0 sem bloquear a UI.
+    }
+  }
+
+  void _verificarERegistrarTelemetria() {
+    if (_numeroBuildAtual <= 0) return;
+    final hardMin = _remoteConfig.hardMinVersion;
+    final softMin = _remoteConfig.softMinVersion;
+    final recMin = _remoteConfig.recommendedVersion;
+
+    if (hardMin > 0 && _numeroBuildAtual < hardMin) {
+      TelemetryService.instance.logAppVersionHardBlock();
+    } else if (softMin > 0 && _numeroBuildAtual < softMin) {
+      TelemetryService.instance.logAppVersionSoftBlock();
+    } else if (recMin > 0 && _numeroBuildAtual < recMin) {
+      TelemetryService.instance.logAppVersionRecommendedUpdate();
+    }
+  }
+
+  @override
+  void dispose() {
+    _descartado = true;
+    _remoteConfig.removeListener(_aoMudarRemoteConfig);
+    super.dispose();
+  }
+}

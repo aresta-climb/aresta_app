@@ -4,18 +4,28 @@
 import 'package:flutter/foundation.dart';
 
 import '../../data/modelos/modelos_contribuicoes_time.dart';
+import '../../services/firebase/remote_config.dart';
 import '../../services/time/repositorio_contribuicoes_time.dart';
 
-/// Estado da página "Sobre o Time": lista de contribuidores e linha do tempo aberta.
+/// Estado da página "Sobre o Time": lista de contribuidores, créditos de croquis,
+/// URL da comunidade Discord e linha do tempo aberta.
 class SobreTimeViewModel extends ChangeNotifier {
   final RepositorioContribuicoesTime _repositorio;
+  final RemoteConfigService? _remoteConfig;
 
   ConjuntoContribuicoesTime? _conjunto;
   String? _membroSelecionadoId;
   bool _descartado = false;
 
-  SobreTimeViewModel({RepositorioContribuicoesTime? repositorio})
-      : _repositorio = repositorio ?? RepositorioContribuicoesTime();
+  SobreTimeViewModel({
+    RepositorioContribuicoesTime? repositorio,
+    RemoteConfigService? remoteConfig,
+  })  : _repositorio = repositorio ?? RepositorioContribuicoesTime(),
+        _remoteConfig = remoteConfig;
+
+  /// URL atual da comunidade oficial no Discord configurada em [RemoteConfigService].
+  String get urlComunidadeDiscord =>
+      (_remoteConfig ?? RemoteConfigService.instance).discordCommunityUrl;
 
   /// Verdadeiro enquanto o histórico de contribuições ainda não foi carregado.
   bool get carregando => _conjunto == null;

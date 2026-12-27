@@ -11,11 +11,15 @@ void main() {
     test(
       'retorna ResultadoSnapshotRemoto com ETag, valida HTTP 304 condicional e filtra histórico contabilizando chamadas',
       () async {
-        final fakePadrao = ClienteClimaAltimetriaFake();
+        var ultimoTotalCallback = 0;
+        final fakePadrao = ClienteClimaAltimetriaFake(
+          aoBuscarSnapshot: (total) => ultimoTotalCallback = total,
+        );
         final vazio = await fakePadrao.buscarSnapshotRemoto();
         expect(vazio.naoModificado, isFalse);
         expect(vazio.snapshot!.bolhasChuva, isEmpty);
         expect(fakePadrao.totalChamadas, equals(1));
+        expect(ultimoTotalCallback, equals(1));
 
         final esperado = SnapshotClimaAltimetria(
           geradoEm: DateTime.utc(2026, 11, 25, 12),

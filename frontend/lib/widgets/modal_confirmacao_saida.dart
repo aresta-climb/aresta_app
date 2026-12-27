@@ -6,34 +6,24 @@ import '../i18n/generated/strings.g.dart';
 import '../idioma/controlador_idioma_app.dart';
 import '../theme/cores_app.dart';
 import '../view/function_library/biblioteca_funcoes_comuns.dart';
-import '../services/firebase/telemetria.dart';
+import '../view/view_models/controlador_sessao_modais_view_model.dart';
+import '../view/view_models/telemetria_ui_view_model.dart';
 
 /// Modal de confirmação e conscientização ("Guardião de Saída") exibido
 /// quando o usuário tenta sair de um croqui explorado online sem tê-lo salvo offline.
 class ModalConfirmacaoSaida extends StatelessWidget {
-  /// Data e hora local da última exibição do aviso do Guardião na sessão em memória.
-  static DateTime? _ultimaExibicaoLocal;
-
-  /// Relógio local utilizado para detectar virada de dia calendário (injetável em testes).
-  static DateTime Function() _relogio = DateTime.now;
-
   /// Indica se o aviso do Guardião já foi exibido no dia local atual dentro desta sessão.
   ///
   /// Mesmo que o processo permaneça vivo em segundo plano (`moveTaskToBack`), a mudança
   /// para um novo dia local reinicia automaticamente a elegibilidade de exibição.
-  static bool get exibiuNoDiaAtual {
-    final ultima = _ultimaExibicaoLocal;
-    if (ultima == null) return false;
-    final agora = _relogio();
-    return ultima.year == agora.year &&
-        ultima.month == agora.month &&
-        ultima.day == agora.day;
-  }
+  static bool get exibiuNoDiaAtual =>
+      ControladorSessaoModaisViewModel.instancia.exibiuGuardiaoSaidaNoDiaAtual;
 
   /// Reseta o estado de exibição da sessão e opcionalmente injeta um [relogio] para testes.
   static void resetarSessaoParaTestes({DateTime Function()? relogio}) {
-    _ultimaExibicaoLocal = null;
-    _relogio = relogio ?? DateTime.now;
+    ControladorSessaoModaisViewModel.instancia.resetarGuardiaoSaidaParaTestes(
+      relogio: relogio,
+    );
   }
 
   /// Nome do pico sendo explorado.
@@ -70,13 +60,13 @@ class ModalConfirmacaoSaida extends StatelessWidget {
     required VoidCallback onSairSemSalvar,
     bool forcarExibicao = false,
   }) {
-    if (exibiuNoDiaAtual && !forcarExibicao) {
+    if (!ControladorSessaoModaisViewModel.instancia
+        .tentarRegistrarExibicaoGuardiaoSaida(forcarExibicao: forcarExibicao)) {
       onSairSemSalvar();
       return Future.value();
     }
-    _ultimaExibicaoLocal = _relogio();
     final idCroqui = cragId ?? nomePico;
-    TelemetryService.instance.logAcaoGuardiaoSaida(idCroqui, 'exibir_modal');
+    TelemetriaUiViewModel.registrarAcaoGuardiaoSaida(idCroqui, 'exibir_modal');
 
     return showModalBottomSheet(
       context: context,
@@ -89,12 +79,18 @@ class ModalConfirmacaoSaida extends StatelessWidget {
         nomePico: nomePico,
         tamanhoFormatado: tamanhoFormatado,
         onSalvar: () {
-          TelemetryService.instance.logAcaoGuardiaoSaida(idCroqui, 'guardiao_salvar_offline');
+          TelemetriaUiViewModel.registrarAcaoGuardiaoSaida(
+            idCroqui,
+            'guardiao_salvar_offline',
+          );
           Navigator.pop(ctx);
           onSalvar();
         },
         onSairSemSalvar: () {
-          TelemetryService.instance.logAcaoGuardiaoSaida(idCroqui, 'guardiao_sair_sem_salvar');
+          TelemetriaUiViewModel.registrarAcaoGuardiaoSaida(
+            idCroqui,
+            'guardiao_sair_sem_salvar',
+          );
           Navigator.pop(ctx);
           onSairSemSalvar();
         },

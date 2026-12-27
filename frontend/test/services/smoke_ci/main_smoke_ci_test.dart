@@ -23,7 +23,7 @@ import 'package:frontend/services/midia/seletor_foto_perfil.dart';
 import 'package:frontend/services/smoke_ci/configuracao_smoke_ci.dart';
 import 'package:frontend/services/smoke_ci/main_smoke_ci.dart' as smoke_entry;
 import '../../fakes/seletor_foto_perfil_fake.dart';
-import '../../mocks/mock_geolocator_platform.dart';
+import '../../fakes/geolocator_platform_fake.dart';
 import '../../../tool/release_tools/servidor_smoke_ci.dart';
 
 class _PathProviderTemp extends PathProviderPlatform
@@ -62,7 +62,7 @@ void main() {
     ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
     tempDir = Directory.systemTemp.createTempSync('main_smoke_ci_aresta_');
     PathProviderPlatform.instance = _PathProviderTemp(tempDir.path);
-    GeolocatorPlatform.instance = MockGeolocatorPlatform();
+    GeolocatorPlatform.instance = GeolocatorPlatformFake();
   });
 
   tearDown(() {

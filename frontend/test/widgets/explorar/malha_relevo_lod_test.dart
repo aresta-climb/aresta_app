@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/services/clima/carregador_ativos_globo.dart';
 import 'package:frontend/widgets/explorar/malha_relevo_lod.dart';
 
 void main() {
@@ -11,7 +12,7 @@ void main() {
     test(
       'deve carregar malha geografica embutida com 27 estados, continentes e textura esferica NASA Blue Marble',
       () async {
-        final malha = await MalhaGeograficaGlobo.carregarDoAssetBundle();
+        final malha = await CarregadorAtivosGlobo.carregarMalha();
         expect(malha.continentes, isNotEmpty);
         expect(malha.brasil.length, greaterThan(10));
         expect(malha.estados.length, equals(27));
@@ -100,25 +101,25 @@ void main() {
         }
 
         final concorrentes = await Future.wait([
-          TexturaGloboNasa.carregarDoAssetBundle(larguraAlvo: 512),
-          TexturaGloboNasa.carregarDoAssetBundle(larguraAlvo: 512),
+          CarregadorAtivosGlobo.carregarTexturaNasa(larguraAlvo: 512),
+          CarregadorAtivosGlobo.carregarTexturaNasa(larguraAlvo: 512),
         ]);
         final textura = concorrentes.first;
         expect(concorrentes.last, same(textura));
         expect(textura.width, equals(512));
         expect(textura.height, greaterThan(200));
-        expect(TexturaGloboNasa.cacheMemoria, same(textura));
+        expect(CarregadorAtivosGlobo.cacheTexturaMemoria, same(textura));
 
-        final emCache = await TexturaGloboNasa.carregarDoAssetBundle();
+        final emCache = await CarregadorAtivosGlobo.carregarTexturaNasa();
         expect(emCache, same(textura));
 
-        final semCache = await TexturaGloboNasa.carregarDoAssetBundle(
+        final semCache = await CarregadorAtivosGlobo.carregarTexturaNasa(
           usarCache: false,
           larguraAlvo: 256,
         );
         expect(semCache.width, equals(256));
 
-        final nativa4k = await TexturaGloboNasa.carregarDoAssetBundle(
+        final nativa4k = await CarregadorAtivosGlobo.carregarTexturaNasa(
           usarCache: false,
         );
         expect(nativa4k.width, greaterThanOrEqualTo(2048));

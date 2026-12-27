@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../i18n/generated/strings.g.dart';
 import '../idioma/controlador_idioma_app.dart';
 import '../theme/cores_app.dart';
-import '../services/firebase/telemetria.dart';
+import '../view/view_models/telemetria_ui_view_model.dart';
 
 /// Banner visual posicionado no topo ou na página de detalhes do pico
 /// indicando navegação em modo online e permitindo salvamento offline com 1 toque.
@@ -144,9 +144,7 @@ class BannerModoOnline extends StatelessWidget {
               width: double.infinity,
               child: ElevatedButton.icon(
                 onPressed: () {
-                  if (cragId != null) {
-                    TelemetryService.instance.logSalvarOfflineBanner(cragId!);
-                  }
+                  TelemetriaUiViewModel.registrarSalvarOfflineBanner(cragId);
                   onSalvarOffline();
                 },
                 icon: const Icon(

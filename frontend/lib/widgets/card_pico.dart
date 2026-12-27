@@ -7,7 +7,7 @@ import '../idioma/controlador_idioma_app.dart';
 import '../view/view_models/card_croqui_view_model.dart';
 import '../theme/cores_app.dart';
 import 'folha_estimativa_viagem_pico.dart';
-import 'provedor_imagem_aresta.dart';
+import '../view/view_models/resolvedor_midia_view_model.dart';
 
 /// Card interativo que exibe um resumo visual do pico (croqui) a partir de [CardCroquiViewModel] (Dumb UI).
 ///
@@ -23,16 +23,18 @@ class CragCard extends StatelessWidget {
     super.key,
     required this.dados,
     required this.downloadingCrags,
-    required this.onDownload,
+    this.onDownload = _acaoDownloadPadrao,
     this.onOpen,
   });
+
+  static void _acaoDownloadPadrao() {}
 
   /// Construtor de conveniência que recebe metadados flexíveis e mapeia para [CardCroquiViewModel].
   factory CragCard.deMetadados({
     Key? key,
     required dynamic metadados,
     required ValueListenable<Map<String, double>> downloadingCrags,
-    required VoidCallback onDownload,
+    VoidCallback onDownload = _acaoDownloadPadrao,
     VoidCallback? onOpen,
     String? distanceStr,
     bool showDetailedStats = false,
@@ -117,13 +119,7 @@ class CragCard extends StatelessWidget {
     }
 
     return GestureDetector(
-      onTap: () {
-        if (onOpen != null) {
-          onOpen!();
-        } else {
-          onDownload();
-        }
-      },
+      onTap: onOpen ?? onDownload,
       child: Container(
         height: 200,
         width: double.infinity,
@@ -377,7 +373,7 @@ class _CragBackgroundWidgetState extends State<_CragBackgroundWidget> {
       return;
     }
 
-    final future = ProvedorImagemAresta.resolver(
+    final future = ResolvedorMidiaViewModel.resolver(
       picoId: cragId ?? '',
       caminho: caminhoFinal,
       checksumSha256: widget.checksumSha256,

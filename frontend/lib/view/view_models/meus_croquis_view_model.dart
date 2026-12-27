@@ -1,23 +1,21 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
-import '../../i18n/generated/strings.g.dart';
 import '../../idioma/controlador_idioma_app.dart';
-import 'card_croqui_view_model.dart';
-import '../../navigation/funcoes_navegacao.dart';
-import '../../services/repositorio_dataset.dart';
-import '../../services/firebase/performance_telemetria.dart';
 import '../../services/firebase/registro_primeira_visita.dart';
 import '../../services/http/sync_service.dart';
-import '../function_library/biblioteca_funcoes_comuns.dart';
+import '../../services/repositorio_dataset.dart';
+import 'card_croqui_view_model.dart';
+import 'orquestrador_sincronizacao_abertura_view_model.dart';
 
-/// Modelo de apresentação para a tela [MeusCroquisPage] (MVVM).
+/// Modelo de apresentação puro para a tela `MeusCroquisPage` (MVVM).
 ///
-/// Observa as atualizações do [DatasetRepository] e expõe a lista de croquis
-/// offline já transformados no modelo passivo [CardCroquiViewModel], mantendo a UI
-/// livre de regras de negócio e acoplamento com Protobuf.
+/// Observa as atualizações do [DatasetRepository], expõe a lista de croquis
+/// offline já transformados no modelo passivo [CardCroquiViewModel] e retorna
+/// desfechos tipados de domínio para sincronização e abertura, sem acoplamento
+/// com `material.dart` ou `BuildContext`.
 class MeusCroquisViewModel extends ChangeNotifier {
   /// Repositório de dados locais e catálogo de croquis.
   final DatasetRepository datasetRepo;
@@ -53,68 +51,31 @@ class MeusCroquisViewModel extends ChangeNotifier {
   /// Indica se não há nenhum croqui salvo offline.
   bool get estaVazio => croquisSalvos.isEmpty;
 
-  /// Dispara a rotina de sincronização manual dos croquis salvos.
-  Future<void> sincronizarManual(BuildContext context) async {
-    await handleManualSync(context, datasetRepo, syncService);
-  }
+  /// Executa a sincronização manual dos croquis salvos retornando o resultado tipado para a View.
+  Future<ResultadoSincronizacaoManual> sincronizarManual({
+    VoidCallback? aoIniciarVerificacao,
+  }) =>
+      executarSincronizacaoManualDominio(
+        datasetRepo,
+        syncService,
+        aoIniciarVerificacao: aoIniciarVerificacao,
+      );
 
-  /// Carrega o croqui salvo offline e realiza a navegação para os detalhes do pico.
-  ///
-  /// Registra trace e evento único `acao_croqui` (`abrir_croqui`) via [ServicoPerformance]
-  /// após o primeiro frame da tela do pico, evitando contagem duplicada no GA4.
-  Future<void> abrirCroqui(
-    BuildContext context,
+  /// Carrega o croqui salvo offline e retorna [ResultadoAberturaCroqui] para a View navegar ou exibir erro.
+  Future<ResultadoAberturaCroqui> abrirCroqui(
     String cragId, {
     Croqui? croquiPrecarregado,
     RegistroPrimeiraVisita? registroPrimeiraVisita,
-  }) async {
-    final cronometro = Stopwatch()..start();
-
-    Croqui? croqui = croquiPrecarregado ?? await datasetRepo.getCroqui(cragId);
-
-    if (!context.mounted) return;
-
-    if (croqui != null && croqui.picos.isNotEmpty) {
-      datasetRepo.gerenciadorSessaoOnline.registrarCroquiOnline(cragId, croqui);
-      datasetRepo.indexarMidiasDoCroqui(cragId, croqui);
-
-      AppNav.toPico(
-        context,
-        pico: croqui.picos.first,
-        croqui: croqui,
-        cragId: cragId,
+  }) =>
+      resolverAberturaCroquiDominio(
+        datasetRepo,
+        cragId,
+        origem: 'meus_croquis',
+        croquiPrecarregado: croquiPrecarregado,
+        registroPrimeiraVisita: registroPrimeiraVisita,
+        detalheModoAcessoForcado: 'offline',
       );
-
-      final registro =
-          registroPrimeiraVisita ?? RegistroPrimeiraVisita.instancia;
-      final primeiraVisita =
-          await registro.registrarEVerificarPrimeiraVisita(cragId);
-      final String camadaResolucao =
-          datasetRepo.obterUltimaOrigemResolucao(cragId) ?? 'offline';
-      await ServicoPerformance.instancia.concluirMedicaoPosFrame(
-        cronometro,
-        (duracaoMs) => ServicoPerformance.instancia.registrarAbrirCroqui(
-          idCroqui: cragId,
-          origem: 'meus_croquis',
-          modoAcesso: camadaResolucao,
-          primeiraVisita: primeiraVisita,
-          duracaoMs: duracaoMs,
-          detalhe: 'offline',
-        ),
-      );
-      datasetRepo.updatePriorityAfterNavigation(cragId);
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(t.meus_croquis.croquisErroAbrir),
-        ),
-      );
-    }
-  }
 
   /// Remove o croqui [cragId] do armazenamento local, retornando `true` em caso de sucesso.
-  ///
-  /// A confirmação e o feedback visual pertencem à View ([MeusCroquisPage]), mantendo
-  /// este ViewModel livre de widgets (Dumb UI).
   Future<bool> excluirCroqui(String cragId) => datasetRepo.deleteCrag(cragId);
 }

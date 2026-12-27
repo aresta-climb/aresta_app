@@ -7,8 +7,8 @@ import 'package:url_launcher_platform_interface/url_launcher_platform_interface.
 import 'package:frontend/view/function_library/sobre_time_functions.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
-import '../../mocks/mock_app_logger.dart';
-import '../../mocks/mock_telemetria.dart';
+import '../../fakes/app_logger_fake.dart';
+import '../../fakes/telemetria_service_fake.dart';
 
 class _UrlLauncherFake extends Fake
     with MockPlatformInterfaceMixin
@@ -29,14 +29,14 @@ class _UrlLauncherFake extends Fake
 
 void main() {
   group('abrirLinkSobreTime', () {
-    late MockAppLogger logger;
-    late MockTelemetryService telemetria;
+    late AppLoggerFake logger;
+    late TelemetriaServiceFake telemetria;
     late _UrlLauncherFake launcher;
 
     setUp(() {
-      logger = MockAppLogger();
+      logger = AppLoggerFake();
       AppLogger.instance = logger;
-      telemetria = MockTelemetryService();
+      telemetria = TelemetriaServiceFake();
       TelemetryService.instance = telemetria;
       launcher = _UrlLauncherFake();
       UrlLauncherPlatform.instance = launcher;

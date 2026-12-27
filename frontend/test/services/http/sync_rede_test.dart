@@ -5,13 +5,14 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:frontend/services/http/sync_rede.dart';
-import '../../mocks/mock_app_logger.dart';
+import '../../fakes/app_logger_fake.dart';
 
 void main() {
   late HttpServer servidor;
@@ -314,7 +315,7 @@ void main() {
       };
 
       final rede = SyncNetwork(null, Duration.zero);
-      final mockLogger = MockAppLogger();
+      final mockLogger = AppLoggerFake();
       AppLogger.instance = mockLogger;
       addTearDown(AppLogger.resetForTesting);
 
@@ -396,6 +397,74 @@ void main() {
       expect(iniciados.length, lessThan(6));
       expect(resultados.length, equals(iniciados.length));
       expect(resultados, contains(false));
+    });
+  });
+
+  group('SyncNetwork - Observabilidade e Classificação de Erros no AppLogger', () {
+    test('fetchIndiceWithRetries classifica 404 na CDN oficial como logError e em previa.arestaclimb.com como logAviso', () async {
+      final mockLogger = AppLoggerFake();
+      AppLogger.instance = mockLogger;
+      addTearDown(AppLogger.resetForTesting);
+
+      final client404 = MockClient((_) async => http.Response('Not Found', 404));
+      final network = SyncNetwork(
+        ClienteHttpAresta.paraTestes(client404),
+        Duration.zero,
+      );
+
+      final resCdn = await network.fetchIndiceWithRetries(
+        'https://serving.arestaclimb.com/v4',
+        null,
+      );
+      expect(resCdn, isA<IndiceErroServidor>());
+      expect(mockLogger.recordedErrors, isNotEmpty);
+
+      mockLogger.recordedErrors.clear();
+      mockLogger.recordedWarnings.clear();
+
+      final resPrevia = await network.fetchIndiceWithRetries(
+        'https://previa.arestaclimb.com/blo5-uw8c',
+        null,
+      );
+      expect(resPrevia, isA<IndiceErroServidor>());
+      expect(mockLogger.recordedErrors, isEmpty);
+      expect(mockLogger.recordedWarnings, isNotEmpty);
+    });
+
+    test('downloadFile classifica 404 em previa.arestaclimb.com como logAviso e exceção não transitória como logError', () async {
+      final mockLogger = AppLoggerFake();
+      AppLogger.instance = mockLogger;
+      addTearDown(AppLogger.resetForTesting);
+
+      final client404 = MockClient((_) async => http.Response('Not Found', 404));
+      final network404 = SyncNetwork(
+        ClienteHttpAresta.paraTestes(client404),
+        Duration.zero,
+      );
+      expect(
+        await network404.downloadFile(
+          'https://previa.arestaclimb.com/blo5-uw8c/image.png',
+        ),
+        isNull,
+      );
+      expect(mockLogger.recordedErrors, isEmpty);
+      expect(mockLogger.recordedWarnings, isNotEmpty);
+
+      final clientErroEstado = MockClient(
+        (_) async => throw StateError('Falha inesperada de estado HTTP'),
+      );
+      final networkErro = SyncNetwork(
+        ClienteHttpAresta.paraTestes(clientErroEstado),
+        Duration.zero,
+      );
+      expect(
+        await networkErro.downloadFile(
+          'https://serving.arestaclimb.com/v4/image.png',
+          retries: 1,
+        ),
+        isNull,
+      );
+      expect(mockLogger.recordedErrors, isNotEmpty);
     });
   });
 }

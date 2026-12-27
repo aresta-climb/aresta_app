@@ -21,7 +21,7 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_common_ffi.dart';
-import '../mocks/mock_telemetria.dart';
+import '../fakes/telemetria_service_fake.dart';
 
 class MockPathProviderPlatform extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
@@ -46,11 +46,11 @@ void main() {
     late RepositorioCatalogo repoCatalogo;
     late EditorDeCroqui editor;
     late Directory tempDir;
-    late MockTelemetryService mockTelemetry;
+    late TelemetriaServiceFake mockTelemetry;
 
     setUp(() {
       SharedPreferences.setMockInitialValues({});
-      mockTelemetry = MockTelemetryService();
+      mockTelemetry = TelemetriaServiceFake();
       TelemetryService.instance = mockTelemetry;
       tempDir = Directory.systemTemp.createTempSync('global_search_test_');
       PathProviderPlatform.instance = MockPathProviderPlatform(tempDir.path);

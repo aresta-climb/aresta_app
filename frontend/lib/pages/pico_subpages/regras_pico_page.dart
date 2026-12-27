@@ -15,8 +15,8 @@ import '../../widgets/traducao/selo_transparencia_traducao.dart';
 
 /// Subpágina declarativa (Dumb UI) que exibe o conteúdo base opcional de
 /// `Croqui.paginas.regras.conteudo` inline no topo seguido pelas subpáginas de
-/// `Croqui.paginas.regras.subpaginas` na ordem do Protobuf via [SubpaginasPicoViewModel] e [AppNav].
-class RegrasPicoPage extends StatelessWidget {
+/// `Croqui.paginas.regras.subpaginas` gerenciando o ciclo de vida de [SubpaginasPicoViewModel].
+class RegrasPicoPage extends StatefulWidget {
   /// Dados gerais do pico.
   final Pico pico;
 
@@ -38,14 +38,60 @@ class RegrasPicoPage extends StatelessWidget {
   });
 
   @override
+  State<RegrasPicoPage> createState() => _RegrasPicoPageState();
+}
+
+class _RegrasPicoPageState extends State<RegrasPicoPage> {
+  late SubpaginasPicoViewModel _viewModel;
+  bool _gerenciaViewModel = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _vincularViewModel();
+  }
+
+  @override
+  void didUpdateWidget(covariant RegrasPicoPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final mudouDependenciasProprias = _gerenciaViewModel &&
+        (widget.cragId != oldWidget.cragId ||
+            widget.pico != oldWidget.pico ||
+            widget.croqui != oldWidget.croqui);
+    if (widget.viewModel != oldWidget.viewModel || mudouDependenciasProprias) {
+      if (_gerenciaViewModel) {
+        _viewModel.dispose();
+      }
+      _vincularViewModel();
+    }
+  }
+
+  void _vincularViewModel() {
+    if (widget.viewModel != null) {
+      _viewModel = widget.viewModel!;
+      _gerenciaViewModel = false;
+    } else {
+      _viewModel = SubpaginasPicoViewModel(
+        pico: widget.pico,
+        cragId: widget.cragId,
+        croqui: widget.croqui,
+      );
+      _gerenciaViewModel = true;
+    }
+    _viewModel.garantirTraducaoCarregada();
+  }
+
+  @override
+  void dispose() {
+    if (_gerenciaViewModel) {
+      _viewModel.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final vm = viewModel ??
-        SubpaginasPicoViewModel(
-          pico: pico,
-          cragId: cragId,
-          croqui: croqui,
-        );
-    vm.garantirTraducaoCarregada();
+    final vm = _viewModel;
 
     return ListenableBuilder(
       listenable: Listenable.merge([
@@ -59,7 +105,7 @@ class RegrasPicoPage extends StatelessWidget {
           appBar: buildCommonAppBar(
             context,
             context.textos.pico.regrasTitulo,
-            subtitle: pico.nome,
+            subtitle: widget.pico.nome,
             backgroundColor: context.colors.deepBasalt,
             foregroundColor: context.colors.chalkWhite,
           ),
@@ -87,7 +133,7 @@ class RegrasPicoPage extends StatelessWidget {
                 if (vm.exibirConteudoBaseRegras) ...[
                   OfflineMarkdown(
                     data: vm.conteudoBaseRegras,
-                    cragId: cragId,
+                    cragId: widget.cragId,
                   ),
                   const SizedBox(height: 24),
                 ],
@@ -104,9 +150,9 @@ class RegrasPicoPage extends StatelessWidget {
                       context,
                       titulo: pagina.titulo,
                       conteudo: pagina.conteudo.conteudo,
-                      cragId: cragId,
+                      cragId: widget.cragId,
                       icone: Icons.warning_amber_rounded,
-                      croqui: croqui,
+                      croqui: widget.croqui,
                       entidadeUid: pagina.uid,
                       campoTitulo: CamposTraducaoCroqui.titulo,
                       campoConteudo: CamposTraducaoCroqui.conteudo,

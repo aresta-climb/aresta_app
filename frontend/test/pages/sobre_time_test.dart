@@ -19,7 +19,7 @@ import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/widgets/fundo_campo_estrelas.dart';
 import 'package:frontend/widgets/sobre_time/secao_creditos_mantenedores_croqui.dart';
-import '../mocks/mock_telemetria.dart';
+import '../fakes/telemetria_service_fake.dart';
 
 class _RemoteConfigFake extends Fake implements RemoteConfigService {
   @override
@@ -39,11 +39,11 @@ class _UrlLauncherFake extends Fake
 }
 
 void main() {
-  late MockTelemetryService telemetria;
+  late TelemetriaServiceFake telemetria;
   late _UrlLauncherFake launcher;
 
   setUp(() {
-    telemetria = MockTelemetryService();
+    telemetria = TelemetriaServiceFake();
     TelemetryService.instance = telemetria;
     launcher = _UrlLauncherFake();
     UrlLauncherPlatform.instance = launcher;

@@ -1,80 +1,17 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
-import 'dart:isolate';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
-import 'package:flutter/services.dart';
+import 'dart:typed_data';
+import 'dart:ui' show Offset;
 
 import '../../data/modelos/modelos_rede_viaria_aresta.dart';
 import '../../utils/codificador_malha_binaria.dart';
 
 export '../../data/modelos/modelos_rede_viaria_aresta.dart';
 
-/// Carregador e cache em RAM da textura esférica equiretangular NASA Blue Marble (`LODs 0–1`).
-abstract final class TexturaGloboNasa {
-  static const String caminhoAssetPadrao =
-      'assets/geometria/textura_globo_nasa.jpg';
-  static ui.Image? _cacheMemoria;
-  static Future<ui.Image>? _carregamentoEmVoo;
-
-  /// Retorna a imagem já decodificada em GPU/RAM para pintura instantânea sem piscar.
-  static ui.Image? get cacheMemoria => _cacheMemoria;
-
-  /// Decodifica a textura equiretangular do pacote de assets mantendo sua resolução nativa `4096x2048` por padrão.
-  static Future<ui.Image> carregarDoAssetBundle({
-    AssetBundle? bundle,
-    bool usarCache = true,
-    int? larguraAlvo,
-  }) {
-    if (usarCache && _cacheMemoria != null) {
-      return Future<ui.Image>.value(_cacheMemoria!);
-    }
-    if (usarCache && _carregamentoEmVoo != null) {
-      return _carregamentoEmVoo!;
-    }
-    final futuro = _decodificarTextura(
-      bundle: bundle,
-      usarCache: usarCache,
-      larguraAlvo: larguraAlvo,
-    );
-    if (usarCache) {
-      _carregamentoEmVoo = futuro.whenComplete(() => _carregamentoEmVoo = null);
-      return _carregamentoEmVoo!;
-    }
-    return futuro;
-  }
-
-  static Future<ui.Image> _decodificarTextura({
-    AssetBundle? bundle,
-    required bool usarCache,
-    int? larguraAlvo,
-  }) async {
-    final dados = await (bundle ?? rootBundle).load(caminhoAssetPadrao);
-    final codec = await ui.instantiateImageCodec(
-      dados.buffer.asUint8List(dados.offsetInBytes, dados.lengthInBytes),
-      targetWidth: larguraAlvo,
-    );
-    try {
-      final quadro = await codec.getNextFrame();
-      if (usarCache) {
-        _cacheMemoria = quadro.image;
-      }
-      return quadro.image;
-    } finally {
-      codec.dispose();
-    }
-  }
-}
-
 /// Malha geográfica offline imutável dos continentes, contorno brasileiro, 27 UFs, cidades IBGE e rodovias.
 class MalhaGeograficaGlobo {
-  static const String caminhoAssetPadrao =
-      'assets/geometria/malha_globo_brasil.bin';
-  static MalhaGeograficaGlobo? _cacheMemoria;
-
-  /// Retorna a malha geográfica já decodificada em RAM, evitando flash inicial ao reabrir a aba.
-  static MalhaGeograficaGlobo? get cacheMemoria => _cacheMemoria;
   static final Expando<Uint8List> _cacheBitmaskTerra = Expando<Uint8List>(
     'BitmaskTerraOceanoMalhaGlobo',
   );
@@ -117,26 +54,9 @@ class MalhaGeograficaGlobo {
         bitmaskPrecomputado: _bitmaskPrecomputado ?? _cacheBitmaskTerra[this],
       );
 
-  /// Carrega e decodifica o ativo binário compacto em `Isolate.run`, mantendo cache em RAM sem pausas de GC.
-  static Future<MalhaGeograficaGlobo> carregarDoAssetBundle({
-    AssetBundle? bundle,
-    bool usarCache = true,
-  }) async {
-    if (usarCache && _cacheMemoria != null) {
-      return _cacheMemoria!;
-    }
-    final bd = await (bundle ?? rootBundle).load(caminhoAssetPadrao);
-    final bytes = bd.buffer.asUint8List(bd.offsetInBytes, bd.lengthInBytes);
-    final decodificada = await Isolate.run(
-      () => _decodificarBinarioEmIsolate(bytes),
-    );
-    if (usarCache) {
-      _cacheMemoria = decodificada;
-    }
-    return decodificada;
-  }
-
-  static MalhaGeograficaGlobo _decodificarBinarioEmIsolate(Uint8List bytes) {
+  /// Decodifica puramente uma instância imutável de [MalhaGeograficaGlobo] (com bitmask `O(1)`
+  /// terra/oceano pré-computado) a partir dos bytes brutos do asset binário.
+  factory MalhaGeograficaGlobo.decodificarBinario(Uint8List bytes) {
     final d = CodificadorMalhaBinaria.decodificarMalhaGlobo(bytes);
     final provisoria = MalhaGeograficaGlobo(
       continentes: d.continentes,

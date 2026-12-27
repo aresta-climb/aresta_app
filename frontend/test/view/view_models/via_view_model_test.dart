@@ -11,7 +11,7 @@ import 'package:frontend/services/compartilhamento/servico_compartilhamento.dart
 import 'package:frontend/view/view_models/via_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
-import '../../mocks/mock_telemetria.dart';
+import '../../fakes/telemetria_service_fake.dart';
 import '../../services/comunidade/repositorio_interacoes_via_fake.dart';
 import '../../services/plataforma_lancador_url_fake.dart';
 
@@ -466,7 +466,7 @@ void main() {
 
     // Comandos de compartilhamento, telemetria de croqui e resolução de croqui no ViewModel
     String? linkCompartilhado;
-    final telemetriaFake = MockTelemetryService();
+    final telemetriaFake = TelemetriaServiceFake();
     final vmComServicos = ViaViewModel(
       cragId: 'crag1',
       escalada: Escalada(

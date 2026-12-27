@@ -8,6 +8,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 
 import '../../data/modelos/modelos_relevo_topografico.dart';
+import '../../services/clima/carregador_ativos_globo.dart';
 import '../../services/clima/servico_elevacao_offline.dart';
 import '../../services/clima/servico_malha_viaria_offline.dart';
 import '../../services/firebase/app_logger.dart';
@@ -70,8 +71,8 @@ class CenaGloboExplorarViewModel extends ChangeNotifier {
     Future<ui.Image> Function()? carregarTextura,
     ServicoElevacaoOffline? servicoElevacao,
     ServicoMalhaViariaOffline? servicoMalhaViaria,
-  })  : _carregarMalha = carregarMalha ?? MalhaGeograficaGlobo.carregarDoAssetBundle,
-        _carregarTextura = carregarTextura ?? TexturaGloboNasa.carregarDoAssetBundle,
+  })  : _carregarMalha = carregarMalha ?? CarregadorAtivosGlobo.carregarMalha,
+        _carregarTextura = carregarTextura ?? CarregadorAtivosGlobo.carregarTexturaNasa,
         _servicoElevacao = servicoElevacao ?? ServicoElevacaoOffline.instancia,
         _servicoMalhaViaria = servicoMalhaViaria ?? ServicoMalhaViariaOffline.instancia {
     _cacheCurvas = CacheCurvasNivelGlobo(
@@ -83,8 +84,8 @@ class CenaGloboExplorarViewModel extends ChangeNotifier {
     if (lodInicialCamera >= ControladorCameraGlobo.limiarAtivacaoLuzViaria) {
       _alvoLuzViaria = _progressoLuzViaria = 1.0;
     }
-    _malha = carregarMalha == null ? MalhaGeograficaGlobo.cacheMemoria : null;
-    _texturaNasa = carregarTextura == null ? TexturaGloboNasa.cacheMemoria : null;
+    _malha = carregarMalha == null ? CarregadorAtivosGlobo.cacheMalhaMemoria : null;
+    _texturaNasa = carregarTextura == null ? CarregadorAtivosGlobo.cacheTexturaMemoria : null;
     _aplicarSnapshotViarioSeDisponivel(notificar: false);
     _servicoElevacao.addListener(_aoAtualizarTilesElevacao);
     _servicoMalhaViaria.addListener(_aoAtualizarMalhaViaria);

@@ -9,7 +9,6 @@ import '../i18n/generated/strings.g.dart';
 import '../idioma/controlador_idioma_app.dart';
 import '../main.dart';
 import '../navigation/arvore_navegacao.dart';
-import '../services/firebase/remote_config.dart';
 import '../theme/cores_app.dart';
 import '../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../view/function_library/sobre_time_functions.dart';
@@ -339,7 +338,7 @@ class _SobreTimePageState extends State<SobreTimePage>
                     onHighlightChanged: (ativo) =>
                         setState(() => _discordPressionado = ativo),
                     onTap: () => abrirLinkSobreTime(
-                      RemoteConfigService.instance.discordCommunityUrl,
+                      _viewModel.urlComunidadeDiscord,
                       'Discord',
                     ),
                     child: Container(

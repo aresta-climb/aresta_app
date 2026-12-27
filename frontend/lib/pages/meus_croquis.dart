@@ -65,6 +65,24 @@ class _MeusCroquisPageState extends State<MeusCroquisPage> {
     }
   }
 
+  Future<void> _abrirCroquiSalvo(String cragId) async {
+    final resultado = await _viewModel.abrirCroqui(cragId);
+    if (!mounted) return;
+    if (resultado.sucesso) {
+      AppNav.toPico(
+        context,
+        pico: resultado.pico!,
+        croqui: resultado.croqui!,
+        cragId: resultado.cragId,
+      );
+      await resultado.concluirTelemetriaPosNavegacao?.call();
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.textos.meus_croquis.croquisErroAbrir)),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<IdiomaApp>(
@@ -118,8 +136,10 @@ class _MeusCroquisPageState extends State<MeusCroquisPage> {
                           Icons.sync,
                           color: cores.ashGrey,
                         ),
-                        onPressed: () =>
-                            _viewModel.sincronizarManual(context),
+                        onPressed: () => executarSincronizacaoManualNaView(
+                          context,
+                          _viewModel.sincronizarManual,
+                        ),
                       ),
                       buildFeedbackButton(
                         context,
@@ -186,8 +206,7 @@ class _MeusCroquisPageState extends State<MeusCroquisPage> {
                           final CardCroquiViewModel dados = croquis[index];
                           return OfflineCragCard(
                             dados: dados,
-                            onAbrir: () =>
-                                _viewModel.abrirCroqui(context, dados.id),
+                            onAbrir: () => _abrirCroquiSalvo(dados.id),
                             onExcluir: () => _confirmarEExcluir(
                               dados.id,
                               dados.titulo,

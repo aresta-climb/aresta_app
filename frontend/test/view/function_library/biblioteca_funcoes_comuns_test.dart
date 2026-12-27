@@ -14,7 +14,7 @@ import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/application_managers/feedback/orquestrador_feedback.dart';
 import 'package:feedback/feedback.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
-import '../../mocks/mock_telemetria.dart';
+import '../../fakes/telemetria_service_fake.dart';
 import 'package:flutter/services.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/http/armazem_artefato_sha256.dart';
@@ -33,38 +33,46 @@ import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/widgets/navegacao/botao_voltar_com_retorno_inicio.dart';
 
-import 'package:mocktail/mocktail.dart';
-
-class MockDatasetRepository implements DatasetRepository {
-  @override
-  final ValueNotifier<TopoDataset?> activeDataset = ValueNotifier(
-    TopoDataset(availablePicos: [], downloadedPicos: [{}]),
+DatasetRepository _criarRepositorioComPicoBaixado() {
+  final repo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
+  repo.activeDataset.value = TopoDataset(
+    availablePicos: [],
+    downloadedPicos: [{}],
   );
-
-  @override
-  final EditorDeCroqui editorDeCroqui = EditorDeCroqui();
-  
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  return repo;
 }
 
-class MockSubmitFeedbackUseCase extends Mock implements SubmitFeedbackUseCase {}
-class MockBuildContext extends Mock implements BuildContext {}
+class _CasoUsoEnviarFeedbackRastreador extends SubmitFeedbackUseCase {
+  UserFeedback? ultimoFeedback;
+  int chamadas = 0;
 
-class MockSyncService implements SyncService {
+  @override
+  Future<void> execute(BuildContext context, UserFeedback feedback) async {
+    chamadas++;
+    ultimoFeedback = feedback;
+  }
+}
+
+class _SyncServiceControlado extends SyncService {
   bool networkDisabled = false;
   List<String> mockFailed = [];
   void Function()? onSyncIndex;
-  final ValueNotifier<SyncStatus> _status = ValueNotifier(SyncStatus.updated);
 
-  @override
-  SyncDinamicoService? syncDinamicoService;
+  _SyncServiceControlado(
+    DatasetRepository datasetRepository, {
+    super.syncDinamicoService,
+  }) : super(datasetRepository: datasetRepository) {
+    syncStatus.value = SyncStatus.updated;
+  }
 
   @override
   Future<bool> isNetworkDisabled() async => networkDisabled;
 
   @override
-  Future<List<String>> syncIndex({bool auto = true, bool forceBypassCache = false}) async {
+  Future<List<String>> syncIndex({
+    bool auto = true,
+    bool forceBypassCache = false,
+  }) async {
     onSyncIndex?.call();
     return mockFailed;
   }
@@ -72,40 +80,9 @@ class MockSyncService implements SyncService {
   @override
   Future<List<String>>? get tarefaMidiasEmSegundoPlano =>
       Future.value(mockFailed);
-
-  @override
-  ValueNotifier<SyncStatus> get syncStatus => _status;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void main() {
-  // safeString
-  // ---------------------------------------------------------------------------
-
-  group('safeString', () {
-    test('deve retornar a string do valor quando não nulo', () {
-      expect(safeString('Pedra Bonita'), 'Pedra Bonita');
-    });
-
-    test('deve retornar string vazia para valores nulos por padrão', () {
-      expect(safeString(null), '');
-    });
-
-    test('deve retornar o fallback especificado para valores nulos', () {
-      expect(safeString(null, fallback: 'Desconhecido'), 'Desconhecido');
-    });
-
-    test('deve converter números para string corretamente', () {
-      expect(safeString(42), '42');
-    });
-
-    test('deve converter booleans para string corretamente', () {
-      expect(safeString(true), 'true');
-    });
-  });
-
   // ---------------------------------------------------------------------------
   // isBoulderArea
   // ---------------------------------------------------------------------------
@@ -287,7 +264,7 @@ void main() {
       'NÃO deve mostrar SnackBar de erro se ESTIVER configurado (abre a UI)',
       (WidgetTester tester) async {
         FeedbackOrchestrator.debugIsConfiguredOverride = true;
-        final mockTelemetry = MockTelemetryService();
+        final mockTelemetry = TelemetriaServiceFake();
         TelemetryService.instance = mockTelemetry;
 
         await tester.pumpWidget(
@@ -335,7 +312,7 @@ void main() {
       WidgetTester tester,
     ) async {
       FeedbackOrchestrator.debugIsConfiguredOverride = true;
-      final mockTelemetry = MockTelemetryService();
+      final mockTelemetry = TelemetriaServiceFake();
       TelemetryService.instance = mockTelemetry;
 
       await tester.pumpWidget(
@@ -377,25 +354,35 @@ void main() {
       FeedbackOrchestrator.debugIsConfiguredOverride = null; // cleanup
     });
 
-    test('deve delegar para SubmitFeedbackUseCase em processFeedbackSubmission', () async {
-      registerFallbackValue(MockBuildContext());
-      registerFallbackValue(UserFeedback(text: '', screenshot: Uint8List(0)));
+    testWidgets('deve delegar para SubmitFeedbackUseCase em processFeedbackSubmission', (
+      WidgetTester tester,
+    ) async {
+      late BuildContext contextoCapturado;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) {
+              contextoCapturado = context;
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
 
-      final mockUseCase = MockSubmitFeedbackUseCase();
-      when(() => mockUseCase.execute(any(), any())).thenAnswer((_) async {});
-
+      final casoUsoRastreador = _CasoUsoEnviarFeedbackRastreador();
       final dummyFeedback = UserFeedback(
         text: 'Test text',
         screenshot: Uint8List(0),
       );
 
       await processFeedbackSubmission(
-        MockBuildContext(),
+        contextoCapturado,
         dummyFeedback,
-        useCase: mockUseCase,
+        useCase: casoUsoRastreador,
       );
 
-      verify(() => mockUseCase.execute(any(), dummyFeedback)).called(1);
+      expect(casoUsoRastreador.chamadas, 1);
+      expect(casoUsoRastreador.ultimoFeedback, same(dummyFeedback));
     });
   });
 
@@ -440,8 +427,8 @@ void main() {
 
 group('handleManualSync', () {
   testWidgets('deve exibir SnackBar de erro de rede se offline (isNetworkDisabled = true)', (WidgetTester tester) async {
-    final mockSync = MockSyncService();
-    final mockRepo = MockDatasetRepository();
+    final mockRepo = _criarRepositorioComPicoBaixado();
+    final mockSync = _SyncServiceControlado(mockRepo);
     mockSync.networkDisabled = true;
 
     await tester.pumpWidget(MaterialApp(
@@ -462,9 +449,9 @@ group('handleManualSync', () {
   });
 
   testWidgets('deve exibir SnackBar de offline se syncStatus for offline', (WidgetTester tester) async {
-    final mockSync = MockSyncService();
-    final mockRepo = MockDatasetRepository();
-    mockSync._status.value = SyncStatus.offline;
+    final mockRepo = _criarRepositorioComPicoBaixado();
+    final mockSync = _SyncServiceControlado(mockRepo);
+    mockSync.syncStatus.value = SyncStatus.offline;
 
     await tester.pumpWidget(MaterialApp(
       theme: ThemeData(extensions: const [AppColors.light]),
@@ -485,10 +472,10 @@ group('handleManualSync', () {
   });
 
   testWidgets('deve exibir SnackBar de falhas se failed.isNotEmpty', (WidgetTester tester) async {
-    final mockSync = MockSyncService();
-    final mockRepo = MockDatasetRepository();
+    final mockRepo = _criarRepositorioComPicoBaixado();
+    final mockSync = _SyncServiceControlado(mockRepo);
     mockSync.mockFailed = ['Croqui 1'];
-    mockSync._status.value = SyncStatus.updated;
+    mockSync.syncStatus.value = SyncStatus.updated;
 
     await tester.pumpWidget(MaterialApp(
       theme: ThemeData(extensions: const [AppColors.light]),
@@ -509,13 +496,13 @@ group('handleManualSync', () {
   });
 
   testWidgets('deve exibir SnackBar de sucesso se status for updated', (WidgetTester tester) async {
-    final mockSync = MockSyncService();
-    final mockRepo = MockDatasetRepository();
+    final mockRepo = _criarRepositorioComPicoBaixado();
+    final mockSync = _SyncServiceControlado(mockRepo);
     mockRepo.activeDataset.value = TopoDataset(
       availablePicos: [],
       downloadedPicos: [{'id': 'pico_1', 'nome': 'Pico 1'}],
     );
-    mockSync._status.value = SyncStatus.justUpdated;
+    mockSync.syncStatus.value = SyncStatus.justUpdated;
 
     await tester.pumpWidget(MaterialApp(
       theme: ThemeData(extensions: const [AppColors.light]),
@@ -536,13 +523,13 @@ group('handleManualSync', () {
   });
 
   testWidgets('quando downloadedPicos for vazio e status for justUpdated, deve exibir Catálogo atualizado com sucesso!', (WidgetTester tester) async {
-    final mockSync = MockSyncService();
-    final mockRepo = MockDatasetRepository();
+    final mockRepo = _criarRepositorioComPicoBaixado();
+    final mockSync = _SyncServiceControlado(mockRepo);
     mockRepo.activeDataset.value = TopoDataset(
       availablePicos: [],
       downloadedPicos: [],
     );
-    mockSync._status.value = SyncStatus.justUpdated;
+    mockSync.syncStatus.value = SyncStatus.justUpdated;
 
     await tester.pumpWidget(MaterialApp(
       theme: ThemeData(extensions: const [AppColors.light]),
@@ -563,13 +550,13 @@ group('handleManualSync', () {
   });
 
   testWidgets('quando downloadedPicos for vazio e status for noNewUpdates, deve exibir Catálogo já está atualizado.', (WidgetTester tester) async {
-    final mockSync = MockSyncService();
-    final mockRepo = MockDatasetRepository();
+    final mockRepo = _criarRepositorioComPicoBaixado();
+    final mockSync = _SyncServiceControlado(mockRepo);
     mockRepo.activeDataset.value = TopoDataset(
       availablePicos: [],
       downloadedPicos: [],
     );
-    mockSync._status.value = SyncStatus.noNewUpdates;
+    mockSync.syncStatus.value = SyncStatus.noNewUpdates;
 
     await tester.pumpWidget(MaterialApp(
       theme: ThemeData(extensions: const [AppColors.light]),
@@ -590,13 +577,13 @@ group('handleManualSync', () {
   });
 
   testWidgets('não deve exibir SnackBar de resultado quando a sessão experimental expira e é encerrada durante handleManualSync', (WidgetTester tester) async {
-    final mockSync = MockSyncService();
-    final mockRepo = MockDatasetRepository();
+    final mockRepo = _criarRepositorioComPicoBaixado();
+    final mockSync = _SyncServiceControlado(mockRepo);
     mockRepo.editorDeCroqui.isExperimentalMode.value = true;
     mockSync.onSyncIndex = () {
       // Simula o encerramento automático da sessão experimental durante o syncIndex
       mockRepo.editorDeCroqui.isExperimentalMode.value = false;
-      mockSync._status.value = SyncStatus.updated;
+      mockSync.syncStatus.value = SyncStatus.updated;
     };
 
     await tester.pumpWidget(MaterialApp(
@@ -666,7 +653,7 @@ group('handleManualSync', () {
   testWidgets(
     'buildPrimaryBottomNav renderiza 4 abas (INÍCIO, EXPLORAR, COMUNIDADE e PERFIL, sem CROQUIS), registra telemetria e aciona toque longo na aba Perfil',
     (WidgetTester tester) async {
-      final mockTelemetry = MockTelemetryService();
+      final mockTelemetry = TelemetriaServiceFake();
       TelemetryService.instance = mockTelemetry;
       int? abaTocada;
       var acionouLongoPerfil = false;
@@ -754,8 +741,11 @@ group('handleManualSync', () {
       );
       addTearDown(syncDinamico.dispose);
 
-      final repo = MockDatasetRepository();
-      final sync = MockSyncService()..syncDinamicoService = syncDinamico;
+      final repo = _criarRepositorioComPicoBaixado();
+      final sync = _SyncServiceControlado(
+        repo,
+        syncDinamicoService: syncDinamico,
+      );
 
       late BuildContext capturedContext;
       await tester.pumpWidget(

@@ -38,7 +38,7 @@ import 'package:frontend/theme/temas.dart';
 import 'package:frontend/widgets/portao_conta_exclusao_agendada.dart';
 import '../../fakes/cliente_clima_altimetria_fake.dart';
 import '../../fakes/seletor_foto_perfil_fake.dart';
-import '../../mocks/mock_geolocator_platform.dart';
+import '../../fakes/geolocator_platform_fake.dart';
 import '../autenticacao/servico_autenticacao_fake.dart';
 import '../../../tool/release_tools/servidor_smoke_ci.dart';
 
@@ -78,7 +78,7 @@ void main() {
     ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
     tempDir = Directory.systemTemp.createTempSync('smoke_executor_aresta_');
     PathProviderPlatform.instance = _PathProviderTemp(tempDir.path);
-    GeolocatorPlatform.instance = MockGeolocatorPlatform();
+    GeolocatorPlatform.instance = GeolocatorPlatformFake();
   });
 
   tearDown(() {

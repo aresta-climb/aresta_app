@@ -13,7 +13,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
-import '../mocks/mock_telemetria.dart';
+import '../fakes/telemetria_service_fake.dart';
 
 class _FakeUrlLauncherTermos extends UrlLauncherPlatform {
   bool retornarFalso = false;
@@ -57,7 +57,7 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
-    TelemetryService.instance = MockTelemetryService();
+    TelemetryService.instance = TelemetriaServiceFake();
   });
 
   tearDown(() {
@@ -174,7 +174,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final telemetry = TelemetryService.instance as MockTelemetryService;
+      final telemetry = TelemetryService.instance as TelemetriaServiceFake;
       telemetry.clear();
 
       final markdownWidget = tester.widget<MarkdownBody>(

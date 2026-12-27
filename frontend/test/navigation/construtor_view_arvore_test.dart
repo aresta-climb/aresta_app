@@ -17,7 +17,6 @@ import 'package:frontend/data/modelos/tipo_escalada.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/navigation/construtor_reativo_pagina.dart';
 import 'package:frontend/navigation/construtor_view_arvore.dart';
-import 'package:frontend/pages/gps.dart';
 import 'package:frontend/pages/mapa_global.dart';
 import 'package:frontend/pages/pico.dart';
 import 'package:frontend/pages/setor.dart';
@@ -88,16 +87,6 @@ void main() {
           tempDir.deleteSync(recursive: true);
         } catch (_) {}
       }
-    });
-
-    testWidgets('resolve GPSNode para GPSPage', (tester) async {
-      final widget = construirPaginaParaNo(
-        node: const GPSNode(cragId: 'pico_1', parent: HomeNode()),
-        datasetRepo: repo,
-        syncService: syncService,
-      );
-
-      expect(widget, isA<GPSPage>());
     });
 
     testWidgets('resolve SettingsNode para SettingsPage', (tester) async {

@@ -11,6 +11,7 @@ import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/theme/cores_app.dart';
+import 'package:frontend/view/view_models/subpaginas_pico_view_model.dart';
 
 void main() {
   group('RegrasPicoPage', () {
@@ -92,6 +93,52 @@ void main() {
         expect(textNode.title, equals('Acesso à Propriedade Privada'));
         expect(textNode.content, equals('Respeite as porteiras.'));
         expect(textNode.cragId, equals('pedra_grande'));
+      },
+    );
+
+    testWidgets(
+      'gerencia ciclo de vida do ViewModel em initState, didUpdateWidget e dispose',
+      (tester) async {
+        final vmExterno = SubpaginasPicoViewModel(
+          pico: Pico()..nome = 'P2',
+          cragId: 'p2',
+          croqui: Croqui(),
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData(extensions: const [AppColors.dark]),
+            home: RegrasPicoPage(
+              pico: Pico()..nome = 'P1',
+              cragId: 'p1',
+              croqui: Croqui(),
+            ),
+          ),
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData(extensions: const [AppColors.dark]),
+            home: RegrasPicoPage(
+              pico: Pico()..nome = 'P2',
+              cragId: 'p2',
+              croqui: Croqui(),
+            ),
+          ),
+        );
+        expect(find.text('P2'), findsOneWidget);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData(extensions: const [AppColors.dark]),
+            home: RegrasPicoPage(
+              pico: Pico()..nome = 'P2',
+              cragId: 'p2',
+              croqui: Croqui(),
+              viewModel: vmExterno,
+            ),
+          ),
+        );
+        await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
+        expect(vmExterno.descartado, isFalse);
       },
     );
   });

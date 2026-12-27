@@ -1,0 +1,95 @@
+// SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+// SPDX-License-Identifier: MPL-2.0
+
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/services/editor_croqui.dart';
+import 'package:frontend/services/firebase/telemetria.dart';
+import 'package:frontend/services/repositorio_dataset.dart';
+import 'package:frontend/theme/cores_app.dart';
+import 'package:frontend/widgets/configuracoes/dialogo_conexao_editor.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../fakes/telemetria_service_fake.dart';
+
+class _PathProviderTemp extends PathProviderPlatform
+    with MockPlatformInterfaceMixin {
+  final String path;
+  _PathProviderTemp(this.path);
+
+  @override
+  Future<String?> getApplicationDocumentsPath() async => path;
+  @override
+  Future<String?> getApplicationSupportPath() async => path;
+  @override
+  Future<String?> getTemporaryPath() async => path;
+}
+
+void main() {
+  late Directory dirTemp;
+  late DatasetRepository repo;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    TelemetryService.instance = TelemetriaServiceFake();
+    dirTemp = await Directory.systemTemp.createTemp('dialogo_editor_test_');
+    PathProviderPlatform.instance = _PathProviderTemp(dirTemp.path);
+    repo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
+  });
+
+  tearDown(() async {
+    await repo.repositorioCatalogo.fechar();
+    TelemetryService.resetForTesting();
+    if (await dirTemp.exists()) {
+      await dirTemp.delete(recursive: true);
+    }
+  });
+
+  testWidgets(
+    'mostrarDialogConexao normaliza URLs, exibe DialogoConexaoEditor, permite cancelar e aciona scanner QR injetado',
+    (tester) async {
+      expect(normalizeEditorUrl('192.168.0.5:8156'), 'http://192.168.0.5:8156');
+      expect(normalizeEditorUrl('previa.arestaclimb.com/abc'), 'https://previa.arestaclimb.com/abc');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () => mostrarDialogConexao(
+                  context,
+                  repo,
+                  titulo: 'Conectar Teste',
+                  construtorScannerQr: (ctx) => Scaffold(
+                    body: ElevatedButton(
+                      onPressed: () => Navigator.of(ctx).pop(''),
+                      child: const Text('Fechar QR'),
+                    ),
+                  ),
+                ),
+                child: const Text('Abrir Diálogo'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Abrir Diálogo'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Conectar Teste'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.qr_code_scanner));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Fechar QR'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(TextButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Conectar Teste'), findsNothing);
+    },
+  );
+}

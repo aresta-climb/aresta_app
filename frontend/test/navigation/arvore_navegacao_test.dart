@@ -202,11 +202,6 @@ void main() {
       );
     });
 
-    test('GPSNode toString()', () {
-      const node = GPSNode(cragId: 'pico_santuario', parent: HomeNode());
-      expect(node.toString(), 'GPSNode(pico_santuario)');
-    });
-
     test('ControlesNode rotuloAmigavel, obterCaminhoCurto e copyWithMergedAncestor', () {
       final root = HomeNode();
       final picoNode = PicoNode(cragId: 'pedra_bela', parent: root);

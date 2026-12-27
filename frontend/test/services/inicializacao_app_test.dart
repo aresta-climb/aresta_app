@@ -4,17 +4,16 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:app_links/app_links.dart';
+import 'package:app_links_platform_interface/app_links_platform_interface.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:mocktail/mocktail.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:workmanager/workmanager.dart';
 
 import 'package:frontend/aresta_api/openapi/generated/dart/catalogo.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
@@ -41,13 +40,11 @@ import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/preferencias/controlador_exploracao_clima_beta.dart';
 import 'package:frontend/services/inicializacao_app.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
-import '../mocks/mock_app_logger.dart';
-import '../mocks/mock_telemetria.dart';
+import '../fakes/app_links_platform_fake.dart';
+import '../fakes/app_logger_fake.dart';
+import '../fakes/telemetria_service_fake.dart';
+import '../fakes/workmanager_fake.dart';
 import 'autenticacao/servico_autenticacao_fake.dart';
-
-class _MockWorkmanager extends Mock implements Workmanager {}
-
-class _MockAppLinks extends Mock implements AppLinks {}
 
 class _PathProviderInicializacaoFake extends Fake
     with MockPlatformInterfaceMixin
@@ -85,7 +82,7 @@ void main() {
     PathProviderPlatform.instance = _PathProviderInicializacaoFake(
       dirTemp.path,
     );
-    TelemetryService.instance = MockTelemetryService();
+    TelemetryService.instance = TelemetriaServiceFake();
   });
 
   tearDown(() async {
@@ -223,7 +220,7 @@ void main() {
   });
 
   group('Serviços e Foreground Takeover (setupAppServices)', () {
-    late _MockWorkmanager mockWorkmanager;
+    late WorkmanagerFake workmanagerFake;
     late EditorDeCroqui editor;
     late DatasetRepository datasetRepo;
     late SyncService syncService;
@@ -231,10 +228,7 @@ void main() {
     int chamadasIndice = 0;
 
     setUp(() async {
-      mockWorkmanager = _MockWorkmanager();
-      when(
-        () => mockWorkmanager.cancelByUniqueName(any()),
-      ).thenAnswer((_) async {});
+      workmanagerFake = WorkmanagerFake();
 
       chamadasIndice = 0;
       servidor = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -282,13 +276,11 @@ void main() {
         final result = await setupAppServices(
           datasetRepo,
           syncService,
-          workmanager: mockWorkmanager,
+          workmanager: workmanagerFake,
         );
         await Future<void>.delayed(const Duration(milliseconds: 50));
 
-        verify(
-          () => mockWorkmanager.cancelByUniqueName('migracao_pos_update'),
-        ).called(1);
+        expect(workmanagerFake.nomesUnicosCancelados, ['migracao_pos_update']);
         expect(result, isFalse);
         expect(chamadasIndice, equals(1));
       },
@@ -305,13 +297,11 @@ void main() {
         final result = await setupAppServices(
           datasetRepo,
           syncService,
-          workmanager: mockWorkmanager,
+          workmanager: workmanagerFake,
         );
         await Future<void>.delayed(const Duration(milliseconds: 50));
 
-        verify(
-          () => mockWorkmanager.cancelByUniqueName('migracao_pos_update'),
-        ).called(1);
+        expect(workmanagerFake.nomesUnicosCancelados, ['migracao_pos_update']);
         expect(result, isTrue);
         expect(chamadasIndice, equals(0));
       },
@@ -336,7 +326,7 @@ void main() {
         await setupAppServices(
           datasetRepo,
           syncService,
-          workmanager: mockWorkmanager,
+          workmanager: workmanagerFake,
         );
 
         expect(
@@ -378,7 +368,7 @@ void main() {
           setupAppServices(
             datasetRepo,
             syncService,
-            workmanager: mockWorkmanager,
+            workmanager: workmanagerFake,
           ),
           throwsA(isA<StateError>()),
         );
@@ -591,9 +581,19 @@ void main() {
   group(
     'Resolução de Destino Inicial no Cold Start (resolverDestinoInicialColdStart)',
     () {
+      late AppLinksPlatformFake appLinksPlatformFake;
+
+      setUp(() {
+        appLinksPlatformFake = AppLinksPlatformFake();
+        AppLinksPlatform.instance = appLinksPlatformFake;
+      });
+
+      tearDown(() {
+        appLinksPlatformFake.dispose();
+      });
+
       test('retorna HomeNode quando getInitialLink retorna null', () async {
-        final mockAppLinks = _MockAppLinks();
-        when(() => mockAppLinks.getInitialLink()).thenAnswer((_) async => null);
+        appLinksPlatformFake.initialLink = null;
 
         final editor = EditorDeCroqui();
         final repo = DatasetRepository(editorDeCroqui: editor);
@@ -601,7 +601,7 @@ void main() {
 
         final resultado = await resolverDestinoInicialColdStart(
           repo,
-          appLinks: mockAppLinks,
+          appLinks: AppLinks(),
         );
 
         expect(resultado.treeController.currentNode, isA<HomeNode>());
@@ -612,11 +612,8 @@ void main() {
       test(
         'resolve link inicial de Cold Start posicionando o controlador diretamente no nó alvo',
         () async {
-          final mockAppLinks = _MockAppLinks();
           final uri = Uri.parse('https://aresta.cc/pQ9mRt2Kx1Vw8L');
-          when(
-            () => mockAppLinks.getInitialLink(),
-          ).thenAnswer((_) async => uri);
+          appLinksPlatformFake.initialLink = uri;
 
           final editor = EditorDeCroqui();
           final repo = DatasetRepository(editorDeCroqui: editor);
@@ -639,7 +636,7 @@ void main() {
 
           final resultado = await resolverDestinoInicialColdStart(
             repo,
-            appLinks: mockAppLinks,
+            appLinks: AppLinks(),
           );
 
           expect(resultado.treeController.currentNode, isA<PicoNode>());
@@ -655,11 +652,8 @@ void main() {
       test(
         'captura mensagemAvisoInicial quando o UID do link inicial não for encontrado e trata exceção de getInitialLink graciosamente',
         () async {
-          final mockAppLinks = _MockAppLinks();
           final uri = Uri.parse('https://aresta.cc/z9zzZzZzZzZzZz');
-          when(
-            () => mockAppLinks.getInitialLink(),
-          ).thenAnswer((_) async => uri);
+          appLinksPlatformFake.initialLink = uri;
 
           final editor = EditorDeCroqui();
           final repo = DatasetRepository(editorDeCroqui: editor);
@@ -671,7 +665,7 @@ void main() {
 
           final resultado = await resolverDestinoInicialColdStart(
             repo,
-            appLinks: mockAppLinks,
+            appLinks: AppLinks(),
           );
 
           expect(resultado.treeController.currentNode, isA<HomeNode>());
@@ -679,12 +673,10 @@ void main() {
           expect(resultado.mensagemAvisoInicial, contains('z9zzZzZzZzZzZz'));
 
           // Também trata exceção de getInitialLink retornando HomeNode sem falhar
-          when(
-            () => mockAppLinks.getInitialLink(),
-          ).thenThrow(Exception('Falha canal nativo'));
+          appLinksPlatformFake.erroLinkInicial = Exception('Falha canal nativo');
           final resultadoErro = await resolverDestinoInicialColdStart(
             repo,
-            appLinks: mockAppLinks,
+            appLinks: AppLinks(),
           );
           expect(resultadoErro.treeController.currentNode, isA<HomeNode>());
           expect(resultadoErro.linkInicialProcessado, isNull);
@@ -694,11 +686,8 @@ void main() {
       test(
         'captura itemSemConexaoInicial quando o croqui do link inicial não está baixado e o dispositivo está sem conexão',
         () async {
-          final mockAppLinks = _MockAppLinks();
           final uri = Uri.parse('https://aresta.cc/uidViaColdOff1');
-          when(
-            () => mockAppLinks.getInitialLink(),
-          ).thenAnswer((_) async => uri);
+          appLinksPlatformFake.initialLink = uri;
 
           final editor = EditorDeCroqui();
           final catalogo = RepositorioCatalogo(
@@ -745,7 +734,7 @@ void main() {
 
           final resultado = await resolverDestinoInicialColdStart(
             repo,
-            appLinks: mockAppLinks,
+            appLinks: AppLinks(),
           );
 
           expect(resultado.treeController.currentNode, isA<HomeNode>());
@@ -763,14 +752,11 @@ void main() {
       test(
         'resolverDestinoInicialColdStart encerra graciosamente mesmo sob erro de getInitialLink',
         () async {
-          final mockLogger = MockAppLogger();
+          final mockLogger = AppLoggerFake();
           AppLogger.instance = mockLogger;
           addTearDown(AppLogger.resetForTesting);
 
-          final mockAppLinks = _MockAppLinks();
-          when(
-            () => mockAppLinks.getInitialLink(),
-          ).thenThrow(Exception('Falha de canal'));
+          appLinksPlatformFake.erroLinkInicial = Exception('Falha de canal');
 
           final editor = EditorDeCroqui();
           final repo = DatasetRepository(editorDeCroqui: editor);
@@ -778,7 +764,7 @@ void main() {
 
           final resultado = await resolverDestinoInicialColdStart(
             repo,
-            appLinks: mockAppLinks,
+            appLinks: AppLinks(),
           );
 
           expect(resultado.treeController.currentNode, isA<HomeNode>());
@@ -1113,8 +1099,7 @@ void main() {
           RepositorioInteracoesViaMemoria.redefinirParaTestes();
         });
 
-        final wm = _MockWorkmanager();
-        when(() => wm.cancelByUniqueName(any())).thenAnswer((_) async {});
+        final wm = WorkmanagerFake();
         final editor = EditorDeCroqui();
         final repo = DatasetRepository(editorDeCroqui: editor);
         final sync = SyncService(
@@ -1169,11 +1154,10 @@ void main() {
     test(
       'resolverDestinoInicialColdStart ignora deep links antes do aceite vigente dos Termos e retém prévia experimental após aceite',
       () async {
-        final mockAppLinks = _MockAppLinks();
         final uriPrevia = Uri.parse('https://previa.arestaclimb.com/k9x2-p83a');
-        when(
-          () => mockAppLinks.getInitialLink(),
-        ).thenAnswer((_) async => uriPrevia);
+        final appLinksFake = AppLinksPlatformFake()..initialLink = uriPrevia;
+        AppLinksPlatform.instance = appLinksFake;
+        addTearDown(appLinksFake.dispose);
 
         final editor = EditorDeCroqui();
         final repo = DatasetRepository(editorDeCroqui: editor);
@@ -1182,7 +1166,7 @@ void main() {
         // Termos pendentes: não consome nem processa link inicial
         final resultadoSemTermos = await resolverDestinoInicialColdStart(
           repo,
-          appLinks: mockAppLinks,
+          appLinks: AppLinks(),
           acceptedLegalVersion: 0,
           versaoLegalExigida: 2,
         );
@@ -1192,7 +1176,7 @@ void main() {
         // Termos aceitos: retém prévia experimental para confirmação pós-frame
         final resultado = await resolverDestinoInicialColdStart(
           repo,
-          appLinks: mockAppLinks,
+          appLinks: AppLinks(),
           acceptedLegalVersion: 2,
           versaoLegalExigida: 2,
         );

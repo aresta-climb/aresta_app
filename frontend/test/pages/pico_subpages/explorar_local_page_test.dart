@@ -12,13 +12,14 @@ import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/theme/cores_app.dart';
-import '../../mocks/mock_telemetria.dart';
+import 'package:frontend/view/view_models/subpaginas_pico_view_model.dart';
+import '../../fakes/telemetria_service_fake.dart';
 
 void main() {
-  late MockTelemetryService mockTelemetria;
+  late TelemetriaServiceFake mockTelemetria;
 
   setUp(() {
-    mockTelemetria = MockTelemetryService();
+    mockTelemetria = TelemetriaServiceFake();
     TelemetryService.instance = mockTelemetria;
   });
 
@@ -262,6 +263,55 @@ void main() {
           mockTelemetria.recordedParams['link_externo']!['origem'],
           equals('explorar_local'),
         );
+      },
+    );
+
+    testWidgets(
+      'gerencia ciclo de vida do ViewModel em initState, didUpdateWidget e dispose',
+      (tester) async {
+        final pico1 = Pico()..nome = 'Pico 1';
+        final pico2 = Pico()..nome = 'Pico 2';
+        final vmExterno = SubpaginasPicoViewModel(
+          pico: pico2,
+          cragId: 'p2',
+          croqui: Croqui(),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData(extensions: const [AppColors.dark]),
+            home: ExplorarLocalPage(
+              pico: pico1,
+              cragId: 'p1',
+              croqui: Croqui(),
+            ),
+          ),
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData(extensions: const [AppColors.dark]),
+            home: ExplorarLocalPage(
+              pico: pico2,
+              cragId: 'p2',
+              croqui: Croqui(),
+            ),
+          ),
+        );
+        expect(find.text('Pico 2'), findsOneWidget);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData(extensions: const [AppColors.dark]),
+            home: ExplorarLocalPage(
+              pico: pico2,
+              cragId: 'p2',
+              croqui: Croqui(),
+              viewModel: vmExterno,
+            ),
+          ),
+        );
+        await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
+        expect(vmExterno.descartado, isFalse);
       },
     );
   });

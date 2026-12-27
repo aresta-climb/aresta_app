@@ -12,11 +12,12 @@ import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/theme/cores_app.dart';
-import '../../mocks/mock_telemetria.dart';
+import 'package:frontend/view/view_models/subpaginas_pico_view_model.dart';
+import '../../fakes/telemetria_service_fake.dart';
 
 void main() {
   setUp(() {
-    TelemetryService.instance = MockTelemetryService();
+    TelemetryService.instance = TelemetriaServiceFake();
   });
 
   group('ComunidadePicoPage', () {
@@ -154,7 +155,7 @@ void main() {
     testWidgets(
       'aciona abrirLinkExterno padrão ao tocar em Associação Local sem callback injetado e registra telemetria',
       (tester) async {
-        final mockTelemetria = MockTelemetryService();
+        final mockTelemetria = TelemetriaServiceFake();
         TelemetryService.instance = mockTelemetria;
 
         final pico = Pico()
@@ -186,6 +187,52 @@ void main() {
           mockTelemetria.recordedParams['link_externo']!['origem'],
           equals('comunidade_pico'),
         );
+      },
+    );
+
+    testWidgets(
+      'gerencia ciclo de vida do ViewModel em initState, didUpdateWidget e dispose',
+      (tester) async {
+        final vmExterno = SubpaginasPicoViewModel(
+          pico: Pico()..nome = 'P2',
+          cragId: 'p2',
+          croqui: Croqui(),
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData(extensions: const [AppColors.dark]),
+            home: ComunidadePicoPage(
+              pico: Pico()..nome = 'P1',
+              cragId: 'p1',
+              croqui: Croqui(),
+            ),
+          ),
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData(extensions: const [AppColors.dark]),
+            home: ComunidadePicoPage(
+              pico: Pico()..nome = 'P2',
+              cragId: 'p2',
+              croqui: Croqui(),
+            ),
+          ),
+        );
+        expect(find.text('P2'), findsOneWidget);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData(extensions: const [AppColors.dark]),
+            home: ComunidadePicoPage(
+              pico: Pico()..nome = 'P2',
+              cragId: 'p2',
+              croqui: Croqui(),
+              viewModel: vmExterno,
+            ),
+          ),
+        );
+        await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
+        expect(vmExterno.descartado, isFalse);
       },
     );
   });

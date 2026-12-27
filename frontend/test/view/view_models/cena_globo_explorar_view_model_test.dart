@@ -18,7 +18,7 @@ import 'package:frontend/widgets/explorar/controlador_camera_globo.dart';
 import 'package:frontend/widgets/explorar/malha_relevo_lod.dart';
 
 import '../../fakes/cliente_clima_altimetria_fake.dart';
-import '../../mocks/mock_app_logger.dart';
+import '../../fakes/app_logger_fake.dart';
 
 class _RodoviaFalhaEmIsolate extends RodoviaRegionalMapa {
   const _RodoviaFalhaEmIsolate()
@@ -801,7 +801,7 @@ void main() {
     test(
       'supervisiona falhas assíncronas em inicializarAssetsSeNecessario, sincronização viária e Isolate de malha destravando _malhaEmConstrucaoBg',
       () async {
-        final mockLogger = MockAppLogger();
+        final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;
         addTearDown(AppLogger.resetForTesting);
 

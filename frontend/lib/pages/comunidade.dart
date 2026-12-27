@@ -4,16 +4,16 @@
 import 'package:flutter/material.dart';
 import '../idioma/controlador_idioma_app.dart';
 import '../theme/cores_app.dart';
+import '../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../view/function_library/comunidade_functions.dart';
 import '../view/view_models/comunidade_view_model.dart';
-import '../view/function_library/biblioteca_funcoes_comuns.dart';
 
 /// Página de apresentação dos canais da comunidade e mídias do Aresta (Dumb UI).
 ///
-/// Renderiza exclusivamente elementos visuais e delega ações e conteúdo dinâmico
-/// para [ComunidadeViewModel].
-class ComunidadePage extends StatelessWidget {
-  /// Modelo de apresentação da comunidade. Se nulo, utiliza [ComunidadeViewModel.doServico].
+/// Gerencia o ciclo de vida determinístico de [ComunidadeViewModel] em `initState`,
+/// `didUpdateWidget` e `dispose`, evitando instanciações dentro de `build()`.
+class ComunidadePage extends StatefulWidget {
+  /// Modelo de apresentação da comunidade injetado externamente (ciclo de vida do chamador).
   final ComunidadeViewModel? viewModel;
 
   const ComunidadePage({
@@ -22,11 +22,57 @@ class ComunidadePage extends StatelessWidget {
   });
 
   @override
+  State<ComunidadePage> createState() => _ComunidadePageState();
+}
+
+class _ComunidadePageState extends State<ComunidadePage> {
+  late ComunidadeViewModel _viewModel;
+  bool _gerenciaViewModel = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _vincularViewModel();
+  }
+
+  @override
+  void didUpdateWidget(covariant ComunidadePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.viewModel != oldWidget.viewModel) {
+      if (_gerenciaViewModel) {
+        _viewModel.dispose();
+      }
+      _vincularViewModel();
+    }
+  }
+
+  void _vincularViewModel() {
+    if (widget.viewModel != null) {
+      _viewModel = widget.viewModel!;
+      _gerenciaViewModel = false;
+    } else {
+      _viewModel = ComunidadeViewModel.doServico();
+      _gerenciaViewModel = true;
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_gerenciaViewModel) {
+      _viewModel.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<IdiomaApp>(
-      valueListenable: ControladorIdiomaApp.instancia.notificadorIdioma,
-      builder: (context, _, _) {
-        final vm = viewModel ?? ComunidadeViewModel.doServico();
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        _viewModel,
+        ControladorIdiomaApp.instancia.notificadorIdioma,
+      ]),
+      builder: (context, _) {
+        final vm = _viewModel;
 
         return Scaffold(
           backgroundColor: context.colors.deepBasalt,
@@ -71,7 +117,7 @@ class ComunidadePage extends StatelessWidget {
                     title: vm.whatsapp.titulo,
                     subtitle: vm.whatsapp.subtitulo,
                     iconData: Icons.chat_bubble_outline,
-                    iconBgColor: const Color(0xFF128C7E), // WhatsApp Green
+                    iconBgColor: const Color(0xFF128C7E),
                     onTap: () => acionarLinkComunidade(
                       context,
                       url: vm.whatsapp.url,
@@ -84,7 +130,7 @@ class ComunidadePage extends StatelessWidget {
                     title: vm.instagram.titulo,
                     subtitle: vm.instagram.subtitulo,
                     iconData: Icons.camera_alt_outlined,
-                    iconBgColor: const Color(0xFFE1306C), // Instagram Pink/Red
+                    iconBgColor: const Color(0xFFE1306C),
                     onTap: () => acionarLinkComunidade(
                       context,
                       url: vm.instagram.url,
@@ -97,7 +143,7 @@ class ComunidadePage extends StatelessWidget {
                     title: vm.linkedin.titulo,
                     subtitle: vm.linkedin.subtitulo,
                     iconData: Icons.work_outline,
-                    iconBgColor: const Color(0xFF0A66C2), // LinkedIn Blue
+                    iconBgColor: const Color(0xFF0A66C2),
                     onTap: () => acionarLinkComunidade(
                       context,
                       url: vm.linkedin.url,
@@ -110,7 +156,7 @@ class ComunidadePage extends StatelessWidget {
                     title: vm.discord.titulo,
                     subtitle: vm.discord.subtitulo,
                     iconData: Icons.discord,
-                    iconBgColor: const Color(0xFF5865F2), // Discord Blurple
+                    iconBgColor: const Color(0xFF5865F2),
                     onTap: () => acionarLinkComunidade(
                       context,
                       url: vm.discord.url,
@@ -123,7 +169,7 @@ class ComunidadePage extends StatelessWidget {
                     title: vm.github.titulo,
                     subtitle: vm.github.subtitulo,
                     iconData: Icons.code,
-                    iconBgColor: const Color(0xFF333333), // GitHub Dark Gray
+                    iconBgColor: const Color(0xFF333333),
                     onTap: () => acionarLinkComunidade(
                       context,
                       url: vm.github.url,

@@ -1,19 +1,16 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import '../constants/legal_version.g.dart';
 import '../idioma/controlador_idioma_app.dart';
-import '../i18n/generated/strings.g.dart';
 import '../theme/cores_app.dart';
-import 'package:url_launcher/url_launcher.dart';
-import 'package:frontend/services/firebase/telemetria.dart';
-import 'package:frontend/services/firebase/app_logger.dart';
-import 'package:frontend/view/function_library/biblioteca_funcoes_comuns.dart';
-import 'package:frontend/constants/legal_version.g.dart';
-import 'package:frontend/widgets/navegacao/botao_voltar_com_retorno_inicio.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../view/function_library/biblioteca_funcoes_comuns.dart';
+import '../view/view_models/termos_de_uso_view_model.dart';
+import '../widgets/navegacao/botao_voltar_com_retorno_inicio.dart';
 
 /// Formata a data ISO (`YYYY-MM-DD`) por extenso no idioma ativo do aplicativo.
 String formatLegalDate(String isoDate) =>
@@ -38,12 +35,8 @@ class TermsOfUsePage extends StatefulWidget {
 }
 
 class _TermsOfUsePageState extends State<TermsOfUsePage> {
-  bool _isChecked = false;
-  bool _loadFailed = false;
-  String? _termsMarkdown;
-  final ValueNotifier<String?> _privacyNotifier = ValueNotifier<String?>(null);
-  String? _acceptedTimestamp;
-  int _geracaoCarga = 0;
+  final TermosDeUsoViewModel _viewModel = TermosDeUsoViewModel();
+  bool _carregamentoInicialDisparado = false;
 
   @override
   void initState() {
@@ -51,7 +44,15 @@ class _TermsOfUsePageState extends State<TermsOfUsePage> {
     ControladorIdiomaApp.instancia.notificadorIdioma.addListener(
       _aoMudarIdioma,
     );
-    _loadDocuments();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_carregamentoInicialDisparado) {
+      _carregamentoInicialDisparado = true;
+      unawaited(_dispararCarregamentoDocumentos());
+    }
   }
 
   @override
@@ -59,77 +60,27 @@ class _TermsOfUsePageState extends State<TermsOfUsePage> {
     ControladorIdiomaApp.instancia.notificadorIdioma.removeListener(
       _aoMudarIdioma,
     );
-    _privacyNotifier.dispose();
+    _viewModel.dispose();
     super.dispose();
   }
 
   void _aoMudarIdioma() {
-    _loadDocuments();
+    if (!mounted) return;
+    unawaited(_dispararCarregamentoDocumentos());
   }
 
-  Future<void> _loadDocuments() async {
-    final geracao = ++_geracaoCarga;
-    final idioma = ControladorIdiomaApp.instancia.idiomaAtual;
-    try {
-      final bundle = widget.assetBundle ?? DefaultAssetBundle.of(context);
-
-      String? timestampAceite = _acceptedTimestamp;
-      if (!widget.showAcceptButton && timestampAceite == null) {
-        final prefs = await SharedPreferences.getInstance();
-        timestampAceite = prefs.getString('accepted_legal_timestamp');
-      }
-
-      final prefixo = idioma == IdiomaApp.portugues
-          ? 'legal/repo/public/docs'
-          : 'legal/repo/public/docs/${idioma.codigoIso}';
-      final terms = await bundle.loadString('$prefixo/termos-de-uso.md');
-      final privacy = await bundle.loadString(
-        '$prefixo/politica-de-privacidade.md',
-      );
-      if (!mounted || geracao != _geracaoCarga) return;
-      setState(() {
-        _acceptedTimestamp = timestampAceite;
-        _loadFailed = false;
-        _termsMarkdown = terms;
-      });
-      _privacyNotifier.value = privacy;
-    } catch (e, stackTrace) {
-      AppLogger.instance.logError(
-        'carregar_documentos_legais',
-        error: e,
-        stackTrace: stackTrace,
-      );
-      if (!mounted || geracao != _geracaoCarga) return;
-      setState(() {
-        _loadFailed = true;
-        _termsMarkdown = t.legal.erroTermos;
-      });
-      _privacyNotifier.value = t.legal.erroPolitica;
-    }
+  Future<void> _dispararCarregamentoDocumentos() {
+    final bundle = widget.assetBundle ?? DefaultAssetBundle.of(context);
+    return _viewModel.carregarDocumentos(
+      bundle: bundle,
+      exibirBotaoAceite: widget.showAcceptButton,
+    );
   }
 
   Future<void> _onTapLink(String text, String? href, String title) async {
-    if (href != null) {
-      if (href == '#privacy-policy' ||
-          href.toUpperCase().contains('PRIVACIDADE')) {
-        _showPrivacyPolicy();
-        return;
-      }
-
-      TelemetryService.instance.logLinkExterno(href, 'termos_uso');
-      final url = Uri.parse(href);
-      try {
-        final launched = await launchUrl(url, mode: LaunchMode.platformDefault);
-        if (!launched) {
-          await launchUrl(url, mode: LaunchMode.externalApplication);
-        }
-      } catch (e, stackTrace) {
-        AppLogger.instance.logError(
-          'abrir_link_termos',
-          error: e,
-          stackTrace: stackTrace,
-        );
-      }
+    final abrirPolitica = await _viewModel.processarToqueLink(href);
+    if (abrirPolitica && mounted) {
+      _showPrivacyPolicy();
     }
   }
 
@@ -161,43 +112,39 @@ class _TermsOfUsePageState extends State<TermsOfUsePage> {
   }
 
   void _showPrivacyPolicy() {
-    TelemetryService.instance.logAcaoConfiguracoes(
-      'abrir_politica_privacidade',
-    );
+    _viewModel.registrarAberturaPoliticaPrivacidade();
     showModalBottomSheet(
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (context) {
+      builder: (modalContext) {
         return ListenableBuilder(
           listenable: Listenable.merge([
             ControladorIdiomaApp.instancia.notificadorIdioma,
-            _privacyNotifier,
+            _viewModel,
           ]),
-          builder: (context, _) {
-            final privacyTexto = _loadFailed
-                ? context.textos.legal.erroPolitica
-                : _privacyNotifier.value;
+          builder: (sheetContext, _) {
+            final privacyTexto = _viewModel.politicaMarkdown;
             return Scaffold(
               appBar: AppBar(
                 title: Text(
-                  context.textos.legal.politicaTitulo,
+                  sheetContext.textos.legal.politicaTitulo,
                   style: const TextStyle(fontSize: 16),
                 ),
                 leading: IconButton(
                   icon: const Icon(Icons.close),
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: () => Navigator.pop(sheetContext),
                 ),
-                actions: [buildFeedbackButton(context)],
+                actions: [buildFeedbackButton(sheetContext)],
               ),
               body: SingleChildScrollView(
                 padding: EdgeInsetsDirectional.fromSTEB(
                   16.0,
                   16.0,
                   16.0,
-                  MediaQuery.paddingOf(context).bottom > 0
-                      ? MediaQuery.paddingOf(context).bottom + 16.0
+                  MediaQuery.paddingOf(sheetContext).bottom > 0
+                      ? MediaQuery.paddingOf(sheetContext).bottom + 16.0
                       : 32.0,
                 ),
                 child: privacyTexto != null
@@ -239,7 +186,9 @@ class _TermsOfUsePageState extends State<TermsOfUsePage> {
           ),
           const SizedBox(height: 8),
           Text(
-            context.textos.legal.dataAtualizacao(data: formatLegalDate(kLegalLastUpdatedDate)),
+            context.textos.legal.dataAtualizacao(
+              data: formatLegalDate(kLegalLastUpdatedDate),
+            ),
             textAlign: TextAlign.center,
             style: TextStyle(
               color: context.colors.chalkWhite.withValues(alpha: 0.8),
@@ -253,14 +202,15 @@ class _TermsOfUsePageState extends State<TermsOfUsePage> {
   }
 
   Widget _buildAcceptedBanner(BuildContext context) {
-    if (widget.showAcceptButton || _acceptedTimestamp == null) {
+    final carimbo = _viewModel.carimboAceite;
+    if (widget.showAcceptButton || carimbo == null) {
       return const SizedBox.shrink();
     }
 
-    final dateTime = DateTime.tryParse(_acceptedTimestamp!);
+    final dateTime = DateTime.tryParse(carimbo);
     if (dateTime == null) return const SizedBox.shrink();
 
-    final dateStr = formatLegalDate(_acceptedTimestamp!.substring(0, 10));
+    final dateStr = formatLegalDate(carimbo.substring(0, 10));
     final timeStr =
         '${dateTime.hour.toString().padLeft(2, '0')}:${dateTime.minute.toString().padLeft(2, '0')}';
 
@@ -357,12 +307,14 @@ class _TermsOfUsePageState extends State<TermsOfUsePage> {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<IdiomaApp>(
-      valueListenable: ControladorIdiomaApp.instancia.notificadorIdioma,
-      builder: (context, idiomaAtual, _) {
-        final termsTexto = _loadFailed
-            ? context.textos.legal.erroTermos
-            : _termsMarkdown;
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        ControladorIdiomaApp.instancia.notificadorIdioma,
+        _viewModel,
+      ]),
+      builder: (context, _) {
+        final idiomaAtual = ControladorIdiomaApp.instancia.idiomaAtual;
+        final termsTexto = _viewModel.termosMarkdown;
         return Scaffold(
           appBar: AppBar(
             automaticallyImplyLeading: false,
@@ -408,12 +360,11 @@ class _TermsOfUsePageState extends State<TermsOfUsePage> {
                                     color: Colors.white,
                                   ),
                                 ),
-                                value: _isChecked,
-                                onChanged: (bool? value) {
-                                  setState(() {
-                                    _isChecked = value ?? false;
-                                  });
-                                },
+                                value: _viewModel.aceitoMarcado,
+                                onChanged: (bool? value) =>
+                                    _viewModel.definirAceitoMarcado(
+                                      value ?? false,
+                                    ),
                                 controlAffinity:
                                     ListTileControlAffinity.leading,
                                 contentPadding: EdgeInsets.zero,
@@ -425,12 +376,9 @@ class _TermsOfUsePageState extends State<TermsOfUsePage> {
                                 width: double.infinity,
                                 height: 50,
                                 child: FilledButton(
-                                  onPressed: _isChecked
+                                  onPressed: _viewModel.aceitoMarcado
                                       ? () {
-                                          TelemetryService.instance
-                                              .logAcaoConfiguracoes(
-                                                'aceitar_termos_uso',
-                                              );
+                                          _viewModel.registrarAceiteTermos();
                                           widget.onAccepted();
                                         }
                                       : null,

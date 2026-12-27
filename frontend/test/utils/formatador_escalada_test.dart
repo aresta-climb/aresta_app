@@ -315,5 +315,108 @@ void main() {
         expect(locGrupo.grupoNome, equals('Grupo Vale'));
       },
     );
+
+    test(
+      'calcularPesoOrdenacaoGrau e obterValorOrdenacaoGrau ordenam graus brasileiros, boulders, barras e projetos',
+      () {
+        expect(calcularPesoOrdenacaoGrau('INDEFINIDO'), equals(9998));
+        expect(calcularPesoOrdenacaoGrau('PROJETO'), equals(9999));
+        expect(calcularPesoOrdenacaoGrau('VB'), equals(10));
+        expect(calcularPesoOrdenacaoGrau('VB_BARRA_V0'), equals(12));
+        expect(
+          calcularPesoOrdenacaoGrau('BR_6') <
+              calcularPesoOrdenacaoGrau('BR_6SUP'),
+          isTrue,
+        );
+        expect(
+          calcularPesoOrdenacaoGrau('BR_7A') <
+              calcularPesoOrdenacaoGrau('BR_7A_BARRA_7B'),
+          isTrue,
+        );
+        expect(
+          calcularPesoOrdenacaoGrau('BR_7B') <
+              calcularPesoOrdenacaoGrau('BR_7C'),
+          isTrue,
+        );
+
+        expect(
+          obterValorOrdenacaoGrau(
+            Escalada(
+              viaEsportiva: ViaEsportiva(dificuldade: GrauVia_GrauVia.BR_7A),
+            ),
+          ),
+          equals(810),
+        );
+        expect(
+          obterValorOrdenacaoGrau(
+            Escalada(viaMovel: ViaMovel(dificuldade: GrauVia_GrauVia.BR_6SUP)),
+          ),
+          equals(705),
+        );
+        expect(
+          obterValorOrdenacaoGrau(
+            Escalada(boulder: Boulder(dificuldade: GrauBoulder_GrauBoulder.V4)),
+          ),
+          equals(500),
+        );
+        expect(
+          obterValorOrdenacaoGrau(
+            Escalada(
+              viaMultiplasEnfiadas: ViaMultiplasEnfiadas(
+                dificuldadeMaxima: GrauVia_GrauVia.BR_7C,
+              ),
+            ),
+          ),
+          equals(830),
+        );
+        expect(obterValorOrdenacaoGrau(Escalada()), equals(9998));
+      },
+    );
+
+    test(
+      'obterTextoProtecoesEscalada, obterTotalProtecoesOrdenacao e aliases compatíveis formatam e somam proteções',
+      () {
+        final esp = Escalada(
+          viaEsportiva: ViaEsportiva(
+            nome: 'Via 1',
+            dificuldade: GrauVia_GrauVia.BR_6SUP,
+            quantidadeProtecoesIntermediarias: 7,
+            quantidadeProtecoesParada: 2,
+          ),
+        );
+        final mov = Escalada(
+          viaMovel: ViaMovel(
+            nome: 'Fenda 1',
+            dificuldade: GrauVia_GrauVia.BR_5,
+            quantidadeProtecoesIntermediarias: 3,
+            quantidadeProtecoesParada: 2,
+          ),
+        );
+        final multi = Escalada(
+          viaMultiplasEnfiadas: ViaMultiplasEnfiadas(
+            nome: 'Paredão',
+            quantidadeCosturasIntermediarias: 10,
+            quantidadeEquipamentosParada: 4,
+          ),
+        );
+        final semProt = Escalada(
+          viaEsportiva: ViaEsportiva(nome: 'Solo'),
+        );
+
+        expect(getEscaladaNome(esp), equals('Via 1'));
+        expect(getGrauString(esp), equals('6ºsup'));
+        expect(formatGradeString('BR_4'), equals('4º'));
+        expect(getGradeSortWeight('BR_6SUP'), equals(705));
+        expect(getGrauValue(esp), equals(705));
+        expect(getProtecoesString(esp), equals('7+2'));
+        expect(getProtecoesString(mov), equals('3+2'));
+        expect(getProtecoesString(multi), equals('10+4'));
+        expect(getProtecoesString(semProt), isEmpty);
+        expect(getProtecoesString(Escalada()), isEmpty);
+        expect(getProtecoesValue(esp), equals(9));
+        expect(getProtecoesValue(mov), equals(5));
+        expect(getProtecoesValue(multi), equals(0));
+      },
+    );
   });
 }

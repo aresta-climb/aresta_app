@@ -20,6 +20,7 @@ class ClienteClimaAltimetriaFake implements FonteRemotaClimaAltimetria {
   int totalChamadasHistorico = 0;
   int totalRespostasNaoModificadas = 0;
   String? ultimoEtagRecebido;
+  void Function(int totalChamadas)? aoBuscarSnapshot;
 
   ClienteClimaAltimetriaFake({
     SnapshotClimaAltimetria? snapshotInicial,
@@ -29,6 +30,7 @@ class ClienteClimaAltimetriaFake implements FonteRemotaClimaAltimetria {
     this.forcarNaoModificado = false,
     this.erroSimulado,
     this.erroHistoricoSimulado,
+    this.aoBuscarSnapshot,
   })  : snapshotAtual = snapshotInicial ??
             SnapshotClimaAltimetria(
               geradoEm: DateTime.utc(2026, 11, 25),
@@ -48,6 +50,7 @@ class ClienteClimaAltimetriaFake implements FonteRemotaClimaAltimetria {
       totalChamadasComAltimetria++;
     }
     ultimoEtagRecebido = etagAnterior;
+    aoBuscarSnapshot?.call(totalChamadas);
 
     final erro = erroSimulado;
     if (erro != null) {

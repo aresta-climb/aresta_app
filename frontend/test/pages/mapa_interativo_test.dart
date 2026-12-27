@@ -6,6 +6,7 @@ import 'dart:io';
 import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/pages/mapa_interativo.dart';
+import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
@@ -13,12 +14,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:frontend/services/firebase/performance_telemetria.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
-import '../mocks/mock_telemetria.dart';
+import '../fakes/telemetria_service_fake.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/utils/consulta_dataset.dart';
 import 'package:frontend/services/dataset/normalizador_croqui.dart';
 import 'package:frontend/widgets/badges_modalidades.dart';
-import 'package:frontend/widgets/provedor_imagem_aresta.dart';
+import 'package:frontend/services/midia/provedor_imagem_aresta.dart';
 import 'package:frontend/services/feedback/feedback_metadata_collector.dart';
 import 'package:frontend/data/modelos/interacao_via.dart';
 import 'package:frontend/services/comunidade/repositorio_interacoes_via.dart';
@@ -640,7 +641,7 @@ void main() {
     late Directory tempDir;
     late Mapa mockMapa;
     late MemoryImage mockImage;
-    late MockTelemetryService mockTelemetry;
+    late TelemetriaServiceFake mockTelemetry;
 
     setUpAll(() async {
       tempDir = await Directory.systemTemp.createTemp('mapa_interativo_test_');
@@ -655,7 +656,7 @@ void main() {
     });
 
     setUp(() {
-      mockTelemetry = MockTelemetryService();
+      mockTelemetry = TelemetriaServiceFake();
       TelemetryService.instance = mockTelemetry;
 
       mockImage = MemoryImage(kTransparentImage);
@@ -4129,7 +4130,7 @@ void main() {
         'registra trace abrir_mapa_interativo e evento abrir_mapa com modo_acesso e origem_imagem após decodificar o primeiro frame da imagem',
         (tester) async {
           ServicoPerformance.resetarParaTestes();
-          final mockTelemetry = MockTelemetryService();
+          final mockTelemetry = TelemetriaServiceFake();
           TelemetryService.instance = mockTelemetry;
 
           final tempDir = Directory.systemTemp.createTempSync('mapa_perf_');
@@ -4624,6 +4625,77 @@ void main() {
         await dedo1.up();
         await dedo2.up();
         await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'renderiza tema escuro, botão voltar da AppBar, resolução padrão de imagem e foco em linha avulsa no didUpdateWidget',
+      (tester) async {
+        EditorDeCroqui();
+        final imgTeste = (await tester.runAsync(
+          () => createTestImage(width: 200, height: 200),
+        ))!;
+        addTearDown(imgTeste.dispose);
+
+        final linhaAvulsa = Mapa_PontoDeInteresse(
+          uid: 'linha_avulsa',
+          linha: LinhaTrajeto(
+            conteudo: DadosConteudoLinha(
+              nos: [NoTrajeto(x: 20, y: 20), NoTrajeto(x: 80, y: 80)],
+            ),
+          ),
+        );
+        final mapa = Mapa(
+          caminhoImagemMapa: '',
+          larguraMapa: 200,
+          alturaMapa: 200,
+          pontosDeInteresse: [linhaAvulsa],
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: MapaInterativoPage(
+              pico: Pico()..nome = 'Pico Escuro',
+              mapa: mapa,
+              cragId: 'crag_escuro',
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final provedor = _ProvedorImagemTesteSincrono(
+          ImageInfo(image: imgTeste),
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: MapaInterativoPage(
+              pico: Pico()..nome = 'Pico Escuro',
+              mapa: mapa,
+              cragId: 'crag_escuro',
+              imageProviderOverride: provedor,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: MapaInterativoPage(
+              pico: Pico()..nome = 'Pico Escuro',
+              mapa: mapa,
+              cragId: 'crag_escuro',
+              imageProviderOverride: provedor,
+              initialSelectedId: 'linha_avulsa',
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byIcon(Icons.arrow_back));
+        await tester.pump();
       },
     );
   });

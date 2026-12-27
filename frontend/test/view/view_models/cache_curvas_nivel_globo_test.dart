@@ -13,7 +13,7 @@ import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/view/view_models/cache_curvas_nivel_globo.dart';
 import 'package:frontend/widgets/explorar/controlador_camera_globo.dart';
 
-import '../../mocks/mock_app_logger.dart';
+import '../../fakes/app_logger_fake.dart';
 
 class _PicoFalhaEmIsolate extends PicoRelevoReferencia {
   const _PicoFalhaEmIsolate()
@@ -316,7 +316,7 @@ void main() {
     test(
       'reporta falha de Isolate ao AppLogger, destrava fila e permite recuperação na chamada seguinte',
       () async {
-        final mockLogger = MockAppLogger();
+        final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;
         addTearDown(AppLogger.resetForTesting);
 

@@ -1,0 +1,181 @@
+// SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+// SPDX-License-Identifier: MPL-2.0
+
+import 'dart:io';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
+import 'package:frontend/services/editor_croqui.dart';
+import 'package:frontend/services/firebase/app_logger.dart';
+import 'package:frontend/services/http/executor_isolate_download_croqui.dart';
+import 'package:frontend/services/http/sync_armazenamento.dart';
+import 'package:frontend/services/http/sync_isolate.dart';
+import 'package:frontend/services/repositorio_dataset.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import '../../fakes/app_logger_fake.dart';
+
+class _PathTemp extends PathProviderPlatform with MockPlatformInterfaceMixin {
+  final String path;
+  _PathTemp(this.path);
+  @override
+  Future<String?> getApplicationDocumentsPath() async => path;
+  @override
+  Future<String?> getTemporaryPath() async => path;
+}
+
+class _EditorBaseVazia extends EditorDeCroqui {
+  @override
+  String get activeBaseUrl => '';
+}
+
+void main() {
+  test(
+    'AgregadorAtualizacoesSync e ExecutorIsolateDownloadCroqui cobrem validações de pré-condição, falha de spawn e download manual',
+    () async {
+      final logger = AppLoggerFake();
+      AppLogger.instance = logger;
+      addTearDown(AppLogger.resetForTesting);
+
+      final dir = await Directory.systemTemp.createTemp('exec_isolate_test_');
+      PathProviderPlatform.instance = _PathTemp(dir.path);
+      final repo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
+      addTearDown(() async {
+        await repo.repositorioCatalogo.fechar();
+        if (await dir.exists()) await dir.delete(recursive: true);
+      });
+
+      final a = AgregadorAtualizacoesSync();
+      final b = AgregadorAtualizacoesSync()
+        ..filesToDelete.add('velho.webp')
+        ..filesToRename['a.tmp'] = 'a.webp'
+        ..failedPicos.add('cipo')
+        ..picosAtualizadosComSucesso.add('bau')
+        ..hasErrors = true
+        ..teveDivergenciaIntegridade = true
+        ..teveFalhaConectividade = true;
+
+      a.merge(b);
+      expect(a.filesToDelete, contains('velho.webp'));
+      expect(a.filesToRename['a.tmp'], equals('a.webp'));
+      expect(a.hasErrors, isTrue);
+
+      ExecutorIsolateDownloadCroqui.tratarErroDownloadIsolate(
+        'cipo',
+        DownloadIsolateResult(
+          filesToDelete: const [],
+          filesToRename: const {},
+          error: 'Checksum inválido',
+          rastreamentoPilha: StackTrace.current.toString(),
+          teveDivergenciaIntegridade: true,
+        ),
+      );
+      expect(logger.recordedErrors, hasLength(1));
+
+      final progresso = ValueNotifier<Map<String, double>>({});
+      // 1. currentIndice == null
+      final semIndice = await ExecutorIsolateDownloadCroqui.baixarOuAtualizarPico(
+        newResumo: ResumoCroqui(id: 'cipo'),
+        downloadsDir: dir,
+        datasetRepository: repo,
+        baseUrlOverride: null,
+        downloadingCrags: progresso,
+        mockIsolateSpawn: null,
+        pontoEntradaDownloadIsolate: null,
+      );
+      expect(semIndice.hasErrors, isTrue);
+
+      // 2. resumo ausente no índice
+      repo.indiceData.value = Indice(croquis: [ResumoCroqui(id: 'outro')]);
+      final ausente = await ExecutorIsolateDownloadCroqui.baixarOuAtualizarPico(
+        newResumo: ResumoCroqui(id: 'cipo'),
+        downloadsDir: dir,
+        datasetRepository: repo,
+        baseUrlOverride: null,
+        downloadingCrags: progresso,
+        mockIsolateSpawn: null,
+        pontoEntradaDownloadIsolate: null,
+      );
+      expect(ausente.hasErrors, isTrue);
+
+      // 3. baseUrl vazia
+      final repoBaseVazia = DatasetRepository(
+        editorDeCroqui: _EditorBaseVazia(),
+      );
+      addTearDown(repoBaseVazia.repositorioCatalogo.fechar);
+      repoBaseVazia.indiceData.value = Indice(
+        croquis: [ResumoCroqui(id: 'cipo')],
+      );
+      final semBase = await ExecutorIsolateDownloadCroqui.baixarOuAtualizarPico(
+        newResumo: ResumoCroqui(id: 'cipo'),
+        downloadsDir: dir,
+        datasetRepository: repoBaseVazia,
+        baseUrlOverride: null,
+        downloadingCrags: progresso,
+        mockIsolateSpawn: null,
+        pontoEntradaDownloadIsolate: null,
+      );
+      expect(semBase.hasErrors, isTrue);
+
+      // 4. exceção durante spawn do isolate
+      repo.indiceData.value = Indice(croquis: [ResumoCroqui(id: 'cipo')]);
+      final erroSpawn = await ExecutorIsolateDownloadCroqui.baixarOuAtualizarPico(
+        newResumo: ResumoCroqui(id: 'cipo'),
+        downloadsDir: dir,
+        datasetRepository: repo,
+        baseUrlOverride: 'http://127.0.0.1:9',
+        downloadingCrags: progresso,
+        mockIsolateSpawn: (_, _) async => throw StateError('falha spawn'),
+        pontoEntradaDownloadIsolate: null,
+      );
+      expect(erroSpawn.hasErrors, isTrue);
+
+      // 5. executarDownloadManualCrag com ID/URL vazio e versão descontinuada
+      final diag =
+          <String, ({bool divergenciaIntegridade, bool falhaConectividade})>{};
+      final okVazio =
+          await ExecutorIsolateDownloadCroqui.executarDownloadManualCrag(
+            resumo: ResumoCroqui(id: '', caminhoRelativo: ''),
+            antesDeIniciar: null,
+            datasetRepository: repo,
+            storage: const SyncStorage(),
+            syncDinamicoService: null,
+            downloadingCrags: progresso,
+            atualizacoesFase2PorPico: {},
+            picosAguardandoFase2: {},
+            diagnosticoDownloadManualPorPico: diag,
+            isNetworkDisabled: () async => false,
+            sincronizarIndiceManual: ({required forceBypassCache}) async =>
+                const [],
+            estaFase2EmAndamento: () => false,
+            atualizarIndiceBypassEmMemoria: () async {},
+            baixarOuAtualizarSemLimparProgresso: (_, _) async =>
+                AgregadorAtualizacoesSync(),
+            atualizarMetadadosPico: (_, _) async {},
+          );
+      expect(okVazio, isFalse);
+
+      final okDescontinuado =
+          await ExecutorIsolateDownloadCroqui.executarDownloadManualCrag(
+            resumo: ResumoCroqui(id: 'cipo', caminhoRelativo: 'cipo.binarypb'),
+            antesDeIniciar: null,
+            datasetRepository: repo,
+            storage: const SyncStorage(),
+            syncDinamicoService: null,
+            downloadingCrags: progresso,
+            atualizacoesFase2PorPico: {},
+            picosAguardandoFase2: {},
+            diagnosticoDownloadManualPorPico: diag,
+            isNetworkDisabled: () async => true,
+            sincronizarIndiceManual: ({required forceBypassCache}) async =>
+                const [],
+            estaFase2EmAndamento: () => false,
+            atualizarIndiceBypassEmMemoria: () async {},
+            baixarOuAtualizarSemLimparProgresso: (_, _) async =>
+                AgregadorAtualizacoesSync(),
+            atualizarMetadadosPico: (_, _) async {},
+          );
+      expect(okDescontinuado, isFalse);
+    },
+  );
+}

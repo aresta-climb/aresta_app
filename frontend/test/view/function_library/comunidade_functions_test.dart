@@ -1,7 +1,8 @@
-﻿// SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+// SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
@@ -11,8 +12,8 @@ import 'package:frontend/view/function_library/comunidade_functions.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
-import '../../mocks/mock_app_logger.dart';
-import '../../mocks/mock_telemetria.dart';
+import '../../fakes/app_logger_fake.dart';
+import '../../fakes/telemetria_service_fake.dart';
 
 class MockUrlLauncherPlatform extends Fake
     with MockPlatformInterfaceMixin
@@ -21,6 +22,9 @@ class MockUrlLauncherPlatform extends Fake
   LaunchOptions? lastLaunchOptions;
   bool shouldFail = false;
   bool shouldThrow = false;
+
+  @override
+  Future<bool> canLaunch(String url) async => !shouldFail;
 
   @override
   Future<bool> launchUrl(String url, LaunchOptions options) async {
@@ -36,13 +40,13 @@ class MockUrlLauncherPlatform extends Fake
 
 void main() {
   late MockUrlLauncherPlatform mockLauncher;
-  late MockAppLogger mockLogger;
-  late MockTelemetryService mockTelemetria;
+  late AppLoggerFake mockLogger;
+  late TelemetriaServiceFake mockTelemetria;
 
   setUp(() {
-    mockTelemetria = MockTelemetryService();
+    mockTelemetria = TelemetriaServiceFake();
     TelemetryService.instance = mockTelemetria;
-    mockLogger = MockAppLogger();
+    mockLogger = AppLoggerFake();
     AppLogger.instance = mockLogger;
     mockLauncher = MockUrlLauncherPlatform();
     UrlLauncherPlatform.instance = mockLauncher;
@@ -380,6 +384,56 @@ void main() {
 
       test('não lança exceção quando currentTreeController é nulo e nenhum controller é injetado', () {
         expect(() => navegarParaSobreTime(), returnsNormally);
+      });
+
+      testWidgets('showLinkOverlay aciona ABRIR LINK via launchUrl ou copia para área de transferência com SnackBar', (tester) async {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(
+              SystemChannels.platform,
+              (_) async => null,
+            );
+        addTearDown(
+          () => TestDefaultBinaryMessengerBinding
+              .instance
+              .defaultBinaryMessenger
+              .setMockMethodCallHandler(SystemChannels.platform, null),
+        );
+
+        await tester.pumpWidget(
+          buildTestableWidget(
+            Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () => showLinkOverlay(
+                    context,
+                    title: 'Canal Aresta',
+                    link: 'https://arestaclimb.com/canal',
+                    iconData: Icons.link,
+                    iconColor: Colors.orange,
+                  ),
+                  child: const Text('Abrir Overlay Link'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Abrir Overlay Link'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.text('ABRIR LINK'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(mockLauncher.lastLaunchedUrl, 'https://arestaclimb.com/canal');
+
+        mockLauncher.shouldFail = true;
+        await tester.tap(find.text('Abrir Overlay Link'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.text('ABRIR LINK'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.byType(SnackBar), findsOneWidget);
       });
     });
   });

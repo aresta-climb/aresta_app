@@ -19,7 +19,7 @@ import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:frontend/services/http/sync_armazenamento.dart';
 import 'package:frontend/services/http/sync_dinamico_service.dart';
 import 'package:frontend/services/http/sync_rede.dart';
-import '../../mocks/mock_app_logger.dart';
+import '../../fakes/app_logger_fake.dart';
 
 Uint8List _criarPrevisaoBytes(String picoId, {String geradoEm = '2026-12-19T14:00:00Z', double tempC = 22.0}) {
   final previsao = PrevisaoPicoDetalhada(
@@ -90,7 +90,7 @@ void main() {
   late DateTime agoraSimulado;
 
   setUp(() async {
-    AppLogger.instance = MockAppLogger();
+    AppLogger.instance = AppLoggerFake();
     dirDocs = await Directory.systemTemp.createTemp('aresta_dyn_docs_');
     dirTemp = await Directory.systemTemp.createTemp('aresta_dyn_temp_');
     agoraSimulado = DateTime.utc(2026, 12, 19, 14, 30);
@@ -824,6 +824,7 @@ void main() {
 
         final indiceBytes = _criarIndiceBytes(previsoesPorPico: const {});
         var chamadas = 0;
+        final segundaChamadaRecebida = Completer<void>();
 
         server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         addTearDown(() => server.close(force: true));
@@ -838,6 +839,9 @@ void main() {
               ..headers.set('etag', '"e-$chamadas"')
               ..add(indiceBytes);
             await req.response.close();
+            if (chamadas >= 2 && !segundaChamadaRecebida.isCompleted) {
+              segundaChamadaRecebida.complete();
+            }
           }
         });
 
@@ -848,12 +852,12 @@ void main() {
 
         // Boot/retorno dispara sync #1; próximo tick periódico (50ms) NÃO é descartado pelo TTL!
         servico.aoRetornarAoPrimeiroPlano();
-        await Future<void>.delayed(const Duration(milliseconds: 145));
-        final aposCiclos = chamadas;
-        expect(aposCiclos, greaterThanOrEqualTo(2));
+        await segundaChamadaRecebida.future.timeout(const Duration(seconds: 5));
+        expect(chamadas, greaterThanOrEqualTo(2));
 
-        // Cooldown TTL continua válido para chamadas rápidas a aoRetornarAoPrimeiroPlano
+        // Cooldown TTL continua válido após drenar eventual ciclo periódico ainda em voo
         servico.pararAgendamentoPeriodico();
+        await servico.sincronizar();
         final chamadasAntesTtl = chamadas;
         final resTtl = await servico.sincronizar();
         expect(resTtl.ignoradoPorTtl, isTrue);
@@ -920,7 +924,7 @@ void main() {
         );
 
         // 2. Payload offline em disco com picoId trocado também é rejeitado com logError
-        final loggerLocal = AppLogger.instance as MockAppLogger;
+        final loggerLocal = AppLogger.instance as AppLoggerFake;
         final arqOffErrado = File(
           '${dirDocs.path}/dinamico/picos/serra_alvo/previsao.binarypb',
         );
@@ -1039,7 +1043,7 @@ void main() {
         expect(resFase2Offline.teveFalhaConectividade, isTrue);
 
         // 4. garantirArtefatosOfflinePico interrompe em falha de conectividade sem registrar logError
-        final loggerLocal = AppLogger.instance as MockAppLogger;
+        final loggerLocal = AppLogger.instance as AppLoggerFake;
         loggerLocal.recordedErrors.clear();
         final okGarantir = await servico.garantirArtefatosOfflinePico('cipo');
         expect(okGarantir, isFalse);
@@ -1102,7 +1106,7 @@ void main() {
           }
         });
 
-        final loggerLocal = AppLogger.instance as MockAppLogger;
+        final loggerLocal = AppLogger.instance as AppLoggerFake;
         final servico = criarServico(
           uriBase: Uri.parse('http://127.0.0.1:${server.port}'),
         );
@@ -1139,7 +1143,7 @@ void main() {
     test(
       'supervisiona aoRetornarAoPrimeiroPlano e ticks de iniciarAgendamentoPeriodico contra falha inesperada de I/O local sem vazar erro na Zone',
       () async {
-        final loggerLocal = AppLogger.instance as MockAppLogger;
+        final loggerLocal = AppLogger.instance as AppLoggerFake;
         loggerLocal.recordedErrors.clear();
 
         const storage = SyncStorage();
@@ -1503,7 +1507,7 @@ void main() {
         );
 
         // 3. Payload offline em disco com pico_id divergente registra logError no Sentry
-        final loggerLocal = AppLogger.instance as MockAppLogger;
+        final loggerLocal = AppLogger.instance as AppLoggerFake;
         final arqOffErrado = File(
           '${dirDocs.path}/dinamico/picos/serra_alvo/comunidade.binarypb',
         );
@@ -1600,7 +1604,7 @@ void main() {
         expect(chamadasIndice, equals(chamadasPos500));
 
         // 2. forcar: true fura o cooldown de 5 min imediatamente; payload corrompido envia fingerprint estável
-        final loggerLocal = AppLogger.instance as MockAppLogger;
+        final loggerLocal = AppLogger.instance as AppLoggerFake;
         loggerLocal.recordedErrors.clear();
         modo = 'corrompido';
         final rCorrompido = await servico.sincronizar(forcar: true);

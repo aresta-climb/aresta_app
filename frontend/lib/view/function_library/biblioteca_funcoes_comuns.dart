@@ -7,13 +7,11 @@ import '../../idioma/controlador_idioma_app.dart';
 import '../../i18n/generated/strings.g.dart';
 import '../../navigation/funcoes_navegacao.dart';
 import '../../theme/cores_app.dart';
-import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:feedback/feedback.dart';
 import 'package:frontend/application_managers/feedback/orquestrador_feedback.dart';
 import 'package:frontend/application_managers/feedback/caso_uso_enviar_feedback.dart';
-import 'package:frontend/services/repositorio_dataset.dart';
-import 'package:frontend/services/http/sync_dinamico_service.dart';
-import 'package:frontend/services/http/sync_service.dart';
+import '../view_models/orquestrador_sincronizacao_abertura_view_model.dart';
+import '../view_models/telemetria_ui_view_model.dart';
 import '../../widgets/feedback/construtor_feedback_usuario.dart';
 import '../../widgets/navegacao/botao_voltar_com_retorno_inicio.dart';
 import '../../widgets/navegacao/icone_aba_perfil.dart';
@@ -56,8 +54,7 @@ Widget buildFeedbackButton(BuildContext context, {Color? color}) {
 
       final temCroqui = temCroquiAtivoNaArvore(context);
       final cragId = obterCragIdAtivoNaArvore();
-      TelemetryService.instance.logAcaoFeedback(
-        'abrir_feedback',
+      TelemetriaUiViewModel.registrarAberturaFeedback(
         origem: 'app_bar',
         temCroqui: temCroqui,
         idCroqui: cragId,
@@ -69,97 +66,6 @@ Widget buildFeedbackButton(BuildContext context, {Color? color}) {
         await processFeedbackSubmission(context, feedback);
       });
     },
-  );
-}
-
-Widget buildOutlineStatCard(
-  BuildContext context,
-  String title,
-  String value,
-  IconData icon,
-) {
-  return Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: context.colors.ashGrey.withValues(alpha: 0.3)),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: AppColors.brandColor, size: 16),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                title.toUpperCase(),
-                style: TextStyle(
-                  color: context.colors.slateStone,
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Text(
-          value,
-          style: TextStyle(
-            color: fishBone,
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-          ),
-          overflow: TextOverflow.ellipsis,
-        ),
-      ],
-    ),
-  );
-}
-
-Widget buildInfoCard(
-  BuildContext context,
-  String title,
-  String description,
-  IconData icon,
-) {
-  return Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: AppColors.brandColor.withValues(alpha: 0.1),
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: AppColors.brandColor.withValues(alpha: 0.3)),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Icon(icon, color: AppColors.brandColor, size: 20),
-            const SizedBox(width: 8),
-            Text(
-              title.toUpperCase(),
-              style: TextStyle(
-                color: AppColors.brandColor,
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Text(
-          description,
-          style: TextStyle(color: fishBone, fontSize: 14, height: 1.4),
-        ),
-      ],
-    ),
   );
 }
 
@@ -254,96 +160,6 @@ PreferredSizeWidget buildCommonAppBar(
   );
 }
 
-/// Um widget de barra de pesquisa que lida com filtragem em tempo real
-Widget buildSearchBar({
-  required ValueChanged<String> onChanged,
-  String hintText = 'Buscar picos para escalar...',
-  VoidCallback? onFilterPressed,
-  VoidCallback? onSyncPressed,
-  bool showFeedback = false,
-}) {
-  return Builder(
-    builder: (context) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
-        child: Row(
-          children: [
-            Expanded(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: context.colors.caveShadow,
-                  border: Border.all(color: context.colors.graniteEdge),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: TextField(
-                  onChanged: onChanged,
-                  style: TextStyle(color: context.colors.chalkWhite),
-                  cursorColor: const Color(0xFFC04F34),
-                  decoration: InputDecoration(
-                    hintText: hintText == 'Buscar picos para escalar...'
-                        ? context.textos.comum.buscarPicosHint
-                        : hintText,
-                    hintStyle: TextStyle(
-                      color: context.colors.ashGrey,
-                      fontSize: 14,
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 16,
-                    ),
-                    border: InputBorder.none,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Container(
-              height: 52,
-              width: 52,
-              decoration: BoxDecoration(
-                color: context.colors.caveShadow,
-                border: Border.all(color: context.colors.graniteEdge),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: IconButton(
-                icon: const Icon(
-                  Icons.tune_rounded, // Filter icon similar to mockup
-                  color: Color(0xFFC04F34), // Brand color
-                ),
-                onPressed: onFilterPressed ?? () {},
-              ),
-            ),
-            if (onSyncPressed != null) ...[
-              const SizedBox(width: 8),
-              Container(
-                height: 52,
-                width: 52,
-                decoration: BoxDecoration(
-                  color: context.colors.caveShadow,
-                  border: Border.all(color: context.colors.graniteEdge),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: IconButton(
-                  icon: Icon(
-                    Icons.sync,
-                    color: context.colors.ashGrey,
-                  ),
-                  tooltip: context.textos.comum.sincronizarServingTooltip,
-                  onPressed: onSyncPressed,
-                ),
-              ),
-            ],
-            if (showFeedback) ...[
-              const SizedBox(width: 4),
-              buildFeedbackButton(context, color: context.colors.ashGrey),
-            ],
-          ],
-        ),
-      );
-    },
-  );
-}
-
 /// Normaliza uma string de pesquisa convertendo para minúsculas e removendo acentos/diacríticos.
 String normalizeSearchString(String value) {
   const withDia = 'ÀÁÂÃÄÅàáâãäåÒÓÔÕÖØòóôõöøÈÉÊËèéêëÇçÌÍÎÏìíîïÙÚÛÜùúûüÑñ';
@@ -354,56 +170,6 @@ String normalizeSearchString(String value) {
     str = str.replaceAll(withDia[i], withoutDia[i]);
   }
   return str.toLowerCase();
-}
-
-/// Converte dados dinâmicos em uma string com segurança
-/// Se o valor for nulo, ele retorna a string de fallback fornecida (o padrão é uma string vazia).
-String safeString(dynamic value, {String fallback = ''}) {
-  if (value == null) {
-    return fallback;
-  }
-  return value.toString();
-}
-
-/// Formata uma string de data/timestamp (ISO 8601 ou YYYY-MM-DD) para
-/// exibição como "DD/MM/YYYY HH:mm". Retorna string vazia se inválido.
-String formatDataUpdate(String? rawDate) {
-  if (rawDate == null || rawDate.isEmpty) return '';
-  final DateTime? date = DateTime.tryParse(rawDate);
-  if (date == null) return '';
-  final local = date.toLocal();
-  final d = local.day.toString().padLeft(2, '0');
-  final m = local.month.toString().padLeft(2, '0');
-  final y = local.year.toString();
-  final h = local.hour.toString().padLeft(2, '0');
-  final min = local.minute.toString().padLeft(2, '0');
-  return '$d/$m/$y $h:$min';
-}
-
-/// Converte uma data (ISO 8601) em uma string de tempo relativo (ex: "há 2 dias").
-String formatTimeAgo(String? rawDate) {
-  if (rawDate == null || rawDate.isEmpty) return '';
-  final DateTime? date = DateTime.tryParse(rawDate);
-  if (date == null) return '';
-
-  final now = DateTime.now();
-  final difference = now.difference(date.toLocal());
-
-  if (difference.inDays >= 365) {
-    final years = (difference.inDays / 365).floor();
-    return t.comum.atualizadoHaAnos(n: years);
-  } else if (difference.inDays >= 30) {
-    final months = (difference.inDays / 30).floor();
-    return t.comum.atualizadoHaMeses(n: months);
-  } else if (difference.inDays >= 1) {
-    return t.comum.atualizadoHaDias(n: difference.inDays);
-  } else if (difference.inHours >= 1) {
-    return t.comum.atualizadoHaHoras(n: difference.inHours);
-  } else if (difference.inMinutes >= 1) {
-    return t.comum.atualizadoHaMinutos(n: difference.inMinutes);
-  } else {
-    return t.comum.atualizadoAgora;
-  }
 }
 
 /// Determina se uma lista de escaladas é predominantemente de boulders.
@@ -471,9 +237,7 @@ Widget buildPrimaryBottomNav(
       unselectedItemColor: context.colors.ashGrey,
       backgroundColor: context.colors.deepBasalt,
       onTap: (index) {
-        const abas = ['home', 'explorar', 'comunidade', 'perfil'];
-        final aba = index < abas.length ? abas[index] : 'desconhecida';
-        TelemetryService.instance.logNavegarAba(aba);
+        TelemetriaUiViewModel.registrarNavegacaoAbaPorIndice(index);
         onItemTapped(index);
       },
       type: BottomNavigationBarType.fixed,
@@ -489,268 +253,90 @@ Widget buildPrimaryBottomNav(
   );
 }
 
-/// Uma barra de navegação inferior secundária usada em páginas mais profundas (Pico, Setor, Via).
-/// Ela imita o design da MainNavBar, mas fornece especificamente atalhos para voltar apenas para as abas Home ou GPS.
-Widget buildSecondaryBottomNav(BuildContext context) {
-  return Container(
-    color: Colors.black,
-    child: SafeArea(
-      child: Material(
-        color: Colors.transparent,
-        child: SizedBox(
-          height: 60,
-          child: Row(
-            children: [
-              // Atalho para Início
-              Expanded(
-                child: InkWell(
-                  onTap: () {
-                    TelemetryService.instance.logNavegarAba('home_secondary');
-                    AppNav.home(context);
-                  },
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.home_rounded, color: beastHide),
-                      const SizedBox(height: 2),
-                      Text(
-                        context.textos.navegacao.inicioCurto,
-                        style: TextStyle(
-                          color: fishBone,
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              // Atalho para GPS
-              Expanded(
-                child: InkWell(
-                  onTap: () {
-                    TelemetryService.instance.logNavegarAba('gps_secondary');
-                    AppNav.toGPS(context);
-                  },
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.location_on_rounded, color: beastHide),
-                      const SizedBox(height: 2),
-                      Text(
-                        context.textos.navegacao.gps,
-                        style: TextStyle(
-                          color: fishBone,
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
+/// Executa uma função de sincronização manual do ViewModel e apresenta os `SnackBar`s
+/// correspondentes na camada de View.
+Future<void> executarSincronizacaoManualNaView(
+  BuildContext context,
+  Future<ResultadoSincronizacaoManual> Function({
+    VoidCallback? aoIniciarVerificacao,
+  })
+      acaoSincronizar, {
+  String? mensagemInicio,
+}) async {
+  final resultado = await acaoSincronizar(
+    aoIniciarVerificacao: () {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(mensagemInicio ?? t.comum.verificandoAtualizacoes),
+            ),
+          );
+      }
+    },
   );
-}
 
-/// Um componente genérico para construir menus de ordenação.
-///
-/// Aceita qualquer tipo enum [T] e um mapa de [options] ligando os valores do enum
-/// aos textos de exibição.
-Widget buildSortMenu<T>({
-  required T currentMode,
-  required ValueChanged<T> onSelected,
-  required Map<T, String> options,
-}) {
-  PopupMenuItem<T> buildSortItem(T mode, String text) {
-    final isSelected = currentMode == mode;
-    return PopupMenuItem<T>(
-      value: mode,
-      child: Text(
-        text,
-        style: TextStyle(
-          color: isSelected ? beastHide : fishBone,
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-        ),
-      ),
-    );
+  if (!context.mounted) return;
+  if (resultado.ehVersaoDesatualizada) {
+    showDeprecatedAppVersionSnackBar(context);
+    return;
+  }
+  if (resultado.silenciosoPosEncerramento) {
+    ScaffoldMessenger.of(context).clearSnackBars();
+    return;
   }
 
-  return PopupMenuButton<T>(
-    icon: Icon(Icons.sort, color: fishBone),
-    color: Colors.black,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    onSelected: onSelected,
-    itemBuilder: (BuildContext context) => options.entries
-        .map((entry) => buildSortItem(entry.key, entry.value))
-        .toList(),
-  );
+  final Color corFundo;
+  if (resultado.ehErro) {
+    corFundo = Theme.of(context).colorScheme.error;
+  } else if (resultado.ehNeutro) {
+    corFundo = context.colors.ashGrey;
+  } else {
+    corFundo = context.colors.dryMoss;
+  }
+
+  ScaffoldMessenger.of(context)
+    ..clearSnackBars()
+    ..showSnackBar(
+      SnackBar(content: Text(resultado.mensagem), backgroundColor: corFundo),
+    );
 }
 
 Future<void> handleManualSync(
   BuildContext context,
-  DatasetRepository datasetRepo,
-  SyncService syncService, {
-  SyncDinamicoService? syncDinamicoService,
-}) async {
-  if (await syncService.isNetworkDisabled()) {
-    if (context.mounted) {
-      showDeprecatedAppVersionSnackBar(context);
-    }
-    return;
-  }
-
-  if (context.mounted) {
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(content: Text(t.comum.verificandoAtualizacoes)),
-      );
-  }
-
-  final estavaEmModoExperimental =
-      datasetRepo.editorDeCroqui.isExperimentalMode.value;
-  final dataset = datasetRepo.activeDataset.value;
-  final hasDownloaded = dataset != null && dataset.downloadedPicos.isNotEmpty;
-
-  final dinamico = syncDinamicoService ?? syncService.syncDinamicoService;
-  final futuroDinamico = dinamico?.sincronizar(forcar: true);
-
-  await syncService.syncIndex(auto: false);
-  final failed = await (syncService.tarefaMidiasEmSegundoPlano ??
-      Future.value(<String>[]));
-  if (futuroDinamico != null) {
-    await futuroDinamico;
-  }
-
-  if (estavaEmModoExperimental &&
-      !datasetRepo.editorDeCroqui.isExperimentalMode.value) {
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).clearSnackBars();
-    }
-    return;
-  }
-
-  if (context.mounted) {
-    final status = syncService.syncStatus.value;
-    String message = '';
-    Color bgColor = context.colors.dryMoss;
-
-    if (status == SyncStatus.offline) {
-      message = t.comum.semConexao;
-      bgColor = Theme.of(context).colorScheme.error;
-    } else if (status == SyncStatus.error) {
-      message = t.comum.erroVerificarAtualizacoes;
-      bgColor = Theme.of(context).colorScheme.error;
-    } else if (failed.isNotEmpty) {
-      message = t.comum.concluidoComFalhas(falhas: failed.join(', '));
-      bgColor = Theme.of(context).colorScheme.error;
-    } else if (!hasDownloaded) {
-      if (status == SyncStatus.justUpdated) {
-        message = t.comum.catalogoAtualizadoSucesso;
-        bgColor = context.colors.dryMoss;
-      } else {
-        message = t.comum.catalogoJaAtualizado;
-        bgColor = context.colors.ashGrey;
-      }
-    } else if (status == SyncStatus.noNewUpdates ||
-        status == SyncStatus.updated) {
-      message = t.comum.nenhumCroquiPrecisavaAtualizar;
-      bgColor = context.colors.ashGrey;
-    } else {
-      message = t.comum.croquisAtualizados;
-      bgColor = context.colors.dryMoss;
-    }
-
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(content: Text(message), backgroundColor: bgColor),
-      );
-  }
-}
+  Object datasetRepo,
+  Object syncService, {
+  Object? syncDinamicoService,
+}) =>
+    executarSincronizacaoManualNaView(
+      context,
+      ({aoIniciarVerificacao}) => executarSincronizacaoManualPorFonte(
+        datasetRepo,
+        syncService,
+        syncDinamicoService: syncDinamicoService,
+        aoIniciarVerificacao: aoIniciarVerificacao,
+      ),
+    );
 
 /// Sincroniza o catálogo do aplicativo diretamente com o serving conectado (servidor CDN oficial ou local),
 /// garantindo que a lista de croquis disponíveis esteja na versão mais recente do serving.
 Future<void> handleSyncServing(
   BuildContext context,
-  DatasetRepository datasetRepo,
-  SyncService syncService, {
-  SyncDinamicoService? syncDinamicoService,
-}) async {
-  if (await syncService.isNetworkDisabled()) {
-    if (context.mounted) {
-      showDeprecatedAppVersionSnackBar(context);
-    }
-    return;
-  }
-
-  if (context.mounted) {
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(content: Text(t.comum.sincronizandoServing)),
-      );
-  }
-
-  final estavaEmModoExperimental =
-      datasetRepo.editorDeCroqui.isExperimentalMode.value;
-
-  final dinamico = syncDinamicoService ?? syncService.syncDinamicoService;
-  final futuroDinamico = dinamico?.sincronizar(forcar: true);
-
-  await syncService.syncIndex(
-    auto: false,
-    forceBypassCache: true,
-  );
-  final failed = await (syncService.tarefaMidiasEmSegundoPlano ??
-      Future.value(<String>[]));
-  if (futuroDinamico != null) {
-    await futuroDinamico;
-  }
-
-  if (estavaEmModoExperimental &&
-      !datasetRepo.editorDeCroqui.isExperimentalMode.value) {
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).clearSnackBars();
-    }
-    return;
-  }
-
-  if (context.mounted) {
-    final status = syncService.syncStatus.value;
-    String message = '';
-    Color bgColor = context.colors.dryMoss;
-
-    if (status == SyncStatus.offline) {
-      message = t.comum.semConexaoServing;
-      bgColor = Theme.of(context).colorScheme.error;
-    } else if (status == SyncStatus.error) {
-      message = t.comum.erroSincronizarServing;
-      bgColor = Theme.of(context).colorScheme.error;
-    } else if (failed.isNotEmpty) {
-      message = t.comum.sincronizadoComFalhas(falhas: failed.join(', '));
-      bgColor = Theme.of(context).colorScheme.error;
-    } else if (status == SyncStatus.justUpdated ||
-        status == SyncStatus.updated) {
-      message = t.comum.catalogoAtualizadoServing;
-      bgColor = context.colors.dryMoss;
-    } else {
-      message = t.comum.catalogoJaRecenteServing;
-      bgColor = context.colors.ashGrey;
-    }
-
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(content: Text(message), backgroundColor: bgColor),
-      );
-  }
-}
+  Object datasetRepo,
+  Object syncService, {
+  Object? syncDinamicoService,
+}) =>
+    executarSincronizacaoManualNaView(
+      context,
+      ({aoIniciarVerificacao}) => executarSincronizacaoServingPorFonte(
+        datasetRepo,
+        syncService,
+        syncDinamicoService: syncDinamicoService,
+        aoIniciarVerificacao: aoIniciarVerificacao,
+      ),
+      mensagemInicio: t.comum.sincronizandoServing,
+    );
 
 void showDeprecatedAppVersionSnackBar(BuildContext context) {
   ScaffoldMessenger.of(context).showSnackBar(

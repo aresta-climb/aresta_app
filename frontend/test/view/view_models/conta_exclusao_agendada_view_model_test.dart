@@ -51,6 +51,14 @@ void main() {
     expect(cenario.vm.podeSair, isTrue);
     expect(cenario.vm.cancelando, isFalse);
     expect(cenario.vm.saindo, isFalse);
+
+    final viaFonte = ContaExclusaoAgendadaViewModel.deFonte(cenario.authFake);
+    addTearDown(viaFonte.dispose);
+    expect(viaFonte.estaEmCarencia, isTrue);
+
+    final viaPadrao = ContaExclusaoAgendadaViewModel.deFonte(null);
+    addTearDown(viaPadrao.dispose);
+    expect(viaPadrao.podeSair, isTrue);
   });
 
   test(

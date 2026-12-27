@@ -1,0 +1,66 @@
+// SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+// SPDX-License-Identifier: MPL-2.0
+
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/services/smoke_ci/configuracao_smoke_ci.dart';
+import 'package:frontend/services/smoke_ci/verificador_invariantes_servidor_smoke.dart';
+
+void main() {
+  test(
+    'VerificadorInvariantesServidorSmoke valida invariantes, estado de exclusão, modo offline e bloqueio 401',
+    () async {
+      VerificadorInvariantesServidorSmoke.exigirInvariante(true, 'ok');
+      expect(
+        () => VerificadorInvariantesServidorSmoke.exigirInvariante(
+          false,
+          'falhou',
+        ),
+        throwsStateError,
+      );
+
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(server.close);
+      var modoOffline = false;
+      server.listen((req) async {
+        if (req.uri.path == '/__smoke__/estado-exclusao') {
+          req.response
+            ..statusCode = 200
+            ..headers.contentType = ContentType.json
+            ..write(jsonEncode({'em_carencia': true}));
+        } else if (req.uri.path == '/__smoke__/configurar-offline') {
+          final body =
+              jsonDecode(await utf8.decoder.bind(req).join())
+                  as Map<String, dynamic>;
+          modoOffline = body['offline'] as bool;
+          req.response.statusCode = 200;
+        } else {
+          req.response.statusCode = 401;
+        }
+        await req.response.close();
+      });
+
+      final cfg = ConfiguracaoSmokeCi.validar(
+        servidorUrl: 'http://127.0.0.1:${server.port}',
+        token: 'tok',
+      );
+
+      final estado =
+          await VerificadorInvariantesServidorSmoke.consultarEstadoExclusaoServidor(
+            cfg,
+          );
+      expect(estado['em_carencia'], isTrue);
+
+      await VerificadorInvariantesServidorSmoke.configurarModoOfflineServidor(
+        cfg,
+        true,
+      );
+      expect(modoOffline, isTrue);
+
+      await VerificadorInvariantesServidorSmoke.validarGetAnonimoInteracoesBloqueado(
+        cfg,
+      );
+    },
+  );
+}

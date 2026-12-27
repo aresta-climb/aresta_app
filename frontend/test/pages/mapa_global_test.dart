@@ -20,8 +20,8 @@ import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/view/view_models/mapa_global_view_model.dart';
 import 'package:frontend/widgets/card_pico.dart';
 import '../fakes/google_maps_platform_fake.dart';
-import '../mocks/mock_app_logger.dart';
-import '../mocks/mock_geolocator_platform.dart';
+import '../fakes/app_logger_fake.dart';
+import '../fakes/geolocator_platform_fake.dart';
 
 class _GoogleMapsPlatformFalhaCamera extends GoogleMapsPlatformFake {
   @override
@@ -75,18 +75,18 @@ class _DatasetRepositoryLocal extends DatasetRepository {
 void main() {
   late DatasetRepository repositorio;
   late SyncService servicoSync;
-  late MockGeolocatorPlatform geolocatorFalso;
-  late MockAppLogger loggerFalso;
+  late GeolocatorPlatformFake geolocatorFalso;
+  late AppLoggerFake loggerFalso;
   late AppLogger loggerOriginal;
   late GoogleMapsFlutterPlatform plataformaMapaOriginal;
   late GoogleMapsPlatformFake plataformaMapaFake;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    geolocatorFalso = MockGeolocatorPlatform();
+    geolocatorFalso = GeolocatorPlatformFake();
     GeolocatorPlatform.instance = geolocatorFalso;
     loggerOriginal = AppLogger.instance;
-    loggerFalso = MockAppLogger();
+    loggerFalso = AppLoggerFake();
     AppLogger.instance = loggerFalso;
     plataformaMapaOriginal = GoogleMapsFlutterPlatform.instance;
     plataformaMapaFake = GoogleMapsPlatformFake();

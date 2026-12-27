@@ -5,10 +5,13 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
 import 'package:frontend/main.dart';
+import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/pages/setor.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import 'package:frontend/services/compartilhamento/servico_compartilhamento.dart';
+import 'package:frontend/services/http/sync_service.dart';
+import 'package:frontend/widgets/card_indice_escalada.dart';
 import 'package:frontend/widgets/compartilhamento/modal_compartilhamento_entidade.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/gerenciador_filtros_croqui.dart';
@@ -566,6 +569,86 @@ void main() {
         tester.getTopLeft(find.text('SETOR TOPO ALTO')).dx.isFinite,
         isTrue,
       );
+    },
+  );
+
+  testWidgets(
+    'SetorPage atualiza croqui em didUpdateWidget e navega para ViaNode via AppNav.toVia ao tocar em uma escalada',
+    (tester) async {
+      final repo = DatasetRepository.instance!;
+      final sync = SyncService(
+        datasetRepository: repo,
+        registrarComoInstanciaGlobal: false,
+      );
+      final via = Escalada(
+        uid: 'uid_via_s1',
+        viaEsportiva: ViaEsportiva(
+          nome: 'Via Setor 1',
+          dificuldade: GrauVia_GrauVia.BR_6,
+        ),
+      );
+      final setor = Setor(uid: 's_1', nome: 'Setor 1', escaladas: [via]);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: construirTemaEscuro(),
+          home: SetorPage(
+            setor: setor,
+            cragId: 'crag_s_nav',
+            croqui: Croqui(id: 'crag_s_nav_v1'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: construirTemaEscuro(),
+          home: SetorPage(
+            setor: setor,
+            cragId: 'crag_s_nav',
+            croqui: Croqui(id: 'crag_s_nav_v2'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final pico = Pico(
+        nome: 'Pico Setor',
+        setoresOuGrupos: [SetorOuGrupo(setor: ArquivoSetor(conteudo: setor))],
+      );
+      final croqui = Croqui(id: 'crag_s_nav', picos: [pico]);
+      repo.gerenciadorSessaoOnline.registrarCroquiOnline('crag_s_nav', croqui);
+      final ctrl = TreeNavigationController();
+      ctrl.navigateTo(
+        SetorNode(
+          setorNome: 'Setor 1',
+          cragId: 'crag_s_nav',
+          parent: PicoNode(cragId: 'crag_s_nav', parent: HomeNode()),
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: construirTemaEscuro(),
+          home: TreeNavigationWrapper(
+            key: TreeNavigationWrapper.navKey,
+            datasetRepo: repo,
+            syncService: sync,
+            treeController: ctrl,
+            child: SetorPage(
+              setor: setor,
+              cragId: 'crag_s_nav',
+              croqui: croqui,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byType(CardIndiceEscalada).first);
+      await tester.pump();
+      expect(ctrl.currentNode, isA<ViaNode>());
     },
   );
 }

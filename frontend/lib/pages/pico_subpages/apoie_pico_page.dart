@@ -11,8 +11,8 @@ import '../../view/view_models/subpaginas_pico_view_model.dart';
 import '../../widgets/pico_menu_card.dart';
 
 /// Subpágina declarativa (Dumb UI) dedicada às ações de apoio, doação via PIX e contato
-/// de manutenção do pico, delegando área de transferência, telemetria e URIs ao [SubpaginasPicoViewModel].
-class ApoiePicoPage extends StatelessWidget {
+/// de manutenção do pico, gerenciando o ciclo de vida de [SubpaginasPicoViewModel] fora de `build()`.
+class ApoiePicoPage extends StatefulWidget {
   final Pico pico;
   final String cragId;
   final Croqui? croqui;
@@ -27,13 +27,59 @@ class ApoiePicoPage extends StatelessWidget {
   });
 
   @override
+  State<ApoiePicoPage> createState() => _ApoiePicoPageState();
+}
+
+class _ApoiePicoPageState extends State<ApoiePicoPage> {
+  late SubpaginasPicoViewModel _viewModel;
+  bool _gerenciaViewModel = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _vincularViewModel();
+  }
+
+  @override
+  void didUpdateWidget(covariant ApoiePicoPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final mudouDependenciasProprias = _gerenciaViewModel &&
+        (widget.cragId != oldWidget.cragId ||
+            widget.pico != oldWidget.pico ||
+            widget.croqui != oldWidget.croqui);
+    if (widget.viewModel != oldWidget.viewModel || mudouDependenciasProprias) {
+      if (_gerenciaViewModel) {
+        _viewModel.dispose();
+      }
+      _vincularViewModel();
+    }
+  }
+
+  void _vincularViewModel() {
+    if (widget.viewModel != null) {
+      _viewModel = widget.viewModel!;
+      _gerenciaViewModel = false;
+    } else {
+      _viewModel = SubpaginasPicoViewModel(
+        pico: widget.pico,
+        cragId: widget.cragId,
+        croqui: widget.croqui,
+      );
+      _gerenciaViewModel = true;
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_gerenciaViewModel) {
+      _viewModel.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final vm = viewModel ??
-        SubpaginasPicoViewModel(
-          pico: pico,
-          cragId: cragId,
-          croqui: croqui,
-        );
+    final vm = _viewModel;
 
     return ValueListenableBuilder<IdiomaApp>(
       valueListenable: ControladorIdiomaApp.instancia.notificadorIdioma,
@@ -43,7 +89,7 @@ class ApoiePicoPage extends StatelessWidget {
           appBar: buildCommonAppBar(
             context,
             context.textos.pico.subApoieTitulo,
-            subtitle: pico.nome,
+            subtitle: widget.pico.nome,
           ),
           body: SingleChildScrollView(
             padding: EdgeInsetsDirectional.fromSTEB(
@@ -57,7 +103,9 @@ class ApoiePicoPage extends StatelessWidget {
                 if (vm.temChavePix)
                   PicoMenuCard(
                     title: context.textos.pico.subDoacaoPix,
-                    subtitle: context.textos.pico.subDoacaoPixSubtitulo(chave: pico.chavePixManutencao),
+                    subtitle: context.textos.pico.subDoacaoPixSubtitulo(
+                      chave: widget.pico.chavePixManutencao,
+                    ),
                     icon: Icons.attach_money,
                     iconColor: Colors.green,
                     backgroundColor: context.colors.caveShadow,

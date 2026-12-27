@@ -12,24 +12,47 @@ import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:mocktail/mocktail.dart';
-
-class MockAndroidDeviceInfo extends Mock implements AndroidDeviceInfo {}
-
-class MockAndroidBuildVersion extends Mock implements AndroidBuildVersion {}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('FeedbackMetadataCollector', () {
     test('coleta todos os metadados com sucesso', () async {
-      final mockVersion = MockAndroidBuildVersion();
-      when(() => mockVersion.release).thenReturn('13');
-
-      final mockDevice = MockAndroidDeviceInfo();
-      when(() => mockDevice.brand).thenReturn('Samsung');
-      when(() => mockDevice.model).thenReturn('SM-G991B');
-      when(() => mockDevice.version).thenReturn(mockVersion);
+      final dispositivoAndroid = AndroidDeviceInfo.setMockInitialValues(
+        version: AndroidBuildVersion.setMockInitialValues(
+          codename: 'REL',
+          incremental: '1234',
+          previewSdkInt: 0,
+          release: '13',
+          sdkInt: 33,
+        ),
+        board: 'exynos',
+        bootloader: 'G991BXX',
+        brand: 'Samsung',
+        device: 'o1s',
+        display: 'TP1A.220624.014',
+        fingerprint: 'samsung/o1s/o1s:13',
+        hardware: 'exynos2100',
+        host: 'SWDD',
+        id: 'TP1A.220624.014',
+        manufacturer: 'Samsung',
+        model: 'SM-G991B',
+        product: 'o1sxeea',
+        name: 'Galaxy S21',
+        supported32BitAbis: const ['armeabi-v7a'],
+        supported64BitAbis: const ['arm64-v8a'],
+        supportedAbis: const ['arm64-v8a', 'armeabi-v7a'],
+        tags: 'release-keys',
+        time: 0,
+        type: 'user',
+        isPhysicalDevice: true,
+        freeDiskSize: 1024,
+        totalDiskSize: 4096,
+        systemFeatures: const [],
+        isLowRamDevice: false,
+        physicalRamSize: 8192,
+        availableRamSize: 4096,
+      );
 
       final collector = FeedbackMetadataCollector(
         getAppInstanceIdOverride: () async => 'test_instance_id',
@@ -41,7 +64,7 @@ void main() {
         ),
         getOSOverride: () => 'android',
         getNavigationTreeOverride: () => 'HomeNode -> SettingsNode',
-        getDeviceInfoOverride: () async => mockDevice,
+        getDeviceInfoOverride: () async => dispositivoAndroid,
         getConnectivityOverride: () async => [ConnectivityResult.wifi],
         getTimestampOverride: () => DateTime.utc(2026, 6, 16, 12, 0, 0),
       );

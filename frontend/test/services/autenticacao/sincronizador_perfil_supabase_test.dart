@@ -10,7 +10,7 @@ import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import '../../mocks/mock_app_logger.dart';
+import '../../fakes/app_logger_fake.dart';
 
 Uint8List _webpTeste() => Uint8List.fromList([
   0x52, 0x49, 0x46, 0x46, 0x10, 0x00, 0x00, 0x00,
@@ -391,7 +391,7 @@ void main() {
     });
 
     test('rejeita falhas de rede transitórias com logAviso na reconciliação, aborta login offline e falha fechado em HTTP não-2xx ou payload inválido', () async {
-      final mockLogger = MockAppLogger();
+      final mockLogger = AppLoggerFake();
       AppLogger.instance = mockLogger;
       addTearDown(AppLogger.resetForTesting);
 

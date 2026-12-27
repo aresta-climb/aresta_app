@@ -5,9 +5,9 @@ import 'package:flutter/material.dart';
 import '../aresta_api/proto/generated/croqui.pb.dart';
 import '../idioma/controlador_idioma_app.dart';
 import '../navigation/funcoes_navegacao.dart';
-import '../services/firebase/telemetria.dart';
 import '../theme/cores_app.dart';
 import '../view/function_library/via_functions.dart';
+import '../view/view_models/telemetria_ui_view_model.dart';
 
 /// Componente que apresenta a localização geográfica de uma escalada (`Grupo > Setor`
 /// ou apenas `Setor`) com indicação visual evidente de que é acionável para abrir
@@ -51,12 +51,10 @@ class LinhaLocalizacaoSetor extends StatelessWidget {
     }
 
     final nomeVia = escalada != null ? getEscaladaNome(escalada!) : '';
-    TelemetryService.instance.logAcaoEscalada(
-      cragId,
-      setor.nome,
-      nomeVia,
-      'abrir_setor',
-      'linha_localizacao_setor',
+    TelemetriaUiViewModel.registrarAberturaSetorLocalizacao(
+      cragId: cragId,
+      nomeSetor: setor.nome,
+      nomeVia: nomeVia,
     );
 
     AppNav.toSetor(

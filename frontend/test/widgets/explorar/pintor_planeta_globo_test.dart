@@ -9,6 +9,7 @@ import 'package:frontend/services/clima/servico_elevacao_offline.dart';
 import 'package:frontend/utils/construtor_rede_viaria_aresta.dart';
 import 'package:frontend/widgets/explorar/componentes_marcador_globo.dart';
 import 'package:frontend/widgets/explorar/controlador_camera_globo.dart';
+import 'package:frontend/services/clima/carregador_ativos_globo.dart';
 import 'package:frontend/widgets/explorar/malha_relevo_lod.dart';
 import 'package:frontend/widgets/explorar/pintor_planeta_globo.dart';
 
@@ -301,8 +302,8 @@ void main() {
     test(
       'PintorPlanetaGlobo com assets reais (NASA + malha IBGE + SRTM regional) não vaza filtro azul nem degrau horizontal em nenhum LOD regional/local 3D ou 2D',
       () async {
-        final malhaReal = await MalhaGeograficaGlobo.carregarDoAssetBundle();
-        final texturaReal = await TexturaGloboNasa.carregarDoAssetBundle(
+        final malhaReal = await CarregadorAtivosGlobo.carregarMalha();
+        final texturaReal = await CarregadorAtivosGlobo.carregarTexturaNasa(
           usarCache: false,
           larguraAlvo: 512,
         );

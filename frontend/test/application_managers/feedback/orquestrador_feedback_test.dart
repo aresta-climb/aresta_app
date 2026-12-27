@@ -15,8 +15,8 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import '../../fakes/cliente_http_feedback_fake.dart';
 import '../../fakes/firebase_app_check_fake.dart';
-import '../../mocks/mock_app_logger.dart';
-import '../../mocks/mock_telemetria.dart';
+import '../../fakes/app_logger_fake.dart';
+import '../../fakes/telemetria_service_fake.dart';
 
 class _PathProviderTempFake extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
@@ -37,8 +37,8 @@ void main() {
   group('FeedbackOrchestrator (Fila Persistente e Atestação App Check)', () {
     late ClienteHttpFeedbackFake clienteHttpFake;
     late FirebaseAppCheckFake appCheckFake;
-    late MockTelemetryService mockTelemetry;
-    late MockAppLogger mockLogger;
+    late TelemetriaServiceFake mockTelemetry;
+    late AppLoggerFake mockLogger;
     late Directory tempDir;
     late Directory queueDir;
 
@@ -46,9 +46,9 @@ void main() {
       clienteHttpFake = ClienteHttpFeedbackFake();
       appCheckFake = FirebaseAppCheckFake(tokenParaRetornar: 'valid-token');
       AppCheckService.instance.debugAppCheck = appCheckFake;
-      mockTelemetry = MockTelemetryService();
+      mockTelemetry = TelemetriaServiceFake();
       TelemetryService.instance = mockTelemetry;
-      mockLogger = MockAppLogger();
+      mockLogger = AppLoggerFake();
       AppLogger.instance = mockLogger;
       tempDir = await Directory.systemTemp.createTemp('worker_test');
       PathProviderPlatform.instance = _PathProviderTempFake(tempDir.path);

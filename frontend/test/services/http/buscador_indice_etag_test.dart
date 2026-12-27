@@ -10,16 +10,16 @@ import 'package:http/testing.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/http/buscador_indice_etag.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
-import '../../mocks/mock_app_logger.dart';
+import '../../fakes/app_logger_fake.dart';
 
 void main() {
   late HttpServer servidor;
   late Uri uriIndice;
   late Future<void> Function(HttpRequest request) tratador;
-  late MockAppLogger logger;
+  late AppLoggerFake logger;
 
   setUp(() async {
-    logger = MockAppLogger();
+    logger = AppLoggerFake();
     AppLogger.instance = logger;
     servidor = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     uriIndice = Uri.parse('http://127.0.0.1:${servidor.port}/v1/indice.binarypb');

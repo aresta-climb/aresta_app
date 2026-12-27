@@ -1,18 +1,17 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import '../../i18n/generated/strings.g.dart';
 import '../../idioma/controlador_idioma_app.dart';
 import '../../services/editor_croqui.dart';
 import '../../services/preferencias/controlador_exploracao_clima_beta.dart';
 import '../../services/repositorio_dataset.dart';
-import '../function_library/funcoes_configuracoes.dart';
 
-/// Modelo de apresentação e gerenciador de estado para a tela [SettingsPage] (MVVM).
+/// Modelo de apresentação e gerenciador de estado puro para a tela `SettingsPage` (MVVM).
 ///
 /// Encapsula o controle das configurações do editor/modo experimental, idioma reativo
-/// e alternância de servidores serving, isolando a UI de acessos diretos a serviços.
+/// e alternância de servidores serving sem importar `material.dart` nem `BuildContext`.
 class SettingsViewModel extends ChangeNotifier {
   /// Repositório de dados.
   final DatasetRepository datasetRepo;
@@ -63,6 +62,9 @@ class SettingsViewModel extends ChangeNotifier {
   /// URL ativa utilizada para requisições de mídias e croquis.
   String get activeBaseUrl => editorDeCroqui.activeBaseUrl;
 
+  /// Título localizado exibido pela View ao abrir o diálogo de conexão com servidor/QR Code.
+  String get tituloDialogoConexao => t.explorar.trocarServing;
+
   /// Altera o estado do modo experimental.
   void alterarModoExperimental(bool ativado) {
     editorDeCroqui.isExperimentalMode.value = ativado;
@@ -71,14 +73,5 @@ class SettingsViewModel extends ChangeNotifier {
   /// Define uma nova URL de servidor local ou desconecta (quando nulo).
   void alterarEditorUrl(String? url) {
     editorDeCroqui.editorUrl.value = url;
-  }
-
-  /// Abre o diálogo de conexão com servidor via IP ou QR code.
-  void abrirDialogConexao(BuildContext context) {
-    mostrarDialogConexao(
-      context,
-      datasetRepo,
-      titulo: t.explorar.trocarServing,
-    );
   }
 }

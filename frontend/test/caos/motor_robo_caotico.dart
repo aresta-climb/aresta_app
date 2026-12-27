@@ -637,7 +637,7 @@ class MotorRoboCaotico {
     final mensagem =
         'Robô Caótico detectou falha reproduzível (${receita.assinaturaFalha})';
 
-    // Em testes unitários com MockAppLogger ou override em memória, chama diretamente
+    // Em testes unitários com AppLoggerFake ou override em memória, chama diretamente
     if (logger.runtimeType != AppLogger ||
         logger.sentryCaptureOverride != null) {
       logger.logCrash(

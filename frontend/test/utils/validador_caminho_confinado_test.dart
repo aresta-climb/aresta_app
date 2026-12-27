@@ -5,14 +5,14 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/utils/validador_caminho_confinado.dart';
-import '../mocks/mock_app_logger.dart';
+import '../fakes/app_logger_fake.dart';
 
 void main() {
-  late MockAppLogger mockLogger;
+  late AppLoggerFake mockLogger;
   late Directory dirRaiz;
 
   setUp(() async {
-    mockLogger = MockAppLogger();
+    mockLogger = AppLoggerFake();
     AppLogger.instance = mockLogger;
     dirRaiz = await Directory.systemTemp.createTemp('jaula_caminho_test_');
   });

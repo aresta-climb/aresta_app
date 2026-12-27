@@ -9,9 +9,8 @@ import 'biblioteca_funcoes_comuns.dart';
 import 'package:fuzzy/fuzzy.dart';
 import 'via_functions.dart';
 import '../../navigation/funcoes_navegacao.dart';
-import '../../services/firebase/performance_telemetria.dart';
-import '../../services/repositorio_dataset.dart';
 import '../../theme/cores_app.dart';
+import '../view_models/telemetria_ui_view_model.dart';
 import '../../widgets/badges_modalidades.dart';
 import '../../widgets/navegacao/botao_voltar_com_retorno_inicio.dart';
 import '../../utils/consolidador_modalidades.dart';
@@ -62,21 +61,12 @@ Widget buildSectorTile(
         trailing: Icon(Icons.chevron_right, color: beastHide),
         onTap: () {
           final cronometro = Stopwatch()..start();
-          final modoAcesso =
-              (DatasetRepository.instance?.isPicoDownloaded(cragId) ?? false)
-                  ? 'offline'
-                  : 'online';
           AppNav.toSetor(context, setor: setor, grupoContext: grupoContext);
-          ServicoPerformance.instancia.concluirMedicaoPosFrame(
-            cronometro,
-            (duracaoMs) =>
-                ServicoPerformance.instancia.registrarNavegacaoInternaCroqui(
-                  idCroqui: cragId,
-                  destino: 'setor',
-                  modoAcesso: modoAcesso,
-                  duracaoMs: duracaoMs,
-                  nomeSetor: setor.nome,
-                ),
+          TelemetriaUiViewModel.registrarNavegacaoInternaCroqui(
+            cragId: cragId,
+            destino: 'setor',
+            cronometro: cronometro,
+            nomeSetor: setor.nome,
           );
         },
       ),
@@ -158,21 +148,12 @@ Widget buildGrupoTile(
         trailing: Icon(Icons.format_list_bulleted, color: beastHide),
         onTap: () {
           final cronometro = Stopwatch()..start();
-          final modoAcesso =
-              (DatasetRepository.instance?.isPicoDownloaded(cragId) ?? false)
-                  ? 'offline'
-                  : 'online';
           AppNav.toGrupo(context, grupo: grupo);
-          ServicoPerformance.instancia.concluirMedicaoPosFrame(
-            cronometro,
-            (duracaoMs) =>
-                ServicoPerformance.instancia.registrarNavegacaoInternaCroqui(
-                  idCroqui: cragId,
-                  destino: 'grupo',
-                  modoAcesso: modoAcesso,
-                  duracaoMs: duracaoMs,
-                  nomeGrupo: grupo.nome,
-                ),
+          TelemetriaUiViewModel.registrarNavegacaoInternaCroqui(
+            cragId: cragId,
+            destino: 'grupo',
+            cronometro: cronometro,
+            nomeGrupo: grupo.nome,
           );
         },
       ),

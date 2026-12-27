@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import '../idioma/controlador_idioma_app.dart';
 import '../theme/cores_app.dart';
+import '../view/view_models/controlador_sessao_modais_view_model.dart';
 
 /// Diálogo modal exibido quando a sessão de prévia (Modo Experimental) do Editor Desktop
 /// é encerrada ou expira no servidor remoto.
@@ -12,9 +13,6 @@ import '../theme/cores_app.dart';
 /// Editor Desktop foi finalizada e que o aplicativo restaurou automaticamente o catálogo
 /// oficial de produção do Aresta Climb.
 class ModalSessaoExperimentalEncerrada extends StatelessWidget {
-  /// Indica se o modal já está atualmente aberto na tela para evitar empilhamento duplicado.
-  static bool _estaExibindo = false;
-
   /// Callback opcional acionado antes de fechar o modal ao tocar no botão de confirmação.
   final VoidCallback? aoConfirmar;
 
@@ -26,7 +24,8 @@ class ModalSessaoExperimentalEncerrada extends StatelessWidget {
   /// Reinicia a flag de controle de exibição para isolamento em testes automatizados.
   @visibleForTesting
   static void resetarParaTestes() {
-    _estaExibindo = false;
+    ControladorSessaoModaisViewModel.instancia
+        .resetarModalSessaoExperimentalEncerradaParaTestes();
   }
 
   /// Exibe o diálogo modal no `Navigator` raiz, protegendo contra aberturas simultâneas duplicadas.
@@ -34,8 +33,8 @@ class ModalSessaoExperimentalEncerrada extends StatelessWidget {
     BuildContext context, {
     VoidCallback? aoConfirmar,
   }) async {
-    if (_estaExibindo) return;
-    _estaExibindo = true;
+    final sessaoModais = ControladorSessaoModaisViewModel.instancia;
+    if (!sessaoModais.tentarIniciarModalSessaoExperimentalEncerrada()) return;
 
     try {
       await showDialog<void>(
@@ -47,7 +46,7 @@ class ModalSessaoExperimentalEncerrada extends StatelessWidget {
         ),
       );
     } finally {
-      _estaExibindo = false;
+      sessaoModais.encerrarModalSessaoExperimentalEncerrada();
     }
   }
 

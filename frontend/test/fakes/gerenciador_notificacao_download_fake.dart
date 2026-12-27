@@ -32,7 +32,7 @@ class EventoFalhaNotificacaoFake {
 
 /// Fake determinístico em memória de [GerenciadorNotificacaoDownload] para testes comportamentais.
 ///
-/// Substitui mocks legados (`mocktail`) permitindo pausar deterministicamente a solicitação de
+/// Substitui mocks dinâmicos legados permitindo pausar deterministicamente a solicitação de
 /// permissão ([bloqueadorPermissao]) para exercitar janelas de concorrência e inspecionar todo o
 /// histórico de progresso, conclusão e falhas.
 class GerenciadorNotificacaoDownloadFake extends GerenciadorNotificacaoDownload {

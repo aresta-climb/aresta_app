@@ -1,5 +1,9 @@
 # Spec: Tradução Offline-First de Croquis no App (PEA-0023 — Fase 2)
 
+## Purpose
+
+Regula o carregamento, validação de integridade, resolução offline-first em segundo plano e transparência editorial dos pacotes binários de tradução de croquis nos idiomas suportados pelo aplicativo.
+
 ## Requirements
 
 ### Requirement: Resolução O(1) em BCP 47 via Isolate e chaves tipadas

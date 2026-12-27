@@ -19,7 +19,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../fakes/cliente_clima_altimetria_fake.dart';
-import '../../mocks/mock_telemetria.dart';
+import '../../fakes/telemetria_service_fake.dart';
 
 void main() {
   sqfliteFfiInit();
@@ -32,7 +32,7 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    TelemetryService.instance = MockTelemetryService();
+    TelemetryService.instance = TelemetriaServiceFake();
     dirTemp = await Directory.systemTemp.createTemp('gaveta_explorar_');
 
     catalogo = RepositorioCatalogo(

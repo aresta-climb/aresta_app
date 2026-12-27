@@ -7,7 +7,7 @@ import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/classificador_dispositivo.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/feedback/gravador_breadcrumbs.dart';
-import '../../mocks/mock_app_logger.dart';
+import '../../fakes/app_logger_fake.dart';
 
 /// Fake determinístico de [FirebaseAnalytics] para testes de fronteira sem rede.
 class FakeFirebaseAnalytics extends Fake implements FirebaseAnalytics {
@@ -606,7 +606,7 @@ void main() {
         TelemetryService.resetForTesting();
         final fake = FakeFirebaseAnalytics()..lancarErroNoLogEvent = true;
         TelemetryService.instance.debugAnalytics = fake;
-        final mockLogger = MockAppLogger();
+        final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;
 
         await TelemetryService.instance.logSincronizarApp(acao: 'automatica');
@@ -625,7 +625,7 @@ void main() {
         TelemetryService.resetForTesting();
         final fake = FakeFirebaseAnalytics()..lancarErroNoAppInstanceId = true;
         TelemetryService.instance.debugAnalytics = fake;
-        final mockLogger = MockAppLogger();
+        final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;
 
         final id = await TelemetryService.instance.getAppInstanceId();
@@ -658,7 +658,7 @@ void main() {
       () async {
         TelemetryService.resetForTesting();
         final fake = FakeFirebaseAnalytics()..lancarErroAoConfigurar = true;
-        final mockLogger = MockAppLogger();
+        final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;
 
         await TelemetryService.instance.initialize(
@@ -681,7 +681,7 @@ void main() {
         GravadorBreadcrumbs.resetForTesting();
         final fake = FakeFirebaseAnalytics();
         TelemetryService.instance.debugAnalytics = fake;
-        final mockLogger = MockAppLogger();
+        final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;
 
         await TelemetryService.instance.logNavegarAba('explorar');
@@ -700,7 +700,7 @@ void main() {
         GravadorBreadcrumbs.resetForTesting();
         final fake = FakeFirebaseAnalytics();
         TelemetryService.instance.debugAnalytics = fake;
-        final mockLogger = MockAppLogger();
+        final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;
 
         await TelemetryService.instance.logPerformanceAberturaApp(
@@ -751,7 +751,7 @@ void main() {
         GravadorBreadcrumbs.resetForTesting();
         final fake = FakeFirebaseAnalytics();
         TelemetryService.instance.debugAnalytics = fake;
-        final mockLogger = MockAppLogger();
+        final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;
         ClassificadorDispositivo.instancia.classificar(ramTotalMb: 12288);
 
@@ -784,12 +784,12 @@ void main() {
   });
 
   group('TelemetryService - Guarda Defensiva AppLogger.firebaseInicializado', () {
-    late MockAppLogger mockLogger;
+    late AppLoggerFake mockLogger;
 
     setUp(() {
       TelemetryService.resetForTesting();
       TelemetryService.instance.debugAnalytics = null;
-      mockLogger = MockAppLogger();
+      mockLogger = AppLoggerFake();
       AppLogger.instance = mockLogger;
     });
 

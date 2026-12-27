@@ -16,14 +16,14 @@ import 'package:frontend/services/feedback/feedback_metadata_collector.dart';
 import 'package:frontend/services/feedback/feedback_queue_service.dart';
 import 'package:frontend/services/firebase/validador_app.dart';
 import '../../fakes/firebase_app_check_fake.dart';
-import '../../mocks/mock_telemetria.dart';
+import '../../fakes/telemetria_service_fake.dart';
 
 void main() {
   group('SubmitFeedbackUseCase', () {
     late Directory diretorioTemp;
     late FeedbackMetadataCollector coletorMetadados;
     late FeedbackQueueService servicoFila;
-    late MockTelemetryService mockTelemetryService;
+    late TelemetriaServiceFake mockTelemetryService;
     late SubmitFeedbackUseCase useCase;
     String? cragIdSimulado;
 
@@ -63,7 +63,7 @@ void main() {
           inputData,
         }) async {},
       );
-      mockTelemetryService = MockTelemetryService();
+      mockTelemetryService = TelemetriaServiceFake();
 
       useCase = SubmitFeedbackUseCase(
         metadataCollector: coletorMetadados,

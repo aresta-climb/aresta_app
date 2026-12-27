@@ -1,40 +1,21 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
-import 'dart:async';
-import 'package:flutter/material.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:frontend/services/http/sync_service.dart';
-import 'package:frontend/services/firebase/app_logger.dart';
-import 'package:frontend/services/firebase/telemetria.dart';
-import 'package:frontend/theme/cores_app.dart';
+import 'package:flutter/material.dart';
 import '../idioma/controlador_idioma_app.dart';
+import '../theme/cores_app.dart';
+import '../view/view_models/migracao_banco_view_model.dart';
 
-/// Etapas do processo de migração de banco de dados.
-enum EtapaMigracao {
-  /// Verificando conexão e preparando ambiente local.
-  verificando,
+export '../view/view_models/migracao_banco_view_model.dart' show EtapaMigracao;
 
-  /// Baixando o novo índice e metadados estruturais da CDN.
-  sincronizando,
-
-  /// Migração concluída com sucesso.
-  concluido,
-
-  /// Falha na migração (sem internet ou erro de rede).
-  erro,
-}
-
-/// Tela de Migração de Banco de Dados.
+/// Tela declarativa (Dumb UI / MVVM) de Migração de Banco de Dados.
 ///
-/// Exibida quando uma alteração estrutural no formato de dados (`kDataVersion`)
-/// é detectada na inicialização da aplicação. Força o download do novo catálogo
-/// antes de liberar o acesso normal do usuário.
-///
-/// Possui auto-retry reativo via [Connectivity] que retoma a sincronização
-/// automaticamente assim que a conexão de internet for restabelecida.
+/// Exibida quando uma alteração estrutural no formato de dados (`kDataVersion`) é detectada
+/// na inicialização da aplicação. Delega a sincronização, o auto-retry reativo por conectividade
+/// e a observabilidade ao [MigracaoBancoViewModel].
 class DatabaseMigrationScreen extends StatefulWidget {
-  final SyncService syncService;
+  final Object syncService;
   final VoidCallback onMigrationComplete;
   final Stream<List<ConnectivityResult>>? connectivityStream;
 
@@ -51,78 +32,26 @@ class DatabaseMigrationScreen extends StatefulWidget {
 }
 
 class _DatabaseMigrationScreenState extends State<DatabaseMigrationScreen> {
-  EtapaMigracao _etapa = EtapaMigracao.verificando;
-  StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
+  late final MigracaoBancoViewModel _viewModel;
 
   @override
   void initState() {
     super.initState();
-    TelemetryService.instance.logDatabaseMigrationScreenOpened();
-    _iniciarOuvinteConectividade();
-    _startMigration();
+    _viewModel = MigracaoBancoViewModel(
+      syncService: widget.syncService,
+      aoConcluirMigracao: widget.onMigrationComplete,
+      connectivityStream: widget.connectivityStream,
+    );
   }
 
   @override
   void dispose() {
-    _connectivitySubscription?.cancel();
+    _viewModel.dispose();
     super.dispose();
   }
 
-  /// Configura o ouvinte de rede para tentar novamente de forma automática.
-  void _iniciarOuvinteConectividade() {
-    final stream =
-        widget.connectivityStream ?? Connectivity().onConnectivityChanged;
-    _connectivitySubscription = stream.listen((results) {
-      if (!results.contains(ConnectivityResult.none) &&
-          _etapa == EtapaMigracao.erro) {
-        _startMigration();
-      }
-    });
-  }
-
-  /// Inicia a sincronização forçada do novo índice de croquis.
-  Future<void> _startMigration() async {
-    if (_etapa == EtapaMigracao.erro) {
-      TelemetryService.instance.logDatabaseMigrationTryAgain();
-    }
-
-    if (mounted) {
-      setState(() {
-        _etapa = EtapaMigracao.sincronizando;
-      });
-    }
-
-    try {
-      final sucesso = await widget.syncService.executarMigracao();
-      if (mounted) {
-        if (sucesso) {
-          setState(() {
-            _etapa = EtapaMigracao.concluido;
-          });
-          widget.onMigrationComplete();
-        } else {
-          setState(() {
-            _etapa = EtapaMigracao.erro;
-          });
-        }
-      }
-    } catch (e, stackTrace) {
-      AppLogger.instance.logError(
-        'Erro inesperado na tela de migração de banco',
-        error: e,
-        stackTrace: stackTrace,
-      );
-      if (mounted) {
-        setState(() {
-          _etapa = EtapaMigracao.erro;
-        });
-      }
-    }
-  }
-
-  /// Retorna o texto descritivo correspondente à etapa atual.
-  String _obterTextoEtapa(BuildContext context) {
-    switch (_etapa) {
+  String _obterTextoEtapa(BuildContext context, EtapaMigracao etapa) {
+    switch (etapa) {
       case EtapaMigracao.verificando:
         return context.textos.sistema.migracaoVerificando;
       case EtapaMigracao.sincronizando:
@@ -136,14 +65,15 @@ class _DatabaseMigrationScreenState extends State<DatabaseMigrationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final bool isLoading =
-        _etapa == EtapaMigracao.verificando ||
-        _etapa == EtapaMigracao.sincronizando;
-    final bool isError = _etapa == EtapaMigracao.erro;
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        _viewModel,
+        ControladorIdiomaApp.instancia.notificadorIdioma,
+      ]),
+      builder: (context, _) {
+        final isLoading = _viewModel.carregando;
+        final isError = _viewModel.temErro;
 
-    return ValueListenableBuilder<IdiomaApp>(
-      valueListenable: ControladorIdiomaApp.instancia.notificadorIdioma,
-      builder: (context, _, _) {
         return Scaffold(
           backgroundColor: context.colors.deepBasalt,
           body: SafeArea(
@@ -203,7 +133,7 @@ class _DatabaseMigrationScreenState extends State<DatabaseMigrationScreen> {
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          _obterTextoEtapa(context),
+                          _obterTextoEtapa(context, _viewModel.etapa),
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             color: Colors.white,
@@ -213,7 +143,7 @@ class _DatabaseMigrationScreenState extends State<DatabaseMigrationScreen> {
                         ),
                       ] else if (isError) ...[
                         Text(
-                          _obterTextoEtapa(context),
+                          _obterTextoEtapa(context, _viewModel.etapa),
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             color: Colors.white,
@@ -223,7 +153,7 @@ class _DatabaseMigrationScreenState extends State<DatabaseMigrationScreen> {
                         ),
                         const SizedBox(height: 24),
                         ElevatedButton(
-                          onPressed: _startMigration,
+                          onPressed: _viewModel.iniciarMigracao,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.brandColor,
                             foregroundColor: Colors.white,

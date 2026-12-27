@@ -3,7 +3,6 @@
 
 import 'package:flutter/material.dart';
 import '../idioma/controlador_idioma_app.dart';
-import '../services/autenticacao/servico_autenticacao.dart';
 import '../theme/cores_app.dart';
 import '../utils/formatador_data_exclusao.dart';
 import '../view/view_models/conta_exclusao_agendada_view_model.dart';
@@ -11,8 +10,8 @@ import '../view/view_models/conta_exclusao_agendada_view_model.dart';
 /// Tela bloqueante exibida na raiz do aplicativo enquanto a conta autenticada
 /// estiver na carência reversível de 7 dias para exclusão definitiva.
 class PaginaContaExclusaoAgendada extends StatefulWidget {
-  /// Serviço de autenticação observado e acionado para cancelamento ou saída.
-  final ServicoAutenticacao servicoAutenticacao;
+  /// Fonte do serviço de autenticação observada pelo [ContaExclusaoAgendadaViewModel].
+  final Object? servicoAutenticacao;
 
   /// Cria uma instância de [PaginaContaExclusaoAgendada].
   const PaginaContaExclusaoAgendada({
@@ -36,8 +35,8 @@ class _PaginaContaExclusaoAgendadaState
   @override
   void initState() {
     super.initState();
-    _viewModel = ContaExclusaoAgendadaViewModel(
-      servicoAutenticacao: widget.servicoAutenticacao,
+    _viewModel = ContaExclusaoAgendadaViewModel.deFonte(
+      widget.servicoAutenticacao,
     );
   }
 

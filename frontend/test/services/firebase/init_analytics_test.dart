@@ -6,7 +6,7 @@ import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/inicializar_firebase.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
-import '../../mocks/mock_app_logger.dart';
+import '../../fakes/app_logger_fake.dart';
 
 class MockFirebaseAnalytics implements FirebaseAnalytics {
   bool? collectionEnabled;
@@ -89,7 +89,7 @@ void main() {
       'should call logError when setAnalyticsCollectionEnabled throws',
       () async {
         final throwingAnalytics = ThrowingMockFirebaseAnalytics();
-        final mockLogger = MockAppLogger();
+        final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;
 
         await TelemetryService.instance.initialize(

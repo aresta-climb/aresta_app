@@ -9,7 +9,7 @@ import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/http/sync_armazenamento.dart';
-import '../../mocks/mock_app_logger.dart';
+import '../../fakes/app_logger_fake.dart';
 
 void main() {
   late SyncStorage storage;
@@ -397,7 +397,7 @@ void main() {
     test(
       'falha de forma Fail-Fast sem deletar compilado.binarypb existente quando arquivo .tmp estiver ausente',
       () async {
-        final mockLogger = MockAppLogger();
+        final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;
 
         final compiladoPath = '${tempDir.path}/pico_a/compilado.binarypb';

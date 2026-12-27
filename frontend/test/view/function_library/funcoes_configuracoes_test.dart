@@ -25,12 +25,13 @@ import 'package:frontend/i18n/generated/strings.g.dart';
 import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/services/notificacoes/gerenciador_notificacao_download.dart';
 import 'package:frontend/theme/cores_app.dart';
+import 'package:frontend/theme/gerenciador_tema.dart';
 import 'package:frontend/widgets/verificador_versao_app.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../../fakes/gerenciador_notificacao_download_fake.dart';
-import '../../mocks/mock_geolocator_platform.dart';
-import '../../mocks/mock_telemetria.dart';
+import '../../fakes/geolocator_platform_fake.dart';
+import '../../fakes/telemetria_service_fake.dart';
 import '../../services/plataforma_lancador_url_fake.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
@@ -52,7 +53,7 @@ class FakePathProviderPlatform extends PathProviderPlatform
 void main() {
   setUpAll(() {
     SharedPreferences.setMockInitialValues({});
-    TelemetryService.instance = MockTelemetryService();
+    TelemetryService.instance = TelemetriaServiceFake();
   });
 
   group('normalizeEditorUrl', () {
@@ -507,7 +508,7 @@ void main() {
       tempDir = await Directory.systemTemp.createTemp('settings_dialog_test_');
       PathProviderPlatform.instance = FakePathProviderPlatform(tempDir.path);
       GerenciadorNotificacaoDownload.instancia = GerenciadorNotificacaoDownloadFake();
-      GeolocatorPlatform.instance = MockGeolocatorPlatform();
+      GeolocatorPlatform.instance = GeolocatorPlatformFake();
 
       configService = EditorDeCroqui();
       datasetRepo = DatasetRepository(editorDeCroqui: configService);
@@ -1342,6 +1343,20 @@ void main() {
 
         await tester.runAsync(() => novoConfig.nukeExperimentalData());
         await tester.pump(const Duration(seconds: 5));
+
+        // Exercita seleção explícita da opção Tema Escuro no modo manual
+        ThemeController().setThemeMode(ThemeMode.dark);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: Scaffold(
+              body: Builder(builder: (ctx) => buildThemeSelectionCard(ctx)),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.dark_mode));
+        await tester.pump();
       },
     );
   });

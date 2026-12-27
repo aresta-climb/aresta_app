@@ -4,16 +4,13 @@
 import 'package:flutter/material.dart';
 import 'package:feedback/feedback.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../application_managers/feedback/orquestrador_feedback.dart';
 import '../i18n/generated/strings.g.dart';
 import '../idioma/controlador_idioma_app.dart';
-import '../services/firebase/remote_config.dart';
-import '../services/firebase/telemetria.dart';
 import '../theme/cores_app.dart';
-import '../services/firebase/app_logger.dart';
 import 'feedback/construtor_feedback_usuario.dart';
 import '../view/function_library/biblioteca_funcoes_comuns.dart';
+import '../view/view_models/telemetria_ui_view_model.dart';
 
 /// Exibe o modal explicativo da fase de Beta Aberto como um Bottom Sheet personalizado.
 ///
@@ -26,7 +23,7 @@ Future<void> exibirModalBetaAberto(
   VoidCallback? onAbrirInstagram,
   String origem = 'home_header',
 }) {
-  TelemetryService.instance.logAcaoBetaAberto('abrir_modal_beta', origem: origem);
+  TelemetriaUiViewModel.registrarAcaoBetaAberto('abrir_modal_beta', origem: origem);
   return showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
@@ -68,7 +65,7 @@ class ModalBetaAberto extends StatelessWidget {
   });
 
   Future<void> _acionarWhatsapp(BuildContext context) async {
-    TelemetryService.instance.logAcaoBetaAberto(
+    TelemetriaUiViewModel.registrarAcaoBetaAberto(
       'clique_whatsapp',
       canal: 'whatsapp',
     );
@@ -76,20 +73,11 @@ class ModalBetaAberto extends StatelessWidget {
       onAbrirWhatsapp!();
       return;
     }
-    final url = RemoteConfigService.instance.whatsappCommunityUrl;
-    try {
-      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-    } catch (e, stackTrace) {
-      AppLogger.instance.logError(
-        'Erro ao abrir link da comunidade WhatsApp ($url)',
-        error: e,
-        stackTrace: stackTrace,
-      );
-    }
+    await TelemetriaUiViewModel.abrirWhatsappBetaAberto();
   }
 
   Future<void> _acionarInstagram(BuildContext context) async {
-    TelemetryService.instance.logAcaoBetaAberto(
+    TelemetriaUiViewModel.registrarAcaoBetaAberto(
       'clique_instagram',
       canal: 'instagram',
     );
@@ -97,16 +85,7 @@ class ModalBetaAberto extends StatelessWidget {
       onAbrirInstagram!();
       return;
     }
-    const url = 'https://www.instagram.com/arestaclimb/';
-    try {
-      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-    } catch (e, stackTrace) {
-      AppLogger.instance.logError(
-        'Erro ao abrir link do Instagram ($url)',
-        error: e,
-        stackTrace: stackTrace,
-      );
-    }
+    await TelemetriaUiViewModel.abrirInstagramBetaAberto();
   }
 
   @override
@@ -248,14 +227,13 @@ class ModalBetaAberto extends StatelessWidget {
                     ),
                   ),
                   onPressed: () {
-                    TelemetryService.instance.logAcaoBetaAberto(
+                    TelemetriaUiViewModel.registrarAcaoBetaAberto(
                       'clique_feedback',
                       canal: 'feedback',
                     );
                     final temCroqui = temCroquiAtivoNaArvore(context);
                     final cragId = obterCragIdAtivoNaArvore();
-                    TelemetryService.instance.logAcaoFeedback(
-                      'abrir_feedback',
+                    TelemetriaUiViewModel.registrarAberturaFeedback(
                       origem: 'modal_beta',
                       temCroqui: temCroqui,
                       idCroqui: cragId,

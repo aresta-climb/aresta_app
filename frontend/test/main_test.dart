@@ -43,14 +43,14 @@ import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/widgets/verificador_versao_app.dart';
 import 'package:frontend/widgets/bottom_sheets/modal_croqui_sem_conexao.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:workmanager/workmanager.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
-import 'mocks/mock_telemetria.dart';
-import 'mocks/mock_geolocator_platform.dart';
+import 'fakes/cliente_http_fake.dart';
+import 'fakes/telemetria_service_fake.dart';
+import 'fakes/geolocator_platform_fake.dart';
+import 'fakes/workmanager_fake.dart';
 import 'services/autenticacao/servico_autenticacao_fake.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:mocktail/mocktail.dart';
 
 class MockAssetBundle extends Fake implements AssetBundle {
   final Map<String, String> mockFiles;
@@ -114,15 +114,76 @@ class MockPathProviderPlatform extends PathProviderPlatform
   Future<String?> getLibraryPath() async => tempPath;
 }
 
-class MockDatasetRepository extends Mock implements DatasetRepository {}
+class _DatasetRepositoryRastreador extends DatasetRepository {
+  int chamadasInit = 0;
+  int chamadasNotificarSessaoOnline = 0;
+  String? ultimoPicoNotificado;
+  Future<void> Function()? aoInicializar;
 
-class MockSyncService extends Mock implements SyncService {}
+  _DatasetRepositoryRastreador({required super.editorDeCroqui});
 
-class MockWorkmanager extends Mock implements Workmanager {}
+  @override
+  Future<void> init() async {
+    chamadasInit++;
+    final callback = aoInicializar;
+    if (callback != null) {
+      await callback();
+    }
+  }
 
-class MockServicoCroquiOnline extends Mock implements ServicoCroquiOnline {}
+  @override
+  void notificarAtualizacaoSessaoOnline(String picoId) {
+    chamadasNotificarSessaoOnline++;
+    ultimoPicoNotificado = picoId;
+    super.notificarAtualizacaoSessaoOnline(picoId);
+  }
+}
 
-class MockImageCache extends Mock implements ImageCache {}
+class _SyncServiceRastreador extends SyncService {
+  int chamadasSyncIndex = 0;
+  bool? ultimoAuto;
+  bool? ultimoForceBypassCache;
+  bool precisaMigracao = false;
+  Future<List<String>> Function({bool auto, bool forceBypassCache})?
+      aoSincronizarIndice;
+
+  _SyncServiceRastreador({required super.datasetRepository});
+
+  @override
+  Future<bool> checkNeedsMigration() async => precisaMigracao;
+
+  @override
+  Future<List<String>> syncIndex({
+    bool auto = true,
+    bool forceBypassCache = false,
+  }) async {
+    chamadasSyncIndex++;
+    ultimoAuto = auto;
+    ultimoForceBypassCache = forceBypassCache;
+    final callback = aoSincronizarIndice;
+    if (callback != null) {
+      return callback(auto: auto, forceBypassCache: forceBypassCache);
+    }
+    return <String>[];
+  }
+}
+
+class _ImageCacheRastreadorMain extends ImageCache {
+  int chamadasClear = 0;
+  int chamadasClearLiveImages = 0;
+
+  @override
+  void clear() {
+    chamadasClear++;
+    super.clear();
+  }
+
+  @override
+  void clearLiveImages() {
+    chamadasClearLiveImages++;
+    super.clearLiveImages();
+  }
+}
 
 class _Fake304HttpClient extends http.BaseClient {
   @override
@@ -151,18 +212,18 @@ void main() {
   late DatasetRepository mockRepo;
   late SyncService mockSync;
   late EditorDeCroqui mockEditor;
-  late MockTelemetryService mockTelemetry;
+  late TelemetriaServiceFake mockTelemetry;
 
   setUp(() async {
     tempDir = await Directory.systemTemp.createTemp('main_test_');
     PathProviderPlatform.instance = MockPathProviderPlatform(tempDir.path);
-    GeolocatorPlatform.instance = MockGeolocatorPlatform();
+    GeolocatorPlatform.instance = GeolocatorPlatformFake();
     mockEditor = EditorDeCroqui();
     mockRepo = DatasetRepository(editorDeCroqui: mockEditor);
     mockSync = SyncService(datasetRepository: mockRepo);
     mockSync.syncStatus.value = SyncStatus.updated;
 
-    mockTelemetry = MockTelemetryService();
+    mockTelemetry = TelemetriaServiceFake();
     TelemetryService.instance = mockTelemetry;
 
     SharedPreferences.setMockInitialValues({});
@@ -216,32 +277,35 @@ void main() {
   test(
     'setupAppServices awaits datasetRepo.init() before calling syncIndex',
     () async {
-      final mockRepo = MockDatasetRepository();
-      final mockSync = MockSyncService();
-
-      // The order of calls is important
       bool initCalled = false;
+      final repoRastreador = _DatasetRepositoryRastreador(
+        editorDeCroqui: EditorDeCroqui(),
+      )
+        ..aoInicializar = () async {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          initCalled = true;
+        };
+      final syncRastreador = _SyncServiceRastreador(
+        datasetRepository: repoRastreador,
+      )
+        ..aoSincronizarIndice = ({bool auto = true, bool forceBypassCache = false}) async {
+          expect(
+            initCalled,
+            isTrue,
+            reason: 'init() should be awaited before syncIndex()',
+          );
+          return <String>[];
+        };
 
-      when(() => mockRepo.init()).thenAnswer((_) async {
-        await Future.delayed(const Duration(milliseconds: 100));
-        initCalled = true;
-      });
-
-      when(() => mockSync.checkNeedsMigration()).thenAnswer((_) async => false);
-      when(() => mockSync.syncIndex()).thenAnswer((_) async {
-        expect(
-          initCalled,
-          isTrue,
-          reason: 'init() should be awaited before syncIndex()',
-        );
-        return [];
-      });
-
-      final result = await setupAppServices(mockRepo, mockSync);
+      final result = await setupAppServices(
+        repoRastreador,
+        syncRastreador,
+        workmanager: WorkmanagerFake(),
+      );
 
       expect(result, isFalse);
-      verify(() => mockRepo.init()).called(1);
-      verify(() => mockSync.syncIndex()).called(1);
+      expect(repoRastreador.chamadasInit, 1);
+      expect(syncRastreador.chamadasSyncIndex, 1);
     },
   );
 
@@ -846,25 +910,24 @@ void main() {
   );
 
   group('setupAppServices & Foreground Takeover Tests', () {
-    late MockWorkmanager mockWorkmanager;
+    late WorkmanagerFake workmanagerFake;
 
     setUp(() {
-      mockWorkmanager = MockWorkmanager();
+      workmanagerFake = WorkmanagerFake();
     });
 
     test('setupAppServices deve cancelar tarefa de segundo plano e sincronizar se não precisa de migração', () async {
       SharedPreferences.setMockInitialValues({
         'cached_data_version': NetworkConstants.kDataVersion,
       });
-      when(() => mockWorkmanager.cancelByUniqueName(any())).thenAnswer((_) async {});
 
       final result = await setupAppServices(
         mockRepo,
         mockSync,
-        workmanager: mockWorkmanager,
+        workmanager: workmanagerFake,
       );
 
-      verify(() => mockWorkmanager.cancelByUniqueName('migracao_pos_update')).called(1);
+      expect(workmanagerFake.nomesUnicosCancelados, ['migracao_pos_update']);
       expect(result, isFalse);
     });
 
@@ -876,31 +939,27 @@ void main() {
       SharedPreferences.setMockInitialValues({
         'cached_data_version': 0,
       });
-      when(() => mockWorkmanager.cancelByUniqueName(any())).thenAnswer((_) async {});
 
       final result = await setupAppServices(
         mockRepo,
         mockSync,
-        workmanager: mockWorkmanager,
+        workmanager: workmanagerFake,
       );
 
-      verify(() => mockWorkmanager.cancelByUniqueName('migracao_pos_update')).called(1);
+      expect(workmanagerFake.nomesUnicosCancelados, ['migracao_pos_update']);
       expect(result, isTrue);
     });
 
     test('registrarOuvintesLiveReload deve sincronizar indice sem chamada redundante a datasetRepo.init() quando eventoLiveReload emitir', () async {
-      final mockDataset = MockDatasetRepository();
-      final mockSyncSvc = MockSyncService();
       final editorLocal = EditorDeCroqui();
+      final datasetRastreador = _DatasetRepositoryRastreador(
+        editorDeCroqui: editorLocal,
+      );
+      final syncRastreador = _SyncServiceRastreador(
+        datasetRepository: datasetRastreador,
+      );
 
-      when(() => mockSyncSvc.syncIndex(
-            auto: any(named: 'auto'),
-            forceBypassCache: any(named: 'forceBypassCache'),
-          )).thenAnswer((_) async => <String>[]);
-      when(() => mockDataset.init()).thenAnswer((_) async {});
-      when(() => mockDataset.gerenciadorSessaoOnline).thenReturn(GerenciadorSessaoOnline());
-
-      registrarOuvintesLiveReload(editorLocal, mockDataset, mockSyncSvc);
+      registrarOuvintesLiveReload(editorLocal, datasetRastreador, syncRastreador);
 
       // Emite um evento de recarregamento
       editorLocal.eventoLiveReload.value = LiveReloadEvent(
@@ -910,46 +969,49 @@ void main() {
 
       await Future<void>.delayed(const Duration(milliseconds: 100));
 
-      verify(() => mockSyncSvc.syncIndex(auto: false, forceBypassCache: true)).called(1);
-      verifyNever(() => mockDataset.init());
+      expect(syncRastreador.chamadasSyncIndex, 1);
+      expect(syncRastreador.ultimoAuto, isFalse);
+      expect(syncRastreador.ultimoForceBypassCache, isTrue);
+      expect(datasetRastreador.chamadasInit, 0);
     });
 
     test('registrarOuvintesLiveReload deve recarregar croquis ativos em sessão online ao receber eventoLiveReload sem init redundante', () async {
-      final mockDataset = MockDatasetRepository();
-      final mockSyncSvc = MockSyncService();
-      final mockServicoOnline = MockServicoCroquiOnline();
       final editorLocal = EditorDeCroqui();
-
-      final sessaoOnline = GerenciadorSessaoOnline();
-      sessaoOnline.registrarCroquiOnline('pico_online_1', Croqui(id: 'pico_online_1'));
-
-      final datasetNotifier = ValueNotifier<ConjuntoDadosCroqui?>(
-        ConjuntoDadosCroqui(
-          picosBaixados: [],
-          picosDisponiveis: [
-            {'id': 'pico_online_1', 'url': 'https://servidor.com/croqui.binarypb'},
-          ],
+      final datasetRastreador = _DatasetRepositoryRastreador(
+        editorDeCroqui: editorLocal,
+      );
+      final syncRastreador = _SyncServiceRastreador(
+        datasetRepository: datasetRastreador,
+      );
+      final clienteOnlineFake = ClienteHttpFake(
+        manipulador: (_) async => http.Response.bytes(
+          Croqui(id: 'pico_online_1', nome: 'Pico Recarregado').writeToBuffer(),
+          200,
         ),
       );
+      final servicoOnlineReal = ServicoCroquiOnline(
+        client: ClienteHttpAresta.paraTestes(clienteOnlineFake),
+        sessaoOnline: datasetRastreador.gerenciadorSessaoOnline,
+        caminhoCacheVolatil: '${tempDir.path}/live_online_cache',
+      );
+      addTearDown(servicoOnlineReal.dispose);
 
-      when(() => mockDataset.gerenciadorSessaoOnline).thenReturn(sessaoOnline);
-      when(() => mockDataset.activeDataset).thenReturn(datasetNotifier);
-      when(() => mockDataset.notificarAtualizacaoSessaoOnline('pico_online_1')).thenReturn(null);
-      when(() => mockSyncSvc.syncIndex(
-            auto: any(named: 'auto'),
-            forceBypassCache: any(named: 'forceBypassCache'),
-          )).thenAnswer((_) async => <String>[]);
-      when(() => mockDataset.init()).thenAnswer((_) async {});
-      when(() => mockServicoOnline.recarregarCroquiOnline(
-            any(),
-            picoId: any(named: 'picoId'),
-          )).thenAnswer((_) async => Croqui(id: 'pico_online_1'));
+      datasetRastreador.gerenciadorSessaoOnline.registrarCroquiOnline(
+        'pico_online_1',
+        Croqui(id: 'pico_online_1'),
+      );
+      datasetRastreador.activeDataset.value = ConjuntoDadosCroqui(
+        picosBaixados: [],
+        picosDisponiveis: [
+          {'id': 'pico_online_1', 'url': 'https://servidor.com/croqui.binarypb'},
+        ],
+      );
 
       registrarOuvintesLiveReload(
         editorLocal,
-        mockDataset,
-        mockSyncSvc,
-        servicoCroquiOnline: mockServicoOnline,
+        datasetRastreador,
+        syncRastreador,
+        servicoCroquiOnline: servicoOnlineReal,
       );
 
       editorLocal.eventoLiveReload.value = LiveReloadEvent(
@@ -959,33 +1021,34 @@ void main() {
 
       await Future<void>.delayed(const Duration(milliseconds: 100));
 
-      verify(() => mockSyncSvc.syncIndex(auto: false, forceBypassCache: true)).called(1);
-      verifyNever(() => mockDataset.init());
-      verify(() => mockServicoOnline.recarregarCroquiOnline(
-            'https://servidor.com/croqui.binarypb',
-            picoId: 'pico_online_1',
-          )).called(1);
-      verify(() => mockDataset.notificarAtualizacaoSessaoOnline('pico_online_1')).called(1);
+      expect(syncRastreador.chamadasSyncIndex, 1);
+      expect(syncRastreador.ultimoAuto, isFalse);
+      expect(syncRastreador.ultimoForceBypassCache, isTrue);
+      expect(datasetRastreador.chamadasInit, 0);
+      expect(clienteOnlineFake.requisicoes, hasLength(1));
+      expect(
+        clienteOnlineFake.requisicoes.first.url.toString(),
+        startsWith('https://servidor.com/croqui.binarypb?t='),
+      );
+      expect(datasetRastreador.chamadasNotificarSessaoOnline, 1);
+      expect(datasetRastreador.ultimoPicoNotificado, 'pico_online_1');
     });
 
     test('registrarOuvintesLiveReload deve purgar cache inativo do Flutter via clear() sem invocar clearLiveImages() ao receber eventoLiveReload', () async {
-      final mockDataset = MockDatasetRepository();
-      final mockSyncSvc = MockSyncService();
-      final mockImageCache = MockImageCache();
       final editorLocal = EditorDeCroqui();
-
-      when(() => mockSyncSvc.syncIndex(
-            auto: any(named: 'auto'),
-            forceBypassCache: any(named: 'forceBypassCache'),
-          )).thenAnswer((_) async => <String>[]);
-      when(() => mockDataset.init()).thenAnswer((_) async {});
-      when(() => mockDataset.gerenciadorSessaoOnline).thenReturn(GerenciadorSessaoOnline());
+      final datasetRastreador = _DatasetRepositoryRastreador(
+        editorDeCroqui: editorLocal,
+      );
+      final syncRastreador = _SyncServiceRastreador(
+        datasetRepository: datasetRastreador,
+      );
+      final imageCacheRastreador = _ImageCacheRastreadorMain();
 
       registrarOuvintesLiveReload(
         editorLocal,
-        mockDataset,
-        mockSyncSvc,
-        imageCache: mockImageCache,
+        datasetRastreador,
+        syncRastreador,
+        imageCache: imageCacheRastreador,
       );
 
       editorLocal.eventoLiveReload.value = LiveReloadEvent(
@@ -995,17 +1058,23 @@ void main() {
 
       await Future<void>.delayed(const Duration(milliseconds: 100));
 
-      verify(() => mockSyncSvc.syncIndex(auto: false, forceBypassCache: true)).called(1);
-      verify(() => mockImageCache.clear()).called(1);
-      verifyNever(() => mockImageCache.clearLiveImages());
+      expect(syncRastreador.chamadasSyncIndex, 1);
+      expect(syncRastreador.ultimoAuto, isFalse);
+      expect(syncRastreador.ultimoForceBypassCache, isTrue);
+      expect(imageCacheRastreador.chamadasClear, 1);
+      expect(imageCacheRastreador.chamadasClearLiveImages, 0);
     });
 
     testWidgets(
       'Live Reload via WebSocket preserva estritamente a rolagem da tela ativa',
       (WidgetTester tester) async {
-        final mockDataset = MockDatasetRepository();
-        final mockSyncSvc = MockSyncService();
         final editorLocal = EditorDeCroqui();
+        final datasetRastreador = _DatasetRepositoryRastreador(
+          editorDeCroqui: editorLocal,
+        );
+        final syncRastreador = _SyncServiceRastreador(
+          datasetRepository: datasetRastreador,
+        );
 
         final vias = List.generate(
           25,
@@ -1020,25 +1089,20 @@ void main() {
         );
         final croqui = Croqui();
 
-        final datasetNotifier = ValueNotifier<ConjuntoDadosCroqui?>(
-          ConjuntoDadosCroqui(
-            picosBaixados: [
-              {
-                'id': 'crag1',
-                'data': {'pico': pico, 'croqui': croqui},
-              },
-            ],
-            picosDisponiveis: [],
-          ),
+        datasetRastreador.activeDataset.value = ConjuntoDadosCroqui(
+          picosBaixados: [
+            {
+              'id': 'crag1',
+              'data': {'pico': pico, 'croqui': croqui},
+            },
+          ],
+          picosDisponiveis: [],
         );
 
-        when(() => mockDataset.activeDataset).thenReturn(datasetNotifier);
-        when(() => mockDataset.gerenciadorSessaoOnline).thenReturn(GerenciadorSessaoOnline());
-        when(() => mockDataset.init()).thenAnswer((_) async {});
-        when(() => mockSyncSvc.syncIndex(
-              auto: any(named: 'auto'),
-              forceBypassCache: any(named: 'forceBypassCache'),
-            )).thenAnswer((_) async {
+        syncRastreador.aoSincronizarIndice = ({
+          bool auto = true,
+          bool forceBypassCache = false,
+        }) async {
           final setorAtualizado = Setor()
             ..nome = 'Setor Live'
             ..descricao = 'Nova descrição vinda do Live Reload'
@@ -1048,7 +1112,7 @@ void main() {
             SetorOuGrupo()..setor = (ArquivoSetor()..conteudo = setorAtualizado),
           );
 
-          datasetNotifier.value = ConjuntoDadosCroqui(
+          datasetRastreador.activeDataset.value = ConjuntoDadosCroqui(
             picosBaixados: [
               {
                 'id': 'crag1',
@@ -1058,14 +1122,18 @@ void main() {
             picosDisponiveis: [],
           );
           return <String>[];
-        });
+        };
 
-        registrarOuvintesLiveReload(editorLocal, mockDataset, mockSyncSvc);
+        registrarOuvintesLiveReload(
+          editorLocal,
+          datasetRastreador,
+          syncRastreador,
+        );
 
         await tester.pumpWidget(
           MaterialApp(
             home: PageListenableBuilder(
-              datasetRepo: mockDataset,
+              datasetRepo: datasetRastreador,
               cragId: 'crag1',
               setorNome: 'Setor Live',
               builder: (context, p, c, s, g, e) {

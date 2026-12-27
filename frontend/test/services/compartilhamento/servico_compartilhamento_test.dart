@@ -14,17 +14,17 @@ import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../fakes/servico_compartilhamento_fake.dart';
-import '../../mocks/mock_telemetria.dart';
+import '../../fakes/telemetria_service_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('ServicoCompartilhamento', () {
-    late MockTelemetryService mockTelemetry;
+    late TelemetriaServiceFake mockTelemetry;
     late List<String> textosCompartilhados;
 
     setUp(() {
-      mockTelemetry = MockTelemetryService();
+      mockTelemetry = TelemetriaServiceFake();
       TelemetryService.instance = mockTelemetry;
       textosCompartilhados = [];
       ServicoCompartilhamento.instancia = ServicoCompartilhamento(

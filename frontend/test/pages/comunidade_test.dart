@@ -1,4 +1,4 @@
-﻿// SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+// SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
@@ -11,10 +11,12 @@ import 'package:frontend/services/firebase/remote_config.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
-import '../mocks/mock_app_logger.dart';
-import '../mocks/mock_telemetria.dart';
+import '../fakes/app_logger_fake.dart';
+import '../fakes/telemetria_service_fake.dart';
 
-class FakeRemoteConfigService extends Fake implements RemoteConfigService {
+class FakeRemoteConfigService extends Fake
+    with ChangeNotifier
+    implements RemoteConfigService {
   String url = 'https://chat.whatsapp.com/JmxWeLSmGTT66AREtrKyjA';
   String discordUrl = 'https://discord.gg/NT9uSKJWYs';
 
@@ -46,15 +48,15 @@ class MockUrlLauncherPlatform extends Fake
 }
 
 void main() {
-  late MockAppLogger mockLogger;
+  late AppLoggerFake mockLogger;
   late MockUrlLauncherPlatform mockLauncher;
   late FakeRemoteConfigService fakeRemoteConfig;
-  late MockTelemetryService mockTelemetria;
+  late TelemetriaServiceFake mockTelemetria;
 
   setUp(() {
-    mockTelemetria = MockTelemetryService();
+    mockTelemetria = TelemetriaServiceFake();
     TelemetryService.instance = mockTelemetria;
-    mockLogger = MockAppLogger();
+    mockLogger = AppLoggerFake();
     AppLogger.instance = mockLogger;
     mockLauncher = MockUrlLauncherPlatform();
     UrlLauncherPlatform.instance = mockLauncher;
@@ -420,6 +422,36 @@ void main() {
         find.textContaining('https://www.instagram.com/arestaclimb/'),
         findsOneWidget,
       );
+    },
+  );
+
+  testWidgets(
+    'ComunidadePage gerencia ciclo de vida em initState, didUpdateWidget e dispose sem descartar ViewModel externo',
+    (WidgetTester tester) async {
+      setScreenSize(tester);
+      final vmExterno = ComunidadeViewModel.doServico(servico: fakeRemoteConfig);
+      addTearDown(() {
+        if (!vmExterno.descartado) vmExterno.dispose();
+      });
+
+      // 1. Monta com ViewModel interno próprio -> ao trocar para vmExterno via didUpdateWidget, descarta o interno sem erro
+      await tester.pumpWidget(createTestWidget());
+      await tester.pumpAndSettle();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Theme(
+            data: ThemeData(extensions: const [AppColors.dark]),
+            child: ComunidadePage(viewModel: vmExterno),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(vmExterno.descartado, isFalse);
+
+      // 2. Desmontar a página não descarta o ViewModel injetado externamente
+      await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
+      expect(vmExterno.descartado, isFalse);
     },
   );
 }

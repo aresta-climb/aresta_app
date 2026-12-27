@@ -5,15 +5,15 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/data/modelos/dados_cartao_compartilhamento.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
-import '../mocks/mock_telemetria.dart';
+import '../fakes/telemetria_service_fake.dart';
 import 'servico_compartilhamento_fake.dart';
 
 void main() {
   group('ServicoCompartilhamentoFake', () {
-    late MockTelemetryService mockTelemetry;
+    late TelemetriaServiceFake mockTelemetry;
 
     setUp(() {
-      mockTelemetry = MockTelemetryService();
+      mockTelemetry = TelemetriaServiceFake();
       TelemetryService.instance = mockTelemetry;
     });
 

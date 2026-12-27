@@ -32,15 +32,15 @@ import 'package:frontend/widgets/card_pico.dart';
 import 'package:frontend/widgets/explorar/barra_busca_filtros_explorar.dart';
 import 'package:frontend/widgets/explorar/gaveta_deslizante_explorar.dart';
 import 'package:frontend/widgets/explorar/lista_catalogo_explorar_classica.dart';
-import 'package:frontend/widgets/explorar/malha_relevo_lod.dart';
+import 'package:frontend/services/clima/carregador_ativos_globo.dart';
 import 'package:frontend/widgets/explorar/superficie_globo_explorar.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../fakes/cliente_clima_altimetria_fake.dart';
-import '../mocks/mock_geolocator_platform.dart';
-import '../mocks/mock_telemetria.dart';
+import '../fakes/geolocator_platform_fake.dart';
+import '../fakes/telemetria_service_fake.dart';
 
 class FakeDatasetRepository extends DatasetRepository {
   FakeDatasetRepository({
@@ -98,7 +98,7 @@ void main() {
   late FakeDatasetRepository mockRepo;
   late FakeSyncService mockSync;
   late EditorDeCroqui mockEditor;
-  late MockTelemetryService mockTelemetry;
+  late TelemetriaServiceFake mockTelemetry;
   late ServicoClimaAltimetria servicoClima;
 
   setUp(() async {
@@ -114,7 +114,7 @@ void main() {
       repositorioCatalogo: catalogo,
     );
     mockSync = FakeSyncService(mockRepo);
-    mockTelemetry = MockTelemetryService();
+    mockTelemetry = TelemetriaServiceFake();
     TelemetryService.instance = mockTelemetry;
 
     servicoClima = ServicoClimaAltimetria(
@@ -260,8 +260,8 @@ void main() {
       );
       late ExplorarViewModel vmAlternancia;
       await tester.runAsync(() async {
-        await MalhaGeograficaGlobo.carregarDoAssetBundle();
-        await TexturaGloboNasa.carregarDoAssetBundle();
+        await CarregadorAtivosGlobo.carregarMalha();
+        await CarregadorAtivosGlobo.carregarTexturaNasa();
         vmAlternancia = ExplorarViewModel(
           repositorioDataset: mockRepo,
           servicoSincronizacao: mockSync,
@@ -329,7 +329,7 @@ void main() {
   testWidgets('ExplorarPage exibe estado carregando quando dataset e nulo e SnackBars de download (Map, Card e String)', (
     WidgetTester tester,
   ) async {
-    await tester.runAsync(() => MalhaGeograficaGlobo.carregarDoAssetBundle());
+    await tester.runAsync(() => CarregadorAtivosGlobo.carregarMalha());
     mockRepo.activeDataset.value = null;
     final vm = await criarVmAssincrono(tester);
 
@@ -387,7 +387,7 @@ void main() {
   ) async {
     await tester.binding.setSurfaceSize(const Size(800, 820));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.runAsync(() => MalhaGeograficaGlobo.carregarDoAssetBundle());
+    await tester.runAsync(() => CarregadorAtivosGlobo.carregarMalha());
 
     mockRepo.activeDataset.value = ConjuntoDadosCroqui(
       metadadosDisponiveis: [
@@ -478,7 +478,7 @@ void main() {
     (WidgetTester tester) async {
       await tester.binding.setSurfaceSize(const Size(800, 860));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.runAsync(() => MalhaGeograficaGlobo.carregarDoAssetBundle());
+      await tester.runAsync(() => CarregadorAtivosGlobo.carregarMalha());
 
       mockRepo.activeDataset.value = TopoDataset(
         availablePicos: [
@@ -555,7 +555,7 @@ void main() {
     (WidgetTester tester) async {
       await tester.binding.setSurfaceSize(const Size(800, 820));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.runAsync(() => MalhaGeograficaGlobo.carregarDoAssetBundle());
+      await tester.runAsync(() => CarregadorAtivosGlobo.carregarMalha());
 
       final picos = List.generate(10, (i) {
         return ResumoCroqui(
@@ -601,7 +601,7 @@ void main() {
       expect(find.text('Catálogo atualizado com o serving!'), findsOneWidget);
 
       // Botao Minha Localizacao voa e faz zoom ate o GPS real (e exibe SnackBar se GPS desligado)
-      final geo = MockGeolocatorPlatform()
+      final geo = GeolocatorPlatformFake()
         ..isLocationServiceEnabledResult = true
         ..checkPermissionResult = LocationPermission.always;
       GeolocatorPlatform.instance = geo;
@@ -631,7 +631,7 @@ void main() {
     (WidgetTester tester) async {
       await tester.binding.setSurfaceSize(const Size(420, 820));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.runAsync(() => MalhaGeograficaGlobo.carregarDoAssetBundle());
+      await tester.runAsync(() => CarregadorAtivosGlobo.carregarMalha());
 
       final picos = List.generate(8, (i) {
         return ResumoCroqui(
@@ -718,7 +718,7 @@ void main() {
     (WidgetTester tester) async {
       await tester.binding.setSurfaceSize(const Size(420, 820));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.runAsync(() => MalhaGeograficaGlobo.carregarDoAssetBundle());
+      await tester.runAsync(() => CarregadorAtivosGlobo.carregarMalha());
 
       var requisicoesIndiceDinamico = 0;
       final indiceBytes =

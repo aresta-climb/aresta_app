@@ -7,7 +7,7 @@ import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/notificacoes/gerenciador_notificacao_download.dart';
 
 import '../../fakes/plugin_notificacoes_locais_fake.dart';
-import '../../mocks/mock_app_logger.dart';
+import '../../fakes/app_logger_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -229,7 +229,7 @@ void main() {
     });
 
     test('inicializar, solicitarPermissoes, atualizarProgresso, notificarConclusao, notificarFalha e cancelar tratam erros registrando via AppLogger', () async {
-      final mockLogger = MockAppLogger();
+      final mockLogger = AppLoggerFake();
       AppLogger.instance = mockLogger;
 
       pluginFake.erroAoInicializar = Exception('Falha ao inicializar canais nativos');

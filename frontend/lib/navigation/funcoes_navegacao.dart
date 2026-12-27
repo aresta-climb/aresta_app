@@ -456,19 +456,6 @@ abstract final class AppNav {
     return true;
   }
 
-  /// Navega para a página de GPS do pico atual.
-  /// Herda automaticamente pico/croqui/cragId a partir do nó atual.
-  static void toGPS(BuildContext context) {
-    final ctrl = _ctrl(context);
-    if (ctrl == null) return;
-    final ctx = _picoCtx(ctrl.currentNode);
-
-    if (ctx == null) return;
-    if (ctrl.currentNode is GPSNode) return; // Já está aqui
-
-    ctrl.navigateTo(GPSNode(cragId: ctx.cragId, parent: ctrl.currentNode));
-  }
-
   /// Navega para a aba de exploração e catálogo de croquis ([BrowseNode]).
   ///
   /// Quando [naRaiz] é `true`, ancora diretamente sobre [HomeNode] como aba base.

@@ -19,12 +19,14 @@ import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
+import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/services/dataset/modelos/metadados_indice.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:fixnum/fixnum.dart';
-import '../mocks/mock_telemetria.dart';
-import '../mocks/mock_app_logger.dart';
-import 'package:mocktail/mocktail.dart';
+import '../fakes/telemetria_service_fake.dart';
+import '../fakes/app_logger_fake.dart';
+import '../fakes/asset_bundle_fake.dart';
+import '../fakes/cliente_http_fake.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:frontend/constants/constantes_rede.dart';
 import 'package:flutter/services.dart';
@@ -93,9 +95,6 @@ class _FakeIndiceHttpClient extends http.BaseClient {
   }
 }
 
-class MockAssetBundle extends Mock implements AssetBundle {}
-class MockServicoCroquiOnline extends Mock implements ServicoCroquiOnline {}
-
 class MockPathProviderPlatform extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
   final String tempPath;
@@ -115,7 +114,7 @@ void main() {
   late EditorDeCroqui editor;
   late DatasetRepository repo;
   late Directory tempDir;
-  late MockTelemetryService mockTelemetry;
+  late TelemetriaServiceFake mockTelemetry;
 
   setUp(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -124,7 +123,7 @@ void main() {
 
     editor = EditorDeCroqui();
     repo = DatasetRepository(editorDeCroqui: editor);
-    mockTelemetry = MockTelemetryService();
+    mockTelemetry = TelemetriaServiceFake();
     TelemetryService.instance = mockTelemetry;
   });
 
@@ -189,8 +188,6 @@ void main() {
     test(
       'init deve descompactar indice.binarypb e thumbnails do preload quando o indice local nao existe',
       () async {
-        final mockBundle = MockAssetBundle();
-
         final fakeIndice = Indice(
           croquis: [
             ResumoCroqui(
@@ -201,20 +198,14 @@ void main() {
         );
         final indiceBytes = fakeIndice.writeToBuffer();
 
-        // Mock para indice.binarypb
-        when(
-          () => mockBundle.load('assets/preload/indice.binarypb'),
-        ).thenAnswer((_) async => ByteData.view(indiceBytes.buffer));
-
-        // Mock para thumbnail
-        when(
-          () => mockBundle.load('assets/preload/thumbnails/crag1.webp'),
-        ).thenAnswer(
-          (_) async => ByteData.view(Uint8List.fromList([1, 2, 3]).buffer),
+        final bundleFake = AssetBundleFake(
+          binariosIniciais: {
+            'assets/preload/indice.binarypb': indiceBytes,
+            'assets/preload/thumbnails/crag1.webp': [1, 2, 3],
+          },
         );
 
-        // Injeta o mockBundle (adicionaremos no DatasetRepository depois)
-        repo.assetBundle = mockBundle;
+        repo.assetBundle = bundleFake;
         SharedPreferences.setMockInitialValues({});
         await repo.init();
 
@@ -523,18 +514,28 @@ void main() {
   // Consulta de Croqui (Hierarquia Estrita de 4 Etapas: RAM -> Downloads -> Temp Cache -> Rede)
   // ---------------------------------------------------------------------------
   group('getCroqui (Hierarquia Estrita de 4 Etapas)', () {
-    late MockServicoCroquiOnline mockServicoOnline;
+    late ClienteHttpFake clienteHttpOnlineFake;
+    late GerenciadorSessaoOnline sessaoHierarquica;
+    late ServicoCroquiOnline servicoOnlineReal;
     late DatasetRepository repoHierarquico;
 
     setUp(() {
-      mockServicoOnline = MockServicoCroquiOnline();
-      when(() => mockServicoOnline.caminhoCacheVolatil).thenReturn(null);
-      when(() => mockServicoOnline.obterDiretorioCache())
-          .thenAnswer((_) async => '${tempDir.path}/temp_cache');
+      clienteHttpOnlineFake = ClienteHttpFake();
+      sessaoHierarquica = GerenciadorSessaoOnline();
+      servicoOnlineReal = ServicoCroquiOnline(
+        client: ClienteHttpAresta.paraTestes(clienteHttpOnlineFake),
+        sessaoOnline: sessaoHierarquica,
+        caminhoCacheVolatil: '${tempDir.path}/temp_cache',
+      );
       repoHierarquico = DatasetRepository(
         editorDeCroqui: editor,
-        servicoCroquiOnline: mockServicoOnline,
+        gerenciadorSessaoOnline: sessaoHierarquica,
+        servicoCroquiOnline: servicoOnlineReal,
       );
+    });
+
+    tearDown(() {
+      servicoOnlineReal.dispose();
     });
 
     test('Etapa 1: Retorna croqui da RAM mesmo se houver versões em /downloads e temp_cache', () async {
@@ -551,7 +552,7 @@ void main() {
 
       expect(resultado, isNotNull);
       expect(resultado!.nome, equals('Croqui da RAM'));
-      verifyZeroInteractions(mockServicoOnline);
+      expect(clienteHttpOnlineFake.requisicoes, isEmpty);
     });
 
     test('Etapa 2: Retorna croqui de /downloads se não estiver na RAM, sem consultar rede', () async {
@@ -564,7 +565,7 @@ void main() {
 
       expect(resultado, isNotNull);
       expect(resultado!.nome, equals('Croqui de Downloads'));
-      verifyZeroInteractions(mockServicoOnline);
+      expect(clienteHttpOnlineFake.requisicoes, isEmpty);
     });
 
     test('Etapa 3: Retorna croqui do temp_cache se não estiver na RAM nem em /downloads, sem chamar rede', () async {
@@ -593,11 +594,7 @@ void main() {
       expect(resultado, isNotNull);
       expect(resultado!.nome, equals('Croqui do Temp Cache'));
       expect(repoHierarquico.gerenciadorSessaoOnline.obterCroquiOnline(picoId)?.nome, equals('Croqui do Temp Cache'));
-      verifyNever(() => mockServicoOnline.carregarCroquiRemoto(
-            any(),
-            picoId: any(named: 'picoId'),
-            checksumSha256: any(named: 'checksumSha256'),
-          ));
+      expect(clienteHttpOnlineFake.requisicoes, isEmpty);
     });
 
     test('Etapa 4: Busca via ServicoCroquiOnline com ?v=<checksum> quando não estiver em RAM, downloads nem temp_cache', () async {
@@ -618,11 +615,8 @@ void main() {
       final croquiRede = Croqui(id: picoId, nome: 'Croqui da Rede');
       final expectedUrl = '${editor.activeBaseUrl}/picos/$picoId/compilado.binarypb?v=$checksum';
 
-      when(() => mockServicoOnline.carregarCroquiRemoto(
-            expectedUrl,
-            picoId: picoId,
-            checksumSha256: checksum,
-          )).thenAnswer((_) async => croquiRede);
+      clienteHttpOnlineFake.respostasPorUrl[expectedUrl] =
+          http.Response.bytes(croquiRede.writeToBuffer(), 200);
 
       final resultado = await repoHierarquico.getCroqui(picoId);
 
@@ -632,11 +626,10 @@ void main() {
         repoHierarquico.gerenciadorSessaoOnline.obterCroquiOnline(picoId)?.nome,
         equals('Croqui da Rede'),
       );
-      verify(() => mockServicoOnline.carregarCroquiRemoto(
-            expectedUrl,
-            picoId: picoId,
-            checksumSha256: checksum,
-          )).called(1);
+      expect(
+        clienteHttpOnlineFake.requisicoes.map((r) => r.url.toString()),
+        [expectedUrl],
+      );
     });
 
     test('Etapa 4 (fallback): Busca via metadadosDisponiveis de activeDataset quando indiceData não contém o resumo', () async {
@@ -662,21 +655,17 @@ void main() {
       final croquiRede = Croqui(id: picoId, nome: 'Croqui Fallback Meta');
       final expectedUrl = '${editor.activeBaseUrl}/$caminhoRelativo?v=$checksum';
 
-      when(() => mockServicoOnline.carregarCroquiRemoto(
-            expectedUrl,
-            picoId: picoId,
-            checksumSha256: checksum,
-          )).thenAnswer((_) async => croquiRede);
+      clienteHttpOnlineFake.respostasPorUrl[expectedUrl] =
+          http.Response.bytes(croquiRede.writeToBuffer(), 200);
 
       final resultado = await repoHierarquico.getCroqui(picoId);
 
       expect(resultado, isNotNull);
       expect(resultado!.nome, equals('Croqui Fallback Meta'));
-      verify(() => mockServicoOnline.carregarCroquiRemoto(
-            expectedUrl,
-            picoId: picoId,
-            checksumSha256: checksum,
-          )).called(1);
+      expect(
+        clienteHttpOnlineFake.requisicoes.map((r) => r.url.toString()),
+        [expectedUrl],
+      );
     });
 
     test('Construtor padrão compartilha a mesma instância de GerenciadorSessaoOnline com ServicoCroquiOnline', () {
@@ -693,12 +682,6 @@ void main() {
 
     test('Retorna null se o croqui não for encontrado em nenhuma etapa e rede falhar', () async {
       final picoId = 'pico_inexistente';
-
-      when(() => mockServicoOnline.carregarCroquiRemoto(
-            any(),
-            picoId: any(named: 'picoId'),
-            checksumSha256: any(named: 'checksumSha256'),
-          )).thenAnswer((_) async => null);
 
       final resultado = await repoHierarquico.getCroqui(picoId);
 
@@ -977,22 +960,19 @@ void main() {
   // Pré-bundling (Unpack Assets)
   // ---------------------------------------------------------------------------
   group('_unpackPreloadedAssets', () {
-    late MockAppLogger mockLogger;
+    late AppLoggerFake mockLogger;
 
     setUp(() {
-      mockLogger = MockAppLogger();
+      mockLogger = AppLoggerFake();
       AppLogger.instance = mockLogger;
     });
 
     test(
       'deve logar erro se falhar ao carregar o indice do bundle (ex: pasta não existe)',
       () async {
-        final mockBundle = MockAssetBundle();
-        when(
-          () => mockBundle.load('assets/preload/indice.binarypb'),
-        ).thenThrow(Exception('Bundle não encontrado'));
-
-        repo.assetBundle = mockBundle;
+        repo.assetBundle = AssetBundleFake(
+          chavesComErroIniciais: {'assets/preload/indice.binarypb'},
+        );
 
         // Chamamos init que por sua vez chama _unpackPreloadedAssets na ausência de diretórios
         await repo.init();
@@ -1010,8 +990,6 @@ void main() {
     test(
       'deve logar erro se falhar ao carregar uma thumbnail específica',
       () async {
-        final mockBundle = MockAssetBundle();
-
         final mockIndice = Indice()
           ..croquis.add(
             ResumoCroqui()
@@ -1020,16 +998,12 @@ void main() {
           );
         final indiceBytes = mockIndice.writeToBuffer();
 
-        when(
-          () => mockBundle.load('assets/preload/indice.binarypb'),
-        ).thenAnswer((_) async => ByteData.view(indiceBytes.buffer));
-
-        when(
-          () =>
-              mockBundle.load('assets/preload/thumbnails/pico_sem_thumb.webp'),
-        ).thenThrow(Exception('Thumbnail missing in bundle'));
-
-        repo.assetBundle = mockBundle;
+        repo.assetBundle = AssetBundleFake(
+          binariosIniciais: {'assets/preload/indice.binarypb': indiceBytes},
+          chavesComErroIniciais: {
+            'assets/preload/thumbnails/pico_sem_thumb.webp',
+          },
+        );
 
         await repo.init();
 
@@ -1050,15 +1024,12 @@ void main() {
       'deve definir a cached_data_version para evitar tela de migração na primeira instalação',
       () async {
         SharedPreferences.setMockInitialValues({});
-        final mockBundle = MockAssetBundle();
         final mockIndice = Indice();
-        final indiceBytes = mockIndice.writeToBuffer();
-
-        when(
-          () => mockBundle.load('assets/preload/indice.binarypb'),
-        ).thenAnswer((_) async => ByteData.view(indiceBytes.buffer));
-
-        repo.assetBundle = mockBundle;
+        repo.assetBundle = AssetBundleFake(
+          binariosIniciais: {
+            'assets/preload/indice.binarypb': mockIndice.writeToBuffer(),
+          },
+        );
 
         await repo.init();
 
@@ -1085,13 +1056,11 @@ void main() {
         final catalogoFile = File(editor.catalogoPath(tempDir.path));
         expect(catalogoFile.existsSync(), isFalse);
 
-        final mockBundle = MockAssetBundle();
-        final bytesCatalogo = Uint8List.fromList([83, 81, 76, 51]);
-        when(
-          () => mockBundle.load('assets/preload/catalogo.db'),
-        ).thenAnswer((_) async => ByteData.view(bytesCatalogo.buffer));
-
-        repo.assetBundle = mockBundle;
+        repo.assetBundle = AssetBundleFake(
+          binariosIniciais: {
+            'assets/preload/catalogo.db': [83, 81, 76, 51],
+          },
+        );
         await repo.init();
 
         expect(catalogoFile.existsSync(), isTrue);
@@ -1630,6 +1599,33 @@ void main() {
           await repo.updatePriorityAfterNavigation('pico_online');
           expect(notificacoes, equals(0));
           expect(repo.activeDataset.value!.picosBaixados.length, equals(1));
+
+          // Exercita resolverUrlDiretorioOnline do GerenciadorTraducaoCroqui para croqui não baixado
+          repo.indiceData.value = Indice(
+            croquis: [
+              ResumoCroqui(
+                id: 'pico_online',
+                caminhoRelativo: 'picos/pico_online/compilado.binarypb',
+              ),
+            ],
+          );
+          await ControladorIdiomaApp.instancia.definirIdioma(IdiomaApp.ingles);
+          addTearDown(
+            ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria,
+          );
+          await repo.gerenciadorTraducao.garantirCarregado(
+            'pico_online',
+            Croqui(
+              id: 'pico_online',
+              arquivosExternos: [
+                ArquivoExterno(
+                  caminho: 'traducoes/en.binarypb',
+                  checksumSha256: 'a' * 64,
+                ),
+              ],
+              picos: [Pico(nome: 'Pico Online')],
+            )..ensurePrecomputados().idiomasTraducaoDisponiveis.add('en'),
+          );
           expect(identical(repo.activeDataset.value!.picosBaixados.first.croqui, croquiA), isTrue);
 
           await repo.updatePriorityAfterNavigation('pico_a');
@@ -1808,24 +1804,26 @@ void main() {
           expect(repo.obterUltimaOrigemResolucao('pico_cache'), equals('temp_cache'));
 
           // 4. Resolução via CDN online
-          final mockServicoOnline = MockServicoCroquiOnline();
-          when(
-            () => mockServicoOnline.carregarCroquiRemoto(
-              any(),
-              picoId: 'pico_cdn',
-              checksumSha256: 'hash_cdn_1',
-            ),
-          ).thenAnswer((_) async => croquiBase);
-          when(() => mockServicoOnline.obterDiretorioCache())
-              .thenAnswer((_) async => cacheRoot);
-          final repoComMockOnline = DatasetRepository(
-            editorDeCroqui: editor,
-            servicoCroquiOnline: mockServicoOnline,
+          final clienteCdnFake = ClienteHttpFake(
+            manipulador: (_) async =>
+                http.Response.bytes(croquiBase.writeToBuffer(), 200),
           );
-          repoComMockOnline.indiceData.value = repo.indiceData.value;
-          await repoComMockOnline.getCroqui('pico_cdn', indiceJaSincronizado: true);
+          final sessaoCdn = GerenciadorSessaoOnline();
+          final servicoOnlineCdn = ServicoCroquiOnline(
+            client: ClienteHttpAresta.paraTestes(clienteCdnFake),
+            sessaoOnline: sessaoCdn,
+            caminhoCacheVolatil: cacheRoot,
+          );
+          addTearDown(servicoOnlineCdn.dispose);
+          final repoComOnlineReal = DatasetRepository(
+            editorDeCroqui: editor,
+            gerenciadorSessaoOnline: sessaoCdn,
+            servicoCroquiOnline: servicoOnlineCdn,
+          );
+          repoComOnlineReal.indiceData.value = repo.indiceData.value;
+          await repoComOnlineReal.getCroqui('pico_cdn', indiceJaSincronizado: true);
           expect(
-            repoComMockOnline.obterUltimaOrigemResolucao('pico_cdn'),
+            repoComOnlineReal.obterUltimaOrigemResolucao('pico_cdn'),
             equals('cdn_online'),
           );
         },
@@ -2153,7 +2151,7 @@ void main() {
 
           // 3. Falha inesperada ao remover artefatos dinâmicos registra logError sem quebrar deleteCrag
           final loggerAnterior = AppLogger.instance;
-          final loggerLocal = MockAppLogger();
+          final loggerLocal = AppLoggerFake();
           AppLogger.instance = loggerLocal;
           addTearDown(() => AppLogger.instance = loggerAnterior);
           final syncDinamicoComFalhaIo = SyncDinamicoService(

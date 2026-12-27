@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../../data/modelos/dados_cartao_compartilhamento.dart';
 import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
-import '../provedor_imagem_aresta.dart';
+import '../../view/view_models/resolvedor_midia_view_model.dart';
 
 /// Cor âmbar-dourada de destaque para o selo de vias clássicas (`★ CLÁSSICA`).
 const Color _corEstrelaClassica = Color(0xFFFBBF24);
@@ -74,7 +74,7 @@ class _CartaoCompartilhamentoArestaState
       _futureImagem = null;
       return;
     }
-    _futureImagem = ProvedorImagemAresta.resolver(
+    _futureImagem = ResolvedorMidiaViewModel.resolver(
       picoId: widget.dados.idCroqui,
       caminho: caminho,
       larguraAlvo: 900,

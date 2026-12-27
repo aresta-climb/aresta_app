@@ -13,7 +13,7 @@ import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:frontend/services/http/servico_croqui_online.dart';
 import 'package:frontend/services/traducao/gerenciador_traducao_croqui.dart';
-import '../../mocks/mock_app_logger.dart';
+import '../../fakes/app_logger_fake.dart';
 
 void main() {
   PacoteTraducaoCroqui criarPacote(String idioma, String resumo) {
@@ -36,7 +36,7 @@ void main() {
         final tempDir = await Directory.systemTemp.createTemp('ger_trad_off_');
         final idiomaNotifier = ValueNotifier<String>('en');
         final loggerAnterior = AppLogger.instance;
-        final loggerFake = MockAppLogger();
+        final loggerFake = AppLoggerFake();
         AppLogger.instance = loggerFake;
 
         final bytesEn = Uint8List.fromList(criarPacote('en', 'English summary').writeToBuffer());
@@ -126,7 +126,7 @@ void main() {
       () async {
         final tempDir = await Directory.systemTemp.createTemp('ger_trad_err_');
         final loggerAnterior = AppLogger.instance;
-        final loggerFake = MockAppLogger();
+        final loggerFake = AppLoggerFake();
         AppLogger.instance = loggerFake;
 
         final pastaTrad = Directory('${tempDir.path}/pico_err/traducoes')
