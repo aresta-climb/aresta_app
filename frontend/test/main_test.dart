@@ -840,11 +840,15 @@ void main() {
 
     test('registrarOuvintesLiveReload deve sincronizar indice sem chamada redundante a datasetRepo.init() quando eventoLiveReload emitir', () async {
       final requisicoesIndice = <Uri>[];
+      final indiceRequisitado = Completer<void>();
       final bundle = await criarSyncEDatasetReaisTeste(
         prefixoDir: 'main_live_reload_sync_',
         clienteHttp: ClienteHttpFake.comRequisicao((req) async {
           if (req.url.path.endsWith('indice.binarypb')) {
             requisicoesIndice.add(req.url);
+            if (!indiceRequisitado.isCompleted) {
+              indiceRequisitado.complete();
+            }
             return http.Response('', 304);
           }
           return http.Response('Não encontrado', 404);
@@ -869,7 +873,12 @@ void main() {
         timestamp: DateTime.now(),
       );
 
-      await Future<void>.delayed(const Duration(milliseconds: 100));
+      await indiceRequisitado.future.timeout(const Duration(seconds: 5));
+      for (var i = 0;
+          i < 200 && bundle.syncService.syncStatus.value == SyncStatus.updating;
+          i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
       await bundle.syncService.tarefaMidiasEmSegundoPlano;
 
       expect(requisicoesIndice, hasLength(1));
@@ -906,7 +915,7 @@ void main() {
       final servicoOnlineReal = ServicoCroquiOnline(
         client: ClienteHttpAresta.paraTestes(clienteOnlineFake),
         sessaoOnline: bundle.datasetRepo.gerenciadorSessaoOnline,
-        caminhoCacheVolatil: '${tempDir.path}/live_online_cache',
+        caminhoCacheVolatil: '${bundle.dirTemp.path}/live_online_cache',
       );
       addTearDown(servicoOnlineReal.dispose);
 
@@ -921,7 +930,13 @@ void main() {
         ],
       );
       var notificacoesDataset = 0;
-      bundle.datasetRepo.activeDataset.addListener(() => notificacoesDataset++);
+      final datasetNotificado = Completer<void>();
+      bundle.datasetRepo.activeDataset.addListener(() {
+        notificacoesDataset++;
+        if (!datasetNotificado.isCompleted) {
+          datasetNotificado.complete();
+        }
+      });
 
       registrarOuvintesLiveReload(
         bundle.editor,
@@ -935,7 +950,7 @@ void main() {
         timestamp: DateTime.now(),
       );
 
-      await Future<void>.delayed(const Duration(milliseconds: 100));
+      await datasetNotificado.future.timeout(const Duration(seconds: 5));
       await bundle.syncService.tarefaMidiasEmSegundoPlano;
 
       expect(requisicoesIndice, hasLength(1));
@@ -982,7 +997,13 @@ void main() {
         timestamp: DateTime.now(),
       );
 
-      await Future<void>.delayed(const Duration(milliseconds: 100));
+      for (var i = 0;
+          i < 300 &&
+              (imageCacheRastreador.chamadasClear < 1 ||
+                  requisicoesIndice.isEmpty);
+          i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 15));
+      }
       await bundle.syncService.tarefaMidiasEmSegundoPlano;
 
       expect(requisicoesIndice, hasLength(1));
