@@ -7,6 +7,7 @@ import '../../data/modelos/tipo_escalada.dart';
 import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 import '../../view/view_models/registro_cadena_view_model.dart';
+import '../bottom_sheets/cabecalho_modal_aresta.dart';
 import 'controles_formulario_cadena.dart';
 import 'secao_contribuicao_publica_cadena.dart';
 
@@ -186,23 +187,25 @@ class _ModalRegistroCadenaState extends State<ModalRegistroCadena> {
         return SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            padding: const EdgeInsetsDirectional.fromSTEB(20, 12, 20, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const _AlcaArrasteModal(),
+                CabecalhoModalAresta(
+                  titulo: _viewModel.tituloModal,
+                  subtitulo: _viewModel.nomeEscalada,
+                  chaveBotaoFechar: const Key(
+                    'btn_fechar_modal_registro_cadena',
+                  ),
+                  padding: const EdgeInsets.only(bottom: 12),
+                ),
                 Flexible(
                   child: SingleChildScrollView(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _CabecalhoModal(
-                          titulo: _viewModel.tituloModal,
-                          nomeEscalada: _viewModel.nomeEscalada,
-                        ),
-                        const SizedBox(height: 20),
                         SeletorEstiloAscensao(
                           estiloSelecionado: _viewModel.tipoAscensao,
                           aoSelecionar: _viewModel.definirTipoAscensao,
@@ -259,64 +262,6 @@ class _ModalRegistroCadenaState extends State<ModalRegistroCadena> {
           ),
         );
       },
-    );
-  }
-}
-
-/// Alça visual superior indicando capacidade de arraste no bottom sheet.
-class _AlcaArrasteModal extends StatelessWidget {
-  const _AlcaArrasteModal();
-
-  @override
-  Widget build(BuildContext context) {
-    final cores = context.colors;
-    return Center(
-      child: Container(
-        width: 36,
-        height: 4,
-        margin: const EdgeInsets.only(bottom: 16),
-        decoration: BoxDecoration(
-          color: cores.ashGrey.withValues(alpha: 0.4),
-          borderRadius: BorderRadius.circular(2),
-        ),
-      ),
-    );
-  }
-}
-
-/// Cabeçalho textual do modal contendo título da ação e nome da via.
-class _CabecalhoModal extends StatelessWidget {
-  final String titulo;
-  final String nomeEscalada;
-
-  const _CabecalhoModal({
-    required this.titulo,
-    required this.nomeEscalada,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final cores = context.colors;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          titulo,
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            color: cores.chalkWhite,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        if (nomeEscalada.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Text(
-            nomeEscalada,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: cores.ashGrey),
-          ),
-        ],
-      ],
     );
   }
 }

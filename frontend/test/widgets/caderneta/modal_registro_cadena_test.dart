@@ -476,5 +476,123 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'mantém cabeçalho fixo fora do scroll com botão fechar >= 48x48 e recolhe teclado ao tocar fora preservando rascunho no iOS',
+      (tester) async {
+        final interacoesFake = RepositorioInteracoesViaFake();
+        await repositorio.salvarPerfil(
+          PerfilEscalador(
+            autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+            autorNomePublico: 'Mariana Silva',
+            userId: 'uuid-mariana',
+            accessToken: 'jwt-mariana',
+          ),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: Scaffold(
+              body: Builder(
+                builder: (ctx) => ElevatedButton(
+                  onPressed: () => exibirModalRegistroCadena(
+                    ctx,
+                    construtorViewModel: () => RegistroCadenaViewModel(
+                      escaladaUid: 'viaIosFechar01',
+                      nomeEscalada: 'Via da Saída iOS',
+                      codigoGrauOficial: GrauVia_GrauVia.BR_7A.value,
+                      exibirContribuicaoPublica: true,
+                      repositorio: repositorio,
+                      repositorioInteracoes: interacoesFake,
+                    ),
+                  ),
+                  child: const Text('Abrir Modal iOS'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Abrir Modal iOS'));
+        await tester.pumpAndSettle();
+
+        final btnFechar = find.byKey(
+          const Key('btn_fechar_modal_registro_cadena'),
+        );
+        expect(btnFechar, findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(SingleChildScrollView),
+            matching: btnFechar,
+          ),
+          findsNothing,
+        );
+        final tam = tester.getSize(btnFechar);
+        expect(tam.width, greaterThanOrEqualTo(48.0));
+        expect(tam.height, greaterThanOrEqualTo(48.0));
+
+        final campoComentario = find.byKey(
+          const Key('campo_comentario_publico_cadena'),
+        );
+        await tester.tap(campoComentario);
+        await tester.enterText(campoComentario, 'Beta rascunho iOS');
+        await tester.pump();
+        expect(
+          tester.widget<EditableText>(
+            find.descendant(
+              of: campoComentario,
+              matching: find.byType(EditableText),
+            ),
+          ).focusNode.hasFocus,
+          isTrue,
+        );
+
+        // Toca no cabeçalho fora do TextField: recolhe foco sem apagar texto nem fechar o modal
+        await tester.tap(find.text('Via da Saída iOS'));
+        await tester.pump();
+        expect(
+          tester.widget<EditableText>(
+            find.descendant(
+              of: campoComentario,
+              matching: find.byType(EditableText),
+            ),
+          ).focusNode.hasFocus,
+          isFalse,
+        );
+        expect(
+          tester.widget<TextField>(campoComentario).controller?.text,
+          'Beta rascunho iOS',
+        );
+
+        final campoNotas = find.byKey(const Key('campo_notas_privadas'));
+        await tester.ensureVisible(campoNotas);
+        await tester.pumpAndSettle();
+        await tester.tap(campoNotas);
+        await tester.enterText(campoNotas, 'Nota privada iOS');
+        await tester.pump();
+        await tester.tap(find.text('Via da Saída iOS'));
+        await tester.pump();
+        expect(
+          tester.widget<EditableText>(
+            find.descendant(
+              of: campoNotas,
+              matching: find.byType(EditableText),
+            ),
+          ).focusNode.hasFocus,
+          isFalse,
+        );
+        expect(
+          tester.widget<TextField>(campoNotas).controller?.text,
+          'Nota privada iOS',
+        );
+
+        // Toca no botão explícito de fechar sem salvar ascensão
+        await tester.tap(btnFechar);
+        await tester.pumpAndSettle();
+        expect(find.byType(ModalRegistroCadena), findsNothing);
+        expect(repositorio.obterMelhorAscensao('viaIosFechar01'), isNull);
+      },
+    );
   });
 }
