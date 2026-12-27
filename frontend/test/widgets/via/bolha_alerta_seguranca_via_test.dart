@@ -342,4 +342,57 @@ void main() {
     expect(categoriaEnviada, CategoriaAlertaSeguranca.protecaoPrecaria);
     expect(detalheEnviado, 'Chapeleta 2 girando');
   });
+
+  testWidgets(
+    'exibirModalConfirmacaoAlertaVia expõe botão fechar >= 48x48 fora do scroll inclusive para escalador deslogado no iOS',
+    (tester) async {
+      final alerta = AlertaSegurancaVia.criar(
+        uid: 'alertaIos001',
+        escaladaUid: 'x8siJek3FiG3aB',
+        categoria: CategoriaAlertaSeguranca.fauna,
+        detalhe: 'Vespas no grampo 4',
+      );
+      var respondeu = false;
+
+      await tester.pumpWidget(
+        envolverComTema(
+          Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () => exibirModalConfirmacaoAlertaVia(
+                context,
+                alerta: alerta,
+                estadoUsuario:
+                    EstadoInteracaoAlertaUsuario.requerAutenticacao,
+                aoResponder: (_) async => respondeu = true,
+              ),
+              child: const Text('Inspecionar Alerta Deslogado'),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Inspecionar Alerta Deslogado'));
+      await tester.pumpAndSettle();
+
+      final btnFechar = find.byKey(
+        const Key('btn_fechar_modal_inspecao_alerta'),
+      );
+      expect(btnFechar, findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(SingleChildScrollView),
+          matching: btnFechar,
+        ),
+        findsNothing,
+      );
+      final tam = tester.getSize(btnFechar);
+      expect(tam.width, greaterThanOrEqualTo(48.0));
+      expect(tam.height, greaterThanOrEqualTo(48.0));
+
+      await tester.tap(btnFechar);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('aviso_login_alerta_via')), findsNothing);
+      expect(respondeu, isFalse);
+    },
+  );
 }

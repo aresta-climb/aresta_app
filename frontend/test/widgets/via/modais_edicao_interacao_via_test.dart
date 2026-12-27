@@ -176,4 +176,94 @@ void main() {
       expect(resultado, isTrue);
     },
   );
+
+  testWidgets(
+    'modais de alerta e edição de comentário mantêm cabeçalho fixo fora do scroll, desfocam teclado ao tocar fora e fecham pelo botão do topo no iOS',
+    (tester) async {
+      var submeteuAlerta = false;
+      var salvouComentario = false;
+
+      await tester.pumpWidget(
+        envolver(
+          (ctx) => Row(
+            children: [
+              ElevatedButton(
+                onPressed: () => exibirModalFormularioAlertaVia(
+                  ctx,
+                  aoSubmeter: (_, _) async => submeteuAlerta = true,
+                ),
+                child: const Text('Abrir Form Alerta'),
+              ),
+              ElevatedButton(
+                onPressed: () => exibirModalEditarComentarioVia(
+                  ctx,
+                  textoInicial: 'Comentário original',
+                  aoSalvar: (_) async => salvouComentario = true,
+                ),
+                child: const Text('Abrir Form Comentario'),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      // 1. Formulário de Alerta
+      await tester.tap(find.text('Abrir Form Alerta'));
+      await tester.pumpAndSettle();
+
+      final btnFecharAlerta = find.byKey(
+        const Key('btn_fechar_modal_alerta_via'),
+      );
+      expect(btnFecharAlerta, findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(SingleChildScrollView),
+          matching: btnFecharAlerta,
+        ),
+        findsNothing,
+      );
+      final campoAlerta = find.byKey(const Key('campo_detalhe_alerta_via'));
+      await tester.tap(campoAlerta);
+      await tester.enterText(campoAlerta, 'Rascunho de alerta');
+      await tester.pump();
+      await tester.tap(find.text('Reportar Alerta na Via'));
+      await tester.pump();
+      expect(
+        tester.widget<TextField>(campoAlerta).controller?.text,
+        'Rascunho de alerta',
+      );
+      await tester.tap(btnFecharAlerta);
+      await tester.pumpAndSettle();
+      expect(submeteuAlerta, isFalse);
+
+      // 2. Formulário de Edição de Comentário
+      await tester.tap(find.text('Abrir Form Comentario'));
+      await tester.pumpAndSettle();
+
+      final btnFecharCom = find.byKey(
+        const Key('btn_fechar_modal_editar_comentario_via'),
+      );
+      expect(btnFecharCom, findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(SingleChildScrollView),
+          matching: btnFecharCom,
+        ),
+        findsNothing,
+      );
+      final campoCom = find.byKey(const Key('campo_editar_comentario_via'));
+      await tester.tap(campoCom);
+      await tester.enterText(campoCom, 'Rascunho editado');
+      await tester.pump();
+      await tester.tap(find.text('Editar Comentário'));
+      await tester.pump();
+      expect(
+        tester.widget<TextField>(campoCom).controller?.text,
+        'Rascunho editado',
+      );
+      await tester.tap(btnFecharCom);
+      await tester.pumpAndSettle();
+      expect(salvouComentario, isFalse);
+    },
+  );
 }

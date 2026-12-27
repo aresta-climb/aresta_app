@@ -7,6 +7,7 @@ import '../../data/modelos/interacao_via.dart';
 import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 import '../../view/view_models/formulario_alerta_via_view_model.dart';
+import '../bottom_sheets/cabecalho_modal_aresta.dart';
 import 'modais_edicao_interacao_via.dart';
 
 export 'modais_edicao_interacao_via.dart';
@@ -219,74 +220,56 @@ Future<void> exibirModalConfirmacaoAlertaVia(
     ),
     builder: (modalCtx) {
       return SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: _corVermelhoAlerta.withValues(alpha: 0.18),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: _corVermelhoAlerta, width: 1.5),
-                    ),
-                    child: Text(
-                      alerta.categoria.emoji,
-                      style: const TextStyle(fontSize: 24),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          alerta.categoria.rotulo,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            CabecalhoModalAresta(
+              titulo: alerta.categoria.rotulo,
+              subtitulo: subtitulo,
+              chaveBotaoFechar: const Key('btn_fechar_modal_inspecao_alerta'),
+              leading: Container(
+                width: 48,
+                height: 48,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: _corVermelhoAlerta.withValues(alpha: 0.18),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: _corVermelhoAlerta, width: 1.5),
+                ),
+                child: Text(
+                  alerta.categoria.emoji,
+                  style: const TextStyle(fontSize: 24),
+                ),
+              ),
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsetsDirectional.fromSTEB(20, 6, 20, 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (citacaoDetalhe != null) ...[
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: cores.caveShadow,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: cores.graniteEdge),
+                        ),
+                        child: Text(
+                          citacaoDetalhe,
                           style: TextStyle(
                             color: cores.chalkWhite,
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
+                            fontStyle: FontStyle.italic,
+                            fontSize: 14,
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          subtitulo,
-                          style: TextStyle(
-                            color: cores.ashGrey,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              if (citacaoDetalhe != null) ...[
-                const SizedBox(height: 14),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: cores.caveShadow,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: cores.graniteEdge),
-                  ),
-                  child: Text(
-                    citacaoDetalhe,
-                    style: TextStyle(
-                      color: cores.chalkWhite,
-                      fontStyle: FontStyle.italic,
-                      fontSize: 14,
-                    ),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 20),
+                      ),
+                      const SizedBox(height: 16),
+                    ] else
+                      const SizedBox(height: 6),
               if (estadoUsuario ==
                   EstadoInteracaoAlertaUsuario.requerAutenticacao)
                 Container(
@@ -469,8 +452,11 @@ Future<void> exibirModalConfirmacaoAlertaVia(
                   ),
                 ],
               ],
-            ],
-          ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       );
     },

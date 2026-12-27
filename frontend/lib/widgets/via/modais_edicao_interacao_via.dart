@@ -6,6 +6,7 @@ import '../../data/modelos/interacao_via.dart';
 import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 import '../../view/view_models/formulario_alerta_via_view_model.dart';
+import '../bottom_sheets/cabecalho_modal_aresta.dart';
 
 const Color _corVermelhoAlertaModal = Color(0xFFD93829);
 
@@ -89,31 +90,27 @@ class _FormularioAlertaViaSheetState extends State<_FormularioAlertaViaSheet> {
       listenable: _viewModel,
       builder: (context, _) {
         return SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 20, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  modoEdicao
-                      ? context.textos.alerta.editarModalTitulo
-                      : context.textos.alerta.reportarModalTitulo,
-                  style: TextStyle(
-                    color: cores.chalkWhite,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  modoEdicao
-                      ? context.textos.alerta.editarModalSub
-                      : context.textos.alerta.reportarModalSub,
-                  style: TextStyle(color: cores.ashGrey, fontSize: 13),
-                ),
-                const SizedBox(height: 14),
-                Wrap(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              CabecalhoModalAresta(
+                titulo: modoEdicao
+                    ? context.textos.alerta.editarModalTitulo
+                    : context.textos.alerta.reportarModalTitulo,
+                subtitulo: modoEdicao
+                    ? context.textos.alerta.editarModalSub
+                    : context.textos.alerta.reportarModalSub,
+                chaveBotaoFechar: const Key('btn_fechar_modal_alerta_via'),
+              ),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsetsDirectional.fromSTEB(20, 6, 20, 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Wrap(
                   spacing: 8,
                   runSpacing: 8,
                   children: _viewModel.opcoesCategorias.map((cat) {
@@ -170,6 +167,8 @@ class _FormularioAlertaViaSheetState extends State<_FormularioAlertaViaSheet> {
                   key: const Key('campo_detalhe_alerta_via'),
                   controller: _detalheController,
                   maxLength: AlertaSegurancaVia.limiteCaracteresDetalhe,
+                  onTapOutside: (_) =>
+                      FocusManager.instance.primaryFocus?.unfocus(),
                   style: TextStyle(color: cores.chalkWhite, fontSize: 14),
                   decoration: InputDecoration(
                     labelText: context.textos.alerta.detalheLabel,
@@ -211,8 +210,11 @@ class _FormularioAlertaViaSheetState extends State<_FormularioAlertaViaSheet> {
                     ),
                   ),
                 ),
-              ],
-            ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         );
       },
@@ -291,33 +293,33 @@ class _FormularioEditarComentarioViaState
     final cores = context.colors;
 
     return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 20, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              context.textos.via.editarComentarioTitulo,
-              style: TextStyle(
-                color: cores.chalkWhite,
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CabecalhoModalAresta(
+            titulo: context.textos.via.editarComentarioTitulo,
+            subtitulo: context.textos.via.editarComentarioSubtitulo,
+            chaveBotaoFechar: const Key(
+              'btn_fechar_modal_editar_comentario_via',
             ),
-            const SizedBox(height: 4),
-            Text(
-              context.textos.via.editarComentarioSubtitulo,
-              style: TextStyle(color: cores.ashGrey, fontSize: 13),
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              key: const Key('campo_editar_comentario_via'),
-              controller: _controller,
-              maxLines: 4,
-              minLines: 2,
-              maxLength: ComentarioComunidadeVia.limiteCaracteres,
-              style: TextStyle(color: cores.chalkWhite, fontSize: 14),
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsetsDirectional.fromSTEB(20, 6, 20, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    key: const Key('campo_editar_comentario_via'),
+                    controller: _controller,
+                    maxLines: 4,
+                    minLines: 2,
+                    maxLength: ComentarioComunidadeVia.limiteCaracteres,
+                    onTapOutside: (_) =>
+                        FocusManager.instance.primaryFocus?.unfocus(),
+                    style: TextStyle(color: cores.chalkWhite, fontSize: 14),
               decoration: InputDecoration(
                 filled: true,
                 fillColor: cores.caveShadow,
@@ -374,8 +376,11 @@ class _FormularioEditarComentarioViaState
                 ),
               ],
             ),
-          ],
-        ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
