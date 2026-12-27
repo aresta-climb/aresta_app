@@ -88,6 +88,21 @@ void main() {
       expect(find.text('Termos'), findsOneWidget);
       expect(telemetria.recordedEvents, contains('abrir_termos_uso'));
 
+      final btnTopo = find.byKey(
+        const Key('btn_fechar_modal_documento_legal'),
+      );
+      expect(btnTopo, findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(SingleChildScrollView),
+          matching: btnTopo,
+        ),
+        findsNothing,
+      );
+      final tamTopo = tester.getSize(btnTopo);
+      expect(tamTopo.width, greaterThanOrEqualTo(48.0));
+      expect(tamTopo.height, greaterThanOrEqualTo(48.0));
+
       // Toca na seta de avanço rápido até o fim e fecha Termos
       if (find.byIcon(Icons.keyboard_arrow_down).evaluate().isNotEmpty) {
         await tester.tap(find.byIcon(Icons.keyboard_arrow_down));

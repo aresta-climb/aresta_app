@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 import '../../utils/filtro_grau_escalada.dart';
+import '../../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../../view/view_models/explorar_view_model.dart';
+import '../bottom_sheets/cabecalho_modal_aresta.dart';
 
 /// Localiza o índice mais próximo em [opcoes] para [valorAlvo] (retornando [padrao] quando nulo).
 int indiceParaValorGrauExplorar(
@@ -221,47 +223,27 @@ class ModalFiltrosOrdenacaoExplorar extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SizedBox(height: 10),
-            Center(
-              child: Container(
-                width: 38,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.white24,
-                  borderRadius: BorderRadius.circular(2),
+            CabecalhoModalAresta(
+              titulo: context.textos.explorar.filtrosOrdenacao,
+              chaveBotaoFechar: const Key('btn_fechar_filtros_explorar'),
+              acoes: [
+                TextButton(
+                  key: const Key('botao_limpar_todos_filtros'),
+                  onPressed: viewModel.limparTodosFiltros,
+                  child: Text(
+                    context.textos.comum.limpar,
+                    style: TextStyle(
+                      color: colors.rustIron,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(20, 14, 16, 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Flexible(
-                    child: Text(
-                      context.textos.explorar.filtrosOrdenacao,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: colors.chalkWhite,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                  TextButton(
-                    key: const Key('botao_limpar_todos_filtros'),
-                    onPressed: viewModel.limparTodosFiltros,
-                    child: Text(
-                      context.textos.comum.limpar,
-                      style: TextStyle(
-                        color: colors.rustIron,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                buildFeedbackButton(
+                  context,
+                  color: colors.ashGrey,
+                  forcarModoNeutroApp: true,
+                ),
+              ],
             ),
             Divider(color: colors.graniteEdge, height: 1),
             Flexible(

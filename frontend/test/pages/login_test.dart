@@ -1,8 +1,11 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'package:feedback/feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/application_managers/feedback/orquestrador_feedback.dart';
+import 'package:frontend/data/modelos/tipo_feedback.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
 import 'package:frontend/pages/login.dart';
@@ -13,6 +16,7 @@ import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/view/view_models/login_view_model.dart';
+import 'package:frontend/widgets/feedback/construtor_feedback_usuario.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/autenticacao/servico_autenticacao_fake.dart';
 
@@ -417,6 +421,79 @@ void main() {
           (treeController.currentNode as ViaNode).escaladaNome,
           equals('Via Estrela'),
         );
+      },
+    );
+
+    testWidgets(
+      'jornada ViaNode -> LoginNode -> buildFeedbackButton abre folha em modo neutro (sem SegmentedButton) e desfoca campos OTP via onTapOutside',
+      (tester) async {
+        FeedbackOrchestrator.debugIsConfiguredOverride = true;
+        addTearDown(() => FeedbackOrchestrator.debugIsConfiguredOverride = null);
+
+        final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
+        final syncService = SyncService(datasetRepository: datasetRepo);
+        const noViaOrigem = ViaNode(
+          cragId: 'serra_cipo',
+          setorNome: 'Setor Sol',
+          escaladaNome: 'Via Estrela',
+          parent: SetorNode(
+            cragId: 'serra_cipo',
+            setorNome: 'Setor Sol',
+            parent: PicoNode(cragId: 'serra_cipo', parent: HomeNode()),
+          ),
+        );
+        final treeController = TreeNavigationController(
+          estadoInicial: const ArvoreNavegacao(
+            noAtual: LoginNode(noViaOrigem),
+          ),
+        );
+
+        await tester.pumpWidget(
+          BetterFeedback(
+            feedbackBuilder: (ctx, onSubmit, scroll) =>
+                construtorFeedbackUsuario(ctx, onSubmit, scroll),
+            child: MaterialApp(
+              theme: ThemeData.dark().copyWith(
+                extensions: const [AppColors.dark],
+              ),
+              home: TreeNavigationWrapper(
+                key: TreeNavigationWrapper.navKey,
+                datasetRepo: datasetRepo,
+                syncService: syncService,
+                treeController: treeController,
+                child: LoginPage(
+                  construtorViewModel: () =>
+                      LoginViewModel(servicoAutenticacao: servicoFake),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Desfoca campo de e-mail ao tocar fora sem perder rascunho
+        await tester.enterText(
+          find.byKey(const Key('campo_login_email')),
+          'escalador@aresta.com',
+        );
+        await tester.pump();
+        final editEmail = tester.widget<EditableText>(
+          find.descendant(
+            of: find.byKey(const Key('campo_login_email')),
+            matching: find.byType(EditableText),
+          ),
+        );
+        expect(editEmail.focusNode.hasFocus, isTrue);
+        await tester.tap(find.text('ARESTA CLIMB'));
+        await tester.pump();
+        expect(editEmail.focusNode.hasFocus, isFalse);
+        expect(editEmail.controller.text, 'escalador@aresta.com');
+
+        // Aciona botão de feedback no topo do LoginPage e verifica modo neutro (sem SegmentedButton<TipoFeedback>)
+        await tester.tap(find.byIcon(Icons.warning_amber_rounded));
+        await tester.pumpAndSettle();
+        expect(find.byType(SegmentedButton<TipoFeedback>), findsNothing);
+        expect(find.text('Sobre o Croqui'), findsNothing);
       },
     );
   });

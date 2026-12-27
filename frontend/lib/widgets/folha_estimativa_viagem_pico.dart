@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../idioma/controlador_idioma_app.dart';
 import '../theme/cores_app.dart';
+import 'bottom_sheets/cabecalho_modal_aresta.dart';
 
 /// Assinatura injetável para abertura de URIs externas (compatível com [launchUrl]).
 typedef AbridorUriExternaFolhaViagem =
@@ -109,59 +110,29 @@ class FolhaEstimativaViagemPico extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
+            CabecalhoModalAresta(
+              titulo: context.textos.explorar.viagemSheetTitulo,
+              subtitulo: tituloPico,
+              leading: Container(
+                padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: Colors.white24,
-                  borderRadius: BorderRadius.circular(2),
+                  color: AppColors.brandColor.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.directions_car_filled_rounded,
+                  color: AppColors.brandColor,
+                  size: 22,
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: AppColors.brandColor.withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(
-                    Icons.directions_car_filled_rounded,
-                    color: AppColors.brandColor,
-                    size: 22,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        context.textos.explorar.viagemSheetTitulo,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        tituloPico,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: cores.ashGrey,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+              chaveBotaoFechar:
+                  const Key('btn_fechar_topo_folha_estimativa_viagem'),
+              padding: EdgeInsets.zero,
+              estiloTitulo: const TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+              ),
             ),
             const SizedBox(height: 16),
             Row(

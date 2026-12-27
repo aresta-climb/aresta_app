@@ -3,10 +3,13 @@
 
 import 'dart:io';
 import 'package:crypto/crypto.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
+import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/feedback/feedback_metadata_collector.dart';
+import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -454,6 +457,62 @@ void main() {
       expect(comRepo.modoAcessoCroqui, equals('offline'));
       expect(comRepo.croquiStatus, equals('INTEGRO'));
     });
+
+    testWidgets(
+      'isola croquiId ao nó folha ativo sem atravessar LoginNode/PerfilNode',
+      (WidgetTester tester) async {
+        final repo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
+        final sync = SyncService(datasetRepository: repo);
+        final tree = TreeNavigationController(
+          estadoInicial: const ArvoreNavegacao(
+            noAtual: LoginNode(
+              ViaNode(
+                escaladaNome: 'Via',
+                cragId: 'serra_cipo',
+                parent: PicoNode(cragId: 'serra_cipo', parent: HomeNode()),
+              ),
+            ),
+          ),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: repo,
+              syncService: sync,
+              treeController: tree,
+              child: const SizedBox.shrink(),
+            ),
+          ),
+        );
+
+        final collector = FeedbackMetadataCollector(
+          getDocsPathOverride: () async => tempDocsDir.path,
+          getTempCachePathOverride: () async => tempCacheDir.path,
+        );
+
+        final metaLogin = await tester.runAsync(() => collector.collect());
+        expect(metaLogin?.croquiId, isNull);
+        expect(metaLogin?.modoAcessoCroqui, isNull);
+
+        tree.navigateTo(
+          const ViaNode(
+            escaladaNome: 'Via',
+            cragId: 'serra_cipo',
+            parent: PicoNode(cragId: 'serra_cipo', parent: HomeNode()),
+          ),
+        );
+        await tester.pump();
+        final metaVia = await tester.runAsync(() => collector.collect());
+        expect(metaVia?.croquiId, 'serra_cipo');
+
+        final metaIgnorado = await tester.runAsync(
+          () => collector.collect(ignorarContextoCroqui: true),
+        );
+        expect(metaIgnorado?.croquiId, isNull);
+      },
+    );
   });
 }
 

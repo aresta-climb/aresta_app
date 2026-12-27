@@ -265,6 +265,7 @@ class CampoNotasPrivadasAscensao extends StatelessWidget {
           controller: controlador,
           maxLength: limiteCaracteres,
           maxLines: 3,
+          onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
           buildCounter:
               (
                 context, {

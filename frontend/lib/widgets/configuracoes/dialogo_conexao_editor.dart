@@ -235,6 +235,8 @@ class _DialogoConexaoEditorState extends State<DialogoConexaoEditor> {
             const SizedBox(height: 16),
             TextField(
               controller: _urlController,
+              onTapOutside: (_) =>
+                  FocusManager.instance.primaryFocus?.unfocus(),
               style: const TextStyle(color: Colors.white, fontSize: 14),
               decoration: InputDecoration(
                 isDense: true,

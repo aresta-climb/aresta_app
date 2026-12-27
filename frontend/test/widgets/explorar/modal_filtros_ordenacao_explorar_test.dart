@@ -167,6 +167,25 @@ void main() {
       await tester.pump();
       expect(vm.totalFiltrosAtivos, equals(0));
 
+      expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+      final btnFechar = find.byKey(const Key('btn_fechar_filtros_explorar'));
+      expect(btnFechar, findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(SingleChildScrollView),
+          matching: btnFechar,
+        ),
+        findsNothing,
+      );
+      final tamFechar = tester.getSize(btnFechar);
+      expect(tamFechar.width, greaterThanOrEqualTo(48.0));
+      expect(tamFechar.height, greaterThanOrEqualTo(48.0));
+      await tester.tap(btnFechar);
+      await tester.pumpAndSettle();
+      expect(find.byType(ModalFiltrosOrdenacaoExplorar), findsNothing);
+
+      await tester.tap(find.byKey(const Key('abrir_modal')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('botao_aplicar_filtros_explorar')));
       await tester.pumpAndSettle();
       expect(find.byType(ModalFiltrosOrdenacaoExplorar), findsNothing);

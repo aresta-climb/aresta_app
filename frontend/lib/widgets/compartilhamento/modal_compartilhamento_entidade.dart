@@ -7,6 +7,7 @@ import '../../i18n/generated/strings.g.dart';
 import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 import '../../view/view_models/compartilhamento_entidade_view_model.dart';
+import '../bottom_sheets/cabecalho_modal_aresta.dart';
 import '../via/snackbar_flutuante_seguro.dart';
 import 'cartao_compartilhamento_aresta.dart';
 
@@ -130,58 +131,32 @@ class _ModalCompartilhamentoEntidadeState
           ),
           child: SafeArea(
             top: false,
-            child: SingleChildScrollView(
-              padding: const EdgeInsetsDirectional.fromSTEB(20, 14, 20, 20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 38,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: cores.graniteEdge,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                CabecalhoModalAresta(
+                  titulo: context.textos.compartilhamento.modalTitulo,
+                  subtitulo: context.textos.compartilhamento.modalSubtitulo,
+                  chaveBotaoFechar:
+                      const Key('btn_fechar_modal_compartilhamento'),
+                  padding:
+                      const EdgeInsetsDirectional.fromSTEB(20, 14, 12, 6),
+                  estiloTitulo: TextStyle(
+                    color: cores.chalkWhite,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
                   ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              context.textos.compartilhamento.modalTitulo,
-                              style: TextStyle(
-                                color: cores.chalkWhite,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              context.textos.compartilhamento.modalSubtitulo,
-                              style: TextStyle(
-                                color: cores.ashGrey,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        icon: Icon(Icons.close, color: cores.ashGrey),
-                        tooltip: context.textos.comum.fechar,
-                        onPressed: () => Navigator.of(context).pop(),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Center(
+                ),
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding:
+                        const EdgeInsetsDirectional.fromSTEB(20, 8, 20, 20),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Center(
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
                         maxHeight: MediaQuery.sizeOf(context).height * 0.46,
@@ -256,6 +231,9 @@ class _ModalCompartilhamentoEntidadeState
                   ),
                 ],
               ),
+            ),
+                ),
+              ],
             ),
           ),
         );

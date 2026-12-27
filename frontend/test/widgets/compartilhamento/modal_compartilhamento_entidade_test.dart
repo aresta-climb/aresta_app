@@ -171,7 +171,21 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      await tester.tap(find.byIcon(Icons.close));
+      final botaoFechar = find.byKey(
+        const Key('btn_fechar_modal_compartilhamento'),
+      );
+      expect(botaoFechar, findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(SingleChildScrollView),
+          matching: botaoFechar,
+        ),
+        findsNothing,
+      );
+      final tam = tester.getSize(botaoFechar);
+      expect(tam.width, greaterThanOrEqualTo(48.0));
+      expect(tam.height, greaterThanOrEqualTo(48.0));
+      await tester.tap(botaoFechar);
       await tester.pumpAndSettle();
       expect(find.byType(ModalCompartilhamentoEntidade), findsNothing);
     });

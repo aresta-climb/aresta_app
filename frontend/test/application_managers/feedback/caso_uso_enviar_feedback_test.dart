@@ -104,11 +104,23 @@ void main() {
 
       BetterFeedback.of(contextoTeste).show((_) {});
       await tester.pumpAndSettle();
-      expect(BetterFeedback.of(contextoTeste).isVisible, isTrue);
+      final ctrl = BetterFeedback.of(contextoTeste);
+      expect(ctrl.isVisible, isTrue);
+
+      bool? envioConcluidoNoInstanteDoHide;
+      void ouvinteHide() {
+        if (!ctrl.isVisible) {
+          envioConcluidoNoInstanteDoHide =
+              SubmitFeedbackUseCase.ultimoEnvioConcluido;
+        }
+      }
+      ctrl.addListener(ouvinteHide);
+      addTearDown(() => ctrl.removeListener(ouvinteHide));
 
       await tester.runAsync(() => useCase.execute(contextoTeste, fakeFeedback));
       await tester.pumpAndSettle();
 
+      expect(envioConcluidoNoInstanteDoHide, isTrue);
       expect(BetterFeedback.of(contextoTeste).isVisible, isFalse);
       expect(SubmitFeedbackUseCase.isFeedbackOpen.value, isFalse);
       expect(SubmitFeedbackUseCase.ultimoEnvioConcluido, isTrue);

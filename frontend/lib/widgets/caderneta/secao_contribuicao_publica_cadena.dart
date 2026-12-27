@@ -161,6 +161,8 @@ class SecaoContribuicaoPublicaAscensao extends StatelessWidget {
               controller: controladorComentario,
               maxLength: limiteCaracteresComentario,
               maxLines: 2,
+              onTapOutside: (_) =>
+                  FocusManager.instance.primaryFocus?.unfocus(),
               buildCounter:
                   (
                     context, {

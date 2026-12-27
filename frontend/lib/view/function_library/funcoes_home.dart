@@ -16,6 +16,7 @@ import '../../widgets/carrossel_picos_proximos.dart';
 import '../../widgets/busca_global.dart';
 import '../../widgets/app_bar_home_aresta.dart';
 import '../view_models/home_view_model.dart';
+import 'biblioteca_funcoes_comuns.dart';
 import '../view_models/orquestrador_sincronizacao_abertura_view_model.dart';
 import '../view_models/pico_proximo_view_model.dart';
 
@@ -376,6 +377,13 @@ Widget _buildSearchBar(BuildContext context, HomeViewModel viewModel) {
                 iconTheme: IconThemeData(
                   color: rotaContext.colors.chalkWhite,
                 ),
+                actions: [
+                  buildFeedbackButton(
+                    rotaContext,
+                    color: rotaContext.colors.ashGrey,
+                    forcarModoNeutroApp: true,
+                  ),
+                ],
               ),
               body: GlobalSearch(
                 datasetRepo: viewModel.datasetRepo,

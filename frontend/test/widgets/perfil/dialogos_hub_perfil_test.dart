@@ -174,111 +174,99 @@ void main() {
         expect(find.text('Injetado'), findsOneWidget);
       },
     );
-  });
 
-  group('exibirModalDadosPrivacidade', () {
     testWidgets(
-      'exibe identificador NanoID público, oculta exclusão quando desautenticado e aciona aoCopiarId fechando o modal',
+      'seletor pesquisável de clubes expõe botão fechar >= 48x48 no rootNavigator e recolhe teclado ao tocar fora preservando busca no iOS',
       (tester) async {
-        var copiou = false;
-
         await tester.pumpWidget(
           envolverComTema(
             Builder(
               builder: (context) => ElevatedButton(
                 onPressed: () {
-                  exibirModalDadosPrivacidade(
+                  exibirDialogoEditarPerfil(
                     context,
-                    autorIdPublico: 'abc123xyz78901',
-                    aoCopiarId: () => copiou = true,
+                    nomeAtual: 'Carla Montanha',
+                    clubeAtual: 'Clube Alpino Paulista',
                   );
                 },
-                child: const Text('Abrir'),
+                child: const Text('Abrir Perfil'),
               ),
             ),
           ),
         );
 
-        await tester.tap(find.text('Abrir'));
+        await tester.tap(find.text('Abrir Perfil'));
         await tester.pumpAndSettle();
 
-        expect(find.text('Dados e Privacidade'), findsOneWidget);
-        expect(find.text('abc123xyz78901'), findsOneWidget);
-        expect(find.byKey(const Key('btn_abrir_exclusao_conta')), findsNothing);
-
-        await tester.tap(find.byKey(const Key('btn_copiar_id_privacidade')));
+        await tester.tap(find.byKey(const Key('btn_selecionar_clube_perfil')));
         await tester.pumpAndSettle();
 
-        expect(copiou, isTrue);
-        expect(find.text('Dados e Privacidade'), findsNothing);
-      },
-    );
-
-    testWidgets(
-      'exibe opção discreta de excluir conta sem cabeçalho de Zona de Perigo quando autenticado, com tipografia legível e sem overflow em tela ultracompacta',
-      (tester) async {
-        tester.view.physicalSize = const Size(320, 568);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(() {
-          tester.view.resetPhysicalSize();
-          tester.view.resetDevicePixelRatio();
-        });
-
-        var solicitouExclusao = false;
-
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
-            builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(
-                context,
-              ).copyWith(textScaler: const TextScaler.linear(1.5)),
-              child: child!,
-            ),
-            home: Scaffold(
-              body: Builder(
-                builder: (context) => ElevatedButton(
-                  onPressed: () {
-                    exibirModalDadosPrivacidade(
-                      context,
-                      autorIdPublico: 'abc123xyz78901',
-                      aoCopiarId: () {},
-                      aoSolicitarExclusaoConta: () => solicitouExclusao = true,
-                    );
-                  },
-                  child: const Text('Abrir'),
-                ),
-              ),
-            ),
-          ),
+        final btnFecharClube = find.byKey(
+          const Key('btn_fechar_seletor_clube_perfil'),
         );
+        expect(btnFecharClube, findsOneWidget);
+        final tam = tester.getSize(btnFecharClube);
+        expect(tam.width, greaterThanOrEqualTo(48.0));
+        expect(tam.height, greaterThanOrEqualTo(48.0));
 
-        await tester.tap(find.text('Abrir'));
-        await tester.pumpAndSettle();
-
-        expect(tester.takeException(), isNull);
-        expect(find.text(t.perfil.privacidadeCorpo), findsOneWidget);
-        expect(find.text(t.perfil.privacidadeZonaPerigo), findsNothing);
-        expect(find.text('ZONA DE PERIGO'), findsNothing);
-
-        final textoCorpo = tester.widget<Text>(
-          find.text(t.perfil.privacidadeCorpo),
+        final campoBusca = find.byKey(
+          const Key('campo_pesquisar_clube_perfil'),
         );
-        expect(textoCorpo.style?.fontSize, greaterThanOrEqualTo(15.0));
-
+        await tester.tap(campoBusca);
+        await tester.enterText(campoBusca, 'FEMERJ');
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(t.perfil.clubeAssociacaoLabel).last);
+        await tester.pump();
         expect(
-          find.byKey(const Key('btn_abrir_exclusao_conta')),
+          tester.widget<EditableText>(
+            find.descendant(
+              of: campoBusca,
+              matching: find.byType(EditableText),
+            ),
+          ).focusNode.hasFocus,
+          isFalse,
+        );
+        expect(
+          find.widgetWithText(
+            ListTile,
+            'FEMERJ — Federação de Esportes de Montanha do Estado do Rio de Janeiro',
+          ),
           findsOneWidget,
         );
 
-        await tester.ensureVisible(
-          find.byKey(const Key('btn_abrir_exclusao_conta')),
-        );
-        await tester.tap(find.byKey(const Key('btn_abrir_exclusao_conta')));
+        // Fecha o seletor sem trocar o clube original ("Outro" selecionado inicialmente) e valida onTapOutside nos campos do diálogo
+        await tester.tap(btnFecharClube);
         await tester.pumpAndSettle();
+        expect(btnFecharClube, findsNothing);
+        final campoClubeOutro = find.byKey(
+          const Key('campo_clube_outro_perfil'),
+        );
+        expect(campoClubeOutro, findsOneWidget);
 
-        expect(solicitouExclusao, isTrue);
-        expect(find.text('Dados e Privacidade'), findsNothing);
+        await tester.enterText(campoClubeOutro, 'Clube Alpino Paulista');
+        await tester.pump();
+        final editClubeOutro = tester.widget<EditableText>(
+          find.descendant(
+            of: campoClubeOutro,
+            matching: find.byType(EditableText),
+          ),
+        );
+        expect(editClubeOutro.focusNode.hasFocus, isTrue);
+        await tester.tap(find.text(t.perfil.dialogEditarTitulo));
+        await tester.pump();
+        expect(editClubeOutro.focusNode.hasFocus, isFalse);
+        expect(editClubeOutro.controller.text, 'Clube Alpino Paulista');
+
+        final campoNome = find.byKey(const Key('campo_editar_perfil_nome'));
+        await tester.tap(campoNome);
+        await tester.pump();
+        final editNome = tester.widget<EditableText>(
+          find.descendant(of: campoNome, matching: find.byType(EditableText)),
+        );
+        expect(editNome.focusNode.hasFocus, isTrue);
+        await tester.tap(find.text(t.perfil.dialogEditarTitulo));
+        await tester.pump();
+        expect(editNome.focusNode.hasFocus, isFalse);
       },
     );
   });

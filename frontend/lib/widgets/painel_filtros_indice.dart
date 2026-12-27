@@ -370,10 +370,14 @@ class _PainelFiltrosIndiceState extends State<PainelFiltrosIndice> {
                   buildFeedbackButton(context, color: colors.ashGrey),
                   const SizedBox(width: 4),
                   IconButton(
+                    key: const Key('btn_fechar_painel_filtros_indice'),
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
                     icon: Icon(Icons.close, size: 20, color: colors.ashGrey),
                     onPressed: () => Navigator.of(context).pop(),
                     tooltip: t.comum.fechar,
-                    visualDensity: VisualDensity.compact,
                   ),
                 ],
               ),

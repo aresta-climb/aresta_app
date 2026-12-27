@@ -23,6 +23,7 @@ import 'package:uuid/uuid.dart';
 import 'gravador_breadcrumbs.dart';
 import '../repositorio_dataset.dart';
 import '../../data/modelos/metadados_feedback.dart';
+import '../../widgets/feedback/construtor_feedback_usuario.dart';
 
 /// Serviço responsável por coletar informações de contexto e ambiente no momento
 /// em que o usuário decide enviar um feedback ou relatar um bug.
@@ -105,7 +106,10 @@ class FeedbackMetadataCollector {
   ///
   /// Retorna um objeto [FeedbackMetadata] fortemente tipado.
   /// Variáveis que falharem durante a coleta adotarão o valor `'unknown'`.
-  Future<FeedbackMetadata> collect({BuildContext? context}) async {
+  Future<FeedbackMetadata> collect({
+    BuildContext? context,
+    bool ignorarContextoCroqui = false,
+  }) async {
     String screenSize = 'unknown';
     String isDarkMode = 'unknown';
     String deviceOrientation = 'unknown';
@@ -273,20 +277,14 @@ class FeedbackMetadataCollector {
           : '${(await getTemporaryDirectory()).path}/temp_cache';
 
       // Determina o cragId ativo em visualização antes de despachar para Isolate.run
-      if (getCragIdOverride != null) {
-        croquiId = getCragIdOverride!();
+      if (ignorarContextoCroqui ||
+          GerenciadorFeedbackSheet.modoNeutroForcado.value) {
+        croquiId = null;
+      } else if (getCragIdOverride != null) {
+        final bruto = getCragIdOverride!();
+        croquiId = (bruto != null && bruto.isNotEmpty) ? bruto : null;
       } else {
-        final treeController = TreeNavigationWrapper.currentTreeController;
-        if (treeController != null) {
-          NavNode? current = treeController.currentNode;
-          while (current != null) {
-            if (current is PicoContextNode) {
-              croquiId = current.cragId;
-              break;
-            }
-            current = current.parent;
-          }
-        }
+        croquiId = resolverCragIdFolhaAtivaNaArvore();
       }
 
       bool? baixadoOfflineConhecido;

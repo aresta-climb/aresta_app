@@ -8,6 +8,7 @@ import '../application_managers/feedback/orquestrador_feedback.dart';
 import '../i18n/generated/strings.g.dart';
 import '../idioma/controlador_idioma_app.dart';
 import '../theme/cores_app.dart';
+import 'bottom_sheets/cabecalho_modal_aresta.dart';
 import 'feedback/construtor_feedback_usuario.dart';
 import '../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../view/view_models/telemetria_ui_view_model.dart';
@@ -91,45 +92,29 @@ class ModalBetaAberto extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(24, 16, 24, 24),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
-                    color: context.colors.ashGrey.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CabecalhoModalAresta(
+            titulo: context.textos.sistema.faseBetaTitulo,
+            chaveBotaoFechar: const Key('btn_fechar_modal_beta_aberto'),
+            padding: const EdgeInsetsDirectional.fromSTEB(24, 16, 12, 8),
+            estiloTitulo: TextStyle(
+              color: context.colors.chalkWhite,
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsetsDirectional.fromSTEB(24, 8, 24, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    context.textos.sistema.faseBetaTitulo,
-                    style: TextStyle(
-                      color: context.colors.chalkWhite,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  IconButton(
-                    icon: Icon(Icons.close, color: context.colors.ashGrey),
-                    tooltip: context.textos.comum.fechar,
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Text(
-                context.textos.sistema.faseBetaIntro,
+                    context.textos.sistema.faseBetaIntro,
                 style: TextStyle(
                   color: context.colors.chalkWhite,
                   fontSize: 14,
@@ -231,6 +216,7 @@ class ModalBetaAberto extends StatelessWidget {
                       'clique_feedback',
                       canal: 'feedback',
                     );
+                    GerenciadorFeedbackSheet.modoNeutroForcado.value = false;
                     final temCroqui = temCroquiAtivoNaArvore(context);
                     final cragId = obterCragIdAtivoNaArvore();
                     TelemetriaUiViewModel.registrarAberturaFeedback(
@@ -287,6 +273,8 @@ class ModalBetaAberto extends StatelessWidget {
             ],
           ),
         ),
+          ),
+        ],
       ),
     );
   }

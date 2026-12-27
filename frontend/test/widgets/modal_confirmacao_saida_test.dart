@@ -56,6 +56,17 @@ void main() {
       );
       expect(find.text('Salvar Offline (18.4 MB)'), findsOneWidget);
       expect(find.text('Sair sem Salvar'), findsOneWidget);
+
+      final btnFechar = find.byKey(
+        const Key('btn_fechar_modal_confirmacao_saida'),
+      );
+      expect(btnFechar, findsOneWidget);
+      final tam = tester.getSize(btnFechar);
+      expect(tam.width, greaterThanOrEqualTo(48.0));
+      expect(tam.height, greaterThanOrEqualTo(48.0));
+      await tester.tap(btnFechar);
+      await tester.pumpAndSettle();
+      expect(find.text('SALVAR PARA A PEDRA?'), findsNothing);
     });
 
     testWidgets('dispara callback de salvar e fecha o modal', (tester) async {

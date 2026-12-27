@@ -139,6 +139,23 @@ void main() {
         expect(find.text('Pedra do Baú'), findsOneWidget);
         expect(find.text('Croqui Pedra do Baú'), findsOneWidget);
 
+        final btnTopo = find.byKey(
+          const Key('btn_fechar_modal_croqui_sem_conexao'),
+        );
+        expect(btnTopo, findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(SingleChildScrollView),
+            matching: btnTopo,
+          ),
+          findsNothing,
+        );
+        await tester.tap(btnTopo);
+        await tester.pumpAndSettle();
+        expect(find.byType(ModalCroquiSemConexao), findsNothing);
+
+        await tester.tap(find.text('Abrir Modal Pico'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Fechar'));
         await tester.pumpAndSettle();
 

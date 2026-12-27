@@ -45,6 +45,10 @@ void main() {
           find.byKey(const Key('botao_ver_transito_google_maps')),
           findsNothing,
         );
+        expect(
+          find.byKey(const Key('btn_fechar_topo_folha_estimativa_viagem')),
+          findsOneWidget,
+        );
 
         await tester.tap(
           find.byKey(const Key('botao_fechar_folha_estimativa_viagem')),

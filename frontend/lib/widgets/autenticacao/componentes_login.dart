@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
+import '../../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../navegacao/botao_voltar_com_retorno_inicio.dart';
 
 /// Barra superior declarativa da tela de login com botão de retorno e marca.
@@ -26,7 +27,7 @@ class BarraTopoLogin extends StatelessWidget {
   Widget build(BuildContext context) {
     final cores = context.colors;
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(8, 2, 20, 0),
+      padding: const EdgeInsetsDirectional.fromSTEB(8, 2, 8, 0),
       child: Row(
         children: [
           BotaoVoltarComRetornoInicio(
@@ -37,7 +38,7 @@ class BarraTopoLogin extends StatelessWidget {
             aoIrParaInicio: aoIrParaInicio,
           ),
           const SizedBox(width: 4),
-          Flexible(
+          Expanded(
             child: Text(
               'ARESTA CLIMB',
               maxLines: 1,
@@ -49,6 +50,7 @@ class BarraTopoLogin extends StatelessWidget {
               ),
             ),
           ),
+          buildFeedbackButton(context, color: cores.ashGrey),
         ],
       ),
     );
@@ -330,6 +332,8 @@ class CartaoCodigoEmailLogin extends StatelessWidget {
             TextField(
               key: const Key('campo_login_email'),
               controller: emailController,
+              onTapOutside: (_) =>
+                  FocusManager.instance.primaryFocus?.unfocus(),
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.send,
               autofillHints: const [AutofillHints.email],
@@ -379,6 +383,8 @@ class CartaoCodigoEmailLogin extends StatelessWidget {
             TextField(
               key: const Key('campo_login_codigo_otp'),
               controller: codigoController,
+              onTapOutside: (_) =>
+                  FocusManager.instance.primaryFocus?.unfocus(),
               keyboardType: TextInputType.number,
               textInputAction: TextInputAction.done,
               autofillHints: const [AutofillHints.oneTimeCode],

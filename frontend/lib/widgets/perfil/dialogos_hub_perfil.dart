@@ -7,6 +7,9 @@ import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 import '../../view/function_library/funcoes_hub_perfil_caderneta.dart';
 import '../../view/view_models/edicao_perfil_view_model.dart';
+import '../bottom_sheets/cabecalho_modal_aresta.dart';
+
+export 'modal_dados_privacidade.dart';
 
 /// Exibe o diálogo unificado de completar perfil (1º login) ou editar perfil do atleta.
 ///
@@ -114,6 +117,7 @@ class _DialogoEditarPerfilState extends State<DialogoEditarPerfil> {
     _viewModel.definirFiltroClube('');
     final selecionado = await showModalBottomSheet<String>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: context.colors.deepBasalt,
       shape: const RoundedRectangleBorder(
@@ -126,11 +130,11 @@ class _DialogoEditarPerfilState extends State<DialogoEditarPerfil> {
             padding: EdgeInsetsDirectional.only(
               start: 16,
               end: 16,
-              top: 16,
+              top: 8,
               bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 12,
             ),
             child: SizedBox(
-              height: MediaQuery.of(sheetContext).size.height * 0.58,
+              height: MediaQuery.of(sheetContext).size.height * 0.62,
               child: ListenableBuilder(
                 listenable: _viewModel,
                 builder: (ctx, _) {
@@ -138,9 +142,23 @@ class _DialogoEditarPerfilState extends State<DialogoEditarPerfil> {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      CabecalhoModalAresta(
+                        titulo: ctx.textos.perfil.clubeAssociacaoLabel,
+                        chaveBotaoFechar: const Key(
+                          'btn_fechar_seletor_clube_perfil',
+                        ),
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                          4,
+                          4,
+                          0,
+                          8,
+                        ),
+                      ),
                       TextField(
                         key: const Key('campo_pesquisar_clube_perfil'),
                         onChanged: _viewModel.definirFiltroClube,
+                        onTapOutside: (_) =>
+                            FocusManager.instance.primaryFocus?.unfocus(),
                         style: TextStyle(color: coresSheet.chalkWhite),
                         decoration: InputDecoration(
                           hintText: ctx.textos.perfil.clubePesquisarHint,
@@ -296,6 +314,8 @@ class _DialogoEditarPerfilState extends State<DialogoEditarPerfil> {
                   controller: _controladorNome,
                   autofocus: true,
                   maxLength: limiteCaracteresNomePublico,
+                  onTapOutside: (_) =>
+                      FocusManager.instance.primaryFocus?.unfocus(),
                   style: TextStyle(color: cores.chalkWhite),
                   decoration: InputDecoration(
                     labelText: context.textos.perfil.nomeAtletaLabel,
@@ -370,6 +390,8 @@ class _DialogoEditarPerfilState extends State<DialogoEditarPerfil> {
                     key: const Key('campo_clube_outro_perfil'),
                     controller: _controladorClubeOutro,
                     maxLength: limiteCaracteresClubeAssociacao,
+                    onTapOutside: (_) =>
+                        FocusManager.instance.primaryFocus?.unfocus(),
                     style: TextStyle(color: cores.chalkWhite, fontSize: 13),
                     decoration: InputDecoration(
                       labelText: context.textos.perfil.clubeOutroLabel,
@@ -419,177 +441,6 @@ class _DialogoEditarPerfilState extends State<DialogoEditarPerfil> {
           ],
         );
       },
-    );
-  }
-}
-
-/// Exibe o modal inferior com detalhes de soberania de dados, identificador NanoID 14c,
-/// privacidade e (quando autenticado) acesso resguardado à tela de exclusão definitiva de conta.
-Future<void> exibirModalDadosPrivacidade(
-  BuildContext context, {
-  required String autorIdPublico,
-  required VoidCallback aoCopiarId,
-  VoidCallback? aoSolicitarExclusaoConta,
-}) {
-  return showModalBottomSheet<void>(
-    context: context,
-    useRootNavigator: true,
-    isScrollControlled: true,
-    backgroundColor: context.colors.deepBasalt,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
-    builder: (_) => ModalDadosPrivacidade(
-      autorIdPublico: autorIdPublico,
-      aoCopiarId: aoCopiarId,
-      aoSolicitarExclusaoConta: aoSolicitarExclusaoConta,
-    ),
-  );
-}
-
-/// Conteúdo declarativo (Dumb UI) do modal de Dados e Privacidade do atleta.
-class ModalDadosPrivacidade extends StatelessWidget {
-  /// Identificador NanoID público de 14 caracteres do escalador.
-  final String autorIdPublico;
-
-  /// Callback acionado quando o usuário toca no botão de cópia do ID público.
-  final VoidCallback aoCopiarId;
-
-  /// Callback opcional exibido apenas para contas autenticadas para abrir a tela de exclusão.
-  final VoidCallback? aoSolicitarExclusaoConta;
-
-  const ModalDadosPrivacidade({
-    super.key,
-    required this.autorIdPublico,
-    required this.aoCopiarId,
-    this.aoSolicitarExclusaoConta,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final cores = context.colors;
-
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsetsDirectional.fromSTEB(24, 12, 24, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: cores.graniteEdge,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              context.textos.perfil.privacidadeTitulo,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                color: cores.chalkWhite,
-                fontWeight: FontWeight.bold,
-                fontSize: 20,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              context.textos.perfil.privacidadeCorpo,
-              style: TextStyle(
-                color: cores.chalkWhite.withValues(alpha: 0.88),
-                fontSize: 15,
-                height: 1.5,
-              ),
-            ),
-            const SizedBox(height: 18),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: cores.caveShadow,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: cores.graniteEdge),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          context.textos.perfil.idPublicoLabel,
-                          style: const TextStyle(
-                            color: Color(0xFF94A3B8),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          autorIdPublico,
-                          style: TextStyle(
-                            color: cores.chalkWhite,
-                            fontFamily: 'monospace',
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    key: const Key('btn_copiar_id_privacidade'),
-                    icon: const Icon(
-                      Icons.copy_rounded,
-                      color: Color(0xFFE05A47),
-                    ),
-                    tooltip: context.textos.perfil.copiarIdTooltip,
-                    onPressed: () {
-                      aoCopiarId();
-                      Navigator.of(context).pop();
-                    },
-                  ),
-                ],
-              ),
-            ),
-            if (aoSolicitarExclusaoConta != null) ...[
-              const SizedBox(height: 20),
-              Divider(color: cores.graniteEdge, height: 1),
-              const SizedBox(height: 12),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextButton.icon(
-                  key: const Key('btn_abrir_exclusao_conta'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: const Color(0xFFF87171),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 12,
-                    ),
-                    minimumSize: const Size(0, 48),
-                  ),
-                  onPressed: () {
-                    aoSolicitarExclusaoConta!();
-                    Navigator.of(context).pop();
-                  },
-                  icon: const Icon(Icons.delete_outline_rounded, size: 20),
-                  label: Text(
-                    context.textos.perfil.excluirConta,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-            const SizedBox(height: 4),
-          ],
-        ),
-      ),
     );
   }
 }

@@ -17,6 +17,7 @@ import '../../services/firebase/validador_app.dart';
 import '../../services/feedback/feedback_metadata_collector.dart';
 import '../../services/feedback/feedback_queue_service.dart';
 import '../../theme/cores_app.dart';
+import '../../widgets/feedback/construtor_feedback_usuario.dart';
 
 /// Caso de uso responsável pela submissão do feedback do usuário a partir da folha [BetterFeedback].
 class SubmitFeedbackUseCase {
@@ -51,18 +52,23 @@ class SubmitFeedbackUseCase {
   /// aberto a partir de um modal que se fechou), utiliza [appNavigatorKey.currentContext]
   /// como referência segura para fechar a folha e exibir o [SnackBar].
   Future<void> execute(BuildContext context, UserFeedback feedback) async {
+    final ignorarContextoCroqui =
+        GerenciadorFeedbackSheet.modoNeutroForcado.value;
+    GerenciadorFeedbackSheet.modoNeutroForcado.value = false;
+
     final contextoAtivo = context.mounted
         ? context
         : appNavigatorKey.currentContext;
 
+    isFeedbackOpen.value = false;
+    ultimoEnvioConcluido = true;
     if (contextoAtivo != null && contextoAtivo.mounted) {
       BetterFeedback.of(contextoAtivo).hide();
     }
-    isFeedbackOpen.value = false;
-    ultimoEnvioConcluido = true;
 
     final rawMetadata = await _metadataCollector.collect(
       context: contextoAtivo,
+      ignorarContextoCroqui: ignorarContextoCroqui,
     );
     final tipoSelecionado = TipoFeedback.fromString(
       feedback.extra?['tipo_feedback'] as String?,

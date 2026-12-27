@@ -9,6 +9,7 @@ import '../idioma/controlador_idioma_app.dart';
 import '../navigation/construtor_reativo_pagina.dart';
 import '../navigation/funcoes_navegacao.dart';
 import '../theme/cores_app.dart';
+import '../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../view/function_library/via_functions.dart';
 import '../view/view_models/secao_caderneta_via_view_model.dart';
 import '../view/view_models/via_view_model.dart';
@@ -182,6 +183,8 @@ class _ViaPageState extends State<ViaPage> {
           appBar: AppBar(
             backgroundColor: cores.deepBasalt,
             elevation: 0,
+            centerTitle: false,
+            titleSpacing: 4,
             leading: podeVoltar
                 ? BotaoVoltarComRetornoInicio(
                     corIcone: cores.chalkWhite,
@@ -246,6 +249,7 @@ class _ViaPageState extends State<ViaPage> {
                     );
                   },
                 ),
+              buildFeedbackButton(context, color: cores.ashGrey),
             ],
           ),
           body: SafeArea(

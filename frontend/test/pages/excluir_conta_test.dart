@@ -412,5 +412,59 @@ void main() {
         expect(find.byKey(const Key('pagina_excluir_conta')), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'expõe buildFeedbackButton quando não está excluindo, oculta durante exclusão e desfoca campo via onTapOutside preservando texto',
+      (tester) async {
+        final bloqueioExclusao = Completer<String?>();
+        await tester.pumpWidget(
+          criarApp(
+            home: PaginaExcluirConta(
+              nomePublico: 'Marina',
+              aoExecutarExclusao: () => bloqueioExclusao.future,
+            ),
+          ),
+        );
+
+        final btnFeedbackAppBar = find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byIcon(Icons.warning_amber_rounded),
+        );
+        expect(btnFeedbackAppBar, findsOneWidget);
+
+        final campo = find.byKey(const Key('campo_confirmacao_exclusao_conta'));
+        await tester.ensureVisible(campo);
+        await tester.enterText(campo, 'Marina');
+        await tester.pump();
+
+        final editable = tester.widget<EditableText>(find.byType(EditableText));
+        expect(editable.focusNode.hasFocus, isTrue);
+
+        // Toca no título da AppBar para desfocar via onTapOutside sem apagar o texto
+        await tester.tap(find.text('Excluir conta'));
+        await tester.pump();
+        expect(editable.focusNode.hasFocus, isFalse);
+        expect(editable.controller.text, 'Marina');
+
+        // Marca ciência e inicia exclusão: botão de feedback é ocultado enquanto excluindo == true
+        final checkbox = find.byKey(
+          const Key('checkbox_ciencia_exclusao_conta'),
+        );
+        await tester.ensureVisible(checkbox);
+        await tester.tap(checkbox);
+        await tester.pump();
+        final btnConfirmar = find.byKey(
+          const Key('btn_confirmar_exclusao_conta'),
+        );
+        await tester.ensureVisible(btnConfirmar);
+        await tester.tap(btnConfirmar);
+        await tester.pump();
+
+        expect(btnFeedbackAppBar, findsNothing);
+        bloqueioExclusao.complete('Cancelado no teste');
+        await tester.pumpAndSettle();
+        expect(btnFeedbackAppBar, findsOneWidget);
+      },
+    );
   });
 }

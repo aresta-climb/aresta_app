@@ -469,6 +469,7 @@ void main() {
       );
 
       final page = construirPaginaModalParaNo(node)!;
+      var removeuPagina = false;
       await tester.pumpWidget(
         MaterialApp(
           home: Navigator(
@@ -476,12 +477,24 @@ void main() {
               const MaterialPage(child: Scaffold()),
               page,
             ],
-            onDidRemovePage: (_) {},
+            onDidRemovePage: (_) => removeuPagina = true,
           ),
         ),
       );
       await tester.pump();
       expect(find.byIcon(Icons.info_outline), findsOneWidget);
+      final btnFechar = find.byKey(const Key('btn_fechar_modal_texto_arvore'));
+      expect(btnFechar, findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(ListView), matching: btnFechar),
+        findsNothing,
+      );
+      final tam = tester.getSize(btnFechar);
+      expect(tam.width, greaterThanOrEqualTo(48.0));
+      expect(tam.height, greaterThanOrEqualTo(48.0));
+      await tester.tap(btnFechar);
+      await tester.pump();
+      expect(removeuPagina, isTrue);
     });
 
     testWidgets('retorna nulo se o nó não for modal', (tester) async {

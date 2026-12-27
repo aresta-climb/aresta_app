@@ -159,8 +159,18 @@ void main() {
 
     expect(find.byType(ModalBetaAberto), findsOneWidget);
 
-    final botaoFechar = find.byIcon(Icons.close);
+    final botaoFechar = find.byKey(const Key('btn_fechar_modal_beta_aberto'));
     expect(botaoFechar, findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(SingleChildScrollView),
+        matching: botaoFechar,
+      ),
+      findsNothing,
+    );
+    final tam = tester.getSize(botaoFechar);
+    expect(tam.width, greaterThanOrEqualTo(48.0));
+    expect(tam.height, greaterThanOrEqualTo(48.0));
     await tester.tap(botaoFechar);
     await tester.pumpAndSettle();
 

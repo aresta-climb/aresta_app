@@ -7,6 +7,7 @@ import '../../data/modelos/tipo_feedback.dart';
 import '../../idioma/controlador_idioma_app.dart';
 import '../../navigation/wrapper_navegacao_arvore.dart';
 import '../../navigation/arvore/no_navegacao.dart';
+import '../../navigation/arvore/nos_modais.dart';
 import '../../theme/cores_app.dart';
 
 /// Construtor de interface de feedback em texto para o usuário.
@@ -79,26 +80,29 @@ double calcularFracaoAlturaFeedbackSheet([
   );
 }
 
+/// Resolve o identificador do croqui ativo estritamente a partir do nó folha atual
+/// da árvore de navegação, sem atravessar nós globais neutros (`LoginNode`, `PerfilNode`, etc.).
+String? resolverCragIdFolhaAtivaNaArvore([NavNode? noAtual]) {
+  final atual =
+      noAtual ?? TreeNavigationWrapper.currentTreeController?.currentNode;
+  final bruto = atual is ControlesNode
+      ? (atual.cragId ?? atual.parent?.cragIdAssociado)
+      : atual?.cragIdAssociado;
+  return (bruto != null && bruto.isNotEmpty) ? bruto : null;
+}
+
 /// Obtém o identificador do croqui (cragId) ativo na árvore de navegação atual, se houver.
 String? obterCragIdAtivoNaArvore([
   String? Function()? resolverCragId,
 ]) {
-  if (resolverCragId != null) {
-    return resolverCragId();
+  if (GerenciadorFeedbackSheet.modoNeutroForcado.value) {
+    return null;
   }
-  try {
-    final treeController = TreeNavigationWrapper.currentTreeController;
-    if (treeController != null) {
-      NavNode? current = treeController.currentNode;
-      while (current != null) {
-        if (current is PicoContextNode && current.cragId.isNotEmpty) {
-          return current.cragId;
-        }
-        current = current.parent;
-      }
-    }
-  } catch (_) {}
-  return null;
+  if (resolverCragId != null) {
+    final resolvido = resolverCragId();
+    return (resolvido != null && resolvido.isNotEmpty) ? resolvido : null;
+  }
+  return resolverCragIdFolhaAtivaNaArvore();
 }
 
 /// Verifica se há um croqui (pico/crag) ativo no contexto de navegação atual.
@@ -121,6 +125,11 @@ class GerenciadorFeedbackSheet {
   /// Fração reativa da altura do sheet em relação à altura total da tela.
   static final ValueNotifier<double> fracaoAlturaSheet =
       ValueNotifier<double>(calcularFracaoAlturaFeedbackSheet());
+
+  /// Quando `true`, força a folha de feedback e o coletor de metadados a operarem
+  /// em modo neutro (`"app"`), ignorando qualquer croqui subjacente na árvore de navegação.
+  static final ValueNotifier<bool> modoNeutroForcado =
+      ValueNotifier<bool>(false);
 
   /// Sincroniza a fração da folha de feedback com base no contexto visual atual.
   ///
@@ -235,32 +244,24 @@ class _CustomStringFeedbackState extends State<CustomStringFeedback>
 
   /// Descobre se há um croqui ativo na árvore de navegação atual.
   String? _obterCragIdAtivo() {
-    if (widget.resolverCragId != null) {
-      return widget.resolverCragId!();
+    if (GerenciadorFeedbackSheet.modoNeutroForcado.value) {
+      return null;
     }
-    if (widget.cragId != null) {
-      return widget.cragId;
+    if (widget.cragId != null && widget.resolverCragId == null) {
+      return widget.cragId!.isNotEmpty ? widget.cragId : null;
     }
-    try {
-      final treeController = TreeNavigationWrapper.currentTreeController;
-      if (treeController != null) {
-        NavNode? current = treeController.currentNode;
-        while (current != null) {
-          if (current is PicoContextNode) {
-            return current.cragId;
-          }
-          current = current.parent;
-        }
-      }
-    } catch (_) {}
-    return null;
+    return obterCragIdAtivoNaArvore(widget.resolverCragId);
   }
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<IdiomaApp>(
-      valueListenable: ControladorIdiomaApp.instancia.notificadorIdioma,
-      builder: (context, _, _) => _construirFormulario(context),
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        ControladorIdiomaApp.instancia.notificadorIdioma,
+        GerenciadorFeedbackSheet.modoNeutroForcado,
+        ?TreeNavigationWrapper.currentTreeController,
+      ]),
+      builder: (context, _) => _construirFormulario(context),
     );
   }
 
@@ -360,6 +361,8 @@ class _CustomStringFeedbackState extends State<CustomStringFeedback>
                   maxLines: maxLines,
                   minLines: minLines,
                   controller: controller,
+                  onTapOutside: (_) =>
+                      FocusManager.instance.primaryFocus?.unfocus(),
                   textInputAction: TextInputAction.done,
                   style: TextStyle(color: textColor),
                   cursorColor: buttonColor,
