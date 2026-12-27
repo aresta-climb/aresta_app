@@ -23,6 +23,7 @@ import '../../fakes/app_logger_fake.dart';
 import '../../fakes/fabrica_servicos_reais_teste.dart';
 import '../../fakes/path_provider_platform_fake.dart';
 import '../../fakes/telemetria_service_fake.dart';
+import '../../fakes/workmanager_fake.dart';
 import 'package:flutter/services.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import 'package:frontend/services/editor_croqui.dart';
@@ -365,15 +366,7 @@ void main() {
       final casoUsoReal = SubmitFeedbackUseCase(
         queueService: FeedbackQueueService(
           getSupportDirectoryOverride: () async => dirTemp,
-          registerOneOffTaskOverride: (
-            taskName, {
-            uniqueName,
-            inputData,
-            initialDelay,
-            constraints,
-            backoffPolicy,
-            backoffPolicyDelay,
-          }) async {},
+          workmanager: WorkmanagerFake(),
         ),
         telemetryService: telemetria,
         emModoReleaseOverride: false,
