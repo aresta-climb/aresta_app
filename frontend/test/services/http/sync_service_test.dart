@@ -44,6 +44,63 @@ import '../../fakes/fabrica_servicos_reais_teste.dart';
 void main() {
   group('SyncService - Suite Delta e Fluxos Isolados', _executarSuiteSincronizacaoDelta);
   group('SyncService - Suite Migração, Catálogo e Resiliência', _executarSuiteMigracaoECatalogo);
+  group('SyncService - Temporizador de SyncStatus', _executarSuiteTemporizadorSyncStatus);
+}
+
+void _executarSuiteTemporizadorSyncStatus() {
+  testWidgets(
+    'Deve mudar para justUpdated e depois para updated após 4 segundos',
+    (WidgetTester tester) async {
+      final editor = EditorDeCroqui();
+      final repo = DatasetRepository(editorDeCroqui: editor);
+      final syncService = SyncService(datasetRepository: repo);
+
+      syncService.syncStatus.value = SyncStatus.updating;
+      syncService.setUpdatedStatus();
+      expect(syncService.syncStatus.value, SyncStatus.justUpdated);
+
+      await tester.pump(const Duration(seconds: 1));
+      expect(syncService.syncStatus.value, SyncStatus.justUpdated);
+
+      await tester.pump(const Duration(milliseconds: 3100));
+      expect(syncService.syncStatus.value, SyncStatus.updated);
+    },
+  );
+
+  testWidgets(
+    'Não deve sobrescrever se o status mudar para outra coisa (ex: erro)',
+    (WidgetTester tester) async {
+      final editor = EditorDeCroqui();
+      final repo = DatasetRepository(editorDeCroqui: editor);
+      final syncService = SyncService(datasetRepository: repo);
+
+      syncService.setUpdatedStatus();
+      expect(syncService.syncStatus.value, SyncStatus.justUpdated);
+
+      syncService.syncStatus.value = SyncStatus.error;
+      await tester.pump(const Duration(seconds: 4));
+      expect(syncService.syncStatus.value, SyncStatus.error);
+    },
+  );
+
+  testWidgets(
+    'Deve mudar para noNewUpdates e depois para updated após 4 segundos',
+    (WidgetTester tester) async {
+      final editor = EditorDeCroqui();
+      final repo = DatasetRepository(editorDeCroqui: editor);
+      final syncService = SyncService(datasetRepository: repo);
+
+      syncService.syncStatus.value = SyncStatus.updating;
+      syncService.setUpdatedStatus(noNewUpdates: true);
+      expect(syncService.syncStatus.value, SyncStatus.noNewUpdates);
+
+      await tester.pump(const Duration(seconds: 1));
+      expect(syncService.syncStatus.value, SyncStatus.noNewUpdates);
+
+      await tester.pump(const Duration(milliseconds: 3100));
+      expect(syncService.syncStatus.value, SyncStatus.updated);
+    },
+  );
 }
 
 void _executarSuiteMigracaoECatalogo() {
@@ -3757,11 +3814,7 @@ void _executarSuiteSincronizacaoDelta() {
 
     tearDown(() async {
       await SyncService.instance?.tarefaMidiasEmSegundoPlano;
-      try {
-        tempDir.deleteSync(recursive: true);
-      } catch (e) {
-        // Ignora erros de deleção no Windows (arquivos em uso, etc)
-      }
+      excluirDiretorioTemporarioSeguro(tempDir);
     });
 
     test(
@@ -4760,7 +4813,7 @@ void _executarSuiteSincronizacaoDelta() {
     });
   });
 
-  group('quantidadeCroquisBaixadosAtualizadosNoUltimoSync Tests', () {
+  group('SyncService - Contagem de Croquis Atualizados no Último Sync', () {
     late Directory tempDir;
 
     setUp(() {

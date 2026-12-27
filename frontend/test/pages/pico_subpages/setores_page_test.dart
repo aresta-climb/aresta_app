@@ -35,7 +35,7 @@ void main() {
     );
   }
 
-  group('SetoresPage - Widget Tests Unificados', () {
+  group('SetoresPage - Interface Unificada', () {
     late Pico pico;
     late Croqui croqui;
 

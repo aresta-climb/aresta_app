@@ -48,7 +48,7 @@ import '../fakes/path_provider_platform_fake.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('TreeNavigationWrapper Widget Tests', () {
+  group('TreeNavigationWrapper - Navegação em Árvore', () {
     late Directory tempDir;
     late DatasetRepository repo;
     late SyncService syncService;

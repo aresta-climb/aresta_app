@@ -115,7 +115,7 @@ void main() {
     });
   });
 
-  group('AreaHelper Tests', () {
+  group('AreaHelper - Geometria de Áreas', () {
     test('Circular Area', () {
       final ponto = Mapa_PontoDeInteresse(
         id: '1',
@@ -296,7 +296,7 @@ void main() {
     });
   });
 
-  group('MarkerPainter hitTest Tests', () {
+  group('MarkerPainter - Detecção de Toque (hitTest)', () {
     test('hitTest detects point inside and outside unrotated rectangle', () {
       final polygon = [
         const Offset(70, 80),
@@ -613,7 +613,7 @@ void main() {
     });
   });
 
-  group('MapaInterativoPage Widget Tests', () {
+  group('MapaInterativoPage - Interface e Interações', () {
     late Directory tempDir;
     late Mapa mockMapa;
     late MemoryImage mockImage;
@@ -2469,7 +2469,7 @@ void main() {
     );
   });
 
-  group('MapaInterativoPage Overlay Navigation Tests', () {
+  group('MapaInterativoPage - Sobreposição e Navegação', () {
     Widget buildNavApp(List<Escalada> escaladas, Mapa mapa) {
       final pico = Pico()..nome = 'Pico Teste';
       final setor = Setor()..nome = 'Setor Teste';

@@ -34,7 +34,7 @@ Future<void> _atualizarVersoesRemotas(
 }
 
 void main() {
-  group('AppVersionChecker Widget Tests', () {
+  group('VerificadorVersaoApp - Verificação de Versão', () {
     late RemoteConfigService remoteConfig;
     late FirebaseRemoteConfigFake remoteSdkFake;
 

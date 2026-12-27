@@ -20,7 +20,7 @@ import '../fakes/shared_preferences_platform_fake.dart';
 import '../fakes/telemetria_service_fake.dart';
 
 void main() {
-  group('DatabaseMigrationScreen Widget Tests', () {
+  group('DatabaseMigrationScreen - Tela de Migração', () {
     late SyncService syncService;
     late Future<void> Function() limparSync;
     late StreamController<List<ConnectivityResult>> connectivityController;

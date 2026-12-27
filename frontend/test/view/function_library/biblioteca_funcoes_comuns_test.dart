@@ -8,6 +8,7 @@ library;
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
+import 'package:fuzzy/fuzzy.dart';
 import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
 import 'package:frontend/data/modelos/tipo_feedback.dart';
 import 'package:frontend/view/function_library/biblioteca_funcoes_comuns.dart';
@@ -22,6 +23,7 @@ import '../../fakes/app_logger_fake.dart';
 import '../../fakes/fabrica_servicos_reais_teste.dart';
 import '../../fakes/path_provider_platform_fake.dart';
 import '../../fakes/telemetria_service_fake.dart';
+import '../../fakes/workmanager_fake.dart';
 import 'package:flutter/services.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import 'package:frontend/services/editor_croqui.dart';
@@ -364,15 +366,7 @@ void main() {
       final casoUsoReal = SubmitFeedbackUseCase(
         queueService: FeedbackQueueService(
           getSupportDirectoryOverride: () async => dirTemp,
-          registerOneOffTaskOverride: (
-            taskName, {
-            uniqueName,
-            inputData,
-            initialDelay,
-            constraints,
-            backoffPolicy,
-            backoffPolicyDelay,
-          }) async {},
+          workmanager: WorkmanagerFake(),
         ),
         telemetryService: telemetria,
         emModoReleaseOverride: false,
@@ -1123,4 +1117,70 @@ group('handleManualSync', () {
   );
 });
 
+  group('Lógica de Busca Difusa (normalizeSearchString + Fuzzy)', () {
+    late Fuzzy<_ItemBuscaFuzzyTeste> fuse;
+
+    setUp(() {
+      final dados = [
+        _ItemBuscaFuzzyTeste('Pão de Açúcar', 'Via • Rio de Janeiro'),
+        _ItemBuscaFuzzyTeste('Corcovado', 'Via Esportiva • Rio de Janeiro'),
+        _ItemBuscaFuzzyTeste('Pedra Bonita', 'Setor • Rio de Janeiro'),
+        _ItemBuscaFuzzyTeste('Morro da Urca', 'Boulder • Rio de Janeiro'),
+      ];
+
+      fuse = Fuzzy<_ItemBuscaFuzzyTeste>(
+        dados,
+        options: FuzzyOptions(
+          keys: [
+            WeightedKey(
+              name: 'title',
+              getter: (_ItemBuscaFuzzyTeste i) =>
+                  normalizeSearchString(i.titulo),
+              weight: 1.0,
+            ),
+            WeightedKey(
+              name: 'subtitle',
+              getter: (_ItemBuscaFuzzyTeste i) =>
+                  normalizeSearchString(i.subtitulo),
+              weight: 0.5,
+            ),
+          ],
+          threshold: 0.4,
+        ),
+      );
+    });
+
+    test(
+      'deve encontrar correspondência exata independentemente de acentos',
+      () {
+        final result = fuse.search(normalizeSearchString('Pao'));
+        expect(result.isNotEmpty, isTrue);
+        expect(result.first.item.titulo, 'Pão de Açúcar');
+      },
+    );
+
+    test('deve encontrar correspondência com erro de digitação (fuzzy)', () {
+      final result = fuse.search(normalizeSearchString('corcqvado'));
+      expect(result.isNotEmpty, isTrue);
+      expect(result.first.item.titulo, 'Corcovado');
+    });
+
+    test('deve pesquisar no subtítulo também (devido ao peso secundário)', () {
+      final result = fuse.search(normalizeSearchString('boulder'));
+      expect(result.isNotEmpty, isTrue);
+      expect(result.first.item.titulo, 'Morro da Urca');
+    });
+
+    test('deve lidar corretamente com busca vazia e sem resultados', () {
+      final result = fuse.search(normalizeSearchString('zxywvuts'));
+      expect(result.isEmpty, isTrue);
+    });
+  });
+}
+
+class _ItemBuscaFuzzyTeste {
+  final String titulo;
+  final String subtitulo;
+
+  _ItemBuscaFuzzyTeste(this.titulo, this.subtitulo);
 }

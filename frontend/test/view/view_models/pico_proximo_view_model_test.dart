@@ -8,7 +8,7 @@ import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 
 void main() {
-  group('PicoProximoViewModel Tests', () {
+  group('PicoProximoViewModel - Projeção de Picos Próximos', () {
     test('extrairCoordenadasItemCatalogo suporta MetadadosIndice, ResumoPico, Map e ignora tipo desconhecido', () {
       final meta = ResumoCroqui(
         croquiUid: 'uid_fallback',

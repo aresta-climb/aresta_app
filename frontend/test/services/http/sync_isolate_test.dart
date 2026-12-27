@@ -29,7 +29,7 @@ void main() {
     }
   });
 
-  group('Sync Isolate Timeout and Error Handling Tests', () {
+  group('SyncIsolate - Tratamento de Timeout e Falhas de Rede', () {
     test(
       'downloadIsolateMain deve retornar erro e não travar quando o download do arquivo principal sofrer timeout',
       () async {

@@ -213,6 +213,38 @@ void main() {
         }
       });
 
+      const diretoriosTransversaisPermitidos = <String>{
+        'architecture',
+        'fakes',
+        'caos',
+        'integration',
+        'smoke_ci',
+        'tool',
+        'legal',
+        'protobuf',
+      };
+      final testesOrfaos = <String>[];
+      for (final arquivoTeste in listarArquivosDart('test')) {
+        final caminhoTeste = arquivoTeste.path.replaceAll('\\', '/');
+        if (!caminhoTeste.endsWith('_test.dart')) {
+          continue;
+        }
+        final relativoTeste = caminhoTeste.substring('test/'.length);
+        final pastaRaiz = relativoTeste.contains('/')
+            ? relativoTeste.split('/').first
+            : '';
+        if (diretoriosTransversaisPermitidos.contains(pastaRaiz)) {
+          continue;
+        }
+        final caminhoLibCorrespondente =
+            'lib/${relativoTeste.substring(0, relativoTeste.length - '_test.dart'.length)}.dart';
+        if (!File(caminhoLibCorrespondente).existsSync()) {
+          testesOrfaos.add(
+            '$caminhoTeste (sem módulo correspondente em $caminhoLibCorrespondente)',
+          );
+        }
+      }
+
       expect(
         semTeste,
         isEmpty,
@@ -231,6 +263,13 @@ void main() {
         reason:
             'Arquivos *_test.dart duplicados fora do caminho espelhado 1:1:\n'
             '${duplicatasNaoEspelhadas.join('\n')}',
+      );
+      expect(
+        testesOrfaos,
+        isEmpty,
+        reason:
+            'Arquivos *_test.dart órfãos fora dos diretórios transversais canônicos '
+            '($diretoriosTransversaisPermitidos):\n${testesOrfaos.join('\n')}',
       );
     },
   );
@@ -457,6 +496,70 @@ void main() {
         reason:
             'Serviços internos devem ser exercitados com instâncias reais (via fabrica_servicos_reais_teste.dart) sem subclasses/implementações falsas:\n'
             '${subclassesServicosInternos.join('\n')}',
+      );
+    },
+  );
+
+  test(
+    'Proíbe diretivas coverage:ignore em lib/ não gerado, blocos catch (...) {} vazios em test/ e exige gate --minimo=100 no workflow de PR',
+    () {
+      final violacoesCoverageIgnore = <String>[];
+      for (final arquivo in listarArquivosDart('lib')) {
+        final caminhoLib = arquivo.path.replaceAll('\\', '/');
+        final relativo = caminhoLib.substring('lib/'.length);
+        if (ehArtefatoGeradoExternamente(relativo)) {
+          continue;
+        }
+        final conteudoBruto = arquivo.readAsStringSync();
+        if (conteudoBruto.contains('coverage:ignore')) {
+          violacoesCoverageIgnore.add(caminhoLib);
+        }
+      }
+
+      final regexCatchVazio = RegExp(r'catch\s*\([^)]*\)\s*\{\s*\}');
+      final violacoesCatchVazio = <String>[];
+      for (final arquivoTeste in listarArquivosDart('test')) {
+        final caminhoTeste = arquivoTeste.path.replaceAll('\\', '/');
+        if (caminhoTeste == 'test/architecture/isolamento_mvvm_modulos_test.dart') {
+          continue;
+        }
+        final codigoSemComentarios = removerComentariosLinha(arquivoTeste);
+        if (regexCatchVazio.hasMatch(codigoSemComentarios)) {
+          violacoesCatchVazio.add(caminhoTeste);
+        }
+      }
+
+      final workflowPr = File('../.github/workflows/pr-code-validator.yml');
+      expect(
+        workflowPr.existsSync(),
+        isTrue,
+        reason: 'Workflow pr-code-validator.yml deve existir na raiz do repositório.',
+      );
+      final yamlPr = workflowPr.readAsStringSync();
+
+      expect(
+        violacoesCoverageIgnore,
+        isEmpty,
+        reason:
+            'Proibido uso de diretivas coverage:ignore em código de produção não gerado (AGENTS.md Princípio IV):\n'
+            '${violacoesCoverageIgnore.join('\n')}',
+      );
+      expect(
+        violacoesCatchVazio,
+        isEmpty,
+        reason:
+            'Proibido bloco catch (...) {} vazio em arquivos de teste (use excluirDiretorioTemporarioSeguro ou asserções explícitas):\n'
+            '${violacoesCatchVazio.join('\n')}',
+      );
+      expect(
+        yamlPr,
+        contains('flutter test --coverage'),
+        reason: 'pr-code-validator.yml deve coletar cobertura em toda Pull Request.',
+      );
+      expect(
+        yamlPr,
+        contains('dart run tool/coverage_report.dart --minimo=100'),
+        reason: 'pr-code-validator.yml deve executar o gate bloqueante --minimo=100.',
       );
     },
   );

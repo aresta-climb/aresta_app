@@ -102,7 +102,7 @@ void main() {
     }
   });
 
-  group('AppNav tests', () {
+  group('AppNav - Funções de Navegação', () {
     testWidgets('toVia empilha ViaNode no TreeNavigationController para todas as modalidades de escalada', (
       tester,
     ) async {

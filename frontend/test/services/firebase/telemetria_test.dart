@@ -545,7 +545,7 @@ void main() {
     });
   });
 
-  group('TelemetryService Real Instance Tests', () {
+  group('TelemetryService - Instância Real', () {
     test(
       'Should not throw exception when logging events before Firebase is initialized',
       () async {

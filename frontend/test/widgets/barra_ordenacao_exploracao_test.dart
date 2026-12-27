@@ -8,7 +8,7 @@ import 'package:frontend/utils/filtro_grau_escalada.dart';
 import 'package:frontend/widgets/barra_ordenacao_exploracao.dart';
 
 void main() {
-  group('BarraOrdenacaoExploracao Widget Tests', () {
+  group('BarraOrdenacaoExploracao - Controles de Ordenação', () {
     testWidgets('renderiza os três botões de ordenação e o botão de direção', (tester) async {
       await tester.pumpWidget(
         MaterialApp(

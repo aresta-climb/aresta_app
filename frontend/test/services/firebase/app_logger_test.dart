@@ -11,15 +11,15 @@ import 'package:frontend/services/http/cliente_http_aresta.dart';
 import '../../fakes/app_logger_fake.dart';
 
 void main() {
-  group('AppLogger Mock Tests', () {
-    late AppLoggerFake mockLogger;
+  group('AppLogger - Comportamento com AppLoggerFake', () {
+    late AppLoggerFake loggerFalso;
 
     setUp(() {
-      mockLogger = AppLoggerFake();
-      AppLogger.instance = mockLogger;
+      loggerFalso = AppLoggerFake();
+      AppLogger.instance = loggerFalso;
     });
 
-    test('Should record error in mock instance with required stackTrace', () {
+    test('deve registrar erro no AppLoggerFake com stackTrace obrigatório', () {
       final exception = Exception('Falha grave');
       final stack = StackTrace.fromString('linha 1, arquivo teste.dart');
 
@@ -29,18 +29,18 @@ void main() {
         stackTrace: stack,
       );
 
-      expect(mockLogger.recordedErrors.length, 1);
+      expect(loggerFalso.recordedErrors.length, 1);
       expect(
-        mockLogger.recordedErrors.first['contextMessage'],
+        loggerFalso.recordedErrors.first['contextMessage'],
         'Erro de teste',
       );
-      expect(mockLogger.recordedErrors.first['error'], exception);
-      expect(mockLogger.recordedErrors.first['stackTrace'], stack);
+      expect(loggerFalso.recordedErrors.first['error'], exception);
+      expect(loggerFalso.recordedErrors.first['stackTrace'], stack);
     });
 
-    test('logCrash deve registrar erro com fatal = true e stackTrace na instância mock', () {
+    test('logCrash deve registrar erro com fatal = true e stackTrace no AppLoggerFake', () {
       final exception = Exception('Falha crítica de download');
-      final stack = StackTrace.fromString('stack crash mock');
+      final stack = StackTrace.fromString('stack crash falso');
 
       AppLogger.instance.logCrash(
         'Falha no download offline',
@@ -48,21 +48,21 @@ void main() {
         stackTrace: stack,
       );
 
-      expect(mockLogger.recordedErrors.length, 1);
+      expect(loggerFalso.recordedErrors.length, 1);
       expect(
-        mockLogger.recordedErrors.first['contextMessage'],
+        loggerFalso.recordedErrors.first['contextMessage'],
         'Falha no download offline',
       );
-      expect(mockLogger.recordedErrors.first['error'], exception);
-      expect(mockLogger.recordedErrors.first['stackTrace'], stack);
-      expect(mockLogger.recordedErrors.first['fatal'], isTrue);
+      expect(loggerFalso.recordedErrors.first['error'], exception);
+      expect(loggerFalso.recordedErrors.first['stackTrace'], stack);
+      expect(loggerFalso.recordedErrors.first['fatal'], isTrue);
     });
 
     test('logInfo deve registrar mensagem informativa no AppLoggerFake', () {
       AppLogger.instance.logInfo('Live reload conectado');
 
-      expect(mockLogger.recordedInfos.length, 1);
-      expect(mockLogger.recordedInfos.first, 'Live reload conectado');
+      expect(loggerFalso.recordedInfos.length, 1);
+      expect(loggerFalso.recordedInfos.first, 'Live reload conectado');
     });
 
     test('logAviso deve registrar aviso no AppLoggerFake', () {
@@ -70,14 +70,14 @@ void main() {
         'Aviso de rede lenta',
       );
 
-      expect(mockLogger.recordedWarnings.length, 1);
-      expect(mockLogger.recordedWarnings.first, 'Aviso de rede lenta');
+      expect(loggerFalso.recordedWarnings.length, 1);
+      expect(loggerFalso.recordedWarnings.first, 'Aviso de rede lenta');
     });
   });
 
-  group('AppLogger Real Instance Tests (With Overrides)', () {
+  group('AppLogger - Instância Real com Sobrescritas de Telemetria', () {
     test(
-      'Should send error to Crashlytics when debug mode is disabled',
+      'deve enviar erro para Crashlytics quando modo debug está desativado',
       () async {
         AppLogger.resetForTesting();
 
@@ -91,7 +91,7 @@ void main() {
 
         final stack = StackTrace.fromString('stack trace de producao');
 
-        // Injeta comportamento mock do Crashlytics
+        // Injeta sobrescrita determinística do Crashlytics
         AppLogger.instance.crashlyticsOverride =
             (
               exception,
@@ -749,7 +749,7 @@ void main() {
           dsn: 'https://examplePublicKey@o0.ingest.sentry.io/0',
         );
         final scope = Scope(options);
-        final receitaMock = <String, dynamic>{
+        final receitaTeste = <String, dynamic>{
           'seed': 849201,
           'dataset': 'toxico',
           'passos_minimos': [
@@ -761,7 +761,7 @@ void main() {
           scope,
           'Crash encontrado pelo Robô Caótico',
           fatal: true,
-          contextosExtras: {'receita_robo_caotico': receitaMock},
+          contextosExtras: {'receita_robo_caotico': receitaTeste},
         );
 
         expect(scope.level, SentryLevel.fatal);
@@ -769,7 +769,7 @@ void main() {
           'mensagem': 'Crash encontrado pelo Robô Caótico',
           'fatal': true,
         });
-        expect(scope.contexts['receita_robo_caotico'], receitaMock);
+        expect(scope.contexts['receita_robo_caotico'], receitaTeste);
 
         // Verifica também via logCrash / logError com sentryCaptureOverride e AppLoggerFake
         AppLogger.resetForTesting();
@@ -789,23 +789,23 @@ void main() {
           'Crash no robô caótico',
           error: StateError('Elemento desmontado'),
           stackTrace: StackTrace.fromString('stack robo'),
-          contextosExtras: {'receita_robo_caotico': receitaMock},
+          contextosExtras: {'receita_robo_caotico': receitaTeste},
         );
 
         expect(contextosCapturados, isNotNull);
-        expect(contextosCapturados!['receita_robo_caotico'], receitaMock);
+        expect(contextosCapturados!['receita_robo_caotico'], receitaTeste);
 
-        final mockLogger = AppLoggerFake();
-        AppLogger.instance = mockLogger;
+        final loggerFalso = AppLoggerFake();
+        AppLogger.instance = loggerFalso;
         AppLogger.instance.logCrash(
           'Crash mock com receita',
           error: StateError('Erro'),
           stackTrace: StackTrace.fromString('stack'),
-          contextosExtras: {'receita_robo_caotico': receitaMock},
+          contextosExtras: {'receita_robo_caotico': receitaTeste},
         );
         expect(
-          mockLogger.recordedErrors.last['contextosExtras'],
-          {'receita_robo_caotico': receitaMock},
+          loggerFalso.recordedErrors.last['contextosExtras'],
+          {'receita_robo_caotico': receitaTeste},
         );
 
         AppLogger.resetForTesting();
@@ -1024,15 +1024,15 @@ void main() {
         );
 
         // logFalhaSyncOuDownload rebaixa a exceção iOS offline para logAviso sem acionar erro/crash
-        final mockLogger = AppLoggerFake();
-        AppLogger.instance = mockLogger;
+        final loggerFalso = AppLoggerFake();
+        AppLogger.instance = loggerFalso;
         AppLogger.instance.logFalhaSyncOuDownload(
           'Falha ao buscar configurações no iOS offline',
           error: excecaoOfflineIos,
           stackTrace: StackTrace.fromString('stack ios offline'),
         );
-        expect(mockLogger.recordedWarnings, hasLength(1));
-        expect(mockLogger.recordedErrors, isEmpty);
+        expect(loggerFalso.recordedWarnings, hasLength(1));
+        expect(loggerFalso.recordedErrors, isEmpty);
       },
     );
 
@@ -1287,14 +1287,14 @@ void main() {
         );
         expect(fpCapturado, equals(fp1));
 
-        final mockLogger = AppLoggerFake();
-        mockLogger.logFalhaSyncOuDownload(
+        final loggerFalso = AppLoggerFake();
+        loggerFalso.logFalhaSyncOuDownload(
           'Falha HTTP 404',
           error: const HttpException('Erro HTTP 404'),
           stackTrace: StackTrace.fromString('stack'),
           fingerprint: fp1,
         );
-        expect(mockLogger.recordedErrors.last['fingerprint'], equals(fp1));
+        expect(loggerFalso.recordedErrors.last['fingerprint'], equals(fp1));
       },
     );
   });

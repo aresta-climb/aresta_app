@@ -235,7 +235,7 @@ void main() {
     await tester.pump();
   });
 
-  group('resolveMapImageProvider & resolveImagePathProvider Downsampling Tests', () {
+  group('Provedores de Miniatura de Mapa - Redução de Resolução', () {
     test('resolveMapImageProvider aplica larguraAlvo padrão de 400', () async {
       final mapa = Mapa()..caminhoImagemMapa = 'https://cdn.arestaclimb.com/mapa.webp';
       final provider = await resolveMapImageProvider('pico_teste', mapa);

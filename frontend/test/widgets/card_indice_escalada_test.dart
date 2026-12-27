@@ -19,7 +19,7 @@ void main() {
     );
   }
 
-  group('CardIndiceEscalada - Widget Tests', () {
+  group('CardIndiceEscalada - Cartão de Escalada', () {
     testWidgets('renderiza informações da escalada e localização com setor direto', (tester) async {
       final via = Escalada()
         ..viaEsportiva = (ViaEsportiva()

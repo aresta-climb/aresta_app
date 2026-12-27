@@ -23,8 +23,11 @@ void main() {
       await fake.registerOneOffTask(
         'unico_1',
         'tarefa_sync',
+        initialDelay: const Duration(seconds: 10),
         constraints: Constraints(networkType: NetworkType.connected),
         existingWorkPolicy: ExistingWorkPolicy.replace,
+        backoffPolicy: BackoffPolicy.exponential,
+        backoffPolicyDelay: const Duration(minutes: 1),
       );
       await fake.cancelByUniqueName('unico_1');
 
@@ -32,12 +35,24 @@ void main() {
       expect(fake.tarefasUnicasRegistradas.first.nomeUnico, 'unico_1');
       expect(fake.tarefasUnicasRegistradas.first.nomeTarefa, 'tarefa_sync');
       expect(
+        fake.tarefasUnicasRegistradas.first.atrasoInicial,
+        const Duration(seconds: 10),
+      );
+      expect(
         fake.tarefasUnicasRegistradas.first.restricoes?.networkType,
         NetworkType.connected,
       );
       expect(
         fake.tarefasUnicasRegistradas.first.politicaExistente,
         ExistingWorkPolicy.replace,
+      );
+      expect(
+        fake.tarefasUnicasRegistradas.first.politicaBackoff,
+        BackoffPolicy.exponential,
+      );
+      expect(
+        fake.tarefasUnicasRegistradas.first.atrasoBackoff,
+        const Duration(minutes: 1),
       );
       expect(fake.nomesUnicosCancelados, ['unico_1']);
     });

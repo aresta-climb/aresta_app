@@ -17,6 +17,7 @@ import 'package:frontend/services/feedback/feedback_queue_service.dart';
 import 'package:frontend/services/firebase/validador_app.dart';
 import '../../fakes/firebase_app_check_fake.dart';
 import '../../fakes/telemetria_service_fake.dart';
+import '../../fakes/workmanager_fake.dart';
 
 void main() {
   group('SubmitFeedbackUseCase', () {
@@ -53,15 +54,7 @@ void main() {
       );
       servicoFila = FeedbackQueueService(
         getSupportDirectoryOverride: () async => diretorioTemp,
-        registerOneOffTaskOverride: (
-          taskName, {
-          uniqueName,
-          initialDelay,
-          constraints,
-          backoffPolicy,
-          backoffPolicyDelay,
-          inputData,
-        }) async {},
+        workmanager: WorkmanagerFake(),
       );
       mockTelemetryService = TelemetriaServiceFake();
 
