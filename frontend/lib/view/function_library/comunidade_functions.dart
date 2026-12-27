@@ -31,9 +31,10 @@ void navegarParaSobreTime([TreeNavigationController? controller]) {
   }
 }
 
-/// Constrói um card de ação interativo para a página de Comunidade no tema escuro.
+/// Constrói um card de ação interativo para a seção institucional e comunitária no tema escuro.
 Widget buildActionCard(
   BuildContext context, {
+  Key? key,
   required String title,
   required String subtitle,
   required IconData iconData,
@@ -41,6 +42,7 @@ Widget buildActionCard(
   required VoidCallback onTap,
 }) {
   return GestureDetector(
+    key: key,
     onTap: onTap,
     child: Container(
       padding: const EdgeInsets.all(16),
@@ -98,8 +100,9 @@ Widget buildActionCard(
 }
 
 /// Constrói o card de Termos de Uso e Privacidade no tema escuro nativo.
-Widget buildTermsCard(BuildContext context) {
+Widget buildTermsCard(BuildContext context, {Key? key}) {
   return GestureDetector(
+    key: key,
     onTap: () => showTermsBottomSheet(context),
     child: Container(
       padding: const EdgeInsets.all(16),

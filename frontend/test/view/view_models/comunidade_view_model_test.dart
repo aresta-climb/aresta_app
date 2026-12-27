@@ -6,23 +6,23 @@ import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/view/view_models/comunidade_view_model.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
-import '../../fakes/plataforma_lancador_url_fake.dart';
-import '../../fakes/telemetria_service_fake.dart';
 import '../../fakes/app_logger_fake.dart';
-import '../../pages/comunidade_test.dart';
+import '../../fakes/plataforma_lancador_url_fake.dart';
+import '../../fakes/remote_config_service_fake.dart';
+import '../../fakes/telemetria_service_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late PlataformaLancadorUrlFake mockLauncher;
-  late FakeRemoteConfigService fakeRemoteConfig;
+  late RemoteConfigServiceFake fakeRemoteConfig;
 
   setUp(() {
     mockLauncher = PlataformaLancadorUrlFake();
     UrlLauncherPlatform.instance = mockLauncher;
     TelemetryService.instance = TelemetriaServiceFake();
     AppLogger.instance = AppLoggerFake();
-    fakeRemoteConfig = FakeRemoteConfigService();
+    fakeRemoteConfig = RemoteConfigServiceFake();
   });
 
   group('ComunidadeViewModel', () {
@@ -101,7 +101,7 @@ void main() {
 
       var notificacoes = 0;
       vm.addListener(() => notificacoes++);
-      fakeRemoteConfig.notifyListeners();
+      fakeRemoteConfig.whatsappCommunityUrl = 'https://chat.whatsapp.com/Atualizado';
       expect(notificacoes, equals(1));
 
       vm.dispose();

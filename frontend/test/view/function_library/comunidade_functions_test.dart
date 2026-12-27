@@ -12,8 +12,9 @@ import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
 import '../../fakes/app_logger_fake.dart';
-import '../../fakes/telemetria_service_fake.dart';
 import '../../fakes/plataforma_lancador_url_fake.dart';
+import '../../fakes/telemetria_service_fake.dart';
+
 void main() {
   late PlataformaLancadorUrlFake mockLauncher;
   late AppLoggerFake mockLogger;
@@ -59,6 +60,7 @@ void main() {
           Builder(
             builder: (context) => buildActionCard(
               context,
+              key: const Key('card_acao_whatsapp'),
               title: 'GRUPO DO WHATSAPP',
               subtitle: 'Participe do grupo',
               iconData: Icons.chat,
@@ -69,16 +71,15 @@ void main() {
         ),
       );
 
-      // Verifica texto do título e subtítulo
+      expect(find.byKey(const Key('card_acao_whatsapp')), findsOneWidget);
+
       final titleFinder = find.text('GRUPO DO WHATSAPP');
       expect(titleFinder, findsOneWidget);
       expect(find.text('Participe do grupo'), findsOneWidget);
 
-      // Valida estilo do título em Dark Mode (chalkWhite)
       final Text titleText = tester.widget(titleFinder);
       expect(titleText.style?.color, equals(AppColors.dark.chalkWhite));
 
-      // Valida que o container externo usa a cor caveShadow do Dark Mode (não Colors.white)
       final containerFinder = find.ancestor(
         of: titleFinder,
         matching: find.byType(Container),
@@ -87,7 +88,6 @@ void main() {
       final BoxDecoration decoration = containerWidget.decoration as BoxDecoration;
       expect(decoration.color, equals(AppColors.dark.caveShadow));
 
-      // Valida clique
       await tester.tap(find.text('GRUPO DO WHATSAPP'));
       expect(tapped, isTrue);
     });
@@ -96,10 +96,15 @@ void main() {
       await tester.pumpWidget(
         buildTestableWidget(
           Builder(
-            builder: (context) => buildTermsCard(context),
+            builder: (context) => buildTermsCard(
+              context,
+              key: const Key('card_termos_comunidade'),
+            ),
           ),
         ),
       );
+
+      expect(find.byKey(const Key('card_termos_comunidade')), findsOneWidget);
 
       final titleFinder = find.text('Termos de Uso e Privacidade');
       expect(titleFinder, findsOneWidget);
@@ -107,7 +112,6 @@ void main() {
       final Text titleText = tester.widget(titleFinder);
       expect(titleText.style?.color, equals(AppColors.dark.chalkWhite));
 
-      // Container externo não deve ser Colors.white
       final containerFinder = find.ancestor(
         of: titleFinder,
         matching: find.byType(Container),
@@ -183,12 +187,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(mockLauncher.ultimaUrl, equals('https://example.com/test'));
 
-      // Teste de falha booleana (fallback para external)
       mockLauncher.resultadoSimulado = false;
       await tester.tap(find.text('Test Launch'));
       await tester.pumpAndSettle();
 
-      // Teste de exceção nativa -> registra no AppLogger com StackTrace e exibe SnackBar
       mockLauncher.erroSimulado = Exception('Falha ao abrir URL nativa');
       await tester.tap(find.text('Test Launch'));
       await tester.pumpAndSettle();
@@ -326,7 +328,6 @@ void main() {
           ),
         );
 
-        // Sucesso: nenhum SnackBar e origem 'comunidade'
         await tester.tap(find.text('Abrir Instagram'));
         await tester.pumpAndSettle();
         expect(find.byType(SnackBar), findsNothing);
@@ -335,7 +336,6 @@ void main() {
           equals('comunidade'),
         );
 
-        // Recusa do SO: exibe SnackBar com a URL
         mockLauncher.resultadoSimulado = false;
         await tester.tap(find.text('Abrir Instagram'));
         await tester.pumpAndSettle();
@@ -414,6 +414,35 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         expect(find.byType(SnackBar), findsOneWidget);
+      });
+
+      testWidgets('showLinkOverlay fecha pelo botão FECHAR e renderiza botão desabilitado quando link está vazio', (tester) async {
+        await tester.pumpWidget(
+          buildTestableWidget(
+            Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () => showLinkOverlay(
+                    context,
+                    title: 'Canal Sem Link',
+                    link: '',
+                    iconData: Icons.link_off,
+                    iconColor: Colors.grey,
+                  ),
+                  child: const Text('Abrir Overlay Vazio'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Abrir Overlay Vazio'));
+        await tester.pumpAndSettle();
+        expect(find.text('Canal Sem Link'), findsOneWidget);
+
+        await tester.tap(find.text('FECHAR'));
+        await tester.pumpAndSettle();
+        expect(find.text('Canal Sem Link'), findsNothing);
       });
     });
   });

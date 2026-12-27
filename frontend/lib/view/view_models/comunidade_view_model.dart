@@ -34,7 +34,7 @@ class ItemCanalComunidade {
       abrirLinkExterno(url, rotulo, origem: 'comunidade');
 }
 
-/// Modelo de apresentação reativo para a página de comunidade (`ComunidadePage`).
+/// Modelo de apresentação reativo para a seção `Aplicativo e Comunidade` integrada à aba `Perfil`.
 ///
 /// Gerencia inscrições em [RemoteConfigService] e [ControladorIdiomaApp] com descarte
 /// determinístico (`dispose`) e expõe os canais sociais sem depender de `material.dart`.
