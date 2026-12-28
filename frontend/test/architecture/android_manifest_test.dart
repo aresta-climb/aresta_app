@@ -54,5 +54,26 @@ void main() {
 
       expect(manifestContent, contains('android:supportsRtl="true"'));
     });
+
+    test('deve declarar configChanges completos para evitar recriação da MainActivity em mudanças de operadora/cor/fonte', () {
+      final manifestFile = File('android/app/src/main/AndroidManifest.xml');
+      final manifestContent = manifestFile.readAsStringSync();
+
+      for (final flag in const <String>[
+        'mcc',
+        'mnc',
+        'touchscreen',
+        'navigation',
+        'colorMode',
+        'fontWeightAdjustment',
+      ]) {
+        expect(
+          manifestContent,
+          contains(flag),
+          reason:
+              'android:configChanges deve incluir "$flag" para impedir recriação da MainActivity/FlutterEngine.',
+        );
+      }
+    });
   });
 }
