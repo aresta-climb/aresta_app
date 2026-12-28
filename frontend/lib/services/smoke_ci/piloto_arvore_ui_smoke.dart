@@ -225,7 +225,9 @@ class PilotoArvoreUiSmoke {
     await _dispararToqueNoElemento(elemento, esperaPosToque: esperaPosToque);
   }
 
-  /// Aguarda uma [SnackBarAction] visível na árvore (ex.: botão *"Desfazer"*) e dispara um toque físico em seu centro.
+  /// Aguarda uma [SnackBarAction] visível, desobstruída no *hit-test* (ex.: após
+  /// saída de `ModalBarrier` de bottom sheets) e com posição estabilizada na tela
+  /// (ex.: botão *"Desfazer"*) antes de disparar um toque físico em seu centro.
   ///
   /// Utiliza checagem de tipo compilada (`el.widget is SnackBarAction`), permanecendo 100% funcional
   /// em binários compilados com `--release --obfuscate`, e não remove a `SnackBar` antes do toque.
@@ -235,10 +237,20 @@ class PilotoArvoreUiSmoke {
   }) async {
     final limite = DateTime.now().add(timeout);
     Element? elementoAcao;
+    Offset? centroAnterior;
     while (DateTime.now().isBefore(limite)) {
-      elementoAcao = _encontrarElementoSnackBarActionVisivel();
-      if (elementoAcao != null) {
-        break;
+      final candidato = _encontrarElementoSnackBarActionVisivel();
+      if (candidato != null) {
+        final caixa = _encontrarRenderBox(candidato)!;
+        final centroAtual = caixa.localToGlobal(caixa.size.center(Offset.zero));
+        if (_caixaAlcancavelNoHitTest(caixa, centroAtual)) {
+          if (centroAnterior != null &&
+              (centroAtual - centroAnterior).distance <= 1.0) {
+            elementoAcao = candidato;
+            break;
+          }
+          centroAnterior = centroAtual;
+        }
       }
       await avancarQuadro();
       await Future<void>.delayed(const Duration(milliseconds: 16));
@@ -253,6 +265,14 @@ class PilotoArvoreUiSmoke {
       elementoAcao,
       esperaPosToque: esperaPosToque,
     );
+  }
+
+  bool _caixaAlcancavelNoHitTest(RenderBox caixa, Offset centroGlobal) {
+    final resultado = HitTestResult();
+    final viewId =
+        WidgetsBinding.instance.platformDispatcher.implicitView?.viewId ?? 0;
+    WidgetsBinding.instance.hitTestInView(resultado, centroGlobal, viewId);
+    return resultado.path.any((entrada) => identical(entrada.target, caixa));
   }
 
   Future<void> _dispararToqueNoElemento(
