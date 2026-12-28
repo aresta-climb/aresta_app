@@ -1733,5 +1733,54 @@ void main() {
         expect(find.textContaining('(1)'), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'isola HeroMode no Navigator aninhado evitando crash de _HeroFlight.divert ao alternar overlay rootNavigator com SnackBar ativo',
+      (tester) async {
+        final controller = TreeNavigationController();
+        repo.loadEmpty();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: construirTemaEscuro(),
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: repo,
+              syncService: syncService,
+              treeController: controller,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Empilha MeusCroquisNode sobre a Home e exibe um SnackBar ativo no ScaffoldMessenger raiz
+        controller.navigateTo(const MeusCroquisNode(HomeNode()));
+        await tester.pumpAndSettle();
+
+        final ctxRaiz = TreeNavigationWrapper.navKey.currentContext!;
+        ScaffoldMessenger.of(ctxRaiz).showSnackBar(
+          const SnackBar(content: Text('Sincronização em andamento')),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+
+        // Abre uma rota imperativa com Scaffold no rootNavigator (como showSearch)
+        final navRaiz = Navigator.of(ctxRaiz, rootNavigator: true);
+        navRaiz.push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => const Scaffold(body: Center(child: Text('Overlay Busca'))),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 120));
+
+        // Altera a pilha do Navigator aninhado enquanto o overlay ainda anima e fecha o overlay
+        controller.goBack();
+        await tester.pump(const Duration(milliseconds: 80));
+        navRaiz.pop();
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(controller.currentNode, isA<HomeNode>());
+      },
+    );
   });
 }

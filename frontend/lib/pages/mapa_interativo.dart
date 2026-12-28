@@ -519,7 +519,7 @@ class _MapaInterativoPageState extends State<MapaInterativoPage>
                     Align(
                       alignment: AlignmentDirectional.centerEnd,
                       child: FloatingActionButton(
-                        heroTag: 'recentralizar_mapa_interativo',
+                        heroTag: null,
                         backgroundColor:
                             Theme.of(context).brightness == Brightness.dark
                             ? context.colors.caveShadow
