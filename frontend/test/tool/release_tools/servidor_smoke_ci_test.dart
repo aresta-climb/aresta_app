@@ -641,25 +641,21 @@ void main() {
           equals('Beta editado'),
         );
 
-        // Excluir todas as interações omite COMUNIDADE do índice e devolve 404 para comunidade.binarypb
-        final reqDelAutor = await client.deleteUrl(
-          servidor.uriLocalHost.replace(
-            path: rotaExcluirInteracaoComunidade,
-            queryParameters: <String, String>{
-              'id': 'eq.00000000-0000-4000-8000-000000000099',
-            },
-          ),
-        );
-        await (await reqDelAutor.close()).drain<void>();
-        final reqDelTerceiro = await client.deleteUrl(
-          servidor.uriLocalHost.replace(
-            path: rotaExcluirInteracaoComunidade,
-            queryParameters: <String, String>{
-              'id': 'eq.00000000-0000-4000-8000-000000000001',
-            },
-          ),
-        );
-        await (await reqDelTerceiro.close()).drain<void>();
+        // Excluir todas as interações (autor + alerta e 2 votos semeados de terceiros) omite COMUNIDADE do índice e devolve 404
+        for (final idExcluir in <String>[
+          '00000000-0000-4000-8000-000000000099',
+          '00000000-0000-4000-8000-000000000001',
+          ServidorSmokeCi.idVotoInicialSmoke1,
+          ServidorSmokeCi.idVotoInicialSmoke2,
+        ]) {
+          final reqDel = await client.deleteUrl(
+            servidor.uriLocalHost.replace(
+              path: rotaExcluirInteracaoComunidade,
+              queryParameters: <String, String>{'id': 'eq.$idExcluir'},
+            ),
+          );
+          await (await reqDel.close()).drain<void>();
+        }
 
         final reqIdxVazio = await client.getUrl(
           servidor.uriLocalHost.replace(path: rotaObterIndiceDinamico),
@@ -872,6 +868,37 @@ void main() {
           comunidade.escaladas.single.alertasAtivos.single.uid,
           equals(ServidorSmokeCi.uidAlertaInicialSmoke),
         );
+        expect(comunidade.escaladas.single.votosGrau, hasLength(2));
+
+        // Valida isolamento de contas OTP vs OIDC e telemetria de DELETE R2 no /__smoke__/estado-exclusao
+        final reqUpsertOtp = await client.postUrl(
+          servidor.uriLocalHost.replace(path: rotaUpsertPerfil),
+        );
+        reqUpsertOtp.headers.set('Authorization', 'Bearer jwt-supabase-smoke-otp');
+        reqUpsertOtp.headers.contentType = ContentType.json;
+        reqUpsertOtp.write(jsonEncode(<String, dynamic>{
+          'user_id': ServidorSmokeCi.userIdOtpSmoke,
+          'autor_id_publico': ServidorSmokeCi.autorIdOtpSmoke,
+          'autor_nome_publico': 'Escalador OTP',
+          'clube_associacao': 'CEB',
+        }));
+        await (await reqUpsertOtp.close()).drain<void>();
+
+        final reqEstadoMulti = await client.getUrl(
+          servidor.uriLocalHost.replace(path: '/__smoke__/estado-exclusao'),
+        );
+        final respEstadoMulti = await reqEstadoMulti.close();
+        final estadoMulti = jsonDecode(
+          await utf8.decoder.bind(respEstadoMulti).join(),
+        ) as Map<String, dynamic>;
+        expect(estadoMulti['total_deletes_avatar_r2'], equals(1));
+        expect(estadoMulti['possui_perfil_otp'], isTrue);
+        expect(estadoMulti['clube_associacao_otp'], equals('CEB'));
+        expect(estadoMulti['clube_associacao_oidc'], equals('ACEMG'));
+        final porAutor =
+            estadoMulti['interacoes_por_autor'] as Map<String, dynamic>;
+        expect(porAutor[ServidorSmokeCi.autorIdOutroSmoke], equals(2));
+        expect(porAutor[ServidorSmokeCi.autorIdSegundoOutroSmoke], equals(1));
 
         final reqDinamico304 = await client.getUrl(
           servidor.uriLocalHost.replace(path: rotaObterIndiceDinamico),

@@ -25,6 +25,7 @@ import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/navigation/funcoes_navegacao.dart';
 import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
+import 'package:frontend/pages/termos_de_uso.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/clima/servico_clima_altimetria.dart';
@@ -32,10 +33,16 @@ import 'package:frontend/services/comunidade/repositorio_interacoes_via.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/midia/seletor_foto_perfil.dart';
+import 'package:frontend/services/preferencias/controlador_exploracao_clima_beta.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/theme/temas.dart';
+import 'package:frontend/widgets/portao_conta_exclusao_agendada.dart';
+import 'package:google_maps_flutter_platform_interface/google_maps_flutter_platform_interface.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
+import '../fakes/asset_bundle_fake.dart';
+import '../fakes/backend_auth_http_fake.dart';
 import '../fakes/cliente_clima_altimetria_fake.dart';
+import '../fakes/google_maps_platform_fake.dart';
 import '../fakes/seletor_foto_perfil_fake.dart';
 import '../fakes/servico_compartilhamento_fake.dart';
 import '../fakes/geolocator_platform_fake.dart';
@@ -635,6 +642,7 @@ class AmbienteAppCaos {
   /// Diretório temporário isolado usado pelos serviços de armazenamento durante a sessão.
   final Directory diretorioTemporario;
   final UrlLauncherPlatform _urlLauncherOriginal;
+  final GoogleMapsFlutterPlatform _mapaPlataformaOriginal;
 
   DatasetRepository? _repoAtual;
   SyncService? _syncAtual;
@@ -642,10 +650,15 @@ class AmbienteAppCaos {
   RepositorioInteracoesViaMemoria? _interacoesAtual;
   ClienteCadenasFake? _clienteCadenasAtual;
   ClienteInteracoesComunidadeFake? _clienteFilaAtual;
+  BackendAuthHttpFake? _backendAuthAtual;
 
-  AmbienteAppCaos._(this.diretorioTemporario, this._urlLauncherOriginal);
+  AmbienteAppCaos._(
+    this.diretorioTemporario,
+    this._urlLauncherOriginal,
+    this._mapaPlataformaOriginal,
+  );
 
-  /// Inicializa os fakes de fronteira de plataforma (`PathProvider`, `Geolocator`, `UrlLauncher`, `SharedPreferences`).
+  /// Inicializa os fakes de fronteira de plataforma (`PathProvider`, `Geolocator`, `UrlLauncher`, `GoogleMaps`, `SharedPreferences`).
   static Future<AmbienteAppCaos> inicializar() async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     FeedbackOrchestrator.debugIsConfiguredOverride = false;
@@ -654,7 +667,9 @@ class AmbienteAppCaos {
     GeolocatorPlatform.instance = GeolocatorPlatformFake();
     final urlLauncherAnterior = UrlLauncherPlatform.instance;
     UrlLauncherPlatform.instance = PlataformaLancadorUrlFake();
-    return AmbienteAppCaos._(tempDir, urlLauncherAnterior);
+    final mapaAnterior = GoogleMapsFlutterPlatform.instance;
+    GoogleMapsFlutterPlatform.instance = GoogleMapsPlatformFake();
+    return AmbienteAppCaos._(tempDir, urlLauncherAnterior, mapaAnterior);
   }
 
   /// Constrói um [MotorRoboCaotico] conectado à árvore real do aplicativo (`TreeNavigationWrapper`).
@@ -675,6 +690,16 @@ class AmbienteAppCaos {
         final idiomaAlvo = IdiomaApp.values[seed.abs() % IdiomaApp.values.length];
         await ControladorIdiomaApp.instancia.definirIdioma(
           idiomaAlvo,
+          prefsInjetado: prefs,
+        );
+
+        final modoInicial = seed.abs() % 10;
+        final iniciaEmTermos = seed != 0 && seed.abs() % 13 == 0;
+        final iniciaEmCarencia =
+            !iniciaEmTermos && seed != 0 && seed.abs() % 11 == 0;
+        final ativarGloboBeta = (seed.abs() % 4 == 0) && modoInicial != 8;
+        await ControladorExploracaoClimaBeta.instancia.definirAtivo(
+          ativarGloboBeta,
           prefsInjetado: prefs,
         );
 
@@ -703,7 +728,11 @@ class AmbienteAppCaos {
         );
         await repoCaderneta.inicializar();
 
-        final iniciaAutenticado = seed % 3 == 0;
+        final iniciaAutenticado =
+            iniciaEmCarencia || seed % 3 == 0 || modoInicial == 6;
+        final exclusaoAgendadaEm = iniciaEmCarencia
+            ? DateTime.utc(2027, 1, 15, 18)
+            : null;
         await repoCaderneta.salvarPerfil(
           PerfilEscalador(
             autorIdPublico: FabricaDatasetCaos.autorIdPublicoCaos,
@@ -714,6 +743,8 @@ class AmbienteAppCaos {
             userId: iniciaAutenticado ? 'usr_caos_$seed' : null,
             accessToken: iniciaAutenticado ? 'jwt_caos_$seed' : null,
             refreshToken: iniciaAutenticado ? 'refresh_caos_$seed' : null,
+            perfilRemotoConfirmado: iniciaAutenticado,
+            exclusaoAgendadaEm: exclusaoAgendadaEm,
           ),
         );
         for (final cadena in estado.cadenasIniciais) {
@@ -745,6 +776,7 @@ class AmbienteAppCaos {
           instalarComoInstanciaGlobal: true,
         );
         final servicoAuth = authCaos.servico;
+        _backendAuthAtual = authCaos.backend;
 
         final clienteFila = ClienteInteracoesComunidadeFake()
           ..semearItens(estado.interacoesIniciais);
@@ -762,6 +794,9 @@ class AmbienteAppCaos {
           preferencias: prefs,
         );
         RepositorioInteracoesViaMemoria.instancia = repoInteracoes;
+        servicoAuth.configurarLimpadorInteracoesLocais(
+          repoInteracoes.limparDadosContaLocal,
+        );
 
         final uidsPorPico = <String, Set<String>>{};
         for (final item in estado.interacoesIniciais) {
@@ -809,6 +844,12 @@ class AmbienteAppCaos {
         final plataformaAlvo = seed.isOdd
             ? TargetPlatform.iOS
             : TargetPlatform.android;
+        final navKeyCaos = GlobalKey<NavigatorState>();
+        final termosAceitos = ValueNotifier<bool>(!iniciaEmTermos);
+        final assetBundleTermos = AssetBundleFake(
+          textoPadrao:
+              '# Termos de Uso Caos\nLeia a [Política de Privacidade](#privacy-policy).',
+        );
 
         await tester.pumpWidget(
           TranslationProvider(
@@ -819,6 +860,7 @@ class AmbienteAppCaos {
                   localizationsDelegates: [GlobalFeedbackLocalizationsDelegate()],
                   localeOverride: idiomaAtual.localeFeedbackCompativel,
                   child: MaterialApp(
+                    navigatorKey: navKeyCaos,
                     locale: idiomaAtual.locale,
                     supportedLocales: AppLocaleUtils.supportedLocales,
                     localizationsDelegates:
@@ -830,10 +872,26 @@ class AmbienteAppCaos {
                     darkTheme: construirTemaEscuro().copyWith(
                       platform: plataformaAlvo,
                     ),
-                    home: TreeNavigationWrapper(
-                      key: TreeNavigationWrapper.navKey,
-                      datasetRepo: repo,
-                      syncService: syncService,
+                    home: ValueListenableBuilder<bool>(
+                      valueListenable: termosAceitos,
+                      builder: (context, aceitouTermos, _) {
+                        if (!aceitouTermos) {
+                          return TermsOfUsePage(
+                            onAccepted: () => termosAceitos.value = true,
+                            isUpdatingTerms: seed.isEven,
+                            assetBundle: assetBundleTermos,
+                          );
+                        }
+                        return PortaoContaExclusaoAgendada(
+                          navigatorKey: navKeyCaos,
+                          servicoAutenticacao: servicoAuth,
+                          child: TreeNavigationWrapper(
+                            key: TreeNavigationWrapper.navKey,
+                            datasetRepo: repo,
+                            syncService: syncService,
+                          ),
+                        );
+                      },
                     ),
                   ),
                 );
@@ -842,11 +900,17 @@ class AmbienteAppCaos {
           ),
         );
         await tester.pump();
-        await _aplicarPontoDePartidaPorSeed(
-          tester: tester,
-          estado: estado,
-          seed: seed,
-        );
+        if (iniciaEmTermos) {
+          await tester.pump(const Duration(milliseconds: 80));
+        } else if (!iniciaEmCarencia) {
+          await _aplicarPontoDePartidaPorSeed(
+            tester: tester,
+            estado: estado,
+            seed: seed,
+          );
+        } else {
+          await tester.pump(const Duration(milliseconds: 80));
+        }
       },
       aoDispararEventoSync: () async {
         final sync = _syncAtual;
@@ -872,9 +936,16 @@ class AmbienteAppCaos {
           _clienteCadenasAtual?.erroSimulado = const SocketException(
             'Caos offline',
           );
+          _backendAuthAtual?.erroAoCancelarExclusaoConta =
+              const SocketException('Caos offline');
+          _backendAuthAtual?.erroAoAgendarExclusaoConta = const SocketException(
+            'Caos offline',
+          );
         } else {
           _clienteFilaAtual?.erroSimulado = null;
           _clienteCadenasAtual?.erroSimulado = null;
+          _backendAuthAtual?.erroAoCancelarExclusaoConta = null;
+          _backendAuthAtual?.erroAoAgendarExclusaoConta = null;
           await _cadernetaAtual?.sincronizarComNuvem();
           await _interacoesAtual?.sincronizarMeusAlertasContribuidos();
         }
@@ -890,7 +961,7 @@ class AmbienteAppCaos {
     final ctx = TreeNavigationWrapper.navKey.currentContext;
     if (ctx == null || !ctx.mounted) return;
 
-    final modoInicial = seed.abs() % 7;
+    final modoInicial = seed.abs() % 10;
     switch (modoInicial) {
       case 1:
         AppNav.toLogin(ctx);
@@ -948,6 +1019,17 @@ class AmbienteAppCaos {
         AppNav.toCaderneta(ctx);
       case 5:
         TreeNavigationWrapper.switchTab(1);
+      case 6:
+        AppNav.toPerfil(ctx);
+      case 7:
+        AppNav.toSettings(ctx);
+      case 8:
+        AppNav.toMapaGlobal(
+          ctx,
+          picoIds: [
+            for (final p in estado.conjuntoDados.picosDisponiveis) p.id,
+          ],
+        );
       default:
         return;
     }
@@ -1097,7 +1179,9 @@ class AmbienteAppCaos {
   Future<void> limpar() async {
     FeedbackOrchestrator.debugIsConfiguredOverride = null;
     UrlLauncherPlatform.instance = _urlLauncherOriginal;
+    GoogleMapsFlutterPlatform.instance = _mapaPlataformaOriginal;
     ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
+    ControladorExploracaoClimaBeta.instancia.restaurarPadraoEmMemoria();
     SeletorFotoPerfilNativo.redefinirParaTestes();
     ServicoClimaAltimetria.redefinirParaTestes();
     ServicoAutenticacaoLocal.redefinirParaTestes();

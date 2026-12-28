@@ -200,6 +200,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('seletor_idioma_termos')), findsOneWidget);
+      expect(find.byKey(const Key('checkbox_aceite_termos')), findsOneWidget);
+      expect(find.byKey(const Key('btn_aceitar_termos')), findsOneWidget);
       expect(find.textContaining('TERMOS DE USO E ACEITAÇÃO'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('seletor_idioma_termos')));

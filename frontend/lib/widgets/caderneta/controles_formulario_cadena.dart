@@ -43,6 +43,7 @@ class SeletorEstiloAscensao extends StatelessWidget {
           children: TipoAscensao.values.map((estilo) {
             final selecionado = estiloSelecionado == estilo;
             return ChoiceChip(
+              key: Key('chip_estilo_ascensao_${estilo.name}'),
               label: Text(
                 estilo.rotulo,
                 style: TextStyle(

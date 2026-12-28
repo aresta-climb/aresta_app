@@ -1,0 +1,336 @@
+{
+  "seed": 1954668197,
+  "dataset": "toxico",
+  "assinatura_falha": "String|_network_image_io.dart:131",
+  "resumo_erro": "Multiple exceptions (39) were detected during the running of the current test, and at least one was unexpected.",
+  "instrucoes_regressao": "1. Salve este JSON em frontend/test/caos/caminhos_regressao/crash_toxico_seed_1954668197.json\n2. Reproduza localmente com: flutter test test/caos/regressao_caminhos_test.dart\n3. Corrija a causa raiz e mantenha o arquivo JSON commitado para evitar regressão.",
+  "passos_minimos": [
+    {
+      "acao": "voltarSistema",
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "scroll",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "Scrollable",
+        "texto": "PICO VAZIO DEGENERADO",
+        "ocorrencia": 0
+      },
+      "deslocamentoDx": 0.0,
+      "deslocamentoDy": 276.0,
+      "pumpAndSettle": false,
+      "pumpMs": 84
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "btn_home_ver_todos_croquis_salvos",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "digitarTexto",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "campo_login_email",
+        "ocorrencia": 0
+      },
+      "textoDigitado": "escalador@arestaclimb.com",
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "btn_enviar_codigo_otp",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "digitarTexto",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "campo_login_codigo_otp",
+        "ocorrencia": 0
+      },
+      "textoDigitado": "123456",
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "btn_confirmar_codigo_otp",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "item_menu_meus_croquis_offline",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "voltarSistema",
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "btn_alterar_foto_perfil_hub",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    }
+  ],
+  "passos_originais": [
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "chip_config_idioma_pt",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 63
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "cartao_exploracao_clima_beta",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "voltarSistema",
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoEIcone",
+        "tipoWidget": "InkWell",
+        "iconeCodePoint": 983712,
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 279
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "InkWell",
+        "texto": "BETA",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 156
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "InkWell",
+        "texto": "Comunidade no WhatsApp",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "scroll",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "Scrollable",
+        "texto": "479.9 km",
+        "ocorrencia": 0
+      },
+      "deslocamentoDx": 0.0,
+      "deslocamentoDy": 336.0,
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoEIcone",
+        "tipoWidget": "InkWell",
+        "iconeCodePoint": 983712,
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "scroll",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "Scrollable",
+        "texto": "PICO VAZIO DEGENERADO",
+        "ocorrencia": 0
+      },
+      "deslocamentoDx": 0.0,
+      "deslocamentoDy": 276.0,
+      "pumpAndSettle": false,
+      "pumpMs": 84
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "btn_home_ver_todos_croquis_salvos",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "digitarTexto",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "campo_login_email",
+        "ocorrencia": 0
+      },
+      "textoDigitado": "escalador@arestaclimb.com",
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "btn_enviar_codigo_otp",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "digitarTexto",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "campo_login_codigo_otp",
+        "ocorrencia": 0
+      },
+      "textoDigitado": "123456",
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "btn_confirmar_codigo_otp",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "dispararEventoSync",
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "item_menu_meus_croquis_offline",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoEIcone",
+        "tipoWidget": "IconButton",
+        "iconeCodePoint": 58927,
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "ElevatedButton",
+        "texto": "ABRIR OFFLINE",
+        "ocorrencia": 1
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 95
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "btn_voltar_meus_croquis",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "item_menu_meus_croquis_offline",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoEIcone",
+        "tipoWidget": "InkWell",
+        "iconeCodePoint": 58927,
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 349
+    },
+    {
+      "acao": "alternarConectividade",
+      "pumpAndSettle": false,
+      "pumpMs": 238
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoEIcone",
+        "tipoWidget": "InkWell",
+        "iconeCodePoint": 57787,
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 299
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "InkWell",
+        "texto": "EXCLUIR",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "voltarSistema",
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "btn_alterar_foto_perfil_hub",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    }
+  ]
+}

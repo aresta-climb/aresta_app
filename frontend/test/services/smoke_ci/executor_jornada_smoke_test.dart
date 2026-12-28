@@ -9,14 +9,17 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:google_maps_flutter_platform_interface/google_maps_flutter_platform_interface.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:frontend/application_managers/feedback/orquestrador_feedback.dart';
+import 'package:frontend/constants/legal_version.g.dart';
 import 'package:frontend/i18n/generated/strings.g.dart';
 import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
+import 'package:frontend/pages/termos_de_uso.dart';
 import 'package:frontend/services/autenticacao/autenticador_nativo.dart';
 import 'package:frontend/services/autenticacao/cliente_supabase_autenticacao.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
@@ -31,14 +34,17 @@ import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:frontend/services/http/sync_dinamico_service.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/midia/seletor_foto_perfil.dart';
+import 'package:frontend/services/preferencias/controlador_exploracao_clima_beta.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/smoke_ci/configuracao_smoke_ci.dart';
 import 'package:frontend/services/smoke_ci/executor_jornada_smoke.dart';
 import 'package:frontend/theme/temas.dart';
+import 'package:frontend/widgets/modal_confirmacao_saida.dart';
 import 'package:frontend/widgets/portao_conta_exclusao_agendada.dart';
 import '../../fakes/autenticador_nativo_fake.dart';
 import '../../fakes/cliente_clima_altimetria_fake.dart';
 import '../../fakes/cliente_http_fake.dart';
+import '../../fakes/google_maps_platform_fake.dart';
 import '../../fakes/seletor_foto_perfil_fake.dart';
 import '../../fakes/geolocator_platform_fake.dart';
 import '../../../tool/release_tools/servidor_smoke_ci.dart';
@@ -48,10 +54,13 @@ void main() {
   HttpOverrides.global = null;
 
   late Directory tempDir;
+  late GoogleMapsFlutterPlatform plataformaMapaOriginal;
 
   setUp(() {
     HttpOverrides.global = null;
-    SharedPreferences.setMockInitialValues(<String, Object>{});
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'accepted_legal_version': kLegalVersion > 1 ? kLegalVersion - 1 : 0,
+    });
     PackageInfo.setMockInitialValues(
       appName: 'Aresta Climb',
       packageName: 'com.arestaclimb.app',
@@ -65,9 +74,13 @@ void main() {
     RepositorioInteracoesViaMemoria.redefinirParaTestes();
     SeletorFotoPerfilNativo.redefinirParaTestes();
     ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
+    ControladorExploracaoClimaBeta.instancia.restaurarPadraoEmMemoria();
+    ModalConfirmacaoSaida.resetarSessaoParaTestes();
     tempDir = Directory.systemTemp.createTempSync('smoke_executor_aresta_');
     PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
     GeolocatorPlatform.instance = GeolocatorPlatformFake();
+    plataformaMapaOriginal = GoogleMapsFlutterPlatform.instance;
+    GoogleMapsFlutterPlatform.instance = GoogleMapsPlatformFake();
   });
 
   tearDown(() {
@@ -89,7 +102,10 @@ void main() {
     RepositorioCadernetaLocal.instancia = null;
     SeletorFotoPerfilNativo.redefinirParaTestes();
     ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
+    ControladorExploracaoClimaBeta.instancia.restaurarPadraoEmMemoria();
+    ModalConfirmacaoSaida.resetarSessaoParaTestes();
     ServicoClimaAltimetria.redefinirParaTestes();
+    GoogleMapsFlutterPlatform.instance = plataformaMapaOriginal;
     excluirDiretorioTemporarioSeguro(tempDir);
   });
 
@@ -240,7 +256,9 @@ void main() {
         );
 
         final navKeySmoke = GlobalKey<NavigatorState>();
+        final termosAceitos = ValueNotifier<bool>(false);
         final geracaoArvoreRaiz = ValueNotifier<int>(0);
+        addTearDown(termosAceitos.dispose);
         addTearDown(geracaoArvoreRaiz.dispose);
 
         await tester.pumpWidget(
@@ -257,18 +275,41 @@ void main() {
                   themeMode: ThemeMode.dark,
                   theme: construirTemaClaro().copyWith(platform: plataforma),
                   darkTheme: construirTemaEscuro().copyWith(platform: plataforma),
-                  home: ValueListenableBuilder<int>(
-                    valueListenable: geracaoArvoreRaiz,
-                    builder: (context, geracao, _) => PortaoContaExclusaoAgendada(
-                      key: ValueKey<int>(geracao),
-                      navigatorKey: navKeySmoke,
-                      servicoAutenticacao: servicoAuth,
-                      child: TreeNavigationWrapper(
-                        key: TreeNavigationWrapper.navKey,
-                        datasetRepo: datasetRepo,
-                        syncService: syncService,
-                      ),
-                    ),
+                  home: ValueListenableBuilder<bool>(
+                    valueListenable: termosAceitos,
+                    builder: (context, aceito, _) {
+                      if (!aceito) {
+                        return TermsOfUsePage(
+                          isUpdatingTerms: kLegalVersion > 1,
+                          onAccepted: () async {
+                            final p = await SharedPreferences.getInstance();
+                            await p.setInt(
+                              'accepted_legal_version',
+                              kLegalVersion,
+                            );
+                            await p.setString(
+                              'accepted_legal_timestamp',
+                              DateTime.now().toIso8601String(),
+                            );
+                            termosAceitos.value = true;
+                          },
+                        );
+                      }
+                      return ValueListenableBuilder<int>(
+                        valueListenable: geracaoArvoreRaiz,
+                        builder: (context, geracao, _) =>
+                            PortaoContaExclusaoAgendada(
+                              key: ValueKey<int>(geracao),
+                              navigatorKey: navKeySmoke,
+                              servicoAutenticacao: servicoAuth,
+                              child: TreeNavigationWrapper(
+                                key: TreeNavigationWrapper.navKey,
+                                datasetRepo: datasetRepo,
+                                syncService: syncService,
+                              ),
+                            ),
+                      );
+                    },
                   ),
                 ),
               ),
@@ -331,17 +372,25 @@ void main() {
     expect(
       relatorioServidor['etapas'],
       containsAll(<String>[
+        'termos_legais_aceitos_ui',
         'termos_legais_aceitos',
         'croqui_protobuf_aberto',
         'indice_dinamico_e_previsao_validados',
+        'modo_padrao_classico_sem_clima_beta_ui',
         'atalho_configuracoes_e_idioma_login_ui',
+        'onboarding_otp_cancelado_sem_perfil_ui',
         'login_magic_code_otp_ui_concluido',
         'login_apple_ui_validado',
-        'login_google_nativo_ui_concluido',
-        'foto_perfil_upload_storage_ui',
-        'perfil_editado_modal_ui_sincronizado',
         'arvore_ui_navegada',
+        'isolamento_multiusuario_offline_otp_google_ui',
+        'login_google_nativo_ui_concluido',
+        'retorno_contextual_pos_login_via_ui',
+        'foto_perfil_upload_storage_ui',
+        'foto_perfil_removida_delete_r2_ui',
+        'perfil_editado_modal_ui_sincronizado',
+        'tentativa_sem_voto_quorum_2_de_3_ui',
         'cadena_voto_e_beta_modal_ui_registrados',
+        'quorum_consenso_3_de_3_atingido_ui',
         'consenso_estatico_sem_pilulas_via_ui',
         'comentario_editado_modal_ui',
         'comentario_excluido_pelo_autor_ui',
@@ -350,7 +399,9 @@ void main() {
         'alerta_waze_outbox_e_confirmacao_ui',
         'bolha_alerta_mapa_interativo_confirmada_ui',
         'meu_alerta_excluido_caderneta_ui',
+        'crud_cadena_caderneta_ui',
         'agendamento_exclusao_e_ocultacao_ui',
+        'sair_conta_offline_portao_carencia_ui',
         'portao_carencia_persistido_offline_ui',
         'cancelamento_exclusao_restaurado_ui',
         'caderneta_alertas_refresh_e_exclusao_ui',

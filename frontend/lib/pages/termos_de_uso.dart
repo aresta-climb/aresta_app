@@ -363,6 +363,7 @@ class _TermsOfUsePageState extends State<TermsOfUsePage> {
                           Column(
                             children: [
                               CheckboxListTile(
+                                key: const Key('checkbox_aceite_termos'),
                                 title: Text(
                                   context.textos.legal.concordoCheckbox,
                                   style: const TextStyle(
@@ -387,6 +388,7 @@ class _TermsOfUsePageState extends State<TermsOfUsePage> {
                                 width: double.infinity,
                                 height: 50,
                                 child: FilledButton(
+                                  key: const Key('btn_aceitar_termos'),
                                   onPressed: _viewModel.aceitoMarcado
                                       ? () {
                                           _viewModel.registrarAceiteTermos();

@@ -251,5 +251,56 @@ void main() {
         });
       },
     );
+
+    testWidgets(
+      'tocarTextoContendo rola até o texto visível, dispara toque físico e lança StateError no timeout',
+      (WidgetTester tester) async {
+        var clubeSelecionado = false;
+        final piloto = PilotoArvoreUiSmoke();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: ListView(
+                children: [
+                  const Offstage(
+                    offstage: true,
+                    child: Text('CBME oculto'),
+                  ),
+                  const TickerMode(
+                    enabled: false,
+                    child: Text('CBME pausado'),
+                  ),
+                  const SizedBox(height: 1200),
+                  ListTile(
+                    title: const Text(
+                      'CBME — Confederação Brasileira de Montanhismo e Escalada',
+                    ),
+                    onTap: () => clubeSelecionado = true,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        await tester.runAsync(() async {
+          await piloto.tocarTextoContendo(
+            'CBME',
+            esperaPosToque: const Duration(milliseconds: 40),
+          );
+          expect(clubeSelecionado, isTrue);
+
+          await expectLater(
+            () => piloto.tocarTextoContendo(
+              'CLUBE_INEXISTENTE',
+              timeout: const Duration(milliseconds: 90),
+            ),
+            throwsStateError,
+          );
+        });
+      },
+    );
   });
 }

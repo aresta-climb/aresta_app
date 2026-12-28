@@ -6,14 +6,13 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../aresta_api/openapi/generated/dart/identidade_perfil.dart';
+import '../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../constants/constantes_rede.dart';
-import '../../constants/legal_version.g.dart';
 import '../../data/modelos/interacao_via.dart';
-import '../../idioma/controlador_idioma_app.dart';
 import '../../navigation/arvore_navegacao.dart';
 import '../../navigation/funcoes_navegacao.dart';
 import '../../navigation/wrapper_navegacao_arvore.dart';
+import '../../utils/formatador_escalada.dart';
 import '../autenticacao/servico_autenticacao.dart';
 import '../caderneta/repositorio_caderneta.dart';
 import '../comunidade/repositorio_interacoes_via.dart';
@@ -23,6 +22,7 @@ import '../http/sync_dinamico_service.dart';
 import '../http/sync_service.dart';
 import '../repositorio_dataset.dart';
 import 'configuracao_smoke_ci.dart';
+import 'etapas_conta_e_catalogo_smoke.dart';
 import 'piloto_arvore_ui_smoke.dart';
 import 'verificador_invariantes_servidor_smoke.dart';
 
@@ -92,6 +92,18 @@ class ExecutorJornadaSmoke {
     throw StateError(mensagem);
   }
 
+  Future<void> _voltarParaHomeEncerrandoCroquiOnline() async {
+    _executarSeContextoMontado(AppNav.home);
+    await _aguardarFrameUi();
+    await pilotoUi.bombarDurante(const Duration(milliseconds: 300));
+    if (pilotoUi.existeElementoVisivelPorKey('btn_sair_sem_salvar_guardiao')) {
+      await pilotoUi.tocarPorKey('btn_sair_sem_salvar_guardiao');
+      await _aguardarFrameUi();
+      await pilotoUi.bombarDurante(const Duration(milliseconds: 300));
+    }
+    await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');
+  }
+
   /// Executa todas as etapas e envia o relatório final para `/__smoke__/relatorio`.
   Future<Map<String, dynamic>> executarEEnviarRelatorio() async {
     final etapas = <String>[];
@@ -144,11 +156,12 @@ class ExecutorJornadaSmoke {
       '[SmokeCI] 1. Registrando aceite dos Termos Legais e inicializando caderneta...',
     );
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt('accepted_legal_version', kLegalVersion);
-    await prefs.setString(
-      'accepted_legal_timestamp',
-      DateTime.utc(2026, 11, 21).toIso8601String(),
+    await EtapasContaECatalogoSmoke.aceitarTermosLegaisSeMontados(
+      pilotoUi: pilotoUi,
+      prefs: prefs,
+      etapas: etapas,
     );
+
     await prefs.setInt('cached_data_version', NetworkConstants.kDataVersion);
     await repositorioCaderneta.inicializar();
     etapas.add('termos_legais_aceitos');
@@ -189,168 +202,107 @@ class ExecutorJornadaSmoke {
     final setor = pico.setoresOuGrupos.first.setor.conteudo;
     final escalada = setor.escaladas.first;
 
+    await EtapasContaECatalogoSmoke.validarModoPadraoClassicoAntesDoBeta(
+      idCroquiSmoke: idCroquiSmoke,
+      croqui: croqui,
+      pico: pico,
+      pilotoUi: pilotoUi,
+      aguardarFrameUi: _aguardarFrameUi,
+      executarEmContexto: _executarSeContextoMontado,
+      voltarParaHomeEncerrandoCroquiOnline: _voltarParaHomeEncerrandoCroquiOnline,
+      etapas: etapas,
+    );
+    await EtapasContaECatalogoSmoke.executarConfiguracoesOtpClubeEOutboxIsolado(
+      configuracao: configuracao,
+      codigoOtpSmoke: codigoOtpSmoke,
+      croqui: croqui,
+      pico: pico,
+      setor: setor,
+      escalada: escalada,
+      servicoAutenticacao: servicoAutenticacao,
+      repositorioInteracoes: repositorioInteracoes,
+      pilotoUi: pilotoUi,
+      aguardarFrameUi: _aguardarFrameUi,
+      executarEmContexto: _executarSeContextoMontado,
+      etapas: etapas,
+    );
+    await EtapasContaECatalogoSmoke.executarLoginAppleEGoogleContextualComAvatar(
+      configuracao: configuracao,
+      idCroquiSmoke: idCroquiSmoke,
+      croqui: croqui,
+      pico: pico,
+      setor: setor,
+      escalada: escalada,
+      codigoGrauOficial: obterCodigoGrauOficial(escalada),
+      servicoAutenticacao: servicoAutenticacao,
+      repositorioInteracoes: repositorioInteracoes,
+      pilotoUi: pilotoUi,
+      aguardarFrameUi: _aguardarFrameUi,
+      executarEmContexto: _executarSeContextoMontado,
+      aguardarInvarianteAssincrona: _aguardarInvarianteAssincrona,
+      etapas: etapas,
+    );
+    await _executarQuorumTentativaCadenaComentariosEAlertas(
+      croqui,
+      setor,
+      escalada,
+      etapas,
+    );
+    await _executarCadernetaRefreshEExclusao(escalada, etapas);
+  }
+
+  Future<void> _executarQuorumTentativaCadenaComentariosEAlertas(
+    Croqui croqui,
+    Setor setor,
+    Escalada escalada,
+    List<String> etapas,
+  ) async {
     AppLogger.instance.logInfo(
-      '[SmokeCI] 3. Validando atalho de configurações/idioma e Magic Code OTP na UI real...',
+      '[SmokeCI] 6. Validando quórum 2/3 -> Tentativa sem voto -> Cadena com voto +1 (3/3) na ViaPage...',
     );
-    await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');
-    await pilotoUi.bombarDurante(const Duration(milliseconds: 250));
-    await pilotoUi.tocarPorKey('btn_nav_perfil');
-    await pilotoUi.tocarPorKey('btn_abrir_configuracoes_login');
-    await pilotoUi.aguardarElementoPorKey('cartao_preferencia_idioma');
-    await pilotoUi.tocarPorKey('chip_config_idioma_en');
+    await repositorioInteracoes.sincronizarEscalada(
+      escalada.uid,
+      picoId: idCroquiSmoke,
+      codigoGrauOficial: obterCodigoGrauOficial(escalada),
+    );
+    await pilotoUi.bombarDurante(const Duration(milliseconds: 220));
+    final dadosQuorum2 = repositorioInteracoes.obterDadosEscalada(escalada.uid);
     _exigirInvariante(
-      ControladorIdiomaApp.instancia.idiomaAtual == IdiomaApp.ingles,
-      'Alternância para idioma inglês nas Configurações não atualizou ControladorIdiomaApp.',
+      dadosQuorum2.consensoGrau.totalVotos == 2 &&
+          !dadosQuorum2.consensoGrau.possuiConsensoMinimo &&
+          !pilotoUi.existeElementoVisivelPorKey('anel_consenso_grau_via') &&
+          !pilotoUi.existeElementoVisivelPorKey('grafico_distribuicao_grau_via'),
+      'Com 2 votos de terceiros, consenso deve permanecer em formação (2/3) sem anel nem gráfico.',
     );
-    await pilotoUi.tocarPorKey('chip_config_idioma_pt');
-    _exigirInvariante(
-      ControladorIdiomaApp.instancia.idiomaAtual == IdiomaApp.portugues,
-      'Retorno para idioma português nas Configurações falhou.',
-    );
-    await pilotoUi.tocarPorKey('switch_exploracao_clima_beta');
-    _executarSeContextoMontado(AppNav.back);
-    await pilotoUi.aguardarElementoPorKey('campo_login_email');
-    etapas.add('atalho_configuracoes_e_idioma_login_ui');
 
-    await pilotoUi.digitarPorKey(
-      'campo_login_email',
-      'smoke.otp@arestaclimb.com',
-    );
-    await pilotoUi.tocarPorKey('btn_enviar_codigo_otp');
-    await pilotoUi.aguardarElementoPorKey('campo_login_codigo_otp');
-    await pilotoUi.digitarPorKey('campo_login_codigo_otp', codigoOtpSmoke);
-    await pilotoUi.tocarPorKey('btn_confirmar_codigo_otp');
-    await pilotoUi.aguardarElementoPorKey('campo_editar_perfil_nome');
-    await pilotoUi.digitarPorKey(
-      'campo_editar_perfil_nome',
-      'Escalador Smoke CI',
-    );
-    await pilotoUi.tocarPorKey('btn_salvar_editar_perfil');
-    await pilotoUi.aguardarElementoPorKey('item_menu_sair');
-    _exigirInvariante(
-      servicoAutenticacao.estaAutenticado,
-      'Perfil não ficou autenticado após confirmar Magic Code OTP.',
-    );
-    await pilotoUi.tocarPorKey('item_menu_sair');
-    await pilotoUi.tocarPorKey('btn_confirmar_saida');
-    await pilotoUi.aguardarAusenciaPorKey('item_menu_sair');
-    await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');
-    _exigirInvariante(
-      !servicoAutenticacao.estaAutenticado,
-      'Sessão continuou ativa após confirmar saída no diálogo.',
-    );
-    etapas.add('login_magic_code_otp_ui_concluido');
-
-    AppLogger.instance.logInfo(
-      '[SmokeCI] 4. Validando provedor Apple por plataforma...',
-    );
-    await pilotoUi.tocarPorKey('btn_nav_perfil');
-    await pilotoUi.aguardarElementoPorKey('btn_login_google');
-    var ehIos = false;
-    _executarSeContextoMontado((ctx) {
-      ehIos = Theme.of(ctx).platform == TargetPlatform.iOS;
-    });
-    if (ehIos) {
-      _exigirInvariante(
-        pilotoUi.existeElementoVisivelPorKey('btn_login_apple'),
-        'Botão Continuar com a Apple deve ficar visível no iOS.',
-      );
-      await pilotoUi.tocarPorKey('btn_login_apple');
-      await pilotoUi.aguardarElementoPorKey('item_menu_sair');
-      _exigirInvariante(
-        servicoAutenticacao.estaAutenticado,
-        'Perfil não ficou autenticado após login com Apple.',
-      );
-      await pilotoUi.tocarPorKey('item_menu_sair');
-      await pilotoUi.tocarPorKey('btn_confirmar_saida');
-      await pilotoUi.aguardarAusenciaPorKey('item_menu_sair');
-      await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');
-      await pilotoUi.tocarPorKey('btn_nav_perfil');
-      await pilotoUi.aguardarElementoPorKey('btn_login_google');
-    } else {
-      _exigirInvariante(
-        !pilotoUi.existeElementoVisivelPorKey('btn_login_apple'),
-        'Botão Continuar com a Apple deve permanecer oculto no Android.',
-      );
-    }
-    etapas.add('login_apple_ui_validado');
-
-    AppLogger.instance.logInfo(
-      '[SmokeCI] 5. Executando login Google nativo, upload de foto e edição de perfil na UI...',
-    );
-    await pilotoUi.tocarPorKey('btn_login_google');
-    await pilotoUi.aguardarElementoPorKey('btn_editar_perfil_hub');
-    _exigirInvariante(
-      servicoAutenticacao.estaAutenticado,
-      'Perfil não ficou autenticado após entrarComGoogle().',
-    );
-    etapas.add('login_google_nativo_ui_concluido');
-
-    await pilotoUi.tocarPorKey('btn_editar_perfil_hub');
-    await pilotoUi.tocarPorKey('btn_alterar_foto_dialogo');
-    await pilotoUi.aguardarElementoPorKey('btn_usar_avatar_padrao_dialogo');
-    await pilotoUi.digitarPorKey(
-      'campo_editar_perfil_nome',
-      'Escalador Smoke Validado',
-    );
-    await pilotoUi.tocarPorKey('btn_salvar_editar_perfil');
-    await pilotoUi.aguardarAusenciaPorKey('btn_salvar_editar_perfil');
-    await _aguardarInvarianteAssincrona(
-      () =>
-          extrairEnderecoMidiaPerfilDeUrl(
-            servicoAutenticacao.obterPerfil().fotoUrl ?? '',
-          ) !=
-          null,
-      'Upload de foto de perfil via DialogoEditarPerfil não gerou URL pública válida no Cloudflare R2.',
-    );
-    etapas.add('foto_perfil_upload_storage_ui');
-
-    await _aguardarInvarianteAssincrona(
-      () =>
-          servicoAutenticacao.obterPerfil().autorNomePublico ==
-          'Escalador Smoke Validado',
-      'Falha ao atualizar nome público remoto pelo DialogoEditarPerfil.',
-    );
-    await pilotoUi.tocarPorKey('btn_voltar_hub_perfil');
-    await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');
-    etapas.add('perfil_editado_modal_ui_sincronizado');
-
-    AppLogger.instance.logInfo(
-      '[SmokeCI] 6. Navegando (Pico -> Setor -> Via), abrindo ModalRegistroCadena e validando consenso estático...',
-    );
-    _executarSeContextoMontado(
-      (ctx) =>
-          AppNav.toPico(ctx, pico: pico, croqui: croqui, cragId: croqui.id),
-    );
-    await _aguardarFrameUi();
-    await pilotoUi.bombarDurante(const Duration(milliseconds: 160));
-    _executarSeContextoMontado(
-      (ctx) => AppNav.toSetor(
-        ctx,
-        setor: setor,
-        pico: pico,
-        croqui: croqui,
-        cragId: croqui.id,
-      ),
-    );
-    await _aguardarFrameUi();
-    await pilotoUi.bombarDurante(const Duration(milliseconds: 160));
-    _executarSeContextoMontado(
-      (ctx) => AppNav.toVia(
-        ctx,
-        escalada: escalada,
-        setor: setor,
-        pico: pico,
-        croqui: croqui,
-        cragId: croqui.id,
-      ),
-    );
-    await _aguardarFrameUi();
-    await pilotoUi.aguardarElementoPorKey('bolha_alerta_FAUNA');
-    await pilotoUi.bombarDurante(const Duration(milliseconds: 450));
-    etapas.add('arvore_ui_navegada');
-
+    // 6a. Registrar Tentativa (sem voto de grau) mantendo quórum 2/3
     await pilotoUi.tocarPorKey('btn_registrar_cadena');
+    await pilotoUi.tocarPorKey('chip_estilo_ascensao_tentativa');
+    await pilotoUi.aguardarElementoPorKey('aviso_voto_somente_cadena');
+    _exigirInvariante(
+      !pilotoUi.existeElementoVisivelPorKey('chip_delta_grau_1'),
+      'Modal de Tentativa não deve exibir chips de voto de grau.',
+    );
+    await pilotoUi.digitarPorKey(
+      'campo_notas_privadas',
+      'Tentativa inicial no Smoke CI',
+    );
+    await pilotoUi.tocarPorKey('btn_salvar_cadena');
+    await pilotoUi.aguardarAusenciaPorKey('btn_salvar_cadena');
+    final dadosAposTentativa = repositorioInteracoes.obterDadosEscalada(
+      escalada.uid,
+    );
+    _exigirInvariante(
+      repositorioCaderneta.cadenasNotifier.value.any((c) => !c.isCadena) &&
+          dadosAposTentativa.consensoGrau.totalVotos == 2 &&
+          !pilotoUi.existeElementoVisivelPorKey('grafico_distribuicao_grau_via'),
+      'Salvar Tentativa não deve enviar voto de grau nem liberar quórum 3/3.',
+    );
+    etapas.add('tentativa_sem_voto_quorum_2_de_3_ui');
+
+    // 6b. Registrar Cadena (Trabalhado) com voto +1 e beta atingindo quórum 3/3
+    await pilotoUi.tocarPorKey('btn_registrar_cadena');
+    await pilotoUi.tocarPorKey('chip_estilo_ascensao_trabalhado');
     await pilotoUi.tocarPorKey('chip_delta_grau_1');
     await pilotoUi.digitarPorKey(
       'campo_comentario_publico_cadena',
@@ -358,6 +310,8 @@ class ExecutorJornadaSmoke {
     );
     await pilotoUi.tocarPorKey('btn_salvar_cadena');
     await pilotoUi.aguardarAusenciaPorKey('btn_salvar_cadena');
+    await pilotoUi.aguardarElementoPorKey('anel_consenso_grau_via');
+    await pilotoUi.aguardarElementoPorKey('grafico_distribuicao_grau_via');
 
     final melhor = repositorioCaderneta.obterMelhorAscensao(escalada.uid);
     final estatisticas = repositorioCaderneta.calcularEstatisticas();
@@ -369,11 +323,13 @@ class ExecutorJornadaSmoke {
       'Cadena salva pelo modal não foi contabilizada na caderneta.',
     );
     _exigirInvariante(
-      dadosAposCadena.consensoGrau.possuiVotos &&
+      dadosAposCadena.consensoGrau.possuiConsensoMinimo &&
+          dadosAposCadena.consensoGrau.totalVotos == 3 &&
           dadosAposCadena.comentarios.isNotEmpty,
-      'Voto de grau e comentário público não apareceram na ViaPage.',
+      'Voto de grau (quórum 3/3) e comentário público não apareceram na ViaPage.',
     );
     etapas.add('cadena_voto_e_beta_modal_ui_registrados');
+    etapas.add('quorum_consenso_3_de_3_atingido_ui');
 
     _exigirInvariante(
       !pilotoUi.existeElementoVisivelPorKey('pilula_voto_grau_0') &&
@@ -450,16 +406,8 @@ class ExecutorJornadaSmoke {
     await pilotoUi.aguardarElementoPorKey('btn_reportar_alerta_via');
     await pilotoUi.bombarDurante(const Duration(milliseconds: 450));
 
-    final respFalha = await ClienteHttpAresta.instancia.post(
-      configuracao.uriBase.replace(
-        path: '/__smoke__/falhar-proxima-escrita-fila',
-      ),
-      headers: const <String, String>{'Content-Type': 'application/json'},
-      body: jsonEncode(<String, dynamic>{'quantidade': 1}),
-    );
-    _exigirInvariante(
-      respFalha.statusCode == 200,
-      'Falha ao armar simulação offline 503 no ServidorSmokeCi.',
+    await VerificadorInvariantesServidorSmoke.armarFalhaProximaEscritaFila(
+      configuracao,
     );
 
     await pilotoUi.tocarPorKey('btn_reportar_alerta_via');
@@ -475,6 +423,7 @@ class ExecutorJornadaSmoke {
     await repositorioInteracoes.sincronizarEscalada(
       escalada.uid,
       picoId: idCroquiSmoke,
+      codigoGrauOficial: obterCodigoGrauOficial(escalada),
     );
     await pilotoUi.bombarDurante(const Duration(milliseconds: 120));
 
@@ -513,25 +462,25 @@ class ExecutorJornadaSmoke {
       'Ciclo de confirmação +1 no MapaInterativoPage ou preservação do alerta após Desfazer falhou.',
     );
     etapas.add('alerta_waze_outbox_e_confirmacao_ui');
+  }
 
+  Future<void> _executarCadernetaRefreshEExclusao(
+    Escalada escalada,
+    List<String> etapas,
+  ) async {
     AppLogger.instance.logInfo(
-      '[SmokeCI] 9. Validando CadernetaPage, exclusão de alerta próprio, refresh_token e exclusão de conta...',
+      '[SmokeCI] 9. Validando CadernetaPage (CRUD cadena + exclusão alerta próprio), refresh_token e exclusão de conta...',
     );
-    _executarSeContextoMontado(AppNav.home);
-    await _aguardarFrameUi();
+    await _voltarParaHomeEncerrandoCroquiOnline();
     await pilotoUi.bombarDurante(const Duration(milliseconds: 300));
-    if (pilotoUi.existeElementoVisivelPorKey('btn_sair_sem_salvar_guardiao')) {
-      await pilotoUi.tocarPorKey('btn_sair_sem_salvar_guardiao');
-      await _aguardarFrameUi();
-      await pilotoUi.bombarDurante(const Duration(milliseconds: 300));
-    }
-    await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');
-    await pilotoUi.bombarDurante(const Duration(milliseconds: 400));
     await pilotoUi.tocarPorKey('btn_nav_perfil');
     await pilotoUi.tocarPorKey('item_menu_minha_caderneta');
     await pilotoUi.aguardarElementoPorKey('item_meu_alerta_altFaunaSmk001');
 
-    final alertaProprioUid = alertasFinais
+    // 9a. Excluir alerta próprio em Meus Alertas
+    final alertaProprioUid = repositorioInteracoes
+        .obterDadosEscalada(escalada.uid)
+        .alertasAtivos
         .firstWhere(
           (a) => a.categoria == CategoriaAlertaSeguranca.rochaAgarraInstavel,
         )
@@ -551,6 +500,38 @@ class ExecutorJornadaSmoke {
       'Exclusão do próprio alerta na CadernetaPage não removeu o alerta ativo.',
     );
     etapas.add('meu_alerta_excluido_caderneta_ui');
+
+    // 9b. Editar e excluir tentativa no histórico da CadernetaPage preservando a cadena real
+    final tentativaId = repositorioCaderneta.cadenasNotifier.value
+        .firstWhere((c) => !c.isCadena)
+        .id;
+    await pilotoUi.tocarPorKey('btn_editar_cadena_$tentativaId');
+    await pilotoUi.aguardarElementoPorKey('campo_notas_privadas');
+    await pilotoUi.digitarPorKey(
+      'campo_notas_privadas',
+      'Tentativa revisada na Caderneta',
+    );
+    await pilotoUi.tocarPorKey('btn_salvar_cadena');
+    await pilotoUi.aguardarAusenciaPorKey('btn_salvar_cadena');
+    await _aguardarInvarianteAssincrona(
+      () => repositorioCaderneta.cadenasNotifier.value.any(
+        (c) =>
+            c.id == tentativaId &&
+            c.notasPrivadas == 'Tentativa revisada na Caderneta',
+      ),
+      'Edição da tentativa pela CadernetaPage não atualizou notasPrivadas.',
+    );
+
+    await pilotoUi.tocarPorKey('btn_excluir_cadena_$tentativaId');
+    await pilotoUi.tocarPorKey('btn_confirmar_exclusao');
+    await pilotoUi.aguardarAusenciaPorKey('btn_confirmar_exclusao');
+    await pilotoUi.aguardarAusenciaPorKey('item_historico_cadena_$tentativaId');
+    _exigirInvariante(
+      !repositorioCaderneta.cadenasNotifier.value.any((c) => c.id == tentativaId) &&
+          repositorioCaderneta.calcularEstatisticas().totalCadenas >= 1,
+      'Exclusão da tentativa na CadernetaPage falhou ou afetou a cadena real.',
+    );
+    etapas.add('crud_cadena_caderneta_ui');
 
     final perfilRenovado = await servicoAutenticacao
         .garantirSessaoEPerfilSincronizados(forcarRenovacaoToken: true);

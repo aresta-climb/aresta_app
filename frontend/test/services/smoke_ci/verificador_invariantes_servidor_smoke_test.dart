@@ -23,6 +23,7 @@ void main() {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(server.close);
       var modoOffline = false;
+      var falhasFilaArmadas = 0;
       server.listen((req) async {
         if (req.uri.path == '/__smoke__/estado-exclusao') {
           req.response
@@ -34,6 +35,12 @@ void main() {
               jsonDecode(await utf8.decoder.bind(req).join())
                   as Map<String, dynamic>;
           modoOffline = body['offline'] as bool;
+          req.response.statusCode = 200;
+        } else if (req.uri.path == '/__smoke__/falhar-proxima-escrita-fila') {
+          final body =
+              jsonDecode(await utf8.decoder.bind(req).join())
+                  as Map<String, dynamic>;
+          falhasFilaArmadas = body['quantidade'] as int;
           req.response.statusCode = 200;
         } else {
           req.response.statusCode = 401;
@@ -57,6 +64,12 @@ void main() {
         true,
       );
       expect(modoOffline, isTrue);
+
+      await VerificadorInvariantesServidorSmoke.armarFalhaProximaEscritaFila(
+        cfg,
+        quantidade: 2,
+      );
+      expect(falhasFilaArmadas, equals(2));
 
       await VerificadorInvariantesServidorSmoke.validarGetAnonimoInteracoesBloqueado(
         cfg,

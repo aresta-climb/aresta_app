@@ -248,6 +248,7 @@ class _CorpoDetalhesViaState extends State<CorpoDetalhesVia> {
         );
       },
       aoSolicitarEdicao: () {
+        if (!mounted) return;
         exibirModalReportarAlertaVia(
           context,
           alertaInicial: alerta,
@@ -267,6 +268,7 @@ class _CorpoDetalhesViaState extends State<CorpoDetalhesVia> {
         );
       },
       aoSolicitarExclusao: () async {
+        if (!mounted) return;
         final confirmado = await exibirDialogoConfirmarExclusaoInteracao(
           context,
           ehAlerta: true,

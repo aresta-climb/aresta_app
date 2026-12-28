@@ -32,6 +32,7 @@ void main() {
 
   group('OrquestradorSmokePacote', () {
     test('executarAndroid valida AAB, Cold Start do universal.apk e jornada ponta a ponta', () async {
+      expect(OrquestradorSmokePacote().timeoutJornada, const Duration(seconds: 210));
       final aab = criarZip('app-release.aab', <String, List<int>>{
         'base/dex/classes.dex': utf8.encode('dex_limpo'),
         'base/lib/arm64-v8a/libapp.so': utf8.encode('so_app'),

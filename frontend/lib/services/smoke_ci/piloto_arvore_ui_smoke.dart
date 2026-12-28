@@ -180,19 +180,49 @@ class PilotoArvoreUiSmoke {
       elemento = await aguardarElementoPorKey(valorKey);
     }
 
-    final caixa = _encontrarRenderBox(elemento)!;
-    final centroGlobal = caixa.localToGlobal(caixa.size.center(Offset.zero));
-    final pointerId = _proximoPonteiro++;
-    GestureBinding.instance.handlePointerEvent(
-      PointerAddedEvent(pointer: pointerId, position: centroGlobal),
-    );
-    GestureBinding.instance.handlePointerEvent(
-      PointerDownEvent(pointer: pointerId, position: centroGlobal),
-    );
-    GestureBinding.instance.handlePointerEvent(
-      PointerUpEvent(pointer: pointerId, position: centroGlobal),
-    );
-    await bombarDurante(esperaPosToque);
+    await _dispararToqueNoElemento(elemento, esperaPosToque: esperaPosToque);
+  }
+
+  /// Localiza o primeiro widget [Text] visível cujo conteúdo contenha [trecho],
+  /// garante visibilidade em rolagem e dispara um toque físico em seu centro.
+  ///
+  /// Utiliza checagem de tipo compilada (`el.widget is Text`), permanecendo 100%
+  /// funcional em binários compilados com `--release --obfuscate`.
+  Future<void> tocarTextoContendo(
+    String trecho, {
+    Duration timeout = const Duration(seconds: 8),
+    Duration esperaPosToque = const Duration(milliseconds: 380),
+  }) async {
+    final limite = DateTime.now().add(timeout);
+    var ciclosSemEncontrar = 0;
+    Element? elemento;
+    while (DateTime.now().isBefore(limite)) {
+      elemento = _encontrarElementoTextoVisivel(trecho);
+      if (elemento != null) {
+        break;
+      }
+      ciclosSemEncontrar++;
+      if (ciclosSemEncontrar % 4 == 0) {
+        _rolarScrollablesAtivosParaRevelar();
+      }
+      await avancarQuadro();
+      await Future<void>.delayed(const Duration(milliseconds: 16));
+    }
+    if (elemento == null) {
+      throw StateError(
+        'Nenhum widget Text contendo "$trecho" foi encontrado após ${timeout.inMilliseconds}ms.',
+      );
+    }
+    if (Scrollable.maybeOf(elemento) != null) {
+      await Scrollable.ensureVisible(
+        elemento,
+        duration: Duration.zero,
+        alignment: 0.25,
+      );
+      await avancarQuadro();
+      elemento = _encontrarElementoTextoVisivel(trecho) ?? elemento;
+    }
+    await _dispararToqueNoElemento(elemento, esperaPosToque: esperaPosToque);
   }
 
   /// Aguarda uma [SnackBarAction] visível na árvore (ex.: botão *"Desfazer"*) e dispara um toque físico em seu centro.
@@ -219,7 +249,17 @@ class PilotoArvoreUiSmoke {
       );
     }
 
-    final caixa = _encontrarRenderBox(elementoAcao)!;
+    await _dispararToqueNoElemento(
+      elementoAcao,
+      esperaPosToque: esperaPosToque,
+    );
+  }
+
+  Future<void> _dispararToqueNoElemento(
+    Element elemento, {
+    required Duration esperaPosToque,
+  }) async {
+    final caixa = _encontrarRenderBox(elemento)!;
     final centroGlobal = caixa.localToGlobal(caixa.size.center(Offset.zero));
     final pointerId = _proximoPonteiro++;
     GestureBinding.instance.handlePointerEvent(
@@ -232,6 +272,34 @@ class PilotoArvoreUiSmoke {
       PointerUpEvent(pointer: pointerId, position: centroGlobal),
     );
     await bombarDurante(esperaPosToque);
+  }
+
+  Element? _encontrarElementoTextoVisivel(String trecho) {
+    final raiz = WidgetsBinding.instance.rootElement;
+    if (raiz == null) return null;
+
+    Element? encontrado;
+    void visitar(Element el) {
+      if (encontrado != null) return;
+      final widget = el.widget;
+      if (widget is Offstage && widget.offstage) {
+        return;
+      }
+      if (widget is TickerMode && !widget.enabled) {
+        return;
+      }
+      if (widget is Text && (widget.data?.contains(trecho) ?? false)) {
+        final box = _encontrarRenderBox(el);
+        if (box != null && box.hasSize && !box.size.isEmpty) {
+          encontrado = el;
+          return;
+        }
+      }
+      el.visitChildren(visitar);
+    }
+
+    visitar(raiz);
+    return encontrado;
   }
 
   Element? _encontrarElementoSnackBarActionVisivel() {
