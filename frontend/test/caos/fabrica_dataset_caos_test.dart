@@ -7,17 +7,24 @@ import 'package:frontend/data/modelos/interacao_via.dart';
 import 'package:frontend/i18n/generated/strings.g.dart';
 import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/pages/caderneta.dart';
+import 'package:frontend/pages/configuracoes.dart';
+import 'package:frontend/pages/conta_exclusao_agendada.dart';
 import 'package:frontend/pages/explorar.dart';
 import 'package:frontend/pages/home.dart';
+import 'package:frontend/pages/hub_perfil_caderneta.dart';
 import 'package:frontend/pages/login.dart';
+import 'package:frontend/pages/mapa_global.dart';
 import 'package:frontend/pages/mapa_interativo.dart';
+import 'package:frontend/pages/termos_de_uso.dart';
 import 'package:frontend/pages/via.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/clima/servico_clima_altimetria.dart';
 import 'package:frontend/services/comunidade/repositorio_interacoes_via.dart';
 import 'package:frontend/services/midia/seletor_foto_perfil.dart';
+import 'package:frontend/services/preferencias/controlador_exploracao_clima_beta.dart';
 import 'package:frontend/utils/gerador_uid.dart';
+import 'package:frontend/widgets/portao_conta_exclusao_agendada.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import '../fakes/seletor_foto_perfil_fake.dart';
 import '../fakes/plataforma_lancador_url_fake.dart';
@@ -230,8 +237,15 @@ void main() {
         var viuMapa = false;
         var viuCaderneta = false;
         var viuExplorar = false;
+        var viuHubPerfil = false;
+        var viuConfiguracoes = false;
+        var viuMapaGlobal = false;
+        var viuCarencia = false;
+        var viuTermos = false;
+        var viuGloboBetaAtivo = false;
+        var viuGloboBetaInativo = false;
 
-        for (var seed = 1; seed <= 12; seed++) {
+        for (var seed = 1; seed <= 14; seed++) {
           final res = await motor.executarSessao(
             seed: seed,
             dataset: TipoDatasetCaos.normal,
@@ -240,7 +254,18 @@ void main() {
           expect(res.teveFalha, isFalse, reason: 'Falha na montagem da seed $seed: ${res.excecao}');
           await tester.pump(const Duration(milliseconds: 50));
 
-          if (find.byType(ViaPage, skipOffstage: true).evaluate().isNotEmpty) {
+          if (ControladorExploracaoClimaBeta.instancia.ativo) {
+            viuGloboBetaAtivo = true;
+          } else {
+            viuGloboBetaInativo = true;
+          }
+
+          if (find.byType(TermsOfUsePage, skipOffstage: true).evaluate().isNotEmpty) {
+            viuTermos = true;
+          } else if (find.byType(PaginaContaExclusaoAgendada, skipOffstage: true).evaluate().isNotEmpty) {
+            viuCarencia = true;
+            expect(find.byType(PortaoContaExclusaoAgendada), findsOneWidget);
+          } else if (find.byType(ViaPage, skipOffstage: true).evaluate().isNotEmpty) {
             viuVia = true;
           } else if (find.byType(MapaInterativoPage, skipOffstage: true).evaluate().isNotEmpty) {
             viuMapa = true;
@@ -248,6 +273,12 @@ void main() {
             viuLogin = true;
           } else if (find.byType(CadernetaPage, skipOffstage: true).evaluate().isNotEmpty) {
             viuCaderneta = true;
+          } else if (find.byType(HubPerfilCadernetaPage, skipOffstage: true).evaluate().isNotEmpty) {
+            viuHubPerfil = true;
+          } else if (find.byType(SettingsPage, skipOffstage: true).evaluate().isNotEmpty) {
+            viuConfiguracoes = true;
+          } else if (find.byType(MapaGlobalPage, skipOffstage: true).evaluate().isNotEmpty) {
+            viuMapaGlobal = true;
           } else if (find.byType(ExplorarPage, skipOffstage: true).evaluate().isNotEmpty) {
             viuExplorar = true;
           } else if (find.byType(HomePage, skipOffstage: true).evaluate().isNotEmpty) {
@@ -261,6 +292,13 @@ void main() {
         expect(viuMapa, isTrue);
         expect(viuCaderneta, isTrue);
         expect(viuExplorar, isTrue);
+        expect(viuHubPerfil, isTrue);
+        expect(viuConfiguracoes, isTrue);
+        expect(viuMapaGlobal, isTrue);
+        expect(viuCarencia, isTrue);
+        expect(viuTermos, isTrue);
+        expect(viuGloboBetaAtivo, isTrue);
+        expect(viuGloboBetaInativo, isTrue);
       },
     );
   });

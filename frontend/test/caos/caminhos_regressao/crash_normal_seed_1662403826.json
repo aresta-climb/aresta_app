@@ -1,0 +1,367 @@
+{
+  "seed": 1662403826,
+  "dataset": "normal",
+  "assinatura_falha": "FlutterError|framework.dart:5067",
+  "resumo_erro": "Looking up a deactivated widget's ancestor is unsafe.\nAt this point the state of the widget's element tree is no longer stable.\nTo safely refer to a widget's ancestor in its dispose() method, save a reference to the ancestor by calling dependOnInheritedWidgetOfExactType() in the widget's didChangeDependencies() method.",
+  "instrucoes_regressao": "1. Salve este JSON em frontend/test/caos/caminhos_regressao/crash_normal_seed_1662403826.json\n2. Reproduza localmente com: flutter test test/caos/regressao_caminhos_test.dart\n3. Corrija a causa raiz e mantenha o arquivo JSON commitado para evitar regressão.",
+  "passos_minimos": [
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "item_menu_minha_caderneta",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "alternarConectividade",
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "item_meu_alerta_altNormProt002",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "btn_reportar_alerta_via",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 309
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoEIcone",
+        "tipoWidget": "IconButton",
+        "iconeCodePoint": 62328,
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "InkWell",
+        "texto": "Setor Principal",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 84
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoEIcone",
+        "tipoWidget": "InkWell",
+        "iconeCodePoint": 62328,
+        "ocorrencia": 1
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "scroll",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "Scrollable",
+        "texto": "Deportivas (2)",
+        "ocorrencia": 0
+      },
+      "deslocamentoDx": 0.0,
+      "deslocamentoDy": 157.0,
+      "pumpAndSettle": false,
+      "pumpMs": 223
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "InkWell",
+        "texto": "Deportivas (2)",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "Tab",
+        "texto": "Bloques (1)",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 74
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoEIcone",
+        "tipoWidget": "IconButton",
+        "iconeCodePoint": 62328,
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoEIcone",
+        "tipoWidget": "InkWell",
+        "iconeCodePoint": 62328,
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "InkWell",
+        "texto": "Filtros y Orden",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 85
+    },
+    {
+      "acao": "voltarAppNav",
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "bolha_alerta_PROTECAO_PRECARIA",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "dispararEventoSync",
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "voltarAppNav",
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoEIcone",
+        "tipoWidget": "InkWell",
+        "iconeCodePoint": 57787,
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 323
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "item_historico_cadena_11111111-1111-4111-8111-111111111111",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "btn_excluir_alerta_modal",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    }
+  ],
+  "passos_originais": [
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "item_menu_minha_caderneta",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "alternarConectividade",
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "item_meu_alerta_altNormProt002",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "btn_reportar_alerta_via",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 309
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoEIcone",
+        "tipoWidget": "IconButton",
+        "iconeCodePoint": 62328,
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "InkWell",
+        "texto": "Setor Principal",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 84
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoEIcone",
+        "tipoWidget": "InkWell",
+        "iconeCodePoint": 62328,
+        "ocorrencia": 1
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "scroll",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "Scrollable",
+        "texto": "Deportivas (2)",
+        "ocorrencia": 0
+      },
+      "deslocamentoDx": 0.0,
+      "deslocamentoDy": 157.0,
+      "pumpAndSettle": false,
+      "pumpMs": 223
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "InkWell",
+        "texto": "Deportivas (2)",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "Tab",
+        "texto": "Bloques (1)",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 74
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoEIcone",
+        "tipoWidget": "IconButton",
+        "iconeCodePoint": 62328,
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoEIcone",
+        "tipoWidget": "InkWell",
+        "iconeCodePoint": 62328,
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "InkWell",
+        "texto": "Filtros y Orden",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 85
+    },
+    {
+      "acao": "voltarAppNav",
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "bolha_alerta_PROTECAO_PRECARIA",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "dispararEventoSync",
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "voltarAppNav",
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoEIcone",
+        "tipoWidget": "InkWell",
+        "iconeCodePoint": 57787,
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 323
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "item_historico_cadena_11111111-1111-4111-8111-111111111111",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "btn_excluir_alerta_modal",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    }
+  ]
+}

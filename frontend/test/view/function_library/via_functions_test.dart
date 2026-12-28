@@ -1333,5 +1333,72 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'ignora edição e exclusão de alerta sem lançar exceção quando CorpoDetalhesVia é desmontado com o modal aberto',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final comunidade = await criarInteracoesViaRealTeste();
+        final repo = comunidade.repositorio;
+
+        final escalada = Escalada()
+          ..uid = 'viaDesmAlrt001'
+          ..viaEsportiva = (ViaEsportiva()
+            ..nome = 'Via Desmontada'
+            ..dificuldade = GrauVia_GrauVia.BR_6SUP);
+
+        await repo.reportarAlerta(
+          picoId: 'pico_teste',
+          escaladaUid: escalada.uid,
+          categoria: CategoriaAlertaSeguranca.fauna,
+        );
+
+        for (final chaveAcao in const [
+          'btn_editar_alerta_modal',
+          'btn_excluir_alerta_modal',
+        ]) {
+          final viaVm = ViaViewModel(
+            escalada: escalada,
+            cragId: 'pico_teste',
+            repositorioInteracoes: repo,
+          );
+          final exibirCorpo = ValueNotifier<bool>(true);
+
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: ThemeData.dark().copyWith(
+                extensions: const [AppColors.dark],
+              ),
+              home: Scaffold(
+                body: ValueListenableBuilder<bool>(
+                  valueListenable: exibirCorpo,
+                  builder: (_, visivel, _) => visivel
+                      ? CorpoDetalhesVia(
+                          escalada: escalada,
+                          cragId: 'pico_teste',
+                          viewModel: viaVm,
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.byKey(const Key('bolha_alerta_FAUNA')));
+          await tester.pumpAndSettle();
+
+          exibirCorpo.value = false;
+          await tester.pump();
+
+          await tester.tap(find.byKey(Key(chaveAcao)));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+
+          viaVm.dispose();
+          exibirCorpo.dispose();
+        }
+      },
+    );
   });
 }

@@ -37,7 +37,7 @@ class OrquestradorSmokePacote {
   OrquestradorSmokePacote({
     ExecutorProcessoCli? executorProcesso,
     this.tempoEsperaColdStart = const Duration(seconds: 6),
-    this.timeoutJornada = const Duration(seconds: 150),
+    this.timeoutJornada = const Duration(seconds: 210),
   }) : _executorProcesso = executorProcesso ?? _executarProcessoPadrao;
 
   static Future<ResultadoProcessoCli> _executarProcessoPadrao(

@@ -6,14 +6,27 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
+import 'package:frontend/data/modelos/cadena.dart';
+import 'package:frontend/data/modelos/interacao_via.dart';
+import 'package:frontend/data/modelos/item_fila_interacao.dart';
+import 'package:frontend/data/modelos/perfil_escalador.dart';
+import 'package:frontend/data/modelos/tipo_ascensao.dart';
+import 'package:frontend/data/modelos/tipo_escalada.dart';
 import 'package:frontend/i18n/generated/strings.g.dart';
 import 'package:frontend/idioma/controlador_idioma_app.dart';
+import 'package:frontend/pages/caderneta.dart';
 import 'package:frontend/pages/configuracoes.dart';
+import 'package:frontend/pages/conta_exclusao_agendada.dart';
+import 'package:frontend/pages/excluir_conta.dart';
 import 'package:frontend/pages/explorar.dart';
 import 'package:frontend/pages/home.dart';
+import 'package:frontend/pages/hub_perfil_caderneta.dart';
+import 'package:frontend/pages/login.dart';
+import 'package:frontend/pages/mapa_global.dart';
 import 'package:frontend/pages/pico.dart';
 import 'package:frontend/pages/termos_de_uso.dart';
 import 'package:frontend/pages/via.dart';
+import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/clima/servico_clima_altimetria.dart';
 import 'package:frontend/services/comunidade/repositorio_interacoes_via.dart';
@@ -26,14 +39,20 @@ import 'package:frontend/theme/temas.dart';
 import 'package:frontend/view/view_models/configuracoes_view_model.dart';
 import 'package:frontend/view/view_models/explorar_view_model.dart';
 import 'package:frontend/view/view_models/home_view_model.dart';
+import 'package:frontend/view/view_models/hub_perfil_caderneta_view_model.dart';
+import 'package:frontend/view/view_models/login_view_model.dart';
+import 'package:frontend/view/view_models/mapa_global_view_model.dart';
+import 'package:frontend/view/view_models/perfil_view_model.dart';
 import 'package:frontend/view/view_models/pico_view_model.dart';
 import 'package:frontend/view/view_models/via_view_model.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:google_maps_flutter_platform_interface/google_maps_flutter_platform_interface.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../fakes/cliente_clima_altimetria_fake.dart';
 import '../fakes/geolocator_platform_fake.dart';
+import '../fakes/google_maps_platform_fake.dart';
 import '../fakes/telemetria_service_fake.dart';
 import '../fakes/fabrica_servicos_reais_teste.dart';
 import '../fakes/cliente_cadenas_supabase_fake.dart';
@@ -54,6 +73,10 @@ void main() {
   late DatasetRepository repo;
   late SyncService syncService;
   late EditorDeCroqui editor;
+  late RepositorioCadernetaLocal caderneta;
+  late ServicoAutenticacaoLocal auth;
+  late RepositorioInteracoesViaMemoria repoInteracoes;
+  late GoogleMapsFlutterPlatform plataformaMapaOriginal;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -64,32 +87,50 @@ void main() {
       buildNumber: '1',
       buildSignature: '',
     );
+    await ControladorIdiomaApp.garantirFormatacaoDatasInicializada();
     TelemetryService.instance = TelemetriaServiceFake();
     tempDir = await Directory.systemTemp.createTemp('i18n_overflow_smoke_');
     PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
     GeolocatorPlatform.instance = GeolocatorPlatformFake();
+    plataformaMapaOriginal = GoogleMapsFlutterPlatform.instance;
+    GoogleMapsFlutterPlatform.instance = GoogleMapsPlatformFake();
     ControladorExploracaoClimaBeta.instancia.restaurarPadraoEmMemoria();
     ServicoClimaAltimetria.instancia = ServicoClimaAltimetria(
       armazenamento: ArmazenamentoClimaMemoriaFake(),
       fonteRemota: ClienteClimaAltimetriaFake(),
     );
     final prefs = await SharedPreferences.getInstance();
-    final caderneta = RepositorioCadernetaLocal(
+    caderneta = RepositorioCadernetaLocal(
       preferencias: prefs,
       clienteCadenas: ClienteCadenasFake(),
     );
     await caderneta.inicializar();
     RepositorioCadernetaLocal.instancia = caderneta;
-    final auth = (await criarAutenticacaoRealTeste(
+    auth = (await criarAutenticacaoRealTeste(
       repositorio: caderneta,
+      instalarComoInstanciaGlobal: true,
     )).servico;
-    RepositorioInteracoesViaMemoria.instancia = RepositorioInteracoesViaMemoria(
+    final clienteFila = ClienteInteracoesComunidadeFake()
+      ..semearItens([
+        ItemFilaInteracao.alertaSeguranca(
+          picoId: 'serra_do_cipo',
+          autorIdPublico: 'autSmokeI18n01',
+          autorNomePublico: 'Escalador Internacional',
+          escaladaUid: 'EscSmk00000001',
+          alertaAlvoUid: 'altI18nFaun001',
+          categoriaAlerta: CategoriaAlertaSeguranca.fauna,
+          detalhe: 'Ninho de marimbondos no 4º grampo com exposição moderada.',
+          criadoEm: DateTime.utc(2026, 12, 20, 10),
+        ),
+      ]);
+    repoInteracoes = RepositorioInteracoesViaMemoria(
       repositorioCaderneta: caderneta,
       servicoAutenticacao: auth,
-      clienteFila: ClienteInteracoesComunidadeFake(),
+      clienteFila: clienteFila,
       leitorComunidade: LeitorComunidadeDinamicaFake(),
       preferencias: prefs,
     );
+    RepositorioInteracoesViaMemoria.instancia = repoInteracoes;
     editor = EditorDeCroqui();
     repo = DatasetRepository(editorDeCroqui: editor);
     syncService = SyncService(datasetRepository: repo);
@@ -97,19 +138,30 @@ void main() {
   });
 
   tearDown(() async {
+    GoogleMapsFlutterPlatform.instance = plataformaMapaOriginal;
+    ServicoAutenticacaoLocal.redefinirParaTestes();
+    RepositorioInteracoesViaMemoria.redefinirParaTestes();
+    RepositorioCadernetaLocal.instancia = null;
     ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
     if (await tempDir.exists()) {
       await tempDir.delete(recursive: true);
     }
   });
 
-  Widget montarComIdioma(IdiomaApp idioma, Widget pagina) {
+  Widget montarComIdioma(
+    IdiomaApp idioma,
+    Widget pagina, {
+    TargetPlatform? plataforma,
+  }) {
+    final temaBase = construirTemaEscuro();
     return TranslationProvider(
       child: MaterialApp(
         locale: idioma.locale,
         supportedLocales: AppLocaleUtils.supportedLocales,
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        theme: construirTemaEscuro(),
+        theme: plataforma != null
+            ? temaBase.copyWith(platform: plataforma)
+            : temaBase,
         home: pagina,
       ),
     );
@@ -291,6 +343,151 @@ void main() {
           );
           await tester.pump(const Duration(milliseconds: 200));
           expect(find.byKey(const Key('seletor_idioma_termos')), findsOneWidget);
+
+          // 7. MapaGlobalPage clássico (sem Globo 3D)
+          await tester.pumpWidget(
+            montarComIdioma(
+              idioma,
+              MapaGlobalPage(
+                construtorViewModel: () => MapaGlobalViewModel(
+                  repositorioDataset: repo,
+                  servicoSincronizacao: syncService,
+                ),
+                carregadorIconePino: (
+                  _, {
+                  int tamanho = 85,
+                  aoFalharAsset,
+                }) async => BitmapDescriptor.defaultMarker,
+                carregadorIconeRotulo: (_) async =>
+                    BitmapDescriptor.defaultMarker,
+              ),
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 200));
+
+          // 8. LoginPage (iOS com Google + Apple + etapa OTP com countdown e banner de erro)
+          final loginVm = LoginViewModel(servicoAutenticacao: auth);
+          addTearDown(loginVm.dispose);
+          await tester.pumpWidget(
+            montarComIdioma(
+              idioma,
+              LoginPage(viewModel: loginVm),
+              plataforma: TargetPlatform.iOS,
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 200));
+          expect(find.byKey(const Key('btn_login_apple')), findsOneWidget);
+          loginVm.definirEmail('escalador@arestaclimb.com');
+          await loginVm.solicitarCodigoEmail();
+          await tester.pump(const Duration(milliseconds: 200));
+          loginVm.definirCodigoOtp('000000');
+          await loginVm.confirmarCodigoEmail();
+          await tester.pump(const Duration(milliseconds: 200));
+          expect(find.byKey(const Key('banner_erro_login')), findsOneWidget);
+
+          // Preparar perfil autenticado com cadenas e alertas para as telas de conta
+          await caderneta.salvarPerfil(
+            PerfilEscalador(
+              autorIdPublico: 'autSmokeI18n01',
+              autorNomePublico: 'Escalador Internacional 🧗',
+              clubeAssociacao: 'Associação Mineira de Escalada (AME)',
+              userId: 'usr_i18n_01',
+              accessToken: 'jwt_i18n_01',
+              refreshToken: 'ref_i18n_01',
+              perfilRemotoConfirmado: true,
+            ),
+          );
+          await caderneta.salvarCadena(
+            Cadena(
+              id: 'cad-i18n-001',
+              userId: 'usr_i18n_01',
+              escaladaUid: 'EscSmk00000001',
+              dataAscensao: DateTime.utc(2026, 12, 22),
+              tipoAscensao: TipoAscensao.flash,
+              tipoEscalada: TipoEscalada.guiado,
+              tentativas: 1,
+              notasPrivadas:
+                  'Crux técnico no segundo grampo; manter pé alto à direita antes do bote.',
+            ),
+          );
+          await repoInteracoes.sincronizarMeusAlertasContribuidos();
+
+          // 9. HubPerfilCadernetaPage (autenticado com métricas + menu completo)
+          await tester.pumpWidget(
+            montarComIdioma(
+              idioma,
+              HubPerfilCadernetaPage(
+                construtorViewModel: () => HubPerfilCadernetaViewModel.comCatalogo(
+                  repositorio: caderneta,
+                  servicoAutenticacao: auth,
+                  datasetRepo: repo,
+                ),
+              ),
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 200));
+          expect(
+            Directionality.of(
+              tester.element(find.byType(HubPerfilCadernetaPage)),
+            ),
+            idioma.ehRtl ? TextDirection.rtl : TextDirection.ltr,
+          );
+
+          // 10. CadernetaPage (resumo, pirâmide, Meus Alertas e histórico)
+          await tester.pumpWidget(
+            montarComIdioma(
+              idioma,
+              CadernetaPage(
+                construtorViewModel: () => PerfilViewModel.comCatalogo(
+                  repositorio: caderneta,
+                  repositorioInteracoes: repoInteracoes,
+                  datasetRepo: repo,
+                ),
+              ),
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 200));
+          expect(find.byKey(const Key('item_meu_alerta_altI18nFaun001')), findsOneWidget);
+
+          // 11. PaginaExcluirConta (totais reais > 0 e zona de perigo)
+          await tester.pumpWidget(
+            montarComIdioma(
+              idioma,
+              PaginaExcluirConta(
+                nomePublico: 'Escalador Internacional 🧗',
+                totalCadenas: 12,
+                totalTentativas: 5,
+                totalVias: 9,
+                aoExecutarExclusao: () async => null,
+              ),
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 200));
+          expect(find.byKey(const Key('pagina_excluir_conta')), findsOneWidget);
+
+          // 12. PaginaContaExclusaoAgendada (carência de 7 dias com data local)
+          await caderneta.salvarPerfil(
+            caderneta.obterPerfil().copyWith(
+              exclusaoAgendadaEm: DateTime.utc(2027, 1, 3, 18, 30),
+            ),
+          );
+          await tester.pumpWidget(
+            montarComIdioma(
+              idioma,
+              PaginaContaExclusaoAgendada(servicoAutenticacao: auth),
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 200));
+          expect(
+            find.byKey(const Key('pagina_conta_exclusao_agendada')),
+            findsOneWidget,
+          );
+          expect(
+            Directionality.of(
+              tester.element(find.byType(PaginaContaExclusaoAgendada)),
+            ),
+            idioma.ehRtl ? TextDirection.rtl : TextDirection.ltr,
+          );
         } finally {
           await tester.pumpWidget(const SizedBox.shrink());
           FlutterError.onError = handlerOriginal;
