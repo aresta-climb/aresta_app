@@ -96,6 +96,64 @@ void main() {
       expect(jsonEvidencia['coldStartLojaAprovado'], isTrue);
       expect(comandos.any((c) => c.contains('--ks=')), isTrue);
       expect(comandos.any((c) => c.contains('pidof app.escalada.croquis')), isTrue);
+      final comandosAmStart = comandos
+          .where((c) => c.startsWith('adb shell am start'))
+          .toList();
+      expect(comandosAmStart, hasLength(2));
+      for (final cmd in comandosAmStart) {
+        expect(cmd, contains('app.escalada.croquis/.MainActivity'));
+        expect(cmd, isNot(contains('com.example.frontend')));
+      }
+    });
+
+    test('executarAndroid falha imediatamente quando adb shell am start retorna Error mesmo com exitCode 0', () async {
+      final aab = criarZip('app-release.aab', <String, List<int>>{
+        'base/dex/classes.dex': utf8.encode('dex_limpo'),
+        'base/lib/arm64-v8a/libapp.so': utf8.encode('so_app'),
+        'base/lib/arm64-v8a/libflutter.so': utf8.encode('so_flutter'),
+      });
+      final apkSmoke = File('${tempDir.path}/smoke.apk')..writeAsStringSync('apk');
+      final bundletool = File('${tempDir.path}/bundletool.jar')..writeAsStringSync('jar');
+
+      final orq = OrquestradorSmokePacote(
+        tempoEsperaColdStart: const Duration(milliseconds: 10),
+        executorProcesso: (exec, args, {ambiente}) async {
+          if (exec == 'java' && args.contains('build-apks')) {
+            final outArg = args.firstWhere((a) => a.startsWith('--output='));
+            final outPath = outArg.substring('--output='.length);
+            final apksArchive = Archive()
+              ..addFile(ArchiveFile('universal.apk', 3, utf8.encode('apk')));
+            File(outPath).writeAsBytesSync(ZipEncoder().encode(apksArchive));
+            return const ResultadoProcessoCli(0, 'ok', '');
+          }
+          if (exec == 'adb' && args.contains('start')) {
+            return const ResultadoProcessoCli(
+              0,
+              'Starting: Intent { cmp=app.escalada.croquis/.MainActivity }\n'
+                  'Error type 3\n'
+                  'Error: Activity class {app.escalada.croquis/.MainActivity} does not exist.',
+              '',
+            );
+          }
+          return const ResultadoProcessoCli(0, '', '');
+        },
+      );
+
+      await expectLater(
+        orq.executarAndroid(
+          arquivoAab: aab,
+          arquivoApkSmoke: apkSmoke,
+          bundletoolJar: bundletool,
+          pacote: 'app.escalada.croquis',
+        ),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            contains('Error type 3'),
+          ),
+        ),
+      );
     });
 
     test('executarIos valida IPA, codesign/otool e jornada Simulator', () async {

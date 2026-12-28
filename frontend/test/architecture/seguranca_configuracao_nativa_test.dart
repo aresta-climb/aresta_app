@@ -46,6 +46,10 @@ void main() {
         ).existsSync(),
         isFalse,
       );
+      final smokePacote = File(
+        'tool/release_tools/smoke_test_pacote.dart',
+      ).readAsStringSync();
+      expect(smokePacote, isNot(contains('com.example.frontend')));
     });
 
     test('Info.plist do iOS não declara permissões ociosas de microfone nem localização contínua em background', () {
