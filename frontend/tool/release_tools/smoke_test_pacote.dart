@@ -216,7 +216,7 @@ class OrquestradorSmokePacote {
       final token = _gerarTokenEfemero();
       final servidor = await ServidorSmokeCi.iniciar(tokenEsperado: token);
       try {
-        await _exigirSucesso('adb', <String>['install', '-r', arquivoApkSmoke.path]);
+        await _exigirSucesso('adb', <String>['install', '-r', '-g', arquivoApkSmoke.path]);
         await _executorProcesso('adb', <String>['logcat', '-c']);
 
         final futuroRelatorio = servidor.aguardarRelatorio(timeout: timeoutJornada);
@@ -243,16 +243,6 @@ class OrquestradorSmokePacote {
           );
         }
 
-        if (relatorio['sucesso'] != true) {
-          final textoErros = (relatorio['erros'] as List<dynamic>? ?? const <dynamic>[])
-              .join('\n---\n');
-          final desofuscado = await _tentarSimbolizar(textoErros, diretorioSimbolos);
-          throw StateError(
-            'Jornada de smoke Android reprovada!\nEtapas concluídas: ${relatorio['etapas']}\n'
-            'Erros:\n$desofuscado',
-          );
-        }
-
         if (arquivoSaidaEvidencia != null) {
           await arquivoSaidaEvidencia.parent.create(recursive: true);
           await arquivoSaidaEvidencia.writeAsString(
@@ -263,6 +253,18 @@ class OrquestradorSmokePacote {
               'coldStartLojaAprovado': true,
               'jornadaSmoke': relatorio,
             }),
+          );
+        }
+
+        if (relatorio['sucesso'] != true) {
+          final textoErros = (relatorio['erros'] as List<dynamic>? ?? const <dynamic>[])
+              .join('\n---\n');
+          final desofuscado = await _tentarSimbolizar(textoErros, diretorioSimbolos);
+          final dumpLogcat = await _executorProcesso('adb', <String>['logcat', '-d']);
+          throw StateError(
+            'Jornada de smoke Android reprovada!\nEtapas concluídas: ${relatorio['etapas']}\n'
+            'Erros:\n$desofuscado\n'
+            'Últimas linhas do logcat:\n${_ultimasLinhas(dumpLogcat.stdout, 150)}',
           );
         }
         stdout.writeln('==> [Android OK] Jornada concluída: ${relatorio['etapas']}');
