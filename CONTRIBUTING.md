@@ -4,16 +4,16 @@ Obrigado pelo interesse em contribuir com o Aresta! Confira também o **portal u
 
 ---
 
-## 1. Governança PEA → OpenSpec → Código (Obrigatório)
+## 1. Governança PMA → OpenSpec → Código (Obrigatório)
 
 Para evitar retrabalho e alinhar produto e arquitetura antes de programar, adotamos um fluxo claro conforme a natureza da contribuição:
 
 - **Funcionalidades novas, novos fluxos de UX ou mudanças em contratos compartilhados**:
-  1. Exigem uma **PEA (*Proposta de Evolução do Aresta*)** previamente discutida, aprovada e integrada na branch `main` em [`aresta_api/peas/`](https://github.com/aresta-climb/aresta_api/tree/main/peas) — sem campo `Status` redundante (antes do merge na `main` a proposta é rascunho em revisão; use `/explorar-pea` → `/grill-me` → `/propor-pea`, ou preencha a Camada 1 de `PEA-modelo.md` com `- **Status**: Rascunho`).
-  2. Com a PEA aprovada, elabore o planejamento técnico local em `openspec/changes/` referenciando `PEA-NNNN`.
-  3. Implemente via TDD e abra o Pull Request informando o código `PEA-NNNN` na descrição.
+  1. Exigem uma **PMA (*Proposta de Melhoria do Aresta*)** previamente discutida, aprovada e integrada na branch `main` em [`aresta_api/pmas/`](https://github.com/aresta-climb/aresta_api/tree/main/pmas) — sem campo `Status` redundante (antes do merge na `main` a proposta é rascunho em revisão; use `/explorar-pma` → `/grill-me` → `/propor-pma`, ou preencha a Camada 1 de `PMA-modelo.md` com `- **Status**: Rascunho`).
+  2. Com a PMA aprovada, elabore o planejamento técnico local em `openspec/changes/` referenciando `PMA-NNNN`.
+  3. Implemente via TDD e abra o Pull Request informando o código `PMA-NNNN` na descrição.
 - **Bugfixes, issues do Sentry / Robô Caótico, otimizações de performance e refatorações internas**:
-  - Seguem **via rápida direta** por Pull Request marcando **Dispensa PEA** no template do PR (o uso do OpenSpec para planejamento técnico nesses casos é opcional).
+  - Seguem **via rápida direta** por Pull Request marcando **Dispensa PMA** no template do PR (o uso do OpenSpec para planejamento técnico nesses casos é opcional).
 
 ---
 
@@ -66,4 +66,4 @@ Não realizamos pushes diretos na branch `main`. Toda alteração entra via Pull
    flutter analyze --fatal-infos --fatal-warnings
    flutter test --coverage
    ```
-3. Envie seus commits assinados com `-s` e abra o Pull Request preenchendo a seção **Governança PEA** (`PEA-NNNN` aprovada ou *Dispensa PEA*).
+3. Envie seus commits assinados com `-s` e abra o Pull Request preenchendo a seção **Governança PMA** (`PMA-NNNN` aprovada ou *Dispensa PMA*).
