@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/application_managers/feedback/orquestrador_feedback.dart';
 import 'package:frontend/data/modelos/tipo_feedback.dart';
+import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
 import 'package:frontend/pages/login.dart';
@@ -498,6 +499,31 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(SegmentedButton<TipoFeedback>), findsNothing);
         expect(find.text('Sobre o Croqui'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'jornada ponta a ponta na LoginPage envia data.idioma_preferido refletindo o idioma não-PT ativo no ControladorIdiomaApp',
+      (tester) async {
+        ControladorIdiomaApp.instancia.definirIdiomaEmMemoria(IdiomaApp.japones);
+        addTearDown(ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria);
+
+        final vm = LoginViewModel(servicoAutenticacao: servicoFake);
+        addTearDown(vm.dispose);
+
+        await tester.pumpWidget(criarLoginWidget(viewModel: vm));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byKey(const Key('campo_login_email')),
+          'escalador.jp@aresta.com',
+        );
+        await tester.tap(find.byKey(const Key('btn_enviar_codigo_otp')));
+        await tester.pumpAndSettle();
+
+        expect(backend.ultimoEmailOtpSolicitado, 'escalador.jp@aresta.com');
+        expect(backend.ultimoIdiomaOtpSolicitado, 'ja');
+        expect(backend.idiomasOtpSolicitados, ['ja']);
       },
     );
   });

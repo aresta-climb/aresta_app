@@ -548,6 +548,8 @@ class _Translations$feedback$es extends Translations$feedback$pt_BR {
 	@override String get hintDescricao => 'Describe el problema o sugerencia...';
 	@override String get avisoPublico => 'Comentario público. No se exponen datos personales.';
 	@override String get enviarBtn => 'Enviar';
+	@override String get navegar => 'Navegar';
+	@override String get desenhar => 'Dibujar';
 	@override String get recebidoObrigado => '¡Comentarios recibidos! Muchas gracias por ayudar a mejorar la app.';
 	@override String get indisponivelSemAtestacao => 'La verificación automática no está disponible en este sistema Android modificado. ¡Envía tu reporte por los canales de nuestra comunidad (WhatsApp o GitHub)!';
 }
@@ -1432,6 +1434,8 @@ extension on TranslationsEs {
 			'feedback.hintDescricao' => 'Describe el problema o sugerencia...',
 			'feedback.avisoPublico' => 'Comentario público. No se exponen datos personales.',
 			'feedback.enviarBtn' => 'Enviar',
+			'feedback.navegar' => 'Navegar',
+			'feedback.desenhar' => 'Dibujar',
 			'feedback.recebidoObrigado' => '¡Comentarios recibidos! Muchas gracias por ayudar a mejorar la app.',
 			'feedback.indisponivelSemAtestacao' => 'La verificación automática no está disponible en este sistema Android modificado. ¡Envía tu reporte por los canales de nuestra comunidad (WhatsApp o GitHub)!',
 			'home.configuracoesTooltip' => 'Ajustes',
@@ -1579,10 +1583,10 @@ extension on TranslationsEs {
 			'perfil.idCopiadoToast' => '¡ID público copiado!',
 			'perfil.semConexaoExcluir' => 'Sin conexión a internet. Conéctate para eliminar tu cuenta.',
 			'perfil.erroExcluirConta' => 'No se pudo eliminar la cuenta en este momento.',
-			'perfil.dialogEditarTitulo' => 'Editar Perfil',
-			'perfil.alterarFoto' => 'Cambiar foto de perfil',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.dialogEditarTitulo' => 'Editar Perfil',
+			'perfil.alterarFoto' => 'Cambiar foto de perfil',
 			'perfil.nomeAtletaLabel' => 'Nombre del escalador',
 			'perfil.privacidadeTitulo' => 'Datos y Privacidad',
 			'perfil.privacidadeCorpo' => 'Tu libreta es privada. Tus votos de grado, comentarios y alertas usan solo tu ID público, sin exponer datos personales.',

@@ -132,6 +132,7 @@ class ServidorSmokeCi {
   final List<Map<String, dynamic>> _interacoesComunidade =
       <Map<String, dynamic>>[];
   final Set<String> _emailsOtpSolicitados = <String>{};
+  final List<String> _idiomasOtpSolicitados = <String>[];
 
   int _versaoComunidade = 1;
   DateTime _comunidadeGeradaEmUtc = DateTime.now().toUtc();
@@ -688,6 +689,7 @@ class ServidorSmokeCi {
           'clube_associacao_otp': _contaOtp.clubeAssociacao,
           'possui_perfil_oidc': _contaOidc.possuiPerfilRemoto,
           'clube_associacao_oidc': _contaOidc.clubeAssociacao,
+          'idiomas_otp_solicitados': List<String>.from(_idiomasOtpSolicitados),
           'interacoes_por_autor': interacoesPorAutor,
         });
         return;
@@ -925,6 +927,13 @@ class ServidorSmokeCi {
           return;
         }
         _emailsOtpSolicitados.add(email);
+        final dadosOtp = corpo['data'];
+        if (dadosOtp is Map<String, dynamic>) {
+          final idiomaOtp = (dadosOtp['idioma_preferido'] as String?)?.trim();
+          if (idiomaOtp != null && idiomaOtp.isNotEmpty) {
+            _idiomasOtpSolicitados.add(idiomaOtp);
+          }
+        }
         await _responderJson(req.response, 200, const <String, dynamic>{});
         return;
       }

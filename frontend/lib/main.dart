@@ -31,6 +31,7 @@ import 'package:frontend/theme/temas.dart';
 import 'package:frontend/theme/gerenciador_tema.dart';
 import 'i18n/generated/strings.g.dart';
 import 'idioma/controlador_idioma_app.dart';
+import 'idioma/delegado_localizacao_feedback.dart';
 import 'package:frontend/widgets/portao_conta_exclusao_agendada.dart';
 import 'package:frontend/widgets/verificador_versao_app.dart';
 import 'package:frontend/widgets/banner_modo_experimental.dart';
@@ -213,6 +214,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         widget.syncDinamicoService?.iniciarAgendamentoPeriodico();
       }
     }
+  }
+
+  @override
+  void didChangeLocales(List<Locale>? locales) {
+    super.didChangeLocales(locales);
+    ControladorIdiomaApp.instancia.sincronizarComLocalesSistema(locales);
   }
 
   @override
@@ -438,10 +445,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                         Colors.yellow,
                       ],
                     ),
-                    localizationsDelegates: [
-                      GlobalFeedbackLocalizationsDelegate(),
+                    localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+                      DelegadoLocalizacaoFeedback.instancia,
                     ],
-                    localeOverride: idiomaAtual.localeFeedbackCompativel,
+                    localeOverride: idiomaAtual.locale,
                     child: Builder(
                       builder: (feedbackContext) {
                         _feedbackControllerRaiz = BetterFeedback.of(

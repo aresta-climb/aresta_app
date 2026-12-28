@@ -548,6 +548,8 @@ class _Translations$feedback$fr extends Translations$feedback$pt_BR {
 	@override String get hintDescricao => 'Décrivez le problème ou votre suggestion...';
 	@override String get avisoPublico => 'Retour public. Aucune donnée personnelle n\'est exposée.';
 	@override String get enviarBtn => 'Envoyer';
+	@override String get navegar => 'Naviguer';
+	@override String get desenhar => 'Dessiner';
 	@override String get recebidoObrigado => 'Avis bien reçu ! Merci beaucoup de nous aider à améliorer l\'application.';
 	@override String get indisponivelSemAtestacao => 'La vérification automatique est indisponible sur ce système Android modifié. Envoyez votre retour via nos canaux communautaires (WhatsApp ou GitHub) !';
 }
@@ -1432,6 +1434,8 @@ extension on TranslationsFr {
 			'feedback.hintDescricao' => 'Décrivez le problème ou votre suggestion...',
 			'feedback.avisoPublico' => 'Retour public. Aucune donnée personnelle n\'est exposée.',
 			'feedback.enviarBtn' => 'Envoyer',
+			'feedback.navegar' => 'Naviguer',
+			'feedback.desenhar' => 'Dessiner',
 			'feedback.recebidoObrigado' => 'Avis bien reçu ! Merci beaucoup de nous aider à améliorer l\'application.',
 			'feedback.indisponivelSemAtestacao' => 'La vérification automatique est indisponible sur ce système Android modifié. Envoyez votre retour via nos canaux communautaires (WhatsApp ou GitHub) !',
 			'home.configuracoesTooltip' => 'Paramètres',
@@ -1579,10 +1583,10 @@ extension on TranslationsFr {
 			'perfil.idCopiadoToast' => 'ID public copié !',
 			'perfil.semConexaoExcluir' => 'Aucune connexion Internet. Connectez-vous pour supprimer votre compte.',
 			'perfil.erroExcluirConta' => 'Impossible de supprimer le compte pour le moment.',
-			'perfil.dialogEditarTitulo' => 'Modifier le profil',
-			'perfil.alterarFoto' => 'Changer la photo de profil',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.dialogEditarTitulo' => 'Modifier le profil',
+			'perfil.alterarFoto' => 'Changer la photo de profil',
 			'perfil.nomeAtletaLabel' => 'Nom du grimpeur',
 			'perfil.privacidadeTitulo' => 'Données et confidentialité',
 			'perfil.privacidadeCorpo' => 'Votre carnet est privé. Votes de cotation, commentaires et alertes utilisent uniquement votre ID public, sans exposer vos données personnelles.',

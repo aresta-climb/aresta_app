@@ -2287,6 +2287,49 @@ void main() {
     });
 
     testWidgets(
+      'MyApp reage a didChangeLocales do Android 13+ em runtime sem sobrescrever preferência explícita salva',
+      (WidgetTester tester) async {
+        SharedPreferences.setMockInitialValues({});
+        ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
+        addTearDown(() {
+          tester.binding.platformDispatcher.clearLocalesTestValue();
+          ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
+        });
+
+        await tester.pumpWidget(
+          MyApp(
+            datasetRepo: mockRepo,
+            syncService: mockSync,
+            needsMigration: false,
+            remoteConfigService: criarRemoteConfigRealTeste().servico,
+            acceptedLegalVersion: kLegalVersion,
+          ),
+        );
+        await tester.pump();
+
+        // Sem preferência manual: troca de locale no SO atualiza idioma em runtime (ex.: Italiano -> Árabe)
+        tester.binding.platformDispatcher.localesTestValue = const [
+          Locale('it', 'IT'),
+        ];
+        await tester.pump();
+        expect(ControladorIdiomaApp.instancia.idiomaAtual, IdiomaApp.italiano);
+        expect(
+          tester.widget<MaterialApp>(find.byType(MaterialApp)).locale,
+          IdiomaApp.italiano.locale,
+        );
+
+        // Após preferência manual explícita no app: mudanças do SO não sobrescrevem o idioma escolhido
+        await ControladorIdiomaApp.instancia.definirIdioma(IdiomaApp.japones);
+        await tester.pump();
+        tester.binding.platformDispatcher.localesTestValue = const [
+          Locale('es', 'ES'),
+        ];
+        await tester.pump();
+        expect(ControladorIdiomaApp.instancia.idiomaAtual, IdiomaApp.japones);
+      },
+    );
+
+    testWidgets(
       'Botão de sync mostra aviso quando aplicativo está obsoleto (soft block)',
       (WidgetTester tester) async {
         PackageInfo.setMockInitialValues(

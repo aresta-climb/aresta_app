@@ -548,6 +548,8 @@ class _Translations$feedback$en extends Translations$feedback$pt_BR {
 	@override String get hintDescricao => 'Describe the issue or suggestion...';
 	@override String get avisoPublico => 'Public feedback. No personal data is exposed.';
 	@override String get enviarBtn => 'Send';
+	@override String get navegar => 'Navigate';
+	@override String get desenhar => 'Draw';
 	@override String get recebidoObrigado => 'Feedback received! Thank you so much for helping improve the app.';
 	@override String get indisponivelSemAtestacao => 'Automatic verification is unavailable on this custom Android system. Please share your report through our community channels (WhatsApp or GitHub)!';
 }
@@ -1432,6 +1434,8 @@ extension on TranslationsEn {
 			'feedback.hintDescricao' => 'Describe the issue or suggestion...',
 			'feedback.avisoPublico' => 'Public feedback. No personal data is exposed.',
 			'feedback.enviarBtn' => 'Send',
+			'feedback.navegar' => 'Navigate',
+			'feedback.desenhar' => 'Draw',
 			'feedback.recebidoObrigado' => 'Feedback received! Thank you so much for helping improve the app.',
 			'feedback.indisponivelSemAtestacao' => 'Automatic verification is unavailable on this custom Android system. Please share your report through our community channels (WhatsApp or GitHub)!',
 			'home.configuracoesTooltip' => 'Settings',
@@ -1579,10 +1583,10 @@ extension on TranslationsEn {
 			'perfil.idCopiadoToast' => 'Public ID copied!',
 			'perfil.semConexaoExcluir' => 'No internet connection. Connect online to delete your account.',
 			'perfil.erroExcluirConta' => 'Could not delete account right now.',
-			'perfil.dialogEditarTitulo' => 'Edit Profile',
-			'perfil.alterarFoto' => 'Change profile photo',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.dialogEditarTitulo' => 'Edit Profile',
+			'perfil.alterarFoto' => 'Change profile photo',
 			'perfil.nomeAtletaLabel' => 'Climber name',
 			'perfil.privacidadeTitulo' => 'Data & Privacy',
 			'perfil.privacidadeCorpo' => 'Your logbook is private. Grade votes, comments, and safety alerts use only your public ID without exposing personal data.',

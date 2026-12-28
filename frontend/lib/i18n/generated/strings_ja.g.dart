@@ -548,6 +548,8 @@ class _Translations$feedback$ja extends Translations$feedback$pt_BR {
 	@override String get hintDescricao => '問題点や提案をご記入ください...';
 	@override String get avisoPublico => '公開フィードバックです。個人情報は公開されません。';
 	@override String get enviarBtn => '送信';
+	@override String get navegar => '操作';
+	@override String get desenhar => '描画';
 	@override String get recebidoObrigado => 'フィードバックを受け取りました！アプリ改善へのご協力ありがとうございます。';
 	@override String get indisponivelSemAtestacao => 'このカスタムAndroid環境では自動検証を利用できません。コミュニティチャンネル（WhatsAppまたはGitHub）よりご報告ください！';
 }
@@ -1432,6 +1434,8 @@ extension on TranslationsJa {
 			'feedback.hintDescricao' => '問題点や提案をご記入ください...',
 			'feedback.avisoPublico' => '公開フィードバックです。個人情報は公開されません。',
 			'feedback.enviarBtn' => '送信',
+			'feedback.navegar' => '操作',
+			'feedback.desenhar' => '描画',
 			'feedback.recebidoObrigado' => 'フィードバックを受け取りました！アプリ改善へのご協力ありがとうございます。',
 			'feedback.indisponivelSemAtestacao' => 'このカスタムAndroid環境では自動検証を利用できません。コミュニティチャンネル（WhatsAppまたはGitHub）よりご報告ください！',
 			'home.configuracoesTooltip' => '設定',
@@ -1579,10 +1583,10 @@ extension on TranslationsJa {
 			'perfil.idCopiadoToast' => '公開IDをコピーしました！',
 			'perfil.semConexaoExcluir' => 'インターネットに接続されていません。アカウントを削除するにはオンラインにしてください。',
 			'perfil.erroExcluirConta' => '現在アカウントを削除できませんでした。',
-			'perfil.dialogEditarTitulo' => 'プロフィールを編集',
-			'perfil.alterarFoto' => 'プロフィール写真を変更',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.dialogEditarTitulo' => 'プロフィールを編集',
+			'perfil.alterarFoto' => 'プロフィール写真を変更',
 			'perfil.nomeAtletaLabel' => 'クライマー名',
 			'perfil.privacidadeTitulo' => 'データとプライバシー',
 			'perfil.privacidadeCorpo' => 'ログブックは非公開です。グレード投票・コメント・安全アラートは公開IDのみを使い、個人情報は公開されません。',

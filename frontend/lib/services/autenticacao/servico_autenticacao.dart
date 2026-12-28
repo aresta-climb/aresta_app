@@ -262,6 +262,7 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
     await _clienteSupabase.solicitarCodigoOtpEmail(
       email: emailLimpo,
       anonKey: anonKey,
+      idiomaPreferido: _codigoIdiomaNormalizadoAtual()!,
     );
   }
 
