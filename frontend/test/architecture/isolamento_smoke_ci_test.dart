@@ -53,5 +53,41 @@ void main() {
         );
       },
     );
+
+    test(
+      'orquestrador CLI tool/release_tools/smoke_test_pacote.dart compila na Dart VM pura sem depender de dart:ui ou package:flutter',
+      () async {
+        final dirTemp = Directory.systemTemp.createTempSync(
+          'smoke_cli_kernel_check_',
+        );
+        addTearDown(() {
+          if (dirTemp.existsSync()) {
+            dirTemp.deleteSync(recursive: true);
+          }
+        });
+
+        final saidaDill = '${dirTemp.path}/smoke_test_pacote.dill';
+        final resultado = await Process.run(
+          'dart',
+          [
+            'compile',
+            'kernel',
+            'tool/release_tools/smoke_test_pacote.dart',
+            '-o',
+            saidaDill,
+          ],
+          runInShell: Platform.isWindows,
+        );
+
+        expect(
+          resultado.exitCode,
+          equals(0),
+          reason:
+              'tool/release_tools/smoke_test_pacote.dart deve executar via `dart run` na Dart VM pura (sem importar dart:ui ou package:flutter transitivamente).\n'
+              'STDOUT:\n${resultado.stdout}\n'
+              'STDERR:\n${resultado.stderr}',
+        );
+      },
+    );
   });
 }
