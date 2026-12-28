@@ -35,6 +35,7 @@ void main() {
     'previa.arestaclimb.com',
     'feedback.arestaclimb.com',
     'dinamico.arestaclimb.com',
+    'perfil.arestaclimb.com',
     'serving.arestaclimb.com/perfil/',
     '/rest/v1/',
     '/functions/v1/',

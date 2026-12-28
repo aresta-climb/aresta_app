@@ -12,7 +12,7 @@ import 'backend_auth_http_fake.dart';
 void main() {
   group('BackendAuthHttpFake', () {
     const base = 'https://yzkhiaoqtxvvcyyuwmqg.supabase.co';
-    const midia = 'https://serving.arestaclimb.com';
+    const midia = urlServidorPadraoMidiaPerfil;
 
     test('atende OTP, token OIDC/refresh, perfis, exclusão/cancelamento e mídia R2', () async {
       final backend = BackendAuthHttpFake(
@@ -68,7 +68,23 @@ void main() {
         body: const [1, 2, 3, 4],
       );
       expect(upload.statusCode, 200);
-      expect(jsonDecode(upload.body)['avatar_url'], contains('a1B2c3D4e5F6g7'));
+      final avatarUrlPadrao = jsonDecode(upload.body)['avatar_url'] as String;
+      expect(
+        avatarUrlPadrao,
+        startsWith('https://perfil.arestaclimb.com/a1B2c3D4e5F6g7/avatar.webp?v='),
+      );
+      expect(avatarUrlPadrao, isNot(contains('/perfil/')));
+
+      // Origem customizada/loopback é preservada fielmente pelo Fake
+      final uploadLoopback = await c.put(
+        Uri.parse('http://127.0.0.1:41234$rotaEnviarAvatarMidiaPerfil'),
+        body: const [1, 2, 3, 4],
+      );
+      expect(uploadLoopback.statusCode, 200);
+      expect(
+        jsonDecode(uploadLoopback.body)['avatar_url'],
+        startsWith('http://127.0.0.1:41234/a1B2c3D4e5F6g7/avatar.webp?v='),
+      );
 
       final remocao = await c.delete(
         Uri.parse('$midia$rotaRemoverMidiaPerfil'),

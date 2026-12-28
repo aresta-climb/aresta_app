@@ -470,7 +470,7 @@ void main() {
       );
     });
 
-    test('sincronizarPerfilAtualizado roteia para serving.arestaclimb.com em produção, loopback local em Smoke CI e obterUrlMidiaPerfil customizado', () async {
+    test('sincronizarPerfilAtualizado roteia para perfil.arestaclimb.com em produção, loopback local em Smoke CI e obterUrlMidiaPerfil customizado', () async {
       final padrao = ClienteSupabaseAutenticacao();
       expect(padrao, isNotNull);
 
@@ -483,7 +483,7 @@ void main() {
               jsonEncode({
                 'autor_id_publico': idPublicoLocal,
                 'avatar_url':
-                    'https://serving.arestaclimb.com/perfil/$idPublicoLocal/avatar.webp?v=$hashValido',
+                    'https://perfil.arestaclimb.com/$idPublicoLocal/avatar.webp?v=$hashValido',
                 'sha256': hashValido,
                 'tamanho_bytes': 12,
               }),
@@ -499,7 +499,7 @@ void main() {
         0x57, 0x45, 0x42, 0x50,
       ]);
 
-      // 1. Produção -> serving.arestaclimb.com
+      // 1. Produção -> perfil.arestaclimb.com
       final clienteProd = ClienteSupabaseAutenticacao(
         clienteHttp: clienteHttp,
         obterUrlSupabase: () => urlBase,
@@ -516,10 +516,10 @@ void main() {
       expect(
         fotoUrlProd,
         equals(
-          'https://serving.arestaclimb.com/perfil/$idPublicoLocal/avatar.webp?v=$hashValido',
+          'https://perfil.arestaclimb.com/$idPublicoLocal/avatar.webp?v=$hashValido',
         ),
       );
-      expect(hostsMidia.last, equals('https://serving.arestaclimb.com'));
+      expect(hostsMidia.last, equals('https://perfil.arestaclimb.com'));
 
       // 2. Loopback Smoke CI -> reutiliza _baseUrl automaticamente
       final clienteLoopback = ClienteSupabaseAutenticacao(

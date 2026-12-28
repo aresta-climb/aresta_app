@@ -763,7 +763,28 @@ void main() {
           await utf8.decoder.bind(respUpload).join(),
         ) as Map<String, dynamic>;
         final urlPublicaAvatar = jsonUpload['avatar_url'] as String;
-        expect(urlPublicaAvatar, contains('/perfil/autSmokeCi0001/avatar.webp?v='));
+        expect(urlPublicaAvatar, contains('/autSmokeCi0001/avatar.webp?v='));
+        expect(urlPublicaAvatar, isNot(contains('/perfil/')));
+
+        // Rota legada /perfil/* e query ?v= inválida falham explicitamente com HTTP 404
+        final reqLegado = await client.getUrl(
+          servidor.uriLocalHost.replace(
+            path: '/perfil/autSmokeCi0001/avatar.webp',
+          ),
+        );
+        final respLegado = await reqLegado.close();
+        await respLegado.drain<void>();
+        expect(respLegado.statusCode, 404);
+
+        final reqQueryInvalida = await client.getUrl(
+          servidor.uriLocalHost.replace(
+            path: '/autSmokeCi0001/avatar.webp',
+            queryParameters: const <String, String>{'v': 'invalido'},
+          ),
+        );
+        final respQueryInvalida = await reqQueryInvalida.close();
+        await respQueryInvalida.drain<void>();
+        expect(respQueryInvalida.statusCode, 404);
 
         final reqGetAvatar = await client.getUrl(Uri.parse(urlPublicaAvatar));
         final respGetAvatar = await reqGetAvatar.close();
@@ -806,6 +827,12 @@ void main() {
         final respDelMidia = await reqDelMidia.close();
         await respDelMidia.drain<void>();
         expect(respDelMidia.statusCode, 200);
+
+        // Após DELETE, GET da URL do avatar retorna 404 real (sem fallback silencioso)
+        final reqGetAposDel = await client.getUrl(Uri.parse(urlPublicaAvatar));
+        final respGetAposDel = await reqGetAposDel.close();
+        await respGetAposDel.drain<void>();
+        expect(respGetAposDel.statusCode, 404);
 
         // 3. Índice dinâmico Protobuf (/v1/indice.binarypb com ETag/304), histórico observado e altimetria em loopback
         final reqDinamico = await client.getUrl(

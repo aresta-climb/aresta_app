@@ -12,7 +12,7 @@ import '../../utils/gerador_uid.dart';
 /// * [autorNomePublico]: Nome ou apelido público de exibição (`1..50` caracteres; vazio `''` enquanto não definido).
 /// * [clubeAssociacao]: Federação, associação ou clube opcional (`<= 160` caracteres; `null` quando não associado).
 /// * [userId]: Identificador UUID de autenticação do usuário (opcional em modo offline puro).
-/// * [fotoUrl]: URL remota no Cloudflare R2 (`https://serving.arestaclimb.com/perfil/...`) ou `null` para avatar padrão.
+/// * [fotoUrl]: URL remota no Cloudflare R2 (`https://perfil.arestaclimb.com/...`) ou `null` para avatar padrão.
 /// * [accessToken]: Token JWT de sessão do Supabase Auth (quando autenticado).
 /// * [refreshToken]: Token de renovação da sessão GoTrue para revalidar JWTs expirados.
 /// * [perfilRemotoConfirmado]: Indica se a linha do usuário já existe/foi confirmada em `public.perfis`.

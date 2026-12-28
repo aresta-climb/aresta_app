@@ -792,13 +792,50 @@ class ServidorSmokeCi {
 
       if (req.method == 'GET' && caminho.startsWith('/perfil/')) {
         await req.drain<void>();
-        final chaveRelativa = caminho.substring(1);
-        final bytes = _avataresPorCaminho[chaveRelativa] ?? bytesPngMapaSmoke;
-        req.response.statusCode = 200;
-        req.response.headers.contentType = ContentType('image', 'webp');
-        req.response.add(bytes);
+        req.response.statusCode = HttpStatus.notFound;
         await req.response.close();
         return;
+      }
+
+      if (req.method == 'GET') {
+        final hostReqGet =
+            req.headers.value(HttpHeaders.hostHeader) ?? '127.0.0.1:$porta';
+        final pathComQuery = req.uri.hasQuery
+            ? '$caminho?${req.uri.query}'
+            : caminho;
+        final enderecoMidia = extrairEnderecoMidiaPerfilDeUrl(
+          'http://$hostReqGet$pathComQuery',
+          baseUrl: 'http://$hostReqGet',
+        );
+        if (enderecoMidia != null) {
+          await req.drain<void>();
+          final chave = construirChaveR2MidiaPerfil(
+            enderecoMidia.autorIdPublico,
+            enderecoMidia.arquivo,
+          );
+          final bytes = _avataresPorCaminho[chave];
+          if (bytes == null) {
+            req.response.statusCode = HttpStatus.notFound;
+            await req.response.close();
+            return;
+          }
+          req.response.statusCode = HttpStatus.ok;
+          req.response.headers.contentType = ContentType('image', 'webp');
+          req.response.add(bytes);
+          await req.response.close();
+          return;
+        }
+        // Rota no formato /{autor_id_publico}/{arquivo}.webp com query inválida (?v=...) falha com 404
+        if (extrairEnderecoMidiaPerfilDeUrl(
+              'http://$hostReqGet$caminho',
+              baseUrl: 'http://$hostReqGet',
+            ) !=
+            null) {
+          await req.drain<void>();
+          req.response.statusCode = HttpStatus.notFound;
+          await req.response.close();
+          return;
+        }
       }
 
       if (req.method == 'GET' && caminho == rotaObterIndiceDinamico) {

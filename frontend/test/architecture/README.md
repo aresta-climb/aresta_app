@@ -32,7 +32,7 @@ Verifica nos módulos migrados:
 Garante o cumprimento do Princípio XIII:
 - Proíbe diretórios `supabase/`, `cloudflare/` ou `docs/arquitetura/sql/` em `aresta_app` (restritos ao `aresta_backend`).
 - Proíbe arquivos `.proto` fora do submódulo `lib/aresta_api/`.
-- Proíbe hosts e rotas REST próprios do ecossistema (`*.supabase.co`, `catalogo.arestaclimb.com`, `previa.arestaclimb.com`, `feedback.arestaclimb.com`, `dinamico.arestaclimb.com`, `serving.arestaclimb.com/perfil/`, `/rest/v1/`, `/functions/v1/`, `/auth/v1/`, `/storage/v1/`, `/api/v1/perfil/`, `/v1/indice.binarypb`, `/v1/picos/`) hardcoded fora de `lib/aresta_api/openapi/generated/dart/`.
+- Proíbe hosts e rotas REST próprios do ecossistema (`*.supabase.co`, `catalogo.arestaclimb.com`, `previa.arestaclimb.com`, `feedback.arestaclimb.com`, `dinamico.arestaclimb.com`, `perfil.arestaclimb.com`, `serving.arestaclimb.com/perfil/`, `/rest/v1/`, `/functions/v1/`, `/auth/v1/`, `/storage/v1/`, `/api/v1/perfil/`, `/v1/indice.binarypb`, `/v1/picos/`) hardcoded fora de `lib/aresta_api/openapi/generated/dart/`.
 
 ### 9. `build_android_gradle_arquitetura_test.dart`
 Garante que `android/build.gradle.kts` registre o caminho do diretório do plugin externo (`diretorioProjetoPlugin`) como propriedade de entrada não-incremental das tasks `KotlinCompile`, forçando reconstrução limpa do módulo Kotlin quando um plugin muda de versão no Pub Cache após `flutter pub upgrade` e evitando falhas de `Unresolved reference` por cache incremental corrompido.

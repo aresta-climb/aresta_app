@@ -86,7 +86,7 @@ void main() {
         autorNomePublico: 'Tommy Caldwell',
         clubeAssociacao: 'FEMESP',
         userId: 'uuid-supabase-777',
-        fotoUrl: 'https://serving.arestaclimb.com/perfil/x8siJek3FiG3aB/avatar.webp',
+        fotoUrl: 'https://perfil.arestaclimb.com/x8siJek3FiG3aB/avatar.webp',
         accessToken: 'jwt-token-123',
         refreshToken: 'refresh-token-456',
         perfilRemotoConfirmado: true,
@@ -99,7 +99,7 @@ void main() {
       expect(map['user_id'], 'uuid-supabase-777');
       expect(
         map['foto_url'],
-        'https://serving.arestaclimb.com/perfil/x8siJek3FiG3aB/avatar.webp',
+        'https://perfil.arestaclimb.com/x8siJek3FiG3aB/avatar.webp',
       );
       expect(map.containsKey('access_token'), isFalse);
       expect(map.containsKey('refresh_token'), isFalse);
@@ -119,11 +119,11 @@ void main() {
 
       final viaAvatarUrl = PerfilEscalador.fromMap({
         'autor_id_publico': autorIdValido,
-        'avatar_url': 'https://serving.arestaclimb.com/perfil/x8siJek3FiG3aB/avatar.webp',
+        'avatar_url': 'https://perfil.arestaclimb.com/x8siJek3FiG3aB/avatar.webp',
       });
       expect(
         viaAvatarUrl.fotoUrl,
-        'https://serving.arestaclimb.com/perfil/x8siJek3FiG3aB/avatar.webp',
+        'https://perfil.arestaclimb.com/x8siJek3FiG3aB/avatar.webp',
       );
     });
 
@@ -209,7 +209,7 @@ void main() {
 
       final logado = anonimo.copyWith(
         userId: 'usr-google-999',
-        fotoUrl: 'https://serving.arestaclimb.com/perfil/x8siJek3FiG3aB/avatar.webp',
+        fotoUrl: 'https://perfil.arestaclimb.com/x8siJek3FiG3aB/avatar.webp',
         accessToken: 'jwt-999',
         refreshToken: 'refresh-999',
         perfilRemotoConfirmado: true,

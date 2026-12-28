@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/aresta_api/openapi/generated/dart/midia_perfil.dart';
 import 'package:frontend/services/autenticacao/cliente_supabase_autenticacao.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/armazenamento_local_caderneta.dart';
@@ -307,7 +308,7 @@ void main() {
       final requisicoes = <http.Request>[];
       final idLocal = repositorio.obterPerfil().autorIdPublico;
       final urlR2 =
-          'https://serving.arestaclimb.com/perfil/$idLocal/avatar.webp?v=$hashValido';
+          'https://perfil.arestaclimb.com/$idLocal/avatar.webp?v=$hashValido';
 
       final clienteFake = ClienteHttpAresta.paraTestes(
         ClienteHttpFake.comRequisicao((request) async {
@@ -349,7 +350,7 @@ void main() {
         repositorio: repositorio,
         clienteHttp: clienteFake,
         obterUrlSupabase: () => 'https://yzkhiaoqtxvvcyyuwmqg.supabase.co',
-        obterUrlMidiaPerfil: () => 'https://serving.arestaclimb.com',
+        obterUrlMidiaPerfil: () => urlServidorPadraoMidiaPerfil,
         obterAnonKeySupabase: () => 'anon-key-1',
       );
 
@@ -384,10 +385,15 @@ void main() {
       expect(semFotoEClube.fotoUrl, isNull);
       expect(semFotoEClube.clubeAssociacao, isNull);
 
+      requisicoes.clear();
       final comNovaUrl = await servico.atualizarPerfilRemoto(
         novaFotoUrl: urlR2,
       );
       expect(comNovaUrl.fotoUrl, equals(urlR2));
+      expect(
+        requisicoes.any((r) => r.url.path.startsWith('/api/v1/perfil/midia')),
+        isFalse,
+      );
     });
 
     test('garantirSessaoEPerfilSincronizados renova JWT expirado via refreshToken e reconcilia public.perfis', () async {
@@ -418,7 +424,7 @@ void main() {
                   'autor_id_publico': 'z9Yx8Wv7Ut6Sr5',
                   'autor_nome_publico': 'Atleta Canônico',
                   'avatar_url':
-                      'https://serving.arestaclimb.com/perfil/z9Yx8Wv7Ut6Sr5/avatar.webp',
+                      'https://perfil.arestaclimb.com/z9Yx8Wv7Ut6Sr5/avatar.webp',
                   'clube_associacao': 'FEMESP',
                 },
               ]),
@@ -505,7 +511,7 @@ void main() {
         repositorio: repositorio,
         clienteHttp: ClienteHttpAresta.paraTestes(ClienteHttpFake.comRequisicao(handler)),
         obterUrlSupabase: () => 'https://yzkhiaoqtxvvcyyuwmqg.supabase.co',
-        obterUrlMidiaPerfil: () => 'https://serving.arestaclimb.com',
+        obterUrlMidiaPerfil: () => urlServidorPadraoMidiaPerfil,
         obterAnonKeySupabase: () => 'anon-key-1',
         aoLimparInteracoesLocais: aoLimparInteracoesLocais ?? () async {},
         obterCodigoIdiomaAtual: () => 'pt-BR',
@@ -1073,7 +1079,7 @@ void main() {
                       'autor_id_publico': 'x8siJek3FiG3aB',
                       'autor_nome_publico': 'Editado No Fixalog',
                       'avatar_url':
-                          'https://serving.arestaclimb.com/perfil/x8siJek3FiG3aB/avatar.webp?v=abc',
+                          'https://perfil.arestaclimb.com/x8siJek3FiG3aB/avatar.webp?v=abc',
                       'clube_associacao': 'FEMERJ',
                       'idioma_preferido': 'pt',
                     },
@@ -1567,7 +1573,7 @@ void main() {
         repositorio: repositorio,
         clienteHttp: clienteFake,
         obterUrlSupabase: () => 'https://yzkhiaoqtxvvcyyuwmqg.supabase.co',
-        obterUrlMidiaPerfil: () => 'https://serving.arestaclimb.com',
+        obterUrlMidiaPerfil: () => urlServidorPadraoMidiaPerfil,
         obterAnonKeySupabase: () => 'anon-key-1',
         aoLimparSessaoAutor: (autorId) async {
           autoresLimpados.add(autorId);
