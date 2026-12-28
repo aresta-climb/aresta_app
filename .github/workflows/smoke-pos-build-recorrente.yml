@@ -1,0 +1,158 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+name: Smoke Pós-Build Recorrente (Android + iOS)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * *"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: smoke-pos-build-recorrente-aresta-app
+  cancel-in-progress: true
+
+jobs:
+  verificar_execucao:
+    name: Verificar Necessidade de Execução
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      deve_executar: ${{ steps.decisao.outputs.deve_executar }}
+    steps:
+      - name: Avaliar Cadência Condicional (Commit Novo ou Piso 7 Dias)
+        id: decisao
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENTO: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          SHA_ATUAL: ${{ github.sha }}
+          RUN_ATUAL_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENTO" = "workflow_dispatch" ]; then
+            echo "deve_executar=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          ULTIMO_SHA=""
+          ULTIMO_TS=0
+          RUNS_JSON=$(gh api "repos/${REPO}/actions/workflows/smoke-pos-build-recorrente.yml/runs?branch=main&status=completed&per_page=15")
+          while IFS=$'\t' read -r RUN_ID RUN_SHA RUN_CREATED; do
+            [ -z "$RUN_ID" ] && continue
+            [ "$RUN_ID" = "$RUN_ATUAL_ID" ] && continue
+            EXECUTOU=$(gh api "repos/${REPO}/actions/runs/${RUN_ID}/jobs" \
+              --jq '[.jobs[] | select(.name != "Verificar Necessidade de Execução" and .conclusion != "skipped" and .conclusion != null)] | length')
+            if [ "${EXECUTOU:-0}" -gt 0 ]; then
+              ULTIMO_SHA="$RUN_SHA"
+              ULTIMO_TS=$(date -d "$RUN_CREATED" +%s)
+              echo "Última execução real encontrada: run=${RUN_ID} sha=${ULTIMO_SHA} em=${RUN_CREATED}"
+              break
+            fi
+          done < <(echo "$RUNS_JSON" | jq -r '.workflow_runs[] | "\(.id)\t\(.head_sha)\t\(.created_at)"')
+
+          AGORA_TS=$(date +%s)
+          LIMITE_7_DIAS=604800
+          if [ -z "$ULTIMO_SHA" ] || [ "$ULTIMO_SHA" != "$SHA_ATUAL" ] || [ $((AGORA_TS - ULTIMO_TS)) -ge "$LIMITE_7_DIAS" ]; then
+            echo "deve_executar=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "SHA ${SHA_ATUAL:0:8} já validado há menos de 7 dias; pulando execução."
+            echo "deve_executar=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  preparar_candidato_smoke:
+    name: Preparar Pacote Candidato para Smoke Pós-Build
+    needs: verificar_execucao
+    if: ${{ needs.verificar_execucao.outputs.deve_executar == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      tag_name: ${{ steps.bump.outputs.tag_name }}
+    steps:
+      - name: Gerar GitHub App Token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ secrets.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+
+      - name: Checkout do Código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          submodules: 'recursive'
+
+      - name: Configurar Flutter
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: '3.50.0'
+          channel: 'stable'
+          cache: true
+
+      - name: Calcular Versão Candidata
+        id: bump
+        run: |
+          cd frontend
+          flutter pub get
+          dart run tool/release_tools/calcular_versao_release.dart \
+            --tipo patch \
+            --custom "" \
+            --pubspec pubspec.yaml \
+            --exportar-env "$GITHUB_OUTPUT"
+          cd ..
+
+      - name: Preparar Pacote Candidato (Preload e Termos Legais)
+        run: |
+          FINAL_VERSION="${{ steps.bump.outputs.versao_completa }}"
+          cd frontend
+          dart run tool/release_tools/atualizar_versao_pubspec.dart pubspec.yaml "$FINAL_VERSION"
+          flutter pub get
+          dart tool/sync_preload.dart
+          cd ..
+
+          git submodule update --remote frontend/legal/repo
+          LEGAL_SHA=$(git -C frontend/legal/repo rev-parse HEAD)
+          cd frontend/tool/legal_updater
+          dart pub get
+          dart run bin/update_legal_version.dart ../../legal/repo ../../lib/constants/legal_version.g.dart
+          cd ../../..
+
+          mkdir -p pacote-candidato-release
+          tar -czf pacote-candidato-release/candidato.tar.gz \
+            frontend/pubspec.yaml \
+            frontend/lib/constants/legal_version.g.dart \
+            frontend/assets/preload
+          echo "$LEGAL_SHA" > pacote-candidato-release/legal_submodule_sha.txt
+
+      - name: Publicar Pacote Candidato para Smoke
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pacote-candidato-release
+          path: pacote-candidato-release/
+          retention-days: 1
+
+  smoke_android:
+    name: Build e Smoke Test Android (KVM)
+    needs: preparar_candidato_smoke
+    uses: ./.github/workflows/build_android.yml
+    with:
+      etapa: 'build_e_smoke'
+      ref_git: ${{ github.sha }}
+      tag_name: smoke-${{ github.run_id }}
+      salvar_artefatos_staging: false
+    secrets: inherit
+
+  smoke_ios:
+    name: Build e Smoke Test iOS (Simulator + IPA)
+    needs: preparar_candidato_smoke
+    uses: ./.github/workflows/build_ios.yml
+    with:
+      etapa: 'build_e_smoke'
+      ref_git: ${{ github.sha }}
+      tag_name: smoke-${{ github.run_id }}
+      salvar_artefatos_staging: false
+    secrets: inherit

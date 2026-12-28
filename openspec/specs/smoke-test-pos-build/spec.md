@@ -70,3 +70,10 @@ O servidor local (`ServidorSmokeCi`) e a jornada pós-build (`ExecutorJornadaSmo
 #### Scenario: Leitura comunitária em borda, escrita com `pico_id`, estabilidade `HTTP 304` e validação de ocultação no pacote comunitário
 - **WHEN** a jornada pós-build executa contra `ServidorSmokeCi`
 - **THEN** a revalidação sem mutações de `/v1/indice.binarypb` continua retornando `HTTP 304`, `downloadCrag` persiste `previsao.binarypb` e `comunidade.binarypb` (e `deleteCrag` remove ambos), toda escrita em `/rest/v1/interacoes_comunidade` inclui `pico_id = 'serra_smoke_ci'` sem `status`, `GET /rest/v1/interacoes_comunidade` sem `Authorization` recebe `HTTP 401`, e após agendar/cancelar exclusão de conta o `ETag`/`geradoEm` avança deterministicamente e `syncDinamicoService.sincronizar(forcar: true)` + `obterComunidadePico(idCroquiSmoke)` confirma a ocultação e posterior restauração das contribuições do autor.
+
+### Requirement: Execução Recorrente Condicional do Smoke Test Pós-Build
+O repositório SHALL manter `.github/workflows/smoke-pos-build-recorrente.yml` sob cadência diária condicional (executa quando `HEAD` da `main` difere do `head_sha` da última execução concluída — sem re-executar no mesmo SHA mesmo após falha — ou após piso mínimo de 7 dias), reutilizando `build_android.yml` e `build_ios.yml` em `etapa: build_e_smoke` com `salvar_artefatos_staging: false`.
+
+#### Scenario: Smoke recorrente valida builds oficiais Android e iOS sem reter staging de 90 dias
+- **WHEN** há novo commit na `main` (ou transcorreram 7 dias desde a última execução real) e `smoke-pos-build-recorrente.yml` dispara
+- **THEN** o workflow prepara o pacote candidato e executa `build_e_smoke` em Android KVM e iOS `xcode-27` (incluindo AAB/IPA oficiais, auditoria de pureza e jornada completa) sem efetuar upload de staging de 90 dias nem publicar nas lojas

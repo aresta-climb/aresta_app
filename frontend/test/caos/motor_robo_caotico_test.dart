@@ -675,5 +675,61 @@ void main() {
         expect(confirmouExclusao, isTrue);
       },
     );
+
+    test(
+      'RelatorioCampanhaRobo separa crash reportado no modo contínuo de falha de cobertura funcional ou bloqueio de release',
+      () {
+        const coberturaCompleta = MetricasCoberturaCampanha(
+          loginOtpConcluido: 1,
+          viaVisitada: 1,
+          mapaInterativoVisitado: 1,
+          cadernetaVisitada: 1,
+          interacoesMutadas: 1,
+          portaoCarenciaVisitado: 1,
+          termosAceitos: 1,
+        );
+        final receitaExemplo = ReceitaCrashRobo.criar(
+          seed: 42,
+          dataset: TipoDatasetCaos.normal,
+          excecao: StateError('crash simulado'),
+          passosMinimos: const <PassoRobo>[],
+          passosOriginais: const <PassoRobo>[],
+        );
+
+        final relatorioCrashComCobertura = RelatorioCampanhaRobo(
+          totalSessoesExecutadas: 10,
+          duracaoTotal: const Duration(seconds: 900),
+          falhasUnicas: <ReceitaCrashRobo>[receitaExemplo],
+          contagemPorAssinatura: <String, int>{
+            receitaExemplo.assinaturaFalha: 1,
+          },
+          cobertura: coberturaCompleta,
+          exigiuMetasCobertura: true,
+        );
+
+        expect(
+          relatorioCrashComCobertura.deveFalharCi(modoCampanhaContinua: false),
+          isTrue,
+        );
+        expect(
+          relatorioCrashComCobertura.deveFalharCi(modoCampanhaContinua: true),
+          isFalse,
+        );
+
+        final relatorioSemCobertura = RelatorioCampanhaRobo(
+          totalSessoesExecutadas: 10,
+          duracaoTotal: const Duration(seconds: 900),
+          falhasUnicas: const <ReceitaCrashRobo>[],
+          contagemPorAssinatura: const <String, int>{},
+          cobertura: const MetricasCoberturaCampanha(),
+          exigiuMetasCobertura: true,
+        );
+
+        expect(
+          relatorioSemCobertura.deveFalharCi(modoCampanhaContinua: true),
+          isTrue,
+        );
+      },
+    );
   });
 }

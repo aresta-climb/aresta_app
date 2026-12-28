@@ -26,6 +26,16 @@ const bool kReportarSentryCaos = bool.fromEnvironment(
   defaultValue: true,
 );
 
+/// Define se a campanha roda em modo contínuo diário (`--dart-define=MODO_CAMPANHA_CONTINUA_CAOS=true`).
+///
+/// Quando `true`, crashes encontrados e enviados ao Sentry com sucesso não falham o job de CI
+/// (pois já geram Issues 1:1 em `bugs_pre_prod` via Sentry); o CI falha apenas em problemas
+/// de infraestrutura, falha no envio ao Sentry ou descumprimento das metas de cobertura.
+const bool kModoCampanhaContinuaCaos = bool.fromEnvironment(
+  'MODO_CAMPANHA_CONTINUA_CAOS',
+  defaultValue: false,
+);
+
 /// Semente inicial opcional (`--dart-define=SEED_INICIAL_CAOS=...`).
 ///
 /// Quando não informada (`0`), gera uma semente aleatória via `Random.secure()` (`/dev/urandom` / CSPRNG do SO)
@@ -67,6 +77,12 @@ void main() {
           '🎲 [Robô Caótico] Iniciando campanha exploratória com seedInicial=$seedInicialEfetiva...',
         );
 
+        if (kModoCampanhaContinuaCaos && !kReportarSentryCaos) {
+          fail(
+            'MODO_CAMPANHA_CONTINUA_CAOS exige REPORTAR_SENTRY_CAOS=true para não descartar crashes.',
+          );
+        }
+
         final relatorio = await motor.executarCampanhaPorTempo(
           duracaoMaxima: const Duration(seconds: kDuracaoCampanhaCaosSegundos),
           maxPassosPorSessao: 45,
@@ -76,7 +92,9 @@ void main() {
         debugPrint(relatorio.formatarResumoConsolidado());
         expect(relatorio.totalSessoesExecutadas, greaterThanOrEqualTo(2));
 
-        if (relatorio.teveInconformidade) {
+        if (relatorio.deveFalharCi(
+          modoCampanhaContinua: kModoCampanhaContinuaCaos,
+        )) {
           fail(relatorio.formatarResumoConsolidado());
         }
       },

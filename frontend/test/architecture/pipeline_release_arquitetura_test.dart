@@ -158,6 +158,38 @@ void main() {
         );
         expect(iosYaml, contains('shasum -a 256 -c -'));
         expect(androidYaml, contains('sha256sum -c -'));
+        expect(androidYaml, contains('salvar_artefatos_staging:'));
+        expect(iosYaml, contains('salvar_artefatos_staging:'));
+      },
+    );
+
+    test(
+      'workflows recorrentes de caos (15 min contínuo), smoke pós-build condicional e mutation testing incremental estão configurados corretamente',
+      () {
+        final caosYaml = File(
+          '../.github/workflows/robo-caotico-diario.yml',
+        ).readAsStringSync();
+        expect(caosYaml, contains('DURACAO_CAMPANHA_CAOS_SEGUNDOS=900'));
+        expect(caosYaml, contains('MODO_CAMPANHA_CONTINUA_CAOS=true'));
+        expect(caosYaml, contains('REPORTAR_SENTRY_CAOS=true'));
+        expect(caosYaml, contains('schedule:'));
+
+        final smokeYaml = File(
+          '../.github/workflows/smoke-pos-build-recorrente.yml',
+        ).readAsStringSync();
+        expect(smokeYaml, contains('schedule:'));
+        expect(smokeYaml, contains('LIMITE_7_DIAS=604800'));
+        expect(smokeYaml, contains('salvar_artefatos_staging: false'));
+        expect(smokeYaml, contains('./.github/workflows/build_android.yml'));
+        expect(smokeYaml, contains('./.github/workflows/build_ios.yml'));
+
+        final mutacaoYaml = File(
+          '../.github/workflows/auditoria-mutacao-recorrente.yml',
+        ).readAsStringSync();
+        expect(mutacaoYaml, contains('schedule:'));
+        expect(mutacaoYaml, contains('LIMITE_7_DIAS=604800'));
+        expect(mutacaoYaml, contains('tool/auditor_mutacao.dart'));
+        expect(mutacaoYaml, contains('--base-sha'));
       },
     );
   });

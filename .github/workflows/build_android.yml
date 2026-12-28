@@ -27,6 +27,11 @@ on:
         required: false
         type: string
         default: ''
+      salvar_artefatos_staging:
+        description: 'Salvar tarball de staging por 90 dias para publicação nas lojas?'
+        required: false
+        type: boolean
+        default: true
 
 jobs:
   build_e_smoke:
@@ -257,6 +262,7 @@ jobs:
           retention-days: 30
 
       - name: Salvar Artefatos de Release Android Aprovados (Staging e Auditoria)
+        if: ${{ inputs.salvar_artefatos_staging }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-release-${{ inputs.tag_name }}

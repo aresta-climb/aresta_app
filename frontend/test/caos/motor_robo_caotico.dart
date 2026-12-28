@@ -190,10 +190,20 @@ class RelatorioCampanhaRobo {
     this.exigiuMetasCobertura = false,
   });
 
+  /// Indica se a campanha deixou marcos funcionais obrigatórios sem cobertura.
+  bool get teveFalhaCobertura =>
+      exigiuMetasCobertura && !cobertura.cumpriuMetasCampanhaLonga;
+
   /// Indica se a campanha encontrou algum crash ou deixou marcos obrigatórios sem cobertura.
-  bool get teveInconformidade =>
-      falhasUnicas.isNotEmpty ||
-      (exigiuMetasCobertura && !cobertura.cumpriuMetasCampanhaLonga);
+  bool get teveInconformidade => falhasUnicas.isNotEmpty || teveFalhaCobertura;
+
+  /// Indica se o job de CI deve falhar ao término da campanha.
+  ///
+  /// No modo de campanha contínua diária (`modoCampanhaContinua: true`), crashes
+  /// já reportados ao Sentry não falham o CI — reservando a falha do job para
+  /// descumprimento das metas de cobertura funcional ou erros de infraestrutura/Sentry.
+  bool deveFalharCi({required bool modoCampanhaContinua}) =>
+      modoCampanhaContinua ? teveFalhaCobertura : teveInconformidade;
 
   /// Formata um resumo legível com todas as falhas e métricas de cobertura para console/CI.
   String formatarResumoConsolidado() {
@@ -528,6 +538,9 @@ class MotorRoboCaotico {
     }
 
     cronometro.stop();
+    if (reportarAoSentry) {
+      await _finalizarSentryCampanha();
+    }
     return RelatorioCampanhaRobo(
       totalSessoesExecutadas: sessoesExecutadas,
       duracaoTotal: cronometro.elapsed,
@@ -634,6 +647,11 @@ class MotorRoboCaotico {
     return receita;
   }
 
+  static const String _kGitShaCaos = String.fromEnvironment('GIT_SHA');
+  static const String _kGitCommitDataCaos = String.fromEnvironment(
+    'GIT_COMMIT_DATA',
+  );
+
   /// Garante que o Sentry e o [AppLogger] estejam liberados em tempo real durante toda a campanha.
   Future<void> _garantirSentryInicializadoParaCampanha() async {
     final logger = AppLogger.instance;
@@ -648,8 +666,39 @@ class MotorRoboCaotico {
             options.dsn = kSentryDsn;
             options.environment = 'robo_caotico';
           });
+          if (!Sentry.isEnabled) {
+            throw StateError(
+              'Falha Fail-Fast: Sentry não foi inicializado durante campanha do Robô Caótico.',
+            );
+          }
+          await Sentry.configureScope((scope) {
+            scope.setTag('origem_crash', 'robo_caotico');
+            if (_kGitShaCaos.isNotEmpty) {
+              scope.setTag('git_sha', _kGitShaCaos);
+            }
+            if (_kGitCommitDataCaos.isNotEmpty) {
+              scope.setTag('git_commit_data', _kGitCommitDataCaos);
+            }
+          });
         }
         logger.ignorarAmbienteDeTestesOverride = true;
+      }, _HttpOverridesRedeRealCaos());
+    });
+  }
+
+  /// Drena deterministicamente todos os envelopes Sentry pendentes ao encerrar a campanha.
+  Future<void> _finalizarSentryCampanha() async {
+    final logger = AppLogger.instance;
+    if (logger.runtimeType != AppLogger ||
+        logger.sentryCaptureOverride != null) {
+      return;
+    }
+    await tester.runAsync(() async {
+      await HttpOverrides.runWithHttpOverrides(() async {
+        await logger.aguardarEnviosSentryPendentes();
+        if (Sentry.isEnabled) {
+          await Sentry.close();
+        }
       }, _HttpOverridesRedeRealCaos());
     });
   }
@@ -658,7 +707,7 @@ class MotorRoboCaotico {
   ///
   /// Quando executado com a instância real de [AppLogger] dentro do `flutter test`,
   /// utiliza `tester.runAsync` e restaura o `HttpClient` real para que o pacote `sentry`
-  /// consiga transmitir o evento via HTTPS para o servidor do Sentry.
+  /// consiga transmitir o evento via HTTPS e aguarda o flush determinístico antes de retornar.
   Future<void> _enviarCrashParaSentry({
     required ReceitaCrashRobo receita,
     required Object excecao,
@@ -686,10 +735,7 @@ class MotorRoboCaotico {
     await tester.runAsync(() async {
       await HttpOverrides.runWithHttpOverrides(() async {
         if (!Sentry.isEnabled) {
-          await Sentry.init((options) {
-            options.dsn = kSentryDsn;
-            options.environment = 'robo_caotico';
-          });
+          await _garantirSentryInicializadoParaCampanha();
         }
         final anterior = logger.ignorarAmbienteDeTestesOverride;
         logger.ignorarAmbienteDeTestesOverride = true;
@@ -700,7 +746,7 @@ class MotorRoboCaotico {
             stackTrace: stackTrace,
             contextosExtras: contextos,
           );
-          await Future<void>.delayed(const Duration(milliseconds: 500));
+          await logger.aguardarEnviosSentryPendentes();
         } finally {
           logger.ignorarAmbienteDeTestesOverride = anterior;
         }
