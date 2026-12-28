@@ -174,6 +174,16 @@ void main() {
         expect(caosYaml, contains('REPORTAR_SENTRY_CAOS=true'));
         expect(caosYaml, contains('schedule:'));
 
+        final caosTest = File(
+          'test/caos/robo_caotico_exploratorio_test.dart',
+        ).readAsStringSync();
+        expect(
+          caosTest,
+          contains('timeout: const Timeout(Duration(minutes: 25))'),
+          reason:
+              'testWidgets usa defaultTestTimeout=10m que sobrescreve --timeout da CLI; campanha de 15m exige timeout explícito de 25m.',
+        );
+
         final smokeYaml = File(
           '../.github/workflows/smoke-pos-build-recorrente.yml',
         ).readAsStringSync();
@@ -190,6 +200,8 @@ void main() {
         expect(mutacaoYaml, contains('LIMITE_7_DIAS=604800'));
         expect(mutacaoYaml, contains('tool/auditor_mutacao.dart'));
         expect(mutacaoYaml, contains('--base-sha'));
+        expect(mutacaoYaml, contains('--limite-mutantes 15'));
+        expect(mutacaoYaml, contains('timeout-minutes: 60'));
       },
     );
   });

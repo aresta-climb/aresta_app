@@ -358,7 +358,7 @@ Future<bool> _executarFlutterTestPadrao(
 ) async {
   final resultado = await Process.run(
     Platform.isWindows ? 'flutter.bat' : 'flutter',
-    <String>['test', '--no-pub', arquivoTeste],
+    <String>['test', '--no-pub', '--fail-fast', arquivoTeste],
     workingDirectory: raizFrontend,
   );
   return resultado.exitCode != 0;
@@ -437,8 +437,15 @@ Future<int> executarCliAuditorMutacaoDart(
       );
 
   final resultados = <ResultadoMutacaoAlvoDart>[];
-  for (final alvo in alvosFiltrados) {
-    resultados.add(await avaliador(alvo));
+  for (var i = 0; i < alvosFiltrados.length; i++) {
+    final alvo = alvosFiltrados[i];
+    final res = await avaliador(alvo);
+    resultados.add(res);
+    escrever(
+      '  [${i + 1}/${alvosFiltrados.length}] ${res.arquivoFonte}: '
+      '${res.scorePercentual.toStringAsFixed(1)}% '
+      '(${res.eliminados}/${res.totalMutantes} eliminados)',
+    );
   }
 
   escrever(formatarRelatorioMutacaoDart(resultados, minScore));

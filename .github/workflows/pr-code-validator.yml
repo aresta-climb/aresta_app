@@ -10,7 +10,7 @@ on:
 
 jobs:
   governanca:
-    uses: aresta-climb/.github/.github/workflows/validar-governanca-pea.yml@main
+    uses: aresta-climb/.github/.github/workflows/validar-governanca-pma.yml@main
 
   testes-flutter:
     name: Flutter Analyze e Testes Unitários/Widget
