@@ -2,11 +2,11 @@
 
 <!-- Descreva de forma clara e objetiva o que este Pull Request faz e por quê. -->
 
-## Governança PEA
+## Governança PMA
 
 <!-- Marque EXATAMENTE UMA opção abaixo (veja https://arestaclimb.com/contribuir): -->
-- [ ] **Funcionalidade nova / mudança de contrato** — PEA aprovada: `PEA-0000`
-- [ ] **Dispensa PEA** — Bugfix, issue do Sentry / Robô Caótico, otimização de performance ou refatoração interna sem mudança de produto
+- [ ] **Funcionalidade nova / mudança de contrato** — PMA aprovada: `PMA-0000`
+- [ ] **Dispensa PMA** — Bugfix, issue do Sentry / Robô Caótico, otimização de performance ou refatoração interna sem mudança de produto
 
 ## Checklist de Qualidade
 
