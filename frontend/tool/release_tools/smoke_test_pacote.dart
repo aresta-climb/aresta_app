@@ -30,6 +30,17 @@ typedef ExecutorProcessoCli = Future<ResultadoProcessoCli> Function(
 /// - Verificação de assinatura e linkagem dinâmica (`codesign` e `otool -L`) do `.ipa` no macOS;
 /// - Execução da jornada ponta a ponta autenticada contra [ServidorSmokeCi] em loopback.
 class OrquestradorSmokePacote {
+  static const List<String> _argsLogcatDiagnosticoSmoke = <String>[
+    'logcat',
+    '-d',
+    '-s',
+    'flutter:V',
+    'ArestaSmokeCI:V',
+    'ActivityTaskManager:I',
+    'ActivityManager:I',
+    'AndroidRuntime:E',
+  ];
+
   final ExecutorProcessoCli _executorProcesso;
   final Duration tempoEsperaColdStart;
   final Duration timeoutJornada;
@@ -236,7 +247,7 @@ class OrquestradorSmokePacote {
         try {
           relatorio = await futuroRelatorio;
         } catch (e) {
-          final dumpLogcat = await _executorProcesso('adb', <String>['logcat', '-d']);
+          final dumpLogcat = await _executorProcesso('adb', _argsLogcatDiagnosticoSmoke);
           throw StateError(
             'Timeout/falha aguardando relatório do smoke Android: $e\n'
             'Últimas linhas do logcat:\n${_ultimasLinhas(dumpLogcat.stdout, 120)}',
@@ -260,7 +271,7 @@ class OrquestradorSmokePacote {
           final textoErros = (relatorio['erros'] as List<dynamic>? ?? const <dynamic>[])
               .join('\n---\n');
           final desofuscado = await _tentarSimbolizar(textoErros, diretorioSimbolos);
-          final dumpLogcat = await _executorProcesso('adb', <String>['logcat', '-d']);
+          final dumpLogcat = await _executorProcesso('adb', _argsLogcatDiagnosticoSmoke);
           throw StateError(
             'Jornada de smoke Android reprovada!\nEtapas concluídas: ${relatorio['etapas']}\n'
             'Erros:\n$desofuscado\n'

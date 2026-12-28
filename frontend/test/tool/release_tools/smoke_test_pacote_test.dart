@@ -156,7 +156,15 @@ void main() {
             client.close(force: true);
             return const ResultadoProcessoCli(0, 'Starting', '');
           }
-          if (exec == 'adb' && args.length == 2 && args[0] == 'logcat' && args[1] == '-d') {
+          if (exec == 'adb' &&
+              args.length >= 4 &&
+              args[0] == 'logcat' &&
+              args[1] == '-d' &&
+              args[2] == '-s' &&
+              args.contains('flutter:V') &&
+              args.contains('ArestaSmokeCI:V') &&
+              args.contains('ActivityTaskManager:I') &&
+              args.contains('AndroidRuntime:E')) {
             return const ResultadoProcessoCli(
               0,
               'I/flutter: [SmokeCI] Log de diagnóstico capturado no logcat\n',
