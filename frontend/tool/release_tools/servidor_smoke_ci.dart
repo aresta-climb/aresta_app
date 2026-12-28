@@ -15,7 +15,7 @@ import 'package:frontend/aresta_api/openapi/generated/dart/perfil.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
-import 'package:frontend/services/clima/decodificador_indice_dinamico.dart';
+import 'package:frontend/utils/gerador_uid.dart';
 
 /// Estado isolado por conta simulada no [ServidorSmokeCi] (OTP vs. OIDC Google/Apple).
 class _EstadoContaSmoke {
@@ -1237,7 +1237,7 @@ class ServidorSmokeCi {
                 return;
               }
               final picoId = (bruto['pico_id'] as String?)?.trim() ?? '';
-              if (!DecodificadorIndiceDinamico.regexPicoIdValido.hasMatch(
+              if (!regexPicoIdValido.hasMatch(
                 picoId,
               )) {
                 await _responderJson(req.response, 400, <String, dynamic>{
