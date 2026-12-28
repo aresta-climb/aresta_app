@@ -170,6 +170,7 @@ bool validar(int x, bool ativo) {
         );
         expect(codigoOk, 0);
         expect(avaliados.length, kAlvosMutacaoCriticosApp.length + 2);
+        expect(saidas.join('\n'), contains('[1/${avaliados.length}]'));
         expect(saidas.join('\n'), contains('APROVADO'));
 
         final codigoFalha = await executarCliAuditorMutacaoDart(
