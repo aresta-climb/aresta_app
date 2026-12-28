@@ -17,6 +17,11 @@ on:
         description: 'A tag do git para construir'
         required: true
         type: string
+      salvar_artefatos_staging:
+        description: 'Salvar tarball de staging por 90 dias para publicação nas lojas?'
+        required: false
+        type: boolean
+        default: true
 
 jobs:
   build_e_smoke:
@@ -230,6 +235,7 @@ jobs:
           retention-days: 30
 
       - name: Upload de Artefatos de Release iOS Aprovados (IPA, dSYMs e Símbolos Dart)
+        if: ${{ inputs.salvar_artefatos_staging }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-release-${{ inputs.tag_name }}
