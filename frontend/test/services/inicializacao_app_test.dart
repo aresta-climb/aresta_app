@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:app_links/app_links.dart';
@@ -45,11 +46,15 @@ import '../fakes/workmanager_fake.dart';
 import '../fakes/path_provider_platform_fake.dart';
 class _ImageCacheRastreador extends ImageCache {
   int limpezas = 0;
+  final Completer<void> primeiraLimpeza = Completer<void>();
 
   @override
   void clear() {
     limpezas++;
     super.clear();
+    if (!primeiraLimpeza.isCompleted) {
+      primeiraLimpeza.complete();
+    }
   }
 }
 
@@ -445,7 +450,9 @@ void main() {
           timestamp: DateTime.now(),
         );
 
-        await Future<void>.delayed(const Duration(milliseconds: 250));
+        await imageCacheRastreador.primeiraLimpeza.future.timeout(
+          const Duration(seconds: 5),
+        );
 
         expect(recebeuBypassCacheNoIndice, isTrue);
         expect(imageCacheRastreador.limpezas, equals(1));
@@ -470,9 +477,13 @@ void main() {
         final servidor = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         addTearDown(() => servidor.close(force: true));
         int chamadasIndice = 0;
+        final primeiraRequisicaoIndice = Completer<void>();
         servidor.listen((req) async {
           if (req.uri.path.endsWith('/indice.binarypb')) {
             chamadasIndice++;
+            if (!primeiraRequisicaoIndice.isCompleted) {
+              primeiraRequisicaoIndice.complete();
+            }
             req.response.statusCode = 200;
             req.response.add(Indice().writeToBuffer());
             await req.response.close();
@@ -520,7 +531,10 @@ void main() {
           timestamp: DateTime.now(),
         );
 
-        await Future<void>.delayed(const Duration(milliseconds: 150));
+        await primeiraRequisicaoIndice.future.timeout(
+          const Duration(seconds: 5),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 200));
 
         // Deve ter chamado syncIndex apenas 1 vez para o lote
         expect(chamadasIndice, equals(1));
