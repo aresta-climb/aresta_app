@@ -200,6 +200,8 @@ void main() {
         expect(mutacaoYaml, contains('LIMITE_7_DIAS=604800'));
         expect(mutacaoYaml, contains('tool/auditor_mutacao.dart'));
         expect(mutacaoYaml, contains('--base-sha'));
+        expect(mutacaoYaml, contains('--limite-mutantes 15'));
+        expect(mutacaoYaml, contains('timeout-minutes: 60'));
       },
     );
   });

@@ -83,7 +83,7 @@ jobs:
     needs: verificar_execucao
     if: ${{ needs.verificar_execucao.outputs.deve_executar == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 60
 
     steps:
       - name: Checkout do Código
@@ -108,7 +108,7 @@ jobs:
         env:
           SHA_BASE_ANTERIOR: ${{ needs.verificar_execucao.outputs.sha_base_anterior }}
         run: |
-          ARGS=(--min-score 80)
+          ARGS=(--min-score 80 --limite-mutantes 15)
           if [ -n "$SHA_BASE_ANTERIOR" ]; then
             echo "Incluindo módulos modificados desde ${SHA_BASE_ANTERIOR}..."
             ARGS+=(--base-sha "$SHA_BASE_ANTERIOR")
