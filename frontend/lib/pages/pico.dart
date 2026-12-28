@@ -506,6 +506,7 @@ class PicoDetailsPageState extends State<PicoDetailsPage> {
             ),
             floatingActionButton: widget.returnToSetor != null
                 ? FloatingActionButton.extended(
+                    heroTag: null,
                     onPressed: () {
                       _viewModel.registrarAcaoCroqui('voltar_mapa_setor');
                       AppNav.voltarParaMapaSetor(
