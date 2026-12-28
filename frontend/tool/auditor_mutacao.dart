@@ -6,6 +6,7 @@
 /// arquivos modificados desde a última execução concluída (`--base-sha`).
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 /// Par (arquivo fonte em `lib/` e teste espelhado 1:1 em `test/`) avaliado pelo auditor.
@@ -352,16 +353,50 @@ Future<List<String>> _listarArquivosModificadosGitPadrao(
       .toList();
 }
 
+/// Executa um processo externo drenando `stdout`/`stderr` com timeout rígido.
+///
+/// Retorna `true` quando o processo termina com código diferente de zero **ou**
+/// excede [timeout] (encerrando o processo via `SIGKILL` para eliminar mutantes
+/// que introduzam loops infinitos).
+Future<bool> executarProcessoComTimeout({
+  required String executavel,
+  required List<String> argumentos,
+  required String workingDirectory,
+  Duration timeout = const Duration(seconds: 60),
+}) async {
+  final processo = await Process.start(
+    executavel,
+    argumentos,
+    workingDirectory: workingDirectory,
+  );
+  unawaited(processo.stdout.drain<void>());
+  unawaited(processo.stderr.drain<void>());
+
+  final codigoSaida = await processo.exitCode.timeout(
+    timeout,
+    onTimeout: () {
+      processo.kill(ProcessSignal.sigkill);
+      return -1;
+    },
+  );
+  return codigoSaida != 0;
+}
+
 Future<bool> _executarFlutterTestPadrao(
   String arquivoTeste,
   String raizFrontend,
-) async {
-  final resultado = await Process.run(
-    Platform.isWindows ? 'flutter.bat' : 'flutter',
-    <String>['test', '--no-pub', '--fail-fast', arquivoTeste],
+) {
+  return executarProcessoComTimeout(
+    executavel: Platform.isWindows ? 'flutter.bat' : 'flutter',
+    argumentos: <String>[
+      'test',
+      '--no-pub',
+      '--fail-fast',
+      '--timeout=25s',
+      arquivoTeste,
+    ],
     workingDirectory: raizFrontend,
   );
-  return resultado.exitCode != 0;
 }
 
 /// Orquestra a CLI de Mutation Testing retornando `0` (aprovado) ou `1` (reprovado).
@@ -446,6 +481,9 @@ Future<int> executarCliAuditorMutacaoDart(
       '${res.scorePercentual.toStringAsFixed(1)}% '
       '(${res.eliminados}/${res.totalMutantes} eliminados)',
     );
+    if (imprimir == null) {
+      await stdout.flush();
+    }
   }
 
   escrever(formatarRelatorioMutacaoDart(resultados, minScore));

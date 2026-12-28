@@ -197,5 +197,37 @@ bool validar(int x, bool ativo) {
         expect(saidas.join('\n'), contains('REPROVADO'));
       },
     );
+
+    test(
+      'executarProcessoComTimeout encerra processo em loop infinito após o limite e retorna eliminado (true)',
+      () async {
+        final dirTemp = Directory.systemTemp.createTempSync('aresta_mut_proc_');
+        addTearDown(() => dirTemp.deleteSync(recursive: true));
+
+        final executavel = Platform.isWindows ? 'powershell' : 'sh';
+        final argsLento = Platform.isWindows
+            ? <String>['-NoProfile', '-Command', 'Start-Sleep -Seconds 10']
+            : <String>['-c', 'sleep 10'];
+        final argsRapido = Platform.isWindows
+            ? <String>['-NoProfile', '-Command', 'exit 0']
+            : <String>['-c', 'exit 0'];
+
+        final eliminadoPorTimeout = await executarProcessoComTimeout(
+          executavel: executavel,
+          argumentos: argsLento,
+          workingDirectory: dirTemp.path,
+          timeout: const Duration(milliseconds: 300),
+        );
+        expect(eliminadoPorTimeout, isTrue);
+
+        final sobreviveu = await executarProcessoComTimeout(
+          executavel: executavel,
+          argumentos: argsRapido,
+          workingDirectory: dirTemp.path,
+          timeout: const Duration(seconds: 10),
+        );
+        expect(sobreviveu, isFalse);
+      },
+    );
   });
 }
