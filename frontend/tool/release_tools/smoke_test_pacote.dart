@@ -84,6 +84,28 @@ class OrquestradorSmokePacote {
     return res;
   }
 
+  Future<void> _iniciarAtividadeAndroid(
+    String pacote, {
+    List<String> extras = const <String>[],
+  }) async {
+    final res = await _exigirSucesso('adb', <String>[
+      'shell',
+      'am',
+      'start',
+      '-W',
+      '-n',
+      '$pacote/.MainActivity',
+      ...extras,
+    ]);
+    final saida = '${res.stdout}\n${res.stderr}';
+    if (saida.contains('Error type') || saida.contains('Error:')) {
+      throw StateError(
+        'Falha ao iniciar $pacote/.MainActivity via adb shell am start:\n'
+        '${saida.trim()}',
+      );
+    }
+  }
+
   /// Executa auditoria + Cold Start do `.aab` oficial + jornada completa do APK de smoke no Android.
   Future<void> executarAndroid({
     required File arquivoAab,
@@ -151,14 +173,7 @@ class OrquestradorSmokePacote {
       await _executorProcesso('adb', <String>['uninstall', pacote]);
       await _exigirSucesso('adb', <String>['install', '-r', universalApk.path]);
       await _executorProcesso('adb', <String>['logcat', '-c']);
-      await _exigirSucesso('adb', <String>[
-        'shell',
-        'am',
-        'start',
-        '-W',
-        '-n',
-        '$pacote/com.example.frontend.MainActivity',
-      ]);
+      await _iniciarAtividadeAndroid(pacote);
 
       await Future<void>.delayed(tempoEsperaColdStart);
       final pidRes = await _executorProcesso('adb', <String>['shell', 'pidof', pacote]);
@@ -169,12 +184,23 @@ class OrquestradorSmokePacote {
         'AndroidRuntime:E',
         'flutter:E',
       ]);
+      String diagnosticoColdStart = logcatColdStart.stdout;
+      if ((pidRes.exitCode != 0 || pidRes.stdout.trim().isEmpty) &&
+          diagnosticoColdStart.trim().isEmpty) {
+        final dumpGeral = await _executorProcesso('adb', <String>[
+          'logcat',
+          '-d',
+          '-t',
+          '80',
+        ]);
+        diagnosticoColdStart = dumpGeral.stdout;
+      }
       await _executorProcesso('adb', <String>['uninstall', pacote]);
 
       if (pidRes.exitCode != 0 || pidRes.stdout.trim().isEmpty) {
         throw StateError(
           'Cold Start do AAB oficial falhou: processo $pacote encerrou prematuramente.\n'
-          'Logcat:\n${logcatColdStart.stdout}',
+          'Logcat:\n$diagnosticoColdStart',
         );
       }
       if (logcatColdStart.stdout.contains('FATAL EXCEPTION') &&
@@ -194,20 +220,17 @@ class OrquestradorSmokePacote {
         await _executorProcesso('adb', <String>['logcat', '-c']);
 
         final futuroRelatorio = servidor.aguardarRelatorio(timeout: timeoutJornada);
-        await _exigirSucesso('adb', <String>[
-          'shell',
-          'am',
-          'start',
-          '-W',
-          '-n',
-          '$pacote/com.example.frontend.MainActivity',
-          '--es',
-          'smoke_server',
-          servidor.uriEmuladorAndroid.toString(),
-          '--es',
-          'smoke_token',
-          token,
-        ]);
+        await _iniciarAtividadeAndroid(
+          pacote,
+          extras: <String>[
+            '--es',
+            'smoke_server',
+            servidor.uriEmuladorAndroid.toString(),
+            '--es',
+            'smoke_token',
+            token,
+          ],
+        );
 
         Map<String, dynamic> relatorio;
         try {
