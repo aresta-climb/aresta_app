@@ -99,6 +99,7 @@ void main() {
         }
       },
       skip: kDuracaoCampanhaCaosSegundos <= 0,
+      timeout: const Timeout(Duration(minutes: 25)),
     );
   });
 }

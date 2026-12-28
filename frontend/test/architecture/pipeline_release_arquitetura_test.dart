@@ -174,6 +174,16 @@ void main() {
         expect(caosYaml, contains('REPORTAR_SENTRY_CAOS=true'));
         expect(caosYaml, contains('schedule:'));
 
+        final caosTest = File(
+          'test/caos/robo_caotico_exploratorio_test.dart',
+        ).readAsStringSync();
+        expect(
+          caosTest,
+          contains('timeout: const Timeout(Duration(minutes: 25))'),
+          reason:
+              'testWidgets usa defaultTestTimeout=10m que sobrescreve --timeout da CLI; campanha de 15m exige timeout explícito de 25m.',
+        );
+
         final smokeYaml = File(
           '../.github/workflows/smoke-pos-build-recorrente.yml',
         ).readAsStringSync();
