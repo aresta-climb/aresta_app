@@ -5,17 +5,22 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:feedback/feedback.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
 import 'package:frontend/application_managers/feedback/caso_uso_enviar_feedback.dart';
 import 'package:frontend/main.dart';
 import 'package:frontend/services/feedback/feedback_metadata_collector.dart';
 import 'package:frontend/services/feedback/feedback_queue_service.dart';
+import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/validador_app.dart';
+import '../../fakes/app_logger_fake.dart';
 import '../../fakes/firebase_app_check_fake.dart';
+import '../../fakes/path_provider_platform_fake.dart';
 import '../../fakes/telemetria_service_fake.dart';
 import '../../fakes/workmanager_fake.dart';
 
@@ -62,6 +67,7 @@ void main() {
         metadataCollector: coletorMetadados,
         queueService: servicoFila,
         telemetryService: mockTelemetryService,
+        processarFilaImediatamente: () async => true,
       );
     });
 
@@ -266,6 +272,7 @@ void main() {
           queueService: servicoFila,
           telemetryService: mockTelemetryService,
           emModoReleaseOverride: true,
+          processarFilaImediatamente: () async => true,
         );
 
         late BuildContext contextoTeste;
@@ -321,6 +328,7 @@ void main() {
           queueService: servicoFila,
           telemetryService: mockTelemetryService,
           emModoReleaseOverride: true,
+          processarFilaImediatamente: () async => true,
         );
 
         late BuildContext contextoTeste;
@@ -357,6 +365,135 @@ void main() {
 
         final instanciaPadrao = SubmitFeedbackUseCase();
         expect(instanciaPadrao, isA<SubmitFeedbackUseCase>());
+      },
+    );
+
+    testWidgets(
+      'em modo release oficial quando AppCheck falha por erroInesperado fora da allowlist, reporta ao Sentry, enfileira normalmente e dispara envio imediato',
+      (tester) async {
+        final loggerFake = AppLoggerFake();
+        AppLogger.instance = loggerFake;
+        addTearDown(AppLogger.resetForTesting);
+
+        final appCheckFake = FirebaseAppCheckFake(
+          erroNoGetToken: FirebaseException(
+            plugin: 'firebase_app_check',
+            code: 'unknown',
+            message: 'HTTP 403 Forbidden: API Play Integrity disabled',
+          ),
+        );
+        AppCheckService.instance.debugAppCheck = appCheckFake;
+        addTearDown(() => AppCheckService.instance.debugAppCheck = null);
+
+        var envioImediatoDisparado = false;
+        final useCaseRelease = SubmitFeedbackUseCase(
+          metadataCollector: coletorMetadados,
+          queueService: servicoFila,
+          telemetryService: mockTelemetryService,
+          emModoReleaseOverride: true,
+          processarFilaImediatamente: () async {
+            envioImediatoDisparado = true;
+            return true;
+          },
+        );
+
+        late BuildContext contextoTeste;
+        await tester.pumpWidget(
+          BetterFeedback(
+            child: MaterialApp(
+              home: Builder(
+                builder: (context) {
+                  contextoTeste = context;
+                  return const Scaffold(body: Text('Tela Erro Inesperado'));
+                },
+              ),
+            ),
+          ),
+        );
+
+        await tester.runAsync(() async {
+          await useCaseRelease.execute(
+            contextoTeste,
+            UserFeedback(
+              text: 'Relato preservado mesmo com erro inesperado no App Check',
+              screenshot: Uint8List.fromList([4, 5, 6]),
+              extra: {'tipo_feedback': 'app'},
+            ),
+          );
+        });
+        await tester.pumpAndSettle();
+
+        expect(envioImediatoDisparado, isTrue);
+        final errosAppCheck = loggerFake.recordedErrors.where(
+          (e) => (e['contextMessage'] as String).contains('AppCheck'),
+        );
+        expect(errosAppCheck, hasLength(1));
+        expect(
+          File('${diretorioTemp.path}/feedback_queue/uuid-123.json').existsSync(),
+          isTrue,
+        );
+        expect(find.textContaining('Feedback recebido!'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'sem callback customizado, execute dispara o envio imediato padrão pelo FeedbackOrchestrator em foreground',
+      (tester) async {
+        PathProviderPlatform.instance = PathProviderPlatformFake(
+          diretorioTemp.path,
+          caminhoDocumentos: '${diretorioTemp.path}/docs',
+          caminhoTemporario: '${diretorioTemp.path}/temp',
+        );
+        final appCheckFake = FirebaseAppCheckFake(
+          tokenParaRetornar: null,
+        );
+        AppCheckService.instance.debugAppCheck = appCheckFake;
+        addTearDown(() => AppCheckService.instance.debugAppCheck = null);
+
+        final useCasePadrao = SubmitFeedbackUseCase(
+          metadataCollector: coletorMetadados,
+          queueService: servicoFila,
+          telemetryService: mockTelemetryService,
+        );
+
+        late BuildContext contextoTeste;
+        await tester.pumpWidget(
+          BetterFeedback(
+            child: MaterialApp(
+              home: Builder(
+                builder: (context) {
+                  contextoTeste = context;
+                  return const Scaffold(body: Text('Tela Envio Padrao'));
+                },
+              ),
+            ),
+          ),
+        );
+
+        await tester.runAsync(() async {
+          await useCasePadrao.execute(
+            contextoTeste,
+            UserFeedback(
+              text: 'Envio imediato padrão',
+              screenshot: Uint8List.fromList([1, 2, 3]),
+              extra: {'tipo_feedback': 'app'},
+            ),
+          );
+          final arquivo = File(
+            '${diretorioTemp.path}/feedback_queue/uuid-123.json',
+          );
+          final prazo = DateTime.now().add(const Duration(seconds: 3));
+          while (arquivo.existsSync() && DateTime.now().isBefore(prazo)) {
+            await Future<void>.delayed(const Duration(milliseconds: 10));
+          }
+        });
+        await tester.pumpAndSettle();
+
+        expect(
+          File('${diretorioTemp.path}/feedback_queue/uuid-123.json').existsSync(),
+          isFalse,
+        );
+        expect(find.textContaining('Feedback recebido!'), findsOneWidget);
       },
     );
   });

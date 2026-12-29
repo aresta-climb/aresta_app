@@ -103,13 +103,14 @@ void main() {
         expect(jsonContent['metadata']['tipo_feedback'], 'app');
         expect(jsonContent['timestamp'], '2026-06-16T21:00:00.000-03:00');
 
-        // Verifica registro do Workmanager
+        // Verifica registro do Workmanager com tarefa única canônica e ExistingWorkPolicy.replace
         expect(workmanagerFake.tarefasUnicasRegistradas, hasLength(1));
         final tarefa = workmanagerFake.tarefasUnicasRegistradas.single;
-        expect(tarefa.nomeUnico, 'feedback_test-uuid');
+        expect(tarefa.nomeUnico, FeedbackQueueService.uniqueTaskName);
         expect(tarefa.nomeTarefa, 'send_feedback_task');
         expect(tarefa.atrasoInicial, const Duration(seconds: 10));
         expect(tarefa.restricoes?.networkType, NetworkType.connected);
+        expect(tarefa.politicaExistente, ExistingWorkPolicy.replace);
         expect(tarefa.politicaBackoff, BackoffPolicy.exponential);
         expect(tarefa.atrasoBackoff, const Duration(minutes: 1));
       },
@@ -225,6 +226,35 @@ void main() {
         );
         expect(loggerFake.recordedErrors.single['error'], same(erroEsperado));
         expect(loggerFake.recordedErrors.single['stackTrace'], isA<StackTrace>());
+      },
+    );
+
+    test(
+      'cancelarAgendamento cancela tarefa única no Workmanager e registra logAviso se falhar',
+      () async {
+        final loggerFake = AppLoggerFake();
+        AppLogger.instance = loggerFake;
+        addTearDown(AppLogger.resetForTesting);
+
+        final service = FeedbackQueueService(
+          getSupportDirectoryOverride: () async => tempDir,
+          workmanager: workmanagerFake,
+        );
+
+        await service.cancelarAgendamento();
+        expect(
+          workmanagerFake.nomesUnicosCancelados,
+          [FeedbackQueueService.uniqueTaskName],
+        );
+        expect(loggerFake.recordedWarnings, isEmpty);
+
+        workmanagerFake.erroAoCancelar = StateError('plugin indisponivel');
+        await service.cancelarAgendamento();
+        expect(loggerFake.recordedStructuredWarnings, hasLength(1));
+        expect(
+          loggerFake.recordedStructuredWarnings.single['acao'],
+          'falha_cancelar_workmanager',
+        );
       },
     );
   });

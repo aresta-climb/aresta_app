@@ -100,6 +100,8 @@ class AlertasMapaInterativoViewModel extends ChangeNotifier {
           .catchError((Object e) {
             AppLogger.instance.logAviso(
               'Sincronização em lote de alertas do mapa adiada: $e',
+              origem: 'alertas_mapa',
+              acao: 'sincronizacao_lote_adiada',
             );
           }),
     );

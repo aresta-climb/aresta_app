@@ -275,6 +275,8 @@ class HubPerfilCadernetaViewModel extends ChangeNotifier {
       if (AppLogger.isFalhaConexaoOuTimeout(e)) {
         AppLogger.instance.logAviso(
           'Agendamento de exclusão de conta adiado por ausência de conexão: $e',
+          origem: 'exclusao_conta',
+          acao: 'agendamento_adiado_offline',
         );
         _mensagemErroExclusao = t.perfil.semConexaoExcluir;
       } else {

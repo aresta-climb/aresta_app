@@ -62,6 +62,8 @@ class RemoteConfigService extends ChangeNotifier {
     if (remoteConfig == null) {
       AppLogger.instance.logAviso(
         '🔧 [RemoteConfig] Firebase não inicializado. Usando valores locais padrão.',
+        origem: 'remote_config',
+        acao: 'firebase_nao_inicializado',
       );
       return;
     }
@@ -106,6 +108,8 @@ class RemoteConfigService extends ChangeNotifier {
         _initFuture = null;
         AppLogger.instance.logAviso(
           '🔧 [RemoteConfig] Falha ao atualizar (offline/timeout). Usando cache e defaults: $e',
+          origem: 'remote_config',
+          acao: 'atualizacao_adiada_offline',
         );
       } else {
         AppLogger.instance.logError(

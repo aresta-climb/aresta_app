@@ -200,9 +200,37 @@ void main() {
     );
     final diretorioFila = Directory('${diretorioTemp.path}/feedback_queue');
     expect(diretorioFila.existsSync(), isTrue);
+    final prazo = DateTime.now().add(const Duration(seconds: 3));
+    await tester.runAsync(() async {
+      while (!mockTelemetry.recordedEventEntries.any(
+            (e) =>
+                e['evento'] == 'acao_feedback' &&
+                (e['parametros'] as Map<String, dynamic>)['acao'] ==
+                    'despacho_feedback',
+          ) &&
+          DateTime.now().isBefore(prazo)) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+    });
     expect(
-      diretorioFila.listSync().where((f) => f.path.endsWith('.json')),
-      isNotEmpty,
+      mockTelemetry.recordedEventEntries.any(
+        (e) =>
+            e['evento'] == 'acao_feedback' &&
+            (e['parametros'] as Map<String, dynamic>)['acao'] ==
+                'enviar_feedback',
+      ),
+      isTrue,
+    );
+    expect(
+      mockTelemetry.recordedEventEntries.any(
+        (e) =>
+            e['evento'] == 'acao_feedback' &&
+            (e['parametros'] as Map<String, dynamic>)['acao'] ==
+                'despacho_feedback' &&
+            (e['parametros'] as Map<String, dynamic>)['dispatcher'] ==
+                'foreground_imediato',
+      ),
+      isTrue,
     );
   });
 

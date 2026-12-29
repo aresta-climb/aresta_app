@@ -4,6 +4,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/classificador_dispositivo.dart';
+import 'package:frontend/services/firebase/formatador_aviso_telemetria.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/feedback/gravador_breadcrumbs.dart';
 import '../../fakes/app_logger_fake.dart';
@@ -57,12 +58,23 @@ void main() {
         'despacho_feedback',
         status: 'sucesso',
         dispatcher: 'connectivity_plus',
-        erro: 'erro_teste',
+        motivoErro: 'erro_teste com Bearer segredo123',
+        detalhe: '1',
+        qtdPendentes: 1,
       );
       expect(fakeAnalytics.parametrosPorEvento['acao_feedback']!['acao'], 'despacho_feedback');
       expect(fakeAnalytics.parametrosPorEvento['acao_feedback']!['status'], 'sucesso');
       expect(fakeAnalytics.parametrosPorEvento['acao_feedback']!['dispatcher'], 'connectivity_plus');
-      expect(fakeAnalytics.parametrosPorEvento['acao_feedback']!['erro'], 'erro_teste');
+      expect(
+        fakeAnalytics.parametrosPorEvento['acao_feedback']!.containsKey('erro'),
+        isFalse,
+      );
+      expect(
+        fakeAnalytics.parametrosPorEvento['acao_feedback']!['motivo_erro'],
+        'erro_teste com Bearer [REDACTED]',
+      );
+      expect(fakeAnalytics.parametrosPorEvento['acao_feedback']!['detalhe'], '1');
+      expect(fakeAnalytics.parametrosPorEvento['acao_feedback']!['qtd_pendentes'], 1);
     });
 
     test('getAppInstanceId retorna valor do fake', () async {
@@ -597,9 +609,11 @@ void main() {
     );
 
     test(
-      'initialize desativa coleta analítica em modo debug',
+      'initialize desativa coleta analítica e desconecta aoRegistrarAviso em modo debug',
       () async {
         TelemetryService.resetForTesting();
+        AppLogger.resetForTesting();
+        addTearDown(AppLogger.resetForTesting);
         final fake = FirebaseAnalyticsFake();
 
         await TelemetryService.instance.initialize(
@@ -608,6 +622,81 @@ void main() {
         );
 
         expect(fake.coletaHabilitada, isFalse);
+        expect(AppLogger.instance.aoRegistrarAviso, isNull);
+      },
+    );
+
+    test(
+      'initialize em modo release conecta AppLogger.aoRegistrarAviso enviando aviso_operacional higienizado com throttle e tratando erro assíncrono',
+      () async {
+        TelemetryService.resetForTesting();
+        AppLogger.resetForTesting();
+        addTearDown(AppLogger.resetForTesting);
+
+        var agora = DateTime.utc(2026, 12, 29, 17, 0, 0);
+        final fake = FirebaseAnalyticsFake();
+        final throttle = ControladorThrottleAvisos(
+          janela: const Duration(seconds: 60),
+          relogio: () => agora,
+        );
+
+        await TelemetryService.instance.initialize(
+          isDebugMode: false,
+          analyticsInstance: fake,
+          controladorThrottleAvisos: throttle,
+        );
+
+        expect(AppLogger.instance.aoRegistrarAviso, isNotNull);
+
+        AppLogger.instance.logAviso(
+          'Falha com email escalador@aresta.cc e Bearer token_secreto',
+          origem: 'app_check',
+          acao: 'indisponibilidade_transitoria',
+        );
+        // Repetição imediata dentro da janela deve ser suprimida pelo throttle
+        AppLogger.instance.logAviso(
+          'Segunda falha dentro da janela',
+          origem: 'app_check',
+          acao: 'indisponibilidade_transitoria',
+        );
+        await Future<void>.delayed(Duration.zero);
+
+        expect(
+          fake.eventosRegistrados.where((e) => e == 'aviso_operacional'),
+          hasLength(1),
+        );
+        final params = fake.parametrosPorEvento['aviso_operacional']!;
+        expect(params['origem'], 'app_check');
+        expect(params['acao'], 'indisponibilidade_transitoria');
+        expect(params['detalhe'], isNot(contains('escalador@aresta.cc')));
+        expect(params['detalhe'], isNot(contains('token_secreto')));
+
+        // Após expirar janela e falhar no SDK Analytics, reporta logError sem propagar exceção
+        agora = agora.add(const Duration(seconds: 61));
+        fake.erroNoLogEvent = Exception('Falha simulada envio aviso GA4');
+        final errosSentry = <String>[];
+        AppLogger.instance.sentryCaptureOverride = (
+          _, {
+          stackTrace,
+          reason,
+          fatal = false,
+          contextosExtras,
+          fingerprint,
+        }) async {
+          if (reason != null) errosSentry.add(reason);
+        };
+
+        AppLogger.instance.logAviso(
+          'Terceira falha após janela',
+          origem: 'app_check',
+          acao: 'indisponibilidade_transitoria',
+        );
+        await Future<void>.delayed(Duration.zero);
+
+        expect(
+          errosSentry,
+          contains('⚠️ [Telemetry] Erro ao enviar aviso operacional para o Analytics'),
+        );
       },
     );
 

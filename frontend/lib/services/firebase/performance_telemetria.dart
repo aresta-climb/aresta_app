@@ -102,6 +102,8 @@ class ServicoPerformance {
       if (perf == null) {
         AppLogger.instance.logAviso(
           '⏱️ [Performance] Firebase não inicializado. Coleta nativa desativada.',
+          origem: 'performance',
+          acao: 'firebase_nao_inicializado',
         );
         return;
       }

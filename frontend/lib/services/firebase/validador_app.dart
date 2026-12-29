@@ -10,12 +10,16 @@ enum StatusTokenAppCheck {
   /// Token JWT válido emitido com sucesso pelo provedor de integridade.
   obtido,
 
-  /// Indisponibilidade transitória de rede, timeout ou servidores do Google Play.
+  /// Indisponibilidade transitória de rede, timeout ou servidores do Google Play
+  /// reconhecida pela allowlist explícita.
   falhaRede,
 
-  /// Dispositivo ou ambiente não atestado (ex.: ROM customizada sem Google Play Services
-  /// ou reprovação permanente nos critérios de integridade).
+  /// Dispositivo ou ambiente comprovadamente não atestado (ex.: ROM customizada
+  /// sem Google Play Services ou recusa explícita de integridade na allowlist).
   naoAtestado,
+
+  /// Falha inesperada ou token vazio fora das allowlists conhecidas; reportada ao Sentry.
+  erroInesperado,
 }
 
 /// Resultado imutável da avaliação de integridade em [AppCheckService.obterResultadoToken].
@@ -26,18 +30,27 @@ class ResultadoTokenAppCheck {
   /// Token JWT retornado quando [status] é [StatusTokenAppCheck.obtido]; `null` nos demais estados.
   final String? token;
 
+  /// Motivo técnico resumido da falha quando [status] não é [StatusTokenAppCheck.obtido].
+  final String? motivo;
+
   /// Cria um resultado de atestação bem-sucedida contendo o [token] JWT.
   const ResultadoTokenAppCheck.obtido(String this.token)
-    : status = StatusTokenAppCheck.obtido;
+    : status = StatusTokenAppCheck.obtido,
+      motivo = null;
 
   /// Cria um resultado indicando falha transitória de conectividade ou serviço remoto.
-  const ResultadoTokenAppCheck.falhaRede()
+  const ResultadoTokenAppCheck.falhaRede({this.motivo})
     : status = StatusTokenAppCheck.falhaRede,
       token = null;
 
-  /// Cria um resultado indicando que o dispositivo não pôde ser atestado.
-  const ResultadoTokenAppCheck.naoAtestado()
+  /// Cria um resultado indicando que o dispositivo comprovadamente não pôde ser atestado.
+  const ResultadoTokenAppCheck.naoAtestado({this.motivo})
     : status = StatusTokenAppCheck.naoAtestado,
+      token = null;
+
+  /// Cria um resultado indicando erro inesperado do provedor ou configuração (enviado ao Sentry).
+  const ResultadoTokenAppCheck.erroInesperado({this.motivo})
+    : status = StatusTokenAppCheck.erroInesperado,
       token = null;
 }
 
@@ -93,37 +106,56 @@ class AppCheckService {
     }
   }
 
-  /// Solicita o token JWT atual do App Check classificando explicitamente o desfecho
-  /// entre sucesso ([StatusTokenAppCheck.obtido]), indisponibilidade transitória de rede
-  /// ([StatusTokenAppCheck.falhaRede]) e recusa de integridade/ausência de Play Services
-  /// ([StatusTokenAppCheck.naoAtestado]).
-  ///
-  /// Tanto indisponibilidades de rede quanto aparelhos não certificados (ex.: LineageOS sem GMS)
-  /// são registrados via [AppLogger.instance.logAviso] (breadcrumb), evitando falsos alertas de
-  /// bug no Sentry e no Crashlytics.
+  /// Solicita o token JWT atual do App Check classificando o desfecho via allowlist estrita:
+  /// - [StatusTokenAppCheck.obtido]: JWT válido emitido.
+  /// - [StatusTokenAppCheck.falhaRede]: indisponibilidade transitória de rede/provedor (`logAviso`).
+  /// - [StatusTokenAppCheck.naoAtestado]: ausência comprovada de GMS/App Attest ou recusa
+  ///   explícita de integridade na allowlist (`logAviso`).
+  /// - [StatusTokenAppCheck.erroInesperado]: token vazio ou qualquer outra exceção fora da allowlist,
+  ///   reportada imediatamente ao Sentry e ao Crashlytics com `StackTrace` completo (`logError`).
   Future<ResultadoTokenAppCheck> obterResultadoToken([
     bool forcarAtualizacao = false,
   ]) async {
     try {
       final token = await _appCheck.getToken(forcarAtualizacao);
       if (token == null || token.isEmpty) {
-        AppLogger.instance.logAviso(
-          '🛡️ [AppCheck] Token do App Check vazio (dispositivo não atestado).',
+        AppLogger.instance.logError(
+          '🛡️ [AppCheck] SDK retornou token vazio do App Check',
+          error: StateError('Token do App Check vazio'),
+          stackTrace: StackTrace.current,
         );
-        return const ResultadoTokenAppCheck.naoAtestado();
+        return const ResultadoTokenAppCheck.erroInesperado(
+          motivo: 'token_vazio',
+        );
       }
       return ResultadoTokenAppCheck.obtido(token);
-    } catch (e) {
+    } catch (e, stackTrace) {
       if (_ehIndisponibilidadeTransitoriaAppCheck(e)) {
         AppLogger.instance.logAviso(
           '🛡️ [AppCheck] Indisponibilidade transitória ao obter token do App Check: $e',
+          origem: 'app_check',
+          acao: 'indisponibilidade_transitoria',
         );
-        return const ResultadoTokenAppCheck.falhaRede();
+        return const ResultadoTokenAppCheck.falhaRede(
+          motivo: 'indisponibilidade_transitoria',
+        );
       }
-      AppLogger.instance.logAviso(
-        '🛡️ [AppCheck] Dispositivo não atestado pelo App Check: $e',
+      if (_ehRecusaComprovadaAtestacao(e)) {
+        AppLogger.instance.logAviso(
+          '🛡️ [AppCheck] Dispositivo não atestado pelo App Check: $e',
+          origem: 'app_check',
+          acao: 'dispositivo_nao_atestado',
+        );
+        return const ResultadoTokenAppCheck.naoAtestado(
+          motivo: 'dispositivo_nao_atestado',
+        );
+      }
+      AppLogger.instance.logError(
+        '🛡️ [AppCheck] Erro inesperado ao obter token do App Check',
+        error: e,
+        stackTrace: stackTrace,
       );
-      return const ResultadoTokenAppCheck.naoAtestado();
+      return ResultadoTokenAppCheck.erroInesperado(motivo: e.toString());
     }
   }
 
@@ -132,6 +164,22 @@ class AppCheckService {
     final texto = erro.toString().toLowerCase();
     return texto.contains('google_server_unavailable') ||
         texto.contains('cannot_bind_to_service') ||
-        texto.contains('too_many_requests');
+        texto.contains('too_many_requests') ||
+        texto.contains('too many attempts') ||
+        texto.contains('play_services_updating');
+  }
+
+  static bool _ehRecusaComprovadaAtestacao(Object erro) {
+    final texto = erro.toString().toLowerCase();
+    return texto.contains('app attestation failed') ||
+        texto.contains('attestation_failed') ||
+        texto.contains('play_services_not_found') ||
+        texto.contains('play_store_not_found') ||
+        texto.contains('play_services_version_outdated') ||
+        texto.contains('play_store_version_outdated') ||
+        texto.contains('play_store_account_not_found') ||
+        texto.contains('app_not_installed') ||
+        texto.contains('app_attest_not_supported') ||
+        texto.contains('device_not_supported');
   }
 }

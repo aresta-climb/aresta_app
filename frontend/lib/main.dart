@@ -220,6 +220,11 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     super.didChangeAppLifecycleState(state);
     _geracaoCicloVidaDinamico++;
     _appEmPrimeiroPlano = state == AppLifecycleState.resumed;
+    if (state == AppLifecycleState.resumed) {
+      FeedbackOrchestrator.processarFilaSemPropagarErro(
+        dispatcher: 'app_resumed',
+      );
+    }
     final dinamico = widget.syncDinamicoService;
     if (dinamico == null) return;
     switch (state) {

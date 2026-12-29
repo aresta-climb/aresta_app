@@ -478,10 +478,14 @@ abstract final class ReconciliadorMidiasSegundoPlanoSync {
       } else {
         AppLogger.instance.logAviso(
           '[SyncService] Falha na atualização de ${failedPicos.length} picos ou nas thumbnails. O índice não será sobrescrito.',
+          origem: 'sync_midias',
+          acao: 'falha_parcial_atualizacao_picos',
         );
         if (!forceBypassCache && globalUpdates.teveDivergenciaIntegridade) {
           AppLogger.instance.logAviso(
             '[SyncService] Falha na atualização de picos possivelmente devido a cache stale. Tentando novamente forçando bypass de cache...',
+            origem: 'sync_midias',
+            acao: 'retentativa_bypass_cache_stale',
           );
           final fallbackFailedPicos = await executarRetentativaBypassInterna();
           final retentativaOk =
@@ -498,6 +502,8 @@ abstract final class ReconciliadorMidiasSegundoPlanoSync {
           if (forceBypassCache) {
             AppLogger.instance.logAviso(
               '[SyncService] Falha definitiva na sincronização após tentativa de bypass de cache.',
+              origem: 'sync_midias',
+              acao: 'falha_apos_bypass_cache',
             );
           }
           final somenteFalhaConectividade =

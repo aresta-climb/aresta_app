@@ -41,6 +41,10 @@ class FeedbackQueueService {
   /// Nome da tarefa registrada no Workmanager para despachar o feedback.
   static const String sendTaskName = 'send_feedback_task';
 
+  /// Identificador único canônico da tarefa de contingência no Workmanager,
+  /// permitindo substituição idempotente e cancelamento quando a fila esvazia em primeiro plano.
+  static const String uniqueTaskName = 'send_feedback_queue_task';
+
   /// Construtor que aceita injeção de dependências de fronteira para testes.
   FeedbackQueueService({
     this.getSupportDirectoryOverride,
@@ -95,14 +99,15 @@ class FeedbackQueueService {
     final File jsonFile = File(p.join(queueDir.path, '$uuid.json'));
     jsonFile.writeAsStringSync(jsonEncode(feedbackData));
 
-    // 3. Agendar o envio via Workmanager com Backoff Exponencial
+    // 3. Agendar o envio via Workmanager com tarefa única e Backoff Exponencial
     try {
       final agendador = workmanager ?? Workmanager();
       await agendador.registerOneOffTask(
-        'feedback_$uuid',
+        uniqueTaskName,
         sendTaskName,
         initialDelay: const Duration(seconds: 10),
         constraints: Constraints(networkType: NetworkType.connected),
+        existingWorkPolicy: ExistingWorkPolicy.replace,
         backoffPolicy: BackoffPolicy.exponential,
         backoffPolicyDelay: const Duration(minutes: 1),
       );
@@ -111,6 +116,21 @@ class FeedbackQueueService {
         '[FeedbackQueueService] Falha ao agendar envio no Workmanager',
         error: e,
         stackTrace: stackTrace,
+      );
+    }
+  }
+
+  /// Cancela a tarefa de contingência pendente no Workmanager quando a fila local
+  /// já foi esvaziada em primeiro plano, evitando inicialização redundante em segundo plano.
+  Future<void> cancelarAgendamento() async {
+    try {
+      final agendador = workmanager ?? Workmanager();
+      await agendador.cancelByUniqueName(uniqueTaskName);
+    } catch (e) {
+      AppLogger.instance.logAviso(
+        '[FeedbackQueueService] Falha ao cancelar tarefa redundante no Workmanager: $e',
+        origem: 'feedback',
+        acao: 'falha_cancelar_workmanager',
       );
     }
   }

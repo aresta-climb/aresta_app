@@ -289,6 +289,8 @@ class DespachanteFilaInteracoes {
           item.autorIdPublico != perfilAtual.autorIdPublico) {
         AppLogger.instance.logAviso(
           'Descartando rascunho comunitário de conta anterior sem reatribuição de autoria.',
+          origem: 'comunidade',
+          acao: 'rascunho_conta_anterior_descartado',
         );
         _filaPendente.removeWhere((p) => p.id == itemOriginal.id);
         continue;
@@ -404,6 +406,8 @@ class DespachanteFilaInteracoes {
       AppLogger.instance.logAviso(
         'Drenagem de $contexto interrompida após reconciliação '
         '(conta desautenticada ou em carência de exclusão).',
+        origem: 'comunidade',
+        acao: 'drenagem_pausada_conta',
       );
       return (perfil: reconciliado, interromper: true, mesmoUsuarioComUidValido: false);
     }
@@ -471,6 +475,8 @@ class DespachanteFilaInteracoes {
           mut.autorIdPublico != perfilAtual.autorIdPublico) {
         AppLogger.instance.logAviso(
           'Descartando mutação comunitária offline de conta anterior.',
+          origem: 'comunidade',
+          acao: 'mutacao_conta_anterior_descartada',
         );
         _mutacoesPendentes.removeWhere((m) => _mesmaMutacaoLogica(m, mutOriginal));
         continue;
@@ -602,7 +608,11 @@ class DespachanteFilaInteracoes {
     StackTrace stackTrace,
   ) {
     if (AppLogger.isFalhaConexaoOuTimeout(erro)) {
-      AppLogger.instance.logAviso('$contexto: $erro');
+      AppLogger.instance.logAviso(
+        '$contexto: $erro',
+        origem: 'comunidade',
+        acao: 'falha_conexao_ou_timeout',
+      );
     } else {
       AppLogger.instance.logError(
         contexto,
