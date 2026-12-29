@@ -147,11 +147,19 @@ class _ModalRegistroCadenaState extends State<ModalRegistroCadena> {
   }
 
   Future<void> _abrirSeletorData() async {
+    final hoje = DateUtils.dateOnly(DateTime.now());
+    final limiteMinimoPadrao = DateTime(1980);
+    final dataAtual = DateUtils.dateOnly(_viewModel.dataAscensao);
+    final primeiraData = dataAtual.isBefore(limiteMinimoPadrao)
+        ? dataAtual
+        : limiteMinimoPadrao;
+    final ultimaData = dataAtual.isAfter(hoje) ? dataAtual : hoje;
+
     final dataEscolhida = await showDatePicker(
       context: context,
-      initialDate: _viewModel.dataAscensao,
-      firstDate: DateTime(1980),
-      lastDate: DateTime.now(),
+      initialDate: dataAtual,
+      firstDate: primeiraData,
+      lastDate: ultimaData,
       builder: (context, child) {
         return Theme(
           data: ThemeData.dark().copyWith(
