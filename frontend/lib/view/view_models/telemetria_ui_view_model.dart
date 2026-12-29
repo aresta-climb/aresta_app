@@ -16,9 +16,8 @@ import '../../services/repositorio_dataset.dart';
 /// `TelemetryService`, `AppLogger`, `RemoteConfigService`, `ServicoPerformance` e `DatasetRepository`.
 abstract final class TelemetriaUiViewModel {
   static const List<String> _nomesAbasPrincipais = <String>[
-    'home',
+    'inicio',
     'explorar',
-    'comunidade',
     'perfil',
   ];
 

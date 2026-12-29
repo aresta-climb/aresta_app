@@ -14,7 +14,7 @@ import 'modal_beta_aberto.dart';
 ///
 /// Apresenta o logotipo vetorizado, a marca com selo interativo [MicroBadgeBeta]
 /// e os botões de ação para sincronização manual e feedback (o acesso ao Perfil vive
-/// na 5ª aba da barra de navegação inferior principal).
+/// na 3ª aba da barra de navegação inferior principal).
 class ArestaHomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   /// ViewModel da tela inicial para sincronização manual.
   final HomeViewModel? viewModel;

@@ -7,7 +7,7 @@ Este diretório contém os testes unitários e de widget dos construtores visuai
 | Arquivo | Escopo |
 |---|---|
 | `biblioteca_funcoes_comuns_test.dart` | `safeString`, `isBoulderArea`, `normalizeSearchString`, `buildCommonAppBar` (incluindo `BotaoVoltarComRetornoInicio` e feedback) e `handleManualSync` |
-| `funcoes_hub_perfil_caderneta_test.dart` | `construirProvedorAvatarPerfil` (base64 e URL), `buildCabecalhoHubPerfil`, `buildBarraMetricasHub` e `buildMenuOpcoesHub` |
+| `funcoes_hub_perfil_caderneta_test.dart` | `buildCabecalhoHubPerfil`, `buildBarraMetricasHub`, `buildRotuloSecaoHubPerfil`, `buildCartaoConviteLoginPerfil`, `buildSecaoContaEscaladasHub` e `buildSecaoAplicativoComunidadeHub` |
 | `funcoes_caderneta_test.dart` | `SecaoHistoricoCadenas`, `EstadoVazioHistoricoCaderneta`, `ItemHistoricoCadena` e `DialogoConfirmarExclusaoCadena` |
 | `via_functions_test.dart` e `via_functions_widget_test.dart` | `getGrauString`, `getGrauValue`, formatação de proteções e renderização de `CorpoDetalhesVia` |
 | `funcoes_home_test.dart` e `funcoes_explorar_test.dart` | Listas da Home e do Explorar, progresso de download e tratamento de falhas offline/integridade em `handlePicoSelection` |

@@ -43,8 +43,8 @@ Isola os pacotes do Firebase e do Sentry do restante do código (`AppLogger`, `T
 Monta o `Scaffold`, conecta o ViewModel correspondente e delega a construção de seções para `lib/view/` e `lib/widgets/`.
 
 - **Inicialização (`main.dart` e `tela_splash_inicial.dart`)**: Inicializa serviços locais em paralelo, exibe `DatabaseMigrationScreen` quando há migração pendente, resolve eventual deep link inicial durante a `TelaSplashInicial` e monta `TreeNavigationWrapper`.
-- **Abas Principais**: `home.dart`, `explorar.dart`, `meus_croquis.dart` e `comunidade.dart` permanecem em um `IndexedStack` na base do navegador.
-- **Telas Globais**: `mapa_global.dart`, `gps.dart`, `login.dart`, `hub_perfil_caderneta.dart`, `caderneta.dart`, `configuracoes.dart`, `sobre_time.dart`, `termos_de_uso.dart` e `qr_scanner.dart`.
+- **Abas Principais (`PMA-0014`)**: `home.dart` (`Início`), `explorar.dart` (`Explorar`) e `hub_perfil_caderneta.dart` (`Perfil`, acessível com ou sem login em duas seções) permanecem em um `IndexedStack` sob demanda na base do navegador.
+- **Telas Globais Empilhadas**: `meus_croquis.dart`, `mapa_global.dart`, `login.dart`, `caderneta.dart`, `configuracoes.dart`, `sobre_time.dart`, `termos_de_uso.dart`, `excluir_conta.dart`, `conta_exclusao_agendada.dart` e `qr_scanner.dart`.
 - **Hierarquia do Guia**: `pico.dart`, subpáginas em `pico_subpages/` (`setores_page.dart`, `explorar_local_page.dart`, `comunidade_pico_page.dart`, `apoie_pico_page.dart`), `grupo.dart`, `setor.dart`, `via.dart`, `mapas_carrossel.dart` e `mapa_interativo.dart`.
 
 ---
@@ -54,7 +54,7 @@ Monta o `Scaffold`, conecta o ViewModel correspondente e delega a construção d
 Substitui o empilhamento livre de rotas por uma **Árvore de Nós** (`ArvoreNavegacao` / `NavegadorArvore`):
 - **`NavNode` (`arvore/`)**: Cada nó guarda a referência ao `parent` e apenas identificadores em texto (`cragId`, `setorNome`, `escaladaNome`, etc.). Se o destino já estiver entre os ancestrais ativos, a árvore recua até ele em vez de duplicar páginas.
 - **`PageListenableBuilder` (`construtor_reativo_pagina.dart`)**: Observa o `DatasetRepository` e resolve os objetos Protobuf atuais a partir dos IDs do nó, atualizando a tela em hot-reloads e sincronizações.
-- **`AppNav` (`funcoes_navegacao.dart`)**: API estática para transições (`toPico`, `toSetor`, `toGrupo`, `toVia`, `toViaPorUid`, `toMapas`, `toMapaGlobal`, `toLogin`, `toPerfil`, `abrirPerfilOuLogin`, `toCaderneta`, `toSettings`, `back`, `home`, `canGoBack`).
+- **`AppNav` (`funcoes_navegacao.dart`)**: API estática para transições (`toPico`, `toSetor`, `toGrupo`, `toVia`, `toViaPorUid`, `toMapas`, `toMapaGlobal`, `toMeusCroquis`, `toLogin`, `toPerfil`, `toCaderneta`, `toSettings`, `back`, `home`, `canGoBack`).
 
 ---
 

@@ -63,3 +63,6 @@ carenciaContaJaExcluida: "Dit account is al definitief verwijderd en kan niet me
 carenciaSessaoExpirada: "Je sessie is verlopen. Log uit en log opnieuw in om de verwijdering te annuleren."
 carenciaSemConexao: "Geen internetverbinding. Maak verbinding om te annuleren of log uit."
 carenciaErroTecnico: "Kan verwijdering momenteel niet annuleren. Probeer het zo opnieuw."
+secaoContaEscaladas: "ACCOUNT & BEKLIMMINGEN"
+secaoAplicativoComunidade: "APP & COMMUNITY"
+conviteLoginSubtitulo: "Synchroniseer je logboek in de cloud en doe mee met graadstemmen, meldingen en opmerkingen."

@@ -63,3 +63,6 @@ carenciaContaJaExcluida: "Ce compte a déjà été supprimé définitivement et 
 carenciaSessaoExpirada: "Votre session a expiré. Déconnectez-vous puis reconnectez-vous pour annuler la suppression."
 carenciaSemConexao: "Aucune connexion Internet. Connectez-vous pour annuler la suppression ou déconnectez-vous."
 carenciaErroTecnico: "Impossible d'annuler la suppression pour le moment. Réessayez dans quelques instants."
+secaoContaEscaladas: "COMPTE ET ESCALADES"
+secaoAplicativoComunidade: "APPLICATION ET COMMUNAUTÉ"
+conviteLoginSubtitulo: "Synchronisez votre carnet dans le cloud et participez avec vos votes, alertes et commentaires."

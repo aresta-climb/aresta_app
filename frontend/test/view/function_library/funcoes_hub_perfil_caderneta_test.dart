@@ -4,8 +4,12 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/view/function_library/funcoes_hub_perfil_caderneta.dart';
+import 'package:frontend/view/view_models/comunidade_view_model.dart';
+import 'package:frontend/widgets/perfil/avatar_perfil_seguro.dart';
+import '../../fakes/fabrica_servicos_reais_teste.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -188,36 +192,48 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('buildMenuOpcoesHub renderiza itens e aciona callbacks de navegação', (tester) async {
+    testWidgets('buildRotuloSecaoHubPerfil, buildCartaoConviteLoginPerfil e buildSecaoContaEscaladasHub renderizam estados desautenticado e autenticado', (tester) async {
+      var abriuEntrarConta = false;
       var abriuCaderneta = false;
       var abriuCroquis = false;
-      var abriuConfiguracoes = false;
       var abriuDados = false;
       var confirmouSaida = false;
-      var abriuEntrarConta = false;
 
+      // 1. Estado desautenticado: cartão de convite + sem botão Sair
       await tester.pumpWidget(
         wrapWithTheme(
-          buildMenuOpcoesHub(
-            onEntrarNaConta: () => abriuEntrarConta = true,
-            onAbrirCaderneta: () => abriuCaderneta = true,
-            atalhoCroquisOffline: (
-              rotulo: 'Meus croquis offline (3)',
-              aoAbrir: () => abriuCroquis = true,
+          SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                buildRotuloSecaoHubPerfil(
+                  'CONTA E ESCALADAS',
+                  key: const Key('cabecalho_secao_1'),
+                ),
+                buildCartaoConviteLoginPerfil(
+                  onEntrarNaConta: () => abriuEntrarConta = true,
+                ),
+                buildSecaoContaEscaladasHub(
+                  onAbrirCaderneta: () => abriuCaderneta = true,
+                  atalhoCroquisOffline: (
+                    rotulo: 'Meus croquis offline (3)',
+                    aoAbrir: () => abriuCroquis = true,
+                  ),
+                  onAbrirDadosPrivacidade: () => abriuDados = true,
+                ),
+              ],
             ),
-            onAbrirConfiguracoes: () => abriuConfiguracoes = true,
-            onAbrirDadosPrivacidade: () => abriuDados = true,
-            onConfirmarSaida: () => confirmouSaida = true,
           ),
         ),
       );
 
+      expect(find.byKey(const Key('cabecalho_secao_1')), findsOneWidget);
+      expect(find.text('CONTA E ESCALADAS'), findsOneWidget);
       expect(find.text('Entrar na conta'), findsOneWidget);
       expect(find.text('Minha caderneta'), findsOneWidget);
       expect(find.text('Meus croquis offline (3)'), findsOneWidget);
-      expect(find.text('Configurações'), findsOneWidget);
       expect(find.text('Dados e privacidade'), findsOneWidget);
-      expect(find.text('Sair'), findsOneWidget);
+      expect(find.byKey(const Key('item_menu_sair')), findsNothing);
       expect(find.byKey(const Key('item_menu_excluir_conta')), findsNothing);
 
       await tester.tap(find.byKey(const Key('item_menu_entrar_conta')));
@@ -232,17 +248,71 @@ void main() {
       await tester.pump();
       expect(abriuCroquis, isTrue);
 
-      await tester.tap(find.byKey(const Key('item_menu_configuracoes')));
-      await tester.pump();
-      expect(abriuConfiguracoes, isTrue);
-
       await tester.tap(find.byKey(const Key('item_menu_dados_privacidade')));
       await tester.pump();
       expect(abriuDados, isTrue);
 
+      // 2. Estado autenticado: exibe opção Sair
+      await tester.pumpWidget(
+        wrapWithTheme(
+          buildSecaoContaEscaladasHub(
+            onAbrirCaderneta: () {},
+            onAbrirDadosPrivacidade: () {},
+            onConfirmarSaida: () => confirmouSaida = true,
+          ),
+        ),
+      );
+      expect(find.text('Sair'), findsOneWidget);
       await tester.tap(find.byKey(const Key('item_menu_sair')));
       await tester.pump();
       expect(confirmouSaida, isTrue);
+    });
+
+    testWidgets('buildSecaoAplicativoComunidadeHub renderiza Configurações, Sobre o Time, 5 canais comunitários, Termos e rodapé', (tester) async {
+      PackageInfo.setMockInitialValues(
+        appName: 'Aresta Climb',
+        packageName: 'com.arestaclimb',
+        version: '2.5.0',
+        buildNumber: '50',
+        buildSignature: '',
+      );
+      final remoteConfig = criarRemoteConfigRealTeste().servico;
+      final vmComunidade = ComunidadeViewModel.doServico(servico: remoteConfig);
+      addTearDown(vmComunidade.dispose);
+
+      var abriuConfiguracoes = false;
+      var abriuSobreTime = false;
+
+      await tester.pumpWidget(
+        wrapWithTheme(
+          SingleChildScrollView(
+            child: buildSecaoAplicativoComunidadeHub(
+              comunidadeViewModel: vmComunidade,
+              onAbrirConfiguracoes: () => abriuConfiguracoes = true,
+              onAbrirSobreTime: () => abriuSobreTime = true,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Configurações'), findsOneWidget);
+      expect(find.byKey(const Key('item_comunidade_sobre_time')), findsOneWidget);
+      expect(find.byKey(const Key('item_comunidade_whatsapp')), findsOneWidget);
+      expect(find.byKey(const Key('item_comunidade_instagram')), findsOneWidget);
+      expect(find.byKey(const Key('item_comunidade_linkedin')), findsOneWidget);
+      expect(find.byKey(const Key('item_comunidade_discord')), findsOneWidget);
+      expect(find.byKey(const Key('item_comunidade_github')), findsOneWidget);
+      expect(find.byKey(const Key('item_comunidade_termos')), findsOneWidget);
+      expect(find.textContaining('Aresta Climb v2.5.0 • Beta Aberto'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('item_menu_configuracoes')));
+      await tester.pump();
+      expect(abriuConfiguracoes, isTrue);
+
+      await tester.tap(find.byKey(const Key('item_comunidade_sobre_time')));
+      await tester.pump();
+      expect(abriuSobreTime, isTrue);
     });
 
     testWidgets('buildCardMetricaHub aplica borda padrão derivada de corIcone quando corBorda é omitida', (tester) async {

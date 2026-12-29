@@ -63,3 +63,6 @@ carenciaContaJaExcluida: "This account has already been permanently deleted and 
 carenciaSessaoExpirada: "Your session expired. Sign out and sign in again to cancel deletion."
 carenciaSemConexao: "No internet connection. Go online to cancel deletion or sign out."
 carenciaErroTecnico: "Could not cancel deletion right now. Please try again shortly."
+secaoContaEscaladas: "ACCOUNT & CLIMBS"
+secaoAplicativoComunidade: "APP & COMMUNITY"
+conviteLoginSubtitulo: "Sync your logbook in the cloud and contribute grade votes, alerts, and beta."

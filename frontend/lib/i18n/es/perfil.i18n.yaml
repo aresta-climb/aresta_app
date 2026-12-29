@@ -63,3 +63,6 @@ carenciaContaJaExcluida: "Esta cuenta ya fue eliminada definitivamente y no se p
 carenciaSessaoExpirada: "Tu sesión ha expirado. Cierra sesión e inicia sesión nuevamente para cancelar la eliminación."
 carenciaSemConexao: "Sin conexión a internet. Conéctate para cancelar la eliminación o cierra sesión."
 carenciaErroTecnico: "No se pudo cancelar la eliminación en este momento. Inténtalo de nuevo en unos instantes."
+secaoContaEscaladas: "CUENTA Y ESCALADAS"
+secaoAplicativoComunidade: "APLICACIÓN Y COMUNIDAD"
+conviteLoginSubtitulo: "Sincroniza tu libreta en la nube y participa con votos, alertas y comentarios."

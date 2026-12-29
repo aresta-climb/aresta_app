@@ -401,7 +401,6 @@ class _Translations$comunidade$en extends Translations$comunidade$pt_BR {
 	final TranslationsEn _root; // ignore: unused_field
 
 	// Translations
-	@override String get header => 'MEDIA, SUPPORT & COMMUNITY';
 	@override String get sobreTimeTitulo => 'ABOUT THE TEAM';
 	@override String get sobreTimeSub => 'Meet the developers and contributors behind Aresta.';
 	@override String get whatsappTitulo => 'WHATSAPP GROUP';
@@ -714,7 +713,6 @@ class _Translations$navegacao$en extends Translations$navegacao$pt_BR {
 	@override String get inicio => 'HOME';
 	@override String get explorar => 'EXPLORE';
 	@override String get meusCroquis => 'TOPOS';
-	@override String get comunidade => 'COMMUNITY';
 	@override String get perfil => 'PROFILE';
 	@override String get inicioCurto => 'Home';
 	@override String get gps => 'GPS';
@@ -796,6 +794,9 @@ class _Translations$perfil$en extends Translations$perfil$pt_BR {
 	@override String get carenciaSessaoExpirada => 'Your session expired. Sign out and sign in again to cancel deletion.';
 	@override String get carenciaSemConexao => 'No internet connection. Go online to cancel deletion or sign out.';
 	@override String get carenciaErroTecnico => 'Could not cancel deletion right now. Please try again shortly.';
+	@override String get secaoContaEscaladas => 'ACCOUNT & CLIMBS';
+	@override String get secaoAplicativoComunidade => 'APP & COMMUNITY';
+	@override String get conviteLoginSubtitulo => 'Sync your logbook in the cloud and contribute grade votes, alerts, and beta.';
 }
 
 // Path: pico
@@ -1309,7 +1310,6 @@ extension on TranslationsEn {
 			'comum.atualizadoHaDias' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'updated 1 day ago', other: 'updated ${n} days ago', ), 
 			'comum.atualizadoHaHoras' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'updated 1 hour ago', other: 'updated ${n} hours ago', ), 
 			'comum.atualizadoHaMinutos' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'updated 1 minute ago', other: 'updated ${n} minutes ago', ), 
-			'comunidade.header' => 'MEDIA, SUPPORT & COMMUNITY',
 			'comunidade.sobreTimeTitulo' => 'ABOUT THE TEAM',
 			'comunidade.sobreTimeSub' => 'Meet the developers and contributors behind Aresta.',
 			'comunidade.whatsappTitulo' => 'WHATSAPP GROUP',
@@ -1553,7 +1553,6 @@ extension on TranslationsEn {
 			'navegacao.inicio' => 'HOME',
 			'navegacao.explorar' => 'EXPLORE',
 			'navegacao.meusCroquis' => 'TOPOS',
-			'navegacao.comunidade' => 'COMMUNITY',
 			'navegacao.perfil' => 'PROFILE',
 			'navegacao.inicioCurto' => 'Home',
 			'navegacao.gps' => 'GPS',
@@ -1581,10 +1580,10 @@ extension on TranslationsEn {
 			'perfil.erroExcluirConta' => 'Could not delete account right now.',
 			'perfil.dialogEditarTitulo' => 'Edit Profile',
 			'perfil.alterarFoto' => 'Change profile photo',
-			_ => null,
-		} ?? switch (path) {
 			'perfil.nomeAtletaLabel' => 'Climber name',
 			'perfil.privacidadeTitulo' => 'Data & Privacy',
+			_ => null,
+		} ?? switch (path) {
 			'perfil.privacidadeCorpo' => 'Your logbook is private. Grade votes, comments, and safety alerts use only your public ID without exposing personal data.',
 			'perfil.idPublicoLabel' => 'PUBLIC AUTHOR ID (NANOID)',
 			'perfil.copiarIdTooltip' => 'Copy public ID',
@@ -1628,6 +1627,9 @@ extension on TranslationsEn {
 			'perfil.carenciaSessaoExpirada' => 'Your session expired. Sign out and sign in again to cancel deletion.',
 			'perfil.carenciaSemConexao' => 'No internet connection. Go online to cancel deletion or sign out.',
 			'perfil.carenciaErroTecnico' => 'Could not cancel deletion right now. Please try again shortly.',
+			'perfil.secaoContaEscaladas' => 'ACCOUNT & CLIMBS',
+			'perfil.secaoAplicativoComunidade' => 'APP & COMMUNITY',
+			'perfil.conviteLoginSubtitulo' => 'Sync your logbook in the cloud and contribute grade votes, alerts, and beta.',
 			'pico.compartilharTooltip' => 'Share crag',
 			'pico.excluirGuiaTooltip' => 'Delete offline guide',
 			'pico.buscarBoulderTooltip' => 'Search boulder',

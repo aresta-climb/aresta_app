@@ -31,11 +31,14 @@ import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/clima/servico_clima_altimetria.dart';
 import 'package:frontend/services/comunidade/repositorio_interacoes_via.dart';
 import 'package:frontend/services/editor_croqui.dart';
+import 'package:frontend/services/firebase/remote_config.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/preferencias/controlador_exploracao_clima_beta.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/theme/temas.dart';
+import 'package:frontend/view/function_library/biblioteca_funcoes_comuns.dart';
+import 'package:frontend/view/view_models/comunidade_view_model.dart';
 import 'package:frontend/view/view_models/configuracoes_view_model.dart';
 import 'package:frontend/view/view_models/explorar_view_model.dart';
 import 'package:frontend/view/view_models/home_view_model.dart';
@@ -77,6 +80,7 @@ void main() {
   late ServicoAutenticacaoLocal auth;
   late RepositorioInteracoesViaMemoria repoInteracoes;
   late GoogleMapsFlutterPlatform plataformaMapaOriginal;
+  late RemoteConfigService remoteConfigReal;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -88,6 +92,9 @@ void main() {
       buildSignature: '',
     );
     await ControladorIdiomaApp.garantirFormatacaoDatasInicializada();
+    remoteConfigReal = criarRemoteConfigRealTeste(
+      instalarComoInstanciaGlobal: true,
+    ).servico;
     TelemetryService.instance = TelemetriaServiceFake();
     tempDir = await Directory.systemTemp.createTemp('i18n_overflow_smoke_');
     PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
@@ -385,6 +392,54 @@ void main() {
           await tester.pump(const Duration(milliseconds: 200));
           expect(find.byKey(const Key('banner_erro_login')), findsOneWidget);
 
+          // 9a. Barra inferior principal de 3 abas + HubPerfilCadernetaPage (desautenticado - PMA-0014)
+          await tester.pumpWidget(
+            montarComIdioma(
+              idioma,
+              Builder(
+                builder: (ctx) => Scaffold(
+                  body: HubPerfilCadernetaPage(
+                    construtorViewModel: () =>
+                        HubPerfilCadernetaViewModel.comCatalogo(
+                          repositorio: caderneta,
+                          servicoAutenticacao: auth,
+                          datasetRepo: repo,
+                        ),
+                    construtorComunidadeViewModel: () =>
+                        ComunidadeViewModel.doServico(
+                          servico: remoteConfigReal,
+                        ),
+                  ),
+                  bottomNavigationBar: buildPrimaryBottomNav(
+                    ctx,
+                    2,
+                    (_) {},
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 200));
+          expect(
+            tester
+                .widget<BottomNavigationBar>(find.byType(BottomNavigationBar))
+                .items
+                .length,
+            equals(3),
+          );
+          expect(
+            find.byKey(const Key('item_menu_entrar_conta')),
+            findsOneWidget,
+          );
+          await tester.drag(
+            find.descendant(
+              of: find.byType(HubPerfilCadernetaPage),
+              matching: find.byType(Scrollable),
+            ),
+            const Offset(0, -520),
+          );
+          await tester.pump(const Duration(milliseconds: 200));
+
           // Preparar perfil autenticado com cadenas e alertas para as telas de conta
           await caderneta.salvarPerfil(
             PerfilEscalador(
@@ -412,7 +467,7 @@ void main() {
           );
           await repoInteracoes.sincronizarMeusAlertasContribuidos();
 
-          // 9. HubPerfilCadernetaPage (autenticado com métricas + menu completo)
+          // 9b. HubPerfilCadernetaPage (autenticado com métricas + menu completo)
           await tester.pumpWidget(
             montarComIdioma(
               idioma,
@@ -422,6 +477,10 @@ void main() {
                   servicoAutenticacao: auth,
                   datasetRepo: repo,
                 ),
+                construtorComunidadeViewModel: () =>
+                    ComunidadeViewModel.doServico(
+                      servico: remoteConfigReal,
+                    ),
               ),
             ),
           );
@@ -431,6 +490,10 @@ void main() {
               tester.element(find.byType(HubPerfilCadernetaPage)),
             ),
             idioma.ehRtl ? TextDirection.rtl : TextDirection.ltr,
+          );
+          expect(
+            find.byKey(const Key('btn_editar_perfil_hub')),
+            findsOneWidget,
           );
 
           // 10. CadernetaPage (resumo, pirâmide, Meus Alertas e histórico)

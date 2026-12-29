@@ -63,3 +63,6 @@ carenciaContaJaExcluida: "Dieses Konto wurde bereits endgültig gelöscht und ka
 carenciaSessaoExpirada: "Deine Sitzung ist abgelaufen. Melde dich ab und erneut an, um die Löschung abzubrechen."
 carenciaSemConexao: "Keine Internetverbindung. Verbinde dich, um die Löschung abzubrechen, oder melde dich ab."
 carenciaErroTecnico: "Die Löschung konnte momentan nicht abgebrochen werden. Bitte versuche es gleich erneut."
+secaoContaEscaladas: "KONTO & KLETTEREIEN"
+secaoAplicativoComunidade: "APP & COMMUNITY"
+conviteLoginSubtitulo: "Synchronisiere dein Tourenbuch in der Cloud und beteilige dich mit Bewertungen, Warnungen und Kommentaren."

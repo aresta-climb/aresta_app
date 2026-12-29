@@ -63,3 +63,6 @@ carenciaContaJaExcluida: "Esta conta já foi excluída definitivamente e não po
 carenciaSessaoExpirada: "Sua sessão expirou. Saia da conta e entre novamente para cancelar a exclusão."
 carenciaSemConexao: "Sem conexão com a internet. Conecte-se para cancelar a exclusão ou saia da conta."
 carenciaErroTecnico: "Não foi possível cancelar a exclusão neste momento. Tente novamente em instantes."
+secaoContaEscaladas: "CONTA E ESCALADAS"
+secaoAplicativoComunidade: "APLICATIVO E COMUNIDADE"
+conviteLoginSubtitulo: "Sincronize sua caderneta na nuvem e participe com votos, alertas e comentários."

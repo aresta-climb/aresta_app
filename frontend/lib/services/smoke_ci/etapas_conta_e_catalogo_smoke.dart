@@ -137,6 +137,12 @@ abstract final class EtapasContaECatalogoSmoke {
       '[SmokeCI] 4. Validando configurações/idioma, switch beta, onboarding OTP (cancelado + clube) e isolamento offline...',
     );
     await pilotoUi.tocarPorKey('btn_nav_perfil');
+    await pilotoUi.aguardarElementoPorKey('item_menu_entrar_conta');
+    _exigir(
+      !pilotoUi.existeElementoVisivelPorKey('item_menu_sair'),
+      'Botão Sair não deve ficar visível no Perfil desautenticado.',
+    );
+    await pilotoUi.tocarPorKey('item_menu_entrar_conta');
     await pilotoUi.tocarPorKey('btn_abrir_configuracoes_login');
     await pilotoUi.aguardarElementoPorKey('cartao_preferencia_idioma');
     await pilotoUi.tocarPorKey('chip_config_idioma_en');
@@ -284,6 +290,8 @@ abstract final class EtapasContaECatalogoSmoke {
       '[SmokeCI] 5. Validando Apple por plataforma, retorno contextual pós-login Google na ViaPage e ciclo de avatar R2...',
     );
     await pilotoUi.tocarPorKey('btn_nav_perfil');
+    await pilotoUi.aguardarElementoPorKey('item_menu_entrar_conta');
+    await pilotoUi.tocarPorKey('item_menu_entrar_conta');
     await pilotoUi.aguardarElementoPorKey('btn_login_google');
     var ehIos = false;
     executarEmContexto((ctx) {
@@ -311,6 +319,9 @@ abstract final class EtapasContaECatalogoSmoke {
         !pilotoUi.existeElementoVisivelPorKey('btn_login_apple'),
         'Botão Continuar com a Apple deve permanecer oculto no Android.',
       );
+      executarEmContexto(AppNav.back);
+      await aguardarFrameUi();
+      await pilotoUi.aguardarElementoPorKey('item_menu_entrar_conta');
       executarEmContexto(AppNav.back);
       await aguardarFrameUi();
       await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');

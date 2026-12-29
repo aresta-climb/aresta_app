@@ -401,7 +401,6 @@ class _Translations$comunidade$de extends Translations$comunidade$pt_BR {
 	final TranslationsDe _root; // ignore: unused_field
 
 	// Translations
-	@override String get header => 'MEDIEN, SUPPORT & COMMUNITY';
 	@override String get sobreTimeTitulo => 'ÜBER DAS TEAM';
 	@override String get sobreTimeSub => 'Lerne die Entwickler und Mitwirkenden hinter Aresta kennen.';
 	@override String get whatsappTitulo => 'WHATSAPP-GRUPPE';
@@ -714,7 +713,6 @@ class _Translations$navegacao$de extends Translations$navegacao$pt_BR {
 	@override String get inicio => 'START';
 	@override String get explorar => 'ENTDECKEN';
 	@override String get meusCroquis => 'TOPOS';
-	@override String get comunidade => 'COMMUNITY';
 	@override String get perfil => 'PROFIL';
 	@override String get inicioCurto => 'Start';
 	@override String get gps => 'GPS';
@@ -796,6 +794,9 @@ class _Translations$perfil$de extends Translations$perfil$pt_BR {
 	@override String get carenciaSessaoExpirada => 'Deine Sitzung ist abgelaufen. Melde dich ab und erneut an, um die Löschung abzubrechen.';
 	@override String get carenciaSemConexao => 'Keine Internetverbindung. Verbinde dich, um die Löschung abzubrechen, oder melde dich ab.';
 	@override String get carenciaErroTecnico => 'Die Löschung konnte momentan nicht abgebrochen werden. Bitte versuche es gleich erneut.';
+	@override String get secaoContaEscaladas => 'KONTO & KLETTEREIEN';
+	@override String get secaoAplicativoComunidade => 'APP & COMMUNITY';
+	@override String get conviteLoginSubtitulo => 'Synchronisiere dein Tourenbuch in der Cloud und beteilige dich mit Bewertungen, Warnungen und Kommentaren.';
 }
 
 // Path: pico
@@ -1309,7 +1310,6 @@ extension on TranslationsDe {
 			'comum.atualizadoHaDias' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('de'))(n, one: 'vor 1 Tag aktualisiert', other: 'vor ${n} Tagen aktualisiert', ), 
 			'comum.atualizadoHaHoras' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('de'))(n, one: 'vor 1 Stunde aktualisiert', other: 'vor ${n} Stunden aktualisiert', ), 
 			'comum.atualizadoHaMinutos' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('de'))(n, one: 'vor 1 Minute aktualisiert', other: 'vor ${n} Minuten aktualisiert', ), 
-			'comunidade.header' => 'MEDIEN, SUPPORT & COMMUNITY',
 			'comunidade.sobreTimeTitulo' => 'ÜBER DAS TEAM',
 			'comunidade.sobreTimeSub' => 'Lerne die Entwickler und Mitwirkenden hinter Aresta kennen.',
 			'comunidade.whatsappTitulo' => 'WHATSAPP-GRUPPE',
@@ -1553,7 +1553,6 @@ extension on TranslationsDe {
 			'navegacao.inicio' => 'START',
 			'navegacao.explorar' => 'ENTDECKEN',
 			'navegacao.meusCroquis' => 'TOPOS',
-			'navegacao.comunidade' => 'COMMUNITY',
 			'navegacao.perfil' => 'PROFIL',
 			'navegacao.inicioCurto' => 'Start',
 			'navegacao.gps' => 'GPS',
@@ -1581,10 +1580,10 @@ extension on TranslationsDe {
 			'perfil.erroExcluirConta' => 'Konto konnte momentan nicht gelöscht werden.',
 			'perfil.dialogEditarTitulo' => 'Profil bearbeiten',
 			'perfil.alterarFoto' => 'Profilbild ändern',
-			_ => null,
-		} ?? switch (path) {
 			'perfil.nomeAtletaLabel' => 'Name des Kletterers',
 			'perfil.privacidadeTitulo' => 'Daten & Datenschutz',
+			_ => null,
+		} ?? switch (path) {
 			'perfil.privacidadeCorpo' => 'Dein Tourenbuch bleibt privat. Gradstimmen, Kommentare und Warnungen nutzen nur deine öffentliche ID, ohne persönliche Daten offenzulegen.',
 			'perfil.idPublicoLabel' => 'ÖFFENTLICHE AUTOR-ID (NANOID)',
 			'perfil.copiarIdTooltip' => 'Öffentliche ID kopieren',
@@ -1628,6 +1627,9 @@ extension on TranslationsDe {
 			'perfil.carenciaSessaoExpirada' => 'Deine Sitzung ist abgelaufen. Melde dich ab und erneut an, um die Löschung abzubrechen.',
 			'perfil.carenciaSemConexao' => 'Keine Internetverbindung. Verbinde dich, um die Löschung abzubrechen, oder melde dich ab.',
 			'perfil.carenciaErroTecnico' => 'Die Löschung konnte momentan nicht abgebrochen werden. Bitte versuche es gleich erneut.',
+			'perfil.secaoContaEscaladas' => 'KONTO & KLETTEREIEN',
+			'perfil.secaoAplicativoComunidade' => 'APP & COMMUNITY',
+			'perfil.conviteLoginSubtitulo' => 'Synchronisiere dein Tourenbuch in der Cloud und beteilige dich mit Bewertungen, Warnungen und Kommentaren.',
 			'pico.compartilharTooltip' => 'Gebiet teilen',
 			'pico.excluirGuiaTooltip' => 'Führer löschen',
 			'pico.buscarBoulderTooltip' => 'Boulder suchen',

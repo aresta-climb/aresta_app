@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 import '../../utils/modelos_apresentacao_via.dart';
-import '../../view/function_library/funcoes_hub_perfil_caderneta.dart';
+import '../perfil/avatar_perfil_seguro.dart';
 
 /// Cabeçalho padronizado (Dumb UI) compartilhado entre os cartões de seção da `ViaPage`
 /// (`DESCRIÇÃO`, `ENFIADAS`, `VÍDEOS & BETAS`, `BETAS DA COMUNIDADE` e `HISTÓRICO & CONQUISTA`),

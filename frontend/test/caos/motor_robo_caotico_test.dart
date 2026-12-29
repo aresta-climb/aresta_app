@@ -676,6 +676,51 @@ void main() {
       },
     );
 
+    testWidgets(
+      'aciona convite item_menu_entrar_conta no Perfil desautenticado para alcançar a tela de Login OTP',
+      (tester) async {
+        var abriuLogin = false;
+        final motorPerfil = MotorRoboCaotico(
+          tester: tester,
+          montarCenario: (_) async {
+            abriuLogin = false;
+            await tester.pumpWidget(
+              MaterialApp(
+                home: Scaffold(
+                  body: ListView(
+                    children: [
+                      ListTile(
+                        key: const ValueKey<String>('item_menu_entrar_conta'),
+                        title: const Text('Entrar na conta'),
+                        onTap: () => abriuLogin = true,
+                      ),
+                      for (var i = 0; i < 12; i++)
+                        ListTile(
+                          key: ValueKey<String>('item_distrator_$i'),
+                          title: Text('Item $i'),
+                          onTap: () {},
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+            await tester.pump();
+          },
+        );
+
+        for (var seed = 1; seed <= 12 && !abriuLogin; seed++) {
+          final res = await motorPerfil.executarSessao(
+            seed: seed,
+            dataset: TipoDatasetCaos.normal,
+            maxPassos: 4,
+          );
+          expect(res.teveFalha, isFalse);
+        }
+        expect(abriuLogin, isTrue);
+      },
+    );
+
     test(
       'RelatorioCampanhaRobo separa crash reportado no modo contínuo de falha de cobertura funcional ou bloqueio de release',
       () {
