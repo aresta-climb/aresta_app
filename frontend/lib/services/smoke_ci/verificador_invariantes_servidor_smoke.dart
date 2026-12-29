@@ -305,6 +305,7 @@ abstract final class VerificadorInvariantesServidorSmoke {
     );
     await pilotoUi.tocarPorKey('btn_confirmar_exclusao_conta');
     await pilotoUi.aguardarAusenciaPorKey('pagina_excluir_conta');
+    await pilotoUi.aguardarAusenciaPorKey('btn_voltar_hub_perfil');
     await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');
     await pilotoUi.bombarDurante(const Duration(milliseconds: 400));
     final dirDocsPosAgendamento = await getApplicationDocumentsDirectory();
