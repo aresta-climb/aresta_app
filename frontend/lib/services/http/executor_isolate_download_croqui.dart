@@ -117,6 +117,8 @@ abstract final class ExecutorIsolateDownloadCroqui {
       } catch (e) {
         AppLogger.instance.logAviso(
           '[SyncService] Diretório temporário indisponível para pré-aquecimento do Isolate: $e',
+          origem: 'sync_croqui',
+          acao: 'diretorio_temporario_indisponivel',
         );
       }
 
@@ -292,6 +294,8 @@ abstract final class ExecutorIsolateDownloadCroqui {
       if (await isNetworkDisabled()) {
         AppLogger.instance.logAviso(
           'Download abortado: O aplicativo está em uma versão descontinuada.',
+          origem: 'sync_croqui',
+          acao: 'download_abortado_versao_descontinuada',
         );
         return false;
       }
@@ -338,6 +342,8 @@ abstract final class ExecutorIsolateDownloadCroqui {
       if (!success && updates.teveDivergenciaIntegridade) {
         AppLogger.instance.logAviso(
           '🛑 [SyncService] Tentativa 1 de download de $id falhou. Forçando atualização do índice ignorando o cache...',
+          origem: 'sync_croqui',
+          acao: 'retentativa_download_bypass_cache',
         );
         if (estaFase2EmAndamento()) {
           await atualizarIndiceBypassEmMemoria();
@@ -364,11 +370,15 @@ abstract final class ExecutorIsolateDownloadCroqui {
         if (!success) {
           AppLogger.instance.logAviso(
             '[SyncService] Falha definitiva no download do croqui $id após retentativa.',
+            origem: 'sync_croqui',
+            acao: 'falha_definitiva_download_croqui',
           );
         }
       } else if (!success) {
         AppLogger.instance.logAviso(
           '[SyncService] Falha no download do croqui $id por indisponibilidade de rede.',
+          origem: 'sync_croqui',
+          acao: 'download_croqui_sem_conexao',
         );
       }
 

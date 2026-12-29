@@ -138,6 +138,8 @@ class SyncNetwork {
         if (AppLogger.isFalhaConexaoOuTimeout(e)) {
           AppLogger.instance.logAviso(
             '[SyncNetwork] Falha transitória na tentativa de fetch (tentativas restantes: ${retries - 1}): $e',
+            origem: 'sync_rede',
+            acao: 'falha_transitoria_fetch',
           );
         } else {
           AppLogger.instance.logError(
@@ -229,6 +231,8 @@ class SyncNetwork {
     if (AppLogger.isFalhaConexaoOuTimeout(response.statusCode)) {
       AppLogger.instance.logAviso(
         '[SyncNetwork] Falha transitória ao baixar $url, status: ${response.statusCode}',
+        origem: 'sync_rede',
+        acao: 'status_http_transitorio',
       );
       return const DownloadArquivoFalhaConectividade();
     }
@@ -238,6 +242,8 @@ class SyncNetwork {
     if (ehExperimental) {
       AppLogger.instance.logAviso(
         '[SyncNetwork] Servidor experimental retornou status ${response.statusCode} ao baixar $url',
+        origem: 'sync_rede',
+        acao: 'status_servidor_experimental',
       );
     } else {
       AppLogger.instance.logError(
@@ -285,6 +291,8 @@ class SyncNetwork {
       if (response != null) {
         AppLogger.instance.logAviso(
           '[SyncNetwork] Falha ao consultar sync do catálogo em $uri, status: ${response.statusCode}',
+          origem: 'sync_rede',
+          acao: 'falha_consulta_sync_catalogo',
         );
       }
       return null;

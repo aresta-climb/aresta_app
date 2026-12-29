@@ -127,6 +127,8 @@ class BuscadorIndiceEtag {
           if (AppLogger.isFalhaConexaoOuTimeout(e)) {
             AppLogger.instance.logAviso(
               '[BuscadorIndiceEtag] Falha transitória ao buscar $uriEfetiva (restantes: ${restantes - 1}): $e',
+              origem: 'sync_indice',
+              acao: 'falha_transitoria_etag',
             );
           } else {
             AppLogger.instance.logError(
@@ -146,6 +148,8 @@ class BuscadorIndiceEtag {
           if (registrarErroNoLogger) {
             AppLogger.instance.logAviso(
               '[BuscadorIndiceEtag] Falha de conexão após retentativas ao buscar $uriEfetiva.',
+              origem: 'sync_indice',
+              acao: 'falha_conexao_apos_retentativas',
             );
           }
           return IndiceEtagOffline(erro: e, stackTrace: stackTrace);
@@ -193,10 +197,14 @@ class BuscadorIndiceEtag {
       if (AppLogger.isFalhaConexaoOuTimeout(statusCode)) {
         AppLogger.instance.logAviso(
           '[BuscadorIndiceEtag] Servidor retornou erro transitório: $statusCode em $uriEfetiva',
+          origem: 'sync_indice',
+          acao: 'status_http_transitorio',
         );
       } else if (tratarErrosComoExperimental) {
         AppLogger.instance.logAviso(
           '[BuscadorIndiceEtag] Servidor experimental retornou status $statusCode em $uriEfetiva',
+          origem: 'sync_indice',
+          acao: 'status_servidor_experimental',
         );
       } else {
         AppLogger.instance.logError(

@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
-import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:feedback/feedback.dart';
@@ -881,24 +880,51 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(SubmitFeedbackUseCase.ultimoEnvioConcluido, isTrue);
-      // Submissão concluída emite apenas enviar_feedback (sem cancelar_feedback espúrio no hide())
-      expect(telemetriaFake.recordedEvents, equals(['acao_feedback']));
-      expect(
-        telemetriaFake.recordedParams['acao_feedback']?['acao'],
-        equals('enviar_feedback'),
-      );
-      final filaDir = Directory('${dirTemp.path}/feedback_queue');
-      final arquivosJson = filaDir
-          .listSync()
-          .whereType<File>()
-          .where((f) => f.path.endsWith('.json'))
+      // Submissão concluída emite enviar_feedback (e despacho imediato em foreground),
+      // sem cancelar_feedback espúrio no hide()
+      final acoesFeedback = telemetriaFake.recordedEventEntries
+          .where((e) => e['evento'] == 'acao_feedback')
+          .map((e) => e['parametros'] as Map<String, dynamic>)
           .toList();
-      expect(arquivosJson, hasLength(1));
-      final payload = jsonDecode(arquivosJson.single.readAsStringSync())
-          as Map<String, dynamic>;
-      final meta = payload['metadata'] as Map<String, dynamic>;
-      expect(meta['croqui_id'], 'crag1');
-      expect(meta['tipo_feedback'], 'croqui');
+      expect(
+        acoesFeedback.any((p) => p['acao'] == 'cancelar_feedback'),
+        isFalse,
+      );
+      final envio = acoesFeedback.firstWhere(
+        (p) => p['acao'] == 'enviar_feedback',
+      );
+      expect(envio['id_croqui'], 'crag1');
+      expect(envio['tipo_feedback'], 'croqui');
+      expect(envio['tem_croqui'], 'true');
+
+      // O feedback foi enfileirado (criando feedback_queue) e despachado em primeiro plano
+      final filaDir = Directory('${dirTemp.path}/feedback_queue');
+      expect(filaDir.existsSync(), isTrue);
+      final prazoDespacho = DateTime.now().add(const Duration(seconds: 3));
+      await tester.runAsync(() async {
+        while (!telemetriaFake.recordedEventEntries.any(
+              (e) =>
+                  e['evento'] == 'acao_feedback' &&
+                  (e['parametros'] as Map<String, dynamic>)['acao'] ==
+                      'despacho_feedback',
+            ) &&
+            DateTime.now().isBefore(prazoDespacho)) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+      });
+      final despacho = telemetriaFake.recordedEventEntries
+          .where(
+            (e) =>
+                e['evento'] == 'acao_feedback' &&
+                (e['parametros'] as Map<String, dynamic>)['acao'] ==
+                    'despacho_feedback',
+          )
+          .map((e) => e['parametros'] as Map<String, dynamic>)
+          .toList();
+      expect(despacho, isNotEmpty);
+      expect(despacho.last['dispatcher'], 'foreground_imediato');
+      expect(despacho.last['id_croqui'], 'crag1');
+      expect(despacho.last['tipo_feedback'], 'croqui');
     },
   );
 }

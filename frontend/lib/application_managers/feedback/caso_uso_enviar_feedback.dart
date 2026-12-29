@@ -3,9 +3,11 @@
 
 /// Este arquivo é o Gerente/Coordenador acionado por ações do Usuário (UseCase).
 /// Quando o usuário clica em 'Enviar', esta classe orquestra a coleta de metadados,
-/// avaliação de integridade em release, registro de telemetria e o enfileiramento do feedback.
+/// avaliação de integridade em release, persistência na fila local, confirmação imediata
+/// e disparo imediato em primeiro plano (mantendo o WorkManager como rede de segurança).
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:feedback/feedback.dart';
 import '../../data/modelos/tipo_feedback.dart';
@@ -18,6 +20,7 @@ import '../../services/feedback/feedback_metadata_collector.dart';
 import '../../services/feedback/feedback_queue_service.dart';
 import '../../theme/cores_app.dart';
 import '../../widgets/feedback/construtor_feedback_usuario.dart';
+import 'orquestrador_feedback.dart';
 
 /// Caso de uso responsável pela submissão do feedback do usuário a partir da folha [BetterFeedback].
 class SubmitFeedbackUseCase {
@@ -31,6 +34,7 @@ class SubmitFeedbackUseCase {
   final TelemetryService _telemetryService;
   final AppCheckService _appCheckService;
   final bool _emModoRelease;
+  final Future<bool> Function()? _processarFilaImediatamente;
 
   SubmitFeedbackUseCase({
     FeedbackMetadataCollector? metadataCollector,
@@ -38,15 +42,19 @@ class SubmitFeedbackUseCase {
     TelemetryService? telemetryService,
     AppCheckService? appCheckService,
     bool? emModoReleaseOverride,
+    Future<bool> Function()? processarFilaImediatamente,
   }) : _metadataCollector = metadataCollector ?? FeedbackMetadataCollector(),
        _queueService = queueService ?? FeedbackQueueService(),
        _telemetryService = telemetryService ?? TelemetryService.instance,
        _appCheckService = appCheckService ?? AppCheckService.instance,
-       _emModoRelease = emModoReleaseOverride ?? kModoReleaseOficial;
+       _emModoRelease = emModoReleaseOverride ?? kModoReleaseOficial,
+       _processarFilaImediatamente = processarFilaImediatamente;
 
   /// Executa o fluxo completo de envio de feedback: oculta a interface do [BetterFeedback],
   /// coleta metadados de diagnóstico, valida a elegibilidade de atestação em release
-  /// (preservando o enfileiramento quando offline), persiste na fila local e exibe confirmação.
+  /// (bloqueando apenas quando a allowlist confirma `naoAtestado` e preservando o
+  /// enfileiramento tanto offline quanto em `erroInesperado`), persiste na fila local,
+  /// exibe confirmação e dispara o envio imediato em primeiro plano sem bloquear a UI.
   ///
   /// Caso o [context] de origem tenha sido desmontado (por exemplo, quando o feedback foi
   /// aberto a partir de um modal que se fechou), utiliza [appNavigatorKey.currentContext]
@@ -122,5 +130,17 @@ class SubmitFeedbackUseCase {
         ),
       );
     }
+
+    // Dispara tentativa imediata em primeiro plano sem travar a UI; se concluir
+    // esvaziando a fila, o orquestrador cancela a tarefa redundante no WorkManager.
+    final disparador =
+        _processarFilaImediatamente ??
+        () => FeedbackOrchestrator.processarFilaSemPropagarErro(
+          dispatcher: 'foreground_imediato',
+          getSupportDirectoryOverride:
+              _queueService.getSupportDirectoryOverride,
+          workmanager: _queueService.workmanager,
+        );
+    unawaited(disparador());
   }
 }

@@ -370,6 +370,7 @@ void main() {
         ),
         telemetryService: telemetria,
         emModoReleaseOverride: false,
+        processarFilaImediatamente: () async => true,
       );
       final dummyFeedback = UserFeedback(
         text: 'Texto de teste real',

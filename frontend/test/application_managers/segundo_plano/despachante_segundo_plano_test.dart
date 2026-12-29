@@ -64,7 +64,7 @@ void main() {
     );
 
     test(
-      'callbackDispatcher encerra e faz flush do Sentry no finally mesmo quando a tarefa falha e dispara backoff',
+      'callbackDispatcher encerra e faz flush do Sentry no finally mesmo quando a tarefa retorna false para backoff',
       () async {
         final fakeWm = WorkmanagerFake();
         bool sentryFechado = false;
@@ -80,13 +80,11 @@ void main() {
           initFirebaseOverride: () async {},
         );
 
-        await expectLater(
-          fakeWm.ultimoHandlerRegistrado!(
-            MigracaoBackgroundOrchestrator.kNomeTarefaMigracao,
-            null,
-          ),
-          throwsA(isA<Exception>()),
+        final resultado = await fakeWm.ultimoHandlerRegistrado!(
+          MigracaoBackgroundOrchestrator.kNomeTarefaMigracao,
+          null,
         );
+        expect(resultado, isFalse);
         expect(sentryFechado, isTrue);
       },
     );
@@ -215,14 +213,12 @@ void main() {
       expect(migracaoExecutada, isTrue);
     });
 
-    test('lança exceção se o runner de migração retornar false', () async {
-      expect(
-        () async => await BackgroundDispatcher.executarTarefa(
-          MigracaoBackgroundOrchestrator.kNomeTarefaMigracao,
-          migracaoRunner: () async => false,
-        ),
-        throwsA(isA<Exception>()),
+    test('retorna false (Result.retry) se o runner de migração retornar false', () async {
+      final resultado = await BackgroundDispatcher.executarTarefa(
+        MigracaoBackgroundOrchestrator.kNomeTarefaMigracao,
+        migracaoRunner: () async => false,
       );
+      expect(resultado, isFalse);
     });
 
     test(
@@ -247,62 +243,68 @@ void main() {
     );
 
     test(
-      'captura ExcecaoHttpFeedback 503 ou SocketException registrando apenas logAviso e relançando para ativar backoff do Workmanager',
+      'captura ExcecaoHttpFeedback 503 ou SocketException registrando apenas logAviso e retornando false (Result.retry) para backoff do Workmanager',
       () async {
         final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;
 
-        await expectLater(
-          BackgroundDispatcher.executarTarefa(
-            'send_feedback_task',
-            feedbackRunner: () async {
-              throw const ExcecaoHttpFeedback(
-                codigoStatusHttp: 503,
-                corpoResposta: 'Service Unavailable',
-              );
-            },
-          ),
-          throwsA(isA<Exception>()),
+        final resultado503 = await BackgroundDispatcher.executarTarefa(
+          'send_feedback_task',
+          feedbackRunner: () async {
+            throw const ExcecaoHttpFeedback(
+              codigoStatusHttp: 503,
+              corpoResposta: 'Service Unavailable',
+            );
+          },
         );
 
+        expect(resultado503, isFalse);
         expect(mockLogger.recordedWarnings, hasLength(1));
         expect(mockLogger.recordedErrors, isEmpty);
 
         mockLogger.recordedWarnings.clear();
-        await expectLater(
-          BackgroundDispatcher.executarTarefa(
-            'send_feedback_task',
-            feedbackRunner: () async {
-              throw const SocketException('Software caused connection abort');
-            },
-          ),
-          throwsA(isA<Exception>()),
+        final resultadoSocket = await BackgroundDispatcher.executarTarefa(
+          'send_feedback_task',
+          feedbackRunner: () async {
+            throw const SocketException('Software caused connection abort');
+          },
         );
 
+        expect(resultadoSocket, isFalse);
         expect(mockLogger.recordedWarnings, hasLength(1));
         expect(mockLogger.recordedErrors, isEmpty);
       },
     );
 
     test(
-      'captura erro definitivo (HTTP 500) registrando logError e relançando para backoff',
+      'captura HTTP 500 registrando logError e retornando false (Result.retry), e erro definitivo não-5xx retornando true sem loop infinito',
       () async {
         final mockLogger = AppLoggerFake();
         AppLogger.instance = mockLogger;
 
-        await expectLater(
-          BackgroundDispatcher.executarTarefa(
-            'send_feedback_task',
-            feedbackRunner: () async {
-              throw const ExcecaoHttpFeedback(
-                codigoStatusHttp: 500,
-                corpoResposta: 'Internal Error',
-              );
-            },
-          ),
-          throwsA(isA<Exception>()),
+        final resultado500 = await BackgroundDispatcher.executarTarefa(
+          'send_feedback_task',
+          feedbackRunner: () async {
+            throw const ExcecaoHttpFeedback(
+              codigoStatusHttp: 500,
+              corpoResposta: 'Internal Error',
+            );
+          },
         );
 
+        expect(resultado500, isFalse);
+        expect(mockLogger.recordedErrors, hasLength(1));
+        expect(mockLogger.recordedWarnings, isEmpty);
+
+        mockLogger.recordedErrors.clear();
+        final resultadoDefinitivo = await BackgroundDispatcher.executarTarefa(
+          'send_feedback_task',
+          feedbackRunner: () async {
+            throw StateError('erro interno definitivo inesperado');
+          },
+        );
+
+        expect(resultadoDefinitivo, isTrue);
         expect(mockLogger.recordedErrors, hasLength(1));
         expect(mockLogger.recordedWarnings, isEmpty);
       },
@@ -323,12 +325,10 @@ void main() {
         expect(migracaoResult, isTrue);
 
         SharedPreferences.setMockInitialValues({'cached_data_version': 0});
-        await expectLater(
-          BackgroundDispatcher.executarTarefa(
-            MigracaoBackgroundOrchestrator.kNomeTarefaMigracao,
-          ),
-          throwsA(isA<Exception>()),
+        final migracaoFalha = await BackgroundDispatcher.executarTarefa(
+          MigracaoBackgroundOrchestrator.kNomeTarefaMigracao,
         );
+        expect(migracaoFalha, isFalse);
       },
     );
   });

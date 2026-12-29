@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'package:feedback/feedback.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -37,6 +38,7 @@ import 'package:frontend/constants/legal_version.g.dart';
 import 'package:frontend/constants/constantes_rede.dart';
 import 'package:frontend/services/firebase/performance_telemetria.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
+import 'package:frontend/services/firebase/validador_app.dart';
 import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/pages/conta_exclusao_agendada.dart';
 import 'package:frontend/pages/excluir_conta.dart';
@@ -48,6 +50,7 @@ import 'package:frontend/widgets/bottom_sheets/modal_croqui_sem_conexao.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'fakes/cliente_http_fake.dart';
+import 'fakes/firebase_app_check_fake.dart';
 import 'fakes/telemetria_service_fake.dart';
 import 'fakes/geolocator_platform_fake.dart';
 import 'fakes/backend_auth_http_fake.dart';
@@ -2345,6 +2348,73 @@ void main() {
           ),
           findsOneWidget,
         );
+      },
+    );
+
+    testWidgets(
+      'MyApp drena a fila de feedbacks ao retornar ao primeiro plano (AppLifecycleState.resumed) mesmo sem SyncDinamicoService',
+      (WidgetTester tester) async {
+        AppCheckService.instance.debugAppCheck = FirebaseAppCheckFake(
+          tokenParaRetornar: null,
+        );
+        addTearDown(() => AppCheckService.instance.debugAppCheck = null);
+
+        await tester.pumpWidget(
+          MyApp(
+            datasetRepo: mockRepo,
+            syncService: mockSync,
+            syncDinamicoService: null,
+            needsMigration: false,
+            remoteConfigService: criarRemoteConfigRealTeste().servico,
+            acceptedLegalVersion: kLegalVersion,
+          ),
+        );
+        await tester.pump();
+
+        // Cria feedback pendente após a abertura inicial (app_startup)
+        final filaDir = Directory('${tempDir.path}/feedback_queue')
+          ..createSync(recursive: true);
+        final arquivoFeedback = File('${filaDir.path}/resumed-uuid.json')
+          ..writeAsStringSync(
+            jsonEncode({
+              'description': 'Feedback retido para resumed',
+              'metadata': {
+                'os': 'android',
+                'feedbackId': 'resumed-uuid',
+              },
+              'timestamp': DateTime.now().toIso8601String(),
+            }),
+          );
+
+        mockTelemetry.clear();
+        await tester.runAsync(() async {
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.paused,
+          );
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          );
+
+          final prazo = DateTime.now().add(const Duration(seconds: 3));
+          while (arquivoFeedback.existsSync() && DateTime.now().isBefore(prazo)) {
+            await Future<void>.delayed(const Duration(milliseconds: 10));
+          }
+        });
+
+        expect(arquivoFeedback.existsSync(), isFalse);
+        expect(
+          mockTelemetry.recordedEventEntries.any(
+            (e) =>
+                e['evento'] == 'acao_feedback' &&
+                (e['parametros'] as Map<String, dynamic>)['dispatcher'] ==
+                    'app_resumed',
+          ),
+          isTrue,
+        );
+
+        // Desmonta o widget raiz para cancelar timers de debounce de conectividade
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 4));
       },
     );
   });

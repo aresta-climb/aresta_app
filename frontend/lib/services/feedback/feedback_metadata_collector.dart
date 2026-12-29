@@ -302,6 +302,8 @@ class FeedbackMetadataCollector {
       if (auditoria.erroDecodificacaoIndice != null) {
         AppLogger.instance.logAviso(
           '[FeedbackCollector] Erro ao decodificar indice.binarypb para auditoria: ${auditoria.erroDecodificacaoIndice}',
+          origem: 'feedback',
+          acao: 'erro_decodificacao_indice_auditoria',
         );
       }
 
@@ -313,9 +315,11 @@ class FeedbackMetadataCollector {
       thumbnailSha256Real = auditoria.thumbnailSha256Real;
       thumbnailStatus = auditoria.thumbnailStatus;
       modoAcessoCroqui = auditoria.modoAcessoCroqui;
-    } catch (e, stackTrace) {
+    } catch (e) {
       AppLogger.instance.logAviso(
-        '[FeedbackCollector] Falha ao coletar integridade criptográfica: $e\n$stackTrace',
+        '[FeedbackCollector] Falha ao coletar integridade criptográfica: $e',
+        origem: 'feedback',
+        acao: 'falha_auditoria_criptografica',
       );
     }
 

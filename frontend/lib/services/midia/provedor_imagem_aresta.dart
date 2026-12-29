@@ -269,7 +269,11 @@ abstract final class ProvedorImagemAresta {
               stackTrace: StackTrace.current,
             );
           } else {
-            AppLogger.instance.logAviso(mensagem);
+            AppLogger.instance.logAviso(
+              mensagem,
+              origem: 'midia',
+              acao: 'fallback_cdn_remoto',
+            );
           }
           provedorBase = NetworkImage(urlFinal);
           origemResolucao = 'cdn_remoto';
@@ -400,12 +404,18 @@ abstract final class ProvedorImagemAresta {
 
         return ImagemArquivoAresta(File(caminhoDestino), checksumSha256: hashEsperado);
       } else {
-        AppLogger.instance.logAviso('HTTP ${response.statusCode} ao baixar imagem $urlFinal');
+        AppLogger.instance.logAviso(
+          'HTTP ${response.statusCode} ao baixar imagem $urlFinal',
+          origem: 'midia',
+          acao: 'falha_http_download_imagem',
+        );
       }
     } catch (e, stackTrace) {
       if (AppLogger.isFalhaConexaoOuTimeout(e)) {
         AppLogger.instance.logAviso(
           'Falha de conexão ao baixar e persistir imagem em cache volátil: $urlFinal ($e)',
+          origem: 'midia',
+          acao: 'falha_conexao_download_imagem',
         );
       } else {
         AppLogger.instance.logError(

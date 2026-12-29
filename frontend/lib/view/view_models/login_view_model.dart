@@ -348,10 +348,18 @@ class LoginViewModel extends ChangeNotifier {
         _iniciarMonitoramentoContagemSeNecessario();
       }
       if (e.semCredencialDispositivo) {
-        AppLogger.instance.logAviso('$contextoLogErro ($e)');
+        AppLogger.instance.logAviso(
+          '$contextoLogErro ($e)',
+          origem: 'login',
+          acao: 'sem_credencial_dispositivo',
+        );
       } else if (!e.ehErroUsuario) {
         if (AppLogger.isFalhaConexaoOuTimeout(e)) {
-          AppLogger.instance.logAviso('$contextoLogErro ($e)');
+          AppLogger.instance.logAviso(
+            '$contextoLogErro ($e)',
+            origem: 'login',
+            acao: 'falha_conexao_ou_timeout',
+          );
         } else {
           AppLogger.instance.logError(
             contextoLogErro,
@@ -365,7 +373,11 @@ class LoginViewModel extends ChangeNotifier {
     } catch (e, stackTrace) {
       _carregando = false;
       if (AppLogger.isFalhaConexaoOuTimeout(e)) {
-        AppLogger.instance.logAviso('$contextoLogErro ($e)');
+        AppLogger.instance.logAviso(
+          '$contextoLogErro ($e)',
+          origem: 'login',
+          acao: 'falha_conexao_ou_timeout',
+        );
         _mensagemErro = t.auth.semConexao;
       } else {
         AppLogger.instance.logError(

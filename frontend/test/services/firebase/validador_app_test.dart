@@ -71,6 +71,7 @@ void main() {
 
         expect(resultado.status, StatusTokenAppCheck.obtido);
         expect(resultado.token, 'fake-jwt-app-check-token');
+        expect(resultado.motivo, isNull);
         expect(fakeFirebaseAppCheck.ultimoForceRefresh, isFalse);
         expect(mockLogger.recordedWarnings, isEmpty);
         expect(mockLogger.recordedErrors, isEmpty);
@@ -91,21 +92,22 @@ void main() {
     );
 
     test(
-      'obterResultadoToken retorna naoAtestado com logAviso quando o SDK devolve token nulo ou vazio',
+      'obterResultadoToken retorna erroInesperado e reporta logError no Sentry quando o SDK devolve token nulo ou vazio',
       () async {
         fakeFirebaseAppCheck.tokenParaRetornar = '';
 
         final resultado = await service.obterResultadoToken();
 
-        expect(resultado.status, StatusTokenAppCheck.naoAtestado);
+        expect(resultado.status, StatusTokenAppCheck.erroInesperado);
         expect(resultado.token, isNull);
-        expect(mockLogger.recordedWarnings, hasLength(1));
-        expect(mockLogger.recordedErrors, isEmpty);
+        expect(resultado.motivo, 'token_vazio');
+        expect(mockLogger.recordedErrors, hasLength(1));
+        expect(mockLogger.recordedWarnings, isEmpty);
       },
     );
 
     test(
-      'obterResultadoToken classifica recusa de Play Integrity (403 App attestation failed) ou ausência de GMS como naoAtestado com logAviso sem logError',
+      'obterResultadoToken classifica recusa explícita de integridade ou ausência de GMS pela allowlist como naoAtestado com logAviso sem logError',
       () async {
         fakeFirebaseAppCheck.erroNoGetToken = FirebaseException(
           plugin: 'firebase_app_check',
@@ -118,8 +120,13 @@ void main() {
 
         expect(resultado.status, StatusTokenAppCheck.naoAtestado);
         expect(resultado.token, isNull);
+        expect(resultado.motivo, 'dispositivo_nao_atestado');
         expect(mockLogger.recordedWarnings, hasLength(1));
-        expect(mockLogger.recordedWarnings.first, contains('AppCheck'));
+        expect(mockLogger.recordedStructuredWarnings.single['origem'], 'app_check');
+        expect(
+          mockLogger.recordedStructuredWarnings.single['acao'],
+          'dispositivo_nao_atestado',
+        );
         expect(mockLogger.recordedErrors, isEmpty);
 
         mockLogger.recordedWarnings.clear();
@@ -138,7 +145,7 @@ void main() {
     );
 
     test(
-      'obterResultadoToken classifica falhas de rede e códigos transitórios da Play Integrity API como falhaRede com logAviso',
+      'obterResultadoToken classifica falhas de rede, Too many attempts e códigos transitórios da allowlist como falhaRede com logAviso',
       () async {
         fakeFirebaseAppCheck.erroNoGetToken = FirebaseException(
           plugin: 'firebase_app_check',
@@ -169,6 +176,20 @@ void main() {
         fakeFirebaseAppCheck.erroNoGetToken = FirebaseException(
           plugin: 'firebase_app_check',
           code: 'unknown',
+          message: 'Too many attempts.',
+        );
+
+        final resultadoCooldown = await service.obterResultadoToken();
+
+        expect(resultadoCooldown.status, StatusTokenAppCheck.falhaRede);
+        expect(resultadoCooldown.token, isNull);
+        expect(mockLogger.recordedWarnings, hasLength(1));
+        expect(mockLogger.recordedErrors, isEmpty);
+
+        mockLogger.recordedWarnings.clear();
+        fakeFirebaseAppCheck.erroNoGetToken = FirebaseException(
+          plugin: 'firebase_app_check',
+          code: 'unknown',
           message:
               'Unable to resolve host "firebaseappcheck.googleapis.com": No address associated with hostname',
         );
@@ -179,6 +200,25 @@ void main() {
         expect(resultadoDnsAndroidOffline.token, isNull);
         expect(mockLogger.recordedWarnings, hasLength(1));
         expect(mockLogger.recordedErrors, isEmpty);
+      },
+    );
+
+    test(
+      'obterResultadoToken envia erro inesperado fora da allowlist (incluindo 403 genérico de configuração) para logError no Sentry e retorna erroInesperado',
+      () async {
+        fakeFirebaseAppCheck.erroNoGetToken = FirebaseException(
+          plugin: 'firebase_app_check',
+          code: 'unknown',
+          message: 'HTTP 403 Forbidden: API Play Integrity disabled for project',
+        );
+
+        final resultado = await service.obterResultadoToken();
+
+        expect(resultado.status, StatusTokenAppCheck.erroInesperado);
+        expect(resultado.token, isNull);
+        expect(resultado.motivo, contains('403 Forbidden'));
+        expect(mockLogger.recordedErrors, hasLength(1));
+        expect(mockLogger.recordedWarnings, isEmpty);
       },
     );
   });

@@ -417,6 +417,8 @@ Future<ResultadoAberturaCroqui> resolverAberturaCroquiDominio(
 
   AppLogger.instance.logAviso(
     'Não foi possível abrir o croqui online $id (origem: $origem): sem conexão ou indisponível.',
+    origem: 'abertura_croqui',
+    acao: 'croqui_online_indisponivel',
   );
   return ResultadoAberturaCroqui(
     status: StatusAberturaCroqui.indisponivelOnline,

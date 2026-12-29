@@ -65,13 +65,20 @@ void main() {
       expect(loggerFalso.recordedInfos.first, 'Live reload conectado');
     });
 
-    test('logAviso deve registrar aviso no AppLoggerFake', () {
+    test('logAviso deve registrar aviso estruturado no AppLoggerFake', () {
       AppLogger.instance.logAviso(
         'Aviso de rede lenta',
+        origem: 'rede',
+        acao: 'rede_lenta',
       );
 
       expect(loggerFalso.recordedWarnings.length, 1);
       expect(loggerFalso.recordedWarnings.first, 'Aviso de rede lenta');
+      expect(loggerFalso.recordedStructuredWarnings.first, {
+        'origem': 'rede',
+        'acao': 'rede_lenta',
+        'mensagem': 'Aviso de rede lenta',
+      });
     });
   });
 
@@ -195,9 +202,11 @@ void main() {
 
       AppLogger.instance.logAviso(
         'Instabilidade momentânea',
+        origem: 'rede',
+        acao: 'instabilidade_momentanea',
       );
 
-      expect(loggedMessage, '⚠️ AVISO: Instabilidade momentânea');
+      expect(loggedMessage, '⚠️ AVISO [rede/instabilidade_momentanea]: Instabilidade momentânea');
       expect(errorReported, isFalse, reason: 'logAviso nunca deve acionar recordError no Crashlytics');
     });
 
@@ -307,9 +316,13 @@ void main() {
         errorReported = true;
       };
 
-      AppLogger.instance.logAviso('Aviso em ambiente dev');
+      AppLogger.instance.logAviso(
+        'Aviso em ambiente dev',
+        origem: 'teste',
+        acao: 'aviso_dev',
+      );
 
-      expect(loggedMessage, '⚠️ AVISO: Aviso em ambiente dev');
+      expect(loggedMessage, '⚠️ AVISO [teste/aviso_dev]: Aviso em ambiente dev');
       expect(errorReported, isFalse);
     });
 
@@ -319,7 +332,14 @@ void main() {
       expect(AppLogger.instance.crashlyticsLogOverride, isNull);
 
       expect(() => AppLogger.instance.logInfo('Info sem Firebase'), returnsNormally);
-      expect(() => AppLogger.instance.logAviso('Aviso sem Firebase'), returnsNormally);
+      expect(
+        () => AppLogger.instance.logAviso(
+          'Aviso sem Firebase',
+          origem: 'teste',
+          acao: 'sem_firebase',
+        ),
+        returnsNormally,
+      );
       expect(
         () => AppLogger.instance.logError(
           'Erro sem Firebase',
@@ -563,16 +583,23 @@ void main() {
         AppLogger.instance.sentryBreadcrumbOverride = breadcrumbsSentry.add;
 
         AppLogger.instance.logInfo('Catálogo sincronizado com sucesso');
-        AppLogger.instance.logAviso('Latência elevada na CDN');
+        AppLogger.instance.logAviso(
+          'Latência elevada na CDN',
+          origem: 'cdn',
+          acao: 'latencia_elevada',
+        );
 
         expect(logsCrashlytics, [
           'Catálogo sincronizado com sucesso',
-          '⚠️ AVISO: Latência elevada na CDN',
+          '⚠️ AVISO [cdn/latencia_elevada]: Latência elevada na CDN',
         ]);
         expect(breadcrumbsSentry.length, 2);
         expect(breadcrumbsSentry[0].message, 'Catálogo sincronizado com sucesso');
         expect(breadcrumbsSentry[0].level, SentryLevel.info);
-        expect(breadcrumbsSentry[1].message, '⚠️ AVISO: Latência elevada na CDN');
+        expect(
+          breadcrumbsSentry[1].message,
+          '⚠️ AVISO [cdn/latencia_elevada]: Latência elevada na CDN',
+        );
         expect(breadcrumbsSentry[1].level, SentryLevel.warning);
       },
     );
@@ -699,7 +726,14 @@ void main() {
             throw StateError('Falha simulada Sentry capture');
 
         expect(() => AppLogger.instance.logInfo('Teste resiliência info'), returnsNormally);
-        expect(() => AppLogger.instance.logAviso('Teste resiliência aviso'), returnsNormally);
+        expect(
+          () => AppLogger.instance.logAviso(
+            'Teste resiliência aviso',
+            origem: 'teste',
+            acao: 'resiliencia_aviso',
+          ),
+          returnsNormally,
+        );
         expect(
           () => AppLogger.instance.logError(
             'Teste resiliência erro',
@@ -719,7 +753,14 @@ void main() {
         AppLogger.instance.ignorarAmbienteDeTestesOverride = true;
 
         expect(() => AppLogger.instance.logInfo('Breadcrumb direto Sentry'), returnsNormally);
-        expect(() => AppLogger.instance.logAviso('Aviso direto Sentry'), returnsNormally);
+        expect(
+          () => AppLogger.instance.logAviso(
+            'Aviso direto Sentry',
+            origem: 'teste',
+            acao: 'aviso_direto_sentry',
+          ),
+          returnsNormally,
+        );
         expect(
           () => AppLogger.instance.logError(
             'Erro direto Sentry',
@@ -1295,6 +1336,62 @@ void main() {
           fingerprint: fp1,
         );
         expect(loggerFalso.recordedErrors.last['fingerprint'], equals(fp1));
+      },
+    );
+
+    test(
+      'logAviso invoca aoRegistrarAviso com proteção anti-reentrância e absorve falhas do callback',
+      () {
+        AppLogger.resetForTesting();
+        addTearDown(AppLogger.resetForTesting);
+        AppLogger.instance.debugModeOverride = false;
+
+        final capturados = <Map<String, String>>[];
+        AppLogger.instance.aoRegistrarAviso = ({
+          required origem,
+          required acao,
+          required mensagem,
+        }) {
+          capturados.add({
+            'origem': origem,
+            'acao': acao,
+            'mensagem': mensagem,
+          });
+          // Tenta provocar reentrância chamando logAviso dentro do próprio observador
+          AppLogger.instance.logAviso(
+            'Aviso reentrante',
+            origem: 'reentrante',
+            acao: 'bloqueado',
+          );
+        };
+
+        AppLogger.instance.logAviso(
+          'Aviso inicial',
+          origem: 'app_check',
+          acao: 'indisponibilidade_transitoria',
+        );
+
+        expect(capturados, hasLength(1));
+        expect(capturados.single['origem'], 'app_check');
+        expect(capturados.single['acao'], 'indisponibilidade_transitoria');
+        expect(capturados.single['mensagem'], 'Aviso inicial');
+
+        // Exceção no observador não deve propagar para quem chamou logAviso
+        AppLogger.instance.aoRegistrarAviso = ({
+          required origem,
+          required acao,
+          required mensagem,
+        }) {
+          throw StateError('falha no callback de telemetria');
+        };
+        expect(
+          () => AppLogger.instance.logAviso(
+            'Aviso com falha no hook',
+            origem: 'teste',
+            acao: 'falha_hook',
+          ),
+          returnsNormally,
+        );
       },
     );
   });
