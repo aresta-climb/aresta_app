@@ -29,8 +29,8 @@ import 'dart:io';
 import '../fakes/app_logger_fake.dart';
 import '../fakes/backend_auth_http_fake.dart';
 import '../fakes/fabrica_servicos_reais_teste.dart';
+import '../fakes/firebase_remote_config_fake.dart';
 import '../fakes/plataforma_lancador_url_fake.dart';
-import '../fakes/remote_config_service_fake.dart';
 import '../fakes/telemetria_service_fake.dart';
 
 void main() {
@@ -40,7 +40,8 @@ void main() {
   late UrlLauncherPlatform launcherOriginal;
   late RemoteConfigService remoteConfigOriginal;
   late PlataformaLancadorUrlFake launcherFake;
-  late RemoteConfigServiceFake remoteConfigFake;
+  late RemoteConfigService remoteConfigReal;
+  late FirebaseRemoteConfigFake sdkRemoteConfigFake;
   late TelemetriaServiceFake telemetriaFake;
   late AppLoggerFake loggerFake;
 
@@ -61,8 +62,11 @@ void main() {
     remoteConfigOriginal = RemoteConfigService.instance;
     launcherFake = PlataformaLancadorUrlFake();
     UrlLauncherPlatform.instance = launcherFake;
-    remoteConfigFake = RemoteConfigServiceFake();
-    RemoteConfigService.instance = remoteConfigFake;
+    final bundleRemoteConfig = criarRemoteConfigRealTeste(
+      instalarComoInstanciaGlobal: true,
+    );
+    remoteConfigReal = bundleRemoteConfig.servico;
+    sdkRemoteConfigFake = bundleRemoteConfig.sdkFake;
     telemetriaFake = TelemetriaServiceFake();
     TelemetryService.instance = telemetriaFake;
     loggerFake = AppLoggerFake();
@@ -72,7 +76,6 @@ void main() {
   tearDown(() {
     UrlLauncherPlatform.instance = launcherOriginal;
     RemoteConfigService.instance = remoteConfigOriginal;
-    remoteConfigFake.dispose();
     AppLogger.resetForTesting();
     TelemetryService.resetForTesting();
   });
@@ -105,7 +108,7 @@ void main() {
     );
   }
 
-  group('HubPerfilCadernetaPage (Central de 2 Seções - PEA-0014)', () {
+  group('HubPerfilCadernetaPage (Central de 2 Seções - PMA-0014)', () {
     testWidgets(
       'modo desautenticado renderiza as 2 seções, convite Entrar na conta, itens offline/comunidade e oculta Editar perfil, métricas e Sair',
       (tester) async {
@@ -304,8 +307,10 @@ void main() {
           tester.view.resetDevicePixelRatio();
         });
 
-        remoteConfigFake.whatsappCommunityUrl =
+        sdkRemoteConfigFake.valoresRemotos['whatsapp_community_url'] =
             'https://chat.whatsapp.com/NovaComunidade123';
+        remoteConfigReal.clearInitFuture();
+        await remoteConfigReal.initialize();
         await tester.pumpWidget(criarHubWidget());
         await tester.pumpAndSettle();
 
@@ -393,7 +398,7 @@ void main() {
       (tester) async {
         RepositorioCadernetaLocal.instancia = repositorio;
         final vmComunidadeExterno =
-            ComunidadeViewModel.doServico(servico: remoteConfigFake);
+            ComunidadeViewModel.doServico(servico: remoteConfigReal);
         final vmPerfilExterno =
             HubPerfilCadernetaViewModel(repositorio: repositorio);
         addTearDown(() {
@@ -418,7 +423,7 @@ void main() {
               construtorComunidadeViewModel: () {
                 criacoesComunidadeProprio++;
                 final vm = ComunidadeViewModel.doServico(
-                  servico: remoteConfigFake,
+                  servico: remoteConfigReal,
                 );
                 ultimoComunidadeProprio = vm;
                 return vm;

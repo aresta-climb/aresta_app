@@ -714,7 +714,7 @@ void main() {
     );
 
     testWidgets(
-      'fluxo Home -> Perfil (deslogado) -> Entrar na conta -> Login -> Abrir configurações do app -> Configurações com retorno simétrico (PEA-0014)',
+      'fluxo Home -> Perfil (deslogado) -> Entrar na conta -> Login -> Abrir configurações do app -> Configurações com retorno simétrico (PMA-0014)',
       (tester) async {
         SharedPreferences.setMockInitialValues({});
         final prefs = await SharedPreferences.getInstance();
@@ -1757,7 +1757,7 @@ void main() {
     );
 
     testWidgets(
-      'jornada ponta a ponta (PEA-0014): 3 abas, carrossel offline no Início, Perfil aberto em 2 seções (deslogado/logado), subpáginas com preservação de scroll, cancelamento/conclusão de login e logout',
+      'jornada ponta a ponta (PMA-0014): 3 abas, carrossel offline no Início, Perfil aberto em 2 seções (deslogado/logado), subpáginas com preservação de scroll, cancelamento/conclusão de login e logout',
       (tester) async {
         tester.view.physicalSize = const Size(430, 932);
         tester.view.devicePixelRatio = 1.0;

@@ -814,6 +814,18 @@ class MotorRoboCaotico {
         ]);
         return filaPassosPlanejados.removeAt(0);
       }
+      if (_existeChaveVisivel('item_menu_entrar_conta') &&
+          random.nextDouble() < 0.35) {
+        filaPassosPlanejados.add(
+          PassoRobo(
+            acao: TipoAcaoRobo.tap,
+            alvo: const SeletorAlvoRobo.porKey('item_menu_entrar_conta'),
+            pumpAndSettle: usarPumpAndSettle,
+            pumpMs: pumpMs,
+          ),
+        );
+        return filaPassosPlanejados.removeAt(0);
+      }
       if (_existeChaveVisivel('campo_login_email') &&
           _existeChaveVisivel('btn_enviar_codigo_otp') &&
           random.nextDouble() < 0.45) {

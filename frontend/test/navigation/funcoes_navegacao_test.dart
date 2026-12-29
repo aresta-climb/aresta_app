@@ -368,7 +368,7 @@ void main() {
     );
 
     testWidgets(
-      'AppNav.toPerfil, toLogin, toCaderneta, toSettings e toMeusCroquis preservam PerfilNode sem salto deslogado e propagam origemEntrada (PEA-0014)',
+      'AppNav.toPerfil, toLogin, toCaderneta, toSettings e toMeusCroquis preservam PerfilNode sem salto deslogado e propagam origemEntrada (PMA-0014)',
       (tester) async {
         final prefs = await SharedPreferences.getInstance();
         final repoCaderneta = RepositorioCadernetaLocal(preferencias: prefs);

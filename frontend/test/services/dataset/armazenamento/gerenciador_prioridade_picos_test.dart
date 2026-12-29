@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/services/dataset/armazenamento/gerenciador_prioridade_picos.dart';
 import 'package:frontend/services/dataset/modelos/resumo_pico.dart';
+import 'package:frontend/services/firebase/app_logger.dart';
+import '../../../fakes/app_logger_fake.dart';
 
 void main() {
   late Directory tempDir;
@@ -99,6 +101,20 @@ void main() {
       await jsonFile.writeAsString('{json_invalido');
       final lidosErro = await gerenciador.obterListaPrioridade(tempDir.path);
       expect(lidosErro, isEmpty);
+    });
+
+    test('registra logError quando a escrita de recent_picos.yaml falha em atualizarPrioridade', () async {
+      final loggerFake = AppLoggerFake();
+      AppLogger.instance = loggerFake;
+      await Directory('${tempDir.path}/recent_picos.yaml').create();
+
+      await gerenciador.atualizarPrioridade(tempDir.path, 'pico_falha_io');
+
+      expect(loggerFake.recordedErrors, isNotEmpty);
+      expect(
+        loggerFake.recordedErrors.last['contextMessage'],
+        contains('Erro ao atualizar prioridade do pico pico_falha_io'),
+      );
     });
   });
 }

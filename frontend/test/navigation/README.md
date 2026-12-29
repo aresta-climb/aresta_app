@@ -17,7 +17,7 @@ Este diretório contém os testes da arquitetura de navegação em árvore (`lib
 1. **Estado Inicial**: Início em `HomeNode` com `parent == null` e retorno `false` ao chamar `goBack()` na raiz.
 2. **Prevenção de Loops (Rewind)**: No ciclo `Setor -> Via -> Setor -> Via`, abrir um ancestral já presente na linhagem recua para o nó original em vez de empilhar duplicatas, mesclando parâmetros de destino (`scrollToMapaGeral`, `returnToSetorNome`, `initialSelectedId`).
 3. **Retorno ao Início (`AppNav.home`)**: Desempilha rotas imperativas sobrepostas nos `Navigator`s local e raiz e redefine a árvore para `HomeNode`.
-4. **Aba Perfil Aberta e Retorno Simétrico (`PEA-0014`)**: As 3 abas base (`Início`, `Explorar`, `Perfil`) montam sob demanda no `IndexedStack` e preservam subpáginas (`Configurações`, `Minha caderneta`, `Meus croquis offline`, `Sobre o Time` e `Login`) ancoradas diretamente em `PerfilNode` tanto autenticado quanto desautenticado.
+4. **Aba Perfil Aberta e Retorno Simétrico (`PMA-0014`)**: As 3 abas base (`Início`, `Explorar`, `Perfil`) montam sob demanda no `IndexedStack` e preservam subpáginas (`Configurações`, `Minha caderneta`, `Meus croquis offline`, `Sobre o Time` e `Login`) ancoradas diretamente em `PerfilNode` tanto autenticado quanto desautenticado.
 
 ## Execução
 

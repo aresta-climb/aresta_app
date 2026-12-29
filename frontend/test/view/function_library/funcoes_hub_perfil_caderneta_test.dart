@@ -8,7 +8,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/view/function_library/funcoes_hub_perfil_caderneta.dart';
 import 'package:frontend/view/view_models/comunidade_view_model.dart';
-import '../../fakes/remote_config_service_fake.dart';
+import 'package:frontend/widgets/perfil/avatar_perfil_seguro.dart';
+import '../../fakes/fabrica_servicos_reais_teste.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -275,12 +276,9 @@ void main() {
         buildNumber: '50',
         buildSignature: '',
       );
-      final fakeRemote = RemoteConfigServiceFake();
-      final vmComunidade = ComunidadeViewModel.doServico(servico: fakeRemote);
-      addTearDown(() {
-        vmComunidade.dispose();
-        fakeRemote.dispose();
-      });
+      final remoteConfig = criarRemoteConfigRealTeste().servico;
+      final vmComunidade = ComunidadeViewModel.doServico(servico: remoteConfig);
+      addTearDown(vmComunidade.dispose);
 
       var abriuConfiguracoes = false;
       var abriuSobreTime = false;

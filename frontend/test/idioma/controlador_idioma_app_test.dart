@@ -204,7 +204,7 @@ void main() {
       expect(find.text('EN:HOME'), findsOneWidget);
     });
 
-    test('expõe nos 9 idiomas os cabeçalhos das 2 seções do Perfil e o convite de login (PEA-0014)', () {
+    test('expõe nos 9 idiomas os cabeçalhos das 2 seções do Perfil e o convite de login (PMA-0014)', () {
       for (final idioma in IdiomaApp.values) {
         ControladorIdiomaApp.instancia.definirIdiomaEmMemoria(idioma);
         expect(t.perfil.secaoContaEscaladas.trim(), isNotEmpty);

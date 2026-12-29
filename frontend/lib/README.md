@@ -43,7 +43,7 @@ Isola os pacotes do Firebase e do Sentry do restante do código (`AppLogger`, `T
 Monta o `Scaffold`, conecta o ViewModel correspondente e delega a construção de seções para `lib/view/` e `lib/widgets/`.
 
 - **Inicialização (`main.dart` e `tela_splash_inicial.dart`)**: Inicializa serviços locais em paralelo, exibe `DatabaseMigrationScreen` quando há migração pendente, resolve eventual deep link inicial durante a `TelaSplashInicial` e monta `TreeNavigationWrapper`.
-- **Abas Principais (`PEA-0014`)**: `home.dart` (`Início`), `explorar.dart` (`Explorar`) e `hub_perfil_caderneta.dart` (`Perfil`, acessível com ou sem login em duas seções) permanecem em um `IndexedStack` sob demanda na base do navegador.
+- **Abas Principais (`PMA-0014`)**: `home.dart` (`Início`), `explorar.dart` (`Explorar`) e `hub_perfil_caderneta.dart` (`Perfil`, acessível com ou sem login em duas seções) permanecem em um `IndexedStack` sob demanda na base do navegador.
 - **Telas Globais Empilhadas**: `meus_croquis.dart`, `mapa_global.dart`, `login.dart`, `caderneta.dart`, `configuracoes.dart`, `sobre_time.dart`, `termos_de_uso.dart`, `excluir_conta.dart`, `conta_exclusao_agendada.dart` e `qr_scanner.dart`.
 - **Hierarquia do Guia**: `pico.dart`, subpáginas em `pico_subpages/` (`setores_page.dart`, `explorar_local_page.dart`, `comunidade_pico_page.dart`, `apoie_pico_page.dart`), `grupo.dart`, `setor.dart`, `via.dart`, `mapas_carrossel.dart` e `mapa_interativo.dart`.
 

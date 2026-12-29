@@ -15,7 +15,7 @@ import '../widgets/navegacao/botao_voltar_com_retorno_inicio.dart';
 import '../widgets/perfil/dialogos_hub_perfil.dart';
 import 'excluir_conta.dart';
 
-/// Página central do Hub de Perfil do Escalador, Caderneta e Comunidade (`PEA-0014`).
+/// Página central do Hub de Perfil do Escalador, Caderneta e Comunidade (`PMA-0014`).
 ///
 /// Implementada como interface gráfica declarativa (Dumb UI) organizada em duas seções
 /// (`Conta e Escaladas` e `Aplicativo e Comunidade`), operando 100% offline com ou sem login
