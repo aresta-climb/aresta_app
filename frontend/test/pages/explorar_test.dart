@@ -189,6 +189,45 @@ void main() {
     return vm;
   }
 
+  /// Aciona o botão de sincronizar com serving e aguarda de forma determinística
+  /// o ciclo completo do [SyncService] (Fases 1 e 2) e a exibição do texto esperado.
+  Future<void> sincronizarServingEAguardar(
+    WidgetTester tester, {
+    String? textoEsperado,
+  }) async {
+    syncIndexChamado = false;
+    await tester.runAsync(() async {
+      final statusConcluido = Completer<void>();
+
+      void aoMudarStatus() {
+        if (syncIndexChamado &&
+            mockSync.syncStatus.value != SyncStatus.updating &&
+            !statusConcluido.isCompleted) {
+          statusConcluido.complete();
+        }
+      }
+
+      mockSync.syncStatus.addListener(aoMudarStatus);
+      try {
+        await tester.tap(find.byTooltip('Sincronizar com serving'));
+        aoMudarStatus();
+        await statusConcluido.future.timeout(const Duration(seconds: 10));
+        await mockSync.tarefaMidiasEmSegundoPlano;
+        if (textoEsperado != null) {
+          for (var i = 0; i < 500; i++) {
+            await tester.pump();
+            if (find.text(textoEsperado).evaluate().isNotEmpty) {
+              break;
+            }
+            await Future<void>.delayed(const Duration(milliseconds: 10));
+          }
+        }
+      } finally {
+        mockSync.syncStatus.removeListener(aoMudarStatus);
+      }
+    });
+  }
+
   testWidgets(
     'ExplorarPage inicia por padrao na lista classica com a nova barra de filtros (beta=false) e aciona callbacks de abrir, baixar, sincronizar e trocar serving',
     (WidgetTester tester) async {
@@ -234,21 +273,21 @@ void main() {
       final card = tester.widget<CragCard>(find.byType(CragCard).first);
       await tester.runAsync(() async {
         card.onDownload();
-        for (var i = 0; i < 60 && !downloadCragChamado; i++) {
+        for (var i = 0; i < 500; i++) {
+          await tester.pump();
+          if (downloadCragChamado &&
+              find.textContaining('baixado').evaluate().isNotEmpty) {
+            break;
+          }
           await Future<void>.delayed(const Duration(milliseconds: 10));
         }
-        await Future<void>.delayed(const Duration(milliseconds: 40));
       });
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
       expect(downloadCragChamado, isTrue);
       expect(find.textContaining('baixado'), findsOneWidget);
 
-      await tester.runAsync(() async {
-        await tester.tap(find.byTooltip('Sincronizar com serving'));
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-        await mockSync.tarefaMidiasEmSegundoPlano;
-      });
+      await sincronizarServingEAguardar(tester);
       await tester.pumpAndSettle();
       await tester.pump(const Duration(seconds: 5));
 
@@ -669,16 +708,11 @@ void main() {
       expect(find.text('PICO ORDEM 6'), findsOneWidget);
 
       // Botao de sincronizar serving
-      syncIndexChamado = false;
       forceBypassCacheUsado = false;
-      await tester.runAsync(() async {
-        await tester.tap(find.byTooltip('Sincronizar com serving'));
-        for (var i = 0; i < 60 && !syncIndexChamado; i++) {
-          await Future<void>.delayed(const Duration(milliseconds: 10));
-        }
-        await mockSync.tarefaMidiasEmSegundoPlano;
-        await Future<void>.delayed(const Duration(milliseconds: 30));
-      });
+      await sincronizarServingEAguardar(
+        tester,
+        textoEsperado: 'Catálogo atualizado com o serving!',
+      );
       await tester.pumpAndSettle();
       await tester.pump(const Duration(seconds: 5));
       expect(syncIndexChamado, isTrue);
