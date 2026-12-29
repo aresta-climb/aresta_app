@@ -28,6 +28,11 @@ class ArmazenamentoSeguroSessaoFake implements ArmazenamentoSeguroSessao {
   /// Contador observável de chamadas a [limparTokens].
   int operacoesLimpeza = 0;
 
+  /// Gancho assíncrono opcional invocado antes de concluir [salvarTokens],
+  /// permitindo sincronizar testes determinísticos com latência do KeyStore.
+  Future<void> Function({String? accessToken, String? refreshToken})?
+  aoAntesDeSalvarTokens;
+
   /// Cria o cofre Fake opcionalmente pré-populado com tokens iniciais.
   ArmazenamentoSeguroSessaoFake({
     String? accessTokenInicial,
@@ -35,6 +40,7 @@ class ArmazenamentoSeguroSessaoFake implements ArmazenamentoSeguroSessao {
     this.falharNaLeitura = false,
     this.falharNaEscrita = false,
     this.falharNaLimpeza = false,
+    this.aoAntesDeSalvarTokens,
   }) {
     final access = _normalizar(accessTokenInicial);
     final refresh = _normalizar(refreshTokenInicial);
@@ -78,6 +84,10 @@ class ArmazenamentoSeguroSessaoFake implements ArmazenamentoSeguroSessao {
     String? refreshToken,
   }) async {
     operacoesEscrita++;
+    await aoAntesDeSalvarTokens?.call(
+      accessToken: accessToken,
+      refreshToken: refreshToken,
+    );
     if (falharNaEscrita) {
       AppLogger.instance.logError(
         '[ArmazenamentoSeguroSessao] Falha ao gravar tokens no cofre seguro.',

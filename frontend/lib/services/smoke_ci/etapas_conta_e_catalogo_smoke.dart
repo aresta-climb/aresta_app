@@ -255,7 +255,9 @@ abstract final class EtapasContaECatalogoSmoke {
     await pilotoUi.aguardarElementoPorKey('item_menu_sair');
     await pilotoUi.tocarPorKey('item_menu_sair');
     await pilotoUi.tocarPorKey('btn_confirmar_saida');
+    await pilotoUi.aguardarAusenciaPorKey('btn_confirmar_saida');
     await pilotoUi.aguardarAusenciaPorKey('item_menu_sair');
+    await pilotoUi.aguardarAusenciaPorKey('btn_voltar_hub_perfil');
     await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');
     _exigir(
       !servicoAutenticacao.estaAutenticado &&
@@ -312,7 +314,9 @@ abstract final class EtapasContaECatalogoSmoke {
       );
       await pilotoUi.tocarPorKey('item_menu_sair');
       await pilotoUi.tocarPorKey('btn_confirmar_saida');
+      await pilotoUi.aguardarAusenciaPorKey('btn_confirmar_saida');
       await pilotoUi.aguardarAusenciaPorKey('item_menu_sair');
+      await pilotoUi.aguardarAusenciaPorKey('btn_voltar_hub_perfil');
       await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');
     } else {
       _exigir(
@@ -324,6 +328,7 @@ abstract final class EtapasContaECatalogoSmoke {
       await pilotoUi.aguardarElementoPorKey('item_menu_entrar_conta');
       executarEmContexto(AppNav.back);
       await aguardarFrameUi();
+      await pilotoUi.aguardarAusenciaPorKey('btn_voltar_hub_perfil');
       await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');
     }
     etapas.add('login_apple_ui_validado');
