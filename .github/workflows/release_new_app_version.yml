@@ -44,7 +44,7 @@ on:
         type: boolean
         default: true
       release_notes:
-        description: 'Notas de lançamento (máx. 500 caracteres)'
+        description: 'Notas de lançamento em JSON estrito nos 9 idiomas (máx. 500 caracteres por idioma)'
         required: true
         type: string
 
@@ -62,17 +62,35 @@ jobs:
         env:
           NOTAS_LANCAMENTO: ${{ inputs.release_notes }}
         run: |
-          TAMANHO=${#NOTAS_LANCAMENTO}
-          echo "Validando tamanho das notas de lançamento: $TAMANHO caracteres."
-          if [ $TAMANHO -eq 0 ]; then
-            echo "::error::As notas de lançamento são obrigatórias e não podem estar vazias."
-            exit 1
-          fi
-          if [ $TAMANHO -gt 500 ]; then
-            echo "::error::As notas de lançamento excedem o limite de 500 caracteres da Play Store (tamanho atual: $TAMANHO). Reduza o texto antes de lançar."
-            exit 1
-          fi
-          echo "Notas de lançamento validadas com sucesso."
+          python3 - << 'PY'
+          import json, os, sys
+
+          bruto = os.environ.get("NOTAS_LANCAMENTO", "").strip()
+          if not bruto:
+              print("::error::As notas de lançamento (release_notes) são obrigatórias e devem ser um objeto JSON nos 9 idiomas.")
+              sys.exit(1)
+          try:
+              dados = json.loads(bruto)
+          except json.JSONDecodeError as exc:
+              print(f"::error::release_notes não é um JSON válido (texto plano não é aceito): {exc}")
+              sys.exit(1)
+          if not isinstance(dados, dict) or len(dados) != 9:
+              qtd = len(dados) if isinstance(dados, dict) else type(dados).__name__
+              print(f"::error::release_notes deve ser um objeto JSON com exatamente 9 idiomas oficiais (recebido: {qtd}).")
+              sys.exit(1)
+          for chave, valor in dados.items():
+              if not isinstance(chave, str) or not isinstance(valor, str):
+                  print(f"::error::Entrada inválida em release_notes para chave {chave!r}: esperado texto.")
+                  sys.exit(1)
+              texto = valor.replace("\r\n", "\n").strip()
+              if not texto:
+                  print(f"::error::release_notes['{chave}'] está em branco.")
+                  sys.exit(1)
+              if len(texto) > 500:
+                  print(f"::error::release_notes['{chave}'] excede o limite de 500 caracteres (atual: {len(texto)}).")
+                  sys.exit(1)
+          print("Estrutura Fail-Early de release_notes (9 idiomas <= 500 chars) validada com sucesso.")
+          PY
 
       - name: Gerar GitHub App Token
         id: app-token
@@ -96,8 +114,11 @@ jobs:
 
       - name: Validar Flutter Analyze (Zero Warnings/Errors)
         working-directory: ./frontend
+        env:
+          NOTAS_LANCAMENTO: ${{ inputs.release_notes }}
         run: |
           flutter pub get
+          dart run tool/release_tools/validador_lojas_e_release_notes.dart validar-notas --json-env NOTAS_LANCAMENTO
           flutter analyze --fatal-infos --fatal-warnings
 
       - name: Executar Suíte de Testes (TDD & Regressão)

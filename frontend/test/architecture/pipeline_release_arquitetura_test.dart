@@ -4,6 +4,8 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../tool/release_tools/validador_lojas_e_release_notes.dart';
+
 void main() {
   group('Arquitetura Transacional dos Workflows de Release', () {
     test(
@@ -202,6 +204,117 @@ void main() {
         expect(mutacaoYaml, contains('--base-sha'));
         expect(mutacaoYaml, contains('--limite-mutantes 15'));
         expect(mutacaoYaml, contains('timeout-minutes: 60'));
+      },
+    );
+
+    test(
+      'fichas de loja em lojas/metadados (9 idiomas), pr-code-validator, release_notes JSON estrito, Fastfile, Gemfile e sincronizar_fichas_lojas.yml cumprem PMA-0055',
+      () {
+        // 1. Fichas reais e roteiro de screenshots (zero PNGs em lojas/)
+        final validacaoFichas = validarFichasLojas(Directory('../lojas/metadados'));
+        expect(
+          validacaoFichas.valido,
+          isTrue,
+          reason: validacaoFichas.erros.join('\n'),
+        );
+
+        // 2. pr-code-validator.yml valida fichas e testa publicador Python
+        final prYaml =
+            File('../.github/workflows/pr-code-validator.yml').readAsStringSync();
+        expect(
+          prYaml,
+          contains('validador_lojas_e_release_notes.dart validar-fichas'),
+        );
+        expect(
+          prYaml,
+          contains('publicar_fichas_google_play_test.py'),
+        );
+
+        // 3. release_new_app_version.yml exige JSON estrito (Step 1 Python + Dart canônico)
+        final releaseYaml =
+            File('../.github/workflows/release_new_app_version.yml')
+                .readAsStringSync();
+        expect(releaseYaml, contains('json.loads'));
+        expect(
+          releaseYaml,
+          contains('validador_lojas_e_release_notes.dart validar-notas'),
+        );
+        expect(releaseYaml.contains('TAMANHO=\${#NOTAS_LANCAMENTO}'), isFalse);
+
+        // 4. build_android.yml gera os 9 whatsnew com working-directory: ./frontend
+        final androidYaml =
+            File('../.github/workflows/build_android.yml').readAsStringSync();
+        expect(
+          androidYaml,
+          contains('validador_lojas_e_release_notes.dart gerar-whatsnew'),
+        );
+        expect(
+          androidYaml.contains('echo "\$NOTAS_LANCAMENTO" > frontend/build/whatsnew/whatsnew-pt-BR'),
+          isFalse,
+        );
+
+        // 5. submit_ios_review.yml passa NOTAS_LANCAMENTO_JSON via env: (zero interpolação shell)
+        final submitIosYaml =
+            File('../.github/workflows/submit_ios_review.yml').readAsStringSync();
+        expect(submitIosYaml, contains('NOTAS_LANCAMENTO_JSON:'));
+        expect(
+          submitIosYaml,
+          contains('validador_lojas_e_release_notes.dart gerar-notas-ios'),
+        );
+        expect(submitIosYaml, contains('notas_json_path:'));
+        expect(
+          submitIosYaml.contains('notas:"\${{ inputs.release_notes }}"'),
+          isFalse,
+        );
+
+        // 6. Fastfile e Gemfile: corte limpo + sincronizar_fichas com PREPARE_FOR_SUBMISSION e overwrite_screenshots
+        final gemfile = File('ios/Gemfile').readAsStringSync();
+        expect(gemfile, contains("gem 'fastlane', '>= 2.230.0'"));
+
+        final fastfile = File('ios/fastlane/Fastfile').readAsStringSync();
+        expect(fastfile, contains('notas_json_path'));
+        expect(fastfile, contains('JSON.parse'));
+        expect(fastfile, contains('lane :sincronizar_fichas'));
+        expect(fastfile, contains('get_edit_app_store_version'));
+        expect(fastfile, contains('overwrite_screenshots: true'));
+        expect(fastfile, contains('submit_for_review: false'));
+
+        // 7. sincronizar_fichas_lojas.yml: workflow_dispatch, dry_run: true, SHA-40, SPDX e compositor via flutter test
+        final syncLojasFile =
+            File('../.github/workflows/sincronizar_fichas_lojas.yml');
+        expect(syncLojasFile.existsSync(), isTrue);
+        final syncLojasYaml = syncLojasFile.readAsStringSync();
+        expect(syncLojasYaml, contains('SPDX-License-Identifier: MPL-2.0'));
+        expect(syncLojasYaml, contains('workflow_dispatch:'));
+        expect(syncLojasYaml, contains('default: true'));
+        expect(syncLojasYaml, contains('preview-fichas-lojas'));
+        expect(syncLojasYaml, contains('orquestrador_captura_screenshots.dart'));
+        expect(
+          syncLojasYaml,
+          contains('flutter test integration_test/executar_compositor_screenshots_test.dart'),
+        );
+        expect(syncLojasYaml, contains('publicar_fichas_google_play.py'));
+        expect(syncLojasYaml, contains('bundle exec fastlane sincronizar_fichas'));
+
+        // Todas as Actions usadas em sincronizar_fichas_lojas.yml devem estar pinadas por SHA-40.
+        final regexUses = RegExp(r'^\s*-?\s*uses:\s*(\S+)', multiLine: true);
+        final usesMatches = regexUses.allMatches(syncLojasYaml).toList();
+        expect(usesMatches.isNotEmpty, isTrue);
+        final regexSha40 = RegExp(r'@[0-9a-f]{40}$');
+        for (final m in usesMatches) {
+          final alvo = m.group(1)!;
+          expect(
+            regexSha40.hasMatch(alvo),
+            isTrue,
+            reason: 'Action sem pin SHA-40 em sincronizar_fichas_lojas.yml: $alvo',
+          );
+        }
+
+        // 8. Publicador Python com SPDX
+        final pubPy =
+            File('tool/release_tools/publicar_fichas_google_play.py')
+                .readAsStringSync();
+        expect(pubPy, contains('SPDX-License-Identifier: MPL-2.0'));
       },
     );
   });
