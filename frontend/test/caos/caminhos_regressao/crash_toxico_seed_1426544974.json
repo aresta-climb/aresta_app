@@ -1,0 +1,137 @@
+{
+  "seed": 1426544974,
+  "dataset": "toxico",
+  "assinatura_falha": "_AssertionError|errors_patch.dart:67",
+  "resumo_erro": "'package:flutter/src/material/date_picker.dart': Failed assertion: line 235 pos 5: 'initialDate == null || !initialDate.isBefore(firstDate)': initialDate 1970-01-01 00:00:00.000 must be on or after firstDate 1980-01-01 00:00:00.000.",
+  "instrucoes_regressao": "1. Salve este JSON em frontend/test/caos/caminhos_regressao/crash_toxico_seed_1426544974.json\n2. Reproduza localmente com: flutter test test/caos/regressao_caminhos_test.dart\n3. Corrija a causa raiz e mantenha o arquivo JSON commitado para evitar regressão.",
+  "passos_minimos": [
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "InkWell",
+        "texto": "SEE ALL",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 146
+    },
+    {
+      "acao": "scroll",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "Scrollable",
+        "texto": "PICO VAZIO DEGENERADO",
+        "ocorrencia": 0
+      },
+      "deslocamentoDx": 0.0,
+      "deslocamentoDy": -390.0,
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoEIcone",
+        "tipoWidget": "InkWell",
+        "iconeCodePoint": 57787,
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 50
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "TextButton",
+        "texto": "Cancel",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "btn_editar_cadena_22222222-2222-4222-8222-222222222222",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "btn_selecionar_data",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 275
+    }
+  ],
+  "passos_originais": [
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "InkWell",
+        "texto": "SEE ALL",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 146
+    },
+    {
+      "acao": "scroll",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "Scrollable",
+        "texto": "PICO VAZIO DEGENERADO",
+        "ocorrencia": 0
+      },
+      "deslocamentoDx": 0.0,
+      "deslocamentoDy": -390.0,
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoEIcone",
+        "tipoWidget": "InkWell",
+        "iconeCodePoint": 57787,
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 50
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "TextButton",
+        "texto": "Cancel",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "btn_editar_cadena_22222222-2222-4222-8222-222222222222",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "btn_selecionar_data",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 275
+    }
+  ]
+}
