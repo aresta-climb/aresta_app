@@ -1,0 +1,116 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+name: Auditoria de Mutation Testing (App)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 8 * * *"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: auditoria-mutacao-aresta-app
+  cancel-in-progress: true
+
+jobs:
+  verificar_execucao:
+    name: Verificar Necessidade de Execução
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      deve_executar: ${{ steps.decisao.outputs.deve_executar }}
+      sha_base_anterior: ${{ steps.decisao.outputs.sha_base_anterior }}
+    steps:
+      - name: Avaliar Cadência Condicional (Commit Novo ou Piso 7 Dias)
+        id: decisao
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENTO: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          SHA_ATUAL: ${{ github.sha }}
+          RUN_ATUAL_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          ULTIMO_SHA=""
+          ULTIMO_TS=0
+          RUNS_JSON=$(gh api "repos/${REPO}/actions/workflows/auditoria-mutacao-recorrente.yml/runs?branch=main&status=completed&per_page=15")
+          while IFS=$'\t' read -r RUN_ID RUN_SHA RUN_CREATED; do
+            [ -z "$RUN_ID" ] && continue
+            [ "$RUN_ID" = "$RUN_ATUAL_ID" ] && continue
+            EXECUTOU=$(gh api "repos/${REPO}/actions/runs/${RUN_ID}/jobs" \
+              --jq '[.jobs[] | select(.name != "Verificar Necessidade de Execução" and .conclusion != "skipped" and .conclusion != null)] | length')
+            if [ "${EXECUTOU:-0}" -gt 0 ]; then
+              ULTIMO_SHA="$RUN_SHA"
+              ULTIMO_TS=$(date -d "$RUN_CREATED" +%s)
+              echo "Última execução real encontrada: run=${RUN_ID} sha=${ULTIMO_SHA} em=${RUN_CREATED}"
+              break
+            fi
+          done < <(echo "$RUNS_JSON" | jq -r '.workflow_runs[] | "\(.id)\t\(.head_sha)\t\(.created_at)"')
+
+          if [ "$EVENTO" = "workflow_dispatch" ]; then
+            echo "deve_executar=true" >> "$GITHUB_OUTPUT"
+            if [ -n "$ULTIMO_SHA" ] && [ "$ULTIMO_SHA" != "$SHA_ATUAL" ]; then
+              echo "sha_base_anterior=${ULTIMO_SHA}" >> "$GITHUB_OUTPUT"
+            else
+              echo "sha_base_anterior=" >> "$GITHUB_OUTPUT"
+            fi
+            exit 0
+          fi
+
+          AGORA_TS=$(date +%s)
+          LIMITE_7_DIAS=604800
+          if [ -z "$ULTIMO_SHA" ]; then
+            echo "deve_executar=true" >> "$GITHUB_OUTPUT"
+            echo "sha_base_anterior=" >> "$GITHUB_OUTPUT"
+          elif [ "$ULTIMO_SHA" != "$SHA_ATUAL" ]; then
+            echo "deve_executar=true" >> "$GITHUB_OUTPUT"
+            echo "sha_base_anterior=${ULTIMO_SHA}" >> "$GITHUB_OUTPUT"
+          elif [ $((AGORA_TS - ULTIMO_TS)) -ge "$LIMITE_7_DIAS" ]; then
+            echo "deve_executar=true" >> "$GITHUB_OUTPUT"
+            echo "sha_base_anterior=" >> "$GITHUB_OUTPUT"
+          else
+            echo "SHA ${SHA_ATUAL:0:8} já auditado há menos de 7 dias; pulando execução."
+            echo "deve_executar=false" >> "$GITHUB_OUTPUT"
+            echo "sha_base_anterior=" >> "$GITHUB_OUTPUT"
+          fi
+
+  mutation-testing-app:
+    name: Mutation Testing (Módulos Críticos + Diff)
+    needs: verificar_execucao
+    if: ${{ needs.verificar_execucao.outputs.deve_executar == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout do Código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          submodules: 'recursive'
+
+      - name: Configurar Flutter
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: '3.50.0'
+          channel: 'stable'
+          cache: true
+
+      - name: Obter Dependências
+        working-directory: ./frontend
+        run: flutter pub get
+
+      - name: Executar Auditoria de Mutação (Limiar >= 80%)
+        working-directory: ./frontend
+        env:
+          SHA_BASE_ANTERIOR: ${{ needs.verificar_execucao.outputs.sha_base_anterior }}
+        run: |
+          ARGS=(--min-score 80 --limite-mutantes 15)
+          if [ -n "$SHA_BASE_ANTERIOR" ]; then
+            echo "Incluindo módulos modificados desde ${SHA_BASE_ANTERIOR}..."
+            ARGS+=(--base-sha "$SHA_BASE_ANTERIOR")
+          fi
+          dart run tool/auditor_mutacao.dart "${ARGS[@]}"

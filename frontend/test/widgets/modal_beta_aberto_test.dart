@@ -11,25 +11,19 @@ import 'package:url_launcher_platform_interface/url_launcher_platform_interface.
 import 'package:frontend/application_managers/feedback/caso_uso_enviar_feedback.dart';
 import 'package:frontend/application_managers/feedback/orquestrador_feedback.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
-import 'package:frontend/services/firebase/remote_config.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:feedback/feedback.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/widgets/modal_beta_aberto.dart';
 import '../fakes/app_logger_fake.dart';
+import '../fakes/fabrica_servicos_reais_teste.dart';
 import '../fakes/telemetria_service_fake.dart';
 import '../fakes/path_provider_platform_fake.dart';
 import '../fakes/plataforma_lancador_url_fake.dart';
-class FakeRemoteConfigService extends Fake implements RemoteConfigService {
-  String url = 'https://chat.whatsapp.com/JmxWeLSmGTT66AREtrKyjA';
 
-  @override
-  String get whatsappCommunityUrl => url;
-}
 void main() {
   late AppLoggerFake mockLogger;
   late PlataformaLancadorUrlFake mockLauncher;
-  late FakeRemoteConfigService fakeRemoteConfig;
   late TelemetriaServiceFake mockTelemetry;
   late Directory diretorioTemp;
 
@@ -51,8 +45,10 @@ void main() {
     AppLogger.instance = mockLogger;
     mockLauncher = PlataformaLancadorUrlFake();
     UrlLauncherPlatform.instance = mockLauncher;
-    fakeRemoteConfig = FakeRemoteConfigService();
-    RemoteConfigService.instance = fakeRemoteConfig;
+    criarRemoteConfigRealTeste(
+      whatsappCommunityUrl: 'https://chat.whatsapp.com/JmxWeLSmGTT66AREtrKyjA',
+      instalarComoInstanciaGlobal: true,
+    );
   });
 
   tearDown(() {

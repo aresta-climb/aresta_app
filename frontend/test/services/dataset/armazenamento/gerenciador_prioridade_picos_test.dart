@@ -76,5 +76,29 @@ void main() {
         'pico_invalido',
       ]);
     });
+
+    test('remove JSON obsoleto quando YAML já existe, aceita aspas simples, trata JSON não-lista e registra erro de leitura', () async {
+      // 1. YAML com aspas simples + JSON residual simultâneo
+      final yamlFile = File('${tempDir.path}/recent_picos.yaml');
+      final jsonFile = File('${tempDir.path}/recent_picos.json');
+      await yamlFile.writeAsString("- 'pico_aspas_simples'\n");
+      await jsonFile.writeAsString('["obsoleto"]');
+
+      final lidosYaml = await gerenciador.obterListaPrioridade(tempDir.path);
+      expect(lidosYaml, equals(['pico_aspas_simples']));
+      expect(await jsonFile.exists(), isFalse);
+
+      // 2. JSON legado com conteúdo não-lista (mapa) -> lista vazia migrada
+      await yamlFile.delete();
+      await jsonFile.writeAsString('{"nao": "lista"}');
+      final lidosObjeto = await gerenciador.obterListaPrioridade(tempDir.path);
+      expect(lidosObjeto, isEmpty);
+
+      // 3. JSON corrompido -> logError e retorna lista vazia sem propagar
+      await yamlFile.delete();
+      await jsonFile.writeAsString('{json_invalido');
+      final lidosErro = await gerenciador.obterListaPrioridade(tempDir.path);
+      expect(lidosErro, isEmpty);
+    });
   });
 }

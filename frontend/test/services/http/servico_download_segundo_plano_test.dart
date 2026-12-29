@@ -14,14 +14,16 @@ import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:frontend/services/http/servico_download_segundo_plano.dart';
 import 'package:frontend/services/http/sync_isolate.dart';
 import 'package:frontend/services/http/sync_service.dart';
+import 'package:frontend/services/notificacoes/gerenciador_notificacao_download.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../fakes/gerenciador_notificacao_download_fake.dart';
 import '../../fakes/app_logger_fake.dart';
-import '../../fakes/telemetria_service_fake.dart';
-import '../../fakes/path_provider_platform_fake.dart';
 import '../../fakes/cliente_http_fake.dart';
+import '../../fakes/fabrica_servicos_reais_teste.dart';
+import '../../fakes/path_provider_platform_fake.dart';
+import '../../fakes/plugin_notificacoes_locais_fake.dart';
+import '../../fakes/telemetria_service_fake.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   HttpOverrides.global = null;
@@ -34,7 +36,8 @@ void main() {
     late EditorDeCroqui editor;
     late DatasetRepository repositorio;
     late SyncService syncService;
-    late GerenciadorNotificacaoDownloadFake notificadorFake;
+    late GerenciadorNotificacaoDownload gerenciadorNotificacao;
+    late PluginNotificacoesLocaisFake pluginNotificacao;
     late AppLoggerFake logger;
 
     setUp(() async {
@@ -70,10 +73,12 @@ void main() {
       SyncService.baseUrlOverride = urlBase;
       repositorio = DatasetRepository(editorDeCroqui: editor);
       syncService = SyncService(datasetRepository: repositorio)
-        ..mockIsolateSpawn = (mainFunc, args) async {
+        ..executorIsolateDownload = (mainFunc, args) async {
           await downloadIsolateMain(args);
         };
-      notificadorFake = GerenciadorNotificacaoDownloadFake();
+      final notif = criarNotificacaoDownloadRealTeste();
+      gerenciadorNotificacao = notif.gerenciador;
+      pluginNotificacao = notif.plugin;
     });
 
     tearDown(() async {
@@ -118,17 +123,17 @@ void main() {
 
         final servico = ServicoDownloadSegundoPlano(
           syncService: syncService,
-          gerenciadorNotificacao: notificadorFake,
+          gerenciadorNotificacao: gerenciadorNotificacao,
         );
 
         final sucesso = await servico.executarDownload(resumo);
 
         expect(sucesso, isTrue);
-        expect(notificadorFake.chamadasSolicitarPermissoes, equals(1));
-        expect(notificadorFake.progressosRegistrados, isNotEmpty);
+        expect(pluginNotificacao.androidFake!.chamadasSolicitarPermissao, equals(1));
+        expect(pluginNotificacao.androidFake!.servicosIniciados, isNotEmpty);
         expect(
-          notificadorFake.conclusoesRegistradas,
-          equals([(picoId: 'crag_1', nomePico: 'Pedra Grande')]),
+          pluginNotificacao.notificacoesExibidas.last.titulo,
+          equals('Pedra Grande'),
         );
         expect(
           File('${dirTemp.path}/downloads/crag_1/compilado.binarypb')
@@ -154,15 +159,15 @@ void main() {
         );
         final servico = ServicoDownloadSegundoPlano(
           syncService: syncOffline,
-          gerenciadorNotificacao: notificadorFake,
+          gerenciadorNotificacao: gerenciadorNotificacao,
         );
 
         final sucesso = await servico.executarDownload(resumo);
 
         expect(sucesso, isFalse);
-        expect(notificadorFake.falhasRegistradas, hasLength(1));
+        expect(pluginNotificacao.notificacoesExibidas, isNotEmpty);
         expect(
-          notificadorFake.falhasRegistradas.single.nomePico,
+          pluginNotificacao.notificacoesExibidas.last.titulo,
           equals('crag_offline'),
         );
         expect(logger.recordedErrors, isEmpty);
@@ -171,28 +176,41 @@ void main() {
     );
 
     test(
-      'executarDownload captura excecao inesperada na permissao e registra falha critica ou de rede apropriadamente',
+      'executarDownload registra erro do plugin de permissão via AppLogger e downloadCrag classifica falhas em antesDeIniciar',
       () async {
         final (resumo, _) = prepararPicoNoServidor(
           id: 'crag_erro_perm',
           nome: 'Pedra Falha',
         );
-        final servicoRede = ServicoDownloadSegundoPlano(
-          syncService: syncService,
-          gerenciadorNotificacao: _NotificadorErroPermissaoFake(
-            Exception('Falha de rede na permissao'),
-          ),
+        pluginNotificacao.androidFake!.erroAoSolicitarPermissao = StateError(
+          'Canal de permissao corrompido',
         );
-        expect(await servicoRede.executarDownload(resumo), isFalse);
+        final servico = ServicoDownloadSegundoPlano(
+          syncService: syncService,
+          gerenciadorNotificacao: gerenciadorNotificacao,
+        );
+        expect(await servico.executarDownload(resumo), isTrue);
+        expect(logger.recordedErrors, isNotEmpty);
+
+        logger.recordedErrors.clear();
+        expect(
+          await syncService.downloadCrag(
+            resumo,
+            antesDeIniciar: () async =>
+                throw const SocketException('Falha de rede na permissao'),
+          ),
+          isFalse,
+        );
         expect(logger.recordedErrors, isEmpty);
 
-        final servicoCritico = ServicoDownloadSegundoPlano(
-          syncService: syncService,
-          gerenciadorNotificacao: _NotificadorErroPermissaoFake(
-            StateError('Canal de permissao corrompido'),
+        expect(
+          await syncService.downloadCrag(
+            resumo,
+            antesDeIniciar: () async =>
+                throw StateError('Canal de permissao corrompido'),
           ),
+          isFalse,
         );
-        expect(await servicoCritico.executarDownload(resumo), isFalse);
         expect(
           logger.recordedErrors.where((e) => e['fatal'] == true),
           isNotEmpty,
@@ -207,16 +225,16 @@ void main() {
           id: 'br_mg_betim_pedreira_dr_gravata',
           nome: 'Pedreira Dr. Gravatá',
         );
-        final bloqueador = Completer<bool>();
-        notificadorFake.bloqueadorPermissao = bloqueador;
+        final bloqueador = Completer<bool?>();
+        pluginNotificacao.androidFake!.bloqueadorPermissao = bloqueador;
 
         final servico1 = ServicoDownloadSegundoPlano(
           syncService: syncService,
-          gerenciadorNotificacao: notificadorFake,
+          gerenciadorNotificacao: gerenciadorNotificacao,
         );
         final servico2 = ServicoDownloadSegundoPlano(
           syncService: syncService,
-          gerenciadorNotificacao: notificadorFake,
+          gerenciadorNotificacao: gerenciadorNotificacao,
         );
 
         // Primeiro clique fica aguardando resposta do diálogo nativo de permissão
@@ -248,12 +266,4 @@ void main() {
       },
     );
   });
-}
-
-class _NotificadorErroPermissaoFake extends GerenciadorNotificacaoDownloadFake {
-  final Object erro;
-  _NotificadorErroPermissaoFake(this.erro);
-
-  @override
-  Future<bool> solicitarPermissoes() async => throw erro;
 }

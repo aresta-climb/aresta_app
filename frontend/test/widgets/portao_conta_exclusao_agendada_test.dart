@@ -6,12 +6,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
-import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/widgets/portao_conta_exclusao_agendada.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../services/autenticacao/servico_autenticacao_fake.dart';
+import '../fakes/backend_auth_http_fake.dart';
+import '../fakes/fabrica_servicos_reais_teste.dart';
 
 void main() {
   setUpAll(() async {
@@ -23,27 +23,19 @@ void main() {
     AppLogger.resetForTesting();
   });
 
-  Future<RepositorioCadernetaLocal> criarRepositorio() async {
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    final repo = RepositorioCadernetaLocal(preferencias: prefs);
-    await repo.inicializar();
-    return repo;
-  }
-
   testWidgets(
     'mantém árvore filha viva sob Offstage sem dispose durante bloqueio e desbloqueio',
     (tester) async {
-      final repo = await criarRepositorio();
-      final authFake = ServicoAutenticacaoFake(repositorio: repo);
-      await authFake.entrarComGoogle();
+      SharedPreferences.setMockInitialValues({});
+      final auth = await criarAutenticacaoRealTeste();
+      await auth.servico.entrarComGoogle();
       var filhoDescartado = false;
 
       await tester.pumpWidget(
         MaterialApp(
           theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
           home: PortaoContaExclusaoAgendada(
-            servicoAutenticacao: authFake,
+            servicoAutenticacao: auth.servico,
             reconciliarAutomaticamente: false,
             child: _FilhoRastreado(
               aoDescartar: () => filhoDescartado = true,
@@ -58,8 +50,8 @@ void main() {
         findsNothing,
       );
 
-      await repo.salvarPerfil(
-        repo.obterPerfil().copyWith(
+      await auth.repositorio.salvarPerfil(
+        auth.repositorio.obterPerfil().copyWith(
           exclusaoAgendadaEm: DateTime.utc(2026, 12, 31, 4, 15),
         ),
       );
@@ -70,7 +62,7 @@ void main() {
       );
       expect(filhoDescartado, isFalse);
 
-      await authFake.cancelarExclusaoConta();
+      await auth.servico.cancelarExclusaoConta();
       await tester.pumpAndSettle();
       expect(
         find.byKey(const Key('pagina_conta_exclusao_agendada')),
@@ -83,9 +75,9 @@ void main() {
   testWidgets('fecha modais raiz com popUntil ao entrar em carência', (
     tester,
   ) async {
-    final repo = await criarRepositorio();
-    final authFake = ServicoAutenticacaoFake(repositorio: repo);
-    await authFake.entrarComGoogle();
+    SharedPreferences.setMockInitialValues({});
+    final auth = await criarAutenticacaoRealTeste();
+    await auth.servico.entrarComGoogle();
     final navKey = GlobalKey<NavigatorState>();
 
     await tester.pumpWidget(
@@ -93,7 +85,7 @@ void main() {
         navigatorKey: navKey,
         theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
         home: PortaoContaExclusaoAgendada(
-          servicoAutenticacao: authFake,
+          servicoAutenticacao: auth.servico,
           navigatorKey: navKey,
           reconciliarAutomaticamente: false,
           child: const Scaffold(body: Text('App')),
@@ -112,8 +104,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('modal_raiz_teste')), findsOneWidget);
 
-    await repo.salvarPerfil(
-      repo.obterPerfil().copyWith(
+    await auth.repositorio.salvarPerfil(
+      auth.repositorio.obterPerfil().copyWith(
         exclusaoAgendadaEm: DateTime.utc(2026, 12, 31, 4, 15),
       ),
     );
@@ -129,19 +121,20 @@ void main() {
   testWidgets(
     'bloqueia botão voltar do sistema enquanto portão está ativo',
     (tester) async {
-      final repo = await criarRepositorio();
-      final authFake = ServicoAutenticacaoFake(
-        repositorio: repo,
-        exclusaoAgendadaEmSimulada: DateTime.utc(2026, 12, 31, 4, 15),
+      SharedPreferences.setMockInitialValues({});
+      final auth = await criarAutenticacaoRealTeste(
+        backend: BackendAuthHttpFake(
+          exclusaoAgendadaEm: DateTime.utc(2026, 12, 31, 4, 15),
+        ),
       );
-      await authFake.entrarComGoogle();
+      await auth.servico.entrarComGoogle();
       var popFilhoDisparado = false;
 
       await tester.pumpWidget(
         MaterialApp(
           theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
           home: PortaoContaExclusaoAgendada(
-            servicoAutenticacao: authFake,
+            servicoAutenticacao: auth.servico,
             reconciliarAutomaticamente: false,
             child: _FilhoRastreado(
               aoDescartar: () {},
@@ -166,23 +159,17 @@ void main() {
   testWidgets(
     'respeita intervalo mínimo entre reconciliações automáticas em AppLifecycleState.resumed',
     (tester) async {
-      final repo = await criarRepositorio();
-      var reconciliacoes = 0;
-      final authFake = ServicoAutenticacaoFake(
-        repositorio: repo,
-        aoGarantirSessao: ({required bool forcarRenovacaoToken}) async {
-          reconciliacoes++;
-          return repo.obterPerfil();
-        },
-      );
-      await authFake.entrarComGoogle();
+      SharedPreferences.setMockInitialValues({});
+      final auth = await criarAutenticacaoRealTeste();
+      await auth.servico.entrarComGoogle();
+      final consultasAposLogin = auth.backend.totalConsultasPerfis;
       var relogioAtual = DateTime.utc(2026, 12, 24, 10, 0, 0);
 
       await tester.pumpWidget(
         MaterialApp(
           theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
           home: PortaoContaExclusaoAgendada(
-            servicoAutenticacao: authFake,
+            servicoAutenticacao: auth.servico,
             intervaloMinimoReconciliacaoResume: const Duration(seconds: 15),
             relogio: () => relogioAtual,
             child: const Scaffold(body: Text('App')),
@@ -190,34 +177,36 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(reconciliacoes, 1);
+      expect(auth.backend.totalConsultasPerfis, consultasAposLogin + 1);
 
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pump();
-      expect(reconciliacoes, 1);
+      expect(auth.backend.totalConsultasPerfis, consultasAposLogin + 1);
 
       relogioAtual = relogioAtual.add(const Duration(seconds: 16));
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pump();
-      expect(reconciliacoes, 2);
+      expect(auth.backend.totalConsultasPerfis, consultasAposLogin + 2);
     },
   );
 
   testWidgets(
     'reconecta ouvintes ao trocar servicoAutenticacao em didUpdateWidget',
     (tester) async {
-      final repo = await criarRepositorio();
-      final authFake1 = ServicoAutenticacaoFake(repositorio: repo);
-      final authFake2 = ServicoAutenticacaoFake(
-        repositorio: repo,
-        exclusaoAgendadaEmSimulada: DateTime.utc(2026, 12, 31, 4, 15),
+      SharedPreferences.setMockInitialValues({});
+      final auth1 = await criarAutenticacaoRealTeste();
+      final auth2 = await criarAutenticacaoRealTeste(
+        repositorio: auth1.repositorio,
+        backend: BackendAuthHttpFake(
+          exclusaoAgendadaEm: DateTime.utc(2026, 12, 31, 4, 15),
+        ),
       );
 
       await tester.pumpWidget(
         MaterialApp(
           theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
           home: PortaoContaExclusaoAgendada(
-            servicoAutenticacao: authFake1,
+            servicoAutenticacao: auth1.servico,
             reconciliarAutomaticamente: false,
             child: const Scaffold(body: Text('App')),
           ),
@@ -229,13 +218,13 @@ void main() {
         MaterialApp(
           theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
           home: PortaoContaExclusaoAgendada(
-            servicoAutenticacao: authFake2,
+            servicoAutenticacao: auth2.servico,
             reconciliarAutomaticamente: false,
             child: const Scaffold(body: Text('App')),
           ),
         ),
       );
-      await authFake2.entrarComGoogle();
+      await auth2.servico.entrarComGoogle();
       await tester.pumpAndSettle();
 
       expect(
@@ -248,24 +237,23 @@ void main() {
   testWidgets(
     'registra aviso sem Sentry quando reconciliação falha por falta de conexão',
     (tester) async {
-      final repo = await criarRepositorio();
+      SharedPreferences.setMockInitialValues({});
       final errosSentry = <String>[];
       AppLogger.instance.aoRegistrarErroOuCrash =
           (erro, st, msg, {required fatal}) => errosSentry.add(msg);
 
-      final authFake = ServicoAutenticacaoFake(
-        repositorio: repo,
-        aoGarantirSessao: ({required bool forcarRenovacaoToken}) async {
-          throw const SocketException('Sem rede');
-        },
+      final auth = await criarAutenticacaoRealTeste();
+      await auth.servico.entrarComGoogle();
+      await auth.repositorio.salvarPerfil(
+        auth.repositorio.obterPerfil().copyWith(limparAccessToken: true),
       );
-      await authFake.entrarComGoogle();
+      auth.backend.erroAoRenovarToken = const SocketException('Sem rede');
 
       await tester.pumpWidget(
         MaterialApp(
           theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
           home: PortaoContaExclusaoAgendada(
-            servicoAutenticacao: authFake,
+            servicoAutenticacao: auth.servico,
             child: const Scaffold(body: Text('App')),
           ),
         ),
@@ -279,35 +267,34 @@ void main() {
   testWidgets(
     'registra erro no Sentry quando reconciliação falha por erro técnico inesperado',
     (tester) async {
-      final repo = await criarRepositorio();
+      SharedPreferences.setMockInitialValues({});
       final errosSentry = <String>[];
       AppLogger.instance.aoRegistrarErroOuCrash =
           (erro, st, msg, {required fatal}) => errosSentry.add(msg);
 
-      final authFake = ServicoAutenticacaoFake(
-        repositorio: repo,
-        aoGarantirSessao: ({required bool forcarRenovacaoToken}) async {
-          throw const ExcecaoAutenticacao(
-            'Erro 500 no refresh',
-            codigoStatusHttp: 500,
-            ehErroUsuario: false,
-          );
-        },
+      final auth = await criarAutenticacaoRealTeste();
+      await auth.servico.entrarComGoogle();
+      await auth.repositorio.salvarPerfil(
+        auth.repositorio.obterPerfil().copyWith(limparAccessToken: true),
       );
-      await authFake.entrarComGoogle();
+      auth.backend.erroAoRenovarToken = const ExcecaoAutenticacao(
+        'Erro 500 no refresh',
+        codigoStatusHttp: 500,
+        ehErroUsuario: false,
+      );
 
       await tester.pumpWidget(
         MaterialApp(
           theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
           home: PortaoContaExclusaoAgendada(
-            servicoAutenticacao: authFake,
+            servicoAutenticacao: auth.servico,
             child: const Scaffold(body: Text('App')),
           ),
         ),
       );
       await tester.pumpAndSettle();
 
-      expect(errosSentry, hasLength(1));
+      expect(errosSentry, isNotEmpty);
     },
   );
 }

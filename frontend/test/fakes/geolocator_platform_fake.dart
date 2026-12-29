@@ -9,6 +9,7 @@ import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 class GeolocatorPlatformFake extends GeolocatorPlatform
     with MockPlatformInterfaceMixin {
   bool isLocationServiceEnabledResult = true;
+  Object? erroServicoLocalizacao;
   LocationPermission checkPermissionResult = LocationPermission.always;
   LocationPermission requestPermissionResult = LocationPermission.always;
   Position? currentPositionResult;
@@ -55,8 +56,12 @@ class GeolocatorPlatformFake extends GeolocatorPlatform
   }
 
   @override
-  Future<bool> isLocationServiceEnabled() async =>
-      isLocationServiceEnabledResult;
+  Future<bool> isLocationServiceEnabled() async {
+    if (erroServicoLocalizacao != null) {
+      throw erroServicoLocalizacao!;
+    }
+    return isLocationServiceEnabledResult;
+  }
 
   @override
   Future<LocationPermission> checkPermission() async => checkPermissionResult;

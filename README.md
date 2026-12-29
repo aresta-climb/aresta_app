@@ -19,7 +19,7 @@ aresta_app/
 ```
 
 > **Fronteiras do Ecossistema Aresta**:
-> - **Submódulos neste repositório**: `frontend/lib/aresta_api/` (contratos canônicos `.proto`, `.sql`, OpenAPI 3.1, PEAs e bindings Dart gerados) e `frontend/legal/repo/` (Termos de Uso, Política de Privacidade e portal `arestaclimb.com`).
+> - **Submódulos neste repositório**: `frontend/lib/aresta_api/` (contratos canônicos `.proto`, `.sql`, OpenAPI 3.1, PMAs e bindings Dart gerados) e `frontend/legal/repo/` (Termos de Uso, Política de Privacidade e portal `arestaclimb.com`).
 > - **Infraestrutura de Backend (`aresta-climb/aresta_backend`)**: todas as Supabase Edge Functions (`atualizar-dados-dinamicos`, `app-feedback`, `git-proxy`, `create-pr`), migrations PostgreSQL (`supabase/migrations/`), regras PowerSync e Cloudflare Workers (`catalogo`, `dinamico`, `app-links`, `previa`, `feedback`, `alertas`, `fixalog`) residem exclusivamente no repositório `aresta_backend`.
 > - **Base de Croquis e Editor (`aresta-climb/aresta_db`)**: acervo aberto de croquis, Aresta Editor Desktop e pipeline de compilação `.binarypb` e `catalogo.db`.
 
@@ -95,4 +95,4 @@ O projeto utiliza o **[Sentry](https://sentry.io/?utm_source=github&utm_medium=r
 
 ## Contribuindo
 
-Consulte o portal unificado em **[https://arestaclimb.com/contribuir](https://arestaclimb.com/contribuir)** e as diretrizes deste repositório em [CONTRIBUTING.md](CONTRIBUTING.md). Funcionalidades novas exigem uma **PEA** aprovada em [`aresta_api/peas/`](https://github.com/aresta-climb/aresta_api/tree/main/peas), toda alteração entra via Pull Request e todos os commits devem ser assinados com `-s` (**DCO v1.1** / MPL 2.0).
+Consulte o portal unificado em **[https://arestaclimb.com/contribuir](https://arestaclimb.com/contribuir)** e as diretrizes deste repositório em [CONTRIBUTING.md](CONTRIBUTING.md). Funcionalidades novas exigem uma **PMA** aprovada em [`aresta_api/pmas/`](https://github.com/aresta-climb/aresta_api/tree/main/pmas), toda alteração entra via Pull Request e todos os commits devem ser assinados com `-s` (**DCO v1.1** / MPL 2.0).

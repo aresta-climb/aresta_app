@@ -66,11 +66,7 @@ void main() {
   tearDown(() async {
     homeViewModel.dispose();
     AppLogger.resetForTesting();
-    try {
-      if (tempDir.existsSync()) {
-        await tempDir.delete(recursive: true);
-      }
-    } catch (_) {}
+    excluirDiretorioTemporarioSeguro(tempDir);
   });
 
   Widget buildTestableWidget() {
@@ -1063,7 +1059,11 @@ void main() {
           await tester.tap(
             find.byKey(const Key('card_home_croqui_salvo_serra_cipo')),
           );
-          await Future<void>.delayed(const Duration(milliseconds: 50));
+          final arquivoPrioridade = File('${tempDir.path}/recent_picos.yaml');
+          for (var i = 0; i < 80 && !arquivoPrioridade.existsSync(); i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 15));
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 20));
         });
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 350));

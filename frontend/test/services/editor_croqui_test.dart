@@ -759,4 +759,123 @@ void main() {
       },
     );
   });
+
+  group('Comportamento do Modo Experimental', () {
+    late Directory dirExperimental;
+
+    setUp(() async {
+      dirExperimental = await Directory.systemTemp.createTemp(
+        'editor_experimental_mode_',
+      );
+      PathProviderPlatform.instance = PathProviderPlatformFake(
+        dirExperimental.path,
+      );
+    });
+
+    tearDown(() async {
+      final limpeza = EditorDeCroqui();
+      await limpeza.nukeExperimentalData();
+      excluirDiretorioTemporarioSeguro(dirExperimental);
+    });
+
+    test(
+      'activateExperimental ativa isExperimentalMode e configura a URL sem expiração temporizada',
+      () async {
+        final editorExp = EditorDeCroqui();
+
+        await editorExp.activateExperimental(url: 'https://test.local');
+
+        expect(editorExp.isExperimentalMode.value, isTrue);
+        expect(editorExp.editorUrl.value, 'https://test.local');
+
+        await editorExp.disconnect();
+        expect(editorExp.isExperimentalMode.value, isFalse);
+        expect(editorExp.editorUrl.value, 'https://test.local');
+      },
+    );
+
+    test(
+      'loadFromDisk executa Nuke compulsório se isExperimental estiver salvo no boot (Sessão Volátil)',
+      () async {
+        final editorExp = EditorDeCroqui();
+        await editorExp.activateExperimental(url: 'https://test.local');
+        expect(editorExp.isExperimentalMode.value, isTrue);
+
+        final novoEditor = EditorDeCroqui();
+        await novoEditor.loadFromDisk();
+
+        expect(novoEditor.isExperimentalMode.value, isFalse);
+        expect(novoEditor.editorUrl.value, isNull);
+      },
+    );
+
+    test(
+      'disconnect desliga isExperimentalMode mas mantém a URL configurada',
+      () async {
+        final editorExp = EditorDeCroqui();
+        await editorExp.activateExperimental(url: 'https://test.local');
+        expect(editorExp.isExperimentalMode.value, isTrue);
+        expect(editorExp.editorUrl.value, 'https://test.local');
+
+        await editorExp.disconnect();
+        expect(editorExp.isExperimentalMode.value, isFalse);
+        expect(editorExp.editorUrl.value, 'https://test.local');
+      },
+    );
+
+    test(
+      'nukeExperimentalData limpa totalmente o estado e configurações',
+      () async {
+        final editorExp = EditorDeCroqui();
+        await editorExp.activateExperimental(url: 'someUrl');
+        expect(editorExp.isExperimentalMode.value, isTrue);
+        expect(editorExp.editorUrl.value, isNotNull);
+
+        await editorExp.nukeExperimentalData();
+
+        expect(editorExp.isExperimentalMode.value, isFalse);
+        expect(editorExp.editorUrl.value, isNull);
+      },
+    );
+
+    test(
+      'nukeExperimentalData desativa isExperimentalMode antes ou simultaneamente a anular editorUrl para evitar caminhos invalidos',
+      () async {
+        final editorExp = EditorDeCroqui();
+        await editorExp.activateExperimental(url: 'http://test.local');
+
+        bool? modoExperimentalQuandoUrlFicouNula;
+        editorExp.editorUrl.addListener(() {
+          if (editorExp.editorUrl.value == null) {
+            modoExperimentalQuandoUrlFicouNula =
+                editorExp.isExperimentalMode.value;
+          }
+        });
+
+        await editorExp.nukeExperimentalData();
+        expect(
+          modoExperimentalQuandoUrlFicouNula,
+          isFalse,
+          reason:
+              'isExperimentalMode deve ser desativado antes ou em conjunto com a limpeza de editorUrl',
+        );
+      },
+    );
+
+    test(
+      'activateExperimental adiciona http:// se a URL não tiver esquema',
+      () async {
+        final editorExp = EditorDeCroqui();
+
+        await editorExp.activateExperimental(url: '10.0.2.2:8156');
+        expect(editorExp.editorUrl.value, 'http://10.0.2.2:8156');
+
+        await editorExp.activateExperimental(url: 'http://192.168.1.5:8000');
+        expect(editorExp.editorUrl.value, 'http://192.168.1.5:8000');
+
+        await editorExp.activateExperimental(url: 'https://meuserver.com');
+        expect(editorExp.editorUrl.value, 'https://meuserver.com');
+      },
+    );
+  });
 }

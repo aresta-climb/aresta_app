@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'path_provider_platform_fake.dart';
@@ -73,6 +74,21 @@ void main() {
         fakeGeral.getApplicationDocumentsPath(),
         throwsA(same(erroGeral)),
       );
+
+      final bloqueador = Completer<void>();
+      final fakeBloqueado = PathProviderPlatformFake('/base')
+        ..bloqueadorDocumentos = bloqueador;
+      var concluiu = false;
+      final futuro = fakeBloqueado.getApplicationDocumentsPath().then((v) {
+        concluiu = true;
+        return v;
+      });
+      await Future<void>.delayed(Duration.zero);
+      expect(fakeBloqueado.totalChamadasDocumentos, 1);
+      expect(concluiu, isFalse);
+      bloqueador.complete();
+      expect(await futuro, '/base');
+      expect(concluiu, isTrue);
     });
 
     test('excluirDiretorioTemporarioSeguro remove pasta existente e ignora pasta ausente', () {

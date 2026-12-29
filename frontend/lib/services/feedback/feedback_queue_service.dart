@@ -32,17 +32,8 @@ class FeedbackQueueService {
   /// Compressor de imagens nativo com suporte a WebP e fallback automático para PNG.
   final CompressorImagem compressorImagem;
 
-  /// Override opcional para injeção de dependência do agendamento nativo do Workmanager.
-  final Future<void> Function(
-    String taskName, {
-    String? uniqueName,
-    Duration? initialDelay,
-    Constraints? constraints,
-    BackoffPolicy? backoffPolicy,
-    Duration? backoffPolicyDelay,
-    Map<String, dynamic>? inputData,
-  })?
-  registerOneOffTaskOverride;
+  /// Instância opcional do [Workmanager] para injeção da fronteira nativa em testes.
+  final Workmanager? workmanager;
 
   /// Nome da pasta dedicada exclusivamente para a fila de feedbacks.
   static const String queueDirectoryName = 'feedback_queue';
@@ -50,10 +41,10 @@ class FeedbackQueueService {
   /// Nome da tarefa registrada no Workmanager para despachar o feedback.
   static const String sendTaskName = 'send_feedback_task';
 
-  /// Construtor que aceita overrides para facilitar testes (Injeção de Dependências).
+  /// Construtor que aceita injeção de dependências de fronteira para testes.
   FeedbackQueueService({
     this.getSupportDirectoryOverride,
-    this.registerOneOffTaskOverride,
+    this.workmanager,
     CompressorImagem? compressorImagem,
   }) : compressorImagem = compressorImagem ?? const CompressorImagem();
 
@@ -105,32 +96,22 @@ class FeedbackQueueService {
     jsonFile.writeAsStringSync(jsonEncode(feedbackData));
 
     // 3. Agendar o envio via Workmanager com Backoff Exponencial
-    if (registerOneOffTaskOverride != null) {
-      await registerOneOffTaskOverride!(
+    try {
+      final agendador = workmanager ?? Workmanager();
+      await agendador.registerOneOffTask(
+        'feedback_$uuid',
         sendTaskName,
-        uniqueName: 'feedback_$uuid',
         initialDelay: const Duration(seconds: 10),
         constraints: Constraints(networkType: NetworkType.connected),
         backoffPolicy: BackoffPolicy.exponential,
         backoffPolicyDelay: const Duration(minutes: 1),
       );
-    } else {
-      try {
-        await Workmanager().registerOneOffTask(
-          'feedback_$uuid',
-          sendTaskName,
-          initialDelay: const Duration(seconds: 10),
-          constraints: Constraints(networkType: NetworkType.connected),
-          backoffPolicy: BackoffPolicy.exponential,
-          backoffPolicyDelay: const Duration(minutes: 1),
-        );
-      } catch (e, stackTrace) {
-        AppLogger.instance.logError(
-          '[FeedbackQueueService] Falha ao agendar envio no Workmanager',
-          error: e,
-          stackTrace: stackTrace,
-        );
-      }
+    } catch (e, stackTrace) {
+      AppLogger.instance.logError(
+        '[FeedbackQueueService] Falha ao agendar envio no Workmanager',
+        error: e,
+        stackTrace: stackTrace,
+      );
     }
   }
 }

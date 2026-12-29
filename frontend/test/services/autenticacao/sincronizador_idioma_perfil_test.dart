@@ -5,35 +5,32 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/services/autenticacao/sincronizador_idioma_perfil.dart';
-import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'servico_autenticacao_fake.dart';
+import '../../fakes/backend_auth_http_fake.dart';
+import '../../fakes/fabrica_servicos_reais_teste.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   Future<
     ({
-      ServicoAutenticacaoFake authFake,
+      BackendAuthHttpFake backend,
       ValueNotifier<IdiomaApp> notificadorIdioma,
       SincronizadorIdiomaPerfil sincronizador,
     })
   >
   criarCenario() async {
     SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    final repo = RepositorioCadernetaLocal(preferencias: prefs);
-    await repo.inicializar();
-    final authFake = ServicoAutenticacaoFake(repositorio: repo);
-    await authFake.entrarComGoogle();
+    final auth = await criarAutenticacaoRealTeste();
+    await auth.servico.entrarComGoogle();
     final notificadorIdioma = ValueNotifier<IdiomaApp>(IdiomaApp.portugues);
     final sincronizador = SincronizadorIdiomaPerfil(
       notificadorIdioma: notificadorIdioma,
-      servicoAutenticacao: authFake,
+      servicoAutenticacao: auth.servico,
       debounce: const Duration(milliseconds: 20),
     );
     return (
-      authFake: authFake,
+      backend: auth.backend,
       notificadorIdioma: notificadorIdioma,
       sincronizador: sincronizador,
     );
@@ -53,7 +50,7 @@ void main() {
       cenario.notificadorIdioma.value = IdiomaApp.frances;
 
       await Future<void>.delayed(const Duration(milliseconds: 50));
-      expect(cenario.authFake.idiomasSincronizados, equals(['fr']));
+      expect(cenario.backend.idiomasSincronizados, equals(['fr']));
     },
   );
 
@@ -67,7 +64,7 @@ void main() {
       cenario.notificadorIdioma.value = IdiomaApp.alemao;
 
       await Future<void>.delayed(const Duration(milliseconds: 40));
-      expect(cenario.authFake.idiomasSincronizados, isEmpty);
+      expect(cenario.backend.idiomasSincronizados, isEmpty);
     },
   );
 }

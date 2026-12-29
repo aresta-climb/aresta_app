@@ -16,6 +16,7 @@ import 'package:frontend/widgets/card_pico.dart';
 import 'package:frontend/widgets/explorar/lista_catalogo_explorar_classica.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import '../../fakes/path_provider_platform_fake.dart';
 
 void main() {
   sqfliteFfiInit();
@@ -54,11 +55,7 @@ void main() {
 
   tearDown(() async {
     await catalogo.fechar();
-    if (dirTemp.existsSync()) {
-      try {
-        dirTemp.deleteSync(recursive: true);
-      } catch (_) {}
-    }
+    excluirDiretorioTemporarioSeguro(dirTemp);
   });
 
   testWidgets(

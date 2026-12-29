@@ -27,7 +27,7 @@ import 'package:frontend/theme/gerenciador_tema.dart';
 import 'package:frontend/widgets/verificador_versao_app.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import '../../fakes/gerenciador_notificacao_download_fake.dart';
+import '../../fakes/fabrica_servicos_reais_teste.dart';
 import '../../fakes/geolocator_platform_fake.dart';
 import '../../fakes/telemetria_service_fake.dart';
 import '../../fakes/plataforma_lancador_url_fake.dart';
@@ -293,7 +293,7 @@ void main() {
     );
   });
 
-  group('buildEditorCard experimental mode tests', () {
+  group('buildEditorCard - Modo Experimental', () {
     late EditorDeCroqui configService;
     late DatasetRepository datasetRepo;
 
@@ -491,7 +491,7 @@ void main() {
     setUp(() async {
       tempDir = await Directory.systemTemp.createTemp('settings_dialog_test_');
       PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
-      GerenciadorNotificacaoDownload.instancia = GerenciadorNotificacaoDownloadFake();
+      criarNotificacaoDownloadRealTeste(instalarComoInstanciaGlobal: true);
       GeolocatorPlatform.instance = GeolocatorPlatformFake();
 
       configService = EditorDeCroqui();
@@ -501,11 +501,7 @@ void main() {
     tearDown(() async {
       await configService.nukeExperimentalData();
       GerenciadorNotificacaoDownload.instancia = null;
-      try {
-        if (await tempDir.exists()) {
-          await tempDir.delete(recursive: true);
-        }
-      } catch (_) {}
+      excluirDiretorioTemporarioSeguro(tempDir);
     });
 
     testWidgets(
@@ -536,7 +532,7 @@ void main() {
           datasetRepository: datasetRepo,
           client: ClienteHttpAresta.paraTestes(mockHttpClient),
         );
-        testSyncService.mockIsolateSpawn = (entryPoint, args) async {
+        testSyncService.executorIsolateDownload = (entryPoint, args) async {
           args.sendPort.send(DownloadIsolateResult(
             filesToDelete: [],
             filesToRename: {},
@@ -833,7 +829,7 @@ void main() {
           datasetRepository: datasetRepo,
           client: ClienteHttpAresta.paraTestes(mockHttpClient),
         );
-        testSyncService.mockIsolateSpawn = (entryPoint, args) async {
+        testSyncService.executorIsolateDownload = (entryPoint, args) async {
           args.sendPort.send(DownloadIsolateResult(
             filesToDelete: [],
             filesToRename: {},
@@ -1328,8 +1324,8 @@ void main() {
         await tester.runAsync(() => novoConfig.nukeExperimentalData());
         await tester.pump(const Duration(seconds: 5));
 
-        // Exercita seleção explícita da opção Tema Escuro no modo manual
-        ThemeController().setThemeMode(ThemeMode.dark);
+        // Exercita seleção explícita da opção Tema Escuro, Tema Claro e alternância do Switch manual/automático
+        ThemeController().setThemeMode(ThemeMode.system);
         await tester.pumpWidget(
           MaterialApp(
             theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
@@ -1339,8 +1335,22 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+
+        // Alterna Switch de automático -> manual (dark), exibe estado não selecionado (light) e volta para automático
+        await tester.tap(find.byType(Switch));
+        await tester.pumpAndSettle();
+        expect(ThemeController().themeMode.value, equals(ThemeMode.dark));
+
+        ThemeController().setThemeMode(ThemeMode.light);
+        await tester.pumpAndSettle();
+
         await tester.tap(find.byIcon(Icons.dark_mode));
-        await tester.pump();
+        await tester.pumpAndSettle();
+        expect(ThemeController().themeMode.value, equals(ThemeMode.dark));
+
+        await tester.tap(find.byType(Switch));
+        await tester.pumpAndSettle();
+        expect(ThemeController().themeMode.value, equals(ThemeMode.system));
       },
     );
   });

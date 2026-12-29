@@ -47,6 +47,9 @@ void main() {
       fake.currentPositionException = Exception('sem sinal');
       await expectLater(fake.getCurrentPosition(), throwsException);
       await expectLater(fake.getPositionStream().first, throwsException);
+
+      fake.erroServicoLocalizacao = StateError('gps indisponivel');
+      await expectLater(fake.isLocationServiceEnabled(), throwsStateError);
     });
   });
 }

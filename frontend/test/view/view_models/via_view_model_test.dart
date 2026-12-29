@@ -5,24 +5,36 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/proto/generated/beta.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
+import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
 import 'package:frontend/data/modelos/interacao_via.dart';
-import 'package:frontend/data/modelos/tipo_ascensao.dart';
+import 'package:frontend/data/modelos/perfil_escalador.dart';
+import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/compartilhamento/servico_compartilhamento.dart';
+import 'package:frontend/services/comunidade/repositorio_interacoes_via.dart';
 import 'package:frontend/view/view_models/via_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
-import '../../fakes/telemetria_service_fake.dart';
-import '../../services/comunidade/repositorio_interacoes_via_fake.dart';
+import '../../fakes/fabrica_servicos_reais_teste.dart';
+import '../../fakes/leitor_comunidade_dinamica_fake.dart';
 import '../../fakes/plataforma_lancador_url_fake.dart';
+import '../../fakes/shared_preferences_platform_fake.dart';
+import '../../fakes/telemetria_service_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  late RepositorioInteracoesViaFake repoFake;
+  late RepositorioInteracoesViaMemoria repoFake;
+  late LeitorComunidadeDinamicaFake leitor;
+  late RepositorioCadernetaLocal repoCaderneta;
+  late SharedPreferencesPlatformFake prefsPlataforma;
   late PlataformaLancadorUrlFake lancadorFake;
 
-  setUp(() {
+  setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    repoFake = RepositorioInteracoesViaFake();
+    final comunidade = await criarInteracoesViaRealTeste();
+    repoFake = comunidade.repositorio;
+    leitor = comunidade.leitorComunidade;
+    repoCaderneta = comunidade.repositorioCaderneta;
+    prefsPlataforma = comunidade.prefsPlataforma;
     lancadorFake = PlataformaLancadorUrlFake();
     UrlLauncherPlatform.instance = lancadorFake;
   });
@@ -399,25 +411,35 @@ void main() {
 
   test('gerencia alertas, consenso e comentários reativamente por UID e absorve falha inicial de sync', () async {
     const uidVia = 'x8siJek3FiG3aB';
-    repoFake.semearDados(
-      uidVia,
-      DadosComunidadeVia(
-        consensoGrau: const ConsensoGrauVia(
-          grauSugerido: '7b',
-          totalVotos: 12,
-          distribuicaoDeltas: {0: 3, 1: 9},
-        ),
-        comentarios: [
-          ComentarioComunidadeVia(
-            uid: 'c1Kq2L1x9Y7zWq',
-            autorIdPublico: 'a1Lk9P1x4Vw8Mn',
-            autorNomePublico: 'Mariana',
-            criadoEm: DateTime.utc(2026, 11, 19),
-            estiloAscensao: TipoAscensao.flash,
-            texto: 'Chapeleta 3 com leve giro.',
+    semearComunidadeEscaladaNoLeitor(
+      leitor,
+      picoId: 'serra_do_cipo',
+      escaladaUid: uidVia,
+      votosGrau: [
+        for (var i = 0; i < 3; i++)
+          VotoGrauComunidade(
+            autorIdPublico: 'autorZero0000$i',
+            deltaGrau: 0,
+            tipoAscensao: TipoAscensaoComunidade_Enum.A_VISTA,
           ),
-        ],
-      ),
+        for (var i = 0; i < 9; i++)
+          VotoGrauComunidade(
+            autorIdPublico: 'autorDuro0000$i',
+            deltaGrau: 1,
+            tipoAscensao: TipoAscensaoComunidade_Enum.FLASH,
+          ),
+      ],
+      comentarios: [
+        ComentarioComunidade(
+          uid: 'c1Kq2L1x9Y7zWq',
+          autorIdPublico: 'a1Lk9P1x4Vw8Mn',
+          autorNomePublico: 'Mariana',
+          criadoEm: '2026-11-19T00:00:00Z',
+          tipoAscensao: TipoAscensaoComunidade_Enum.FLASH,
+          texto: 'Chapeleta 3 com leve giro.',
+        ),
+      ],
+      notificar: false,
     );
 
     // Via sem UID não expõe recursos dependentes de identificador remoto
@@ -440,7 +462,20 @@ void main() {
     vmSemUid.dispose();
 
     // Falha transitória inicial de sincronização é absorvida com log de aviso sem quebrar dados locais
-    repoFake.erroSimulado = StateError('Falha inicial de sync');
+    final vmErroSync = ViaViewModel(
+      cragId: '../invalido',
+      escalada: Escalada(
+        uid: uidVia,
+        viaEsportiva: ViaEsportiva(
+          nome: 'Via Comunitária',
+          dificuldade: GrauVia_GrauVia.BR_7A,
+        ),
+      ),
+      repositorioInteracoes: repoFake,
+    );
+    await Future<void>.delayed(Duration.zero);
+    vmErroSync.dispose();
+
     final vm = ViaViewModel(
       cragId: 'serra_do_cipo',
       escalada: Escalada(
@@ -453,7 +488,6 @@ void main() {
       repositorioInteracoes: repoFake,
     );
     await Future<void>.delayed(Duration.zero);
-    repoFake.erroSimulado = null;
 
     expect(vm.podeReportarAlerta, isTrue);
     expect(vm.consensoGrau?.grauSugerido, '7b');
@@ -520,24 +554,35 @@ void main() {
     );
     expect(vm.alertasAtivos, isEmpty);
 
-    // Simulação de falha determinística retorna false sem quebrar estado
-    repoFake.erroSimulado = StateError('Erro simulado');
+    // Simulação de falha determinística na fronteira de persistência retorna false sem quebrar estado
+    expect(
+      await vm.reportarAlerta(CategoriaAlertaSeguranca.protecaoPrecaria),
+      isTrue,
+    );
+    final alertaParaFalha = vm.alertasAtivos.single.uid;
+    prefsPlataforma.erroAoGravar = StateError('Erro simulado');
     expect(
       await vm.reportarAlerta(CategoriaAlertaSeguranca.exposicaoE4Mais),
       isFalse,
     );
     expect(
-      await vm.confirmarAlerta(alertaId, aindaEstaLa: true),
+      await vm.confirmarAlerta(alertaParaFalha, aindaEstaLa: false),
       isFalse,
     );
+    prefsPlataforma.erroAoGravar = null;
 
     vm.dispose();
     // Notificação após dispose não lança FlutterError
-    repoFake.semearDados(uidVia, const DadosComunidadeVia.vazio());
+    semearComunidadeEscaladaNoLeitor(
+      leitor,
+      picoId: 'serra_do_cipo',
+      escaladaUid: uidVia,
+    );
+    await Future<void>.delayed(Duration.zero);
   });
 
   test('exige quórum mínimo de 3 votos para consenso comunitário e suporta janela de desfazer em alerta', () async {
-    const uidVia = 'viaInterativa01';
+    const uidVia = 'viaInterativ01';
 
     final vm = ViaViewModel(
       cragId: 'serra_do_cipo',
@@ -551,33 +596,55 @@ void main() {
       repositorioInteracoes: repoFake,
       duracaoJanelaDesfazer: const Duration(milliseconds: 60),
     );
+    await Future<void>.delayed(Duration.zero);
 
     // 1. Com menos de 3 votos, apresentacaoConsenso oculta o grau sugerido
-    repoFake.semearDados(
-      uidVia,
-      const DadosComunidadeVia(
-        consensoGrau: ConsensoGrauVia(
-          grauSugerido: '7b',
-          totalVotos: 2,
-          distribuicaoDeltas: {1: 2},
+    semearComunidadeEscaladaNoLeitor(
+      leitor,
+      picoId: 'serra_do_cipo',
+      escaladaUid: uidVia,
+      votosGrau: [
+        VotoGrauComunidade(
+          autorIdPublico: 'autorQuorum001',
+          deltaGrau: 1,
+          tipoAscensao: TipoAscensaoComunidade_Enum.A_VISTA,
         ),
-      ),
+        VotoGrauComunidade(
+          autorIdPublico: 'autorQuorum002',
+          deltaGrau: 1,
+          tipoAscensao: TipoAscensaoComunidade_Enum.A_VISTA,
+        ),
+      ],
     );
+    await Future<void>.delayed(Duration.zero);
     expect(vm.apresentacaoConsenso?.possuiVotos, isFalse);
     expect(vm.apresentacaoConsenso?.grauSugerido, isNull);
     expect(vm.apresentacaoConsenso?.rotuloEstadoSemConsenso, 'Em formação');
 
     // 2. Ao atingir 3 votos, revela o grau comunitário consolidado
-    repoFake.semearDados(
-      uidVia,
-      const DadosComunidadeVia(
-        consensoGrau: ConsensoGrauVia(
-          grauSugerido: '7b',
-          totalVotos: 3,
-          distribuicaoDeltas: {1: 3},
+    semearComunidadeEscaladaNoLeitor(
+      leitor,
+      picoId: 'serra_do_cipo',
+      escaladaUid: uidVia,
+      votosGrau: [
+        VotoGrauComunidade(
+          autorIdPublico: 'autorQuorum001',
+          deltaGrau: 1,
+          tipoAscensao: TipoAscensaoComunidade_Enum.A_VISTA,
         ),
-      ),
+        VotoGrauComunidade(
+          autorIdPublico: 'autorQuorum002',
+          deltaGrau: 1,
+          tipoAscensao: TipoAscensaoComunidade_Enum.A_VISTA,
+        ),
+        VotoGrauComunidade(
+          autorIdPublico: 'autorQuorum003',
+          deltaGrau: 1,
+          tipoAscensao: TipoAscensaoComunidade_Enum.FLASH,
+        ),
+      ],
     );
+    await Future<void>.delayed(Duration.zero);
     expect(vm.apresentacaoConsenso?.possuiVotos, isTrue);
     expect(vm.apresentacaoConsenso?.grauSugerido, '7b');
 
@@ -610,7 +677,13 @@ void main() {
     expect(vm.notasComunidadeApresentacao.single.pertenceAoUsuarioAtual, isTrue);
     final comUid = vm.notasComunidadeApresentacao.single.uid;
 
-    repoFake.autenticadoSimulado = false;
+    final perfilAutenticado = repoCaderneta.obterPerfil();
+    await repoCaderneta.salvarPerfil(
+      PerfilEscalador(
+        autorIdPublico: perfilAutenticado.autorIdPublico,
+        autorNomePublico: '',
+      ),
+    );
     expect(vm.notasComunidadeApresentacao.single.pertenceAoUsuarioAtual, isFalse);
     expect(await vm.editarComentario(comUid, 'Bloqueado'), isFalse);
     expect(await vm.excluirComentario(comUid), isFalse);
@@ -619,15 +692,13 @@ void main() {
       isFalse,
     );
     expect(await vm.excluirAlerta('qualquer'), isFalse);
-    repoFake.autenticadoSimulado = true;
+    await repoCaderneta.salvarPerfil(perfilAutenticado);
 
     expect(await vm.editarComentario(comUid, 'Beta atualizado'), isTrue);
     expect(vm.notasComunidadeApresentacao.single.texto, 'Beta atualizado');
 
-    repoFake.erroSimulado = StateError('Erro em comentário');
-    expect(await vm.editarComentario(comUid, 'Falha'), isFalse);
-    expect(await vm.excluirComentario(comUid), isFalse);
-    repoFake.erroSimulado = null;
+    expect(await vm.editarComentario('comentarioInex', 'Falha'), isFalse);
+    expect(await vm.excluirComentario('comentarioInex'), isFalse);
     expect(await vm.excluirComentario(comUid), isTrue);
     expect(vm.notasComunidadeApresentacao, isEmpty);
 
@@ -646,13 +717,11 @@ void main() {
       CategoriaAlertaSeguranca.protecaoPrecaria,
     );
 
-    repoFake.erroSimulado = StateError('Erro em alerta');
     expect(
-      await vm.editarAlerta(meuAlertaUid, CategoriaAlertaSeguranca.fauna),
+      await vm.editarAlerta('alertaInex0001', CategoriaAlertaSeguranca.fauna),
       isFalse,
     );
-    expect(await vm.excluirAlerta(meuAlertaUid), isFalse);
-    repoFake.erroSimulado = null;
+    expect(await vm.excluirAlerta('alertaInex0001'), isFalse);
 
     vm.iniciarResolucaoAlertaComDesfazer(meuAlertaUid);
     expect(await vm.excluirAlerta(meuAlertaUid), isTrue);

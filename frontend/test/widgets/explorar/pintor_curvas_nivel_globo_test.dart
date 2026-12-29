@@ -4,6 +4,7 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/data/modelos/modelos_relevo_topografico.dart';
 import 'package:frontend/widgets/explorar/controlador_camera_globo.dart';
 import 'package:frontend/widgets/explorar/malha_relevo_lod.dart';
 import 'package:frontend/widgets/explorar/pintor_curvas_nivel_globo.dart';
@@ -170,6 +171,83 @@ void main() {
         if (lum > maxLum) maxLum = lum;
       }
       expect(maxLum - minLum, greaterThan(35));
+    });
+
+    test('desenha segmentos retos de 2 vértices e etiquetas de cota mestra (comum e escarpa) em tela móvel', () async {
+      final ctrl = ControladorCameraGlobo(
+        latitudeInicial: -20.07,
+        longitudeInicial: -44.32,
+        lodInicial: 3.80,
+      );
+      addTearDown(ctrl.dispose);
+
+      const size = ui.Size(412, 820);
+      final curvasSinteticas = ConjuntoCurvasNivelMundo(
+        chaveBloco: 1,
+        nivelDetalhe: 2,
+        versaoDadosElevacao: 1,
+        curvas: const [
+          CurvaNivelMundo(
+            cotaMetros: 800,
+            ehMestra: true,
+            geracaoDetalhe: 0,
+            ehEscarpaPico: false,
+            verticesLonLat: [
+              ui.Offset(-44.34, -20.07),
+              ui.Offset(-44.30, -20.07),
+            ],
+            ancoraRotuloLonLat: ui.Offset(-44.32, -20.07),
+          ),
+          CurvaNivelMundo(
+            cotaMetros: 1200,
+            ehMestra: true,
+            geracaoDetalhe: 0,
+            ehEscarpaPico: true,
+            verticesLonLat: [
+              ui.Offset(-44.34, -20.02),
+              ui.Offset(-44.32, -20.015),
+              ui.Offset(-44.30, -20.02),
+            ],
+            ancoraRotuloLonLat: ui.Offset(-44.32, -20.015),
+          ),
+          CurvaNivelMundo(
+            cotaMetros: 1000,
+            ehMestra: false,
+            geracaoDetalhe: 1,
+            ehEscarpaPico: false,
+            verticesLonLat: [
+              ui.Offset(-44.34, -20.12),
+              ui.Offset(-44.30, -20.12),
+            ],
+            ancoraRotuloLonLat: ui.Offset(-44.32, -20.12),
+          ),
+        ],
+      );
+
+      final gravador = ui.PictureRecorder();
+      PintorCurvasNivelGlobo.desenharCurvasETopografiaProxima(
+        canvas: ui.Canvas(gravador),
+        size: size,
+        controlador: ctrl,
+        picosReferencia: picos,
+        opacidadeTerreno: 1.0,
+        fatorMonocromatico: 1.0,
+        curvasMundo: curvasSinteticas,
+      );
+      final pic = gravador.endRecording();
+      final img = await pic.toImage(size.width.toInt(), size.height.toInt());
+      final bytes = (await img.toByteData(
+        format: ui.ImageByteFormat.rawRgba,
+      ))!.buffer.asUint8List();
+      pic.dispose();
+      img.dispose();
+
+      // Verifica que curvas e etiquetas de cota pintaram pixels visíveis sobre o canvas
+      var pixelsOpacos = 0;
+      for (var i = 3; i < bytes.length; i += 4) {
+        if (bytes[i] > 40) pixelsOpacos++;
+      }
+      expect(pixelsOpacos, greaterThan(200));
     });
   });
 }

@@ -34,16 +34,24 @@ void main() {
 
         expect(find.text('Estilo Esportivo'), findsOneWidget);
         for (final estilo in TipoAscensao.values) {
+          expect(
+            find.byKey(Key('chip_estilo_ascensao_${estilo.name}')),
+            findsOneWidget,
+          );
           expect(find.text(estilo.rotulo), findsOneWidget);
         }
 
         // Tocar no chip já selecionado desmarca internamente (ativo == false) e não deve disparar callback
-        await tester.tap(find.text(TipoAscensao.trabalhado.rotulo));
+        await tester.tap(
+          find.byKey(Key('chip_estilo_ascensao_${TipoAscensao.trabalhado.name}')),
+        );
         await tester.pump();
         expect(selecionados, isEmpty);
 
         // Tocar em outro chip dispara callback com o novo estilo
-        await tester.tap(find.text(TipoAscensao.flash.rotulo));
+        await tester.tap(
+          find.byKey(Key('chip_estilo_ascensao_${TipoAscensao.flash.name}')),
+        );
         await tester.pump();
         expect(selecionados, equals([TipoAscensao.flash]));
       },

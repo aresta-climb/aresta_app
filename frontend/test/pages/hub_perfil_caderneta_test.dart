@@ -25,11 +25,13 @@ import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/view/view_models/comunidade_view_model.dart';
 import 'package:frontend/view/view_models/hub_perfil_caderneta_view_model.dart';
+import 'dart:io';
 import '../fakes/app_logger_fake.dart';
+import '../fakes/backend_auth_http_fake.dart';
+import '../fakes/fabrica_servicos_reais_teste.dart';
 import '../fakes/plataforma_lancador_url_fake.dart';
 import '../fakes/remote_config_service_fake.dart';
 import '../fakes/telemetria_service_fake.dart';
-import '../services/autenticacao/servico_autenticacao_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -692,11 +694,13 @@ void main() {
           tester.view.resetDevicePixelRatio();
         });
 
-        final authFake = ServicoAutenticacaoFake(repositorio: repositorio);
-        await authFake.entrarComGoogle();
+        final auth = await criarAutenticacaoRealTeste(
+          repositorio: repositorio,
+        );
+        await auth.servico.entrarComGoogle();
         final vm = HubPerfilCadernetaViewModel(
           repositorio: repositorio,
-          servicoAutenticacao: authFake,
+          servicoAutenticacao: auth.servico,
         );
         addTearDown(vm.dispose);
 
@@ -746,8 +750,9 @@ void main() {
         expect(repositorio.obterPerfil().estaAutenticado, isTrue);
 
         await ControladorIdiomaApp.garantirFormatacaoDatasInicializada();
-        authFake.erroAoAgendarExclusaoConta =
-            Exception('Sem conexão com a internet');
+        auth.backend.erroAoAgendarExclusaoConta = const SocketException(
+          'Sem conexão com a internet',
+        );
         await abrirTelaExclusaoPelaPrivacidade();
         final nomePerfil = repositorio.obterPerfil().autorNomePublico;
         await tester.ensureVisible(
@@ -775,8 +780,9 @@ void main() {
           findsOneWidget,
         );
 
-        authFake.erroAoAgendarExclusaoConta = null;
-        authFake.exclusaoAgendadaEmSimulada = DateTime.utc(2026, 12, 31, 4, 15);
+        // 3. Tentar novamente com sucesso agenda exclusão, exibe confirmação com data e desempilha o Hub
+        auth.backend.erroAoAgendarExclusaoConta = null;
+        auth.backend.exclusaoAgendadaEm = DateTime.utc(2026, 12, 31, 4, 15);
         await tester.ensureVisible(
           find.byKey(const Key('btn_confirmar_exclusao_conta')),
         );
@@ -800,10 +806,11 @@ void main() {
           tester.view.resetDevicePixelRatio();
         });
 
-        final authFake = ServicoAutenticacaoFake(
+        final auth = await criarAutenticacaoRealTeste(
           repositorio: repositorio,
-          simularPrimeiroLoginSemPerfil: true,
+          backend: BackendAuthHttpFake(simularPrimeiroLoginSemPerfil: true),
         );
+        final authFake = auth.servico;
         await authFake.verificarCodigoOtpEmail(
           email: 'novo@aresta.com',
           codigo: '123456',

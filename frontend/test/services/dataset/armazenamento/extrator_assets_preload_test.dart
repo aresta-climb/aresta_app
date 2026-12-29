@@ -16,6 +16,7 @@ import 'package:frontend/services/dataset/armazenamento/extrator_assets_preload.
 import 'package:frontend/services/firebase/app_logger.dart';
 import '../../../fakes/app_logger_fake.dart';
 import '../../../fakes/asset_bundle_fake.dart';
+import '../../../fakes/path_provider_platform_fake.dart';
 void main() {
   late Directory tempDir;
   late AssetBundleFake bundleFake;
@@ -33,11 +34,7 @@ void main() {
   });
 
   tearDown(() async {
-    try {
-      if (tempDir.existsSync()) {
-        tempDir.deleteSync(recursive: true);
-      }
-    } catch (_) {}
+    excluirDiretorioTemporarioSeguro(tempDir);
   });
 
   group('ExtratorAssetsPreload', () {

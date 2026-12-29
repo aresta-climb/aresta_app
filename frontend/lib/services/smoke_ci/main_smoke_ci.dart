@@ -5,9 +5,12 @@ import 'dart:async';
 import 'package:feedback/feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../constants/legal_version.g.dart';
 import '../../i18n/generated/strings.g.dart';
 import '../../idioma/controlador_idioma_app.dart';
 import '../../navigation/wrapper_navegacao_arvore.dart';
+import '../../pages/termos_de_uso.dart';
 import '../../theme/temas.dart';
 import '../../widgets/portao_conta_exclusao_agendada.dart';
 import '../autenticacao/servico_autenticacao.dart';
@@ -100,6 +103,12 @@ Future<void> iniciarSmokeCi() async {
     repoInteracoes.limparDadosContaLocal,
   );
 
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setInt(
+    'accepted_legal_version',
+    kLegalVersion > 1 ? kLegalVersion - 1 : 0,
+  );
+  final termosAceitos = ValueNotifier<bool>(false);
   final navKeySmoke = GlobalKey<NavigatorState>();
   final geracaoArvoreRaiz = ValueNotifier<int>(0);
 
@@ -120,18 +129,38 @@ Future<void> iniciarSmokeCi() async {
               themeMode: ThemeMode.dark,
               theme: construirTemaClaro(),
               darkTheme: construirTemaEscuro(),
-              home: ValueListenableBuilder<int>(
-                valueListenable: geracaoArvoreRaiz,
-                builder: (context, geracao, _) => PortaoContaExclusaoAgendada(
-                  key: ValueKey<int>(geracao),
-                  navigatorKey: navKeySmoke,
-                  servicoAutenticacao: servicoAuth,
-                  child: TreeNavigationWrapper(
-                    key: TreeNavigationWrapper.navKey,
-                    datasetRepo: datasetRepo,
-                    syncService: syncService,
-                  ),
-                ),
+              home: ValueListenableBuilder<bool>(
+                valueListenable: termosAceitos,
+                builder: (context, aceito, _) {
+                  if (!aceito) {
+                    return TermsOfUsePage(
+                      isUpdatingTerms: kLegalVersion > 1,
+                      onAccepted: () async {
+                        final p = await SharedPreferences.getInstance();
+                        await p.setInt('accepted_legal_version', kLegalVersion);
+                        await p.setString(
+                          'accepted_legal_timestamp',
+                          DateTime.now().toIso8601String(),
+                        );
+                        termosAceitos.value = true;
+                      },
+                    );
+                  }
+                  return ValueListenableBuilder<int>(
+                    valueListenable: geracaoArvoreRaiz,
+                    builder: (context, geracao, _) =>
+                        PortaoContaExclusaoAgendada(
+                          key: ValueKey<int>(geracao),
+                          navigatorKey: navKeySmoke,
+                          servicoAutenticacao: servicoAuth,
+                          child: TreeNavigationWrapper(
+                            key: TreeNavigationWrapper.navKey,
+                            datasetRepo: datasetRepo,
+                            syncService: syncService,
+                          ),
+                        ),
+                  );
+                },
               ),
             ),
           );

@@ -2,13 +2,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:feedback/feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:workmanager/workmanager.dart';
-import 'package:frontend/application_managers/segundo_plano/despachante_segundo_plano.dart';
 import 'package:frontend/application_managers/feedback/caso_uso_enviar_feedback.dart';
 import 'package:frontend/application_managers/feedback/orquestrador_feedback.dart';
 import 'package:frontend/constants/legal_version.g.dart';
@@ -19,19 +18,14 @@ import 'package:frontend/pages/tela_splash_inicial.dart';
 import 'package:frontend/pages/termos_de_uso.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/autenticacao/sincronizador_idioma_perfil.dart';
-import 'package:frontend/services/clima/servico_clima_altimetria.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
-import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/feedback/gatilho_feedback_rede.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
-import 'package:frontend/services/firebase/inicializar_firebase.dart';
 import 'package:frontend/services/firebase/performance_telemetria.dart';
 import 'package:frontend/services/firebase/remote_config.dart';
 import 'package:frontend/services/http/sync_dinamico_service.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/inicializacao_app.dart';
-import 'package:frontend/services/notificacoes/gerenciador_notificacao_download.dart';
-import 'package:frontend/services/preferencias/controlador_exploracao_clima_beta.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/theme/temas.dart';
 import 'package:frontend/theme/gerenciador_tema.dart';
@@ -66,108 +60,21 @@ export 'package:frontend/services/inicializacao_app.dart'
 export 'package:frontend/theme/temas.dart'
     show construirTemaClaro, construirTemaEscuro;
 
-void main() async {
-  ServicoPerformance.instancia.iniciarCronometroColdStart();
+/// Configuração opcional de fronteiras externas usada exclusivamente por testes comportamentais de [main].
+@visibleForTesting
+ConfiguracaoBootstrapApp? configuracaoBootstrapParaTestes;
 
-  // Garante que o Flutter esteja pronto antes de fazer I/O de arquivo, consultar o canal nativo e inicializar o Sentry
-  WidgetsFlutterBinding.ensureInitialized();
-
-  final emRoboLoja = await detectarExecucaoFirebaseTestLab();
-  final metadadosCommit = await resolverMetadadosCommitBuild();
-
-  Future<void> inicializarEExecutarAplicativo() async {
-    // Configura a gestão de memória e teto de cache de bitmaps para Vitals do Android
-    configurarGestaoMemoria();
-
-    // Inicializa o Workmanager para processamento de feedback e migrações em background
-    Workmanager().initialize(callbackDispatcher);
-
-    final editorDeCroqui = EditorDeCroqui();
-    int? acceptedLegalVersion;
-
-    // Executa tarefas independentes de inicialização em paralelo para acelerar o Cold Start
-    await Future.wait([
-      configurarExibicaoPontaAPonta(),
-      GerenciadorNotificacaoDownload.instancia.inicializar(),
-      initFirebase(),
-      ThemeController().loadTheme(),
-      ControladorIdiomaApp.instancia.carregarDoDisco(),
-      ControladorExploracaoClimaBeta.instancia.carregarDoDisco(),
-      SharedPreferences.getInstance().then((prefs) async {
-        acceptedLegalVersion = await migrarTermosLegais(prefs);
-      }),
-      editorDeCroqui.loadFromDisk(),
-    ]);
-
-    // Instancia e inicializa o repositório, sincronizador editorial e sincronizador dinâmico
-    late final SyncService syncService;
-    final syncDinamicoService = SyncDinamicoService(
-      redeDesabilitada: () => syncService.isNetworkDisabled(),
-    );
-    final datasetRepo = DatasetRepository(
-      editorDeCroqui: editorDeCroqui,
-      syncDinamicoService: syncDinamicoService,
-    );
-    syncService = SyncService(
-      datasetRepository: datasetRepo,
-      syncDinamicoService: syncDinamicoService,
-    );
-    ServicoClimaAltimetria.instancia.vincularSyncDinamico(syncDinamicoService);
-
-    // Escuta mudanças de modo para re-sincronizar de forma atômica com debounce
-    Timer? debounceModo;
-    void onModeChange() {
-      debounceModo?.cancel();
-      debounceModo = Timer(const Duration(milliseconds: 50), () async {
-        await datasetRepo.init();
-        syncService.syncIndex();
-      });
-    }
-
-    editorDeCroqui.editorUrl.addListener(onModeChange);
-    editorDeCroqui.isExperimentalMode.addListener(onModeChange);
-
-    registrarOuvintesLiveReload(editorDeCroqui, datasetRepo, syncService);
-
-    // Sincronização inicial na inicialização (já com Sentry ativo e respeitando aceite dos Termos)
-    final needsMigration = await setupAppServices(
-      datasetRepo,
-      syncService,
-      syncDinamicoService: syncDinamicoService,
-      acceptedLegalVersion: acceptedLegalVersion,
-      versaoLegalExigida: kLegalVersion,
-    );
-    final resolucaoColdStart = needsMigration
-        ? null
-        : resolverDestinoInicialColdStart(
-            datasetRepo,
-            syncService: syncService,
-            acceptedLegalVersion: acceptedLegalVersion,
-            versaoLegalExigida: kLegalVersion,
-          );
-
-    runApp(
-      MyApp(
-        datasetRepo: datasetRepo,
-        syncService: syncService,
-        syncDinamicoService: syncDinamicoService,
-        needsMigration: needsMigration,
-        acceptedLegalVersion: acceptedLegalVersion ?? 0,
-        resolucaoInicialColdStart: resolucaoColdStart,
-      ),
-    );
-  }
-
-  // Inicializa o Sentry ANTES de initFirebase() e setupAppServices() para que nenhuma
-  // exceção ou breadcrumb do Cold Start escape da observabilidade e redação de PII.
-  await executarComSentryInicializado(
-    dsn: kSentryDsn,
-    emRoboLoja: emRoboLoja,
-    gitSha: metadadosCommit.gitSha,
-    gitCommitData: metadadosCommit.gitCommitData,
-    appRunner: inicializarEExecutarAplicativo,
-  );
-}
+Future<void> main() => executarBootstrapAplicativo(
+  configuracao: configuracaoBootstrapParaTestes,
+  construirApp: (ctx) => MyApp(
+    datasetRepo: ctx.datasetRepo,
+    syncService: ctx.syncService,
+    syncDinamicoService: ctx.syncDinamicoService,
+    needsMigration: ctx.needsMigration,
+    acceptedLegalVersion: ctx.acceptedLegalVersion,
+    resolucaoInicialColdStart: ctx.resolucaoColdStart,
+  ),
+);
 
 // Global navigator key to allow overlays to push routes for back button interception
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
@@ -465,20 +372,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final view = View.maybeOf(context) ??
-        (WidgetsBinding.instance.platformDispatcher.views.isNotEmpty
-            ? WidgetsBinding.instance.platformDispatcher.views.first
-            : null);
-    final double? alturaLogica = (view != null && view.devicePixelRatio > 0)
-        ? view.physicalSize.height / view.devicePixelRatio
-        : null;
-    final double paddingInferior = (view != null && view.devicePixelRatio > 0)
-        ? (view.viewPadding.bottom > view.padding.bottom
-                ? view.viewPadding.bottom
-                : view.padding.bottom) /
-            view.devicePixelRatio
-        : 0.0;
-    if (alturaLogica != null) {
+    final view = View.maybeOf(context);
+    if (view != null && view.devicePixelRatio > 0) {
+      final alturaLogica = view.physicalSize.height / view.devicePixelRatio;
+      final paddingInferior =
+          math.max(view.viewPadding.bottom, view.padding.bottom) /
+          view.devicePixelRatio;
       GerenciadorFeedbackSheet.atualizarDimensoesManuais(
         alturaTela: alturaLogica,
         paddingInferiorSO: paddingInferior,

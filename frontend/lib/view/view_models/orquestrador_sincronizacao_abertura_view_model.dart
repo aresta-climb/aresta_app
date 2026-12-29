@@ -168,8 +168,7 @@ Future<ResultadoSincronizacaoManual> executarSincronizacaoManualDominio(
   final futuroDinamico = dinamico?.sincronizar(forcar: true);
 
   await syncService.syncIndex(auto: false);
-  final falhas = await (syncService.tarefaMidiasEmSegundoPlano ??
-      Future.value(<String>[]));
+  final falhas = await syncService.tarefaMidiasEmSegundoPlano;
   if (futuroDinamico != null) {
     await futuroDinamico;
   }
@@ -187,15 +186,15 @@ Future<ResultadoSincronizacaoManual> executarSincronizacaoManualDominio(
       TipoResultadoSincronizacaoManual.offline,
     );
   }
-  if (status == SyncStatus.error) {
-    return const ResultadoSincronizacaoManual(
-      TipoResultadoSincronizacaoManual.erro,
-    );
-  }
   if (falhas.isNotEmpty) {
     return ResultadoSincronizacaoManual(
       TipoResultadoSincronizacaoManual.concluidoComFalhas,
       falhas: falhas,
+    );
+  }
+  if (status == SyncStatus.error) {
+    return const ResultadoSincronizacaoManual(
+      TipoResultadoSincronizacaoManual.erro,
     );
   }
   if (!possuiBaixados) {
@@ -236,8 +235,7 @@ Future<ResultadoSincronizacaoManual> executarSincronizacaoServingDominio(
   final futuroDinamico = dinamico?.sincronizar(forcar: true);
 
   await syncService.syncIndex(auto: false, forceBypassCache: true);
-  final falhas = await (syncService.tarefaMidiasEmSegundoPlano ??
-      Future.value(<String>[]));
+  final falhas = await syncService.tarefaMidiasEmSegundoPlano;
   if (futuroDinamico != null) {
     await futuroDinamico;
   }
@@ -255,15 +253,15 @@ Future<ResultadoSincronizacaoManual> executarSincronizacaoServingDominio(
       TipoResultadoSincronizacaoManual.offlineServing,
     );
   }
-  if (status == SyncStatus.error) {
-    return const ResultadoSincronizacaoManual(
-      TipoResultadoSincronizacaoManual.erroServing,
-    );
-  }
   if (falhas.isNotEmpty) {
     return ResultadoSincronizacaoManual(
       TipoResultadoSincronizacaoManual.sincronizadoComFalhasServing,
       falhas: falhas,
+    );
+  }
+  if (status == SyncStatus.error) {
+    return const ResultadoSincronizacaoManual(
+      TipoResultadoSincronizacaoManual.erroServing,
     );
   }
   if (status == SyncStatus.justUpdated || status == SyncStatus.updated) {

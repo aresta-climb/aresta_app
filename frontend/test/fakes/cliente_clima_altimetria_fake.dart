@@ -122,11 +122,17 @@ class ArmazenamentoClimaMemoriaFake extends ArmazenamentoClimaLocal {
   SnapshotClimaAltimetria? _seguranca;
   HistoricoChuvaSincronizado? _historico;
   int totalSalvamentosSnapshot = 0;
+  int totalSalvamentosHistorico = 0;
+  int totalLeiturasSnapshot = 0;
+  Object? erroAoLer;
+  Object? erroAoSalvar;
 
   /// Cria uma instância em memória de [ArmazenamentoClimaMemoriaFake].
   ArmazenamentoClimaMemoriaFake({
     SnapshotClimaAltimetria? snapshotInicial,
     HistoricoChuvaSincronizado? historicoInicial,
+    this.erroAoLer,
+    this.erroAoSalvar,
   })  : _atual = snapshotInicial,
         _seguranca = snapshotInicial,
         _historico = historicoInicial,
@@ -134,22 +140,45 @@ class ArmazenamentoClimaMemoriaFake extends ArmazenamentoClimaLocal {
 
   @override
   Future<void> salvarSnapshot(SnapshotClimaAltimetria snapshot) async {
+    if (erroAoSalvar != null) {
+      throw erroAoSalvar!;
+    }
     totalSalvamentosSnapshot++;
     _seguranca = _atual ?? snapshot;
     _atual = snapshot;
   }
 
   @override
-  Future<SnapshotClimaAltimetria?> lerSnapshot() async => _atual ?? _seguranca;
+  Future<SnapshotClimaAltimetria?> lerSnapshot() async {
+    totalLeiturasSnapshot++;
+    if (erroAoLer != null) {
+      throw erroAoLer!;
+    }
+    return _atual ?? _seguranca;
+  }
 
   @override
-  Future<SnapshotClimaAltimetria?> lerCopiaSeguranca() async => _seguranca;
+  Future<SnapshotClimaAltimetria?> lerCopiaSeguranca() async {
+    if (erroAoLer != null) {
+      throw erroAoLer!;
+    }
+    return _seguranca;
+  }
 
   @override
   Future<void> salvarHistoricoChuva(HistoricoChuvaSincronizado historico) async {
+    if (erroAoSalvar != null) {
+      throw erroAoSalvar!;
+    }
+    totalSalvamentosHistorico++;
     _historico = historico;
   }
 
   @override
-  Future<HistoricoChuvaSincronizado?> lerHistoricoChuva() async => _historico;
+  Future<HistoricoChuvaSincronizado?> lerHistoricoChuva() async {
+    if (erroAoLer != null) {
+      throw erroAoLer!;
+    }
+    return _historico;
+  }
 }

@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/services.dart';
 import 'dart:isolate';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
@@ -32,61 +33,74 @@ import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import '../../fakes/app_logger_fake.dart';
 import '../../fakes/telemetria_service_fake.dart';
-import 'package:frontend/services/firebase/remote_config.dart';
-import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:frontend/services/firebase/performance_telemetria.dart';
 import 'package:frontend/utils/construtor_caminho_trajeto.dart';
 import '../../fakes/path_provider_platform_fake.dart';
 import '../../fakes/asset_bundle_fake.dart';
 import '../../fakes/cliente_http_fake.dart';
-
-class FakeRemoteConfigService extends ChangeNotifier implements RemoteConfigService {
-  final int _hard = 0;
-  int _soft = 0;
-  final int _rec = 0;
-
-  @override
-  int get hardMinVersion => _hard;
-  @override
-  int get softMinVersion => _soft;
-  @override
-  int get recommendedVersion => _rec;
-  @override
-  int getInt(String key) => 0;
-  @override
-  bool getBool(String key) => false;
-  @override
-  String getString(String key) => "";
-
-  final String _iosUrl = "";
-  @override
-  String get storeUrlIos => _iosUrl;
-  @override
-  String get feedbackEdgeFunctionUrl => "";
-  @override
-  String get whatsappCommunityUrl => "";
-  @override
-  String get discordCommunityUrl => "";
-  @override
-  String get servingBaseUrl => "";
-  @override
-  String get officialServerUrl => "";
-  @override
-  String get supabaseUrl => "";
-  @override
-  String get supabaseAnonKey => "";
-  @override
-  Future<void> initialize() async {}
-  @override
-  FirebaseRemoteConfig? debugRemoteConfig;
-  @override
-  void clearInitFuture() {}
-}
+import '../../fakes/fabrica_servicos_reais_teste.dart';
 
 // Mock simple PathProviderPlatform
 void main() {
   group('SyncService - Suite Delta e Fluxos Isolados', _executarSuiteSincronizacaoDelta);
   group('SyncService - Suite Migração, Catálogo e Resiliência', _executarSuiteMigracaoECatalogo);
+  group('SyncService - Temporizador de SyncStatus', _executarSuiteTemporizadorSyncStatus);
+}
+
+void _executarSuiteTemporizadorSyncStatus() {
+  testWidgets(
+    'Deve mudar para justUpdated e depois para updated após 4 segundos',
+    (WidgetTester tester) async {
+      final editor = EditorDeCroqui();
+      final repo = DatasetRepository(editorDeCroqui: editor);
+      final syncService = SyncService(datasetRepository: repo);
+
+      syncService.syncStatus.value = SyncStatus.updating;
+      syncService.setUpdatedStatus();
+      expect(syncService.syncStatus.value, SyncStatus.justUpdated);
+
+      await tester.pump(const Duration(seconds: 1));
+      expect(syncService.syncStatus.value, SyncStatus.justUpdated);
+
+      await tester.pump(const Duration(milliseconds: 3100));
+      expect(syncService.syncStatus.value, SyncStatus.updated);
+    },
+  );
+
+  testWidgets(
+    'Não deve sobrescrever se o status mudar para outra coisa (ex: erro)',
+    (WidgetTester tester) async {
+      final editor = EditorDeCroqui();
+      final repo = DatasetRepository(editorDeCroqui: editor);
+      final syncService = SyncService(datasetRepository: repo);
+
+      syncService.setUpdatedStatus();
+      expect(syncService.syncStatus.value, SyncStatus.justUpdated);
+
+      syncService.syncStatus.value = SyncStatus.error;
+      await tester.pump(const Duration(seconds: 4));
+      expect(syncService.syncStatus.value, SyncStatus.error);
+    },
+  );
+
+  testWidgets(
+    'Deve mudar para noNewUpdates e depois para updated após 4 segundos',
+    (WidgetTester tester) async {
+      final editor = EditorDeCroqui();
+      final repo = DatasetRepository(editorDeCroqui: editor);
+      final syncService = SyncService(datasetRepository: repo);
+
+      syncService.syncStatus.value = SyncStatus.updating;
+      syncService.setUpdatedStatus(noNewUpdates: true);
+      expect(syncService.syncStatus.value, SyncStatus.noNewUpdates);
+
+      await tester.pump(const Duration(seconds: 1));
+      expect(syncService.syncStatus.value, SyncStatus.noNewUpdates);
+
+      await tester.pump(const Duration(milliseconds: 3100));
+      expect(syncService.syncStatus.value, SyncStatus.updated);
+    },
+  );
 }
 
 void _executarSuiteMigracaoECatalogo() {
@@ -171,13 +185,12 @@ void _executarSuiteMigracaoECatalogo() {
       buildSignature: '',
     );
 
-    final fakeRemote = FakeRemoteConfigService();
-    fakeRemote._soft = 11;
+    final remoteReal = criarRemoteConfigRealTeste(softMinVersion: 11).servico;
 
     final tempSyncService = SyncService(
       datasetRepository: datasetRepository,
       storage: storage,
-      remoteConfigService: fakeRemote,
+      remoteConfigService: remoteReal,
     );
 
     await tempSyncService.syncIndex(auto: true);
@@ -229,7 +242,7 @@ void _executarSuiteMigracaoECatalogo() {
           client: ClienteHttpAresta.paraTestes(fakeClient),
         );
 
-        testSyncService.mockIsolateSpawn = (mainFunc, args) async {
+        testSyncService.executorIsolateDownload = (mainFunc, args) async {
           File('${picoDir.path}/compilado.binarypb.tmp')
               .createSync(recursive: true);
           args.sendPort.send(
@@ -351,7 +364,7 @@ void _executarSuiteMigracaoECatalogo() {
           client: ClienteHttpAresta.paraTestes(fakeClient),
         );
 
-        testSyncService.mockIsolateSpawn = (mainFunc, args) async {
+        testSyncService.executorIsolateDownload = (mainFunc, args) async {
           args.sendPort.send(
             DownloadIsolateResult(
               filesToDelete: [],
@@ -425,7 +438,7 @@ void _executarSuiteMigracaoECatalogo() {
           network: SyncNetwork(clienteHttp, Duration.zero),
         );
 
-        testSyncService.mockIsolateSpawn = (mainFunc, args) async {
+        testSyncService.executorIsolateDownload = (mainFunc, args) async {
           args.sendPort.send(
             DownloadIsolateResult(
               filesToDelete: [],
@@ -486,7 +499,7 @@ void _executarSuiteMigracaoECatalogo() {
           storage: storage,
           client: clienteSemThumb,
           network: SyncNetwork(clienteSemThumb, Duration.zero),
-        )..mockIsolateSpawn = testSyncService.mockIsolateSpawn;
+        )..executorIsolateDownload = testSyncService.executorIsolateDownload;
 
         await syncSemThumb.syncIndex(auto: true);
         await syncSemThumb.tarefaMidiasEmSegundoPlano;
@@ -914,7 +927,7 @@ void _executarSuiteMigracaoECatalogo() {
           client: ClienteHttpAresta.paraTestes(_criarClienteSyncBasicoFake(indiceNovo)),
         );
 
-        testSyncService.mockIsolateSpawn = (mainFunc, args) async {
+        testSyncService.executorIsolateDownload = (mainFunc, args) async {
           isolateIniciado = true;
           if (!completerIsolateIniciado.isCompleted) {
             completerIsolateIniciado.complete();
@@ -1331,7 +1344,7 @@ void _executarSuiteMigracaoECatalogo() {
 
         int chamadasIsolate = 0;
         bool simularDivergencia = false;
-        syncService.mockIsolateSpawn = (mainFunc, args) async {
+        syncService.executorIsolateDownload = (mainFunc, args) async {
           chamadasIsolate++;
           args.sendPort.send(
             DownloadIsolateResult(
@@ -1495,7 +1508,7 @@ void _executarSuiteMigracaoECatalogo() {
             storage: storage,
             client: clienteLocal,
             network: SyncNetwork(clienteLocal, Duration.zero),
-          )..mockIsolateSpawn = (mainFunc, args) async {
+          )..executorIsolateDownload = (mainFunc, args) async {
               await downloadIsolateMain(args);
             };
 
@@ -1662,7 +1675,7 @@ void _executarSuiteMigracaoECatalogo() {
             storage: storage,
             client: clienteLocal,
             network: SyncNetwork(clienteLocal, Duration.zero),
-          )..mockIsolateSpawn = (mainFunc, args) async {
+          )..executorIsolateDownload = (mainFunc, args) async {
               await downloadIsolateMain(args);
             };
 
@@ -1783,7 +1796,7 @@ void _executarSuiteMigracaoECatalogo() {
             storage: storage,
             client: clienteLocal,
             network: SyncNetwork(clienteLocal, Duration.zero),
-          )..mockIsolateSpawn = (mainFunc, args) async {
+          )..executorIsolateDownload = (mainFunc, args) async {
               await downloadIsolateMain(args);
             };
 
@@ -1894,7 +1907,7 @@ void _executarSuiteMigracaoECatalogo() {
             storage: storage,
             client: clienteLocal,
             network: SyncNetwork(clienteLocal, Duration.zero),
-          )..mockIsolateSpawn = (mainFunc, args) async {
+          )..executorIsolateDownload = (mainFunc, args) async {
               await downloadIsolateMain(args);
             };
 
@@ -1911,7 +1924,7 @@ void _executarSuiteMigracaoECatalogo() {
 
           // Sem deadlock: downloadCrag falha por hash stale, busca índice fresco sem travar na Fase 2 e conclui!
           final ok = await manualFuture.timeout(const Duration(seconds: 5));
-          final falhasFase2 = await servico.tarefaMidiasEmSegundoPlano!.timeout(
+          final falhasFase2 = await servico.tarefaMidiasEmSegundoPlano.timeout(
             const Duration(seconds: 5),
           );
 
@@ -1975,7 +1988,7 @@ void _executarSuiteMigracaoECatalogo() {
 
           // Simula um isolate que devolve um .tmp inexistente (violação de invariante no commit)
           var forcarTmpAusente = true;
-          servico.mockIsolateSpawn = (mainFunc, args) async {
+          servico.executorIsolateDownload = (mainFunc, args) async {
             final tmpPath = '${picoDir.path}/compilado.binarypb.tmp';
             if (!forcarTmpAusente) {
               await File(tmpPath)
@@ -2164,7 +2177,7 @@ void _executarSuiteMigracaoECatalogo() {
             storage: storage,
             client: clienteLocal,
             network: SyncNetwork(clienteLocal, Duration.zero),
-          )..mockIsolateSpawn = (mainFunc, args) async {
+          )..executorIsolateDownload = (mainFunc, args) async {
               await downloadIsolateMain(args);
             };
 
@@ -2351,7 +2364,7 @@ void _executarSuiteMigracaoECatalogo() {
             storage: storage,
             client: clienteLocal,
             network: SyncNetwork(clienteLocal, Duration.zero),
-          )..mockIsolateSpawn = (mainFunc, args) async {
+          )..executorIsolateDownload = (mainFunc, args) async {
               await downloadIsolateMain(args);
             };
 
@@ -2369,7 +2382,7 @@ void _executarSuiteMigracaoECatalogo() {
           final okManualA = await manualAFuture.timeout(
             const Duration(seconds: 3),
           );
-          final falhasFase2 = await servico.tarefaMidiasEmSegundoPlano!.timeout(
+          final falhasFase2 = await servico.tarefaMidiasEmSegundoPlano.timeout(
             const Duration(seconds: 3),
           );
 
@@ -2642,7 +2655,7 @@ void _executarSuiteMigracaoECatalogo() {
             storage: storage,
             client: clienteLocal,
             network: SyncNetwork(clienteLocal, Duration.zero),
-          )..mockIsolateSpawn = (mainFunc, args) async {
+          )..executorIsolateDownload = (mainFunc, args) async {
               spawnsIsolate++;
               args.sendPort.send(
                 DownloadIsolateResult(
@@ -2757,7 +2770,7 @@ void _executarSuiteMigracaoECatalogo() {
             storage: storage,
             client: clienteLocal,
             network: SyncNetwork(clienteLocal, Duration.zero),
-          )..mockIsolateSpawn = (mainFunc, args) async {
+          )..executorIsolateDownload = (mainFunc, args) async {
               final resumo = ResumoCroqui.fromBuffer(args.newResumoBytes);
               picosTentados.add(resumo.id);
               args.sendPort.send(
@@ -2844,7 +2857,7 @@ void _executarSuiteSincronizacaoDelta() {
         'http://${localServer.address.address}:${localServer.port}/v3';
     repo = DatasetRepository(editorDeCroqui: editor);
     syncService = SyncService(datasetRepository: repo)
-      ..mockIsolateSpawn = (mainFunc, args) async {
+      ..executorIsolateDownload = (mainFunc, args) async {
         await downloadIsolateMain(args);
       };
     mockTelemetry = TelemetriaServiceFake();
@@ -2938,11 +2951,7 @@ void _executarSuiteSincronizacaoDelta() {
 
     tearDown(() async {
       await SyncService.instance?.tarefaMidiasEmSegundoPlano;
-      try {
-        if (tempDir.existsSync()) {
-          tempDir.deleteSync(recursive: true);
-        }
-      } catch (_) {}
+      excluirDiretorioTemporarioSeguro(tempDir);
     });
 
     test('não baixa o croqui de novo se sha256sum é o mesmo', () async {
@@ -2969,7 +2978,7 @@ void _executarSuiteSincronizacaoDelta() {
       final fakeClient = _criarClienteSyncFake(newIndice);
       final syncService =
           SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
-            ..mockIsolateSpawn = (mainFunc, args) async {
+            ..executorIsolateDownload = (mainFunc, args) async {
               await downloadIsolateMain(args);
             };
 
@@ -2997,7 +3006,7 @@ void _executarSuiteSincronizacaoDelta() {
           client: ClienteHttpAresta.paraTestes(fakeClient),
         );
 
-        syncService.mockIsolateSpawn = (mainFunc, args) async {
+        syncService.executorIsolateDownload = (mainFunc, args) async {
           args.sendPort.send(0.5);
           args.sendPort.send(Exception('Isolate crashed'));
         };
@@ -3044,7 +3053,7 @@ void _executarSuiteSincronizacaoDelta() {
           client: ClienteHttpAresta.paraTestes(fakeClient),
         );
 
-        syncService.mockIsolateSpawn = (mainFunc, args) async {
+        syncService.executorIsolateDownload = (mainFunc, args) async {
           // Mocking a successful download isolate result!
           File(
             '${picoDir.path}/$picoId.binarypb.tmp',
@@ -3120,7 +3129,7 @@ void _executarSuiteSincronizacaoDelta() {
       });
       final syncService =
           SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
-            ..mockIsolateSpawn = (mainFunc, args) async {
+            ..executorIsolateDownload = (mainFunc, args) async {
               await downloadIsolateMain(args);
             };
 
@@ -3184,7 +3193,7 @@ void _executarSuiteSincronizacaoDelta() {
       });
       final syncService =
           SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
-            ..mockIsolateSpawn = (mainFunc, args) async {
+            ..executorIsolateDownload = (mainFunc, args) async {
               await downloadIsolateMain(args);
             };
 
@@ -3239,7 +3248,7 @@ void _executarSuiteSincronizacaoDelta() {
       });
       final syncService =
           SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
-            ..mockIsolateSpawn = (mainFunc, args) async {
+            ..executorIsolateDownload = (mainFunc, args) async {
               await downloadIsolateMain(args);
             };
 
@@ -3293,7 +3302,7 @@ void _executarSuiteSincronizacaoDelta() {
         });
         final syncService =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
-              ..mockIsolateSpawn = (mainFunc, args) async {
+              ..executorIsolateDownload = (mainFunc, args) async {
                 await downloadIsolateMain(args);
               };
 
@@ -3392,7 +3401,7 @@ void _executarSuiteSincronizacaoDelta() {
       });
       final syncService =
           SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
-            ..mockIsolateSpawn = (mainFunc, args) async {
+            ..executorIsolateDownload = (mainFunc, args) async {
               await downloadIsolateMain(args);
             };
 
@@ -3468,7 +3477,7 @@ void _executarSuiteSincronizacaoDelta() {
         });
         final syncServiceFake =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
-              ..mockIsolateSpawn = (mainFunc, args) async {
+              ..executorIsolateDownload = (mainFunc, args) async {
                 await downloadIsolateMain(args);
               };
 
@@ -3525,11 +3534,7 @@ void _executarSuiteSincronizacaoDelta() {
       await SyncService.instance?.tarefaMidiasEmSegundoPlano;
       editor.isExperimentalMode.value = false;
       editor.editorUrl.value = null;
-      try {
-        if (tempDir.existsSync()) {
-          tempDir.deleteSync(recursive: true);
-        }
-      } catch (_) {}
+      excluirDiretorioTemporarioSeguro(tempDir);
     });
 
     test(
@@ -3547,7 +3552,7 @@ void _executarSuiteSincronizacaoDelta() {
         });
         final syncService =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
-              ..mockIsolateSpawn = (mainFunc, args) async {
+              ..executorIsolateDownload = (mainFunc, args) async {
                 await downloadIsolateMain(args);
               };
 
@@ -3602,7 +3607,7 @@ void _executarSuiteSincronizacaoDelta() {
         });
         final syncService =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
-              ..mockIsolateSpawn = (mainFunc, args) async {
+              ..executorIsolateDownload = (mainFunc, args) async {
                 await downloadIsolateMain(args);
               };
 
@@ -3657,7 +3662,7 @@ void _executarSuiteSincronizacaoDelta() {
       });
       final syncService =
           SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
-            ..mockIsolateSpawn = (mainFunc, args) async {
+            ..executorIsolateDownload = (mainFunc, args) async {
               await downloadIsolateMain(args);
             };
 
@@ -3706,7 +3711,7 @@ void _executarSuiteSincronizacaoDelta() {
         final fakeClient = _criarClienteSyncFake(newIndice, {});
         final syncService =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
-              ..mockIsolateSpawn = (mainFunc, args) async {
+              ..executorIsolateDownload = (mainFunc, args) async {
                 await downloadIsolateMain(args);
               };
 
@@ -3766,7 +3771,7 @@ void _executarSuiteSincronizacaoDelta() {
 
         final syncService =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(mockClient))
-              ..mockIsolateSpawn = (mainFunc, args) async {
+              ..executorIsolateDownload = (mainFunc, args) async {
                 await downloadIsolateMain(args);
               };
 
@@ -3809,11 +3814,7 @@ void _executarSuiteSincronizacaoDelta() {
 
     tearDown(() async {
       await SyncService.instance?.tarefaMidiasEmSegundoPlano;
-      try {
-        tempDir.deleteSync(recursive: true);
-      } catch (e) {
-        // Ignora erros de deleção no Windows (arquivos em uso, etc)
-      }
+      excluirDiretorioTemporarioSeguro(tempDir);
     });
 
     test(
@@ -3852,7 +3853,7 @@ void _executarSuiteSincronizacaoDelta() {
         });
         final syncService =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
-              ..mockIsolateSpawn = (mainFunc, args) async {
+              ..executorIsolateDownload = (mainFunc, args) async {
                 await downloadIsolateMain(args);
               };
 
@@ -3909,7 +3910,7 @@ void _executarSuiteSincronizacaoDelta() {
         final fakeClient = _criarClienteSyncFake(newIndice);
         final syncService =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
-              ..mockIsolateSpawn = (mainFunc, args) async {
+              ..executorIsolateDownload = (mainFunc, args) async {
                 await downloadIsolateMain(args);
               };
 
@@ -3940,7 +3941,7 @@ void _executarSuiteSincronizacaoDelta() {
         final errorClient = ClienteHttpFake(erroPadrao: const SocketException('Failed host lookup'));
         final syncService =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(errorClient))
-              ..mockIsolateSpawn = (mainFunc, args) async {
+              ..executorIsolateDownload = (mainFunc, args) async {
                 await downloadIsolateMain(args);
               };
 
@@ -4016,7 +4017,7 @@ void _executarSuiteSincronizacaoDelta() {
 
         final syncServiceFake =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
-              ..mockIsolateSpawn = (mainFunc, args) async {
+              ..executorIsolateDownload = (mainFunc, args) async {
                 await downloadIsolateMain(args);
               };
 
@@ -4025,10 +4026,7 @@ void _executarSuiteSincronizacaoDelta() {
 
         // 3. Run sync
         await syncServiceFake.syncIndex();
-      await syncServiceFake.tarefaMidiasEmSegundoPlano;
-        await syncServiceFake.tarefaMidiasEmSegundoPlano;
-        final failed = await (syncServiceFake.tarefaMidiasEmSegundoPlano ??
-            Future.value(<String>[]));
+        final failed = await syncServiceFake.tarefaMidiasEmSegundoPlano;
 
         // 4. Verify that failedPicos is ultimately empty because the bypass succeeded!
         expect(
@@ -4068,11 +4066,7 @@ void _executarSuiteSincronizacaoDelta() {
 
     tearDown(() async {
       await SyncService.instance?.tarefaMidiasEmSegundoPlano;
-      try {
-        if (tempDir.existsSync()) {
-          tempDir.deleteSync(recursive: true);
-        }
-      } catch (_) {}
+      excluirDiretorioTemporarioSeguro(tempDir);
     });
 
     test('deve salvar etag ao baixar indice.binarypb com sucesso', () async {
@@ -4080,7 +4074,7 @@ void _executarSuiteSincronizacaoDelta() {
       final fakeClient = _criarClienteSyncFake(newIndice, {}, 'mock_etag_123');
       final syncServiceFake =
           SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
-            ..mockIsolateSpawn = (mainFunc, args) async {
+            ..executorIsolateDownload = (mainFunc, args) async {
               await downloadIsolateMain(args);
             };
 
@@ -4100,7 +4094,7 @@ void _executarSuiteSincronizacaoDelta() {
         final fakeClient = _criarClienteSyncFake(newIndice, {}, 'mock_etag_123');
         final syncServiceFake =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
-              ..mockIsolateSpawn = (mainFunc, args) async {
+              ..executorIsolateDownload = (mainFunc, args) async {
                 await downloadIsolateMain(args);
               };
 
@@ -4141,7 +4135,7 @@ void _executarSuiteSincronizacaoDelta() {
         final fakeClient = _criarClienteSyncFake(Indice(), {}, 'mock_etag_123');
         final syncServiceFake =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
-              ..mockIsolateSpawn = (mainFunc, args) async {
+              ..executorIsolateDownload = (mainFunc, args) async {
                 await downloadIsolateMain(args);
               };
 
@@ -4188,7 +4182,7 @@ void _executarSuiteSincronizacaoDelta() {
         final fakeClient = _criarClienteSyncFake(Indice(), {}, 'mock_etag_123');
         final syncServiceFake =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
-              ..mockIsolateSpawn = (mainFunc, args) async {
+              ..executorIsolateDownload = (mainFunc, args) async {
                 await downloadIsolateMain(args);
               };
 
@@ -4237,11 +4231,7 @@ void _executarSuiteSincronizacaoDelta() {
 
     tearDown(() async {
       await SyncService.instance?.tarefaMidiasEmSegundoPlano;
-      if (tempDir.existsSync()) {
-        try {
-          tempDir.deleteSync(recursive: true);
-        } catch (_) {}
-      }
+      excluirDiretorioTemporarioSeguro(tempDir);
     });
 
     test('deve baixar o croqui e seus arquivos externos com sucesso', () async {
@@ -4274,7 +4264,7 @@ void _executarSuiteSincronizacaoDelta() {
       repo = DatasetRepository(editorDeCroqui: editor);
       final syncServiceFake =
           SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(client))
-            ..mockIsolateSpawn = (mainFunc, args) async {
+            ..executorIsolateDownload = (mainFunc, args) async {
               await downloadIsolateMain(args);
             };
 
@@ -4317,7 +4307,7 @@ void _executarSuiteSincronizacaoDelta() {
       repo = DatasetRepository(editorDeCroqui: editor);
       final syncServiceFake =
           SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(client))
-            ..mockIsolateSpawn = (mainFunc, args) async {
+            ..executorIsolateDownload = (mainFunc, args) async {
               await downloadIsolateMain(args);
             };
 
@@ -4369,7 +4359,7 @@ void _executarSuiteSincronizacaoDelta() {
         repo = DatasetRepository(editorDeCroqui: editor);
         final syncServiceFake =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(client))
-              ..mockIsolateSpawn = (mainFunc, args) async {
+              ..executorIsolateDownload = (mainFunc, args) async {
                 await downloadIsolateMain(args);
               };
 
@@ -4407,7 +4397,7 @@ void _executarSuiteSincronizacaoDelta() {
       repo = DatasetRepository(editorDeCroqui: editor);
       final syncServiceFake =
           SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(client))
-            ..mockIsolateSpawn = (mainFunc, args) async {
+            ..executorIsolateDownload = (mainFunc, args) async {
               await downloadIsolateMain(args);
             };
 
@@ -4452,7 +4442,7 @@ void _executarSuiteSincronizacaoDelta() {
       repo = DatasetRepository(editorDeCroqui: editor);
       final syncServiceFake =
           SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(client))
-            ..mockIsolateSpawn = (mainFunc, args) async {
+            ..executorIsolateDownload = (mainFunc, args) async {
               await downloadIsolateMain(args);
             };
 
@@ -4510,7 +4500,7 @@ void _executarSuiteSincronizacaoDelta() {
       repo = DatasetRepository(editorDeCroqui: editor);
       final syncServiceFake =
           SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(client))
-            ..mockIsolateSpawn = (mainFunc, args) async {
+            ..executorIsolateDownload = (mainFunc, args) async {
               await downloadIsolateMain(args);
             };
 
@@ -4565,7 +4555,7 @@ void _executarSuiteSincronizacaoDelta() {
         repo = DatasetRepository(editorDeCroqui: editor);
         final syncServiceFake =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(client))
-              ..mockIsolateSpawn = (mainFunc, args) async {
+              ..executorIsolateDownload = (mainFunc, args) async {
                 await downloadIsolateMain(args);
               };
 
@@ -4615,7 +4605,7 @@ void _executarSuiteSincronizacaoDelta() {
         repo = DatasetRepository(editorDeCroqui: editor);
         final syncServiceFake =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(client))
-              ..mockIsolateSpawn = (mainFunc, args) async {
+              ..executorIsolateDownload = (mainFunc, args) async {
                 await downloadIsolateMain(args);
               };
 
@@ -4684,7 +4674,7 @@ void _executarSuiteSincronizacaoDelta() {
         repo = DatasetRepository(editorDeCroqui: editor);
         final syncServiceFake =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(client))
-              ..mockIsolateSpawn = (mainFunc, args) async {
+              ..executorIsolateDownload = (mainFunc, args) async {
                 await downloadIsolateMain(args);
               };
 
@@ -4794,7 +4784,7 @@ void _executarSuiteSincronizacaoDelta() {
       });
 
       final syncService = SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(client))
-        ..mockIsolateSpawn = (mainFunc, args) async {
+        ..executorIsolateDownload = (mainFunc, args) async {
           await downloadIsolateMain(args);
         };
 
@@ -4823,7 +4813,7 @@ void _executarSuiteSincronizacaoDelta() {
     });
   });
 
-  group('quantidadeCroquisBaixadosAtualizadosNoUltimoSync Tests', () {
+  group('SyncService - Contagem de Croquis Atualizados no Último Sync', () {
     late Directory tempDir;
 
     setUp(() {
@@ -4835,11 +4825,7 @@ void _executarSuiteSincronizacaoDelta() {
 
     tearDown(() async {
       await SyncService.instance?.tarefaMidiasEmSegundoPlano;
-      try {
-        if (tempDir.existsSync()) {
-          tempDir.deleteSync(recursive: true);
-        }
-      } catch (_) {}
+      excluirDiretorioTemporarioSeguro(tempDir);
     });
 
     test(
@@ -4887,7 +4873,7 @@ void _executarSuiteSincronizacaoDelta() {
 
         final syncService =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
-              ..mockIsolateSpawn = (mainFunc, args) async {
+              ..executorIsolateDownload = (mainFunc, args) async {
                 await downloadIsolateMain(args);
               };
 
@@ -4930,7 +4916,7 @@ void _executarSuiteSincronizacaoDelta() {
         final fakeClient = _criarClienteSyncFake(newIndice);
         final syncService =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
-              ..mockIsolateSpawn = (mainFunc, args) async {
+              ..executorIsolateDownload = (mainFunc, args) async {
                 await downloadIsolateMain(args);
               };
 
@@ -4952,7 +4938,7 @@ void _executarSuiteSincronizacaoDelta() {
         final fakeClient = _criarClienteSyncFake(Indice(), {}, 'mock_etag_123');
         final syncService =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
-              ..mockIsolateSpawn = (mainFunc, args) async {
+              ..executorIsolateDownload = (mainFunc, args) async {
                 await downloadIsolateMain(args);
               };
 
@@ -5022,7 +5008,7 @@ void _executarSuiteSincronizacaoDelta() {
 
         final syncService =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
-              ..mockIsolateSpawn = (mainFunc, args) async {
+              ..executorIsolateDownload = (mainFunc, args) async {
                 await downloadIsolateMain(args);
               };
 
@@ -5115,7 +5101,7 @@ void _executarSuiteSincronizacaoDelta() {
 
         final syncService =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
-              ..mockIsolateSpawn = (mainFunc, args) async {
+              ..executorIsolateDownload = (mainFunc, args) async {
                 await downloadIsolateMain(args);
               };
 
@@ -5164,7 +5150,7 @@ void _executarSuiteSincronizacaoDelta() {
         });
         final syncService =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
-              ..mockIsolateSpawn = (mainFunc, args) async {
+              ..executorIsolateDownload = (mainFunc, args) async {
                 await downloadIsolateMain(args);
               };
 
@@ -5238,7 +5224,7 @@ void _executarSuiteSincronizacaoDelta() {
 
         final syncService =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
-              ..mockIsolateSpawn = (mainFunc, args) async {
+              ..executorIsolateDownload = (mainFunc, args) async {
                 await downloadIsolateMain(args);
               };
 
@@ -5329,7 +5315,7 @@ void _executarSuiteSincronizacaoDelta() {
 
         final syncService =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
-              ..mockIsolateSpawn = (mainFunc, args) async {
+              ..executorIsolateDownload = (mainFunc, args) async {
                 await downloadIsolateMain(args);
               };
 
@@ -5364,7 +5350,7 @@ void _executarSuiteSincronizacaoDelta() {
         final fakeClient = _criarClienteSyncFake(localIndice, {}, 'etag_coalesce');
         final syncService =
             SyncService(datasetRepository: repo, client: ClienteHttpAresta.paraTestes(fakeClient))
-              ..mockIsolateSpawn = (mainFunc, args) async {
+              ..executorIsolateDownload = (mainFunc, args) async {
                 await downloadIsolateMain(args);
               };
 
@@ -5401,7 +5387,7 @@ void _executarSuiteSincronizacaoDelta() {
             SyncService(
               datasetRepository: repo,
               client: ClienteHttpAresta.paraTestes(statusClient),
-            )..mockIsolateSpawn = (mainFunc, args) async {
+            )..executorIsolateDownload = (mainFunc, args) async {
               await downloadIsolateMain(args);
             };
 
@@ -5446,7 +5432,7 @@ void _executarSuiteSincronizacaoDelta() {
             SyncService(
               datasetRepository: repo,
               client: ClienteHttpAresta.paraTestes(status404Client),
-            )..mockIsolateSpawn = (mainFunc, args) async {
+            )..executorIsolateDownload = (mainFunc, args) async {
               await downloadIsolateMain(args);
             };
 
@@ -5496,7 +5482,7 @@ void _executarSuiteSincronizacaoDelta() {
         final sync = SyncService(
           datasetRepository: repo,
           client: ClienteHttpAresta.paraTestes(fakeClient),
-        )..mockIsolateSpawn = (mainFunc, args) async {
+        )..executorIsolateDownload = (mainFunc, args) async {
             await downloadIsolateMain(args);
           };
 
@@ -5567,7 +5553,7 @@ void _executarSuiteSincronizacaoDelta() {
         final sync = SyncService(
           datasetRepository: repo,
           client: ClienteHttpAresta.paraTestes(fakeClient),
-        )..mockIsolateSpawn = (mainFunc, args) async {
+        )..executorIsolateDownload = (mainFunc, args) async {
             await downloadIsolateMain(args);
           };
 
@@ -5647,7 +5633,7 @@ void _executarSuiteSincronizacaoDelta() {
         final syncOk = SyncService(
           datasetRepository: repo,
           client: ClienteHttpAresta.paraTestes(fakeClientOk),
-        )..mockIsolateSpawn = (mainFunc, args) async {
+        )..executorIsolateDownload = (mainFunc, args) async {
             await downloadIsolateMain(args);
           };
 
@@ -5673,7 +5659,7 @@ void _executarSuiteSincronizacaoDelta() {
         final syncFail = SyncService(
           datasetRepository: repo,
           client: ClienteHttpAresta.paraTestes(fakeClientFail),
-        )..mockIsolateSpawn = (mainFunc, args) async {
+        )..executorIsolateDownload = (mainFunc, args) async {
             await downloadIsolateMain(args);
           };
 
@@ -5691,9 +5677,9 @@ void _executarSuiteSincronizacaoDelta() {
           contains('Gravatá Fase 2'),
         );
 
-        // Caso 3: URL base vazia e falha inesperada em readETag no _executarSyncIndex
+        // Caso 3: URL base vazia (modo experimental sem URL) e falha inesperada em readETag no _executarSyncIndex
         SyncService.baseUrlOverride = null;
-        final editorSemBase = _EditorSemUrlBase();
+        final editorSemBase = EditorDeCroqui()..isExperimentalMode.value = true;
         final repoSemBase = DatasetRepository(editorDeCroqui: editorSemBase);
         addTearDown(repoSemBase.repositorioCatalogo.fechar);
         final syncSemBase = SyncService(
@@ -5703,9 +5689,12 @@ void _executarSuiteSincronizacaoDelta() {
         );
         expect(await syncSemBase.syncIndex(auto: false), isEmpty);
 
+        // Arquivo .etag com bytes UTF-8 inválidos dispara FileSystemException real em SyncStorage.readETag
+        final caminhoEtagCorrompido =
+            '${repo.editorDeCroqui.indicePath(tempDir.path)}.etag';
+        await File(caminhoEtagCorrompido).writeAsBytes(const [0xFF, 0xFE, 0xFD]);
         final syncFalhaStorage = SyncService(
           datasetRepository: repo,
-          storage: const _StorageComErroReadEtag(),
           client: ClienteHttpAresta.paraTestes(fakeClientOk),
           registrarComoInstanciaGlobal: false,
         );
@@ -5713,21 +5702,148 @@ void _executarSuiteSincronizacaoDelta() {
         expect(syncFalhaStorage.syncStatus.value, equals(SyncStatus.error));
       },
     );
+
+    test(
+      'isNetworkDisabled assume buildNumber 0 quando PackageInfo falha e _atualizarIndiceBypassEmMemoria usa activeBaseUrl quando baseUrlOverride é nulo',
+      () async {
+        // 1. Falha de PackageInfo.fromPlatform -> _cachedBuildNumber = 0 (< softMinVersion 1)
+        const canalPackageInfo = MethodChannel(
+          'dev.fluttercommunity.plus/package_info',
+        );
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(
+              canalPackageInfo,
+              (_) async => throw PlatformException(code: 'PKG_ERR'),
+            );
+        addTearDown(() {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(canalPackageInfo, null);
+        });
+
+        final syncPkgErro = SyncService(
+          datasetRepository: repo,
+          remoteConfigService: criarRemoteConfigRealTeste(
+            softMinVersion: 1,
+          ).servico,
+          registrarComoInstanciaGlobal: false,
+        );
+        expect(await syncPkgErro.isNetworkDisabled(), isTrue);
+
+        // 2. Divergência SHA-256 durante Fase 2 em andamento com baseUrlOverride == null
+        SyncService.baseUrlOverride = null;
+        final fase2Travada = Completer<void>();
+        final fase2Iniciou = Completer<void>();
+
+        final indiceV1 = Indice(
+          croquis: [
+            ResumoCroqui(
+              id: 'pico_bg',
+              nome: 'Pico BG',
+              caminhoRelativo: 'picos/pico_bg.binarypb',
+              checksumSha256Croqui: 'hash_v2_bg',
+            ),
+            ResumoCroqui(
+              id: 'pico_manual',
+              nome: 'Pico Manual',
+              caminhoRelativo: 'picos/pico_manual.binarypb',
+              checksumSha256Croqui: 'hash_stale',
+            ),
+          ],
+        );
+        final indiceV2 = Indice(
+          croquis: [
+            ResumoCroqui(
+              id: 'pico_manual',
+              nome: 'Pico Manual',
+              caminhoRelativo: 'picos/pico_manual.binarypb',
+              checksumSha256Croqui: 'hash_fresco',
+            ),
+          ],
+        );
+
+        // Cria arquivo local antigo de pico_bg para acionar a Fase 2 durante syncIndex
+        final pastaBg = Directory('${editor.downloadsPath(tempDir.path)}/pico_bg')
+          ..createSync(recursive: true);
+        File('${pastaBg.path}/pico_bg.binarypb').writeAsBytesSync([1, 2, 3]);
+        final indiceAntigo = Indice(
+          croquis: [
+            ResumoCroqui(
+              id: 'pico_bg',
+              nome: 'Pico BG',
+              checksumSha256Croqui: 'hash_v1_bg',
+            ),
+          ],
+        );
+        File(editor.indicePath(tempDir.path))
+          ..parent.createSync(recursive: true)
+          ..writeAsBytesSync(indiceAntigo.writeToBuffer());
+
+        var chamouBypass = false;
+        final cliente = ClienteHttpAresta.paraTestes(
+          ClienteHttpFake(
+            manipulador: (req) async {
+              if (req.url.query.contains('t=')) {
+                chamouBypass = true;
+                return http.Response.bytes(indiceV2.writeToBuffer(), 200);
+              }
+              return http.Response.bytes(indiceV1.writeToBuffer(), 200);
+            },
+          ),
+        );
+        final syncBypass = SyncService(
+          datasetRepository: repo,
+          client: cliente,
+          network: SyncNetwork(cliente, Duration.zero),
+          registrarComoInstanciaGlobal: false,
+        );
+        var tentativasManual = 0;
+        syncBypass.executorIsolateDownload = (_, args) async {
+          final resumo = ResumoCroqui.fromBuffer(args.newResumoBytes);
+          if (resumo.id == 'pico_bg') {
+            if (!fase2Iniciou.isCompleted) fase2Iniciou.complete();
+            await fase2Travada.future;
+            args.sendPort.send(
+              DownloadIsolateResult(
+                filesToDelete: const [],
+                filesToRename: const {},
+              ),
+            );
+            return;
+          }
+          tentativasManual++;
+          if (tentativasManual == 1) {
+            args.sendPort.send(
+              DownloadIsolateResult(
+                filesToDelete: const [],
+                filesToRename: const {},
+                error: 'SHA mismatch',
+                teveDivergenciaIntegridade: true,
+              ),
+            );
+          } else {
+            args.sendPort.send(
+              DownloadIsolateResult(
+                filesToDelete: const [],
+                filesToRename: const {},
+              ),
+            );
+          }
+        };
+
+        await syncBypass.syncIndex(auto: false);
+        await fase2Iniciou.future;
+
+        final okManual = await syncBypass.downloadCrag(
+          indiceV1.croquis.last,
+        );
+        fase2Travada.complete();
+        await syncBypass.tarefaMidiasEmSegundoPlano;
+
+        expect(chamouBypass, isTrue);
+        expect(okManual, isTrue);
+      },
+    );
   });
-}
-
-class _EditorSemUrlBase extends EditorDeCroqui {
-  @override
-  String get activeBaseUrl => '';
-}
-
-class _StorageComErroReadEtag extends SyncStorage {
-  const _StorageComErroReadEtag();
-
-  @override
-  Future<String?> readETag(String localEtagPath) async {
-    throw const FileSystemException('Falha de leitura ETag simulada');
-  }
 }
 
 ClienteHttpFake _criarClienteSyncBasicoFake(

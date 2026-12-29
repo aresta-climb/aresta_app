@@ -12,19 +12,15 @@ import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
 import 'package:frontend/pages/sobre_time.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
-import 'package:frontend/services/firebase/remote_config.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/widgets/fundo_campo_estrelas.dart';
 import 'package:frontend/widgets/sobre_time/secao_creditos_mantenedores_croqui.dart';
+import '../fakes/fabrica_servicos_reais_teste.dart';
 import '../fakes/telemetria_service_fake.dart';
 import '../fakes/plataforma_lancador_url_fake.dart';
 
-class _RemoteConfigFake extends Fake implements RemoteConfigService {
-  @override
-  String get discordCommunityUrl => 'https://discord.gg/NT9uSKJWYs';
-}
 void main() {
   late TelemetriaServiceFake telemetria;
   late PlataformaLancadorUrlFake launcher;
@@ -34,7 +30,10 @@ void main() {
     TelemetryService.instance = telemetria;
     launcher = PlataformaLancadorUrlFake();
     UrlLauncherPlatform.instance = launcher;
-    RemoteConfigService.instance = _RemoteConfigFake();
+    criarRemoteConfigRealTeste(
+      discordCommunityUrl: 'https://discord.gg/NT9uSKJWYs',
+      instalarComoInstanciaGlobal: true,
+    );
   });
 
   /// Monta a página com movimento reduzido para que o céu estrelado não impeça o `pumpAndSettle`.

@@ -190,6 +190,24 @@ abstract final class VerificadorInvariantesServidorSmoke {
     );
   }
 
+  /// Arma [quantidade] falhas HTTP 503 consecutivas na fila de interações do micro-servidor de CI.
+  static Future<void> armarFalhaProximaEscritaFila(
+    ConfiguracaoSmokeCi configuracao, {
+    int quantidade = 1,
+  }) async {
+    final resp = await ClienteHttpAresta.instancia.post(
+      configuracao.uriBase.replace(
+        path: '/__smoke__/falhar-proxima-escrita-fila',
+      ),
+      headers: const <String, String>{'Content-Type': 'application/json'},
+      body: jsonEncode(<String, dynamic>{'quantidade': quantidade}),
+    );
+    exigirInvariante(
+      resp.statusCode == 200,
+      'Falha ao armar simulação offline 503 no ServidorSmokeCi.',
+    );
+  }
+
   /// Verifica que consultas `GET` anônimas à tabela bruta de interações retornam `HTTP 401`.
   static Future<void> validarGetAnonimoInteracoesBloqueado(
     ConfiguracaoSmokeCi configuracao,
@@ -348,6 +366,18 @@ abstract final class VerificadorInvariantesServidorSmoke {
         servicoAutenticacao.obterPerfil().estaEmCarenciaExclusao,
         'Portão bloqueante não persistiu em disco após reinicialização offline.',
       );
+
+      await pilotoUi.tocarPorKey('btn_sair_conta_exclusao_agendada');
+      await pilotoUi.aguardarAusenciaPorKey('pagina_conta_exclusao_agendada');
+      await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');
+      exigirInvariante(
+        !servicoAutenticacao.estaAutenticado &&
+            datasetRepo.isPicoDownloaded(idCroquiSmoke) &&
+            await previsaoOfflinePreservada.exists() &&
+            await comunidadeOfflinePreservada.exists(),
+        'Sair da conta offline pelo portão de carência deve encerrar sessão preservando croquis baixados.',
+      );
+      etapas.add('sair_conta_offline_portao_carencia_ui');
     } finally {
       await configurarModoOfflineServidor(configuracao, false);
     }
@@ -366,6 +396,10 @@ abstract final class VerificadorInvariantesServidorSmoke {
     );
     etapas.add('portao_carencia_persistido_offline_ui');
 
+    await pilotoUi.tocarPorKey('btn_nav_perfil');
+    await pilotoUi.aguardarElementoPorKey('btn_login_google');
+    await pilotoUi.tocarPorKey('btn_login_google');
+    await pilotoUi.aguardarElementoPorKey('pagina_conta_exclusao_agendada');
     await pilotoUi.tocarPorKey('btn_cancelar_exclusao_agendada');
     await pilotoUi.aguardarAusenciaPorKey('pagina_conta_exclusao_agendada');
     await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');

@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../fakes/provedor_imagem_teste_fake.dart';
 import 'package:frontend/widgets/mapa_thumbnail.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
@@ -97,11 +98,7 @@ void main() {
   });
 
   tearDown(() async {
-    try {
-      if (await tempDir.exists()) {
-        await tempDir.delete(recursive: true);
-      }
-    } catch (_) {}
+    excluirDiretorioTemporarioSeguro(tempDir);
   });
 
   testWidgets(
@@ -238,7 +235,7 @@ void main() {
     await tester.pump();
   });
 
-  group('resolveMapImageProvider & resolveImagePathProvider Downsampling Tests', () {
+  group('Provedores de Miniatura de Mapa - Redução de Resolução', () {
     test('resolveMapImageProvider aplica larguraAlvo padrão de 400', () async {
       final mapa = Mapa()..caminhoImagemMapa = 'https://cdn.arestaclimb.com/mapa.webp';
       final provider = await resolveMapImageProvider('pico_teste', mapa);
@@ -463,7 +460,7 @@ void main() {
               body: MapaThumbnail(
                 mapas: [mapa],
                 cragId: 'crag_teste',
-                imageProviderOverride: const ProvedorImagemComFalha(),
+                imageProviderOverride: const ProvedorImagemTesteFake.comFalha(),
               ),
             ),
           ),
@@ -496,7 +493,7 @@ void main() {
                   child: MapaThumbnail(
                     mapas: [mapaVertical],
                     cragId: 'crag1',
-                    imageProviderOverride: const ProvedorImagemComFalha(),
+                    imageProviderOverride: const ProvedorImagemTesteFake.comFalha(),
                   ),
                 ),
               ),
@@ -524,7 +521,7 @@ void main() {
                   child: MapaThumbnail(
                     mapas: [mapaPanoramico],
                     cragId: 'crag1',
-                    imageProviderOverride: const ProvedorImagemComFalha(),
+                    imageProviderOverride: const ProvedorImagemTesteFake.comFalha(),
                   ),
                 ),
               ),
@@ -539,29 +536,6 @@ void main() {
       },
     );
   });
-}
-
-/// Provedor de imagem simulado para testes que dispara erro assíncrono de rede na carga.
-class ProvedorImagemComFalha extends ImageProvider<ProvedorImagemComFalha> {
-  const ProvedorImagemComFalha();
-
-  @override
-  Future<ProvedorImagemComFalha> obtainKey(ImageConfiguration configuration) {
-    return SynchronousFuture<ProvedorImagemComFalha>(this);
-  }
-
-  @override
-  ImageStreamCompleter loadImage(
-    ProvedorImagemComFalha key,
-    ImageDecoderCallback decode,
-  ) {
-    final completer = OneFrameImageStreamCompleter(
-      Future<ImageInfo>.error(
-        const SocketException('Failed host lookup: serving.arestaclimb.com'),
-      ),
-    );
-    return completer;
-  }
 }
 
 

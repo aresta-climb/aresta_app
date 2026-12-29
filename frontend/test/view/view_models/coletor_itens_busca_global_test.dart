@@ -9,6 +9,7 @@ import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/view/view_models/coletor_itens_busca_global.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import '../../fakes/path_provider_platform_fake.dart';
 
 void main() {
   sqfliteFfiInit();
@@ -30,11 +31,7 @@ void main() {
 
   tearDown(() async {
     await repo.repositorioCatalogo.fechar();
-    if (dirTemp.existsSync()) {
-      try {
-        dirTemp.deleteSync(recursive: true);
-      } catch (_) {}
-    }
+    excluirDiretorioTemporarioSeguro(dirTemp);
   });
 
   test('coleta e mescla catalogo.db, sessão online Protobuf (grupo, setor, modalidades) e resumos sem duplicar slugs', () async {

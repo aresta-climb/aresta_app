@@ -239,9 +239,6 @@ class _DialogoEditarPerfilState extends State<DialogoEditarPerfil> {
         ControladorIdiomaApp.instancia.notificadorIdioma,
       ]),
       builder: (context, _) {
-        final provedorImagem = construirProvedorAvatarPerfil(
-          _viewModel.fotoUrlExibida,
-        );
         final emOnboarding = _viewModel.modoOnboardingPrimeiroLogin;
 
         return AlertDialog(
@@ -273,17 +270,13 @@ class _DialogoEditarPerfilState extends State<DialogoEditarPerfil> {
                           TextButton.icon(
                             key: const Key('btn_alterar_foto_dialogo'),
                             onPressed: _viewModel.selecionarNovaFoto,
-                            icon: CircleAvatar(
+                            icon: AvatarPerfilSeguro(
+                              avatarUrl: _viewModel.fotoUrlExibida,
                               radius: 20,
                               backgroundColor: cores.caveShadow,
-                              backgroundImage: provedorImagem,
-                              child: provedorImagem == null
-                                  ? Icon(
-                                      Icons.camera_alt_rounded,
-                                      color: cores.chalkWhite,
-                                      size: 18,
-                                    )
-                                  : null,
+                              iconeFallback: Icons.camera_alt_rounded,
+                              tamanhoIconeFallback: 18,
+                              corIconeFallback: cores.chalkWhite,
                             ),
                             label: Text(
                               context.textos.perfil.alterarFoto,

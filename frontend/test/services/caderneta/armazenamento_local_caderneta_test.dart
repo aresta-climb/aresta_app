@@ -11,7 +11,7 @@ import 'package:frontend/services/caderneta/armazenamento_local_caderneta.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../fakes/app_logger_fake.dart';
-import '../autenticacao/armazenamento_seguro_sessao_fake.dart';
+import '../../fakes/armazenamento_seguro_sessao_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

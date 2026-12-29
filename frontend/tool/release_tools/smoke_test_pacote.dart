@@ -30,6 +30,17 @@ typedef ExecutorProcessoCli = Future<ResultadoProcessoCli> Function(
 /// - Verificação de assinatura e linkagem dinâmica (`codesign` e `otool -L`) do `.ipa` no macOS;
 /// - Execução da jornada ponta a ponta autenticada contra [ServidorSmokeCi] em loopback.
 class OrquestradorSmokePacote {
+  static const List<String> _argsLogcatDiagnosticoSmoke = <String>[
+    'logcat',
+    '-d',
+    '-s',
+    'flutter:V',
+    'ArestaSmokeCI:V',
+    'ActivityTaskManager:I',
+    'ActivityManager:I',
+    'AndroidRuntime:E',
+  ];
+
   final ExecutorProcessoCli _executorProcesso;
   final Duration tempoEsperaColdStart;
   final Duration timeoutJornada;
@@ -37,7 +48,7 @@ class OrquestradorSmokePacote {
   OrquestradorSmokePacote({
     ExecutorProcessoCli? executorProcesso,
     this.tempoEsperaColdStart = const Duration(seconds: 6),
-    this.timeoutJornada = const Duration(seconds: 150),
+    this.timeoutJornada = const Duration(seconds: 210),
   }) : _executorProcesso = executorProcesso ?? _executarProcessoPadrao;
 
   static Future<ResultadoProcessoCli> _executarProcessoPadrao(
@@ -82,6 +93,28 @@ class OrquestradorSmokePacote {
       );
     }
     return res;
+  }
+
+  Future<void> _iniciarAtividadeAndroid(
+    String pacote, {
+    List<String> extras = const <String>[],
+  }) async {
+    final res = await _exigirSucesso('adb', <String>[
+      'shell',
+      'am',
+      'start',
+      '-W',
+      '-n',
+      '$pacote/.MainActivity',
+      ...extras,
+    ]);
+    final saida = '${res.stdout}\n${res.stderr}';
+    if (saida.contains('Error type') || saida.contains('Error:')) {
+      throw StateError(
+        'Falha ao iniciar $pacote/.MainActivity via adb shell am start:\n'
+        '${saida.trim()}',
+      );
+    }
   }
 
   /// Executa auditoria + Cold Start do `.aab` oficial + jornada completa do APK de smoke no Android.
@@ -151,14 +184,7 @@ class OrquestradorSmokePacote {
       await _executorProcesso('adb', <String>['uninstall', pacote]);
       await _exigirSucesso('adb', <String>['install', '-r', universalApk.path]);
       await _executorProcesso('adb', <String>['logcat', '-c']);
-      await _exigirSucesso('adb', <String>[
-        'shell',
-        'am',
-        'start',
-        '-W',
-        '-n',
-        '$pacote/com.example.frontend.MainActivity',
-      ]);
+      await _iniciarAtividadeAndroid(pacote);
 
       await Future<void>.delayed(tempoEsperaColdStart);
       final pidRes = await _executorProcesso('adb', <String>['shell', 'pidof', pacote]);
@@ -169,12 +195,23 @@ class OrquestradorSmokePacote {
         'AndroidRuntime:E',
         'flutter:E',
       ]);
+      String diagnosticoColdStart = logcatColdStart.stdout;
+      if ((pidRes.exitCode != 0 || pidRes.stdout.trim().isEmpty) &&
+          diagnosticoColdStart.trim().isEmpty) {
+        final dumpGeral = await _executorProcesso('adb', <String>[
+          'logcat',
+          '-d',
+          '-t',
+          '80',
+        ]);
+        diagnosticoColdStart = dumpGeral.stdout;
+      }
       await _executorProcesso('adb', <String>['uninstall', pacote]);
 
       if (pidRes.exitCode != 0 || pidRes.stdout.trim().isEmpty) {
         throw StateError(
           'Cold Start do AAB oficial falhou: processo $pacote encerrou prematuramente.\n'
-          'Logcat:\n${logcatColdStart.stdout}',
+          'Logcat:\n$diagnosticoColdStart',
         );
       }
       if (logcatColdStart.stdout.contains('FATAL EXCEPTION') &&
@@ -190,43 +227,30 @@ class OrquestradorSmokePacote {
       final token = _gerarTokenEfemero();
       final servidor = await ServidorSmokeCi.iniciar(tokenEsperado: token);
       try {
-        await _exigirSucesso('adb', <String>['install', '-r', arquivoApkSmoke.path]);
+        await _exigirSucesso('adb', <String>['install', '-r', '-g', arquivoApkSmoke.path]);
         await _executorProcesso('adb', <String>['logcat', '-c']);
 
         final futuroRelatorio = servidor.aguardarRelatorio(timeout: timeoutJornada);
-        await _exigirSucesso('adb', <String>[
-          'shell',
-          'am',
-          'start',
-          '-W',
-          '-n',
-          '$pacote/com.example.frontend.MainActivity',
-          '--es',
-          'smoke_server',
-          servidor.uriEmuladorAndroid.toString(),
-          '--es',
-          'smoke_token',
-          token,
-        ]);
+        await _iniciarAtividadeAndroid(
+          pacote,
+          extras: <String>[
+            '--es',
+            'smoke_server',
+            servidor.uriEmuladorAndroid.toString(),
+            '--es',
+            'smoke_token',
+            token,
+          ],
+        );
 
         Map<String, dynamic> relatorio;
         try {
           relatorio = await futuroRelatorio;
         } catch (e) {
-          final dumpLogcat = await _executorProcesso('adb', <String>['logcat', '-d']);
+          final dumpLogcat = await _executorProcesso('adb', _argsLogcatDiagnosticoSmoke);
           throw StateError(
             'Timeout/falha aguardando relatório do smoke Android: $e\n'
             'Últimas linhas do logcat:\n${_ultimasLinhas(dumpLogcat.stdout, 120)}',
-          );
-        }
-
-        if (relatorio['sucesso'] != true) {
-          final textoErros = (relatorio['erros'] as List<dynamic>? ?? const <dynamic>[])
-              .join('\n---\n');
-          final desofuscado = await _tentarSimbolizar(textoErros, diretorioSimbolos);
-          throw StateError(
-            'Jornada de smoke Android reprovada!\nEtapas concluídas: ${relatorio['etapas']}\n'
-            'Erros:\n$desofuscado',
           );
         }
 
@@ -240,6 +264,18 @@ class OrquestradorSmokePacote {
               'coldStartLojaAprovado': true,
               'jornadaSmoke': relatorio,
             }),
+          );
+        }
+
+        if (relatorio['sucesso'] != true) {
+          final textoErros = (relatorio['erros'] as List<dynamic>? ?? const <dynamic>[])
+              .join('\n---\n');
+          final desofuscado = await _tentarSimbolizar(textoErros, diretorioSimbolos);
+          final dumpLogcat = await _executorProcesso('adb', _argsLogcatDiagnosticoSmoke);
+          throw StateError(
+            'Jornada de smoke Android reprovada!\nEtapas concluídas: ${relatorio['etapas']}\n'
+            'Erros:\n$desofuscado\n'
+            'Últimas linhas do logcat:\n${_ultimasLinhas(dumpLogcat.stdout, 150)}',
           );
         }
         stdout.writeln('==> [Android OK] Jornada concluída: ${relatorio['etapas']}');

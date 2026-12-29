@@ -32,11 +32,7 @@ void main() {
 
   tearDown(() async {
     await repositorio.fechar();
-    if (dirTemp.existsSync()) {
-      try {
-        dirTemp.deleteSync(recursive: true);
-      } catch (_) {}
-    }
+    excluirDiretorioTemporarioSeguro(dirTemp);
   });
 
   group('RepositorioCatalogo', () {

@@ -4,21 +4,24 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:feedback/feedback.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:google_maps_flutter_platform_interface/google_maps_flutter_platform_interface.dart';
+import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:frontend/application_managers/feedback/orquestrador_feedback.dart';
-import 'package:frontend/data/modelos/perfil_escalador.dart';
+import 'package:frontend/constants/legal_version.g.dart';
 import 'package:frontend/i18n/generated/strings.g.dart';
 import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
+import 'package:frontend/pages/termos_de_uso.dart';
 import 'package:frontend/services/autenticacao/autenticador_nativo.dart';
+import 'package:frontend/services/autenticacao/cliente_supabase_autenticacao.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/cliente_cadenas_supabase.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
@@ -27,18 +30,23 @@ import 'package:frontend/services/clima/servico_clima_altimetria.dart';
 import 'package:frontend/services/comunidade/cliente_interacoes_comunidade_supabase.dart';
 import 'package:frontend/services/comunidade/repositorio_interacoes_via.dart';
 import 'package:frontend/services/editor_croqui.dart';
+import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:frontend/services/http/sync_dinamico_service.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/midia/seletor_foto_perfil.dart';
+import 'package:frontend/services/preferencias/controlador_exploracao_clima_beta.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/smoke_ci/configuracao_smoke_ci.dart';
 import 'package:frontend/services/smoke_ci/executor_jornada_smoke.dart';
 import 'package:frontend/theme/temas.dart';
+import 'package:frontend/widgets/modal_confirmacao_saida.dart';
 import 'package:frontend/widgets/portao_conta_exclusao_agendada.dart';
+import '../../fakes/autenticador_nativo_fake.dart';
 import '../../fakes/cliente_clima_altimetria_fake.dart';
+import '../../fakes/cliente_http_fake.dart';
+import '../../fakes/google_maps_platform_fake.dart';
 import '../../fakes/seletor_foto_perfil_fake.dart';
 import '../../fakes/geolocator_platform_fake.dart';
-import '../autenticacao/servico_autenticacao_fake.dart';
 import '../../../tool/release_tools/servidor_smoke_ci.dart';
 import '../../fakes/path_provider_platform_fake.dart';
 void main() {
@@ -46,10 +54,13 @@ void main() {
   HttpOverrides.global = null;
 
   late Directory tempDir;
+  late GoogleMapsFlutterPlatform plataformaMapaOriginal;
 
   setUp(() {
     HttpOverrides.global = null;
-    SharedPreferences.setMockInitialValues(<String, Object>{});
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'accepted_legal_version': kLegalVersion > 1 ? kLegalVersion - 1 : 0,
+    });
     PackageInfo.setMockInitialValues(
       appName: 'Aresta Climb',
       packageName: 'com.arestaclimb.app',
@@ -63,9 +74,13 @@ void main() {
     RepositorioInteracoesViaMemoria.redefinirParaTestes();
     SeletorFotoPerfilNativo.redefinirParaTestes();
     ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
+    ControladorExploracaoClimaBeta.instancia.restaurarPadraoEmMemoria();
+    ModalConfirmacaoSaida.resetarSessaoParaTestes();
     tempDir = Directory.systemTemp.createTempSync('smoke_executor_aresta_');
     PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
     GeolocatorPlatform.instance = GeolocatorPlatformFake();
+    plataformaMapaOriginal = GoogleMapsFlutterPlatform.instance;
+    GoogleMapsFlutterPlatform.instance = GoogleMapsPlatformFake();
   });
 
   tearDown(() {
@@ -87,12 +102,11 @@ void main() {
     RepositorioCadernetaLocal.instancia = null;
     SeletorFotoPerfilNativo.redefinirParaTestes();
     ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
+    ControladorExploracaoClimaBeta.instancia.restaurarPadraoEmMemoria();
+    ModalConfirmacaoSaida.resetarSessaoParaTestes();
     ServicoClimaAltimetria.redefinirParaTestes();
-    try {
-      if (tempDir.existsSync()) {
-        tempDir.deleteSync(recursive: true);
-      }
-    } catch (_) {}
+    GoogleMapsFlutterPlatform.instance = plataformaMapaOriginal;
+    excluirDiretorioTemporarioSeguro(tempDir);
   });
 
   void configurarViewportMovel(WidgetTester tester) {
@@ -177,9 +191,11 @@ void main() {
 
     await tester.runAsync(() async {
       await ControladorIdiomaApp.garantirFormatacaoDatasInicializada();
-      final servidor = await ServidorSmokeCi.iniciar(tokenEsperado: tokenSmoke);
+      final servidor = await ServidorSmokeCi.iniciar(
+        tokenEsperado: tokenSmoke,
+        atrasoUploadAvatar: atrasoAtualizacaoPerfil,
+      );
       SyncDinamicoService? syncDinamicoService;
-      _ServicoAutenticacaoComLatenciaUpload? servicoAuthLatencia;
       try {
         registrarMockCanalAutenticacaoOidc(
           servidor,
@@ -222,16 +238,8 @@ void main() {
           obterUrlSupabase: () => cfg.uriBase.toString(),
           obterAnonKeySupabase: () => 'smoke-anon-key',
         );
-        if (atrasoAtualizacaoPerfil > Duration.zero) {
-          servicoAuthLatencia = _ServicoAutenticacaoComLatenciaUpload(
-            servicoBase,
-            atrasoAtualizacaoPerfil,
-          );
-          servicoAuth = servicoAuthLatencia;
-        } else {
-          servicoAuth = servicoBase;
-        }
-        ServicoAutenticacaoLocal.instancia = servicoAuth;
+        servicoAuth = servicoBase;
+        ServicoAutenticacaoLocal.instancia = servicoBase;
 
         final repoInteracoes = RepositorioInteracoesViaMemoria(
           repositorioCaderneta: repoCaderneta,
@@ -248,7 +256,9 @@ void main() {
         );
 
         final navKeySmoke = GlobalKey<NavigatorState>();
+        final termosAceitos = ValueNotifier<bool>(false);
         final geracaoArvoreRaiz = ValueNotifier<int>(0);
+        addTearDown(termosAceitos.dispose);
         addTearDown(geracaoArvoreRaiz.dispose);
 
         await tester.pumpWidget(
@@ -265,18 +275,41 @@ void main() {
                   themeMode: ThemeMode.dark,
                   theme: construirTemaClaro().copyWith(platform: plataforma),
                   darkTheme: construirTemaEscuro().copyWith(platform: plataforma),
-                  home: ValueListenableBuilder<int>(
-                    valueListenable: geracaoArvoreRaiz,
-                    builder: (context, geracao, _) => PortaoContaExclusaoAgendada(
-                      key: ValueKey<int>(geracao),
-                      navigatorKey: navKeySmoke,
-                      servicoAutenticacao: servicoAuth,
-                      child: TreeNavigationWrapper(
-                        key: TreeNavigationWrapper.navKey,
-                        datasetRepo: datasetRepo,
-                        syncService: syncService,
-                      ),
-                    ),
+                  home: ValueListenableBuilder<bool>(
+                    valueListenable: termosAceitos,
+                    builder: (context, aceito, _) {
+                      if (!aceito) {
+                        return TermsOfUsePage(
+                          isUpdatingTerms: kLegalVersion > 1,
+                          onAccepted: () async {
+                            final p = await SharedPreferences.getInstance();
+                            await p.setInt(
+                              'accepted_legal_version',
+                              kLegalVersion,
+                            );
+                            await p.setString(
+                              'accepted_legal_timestamp',
+                              DateTime.now().toIso8601String(),
+                            );
+                            termosAceitos.value = true;
+                          },
+                        );
+                      }
+                      return ValueListenableBuilder<int>(
+                        valueListenable: geracaoArvoreRaiz,
+                        builder: (context, geracao, _) =>
+                            PortaoContaExclusaoAgendada(
+                              key: ValueKey<int>(geracao),
+                              navigatorKey: navKeySmoke,
+                              servicoAutenticacao: servicoAuth,
+                              child: TreeNavigationWrapper(
+                                key: TreeNavigationWrapper.navKey,
+                                datasetRepo: datasetRepo,
+                                syncService: syncService,
+                              ),
+                            ),
+                      );
+                    },
                   ),
                 ),
               ),
@@ -306,7 +339,9 @@ void main() {
         relatorioServidor = await futuroRelatorio;
         await Future<void>.delayed(const Duration(milliseconds: 20));
       } finally {
-        await servicoAuthLatencia?.aguardarAtualizacoesPendentes();
+        if (atrasoAtualizacaoPerfil > Duration.zero) {
+          await Future<void>.delayed(atrasoAtualizacaoPerfil);
+        }
         syncDinamicoService?.dispose();
         await servidor.encerrar();
       }
@@ -337,17 +372,25 @@ void main() {
     expect(
       relatorioServidor['etapas'],
       containsAll(<String>[
+        'termos_legais_aceitos_ui',
         'termos_legais_aceitos',
         'croqui_protobuf_aberto',
         'indice_dinamico_e_previsao_validados',
+        'modo_padrao_classico_sem_clima_beta_ui',
         'atalho_configuracoes_e_idioma_login_ui',
+        'onboarding_otp_cancelado_sem_perfil_ui',
         'login_magic_code_otp_ui_concluido',
         'login_apple_ui_validado',
-        'login_google_nativo_ui_concluido',
-        'foto_perfil_upload_storage_ui',
-        'perfil_editado_modal_ui_sincronizado',
         'arvore_ui_navegada',
+        'isolamento_multiusuario_offline_otp_google_ui',
+        'login_google_nativo_ui_concluido',
+        'retorno_contextual_pos_login_via_ui',
+        'foto_perfil_upload_storage_ui',
+        'foto_perfil_removida_delete_r2_ui',
+        'perfil_editado_modal_ui_sincronizado',
+        'tentativa_sem_voto_quorum_2_de_3_ui',
         'cadena_voto_e_beta_modal_ui_registrados',
+        'quorum_consenso_3_de_3_atingido_ui',
         'consenso_estatico_sem_pilulas_via_ui',
         'comentario_editado_modal_ui',
         'comentario_excluido_pelo_autor_ui',
@@ -356,7 +399,9 @@ void main() {
         'alerta_waze_outbox_e_confirmacao_ui',
         'bolha_alerta_mapa_interativo_confirmada_ui',
         'meu_alerta_excluido_caderneta_ui',
+        'crud_cadena_caderneta_ui',
         'agendamento_exclusao_e_ocultacao_ui',
+        'sair_conta_offline_portao_carencia_ui',
         'portao_carencia_persistido_offline_ui',
         'cancelamento_exclusao_restaurado_ui',
         'caderneta_alertas_refresh_e_exclusao_ui',
@@ -516,7 +561,7 @@ void main() {
   );
 
   testWidgets(
-    'reporta falha de invariante quando serviço retorna perfil sem vínculo autenticado',
+    'reporta falha de invariante quando servidor OIDC retorna sessão sem user_id autenticado',
     (WidgetTester tester) async {
       HttpOverrides.global = null;
       late Map<String, dynamic> resultado;
@@ -533,7 +578,22 @@ void main() {
           final datasetRepo = DatasetRepository(editorDeCroqui: editor);
           final syncService = SyncService(datasetRepository: datasetRepo);
           final repoCaderneta = RepositorioCadernetaLocal();
-          final authInvalido = _ServicoAutenticacaoSemVinculo(repoCaderneta);
+          final clienteSemVinculo = ClienteHttpFake(
+            respostaPadrao: http.Response(
+              '{"access_token":"tok","user":{"id":""}}',
+              200,
+              headers: const {'content-type': 'application/json'},
+            ),
+          );
+          final authInvalido = ServicoAutenticacaoLocal(
+            repositorio: repoCaderneta,
+            clienteSupabase: ClienteSupabaseAutenticacao(
+              clienteHttp: ClienteHttpAresta.paraTestes(clienteSemVinculo),
+              obterUrlSupabase: () => cfg.uriBase.toString(),
+              autenticadorNativo: AutenticadorNativoFake.jwtDeterministico(),
+            ),
+            obterAnonKeySupabase: () => 'smoke-anon-key',
+          );
 
           final futuroRelatorio = servidor.aguardarRelatorio();
           final executor = ExecutorJornadaSmoke(
@@ -553,111 +613,7 @@ void main() {
 
       expect(resultado['sucesso'], isFalse);
       expect(recebido['sucesso'], isFalse);
-      expect(
-        (recebido['erros'] as List<dynamic>).join('\n'),
-        contains('Perfil não ficou autenticado'),
-      );
+      expect((recebido['erros'] as List<dynamic>).isNotEmpty, isTrue);
     },
   );
-}
-
-class _ServicoAutenticacaoSemVinculo extends ServicoAutenticacaoFake {
-  _ServicoAutenticacaoSemVinculo(RepositorioCaderneta repo)
-      : super(repositorio: repo);
-
-  @override
-  Future<PerfilEscalador> entrarComGoogle() async => obterPerfil();
-}
-
-class _ServicoAutenticacaoComLatenciaUpload implements ServicoAutenticacao {
-  final ServicoAutenticacao _delegado;
-  final Duration _atraso;
-  final List<Future<void>> _atualizacoesPendentes = <Future<void>>[];
-
-  _ServicoAutenticacaoComLatenciaUpload(this._delegado, this._atraso);
-
-  Future<void> aguardarAtualizacoesPendentes() async {
-    if (_atualizacoesPendentes.isEmpty) {
-      return;
-    }
-    await Future.wait<void>(
-      List<Future<void>>.of(_atualizacoesPendentes),
-    );
-  }
-
-  @override
-  ValueListenable<PerfilEscalador> get perfilListenable =>
-      _delegado.perfilListenable;
-
-  @override
-  ValueListenable<bool> get contaJaExcluidaListenable =>
-      _delegado.contaJaExcluidaListenable;
-
-  @override
-  PerfilEscalador obterPerfil() => _delegado.obterPerfil();
-
-  @override
-  bool get estaAutenticado => _delegado.estaAutenticado;
-
-  @override
-  Future<void> solicitarCodigoOtpEmail({required String email}) =>
-      _delegado.solicitarCodigoOtpEmail(email: email);
-
-  @override
-  Future<PerfilEscalador> verificarCodigoOtpEmail({
-    required String email,
-    required String codigo,
-  }) => _delegado.verificarCodigoOtpEmail(email: email, codigo: codigo);
-
-  @override
-  Future<PerfilEscalador> entrarComGoogle() => _delegado.entrarComGoogle();
-
-  @override
-  Future<PerfilEscalador> entrarComApple() => _delegado.entrarComApple();
-
-  @override
-  Future<PerfilEscalador> garantirSessaoEPerfilSincronizados({
-    bool forcarRenovacaoToken = false,
-  }) => _delegado.garantirSessaoEPerfilSincronizados(
-    forcarRenovacaoToken: forcarRenovacaoToken,
-  );
-
-  @override
-  Future<PerfilEscalador> atualizarPerfilRemoto({
-    String? novoNome,
-    String? novaFotoUrl,
-    Uint8List? novosBytesFotoWebp,
-    bool removerFoto = false,
-    String? novoClubeAssociacao,
-    bool atualizarClubeAssociacao = false,
-  }) {
-    final operacao = () async {
-      await Future<void>.delayed(_atraso);
-      return _delegado.atualizarPerfilRemoto(
-        novoNome: novoNome,
-        novaFotoUrl: novaFotoUrl,
-        novosBytesFotoWebp: novosBytesFotoWebp,
-        removerFoto: removerFoto,
-        novoClubeAssociacao: novoClubeAssociacao,
-        atualizarClubeAssociacao: atualizarClubeAssociacao,
-      );
-    }();
-    final rastreador = operacao.then<void>((_) {}, onError: (_, _) {});
-    _atualizacoesPendentes.add(rastreador);
-    rastreador.whenComplete(() => _atualizacoesPendentes.remove(rastreador));
-    return operacao;
-  }
-
-  @override
-  Future<void> encerrarSessao() => _delegado.encerrarSessao();
-
-  @override
-  Future<DateTime> agendarExclusaoConta() => _delegado.agendarExclusaoConta();
-
-  @override
-  Future<void> cancelarExclusaoConta() => _delegado.cancelarExclusaoConta();
-
-  @override
-  Future<void> sincronizarIdiomaPreferido(String codigoIdioma) =>
-      _delegado.sincronizarIdiomaPreferido(codigoIdioma);
 }

@@ -36,7 +36,7 @@ class DummyMapaInterativo extends StatelessWidget {
 }
 
 void main() {
-  group('MapasCarrosselPage Tests', () {
+  group('MapasCarrosselPage - Carrossel de Mapas', () {
     testWidgets('Renders properly with multiple maps', (tester) async {
       final pico = Pico()..nome = 'Pico Teste';
 

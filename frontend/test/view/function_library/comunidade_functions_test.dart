@@ -414,6 +414,35 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         expect(find.byType(SnackBar), findsOneWidget);
+
+        // Exercita fechamento pelo botão CANCELAR e estado com link vazio (botão desabilitado)
+        await tester.pumpWidget(
+          buildTestableWidget(
+            Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () => showLinkOverlay(
+                    context,
+                    title: 'Canal Sem Link',
+                    link: '',
+                    iconData: Icons.forum,
+                    iconColor: Colors.grey,
+                  ),
+                  child: const Text('Abrir Sem Link'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Abrir Sem Link'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('Canal Sem Link'), findsOneWidget);
+
+        await tester.tap(find.text('FECHAR'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('Canal Sem Link'), findsNothing);
       });
 
       testWidgets('showLinkOverlay fecha pelo botão FECHAR e renderiza botão desabilitado quando link está vazio', (tester) async {

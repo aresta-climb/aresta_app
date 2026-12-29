@@ -501,11 +501,17 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
         ...paginasEmpilhadas,
       ];
 
-      conteudoNavegacao = Navigator(
-        pages: pages,
-        onDidRemovePage: (page) {
-          treeController.goBack();
-        },
+      // Desabilita animações Hero no Navigator aninhado para impedir que o Hero interno
+      // de SnackBar (ScaffoldMessenger) voe para rotas imperativas no rootNavigator
+      // (como showSearch) e quebre _HeroFlight.divert se a pilha subjacente mudar.
+      conteudoNavegacao = HeroMode(
+        enabled: false,
+        child: Navigator(
+          pages: pages,
+          onDidRemovePage: (page) {
+            treeController.goBack();
+          },
+        ),
       );
     }
 

@@ -8,9 +8,7 @@ import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
 import 'package:frontend/pages/grupo.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
-import 'package:frontend/services/editor_croqui.dart';
-import 'package:frontend/services/http/sync_service.dart';
-import 'package:frontend/services/repositorio_dataset.dart';
+import 'package:frontend/i18n/generated/strings.g.dart';
 import 'package:frontend/widgets/painel_filtros_indice.dart';
 import 'package:frontend/widgets/barra_ordenacao_exploracao.dart';
 import 'package:frontend/widgets/card_indice_escalada.dart';
@@ -19,6 +17,7 @@ import 'package:frontend/widgets/compartilhamento/modal_compartilhamento_entidad
 import 'package:frontend/services/gerenciador_filtros_croqui.dart';
 import 'package:frontend/utils/filtro_grau_escalada.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
+import '../fakes/fabrica_servicos_reais_teste.dart';
 import '../fakes/servico_compartilhamento_fake.dart';
 import '../fakes/telemetria_service_fake.dart';
 
@@ -502,12 +501,15 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
-      final repo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
-      addTearDown(repo.repositorioCatalogo.fechar);
-      final sync = SyncService(
-        datasetRepository: repo,
-        registrarComoInstanciaGlobal: false,
-      );
+      final bundle = (await tester.runAsync(
+        () => criarSyncEDatasetReaisTeste(
+          prefixoDir: 'grupo_test_',
+          registrarComoInstanciaGlobal: false,
+        ),
+      ))!;
+      addTearDown(bundle.limpar);
+      final repo = bundle.datasetRepo;
+      final sync = bundle.syncService;
 
       final via = Escalada(
         uid: 'uid_via_g1',
@@ -626,6 +628,95 @@ void main() {
       await tester.tap(find.byType(CardIndiceEscalada).first);
       await tester.pump();
       expect(ctrl.currentNode, isA<ViaNode>());
+    },
+  );
+
+  testWidgets(
+    'GrupoPage inclui modalidade Outras, ordena setores por mediana de grau com desempate alfabético e exibe estado vazio na aba de modalidade filtrada',
+    (tester) async {
+      final grupoVariado = Grupo()
+        ..nome = 'Grupo Ordenação Grau'
+        ..setores.addAll([
+          ArquivoSetor()
+            ..conteudo = (Setor()
+              ..nome = 'Setor Beta'
+              ..escaladas.addAll([
+                Escalada()
+                  ..viaEsportiva = (ViaEsportiva()
+                    ..nome = 'Via Dura'
+                    ..dificuldade = GrauVia_GrauVia.BR_8A),
+                Escalada(), // sem modalidade -> 'Outras'
+              ])),
+          ArquivoSetor()
+            ..conteudo = (Setor()
+              ..nome = 'Setor Alfa'
+              ..escaladas.add(
+                Escalada()
+                  ..viaEsportiva = (ViaEsportiva()
+                    ..nome = 'Via Igual'
+                    ..dificuldade = GrauVia_GrauVia.BR_8A),
+              )),
+          ArquivoSetor()
+            ..conteudo = (Setor()
+              ..nome = 'Setor Fácil'
+              ..escaladas.add(
+                Escalada()
+                  ..viaEsportiva = (ViaEsportiva()
+                    ..nome = 'Via Leve'
+                    ..dificuldade = GrauVia_GrauVia.BR_5),
+              )),
+        ]);
+
+      GerenciadorFiltrosCroqui.instance.atualizarFiltros(
+        'crag_grupo_grau',
+        const EstadoFiltrosUnificado(
+          tipoOrdenacao: TipoOrdenacaoExploracao.grau,
+          direcaoCrescente: true,
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: GrupoPage(grupo: grupoVariado, cragId: 'crag_grupo_grau'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Ordem crescente por grau com desempate alfabético: Setor Fácil -> Setor Alfa -> Setor Beta
+      final yFacil = tester.getTopLeft(find.text('Setor Fácil')).dy;
+      final yAlfa = tester.getTopLeft(find.text('Setor Alfa')).dy;
+      final yBeta = tester.getTopLeft(find.text('Setor Beta')).dy;
+      expect(yFacil, lessThan(yAlfa));
+      expect(yAlfa, lessThan(yBeta));
+
+      // Ordem decrescente por grau
+      GerenciadorFiltrosCroqui.instance.atualizarFiltros(
+        'crag_grupo_grau',
+        const EstadoFiltrosUnificado(
+          tipoOrdenacao: TipoOrdenacaoExploracao.grau,
+          direcaoCrescente: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(find.text('Setor Alfa')).dy,
+        lessThan(tester.getTopLeft(find.text('Setor Fácil')).dy),
+      );
+
+      // Filtra por conquistador inexistente e alterna para aba Esportivas para exibir estado vazio
+      GerenciadorFiltrosCroqui.instance.atualizarFiltros(
+        'crag_grupo_grau',
+        const EstadoFiltrosUnificado(conquistadores: {'Conquistador Inexistente'}),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('Esportivas'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(t.pico.setorNenhumaEscaladaFiltrosAtuais),
+        findsOneWidget,
+      );
     },
   );
 }

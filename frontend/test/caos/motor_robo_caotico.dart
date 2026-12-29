@@ -9,7 +9,9 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:frontend/main.dart' show kSentryDsn;
 import 'package:frontend/navigation/funcoes_navegacao.dart';
 import 'package:frontend/pages/caderneta.dart';
+import 'package:frontend/pages/conta_exclusao_agendada.dart';
 import 'package:frontend/pages/mapa_interativo.dart';
+import 'package:frontend/pages/termos_de_uso.dart';
 import 'package:frontend/pages/via.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
@@ -85,6 +87,12 @@ class MetricasCoberturaCampanha {
   /// Quantidade de mutações efetivas disparadas em cadenas ou interações comunitárias.
   final int interacoesMutadas;
 
+  /// Quantidade de sessões/passos que montaram o portão bloqueante de carência (`PaginaContaExclusaoAgendada`).
+  final int portaoCarenciaVisitado;
+
+  /// Quantidade de aceites de `TermsOfUsePage` concluídos na campanha.
+  final int termosAceitos;
+
   /// Cria o snapshot imutável de métricas de cobertura da campanha.
   const MetricasCoberturaCampanha({
     this.loginOtpConcluido = 0,
@@ -92,6 +100,8 @@ class MetricasCoberturaCampanha {
     this.mapaInterativoVisitado = 0,
     this.cadernetaVisitada = 0,
     this.interacoesMutadas = 0,
+    this.portaoCarenciaVisitado = 0,
+    this.termosAceitos = 0,
   });
 
   /// Retorna os identificadores dos marcos obrigatórios que permaneceram zerados.
@@ -101,9 +111,11 @@ class MetricasCoberturaCampanha {
     if (mapaInterativoVisitado <= 0) 'mapaInterativoVisitado',
     if (cadernetaVisitada <= 0) 'cadernetaVisitada',
     if (interacoesMutadas <= 0) 'interacoesMutadas',
+    if (portaoCarenciaVisitado <= 0) 'portaoCarenciaVisitado',
+    if (termosAceitos <= 0) 'termosAceitos',
   ];
 
-  /// Indica se todos os cinco marcos obrigatórios de campanhas longas foram atingidos.
+  /// Indica se todos os sete marcos obrigatórios de campanhas longas foram atingidos.
   bool get cumpriuMetasCampanhaLonga => marcosPendentes.isEmpty;
 }
 
@@ -113,6 +125,8 @@ class _AcumuladorCoberturaCaos {
   int mapaInterativoVisitado = 0;
   int cadernetaVisitada = 0;
   int interacoesMutadas = 0;
+  int portaoCarenciaVisitado = 0;
+  int termosAceitos = 0;
 
   void inspecionarTelasVisiveis() {
     if (find.byType(ViaPage, skipOffstage: true).evaluate().isNotEmpty) {
@@ -127,6 +141,12 @@ class _AcumuladorCoberturaCaos {
     if (find.byType(CadernetaPage, skipOffstage: true).evaluate().isNotEmpty) {
       cadernetaVisitada++;
     }
+    if (find
+        .byType(PaginaContaExclusaoAgendada, skipOffstage: true)
+        .evaluate()
+        .isNotEmpty) {
+      portaoCarenciaVisitado++;
+    }
   }
 
   MetricasCoberturaCampanha consolidar() => MetricasCoberturaCampanha(
@@ -135,6 +155,8 @@ class _AcumuladorCoberturaCaos {
     mapaInterativoVisitado: mapaInterativoVisitado,
     cadernetaVisitada: cadernetaVisitada,
     interacoesMutadas: interacoesMutadas,
+    portaoCarenciaVisitado: portaoCarenciaVisitado,
+    termosAceitos: termosAceitos,
   );
 }
 
@@ -168,10 +190,20 @@ class RelatorioCampanhaRobo {
     this.exigiuMetasCobertura = false,
   });
 
+  /// Indica se a campanha deixou marcos funcionais obrigatórios sem cobertura.
+  bool get teveFalhaCobertura =>
+      exigiuMetasCobertura && !cobertura.cumpriuMetasCampanhaLonga;
+
   /// Indica se a campanha encontrou algum crash ou deixou marcos obrigatórios sem cobertura.
-  bool get teveInconformidade =>
-      falhasUnicas.isNotEmpty ||
-      (exigiuMetasCobertura && !cobertura.cumpriuMetasCampanhaLonga);
+  bool get teveInconformidade => falhasUnicas.isNotEmpty || teveFalhaCobertura;
+
+  /// Indica se o job de CI deve falhar ao término da campanha.
+  ///
+  /// No modo de campanha contínua diária (`modoCampanhaContinua: true`), crashes
+  /// já reportados ao Sentry não falham o CI — reservando a falha do job para
+  /// descumprimento das metas de cobertura funcional ou erros de infraestrutura/Sentry.
+  bool deveFalharCi({required bool modoCampanhaContinua}) =>
+      modoCampanhaContinua ? teveFalhaCobertura : teveInconformidade;
 
   /// Formata um resumo legível com todas as falhas e métricas de cobertura para console/CI.
   String formatarResumoConsolidado() {
@@ -184,7 +216,9 @@ class RelatorioCampanhaRobo {
         'Via=${cobertura.viaVisitada} | '
         'Mapa=${cobertura.mapaInterativoVisitado} | '
         'Caderneta=${cobertura.cadernetaVisitada} | '
-        'Mutações=${cobertura.interacoesMutadas}',
+        'Mutações=${cobertura.interacoesMutadas} | '
+        'Carência=${cobertura.portaoCarenciaVisitado} | '
+        'Termos=${cobertura.termosAceitos}',
       )
       ..writeln('Falhas únicas encontradas: ${falhasUnicas.length}');
 
@@ -248,11 +282,12 @@ class MotorRoboCaotico {
   /// Limite máximo de execuções de replay durante o shrinking por busca binária.
   final int maxTentativasShrinking;
 
-  /// Strings de fuzzing usadas para testar campos de busca e formulários (incluindo OTP e e-mail).
+  /// Strings de fuzzing usadas para testar campos de busca e formulários (incluindo OTP, e-mail e confirmação de exclusão).
   static final List<String> _entradasTextoFuzz = <String>[
     '',
     ' ',
     'cipó',
+    'Escalador Caos',
     'escalador@arestaclimb.com',
     '123456',
     '000000',
@@ -331,7 +366,9 @@ class MotorRoboCaotico {
           RepositorioInteracoesViaMemoria.instancia.alteracoesListenable.value;
       qtdCadenas =
           RepositorioCadernetaLocal.instancia.cadenasNotifier.value.length;
-    } catch (_) {}
+    } on Object {
+      return (autenticado, versaoInteracoes, qtdCadenas);
+    }
     return (autenticado, versaoInteracoes, qtdCadenas);
   }
 
@@ -381,6 +418,9 @@ class MotorRoboCaotico {
       final antes = acumuladorCobertura != null
           ? _capturarSnapshotMutavelSeguro()
           : null;
+      final termosVisivelAntes = acumuladorCobertura != null
+          ? find.byType(TermsOfUsePage, skipOffstage: true).evaluate().isNotEmpty
+          : false;
 
       final falhaPasso = await _executarPasso(passo);
       if (falhaPasso != null) {
@@ -415,6 +455,10 @@ class MotorRoboCaotico {
         }
         if (depois.$2 != antes.$2 || depois.$3 != antes.$3) {
           acumuladorCobertura.interacoesMutadas++;
+        }
+        if (termosVisivelAntes &&
+            find.byType(TermsOfUsePage, skipOffstage: true).evaluate().isEmpty) {
+          acumuladorCobertura.termosAceitos++;
         }
       }
     }
@@ -494,6 +538,9 @@ class MotorRoboCaotico {
     }
 
     cronometro.stop();
+    if (reportarAoSentry) {
+      await _finalizarSentryCampanha();
+    }
     return RelatorioCampanhaRobo(
       totalSessoesExecutadas: sessoesExecutadas,
       duracaoTotal: cronometro.elapsed,
@@ -600,6 +647,11 @@ class MotorRoboCaotico {
     return receita;
   }
 
+  static const String _kGitShaCaos = String.fromEnvironment('GIT_SHA');
+  static const String _kGitCommitDataCaos = String.fromEnvironment(
+    'GIT_COMMIT_DATA',
+  );
+
   /// Garante que o Sentry e o [AppLogger] estejam liberados em tempo real durante toda a campanha.
   Future<void> _garantirSentryInicializadoParaCampanha() async {
     final logger = AppLogger.instance;
@@ -614,8 +666,39 @@ class MotorRoboCaotico {
             options.dsn = kSentryDsn;
             options.environment = 'robo_caotico';
           });
+          if (!Sentry.isEnabled) {
+            throw StateError(
+              'Falha Fail-Fast: Sentry não foi inicializado durante campanha do Robô Caótico.',
+            );
+          }
+          await Sentry.configureScope((scope) {
+            scope.setTag('origem_crash', 'robo_caotico');
+            if (_kGitShaCaos.isNotEmpty) {
+              scope.setTag('git_sha', _kGitShaCaos);
+            }
+            if (_kGitCommitDataCaos.isNotEmpty) {
+              scope.setTag('git_commit_data', _kGitCommitDataCaos);
+            }
+          });
         }
         logger.ignorarAmbienteDeTestesOverride = true;
+      }, _HttpOverridesRedeRealCaos());
+    });
+  }
+
+  /// Drena deterministicamente todos os envelopes Sentry pendentes ao encerrar a campanha.
+  Future<void> _finalizarSentryCampanha() async {
+    final logger = AppLogger.instance;
+    if (logger.runtimeType != AppLogger ||
+        logger.sentryCaptureOverride != null) {
+      return;
+    }
+    await tester.runAsync(() async {
+      await HttpOverrides.runWithHttpOverrides(() async {
+        await logger.aguardarEnviosSentryPendentes();
+        if (Sentry.isEnabled) {
+          await Sentry.close();
+        }
       }, _HttpOverridesRedeRealCaos());
     });
   }
@@ -624,7 +707,7 @@ class MotorRoboCaotico {
   ///
   /// Quando executado com a instância real de [AppLogger] dentro do `flutter test`,
   /// utiliza `tester.runAsync` e restaura o `HttpClient` real para que o pacote `sentry`
-  /// consiga transmitir o evento via HTTPS para o servidor do Sentry.
+  /// consiga transmitir o evento via HTTPS e aguarda o flush determinístico antes de retornar.
   Future<void> _enviarCrashParaSentry({
     required ReceitaCrashRobo receita,
     required Object excecao,
@@ -652,10 +735,7 @@ class MotorRoboCaotico {
     await tester.runAsync(() async {
       await HttpOverrides.runWithHttpOverrides(() async {
         if (!Sentry.isEnabled) {
-          await Sentry.init((options) {
-            options.dsn = kSentryDsn;
-            options.environment = 'robo_caotico';
-          });
+          await _garantirSentryInicializadoParaCampanha();
         }
         final anterior = logger.ignorarAmbienteDeTestesOverride;
         logger.ignorarAmbienteDeTestesOverride = true;
@@ -666,7 +746,7 @@ class MotorRoboCaotico {
             stackTrace: stackTrace,
             contextosExtras: contextos,
           );
-          await Future<void>.delayed(const Duration(milliseconds: 500));
+          await logger.aguardarEnviosSentryPendentes();
         } finally {
           logger.ignorarAmbienteDeTestesOverride = anterior;
         }
@@ -691,8 +771,49 @@ class MotorRoboCaotico {
     final usarPumpAndSettle = random.nextDouble() >= 0.45;
     final pumpMs = usarPumpAndSettle ? null : (50 + random.nextInt(301));
 
-    // Enfileira sequência coordenada de passos elementares para Magic Code OTP quando na LoginPage
+    // Enfileira sequências coordenadas de passos elementares compatíveis com ddmin
     if (filaPassosPlanejados != null) {
+      if (_existeChaveVisivel('checkbox_aceite_termos') &&
+          _existeChaveVisivel('btn_aceitar_termos') &&
+          random.nextDouble() < 0.70) {
+        filaPassosPlanejados.addAll(<PassoRobo>[
+          const PassoRobo(
+            acao: TipoAcaoRobo.tap,
+            alvo: SeletorAlvoRobo.porKey('checkbox_aceite_termos'),
+          ),
+          PassoRobo(
+            acao: TipoAcaoRobo.tap,
+            alvo: const SeletorAlvoRobo.porKey('btn_aceitar_termos'),
+            pumpAndSettle: usarPumpAndSettle,
+            pumpMs: pumpMs,
+          ),
+        ]);
+        return filaPassosPlanejados.removeAt(0);
+      }
+      if (_existeChaveVisivel('pagina_excluir_conta') &&
+          _existeChaveVisivel('checkbox_ciencia_exclusao_conta') &&
+          _existeChaveVisivel('campo_confirmacao_exclusao_conta') &&
+          _existeChaveVisivel('btn_confirmar_exclusao_conta') &&
+          random.nextDouble() < 0.55) {
+        filaPassosPlanejados.addAll(<PassoRobo>[
+          const PassoRobo(
+            acao: TipoAcaoRobo.tap,
+            alvo: SeletorAlvoRobo.porKey('checkbox_ciencia_exclusao_conta'),
+          ),
+          const PassoRobo(
+            acao: TipoAcaoRobo.digitarTexto,
+            alvo: SeletorAlvoRobo.porKey('campo_confirmacao_exclusao_conta'),
+            textoDigitado: 'Escalador Caos',
+          ),
+          PassoRobo(
+            acao: TipoAcaoRobo.tap,
+            alvo: const SeletorAlvoRobo.porKey('btn_confirmar_exclusao_conta'),
+            pumpAndSettle: usarPumpAndSettle,
+            pumpMs: pumpMs,
+          ),
+        ]);
+        return filaPassosPlanejados.removeAt(0);
+      }
       if (_existeChaveVisivel('campo_login_email') &&
           _existeChaveVisivel('btn_enviar_codigo_otp') &&
           random.nextDouble() < 0.45) {

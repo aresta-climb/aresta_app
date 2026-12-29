@@ -21,11 +21,7 @@ void main() {
   });
 
   tearDownAll(() async {
-    try {
-      if (tempDir.existsSync()) {
-        await tempDir.delete(recursive: true);
-      }
-    } catch (_) {}
+    excluirDiretorioTemporarioSeguro(tempDir);
   });
 
   // Bytes válidos de PNG de 1x1 pixel transparente
@@ -47,7 +43,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  group('OfflineMarkdown Tests', () {
+  group('Markdown Offline - Renderização e Mídia', () {
     testWidgets('didUpdateWidget não expurga cache quando data e cragId forem idênticos', (
       WidgetTester tester,
     ) async {

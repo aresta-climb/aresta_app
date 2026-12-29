@@ -213,6 +213,38 @@ void main() {
         }
       });
 
+      const diretoriosTransversaisPermitidos = <String>{
+        'architecture',
+        'fakes',
+        'caos',
+        'integration',
+        'smoke_ci',
+        'tool',
+        'legal',
+        'protobuf',
+      };
+      final testesOrfaos = <String>[];
+      for (final arquivoTeste in listarArquivosDart('test')) {
+        final caminhoTeste = arquivoTeste.path.replaceAll('\\', '/');
+        if (!caminhoTeste.endsWith('_test.dart')) {
+          continue;
+        }
+        final relativoTeste = caminhoTeste.substring('test/'.length);
+        final pastaRaiz = relativoTeste.contains('/')
+            ? relativoTeste.split('/').first
+            : '';
+        if (diretoriosTransversaisPermitidos.contains(pastaRaiz)) {
+          continue;
+        }
+        final caminhoLibCorrespondente =
+            'lib/${relativoTeste.substring(0, relativoTeste.length - '_test.dart'.length)}.dart';
+        if (!File(caminhoLibCorrespondente).existsSync()) {
+          testesOrfaos.add(
+            '$caminhoTeste (sem módulo correspondente em $caminhoLibCorrespondente)',
+          );
+        }
+      }
+
       expect(
         semTeste,
         isEmpty,
@@ -232,11 +264,18 @@ void main() {
             'Arquivos *_test.dart duplicados fora do caminho espelhado 1:1:\n'
             '${duplicatasNaoEspelhadas.join('\n')}',
       );
+      expect(
+        testesOrfaos,
+        isEmpty,
+        reason:
+            'Arquivos *_test.dart órfãos fora dos diretórios transversais canônicos '
+            '($diretoriosTransversaisPermitidos):\n${testesOrfaos.join('\n')}',
+      );
     },
   );
 
   test(
-    'Manifesto e suíte de testes proíbem mocktail/mockito/extends Mock/MockClient/noSuchMethod, exigem *_fake_test.dart e vedam stubs ad-hoc de fronteiras externas em *_test.dart',
+    'Manifesto e suíte de testes proíbem mocktail/mockito/extends Mock/MockClient/noSuchMethod, confinam extends Fake e *_fake.dart a test/fakes/ e vedam subclasses inline de fronteiras ou serviços internos',
     () {
       final pubspec = File('pubspec.yaml').readAsStringSync();
       expect(
@@ -254,21 +293,97 @@ void main() {
 
       final regexMockClient = RegExp(r'\bMockClient\b');
       final regexNoSuchMethod = RegExp(r'\bnoSuchMethod\b');
+      final regexExtendsFake = RegExp(r'\bextends\s+Fake\b');
       final regexMockPlatformMixin = RegExp(r'\bMockPlatformInterfaceMixin\b');
+      final regexDeclaracaoClasseLib = RegExp(
+        r'^\s*(?:abstract\s+(?:base\s+|final\s+|sealed\s+)?|base\s+|final\s+|sealed\s+)?class\s+([A-Z]\w*)\b',
+        multiLine: true,
+      );
+      final regexInterfaceClasseLib = RegExp(
+        r'^\s*abstract\s+interface\s+class\s+([A-Z]\w*)\b',
+        multiLine: true,
+      );
+
+      // Coleta dinamicamente todos os serviços internos concretos/abstratos (exceto portas `abstract interface class` e exceções).
+      final classesServicosInternos = <String>{
+        'SyncService',
+        'DatasetRepository',
+        'RemoteConfigService',
+        'ServicoAutenticacao',
+        'ServicoAutenticacaoLocal',
+        'RepositorioInteracoesVia',
+        'RepositorioInteracoesViaMemoria',
+        'LocalizadorGpsUsuario',
+        'ServicoClimaAltimetria',
+        'GerenciadorNotificacaoDownload',
+        'RepositorioCatalogo',
+        'EditorDeCroqui',
+        'SyncStorage',
+        'ServicoMalhaViariaOffline',
+        'ServicoCroquiOnline',
+        'SubmitFeedbackUseCase',
+      };
+      final portasFronteiraAbstratas = <String>{};
+      for (final raiz in const ['lib/services', 'lib/application_managers']) {
+        for (final arquivoLib in listarArquivosDart(raiz)) {
+          final codigoLib = removerComentariosLinha(arquivoLib);
+          for (final m in regexInterfaceClasseLib.allMatches(codigoLib)) {
+            final nome = m.group(1)!;
+            if (!nome.startsWith('Excecao')) {
+              portasFronteiraAbstratas.add(nome);
+            }
+          }
+          for (final m in regexDeclaracaoClasseLib.allMatches(codigoLib)) {
+            final nome = m.group(1)!;
+            if (!nome.startsWith('Excecao')) {
+              classesServicosInternos.add(nome);
+            }
+          }
+        }
+      }
+
+      const servicosInternosProibidosMesmoEmFakes = <String>{
+        'SyncService',
+        'DatasetRepository',
+        'RemoteConfigService',
+        'ServicoAutenticacao',
+        'ServicoAutenticacaoLocal',
+        'RepositorioInteracoesVia',
+        'RepositorioInteracoesViaMemoria',
+        'LocalizadorGpsUsuario',
+        'ServicoClimaAltimetria',
+        'GerenciadorNotificacaoDownload',
+        'RepositorioCatalogo',
+        'EditorDeCroqui',
+        'SyncStorage',
+        'ServicoMalhaViariaOffline',
+        'ServicoCroquiOnline',
+        'SubmitFeedbackUseCase',
+      };
+
+      final regexDeclaracaoClasseTeste = RegExp(
+        r'^\s*(?:abstract\s+|base\s+|final\s+)?class\s+\w+\s+(?:extends|implements)\s+([^{]+)\{',
+        multiLine: true,
+      );
+      final regexIdentificadorTipo = RegExp(r'\b[A-Z]\w*\b');
+
       final regexStubFronteiraInline = RegExp(
         r'^\s*(?:abstract\s+|base\s+|final\s+)?class\s+\w+[^{]*\b(?:'
         r'PathProviderPlatform|UrlLauncherPlatform|AssetBundle|CachingAssetBundle|'
         r'http\.BaseClient|FirebaseAnalytics|FirebaseCrashlytics|FirebasePerformance|'
         r'Trace|FirebaseRemoteConfig|FirebaseAppCheck|Workmanager|AppLinks|'
         r'AppLinksPlatform|FlutterSecureStoragePlatform|AutenticadorNativo|Canvas|'
-        r'GeolocatorPlatform|GoogleMapsFlutterPlatform|FlutterLocalNotificationsPlugin'
+        r'GeolocatorPlatform|GoogleMapsFlutterPlatform|FlutterLocalNotificationsPlugin|'
+        r'SharedPreferencesStorePlatform|ImageProvider'
         r')\b[^{]*\{',
         multiLine: true,
       );
 
       final violacoesMock = <String>[];
+      final fakesForaDaPasta = <String>[];
       final fakesSemTeste = <String>[];
       final stubsFronteiraInline = <String>[];
+      final subclassesServicosInternos = <String>[];
 
       for (final arquivo in listarArquivosDart('test')) {
         final caminho = arquivo.path.replaceAll('\\', '/');
@@ -276,6 +391,9 @@ void main() {
             caminho.startsWith('test/fakes/') && caminho.endsWith('_fake.dart');
 
         if (caminho.endsWith('_fake.dart')) {
+          if (!caminho.startsWith('test/fakes/')) {
+            fakesForaDaPasta.add(caminho);
+          }
           final caminhoTesteFake =
               '${caminho.substring(0, caminho.length - '_fake.dart'.length)}_fake_test.dart';
           if (!File(caminhoTesteFake).existsSync()) {
@@ -305,6 +423,11 @@ void main() {
         if (regexNoSuchMethod.hasMatch(codigo)) {
           violacoesMock.add('$caminho declara noSuchMethod dinâmico');
         }
+        if (!ehBibliotecaFake && regexExtendsFake.hasMatch(codigo)) {
+          violacoesMock.add(
+            '$caminho usa `extends Fake` fora de test/fakes/*_fake.dart',
+          );
+        }
         if (!ehBibliotecaFake && regexMockPlatformMixin.hasMatch(codigo)) {
           stubsFronteiraInline.add(
             '$caminho usa MockPlatformInterfaceMixin fora de test/fakes/*_fake.dart',
@@ -317,14 +440,41 @@ void main() {
             );
           }
         }
+
+        for (final m in regexDeclaracaoClasseTeste.allMatches(codigo)) {
+          final clausulaHeranca = m.group(1)!;
+          final tipos = regexIdentificadorTipo
+              .allMatches(clausulaHeranca)
+              .map((t) => t.group(0)!);
+          for (final tipo in tipos) {
+            if (servicosInternosProibidosMesmoEmFakes.contains(tipo)) {
+              subclassesServicosInternos.add(
+                '$caminho estende/implementa serviço interno proibido ($tipo): ${m.group(0)!.trim()}',
+              );
+            } else if (!ehBibliotecaFake &&
+                (classesServicosInternos.contains(tipo) ||
+                    portasFronteiraAbstratas.contains(tipo))) {
+              subclassesServicosInternos.add(
+                '$caminho declara subclasse/implementação inline de serviço/porta interna ($tipo): ${m.group(0)!.trim()}',
+              );
+            }
+          }
+        }
       }
 
       expect(
         violacoesMock,
         isEmpty,
         reason:
-            'Proibido uso de frameworks de mock, MockClient ou noSuchMethod na suíte de testes:\n'
+            'Proibido uso de frameworks de mock, MockClient, noSuchMethod ou extends Fake fora de test/fakes/*_fake.dart:\n'
             '${violacoesMock.join('\n')}',
+      );
+      expect(
+        fakesForaDaPasta,
+        isEmpty,
+        reason:
+            'Todos os arquivos *_fake.dart devem residir exclusivamente em test/fakes/:\n'
+            '${fakesForaDaPasta.join('\n')}',
       );
       expect(
         fakesSemTeste,
@@ -339,6 +489,77 @@ void main() {
         reason:
             'Fronteiras externas devem usar exclusivamente bibliotecas determinísticas em test/fakes/*_fake.dart:\n'
             '${stubsFronteiraInline.join('\n')}',
+      );
+      expect(
+        subclassesServicosInternos,
+        isEmpty,
+        reason:
+            'Serviços internos devem ser exercitados com instâncias reais (via fabrica_servicos_reais_teste.dart) sem subclasses/implementações falsas:\n'
+            '${subclassesServicosInternos.join('\n')}',
+      );
+    },
+  );
+
+  test(
+    'Proíbe diretivas coverage:ignore em lib/ não gerado, blocos catch (...) {} vazios em test/ e exige gate --minimo=100 no workflow de PR',
+    () {
+      final violacoesCoverageIgnore = <String>[];
+      for (final arquivo in listarArquivosDart('lib')) {
+        final caminhoLib = arquivo.path.replaceAll('\\', '/');
+        final relativo = caminhoLib.substring('lib/'.length);
+        if (ehArtefatoGeradoExternamente(relativo)) {
+          continue;
+        }
+        final conteudoBruto = arquivo.readAsStringSync();
+        if (conteudoBruto.contains('coverage:ignore')) {
+          violacoesCoverageIgnore.add(caminhoLib);
+        }
+      }
+
+      final regexCatchVazio = RegExp(r'catch\s*\([^)]*\)\s*\{\s*\}');
+      final violacoesCatchVazio = <String>[];
+      for (final arquivoTeste in listarArquivosDart('test')) {
+        final caminhoTeste = arquivoTeste.path.replaceAll('\\', '/');
+        if (caminhoTeste == 'test/architecture/isolamento_mvvm_modulos_test.dart') {
+          continue;
+        }
+        final codigoSemComentarios = removerComentariosLinha(arquivoTeste);
+        if (regexCatchVazio.hasMatch(codigoSemComentarios)) {
+          violacoesCatchVazio.add(caminhoTeste);
+        }
+      }
+
+      final workflowPr = File('../.github/workflows/pr-code-validator.yml');
+      expect(
+        workflowPr.existsSync(),
+        isTrue,
+        reason: 'Workflow pr-code-validator.yml deve existir na raiz do repositório.',
+      );
+      final yamlPr = workflowPr.readAsStringSync();
+
+      expect(
+        violacoesCoverageIgnore,
+        isEmpty,
+        reason:
+            'Proibido uso de diretivas coverage:ignore em código de produção não gerado (AGENTS.md Princípio IV):\n'
+            '${violacoesCoverageIgnore.join('\n')}',
+      );
+      expect(
+        violacoesCatchVazio,
+        isEmpty,
+        reason:
+            'Proibido bloco catch (...) {} vazio em arquivos de teste (use excluirDiretorioTemporarioSeguro ou asserções explícitas):\n'
+            '${violacoesCatchVazio.join('\n')}',
+      );
+      expect(
+        yamlPr,
+        contains('flutter test --coverage'),
+        reason: 'pr-code-validator.yml deve coletar cobertura em toda Pull Request.',
+      );
+      expect(
+        yamlPr,
+        contains('dart run tool/coverage_report.dart --minimo=100'),
+        reason: 'pr-code-validator.yml deve executar o gate bloqueante --minimo=100.',
       );
     },
   );

@@ -89,6 +89,42 @@ void main() {
       expect(construirProvedorAvatarPerfil('ftp://invalido'), isNull);
     });
 
+    testWidgets(
+      'AvatarPerfilSeguro exibe fallback de ícone quando imagem remota falha e restaura ao atualizar URL',
+      (tester) async {
+        await tester.pumpWidget(
+          wrapWithTheme(
+            buildCabecalhoHubPerfil(
+              nome: 'Fernanda Rocha',
+              funcao: 'Escaladora',
+              onEditarPerfil: () {},
+              avatarUrl:
+                  'https://serving.arestaclimb.com/perfil/aut00000000001/avatar.webp',
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.byIcon(Icons.person), findsOneWidget);
+
+        await tester.pumpWidget(
+          wrapWithTheme(
+            buildCabecalhoHubPerfil(
+              nome: 'Fernanda Rocha',
+              funcao: 'Escaladora',
+              onEditarPerfil: () {},
+              avatarUrl: 'data:image/png;base64,$png1x1Base64',
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(find.byIcon(Icons.person), findsNothing);
+        final avatar = tester.widget<CircleAvatar>(find.byType(CircleAvatar));
+        expect(avatar.backgroundImage, isA<MemoryImage>());
+      },
+    );
+
     testWidgets('buildBarraMetricasHub renderiza 4 cartões com valores e rótulos corretos', (tester) async {
       await tester.pumpWidget(
         wrapWithTheme(

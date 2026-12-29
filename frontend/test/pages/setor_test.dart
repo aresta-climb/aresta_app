@@ -649,6 +649,24 @@ void main() {
       await tester.tap(find.byType(CardIndiceEscalada).first);
       await tester.pump();
       expect(ctrl.currentNode, isA<ViaNode>());
+
+      // Empate de contagem entre duas modalidades (1 Boulder vs 1 Esportiva) desempata alfabeticamente
+      final setorEmpate = Setor(
+        nome: 'Setor Empate',
+        escaladas: [
+          Escalada(viaEsportiva: ViaEsportiva(nome: 'Via 1')),
+          Escalada(boulder: Boulder(nome: 'Boulder 1')),
+        ],
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: SetorPage(setor: setorEmpate, cragId: 'crag_empate'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Boulders (1)'), findsOneWidget);
+      expect(find.text('Esportivas (1)'), findsOneWidget);
     },
   );
 }

@@ -44,48 +44,9 @@ import '../fakes/telemetria_service_fake.dart';
 import '../fakes/geolocator_platform_fake.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter/material.dart';
+import '../fakes/fabrica_servicos_reais_teste.dart';
 import '../fakes/path_provider_platform_fake.dart';
 
-class _NotificadorDownloadComLatencia extends GerenciadorNotificacaoDownload {
-  final Completer<void> chegouNaNotificacao = Completer<void>.sync();
-  final Completer<void> liberarNotificacao = Completer<void>.sync();
-
-  @override
-  Future<bool> solicitarPermissoes() async => true;
-
-  @override
-  Future<void> atualizarProgresso(
-    String picoId,
-    String nomePico,
-    double progresso,
-  ) async {}
-
-  @override
-  Future<void> notificarConclusao(String picoId, String nomePico) async {
-    if (!chegouNaNotificacao.isCompleted) {
-      chegouNaNotificacao.complete();
-    }
-    await liberarNotificacao.future;
-  }
-
-  @override
-  Future<void> notificarFalha(
-    String picoId,
-    String nomePico, [
-    String? mensagemErro,
-  ]) async {}
-}
-
-class _FakeDatasetRepository extends DatasetRepository {
-  final bool resultadoDelete;
-  _FakeDatasetRepository({this.resultadoDelete = true})
-      : super(editorDeCroqui: EditorDeCroqui());
-
-  @override
-  Future<bool> deleteCrag(String id) async {
-    return resultadoDelete;
-  }
-}
 PicoDetailsPage _criarPicoDetailsPage({
   required Pico pico,
   required Croqui croqui,
@@ -165,9 +126,40 @@ void main() {
   testWidgets(
     'PicoDetailsPage ao confirmar exclusão transiciona para modo online registrando croqui em memória',
     (tester) async {
-      final datasetRepo = _FakeDatasetRepository();
-      final croqui = Croqui();
-      final pico = Pico()..nome = 'Pico Teste';
+      final dirTemp = Directory.systemTemp.createTempSync('pico_delete_ok_');
+      addTearDown(() => excluirDiretorioTemporarioSeguro(dirTemp));
+      PathProviderPlatform.instance = PathProviderPlatformFake(dirTemp.path);
+
+      final editor = EditorDeCroqui();
+      final datasetRepo = DatasetRepository(editorDeCroqui: editor);
+      final croqui = Croqui(id: 'crag1', picos: [Pico(nome: 'Pico Teste')]);
+      final pico = croqui.picos.first;
+      final dirCrag = Directory('${editor.downloadsPath(dirTemp.path)}/crag1')
+        ..createSync(recursive: true);
+      File('${dirCrag.path}/compilado.binarypb')
+          .writeAsBytesSync(croqui.writeToBuffer());
+      datasetRepo.activeDataset.value = TopoDataset(
+        availablePicos: [
+          ResumoPico(
+            id: 'crag1',
+            nome: 'Pico Teste',
+            local: 'MG',
+            isDownloaded: true,
+            croqui: croqui,
+            pico: pico,
+          ),
+        ],
+        downloadedPicos: [
+          ResumoPico(
+            id: 'crag1',
+            nome: 'Pico Teste',
+            local: 'MG',
+            isDownloaded: true,
+            croqui: croqui,
+            pico: pico,
+          ),
+        ],
+      );
 
       await tester.pumpWidget(
         MaterialApp(
@@ -187,7 +179,16 @@ void main() {
       // Confirma no modal de exclusão
       expect(find.text('Excluir?'), findsOneWidget);
       await tester.tap(find.text('EXCLUIR'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      for (var i = 0;
+          i < 30 && find.byType(SnackBar).evaluate().isEmpty;
+          i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      await tester.pump(const Duration(milliseconds: 300));
 
       // Verifica se o croqui foi preservado na sessão online para transição suave
       expect(
@@ -205,7 +206,13 @@ void main() {
   testWidgets(
     'PicoDetailsPage permite cancelar exclusão no modal e exibe erro quando deleteCrag retorna false',
     (tester) async {
-      final datasetRepoFalha = _FakeDatasetRepository(resultadoDelete: false);
+      final dirTemp = Directory.systemTemp.createTempSync('pico_delete_fail_');
+      addTearDown(() => excluirDiretorioTemporarioSeguro(dirTemp));
+      PathProviderPlatform.instance = PathProviderPlatformFake(dirTemp.path);
+
+      final datasetRepoFalha = DatasetRepository(
+        editorDeCroqui: EditorDeCroqui(),
+      );
       final pico = Pico()..nome = 'Pico Teste';
 
       await tester.pumpWidget(
@@ -227,11 +234,20 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Excluir?'), findsNothing);
 
-      // 2. Clica na lixeira e confirma com falha no repositório
+      // 2. Clica na lixeira e confirma com pasta ausente em disco (deleteCrag retorna false)
       await tester.tap(find.byIcon(Icons.delete_outline));
       await tester.pumpAndSettle();
       await tester.tap(find.text('EXCLUIR'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      for (var i = 0;
+          i < 30 && find.byType(SnackBar).evaluate().isEmpty;
+          i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.text('Erro ao excluir guia.'), findsOneWidget);
     },
@@ -243,7 +259,7 @@ void main() {
       final mockTelemetry = TelemetriaServiceFake();
       TelemetryService.instance = mockTelemetry;
 
-      final datasetRepo = _FakeDatasetRepository();
+      final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
       final syncService = SyncService(datasetRepository: datasetRepo);
       final via = Escalada()..viaEsportiva = (ViaEsportiva()..nome = 'Via Sol');
       final setor = Setor()
@@ -1266,7 +1282,7 @@ void main() {
   testWidgets(
     'PicoDetailsPage renderiza dados providos por PicoViewModel injetado',
     (tester) async {
-      final datasetRepo = _FakeDatasetRepository();
+      final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
       final pico = Pico()
         ..nome = 'Pico Injetado'
         ..estado = 'MG';
@@ -1298,7 +1314,7 @@ void main() {
   testWidgets(
     'PicoDetailsPage atualiza _viewModel e remove ouvintes do antigo ao receber novo viewModel via didUpdateWidget',
     (tester) async {
-      final datasetRepo = _FakeDatasetRepository();
+      final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
       final pico1 = Pico()..nome = 'Pico 1'..estado = 'MG';
       final vm1 = PicoViewModel(
         pico: pico1,
@@ -1347,7 +1363,7 @@ void main() {
   testWidgets(
     'PicoDetailsPage exibe logo_in_app.jpg sobre fundo Colors.black quando croqui não possui capa definida',
     (tester) async {
-      final datasetRepo = _FakeDatasetRepository();
+      final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
       final croqui = Croqui(); // sem caminhoThumbnail
       final pico = Pico()..nome = 'Pico Sem Capa';
       final vm = PicoViewModel(
@@ -1381,7 +1397,7 @@ void main() {
   testWidgets(
     'PicoDetailsPage constrói cabeçalho com larguraAlvo 1200 e aoResolverProporcao quando possui caminhoThumbnail',
     (tester) async {
-      final datasetRepo = _FakeDatasetRepository();
+      final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
       final croqui = Croqui()
         ..caminhoThumbnail = 'imagens/capa_p0_i0.webp';
       final pico = Pico()..nome = 'Pico Com Capa';
@@ -1418,7 +1434,7 @@ void main() {
       final fakeServico = ServicoCompartilhamentoFake();
       ServicoCompartilhamento.instancia = fakeServico;
 
-      final datasetRepo = _FakeDatasetRepository();
+      final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
       final croqui = Croqui()..uid = 'uidPicoShare77';
       final pico = Pico()
         ..nome = 'Serra do Cipó'
@@ -1480,7 +1496,7 @@ void main() {
     testWidgets(
       'oculta Regras, Explorar Local e Comunidade quando vazias, mantendo Setores & Escaladas',
       (tester) async {
-        final datasetRepo = _FakeDatasetRepository();
+        final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
         final pico = Pico()..nome = 'Pico Sem Detalhes'..estado = 'MG';
         final croqui = Croqui();
 
@@ -1507,7 +1523,7 @@ void main() {
     testWidgets(
       'exibe card Explorar Local quando pico possui apenas localização por coordenadas',
       (tester) async {
-        final datasetRepo = _FakeDatasetRepository();
+        final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
         final pico = Pico()
           ..nome = 'Pedra Filha'
           ..estado = 'MG'
@@ -1692,7 +1708,7 @@ void main() {
             ..createSync(recursive: true);
           File('${picoDir.path}/capa.webp').writeAsBytesSync(bytesPng5x3);
 
-          final datasetRepo = _FakeDatasetRepository();
+          final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
           final pico = Pico()
             ..nome = 'Pedra Filha'
             ..estado = 'MG';
@@ -1730,7 +1746,7 @@ void main() {
             ..createSync(recursive: true);
           File('${picoDir.path}/capa.webp').writeAsBytesSync(bytesPng4x2);
 
-          final datasetRepo = _FakeDatasetRepository();
+          final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
           final pico = Pico()
             ..nome = 'Pico da Vó Gusta'
             ..estado = 'MG';
@@ -1774,7 +1790,7 @@ void main() {
             ..createSync(recursive: true);
           File('${picoDir.path}/capa.webp').writeAsBytesSync(bytesPng2x4);
 
-          final datasetRepo = _FakeDatasetRepository();
+          final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
           final pico = Pico()
             ..nome = 'Bocaina'
             ..estado = 'MG';
@@ -1818,7 +1834,7 @@ void main() {
             ..createSync(recursive: true);
           File('${picoDir.path}/capa.webp').writeAsBytesSync(bytesPng5x3);
 
-          final datasetRepo = _FakeDatasetRepository();
+          final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
           final pico = Pico()
             ..nome = 'Pedra Filha'
             ..estado = 'MG';
@@ -1857,7 +1873,7 @@ void main() {
           addTearDown(tester.view.resetPhysicalSize);
           addTearDown(tester.view.resetDevicePixelRatio);
 
-          final datasetRepo = _FakeDatasetRepository();
+          final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
           final pico = Pico()..nome = 'Pedra Filha';
           final croqui = Croqui()..caminhoThumbnail = 'capa_dinamica.webp';
 
@@ -1914,7 +1930,7 @@ void main() {
             ..createSync(recursive: true);
           File('${picoDir.path}/capa.webp').writeAsBytesSync(bytesPng5x3);
 
-          final datasetRepo = _FakeDatasetRepository();
+          final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
           final pico = Pico()
             ..nome = 'Complexo Pedra Grande'
             ..estado = 'MG';
@@ -2009,11 +2025,7 @@ void main() {
           SyncService.catalogoUrlOverride = null;
           GerenciadorNotificacaoDownload.instancia = null;
           PathProviderPlatform.instance = originalPathProvider;
-          if (tempDirSync.existsSync()) {
-            try {
-              tempDirSync.deleteSync(recursive: true);
-            } catch (_) {}
-          }
+          excluirDiretorioTemporarioSeguro(tempDirSync);
         });
 
         testWidgets(
@@ -2100,8 +2112,19 @@ void main() {
               );
             });
 
-            final notificador = _NotificadorDownloadComLatencia();
-            GerenciadorNotificacaoDownload.instancia = notificador;
+            final chegouNaNotificacao = Completer<void>.sync();
+            final liberarNotificacao = Completer<void>.sync();
+            final notif = criarNotificacaoDownloadRealTeste(
+              instalarComoInstanciaGlobal: true,
+            );
+            notif.plugin.aoExibirAsync = (id, titulo, corpo) async {
+              if (corpo == t.comum.notifCroquiSalvoOffline) {
+                if (!chegouNaNotificacao.isCompleted) {
+                  chegouNaNotificacao.complete();
+                }
+                await liberarNotificacao.future;
+              }
+            };
 
             final clienteLocal = ClienteHttpAresta.paraTestes(http.Client());
             final syncService = SyncService(
@@ -2143,7 +2166,7 @@ void main() {
               tester
                   .widget<BannerModoOnline>(find.byType(BannerModoOnline))
                   .onSalvarOffline();
-              await notificador.chegouNaNotificacao.future;
+              await chegouNaNotificacao.future;
             });
 
             // Processa o rebuild do PageListenableBuilder disparado por updateDatasetAfterDownload(),
@@ -2158,7 +2181,7 @@ void main() {
 
             // Agora conclui a notificação nativa para retomar o await em PicoViewModel.baixarPico()
             await tester.runAsync(() async {
-              notificador.liberarNotificacao.complete();
+              liberarNotificacao.complete();
               await Future<void>.delayed(const Duration(milliseconds: 50));
               await servidor.close(force: true);
             });
@@ -2234,8 +2257,19 @@ void main() {
               );
             });
 
-            final notificador = _NotificadorDownloadComLatencia();
-            GerenciadorNotificacaoDownload.instancia = notificador;
+            final chegouNaNotificacao = Completer<void>.sync();
+            final liberarNotificacao = Completer<void>.sync();
+            final notif = criarNotificacaoDownloadRealTeste(
+              instalarComoInstanciaGlobal: true,
+            );
+            notif.plugin.aoExibirAsync = (id, titulo, corpo) async {
+              if (corpo == t.comum.notifCroquiSalvoOffline) {
+                if (!chegouNaNotificacao.isCompleted) {
+                  chegouNaNotificacao.complete();
+                }
+                await liberarNotificacao.future;
+              }
+            };
 
             final clienteLocal = ClienteHttpAresta.paraTestes(http.Client());
             final syncService = SyncService(
@@ -2297,8 +2331,8 @@ void main() {
 
             // Agora o download em segundo plano termina
             await tester.runAsync(() async {
-              await notificador.chegouNaNotificacao.future;
-              notificador.liberarNotificacao.complete();
+              await chegouNaNotificacao.future;
+              liberarNotificacao.complete();
               await Future<void>.delayed(const Duration(milliseconds: 50));
               await servidor.close(force: true);
             });
@@ -2532,17 +2566,13 @@ void main() {
       ControladorExploracaoClimaBeta.instancia.restaurarPadraoEmMemoria();
       servicoClima.dispose();
       ServicoClimaAltimetria.redefinirParaTestes();
-      if (dirClima.existsSync()) {
-        try {
-          await dirClima.delete(recursive: true);
-        } catch (_) {}
-      }
+      excluirDiretorioTemporarioSeguro(dirClima);
     });
 
     testWidgets(
       'exibe o cartão conservador de 4 dias na página do pico (hoje, há 1 dia, reinício por chuva recente e estado seco)',
       (tester) async {
-        final repo = _FakeDatasetRepository();
+        final repo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
         // Por padrao (beta desligado), o indicador de umidade fica oculto na PicoDetailsPage
         final vmDesligado = PicoViewModel(
           pico: Pico()
@@ -2632,7 +2662,7 @@ void main() {
         SharedPreferences.setMockInitialValues({});
         await ControladorExploracaoClimaBeta.instancia.definirAtivo(true);
         addTearDown(ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria);
-        final repo = _FakeDatasetRepository();
+        final repo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
         final vm = PicoViewModel(
           pico: Pico()
             ..nome = 'Serra do Cipó'
@@ -2686,7 +2716,7 @@ void main() {
     testWidgets(
       'exibe cidade e estado (Cidade, UF) no cabeçalho da página do pico quando preenchidos no croqui',
       (tester) async {
-        final repo = _FakeDatasetRepository();
+        final repo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
         final picoSalao = Pico()
           ..nome = 'Salão Encantado'
           ..estado = 'MG'
@@ -2735,7 +2765,7 @@ void main() {
     testWidgets(
       'não descarta PicoViewModel injetado externamente ao desmontar ou trocar viewModel e suporta padding de topo extremo sem ArgumentError',
       (tester) async {
-        final repo = _FakeDatasetRepository();
+        final repo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
         final picoA = Pico()..nome = 'Pico Externo A';
         final croquiA = Croqui()
           ..id = 'br_mg_externo_a'
@@ -2835,7 +2865,7 @@ void main() {
       'goHome a partir de subpágina de croqui online intercepta saída e conclui retorno direto para HomeNode ao escolher Sair sem Salvar',
       (tester) async {
         ModalConfirmacaoSaida.resetarSessaoParaTestes();
-        final repo = _FakeDatasetRepository();
+        final repo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
         const noPico = PicoNode(
           cragId: 'online_go_home',
           parent: BrowseNode(HomeNode()),

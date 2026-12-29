@@ -128,6 +128,22 @@ void main() {
       expect(comBaixado.isEmpty, isFalse);
       expect(comBaixado.isNotEmpty, isTrue);
     });
+
+    test('converte Croqui e MetadadosIndice em listas legadas e preserva picosBaixados no copyWith', () {
+      final croqui = Croqui(id: 'c1', nome: 'Croqui Um', picos: [Pico(nome: 'Pico Um')]);
+      final meta = MetadadosIndice(id: 'm1', nome: 'Meta Um');
+
+      final conjunto = ConjuntoDadosCroqui(
+        picosBaixados: [croqui],
+        picosDisponiveis: [meta],
+      );
+      expect(conjunto.croquisBaixados.map((c) => c.id), equals(['c1']));
+      expect(conjunto.metadadosDisponiveis.map((m) => m.id), equals(['m1']));
+
+      final copia = conjunto.copyWith(metadadosDisponiveis: [meta]);
+      expect(copia.picosBaixados.length, equals(1));
+      expect(copia.picosDisponiveis.length, equals(1));
+    });
   });
 }
 

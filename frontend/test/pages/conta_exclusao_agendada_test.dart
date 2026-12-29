@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,10 +10,10 @@ import 'package:frontend/i18n/generated/strings.g.dart';
 import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/pages/conta_exclusao_agendada.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
-import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../services/autenticacao/servico_autenticacao_fake.dart';
+import '../fakes/backend_auth_http_fake.dart';
+import '../fakes/fabrica_servicos_reais_teste.dart';
 
 void main() {
   final dataUtc = DateTime.utc(2026, 12, 31, 4, 15);
@@ -25,17 +26,14 @@ void main() {
     ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
   });
 
-  Future<ServicoAutenticacaoFake> criarAuthEmCarencia() async {
+  Future<({ServicoAutenticacaoLocal servico, BackendAuthHttpFake backend})>
+  criarAuthEmCarencia({Completer<void>? bloqueadorCancelar}) async {
     SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    final repo = RepositorioCadernetaLocal(preferencias: prefs);
-    await repo.inicializar();
-    final authFake = ServicoAutenticacaoFake(
-      repositorio: repo,
-      exclusaoAgendadaEmSimulada: dataUtc,
-    );
-    await authFake.entrarComGoogle();
-    return authFake;
+    final backend = BackendAuthHttpFake(exclusaoAgendadaEm: dataUtc)
+      ..bloqueadorCancelarExclusao = bloqueadorCancelar;
+    final auth = await criarAutenticacaoRealTeste(backend: backend);
+    await auth.servico.entrarComGoogle();
+    return (servico: auth.servico, backend: auth.backend);
   }
 
   Widget montar({
@@ -64,9 +62,9 @@ void main() {
   testWidgets('exibe data formatada com fraseamento "a partir de"', (
     tester,
   ) async {
-    final authFake = await criarAuthEmCarencia();
+    final auth = await criarAuthEmCarencia();
 
-    await tester.pumpWidget(montar(servico: authFake));
+    await tester.pumpWidget(montar(servico: auth.servico));
     await tester.pumpAndSettle();
 
     expect(
@@ -79,13 +77,12 @@ void main() {
   testWidgets('exibe banner inline de erro quando o cancelamento falha', (
     tester,
   ) async {
-    final authFake = await criarAuthEmCarencia();
-    authFake.erroAoCancelarExclusaoConta = const ExcecaoAutenticacao(
+    final auth = await criarAuthEmCarencia();
+    auth.backend.erroAoCancelarExclusaoConta = const SocketException(
       'Sem conexão para cancelar.',
-      ehErroUsuario: true,
     );
 
-    await tester.pumpWidget(montar(servico: authFake));
+    await tester.pumpWidget(montar(servico: auth.servico));
     await tester.pumpAndSettle();
 
     await tester.ensureVisible(
@@ -98,21 +95,16 @@ void main() {
       find.byKey(const Key('banner_erro_carencia_exclusao')),
       findsOneWidget,
     );
-    expect(find.text('Sem conexão para cancelar.'), findsOneWidget);
+    expect(find.textContaining('conexão'), findsOneWidget);
   });
 
   testWidgets(
     'desabilita botão cancelar e mantém sair ativo quando servidor retorna PT404',
     (tester) async {
-      final authFake = await criarAuthEmCarencia();
-      authFake.erroAoCancelarExclusaoConta = const ExcecaoAutenticacao(
-        'Conta já excluída definitivamente.',
-        codigoStatusHttp: 404,
-        codigoErroServidor: 'PT404',
-        ehErroUsuario: true,
-      );
+      final auth = await criarAuthEmCarencia();
+      auth.backend.simularContaJaPurgada = true;
 
-      await tester.pumpWidget(montar(servico: authFake));
+      await tester.pumpWidget(montar(servico: auth.servico));
       await tester.pumpAndSettle();
 
       await tester.ensureVisible(
@@ -133,9 +125,9 @@ void main() {
   );
 
   testWidgets('cancela exclusão ao tocar no botão principal', (tester) async {
-    final authFake = await criarAuthEmCarencia();
+    final auth = await criarAuthEmCarencia();
 
-    await tester.pumpWidget(montar(servico: authFake));
+    await tester.pumpWidget(montar(servico: auth.servico));
     await tester.pumpAndSettle();
 
     await tester.ensureVisible(
@@ -144,15 +136,15 @@ void main() {
     await tester.tap(find.byKey(const Key('btn_cancelar_exclusao_agendada')));
     await tester.pumpAndSettle();
 
-    expect(authFake.totalExclusoesCanceladas, 1);
+    expect(auth.backend.totalExclusoesCanceladas, 1);
   });
 
   testWidgets('encerra sessão local ao tocar no botão Sair da conta', (
     tester,
   ) async {
-    final authFake = await criarAuthEmCarencia();
+    final auth = await criarAuthEmCarencia();
 
-    await tester.pumpWidget(montar(servico: authFake));
+    await tester.pumpWidget(montar(servico: auth.servico));
     await tester.pumpAndSettle();
 
     await tester.ensureVisible(
@@ -161,25 +153,16 @@ void main() {
     await tester.tap(find.byKey(const Key('btn_sair_conta_exclusao_agendada')));
     await tester.pumpAndSettle();
 
-    expect(authFake.estaAutenticado, isFalse);
+    expect(auth.servico.estaAutenticado, isFalse);
   });
 
   testWidgets(
     'exibe indicador de carregamento durante cancelamento e permite sair enquanto aguarda',
     (tester) async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
-      final repo = RepositorioCadernetaLocal(preferencias: prefs);
-      await repo.inicializar();
       final completador = Completer<void>();
-      final authFake = _AuthLentoCancelarFake(
-        repositorio: repo,
-        exclusaoAgendadaEmSimulada: dataUtc,
-        completadorCancelar: completador,
-      );
-      await authFake.entrarComGoogle();
+      final auth = await criarAuthEmCarencia(bloqueadorCancelar: completador);
 
-      await tester.pumpWidget(montar(servico: authFake));
+      await tester.pumpWidget(montar(servico: auth.servico));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('btn_cancelar_exclusao_agendada')));
@@ -193,7 +176,7 @@ void main() {
         find.byKey(const Key('btn_sair_conta_exclusao_agendada')),
       );
       await tester.pump();
-      expect(authFake.estaAutenticado, isFalse);
+      expect(auth.servico.estaAutenticado, isFalse);
 
       completador.complete();
       await tester.pumpAndSettle();
@@ -211,14 +194,14 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
-      final authFake = await criarAuthEmCarencia();
+      final auth = await criarAuthEmCarencia();
       for (final idioma in const [
         IdiomaApp.portugues,
         IdiomaApp.alemao,
         IdiomaApp.arabe,
       ]) {
         await tester.pumpWidget(
-          montar(servico: authFake, idioma: idioma, escalaFonte: 1.5),
+          montar(servico: auth.servico, idioma: idioma, escalaFonte: 1.5),
         );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
@@ -229,20 +212,4 @@ void main() {
       }
     },
   );
-}
-
-class _AuthLentoCancelarFake extends ServicoAutenticacaoFake {
-  final Completer<void> completadorCancelar;
-
-  _AuthLentoCancelarFake({
-    required super.repositorio,
-    required super.exclusaoAgendadaEmSimulada,
-    required this.completadorCancelar,
-  });
-
-  @override
-  Future<void> cancelarExclusaoConta() async {
-    await completadorCancelar.future;
-    await super.cancelarExclusaoConta();
-  }
 }

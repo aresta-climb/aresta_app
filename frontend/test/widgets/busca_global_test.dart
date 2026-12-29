@@ -25,6 +25,24 @@ import '../fakes/path_provider_platform_fake.dart';
 void main() {
   sqfliteFfiInit();
 
+  /// Drena turnos da fila real de eventos de I/O (SQLite FFI/disco) sem sleeps arbitrários,
+  /// encerrando imediatamente assim que [ateQue] for satisfeito (quando informado).
+  Future<void> drenarTurnosIo(
+    WidgetTester tester, {
+    bool Function()? ateQue,
+    int maxTurnos = 60,
+  }) async {
+    for (var i = 0; i < maxTurnos; i++) {
+      await tester.runAsync(() {
+        final turno = Completer<void>();
+        Timer.run(turno.complete);
+        return turno.future;
+      });
+      await tester.pump();
+      if (ateQue != null && ateQue()) return;
+    }
+  }
+
   group('Teste do Widget GlobalSearch', () {
     late DatasetRepository repo;
     late RepositorioCatalogo repoCatalogo;
@@ -42,7 +60,7 @@ void main() {
       editor = EditorDeCroqui();
       repoCatalogo = RepositorioCatalogo(
         provedorCaminhoBanco: () async => '${tempDir.path}/catalogo.db',
-        fabricaBanco: databaseFactoryFfi,
+        fabricaBanco: databaseFactoryFfiNoIsolate,
       );
       repo = DatasetRepository(
         editorDeCroqui: editor,
@@ -51,11 +69,7 @@ void main() {
     });
 
     tearDown(() {
-      if (tempDir.existsSync()) {
-        try {
-          tempDir.deleteSync(recursive: true);
-        } catch (_) {}
-      }
+      excluirDiretorioTemporarioSeguro(tempDir);
     });
 
     testWidgets('Renderiza barra de pesquisa, expande/colapsa com autoFocus false, limpa busca e dispara telemetria no debounce', (
@@ -78,11 +92,11 @@ void main() {
       expect(find.text('Filtro: Todos'), findsNothing);
 
       // Toca no TextField para expandir (carrega dados do SQLite via runAsync)
-      await tester.runAsync(() async {
-        await tester.tap(find.byType(TextField));
-        await Future.delayed(const Duration(milliseconds: 80));
-      });
-      await tester.pump();
+      await tester.tap(find.byType(TextField));
+      await drenarTurnosIo(
+        tester,
+        ateQue: () => find.text('Filtro: Todos').evaluate().isNotEmpty,
+      );
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.text('Filtro: Todos'), findsOneWidget);
@@ -235,9 +249,8 @@ void main() {
             ),
           ),
         );
-        await Future.delayed(const Duration(milliseconds: 80));
       });
-      await tester.pump();
+      await drenarTurnosIo(tester);
 
       // 1. Verifica priorização offline e badge "Offline" ao buscar "Via Fenda Real"
       await tester.enterText(find.byType(TextField), 'Via Fenda Real');
@@ -400,24 +413,18 @@ void main() {
       await tester.pump();
 
       // Abre a rota modal e fecha pelo botão arrow_back (_toggleExpand com canPop == true)
-      await tester.runAsync(() async {
-        await tester.tap(find.text('Abrir Modal Busca'));
-        await tester.pump();
-        await Future.delayed(const Duration(milliseconds: 80));
-      });
+      await tester.tap(find.text('Abrir Modal Busca'));
       await tester.pump();
+      await drenarTurnosIo(tester);
       await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.byIcon(Icons.arrow_back));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
       // Reabre a rota modal e navega tocando em Italianos (_fecharModalSePossivel com canPop == true)
-      await tester.runAsync(() async {
-        await tester.tap(find.text('Abrir Modal Busca'));
-        await tester.pump();
-        await Future.delayed(const Duration(milliseconds: 80));
-      });
+      await tester.tap(find.text('Abrir Modal Busca'));
       await tester.pump();
+      await drenarTurnosIo(tester);
       await tester.pump(const Duration(milliseconds: 400));
 
       await tester.enterText(find.byType(TextField), 'Italianos');
@@ -435,11 +442,11 @@ void main() {
 
       expect(find.widgetWithText(ListTile, 'Italianos'), findsOneWidget);
 
-      await tester.runAsync(() async {
-        await tester.tap(find.widgetWithText(ListTile, 'Italianos'));
-        await Future.delayed(const Duration(milliseconds: 50));
-      });
-      await tester.pump();
+      await tester.tap(find.widgetWithText(ListTile, 'Italianos'));
+      await drenarTurnosIo(
+        tester,
+        ateQue: () => treeController.currentNode is ViaNode,
+      );
       await tester.pump(const Duration(milliseconds: 400));
 
       expect(treeController.currentNode, isA<ViaNode>());
@@ -521,21 +528,18 @@ void main() {
 
       final treeController = TreeNavigationController();
 
-      await tester.runAsync(() async {
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: GlobalSearch(
-                datasetRepo: repo,
-                downloadedPicos: repo.activeDataset.value!.downloadedPicos,
-                treeController: treeController,
-              ),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: GlobalSearch(
+              datasetRepo: repo,
+              downloadedPicos: repo.activeDataset.value!.downloadedPicos,
+              treeController: treeController,
             ),
           ),
-        );
-        await Future.delayed(const Duration(milliseconds: 80));
-      });
-      await tester.pump();
+        ),
+      );
+      await drenarTurnosIo(tester);
 
       // Busca via esportiva
       await tester.enterText(find.byType(TextField), 'Esportiva');
@@ -554,10 +558,10 @@ void main() {
       await tester.pump();
       expect(find.widgetWithText(ListTile, 'Setor Lua'), findsOneWidget);
       await tester.tap(find.widgetWithText(ListTile, 'Setor Lua'));
-      await tester.runAsync(() async {
-        await Future.delayed(const Duration(milliseconds: 50));
-      });
-      await tester.pump();
+      await drenarTurnosIo(
+        tester,
+        ateQue: () => treeController.currentNode is SetorNode,
+      );
       expect(treeController.currentNode, isA<SetorNode>());
 
       // Atualiza downloadedPicos no didUpdateWidget
@@ -573,21 +577,18 @@ void main() {
           isDownloaded: true,
         ),
       ];
-      await tester.runAsync(() async {
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: GlobalSearch(
-                datasetRepo: repo,
-                downloadedPicos: novaListaBaixados,
-                treeController: treeController,
-              ),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: GlobalSearch(
+              datasetRepo: repo,
+              downloadedPicos: novaListaBaixados,
+              treeController: treeController,
             ),
           ),
-        );
-        await Future.delayed(const Duration(milliseconds: 80));
-      });
-      await tester.pump();
+        ),
+      );
+      await drenarTurnosIo(tester);
 
       // Toca no Pico Sem Proto (ResumoPico legado)
       await tester.enterText(find.byType(TextField), 'Pico Sem Proto');
@@ -595,10 +596,7 @@ void main() {
       expect(find.widgetWithText(ListTile, 'Pico Sem Proto'), findsOneWidget);
       await tester.tap(find.widgetWithText(ListTile, 'Pico Sem Proto'));
       await tester.pump();
-      await tester.runAsync(() async {
-        await Future.delayed(const Duration(milliseconds: 50));
-      });
-      await tester.pump();
+      await drenarTurnosIo(tester);
 
       // Quando indiceData está carregado, filtra croquis/entidades do catalogo.db que não constam no índice publicado
       repo.indiceData.value = Indice(
@@ -646,9 +644,8 @@ void main() {
             ),
           ),
         );
-        await Future.delayed(const Duration(milliseconds: 300));
       });
-      await tester.pump();
+      await drenarTurnosIo(tester);
 
       await tester.enterText(find.byType(TextField), 'Pico Publicado');
       await tester.pump();
@@ -674,20 +671,17 @@ void main() {
     testWidgets(
       'Recarrega resultados automaticamente quando repositorioCatalogo.versaoNotificador ou activeDataset mudam (ou ao trocar datasetRepo)',
       (WidgetTester tester) async {
-        await tester.runAsync(() async {
-          await tester.pumpWidget(
-            MaterialApp(
-              home: Scaffold(
-                body: GlobalSearch(
-                  datasetRepo: repo,
-                  downloadedPicos: const [],
-                ),
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: GlobalSearch(
+                datasetRepo: repo,
+                downloadedPicos: const [],
               ),
             ),
-          );
-          await Future.delayed(const Duration(milliseconds: 80));
-        });
-        await tester.pump();
+          ),
+        );
+        await drenarTurnosIo(tester);
 
         // Digita uma consulta que ainda não existe no catálogo
         await tester.enterText(find.byType(TextField), 'Via Live Reload');
@@ -721,34 +715,34 @@ void main() {
               ),
             ),
           );
-          await Future.delayed(const Duration(milliseconds: 80));
         });
-        await tester.pump();
+        await drenarTurnosIo(
+          tester,
+          ateQue: () =>
+              find.widgetWithText(ListTile, 'Via Live Reload').evaluate().isNotEmpty,
+        );
 
         // Deve exibir imediatamente a nova via sem precisar fechar e reabrir a busca
         expect(find.widgetWithText(ListTile, 'Via Live Reload'), findsOneWidget);
 
         // 2. Atualiza datasetRepo.activeDataset enquanto GlobalSearch está aberto (sem piscar CircularProgressIndicator quando já há dados carregados)
-        await tester.runAsync(() async {
-          repo.activeDataset.value = TopoDataset(
-            availablePicos: [
-              {
-                'id': 'pico_novo_dataset',
-                'nome': 'Pico Novo Dataset',
-                'local': 'Itabirito, MG',
-              },
-            ],
-            downloadedPicos: const [],
-          );
-          await tester.pump();
-          expect(find.byType(CircularProgressIndicator), findsNothing);
-          expect(
-            find.widgetWithText(ListTile, 'Via Live Reload'),
-            findsOneWidget,
-          );
-          await Future.delayed(const Duration(milliseconds: 80));
-        });
+        repo.activeDataset.value = TopoDataset(
+          availablePicos: [
+            {
+              'id': 'pico_novo_dataset',
+              'nome': 'Pico Novo Dataset',
+              'local': 'Itabirito, MG',
+            },
+          ],
+          downloadedPicos: const [],
+        );
         await tester.pump();
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+        expect(
+          find.widgetWithText(ListTile, 'Via Live Reload'),
+          findsOneWidget,
+        );
+        await drenarTurnosIo(tester);
 
         await tester.enterText(find.byType(TextField), 'Pico Novo Dataset');
         await tester.pump();
@@ -757,7 +751,7 @@ void main() {
         // 3. Troca a instância de datasetRepo via didUpdateWidget
         final outroRepoCatalogo = RepositorioCatalogo(
           provedorCaminhoBanco: () async => '${tempDir.path}/outro_catalogo.db',
-          fabricaBanco: databaseFactoryFfi,
+          fabricaBanco: databaseFactoryFfiNoIsolate,
         );
         final outroRepo = DatasetRepository(
           editorDeCroqui: editor,
@@ -780,19 +774,18 @@ void main() {
               ),
             ),
           );
-          await tester.pumpWidget(
-            MaterialApp(
-              home: Scaffold(
-                body: GlobalSearch(
-                  datasetRepo: outroRepo,
-                  downloadedPicos: const [],
-                ),
+        });
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: GlobalSearch(
+                datasetRepo: outroRepo,
+                downloadedPicos: const [],
               ),
             ),
-          );
-          await Future.delayed(const Duration(milliseconds: 80));
-        });
-        await tester.pump();
+          ),
+        );
+        await drenarTurnosIo(tester);
 
         await tester.enterText(find.byType(TextField), 'Pico Outro Repo');
         await tester.pump();
@@ -857,24 +850,20 @@ void main() {
               ),
             ),
           );
-          await Future.delayed(const Duration(milliseconds: 80));
         });
-        await tester.pump();
+        await drenarTurnosIo(tester);
 
         await tester.enterText(find.byType(TextField), 'Chaminé Stop');
         await tester.pump();
         expect(find.widgetWithText(ListTile, 'Chaminé Stop'), findsOneWidget);
 
         // Toca na via sem conexão (e sem croqui em cache)
-        await tester.runAsync(() async {
-          await tester.tap(find.widgetWithText(ListTile, 'Chaminé Stop'));
-          final cronometro = Stopwatch()..start();
-          while (find.byType(ModalCroquiSemConexao).evaluate().isEmpty &&
-              cronometro.elapsed < const Duration(seconds: 5)) {
-            await Future.delayed(const Duration(milliseconds: 20));
-            await tester.pump();
-          }
-        });
+        await tester.tap(find.widgetWithText(ListTile, 'Chaminé Stop'));
+        await drenarTurnosIo(
+          tester,
+          ateQue: () =>
+              find.byType(ModalCroquiSemConexao).evaluate().isNotEmpty,
+        );
         await tester.pumpAndSettle();
 
         expect(find.byType(ModalCroquiSemConexao), findsOneWidget);
@@ -904,27 +893,24 @@ void main() {
                       ))),
               ),
           );
-        await tester.runAsync(() async {
-          repo.activeDataset.value = TopoDataset(
-            picosBaixados: [
-              {
-                'id': 'br_rj_itacoa',
-                'data': {'pico': croquiItacoa.picos.first, 'croqui': croquiItacoa},
-              },
-            ],
-            picosDisponiveis: [],
-          );
-          await Future.delayed(const Duration(milliseconds: 80));
-        });
-        await tester.pump();
+        repo.activeDataset.value = TopoDataset(
+          picosBaixados: [
+            {
+              'id': 'br_rj_itacoa',
+              'data': {'pico': croquiItacoa.picos.first, 'croqui': croquiItacoa},
+            },
+          ],
+          picosDisponiveis: [],
+        );
+        await drenarTurnosIo(tester);
 
         await tester.tap(find.text('Tentar novamente'));
+        await drenarTurnosIo(
+          tester,
+          ateQue: () => treeController.currentNode is ViaNode,
+        );
         await tester.pumpAndSettle();
-        await tester.runAsync(() async {
-          await Future.delayed(const Duration(milliseconds: 50));
-          await repoCatalogo.fechar();
-        });
-        await tester.pump();
+        await tester.runAsync(() => repoCatalogo.fechar());
 
         expect(find.byType(ModalCroquiSemConexao), findsNothing);
         expect(treeController.currentNode, isA<ViaNode>());
@@ -1009,9 +995,8 @@ void main() {
               ),
             ),
           );
-          await Future.delayed(const Duration(milliseconds: 80));
         });
-        await tester.pump();
+        await drenarTurnosIo(tester);
 
         await tester.enterText(find.byType(TextField), 'Via Bloqueante');
         await tester.pump();
@@ -1023,9 +1008,7 @@ void main() {
         final tile = tester.widget<ListTile>(
           find.widgetWithText(ListTile, 'Via Bloqueante'),
         );
-        await tester.runAsync(() async {
-          await tester.tap(find.widgetWithText(ListTile, 'Via Bloqueante'));
-        });
+        await tester.tap(find.widgetWithText(ListTile, 'Via Bloqueante'));
         await tester.pump();
 
         // Antes do limiar visual de 150ms, o diálogo não deve piscar na tela
@@ -1037,9 +1020,6 @@ void main() {
         tile.onTap?.call();
 
         // Após ultrapassar 150ms com a resolução ainda pendente, o diálogo bloqueante deve aparecer
-        await tester.runAsync(
-          () => Future.delayed(const Duration(milliseconds: 160)),
-        );
         await tester.pump(const Duration(milliseconds: 160));
         expect(find.text('Abrindo Via Bloqueante...'), findsOneWidget);
         expect(find.byType(CircularProgressIndicator), findsOneWidget);
@@ -1051,15 +1031,12 @@ void main() {
         );
 
         // Libera a consulta e verifica que o diálogo de loading fecha e apenas 1 ModalCroquiSemConexao abre
-        await tester.runAsync(() async {
-          travaConsulta!.complete();
-          final cronometro = Stopwatch()..start();
-          while (find.byType(ModalCroquiSemConexao).evaluate().isEmpty &&
-              cronometro.elapsed < const Duration(seconds: 5)) {
-            await Future.delayed(const Duration(milliseconds: 20));
-            await tester.pump();
-          }
-        });
+        travaConsulta.complete();
+        await drenarTurnosIo(
+          tester,
+          ateQue: () =>
+              find.byType(ModalCroquiSemConexao).evaluate().isNotEmpty,
+        );
         await tester.pumpAndSettle();
 
         expect(find.text('Abrindo Via Bloqueante...'), findsNothing);
@@ -1133,10 +1110,7 @@ void main() {
             ),
           ),
         );
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 80)),
-        );
-        await tester.pump();
+        await drenarTurnosIo(tester);
         await tester.pump(const Duration(milliseconds: 300));
 
         await tester.enterText(find.byType(TextField), 'Pico Resumo Rota');
@@ -1146,10 +1120,11 @@ void main() {
           findsOneWidget,
         );
 
-        await tester.runAsync(() async {
-          await tester.tap(find.widgetWithText(ListTile, 'Pico Resumo Rota'));
-          await Future<void>.delayed(const Duration(milliseconds: 350));
-        });
+        await tester.tap(find.widgetWithText(ListTile, 'Pico Resumo Rota'));
+        await drenarTurnosIo(
+          tester,
+          ateQue: () => tree.currentNode is PicoNode,
+        );
         await tester.pumpAndSettle();
 
         expect(find.byType(GlobalSearch), findsNothing);
@@ -1220,23 +1195,15 @@ void main() {
           ),
         );
         unawaited(navRaiz.push(rotaBuscaDesmonte));
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 80)),
-        );
-        await tester.pump();
+        await drenarTurnosIo(tester);
         await tester.pump(const Duration(milliseconds: 400));
 
         await tester.enterText(find.byType(TextField), 'Via Desmonte');
         await tester.pump();
 
         travaDesmonte = Completer<void>();
-        await tester.runAsync(() async {
-          await tester.tap(find.widgetWithText(ListTile, 'Via Desmonte'));
-        });
+        await tester.tap(find.widgetWithText(ListTile, 'Via Desmonte'));
         await tester.pump();
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 170)),
-        );
         await tester.pump(const Duration(milliseconds: 170));
         await tester.pump();
         expect(find.text('Abrindo Via Desmonte...'), findsOneWidget);
@@ -1248,14 +1215,11 @@ void main() {
         expect(find.text('Abrindo Via Desmonte...'), findsOneWidget);
 
         travaDesmonte.complete();
-        for (var i = 0;
-            i < 50 && find.text('Abrindo Via Desmonte...').evaluate().isNotEmpty;
-            i++) {
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 25)),
-          );
-          await tester.pump(const Duration(milliseconds: 40));
-        }
+        await drenarTurnosIo(
+          tester,
+          ateQue: () =>
+              find.text('Abrindo Via Desmonte...').evaluate().isEmpty,
+        );
         await tester.pump(const Duration(milliseconds: 300));
 
         expect(find.text('Abrindo Via Desmonte...'), findsNothing);
@@ -1315,11 +1279,8 @@ void main() {
           ),
         );
         await tester.pump();
-        await tester.runAsync(() async {
-          await tester.tap(find.byType(TextField));
-          await Future.delayed(const Duration(milliseconds: 100));
-        });
-        await tester.pump();
+        await tester.tap(find.byType(TextField));
+        await drenarTurnosIo(tester);
         await tester.pump(const Duration(milliseconds: 300));
 
         await tester.enterText(find.byType(TextField), 'Aresta Virtual');
@@ -1448,18 +1409,17 @@ void main() {
               ),
             ),
           );
-          await Future.delayed(const Duration(milliseconds: 80));
         });
-        await tester.pump();
+        await drenarTurnosIo(tester);
 
         // 1. Setor de croqui baixado offline
         await tester.enterText(find.byType(TextField), 'Setor Detalhe Offline');
         await tester.pump();
-        await tester.runAsync(() async {
-          await tester.tap(find.widgetWithText(ListTile, 'Setor Detalhe Offline'));
-          await Future.delayed(const Duration(milliseconds: 50));
-        });
-        await tester.pump();
+        await tester.tap(find.widgetWithText(ListTile, 'Setor Detalhe Offline'));
+        await drenarTurnosIo(
+          tester,
+          ateQue: () => mockTelemetry.recordedParams['acao_croqui'] != null,
+        );
         expect(
           mockTelemetry.recordedParams['acao_croqui']?['origem'],
           equals('busca_global'),
@@ -1473,11 +1433,11 @@ void main() {
         mockTelemetry.clear();
         await tester.enterText(find.byType(TextField), 'Setor Detalhe Online');
         await tester.pump();
-        await tester.runAsync(() async {
-          await tester.tap(find.widgetWithText(ListTile, 'Setor Detalhe Online'));
-          await Future.delayed(const Duration(milliseconds: 50));
-        });
-        await tester.pump();
+        await tester.tap(find.widgetWithText(ListTile, 'Setor Detalhe Online'));
+        await drenarTurnosIo(
+          tester,
+          ateQue: () => mockTelemetry.recordedParams['acao_croqui'] != null,
+        );
         expect(
           mockTelemetry.recordedParams['acao_croqui']?['origem'],
           equals('busca_global'),

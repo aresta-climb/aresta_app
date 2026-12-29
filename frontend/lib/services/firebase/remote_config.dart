@@ -22,7 +22,14 @@ import 'app_logger.dart';
 class RemoteConfigService extends ChangeNotifier {
   RemoteConfigService._privateConstructor();
 
-  /// Instância singleton global mutável para permitir injeção de dependência/mocks nos testes.
+  /// Cria uma instância isolada de [RemoteConfigService] acoplada a uma fronteira
+  /// [FirebaseRemoteConfig] determinística para testes comportamentais.
+  @visibleForTesting
+  RemoteConfigService.paraTestes({FirebaseRemoteConfig? remoteConfig}) {
+    debugRemoteConfig = remoteConfig;
+  }
+
+  /// Instância singleton global mutável para permitir injeção de dependência nos testes.
   static RemoteConfigService instance =
       RemoteConfigService._privateConstructor();
 

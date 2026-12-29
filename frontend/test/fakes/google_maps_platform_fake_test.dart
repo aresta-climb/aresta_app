@@ -54,4 +54,15 @@ void main() {
 
     expect(plataformaFake.mapasDescartados, isNotEmpty);
   });
+
+  test('GoogleMapsPlatformFake propaga erroAnimateCamera determinístico quando configurado', () async {
+    plataformaFake.erroAnimateCamera = StateError('falha câmera nativa');
+    await expectLater(
+      plataformaFake.animateCamera(
+        CameraUpdate.newLatLngZoom(const LatLng(-22.95, -43.15), 7.0),
+        mapId: 1,
+      ),
+      throwsStateError,
+    );
+  });
 }

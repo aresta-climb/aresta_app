@@ -139,11 +139,7 @@ void main() {
   tearDown(() async {
     SyncService.baseUrlOverride = null;
     await repositorioCatalogo.fechar();
-    if (dirTemp.existsSync()) {
-      try {
-        dirTemp.deleteSync(recursive: true);
-      } catch (_) {}
-    }
+    excluirDiretorioTemporarioSeguro(dirTemp);
   });
 
   group('DeepLinkNavigatorService - Reconstrução de Linhagem por UID', () {

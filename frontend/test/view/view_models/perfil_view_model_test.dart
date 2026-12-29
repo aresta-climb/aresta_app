@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
+import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
 import 'package:frontend/data/modelos/cadena.dart';
 import 'package:frontend/data/modelos/interacao_via.dart';
 import 'package:frontend/data/modelos/tipo_ascensao.dart';
@@ -18,7 +19,8 @@ import 'package:frontend/view/view_models/perfil_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../../fakes/app_logger_fake.dart';
-import '../../services/comunidade/repositorio_interacoes_via_fake.dart';
+import '../../fakes/fabrica_servicos_reais_teste.dart';
+import '../../fakes/path_provider_platform_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -232,11 +234,7 @@ void main() {
             'perfil_vm_catalogo_test_',
           );
           addTearDown(() async {
-            if (tempDir.existsSync()) {
-              try {
-                await tempDir.delete(recursive: true);
-              } catch (_) {}
-            }
+            excluirDiretorioTemporarioSeguro(tempDir);
           });
           final datasetRepo = DatasetRepository(
             editorDeCroqui: EditorDeCroqui(),
@@ -341,15 +339,20 @@ void main() {
       test(
         'acompanha alertas criados e confirmados na Caderneta com janela de Desfazer, expiração, falha de sync e dispose',
         () async {
-          final repoAlertas = RepositorioInteracoesViaFake()
-            ..erroSimulado = StateError('Sync offline adiado');
+          final comunidade = await criarInteracoesViaRealTeste(
+            repositorioCaderneta: repositorio,
+          );
+          final repoAlertas = comunidade.repositorio;
+          comunidade.prefsPlataforma.erroAoGravar = StateError(
+            'Sync offline adiado',
+          );
           final vm = PerfilViewModel(
             repositorio: repositorio,
             repositorioInteracoes: repoAlertas,
             duracaoJanelaDesfazer: const Duration(milliseconds: 50),
           );
           await Future<void>.delayed(Duration.zero);
-          repoAlertas.erroSimulado = null;
+          comunidade.prefsPlataforma.erroAoGravar = null;
 
           final alerta1 = await repoAlertas.reportarAlerta(
             picoId: 'serra_do_cipo',
@@ -405,7 +408,9 @@ void main() {
             'Grampo 2 girando',
           );
 
-          repoAlertas.erroSimulado = StateError('Erro ao editar/excluir');
+          comunidade.prefsPlataforma.erroAoGravar = StateError(
+            'Erro ao editar',
+          );
           expect(
             await vm.editarMeuAlerta(
               alerta3,
@@ -413,8 +418,15 @@ void main() {
             ),
             isFalse,
           );
-          expect(await vm.excluirMeuAlerta(alerta3), isFalse);
-          repoAlertas.erroSimulado = null;
+          comunidade.prefsPlataforma.erroAoGravar = null;
+          final alertaInexistente = AlertaSegurancaVia.criar(
+            uid: 'alertaInex0099',
+            escaladaUid: 'viaSolarUid003',
+            picoId: 'serra_do_cipo',
+            categoria: CategoriaAlertaSeguranca.fauna,
+            autorIdPublico: 'outroAutor0001',
+          );
+          expect(await vm.excluirMeuAlerta(alertaInexistente), isFalse);
 
           vm.iniciarResolucaoMeuAlertaComDesfazer(alerta3);
           expect(await vm.excluirMeuAlerta(alerta3), isTrue);
@@ -434,11 +446,27 @@ void main() {
             uid: 'alertaSemPico1',
             escaladaUid: 'viaResolvida01',
             categoria: CategoriaAlertaSeguranca.fauna,
-            autorIdPublico: repoAlertas.autorIdSimulado,
+            autorIdPublico: repoAlertas.autorIdPublicoAtual,
           );
-          repoAlertas.semearDados(
+          semearComunidadeEscaladaNoLeitor(
+            comunidade.leitorComunidade,
+            picoId: 'pico_assincrono',
+            escaladaUid: 'viaResolvida01',
+            alertasAtivos: [
+              AlertaAtivoComunidade(
+                uid: 'alertaSemPico1',
+                categoria: CategoriaAlertaComunidade_Enum.FAUNA,
+                autorIdPublico: repoAlertas.autorIdPublicoAtual,
+                autorNomePublico: 'Escalador Teste',
+                criadoEm: '2026-11-20T12:00:00Z',
+                confirmadoresUids: [repoAlertas.autorIdPublicoAtual],
+              ),
+            ],
+            notificar: false,
+          );
+          await repoAlertas.sincronizarEscalada(
             'viaResolvida01',
-            DadosComunidadeVia(alertasAtivos: [alertaSemPico]),
+            picoId: 'pico_assincrono',
           );
           final vmResolver = PerfilViewModel(
             repositorio: repositorio,
@@ -455,17 +483,40 @@ void main() {
             ),
             isTrue,
           );
-          expect(repoAlertas.picosRecebidos, contains('pico_assincrono'));
+          expect(
+            repoAlertas
+                .obterDadosEscalada('viaResolvida01')
+                .alertasAtivos
+                .single
+                .categoria,
+            CategoriaAlertaSeguranca.protecaoPrecaria,
+          );
 
           final alertaSincrono = AlertaSegurancaVia.criar(
             uid: 'alertaSincron1',
             escaladaUid: 'viaSincrona001',
             categoria: CategoriaAlertaSeguranca.fauna,
-            autorIdPublico: repoAlertas.autorIdSimulado,
+            autorIdPublico: repoAlertas.autorIdPublicoAtual,
           );
-          repoAlertas.semearDados(
+          semearComunidadeEscaladaNoLeitor(
+            comunidade.leitorComunidade,
+            picoId: 'pico_sincrono',
+            escaladaUid: 'viaSincrona001',
+            alertasAtivos: [
+              AlertaAtivoComunidade(
+                uid: 'alertaSincron1',
+                categoria: CategoriaAlertaComunidade_Enum.FAUNA,
+                autorIdPublico: repoAlertas.autorIdPublicoAtual,
+                autorNomePublico: 'Escalador Teste',
+                criadoEm: '2026-11-20T12:00:00Z',
+                confirmadoresUids: [repoAlertas.autorIdPublicoAtual],
+              ),
+            ],
+            notificar: false,
+          );
+          await repoAlertas.sincronizarEscalada(
             'viaSincrona001',
-            DadosComunidadeVia(alertasAtivos: [alertaSincrono]),
+            picoId: 'pico_sincrono',
           );
           expect(
             await vmResolver.editarMeuAlerta(
@@ -480,7 +531,7 @@ void main() {
             uid: 'alertaOrfao001',
             escaladaUid: 'viaSemPico0001',
             categoria: CategoriaAlertaSeguranca.fauna,
-            autorIdPublico: repoAlertas.autorIdSimulado,
+            autorIdPublico: repoAlertas.autorIdPublicoAtual,
           );
           expect(
             await vmResolver.editarMeuAlerta(
@@ -493,7 +544,12 @@ void main() {
           vmResolver.iniciarResolucaoMeuAlertaComDesfazer(alertaOrfao);
           vmResolver.dispose();
           await Future<void>.delayed(Duration.zero);
-          expect(repoAlertas.picosRecebidos, contains('pico_sincrono'));
+          expect(
+            comunidade.clienteRemoto.itensInseridos.any(
+              (i) => i.picoId == 'pico_sincrono',
+            ),
+            isTrue,
+          );
         },
       );
 
@@ -504,22 +560,27 @@ void main() {
           AppLogger.instance = mockLogger;
           addTearDown(AppLogger.resetForTesting);
 
-          final repoAlertas = RepositorioInteracoesViaFake();
+          final comunidade = await criarInteracoesViaRealTeste(
+            repositorioCaderneta: repositorio,
+          );
+          final repoAlertas = comunidade.repositorio;
           final alertaA = await repoAlertas.reportarAlerta(
             picoId: 'serra_do_cipo',
-            escaladaUid: 'viaSup01',
+            escaladaUid: 'viaSupAlerta01',
             categoria: CategoriaAlertaSeguranca.fauna,
           );
           final alertaB = await repoAlertas.reportarAlerta(
             picoId: 'serra_do_cipo',
-            escaladaUid: 'viaSup02',
+            escaladaUid: 'viaSupAlerta02',
             categoria: CategoriaAlertaSeguranca.protecaoPrecaria,
           );
 
           final errosZona = <Object>[];
           await runZonedGuarded(() async {
             // 1. Falha inesperada (não-offline) na sincronização inicial deve ir para logError (Sentry), não logAviso
-            repoAlertas.erroSimulado = StateError('Bug de contrato em alertas');
+            comunidade.prefsPlataforma.erroAoGravar = StateError(
+              'Bug de contrato em alertas',
+            );
             final vm = PerfilViewModel(
               repositorio: repositorio,
               repositorioInteracoes: repoAlertas,

@@ -48,11 +48,7 @@ void main() {
     await repo.repositorioCatalogo.fechar();
     AppLogger.resetForTesting();
     TelemetryService.resetForTesting();
-    if (dirTemp.existsSync()) {
-      try {
-        dirTemp.deleteSync(recursive: true);
-      } catch (_) {}
-    }
+    excluirDiretorioTemporarioSeguro(dirTemp);
   });
 
   test('coleta sessão online e resumos, filtra com Fuzzy por modalidade, alterna expansão e registra telemetria', () async {

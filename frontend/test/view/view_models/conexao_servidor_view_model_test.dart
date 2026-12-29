@@ -9,6 +9,7 @@ import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
+import 'package:frontend/services/http/sync_rede.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/view/view_models/conexao_servidor_view_model.dart';
@@ -19,17 +20,6 @@ import '../../fakes/app_logger_fake.dart';
 import '../../fakes/cliente_http_fake.dart';
 import '../../fakes/telemetria_service_fake.dart';
 import '../../fakes/path_provider_platform_fake.dart';
-class _SyncConexaoControlado extends SyncService {
-  _SyncConexaoControlado(DatasetRepository repo, ClienteHttpAresta client)
-      : super(datasetRepository: repo, client: client);
-
-  @override
-  Future<List<String>> syncIndex({
-    bool auto = true,
-    bool forceBypassCache = false,
-  }) async =>
-      const [];
-}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -97,20 +87,31 @@ void main() {
         manipulador: (_) async => http.Response.bytes(indiceBytes, 200),
       ),
     );
-    final sync = _SyncConexaoControlado(repo, cliente200);
+    final sync = SyncService(
+      datasetRepository: repo,
+      client: cliente200,
+      network: SyncNetwork(cliente200, Duration.zero),
+    );
+    addTearDown(() async => sync.tarefaMidiasEmSegundoPlano);
     final r200 = await conectarEditorDominio(
       datasetRepoFonte: repo,
       url: 'http://127.0.0.1:8000',
       clientFonte: cliente200,
       syncServiceFonte: sync,
     );
+    await sync.tarefaMidiasEmSegundoPlano;
     expect(r200.sucesso, isTrue);
     expect(obterIdCroquiUnicoAposConexao(repo), isNull);
 
     // Conexão sem syncService injetado e com 1 croqui único (caminhoRelativo vazio + checksum preenchido)
     final outroRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
     addTearDown(() async => outroRepo.repositorioCatalogo.fechar());
-    SyncService(datasetRepository: outroRepo, client: cliente200);
+    final outroSync = SyncService(
+      datasetRepository: outroRepo,
+      client: cliente200,
+      network: SyncNetwork(cliente200, Duration.zero),
+    );
+    addTearDown(() async => outroSync.tarefaMidiasEmSegundoPlano);
     final indiceUnicoBytes = Indice(
       croquis: [
         ResumoCroqui(

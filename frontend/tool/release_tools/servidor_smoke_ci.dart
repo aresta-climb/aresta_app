@@ -15,7 +15,27 @@ import 'package:frontend/aresta_api/openapi/generated/dart/perfil.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
-import 'package:frontend/services/clima/decodificador_indice_dinamico.dart';
+import 'package:frontend/utils/gerador_uid.dart';
+
+/// Estado isolado por conta simulada no [ServidorSmokeCi] (OTP vs. OIDC Google/Apple).
+class _EstadoContaSmoke {
+  final String userId;
+  String autorIdPublico;
+  bool possuiPerfilRemoto = false;
+  String nomePerfil;
+  String? avatarUrl;
+  String? clubeAssociacao;
+  DateTime? exclusaoAgendadaEm;
+  String idiomaPreferido = 'pt-BR';
+  final Map<String, Map<String, dynamic>> cadenasPorId =
+      <String, Map<String, dynamic>>{};
+
+  _EstadoContaSmoke({
+    required this.userId,
+    required this.autorIdPublico,
+    required this.nomePerfil,
+  });
+}
 
 /// Micro-servidor HTTP local vinculado exclusivamente ao loopback (`127.0.0.1`)
 /// para orquestrar OTP, OIDC `id_token` com `nonce` SHA-256, Refresh Token, Supabase PostgREST (`perfis`,
@@ -34,8 +54,21 @@ class ServidorSmokeCi {
   /// UID determinístico do alerta inicial criado por terceiro em [uidEscaladaSmoke].
   static const String uidAlertaInicialSmoke = 'altFaunaSmk001';
 
-  /// Identificador público do terceiro autor do alerta semeado inicialmente.
+  /// Identificador público do terceiro autor do alerta e 1º voto semeados inicialmente.
   static const String autorIdOutroSmoke = 'autOutroSmk001';
+
+  /// Identificador público do segundo terceiro autor do 2º voto semeado inicialmente (quórum 2/3).
+  static const String autorIdSegundoOutroSmoke = 'autOutroSmk002';
+
+  /// IDs determinísticos dos dois votos de grau de terceiros semeados inicialmente.
+  static const String idVotoInicialSmoke1 =
+      '00000000-0000-4000-8000-000000000002';
+  static const String idVotoInicialSmoke2 =
+      '00000000-0000-4000-8000-000000000003';
+
+  /// Identificadores da conta OTP isolada para testar troca de conta e isolamento de outbox.
+  static const String userIdOtpSmoke = 'usr_smoke_otp';
+  static const String autorIdOtpSmoke = 'autSmokeOtp001';
 
   /// Caminho relativo da imagem PNG sintética do mapa do setor no croqui de smoke.
   static const String caminhoImagemMapaSmoke = 'mapas/setor_smoke.png';
@@ -66,6 +99,10 @@ class ServidorSmokeCi {
   /// Token efêmero exigido para aceitar o relatório final em `/__smoke__/relatorio`.
   final String tokenEsperado;
 
+  /// Atraso sintético opcional aplicado em `PUT /api/v1/perfil/midia/avatar.webp` para
+  /// validar comportamento assíncrono de upload e timeout de invariantes em testes locais.
+  final Duration atrasoUploadAvatar;
+
   final Uint8List _bytesCroqui;
   final Uint8List _bytesIndice;
   final Uint8List _bytesPrevisaoSmoke;
@@ -74,22 +111,24 @@ class ServidorSmokeCi {
   final Completer<Map<String, dynamic>> _completerRelatorio =
       Completer<Map<String, dynamic>>();
 
-  bool _possuiPerfilRemoto = false;
-  String _nomePerfilAtual = 'Escalador Smoke CI';
-  String _autorIdPublicoAtual = 'autSmokeCi0001';
-  String? _avatarUrlAtual;
-  String? _clubeAssociacaoAtual;
-  DateTime? _exclusaoAgendadaEm;
-  String _idiomaPreferidoAtual = 'pt-BR';
+  final _EstadoContaSmoke _contaOidc = _EstadoContaSmoke(
+    userId: 'usr_smoke_ci',
+    autorIdPublico: 'autSmokeCi0001',
+    nomePerfil: 'Escalador Smoke CI',
+  );
+  final _EstadoContaSmoke _contaOtp = _EstadoContaSmoke(
+    userId: userIdOtpSmoke,
+    autorIdPublico: autorIdOtpSmoke,
+    nomePerfil: 'Escalador OTP Smoke',
+  );
   bool _modoOffline = false;
   final List<String> _scopesLogoutRecebidos = <String>[];
   int _escritasBloqueadasCarenciaPerfis = 0;
   int _escritasBloqueadasCarenciaCadenas = 0;
   int _escritasBloqueadasCarenciaInteracoes = 0;
   int _requisicoesBloqueadasOffline = 0;
+  int _totalDeletesAvatarR2 = 0;
   final Map<String, Uint8List> _avataresPorCaminho = <String, Uint8List>{};
-  final Map<String, Map<String, dynamic>> _cadenasPorId =
-      <String, Map<String, dynamic>>{};
   final List<Map<String, dynamic>> _interacoesComunidade =
       <Map<String, dynamic>>[];
   final Set<String> _emailsOtpSolicitados = <String>{};
@@ -111,21 +150,62 @@ class ServidorSmokeCi {
     this._bytesCroqui,
     this._bytesIndice,
     this._bytesPrevisaoSmoke,
-    this._checksumPrevisaoSmoke,
-  ) {
-    _interacoesComunidade.add(<String, dynamic>{
-      'id': '00000000-0000-4000-8000-000000000001',
-      'autor_id_publico': autorIdOutroSmoke,
-      'autor_nome_publico': 'Escaladora Local',
-      'pico_id': idCroquiSmoke,
-      'escalada_uid': uidEscaladaSmoke,
-      'tipo': 'ALERTA_SEGURANCA',
-      'alerta_alvo_uid': uidAlertaInicialSmoke,
-      'categoria_alerta': 'FAUNA',
-      'texto_comentario': 'Marimbondos no crux',
-      'criado_em': '2026-11-20T10:00:00.000Z',
-    });
+    this._checksumPrevisaoSmoke, {
+    this.atrasoUploadAvatar = Duration.zero,
+  }) {
+    _interacoesComunidade.addAll(<Map<String, dynamic>>[
+      <String, dynamic>{
+        'id': '00000000-0000-4000-8000-000000000001',
+        'autor_id_publico': autorIdOutroSmoke,
+        'autor_nome_publico': 'Escaladora Local',
+        'pico_id': idCroquiSmoke,
+        'escalada_uid': uidEscaladaSmoke,
+        'tipo': 'ALERTA_SEGURANCA',
+        'alerta_alvo_uid': uidAlertaInicialSmoke,
+        'categoria_alerta': 'FAUNA',
+        'texto_comentario': 'Marimbondos no crux',
+        'criado_em': '2026-11-20T10:00:00.000Z',
+      },
+      <String, dynamic>{
+        'id': idVotoInicialSmoke1,
+        'autor_id_publico': autorIdOutroSmoke,
+        'autor_nome_publico': 'Escaladora Local',
+        'pico_id': idCroquiSmoke,
+        'escalada_uid': uidEscaladaSmoke,
+        'tipo': 'VOTO_GRAU',
+        'delta_grau': 0,
+        'tipo_ascensao': 1,
+        'criado_em': '2026-11-20T10:01:00.000Z',
+      },
+      <String, dynamic>{
+        'id': idVotoInicialSmoke2,
+        'autor_id_publico': autorIdSegundoOutroSmoke,
+        'autor_nome_publico': 'Escalador Parceiro',
+        'pico_id': idCroquiSmoke,
+        'escalada_uid': uidEscaladaSmoke,
+        'tipo': 'VOTO_GRAU',
+        'delta_grau': 1,
+        'tipo_ascensao': 1,
+        'criado_em': '2026-11-20T10:02:00.000Z',
+      },
+    ]);
     _reconstruirSnapshotDinamico();
+  }
+
+  _EstadoContaSmoke _resolverContaRequisicao(HttpRequest req) {
+    final auth = req.headers.value(HttpHeaders.authorizationHeader) ?? '';
+    final filtroUser = req.uri.queryParameters['user_id'] ?? '';
+    if (auth.contains('jwt-supabase-smoke-otp') ||
+        filtroUser == 'eq.$userIdOtpSmoke') {
+      return _contaOtp;
+    }
+    return _contaOidc;
+  }
+
+  _EstadoContaSmoke? _contaPorAutorId(String autorId) {
+    if (autorId == _contaOidc.autorIdPublico) return _contaOidc;
+    if (autorId == _contaOtp.autorIdPublico) return _contaOtp;
+    return null;
   }
 
   static CategoriaAlertaComunidade_Enum _categoriaAlertaProto(String? codigo) {
@@ -150,8 +230,9 @@ class ServidorSmokeCi {
     final visiveis = _interacoesComunidade
         .where((i) {
           if (i['pico_id'] != idCroquiSmoke) return false;
-          if (_exclusaoAgendadaEm != null &&
-              i['autor_id_publico'] == _autorIdPublicoAtual) {
+          final autor = (i['autor_id_publico'] as String?)?.trim() ?? '';
+          final contaDona = _contaPorAutorId(autor);
+          if (contaDona != null && contaDona.exclusaoAgendadaEm != null) {
             return false;
           }
           return true;
@@ -200,17 +281,18 @@ class ServidorSmokeCi {
         } else if (tipo == 'COMENTARIO') {
           final texto = (item['texto_comentario'] as String?)?.trim() ?? '';
           if (texto.isEmpty) continue;
+          final contaAutor = _contaPorAutorId(autor);
           final comentario = ComentarioComunidade(
             uid: (item['id'] as String).trim(),
             autorIdPublico: autor,
-            autorNomePublico: autor == _autorIdPublicoAtual
-                ? _nomePerfilAtual
+            autorNomePublico: contaAutor != null
+                ? contaAutor.nomePerfil
                 : ((item['autor_nome_publico'] as String?)?.trim() ?? ''),
             texto: texto,
             criadoEm: criadoEm,
           );
-          final avatar = autor == _autorIdPublicoAtual
-              ? _avatarUrlAtual
+          final avatar = contaAutor != null
+              ? contaAutor.avatarUrl
               : item['autor_avatar_url'] as String?;
           if (avatar != null && avatar.trim().isNotEmpty) {
             comentario.autorAvatarUrl = avatar.trim();
@@ -256,12 +338,13 @@ class ServidorSmokeCi {
         if (ativoPorAlerta[entrada.key] != true) continue;
         final base = entrada.value;
         final autor = (base['autor_id_publico'] as String?)?.trim() ?? '';
+        final contaAutor = _contaPorAutorId(autor);
         final alerta = AlertaAtivoComunidade(
           uid: entrada.key,
           categoria: _categoriaAlertaProto(base['categoria_alerta'] as String?),
           autorIdPublico: autor,
-          autorNomePublico: autor == _autorIdPublicoAtual
-              ? _nomePerfilAtual
+          autorNomePublico: contaAutor != null
+              ? contaAutor.nomePerfil
               : ((base['autor_nome_publico'] as String?)?.trim() ?? ''),
           criadoEm: (base['criado_em'] as String?)?.trim() ??
               _comunidadeGeradaEmUtc.toIso8601String(),
@@ -448,6 +531,7 @@ class ServidorSmokeCi {
   static Future<ServidorSmokeCi> iniciar({
     required String tokenEsperado,
     int porta = 0,
+    Duration atrasoUploadAvatar = Duration.zero,
   }) async {
     final httpServer = await HttpServer.bind(
       InternetAddress.loopbackIPv4,
@@ -462,6 +546,7 @@ class ServidorSmokeCi {
       bytesIndice,
       bytesPrevisao,
       checksumPrevisao,
+      atrasoUploadAvatar: atrasoUploadAvatar,
     );
     httpServer.listen(instancia._tratarRequisicao);
     return instancia;
@@ -469,7 +554,7 @@ class ServidorSmokeCi {
 
   /// Aguarda a chegada do relatório estruturado enviado pelo aplicativo sob teste.
   Future<Map<String, dynamic>> aguardarRelatorio({
-    Duration timeout = const Duration(seconds: 120),
+    Duration timeout = const Duration(seconds: 180),
   }) {
     return _completerRelatorio.future.timeout(timeout);
   }
@@ -509,6 +594,7 @@ class ServidorSmokeCi {
   }
 
   Map<String, dynamic> _montarPayloadSessao({
+    required _EstadoContaSmoke conta,
     required String accessToken,
     required String refreshToken,
     String email = 'smoke-ci@arestaclimb.com',
@@ -519,16 +605,16 @@ class ServidorSmokeCi {
       'token_type': 'bearer',
       'expires_in': 3600,
       'user': <String, dynamic>{
-        'id': 'usr_smoke_ci',
+        'id': conta.userId,
         'email': email,
-        'user_metadata': _possuiPerfilRemoto
+        'user_metadata': conta.possuiPerfilRemoto
             ? <String, dynamic>{
-                'autor_id_publico': _autorIdPublicoAtual,
-                'autor_nome_publico': _nomePerfilAtual,
-                'full_name': _nomePerfilAtual,
-                if (_avatarUrlAtual != null) 'avatar_url': _avatarUrlAtual,
-                if (_clubeAssociacaoAtual != null)
-                  'clube_associacao': _clubeAssociacaoAtual,
+                'autor_id_publico': conta.autorIdPublico,
+                'autor_nome_publico': conta.nomePerfil,
+                'full_name': conta.nomePerfil,
+                if (conta.avatarUrl != null) 'avatar_url': conta.avatarUrl,
+                if (conta.clubeAssociacao != null)
+                  'clube_associacao': conta.clubeAssociacao,
               }
             : const <String, dynamic>{},
       },
@@ -579,11 +665,17 @@ class ServidorSmokeCi {
 
       if (req.method == 'GET' && caminho == '/__smoke__/estado-exclusao') {
         await req.drain<void>();
+        final interacoesPorAutor = <String, int>{};
+        for (final item in _interacoesComunidade) {
+          final autor = (item['autor_id_publico'] as String?)?.trim() ?? '';
+          if (autor.isEmpty) continue;
+          interacoesPorAutor[autor] = (interacoesPorAutor[autor] ?? 0) + 1;
+        }
         await _responderJson(req.response, 200, <String, dynamic>{
-          'em_carencia': _exclusaoAgendadaEm != null,
+          'em_carencia': _contaOidc.exclusaoAgendadaEm != null,
           'exclusao_agendada_em':
-              _exclusaoAgendadaEm?.toUtc().toIso8601String(),
-          'idioma_preferido': _idiomaPreferidoAtual,
+              _contaOidc.exclusaoAgendadaEm?.toUtc().toIso8601String(),
+          'idioma_preferido': _contaOidc.idiomaPreferido,
           'scopes_logout': List<String>.from(_scopesLogoutRecebidos),
           'escritas_bloqueadas_carencia': <String, int>{
             'perfis': _escritasBloqueadasCarenciaPerfis,
@@ -591,6 +683,12 @@ class ServidorSmokeCi {
             'interacoes_comunidade': _escritasBloqueadasCarenciaInteracoes,
           },
           'requisicoes_bloqueadas_offline': _requisicoesBloqueadasOffline,
+          'total_deletes_avatar_r2': _totalDeletesAvatarR2,
+          'possui_perfil_otp': _contaOtp.possuiPerfilRemoto,
+          'clube_associacao_otp': _contaOtp.clubeAssociacao,
+          'possui_perfil_oidc': _contaOidc.possuiPerfilRemoto,
+          'clube_associacao_oidc': _contaOidc.clubeAssociacao,
+          'interacoes_por_autor': interacoesPorAutor,
         });
         return;
       }
@@ -631,7 +729,11 @@ class ServidorSmokeCi {
       }
 
       if (req.method == 'PUT' && caminho == rotaEnviarAvatarMidiaPerfil) {
-        if (_exclusaoAgendadaEm != null) {
+        if (atrasoUploadAvatar > Duration.zero) {
+          await Future<void>.delayed(atrasoUploadAvatar);
+        }
+        final conta = _resolverContaRequisicao(req);
+        if (conta.exclusaoAgendadaEm != null) {
           await req.drain<void>();
           await _responderJson(req.response, 403, <String, dynamic>{
             'erro': 'conta_em_carencia',
@@ -645,17 +747,17 @@ class ServidorSmokeCi {
         );
         final dados = Uint8List.fromList(bytes);
         final hashHex = sha256.convert(dados).toString();
-        final chaveR2 = construirChaveR2MidiaPerfil(_autorIdPublicoAtual);
+        final chaveR2 = construirChaveR2MidiaPerfil(conta.autorIdPublico);
         _avataresPorCaminho[chaveR2] = dados;
         final hostReq =
             req.headers.value(HttpHeaders.hostHeader) ?? '127.0.0.1:$porta';
         final urlPublica = construirUrlPublicaMidiaPerfil(
-          _autorIdPublicoAtual,
+          conta.autorIdPublico,
           hashHex,
           baseUrl: 'http://$hostReq',
         );
         await _responderJson(req.response, 200, <String, dynamic>{
-          'autor_id_publico': _autorIdPublicoAtual,
+          'autor_id_publico': conta.autorIdPublico,
           'avatar_url': urlPublica,
           'sha256': hashHex,
           'tamanho_bytes': dados.length,
@@ -665,22 +767,24 @@ class ServidorSmokeCi {
 
       if (req.method == 'DELETE' && caminho == rotaRemoverMidiaPerfil) {
         await req.drain<void>();
-        if (_exclusaoAgendadaEm != null) {
+        final conta = _resolverContaRequisicao(req);
+        if (conta.exclusaoAgendadaEm != null) {
           await _responderJson(req.response, 403, <String, dynamic>{
             'erro': 'conta_em_carencia',
             'mensagem': 'Conta em carência de exclusão.',
           });
           return;
         }
-        final prefixo = construirPrefixoR2MidiaPerfil(_autorIdPublicoAtual);
+        final prefixo = construirPrefixoR2MidiaPerfil(conta.autorIdPublico);
         final chaves = _avataresPorCaminho.keys
             .where((k) => k.startsWith(prefixo))
             .toList();
         for (final k in chaves) {
           _avataresPorCaminho.remove(k);
         }
+        _totalDeletesAvatarR2++;
         await _responderJson(req.response, 200, <String, dynamic>{
-          'autor_id_publico': _autorIdPublicoAtual,
+          'autor_id_publico': conta.autorIdPublico,
           'arquivos_removidos': chaves.length,
         });
         return;
@@ -780,7 +884,7 @@ class ServidorSmokeCi {
           'aud': (corpo['webClientId'] as String?) ?? 'smoke-client-id',
           'email': 'smoke-ci@arestaclimb.com',
           'email_verified': true,
-          'name': _nomePerfilAtual,
+          'name': _contaOidc.nomePerfil,
           'nonce': nonceHash,
           'iat': agoraSeg,
           'exp': agoraSeg + 3600,
@@ -793,7 +897,7 @@ class ServidorSmokeCi {
           'idToken': jwt,
           'nonce': rawNonce,
           'email': 'smoke-ci@arestaclimb.com',
-          'nomeExibicao': _nomePerfilAtual,
+          'nomeExibicao': _contaOidc.nomePerfil,
           'cancelado': false,
         });
         return;
@@ -841,6 +945,7 @@ class ServidorSmokeCi {
           req.response,
           200,
           _montarPayloadSessao(
+            conta: _contaOtp,
             accessToken: 'jwt-supabase-smoke-otp',
             refreshToken: 'refresh-smoke-otp-001',
             email: email,
@@ -862,12 +967,20 @@ class ServidorSmokeCi {
             });
             return;
           }
+          final ehOtp = refresh.startsWith('refresh-smoke-otp');
+          final conta = ehOtp ? _contaOtp : _contaOidc;
+          final prefixoToken = ehOtp
+              ? 'jwt-supabase-smoke-otp-renovado'
+              : 'jwt-supabase-smoke-renovado';
           await _responderJson(
             req.response,
             200,
             _montarPayloadSessao(
-              accessToken: 'jwt-supabase-smoke-renovado-${++_contadorRenovacoes}',
-              refreshToken: 'refresh-smoke-renovado-$_contadorRenovacoes',
+              conta: conta,
+              accessToken: '$prefixoToken-${++_contadorRenovacoes}',
+              refreshToken: ehOtp
+                  ? 'refresh-smoke-otp-renovado-$_contadorRenovacoes'
+                  : 'refresh-smoke-renovado-$_contadorRenovacoes',
             ),
           );
           return;
@@ -915,6 +1028,7 @@ class ServidorSmokeCi {
           req.response,
           200,
           _montarPayloadSessao(
+            conta: _contaOidc,
             accessToken: 'jwt-supabase-smoke-sessao',
             refreshToken: 'refresh-smoke-oidc-001',
           ),
@@ -938,27 +1052,28 @@ class ServidorSmokeCi {
       }
 
       if (caminho == rotaConsultarPerfis) {
+        final conta = _resolverContaRequisicao(req);
         if (req.method == 'GET') {
           await req.drain<void>();
-          if (!_possuiPerfilRemoto) {
+          if (!conta.possuiPerfilRemoto) {
             await _responderJson(req.response, 200, const <dynamic>[]);
             return;
           }
           await _responderJson(req.response, 200, <Map<String, dynamic>>[
             <String, dynamic>{
-              'user_id': 'usr_smoke_ci',
-              'autor_id_publico': _autorIdPublicoAtual,
-              'autor_nome_publico': _nomePerfilAtual,
-              'avatar_url': _avatarUrlAtual,
-              'clube_associacao': _clubeAssociacaoAtual,
+              'user_id': conta.userId,
+              'autor_id_publico': conta.autorIdPublico,
+              'autor_nome_publico': conta.nomePerfil,
+              'avatar_url': conta.avatarUrl,
+              'clube_associacao': conta.clubeAssociacao,
               'exclusao_agendada_em':
-                  _exclusaoAgendadaEm?.toUtc().toIso8601String(),
-              'idioma_preferido': _idiomaPreferidoAtual,
+                  conta.exclusaoAgendadaEm?.toUtc().toIso8601String(),
+              'idioma_preferido': conta.idiomaPreferido,
             },
           ]);
           return;
         }
-        if (_exclusaoAgendadaEm != null) {
+        if (conta.exclusaoAgendadaEm != null) {
           await req.drain<void>();
           _escritasBloqueadasCarenciaPerfis++;
           await _responderJson(req.response, 403, <String, dynamic>{
@@ -971,26 +1086,26 @@ class ServidorSmokeCi {
         final novoNome = (corpo['autor_nome_publico'] as String?)?.trim();
         final novoAutorId = (corpo['autor_id_publico'] as String?)?.trim();
         if (novoNome != null && novoNome.isNotEmpty) {
-          _nomePerfilAtual = novoNome;
-          _possuiPerfilRemoto = true;
+          conta.nomePerfil = novoNome;
+          conta.possuiPerfilRemoto = true;
         }
         if (novoAutorId != null && novoAutorId.isNotEmpty) {
-          _autorIdPublicoAtual = novoAutorId;
+          conta.autorIdPublico = novoAutorId;
         }
         if (corpo.containsKey('avatar_url')) {
           final novoAvatar = (corpo['avatar_url'] as String?)?.trim();
-          _avatarUrlAtual =
+          conta.avatarUrl =
               (novoAvatar != null && novoAvatar.isNotEmpty) ? novoAvatar : null;
         }
         if (corpo.containsKey('clube_associacao')) {
           final novoClube = (corpo['clube_associacao'] as String?)?.trim();
-          _clubeAssociacaoAtual =
+          conta.clubeAssociacao =
               (novoClube != null && novoClube.isNotEmpty) ? novoClube : null;
         }
         if (corpo.containsKey('idioma_preferido')) {
           final novoIdioma = (corpo['idioma_preferido'] as String?)?.trim();
           if (novoIdioma != null && novoIdioma.isNotEmpty) {
-            _idiomaPreferidoAtual = novoIdioma;
+            conta.idiomaPreferido = novoIdioma;
           }
         }
         await _responderJson(req.response, 200, <dynamic>[]);
@@ -998,16 +1113,17 @@ class ServidorSmokeCi {
       }
 
       if (caminho == '/rest/v1/cadenas') {
+        final conta = _resolverContaRequisicao(req);
         if (req.method == 'GET') {
           await req.drain<void>();
           await _responderJson(
             req.response,
             200,
-            _cadenasPorId.values.toList(growable: false),
+            conta.cadenasPorId.values.toList(growable: false),
           );
           return;
         }
-        if (_exclusaoAgendadaEm != null) {
+        if (conta.exclusaoAgendadaEm != null) {
           await req.drain<void>();
           _escritasBloqueadasCarenciaCadenas++;
           await _responderJson(req.response, 403, <String, dynamic>{
@@ -1026,7 +1142,7 @@ class ServidorSmokeCi {
             for (final item in itens.whereType<Map<String, dynamic>>()) {
               final id = (item['id'] as String?)?.trim() ?? '';
               if (id.isNotEmpty) {
-                _cadenasPorId[id] = Map<String, dynamic>.from(item);
+                conta.cadenasPorId[id] = Map<String, dynamic>.from(item);
               }
             }
           }
@@ -1037,7 +1153,7 @@ class ServidorSmokeCi {
           await req.drain<void>();
           final filtroId = req.uri.queryParameters['id'] ?? '';
           if (filtroId.startsWith('eq.')) {
-            _cadenasPorId.remove(filtroId.substring(3));
+            conta.cadenasPorId.remove(filtroId.substring(3));
           }
           req.response.statusCode = 204;
           await req.response.close();
@@ -1046,6 +1162,7 @@ class ServidorSmokeCi {
       }
 
       if (caminho == rotaListarInteracoesComunidade) {
+        final conta = _resolverContaRequisicao(req);
         if (req.method == 'GET') {
           await req.drain<void>();
           if (!_possuiBearerValido(req)) {
@@ -1058,14 +1175,14 @@ class ServidorSmokeCi {
               .where(
                 (i) =>
                     i['tipo'] == 'ALERTA_SEGURANCA' &&
-                    i['autor_id_publico'] == _autorIdPublicoAtual,
+                    i['autor_id_publico'] == conta.autorIdPublico,
               )
               .map((i) => (i['alerta_alvo_uid'] ?? i['id']).toString())
               .toSet();
           final filtrados = _interacoesComunidade
               .where((i) {
                 final ehDoAutor =
-                    i['autor_id_publico'] == _autorIdPublicoAtual;
+                    i['autor_id_publico'] == conta.autorIdPublico;
                 final ehConfirmacaoEmAlertaDoAutor =
                     i['tipo'] == 'CONFIRMACAO_ALERTA' &&
                     meusAlertasUids.contains(i['alerta_alvo_uid']?.toString());
@@ -1084,7 +1201,7 @@ class ServidorSmokeCi {
           return;
         }
 
-        if (_exclusaoAgendadaEm != null) {
+        if (conta.exclusaoAgendadaEm != null) {
           await req.drain<void>();
           _escritasBloqueadasCarenciaInteracoes++;
           await _responderJson(req.response, 403, <String, dynamic>{
@@ -1120,7 +1237,7 @@ class ServidorSmokeCi {
                 return;
               }
               final picoId = (bruto['pico_id'] as String?)?.trim() ?? '';
-              if (!DecodificadorIndiceDinamico.regexPicoIdValido.hasMatch(
+              if (!regexPicoIdValido.hasMatch(
                 picoId,
               )) {
                 await _responderJson(req.response, 400, <String, dynamic>{
@@ -1192,19 +1309,20 @@ class ServidorSmokeCi {
           });
           return;
         }
-        if (!_possuiPerfilRemoto) {
+        final conta = _resolverContaRequisicao(req);
+        if (!conta.possuiPerfilRemoto) {
           await _responderJson(req.response, 404, <String, dynamic>{
             'code': 'PT404',
             'message': 'Perfil não encontrado para agendamento de exclusão.',
           });
           return;
         }
-        _exclusaoAgendadaEm ??= DateTime.now().toUtc().add(
+        conta.exclusaoAgendadaEm ??= DateTime.now().toUtc().add(
           const Duration(days: 7),
         );
         _reconstruirSnapshotDinamico(avancarVersao: true);
         await _responderJson(req.response, 200, <String, dynamic>{
-          'exclusao_agendada_em': _exclusaoAgendadaEm!.toIso8601String(),
+          'exclusao_agendada_em': conta.exclusaoAgendadaEm!.toIso8601String(),
         });
         return;
       }
@@ -1217,14 +1335,15 @@ class ServidorSmokeCi {
           });
           return;
         }
-        if (!_possuiPerfilRemoto) {
+        final conta = _resolverContaRequisicao(req);
+        if (!conta.possuiPerfilRemoto) {
           await _responderJson(req.response, 404, <String, dynamic>{
             'code': 'PT404',
             'message': 'Perfil não encontrado para cancelamento de exclusão.',
           });
           return;
         }
-        _exclusaoAgendadaEm = null;
+        conta.exclusaoAgendadaEm = null;
         _reconstruirSnapshotDinamico(avancarVersao: true);
         req.response.statusCode = 204;
         await req.response.close();
@@ -1232,6 +1351,7 @@ class ServidorSmokeCi {
       }
 
       if (caminho == '/auth/v1/user') {
+        final conta = _resolverContaRequisicao(req);
         final corpo = await _lerJsonCorpo(req);
         final data = corpo['data'];
         if (data is Map<String, dynamic>) {
@@ -1239,17 +1359,17 @@ class ServidorSmokeCi {
           final autorId = (data['autor_id_publico'] as String?)?.trim();
           final avatar = (data['avatar_url'] as String?)?.trim();
           if (nome != null && nome.isNotEmpty) {
-            _nomePerfilAtual = nome;
+            conta.nomePerfil = nome;
           }
           if (autorId != null && autorId.isNotEmpty) {
-            _autorIdPublicoAtual = autorId;
+            conta.autorIdPublico = autorId;
           }
           if (avatar != null && avatar.isNotEmpty) {
-            _avatarUrlAtual = avatar;
+            conta.avatarUrl = avatar;
           }
         }
         await _responderJson(req.response, 200, <String, dynamic>{
-          'id': 'usr_smoke_ci',
+          'id': conta.userId,
         });
         return;
       }

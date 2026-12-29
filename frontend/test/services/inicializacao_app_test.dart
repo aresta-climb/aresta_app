@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:app_links/app_links.dart';
@@ -23,7 +24,6 @@ import 'package:frontend/data/modelos/cadena.dart';
 import 'package:frontend/data/modelos/tipo_ascensao.dart';
 import 'package:frontend/data/modelos/tipo_escalada.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
-import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/comunidade/repositorio_interacoes_via.dart';
 import 'package:frontend/services/editor_croqui.dart';
@@ -43,15 +43,18 @@ import '../fakes/app_links_platform_fake.dart';
 import '../fakes/app_logger_fake.dart';
 import '../fakes/telemetria_service_fake.dart';
 import '../fakes/workmanager_fake.dart';
-import 'autenticacao/servico_autenticacao_fake.dart';
 import '../fakes/path_provider_platform_fake.dart';
 class _ImageCacheRastreador extends ImageCache {
   int limpezas = 0;
+  final Completer<void> primeiraLimpeza = Completer<void>();
 
   @override
   void clear() {
     limpezas++;
     super.clear();
+    if (!primeiraLimpeza.isCompleted) {
+      primeiraLimpeza.complete();
+    }
   }
 }
 
@@ -74,11 +77,7 @@ void main() {
 
   tearDown(() async {
     SyncService.baseUrlOverride = null;
-    if (dirTemp.existsSync()) {
-      try {
-        dirTemp.deleteSync(recursive: true);
-      } catch (_) {}
-    }
+    excluirDiretorioTemporarioSeguro(dirTemp);
   });
 
   group('Gestão de Memória e Vitals (configurarGestaoMemoria)', () {
@@ -331,37 +330,6 @@ void main() {
         );
       },
     );
-
-    test(
-      'falha rápido com StateError e reporta ao Sentry se ServicoAutenticacaoLocal.instancia não for ServicoAutenticacaoLocal',
-      () async {
-        final errosSentry = <String>[];
-        AppLogger.instance.aoRegistrarErroOuCrash =
-            (erro, st, msg, {required fatal}) => errosSentry.add(msg);
-        addTearDown(() {
-          AppLogger.resetForTesting();
-          ServicoAutenticacaoLocal.redefinirParaTestes();
-        });
-
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
-        final repoCad = RepositorioCadernetaLocal(preferencias: prefs);
-        await repoCad.inicializar();
-        ServicoAutenticacaoLocal.instancia = ServicoAutenticacaoFake(
-          repositorio: repoCad,
-        );
-
-        await expectLater(
-          setupAppServices(
-            datasetRepo,
-            syncService,
-            workmanager: workmanagerFake,
-          ),
-          throwsA(isA<StateError>()),
-        );
-        expect(errosSentry, hasLength(1));
-      },
-    );
   });
 
   group('Ouvintes LiveReload (registrarOuvintesLiveReload)', () {
@@ -482,7 +450,9 @@ void main() {
           timestamp: DateTime.now(),
         );
 
-        await Future<void>.delayed(const Duration(milliseconds: 250));
+        await imageCacheRastreador.primeiraLimpeza.future.timeout(
+          const Duration(seconds: 5),
+        );
 
         expect(recebeuBypassCacheNoIndice, isTrue);
         expect(imageCacheRastreador.limpezas, equals(1));
@@ -507,9 +477,13 @@ void main() {
         final servidor = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         addTearDown(() => servidor.close(force: true));
         int chamadasIndice = 0;
+        final primeiraRequisicaoIndice = Completer<void>();
         servidor.listen((req) async {
           if (req.uri.path.endsWith('/indice.binarypb')) {
             chamadasIndice++;
+            if (!primeiraRequisicaoIndice.isCompleted) {
+              primeiraRequisicaoIndice.complete();
+            }
             req.response.statusCode = 200;
             req.response.add(Indice().writeToBuffer());
             await req.response.close();
@@ -557,7 +531,10 @@ void main() {
           timestamp: DateTime.now(),
         );
 
-        await Future<void>.delayed(const Duration(milliseconds: 150));
+        await primeiraRequisicaoIndice.future.timeout(
+          const Duration(seconds: 5),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 200));
 
         // Deve ter chamado syncIndex apenas 1 vez para o lote
         expect(chamadasIndice, equals(1));

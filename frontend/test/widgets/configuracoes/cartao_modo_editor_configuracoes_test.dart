@@ -37,11 +37,7 @@ void main() {
   tearDown(() async {
     await repo.repositorioCatalogo.fechar();
     TelemetryService.resetForTesting();
-    if (await dirTemp.exists()) {
-      try {
-        await dirTemp.delete(recursive: true);
-      } catch (_) {}
-    }
+    excluirDiretorioTemporarioSeguro(dirTemp);
   });
 
   testWidgets(

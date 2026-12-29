@@ -42,12 +42,12 @@ import 'package:frontend/pages/pico_subpages/setores_page.dart';
 import 'package:frontend/services/preferencias/controlador_exploracao_clima_beta.dart';
 import '../fakes/telemetria_service_fake.dart';
 import '../fakes/geolocator_platform_fake.dart';
-import '../services/autenticacao/servico_autenticacao_fake.dart';
+import '../fakes/fabrica_servicos_reais_teste.dart';
 import '../fakes/path_provider_platform_fake.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('TreeNavigationWrapper Widget Tests', () {
+  group('TreeNavigationWrapper - Navegação em Árvore', () {
     late Directory tempDir;
     late DatasetRepository repo;
     late SyncService syncService;
@@ -720,11 +720,11 @@ void main() {
         final prefs = await SharedPreferences.getInstance();
         final repoCaderneta = RepositorioCadernetaLocal(preferencias: prefs);
         await repoCaderneta.inicializar();
-        RepositorioCadernetaLocal.instancia = repoCaderneta;
-        final servicoAuth = ServicoAutenticacaoFake(
+        final auth = await criarAutenticacaoRealTeste(
           repositorio: repoCaderneta,
+          instalarComoInstanciaGlobal: true,
         );
-        ServicoAutenticacaoLocal.instancia = servicoAuth;
+        final servicoAuth = auth.servico;
         addTearDown(() {
           ServicoAutenticacaoLocal.redefinirParaTestes();
         });
@@ -818,11 +818,11 @@ void main() {
         final prefs = await SharedPreferences.getInstance();
         final repoCaderneta = RepositorioCadernetaLocal(preferencias: prefs);
         await repoCaderneta.inicializar();
-        RepositorioCadernetaLocal.instancia = repoCaderneta;
-        final servicoAuth = ServicoAutenticacaoFake(
+        final auth = await criarAutenticacaoRealTeste(
           repositorio: repoCaderneta,
+          instalarComoInstanciaGlobal: true,
         );
-        ServicoAutenticacaoLocal.instancia = servicoAuth;
+        final servicoAuth = auth.servico;
         addTearDown(() {
           ServicoAutenticacaoLocal.redefinirParaTestes();
         });
@@ -1646,9 +1646,11 @@ void main() {
         final prefs = await SharedPreferences.getInstance();
         final repoCaderneta = RepositorioCadernetaLocal(preferencias: prefs);
         await repoCaderneta.inicializar();
-        RepositorioCadernetaLocal.instancia = repoCaderneta;
-        final servicoAuth = ServicoAutenticacaoFake(repositorio: repoCaderneta);
-        ServicoAutenticacaoLocal.instancia = servicoAuth;
+        final auth = await criarAutenticacaoRealTeste(
+          repositorio: repoCaderneta,
+          instalarComoInstanciaGlobal: true,
+        );
+        final servicoAuth = auth.servico;
         addTearDown(() {
           ServicoAutenticacaoLocal.redefinirParaTestes();
           ModalConfirmacaoSaida.resetarSessaoParaTestes();
@@ -1769,10 +1771,10 @@ void main() {
         final repoCaderneta = RepositorioCadernetaLocal(preferencias: prefs);
         await repoCaderneta.inicializar();
         RepositorioCadernetaLocal.instancia = repoCaderneta;
-        final servicoAuth = ServicoAutenticacaoFake(
+        final servicoAuth = (await criarAutenticacaoRealTeste(
           repositorio: repoCaderneta,
-        );
-        ServicoAutenticacaoLocal.instancia = servicoAuth;
+          instalarComoInstanciaGlobal: true,
+        )).servico;
         addTearDown(() {
           ServicoAutenticacaoLocal.redefinirParaTestes();
         });
@@ -1984,6 +1986,55 @@ void main() {
           findsOneWidget,
         );
         expect(find.byKey(const Key('item_menu_sair')), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'isola HeroMode no Navigator aninhado evitando crash de _HeroFlight.divert ao alternar overlay rootNavigator com SnackBar ativo',
+      (tester) async {
+        final controller = TreeNavigationController();
+        repo.loadEmpty();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: construirTemaEscuro(),
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: repo,
+              syncService: syncService,
+              treeController: controller,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Empilha MeusCroquisNode sobre a Home e exibe um SnackBar ativo no ScaffoldMessenger raiz
+        controller.navigateTo(const MeusCroquisNode(HomeNode()));
+        await tester.pumpAndSettle();
+
+        final ctxRaiz = TreeNavigationWrapper.navKey.currentContext!;
+        ScaffoldMessenger.of(ctxRaiz).showSnackBar(
+          const SnackBar(content: Text('Sincronização em andamento')),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+
+        // Abre uma rota imperativa com Scaffold no rootNavigator (como showSearch)
+        final navRaiz = Navigator.of(ctxRaiz, rootNavigator: true);
+        navRaiz.push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => const Scaffold(body: Center(child: Text('Overlay Busca'))),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 120));
+
+        // Altera a pilha do Navigator aninhado enquanto o overlay ainda anima e fecha o overlay
+        controller.goBack();
+        await tester.pump(const Duration(milliseconds: 80));
+        navRaiz.pop();
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(controller.currentNode, isA<HomeNode>());
       },
     );
   });

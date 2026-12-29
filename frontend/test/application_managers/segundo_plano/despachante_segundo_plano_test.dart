@@ -181,10 +181,9 @@ void main() {
         dsnSentry: 'https://pub@127.0.0.1/1',
       );
       await fakeWm.ultimoHandlerRegistrado!('send_feedback_task', null);
+      expect(mockLogger.recordedErrors, isNotEmpty);
 
-      try {
-        callbackDispatcher();
-      } catch (_) {}
+      expect(() => callbackDispatcher(), returnsNormally);
     });
 
     test('despacha send_feedback_task para o runner de feedback', () async {

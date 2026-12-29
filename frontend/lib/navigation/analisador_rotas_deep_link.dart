@@ -67,10 +67,7 @@ class RotaDeepLink {
 /// Suporta o protocolo compacto `https://aresta.cc` ($\le 35$ caracteres para QR Code Version 3-H),
 /// as URLs canônicas da vitrine pública `https://arestaclimb.com/croquis/<uid>[/<slug>]`
 /// e o mapeamento estático das 8 placas físicas legadas em `app.arestaclimb.com`.
-class DeepLinkRouteParser {
-  // coverage:ignore-start
-  DeepLinkRouteParser._();
-  // coverage:ignore-end
+abstract final class DeepLinkRouteParser {
 
   /// Domínio oficial encurtador e canônico para QR Codes físicos e compartilhamentos.
   static const String dominioCanonico = 'aresta.cc';

@@ -157,6 +157,66 @@ void main() {
     );
 
     testWidgets(
+      'tocarAcaoSnackBarVisivel aguarda ModalBottomSheet fechar (ModalBarrier sair do hit-test) antes de acionar Desfazer',
+      (WidgetTester tester) async {
+        var desfazerAcionado = false;
+        final piloto = PilotoArvoreUiSmoke();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  key: const Key('btn_abrir_modal_snackbar'),
+                  onPressed: () {
+                    final messenger = ScaffoldMessenger.of(context);
+                    showModalBottomSheet<void>(
+                      context: context,
+                      builder: (modalCtx) => Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: ElevatedButton(
+                          key: const Key('btn_resolver_com_snackbar'),
+                          onPressed: () {
+                            Navigator.of(modalCtx).pop();
+                            messenger.showSnackBar(
+                              SnackBar(
+                                behavior: SnackBarBehavior.floating,
+                                content: const Text('Alerta resolvido.'),
+                                action: SnackBarAction(
+                                  label: 'Desfazer',
+                                  onPressed: () {
+                                    desfazerAcionado = true;
+                                  },
+                                ),
+                              ),
+                            );
+                          },
+                          child: const Text('Resolvido'),
+                        ),
+                      ),
+                    );
+                  },
+                  child: const Text('Abrir'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        await tester.runAsync(() async {
+          await piloto.tocarPorKey('btn_abrir_modal_snackbar');
+          await piloto.tocarPorKey(
+            'btn_resolver_com_snackbar',
+            esperaPosToque: const Duration(milliseconds: 25),
+          );
+          await piloto.tocarAcaoSnackBarVisivel();
+          expect(desfazerAcionado, isTrue);
+        });
+      },
+    );
+
+    testWidgets(
       'tocarAcaoSnackBarVisivel lança StateError quando nenhuma SnackBarAction aparece dentro do timeout',
       (WidgetTester tester) async {
         final piloto = PilotoArvoreUiSmoke();
@@ -246,6 +306,57 @@ void main() {
           );
           await expectLater(
             () => piloto.digitarPorKey('rotulo_sem_editable', 'abc'),
+            throwsStateError,
+          );
+        });
+      },
+    );
+
+    testWidgets(
+      'tocarTextoContendo rola até o texto visível, dispara toque físico e lança StateError no timeout',
+      (WidgetTester tester) async {
+        var clubeSelecionado = false;
+        final piloto = PilotoArvoreUiSmoke();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: ListView(
+                children: [
+                  const Offstage(
+                    offstage: true,
+                    child: Text('CBME oculto'),
+                  ),
+                  const TickerMode(
+                    enabled: false,
+                    child: Text('CBME pausado'),
+                  ),
+                  const SizedBox(height: 1200),
+                  ListTile(
+                    title: const Text(
+                      'CBME — Confederação Brasileira de Montanhismo e Escalada',
+                    ),
+                    onTap: () => clubeSelecionado = true,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        await tester.runAsync(() async {
+          await piloto.tocarTextoContendo(
+            'CBME',
+            esperaPosToque: const Duration(milliseconds: 40),
+          );
+          expect(clubeSelecionado, isTrue);
+
+          await expectLater(
+            () => piloto.tocarTextoContendo(
+              'CLUBE_INEXISTENTE',
+              timeout: const Duration(milliseconds: 90),
+            ),
             throwsStateError,
           );
         });

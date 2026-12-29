@@ -43,12 +43,16 @@ void main() {
         longitude: -46.6,
         distanciaKm: 12.5,
         isDownloaded: true,
+        dataUpdate: '2026-09-01T12:00:00Z',
+        capaPath: '/downloads/pico_1/capa.webp',
         estatisticas: const EstatisticasPico(totalVias: 42),
       );
 
       expect(pico['id'], equals('pico_1'));
       expect(pico['nome'], equals('Pedra Bela'));
       expect(pico['local'], equals('São Paulo, SP'));
+      expect(pico['dataUpdate'], equals('2026-09-01T12:00:00Z'));
+      expect(pico['capaPath'], equals('/downloads/pico_1/capa.webp'));
       expect(pico['latitude'], equals(-23.5));
       expect(pico['longitude'], equals(-46.6));
       expect(pico['distance'], equals(12.5));
@@ -115,9 +119,9 @@ void main() {
     });
 
     test('implementa igualdade por valor e hashCode corretamente', () {
-      const picoA = ResumoPico(id: 'p1', nome: 'Pico 1', local: 'Local 1');
-      const picoB = ResumoPico(id: 'p1', nome: 'Pico 1', local: 'Local 1');
-      const picoC = ResumoPico(id: 'p2', nome: 'Pico 2', local: 'Local 2');
+      final picoA = ResumoPico(id: 'p1', nome: 'Pico 1', local: 'Local 1');
+      final picoB = ResumoPico(id: 'p1', nome: 'Pico 1', local: 'Local 1');
+      final picoC = ResumoPico(id: 'p2', nome: 'Pico 2', local: 'Local 2');
 
       expect(picoA, equals(picoB));
       expect(picoA.hashCode, equals(picoB.hashCode));

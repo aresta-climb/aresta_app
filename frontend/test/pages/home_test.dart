@@ -1,69 +1,68 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import 'package:frontend/pages/home.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
+import '../fakes/cliente_http_fake.dart';
+import '../fakes/fabrica_servicos_reais_teste.dart';
 import '../fakes/telemetria_service_fake.dart';
 import '../fakes/geolocator_platform_fake.dart';
 import 'package:frontend/widgets/micro_badge_beta.dart';
 import 'package:frontend/widgets/modal_beta_aberto.dart';
 import 'package:frontend/theme/cores_app.dart';
-import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/i18n/generated/strings.g.dart';
 import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/view/view_models/home_view_model.dart';
-import '../fakes/path_provider_platform_fake.dart';
-class FakeSyncService extends SyncService {
-  FakeSyncService(DatasetRepository repo) : super(datasetRepository: repo);
-
-  int syncIndexCallCount = 0;
-  SyncStatus statusAoSincronizar = SyncStatus.noNewUpdates;
-
-  @override
-  Future<bool> isNetworkDisabled() async => false;
-
-  @override
-  Future<List<String>> syncIndex({
-    bool auto = true,
-    bool forceBypassCache = false,
-  }) async {
-    syncIndexCallCount++;
-    syncStatus.value = statusAoSincronizar;
-    return <String>[];
-  }
-}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late Directory tempDir;
   late DatasetRepository repo;
-  late FakeSyncService syncService;
+  late SyncService syncService;
+  late Future<void> Function() limparSync;
   late GeolocatorPlatformFake mockGeolocator;
+  late int chamadasIndice;
+  late bool retornarAtualizacao;
 
   setUp(() async {
     TelemetryService.instance = TelemetriaServiceFake();
     SharedPreferences.setMockInitialValues({});
-    tempDir = await Directory.systemTemp.createTemp('home_page_test_');
-    PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
     mockGeolocator = GeolocatorPlatformFake();
     GeolocatorPlatform.instance = mockGeolocator;
-    repo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
-    syncService = FakeSyncService(repo);
+    chamadasIndice = 0;
+    retornarAtualizacao = false;
+
+    final bundle = await criarSyncEDatasetReaisTeste(
+      prefixoDir: 'home_page_test_',
+      clienteHttp: ClienteHttpFake.comRequisicao((req) async {
+        if (req.url.path.endsWith('indice.binarypb')) {
+          chamadasIndice++;
+          if (retornarAtualizacao) {
+            return http.Response.bytes(
+              Indice(croquis: const []).writeToBuffer(),
+              200,
+            );
+          }
+          return http.Response('', 304);
+        }
+        return http.Response('Não encontrado', 404);
+      }),
+    );
+    repo = bundle.datasetRepo;
+    syncService = bundle.syncService;
+    limparSync = bundle.limpar;
   });
 
-  tearDown(() {
-    if (tempDir.existsSync()) {
-      tempDir.deleteSync(recursive: true);
-    }
+  tearDown(() async {
+    await limparSync();
   });
 
   Widget createTestWidget({Function(int)? onSwitchTab}) {
@@ -88,23 +87,32 @@ void main() {
         availablePicos: [],
         downloadedPicos: [],
       );
-      syncService.statusAoSincronizar = SyncStatus.noNewUpdates;
+      retornarAtualizacao = false;
 
       await tester.pumpWidget(createTestWidget());
       await tester.pump();
 
-      await tester.drag(
-        find.byType(SingleChildScrollView),
-        const Offset(0, 300),
-      );
+      await tester.runAsync(() async {
+        await tester.drag(
+          find.byType(SingleChildScrollView),
+          const Offset(0, 300),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        for (var i = 0; i < 60 && chamadasIndice == 0; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        await syncService.tarefaMidiasEmSegundoPlano;
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
       await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
 
       expect(
         find.text('Catálogo já está atualizado.'),
         findsOneWidget,
       );
-      expect(syncService.syncIndexCallCount, equals(1));
+      expect(chamadasIndice, equals(1));
+      await tester.pump(const Duration(seconds: 5));
     },
   );
 
@@ -117,20 +125,29 @@ void main() {
           {'id': '1', 'nome': 'Pico 1'},
         ],
       );
-      syncService.statusAoSincronizar = SyncStatus.justUpdated;
+      retornarAtualizacao = true;
 
       await tester.pumpWidget(createTestWidget());
       await tester.pump();
 
-      await tester.drag(
-        find.byType(SingleChildScrollView),
-        const Offset(0, 300),
-      );
+      await tester.runAsync(() async {
+        await tester.drag(
+          find.byType(SingleChildScrollView),
+          const Offset(0, 300),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        for (var i = 0; i < 60 && chamadasIndice == 0; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        await syncService.tarefaMidiasEmSegundoPlano;
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
       await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
 
       expect(find.text('Croquis foram atualizados!'), findsOneWidget);
-      expect(syncService.syncIndexCallCount, equals(1));
+      expect(chamadasIndice, equals(1));
+      await tester.pump(const Duration(seconds: 5));
     },
   );
 

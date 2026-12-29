@@ -23,7 +23,7 @@ void main() {
     );
   }
 
-  group('PainelFiltrosIndice - Widget Tests', () {
+  group('PainelFiltrosIndice - Painel de Filtros', () {
     testWidgets('renderiza no modo colapsado com chips dos filtros ativos ao invés de apenas contador', (tester) async {
       final estado = const EstadoFiltrosUnificado(
         apenasClassicas: true,

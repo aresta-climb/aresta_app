@@ -24,7 +24,7 @@ import '../../fakes/path_provider_platform_fake.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('MigracaoBackgroundOrchestrator Unit Tests', () {
+  group('MigracaoBackgroundOrchestrator - Orquestração em Segundo Plano', () {
     late Directory tempDir;
     late WorkmanagerFake workmanagerFake;
     late DatasetRepository datasetRepo;
@@ -188,11 +188,16 @@ void main() {
     );
 
     test(
-      'agendarMigracaoPosAtualizacao sem argumentos utiliza Workmanager padrão',
+      'agendarMigracaoPosAtualizacao propaga erro quando o Workmanager falha ao registrar tarefa',
       () async {
-        try {
-          await MigracaoBackgroundOrchestrator.agendarMigracaoPosAtualizacao();
-        } catch (_) {}
+        workmanagerFake.erroAoRegistrar = StateError('Workmanager indisponível');
+
+        await expectLater(
+          MigracaoBackgroundOrchestrator.agendarMigracaoPosAtualizacao(
+            workmanager: workmanagerFake,
+          ),
+          throwsA(isA<StateError>()),
+        );
       },
     );
 

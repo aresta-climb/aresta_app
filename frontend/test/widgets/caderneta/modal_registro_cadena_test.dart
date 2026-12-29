@@ -13,7 +13,7 @@ import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/view/view_models/registro_cadena_view_model.dart';
 import 'package:frontend/widgets/caderneta/modal_registro_cadena.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../services/comunidade/repositorio_interacoes_via_fake.dart';
+import '../../fakes/fabrica_servicos_reais_teste.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -368,7 +368,9 @@ void main() {
     testWidgets(
       'permite votar no grau (+1) e enviar dica pública unificada ao salvar cadena autenticado',
       (tester) async {
-        final interacoesFake = RepositorioInteracoesViaFake();
+        final interacoesFake = (await criarInteracoesViaRealTeste(
+          repositorioCaderneta: repositorio,
+        )).repositorio;
         await repositorio.salvarPerfil(
           PerfilEscalador(
             autorIdPublico: 'c3Lk9P1x4Vw8Mn',
@@ -427,7 +429,9 @@ void main() {
     testWidgets(
       'ao selecionar Tentativa no modal, oculta chips de percepção de grau e salva sem computar voto comunitário',
       (tester) async {
-        final interacoesFake = RepositorioInteracoesViaFake();
+        final interacoesFake = (await criarInteracoesViaRealTeste(
+          repositorioCaderneta: repositorio,
+        )).repositorio;
         await repositorio.salvarPerfil(
           PerfilEscalador(
             autorIdPublico: 'c3Lk9P1x4Vw8Mn',
@@ -480,7 +484,9 @@ void main() {
     testWidgets(
       'mantém cabeçalho fixo fora do scroll com botão fechar >= 48x48 e recolhe teclado ao tocar fora preservando rascunho no iOS',
       (tester) async {
-        final interacoesFake = RepositorioInteracoesViaFake();
+        final interacoesFake = (await criarInteracoesViaRealTeste(
+          repositorioCaderneta: repositorio,
+        )).repositorio;
         await repositorio.salvarPerfil(
           PerfilEscalador(
             autorIdPublico: 'c3Lk9P1x4Vw8Mn',

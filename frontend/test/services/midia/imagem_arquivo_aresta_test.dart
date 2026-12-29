@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/services/midia/imagem_arquivo_aresta.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import '../../fakes/app_logger_fake.dart';
+import '../../fakes/path_provider_platform_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -34,15 +35,11 @@ void main() {
 
   tearDown(() async {
     AppLogger.resetForTesting();
-    try {
-      if (await tempDir.exists()) {
-        await tempDir.delete(recursive: true);
-      }
-    } catch (_) {}
+    excluirDiretorioTemporarioSeguro(tempDir);
   });
 
 
-  group('ImagemArquivoAresta Widget Test', () {
+  group('ImagemArquivoAresta - Renderização de Imagem Local', () {
     testWidgets('renderiza widget Image utilizando ImagemArquivoAresta', (tester) async {
       final provedor = ImagemArquivoAresta(
         arquivoImagem,

@@ -4,15 +4,11 @@
 import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
-import '../../services/firebase/app_logger.dart';
 import '../../services/firebase/telemetria.dart';
 import '../../services/http/sync_service.dart';
 
 /// Etapas do processo de migração obrigatória de formato de dados (`kDataVersion`).
 enum EtapaMigracao {
-  /// Verificando conexão e preparando ambiente local.
-  verificando,
-
   /// Baixando o novo índice e metadados estruturais da CDN.
   sincronizando,
 
@@ -32,7 +28,7 @@ class MigracaoBancoViewModel extends ChangeNotifier {
   final VoidCallback aoConcluirMigracao;
   StreamSubscription<List<ConnectivityResult>>? _assinaturaConectividade;
 
-  EtapaMigracao _etapa = EtapaMigracao.verificando;
+  EtapaMigracao _etapa = EtapaMigracao.sincronizando;
   bool _descartado = false;
 
   /// Cria uma instância de [MigracaoBancoViewModel] e inicia imediatamente a migração.
@@ -55,10 +51,8 @@ class MigracaoBancoViewModel extends ChangeNotifier {
   /// Etapa atual do fluxo de migração.
   EtapaMigracao get etapa => _etapa;
 
-  /// Indica se a verificação ou o download está em andamento.
-  bool get carregando =>
-      _etapa == EtapaMigracao.verificando ||
-      _etapa == EtapaMigracao.sincronizando;
+  /// Indica se o download da migração está em andamento.
+  bool get carregando => _etapa == EtapaMigracao.sincronizando;
 
   /// Indica se a última tentativa terminou em erro.
   bool get temErro => _etapa == EtapaMigracao.erro;
@@ -71,21 +65,12 @@ class MigracaoBancoViewModel extends ChangeNotifier {
     }
     _atualizarEtapa(EtapaMigracao.sincronizando);
 
-    try {
-      final sucesso = await _syncService.executarMigracao();
-      if (_descartado) return;
-      if (sucesso) {
-        _atualizarEtapa(EtapaMigracao.concluido);
-        aoConcluirMigracao();
-      } else {
-        _atualizarEtapa(EtapaMigracao.erro);
-      }
-    } catch (e, stackTrace) {
-      AppLogger.instance.logError(
-        'Erro inesperado na tela de migração de banco',
-        error: e,
-        stackTrace: stackTrace,
-      );
+    final sucesso = await _syncService.executarMigracao();
+    if (_descartado) return;
+    if (sucesso) {
+      _atualizarEtapa(EtapaMigracao.concluido);
+      aoConcluirMigracao();
+    } else {
       _atualizarEtapa(EtapaMigracao.erro);
     }
   }

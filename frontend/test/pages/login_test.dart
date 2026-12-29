@@ -9,8 +9,8 @@ import 'package:frontend/data/modelos/tipo_feedback.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
 import 'package:frontend/pages/login.dart';
+import 'package:frontend/services/autenticacao/autenticador_nativo.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
-import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
@@ -18,22 +18,25 @@ import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/view/view_models/login_view_model.dart';
 import 'package:frontend/widgets/feedback/construtor_feedback_usuario.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../services/autenticacao/servico_autenticacao_fake.dart';
+import '../fakes/autenticador_nativo_fake.dart';
+import '../fakes/backend_auth_http_fake.dart';
+import '../fakes/fabrica_servicos_reais_teste.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late RepositorioCadernetaLocal repositorio;
-  late ServicoAutenticacaoFake servicoFake;
+  late ServicoAutenticacaoLocal servicoFake;
+  late BackendAuthHttpFake backend;
+  late AutenticadorNativoFake autenticadorNativo;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    repositorio = RepositorioCadernetaLocal(preferencias: prefs);
-    await repositorio.inicializar();
-    RepositorioCadernetaLocal.instancia = repositorio;
-    servicoFake = ServicoAutenticacaoFake(repositorio: repositorio);
-    ServicoAutenticacaoLocal.instancia = servicoFake;
+    final auth = await criarAutenticacaoRealTeste(
+      instalarComoInstanciaGlobal: true,
+    );
+    servicoFake = auth.servico;
+    backend = auth.backend;
+    autenticadorNativo = auth.autenticadorNativo;
   });
 
   tearDown(() {
@@ -76,7 +79,8 @@ void main() {
     });
 
     testWidgets('no iOS exibe tanto Continuar com o Google quanto Continuar com a Apple e não exibe alerta quando cancelado', (tester) async {
-      servicoFake.cancelarProximoLoginSocial = true;
+      autenticadorNativo.geradorApple = (_) =>
+          const CredencialNativaOAuth(cancelado: true);
       final vm = LoginViewModel(servicoAutenticacao: servicoFake);
 
       await tester.pumpWidget(
@@ -334,8 +338,8 @@ void main() {
     });
 
     testWidgets('exibe diálogo obrigatório de Completar perfil no 1º login sem public.perfis e encerra sessão se cancelado', (tester) async {
-      servicoFake.simularPrimeiroLoginSemPerfil = true;
-      servicoFake.nomeSugeridoOAuth = 'Tonico';
+      backend.simularPrimeiroLoginSemPerfil = true;
+      backend.nomeSugeridoOAuth = 'Tonico';
       var callbackSucesso = 0;
       final vm = LoginViewModel(
         servicoAutenticacao: servicoFake,

@@ -2,7 +2,7 @@ name: frontend
 description: "Aplicativo de escalada para centralizar informações de picos"
 publish_to: 'none'
 
-version: 0.7.4-dev+115
+version: 0.7.5-dev+117
 
 environment:
   sdk: ^3.11.3
@@ -67,6 +67,7 @@ dev_dependencies:
   google_maps_flutter_platform_interface: any
   path_provider_platform_interface: any
   plugin_platform_interface: any
+  shared_preferences_platform_interface: any
   url_launcher_platform_interface: any
   sqflite_common_ffi: ^2.3.4+4
   flutter_launcher_icons: ^0.14.4

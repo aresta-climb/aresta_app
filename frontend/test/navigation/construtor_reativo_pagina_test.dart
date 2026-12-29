@@ -26,51 +26,26 @@ class MockNavigatorObserver extends NavigatorObserver {
   }
 }
 
-class _RepoLazyFalha extends DatasetRepository {
-  _RepoLazyFalha({required super.editorDeCroqui});
-
-  @override
-  Future<Croqui?> getCroqui(
-    String id, {
-    bool indiceJaSincronizado = false,
-  }) async => null;
-}
-
-class _RepoLazyContador extends DatasetRepository {
-  int chamadasGetCroqui = 0;
-  final Completer<Croqui?> completer = Completer<Croqui?>();
-
-  _RepoLazyContador({required super.editorDeCroqui});
-
-  @override
-  Future<Croqui?> getCroqui(
-    String id, {
-    bool indiceJaSincronizado = false,
-  }) {
-    chamadasGetCroqui++;
-    return completer.future;
-  }
-}
-
 void main() {
-  group('PageListenableBuilder Hot-Reload Tests', () {
+  group('PageListenableBuilder - Atualização Reativa e Hot Reload', () {
     late DatasetRepository repo;
     late EditorDeCroqui editor;
     late Directory tempDir;
+    late PathProviderPlatformFake pathProviderFake;
 
     setUp(() async {
       tempDir = await Directory.systemTemp.createTemp('page_listenable_test_');
-      PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path, caminhoTemporario: '${tempDir.path}/temp_cache');
+      pathProviderFake = PathProviderPlatformFake(
+        tempDir.path,
+        caminhoTemporario: '${tempDir.path}/temp_cache',
+      );
+      PathProviderPlatform.instance = pathProviderFake;
       editor = EditorDeCroqui();
       repo = DatasetRepository(editorDeCroqui: editor);
     });
 
     tearDown(() async {
-      try {
-        if (tempDir.existsSync()) {
-          await tempDir.delete(recursive: true);
-        }
-      } catch (_) {}
+      excluirDiretorioTemporarioSeguro(tempDir);
     });
 
     testWidgets(
@@ -618,8 +593,7 @@ void main() {
       'Deve executar AppNav.back() quando o lazy loading de um croqui marcado como baixado retorna nulo',
       (WidgetTester tester) async {
         final mockObserver = MockNavigatorObserver();
-        final repoFalho = _RepoLazyFalha(editorDeCroqui: editor);
-        repoFalho.activeDataset.value = TopoDataset(
+        repo.activeDataset.value = TopoDataset(
           picosDisponiveis: [],
           picosBaixados: [
             const ResumoPico(
@@ -643,7 +617,7 @@ void main() {
                       context,
                       MaterialPageRoute(
                         builder: (_) => PageListenableBuilder(
-                          datasetRepo: repoFalho,
+                          datasetRepo: repo,
                           cragId: 'lazy_nulo',
                           builder: (_, pico, _, _, _, _) =>
                               Scaffold(body: Text(pico.nome)),
@@ -658,10 +632,14 @@ void main() {
           ),
         );
 
-        await tester.tap(find.text('Abrir Lazy'));
+        await tester.runAsync(() async {
+          await tester.tap(find.text('Abrir Lazy'));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 350));
+          await Future<void>.delayed(const Duration(milliseconds: 80));
+        });
         await tester.pump();
-        await tester.pump();
-        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 350));
 
         expect(mockObserver.hasPopped, isTrue);
       },
@@ -671,56 +649,6 @@ void main() {
       'deduplica chamadas concorrentes pós-frame de getCroqui para o mesmo cragId e poda cirurgicamente apenas o nó inválido preservando SettingsNode no topo',
       (WidgetTester tester) async {
         // 1. Três PageListenableBuilders da mesma linhagem montando juntos disparam getCroqui apenas 1 vez
-        final repoContador = _RepoLazyContador(editorDeCroqui: editor);
-        repoContador.activeDataset.value = TopoDataset(
-          picosDisponiveis: const [],
-          picosBaixados: const [
-            ResumoPico(
-              id: 'crag_dedup',
-              nome: 'Crag Dedup',
-              local: 'MG',
-              isDownloaded: true,
-            ),
-          ],
-          croquisBaixados: const [],
-        );
-
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Column(
-              children: [
-                Expanded(
-                  child: PageListenableBuilder(
-                    datasetRepo: repoContador,
-                    cragId: 'crag_dedup',
-                    builder: (_, p, _, _, _, _) => Text('P:${p.nome}'),
-                  ),
-                ),
-                Expanded(
-                  child: PageListenableBuilder(
-                    datasetRepo: repoContador,
-                    cragId: 'crag_dedup',
-                    setorNome: 'Setor A',
-                    builder: (_, _, _, s, _, _) => Text('S:${s?.nome}'),
-                  ),
-                ),
-                Expanded(
-                  child: PageListenableBuilder(
-                    datasetRepo: repoContador,
-                    cragId: 'crag_dedup',
-                    setorNome: 'Setor A',
-                    escaladaNome: 'Via A',
-                    builder: (_, _, _, _, _, e) => Text('V:${e?.nome}'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-        await tester.pump();
-
-        expect(repoContador.chamadasGetCroqui, equals(1));
-
         final croquiResolvido = Croqui(
           id: 'crag_dedup',
           picos: [
@@ -741,21 +669,77 @@ void main() {
             ),
           ],
         );
-        repoContador.completer.complete(croquiResolvido);
-        repoContador.activeDataset.value = TopoDataset(
+        final downloadsPath = editor.downloadsPath(tempDir.path);
+        final dirDedup = Directory('$downloadsPath/crag_dedup')
+          ..createSync(recursive: true);
+        File('${dirDedup.path}/compilado.binarypb')
+            .writeAsBytesSync(croquiResolvido.writeToBuffer());
+
+        final bloqueadorLeitura = Completer<void>();
+        pathProviderFake.bloqueadorDocumentos = bloqueadorLeitura;
+        pathProviderFake.totalChamadasDocumentos = 0;
+
+        repo.activeDataset.value = TopoDataset(
           picosDisponiveis: const [],
-          picosBaixados: [
+          picosBaixados: const [
             ResumoPico(
               id: 'crag_dedup',
-              nome: 'Pico Dedup',
+              nome: 'Crag Dedup',
               local: 'MG',
               isDownloaded: true,
-              pico: croquiResolvido.picos.first,
-              croqui: croquiResolvido,
             ),
           ],
-          croquisBaixados: [croquiResolvido],
+          croquisBaixados: const [],
         );
+
+        await tester.runAsync(() async {
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Column(
+                children: [
+                  Expanded(
+                    child: PageListenableBuilder(
+                      datasetRepo: repo,
+                      cragId: 'crag_dedup',
+                      builder: (_, p, _, _, _, _) => Text('P:${p.nome}'),
+                    ),
+                  ),
+                  Expanded(
+                    child: PageListenableBuilder(
+                      datasetRepo: repo,
+                      cragId: 'crag_dedup',
+                      setorNome: 'Setor A',
+                      builder: (_, _, _, s, _, _) => Text('S:${s?.nome}'),
+                    ),
+                  ),
+                  Expanded(
+                    child: PageListenableBuilder(
+                      datasetRepo: repo,
+                      cragId: 'crag_dedup',
+                      setorNome: 'Setor A',
+                      escaladaNome: 'Via A',
+                      builder: (_, _, _, _, _, e) => Text('V:${e?.nome}'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+          await tester.pump();
+        });
+
+        expect(pathProviderFake.totalChamadasDocumentos, equals(1));
+
+        await tester.runAsync(() async {
+          bloqueadorLeitura.complete();
+          for (var i = 0; i < 60; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 10));
+            if (repo.activeDataset.value?.croquisBaixados.isNotEmpty ?? false) {
+              break;
+            }
+          }
+        });
+        pathProviderFake.bloqueadorDocumentos = null;
         await tester.pump();
 
         expect(find.text('P:Pico Dedup'), findsOneWidget);

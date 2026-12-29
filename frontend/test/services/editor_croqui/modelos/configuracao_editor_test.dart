@@ -49,9 +49,9 @@ void main() {
     });
 
     test('implementa igualdade estrutural e hashCode', () {
-      const a = ConfiguracaoEditor(editorUrl: 'http://a', isExperimental: true);
-      const b = ConfiguracaoEditor(editorUrl: 'http://a', isExperimental: true);
-      const c = ConfiguracaoEditor(editorUrl: 'http://b', isExperimental: true);
+      final a = ConfiguracaoEditor(editorUrl: 'http://a', isExperimental: true);
+      final b = ConfiguracaoEditor(editorUrl: 'http://a', isExperimental: true);
+      final c = ConfiguracaoEditor(editorUrl: 'http://b', isExperimental: true);
 
       expect(a, equals(b));
       expect(a.hashCode, equals(b.hashCode));

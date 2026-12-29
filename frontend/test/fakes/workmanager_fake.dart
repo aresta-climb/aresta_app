@@ -18,12 +18,24 @@ class RegistroTarefaUnicaWorkmanagerFake {
   /// Política de conflito quando já existe tarefa agendada sob [nomeUnico].
   final ExistingWorkPolicy? politicaExistente;
 
+  /// Atraso inicial configurado antes da primeira execução da tarefa.
+  final Duration? atrasoInicial;
+
+  /// Política de backoff configurada para retentativas após falha.
+  final BackoffPolicy? politicaBackoff;
+
+  /// Atraso base da política de backoff configurada.
+  final Duration? atrasoBackoff;
+
   /// Cria um registro determinístico de agendamento único do WorkManager.
   const RegistroTarefaUnicaWorkmanagerFake({
     required this.nomeUnico,
     required this.nomeTarefa,
+    this.atrasoInicial,
     this.restricoes,
     this.politicaExistente,
+    this.politicaBackoff,
+    this.atrasoBackoff,
   });
 }
 
@@ -98,8 +110,11 @@ class WorkmanagerFake extends Fake implements Workmanager {
       RegistroTarefaUnicaWorkmanagerFake(
         nomeUnico: uniqueName,
         nomeTarefa: taskName,
+        atrasoInicial: initialDelay,
         restricoes: constraints,
         politicaExistente: existingWorkPolicy,
+        politicaBackoff: backoffPolicy,
+        atrasoBackoff: backoffPolicyDelay,
       ),
     );
   }

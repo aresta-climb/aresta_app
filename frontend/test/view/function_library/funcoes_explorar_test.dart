@@ -111,7 +111,7 @@ void main() {
     },
   );
 
-  group('CragBackground Downsampling Tests', () {
+  group('Fundo de Croqui - Redução de Resolução (Downsampling)', () {
     late Directory tempDir;
 
     setUp(() async {
@@ -121,11 +121,7 @@ void main() {
     });
 
     tearDown(() async {
-      try {
-        if (await tempDir.exists()) {
-          await tempDir.delete(recursive: true);
-        }
-      } catch (_) {}
+      excluirDiretorioTemporarioSeguro(tempDir);
     });
 
     final bytesPng1 = <int>[
@@ -323,4 +319,150 @@ void main() {
       expect(enqLongo.destinoLod, equals(1.74));
     },
   );
+
+  group('Cartão de Pico na Lista (buildCragListItem)', () {
+    final Map<String, dynamic> sampleCrag = {
+      'nome': 'Pedra do Baú',
+      'local': 'São Bento do Sapucaí, SP',
+      'dataUpdate': DateTime.now()
+          .subtract(const Duration(days: 2))
+          .toIso8601String(),
+      'isDownloaded': false,
+      'thumbnailUrl': '',
+    };
+
+    testWidgets('Deve renderizar os dados do pico no card', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: buildCragListItem(
+              sampleCrag,
+              ValueNotifier<Map<String, double>>({}),
+              () {},
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('PEDRA DO BAÚ'), findsOneWidget);
+    });
+
+    testWidgets(
+      'Deve acionar onDownload ao clicar no card se onOpen nao fornecido',
+      (WidgetTester tester) async {
+        var downloadChamado = false;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: buildCragListItem(
+                sampleCrag,
+                ValueNotifier<Map<String, double>>({}),
+                () {
+                  downloadChamado = true;
+                },
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('PEDRA DO BAÚ'));
+        await tester.pump();
+
+        expect(downloadChamado, isTrue);
+      },
+    );
+
+    testWidgets('Deve chamar onOpen ao clicar no card se ja baixado', (
+      WidgetTester tester,
+    ) async {
+      final downloadedCrag = Map<String, dynamic>.from(sampleCrag);
+      downloadedCrag['isDownloaded'] = true;
+
+      var openChamado = false;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: buildCragListItem(
+              downloadedCrag,
+              ValueNotifier<Map<String, double>>({}),
+              () {},
+              onOpen: () {
+                openChamado = true;
+              },
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('PEDRA DO BAÚ'));
+      await tester.pumpAndSettle();
+
+      expect(openChamado, isTrue);
+    });
+  });
+
+  group('Ícone e Miniatura do Pico (buildCragListItem)', () {
+    testWidgets(
+      'Deve usar FutureBuilder<ImageProvider?> (tenta carregar via ProvedorImagemAresta) se cragId existir',
+      (WidgetTester tester) async {
+        final Map<String, dynamic> crag = {
+          'id': 'pico_offline',
+          'nome': 'Pico Local',
+          'thumbnailUrl':
+              'https://serving.arestaclimb.com/v3/thumbnails/pico_offline.webp',
+        };
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: buildCragListItem(
+                crag,
+                ValueNotifier<Map<String, double>>({}),
+                () {},
+              ),
+            ),
+          ),
+        );
+
+        expect(find.byType(FutureBuilder<ImageProvider?>), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Deve usar logo padrão do app se thumbnailUrl for vazia (sem imagens de rede)',
+      (WidgetTester tester) async {
+        final Map<String, dynamic> crag = {
+          'nome': 'Pico Sem ID',
+          'thumbnailUrl': '',
+        };
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: buildCragListItem(
+                crag,
+                ValueNotifier<Map<String, double>>({}),
+                () {},
+              ),
+            ),
+          ),
+        );
+
+        expect(find.byType(FutureBuilder<ImageProvider?>), findsNothing);
+        expect(find.byIcon(Icons.terrain), findsNothing);
+
+        final imageFinder = find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName == 'assets/logo_in_app.jpg',
+        );
+        expect(imageFinder, findsOneWidget);
+      },
+    );
+  });
 }

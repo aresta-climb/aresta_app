@@ -32,6 +32,7 @@ void main() {
 
   group('OrquestradorSmokePacote', () {
     test('executarAndroid valida AAB, Cold Start do universal.apk e jornada ponta a ponta', () async {
+      expect(OrquestradorSmokePacote().timeoutJornada, const Duration(seconds: 210));
       final aab = criarZip('app-release.aab', <String, List<int>>{
         'base/dex/classes.dex': utf8.encode('dex_limpo'),
         'base/lib/arm64-v8a/libapp.so': utf8.encode('so_app'),
@@ -95,6 +96,157 @@ void main() {
       expect(jsonEvidencia['coldStartLojaAprovado'], isTrue);
       expect(comandos.any((c) => c.contains('--ks=')), isTrue);
       expect(comandos.any((c) => c.contains('pidof app.escalada.croquis')), isTrue);
+      expect(
+        comandos.any((c) => c.startsWith('adb install -r -g ${apkSmoke.path}')),
+        isTrue,
+        reason:
+            'APK descartável de smoke deve ser instalado com -g para evitar modais de permissão do SO sobre o emulador.',
+      );
+      final comandosAmStart = comandos
+          .where((c) => c.startsWith('adb shell am start'))
+          .toList();
+      expect(comandosAmStart, hasLength(2));
+      for (final cmd in comandosAmStart) {
+        expect(cmd, contains('app.escalada.croquis/.MainActivity'));
+        expect(cmd, isNot(contains('com.example.frontend')));
+      }
+    });
+
+    test('executarAndroid grava evidência e anexa logcat quando relatório de jornada retorna sucesso=false', () async {
+      final aab = criarZip('app-release.aab', <String, List<int>>{
+        'base/dex/classes.dex': utf8.encode('dex_limpo'),
+        'base/lib/arm64-v8a/libapp.so': utf8.encode('so_app'),
+        'base/lib/arm64-v8a/libflutter.so': utf8.encode('so_flutter'),
+      });
+      final apkSmoke = File('${tempDir.path}/smoke.apk')..writeAsStringSync('apk');
+      final bundletool = File('${tempDir.path}/bundletool.jar')..writeAsStringSync('jar');
+      final evidencia = File('${tempDir.path}/evidencia-android-falha.json');
+
+      final orq = OrquestradorSmokePacote(
+        tempoEsperaColdStart: const Duration(milliseconds: 10),
+        executorProcesso: (exec, args, {ambiente}) async {
+          if (exec == 'java' && args.contains('build-apks')) {
+            final outArg = args.firstWhere((a) => a.startsWith('--output='));
+            final outPath = outArg.substring('--output='.length);
+            final apksArchive = Archive()
+              ..addFile(ArchiveFile('universal.apk', 3, utf8.encode('apk')));
+            File(outPath).writeAsBytesSync(ZipEncoder().encode(apksArchive));
+            return const ResultadoProcessoCli(0, 'ok', '');
+          }
+          if (exec == 'adb' && args.length >= 2 && args[1] == 'pidof') {
+            return const ResultadoProcessoCli(0, '4242\n', '');
+          }
+          if (exec == 'adb' && args.contains('--es')) {
+            final idxSrv = args.indexOf('smoke_server');
+            final idxTok = args.indexOf('smoke_token');
+            final urlLocal = args[idxSrv + 1].replaceFirst('10.0.2.2', '127.0.0.1');
+            final token = args[idxTok + 1];
+
+            final client = HttpClient();
+            final req = await client.postUrl(Uri.parse('$urlLocal/__smoke__/relatorio'));
+            req.headers.contentType = ContentType.json;
+            req.write(jsonEncode(<String, dynamic>{
+              'token': token,
+              'sucesso': false,
+              'etapas': <String>['termos_legais_aceitos_ui'],
+              'erros': <String>['Bad state: Erro simulado na etapa 3'],
+            }));
+            final resp = await req.close();
+            await resp.drain<void>();
+            client.close(force: true);
+            return const ResultadoProcessoCli(0, 'Starting', '');
+          }
+          if (exec == 'adb' &&
+              args.length >= 4 &&
+              args[0] == 'logcat' &&
+              args[1] == '-d' &&
+              args[2] == '-s' &&
+              args.contains('flutter:V') &&
+              args.contains('ArestaSmokeCI:V') &&
+              args.contains('ActivityTaskManager:I') &&
+              args.contains('AndroidRuntime:E')) {
+            return const ResultadoProcessoCli(
+              0,
+              'I/flutter: [SmokeCI] Log de diagnóstico capturado no logcat\n',
+              '',
+            );
+          }
+          return const ResultadoProcessoCli(0, '', '');
+        },
+      );
+
+      await expectLater(
+        orq.executarAndroid(
+          arquivoAab: aab,
+          arquivoApkSmoke: apkSmoke,
+          bundletoolJar: bundletool,
+          pacote: 'app.escalada.croquis',
+          arquivoSaidaEvidencia: evidencia,
+        ),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            allOf(
+              contains('Erro simulado na etapa 3'),
+              contains('Log de diagnóstico capturado no logcat'),
+            ),
+          ),
+        ),
+      );
+      expect(evidencia.existsSync(), isTrue);
+      final jsonEvidencia = jsonDecode(evidencia.readAsStringSync()) as Map<String, dynamic>;
+      expect((jsonEvidencia['jornadaSmoke'] as Map<String, dynamic>)['sucesso'], isFalse);
+    });
+
+    test('executarAndroid falha imediatamente quando adb shell am start retorna Error mesmo com exitCode 0', () async {
+      final aab = criarZip('app-release.aab', <String, List<int>>{
+        'base/dex/classes.dex': utf8.encode('dex_limpo'),
+        'base/lib/arm64-v8a/libapp.so': utf8.encode('so_app'),
+        'base/lib/arm64-v8a/libflutter.so': utf8.encode('so_flutter'),
+      });
+      final apkSmoke = File('${tempDir.path}/smoke.apk')..writeAsStringSync('apk');
+      final bundletool = File('${tempDir.path}/bundletool.jar')..writeAsStringSync('jar');
+
+      final orq = OrquestradorSmokePacote(
+        tempoEsperaColdStart: const Duration(milliseconds: 10),
+        executorProcesso: (exec, args, {ambiente}) async {
+          if (exec == 'java' && args.contains('build-apks')) {
+            final outArg = args.firstWhere((a) => a.startsWith('--output='));
+            final outPath = outArg.substring('--output='.length);
+            final apksArchive = Archive()
+              ..addFile(ArchiveFile('universal.apk', 3, utf8.encode('apk')));
+            File(outPath).writeAsBytesSync(ZipEncoder().encode(apksArchive));
+            return const ResultadoProcessoCli(0, 'ok', '');
+          }
+          if (exec == 'adb' && args.contains('start')) {
+            return const ResultadoProcessoCli(
+              0,
+              'Starting: Intent { cmp=app.escalada.croquis/.MainActivity }\n'
+                  'Error type 3\n'
+                  'Error: Activity class {app.escalada.croquis/.MainActivity} does not exist.',
+              '',
+            );
+          }
+          return const ResultadoProcessoCli(0, '', '');
+        },
+      );
+
+      await expectLater(
+        orq.executarAndroid(
+          arquivoAab: aab,
+          arquivoApkSmoke: apkSmoke,
+          bundletoolJar: bundletool,
+          pacote: 'app.escalada.croquis',
+        ),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            contains('Error type 3'),
+          ),
+        ),
+      );
     });
 
     test('executarIos valida IPA, codesign/otool e jornada Simulator', () async {

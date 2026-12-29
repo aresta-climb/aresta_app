@@ -20,10 +20,11 @@ import 'package:frontend/services/dataset/normalizador_croqui.dart';
 import 'package:frontend/widgets/badges_modalidades.dart';
 import 'package:frontend/services/midia/provedor_imagem_aresta.dart';
 import 'package:frontend/services/feedback/feedback_metadata_collector.dart';
-import 'package:frontend/data/modelos/interacao_via.dart';
 import 'package:frontend/services/comunidade/repositorio_interacoes_via.dart';
 import 'package:frontend/widgets/via/bolha_alerta_seguranca_via.dart';
-import '../services/comunidade/repositorio_interacoes_via_fake.dart';
+import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
+import '../fakes/fabrica_servicos_reais_teste.dart';
+import '../fakes/provedor_imagem_teste_fake.dart';
 import '../fakes/path_provider_platform_fake.dart';
 import '../fakes/canvas_registrador_fake.dart';
 
@@ -114,7 +115,7 @@ void main() {
     });
   });
 
-  group('AreaHelper Tests', () {
+  group('AreaHelper - Geometria de Áreas', () {
     test('Circular Area', () {
       final ponto = Mapa_PontoDeInteresse(
         id: '1',
@@ -295,7 +296,7 @@ void main() {
     });
   });
 
-  group('MarkerPainter hitTest Tests', () {
+  group('MarkerPainter - Detecção de Toque (hitTest)', () {
     test('hitTest detects point inside and outside unrotated rectangle', () {
       final polygon = [
         const Offset(70, 80),
@@ -612,7 +613,7 @@ void main() {
     });
   });
 
-  group('MapaInterativoPage Widget Tests', () {
+  group('MapaInterativoPage - Interface e Interações', () {
     late Directory tempDir;
     late Mapa mockMapa;
     late MemoryImage mockImage;
@@ -2468,7 +2469,7 @@ void main() {
     );
   });
 
-  group('MapaInterativoPage Overlay Navigation Tests', () {
+  group('MapaInterativoPage - Sobreposição e Navegação', () {
     Widget buildNavApp(List<Escalada> escaladas, Mapa mapa) {
       final pico = Pico()..nome = 'Pico Teste';
       final setor = Setor()..nome = 'Setor Teste';
@@ -4120,7 +4121,7 @@ void main() {
             ..writeAsBytesSync(kTransparentImage);
           expect(mapFile.existsSync(), isTrue);
 
-          late _ProvedorImagemTesteSincrono provedorSincrono;
+          late ProvedorImagemTesteFake provedorSincrono;
           await tester.runAsync(() async {
             final provedor = await ProvedorImagemAresta.resolver(
               picoId: 'pico_mapa_perf',
@@ -4131,7 +4132,7 @@ void main() {
             );
             expect(provedor, isNotNull);
             final imagemTeste = await createTestImage(width: 100, height: 100);
-            provedorSincrono = _ProvedorImagemTesteSincrono(
+            provedorSincrono = ProvedorImagemTesteFake(
               ImageInfo(image: imagemTeste),
             );
           });
@@ -4334,21 +4335,25 @@ void main() {
     testWidgets(
       'exibe bolha vermelha de alerta estilo Waze sobre a via diretamente no mapa interativo do setor',
       (tester) async {
-        final repoFake = RepositorioInteracoesViaFake()
-          ..semearDados(
-            'faraoUid123456',
-            DadosComunidadeVia(
-              alertasAtivos: [
-                AlertaSegurancaVia.criar(
-                  uid: 'alertaFarao001',
-                  escaladaUid: 'faraoUid123456',
-                  categoria: CategoriaAlertaSeguranca.fauna,
-                  detalhe: 'Enxame próximo à parada',
-                ),
-              ],
+        final comunidade = await criarInteracoesViaRealTeste(
+          instalarComoInstanciaGlobal: true,
+        );
+        semearComunidadeEscaladaNoLeitor(
+          comunidade.leitorComunidade,
+          picoId: 'gruta_do_bau',
+          escaladaUid: 'faraoUid123456',
+          alertasAtivos: [
+            AlertaAtivoComunidade(
+              uid: 'alertaFarao001',
+              categoria: CategoriaAlertaComunidade_Enum.FAUNA,
+              detalhe: 'Enxame próximo à parada',
+              autorIdPublico: 'outroAutor0001',
+              autorNomePublico: 'Escalador',
+              criadoEm: '2026-11-20T12:00:00Z',
+              confirmadoresUids: const ['outroAutor0001'],
             ),
-          );
-        RepositorioInteracoesViaMemoria.instancia = repoFake;
+          ],
+        );
         addTearDown(() {
           RepositorioInteracoesViaMemoria.redefinirParaTestes();
         });
@@ -4403,7 +4408,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(repoFake.escaladasSincronizadas, contains('faraoUid123456'));
+        expect(comunidade.leitorComunidade.consultas, contains('gruta_do_bau'));
         expect(find.byType(BolhaEmojiAlertaVia), findsOneWidget);
         expect(find.text('🐝'), findsOneWidget);
       },
@@ -4639,7 +4644,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final provedor = _ProvedorImagemTesteSincrono(
+        final provedor = ProvedorImagemTesteFake(
           ImageInfo(image: imgTeste),
         );
         await tester.pumpWidget(
@@ -4674,24 +4679,4 @@ void main() {
       },
     );
   });
-}
-
-class _ProvedorImagemTesteSincrono extends ImageProvider<_ProvedorImagemTesteSincrono> {
-  final ImageInfo info;
-  const _ProvedorImagemTesteSincrono(this.info);
-
-  @override
-  Future<_ProvedorImagemTesteSincrono> obtainKey(ImageConfiguration configuration) {
-    return SynchronousFuture<_ProvedorImagemTesteSincrono>(this);
-  }
-
-  @override
-  ImageStreamCompleter loadImage(
-    _ProvedorImagemTesteSincrono key,
-    ImageDecoderCallback decode,
-  ) {
-    return OneFrameImageStreamCompleter(
-      SynchronousFuture<ImageInfo>(info.clone()),
-    );
-  }
 }

@@ -217,5 +217,47 @@ void main() {
       final restaurado = FeedbackMetadata.fromJson(json);
       expect(restaurado.breadcrumbs, breadcrumbsExemplo);
     });
+
+    test('operator ==, hashCode e copyWith preservam igualdade estrutural e breadcrumbs', () {
+      final crumbs = [
+        {'evento': 'abrir_pico', 'id': 'bau'},
+      ];
+      final a = FeedbackMetadata(
+        navigationTree: 'Início -> Pico',
+        submittedAt: '16 de junho de 2026 às 09:00:00 (GMT-3)',
+        submittedAtTimestamp: '2026-06-16T09:00:00.000-03:00',
+        feedbackId: 'uuid-1',
+        appInstanceId: 'inst-1',
+        os: 'android',
+        osVersion: '14',
+        deviceModel: 'Pixel 8',
+        appVersion: '2.0.0',
+        screenSize: '412x915',
+        deviceOrientation: 'portrait',
+        isDarkMode: 'true',
+        connectivity: 'wifi',
+        tipoFeedback: TipoFeedback.croqui,
+        indiceSha256: 'hash_ind',
+        croquiId: 'bau',
+        croquiSha256Esperado: 'hash_c_exp',
+        croquiSha256Real: 'hash_c_real',
+        croquiStatus: 'INTEGRO',
+        thumbnailSha256Esperado: 'hash_t_exp',
+        thumbnailSha256Real: 'hash_t_real',
+        thumbnailStatus: 'INTEGRO',
+        modoAcessoCroqui: 'offline',
+        breadcrumbs: crumbs,
+      );
+
+      final copiaSemArgs = a.copyWith();
+      expect(a == a, isTrue);
+      expect(copiaSemArgs, equals(a));
+      expect(copiaSemArgs.hashCode, equals(a.hashCode));
+      expect(copiaSemArgs.breadcrumbs, equals(crumbs));
+
+      expect(a.copyWith(feedbackId: 'uuid-2'), isNot(equals(a)));
+      expect(a.copyWith(breadcrumbs: const []), isNot(equals(a)));
+      expect(a == Object(), isFalse);
+    });
   });
 }

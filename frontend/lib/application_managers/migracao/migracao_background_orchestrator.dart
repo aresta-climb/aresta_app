@@ -45,11 +45,14 @@ class MigracaoBackgroundOrchestrator {
     return await sync.executarMigracao();
   }
 
+  static Workmanager _obterWorkmanager(Workmanager? workmanager) =>
+      workmanager ?? Workmanager();
+
   /// Agenda a execução única da tarefa de migração no WorkManager com restrição de rede conectada.
   static Future<void> agendarMigracaoPosAtualizacao({
     Workmanager? workmanager,
   }) async {
-    final wm = workmanager ?? Workmanager();
+    final wm = _obterWorkmanager(workmanager);
     await wm.registerOneOffTask(
       kNomeUnicoMigracao,
       kNomeTarefaMigracao,
@@ -66,7 +69,7 @@ class MigracaoBackgroundOrchestrator {
     Workmanager? workmanager,
   }) async {
     try {
-      final wm = workmanager ?? Workmanager();
+      final wm = _obterWorkmanager(workmanager);
       await wm.cancelByUniqueName(kNomeUnicoMigracao);
       AppLogger.instance.logInfo('[MigracaoBackground] Tarefa em segundo plano cancelada para prioridade do primeiro plano.');
     } catch (e, stackTrace) {

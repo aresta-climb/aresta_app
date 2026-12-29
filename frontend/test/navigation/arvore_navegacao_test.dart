@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
 
 void main() {
-  group('NavNode path', () {
+  group('NavNode - Caminho e Mesclagem de Ancestrais', () {
     test('copyWithMergedAncestor copies TextNode', () {
       final baseNode = HomeNode();
       final textNode = TextNode(
@@ -85,7 +86,7 @@ void main() {
     });
   });
 
-  group('TreeNavigationController - Infinite Loop Prevention', () {
+  group('TreeNavigationController - Prevenção de Loop Infinito', () {
     test(
       'Navigating between MapaGeral and MapaInterativo should not create an infinite loop',
       () {
@@ -105,7 +106,7 @@ void main() {
     );
   });
 
-  group('NavNode toString() overrides', () {
+  group('NavNode - Sobrescritas de toString()', () {
     test('HomeNode toString()', () {
       const node = HomeNode();
       expect(node.toString(), 'HomeNode');
@@ -269,5 +270,202 @@ void main() {
       expect(result, isTrue);
       expect(controller.currentNode, isA<HomeNode>());
     });
+  });
+
+  group('Árvore de Navegação (TreeNavigationController)', () {
+    late TreeNavigationController controller;
+    late Setor setor;
+    late Escalada escalada;
+    const String cragId = 'crag_test_123';
+
+    setUp(() {
+      controller = TreeNavigationController();
+      setor = Setor()..nome = 'Setor Principal';
+      escalada = Escalada(viaEsportiva: ViaEsportiva(nome: 'Via Lactea'));
+    });
+
+    test('Deve inicializar com HomeNode como nó inicial', () {
+      expect(controller.currentNode, isA<HomeNode>());
+      expect(controller.currentNode.parent, isNull);
+    });
+
+    test('Deve navegar e avançar na hierarquia normalmente', () {
+      final picoNode = PicoNode(cragId: cragId, parent: controller.currentNode);
+      controller.navigateTo(picoNode);
+      expect(controller.currentNode, picoNode);
+      expect(controller.currentNode.parent, isA<HomeNode>());
+
+      final setorNode = SetorNode(
+        setorNome: setor.nome,
+        cragId: cragId,
+        parent: controller.currentNode,
+      );
+      controller.navigateTo(setorNode);
+      expect(controller.currentNode, setorNode);
+      expect(controller.currentNode.parent, picoNode);
+    });
+
+    test('Deve retroceder (goBack) corretamente na hierarquia linear', () {
+      final home = controller.currentNode;
+
+      final picoNode = PicoNode(cragId: cragId, parent: home);
+      controller.navigateTo(picoNode);
+
+      final setorNode = SetorNode(
+        setorNome: setor.nome,
+        cragId: cragId,
+        parent: picoNode,
+      );
+      controller.navigateTo(setorNode);
+
+      expect(controller.goBack(), isTrue);
+      expect(controller.currentNode, picoNode);
+
+      expect(controller.goBack(), isTrue);
+      expect(controller.currentNode, home);
+
+      expect(controller.goBack(), isFalse);
+      expect(controller.currentNode, home);
+    });
+
+    test(
+      'Deve evitar loops e atalhos redundantes (via -> mapa -> via -> mapa) através de rewind',
+      () {
+        final home = controller.currentNode;
+
+        final picoNode = PicoNode(cragId: cragId, parent: home);
+        controller.navigateTo(picoNode);
+
+        final setorNode = SetorNode(
+          setorNome: setor.nome,
+          cragId: cragId,
+          parent: picoNode,
+        );
+        controller.navigateTo(setorNode);
+
+        final viaNode = ViaNode(
+          escaladaNome: escalada.viaEsportiva.nome,
+          setorNome: setor.nome,
+          cragId: cragId,
+          parent: setorNode,
+        );
+        controller.navigateTo(viaNode);
+
+        expect(controller.currentNode, viaNode);
+
+        final setorNodeRepetido = SetorNode(
+          setorNome: setor.nome,
+          cragId: cragId,
+          parent: viaNode,
+        );
+        controller.navigateTo(setorNodeRepetido);
+
+        expect(controller.currentNode, isA<SetorNode>());
+        expect(controller.currentNode.parent, picoNode);
+
+        final viaNodeRepetido = ViaNode(
+          escaladaNome: escalada.viaEsportiva.nome,
+          setorNome: setor.nome,
+          cragId: cragId,
+          parent: setorNode,
+        );
+        controller.navigateTo(viaNodeRepetido);
+
+        expect(controller.currentNode, isA<ViaNode>());
+        final currentVia = controller.currentNode as ViaNode;
+        expect(currentVia.escaladaNome, 'Via Lactea');
+        expect(currentVia.cragId, cragId);
+
+        expect(controller.goBack(), isTrue);
+        expect(controller.currentNode, isA<SetorNode>());
+
+        expect(controller.goBack(), isTrue);
+        expect(controller.currentNode, picoNode);
+
+        expect(controller.goBack(), isTrue);
+        expect(controller.currentNode, home);
+
+        expect(controller.goBack(), isFalse);
+      },
+    );
+
+    test(
+      'NÃO deve persistir escaladaNome em SetorNode ao retornar (goBack padrão) de ViaNode',
+      () {
+        final home = controller.currentNode;
+
+        final picoNode = PicoNode(cragId: cragId, parent: home);
+        controller.navigateTo(picoNode);
+
+        final setorNode = SetorNode(
+          setorNome: setor.nome,
+          cragId: cragId,
+          parent: picoNode,
+        );
+        controller.navigateTo(setorNode);
+
+        final viaNode = ViaNode(
+          escaladaNome: escalada.viaEsportiva.nome,
+          setorNome: setor.nome,
+          cragId: cragId,
+          parent: setorNode,
+        );
+        controller.navigateTo(viaNode);
+
+        expect(controller.currentNode, isA<ViaNode>());
+        expect(
+          (controller.currentNode as ViaNode).escaladaNome,
+          escalada.viaEsportiva.nome,
+        );
+
+        expect(controller.goBack(), isTrue);
+        expect(controller.currentNode, isA<SetorNode>());
+
+        final updatedSetorNode = controller.currentNode as SetorNode;
+        expect(updatedSetorNode.scrollToEscaladaNome, isNull);
+      },
+    );
+
+    test('goHome deve resetar a árvore inteira para o HomeNode', () {
+      final home = controller.currentNode;
+
+      final picoNode = PicoNode(cragId: cragId, parent: home);
+      controller.navigateTo(picoNode);
+
+      final setorNode = SetorNode(
+        setorNome: setor.nome,
+        cragId: cragId,
+        parent: picoNode,
+      );
+      controller.navigateTo(setorNode);
+
+      controller.goHome();
+      expect(controller.currentNode, home);
+    });
+
+    test(
+      'Deve preservar propriedades de estado (scrollToMapaGeral e returnToSetor) no rewind do PicoNode',
+      () {
+        final picoNode = PicoNode(
+          cragId: cragId,
+          parent: controller.currentNode,
+        );
+        controller.navigateTo(picoNode);
+
+        final picoNodeRepetido = PicoNode(
+          cragId: cragId,
+          scrollToMapaGeral: true,
+          returnToSetorNome: setor.nome,
+          parent: controller.currentNode,
+        );
+        controller.navigateTo(picoNodeRepetido);
+
+        expect(controller.currentNode, isA<PicoNode>());
+        final currentPico = controller.currentNode as PicoNode;
+        expect(currentPico.scrollToMapaGeral, isTrue);
+        expect(currentPico.returnToSetorNome, isNotNull);
+        expect(currentPico.returnToSetorNome, 'Setor Principal');
+      },
+    );
   });
 }

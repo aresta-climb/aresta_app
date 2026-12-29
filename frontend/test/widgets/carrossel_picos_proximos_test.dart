@@ -7,10 +7,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:frontend/widgets/carrossel_picos_proximos.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/editor_croqui.dart';
+import 'package:frontend/services/http/sync_isolate.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
@@ -18,55 +18,58 @@ import 'package:frontend/services/dataset/modelos/metadados_indice.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/view/function_library/funcoes_home.dart';
 import 'package:frontend/view/view_models/home_view_model.dart';
+import 'package:http/http.dart' as http;
+import '../fakes/cliente_http_fake.dart';
+import '../fakes/fabrica_servicos_reais_teste.dart';
 import '../fakes/geolocator_platform_fake.dart';
 import '../fakes/telemetria_service_fake.dart';
-import '../fakes/path_provider_platform_fake.dart';
-class FakeSyncService extends Fake implements SyncService {
-  bool isNetworkDisabledResult = false;
-  bool downloadSuccess = true;
-  ResumoCroqui? downloadedResumo;
-  final ValueNotifier<Map<String, double>> _downloadingCrags = ValueNotifier({});
-
-  @override
-  ValueNotifier<Map<String, double>> get downloadingCrags => _downloadingCrags;
-
-  @override
-  Future<bool> isNetworkDisabled() async => isNetworkDisabledResult;
-
-  @override
-  Future<bool> downloadCrag(
-    ResumoCroqui resumo, {
-    Future<void> Function()? antesDeIniciar,
-  }) async {
-    await antesDeIniciar?.call();
-    downloadedResumo = resumo;
-    return downloadSuccess;
-  }
-}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('NearbyCragsCarousel Widget Tests', () {
+  group('CarrosselPicosProximos - Carrossel de Picos Próximos', () {
     late GeolocatorPlatformFake mockGeolocator;
-    late FakeSyncService fakeSyncService;
+    late SyncService syncService;
+    late Future<void> Function() limparSync;
     late Directory tempDir;
     late Map<String, dynamic> picoA;
     late Map<String, dynamic> picoB;
     late DatasetRepository datasetRepo;
     late HomeViewModel viewModel;
+    String? ultimoIdBaixado;
 
     setUp(() async {
       TelemetryService.instance = TelemetriaServiceFake();
-      tempDir = await Directory.systemTemp.createTemp('nearby_test_');
-      PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
       SharedPreferences.setMockInitialValues({});
       mockGeolocator = GeolocatorPlatformFake();
       GeolocatorPlatform.instance = mockGeolocator;
-      fakeSyncService = FakeSyncService();
+      ultimoIdBaixado = null;
 
-      final editorDeCroqui = EditorDeCroqui();
-      datasetRepo = DatasetRepository(editorDeCroqui: editorDeCroqui);
+      final bundle = await criarSyncEDatasetReaisTeste(
+        prefixoDir: 'nearby_test_',
+        clienteHttp: ClienteHttpFake.comRequisicao((req) async {
+          return http.Response('', 304);
+        }),
+      );
+      tempDir = bundle.dirTemp;
+      datasetRepo = bundle.datasetRepo;
+      syncService = bundle.syncService;
+      limparSync = bundle.limpar;
+      syncService.executorIsolateDownload = (_, args) async {
+        final resumo = ResumoCroqui.fromBuffer(args.newResumoBytes);
+        ultimoIdBaixado = resumo.id;
+        args.sendPort.send(
+          DownloadIsolateResult(
+            filesToDelete: const [],
+            filesToRename: const {},
+            newPicoDataBytes: Croqui(
+              id: resumo.id,
+              nome: resumo.nome,
+              picos: [Pico(nome: resumo.nome)],
+            ).writeToBuffer(),
+          ),
+        );
+      };
       
       picoA = <String, dynamic>{
         'id': 'pico_a',
@@ -109,14 +112,12 @@ void main() {
 
       viewModel = HomeViewModel(
         datasetRepo: datasetRepo,
-        syncService: fakeSyncService,
+        syncService: syncService,
       );
     });
 
     tearDown(() async {
-      if (await tempDir.exists()) {
-        await tempDir.delete(recursive: true);
-      }
+      await limparSync();
     });
 
     testWidgets(
@@ -496,9 +497,11 @@ void main() {
     testWidgets(
       'Deve disparar download do pico através do HomeViewModel.baixarPico',
       (WidgetTester tester) async {
-        final sucesso = await viewModel.baixarPico('pico_a');
+        final sucesso = await tester.runAsync(
+          () => viewModel.baixarPico('pico_a'),
+        );
         expect(sucesso, isTrue);
-        expect(fakeSyncService.downloadedResumo?.id, 'pico_a');
+        expect(ultimoIdBaixado, 'pico_a');
       },
     );
 
@@ -768,7 +771,7 @@ void main() {
         );
         final novoViewModel = HomeViewModel(
           datasetRepo: outroRepo,
-          syncService: fakeSyncService,
+          syncService: syncService,
         );
         addTearDown(novoViewModel.dispose);
 
@@ -972,6 +975,87 @@ void main() {
       expect(resultado.last.id, equals('pico_longe'));
       expect(resultado.first.distanciaKm, lessThan(resultado.last.distanciaKm));
     });
+
+    test('PicoProximo expõe latitude, longitude (Map, objeto e fallback) e copyWith', () {
+      const deMapa = PicoProximo(
+        pico: {'id': 'p1', 'nome': 'Pico Mapa', 'latitude': -20.5, 'longitude': -44.2},
+        distanciaKm: 12.0,
+        duracaoMinutos: 25,
+      );
+      expect(deMapa.latitude, -20.5);
+      expect(deMapa.longitude, -44.2);
+
+      final deResumo = PicoProximo(
+        pico: const ResumoPico(
+          id: 'p2',
+          nome: 'Pico Resumo',
+          local: 'MG',
+          latitude: -19.1,
+          longitude: -43.9,
+        ),
+        distanciaKm: 5.0,
+      );
+      expect(deResumo.latitude, -19.1);
+      expect(deResumo.longitude, -43.9);
+
+      const semCoords = PicoProximo(pico: 'invalido', distanciaKm: 1.0);
+      expect(semCoords.latitude, isNull);
+      expect(semCoords.longitude, isNull);
+
+      final copiado = deMapa.copyWith(distanciaKm: 3.5, duracaoMinutos: 10);
+      expect(copiado.id, 'p1');
+      expect(copiado.distanciaKm, 3.5);
+      expect(copiado.duracaoMinutos, 10);
+      final copiadoPadrao = deMapa.copyWith();
+      expect(copiadoPadrao.distanciaKm, 12.0);
+      expect(copiadoPadrao.duracaoMinutos, 25);
+    });
   });
+
+  testWidgets(
+    'NearbyCragsCarousel abre configurações do SO e recorre ao cache quando requestPermission retorna deniedForever',
+    (tester) async {
+      final mockGeolocator = GeolocatorPlatformFake()
+        ..isLocationServiceEnabledResult = true
+        ..checkPermissionResult = LocationPermission.denied
+        ..requestPermissionResult = LocationPermission.denied;
+      GeolocatorPlatform.instance = mockGeolocator;
+      SharedPreferences.setMockInitialValues({});
+
+      final bundle = (await tester.runAsync(
+        () => criarSyncEDatasetReaisTeste(
+          prefixoDir: 'carrossel_denied_forever_',
+        ),
+      ))!;
+      addTearDown(() => bundle.limpar());
+      bundle.datasetRepo.loadEmpty();
+      final vm = HomeViewModel(
+        datasetRepo: bundle.datasetRepo,
+        syncService: bundle.syncService,
+      );
+      addTearDown(vm.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: NearbyCragsCarousel(viewModel: vm)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. Primeira tentativa: usuário nega temporariamente (denied)
+      await tester.tap(find.text('Permitir Localização'));
+      await tester.pumpAndSettle();
+      expect(mockGeolocator.openAppSettingsCalled, isFalse);
+      expect(find.text('Permitir Localização'), findsOneWidget);
+
+      // 2. Segunda tentativa: usuário nega permanentemente (deniedForever) -> abre configurações do SO
+      mockGeolocator.requestPermissionResult = LocationPermission.deniedForever;
+      await tester.tap(find.text('Permitir Localização'));
+      await tester.pumpAndSettle();
+
+      expect(mockGeolocator.openAppSettingsCalled, isTrue);
+      expect(find.text('Permitir Localização'), findsOneWidget);
+    },
+  );
 }
 

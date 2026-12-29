@@ -276,6 +276,7 @@ class _MapaGlobalPageState extends State<MapaGlobalPage> {
       ),
       floatingActionButton: FloatingActionButton(
         key: const Key('btn_minha_localizacao_mapa_global'),
+        heroTag: null,
         backgroundColor: context.colors.caveShadow,
         foregroundColor: AppColors.brandColor,
         mini: true,

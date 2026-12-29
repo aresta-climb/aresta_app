@@ -556,10 +556,178 @@ void main() {
         expect(relatorioIncompleto.falhasUnicas, isEmpty);
         expect(relatorioIncompleto.exigiuMetasCobertura, isTrue);
         expect(relatorioIncompleto.cobertura.marcosPendentes, isNotEmpty);
+        expect(
+          relatorioIncompleto.cobertura.marcosPendentes,
+          containsAll(<String>['portaoCarenciaVisitado', 'termosAceitos']),
+        );
         expect(relatorioIncompleto.teveInconformidade, isTrue);
         expect(
           relatorioIncompleto.formatarResumoConsolidado(),
           contains('Marcos pendentes'),
+        );
+      },
+    );
+
+    testWidgets(
+      'Emite sequências elementares coordenadas para aceitar Termos de Uso e confirmar exclusão de conta mantendo compatibilidade com shrinking',
+      (tester) async {
+        var aceitouTermos = false;
+        var confirmouExclusao = false;
+
+        final motorTermos = MotorRoboCaotico(
+          tester: tester,
+          montarCenario: (_) async {
+            var marcado = false;
+            await tester.pumpWidget(
+              MaterialApp(
+                home: StatefulBuilder(
+                  builder: (ctx, setStateLocal) => Scaffold(
+                    body: Column(
+                      children: [
+                        CheckboxListTile(
+                          key: const ValueKey<String>('checkbox_aceite_termos'),
+                          title: const Text('Concordo'),
+                          value: marcado,
+                          onChanged: (v) =>
+                              setStateLocal(() => marcado = v ?? false),
+                        ),
+                        FilledButton(
+                          key: const ValueKey<String>('btn_aceitar_termos'),
+                          onPressed: marcado
+                              ? () => aceitouTermos = true
+                              : null,
+                          child: const Text('Aceitar'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+            await tester.pump();
+          },
+        );
+
+        for (var seed = 1; seed <= 8 && !aceitouTermos; seed++) {
+          final res = await motorTermos.executarSessao(
+            seed: seed,
+            dataset: TipoDatasetCaos.normal,
+            maxPassos: 8,
+          );
+          expect(res.teveFalha, isFalse);
+        }
+        expect(aceitouTermos, isTrue);
+
+        final motorExclusao = MotorRoboCaotico(
+          tester: tester,
+          montarCenario: (_) async {
+            var ciente = false;
+            var texto = '';
+            await tester.pumpWidget(
+              MaterialApp(
+                home: StatefulBuilder(
+                  builder: (ctx, setStateLocal) => Scaffold(
+                    key: const ValueKey<String>('pagina_excluir_conta'),
+                    body: Column(
+                      children: [
+                        CheckboxListTile(
+                          key: const ValueKey<String>(
+                            'checkbox_ciencia_exclusao_conta',
+                          ),
+                          title: const Text('Ciente'),
+                          value: ciente,
+                          onChanged: (v) =>
+                              setStateLocal(() => ciente = v ?? false),
+                        ),
+                        TextField(
+                          key: const ValueKey<String>(
+                            'campo_confirmacao_exclusao_conta',
+                          ),
+                          onChanged: (v) => setStateLocal(() => texto = v),
+                        ),
+                        FilledButton(
+                          key: const ValueKey<String>(
+                            'btn_confirmar_exclusao_conta',
+                          ),
+                          onPressed: (ciente && texto == 'Escalador Caos')
+                              ? () => confirmouExclusao = true
+                              : null,
+                          child: const Text('Confirmar'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+            await tester.pump();
+          },
+        );
+
+        for (var seed = 1; seed <= 12 && !confirmouExclusao; seed++) {
+          final res = await motorExclusao.executarSessao(
+            seed: seed,
+            dataset: TipoDatasetCaos.normal,
+            maxPassos: 12,
+          );
+          expect(res.teveFalha, isFalse);
+        }
+        expect(confirmouExclusao, isTrue);
+      },
+    );
+
+    test(
+      'RelatorioCampanhaRobo separa crash reportado no modo contínuo de falha de cobertura funcional ou bloqueio de release',
+      () {
+        const coberturaCompleta = MetricasCoberturaCampanha(
+          loginOtpConcluido: 1,
+          viaVisitada: 1,
+          mapaInterativoVisitado: 1,
+          cadernetaVisitada: 1,
+          interacoesMutadas: 1,
+          portaoCarenciaVisitado: 1,
+          termosAceitos: 1,
+        );
+        final receitaExemplo = ReceitaCrashRobo.criar(
+          seed: 42,
+          dataset: TipoDatasetCaos.normal,
+          excecao: StateError('crash simulado'),
+          passosMinimos: const <PassoRobo>[],
+          passosOriginais: const <PassoRobo>[],
+        );
+
+        final relatorioCrashComCobertura = RelatorioCampanhaRobo(
+          totalSessoesExecutadas: 10,
+          duracaoTotal: const Duration(seconds: 900),
+          falhasUnicas: <ReceitaCrashRobo>[receitaExemplo],
+          contagemPorAssinatura: <String, int>{
+            receitaExemplo.assinaturaFalha: 1,
+          },
+          cobertura: coberturaCompleta,
+          exigiuMetasCobertura: true,
+        );
+
+        expect(
+          relatorioCrashComCobertura.deveFalharCi(modoCampanhaContinua: false),
+          isTrue,
+        );
+        expect(
+          relatorioCrashComCobertura.deveFalharCi(modoCampanhaContinua: true),
+          isFalse,
+        );
+
+        final relatorioSemCobertura = RelatorioCampanhaRobo(
+          totalSessoesExecutadas: 10,
+          duracaoTotal: const Duration(seconds: 900),
+          falhasUnicas: const <ReceitaCrashRobo>[],
+          contagemPorAssinatura: const <String, int>{},
+          cobertura: const MetricasCoberturaCampanha(),
+          exigiuMetasCobertura: true,
+        );
+
+        expect(
+          relatorioSemCobertura.deveFalharCi(modoCampanhaContinua: true),
+          isTrue,
         );
       },
     );

@@ -4,6 +4,7 @@
 package app.escalada.croquis
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -12,6 +13,7 @@ import android.graphics.drawable.ColorDrawable
 import android.media.ExifInterface
 import android.os.Build
 import android.provider.Settings
+import android.util.Log
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
@@ -22,6 +24,7 @@ import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.embedding.engine.FlutterEngineCache
 import io.flutter.plugin.common.MethodChannel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +54,53 @@ class MainActivity : FlutterActivity() {
 
     private var resultadoPendenteFoto: MethodChannel.Result? = null
     private val escopoPrincipal = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    /**
+     * No build descartável de Smoke CI em emulador Android, preserva a mesma
+     * `FlutterEngine` em `FlutterEngineCache` caso o SO recrie a `MainActivity`
+     * (`RelaunchActivity`) durante o boot de um emulador limpo (`-wipe-data`),
+     * impedindo o disparo de uma segunda engine (`2.ui`) sobre o estado já gravado.
+     * Em produção (`BuildConfig.ARESTA_SMOKE_CI == false`), delega integralmente ao padrão.
+     */
+    override fun provideFlutterEngine(context: Context): FlutterEngine? {
+        if (BuildConfig.ARESTA_SMOKE_CI && ehEmuladorAndroid()) {
+            val cfg = extrairConfiguracaoSmokeValida()
+            if (cfg != null) {
+                val chave = "aresta_smoke_${cfg.second}"
+                val cache = FlutterEngineCache.getInstance()
+                val existente = cache.get(chave)
+                if (existente != null) {
+                    Log.i(
+                        "ArestaSmokeCI",
+                        "Reutilizando FlutterEngine em cache após recriação da MainActivity (chave=$chave)"
+                    )
+                    return existente
+                }
+                val novaEngine = FlutterEngine(context.applicationContext)
+                cache.put(chave, novaEngine)
+                Log.i(
+                    "ArestaSmokeCI",
+                    "Criando e cacheando FlutterEngine para jornada de smoke (chave=$chave)"
+                )
+                return novaEngine
+            }
+        }
+        return super.provideFlutterEngine(context)
+    }
+
+    /**
+     * Impede a destruição da `FlutterEngine` cacheada durante `RelaunchActivity`
+     * exclusivamente no modo de Smoke CI em emulador Android.
+     */
+    override fun shouldDestroyEngineWithHost(): Boolean {
+        if (BuildConfig.ARESTA_SMOKE_CI &&
+            ehEmuladorAndroid() &&
+            extrairConfiguracaoSmokeValida() != null
+        ) {
+            return false
+        }
+        return super.shouldDestroyEngineWithHost()
+    }
 
     /**
      * Registra o canal nativo de ciclo de vida para permitir que o Flutter mova
@@ -481,6 +531,12 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        if (BuildConfig.ARESTA_SMOKE_CI && ehEmuladorAndroid()) {
+            Log.i(
+                "ArestaSmokeCI",
+                "MainActivity.onDestroy(isFinishing=$isFinishing, isChangingConfigurations=$isChangingConfigurations)"
+            )
+        }
         escopoPrincipal.cancel()
         super.onDestroy()
     }

@@ -26,40 +26,12 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../fakes/cliente_clima_altimetria_fake.dart';
 import '../../fakes/app_logger_fake.dart';
-import '../../fakes/telemetria_service_fake.dart';
+import '../../fakes/cliente_clima_altimetria_fake.dart';
 import '../../fakes/cliente_http_fake.dart';
+import '../../fakes/fabrica_servicos_reais_teste.dart';
 import '../../fakes/path_provider_platform_fake.dart';
-class _ServicoCroquiOnlineComGatilho extends ServicoCroquiOnline {
-  Future<bool> Function()? dispararTickPolling;
-
-  _ServicoCroquiOnlineComGatilho({
-    super.client,
-    required super.sessaoOnline,
-    super.verificarPicoBaixado,
-  });
-
-  @override
-  void iniciarPollingEtag(
-    String picoId,
-    String url, {
-    Duration intervalo = const Duration(seconds: 30),
-    void Function(String picoId, Croqui croqui)? aoAtualizar,
-  }) {
-    super.iniciarPollingEtag(
-      picoId,
-      url,
-      intervalo: intervalo,
-      aoAtualizar: aoAtualizar,
-    );
-    dispararTickPolling = () => verificarAtualizacaoEtag(
-          picoId,
-          url,
-          aoAtualizar: aoAtualizar,
-        );
-  }
-}
+import '../../fakes/telemetria_service_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -575,7 +547,7 @@ void main() {
             headers: {'etag': '"etag-v2"'},
           ),
         );
-        final servico = _ServicoCroquiOnlineComGatilho(
+        final servico = ServicoCroquiOnline(
           client: ClienteHttpAresta.paraTestes(clienteRastreavel),
           sessaoOnline: repositorio.gerenciadorSessaoOnline,
           verificarPicoBaixado: (id) => repositorio.isPicoDownloaded(id),
@@ -603,29 +575,39 @@ void main() {
           cragId: cragId,
           datasetRepo: repositorio,
           servicoCroquiOnline: servico,
+          intervaloPollingOnline: const Duration(milliseconds: 15),
         );
 
         expect(servico.isPollingAtivo(cragId), isTrue);
-        expect(servico.dispararTickPolling, isNotNull);
 
-        // 1. Modo oficial: dispara o tick de verificação ETag e valida notificação de croqui atualizado
-        await servico.dispararTickPolling!();
+        // 1. Modo oficial: aguarda o tick real de polling ETag e valida notificação de croqui atualizado
+        for (var i = 0;
+            i < 50 && repositorio.notificadorCroquiAtualizado.value == null;
+            i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
         expect(
           repositorio.notificadorCroquiAtualizado.value,
           equals('Pedra do Baú'),
         );
 
-        // 2. Modo experimental: dispara novamente e valida o pulso de recarregamento
+        // 2. Modo experimental: dispara novamente via polling real e valida o pulso de recarregamento
         repositorio.editorDeCroqui.isExperimentalMode.value = true;
         repositorio.gerenciadorSessaoOnline.registrarCroquiOnline(
           cragId,
           croqui,
           etag: '"etag-v1"',
         );
-        vm.iniciarPollingOnlineSeNecessario();
         final pulsoAntes =
             repositorio.editorDeCroqui.notificadorGatilhoRecarregamento.value;
-        await servico.dispararTickPolling!();
+        vm.iniciarPollingOnlineSeNecessario();
+        for (var i = 0;
+            i < 50 &&
+                repositorio.editorDeCroqui.notificadorGatilhoRecarregamento.value ==
+                    pulsoAntes;
+            i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
         expect(
           repositorio.editorDeCroqui.notificadorGatilhoRecarregamento.value,
           greaterThan(pulsoAntes),
@@ -634,9 +616,56 @@ void main() {
         vm.dispose();
         expect(servico.isPollingAtivo(cragId), isFalse);
 
-        // 3. Mesmo que uma requisição de ETag já em voo retorne após vm.dispose() (Issue #14),
+        // 3. Mesmo que uma requisição HTTP de ETag já em voo retorne após vm.dispose() (Issue #14),
         // o callback aoAtualizar não deve lançar FlutterError ao invocar notifyListeners().
-        await servico.dispararTickPolling!();
+        final requisicaoEmVoo = Completer<void>();
+        final liberarResposta = Completer<void>();
+        final clienteEmVoo = ClienteHttpFake(
+          manipulador: (_) async {
+            if (!requisicaoEmVoo.isCompleted) {
+              requisicaoEmVoo.complete();
+            }
+            await liberarResposta.future;
+            return http.Response.bytes(
+              croquiNovo.writeToBuffer(),
+              200,
+              headers: {'etag': '"etag-v3"'},
+            );
+          },
+        );
+        final servicoEmVoo = ServicoCroquiOnline(
+          client: ClienteHttpAresta.paraTestes(clienteEmVoo),
+          sessaoOnline: repositorio.gerenciadorSessaoOnline,
+          verificarPicoBaixado: (id) => repositorio.isPicoDownloaded(id),
+        );
+        repositorio.editorDeCroqui.isExperimentalMode.value = false;
+        repositorio.gerenciadorSessaoOnline.registrarCroquiOnline(
+          cragId,
+          croqui,
+          etag: '"etag-v2"',
+        );
+        repositorio.activeDataset.value = TopoDataset(
+          availablePicos: [
+            {
+              'id': cragId,
+              'nome': 'Pedra do Baú',
+              'url': 'https://exemplo.com/bau.binarypb',
+            },
+          ],
+          downloadedPicos: [],
+        );
+        final vmEmVoo = PicoViewModel(
+          pico: pico,
+          croqui: croqui,
+          cragId: cragId,
+          datasetRepo: repositorio,
+          servicoCroquiOnline: servicoEmVoo,
+          intervaloPollingOnline: const Duration(milliseconds: 10),
+        );
+        await requisicaoEmVoo.future.timeout(const Duration(seconds: 2));
+        vmEmVoo.dispose();
+        liberarResposta.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 30));
       },
     );
   });
@@ -826,7 +855,11 @@ void main() {
         expect(fakeClima.totalChamadas, equals(0));
 
         await prefBeta.definirAtivo(true);
-        await Future<void>.delayed(const Duration(milliseconds: 120));
+        for (var i = 0;
+            i < 100 && vm.umidadePico.nivel != NivelUmidadePico.possivelmenteUmido;
+            i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
         expect(fakeClima.totalChamadas, equals(1));
         expect(fakeClima.totalChamadasHistorico, equals(1));
         expect(vm.exibirStatusUmidade, isTrue);
@@ -1092,12 +1125,15 @@ void main() {
         AppLogger.instance = mockLogger;
         addTearDown(AppLogger.resetForTesting);
 
-        final srvFalho = _ServicoClimaPicoExplosivo(
-          armazenamento: ArmazenamentoClimaLocal(
-            provedorDiretorioBase: () async => '${tempDir.path}/clima_pico_err',
+        final climaFalho = criarClimaRealTeste(
+          armazenamento: ArmazenamentoClimaMemoriaFake(
+            erroAoLer: StateError(
+              'Falha inesperada na inicialização do clima do pico',
+            ),
           ),
           fonteRemota: ClienteClimaAltimetriaFake(),
         );
+        final srvFalho = climaFalho.servico;
         addTearDown(srvFalho.dispose);
 
         final errosZona = <Object>[];
@@ -1139,16 +1175,4 @@ void main() {
       },
     );
   });
-}
-
-class _ServicoClimaPicoExplosivo extends ServicoClimaAltimetria {
-  _ServicoClimaPicoExplosivo({
-    required super.armazenamento,
-    required super.fonteRemota,
-  });
-
-  @override
-  Future<void> inicializar() async {
-    throw StateError('Falha inesperada na inicialização do clima do pico');
-  }
 }

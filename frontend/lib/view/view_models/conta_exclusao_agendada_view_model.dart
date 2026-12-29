@@ -2,9 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/foundation.dart';
-import '../../i18n/generated/strings.g.dart';
 import '../../services/autenticacao/servico_autenticacao.dart';
-import '../../services/firebase/app_logger.dart';
 
 /// Modelo de apresentação (MVVM) da tela bloqueante exibida durante a carência de 7 dias
 /// para exclusão definitiva da conta.
@@ -73,31 +71,13 @@ class ContaExclusaoAgendadaViewModel extends ChangeNotifier {
 
     try {
       await _servicoAutenticacao.cancelarExclusaoConta();
-      _cancelando = false;
-      _notificarSeguro();
       return true;
     } on ExcecaoAutenticacao catch (e) {
-      _cancelando = false;
       _mensagemErro = e.mensagem;
-      _notificarSeguro();
       return false;
-    } catch (e, stackTrace) {
-      if (AppLogger.isFalhaConexaoOuTimeout(e)) {
-        AppLogger.instance.logAviso(
-          'Cancelamento de exclusão bloqueado sem conexão: $e',
-        );
-        _mensagemErro = t.perfil.carenciaSemConexao;
-      } else {
-        AppLogger.instance.logError(
-          'Falha inesperada ao cancelar exclusão de conta no portão bloqueante',
-          error: e,
-          stackTrace: stackTrace,
-        );
-        _mensagemErro = t.perfil.carenciaErroTecnico;
-      }
+    } finally {
       _cancelando = false;
       _notificarSeguro();
-      return false;
     }
   }
 

@@ -42,7 +42,7 @@ void main() {
     }
   });
 
-  group('HomeViewModel Tests', () {
+  group('HomeViewModel - Estado e Cálculos da Home', () {
     test('inicia em estado de carregamento quando dataset é nulo', () {
       final vm = HomeViewModel(
         datasetRepo: repositorio,

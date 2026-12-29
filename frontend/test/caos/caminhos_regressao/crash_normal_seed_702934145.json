@@ -1,0 +1,203 @@
+{
+  "seed": 702934145,
+  "dataset": "normal",
+  "assinatura_falha": "_AssertionError|errors_patch.dart:67",
+  "resumo_erro": "'package:flutter/src/widgets/heroes.dart': Failed assertion: line 740 pos 14: 'manifest.fromHero == newManifest.toHero': is not true.",
+  "instrucoes_regressao": "1. Salve este JSON em frontend/test/caos/caminhos_regressao/crash_normal_seed_702934145.json\n2. Reproduza localmente com: flutter test test/caos/regressao_caminhos_test.dart\n3. Corrija a causa raiz e mantenha o arquivo JSON commitado para evitar regressão.",
+  "passos_minimos": [
+    {
+      "acao": "voltarSistema",
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoEIcone",
+        "tipoWidget": "InkWell",
+        "iconeCodePoint": 58927,
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "btn_home_ver_todos_croquis_salvos",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "InkWell",
+        "texto": "فتح دون إنترنت",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoEIcone",
+        "tipoWidget": "IconButton",
+        "iconeCodePoint": 62328,
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoEIcone",
+        "tipoWidget": "BotaoVoltarComRetornoInicio",
+        "iconeCodePoint": 57490,
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 319
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoEIcone",
+        "tipoWidget": "IconButton",
+        "iconeCodePoint": 58727,
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 270
+    },
+    {
+      "acao": "voltarAppNav",
+      "pumpAndSettle": false,
+      "pumpMs": 180
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoEIcone",
+        "tipoWidget": "BotaoVoltarComRetornoInicio",
+        "iconeCodePoint": 57490,
+        "ocorrencia": 1
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 312
+    }
+  ],
+  "passos_originais": [
+    {
+      "acao": "voltarAppNav",
+      "pumpAndSettle": false,
+      "pumpMs": 296
+    },
+    {
+      "acao": "dispararEventoSync",
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "InkWell",
+        "texto": "عرض الكل",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 194
+    },
+    {
+      "acao": "voltarSistema",
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoEIcone",
+        "tipoWidget": "InkWell",
+        "iconeCodePoint": 58927,
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porKey",
+        "valorKey": "btn_home_ver_todos_croquis_salvos",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "InkWell",
+        "texto": "فتح دون إنترنت",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoEIcone",
+        "tipoWidget": "InkWell",
+        "iconeCodePoint": 62328,
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoEIcone",
+        "tipoWidget": "IconButton",
+        "iconeCodePoint": 62328,
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoEIcone",
+        "tipoWidget": "BotaoVoltarComRetornoInicio",
+        "iconeCodePoint": 57490,
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 319
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoEIcone",
+        "tipoWidget": "IconButton",
+        "iconeCodePoint": 58727,
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 270
+    },
+    {
+      "acao": "voltarAppNav",
+      "pumpAndSettle": false,
+      "pumpMs": 180
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoEIcone",
+        "tipoWidget": "BotaoVoltarComRetornoInicio",
+        "iconeCodePoint": 57490,
+        "ocorrencia": 1
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 312
+    }
+  ]
+}

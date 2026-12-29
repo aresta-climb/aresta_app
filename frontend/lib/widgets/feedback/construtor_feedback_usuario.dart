@@ -140,10 +140,7 @@ class GerenciadorFeedbackSheet {
     BuildContext context, {
     bool? temCroquiAtivo,
   }) {
-    final view = View.maybeOf(context) ??
-        (WidgetsBinding.instance.platformDispatcher.views.isNotEmpty
-            ? WidgetsBinding.instance.platformDispatcher.views.first
-            : null);
+    final view = View.maybeOf(context);
 
     double altura = 800.0;
     double paddingInferior = 0.0;

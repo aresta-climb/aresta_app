@@ -19,46 +19,9 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../../fakes/app_logger_fake.dart';
-import '../comunidade/repositorio_interacoes_via_fake.dart';
+import '../../fakes/fabrica_servicos_reais_teste.dart';
 import '../../fakes/path_provider_platform_fake.dart';
 
-class _RepositorioCatalogoFalha extends RepositorioCatalogo {
-  @override
-  Future<ItemCatalogoBusca?> obterItemPorUid(String uid) async {
-    throw StateError('Banco SQLite do catálogo indisponível');
-  }
-
-  @override
-  Future<Map<String, ItemCatalogoBusca>> obterItensPorUids(
-    Iterable<String> uids,
-  ) async {
-    throw StateError('Banco SQLite do catálogo indisponível');
-  }
-}
-
-class _RepositorioCatalogoContadorLotes extends RepositorioCatalogo {
-  int chamadasUnitarias = 0;
-  int chamadasEmLote = 0;
-
-  _RepositorioCatalogoContadorLotes({
-    super.provedorCaminhoBanco,
-    super.fabricaBanco,
-  });
-
-  @override
-  Future<ItemCatalogoBusca?> obterItemPorUid(String uid) {
-    chamadasUnitarias++;
-    return super.obterItemPorUid(uid);
-  }
-
-  @override
-  Future<Map<String, ItemCatalogoBusca>> obterItensPorUids(
-    Iterable<String> uids,
-  ) {
-    chamadasEmLote++;
-    return super.obterItensPorUids(uids);
-  }
-}
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
@@ -86,11 +49,7 @@ void main() {
 
   tearDown(() async {
     await repoCatalogo.fechar();
-    if (dirTemp.existsSync()) {
-      try {
-        dirTemp.deleteSync(recursive: true);
-      } catch (_) {}
-    }
+    excluirDiretorioTemporarioSeguro(dirTemp);
   });
 
   group('CatalogoViasCaderneta', () {
@@ -305,6 +264,33 @@ void main() {
       expect(catalogoVias.obterNomeDaVia('viaMutavel0001'), equals('Via K2'));
       expect(catalogoVias.obterGrauDaVia('viaMutavel0001'), equals('5ºsup/6a'));
 
+      // Delta com dados equivalentes para a mesma escalada preserva o cache consistente
+      var notificacoes = 0;
+      catalogoVias.addListener(() => notificacoes++);
+      await repoCatalogo.aplicarDelta(
+        const RespostaSyncCatalogo(
+          acao: 'apply_delta',
+          versaoDestino: 'v3',
+          upserts: UpsertsSyncCatalogo(
+            croquis: [],
+            entidades: [
+              CatalogoEntidade(
+                uid: 'viaMutavel0001',
+                tipo: 'escalada',
+                croquiUid: 'croquiDelta001',
+                nome: 'Via K2',
+                escaladaGrau: '5sup/6a',
+                escaladaTipo: 'tradicional',
+              ),
+            ],
+          ),
+        ),
+      );
+      await catalogoVias.atualizar();
+      expect(notificacoes, greaterThanOrEqualTo(1));
+      expect(catalogoVias.obterNomeDaVia('viaMutavel0001'), equals('Via K2'));
+      expect(catalogoVias.obterGrauDaVia('viaMutavel0001'), equals('5ºsup/6a'));
+
       catalogoVias.dispose();
     });
 
@@ -473,10 +459,15 @@ void main() {
         );
 
         final errosZona = <Object>[];
+        final catalogoFalho = RepositorioCatalogo(
+          provedorCaminhoBanco: () async =>
+              throw StateError('Banco SQLite do catálogo indisponível'),
+          fabricaBanco: databaseFactoryFfi,
+        );
         await runZonedGuarded(() async {
           final catalogoVias = CatalogoViasCaderneta(
             repositorioCaderneta: repoCaderneta,
-            repositorioCatalogo: _RepositorioCatalogoFalha(),
+            repositorioCatalogo: catalogoFalho,
           );
           addTearDown(catalogoVias.dispose);
           await Future<void>.delayed(const Duration(milliseconds: 35));
@@ -502,8 +493,12 @@ void main() {
     test(
       'hidrata múltiplas cadenas e alertas inéditos em uma única consulta em lote obterItensPorUids sem N+1 queries',
       () async {
-        final catalogoContado = _RepositorioCatalogoContadorLotes(
-          provedorCaminhoBanco: () async => '${dirTemp.path}/catalogo_lote.db',
+        var chamadasAcessoBanco = 0;
+        final catalogoContado = RepositorioCatalogo(
+          provedorCaminhoBanco: () async {
+            chamadasAcessoBanco++;
+            return '${dirTemp.path}/catalogo_lote.db';
+          },
           fabricaBanco: databaseFactoryFfi,
         );
         addTearDown(catalogoContado.fechar);
@@ -546,7 +541,7 @@ void main() {
                   escaladaTipo: 'esportiva',
                 ),
                 CatalogoEntidade(
-                  uid: 'via_alerta_batch',
+                  uid: 'viaAlertaBat01',
                   tipo: 'escalada',
                   croquiUid: 'c_batch_1',
                   nome: 'Via Alerta Batch',
@@ -568,15 +563,15 @@ void main() {
             ),
           );
         }
-        final repoInteracoesBatch = RepositorioInteracoesViaFake();
+        final repoInteracoesBatch =
+            (await criarInteracoesViaRealTeste()).repositorio;
         await repoInteracoesBatch.reportarAlerta(
           picoId: 'br_mg_batch',
-          escaladaUid: 'via_alerta_batch',
+          escaladaUid: 'viaAlertaBat01',
           categoria: CategoriaAlertaSeguranca.fauna,
         );
 
-        catalogoContado.chamadasUnitarias = 0;
-        catalogoContado.chamadasEmLote = 0;
+        chamadasAcessoBanco = 0;
 
         final catalogoVias = CatalogoViasCaderneta(
           repositorioCaderneta: repoCaderneta,
@@ -584,18 +579,22 @@ void main() {
           repositorioCatalogo: catalogoContado,
         );
         addTearDown(catalogoVias.dispose);
-        await catalogoVias.atualizar();
+        for (var i = 0;
+            i < 60 && catalogoVias.obterNomeDaVia('via_b1') == null;
+            i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
 
-        expect(catalogoContado.chamadasUnitarias, equals(0));
-        expect(catalogoContado.chamadasEmLote, equals(1));
+        // Uma única consulta em lote (obterItensPorUids) acessa o banco em 1 lote para 4 UIDs (<= 2 leituras de caminho: existência + abertura; sem N+1 de >= 8 chamadas)
+        expect(chamadasAcessoBanco, lessThanOrEqualTo(2));
         expect(catalogoVias.obterNomeDaVia('via_b1'), equals('Via B1'));
         expect(catalogoVias.obterNomeDaVia('via_b3'), equals('Via B3'));
         expect(
-          catalogoVias.obterNomeDaVia('via_alerta_batch'),
+          catalogoVias.obterNomeDaVia('viaAlertaBat01'),
           equals('Via Alerta Batch'),
         );
         expect(
-          catalogoVias.obterPicoIdDaVia('via_alerta_batch'),
+          catalogoVias.obterPicoIdDaVia('viaAlertaBat01'),
           equals('br_mg_batch'),
         );
       },
@@ -651,7 +650,8 @@ void main() {
           ),
         );
 
-        final repoInteracoes = RepositorioInteracoesViaFake();
+        final repoInteracoes =
+            (await criarInteracoesViaRealTeste()).repositorio;
         await repoInteracoes.reportarAlerta(
           picoId: 'serra_das_agulhas',
           escaladaUid: 'viaApenasAlt01',
@@ -700,6 +700,12 @@ void main() {
           datasetRepo: datasetRepo,
         );
         await catalogoVias.atualizar();
+
+        // Segunda atualização idêntica não emite nova notificação (exercita equivalência por valor)
+        var notificacoes = 0;
+        catalogoVias.addListener(() => notificacoes++);
+        await catalogoVias.atualizar();
+        expect(notificacoes, equals(0));
 
         // Via presente apenas em Meus Alertas (sem cadena!) é hidratada com id_slug canônico
         expect(

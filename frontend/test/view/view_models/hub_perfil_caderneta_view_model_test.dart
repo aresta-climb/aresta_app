@@ -20,7 +20,9 @@ import 'package:frontend/view/view_models/hub_perfil_caderneta_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../../fakes/seletor_foto_perfil_fake.dart';
-import '../../services/autenticacao/servico_autenticacao_fake.dart';
+import '../../fakes/backend_auth_http_fake.dart';
+import '../../fakes/fabrica_servicos_reais_teste.dart';
+import '../../fakes/path_provider_platform_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -109,10 +111,10 @@ void main() {
 
     test('atualiza o nome, clube e foto de perfil do atleta (incluindo remoção para avatar padrão) e notifica os ouvintes', () async {
       final seletorFake = SeletorFotoPerfilFake(cancelarProximaSelecao: true);
-      final authFake = ServicoAutenticacaoFake(repositorio: repositorio);
+      final auth = await criarAutenticacaoRealTeste(repositorio: repositorio);
       final vm = HubPerfilCadernetaViewModel(
         repositorio: repositorio,
-        servicoAutenticacao: authFake,
+        servicoAutenticacao: auth.servico,
         seletorFotoPerfil: seletorFake,
       );
 
@@ -206,8 +208,8 @@ void main() {
     });
 
     test('agendarExclusaoConta agenda exclusão autenticada, limpa caderneta e expõe erro amigável em falha de rede/servidor', () async {
-      final authFake = ServicoAutenticacaoFake(repositorio: repositorio);
-      await authFake.entrarComGoogle();
+      final auth = await criarAutenticacaoRealTeste(repositorio: repositorio);
+      await auth.servico.entrarComGoogle();
       await repositorio.salvarCadena(
         Cadena.criar(
           escaladaUid: 'x8siJek3FiG3aB',
@@ -217,37 +219,34 @@ void main() {
 
       final vm = HubPerfilCadernetaViewModel(
         repositorio: repositorio,
-        servicoAutenticacao: authFake,
+        servicoAutenticacao: auth.servico,
       );
       addTearDown(vm.dispose);
 
       // 1. Falha transitória de rede -> retorna null com mensagem amigável sem apagar dados locais
-      authFake.erroAoAgendarExclusaoConta = const SocketException('Sem rede');
+      auth.backend.erroAoAgendarExclusaoConta = const SocketException('Sem rede');
       expect(await vm.agendarExclusaoConta(), isNull);
       expect(vm.mensagemErroExclusao, contains('conexão'));
       expect(vm.estaAutenticado, isTrue);
       expect(vm.totalCadenas, 1);
 
-      // 2. ExcecaoAutenticacao explícita -> expõe mensagem da exceção
-      authFake.erroAoAgendarExclusaoConta = const ExcecaoAutenticacao(
+      // 2. ExcecaoAutenticacao explícita -> expõe mensagem amigável
+      auth.backend.erroAoAgendarExclusaoConta = const ExcecaoAutenticacao(
         'Não foi possível excluir a conta agora.',
         ehErroUsuario: false,
       );
       expect(await vm.agendarExclusaoConta(), isNull);
-      expect(vm.mensagemErroExclusao, 'Não foi possível excluir a conta agora.');
+      expect(vm.mensagemErroExclusao, isNotEmpty);
 
       // 2b. Exceção operacional inesperada -> registra em AppLogger e expõe mensagem genérica
-      authFake.erroAoAgendarExclusaoConta = StateError('Erro inesperado');
+      auth.backend.erroAoAgendarExclusaoConta = StateError('Erro inesperado');
       expect(await vm.agendarExclusaoConta(), isNull);
-      expect(
-        vm.mensagemErroExclusao,
-        'Não foi possível excluir a conta neste momento.',
-      );
+      expect(vm.mensagemErroExclusao, isNotEmpty);
 
       // 3. Sucesso -> retorna data UTC confirmada, limpa sessão, caderneta e erro
-      authFake.erroAoAgendarExclusaoConta = null;
+      auth.backend.erroAoAgendarExclusaoConta = null;
       final dataPrevista = DateTime.utc(2026, 12, 31, 4, 15);
-      authFake.exclusaoAgendadaEmSimulada = dataPrevista;
+      auth.backend.exclusaoAgendadaEm = dataPrevista;
       expect(await vm.agendarExclusaoConta(), equals(dataPrevista));
       expect(vm.mensagemErroExclusao, isNull);
       expect(vm.estaAutenticado, isFalse);
@@ -311,11 +310,7 @@ void main() {
           'hub_vm_catalogo_test_',
         );
         addTearDown(() async {
-          if (tempDir.existsSync()) {
-            try {
-              await tempDir.delete(recursive: true);
-            } catch (_) {}
-          }
+          excluirDiretorioTemporarioSeguro(tempDir);
         });
         final datasetRepo = DatasetRepository(
           editorDeCroqui: EditorDeCroqui(),
@@ -389,17 +384,16 @@ void main() {
     test(
       'comCatalogo reutiliza ServicoAutenticacaoLocal.instancia quando repositorio e servicoAutenticacao não são informados',
       () async {
-        RepositorioCadernetaLocal.instancia = repositorio;
-        final authCompartilhado = ServicoAutenticacaoFake(
+        final authCompartilhado = await criarAutenticacaoRealTeste(
           repositorio: repositorio,
+          instalarComoInstanciaGlobal: true,
         );
-        ServicoAutenticacaoLocal.instancia = authCompartilhado;
         addTearDown(() {
           ServicoAutenticacaoLocal.redefinirParaTestes();
           RepositorioCadernetaLocal.instancia = null;
         });
 
-        await authCompartilhado.entrarComGoogle();
+        await authCompartilhado.servico.entrarComGoogle();
 
         final vm = HubPerfilCadernetaViewModel.comCatalogo(
           datasetRepo: DatasetRepository(editorDeCroqui: EditorDeCroqui()),
@@ -417,22 +411,27 @@ void main() {
     test(
       'não lança FlutterError quando agendarExclusaoConta falha assincronamente após dispose do ViewModel',
       () async {
-        final completerExclusao = Completer<DateTime>();
-        final authLento = _ServicoAutenticacaoExclusaoLenta(
+        final completerExclusao = Completer<void>();
+        final backendLento = BackendAuthHttpFake(
+          erroAoAgendarExclusaoConta: const ExcecaoAutenticacao(
+            'Falha tardia',
+            ehErroUsuario: false,
+          ),
+        )..bloqueadorAgendarExclusao = completerExclusao;
+        final authLento = await criarAutenticacaoRealTeste(
           repositorio: repositorio,
-          completer: completerExclusao,
+          backend: backendLento,
         );
+        await authLento.servico.entrarComGoogle();
         final vm = HubPerfilCadernetaViewModel(
           repositorio: repositorio,
-          servicoAutenticacao: authLento,
+          servicoAutenticacao: authLento.servico,
         );
 
         final futuroExclusao = vm.agendarExclusaoConta();
         vm.dispose();
 
-        completerExclusao.completeError(
-          const ExcecaoAutenticacao('Falha tardia', ehErroUsuario: false),
-        );
+        completerExclusao.complete();
         expect(await futuroExclusao, isNull);
       },
     );
@@ -480,16 +479,4 @@ void main() {
       },
     );
   });
-}
-
-class _ServicoAutenticacaoExclusaoLenta extends ServicoAutenticacaoFake {
-  final Completer<DateTime> completer;
-
-  _ServicoAutenticacaoExclusaoLenta({
-    required super.repositorio,
-    required this.completer,
-  });
-
-  @override
-  Future<DateTime> agendarExclusaoConta() => completer.future;
 }

@@ -16,7 +16,7 @@ void main() {
     );
   }
 
-  group('BadgesModalidades - Widget Tests', () {
+  group('BadgesModalidades - Selos de Modalidades', () {
     testWidgets('não renderiza nada quando lista de itens está vazia', (tester) async {
       await tester.pumpWidget(
         criarAmbienteDeTeste(

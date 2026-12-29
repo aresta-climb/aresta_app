@@ -18,7 +18,8 @@ import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/view/view_models/perfil_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../services/comunidade/repositorio_interacoes_via_fake.dart';
+import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
+import '../fakes/fabrica_servicos_reais_teste.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -461,27 +462,36 @@ void main() {
     });
 
     testWidgets('exibe alertas criados e confirmados na Caderneta e permite resolver com Desfazer', (tester) async {
-      final repoAlertas = RepositorioInteracoesViaFake();
+      final comunidade = await criarInteracoesViaRealTeste();
+      final repoAlertas = comunidade.repositorio;
       final criado = await repoAlertas.reportarAlerta(
         picoId: 'serra_do_cipo',
-        escaladaUid: 'via-1',
+        escaladaUid: 'viaCaderneta01',
         categoria: CategoriaAlertaSeguranca.fauna,
         detalhe: 'Colmeia ativa',
       );
-      final alertaDeOutro = AlertaSegurancaVia.criar(
-        uid: 'alertaOutro001',
-        escaladaUid: 'via-2',
+      semearComunidadeEscaladaNoLeitor(
+        comunidade.leitorComunidade,
         picoId: 'serra_do_cipo',
-        categoria: CategoriaAlertaSeguranca.exposicaoE4Mais,
-        autorIdPublico: 'outroAutor0001',
+        escaladaUid: 'viaCaderneta02',
+        alertasAtivos: [
+          AlertaAtivoComunidade(
+            uid: 'alertaOutro001',
+            categoria: CategoriaAlertaComunidade_Enum.EXPOSICAO_E4_MAIS,
+            autorIdPublico: 'outroAutor0001',
+            autorNomePublico: 'Outro Escalador',
+            criadoEm: '2026-11-20T12:00:00Z',
+            confirmadoresUids: const ['outroAutor0001'],
+          ),
+        ],
       );
-      repoAlertas.semearDados(
-        'via-2',
-        DadosComunidadeVia(alertasAtivos: [alertaDeOutro]),
+      await repoAlertas.sincronizarEscalada(
+        'viaCaderneta02',
+        picoId: 'serra_do_cipo',
       );
       await repoAlertas.confirmarAlerta(
         picoId: 'serra_do_cipo',
-        escaladaUid: 'via-2',
+        escaladaUid: 'viaCaderneta02',
         alertaUid: 'alertaOutro001',
         aindaEstaLa: true,
       );
@@ -490,8 +500,8 @@ void main() {
         repositorio: repositorio,
         repositorioInteracoes: repoAlertas,
         obterNomeDaVia: (uid) =>
-            uid == 'via-1' ? 'Fenda do Crepúsculo' : 'Bloco Lunar',
-        obterGrauDaVia: (uid) => uid == 'via-1' ? '7a' : 'V4',
+            uid == 'viaCaderneta01' ? 'Fenda do Crepúsculo' : 'Bloco Lunar',
+        obterGrauDaVia: (uid) => uid == 'viaCaderneta01' ? '7a' : 'V4',
       );
       addTearDown(vm.dispose);
 
@@ -518,7 +528,7 @@ void main() {
       final btnEditarMeu = find.byKey(
         Key('btn_editar_meu_alerta_${criado.uid}'),
       );
-      repoAlertas.erroSimulado = StateError('Erro simulado');
+      comunidade.prefsPlataforma.erroAoGravar = StateError('Erro simulado');
       await tester.ensureVisible(btnEditarMeu);
       await tester.tap(btnEditarMeu);
       await tester.pumpAndSettle();
@@ -532,7 +542,7 @@ void main() {
           .clearSnackBars();
       await tester.pumpAndSettle();
 
-      repoAlertas.erroSimulado = null;
+      comunidade.prefsPlataforma.erroAoGravar = null;
       await tester.tap(btnEditarMeu);
       await tester.pumpAndSettle();
       await tester.tap(
