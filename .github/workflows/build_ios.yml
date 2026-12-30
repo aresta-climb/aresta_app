@@ -4,10 +4,15 @@ on:
   workflow_call:
     inputs:
       etapa:
-        description: 'Etapa a executar: build_e_smoke ou publicar'
+        description: 'Etapa a executar: compilar_ipa, smoke_simulador ou publicar'
         required: false
         type: string
-        default: 'build_e_smoke'
+        default: 'compilar_ipa'
+      runner_ios:
+        description: 'Label do runner macOS com Xcode 27 para compilar_ipa (padrão xcode-27; permite fallback pago)'
+        required: false
+        type: string
+        default: 'xcode-27'
       ref_git:
         description: 'Commit SHA ou tag para checkout'
         required: false
@@ -24,11 +29,11 @@ on:
         default: true
 
 jobs:
-  build_e_smoke:
-    name: Compilar IPA e Validar Smoke iOS (Simulator)
-    if: ${{ inputs.etapa == 'build_e_smoke' }}
-    runs-on: xcode-27
-    timeout-minutes: 50
+  compilar_ipa:
+    name: Compilar e Auditar IPA Oficial (Xcode 27)
+    if: ${{ inputs.etapa == 'compilar_ipa' }}
+    runs-on: ${{ inputs.runner_ios }}
+    timeout-minutes: 35
 
     steps:
       - name: Gerar GitHub App Token
@@ -127,7 +132,6 @@ jobs:
       - name: Configurar Projeto iOS para Assinatura Manual em CI
         working-directory: ./frontend/ios
         run: |
-          cp Flutter/Release.xcconfig "$RUNNER_TEMP/Release.xcconfig.bak"
           echo "CODE_SIGN_STYLE=Manual" >> Flutter/Release.xcconfig
           echo "CODE_SIGN_IDENTITY=Apple Distribution" >> Flutter/Release.xcconfig
           echo "DEVELOPMENT_TEAM=${{ env.DEVELOPMENT_TEAM_ID }}" >> Flutter/Release.xcconfig
@@ -174,17 +178,95 @@ jobs:
             exit 1
           fi
 
-      - name: Empacotar Tarball de Staging Oficial do iOS antes do Build de Simulator
+      - name: Auditar Pureza Binária, Assinatura e Linkagem do IPA Oficial
+        working-directory: frontend
+        run: |
+          IPA_PATH=$(find build/ios/ipa -name "*.ipa" | head -n 1)
+          dart run tool/release_tools/smoke_test_pacote.dart \
+            --plataforma ios-ipa \
+            --ipa "$IPA_PATH"
+
+      - name: Empacotar Tarball de Staging Oficial do iOS
         run: |
           tar -czf ios-staging-archive.tar.gz \
             frontend/build/ios/ipa \
             frontend/build/ios/archive/Runner.xcarchive/dSYMs \
             frontend/build/symbols
 
+      - name: Upload de Artefatos de Release iOS Aprovados (IPA, dSYMs e Símbolos Dart)
+        if: ${{ inputs.salvar_artefatos_staging }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-release-${{ inputs.tag_name }}
+          path: ios-staging-archive.tar.gz
+          retention-days: 90
+
+  smoke_simulador:
+    name: Validar Smoke Test iOS (Simulator em macos-26)
+    if: ${{ inputs.etapa == 'smoke_simulador' }}
+    runs-on: macos-26
+    timeout-minutes: 40
+
+    steps:
+      - name: Gerar GitHub App Token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ secrets.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+
+      - name: Checkout do Repositório
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref_git != '' && inputs.ref_git || inputs.tag_name }}
+          token: ${{ steps.app-token.outputs.token }}
+          submodules: 'recursive'
+
+      - name: Baixar Pacote Candidato de Release
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pacote-candidato-release
+          path: pacote-candidato-release
+
+      - name: Aplicar Versão Candidata, Preload e Termos Legais
+        run: |
+          tar -xzf pacote-candidato-release/candidato.tar.gz
+          LEGAL_SHA=$(cat pacote-candidato-release/legal_submodule_sha.txt | tr -d '[:space:]')
+          git -C frontend/legal/repo fetch origin
+          git -C frontend/legal/repo checkout "$LEGAL_SHA"
+
+      - name: Configurar Flutter
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: '3.50.0'
+          channel: 'stable'
+          cache: true
+
+      - name: Cache de Swift Package Manager
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/Library/Caches/org.swift.swiftpm
+            ~/Library/org.swift.swiftpm
+          key: ${{ runner.os }}-macos26-spm-${{ hashFiles('frontend/pubspec.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-macos26-spm-
+
+      - name: Cache de CocoaPods
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: frontend/ios/Pods
+          key: ${{ runner.os }}-macos26-pods-${{ hashFiles('**/Podfile.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-macos26-pods-
+
+      - name: Obter dependências do Flutter
+        working-directory: frontend
+        run: flutter pub get
+
       - name: Compilar App Descartável para iOS Simulator e Executar Smoke Test Pós-Build
         working-directory: frontend
         run: |
-          cp "$RUNNER_TEMP/Release.xcconfig.bak" ios/Flutter/Release.xcconfig
           flutter build ios --simulator \
             --target=lib/services/smoke_ci/main_smoke_ci.dart
 
@@ -215,10 +297,8 @@ jobs:
           xcrun simctl boot "$DEVICE_UDID" || true
           xcrun simctl bootstatus "$DEVICE_UDID" -b
 
-          IPA_PATH=$(find build/ios/ipa -name "*.ipa" | head -n 1)
           dart run tool/release_tools/smoke_test_pacote.dart \
-            --plataforma ios \
-            --ipa "$IPA_PATH" \
+            --plataforma ios-simulador \
             --app-simulador build/ios/iphonesimulator/Runner.app \
             --pacote app.escalada.croquis \
             --saida-relatorio build/evidencia-smoke-ios.json
@@ -233,14 +313,6 @@ jobs:
           path: frontend/build/evidencia-smoke-ios.json
           if-no-files-found: ignore
           retention-days: 30
-
-      - name: Upload de Artefatos de Release iOS Aprovados (IPA, dSYMs e Símbolos Dart)
-        if: ${{ inputs.salvar_artefatos_staging }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ios-release-${{ inputs.tag_name }}
-          path: ios-staging-archive.tar.gz
-          retention-days: 90
 
   publicar:
     name: Publicar iOS (Sentry, Crashlytics e TestFlight)
