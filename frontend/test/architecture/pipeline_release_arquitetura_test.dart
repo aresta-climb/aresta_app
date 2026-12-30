@@ -35,6 +35,45 @@ void main() {
               'cortar_versao DEVE executar flutter pub get após aplicar o pubspec candidato e antes de capturar stdout de dart run calcular_proximo_dev.dart.',
         );
 
+        final blocoPublicarAndroid =
+            yaml.split('publicar_android:').last.split('publicar_ios:').first;
+        final blocoPublicarIos =
+            yaml.split('publicar_ios:').last.split('submit_ios_review:').first;
+        final blocoSubmitIosReview = yaml.split('submit_ios_review:').last;
+
+        for (final entrada in <MapEntry<String, String>>[
+          MapEntry('publicar_android', blocoPublicarAndroid),
+          MapEntry('publicar_ios', blocoPublicarIos),
+          MapEntry('submit_ios_review', blocoSubmitIosReview),
+        ]) {
+          expect(
+            entrada.value,
+            contains('always() &&'),
+            reason:
+                '${entrada.key} depende transitivamente de build_ipa_ios_fallback (skipped quando xcode-27 passa) e DEVE usar always() para o GitHub Actions não pular a publicação silenciosamente.',
+          );
+          expect(
+            entrada.value,
+            contains('!cancelled() &&'),
+            reason:
+                '${entrada.key} com always() DEVE guardar execução com !cancelled().',
+          );
+          expect(
+            entrada.value,
+            contains("needs.cortar_versao.result == 'success'"),
+            reason:
+                '${entrada.key} com always() DEVE exigir explicitamente needs.cortar_versao.result == \'success\'.',
+          );
+        }
+        expect(
+          blocoPublicarAndroid,
+          contains("needs.build_e_smoke_android.result == 'success'"),
+        );
+        expect(
+          blocoSubmitIosReview,
+          contains("needs.publicar_ios.result == 'success'"),
+        );
+
         final antesDoBuild = yaml.split('build_e_smoke_android:').first;
         expect(
           antesDoBuild.contains('git push'),
