@@ -16,22 +16,23 @@ import 'package:workmanager/workmanager.dart';
 import '../feedback/orquestrador_feedback.dart';
 import '../migracao/migracao_background_orchestrator.dart';
 import '../../services/feedback/feedback_network_service.dart';
+import '../../services/feedback/feedback_queue_service.dart';
 import '../../services/firebase/app_logger.dart';
 import '../../services/firebase/inicializar_firebase.dart';
 import '../../services/inicializacao_app.dart';
 
 /// Função de callback exigida pelo Workmanager como ponto de entrada em segundo plano.
 ///
-/// Inicializa o Sentry puro de Dart no isolate em segundo plano antes do Firebase e da tarefa
-/// (sem tocar no ciclo de vida do SDK nativo compartilhado com o processo principal de UI),
-/// aguarda envios pendentes e encerra/faz flush do Sentry no bloco `finally`.
+/// Inicializa o Sentry puro de Dart no isolate em segundo plano e o mínimo necessário
+/// do Firebase ([initFirebaseSegundoPlano], ativando App Check apenas para envio de
+/// feedback), aguarda envios pendentes e encerra/faz flush do Sentry no bloco `finally`.
 @pragma('vm:entry-point')
 void callbackDispatcher({
   Workmanager? workmanager,
   String dsnSentry = kSentryDsn,
   Future<void> Function()? initSentryOverride,
   Future<void> Function()? closeSentryOverride,
-  Future<void> Function()? initFirebaseOverride,
+  Future<void> Function({required bool ativarAppCheck})? initFirebaseOverride,
 }) {
   WidgetsFlutterBinding.ensureInitialized();
   final wm = workmanager ?? Workmanager();
@@ -62,10 +63,11 @@ void callbackDispatcher({
 
     try {
       try {
+        final precisaAppCheck = task == FeedbackQueueService.sendTaskName;
         if (initFirebaseOverride != null) {
-          await initFirebaseOverride();
+          await initFirebaseOverride(ativarAppCheck: precisaAppCheck);
         } else {
-          await initFirebase();
+          await initFirebaseSegundoPlano(ativarAppCheck: precisaAppCheck);
         }
       } catch (e, stackTrace) {
         AppLogger.instance.logError(
@@ -109,7 +111,7 @@ abstract class BackgroundDispatcher {
       AppLogger.instance.logInfo('[BackgroundDispatcher] Executando tarefa em segundo plano: $task');
 
       switch (task) {
-        case 'send_feedback_task':
+        case FeedbackQueueService.sendTaskName:
           if (feedbackRunner != null) {
             await feedbackRunner();
           } else {

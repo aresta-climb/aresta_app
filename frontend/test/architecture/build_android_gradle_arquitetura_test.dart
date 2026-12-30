@@ -51,5 +51,26 @@ void main() {
         );
       },
     );
+
+    test(
+      'deve fixar com.google.android.play:integrity:1.7.0 em android/app/build.gradle.kts para evitar regressão transitiva para 1.4.0',
+      () {
+        final arquivoAppGradle = File('android/app/build.gradle.kts');
+        expect(
+          arquivoAppGradle.existsSync(),
+          isTrue,
+          reason: 'O arquivo android/app/build.gradle.kts precisa existir.',
+        );
+
+        final conteudo = arquivoAppGradle.readAsStringSync();
+        expect(
+          conteudo,
+          contains('com.google.android.play:integrity:1.7.0'),
+          reason:
+              'O app Android deve fixar com.google.android.play:integrity:1.7.0 '
+              'para sobrescrever a dependência transitiva antiga 1.4.0 do Firebase App Check.',
+        );
+      },
+    );
   });
 }

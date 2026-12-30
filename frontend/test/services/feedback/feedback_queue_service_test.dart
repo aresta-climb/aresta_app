@@ -110,7 +110,14 @@ void main() {
         final tarefa = workmanagerFake.tarefasUnicasRegistradas.single;
         expect(tarefa.nomeUnico, FeedbackQueueService.uniqueTaskName);
         expect(tarefa.nomeTarefa, 'send_feedback_task');
-        expect(tarefa.atrasoInicial, const Duration(seconds: 10));
+        expect(
+          FeedbackQueueService.atrasoInicialContingencia,
+          const Duration(minutes: 2),
+        );
+        expect(
+          tarefa.atrasoInicial,
+          FeedbackQueueService.atrasoInicialContingencia,
+        );
         expect(tarefa.restricoes?.networkType, NetworkType.connected);
         expect(tarefa.politicaExistente, ExistingWorkPolicy.replace);
         expect(tarefa.politicaBackoff, BackoffPolicy.exponential);

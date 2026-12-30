@@ -38,10 +38,11 @@ void main() {
     });
 
     test(
-      'callbackDispatcher inicializa Sentry antes do Firebase, aguarda envios pendentes e encerra Sentry ao concluir',
+      'callbackDispatcher inicializa Sentry antes do Firebase leve em segundo plano, ativa AppCheck apenas para send_feedback_task e encerra Sentry ao concluir',
       () async {
         final fakeWm = WorkmanagerFake();
         final ordem = <String>[];
+        final flagsAppCheck = <bool>[];
 
         callbackDispatcher(
           workmanager: fakeWm,
@@ -52,8 +53,9 @@ void main() {
           closeSentryOverride: () async {
             ordem.add('closeSentry');
           },
-          initFirebaseOverride: () async {
+          initFirebaseOverride: ({required bool ativarAppCheck}) async {
             ordem.add('initFirebase');
+            flagsAppCheck.add(ativarAppCheck);
           },
         );
 
@@ -61,14 +63,16 @@ void main() {
         expect(fakeWm.ultimoHandlerRegistrado, isNotNull);
         await fakeWm.ultimoHandlerRegistrado!('send_feedback_task', null);
         expect(ordem, equals(['initSentry', 'initFirebase', 'closeSentry']));
+        expect(flagsAppCheck, equals([true]));
       },
     );
 
     test(
-      'callbackDispatcher encerra e faz flush do Sentry no finally mesmo quando a tarefa retorna false para backoff',
+      'callbackDispatcher não ativa AppCheck para tarefa de migração e faz flush do Sentry no finally mesmo retornando false',
       () async {
         final fakeWm = WorkmanagerFake();
         bool sentryFechado = false;
+        bool? ativouAppCheckMigracao;
         SharedPreferences.setMockInitialValues({'cached_data_version': 0});
 
         callbackDispatcher(
@@ -78,7 +82,9 @@ void main() {
           closeSentryOverride: () async {
             sentryFechado = true;
           },
-          initFirebaseOverride: () async {},
+          initFirebaseOverride: ({required bool ativarAppCheck}) async {
+            ativouAppCheckMigracao = ativarAppCheck;
+          },
         );
 
         final resultado = await fakeWm.ultimoHandlerRegistrado!(
@@ -87,6 +93,7 @@ void main() {
         );
         expect(resultado, isFalse);
         expect(sentryFechado, isTrue);
+        expect(ativouAppCheckMigracao, isFalse);
       },
     );
 
@@ -106,7 +113,7 @@ void main() {
           closeSentryOverride: () async {
             closeChamado = true;
           },
-          initFirebaseOverride: () async {},
+          initFirebaseOverride: ({required bool ativarAppCheck}) async {},
         );
 
         await fakeWm.ultimoHandlerRegistrado!('send_feedback_task', null);
@@ -127,7 +134,7 @@ void main() {
           closeSentryOverride: () async {
             closeAposErro = true;
           },
-          initFirebaseOverride: () async {
+          initFirebaseOverride: ({required bool ativarAppCheck}) async {
             firebaseExecutado = true;
           },
         );
@@ -148,7 +155,7 @@ void main() {
         callbackDispatcher(
           workmanager: fakeWm,
           dsnSentry: '',
-          initFirebaseOverride: () async {
+          initFirebaseOverride: ({required bool ativarAppCheck}) async {
             throw Exception('Erro de conexão com o Firebase');
           },
         );

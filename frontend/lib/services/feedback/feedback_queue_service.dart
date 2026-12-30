@@ -45,6 +45,13 @@ class FeedbackQueueService {
   /// permitindo substituição idempotente e cancelamento quando a fila esvazia em primeiro plano.
   static const String uniqueTaskName = 'send_feedback_queue_task';
 
+  /// Atraso inicial da tarefa de contingência no Workmanager.
+  ///
+  /// Mantido acima do timeout de primeiro plano do App Check e do upload HTTP para evitar
+  /// que o WorkManager suba uma segunda `FlutterEngine` colidindo com a entrega imediata
+  /// (e evitando que o teardown dessa engine secundária limpe o contexto nativo do Sentry).
+  static const Duration atrasoInicialContingencia = Duration(minutes: 2);
+
   /// Construtor que aceita injeção de dependências de fronteira para testes.
   FeedbackQueueService({
     this.getSupportDirectoryOverride,
@@ -105,7 +112,7 @@ class FeedbackQueueService {
       await agendador.registerOneOffTask(
         uniqueTaskName,
         sendTaskName,
-        initialDelay: const Duration(seconds: 10),
+        initialDelay: atrasoInicialContingencia,
         constraints: Constraints(networkType: NetworkType.connected),
         existingWorkPolicy: ExistingWorkPolicy.replace,
         backoffPolicy: BackoffPolicy.exponential,

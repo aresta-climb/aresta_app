@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'app_logger.dart';
@@ -86,12 +87,21 @@ class AppCheckService {
 
   static const Duration _margemSegurancaTtl = Duration(minutes: 5);
   static const Duration _ttlPadraoTokenOpaco = Duration(minutes: 50);
+  static const MethodChannel _canalCicloVidaNativo = MethodChannel(
+    'app.escalada.croquis/ciclo_vida',
+  );
 
   /// Prazo máximo de espera por resposta do SDK nativo do App Check.
   Duration timeoutObtencaoToken = const Duration(seconds: 15);
 
   /// Relógio injetável para testes determinísticos de expiração do cache em memória.
   DateTime Function() relogio = DateTime.now;
+
+  /// Sonda de diagnóstico acionada exclusivamente em [TimeoutException] para anexar
+  /// contexto IPv4/IPv6 e estado nativo do Play Services ao evento do Sentry.
+  @visibleForTesting
+  Future<Map<String, dynamic>> Function() coletorDiagnosticoTimeout =
+      coletarDiagnosticoTimeout;
 
   String? _tokenEmMemoria;
   DateTime? _expiraEmMemoria;
@@ -120,6 +130,7 @@ class AppCheckService {
     _estadoPersistidoCarregado = false;
     relogio = DateTime.now;
     timeoutObtencaoToken = const Duration(seconds: 15);
+    coletorDiagnosticoTimeout = coletarDiagnosticoTimeout;
   }
 
   /// Lê localmente (sem RPC) se a última execução conclusiva do App Check falhou.
@@ -140,14 +151,19 @@ class AppCheckService {
   }
 
   /// Carrega o estado persistido na abertura do aplicativo e, em compilações de release
-  /// oficial, realiza um único pré-aquecimento assíncrono do token do App Check.
+  /// oficial fora de robôs de loja/Firebase Test Lab ([emRoboLoja] == `false`), realiza
+  /// um único pré-aquecimento assíncrono do token do App Check.
   ///
   /// Isso aquece o cache em memória para envios futuros sem latência e atualiza
-  /// antecipadamente [chaveUltimaFalhaAtestacao] em dispositivos sem suporte ou recuperados.
-  Future<void> preAquecerAtestacaoNaAbertura({bool? emModoRelease}) async {
+  /// antecipadamente [chaveUltimaFalhaAtestacao] em dispositivos sem suporte ou recuperados,
+  /// sem gerar falsos positivos de Play Integrity no Smoke CI ou Google Play Pre-Launch Report.
+  Future<void> preAquecerAtestacaoNaAbertura({
+    bool? emModoRelease,
+    bool emRoboLoja = false,
+  }) async {
     await consultarUltimaExecucaoFalhou();
     final isRelease = emModoRelease ?? kModoReleaseOficial;
-    if (!isRelease) return;
+    if (!isRelease || emRoboLoja) return;
     await obterResultadoToken();
   }
 
@@ -288,10 +304,17 @@ class AppCheckService {
       if (_ehRecusaExplicitaAtestacao(e)) {
         await _persistirFalhaAtestacao(true);
       }
+      Map<String, Map<String, dynamic>>? contextosExtras;
+      if (e is TimeoutException) {
+        contextosExtras = <String, Map<String, dynamic>>{
+          'diagnostico_timeout_app_check': await coletorDiagnosticoTimeout(),
+        };
+      }
       AppLogger.instance.logError(
         '🛡️ [AppCheck] Erro ao obter token do App Check',
         error: e,
         stackTrace: stackTrace,
+        contextosExtras: contextosExtras,
       );
       return ResultadoTokenAppCheck.erroInesperado(motivo: e.toString());
     }
@@ -338,6 +361,117 @@ class AppCheckService {
         texto.contains('network-request-failed');
   }
 
+  /// Coleta um diagnóstico rápido (limitado a [timeoutSonda]) de DNS/TCP IPv4 vs IPv6
+  /// contra o endpoint do Firebase App Check e do estado nativo do Google Play Services / Play Store.
+  ///
+  /// Executada exclusivamente quando [obterResultadoToken] estoura [timeoutObtencaoToken],
+  /// permitindo distinguir no Sentry buracos negros de IPv6 em redes Wi-Fi residenciais
+  /// (onde `HttpURLConnection` do SDK Android trava sem Happy Eyeballs) de problemas no GMS.
+  static Future<Map<String, dynamic>> coletarDiagnosticoTimeout({
+    String host = 'firebaseappcheck.googleapis.com',
+    int porta = 443,
+    Duration timeoutSonda = const Duration(seconds: 3),
+    Future<List<InternetAddress>> Function(String host)? lookupOverride,
+    Future<Socket> Function(
+      dynamic host,
+      int port, {
+      Duration? timeout,
+    })? conectarSocketOverride,
+    MethodChannel canalNativo = _canalCicloVidaNativo,
+  }) async {
+    final resultado = <String, dynamic>{'host': host};
+    final lookup = lookupOverride ?? InternetAddress.lookup;
+    final conectar = conectarSocketOverride ?? Socket.connect;
+
+    final futuroAmbienteNativo = _consultarAmbienteNativoAppCheck(
+      canalNativo,
+      timeoutSonda,
+    );
+
+    InternetAddress? ipv4;
+    InternetAddress? ipv6;
+    try {
+      final enderecos = await lookup(host).timeout(timeoutSonda);
+      final listaV4 = enderecos
+          .where((a) => a.type == InternetAddressType.IPv4)
+          .toList();
+      final listaV6 = enderecos
+          .where((a) => a.type == InternetAddressType.IPv6)
+          .toList();
+      resultado['dns_qtd_ipv4'] = listaV4.length;
+      resultado['dns_qtd_ipv6'] = listaV6.length;
+      if (listaV4.isNotEmpty) ipv4 = listaV4.first;
+      if (listaV6.isNotEmpty) ipv6 = listaV6.first;
+    } catch (e) {
+      resultado['dns_erro'] = e.runtimeType.toString();
+    }
+
+    final sondasRede = await Future.wait<Map<String, dynamic>>([
+      if (ipv4 != null)
+        _testarConexaoTcp(ipv4, porta, 'ipv4', timeoutSonda, conectar),
+      if (ipv6 != null)
+        _testarConexaoTcp(ipv6, porta, 'ipv6', timeoutSonda, conectar),
+    ]);
+    for (final mapa in sondasRede) {
+      resultado.addAll(mapa);
+    }
+
+    final ambienteNativo = await futuroAmbienteNativo;
+    if (ambienteNativo != null) {
+      resultado['ambiente_nativo'] = ambienteNativo;
+    }
+    return resultado;
+  }
+
+  static Future<Map<String, dynamic>> _testarConexaoTcp(
+    InternetAddress endereco,
+    int porta,
+    String rotulo,
+    Duration timeoutSonda,
+    Future<Socket> Function(
+      dynamic host,
+      int port, {
+      Duration? timeout,
+    }) conectar,
+  ) async {
+    final cronometro = Stopwatch()..start();
+    try {
+      final socket = await conectar(endereco, porta, timeout: timeoutSonda);
+      cronometro.stop();
+      socket.destroy();
+      return <String, dynamic>{
+        'tcp_${rotulo}_ok': true,
+        'tcp_${rotulo}_ms': cronometro.elapsedMilliseconds,
+      };
+    } catch (e) {
+      cronometro.stop();
+      return <String, dynamic>{
+        'tcp_${rotulo}_ok': false,
+        'tcp_${rotulo}_ms': cronometro.elapsedMilliseconds,
+        'tcp_${rotulo}_erro': e.runtimeType.toString(),
+      };
+    }
+  }
+
+  static Future<Map<String, dynamic>?> _consultarAmbienteNativoAppCheck(
+    MethodChannel canalNativo,
+    Duration timeoutSonda,
+  ) async {
+    try {
+      final resposta = await canalNativo
+          .invokeMethod<Map<Object?, Object?>>('diagnosticarAmbienteAppCheck')
+          .timeout(timeoutSonda);
+      if (resposta == null) return null;
+      return resposta.map((k, v) => MapEntry(k.toString(), v));
+    } on MissingPluginException {
+      return null;
+    } on PlatformException catch (e) {
+      return <String, dynamic>{'erro_nativo': e.code};
+    } on TimeoutException {
+      return <String, dynamic>{'erro_nativo': 'timeout'};
+    }
+  }
+
   static bool _ehPlataformaSemSuporteAtestacao(Object erro) {
     final texto = erro.toString().toLowerCase();
     return texto.contains('play_services_not_found') ||
@@ -345,6 +479,8 @@ class AppCheckService {
         texto.contains('play_services_version_outdated') ||
         texto.contains('play_store_version_outdated') ||
         texto.contains('play_store_account_not_found') ||
+        texto.contains('integrity api is not available') ||
+        texto.contains('api_not_available') ||
         texto.contains('app_attest_not_supported') ||
         texto.contains('device_not_supported');
   }

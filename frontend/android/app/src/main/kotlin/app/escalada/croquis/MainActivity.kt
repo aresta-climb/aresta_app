@@ -6,6 +6,7 @@ package app.escalada.croquis
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
@@ -20,6 +21,7 @@ import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
+import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import io.flutter.embedding.android.FlutterActivity
@@ -131,6 +133,14 @@ class MainActivity : FlutterActivity() {
                             "gitCommitData" to BuildConfig.ARESTA_GIT_DATA
                         )
                     )
+                }
+                "diagnosticarAmbienteAppCheck" -> {
+                    escopoPrincipal.launch {
+                        val dados = withContext(Dispatchers.IO) {
+                            coletarDiagnosticoAmbienteAppCheck()
+                        }
+                        result.success(dados)
+                    }
                 }
                 else -> result.notImplemented()
             }
@@ -252,6 +262,60 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+    }
+
+    private fun coletarDiagnosticoAmbienteAppCheck(): Map<String, Any> {
+        val gmsStatusCodigo = try {
+            GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(this)
+        } catch (_: Exception) {
+            -1
+        }
+        return mapOf(
+            "gmsStatusCodigo" to gmsStatusCodigo,
+            "gmsVersao" to obterVersaoPacote("com.google.android.gms"),
+            "gmsHabilitado" to estaPacoteHabilitado("com.google.android.gms"),
+            "playStoreVersao" to obterVersaoPacote("com.android.vending"),
+            "playStoreHabilitada" to estaPacoteHabilitado("com.android.vending")
+        )
+    }
+
+    private fun obterVersaoPacote(nomePacote: String): Long {
+        return try {
+            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.getPackageInfo(
+                    nomePacote,
+                    PackageManager.PackageInfoFlags.of(0)
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getPackageInfo(nomePacote, 0)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                info.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                info.versionCode.toLong()
+            }
+        } catch (_: Exception) {
+            -1L
+        }
+    }
+
+    private fun estaPacoteHabilitado(nomePacote: String): Boolean {
+        return try {
+            val appInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.getApplicationInfo(
+                    nomePacote,
+                    PackageManager.ApplicationInfoFlags.of(0)
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getApplicationInfo(nomePacote, 0)
+            }
+            appInfo.enabled
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun ehEmuladorAndroid(): Boolean {
