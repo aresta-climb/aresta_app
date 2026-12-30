@@ -14,3 +14,8 @@
 -dontwarn com.google.firebase.**
 -dontwarn com.google.mlkit.**
 -dontwarn kotlinx.coroutines.**
+
+# 4. Preservar okhttp3.Call.execute() invocado em ConexaoHttpsOkHttp sem reescrita ASM do Firebase Perf
+-keep interface okhttp3.Call {
+    public okhttp3.Response execute();
+}
