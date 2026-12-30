@@ -515,4 +515,92 @@ void main() {
       },
     );
   });
+
+  group('construtorFeedbackUsuario - Campo de texto multilinha', () {
+    Widget construirSemScaffoldConsumirTeclado({
+      required OnSubmit onSubmit,
+      String? cragId,
+    }) {
+      return MaterialApp(
+        theme: ThemeData(extensions: const [AppColors.dark]),
+        home: BetterFeedback(
+          child: Material(
+            color: AppColors.dark.caveShadow,
+            child: Builder(
+              builder: (context) => construtorFeedbackUsuario(
+                context,
+                onSubmit,
+                null,
+                cragId: cragId,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    testWidgets(
+      'mantém configuração multilinha e ação newline mesmo com o teclado aberto',
+      (WidgetTester tester) async {
+        tester.view.viewInsets = FakeViewPadding(
+          bottom: 300 * tester.view.devicePixelRatio,
+        );
+        addTearDown(tester.view.resetViewInsets);
+
+        await tester.pumpWidget(
+          construirSemScaffoldConsumirTeclado(
+            onSubmit: (String text, {Map<String, dynamic>? extras}) async {},
+          ),
+        );
+
+        final textField = tester.widget<TextField>(
+          find.byKey(const Key('text_input_field')),
+        );
+        expect(textField.minLines, 1);
+        expect(textField.maxLines, 2);
+        expect(textField.keyboardType, TextInputType.multiline);
+        expect(textField.textInputAction, TextInputAction.newline);
+      },
+    );
+
+    testWidgets(
+      'expande verticalmente para duas linhas com teclado aberto e preserva quebra de linha ao enviar',
+      (WidgetTester tester) async {
+        tester.view.viewInsets = FakeViewPadding(
+          bottom: 300 * tester.view.devicePixelRatio,
+        );
+        addTearDown(tester.view.resetViewInsets);
+
+        String? textoSubmetido;
+
+        await tester.pumpWidget(
+          construirSemScaffoldConsumirTeclado(
+            onSubmit: (String text, {Map<String, dynamic>? extras}) async {
+              textoSubmetido = text;
+            },
+          ),
+        );
+
+        final finderCampo = find.byKey(const Key('text_input_field'));
+        final alturaUmaLinha = tester.getSize(finderCampo).height;
+
+        await tester.enterText(
+          finderCampo,
+          'Primeira linha do relato\nSegunda linha do relato',
+        );
+        await tester.pumpAndSettle();
+
+        final alturaDuasLinhas = tester.getSize(finderCampo).height;
+        expect(alturaDuasLinhas, greaterThan(alturaUmaLinha));
+
+        await tester.tap(find.byKey(const Key('submit_feedback_button')));
+        await tester.pumpAndSettle();
+
+        expect(
+          textoSubmetido,
+          'Primeira linha do relato\nSegunda linha do relato',
+        );
+      },
+    );
+  });
 }
