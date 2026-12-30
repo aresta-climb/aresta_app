@@ -184,29 +184,52 @@ class OrquestradorSmokePacote {
       await _executorProcesso('adb', <String>['uninstall', pacote]);
       await _exigirSucesso('adb', <String>['install', '-r', universalApk.path]);
       await _executorProcesso('adb', <String>['logcat', '-c']);
-      await _iniciarAtividadeAndroid(pacote);
-
-      await Future<void>.delayed(tempoEsperaColdStart);
-      final pidRes = await _executorProcesso('adb', <String>['shell', 'pidof', pacote]);
-      final logcatColdStart = await _executorProcesso('adb', <String>[
-        'logcat',
-        '-d',
-        '-s',
-        'AndroidRuntime:E',
-        'flutter:E',
+      // Marca o emulador como ambiente de teste automatizado (equivalente ao Firebase Test Lab)
+      // para evitar falsos positivos de Play Integrity/App Check no Sentry ao rodar o universal.apk re-assinado.
+      await _exigirSucesso('adb', <String>[
+        'shell',
+        'settings',
+        'put',
+        'system',
+        'firebase.test.lab',
+        'true',
       ]);
-      String diagnosticoColdStart = logcatColdStart.stdout;
-      if ((pidRes.exitCode != 0 || pidRes.stdout.trim().isEmpty) &&
-          diagnosticoColdStart.trim().isEmpty) {
-        final dumpGeral = await _executorProcesso('adb', <String>[
+      late final ResultadoProcessoCli pidRes;
+      late final ResultadoProcessoCli logcatColdStart;
+      String diagnosticoColdStart;
+      try {
+        await _iniciarAtividadeAndroid(pacote);
+
+        await Future<void>.delayed(tempoEsperaColdStart);
+        pidRes = await _executorProcesso('adb', <String>['shell', 'pidof', pacote]);
+        logcatColdStart = await _executorProcesso('adb', <String>[
           'logcat',
           '-d',
-          '-t',
-          '80',
+          '-s',
+          'AndroidRuntime:E',
+          'flutter:E',
         ]);
-        diagnosticoColdStart = dumpGeral.stdout;
+        diagnosticoColdStart = logcatColdStart.stdout;
+        if ((pidRes.exitCode != 0 || pidRes.stdout.trim().isEmpty) &&
+            diagnosticoColdStart.trim().isEmpty) {
+          final dumpGeral = await _executorProcesso('adb', <String>[
+            'logcat',
+            '-d',
+            '-t',
+            '80',
+          ]);
+          diagnosticoColdStart = dumpGeral.stdout;
+        }
+      } finally {
+        await _executorProcesso('adb', <String>['uninstall', pacote]);
+        await _executorProcesso('adb', <String>[
+          'shell',
+          'settings',
+          'delete',
+          'system',
+          'firebase.test.lab',
+        ]);
       }
-      await _executorProcesso('adb', <String>['uninstall', pacote]);
 
       if (pidRes.exitCode != 0 || pidRes.stdout.trim().isEmpty) {
         throw StateError(

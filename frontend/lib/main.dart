@@ -73,6 +73,7 @@ Future<void> main() => executarBootstrapAplicativo(
     syncDinamicoService: ctx.syncDinamicoService,
     needsMigration: ctx.needsMigration,
     acceptedLegalVersion: ctx.acceptedLegalVersion,
+    emRoboLoja: ctx.emRoboLoja,
     resolucaoInicialColdStart: ctx.resolucaoColdStart,
   ),
 );
@@ -92,6 +93,7 @@ class MyApp extends StatefulWidget {
   final int acceptedLegalVersion;
   final AssetBundle? assetBundle;
   final RemoteConfigService? remoteConfigService;
+  final bool emRoboLoja;
   final Future<ResultadoResolucaoColdStart>? resolucaoInicialColdStart;
 
   const MyApp({
@@ -103,6 +105,7 @@ class MyApp extends StatefulWidget {
     required this.acceptedLegalVersion,
     this.assetBundle,
     this.remoteConfigService,
+    this.emRoboLoja = false,
     this.resolucaoInicialColdStart,
   });
 
@@ -176,9 +179,14 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       widget.syncDinamicoService?.iniciarAgendamentoPeriodico();
     }
 
-    // Pré-aquece o App Check (em release) e carrega o último estado persistido em
-    // SharedPreferences para que o envio de feedback seja instantâneo e sem RPCs na UI.
-    unawaited(AppCheckService.instance.preAquecerAtestacaoNaAbertura());
+    // Pré-aquece o App Check (em release real fora de robôs de loja/Test Lab) e carrega
+    // o último estado persistido em SharedPreferences para que o envio de feedback seja
+    // instantâneo e sem RPCs na UI.
+    unawaited(
+      AppCheckService.instance.preAquecerAtestacaoNaAbertura(
+        emRoboLoja: widget.emRoboLoja,
+      ),
+    );
 
     // Tenta esvaziar a fila assim que o app abre (caso já tenha internet) sem propagar erro assíncrono não tratado
     FeedbackOrchestrator.processarFilaSemPropagarErro(dispatcher: 'app_startup');

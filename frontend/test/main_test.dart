@@ -2194,6 +2194,31 @@ void main() {
       expect(appNormal.needsMigration, isFalse);
       expect(appNormal.acceptedLegalVersion, equals(kLegalVersion));
       expect(appNormal.resolucaoInicialColdStart, isNotNull);
+      expect(appNormal.emRoboLoja, isFalse);
+
+      // Fluxo em Firebase Test Lab / Smoke CI: propaga emRoboLoja == true para MyApp
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(kCanalCicloVidaNativo, (call) async {
+        if (call.method == 'estaEmFirebaseTestLab') return true;
+        return null;
+      });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(kCanalCicloVidaNativo, null);
+      });
+      widgetExecutado = null;
+      await tester.runAsync(() async {
+        await app_main.main();
+        final appRobo = widgetExecutado! as MyApp;
+        await appRobo.resolucaoInicialColdStart;
+        await appRobo.syncService.tarefaMidiasEmSegundoPlano;
+        appRobo.syncDinamicoService?.pararAgendamentoPeriodico();
+      });
+      final appRobo = widgetExecutado! as MyApp;
+      expect(appRobo.emRoboLoja, isTrue);
+
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(kCanalCicloVidaNativo, null);
 
       // Fluxo com migração pendente: resolucaoInicialColdStart permanece nulo
       SharedPreferences.setMockInitialValues({

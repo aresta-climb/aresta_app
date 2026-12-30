@@ -96,6 +96,27 @@ void main() {
       expect(jsonEvidencia['coldStartLojaAprovado'], isTrue);
       expect(comandos.any((c) => c.contains('--ks=')), isTrue);
       expect(comandos.any((c) => c.contains('pidof app.escalada.croquis')), isTrue);
+      final idxAtivarTestLab = comandos.indexOf(
+        'adb shell settings put system firebase.test.lab true',
+      );
+      final idxPrimeiroAmStart = comandos.indexWhere(
+        (c) => c.startsWith('adb shell am start'),
+      );
+      final idxLimparTestLab = comandos.indexOf(
+        'adb shell settings delete system firebase.test.lab',
+      );
+      final idxInstalarSmoke = comandos.indexWhere(
+        (c) => c.startsWith('adb install -r -g ${apkSmoke.path}'),
+      );
+      expect(
+        idxAtivarTestLab,
+        isNonNegative,
+        reason:
+            'Cold Start do universal.apk re-assinado deve ativar firebase.test.lab=true para evitar falso positivo de App Check no Sentry.',
+      );
+      expect(idxAtivarTestLab, lessThan(idxPrimeiroAmStart));
+      expect(idxLimparTestLab, greaterThan(idxPrimeiroAmStart));
+      expect(idxLimparTestLab, lessThan(idxInstalarSmoke));
       expect(
         comandos.any((c) => c.startsWith('adb install -r -g ${apkSmoke.path}')),
         isTrue,
@@ -208,9 +229,11 @@ void main() {
       final apkSmoke = File('${tempDir.path}/smoke.apk')..writeAsStringSync('apk');
       final bundletool = File('${tempDir.path}/bundletool.jar')..writeAsStringSync('jar');
 
+      final comandos = <String>[];
       final orq = OrquestradorSmokePacote(
         tempoEsperaColdStart: const Duration(milliseconds: 10),
         executorProcesso: (exec, args, {ambiente}) async {
+          comandos.add('$exec ${args.join(' ')}');
           if (exec == 'java' && args.contains('build-apks')) {
             final outArg = args.firstWhere((a) => a.startsWith('--output='));
             final outPath = outArg.substring('--output='.length);
@@ -246,6 +269,16 @@ void main() {
             contains('Error type 3'),
           ),
         ),
+      );
+      expect(
+        comandos,
+        contains('adb shell settings put system firebase.test.lab true'),
+      );
+      expect(
+        comandos,
+        contains('adb shell settings delete system firebase.test.lab'),
+        reason:
+            'Mesmo quando o Cold Start falha, o orquestrador deve limpar firebase.test.lab no finally.',
       );
     });
 
