@@ -2,7 +2,7 @@ name: frontend
 description: "Aplicativo de escalada para centralizar informações de picos"
 publish_to: 'none'
 
-version: 0.7.8+124
+version: 0.7.9-dev+125
 
 environment:
   sdk: ^3.11.3
