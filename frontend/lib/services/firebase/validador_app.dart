@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'app_logger.dart';
 
 /// Classificação do resultado da tentativa de atestação via Firebase App Check.
@@ -64,6 +65,9 @@ class ResultadoTokenAppCheck {
 /// App Attest (iOS) e Debug Provider durante o desenvolvimento, aplicando:
 /// - **Cache em memória pelo TTL do JWT** (com margem de segurança de 5 minutos) para evitar
 ///   chamadas repetidas ao provedor nativo durante a vida da instância do app.
+/// - **Persistência local do último estado de falha de atestação** (`SharedPreferences`) para
+///   permitir feedback visual instantâneo (zero RPC) em aparelhos sem GMS ou desbloqueados,
+///   revertendo automaticamente para `false` assim que uma nova atestação tiver sucesso.
 /// - **Single-flight** para unificar chamadas concorrentes (`app_startup`, `app_resumed`,
 ///   `foreground_imediato`) em uma única requisição ativa.
 /// - **Timeout explícito** (`15s` por padrão) para evitar travamento silencioso do IPC nativo.
@@ -74,6 +78,11 @@ class AppCheckService {
 
   /// Instância singleton global mutável para permitir injeção de Fakes determinísticos nos testes.
   static AppCheckService instance = AppCheckService._privateConstructor();
+
+  /// Chave no `SharedPreferences` indicando se a última tentativa conclusiva de atestação falhou
+  /// (ausência de GMS/App Attest ou recusa explícita de integridade do dispositivo).
+  static const String chaveUltimaFalhaAtestacao =
+      'app_check_ultima_execucao_falhou';
 
   static const Duration _margemSegurancaTtl = Duration(minutes: 5);
   static const Duration _ttlPadraoTokenOpaco = Duration(minutes: 50);
@@ -88,12 +97,17 @@ class AppCheckService {
   DateTime? _expiraEmMemoria;
   Future<ResultadoTokenAppCheck>? _requisicaoPadraoEmAndamento;
   Future<ResultadoTokenAppCheck>? _requisicaoForcadaEmAndamento;
+  bool _ultimaExecucaoFalhou = false;
+  bool _estadoPersistidoCarregado = false;
 
   /// Instância opcional injetada pela suíte de testes (`FirebaseAppCheckFake`).
   @visibleForTesting
   FirebaseAppCheck? debugAppCheck;
 
   FirebaseAppCheck get _appCheck => debugAppCheck ?? FirebaseAppCheck.instance;
+
+  /// Indica em memória se a última atestação conclusiva falhou.
+  bool get ultimaExecucaoFalhou => _ultimaExecucaoFalhou;
 
   /// Limpa o cache em memória e restaura configurações padrão para isolamento entre testes.
   @visibleForTesting
@@ -102,8 +116,39 @@ class AppCheckService {
     _expiraEmMemoria = null;
     _requisicaoPadraoEmAndamento = null;
     _requisicaoForcadaEmAndamento = null;
+    _ultimaExecucaoFalhou = false;
+    _estadoPersistidoCarregado = false;
     relogio = DateTime.now;
     timeoutObtencaoToken = const Duration(seconds: 15);
+  }
+
+  /// Lê localmente (sem RPC) se a última execução conclusiva do App Check falhou.
+  Future<bool> consultarUltimaExecucaoFalhou() async {
+    if (!_estadoPersistidoCarregado) {
+      final prefs = await SharedPreferences.getInstance();
+      _ultimaExecucaoFalhou = prefs.getBool(chaveUltimaFalhaAtestacao) ?? false;
+      _estadoPersistidoCarregado = true;
+    }
+    return _ultimaExecucaoFalhou;
+  }
+
+  Future<void> _persistirFalhaAtestacao(bool falhou) async {
+    _ultimaExecucaoFalhou = falhou;
+    _estadoPersistidoCarregado = true;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(chaveUltimaFalhaAtestacao, falhou);
+  }
+
+  /// Carrega o estado persistido na abertura do aplicativo e, em compilações de release
+  /// oficial, realiza um único pré-aquecimento assíncrono do token do App Check.
+  ///
+  /// Isso aquece o cache em memória para envios futuros sem latência e atualiza
+  /// antecipadamente [chaveUltimaFalhaAtestacao] em dispositivos sem suporte ou recuperados.
+  Future<void> preAquecerAtestacaoNaAbertura({bool? emModoRelease}) async {
+    await consultarUltimaExecucaoFalhou();
+    final isRelease = emModoRelease ?? kModoReleaseOficial;
+    if (!isRelease) return;
+    await obterResultadoToken();
   }
 
   /// Inicializa e ativa o Firebase App Check com os provedores adequados para release e debug/profile.
@@ -145,13 +190,17 @@ class AppCheckService {
   /// Solicita o token JWT atual do App Check com cache em memória, single-flight e timeout explícito.
   ///
   /// Classifica o desfecho via allowlist cirúrgica:
-  /// - [StatusTokenAppCheck.obtido]: JWT válido emitido (ou reutilizado do cache em memória).
-  /// - [StatusTokenAppCheck.falhaRede]: aparelho comprovadamente offline/sem DNS (`logAviso`).
+  /// - [StatusTokenAppCheck.obtido]: JWT válido emitido (ou reutilizado do cache em memória);
+  ///   grava `false` em [chaveUltimaFalhaAtestacao].
+  /// - [StatusTokenAppCheck.falhaRede]: aparelho comprovadamente offline/sem DNS (`logAviso`);
+  ///   preserva [chaveUltimaFalhaAtestacao] sem sobrescrever.
   /// - [StatusTokenAppCheck.naoAtestado]: ausência/incompatibilidade explícita de Google Play Services
-  ///   ou App Attest (`logAviso`).
+  ///   ou App Attest (`logAviso`); grava `true` em [chaveUltimaFalhaAtestacao].
   /// - [StatusTokenAppCheck.erroInesperado]: token vazio, timeout, `Too many attempts`,
   ///   `App attestation failed`, erro de backend/403 ou qualquer exceção fora da allowlist,
   ///   reportada imediatamente ao Sentry e ao Crashlytics com `StackTrace` completo (`logError`).
+  ///   Quando a mensagem confirma recusa de atestação (`App attestation failed` / `app_not_installed`),
+  ///   também grava `true` em [chaveUltimaFalhaAtestacao].
   Future<ResultadoTokenAppCheck> obterResultadoToken([
     bool forcarAtualizacao = false,
   ]) {
@@ -212,6 +261,7 @@ class AppCheckService {
         _tokenEmMemoria = token;
         _expiraEmMemoria = expiraEm;
       }
+      await _persistirFalhaAtestacao(false);
       return ResultadoTokenAppCheck.obtido(token);
     } catch (e, stackTrace) {
       if (_ehDispositivoOfflineConfirmado(e)) {
@@ -230,9 +280,13 @@ class AppCheckService {
           origem: 'app_check',
           acao: 'dispositivo_sem_suporte',
         );
+        await _persistirFalhaAtestacao(true);
         return const ResultadoTokenAppCheck.naoAtestado(
           motivo: 'dispositivo_sem_suporte',
         );
+      }
+      if (_ehRecusaExplicitaAtestacao(e)) {
+        await _persistirFalhaAtestacao(true);
       }
       AppLogger.instance.logError(
         '🛡️ [AppCheck] Erro ao obter token do App Check',
@@ -293,5 +347,12 @@ class AppCheckService {
         texto.contains('play_store_account_not_found') ||
         texto.contains('app_attest_not_supported') ||
         texto.contains('device_not_supported');
+  }
+
+  static bool _ehRecusaExplicitaAtestacao(Object erro) {
+    final texto = erro.toString().toLowerCase();
+    return texto.contains('app attestation failed') ||
+        texto.contains('attestation_failed') ||
+        texto.contains('app_not_installed');
   }
 }

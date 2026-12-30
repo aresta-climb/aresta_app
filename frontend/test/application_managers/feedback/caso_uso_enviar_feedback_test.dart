@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:feedback/feedback.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:frontend/application_managers/feedback/caso_uso_enviar_feedback.dart';
 import 'package:frontend/main.dart';
@@ -32,6 +33,7 @@ void main() {
     String? cragIdSimulado;
 
     setUp(() {
+      SharedPreferences.setMockInitialValues({});
       diretorioTemp = Directory.systemTemp.createTempSync(
         'caso_uso_feedback_test_',
       );
@@ -339,6 +341,84 @@ void main() {
           isFalse,
         );
         expect(find.textContaining('Feedback recebido!'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'em modo release quando SharedPreferences marca ultima falha de atestação, bloqueia na hora sem esperar RPC, exibe SnackBar vermelho e dispara re-verificação em background',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({
+          AppCheckService.chaveUltimaFalhaAtestacao: true,
+        });
+        AppCheckService.instance.limparCacheParaTestes();
+
+        final completerReverificacao = Completer<String?>();
+        final appCheckFake = FirebaseAppCheckFake(
+          aoObterToken: (_) => completerReverificacao.future,
+        );
+        AppCheckService.instance.debugAppCheck = appCheckFake;
+
+        var disparoFilaAcionado = false;
+        final useCaseRelease = SubmitFeedbackUseCase(
+          metadataCollector: coletorMetadados,
+          queueService: servicoFila,
+          telemetryService: mockTelemetryService,
+          emModoReleaseOverride: true,
+          processarFilaImediatamente: () async {
+            disparoFilaAcionado = true;
+            return true;
+          },
+        );
+
+        late BuildContext contextoTeste;
+        await tester.pumpWidget(
+          BetterFeedback(
+            child: MaterialApp(
+              home: Builder(
+                builder: (context) {
+                  contextoTeste = context;
+                  return const Scaffold(body: Text('Tela Bloqueio Local'));
+                },
+              ),
+            ),
+          ),
+        );
+
+        // Conclui instantaneamente MESMO com completerReverificacao ainda pendente (zero RPC bloqueando a UI!)
+        await tester.runAsync(
+          () => useCaseRelease.execute(
+            contextoTeste,
+            UserFeedback(
+              text: 'Tentativa em aparelho desbloqueado',
+              screenshot: Uint8List.fromList([1, 2, 3]),
+              extra: {'tipo_feedback': 'app'},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(disparoFilaAcionado, isFalse);
+        expect(
+          Directory('${diretorioTemp.path}/feedback_queue').existsSync(),
+          isFalse,
+        );
+        expect(
+          find.textContaining('Verificação automática indisponível'),
+          findsOneWidget,
+        );
+        expect(
+          mockTelemetryService.recordedParams['acao_feedback']!['acao'],
+          'bloqueado_atestacao',
+        );
+        // Re-verificação silenciosa foi disparada em segundo plano
+        expect(appCheckFake.totalChamadasGetToken, 1);
+
+        // Se a re-verificação em background voltar a funcionar, limpa o bit e próximo envio funciona normalmente!
+        await tester.runAsync(() async {
+          completerReverificacao.complete('jwt-corrigido');
+          await Future<void>.delayed(Duration.zero);
+        });
+        expect(AppCheckService.instance.ultimaExecucaoFalhou, isFalse);
       },
     );
   });

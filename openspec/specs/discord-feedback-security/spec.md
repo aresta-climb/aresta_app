@@ -150,12 +150,16 @@ Em compilações oficiais de release, após um feedback ser aceito e persistido 
 - **WHEN** o Garbage Collection da fila local encontra arquivos de feedback pendentes com idade igual ou superior a 90 dias
 - **THEN** o repositório local DEVE remover os arquivos expirados para evitar crescimento ilimitado em disco e registrar `logAviso` estruturado indicando a expiração.
 
-### Requirement: Empacotamento Local Imediato e Confirmação Instantânea na Interface
-Quando o usuário confirmar o envio de um feedback, o aplicativo DEVE (MUST) ocultar a folha, empacotar e persistir os metadados e a captura na fila local em disco (com agendamento do `WorkManager`) e exibir imediatamente o `SnackBar` de confirmação sem realizar nenhuma chamada de rede ou consulta bloqueante ao App Check antes da confirmação visual.
+### Requirement: Empacotamento Local Imediato e Confirmação Instantânea na Interface com Estado Persistido do App Check
+O aplicativo DEVE (MUST) persistir em `SharedPreferences` (`app_check_ultima_execucao_falhou`) se a última execução conclusiva do App Check falhou por ausência de suporte (`naoAtestado`) ou recusa explícita de atestação (`App attestation failed`), limpando o indicador para `false` sempre que uma atestação voltar a ter sucesso e preservando o último valor em falhas offline ou timeouts. Na abertura do aplicativo em release oficial, o aplicativo DEVE (MUST) pré-aquecer assincronamente o token do App Check em segundo plano. Ao submeter um feedback, o aplicativo DEVE (MUST) consultar exclusivamente esse indicador local (zero RPC na UI): se o indicador estiver `true` em release, DEVE exibir imediatamente o `SnackBar` vermelho orientativo e disparar re-verificação silenciosa em segundo plano; caso contrário, DEVE empacotar na fila local, exibir imediatamente o `SnackBar` de confirmação e disparar o envio imediato em primeiro plano (`foreground_imediato`).
 
-#### Scenario: Submissão sem bloqueio de rede na interface
-- **WHEN** o usuário confirma o envio de feedback independentemente da latência do Play Integrity/App Check ou do estado da conexão
-- **THEN** o aplicativo empacota e persiste o relato na fila local em disco, exibe imediatamente o `SnackBar` padrão de recebimento e dispara o despacho imediato de forma assíncrona em segundo plano (`foreground_imediato`).
+#### Scenario: Submissão sem bloqueio de rede na interface quando última atestação foi válida ou desconhecida
+- **WHEN** o usuário confirma o envio de feedback e o indicador local `app_check_ultima_execucao_falhou` é `false` (ou ausente)
+- **THEN** o aplicativo empacota e persiste o relato na fila local em disco sem aguardar chamadas de rede, exibe imediatamente o `SnackBar` padrão de recebimento e dispara o despacho imediato de forma assíncrona em segundo plano (`foreground_imediato`).
+
+#### Scenario: Submissão em aparelho previamente marcado com falha de atestação
+- **WHEN** o usuário confirma o envio de feedback em release oficial e o indicador local `app_check_ultima_execucao_falhou` é `true`
+- **THEN** o aplicativo exibe imediatamente (sem aguardar RPC) o `SnackBar` vermelho orientando os canais da comunidade, registra `bloqueado_atestacao` e dispara uma re-verificação assíncrona do App Check em segundo plano para reabilitar o envio caso o problema seja corrigido.
 
 ### Requirement: Envio Imediato em Primeiro Plano com Contingência em Segundo Plano, Re-drenagem e Retomada de Ciclo de Vida
 Após persistir um feedback aceito na fila local, o aplicativo DEVE (MUST) agendar a tarefa única de contingência no `WorkManager`, disparar imediatamente o envio em primeiro plano sem bloquear a interface, re-drenar automaticamente a fila caso novo disparo chegue durante um processamento em andamento, cancelar o agendamento pendente quando a fila esvaziar e drenar a fila ao retornar ao primeiro plano (`resumed`).

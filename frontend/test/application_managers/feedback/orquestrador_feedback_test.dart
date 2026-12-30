@@ -14,6 +14,7 @@ import 'package:frontend/services/firebase/validador_app.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../fakes/cliente_http_feedback_fake.dart';
 import '../../fakes/firebase_app_check_fake.dart';
 import '../../fakes/app_logger_fake.dart';
@@ -34,6 +35,7 @@ void main() {
     late Directory queueDir;
 
     setUp(() async {
+      SharedPreferences.setMockInitialValues({});
       clienteHttpFake = ClienteHttpFeedbackFake();
       appCheckFake = FirebaseAppCheckFake(tokenParaRetornar: 'valid-token');
       AppCheckService.instance.limparCacheParaTestes();

@@ -23,6 +23,7 @@ import 'package:frontend/services/feedback/gatilho_feedback_rede.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/performance_telemetria.dart';
 import 'package:frontend/services/firebase/remote_config.dart';
+import 'package:frontend/services/firebase/validador_app.dart';
 import 'package:frontend/services/http/sync_dinamico_service.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/inicializacao_app.dart';
@@ -174,6 +175,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     if (!_needsMigration && _hasAcceptedTerms) {
       widget.syncDinamicoService?.iniciarAgendamentoPeriodico();
     }
+
+    // Pré-aquece o App Check (em release) e carrega o último estado persistido em
+    // SharedPreferences para que o envio de feedback seja instantâneo e sem RPCs na UI.
+    unawaited(AppCheckService.instance.preAquecerAtestacaoNaAbertura());
 
     // Tenta esvaziar a fila assim que o app abre (caso já tenha internet) sem propagar erro assíncrono não tratado
     FeedbackOrchestrator.processarFilaSemPropagarErro(dispatcher: 'app_startup');

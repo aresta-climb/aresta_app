@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/validador_app.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../fakes/firebase_app_check_fake.dart';
 import '../../fakes/app_logger_fake.dart';
 
@@ -29,6 +30,7 @@ void main() {
   late AppLoggerFake mockLogger;
 
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     fakeFirebaseAppCheck = FirebaseAppCheckFake();
     service = AppCheckService.instance;
     service.limparCacheParaTestes();
@@ -344,6 +346,105 @@ void main() {
             reason: 'Erro "$erro" não deve ser rebaixado para logAviso',
           );
         }
+      },
+    );
+
+    test(
+      'persiste no SharedPreferences falha de atestação (naoAtestado ou App attestation failed), preserva em offline/timeout e limpa ao voltar a obter token',
+      () async {
+        // Estado inicial limpo
+        expect(await service.consultarUltimaExecucaoFalhou(), isFalse);
+
+        // Falha offline NÃO marca o aparelho como sem atestação
+        fakeFirebaseAppCheck.erroNoGetToken = const SocketException(
+          'Network is unreachable',
+        );
+        await service.obterResultadoToken();
+        expect(await service.consultarUltimaExecucaoFalhou(), isFalse);
+        var prefs = await SharedPreferences.getInstance();
+        expect(
+          prefs.getBool(AppCheckService.chaveUltimaFalhaAtestacao),
+          isNull,
+        );
+
+        // Timeout também NÃO marca como desbloqueado/sem suporte
+        final completerTravado = Completer<String?>();
+        fakeFirebaseAppCheck.erroNoGetToken = null;
+        fakeFirebaseAppCheck.aoObterToken = (_) => completerTravado.future;
+        service.timeoutObtencaoToken = const Duration(milliseconds: 20);
+        await service.obterResultadoToken();
+        expect(await service.consultarUltimaExecucaoFalhou(), isFalse);
+
+        // Ausência de Play Services (naoAtestado) persiste true no SharedPreferences
+        fakeFirebaseAppCheck.aoObterToken = null;
+        fakeFirebaseAppCheck.erroNoGetToken = PlatformException(
+          code: 'PLAY_SERVICES_NOT_FOUND',
+          message: 'Sem GMS',
+        );
+        await service.obterResultadoToken();
+        expect(service.ultimaExecucaoFalhou, isTrue);
+        expect(await service.consultarUltimaExecucaoFalhou(), isTrue);
+        prefs = await SharedPreferences.getInstance();
+        expect(
+          prefs.getBool(AppCheckService.chaveUltimaFalhaAtestacao),
+          isTrue,
+        );
+
+        // Quando voltar a obter token com sucesso, limpa para false no SharedPreferences
+        fakeFirebaseAppCheck.erroNoGetToken = null;
+        fakeFirebaseAppCheck.tokenParaRetornar = 'jwt-recuperado';
+        await service.obterResultadoToken();
+        expect(service.ultimaExecucaoFalhou, isFalse);
+        expect(await service.consultarUltimaExecucaoFalhou(), isFalse);
+        prefs = await SharedPreferences.getInstance();
+        expect(
+          prefs.getBool(AppCheckService.chaveUltimaFalhaAtestacao),
+          isFalse,
+        );
+
+        // App attestation failed (ex.: celular desbloqueado) vai pro Sentry E marca true no SharedPreferences
+        service.limparCacheParaTestes();
+        mockLogger.recordedErrors.clear();
+        fakeFirebaseAppCheck.erroNoGetToken = FirebaseException(
+          plugin: 'firebase_app_check',
+          code: 'unknown',
+          message:
+              'Error returned from API. code: 403 body: {"error":{"message":"App attestation failed."}}',
+        );
+        final resAtestacaoFalhou = await service.obterResultadoToken();
+        expect(resAtestacaoFalhou.status, StatusTokenAppCheck.erroInesperado);
+        expect(mockLogger.recordedErrors, hasLength(1));
+        expect(service.ultimaExecucaoFalhou, isTrue);
+        prefs = await SharedPreferences.getInstance();
+        expect(
+          prefs.getBool(AppCheckService.chaveUltimaFalhaAtestacao),
+          isTrue,
+        );
+      },
+    );
+
+    test(
+      'preAquecerAtestacaoNaAbertura carrega estado persistido em debug sem chamar SDK e aquece token em release',
+      () async {
+        SharedPreferences.setMockInitialValues({
+          AppCheckService.chaveUltimaFalhaAtestacao: true,
+        });
+        service.limparCacheParaTestes();
+
+        await service.preAquecerAtestacaoNaAbertura(emModoRelease: false);
+        expect(service.ultimaExecucaoFalhou, isTrue);
+        expect(fakeFirebaseAppCheck.totalChamadasGetToken, 0);
+
+        // Em release aquece o token e, ao obter sucesso, limpa o bit persistido para false
+        fakeFirebaseAppCheck.tokenParaRetornar = 'jwt-pre-aquecido';
+        await service.preAquecerAtestacaoNaAbertura(emModoRelease: true);
+        expect(fakeFirebaseAppCheck.totalChamadasGetToken, 1);
+        expect(service.ultimaExecucaoFalhou, isFalse);
+        final prefs = await SharedPreferences.getInstance();
+        expect(
+          prefs.getBool(AppCheckService.chaveUltimaFalhaAtestacao),
+          isFalse,
+        );
       },
     );
   });
