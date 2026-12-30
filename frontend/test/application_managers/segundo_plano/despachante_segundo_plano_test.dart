@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -305,6 +306,19 @@ void main() {
         );
 
         expect(resultadoDefinitivo, isTrue);
+        expect(mockLogger.recordedErrors, hasLength(1));
+        expect(mockLogger.recordedWarnings, isEmpty);
+
+        mockLogger.recordedErrors.clear();
+        mockLogger.recordedWarnings.clear();
+        final resultadoTimeout = await BackgroundDispatcher.executarTarefa(
+          'send_feedback_task',
+          feedbackRunner: () async {
+            throw TimeoutException('Timeout ao enviar feedback');
+          },
+        );
+
+        expect(resultadoTimeout, isFalse);
         expect(mockLogger.recordedErrors, hasLength(1));
         expect(mockLogger.recordedWarnings, isEmpty);
       },

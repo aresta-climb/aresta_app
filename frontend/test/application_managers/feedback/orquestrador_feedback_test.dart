@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +14,7 @@ import 'package:frontend/services/firebase/validador_app.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../fakes/cliente_http_feedback_fake.dart';
 import '../../fakes/firebase_app_check_fake.dart';
 import '../../fakes/app_logger_fake.dart';
@@ -33,8 +35,10 @@ void main() {
     late Directory queueDir;
 
     setUp(() async {
+      SharedPreferences.setMockInitialValues({});
       clienteHttpFake = ClienteHttpFeedbackFake();
       appCheckFake = FirebaseAppCheckFake(tokenParaRetornar: 'valid-token');
+      AppCheckService.instance.limparCacheParaTestes();
       AppCheckService.instance.debugAppCheck = appCheckFake;
       mockTelemetry = TelemetriaServiceFake();
       TelemetryService.instance = mockTelemetry;
@@ -52,6 +56,7 @@ void main() {
     });
 
     tearDown(() async {
+      AppCheckService.instance.limparCacheParaTestes();
       AppCheckService.instance.debugAppCheck = null;
       TelemetryService.resetForTesting();
       AppLogger.resetForTesting();
@@ -211,7 +216,6 @@ void main() {
           client: ClienteHttpAresta.paraTestes(clienteHttpFake),
           getSupportDirectoryOverride: () async => tempDir,
           getDocumentsDirectoryOverride: () async => docsDir,
-          getTemporaryDirectoryOverride: () async => tempCacheRoot,
           isDebugModeOverride: false,
           workmanager: workmanagerFake,
         );
@@ -259,7 +263,6 @@ void main() {
           client: ClienteHttpAresta.paraTestes(clienteHttpFake),
           getSupportDirectoryOverride: () async => tempDir,
           getDocumentsDirectoryOverride: () async => docsDir,
-          getTemporaryDirectoryOverride: () async => tempCacheRoot,
           isDebugModeOverride: false,
           workmanager: workmanagerFake,
         );
@@ -683,6 +686,80 @@ void main() {
         expect(mockLogger.recordedWarnings, hasLength(1));
         expect(mockLogger.recordedErrors, isEmpty);
         expect(jsonFile.existsSync(), isTrue);
+      },
+    );
+
+    test(
+      'captura TimeoutException no despacho registrando logError no Sentry em vez de esconder como logAviso',
+      () async {
+        clienteHttpFake.erroSimulado = TimeoutException('Timeout de 120s');
+        final jsonFile = criarArquivosFeedback('uuid-timeout');
+
+        final resultado =
+            await FeedbackOrchestrator.processarFilaSemPropagarErro(
+          client: ClienteHttpAresta.paraTestes(clienteHttpFake),
+          getSupportDirectoryOverride: () async => tempDir,
+          dispatcher: 'foreground_imediato',
+          isDebugModeOverride: false,
+          workmanager: workmanagerFake,
+        );
+
+        expect(resultado, isFalse);
+        expect(mockLogger.recordedErrors, hasLength(1));
+        expect(mockLogger.recordedWarnings, isEmpty);
+        expect(jsonFile.existsSync(), isTrue);
+      },
+    );
+
+    test(
+      'quando novo disparo chega durante processamento em andamento, reexecuta drenagem automaticamente sem descartar o novo feedback',
+      () async {
+        final bloqueioPrimeiroEnvio = Completer<ResultadoTokenAppCheck>();
+        var chamadasToken = 0;
+
+        criarArquivosFeedback('uuid-antigo');
+
+        final execucaoInicial = FeedbackOrchestrator.processFeedbackQueue(
+          client: ClienteHttpAresta.paraTestes(clienteHttpFake),
+          getSupportDirectoryOverride: () async => tempDir,
+          obterResultadoTokenOverride: ([_ = false]) {
+            chamadasToken++;
+            if (chamadasToken == 1) {
+              return bloqueioPrimeiroEnvio.future;
+            }
+            return Future.value(const ResultadoTokenAppCheck.obtido('tok-2'));
+          },
+          dispatcher: 'app_startup',
+          isDebugModeOverride: false,
+          workmanager: workmanagerFake,
+        );
+
+        // Enquanto app_startup aguarda token, usuário cria novo feedback e dispara foreground_imediato
+        criarArquivosFeedback('uuid-novo');
+        final disparoConcorrente = FeedbackOrchestrator.processFeedbackQueue(
+          client: ClienteHttpAresta.paraTestes(clienteHttpFake),
+          getSupportDirectoryOverride: () async => tempDir,
+          obterResultadoTokenOverride: ([_ = false]) async =>
+              const ResultadoTokenAppCheck.obtido('tok-2'),
+          dispatcher: 'foreground_imediato',
+          isDebugModeOverride: false,
+          workmanager: workmanagerFake,
+        );
+
+        expect(await disparoConcorrente, isTrue);
+
+        // Libera o primeiro ciclo -> deve drenar uuid-antigo e reexecutar automaticamente drenando uuid-novo!
+        bloqueioPrimeiroEnvio.complete(
+          const ResultadoTokenAppCheck.obtido('tok-1'),
+        );
+        expect(await execucaoInicial, isTrue);
+
+        expect(queueDir.listSync(), isEmpty);
+        expect(clienteHttpFake.requisicoesMultipart, hasLength(2));
+        final idsEnviados = clienteHttpFake.requisicoesMultipart
+            .map((r) => (jsonDecode(r.fields['metadata']!) as Map)['feedbackId'])
+            .toSet();
+        expect(idsEnviados, {'uuid-antigo', 'uuid-novo'});
       },
     );
   });

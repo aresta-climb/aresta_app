@@ -1,8 +1,12 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'app_logger.dart';
 
 /// Classificação do resultado da tentativa de atestação via Firebase App Check.
@@ -10,15 +14,16 @@ enum StatusTokenAppCheck {
   /// Token JWT válido emitido com sucesso pelo provedor de integridade.
   obtido,
 
-  /// Indisponibilidade transitória de rede, timeout ou servidores do Google Play
-  /// reconhecida pela allowlist explícita.
+  /// Aparelho comprovadamente offline / sem conectividade DNS reconhecido
+  /// pela allowlist estrita.
   falhaRede,
 
-  /// Dispositivo ou ambiente comprovadamente não atestado (ex.: ROM customizada
-  /// sem Google Play Services ou recusa explícita de integridade na allowlist).
+  /// Dispositivo comprovadamente sem Google Play Services / Play Store ou
+  /// sem suporte de hardware a App Attest na allowlist estrita.
   naoAtestado,
 
-  /// Falha inesperada ou token vazio fora das allowlists conhecidas; reportada ao Sentry.
+  /// Qualquer outra falha (incluindo timeout, `Too many attempts`, `App attestation failed`,
+  /// erros de backend/403 ou token vazio); sempre reportada ao Sentry com `StackTrace`.
   erroInesperado,
 }
 
@@ -38,12 +43,12 @@ class ResultadoTokenAppCheck {
     : status = StatusTokenAppCheck.obtido,
       motivo = null;
 
-  /// Cria um resultado indicando falha transitória de conectividade ou serviço remoto.
+  /// Cria um resultado indicando aparelho comprovadamente offline.
   const ResultadoTokenAppCheck.falhaRede({this.motivo})
     : status = StatusTokenAppCheck.falhaRede,
       token = null;
 
-  /// Cria um resultado indicando que o dispositivo comprovadamente não pôde ser atestado.
+  /// Cria um resultado indicando plataforma sem suporte a Google Play Services / App Attest.
   const ResultadoTokenAppCheck.naoAtestado({this.motivo})
     : status = StatusTokenAppCheck.naoAtestado,
       token = null;
@@ -57,18 +62,94 @@ class ResultadoTokenAppCheck {
 /// Serviço responsável por gerenciar a atestação de integridade do aplicativo via Firebase App Check.
 ///
 /// Encapsula a inicialização e obtenção tipada de tokens JWT do Play Integrity (Android),
-/// App Attest (iOS) e Debug Provider durante o desenvolvimento.
+/// App Attest (iOS) e Debug Provider durante o desenvolvimento, aplicando:
+/// - **Cache em memória pelo TTL do JWT** (com margem de segurança de 5 minutos) para evitar
+///   chamadas repetidas ao provedor nativo durante a vida da instância do app.
+/// - **Persistência local do último estado de falha de atestação** (`SharedPreferences`) para
+///   permitir feedback visual instantâneo (zero RPC) em aparelhos sem GMS ou desbloqueados,
+///   revertendo automaticamente para `false` assim que uma nova atestação tiver sucesso.
+/// - **Single-flight** para unificar chamadas concorrentes (`app_startup`, `app_resumed`,
+///   `foreground_imediato`) em uma única requisição ativa.
+/// - **Timeout explícito** (`15s` por padrão) para evitar travamento silencioso do IPC nativo.
+/// - **Allowlist cirúrgica** para `logAviso` (apenas offline confirmado ou ausência explícita de GMS),
+///   enviando qualquer outra falha real ao Sentry via `logError`.
 class AppCheckService {
   AppCheckService._privateConstructor();
 
   /// Instância singleton global mutável para permitir injeção de Fakes determinísticos nos testes.
   static AppCheckService instance = AppCheckService._privateConstructor();
 
+  /// Chave no `SharedPreferences` indicando se a última tentativa conclusiva de atestação falhou
+  /// (ausência de GMS/App Attest ou recusa explícita de integridade do dispositivo).
+  static const String chaveUltimaFalhaAtestacao =
+      'app_check_ultima_execucao_falhou';
+
+  static const Duration _margemSegurancaTtl = Duration(minutes: 5);
+  static const Duration _ttlPadraoTokenOpaco = Duration(minutes: 50);
+
+  /// Prazo máximo de espera por resposta do SDK nativo do App Check.
+  Duration timeoutObtencaoToken = const Duration(seconds: 15);
+
+  /// Relógio injetável para testes determinísticos de expiração do cache em memória.
+  DateTime Function() relogio = DateTime.now;
+
+  String? _tokenEmMemoria;
+  DateTime? _expiraEmMemoria;
+  Future<ResultadoTokenAppCheck>? _requisicaoPadraoEmAndamento;
+  Future<ResultadoTokenAppCheck>? _requisicaoForcadaEmAndamento;
+  bool _ultimaExecucaoFalhou = false;
+  bool _estadoPersistidoCarregado = false;
+
   /// Instância opcional injetada pela suíte de testes (`FirebaseAppCheckFake`).
   @visibleForTesting
   FirebaseAppCheck? debugAppCheck;
 
   FirebaseAppCheck get _appCheck => debugAppCheck ?? FirebaseAppCheck.instance;
+
+  /// Indica em memória se a última atestação conclusiva falhou.
+  bool get ultimaExecucaoFalhou => _ultimaExecucaoFalhou;
+
+  /// Limpa o cache em memória e restaura configurações padrão para isolamento entre testes.
+  @visibleForTesting
+  void limparCacheParaTestes() {
+    _tokenEmMemoria = null;
+    _expiraEmMemoria = null;
+    _requisicaoPadraoEmAndamento = null;
+    _requisicaoForcadaEmAndamento = null;
+    _ultimaExecucaoFalhou = false;
+    _estadoPersistidoCarregado = false;
+    relogio = DateTime.now;
+    timeoutObtencaoToken = const Duration(seconds: 15);
+  }
+
+  /// Lê localmente (sem RPC) se a última execução conclusiva do App Check falhou.
+  Future<bool> consultarUltimaExecucaoFalhou() async {
+    if (!_estadoPersistidoCarregado) {
+      final prefs = await SharedPreferences.getInstance();
+      _ultimaExecucaoFalhou = prefs.getBool(chaveUltimaFalhaAtestacao) ?? false;
+      _estadoPersistidoCarregado = true;
+    }
+    return _ultimaExecucaoFalhou;
+  }
+
+  Future<void> _persistirFalhaAtestacao(bool falhou) async {
+    _ultimaExecucaoFalhou = falhou;
+    _estadoPersistidoCarregado = true;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(chaveUltimaFalhaAtestacao, falhou);
+  }
+
+  /// Carrega o estado persistido na abertura do aplicativo e, em compilações de release
+  /// oficial, realiza um único pré-aquecimento assíncrono do token do App Check.
+  ///
+  /// Isso aquece o cache em memória para envios futuros sem latência e atualiza
+  /// antecipadamente [chaveUltimaFalhaAtestacao] em dispositivos sem suporte ou recuperados.
+  Future<void> preAquecerAtestacaoNaAbertura({bool? emModoRelease}) async {
+    await consultarUltimaExecucaoFalhou();
+    final isRelease = emModoRelease ?? kModoReleaseOficial;
+    if (!isRelease) return;
+    await obterResultadoToken();
+  }
 
   /// Inicializa e ativa o Firebase App Check com os provedores adequados para release e debug/profile.
   ///
@@ -106,18 +187,64 @@ class AppCheckService {
     }
   }
 
-  /// Solicita o token JWT atual do App Check classificando o desfecho via allowlist estrita:
-  /// - [StatusTokenAppCheck.obtido]: JWT válido emitido.
-  /// - [StatusTokenAppCheck.falhaRede]: indisponibilidade transitória de rede/provedor (`logAviso`).
-  /// - [StatusTokenAppCheck.naoAtestado]: ausência comprovada de GMS/App Attest ou recusa
-  ///   explícita de integridade na allowlist (`logAviso`).
-  /// - [StatusTokenAppCheck.erroInesperado]: token vazio ou qualquer outra exceção fora da allowlist,
+  /// Solicita o token JWT atual do App Check com cache em memória, single-flight e timeout explícito.
+  ///
+  /// Classifica o desfecho via allowlist cirúrgica:
+  /// - [StatusTokenAppCheck.obtido]: JWT válido emitido (ou reutilizado do cache em memória);
+  ///   grava `false` em [chaveUltimaFalhaAtestacao].
+  /// - [StatusTokenAppCheck.falhaRede]: aparelho comprovadamente offline/sem DNS (`logAviso`);
+  ///   preserva [chaveUltimaFalhaAtestacao] sem sobrescrever.
+  /// - [StatusTokenAppCheck.naoAtestado]: ausência/incompatibilidade explícita de Google Play Services
+  ///   ou App Attest (`logAviso`); grava `true` em [chaveUltimaFalhaAtestacao].
+  /// - [StatusTokenAppCheck.erroInesperado]: token vazio, timeout, `Too many attempts`,
+  ///   `App attestation failed`, erro de backend/403 ou qualquer exceção fora da allowlist,
   ///   reportada imediatamente ao Sentry e ao Crashlytics com `StackTrace` completo (`logError`).
+  ///   Quando a mensagem confirma recusa de atestação (`App attestation failed` / `app_not_installed`),
+  ///   também grava `true` em [chaveUltimaFalhaAtestacao].
   Future<ResultadoTokenAppCheck> obterResultadoToken([
     bool forcarAtualizacao = false,
-  ]) async {
+  ]) {
+    if (!forcarAtualizacao) {
+      final tokenCache = _tokenEmMemoria;
+      final expiraEm = _expiraEmMemoria;
+      if (tokenCache != null &&
+          expiraEm != null &&
+          relogio().toUtc().isBefore(expiraEm)) {
+        return Future<ResultadoTokenAppCheck>.value(
+          ResultadoTokenAppCheck.obtido(tokenCache),
+        );
+      }
+      final emAndamento = _requisicaoPadraoEmAndamento;
+      if (emAndamento != null) {
+        return emAndamento;
+      }
+      final futuro = _executarObtencaoToken(false).whenComplete(() {
+        _requisicaoPadraoEmAndamento = null;
+      });
+      _requisicaoPadraoEmAndamento = futuro;
+      return futuro;
+    }
+
+    _tokenEmMemoria = null;
+    _expiraEmMemoria = null;
+    final emAndamentoForcada = _requisicaoForcadaEmAndamento;
+    if (emAndamentoForcada != null) {
+      return emAndamentoForcada;
+    }
+    final futuro = _executarObtencaoToken(true).whenComplete(() {
+      _requisicaoForcadaEmAndamento = null;
+    });
+    _requisicaoForcadaEmAndamento = futuro;
+    return futuro;
+  }
+
+  Future<ResultadoTokenAppCheck> _executarObtencaoToken(
+    bool forcarAtualizacao,
+  ) async {
     try {
-      final token = await _appCheck.getToken(forcarAtualizacao);
+      final token = await _appCheck
+          .getToken(forcarAtualizacao)
+          .timeout(timeoutObtencaoToken);
       if (token == null || token.isEmpty) {
         AppLogger.instance.logError(
           '🛡️ [AppCheck] SDK retornou token vazio do App Check',
@@ -128,30 +255,41 @@ class AppCheckService {
           motivo: 'token_vazio',
         );
       }
+      final agoraUtc = relogio().toUtc();
+      final expiraEm = _calcularExpiracaoCache(token, agoraUtc);
+      if (expiraEm != null && agoraUtc.isBefore(expiraEm)) {
+        _tokenEmMemoria = token;
+        _expiraEmMemoria = expiraEm;
+      }
+      await _persistirFalhaAtestacao(false);
       return ResultadoTokenAppCheck.obtido(token);
     } catch (e, stackTrace) {
-      if (_ehIndisponibilidadeTransitoriaAppCheck(e)) {
+      if (_ehDispositivoOfflineConfirmado(e)) {
         AppLogger.instance.logAviso(
-          '🛡️ [AppCheck] Indisponibilidade transitória ao obter token do App Check: $e',
+          'AppCheck offline: $e',
           origem: 'app_check',
-          acao: 'indisponibilidade_transitoria',
+          acao: 'dispositivo_offline',
         );
         return const ResultadoTokenAppCheck.falhaRede(
-          motivo: 'indisponibilidade_transitoria',
+          motivo: 'dispositivo_offline',
         );
       }
-      if (_ehRecusaComprovadaAtestacao(e)) {
+      if (_ehPlataformaSemSuporteAtestacao(e)) {
         AppLogger.instance.logAviso(
-          '🛡️ [AppCheck] Dispositivo não atestado pelo App Check: $e',
+          'AppCheck sem suporte: $e',
           origem: 'app_check',
-          acao: 'dispositivo_nao_atestado',
+          acao: 'dispositivo_sem_suporte',
         );
+        await _persistirFalhaAtestacao(true);
         return const ResultadoTokenAppCheck.naoAtestado(
-          motivo: 'dispositivo_nao_atestado',
+          motivo: 'dispositivo_sem_suporte',
         );
+      }
+      if (_ehRecusaExplicitaAtestacao(e)) {
+        await _persistirFalhaAtestacao(true);
       }
       AppLogger.instance.logError(
-        '🛡️ [AppCheck] Erro inesperado ao obter token do App Check',
+        '🛡️ [AppCheck] Erro ao obter token do App Check',
         error: e,
         stackTrace: stackTrace,
       );
@@ -159,27 +297,62 @@ class AppCheckService {
     }
   }
 
-  static bool _ehIndisponibilidadeTransitoriaAppCheck(Object erro) {
-    if (AppLogger.isFalhaConexaoOuTimeout(erro)) return true;
-    final texto = erro.toString().toLowerCase();
-    return texto.contains('google_server_unavailable') ||
-        texto.contains('cannot_bind_to_service') ||
-        texto.contains('too_many_requests') ||
-        texto.contains('too many attempts') ||
-        texto.contains('play_services_updating');
+  static DateTime? _calcularExpiracaoCache(String token, DateTime agoraUtc) {
+    final partes = token.split('.');
+    if (partes.length == 3) {
+      try {
+        final normalizado = base64Url.normalize(partes[1]);
+        final jsonStr = utf8.decode(base64Url.decode(normalizado));
+        final payload = jsonDecode(jsonStr);
+        if (payload is Map<String, dynamic>) {
+          final exp = payload['exp'];
+          if (exp is int) {
+            final expiraJwt = DateTime.fromMillisecondsSinceEpoch(
+              exp * 1000,
+              isUtc: true,
+            );
+            final comMargem = expiraJwt.subtract(_margemSegurancaTtl);
+            return comMargem.isAfter(agoraUtc) ? comMargem : null;
+          }
+        }
+      } catch (_) {
+        // Token não decodificável como JWT padrão: aplica TTL seguro padrão em memória.
+      }
+    }
+    return agoraUtc.add(_ttlPadraoTokenOpaco);
   }
 
-  static bool _ehRecusaComprovadaAtestacao(Object erro) {
+  static bool _ehDispositivoOfflineConfirmado(Object erro) {
+    if (erro is SocketException) return true;
     final texto = erro.toString().toLowerCase();
-    return texto.contains('app attestation failed') ||
-        texto.contains('attestation_failed') ||
-        texto.contains('play_services_not_found') ||
+    return texto.contains('socketexception') ||
+        texto.contains('failed host lookup') ||
+        texto.contains('unable to resolve host') ||
+        texto.contains('no address associated with hostname') ||
+        texto.contains('network is unreachable') ||
+        texto.contains('internet connection appears to be offline') ||
+        texto.contains('data connection is not currently allowed') ||
+        texto.contains('no route to host') ||
+        texto.contains('network_error') ||
+        texto.contains('network-error') ||
+        texto.contains('network-request-failed');
+  }
+
+  static bool _ehPlataformaSemSuporteAtestacao(Object erro) {
+    final texto = erro.toString().toLowerCase();
+    return texto.contains('play_services_not_found') ||
         texto.contains('play_store_not_found') ||
         texto.contains('play_services_version_outdated') ||
         texto.contains('play_store_version_outdated') ||
         texto.contains('play_store_account_not_found') ||
-        texto.contains('app_not_installed') ||
         texto.contains('app_attest_not_supported') ||
         texto.contains('device_not_supported');
+  }
+
+  static bool _ehRecusaExplicitaAtestacao(Object erro) {
+    final texto = erro.toString().toLowerCase();
+    return texto.contains('app attestation failed') ||
+        texto.contains('attestation_failed') ||
+        texto.contains('app_not_installed');
   }
 }

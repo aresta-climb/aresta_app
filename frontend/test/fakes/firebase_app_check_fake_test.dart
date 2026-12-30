@@ -49,5 +49,17 @@ void main() {
       expect(fake.ultimoForceRefresh, isFalse);
       expect(fake.totalChamadasGetToken, 1);
     });
+
+    test('delega para callback assíncrono aoObterToken quando configurado', () async {
+      final fake = FirebaseAppCheckFake(
+        aoObterToken: (forceRefresh) async =>
+            forceRefresh == true ? 'token-forcado' : 'token-normal',
+      );
+
+      expect(await fake.getToken(false), 'token-normal');
+      expect(await fake.getToken(true), 'token-forcado');
+      expect(fake.totalChamadasGetToken, 2);
+      expect(fake.ultimoForceRefresh, isTrue);
+    });
   });
 }

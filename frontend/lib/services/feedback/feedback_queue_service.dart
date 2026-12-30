@@ -60,7 +60,7 @@ class FeedbackQueueService {
 
     final queueDir = Directory(p.join(baseDir.path, queueDirectoryName));
     if (!queueDir.existsSync()) {
-      queueDir.createSync(recursive: true);
+      await queueDir.create(recursive: true);
     }
     return queueDir;
   }
@@ -83,10 +83,10 @@ class FeedbackQueueService {
     final uuid = metadata.feedbackId;
     final queueDir = await _getQueueDirectory();
 
-    // 1. Comprimir e salvar a imagem (.webp ou .png)
+    // 1. Comprimir e salvar a imagem (.webp ou .png) sem bloquear o UI Isolate
     final resultado = await compressorImagem.comprimirParaWebp(screenshot);
     final File imageFile = File(p.join(queueDir.path, '$uuid.${resultado.extensao}'));
-    imageFile.writeAsBytesSync(resultado.bytes);
+    await imageFile.writeAsBytes(resultado.bytes);
 
     // 2. Criar e salvar o arquivo .json atômico correspondente
     final Map<String, dynamic> feedbackData = {
@@ -97,7 +97,7 @@ class FeedbackQueueService {
     };
 
     final File jsonFile = File(p.join(queueDir.path, '$uuid.json'));
-    jsonFile.writeAsStringSync(jsonEncode(feedbackData));
+    await jsonFile.writeAsString(jsonEncode(feedbackData));
 
     // 3. Agendar o envio via Workmanager com tarefa única e Backoff Exponencial
     try {

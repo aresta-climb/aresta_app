@@ -369,7 +369,6 @@ void main() {
           workmanager: WorkmanagerFake(),
         ),
         telemetryService: telemetria,
-        emModoReleaseOverride: false,
         processarFilaImediatamente: () async => true,
       );
       final dummyFeedback = UserFeedback(

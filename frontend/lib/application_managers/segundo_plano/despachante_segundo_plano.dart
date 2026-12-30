@@ -143,12 +143,13 @@ abstract class BackgroundDispatcher {
 
       return true;
     } catch (e, stackTrace) {
-      final ehTransitorioRede = AppLogger.isFalhaConexaoOuTimeout(e);
+      final ehTimeout = e is TimeoutException;
+      final ehTransitorioRede = !ehTimeout && AppLogger.isFalhaConexaoOuTimeout(e);
       final ehErroServidor5xx =
           e is ExcecaoHttpFeedback && e.codigoStatusHttp >= 500;
       if (ehTransitorioRede) {
         AppLogger.instance.logAviso(
-          '[BackgroundDispatcher] Falha transitória de rede ao executar tarefa ($task): $e',
+          'WorkManager offline ($task): $e',
           origem: 'work_manager',
           acao: 'falha_transitoria_rede',
         );
@@ -159,9 +160,9 @@ abstract class BackgroundDispatcher {
         error: e,
         stackTrace: stackTrace,
       );
-      // Erros 5xx de servidor são retentáveis com backoff (Result.retry);
+      // Erros 5xx de servidor e timeouts reportam no Sentry mas são retentáveis com backoff (Result.retry);
       // demais erros definitivos encerram o job sem loop frenético, preservando os arquivos no disco.
-      return !ehErroServidor5xx;
+      return !(ehErroServidor5xx || ehTimeout);
     }
   }
 }
