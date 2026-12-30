@@ -69,21 +69,42 @@ void main() {
           reason: 'O job publicar do Android não deve recompilar o AAB.',
         );
 
+        final blocoBuildIos = iosYaml.split('publicar:').first;
+        final blocoPublicarIos = iosYaml.split('publicar:').last;
+
         expect(iosYaml, contains('ios-staging-archive.tar.gz'));
         expect(
-          iosYaml,
+          blocoBuildIos,
           contains('runs-on: xcode-27'),
           reason:
               'Apple ITMS-90725 exige compilação com iOS 27 SDK ou superior (disponível no runner GA xcode-27 do GitHub Actions).',
         );
+        expect(
+          blocoPublicarIos,
+          contains('runs-on: macos-26'),
+          reason:
+              'O job publicar do iOS apenas envia símbolos e o IPA já compilado; deve usar macos-26 para evitar dupla disputa pelo pool restrito xcode-27.',
+        );
+        expect(
+          blocoPublicarIos.contains('runs-on: xcode-27'),
+          isFalse,
+          reason:
+              'O job publicar do iOS não deve depender do pool xcode-27.',
+        );
+        expect(
+          blocoPublicarIos.contains("xcode-version: '^27.0.0'"),
+          isFalse,
+          reason:
+              'O job publicar do iOS não compila com Xcode 27 e não deve exigir setup-xcode ^27.0.0.',
+        );
         expect(iosYaml.contains('runs-on: macos-latest'), isFalse);
-        expect(iosYaml, contains("xcode-version: '^27.0.0'"));
+        expect(blocoBuildIos, contains("xcode-version: '^27.0.0'"));
         expect(iosYaml, contains('DTSDKName'));
         expect(iosYaml.contains('HABILITAR_PERFIL'), isFalse);
         expect(iosYaml, contains('smoke_test_pacote.dart'));
         expect(iosYaml, contains('--simulator'));
         expect(
-          iosYaml.split('publicar:').last.contains('flutter build'),
+          blocoPublicarIos.contains('flutter build'),
           isFalse,
           reason: 'O job publicar do iOS não deve recompilar o IPA.',
         );
@@ -188,6 +209,12 @@ void main() {
           '../.github/workflows/smoke-pos-build-recorrente.yml',
         ).readAsStringSync();
         expect(smokeYaml, contains('schedule:'));
+        expect(
+          smokeYaml.contains('cron: "0 '),
+          isFalse,
+          reason:
+              'O agendamento do smoke recorrente deve evitar o minuto :00 UTC (pico global de fila em runners macOS).',
+        );
         expect(smokeYaml, contains('LIMITE_7_DIAS=604800'));
         expect(smokeYaml, contains('salvar_artefatos_staging: false'));
         expect(smokeYaml, contains('./.github/workflows/build_android.yml'));
