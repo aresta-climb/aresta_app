@@ -15,7 +15,12 @@ void main() {
 
         expect(yaml, contains('publicar_nas_lojas:'));
         expect(yaml, contains('build_e_smoke_android:'));
-        expect(yaml, contains('build_e_smoke_ios:'));
+        expect(yaml, contains('smoke_ios:'));
+        expect(yaml, contains('build_ipa_ios:'));
+        expect(yaml, contains('build_ipa_ios_fallback:'));
+        expect(yaml, contains('vars.RUNNER_IOS_FALLBACK_PAGO'));
+        expect(yaml, contains("needs.build_ipa_ios.result == 'cancelled'"));
+        expect(yaml, contains('!cancelled()'));
         expect(yaml, contains('cortar_versao:'));
         expect(yaml, contains('publicar_android:'));
         expect(yaml, contains('publicar_ios:'));
@@ -69,16 +74,49 @@ void main() {
           reason: 'O job publicar do Android não deve recompilar o AAB.',
         );
 
-        final blocoBuildIos = iosYaml.split('publicar:').first;
+        final blocoCompilarIpaIos =
+            iosYaml.split('smoke_simulador:').first;
+        final blocoSmokeIos =
+            iosYaml.split('smoke_simulador:').last.split('publicar:').first;
         final blocoPublicarIos = iosYaml.split('publicar:').last;
 
         expect(iosYaml, contains('ios-staging-archive.tar.gz'));
         expect(
-          blocoBuildIos,
-          contains('runs-on: xcode-27'),
+          iosYaml,
+          contains('runner_ios:'),
+          reason:
+              'build_ios.yml deve aceitar runner_ios (padrão xcode-27) para permitir fallback automático para runner pago em caso de timeout de fila.',
+        );
+        expect(
+          blocoCompilarIpaIos,
+          contains("default: 'xcode-27'"),
           reason:
               'Apple ITMS-90725 exige compilação com iOS 27 SDK ou superior (disponível no runner GA xcode-27 do GitHub Actions).',
         );
+        expect(
+          blocoCompilarIpaIos,
+          contains('runs-on: \${{ inputs.runner_ios }}'),
+        );
+        expect(
+          blocoCompilarIpaIos,
+          contains('--plataforma ios-ipa'),
+          reason:
+              'O job compilar_ipa deve auditar pureza binária, codesign e otool do IPA antes de empacotar staging.',
+        );
+        expect(
+          blocoCompilarIpaIos.contains('--simulator'),
+          isFalse,
+          reason:
+              'O job compilar_ipa (xcode-27) não deve gastar tempo compilando/executando Simulator; isso pertence ao job paralelo smoke_simulador em macos-26.',
+        );
+        expect(
+          blocoSmokeIos,
+          contains('runs-on: macos-26'),
+          reason:
+              'O Smoke Test no iOS Simulator deve rodar em paralelo no pool amplo macos-26 sem disputar xcode-27.',
+        );
+        expect(blocoSmokeIos, contains('--simulator'));
+        expect(blocoSmokeIos, contains('--plataforma ios-simulador'));
         expect(
           blocoPublicarIos,
           contains('runs-on: macos-26'),
@@ -98,11 +136,10 @@ void main() {
               'O job publicar do iOS não compila com Xcode 27 e não deve exigir setup-xcode ^27.0.0.',
         );
         expect(iosYaml.contains('runs-on: macos-latest'), isFalse);
-        expect(blocoBuildIos, contains("xcode-version: '^27.0.0'"));
-        expect(iosYaml, contains('DTSDKName'));
+        expect(blocoCompilarIpaIos, contains("xcode-version: '^27.0.0'"));
+        expect(blocoCompilarIpaIos, contains('DTSDKName'));
         expect(iosYaml.contains('HABILITAR_PERFIL'), isFalse);
         expect(iosYaml, contains('smoke_test_pacote.dart'));
-        expect(iosYaml, contains('--simulator'));
         expect(
           blocoPublicarIos.contains('flutter build'),
           isFalse,
@@ -219,6 +256,12 @@ void main() {
         expect(smokeYaml, contains('salvar_artefatos_staging: false'));
         expect(smokeYaml, contains('./.github/workflows/build_android.yml'));
         expect(smokeYaml, contains('./.github/workflows/build_ios.yml'));
+        expect(
+          smokeYaml,
+          contains("etapa: 'smoke_simulador'"),
+          reason:
+              'O smoke recorrente iOS deve rodar em etapa smoke_simulador (macos-26) sem disputar o pool xcode-27.',
+        );
 
         final mutacaoYaml = File(
           '../.github/workflows/auditoria-mutacao-recorrente.yml',

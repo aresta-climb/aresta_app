@@ -290,6 +290,111 @@ class OrquestradorSmokePacote {
     }
   }
 
+  /// Audita pureza binária, assinatura (`codesign`) e linkagem (`otool`) do `.ipa` oficial.
+  Future<void> auditarIpaOficial({required File arquivoIpa}) async {
+    stdout.writeln('==> [iOS IPA] Auditando pureza binária, codesign e linkagem do IPA oficial...');
+    final auditoria = AuditorBinarioLoja.auditarIpa(arquivoIpa);
+    if (!auditoria.aprovado) {
+      throw StateError(
+        'Auditoria do IPA oficial reprovada:\n${auditoria.erros.join('\n')}',
+      );
+    }
+
+    final tempDir = await Directory.systemTemp.createTemp('smoke_ios_ipa_ci_');
+    try {
+      await _exigirSucesso('unzip', <String>['-q', arquivoIpa.path, '-d', tempDir.path]);
+      final appExtraido = '${tempDir.path}/Payload/Runner.app';
+      await _exigirSucesso('codesign', <String>['--verify', '--verbose=2', appExtraido]);
+      await _exigirSucesso('otool', <String>['-L', '$appExtraido/Runner']);
+      stdout.writeln('==> [iOS IPA OK] Pureza binária, codesign e otool aprovados.');
+    } finally {
+      if (tempDir.existsSync()) {
+        await tempDir.delete(recursive: true);
+      }
+    }
+  }
+
+  /// Executa a jornada ponta a ponta no iOS Simulator e grava a evidência JSON.
+  Future<void> executarSimuladorIos({
+    required Directory diretorioAppSimulador,
+    required String pacote,
+    Directory? diretorioSimbolos,
+    File? arquivoSaidaEvidencia,
+    bool? auditoriaIpaAprovada,
+  }) async {
+    stdout.writeln('==> [iOS Simulator] Executando jornada ponta a ponta no iOS Simulator...');
+    final token = _gerarTokenEfemero();
+    final servidor = await ServidorSmokeCi.iniciar(tokenEsperado: token);
+    try {
+      await _executorProcesso('xcrun', <String>['simctl', 'terminate', 'booted', pacote]);
+      await _executorProcesso('xcrun', <String>['simctl', 'uninstall', 'booted', pacote]);
+      await _exigirSucesso('xcrun', <String>[
+        'simctl',
+        'install',
+        'booted',
+        diretorioAppSimulador.path,
+      ]);
+
+      final futuroRelatorio = servidor.aguardarRelatorio(timeout: timeoutJornada);
+      await _exigirSucesso(
+        'xcrun',
+        <String>['simctl', 'launch', 'booted', pacote],
+        ambiente: <String, String>{
+          ...Platform.environment,
+          'SIMCTL_CHILD_ARESTA_SMOKE_SERVER': servidor.uriLocalHost.toString(),
+          'SIMCTL_CHILD_ARESTA_SMOKE_TOKEN': token,
+        },
+      );
+
+      Map<String, dynamic> relatorio;
+      try {
+        relatorio = await futuroRelatorio;
+      } catch (e) {
+        final logsSim = await _executorProcesso('xcrun', <String>[
+          'simctl',
+          'spawn',
+          'booted',
+          'log',
+          'show',
+          '--last',
+          '2m',
+          '--predicate',
+          'process == "Runner"',
+        ]);
+        throw StateError(
+          'Timeout/falha aguardando relatório do smoke iOS: $e\n'
+          'Logs do Simulator:\n${_ultimasLinhas(logsSim.stdout, 120)}',
+        );
+      }
+
+      if (relatorio['sucesso'] != true) {
+        final textoErros = (relatorio['erros'] as List<dynamic>? ?? const <dynamic>[])
+            .join('\n---\n');
+        final desofuscado = await _tentarSimbolizar(textoErros, diretorioSimbolos);
+        throw StateError(
+          'Jornada de smoke iOS reprovada!\nEtapas concluídas: ${relatorio['etapas']}\n'
+          'Erros:\n$desofuscado',
+        );
+      }
+
+      if (arquivoSaidaEvidencia != null) {
+        await arquivoSaidaEvidencia.parent.create(recursive: true);
+        await arquivoSaidaEvidencia.writeAsString(
+          const JsonEncoder.withIndent('  ').convert(<String, dynamic>{
+            'plataforma': 'ios',
+            'pacote': pacote,
+            'auditoriaIpaAprovada': ?auditoriaIpaAprovada,
+            'jornadaSmoke': relatorio,
+          }),
+        );
+      }
+      stdout.writeln('==> [iOS OK] Jornada concluída: ${relatorio['etapas']}');
+    } finally {
+      await _executorProcesso('xcrun', <String>['simctl', 'terminate', 'booted', pacote]);
+      await servidor.encerrar();
+    }
+  }
+
   /// Executa auditoria do `.ipa` oficial (`codesign` + `otool`) e jornada completa no iOS Simulator.
   Future<void> executarIos({
     required File arquivoIpa,
@@ -298,97 +403,14 @@ class OrquestradorSmokePacote {
     Directory? diretorioSimbolos,
     File? arquivoSaidaEvidencia,
   }) async {
-    stdout.writeln('==> [iOS 1/2] Auditando pureza binária, codesign e linkagem do IPA oficial...');
-    final auditoria = AuditorBinarioLoja.auditarIpa(arquivoIpa);
-    if (!auditoria.aprovado) {
-      throw StateError(
-        'Auditoria do IPA oficial reprovada:\n${auditoria.erros.join('\n')}',
-      );
-    }
-
-    final tempDir = await Directory.systemTemp.createTemp('smoke_ios_ci_');
-    try {
-      await _exigirSucesso('unzip', <String>['-q', arquivoIpa.path, '-d', tempDir.path]);
-      final appExtraido = '${tempDir.path}/Payload/Runner.app';
-      await _exigirSucesso('codesign', <String>['--verify', '--verbose=2', appExtraido]);
-      await _exigirSucesso('otool', <String>['-L', '$appExtraido/Runner']);
-
-      stdout.writeln('==> [iOS 2/2] Executando jornada ponta a ponta no iOS Simulator...');
-      final token = _gerarTokenEfemero();
-      final servidor = await ServidorSmokeCi.iniciar(tokenEsperado: token);
-      try {
-        await _executorProcesso('xcrun', <String>['simctl', 'terminate', 'booted', pacote]);
-        await _executorProcesso('xcrun', <String>['simctl', 'uninstall', 'booted', pacote]);
-        await _exigirSucesso('xcrun', <String>[
-          'simctl',
-          'install',
-          'booted',
-          diretorioAppSimulador.path,
-        ]);
-
-        final futuroRelatorio = servidor.aguardarRelatorio(timeout: timeoutJornada);
-        await _exigirSucesso(
-          'xcrun',
-          <String>['simctl', 'launch', 'booted', pacote],
-          ambiente: <String, String>{
-            ...Platform.environment,
-            'SIMCTL_CHILD_ARESTA_SMOKE_SERVER': servidor.uriLocalHost.toString(),
-            'SIMCTL_CHILD_ARESTA_SMOKE_TOKEN': token,
-          },
-        );
-
-        Map<String, dynamic> relatorio;
-        try {
-          relatorio = await futuroRelatorio;
-        } catch (e) {
-          final logsSim = await _executorProcesso('xcrun', <String>[
-            'simctl',
-            'spawn',
-            'booted',
-            'log',
-            'show',
-            '--last',
-            '2m',
-            '--predicate',
-            'process == "Runner"',
-          ]);
-          throw StateError(
-            'Timeout/falha aguardando relatório do smoke iOS: $e\n'
-            'Logs do Simulator:\n${_ultimasLinhas(logsSim.stdout, 120)}',
-          );
-        }
-
-        if (relatorio['sucesso'] != true) {
-          final textoErros = (relatorio['erros'] as List<dynamic>? ?? const <dynamic>[])
-              .join('\n---\n');
-          final desofuscado = await _tentarSimbolizar(textoErros, diretorioSimbolos);
-          throw StateError(
-            'Jornada de smoke iOS reprovada!\nEtapas concluídas: ${relatorio['etapas']}\n'
-            'Erros:\n$desofuscado',
-          );
-        }
-
-        if (arquivoSaidaEvidencia != null) {
-          await arquivoSaidaEvidencia.parent.create(recursive: true);
-          await arquivoSaidaEvidencia.writeAsString(
-            const JsonEncoder.withIndent('  ').convert(<String, dynamic>{
-              'plataforma': 'ios',
-              'pacote': pacote,
-              'auditoriaIpaAprovada': true,
-              'jornadaSmoke': relatorio,
-            }),
-          );
-        }
-        stdout.writeln('==> [iOS OK] Jornada concluída: ${relatorio['etapas']}');
-      } finally {
-        await _executorProcesso('xcrun', <String>['simctl', 'terminate', 'booted', pacote]);
-        await servidor.encerrar();
-      }
-    } finally {
-      if (tempDir.existsSync()) {
-        await tempDir.delete(recursive: true);
-      }
-    }
+    await auditarIpaOficial(arquivoIpa: arquivoIpa);
+    await executarSimuladorIos(
+      diretorioAppSimulador: diretorioAppSimulador,
+      pacote: pacote,
+      diretorioSimbolos: diretorioSimbolos,
+      arquivoSaidaEvidencia: arquivoSaidaEvidencia,
+      auditoriaIpaAprovada: true,
+    );
   }
 
   Future<String> _tentarSimbolizar(String stackBruto, Directory? dirSimbolos) async {
@@ -481,6 +503,23 @@ Future<void> main(List<String> args) async {
       diretorioSimbolos: dirSimbolos,
       arquivoSaidaEvidencia: arqSaida,
     );
+  } else if (plataforma == 'ios-ipa') {
+    if (ipa == null) {
+      stderr.writeln('Parâmetro obrigatório para ios-ipa: --ipa');
+      exit(2);
+    }
+    await orq.auditarIpaOficial(arquivoIpa: File(ipa));
+  } else if (plataforma == 'ios-simulador') {
+    if (appSimulador == null) {
+      stderr.writeln('Parâmetro obrigatório para ios-simulador: --app-simulador');
+      exit(2);
+    }
+    await orq.executarSimuladorIos(
+      diretorioAppSimulador: Directory(appSimulador),
+      pacote: pacote,
+      diretorioSimbolos: dirSimbolos,
+      arquivoSaidaEvidencia: arqSaida,
+    );
   } else if (plataforma == 'ios') {
     if (ipa == null || appSimulador == null) {
       stderr.writeln('Parâmetros obrigatórios para ios: --ipa, --app-simulador');
@@ -494,7 +533,9 @@ Future<void> main(List<String> args) async {
       arquivoSaidaEvidencia: arqSaida,
     );
   } else {
-    stderr.writeln('Informe --plataforma android ou --plataforma ios');
+    stderr.writeln(
+      'Informe --plataforma android, ios, ios-ipa ou ios-simulador',
+    );
     exit(2);
   }
 }
