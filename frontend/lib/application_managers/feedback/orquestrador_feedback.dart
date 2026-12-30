@@ -32,6 +32,18 @@ class FeedbackOrchestrator {
   /// disparem processamentos concorrentes dentro da mesma isolate do Flutter.
   static bool _isProcessing = false;
 
+  /// Solicitação pendente de re-drenagem acumulada quando um novo gatilho chega
+  /// enquanto outro ciclo de processamento ainda está em andamento.
+  static _PedidoProcessamentoFila? _reexecucaoPendente;
+
+  /// Indica se um erro representa desconexão real de rede ou status HTTP transitório
+  /// (`408`/`429`/`502`/`503`/`504`), excluindo [TimeoutException] para que travamentos
+  /// prolongados de rede/servidor continuem visíveis no Sentry.
+  static bool ehFalhaTransitoriaSemTimeout(Object erro) {
+    if (erro is TimeoutException) return false;
+    return AppLogger.isFalhaConexaoOuTimeout(erro);
+  }
+
   /// Indica se o serviço de feedback está apto a operar.
   /// Com o Firebase App Check e Remote Config, o serviço é autoconfigurado por padrão.
   static bool get isConfigured {
@@ -68,9 +80,9 @@ class FeedbackOrchestrator {
         workmanager: workmanager,
       );
     } catch (e, st) {
-      if (AppLogger.isFalhaConexaoOuTimeout(e)) {
+      if (ehFalhaTransitoriaSemTimeout(e)) {
         AppLogger.instance.logAviso(
-          '[FeedbackOrchestrator] Falha transitória de rede ao processar fila ($dispatcher): $e',
+          'Fila feedback offline ($dispatcher): $e',
           origem: 'feedback',
           acao: 'falha_transitoria_fila',
         );
@@ -115,8 +127,53 @@ class FeedbackOrchestrator {
     TelemetryService? telemetryService,
     Workmanager? workmanager,
   }) async {
-    if (_isProcessing) return true;
+    final pedidoAtual = _PedidoProcessamentoFila(
+      client: client,
+      getSupportDirectoryOverride: getSupportDirectoryOverride,
+      getDocumentsDirectoryOverride: getDocumentsDirectoryOverride,
+      getTemporaryDirectoryOverride: getTemporaryDirectoryOverride,
+      obterResultadoTokenOverride: obterResultadoTokenOverride,
+      dispatcher: dispatcher,
+      isDebugModeOverride: isDebugModeOverride,
+      telemetryService: telemetryService,
+      workmanager: workmanager,
+    );
+
+    if (_isProcessing) {
+      _reexecucaoPendente = pedidoAtual;
+      return true;
+    }
     _isProcessing = true;
+
+    try {
+      var pedido = pedidoAtual;
+      while (true) {
+        await _executarCicloProcessamento(pedido);
+        final proximo = _reexecucaoPendente;
+        if (proximo == null) {
+          return true;
+        }
+        _reexecucaoPendente = null;
+        pedido = proximo;
+      }
+    } finally {
+      _reexecucaoPendente = null;
+      _isProcessing = false;
+    }
+  }
+
+  static Future<void> _executarCicloProcessamento(
+    _PedidoProcessamentoFila pedido,
+  ) async {
+    final client = pedido.client;
+    final getSupportDirectoryOverride = pedido.getSupportDirectoryOverride;
+    final getDocumentsDirectoryOverride = pedido.getDocumentsDirectoryOverride;
+    final getTemporaryDirectoryOverride = pedido.getTemporaryDirectoryOverride;
+    final obterResultadoTokenOverride = pedido.obterResultadoTokenOverride;
+    final dispatcher = pedido.dispatcher;
+    final isDebugModeOverride = pedido.isDebugModeOverride;
+    final telemetryService = pedido.telemetryService;
+    final workmanager = pedido.workmanager;
 
     final httpClient = client ?? ClienteHttpAresta.instancia;
     final localRepository = FeedbackLocalRepository(
@@ -135,275 +192,269 @@ class FeedbackOrchestrator {
       return AppCheckService.instance.obterResultadoToken(forcarAtualizacao);
     }
 
-    try {
-      await localRepository.performGarbageCollection();
+    await localRepository.performGarbageCollection();
 
-      final pendingTasks = await localRepository.lockAndGetPendingTasks();
-      if (pendingTasks.isEmpty) return true;
+    final pendingTasks = await localRepository.lockAndGetPendingTasks();
+    if (pendingTasks.isEmpty) return;
 
-      final resultadoToken = await obterToken(false);
+    final resultadoToken = await obterToken(false);
 
-      if (!isDebug && resultadoToken.status == StatusTokenAppCheck.falhaRede) {
-        for (final task in pendingTasks) {
-          localRepository.unlockTask(task.processingFile);
-        }
-        await _registrarFilaRetidaSeHouverPendentes(
-          localRepository: localRepository,
-          telemetria: telemetria,
-          dispatcher: dispatcher,
-          status: 'falha_rede',
-          motivoErro: resultadoToken.motivo,
-        );
-        throw const SocketException(
-          'Indisponibilidade transitória de rede ao obter token do App Check',
+    if (!isDebug && resultadoToken.status == StatusTokenAppCheck.falhaRede) {
+      for (final task in pendingTasks) {
+        localRepository.unlockTask(task.processingFile);
+      }
+      await _registrarFilaRetidaSeHouverPendentes(
+        localRepository: localRepository,
+        telemetria: telemetria,
+        dispatcher: dispatcher,
+        status: 'falha_rede',
+        motivoErro: resultadoToken.motivo,
+      );
+      throw const SocketException(
+        'Indisponibilidade transitória de rede ao obter token do App Check',
+      );
+    }
+
+    if (!isDebug &&
+        (resultadoToken.status == StatusTokenAppCheck.naoAtestado ||
+            resultadoToken.status == StatusTokenAppCheck.erroInesperado)) {
+      final ehNaoAtestado =
+          resultadoToken.status == StatusTokenAppCheck.naoAtestado;
+      final statusDespacho =
+          ehNaoAtestado ? 'bloqueado_atestacao' : 'erro_atestacao';
+      if (ehNaoAtestado) {
+        AppLogger.instance.logAviso(
+          'Feedback retido (${pendingTasks.length}): dispositivo sem suporte ($dispatcher)',
+          origem: 'feedback',
+          acao: 'despacho_retido_sem_atestacao',
         );
       }
-
-      if (!isDebug &&
-          (resultadoToken.status == StatusTokenAppCheck.naoAtestado ||
-              resultadoToken.status == StatusTokenAppCheck.erroInesperado)) {
-        final ehNaoAtestado =
-            resultadoToken.status == StatusTokenAppCheck.naoAtestado;
-        final statusDespacho =
-            ehNaoAtestado ? 'bloqueado_atestacao' : 'erro_atestacao';
-        if (ehNaoAtestado) {
-          AppLogger.instance.logAviso(
-            '[FeedbackOrchestrator] Retendo ${pendingTasks.length} feedback(s) na fila: dispositivo não atestado pelo App Check ($dispatcher).',
-            origem: 'feedback',
-            acao: 'despacho_retido_sem_atestacao',
-          );
-        }
-        for (final task in pendingTasks) {
-          localRepository.unlockTask(task.processingFile);
-          await telemetria.logAcaoFeedback(
-            'despacho_feedback',
-            status: statusDespacho,
-            dispatcher: dispatcher,
-            tipoFeedback: task.metadata.tipoFeedback.valor,
-            idCroqui: task.metadata.croquiId,
-            motivoErro: resultadoToken.motivo,
-          );
-        }
-        await _registrarFilaRetidaSeHouverPendentes(
-          localRepository: localRepository,
-          telemetria: telemetria,
-          dispatcher: dispatcher,
-          status: statusDespacho,
-          motivoErro: resultadoToken.motivo,
-        );
-        return true;
-      }
-
-      var appCheckTokenAtual = resultadoToken.token;
-      String? statusRetencaoNaoTransitoria;
-      String? motivoRetencaoNaoTransitoria;
-
-      final docsDir = getDocumentsDirectoryOverride != null
-          ? await getDocumentsDirectoryOverride()
-          : await getApplicationDocumentsDirectory();
-
-      for (var i = 0; i < pendingTasks.length; i++) {
-        final task = pendingTasks[i];
-        File? indiceFile;
-        File? croquiFile;
-
-        if (docsDir.existsSync()) {
-          final fileIndice = File('${docsDir.path}/indice.binarypb');
-          if (fileIndice.existsSync()) {
-            indiceFile = fileIndice;
-          }
-
-          final metadataMap =
-              task.jsonContent['metadata'] as Map<String, dynamic>? ?? {};
-          final croquiId =
-              (metadataMap['croqui_id'] ?? metadataMap['croquiId']) as String?;
-          if (croquiId != null && croquiId.isNotEmpty) {
-            croquiFile = await _resolverArquivoCroquiLocal(
-              docsDir: docsDir,
-              croquiId: croquiId,
-              metadataMap: metadataMap,
-              getTemporaryDirectoryOverride: getTemporaryDirectoryOverride,
-            );
-          }
-        }
-
-        try {
-          if (isDebug && appCheckTokenAtual == null) {
-            AppLogger.instance.logInfo(
-              '📝 [DEBUG MOCK] Feedback concluído localmente (App Check não registrado em dev):\n'
-              '   Descrição: ${task.description}\n'
-              '   Metadados: ${task.metadata}\n'
-              '   Dispatcher: $dispatcher',
-            );
-          } else {
-            await _enviarTarefaComRede(
-              httpClient: httpClient,
-              edgeFunctionUrl: edgeFunctionUrl,
-              appCheckToken: appCheckTokenAtual,
-              task: task,
-              dispatcher: dispatcher,
-              indiceFile: indiceFile,
-              croquiFile: croquiFile,
-            );
-          }
-
-          localRepository.completeTask(task);
-
-          await telemetria.logAcaoFeedback(
-            'despacho_feedback',
-            status: 'sucesso',
-            dispatcher: dispatcher,
-            tipoFeedback: task.metadata.tipoFeedback.valor,
-            idCroqui: task.metadata.croquiId,
-          );
-        } catch (e, st) {
-          if (e is ExcecaoHttpFeedback &&
-              (e.codigoStatusHttp == 401 || e.codigoStatusHttp == 403)) {
-            final resultadoRenovacao = await obterToken(true);
-            if (resultadoRenovacao.status == StatusTokenAppCheck.falhaRede) {
-              await _registrarFalhaEDestravarRestantes(
-                localRepository: localRepository,
-                telemetria: telemetria,
-                pendingTasks: pendingTasks,
-                indiceInicial: i,
-                dispatcher: dispatcher,
-                erro: e,
-                statusRetencao: 'falha_rede',
-              );
-              throw const SocketException(
-                'Indisponibilidade transitória de rede ao renovar token do App Check',
-              );
-            }
-
-            if (resultadoRenovacao.status == StatusTokenAppCheck.obtido) {
-              appCheckTokenAtual = resultadoRenovacao.token;
-              try {
-                await _enviarTarefaComRede(
-                  httpClient: httpClient,
-                  edgeFunctionUrl: edgeFunctionUrl,
-                  appCheckToken: appCheckTokenAtual,
-                  task: task,
-                  dispatcher: dispatcher,
-                  indiceFile: indiceFile,
-                  croquiFile: croquiFile,
-                );
-                localRepository.completeTask(task);
-                await telemetria.logAcaoFeedback(
-                  'despacho_feedback',
-                  status: 'sucesso',
-                  dispatcher: dispatcher,
-                  tipoFeedback: task.metadata.tipoFeedback.valor,
-                  idCroqui: task.metadata.croquiId,
-                );
-                continue;
-              } catch (erroRetry, stRetry) {
-                if (erroRetry is! ExcecaoHttpFeedback ||
-                    (erroRetry.codigoStatusHttp != 401 &&
-                        erroRetry.codigoStatusHttp != 403)) {
-                  await _registrarFalhaEDestravarRestantes(
-                    localRepository: localRepository,
-                    telemetria: telemetria,
-                    pendingTasks: pendingTasks,
-                    indiceInicial: i,
-                    dispatcher: dispatcher,
-                    erro: erroRetry,
-                  );
-                  rethrow;
-                }
-                localRepository.unlockTask(task.processingFile);
-                AppLogger.instance.logError(
-                  '[FeedbackOrchestrator] Feedback rejeitado por atestação (${erroRetry.codigoStatusHttp}) em $dispatcher após renovação forçada. Preservando na fila.',
-                  error: erroRetry,
-                  stackTrace: stRetry,
-                );
-                await telemetria.logAcaoFeedback(
-                  'despacho_feedback',
-                  status: 'rejeitado_atestacao',
-                  dispatcher: dispatcher,
-                  tipoFeedback: task.metadata.tipoFeedback.valor,
-                  idCroqui: task.metadata.croquiId,
-                  motivoErro: erroRetry.toString(),
-                );
-                statusRetencaoNaoTransitoria = 'rejeitado_atestacao';
-                motivoRetencaoNaoTransitoria = erroRetry.toString();
-                continue;
-              }
-            }
-
-            localRepository.unlockTask(task.processingFile);
-            AppLogger.instance.logError(
-              '[FeedbackOrchestrator] Feedback rejeitado por atestação (${e.codigoStatusHttp}) em $dispatcher e renovação não gerou token válido (${resultadoRenovacao.status.name}). Preservando na fila.',
-              error: e,
-              stackTrace: st,
-            );
-            final motivoFinal = resultadoRenovacao.motivo ?? e.toString();
-            await telemetria.logAcaoFeedback(
-              'despacho_feedback',
-              status: 'rejeitado_atestacao',
-              dispatcher: dispatcher,
-              tipoFeedback: task.metadata.tipoFeedback.valor,
-              idCroqui: task.metadata.croquiId,
-              motivoErro: motivoFinal,
-            );
-            statusRetencaoNaoTransitoria = 'rejeitado_atestacao';
-            motivoRetencaoNaoTransitoria = motivoFinal;
-            continue;
-          }
-
-          if (e is ExcecaoHttpFeedback &&
-              (e.codigoStatusHttp == 400 || e.codigoStatusHttp == 422)) {
-            localRepository.unlockTask(task.processingFile);
-            AppLogger.instance.logError(
-              '[FeedbackOrchestrator] Quebra de contrato (${e.codigoStatusHttp}) ao enviar feedback ($dispatcher). Preservando tarefa na fila.',
-              error: e,
-              stackTrace: st,
-            );
-            await telemetria.logAcaoFeedback(
-              'despacho_feedback',
-              status: 'erro_contrato',
-              dispatcher: dispatcher,
-              tipoFeedback: task.metadata.tipoFeedback.valor,
-              idCroqui: task.metadata.croquiId,
-              motivoErro: e.toString(),
-            );
-            statusRetencaoNaoTransitoria = 'erro_contrato';
-            motivoRetencaoNaoTransitoria = e.toString();
-            continue;
-          }
-
-          await _registrarFalhaEDestravarRestantes(
-            localRepository: localRepository,
-            telemetria: telemetria,
-            pendingTasks: pendingTasks,
-            indiceInicial: i,
-            dispatcher: dispatcher,
-            erro: e,
-          );
-          rethrow;
-        }
-      }
-
-      final pendentesRestantes = await localRepository.contarPendentes();
-      if (pendentesRestantes == 0) {
-        if (dispatcher != 'work_manager') {
-          await FeedbackQueueService(
-            workmanager: workmanager,
-          ).cancelarAgendamento();
-        }
-      } else {
+      for (final task in pendingTasks) {
+        localRepository.unlockTask(task.processingFile);
         await telemetria.logAcaoFeedback(
-          'fila_pendente_retida',
+          'despacho_feedback',
+          status: statusDespacho,
           dispatcher: dispatcher,
-          status: statusRetencaoNaoTransitoria ?? 'pendente_retentativa',
-          motivoErro: motivoRetencaoNaoTransitoria,
-          detalhe: '$pendentesRestantes',
-          qtdPendentes: pendentesRestantes,
+          tipoFeedback: task.metadata.tipoFeedback.valor,
+          idCroqui: task.metadata.croquiId,
+          motivoErro: resultadoToken.motivo,
         );
       }
+      await _registrarFilaRetidaSeHouverPendentes(
+        localRepository: localRepository,
+        telemetria: telemetria,
+        dispatcher: dispatcher,
+        status: statusDespacho,
+        motivoErro: resultadoToken.motivo,
+      );
+      return;
+    }
 
-      return true;
-    } finally {
-      _isProcessing = false;
+    var appCheckTokenAtual = resultadoToken.token;
+    String? statusRetencaoNaoTransitoria;
+    String? motivoRetencaoNaoTransitoria;
+
+    final docsDir = getDocumentsDirectoryOverride != null
+        ? await getDocumentsDirectoryOverride()
+        : await getApplicationDocumentsDirectory();
+
+    for (var i = 0; i < pendingTasks.length; i++) {
+      final task = pendingTasks[i];
+      File? indiceFile;
+      File? croquiFile;
+
+      if (docsDir.existsSync()) {
+        final fileIndice = File('${docsDir.path}/indice.binarypb');
+        if (fileIndice.existsSync()) {
+          indiceFile = fileIndice;
+        }
+
+        final metadataMap =
+            task.jsonContent['metadata'] as Map<String, dynamic>? ?? {};
+        final croquiId =
+            (metadataMap['croqui_id'] ?? metadataMap['croquiId']) as String?;
+        if (croquiId != null && croquiId.isNotEmpty) {
+          croquiFile = await _resolverArquivoCroquiLocal(
+            docsDir: docsDir,
+            croquiId: croquiId,
+            metadataMap: metadataMap,
+            getTemporaryDirectoryOverride: getTemporaryDirectoryOverride,
+          );
+        }
+      }
+
+      try {
+        if (isDebug && appCheckTokenAtual == null) {
+          AppLogger.instance.logInfo(
+            '📝 [DEBUG MOCK] Feedback concluído localmente (App Check não registrado em dev):\n'
+            '   Descrição: ${task.description}\n'
+            '   Metadados: ${task.metadata}\n'
+            '   Dispatcher: $dispatcher',
+          );
+        } else {
+          await _enviarTarefaComRede(
+            httpClient: httpClient,
+            edgeFunctionUrl: edgeFunctionUrl,
+            appCheckToken: appCheckTokenAtual,
+            task: task,
+            dispatcher: dispatcher,
+            indiceFile: indiceFile,
+            croquiFile: croquiFile,
+          );
+        }
+
+        localRepository.completeTask(task);
+
+        await telemetria.logAcaoFeedback(
+          'despacho_feedback',
+          status: 'sucesso',
+          dispatcher: dispatcher,
+          tipoFeedback: task.metadata.tipoFeedback.valor,
+          idCroqui: task.metadata.croquiId,
+        );
+      } catch (e, st) {
+        if (e is ExcecaoHttpFeedback &&
+            (e.codigoStatusHttp == 401 || e.codigoStatusHttp == 403)) {
+          final resultadoRenovacao = await obterToken(true);
+          if (resultadoRenovacao.status == StatusTokenAppCheck.falhaRede) {
+            await _registrarFalhaEDestravarRestantes(
+              localRepository: localRepository,
+              telemetria: telemetria,
+              pendingTasks: pendingTasks,
+              indiceInicial: i,
+              dispatcher: dispatcher,
+              erro: e,
+              statusRetencao: 'falha_rede',
+            );
+            throw const SocketException(
+              'Indisponibilidade transitória de rede ao renovar token do App Check',
+            );
+          }
+
+          if (resultadoRenovacao.status == StatusTokenAppCheck.obtido) {
+            appCheckTokenAtual = resultadoRenovacao.token;
+            try {
+              await _enviarTarefaComRede(
+                httpClient: httpClient,
+                edgeFunctionUrl: edgeFunctionUrl,
+                appCheckToken: appCheckTokenAtual,
+                task: task,
+                dispatcher: dispatcher,
+                indiceFile: indiceFile,
+                croquiFile: croquiFile,
+              );
+              localRepository.completeTask(task);
+              await telemetria.logAcaoFeedback(
+                'despacho_feedback',
+                status: 'sucesso',
+                dispatcher: dispatcher,
+                tipoFeedback: task.metadata.tipoFeedback.valor,
+                idCroqui: task.metadata.croquiId,
+              );
+              continue;
+            } catch (erroRetry, stRetry) {
+              if (erroRetry is! ExcecaoHttpFeedback ||
+                  (erroRetry.codigoStatusHttp != 401 &&
+                      erroRetry.codigoStatusHttp != 403)) {
+                await _registrarFalhaEDestravarRestantes(
+                  localRepository: localRepository,
+                  telemetria: telemetria,
+                  pendingTasks: pendingTasks,
+                  indiceInicial: i,
+                  dispatcher: dispatcher,
+                  erro: erroRetry,
+                );
+                rethrow;
+              }
+              localRepository.unlockTask(task.processingFile);
+              AppLogger.instance.logError(
+                '[FeedbackOrchestrator] Feedback rejeitado por atestação (${erroRetry.codigoStatusHttp}) em $dispatcher após renovação forçada. Preservando na fila.',
+                error: erroRetry,
+                stackTrace: stRetry,
+              );
+              await telemetria.logAcaoFeedback(
+                'despacho_feedback',
+                status: 'rejeitado_atestacao',
+                dispatcher: dispatcher,
+                tipoFeedback: task.metadata.tipoFeedback.valor,
+                idCroqui: task.metadata.croquiId,
+                motivoErro: erroRetry.toString(),
+              );
+              statusRetencaoNaoTransitoria = 'rejeitado_atestacao';
+              motivoRetencaoNaoTransitoria = erroRetry.toString();
+              continue;
+            }
+          }
+
+          localRepository.unlockTask(task.processingFile);
+          AppLogger.instance.logError(
+            '[FeedbackOrchestrator] Feedback rejeitado por atestação (${e.codigoStatusHttp}) em $dispatcher e renovação não gerou token válido (${resultadoRenovacao.status.name}). Preservando na fila.',
+            error: e,
+            stackTrace: st,
+          );
+          final motivoFinal = resultadoRenovacao.motivo ?? e.toString();
+          await telemetria.logAcaoFeedback(
+            'despacho_feedback',
+            status: 'rejeitado_atestacao',
+            dispatcher: dispatcher,
+            tipoFeedback: task.metadata.tipoFeedback.valor,
+            idCroqui: task.metadata.croquiId,
+            motivoErro: motivoFinal,
+          );
+          statusRetencaoNaoTransitoria = 'rejeitado_atestacao';
+          motivoRetencaoNaoTransitoria = motivoFinal;
+          continue;
+        }
+
+        if (e is ExcecaoHttpFeedback &&
+            (e.codigoStatusHttp == 400 || e.codigoStatusHttp == 422)) {
+          localRepository.unlockTask(task.processingFile);
+          AppLogger.instance.logError(
+            '[FeedbackOrchestrator] Quebra de contrato (${e.codigoStatusHttp}) ao enviar feedback ($dispatcher). Preservando tarefa na fila.',
+            error: e,
+            stackTrace: st,
+          );
+          await telemetria.logAcaoFeedback(
+            'despacho_feedback',
+            status: 'erro_contrato',
+            dispatcher: dispatcher,
+            tipoFeedback: task.metadata.tipoFeedback.valor,
+            idCroqui: task.metadata.croquiId,
+            motivoErro: e.toString(),
+          );
+          statusRetencaoNaoTransitoria = 'erro_contrato';
+          motivoRetencaoNaoTransitoria = e.toString();
+          continue;
+        }
+
+        await _registrarFalhaEDestravarRestantes(
+          localRepository: localRepository,
+          telemetria: telemetria,
+          pendingTasks: pendingTasks,
+          indiceInicial: i,
+          dispatcher: dispatcher,
+          erro: e,
+        );
+        rethrow;
+      }
+    }
+
+    final pendentesRestantes = await localRepository.contarPendentes();
+    if (pendentesRestantes == 0) {
+      if (dispatcher != 'work_manager') {
+        await FeedbackQueueService(
+          workmanager: workmanager,
+        ).cancelarAgendamento();
+      }
+    } else {
+      await telemetria.logAcaoFeedback(
+        'fila_pendente_retida',
+        dispatcher: dispatcher,
+        status: statusRetencaoNaoTransitoria ?? 'pendente_retentativa',
+        motivoErro: motivoRetencaoNaoTransitoria,
+        detalhe: '$pendentesRestantes',
+        qtdPendentes: pendentesRestantes,
+      );
     }
   }
 
@@ -532,4 +583,29 @@ class FeedbackOrchestrator {
 
     return null;
   }
+}
+
+class _PedidoProcessamentoFila {
+  final ClienteHttpAresta? client;
+  final Future<Directory> Function()? getSupportDirectoryOverride;
+  final Future<Directory> Function()? getDocumentsDirectoryOverride;
+  final Future<Directory> Function()? getTemporaryDirectoryOverride;
+  final Future<ResultadoTokenAppCheck> Function([bool forcarAtualizacao])?
+  obterResultadoTokenOverride;
+  final String dispatcher;
+  final bool? isDebugModeOverride;
+  final TelemetryService? telemetryService;
+  final Workmanager? workmanager;
+
+  const _PedidoProcessamentoFila({
+    this.client,
+    this.getSupportDirectoryOverride,
+    this.getDocumentsDirectoryOverride,
+    this.getTemporaryDirectoryOverride,
+    this.obterResultadoTokenOverride,
+    required this.dispatcher,
+    this.isDebugModeOverride,
+    this.telemetryService,
+    this.workmanager,
+  });
 }

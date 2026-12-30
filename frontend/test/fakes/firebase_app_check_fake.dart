@@ -31,11 +31,15 @@ class FirebaseAppCheckFake extends Fake implements FirebaseAppCheck {
   /// Exceção determinística lançada ao invocar [getToken], quando configurada.
   Object? erroNoGetToken;
 
+  /// Callback opcional para controlar assincronamente [getToken] em testes (ex.: `Completer`).
+  Future<String?> Function(bool? forceRefresh)? aoObterToken;
+
   /// Cria uma instância determinística de [FirebaseAppCheckFake].
   FirebaseAppCheckFake({
     this.tokenParaRetornar = 'fake-jwt-app-check-token',
     this.erroNoActivate,
     this.erroNoGetToken,
+    this.aoObterToken,
   });
 
   @override
@@ -60,6 +64,10 @@ class FirebaseAppCheckFake extends Fake implements FirebaseAppCheck {
   Future<String?> getToken([bool? forceRefresh]) async {
     totalChamadasGetToken++;
     ultimoForceRefresh = forceRefresh;
+    final callback = aoObterToken;
+    if (callback != null) {
+      return callback(forceRefresh);
+    }
     final erro = erroNoGetToken;
     if (erro != null) {
       throw erro;

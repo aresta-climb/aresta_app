@@ -6,26 +6,26 @@ Define os padrões de segurança, integridade criptográfica e transporte de dia
 ## Requirements
 
 ### Requirement: Geração e Envio do Token do App Check
-O aplicativo móvel DEVE (MUST) avaliar a atestação do dispositivo via Firebase App Check antes de despachar qualquer feedback, classificando o resultado via allowlist estrita em `obtido`, `falhaRede`, `naoAtestado` ou `erroInesperado`, e anexar o token válido no cabeçalho HTTP `X-Firebase-AppCheck`.
+O aplicativo móvel DEVE (MUST) obter o token de atestação do dispositivo via Firebase App Check exclusivamente na etapa de despacho em segundo plano/orquestrador (nunca bloqueando o empacotamento local nem o `SnackBar` de confirmação), aplicando cache em memória pelo TTL do JWT, single-flight para chamadas concorrentes e timeout explícito (`15s`), classificando o resultado via allowlist cirúrgica em `obtido`, `falhaRede`, `naoAtestado` ou `erroInesperado`, e anexar o token válido no cabeçalho HTTP `X-Firebase-AppCheck`.
 
-#### Scenario: Anexo do token do App Check em compilações de release
+#### Scenario: Anexo do token do App Check em compilações de release com cache em memória e single-flight
 - **WHEN** o aplicativo processa o envio de um feedback pendente em modo de release e a avaliação de integridade resulta em `obtido`
-- **THEN** o aplicativo solicita o token do App Check via Play Integrity (Android) ou App Attest (iOS) e o inclui no cabeçalho `X-Firebase-AppCheck` da requisição multipart POST para a rota `app-feedback`.
+- **THEN** o aplicativo reutiliza o token JWT válido em cache de memória enquanto não atingir a margem de expiração (evitando chamadas repetidas ao Play Integrity/App Attest durante a vida da instância), unifica chamadas concorrentes via single-flight e inclui o token no cabeçalho `X-Firebase-AppCheck` da requisição multipart POST para a rota `app-feedback`.
 
 #### Scenario: Transmissão sem chaves estáticas de API
 - **WHEN** o serviço de rede de feedback executa a requisição HTTP POST
 - **THEN** a requisição NÃO DEVE incluir o cabeçalho `x-api-key` ou qualquer segredo estático injetado em tempo de compilação.
 
-#### Scenario: Classificação de falha transitória de rede na atestação
-- **WHEN** a obtenção do token do App Check falha por indisponibilidade de rede, timeout ou erro transitório explicitamente listado na allowlist (`NETWORK_ERROR`, `GOOGLE_SERVER_UNAVAILABLE`, `CANNOT_BIND_TO_SERVICE`, `TOO_MANY_REQUESTS`, `Too many attempts`)
-- **THEN** o serviço retorna o estado `falhaRede` e registra apenas aviso contextual estruturado (`logAviso`).
+#### Scenario: Classificação de aparelho comprovadamente offline na atestação
+- **WHEN** a obtenção do token do App Check falha por ausência confirmada de rede/DNS no aparelho (`SocketException`, `Unable to resolve host`, `Network is unreachable`, `NETWORK_ERROR`)
+- **THEN** o serviço retorna o estado `falhaRede` e registra aviso contextual curto (`logAviso`) preservando o erro no início da mensagem para visibilidade no GA4.
 
-#### Scenario: Classificação de recusa de integridade ou ausência de Play Services
-- **WHEN** a obtenção do token do App Check falha por erro explicitamente listado na allowlist de incompatibilidade/recusa de integridade (ausência ou desatualização de Google Play Services/Play Store, `App attestation failed` ou plataforma sem suporte a App Attest, excluindo erros HTTP `403` genéricos)
-- **THEN** o serviço retorna o estado `naoAtestado` e registra apenas aviso contextual estruturado (`logAviso`), sem reportar falso positivo no Sentry ou Crashlytics.
+#### Scenario: Classificação de ausência explícita de Google Play Services ou App Attest
+- **WHEN** a obtenção do token do App Check falha por incompatibilidade explícita de plataforma (`PLAY_SERVICES_NOT_FOUND`, `PLAY_STORE_NOT_FOUND`, `PLAY_SERVICES_VERSION_OUTDATED`, `PLAY_STORE_VERSION_OUTDATED`, `PLAY_STORE_ACCOUNT_NOT_FOUND`, `APP_ATTEST_NOT_SUPPORTED`, `DEVICE_NOT_SUPPORTED`)
+- **THEN** o serviço retorna o estado `naoAtestado` e registra aviso contextual curto (`logAviso`), sem reportar falso positivo no Sentry ou Crashlytics.
 
-#### Scenario: Erro inesperado ou token vazio fora da allowlist do App Check
-- **WHEN** a obtenção do token do App Check retorna token nulo/vazio ou lança qualquer exceção que NÃO pertença às allowlists de `falhaRede` ou `naoAtestado`
+#### Scenario: Erro real, timeout ou falha fora da allowlist cirúrgica do App Check
+- **WHEN** a obtenção do token do App Check excede o timeout (`15s`), retorna token nulo/vazio ou lança qualquer exceção fora das allowlists cirúrgicas de offline ou ausência de GMS (incluindo `Too many attempts`, `TOO_MANY_REQUESTS`, `App attestation failed`, `Error while calling the backend`, `GOOGLE_SERVER_UNAVAILABLE`, `CANNOT_BIND_TO_SERVICE` ou `HTTP 403`)
 - **THEN** o serviço DEVE classificar o resultado como `erroInesperado` e registrar erro estruturado com `StackTrace` completo (`logError`) no Sentry e no Crashlytics.
 
 ### Requirement: Resolução Dinâmica de Endpoint com Fallback Offline
@@ -150,32 +150,27 @@ Em compilações oficiais de release, após um feedback ser aceito e persistido 
 - **WHEN** o Garbage Collection da fila local encontra arquivos de feedback pendentes com idade igual ou superior a 90 dias
 - **THEN** o repositório local DEVE remover os arquivos expirados para evitar crescimento ilimitado em disco e registrar `logAviso` estruturado indicando a expiração.
 
-### Requirement: Comunicação Transparente ao Usuário em Sistemas Sem Suporte a Atestação
-Quando o usuário submeter um feedback em compilação oficial de release, o aplicativo DEVE (MUST) verificar previamente o estado de atestação do dispositivo, bloqueando o enfileiramento com aviso vermelho apenas quando a allowlist confirmar `naoAtestado`, e preservando o enfileiramento tanto offline (`falhaRede`) quanto em falhas inesperadas (`erroInesperado`).
+### Requirement: Empacotamento Local Imediato e Confirmação Instantânea na Interface
+Quando o usuário confirmar o envio de um feedback, o aplicativo DEVE (MUST) ocultar a folha, empacotar e persistir os metadados e a captura na fila local em disco (com agendamento do `WorkManager`) e exibir imediatamente o `SnackBar` de confirmação sem realizar nenhuma chamada de rede ou consulta bloqueante ao App Check antes da confirmação visual.
 
-#### Scenario: Submissão online em sistema modificado sem suporte a atestação
-- **WHEN** o usuário confirma o envio de feedback em modo de release oficial e o serviço de integridade retorna deterministicamente `naoAtestado` pela allowlist
-- **THEN** o aplicativo NÃO DEVE enfileirar a tarefa no disco local
-- **AND** DEVE exibir um `SnackBar` vermelho traduzido no idioma ativo informando que a verificação automática de segurança não está disponível naquele sistema e orientando o envio pelos canais da comunidade, registrando telemetria com ação `bloqueado_atestacao`.
+#### Scenario: Submissão sem bloqueio de rede na interface
+- **WHEN** o usuário confirma o envio de feedback independentemente da latência do Play Integrity/App Check ou do estado da conexão
+- **THEN** o aplicativo empacota e persiste o relato na fila local em disco, exibe imediatamente o `SnackBar` padrão de recebimento e dispara o despacho imediato de forma assíncrona em segundo plano (`foreground_imediato`).
 
-#### Scenario: Submissão sem sinal de internet (escalador offline na rocha)
-- **WHEN** o usuário confirma o envio de feedback em modo de release oficial enquanto está sem conexão de rede (`falhaRede`)
-- **THEN** o aplicativo DEVE persistir normalmente o feedback e a captura de tela na fila local e exibir o `SnackBar` padrão de recebimento para despacho posterior quando houver conectividade.
-
-#### Scenario: Submissão com erro inesperado do App Check fora da allowlist
-- **WHEN** o usuário confirma o envio de feedback em modo de release oficial e o serviço de integridade retorna `erroInesperado` (já reportado ao Sentry)
-- **THEN** o aplicativo DEVE persistir normalmente o feedback e a captura de tela na fila local e exibir o `SnackBar` padrão de recebimento para tentativa posterior sem perder o relato digitado.
-
-### Requirement: Envio Imediato em Primeiro Plano com Contingência em Segundo Plano e Retomada de Ciclo de Vida
-Após persistir um feedback aceito na fila local, o aplicativo DEVE (MUST) agendar a tarefa única de contingência no `WorkManager`, disparar imediatamente o envio em primeiro plano sem bloquear a interface, cancelar o agendamento pendente quando a fila esvaziar e drenar a fila ao retornar ao primeiro plano (`resumed`).
+### Requirement: Envio Imediato em Primeiro Plano com Contingência em Segundo Plano, Re-drenagem e Retomada de Ciclo de Vida
+Após persistir um feedback aceito na fila local, o aplicativo DEVE (MUST) agendar a tarefa única de contingência no `WorkManager`, disparar imediatamente o envio em primeiro plano sem bloquear a interface, re-drenar automaticamente a fila caso novo disparo chegue durante um processamento em andamento, cancelar o agendamento pendente quando a fila esvaziar e drenar a fila ao retornar ao primeiro plano (`resumed`).
 
 #### Scenario: Envio imediato bem-sucedido cancela tarefa redundante do WorkManager
 - **WHEN** o usuário submete um feedback aceito com conectividade ativa e o despacho imediato em primeiro plano (`foreground_imediato`) entrega com `HTTP 2xx` deixando a fila local vazia
 - **THEN** o aplicativo DEVE remover os arquivos entregues e cancelar a tarefa única pendente do `WorkManager` para evitar inicialização redundante em segundo plano.
 
-#### Scenario: Retentativa nativa do WorkManager por retorno booleano em falha transitória
-- **WHEN** a execução em segundo plano da fila falha por erro transitório de rede ou servidor (`SocketException`, timeout, `HTTP 408`/`429`/`5xx`)
-- **THEN** o despachante de segundo plano DEVE retornar `false` (sem lançar exceção não capturada) para que o `WorkManager` agende `Result.retry()` com backoff exponencial.
+#### Scenario: Novo disparo durante processamento em andamento re-drena a fila automaticamente
+- **WHEN** um novo feedback é submetido enquanto outro ciclo do orquestrador ainda está em execução
+- **THEN** o orquestrador DEVE registrar a pendência de re-execução e varrer novamente a fila ao concluir o ciclo atual sem descartar o novo disparo.
+
+#### Scenario: Retentativa nativa do WorkManager por retorno booleano em falha transitória ou timeout
+- **WHEN** a execução em segundo plano da fila falha por desconexão real de rede, status transitório (`HTTP 408`/`429`/`5xx`) ou `TimeoutException`
+- **THEN** o despachante de segundo plano DEVE retornar `false` (sem lançar exceção não capturada) para que o `WorkManager` agende `Result.retry()` com backoff exponencial, registrando `logError` no Sentry para `TimeoutException` e `HTTP 500`, e `logAviso` apenas para desconexões reais ou `HTTP 408`/`429`/`502`/`503`/`504`.
 
 #### Scenario: Drenagem automática da fila ao retornar o aplicativo para o primeiro plano
 - **WHEN** o aplicativo transita para o estado de ciclo de vida `AppLifecycleState.resumed`

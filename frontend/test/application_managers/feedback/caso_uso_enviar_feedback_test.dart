@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:feedback/feedback.dart';
@@ -16,9 +16,7 @@ import 'package:frontend/application_managers/feedback/caso_uso_enviar_feedback.
 import 'package:frontend/main.dart';
 import 'package:frontend/services/feedback/feedback_metadata_collector.dart';
 import 'package:frontend/services/feedback/feedback_queue_service.dart';
-import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/validador_app.dart';
-import '../../fakes/app_logger_fake.dart';
 import '../../fakes/firebase_app_check_fake.dart';
 import '../../fakes/path_provider_platform_fake.dart';
 import '../../fakes/telemetria_service_fake.dart';
@@ -40,6 +38,7 @@ void main() {
       cragIdSimulado = null;
       SubmitFeedbackUseCase.ultimoEnvioConcluido = false;
       SubmitFeedbackUseCase.isFeedbackOpen.value = false;
+      AppCheckService.instance.limparCacheParaTestes();
 
       coletorMetadados = FeedbackMetadataCollector(
         getNavigationTreeOverride: () => 'Home',
@@ -72,124 +71,151 @@ void main() {
     });
 
     tearDown(() {
+      AppCheckService.instance.limparCacheParaTestes();
+      AppCheckService.instance.debugAppCheck = null;
       if (diretorioTemp.existsSync()) {
         diretorioTemp.deleteSync(recursive: true);
       }
     });
 
-    testWidgets('execute realiza a coleta, oculta o BetterFeedback e salva na fila local', (
-      tester,
-    ) async {
-      final fakeFeedback = UserFeedback(
-        text: 'Relato de bug de teste',
-        screenshot: Uint8List.fromList([1, 2, 3]),
-        extra: {},
-      );
+    testWidgets(
+      'execute oculta o BetterFeedback, empacota na fila local e exibe SnackBar imediatamente sem consultar AppCheck na UI',
+      (tester) async {
+        final appCheckTravado = Completer<String?>();
+        final appCheckFake = FirebaseAppCheckFake(
+          aoObterToken: (_) => appCheckTravado.future,
+        );
+        AppCheckService.instance.debugAppCheck = appCheckFake;
 
-      late BuildContext contextoTeste;
+        var disparoImediatoAcionado = false;
+        final casoUso = SubmitFeedbackUseCase(
+          metadataCollector: coletorMetadados,
+          queueService: servicoFila,
+          telemetryService: mockTelemetryService,
+          processarFilaImediatamente: () async {
+            disparoImediatoAcionado = true;
+            return true;
+          },
+        );
 
-      await tester.pumpWidget(
-        BetterFeedback(
-          child: MaterialApp(
-            home: Builder(
-              builder: (context) {
-                contextoTeste = context;
-                return const Scaffold(body: Text('Tela Inicial'));
-              },
+        final fakeFeedback = UserFeedback(
+          text: 'Relato de bug de teste',
+          screenshot: Uint8List.fromList([1, 2, 3]),
+          extra: {},
+        );
+
+        late BuildContext contextoTeste;
+
+        await tester.pumpWidget(
+          BetterFeedback(
+            child: MaterialApp(
+              home: Builder(
+                builder: (context) {
+                  contextoTeste = context;
+                  return const Scaffold(body: Text('Tela Inicial'));
+                },
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      BetterFeedback.of(contextoTeste).show((_) {});
-      await tester.pumpAndSettle();
-      final ctrl = BetterFeedback.of(contextoTeste);
-      expect(ctrl.isVisible, isTrue);
+        BetterFeedback.of(contextoTeste).show((_) {});
+        await tester.pumpAndSettle();
+        final ctrl = BetterFeedback.of(contextoTeste);
+        expect(ctrl.isVisible, isTrue);
 
-      bool? envioConcluidoNoInstanteDoHide;
-      void ouvinteHide() {
-        if (!ctrl.isVisible) {
-          envioConcluidoNoInstanteDoHide =
-              SubmitFeedbackUseCase.ultimoEnvioConcluido;
+        bool? envioConcluidoNoInstanteDoHide;
+        void ouvinteHide() {
+          if (!ctrl.isVisible) {
+            envioConcluidoNoInstanteDoHide =
+                SubmitFeedbackUseCase.ultimoEnvioConcluido;
+          }
         }
-      }
-      ctrl.addListener(ouvinteHide);
-      addTearDown(() => ctrl.removeListener(ouvinteHide));
+        ctrl.addListener(ouvinteHide);
+        addTearDown(() => ctrl.removeListener(ouvinteHide));
 
-      await tester.runAsync(() => useCase.execute(contextoTeste, fakeFeedback));
-      await tester.pumpAndSettle();
+        await tester.runAsync(
+          () => casoUso.execute(contextoTeste, fakeFeedback),
+        );
+        await tester.pumpAndSettle();
 
-      expect(envioConcluidoNoInstanteDoHide, isTrue);
-      expect(BetterFeedback.of(contextoTeste).isVisible, isFalse);
-      expect(SubmitFeedbackUseCase.isFeedbackOpen.value, isFalse);
-      expect(SubmitFeedbackUseCase.ultimoEnvioConcluido, isTrue);
+        expect(appCheckFake.totalChamadasGetToken, 0);
+        expect(disparoImediatoAcionado, isTrue);
+        expect(envioConcluidoNoInstanteDoHide, isTrue);
+        expect(BetterFeedback.of(contextoTeste).isVisible, isFalse);
+        expect(SubmitFeedbackUseCase.isFeedbackOpen.value, isFalse);
+        expect(SubmitFeedbackUseCase.ultimoEnvioConcluido, isTrue);
 
-      expect(mockTelemetryService.recordedEvents, contains('acao_feedback'));
-      final params = mockTelemetryService.recordedParams['acao_feedback']!;
-      expect(params['acao'], 'enviar_feedback');
-      expect(params['tipo_feedback'], 'app');
-      expect(params['qtd_caracteres'], 'Relato de bug de teste'.length);
+        expect(mockTelemetryService.recordedEvents, contains('acao_feedback'));
+        final params = mockTelemetryService.recordedParams['acao_feedback']!;
+        expect(params['acao'], 'enviar_feedback');
+        expect(params['tipo_feedback'], 'app');
+        expect(params['qtd_caracteres'], 'Relato de bug de teste'.length);
 
-      final arquivoJson = File(
-        '${diretorioTemp.path}/feedback_queue/uuid-123.json',
-      );
-      expect(arquivoJson.existsSync(), isTrue);
-      final conteudoFila =
-          jsonDecode(arquivoJson.readAsStringSync()) as Map<String, dynamic>;
-      expect(conteudoFila['description'], 'Relato de bug de teste');
+        final arquivoJson = File(
+          '${diretorioTemp.path}/feedback_queue/uuid-123.json',
+        );
+        expect(arquivoJson.existsSync(), isTrue);
+        final conteudoFila =
+            jsonDecode(arquivoJson.readAsStringSync()) as Map<String, dynamic>;
+        expect(conteudoFila['description'], 'Relato de bug de teste');
 
-      expect(find.byType(SnackBar), findsOneWidget);
-      expect(find.textContaining('Feedback recebido!'), findsOneWidget);
-    });
+        expect(find.byType(SnackBar), findsOneWidget);
+        expect(find.textContaining('Feedback recebido!'), findsOneWidget);
+      },
+    );
 
-    testWidgets('execute propaga tipo_feedback: croqui dos extras para os metadados persistidos', (
-      tester,
-    ) async {
-      cragIdSimulado = 'pedra-do-bau';
+    testWidgets(
+      'execute propaga tipo_feedback: croqui dos extras para os metadados persistidos',
+      (tester) async {
+        cragIdSimulado = 'pedra-do-bau';
 
-      final fakeFeedback = UserFeedback(
-        text: 'Via com linha errada',
-        screenshot: Uint8List.fromList([1, 2]),
-        extra: {'tipo_feedback': 'croqui'},
-      );
+        final fakeFeedback = UserFeedback(
+          text: 'Via com linha errada',
+          screenshot: Uint8List.fromList([1, 2]),
+          extra: {'tipo_feedback': 'croqui'},
+        );
 
-      late BuildContext contextoTeste;
-      await tester.pumpWidget(
-        BetterFeedback(
-          child: MaterialApp(
-            home: Builder(
-              builder: (context) {
-                contextoTeste = context;
-                return const Scaffold(body: Text('Tela Croqui'));
-              },
+        late BuildContext contextoTeste;
+        await tester.pumpWidget(
+          BetterFeedback(
+            child: MaterialApp(
+              home: Builder(
+                builder: (context) {
+                  contextoTeste = context;
+                  return const Scaffold(body: Text('Tela Croqui'));
+                },
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      await tester.runAsync(() => useCase.execute(contextoTeste, fakeFeedback));
-      await tester.pumpAndSettle();
+        await tester.runAsync(
+          () => useCase.execute(contextoTeste, fakeFeedback),
+        );
+        await tester.pumpAndSettle();
 
-      final arquivoJson = File(
-        '${diretorioTemp.path}/feedback_queue/uuid-123.json',
-      );
-      expect(arquivoJson.existsSync(), isTrue);
-      final conteudoFila =
-          jsonDecode(arquivoJson.readAsStringSync()) as Map<String, dynamic>;
-      final metadadosSalvos =
-          conteudoFila['metadata'] as Map<String, dynamic>;
-      expect(metadadosSalvos['tipo_feedback'], 'croqui');
-      expect(metadadosSalvos['croqui_id'], 'pedra-do-bau');
+        final arquivoJson = File(
+          '${diretorioTemp.path}/feedback_queue/uuid-123.json',
+        );
+        expect(arquivoJson.existsSync(), isTrue);
+        final conteudoFila =
+            jsonDecode(arquivoJson.readAsStringSync()) as Map<String, dynamic>;
+        final metadadosSalvos =
+            conteudoFila['metadata'] as Map<String, dynamic>;
+        expect(metadadosSalvos['tipo_feedback'], 'croqui');
+        expect(metadadosSalvos['croqui_id'], 'pedra-do-bau');
 
-      expect(mockTelemetryService.recordedEvents, contains('acao_feedback'));
-      final params = mockTelemetryService.recordedParams['acao_feedback']!;
-      expect(params['acao'], 'enviar_feedback');
-      expect(params['tipo_feedback'], 'croqui');
-      expect(params['id_croqui'], 'pedra-do-bau');
-      expect(params['tem_croqui'], 'true');
-      expect(params['qtd_caracteres'], 'Via com linha errada'.length);
-      expect(SubmitFeedbackUseCase.ultimoEnvioConcluido, isTrue);
-    });
+        expect(mockTelemetryService.recordedEvents, contains('acao_feedback'));
+        final params = mockTelemetryService.recordedParams['acao_feedback']!;
+        expect(params['acao'], 'enviar_feedback');
+        expect(params['tipo_feedback'], 'croqui');
+        expect(params['id_croqui'], 'pedra-do-bau');
+        expect(params['tem_croqui'], 'true');
+        expect(params['qtd_caracteres'], 'Via com linha errada'.length);
+        expect(SubmitFeedbackUseCase.ultimoEnvioConcluido, isTrue);
+      },
+    );
 
     testWidgets(
       'execute conclui o envio usando o contexto ativo do navegador quando o contexto de origem foi desmontado',
@@ -259,196 +285,15 @@ void main() {
     );
 
     testWidgets(
-      'em modo release oficial quando o aparelho retorna naoAtestado, não enfileira tarefa, registra telemetria bloqueado_atestacao e exibe SnackBar orientativo',
-      (tester) async {
-        final appCheckFake = FirebaseAppCheckFake(
-          erroNoGetToken: Exception('403 App attestation failed'),
-        );
-        AppCheckService.instance.debugAppCheck = appCheckFake;
-        addTearDown(() => AppCheckService.instance.debugAppCheck = null);
-
-        final useCaseRelease = SubmitFeedbackUseCase(
-          metadataCollector: coletorMetadados,
-          queueService: servicoFila,
-          telemetryService: mockTelemetryService,
-          emModoReleaseOverride: true,
-          processarFilaImediatamente: () async => true,
-        );
-
-        late BuildContext contextoTeste;
-        await tester.pumpWidget(
-          BetterFeedback(
-            child: MaterialApp(
-              home: Builder(
-                builder: (context) {
-                  contextoTeste = context;
-                  return const Scaffold(body: Text('Tela Inicial'));
-                },
-              ),
-            ),
-          ),
-        );
-
-        await tester.runAsync(
-          () => useCaseRelease.execute(
-            contextoTeste,
-            UserFeedback(
-              text: 'Relato em LineageOS sem GMS',
-              screenshot: Uint8List.fromList([1, 2, 3]),
-              extra: {'tipo_feedback': 'app'},
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        final pastaFila = Directory('${diretorioTemp.path}/feedback_queue');
-        expect(pastaFila.existsSync(), isFalse);
-        expect(
-          find.textContaining('Verificação automática indisponível'),
-          findsOneWidget,
-        );
-        expect(
-          mockTelemetryService.recordedParams['acao_feedback']!['acao'],
-          'bloqueado_atestacao',
-        );
-      },
-    );
-
-    testWidgets(
-      'em modo release oficial quando offline (falhaRede), preserva o enfileiramento local normalmente',
-      (tester) async {
-        final appCheckFake = FirebaseAppCheckFake(
-          erroNoGetToken: const SocketException('Network is unreachable'),
-        );
-        AppCheckService.instance.debugAppCheck = appCheckFake;
-        addTearDown(() => AppCheckService.instance.debugAppCheck = null);
-
-        final useCaseRelease = SubmitFeedbackUseCase(
-          metadataCollector: coletorMetadados,
-          queueService: servicoFila,
-          telemetryService: mockTelemetryService,
-          emModoReleaseOverride: true,
-          processarFilaImediatamente: () async => true,
-        );
-
-        late BuildContext contextoTeste;
-        await tester.pumpWidget(
-          BetterFeedback(
-            child: MaterialApp(
-              home: Builder(
-                builder: (context) {
-                  contextoTeste = context;
-                  return const Scaffold(body: Text('Tela Offline na Rocha'));
-                },
-              ),
-            ),
-          ),
-        );
-
-        await tester.runAsync(
-          () => useCaseRelease.execute(
-            contextoTeste,
-            UserFeedback(
-              text: 'Relato offline na falésia',
-              screenshot: Uint8List.fromList([4, 5, 6]),
-              extra: {'tipo_feedback': 'croqui'},
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        final arquivoJson = File(
-          '${diretorioTemp.path}/feedback_queue/uuid-123.json',
-        );
-        expect(arquivoJson.existsSync(), isTrue);
-        expect(find.textContaining('Feedback recebido!'), findsOneWidget);
-
-        final instanciaPadrao = SubmitFeedbackUseCase();
-        expect(instanciaPadrao, isA<SubmitFeedbackUseCase>());
-      },
-    );
-
-    testWidgets(
-      'em modo release oficial quando AppCheck falha por erroInesperado fora da allowlist, reporta ao Sentry, enfileira normalmente e dispara envio imediato',
-      (tester) async {
-        final loggerFake = AppLoggerFake();
-        AppLogger.instance = loggerFake;
-        addTearDown(AppLogger.resetForTesting);
-
-        final appCheckFake = FirebaseAppCheckFake(
-          erroNoGetToken: FirebaseException(
-            plugin: 'firebase_app_check',
-            code: 'unknown',
-            message: 'HTTP 403 Forbidden: API Play Integrity disabled',
-          ),
-        );
-        AppCheckService.instance.debugAppCheck = appCheckFake;
-        addTearDown(() => AppCheckService.instance.debugAppCheck = null);
-
-        var envioImediatoDisparado = false;
-        final useCaseRelease = SubmitFeedbackUseCase(
-          metadataCollector: coletorMetadados,
-          queueService: servicoFila,
-          telemetryService: mockTelemetryService,
-          emModoReleaseOverride: true,
-          processarFilaImediatamente: () async {
-            envioImediatoDisparado = true;
-            return true;
-          },
-        );
-
-        late BuildContext contextoTeste;
-        await tester.pumpWidget(
-          BetterFeedback(
-            child: MaterialApp(
-              home: Builder(
-                builder: (context) {
-                  contextoTeste = context;
-                  return const Scaffold(body: Text('Tela Erro Inesperado'));
-                },
-              ),
-            ),
-          ),
-        );
-
-        await tester.runAsync(() async {
-          await useCaseRelease.execute(
-            contextoTeste,
-            UserFeedback(
-              text: 'Relato preservado mesmo com erro inesperado no App Check',
-              screenshot: Uint8List.fromList([4, 5, 6]),
-              extra: {'tipo_feedback': 'app'},
-            ),
-          );
-        });
-        await tester.pumpAndSettle();
-
-        expect(envioImediatoDisparado, isTrue);
-        final errosAppCheck = loggerFake.recordedErrors.where(
-          (e) => (e['contextMessage'] as String).contains('AppCheck'),
-        );
-        expect(errosAppCheck, hasLength(1));
-        expect(
-          File('${diretorioTemp.path}/feedback_queue/uuid-123.json').existsSync(),
-          isTrue,
-        );
-        expect(find.textContaining('Feedback recebido!'), findsOneWidget);
-      },
-    );
-
-    testWidgets(
-      'sem callback customizado, execute dispara o envio imediato padrão pelo FeedbackOrchestrator em foreground',
+      'sem callback customizado, execute exibe SnackBar imediato mesmo com despacho lento e aciona FeedbackOrchestrator em foreground',
       (tester) async {
         PathProviderPlatform.instance = PathProviderPlatformFake(
           diretorioTemp.path,
           caminhoDocumentos: '${diretorioTemp.path}/docs',
           caminhoTemporario: '${diretorioTemp.path}/temp',
         );
-        final appCheckFake = FirebaseAppCheckFake(
-          tokenParaRetornar: null,
-        );
+        final appCheckFake = FirebaseAppCheckFake(tokenParaRetornar: null);
         AppCheckService.instance.debugAppCheck = appCheckFake;
-        addTearDown(() => AppCheckService.instance.debugAppCheck = null);
 
         final useCasePadrao = SubmitFeedbackUseCase(
           metadataCollector: coletorMetadados,

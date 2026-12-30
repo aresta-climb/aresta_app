@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 /// Este arquivo é o Gerente/Coordenador acionado por ações do Usuário (UseCase).
-/// Quando o usuário clica em 'Enviar', esta classe orquestra a coleta de metadados,
-/// avaliação de integridade em release, persistência na fila local, confirmação imediata
-/// e disparo imediato em primeiro plano (mantendo o WorkManager como rede de segurança).
+/// Quando o usuário clica em 'Enviar', esta classe oculta a folha, coleta metadados
+/// locais, empacota o feedback na fila persistente, exibe confirmação imediata e
+/// dispara o envio assíncrono em primeiro plano (mantendo o WorkManager como contingência).
 library;
 
 import 'dart:async';
@@ -13,9 +13,7 @@ import 'package:feedback/feedback.dart';
 import '../../data/modelos/tipo_feedback.dart';
 import '../../i18n/generated/strings.g.dart';
 import '../../main.dart';
-import '../../services/firebase/app_logger.dart';
 import '../../services/firebase/telemetria.dart';
-import '../../services/firebase/validador_app.dart';
 import '../../services/feedback/feedback_metadata_collector.dart';
 import '../../services/feedback/feedback_queue_service.dart';
 import '../../theme/cores_app.dart';
@@ -32,29 +30,25 @@ class SubmitFeedbackUseCase {
   final FeedbackMetadataCollector _metadataCollector;
   final FeedbackQueueService _queueService;
   final TelemetryService _telemetryService;
-  final AppCheckService _appCheckService;
-  final bool _emModoRelease;
   final Future<bool> Function()? _processarFilaImediatamente;
 
   SubmitFeedbackUseCase({
     FeedbackMetadataCollector? metadataCollector,
     FeedbackQueueService? queueService,
     TelemetryService? telemetryService,
-    AppCheckService? appCheckService,
-    bool? emModoReleaseOverride,
     Future<bool> Function()? processarFilaImediatamente,
   }) : _metadataCollector = metadataCollector ?? FeedbackMetadataCollector(),
        _queueService = queueService ?? FeedbackQueueService(),
        _telemetryService = telemetryService ?? TelemetryService.instance,
-       _appCheckService = appCheckService ?? AppCheckService.instance,
-       _emModoRelease = emModoReleaseOverride ?? kModoReleaseOficial,
        _processarFilaImediatamente = processarFilaImediatamente;
 
-  /// Executa o fluxo completo de envio de feedback: oculta a interface do [BetterFeedback],
-  /// coleta metadados de diagnóstico, valida a elegibilidade de atestação em release
-  /// (bloqueando apenas quando a allowlist confirma `naoAtestado` e preservando o
-  /// enfileiramento tanto offline quanto em `erroInesperado`), persiste na fila local,
-  /// exibe confirmação e dispara o envio imediato em primeiro plano sem bloquear a UI.
+  /// Executa o fluxo local e instantâneo de recebimento do feedback:
+  /// 1. Oculta imediatamente a folha do [BetterFeedback].
+  /// 2. Coleta metadados locais (com auditoria criptográfica em `Isolate.run`).
+  /// 3. Persiste o pacote na fila local em disco e agenda contingência no `WorkManager`.
+  /// 4. Exibe imediatamente o [SnackBar] de confirmação sem realizar nenhuma chamada de rede
+  ///    ou consulta ao App Check antes da confirmação visual.
+  /// 5. Dispara o despacho imediato em segundo plano (`foreground_imediato`) sem bloquear a UI.
   ///
   /// Caso o [context] de origem tenha sido desmontado (por exemplo, quando o feedback foi
   /// aberto a partir de um modal que se fechou), utiliza [appNavigatorKey.currentContext]
@@ -86,36 +80,6 @@ class SubmitFeedbackUseCase {
         metadata.croquiId != null && metadata.croquiId!.isNotEmpty;
     final qtdCaracteres = feedback.text.trim().length;
 
-    if (_emModoRelease) {
-      final resultadoToken = await _appCheckService.obterResultadoToken();
-      if (resultadoToken.status == StatusTokenAppCheck.naoAtestado) {
-        await _telemetryService.logAcaoFeedback(
-          'bloqueado_atestacao',
-          tipoFeedback: tipoSelecionado.valor,
-          idCroqui: metadata.croquiId,
-          temCroqui: temCroqui,
-          qtdCaracteres: qtdCaracteres,
-        );
-        if (contextoAtivo != null && contextoAtivo.mounted) {
-          ScaffoldMessenger.of(contextoAtivo).showSnackBar(
-            SnackBar(
-              content: Text(t.feedback.indisponivelSemAtestacao),
-              backgroundColor: AppColors.light.rustIron,
-            ),
-          );
-        }
-        return;
-      }
-    }
-
-    await _telemetryService.logAcaoFeedback(
-      'enviar_feedback',
-      tipoFeedback: tipoSelecionado.valor,
-      idCroqui: metadata.croquiId,
-      temCroqui: temCroqui,
-      qtdCaracteres: qtdCaracteres,
-    );
-
     await _queueService.enqueueFeedback(
       description: feedback.text,
       screenshot: feedback.screenshot,
@@ -131,8 +95,16 @@ class SubmitFeedbackUseCase {
       );
     }
 
-    // Dispara tentativa imediata em primeiro plano sem travar a UI; se concluir
-    // esvaziando a fila, o orquestrador cancela a tarefa redundante no WorkManager.
+    await _telemetryService.logAcaoFeedback(
+      'enviar_feedback',
+      tipoFeedback: tipoSelecionado.valor,
+      idCroqui: metadata.croquiId,
+      temCroqui: temCroqui,
+      qtdCaracteres: qtdCaracteres,
+    );
+
+    // Dispara tentativa imediata sem bloquear a UI; o App Check e a rede rodam
+    // apenas nesta etapa (com WorkManager como rede de segurança se o app fechar).
     final disparador =
         _processarFilaImediatamente ??
         () => FeedbackOrchestrator.processarFilaSemPropagarErro(
