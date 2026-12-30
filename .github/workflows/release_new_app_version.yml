@@ -305,7 +305,14 @@ jobs:
   publicar_android:
     name: Publicar Android (Sentry, Crashlytics e Google Play)
     needs: [prepare_release, build_e_smoke_android, cortar_versao]
-    if: ${{ inputs.publicar_nas_lojas && inputs.deploy_android }}
+    if: >-
+      always() &&
+      !cancelled() &&
+      inputs.publicar_nas_lojas &&
+      inputs.deploy_android &&
+      needs.prepare_release.result == 'success' &&
+      needs.build_e_smoke_android.result == 'success' &&
+      needs.cortar_versao.result == 'success'
     uses: ./.github/workflows/build_android.yml
     with:
       etapa: 'publicar'
@@ -318,7 +325,13 @@ jobs:
   publicar_ios:
     name: Publicar iOS (Sentry, Crashlytics e TestFlight)
     needs: [prepare_release, cortar_versao]
-    if: ${{ inputs.publicar_nas_lojas && inputs.deploy_ios }}
+    if: >-
+      always() &&
+      !cancelled() &&
+      inputs.publicar_nas_lojas &&
+      inputs.deploy_ios &&
+      needs.prepare_release.result == 'success' &&
+      needs.cortar_versao.result == 'success'
     uses: ./.github/workflows/build_ios.yml
     with:
       etapa: 'publicar'
@@ -329,7 +342,15 @@ jobs:
   submit_ios_review:
     name: Submeter iOS para Revisão
     needs: [prepare_release, cortar_versao, publicar_ios]
-    if: ${{ inputs.publicar_nas_lojas && inputs.deploy_ios && inputs.enviar_para_producao }}
+    if: >-
+      always() &&
+      !cancelled() &&
+      inputs.publicar_nas_lojas &&
+      inputs.deploy_ios &&
+      inputs.enviar_para_producao &&
+      needs.prepare_release.result == 'success' &&
+      needs.cortar_versao.result == 'success' &&
+      needs.publicar_ios.result == 'success'
     uses: ./.github/workflows/submit_ios_review.yml
     with:
       tag_name: ${{ needs.prepare_release.outputs.tag_name }}
