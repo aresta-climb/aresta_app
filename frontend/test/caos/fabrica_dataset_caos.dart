@@ -23,6 +23,7 @@ import 'package:frontend/data/modelos/tipo_ascensao.dart';
 import 'package:frontend/data/modelos/tipo_escalada.dart';
 import 'package:frontend/i18n/generated/strings.g.dart';
 import 'package:frontend/idioma/controlador_idioma_app.dart';
+import 'package:frontend/idioma/delegado_localizacao_feedback.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/navigation/funcoes_navegacao.dart';
 import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
@@ -878,8 +879,10 @@ class AmbienteAppCaos {
               valueListenable: ControladorIdiomaApp.instancia.notificadorIdioma,
               builder: (context, idiomaAtual, _) {
                 return BetterFeedback(
-                  localizationsDelegates: [GlobalFeedbackLocalizationsDelegate()],
-                  localeOverride: idiomaAtual.localeFeedbackCompativel,
+                  localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+                    DelegadoLocalizacaoFeedback.instancia,
+                  ],
+                  localeOverride: idiomaAtual.locale,
                   child: MaterialApp(
                     navigatorKey: navKeyCaos,
                     locale: idiomaAtual.locale,

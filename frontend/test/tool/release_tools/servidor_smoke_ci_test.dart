@@ -189,7 +189,7 @@ void main() {
         final client = HttpClient();
         addTearDown(client.close);
 
-        // 1. Magic Code OTP (/auth/v1/otp e /auth/v1/verify)
+        // 1. Magic Code OTP (/auth/v1/otp e /auth/v1/verify) com data.idioma_preferido
         final reqOtp = await client.postUrl(
           servidor.uriLocalHost.replace(path: '/auth/v1/otp'),
         );
@@ -197,10 +197,21 @@ void main() {
         reqOtp.write(jsonEncode(<String, dynamic>{
           'email': 'escalador@arestaclimb.com',
           'create_user': true,
+          'data': <String, dynamic>{'idioma_preferido': 'en'},
         }));
         final respOtp = await reqOtp.close();
         await respOtp.drain<void>();
         expect(respOtp.statusCode, 200);
+
+        final reqEstadoOtp = await client.getUrl(
+          servidor.uriLocalHost.replace(path: '/__smoke__/estado-exclusao'),
+        );
+        final respEstadoOtp = await reqEstadoOtp.close();
+        expect(respEstadoOtp.statusCode, 200);
+        final estadoOtp = jsonDecode(
+          await utf8.decoder.bind(respEstadoOtp).join(),
+        ) as Map<String, dynamic>;
+        expect(estadoOtp['idiomas_otp_solicitados'], equals(['en']));
 
         final reqVerifyErrado = await client.postUrl(
           servidor.uriLocalHost.replace(path: '/auth/v1/verify'),

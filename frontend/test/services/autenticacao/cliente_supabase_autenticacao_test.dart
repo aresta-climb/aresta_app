@@ -109,6 +109,7 @@ void main() {
       await cliente.solicitarCodigoOtpEmail(
         email: '  atleta@aresta.com  ',
         anonKey: anonKey,
+        idiomaPreferido: 'ja',
       );
       final reqOtp = requisicoes.first;
       expect(reqOtp.url.toString(), equals('$urlBase/auth/v1/otp'));
@@ -116,17 +117,44 @@ void main() {
       expect(reqOtp.headers.containsKey('Authorization'), isFalse);
       expect(
         jsonDecode(reqOtp.body),
-        equals({'email': 'atleta@aresta.com', 'create_user': true}),
+        equals({
+          'email': 'atleta@aresta.com',
+          'create_user': true,
+          'data': {'idioma_preferido': 'ja'},
+        }),
+      );
+
+      // Fail-Fast: rejeita idiomaPreferido vazio ou malformado antes de disparar rede
+      await expectLater(
+        () => cliente.solicitarCodigoOtpEmail(
+          email: 'atleta@aresta.com',
+          anonKey: anonKey,
+          idiomaPreferido: '   ',
+        ),
+        throwsArgumentError,
+      );
+      await expectLater(
+        () => cliente.solicitarCodigoOtpEmail(
+          email: 'atleta@aresta.com',
+          anonKey: anonKey,
+          idiomaPreferido: 'idioma-invalido-123',
+        ),
+        throwsArgumentError,
       );
 
       const anonJwtLegado = 'eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiYW5vbiJ9.assinatura';
       await cliente.solicitarCodigoOtpEmail(
         email: 'atleta@aresta.com',
         anonKey: anonJwtLegado,
+        idiomaPreferido: 'pt-BR',
       );
       expect(
         requisicoes.last.headers['Authorization'],
         equals('Bearer $anonJwtLegado'),
+      );
+      expect(
+        jsonDecode(requisicoes.last.body)['data'],
+        equals({'idioma_preferido': 'pt-BR'}),
       );
 
       // Cooldown OTP -> ehErroUsuario = true, codigoStatusHttp = 429 e segundosCooldownServidor = 25
@@ -134,6 +162,7 @@ void main() {
         () => cliente.solicitarCodigoOtpEmail(
           email: 'cooldown@aresta.com',
           anonKey: anonKey,
+          idiomaPreferido: 'en',
         ),
         throwsA(
           isA<ExcecaoAutenticacao>()
@@ -156,6 +185,7 @@ void main() {
         () => cliente.solicitarCodigoOtpEmail(
           email: 'desabilitado@aresta.com',
           anonKey: anonKey,
+          idiomaPreferido: 'en',
         ),
         throwsA(
           isA<ExcecaoAutenticacao>()
