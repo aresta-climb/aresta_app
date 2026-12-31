@@ -73,6 +73,8 @@ class ArmazenamentoClimaLocal {
     if (lidoSeguranca != null) {
       AppLogger.instance.logAviso(
         '[ArmazenamentoClimaLocal] Arquivo atual ausente ou corrompido; restaurando cópia única de segurança.',
+        origem: 'clima',
+        acao: 'restauracao_copia_seguranca_local',
       );
       await arquivoSeguranca.copy(arquivoAtual.path);
       return lidoSeguranca;

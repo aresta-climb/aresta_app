@@ -401,7 +401,6 @@ class _Translations$comunidade$fr extends Translations$comunidade$pt_BR {
 	final TranslationsFr _root; // ignore: unused_field
 
 	// Translations
-	@override String get header => 'MÉDIAS, SOUTIEN & COMMUNAUTÉ';
 	@override String get sobreTimeTitulo => 'À PROPOS DE L\'ÉQUIPE';
 	@override String get sobreTimeSub => 'Découvrez les développeurs et contributeurs du projet Aresta.';
 	@override String get whatsappTitulo => 'GROUPE WHATSAPP';
@@ -716,7 +715,6 @@ class _Translations$navegacao$fr extends Translations$navegacao$pt_BR {
 	@override String get inicio => 'ACCUEIL';
 	@override String get explorar => 'EXPLORER';
 	@override String get meusCroquis => 'TOPOS';
-	@override String get comunidade => 'COMMUNAUTÉ';
 	@override String get perfil => 'PROFIL';
 	@override String get inicioCurto => 'Accueil';
 	@override String get gps => 'GPS';
@@ -759,7 +757,7 @@ class _Translations$perfil$fr extends Translations$perfil$pt_BR {
 	@override String get idPublicoLabel => 'ID D\'AUTEUR PUBLIC (NANOID)';
 	@override String get copiarIdTooltip => 'Copier l\'ID public';
 	@override String get sairPergunta => 'Voulez-vous vraiment vous déconnecter ?';
-	@override String get sairCorpo => 'Votre carnet personnel et votre historique restent enregistrés en toute sécurité sur cet appareil.';
+	@override String get sairCorpo => 'Votre carnet et votre historique restent enregistrés en toute sécurité sur votre compte et reviendront à votre prochaine connexion. Vos topos hors ligne restent disponibles sur cet appareil.';
 	@override String get completarTitulo => 'Compléter le profil';
 	@override String get avisoNomePublico => 'Les autres utilisateurs pourront voir ce nom sur vos contributions, commentaires et votes.';
 	@override String get usarAvatarPadrao => 'Utiliser l\'avatar Aresta par défaut';
@@ -798,6 +796,9 @@ class _Translations$perfil$fr extends Translations$perfil$pt_BR {
 	@override String get carenciaSessaoExpirada => 'Votre session a expiré. Déconnectez-vous puis reconnectez-vous pour annuler la suppression.';
 	@override String get carenciaSemConexao => 'Aucune connexion Internet. Connectez-vous pour annuler la suppression ou déconnectez-vous.';
 	@override String get carenciaErroTecnico => 'Impossible d\'annuler la suppression pour le moment. Réessayez dans quelques instants.';
+	@override String get secaoContaEscaladas => 'COMPTE ET ESCALADES';
+	@override String get secaoAplicativoComunidade => 'APPLICATION ET COMMUNAUTÉ';
+	@override String get conviteLoginSubtitulo => 'Synchronisez votre carnet dans le cloud et participez avec vos votes, alertes et commentaires.';
 }
 
 // Path: pico
@@ -1311,7 +1312,6 @@ extension on TranslationsFr {
 			'comum.atualizadoHaDias' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('fr'))(n, one: 'mis à jour il y a 1 jour', other: 'mis à jour il y a ${n} jours', ), 
 			'comum.atualizadoHaHoras' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('fr'))(n, one: 'mis à jour il y a 1 heure', other: 'mis à jour il y a ${n} heures', ), 
 			'comum.atualizadoHaMinutos' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('fr'))(n, one: 'mis à jour il y a 1 minute', other: 'mis à jour il y a ${n} minutes', ), 
-			'comunidade.header' => 'MÉDIAS, SOUTIEN & COMMUNAUTÉ',
 			'comunidade.sobreTimeTitulo' => 'À PROPOS DE L\'ÉQUIPE',
 			'comunidade.sobreTimeSub' => 'Découvrez les développeurs et contributeurs du projet Aresta.',
 			'comunidade.whatsappTitulo' => 'GROUPE WHATSAPP',
@@ -1557,7 +1557,6 @@ extension on TranslationsFr {
 			'navegacao.inicio' => 'ACCUEIL',
 			'navegacao.explorar' => 'EXPLORER',
 			'navegacao.meusCroquis' => 'TOPOS',
-			'navegacao.comunidade' => 'COMMUNAUTÉ',
 			'navegacao.perfil' => 'PROFIL',
 			'navegacao.inicioCurto' => 'Accueil',
 			'navegacao.gps' => 'GPS',
@@ -1583,17 +1582,17 @@ extension on TranslationsFr {
 			'perfil.idCopiadoToast' => 'ID public copié !',
 			'perfil.semConexaoExcluir' => 'Aucune connexion Internet. Connectez-vous pour supprimer votre compte.',
 			'perfil.erroExcluirConta' => 'Impossible de supprimer le compte pour le moment.',
-			_ => null,
-		} ?? switch (path) {
 			'perfil.dialogEditarTitulo' => 'Modifier le profil',
 			'perfil.alterarFoto' => 'Changer la photo de profil',
+			_ => null,
+		} ?? switch (path) {
 			'perfil.nomeAtletaLabel' => 'Nom du grimpeur',
 			'perfil.privacidadeTitulo' => 'Données et confidentialité',
 			'perfil.privacidadeCorpo' => 'Votre carnet est privé. Votes de cotation, commentaires et alertes utilisent uniquement votre ID public, sans exposer vos données personnelles.',
 			'perfil.idPublicoLabel' => 'ID D\'AUTEUR PUBLIC (NANOID)',
 			'perfil.copiarIdTooltip' => 'Copier l\'ID public',
 			'perfil.sairPergunta' => 'Voulez-vous vraiment vous déconnecter ?',
-			'perfil.sairCorpo' => 'Votre carnet personnel et votre historique restent enregistrés en toute sécurité sur cet appareil.',
+			'perfil.sairCorpo' => 'Votre carnet et votre historique restent enregistrés en toute sécurité sur votre compte et reviendront à votre prochaine connexion. Vos topos hors ligne restent disponibles sur cet appareil.',
 			'perfil.completarTitulo' => 'Compléter le profil',
 			'perfil.avisoNomePublico' => 'Les autres utilisateurs pourront voir ce nom sur vos contributions, commentaires et votes.',
 			'perfil.usarAvatarPadrao' => 'Utiliser l\'avatar Aresta par défaut',
@@ -1632,6 +1631,9 @@ extension on TranslationsFr {
 			'perfil.carenciaSessaoExpirada' => 'Votre session a expiré. Déconnectez-vous puis reconnectez-vous pour annuler la suppression.',
 			'perfil.carenciaSemConexao' => 'Aucune connexion Internet. Connectez-vous pour annuler la suppression ou déconnectez-vous.',
 			'perfil.carenciaErroTecnico' => 'Impossible d\'annuler la suppression pour le moment. Réessayez dans quelques instants.',
+			'perfil.secaoContaEscaladas' => 'COMPTE ET ESCALADES',
+			'perfil.secaoAplicativoComunidade' => 'APPLICATION ET COMMUNAUTÉ',
+			'perfil.conviteLoginSubtitulo' => 'Synchronisez votre carnet dans le cloud et participez avec vos votes, alertes et commentaires.',
 			'pico.compartilharTooltip' => 'Partager le site',
 			'pico.excluirGuiaTooltip' => 'Supprimer le topo hors ligne',
 			'pico.buscarBoulderTooltip' => 'Rechercher un bloc',

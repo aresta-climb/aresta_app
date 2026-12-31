@@ -12,6 +12,16 @@ import 'remote_config.dart';
 import 'telemetria.dart';
 import 'performance_telemetria.dart';
 
+Future<void> _garantirFirebaseCoreInicializado(
+  Future<void> Function()? inicializadorCore,
+) async {
+  if (inicializadorCore != null) {
+    await inicializadorCore();
+  } else if (Firebase.apps.isEmpty) {
+    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  }
+}
+
 /// Inicializa os serviços do Firebase e os configura globalmente.
 /// Esta função encapsula todo o contato direto com a API core do Firebase.
 Future<void> initFirebase({
@@ -23,11 +33,7 @@ Future<void> initFirebase({
   Future<void> Function()? inicializadorRemoteConfig,
 }) async {
   // Inicialização básica do Core primeiro (seguro para isolates secundários)
-  if (inicializadorCore != null) {
-    await inicializadorCore();
-  } else if (Firebase.apps.isEmpty) {
-    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  }
+  await _garantirFirebaseCoreInicializado(inicializadorCore);
 
   // Ativação paralela das configurações e integrações locais independentes
   await Future.wait([
@@ -39,6 +45,25 @@ Future<void> initFirebase({
 
   // Dispara o carregamento de configurações remotas sem bloquear a inicialização principal
   (inicializadorRemoteConfig ?? RemoteConfigService.instance.initialize)();
+}
+
+/// Inicializa apenas o mínimo necessário do Firebase para isolates de curta duração
+/// do WorkManager, evitando reconfigurar handlers globais de Crashlytics, disparar
+/// Remote Config ou inicializar Analytics/Performance em segundo plano.
+///
+/// Quando [ativarAppCheck] é `true` (ex.: `send_feedback_task`), ativa o provedor do
+/// App Check caso o processo tenha sido acordado em frio pelo SO; em tarefas que não
+/// consomem tokens do App Check (ex.: migração pós-atualização), evita sobrescrever
+/// o provedor nativo compartilhado no processo.
+Future<void> initFirebaseSegundoPlano({
+  bool ativarAppCheck = false,
+  Future<void> Function()? inicializadorCore,
+  Future<void> Function()? ativadorAppCheck,
+}) async {
+  await _garantirFirebaseCoreInicializado(inicializadorCore);
+  if (ativarAppCheck) {
+    await (ativadorAppCheck ?? AppCheckService.instance.activate)();
+  }
 }
 
 /// Inicializa e configura o Crashlytics. Extraído para permitir injeção de dependências nos testes.

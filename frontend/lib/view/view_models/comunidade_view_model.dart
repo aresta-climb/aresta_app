@@ -34,15 +34,13 @@ class ItemCanalComunidade {
       abrirLinkExterno(url, rotulo, origem: 'comunidade');
 }
 
-/// Modelo de apresentação reativo para a página de comunidade (`ComunidadePage`).
+/// Modelo de apresentação reativo para a seção `Aplicativo e Comunidade` integrada à aba `Perfil`.
 ///
 /// Gerencia inscrições em [RemoteConfigService] e [ControladorIdiomaApp] com descarte
 /// determinístico (`dispose`) e expõe os canais sociais sem depender de `material.dart`.
 class ComunidadeViewModel extends ChangeNotifier {
   final ItemCanalComunidade? _whatsappCustomizado;
   final ItemCanalComunidade? _instagramCustomizado;
-  final ItemCanalComunidade? _linkedinCustomizado;
-  final ItemCanalComunidade? _discordCustomizado;
   final ItemCanalComunidade? _githubCustomizado;
   final RemoteConfigService? _servico;
   bool _descartado = false;
@@ -54,14 +52,10 @@ class ComunidadeViewModel extends ChangeNotifier {
   ComunidadeViewModel({
     ItemCanalComunidade? whatsapp,
     ItemCanalComunidade? instagram,
-    ItemCanalComunidade? linkedin,
-    ItemCanalComunidade? discord,
     ItemCanalComunidade? github,
     RemoteConfigService? servico,
   })  : _whatsappCustomizado = whatsapp,
         _instagramCustomizado = instagram,
-        _linkedinCustomizado = linkedin,
-        _discordCustomizado = discord,
         _githubCustomizado = github,
         _servico = servico {
     ControladorIdiomaApp.instancia.notificadorIdioma.addListener(_aoAtualizar);
@@ -109,26 +103,6 @@ class ComunidadeViewModel extends ChangeNotifier {
         subtitulo: t.comunidade.instagramSub,
         url: 'https://www.instagram.com/arestaclimb/',
         rotulo: 'Instagram',
-      );
-
-  /// Perfil institucional no LinkedIn.
-  ItemCanalComunidade get linkedin =>
-      _linkedinCustomizado ??
-      ItemCanalComunidade(
-        titulo: t.comunidade.linkedinTitulo,
-        subtitulo: t.comunidade.linkedinSub,
-        url: 'https://www.linkedin.com/company/arestaclimb/',
-        rotulo: 'LinkedIn',
-      );
-
-  /// Servidor dos desenvolvedores e comunidade no Discord.
-  ItemCanalComunidade get discord =>
-      _discordCustomizado ??
-      ItemCanalComunidade(
-        titulo: t.comunidade.discordTitulo,
-        subtitulo: t.comunidade.discordSub,
-        url: _configAtiva.discordCommunityUrl,
-        rotulo: 'Discord',
       );
 
   /// Organização e repositórios de código aberto no GitHub.

@@ -16,6 +16,9 @@ class AppLoggerFake implements AppLogger {
   /// Avisos operacionais e falhas transitórias de rede capturadas.
   final List<String> recordedWarnings = [];
 
+  /// Avisos estruturados (`origem`, `acao`, `mensagem`) capturados em ordem cronológica.
+  final List<Map<String, String>> recordedStructuredWarnings = [];
+
   @override
   bool? debugModeOverride;
 
@@ -50,6 +53,14 @@ class AppLoggerFake implements AppLogger {
   sentryCaptureOverride;
 
   @override
+  void Function({
+    required String origem,
+    required String acao,
+    required String mensagem,
+  })?
+  aoRegistrarAviso;
+
+  @override
   void Function(
     Object erro,
     StackTrace stackTrace,
@@ -67,8 +78,18 @@ class AppLoggerFake implements AppLogger {
   }
 
   @override
-  void logAviso(String mensagem) {
+  void logAviso(
+    String mensagem, {
+    required String origem,
+    required String acao,
+  }) {
     recordedWarnings.add(mensagem);
+    recordedStructuredWarnings.add({
+      'origem': origem,
+      'acao': acao,
+      'mensagem': mensagem,
+    });
+    aoRegistrarAviso?.call(origem: origem, acao: acao, mensagem: mensagem);
   }
 
   @override
@@ -121,6 +142,8 @@ class AppLoggerFake implements AppLogger {
     dynamic error,
     required StackTrace stackTrace,
     List<String>? fingerprint,
+    String origem = 'sync',
+    String acao = 'falha_conexao_ou_timeout',
   }) {
     final ehConexaoOuTimeout =
         AppLogger.isFalhaConexaoOuTimeout(error) ||
@@ -128,7 +151,7 @@ class AppLoggerFake implements AppLogger {
 
     if (ehConexaoOuTimeout) {
       final detalhe = error != null ? ' ($error)' : '';
-      logAviso('$contextMessage$detalhe');
+      logAviso('$contextMessage$detalhe', origem: origem, acao: acao);
     } else {
       logCrash(
         contextMessage,

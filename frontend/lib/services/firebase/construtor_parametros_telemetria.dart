@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'formatador_aviso_telemetria.dart';
+
 /// Construtor puro e determinístico dos mapas de parâmetros analíticos enviados pelo `TelemetryService`.
 abstract final class ConstrutorParametrosTelemetria {
   static const Set<String> _chavesUtmPermitidas = {
@@ -184,6 +186,19 @@ abstract final class ConstrutorParametrosTelemetria {
     };
   }
 
+  static Map<String, Object> construirAvisoOperacional({
+    required String origem,
+    required String acao,
+    required String mensagem,
+  }) {
+    final detalhe = FormatadorAvisoTelemetria.higienizarDetalhe(mensagem);
+    return <String, Object>{
+      'origem': origem,
+      'acao': acao,
+      if (detalhe.isNotEmpty) 'detalhe': detalhe,
+    };
+  }
+
   static Map<String, Object> construirAcaoFeedback(
     String acao, {
     String? origem,
@@ -193,8 +208,13 @@ abstract final class ConstrutorParametrosTelemetria {
     int? qtdCaracteres,
     String? dispatcher,
     String? status,
-    String? erro,
+    String? motivoErro,
+    String? detalhe,
+    int? qtdPendentes,
   }) {
+    final motivoSanitizado = motivoErro != null
+        ? FormatadorAvisoTelemetria.higienizarDetalhe(motivoErro)
+        : null;
     return <String, Object>{
       'acao': acao,
       'origem': ?origem,
@@ -204,7 +224,10 @@ abstract final class ConstrutorParametrosTelemetria {
       'qtd_caracteres': ?qtdCaracteres,
       'dispatcher': ?dispatcher,
       'status': ?status,
-      'erro': ?erro,
+      if (motivoSanitizado != null && motivoSanitizado.isNotEmpty)
+        'motivo_erro': motivoSanitizado,
+      'detalhe': ?detalhe,
+      'qtd_pendentes': ?qtdPendentes,
     };
   }
 

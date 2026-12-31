@@ -14,14 +14,22 @@ import '../normalizador_croqui.dart';
 /// Encapsula a manipulação física dos arquivos binários (`compilado.binarypb`), renomeações transparentes de arquivos
 /// legados, desserialização Protobuf fora do UI Isolate (`Isolate.run`) e remoção de pastas de dados.
 class GerenciadorArquivosLocais {
+  final Set<String> _falhasCarregamentoReportadas = <String>{};
+
   /// Cria uma nova instância de [GerenciadorArquivosLocais].
-  const GerenciadorArquivosLocais();
+  GerenciadorArquivosLocais();
+
+  /// Consome e informa se a última tentativa de [carregarCroqui] para [picoId]
+  /// já capturou e reportou uma exceção ao [AppLogger.logError], evitando duplo registro.
+  bool consumirFalhaCarregamentoReportada(String picoId) =>
+      _falhasCarregamentoReportadas.remove(picoId);
 
   /// Carrega e desserializa o [Croqui] completo fora do UI Isolate a partir do diretório de downloads local.
   ///
   /// Prioriza o caminho canônico `compilado.binarypb`. Caso localize o arquivo legado `<picoId>.binarypb`,
   /// executa uma migração transparente (*lazy rename*) no mesmo diretório antes de desserializar.
   Future<Croqui?> carregarCroqui(String downloadsPath, String picoId) async {
+    _falhasCarregamentoReportadas.remove(picoId);
     try {
       final slug = ValidadorCaminhoConfinado.validarSlugPico(picoId);
       final pastaPico = ValidadorCaminhoConfinado.resolverCaminhoConfinado(
@@ -41,6 +49,7 @@ class GerenciadorArquivosLocais {
         return await _desserializarCroquiEmIsolate(bytes);
       }
     } catch (e, stackTrace) {
+      _falhasCarregamentoReportadas.add(picoId);
       AppLogger.instance.logError(
         'Erro ao carregar croqui local $picoId em $downloadsPath',
         error: e,

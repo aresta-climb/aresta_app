@@ -96,6 +96,27 @@ void main() {
       expect(jsonEvidencia['coldStartLojaAprovado'], isTrue);
       expect(comandos.any((c) => c.contains('--ks=')), isTrue);
       expect(comandos.any((c) => c.contains('pidof app.escalada.croquis')), isTrue);
+      final idxAtivarTestLab = comandos.indexOf(
+        'adb shell settings put system firebase.test.lab true',
+      );
+      final idxPrimeiroAmStart = comandos.indexWhere(
+        (c) => c.startsWith('adb shell am start'),
+      );
+      final idxLimparTestLab = comandos.indexOf(
+        'adb shell settings delete system firebase.test.lab',
+      );
+      final idxInstalarSmoke = comandos.indexWhere(
+        (c) => c.startsWith('adb install -r -g ${apkSmoke.path}'),
+      );
+      expect(
+        idxAtivarTestLab,
+        isNonNegative,
+        reason:
+            'Cold Start do universal.apk re-assinado deve ativar firebase.test.lab=true para evitar falso positivo de App Check no Sentry.',
+      );
+      expect(idxAtivarTestLab, lessThan(idxPrimeiroAmStart));
+      expect(idxLimparTestLab, greaterThan(idxPrimeiroAmStart));
+      expect(idxLimparTestLab, lessThan(idxInstalarSmoke));
       expect(
         comandos.any((c) => c.startsWith('adb install -r -g ${apkSmoke.path}')),
         isTrue,
@@ -208,9 +229,11 @@ void main() {
       final apkSmoke = File('${tempDir.path}/smoke.apk')..writeAsStringSync('apk');
       final bundletool = File('${tempDir.path}/bundletool.jar')..writeAsStringSync('jar');
 
+      final comandos = <String>[];
       final orq = OrquestradorSmokePacote(
         tempoEsperaColdStart: const Duration(milliseconds: 10),
         executorProcesso: (exec, args, {ambiente}) async {
+          comandos.add('$exec ${args.join(' ')}');
           if (exec == 'java' && args.contains('build-apks')) {
             final outArg = args.firstWhere((a) => a.startsWith('--output='));
             final outPath = outArg.substring('--output='.length);
@@ -246,6 +269,16 @@ void main() {
             contains('Error type 3'),
           ),
         ),
+      );
+      expect(
+        comandos,
+        contains('adb shell settings put system firebase.test.lab true'),
+      );
+      expect(
+        comandos,
+        contains('adb shell settings delete system firebase.test.lab'),
+        reason:
+            'Mesmo quando o Cold Start falha, o orquestrador deve limpar firebase.test.lab no finally.',
       );
     });
 
@@ -291,6 +324,70 @@ void main() {
       expect(evidencia.existsSync(), isTrue);
       final jsonEvidencia = jsonDecode(evidencia.readAsStringSync()) as Map<String, dynamic>;
       expect(jsonEvidencia['auditoriaIpaAprovada'], isTrue);
+    });
+
+    test('auditarIpaOficial valida pureza binária, codesign e otool isoladamente sem subir Simulator', () async {
+      final ipa = criarZip('RunnerIsolado.ipa', <String, List<int>>{
+        'Payload/Runner.app/Runner': utf8.encode('macho'),
+        'Payload/Runner.app/Frameworks/App.framework/App': utf8.encode('app'),
+        'Payload/Runner.app/Frameworks/Flutter.framework/Flutter': utf8.encode('fl'),
+        'Payload/Runner.app/Info.plist':
+            utf8.encode('<key>ITSAppUsesNonExemptEncryption</key><false/>'),
+      });
+      final comandos = <String>[];
+      final orq = OrquestradorSmokePacote(
+        executorProcesso: (exec, args, {ambiente}) async {
+          comandos.add('$exec ${args.join(' ')}');
+          return const ResultadoProcessoCli(0, 'ok', '');
+        },
+      );
+
+      await orq.auditarIpaOficial(arquivoIpa: ipa);
+
+      expect(comandos.any((c) => c.startsWith('unzip ')), isTrue);
+      expect(comandos.any((c) => c.startsWith('codesign --verify')), isTrue);
+      expect(comandos.any((c) => c.startsWith('otool -L')), isTrue);
+      expect(comandos.any((c) => c.startsWith('xcrun simctl')), isFalse);
+    });
+
+    test('executarSimuladorIos executa jornada no iOS Simulator isoladamente sem exigir arquivo IPA', () async {
+      final simApp = Directory('${tempDir.path}/RunnerSim.app')..createSync();
+      final evidencia = File('${tempDir.path}/evidencia-ios-sim.json');
+      final comandos = <String>[];
+
+      final orq = OrquestradorSmokePacote(
+        executorProcesso: (exec, args, {ambiente}) async {
+          comandos.add('$exec ${args.join(' ')}');
+          if (exec == 'xcrun' && args.contains('launch')) {
+            final srv = ambiente!['SIMCTL_CHILD_ARESTA_SMOKE_SERVER']!;
+            final tok = ambiente['SIMCTL_CHILD_ARESTA_SMOKE_TOKEN']!;
+            final client = HttpClient();
+            final req = await client.postUrl(Uri.parse('$srv/__smoke__/relatorio'));
+            req.headers.contentType = ContentType.json;
+            req.write(jsonEncode(<String, dynamic>{
+              'token': tok,
+              'sucesso': true,
+              'etapas': <String>['login_oidc_ios', 'croqui_aberto'],
+            }));
+            final resp = await req.close();
+            await resp.drain<void>();
+            client.close(force: true);
+          }
+          return const ResultadoProcessoCli(0, 'ok', '');
+        },
+      );
+
+      await orq.executarSimuladorIos(
+        diretorioAppSimulador: simApp,
+        pacote: 'app.escalada.croquis',
+        arquivoSaidaEvidencia: evidencia,
+      );
+
+      expect(evidencia.existsSync(), isTrue);
+      final jsonEvidencia = jsonDecode(evidencia.readAsStringSync()) as Map<String, dynamic>;
+      expect(jsonEvidencia['plataforma'], 'ios');
+      expect((jsonEvidencia['jornadaSmoke'] as Map<String, dynamic>)['sucesso'], isTrue);
+      expect(comandos.any((c) => c.startsWith('codesign ')), isFalse);
     });
   });
 }

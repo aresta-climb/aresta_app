@@ -3,10 +3,12 @@
 
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/foundation.dart';
+import '../../utils/matematica_layout_segura.dart';
 import '../feedback/gravador_breadcrumbs.dart';
 import 'app_logger.dart';
 import 'classificador_dispositivo.dart';
 import 'construtor_parametros_telemetria.dart';
+import 'formatador_aviso_telemetria.dart';
 
 /// Serviço responsável por disparar eventos de telemetria para o Firebase Analytics.
 class TelemetryService {
@@ -16,6 +18,8 @@ class TelemetryService {
 
   @visibleForTesting
   FirebaseAnalytics? debugAnalytics;
+
+  ControladorThrottleAvisos _throttleAvisos = ControladorThrottleAvisos();
 
   FirebaseAnalytics? get _analytics =>
       debugAnalytics ??
@@ -27,20 +31,31 @@ class TelemetryService {
   }
 
   /// Inicializa e configura a coleta do Firebase Analytics.
+  ///
+  /// Em modo release oficial (`!isDebug`), conecta [AppLogger.aoRegistrarAviso] para
+  /// encaminhar avisos operacionais estruturados como eventos `aviso_operacional` ao GA4
+  /// com higienização PII e controle de frequência (*throttle*).
   Future<void> initialize({
     bool? isDebugMode,
     FirebaseAnalytics? analyticsInstance,
+    ControladorThrottleAvisos? controladorThrottleAvisos,
   }) async {
     final isDebug = isDebugMode ?? kModoDesenvolvimento;
     final analytics = analyticsInstance ?? _analytics;
+    if (controladorThrottleAvisos != null) {
+      _throttleAvisos = controladorThrottleAvisos;
+    }
     if (analytics == null) {
       AppLogger.instance.logAviso(
         '📊 [Telemetry] Firebase não inicializado. Telemetria nativa desativada.',
+        origem: 'telemetria',
+        acao: 'firebase_nao_inicializado',
       );
       return;
     }
 
     if (isDebug) {
+      AppLogger.instance.aoRegistrarAviso = null;
       try {
         await analytics.setAnalyticsCollectionEnabled(false);
         AppLogger.instance.logInfo(
@@ -53,7 +68,49 @@ class TelemetryService {
           stackTrace: stackTrace,
         );
       }
+      return;
     }
+
+    AppLogger.instance.aoRegistrarAviso =
+        ({
+          required String origem,
+          required String acao,
+          required String mensagem,
+        }) {
+          _despacharAvisoOperacional(
+            analytics: analytics,
+            origem: origem,
+            acao: acao,
+            mensagem: mensagem,
+          );
+        };
+  }
+
+  void _despacharAvisoOperacional({
+    required FirebaseAnalytics analytics,
+    required String origem,
+    required String acao,
+    required String mensagem,
+  }) {
+    if (!_throttleAvisos.deveEmitir(origem, acao)) return;
+    final parametros = ConstrutorParametrosTelemetria.construirAvisoOperacional(
+      origem: origem,
+      acao: acao,
+      mensagem: mensagem,
+    );
+    dispararSemAguardar(
+      analytics.logEvent(
+        name: 'aviso_operacional',
+        parameters: parametros,
+      ),
+      aoCapturarErro: (erro, stackTrace) {
+        AppLogger.instance.logError(
+          '⚠️ [Telemetry] Erro ao enviar aviso operacional para o Analytics',
+          error: erro,
+          stackTrace: stackTrace,
+        );
+      },
+    );
   }
 
   Future<void> _logEvent(String name, [Map<String, Object>? parameters]) async {
@@ -383,7 +440,9 @@ class TelemetryService {
     int? qtdCaracteres,
     String? dispatcher,
     String? status,
-    String? erro,
+    String? motivoErro,
+    String? detalhe,
+    int? qtdPendentes,
   }) => _logEvent(
     'acao_feedback',
     ConstrutorParametrosTelemetria.construirAcaoFeedback(
@@ -395,7 +454,9 @@ class TelemetryService {
       qtdCaracteres: qtdCaracteres,
       dispatcher: dispatcher,
       status: status,
-      erro: erro,
+      motivoErro: motivoErro,
+      detalhe: detalhe,
+      qtdPendentes: qtdPendentes,
     ),
   );
 

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:async';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import '../../data/modelos/perfil_escalador.dart';
 import '../../i18n/generated/strings.g.dart';
@@ -43,6 +44,7 @@ class LoginViewModel extends ChangeNotifier {
   final VoidCallback? aoAbrirCroquisOffline;
 
   final DateTime Function() _obterAgora;
+  final Future<List<ConnectivityResult>> Function() _consultarConectividade;
   final List<DateTime> _historicoEnviosOtp = <DateTime>[];
   DateTime? _cooldownMinimoAte;
   DateTime? _bloqueioServidorAte;
@@ -54,7 +56,11 @@ class LoginViewModel extends ChangeNotifier {
   bool _aguardandoCodigoOtp = false;
   bool _carregando = false;
   String? _mensagemErro;
+  bool _erroEhCooldownServidor = false;
   String? _mensagemInfoOtp;
+
+  static Future<List<ConnectivityResult>> _consultarConectividadePadrao() =>
+      Connectivity().checkConnectivity();
 
   /// Cria uma instância de [LoginViewModel].
   LoginViewModel({
@@ -64,11 +70,14 @@ class LoginViewModel extends ChangeNotifier {
     this.aoAbrirConfiguracoes,
     this.aoAbrirCroquisOffline,
     DateTime Function()? obterAgora,
+    Future<List<ConnectivityResult>> Function()? consultarConectividade,
   }) : servicoAutenticacao =
            servicoAutenticacao ?? ServicoAutenticacaoLocal.instancia,
        seletorFotoPerfil =
            seletorFotoPerfil ?? SeletorFotoPerfilNativo.instancia,
-       _obterAgora = obterAgora ?? DateTime.now {
+       _obterAgora = obterAgora ?? DateTime.now,
+       _consultarConectividade =
+           consultarConectividade ?? _consultarConectividadePadrao {
     ControladorIdiomaApp.instancia.notificadorIdioma.addListener(
       _notificarOuvintes,
     );
@@ -86,8 +95,27 @@ class LoginViewModel extends ChangeNotifier {
   /// Indica se uma operação de rede/autenticação está em andamento.
   bool get carregando => _carregando;
 
+  int get _segundosRestantesBloqueioServidor {
+    final limite = _bloqueioServidorAte;
+    if (limite == null) return 0;
+    final diffMs = limite.difference(_obterAgora()).inMilliseconds;
+    return diffMs <= 0 ? 0 : (diffMs / 1000).ceil();
+  }
+
   /// Mensagem de erro amigável a ser exibida na interface, quando presente.
-  String? get mensagemErro => _mensagemErro;
+  ///
+  /// Quando o erro atual decorre do rate-limit de reenvio retornado pelo servidor,
+  /// recalcula o contador de segundos ao vivo até zerar automaticamente.
+  String? get mensagemErro {
+    if (_erroEhCooldownServidor) {
+      final restante = _segundosRestantesBloqueioServidor;
+      if (restante > 0) {
+        return t.auth.srvCooldownApos(n: restante);
+      }
+      return null;
+    }
+    return _mensagemErro;
+  }
 
   /// Mensagem informativa indicando o envio do código de 6 dígitos para o e-mail.
   String? get mensagemInfoOtp => _mensagemInfoOtp;
@@ -158,6 +186,10 @@ class LoginViewModel extends ChangeNotifier {
         if (segundosRestantesReenvio <= 0) {
           _timerContagemRegressiva?.cancel();
           _timerContagemRegressiva = null;
+          if (_erroEhCooldownServidor) {
+            _erroEhCooldownServidor = false;
+            _mensagemErro = null;
+          }
         }
         _notificarOuvintes();
       },
@@ -171,8 +203,9 @@ class LoginViewModel extends ChangeNotifier {
   }
 
   void _limparErroAoEditar() {
-    if (_mensagemErro != null) {
+    if (_mensagemErro != null || _erroEhCooldownServidor) {
       _mensagemErro = null;
+      _erroEhCooldownServidor = false;
       _notificarOuvintes();
     }
   }
@@ -195,6 +228,7 @@ class LoginViewModel extends ChangeNotifier {
     _codigoOtp = '';
     _cooldownMinimoAte = null;
     _mensagemErro = null;
+    _erroEhCooldownServidor = false;
     _mensagemInfoOtp = null;
     _iniciarMonitoramentoContagemSeNecessario();
     _notificarOuvintes();
@@ -254,10 +288,37 @@ class LoginViewModel extends ChangeNotifier {
     );
   }
 
+  Future<bool> _estaSemConexaoRede() async {
+    try {
+      final resultados = await _consultarConectividade();
+      return resultados.isNotEmpty &&
+          resultados.every((r) => r == ConnectivityResult.none);
+    } catch (e) {
+      AppLogger.instance.logAviso(
+        'Não foi possível consultar a conectividade antes do login: $e',
+        origem: 'login',
+        acao: 'falha_consulta_conectividade',
+      );
+      return false;
+    }
+  }
+
+  Future<void> _exigirConexaoRedeParaLoginSocial(String provedor) async {
+    if (await _estaSemConexaoRede()) {
+      AppLogger.instance.logAviso(
+        'Login com $provedor bloqueado por ausência de conexão com a internet',
+        origem: 'login',
+        acao: 'sem_conexao_login_social',
+      );
+      throw ExcecaoAutenticacao(t.auth.semConexao, ehErroUsuario: true);
+    }
+  }
+
   /// Inicia o fluxo de autenticação in-app via conta Google (Gmail).
   Future<bool> entrarComGoogle() {
     return _executarOperacaoAssincrona(
       acao: () async {
+        await _exigirConexaoRedeParaLoginSocial('Google');
         await servicoAutenticacao.entrarComGoogle();
         return true;
       },
@@ -271,6 +332,7 @@ class LoginViewModel extends ChangeNotifier {
   Future<bool> entrarComApple() {
     return _executarOperacaoAssincrona(
       acao: () async {
+        await _exigirConexaoRedeParaLoginSocial('Apple');
         await servicoAutenticacao.entrarComApple();
         return true;
       },
@@ -320,6 +382,7 @@ class LoginViewModel extends ChangeNotifier {
   }) async {
     _carregando = true;
     _mensagemErro = null;
+    _erroEhCooldownServidor = false;
     _notificarOuvintes();
 
     try {
@@ -342,16 +405,26 @@ class LoginViewModel extends ChangeNotifier {
       _mensagemErro = e.mensagem;
       if (e.segundosCooldownServidor != null &&
           e.segundosCooldownServidor! > 0) {
+        _erroEhCooldownServidor = true;
         _bloqueioServidorAte = _obterAgora().add(
           Duration(seconds: e.segundosCooldownServidor!),
         );
         _iniciarMonitoramentoContagemSeNecessario();
       }
       if (e.semCredencialDispositivo) {
-        AppLogger.instance.logAviso('$contextoLogErro ($e)');
+        AppLogger.instance.logAviso(
+          '$contextoLogErro ($e)',
+          origem: 'login',
+          acao: 'sem_credencial_dispositivo',
+        );
       } else if (!e.ehErroUsuario) {
         if (AppLogger.isFalhaConexaoOuTimeout(e)) {
-          AppLogger.instance.logAviso('$contextoLogErro ($e)');
+          AppLogger.instance.logAviso(
+            '$contextoLogErro ($e)',
+            origem: 'login',
+            acao: 'falha_conexao_ou_timeout',
+          );
+          _mensagemErro = t.auth.semConexao;
         } else {
           AppLogger.instance.logError(
             contextoLogErro,
@@ -365,7 +438,11 @@ class LoginViewModel extends ChangeNotifier {
     } catch (e, stackTrace) {
       _carregando = false;
       if (AppLogger.isFalhaConexaoOuTimeout(e)) {
-        AppLogger.instance.logAviso('$contextoLogErro ($e)');
+        AppLogger.instance.logAviso(
+          '$contextoLogErro ($e)',
+          origem: 'login',
+          acao: 'falha_conexao_ou_timeout',
+        );
         _mensagemErro = t.auth.semConexao;
       } else {
         AppLogger.instance.logError(
@@ -383,12 +460,14 @@ class LoginViewModel extends ChangeNotifier {
   /// Limpa alertas transitórios e aciona o atalho para abrir diretamente as configurações do aplicativo.
   void abrirConfiguracoes() {
     _mensagemErro = null;
+    _erroEhCooldownServidor = false;
     aoAbrirConfiguracoes?.call();
   }
 
   /// Limpa alertas transitórios e aciona o atalho para abrir diretamente os croquis salvos offline.
   void abrirCroquisOffline() {
     _mensagemErro = null;
+    _erroEhCooldownServidor = false;
     aoAbrirCroquisOffline?.call();
   }
 

@@ -1,10 +1,12 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:feedback/feedback.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,9 +23,11 @@ import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/idioma/delegado_localizacao_feedback.dart';
 import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
 import 'package:frontend/pages/termos_de_uso.dart';
+import 'package:frontend/services/autenticacao/armazenamento_seguro_sessao.dart';
 import 'package:frontend/services/autenticacao/autenticador_nativo.dart';
 import 'package:frontend/services/autenticacao/cliente_supabase_autenticacao.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
+import 'package:frontend/services/caderneta/armazenamento_local_caderneta.dart';
 import 'package:frontend/services/caderneta/cliente_cadenas_supabase.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/clima/cliente_clima_altimetria.dart';
@@ -42,6 +46,7 @@ import 'package:frontend/services/smoke_ci/executor_jornada_smoke.dart';
 import 'package:frontend/theme/temas.dart';
 import 'package:frontend/widgets/modal_confirmacao_saida.dart';
 import 'package:frontend/widgets/portao_conta_exclusao_agendada.dart';
+import '../../fakes/armazenamento_seguro_sessao_fake.dart';
 import '../../fakes/autenticador_nativo_fake.dart';
 import '../../fakes/cliente_clima_altimetria_fake.dart';
 import '../../fakes/cliente_http_fake.dart';
@@ -82,9 +87,19 @@ void main() {
     GeolocatorPlatform.instance = GeolocatorPlatformFake();
     plataformaMapaOriginal = GoogleMapsFlutterPlatform.instance;
     GoogleMapsFlutterPlatform.instance = GoogleMapsPlatformFake();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('dev.fluttercommunity.plus/connectivity'),
+          (chamada) async => chamada.method == 'check' ? ['wifi'] : null,
+        );
   });
 
   tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('dev.fluttercommunity.plus/connectivity'),
+          null,
+        );
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
           const MethodChannel(AutenticadorNativoCanal.nomeCanal),
@@ -181,6 +196,7 @@ void main() {
     Duration atrasoAtualizacaoPerfil = Duration.zero,
     Duration timeoutInvarianteAssincrona = const Duration(seconds: 8),
     bool esperarSucesso = true,
+    ArmazenamentoSeguroSessao? armazenamentoSeguro,
   }) async {
     HttpOverrides.global = null;
     configurarViewportMovel(tester);
@@ -227,6 +243,11 @@ void main() {
           syncDinamicoService: syncDinamicoService,
         );
         repoCaderneta = RepositorioCadernetaLocal(
+          armazenamento: armazenamentoSeguro != null
+              ? ArmazenamentoLocalCaderneta(
+                  armazenamentoSeguro: armazenamentoSeguro,
+                )
+              : null,
           clienteCadenas: ClienteCadenasSupabase(
             resolvedorBaseUrl: () => cfg.uriBase.toString(),
             resolvedorAnonKey: () => 'smoke-anon-key',
@@ -423,6 +444,45 @@ void main() {
         tester: tester,
         plataforma: TargetPlatform.android,
         tokenSmoke: 'tok_exec_android',
+      );
+    },
+  );
+
+  testWidgets(
+    'aguarda saída efetiva do Hub de Perfil no logout quando o cofre seguro demora vários quadros para limpar tokens',
+    (WidgetTester tester) async {
+      Future<void> aguardarQuadros(int quantidade) async {
+        for (var i = 0; i < quantidade; i++) {
+          final quadro = Completer<void>();
+          SchedulerBinding.instance.addPostFrameCallback((_) {
+            if (!quadro.isCompleted) quadro.complete();
+          });
+          SchedulerBinding.instance.scheduleFrame();
+          await quadro.future;
+        }
+      }
+
+      var viuTokenAutenticado = false;
+      final cofreLentoNoLogout = ArmazenamentoSeguroSessaoFake(
+        aoAntesDeSalvarTokens: ({accessToken, refreshToken}) async {
+          if (accessToken != null && accessToken.trim().isNotEmpty) {
+            viuTokenAutenticado = true;
+            return;
+          }
+          if (viuTokenAutenticado &&
+              accessToken == null &&
+              refreshToken == null) {
+            viuTokenAutenticado = false;
+            await aguardarQuadros(25);
+          }
+        },
+      );
+
+      await executarEVerificarJornadaCompleta(
+        tester: tester,
+        plataforma: TargetPlatform.android,
+        tokenSmoke: 'tok_exec_android_logout_lento',
+        armazenamentoSeguro: cofreLentoNoLogout,
       );
     },
   );

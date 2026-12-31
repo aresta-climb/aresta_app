@@ -6,7 +6,7 @@ name: Smoke Pós-Build Recorrente (Android + iOS)
 on:
   workflow_dispatch:
   schedule:
-    - cron: "0 6 * * *"
+    - cron: "23 6 * * *"
 
 permissions:
   contents: read
@@ -147,11 +147,11 @@ jobs:
     secrets: inherit
 
   smoke_ios:
-    name: Build e Smoke Test iOS (Simulator + IPA)
+    name: Smoke Test iOS (Simulator em macos-26)
     needs: preparar_candidato_smoke
     uses: ./.github/workflows/build_ios.yml
     with:
-      etapa: 'build_e_smoke'
+      etapa: 'smoke_simulador'
       ref_git: ${{ github.sha }}
       tag_name: smoke-${{ github.run_id }}
       salvar_artefatos_staging: false

@@ -176,13 +176,43 @@ jobs:
       release_notes: ${{ inputs.release_notes }}
     secrets: inherit
 
-  build_e_smoke_ios:
-    name: Build e Smoke Test iOS (Simulator + IPA)
+  smoke_ios:
+    name: Smoke Test iOS (Simulator em macos-26)
     needs: prepare_release
     if: ${{ inputs.deploy_ios }}
     uses: ./.github/workflows/build_ios.yml
     with:
-      etapa: 'build_e_smoke'
+      etapa: 'smoke_simulador'
+      ref_git: ${{ github.sha }}
+      tag_name: ${{ needs.prepare_release.outputs.tag_name }}
+    secrets: inherit
+
+  build_ipa_ios:
+    name: Build IPA Oficial iOS (Xcode 27 Gratuito)
+    needs: prepare_release
+    if: ${{ inputs.deploy_ios }}
+    uses: ./.github/workflows/build_ios.yml
+    with:
+      etapa: 'compilar_ipa'
+      runner_ios: 'xcode-27'
+      ref_git: ${{ github.sha }}
+      tag_name: ${{ needs.prepare_release.outputs.tag_name }}
+    secrets: inherit
+
+  build_ipa_ios_fallback:
+    name: Build IPA Oficial iOS (Fallback Runner Pago)
+    needs: [prepare_release, build_ipa_ios]
+    if: >-
+      always() &&
+      !cancelled() &&
+      inputs.deploy_ios &&
+      needs.prepare_release.result == 'success' &&
+      needs.build_ipa_ios.result == 'cancelled' &&
+      vars.RUNNER_IOS_FALLBACK_PAGO != ''
+    uses: ./.github/workflows/build_ios.yml
+    with:
+      etapa: 'compilar_ipa'
+      runner_ios: ${{ vars.RUNNER_IOS_FALLBACK_PAGO }}
       ref_git: ${{ github.sha }}
       tag_name: ${{ needs.prepare_release.outputs.tag_name }}
     secrets: inherit
@@ -192,14 +222,15 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    needs: [prepare_release, build_e_smoke_android, build_e_smoke_ios]
+    needs: [prepare_release, build_e_smoke_android, smoke_ios, build_ipa_ios, build_ipa_ios_fallback]
     if: >-
       always() &&
+      !cancelled() &&
       inputs.publicar_nas_lojas &&
       (inputs.deploy_android || inputs.deploy_ios) &&
       needs.prepare_release.result == 'success' &&
       (!inputs.deploy_android || needs.build_e_smoke_android.result == 'success') &&
-      (!inputs.deploy_ios || needs.build_e_smoke_ios.result == 'success')
+      (!inputs.deploy_ios || (needs.smoke_ios.result == 'success' && (needs.build_ipa_ios.result == 'success' || needs.build_ipa_ios_fallback.result == 'success')))
     steps:
       - name: Gerar GitHub App Token
         id: app-token
@@ -274,7 +305,14 @@ jobs:
   publicar_android:
     name: Publicar Android (Sentry, Crashlytics e Google Play)
     needs: [prepare_release, build_e_smoke_android, cortar_versao]
-    if: ${{ inputs.publicar_nas_lojas && inputs.deploy_android }}
+    if: >-
+      always() &&
+      !cancelled() &&
+      inputs.publicar_nas_lojas &&
+      inputs.deploy_android &&
+      needs.prepare_release.result == 'success' &&
+      needs.build_e_smoke_android.result == 'success' &&
+      needs.cortar_versao.result == 'success'
     uses: ./.github/workflows/build_android.yml
     with:
       etapa: 'publicar'
@@ -286,8 +324,14 @@ jobs:
 
   publicar_ios:
     name: Publicar iOS (Sentry, Crashlytics e TestFlight)
-    needs: [prepare_release, build_e_smoke_ios, cortar_versao]
-    if: ${{ inputs.publicar_nas_lojas && inputs.deploy_ios }}
+    needs: [prepare_release, cortar_versao]
+    if: >-
+      always() &&
+      !cancelled() &&
+      inputs.publicar_nas_lojas &&
+      inputs.deploy_ios &&
+      needs.prepare_release.result == 'success' &&
+      needs.cortar_versao.result == 'success'
     uses: ./.github/workflows/build_ios.yml
     with:
       etapa: 'publicar'
@@ -298,7 +342,15 @@ jobs:
   submit_ios_review:
     name: Submeter iOS para Revisão
     needs: [prepare_release, cortar_versao, publicar_ios]
-    if: ${{ inputs.publicar_nas_lojas && inputs.deploy_ios && inputs.enviar_para_producao }}
+    if: >-
+      always() &&
+      !cancelled() &&
+      inputs.publicar_nas_lojas &&
+      inputs.deploy_ios &&
+      inputs.enviar_para_producao &&
+      needs.prepare_release.result == 'success' &&
+      needs.cortar_versao.result == 'success' &&
+      needs.publicar_ios.result == 'success'
     uses: ./.github/workflows/submit_ios_review.yml
     with:
       tag_name: ${{ needs.prepare_release.outputs.tag_name }}

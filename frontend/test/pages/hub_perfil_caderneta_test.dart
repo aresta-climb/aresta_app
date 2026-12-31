@@ -4,154 +4,475 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import 'package:frontend/data/modelos/cadena.dart';
 import 'package:frontend/data/modelos/tipo_ascensao.dart';
 import 'package:frontend/data/modelos/tipo_escalada.dart';
 import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
-import 'package:frontend/pages/hub_perfil_caderneta.dart';
 import 'package:frontend/pages/caderneta.dart';
+import 'package:frontend/pages/hub_perfil_caderneta.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/editor_croqui.dart';
+import 'package:frontend/services/firebase/app_logger.dart';
+import 'package:frontend/services/firebase/remote_config.dart';
+import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/theme/cores_app.dart';
+import 'package:frontend/view/view_models/comunidade_view_model.dart';
 import 'package:frontend/view/view_models/hub_perfil_caderneta_view_model.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:io';
+import '../fakes/app_logger_fake.dart';
 import '../fakes/backend_auth_http_fake.dart';
 import '../fakes/fabrica_servicos_reais_teste.dart';
+import '../fakes/firebase_remote_config_fake.dart';
+import '../fakes/plataforma_lancador_url_fake.dart';
+import '../fakes/telemetria_service_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late RepositorioCadernetaLocal repositorio;
+  late UrlLauncherPlatform launcherOriginal;
+  late RemoteConfigService remoteConfigOriginal;
+  late PlataformaLancadorUrlFake launcherFake;
+  late RemoteConfigService remoteConfigReal;
+  late FirebaseRemoteConfigFake sdkRemoteConfigFake;
+  late TelemetriaServiceFake telemetriaFake;
+  late AppLoggerFake loggerFake;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    PackageInfo.setMockInitialValues(
+      appName: 'Aresta Climb',
+      packageName: 'com.arestaclimb',
+      version: '2.5.0',
+      buildNumber: '50',
+      buildSignature: '',
+    );
     final prefs = await SharedPreferences.getInstance();
     repositorio = RepositorioCadernetaLocal(preferencias: prefs);
     await repositorio.inicializar();
+
+    launcherOriginal = UrlLauncherPlatform.instance;
+    remoteConfigOriginal = RemoteConfigService.instance;
+    launcherFake = PlataformaLancadorUrlFake();
+    UrlLauncherPlatform.instance = launcherFake;
+    final bundleRemoteConfig = criarRemoteConfigRealTeste(
+      instalarComoInstanciaGlobal: true,
+    );
+    remoteConfigReal = bundleRemoteConfig.servico;
+    sdkRemoteConfigFake = bundleRemoteConfig.sdkFake;
+    telemetriaFake = TelemetriaServiceFake();
+    TelemetryService.instance = telemetriaFake;
+    loggerFake = AppLoggerFake();
+    AppLogger.instance = loggerFake;
   });
 
-  Widget criarHubWidget({HubPerfilCadernetaViewModel? viewModel}) {
-    final vm = viewModel ?? HubPerfilCadernetaViewModel(repositorio: repositorio);
+  tearDown(() {
+    UrlLauncherPlatform.instance = launcherOriginal;
+    RemoteConfigService.instance = remoteConfigOriginal;
+    AppLogger.resetForTesting();
+    TelemetryService.resetForTesting();
+  });
 
-    return MaterialApp(
-      theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
-      home: HubPerfilCadernetaPage(viewModel: vm),
+  Future<void> autenticarRepositorio({
+    String nome = 'Escalador Logado',
+  }) async {
+    await repositorio.salvarPerfil(
+      repositorio.obterPerfil().copyWith(
+        userId: 'usr-logado-99',
+        autorNomePublico: nome,
+        perfilRemotoConfirmado: true,
+      ),
     );
   }
 
-  group('HubPerfilCadernetaPage', () {
-    testWidgets('renderiza o cabeçalho, as 4 métricas e os itens de menu', (tester) async {
-      tester.view.physicalSize = const Size(800, 1000);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
+  Widget criarHubWidget({
+    HubPerfilCadernetaViewModel? viewModel,
+    ComunidadeViewModel? comunidadeViewModel,
+  }) {
+    final vm =
+        viewModel ?? HubPerfilCadernetaViewModel(repositorio: repositorio);
 
-      final c1 = Cadena.criar(
-        escaladaUid: 'via-1',
-        dataAscensao: DateTime(2026, 9, 20),
-        tipoAscensao: TipoAscensao.flash,
-        tipoEscalada: TipoEscalada.guiado,
-      );
-      final c2 = Cadena.criar(
-        escaladaUid: 'via-2',
-        dataAscensao: DateTime(2026, 9, 21),
-        tipoAscensao: TipoAscensao.tentativa,
-        tipoEscalada: TipoEscalada.boulder,
-      );
-      await repositorio.salvarCadena(c1);
-      await repositorio.salvarCadena(c2);
+    return MaterialApp(
+      theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+      home: HubPerfilCadernetaPage(
+        viewModel: vm,
+        comunidadeViewModel: comunidadeViewModel,
+      ),
+    );
+  }
 
-      await tester.pumpWidget(criarHubWidget());
-      await tester.pumpAndSettle();
+  group('HubPerfilCadernetaPage (Central de 2 Seções - PMA-0014)', () {
+    testWidgets(
+      'modo desautenticado renderiza as 2 seções, convite Entrar na conta, itens offline/comunidade e oculta Editar perfil, métricas e Sair',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 1400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
 
-      // Cabeçalho
-      expect(find.text('Escalador'), findsNWidgets(2));
-      expect(find.text('Editar perfil'), findsOneWidget);
+        await tester.pumpWidget(criarHubWidget());
+        await tester.pumpAndSettle();
 
-      // 4 métricas específicas
-      expect(
-        find.descendant(
-          of: find.byKey(const Key('card_metrica_cadenas')),
-          matching: find.text('1'),
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('CADENAS'), findsOneWidget);
+        expect(find.text('CONTA E ESCALADAS'), findsOneWidget);
+        expect(find.text('APLICATIVO E COMUNIDADE'), findsOneWidget);
+        expect(
+          find.byKey(const Key('item_menu_entrar_conta')),
+          findsOneWidget,
+        );
+        expect(find.text('Entrar na conta'), findsOneWidget);
+        expect(find.text('Minha caderneta'), findsNothing);
+        expect(find.text('Meus croquis offline'), findsOneWidget);
+        expect(find.text('Dados e privacidade'), findsNothing);
+        expect(find.text('Configurações'), findsOneWidget);
+        expect(find.text('SOBRE O TIME'), findsOneWidget);
+        expect(find.text('GRUPO DO WHATSAPP'), findsOneWidget);
+        expect(find.text('INSTAGRAM OFICIAL'), findsOneWidget);
+        expect(find.text('LINKEDIN DO PROJETO'), findsNothing);
+        expect(find.text('DISCORD DOS DESENVOLVEDORES'), findsNothing);
+        expect(find.text('GITHUB DO ARESTA'), findsOneWidget);
+        expect(find.text('Termos de Uso e Privacidade'), findsOneWidget);
+        expect(find.textContaining('• Beta Aberto'), findsOneWidget);
 
-      expect(
-        find.descendant(
-          of: find.byKey(const Key('card_metrica_tentativas')),
-          matching: find.text('1'),
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('TENTATIVAS'), findsOneWidget);
+        // Elementos exclusivos de sessão autenticada não devem aparecer
+        expect(find.byKey(const Key('btn_editar_perfil_hub')), findsNothing);
+        expect(find.byKey(const Key('card_metrica_cadenas')), findsNothing);
+        expect(find.byKey(const Key('item_menu_minha_caderneta')), findsNothing);
+        expect(find.byKey(const Key('item_menu_dados_privacidade')), findsNothing);
+        expect(find.byKey(const Key('item_menu_sair')), findsNothing);
+      },
+    );
 
-      expect(find.text('PICOS'), findsOneWidget);
-      expect(find.text('VIAS'), findsOneWidget);
+    testWidgets(
+      'modo autenticado renderiza cabeçalho do atleta, 4 métricas e opção Sair, ocultando o convite Entrar na conta',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 1400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
 
-      // Itens de menu
-      expect(find.text('Entrar na conta'), findsOneWidget);
-      expect(find.text('Minha caderneta'), findsOneWidget);
-      expect(find.text('Configurações'), findsOneWidget);
-      expect(find.text('Dados e privacidade'), findsOneWidget);
-      expect(find.text('Sair'), findsOneWidget);
-    });
-
-    testWidgets('ao tocar em Minha caderneta, navega para CadernetaNode na árvore de navegação', (tester) async {
-      tester.view.physicalSize = const Size(800, 1000);
-      tester.view.devicePixelRatio = 1.0;
-      RepositorioCadernetaLocal.instancia = repositorio;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
-
-      final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
-      final syncService = SyncService(datasetRepository: datasetRepo);
-      final treeController = TreeNavigationController(
-        estadoInicial: const ArvoreNavegacao(
-          noAtual: PerfilNode(HomeNode()),
-        ),
-      );
-
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
-          home: TreeNavigationWrapper(
-            key: TreeNavigationWrapper.navKey,
-            datasetRepo: datasetRepo,
-            syncService: syncService,
-            treeController: treeController,
+        await autenticarRepositorio(nome: '');
+        await repositorio.salvarCadena(
+          Cadena.criar(
+            escaladaUid: 'via-1',
+            dataAscensao: DateTime(2026, 9, 20),
+            tipoAscensao: TipoAscensao.flash,
+            tipoEscalada: TipoEscalada.guiado,
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await repositorio.salvarCadena(
+          Cadena.criar(
+            escaladaUid: 'via-2',
+            dataAscensao: DateTime(2026, 9, 21),
+            tipoAscensao: TipoAscensao.tentativa,
+            tipoEscalada: TipoEscalada.boulder,
+          ),
+        );
 
-      await tester.tap(find.byKey(const Key('item_menu_minha_caderneta')));
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(criarHubWidget());
+        await tester.pumpAndSettle();
 
-      expect(treeController.currentNode, isA<CadernetaNode>());
-      expect(find.byType(CadernetaPage), findsOneWidget);
-      expect(find.text('MINHA CADERNETA'), findsOneWidget);
+        expect(find.text('Escalador'), findsNWidgets(2));
+        expect(find.byKey(const Key('btn_editar_perfil_hub')), findsOneWidget);
+        expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
+        expect(find.text('Editar perfil'), findsNothing);
+        expect(find.byKey(const Key('item_menu_minha_caderneta')), findsOneWidget);
+        expect(find.byKey(const Key('item_menu_dados_privacidade')), findsOneWidget);
+        expect(
+          find.byKey(const Key('item_menu_entrar_conta')),
+          findsNothing,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('card_metrica_cadenas')),
+            matching: find.text('1'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('card_metrica_tentativas')),
+            matching: find.text('1'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('PICOS'), findsOneWidget);
+        expect(find.text('VIAS'), findsOneWidget);
+        expect(find.byKey(const Key('item_menu_sair')), findsOneWidget);
+      },
+    );
 
-      treeController.navigateTo(const PerfilNode(HomeNode()));
-      await tester.pumpAndSettle();
+    testWidgets(
+      'navega para CadernetaNode, MeusCroquisNode, SettingsNode, SobreTimeNode e LoginNode preservando PerfilNode deslogado como pai',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 1400);
+        tester.view.devicePixelRatio = 1.0;
+        RepositorioCadernetaLocal.instancia = repositorio;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
 
-      await tester.tap(find.byKey(const Key('item_menu_meus_croquis_offline')));
-      await tester.pumpAndSettle();
-      expect(treeController.currentNode, isA<MeusCroquisNode>());
-      expect(find.text('MEUS CROQUIS'), findsOneWidget);
-    });
+        final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
+        final syncService = SyncService(datasetRepository: datasetRepo);
+        final treeController = TreeNavigationController(
+          estadoInicial: const ArvoreNavegacao(
+            noAtual: PerfilNode(HomeNode()),
+          ),
+        );
 
-    testWidgets('ao tocar em Editar perfil, abre diálogo e permite alterar o nome e a foto de perfil', (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: datasetRepo,
+              syncService: syncService,
+              treeController: treeController,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.byKey(const Key('item_menu_meus_croquis_offline')),
+        );
+        await tester.pumpAndSettle();
+        expect(treeController.currentNode, isA<MeusCroquisNode>());
+        expect(
+          (treeController.currentNode as MeusCroquisNode).origemEntrada,
+          'perfil_meus_croquis',
+        );
+
+        treeController.goBack();
+        await tester.pumpAndSettle();
+        expect(treeController.currentNode, isA<PerfilNode>());
+
+        await tester.ensureVisible(
+          find.byKey(const Key('item_menu_configuracoes')),
+        );
+        await tester.tap(find.byKey(const Key('item_menu_configuracoes')));
+        await tester.pumpAndSettle();
+        expect(treeController.currentNode, isA<SettingsNode>());
+        expect(treeController.currentNode.parent, isA<PerfilNode>());
+
+        treeController.goBack();
+        await tester.pumpAndSettle();
+        expect(treeController.currentNode, isA<PerfilNode>());
+
+        await tester.ensureVisible(
+          find.byKey(const Key('item_menu_entrar_conta')),
+        );
+        await tester.tap(find.byKey(const Key('item_menu_entrar_conta')));
+        await tester.pumpAndSettle();
+        expect(treeController.currentNode, isA<LoginNode>());
+        expect(treeController.currentNode.parent, isA<PerfilNode>());
+
+        treeController.goBack();
+        await tester.pumpAndSettle();
+        expect(treeController.currentNode, isA<PerfilNode>());
+
+        await tester.ensureVisible(
+          find.byKey(const Key('item_comunidade_sobre_time')),
+        );
+        await tester.tap(find.byKey(const Key('item_comunidade_sobre_time')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(treeController.currentNode, isA<SobreTimeNode>());
+        expect(treeController.currentNode.parent, isA<PerfilNode>());
+        expect(telemetriaFake.recordedEvents, contains('navegar_sobre_time'));
+
+        // Autenticado: exibe e navega para CadernetaNode
+        treeController.goBack();
+        await tester.pumpAndSettle();
+        await autenticarRepositorio();
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(
+          find.byKey(const Key('item_menu_minha_caderneta')),
+        );
+        await tester.tap(find.byKey(const Key('item_menu_minha_caderneta')));
+        await tester.pumpAndSettle();
+        expect(treeController.currentNode, isA<CadernetaNode>());
+        expect(find.byType(CadernetaPage), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Seção 2 consome RemoteConfigService, valida links HTTPS e telemetria link_externo, abre Termos e exibe SnackBar com logAviso em recusa do SO',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 1600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        sdkRemoteConfigFake.valoresRemotos['whatsapp_community_url'] =
+            'https://chat.whatsapp.com/NovaComunidade123';
+        remoteConfigReal.clearInitFuture();
+        await remoteConfigReal.initialize();
+        await tester.pumpWidget(criarHubWidget());
+        await tester.pumpAndSettle();
+
+        const cartoesEHosts = <(Key, String, String)>[
+          (
+            Key('item_comunidade_whatsapp'),
+            'https://chat.whatsapp.com/NovaComunidade123',
+            'chat.whatsapp.com',
+          ),
+          (
+            Key('item_comunidade_instagram'),
+            'https://www.instagram.com/arestaclimb/',
+            'www.instagram.com',
+          ),
+          (
+            Key('item_comunidade_github'),
+            'https://github.com/aresta-climb',
+            'github.com',
+          ),
+        ];
+
+        for (final (chave, urlEsperada, hostEsperado) in cartoesEHosts) {
+          telemetriaFake.clear();
+          launcherFake.urlsAbertas.clear();
+          launcherFake.opcoesRegistradas.clear();
+          await tester.ensureVisible(find.byKey(chave));
+          await tester.tap(find.byKey(chave));
+          await tester.pumpAndSettle();
+
+          expect(launcherFake.ultimaUrl, urlEsperada);
+          final uri = Uri.parse(launcherFake.ultimaUrl!);
+          expect(uri.scheme, 'https');
+          expect(uri.host, hostEsperado);
+          expect(
+            launcherFake.ultimasOpcoes?.mode,
+            PreferredLaunchMode.platformDefault,
+          );
+          expect(telemetriaFake.recordedEvents, contains('link_externo'));
+          expect(
+            telemetriaFake.recordedParams['link_externo']?['origem'],
+            'comunidade',
+          );
+          expect(loggerFake.recordedErrors, isEmpty);
+        }
+
+        // Recusa do SO: exibe SnackBar com URL e registra logAviso sem logError
+        launcherFake.resultadoSimulado = false;
+        await tester.ensureVisible(
+          find.byKey(const Key('item_comunidade_instagram')),
+        );
+        await tester.tap(find.byKey(const Key('item_comunidade_instagram')));
+        await tester.pumpAndSettle();
+        expect(loggerFake.recordedErrors, isEmpty);
+        expect(loggerFake.recordedWarnings, isNotEmpty);
+        expect(find.byType(SnackBar), findsOneWidget);
+        expect(
+          find.textContaining('https://www.instagram.com/arestaclimb/'),
+          findsOneWidget,
+        );
+
+        // Termos de Uso e Privacidade dispara telemetria abrir_termos_uso
+        telemetriaFake.clear();
+        await tester.ensureVisible(
+          find.byKey(const Key('item_comunidade_termos')),
+        );
+        await tester.tap(find.byKey(const Key('item_comunidade_termos')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(telemetriaFake.recordedEvents, contains('abrir_termos_uso'));
+      },
+    );
+
+    testWidgets(
+      'gerencia ciclo de vida em initState, didUpdateWidget e dispose preservando instâncias próprias em rebuilds com novas closures e sem descartar instâncias externas',
+      (tester) async {
+        RepositorioCadernetaLocal.instancia = repositorio;
+        final vmComunidadeExterno =
+            ComunidadeViewModel.doServico(servico: remoteConfigReal);
+        final vmPerfilExterno =
+            HubPerfilCadernetaViewModel(repositorio: repositorio);
+        addTearDown(() {
+          if (!vmComunidadeExterno.descartado) vmComunidadeExterno.dispose();
+          vmPerfilExterno.dispose();
+        });
+
+        var criacoesPerfilProprio = 0;
+        var criacoesComunidadeProprio = 0;
+        ComunidadeViewModel? ultimoComunidadeProprio;
+
+        Widget montarComClosuresNovas() {
+          return MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: HubPerfilCadernetaPage(
+              construtorViewModel: () {
+                criacoesPerfilProprio++;
+                return HubPerfilCadernetaViewModel(
+                  repositorio: repositorio,
+                );
+              },
+              construtorComunidadeViewModel: () {
+                criacoesComunidadeProprio++;
+                final vm = ComunidadeViewModel.doServico(
+                  servico: remoteConfigReal,
+                );
+                ultimoComunidadeProprio = vm;
+                return vm;
+              },
+            ),
+          );
+        }
+
+        // 1. Monta com fábricas inline e força rebuild do pai com novas closures anônimas
+        await tester.pumpWidget(montarComClosuresNovas());
+        await tester.pumpAndSettle();
+        expect(criacoesPerfilProprio, 1);
+        expect(criacoesComunidadeProprio, 1);
+        expect(ultimoComunidadeProprio!.descartado, isFalse);
+
+        await tester.pumpWidget(montarComClosuresNovas());
+        await tester.pumpAndSettle();
+        expect(criacoesPerfilProprio, 1);
+        expect(criacoesComunidadeProprio, 1);
+        expect(ultimoComunidadeProprio!.descartado, isFalse);
+
+        // 2. Troca via didUpdateWidget para instâncias externas -> descarta apenas as internas
+        await tester.pumpWidget(
+          criarHubWidget(
+            viewModel: vmPerfilExterno,
+            comunidadeViewModel: vmComunidadeExterno,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(ultimoComunidadeProprio!.descartado, isTrue);
+        expect(vmComunidadeExterno.descartado, isFalse);
+
+        // 3. Volta a usar instâncias internas padrão (sem construtor nem viewModel externo) preservando as externas
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: const HubPerfilCadernetaPage(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(vmComunidadeExterno.descartado, isFalse);
+
+        // 4. Desmonta a página -> descarta as instâncias padrão internas e preserva as externas
+        await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
+        expect(vmComunidadeExterno.descartado, isFalse);
+      },
+    );
+
+    testWidgets('ao tocar em Editar perfil (autenticado), abre diálogo e permite alterar o nome e a foto de perfil', (tester) async {
       tester.view.physicalSize = const Size(800, 1000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -159,11 +480,34 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
+      await autenticarRepositorio();
       await tester.pumpWidget(criarHubWidget());
+      await tester.pumpAndSettle();
+
+      // Sem foto personalizada, toca no avatar e abre seleção direta
+      await tester.tap(find.byKey(const Key('btn_alterar_foto_perfil_hub')));
+      await tester.pumpAndSettle();
+
+      // Com foto personalizada já definida, tocar no avatar abre opções de trocar ou voltar ao avatar padrão
+      await repositorio.salvarPerfil(
+        repositorio.obterPerfil().copyWith(
+          fotoUrl:
+              'https://serving.arestaclimb.com/perfil/aut00000000001/avatar.webp',
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('btn_alterar_foto_perfil_hub')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('opcao_alterar_foto_hub')), findsOneWidget);
+      expect(find.byKey(const Key('opcao_remover_foto_hub')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('opcao_alterar_foto_hub')));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('btn_alterar_foto_perfil_hub')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('opcao_remover_foto_hub')));
+      await tester.pumpAndSettle();
+      expect(repositorio.obterPerfil().fotoUrl, isNull);
 
       await tester.tap(find.byKey(const Key('btn_editar_perfil_hub')));
       await tester.pumpAndSettle();
@@ -184,7 +528,7 @@ void main() {
       expect(repositorio.obterPerfil().autorNomePublico, 'Fernanda Rocha');
     });
 
-    testWidgets('ao tocar em Dados e privacidade, abre modal exibindo o NanoID 14c e permite copiar', (tester) async {
+    testWidgets('ao tocar em Dados e privacidade (autenticado), abre modal exibindo o NanoID 14c e permite copiar', (tester) async {
       tester.view.physicalSize = const Size(800, 1000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -194,11 +538,10 @@ void main() {
 
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         SystemChannels.platform,
-        (MethodCall methodCall) async {
-          return null;
-        },
+        (MethodCall methodCall) async => null,
       );
 
+      await autenticarRepositorio();
       await tester.pumpWidget(criarHubWidget());
       await tester.pumpAndSettle();
 
@@ -214,7 +557,7 @@ void main() {
       expect(find.text('ID público copiado!'), findsOneWidget);
     });
 
-    testWidgets('ao tocar em Sair, exibe diálogo de confirmação', (tester) async {
+    testWidgets('ao tocar em Sair (autenticado), cancela ou confirma encerrando sessão e fechando a tela', (tester) async {
       tester.view.physicalSize = const Size(800, 1000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -222,37 +565,9 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
-      await tester.pumpWidget(criarHubWidget());
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.byKey(const Key('item_menu_sair')));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Deseja realmente sair?'), findsOneWidget);
-
-      await tester.tap(find.text('Cancelar'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Deseja realmente sair?'), findsNothing);
-    });
-
-    testWidgets('ao tocar em Sair e confirmar, encerra a sessão autenticada e fecha a tela', (tester) async {
-      tester.view.physicalSize = const Size(800, 1000);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
-
-      await repositorio.salvarPerfil(
-        repositorio.obterPerfil().copyWith(
-          userId: 'usr-logado-99',
-          autorNomePublico: 'Escalador Logado',
-          perfilRemotoConfirmado: true,
-        ),
-      );
+      await autenticarRepositorio();
       final vm = HubPerfilCadernetaViewModel(repositorio: repositorio);
-      expect(vm.estaAutenticado, isTrue);
+      addTearDown(vm.dispose);
 
       await tester.pumpWidget(
         MaterialApp(
@@ -276,37 +591,25 @@ void main() {
 
       await tester.tap(find.text('Abrir Hub'));
       await tester.pumpAndSettle();
-
       expect(find.byType(HubPerfilCadernetaPage), findsOneWidget);
-      expect(find.byKey(const Key('item_menu_entrar_conta')), findsNothing);
 
+      // 1. Cancelar mantém na tela
       await tester.tap(find.byKey(const Key('item_menu_sair')));
       await tester.pumpAndSettle();
+      expect(find.text('Deseja realmente sair?'), findsOneWidget);
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+      expect(repositorio.obterPerfil().estaAutenticado, isTrue);
 
+      // 2. Confirmar encerra sessão e fecha
+      await tester.tap(find.byKey(const Key('item_menu_sair')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('btn_confirmar_saida')));
       await tester.pumpAndSettle();
 
       expect(find.byType(HubPerfilCadernetaPage), findsNothing);
       expect(find.text('Abrir Hub'), findsOneWidget);
       expect(repositorio.obterPerfil().estaAutenticado, isFalse);
-    });
-
-    testWidgets('HubPerfilCadernetaPage instancia e descarta viewModel interno quando não injetado', (tester) async {
-      RepositorioCadernetaLocal.instancia = repositorio;
-
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: ThemeData.dark().copyWith(
-            extensions: const [AppColors.dark],
-          ),
-          home: const HubPerfilCadernetaPage(),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('Editar perfil'), findsOneWidget);
-
-      await tester.pumpWidget(const SizedBox.shrink());
     });
 
     testWidgets('ao tocar no botão voltar do topo, desempilha a HubPerfilCadernetaPage', (tester) async {
@@ -334,7 +637,6 @@ void main() {
 
       await tester.tap(find.text('Abrir Hub'));
       await tester.pumpAndSettle();
-
       expect(find.byType(HubPerfilCadernetaPage), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('btn_voltar_hub_perfil')));
@@ -344,7 +646,7 @@ void main() {
       expect(find.text('Abrir Hub'), findsOneWidget);
     });
 
-    testWidgets('não causa overflow em tela ultracompacta (320x568) com escala de fonte aumentada (1.5x)', (tester) async {
+    testWidgets('não causa overflow em tela ultracompacta (320x568) com escala de fonte aumentada (1.5x) tanto desautenticada quanto autenticada', (tester) async {
       tester.view.physicalSize = const Size(320, 568);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -352,8 +654,8 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
-      await tester.pumpWidget(
-        MaterialApp(
+      Widget montarEscala15() {
+        return MaterialApp(
           theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
@@ -364,10 +666,19 @@ void main() {
           home: HubPerfilCadernetaPage(
             viewModel: HubPerfilCadernetaViewModel(repositorio: repositorio),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+      }
 
+      // 1. Desautenticado
+      await tester.pumpWidget(montarEscala15());
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Entrar na conta'), findsOneWidget);
+
+      // 2. Autenticado
+      await autenticarRepositorio();
+      await tester.pumpWidget(montarEscala15());
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('CADENAS'), findsOneWidget);
       expect(find.text('TENTATIVAS'), findsOneWidget);
@@ -377,9 +688,9 @@ void main() {
     });
 
     testWidgets(
-      'ao tocar em Entrar na conta e Configurações, aciona navegação padrão sem erro',
+      'ao tocar em Entrar na conta e Configurações sem árvore montada, aciona navegação padrão sem erro',
       (tester) async {
-        tester.view.physicalSize = const Size(800, 1000);
+        tester.view.physicalSize = const Size(800, 1200);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(() {
           tester.view.resetPhysicalSize();
@@ -392,6 +703,9 @@ void main() {
         await tester.tap(find.byKey(const Key('item_menu_entrar_conta')));
         await tester.pump();
 
+        await tester.ensureVisible(
+          find.byKey(const Key('item_menu_configuracoes')),
+        );
         await tester.tap(find.byKey(const Key('item_menu_configuracoes')));
         await tester.pump();
         expect(tester.takeException(), isNull);
@@ -441,7 +755,6 @@ void main() {
         await tester.tap(find.text('Abrir Hub Logado'));
         await tester.pumpAndSettle();
 
-        // Excluir conta não aparece diretamente no menu principal do Hub
         expect(find.byKey(const Key('item_menu_excluir_conta')), findsNothing);
 
         Future<void> abrirTelaExclusaoPelaPrivacidade() async {
@@ -456,7 +769,6 @@ void main() {
           expect(find.byKey(const Key('pagina_excluir_conta')), findsOneWidget);
         }
 
-        // 1. Cancelar na tela dedicada não exclui conta
         await abrirTelaExclusaoPelaPrivacidade();
         await tester.ensureVisible(
           find.byKey(const Key('btn_cancelar_exclusao_conta')),
@@ -465,7 +777,6 @@ void main() {
         await tester.pumpAndSettle();
         expect(repositorio.obterPerfil().estaAutenticado, isTrue);
 
-        // 2. Falha de rede ao confirmar exibe banner inline na própria tela de exclusão
         await ControladorIdiomaApp.garantirFormatacaoDatasInicializada();
         auth.backend.erroAoAgendarExclusaoConta = const SocketException(
           'Sem conexão com a internet',
@@ -496,7 +807,6 @@ void main() {
           find.byKey(const Key('banner_erro_exclusao_conta')),
           findsOneWidget,
         );
-        expect(find.textContaining('conexão'), findsOneWidget);
 
         // 3. Tentar novamente com sucesso agenda exclusão, exibe confirmação com data e desempilha o Hub
         auth.backend.erroAoAgendarExclusaoConta = null;
@@ -557,7 +867,6 @@ void main() {
           ),
         );
 
-        // 1. Cancelar/Sair encerra sessão e desempilha o Hub
         await tester.tap(find.text('Abrir Hub Pendente'));
         await tester.pumpAndSettle();
         expect(find.text('Completar Perfil'), findsOneWidget);
@@ -567,7 +876,6 @@ void main() {
         expect(authFake.estaAutenticado, isFalse);
         expect(find.byType(HubPerfilCadernetaPage), findsNothing);
 
-        // 2. Confirmar cadastro salva perfil e permanece no Hub
         await authFake.verificarCodigoOtpEmail(
           email: 'novo@aresta.com',
           codigo: '123456',

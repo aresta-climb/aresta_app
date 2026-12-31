@@ -63,15 +63,11 @@ class ArvoreNavegacao {
     }
   }
 
-  /// Retorna um novo estado retrocedendo para o nó pai (`parent`), saltando [PerfilNode]
-  /// intermediários quando [pularPerfil] for `true` (usuário sem conta autenticada).
+  /// Retorna um novo estado retrocedendo para o nó pai (`parent`).
   ///
   /// Retorna `null` se a navegação já estiver na raiz da árvore.
-  ArvoreNavegacao? voltar({bool pularPerfil = false}) {
-    NavNode? destino = noAtual.parent;
-    while (pularPerfil && destino is PerfilNode) {
-      destino = destino.parent;
-    }
+  ArvoreNavegacao? voltar() {
+    final NavNode? destino = noAtual.parent;
     if (destino != null) {
       return ArvoreNavegacao(noAtual: destino);
     }
@@ -181,10 +177,11 @@ class ArvoreNavegacao {
     if (no is LoginNode) return LoginNode(pai);
     if (no is PerfilNode) return PerfilNode(pai);
     if (no is CadernetaNode) return CadernetaNode(pai);
-    if (no is MeusCroquisNode) return MeusCroquisNode(pai);
+    if (no is MeusCroquisNode) {
+      return MeusCroquisNode(pai, origemEntrada: no.origemEntrada);
+    }
     if (no is EstatisticasClimaNode) return EstatisticasClimaNode(pai);
     if (no is BrowseNode) return BrowseNode(pai);
-    if (no is ComunidadeNode) return ComunidadeNode(pai);
     return null;
   }
 

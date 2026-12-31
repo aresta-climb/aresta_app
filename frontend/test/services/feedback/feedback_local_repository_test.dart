@@ -6,7 +6,9 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/services/feedback/feedback_local_repository.dart';
 import 'package:frontend/services/feedback/tarefa_feedback.dart';
+import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:path/path.dart' as p;
+import '../../fakes/app_logger_fake.dart';
 
 void main() {
   group('FeedbackLocalRepository', () {
@@ -124,14 +126,41 @@ void main() {
       expect(File('${queueDir.path}/stuck.json').existsSync(), isTrue);
     });
 
-    test('performGarbageCollection apaga arquivos com mais de 30 dias', () async {
+    test('performGarbageCollection preserva arquivos com 60 dias e apaga com >= 90 dias registrando logAviso', () async {
+      final loggerFake = AppLoggerFake();
+      AppLogger.instance = loggerFake;
+      addTearDown(AppLogger.resetForTesting);
+
+      final file60d = File('${queueDir.path}/recent_60d.json');
+      await file60d.writeAsString('{}');
+      await file60d.setLastModified(DateTime.now().subtract(const Duration(days: 60)));
+
       final oldFile = File('${queueDir.path}/ancient.json');
       await oldFile.writeAsString('{}');
-      await oldFile.setLastModified(DateTime.now().subtract(const Duration(days: 35)));
+      await oldFile.setLastModified(DateTime.now().subtract(const Duration(days: 95)));
 
       await repo.performGarbageCollection();
 
+      expect(file60d.existsSync(), isTrue);
       expect(oldFile.existsSync(), isFalse);
+      expect(loggerFake.recordedStructuredWarnings, hasLength(1));
+      expect(loggerFake.recordedStructuredWarnings.single['origem'], 'feedback');
+      expect(
+        loggerFake.recordedStructuredWarnings.single['acao'],
+        'feedback_expirado_gc',
+      );
+    });
+
+    test('contarPendentes retorna zero quando diretório não existe ou está vazio e conta json e processing', () async {
+      expect(await repo.contarPendentes(), 0);
+
+      await File('${queueDir.path}/a.json').writeAsString('{}');
+      await File('${queueDir.path}/b.json.processing').writeAsString('{}');
+      await File('${queueDir.path}/a.webp').writeAsBytes([1, 2]);
+      expect(await repo.contarPendentes(), 2);
+
+      await queueDir.delete(recursive: true);
+      expect(await repo.contarPendentes(), 0);
     });
 
     test('lockAndGetPendingTasks registra erro e destrava arquivo JSON corrompido', () async {

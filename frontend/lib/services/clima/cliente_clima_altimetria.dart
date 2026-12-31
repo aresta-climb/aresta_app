@@ -234,6 +234,8 @@ class ClienteClimaAltimetria implements FonteRemotaClimaAltimetria {
     if (seguranca != null) {
       AppLogger.instance.logAviso(
         '[ClienteClimaAltimetria] Slot atual vazio em $rotaTabela; utilizando slot copia_seguranca.',
+        origem: 'clima',
+        acao: 'fallback_slot_copia_seguranca',
       );
       return seguranca;
     }

@@ -13,6 +13,10 @@ import 'tarefa_feedback.dart';
 import '../firebase/app_logger.dart';
 
 class FeedbackLocalRepository {
+  /// Idade máxima de retenção (em dias) antes de o Garbage Collection remover
+  /// arquivos pendentes da fila local para evitar crescimento ilimitado em disco.
+  static const int diasRetencaoMaxima = 90;
+
   final Future<Directory> Function()? getSupportDirectoryOverride;
 
   FeedbackLocalRepository({this.getSupportDirectoryOverride});
@@ -37,10 +41,20 @@ class FeedbackLocalRepository {
         final ageInMinutes = now.difference(lastModified).inMinutes;
         final ageInDays = now.difference(lastModified).inDays;
 
-        // Garbage Collection: Joga fora tudo mais antigo que 30 dias
-        if (ageInDays >= 30) {
+        // Garbage Collection: remove arquivos mais antigos que 90 dias com aviso auditável
+        if (ageInDays >= diasRetencaoMaxima) {
+          final ehArquivoMetadados =
+              fileEntity.path.endsWith('.json') ||
+              fileEntity.path.endsWith('.json.processing');
           try {
             fileEntity.deleteSync();
+            if (ehArquivoMetadados) {
+              AppLogger.instance.logAviso(
+                '[FeedbackLocalRepository] Feedback expirado removido pelo GC após $diasRetencaoMaxima dias: ${p.basename(fileEntity.path)}',
+                origem: 'feedback',
+                acao: 'feedback_expirado_gc',
+              );
+            }
           } catch (_) {}
           continue;
         }
@@ -131,6 +145,23 @@ class FeedbackLocalRepository {
         );
       }
     } catch (_) {}
+  }
+
+  /// Conta quantos feedbacks aguardam envio (arquivos `.json` ou `.json.processing`)
+  /// na fila persistente local.
+  Future<int> contarPendentes() async {
+    final queueDir = await getQueueDirectory();
+    if (!queueDir.existsSync()) return 0;
+
+    var total = 0;
+    for (final fileEntity in queueDir.listSync()) {
+      if (fileEntity is File &&
+          (fileEntity.path.endsWith('.json') ||
+              fileEntity.path.endsWith('.json.processing'))) {
+        total++;
+      }
+    }
+    return total;
   }
 
   void completeTask(FeedbackTask task) {

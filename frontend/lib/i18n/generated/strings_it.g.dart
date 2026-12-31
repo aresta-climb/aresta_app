@@ -401,7 +401,6 @@ class _Translations$comunidade$it extends Translations$comunidade$pt_BR {
 	final TranslationsIt _root; // ignore: unused_field
 
 	// Translations
-	@override String get header => 'MEDIA, SUPPORTO E COMUNITÀ';
 	@override String get sobreTimeTitulo => 'IL TEAM';
 	@override String get sobreTimeSub => 'Scopri gli sviluppatori e i collaboratori del progetto Aresta.';
 	@override String get whatsappTitulo => 'GRUPPO WHATSAPP';
@@ -716,7 +715,6 @@ class _Translations$navegacao$it extends Translations$navegacao$pt_BR {
 	@override String get inicio => 'HOME';
 	@override String get explorar => 'ESPLORA';
 	@override String get meusCroquis => 'GUIDE';
-	@override String get comunidade => 'COMUNITÀ';
 	@override String get perfil => 'PROFILO';
 	@override String get inicioCurto => 'Home';
 	@override String get gps => 'GPS';
@@ -759,7 +757,7 @@ class _Translations$perfil$it extends Translations$perfil$pt_BR {
 	@override String get idPublicoLabel => 'ID AUTORE PUBBLICO (NANOID)';
 	@override String get copiarIdTooltip => 'Copia ID pubblico';
 	@override String get sairPergunta => 'Vuoi davvero uscire?';
-	@override String get sairCorpo => 'Il tuo diario personale e la cronologia delle salite rimangono conservati in sicurezza su questo dispositivo.';
+	@override String get sairCorpo => 'Il tuo diario e la cronologia restano salvati in sicurezza nel tuo account e torneranno al prossimo accesso. I croqui salvati offline rimangono disponibili su questo dispositivo.';
 	@override String get completarTitulo => 'Completa profilo';
 	@override String get avisoNomePublico => 'Gli altri utenti vedranno questo nome pubblico nei tuoi contributi, commenti e voti.';
 	@override String get usarAvatarPadrao => 'Usa l\'avatar predefinito di Aresta';
@@ -798,6 +796,9 @@ class _Translations$perfil$it extends Translations$perfil$pt_BR {
 	@override String get carenciaSessaoExpirada => 'La tua sessione è scaduta. Esci e accedi di nuovo per annullare l\'eliminazione.';
 	@override String get carenciaSemConexao => 'Nessuna connessione a internet. Connettiti per annullare l\'eliminazione o esci dall\'account.';
 	@override String get carenciaErroTecnico => 'Impossibile annullare l\'eliminazione in questo momento. Riprova tra poco.';
+	@override String get secaoContaEscaladas => 'ACCOUNT E ARRAMPICATE';
+	@override String get secaoAplicativoComunidade => 'APP E COMUNITÀ';
+	@override String get conviteLoginSubtitulo => 'Sincronizza il tuo diario nel cloud e partecipa con voti, segnalazioni e commenti.';
 }
 
 // Path: pico
@@ -1311,7 +1312,6 @@ extension on TranslationsIt {
 			'comum.atualizadoHaDias' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('it'))(n, one: 'aggiornato 1 giorno fa', other: 'aggiornato ${n} giorni fa', ), 
 			'comum.atualizadoHaHoras' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('it'))(n, one: 'aggiornato 1 ora fa', other: 'aggiornato ${n} ore fa', ), 
 			'comum.atualizadoHaMinutos' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('it'))(n, one: 'aggiornato 1 minuto fa', other: 'aggiornato ${n} minuti fa', ), 
-			'comunidade.header' => 'MEDIA, SUPPORTO E COMUNITÀ',
 			'comunidade.sobreTimeTitulo' => 'IL TEAM',
 			'comunidade.sobreTimeSub' => 'Scopri gli sviluppatori e i collaboratori del progetto Aresta.',
 			'comunidade.whatsappTitulo' => 'GRUPPO WHATSAPP',
@@ -1557,7 +1557,6 @@ extension on TranslationsIt {
 			'navegacao.inicio' => 'HOME',
 			'navegacao.explorar' => 'ESPLORA',
 			'navegacao.meusCroquis' => 'GUIDE',
-			'navegacao.comunidade' => 'COMUNITÀ',
 			'navegacao.perfil' => 'PROFILO',
 			'navegacao.inicioCurto' => 'Home',
 			'navegacao.gps' => 'GPS',
@@ -1583,17 +1582,17 @@ extension on TranslationsIt {
 			'perfil.idCopiadoToast' => 'ID pubblico copiato!',
 			'perfil.semConexaoExcluir' => 'Nessuna connessione a internet. Connettiti per eliminare il tuo account.',
 			'perfil.erroExcluirConta' => 'Impossibile eliminare l\'account al momento.',
-			_ => null,
-		} ?? switch (path) {
 			'perfil.dialogEditarTitulo' => 'Modifica profilo',
 			'perfil.alterarFoto' => 'Cambia foto profilo',
+			_ => null,
+		} ?? switch (path) {
 			'perfil.nomeAtletaLabel' => 'Nome dell\'arrampicatore',
 			'perfil.privacidadeTitulo' => 'Dati e privacy',
 			'perfil.privacidadeCorpo' => 'Il tuo diario è privato. Voti sul grado, commenti e segnalazioni usano solo il tuo ID pubblico, senza esporre dati personali.',
 			'perfil.idPublicoLabel' => 'ID AUTORE PUBBLICO (NANOID)',
 			'perfil.copiarIdTooltip' => 'Copia ID pubblico',
 			'perfil.sairPergunta' => 'Vuoi davvero uscire?',
-			'perfil.sairCorpo' => 'Il tuo diario personale e la cronologia delle salite rimangono conservati in sicurezza su questo dispositivo.',
+			'perfil.sairCorpo' => 'Il tuo diario e la cronologia restano salvati in sicurezza nel tuo account e torneranno al prossimo accesso. I croqui salvati offline rimangono disponibili su questo dispositivo.',
 			'perfil.completarTitulo' => 'Completa profilo',
 			'perfil.avisoNomePublico' => 'Gli altri utenti vedranno questo nome pubblico nei tuoi contributi, commenti e voti.',
 			'perfil.usarAvatarPadrao' => 'Usa l\'avatar predefinito di Aresta',
@@ -1632,6 +1631,9 @@ extension on TranslationsIt {
 			'perfil.carenciaSessaoExpirada' => 'La tua sessione è scaduta. Esci e accedi di nuovo per annullare l\'eliminazione.',
 			'perfil.carenciaSemConexao' => 'Nessuna connessione a internet. Connettiti per annullare l\'eliminazione o esci dall\'account.',
 			'perfil.carenciaErroTecnico' => 'Impossibile annullare l\'eliminazione in questo momento. Riprova tra poco.',
+			'perfil.secaoContaEscaladas' => 'ACCOUNT E ARRAMPICATE',
+			'perfil.secaoAplicativoComunidade' => 'APP E COMUNITÀ',
+			'perfil.conviteLoginSubtitulo' => 'Sincronizza il tuo diario nel cloud e partecipa con voti, segnalazioni e commenti.',
 			'pico.compartilharTooltip' => 'Condividi falesia',
 			'pico.excluirGuiaTooltip' => 'Elimina guida offline',
 			'pico.buscarBoulderTooltip' => 'Cerca boulder',

@@ -233,6 +233,23 @@ void main() {
         });
         await tester.pumpAndSettle();
 
+        // Desautenticado inicialmente: exibe convite de login sem barra de métricas autenticadas
+        expect(
+          find.byKey(const Key('item_menu_entrar_conta')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('card_metrica_picos')), findsNothing);
+
+        // Ao autenticar reativamente, exibe cabeçalho e hidrata card_metrica_picos = '2' via datasetRepo
+        await RepositorioCadernetaLocal.instancia.salvarPerfil(
+          RepositorioCadernetaLocal.instancia.obterPerfil().copyWith(
+            userId: 'usr-catalogo-1',
+            autorNomePublico: 'Escalador Catálogo',
+            perfilRemotoConfirmado: true,
+          ),
+        );
+        await tester.pumpAndSettle();
+
         expect(
           find.descendant(
             of: find.byKey(const Key('card_metrica_picos')),

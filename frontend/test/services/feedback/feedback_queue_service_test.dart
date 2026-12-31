@@ -9,9 +9,11 @@ import 'package:frontend/data/modelos/metadados_feedback.dart';
 import 'package:frontend/services/feedback/compressor_imagem.dart';
 import 'package:frontend/services/feedback/feedback_queue_service.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:workmanager/workmanager.dart';
 
 import '../../fakes/app_logger_fake.dart';
+import '../../fakes/path_provider_platform_fake.dart';
 import '../../fakes/workmanager_fake.dart';
 
 void main() {
@@ -103,13 +105,21 @@ void main() {
         expect(jsonContent['metadata']['tipo_feedback'], 'app');
         expect(jsonContent['timestamp'], '2026-06-16T21:00:00.000-03:00');
 
-        // Verifica registro do Workmanager
+        // Verifica registro do Workmanager com tarefa única canônica e ExistingWorkPolicy.replace
         expect(workmanagerFake.tarefasUnicasRegistradas, hasLength(1));
         final tarefa = workmanagerFake.tarefasUnicasRegistradas.single;
-        expect(tarefa.nomeUnico, 'feedback_test-uuid');
+        expect(tarefa.nomeUnico, FeedbackQueueService.uniqueTaskName);
         expect(tarefa.nomeTarefa, 'send_feedback_task');
-        expect(tarefa.atrasoInicial, const Duration(seconds: 10));
+        expect(
+          FeedbackQueueService.atrasoInicialContingencia,
+          const Duration(minutes: 2),
+        );
+        expect(
+          tarefa.atrasoInicial,
+          FeedbackQueueService.atrasoInicialContingencia,
+        );
         expect(tarefa.restricoes?.networkType, NetworkType.connected);
+        expect(tarefa.politicaExistente, ExistingWorkPolicy.replace);
         expect(tarefa.politicaBackoff, BackoffPolicy.exponential);
         expect(tarefa.atrasoBackoff, const Duration(minutes: 1));
       },
@@ -225,6 +235,70 @@ void main() {
         );
         expect(loggerFake.recordedErrors.single['error'], same(erroEsperado));
         expect(loggerFake.recordedErrors.single['stackTrace'], isA<StackTrace>());
+      },
+    );
+
+    test(
+      'cancelarAgendamento cancela tarefa única no Workmanager e registra logAviso se falhar',
+      () async {
+        final loggerFake = AppLoggerFake();
+        AppLogger.instance = loggerFake;
+        addTearDown(AppLogger.resetForTesting);
+
+        final service = FeedbackQueueService(
+          getSupportDirectoryOverride: () async => tempDir,
+          workmanager: workmanagerFake,
+        );
+
+        await service.cancelarAgendamento();
+        expect(
+          workmanagerFake.nomesUnicosCancelados,
+          [FeedbackQueueService.uniqueTaskName],
+        );
+        expect(loggerFake.recordedWarnings, isEmpty);
+
+        workmanagerFake.erroAoCancelar = StateError('plugin indisponivel');
+        await service.cancelarAgendamento();
+        expect(loggerFake.recordedStructuredWarnings, hasLength(1));
+        expect(
+          loggerFake.recordedStructuredWarnings.single['acao'],
+          'falha_cancelar_workmanager',
+        );
+      },
+    );
+
+    test(
+      'usa getApplicationSupportDirectory padrão quando getSupportDirectoryOverride não é informado',
+      () async {
+        PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
+        final service = FeedbackQueueService(workmanager: workmanagerFake);
+        const metadata = FeedbackMetadata(
+          os: 'android',
+          appVersion: '1.0.0',
+          feedbackId: 'uuid-support-padrao',
+          submittedAt: '30 de dezembro de 2026',
+          submittedAtTimestamp: '2026-12-30T00:00:00.000-03:00',
+          navigationTree: 'Home',
+          appInstanceId: 'inst',
+          osVersion: '15',
+          deviceModel: 'Pixel',
+          screenSize: '400x800',
+          deviceOrientation: 'portrait',
+          isDarkMode: 'true',
+          connectivity: 'wifi',
+        );
+
+        await service.enqueueFeedback(
+          description: 'Teste support dir padrão',
+          screenshot: Uint8List.fromList([1, 2]),
+          metadata: metadata,
+        );
+
+        expect(
+          File('${tempDir.path}/feedback_queue/uuid-support-padrao.json')
+              .existsSync(),
+          isTrue,
+        );
       },
     );
   });

@@ -509,6 +509,7 @@ typedef ContextoBootstrapApp = ({
   SyncDinamicoService syncDinamicoService,
   bool needsMigration,
   int acceptedLegalVersion,
+  bool emRoboLoja,
   Future<ResultadoResolucaoColdStart>? resolucaoColdStart,
 });
 
@@ -622,6 +623,7 @@ Future<void> executarBootstrapAplicativo({
       syncDinamicoService: syncDinamicoService,
       needsMigration: needsMigration,
       acceptedLegalVersion: acceptedLegalVersion ?? 0,
+      emRoboLoja: emRoboLoja,
       resolucaoColdStart: resolucaoColdStart,
     ));
     (configuracao?.executarApp ?? runApp)(widgetRaiz);

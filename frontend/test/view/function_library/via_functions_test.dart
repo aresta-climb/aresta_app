@@ -533,7 +533,7 @@ void main() {
     );
 
     testWidgets(
-      'deve renderizar MapaThumbnail do setor e botão Croqui no dock quando via possui referência no mapa via ResolvedDataset',
+      'deve renderizar botão compacto de croqui (sem MapaThumbnail gigante) quando via só possui referência no mapa do setor',
       (tester) async {
         final esc = Escalada(
           uid: 'via-ref-1',
@@ -586,8 +586,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byType(MapaThumbnail), findsOneWidget);
-        expect(find.text('Abrir Mapa Interativo'), findsOneWidget);
+        expect(find.byType(MapaThumbnail), findsNothing);
+        expect(find.text('VER NO CROQUI INTERATIVO'), findsOneWidget);
         expect(find.byKey(const Key('btn_dock_croqui_via')), findsNothing);
       },
     );
@@ -681,6 +681,14 @@ void main() {
         final prefs = await SharedPreferences.getInstance();
         final repoCaderneta = RepositorioCadernetaLocal(preferencias: prefs);
         await repoCaderneta.inicializar();
+        await repoCaderneta.salvarPerfil(
+          PerfilEscalador(
+            autorIdPublico: 'u1CicloVida001',
+            autorNomePublico: 'Escalador Ciclo',
+            userId: 'uuid-ciclo',
+            accessToken: 'jwt-ciclo',
+          ),
+        );
         RepositorioCadernetaLocal.instancia = repoCaderneta;
 
         final esc = Escalada(
@@ -866,8 +874,8 @@ void main() {
           isEmpty,
         );
 
-        // 4. Quando fromMapaPage == true, tocar em Abrir Mapa Interativo volta para a tela anterior
-        await tester.tap(find.text('Abrir Mapa Interativo'));
+        // 4. Quando fromMapaPage == true, tocar no atalho compacto volta para o croqui anterior
+        await tester.tap(find.text('VER NO CROQUI INTERATIVO'));
         await tester.pumpAndSettle();
         expect(find.text('Ir para Via do Mapa'), findsOneWidget);
       },
@@ -1088,6 +1096,14 @@ void main() {
         final prefs = await SharedPreferences.getInstance();
         final repo = RepositorioCadernetaLocal(preferencias: prefs);
         await repo.inicializar();
+        await repo.salvarPerfil(
+          PerfilEscalador(
+            autorIdPublico: 'u1GrauOficial1',
+            autorNomePublico: 'Escalador Grau',
+            userId: 'uuid-grau',
+            accessToken: 'jwt-grau',
+          ),
+        );
 
         final escalada = Escalada(
           uid: 'viaGrauOficial1',

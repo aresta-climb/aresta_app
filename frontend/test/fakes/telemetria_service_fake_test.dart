@@ -96,6 +96,9 @@ void main() {
         qtdCaracteres: 20,
         dispatcher: 'edge',
         status: '200',
+        motivoErro: 'detalhe_teste',
+        detalhe: '1',
+        qtdPendentes: 1,
       );
       await fake.logDatabaseMigrationScreenOpened();
       await fake.logDatabaseMigrationTryAgain();
@@ -125,9 +128,14 @@ void main() {
       expect(fake.recordedParams['deep_link_aberto']?['utm_source'], 'placa');
       expect(fake.recordedParams['custom_evt']?['k'], 'v');
 
+      expect(fake.recordedParams['acao_feedback']?['motivo_erro'], 'detalhe_teste');
+      expect(fake.recordedParams['acao_feedback']?['qtd_pendentes'], 1);
+      expect(fake.recordedEventEntries, hasLength(1));
+
       fake.clear();
       expect(fake.recordedEvents, isEmpty);
       expect(fake.recordedParams, isEmpty);
+      expect(fake.recordedEventEntries, isEmpty);
     });
   });
 }

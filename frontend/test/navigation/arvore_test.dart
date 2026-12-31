@@ -13,7 +13,6 @@ void main() {
       final arvore = ArvoreNavegacao(noAtual: caderneta);
       final controlador = TreeNavigationController(
         estadoInicial: arvore,
-        verificarUsuarioAutenticado: () => true,
       );
 
       expect(controlador.currentNode, isA<CadernetaNode>());

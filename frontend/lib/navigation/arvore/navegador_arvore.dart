@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
-import '../../services/autenticacao/servico_autenticacao.dart';
 import 'modelo_arvore_navegacao.dart';
 import 'no_navegacao.dart';
 
@@ -18,7 +17,6 @@ typedef InterceptadorSaidaNo = bool Function(VoidCallback prosseguir);
 /// notificando ouvintes (`notifyListeners`) a cada transição de tela.
 class NavegadorArvore extends ChangeNotifier {
   ArvoreNavegacao _arvore;
-  final bool Function() _verificarUsuarioAutenticado;
   final List<({NavNode noProprietario, InterceptadorSaidaNo interceptador})>
       _interceptadoresPorNo = [];
   bool _executandoTransicaoAutorizada = false;
@@ -30,11 +28,7 @@ class NavegadorArvore extends ChangeNotifier {
 
   NavegadorArvore({
     ArvoreNavegacao? estadoInicial,
-    bool Function()? verificarUsuarioAutenticado,
-  }) : _arvore = estadoInicial ?? const ArvoreNavegacao(),
-       _verificarUsuarioAutenticado =
-           verificarUsuarioAutenticado ??
-           (() => ServicoAutenticacaoLocal.instancia.estaAutenticado);
+  }) : _arvore = estadoInicial ?? const ArvoreNavegacao();
 
   /// Retorna o modelo de árvore atual.
   ArvoreNavegacao get arvore => _arvore;
@@ -134,9 +128,7 @@ class NavegadorArvore extends ChangeNotifier {
       return true;
     }
 
-    final proximaArvore = _arvore.voltar(
-      pularPerfil: !_verificarUsuarioAutenticado(),
-    );
+    final proximaArvore = _arvore.voltar();
     if (proximaArvore == null) {
       return false;
     }

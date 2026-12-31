@@ -100,11 +100,11 @@ void main() {
         noAtual: SettingsNode(PerfilNode(HomeNode())),
       );
       expect(
-        arvoreComPerfil.voltar(pularPerfil: false)!.noAtual,
+        arvoreComPerfil.voltar()!.noAtual,
         isA<PerfilNode>(),
       );
       expect(
-        arvoreComPerfil.voltar(pularPerfil: true)!.noAtual,
+        arvoreComPerfil.voltar()!.voltar()!.noAtual,
         isA<HomeNode>(),
       );
     });
@@ -203,28 +203,30 @@ void main() {
         parent: noVia,
       );
 
-      // Poda por escaladaNome reancorando cadeia completa de nós globais
-      const cadeiaGlobais = ComunidadeNode(
-        BrowseNode(
-          EstatisticasClimaNode(
-            MeusCroquisNode(
-              CadernetaNode(
-                PerfilNode(
-                  LoginNode(
-                    SobreTimeNode(
-                      SettingsNode(noMapaVia),
-                    ),
+      // Poda por escaladaNome reancorando cadeia completa de nós globais (preservando origemEntrada de MeusCroquisNode)
+      const cadeiaGlobais = BrowseNode(
+        EstatisticasClimaNode(
+          MeusCroquisNode(
+            CadernetaNode(
+              PerfilNode(
+                LoginNode(
+                  SobreTimeNode(
+                    SettingsNode(noMapaVia),
                   ),
                 ),
               ),
             ),
+            origemEntrada: 'perfil_meus_croquis',
           ),
         ),
       );
       final podadaVia = const ArvoreNavegacao(noAtual: cadeiaGlobais)
           .podarNoInvalido(cragId: 'cipo', escaladaNome: 'Via Removida');
-      expect(podadaVia.noAtual, isA<ComunidadeNode>());
+      expect(podadaVia.noAtual, isA<BrowseNode>());
       expect(podadaVia.caminho[2], isA<GrupoNode>());
+      final noMeusCroquisReancorado =
+          podadaVia.caminho.whereType<MeusCroquisNode>().single;
+      expect(noMeusCroquisReancorado.origemEntrada, 'perfil_meus_croquis');
 
       // Poda por grupoNome
       final podadaGrupo = podadaVia.podarNoInvalido(

@@ -231,6 +231,14 @@ class HubPerfilCadernetaViewModel extends ChangeNotifier {
     await _servicoAutenticacao.atualizarPerfilRemoto(novaFotoUrl: fotoTratada);
   }
 
+  /// Remove a foto personalizada do perfil e restaura o avatar padrão do Aresta.
+  Future<void> removerFotoPerfil() async {
+    if (fotoUrl == null || fotoUrl!.trim().isEmpty) {
+      return;
+    }
+    await _servicoAutenticacao.atualizarPerfilRemoto(removerFoto: true);
+  }
+
   /// Seleciona uma foto na galeria como Data URI WebP para pré-visualização no diálogo antes de salvar.
   Future<String?> selecionarFotoParaPrevia() =>
       _seletorFotoPerfil.selecionarFotoComoDataUri();
@@ -275,6 +283,8 @@ class HubPerfilCadernetaViewModel extends ChangeNotifier {
       if (AppLogger.isFalhaConexaoOuTimeout(e)) {
         AppLogger.instance.logAviso(
           'Agendamento de exclusão de conta adiado por ausência de conexão: $e',
+          origem: 'exclusao_conta',
+          acao: 'agendamento_adiado_offline',
         );
         _mensagemErroExclusao = t.perfil.semConexaoExcluir;
       } else {

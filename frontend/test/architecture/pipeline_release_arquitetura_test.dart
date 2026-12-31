@@ -15,7 +15,12 @@ void main() {
 
         expect(yaml, contains('publicar_nas_lojas:'));
         expect(yaml, contains('build_e_smoke_android:'));
-        expect(yaml, contains('build_e_smoke_ios:'));
+        expect(yaml, contains('smoke_ios:'));
+        expect(yaml, contains('build_ipa_ios:'));
+        expect(yaml, contains('build_ipa_ios_fallback:'));
+        expect(yaml, contains('vars.RUNNER_IOS_FALLBACK_PAGO'));
+        expect(yaml, contains("needs.build_ipa_ios.result == 'cancelled'"));
+        expect(yaml, contains('!cancelled()'));
         expect(yaml, contains('cortar_versao:'));
         expect(yaml, contains('publicar_android:'));
         expect(yaml, contains('publicar_ios:'));
@@ -28,6 +33,45 @@ void main() {
           lessThan(blocoCortar.indexOf('calcular_proximo_dev.dart')),
           reason:
               'cortar_versao DEVE executar flutter pub get após aplicar o pubspec candidato e antes de capturar stdout de dart run calcular_proximo_dev.dart.',
+        );
+
+        final blocoPublicarAndroid =
+            yaml.split('publicar_android:').last.split('publicar_ios:').first;
+        final blocoPublicarIos =
+            yaml.split('publicar_ios:').last.split('submit_ios_review:').first;
+        final blocoSubmitIosReview = yaml.split('submit_ios_review:').last;
+
+        for (final entrada in <MapEntry<String, String>>[
+          MapEntry('publicar_android', blocoPublicarAndroid),
+          MapEntry('publicar_ios', blocoPublicarIos),
+          MapEntry('submit_ios_review', blocoSubmitIosReview),
+        ]) {
+          expect(
+            entrada.value,
+            contains('always() &&'),
+            reason:
+                '${entrada.key} depende transitivamente de build_ipa_ios_fallback (skipped quando xcode-27 passa) e DEVE usar always() para o GitHub Actions não pular a publicação silenciosamente.',
+          );
+          expect(
+            entrada.value,
+            contains('!cancelled() &&'),
+            reason:
+                '${entrada.key} com always() DEVE guardar execução com !cancelled().',
+          );
+          expect(
+            entrada.value,
+            contains("needs.cortar_versao.result == 'success'"),
+            reason:
+                '${entrada.key} com always() DEVE exigir explicitamente needs.cortar_versao.result == \'success\'.',
+          );
+        }
+        expect(
+          blocoPublicarAndroid,
+          contains("needs.build_e_smoke_android.result == 'success'"),
+        );
+        expect(
+          blocoSubmitIosReview,
+          contains("needs.publicar_ios.result == 'success'"),
         );
 
         final antesDoBuild = yaml.split('build_e_smoke_android:').first;
@@ -69,21 +113,74 @@ void main() {
           reason: 'O job publicar do Android não deve recompilar o AAB.',
         );
 
+        final blocoCompilarIpaIos =
+            iosYaml.split('smoke_simulador:').first;
+        final blocoSmokeIos =
+            iosYaml.split('smoke_simulador:').last.split('publicar:').first;
+        final blocoPublicarIos = iosYaml.split('publicar:').last;
+
         expect(iosYaml, contains('ios-staging-archive.tar.gz'));
         expect(
           iosYaml,
-          contains('runs-on: xcode-27'),
+          contains('runner_ios:'),
+          reason:
+              'build_ios.yml deve aceitar runner_ios (padrão xcode-27) para permitir fallback automático para runner pago em caso de timeout de fila.',
+        );
+        expect(
+          blocoCompilarIpaIos,
+          contains("default: 'xcode-27'"),
           reason:
               'Apple ITMS-90725 exige compilação com iOS 27 SDK ou superior (disponível no runner GA xcode-27 do GitHub Actions).',
         );
+        expect(
+          blocoCompilarIpaIos,
+          contains('runs-on: \${{ inputs.runner_ios }}'),
+        );
+        expect(
+          blocoCompilarIpaIos,
+          contains('--plataforma ios-ipa'),
+          reason:
+              'O job compilar_ipa deve auditar pureza binária, codesign e otool do IPA antes de empacotar staging.',
+        );
+        expect(
+          blocoCompilarIpaIos.contains('--simulator'),
+          isFalse,
+          reason:
+              'O job compilar_ipa (xcode-27) não deve gastar tempo compilando/executando Simulator; isso pertence ao job paralelo smoke_simulador em macos-26.',
+        );
+        expect(
+          blocoSmokeIos,
+          contains('runs-on: macos-26'),
+          reason:
+              'O Smoke Test no iOS Simulator deve rodar em paralelo no pool amplo macos-26 sem disputar xcode-27.',
+        );
+        expect(blocoSmokeIos, contains('--simulator'));
+        expect(blocoSmokeIos, contains('--plataforma ios-simulador'));
+        expect(
+          blocoPublicarIos,
+          contains('runs-on: macos-26'),
+          reason:
+              'O job publicar do iOS apenas envia símbolos e o IPA já compilado; deve usar macos-26 para evitar dupla disputa pelo pool restrito xcode-27.',
+        );
+        expect(
+          blocoPublicarIos.contains('runs-on: xcode-27'),
+          isFalse,
+          reason:
+              'O job publicar do iOS não deve depender do pool xcode-27.',
+        );
+        expect(
+          blocoPublicarIos.contains("xcode-version: '^27.0.0'"),
+          isFalse,
+          reason:
+              'O job publicar do iOS não compila com Xcode 27 e não deve exigir setup-xcode ^27.0.0.',
+        );
         expect(iosYaml.contains('runs-on: macos-latest'), isFalse);
-        expect(iosYaml, contains("xcode-version: '^27.0.0'"));
-        expect(iosYaml, contains('DTSDKName'));
+        expect(blocoCompilarIpaIos, contains("xcode-version: '^27.0.0'"));
+        expect(blocoCompilarIpaIos, contains('DTSDKName'));
         expect(iosYaml.contains('HABILITAR_PERFIL'), isFalse);
         expect(iosYaml, contains('smoke_test_pacote.dart'));
-        expect(iosYaml, contains('--simulator'));
         expect(
-          iosYaml.split('publicar:').last.contains('flutter build'),
+          blocoPublicarIos.contains('flutter build'),
           isFalse,
           reason: 'O job publicar do iOS não deve recompilar o IPA.',
         );
@@ -188,10 +285,22 @@ void main() {
           '../.github/workflows/smoke-pos-build-recorrente.yml',
         ).readAsStringSync();
         expect(smokeYaml, contains('schedule:'));
+        expect(
+          smokeYaml.contains('cron: "0 '),
+          isFalse,
+          reason:
+              'O agendamento do smoke recorrente deve evitar o minuto :00 UTC (pico global de fila em runners macOS).',
+        );
         expect(smokeYaml, contains('LIMITE_7_DIAS=604800'));
         expect(smokeYaml, contains('salvar_artefatos_staging: false'));
         expect(smokeYaml, contains('./.github/workflows/build_android.yml'));
         expect(smokeYaml, contains('./.github/workflows/build_ios.yml'));
+        expect(
+          smokeYaml,
+          contains("etapa: 'smoke_simulador'"),
+          reason:
+              'O smoke recorrente iOS deve rodar em etapa smoke_simulador (macos-26) sem disputar o pool xcode-27.',
+        );
 
         final mutacaoYaml = File(
           '../.github/workflows/auditoria-mutacao-recorrente.yml',

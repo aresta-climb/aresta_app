@@ -128,5 +128,17 @@ void main() {
         );
       }
     });
+
+    test('deve registrar ArestaApplication no AndroidManifest.xml para instalar Happy Eyeballs antes dos ContentProviders do Firebase', () {
+      final manifestFile = File('android/app/src/main/AndroidManifest.xml');
+      final manifestContent = manifestFile.readAsStringSync();
+
+      expect(
+        manifestContent,
+        contains('android:name=".ArestaApplication"'),
+        reason:
+            'AndroidManifest.xml deve declarar android:name=".ArestaApplication" para instalar a fábrica HTTPS com OkHttp 5 (fastFallback) em attachBaseContext antes do FirebaseInitProvider.',
+      );
+    });
   });
 }

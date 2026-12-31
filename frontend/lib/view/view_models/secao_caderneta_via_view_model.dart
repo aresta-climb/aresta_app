@@ -40,6 +40,7 @@ class SecaoCadernetaViaViewModel extends ChangeNotifier {
        repositorioInteracoes =
            repositorioInteracoes ?? RepositorioInteracoesViaMemoria.instancia {
     this.repositorio.cadenasNotifier.addListener(_aoAtualizar);
+    this.repositorio.perfilNotifier.addListener(_aoAtualizar);
     ControladorIdiomaApp.instancia.notificadorIdioma.addListener(_aoAtualizar);
   }
 
@@ -48,11 +49,16 @@ class SecaoCadernetaViaViewModel extends ChangeNotifier {
   @override
   void dispose() {
     repositorio.cadenasNotifier.removeListener(_aoAtualizar);
+    repositorio.perfilNotifier.removeListener(_aoAtualizar);
     ControladorIdiomaApp.instancia.notificadorIdioma.removeListener(
       _aoAtualizar,
     );
     super.dispose();
   }
+
+  /// Indica se existe uma sessão autenticada ativa para registrar ascensões na caderneta.
+  bool get usuarioEstaAutenticado =>
+      repositorio.perfilNotifier.value.estaAutenticado;
 
   /// Melhor ascensão ou tentativa já registrada para esta escalada, se houver.
   Cadena? get melhorAscensao =>

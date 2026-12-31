@@ -293,6 +293,14 @@ void main() {
         await tester.tap(find.text('Abrir'));
         await tester.pumpAndSettle();
         expect(find.text('Deseja realmente sair?'), findsOneWidget);
+        expect(
+          find.textContaining('salvos com segurança na sua conta'),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('croquis salvos offline continuam disponíveis'),
+          findsOneWidget,
+        );
 
         await tester.tap(find.text('Cancelar'));
         await tester.pumpAndSettle();

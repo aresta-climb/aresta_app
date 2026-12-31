@@ -357,8 +357,12 @@ class ApresentacaoConsensoGrauVia {
 /// Estado imutável resolvido para a seção de miniatura e croqui interativo da `ViaPage`.
 @immutable
 class EstadoCroquiVia {
-  /// Mapas válidos (próprios da via ou herdados do setor) para `MapaThumbnail`.
+  /// Mapas válidos (próprios da via ou herdados do setor) para `MapaThumbnail` e cartão de compartilhamento.
   final List<Mapa> mapasMiniatura;
+
+  /// Indica se [mapasMiniatura] contém foto exclusiva cadastrada diretamente na escalada
+  /// (em vez de um mapa herdado do setor pai).
+  final bool possuiMapaExclusivoEscalada;
 
   /// Proporção largura/altura do primeiro mapa de miniatura.
   final double aspectRatioMiniatura;
@@ -376,9 +380,15 @@ class EstadoCroquiVia {
   bool get possuiCroqui =>
       mapasMiniatura.isNotEmpty || itensNavegacaoCroqui.isNotEmpty;
 
+  /// Indica se a `ViaPage` deve renderizar o `MapaThumbnail` em destaque
+  /// (somente quando a escalada possui foto exclusiva própria).
+  bool get exibirMiniaturaDestaque =>
+      possuiMapaExclusivoEscalada && mapasMiniatura.isNotEmpty;
+
   /// Cria uma instância constante de [EstadoCroquiVia].
   const EstadoCroquiVia({
     this.mapasMiniatura = const [],
+    this.possuiMapaExclusivoEscalada = false,
     this.aspectRatioMiniatura = 1.0,
     this.itensCarrosselMiniatura = const [],
     this.itensNavegacaoCroqui = const [],
@@ -441,6 +451,7 @@ class EstadoCroquiVia {
 
       return EstadoCroquiVia(
         mapasMiniatura: mapasValidos,
+        possuiMapaExclusivoEscalada: true,
         aspectRatioMiniatura:
             mapasValidos.first.larguraMapa / mapasValidos.first.alturaMapa,
         itensCarrosselMiniatura: itensMiniatura,

@@ -69,6 +69,8 @@ class CoordenadorExclusaoConta {
       if (e.codigoStatusHttp == 401 || e.codigoStatusHttp == 403) {
         AppLogger.instance.logAviso(
           'Logout remoto ($escopo) retornou HTTP ${e.codigoStatusHttp}; prosseguindo.',
+          origem: 'autenticacao',
+          acao: 'logout_remoto_http_ignorado',
         );
       } else {
         AppLogger.instance.logError(
@@ -81,6 +83,8 @@ class CoordenadorExclusaoConta {
       if (AppLogger.isFalhaConexaoOuTimeout(e)) {
         AppLogger.instance.logAviso(
           'Logout remoto ($escopo) indisponível offline: $e',
+          origem: 'autenticacao',
+          acao: 'logout_remoto_offline',
         );
       } else {
         AppLogger.instance.logError(
@@ -98,7 +102,11 @@ class CoordenadorExclusaoConta {
     StackTrace stackTrace,
   ) {
     if (AppLogger.isFalhaConexaoOuTimeout(erro)) {
-      AppLogger.instance.logAviso('$contexto ($erro)');
+      AppLogger.instance.logAviso(
+        '$contexto ($erro)',
+        origem: 'exclusao_conta',
+        acao: 'falha_conexao_ou_timeout',
+      );
     } else {
       AppLogger.instance.logError(
         contexto,
@@ -225,6 +233,8 @@ class CoordenadorExclusaoConta {
         if (confirmado == null) {
           AppLogger.instance.logAviso(
             'Agendamento de exclusão interrompido sem confirmação remota: $e',
+            origem: 'exclusao_conta',
+            acao: 'agendamento_sem_confirmacao',
           );
           rethrow;
         }
@@ -343,6 +353,8 @@ class CoordenadorExclusaoConta {
       if (AppLogger.isFalhaConexaoOuTimeout(e)) {
         AppLogger.instance.logAviso(
           'Cancelamento de exclusão indisponível offline: $e',
+          origem: 'exclusao_conta',
+          acao: 'cancelamento_offline',
         );
         throw ExcecaoAutenticacao(
           t.perfil.carenciaSemConexao,

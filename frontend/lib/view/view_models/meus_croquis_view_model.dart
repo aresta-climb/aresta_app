@@ -23,9 +23,14 @@ class MeusCroquisViewModel extends ChangeNotifier {
   /// Serviço de sincronização e download de dados.
   final SyncService syncService;
 
+  /// Origem analítica de entrada na lista (`'perfil_meus_croquis'`, `'login_offline'`,
+  /// `'home_salvos_offline'` ou `'meus_croquis'`).
+  final String origemAbertura;
+
   MeusCroquisViewModel({
     required this.datasetRepo,
     required this.syncService,
+    this.origemAbertura = 'meus_croquis',
   }) {
     datasetRepo.activeDataset.addListener(_aoAtualizarDataset);
     ControladorIdiomaApp.instancia.notificadorIdioma
@@ -70,7 +75,7 @@ class MeusCroquisViewModel extends ChangeNotifier {
       resolverAberturaCroquiDominio(
         datasetRepo,
         cragId,
-        origem: 'meus_croquis',
+        origem: origemAbertura,
         croquiPrecarregado: croquiPrecarregado,
         registroPrimeiraVisita: registroPrimeiraVisita,
         detalheModoAcessoForcado: 'offline',

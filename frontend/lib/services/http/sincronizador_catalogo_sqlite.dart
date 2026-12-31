@@ -148,6 +148,8 @@ abstract final class SincronizadorCatalogoSqlite {
     if (resposta == null) {
       AppLogger.instance.logAviso(
         '[SyncService] Não foi possível sincronizar catalogo.db (de "$versaoLocal" para "$versaoDestino"). Mantendo versão local.',
+        origem: 'sync_catalogo',
+        acao: 'sincronizacao_catalogo_adiada',
       );
       return;
     }

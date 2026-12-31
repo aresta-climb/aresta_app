@@ -101,6 +101,8 @@ class ViaViewModel extends ChangeNotifier {
           .catchError((Object e) {
             AppLogger.instance.logAviso(
               'Sincronização comunitária adiada para ${escalada.uid}: $e',
+              origem: 'comunidade',
+              acao: 'sincronizacao_via_adiada',
             );
           }),
     );

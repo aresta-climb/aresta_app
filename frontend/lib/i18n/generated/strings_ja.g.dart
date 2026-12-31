@@ -401,7 +401,6 @@ class _Translations$comunidade$ja extends Translations$comunidade$pt_BR {
 	final TranslationsJa _root; // ignore: unused_field
 
 	// Translations
-	@override String get header => 'メディア・支援・コミュニティ';
 	@override String get sobreTimeTitulo => 'チームについて';
 	@override String get sobreTimeSub => 'Arestaプロジェクトの開発者と協力者をご紹介します。';
 	@override String get whatsappTitulo => 'WhatsAppグループ';
@@ -716,7 +715,6 @@ class _Translations$navegacao$ja extends Translations$navegacao$pt_BR {
 	@override String get inicio => 'ホーム';
 	@override String get explorar => '探す';
 	@override String get meusCroquis => 'トポ';
-	@override String get comunidade => 'コミュニティ';
 	@override String get perfil => 'プロフィール';
 	@override String get inicioCurto => 'ホーム';
 	@override String get gps => 'GPS';
@@ -759,7 +757,7 @@ class _Translations$perfil$ja extends Translations$perfil$pt_BR {
 	@override String get idPublicoLabel => '公開投稿者ID（NanoID）';
 	@override String get copiarIdTooltip => '公開IDをコピー';
 	@override String get sairPergunta => '本当にログアウトしますか？';
-	@override String get sairCorpo => '個人のログブックと登攀履歴は端末内に安全に保持されます。';
+	@override String get sairCorpo => 'ログブックと登攀履歴はアカウントに安全に保存され、再ログイン時に復元されます。オフライン保存したトポはこの端末に残ります。';
 	@override String get completarTitulo => 'プロフィールを完成させる';
 	@override String get avisoNomePublico => 'この表示名は、あなたの投稿・コメント・投票で他のユーザーに表示されます。';
 	@override String get usarAvatarPadrao => 'Aresta標準アバターを使用';
@@ -798,6 +796,9 @@ class _Translations$perfil$ja extends Translations$perfil$pt_BR {
 	@override String get carenciaSessaoExpirada => 'セッションの有効期限が切れました。一度ログアウトして再ログインし、削除をキャンセルしてください。';
 	@override String get carenciaSemConexao => 'インターネットに接続されていません。削除をキャンセルするには接続するか、ログアウトしてください。';
 	@override String get carenciaErroTecnico => '現在削除をキャンセルできませんでした。しばらくしてから再試行してください。';
+	@override String get secaoContaEscaladas => 'アカウントと登攀';
+	@override String get secaoAplicativoComunidade => 'アプリとコミュニティ';
+	@override String get conviteLoginSubtitulo => 'クラウドでログブックを同期し、グレード投票・安全アラート・コメントに参加しましょう。';
 }
 
 // Path: pico
@@ -1311,7 +1312,6 @@ extension on TranslationsJa {
 			'comum.atualizadoHaDias' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(n, one: '1日前に更新', other: '${n}日前に更新', ), 
 			'comum.atualizadoHaHoras' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(n, one: '1時間前に更新', other: '${n}時間前に更新', ), 
 			'comum.atualizadoHaMinutos' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(n, one: '1分前に更新', other: '${n}分前に更新', ), 
-			'comunidade.header' => 'メディア・支援・コミュニティ',
 			'comunidade.sobreTimeTitulo' => 'チームについて',
 			'comunidade.sobreTimeSub' => 'Arestaプロジェクトの開発者と協力者をご紹介します。',
 			'comunidade.whatsappTitulo' => 'WhatsAppグループ',
@@ -1557,7 +1557,6 @@ extension on TranslationsJa {
 			'navegacao.inicio' => 'ホーム',
 			'navegacao.explorar' => '探す',
 			'navegacao.meusCroquis' => 'トポ',
-			'navegacao.comunidade' => 'コミュニティ',
 			'navegacao.perfil' => 'プロフィール',
 			'navegacao.inicioCurto' => 'ホーム',
 			'navegacao.gps' => 'GPS',
@@ -1583,17 +1582,17 @@ extension on TranslationsJa {
 			'perfil.idCopiadoToast' => '公開IDをコピーしました！',
 			'perfil.semConexaoExcluir' => 'インターネットに接続されていません。アカウントを削除するにはオンラインにしてください。',
 			'perfil.erroExcluirConta' => '現在アカウントを削除できませんでした。',
-			_ => null,
-		} ?? switch (path) {
 			'perfil.dialogEditarTitulo' => 'プロフィールを編集',
 			'perfil.alterarFoto' => 'プロフィール写真を変更',
+			_ => null,
+		} ?? switch (path) {
 			'perfil.nomeAtletaLabel' => 'クライマー名',
 			'perfil.privacidadeTitulo' => 'データとプライバシー',
 			'perfil.privacidadeCorpo' => 'ログブックは非公開です。グレード投票・コメント・安全アラートは公開IDのみを使い、個人情報は公開されません。',
 			'perfil.idPublicoLabel' => '公開投稿者ID（NanoID）',
 			'perfil.copiarIdTooltip' => '公開IDをコピー',
 			'perfil.sairPergunta' => '本当にログアウトしますか？',
-			'perfil.sairCorpo' => '個人のログブックと登攀履歴は端末内に安全に保持されます。',
+			'perfil.sairCorpo' => 'ログブックと登攀履歴はアカウントに安全に保存され、再ログイン時に復元されます。オフライン保存したトポはこの端末に残ります。',
 			'perfil.completarTitulo' => 'プロフィールを完成させる',
 			'perfil.avisoNomePublico' => 'この表示名は、あなたの投稿・コメント・投票で他のユーザーに表示されます。',
 			'perfil.usarAvatarPadrao' => 'Aresta標準アバターを使用',
@@ -1632,6 +1631,9 @@ extension on TranslationsJa {
 			'perfil.carenciaSessaoExpirada' => 'セッションの有効期限が切れました。一度ログアウトして再ログインし、削除をキャンセルしてください。',
 			'perfil.carenciaSemConexao' => 'インターネットに接続されていません。削除をキャンセルするには接続するか、ログアウトしてください。',
 			'perfil.carenciaErroTecnico' => '現在削除をキャンセルできませんでした。しばらくしてから再試行してください。',
+			'perfil.secaoContaEscaladas' => 'アカウントと登攀',
+			'perfil.secaoAplicativoComunidade' => 'アプリとコミュニティ',
+			'perfil.conviteLoginSubtitulo' => 'クラウドでログブックを同期し、グレード投票・安全アラート・コメントに参加しましょう。',
 			'pico.compartilharTooltip' => '岩場をシェア',
 			'pico.excluirGuiaTooltip' => 'ガイドを削除',
 			'pico.buscarBoulderTooltip' => 'ボルダーを検索',

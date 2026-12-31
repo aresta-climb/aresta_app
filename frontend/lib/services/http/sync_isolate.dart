@@ -163,6 +163,8 @@ Future<void> downloadIsolateMain(DownloadIsolateArgs args) async {
             // Em caso de falha de I/O na cópia, registra aviso de observabilidade e prossegue para o download HTTP resiliente
             AppLogger.instance.logAviso(
               '🛑 [SyncIsolate] Falha de I/O ao copiar mídia do cache volátil ($caminhoNoCache) para $tmpPath: $e. Prosseguindo com download HTTP.',
+              origem: 'sync_isolate',
+              acao: 'falha_copia_cache_volatil',
             );
           }
         }
@@ -185,7 +187,11 @@ Future<void> downloadIsolateMain(DownloadIsolateArgs args) async {
           if (response.statusCode != 200) {
             final erroMsg =
                 'HTTP ${response.statusCode} ao baixar $cacheBustingUrl';
-            AppLogger.instance.logAviso('🛑 [SyncIsolate] $erroMsg (tentativa $tentativa/$maxTentativas)');
+            AppLogger.instance.logAviso(
+              '🛑 [SyncIsolate] $erroMsg (tentativa $tentativa/$maxTentativas)',
+              origem: 'sync_isolate',
+              acao: 'falha_http_download_midia',
+            );
 
             if (ehStatusTransitorio(response.statusCode)) {
               if (tentativa < maxTentativas) {
@@ -207,7 +213,11 @@ Future<void> downloadIsolateMain(DownloadIsolateArgs args) async {
           if (expectedHash.isEmpty || hashCalculado != expectedHash) {
             final erroMsg =
                 'Checksum SHA-256 inválido para $tmpPath. Esperado: $expectedHash';
-            AppLogger.instance.logAviso('🛑 [SyncIsolate] $erroMsg');
+            AppLogger.instance.logAviso(
+              '🛑 [SyncIsolate] $erroMsg',
+              origem: 'sync_isolate',
+              acao: 'checksum_sha256_invalido',
+            );
             errosDownloads.add(erroMsg);
             ultimoRastreamentoPilha = StackTrace.current.toString();
             teveDivergenciaIntegridade = true;
@@ -220,6 +230,8 @@ Future<void> downloadIsolateMain(DownloadIsolateArgs args) async {
           final erroMsg = 'Exceção ao baixar $fileUrl: $e';
           AppLogger.instance.logAviso(
             '🛑 [SyncIsolate] $erroMsg (tentativa $tentativa/$maxTentativas)',
+            origem: 'sync_isolate',
+            acao: 'excecao_download_midia',
           );
 
           if (tentativa < maxTentativas) {
@@ -420,7 +432,11 @@ Future<void> downloadIsolateMain(DownloadIsolateArgs args) async {
         final detalhe = errosDownloads.isNotEmpty
             ? ': ${errosDownloads.join("; ")}'
             : '';
-        AppLogger.instance.logAviso('🛑 [SyncIsolate] Falha em downloads de imagens$detalhe');
+        AppLogger.instance.logAviso(
+          '🛑 [SyncIsolate] Falha em downloads de imagens$detalhe',
+          origem: 'sync_isolate',
+          acao: 'falha_lote_downloads_imagens',
+        );
         args.sendPort.send(
           DownloadIsolateResult(
             filesToDelete: [],
