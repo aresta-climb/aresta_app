@@ -600,5 +600,91 @@ void main() {
         expect(repositorio.obterMelhorAscensao('viaIosFechar01'), isNull);
       },
     );
+
+    testWidgets(
+      'abre o seletor de data sem falhar ao editar ascensão com data anterior a 1980',
+      (tester) async {
+        final antiga = Cadena(
+          id: 'cadena-data-antiga-1970',
+          escaladaUid: 'via-data-antiga',
+          dataAscensao: DateTime.utc(1970, 1, 1),
+          tipoAscensao: TipoAscensao.tentativa,
+          tipoEscalada: TipoEscalada.solo,
+          tentativas: 1,
+        );
+        await repositorio.salvarCadena(antiga);
+
+        final vm = RegistroCadenaViewModel.paraEdicao(
+          cadena: antiga,
+          nomeEscalada: 'Via Clássica Antiga',
+          repositorio: repositorio,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(
+              extensions: const [AppColors.dark],
+            ),
+            home: Scaffold(body: ModalRegistroCadena(viewModel: vm)),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('btn_selecionar_data')));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.byType(DatePickerDialog), findsOneWidget);
+
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+        expect(vm.dataAscensao.year, 1970);
+        expect(vm.dataAscensao.month, 1);
+        expect(vm.dataAscensao.day, 1);
+      },
+    );
+
+    testWidgets(
+      'abre o seletor de data sem falhar ao editar ascensão com data futura',
+      (tester) async {
+        final futura = Cadena(
+          id: 'cadena-data-futura-2099',
+          escaladaUid: 'via-data-futura',
+          dataAscensao: DateTime.utc(2099, 12, 31),
+          tipoAscensao: TipoAscensao.flash,
+          tipoEscalada: TipoEscalada.boulder,
+          tentativas: 1,
+        );
+        await repositorio.salvarCadena(futura);
+
+        final vm = RegistroCadenaViewModel.paraEdicao(
+          cadena: futura,
+          nomeEscalada: 'Via do Futuro',
+          repositorio: repositorio,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(
+              extensions: const [AppColors.dark],
+            ),
+            home: Scaffold(body: ModalRegistroCadena(viewModel: vm)),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('btn_selecionar_data')));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.byType(DatePickerDialog), findsOneWidget);
+
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+        expect(vm.dataAscensao.year, 2099);
+        expect(vm.dataAscensao.month, 12);
+        expect(vm.dataAscensao.day, 31);
+      },
+    );
   });
 }

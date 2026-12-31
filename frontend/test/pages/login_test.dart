@@ -3,6 +3,7 @@
 
 import 'package:feedback/feedback.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/application_managers/feedback/orquestrador_feedback.dart';
 import 'package:frontend/data/modelos/tipo_feedback.dart';
@@ -31,6 +32,11 @@ void main() {
   late AutenticadorNativoFake autenticadorNativo;
 
   setUp(() async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('dev.fluttercommunity.plus/connectivity'),
+          (chamada) async => chamada.method == 'check' ? ['wifi'] : null,
+        );
     SharedPreferences.setMockInitialValues({});
     final auth = await criarAutenticacaoRealTeste(
       instalarComoInstanciaGlobal: true,
@@ -41,6 +47,11 @@ void main() {
   });
 
   tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('dev.fluttercommunity.plus/connectivity'),
+          null,
+        );
     ServicoAutenticacaoLocal.redefinirParaTestes();
   });
 

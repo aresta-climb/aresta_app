@@ -20,13 +20,16 @@ import 'package:frontend/pages/via.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/clima/servico_clima_altimetria.dart';
+import 'package:frontend/services/compartilhamento/servico_compartilhamento.dart';
 import 'package:frontend/services/comunidade/repositorio_interacoes_via.dart';
+import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/midia/seletor_foto_perfil.dart';
 import 'package:frontend/services/preferencias/controlador_exploracao_clima_beta.dart';
 import 'package:frontend/utils/gerador_uid.dart';
 import 'package:frontend/widgets/portao_conta_exclusao_agendada.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import '../fakes/seletor_foto_perfil_fake.dart';
+import '../fakes/servico_compartilhamento_fake.dart';
 import '../fakes/plataforma_lancador_url_fake.dart';
 import 'fabrica_dataset_caos.dart';
 import 'receita_crash_robo.dart';
@@ -299,6 +302,36 @@ void main() {
         expect(viuTermos, isTrue);
         expect(viuGloboBetaAtivo, isTrue);
         expect(viuGloboBetaInativo, isTrue);
+      },
+    );
+
+    testWidgets(
+      'AmbienteAppCaos isola ServicoCompartilhamentoFake e SyncService sem acesso real à rede nem MissingPluginException',
+      (tester) async {
+        final ambiente = await AmbienteAppCaos.inicializar();
+        expect(
+          ServicoCompartilhamento.instancia,
+          isA<ServicoCompartilhamentoFake>(),
+        );
+
+        final motor = ambiente.criarMotor(tester: tester);
+        final res = await motor.executarSessao(
+          seed: 2,
+          dataset: TipoDatasetCaos.normal,
+          maxPassos: 0,
+        );
+        expect(res.teveFalha, isFalse);
+
+        final sync = SyncService.instance;
+        expect(sync, isNotNull);
+        await tester.runAsync(() => sync!.syncIndex(auto: false));
+        expect(sync!.syncStatus.value, equals(SyncStatus.offline));
+
+        await ambiente.limpar();
+        expect(
+          ServicoCompartilhamento.instancia,
+          isNot(isA<ServicoCompartilhamentoFake>()),
+        );
       },
     );
   });

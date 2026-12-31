@@ -884,9 +884,6 @@ class Translations$comunidade$pt_BR {
 
 	// Translations
 
-	/// pt-BR: 'MÍDIAS, APOIOS E INTERATIVIDADES'
-	String get header => 'MÍDIAS, APOIOS E INTERATIVIDADES';
-
 	/// pt-BR: 'SOBRE O TIME'
 	String get sobreTimeTitulo => 'SOBRE O TIME';
 
@@ -1684,9 +1681,6 @@ class Translations$navegacao$pt_BR {
 	/// pt-BR: 'CROQUIS'
 	String get meusCroquis => 'CROQUIS';
 
-	/// pt-BR: 'COMUNIDADE'
-	String get comunidade => 'COMUNIDADE';
-
 	/// pt-BR: 'PERFIL'
 	String get perfil => 'PERFIL';
 
@@ -1795,8 +1789,8 @@ class Translations$perfil$pt_BR {
 	/// pt-BR: 'Deseja realmente sair?'
 	String get sairPergunta => 'Deseja realmente sair?';
 
-	/// pt-BR: 'Sua caderneta pessoal e histórico permanecem preservados com segurança no dispositivo.'
-	String get sairCorpo => 'Sua caderneta pessoal e histórico permanecem preservados com segurança no dispositivo.';
+	/// pt-BR: 'Sua caderneta e histórico permanecem salvos com segurança na sua conta e voltam ao entrar novamente. Os croquis salvos offline continuam disponíveis neste dispositivo.'
+	String get sairCorpo => 'Sua caderneta e histórico permanecem salvos com segurança na sua conta e voltam ao entrar novamente. Os croquis salvos offline continuam disponíveis neste dispositivo.';
 
 	/// pt-BR: 'Completar Perfil'
 	String get completarTitulo => 'Completar Perfil';
@@ -1911,6 +1905,15 @@ class Translations$perfil$pt_BR {
 
 	/// pt-BR: 'Não foi possível cancelar a exclusão neste momento. Tente novamente em instantes.'
 	String get carenciaErroTecnico => 'Não foi possível cancelar a exclusão neste momento. Tente novamente em instantes.';
+
+	/// pt-BR: 'CONTA E ESCALADAS'
+	String get secaoContaEscaladas => 'CONTA E ESCALADAS';
+
+	/// pt-BR: 'APLICATIVO E COMUNIDADE'
+	String get secaoAplicativoComunidade => 'APLICATIVO E COMUNIDADE';
+
+	/// pt-BR: 'Sincronize sua caderneta na nuvem e participe com votos, alertas e comentários.'
+	String get conviteLoginSubtitulo => 'Sincronize sua caderneta na nuvem e participe com votos, alertas e comentários.';
 }
 
 // Path: pico
@@ -2854,7 +2857,6 @@ extension on Translations {
 			'comum.atualizadoHaDias' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('pt'))(n, one: 'atualizado há 1 dia', other: 'atualizado há ${n} dias', ), 
 			'comum.atualizadoHaHoras' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('pt'))(n, one: 'atualizado há 1 hora', other: 'atualizado há ${n} horas', ), 
 			'comum.atualizadoHaMinutos' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('pt'))(n, one: 'atualizado há 1 minuto', other: 'atualizado há ${n} minutos', ), 
-			'comunidade.header' => 'MÍDIAS, APOIOS E INTERATIVIDADES',
 			'comunidade.sobreTimeTitulo' => 'SOBRE O TIME',
 			'comunidade.sobreTimeSub' => 'Conheça os desenvolvedores e colaboradores do projeto Aresta.',
 			'comunidade.whatsappTitulo' => 'GRUPO DO WHATSAPP',
@@ -3100,7 +3102,6 @@ extension on Translations {
 			'navegacao.inicio' => 'INÍCIO',
 			'navegacao.explorar' => 'EXPLORAR',
 			'navegacao.meusCroquis' => 'CROQUIS',
-			'navegacao.comunidade' => 'COMUNIDADE',
 			'navegacao.perfil' => 'PERFIL',
 			'navegacao.inicioCurto' => 'Início',
 			'navegacao.gps' => 'GPS',
@@ -3126,17 +3127,17 @@ extension on Translations {
 			'perfil.idCopiadoToast' => 'ID público copiado!',
 			'perfil.semConexaoExcluir' => 'Sem conexão com a internet. Conecte-se para excluir sua conta.',
 			'perfil.erroExcluirConta' => 'Não foi possível excluir a conta neste momento.',
-			_ => null,
-		} ?? switch (path) {
 			'perfil.dialogEditarTitulo' => 'Editar Perfil',
 			'perfil.alterarFoto' => 'Alterar foto de perfil',
+			_ => null,
+		} ?? switch (path) {
 			'perfil.nomeAtletaLabel' => 'Nome do atleta',
 			'perfil.privacidadeTitulo' => 'Dados e Privacidade',
 			'perfil.privacidadeCorpo' => 'Sua caderneta é privada. Votos de grau, comentários e alertas usam apenas seu ID público, sem expor dados pessoais.',
 			'perfil.idPublicoLabel' => 'ID DE AUTOR PÚBLICO (NANOID)',
 			'perfil.copiarIdTooltip' => 'Copiar ID público',
 			'perfil.sairPergunta' => 'Deseja realmente sair?',
-			'perfil.sairCorpo' => 'Sua caderneta pessoal e histórico permanecem preservados com segurança no dispositivo.',
+			'perfil.sairCorpo' => 'Sua caderneta e histórico permanecem salvos com segurança na sua conta e voltam ao entrar novamente. Os croquis salvos offline continuam disponíveis neste dispositivo.',
 			'perfil.completarTitulo' => 'Completar Perfil',
 			'perfil.avisoNomePublico' => 'Outros usuários poderão ver este nome nas suas contribuições, comentários e votos.',
 			'perfil.usarAvatarPadrao' => 'Usar avatar padrão do Aresta',
@@ -3175,6 +3176,9 @@ extension on Translations {
 			'perfil.carenciaSessaoExpirada' => 'Sua sessão expirou. Saia da conta e entre novamente para cancelar a exclusão.',
 			'perfil.carenciaSemConexao' => 'Sem conexão com a internet. Conecte-se para cancelar a exclusão ou saia da conta.',
 			'perfil.carenciaErroTecnico' => 'Não foi possível cancelar a exclusão neste momento. Tente novamente em instantes.',
+			'perfil.secaoContaEscaladas' => 'CONTA E ESCALADAS',
+			'perfil.secaoAplicativoComunidade' => 'APLICATIVO E COMUNIDADE',
+			'perfil.conviteLoginSubtitulo' => 'Sincronize sua caderneta na nuvem e participe com votos, alertas e comentários.',
 			'pico.compartilharTooltip' => 'Compartilhar pico',
 			'pico.excluirGuiaTooltip' => 'Excluir guia',
 			'pico.buscarBoulderTooltip' => 'Buscar boulder',

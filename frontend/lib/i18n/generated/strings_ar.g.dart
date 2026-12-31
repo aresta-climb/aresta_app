@@ -453,7 +453,6 @@ class _Translations$comunidade$ar extends Translations$comunidade$pt_BR {
 	final TranslationsAr _root; // ignore: unused_field
 
 	// Translations
-	@override String get header => 'الإعلام والدعم والتفاعل المجتمعي';
 	@override String get sobreTimeTitulo => 'عن الفريق';
 	@override String get sobreTimeSub => 'تعرّف على المطورين والمساهمين في مشروع Aresta.';
 	@override String get whatsappTitulo => 'مجموعة WhatsApp';
@@ -768,7 +767,6 @@ class _Translations$navegacao$ar extends Translations$navegacao$pt_BR {
 	@override String get inicio => 'الرئيسية';
 	@override String get explorar => 'استكشف';
 	@override String get meusCroquis => 'المخططات';
-	@override String get comunidade => 'المجتمع';
 	@override String get perfil => 'الملف';
 	@override String get inicioCurto => 'الرئيسية';
 	@override String get gps => 'GPS';
@@ -811,7 +809,7 @@ class _Translations$perfil$ar extends Translations$perfil$pt_BR {
 	@override String get idPublicoLabel => 'معرّف المؤلف العام (NANOID)';
 	@override String get copiarIdTooltip => 'نسخ المعرّف العام';
 	@override String get sairPergunta => 'هل تريد تسجيل الخروج من حسابك؟';
-	@override String get sairCorpo => 'سيبقى سجل التسلق الشخصي وتاريخ صعوداتك محفوظَين بأمان على هذا الجهاز.';
+	@override String get sairCorpo => 'يبقى سجل التسلق وتاريخ صعوداتك محفوظَين بأمان في حسابك ويعودان عند تسجيل الدخول مجددًا. وتبقى الكروكيات المحفوظة دون اتصال متاحة على هذا الجهاز.';
 	@override String get completarTitulo => 'إكمال الملف الشخصي';
 	@override String get avisoNomePublico => 'سيرى المستخدمون الآخرون هذا الاسم في مساهماتك وتعليقاتك وتصويتاتك.';
 	@override String get usarAvatarPadrao => 'استخدام الصورة الرمزية الافتراضية لـ Aresta';
@@ -850,6 +848,9 @@ class _Translations$perfil$ar extends Translations$perfil$pt_BR {
 	@override String get carenciaSessaoExpirada => 'انتهت صلاحية جلستك. سجّل الخروج ثم ادخل مجددًا لإلغاء الحذف.';
 	@override String get carenciaSemConexao => 'لا يوجد اتصال بالإنترنت. اتصل بالإنترنت لإلغاء الحذف أو سجّل الخروج.';
 	@override String get carenciaErroTecnico => 'تعذّر إلغاء الحذف حاليًا. حاول مرة أخرى بعد قليل.';
+	@override String get secaoContaEscaladas => 'الحساب والتسلقات';
+	@override String get secaoAplicativoComunidade => 'التطبيق والمجتمع';
+	@override String get conviteLoginSubtitulo => 'زامن سجل التسلق في السحابة وشارك بالتصويت على الدرجات والتنبيهات والتعليقات.';
 }
 
 // Path: pico
@@ -1367,7 +1368,6 @@ extension on TranslationsAr {
 			'comum.atualizadoHaDias' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ar'))(n, zero: 'مُحدَّث اليوم', one: 'مُحدَّث منذ يوم واحد', two: 'مُحدَّث منذ يومين', few: 'مُحدَّث منذ ${n} أيام', many: 'مُحدَّث منذ ${n} يومًا', other: 'مُحدَّث منذ ${n} يوم', ), 
 			'comum.atualizadoHaHoras' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ar'))(n, zero: 'مُحدَّث منذ أقل من ساعة', one: 'مُحدَّث منذ ساعة واحدة', two: 'مُحدَّث منذ ساعتين', few: 'مُحدَّث منذ ${n} ساعات', many: 'مُحدَّث منذ ${n} ساعة', other: 'مُحدَّث منذ ${n} ساعة', ), 
 			'comum.atualizadoHaMinutos' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ar'))(n, zero: 'مُحدَّث الآن', one: 'مُحدَّث منذ دقيقة واحدة', two: 'مُحدَّث منذ دقيقتين', few: 'مُحدَّث منذ ${n} دقائق', many: 'مُحدَّث منذ ${n} دقيقة', other: 'مُحدَّث منذ ${n} دقيقة', ), 
-			'comunidade.header' => 'الإعلام والدعم والتفاعل المجتمعي',
 			'comunidade.sobreTimeTitulo' => 'عن الفريق',
 			'comunidade.sobreTimeSub' => 'تعرّف على المطورين والمساهمين في مشروع Aresta.',
 			'comunidade.whatsappTitulo' => 'مجموعة WhatsApp',
@@ -1613,7 +1613,6 @@ extension on TranslationsAr {
 			'navegacao.inicio' => 'الرئيسية',
 			'navegacao.explorar' => 'استكشف',
 			'navegacao.meusCroquis' => 'المخططات',
-			'navegacao.comunidade' => 'المجتمع',
 			'navegacao.perfil' => 'الملف',
 			'navegacao.inicioCurto' => 'الرئيسية',
 			'navegacao.gps' => 'GPS',
@@ -1639,17 +1638,17 @@ extension on TranslationsAr {
 			'perfil.idCopiadoToast' => 'تم نسخ المعرّف العام!',
 			'perfil.semConexaoExcluir' => 'لا يوجد اتصال بالإنترنت. اتصل بالإنترنت لحذف حسابك.',
 			'perfil.erroExcluirConta' => 'تعذّر حذف الحساب في الوقت الحالي.',
-			_ => null,
-		} ?? switch (path) {
 			'perfil.dialogEditarTitulo' => 'تعديل الملف الشخصي',
 			'perfil.alterarFoto' => 'تغيير صورة الملف الشخصي',
+			_ => null,
+		} ?? switch (path) {
 			'perfil.nomeAtletaLabel' => 'اسم المتسلق',
 			'perfil.privacidadeTitulo' => 'البيانات والخصوصية',
 			'perfil.privacidadeCorpo' => 'سجل تسلقك خاص تمامًا. تستخدم الأصوات والتعليقات والتنبيهات معرّفك العام فقط دون كشف بيانات شخصية.',
 			'perfil.idPublicoLabel' => 'معرّف المؤلف العام (NANOID)',
 			'perfil.copiarIdTooltip' => 'نسخ المعرّف العام',
 			'perfil.sairPergunta' => 'هل تريد تسجيل الخروج من حسابك؟',
-			'perfil.sairCorpo' => 'سيبقى سجل التسلق الشخصي وتاريخ صعوداتك محفوظَين بأمان على هذا الجهاز.',
+			'perfil.sairCorpo' => 'يبقى سجل التسلق وتاريخ صعوداتك محفوظَين بأمان في حسابك ويعودان عند تسجيل الدخول مجددًا. وتبقى الكروكيات المحفوظة دون اتصال متاحة على هذا الجهاز.',
 			'perfil.completarTitulo' => 'إكمال الملف الشخصي',
 			'perfil.avisoNomePublico' => 'سيرى المستخدمون الآخرون هذا الاسم في مساهماتك وتعليقاتك وتصويتاتك.',
 			'perfil.usarAvatarPadrao' => 'استخدام الصورة الرمزية الافتراضية لـ Aresta',
@@ -1688,6 +1687,9 @@ extension on TranslationsAr {
 			'perfil.carenciaSessaoExpirada' => 'انتهت صلاحية جلستك. سجّل الخروج ثم ادخل مجددًا لإلغاء الحذف.',
 			'perfil.carenciaSemConexao' => 'لا يوجد اتصال بالإنترنت. اتصل بالإنترنت لإلغاء الحذف أو سجّل الخروج.',
 			'perfil.carenciaErroTecnico' => 'تعذّر إلغاء الحذف حاليًا. حاول مرة أخرى بعد قليل.',
+			'perfil.secaoContaEscaladas' => 'الحساب والتسلقات',
+			'perfil.secaoAplicativoComunidade' => 'التطبيق والمجتمع',
+			'perfil.conviteLoginSubtitulo' => 'زامن سجل التسلق في السحابة وشارك بالتصويت على الدرجات والتنبيهات والتعليقات.',
 			'pico.compartilharTooltip' => 'مشاركة موقع التسلق',
 			'pico.excluirGuiaTooltip' => 'حذف الدليل المحفوظ',
 			'pico.buscarBoulderTooltip' => 'البحث عن بولدر',

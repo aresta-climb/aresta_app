@@ -14,8 +14,21 @@ void main() {
         notificacoesHook++;
       };
 
+      var avisosHook = 0;
+      logger.aoRegistrarAviso = ({
+        required origem,
+        required acao,
+        required mensagem,
+      }) {
+        avisosHook++;
+      };
+
       logger.logInfo('inicializado');
-      logger.logAviso('cache ausente');
+      logger.logAviso(
+        'cache ausente',
+        origem: 'cache',
+        acao: 'cache_ausente',
+      );
       logger.logError('erro recuperável', stackTrace: StackTrace.current);
       logger.logCrash(
         'falha fatal',
@@ -26,6 +39,12 @@ void main() {
 
       expect(logger.recordedInfos, ['inicializado']);
       expect(logger.recordedWarnings, ['cache ausente']);
+      expect(logger.recordedStructuredWarnings.first, {
+        'origem': 'cache',
+        'acao': 'cache_ausente',
+        'mensagem': 'cache ausente',
+      });
+      expect(avisosHook, 1);
       expect(logger.recordedErrors, hasLength(2));
       expect(logger.recordedErrors.first['fatal'], isFalse);
       expect(logger.recordedErrors.last['fatal'], isTrue);

@@ -137,8 +137,15 @@ abstract final class EtapasContaECatalogoSmoke {
       '[SmokeCI] 4. Validando configurações/idioma, switch beta, onboarding OTP (cancelado + clube) e isolamento offline...',
     );
     await pilotoUi.tocarPorKey('btn_nav_perfil');
+    await pilotoUi.aguardarElementoPorKey('item_menu_entrar_conta');
+    _exigir(
+      !pilotoUi.existeElementoVisivelPorKey('item_menu_sair'),
+      'Botão Sair não deve ficar visível no Perfil desautenticado.',
+    );
+    await pilotoUi.tocarPorKey('item_menu_entrar_conta');
     await pilotoUi.tocarPorKey('btn_abrir_configuracoes_login');
     await pilotoUi.aguardarElementoPorKey('cartao_preferencia_idioma');
+    await pilotoUi.tocarPorKey('seletor_config_idioma');
     await pilotoUi.tocarPorKey('chip_config_idioma_en');
     _exigir(
       ControladorIdiomaApp.instancia.idiomaAtual == IdiomaApp.ingles,
@@ -186,6 +193,7 @@ abstract final class EtapasContaECatalogoSmoke {
     // Alterna de volta para Português nas Configurações antes da conclusão do onboarding OTP 4b
     await pilotoUi.tocarPorKey('btn_abrir_configuracoes_login');
     await pilotoUi.aguardarElementoPorKey('cartao_preferencia_idioma');
+    await pilotoUi.tocarPorKey('seletor_config_idioma');
     await pilotoUi.tocarPorKey('chip_config_idioma_pt');
     _exigir(
       ControladorIdiomaApp.instancia.idiomaAtual == IdiomaApp.portugues,
@@ -273,7 +281,9 @@ abstract final class EtapasContaECatalogoSmoke {
     await pilotoUi.aguardarElementoPorKey('item_menu_sair');
     await pilotoUi.tocarPorKey('item_menu_sair');
     await pilotoUi.tocarPorKey('btn_confirmar_saida');
+    await pilotoUi.aguardarAusenciaPorKey('btn_confirmar_saida');
     await pilotoUi.aguardarAusenciaPorKey('item_menu_sair');
+    await pilotoUi.aguardarAusenciaPorKey('btn_voltar_hub_perfil');
     await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');
     _exigir(
       !servicoAutenticacao.estaAutenticado &&
@@ -308,6 +318,8 @@ abstract final class EtapasContaECatalogoSmoke {
       '[SmokeCI] 5. Validando Apple por plataforma, retorno contextual pós-login Google na ViaPage e ciclo de avatar R2...',
     );
     await pilotoUi.tocarPorKey('btn_nav_perfil');
+    await pilotoUi.aguardarElementoPorKey('item_menu_entrar_conta');
+    await pilotoUi.tocarPorKey('item_menu_entrar_conta');
     await pilotoUi.aguardarElementoPorKey('btn_login_google');
     var ehIos = false;
     executarEmContexto((ctx) {
@@ -328,7 +340,9 @@ abstract final class EtapasContaECatalogoSmoke {
       );
       await pilotoUi.tocarPorKey('item_menu_sair');
       await pilotoUi.tocarPorKey('btn_confirmar_saida');
+      await pilotoUi.aguardarAusenciaPorKey('btn_confirmar_saida');
       await pilotoUi.aguardarAusenciaPorKey('item_menu_sair');
+      await pilotoUi.aguardarAusenciaPorKey('btn_voltar_hub_perfil');
       await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');
     } else {
       _exigir(
@@ -337,6 +351,10 @@ abstract final class EtapasContaECatalogoSmoke {
       );
       executarEmContexto(AppNav.back);
       await aguardarFrameUi();
+      await pilotoUi.aguardarElementoPorKey('item_menu_entrar_conta');
+      executarEmContexto(AppNav.back);
+      await aguardarFrameUi();
+      await pilotoUi.aguardarAusenciaPorKey('btn_voltar_hub_perfil');
       await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');
     }
     etapas.add('login_apple_ui_validado');

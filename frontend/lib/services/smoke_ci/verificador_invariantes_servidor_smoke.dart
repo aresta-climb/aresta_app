@@ -305,6 +305,7 @@ abstract final class VerificadorInvariantesServidorSmoke {
     );
     await pilotoUi.tocarPorKey('btn_confirmar_exclusao_conta');
     await pilotoUi.aguardarAusenciaPorKey('pagina_excluir_conta');
+    await pilotoUi.aguardarAusenciaPorKey('btn_voltar_hub_perfil');
     await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');
     await pilotoUi.bombarDurante(const Duration(milliseconds: 400));
     final dirDocsPosAgendamento = await getApplicationDocumentsDirectory();
@@ -345,6 +346,8 @@ abstract final class VerificadorInvariantesServidorSmoke {
       '[SmokeCI] 10. Validando re-login no portão bloqueante, persistência offline em disco e cancelamento...',
     );
     await pilotoUi.tocarPorKey('btn_nav_perfil');
+    await pilotoUi.aguardarElementoPorKey('item_menu_entrar_conta');
+    await pilotoUi.tocarPorKey('item_menu_entrar_conta');
     await pilotoUi.aguardarElementoPorKey('btn_login_google');
     await pilotoUi.tocarPorKey('btn_login_google');
     await pilotoUi.aguardarElementoPorKey('pagina_conta_exclusao_agendada');
@@ -395,6 +398,8 @@ abstract final class VerificadorInvariantesServidorSmoke {
     etapas.add('portao_carencia_persistido_offline_ui');
 
     await pilotoUi.tocarPorKey('btn_nav_perfil');
+    await pilotoUi.aguardarElementoPorKey('item_menu_entrar_conta');
+    await pilotoUi.tocarPorKey('item_menu_entrar_conta');
     await pilotoUi.aguardarElementoPorKey('btn_login_google');
     await pilotoUi.tocarPorKey('btn_login_google');
     await pilotoUi.aguardarElementoPorKey('pagina_conta_exclusao_agendada');

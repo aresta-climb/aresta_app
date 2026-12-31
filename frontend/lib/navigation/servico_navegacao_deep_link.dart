@@ -210,6 +210,8 @@ class DeepLinkNavigatorService {
 
       AppLogger.instance.logAviso(
         'Deep Link bloqueado por falta de conexão: ${item.nome} (UID: $uid, Croqui: ${item.picoNome} [${item.idSlug}])',
+        origem: 'deep_link',
+        acao: 'bloqueado_sem_conexao',
       );
 
       await ServicoPerformance.instancia.registrarAberturaDeepLink(
@@ -253,6 +255,8 @@ class DeepLinkNavigatorService {
 
       AppLogger.instance.logAviso(
         'Deep Link com UID inédito bloqueado por falta de conexão: "$uid"',
+        origem: 'deep_link',
+        acao: 'uid_inedito_sem_conexao',
       );
 
       await ServicoPerformance.instancia.registrarAberturaDeepLink(
@@ -284,6 +288,8 @@ class DeepLinkNavigatorService {
 
       AppLogger.instance.logAviso(
         'Deep Link com UID não encontrado no acervo: "$uid"',
+        origem: 'deep_link',
+        acao: 'uid_nao_encontrado',
       );
 
       await ServicoPerformance.instancia.registrarAberturaDeepLink(

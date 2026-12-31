@@ -652,7 +652,12 @@ class MotorRoboCaotico {
     'GIT_COMMIT_DATA',
   );
 
-  /// Garante que o Sentry e o [AppLogger] estejam liberados em tempo real durante toda a campanha.
+  /// Garante que o Sentry esteja inicializado em tempo real para a campanha.
+  ///
+  /// Mantém `AppLogger.ignorarAmbienteDeTestesOverride` inalterado durante as
+  /// sessões (ativando-o apenas dentro de [_enviarCrashParaSentry] sob
+  /// `tester.runAsync` + [_HttpOverridesRedeRealCaos]) para evitar ruído do
+  /// Crashlytics e envios acidentais de dentro da zona `FakeAsync`.
   Future<void> _garantirSentryInicializadoParaCampanha() async {
     final logger = AppLogger.instance;
     if (logger.runtimeType != AppLogger ||
@@ -681,7 +686,6 @@ class MotorRoboCaotico {
             }
           });
         }
-        logger.ignorarAmbienteDeTestesOverride = true;
       }, _HttpOverridesRedeRealCaos());
     });
   }
@@ -695,9 +699,15 @@ class MotorRoboCaotico {
     }
     await tester.runAsync(() async {
       await HttpOverrides.runWithHttpOverrides(() async {
-        await logger.aguardarEnviosSentryPendentes();
+        await logger.aguardarEnviosSentryPendentes().timeout(
+          const Duration(seconds: 30),
+          onTimeout: () {},
+        );
         if (Sentry.isEnabled) {
-          await Sentry.close();
+          await Sentry.close().timeout(
+            const Duration(seconds: 15),
+            onTimeout: () {},
+          );
         }
       }, _HttpOverridesRedeRealCaos());
     });
@@ -812,6 +822,18 @@ class MotorRoboCaotico {
             pumpMs: pumpMs,
           ),
         ]);
+        return filaPassosPlanejados.removeAt(0);
+      }
+      if (_existeChaveVisivel('item_menu_entrar_conta') &&
+          random.nextDouble() < 0.35) {
+        filaPassosPlanejados.add(
+          PassoRobo(
+            acao: TipoAcaoRobo.tap,
+            alvo: const SeletorAlvoRobo.porKey('item_menu_entrar_conta'),
+            pumpAndSettle: usarPumpAndSettle,
+            pumpMs: pumpMs,
+          ),
+        );
         return filaPassosPlanejados.removeAt(0);
       }
       if (_existeChaveVisivel('campo_login_email') &&

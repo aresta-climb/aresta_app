@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../idioma/controlador_idioma_app.dart';
 import '../theme/cores_app.dart';
 import '../utils/formatador_data_exclusao.dart';
+import '../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../view/view_models/conta_exclusao_agendada_view_model.dart';
 
 /// Tela bloqueante exibida na raiz do aplicativo enquanto a conta autenticada
@@ -66,10 +67,24 @@ class _PaginaContaExclusaoAgendadaState
         return Scaffold(
           key: const Key('pagina_conta_exclusao_agendada'),
           backgroundColor: cores.deepBasalt,
+          appBar: AppBar(
+            backgroundColor: cores.deepBasalt,
+            elevation: 0,
+            scrolledUnderElevation: 0,
+            surfaceTintColor: Colors.transparent,
+            automaticallyImplyLeading: false,
+            actions: [
+              buildFeedbackButton(
+                context,
+                color: cores.chalkWhite,
+                forcarModoNeutroApp: true,
+              ),
+            ],
+          ),
           body: SafeArea(
             child: Center(
               child: SingleChildScrollView(
-                padding: const EdgeInsetsDirectional.fromSTEB(24, 32, 24, 32),
+                padding: const EdgeInsetsDirectional.fromSTEB(24, 8, 24, 32),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 460),
                   child: Column(

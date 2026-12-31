@@ -93,7 +93,7 @@ void main() {
       await tester.pumpWidget(buildTestableWidget());
       await tester.pump();
 
-      // O acesso ao Perfil vive exclusivamente na 5ª aba da barra inferior (sem duplicidade no topo da Home)
+      // O acesso ao Perfil vive exclusivamente na 3ª aba da barra inferior (sem duplicidade no topo da Home)
       expect(find.byKey(const Key('btn_home_perfil')), findsNothing);
       expect(find.byIcon(Icons.settings), findsNothing);
       expect(find.byIcon(Icons.sync), findsOneWidget);

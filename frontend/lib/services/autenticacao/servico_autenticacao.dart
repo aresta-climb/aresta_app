@@ -157,6 +157,8 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
     _contaJaExcluidaNotifier.value = false;
     AppLogger.instance.logAviso(
       'Sessão encerrada localmente após revogação no servidor ($motivo).',
+      origem: 'autenticacao',
+      acao: 'sessao_revogada_servidor',
     );
     final atual = _repositorio.obterPerfil();
     if (atual.estaAutenticado) {
@@ -337,6 +339,8 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
             (e is ExcecaoAutenticacao && e.codigoStatusHttp == 401)) {
           AppLogger.instance.logAviso(
             'Reconciliação anterior encerrada antes da renovação forçada: $e',
+            origem: 'autenticacao',
+            acao: 'reconciliacao_encerrada_antes_renovacao',
           );
         } else {
           AppLogger.instance.logError(

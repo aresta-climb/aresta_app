@@ -89,25 +89,6 @@ class SettingsNode extends NavNode {
   String toString() => 'SettingsNode';
 }
 
-/// Nó que representa a tela de comunidade global.
-class ComunidadeNode extends NavNode {
-  const ComunidadeNode(NavNode parent) : super(parent: parent);
-
-  @override
-  NavNode copyWithMergedAncestor(covariant ComunidadeNode matchingAncestor) {
-    return ComunidadeNode(matchingAncestor.parent!);
-  }
-
-  @override
-  String get rotuloAmigavel => 'Comunidade';
-
-  @override
-  String obterCaminhoCurto() => 'Início -> Comunidade';
-
-  @override
-  String toString() => 'ComunidadeNode';
-}
-
 /// Nó que representa a tela sobre o time de desenvolvimento.
 class SobreTimeNode extends NavNode {
   const SobreTimeNode(NavNode parent) : super(parent: parent);
@@ -129,11 +110,21 @@ class SobreTimeNode extends NavNode {
 
 /// Nó que representa a tela dos croquis baixados pelo usuário.
 class MeusCroquisNode extends NavNode {
-  const MeusCroquisNode(NavNode parent) : super(parent: parent);
+  /// Ponto de entrada que originou a abertura da lista (`'home_salvos_offline'`,
+  /// `'perfil_meus_croquis'`, `'login_offline'` ou `'meus_croquis'`).
+  final String origemEntrada;
+
+  const MeusCroquisNode(
+    NavNode parent, {
+    this.origemEntrada = 'meus_croquis',
+  }) : super(parent: parent);
 
   @override
   NavNode copyWithMergedAncestor(covariant MeusCroquisNode matchingAncestor) {
-    return MeusCroquisNode(matchingAncestor.parent!);
+    return MeusCroquisNode(
+      matchingAncestor.parent!,
+      origemEntrada: origemEntrada,
+    );
   }
 
   @override
@@ -143,7 +134,7 @@ class MeusCroquisNode extends NavNode {
   String obterCaminhoCurto() => 'Início -> Meus Croquis';
 
   @override
-  String toString() => 'MeusCroquisNode';
+  String toString() => 'MeusCroquisNode($origemEntrada)';
 }
 
 /// Nó que representa a tela de autenticação e criação de conta (LoginPage).

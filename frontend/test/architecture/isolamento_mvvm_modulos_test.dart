@@ -362,7 +362,7 @@ void main() {
       };
 
       final regexDeclaracaoClasseTeste = RegExp(
-        r'^\s*(?:abstract\s+|base\s+|final\s+)?class\s+\w+\s+(?:extends|implements)\s+([^{]+)\{',
+        r'^\s*(?:abstract\s+|base\s+|final\s+)?class\s+\w+(?:<[^>]+>)?\s+(?:extends|with|implements)\s+([^{]+)\{',
         multiLine: true,
       );
       final regexIdentificadorTipo = RegExp(r'\b[A-Z]\w*\b');

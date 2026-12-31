@@ -51,6 +51,8 @@ class ServicoDownloadSegundoPlano {
       } else {
         AppLogger.instance.logAviso(
           '[ServicoDownloadSegundoPlano] Falha no download do croqui $picoId ($nomePico) em segundo plano.',
+          origem: 'download_segundo_plano',
+          acao: 'falha_download_croqui',
         );
         await gerenciadorNotificacao.notificarFalha(picoId, nomePico);
       }

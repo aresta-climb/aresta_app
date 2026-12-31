@@ -40,7 +40,7 @@ class CardEstatistica extends StatelessWidget {
     final cores = context.colors;
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: cores.caveShadow,
         borderRadius: BorderRadius.circular(16),
@@ -48,9 +48,11 @@ class CardEstatistica extends StatelessWidget {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         mainAxisSize: MainAxisSize.min,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Expanded(
@@ -60,16 +62,17 @@ class CardEstatistica extends StatelessWidget {
                         color: cores.ashGrey,
                         fontWeight: FontWeight.w600,
                       ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  softWrap: true,
                 ),
               ),
-              if (icone != null)
+              if (icone != null) ...[
+                const SizedBox(width: 4),
                 Icon(
                   icone,
-                  size: 20,
+                  size: 18,
                   color: corIcone ?? cores.rustIron,
                 ),
+              ],
             ],
           ),
           const SizedBox(height: 8),

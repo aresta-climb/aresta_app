@@ -79,6 +79,18 @@ class AppLogger {
   })?
   sentryCaptureOverride;
 
+  /// Callback opcional invocado sempre que [logAviso] registra um aviso operacional,
+  /// permitindo que o [TelemetryService] encaminhe avisos estruturados ao GA4 sem
+  /// acoplamento circular.
+  void Function({
+    required String origem,
+    required String acao,
+    required String mensagem,
+  })?
+  aoRegistrarAviso;
+
+  bool _notificandoAviso = false;
+
   /// Callback opcional invocado sempre que [logError] ou [logCrash] registra uma falha,
   /// permitindo que oráculos de teste (como o Robô Caótico) detectem erros tratados por `try/catch`.
   @visibleForTesting
@@ -274,18 +286,37 @@ class AppLogger {
     }
   }
 
-  /// Registra uma mensagem de aviso operacional.
+  /// Registra uma mensagem de aviso operacional estruturada.
+  ///
+  /// Exige [origem] e [acao] curtos em `snake_case` (baixa cardinalidade) para alimentar
+  /// de forma segura o evento `aviso_operacional` no GA4 via [aoRegistrarAviso].
   /// No modo debug, imprime no console local com prefixo de aviso.
-  /// Registra a mensagem exclusivamente como breadcrumb contextual no Firebase Crashlytics e no Sentry.
-  /// Não abre issues/tickets no painel do Crashlytics ou Sentry, preservando a lista de issues para erros reais.
-  void logAviso(String mensagem) {
+  /// Em produção, registra breadcrumb contextual no Firebase Crashlytics e no Sentry
+  /// sem abrir issues de erro.
+  void logAviso(
+    String mensagem, {
+    required String origem,
+    required String acao,
+  }) {
     final isDebug = debugModeOverride ?? kModoDesenvolvimento;
     if (isDebug) {
-      debugPrint('⚠️ [AppLogger AVISO] $mensagem');
+      debugPrint('⚠️ [AppLogger AVISO][$origem/$acao] $mensagem');
     }
 
-    final textoLog = '⚠️ AVISO: $mensagem';
+    final textoLog = '⚠️ AVISO [$origem/$acao]: $mensagem';
     _registrarBreadcrumbSentry(textoLog, SentryLevel.warning);
+
+    final observadorAviso = aoRegistrarAviso;
+    if (observadorAviso != null && !_notificandoAviso) {
+      _notificandoAviso = true;
+      try {
+        observadorAviso(origem: origem, acao: acao, mensagem: mensagem);
+      } catch (e) {
+        debugPrint('⚠️ [AppLogger] Erro ao notificar aviso para telemetria: $e');
+      } finally {
+        _notificandoAviso = false;
+      }
+    }
 
     if (!_podeAcessarCrashlytics(ehLog: true)) return;
 
@@ -440,7 +471,9 @@ class AppLogger {
         msg.contains('network_error') ||
         msg.contains('network-error') ||
         msg.contains('network error') ||
-        msg.contains('unavailable')) {
+        msg.contains('unavailable') ||
+        msg.contains('[28404]') ||
+        msg.contains('failed to retrieve an id token')) {
       return true;
     }
 
@@ -563,13 +596,15 @@ class AppLogger {
     dynamic error,
     required StackTrace stackTrace,
     List<String>? fingerprint,
+    String origem = 'sync',
+    String acao = 'falha_conexao_ou_timeout',
   }) {
     final ehConexaoOuTimeout =
         isFalhaConexaoOuTimeout(error) || isFalhaConexaoOuTimeout(contextMessage);
 
     if (ehConexaoOuTimeout) {
       final detalhe = error != null ? ' ($error)' : '';
-      logAviso('$contextMessage$detalhe');
+      logAviso('$contextMessage$detalhe', origem: origem, acao: acao);
     } else {
       logCrash(
         contextMessage,

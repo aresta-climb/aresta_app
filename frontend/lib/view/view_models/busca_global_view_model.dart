@@ -207,6 +207,8 @@ class BuscaGlobalViewModel extends ChangeNotifier {
   void registrarBloqueioSemConexao(String uid, ItemCatalogoBusca item) {
     AppLogger.instance.logAviso(
       'Busca Global bloqueada por falta de conexão: ${item.nome} (UID: $uid, Croqui: ${item.picoNome} [${item.idSlug}])',
+      origem: 'busca_global',
+      acao: 'bloqueada_sem_conexao',
     );
   }
 

@@ -62,6 +62,25 @@ void main() {
       idCroqui: 'cipo',
     );
     TelemetriaUiViewModel.registrarNavegacaoAbaPorIndice(0);
+    expect(
+      telemetria.recordedParams['navegar_aba']?['acao'],
+      equals('inicio'),
+    );
+    TelemetriaUiViewModel.registrarNavegacaoAbaPorIndice(1);
+    expect(
+      telemetria.recordedParams['navegar_aba']?['acao'],
+      equals('explorar'),
+    );
+    TelemetriaUiViewModel.registrarNavegacaoAbaPorIndice(2);
+    expect(
+      telemetria.recordedParams['navegar_aba']?['acao'],
+      equals('perfil'),
+    );
+    TelemetriaUiViewModel.registrarNavegacaoAbaPorIndice(3);
+    expect(
+      telemetria.recordedParams['navegar_aba']?['acao'],
+      equals('desconhecida'),
+    );
     TelemetriaUiViewModel.registrarNavegacaoAbaPorIndice(99);
     TelemetriaUiViewModel.registrarEventoComunidade(
       'abrir_termos_uso',

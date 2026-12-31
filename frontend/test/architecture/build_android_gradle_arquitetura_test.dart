@@ -51,5 +51,59 @@ void main() {
         );
       },
     );
+
+    test(
+      'deve fixar com.google.android.play:integrity:1.7.0 em android/app/build.gradle.kts para evitar regressão transitiva para 1.4.0',
+      () {
+        final arquivoAppGradle = File('android/app/build.gradle.kts');
+        expect(
+          arquivoAppGradle.existsSync(),
+          isTrue,
+          reason: 'O arquivo android/app/build.gradle.kts precisa existir.',
+        );
+
+        final conteudo = arquivoAppGradle.readAsStringSync();
+        expect(
+          conteudo,
+          contains('com.google.android.play:integrity:1.7.0'),
+          reason:
+              'O app Android deve fixar com.google.android.play:integrity:1.7.0 '
+              'para sobrescrever a dependência transitiva antiga 1.4.0 do Firebase App Check.',
+        );
+      },
+    );
+
+    test(
+      'deve fixar com.squareup.okhttp3:okhttp:5.5.1 e instalar FabricaConexaoHttpsOkHttp em ArestaApplication.attachBaseContext',
+      () {
+        final conteudoGradle = File('android/app/build.gradle.kts').readAsStringSync();
+        expect(
+          conteudoGradle,
+          contains('com.squareup.okhttp3:okhttp:5.5.1'),
+          reason:
+              'O app Android deve fixar OkHttp 5.5.1 para habilitar Happy Eyeballs (fastFallback) nas chamadas HTTPS nativas do Firebase e do Sentry.',
+        );
+
+        final arquivoApp = File(
+          'android/app/src/main/kotlin/app/escalada/croquis/ArestaApplication.kt',
+        );
+        expect(
+          arquivoApp.existsSync(),
+          isTrue,
+          reason: 'ArestaApplication.kt precisa existir para instalar a fábrica HTTPS antes dos ContentProviders.',
+        );
+        final conteudoApp = arquivoApp.readAsStringSync();
+        expect(conteudoApp, contains('override fun attachBaseContext'));
+        expect(conteudoApp, contains('FabricaConexaoHttpsOkHttp.instalarGlobalmente()'));
+
+        final conteudoProguard = File('android/app/proguard-rules.pro').readAsStringSync();
+        expect(
+          conteudoProguard,
+          contains('-keep interface okhttp3.Call'),
+          reason:
+              'proguard-rules.pro deve preservar okhttp3.Call.execute() invocado em ConexaoHttpsOkHttp para evitar NoSuchMethodException após R8.',
+        );
+      },
+    );
   });
 }

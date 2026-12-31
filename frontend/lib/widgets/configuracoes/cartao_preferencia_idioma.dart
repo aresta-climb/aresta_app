@@ -7,7 +7,7 @@ import '../../i18n/generated/strings.g.dart';
 import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
 
-/// Cartão declarativo na tela de Configurações para alternância direta entre os 9 idiomas do app.
+/// Cartão declarativo na tela de Configurações para alternância via dropdown entre os 9 idiomas do app.
 class CartaoPreferenciaIdioma extends StatelessWidget {
   final ControladorIdiomaApp? controlador;
 
@@ -68,69 +68,88 @@ class CartaoPreferenciaIdioma extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 14),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
+              PopupMenuButton<IdiomaApp>(
+                key: const Key('seletor_config_idioma'),
+                tooltip: textos.legal.selecionarIdiomaTooltip,
+                initialValue: idiomaAtual,
+                color: cores.deepBasalt,
+                elevation: 6,
+                constraints: const BoxConstraints(maxHeight: 280),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(color: cores.graniteEdge),
+                ),
+                onSelected: (novoIdioma) {
+                  HapticFeedback.selectionClick();
+                  _ctrl.definirIdioma(novoIdioma);
+                },
+                itemBuilder: (context) => [
                   for (final opcao in IdiomaApp.values)
-                    _BolhaIdiomaConfig(
-                      idioma: opcao,
-                      selecionado: opcao == idiomaAtual,
-                      aoTocar: () {
-                        HapticFeedback.selectionClick();
-                        _ctrl.definirIdioma(opcao);
-                      },
+                    PopupMenuItem<IdiomaApp>(
+                      key: Key('chip_config_idioma_${opcao.codigoIso}'),
+                      value: opcao,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (opcao == idiomaAtual)
+                            Icon(
+                              Icons.check_rounded,
+                              size: 16,
+                              color: cores.rustIron,
+                            )
+                          else
+                            const SizedBox(width: 16),
+                          const SizedBox(width: 8),
+                          Text(
+                            opcao.rotuloSeletor,
+                            style: TextStyle(
+                              color: cores.chalkWhite,
+                              fontSize: 13.5,
+                              fontWeight: opcao == idiomaAtual
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                 ],
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: cores.deepBasalt,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: cores.graniteEdge),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          idiomaAtual.rotuloSeletor,
+                          style: TextStyle(
+                            color: cores.chalkWhite,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: cores.ashGrey,
+                        size: 20,
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),
         );
       },
-    );
-  }
-}
-
-class _BolhaIdiomaConfig extends StatelessWidget {
-  final IdiomaApp idioma;
-  final bool selecionado;
-  final VoidCallback aoTocar;
-
-  const _BolhaIdiomaConfig({
-    required this.idioma,
-    required this.selecionado,
-    required this.aoTocar,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final cores = context.colors;
-    return InkWell(
-      key: Key('chip_config_idioma_${idioma.codigoIso}'),
-      borderRadius: BorderRadius.circular(999),
-      onTap: aoTocar,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: selecionado
-              ? cores.rustIron.withValues(alpha: 0.18)
-              : cores.deepBasalt,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: selecionado ? cores.rustIron : cores.graniteEdge,
-            width: selecionado ? 1.4 : 1.0,
-          ),
-        ),
-        child: Text(
-          idioma.rotuloSeletor,
-          style: TextStyle(
-            color: cores.chalkWhite,
-            fontSize: 12.5,
-            fontWeight: selecionado ? FontWeight.w700 : FontWeight.w500,
-          ),
-        ),
-      ),
     );
   }
 }

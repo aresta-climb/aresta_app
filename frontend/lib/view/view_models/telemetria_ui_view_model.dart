@@ -16,9 +16,8 @@ import '../../services/repositorio_dataset.dart';
 /// `TelemetryService`, `AppLogger`, `RemoteConfigService`, `ServicoPerformance` e `DatasetRepository`.
 abstract final class TelemetriaUiViewModel {
   static const List<String> _nomesAbasPrincipais = <String>[
-    'home',
+    'inicio',
     'explorar',
-    'comunidade',
     'perfil',
   ];
 
@@ -194,6 +193,8 @@ abstract final class TelemetriaUiViewModel {
         (esquema != 'https' && esquema != 'http')) {
       AppLogger.instance.logAviso(
         '[OfflineMarkdown] Esquema de link externo bloqueado: $href',
+        origem: 'link_externo',
+        acao: 'esquema_url_bloqueado',
       );
       return false;
     }
@@ -264,6 +265,8 @@ abstract final class TelemetriaUiViewModel {
       if (!abriu) {
         AppLogger.instance.logAviso(
           'Falha ao abrir link do $nomeServico ($url): recusado pelo sistema operacional.',
+          origem: 'link_externo',
+          acao: 'abertura_recusada_so',
         );
         return false;
       }

@@ -16,14 +16,8 @@ import '../../widgets/feedback/construtor_feedback_usuario.dart';
 import '../../widgets/navegacao/botao_voltar_com_retorno_inicio.dart';
 import '../../widgets/navegacao/icone_aba_perfil.dart';
 
-// Paleta de Cores Compartilhada (Dinâmica por Tema)
-bool get _isLight {
-  // Temporary: locked to dark mode to match MaterialApp in main.dart
-  // This prevents global getters from returning light colors on dark backgrounds.
-  return false;
-}
-
-AppColors get _currentColors => _isLight ? AppColors.light : AppColors.dark;
+// Paleta de Cores Compartilhada (Dark Mode canônico do MaterialApp)
+AppColors get _currentColors => AppColors.dark;
 
 Color get beastHide => _currentColors.beastHide;
 Color get rustIron => _currentColors.rustIron;
@@ -210,11 +204,6 @@ Widget buildPrimaryBottomNav(
           icon: const Icon(Icons.explore_outlined),
           activeIcon: const Icon(Icons.explore_rounded),
           label: context.textos.navegacao.explorar,
-        ),
-        BottomNavigationBarItem(
-          icon: const Icon(Icons.people_outline),
-          activeIcon: const Icon(Icons.people_alt_rounded),
-          label: context.textos.navegacao.comunidade,
         ),
         BottomNavigationBarItem(
           icon: IconeAbaPerfil(

@@ -297,6 +297,7 @@ class _DialogoConexaoEditorState extends State<DialogoConexaoEditor> {
                 }
               },
               child: Row(
+                mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(
@@ -305,14 +306,17 @@ class _DialogoConexaoEditorState extends State<DialogoConexaoEditor> {
                     color: cores.ashGrey,
                   ),
                   const SizedBox(width: 4),
-                  Text(
-                    textos.configuracoes.comoFuncionaEditor,
-                    style: TextStyle(
-                      color: cores.ashGrey,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      decoration: TextDecoration.underline,
-                      decorationColor: cores.ashGrey,
+                  Flexible(
+                    child: Text(
+                      textos.configuracoes.comoFuncionaEditor,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: cores.ashGrey,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        decoration: TextDecoration.underline,
+                        decorationColor: cores.ashGrey,
+                      ),
                     ),
                   ),
                 ],

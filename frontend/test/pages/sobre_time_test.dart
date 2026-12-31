@@ -230,7 +230,7 @@ void main() {
       );
       final arvore = TreeNavigationController(
         estadoInicial: const ArvoreNavegacao(
-          noAtual: SobreTimeNode(ComunidadeNode(HomeNode())),
+          noAtual: SobreTimeNode(PerfilNode(HomeNode())),
         ),
       );
       final mostrarPagina = ValueNotifier<bool>(true);

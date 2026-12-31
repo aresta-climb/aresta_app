@@ -8,8 +8,10 @@ import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/inicializar_firebase.dart';
 import 'package:frontend/services/firebase/performance_telemetria.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
+import 'package:frontend/services/firebase/validador_app.dart';
 import '../../fakes/app_logger_fake.dart';
 import '../../fakes/firebase_analytics_fake.dart';
+import '../../fakes/firebase_app_check_fake.dart';
 import '../../fakes/firebase_crashlytics_fake.dart';
 import '../../fakes/firebase_performance_fake.dart';
 
@@ -129,6 +131,49 @@ void main() {
       // Esse teste comprova que a função `initFirebase` está corretamente chamando
       // a API `Firebase.initializeApp` subjacente.
       expect(() async => await initFirebase(), throwsA(anything));
+    },
+  );
+
+  test(
+    'initFirebaseSegundoPlano inicializa apenas o Core e ativa AppCheck somente quando solicitado, sem tocar em RemoteConfig, Crashlytics, Analytics ou Performance',
+    () async {
+      final eventos = <String>[];
+
+      // 1. Tarefa sem App Check (ex.: migração pós-atualização): só Core
+      await initFirebaseSegundoPlano(
+        ativarAppCheck: false,
+        inicializadorCore: () async => eventos.add('core'),
+        ativadorAppCheck: () async => eventos.add('appCheck'),
+      );
+      expect(eventos, equals(<String>['core']));
+
+      // 2. Tarefa que exige App Check (ex.: envio de feedback): Core -> AppCheck
+      eventos.clear();
+      await initFirebaseSegundoPlano(
+        ativarAppCheck: true,
+        inicializadorCore: () async => eventos.add('core'),
+        ativadorAppCheck: () async => eventos.add('appCheck'),
+      );
+      expect(eventos, equals(<String>['core', 'appCheck']));
+
+      // 3. Sem ativadorAppCheck customizado, delega para AppCheckService.instance.activate()
+      final fakeAppCheck = FirebaseAppCheckFake();
+      final mockLogger = AppLoggerFake();
+      AppCheckService.instance.debugAppCheck = fakeAppCheck;
+      AppLogger.instance = mockLogger;
+      addTearDown(() {
+        AppCheckService.instance.debugAppCheck = null;
+        AppLogger.resetForTesting();
+      });
+
+      await initFirebaseSegundoPlano(
+        ativarAppCheck: true,
+        inicializadorCore: () async {},
+      );
+      expect(fakeAppCheck.ultimoProviderAndroid, isNotNull);
+
+      // 4. Sem inicializadorCore, delega ao Firebase.initializeApp real
+      expect(() async => await initFirebaseSegundoPlano(), throwsA(anything));
     },
   );
 

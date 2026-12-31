@@ -17,11 +17,11 @@ O aplicativo DEVE (MUST) resolver o link da comunidade do WhatsApp através do s
 - **THEN** o aplicativo passa a fornecer a nova URL configurada para abertura imediata
 
 ### Requirement: Abertura Nativa Direta do WhatsApp pelo App
-A tela de comunidade do aplicativo DEVE (MUST) acionar os links externos oficiais da comunidade utilizando o modo padrão da plataforma (`LaunchMode.platformDefault`), permitindo a interceptação por Universal Links / App Links quando o aplicativo estiver instalado ou a abertura no navegador integrado/padrão do sistema operacional.
+A seção de aplicativo e comunidade integrada à aba `Perfil` DEVE (MUST) acionar os links externos oficiais da comunidade utilizando o modo padrão da plataforma (`LaunchMode.platformDefault`), permitindo a interceptação por Universal Links / App Links quando o aplicativo estiver instalado ou a abertura no navegador integrado/padrão do sistema operacional.
 
 #### Scenario: Toque no card do Grupo do WhatsApp
-- **WHEN** o usuário clica no card "GRUPO DO WHATSAPP" e o sistema operacional aceita a abertura da URL
-- **THEN** o aplicativo dispara o lançamento da URL obtida do serviço de configuração no modo padrão da plataforma (`LaunchMode.platformDefault`) e registra telemetria sem erros.
+- **WHEN** o usuário toca no card "GRUPO DO WHATSAPP" na seção `Aplicativo e Comunidade` da aba `Perfil` e o sistema operacional aceita a abertura da URL
+- **THEN** o aplicativo dispara o lançamento da URL obtida do serviço de configuração no modo padrão da plataforma (`LaunchMode.platformDefault`) e registra telemetria sem erros
 
 ### Requirement: Tratamento de Recusa do Sistema Operacional e Exceções em Links Externos
 Quando o sistema operacional recusar a abertura de um link externo da Comunidade (`false`), o aplicativo DEVE (MUST) exibir aviso visual (`SnackBar`) contendo a URL de destino e registrar apenas aviso operacional (`logAviso`), reservando o registro de erro (`logError`) exclusivamente para exceções inesperadas lançadas pela plataforma.

@@ -103,14 +103,39 @@ void main() {
         )['detalhe'],
         equals('whatsapp'),
       );
-      expect(
-        ConstrutorParametrosTelemetria.construirAcaoFeedback(
-          'enviar',
-          temCroqui: true,
-          qtdCaracteres: 80,
-        )['tem_croqui'],
-        equals('true'),
+      final feedbackMapa = ConstrutorParametrosTelemetria.construirAcaoFeedback(
+        'despacho_feedback',
+        temCroqui: true,
+        qtdCaracteres: 80,
+        status: 'falha',
+        dispatcher: 'foreground_imediato',
+        motivoErro: 'Erro Bearer token123 para user@aresta.cc ${'x' * 120}',
+        detalhe: '2',
+        qtdPendentes: 2,
       );
+      expect(feedbackMapa['tem_croqui'], equals('true'));
+      expect(feedbackMapa.containsKey('erro'), isFalse);
+      expect(feedbackMapa['motivo_erro'], isA<String>());
+      expect((feedbackMapa['motivo_erro'] as String).length, lessThanOrEqualTo(100));
+      expect(feedbackMapa['motivo_erro'], isNot(contains('token123')));
+      expect(feedbackMapa['detalhe'], equals('2'));
+      expect(feedbackMapa['qtd_pendentes'], equals(2));
+
+      final avisoMapa = ConstrutorParametrosTelemetria.construirAvisoOperacional(
+        origem: 'app_check',
+        acao: 'indisponibilidade_transitoria',
+        mensagem: 'Falha com email user@aresta.cc',
+      );
+      expect(avisoMapa['origem'], equals('app_check'));
+      expect(avisoMapa['acao'], equals('indisponibilidade_transitoria'));
+      expect(avisoMapa['detalhe'], isNot(contains('user@aresta.cc')));
+
+      final avisoVazio = ConstrutorParametrosTelemetria.construirAvisoOperacional(
+        origem: 'app_check',
+        acao: 'vazio',
+        mensagem: '   ',
+      );
+      expect(avisoVazio.containsKey('detalhe'), isFalse);
       expect(
         ConstrutorParametrosTelemetria.construirCompartilharEntidade(
           idCroqui: 'cipo',

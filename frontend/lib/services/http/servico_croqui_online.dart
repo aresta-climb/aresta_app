@@ -119,6 +119,8 @@ class ServicoCroquiOnline {
           } catch (e) {
             AppLogger.instance.logAviso(
               '[ServicoCroquiOnline] Cache corrompido para $picoId, prosseguindo com download de rede: $e',
+              origem: 'croqui_online',
+              acao: 'cache_corrompido_fallback_rede',
             );
           }
         }
@@ -195,6 +197,8 @@ class ServicoCroquiOnline {
             AppLogger.isFalhaConexaoOuTimeout(response.statusCode)) {
           AppLogger.instance.logAviso(
             '[ServicoCroquiOnline] Status transitório ${response.statusCode} na tentativa ${i + 1}/$totalTentativas para $picoId; retentando...',
+            origem: 'croqui_online',
+            acao: 'status_http_transitorio',
           );
           await Future<void>.delayed(_intervaloEntreTentativas);
           continue;
@@ -204,6 +208,8 @@ class ServicoCroquiOnline {
         if (ehUltimaTentativa) rethrow;
         AppLogger.instance.logAviso(
           '[ServicoCroquiOnline] Falha na tentativa ${i + 1}/$totalTentativas ao baixar croqui $picoId; retentando após ${_intervaloEntreTentativas.inMilliseconds}ms: $e',
+          origem: 'croqui_online',
+          acao: 'falha_tentativa_download',
         );
         await Future<void>.delayed(_intervaloEntreTentativas);
       }
@@ -373,6 +379,8 @@ class ServicoCroquiOnline {
       if (AppLogger.isFalhaConexaoOuTimeout(e)) {
         AppLogger.instance.logAviso(
           '[ServicoCroquiOnline] Verificação de ETag ignorada: sem conexão com a internet ($picoId)',
+          origem: 'croqui_online',
+          acao: 'etag_ignorado_offline',
         );
       } else {
         AppLogger.instance.logError(
@@ -497,6 +505,8 @@ class ServicoCroquiOnline {
       AppLogger.instance.logAviso(
         '[ServicoCroquiOnline] Cache volátil de tradução com SHA-256 divergente para '
         '$picoId ($idiomaAlvo, esperado=$checksumEsperado, real=$hashCache); baixando novamente.',
+        origem: 'croqui_online',
+        acao: 'cache_traducao_sha256_divergente',
       );
     }
 

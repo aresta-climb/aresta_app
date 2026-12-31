@@ -163,6 +163,8 @@ void main() {
       );
       expect(resolvidoSetor.possuiCroqui, isTrue);
       expect(resolvidoSetor.mapasMiniatura, hasLength(1));
+      expect(resolvidoSetor.possuiMapaExclusivoEscalada, isFalse);
+      expect(resolvidoSetor.exibirMiniaturaDestaque, isFalse);
       expect(resolvidoSetor.aspectRatioMiniatura, 1.5);
       expect(resolvidoSetor.rotuloLinhaNoMapa, '4');
 

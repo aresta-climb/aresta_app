@@ -245,6 +245,8 @@ class RepositorioCadernetaLocal implements RepositorioCaderneta {
             AppLogger.instance.logAviso(
               'Sincronização de cadenas pausada após reconciliação '
               '(conta desautenticada ou em carência de exclusão).',
+              origem: 'caderneta',
+              acao: 'sincronizacao_pausada_conta',
             );
             await _armazenamento.salvarFilaSincronizacao(
               idsUpsertPendentes: _idsUpsertPendentes,
@@ -357,7 +359,11 @@ class RepositorioCadernetaLocal implements RepositorioCaderneta {
     StackTrace stackTrace,
   ) {
     if (AppLogger.isFalhaConexaoOuTimeout(erro)) {
-      AppLogger.instance.logAviso('$contexto ($erro)');
+      AppLogger.instance.logAviso(
+        '$contexto ($erro)',
+        origem: 'caderneta',
+        acao: 'falha_conexao_ou_timeout',
+      );
     } else {
       AppLogger.instance.logError(
         contexto,

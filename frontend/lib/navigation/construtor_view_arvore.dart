@@ -195,6 +195,7 @@ Widget construirPaginaParaNo({
       construtorViewModel: () => MeusCroquisViewModel(
         datasetRepo: datasetRepo,
         syncService: syncService,
+        origemAbertura: node.origemEntrada,
       ),
     );
   }

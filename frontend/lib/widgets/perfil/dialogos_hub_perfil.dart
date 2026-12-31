@@ -5,9 +5,9 @@ import 'package:flutter/material.dart';
 import '../../aresta_api/openapi/generated/dart/identidade_perfil.dart';
 import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
-import '../../view/function_library/funcoes_hub_perfil_caderneta.dart';
 import '../../view/view_models/edicao_perfil_view_model.dart';
 import '../bottom_sheets/cabecalho_modal_aresta.dart';
+import 'avatar_perfil_seguro.dart';
 
 export 'modal_dados_privacidade.dart';
 
