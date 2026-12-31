@@ -3,6 +3,7 @@
 
 import 'package:flutter/material.dart';
 import '../../i18n/generated/strings.g.dart';
+import '../../navigation/funcoes_navegacao.dart';
 import '../../view/view_models/alertas_mapa_interativo_view_model.dart';
 import 'bolha_alerta_seguranca_via.dart';
 import 'snackbar_flutuante_seguro.dart';
@@ -113,6 +114,7 @@ class CamadaBolhasAlertaMapa extends StatelessWidget {
           }
         }
       },
+      aoSolicitarLogin: () => AppNav.toLogin(context),
     );
   }
 

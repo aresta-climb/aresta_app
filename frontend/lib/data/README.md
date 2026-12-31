@@ -38,12 +38,12 @@ Registro de ascensão ou tentativa em uma via ou boulder:
 
 ### `PerfilEscalador` (`modelos/perfil_escalador.dart`)
 Dados de identificação e sessão do usuário:
-- `autorIdPublico`: NanoID de 14 caracteres mantido ao criar ou vincular conta.
+- `autorIdPublico`: NanoID de 14 caracteres atribuído exclusivamente a contas autenticadas (`''` enquanto deslogado).
 - `autorNomePublico`: Nome exibido nas interações públicas, sincronizado com `public.perfis`.
 - `userId`: UUID da conta no Supabase Auth (`auth.users`), quando autenticado.
 - `fotoUrl`: URL no bucket `avatars` ou Data URI WebP em base64 (`data:image/webp;base64,...`).
 - `accessToken` e `refreshToken`: Credenciais da sessão Supabase Auth.
-- `estaAutenticado`: Retorna `true` quando `userId` não está vazio. `copyWith(limparUserId: true)` limpa `userId`, `accessToken` e `refreshToken` preservando `autorIdPublico`.
+- `estaAutenticado`: Retorna `true` quando `userId` não está vazio. `copyWith(limparUserId: true)` limpa `userId`, `autorIdPublico`, `accessToken`, `refreshToken`, `perfilRemotoConfirmado` e `exclusaoAgendadaEm`.
 
 ### `TipoAscensao` e `TipoEscalada` (`modelos/tipo_ascensao.dart`, `modelos/tipo_escalada.dart`)
 - `TipoAscensao`: Indica se houve cadena (`isCadena`) e define a ordem de prioridade (`prioridadeVisual`: À Vista > Flash > Trabalhado > Tentativa).

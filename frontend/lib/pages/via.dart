@@ -137,17 +137,14 @@ class _ViaPageState extends State<ViaPage> {
   }
 
   void _abrirModalReportarAlerta(BuildContext context) {
+    if (!_viewModel.usuarioEstaAutenticado) {
+      AppNav.toLogin(context);
+      return;
+    }
     final despachanteSnack = capturarDespachanteSnackBarSeguro(
       context,
       recuoExtraInferior: !_viewModel.ehHighline ? 72 : 0,
     );
-    if (!_viewModel.usuarioEstaAutenticado) {
-      despachanteSnack.exibir(
-        texto: t.via.entreParaReportarToast,
-        duracao: const Duration(seconds: 3),
-      );
-      return;
-    }
     exibirModalReportarAlertaVia(
       context,
       aoReportar: (categoria, detalhe) async {

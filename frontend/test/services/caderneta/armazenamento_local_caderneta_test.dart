@@ -33,7 +33,7 @@ void main() {
         final armazenamento = ArmazenamentoLocalCaderneta();
         final perfilGerado = await armazenamento.carregarOuCriarPerfil();
 
-        expect(perfilGerado.autorIdPublico.length, 14);
+        expect(perfilGerado.autorIdPublico, isEmpty);
         expect(perfilGerado.autorNomePublico, '');
 
         final prefs = await SharedPreferences.getInstance();

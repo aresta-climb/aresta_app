@@ -998,7 +998,6 @@ class _Translations$via$it extends Translations$via$pt_BR {
 	@override String get verNoCroquiInterativo => 'VEDI SULLA RELAZIONE INTERATTIVA';
 	@override String get compartilharTooltip => 'Condividi salita';
 	@override String get reportarAlertaTooltip => 'Segnala un pericolo';
-	@override String get entreParaReportarToast => 'Accedi al tuo account nella scheda Profilo per segnalare pericoli di sicurezza.';
 	@override String get alertaRegistradoToast => 'Avviso di sicurezza registrato!';
 	@override String get comentarioAtualizadoToast => 'Commento aggiornato!';
 	@override String get comentarioExcluidoToast => 'Commento eliminato.';
@@ -1792,7 +1791,6 @@ extension on TranslationsIt {
 			'via.verNoCroquiInterativo' => 'VEDI SULLA RELAZIONE INTERATTIVA',
 			'via.compartilharTooltip' => 'Condividi salita',
 			'via.reportarAlertaTooltip' => 'Segnala un pericolo',
-			'via.entreParaReportarToast' => 'Accedi al tuo account nella scheda Profilo per segnalare pericoli di sicurezza.',
 			'via.alertaRegistradoToast' => 'Avviso di sicurezza registrato!',
 			'via.comentarioAtualizadoToast' => 'Commento aggiornato!',
 			'via.comentarioExcluidoToast' => 'Commento eliminato.',

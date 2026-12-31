@@ -248,9 +248,10 @@ void main() {
         obterAnonKeySupabase: () => 'sb_publishable_teste',
       );
 
-      final idPublicoOriginal = repositorio.obterPerfil().autorIdPublico;
+      final idPublicoAntesLogin = repositorio.obterPerfil().autorIdPublico;
+      expect(idPublicoAntesLogin, isEmpty);
 
-      // 1. 1º login via OTP sem public.perfis -> nome vazio e precisaCompletarPerfil = true
+      // 1. 1º login via OTP sem public.perfis -> gera autorIdPublico NanoID 14c somente no login, nome vazio e precisaCompletarPerfil = true
       await servico.solicitarCodigoOtpEmail(email: '  lucas.rocha@aresta.com ');
       final perfilOtp = await servico.verificarCodigoOtpEmail(
         email: '  lucas.rocha@aresta.com ',
@@ -258,7 +259,7 @@ void main() {
       );
       expect(servico.estaAutenticado, isTrue);
       expect(perfilOtp.userId, equals('uuid-otp-ok'));
-      expect(perfilOtp.autorIdPublico, equals(idPublicoOriginal));
+      expect(perfilOtp.autorIdPublico.length, equals(14));
       expect(perfilOtp.autorNomePublico, isEmpty);
       expect(perfilOtp.perfilRemotoConfirmado, isFalse);
       expect(perfilOtp.precisaCompletarPerfil, isTrue);
@@ -1577,7 +1578,7 @@ void main() {
         },
       );
 
-      final autorIdInicial = repositorio.obterPerfil().autorIdPublico;
+      expect(repositorio.obterPerfil().autorIdPublico, isEmpty);
       await repositorio.salvarPerfil(
         repositorio.obterPerfil().copyWith(
           userId: 'usr-conc-1',
@@ -1597,6 +1598,8 @@ void main() {
       expect(resultados[0].accessToken, equals('jwt-unico-1'));
       expect(resultados[1].accessToken, equals('jwt-unico-1'));
       expect(clienteCadenasFake.ultimoAccessToken, isNull);
+      final autorIdAutenticado = repositorio.obterPerfil().autorIdPublico;
+      expect(autorIdAutenticado.length, equals(14));
 
       // 2. Falha HTTP 500 no upsert de public.perfis falha rápido e preserva perfilRemotoConfirmado == false
       falharUpsertPerfis = true;
@@ -1629,10 +1632,11 @@ void main() {
       await servico.encerrarSessao();
       await Future<void>.delayed(Duration.zero);
       expect(chamadasLogout, equals(1));
-      expect(autoresLimpados, equals([autorIdInicial]));
+      expect(autoresLimpados, equals([autorIdAutenticado]));
       expect(interacoesLimpas, equals(1));
       expect(cofreSessao.dadosPersistidos, isEmpty);
       expect(servico.estaAutenticado, isFalse);
+      expect(repositorio.obterPerfil().autorIdPublico, isEmpty);
     });
   });
 }

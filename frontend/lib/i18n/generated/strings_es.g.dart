@@ -998,7 +998,6 @@ class _Translations$via$es extends Translations$via$pt_BR {
 	@override String get verNoCroquiInterativo => 'VER EN CROQUIS INTERACTIVO';
 	@override String get compartilharTooltip => 'Compartir vía';
 	@override String get reportarAlertaTooltip => 'Reportar alerta de seguridad';
-	@override String get entreParaReportarToast => 'Inicia sesión en Perfil para reportar alertas de seguridad.';
 	@override String get alertaRegistradoToast => '¡Alerta de seguridad registrada!';
 	@override String get comentarioAtualizadoToast => '¡Comentario actualizado!';
 	@override String get comentarioExcluidoToast => 'Comentario eliminado.';
@@ -1792,7 +1791,6 @@ extension on TranslationsEs {
 			'via.verNoCroquiInterativo' => 'VER EN CROQUIS INTERACTIVO',
 			'via.compartilharTooltip' => 'Compartir vía',
 			'via.reportarAlertaTooltip' => 'Reportar alerta de seguridad',
-			'via.entreParaReportarToast' => 'Inicia sesión en Perfil para reportar alertas de seguridad.',
 			'via.alertaRegistradoToast' => '¡Alerta de seguridad registrada!',
 			'via.comentarioAtualizadoToast' => '¡Comentario actualizado!',
 			'via.comentarioExcluidoToast' => 'Comentario eliminado.',

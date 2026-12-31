@@ -287,6 +287,7 @@ class _CorpoDetalhesViaState extends State<CorpoDetalhesVia> {
           }
         }
       },
+      aoSolicitarLogin: () => AppNav.toLogin(context),
     );
   }
 
