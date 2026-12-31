@@ -145,11 +145,13 @@ abstract final class EtapasContaECatalogoSmoke {
     await pilotoUi.tocarPorKey('item_menu_entrar_conta');
     await pilotoUi.tocarPorKey('btn_abrir_configuracoes_login');
     await pilotoUi.aguardarElementoPorKey('cartao_preferencia_idioma');
+    await pilotoUi.tocarPorKey('seletor_config_idioma');
     await pilotoUi.tocarPorKey('chip_config_idioma_en');
     _exigir(
       ControladorIdiomaApp.instancia.idiomaAtual == IdiomaApp.ingles,
       'Alternância para idioma inglês nas Configurações não atualizou ControladorIdiomaApp.',
     );
+    await pilotoUi.tocarPorKey('seletor_config_idioma');
     await pilotoUi.tocarPorKey('chip_config_idioma_pt');
     _exigir(
       ControladorIdiomaApp.instancia.idiomaAtual == IdiomaApp.portugues,
