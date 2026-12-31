@@ -189,7 +189,7 @@ abstract final class EtapasContaECatalogoSmoke {
     );
     etapas.add('onboarding_otp_cancelado_sem_perfil_ui');
 
-    // 4b. Conclusão do onboarding OTP (tela cheia sem clube) seguida da seleção de clube em Editar Perfil
+    // 4b. Conclusão do onboarding OTP (tela cheia sem clube/associação) e edição de perfil sem clube
     await pilotoUi.tocarPorKey('btn_enviar_codigo_otp');
     await pilotoUi.aguardarElementoPorKey('campo_login_codigo_otp');
     await pilotoUi.digitarPorKey('campo_login_codigo_otp', codigoOtpSmoke);
@@ -206,30 +206,26 @@ abstract final class EtapasContaECatalogoSmoke {
     await pilotoUi.tocarPorKey('btn_salvar_editar_perfil');
     await pilotoUi.aguardarElementoPorKey('item_menu_sair');
     await pilotoUi.tocarPorKey('btn_editar_perfil_hub');
-    await pilotoUi.aguardarElementoPorKey('btn_selecionar_clube_perfil');
-    await pilotoUi.tocarPorKey('btn_selecionar_clube_perfil');
-    await pilotoUi.aguardarElementoPorKey('campo_pesquisar_clube_perfil');
-    await pilotoUi.digitarPorKey('campo_pesquisar_clube_perfil', 'CBME');
-    await pilotoUi.tocarTextoContendo('Confederação Brasileira de Montanhismo');
-    await pilotoUi.aguardarAusenciaPorKey('campo_pesquisar_clube_perfil');
+    await pilotoUi.aguardarElementoPorKey('campo_editar_perfil_nome');
+    _exigir(
+      !pilotoUi.existeElementoVisivelPorKey('btn_selecionar_clube_perfil'),
+      'Seletor de clube/associação não deve aparecer na tela de Editar Perfil.',
+    );
     await pilotoUi.tocarPorKey('btn_salvar_editar_perfil');
     await pilotoUi.aguardarAusenciaPorKey('btn_salvar_editar_perfil');
     _exigir(
       servicoAutenticacao.estaAutenticado &&
-          (servicoAutenticacao.obterPerfil().clubeAssociacao ?? '').contains(
-            'CBME',
-          ),
-      'Edição de perfil com clube após onboarding OTP não persistiu sessão e clubeAssociacao.',
+          servicoAutenticacao.obterPerfil().autorNomePublico ==
+              'Escalador Smoke OTP',
+      'Onboarding e edição de perfil OTP não persistiram sessão e nome público.',
     );
     final estadoAposOnboardingOtp =
         await VerificadorInvariantesServidorSmoke.consultarEstadoExclusaoServidor(
           configuracao,
         );
     _exigir(
-      estadoAposOnboardingOtp['possui_perfil_otp'] == true &&
-          (estadoAposOnboardingOtp['clube_associacao_otp'] as String? ?? '')
-              .contains('CBME'),
-      'ServidorSmokeCi não persistiu o clube escolhido na edição de perfil OTP.',
+      estadoAposOnboardingOtp['possui_perfil_otp'] == true,
+      'ServidorSmokeCi não persistiu o perfil criado no onboarding OTP.',
     );
     etapas.add('login_magic_code_otp_ui_concluido');
 

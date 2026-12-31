@@ -376,7 +376,7 @@ void main() {
         }
       }
 
-      expect(totalTextFields, greaterThanOrEqualTo(14));
+      expect(totalTextFields, greaterThanOrEqualTo(12));
       expect(
         violacoesTextField,
         isEmpty,
