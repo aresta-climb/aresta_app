@@ -180,6 +180,7 @@ void main() {
                       alturaMapa: 800,
                     ),
                   ],
+                  possuiMapaExclusivoEscalada: true,
                   aspectRatioMiniatura: 1.25,
                   rotuloLinhaNoMapa: '4',
                   itensCarrosselMiniatura: const [
@@ -194,6 +195,35 @@ void main() {
       );
       expect(find.byType(MapaThumbnail), findsOneWidget);
       expect(find.text('Linha #4'), findsOneWidget);
+
+      // Quando o mapa é apenas herdado do setor (sem foto exclusiva da escalada),
+      // exibe botão compacto em vez do MapaThumbnail gigante
+      await tester.pumpWidget(
+        envolver(
+          SecaoMapaCroquiVia(
+            cragId: 'crag1',
+            nomeEscalada: 'Via Só No Mapa Do Setor',
+            estadoCroqui: EstadoCroquiVia(
+              mapasMiniatura: [
+                Mapa(
+                  caminhoImagemMapa: 'mapas/setor.webp',
+                  larguraMapa: 1000,
+                  alturaMapa: 800,
+                ),
+              ],
+              possuiMapaExclusivoEscalada: false,
+              rotuloLinhaNoMapa: '18',
+              itensNavegacaoCroqui: const [
+                CarrosselItemData(mapaCaminhoImagem: 'mapas/setor.webp'),
+              ],
+            ),
+            aoAbrirCroquiInterativo: () {},
+          ),
+        ),
+      );
+      expect(find.byType(MapaThumbnail), findsNothing);
+      expect(find.text('VER NO CROQUI INTERATIVO'), findsOneWidget);
+      expect(find.text('Linha #18'), findsOneWidget);
 
       // Em largura móvel padrão (360px), valor oficial e Sem votos permanecem alinhados horizontalmente
       await tester.pumpWidget(
