@@ -1,9 +1,14 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
+import 'dart:io';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/aresta_api/openapi/generated/dart/catalogo.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
+import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import 'package:frontend/data/modelos/cadena.dart';
 import 'package:frontend/data/modelos/interacao_via.dart';
 import 'package:frontend/data/modelos/tipo_ascensao.dart';
@@ -13,16 +18,41 @@ import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/pages/caderneta.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/editor_croqui.dart';
+import 'package:frontend/services/http/cliente_http_aresta.dart';
+import 'package:frontend/services/http/sync_rede.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/view/view_models/perfil_view_model.dart';
+import 'package:frontend/widgets/bottom_sheets/modal_croqui_sem_conexao.dart';
+import 'package:http/http.dart' as http;
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
+import '../fakes/cliente_http_fake.dart';
 import '../fakes/fabrica_servicos_reais_teste.dart';
+import '../fakes/path_provider_platform_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  sqfliteFfiInit();
+
+  Future<void> drenarTurnosIo(
+    WidgetTester tester, {
+    bool Function()? ateQue,
+    int maxTurnos = 60,
+  }) async {
+    for (var i = 0; i < maxTurnos; i++) {
+      await tester.runAsync(() {
+        final turno = Completer<void>();
+        Timer.run(turno.complete);
+        return turno.future;
+      });
+      await tester.pump(const Duration(milliseconds: 10));
+      if (ateQue != null && ateQue()) return;
+    }
+  }
 
   late RepositorioCadernetaLocal repositorio;
 
@@ -238,12 +268,39 @@ void main() {
       expect(excluida, equals(c1));
     });
 
-    testWidgets('tocar em item do histórico navega para a ViaPage quando encontrada ou exibe snackbar quando indisponível', (tester) async {
+    testWidgets('tocar em item do histórico navega para a ViaPage (local ou online), abre ModalCroquiSemConexao quando offline e exibe snackbar adequado para erro', (tester) async {
+      final dirTemp = await tester.runAsync(
+        () => Directory.systemTemp.createTemp('caderneta_uid_nav_'),
+      );
+      addTearDown(() async {
+        if (dirTemp!.existsSync()) {
+          await dirTemp.delete(recursive: true);
+        }
+      });
+      PathProviderPlatform.instance = PathProviderPlatformFake(
+        dirTemp!.path,
+        caminhoTemporario: '${dirTemp.path}/temp',
+      );
+
       final cEncontrada = Cadena(
         id: 'cadena-nav-ok',
         escaladaUid: 'uidViaEncontrada',
-        dataAscensao: DateTime(2026, 10, 1),
+        dataAscensao: DateTime(2026, 10, 4),
         tipoAscensao: TipoAscensao.flash,
+        tipoEscalada: TipoEscalada.guiado,
+      );
+      final cOnline = Cadena(
+        id: 'cadena-nav-online',
+        escaladaUid: 'uidViaOnline01',
+        dataAscensao: DateTime(2026, 10, 3),
+        tipoAscensao: TipoAscensao.trabalhado,
+        tipoEscalada: TipoEscalada.guiado,
+      );
+      final cOfflineCatalogada = Cadena(
+        id: 'cadena-nav-offline-cat',
+        escaladaUid: 'uidViaOffCat01',
+        dataAscensao: DateTime(2026, 10, 2),
+        tipoAscensao: TipoAscensao.aVista,
         tipoEscalada: TipoEscalada.guiado,
       );
       final cAusente = Cadena(
@@ -254,6 +311,8 @@ void main() {
         tipoEscalada: TipoEscalada.guiado,
       );
       await repositorio.salvarCadena(cEncontrada);
+      await repositorio.salvarCadena(cOnline);
+      await repositorio.salvarCadena(cOfflineCatalogada);
       await repositorio.salvarCadena(cAusente);
 
       final escalada = Escalada()
@@ -272,7 +331,122 @@ void main() {
         ..nome = 'Pico Sol'
         ..picos.add(pico);
 
-      final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
+      final croquiOnline = Croqui()
+        ..id = 'pico_online'
+        ..uid = 'cUidPicoOnl001'
+        ..nome = 'Pico Online'
+        ..picos.add(
+          Pico()
+            ..nome = 'Pico Online'
+            ..setoresOuGrupos.add(
+              SetorOuGrupo()
+                ..setor = (ArquivoSetor()
+                  ..conteudo = (Setor()
+                    ..uid = 'sUidPicoOnl001'
+                    ..nome = 'Setor Remoto'
+                    ..escaladas.add(
+                      Escalada()
+                        ..uid = 'uidViaOnline01'
+                        ..viaEsportiva = (ViaEsportiva()..nome = 'Via Online'),
+                    ))),
+            ),
+        );
+
+      final repoCatalogo = RepositorioCatalogo(
+        provedorCaminhoBanco: () async => '${dirTemp.path}/catalogo.db',
+        fabricaBanco: databaseFactoryFfi,
+      );
+      addTearDown(() async {
+        await repoCatalogo.fechar();
+      });
+
+      await tester.runAsync(() async {
+        await repoCatalogo.aplicarDelta(
+          const RespostaSyncCatalogo(
+            acao: 'apply_delta',
+            versaoDestino: 'v_cad_nav',
+            upserts: UpsertsSyncCatalogo(
+              croquis: [
+                CatalogoCroqui(
+                  croquiUid: 'cUidPicoOnl001',
+                  idSlug: 'pico_online',
+                  nome: 'Pico Online',
+                ),
+                CatalogoCroqui(
+                  croquiUid: 'cUidPicoOff001',
+                  idSlug: 'pico_offline',
+                  nome: 'Pico Offline',
+                  cidade: 'Ouro Preto',
+                  estado: 'MG',
+                ),
+              ],
+              entidades: [
+                CatalogoEntidade(
+                  uid: 'uidViaOnline01',
+                  tipo: 'escalada',
+                  croquiUid: 'cUidPicoOnl001',
+                  nome: 'Via Online',
+                ),
+                CatalogoEntidade(
+                  uid: 'uidViaOffCat01',
+                  tipo: 'escalada',
+                  croquiUid: 'cUidPicoOff001',
+                  nome: 'Via Catalogada Sem Rede',
+                  escaladaGrau: '6º',
+                ),
+              ],
+            ),
+          ),
+        );
+      });
+
+      bool simularOffline = false;
+      Completer<void>? bloqueioDownloadOnline;
+      int downloadsOnline = 0;
+
+      final shaCroquiOnline =
+          sha256.convert(croquiOnline.writeToBuffer()).toString();
+      final clienteFake = ClienteHttpFake(
+        manipulador: (req) async {
+          if (simularOffline) {
+            throw const SocketException('Sem rede');
+          }
+          if (req.url.path.endsWith('/indice.binarypb')) {
+            final indice = Indice()
+              ..croquis.add(
+                ResumoCroqui()
+                  ..id = 'pico_online'
+                  ..croquiUid = 'cUidPicoOnl001'
+                  ..nome = 'Pico Online'
+                  ..caminhoRelativo = 'picos/pico_online/compilado.binarypb'
+                  ..checksumSha256Croqui = shaCroquiOnline,
+              );
+            return http.Response.bytes(indice.writeToBuffer(), 200);
+          }
+          if (req.url.path.endsWith('/picos/pico_online/compilado.binarypb')) {
+            downloadsOnline++;
+            final bloqueio = bloqueioDownloadOnline;
+            if (bloqueio != null && !bloqueio.isCompleted) {
+              await bloqueio.future;
+            }
+            return http.Response.bytes(croquiOnline.writeToBuffer(), 200);
+          }
+          return http.Response('Not Found', 404);
+        },
+      );
+      final clienteAresta = ClienteHttpAresta.paraTestes(clienteFake);
+
+      final sessaoOnline = GerenciadorSessaoOnline();
+      final datasetRepo = DatasetRepository(
+        editorDeCroqui: EditorDeCroqui(),
+        gerenciadorSessaoOnline: sessaoOnline,
+        servicoCroquiOnline: ServicoCroquiOnline(
+          client: clienteAresta,
+          sessaoOnline: sessaoOnline,
+          intervaloEntreTentativas: Duration.zero,
+        ),
+        repositorioCatalogo: repoCatalogo,
+      );
       datasetRepo.activeDataset.value = ConjuntoDadosCroqui(
         picosBaixados: [
           ResumoPico(
@@ -285,8 +459,20 @@ void main() {
           ),
         ],
         croquisBaixados: [croqui],
+        metadadosDisponiveis: [
+          ResumoCroqui()
+            ..id = 'pico_online'
+            ..croquiUid = 'cUidPicoOnl001'
+            ..nome = 'Pico Online'
+            ..caminhoRelativo = 'picos/pico_online/compilado.binarypb'
+            ..checksumSha256Croqui = shaCroquiOnline,
+        ],
       );
-      final syncService = SyncService(datasetRepository: datasetRepo);
+      final syncService = SyncService(
+        datasetRepository: datasetRepo,
+        client: clienteAresta,
+        network: SyncNetwork(clienteAresta, Duration.zero),
+      );
       syncService.syncStatus.value = SyncStatus.updated;
       final treeController = TreeNavigationController(
         estadoInicial: const ArvoreNavegacao(noAtual: CadernetaNode(HomeNode())),
@@ -294,8 +480,12 @@ void main() {
 
       final vm = PerfilViewModel(
         repositorio: repositorio,
-        obterNomeDaVia: (uid) =>
-            uid == 'uidViaEncontrada' ? 'Via Encontrada' : 'Via Ausente',
+        obterNomeDaVia: (uid) => switch (uid) {
+          'uidViaEncontrada' => 'Via Encontrada',
+          'uidViaOnline01' => 'Via Online',
+          'uidViaOffCat01' => 'Via Catalogada Sem Rede',
+          _ => 'Via Ausente',
+        },
         obterGrauDaVia: (_) => '7a',
       );
 
@@ -313,21 +503,162 @@ void main() {
       );
       await tester.pump();
 
-      final itemAusente = find.byKey(const Key('item_historico_cadena_cadena-nav-ausente'));
-      await tester.ensureVisible(itemAusente);
-      await tester.tap(itemAusente);
-      await tester.pump();
-
-      expect(find.text('Via não disponível offline no momento.'), findsOneWidget);
-      expect(treeController.currentNode, isA<CadernetaNode>());
-
+      // 1. UID já baixado em memória -> navega diretamente
       final itemEncontrado = find.byKey(const Key('item_historico_cadena_cadena-nav-ok'));
       await tester.ensureVisible(itemEncontrado);
       await tester.tap(itemEncontrado);
-      await tester.pump();
-
+      await drenarTurnosIo(
+        tester,
+        ateQue: () => treeController.currentNode is ViaNode,
+      );
       expect(treeController.currentNode, isA<ViaNode>());
       expect(treeController.currentNode.parent, isA<CadernetaNode>());
+      treeController.goBack();
+      await tester.pump();
+
+      // 2. UID ausente online -> exibe snackbar de via indisponível
+      final itemAusente = find.byKey(const Key('item_historico_cadena_cadena-nav-ausente'));
+      await tester.ensureVisible(itemAusente);
+      await tester.tap(itemAusente);
+      await drenarTurnosIo(
+        tester,
+        ateQue: () =>
+            find.text('Via não disponível offline no momento.').evaluate().isNotEmpty,
+      );
+
+      expect(find.text('Via não disponível offline no momento.'), findsOneWidget);
+      expect(treeController.currentNode, isA<CadernetaNode>());
+      ScaffoldMessenger.of(tester.element(find.byType(CadernetaPage)))
+          .clearSnackBars();
+      await tester.pump();
+      // Aguarda a fase 2 em segundo plano do syncIndex anterior encerrar antes de simular offline
+      var fase2Concluida = false;
+      unawaited(
+        syncService.tarefaMidiasEmSegundoPlano.whenComplete(
+          () => fase2Concluida = true,
+        ),
+      );
+      await drenarTurnosIo(tester, ateQue: () => fase2Concluida);
+      expect(fase2Concluida, isTrue);
+
+      // 2. UID ausente quando offline -> exibe snackbar explícito de sem conexão
+      simularOffline = true;
+      await tester.tap(itemAusente);
+      await drenarTurnosIo(
+        tester,
+        ateQue: () => find.text('Sem conexão com a internet.').evaluate().isNotEmpty,
+      );
+      expect(find.text('Sem conexão com a internet.'), findsOneWidget);
+      ScaffoldMessenger.of(tester.element(find.byType(CadernetaPage)))
+          .clearSnackBars();
+      await tester.pump();
+      simularOffline = false;
+
+      // 3. UID no catálogo local mas croqui indisponível offline -> abre ModalCroquiSemConexao e permite tentar novamente
+      final itemOfflineCat = find.byKey(
+        const Key('item_historico_cadena_cadena-nav-offline-cat'),
+      );
+      await tester.ensureVisible(itemOfflineCat);
+      await tester.tap(itemOfflineCat);
+      await drenarTurnosIo(
+        tester,
+        ateQue: () => find.byType(ModalCroquiSemConexao).evaluate().isNotEmpty,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(ModalCroquiSemConexao), findsOneWidget);
+
+      // Disponibiliza croqui (simulando reconexão) e toca em Tentar novamente
+      final croquiOfflineRecuperado = Croqui()
+        ..id = 'pico_offline'
+        ..uid = 'cUidPicoOff001'
+        ..nome = 'Pico Offline'
+        ..picos.add(
+          Pico()
+            ..nome = 'Pico Offline'
+            ..setoresOuGrupos.add(
+              SetorOuGrupo()
+                ..setor = (ArquivoSetor()
+                  ..conteudo = (Setor()
+                    ..nome = 'Setor Reconectado'
+                    ..escaladas.add(
+                      Escalada()
+                        ..uid = 'uidViaOffCat01'
+                        ..viaEsportiva = (ViaEsportiva()
+                          ..nome = 'Via Catalogada Sem Rede'),
+                    ))),
+            ),
+        );
+      datasetRepo.activeDataset.value = ConjuntoDadosCroqui(
+        picosBaixados: [
+          ...datasetRepo.activeDataset.value!.picosBaixados,
+          ResumoPico(
+            id: 'pico_offline',
+            nome: 'Pico Offline',
+            local: 'MG',
+            isDownloaded: true,
+            pico: croquiOfflineRecuperado.picos.first,
+            croqui: croquiOfflineRecuperado,
+          ),
+        ],
+        croquisBaixados: [
+          ...datasetRepo.activeDataset.value!.croquisBaixados,
+          croquiOfflineRecuperado,
+        ],
+        metadadosDisponiveis:
+            datasetRepo.activeDataset.value!.metadadosDisponiveis,
+      );
+      await tester.tap(find.text('Tentar novamente'));
+      await drenarTurnosIo(
+        tester,
+        ateQue: () => treeController.currentNode is ViaNode,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(ModalCroquiSemConexao), findsNothing);
+      expect(treeController.currentNode, isA<ViaNode>());
+      expect(
+        (treeController.currentNode as ViaNode).escaladaNome,
+        'Via Catalogada Sem Rede',
+      );
+      expect(treeController.currentNode.parent, isA<CadernetaNode>());
+
+      // 4. UID de croqui NÃO baixado com conexão -> baixa sob demanda e ignora toque duplo concorrente
+      treeController.goBack();
+      await tester.pump();
+      bloqueioDownloadOnline = Completer<void>();
+      final itemOnline = find.byKey(
+        const Key('item_historico_cadena_cadena-nav-online'),
+      );
+      await tester.ensureVisible(itemOnline);
+      await tester.tap(itemOnline);
+      await drenarTurnosIo(tester, ateQue: () => downloadsOnline == 1);
+      // Segundo toque enquanto o primeiro ainda carrega deve ser ignorado
+      await tester.tap(itemOnline);
+      await tester.pump();
+      expect(downloadsOnline, 1);
+
+      bloqueioDownloadOnline.complete();
+      await drenarTurnosIo(
+        tester,
+        ateQue: () => treeController.currentNode is ViaNode,
+      );
+      expect(treeController.currentNode, isA<ViaNode>());
+      expect((treeController.currentNode as ViaNode).escaladaNome, 'Via Online');
+      expect(treeController.currentNode.parent, isA<CadernetaNode>());
+
+      var syncFinalConcluido = false;
+      unawaited(
+        syncService.syncIndex().whenComplete(() => syncFinalConcluido = true),
+      );
+      await drenarTurnosIo(tester, ateQue: () => syncFinalConcluido);
+      var fase2FinalConcluida = false;
+      unawaited(
+        syncService.tarefaMidiasEmSegundoPlano.whenComplete(
+          () => fase2FinalConcluida = true,
+        ),
+      );
+      await drenarTurnosIo(tester, ateQue: () => fase2FinalConcluida);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.runAsync(() => repoCatalogo.fechar());
     });
 
     testWidgets('CadernetaPage instancia e descarta viewModel interno quando não injetado', (tester) async {
