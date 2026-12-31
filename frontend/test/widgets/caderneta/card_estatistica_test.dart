@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/data/modelos/estatisticas_caderneta.dart';
 import 'package:frontend/theme/cores_app.dart';
@@ -83,4 +84,46 @@ void main() {
     expect(find.text('7b'), findsOneWidget);
     expect(find.text('V5'), findsOneWidget);
   });
+
+  testWidgets(
+    'PainelResumoEstatisticasCaderneta não trunca títulos dos 4 cards em tela estreita (384x832)',
+    (tester) async {
+      tester.view.physicalSize = const Size(384, 832);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+          home: Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              child: PainelResumoEstatisticasCaderneta(
+                estatisticas: EstatisticasCaderneta.vazia(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      for (final titulo in const [
+        'Total de Cadenas',
+        'Taxa À Vista/Flash',
+        'Maior Grau (Vias)',
+        'Maior Grau (Boulders)',
+      ]) {
+        final renderText = tester.renderObject<RenderParagraph>(
+          find.text(titulo),
+        );
+        expect(
+          renderText.didExceedMaxLines,
+          isFalse,
+          reason: 'O título "$titulo" foi truncado em 384x832',
+        );
+      }
+    },
+  );
 }

@@ -258,6 +258,14 @@ void main() {
     );
 
     final repoCaderneta = RepositorioCadernetaLocal();
+    await repoCaderneta.salvarPerfil(
+      PerfilEscalador(
+        autorIdPublico: 'u1ViaMaster001',
+        autorNomePublico: 'Escalador Master',
+        userId: 'uuid-master',
+        accessToken: 'jwt-master',
+      ),
+    );
     await repoCaderneta.salvarCadena(
       Cadena.criar(
         escaladaUid: 'uidViaCompleta1',
@@ -386,6 +394,14 @@ void main() {
       ),
     );
     final repoCaderneta = RepositorioCadernetaLocal();
+    await repoCaderneta.salvarPerfil(
+      PerfilEscalador(
+        autorIdPublico: 'u1ToastCad0001',
+        autorNomePublico: 'Escalador Toast',
+        userId: 'uuid-toast',
+        accessToken: 'jwt-toast',
+      ),
+    );
     final cadernetaVm = SecaoCadernetaViaViewModel(
       escalada: escalada,
       cragId: 'crag1',
@@ -435,6 +451,62 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets(
+    'ViaPage redireciona para LoginNode ao tocar em Registrar Cadena sem estar autenticado',
+    (tester) async {
+      final repoCaderneta = RepositorioCadernetaLocal();
+      final escalada = Escalada(
+        uid: 'uidSemLogin01',
+        viaEsportiva: ViaEsportiva(
+          nome: 'Via Sem Conta',
+          dificuldade: GrauVia_GrauVia.BR_6,
+        ),
+      );
+      final cadernetaVm = SecaoCadernetaViaViewModel(
+        escalada: escalada,
+        cragId: 'crag1',
+        repositorio: repoCaderneta,
+      );
+      final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
+      final syncService = SyncService(datasetRepository: datasetRepo);
+      final tree = TreeNavigationController(
+        estadoInicial: const ArvoreNavegacao(
+          noAtual: ViaNode(
+            escaladaNome: 'Via Sem Conta',
+            cragId: 'crag1',
+            parent: HomeNode(),
+          ),
+        ),
+      );
+      addTearDown(cadernetaVm.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+          home: TreeNavigationWrapper(
+            key: TreeNavigationWrapper.navKey,
+            datasetRepo: datasetRepo,
+            syncService: syncService,
+            treeController: tree,
+            child: ViaPage(
+              escalada: escalada,
+              cragId: 'crag1',
+              cadernetaViewModel: cadernetaVm,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('btn_registrar_cadena')));
+      await tester.pump();
+
+      expect(find.byType(ModalRegistroCadena), findsNothing);
+      expect(repoCaderneta.cadenasNotifier.value, isEmpty);
+      expect(tree.currentNode, isA<LoginNode>());
+    },
+  );
 
   testWidgets('ViaPage recria ViewModel interno ao receber nova escalada em didUpdateWidget e renderiza Highline mapeado sem overflow em 320x568 @ 1.5x', (tester) async {
     tester.view.physicalSize = const Size(320, 568);
@@ -651,12 +723,28 @@ void main() {
       ),
     );
     final repoCaderneta = RepositorioCadernetaLocal();
+    await repoCaderneta.salvarPerfil(
+      PerfilEscalador(
+        autorIdPublico: 'u1ViaMaster001',
+        autorNomePublico: 'Escalador Master',
+        userId: 'uuid-master',
+        accessToken: 'jwt-master',
+      ),
+    );
     await repoCaderneta.salvarCadena(
       Cadena.criar(
         escaladaUid: 'uidProjeto99',
         dataAscensao: DateTime(2026, 10, 1),
         tipoAscensao: TipoAscensao.tentativa,
         tentativas: 3,
+      ),
+    );
+    await repoCaderneta.salvarPerfil(
+      PerfilEscalador(
+        autorIdPublico: 'u1Tentativa001',
+        autorNomePublico: 'Escalador Tentativa',
+        userId: 'uuid-tentativa',
+        accessToken: 'jwt-tentativa',
       ),
     );
     final cadernetaVm = SecaoCadernetaViaViewModel(
