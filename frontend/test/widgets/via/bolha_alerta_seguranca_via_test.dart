@@ -71,6 +71,20 @@ void main() {
     await tester.tap(find.byKey(const Key('bolha_alerta_FAUNA')));
     expect(selecionado?.uid, 'alertaAbelha01');
 
+    // Escala maior (usada no mapa interativo) amplia proporcionalmente a bolha sem quebrar a silhueta
+    await tester.pumpWidget(
+      envolverComTema(
+        BolhaEmojiAlertaVia(
+          alerta: alertaAbelhas,
+          escala: 1.5,
+          aoTocar: () {},
+        ),
+      ),
+    );
+    final tamanhoAmpliado = tester.getSize(find.byType(BolhaEmojiAlertaVia));
+    expect(tamanhoAmpliado.height, greaterThan(tamanhoComContador.height * 1.3));
+    expect(tamanhoAmpliado.width, greaterThan(tamanhoComContador.width * 1.3));
+
     // A silhueta compacta (~1/3 do tamanho anterior) mantém contorno único contínuo
     // com a ponta da cauda ancorada exatamente em (0.24 * largura, altura).
     const tamanhoBolha = Size(14, 14);

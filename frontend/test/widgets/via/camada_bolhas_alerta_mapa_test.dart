@@ -132,14 +132,46 @@ void main() {
       expect(find.text('🐝'), findsOneWidget);
 
       // A ponta da cauda (0.24 * largura, base inferior) aponta para a borda superior-direita do nó (200, 200) sem cobri-lo,
-      // mantendo dimensão compacta (~1/3 do tamanho legado).
+      // com bolha mais legível e área de toque acessível (>= 48x44 dp) para facilitar o clique no mapa.
       final retanguloBolha = tester.getRect(find.byType(BolhaEmojiAlertaVia));
-      expect(retanguloBolha.width, lessThanOrEqualTo(16.0));
-      expect(retanguloBolha.height, lessThanOrEqualTo(16.0));
+      expect(retanguloBolha.width, greaterThanOrEqualTo(18.0));
+      expect(retanguloBolha.width, lessThanOrEqualTo(26.0));
+      expect(retanguloBolha.height, greaterThanOrEqualTo(18.0));
+      expect(retanguloBolha.height, lessThanOrEqualTo(26.0));
+      final alvoToque = find.byKey(
+        const Key('alvo_toque_bolha_mapa_${uidVia}_FAUNA'),
+      );
+      expect(alvoToque, findsOneWidget);
+      final retanguloAlvo = tester.getRect(alvoToque);
+      expect(retanguloAlvo.width, greaterThanOrEqualTo(48.0));
+      expect(retanguloAlvo.height, greaterThanOrEqualTo(44.0));
       final pontaCaudaX = retanguloBolha.left + retanguloBolha.width * 0.24;
       final pontaCaudaY = retanguloBolha.bottom;
       expect(pontaCaudaX, closeTo(205.0, 2.0));
       expect(pontaCaudaY, closeTo(190.0, 2.0));
+
+      // Com zoom 3x no InteractiveViewer, a bolha acompanha parcialmente o zoom
+      // (crescendo de forma flexível na tela em vez de ficar travada) e continua clicável.
+      final larguraSemZoom = retanguloBolha.width;
+      transformController.value = Matrix4.diagonal3Values(3.0, 3.0, 1.0);
+      await tester.pumpAndSettle();
+      final retanguloComZoomNoCanvas = tester.getRect(
+        find.byType(BolhaEmojiAlertaVia),
+      );
+      // Em coordenadas de tela (multiplicando pelo zoom 3x), o tamanho aparente cresce
+      expect(retanguloComZoomNoCanvas.width * 3.0, greaterThan(larguraSemZoom * 1.25));
+      expect(retanguloComZoomNoCanvas.width * 3.0, lessThanOrEqualTo(larguraSemZoom * 1.8));
+      transformController.value = Matrix4.identity();
+      await tester.pumpAndSettle();
+
+      // Toque na borda ampliada do alvo (fora do desenho visual da bolha) também abre o modal
+      await tester.tapAt(
+        Offset(retanguloAlvo.right - 4.0, retanguloAlvo.top + 6.0),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Ainda está lá?'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('btn_fechar_modal_inspecao_alerta')));
+      await tester.pumpAndSettle();
 
       // 1. Confirmar que ainda está lá (+1)
       await tester.tap(find.byType(BolhaEmojiAlertaVia));

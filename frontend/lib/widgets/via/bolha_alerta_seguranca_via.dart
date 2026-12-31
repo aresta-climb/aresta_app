@@ -58,14 +58,21 @@ class BolhaEmojiAlertaVia extends StatelessWidget {
   /// Alerta de segurança associado a esta bolha.
   final AlertaSegurancaVia alerta;
 
-  /// Callback executado ao tocar na bolha.
-  final VoidCallback aoTocar;
+  /// Callback opcional executado ao tocar diretamente na bolha.
+  ///
+  /// Pode ser omitido quando um contêiner pai já fornece área de toque ampliada
+  /// (por exemplo, na camada de alertas sobre o mapa interativo).
+  final VoidCallback? aoTocar;
+
+  /// Fator proporcional de tamanho da bolha (`1.0` na `ViaPage`; ampliado no mapa interativo).
+  final double escala;
 
   /// Cria uma instância de [BolhaEmojiAlertaVia].
   const BolhaEmojiAlertaVia({
     super.key,
     required this.alerta,
-    required this.aoTocar,
+    this.aoTocar,
+    this.escala = 1.0,
   });
 
   @override
@@ -77,25 +84,29 @@ class BolhaEmojiAlertaVia extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: aoTocar,
         child: CustomPaint(
-          // ignore: prefer_const_constructors
-          painter: _PintorBolhaChatVermelha(),
+          painter: _PintorBolhaChatVermelha(escalaBorda: escala),
           child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(3.7, 2.3, 3.7, 4.7),
+            padding: EdgeInsetsDirectional.fromSTEB(
+              3.7 * escala,
+              2.3 * escala,
+              3.7 * escala,
+              4.7 * escala,
+            ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   alerta.categoria.emoji,
-                  style: const TextStyle(fontSize: 6.0, height: 1.1),
+                  style: TextStyle(fontSize: 6.0 * escala, height: 1.1),
                 ),
                 if (alerta.confirmacoesAtivas > 1) ...[
-                  const SizedBox(width: 1.5),
+                  SizedBox(width: 1.5 * escala),
                   Text(
                     '${alerta.confirmacoesAtivas}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.w800,
-                      fontSize: 4.5,
+                      fontSize: 4.5 * escala,
                       height: 1.0,
                     ),
                   ),
@@ -161,7 +172,9 @@ Path construirCaminhoBolhaAlerta(Size size) {
 }
 
 class _PintorBolhaChatVermelha extends CustomPainter {
-  const _PintorBolhaChatVermelha();
+  final double escalaBorda;
+
+  const _PintorBolhaChatVermelha({this.escalaBorda = 1.0});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -170,7 +183,7 @@ class _PintorBolhaChatVermelha extends CustomPainter {
     canvas.drawShadow(
       caminho,
       Colors.black.withValues(alpha: 0.28),
-      1.5,
+      1.5 * escalaBorda,
       false,
     );
 
@@ -182,14 +195,15 @@ class _PintorBolhaChatVermelha extends CustomPainter {
     final borda = Paint()
       ..color = Colors.white.withValues(alpha: 0.72)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.65
+      ..strokeWidth = 0.65 * escalaBorda
       ..strokeJoin = StrokeJoin.round
       ..strokeCap = StrokeCap.round;
     canvas.drawPath(caminho, borda);
   }
 
   @override
-  bool shouldRepaint(covariant _PintorBolhaChatVermelha oldDelegate) => false;
+  bool shouldRepaint(covariant _PintorBolhaChatVermelha oldDelegate) =>
+      oldDelegate.escalaBorda != escalaBorda;
 }
 
 /// Abre o modal estilo Waze perguntando *"Ainda está lá?"* quando o escalador toca na bolha vermelha,

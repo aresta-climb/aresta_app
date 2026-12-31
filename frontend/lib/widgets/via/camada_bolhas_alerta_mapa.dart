@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../i18n/generated/strings.g.dart';
 import '../../view/view_models/alertas_mapa_interativo_view_model.dart';
@@ -14,13 +15,23 @@ const Alignment _alinhamentoPontaCauda = Alignment(-0.52, 1.0);
 const double _deslocamentoTelaCaudaX = 5.0;
 const double _deslocamentoTelaCaudaY = -10.0;
 
-/// Caixa envolvente compacta centrada na proporção `0.24` (`8.64 / 36.0`) para ancorar a bolha em qualquer zoom.
-const double _larguraCaixaAncora = 36.0;
-const double _alturaCaixaAncora = 22.0;
-const double _ancoraHorizontalPonta = 8.64;
+/// Caixa de toque acessível em pixels lógicos de tela (`56x48 dp`), preservando a ponta
+/// da cauda exatamente em `(0.24 * largura, altura - margemInferior)` em qualquer nível de zoom.
+const double _larguraAlvoToqueTela = 56.0;
+const double _alturaAlvoToqueTela = 48.0;
+const double _margemInferiorToqueTela = 8.0;
+const double _ancoraHorizontalPontaTela = _larguraAlvoToqueTela * 0.24;
+const double _ancoraVerticalPontaTela =
+    _alturaAlvoToqueTela - _margemInferiorToqueTela;
+
+/// Escala visual base da bolha no mapa (`~20x20 dp` em zoom `1.0`), mais legível que na `ViaPage`.
+const double _escalaBaseBolhaMapa = 1.45;
+
+/// Limite máximo de crescimento aparente da bolha ao aproximar o zoom do croqui.
+const double _escalaMaximaFlexivelZoom = 1.75;
 
 /// Camada reativa (Dumb UI) que renderiza bolhas de alerta estilo Waze sobre o `MapaInterativoPage`,
-/// compensando inversamente o fator de zoom para manter tamanho constante de toque na tela.
+/// mantendo área de toque acessível (`>= 48x44 dp`) e crescimento flexível ao dar zoom no croqui.
 class CamadaBolhasAlertaMapa extends StatelessWidget {
   /// ViewModel das bolhas de alerta do mapa atual.
   final AlertasMapaInterativoViewModel viewModel;
@@ -134,6 +145,10 @@ class CamadaBolhasAlertaMapa extends StatelessWidget {
             .getMaxScaleOnAxis()
             .clamp(1.0, 10.0);
         final escalaInversa = 1.0 / zoom;
+        final fatorZoomFlexivel = math
+            .pow(zoom, 0.35)
+            .toDouble()
+            .clamp(1.0, _escalaMaximaFlexivelZoom);
 
         return Stack(
           clipBehavior: Clip.none,
@@ -142,22 +157,42 @@ class CamadaBolhasAlertaMapa extends StatelessWidget {
             final ancY = item.relY * alturaCanvas;
             final pontaX = ancX + _deslocamentoTelaCaudaX * escalaInversa;
             final pontaY = ancY + _deslocamentoTelaCaudaY * escalaInversa;
+            final codigoCategoria = item.alerta.categoria.codigoBanco;
             return Positioned(
-              left: pontaX - _ancoraHorizontalPonta,
-              top: pontaY - _alturaCaixaAncora,
-              width: _larguraCaixaAncora,
-              height: _alturaCaixaAncora,
-              child: Align(
-                alignment: _alinhamentoPontaCauda,
-                child: Transform.scale(
-                  scale: escalaInversa,
-                  alignment: _alinhamentoPontaCauda,
-                  child: BolhaEmojiAlertaVia(
+              left: pontaX - _ancoraHorizontalPontaTela * escalaInversa,
+              top: pontaY - _ancoraVerticalPontaTela * escalaInversa,
+              width: _larguraAlvoToqueTela * escalaInversa,
+              height: _alturaAlvoToqueTela * escalaInversa,
+              child: FittedBox(
+                fit: BoxFit.fill,
+                child: SizedBox(
+                  width: _larguraAlvoToqueTela,
+                  height: _alturaAlvoToqueTela,
+                  child: GestureDetector(
                     key: Key(
-                      'bolha_mapa_${item.escaladaUid}_${item.alerta.categoria.codigoBanco}',
+                      'alvo_toque_bolha_mapa_${item.escaladaUid}_$codigoCategoria',
                     ),
-                    alerta: item.alerta,
-                    aoTocar: () => _abrirConfirmacao(context, item),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _abrirConfirmacao(context, item),
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        bottom: _margemInferiorToqueTela,
+                      ),
+                      child: Align(
+                        alignment: _alinhamentoPontaCauda,
+                        child: Transform.scale(
+                          scale: fatorZoomFlexivel,
+                          alignment: _alinhamentoPontaCauda,
+                          child: BolhaEmojiAlertaVia(
+                            key: Key(
+                              'bolha_mapa_${item.escaladaUid}_$codigoCategoria',
+                            ),
+                            alerta: item.alerta,
+                            escala: _escalaBaseBolhaMapa,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
