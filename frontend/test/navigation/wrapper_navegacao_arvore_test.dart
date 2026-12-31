@@ -1851,9 +1851,9 @@ void main() {
           find.byKey(const Key('item_menu_entrar_conta')),
           findsOneWidget,
         );
-        expect(find.text('Minha caderneta'), findsOneWidget);
+        expect(find.text('Minha caderneta'), findsNothing);
         expect(find.text('Meus croquis offline (1)'), findsOneWidget);
-        expect(find.text('Dados e privacidade'), findsOneWidget);
+        expect(find.text('Dados e privacidade'), findsNothing);
         expect(find.byKey(const Key('btn_editar_perfil_hub')), findsNothing);
         expect(find.byKey(const Key('item_menu_sair')), findsNothing);
 
@@ -1966,6 +1966,8 @@ void main() {
         expect(find.byKey(const Key('item_menu_entrar_conta')), findsNothing);
         expect(find.byKey(const Key('btn_editar_perfil_hub')), findsOneWidget);
         expect(find.byKey(const Key('card_metrica_cadenas')), findsOneWidget);
+        expect(find.text('Minha caderneta'), findsOneWidget);
+        expect(find.text('Dados e privacidade'), findsOneWidget);
         expect(find.byKey(const Key('item_menu_sair')), findsOneWidget);
 
         // 5. Logout encerra sessão e retorna limpo, deixando Perfil novamente em modo deslogado

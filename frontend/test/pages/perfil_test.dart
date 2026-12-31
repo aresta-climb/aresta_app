@@ -45,7 +45,8 @@ void main() {
       expect(find.text('CONTA E ESCALADAS'), findsOneWidget);
       expect(find.text('APLICATIVO E COMUNIDADE'), findsOneWidget);
       expect(find.text('Entrar na conta'), findsOneWidget);
-      expect(find.text('Minha caderneta'), findsOneWidget);
+      expect(find.text('Meus croquis offline'), findsOneWidget);
+      expect(find.text('Minha caderneta'), findsNothing);
     });
   });
 }
