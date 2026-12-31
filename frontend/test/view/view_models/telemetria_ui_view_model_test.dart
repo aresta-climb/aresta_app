@@ -139,8 +139,8 @@ void main() {
     );
     expect(
       await TelemetriaUiViewModel.abrirLinkExternoAuditado(
-        'https://discord.gg/aresta',
-        'Discord',
+        'https://github.com/aresta-climb',
+        'GitHub',
         origem: 'comunidade',
       ),
       isTrue,
@@ -175,8 +175,8 @@ void main() {
     );
     expect(
       await TelemetriaUiViewModel.abrirLinkExternoAuditado(
-        'https://discord.gg/aresta',
-        'Discord',
+        'https://github.com/aresta-climb',
+        'GitHub',
         origem: 'comunidade',
       ),
       isFalse,
@@ -198,8 +198,8 @@ void main() {
     );
     expect(
       await TelemetriaUiViewModel.abrirLinkExternoAuditado(
-        'https://discord.gg/aresta',
-        'Discord',
+        'https://github.com/aresta-climb',
+        'GitHub',
         origem: 'comunidade',
       ),
       isFalse,

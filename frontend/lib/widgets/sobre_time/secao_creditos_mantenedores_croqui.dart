@@ -58,8 +58,8 @@ class _SecaoCreditosMantenedoresCroquiState
       margin: const EdgeInsets.symmetric(horizontal: 24),
       padding: const EdgeInsetsDirectional.fromSTEB(18, 18, 18, 16),
       decoration: BoxDecoration(
-        color: cores.deepBasalt.withValues(alpha: 0.78),
-        borderRadius: BorderRadius.circular(24),
+        color: cores.caveShadow,
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: cores.graniteEdge),
       ),
       child: Column(

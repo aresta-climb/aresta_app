@@ -43,10 +43,6 @@ void main() {
         NetworkConstants.kDefaultWhatsappCommunityUrl,
         'https://chat.whatsapp.com/JmxWeLSmGTT66AREtrKyjA',
       );
-      expect(
-        NetworkConstants.kDefaultDiscordCommunityUrl,
-        'https://discord.gg/NT9uSKJWYs',
-      );
     });
 
     group('Validação de integridade e formato das URLs', () {
@@ -99,16 +95,6 @@ void main() {
         final uri = Uri.parse(NetworkConstants.kDefaultWhatsappCommunityUrl);
         expect(uri.pathSegments, isNotEmpty);
         expect(uri.pathSegments.first, 'JmxWeLSmGTT66AREtrKyjA');
-      });
-
-      test('kDefaultDiscordCommunityUrl é um link HTTPS de convite do Discord válido', () {
-        validarUriHttps(
-          NetworkConstants.kDefaultDiscordCommunityUrl,
-          expectedHost: 'discord.gg',
-        );
-        final uri = Uri.parse(NetworkConstants.kDefaultDiscordCommunityUrl);
-        expect(uri.pathSegments, isNotEmpty);
-        expect(uri.pathSegments.first, 'NT9uSKJWYs');
       });
     });
   });
