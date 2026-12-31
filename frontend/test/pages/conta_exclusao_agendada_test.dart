@@ -212,4 +212,15 @@ void main() {
       }
     },
   );
+
+  testWidgets('exibe botão de feedback no topo da tela de exclusão agendada', (
+    tester,
+  ) async {
+    final auth = await criarAuthEmCarencia();
+
+    await tester.pumpWidget(montar(servico: auth.servico));
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+  });
 }
