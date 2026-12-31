@@ -53,7 +53,8 @@ void main() {
 
       expect(find.text('Fernanda Rocha'), findsOneWidget);
       expect(find.text('Escaladora'), findsOneWidget);
-      expect(find.text('Editar perfil'), findsOneWidget);
+      expect(find.text('Editar perfil'), findsNothing);
+      expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
       expect(find.byIcon(Icons.person), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('btn_editar_perfil_hub')));
@@ -199,7 +200,7 @@ void main() {
       var abriuDados = false;
       var confirmouSaida = false;
 
-      // 1. Estado desautenticado: cartão de convite + sem botão Sair
+      // 1. Estado desautenticado: cartão de convite + apenas croquis offline (sem caderneta, privacidade ou sair)
       await tester.pumpWidget(
         wrapWithTheme(
           SingleChildScrollView(
@@ -214,12 +215,10 @@ void main() {
                   onEntrarNaConta: () => abriuEntrarConta = true,
                 ),
                 buildSecaoContaEscaladasHub(
-                  onAbrirCaderneta: () => abriuCaderneta = true,
                   atalhoCroquisOffline: (
                     rotulo: 'Meus croquis offline (3)',
                     aoAbrir: () => abriuCroquis = true,
                   ),
-                  onAbrirDadosPrivacidade: () => abriuDados = true,
                 ),
               ],
             ),
@@ -230,9 +229,9 @@ void main() {
       expect(find.byKey(const Key('cabecalho_secao_1')), findsOneWidget);
       expect(find.text('CONTA E ESCALADAS'), findsOneWidget);
       expect(find.text('Entrar na conta'), findsOneWidget);
-      expect(find.text('Minha caderneta'), findsOneWidget);
+      expect(find.byKey(const Key('item_menu_minha_caderneta')), findsNothing);
       expect(find.text('Meus croquis offline (3)'), findsOneWidget);
-      expect(find.text('Dados e privacidade'), findsOneWidget);
+      expect(find.byKey(const Key('item_menu_dados_privacidade')), findsNothing);
       expect(find.byKey(const Key('item_menu_sair')), findsNothing);
       expect(find.byKey(const Key('item_menu_excluir_conta')), findsNothing);
 
@@ -240,35 +239,38 @@ void main() {
       await tester.pump();
       expect(abriuEntrarConta, isTrue);
 
-      await tester.tap(find.byKey(const Key('item_menu_minha_caderneta')));
-      await tester.pump();
-      expect(abriuCaderneta, isTrue);
-
       await tester.tap(find.byKey(const Key('item_menu_meus_croquis_offline')));
       await tester.pump();
       expect(abriuCroquis, isTrue);
+
+      // 2. Estado autenticado: exibe Minha caderneta, Dados e privacidade e Sair
+      await tester.pumpWidget(
+        wrapWithTheme(
+          buildSecaoContaEscaladasHub(
+            onAbrirCaderneta: () => abriuCaderneta = true,
+            onAbrirDadosPrivacidade: () => abriuDados = true,
+            onConfirmarSaida: () => confirmouSaida = true,
+          ),
+        ),
+      );
+      expect(find.text('Minha caderneta'), findsOneWidget);
+      expect(find.text('Dados e privacidade'), findsOneWidget);
+      expect(find.text('Sair'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('item_menu_minha_caderneta')));
+      await tester.pump();
+      expect(abriuCaderneta, isTrue);
 
       await tester.tap(find.byKey(const Key('item_menu_dados_privacidade')));
       await tester.pump();
       expect(abriuDados, isTrue);
 
-      // 2. Estado autenticado: exibe opção Sair
-      await tester.pumpWidget(
-        wrapWithTheme(
-          buildSecaoContaEscaladasHub(
-            onAbrirCaderneta: () {},
-            onAbrirDadosPrivacidade: () {},
-            onConfirmarSaida: () => confirmouSaida = true,
-          ),
-        ),
-      );
-      expect(find.text('Sair'), findsOneWidget);
       await tester.tap(find.byKey(const Key('item_menu_sair')));
       await tester.pump();
       expect(confirmouSaida, isTrue);
     });
 
-    testWidgets('buildSecaoAplicativoComunidadeHub renderiza Configurações, Sobre o Time, 5 canais comunitários, Termos e rodapé', (tester) async {
+    testWidgets('buildSecaoAplicativoComunidadeHub renderiza Configurações, Sobre o Time, 3 canais comunitários oficiais, Termos e rodapé', (tester) async {
       PackageInfo.setMockInitialValues(
         appName: 'Aresta Climb',
         packageName: 'com.arestaclimb',
@@ -300,8 +302,8 @@ void main() {
       expect(find.byKey(const Key('item_comunidade_sobre_time')), findsOneWidget);
       expect(find.byKey(const Key('item_comunidade_whatsapp')), findsOneWidget);
       expect(find.byKey(const Key('item_comunidade_instagram')), findsOneWidget);
-      expect(find.byKey(const Key('item_comunidade_linkedin')), findsOneWidget);
-      expect(find.byKey(const Key('item_comunidade_discord')), findsOneWidget);
+      expect(find.byKey(const Key('item_comunidade_linkedin')), findsNothing);
+      expect(find.byKey(const Key('item_comunidade_discord')), findsNothing);
       expect(find.byKey(const Key('item_comunidade_github')), findsOneWidget);
       expect(find.byKey(const Key('item_comunidade_termos')), findsOneWidget);
       expect(find.textContaining('Aresta Climb v2.5.0 • Beta Aberto'), findsOneWidget);

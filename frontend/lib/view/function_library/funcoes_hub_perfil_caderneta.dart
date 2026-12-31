@@ -110,7 +110,8 @@ Widget buildCartaoConviteLoginPerfil({
 /// Constrói o cabeçalho centralizado de identidade do atleta no Hub de Perfil.
 ///
 /// Renderiza o avatar circular envolvido pelo anel de acento da marca (com selo de câmera
-/// direcional para troca da foto de perfil), o nome esportivo, o rótulo de função e o botão cápsula de edição.
+/// direcional para troca ou remoção da foto de perfil), o nome esportivo acompanhado
+/// do botão de lápis para edição e o rótulo de função/clube.
 Widget buildCabecalhoHubPerfil({
   required String nome,
   required String funcao,
@@ -177,16 +178,37 @@ Widget buildCabecalhoHubPerfil({
             ],
           ),
           const SizedBox(height: 14),
-          Text(
-            nome,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              color: cores.chalkWhite,
-              fontWeight: FontWeight.bold,
-              fontSize: 22,
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  nome,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    color: cores.chalkWhite,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 22,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              IconButton(
+                key: const Key('btn_editar_perfil_hub'),
+                onPressed: onEditarPerfil,
+                tooltip: context.textos.perfil.editarBtn,
+                padding: const EdgeInsetsDirectional.all(6),
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                icon: Icon(
+                  Icons.edit_outlined,
+                  size: 18,
+                  color: cores.ashGrey,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
           Text(
             funcao,
             textAlign: TextAlign.center,
@@ -194,31 +216,6 @@ Widget buildCabecalhoHubPerfil({
               color: Color(0xFF94A3B8),
               fontSize: 13,
               fontWeight: FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 12),
-          InkWell(
-            key: const Key('btn_editar_perfil_hub'),
-            onTap: onEditarPerfil,
-            borderRadius: BorderRadius.circular(20),
-            child: Container(
-              padding: const EdgeInsetsDirectional.symmetric(
-                horizontal: 16,
-                vertical: 7,
-              ),
-              decoration: BoxDecoration(
-                color: cores.caveShadow,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFF3F4248)),
-              ),
-              child: Text(
-                context.textos.perfil.editarBtn,
-                style: TextStyle(
-                  color: cores.chalkWhite,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
             ),
           ),
         ],
@@ -368,50 +365,54 @@ Widget buildCardMetricaHub({
 }
 
 /// Constrói os cartões de ação da Seção 1 (`Conta e Escaladas`) da central de Perfil:
-/// `Minha caderneta`, `Meus croquis offline`, `Dados e privacidade` e — somente quando
-/// [onConfirmarSaida] é fornecido (usuário autenticado) — `Sair`.
+/// `Minha caderneta` (autenticado), `Meus croquis offline`, `Dados e privacidade` (autenticado)
+/// e `Sair` (autenticado).
 Widget buildSecaoContaEscaladasHub({
-  required VoidCallback onAbrirCaderneta,
+  VoidCallback? onAbrirCaderneta,
   ({String rotulo, VoidCallback aoAbrir})? atalhoCroquisOffline,
-  required VoidCallback onAbrirDadosPrivacidade,
+  VoidCallback? onAbrirDadosPrivacidade,
   VoidCallback? onConfirmarSaida,
 }) {
   return Builder(
     builder: (context) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
+      final itens = <Widget>[
+        if (onAbrirCaderneta != null)
           buildItemMenuHub(
             key: const Key('item_menu_minha_caderneta'),
             icone: Icons.menu_book_outlined,
             titulo: context.textos.perfil.minhaCaderneta,
             onTap: onAbrirCaderneta,
           ),
-          if (atalhoCroquisOffline != null) ...[
-            const SizedBox(height: 10),
-            buildItemMenuHub(
-              key: const Key('item_menu_meus_croquis_offline'),
-              icone: Icons.bookmark_outline,
-              titulo: atalhoCroquisOffline.rotulo,
-              onTap: atalhoCroquisOffline.aoAbrir,
-            ),
-          ],
-          const SizedBox(height: 10),
+        if (atalhoCroquisOffline != null)
+          buildItemMenuHub(
+            key: const Key('item_menu_meus_croquis_offline'),
+            icone: Icons.bookmark_outline,
+            titulo: atalhoCroquisOffline.rotulo,
+            onTap: atalhoCroquisOffline.aoAbrir,
+          ),
+        if (onAbrirDadosPrivacidade != null)
           buildItemMenuHub(
             key: const Key('item_menu_dados_privacidade'),
             icone: Icons.lock_outline_rounded,
             titulo: context.textos.perfil.dadosPrivacidade,
             onTap: onAbrirDadosPrivacidade,
           ),
-          if (onConfirmarSaida != null) ...[
-            const SizedBox(height: 10),
-            buildItemMenuHub(
-              key: const Key('item_menu_sair'),
-              icone: Icons.logout_rounded,
-              titulo: context.textos.perfil.sair,
-              onTap: onConfirmarSaida,
-              isPerigo: true,
-            ),
+        if (onConfirmarSaida != null)
+          buildItemMenuHub(
+            key: const Key('item_menu_sair'),
+            icone: Icons.logout_rounded,
+            titulo: context.textos.perfil.sair,
+            onTap: onConfirmarSaida,
+            isPerigo: true,
+          ),
+      ];
+
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < itens.length; i++) ...[
+            if (i > 0) const SizedBox(height: 10),
+            itens[i],
           ],
         ],
       );
@@ -420,7 +421,7 @@ Widget buildSecaoContaEscaladasHub({
 }
 
 /// Constrói a Seção 2 (`Aplicativo e Comunidade`) da central de Perfil (`PMA-0014`),
-/// reunindo `Configurações`, `Sobre o Time`, os 5 canais externos oficiais de
+/// reunindo `Configurações`, `Sobre o Time`, os canais externos oficiais de
 /// [ComunidadeViewModel], `Termos de Uso e Privacidade` e o rodapé de versão.
 Widget buildSecaoAplicativoComunidadeHub({
   required ComunidadeViewModel comunidadeViewModel,
@@ -476,34 +477,6 @@ Widget buildSecaoAplicativoComunidadeHub({
               context,
               url: vm.instagram.url,
               nomeServico: vm.instagram.rotulo,
-            ),
-          ),
-          const SizedBox(height: 12),
-          buildActionCard(
-            context,
-            key: const Key('item_comunidade_linkedin'),
-            title: vm.linkedin.titulo,
-            subtitle: vm.linkedin.subtitulo,
-            iconData: Icons.work_outline,
-            iconBgColor: const Color(0xFF0A66C2),
-            onTap: () => acionarLinkComunidade(
-              context,
-              url: vm.linkedin.url,
-              nomeServico: vm.linkedin.rotulo,
-            ),
-          ),
-          const SizedBox(height: 12),
-          buildActionCard(
-            context,
-            key: const Key('item_comunidade_discord'),
-            title: vm.discord.titulo,
-            subtitle: vm.discord.subtitulo,
-            iconData: Icons.discord,
-            iconBgColor: const Color(0xFF5865F2),
-            onTap: () => acionarLinkComunidade(
-              context,
-              url: vm.discord.url,
-              nomeServico: vm.discord.rotulo,
             ),
           ),
           const SizedBox(height: 12),

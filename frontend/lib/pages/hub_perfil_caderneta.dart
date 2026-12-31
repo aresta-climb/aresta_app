@@ -154,9 +154,7 @@ class _HubPerfilCadernetaPageState extends State<HubPerfilCadernetaPage> {
         await _viewModel.copiarIdPublico();
         copiou = true;
       },
-      aoSolicitarExclusaoConta: _viewModel.estaAutenticado
-          ? () => solicitouExclusao = true
-          : null,
+      aoSolicitarExclusaoConta: () => solicitouExclusao = true,
     );
     if (!mounted) return;
     if (copiou) {
@@ -232,6 +230,73 @@ class _HubPerfilCadernetaPageState extends State<HubPerfilCadernetaPage> {
     }
   }
 
+  Future<void> _acionarFotoPerfil() async {
+    final possuiFotoPersonalizada =
+        _viewModel.fotoUrl != null && _viewModel.fotoUrl!.trim().isNotEmpty;
+    if (!possuiFotoPersonalizada) {
+      await _viewModel.selecionarEAtualizarFoto();
+      return;
+    }
+
+    final acao = await showModalBottomSheet<String>(
+      context: context,
+      useRootNavigator: true,
+      backgroundColor: context.colors.deepBasalt,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) {
+        final coresSheet = sheetCtx.colors;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  key: const Key('opcao_alterar_foto_hub'),
+                  leading: const Icon(
+                    Icons.camera_alt_rounded,
+                    color: Color(0xFFE05A47),
+                  ),
+                  title: Text(
+                    sheetCtx.textos.perfil.alterarFoto,
+                    style: TextStyle(
+                      color: coresSheet.chalkWhite,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  onTap: () => Navigator.of(sheetCtx).pop('alterar'),
+                ),
+                ListTile(
+                  key: const Key('opcao_remover_foto_hub'),
+                  leading: Icon(
+                    Icons.person_outline_rounded,
+                    color: coresSheet.ashGrey,
+                  ),
+                  title: Text(
+                    sheetCtx.textos.perfil.usarAvatarPadrao,
+                    style: TextStyle(
+                      color: coresSheet.ashGrey,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  onTap: () => Navigator.of(sheetCtx).pop('remover'),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (acao == 'alterar') {
+      await _viewModel.selecionarEAtualizarFoto();
+    } else if (acao == 'remover') {
+      await _viewModel.removerFotoPerfil();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -279,7 +344,7 @@ class _HubPerfilCadernetaPageState extends State<HubPerfilCadernetaPage> {
                       funcao: _viewModel.funcaoAtleta,
                       avatarUrl: _viewModel.fotoUrl,
                       onEditarPerfil: _editarPerfil,
-                      onAlterarFoto: _viewModel.selecionarEAtualizarFoto,
+                      onAlterarFoto: _acionarFotoPerfil,
                     ),
                     const SizedBox(height: 24),
                     buildBarraMetricasHub(
@@ -296,12 +361,16 @@ class _HubPerfilCadernetaPageState extends State<HubPerfilCadernetaPage> {
                     const SizedBox(height: 12),
                   ],
                   buildSecaoContaEscaladasHub(
-                    onAbrirCaderneta: () => AppNav.toCaderneta(context),
+                    onAbrirCaderneta: autenticado
+                        ? () => AppNav.toCaderneta(context)
+                        : null,
                     atalhoCroquisOffline: (
                       rotulo: _viewModel.rotuloMenuCroquisOffline,
                       aoAbrir: () => AppNav.toMeusCroquis(context),
                     ),
-                    onAbrirDadosPrivacidade: _abrirDadosPrivacidade,
+                    onAbrirDadosPrivacidade: autenticado
+                        ? _abrirDadosPrivacidade
+                        : null,
                     onConfirmarSaida: autenticado ? _confirmarSaida : null,
                   ),
                   const SizedBox(height: 28),

@@ -231,6 +231,14 @@ class HubPerfilCadernetaViewModel extends ChangeNotifier {
     await _servicoAutenticacao.atualizarPerfilRemoto(novaFotoUrl: fotoTratada);
   }
 
+  /// Remove a foto personalizada do perfil e restaura o avatar padrão do Aresta.
+  Future<void> removerFotoPerfil() async {
+    if (fotoUrl == null || fotoUrl!.trim().isEmpty) {
+      return;
+    }
+    await _servicoAutenticacao.atualizarPerfilRemoto(removerFoto: true);
+  }
+
   /// Seleciona uma foto na galeria como Data URI WebP para pré-visualização no diálogo antes de salvar.
   Future<String?> selecionarFotoParaPrevia() =>
       _seletorFotoPerfil.selecionarFotoComoDataUri();
