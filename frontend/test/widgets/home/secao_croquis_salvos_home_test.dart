@@ -11,6 +11,7 @@ import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/view/view_models/card_croqui_view_model.dart';
 import 'package:frontend/view/view_models/home_view_model.dart';
+import 'package:frontend/widgets/card_pico.dart';
 import 'package:frontend/widgets/home/secao_croquis_salvos_home.dart';
 
 void main() {
@@ -42,24 +43,24 @@ void main() {
       );
     });
 
-    testWidgets('renderiza cabeçalho com contagem, lista horizontal de croquis salvos e aciona callbacks', (tester) async {
+    testWidgets('renderiza cabeçalho com contagem, carrossel de CragCard e aciona callbacks', (tester) async {
       String? idAberto;
       var clicouVerTodos = false;
 
       const itens = [
         CardCroquiViewModel(
           id: 'serra_cipo',
-          titulo: 'Serra do Cipó',
-          localizacao: 'Br Mg Santana Do Riacho',
+          titulo: 'SERRA DO CIPÓ',
+          localizacao: 'SANTANA DO RIACHO, MG',
           textoEstatisticas: '8 setores • 120 escaladas',
           caminhoMiniatura: '',
           salvoOffline: true,
         ),
         CardCroquiViewModel(
           id: 'pedra_bau',
-          titulo: 'Pedra do Baú',
-          localizacao: 'São Bento do Sapucaí, SP',
-          textoEstatisticas: '',
+          titulo: 'PEDRA DO BAÚ',
+          localizacao: 'SÃO BENTO DO SAPUCAÍ, SP',
+          textoEstatisticas: '3 setores • 45 escaladas',
           caminhoMiniatura: '',
           salvoOffline: true,
         ),
@@ -77,10 +78,9 @@ void main() {
 
       expect(find.byKey(const Key('secao_croquis_salvos_home')), findsOneWidget);
       expect(find.text('SALVOS OFFLINE (2)'), findsOneWidget);
+      expect(find.byType(CragCard), findsNWidgets(2));
       expect(find.text('SERRA DO CIPÓ'), findsOneWidget);
       expect(find.text('8 setores • 120 escaladas'), findsOneWidget);
-      expect(find.text('Br Mg Santana Do Riacho'), findsNothing);
-      expect(find.text('São Bento do Sapucaí, SP'), findsOneWidget);
 
       await tester.tap(
         find.byKey(const Key('card_home_croqui_salvo_serra_cipo')),
@@ -166,12 +166,12 @@ void main() {
           findsNothing,
         );
 
-        // Em viewport 390px + cacheExtent padrão (250px) com cartões de 220px, apenas uma janela enxuta é construída
+        // Em viewport 390px + cacheExtent padrão (250px) com cartões CragCard de 340px, apenas uma janela enxuta é construída
         final cartoesConstruidosInicialmente = tester
-            .widgetList<InkWell>(
+            .widgetList<CragCard>(
               find.descendant(
                 of: find.byType(ListView),
-                matching: find.byType(InkWell),
+                matching: find.byType(CragCard),
               ),
             )
             .length;
@@ -181,7 +181,7 @@ void main() {
         await tester.scrollUntilVisible(
           find.byKey(Key('card_home_croqui_salvo_$ultimoId')),
           1200,
-          maxScrolls: 60,
+          maxScrolls: 90,
           scrollable: find.descendant(
             of: find.byType(ListView),
             matching: find.byType(Scrollable),
