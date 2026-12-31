@@ -55,17 +55,23 @@ class DatasetRepository {
   final RepositorioCatalogo repositorioCatalogo;
   final SyncDinamicoService? syncDinamicoService;
   late final GerenciadorTraducaoCroqui gerenciadorTraducao;
-  final IndexadorSha256MidiaCroqui _indexadorMidias =
-      IndexadorSha256MidiaCroqui();
-  final ResolvedorHierarquicoCroqui _resolvedorCroqui =
-      ResolvedorHierarquicoCroqui();
-  Future<void> _filaAtualizacaoDataset = Future<void>.value();
+  final _indexadorMidias = IndexadorSha256MidiaCroqui();
+  final _resolvedorCroqui = ResolvedorHierarquicoCroqui();
+  Future<void>? _filaAtualizacaoDataset;
 
-  Future<T> _enfileirarAtualizacaoDataset<T>(Future<T> Function() operacao) {
+  Future<T> _enfileirarAtualizacaoDataset<T>(Future<T> Function() operacao) async {
     final anterior = _filaAtualizacaoDataset;
     final concluido = Completer<void>();
     _filaAtualizacaoDataset = concluido.future;
-    return anterior.then((_) => operacao()).whenComplete(concluido.complete);
+    try {
+      if (anterior != null) await anterior;
+      return await operacao();
+    } finally {
+      if (identical(_filaAtualizacaoDataset, concluido.future)) {
+        _filaAtualizacaoDataset = null;
+      }
+      concluido.complete();
+    }
   }
 
   static DatasetRepository? _instance;
@@ -510,13 +516,9 @@ class DatasetRepository {
 
     final resultadosBaixados = await Future.wait(
       currentAvailable.map(
-        (pico) => gerenciadorArquivosLocais.verificarPicoBaixado(
-          downloadsPath,
-          pico.id,
-        ),
+        (pico) => gerenciadorArquivosLocais.verificarPicoBaixado(downloadsPath, pico.id),
       ),
     );
-
     final updatedAvailable = <ResumoPico>[];
     final updatedDownloaded = <ResumoPico>[];
     for (var i = 0; i < currentAvailable.length; i++) {
@@ -535,14 +537,8 @@ class DatasetRepository {
         }
       }
     }
-
-    final priorityList = await gerenciadorPrioridade.obterListaPrioridade(
-      docsPath,
-    );
-    final ordenados = gerenciadorPrioridade.ordenarPorPrioridade(
-      updatedDownloaded,
-      priorityList,
-    );
+    final priorityList = await gerenciadorPrioridade.obterListaPrioridade(docsPath);
+    final ordenados = gerenciadorPrioridade.ordenarPorPrioridade(updatedDownloaded, priorityList);
 
     final ordenadosCarregados = ordenados.map((p) {
       final croquiMemoria = mapaCroquisEmMemoria[p.id];
