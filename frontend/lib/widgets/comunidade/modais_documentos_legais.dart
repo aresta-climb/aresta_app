@@ -20,12 +20,23 @@ Future<void> launchURL(BuildContext context, String url) async {
   }
 }
 
+/// Resolve o caminho do asset Markdown de um documento legal ([nomeArquivo])
+/// para o idioma ativo em [ControladorIdiomaApp].
+String caminhoAssetDocumentoLegal(String nomeArquivo) {
+  final idioma = ControladorIdiomaApp.instancia.idiomaAtual;
+  final prefixo = idioma == IdiomaApp.portugues
+      ? 'legal/repo/public/docs'
+      : 'legal/repo/public/docs/${idioma.codigoIso}';
+  return '$prefixo/$nomeArquivo';
+}
+
 /// Exibe os Termos de Uso e Privacidade em um bottom sheet modal no `Navigator` raiz.
 void showTermsBottomSheet(BuildContext context) {
   TelemetriaUiViewModel.registrarEventoComunidade(
     'abrir_termos_uso',
     acao: 'abrir_termos_uso',
   );
+  final caminhoAsset = caminhoAssetDocumentoLegal('termos-de-uso.md');
   showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
@@ -34,8 +45,8 @@ void showTermsBottomSheet(BuildContext context) {
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
-    builder: (context) => const ModalDocumentoLegalMarkdown(
-      caminhoAsset: 'legal/repo/public/docs/termos-de-uso.md',
+    builder: (context) => ModalDocumentoLegalMarkdown(
+      caminhoAsset: caminhoAsset,
       iconeCabecalho: Icons.gpp_maybe_outlined,
       ehTermosDeUso: true,
     ),
@@ -48,6 +59,7 @@ void showPrivacyPolicyBottomSheet(BuildContext context) {
     'abrir_politica_privacidade',
     acao: 'abrir_politica_privacidade',
   );
+  final caminhoAsset = caminhoAssetDocumentoLegal('politica-de-privacidade.md');
   showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
@@ -56,8 +68,8 @@ void showPrivacyPolicyBottomSheet(BuildContext context) {
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
-    builder: (context) => const ModalDocumentoLegalMarkdown(
-      caminhoAsset: 'legal/repo/public/docs/politica-de-privacidade.md',
+    builder: (context) => ModalDocumentoLegalMarkdown(
+      caminhoAsset: caminhoAsset,
       iconeCabecalho: Icons.privacy_tip_outlined,
       ehTermosDeUso: false,
     ),
@@ -170,8 +182,10 @@ class _ModalDocumentoLegalMarkdownState
                     data: snapshot.data!,
                     onTapLink: (text, href, title) {
                       if (href == null) return;
+                      final hrefMaiusculo = href.toUpperCase();
                       if (widget.ehTermosDeUso &&
-                          href.toUpperCase().contains('PRIVACIDADE')) {
+                          (hrefMaiusculo.contains('PRIVACIDADE') ||
+                              hrefMaiusculo.contains('PRIVACY-POLICY'))) {
                         showPrivacyPolicyBottomSheet(context);
                       } else {
                         launchURL(context, href);
