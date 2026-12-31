@@ -94,6 +94,14 @@ void main() {
     expect(find.text('Ver no croqui'), findsOneWidget);
     expect(find.text('GRAU OFICIAL'), findsOneWidget);
     expect(find.text('7a'), findsOneWidget);
+
+    final appBar = tester.widget<AppBar>(find.byType(AppBar));
+    expect(appBar.scrolledUnderElevation, 0);
+    expect(appBar.surfaceTintColor, Colors.transparent);
+    final iconeFeedback = tester.widget<Icon>(
+      find.byIcon(Icons.warning_amber_rounded),
+    );
+    expect(iconeFeedback.color, AppColors.dark.chalkWhite);
   });
 
   testWidgets('ViaPage permite reportar alerta pelo AppBar, exibe bolha vermelha flutuante e confirma Ainda está lá?', (tester) async {
@@ -583,7 +591,8 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Travessia Aérea do Abismo'), findsOneWidget);
     expect(find.text('HIGHLINE'), findsOneWidget);
-    expect(find.text('Abrir Mapa Interativo'), findsOneWidget);
+    expect(find.text('VER NO CROQUI INTERATIVO'), findsOneWidget);
+    expect(find.text('Abrir Mapa Interativo'), findsNothing);
     expect(find.byKey(const Key('btn_dock_croqui_via')), findsNothing);
     expect(find.text('90m'), findsOneWidget);
   });
