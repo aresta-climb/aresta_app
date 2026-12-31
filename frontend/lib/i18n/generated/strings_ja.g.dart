@@ -755,7 +755,7 @@ class _Translations$perfil$ja extends Translations$perfil$pt_BR {
 	@override String get idPublicoLabel => '公開投稿者ID（NanoID）';
 	@override String get copiarIdTooltip => '公開IDをコピー';
 	@override String get sairPergunta => '本当にログアウトしますか？';
-	@override String get sairCorpo => '個人のログブックと登攀履歴は端末内に安全に保持されます。';
+	@override String get sairCorpo => 'ログブックと登攀履歴はアカウントに安全に保存され、再ログイン時に復元されます。オフライン保存したトポはこの端末に残ります。';
 	@override String get completarTitulo => 'プロフィールを完成させる';
 	@override String get avisoNomePublico => 'この表示名は、あなたの投稿・コメント・投票で他のユーザーに表示されます。';
 	@override String get usarAvatarPadrao => 'Aresta標準アバターを使用';
@@ -1588,7 +1588,7 @@ extension on TranslationsJa {
 			'perfil.idPublicoLabel' => '公開投稿者ID（NanoID）',
 			'perfil.copiarIdTooltip' => '公開IDをコピー',
 			'perfil.sairPergunta' => '本当にログアウトしますか？',
-			'perfil.sairCorpo' => '個人のログブックと登攀履歴は端末内に安全に保持されます。',
+			'perfil.sairCorpo' => 'ログブックと登攀履歴はアカウントに安全に保存され、再ログイン時に復元されます。オフライン保存したトポはこの端末に残ります。',
 			'perfil.completarTitulo' => 'プロフィールを完成させる',
 			'perfil.avisoNomePublico' => 'この表示名は、あなたの投稿・コメント・投票で他のユーザーに表示されます。',
 			'perfil.usarAvatarPadrao' => 'Aresta標準アバターを使用',

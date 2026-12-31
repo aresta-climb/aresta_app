@@ -755,7 +755,7 @@ class _Translations$perfil$en extends Translations$perfil$pt_BR {
 	@override String get idPublicoLabel => 'PUBLIC AUTHOR ID (NANOID)';
 	@override String get copiarIdTooltip => 'Copy public ID';
 	@override String get sairPergunta => 'Sign out of your account?';
-	@override String get sairCorpo => 'Your personal logbook and ascent history remain safely stored on this device.';
+	@override String get sairCorpo => 'Your logbook and ascent history remain safely saved in your account and return when you sign in again. Your offline topos stay available on this device.';
 	@override String get completarTitulo => 'Complete Profile';
 	@override String get avisoNomePublico => 'Other users will see this display name on your contributions, comments, and votes.';
 	@override String get usarAvatarPadrao => 'Use default Aresta avatar';
@@ -1588,7 +1588,7 @@ extension on TranslationsEn {
 			'perfil.idPublicoLabel' => 'PUBLIC AUTHOR ID (NANOID)',
 			'perfil.copiarIdTooltip' => 'Copy public ID',
 			'perfil.sairPergunta' => 'Sign out of your account?',
-			'perfil.sairCorpo' => 'Your personal logbook and ascent history remain safely stored on this device.',
+			'perfil.sairCorpo' => 'Your logbook and ascent history remain safely saved in your account and return when you sign in again. Your offline topos stay available on this device.',
 			'perfil.completarTitulo' => 'Complete Profile',
 			'perfil.avisoNomePublico' => 'Other users will see this display name on your contributions, comments, and votes.',
 			'perfil.usarAvatarPadrao' => 'Use default Aresta avatar',

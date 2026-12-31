@@ -755,7 +755,7 @@ class _Translations$perfil$it extends Translations$perfil$pt_BR {
 	@override String get idPublicoLabel => 'ID AUTORE PUBBLICO (NANOID)';
 	@override String get copiarIdTooltip => 'Copia ID pubblico';
 	@override String get sairPergunta => 'Vuoi davvero uscire?';
-	@override String get sairCorpo => 'Il tuo diario personale e la cronologia delle salite rimangono conservati in sicurezza su questo dispositivo.';
+	@override String get sairCorpo => 'Il tuo diario e la cronologia restano salvati in sicurezza nel tuo account e torneranno al prossimo accesso. I croqui salvati offline rimangono disponibili su questo dispositivo.';
 	@override String get completarTitulo => 'Completa profilo';
 	@override String get avisoNomePublico => 'Gli altri utenti vedranno questo nome pubblico nei tuoi contributi, commenti e voti.';
 	@override String get usarAvatarPadrao => 'Usa l\'avatar predefinito di Aresta';
@@ -1588,7 +1588,7 @@ extension on TranslationsIt {
 			'perfil.idPublicoLabel' => 'ID AUTORE PUBBLICO (NANOID)',
 			'perfil.copiarIdTooltip' => 'Copia ID pubblico',
 			'perfil.sairPergunta' => 'Vuoi davvero uscire?',
-			'perfil.sairCorpo' => 'Il tuo diario personale e la cronologia delle salite rimangono conservati in sicurezza su questo dispositivo.',
+			'perfil.sairCorpo' => 'Il tuo diario e la cronologia restano salvati in sicurezza nel tuo account e torneranno al prossimo accesso. I croqui salvati offline rimangono disponibili su questo dispositivo.',
 			'perfil.completarTitulo' => 'Completa profilo',
 			'perfil.avisoNomePublico' => 'Gli altri utenti vedranno questo nome pubblico nei tuoi contributi, commenti e voti.',
 			'perfil.usarAvatarPadrao' => 'Usa l\'avatar predefinito di Aresta',

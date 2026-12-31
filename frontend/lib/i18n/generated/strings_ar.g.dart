@@ -807,7 +807,7 @@ class _Translations$perfil$ar extends Translations$perfil$pt_BR {
 	@override String get idPublicoLabel => 'معرّف المؤلف العام (NANOID)';
 	@override String get copiarIdTooltip => 'نسخ المعرّف العام';
 	@override String get sairPergunta => 'هل تريد تسجيل الخروج من حسابك؟';
-	@override String get sairCorpo => 'سيبقى سجل التسلق الشخصي وتاريخ صعوداتك محفوظَين بأمان على هذا الجهاز.';
+	@override String get sairCorpo => 'يبقى سجل التسلق وتاريخ صعوداتك محفوظَين بأمان في حسابك ويعودان عند تسجيل الدخول مجددًا. وتبقى الكروكيات المحفوظة دون اتصال متاحة على هذا الجهاز.';
 	@override String get completarTitulo => 'إكمال الملف الشخصي';
 	@override String get avisoNomePublico => 'سيرى المستخدمون الآخرون هذا الاسم في مساهماتك وتعليقاتك وتصويتاتك.';
 	@override String get usarAvatarPadrao => 'استخدام الصورة الرمزية الافتراضية لـ Aresta';
@@ -1644,7 +1644,7 @@ extension on TranslationsAr {
 			'perfil.idPublicoLabel' => 'معرّف المؤلف العام (NANOID)',
 			'perfil.copiarIdTooltip' => 'نسخ المعرّف العام',
 			'perfil.sairPergunta' => 'هل تريد تسجيل الخروج من حسابك؟',
-			'perfil.sairCorpo' => 'سيبقى سجل التسلق الشخصي وتاريخ صعوداتك محفوظَين بأمان على هذا الجهاز.',
+			'perfil.sairCorpo' => 'يبقى سجل التسلق وتاريخ صعوداتك محفوظَين بأمان في حسابك ويعودان عند تسجيل الدخول مجددًا. وتبقى الكروكيات المحفوظة دون اتصال متاحة على هذا الجهاز.',
 			'perfil.completarTitulo' => 'إكمال الملف الشخصي',
 			'perfil.avisoNomePublico' => 'سيرى المستخدمون الآخرون هذا الاسم في مساهماتك وتعليقاتك وتصويتاتك.',
 			'perfil.usarAvatarPadrao' => 'استخدام الصورة الرمزية الافتراضية لـ Aresta',

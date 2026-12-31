@@ -24,7 +24,7 @@ privacidadeCorpo: "ログブックは非公開です。グレード投票・コ�
 idPublicoLabel: "公開投稿者ID（NanoID）"
 copiarIdTooltip: "公開IDをコピー"
 sairPergunta: "本当にログアウトしますか？"
-sairCorpo: "個人のログブックと登攀履歴は端末内に安全に保持されます。"
+sairCorpo: "ログブックと登攀履歴はアカウントに安全に保存され、再ログイン時に復元されます。オフライン保存したトポはこの端末に残ります。"
 completarTitulo: "プロフィールを完成させる"
 avisoNomePublico: "この表示名は、あなたの投稿・コメント・投票で他のユーザーに表示されます。"
 usarAvatarPadrao: "Aresta標準アバターを使用"
