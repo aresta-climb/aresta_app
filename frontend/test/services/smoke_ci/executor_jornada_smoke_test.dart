@@ -503,7 +503,7 @@ void main() {
         tester: tester,
         plataforma: TargetPlatform.android,
         tokenSmoke: 'tok_exec_timeout_r2',
-        atrasoAtualizacaoPerfil: const Duration(milliseconds: 350),
+        atrasoAtualizacaoPerfil: const Duration(milliseconds: 700),
         timeoutInvarianteAssincrona: const Duration(milliseconds: 40),
         esperarSucesso: false,
       );

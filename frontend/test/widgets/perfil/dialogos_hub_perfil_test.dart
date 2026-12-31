@@ -146,6 +146,15 @@ void main() {
 
         expect(find.text('Completar Perfil'), findsOneWidget);
         expect(find.text('Salvar e continuar'), findsOneWidget);
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(
+          find.byKey(const Key('btn_selecionar_clube_perfil')),
+          findsNothing,
+        );
+        expect(find.text(t.perfil.clubeAssociacaoLabel), findsNothing);
+        final tamanhoTela = tester.getSize(find.byType(DialogoEditarPerfil));
+        expect(tamanhoTela.width, greaterThanOrEqualTo(790.0));
+        expect(tamanhoTela.height, greaterThanOrEqualTo(590.0));
 
         // Tentar salvar em branco mantém o diálogo aberto e exibe erro obrigatório
         await tester.tap(find.byKey(const Key('btn_salvar_editar_perfil')));
