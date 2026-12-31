@@ -201,6 +201,17 @@ void main() {
             '${paginasSemFeedback.join('\n')}',
       );
 
+      final codigoDialogoEditarPerfil = lerCodigoSemComentariosLinha(
+        File('lib/widgets/perfil/dialogos_hub_perfil.dart'),
+      );
+      expect(
+        codigoDialogoEditarPerfil.contains('class DialogoEditarPerfil') &&
+            codigoDialogoEditarPerfil.contains('buildFeedbackButton('),
+        isTrue,
+        reason:
+            'DialogoEditarPerfil (lib/widgets/perfil/dialogos_hub_perfil.dart) deve expor buildFeedbackButton na tela cheia.',
+      );
+
       // Audita todas as rotas MaterialPageRoute empilhadas fora de lib/pages/
       final rotasImperativasSemFeedback = <String>[];
       for (final arquivo in listarArquivosDart('lib')) {
@@ -221,7 +232,9 @@ void main() {
           if (ehBloqueioDebugVersao) continue;
 
           final expoeFeedbackDireto = bloco.contains('buildFeedbackButton(');
-          final delegaParaPaginaAuditada = bloco.contains('QRScannerPage(');
+          final delegaParaPaginaAuditada =
+              bloco.contains('QRScannerPage(') ||
+              bloco.contains('DialogoEditarPerfil(');
           if (!expoeFeedbackDireto && !delegaParaPaginaAuditada) {
             rotasImperativasSemFeedback.add('$caminho:${chamada.linha}');
           }
