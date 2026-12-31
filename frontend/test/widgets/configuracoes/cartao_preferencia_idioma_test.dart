@@ -33,21 +33,30 @@ void main() {
 
   group('CartaoPreferenciaIdioma', () {
     testWidgets(
-      'exibe todas as nove opções de idioma com sigla ISO + nome autônimo sem bandeiras',
+      'exibe seletor dropdown com o idioma ativo e lista as nove opções ao abrir sem bandeiras',
       (tester) async {
         await tester.pumpWidget(montarCartao());
         expect(
           find.byKey(const Key('cartao_preferencia_idioma')),
           findsOneWidget,
         );
+        expect(
+          find.byKey(const Key('seletor_config_idioma')),
+          findsOneWidget,
+        );
         expect(find.text('IDIOMA'), findsOneWidget);
+        expect(find.text(IdiomaApp.portugues.rotuloSeletor), findsOneWidget);
+        // Antes de abrir o menu, os itens suspensos não ocupam a tela
+        expect(find.byKey(const Key('chip_config_idioma_en')), findsNothing);
+
+        await tester.tap(find.byKey(const Key('seletor_config_idioma')));
+        await tester.pumpAndSettle();
+
         expect(IdiomaApp.values.length, 9);
         for (final idioma in IdiomaApp.values) {
-          expect(
-            find.byKey(Key('chip_config_idioma_${idioma.codigoIso}')),
-            findsOneWidget,
-          );
-          expect(find.text(idioma.rotuloSeletor), findsOneWidget);
+          final item = find.byKey(Key('chip_config_idioma_${idioma.codigoIso}'));
+          await tester.ensureVisible(item);
+          expect(item, findsOneWidget);
           expect(
             find.byKey(Key('bandeira_chip_config_${idioma.codigoIso}')),
             findsNothing,
@@ -57,45 +66,46 @@ void main() {
     );
 
     testWidgets(
-      'atualiza título, subtítulo e seleção ativa imediatamente ao tocar em cada idioma',
+      'atualiza título, subtítulo e seleção ativa imediatamente ao selecionar cada idioma no dropdown',
       (tester) async {
         final ctrl = ControladorIdiomaApp.criarIsolado();
         await tester.pumpWidget(montarCartao(controlador: ctrl));
 
-        await tester.tap(find.byKey(const Key('chip_config_idioma_en')));
-        await tester.pumpAndSettle();
+        Future<void> selecionar(IdiomaApp idioma) async {
+          await tester.tap(find.byKey(const Key('seletor_config_idioma')));
+          await tester.pumpAndSettle();
+          final item = find.byKey(Key('chip_config_idioma_${idioma.codigoIso}'));
+          await tester.ensureVisible(item);
+          await tester.tap(item);
+          await tester.pumpAndSettle();
+        }
+
+        await selecionar(IdiomaApp.ingles);
         expect(ctrl.idiomaAtual, IdiomaApp.ingles);
         expect(find.text('LANGUAGE'), findsOneWidget);
 
-        await tester.tap(find.byKey(const Key('chip_config_idioma_es')));
-        await tester.pumpAndSettle();
+        await selecionar(IdiomaApp.espanhol);
         expect(ctrl.idiomaAtual, IdiomaApp.espanhol);
         expect(find.text('IDIOMA'), findsOneWidget);
 
-        await tester.tap(find.byKey(const Key('chip_config_idioma_fr')));
-        await tester.pumpAndSettle();
+        await selecionar(IdiomaApp.frances);
         expect(ctrl.idiomaAtual, IdiomaApp.frances);
 
-        await tester.tap(find.byKey(const Key('chip_config_idioma_de')));
-        await tester.pumpAndSettle();
+        await selecionar(IdiomaApp.alemao);
         expect(ctrl.idiomaAtual, IdiomaApp.alemao);
         expect(find.text('SPRACHE'), findsOneWidget);
 
-        await tester.tap(find.byKey(const Key('chip_config_idioma_it')));
-        await tester.pumpAndSettle();
+        await selecionar(IdiomaApp.italiano);
         expect(ctrl.idiomaAtual, IdiomaApp.italiano);
 
-        await tester.tap(find.byKey(const Key('chip_config_idioma_nl')));
-        await tester.pumpAndSettle();
+        await selecionar(IdiomaApp.holandes);
         expect(ctrl.idiomaAtual, IdiomaApp.holandes);
         expect(find.text('TAAL'), findsOneWidget);
 
-        await tester.tap(find.byKey(const Key('chip_config_idioma_ja')));
-        await tester.pumpAndSettle();
+        await selecionar(IdiomaApp.japones);
         expect(ctrl.idiomaAtual, IdiomaApp.japones);
 
-        await tester.tap(find.byKey(const Key('chip_config_idioma_ar')));
-        await tester.pumpAndSettle();
+        await selecionar(IdiomaApp.arabe);
         expect(ctrl.idiomaAtual, IdiomaApp.arabe);
       },
     );

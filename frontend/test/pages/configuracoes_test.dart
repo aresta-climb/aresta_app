@@ -157,7 +157,7 @@ void main() {
   );
 
   testWidgets(
-    'SettingsPage exibe CartaoPreferenciaIdioma e traduz a página inteira ao tocar nos chips de idioma',
+    'SettingsPage exibe CartaoPreferenciaIdioma e traduz a página inteira ao selecionar idioma no dropdown',
     (tester) async {
       addTearDown(ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria);
 
@@ -182,11 +182,17 @@ void main() {
       );
       expect(find.text('Configurações'), findsOneWidget);
 
+      await tester.tap(find.byKey(const Key('seletor_config_idioma')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('chip_config_idioma_es')));
       await tester.pumpAndSettle();
       expect(find.text('Ajustes'), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('chip_config_idioma_nl')));
+      await tester.tap(find.byKey(const Key('seletor_config_idioma')));
+      await tester.pumpAndSettle();
+      final itemNl = find.byKey(const Key('chip_config_idioma_nl'));
+      await tester.ensureVisible(itemNl);
+      await tester.tap(itemNl);
       await tester.pumpAndSettle();
       expect(find.text('Instellingen'), findsOneWidget);
     },
