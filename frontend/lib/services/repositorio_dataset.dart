@@ -59,6 +59,14 @@ class DatasetRepository {
       IndexadorSha256MidiaCroqui();
   final ResolvedorHierarquicoCroqui _resolvedorCroqui =
       ResolvedorHierarquicoCroqui();
+  Future<void> _filaAtualizacaoDataset = Future<void>.value();
+
+  Future<T> _enfileirarAtualizacaoDataset<T>(Future<T> Function() operacao) {
+    final anterior = _filaAtualizacaoDataset;
+    final concluido = Completer<void>();
+    _filaAtualizacaoDataset = concluido.future;
+    return anterior.then((_) => operacao()).whenComplete(concluido.complete);
+  }
 
   static DatasetRepository? _instance;
   static DatasetRepository? get instance => _instance;
@@ -259,7 +267,10 @@ class DatasetRepository {
     }
   }
 
-  Future<void> loadIndiceToMemory(Indice indice) async {
+  Future<void> loadIndiceToMemory(Indice indice) =>
+      _enfileirarAtualizacaoDataset(() => _carregarIndiceEmMemoria(indice));
+
+  Future<void> _carregarIndiceEmMemoria(Indice indice) async {
     indiceData.value = indice;
     _indexadorMidias.indexarThumbnailsDoIndice(indice);
     try {
@@ -356,22 +367,20 @@ class DatasetRepository {
     activeDataset.value = ConjuntoDadosCroqui.vazio();
   }
 
-  Future<void> updateDatasetAfterDownload(String id) async {
+  Future<void> updateDatasetAfterDownload(String id) =>
+      _enfileirarAtualizacaoDataset(() => _atualizarDatasetAposDownload(id));
+
+  Future<void> _atualizarDatasetAposDownload(String id) async {
     ConstrutorCaminhoTrajeto.limparCache();
     final directory = await getApplicationDocumentsDirectory();
     final downloadsPath = editorDeCroqui.downloadsPath(directory.path);
-    final croquiBaixado = await gerenciadorArquivosLocais.carregarCroqui(
-      downloadsPath,
-      id,
-    );
+    final croquiBaixado = await gerenciadorArquivosLocais.carregarCroqui(downloadsPath, id);
     if (croquiBaixado != null) {
       gerenciadorSessaoOnline.registrarCroquiOnline(id, croquiBaixado);
       indexarMidiasDoCroqui(id, croquiBaixado);
     }
     gerenciadorTraducao.invalidarPico(id);
-    await _refreshActiveDataset(
-      croquisRecemCarregados: {id: ?croquiBaixado},
-    );
+    await _refreshActiveDataset(croquisRecemCarregados: {id: ?croquiBaixado});
   }
 
   void invalidarCroquisObsoletos({
@@ -447,10 +456,12 @@ class DatasetRepository {
     );
   }
 
-  Future<bool> deleteCrag(String id) async {
+  Future<bool> deleteCrag(String id) =>
+      _enfileirarAtualizacaoDataset(() => _excluirCroquiLocal(id));
+
+  Future<bool> _excluirCroquiLocal(String id) async {
     final directory = await getApplicationDocumentsDirectory();
     final downloadsPath = editorDeCroqui.downloadsPath(directory.path);
-
     final existenteEmMemoria = activeDataset.value?.picosBaixados
         .where((p) => p.id == id && p.croqui != null)
         .firstOrNull
@@ -461,11 +472,7 @@ class DatasetRepository {
     if (localCroqui != null) {
       gerenciadorSessaoOnline.registrarCroquiOnline(id, localCroqui);
     }
-
-    final sucesso = await gerenciadorArquivosLocais.excluirPico(
-      downloadsPath,
-      id,
-    );
+    final sucesso = await gerenciadorArquivosLocais.excluirPico(downloadsPath, id);
     if (sucesso) {
       final dinamico = syncDinamicoService;
       if (dinamico != null && !editorDeCroqui.isExperimentalMode.value) {
@@ -516,8 +523,16 @@ class DatasetRepository {
       final isStored = resultadosBaixados[i];
       final atualizado = currentAvailable[i].copyWith(isDownloaded: isStored);
       updatedAvailable.add(atualizado);
-      if (isStored) {
-        updatedDownloaded.add(atualizado);
+      if (isStored) updatedDownloaded.add(atualizado);
+    }
+    if (croquisRecemCarregados != null) {
+      final idsPresentes = updatedAvailable.map((p) => p.id).toSet();
+      for (final entry in croquisRecemCarregados.entries) {
+        if (!idsPresentes.contains(entry.key)) {
+          final sintetico = entry.value.paraResumoPico();
+          updatedAvailable.add(sintetico);
+          updatedDownloaded.add(sintetico);
+        }
       }
     }
 

@@ -116,9 +116,9 @@ class SecaoCroquisSalvosHome extends StatelessWidget {
               separatorBuilder: (_, _) => const SizedBox(width: 12),
               itemBuilder: (context, index) {
                 final item = croquisSalvos[index];
-                final subtitulo = item.localizacao.isNotEmpty
-                    ? item.localizacao
-                    : item.textoEstatisticas;
+                final subtitulo = item.textoEstatisticas.isNotEmpty
+                    ? item.textoEstatisticas
+                    : item.localizacao;
                 return Material(
                   color: Colors.transparent,
                   child: InkWell(

@@ -50,7 +50,7 @@ void main() {
         CardCroquiViewModel(
           id: 'serra_cipo',
           titulo: 'Serra do Cipó',
-          localizacao: 'Santana do Riacho, MG',
+          localizacao: 'Br Mg Santana Do Riacho',
           textoEstatisticas: '8 setores • 120 escaladas',
           caminhoMiniatura: '',
           salvoOffline: true,
@@ -58,8 +58,8 @@ void main() {
         CardCroquiViewModel(
           id: 'pedra_bau',
           titulo: 'Pedra do Baú',
-          localizacao: '',
-          textoEstatisticas: '4 setores • 45 escaladas',
+          localizacao: 'São Bento do Sapucaí, SP',
+          textoEstatisticas: '',
           caminhoMiniatura: '',
           salvoOffline: true,
         ),
@@ -78,7 +78,9 @@ void main() {
       expect(find.byKey(const Key('secao_croquis_salvos_home')), findsOneWidget);
       expect(find.text('SALVOS OFFLINE (2)'), findsOneWidget);
       expect(find.text('SERRA DO CIPÓ'), findsOneWidget);
-      expect(find.text('Santana do Riacho, MG'), findsOneWidget);
+      expect(find.text('8 setores • 120 escaladas'), findsOneWidget);
+      expect(find.text('Br Mg Santana Do Riacho'), findsNothing);
+      expect(find.text('São Bento do Sapucaí, SP'), findsOneWidget);
 
       await tester.tap(
         find.byKey(const Key('card_home_croqui_salvo_serra_cipo')),
