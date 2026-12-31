@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+idioma: "en"
+google_play:
+  titulo: "Aresta Climb — Offline Topos"
+  descricao_curta: "Open-source rock climbing guide with offline topos, approach maps and logbook."
+  descricao_completa: |
+    Aresta Climb is an open, community-driven rock climbing guidebook built to work 100% offline at the crag.
+
+    Key features:
+    • Detailed climbing topos and interactive maps for sport, trad and bouldering areas — download crags ahead of time and navigate without cell service.
+    • GPS approach trails, waypoints, community safety alerts and route lines drawn directly on wall photos.
+    • Personal climbing logbook to record sends, styles, notes and track your progression over time.
+    • Crag-focused weather forecasts with dry windows and severe weather alerts.
+    • Free, open-source and maintained by climbers in 9 languages.
+
+    Discover new crags, navigate approaches safely and help grow an open climbing database with Aresta Climb.
+app_store:
+  nome: "Aresta Climb"
+  subtitulo: "Offline rock climbing topos"
+  palavras_chave: "climbing,topos,rock,bouldering,crag,guidebook,offline,routes,logbook,outdoor"
+  texto_promocional: "Explore crags, sectors and climbing routes 100% offline with community topos, GPS approach maps and your personal logbook."
+  descricao: |
+    Aresta Climb is an open, community-driven rock climbing guidebook built to work 100% offline at the crag.
+
+    Key features:
+    • Detailed climbing topos and interactive maps for sport, trad and bouldering areas — download crags ahead of time and navigate without cell service.
+    • GPS approach trails, waypoints, community safety alerts and route lines drawn directly on wall photos.
+    • Personal climbing logbook to record sends, styles, notes and track your progression over time.
+    • Crag-focused weather forecasts with dry windows and severe weather alerts.
+    • Free, open-source and maintained by climbers in 9 languages.
+
+    Discover new crags, navigate approaches safely and help grow an open climbing database with Aresta Climb.
+urls:
+  privacidade: "https://arestaclimb.com/en/politica-de-privacidade"
+  suporte: "https://arestaclimb.com/en/contato"
+  marketing: "https://arestaclimb.com/en/app"

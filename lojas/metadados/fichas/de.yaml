@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+idioma: "de"
+google_play:
+  titulo: "Aresta Climb — Offline-Topos"
+  descricao_curta: "Offener Kletterführer offline mit Topos, Zustiegskarten, Wetter und Tourenbuch."
+  descricao_completa: |
+    Aresta Climb ist der offene, gemeinschaftliche Kletterführer für den Fels — entwickelt für 100 % Offline-Nutzung im Gebirge.
+
+    Funktionen im Überblick:
+    • Detaillierte Klettertopos und interaktive Karten für Sportklettern, Trad und Bouldern — lade Gebiete vorab herunter und nutze sie ohne Empfang.
+    • GPS-Zustiegswege, Wegpunkte, Sicherheitsmeldungen der Community und eingezeichnete Routenlinien auf Wandfotos.
+    • Persönliches Ticklist- und Tourenbuch zum Festhalten deiner Begehungen, Stile und Notizen.
+    • Klettergebiets-Wettervorhersagen mit trockenen Zeitfenstern und Unwetterwarnungen.
+    • Kostenlos, Open Source und von der Klettercommunity in 9 Sprachen gepflegt.
+
+    Entdecke neue Sektoren, plane Zustiege sicher und teile dein Wissen in der offenen Datenbank von Aresta Climb.
+app_store:
+  nome: "Aresta Climb"
+  subtitulo: "Offline-Klettertopos am Fels"
+  palavras_chave: "klettern,topo,fels,bouldern,kletterfuehrer,offline,routen,zustieg,outdoor"
+  texto_promocional: "Entdecke Klettergebiete, Sektoren und Routen 100 % offline mit Community-Topos, GPS-Zustiegskarten und eigenem Tourenbuch."
+  descricao: |
+    Aresta Climb ist der offene, gemeinschaftliche Kletterführer für den Fels — entwickelt für 100 % Offline-Nutzung im Gebirge.
+
+    Funktionen im Überblick:
+    • Detaillierte Klettertopos und interaktive Karten für Sportklettern, Trad und Bouldern — lade Gebiete vorab herunter und nutze sie ohne Empfang.
+    • GPS-Zustiegswege, Wegpunkte, Sicherheitsmeldungen der Community und eingezeichnete Routenlinien auf Wandfotos.
+    • Persönliches Ticklist- und Tourenbuch zum Festhalten deiner Begehungen, Stile und Notizen.
+    • Klettergebiets-Wettervorhersagen mit trockenen Zeitfenstern und Unwetterwarnungen.
+    • Kostenlos, Open Source und von der Klettercommunity in 9 Sprachen gepflegt.
+
+    Entdecke neue Sektoren, plane Zustiege sicher und teile dein Wissen in der offenen Datenbank von Aresta Climb.
+urls:
+  privacidade: "https://arestaclimb.com/de/politica-de-privacidade"
+  suporte: "https://arestaclimb.com/de/contato"
+  marketing: "https://arestaclimb.com/de/app"

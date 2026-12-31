@@ -1,0 +1,243 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+name: Sincronizar Fichas e Screenshots das Lojas (9 Idiomas)
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Gerar pré-visualização (artifact) sem publicar nas lojas?'
+        required: true
+        type: boolean
+        default: true
+      publicar_google_play:
+        description: 'Sincronizar fichas e screenshots na Google Play Store?'
+        required: true
+        type: boolean
+        default: true
+      publicar_app_store:
+        description: 'Sincronizar fichas e screenshots na App Store Connect?'
+        required: true
+        type: boolean
+        default: true
+      versao_app_store:
+        description: 'Versão editável alvo na App Store Connect (opcional; vazio detecta PREPARE_FOR_SUBMISSION)'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  capturar_compor_e_sincronizar:
+    name: Validar, Capturar (KVM), Compor e Sincronizar Lojas
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout do Repositório
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: 'recursive'
+
+      - name: Liberar Espaço em Disco
+        run: |
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /usr/local/lib/android/sdk/ndk/2*
+          sudo rm -rf /opt/ghc
+          sudo rm -rf "/usr/local/share/boost"
+          df -h
+
+      - name: Configurar Java 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Configurar Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Configurar Flutter
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: '3.50.0'
+          channel: 'stable'
+          cache: true
+
+      - name: Validar Fichas e Gerar Metadados das Lojas (9 Idiomas)
+        working-directory: ./frontend
+        run: |
+          flutter pub get
+          dart run tool/release_tools/validador_lojas_e_release_notes.dart validar-fichas \
+            --dir-metadados ../lojas/metadados
+          dart run tool/release_tools/validador_lojas_e_release_notes.dart gerar-metadados-lojas \
+            --dir-metadados ../lojas/metadados \
+            --saida-dir "$RUNNER_TEMP/preview-fichas-lojas"
+
+      - name: Baixar Croqui Real Traduzido nos 9 Idiomas + Imagens .webp (SHA-256 Verificado)
+        working-directory: ./frontend
+        run: |
+          CROQUI_SLUG=$(python3 -c 'import json, os; print(json.load(open(os.path.join(os.environ["RUNNER_TEMP"], "preview-fichas-lojas", "manifesto_roteiro.json")))["croqui_referencia"])')
+          dart run tool/release_tools/orquestrador_captura_screenshots.dart baixar-fixture \
+            --croqui "$CROQUI_SLUG" \
+            --url-base "https://serving.arestaclimb.com/v4" \
+            --dir-saida "$RUNNER_TEMP/fixture_croqui"
+
+      - name: Compilar APK Descartável de Captura (--release x86_64)
+        working-directory: ./frontend
+        run: |
+          ORG_GRADLE_PROJECT_arestaSmokeCi=true \
+          ORG_GRADLE_PROJECT_allowDebugSignForCiSmoke=true \
+          flutter build apk --release \
+            --target-platform android-x64 \
+            --target=integration_test/captura_screenshots_lojas_main.dart
+
+      - name: Executar Captura Real dos 45 Screenshots no Emulador Android KVM
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            libpulse0 libgl1 libegl1 libgbm1 libxkbcommon0 libnss3 libxcb-cursor0
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo chmod 666 /dev/kvm || true
+
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          AVDMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
+          EMULATOR="$ANDROID_HOME/emulator/emulator"
+          ADB="$ANDROID_HOME/platform-tools/adb"
+
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          yes | "$SDKMANAGER" --install "platform-tools" "emulator" "platforms;android-34" "system-images;android-34;google_apis;x86_64" > /dev/null
+
+          echo "no" | "$AVDMANAGER" create avd -n captura_avd -k "system-images;android-34;google_apis;x86_64" --device "pixel_6" --force
+
+          "$ADB" kill-server || true
+          "$ADB" start-server
+
+          nohup "$EMULATOR" -avd captura_avd -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot -no-metrics -wipe-data > "$RUNNER_TEMP/emulator.log" 2>&1 < /dev/null &
+          EMU_PID=$!
+
+          BOOT_OK=0
+          for i in $(seq 1 90); do
+            if ! kill -0 "$EMU_PID" 2>/dev/null; then
+              echo "::error::Processo do Android Emulator encerrou prematuramente!"
+              cat "$RUNNER_TEMP/emulator.log" || true
+              exit 1
+            fi
+            BOOT=$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+            if [ "$BOOT" = "1" ]; then
+              BOOT_OK=1
+              break
+            fi
+            sleep 2
+          done
+          if [ $BOOT_OK -ne 1 ]; then
+            echo "::error::Timeout aguardando sys.boot_completed=1 no Android Emulator!"
+            kill -9 "$EMU_PID" 2>/dev/null || true
+            exit 1
+          fi
+
+          "$ADB" shell settings put global window_animation_scale 0 || true
+          "$ADB" shell settings put global transition_animation_scale 0 || true
+          "$ADB" shell settings put global animator_duration_scale 0 || true
+          "$ADB" shell input keyevent 82 || true
+
+          set +e
+          (
+            cd frontend
+            dart run tool/release_tools/orquestrador_captura_screenshots.dart \
+              --apk-captura build/app/outputs/flutter-apk/app-release.apk \
+              --dir-metadados ../lojas/metadados \
+              --dir-fixture-croqui "$RUNNER_TEMP/fixture_croqui" \
+              --dir-saida-brutos "$RUNNER_TEMP/screenshots_brutos" \
+              --pacote app.escalada.croquis
+          )
+          CAPTURA_RC=$?
+          "$ADB" emu kill || true
+          kill -9 "$EMU_PID" 2>/dev/null || true
+          "$ADB" kill-server || true
+          set -e
+          if [ $CAPTURA_RC -ne 0 ]; then
+            echo "::error::Captura de screenshots no KVM falhou com código $CAPTURA_RC"
+            tail -n 80 "$RUNNER_TEMP/emulator.log" || true
+            exit $CAPTURA_RC
+          fi
+
+      - name: Baixar Fontes NotoSansJP Verificadas por SHA-256 (Apenas Compositor CI)
+        run: |
+          mkdir -p "$RUNNER_TEMP/fonts_cjk"
+          COMMIT_FONTES="84546effadf5a63da95d3b3c6330b2c017e1b206"
+          curl -fsSL "https://raw.githubusercontent.com/aresta-climb/fixalog/${COMMIT_FONTES}/app/assets/fonts/NotoSansJP-Regular.ttf" \
+            -o "$RUNNER_TEMP/fonts_cjk/NotoSansJP-Regular.ttf"
+          curl -fsSL "https://raw.githubusercontent.com/aresta-climb/fixalog/${COMMIT_FONTES}/app/assets/fonts/NotoSansJP-Bold.ttf" \
+            -o "$RUNNER_TEMP/fonts_cjk/NotoSansJP-Bold.ttf"
+          printf '%s\n' \
+            "99923c82c0e98b48d8279580b2652465db532f3879e5bda0c2c2bb5944fc0ef4  $RUNNER_TEMP/fonts_cjk/NotoSansJP-Regular.ttf" \
+            "8ea2d3eceecb43a55f2567f7a8abf85a5bb1f4fca9a53e4786b7773f2c6f9d56  $RUNNER_TEMP/fonts_cjk/NotoSansJP-Bold.ttf" \
+            | sha256sum -c -
+
+      - name: Compor 90 Screenshots Finais das Lojas (Google Play 1080x1920 + App Store 1320x2868)
+        working-directory: ./frontend
+        run: |
+          flutter test integration_test/executar_compositor_screenshots_test.dart \
+            --dart-define=DIR_METADADOS=../lojas/metadados \
+            --dart-define=DIR_BRUTOS="$RUNNER_TEMP/screenshots_brutos" \
+            --dart-define=DIR_SAIDA="$RUNNER_TEMP/preview-fichas-lojas" \
+            --dart-define=DIR_FONTES_APP=fonts \
+            --dart-define=DIR_FONTES_CJK="$RUNNER_TEMP/fonts_cjk"
+
+      - name: Publicar Artifact de Pré-Visualização (preview-fichas-lojas)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: preview-fichas-lojas
+          path: ${{ runner.temp }}/preview-fichas-lojas
+          retention-days: 14
+
+      - name: Configurar Python para Publicação Google Play
+        if: ${{ !inputs.dry_run && inputs.publicar_google_play }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+
+      - name: Publicar Fichas e Screenshots na Google Play (Transação Atômica)
+        if: ${{ !inputs.dry_run && inputs.publicar_google_play }}
+        env:
+          ANDROID_PLAY_STORE_CONFIG_JSON: ${{ secrets.ANDROID_PLAY_STORE_CONFIG_JSON }}
+        run: |
+          pip install --quiet google-api-python-client google-auth google-auth-httplib2 httplib2
+          python3 frontend/tool/release_tools/publicar_fichas_google_play.py \
+            --package-name app.escalada.croquis \
+            --listings-json "$RUNNER_TEMP/preview-fichas-lojas/google_play/listings.json" \
+            --dir-screenshots "$RUNNER_TEMP/preview-fichas-lojas/google_play/screenshots"
+
+      - name: Configurar Ruby para Publicação App Store Connect
+        if: ${{ !inputs.dry_run && inputs.publicar_app_store }}
+        uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+          working-directory: frontend/ios
+
+      - name: Publicar Fichas e Screenshots na App Store Connect (Sem Submeter para Revisão)
+        if: ${{ !inputs.dry_run && inputs.publicar_app_store }}
+        working-directory: frontend/ios
+        env:
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          APPSTORE_PRIVATE_KEY: ${{ secrets.APPSTORE_PRIVATE_KEY }}
+          VERSAO_APP_STORE: ${{ inputs.versao_app_store }}
+        run: |
+          bundle exec fastlane sincronizar_fichas \
+            metadata_path:"$RUNNER_TEMP/preview-fichas-lojas/app_store/metadata" \
+            screenshots_path:"$RUNNER_TEMP/preview-fichas-lojas/app_store/screenshots" \
+            versao:"$VERSAO_APP_STORE"
