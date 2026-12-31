@@ -471,7 +471,9 @@ class AppLogger {
         msg.contains('network_error') ||
         msg.contains('network-error') ||
         msg.contains('network error') ||
-        msg.contains('unavailable')) {
+        msg.contains('unavailable') ||
+        msg.contains('[28404]') ||
+        msg.contains('failed to retrieve an id token')) {
       return true;
     }
 

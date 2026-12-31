@@ -3,6 +3,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/services/autenticacao/autenticador_nativo.dart';
@@ -314,6 +315,19 @@ void main() {
         async.flushMicrotasks();
         expect(bloqueadoSrv, isFalse);
         expect(vm.segundosRestantesReenvio, equals(42));
+        expect(vm.mensagemErro, contains('42'));
+
+        // A cada segundo, o texto do banner de erro faz contagem regressiva junto com o botão
+        agora = agora.add(const Duration(seconds: 5));
+        async.elapse(const Duration(seconds: 5));
+        expect(vm.segundosRestantesReenvio, equals(37));
+        expect(vm.mensagemErro, contains('37'));
+
+        // Ao zerar a contagem do servidor, o banner de erro de cooldown desaparece automaticamente
+        agora = agora.add(const Duration(seconds: 37));
+        async.elapse(const Duration(seconds: 37));
+        expect(vm.segundosRestantesReenvio, equals(0));
+        expect(vm.mensagemErro, isNull);
 
         backend.erroAoSolicitarOtp = null;
         vm.definirCodigoOtp('12345678');
@@ -357,5 +371,73 @@ void main() {
       expect(abriuCroquis, isTrue);
       vmCroquis.dispose();
     });
+
+    test(
+      'bloqueia login Google e Apple sem abrir Credential Manager quando dispositivo está offline e trata erro [28404] sem enviar ao Sentry',
+      () async {
+        final geradorGoogleOriginal = autenticadorNativo.geradorGoogle;
+        var invocouGoogle = 0;
+        var invocouApple = 0;
+        autenticadorNativo.geradorGoogle = (_) {
+          invocouGoogle++;
+          return const CredencialNativaOAuth(idToken: 'id-ok');
+        };
+        autenticadorNativo.geradorApple = (_) {
+          invocouApple++;
+          return const CredencialNativaOAuth(idToken: 'id-ok');
+        };
+
+        final vmOffline = LoginViewModel(
+          servicoAutenticacao: servicoAuth,
+          consultarConectividade: () async => const [ConnectivityResult.none],
+        );
+
+        expect(await vmOffline.entrarComGoogle(), isFalse);
+        expect(invocouGoogle, equals(0));
+        expect(vmOffline.mensagemErro, contains('Sem conexão com a internet'));
+        expect(mockLogger.recordedErrors, isEmpty);
+        expect(mockLogger.recordedWarnings, isNotEmpty);
+
+        mockLogger.recordedWarnings.clear();
+        expect(await vmOffline.entrarComApple(), isFalse);
+        expect(invocouApple, equals(0));
+        expect(vmOffline.mensagemErro, contains('Sem conexão com a internet'));
+        expect(mockLogger.recordedErrors, isEmpty);
+        expect(mockLogger.recordedWarnings, isNotEmpty);
+        vmOffline.dispose();
+
+        // Se a rede cair após abrir o modal nativo (Google Password Manager [28404]),
+        // trata como sem conexão + logAviso sem poluir o Sentry
+        mockLogger.recordedWarnings.clear();
+        autenticadorNativo.geradorGoogle = (_) => const CredencialNativaOAuth(
+          erroNativo:
+              'Google Password Manager: [28404] Failed to retrieve an ID token',
+        );
+        final vmOnlineComQueda = LoginViewModel(
+          servicoAutenticacao: servicoAuth,
+          consultarConectividade: () async => const [ConnectivityResult.wifi],
+        );
+        expect(await vmOnlineComQueda.entrarComGoogle(), isFalse);
+        expect(
+          vmOnlineComQueda.mensagemErro,
+          contains('Sem conexão com a internet'),
+        );
+        expect(mockLogger.recordedErrors, isEmpty);
+        expect(mockLogger.recordedWarnings, isNotEmpty);
+        vmOnlineComQueda.dispose();
+
+        // Se o plugin de conectividade lançar erro, registra aviso e prossegue com o fluxo normal
+        mockLogger.recordedWarnings.clear();
+        autenticadorNativo.geradorGoogle = geradorGoogleOriginal;
+        final vmErroConectividade = LoginViewModel(
+          servicoAutenticacao: servicoAuth,
+          consultarConectividade: () async =>
+              throw StateError('plugin indisponivel'),
+        );
+        expect(await vmErroConectividade.entrarComGoogle(), isTrue);
+        expect(mockLogger.recordedWarnings, isNotEmpty);
+        vmErroConectividade.dispose();
+      },
+    );
   });
 }

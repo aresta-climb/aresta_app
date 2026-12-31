@@ -358,6 +358,12 @@ void main() {
       expect(AppLogger.isFalhaConexaoOuTimeout('Exceção ao baixar: TimeoutException after 0:00:30'), isTrue);
       expect(AppLogger.isFalhaConexaoOuTimeout('SocketException: Network is unreachable'), isTrue);
       expect(AppLogger.isFalhaConexaoOuTimeout(Exception('Falha de rede')), isTrue);
+      expect(
+        AppLogger.isFalhaConexaoOuTimeout(
+          'Falha ao obter id_token Google: [28404] Failed to retrieve an ID token.',
+        ),
+        isTrue,
+      );
 
       // Não são falhas de rede/timeout
       expect(AppLogger.isFalhaConexaoOuTimeout(Exception('Checksum SHA-256 mismatch')), isFalse);

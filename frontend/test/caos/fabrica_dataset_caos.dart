@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:feedback/feedback.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
@@ -677,6 +678,11 @@ class AmbienteAppCaos {
     UrlLauncherPlatform.instance = PlataformaLancadorUrlFake();
     final mapaAnterior = GoogleMapsFlutterPlatform.instance;
     GoogleMapsFlutterPlatform.instance = GoogleMapsPlatformFake();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('dev.fluttercommunity.plus/connectivity'),
+          (chamada) async => chamada.method == 'check' ? ['wifi'] : null,
+        );
     return AmbienteAppCaos._(tempDir, urlLauncherAnterior, mapaAnterior);
   }
 
@@ -1192,6 +1198,11 @@ class AmbienteAppCaos {
 
   /// Remove o diretório temporário criado e restaura singletons globais após a sessão.
   Future<void> limpar() async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('dev.fluttercommunity.plus/connectivity'),
+          null,
+        );
     FeedbackOrchestrator.debugIsConfiguredOverride = null;
     ServicoCompartilhamento.restaurarPadrao();
     UrlLauncherPlatform.instance = _urlLauncherOriginal;
