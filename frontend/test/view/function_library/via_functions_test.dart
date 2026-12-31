@@ -681,6 +681,14 @@ void main() {
         final prefs = await SharedPreferences.getInstance();
         final repoCaderneta = RepositorioCadernetaLocal(preferencias: prefs);
         await repoCaderneta.inicializar();
+        await repoCaderneta.salvarPerfil(
+          PerfilEscalador(
+            autorIdPublico: 'u1CicloVida001',
+            autorNomePublico: 'Escalador Ciclo',
+            userId: 'uuid-ciclo',
+            accessToken: 'jwt-ciclo',
+          ),
+        );
         RepositorioCadernetaLocal.instancia = repoCaderneta;
 
         final esc = Escalada(
@@ -1088,6 +1096,14 @@ void main() {
         final prefs = await SharedPreferences.getInstance();
         final repo = RepositorioCadernetaLocal(preferencias: prefs);
         await repo.inicializar();
+        await repo.salvarPerfil(
+          PerfilEscalador(
+            autorIdPublico: 'u1GrauOficial1',
+            autorNomePublico: 'Escalador Grau',
+            userId: 'uuid-grau',
+            accessToken: 'jwt-grau',
+          ),
+        );
 
         final escalada = Escalada(
           uid: 'viaGrauOficial1',
