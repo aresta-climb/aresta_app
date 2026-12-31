@@ -11,6 +11,7 @@ import '../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../view/function_library/funcoes_hub_perfil_caderneta.dart';
 import '../view/view_models/comunidade_view_model.dart';
 import '../view/view_models/hub_perfil_caderneta_view_model.dart';
+import '../widgets/bottom_sheets/cabecalho_modal_aresta.dart';
 import '../widgets/navegacao/botao_voltar_com_retorno_inicio.dart';
 import '../widgets/perfil/dialogos_hub_perfil.dart';
 import 'excluir_conta.dart';
@@ -249,15 +250,18 @@ class _HubPerfilCadernetaPageState extends State<HubPerfilCadernetaPage> {
         final coresSheet = sheetCtx.colors;
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 16),
+            padding: const EdgeInsetsDirectional.fromSTEB(0, 0, 0, 12),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                CabecalhoModalAresta(
+                  titulo: sheetCtx.textos.perfil.alterarFoto,
+                ),
                 ListTile(
                   key: const Key('opcao_alterar_foto_hub'),
-                  leading: const Icon(
+                  leading: Icon(
                     Icons.camera_alt_rounded,
-                    color: Color(0xFFE05A47),
+                    color: coresSheet.rustIron,
                   ),
                   title: Text(
                     sheetCtx.textos.perfil.alterarFoto,
