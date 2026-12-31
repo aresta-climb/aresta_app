@@ -94,4 +94,39 @@ void main() {
       expect(find.text('Conectar Teste'), findsNothing);
     },
   );
+
+  testWidgets(
+    'renderiza link de ajuda sem overflow horizontal em tela estreita (384x832)',
+    (tester) async {
+      tester.view.physicalSize = const Size(384, 832);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () => mostrarDialogConexao(context, repo),
+                child: const Text('Abrir'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Abrir'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final dialogoRect = tester.getRect(find.byType(AlertDialog));
+      final textoAjudaRect = tester.getRect(
+        find.textContaining('Editor Desktop'),
+      );
+      expect(textoAjudaRect.right, lessThanOrEqualTo(dialogoRect.right));
+      expect(textoAjudaRect.left, greaterThanOrEqualTo(dialogoRect.left));
+    },
+  );
 }
