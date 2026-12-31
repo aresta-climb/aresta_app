@@ -86,9 +86,19 @@ void main() {
     GeolocatorPlatform.instance = GeolocatorPlatformFake();
     plataformaMapaOriginal = GoogleMapsFlutterPlatform.instance;
     GoogleMapsFlutterPlatform.instance = GoogleMapsPlatformFake();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('dev.fluttercommunity.plus/connectivity'),
+          (chamada) async => chamada.method == 'check' ? ['wifi'] : null,
+        );
   });
 
   tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('dev.fluttercommunity.plus/connectivity'),
+          null,
+        );
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
           const MethodChannel(AutenticadorNativoCanal.nomeCanal),
