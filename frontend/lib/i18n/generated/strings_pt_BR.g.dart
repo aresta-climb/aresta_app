@@ -1783,8 +1783,8 @@ class Translations$perfil$pt_BR {
 	/// pt-BR: 'Deseja realmente sair?'
 	String get sairPergunta => 'Deseja realmente sair?';
 
-	/// pt-BR: 'Sua caderneta pessoal e histórico permanecem preservados com segurança no dispositivo.'
-	String get sairCorpo => 'Sua caderneta pessoal e histórico permanecem preservados com segurança no dispositivo.';
+	/// pt-BR: 'Sua caderneta e histórico permanecem salvos com segurança na sua conta e voltam ao entrar novamente. Os croquis salvos offline continuam disponíveis neste dispositivo.'
+	String get sairCorpo => 'Sua caderneta e histórico permanecem salvos com segurança na sua conta e voltam ao entrar novamente. Os croquis salvos offline continuam disponíveis neste dispositivo.';
 
 	/// pt-BR: 'Completar Perfil'
 	String get completarTitulo => 'Completar Perfil';
@@ -3129,7 +3129,7 @@ extension on Translations {
 			'perfil.idPublicoLabel' => 'ID DE AUTOR PÚBLICO (NANOID)',
 			'perfil.copiarIdTooltip' => 'Copiar ID público',
 			'perfil.sairPergunta' => 'Deseja realmente sair?',
-			'perfil.sairCorpo' => 'Sua caderneta pessoal e histórico permanecem preservados com segurança no dispositivo.',
+			'perfil.sairCorpo' => 'Sua caderneta e histórico permanecem salvos com segurança na sua conta e voltam ao entrar novamente. Os croquis salvos offline continuam disponíveis neste dispositivo.',
 			'perfil.completarTitulo' => 'Completar Perfil',
 			'perfil.avisoNomePublico' => 'Outros usuários poderão ver este nome nas suas contribuições, comentários e votos.',
 			'perfil.usarAvatarPadrao' => 'Usar avatar padrão do Aresta',

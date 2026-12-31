@@ -755,7 +755,7 @@ class _Translations$perfil$nl extends Translations$perfil$pt_BR {
 	@override String get idPublicoLabel => 'OPENBARE AUTEURS-ID (NANOID)';
 	@override String get copiarIdTooltip => 'Openbare ID kopiëren';
 	@override String get sairPergunta => 'Weet je zeker dat je wilt uitloggen?';
-	@override String get sairCorpo => 'Je persoonlijke logboek blijft veilig bewaard op dit toestel.';
+	@override String get sairCorpo => 'Je logboek en klimhistorie blijven veilig opgeslagen in je account en keren terug wanneer je opnieuw inlogt. Je offline topo\'s blijven beschikbaar op dit apparaat.';
 	@override String get completarTitulo => 'Profiel voltooien';
 	@override String get avisoNomePublico => 'Andere gebruikers kunnen deze naam zien bij je bijdragen, opmerkingen en stemmen.';
 	@override String get usarAvatarPadrao => 'Standaard Aresta-avatar gebruiken';
@@ -1588,7 +1588,7 @@ extension on TranslationsNl {
 			'perfil.idPublicoLabel' => 'OPENBARE AUTEURS-ID (NANOID)',
 			'perfil.copiarIdTooltip' => 'Openbare ID kopiëren',
 			'perfil.sairPergunta' => 'Weet je zeker dat je wilt uitloggen?',
-			'perfil.sairCorpo' => 'Je persoonlijke logboek blijft veilig bewaard op dit toestel.',
+			'perfil.sairCorpo' => 'Je logboek en klimhistorie blijven veilig opgeslagen in je account en keren terug wanneer je opnieuw inlogt. Je offline topo\'s blijven beschikbaar op dit apparaat.',
 			'perfil.completarTitulo' => 'Profiel voltooien',
 			'perfil.avisoNomePublico' => 'Andere gebruikers kunnen deze naam zien bij je bijdragen, opmerkingen en stemmen.',
 			'perfil.usarAvatarPadrao' => 'Standaard Aresta-avatar gebruiken',

@@ -24,7 +24,7 @@ privacidadeCorpo: "Dein Tourenbuch bleibt privat. Gradstimmen, Kommentare und Wa
 idPublicoLabel: "ÖFFENTLICHE AUTOR-ID (NANOID)"
 copiarIdTooltip: "Öffentliche ID kopieren"
 sairPergunta: "Wirklich abmelden?"
-sairCorpo: "Dein lokales Tourenbuch bleibt sicher auf diesem Gerät erhalten."
+sairCorpo: "Dein Tourenbuch und Verlauf bleiben sicher in deinem Konto gespeichert und stehen beim nächsten Anmelden wieder bereit. Offline gespeicherte Topos bleiben auf diesem Gerät verfügbar."
 completarTitulo: "Profil vervollständigen"
 avisoNomePublico: "Andere Nutzer können diesen Namen bei deinen Beiträgen, Kommentaren und Bewertungen sehen."
 usarAvatarPadrao: "Standard-Aresta-Avatar verwenden"

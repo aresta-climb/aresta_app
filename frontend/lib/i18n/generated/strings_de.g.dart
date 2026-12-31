@@ -755,7 +755,7 @@ class _Translations$perfil$de extends Translations$perfil$pt_BR {
 	@override String get idPublicoLabel => 'ÖFFENTLICHE AUTOR-ID (NANOID)';
 	@override String get copiarIdTooltip => 'Öffentliche ID kopieren';
 	@override String get sairPergunta => 'Wirklich abmelden?';
-	@override String get sairCorpo => 'Dein lokales Tourenbuch bleibt sicher auf diesem Gerät erhalten.';
+	@override String get sairCorpo => 'Dein Tourenbuch und Verlauf bleiben sicher in deinem Konto gespeichert und stehen beim nächsten Anmelden wieder bereit. Offline gespeicherte Topos bleiben auf diesem Gerät verfügbar.';
 	@override String get completarTitulo => 'Profil vervollständigen';
 	@override String get avisoNomePublico => 'Andere Nutzer können diesen Namen bei deinen Beiträgen, Kommentaren und Bewertungen sehen.';
 	@override String get usarAvatarPadrao => 'Standard-Aresta-Avatar verwenden';
@@ -1588,7 +1588,7 @@ extension on TranslationsDe {
 			'perfil.idPublicoLabel' => 'ÖFFENTLICHE AUTOR-ID (NANOID)',
 			'perfil.copiarIdTooltip' => 'Öffentliche ID kopieren',
 			'perfil.sairPergunta' => 'Wirklich abmelden?',
-			'perfil.sairCorpo' => 'Dein lokales Tourenbuch bleibt sicher auf diesem Gerät erhalten.',
+			'perfil.sairCorpo' => 'Dein Tourenbuch und Verlauf bleiben sicher in deinem Konto gespeichert und stehen beim nächsten Anmelden wieder bereit. Offline gespeicherte Topos bleiben auf diesem Gerät verfügbar.',
 			'perfil.completarTitulo' => 'Profil vervollständigen',
 			'perfil.avisoNomePublico' => 'Andere Nutzer können diesen Namen bei deinen Beiträgen, Kommentaren und Bewertungen sehen.',
 			'perfil.usarAvatarPadrao' => 'Standard-Aresta-Avatar verwenden',

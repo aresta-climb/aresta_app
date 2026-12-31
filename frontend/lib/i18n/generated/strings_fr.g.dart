@@ -755,7 +755,7 @@ class _Translations$perfil$fr extends Translations$perfil$pt_BR {
 	@override String get idPublicoLabel => 'ID D\'AUTEUR PUBLIC (NANOID)';
 	@override String get copiarIdTooltip => 'Copier l\'ID public';
 	@override String get sairPergunta => 'Voulez-vous vraiment vous déconnecter ?';
-	@override String get sairCorpo => 'Votre carnet personnel et votre historique restent enregistrés en toute sécurité sur cet appareil.';
+	@override String get sairCorpo => 'Votre carnet et votre historique restent enregistrés en toute sécurité sur votre compte et reviendront à votre prochaine connexion. Vos topos hors ligne restent disponibles sur cet appareil.';
 	@override String get completarTitulo => 'Compléter le profil';
 	@override String get avisoNomePublico => 'Les autres utilisateurs pourront voir ce nom sur vos contributions, commentaires et votes.';
 	@override String get usarAvatarPadrao => 'Utiliser l\'avatar Aresta par défaut';
@@ -1588,7 +1588,7 @@ extension on TranslationsFr {
 			'perfil.idPublicoLabel' => 'ID D\'AUTEUR PUBLIC (NANOID)',
 			'perfil.copiarIdTooltip' => 'Copier l\'ID public',
 			'perfil.sairPergunta' => 'Voulez-vous vraiment vous déconnecter ?',
-			'perfil.sairCorpo' => 'Votre carnet personnel et votre historique restent enregistrés en toute sécurité sur cet appareil.',
+			'perfil.sairCorpo' => 'Votre carnet et votre historique restent enregistrés en toute sécurité sur votre compte et reviendront à votre prochaine connexion. Vos topos hors ligne restent disponibles sur cet appareil.',
 			'perfil.completarTitulo' => 'Compléter le profil',
 			'perfil.avisoNomePublico' => 'Les autres utilisateurs pourront voir ce nom sur vos contributions, commentaires et votes.',
 			'perfil.usarAvatarPadrao' => 'Utiliser l\'avatar Aresta par défaut',

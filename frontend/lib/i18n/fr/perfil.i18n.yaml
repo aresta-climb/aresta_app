@@ -24,7 +24,7 @@ privacidadeCorpo: "Votre carnet est privé. Votes de cotation, commentaires et a
 idPublicoLabel: "ID D'AUTEUR PUBLIC (NANOID)"
 copiarIdTooltip: "Copier l'ID public"
 sairPergunta: "Voulez-vous vraiment vous déconnecter ?"
-sairCorpo: "Votre carnet personnel et votre historique restent enregistrés en toute sécurité sur cet appareil."
+sairCorpo: "Votre carnet et votre historique restent enregistrés en toute sécurité sur votre compte et reviendront à votre prochaine connexion. Vos topos hors ligne restent disponibles sur cet appareil."
 completarTitulo: "Compléter le profil"
 avisoNomePublico: "Les autres utilisateurs pourront voir ce nom sur vos contributions, commentaires et votes."
 usarAvatarPadrao: "Utiliser l'avatar Aresta par défaut"

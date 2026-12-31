@@ -755,7 +755,7 @@ class _Translations$perfil$es extends Translations$perfil$pt_BR {
 	@override String get idPublicoLabel => 'ID DE AUTOR PÚBLICO (NANOID)';
 	@override String get copiarIdTooltip => 'Copiar ID público';
 	@override String get sairPergunta => '¿Seguro que deseas salir?';
-	@override String get sairCorpo => 'Tu libreta personal e historial permanecen guardados de forma segura en este dispositivo.';
+	@override String get sairCorpo => 'Tu libreta e historial permanecen guardados de forma segura en tu cuenta y volverán cuando inicies sesión de nuevo. Los croquis guardados sin conexión siguen disponibles en este dispositivo.';
 	@override String get completarTitulo => 'Completar Perfil';
 	@override String get avisoNomePublico => 'Otros usuarios podrán ver este nombre en tus contribuciones, comentarios y votos.';
 	@override String get usarAvatarPadrao => 'Usar avatar predeterminado de Aresta';
@@ -1588,7 +1588,7 @@ extension on TranslationsEs {
 			'perfil.idPublicoLabel' => 'ID DE AUTOR PÚBLICO (NANOID)',
 			'perfil.copiarIdTooltip' => 'Copiar ID público',
 			'perfil.sairPergunta' => '¿Seguro que deseas salir?',
-			'perfil.sairCorpo' => 'Tu libreta personal e historial permanecen guardados de forma segura en este dispositivo.',
+			'perfil.sairCorpo' => 'Tu libreta e historial permanecen guardados de forma segura en tu cuenta y volverán cuando inicies sesión de nuevo. Los croquis guardados sin conexión siguen disponibles en este dispositivo.',
 			'perfil.completarTitulo' => 'Completar Perfil',
 			'perfil.avisoNomePublico' => 'Otros usuarios podrán ver este nombre en tus contribuciones, comentarios y votos.',
 			'perfil.usarAvatarPadrao' => 'Usar avatar predeterminado de Aresta',
