@@ -168,6 +168,7 @@ class ListaCartoesSecoesHubPico extends StatelessWidget {
           backgroundColor: cores.caveShadow,
           titleColor: cores.chalkWhite,
           subtitleColor: cores.fishBone,
+          destaque: true,
           onTap: aoAbrirSetores,
         ),
         if (temExplorarLocal)

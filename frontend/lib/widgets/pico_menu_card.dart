@@ -1,4 +1,4 @@
-﻿// SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+// SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
@@ -15,6 +15,10 @@ class PicoMenuCard extends StatelessWidget {
   final VoidCallback onTap;
   final bool isCompact;
 
+  /// Quando `true` (fora de `isCompact`), enfatiza o cartão como ação principal
+  /// da tela com maior altura, ícone, tipografia e borda de destaque.
+  final bool destaque;
+
   const PicoMenuCard({
     super.key,
     required this.title,
@@ -26,6 +30,7 @@ class PicoMenuCard extends StatelessWidget {
     required this.subtitleColor,
     required this.onTap,
     this.isCompact = false,
+    this.destaque = false,
   });
 
   @override
@@ -35,13 +40,17 @@ class PicoMenuCard extends StatelessWidget {
       onTap: onTap,
       child: Container(
         margin: EdgeInsets.only(bottom: isCompact ? 0 : 12),
-        padding: const EdgeInsets.all(14),
+        padding: !isCompact && destaque
+            ? const EdgeInsets.symmetric(horizontal: 16, vertical: 24)
+            : const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: backgroundColor,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: context.colors.graniteEdge.withValues(alpha: 0.3),
-            width: 1,
+            color: !isCompact && destaque
+                ? iconColor.withValues(alpha: 0.45)
+                : context.colors.graniteEdge.withValues(alpha: 0.3),
+            width: !isCompact && destaque ? 1.5 : 1,
           ),
         ),
         child: isCompact
@@ -102,12 +111,16 @@ class PicoMenuCard extends StatelessWidget {
                 children: [
                   // Icon box
                   Container(
-                    padding: const EdgeInsets.all(12),
+                    padding: EdgeInsets.all(destaque ? 14 : 12),
                     decoration: BoxDecoration(
-                      color: iconColor.withValues(alpha: 0.1),
+                      color: iconColor.withValues(alpha: destaque ? 0.16 : 0.1),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Icon(icon, color: iconColor, size: 24),
+                    child: Icon(
+                      icon,
+                      color: iconColor,
+                      size: destaque ? 28 : 24,
+                    ),
                   ),
                   const SizedBox(width: 16),
                   // Text content
@@ -119,8 +132,10 @@ class PicoMenuCard extends StatelessWidget {
                           title,
                           style: TextStyle(
                             color: titleColor,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
+                            fontSize: destaque ? 18 : 16,
+                            fontWeight: destaque
+                                ? FontWeight.w800
+                                : FontWeight.bold,
                           ),
                         ),
                         if (temSubtitulo) ...[
@@ -129,8 +144,8 @@ class PicoMenuCard extends StatelessWidget {
                             subtitle,
                             style: TextStyle(
                               color: subtitleColor,
-                              fontSize: 12,
-                              height: 1.3,
+                              fontSize: destaque ? 13 : 12,
+                              height: destaque ? 1.35 : 1.3,
                             ),
                           ),
                         ],
@@ -141,8 +156,8 @@ class PicoMenuCard extends StatelessWidget {
                   // Chevron
                   Icon(
                     Icons.chevron_right,
-                    color: titleColor.withValues(alpha: 0.5),
-                    size: 20,
+                    color: titleColor.withValues(alpha: destaque ? 0.8 : 0.5),
+                    size: destaque ? 22 : 20,
                   ),
                 ],
               ),
