@@ -6,6 +6,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
 import 'package:frontend/data/modelos/interacao_via.dart';
+import 'package:frontend/data/modelos/perfil_escalador.dart';
+import 'package:frontend/navigation/arvore_navegacao.dart';
+import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
+import 'package:frontend/services/editor_croqui.dart';
+import 'package:frontend/services/http/sync_service.dart';
+import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/utils/consulta_dataset.dart';
 import 'package:frontend/view/view_models/alertas_mapa_interativo_view_model.dart';
@@ -228,6 +234,65 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Alerta excluído.'), findsOneWidget);
       expect(find.byType(BolhaEmojiAlertaVia), findsNothing);
+
+      // 4. Sem conta autenticada: tocar na bolha do mapa exibe o alerta e botão "Entrar na conta" que redireciona para LoginNode
+      await comunidade.repositorioCaderneta.salvarPerfil(
+        PerfilEscalador.criarPadrao(),
+      );
+      semearComunidadeEscaladaNoLeitor(
+        comunidade.leitorComunidade,
+        picoId: 'serra_do_cipo',
+        escaladaUid: uidVia,
+        alertasAtivos: [
+          AlertaAtivoComunidade(
+            uid: 'alertaMapaLogin1',
+            categoria: CategoriaAlertaComunidade_Enum.FAUNA,
+            detalhe: 'Bloco solto na saída',
+            autorIdPublico: 'outroAutor0001',
+            autorNomePublico: 'Outro Escalador',
+            criadoEm: '2026-11-20T12:00:00Z',
+            confirmadoresUids: const ['outroAutor0001'],
+          ),
+        ],
+      );
+      await repo.sincronizarEscalada(uidVia, picoId: 'serra_do_cipo');
+      final treeCtrl = TreeNavigationController(
+        estadoInicial: const ArvoreNavegacao(noAtual: HomeNode()),
+      );
+      final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+          home: TreeNavigationWrapper(
+            key: TreeNavigationWrapper.navKey,
+            datasetRepo: datasetRepo,
+            syncService: SyncService(datasetRepository: datasetRepo),
+            treeController: treeCtrl,
+            child: Scaffold(
+              body: SizedBox(
+                width: 400,
+                height: 400,
+                child: Stack(
+                  children: [
+                    CamadaBolhasAlertaMapa(
+                      viewModel: vm,
+                      transformationController: transformController,
+                      larguraCanvas: 400,
+                      alturaCanvas: 400,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(BolhaEmojiAlertaVia));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('btn_entrar_alerta_via')));
+      await tester.pumpAndSettle();
+      expect(treeCtrl.currentNode, isA<LoginNode>());
     },
   );
 }
