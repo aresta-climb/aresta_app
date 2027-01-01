@@ -52,6 +52,7 @@ dependencies:
   flutter_svg: ^2.3.0
   app_links: ^7.2.1
   flutter_image_compress: ^2.5.1
+  image_picker: ^1.1.2
   sqflite: ^2.4.1
   share_plus: ^13.3.1
   sentry_flutter: ^10.2.0
@@ -65,6 +66,7 @@ dev_dependencies:
   app_links_platform_interface: any
   flutter_secure_storage_platform_interface: any
   google_maps_flutter_platform_interface: any
+  image_picker_platform_interface: any
   path_provider_platform_interface: any
   plugin_platform_interface: any
   shared_preferences_platform_interface: any

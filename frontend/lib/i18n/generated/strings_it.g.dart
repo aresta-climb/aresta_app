@@ -749,6 +749,11 @@ class _Translations$perfil$it extends Translations$perfil$pt_BR {
 	@override String get erroExcluirConta => 'Impossibile eliminare l\'account al momento.';
 	@override String get dialogEditarTitulo => 'Modifica profilo';
 	@override String get alterarFoto => 'Cambia foto profilo';
+	@override String get tirarFoto => 'Scatta foto';
+	@override String get escolherGaleria => 'Scegli dalla galleria';
+	@override String get ajustarFotoTitulo => 'Regola foto';
+	@override String get ajustarFotoDica => 'Trascina e fai zoom per inquadrare nel cerchio';
+	@override String get confirmarFotoBtn => 'Usa foto';
 	@override String get nomeAtletaLabel => 'Nome dell\'arrampicatore';
 	@override String get privacidadeTitulo => 'Dati e privacy';
 	@override String get privacidadeCorpo => 'Il tuo diario è privato. Voti sul grado, commenti e segnalazioni usano solo il tuo ID pubblico, senza esporre dati personali.';
@@ -1579,10 +1584,15 @@ extension on TranslationsIt {
 			'perfil.erroExcluirConta' => 'Impossibile eliminare l\'account al momento.',
 			'perfil.dialogEditarTitulo' => 'Modifica profilo',
 			'perfil.alterarFoto' => 'Cambia foto profilo',
-			'perfil.nomeAtletaLabel' => 'Nome dell\'arrampicatore',
-			'perfil.privacidadeTitulo' => 'Dati e privacy',
+			'perfil.tirarFoto' => 'Scatta foto',
+			'perfil.escolherGaleria' => 'Scegli dalla galleria',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.ajustarFotoTitulo' => 'Regola foto',
+			'perfil.ajustarFotoDica' => 'Trascina e fai zoom per inquadrare nel cerchio',
+			'perfil.confirmarFotoBtn' => 'Usa foto',
+			'perfil.nomeAtletaLabel' => 'Nome dell\'arrampicatore',
+			'perfil.privacidadeTitulo' => 'Dati e privacy',
 			'perfil.privacidadeCorpo' => 'Il tuo diario è privato. Voti sul grado, commenti e segnalazioni usano solo il tuo ID pubblico, senza esporre dati personali.',
 			'perfil.idPublicoLabel' => 'ID AUTORE PUBBLICO (NANOID)',
 			'perfil.copiarIdTooltip' => 'Copia ID pubblico',

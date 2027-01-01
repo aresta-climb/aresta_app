@@ -749,6 +749,11 @@ class _Translations$perfil$es extends Translations$perfil$pt_BR {
 	@override String get erroExcluirConta => 'No se pudo eliminar la cuenta en este momento.';
 	@override String get dialogEditarTitulo => 'Editar Perfil';
 	@override String get alterarFoto => 'Cambiar foto de perfil';
+	@override String get tirarFoto => 'Tomar foto';
+	@override String get escolherGaleria => 'Elegir de la galería';
+	@override String get ajustarFotoTitulo => 'Ajustar foto';
+	@override String get ajustarFotoDica => 'Arrastra y haz zoom para encuadrar en el círculo';
+	@override String get confirmarFotoBtn => 'Usar foto';
 	@override String get nomeAtletaLabel => 'Nombre del escalador';
 	@override String get privacidadeTitulo => 'Datos y Privacidad';
 	@override String get privacidadeCorpo => 'Tu libreta es privada. Tus votos de grado, comentarios y alertas usan solo tu ID público, sin exponer datos personales.';
@@ -1579,10 +1584,15 @@ extension on TranslationsEs {
 			'perfil.erroExcluirConta' => 'No se pudo eliminar la cuenta en este momento.',
 			'perfil.dialogEditarTitulo' => 'Editar Perfil',
 			'perfil.alterarFoto' => 'Cambiar foto de perfil',
-			'perfil.nomeAtletaLabel' => 'Nombre del escalador',
-			'perfil.privacidadeTitulo' => 'Datos y Privacidad',
+			'perfil.tirarFoto' => 'Tomar foto',
+			'perfil.escolherGaleria' => 'Elegir de la galería',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.ajustarFotoTitulo' => 'Ajustar foto',
+			'perfil.ajustarFotoDica' => 'Arrastra y haz zoom para encuadrar en el círculo',
+			'perfil.confirmarFotoBtn' => 'Usar foto',
+			'perfil.nomeAtletaLabel' => 'Nombre del escalador',
+			'perfil.privacidadeTitulo' => 'Datos y Privacidad',
 			'perfil.privacidadeCorpo' => 'Tu libreta es privada. Tus votos de grado, comentarios y alertas usan solo tu ID público, sin exponer datos personales.',
 			'perfil.idPublicoLabel' => 'ID DE AUTOR PÚBLICO (NANOID)',
 			'perfil.copiarIdTooltip' => 'Copiar ID público',

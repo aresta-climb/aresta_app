@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
+import '../data/modelos/origem_foto_perfil.dart';
 import '../i18n/generated/strings.g.dart';
 import '../idioma/controlador_idioma_app.dart';
 import '../navigation/funcoes_navegacao.dart';
@@ -11,10 +12,11 @@ import '../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../view/function_library/funcoes_hub_perfil_caderneta.dart';
 import '../view/view_models/comunidade_view_model.dart';
 import '../view/view_models/hub_perfil_caderneta_view_model.dart';
-import '../widgets/bottom_sheets/cabecalho_modal_aresta.dart';
 import '../widgets/navegacao/botao_voltar_com_retorno_inicio.dart';
 import '../widgets/perfil/dialogos_hub_perfil.dart';
+import '../widgets/perfil/seletor_origem_foto_perfil.dart';
 import 'excluir_conta.dart';
+import 'recorte_foto_perfil.dart';
 
 /// Página central do Hub de Perfil do Escalador, Caderneta e Comunidade (`PMA-0014`).
 ///
@@ -130,7 +132,7 @@ class _HubPerfilCadernetaPageState extends State<HubPerfilCadernetaPage> {
         fotoUrlAtual: atual.fotoUrl,
         clubeAtual: atual.clubeAssociacao,
         modoOnboardingPrimeiroLogin: true,
-        aoSelecionarNovaFoto: _viewModel.selecionarFotoParaPrevia,
+        aoSelecionarNovaFoto: _selecionarERecortarFoto,
       );
       if (resultado != null) {
         await _viewModel.salvarEdicaoPerfil(resultado);
@@ -216,6 +218,14 @@ class _HubPerfilCadernetaPageState extends State<HubPerfilCadernetaPage> {
     }
   }
 
+  Future<String?> _selecionarERecortarFoto({OrigemFotoPerfil? origemDireta}) =>
+      selecionarERecortarFotoPerfil(
+        context,
+        capturarImagem: _viewModel.capturarImagemFoto,
+        converterParaDataUri: _viewModel.converterFotoRecortadaParaDataUri,
+        origemDireta: origemDireta,
+      );
+
   Future<void> _editarPerfil() async {
     final atual = _viewModel.perfil;
     final resultado = await exibirDialogoEditarPerfil(
@@ -223,7 +233,7 @@ class _HubPerfilCadernetaPageState extends State<HubPerfilCadernetaPage> {
       nomeAtual: atual.autorNomePublico,
       fotoUrlAtual: atual.fotoUrl,
       clubeAtual: atual.clubeAssociacao,
-      aoSelecionarNovaFoto: _viewModel.selecionarFotoParaPrevia,
+      aoSelecionarNovaFoto: _selecionarERecortarFoto,
     );
 
     if (resultado != null) {
@@ -234,70 +244,22 @@ class _HubPerfilCadernetaPageState extends State<HubPerfilCadernetaPage> {
   Future<void> _acionarFotoPerfil() async {
     final possuiFotoPersonalizada =
         _viewModel.fotoUrl != null && _viewModel.fotoUrl!.trim().isNotEmpty;
-    if (!possuiFotoPersonalizada) {
-      await _viewModel.selecionarEAtualizarFoto();
+    final acao = await exibirFolhaOrigemFotoPerfil(
+      context,
+      exibirRemoverFoto: possuiFotoPersonalizada,
+    );
+    if (acao == null || !mounted) {
       return;
     }
-
-    final acao = await showModalBottomSheet<String>(
-      context: context,
-      useRootNavigator: true,
-      backgroundColor: context.colors.deepBasalt,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (sheetCtx) {
-        final coresSheet = sheetCtx.colors;
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(0, 0, 0, 12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CabecalhoModalAresta(
-                  titulo: sheetCtx.textos.perfil.alterarFoto,
-                ),
-                ListTile(
-                  key: const Key('opcao_alterar_foto_hub'),
-                  leading: Icon(
-                    Icons.camera_alt_rounded,
-                    color: coresSheet.rustIron,
-                  ),
-                  title: Text(
-                    sheetCtx.textos.perfil.alterarFoto,
-                    style: TextStyle(
-                      color: coresSheet.chalkWhite,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  onTap: () => Navigator.of(sheetCtx).pop('alterar'),
-                ),
-                ListTile(
-                  key: const Key('opcao_remover_foto_hub'),
-                  leading: Icon(
-                    Icons.person_outline_rounded,
-                    color: coresSheet.ashGrey,
-                  ),
-                  title: Text(
-                    sheetCtx.textos.perfil.usarAvatarPadrao,
-                    style: TextStyle(
-                      color: coresSheet.ashGrey,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  onTap: () => Navigator.of(sheetCtx).pop('remover'),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-
-    if (acao == 'alterar') {
-      await _viewModel.selecionarEAtualizarFoto();
-    } else if (acao == 'remover') {
+    if (acao == AcaoFotoPerfil.remover) {
       await _viewModel.removerFotoPerfil();
+      return;
+    }
+    final dataUri = await _selecionarERecortarFoto(
+      origemDireta: acao.origemCaptura,
+    );
+    if (dataUri != null && dataUri.isNotEmpty) {
+      await _viewModel.atualizarFotoPerfil(dataUri);
     }
   }
 
