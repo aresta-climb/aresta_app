@@ -128,7 +128,20 @@ void main() {
       expect(rectSetores.top, lessThan(rectExplorar.top));
       expect(rectExplorar.top, lessThan(rectComunidade.top));
 
-      // Hierarquia visual (#174): Setores & Escaladas deve ser o maior cartão
+      // Hierarquia visual (#174): Regras tem o mesmo tamanho de Explorar e Comunidade,
+      // enquanto Setores & Escaladas ganha mais evidência como ação principal
+      expect(
+        rectRegras.height,
+        equals(rectExplorar.height),
+        reason:
+            'Regras=${rectRegras.height} deve igualar Explorar=${rectExplorar.height}',
+      );
+      expect(
+        rectRegras.height,
+        equals(rectComunidade.height),
+        reason:
+            'Regras=${rectRegras.height} deve igualar Comunidade=${rectComunidade.height}',
+      );
       expect(
         rectSetores.height,
         greaterThan(rectRegras.height),

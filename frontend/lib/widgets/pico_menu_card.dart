@@ -111,7 +111,7 @@ class PicoMenuCard extends StatelessWidget {
                 children: [
                   // Icon box
                   Container(
-                    padding: EdgeInsets.all(destaque ? 14 : 12),
+                    padding: EdgeInsets.all(destaque ? 14 : 10),
                     decoration: BoxDecoration(
                       color: iconColor.withValues(alpha: destaque ? 0.16 : 0.1),
                       borderRadius: BorderRadius.circular(12),
@@ -119,10 +119,10 @@ class PicoMenuCard extends StatelessWidget {
                     child: Icon(
                       icon,
                       color: iconColor,
-                      size: destaque ? 28 : 24,
+                      size: destaque ? 28 : 22,
                     ),
                   ),
-                  const SizedBox(width: 16),
+                  SizedBox(width: destaque ? 16 : 14),
                   // Text content
                   Expanded(
                     child: Column(
@@ -130,6 +130,8 @@ class PicoMenuCard extends StatelessWidget {
                       children: [
                         Text(
                           title,
+                          maxLines: destaque ? null : 2,
+                          overflow: destaque ? null : TextOverflow.ellipsis,
                           style: TextStyle(
                             color: titleColor,
                             fontSize: destaque ? 18 : 16,
@@ -142,6 +144,8 @@ class PicoMenuCard extends StatelessWidget {
                           const SizedBox(height: 4),
                           Text(
                             subtitle,
+                            maxLines: destaque ? null : 2,
+                            overflow: destaque ? null : TextOverflow.ellipsis,
                             style: TextStyle(
                               color: subtitleColor,
                               fontSize: destaque ? 13 : 12,
@@ -152,7 +156,7 @@ class PicoMenuCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  SizedBox(width: destaque ? 12 : 8),
                   // Chevron
                   Icon(
                     Icons.chevron_right,
