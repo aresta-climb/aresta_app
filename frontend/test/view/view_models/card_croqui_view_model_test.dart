@@ -458,6 +458,35 @@ void main() {
         expect(contarCroquisSalvosOffline(dataset), equals(cards.length));
       },
     );
+
+    test(
+      'enriquece cartões de picos baixados usando metadadosDisponiveis do índice (thumbnail, checksum e estatísticas)',
+      () {
+        final metaBau = ResumoCroqui(
+          id: 'bau',
+          nome: 'Pedra do Baú',
+          checksumSha256Thumbnail: 'sha_bau_thumb',
+          precomputados: PrecomputadosResumoCroqui(
+            totalSetores: 4,
+            totalEscaladas: 35,
+          ),
+        );
+        final dataset = ConjuntoDadosCroqui(
+          metadadosDisponiveis: [metaBau],
+          croquisBaixados: const [],
+          picosBaixados: const [picoBau],
+        );
+
+        final cards = projetarCroquisSalvosOffline(dataset);
+
+        expect(cards, hasLength(1));
+        expect(cards.single.id, equals('bau'));
+        expect(cards.single.salvoOffline, isTrue);
+        expect(cards.single.caminhoMiniatura, equals('thumbnails/bau.webp'));
+        expect(cards.single.checksumSha256, equals('sha_bau_thumb'));
+        expect(cards.single.textoEstatisticas, equals('4 setores • 35 escaladas'));
+      },
+    );
   });
 }
 
