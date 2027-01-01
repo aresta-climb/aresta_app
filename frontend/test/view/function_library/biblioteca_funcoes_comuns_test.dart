@@ -466,11 +466,14 @@ group('handleManualSync', () {
     );
     addTearDown(bundle!.limpar);
 
+    Future<void>? futuroSync;
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: Builder(
           builder: (context) => ElevatedButton(
-            onPressed: () => handleManualSync(context, bundle.datasetRepo, bundle.syncService),
+            onPressed: () {
+              futuroSync = handleManualSync(context, bundle.datasetRepo, bundle.syncService);
+            },
             child: const Text('Update'),
           ),
         ),
@@ -479,7 +482,7 @@ group('handleManualSync', () {
 
     await tester.runAsync(() async {
       await tester.tap(find.text('Update'));
-      await Future<void>.delayed(const Duration(milliseconds: 30));
+      await futuroSync;
     });
     await tester.pump();
 
@@ -497,12 +500,15 @@ group('handleManualSync', () {
     );
     addTearDown(bundle!.limpar);
 
+    Future<void>? futuroSync;
     await tester.pumpWidget(MaterialApp(
       theme: ThemeData(extensions: const [AppColors.light]),
       home: Scaffold(
         body: Builder(
           builder: (context) => ElevatedButton(
-            onPressed: () => handleManualSync(context, bundle.datasetRepo, bundle.syncService),
+            onPressed: () {
+              futuroSync = handleManualSync(context, bundle.datasetRepo, bundle.syncService);
+            },
             child: const Text('Update'),
           ),
         ),
@@ -511,7 +517,7 @@ group('handleManualSync', () {
 
     await tester.runAsync(() async {
       await tester.tap(find.text('Update'));
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await futuroSync;
     });
     await tester.pumpAndSettle();
 
@@ -558,12 +564,15 @@ group('handleManualSync', () {
       );
     };
 
+    Future<void>? futuroSync;
     await tester.pumpWidget(MaterialApp(
       theme: ThemeData(extensions: const [AppColors.light]),
       home: Scaffold(
         body: Builder(
           builder: (context) => ElevatedButton(
-            onPressed: () => handleManualSync(context, bundle.datasetRepo, bundle.syncService),
+            onPressed: () {
+              futuroSync = handleManualSync(context, bundle.datasetRepo, bundle.syncService);
+            },
             child: const Text('Update'),
           ),
         ),
@@ -572,7 +581,7 @@ group('handleManualSync', () {
 
     await tester.runAsync(() async {
       await tester.tap(find.text('Update'));
-      await Future<void>.delayed(const Duration(milliseconds: 60));
+      await futuroSync;
       await bundle.syncService.tarefaMidiasEmSegundoPlano;
     });
     await tester.pumpAndSettle();
@@ -622,12 +631,15 @@ group('handleManualSync', () {
       );
     };
 
+    Future<void>? futuroSync;
     await tester.pumpWidget(MaterialApp(
       theme: ThemeData(extensions: const [AppColors.light]),
       home: Scaffold(
         body: Builder(
           builder: (context) => ElevatedButton(
-            onPressed: () => handleManualSync(context, bundle.datasetRepo, bundle.syncService),
+            onPressed: () {
+              futuroSync = handleManualSync(context, bundle.datasetRepo, bundle.syncService);
+            },
             child: const Text('Update'),
           ),
         ),
@@ -636,7 +648,7 @@ group('handleManualSync', () {
 
     await tester.runAsync(() async {
       await tester.tap(find.text('Update'));
-      await Future<void>.delayed(const Duration(milliseconds: 60));
+      await futuroSync;
       await bundle.syncService.tarefaMidiasEmSegundoPlano;
     });
     await tester.pumpAndSettle();
@@ -663,12 +675,15 @@ group('handleManualSync', () {
       downloadedPicos: [],
     );
 
+    Future<void>? futuroSync;
     await tester.pumpWidget(MaterialApp(
       theme: ThemeData(extensions: const [AppColors.light]),
       home: Scaffold(
         body: Builder(
           builder: (context) => ElevatedButton(
-            onPressed: () => handleManualSync(context, bundle.datasetRepo, bundle.syncService),
+            onPressed: () {
+              futuroSync = handleManualSync(context, bundle.datasetRepo, bundle.syncService);
+            },
             child: const Text('Update'),
           ),
         ),
@@ -677,7 +692,7 @@ group('handleManualSync', () {
 
     await tester.runAsync(() async {
       await tester.tap(find.text('Update'));
-      await Future<void>.delayed(const Duration(milliseconds: 60));
+      await futuroSync;
       await bundle.syncService.tarefaMidiasEmSegundoPlano;
     });
     await tester.pumpAndSettle();
@@ -701,12 +716,15 @@ group('handleManualSync', () {
       downloadedPicos: [],
     );
 
+    Future<void>? futuroSync;
     await tester.pumpWidget(MaterialApp(
       theme: ThemeData(extensions: const [AppColors.light]),
       home: Scaffold(
         body: Builder(
           builder: (context) => ElevatedButton(
-            onPressed: () => handleManualSync(context, bundle.datasetRepo, bundle.syncService),
+            onPressed: () {
+              futuroSync = handleManualSync(context, bundle.datasetRepo, bundle.syncService);
+            },
             child: const Text('Update'),
           ),
         ),
@@ -715,7 +733,7 @@ group('handleManualSync', () {
 
     await tester.runAsync(() async {
       await tester.tap(find.text('Update'));
-      await Future<void>.delayed(const Duration(milliseconds: 60));
+      await futuroSync;
       await bundle.syncService.tarefaMidiasEmSegundoPlano;
     });
     await tester.pumpAndSettle();
