@@ -1762,6 +1762,21 @@ class Translations$perfil$pt_BR {
 	/// pt-BR: 'Alterar foto de perfil'
 	String get alterarFoto => 'Alterar foto de perfil';
 
+	/// pt-BR: 'Tirar foto'
+	String get tirarFoto => 'Tirar foto';
+
+	/// pt-BR: 'Escolher da galeria'
+	String get escolherGaleria => 'Escolher da galeria';
+
+	/// pt-BR: 'Ajustar foto'
+	String get ajustarFotoTitulo => 'Ajustar foto';
+
+	/// pt-BR: 'Arraste e dê zoom para enquadrar no círculo'
+	String get ajustarFotoDica => 'Arraste e dê zoom para enquadrar no círculo';
+
+	/// pt-BR: 'Usar foto'
+	String get confirmarFotoBtn => 'Usar foto';
+
 	/// pt-BR: 'Nome do atleta'
 	String get nomeAtletaLabel => 'Nome do atleta';
 
@@ -3114,11 +3129,16 @@ extension on Translations {
 			'perfil.erroExcluirConta' => 'Não foi possível excluir a conta neste momento.',
 			'perfil.dialogEditarTitulo' => 'Editar Perfil',
 			'perfil.alterarFoto' => 'Alterar foto de perfil',
+			'perfil.tirarFoto' => 'Tirar foto',
+			'perfil.escolherGaleria' => 'Escolher da galeria',
+			'perfil.ajustarFotoTitulo' => 'Ajustar foto',
+			_ => null,
+		} ?? switch (path) {
+			'perfil.ajustarFotoDica' => 'Arraste e dê zoom para enquadrar no círculo',
+			'perfil.confirmarFotoBtn' => 'Usar foto',
 			'perfil.nomeAtletaLabel' => 'Nome do atleta',
 			'perfil.privacidadeTitulo' => 'Dados e Privacidade',
 			'perfil.privacidadeCorpo' => 'Sua caderneta é privada. Votos de grau, comentários e alertas usam apenas seu ID público, sem expor dados pessoais.',
-			_ => null,
-		} ?? switch (path) {
 			'perfil.idPublicoLabel' => 'ID DE AUTOR PÚBLICO (NANOID)',
 			'perfil.copiarIdTooltip' => 'Copiar ID público',
 			'perfil.sairPergunta' => 'Deseja realmente sair?',

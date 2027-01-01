@@ -748,6 +748,11 @@ class _Translations$perfil$nl extends Translations$perfil$pt_BR {
 	@override String get erroExcluirConta => 'Account kan momenteel niet worden verwijderd.';
 	@override String get dialogEditarTitulo => 'Profiel bewerken';
 	@override String get alterarFoto => 'Profielfoto wijzigen';
+	@override String get tirarFoto => 'Foto maken';
+	@override String get escolherGaleria => 'Kies uit galerij';
+	@override String get ajustarFotoTitulo => 'Foto aanpassen';
+	@override String get ajustarFotoDica => 'Sleep en zoom om in de cirkel te plaatsen';
+	@override String get confirmarFotoBtn => 'Foto gebruiken';
 	@override String get nomeAtletaLabel => 'Naam van de klimmer';
 	@override String get privacidadeTitulo => 'Gegevens & Privacy';
 	@override String get privacidadeCorpo => 'Je logboek is privé. Graadstemmen, opmerkingen en waarschuwingen gebruiken alleen je openbare ID, zonder persoonlijke gegevens te tonen.';
@@ -1577,11 +1582,16 @@ extension on TranslationsNl {
 			'perfil.erroExcluirConta' => 'Account kan momenteel niet worden verwijderd.',
 			'perfil.dialogEditarTitulo' => 'Profiel bewerken',
 			'perfil.alterarFoto' => 'Profielfoto wijzigen',
+			'perfil.tirarFoto' => 'Foto maken',
+			'perfil.escolherGaleria' => 'Kies uit galerij',
+			'perfil.ajustarFotoTitulo' => 'Foto aanpassen',
+			_ => null,
+		} ?? switch (path) {
+			'perfil.ajustarFotoDica' => 'Sleep en zoom om in de cirkel te plaatsen',
+			'perfil.confirmarFotoBtn' => 'Foto gebruiken',
 			'perfil.nomeAtletaLabel' => 'Naam van de klimmer',
 			'perfil.privacidadeTitulo' => 'Gegevens & Privacy',
 			'perfil.privacidadeCorpo' => 'Je logboek is privé. Graadstemmen, opmerkingen en waarschuwingen gebruiken alleen je openbare ID, zonder persoonlijke gegevens te tonen.',
-			_ => null,
-		} ?? switch (path) {
 			'perfil.idPublicoLabel' => 'OPENBARE AUTEURS-ID (NANOID)',
 			'perfil.copiarIdTooltip' => 'Openbare ID kopiëren',
 			'perfil.sairPergunta' => 'Weet je zeker dat je wilt uitloggen?',

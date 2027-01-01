@@ -3,15 +3,10 @@
 
 package app.escalada.croquis
 
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Matrix
 import android.graphics.drawable.ColorDrawable
-import android.media.ExifInterface
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
@@ -35,26 +30,18 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
 import java.security.MessageDigest
 import java.util.UUID
-import kotlin.math.min
 
 class MainActivity : FlutterActivity() {
     companion object {
         private const val CANAL_CICLO_VIDA = "app.escalada.croquis/ciclo_vida"
-        private const val CANAL_SELETOR_MIDIA = "app.escalada.croquis/seletor_midia"
         private const val CANAL_AUTENTICACAO_NATIVA = "app.escalada.croquis/autenticacao_nativa"
-        private const val CODIGO_SELECIONAR_FOTO = 9401
-        private const val TAMANHO_AVATAR_PX = 512
-        private const val QUALIDADE_AVATAR_WEBP = 80
     }
 
-    private var resultadoPendenteFoto: MethodChannel.Result? = null
     private val escopoPrincipal = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     /**
@@ -143,52 +130,6 @@ class MainActivity : FlutterActivity() {
                     }
                 }
                 else -> result.notImplemented()
-            }
-        }
-
-        MethodChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
-            CANAL_SELETOR_MIDIA
-        ).setMethodCallHandler { call, result ->
-            if (call.method == "selecionarFotoPerfil") {
-                if (BuildConfig.ARESTA_SMOKE_CI &&
-                    ehEmuladorAndroid() &&
-                    extrairConfiguracaoSmokeValida() != null
-                ) {
-                    val bmp = Bitmap.createBitmap(
-                        TAMANHO_AVATAR_PX,
-                        TAMANHO_AVATAR_PX,
-                        Bitmap.Config.ARGB_8888
-                    )
-                    bmp.eraseColor(0xFFE05A47.toInt())
-                    val saida = ByteArrayOutputStream()
-                    val formatoWebp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                        Bitmap.CompressFormat.WEBP_LOSSY
-                    } else {
-                        @Suppress("DEPRECATION")
-                        Bitmap.CompressFormat.WEBP
-                    }
-                    bmp.compress(formatoWebp, QUALIDADE_AVATAR_WEBP, saida)
-                    result.success(saida.toByteArray())
-                    return@setMethodCallHandler
-                }
-                resultadoPendenteFoto?.success(null)
-                resultadoPendenteFoto = result
-                try {
-                    val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
-                        type = "image/*"
-                        addCategory(Intent.CATEGORY_OPENABLE)
-                    }
-                    startActivityForResult(
-                        Intent.createChooser(intent, "Selecionar foto de perfil"),
-                        CODIGO_SELECIONAR_FOTO
-                    )
-                } catch (_: Exception) {
-                    resultadoPendenteFoto = null
-                    result.success(null)
-                }
-            } else {
-                result.notImplemented()
             }
         }
 
@@ -487,102 +428,6 @@ class MainActivity : FlutterActivity() {
         val digest = MessageDigest.getInstance("SHA-256")
         val bytes = digest.digest(texto.toByteArray(Charsets.UTF_8))
         return bytes.joinToString("") { "%02x".format(it) }
-    }
-
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == CODIGO_SELECIONAR_FOTO) {
-            val callback = resultadoPendenteFoto
-            resultadoPendenteFoto = null
-            if (resultCode != Activity.RESULT_OK || data?.data == null) {
-                callback?.success(null)
-                return
-            }
-            val uri = data.data!!
-            escopoPrincipal.launch {
-                val bytesProcessados = withContext(Dispatchers.Default) {
-                    try {
-                        val bytesOriginais = contentResolver.openInputStream(uri)?.use { stream ->
-                            stream.readBytes()
-                        }
-                        if (bytesOriginais == null || bytesOriginais.isEmpty()) {
-                            null
-                        } else {
-                            val bitmapDecodificado = BitmapFactory.decodeByteArray(
-                                bytesOriginais,
-                                0,
-                                bytesOriginais.size
-                            )
-                            if (bitmapDecodificado == null) {
-                                null
-                            } else {
-                                val bitmapOrientado = corrigirOrientacaoExif(
-                                    bytesOriginais,
-                                    bitmapDecodificado
-                                )
-                                val lado = min(bitmapOrientado.width, bitmapOrientado.height)
-                                val x = (bitmapOrientado.width - lado) / 2
-                                val y = (bitmapOrientado.height - lado) / 2
-                                val quadrado = Bitmap.createBitmap(bitmapOrientado, x, y, lado, lado)
-                                val redimensionado = Bitmap.createScaledBitmap(
-                                    quadrado,
-                                    TAMANHO_AVATAR_PX,
-                                    TAMANHO_AVATAR_PX,
-                                    true
-                                )
-                                val saida = ByteArrayOutputStream()
-                                val formatoWebp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                                    Bitmap.CompressFormat.WEBP_LOSSY
-                                } else {
-                                    @Suppress("DEPRECATION")
-                                    Bitmap.CompressFormat.WEBP
-                                }
-                                redimensionado.compress(formatoWebp, QUALIDADE_AVATAR_WEBP, saida)
-                                saida.toByteArray()
-                            }
-                        }
-                    } catch (_: Exception) {
-                        null
-                    }
-                }
-                callback?.success(bytesProcessados)
-            }
-        }
-    }
-
-    /**
-     * Lê o metadado EXIF `TAG_ORIENTATION` dos bytes originais da foto e aplica a matriz
-     * de rotação/espelhamento correspondente para evitar que fotos da câmera em modo
-     * retrato fiquem tombadas em 90 graus após `BitmapFactory.decodeByteArray`.
-     */
-    private fun corrigirOrientacaoExif(bytesOriginais: ByteArray, bitmap: Bitmap): Bitmap {
-        return try {
-            val exif = ExifInterface(ByteArrayInputStream(bytesOriginais))
-            val orientacao = exif.getAttributeInt(
-                ExifInterface.TAG_ORIENTATION,
-                ExifInterface.ORIENTATION_NORMAL
-            )
-            val matriz = Matrix()
-            when (orientacao) {
-                ExifInterface.ORIENTATION_ROTATE_90 -> matriz.postRotate(90f)
-                ExifInterface.ORIENTATION_ROTATE_180 -> matriz.postRotate(180f)
-                ExifInterface.ORIENTATION_ROTATE_270 -> matriz.postRotate(270f)
-                ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matriz.postScale(-1f, 1f)
-                ExifInterface.ORIENTATION_FLIP_VERTICAL -> matriz.postScale(1f, -1f)
-                ExifInterface.ORIENTATION_TRANSPOSE -> {
-                    matriz.postRotate(90f)
-                    matriz.postScale(-1f, 1f)
-                }
-                ExifInterface.ORIENTATION_TRANSVERSE -> {
-                    matriz.postRotate(270f)
-                    matriz.postScale(-1f, 1f)
-                }
-                else -> return bitmap
-            }
-            Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matriz, true)
-        } catch (_: Exception) {
-            bitmap
-        }
     }
 
     /**

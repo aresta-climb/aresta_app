@@ -454,6 +454,13 @@ abstract final class EtapasContaECatalogoSmoke {
 
     await pilotoUi.tocarPorKey('btn_editar_perfil_hub');
     await pilotoUi.tocarPorKey('btn_alterar_foto_dialogo');
+    await pilotoUi.aguardarElementoPorKey('opcao_foto_galeria');
+    await pilotoUi.bombarDurante(const Duration(milliseconds: 300));
+    await pilotoUi.tocarPorKey('opcao_foto_galeria');
+    await pilotoUi.aguardarElementoPorKey('visor_recorte_foto_perfil');
+    await pilotoUi.bombarDurante(const Duration(milliseconds: 350));
+    await pilotoUi.tocarPorKey('btn_confirmar_recorte_foto');
+    await pilotoUi.aguardarAusenciaPorKey('btn_confirmar_recorte_foto');
     await pilotoUi.aguardarElementoPorKey('btn_usar_avatar_padrao_dialogo');
     await pilotoUi.tocarPorKey('btn_salvar_editar_perfil');
     await pilotoUi.aguardarAusenciaPorKey('btn_salvar_editar_perfil');
@@ -487,6 +494,13 @@ abstract final class EtapasContaECatalogoSmoke {
 
     await pilotoUi.tocarPorKey('btn_editar_perfil_hub');
     await pilotoUi.tocarPorKey('btn_alterar_foto_dialogo');
+    await pilotoUi.aguardarElementoPorKey('opcao_foto_galeria');
+    await pilotoUi.bombarDurante(const Duration(milliseconds: 300));
+    await pilotoUi.tocarPorKey('opcao_foto_galeria');
+    await pilotoUi.aguardarElementoPorKey('visor_recorte_foto_perfil');
+    await pilotoUi.bombarDurante(const Duration(milliseconds: 350));
+    await pilotoUi.tocarPorKey('btn_confirmar_recorte_foto');
+    await pilotoUi.aguardarAusenciaPorKey('btn_confirmar_recorte_foto');
     await pilotoUi.aguardarElementoPorKey('btn_usar_avatar_padrao_dialogo');
     await pilotoUi.digitarPorKey(
       'campo_editar_perfil_nome',

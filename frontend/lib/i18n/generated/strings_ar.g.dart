@@ -800,6 +800,11 @@ class _Translations$perfil$ar extends Translations$perfil$pt_BR {
 	@override String get erroExcluirConta => 'تعذّر حذف الحساب في الوقت الحالي.';
 	@override String get dialogEditarTitulo => 'تعديل الملف الشخصي';
 	@override String get alterarFoto => 'تغيير صورة الملف الشخصي';
+	@override String get tirarFoto => 'التقاط صورة';
+	@override String get escolherGaleria => 'الاختيار من المعرض';
+	@override String get ajustarFotoTitulo => 'ضبط الصورة';
+	@override String get ajustarFotoDica => 'اسحب وكبّر الصورة لضبطها داخل الدائرة';
+	@override String get confirmarFotoBtn => 'استخدام الصورة';
 	@override String get nomeAtletaLabel => 'اسم المتسلق';
 	@override String get privacidadeTitulo => 'البيانات والخصوصية';
 	@override String get privacidadeCorpo => 'سجل تسلقك خاص تمامًا. تستخدم الأصوات والتعليقات والتنبيهات معرّفك العام فقط دون كشف بيانات شخصية.';
@@ -1633,11 +1638,16 @@ extension on TranslationsAr {
 			'perfil.erroExcluirConta' => 'تعذّر حذف الحساب في الوقت الحالي.',
 			'perfil.dialogEditarTitulo' => 'تعديل الملف الشخصي',
 			'perfil.alterarFoto' => 'تغيير صورة الملف الشخصي',
+			'perfil.tirarFoto' => 'التقاط صورة',
+			'perfil.escolherGaleria' => 'الاختيار من المعرض',
+			'perfil.ajustarFotoTitulo' => 'ضبط الصورة',
+			_ => null,
+		} ?? switch (path) {
+			'perfil.ajustarFotoDica' => 'اسحب وكبّر الصورة لضبطها داخل الدائرة',
+			'perfil.confirmarFotoBtn' => 'استخدام الصورة',
 			'perfil.nomeAtletaLabel' => 'اسم المتسلق',
 			'perfil.privacidadeTitulo' => 'البيانات والخصوصية',
 			'perfil.privacidadeCorpo' => 'سجل تسلقك خاص تمامًا. تستخدم الأصوات والتعليقات والتنبيهات معرّفك العام فقط دون كشف بيانات شخصية.',
-			_ => null,
-		} ?? switch (path) {
 			'perfil.idPublicoLabel' => 'معرّف المؤلف العام (NANOID)',
 			'perfil.copiarIdTooltip' => 'نسخ المعرّف العام',
 			'perfil.sairPergunta' => 'هل تريد تسجيل الخروج من حسابك؟',

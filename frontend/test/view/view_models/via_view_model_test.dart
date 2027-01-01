@@ -121,6 +121,12 @@ void main() {
       vm.atributosTecnicos.firstWhere((a) => a.rotulo == 'PROTEÇÕES').valor,
       '11+2',
     );
+    expect(vm.atributoProtecoes?.rotulo, 'PROTEÇÕES');
+    expect(vm.atributoProtecoes?.valor, '11+2');
+    expect(
+      vm.atributosTecnicosComplementares.map((a) => a.rotulo),
+      equals(['EXTENSÃO', 'PAREDE', 'EXPOSIÇÃO']),
+    );
 
     expect(vm.secoesTexto, hasLength(1));
     expect(vm.secoesTexto.single.titulo, 'Descrição');
@@ -388,8 +394,30 @@ void main() {
     addTearDown(highline.dispose);
     expect(highline.ehHighline, isTrue);
     expect(highline.exibirCartaoGrau, isFalse);
+    expect(highline.atributoProtecoes, isNull);
+    expect(
+      highline.atributosTecnicosComplementares.map((a) => a.rotulo),
+      containsAll(['DISTÂNCIA', 'ALTURA', 'EXPOSIÇÃO']),
+    );
     expect(highline.atributosTecnicos.map((a) => a.rotulo), containsAll(['DISTÂNCIA', 'ALTURA', 'EXPOSIÇÃO']));
     expect(highline.secoesTexto, hasLength(3));
+
+    // 4b. Via esportiva sem grau nem UID, mas com proteções cadastradas, exibe cartão de grau para destacar proteções
+    final soProtecoes = ViaViewModel(
+      cragId: 'serra_do_cipo',
+      escalada: Escalada(
+        viaEsportiva: ViaEsportiva(
+          nome: 'Via Equipada',
+          quantidadeProtecoesIntermediarias: 7,
+          quantidadeProtecoesParada: 2,
+        ),
+      ),
+      repositorioInteracoes: repoFake,
+    );
+    addTearDown(soProtecoes.dispose);
+    expect(soProtecoes.exibirCartaoGrau, isTrue);
+    expect(soProtecoes.atributoProtecoes?.valor, '7+2');
+    expect(soProtecoes.atributosTecnicosComplementares, isEmpty);
 
     // 5. Escalada vazia sem chave Pix nem grau
     final vazia = ViaViewModel(

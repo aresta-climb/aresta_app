@@ -105,11 +105,6 @@ void main() {
           const MethodChannel(AutenticadorNativoCanal.nomeCanal),
           null,
         );
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
-          const MethodChannel('app.escalada.croquis/seletor_midia'),
-          null,
-        );
     SyncService.baseUrlOverride = null;
     FeedbackOrchestrator.debugIsConfiguredOverride = null;
     AutenticadorNativoCanal.redefinirParaTestes();
@@ -175,17 +170,14 @@ void main() {
       }
       return null;
     });
-    const canalMidia = MethodChannel('app.escalada.croquis/seletor_midia');
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(canalMidia, (MethodCall call) async {
-      if (call.method == 'selecionarFotoPerfil') {
+    SeletorFotoPerfilNativo.instancia = SeletorFotoPerfilNativo(
+      capturadorImagem: (_) async {
         if (atrasoSelecaoFoto > Duration.zero) {
           await Future<void>.delayed(atrasoSelecaoFoto);
         }
         return SeletorFotoPerfilFake.webpMinimoValido;
-      }
-      return null;
-    });
+      },
+    );
   }
 
   Future<void> executarEVerificarJornadaCompleta({

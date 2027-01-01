@@ -748,6 +748,11 @@ class _Translations$perfil$de extends Translations$perfil$pt_BR {
 	@override String get erroExcluirConta => 'Konto konnte momentan nicht gelöscht werden.';
 	@override String get dialogEditarTitulo => 'Profil bearbeiten';
 	@override String get alterarFoto => 'Profilbild ändern';
+	@override String get tirarFoto => 'Foto aufnehmen';
+	@override String get escolherGaleria => 'Aus Galerie wählen';
+	@override String get ajustarFotoTitulo => 'Foto anpassen';
+	@override String get ajustarFotoDica => 'Ziehen und zoomen, um im Kreis auszurichten';
+	@override String get confirmarFotoBtn => 'Foto verwenden';
 	@override String get nomeAtletaLabel => 'Name des Kletterers';
 	@override String get privacidadeTitulo => 'Daten & Datenschutz';
 	@override String get privacidadeCorpo => 'Dein Tourenbuch bleibt privat. Gradstimmen, Kommentare und Warnungen nutzen nur deine öffentliche ID, ohne persönliche Daten offenzulegen.';
@@ -1577,11 +1582,16 @@ extension on TranslationsDe {
 			'perfil.erroExcluirConta' => 'Konto konnte momentan nicht gelöscht werden.',
 			'perfil.dialogEditarTitulo' => 'Profil bearbeiten',
 			'perfil.alterarFoto' => 'Profilbild ändern',
+			'perfil.tirarFoto' => 'Foto aufnehmen',
+			'perfil.escolherGaleria' => 'Aus Galerie wählen',
+			'perfil.ajustarFotoTitulo' => 'Foto anpassen',
+			_ => null,
+		} ?? switch (path) {
+			'perfil.ajustarFotoDica' => 'Ziehen und zoomen, um im Kreis auszurichten',
+			'perfil.confirmarFotoBtn' => 'Foto verwenden',
 			'perfil.nomeAtletaLabel' => 'Name des Kletterers',
 			'perfil.privacidadeTitulo' => 'Daten & Datenschutz',
 			'perfil.privacidadeCorpo' => 'Dein Tourenbuch bleibt privat. Gradstimmen, Kommentare und Warnungen nutzen nur deine öffentliche ID, ohne persönliche Daten offenzulegen.',
-			_ => null,
-		} ?? switch (path) {
 			'perfil.idPublicoLabel' => 'ÖFFENTLICHE AUTOR-ID (NANOID)',
 			'perfil.copiarIdTooltip' => 'Öffentliche ID kopieren',
 			'perfil.sairPergunta' => 'Wirklich abmelden?',

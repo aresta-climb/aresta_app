@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/data/modelos/origem_foto_perfil.dart';
 import 'package:frontend/services/autenticacao/autenticador_nativo.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
@@ -347,7 +348,7 @@ void main() {
       });
     });
 
-    test('selecionarNovaFotoOnboarding delega ao SeletorFotoPerfil injetado', () async {
+    test('capturarImagemFotoOnboarding e converterFotoRecortadaParaDataUri delegam ao SeletorFotoPerfil injetado', () async {
       final seletorFake = SeletorFotoPerfilFake(
         dataUriRetorno: 'data:image/webp;base64,UklGRg==',
       );
@@ -355,8 +356,13 @@ void main() {
         servicoAutenticacao: servicoAuth,
         seletorFotoPerfil: seletorFake,
       );
+      final bytes = await vmFoto.capturarImagemFotoOnboarding(
+        OrigemFotoPerfil.camera,
+      );
+      expect(bytes, equals(SeletorFotoPerfilFake.webpMinimoValido));
+      expect(seletorFake.ultimaOrigem, OrigemFotoPerfil.camera);
       expect(
-        await vmFoto.selecionarNovaFotoOnboarding(),
+        await vmFoto.converterFotoRecortadaParaDataUri(bytes!),
         equals('data:image/webp;base64,UklGRg=='),
       );
       vmFoto.dispose();

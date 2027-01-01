@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/data/modelos/cadena.dart';
+import 'package:frontend/data/modelos/origem_foto_perfil.dart';
 import 'package:frontend/data/modelos/tipo_ascensao.dart';
 import 'package:frontend/data/modelos/tipo_escalada.dart';
 import 'package:frontend/idioma/controlador_idioma_app.dart';
@@ -131,17 +132,21 @@ void main() {
       expect(repositorio.obterPerfil().autorNomePublico, 'Fernanda Rocha');
       expect(vm.fotoUrl, isNull);
 
-      // Seleção cancelada pelo usuário retorna false e null
-      expect(await vm.selecionarEAtualizarFoto(), isFalse);
-      expect(await vm.selecionarEObterNovaFoto(), isNull);
-      expect(await vm.selecionarFotoParaPrevia(), isNull);
+      // Captura cancelada pelo usuário retorna null
+      expect(await vm.capturarImagemFoto(OrigemFotoPerfil.galeria), isNull);
+      expect(await vm.capturarImagemFoto(OrigemFotoPerfil.camera), isNull);
       expect(vm.fotoUrl, isNull);
 
-      // Seleção bem-sucedida atualiza fotoUrl e persiste no repositório
+      // Captura bem-sucedida devolve bytes brutos e conversão devolve Data URI WebP
       const dataUriTeste = 'data:image/webp;base64,UklGRg==';
       seletorFake.cancelarProximaSelecao = false;
       seletorFake.dataUriRetorno = dataUriTeste;
-      expect(await vm.selecionarEObterNovaFoto(), equals(dataUriTeste));
+      final bytesBrutos = await vm.capturarImagemFoto(OrigemFotoPerfil.camera);
+      expect(bytesBrutos, equals(SeletorFotoPerfilFake.webpMinimoValido));
+      expect(seletorFake.ultimaOrigem, OrigemFotoPerfil.camera);
+      final dataUri = await vm.converterFotoRecortadaParaDataUri(bytesBrutos!);
+      expect(dataUri, equals(dataUriTeste));
+      await vm.atualizarFotoPerfil(dataUri);
       expect(vm.fotoUrl, equals(dataUriTeste));
       expect(repositorio.obterPerfil().fotoUrl, equals(dataUriTeste));
 

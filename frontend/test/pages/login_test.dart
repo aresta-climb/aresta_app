@@ -15,6 +15,7 @@ import 'package:frontend/services/autenticacao/autenticador_nativo.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/http/sync_service.dart';
+import 'package:frontend/services/midia/seletor_foto_perfil.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/view/view_models/login_view_model.dart';
@@ -23,6 +24,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../fakes/autenticador_nativo_fake.dart';
 import '../fakes/backend_auth_http_fake.dart';
 import '../fakes/fabrica_servicos_reais_teste.dart';
+import '../fakes/seletor_foto_perfil_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -367,8 +369,17 @@ void main() {
       expect(servicoFake.estaAutenticado, isFalse);
       expect(callbackSucesso, 0);
 
-      // 2. Confirmar onboarding persiste nome e clube e conclui a autenticação
+      // 2. Confirmar onboarding permite abrir seleção de foto (câmera/galeria), persiste nome e conclui a autenticação
+      final seletorFotoFake = SeletorFotoPerfilFake(
+        cancelarProximaSelecao: true,
+      );
+      SeletorFotoPerfilNativo.instancia = seletorFotoFake;
+      addTearDown(SeletorFotoPerfilNativo.redefinirParaTestes);
       await tester.tap(find.byKey(const Key('btn_login_google')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('btn_alterar_foto_dialogo')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('opcao_foto_galeria')));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('campo_editar_perfil_nome')),
