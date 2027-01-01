@@ -103,5 +103,56 @@ void main() {
       expect(find.text('Compacto com subtítulo'), findsOneWidget);
       expect(find.text('Descrição curta'), findsOneWidget);
     });
+
+    testWidgets(
+      'variante destaque renderiza cartão mais alto e com ícone e título maiores que o padrão',
+      (tester) async {
+        await tester.pumpWidget(
+          envolverComTema(
+            Column(
+              children: [
+                PicoMenuCard(
+                  key: const Key('card_padrao'),
+                  title: 'Seção secundária',
+                  subtitle: 'Descrição objetiva da seção.',
+                  icon: Icons.warning_amber_rounded,
+                  iconColor: Colors.amber,
+                  backgroundColor: Colors.black,
+                  titleColor: Colors.white,
+                  subtitleColor: Colors.grey,
+                  onTap: () {},
+                ),
+                PicoMenuCard(
+                  key: const Key('card_destaque'),
+                  title: 'Seção principal',
+                  subtitle: 'Descrição objetiva da seção.',
+                  icon: Icons.landscape,
+                  iconColor: Colors.amber,
+                  backgroundColor: Colors.black,
+                  titleColor: Colors.white,
+                  subtitleColor: Colors.grey,
+                  destaque: true,
+                  onTap: () {},
+                ),
+              ],
+            ),
+          ),
+        );
+
+        final alturaPadrao = tester.getSize(find.byKey(const Key('card_padrao'))).height;
+        final alturaDestaque = tester.getSize(find.byKey(const Key('card_destaque'))).height;
+        final iconePadrao = tester.widget<Icon>(find.byIcon(Icons.warning_amber_rounded));
+        final iconeDestaque = tester.widget<Icon>(find.byIcon(Icons.landscape));
+        final textoPadrao = tester.widget<Text>(find.text('Seção secundária'));
+        final textoDestaque = tester.widget<Text>(find.text('Seção principal'));
+
+        expect(alturaDestaque, greaterThan(alturaPadrao));
+        expect(iconeDestaque.size, greaterThan(iconePadrao.size!));
+        expect(
+          textoDestaque.style!.fontSize,
+          greaterThan(textoPadrao.style!.fontSize!),
+        );
+      },
+    );
   });
 }
