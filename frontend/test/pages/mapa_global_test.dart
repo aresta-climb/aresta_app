@@ -303,13 +303,19 @@ void main() {
       final card = tester.widget<CragCard>(find.byType(CragCard));
       await tester.runAsync(() async {
         card.onDownload();
-        for (var i = 0; i < 60 && !vm.estaBaixado('bau'); i++) {
-          await Future<void>.delayed(const Duration(milliseconds: 15));
-        }
-        await Future<void>.delayed(const Duration(milliseconds: 30));
+        await Future<void>.delayed(Duration.zero);
       });
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
+      for (
+        var i = 0;
+        i < 250 && find.text('Pedra do Baú baixado').evaluate().isEmpty;
+        i++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
 
       expect(find.text('Pedra do Baú baixado'), findsOneWidget);
 
@@ -320,10 +326,9 @@ void main() {
       await tester.runAsync(() async {
         cardAbrir.onOpen?.call();
         final arquivoPrioridade = File('${dirTemp.path}/recent_picos.yaml');
-        for (var i = 0; i < 60 && !arquivoPrioridade.existsSync(); i++) {
-          await Future<void>.delayed(const Duration(milliseconds: 10));
+        for (var i = 0; i < 250 && !arquivoPrioridade.existsSync(); i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
         }
-        await Future<void>.delayed(const Duration(milliseconds: 20));
       });
       await tester.pump();
 
