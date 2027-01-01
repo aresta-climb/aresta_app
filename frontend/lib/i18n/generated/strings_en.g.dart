@@ -409,8 +409,6 @@ class _Translations$comunidade$en extends Translations$comunidade$pt_BR {
 	@override String get instagramSub => 'Follow the latest crag releases, updates, and behind-the-scenes.';
 	@override String get linkedinTitulo => 'PROJECT LINKEDIN';
 	@override String get linkedinSub => 'Follow news, milestones, and institutional updates from Aresta.';
-	@override String get discordTitulo => 'DEVELOPER DISCORD';
-	@override String get discordSub => 'Chat with the team, follow the code, and help shape Aresta.';
 	@override String get githubTitulo => 'ARESTA GITHUB';
 	@override String get githubSub => 'Browse our open-source GitHub repositories.';
 	@override String get termosTitulo => 'Terms of Use & Privacy';
@@ -419,8 +417,8 @@ class _Translations$comunidade$en extends Translations$comunidade$pt_BR {
 	@override String get iniciativaLivre => 'An independent initiative for free outdoor climbing.';
 	@override String get termosModalHeader => 'TERMS & PRIVACY';
 	@override String get politicaModalHeader => 'PRIVACY POLICY';
-	@override String get timeConhecaSubtitulo => 'EVERYONE WHO HAS BUILT ARESTA';
-	@override String get timeToqueFotoLinhaTempo => 'Tap a photo to see their work and time in the project';
+	@override String get timeConhecaSubtitulo => 'WHO MAINTAINS ARESTA';
+	@override String get timeToqueFotoLinhaTempo => 'Tap a person to see their work and time in the project';
 	@override String timePeriodoAtividade({required Object inicio, required Object fim}) => 'In the project from ${inicio} to ${fim}';
 	@override String timePeriodoAtePresente({required Object inicio}) => 'In the project from ${inicio} to present';
 	@override String get timePresente => 'present';
@@ -429,8 +427,8 @@ class _Translations$comunidade$en extends Translations$comunidade$pt_BR {
 	@override String get timeAreaDesign => 'Design';
 	@override String get timeAreaMarketing => 'Marketing';
 	@override String get timeAreaGrowth => 'Growth';
-	@override String get timeOpenSourceTitulo => 'ARESTA IS OPEN SOURCE';
-	@override String get timeOpenSourceCorpo => 'Want to contribute? Hop into our Discord and send us a message!';
+	@override String get timeOutrosContribuidoresTitulo => 'OTHER CONTRIBUTORS';
+	@override String get timeOutrosContribuidoresSubtitulo => 'People who contributed in earlier stages of building Aresta.';
 	@override String get timeMantenedoresTitulo => 'TOPO MAINTAINERS & AUTHORS';
 	@override String get timeMantenedoresSubtitulo => 'Route-setters, authors, and local climbing associations who map, bolt, and care for the crags cataloged on Aresta.';
 	@override String get timeMantenedoresReivindicar => 'Are you a topo author? Learn how to claim official review';
@@ -1319,8 +1317,6 @@ extension on TranslationsEn {
 			'comunidade.instagramSub' => 'Follow the latest crag releases, updates, and behind-the-scenes.',
 			'comunidade.linkedinTitulo' => 'PROJECT LINKEDIN',
 			'comunidade.linkedinSub' => 'Follow news, milestones, and institutional updates from Aresta.',
-			'comunidade.discordTitulo' => 'DEVELOPER DISCORD',
-			'comunidade.discordSub' => 'Chat with the team, follow the code, and help shape Aresta.',
 			'comunidade.githubTitulo' => 'ARESTA GITHUB',
 			'comunidade.githubSub' => 'Browse our open-source GitHub repositories.',
 			'comunidade.termosTitulo' => 'Terms of Use & Privacy',
@@ -1329,8 +1325,8 @@ extension on TranslationsEn {
 			'comunidade.iniciativaLivre' => 'An independent initiative for free outdoor climbing.',
 			'comunidade.termosModalHeader' => 'TERMS & PRIVACY',
 			'comunidade.politicaModalHeader' => 'PRIVACY POLICY',
-			'comunidade.timeConhecaSubtitulo' => 'EVERYONE WHO HAS BUILT ARESTA',
-			'comunidade.timeToqueFotoLinhaTempo' => 'Tap a photo to see their work and time in the project',
+			'comunidade.timeConhecaSubtitulo' => 'WHO MAINTAINS ARESTA',
+			'comunidade.timeToqueFotoLinhaTempo' => 'Tap a person to see their work and time in the project',
 			'comunidade.timePeriodoAtividade' => ({required Object inicio, required Object fim}) => 'In the project from ${inicio} to ${fim}',
 			'comunidade.timePeriodoAtePresente' => ({required Object inicio}) => 'In the project from ${inicio} to present',
 			'comunidade.timePresente' => 'present',
@@ -1339,8 +1335,8 @@ extension on TranslationsEn {
 			'comunidade.timeAreaDesign' => 'Design',
 			'comunidade.timeAreaMarketing' => 'Marketing',
 			'comunidade.timeAreaGrowth' => 'Growth',
-			'comunidade.timeOpenSourceTitulo' => 'ARESTA IS OPEN SOURCE',
-			'comunidade.timeOpenSourceCorpo' => 'Want to contribute? Hop into our Discord and send us a message!',
+			'comunidade.timeOutrosContribuidoresTitulo' => 'OTHER CONTRIBUTORS',
+			'comunidade.timeOutrosContribuidoresSubtitulo' => 'People who contributed in earlier stages of building Aresta.',
 			'comunidade.timeMantenedoresTitulo' => 'TOPO MAINTAINERS & AUTHORS',
 			'comunidade.timeMantenedoresSubtitulo' => 'Route-setters, authors, and local climbing associations who map, bolt, and care for the crags cataloged on Aresta.',
 			'comunidade.timeMantenedoresReivindicar' => 'Are you a topo author? Learn how to claim official review',
@@ -1583,10 +1579,10 @@ extension on TranslationsEn {
 			'perfil.erroExcluirConta' => 'Could not delete account right now.',
 			'perfil.dialogEditarTitulo' => 'Edit Profile',
 			'perfil.alterarFoto' => 'Change profile photo',
-			_ => null,
-		} ?? switch (path) {
 			'perfil.nomeAtletaLabel' => 'Climber name',
 			'perfil.privacidadeTitulo' => 'Data & Privacy',
+			_ => null,
+		} ?? switch (path) {
 			'perfil.privacidadeCorpo' => 'Your logbook is private. Grade votes, comments, and safety alerts use only your public ID without exposing personal data.',
 			'perfil.idPublicoLabel' => 'PUBLIC AUTHOR ID (NANOID)',
 			'perfil.copiarIdTooltip' => 'Copy public ID',

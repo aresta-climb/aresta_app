@@ -25,7 +25,6 @@ void main() {
     AppLogger.instance = AppLoggerFake();
     remoteConfig = criarRemoteConfigRealTeste(
       whatsappCommunityUrl: 'https://chat.whatsapp.com/JmxWeLSmGTT66AREtrKyjA',
-      discordCommunityUrl: 'https://discord.gg/NT9uSKJWYs',
     ).servico;
   });
 

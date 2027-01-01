@@ -33,6 +33,7 @@ class ResultadoEdicaoPerfil {
 /// e edição do perfil público (`DialogoEditarPerfil`), mantendo o widget declarativo (Dumb UI).
 class EdicaoPerfilViewModel extends ChangeNotifier {
   final Future<String?> Function()? _aoSelecionarNovaFoto;
+  final String? _clubePreservado;
 
   /// Indica se o diálogo está operando no modo obrigatório de 1º login sem perfil remoto.
   final bool modoOnboardingPrimeiroLogin;
@@ -40,9 +41,6 @@ class EdicaoPerfilViewModel extends ChangeNotifier {
   String _nomeDigitado;
   String? _fotoUrlExibida;
   bool _removerFoto = false;
-  late String _opcaoClubeSelecionada;
-  late String _clubeOutroDigitado;
-  String _filtroClube = '';
   String? _erroValidacao;
   bool _descartado = false;
 
@@ -70,19 +68,8 @@ class EdicaoPerfilViewModel extends ChangeNotifier {
            (fotoUrlInicial != null && fotoUrlInicial.trim().isNotEmpty)
            ? fotoUrlInicial.trim()
            : null,
-       _aoSelecionarNovaFoto = aoSelecionarNovaFoto {
-    final clubeLimpo = clubeInicial?.trim() ?? '';
-    if (clubeLimpo.isEmpty || clubeLimpo == opcaoNaoAssociado) {
-      _opcaoClubeSelecionada = opcaoNaoAssociado;
-      _clubeOutroDigitado = '';
-    } else if (catalogoClubesAssociacoesBrasil.contains(clubeLimpo)) {
-      _opcaoClubeSelecionada = clubeLimpo;
-      _clubeOutroDigitado = '';
-    } else {
-      _opcaoClubeSelecionada = opcaoOutroClube;
-      _clubeOutroDigitado = clubeLimpo;
-    }
-  }
+       _clubePreservado = normalizarClubeAssociacao(clubeInicial),
+       _aoSelecionarNovaFoto = aoSelecionarNovaFoto;
 
   /// Texto atual do nome esportivo em edição.
   String get nomeDigitado => _nomeDigitado;
@@ -100,33 +87,8 @@ class EdicaoPerfilViewModel extends ChangeNotifier {
   /// Indica se a ação de trocar foto está habilitada no contexto atual.
   bool get permiteAlterarFoto => _aoSelecionarNovaFoto != null;
 
-  /// Opção atualmente selecionada para clube/associação (`opcaoNaoAssociado`, item do catálogo ou `opcaoOutroClube`).
-  String get opcaoClubeSelecionada => _opcaoClubeSelecionada;
-
-  /// Texto livre digitado quando [opcaoClubeSelecionada] é [opcaoOutroClube].
-  String get clubeOutroDigitado => _clubeOutroDigitado;
-
-  /// Indica se o campo de texto personalizado para outro clube deve ser exibido.
-  bool get exibindoCampoOutroClube =>
-      _opcaoClubeSelecionada == opcaoOutroClube;
-
   /// Mensagem de erro de validação do nome público, quando presente.
   String? get erroValidacao => _erroValidacao;
-
-  /// Lista de opções de clubes filtradas pela busca, sempre iniciando por [opcaoNaoAssociado] e terminando em [opcaoOutroClube].
-  List<String> get opcoesClubeFiltradas {
-    final termo = _filtroClube.trim().toLowerCase();
-    final clubesFiltrados = termo.isEmpty
-        ? catalogoClubesAssociacoesBrasil
-        : catalogoClubesAssociacoesBrasil
-              .where((c) => c.toLowerCase().contains(termo))
-              .toList(growable: false);
-    return <String>[
-      opcaoNaoAssociado,
-      ...clubesFiltrados,
-      opcaoOutroClube,
-    ];
-  }
 
   /// Atualiza o texto digitado do nome, limpando erro de validação anterior quando houver.
   void definirNome(String valor) {
@@ -135,24 +97,6 @@ class EdicaoPerfilViewModel extends ChangeNotifier {
       _erroValidacao = null;
       _notificarSeAtivo();
     }
-  }
-
-  /// Atualiza o filtro de busca textual para a lista de clubes e associações.
-  void definirFiltroClube(String valor) {
-    _filtroClube = valor;
-    _notificarSeAtivo();
-  }
-
-  /// Seleciona uma opção do catálogo de clubes (`opcaoNaoAssociado`, clube listado ou `opcaoOutroClube`).
-  void selecionarOpcaoClube(String opcao) {
-    _opcaoClubeSelecionada = opcao;
-    _filtroClube = '';
-    _notificarSeAtivo();
-  }
-
-  /// Atualiza o nome livre do clube quando [opcaoOutroClube] está selecionada.
-  void definirClubeOutro(String valor) {
-    _clubeOutroDigitado = valor;
   }
 
   /// Remove a foto personalizada atual e volta para o avatar padrão do Aresta.
@@ -190,25 +134,11 @@ class EdicaoPerfilViewModel extends ChangeNotifier {
         ? limpo.substring(0, limiteCaracteresNomePublico)
         : limpo;
 
-    String? clubeResolvido;
-    if (_opcaoClubeSelecionada == opcaoNaoAssociado) {
-      clubeResolvido = null;
-    } else if (_opcaoClubeSelecionada == opcaoOutroClube) {
-      final outroLimpo = _clubeOutroDigitado.trim();
-      clubeResolvido = outroLimpo.isEmpty
-          ? null
-          : (outroLimpo.length > limiteCaracteresClubeAssociacao
-                ? outroLimpo.substring(0, limiteCaracteresClubeAssociacao)
-                : outroLimpo);
-    } else {
-      clubeResolvido = normalizarClubeAssociacao(_opcaoClubeSelecionada);
-    }
-
     return ResultadoEdicaoPerfil(
       nome: nomeTruncado,
       fotoUrl: _removerFoto ? null : _fotoUrlExibida,
       removerFoto: _removerFoto,
-      clubeAssociacao: clubeResolvido,
+      clubeAssociacao: _clubePreservado,
     );
   }
 }
