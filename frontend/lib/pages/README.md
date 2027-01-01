@@ -22,7 +22,7 @@ Este diretório contém as telas declarativas (Dumb UI / MVVM) do aplicativo, se
 | `MapaInterativoPage` | `mapa_interativo.dart` | Visualizador de croqui com pan/zoom, traçados vetoriais, bolhas de alerta sobre as vias, cartão de seleção e botão para subir na hierarquia de mapas (`MapaInterativoViewModel` + `AlertasMapaInterativoViewModel`). |
 | `QRScannerPage` | `qr_scanner.dart` | Leitura de QR Codes para deep links e sessões do Editor Desktop. |
 | `SettingsPage` | `configuracoes.dart` | Configuração de idioma (`CartaoPreferenciaIdioma`), tema, visibilidade das interações de perfil/caderneta e conexão com o Editor Desktop. |
-| `SobreTimePage` | `sobre_time.dart` | Exibição igualitária das pessoas contribuidoras sobre campo de estrelas em deriva lenta (`FundoCampoEstrelas`), com linha do tempo vertical animada (`PainelLinhaTempoContribuidor`) e seção de créditos reais aos mantenedores e autores de croquis (`SecaoCreditosMantenedoresCroqui`). |
+| `SobreTimePage` | `sobre_time.dart` | Exibição sóbria das pessoas atualmente ativas no projeto (`GradeContribuidores`), créditos reais aos mantenedores e autores de croquis (`SecaoCreditosMantenedoresCroqui`) e seção discreta de outros contribuidores ao final (`SecaoOutrosContribuidores`), com painel vertical de detalhes (`PainelLinhaTempoContribuidor`). |
 | `RegrasPicoPage` | `pico_subpages/regras_pico_page.dart` | Submenu de regras e recomendações do pico quando `Croqui.paginas.regras` contém múltiplas páginas. |
 | `ExplorarLocalPage` | `pico_subpages/explorar_local_page.dart` | Capa opcional, atalho para o Google Maps e páginas de `Croqui.paginas.explorar` (`SubpaginasPicoViewModel`). |
 | `ComunidadePicoPage` | `pico_subpages/comunidade_pico_page.dart` | Contatos locais e canais associados ao pico. |

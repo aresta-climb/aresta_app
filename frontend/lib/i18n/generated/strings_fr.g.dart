@@ -409,8 +409,6 @@ class _Translations$comunidade$fr extends Translations$comunidade$pt_BR {
 	@override String get instagramSub => 'Suivez les derniers topos publiés, les mises à jour et les coulisses de l\'application.';
 	@override String get linkedinTitulo => 'LINKEDIN DU PROJET';
 	@override String get linkedinSub => 'Suivez nos actualités, notre évolution et le côté institutionnel d\'Aresta.';
-	@override String get discordTitulo => 'DISCORD DES DÉVELOPPEURS';
-	@override String get discordSub => 'Discutez avec l\'équipe, suivez le code et contribuez à l\'avenir d\'Aresta.';
 	@override String get githubTitulo => 'GITHUB D\'ARESTA';
 	@override String get githubSub => 'Parcourez nos dépôts open source sur GitHub.';
 	@override String get termosTitulo => 'Conditions d\'utilisation et confidentialité';
@@ -419,8 +417,8 @@ class _Translations$comunidade$fr extends Translations$comunidade$pt_BR {
 	@override String get iniciativaLivre => 'Une initiative indépendante pour l\'escalade libre en plein air.';
 	@override String get termosModalHeader => 'CONDITIONS ET CONFIDENTIALITÉ';
 	@override String get politicaModalHeader => 'POLITIQUE DE CONFIDENTIALITÉ';
-	@override String get timeConhecaSubtitulo => 'TOUTES LES PERSONNES QUI ONT BÂTI ARESTA';
-	@override String get timeToqueFotoLinhaTempo => 'Touchez une photo pour découvrir sa contribution au projet';
+	@override String get timeConhecaSubtitulo => 'QUI MAINTIENT ARESTA';
+	@override String get timeToqueFotoLinhaTempo => 'Touchez une personne pour découvrir sa contribution au projet';
 	@override String timePeriodoAtividade({required Object inicio, required Object fim}) => 'Dans le projet de ${inicio} à ${fim}';
 	@override String timePeriodoAtePresente({required Object inicio}) => 'Dans le projet depuis ${inicio} jusqu\'à aujourd\'hui';
 	@override String get timePresente => 'aujourd\'hui';
@@ -429,8 +427,8 @@ class _Translations$comunidade$fr extends Translations$comunidade$pt_BR {
 	@override String get timeAreaDesign => 'Design';
 	@override String get timeAreaMarketing => 'Marketing';
 	@override String get timeAreaGrowth => 'Growth';
-	@override String get timeOpenSourceTitulo => 'ARESTA EST OPEN SOURCE';
-	@override String get timeOpenSourceCorpo => 'Envie de contribuer ? Rejoignez notre Discord et envoyez-nous un message !';
+	@override String get timeOutrosContribuidoresTitulo => 'AUTRES CONTRIBUTEURS';
+	@override String get timeOutrosContribuidoresSubtitulo => 'Personnes ayant contribué aux étapes précédentes de la construction d\'Aresta.';
 	@override String get timeMantenedoresTitulo => 'MAINTENEURS ET AUTEURS DE TOPOS';
 	@override String get timeMantenedoresSubtitulo => 'Ouvreurs, auteurs et associations locales qui cartographient, équipent et entretiennent les sites référencés sur Aresta.';
 	@override String get timeMantenedoresReivindicar => 'Vous êtes auteur d\'un topo ? Découvrez comment prendre en charge sa révision officielle';
@@ -1320,8 +1318,6 @@ extension on TranslationsFr {
 			'comunidade.instagramSub' => 'Suivez les derniers topos publiés, les mises à jour et les coulisses de l\'application.',
 			'comunidade.linkedinTitulo' => 'LINKEDIN DU PROJET',
 			'comunidade.linkedinSub' => 'Suivez nos actualités, notre évolution et le côté institutionnel d\'Aresta.',
-			'comunidade.discordTitulo' => 'DISCORD DES DÉVELOPPEURS',
-			'comunidade.discordSub' => 'Discutez avec l\'équipe, suivez le code et contribuez à l\'avenir d\'Aresta.',
 			'comunidade.githubTitulo' => 'GITHUB D\'ARESTA',
 			'comunidade.githubSub' => 'Parcourez nos dépôts open source sur GitHub.',
 			'comunidade.termosTitulo' => 'Conditions d\'utilisation et confidentialité',
@@ -1330,8 +1326,8 @@ extension on TranslationsFr {
 			'comunidade.iniciativaLivre' => 'Une initiative indépendante pour l\'escalade libre en plein air.',
 			'comunidade.termosModalHeader' => 'CONDITIONS ET CONFIDENTIALITÉ',
 			'comunidade.politicaModalHeader' => 'POLITIQUE DE CONFIDENTIALITÉ',
-			'comunidade.timeConhecaSubtitulo' => 'TOUTES LES PERSONNES QUI ONT BÂTI ARESTA',
-			'comunidade.timeToqueFotoLinhaTempo' => 'Touchez une photo pour découvrir sa contribution au projet',
+			'comunidade.timeConhecaSubtitulo' => 'QUI MAINTIENT ARESTA',
+			'comunidade.timeToqueFotoLinhaTempo' => 'Touchez une personne pour découvrir sa contribution au projet',
 			'comunidade.timePeriodoAtividade' => ({required Object inicio, required Object fim}) => 'Dans le projet de ${inicio} à ${fim}',
 			'comunidade.timePeriodoAtePresente' => ({required Object inicio}) => 'Dans le projet depuis ${inicio} jusqu\'à aujourd\'hui',
 			'comunidade.timePresente' => 'aujourd\'hui',
@@ -1340,8 +1336,8 @@ extension on TranslationsFr {
 			'comunidade.timeAreaDesign' => 'Design',
 			'comunidade.timeAreaMarketing' => 'Marketing',
 			'comunidade.timeAreaGrowth' => 'Growth',
-			'comunidade.timeOpenSourceTitulo' => 'ARESTA EST OPEN SOURCE',
-			'comunidade.timeOpenSourceCorpo' => 'Envie de contribuer ? Rejoignez notre Discord et envoyez-nous un message !',
+			'comunidade.timeOutrosContribuidoresTitulo' => 'AUTRES CONTRIBUTEURS',
+			'comunidade.timeOutrosContribuidoresSubtitulo' => 'Personnes ayant contribué aux étapes précédentes de la construction d\'Aresta.',
 			'comunidade.timeMantenedoresTitulo' => 'MAINTENEURS ET AUTEURS DE TOPOS',
 			'comunidade.timeMantenedoresSubtitulo' => 'Ouvreurs, auteurs et associations locales qui cartographient, équipent et entretiennent les sites référencés sur Aresta.',
 			'comunidade.timeMantenedoresReivindicar' => 'Vous êtes auteur d\'un topo ? Découvrez comment prendre en charge sa révision officielle',
@@ -1584,10 +1580,10 @@ extension on TranslationsFr {
 			'perfil.erroExcluirConta' => 'Impossible de supprimer le compte pour le moment.',
 			'perfil.dialogEditarTitulo' => 'Modifier le profil',
 			'perfil.alterarFoto' => 'Changer la photo de profil',
-			_ => null,
-		} ?? switch (path) {
 			'perfil.nomeAtletaLabel' => 'Nom du grimpeur',
 			'perfil.privacidadeTitulo' => 'Données et confidentialité',
+			_ => null,
+		} ?? switch (path) {
 			'perfil.privacidadeCorpo' => 'Votre carnet est privé. Votes de cotation, commentaires et alertes utilisent uniquement votre ID public, sans exposer vos données personnelles.',
 			'perfil.idPublicoLabel' => 'ID D\'AUTEUR PUBLIC (NANOID)',
 			'perfil.copiarIdTooltip' => 'Copier l\'ID public',

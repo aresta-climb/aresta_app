@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 
 import '../data/modelos/modelos_contribuicoes_time.dart';
 import '../i18n/generated/strings.g.dart';
@@ -13,17 +12,15 @@ import '../theme/cores_app.dart';
 import '../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../view/function_library/sobre_time_functions.dart';
 import '../view/view_models/sobre_time_view_model.dart';
-import '../widgets/fundo_campo_estrelas.dart';
 import '../widgets/navegacao/botao_voltar_com_retorno_inicio.dart';
 import '../widgets/sobre_time/grade_contribuidores.dart';
 import '../widgets/sobre_time/painel_linha_tempo_contribuidor.dart';
 import '../widgets/sobre_time/secao_creditos_mantenedores_croqui.dart';
+import '../widgets/sobre_time/secao_outros_contribuidores.dart';
 
-/// Página "Sobre o Time": todas as pessoas que já contribuíram com o Aresta e os
-/// mantenedores/autores de croquis, sobre o campo de estrelas com paralaxe e deriva lenta.
-///
-/// Orquestra entrada em cascata das seções, flutuação sutil dos avatares e abertura,
-/// fechamento e arrasto vertical interativo da linha do tempo.
+/// Página "Sobre o Time": exibição sóbria das pessoas atualmente ativas no projeto,
+/// créditos reais de mantenedores/autores de croquis e seção discreta de outros
+/// contribuidores ao final, com painel interativo de detalhes por pessoa.
 class SobreTimePage extends StatefulWidget {
   const SobreTimePage({super.key});
 
@@ -32,11 +29,8 @@ class SobreTimePage extends StatefulWidget {
 }
 
 class _SobreTimePageState extends State<SobreTimePage>
-    with TickerProviderStateMixin {
+    with SingleTickerProviderStateMixin {
   final SobreTimeViewModel _viewModel = SobreTimeViewModel();
-  final ScrollController _controladorRolagem = ScrollController();
-  final ValueNotifier<double> _deslocamentoScrollPx = ValueNotifier<double>(0.0);
-  final ValueNotifier<double> _faseFlutuacao = ValueNotifier<double>(0.0);
 
   late final AnimationController _controladorPainel = AnimationController(
     vsync: this,
@@ -44,27 +38,13 @@ class _SobreTimePageState extends State<SobreTimePage>
     reverseDuration: const Duration(milliseconds: 280),
   )..addStatusListener(_aoMudarStatusAnimacao);
 
-  late final AnimationController _controladorEntradaPagina = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 680),
-  );
-
-  late final Ticker _tickerFlutuacao = createTicker(
-    (decorrido) => _faseFlutuacao.value = decorrido.inMicroseconds / 1e6,
-  );
-
   MembroContribuidor? _membroEmExibicao;
-  bool _entradaDisparada = false;
-  bool _discordPressionado = false;
   NavegadorArvore? _controladorArvoreRegistrado;
   bool Function()? _interceptorAnterior;
 
   @override
   void initState() {
     super.initState();
-    _controladorRolagem.addListener(
-      () => _deslocamentoScrollPx.value = _controladorRolagem.offset,
-    );
     _viewModel.addListener(_sincronizarEstadoViewModel);
     _viewModel.carregar();
     _controladorArvoreRegistrado =
@@ -73,17 +53,6 @@ class _SobreTimePageState extends State<SobreTimePage>
     _interceptorAnterior = _controladorArvoreRegistrado?.onBackInterceptor;
     _controladorArvoreRegistrado?.onBackInterceptor =
         _viewModel.fecharLinhaTempo;
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final movimentoReduzido = MediaQuery.disableAnimationsOf(context);
-    if (movimentoReduzido && _tickerFlutuacao.isActive) {
-      _tickerFlutuacao.stop();
-    } else if (!movimentoReduzido && !_tickerFlutuacao.isActive) {
-      _tickerFlutuacao.start();
-    }
   }
 
   void _aoMudarStatusAnimacao(AnimationStatus status) {
@@ -98,15 +67,6 @@ class _SobreTimePageState extends State<SobreTimePage>
   void _sincronizarEstadoViewModel() {
     if (!mounted) return;
     final semAnimacao = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-
-    if (!_entradaDisparada && !_viewModel.carregando) {
-      _entradaDisparada = true;
-      if (semAnimacao) {
-        _controladorEntradaPagina.value = 1.0;
-      } else {
-        _controladorEntradaPagina.forward(from: 0.0);
-      }
-    }
 
     final selecionado = _viewModel.membroSelecionado;
     if (selecionado != null && selecionado != _membroEmExibicao) {
@@ -149,12 +109,7 @@ class _SobreTimePageState extends State<SobreTimePage>
       tree.onBackInterceptor = _interceptorAnterior;
     }
     _viewModel.removeListener(_sincronizarEstadoViewModel);
-    _tickerFlutuacao.dispose();
     _controladorPainel.dispose();
-    _controladorEntradaPagina.dispose();
-    _controladorRolagem.dispose();
-    _deslocamentoScrollPx.dispose();
-    _faseFlutuacao.dispose();
     _viewModel.dispose();
     super.dispose();
   }
@@ -199,11 +154,6 @@ class _SobreTimePageState extends State<SobreTimePage>
 
           return Stack(
             children: [
-              Positioned.fill(
-                child: FundoCampoEstrelas(
-                  deslocamentoScrollPx: _deslocamentoScrollPx,
-                ),
-              ),
               SafeArea(
                 child: Transform.scale(
                   scale: 1.0 - 0.055 * tCurva,
@@ -264,156 +214,49 @@ class _SobreTimePageState extends State<SobreTimePage>
     }
 
     return SingleChildScrollView(
-      controller: _controladorRolagem,
-      padding: const EdgeInsets.only(top: 20, bottom: 28),
+      padding: const EdgeInsets.only(top: 16, bottom: 28),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _EntradaSecaoPagina(
-            animacao: _controladorEntradaPagina,
-            inicio: 0.0,
-            fim: 0.45,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Text(
-                    t.comunidade.timeConhecaSubtitulo,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: cores.ashGrey,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w900,
-                    ),
+                Text(
+                  t.comunidade.timeConhecaSubtitulo,
+                  style: TextStyle(
+                    color: cores.dryMoss,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
-                const SizedBox(height: 6),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Text(
-                    t.comunidade.timeToqueFotoLinhaTempo,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: cores.ashGrey, fontSize: 11.5),
-                  ),
+                const SizedBox(height: 4),
+                Text(
+                  t.comunidade.timeToqueFotoLinhaTempo,
+                  style: TextStyle(color: cores.ashGrey, fontSize: 12),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 28),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: GradeContribuidores(
-              membros: _viewModel.membros,
-              membroSelecionadoId: _viewModel.membroSelecionado?.id,
-              animacaoEntrada: _controladorEntradaPagina,
-              faseFlutuacao: _faseFlutuacao,
-              aoTocarMembro: _viewModel.selecionarMembro,
-            ),
-          ),
-          const SizedBox(height: 32),
-          _EntradaSecaoPagina(
-            animacao: _controladorEntradaPagina,
-            inicio: 0.26,
-            fim: 0.82,
-            child: SecaoCreditosMantenedoresCroqui(
-              creditos: _viewModel.creditosCroquis,
-              aoAbrirLink: abrirLinkSobreTime,
-            ),
+          const SizedBox(height: 12),
+          GradeContribuidores(
+            membros: _viewModel.membrosAtivos,
+            membroSelecionadoId: _viewModel.membroSelecionado?.id,
+            aoTocarMembro: _viewModel.selecionarMembro,
           ),
           const SizedBox(height: 20),
-          _EntradaSecaoPagina(
-            animacao: _controladorEntradaPagina,
-            inicio: 0.42,
-            fim: 1.0,
-            child: AnimatedScale(
-              scale: _discordPressionado ? 0.97 : 1.0,
-              duration: const Duration(milliseconds: 160),
-              curve: Curves.easeOutBack,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Material(
-                  color: cores.darkPine.withValues(alpha: 0.90),
-                  borderRadius: BorderRadius.circular(24),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(24),
-                    onHighlightChanged: (ativo) =>
-                        setState(() => _discordPressionado = ativo),
-                    onTap: () => abrirLinkSobreTime(
-                      _viewModel.urlComunidadeDiscord,
-                      'Discord',
-                    ),
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(24),
-                        border: Border.all(color: cores.graniteEdge),
-                      ),
-                      child: Column(
-                        children: [
-                          Text(
-                            t.comunidade.timeOpenSourceTitulo,
-                            style: TextStyle(
-                              color: cores.dryMoss,
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            t.comunidade.timeOpenSourceCorpo,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: cores.ashGrey,
-                              fontSize: 12,
-                              height: 1.4,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+          SecaoCreditosMantenedoresCroqui(
+            creditos: _viewModel.creditosCroquis,
+            aoAbrirLink: abrirLinkSobreTime,
+          ),
+          const SizedBox(height: 20),
+          SecaoOutrosContribuidores(
+            membros: _viewModel.outrosContribuidores,
+            aoTocarMembro: _viewModel.selecionarMembro,
           ),
         ],
       ),
-    );
-  }
-}
-
-class _EntradaSecaoPagina extends StatelessWidget {
-  final Animation<double> animacao;
-  final double inicio;
-  final double fim;
-  final Widget child;
-
-  const _EntradaSecaoPagina({
-    required this.animacao,
-    required this.inicio,
-    required this.fim,
-    required this.child,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: animacao,
-      child: child,
-      builder: (context, filho) {
-        final t = Interval(
-          inicio,
-          fim,
-          curve: Curves.easeOutCubic,
-        ).transform(animacao.value.clamp(0.0, 1.0));
-        return Opacity(
-          opacity: t,
-          child: Transform.translate(
-            offset: Offset(0, (1.0 - t) * 20.0),
-            child: filho,
-          ),
-        );
-      },
     );
   }
 }

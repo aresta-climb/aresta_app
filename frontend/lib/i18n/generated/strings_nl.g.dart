@@ -409,8 +409,6 @@ class _Translations$comunidade$nl extends Translations$comunidade$pt_BR {
 	@override String get instagramSub => 'Volg het laatste nieuws, updates en een kijkje achter de schermen.';
 	@override String get linkedinTitulo => 'PROJECT LINKEDIN';
 	@override String get linkedinSub => 'Volg nieuws, groei en mijlpalen van Aresta.';
-	@override String get discordTitulo => 'DEVELOPER DISCORD';
-	@override String get discordSub => 'Praat met het team, volg de code en bouw mee aan Aresta.';
 	@override String get githubTitulo => 'ARESTA GITHUB';
 	@override String get githubSub => 'Bekijk onze open-source repositories op GitHub.';
 	@override String get termosTitulo => 'Gebruiksvoorwaarden & Privacy';
@@ -419,8 +417,8 @@ class _Translations$comunidade$nl extends Translations$comunidade$pt_BR {
 	@override String get iniciativaLivre => 'Een onafhankelijk initiatief voor vrij buitenklimmen.';
 	@override String get termosModalHeader => 'VOORWAARDEN & PRIVACY';
 	@override String get politicaModalHeader => 'PRIVACYBELEID';
-	@override String get timeConhecaSubtitulo => 'IEDEREEN DIE ARESTA HEEFT GEBOUWD';
-	@override String get timeToqueFotoLinhaTempo => 'Tik op een foto om hun bijdrage en tijd in het project te zien';
+	@override String get timeConhecaSubtitulo => 'WIE ARESTA ONDERHOUDT';
+	@override String get timeToqueFotoLinhaTempo => 'Tik op iemand om hun bijdrage en tijd in het project te zien';
 	@override String timePeriodoAtividade({required Object inicio, required Object fim}) => 'In het project van ${inicio} tot ${fim}';
 	@override String timePeriodoAtePresente({required Object inicio}) => 'In het project sinds ${inicio} tot heden';
 	@override String get timePresente => 'heden';
@@ -429,8 +427,8 @@ class _Translations$comunidade$nl extends Translations$comunidade$pt_BR {
 	@override String get timeAreaDesign => 'Ontwerp';
 	@override String get timeAreaMarketing => 'Marketing';
 	@override String get timeAreaGrowth => 'Growth';
-	@override String get timeOpenSourceTitulo => 'ARESTA IS OPEN SOURCE';
-	@override String get timeOpenSourceCorpo => 'Wil je bijdragen? Kom naar onze Discord en stuur ons een bericht!';
+	@override String get timeOutrosContribuidoresTitulo => 'ANDERE BIJDRAGERS';
+	@override String get timeOutrosContribuidoresSubtitulo => 'Mensen die in eerdere fasen hebben bijgedragen aan de bouw van Aresta.';
 	@override String get timeMantenedoresTitulo => 'TOPO-BEHEERDERS & AUTEURS';
 	@override String get timeMantenedoresSubtitulo => 'Routebouwers, auteurs en lokale klimverenigingen die de gebieden in Aresta in kaart brengen, behaken en onderhouden.';
 	@override String get timeMantenedoresReivindicar => 'Ben jij auteur van een topo? Lees hoe je het officiële beheer claimt';
@@ -1320,8 +1318,6 @@ extension on TranslationsNl {
 			'comunidade.instagramSub' => 'Volg het laatste nieuws, updates en een kijkje achter de schermen.',
 			'comunidade.linkedinTitulo' => 'PROJECT LINKEDIN',
 			'comunidade.linkedinSub' => 'Volg nieuws, groei en mijlpalen van Aresta.',
-			'comunidade.discordTitulo' => 'DEVELOPER DISCORD',
-			'comunidade.discordSub' => 'Praat met het team, volg de code en bouw mee aan Aresta.',
 			'comunidade.githubTitulo' => 'ARESTA GITHUB',
 			'comunidade.githubSub' => 'Bekijk onze open-source repositories op GitHub.',
 			'comunidade.termosTitulo' => 'Gebruiksvoorwaarden & Privacy',
@@ -1330,8 +1326,8 @@ extension on TranslationsNl {
 			'comunidade.iniciativaLivre' => 'Een onafhankelijk initiatief voor vrij buitenklimmen.',
 			'comunidade.termosModalHeader' => 'VOORWAARDEN & PRIVACY',
 			'comunidade.politicaModalHeader' => 'PRIVACYBELEID',
-			'comunidade.timeConhecaSubtitulo' => 'IEDEREEN DIE ARESTA HEEFT GEBOUWD',
-			'comunidade.timeToqueFotoLinhaTempo' => 'Tik op een foto om hun bijdrage en tijd in het project te zien',
+			'comunidade.timeConhecaSubtitulo' => 'WIE ARESTA ONDERHOUDT',
+			'comunidade.timeToqueFotoLinhaTempo' => 'Tik op iemand om hun bijdrage en tijd in het project te zien',
 			'comunidade.timePeriodoAtividade' => ({required Object inicio, required Object fim}) => 'In het project van ${inicio} tot ${fim}',
 			'comunidade.timePeriodoAtePresente' => ({required Object inicio}) => 'In het project sinds ${inicio} tot heden',
 			'comunidade.timePresente' => 'heden',
@@ -1340,8 +1336,8 @@ extension on TranslationsNl {
 			'comunidade.timeAreaDesign' => 'Ontwerp',
 			'comunidade.timeAreaMarketing' => 'Marketing',
 			'comunidade.timeAreaGrowth' => 'Growth',
-			'comunidade.timeOpenSourceTitulo' => 'ARESTA IS OPEN SOURCE',
-			'comunidade.timeOpenSourceCorpo' => 'Wil je bijdragen? Kom naar onze Discord en stuur ons een bericht!',
+			'comunidade.timeOutrosContribuidoresTitulo' => 'ANDERE BIJDRAGERS',
+			'comunidade.timeOutrosContribuidoresSubtitulo' => 'Mensen die in eerdere fasen hebben bijgedragen aan de bouw van Aresta.',
 			'comunidade.timeMantenedoresTitulo' => 'TOPO-BEHEERDERS & AUTEURS',
 			'comunidade.timeMantenedoresSubtitulo' => 'Routebouwers, auteurs en lokale klimverenigingen die de gebieden in Aresta in kaart brengen, behaken en onderhouden.',
 			'comunidade.timeMantenedoresReivindicar' => 'Ben jij auteur van een topo? Lees hoe je het officiële beheer claimt',
@@ -1584,10 +1580,10 @@ extension on TranslationsNl {
 			'perfil.erroExcluirConta' => 'Account kan momenteel niet worden verwijderd.',
 			'perfil.dialogEditarTitulo' => 'Profiel bewerken',
 			'perfil.alterarFoto' => 'Profielfoto wijzigen',
-			_ => null,
-		} ?? switch (path) {
 			'perfil.nomeAtletaLabel' => 'Naam van de klimmer',
 			'perfil.privacidadeTitulo' => 'Gegevens & Privacy',
+			_ => null,
+		} ?? switch (path) {
 			'perfil.privacidadeCorpo' => 'Je logboek is privé. Graadstemmen, opmerkingen en waarschuwingen gebruiken alleen je openbare ID, zonder persoonlijke gegevens te tonen.',
 			'perfil.idPublicoLabel' => 'OPENBARE AUTEURS-ID (NANOID)',
 			'perfil.copiarIdTooltip' => 'Openbare ID kopiëren',

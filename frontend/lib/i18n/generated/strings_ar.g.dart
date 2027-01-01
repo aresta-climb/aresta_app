@@ -461,8 +461,6 @@ class _Translations$comunidade$ar extends Translations$comunidade$pt_BR {
 	@override String get instagramSub => 'تابع أحدث المواقع والتحديثات وكواليس التطبيق.';
 	@override String get linkedinTitulo => 'صفحة LinkedIn للمشروع';
 	@override String get linkedinSub => 'تابع الأخبار ونمونا والتحديثات المؤسسية لمشروع Aresta.';
-	@override String get discordTitulo => 'خادم Discord للمطورين';
-	@override String get discordSub => 'تواصل مع الفريق وتابع الشيفرة البرمجية وساهم في مستقبل Aresta.';
 	@override String get githubTitulo => 'مستودعات GitHub لـ Aresta';
 	@override String get githubSub => 'تصفح مستودعاتنا مفتوحة المصدر على GitHub.';
 	@override String get termosTitulo => 'شروط الاستخدام والخصوصية';
@@ -471,8 +469,8 @@ class _Translations$comunidade$ar extends Translations$comunidade$pt_BR {
 	@override String get iniciativaLivre => 'مبادرة مستقلة من أجل التسلق الحر في الطبيعة.';
 	@override String get termosModalHeader => 'الشروط والخصوصية';
 	@override String get politicaModalHeader => 'سياسة الخصوصية';
-	@override String get timeConhecaSubtitulo => 'كل من ساهم في بناء Aresta';
-	@override String get timeToqueFotoLinhaTempo => 'انقر على أي صورة للتعرف على مساهمته في المشروع';
+	@override String get timeConhecaSubtitulo => 'فريق صيانة Aresta';
+	@override String get timeToqueFotoLinhaTempo => 'انقر على أي شخص للتعرف على مساهمته في المشروع';
 	@override String timePeriodoAtividade({required Object inicio, required Object fim}) => 'في المشروع من ${inicio} إلى ${fim}';
 	@override String timePeriodoAtePresente({required Object inicio}) => 'في المشروع منذ ${inicio} حتى الآن';
 	@override String get timePresente => 'الوقت الحاضر';
@@ -481,8 +479,8 @@ class _Translations$comunidade$ar extends Translations$comunidade$pt_BR {
 	@override String get timeAreaDesign => 'التصميم';
 	@override String get timeAreaMarketing => 'التسويق';
 	@override String get timeAreaGrowth => 'النمو';
-	@override String get timeOpenSourceTitulo => 'تطبيق Aresta مفتوح المصدر';
-	@override String get timeOpenSourceCorpo => 'هل ترغب في المساهمة؟ انضم إلى خادم Discord الخاص بنا وأرسل لنا رسالة!';
+	@override String get timeOutrosContribuidoresTitulo => 'مساهمون آخرون';
+	@override String get timeOutrosContribuidoresSubtitulo => 'أشخاص ساهموا في مراحل سابقة من بناء Aresta.';
 	@override String get timeMantenedoresTitulo => 'مشرفو ومؤلفو مخططات التسلق';
 	@override String get timeMantenedoresSubtitulo => 'فاتحو المسارات والمؤلفون وجمعيات التسلق المحلية الذين يرسمون ويجهّزون ويرعون مواقع التسلق المدرجة في Aresta.';
 	@override String get timeMantenedoresReivindicar => 'هل أنت مؤلف مخطط تسلق؟ تعرّف على كيفية تولّي المراجعة الرسمية';
@@ -1376,8 +1374,6 @@ extension on TranslationsAr {
 			'comunidade.instagramSub' => 'تابع أحدث المواقع والتحديثات وكواليس التطبيق.',
 			'comunidade.linkedinTitulo' => 'صفحة LinkedIn للمشروع',
 			'comunidade.linkedinSub' => 'تابع الأخبار ونمونا والتحديثات المؤسسية لمشروع Aresta.',
-			'comunidade.discordTitulo' => 'خادم Discord للمطورين',
-			'comunidade.discordSub' => 'تواصل مع الفريق وتابع الشيفرة البرمجية وساهم في مستقبل Aresta.',
 			'comunidade.githubTitulo' => 'مستودعات GitHub لـ Aresta',
 			'comunidade.githubSub' => 'تصفح مستودعاتنا مفتوحة المصدر على GitHub.',
 			'comunidade.termosTitulo' => 'شروط الاستخدام والخصوصية',
@@ -1386,8 +1382,8 @@ extension on TranslationsAr {
 			'comunidade.iniciativaLivre' => 'مبادرة مستقلة من أجل التسلق الحر في الطبيعة.',
 			'comunidade.termosModalHeader' => 'الشروط والخصوصية',
 			'comunidade.politicaModalHeader' => 'سياسة الخصوصية',
-			'comunidade.timeConhecaSubtitulo' => 'كل من ساهم في بناء Aresta',
-			'comunidade.timeToqueFotoLinhaTempo' => 'انقر على أي صورة للتعرف على مساهمته في المشروع',
+			'comunidade.timeConhecaSubtitulo' => 'فريق صيانة Aresta',
+			'comunidade.timeToqueFotoLinhaTempo' => 'انقر على أي شخص للتعرف على مساهمته في المشروع',
 			'comunidade.timePeriodoAtividade' => ({required Object inicio, required Object fim}) => 'في المشروع من ${inicio} إلى ${fim}',
 			'comunidade.timePeriodoAtePresente' => ({required Object inicio}) => 'في المشروع منذ ${inicio} حتى الآن',
 			'comunidade.timePresente' => 'الوقت الحاضر',
@@ -1396,8 +1392,8 @@ extension on TranslationsAr {
 			'comunidade.timeAreaDesign' => 'التصميم',
 			'comunidade.timeAreaMarketing' => 'التسويق',
 			'comunidade.timeAreaGrowth' => 'النمو',
-			'comunidade.timeOpenSourceTitulo' => 'تطبيق Aresta مفتوح المصدر',
-			'comunidade.timeOpenSourceCorpo' => 'هل ترغب في المساهمة؟ انضم إلى خادم Discord الخاص بنا وأرسل لنا رسالة!',
+			'comunidade.timeOutrosContribuidoresTitulo' => 'مساهمون آخرون',
+			'comunidade.timeOutrosContribuidoresSubtitulo' => 'أشخاص ساهموا في مراحل سابقة من بناء Aresta.',
 			'comunidade.timeMantenedoresTitulo' => 'مشرفو ومؤلفو مخططات التسلق',
 			'comunidade.timeMantenedoresSubtitulo' => 'فاتحو المسارات والمؤلفون وجمعيات التسلق المحلية الذين يرسمون ويجهّزون ويرعون مواقع التسلق المدرجة في Aresta.',
 			'comunidade.timeMantenedoresReivindicar' => 'هل أنت مؤلف مخطط تسلق؟ تعرّف على كيفية تولّي المراجعة الرسمية',
@@ -1640,10 +1636,10 @@ extension on TranslationsAr {
 			'perfil.erroExcluirConta' => 'تعذّر حذف الحساب في الوقت الحالي.',
 			'perfil.dialogEditarTitulo' => 'تعديل الملف الشخصي',
 			'perfil.alterarFoto' => 'تغيير صورة الملف الشخصي',
-			_ => null,
-		} ?? switch (path) {
 			'perfil.nomeAtletaLabel' => 'اسم المتسلق',
 			'perfil.privacidadeTitulo' => 'البيانات والخصوصية',
+			_ => null,
+		} ?? switch (path) {
 			'perfil.privacidadeCorpo' => 'سجل تسلقك خاص تمامًا. تستخدم الأصوات والتعليقات والتنبيهات معرّفك العام فقط دون كشف بيانات شخصية.',
 			'perfil.idPublicoLabel' => 'معرّف المؤلف العام (NANOID)',
 			'perfil.copiarIdTooltip' => 'نسخ المعرّف العام',

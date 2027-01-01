@@ -37,10 +37,6 @@ void main() {
           remoteConfigFake.padroesConfigurados['whatsapp_community_url'],
           NetworkConstants.kDefaultWhatsappCommunityUrl,
         );
-        expect(
-          remoteConfigFake.padroesConfigurados['discord_community_url'],
-          NetworkConstants.kDefaultDiscordCommunityUrl,
-        );
 
         // 2. setConfigSettings chamado com intervalo saudável de cache (12 horas)
         final settings = remoteConfigFake.configuracoesAplicadas;
@@ -229,15 +225,6 @@ void main() {
       );
     });
 
-    test('Acessar discordCommunityUrl retorna valor configurado no Remote Config', () {
-      remoteConfigFake.valoresRemotos['discord_community_url'] =
-          'https://discord.gg/custom';
-      expect(
-        RemoteConfigService.instance.discordCommunityUrl,
-        'https://discord.gg/custom',
-      );
-    });
-
     test('Acessar supabaseUrl e supabaseAnonKey valida estritamente https em domínios *.supabase.co e *.arestaclimb.com rejeitando hosts externos', () {
       final mockLogger = AppLoggerFake();
       AppLogger.instance = mockLogger;
@@ -338,10 +325,6 @@ void main() {
         RemoteConfigService.instance.whatsappCommunityUrl,
         NetworkConstants.kDefaultWhatsappCommunityUrl,
       );
-      expect(
-        RemoteConfigService.instance.discordCommunityUrl,
-        NetworkConstants.kDefaultDiscordCommunityUrl,
-      );
     });
 
     test('Getters tratam exceções retornando valores padrão seguros', () {
@@ -365,10 +348,6 @@ void main() {
       expect(
         RemoteConfigService.instance.whatsappCommunityUrl,
         NetworkConstants.kDefaultWhatsappCommunityUrl,
-      );
-      expect(
-        RemoteConfigService.instance.discordCommunityUrl,
-        NetworkConstants.kDefaultDiscordCommunityUrl,
       );
     });
   });
@@ -423,10 +402,6 @@ void main() {
         expect(
           RemoteConfigService.instance.whatsappCommunityUrl,
           NetworkConstants.kDefaultWhatsappCommunityUrl,
-        );
-        expect(
-          RemoteConfigService.instance.discordCommunityUrl,
-          NetworkConstants.kDefaultDiscordCommunityUrl,
         );
         expect(
           RemoteConfigService.instance.officialServerUrl,

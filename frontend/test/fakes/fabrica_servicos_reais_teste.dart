@@ -60,7 +60,6 @@ criarRemoteConfigRealTeste({
   int recommendedVersion = 0,
   String storeUrlIos = '',
   String? whatsappCommunityUrl,
-  String? discordCommunityUrl,
   String? servingBaseUrl,
   String? feedbackEdgeFunctionUrl,
   String? supabaseUrl,
@@ -76,8 +75,6 @@ criarRemoteConfigRealTeste({
     'store_url_ios': storeUrlIos,
     'whatsapp_community_url':
         whatsappCommunityUrl ?? NetworkConstants.kDefaultWhatsappCommunityUrl,
-    'discord_community_url':
-        discordCommunityUrl ?? NetworkConstants.kDefaultDiscordCommunityUrl,
     'serving_base_url':
         servingBaseUrl ?? NetworkConstants.kDefaultServingBaseUrl,
     'feedback_edge_function_url':
