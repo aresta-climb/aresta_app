@@ -545,6 +545,8 @@ class _Translations$feedback$it extends Translations$feedback$pt_BR {
 	@override String get hintDescricao => 'Descrivi il problema o il suggerimento...';
 	@override String get avisoPublico => 'Feedback pubblico. Nessun dato personale viene esposto.';
 	@override String get enviarBtn => 'Invia';
+	@override String get navegar => 'Naviga';
+	@override String get desenhar => 'Disegna';
 	@override String get recebidoObrigado => 'Feedback ricevuto! Grazie mille per aiutare a migliorare l\'app.';
 	@override String get indisponivelSemAtestacao => 'Verifica automatica non disponibile su questo sistema Android modificato. Invia la tua segnalazione tramite i nostri canali comunitari (WhatsApp o GitHub)!';
 }
@@ -1428,6 +1430,8 @@ extension on TranslationsIt {
 			'feedback.hintDescricao' => 'Descrivi il problema o il suggerimento...',
 			'feedback.avisoPublico' => 'Feedback pubblico. Nessun dato personale viene esposto.',
 			'feedback.enviarBtn' => 'Invia',
+			'feedback.navegar' => 'Naviga',
+			'feedback.desenhar' => 'Disegna',
 			'feedback.recebidoObrigado' => 'Feedback ricevuto! Grazie mille per aiutare a migliorare l\'app.',
 			'feedback.indisponivelSemAtestacao' => 'Verifica automatica non disponibile su questo sistema Android modificato. Invia la tua segnalazione tramite i nostri canali comunitari (WhatsApp o GitHub)!',
 			'home.configuracoesTooltip' => 'Impostazioni',
@@ -1578,10 +1582,10 @@ extension on TranslationsIt {
 			'perfil.alterarFoto' => 'Cambia foto profilo',
 			'perfil.nomeAtletaLabel' => 'Nome dell\'arrampicatore',
 			'perfil.privacidadeTitulo' => 'Dati e privacy',
-			'perfil.privacidadeCorpo' => 'Il tuo diario è privato. Voti sul grado, commenti e segnalazioni usano solo il tuo ID pubblico, senza esporre dati personali.',
-			'perfil.idPublicoLabel' => 'ID AUTORE PUBBLICO (NANOID)',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.privacidadeCorpo' => 'Il tuo diario è privato. Voti sul grado, commenti e segnalazioni usano solo il tuo ID pubblico, senza esporre dati personali.',
+			'perfil.idPublicoLabel' => 'ID AUTORE PUBBLICO (NANOID)',
 			'perfil.copiarIdTooltip' => 'Copia ID pubblico',
 			'perfil.sairPergunta' => 'Vuoi davvero uscire?',
 			'perfil.sairCorpo' => 'Il tuo diario e la cronologia restano salvati in sicurezza nel tuo account e torneranno al prossimo accesso. I croqui salvati offline rimangono disponibili su questo dispositivo.',

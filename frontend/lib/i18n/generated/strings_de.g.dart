@@ -545,6 +545,8 @@ class _Translations$feedback$de extends Translations$feedback$pt_BR {
 	@override String get hintDescricao => 'Problem oder Vorschlag beschreiben...';
 	@override String get avisoPublico => 'Öffentliches Feedback. Es werden keine persönlichen Daten veröffentlicht.';
 	@override String get enviarBtn => 'Senden';
+	@override String get navegar => 'Navigieren';
+	@override String get desenhar => 'Zeichnen';
 	@override String get recebidoObrigado => 'Feedback erhalten! Vielen Dank für deine Hilfe zur Verbesserung der App.';
 	@override String get indisponivelSemAtestacao => 'Automatische Überprüfung auf diesem angepassten Android-System nicht verfügbar. Bitte sende deinen Bericht über unsere Community-Kanäle (WhatsApp oder GitHub)!';
 }
@@ -1428,6 +1430,8 @@ extension on TranslationsDe {
 			'feedback.hintDescricao' => 'Problem oder Vorschlag beschreiben...',
 			'feedback.avisoPublico' => 'Öffentliches Feedback. Es werden keine persönlichen Daten veröffentlicht.',
 			'feedback.enviarBtn' => 'Senden',
+			'feedback.navegar' => 'Navigieren',
+			'feedback.desenhar' => 'Zeichnen',
 			'feedback.recebidoObrigado' => 'Feedback erhalten! Vielen Dank für deine Hilfe zur Verbesserung der App.',
 			'feedback.indisponivelSemAtestacao' => 'Automatische Überprüfung auf diesem angepassten Android-System nicht verfügbar. Bitte sende deinen Bericht über unsere Community-Kanäle (WhatsApp oder GitHub)!',
 			'home.configuracoesTooltip' => 'Einstellungen',
@@ -1578,10 +1582,10 @@ extension on TranslationsDe {
 			'perfil.alterarFoto' => 'Profilbild ändern',
 			'perfil.nomeAtletaLabel' => 'Name des Kletterers',
 			'perfil.privacidadeTitulo' => 'Daten & Datenschutz',
-			'perfil.privacidadeCorpo' => 'Dein Tourenbuch bleibt privat. Gradstimmen, Kommentare und Warnungen nutzen nur deine öffentliche ID, ohne persönliche Daten offenzulegen.',
-			'perfil.idPublicoLabel' => 'ÖFFENTLICHE AUTOR-ID (NANOID)',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.privacidadeCorpo' => 'Dein Tourenbuch bleibt privat. Gradstimmen, Kommentare und Warnungen nutzen nur deine öffentliche ID, ohne persönliche Daten offenzulegen.',
+			'perfil.idPublicoLabel' => 'ÖFFENTLICHE AUTOR-ID (NANOID)',
 			'perfil.copiarIdTooltip' => 'Öffentliche ID kopieren',
 			'perfil.sairPergunta' => 'Wirklich abmelden?',
 			'perfil.sairCorpo' => 'Dein Tourenbuch und Verlauf bleiben sicher in deinem Konto gespeichert und stehen beim nächsten Anmelden wieder bereit. Offline gespeicherte Topos bleiben auf diesem Gerät verfügbar.',

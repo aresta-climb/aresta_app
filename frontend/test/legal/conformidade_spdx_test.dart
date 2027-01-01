@@ -48,7 +48,12 @@ Directory obterDiretorioFrontend() {
 /// Coleta recursivamente todos os arquivos `.dart` de autoria do projeto.
 List<File> coletarArquivosDartDeAutoria(Directory diretorioRaiz) {
   final List<File> arquivosValidos = <File>[];
-  final List<String> pastasParaInspecionar = <String>['lib', 'test', 'tool'];
+  final List<String> pastasParaInspecionar = <String>[
+    'lib',
+    'test',
+    'tool',
+    'integration_test',
+  ];
 
   for (final String pasta in pastasParaInspecionar) {
     final Directory diretorio = Directory('${diretorioRaiz.path}/$pasta');

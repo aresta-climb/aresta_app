@@ -238,7 +238,7 @@ criarAutenticacaoRealTeste({
     clienteSupabase: clienteSupabase,
     obterAnonKeySupabase: () => 'anon-key-teste-deterministica',
     aoLimparInteracoesLocais: aoLimparInteracoesLocais ?? () async {},
-    obterCodigoIdiomaAtual: obterCodigoIdiomaAtual ?? () => 'pt-BR',
+    obterCodigoIdiomaAtual: obterCodigoIdiomaAtual,
   );
 
   if (instalarComoInstanciaGlobal) {

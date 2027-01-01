@@ -36,6 +36,13 @@ jobs:
           flutter pub get
           flutter analyze --fatal-infos --fatal-warnings
 
+      - name: Validar Fichas de Loja (9 Idiomas)
+        working-directory: ./frontend
+        run: dart run tool/release_tools/validador_lojas_e_release_notes.dart validar-fichas --dir-metadados ../lojas/metadados
+
+      - name: Executar Testes do Publicador Google Play (Python)
+        run: python3 -m unittest frontend/tool/release_tools/publicar_fichas_google_play_test.py -v
+
       - name: Executar Suíte de Testes e Gate de Cobertura 100%
         working-directory: ./frontend
         run: |

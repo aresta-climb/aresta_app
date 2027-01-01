@@ -597,6 +597,8 @@ class _Translations$feedback$ar extends Translations$feedback$pt_BR {
 	@override String get hintDescricao => 'صِف المشكلة أو الاقتراح...';
 	@override String get avisoPublico => 'ملاحظة عامة. لا يتم كشف أي بيانات شخصية.';
 	@override String get enviarBtn => 'إرسال';
+	@override String get navegar => 'تصفّح';
+	@override String get desenhar => 'رسم';
 	@override String get recebidoObrigado => 'تم استلام ملاحظتك! شكرًا جزيلًا لمساعدتنا في تحسين التطبيق.';
 	@override String get indisponivelSemAtestacao => 'التحقق التلقائي غير متاح على نظام Android المعدّل هذا. أرسل بلاغك عبر قنوات مجتمعنا (WhatsApp أو GitHub)!';
 }
@@ -1484,6 +1486,8 @@ extension on TranslationsAr {
 			'feedback.hintDescricao' => 'صِف المشكلة أو الاقتراح...',
 			'feedback.avisoPublico' => 'ملاحظة عامة. لا يتم كشف أي بيانات شخصية.',
 			'feedback.enviarBtn' => 'إرسال',
+			'feedback.navegar' => 'تصفّح',
+			'feedback.desenhar' => 'رسم',
 			'feedback.recebidoObrigado' => 'تم استلام ملاحظتك! شكرًا جزيلًا لمساعدتنا في تحسين التطبيق.',
 			'feedback.indisponivelSemAtestacao' => 'التحقق التلقائي غير متاح على نظام Android المعدّل هذا. أرسل بلاغك عبر قنوات مجتمعنا (WhatsApp أو GitHub)!',
 			'home.configuracoesTooltip' => 'الإعدادات',
@@ -1634,10 +1638,10 @@ extension on TranslationsAr {
 			'perfil.alterarFoto' => 'تغيير صورة الملف الشخصي',
 			'perfil.nomeAtletaLabel' => 'اسم المتسلق',
 			'perfil.privacidadeTitulo' => 'البيانات والخصوصية',
-			'perfil.privacidadeCorpo' => 'سجل تسلقك خاص تمامًا. تستخدم الأصوات والتعليقات والتنبيهات معرّفك العام فقط دون كشف بيانات شخصية.',
-			'perfil.idPublicoLabel' => 'معرّف المؤلف العام (NANOID)',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.privacidadeCorpo' => 'سجل تسلقك خاص تمامًا. تستخدم الأصوات والتعليقات والتنبيهات معرّفك العام فقط دون كشف بيانات شخصية.',
+			'perfil.idPublicoLabel' => 'معرّف المؤلف العام (NANOID)',
 			'perfil.copiarIdTooltip' => 'نسخ المعرّف العام',
 			'perfil.sairPergunta' => 'هل تريد تسجيل الخروج من حسابك؟',
 			'perfil.sairCorpo' => 'يبقى سجل التسلق وتاريخ صعوداتك محفوظَين بأمان في حسابك ويعودان عند تسجيل الدخول مجددًا. وتبقى الكروكيات المحفوظة دون اتصال متاحة على هذا الجهاز.',

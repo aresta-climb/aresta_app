@@ -4,6 +4,8 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:frontend/services/firebase/app_logger.dart';
@@ -233,6 +235,103 @@ void main() {
         );
         expect(resTimeout, isA<IndiceEtagOffline>());
         expect((resTimeout as IndiceEtagOffline).erro, isA<TimeoutException>());
+      },
+    );
+
+    test(
+      'em modo avião (ConnectivityResult.none) aguarda atraso controlado de 1s e encerra sem retentativas redundantes',
+      () {
+        fakeAsync((async) {
+          var tentativas = 0;
+          final clienteOffline = ClienteHttpAresta.paraTestes(
+            ClienteHttpFake.comRequisicao((_) async {
+              tentativas++;
+              throw const SocketException('Network is unreachable');
+            }),
+          );
+
+          final buscador = BuscadorIndiceEtag(
+            client: clienteOffline,
+            retryDelay: const Duration(seconds: 2),
+            consultarConectividade: () async => const [ConnectivityResult.none],
+          );
+
+          ResultadoBuscaIndiceEtag? resultado;
+          buscador
+              .buscarBinarioComEtag(uriIndice, retries: 3)
+              .then((res) => resultado = res);
+
+          async.flushMicrotasks();
+          expect(tentativas, equals(1));
+          expect(resultado, isNull);
+
+          // Ainda não concluiu antes de completar o atraso de 1 segundo
+          async.elapse(const Duration(milliseconds: 999));
+          expect(resultado, isNull);
+          expect(tentativas, equals(1));
+
+          // Conclui exatamente ao atingir 1 segundo sem executar as retentativas 2 e 3
+          async.elapse(const Duration(milliseconds: 1));
+          expect(resultado, isA<IndiceEtagOffline>());
+          expect(tentativas, equals(1));
+          expect(
+            logger.recordedWarnings.any(
+              (w) => w.contains('modo avião/offline'),
+            ),
+            isTrue,
+          );
+        });
+      },
+    );
+
+    test(
+      'com rádio ativo (Wi-Fi) mantém todas as retentativas normais em falha transitória e trata falha na consulta de conectividade',
+      () async {
+        var tentativasWifi = 0;
+        final clienteWifi = ClienteHttpAresta.paraTestes(
+          ClienteHttpFake.comRequisicao((_) async {
+            tentativasWifi++;
+            throw const SocketException('Connection reset');
+          }),
+        );
+        final buscadorWifi = BuscadorIndiceEtag(
+          client: clienteWifi,
+          retryDelay: Duration.zero,
+          consultarConectividade: () async => const [ConnectivityResult.wifi],
+        );
+
+        final resWifi = await buscadorWifi.buscarBinarioComEtag(
+          uriIndice,
+          retries: 3,
+        );
+        expect(resWifi, isA<IndiceEtagOffline>());
+        expect(tentativasWifi, equals(3));
+
+        var tentativasErroPlugin = 0;
+        final clienteErroPlugin = ClienteHttpAresta.paraTestes(
+          ClienteHttpFake.comRequisicao((_) async {
+            tentativasErroPlugin++;
+            throw const SocketException('Temporary failure');
+          }),
+        );
+        final buscadorErroPlugin = BuscadorIndiceEtag(
+          client: clienteErroPlugin,
+          retryDelay: Duration.zero,
+          consultarConectividade: () async =>
+              throw StateError('Plugin indisponível'),
+        );
+        final resErroPlugin = await buscadorErroPlugin.buscarBinarioComEtag(
+          uriIndice,
+          retries: 2,
+        );
+        expect(resErroPlugin, isA<IndiceEtagOffline>());
+        expect(tentativasErroPlugin, equals(2));
+        expect(
+          logger.recordedWarnings.any(
+            (w) => w.contains('Não foi possível consultar conectividade'),
+          ),
+          isTrue,
+        );
       },
     );
 

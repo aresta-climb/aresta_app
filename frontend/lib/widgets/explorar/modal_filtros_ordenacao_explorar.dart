@@ -103,16 +103,18 @@ class SecaoSlidersGrauExplorar extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              context.textos.explorar.viasBrasileiro,
-              style: TextStyle(
-                color: colors.chalkWhite,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
+            Expanded(
+              child: Text(
+                context.textos.explorar.viasBrasileiro,
+                style: TextStyle(
+                  color: colors.chalkWhite,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
+            const SizedBox(width: 8),
             Text(
               '${opcoesVia[idxMinVia].rotulo} – ${opcoesVia[idxMaxVia].rotulo}',
               style: TextStyle(
@@ -151,16 +153,18 @@ class SecaoSlidersGrauExplorar extends StatelessWidget {
           ),
         ),
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              context.textos.explorar.boulderEscalaV,
-              style: TextStyle(
-                color: colors.chalkWhite,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
+            Expanded(
+              child: Text(
+                context.textos.explorar.boulderEscalaV,
+                style: TextStyle(
+                  color: colors.chalkWhite,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
+            const SizedBox(width: 8),
             Text(
               '${opcoesBld[idxMinBld].rotulo} – ${opcoesBld[idxMaxBld].rotulo}',
               style: TextStyle(
@@ -230,6 +234,14 @@ class ModalFiltrosOrdenacaoExplorar extends StatelessWidget {
                 TextButton(
                   key: const Key('botao_limpar_todos_filtros'),
                   onPressed: viewModel.limparTodosFiltros,
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
                   child: Text(
                     context.textos.comum.limpar,
                     style: TextStyle(

@@ -545,6 +545,8 @@ class _Translations$feedback$es extends Translations$feedback$pt_BR {
 	@override String get hintDescricao => 'Describe el problema o sugerencia...';
 	@override String get avisoPublico => 'Comentario público. No se exponen datos personales.';
 	@override String get enviarBtn => 'Enviar';
+	@override String get navegar => 'Navegar';
+	@override String get desenhar => 'Dibujar';
 	@override String get recebidoObrigado => '¡Comentarios recibidos! Muchas gracias por ayudar a mejorar la app.';
 	@override String get indisponivelSemAtestacao => 'La verificación automática no está disponible en este sistema Android modificado. ¡Envía tu reporte por los canales de nuestra comunidad (WhatsApp o GitHub)!';
 }
@@ -1428,6 +1430,8 @@ extension on TranslationsEs {
 			'feedback.hintDescricao' => 'Describe el problema o sugerencia...',
 			'feedback.avisoPublico' => 'Comentario público. No se exponen datos personales.',
 			'feedback.enviarBtn' => 'Enviar',
+			'feedback.navegar' => 'Navegar',
+			'feedback.desenhar' => 'Dibujar',
 			'feedback.recebidoObrigado' => '¡Comentarios recibidos! Muchas gracias por ayudar a mejorar la app.',
 			'feedback.indisponivelSemAtestacao' => 'La verificación automática no está disponible en este sistema Android modificado. ¡Envía tu reporte por los canales de nuestra comunidad (WhatsApp o GitHub)!',
 			'home.configuracoesTooltip' => 'Ajustes',
@@ -1578,10 +1582,10 @@ extension on TranslationsEs {
 			'perfil.alterarFoto' => 'Cambiar foto de perfil',
 			'perfil.nomeAtletaLabel' => 'Nombre del escalador',
 			'perfil.privacidadeTitulo' => 'Datos y Privacidad',
-			'perfil.privacidadeCorpo' => 'Tu libreta es privada. Tus votos de grado, comentarios y alertas usan solo tu ID público, sin exponer datos personales.',
-			'perfil.idPublicoLabel' => 'ID DE AUTOR PÚBLICO (NANOID)',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.privacidadeCorpo' => 'Tu libreta es privada. Tus votos de grado, comentarios y alertas usan solo tu ID público, sin exponer datos personales.',
+			'perfil.idPublicoLabel' => 'ID DE AUTOR PÚBLICO (NANOID)',
 			'perfil.copiarIdTooltip' => 'Copiar ID público',
 			'perfil.sairPergunta' => '¿Seguro que deseas salir?',
 			'perfil.sairCorpo' => 'Tu libreta e historial permanecen guardados de forma segura en tu cuenta y volverán cuando inicies sesión de nuevo. Los croquis guardados sin conexión siguen disponibles en este dispositivo.',

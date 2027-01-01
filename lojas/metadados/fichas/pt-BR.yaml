@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+idioma: "pt-BR"
+google_play:
+  titulo: "Aresta Climb — Croquis Offline"
+  descricao_curta: "Guia colaborativo de escalada offline com croquis, mapas, clima e caderneta."
+  descricao_completa: |
+    O Aresta Climb é o guia aberto e colaborativo de escalada em rocha feito para funcionar 100% offline na montanha.
+
+    Principais recursos:
+    • Croquis completos e mapas interativos de setores e vias esportivas, tradicionais e boulder — baixe os picos antes de sair de casa e navegue sem sinal de internet.
+    • Trilhas de aproximação com GPS, pontos de interesse, alertas comunitários de segurança e fotos marcadas com a linha das vias.
+    • Caderneta pessoal de cadenas para registrar ascensões, estilos, notas e acompanhar sua evolução.
+    • Previsão do tempo especializada para picos de escalada, com alertas meteorológicos e janelas secas.
+    • Código aberto, gratuito e mantido pela comunidade de escaladores em 9 idiomas.
+
+    Encontre seu próximo setor, planeje a aproximação com segurança e contribua com a base aberta de croquis do Aresta Climb.
+app_store:
+  nome: "Aresta Climb"
+  subtitulo: "Croquis de escalada offline"
+  palavras_chave: "escalada,croqui,rocha,boulder,montanha,guia,offline,vias,setores,caderneta"
+  texto_promocional: "Explore picos, setores e vias de escalada 100% offline com croquis colaborativos, mapas de aproximação e caderneta pessoal."
+  descricao: |
+    O Aresta Climb é o guia aberto e colaborativo de escalada em rocha feito para funcionar 100% offline na montanha.
+
+    Principais recursos:
+    • Croquis completos e mapas interativos de setores e vias esportivas, tradicionais e boulder — baixe os picos antes de sair de casa e navegue sem sinal de internet.
+    • Trilhas de aproximação com GPS, pontos de interesse, alertas comunitários de segurança e fotos marcadas com a linha das vias.
+    • Caderneta pessoal de cadenas para registrar ascensões, estilos, notas e acompanhar sua evolução.
+    • Previsão do tempo especializada para picos de escalada, com alertas meteorológicos e janelas secas.
+    • Código aberto, gratuito e mantido pela comunidade de escaladores em 9 idiomas.
+
+    Encontre seu próximo setor, planeje a aproximação com segurança e contribua com a base aberta de croquis do Aresta Climb.
+urls:
+  privacidade: "https://arestaclimb.com/politica-de-privacidade"
+  suporte: "https://arestaclimb.com/contato"
+  marketing: "https://arestaclimb.com/app"
