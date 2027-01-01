@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../../aresta_api/openapi/generated/dart/identidade_perfil.dart';
 import '../../data/modelos/perfil_escalador.dart';
 import '../../i18n/generated/strings.g.dart';
+import '../../utils/gerador_uid.dart';
 import '../../idioma/controlador_idioma_app.dart';
 import '../caderneta/repositorio_caderneta.dart';
 import '../comunidade/armazenamento_fila_interacoes.dart';
@@ -217,8 +218,7 @@ class ServicoAutenticacaoLocal implements ServicoAutenticacao {
         : (resultado.exclusaoAgendadaEm ?? baseAtual.exclusaoAgendadaEm);
 
     final novoPerfil = baseAtual.copyWith(
-      autorIdPublico:
-          resultado.autorIdPublicoRemoto ?? baseAtual.autorIdPublico,
+      autorIdPublico: resultado.autorIdPublicoRemoto ?? gerarUid(),
       userId: resultado.userId,
       autorNomePublico: nomeResolvido,
       fotoUrl: fotoResolvida,

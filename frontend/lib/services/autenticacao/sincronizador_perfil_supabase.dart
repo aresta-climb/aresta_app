@@ -122,7 +122,7 @@ class SincronizadorPerfilSupabase {
     var clubeEfetivo = metadados?['clube_associacao'] as String?;
     var autorIdEfetivo = validarUid(metadados?['autor_id_publico'] as String?)
         ? (metadados!['autor_id_publico'] as String)
-        : autorIdPublicoLocal;
+        : (validarUid(autorIdPublicoLocal) ? autorIdPublicoLocal : gerarUid());
     var existeNoServidor = false;
     DateTime? exclusaoAgendadaEm = exclusaoAgendadaEmSugerida;
     String? idiomaPreferido;

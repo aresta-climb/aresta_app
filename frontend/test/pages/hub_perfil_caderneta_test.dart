@@ -161,7 +161,7 @@ void main() {
           tester.view.resetDevicePixelRatio();
         });
 
-        await autenticarRepositorio(nome: '');
+        await autenticarRepositorio(nome: 'Escalador');
         await repositorio.salvarCadena(
           Cadena.criar(
             escaladaUid: 'via-1',

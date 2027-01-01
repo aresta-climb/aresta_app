@@ -409,8 +409,6 @@ class _Translations$comunidade$it extends Translations$comunidade$pt_BR {
 	@override String get instagramSub => 'Segui le ultime novità sulle falesie, gli aggiornamenti e il dietro le quinte dell\'app.';
 	@override String get linkedinTitulo => 'LINKEDIN DEL PROGETTO';
 	@override String get linkedinSub => 'Segui le notizie, i traguardi e gli aggiornamenti istituzionali di Aresta.';
-	@override String get discordTitulo => 'DISCORD DEGLI SVILUPPATORI';
-	@override String get discordSub => 'Parla con il team, segui lo sviluppo del codice e contribuisci al futuro di Aresta.';
 	@override String get githubTitulo => 'GITHUB DI ARESTA';
 	@override String get githubSub => 'Esplora i nostri repository open source su GitHub.';
 	@override String get termosTitulo => 'Termini di utilizzo e privacy';
@@ -419,8 +417,8 @@ class _Translations$comunidade$it extends Translations$comunidade$pt_BR {
 	@override String get iniciativaLivre => 'Un\'iniziativa indipendente per l\'arrampicata libera all\'aperto.';
 	@override String get termosModalHeader => 'TERMINI E PRIVACY';
 	@override String get politicaModalHeader => 'INFORMATIVA SULLA PRIVACY';
-	@override String get timeConhecaSubtitulo => 'TUTTE LE PERSONE CHE HANNO COSTRUITO ARESTA';
-	@override String get timeToqueFotoLinhaTempo => 'Tocca una foto per scoprire il contributo di ciascuno al progetto';
+	@override String get timeConhecaSubtitulo => 'CHI MANTIENE ARESTA';
+	@override String get timeToqueFotoLinhaTempo => 'Tocca una persona per scoprire il suo contributo al progetto';
 	@override String timePeriodoAtividade({required Object inicio, required Object fim}) => 'Nel progetto da ${inicio} a ${fim}';
 	@override String timePeriodoAtePresente({required Object inicio}) => 'Nel progetto da ${inicio} a oggi';
 	@override String get timePresente => 'oggi';
@@ -429,8 +427,8 @@ class _Translations$comunidade$it extends Translations$comunidade$pt_BR {
 	@override String get timeAreaDesign => 'Design';
 	@override String get timeAreaMarketing => 'Marketing';
 	@override String get timeAreaGrowth => 'Growth';
-	@override String get timeOpenSourceTitulo => 'ARESTA È OPEN SOURCE';
-	@override String get timeOpenSourceCorpo => 'Vuoi contribuire? Entra nel nostro Discord e scrivici un messaggio!';
+	@override String get timeOutrosContribuidoresTitulo => 'ALTRI COLLABORATORI';
+	@override String get timeOutrosContribuidoresSubtitulo => 'Persone che hanno contribuito alle fasi precedenti della realizzazione di Aresta.';
 	@override String get timeMantenedoresTitulo => 'CURATORI E AUTORI DELLE GUIDE';
 	@override String get timeMantenedoresSubtitulo => 'Apritori, chiodatori, autori e associazioni locali che mappano, attrezzano e curano le falesie catalogate su Aresta.';
 	@override String get timeMantenedoresReivindicar => 'Sei l\'autore di una guida? Scopri come assumere la revisione ufficiale';
@@ -1000,7 +998,6 @@ class _Translations$via$it extends Translations$via$pt_BR {
 	@override String get verNoCroquiInterativo => 'VEDI SULLA RELAZIONE INTERATTIVA';
 	@override String get compartilharTooltip => 'Condividi salita';
 	@override String get reportarAlertaTooltip => 'Segnala un pericolo';
-	@override String get entreParaReportarToast => 'Accedi al tuo account nella scheda Profilo per segnalare pericoli di sicurezza.';
 	@override String get alertaRegistradoToast => 'Avviso di sicurezza registrato!';
 	@override String get comentarioAtualizadoToast => 'Commento aggiornato!';
 	@override String get comentarioExcluidoToast => 'Commento eliminato.';
@@ -1320,8 +1317,6 @@ extension on TranslationsIt {
 			'comunidade.instagramSub' => 'Segui le ultime novità sulle falesie, gli aggiornamenti e il dietro le quinte dell\'app.',
 			'comunidade.linkedinTitulo' => 'LINKEDIN DEL PROGETTO',
 			'comunidade.linkedinSub' => 'Segui le notizie, i traguardi e gli aggiornamenti istituzionali di Aresta.',
-			'comunidade.discordTitulo' => 'DISCORD DEGLI SVILUPPATORI',
-			'comunidade.discordSub' => 'Parla con il team, segui lo sviluppo del codice e contribuisci al futuro di Aresta.',
 			'comunidade.githubTitulo' => 'GITHUB DI ARESTA',
 			'comunidade.githubSub' => 'Esplora i nostri repository open source su GitHub.',
 			'comunidade.termosTitulo' => 'Termini di utilizzo e privacy',
@@ -1330,8 +1325,8 @@ extension on TranslationsIt {
 			'comunidade.iniciativaLivre' => 'Un\'iniziativa indipendente per l\'arrampicata libera all\'aperto.',
 			'comunidade.termosModalHeader' => 'TERMINI E PRIVACY',
 			'comunidade.politicaModalHeader' => 'INFORMATIVA SULLA PRIVACY',
-			'comunidade.timeConhecaSubtitulo' => 'TUTTE LE PERSONE CHE HANNO COSTRUITO ARESTA',
-			'comunidade.timeToqueFotoLinhaTempo' => 'Tocca una foto per scoprire il contributo di ciascuno al progetto',
+			'comunidade.timeConhecaSubtitulo' => 'CHI MANTIENE ARESTA',
+			'comunidade.timeToqueFotoLinhaTempo' => 'Tocca una persona per scoprire il suo contributo al progetto',
 			'comunidade.timePeriodoAtividade' => ({required Object inicio, required Object fim}) => 'Nel progetto da ${inicio} a ${fim}',
 			'comunidade.timePeriodoAtePresente' => ({required Object inicio}) => 'Nel progetto da ${inicio} a oggi',
 			'comunidade.timePresente' => 'oggi',
@@ -1340,8 +1335,8 @@ extension on TranslationsIt {
 			'comunidade.timeAreaDesign' => 'Design',
 			'comunidade.timeAreaMarketing' => 'Marketing',
 			'comunidade.timeAreaGrowth' => 'Growth',
-			'comunidade.timeOpenSourceTitulo' => 'ARESTA È OPEN SOURCE',
-			'comunidade.timeOpenSourceCorpo' => 'Vuoi contribuire? Entra nel nostro Discord e scrivici un messaggio!',
+			'comunidade.timeOutrosContribuidoresTitulo' => 'ALTRI COLLABORATORI',
+			'comunidade.timeOutrosContribuidoresSubtitulo' => 'Persone che hanno contribuito alle fasi precedenti della realizzazione di Aresta.',
 			'comunidade.timeMantenedoresTitulo' => 'CURATORI E AUTORI DELLE GUIDE',
 			'comunidade.timeMantenedoresSubtitulo' => 'Apritori, chiodatori, autori e associazioni locali che mappano, attrezzano e curano le falesie catalogate su Aresta.',
 			'comunidade.timeMantenedoresReivindicar' => 'Sei l\'autore di una guida? Scopri come assumere la revisione ufficiale',
@@ -1584,10 +1579,10 @@ extension on TranslationsIt {
 			'perfil.erroExcluirConta' => 'Impossibile eliminare l\'account al momento.',
 			'perfil.dialogEditarTitulo' => 'Modifica profilo',
 			'perfil.alterarFoto' => 'Cambia foto profilo',
-			_ => null,
-		} ?? switch (path) {
 			'perfil.nomeAtletaLabel' => 'Nome dell\'arrampicatore',
 			'perfil.privacidadeTitulo' => 'Dati e privacy',
+			_ => null,
+		} ?? switch (path) {
 			'perfil.privacidadeCorpo' => 'Il tuo diario è privato. Voti sul grado, commenti e segnalazioni usano solo il tuo ID pubblico, senza esporre dati personali.',
 			'perfil.idPublicoLabel' => 'ID AUTORE PUBBLICO (NANOID)',
 			'perfil.copiarIdTooltip' => 'Copia ID pubblico',
@@ -1796,7 +1791,6 @@ extension on TranslationsIt {
 			'via.verNoCroquiInterativo' => 'VEDI SULLA RELAZIONE INTERATTIVA',
 			'via.compartilharTooltip' => 'Condividi salita',
 			'via.reportarAlertaTooltip' => 'Segnala un pericolo',
-			'via.entreParaReportarToast' => 'Accedi al tuo account nella scheda Profilo per segnalare pericoli di sicurezza.',
 			'via.alertaRegistradoToast' => 'Avviso di sicurezza registrato!',
 			'via.comentarioAtualizadoToast' => 'Commento aggiornato!',
 			'via.comentarioExcluidoToast' => 'Commento eliminato.',

@@ -290,7 +290,8 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    // Quando não autenticado, exibe orientação de login sem botões mutáveis
+    // Quando não autenticado, exibe orientação de login com botão direto que fecha o modal e redireciona para o login
+    var solicitouLogin = false;
     await tester.pumpWidget(
       envolverComTema(
         Builder(
@@ -301,6 +302,7 @@ void main() {
                 alerta: alerta,
                 estadoUsuario: EstadoInteracaoAlertaUsuario.requerAutenticacao,
                 aoResponder: (_) async {},
+                aoSolicitarLogin: () => solicitouLogin = true,
               );
             },
             child: const Text('Abrir Sem Conta'),
@@ -312,10 +314,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('aviso_login_alerta_via')), findsOneWidget);
     expect(find.byKey(const Key('btn_confirmar_alerta_ativo')), findsNothing);
-    Navigator.of(
-      tester.element(find.byKey(const Key('aviso_login_alerta_via'))),
-    ).pop();
+    expect(find.byKey(const Key('btn_entrar_alerta_via')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('btn_entrar_alerta_via')));
     await tester.pumpAndSettle();
+    expect(solicitouLogin, isTrue);
+    expect(find.byKey(const Key('aviso_login_alerta_via')), findsNothing);
 
     // Quando criado pelo próprio autor com callbacks de edição/exclusão, exibe ações dedicadas e fecha o modal ao acioná-las
     var solicitouEdicao = false;

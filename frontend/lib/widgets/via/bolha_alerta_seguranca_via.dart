@@ -259,6 +259,7 @@ Future<void> exibirModalConfirmacaoAlertaVia(
   required Future<void> Function(bool aindaEstaLa) aoResponder,
   VoidCallback? aoSolicitarEdicao,
   VoidCallback? aoSolicitarExclusao,
+  VoidCallback? aoSolicitarLogin,
 }) {
   final cores = context.colors;
   final subtitulo = FormularioAlertaViaViewModel.formatarSubtituloConfirmacao(
@@ -328,7 +329,7 @@ Future<void> exibirModalConfirmacaoAlertaVia(
                     ] else
                       const SizedBox(height: 6),
               if (estadoUsuario ==
-                  EstadoInteracaoAlertaUsuario.requerAutenticacao)
+                  EstadoInteracaoAlertaUsuario.requerAutenticacao) ...[
                 Container(
                   key: const Key('aviso_login_alerta_via'),
                   padding: const EdgeInsets.all(12),
@@ -357,8 +358,31 @@ Future<void> exibirModalConfirmacaoAlertaVia(
                       ),
                     ],
                   ),
-                )
-              else ...[
+                ),
+                if (aoSolicitarLogin != null) ...[
+                  const SizedBox(height: 12),
+                  ElevatedButton.icon(
+                    key: const Key('btn_entrar_alerta_via'),
+                    onPressed: () {
+                      Navigator.of(modalCtx).pop();
+                      aoSolicitarLogin();
+                    },
+                    icon: const Icon(Icons.login_rounded, size: 18),
+                    label: Text(
+                      modalCtx.textos.perfil.entrarConta,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: cores.rustIron,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                ],
+              ] else ...[
                 Text(
                   modalCtx.textos.alerta.aindaEstaLa,
                   textAlign: TextAlign.center,

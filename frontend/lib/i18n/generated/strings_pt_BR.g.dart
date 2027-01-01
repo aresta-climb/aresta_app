@@ -908,12 +908,6 @@ class Translations$comunidade$pt_BR {
 	/// pt-BR: 'Acompanhe novidades, nosso crescimento e o lado corporativo do Aresta.'
 	String get linkedinSub => 'Acompanhe novidades, nosso crescimento e o lado corporativo do Aresta.';
 
-	/// pt-BR: 'DISCORD DOS DESENVOLVEDORES'
-	String get discordTitulo => 'DISCORD DOS DESENVOLVEDORES';
-
-	/// pt-BR: 'Converse com a equipe, acompanhe o código e colabore com o futuro do Aresta.'
-	String get discordSub => 'Converse com a equipe, acompanhe o código e colabore com o futuro do Aresta.';
-
 	/// pt-BR: 'GITHUB DO ARESTA'
 	String get githubTitulo => 'GITHUB DO ARESTA';
 
@@ -938,11 +932,11 @@ class Translations$comunidade$pt_BR {
 	/// pt-BR: 'POLÍTICA DE PRIVACIDADE'
 	String get politicaModalHeader => 'POLÍTICA DE PRIVACIDADE';
 
-	/// pt-BR: 'TODAS AS PESSOAS QUE CONSTRUÍRAM O ARESTA'
-	String get timeConhecaSubtitulo => 'TODAS AS PESSOAS QUE CONSTRUÍRAM O ARESTA';
+	/// pt-BR: 'QUEM MANTÉM O ARESTA'
+	String get timeConhecaSubtitulo => 'QUEM MANTÉM O ARESTA';
 
-	/// pt-BR: 'Toque em uma foto para conhecer sua participação no projeto'
-	String get timeToqueFotoLinhaTempo => 'Toque em uma foto para conhecer sua participação no projeto';
+	/// pt-BR: 'Toque em uma pessoa para conhecer sua participação no projeto'
+	String get timeToqueFotoLinhaTempo => 'Toque em uma pessoa para conhecer sua participação no projeto';
 
 	/// pt-BR: 'No projeto de {inicio} a {fim}'
 	String timePeriodoAtividade({required Object inicio, required Object fim}) => 'No projeto de ${inicio} a ${fim}';
@@ -968,11 +962,11 @@ class Translations$comunidade$pt_BR {
 	/// pt-BR: 'Growth'
 	String get timeAreaGrowth => 'Growth';
 
-	/// pt-BR: 'O ARESTA É OPEN SOURCE'
-	String get timeOpenSourceTitulo => 'O ARESTA É OPEN SOURCE';
+	/// pt-BR: 'OUTROS CONTRIBUIDORES'
+	String get timeOutrosContribuidoresTitulo => 'OUTROS CONTRIBUIDORES';
 
-	/// pt-BR: 'Tem interesse em contribuir? Entre no nosso Discord e nos envie uma mensagem!'
-	String get timeOpenSourceCorpo => 'Tem interesse em contribuir? Entre no nosso Discord e nos envie uma mensagem!';
+	/// pt-BR: 'Pessoas que contribuíram em fases anteriores da construção do Aresta.'
+	String get timeOutrosContribuidoresSubtitulo => 'Pessoas que contribuíram em fases anteriores da construção do Aresta.';
 
 	/// pt-BR: 'MANTENEDORES E AUTORES DE CROQUIS'
 	String get timeMantenedoresTitulo => 'MANTENEDORES E AUTORES DE CROQUIS';
@@ -2440,9 +2434,6 @@ class Translations$via$pt_BR {
 	/// pt-BR: 'Reportar alerta de segurança'
 	String get reportarAlertaTooltip => 'Reportar alerta de segurança';
 
-	/// pt-BR: 'Entre na sua conta na aba Perfil para reportar alertas de segurança.'
-	String get entreParaReportarToast => 'Entre na sua conta na aba Perfil para reportar alertas de segurança.';
-
 	/// pt-BR: 'Alerta de segurança registrado!'
 	String get alertaRegistradoToast => 'Alerta de segurança registrado!';
 
@@ -2865,8 +2856,6 @@ extension on Translations {
 			'comunidade.instagramSub' => 'Acompanhe as últimas novidades, atualizações e bastidores do aplicativo.',
 			'comunidade.linkedinTitulo' => 'LINKEDIN DO PROJETO',
 			'comunidade.linkedinSub' => 'Acompanhe novidades, nosso crescimento e o lado corporativo do Aresta.',
-			'comunidade.discordTitulo' => 'DISCORD DOS DESENVOLVEDORES',
-			'comunidade.discordSub' => 'Converse com a equipe, acompanhe o código e colabore com o futuro do Aresta.',
 			'comunidade.githubTitulo' => 'GITHUB DO ARESTA',
 			'comunidade.githubSub' => 'Acesse o perfil com os repositórios do github.',
 			'comunidade.termosTitulo' => 'Termos de Uso e Privacidade',
@@ -2875,8 +2864,8 @@ extension on Translations {
 			'comunidade.iniciativaLivre' => 'Uma iniciativa independente pelo montanhismo livre do Brasil.',
 			'comunidade.termosModalHeader' => 'TERMOS E PRIVACIDADE',
 			'comunidade.politicaModalHeader' => 'POLÍTICA DE PRIVACIDADE',
-			'comunidade.timeConhecaSubtitulo' => 'TODAS AS PESSOAS QUE CONSTRUÍRAM O ARESTA',
-			'comunidade.timeToqueFotoLinhaTempo' => 'Toque em uma foto para conhecer sua participação no projeto',
+			'comunidade.timeConhecaSubtitulo' => 'QUEM MANTÉM O ARESTA',
+			'comunidade.timeToqueFotoLinhaTempo' => 'Toque em uma pessoa para conhecer sua participação no projeto',
 			'comunidade.timePeriodoAtividade' => ({required Object inicio, required Object fim}) => 'No projeto de ${inicio} a ${fim}',
 			'comunidade.timePeriodoAtePresente' => ({required Object inicio}) => 'No projeto desde ${inicio} até o presente',
 			'comunidade.timePresente' => 'presente',
@@ -2885,8 +2874,8 @@ extension on Translations {
 			'comunidade.timeAreaDesign' => 'Design',
 			'comunidade.timeAreaMarketing' => 'Marketing',
 			'comunidade.timeAreaGrowth' => 'Growth',
-			'comunidade.timeOpenSourceTitulo' => 'O ARESTA É OPEN SOURCE',
-			'comunidade.timeOpenSourceCorpo' => 'Tem interesse em contribuir? Entre no nosso Discord e nos envie uma mensagem!',
+			'comunidade.timeOutrosContribuidoresTitulo' => 'OUTROS CONTRIBUIDORES',
+			'comunidade.timeOutrosContribuidoresSubtitulo' => 'Pessoas que contribuíram em fases anteriores da construção do Aresta.',
 			'comunidade.timeMantenedoresTitulo' => 'MANTENEDORES E AUTORES DE CROQUIS',
 			'comunidade.timeMantenedoresSubtitulo' => 'Conquistadores, autores e associações locais que mapeiam, equipam e cuidam dos picos catalogados no Aresta.',
 			'comunidade.timeMantenedoresReivindicar' => 'É autor de um croqui? Saiba como assumir a revisão oficial',
@@ -3129,10 +3118,10 @@ extension on Translations {
 			'perfil.erroExcluirConta' => 'Não foi possível excluir a conta neste momento.',
 			'perfil.dialogEditarTitulo' => 'Editar Perfil',
 			'perfil.alterarFoto' => 'Alterar foto de perfil',
-			_ => null,
-		} ?? switch (path) {
 			'perfil.nomeAtletaLabel' => 'Nome do atleta',
 			'perfil.privacidadeTitulo' => 'Dados e Privacidade',
+			_ => null,
+		} ?? switch (path) {
 			'perfil.privacidadeCorpo' => 'Sua caderneta é privada. Votos de grau, comentários e alertas usam apenas seu ID público, sem expor dados pessoais.',
 			'perfil.idPublicoLabel' => 'ID DE AUTOR PÚBLICO (NANOID)',
 			'perfil.copiarIdTooltip' => 'Copiar ID público',
@@ -3341,7 +3330,6 @@ extension on Translations {
 			'via.verNoCroquiInterativo' => 'VER NO CROQUI INTERATIVO',
 			'via.compartilharTooltip' => 'Compartilhar escalada',
 			'via.reportarAlertaTooltip' => 'Reportar alerta de segurança',
-			'via.entreParaReportarToast' => 'Entre na sua conta na aba Perfil para reportar alertas de segurança.',
 			'via.alertaRegistradoToast' => 'Alerta de segurança registrado!',
 			'via.comentarioAtualizadoToast' => 'Comentário atualizado!',
 			'via.comentarioExcluidoToast' => 'Comentário excluído.',

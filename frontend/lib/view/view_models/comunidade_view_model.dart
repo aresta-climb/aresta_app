@@ -19,7 +19,7 @@ class ItemCanalComunidade {
   /// URL de destino para abertura externa.
   final String url;
 
-  /// Rótulo identificador do serviço (ex: 'WhatsApp', 'Instagram', 'Discord').
+  /// Rótulo identificador do serviço (ex: 'WhatsApp', 'Instagram', 'GitHub').
   final String rotulo;
 
   const ItemCanalComunidade({

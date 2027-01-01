@@ -409,8 +409,6 @@ class _Translations$comunidade$ja extends Translations$comunidade$pt_BR {
 	@override String get instagramSub => '新しい岩場トポの公開、アップデート、開発の裏側をお届けします。';
 	@override String get linkedinTitulo => '公式LinkedIn';
 	@override String get linkedinSub => 'プロジェクトの最新ニュースや歩み、公式発表をフォローできます。';
-	@override String get discordTitulo => '開発者Discord';
-	@override String get discordSub => 'チームと交流し、コードを見ながらArestaの未来づくりに参加しましょう。';
 	@override String get githubTitulo => 'Aresta GitHub';
 	@override String get githubSub => 'オープンソースのGitHubリポジトリ一覧を見る。';
 	@override String get termosTitulo => '利用規約とプライバシー';
@@ -419,8 +417,8 @@ class _Translations$comunidade$ja extends Translations$comunidade$pt_BR {
 	@override String get iniciativaLivre => '自由な外岩クライミングを支える独立プロジェクト。';
 	@override String get termosModalHeader => '利用規約とプライバシー';
 	@override String get politicaModalHeader => 'プライバシーポリシー';
-	@override String get timeConhecaSubtitulo => 'Arestaを築いてきたすべてのメンバー';
-	@override String get timeToqueFotoLinhaTempo => '写真をタップするとプロジェクトでの担当と活動期間が見られます';
+	@override String get timeConhecaSubtitulo => 'Arestaの運営メンバー';
+	@override String get timeToqueFotoLinhaTempo => 'メンバーをタップするとプロジェクトでの担当と活動期間が見られます';
 	@override String timePeriodoAtividade({required Object inicio, required Object fim}) => '参加期間：${inicio} 〜 ${fim}';
 	@override String timePeriodoAtePresente({required Object inicio}) => '参加期間：${inicio} 〜 現在';
 	@override String get timePresente => '現在';
@@ -429,8 +427,8 @@ class _Translations$comunidade$ja extends Translations$comunidade$pt_BR {
 	@override String get timeAreaDesign => 'デザイン';
 	@override String get timeAreaMarketing => 'マーケティング';
 	@override String get timeAreaGrowth => 'グロース';
-	@override String get timeOpenSourceTitulo => 'Arestaはオープンソースです';
-	@override String get timeOpenSourceCorpo => '開発への参加に興味がありますか？Discordに参加して気軽にメッセージを送ってください！';
+	@override String get timeOutrosContribuidoresTitulo => 'その他の貢献者';
+	@override String get timeOutrosContribuidoresSubtitulo => 'Arestaの構築の初期段階に貢献したメンバーです。';
 	@override String get timeMantenedoresTitulo => 'トポ管理者・制作者';
 	@override String get timeMantenedoresSubtitulo => 'Arestaに掲載された岩場の調査・開拓・整備を担う開拓者、トポ制作者、地域クライミング協会の皆様です。';
 	@override String get timeMantenedoresReivindicar => 'トポ制作者の方ですか？公式レビュー権限の申請方法を見る';
@@ -1000,7 +998,6 @@ class _Translations$via$ja extends Translations$via$pt_BR {
 	@override String get verNoCroquiInterativo => 'インタラクティブトポで見る';
 	@override String get compartilharTooltip => 'ルート・課題をシェア';
 	@override String get reportarAlertaTooltip => '安全アラートを報告';
-	@override String get entreParaReportarToast => '安全アラートを報告するには、プロフィールタブからログインしてください。';
 	@override String get alertaRegistradoToast => '安全アラートを報告しました！';
 	@override String get comentarioAtualizadoToast => 'コメントを更新しました！';
 	@override String get comentarioExcluidoToast => 'コメントを削除しました。';
@@ -1320,8 +1317,6 @@ extension on TranslationsJa {
 			'comunidade.instagramSub' => '新しい岩場トポの公開、アップデート、開発の裏側をお届けします。',
 			'comunidade.linkedinTitulo' => '公式LinkedIn',
 			'comunidade.linkedinSub' => 'プロジェクトの最新ニュースや歩み、公式発表をフォローできます。',
-			'comunidade.discordTitulo' => '開発者Discord',
-			'comunidade.discordSub' => 'チームと交流し、コードを見ながらArestaの未来づくりに参加しましょう。',
 			'comunidade.githubTitulo' => 'Aresta GitHub',
 			'comunidade.githubSub' => 'オープンソースのGitHubリポジトリ一覧を見る。',
 			'comunidade.termosTitulo' => '利用規約とプライバシー',
@@ -1330,8 +1325,8 @@ extension on TranslationsJa {
 			'comunidade.iniciativaLivre' => '自由な外岩クライミングを支える独立プロジェクト。',
 			'comunidade.termosModalHeader' => '利用規約とプライバシー',
 			'comunidade.politicaModalHeader' => 'プライバシーポリシー',
-			'comunidade.timeConhecaSubtitulo' => 'Arestaを築いてきたすべてのメンバー',
-			'comunidade.timeToqueFotoLinhaTempo' => '写真をタップするとプロジェクトでの担当と活動期間が見られます',
+			'comunidade.timeConhecaSubtitulo' => 'Arestaの運営メンバー',
+			'comunidade.timeToqueFotoLinhaTempo' => 'メンバーをタップするとプロジェクトでの担当と活動期間が見られます',
 			'comunidade.timePeriodoAtividade' => ({required Object inicio, required Object fim}) => '参加期間：${inicio} 〜 ${fim}',
 			'comunidade.timePeriodoAtePresente' => ({required Object inicio}) => '参加期間：${inicio} 〜 現在',
 			'comunidade.timePresente' => '現在',
@@ -1340,8 +1335,8 @@ extension on TranslationsJa {
 			'comunidade.timeAreaDesign' => 'デザイン',
 			'comunidade.timeAreaMarketing' => 'マーケティング',
 			'comunidade.timeAreaGrowth' => 'グロース',
-			'comunidade.timeOpenSourceTitulo' => 'Arestaはオープンソースです',
-			'comunidade.timeOpenSourceCorpo' => '開発への参加に興味がありますか？Discordに参加して気軽にメッセージを送ってください！',
+			'comunidade.timeOutrosContribuidoresTitulo' => 'その他の貢献者',
+			'comunidade.timeOutrosContribuidoresSubtitulo' => 'Arestaの構築の初期段階に貢献したメンバーです。',
 			'comunidade.timeMantenedoresTitulo' => 'トポ管理者・制作者',
 			'comunidade.timeMantenedoresSubtitulo' => 'Arestaに掲載された岩場の調査・開拓・整備を担う開拓者、トポ制作者、地域クライミング協会の皆様です。',
 			'comunidade.timeMantenedoresReivindicar' => 'トポ制作者の方ですか？公式レビュー権限の申請方法を見る',
@@ -1584,10 +1579,10 @@ extension on TranslationsJa {
 			'perfil.erroExcluirConta' => '現在アカウントを削除できませんでした。',
 			'perfil.dialogEditarTitulo' => 'プロフィールを編集',
 			'perfil.alterarFoto' => 'プロフィール写真を変更',
-			_ => null,
-		} ?? switch (path) {
 			'perfil.nomeAtletaLabel' => 'クライマー名',
 			'perfil.privacidadeTitulo' => 'データとプライバシー',
+			_ => null,
+		} ?? switch (path) {
 			'perfil.privacidadeCorpo' => 'ログブックは非公開です。グレード投票・コメント・安全アラートは公開IDのみを使い、個人情報は公開されません。',
 			'perfil.idPublicoLabel' => '公開投稿者ID（NanoID）',
 			'perfil.copiarIdTooltip' => '公開IDをコピー',
@@ -1796,7 +1791,6 @@ extension on TranslationsJa {
 			'via.verNoCroquiInterativo' => 'インタラクティブトポで見る',
 			'via.compartilharTooltip' => 'ルート・課題をシェア',
 			'via.reportarAlertaTooltip' => '安全アラートを報告',
-			'via.entreParaReportarToast' => '安全アラートを報告するには、プロフィールタブからログインしてください。',
 			'via.alertaRegistradoToast' => '安全アラートを報告しました！',
 			'via.comentarioAtualizadoToast' => 'コメントを更新しました！',
 			'via.comentarioExcluidoToast' => 'コメントを削除しました。',

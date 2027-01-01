@@ -15,9 +15,8 @@ import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/theme/cores_app.dart';
-import 'package:frontend/widgets/fundo_campo_estrelas.dart';
 import 'package:frontend/widgets/sobre_time/secao_creditos_mantenedores_croqui.dart';
-import '../fakes/fabrica_servicos_reais_teste.dart';
+import 'package:frontend/widgets/sobre_time/secao_outros_contribuidores.dart';
 import '../fakes/telemetria_service_fake.dart';
 import '../fakes/plataforma_lancador_url_fake.dart';
 
@@ -30,13 +29,8 @@ void main() {
     TelemetryService.instance = telemetria;
     launcher = PlataformaLancadorUrlFake();
     UrlLauncherPlatform.instance = launcher;
-    criarRemoteConfigRealTeste(
-      discordCommunityUrl: 'https://discord.gg/NT9uSKJWYs',
-      instalarComoInstanciaGlobal: true,
-    );
   });
 
-  /// Monta a página com movimento reduzido para que o céu estrelado não impeça o `pumpAndSettle`.
   Future<void> montar(
     WidgetTester tester, {
     bool movimentoReduzido = true,
@@ -66,52 +60,58 @@ void main() {
   }
 
   testWidgets(
-    'mostra as 4 pessoas em ordem alfabética sobre o céu estrelado e a seção real de mantenedores de croqui',
+    'exibe layout sóbrio com time atual no topo, mantenedores de croqui no meio, Outros Contribuidores no fim e sem referências ao Discord',
     (tester) async {
       await montar(tester);
 
       expect(find.text('SOBRE O TIME'), findsOneWidget);
-      expect(find.text('TODAS AS PESSOAS QUE CONSTRUÍRAM O ARESTA'), findsOneWidget);
-      expect(find.byType(FundoCampoEstrelas), findsOneWidget);
+      expect(find.text('QUEM MANTÉM O ARESTA'), findsOneWidget);
       expect(find.byType(SecaoCreditosMantenedoresCroqui), findsOneWidget);
       expect(find.text('MANTENEDORES E AUTORES DE CROQUIS'), findsOneWidget);
+      expect(find.byType(SecaoOutrosContribuidores), findsOneWidget);
+      expect(find.text('OUTROS CONTRIBUIDORES'), findsOneWidget);
 
-      final nomes = ['Eduardo', 'Evandro', 'Lorena', 'Renato'];
-      for (final nome in nomes) {
-        expect(find.text(nome), findsOneWidget);
-      }
-      final posicoes = nomes.map((n) => tester.getTopLeft(find.text(n))).toList();
-      for (var i = 1; i < posicoes.length; i++) {
-        final antes = posicoes[i - 1];
-        final depois = posicoes[i];
-        expect(
-          depois.dy > antes.dy || (depois.dy == antes.dy && depois.dx > antes.dx),
-          isTrue,
-        );
-      }
-      expect(find.text('Designer'), findsNothing);
-      expect(find.text('Frontend'), findsNothing);
+      // Zero referências ao Discord na página
+      expect(find.textContaining('Discord'), findsNothing);
+      expect(find.textContaining('DISCORD'), findsNothing);
+
+      // Ordem vertical: Eduardo & Renato acima dos mantenedores; Evandro & Lorena abaixo dos mantenedores
+      final yEduardo = tester.getTopLeft(find.text('Eduardo Utsch')).dy;
+      final yRenato = tester.getTopLeft(find.text('Renato Utsch')).dy;
+      final yMantenedores = tester
+          .getTopLeft(find.text('MANTENEDORES E AUTORES DE CROQUIS'))
+          .dy;
+      final yOutros = tester.getTopLeft(find.text('OUTROS CONTRIBUIDORES')).dy;
+      final yEvandro = tester.getTopLeft(find.text('Evandro Jaconi')).dy;
+      final yLorena = tester.getTopLeft(find.text('Lorena Carla')).dy;
+
+      expect(yEduardo, lessThan(yRenato));
+      expect(yRenato, lessThan(yMantenedores));
+      expect(yMantenedores, lessThan(yOutros));
+      expect(yOutros, lessThan(yEvandro));
+      expect(yEvandro, lessThan(yLorena));
     },
   );
 
   testWidgets(
-    'anima abertura e fechamento do painel ao clicar na foto (com e sem movimento reduzido) e exibe o intervalo mar 2026 a ≈ nov 2026 do Evandro',
+    'anima abertura e fechamento do painel ao tocar em contribuidores ativos e em Outros Contribuidores (com e sem movimento reduzido)',
     (tester) async {
       // 1. Com animações completas ativas (movimentoReduzido: false)
       await montar(tester, movimentoReduzido: false);
 
+      await tester.ensureVisible(
+        find.byKey(const Key('avatar_contribuidor_evandro')),
+      );
       await tester.tap(find.byKey(const Key('avatar_contribuidor_evandro')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 180));
       expect(find.byKey(const Key('painel_linha_tempo_contribuidor')), findsOneWidget);
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Evandro Jaconi'), findsOneWidget);
       expect(
         find.text('No projeto de ≈ mar 2026 a ≈ nov 2026'),
         findsOneWidget,
       );
 
-      // Troca direta de pessoa com o painel já aberto e gesto de arrasto vertical interativo
       // Arrasto curto retorna suavemente para aberto (bounce-back)
       await tester.drag(
         find.byKey(const Key('alca_arrasto_linha_tempo')),
@@ -146,9 +146,11 @@ void main() {
       // 2. Com movimento reduzido (pumpAndSettle)
       await montar(tester, movimentoReduzido: true);
 
+      await tester.ensureVisible(
+        find.byKey(const Key('avatar_contribuidor_lorena')),
+      );
       await tester.tap(find.byKey(const Key('avatar_contribuidor_lorena')));
       await tester.pumpAndSettle();
-      expect(find.text('Lorena Carla'), findsOneWidget);
       expect(
         find.text('No projeto de ≈ mar 2026 a ≈ nov 2026'),
         findsOneWidget,
@@ -163,6 +165,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('painel_linha_tempo_contribuidor')), findsNothing);
 
+      await tester.ensureVisible(
+        find.byKey(const Key('avatar_contribuidor_renato')),
+      );
       await tester.tap(find.byKey(const Key('avatar_contribuidor_renato')));
       await tester.pumpAndSettle();
       expect(
@@ -181,15 +186,9 @@ void main() {
   );
 
   testWidgets(
-    'abre os links de cada pessoa, guia de autores e Discord registrando telemetria de origem sobre_time',
+    'abre links do guia de autores e de cada pessoa registrando telemetria de origem sobre_time',
     (tester) async {
       await montar(tester);
-
-      await tester.ensureVisible(find.text('O ARESTA É OPEN SOURCE'));
-      await tester.tap(find.text('O ARESTA É OPEN SOURCE'));
-      await tester.pumpAndSettle();
-      expect(launcher.ultimaUrl, 'https://discord.gg/NT9uSKJWYs');
-      expect(telemetria.recordedParams['link_externo']!['origem'], 'sobre_time');
 
       await tester.ensureVisible(
         find.byKey(const Key('botao_reivindicar_autoria_croqui')),
@@ -200,6 +199,7 @@ void main() {
         launcher.ultimaUrl,
         SecaoCreditosMantenedoresCroqui.urlGuiaAutoresArestaDb,
       );
+      expect(telemetria.recordedParams['link_externo']!['origem'], 'sobre_time');
 
       await tester.ensureVisible(
         find.byKey(const Key('avatar_contribuidor_eduardo')),
@@ -261,6 +261,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.ensureVisible(
+        find.byKey(const Key('avatar_contribuidor_lorena')),
+      );
       await tester.tap(find.byKey(const Key('avatar_contribuidor_lorena')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('painel_linha_tempo_contribuidor')), findsOneWidget);
@@ -331,10 +334,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Enquanto aberta, SobreTimePage assume o interceptor
       expect(arvore.onBackInterceptor, isNot(equals(interceptorAnterior)));
 
-      // Ao desmontar, o interceptor anterior deve ser restaurado intacto
       mostrarPagina.value = false;
       await tester.pumpAndSettle();
       expect(arvore.onBackInterceptor, equals(interceptorAnterior));
