@@ -11,9 +11,9 @@ import '../widgets/perfil/dialogos_hub_perfil.dart';
 
 /// Página de autenticação sem senha do escalador (Dumb UI / MVVM).
 ///
-/// Apresenta provedores sociais in-app adequados à plataforma atual (Google em Android e iOS;
-/// Apple exclusivamente em iOS), autenticação por código OTP numérico de 6 dígitos enviado por e-mail
-/// e atalho direto para abrir as configurações do aplicativo sem conta, delegando estado ao [LoginViewModel].
+/// Apresenta as opções de entrada com peso visual igual (Google em Android e iOS;
+/// Apple exclusivamente em iOS; e E-mail via código OTP de 6 dígitos revelado sob demanda),
+/// delegando o estado ao [LoginViewModel].
 class LoginPage extends StatefulWidget {
   /// ViewModel opcional injetado para testes ou controle externo.
   final LoginViewModel? viewModel;
@@ -125,18 +125,9 @@ class _LoginPageState extends State<LoginPage> {
     _vm.alterarEmailOtp();
   }
 
-  void _executarAbrirConfiguracoes() {
-    _vm.abrirConfiguracoes();
-    if (_vm.aoAbrirConfiguracoes == null) {
-      AppNav.toSettings(context);
-    }
-  }
-
-  void _executarAbrirCroquisOffline() {
-    _vm.abrirCroquisOffline();
-    if (_vm.aoAbrirCroquisOffline == null) {
-      AppNav.toMeusCroquis(context);
-    }
+  void _executarVoltarOpcoesLogin() {
+    _codigoOtpController.clear();
+    _vm.fecharFluxoEmail();
   }
 
   @override
@@ -161,85 +152,127 @@ class _LoginPageState extends State<LoginPage> {
                   aoIrParaInicio: () => AppNav.home(context),
                 ),
                 Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsetsDirectional.fromSTEB(20, 2, 20, 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        CabecalhoTelaLogin(
-                          titulo: _vm.tituloCabecalho,
-                          subtitulo: _vm.subtituloCabecalho,
+                  child: LayoutBuilder(
+                    builder: (context, restricoes) {
+                      return SingleChildScrollView(
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                          20,
+                          16,
+                          20,
+                          24,
                         ),
-                        if (_vm.mensagemErro != null) ...[
-                          const SizedBox(height: 10),
-                          BannerAvisoLogin(
-                            key: const Key('banner_erro_login'),
-                            mensagem: _vm.mensagemErro!,
-                            icone: Icons.error_outline,
-                            corDestaque: cores.rustIron,
-                          ),
-                        ],
-                        const SizedBox(height: 12),
-                        BotaoProvedorOAuthLogin(
-                          key: const Key('btn_login_google'),
-                          rotulo: context.textos.auth.continuarGoogle,
-                          aoPressionar: _vm.carregando
-                              ? null
-                              : _executarLoginGoogle,
-                          distintivo: const Text(
-                            'G',
-                            style: TextStyle(
-                              color: Color(0xFF4285F4),
-                              fontSize: 15,
-                              fontWeight: FontWeight.w900,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: (restricoes.maxHeight - 40).clamp(
+                              0.0,
+                              double.infinity,
                             ),
                           ),
-                        ),
-                        if (exibirBotaoApple) ...[
-                          const SizedBox(height: 8),
-                          BotaoProvedorOAuthLogin(
-                            key: const Key('btn_login_apple'),
-                            rotulo: context.textos.auth.continuarApple,
-                            aoPressionar: _vm.carregando
-                                ? null
-                                : _executarLoginApple,
-                            distintivo: const Icon(
-                              Icons.apple,
-                              color: Colors.black,
-                              size: 18,
-                            ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              CabecalhoTelaLogin(
+                                titulo: _vm.tituloCabecalho,
+                                subtitulo: _vm.subtituloCabecalho,
+                              ),
+                              if (_vm.mensagemErro != null) ...[
+                                const SizedBox(height: 16),
+                                BannerAvisoLogin(
+                                  key: const Key('banner_erro_login'),
+                                  mensagem: _vm.mensagemErro!,
+                                  icone: Icons.error_outline,
+                                  corDestaque: cores.rustIron,
+                                ),
+                              ],
+                              const SizedBox(height: 24),
+                              if (!_vm.exibirFormularioEmail) ...[
+                                BotaoProvedorOAuthLogin(
+                                  key: const Key('btn_login_google'),
+                                  rotulo: context.textos.auth.continuarGoogle,
+                                  aoPressionar: _vm.carregando
+                                      ? null
+                                      : _executarLoginGoogle,
+                                  distintivo: const Text(
+                                    'G',
+                                    style: TextStyle(
+                                      color: Color(0xFF4285F4),
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                ),
+                                if (exibirBotaoApple) ...[
+                                  const SizedBox(height: 12),
+                                  BotaoProvedorOAuthLogin(
+                                    key: const Key('btn_login_apple'),
+                                    rotulo: context.textos.auth.continuarApple,
+                                    aoPressionar: _vm.carregando
+                                        ? null
+                                        : _executarLoginApple,
+                                    distintivo: const Icon(
+                                      Icons.apple,
+                                      color: Colors.black,
+                                      size: 18,
+                                    ),
+                                  ),
+                                ],
+                                const SizedBox(height: 12),
+                                BotaoProvedorOAuthLogin(
+                                  key: const Key('btn_continuar_email'),
+                                  rotulo: context.textos.auth.continuarEmail,
+                                  aoPressionar: _vm.carregando
+                                      ? null
+                                      : _vm.abrirFluxoEmail,
+                                  distintivo: Icon(
+                                    Icons.mail_outline_rounded,
+                                    color: cores.deepBasalt,
+                                    size: 16,
+                                  ),
+                                ),
+                              ] else ...[
+                                CartaoCodigoEmailLogin(
+                                  aguardandoCodigoOtp: _vm.aguardandoCodigoOtp,
+                                  carregando: _vm.carregando,
+                                  segundosRestantesReenvio:
+                                      _vm.segundosRestantesReenvio,
+                                  mensagemInfoOtp: _vm.mensagemInfoOtp,
+                                  emailController: _emailController,
+                                  codigoController: _codigoOtpController,
+                                  aoAlterarEmail: _vm.definirEmail,
+                                  aoAlterarCodigo: _vm.definirCodigoOtp,
+                                  aoSolicitarCodigo: _executarEnvioCodigoOtp,
+                                  aoConfirmarCodigo:
+                                      _executarConfirmacaoCodigoOtp,
+                                  aoReenviarCodigo: _executarReenvioCodigoOtp,
+                                  aoAlterarEmailOtp: _executarAlterarEmailOtp,
+                                ),
+                                const SizedBox(height: 12),
+                                TextButton.icon(
+                                  key: const Key('btn_voltar_opcoes_login'),
+                                  onPressed: _vm.carregando
+                                      ? null
+                                      : _executarVoltarOpcoesLogin,
+                                  icon: Icon(
+                                    Icons.arrow_back_rounded,
+                                    size: 16,
+                                    color: cores.ashGrey,
+                                  ),
+                                  label: Text(
+                                    context.textos.auth.voltarOpcoesLogin,
+                                    style: TextStyle(
+                                      color: cores.ashGrey,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
-                        ],
-                        const SizedBox(height: 10),
-                        DivisorSecaoLogin(
-                          texto: context.textos.auth.ouCodigoEmail,
                         ),
-                        const SizedBox(height: 10),
-                        CartaoCodigoEmailLogin(
-                          aguardandoCodigoOtp: _vm.aguardandoCodigoOtp,
-                          carregando: _vm.carregando,
-                          segundosRestantesReenvio:
-                              _vm.segundosRestantesReenvio,
-                          mensagemInfoOtp: _vm.mensagemInfoOtp,
-                          emailController: _emailController,
-                          codigoController: _codigoOtpController,
-                          aoAlterarEmail: _vm.definirEmail,
-                          aoAlterarCodigo: _vm.definirCodigoOtp,
-                          aoSolicitarCodigo: _executarEnvioCodigoOtp,
-                          aoConfirmarCodigo: _executarConfirmacaoCodigoOtp,
-                          aoReenviarCodigo: _executarReenvioCodigoOtp,
-                          aoAlterarEmailOtp: _executarAlterarEmailOtp,
-                        ),
-                        const SizedBox(height: 10),
-                        BotaoAbrirCroquisOfflineLogin(
-                          aoPressionar: _executarAbrirCroquisOffline,
-                        ),
-                        const SizedBox(height: 8),
-                        BotaoAbrirConfiguracoesLogin(
-                          aoPressionar: _executarAbrirConfiguracoes,
-                        ),
-                      ],
-                    ),
+                      );
+                    },
                   ),
                 ),
               ],

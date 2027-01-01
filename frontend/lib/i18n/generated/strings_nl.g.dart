@@ -121,7 +121,8 @@ class _Translations$auth$nl extends Translations$auth$pt_BR {
 	@override String get entrarSubtitulo => 'Log wachtwoordloos in met je sociale account of een 6-cijferige e-mailcode om je klimlogboek te synchroniseren.';
 	@override String get continuarGoogle => 'Doorgaan met Google';
 	@override String get continuarApple => 'Doorgaan met Apple';
-	@override String get ouCodigoEmail => 'of ontvang een code per e-mail';
+	@override String get continuarEmail => 'Doorgaan met e-mail';
+	@override String get voltarOpcoesLogin => 'Andere inlogopties';
 	@override String get emailLabel => 'E-mailadres';
 	@override String aguardeSegundos({required Object s}) => 'Wacht ${s}s';
 	@override String get receberCodigoEmail => 'Code per e-mail sturen';
@@ -130,8 +131,6 @@ class _Translations$auth$nl extends Translations$auth$pt_BR {
 	@override String reenviarComSegundos({required Object s}) => 'Opnieuw sturen (${s}s)';
 	@override String get reenviarCodigo => 'Code opnieuw sturen';
 	@override String get usarOutroEmail => 'Ander e-mailadres gebruiken';
-	@override String get abrirConfigApp => 'App-instellingen openen';
-	@override String get abrirCroquisOffline => 'Mijn offline topo\'s';
 	@override String limiteTemporario({required Object s}) => 'Tijdelijke limiet bereikt. Wacht ${s}s voordat je een nieuwe code aanvraagt.';
 	@override String codigoEnviadoPara({required Object email}) => 'We hebben een toegangscode gestuurd naar ${email}. Controleer je inbox en spam.';
 	@override String get erroEnviarCodigo => 'Kan toegangscode niet verzenden. Probeer het opnieuw.';
@@ -1111,7 +1110,8 @@ extension on TranslationsNl {
 			'auth.entrarSubtitulo' => 'Log wachtwoordloos in met je sociale account of een 6-cijferige e-mailcode om je klimlogboek te synchroniseren.',
 			'auth.continuarGoogle' => 'Doorgaan met Google',
 			'auth.continuarApple' => 'Doorgaan met Apple',
-			'auth.ouCodigoEmail' => 'of ontvang een code per e-mail',
+			'auth.continuarEmail' => 'Doorgaan met e-mail',
+			'auth.voltarOpcoesLogin' => 'Andere inlogopties',
 			'auth.emailLabel' => 'E-mailadres',
 			'auth.aguardeSegundos' => ({required Object s}) => 'Wacht ${s}s',
 			'auth.receberCodigoEmail' => 'Code per e-mail sturen',
@@ -1120,8 +1120,6 @@ extension on TranslationsNl {
 			'auth.reenviarComSegundos' => ({required Object s}) => 'Opnieuw sturen (${s}s)',
 			'auth.reenviarCodigo' => 'Code opnieuw sturen',
 			'auth.usarOutroEmail' => 'Ander e-mailadres gebruiken',
-			'auth.abrirConfigApp' => 'App-instellingen openen',
-			'auth.abrirCroquisOffline' => 'Mijn offline topo\'s',
 			'auth.limiteTemporario' => ({required Object s}) => 'Tijdelijke limiet bereikt. Wacht ${s}s voordat je een nieuwe code aanvraagt.',
 			'auth.codigoEnviadoPara' => ({required Object email}) => 'We hebben een toegangscode gestuurd naar ${email}. Controleer je inbox en spam.',
 			'auth.erroEnviarCodigo' => 'Kan toegangscode niet verzenden. Probeer het opnieuw.',
@@ -1582,9 +1580,9 @@ extension on TranslationsNl {
 			'perfil.alterarFoto' => 'Profielfoto wijzigen',
 			'perfil.nomeAtletaLabel' => 'Naam van de klimmer',
 			'perfil.privacidadeTitulo' => 'Gegevens & Privacy',
+			'perfil.privacidadeCorpo' => 'Je logboek is privé. Graadstemmen, opmerkingen en waarschuwingen gebruiken alleen je openbare ID, zonder persoonlijke gegevens te tonen.',
 			_ => null,
 		} ?? switch (path) {
-			'perfil.privacidadeCorpo' => 'Je logboek is privé. Graadstemmen, opmerkingen en waarschuwingen gebruiken alleen je openbare ID, zonder persoonlijke gegevens te tonen.',
 			'perfil.idPublicoLabel' => 'OPENBARE AUTEURS-ID (NANOID)',
 			'perfil.copiarIdTooltip' => 'Openbare ID kopiëren',
 			'perfil.sairPergunta' => 'Weet je zeker dat je wilt uitloggen?',

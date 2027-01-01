@@ -37,12 +37,6 @@ class LoginViewModel extends ChangeNotifier {
   /// Callback opcional invocado após autenticação bem-sucedida.
   final VoidCallback? aoAutenticarComSucesso;
 
-  /// Callback opcional invocado quando o escalador abre as configurações do aplicativo sem conta.
-  final VoidCallback? aoAbrirConfiguracoes;
-
-  /// Callback opcional invocado quando o escalador abre os croquis salvos offline sem conta.
-  final VoidCallback? aoAbrirCroquisOffline;
-
   final DateTime Function() _obterAgora;
   final Future<List<ConnectivityResult>> Function() _consultarConectividade;
   final List<DateTime> _historicoEnviosOtp = <DateTime>[];
@@ -53,6 +47,7 @@ class LoginViewModel extends ChangeNotifier {
   bool _descartado = false;
   String _email = '';
   String _codigoOtp = '';
+  bool _exibindoFormularioEmail = false;
   bool _aguardandoCodigoOtp = false;
   bool _carregando = false;
   String? _mensagemErro;
@@ -67,8 +62,6 @@ class LoginViewModel extends ChangeNotifier {
     ServicoAutenticacao? servicoAutenticacao,
     SeletorFotoPerfil? seletorFotoPerfil,
     this.aoAutenticarComSucesso,
-    this.aoAbrirConfiguracoes,
-    this.aoAbrirCroquisOffline,
     DateTime Function()? obterAgora,
     Future<List<ConnectivityResult>> Function()? consultarConectividade,
   }) : servicoAutenticacao =
@@ -88,6 +81,10 @@ class LoginViewModel extends ChangeNotifier {
 
   /// Código OTP numérico de 6 dígitos digitado pelo escalador.
   String get codigoOtp => _codigoOtp;
+
+  /// Indica se a etapa de entrada por e-mail/OTP está visível na interface.
+  bool get exibirFormularioEmail =>
+      _exibindoFormularioEmail || _aguardandoCodigoOtp;
 
   /// Indica se a interface está na Etapa 2 aguardando a digitação do código de 6 dígitos.
   bool get aguardandoCodigoOtp => _aguardandoCodigoOtp;
@@ -457,18 +454,23 @@ class LoginViewModel extends ChangeNotifier {
     }
   }
 
-  /// Limpa alertas transitórios e aciona o atalho para abrir diretamente as configurações do aplicativo.
-  void abrirConfiguracoes() {
+  /// Abre a etapa de digitação de e-mail após o escalador escolher **Continuar com e-mail**.
+  void abrirFluxoEmail() {
+    _exibindoFormularioEmail = true;
     _mensagemErro = null;
     _erroEhCooldownServidor = false;
-    aoAbrirConfiguracoes?.call();
+    _notificarOuvintes();
   }
 
-  /// Limpa alertas transitórios e aciona o atalho para abrir diretamente os croquis salvos offline.
-  void abrirCroquisOffline() {
+  /// Retorna para a lista inicial de opções de login de peso igual (Google, Apple, E-mail).
+  void fecharFluxoEmail() {
+    _exibindoFormularioEmail = false;
+    _aguardandoCodigoOtp = false;
+    _codigoOtp = '';
     _mensagemErro = null;
     _erroEhCooldownServidor = false;
-    aoAbrirCroquisOffline?.call();
+    _mensagemInfoOtp = null;
+    _notificarOuvintes();
   }
 
   @override
