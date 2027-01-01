@@ -21,6 +21,7 @@ import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/remote_config.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/http/sync_service.dart';
+import 'package:frontend/services/midia/seletor_foto_perfil.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/view/view_models/comunidade_view_model.dart';
@@ -31,6 +32,7 @@ import '../fakes/backend_auth_http_fake.dart';
 import '../fakes/fabrica_servicos_reais_teste.dart';
 import '../fakes/firebase_remote_config_fake.dart';
 import '../fakes/plataforma_lancador_url_fake.dart';
+import '../fakes/seletor_foto_perfil_fake.dart';
 import '../fakes/telemetria_service_fake.dart';
 
 void main() {
@@ -76,6 +78,7 @@ void main() {
   tearDown(() {
     UrlLauncherPlatform.instance = launcherOriginal;
     RemoteConfigService.instance = remoteConfigOriginal;
+    SeletorFotoPerfilNativo.redefinirParaTestes();
     AppLogger.resetForTesting();
     TelemetryService.resetForTesting();
   });
@@ -472,7 +475,7 @@ void main() {
       },
     );
 
-    testWidgets('ao tocar em Editar perfil (autenticado), abre diálogo e permite alterar o nome e a foto de perfil', (tester) async {
+    testWidgets('ao tocar em Editar perfil ou no avatar (autenticado), exibe opções câmera/galeria/recorte/remoção e salva nome', (tester) async {
       tester.view.physicalSize = const Size(800, 1000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -480,41 +483,72 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
+      final seletorFake = SeletorFotoPerfilFake();
+      SeletorFotoPerfilNativo.instancia = seletorFake;
+
       await autenticarRepositorio();
       await tester.pumpWidget(criarHubWidget());
       await tester.pumpAndSettle();
 
-      // Sem foto personalizada, toca no avatar e abre seleção direta
+      // Sem foto personalizada: tocar no avatar exibe Câmera e Galeria (sem opção de remover)
       await tester.tap(find.byKey(const Key('btn_alterar_foto_perfil_hub')));
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('opcao_foto_camera')), findsOneWidget);
+      expect(find.byKey(const Key('opcao_foto_galeria')), findsOneWidget);
+      expect(find.byKey(const Key('opcao_remover_foto_hub')), findsNothing);
 
-      // Com foto personalizada já definida, tocar no avatar abre opções de trocar ou voltar ao avatar padrão
-      await repositorio.salvarPerfil(
-        repositorio.obterPerfil().copyWith(
-          fotoUrl:
-              'https://serving.arestaclimb.com/perfil/aut00000000001/avatar.webp',
-        ),
-      );
+      // Seleciona Galeria -> abre tela de recorte circular -> confirma e persiste foto
+      await tester.tap(find.byKey(const Key('opcao_foto_galeria')));
+      for (var i = 0; i < 400; i++) {
+        await tester.pump();
+        if (find
+            .byKey(const Key('visor_recorte_foto_perfil'))
+            .evaluate()
+            .isNotEmpty) {
+          break;
+        }
+        await tester.runAsync(() => Future<void>(() {}));
+      }
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('visor_recorte_foto_perfil')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('btn_confirmar_recorte_foto')));
+      for (var i = 0; i < 400; i++) {
+        await tester.pump();
+        if (repositorio.obterPerfil().fotoUrl != null) {
+          break;
+        }
+        await tester.runAsync(() => Future<void>(() {}));
+      }
+      await tester.pumpAndSettle();
+      expect(repositorio.obterPerfil().fotoUrl, isNotNull);
+
+      // Com foto personalizada já definida: tocar no avatar também oferece Usar avatar padrão
       await tester.tap(find.byKey(const Key('btn_alterar_foto_perfil_hub')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('opcao_alterar_foto_hub')), findsOneWidget);
+      expect(find.byKey(const Key('opcao_foto_camera')), findsOneWidget);
+      expect(find.byKey(const Key('opcao_foto_galeria')), findsOneWidget);
       expect(find.byKey(const Key('opcao_remover_foto_hub')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('opcao_alterar_foto_hub')));
-      await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('btn_alterar_foto_perfil_hub')));
-      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('opcao_remover_foto_hub')));
       await tester.pumpAndSettle();
       expect(repositorio.obterPerfil().fotoUrl, isNull);
+
+      // Cancelar folha de foto no Hub não altera perfil
+      await tester.tap(find.byKey(const Key('btn_alterar_foto_perfil_hub')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('btn_editar_perfil_hub')));
       await tester.pumpAndSettle();
 
       expect(find.text('Editar Perfil'), findsOneWidget);
 
+      // Botão de alterar foto dentro do Editar Perfil abre folha Câmera/Galeria
+      seletorFake.cancelarProximaSelecao = true;
       await tester.tap(find.byKey(const Key('btn_alterar_foto_dialogo')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('opcao_foto_camera')));
       await tester.pumpAndSettle();
 
       final campoNome = find.byKey(const Key('campo_editar_perfil_nome'));

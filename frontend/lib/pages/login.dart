@@ -8,6 +8,7 @@ import '../theme/cores_app.dart';
 import '../view/view_models/login_view_model.dart';
 import '../widgets/autenticacao/componentes_login.dart';
 import '../widgets/perfil/dialogos_hub_perfil.dart';
+import 'recorte_foto_perfil.dart';
 
 /// Página de autenticação sem senha do escalador (Dumb UI / MVVM).
 ///
@@ -61,6 +62,13 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
+  Future<String?> _selecionarERecortarFotoOnboarding() =>
+      selecionarERecortarFotoPerfil(
+        context,
+        capturarImagem: _vm.capturarImagemFotoOnboarding,
+        converterParaDataUri: _vm.converterFotoRecortadaParaDataUri,
+      );
+
   Future<void> _concluirFluxoPosAutenticacao() async {
     if (!mounted) return;
     if (_vm.precisaCompletarPerfil) {
@@ -71,7 +79,7 @@ class _LoginPageState extends State<LoginPage> {
         fotoUrlAtual: perfilSugerido.fotoUrl,
         clubeAtual: perfilSugerido.clubeAssociacao,
         modoOnboardingPrimeiroLogin: true,
-        aoSelecionarNovaFoto: _vm.selecionarNovaFotoOnboarding,
+        aoSelecionarNovaFoto: _selecionarERecortarFotoOnboarding,
       );
       if (resultado == null) {
         await _vm.cancelarOnboardingPerfil();

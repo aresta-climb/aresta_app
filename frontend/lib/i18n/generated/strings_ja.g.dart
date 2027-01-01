@@ -749,6 +749,11 @@ class _Translations$perfil$ja extends Translations$perfil$pt_BR {
 	@override String get erroExcluirConta => '現在アカウントを削除できませんでした。';
 	@override String get dialogEditarTitulo => 'プロフィールを編集';
 	@override String get alterarFoto => 'プロフィール写真を変更';
+	@override String get tirarFoto => '写真を撮る';
+	@override String get escolherGaleria => 'ギャラリーから選ぶ';
+	@override String get ajustarFotoTitulo => '写真を調整';
+	@override String get ajustarFotoDica => 'ドラッグやピンチで円内に合わせてください';
+	@override String get confirmarFotoBtn => 'この写真を使う';
 	@override String get nomeAtletaLabel => 'クライマー名';
 	@override String get privacidadeTitulo => 'データとプライバシー';
 	@override String get privacidadeCorpo => 'ログブックは非公開です。グレード投票・コメント・安全アラートは公開IDのみを使い、個人情報は公開されません。';
@@ -1580,10 +1585,15 @@ extension on TranslationsJa {
 			'perfil.erroExcluirConta' => '現在アカウントを削除できませんでした。',
 			'perfil.dialogEditarTitulo' => 'プロフィールを編集',
 			'perfil.alterarFoto' => 'プロフィール写真を変更',
-			'perfil.nomeAtletaLabel' => 'クライマー名',
-			'perfil.privacidadeTitulo' => 'データとプライバシー',
+			'perfil.tirarFoto' => '写真を撮る',
+			'perfil.escolherGaleria' => 'ギャラリーから選ぶ',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.ajustarFotoTitulo' => '写真を調整',
+			'perfil.ajustarFotoDica' => 'ドラッグやピンチで円内に合わせてください',
+			'perfil.confirmarFotoBtn' => 'この写真を使う',
+			'perfil.nomeAtletaLabel' => 'クライマー名',
+			'perfil.privacidadeTitulo' => 'データとプライバシー',
 			'perfil.privacidadeCorpo' => 'ログブックは非公開です。グレード投票・コメント・安全アラートは公開IDのみを使い、個人情報は公開されません。',
 			'perfil.idPublicoLabel' => '公開投稿者ID（NanoID）',
 			'perfil.copiarIdTooltip' => '公開IDをコピー',

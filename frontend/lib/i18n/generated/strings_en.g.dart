@@ -749,6 +749,11 @@ class _Translations$perfil$en extends Translations$perfil$pt_BR {
 	@override String get erroExcluirConta => 'Could not delete account right now.';
 	@override String get dialogEditarTitulo => 'Edit Profile';
 	@override String get alterarFoto => 'Change profile photo';
+	@override String get tirarFoto => 'Take photo';
+	@override String get escolherGaleria => 'Choose from gallery';
+	@override String get ajustarFotoTitulo => 'Adjust photo';
+	@override String get ajustarFotoDica => 'Drag and pinch to frame inside the circle';
+	@override String get confirmarFotoBtn => 'Use photo';
 	@override String get nomeAtletaLabel => 'Climber name';
 	@override String get privacidadeTitulo => 'Data & Privacy';
 	@override String get privacidadeCorpo => 'Your logbook is private. Grade votes, comments, and safety alerts use only your public ID without exposing personal data.';
@@ -1580,10 +1585,15 @@ extension on TranslationsEn {
 			'perfil.erroExcluirConta' => 'Could not delete account right now.',
 			'perfil.dialogEditarTitulo' => 'Edit Profile',
 			'perfil.alterarFoto' => 'Change profile photo',
-			'perfil.nomeAtletaLabel' => 'Climber name',
-			'perfil.privacidadeTitulo' => 'Data & Privacy',
+			'perfil.tirarFoto' => 'Take photo',
+			'perfil.escolherGaleria' => 'Choose from gallery',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.ajustarFotoTitulo' => 'Adjust photo',
+			'perfil.ajustarFotoDica' => 'Drag and pinch to frame inside the circle',
+			'perfil.confirmarFotoBtn' => 'Use photo',
+			'perfil.nomeAtletaLabel' => 'Climber name',
+			'perfil.privacidadeTitulo' => 'Data & Privacy',
 			'perfil.privacidadeCorpo' => 'Your logbook is private. Grade votes, comments, and safety alerts use only your public ID without exposing personal data.',
 			'perfil.idPublicoLabel' => 'PUBLIC AUTHOR ID (NANOID)',
 			'perfil.copiarIdTooltip' => 'Copy public ID',

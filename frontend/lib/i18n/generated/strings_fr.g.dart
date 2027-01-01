@@ -749,6 +749,11 @@ class _Translations$perfil$fr extends Translations$perfil$pt_BR {
 	@override String get erroExcluirConta => 'Impossible de supprimer le compte pour le moment.';
 	@override String get dialogEditarTitulo => 'Modifier le profil';
 	@override String get alterarFoto => 'Changer la photo de profil';
+	@override String get tirarFoto => 'Prendre une photo';
+	@override String get escolherGaleria => 'Choisir dans la galerie';
+	@override String get ajustarFotoTitulo => 'Ajuster la photo';
+	@override String get ajustarFotoDica => 'Faites glisser et zoomez pour cadrer dans le cercle';
+	@override String get confirmarFotoBtn => 'Utiliser la photo';
 	@override String get nomeAtletaLabel => 'Nom du grimpeur';
 	@override String get privacidadeTitulo => 'Données et confidentialité';
 	@override String get privacidadeCorpo => 'Votre carnet est privé. Votes de cotation, commentaires et alertes utilisent uniquement votre ID public, sans exposer vos données personnelles.';
@@ -1580,10 +1585,15 @@ extension on TranslationsFr {
 			'perfil.erroExcluirConta' => 'Impossible de supprimer le compte pour le moment.',
 			'perfil.dialogEditarTitulo' => 'Modifier le profil',
 			'perfil.alterarFoto' => 'Changer la photo de profil',
-			'perfil.nomeAtletaLabel' => 'Nom du grimpeur',
-			'perfil.privacidadeTitulo' => 'Données et confidentialité',
+			'perfil.tirarFoto' => 'Prendre une photo',
+			'perfil.escolherGaleria' => 'Choisir dans la galerie',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.ajustarFotoTitulo' => 'Ajuster la photo',
+			'perfil.ajustarFotoDica' => 'Faites glisser et zoomez pour cadrer dans le cercle',
+			'perfil.confirmarFotoBtn' => 'Utiliser la photo',
+			'perfil.nomeAtletaLabel' => 'Nom du grimpeur',
+			'perfil.privacidadeTitulo' => 'Données et confidentialité',
 			'perfil.privacidadeCorpo' => 'Votre carnet est privé. Votes de cotation, commentaires et alertes utilisent uniquement votre ID public, sans exposer vos données personnelles.',
 			'perfil.idPublicoLabel' => 'ID D\'AUTEUR PUBLIC (NANOID)',
 			'perfil.copiarIdTooltip' => 'Copier l\'ID public',

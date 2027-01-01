@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
+import '../../data/modelos/origem_foto_perfil.dart';
 import '../../data/modelos/perfil_escalador.dart';
 import '../../i18n/generated/strings.g.dart';
 import '../../idioma/controlador_idioma_app.dart';
@@ -345,9 +346,13 @@ class LoginViewModel extends ChangeNotifier {
   /// Retorna o perfil sugerido pelo provedor após autenticação para pré-preenchimento do onboarding.
   PerfilEscalador obterPerfilSugerido() => servicoAutenticacao.obterPerfil();
 
-  /// Seleciona uma nova foto de perfil convertida para Data URI WebP durante o onboarding.
-  Future<String?> selecionarNovaFotoOnboarding() =>
-      seletorFotoPerfil.selecionarFotoComoDataUri();
+  /// Captura os bytes brutos de uma foto da câmera ou galeria nativa durante o onboarding.
+  Future<Uint8List?> capturarImagemFotoOnboarding(OrigemFotoPerfil origem) =>
+      seletorFotoPerfil.capturarImagemBruta(origem: origem);
+
+  /// Converte os bytes recortados na interface em Data URI WebP (`512x512`, `q=80`).
+  Future<String> converterFotoRecortadaParaDataUri(Uint8List bytesRecortados) =>
+      seletorFotoPerfil.converterBytesParaDataUriWebp(bytesRecortados);
 
   /// Conclui o onboarding obrigatório do 1º login persistindo nome público, avatar e clube opcional.
   Future<bool> concluirOnboardingPerfil(ResultadoEdicaoPerfil resultado) {

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:async';
+import 'dart:typed_data';
 import 'package:feedback/feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -24,10 +25,21 @@ import '../comunidade/repositorio_interacoes_via.dart';
 import '../editor_croqui.dart';
 import '../http/sync_dinamico_service.dart';
 import '../http/sync_service.dart';
+import '../midia/seletor_foto_perfil.dart';
 import '../preferencias/controlador_exploracao_clima_beta.dart';
 import '../repositorio_dataset.dart';
 import 'configuracao_smoke_ci.dart';
 import 'executor_jornada_smoke.dart';
+
+/// Imagem WebP VP8L 1x1 válida decodificável pelo codec gráfico para exercitar
+/// o fluxo real de seleção + recorte circular + upload R2 no build descartável de Smoke CI.
+final Uint8List _bytesFotoPerfilSmoke = Uint8List.fromList(const <int>[
+  0x52, 0x49, 0x46, 0x46, 0x1A, 0x00, 0x00, 0x00,
+  0x57, 0x45, 0x42, 0x50,
+  0x56, 0x50, 0x38, 0x4C, 0x0D, 0x00, 0x00, 0x00,
+  0x2F, 0x00, 0x00, 0x00, 0x10, 0x07, 0x10, 0x11,
+  0x11, 0x88, 0x88, 0xFE, 0x07, 0x00,
+]);
 
 /// Entrypoint dedicado exclusivamente à compilação descartável de Smoke Test pós-build no CI.
 ///
@@ -88,6 +100,9 @@ Future<void> iniciarSmokeCi() async {
     obterAnonKeySupabase: () => 'smoke-anon-key-ci',
   );
   ServicoAutenticacaoLocal.instancia = servicoAuth;
+  SeletorFotoPerfilNativo.instancia = SeletorFotoPerfilNativo(
+    capturadorImagem: (_) async => _bytesFotoPerfilSmoke,
+  );
 
   final repoInteracoes = RepositorioInteracoesViaMemoria(
     repositorioCaderneta: repoCaderneta,
