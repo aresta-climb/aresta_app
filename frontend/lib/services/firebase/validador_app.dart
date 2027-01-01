@@ -19,12 +19,15 @@ enum StatusTokenAppCheck {
   /// pela allowlist estrita.
   falhaRede,
 
-  /// Dispositivo comprovadamente sem Google Play Services / Play Store ou
-  /// sem suporte de hardware a App Attest na allowlist estrita.
+  /// Dispositivo sem suporte a Google Play Services / App Attest ou com
+  /// recusa explícita de atestação de integridade (`App attestation failed`,
+  /// `attestation_failed`, `app_not_installed`) na allowlist cirúrgica.
   naoAtestado,
 
-  /// Qualquer outra falha (incluindo timeout, `Too many attempts`, `App attestation failed`,
-  /// erros de backend/403 ou token vazio); sempre reportada ao Sentry com `StackTrace`.
+  /// Qualquer outra falha real de serviço, rede prolongada ou configuração (incluindo
+  /// timeout, `Too many attempts`, `Permission denied on the service`, erros de
+  /// backend `400`/`403`/`5xx` distintos de `App attestation failed` ou token vazio);
+  /// sempre reportada ao Sentry com `StackTrace`.
   erroInesperado,
 }
 
@@ -49,7 +52,7 @@ class ResultadoTokenAppCheck {
     : status = StatusTokenAppCheck.falhaRede,
       token = null;
 
-  /// Cria um resultado indicando plataforma sem suporte a Google Play Services / App Attest.
+  /// Cria um resultado indicando plataforma sem suporte ou recusa explícita de atestação.
   const ResultadoTokenAppCheck.naoAtestado({this.motivo})
     : status = StatusTokenAppCheck.naoAtestado,
       token = null;
@@ -72,8 +75,9 @@ class ResultadoTokenAppCheck {
 /// - **Single-flight** para unificar chamadas concorrentes (`app_startup`, `app_resumed`,
 ///   `foreground_imediato`) em uma única requisição ativa.
 /// - **Timeout explícito** (`15s` por padrão) para evitar travamento silencioso do IPC nativo.
-/// - **Allowlist cirúrgica** para `logAviso` (apenas offline confirmado ou ausência explícita de GMS),
-///   enviando qualquer outra falha real ao Sentry via `logError`.
+/// - **Allowlist cirúrgica** para `logAviso` no GA4 (apenas offline confirmado, ausência
+///   explícita de GMS/App Attest ou recusa explícita de atestação do dispositivo), enviando
+///   qualquer falha de serviço, timeout ou configuração ao Sentry via `logError`.
 class AppCheckService {
   AppCheckService._privateConstructor();
 
@@ -211,12 +215,14 @@ class AppCheckService {
   /// - [StatusTokenAppCheck.falhaRede]: aparelho comprovadamente offline/sem DNS (`logAviso`);
   ///   preserva [chaveUltimaFalhaAtestacao] sem sobrescrever.
   /// - [StatusTokenAppCheck.naoAtestado]: ausência/incompatibilidade explícita de Google Play Services
-  ///   ou App Attest (`logAviso`); grava `true` em [chaveUltimaFalhaAtestacao].
+  ///   ou App Attest (`acao: 'dispositivo_sem_suporte'`) ou recusa explícita de integridade do dispositivo
+  ///   (`App attestation failed`, `attestation_failed`, `app_not_installed` -> `acao: 'atestacao_recusada'`),
+  ///   ambas registradas via `logAviso` no GA4 com gravação de `true` em [chaveUltimaFalhaAtestacao] e sem
+  ///   disparar `logError` no Sentry.
   /// - [StatusTokenAppCheck.erroInesperado]: token vazio, timeout, `Too many attempts`,
-  ///   `App attestation failed`, erro de backend/403 ou qualquer exceção fora da allowlist,
-  ///   reportada imediatamente ao Sentry e ao Crashlytics com `StackTrace` completo (`logError`).
-  ///   Quando a mensagem confirma recusa de atestação (`App attestation failed` / `app_not_installed`),
-  ///   também grava `true` em [chaveUltimaFalhaAtestacao].
+  ///   `Permission denied on the service`, erro de backend (`400`/`403`/`5xx` distinto de
+  ///   `App attestation failed`) ou qualquer exceção fora da allowlist, reportada imediatamente ao
+  ///   Sentry e ao Crashlytics com `StackTrace` completo (`logError`).
   Future<ResultadoTokenAppCheck> obterResultadoToken([
     bool forcarAtualizacao = false,
   ]) {
@@ -302,7 +308,15 @@ class AppCheckService {
         );
       }
       if (_ehRecusaExplicitaAtestacao(e)) {
+        AppLogger.instance.logAviso(
+          'AppCheck atestação recusada: $e',
+          origem: 'app_check',
+          acao: 'atestacao_recusada',
+        );
         await _persistirFalhaAtestacao(true);
+        return const ResultadoTokenAppCheck.naoAtestado(
+          motivo: 'atestacao_recusada',
+        );
       }
       Map<String, Map<String, dynamic>>? contextosExtras;
       if (e is TimeoutException) {

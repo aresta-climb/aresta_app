@@ -140,5 +140,93 @@ void main() {
             'AndroidManifest.xml deve declarar android:name=".ArestaApplication" para instalar a fábrica HTTPS com OkHttp 5 (fastFallback) em attachBaseContext antes do FirebaseInitProvider.',
       );
     });
+
+    test(
+      'todo @drawable referenciado em mipmap-anydpi-v26, drawable, drawable-v21 e values*/styles.xml deve possuir fallback base em res/drawable para Split APKs e ldpi',
+      () {
+        final diretorioRes = Directory('android/app/src/main/res');
+        final diretorioDrawableBase = Directory(
+          'android/app/src/main/res/drawable',
+        );
+        expect(
+          diretorioDrawableBase.existsSync(),
+          isTrue,
+          reason: 'Diretório base res/drawable/ não encontrado.',
+        );
+
+        final arquivosXmlAlvo = <File>[];
+        for (final subpasta in const <String>[
+          'mipmap-anydpi-v26',
+          'drawable',
+          'drawable-v21',
+        ]) {
+          final pasta = Directory('${diretorioRes.path}/$subpasta');
+          if (!pasta.existsSync()) continue;
+          arquivosXmlAlvo.addAll(
+            pasta
+                .listSync()
+                .whereType<File>()
+                .where((arquivo) => arquivo.path.endsWith('.xml')),
+          );
+        }
+        for (final entidade in diretorioRes.listSync().whereType<Directory>()) {
+          final nomePasta = entidade.uri.pathSegments
+              .where((segmento) => segmento.isNotEmpty)
+              .last;
+          if (!nomePasta.startsWith('values')) continue;
+          final arquivoStyles = File('${entidade.path}/styles.xml');
+          if (arquivoStyles.existsSync()) {
+            arquivosXmlAlvo.add(arquivoStyles);
+          }
+        }
+
+        expect(
+          arquivosXmlAlvo,
+          isNotEmpty,
+          reason: 'Nenhum arquivo XML de ícone adaptativo ou splash encontrado.',
+        );
+
+        final padraoDrawable = RegExp(r'@drawable/([A-Za-z0-9_]+)');
+        final referenciados = <String>{};
+        for (final arquivoXml in arquivosXmlAlvo) {
+          final conteudo = arquivoXml.readAsStringSync();
+          for (final match in padraoDrawable.allMatches(conteudo)) {
+            referenciados.add(match.group(1)!);
+          }
+        }
+
+        expect(
+          referenciados,
+          containsAll(const <String>[
+            'ic_launcher_background',
+            'ic_launcher_foreground',
+            'splash',
+            'android12splash',
+          ]),
+        );
+
+        final ausentes = <String>[];
+        for (final nomeDrawable in referenciados.toList()..sort()) {
+          final possuiBase = const <String>['xml', 'png', 'webp'].any(
+            (extensao) => File(
+              '${diretorioDrawableBase.path}/$nomeDrawable.$extensao',
+            ).existsSync(),
+          );
+          if (!possuiBase) {
+            ausentes.add(nomeDrawable);
+          }
+        }
+
+        expect(
+          ausentes,
+          isEmpty,
+          reason:
+              'Os seguintes drawables não possuem fallback base (.xml/.png/.webp) em '
+              'android/app/src/main/res/drawable/: ${ausentes.join(', ')}. '
+              'Sem fallback base, Split APKs em dispositivos/emuladores ldpi (<= 120 dpi) '
+              'podem falhar ao resolver recursos de ícone adaptativo e splash.',
+        );
+      },
+    );
   });
 }

@@ -313,8 +313,10 @@ const MethodChannel kCanalCicloVidaNativo = MethodChannel(
   'app.escalada.croquis/ciclo_vida',
 );
 
-/// Consulta o sistema Android (`Settings.System("firebase.test.lab")`) para identificar
-/// execuções automatizadas em dispositivos físicos do Firebase Test Lab / Google Play Pre-Launch Report.
+/// Consulta o sistema Android (`Settings.System("firebase.test.lab")` e a assinatura
+/// da sandbox virtualizada de análise dinâmica da Google Play via kernel interno
+/// `android-build@*.mtv.corp.google.com` + ABI `x86_64`/`x86`) para identificar
+/// execuções automatizadas do Firebase Test Lab, Smoke CI e revisão da Google Play.
 ///
 /// Em plataformas sem esse canal nativo (iOS, desktop ou testes sem handler), retorna `false`.
 Future<bool> detectarExecucaoFirebaseTestLab({
