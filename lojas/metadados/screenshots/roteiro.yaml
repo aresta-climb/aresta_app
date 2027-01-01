@@ -10,167 +10,122 @@ resolucoes:
     largura: 1320
     altura: 2868
 telas:
-  - id: "home_catalogo"
-    rota_chave: "/catalogo"
+  - id: "home_offline"
+    rota_chave: "/"
     dispositivo_alvo: "pixel_6"
     tema: "dark"
     legendas:
       pt-BR:
-        titulo: "Explore picos e setores"
-        subtitulo: "Catálogo aberto de croquis pronto para uso 100% offline na rocha."
+        titulo: "Acesso 100% offline"
       en:
-        titulo: "Explore crags and sectors"
-        subtitulo: "Open climbing guidebook ready for 100% offline use at the wall."
+        titulo: "100% offline access"
       es:
-        titulo: "Explora escuelas y sectores"
-        subtitulo: "Guía abierta de escalada lista para usar 100% sin conexión."
+        titulo: "Acceso 100% sin conexión"
       fr:
-        titulo: "Explorez falaises et secteurs"
-        subtitulo: "Topo collaboratif prêt pour une utilisation 100 % hors ligne."
+        titulo: "Accès 100 % hors ligne"
       de:
-        titulo: "Entdecke Gebiete und Sektoren"
-        subtitulo: "Offener Kletterführer für 100 % Offline-Einsatz am Fels."
+        titulo: "100 % Offline-Zugang"
       it:
-        titulo: "Esplora falesie e settori"
-        subtitulo: "Guida aperta di arrampicata pronta all'uso 100% offline."
+        titulo: "Accesso 100% offline"
       nl:
-        titulo: "Ontdek gebieden en sectoren"
-        subtitulo: "Open klimgids klaar voor 100% offline gebruik bij de rots."
+        titulo: "100% offline toegang"
       ja:
-        titulo: "岩場とエリアを探す"
-        subtitulo: "圏外でも100%使えるオープンなクライミング・トポ。"
+        titulo: "完全オフライン対応"
       ar:
-        titulo: "استكشف مواقع التسلق"
-        subtitulo: "دليل مفتوح لمسارات التسلق جاهز للعمل بالكامل دون إنترنت."
+        titulo: "وصول كامل دون إنترنت"
 
-  - id: "detalhes_pico"
-    rota_chave: "/pico/br_mg_igarape_pedra_grande"
+  - id: "explorar_escaladas"
+    rota_chave: "/explorar"
     dispositivo_alvo: "pixel_6"
     tema: "dark"
     legendas:
       pt-BR:
-        titulo: "Informações completas do pico"
-        subtitulo: "Aproximação, ética local, clima e setores traduzidos no seu idioma."
+        titulo: "Mais de 2.500 escaladas"
       en:
-        titulo: "Complete crag overview"
-        subtitulo: "Approach notes, local ethics, weather and sectors in your language."
+        titulo: "Over 2,500 climbing routes"
       es:
-        titulo: "Información completa de la zona"
-        subtitulo: "Aproximación, ética local, clima y sectores en tu idioma."
+        titulo: "Más de 2.500 escaladas"
       fr:
-        titulo: "Infos complètes du site"
-        subtitulo: "Approche, éthique locale, météo et secteurs dans votre langue."
+        titulo: "Plus de 2 500 voies"
       de:
-        titulo: "Alle Infos zum Klettergebiet"
-        subtitulo: "Zustieg, lokale Regeln, Wetter und Sektoren in deiner Sprache."
+        titulo: "Über 2.500 Kletterrouten"
       it:
-        titulo: "Dettagli completi della falesia"
-        subtitulo: "Avvicinamento, etica locale, meteo e settori nella tua lingua."
+        titulo: "Oltre 2.500 arrampicate"
       nl:
-        titulo: "Volledige gebiedsinfo"
-        subtitulo: "Aanloop, lokale regels, weer en sectoren in jouw taal."
+        titulo: "Meer dan 2.500 klimroutes"
       ja:
-        titulo: "岩場の詳細情報をひと目で"
-        subtitulo: "アプローチ、ローカルルール、天気予報をあなたの言語で。"
+        titulo: "2,500本以上のルート"
       ar:
-        titulo: "تفاصيل كاملة لموقع التسلق"
-        subtitulo: "مسار الوصول وإرشادات الموقع والطقس والقطاعات بلغتك."
+        titulo: "أكثر من 2,500 مسار تسلق"
 
-  - id: "mapa_navegacao"
-    rota_chave: "/pico/br_mg_igarape_pedra_grande/mapa"
+  - id: "setor_detalhes"
+    rota_chave: "/pico/br_mg_igarape_pedra_grande/setor"
     dispositivo_alvo: "pixel_6"
     tema: "dark"
     legendas:
       pt-BR:
-        titulo: "Navegação offline até a parede"
-        subtitulo: "Trilhas de aproximação, estacionamento e setores no mapa GPS."
+        titulo: "Informações detalhadas"
       en:
-        titulo: "Offline GPS approach maps"
-        subtitulo: "Trails, parking pins and sectors right to the base of the wall."
+        titulo: "Detailed sector info"
       es:
-        titulo: "Navegación offline a la pared"
-        subtitulo: "Senderos, aparcamiento y sectores en el mapa GPS sin cobertura."
+        titulo: "Información detallada"
       fr:
-        titulo: "Navigation GPS hors ligne"
-        subtitulo: "Sentiers d'approche, parking et secteurs jusqu'au pied des voies."
+        titulo: "Infos détaillées"
       de:
-        titulo: "Offline-Navigation bis zum Fels"
-        subtitulo: "Zustiegspfade, Parkplätze und Sektoren auf der GPS-Karte."
+        titulo: "Detaillierte Infos"
       it:
-        titulo: "Navigazione GPS offline"
-        subtitulo: "Sentieri di avvicinamento, parcheggi e settori fino alla parete."
+        titulo: "Informazioni dettagliate"
       nl:
-        titulo: "Offline GPS naar de wand"
-        subtitulo: "Aanlooppaden, parkeerplaatsen en sectoren op de kaart."
+        titulo: "Uitgebreide informatie"
       ja:
-        titulo: "岩壁までオフラインGPS誘導"
-        subtitulo: "駐車場や登山道、各セクターの位置を地図で確認。"
+        titulo: "充実した岩場情報"
       ar:
-        titulo: "ملاحة GPS دون إنترنت"
-        subtitulo: "مسارات الوصول ومواقف السيارات ومواقع القطاعات على الخريطة."
+        titulo: "معلومات مفصّلة لكل قطاع"
 
-  - id: "croqui_via"
+  - id: "croqui_interativo"
+    rota_chave: "/pico/br_mg_igarape_pedra_grande/croqui"
+    dispositivo_alvo: "pixel_6"
+    tema: "dark"
+    legendas:
+      pt-BR:
+        titulo: "Croquis interativos"
+      en:
+        titulo: "Interactive climbing topos"
+      es:
+        titulo: "Croquis interactivos"
+      fr:
+        titulo: "Topos interactifs"
+      de:
+        titulo: "Interaktive Topos"
+      it:
+        titulo: "Relazioni interattive"
+      nl:
+        titulo: "Interactieve klimtopo's"
+      ja:
+        titulo: "インタラクティブ・トポ"
+      ar:
+        titulo: "خرائط تسلق تفاعلية"
+
+  - id: "detalhes_via"
     rota_chave: "/pico/br_mg_igarape_pedra_grande/via"
     dispositivo_alvo: "pixel_6"
     tema: "dark"
     legendas:
       pt-BR:
-        titulo: "Croquis nítidos e ficha da via"
-        subtitulo: "Graus, proteções, extensão, fotos marcadas e alertas da comunidade."
+        titulo: "Detalhes escalada a escalada"
       en:
-        titulo: "Clear topos and route beta"
-        subtitulo: "Grades, gear, length, marked wall photos and safety alerts."
+        titulo: "Route-by-route details"
       es:
-        titulo: "Croquis nítidos y ficha de vía"
-        subtitulo: "Grados, protecciones, longitud, fotos marcadas y avisos."
+        titulo: "Detalle vía por vía"
       fr:
-        titulo: "Topos clairs et fiches de voies"
-        subtitulo: "Cotations, matériel, longueur, photos tracées et alertes."
+        titulo: "Détails voie par voie"
       de:
-        titulo: "Klare Topos und Routendaten"
-        subtitulo: "Grade, Absicherung, Länge, Wandfotos und Hinweise."
+        titulo: "Details Route für Route"
       it:
-        titulo: "Relazioni chiare e scheda via"
-        subtitulo: "Gradi, protezioni, lunghezza, foto tracciate e segnalazioni."
+        titulo: "Dettagli via per via"
       nl:
-        titulo: "Heldere topo's en route-info"
-        subtitulo: "Graden, behaking, lengte, wandfoto's en veiligheidstips."
+        titulo: "Details route per route"
       ja:
-        titulo: "見やすいトポとルート情報"
-        subtitulo: "グレード、プロテクション、距離、岩壁写真と安全情報。"
+        titulo: "ルートごとの詳細データ"
       ar:
-        titulo: "خرائط واضحة وبيانات المسار"
-        subtitulo: "درجة الصعوبة والحماية والطول وصور الجدار وتنبيهات السلامة."
-
-  - id: "caderneta_offline"
-    rota_chave: "/caderneta"
-    dispositivo_alvo: "pixel_6"
-    tema: "dark"
-    legendas:
-      pt-BR:
-        titulo: "Sua caderneta de cadenas"
-        subtitulo: "Registre ascensões na rocha e sincronize quando voltar à cidade."
-      en:
-        titulo: "Your personal climbing logbook"
-        subtitulo: "Log sends offline at the crag and sync whenever you're back."
-      es:
-        titulo: "Tu libreta personal de encadenes"
-        subtitulo: "Registra tus ascensos sin señal y sincroniza al volver."
-      fr:
-        titulo: "Votre carnet de croix personnel"
-        subtitulo: "Notez vos réussites hors ligne et synchronisez au retour."
-      de:
-        titulo: "Dein persönliches Tourenbuch"
-        subtitulo: "Speichere Begehungen offline und synchronisiere später."
-      it:
-        titulo: "Il tuo diario di salite"
-        subtitulo: "Registra le vie offline in falesia e sincronizza al rientro."
-      nl:
-        titulo: "Jouw persoonlijke klimlogboek"
-        subtitulo: "Log beklimmingen offline en synchroniseer zodra je bereik hebt."
-      ja:
-        titulo: "オフライン対応の登攀ログ"
-        subtitulo: "岩場で記録して、下山後にまとめて同期できます。"
-      ar:
-        titulo: "سجل صعودك الشخصي"
-        subtitulo: "وثّق إنجازاتك دون إنترنت وقم بالمزامنة لاحقاً."
+        titulo: "تفاصيل كل مسار على حدة"

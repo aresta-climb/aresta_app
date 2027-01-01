@@ -73,11 +73,11 @@ String _gerarRoteiroYamlValido({
   buffer.writeln('telas:');
 
   const telas = <String>[
-    'home_catalogo',
-    'detalhes_pico',
-    'mapa_navegacao',
-    'croqui_via',
-    'caderneta_offline',
+    'home_offline',
+    'explorar_escaladas',
+    'setor_detalhes',
+    'croqui_interativo',
+    'detalhes_via',
   ];
   for (final tela in telas) {
     buffer.writeln('  - id: "$tela"');
@@ -89,9 +89,6 @@ String _gerarRoteiroYamlValido({
       if (omitirIdiomas.contains(idioma.codigoBcp47)) continue;
       buffer.writeln('      ${idioma.codigoBcp47}:');
       buffer.writeln('        titulo: "Titulo $tela (${idioma.codigoBcp47})"');
-      buffer.writeln(
-        '        subtitulo: "Subtitulo descritivo $tela (${idioma.codigoBcp47})"',
-      );
     }
   }
   return buffer.toString();
@@ -284,21 +281,25 @@ void main() {
     );
 
     test(
-      'rejeita roteiro.yaml com idioma ausente nas legendas ou resolução divergente',
+      'rejeita roteiro.yaml com idioma ausente nas legendas, resolução divergente ou título acima de 45 caracteres',
       () {
         final dirMetadados = _criarEstruturaLojasValida(dirTemp);
-        File('${dirMetadados.path}/screenshots/roteiro.yaml').writeAsStringSync(
-          _gerarRoteiroYamlValido(
-            omitirIdiomas: const <String>{'ar'},
-            larguraPlay: 720,
-          ),
+        final roteiroInvalido = _gerarRoteiroYamlValido(
+          omitirIdiomas: const <String>{'ar'},
+          larguraPlay: 720,
+        ).replaceFirst(
+          'titulo: "Titulo home_offline (pt-BR)"',
+          'titulo: "${'A' * 46}"',
         );
+        File('${dirMetadados.path}/screenshots/roteiro.yaml')
+            .writeAsStringSync(roteiroInvalido);
 
         final resultado = validarFichasLojas(dirMetadados);
         final msg = resultado.erros.join('\n');
         expect(resultado.valido, isFalse);
         expect(msg, contains('ar'));
         expect(msg, contains('1080'));
+        expect(msg, contains('45'));
       },
     );
   });

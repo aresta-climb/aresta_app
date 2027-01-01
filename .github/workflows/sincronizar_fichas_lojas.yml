@@ -152,6 +152,16 @@ jobs:
           "$ADB" shell settings put global animator_duration_scale 0 || true
           "$ADB" shell input keyevent 82 || true
 
+          # Ativa o System UI Demo Mode (barra de status limpa: 12:10, Wi-Fi/sinal cheios, bateria 100%, sem notificações)
+          # e fixa o GPS do emulador próximo a Igarapé/BH para distâncias locais realistas na tela inicial.
+          "$ADB" shell settings put global sysui_demo_allowed 1 || true
+          "$ADB" shell am broadcast -a com.android.systemui.demo -e command enter || true
+          "$ADB" shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 1210 || true
+          "$ADB" shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 -e mobile show -e datatype none -e level 4 || true
+          "$ADB" shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false || true
+          "$ADB" shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false || true
+          "$ADB" emu geo fix -44.3019 -20.0725 || true
+
           set +e
           (
             cd frontend
@@ -189,7 +199,7 @@ jobs:
       - name: Compor 90 Screenshots Finais das Lojas (Google Play 1080x1920 + App Store 1320x2868)
         working-directory: ./frontend
         run: |
-          flutter test integration_test/executar_compositor_screenshots_test.dart \
+          flutter test tool/release_tools/executar_compositor_screenshots_runner.dart \
             --dart-define=DIR_METADADOS=../lojas/metadados \
             --dart-define=DIR_BRUTOS="$RUNNER_TEMP/screenshots_brutos" \
             --dart-define=DIR_SAIDA="$RUNNER_TEMP/preview-fichas-lojas" \

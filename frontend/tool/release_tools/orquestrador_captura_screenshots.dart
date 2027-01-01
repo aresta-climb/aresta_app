@@ -205,6 +205,21 @@ Future<int> baixarFixtureCroquiReal({
       totalExternos++;
     }
 
+    // Baixa também as thumbnails globais de capa listadas em indice.binarypb
+    // para popular os cartões de Home e Explorar 100% offline no emulador.
+    for (final item in indice.croquis) {
+      final shaThumb = item.checksumSha256Thumbnail.trim();
+      if (shaThumb.isEmpty || item.id.isEmpty) continue;
+      final caminhoThumb = 'thumbnails/${item.id}.webp';
+      final bytesThumb = await buscarBytes(caminhoThumb);
+      verificarSha256(caminhoThumb, bytesThumb, shaThumb);
+
+      final destinoThumb = File('${dirSaida.path}/$caminhoThumb');
+      destinoThumb.parent.createSync(recursive: true);
+      destinoThumb.writeAsBytesSync(bytesThumb);
+      totalExternos++;
+    }
+
     validarDiretorioFixtureCroqui(dirSaida, croquiSlug: croquiSlug);
     return totalExternos;
   } finally {
