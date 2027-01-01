@@ -102,7 +102,7 @@ telas:
       nl:
         titulo: "Interactieve klimtopo's"
       ja:
-        titulo: "インタラクティブ・トポ"
+        titulo: "インタラクティブトポ"
       ar:
         titulo: "خرائط تسلق تفاعلية"
 
@@ -126,6 +126,6 @@ telas:
       nl:
         titulo: "Details route per route"
       ja:
-        titulo: "ルートごとの詳細データ"
+        titulo: "ルート別の詳細情報"
       ar:
         titulo: "تفاصيل كل مسار على حدة"

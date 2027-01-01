@@ -252,7 +252,8 @@ Future<Uint8List> comporScreenshotLoja({
   final margemHorizontal = w * 0.085;
   final larguraTexto = w - (margemHorizontal * 2);
 
-  var tamanhoFonte = w * 0.092;
+  final tamanhoInicial = idioma.codigoBase == 'ja' ? w * 0.074 : w * 0.092;
+  var tamanhoFonte = tamanhoInicial;
   final tamanhoMinimo = w * 0.052;
   var paragrafoTitulo = _construirParagrafoTitulo(
     texto: legenda.titulo,
@@ -262,7 +263,8 @@ Future<Uint8List> comporScreenshotLoja({
     larguraMaxima: larguraTexto,
   );
   while (paragrafoTitulo.didExceedMaxLines && tamanhoFonte > tamanhoMinimo) {
-    tamanhoFonte = (tamanhoFonte - w * 0.005).clamp(tamanhoMinimo, w * 0.092);
+    tamanhoFonte =
+        (tamanhoFonte - w * 0.005).clamp(tamanhoMinimo, tamanhoInicial);
     paragrafoTitulo = _construirParagrafoTitulo(
       texto: legenda.titulo,
       familia: familia,
