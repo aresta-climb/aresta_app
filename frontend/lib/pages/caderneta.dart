@@ -1,15 +1,18 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../data/modelos/cadena.dart';
 import '../data/modelos/interacao_via.dart';
 import '../i18n/generated/strings.g.dart';
 import '../idioma/controlador_idioma_app.dart';
 import '../navigation/funcoes_navegacao.dart';
+import '../navigation/localizador_destino_uid.dart';
 import '../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../view/function_library/funcoes_caderneta.dart';
 import '../view/view_models/perfil_view_model.dart';
+import '../widgets/bottom_sheets/modal_croqui_sem_conexao.dart';
 import '../widgets/caderneta/card_estatistica.dart';
 import '../widgets/caderneta/grafico_piramide_graus.dart';
 import '../widgets/caderneta/modal_registro_cadena.dart';
@@ -43,6 +46,7 @@ class CadernetaPage extends StatefulWidget {
 class _CadernetaPageState extends State<CadernetaPage> {
   late final PerfilViewModel _viewModel;
   bool _gerenciaCicloVida = false;
+  bool _abrindoVia = false;
 
   @override
   void initState() {
@@ -94,14 +98,36 @@ class _CadernetaPageState extends State<CadernetaPage> {
     );
   }
 
-  void _navegarParaEscaladaUid(String escaladaUid) {
-    final navegou = AppNav.toViaPorUid(context, escaladaUid);
-    if (!navegou && mounted) {
-      exibirSnackBarFlutuanteSeguro(
-        context,
-        texto: t.caderneta.viaIndisponivelOffline,
-      );
+  Future<void> _navegarParaEscaladaUid(String escaladaUid) async {
+    if (_abrindoVia) return;
+    _abrindoVia = true;
+    final despachanteSnack = capturarDespachanteSnackBarSeguro(context);
+    late final ResultadoBuscaDestinoUid diagnostico;
+    try {
+      diagnostico = await AppNav.toViaPorUid(context, escaladaUid);
+    } finally {
+      _abrindoVia = false;
     }
+    if (!mounted || diagnostico.encontrado) return;
+
+    final itemSemConexao = diagnostico.itemSemConexao;
+    if (itemSemConexao != null) {
+      await ModalCroquiSemConexao.mostrar(
+        context: context,
+        item: itemSemConexao,
+        aoTentarNovamente: () async {
+          final retentativa = await AppNav.toViaPorUid(context, escaladaUid);
+          return retentativa.encontrado;
+        },
+      );
+      return;
+    }
+
+    despachanteSnack.exibir(
+      texto: diagnostico.semConexaoSemItemLocal
+          ? t.comum.semConexao
+          : t.caderneta.viaIndisponivelOffline,
+    );
   }
 
   void _aoTocarVia(Cadena cadena) {
@@ -109,7 +135,7 @@ class _CadernetaPageState extends State<CadernetaPage> {
       _viewModel.tocarVia(cadena);
       return;
     }
-    _navegarParaEscaladaUid(cadena.escaladaUid);
+    unawaited(_navegarParaEscaladaUid(cadena.escaladaUid));
   }
 
   void _aoResolverMeuAlerta(AlertaContribuidoCaderneta item) {
