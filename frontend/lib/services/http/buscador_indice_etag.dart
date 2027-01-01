@@ -4,6 +4,8 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
+
 import '../firebase/app_logger.dart';
 import 'cliente_http_aresta.dart';
 
@@ -69,14 +71,43 @@ class IndiceEtagErroServidor extends ResultadoBuscaIndiceEtag {
 /// Não grava arquivos em disco por conta própria: cada orquestrador decide o momento seguro
 /// de persistir o índice e o `.etag` (por exemplo, após validação Protobuf ou commit da Fase 2).
 class BuscadorIndiceEtag {
+  /// Atraso controlado quando o dispositivo está confirmado sem rede (ex.: Modo Avião)
+  /// para evitar transição instantânea brusca sem desperdiçar múltiplas retentativas.
+  static const Duration atrasoPadraoOfflineConfirmado = Duration(seconds: 1);
+
   final ClienteHttpAresta _client;
   final Duration _retryDelay;
+  final Duration _atrasoOfflineConfirmado;
+  final Future<List<ConnectivityResult>> Function() _consultarConectividade;
+
+  static Future<List<ConnectivityResult>> _consultarConectividadePadrao() =>
+      Connectivity().checkConnectivity();
 
   BuscadorIndiceEtag({
     ClienteHttpAresta? client,
     Duration retryDelay = const Duration(seconds: 2),
+    Duration atrasoOfflineConfirmado = atrasoPadraoOfflineConfirmado,
+    Future<List<ConnectivityResult>> Function()? consultarConectividade,
   })  : _client = client ?? ClienteHttpAresta.instancia,
-        _retryDelay = retryDelay;
+        _retryDelay = retryDelay,
+        _atrasoOfflineConfirmado = atrasoOfflineConfirmado,
+        _consultarConectividade =
+            consultarConectividade ?? _consultarConectividadePadrao;
+
+  Future<bool> _estaConfirmadoSemRede() async {
+    try {
+      final resultados = await _consultarConectividade();
+      return resultados.isNotEmpty &&
+          resultados.every((r) => r == ConnectivityResult.none);
+    } catch (e) {
+      AppLogger.instance.logAviso(
+        '[BuscadorIndiceEtag] Não foi possível consultar conectividade: $e',
+        origem: 'sync_indice',
+        acao: 'falha_consulta_conectividade',
+      );
+      return false;
+    }
+  }
 
   /// Normaliza um valor de `ETag` preservando aspas duplas e eventual prefixo `W/` (RFC 9110).
   static String? normalizarEtag(String? valor) {
@@ -152,6 +183,18 @@ class BuscadorIndiceEtag {
               acao: 'falha_conexao_apos_retentativas',
             );
           }
+          return IndiceEtagOffline(erro: e, stackTrace: stackTrace);
+        }
+        if (AppLogger.isFalhaConexaoOuTimeout(e) &&
+            await _estaConfirmadoSemRede()) {
+          if (registrarErroNoLogger) {
+            AppLogger.instance.logAviso(
+              '[BuscadorIndiceEtag] Dispositivo confirmado sem rede (modo avião/offline); encerrando retentativas para $uriEfetiva.',
+              origem: 'sync_indice',
+              acao: 'modo_aviao_ou_sem_rede',
+            );
+          }
+          await Future<void>.delayed(_atrasoOfflineConfirmado);
           return IndiceEtagOffline(erro: e, stackTrace: stackTrace);
         }
         await Future<void>.delayed(_retryDelay);
