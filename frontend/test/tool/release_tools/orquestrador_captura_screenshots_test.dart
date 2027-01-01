@@ -287,12 +287,17 @@ void main() {
     );
 
     test(
-      'baixarFixtureCroquiReal baixa compilado, imagens .webp e 8 traduções validando SHA-256 e rejeita artefato adulterado',
+      'baixarFixtureCroquiReal baixa compilado, imagens .webp, 8 traduções e thumbnails globais do índice validando SHA-256 e rejeita artefato adulterado',
       () async {
         const slug = 'br_mg_igarape_pedra_grande';
+        const slugVizinho = 'br_mg_pedro_leopoldo_gruta_do_bau';
         final bytesWebp = Uint8List.fromList(<int>[0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4]);
+        final bytesThumb1 = Uint8List.fromList(<int>[0x52, 0x49, 0x46, 0x46, 5, 6, 7, 8]);
+        final bytesThumb2 = Uint8List.fromList(<int>[0x52, 0x49, 0x46, 0x46, 9, 10, 11, 12]);
         final arquivos = <String, Uint8List>{
           '$slug/imagens/parede.webp': bytesWebp,
+          'thumbnails/$slug.webp': bytesThumb1,
+          'thumbnails/$slugVizinho.webp': bytesThumb2,
         };
         final croqui = Croqui()
           ..id = slug
@@ -315,16 +320,22 @@ void main() {
         }
         final bytesCompilado = Uint8List.fromList(croqui.writeToBuffer());
         final indice = Indice()
-          ..croquis.add(
+          ..croquis.addAll(<ResumoCroqui>[
             ResumoCroqui()
               ..id = slug
               ..caminhoRelativo = '$slug/compilado.binarypb'
-              ..checksumSha256Croqui = sha256.convert(bytesCompilado).toString(),
-          );
+              ..checksumSha256Croqui = sha256.convert(bytesCompilado).toString()
+              ..checksumSha256Thumbnail = sha256.convert(bytesThumb1).toString(),
+            ResumoCroqui()
+              ..id = slugVizinho
+              ..caminhoRelativo = '$slugVizinho/compilado.binarypb'
+              ..checksumSha256Thumbnail = sha256.convert(bytesThumb2).toString(),
+          ]);
         arquivos['indice.binarypb'] = Uint8List.fromList(indice.writeToBuffer());
         arquivos['$slug/compilado.binarypb'] = bytesCompilado;
 
         var adulterarImagem = false;
+        var adulterarThumb = false;
         final servidor = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         addTearDown(() => servidor.close(force: true));
         servidor.listen((HttpRequest req) async {
@@ -337,10 +348,10 @@ void main() {
             return;
           }
           req.response.statusCode = HttpStatus.ok;
+          final adulterado = (adulterarImagem && rel.endsWith('parede.webp')) ||
+              (adulterarThumb && rel == 'thumbnails/$slugVizinho.webp');
           req.response.add(
-            adulterarImagem && rel.endsWith('parede.webp')
-                ? Uint8List.fromList(<int>[9, 9, 9])
-                : payload,
+            adulterado ? Uint8List.fromList(<int>[9, 9, 9]) : payload,
           );
           await req.response.close();
         });
@@ -351,9 +362,17 @@ void main() {
           croquiSlug: slug,
           dirSaida: dirOk,
         );
-        expect(totalExternos, equals(9)); // 1 .webp + 8 traducoes/*.binarypb
+        expect(totalExternos, equals(11)); // 1 .webp + 8 traducoes/*.binarypb + 2 thumbnails/*.webp
         expect(
           File('${dirOk.path}/$slug/imagens/parede.webp').existsSync(),
+          isTrue,
+        );
+        expect(
+          File('${dirOk.path}/thumbnails/$slug.webp').existsSync(),
+          isTrue,
+        );
+        expect(
+          File('${dirOk.path}/thumbnails/$slugVizinho.webp').existsSync(),
           isTrue,
         );
 
@@ -365,6 +384,24 @@ void main() {
             uriBaseServing: Uri.parse('http://127.0.0.1:${servidor.port}'),
             croquiSlug: slug,
             dirSaida: dirAdulterado,
+          ),
+          throwsA(
+            isA<StateError>().having(
+              (e) => e.message,
+              'message',
+              contains('SHA-256'),
+            ),
+          ),
+        );
+
+        // Thumbnail global adulterada também deve falhar em Fail-Fast na conferência SHA-256.
+        adulterarImagem = false;
+        adulterarThumb = true;
+        await expectLater(
+          () => baixarFixtureCroquiReal(
+            uriBaseServing: Uri.parse('http://127.0.0.1:${servidor.port}'),
+            croquiSlug: slug,
+            dirSaida: Directory('${dirTemp.path}/fixture_thumb_adulterada'),
           ),
           throwsA(
             isA<StateError>().having(

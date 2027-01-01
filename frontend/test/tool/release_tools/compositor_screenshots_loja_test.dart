@@ -3,6 +3,7 @@
 
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/idiomas_oficiais.dart';
@@ -19,6 +20,43 @@ final Uint8List _pngBrutoMinimo = Uint8List.fromList(const <int>[
   0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
   0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
 ]);
+
+Future<int> _lerPixelRgba(Uint8List bytesPng, int x, int y) async {
+  final codec = await ui.instantiateImageCodec(bytesPng);
+  final frame = await codec.getNextFrame();
+  final imagem = frame.image;
+  final dados = await imagem.toByteData(format: ui.ImageByteFormat.rawRgba);
+  final largura = imagem.width;
+  imagem.dispose();
+  final offset = (y * largura + x) * 4;
+  final r = dados!.getUint8(offset);
+  final g = dados.getUint8(offset + 1);
+  final b = dados.getUint8(offset + 2);
+  final a = dados.getUint8(offset + 3);
+  return (a << 24) | (r << 16) | (g << 8) | b;
+}
+
+Future<Uint8List> _gerarPngRetangularSolido(
+  int largura,
+  int altura,
+  ui.Color cor,
+) async {
+  final recorder = ui.PictureRecorder();
+  final canvas = ui.Canvas(
+    recorder,
+    ui.Rect.fromLTWH(0, 0, largura.toDouble(), altura.toDouble()),
+  );
+  canvas.drawRect(
+    ui.Rect.fromLTWH(0, 0, largura.toDouble(), altura.toDouble()),
+    ui.Paint()..color = cor,
+  );
+  final picture = recorder.endRecording();
+  final img = await picture.toImage(largura, altura);
+  final data = await img.toByteData(format: ui.ImageByteFormat.png);
+  img.dispose();
+  picture.dispose();
+  return data!.buffer.asUint8List();
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -83,37 +121,39 @@ void main() {
     );
 
     test(
-      'compõe PNGs exatos em 1080x1920 (Google Play) e 1320x2868 (App Store 6.9") para Latim, Árabe RTL e Japonês sem letterSpacing',
+      'compõe PNGs estilo referência (fundo branco, título grande, moldura realista sangrando na base) em 1080x1920 e 1320x2868 para Latim, Árabe RTL e Japonês sem letterSpacing',
       () async {
         await carregarFontesCompositor(dirFontesApp: Directory('fonts'));
+        final capturaVertical = await _gerarPngRetangularSolido(
+          108,
+          240,
+          const ui.Color(0xFF14181C),
+        );
 
         final casos = <({MetadadosIdiomaAresta idioma, LegendaScreenshotIdioma legenda})>[
           (
             idioma: catalogoIdiomasOficiaisAresta.firstWhere((i) => i.codigoBcp47 == 'pt-BR'),
+            legenda: const LegendaScreenshotIdioma(titulo: 'Acesso 100% offline'),
+          ),
+          (
+            idioma: catalogoIdiomasOficiaisAresta.firstWhere((i) => i.codigoBcp47 == 'de'),
             legenda: const LegendaScreenshotIdioma(
-              titulo: 'Explore picos e setores',
-              subtitulo: 'Croquis colaborativos 100% offline na rocha.',
+              titulo: 'Detaillierte Kletterrouten offline entdecken',
             ),
           ),
           (
             idioma: catalogoIdiomasOficiaisAresta.firstWhere((i) => i.codigoBcp47 == 'ar'),
-            legenda: const LegendaScreenshotIdioma(
-              titulo: 'استكشف مواقع التسلق',
-              subtitulo: 'دليل مفتوح لمسارات التسلق يعمل بالكامل دون إنترنت.',
-            ),
+            legenda: const LegendaScreenshotIdioma(titulo: 'وصول كامل دون إنترنت'),
           ),
           (
             idioma: catalogoIdiomasOficiaisAresta.firstWhere((i) => i.codigoBcp47 == 'ja'),
-            legenda: const LegendaScreenshotIdioma(
-              titulo: '岩場とエリアを探す',
-              subtitulo: '圏外でも100%使えるオープンなクライミング・トポ。',
-            ),
+            legenda: const LegendaScreenshotIdioma(titulo: '完全オフライン対応'),
           ),
         ];
 
         for (final caso in casos) {
           final pngPlay = await comporScreenshotLoja(
-            bytesCapturaBruta: _pngBrutoMinimo,
+            bytesCapturaBruta: capturaVertical,
             legenda: caso.legenda,
             idioma: caso.idioma,
             larguraAlvo: larguraGooglePlayOficial,
@@ -122,6 +162,10 @@ void main() {
           final dimPlay = lerDimensoesPng(pngPlay);
           expect(dimPlay.largura, equals(1080));
           expect(dimPlay.altura, equals(1920));
+          // Topo esquerdo deve ser branco puro (#FFFFFFFF) como nas referências.
+          expect(await _lerPixelRgba(pngPlay, 8, 8), equals(0xFFFFFFFF));
+          // Base central deve conter a tela escura do smartphone sangrando até o rodapé.
+          expect(await _lerPixelRgba(pngPlay, 540, 1915), isNot(equals(0xFFFFFFFF)));
 
           final pngIos = await comporScreenshotLoja(
             bytesCapturaBruta: _pngBrutoMinimo,
@@ -133,6 +177,8 @@ void main() {
           final dimIos = lerDimensoesPng(pngIos);
           expect(dimIos.largura, equals(1320));
           expect(dimIos.altura, equals(2868));
+          expect(await _lerPixelRgba(pngIos, 8, 8), equals(0xFFFFFFFF));
+          expect(await _lerPixelRgba(pngIos, 660, 2860), isNot(equals(0xFFFFFFFF)));
         }
 
         // Garante estaticamente ausência de letterSpacing no compositor (Princípio X).
