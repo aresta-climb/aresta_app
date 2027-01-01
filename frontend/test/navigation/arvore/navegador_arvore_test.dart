@@ -18,9 +18,11 @@ void main() {
       });
 
       expect(controller.currentNode, isA<HomeNode>());
+      expect(controller.arvore.noAtual, isA<HomeNode>());
 
       controller.navigateTo(BrowseNode(controller.currentNode));
       expect(controller.currentNode, isA<BrowseNode>());
+      expect(controller.arvore.noAtual, isA<BrowseNode>());
       expect(notificacoes, 1);
 
       controller.goBack();

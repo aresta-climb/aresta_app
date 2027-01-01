@@ -121,7 +121,8 @@ class _Translations$auth$ja extends Translations$auth$pt_BR {
 	@override String get entrarSubtitulo => 'ソーシャルアカウント、またはメールで届く6桁の確認コードを使ってパスワード不要でログインし、ログブックを同期できます。';
 	@override String get continuarGoogle => 'Googleで続ける';
 	@override String get continuarApple => 'Appleで続ける';
-	@override String get ouCodigoEmail => 'またはメールでコードを受け取る';
+	@override String get continuarEmail => 'メールで続ける';
+	@override String get voltarOpcoesLogin => 'その他のログイン方法';
 	@override String get emailLabel => 'メールアドレス';
 	@override String aguardeSegundos({required Object s}) => '${s}秒お待ちください';
 	@override String get receberCodigoEmail => 'メールでコードを受け取る';
@@ -130,8 +131,6 @@ class _Translations$auth$ja extends Translations$auth$pt_BR {
 	@override String reenviarComSegundos({required Object s}) => 'コードを再送信（${s}秒）';
 	@override String get reenviarCodigo => 'コードを再送信';
 	@override String get usarOutroEmail => '別のメールアドレスを使う';
-	@override String get abrirConfigApp => 'アプリ設定を開く';
-	@override String get abrirCroquisOffline => 'オフラインのマイトポ';
 	@override String limiteTemporario({required Object s}) => '一時的な上限に達しました。次のコードをリクエストするには${s}秒お待ちください。';
 	@override String codigoEnviadoPara({required Object email}) => '${email}宛に認証コードを送信しました。受信トレイと迷惑メールフォルダをご確認ください。';
 	@override String get erroEnviarCodigo => '認証コードを送信できませんでした。もう一度お試しください。';
@@ -749,6 +748,11 @@ class _Translations$perfil$ja extends Translations$perfil$pt_BR {
 	@override String get erroExcluirConta => '現在アカウントを削除できませんでした。';
 	@override String get dialogEditarTitulo => 'プロフィールを編集';
 	@override String get alterarFoto => 'プロフィール写真を変更';
+	@override String get tirarFoto => '写真を撮る';
+	@override String get escolherGaleria => 'ギャラリーから選ぶ';
+	@override String get ajustarFotoTitulo => '写真を調整';
+	@override String get ajustarFotoDica => 'ドラッグやピンチで円内に合わせてください';
+	@override String get confirmarFotoBtn => 'この写真を使う';
 	@override String get nomeAtletaLabel => 'クライマー名';
 	@override String get privacidadeTitulo => 'データとプライバシー';
 	@override String get privacidadeCorpo => 'ログブックは非公開です。グレード投票・コメント・安全アラートは公開IDのみを使い、個人情報は公開されません。';
@@ -998,7 +1002,6 @@ class _Translations$via$ja extends Translations$via$pt_BR {
 	@override String get verNoCroquiInterativo => 'インタラクティブトポで見る';
 	@override String get compartilharTooltip => 'ルート・課題をシェア';
 	@override String get reportarAlertaTooltip => '安全アラートを報告';
-	@override String get entreParaReportarToast => '安全アラートを報告するには、プロフィールタブからログインしてください。';
 	@override String get alertaRegistradoToast => '安全アラートを報告しました！';
 	@override String get comentarioAtualizadoToast => 'コメントを更新しました！';
 	@override String get comentarioExcluidoToast => 'コメントを削除しました。';
@@ -1111,7 +1114,8 @@ extension on TranslationsJa {
 			'auth.entrarSubtitulo' => 'ソーシャルアカウント、またはメールで届く6桁の確認コードを使ってパスワード不要でログインし、ログブックを同期できます。',
 			'auth.continuarGoogle' => 'Googleで続ける',
 			'auth.continuarApple' => 'Appleで続ける',
-			'auth.ouCodigoEmail' => 'またはメールでコードを受け取る',
+			'auth.continuarEmail' => 'メールで続ける',
+			'auth.voltarOpcoesLogin' => 'その他のログイン方法',
 			'auth.emailLabel' => 'メールアドレス',
 			'auth.aguardeSegundos' => ({required Object s}) => '${s}秒お待ちください',
 			'auth.receberCodigoEmail' => 'メールでコードを受け取る',
@@ -1120,8 +1124,6 @@ extension on TranslationsJa {
 			'auth.reenviarComSegundos' => ({required Object s}) => 'コードを再送信（${s}秒）',
 			'auth.reenviarCodigo' => 'コードを再送信',
 			'auth.usarOutroEmail' => '別のメールアドレスを使う',
-			'auth.abrirConfigApp' => 'アプリ設定を開く',
-			'auth.abrirCroquisOffline' => 'オフラインのマイトポ',
 			'auth.limiteTemporario' => ({required Object s}) => '一時的な上限に達しました。次のコードをリクエストするには${s}秒お待ちください。',
 			'auth.codigoEnviadoPara' => ({required Object email}) => '${email}宛に認証コードを送信しました。受信トレイと迷惑メールフォルダをご確認ください。',
 			'auth.erroEnviarCodigo' => '認証コードを送信できませんでした。もう一度お試しください。',
@@ -1580,10 +1582,15 @@ extension on TranslationsJa {
 			'perfil.erroExcluirConta' => '現在アカウントを削除できませんでした。',
 			'perfil.dialogEditarTitulo' => 'プロフィールを編集',
 			'perfil.alterarFoto' => 'プロフィール写真を変更',
-			'perfil.nomeAtletaLabel' => 'クライマー名',
-			'perfil.privacidadeTitulo' => 'データとプライバシー',
+			'perfil.tirarFoto' => '写真を撮る',
+			'perfil.escolherGaleria' => 'ギャラリーから選ぶ',
+			'perfil.ajustarFotoTitulo' => '写真を調整',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.ajustarFotoDica' => 'ドラッグやピンチで円内に合わせてください',
+			'perfil.confirmarFotoBtn' => 'この写真を使う',
+			'perfil.nomeAtletaLabel' => 'クライマー名',
+			'perfil.privacidadeTitulo' => 'データとプライバシー',
 			'perfil.privacidadeCorpo' => 'ログブックは非公開です。グレード投票・コメント・安全アラートは公開IDのみを使い、個人情報は公開されません。',
 			'perfil.idPublicoLabel' => '公開投稿者ID（NanoID）',
 			'perfil.copiarIdTooltip' => '公開IDをコピー',
@@ -1792,7 +1799,6 @@ extension on TranslationsJa {
 			'via.verNoCroquiInterativo' => 'インタラクティブトポで見る',
 			'via.compartilharTooltip' => 'ルート・課題をシェア',
 			'via.reportarAlertaTooltip' => '安全アラートを報告',
-			'via.entreParaReportarToast' => '安全アラートを報告するには、プロフィールタブからログインしてください。',
 			'via.alertaRegistradoToast' => '安全アラートを報告しました！',
 			'via.comentarioAtualizadoToast' => 'コメントを更新しました！',
 			'via.comentarioExcluidoToast' => 'コメントを削除しました。',

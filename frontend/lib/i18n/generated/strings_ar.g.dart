@@ -125,7 +125,8 @@ class _Translations$auth$ar extends Translations$auth$pt_BR {
 	@override String get entrarSubtitulo => 'سجّل الدخول دون كلمة مرور باستخدام حسابك الاجتماعي أو عبر رمز من 6 أرقام يُرسل بالبريد الإلكتروني لمزامنة سجل التسلق.';
 	@override String get continuarGoogle => 'المتابعة باستخدام Google';
 	@override String get continuarApple => 'المتابعة باستخدام Apple';
-	@override String get ouCodigoEmail => 'أو احصل على رمز عبر البريد الإلكتروني';
+	@override String get continuarEmail => 'المتابعة بالبريد الإلكتروني';
+	@override String get voltarOpcoesLogin => 'خيارات دخول أخرى';
 	@override String get emailLabel => 'البريد الإلكتروني';
 	@override String aguardeSegundos({required Object s}) => 'انتظر ${s} ث';
 	@override String get receberCodigoEmail => 'إرسال الرمز عبر البريد الإلكتروني';
@@ -134,8 +135,6 @@ class _Translations$auth$ar extends Translations$auth$pt_BR {
 	@override String reenviarComSegundos({required Object s}) => 'إعادة إرسال الرمز (${s} ث)';
 	@override String get reenviarCodigo => 'إعادة إرسال الرمز';
 	@override String get usarOutroEmail => 'استخدام بريد إلكتروني آخر';
-	@override String get abrirConfigApp => 'فتح إعدادات التطبيق';
-	@override String get abrirCroquisOffline => 'مخططاتي المحفوظة دون إنترنت';
 	@override String limiteTemporario({required Object s}) => 'تم الوصول إلى الحد المؤقت. انتظر ${s} ث لطلب رمز آخر.';
 	@override String codigoEnviadoPara({required Object email}) => 'أرسلنا رمز دخول إلى ${email}. تحقق من صندوق الوارد والرسائل غير المرغوب فيها.';
 	@override String get erroEnviarCodigo => 'تعذّر إرسال رمز الدخول. يُرجى المحاولة مرة أخرى.';
@@ -801,6 +800,11 @@ class _Translations$perfil$ar extends Translations$perfil$pt_BR {
 	@override String get erroExcluirConta => 'تعذّر حذف الحساب في الوقت الحالي.';
 	@override String get dialogEditarTitulo => 'تعديل الملف الشخصي';
 	@override String get alterarFoto => 'تغيير صورة الملف الشخصي';
+	@override String get tirarFoto => 'التقاط صورة';
+	@override String get escolherGaleria => 'الاختيار من المعرض';
+	@override String get ajustarFotoTitulo => 'ضبط الصورة';
+	@override String get ajustarFotoDica => 'اسحب وكبّر الصورة لضبطها داخل الدائرة';
+	@override String get confirmarFotoBtn => 'استخدام الصورة';
 	@override String get nomeAtletaLabel => 'اسم المتسلق';
 	@override String get privacidadeTitulo => 'البيانات والخصوصية';
 	@override String get privacidadeCorpo => 'سجل تسلقك خاص تمامًا. تستخدم الأصوات والتعليقات والتنبيهات معرّفك العام فقط دون كشف بيانات شخصية.';
@@ -1054,7 +1058,6 @@ class _Translations$via$ar extends Translations$via$pt_BR {
 	@override String get verNoCroquiInterativo => 'عرض على المخطط التفاعلي';
 	@override String get compartilharTooltip => 'مشاركة مسار التسلق';
 	@override String get reportarAlertaTooltip => 'الإبلاغ عن تنبيه سلامة';
-	@override String get entreParaReportarToast => 'سجّل الدخول إلى حسابك من تبويب الملف للإبلاغ عن تنبيهات السلامة.';
 	@override String get alertaRegistradoToast => 'تم تسجيل تنبيه السلامة!';
 	@override String get comentarioAtualizadoToast => 'تم تحديث التعليق!';
 	@override String get comentarioExcluidoToast => 'تم حذف التعليق.';
@@ -1167,7 +1170,8 @@ extension on TranslationsAr {
 			'auth.entrarSubtitulo' => 'سجّل الدخول دون كلمة مرور باستخدام حسابك الاجتماعي أو عبر رمز من 6 أرقام يُرسل بالبريد الإلكتروني لمزامنة سجل التسلق.',
 			'auth.continuarGoogle' => 'المتابعة باستخدام Google',
 			'auth.continuarApple' => 'المتابعة باستخدام Apple',
-			'auth.ouCodigoEmail' => 'أو احصل على رمز عبر البريد الإلكتروني',
+			'auth.continuarEmail' => 'المتابعة بالبريد الإلكتروني',
+			'auth.voltarOpcoesLogin' => 'خيارات دخول أخرى',
 			'auth.emailLabel' => 'البريد الإلكتروني',
 			'auth.aguardeSegundos' => ({required Object s}) => 'انتظر ${s} ث',
 			'auth.receberCodigoEmail' => 'إرسال الرمز عبر البريد الإلكتروني',
@@ -1176,8 +1180,6 @@ extension on TranslationsAr {
 			'auth.reenviarComSegundos' => ({required Object s}) => 'إعادة إرسال الرمز (${s} ث)',
 			'auth.reenviarCodigo' => 'إعادة إرسال الرمز',
 			'auth.usarOutroEmail' => 'استخدام بريد إلكتروني آخر',
-			'auth.abrirConfigApp' => 'فتح إعدادات التطبيق',
-			'auth.abrirCroquisOffline' => 'مخططاتي المحفوظة دون إنترنت',
 			'auth.limiteTemporario' => ({required Object s}) => 'تم الوصول إلى الحد المؤقت. انتظر ${s} ث لطلب رمز آخر.',
 			'auth.codigoEnviadoPara' => ({required Object email}) => 'أرسلنا رمز دخول إلى ${email}. تحقق من صندوق الوارد والرسائل غير المرغوب فيها.',
 			'auth.erroEnviarCodigo' => 'تعذّر إرسال رمز الدخول. يُرجى المحاولة مرة أخرى.',
@@ -1636,10 +1638,15 @@ extension on TranslationsAr {
 			'perfil.erroExcluirConta' => 'تعذّر حذف الحساب في الوقت الحالي.',
 			'perfil.dialogEditarTitulo' => 'تعديل الملف الشخصي',
 			'perfil.alterarFoto' => 'تغيير صورة الملف الشخصي',
-			'perfil.nomeAtletaLabel' => 'اسم المتسلق',
-			'perfil.privacidadeTitulo' => 'البيانات والخصوصية',
+			'perfil.tirarFoto' => 'التقاط صورة',
+			'perfil.escolherGaleria' => 'الاختيار من المعرض',
+			'perfil.ajustarFotoTitulo' => 'ضبط الصورة',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.ajustarFotoDica' => 'اسحب وكبّر الصورة لضبطها داخل الدائرة',
+			'perfil.confirmarFotoBtn' => 'استخدام الصورة',
+			'perfil.nomeAtletaLabel' => 'اسم المتسلق',
+			'perfil.privacidadeTitulo' => 'البيانات والخصوصية',
 			'perfil.privacidadeCorpo' => 'سجل تسلقك خاص تمامًا. تستخدم الأصوات والتعليقات والتنبيهات معرّفك العام فقط دون كشف بيانات شخصية.',
 			'perfil.idPublicoLabel' => 'معرّف المؤلف العام (NANOID)',
 			'perfil.copiarIdTooltip' => 'نسخ المعرّف العام',
@@ -1848,7 +1855,6 @@ extension on TranslationsAr {
 			'via.verNoCroquiInterativo' => 'عرض على المخطط التفاعلي',
 			'via.compartilharTooltip' => 'مشاركة مسار التسلق',
 			'via.reportarAlertaTooltip' => 'الإبلاغ عن تنبيه سلامة',
-			'via.entreParaReportarToast' => 'سجّل الدخول إلى حسابك من تبويب الملف للإبلاغ عن تنبيهات السلامة.',
 			'via.alertaRegistradoToast' => 'تم تسجيل تنبيه السلامة!',
 			'via.comentarioAtualizadoToast' => 'تم تحديث التعليق!',
 			'via.comentarioExcluidoToast' => 'تم حذف التعليق.',

@@ -121,7 +121,8 @@ class _Translations$auth$es extends Translations$auth$pt_BR {
 	@override String get entrarSubtitulo => 'Entra sin contraseña usando tu cuenta social o un código de 6 dígitos enviado por correo para sincronizar tu libreta.';
 	@override String get continuarGoogle => 'Continuar con Google';
 	@override String get continuarApple => 'Continuar con Apple';
-	@override String get ouCodigoEmail => 'o recibe un código por correo';
+	@override String get continuarEmail => 'Continuar con correo';
+	@override String get voltarOpcoesLogin => 'Otras opciones de acceso';
 	@override String get emailLabel => 'Correo electrónico';
 	@override String aguardeSegundos({required Object s}) => 'Espera ${s}s';
 	@override String get receberCodigoEmail => 'Recibir código por correo';
@@ -130,8 +131,6 @@ class _Translations$auth$es extends Translations$auth$pt_BR {
 	@override String reenviarComSegundos({required Object s}) => 'Reenviar código (${s}s)';
 	@override String get reenviarCodigo => 'Reenviar código';
 	@override String get usarOutroEmail => 'Usar otro correo';
-	@override String get abrirConfigApp => 'Abrir ajustes de la app';
-	@override String get abrirCroquisOffline => 'Mis croquis offline';
 	@override String limiteTemporario({required Object s}) => 'Límite temporal alcanzado. Espera ${s}s para solicitar otro código.';
 	@override String codigoEnviadoPara({required Object email}) => 'Enviamos un código de acceso a ${email}. Revisa tu bandeja de entrada y spam.';
 	@override String get erroEnviarCodigo => 'No se pudo enviar el código de acceso. Inténtalo de nuevo.';
@@ -749,6 +748,11 @@ class _Translations$perfil$es extends Translations$perfil$pt_BR {
 	@override String get erroExcluirConta => 'No se pudo eliminar la cuenta en este momento.';
 	@override String get dialogEditarTitulo => 'Editar Perfil';
 	@override String get alterarFoto => 'Cambiar foto de perfil';
+	@override String get tirarFoto => 'Tomar foto';
+	@override String get escolherGaleria => 'Elegir de la galería';
+	@override String get ajustarFotoTitulo => 'Ajustar foto';
+	@override String get ajustarFotoDica => 'Arrastra y haz zoom para encuadrar en el círculo';
+	@override String get confirmarFotoBtn => 'Usar foto';
 	@override String get nomeAtletaLabel => 'Nombre del escalador';
 	@override String get privacidadeTitulo => 'Datos y Privacidad';
 	@override String get privacidadeCorpo => 'Tu libreta es privada. Tus votos de grado, comentarios y alertas usan solo tu ID público, sin exponer datos personales.';
@@ -998,7 +1002,6 @@ class _Translations$via$es extends Translations$via$pt_BR {
 	@override String get verNoCroquiInterativo => 'VER EN CROQUIS INTERACTIVO';
 	@override String get compartilharTooltip => 'Compartir vía';
 	@override String get reportarAlertaTooltip => 'Reportar alerta de seguridad';
-	@override String get entreParaReportarToast => 'Inicia sesión en Perfil para reportar alertas de seguridad.';
 	@override String get alertaRegistradoToast => '¡Alerta de seguridad registrada!';
 	@override String get comentarioAtualizadoToast => '¡Comentario actualizado!';
 	@override String get comentarioExcluidoToast => 'Comentario eliminado.';
@@ -1111,7 +1114,8 @@ extension on TranslationsEs {
 			'auth.entrarSubtitulo' => 'Entra sin contraseña usando tu cuenta social o un código de 6 dígitos enviado por correo para sincronizar tu libreta.',
 			'auth.continuarGoogle' => 'Continuar con Google',
 			'auth.continuarApple' => 'Continuar con Apple',
-			'auth.ouCodigoEmail' => 'o recibe un código por correo',
+			'auth.continuarEmail' => 'Continuar con correo',
+			'auth.voltarOpcoesLogin' => 'Otras opciones de acceso',
 			'auth.emailLabel' => 'Correo electrónico',
 			'auth.aguardeSegundos' => ({required Object s}) => 'Espera ${s}s',
 			'auth.receberCodigoEmail' => 'Recibir código por correo',
@@ -1120,8 +1124,6 @@ extension on TranslationsEs {
 			'auth.reenviarComSegundos' => ({required Object s}) => 'Reenviar código (${s}s)',
 			'auth.reenviarCodigo' => 'Reenviar código',
 			'auth.usarOutroEmail' => 'Usar otro correo',
-			'auth.abrirConfigApp' => 'Abrir ajustes de la app',
-			'auth.abrirCroquisOffline' => 'Mis croquis offline',
 			'auth.limiteTemporario' => ({required Object s}) => 'Límite temporal alcanzado. Espera ${s}s para solicitar otro código.',
 			'auth.codigoEnviadoPara' => ({required Object email}) => 'Enviamos un código de acceso a ${email}. Revisa tu bandeja de entrada y spam.',
 			'auth.erroEnviarCodigo' => 'No se pudo enviar el código de acceso. Inténtalo de nuevo.',
@@ -1580,10 +1582,15 @@ extension on TranslationsEs {
 			'perfil.erroExcluirConta' => 'No se pudo eliminar la cuenta en este momento.',
 			'perfil.dialogEditarTitulo' => 'Editar Perfil',
 			'perfil.alterarFoto' => 'Cambiar foto de perfil',
-			'perfil.nomeAtletaLabel' => 'Nombre del escalador',
-			'perfil.privacidadeTitulo' => 'Datos y Privacidad',
+			'perfil.tirarFoto' => 'Tomar foto',
+			'perfil.escolherGaleria' => 'Elegir de la galería',
+			'perfil.ajustarFotoTitulo' => 'Ajustar foto',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.ajustarFotoDica' => 'Arrastra y haz zoom para encuadrar en el círculo',
+			'perfil.confirmarFotoBtn' => 'Usar foto',
+			'perfil.nomeAtletaLabel' => 'Nombre del escalador',
+			'perfil.privacidadeTitulo' => 'Datos y Privacidad',
 			'perfil.privacidadeCorpo' => 'Tu libreta es privada. Tus votos de grado, comentarios y alertas usan solo tu ID público, sin exponer datos personales.',
 			'perfil.idPublicoLabel' => 'ID DE AUTOR PÚBLICO (NANOID)',
 			'perfil.copiarIdTooltip' => 'Copiar ID público',
@@ -1792,7 +1799,6 @@ extension on TranslationsEs {
 			'via.verNoCroquiInterativo' => 'VER EN CROQUIS INTERACTIVO',
 			'via.compartilharTooltip' => 'Compartir vía',
 			'via.reportarAlertaTooltip' => 'Reportar alerta de seguridad',
-			'via.entreParaReportarToast' => 'Inicia sesión en Perfil para reportar alertas de seguridad.',
 			'via.alertaRegistradoToast' => '¡Alerta de seguridad registrada!',
 			'via.comentarioAtualizadoToast' => '¡Comentario actualizado!',
 			'via.comentarioExcluidoToast' => 'Comentario eliminado.',

@@ -121,7 +121,8 @@ class _Translations$auth$nl extends Translations$auth$pt_BR {
 	@override String get entrarSubtitulo => 'Log wachtwoordloos in met je sociale account of een 6-cijferige e-mailcode om je klimlogboek te synchroniseren.';
 	@override String get continuarGoogle => 'Doorgaan met Google';
 	@override String get continuarApple => 'Doorgaan met Apple';
-	@override String get ouCodigoEmail => 'of ontvang een code per e-mail';
+	@override String get continuarEmail => 'Doorgaan met e-mail';
+	@override String get voltarOpcoesLogin => 'Andere inlogopties';
 	@override String get emailLabel => 'E-mailadres';
 	@override String aguardeSegundos({required Object s}) => 'Wacht ${s}s';
 	@override String get receberCodigoEmail => 'Code per e-mail sturen';
@@ -130,8 +131,6 @@ class _Translations$auth$nl extends Translations$auth$pt_BR {
 	@override String reenviarComSegundos({required Object s}) => 'Opnieuw sturen (${s}s)';
 	@override String get reenviarCodigo => 'Code opnieuw sturen';
 	@override String get usarOutroEmail => 'Ander e-mailadres gebruiken';
-	@override String get abrirConfigApp => 'App-instellingen openen';
-	@override String get abrirCroquisOffline => 'Mijn offline topo\'s';
 	@override String limiteTemporario({required Object s}) => 'Tijdelijke limiet bereikt. Wacht ${s}s voordat je een nieuwe code aanvraagt.';
 	@override String codigoEnviadoPara({required Object email}) => 'We hebben een toegangscode gestuurd naar ${email}. Controleer je inbox en spam.';
 	@override String get erroEnviarCodigo => 'Kan toegangscode niet verzenden. Probeer het opnieuw.';
@@ -749,6 +748,11 @@ class _Translations$perfil$nl extends Translations$perfil$pt_BR {
 	@override String get erroExcluirConta => 'Account kan momenteel niet worden verwijderd.';
 	@override String get dialogEditarTitulo => 'Profiel bewerken';
 	@override String get alterarFoto => 'Profielfoto wijzigen';
+	@override String get tirarFoto => 'Foto maken';
+	@override String get escolherGaleria => 'Kies uit galerij';
+	@override String get ajustarFotoTitulo => 'Foto aanpassen';
+	@override String get ajustarFotoDica => 'Sleep en zoom om in de cirkel te plaatsen';
+	@override String get confirmarFotoBtn => 'Foto gebruiken';
 	@override String get nomeAtletaLabel => 'Naam van de klimmer';
 	@override String get privacidadeTitulo => 'Gegevens & Privacy';
 	@override String get privacidadeCorpo => 'Je logboek is privé. Graadstemmen, opmerkingen en waarschuwingen gebruiken alleen je openbare ID, zonder persoonlijke gegevens te tonen.';
@@ -998,7 +1002,6 @@ class _Translations$via$nl extends Translations$via$pt_BR {
 	@override String get verNoCroquiInterativo => 'BEKIJK OP INTERACTIEVE TOPO';
 	@override String get compartilharTooltip => 'Route delen';
 	@override String get reportarAlertaTooltip => 'Veiligheidswaarschuwing melden';
-	@override String get entreParaReportarToast => 'Log in bij Profiel om veiligheidswaarschuwingen te melden.';
 	@override String get alertaRegistradoToast => 'Veiligheidswaarschuwing opgeslagen!';
 	@override String get comentarioAtualizadoToast => 'Opmerking bijgewerkt!';
 	@override String get comentarioExcluidoToast => 'Opmerking verwijderd.';
@@ -1111,7 +1114,8 @@ extension on TranslationsNl {
 			'auth.entrarSubtitulo' => 'Log wachtwoordloos in met je sociale account of een 6-cijferige e-mailcode om je klimlogboek te synchroniseren.',
 			'auth.continuarGoogle' => 'Doorgaan met Google',
 			'auth.continuarApple' => 'Doorgaan met Apple',
-			'auth.ouCodigoEmail' => 'of ontvang een code per e-mail',
+			'auth.continuarEmail' => 'Doorgaan met e-mail',
+			'auth.voltarOpcoesLogin' => 'Andere inlogopties',
 			'auth.emailLabel' => 'E-mailadres',
 			'auth.aguardeSegundos' => ({required Object s}) => 'Wacht ${s}s',
 			'auth.receberCodigoEmail' => 'Code per e-mail sturen',
@@ -1120,8 +1124,6 @@ extension on TranslationsNl {
 			'auth.reenviarComSegundos' => ({required Object s}) => 'Opnieuw sturen (${s}s)',
 			'auth.reenviarCodigo' => 'Code opnieuw sturen',
 			'auth.usarOutroEmail' => 'Ander e-mailadres gebruiken',
-			'auth.abrirConfigApp' => 'App-instellingen openen',
-			'auth.abrirCroquisOffline' => 'Mijn offline topo\'s',
 			'auth.limiteTemporario' => ({required Object s}) => 'Tijdelijke limiet bereikt. Wacht ${s}s voordat je een nieuwe code aanvraagt.',
 			'auth.codigoEnviadoPara' => ({required Object email}) => 'We hebben een toegangscode gestuurd naar ${email}. Controleer je inbox en spam.',
 			'auth.erroEnviarCodigo' => 'Kan toegangscode niet verzenden. Probeer het opnieuw.',
@@ -1580,10 +1582,15 @@ extension on TranslationsNl {
 			'perfil.erroExcluirConta' => 'Account kan momenteel niet worden verwijderd.',
 			'perfil.dialogEditarTitulo' => 'Profiel bewerken',
 			'perfil.alterarFoto' => 'Profielfoto wijzigen',
-			'perfil.nomeAtletaLabel' => 'Naam van de klimmer',
-			'perfil.privacidadeTitulo' => 'Gegevens & Privacy',
+			'perfil.tirarFoto' => 'Foto maken',
+			'perfil.escolherGaleria' => 'Kies uit galerij',
+			'perfil.ajustarFotoTitulo' => 'Foto aanpassen',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.ajustarFotoDica' => 'Sleep en zoom om in de cirkel te plaatsen',
+			'perfil.confirmarFotoBtn' => 'Foto gebruiken',
+			'perfil.nomeAtletaLabel' => 'Naam van de klimmer',
+			'perfil.privacidadeTitulo' => 'Gegevens & Privacy',
 			'perfil.privacidadeCorpo' => 'Je logboek is privé. Graadstemmen, opmerkingen en waarschuwingen gebruiken alleen je openbare ID, zonder persoonlijke gegevens te tonen.',
 			'perfil.idPublicoLabel' => 'OPENBARE AUTEURS-ID (NANOID)',
 			'perfil.copiarIdTooltip' => 'Openbare ID kopiëren',
@@ -1792,7 +1799,6 @@ extension on TranslationsNl {
 			'via.verNoCroquiInterativo' => 'BEKIJK OP INTERACTIEVE TOPO',
 			'via.compartilharTooltip' => 'Route delen',
 			'via.reportarAlertaTooltip' => 'Veiligheidswaarschuwing melden',
-			'via.entreParaReportarToast' => 'Log in bij Profiel om veiligheidswaarschuwingen te melden.',
 			'via.alertaRegistradoToast' => 'Veiligheidswaarschuwing opgeslagen!',
 			'via.comentarioAtualizadoToast' => 'Opmerking bijgewerkt!',
 			'via.comentarioExcluidoToast' => 'Opmerking verwijderd.',

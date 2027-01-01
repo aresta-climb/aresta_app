@@ -142,8 +142,7 @@ abstract final class EtapasContaECatalogoSmoke {
       !pilotoUi.existeElementoVisivelPorKey('item_menu_sair'),
       'Botão Sair não deve ficar visível no Perfil desautenticado.',
     );
-    await pilotoUi.tocarPorKey('item_menu_entrar_conta');
-    await pilotoUi.tocarPorKey('btn_abrir_configuracoes_login');
+    await pilotoUi.tocarPorKey('item_menu_configuracoes');
     await pilotoUi.aguardarElementoPorKey('cartao_preferencia_idioma');
     await pilotoUi.tocarPorKey('seletor_config_idioma');
     await pilotoUi.tocarPorKey('chip_config_idioma_en');
@@ -153,6 +152,10 @@ abstract final class EtapasContaECatalogoSmoke {
     );
     await pilotoUi.tocarPorKey('switch_exploracao_clima_beta');
     executarEmContexto(AppNav.back);
+    await pilotoUi.aguardarElementoPorKey('item_menu_entrar_conta');
+    await pilotoUi.tocarPorKey('item_menu_entrar_conta');
+    await pilotoUi.aguardarElementoPorKey('btn_continuar_email');
+    await pilotoUi.tocarPorKey('btn_continuar_email');
     await pilotoUi.aguardarElementoPorKey('campo_login_email');
     etapas.add('atalho_configuracoes_e_idioma_login_ui');
 
@@ -190,8 +193,10 @@ abstract final class EtapasContaECatalogoSmoke {
     );
     etapas.add('onboarding_otp_cancelado_sem_perfil_ui');
 
-    // Alterna de volta para Português nas Configurações antes da conclusão do onboarding OTP 4b
-    await pilotoUi.tocarPorKey('btn_abrir_configuracoes_login');
+    // Alterna de volta para Português nas Configurações pelo Hub do Perfil antes do onboarding OTP 4b
+    executarEmContexto(AppNav.back);
+    await pilotoUi.aguardarElementoPorKey('item_menu_configuracoes');
+    await pilotoUi.tocarPorKey('item_menu_configuracoes');
     await pilotoUi.aguardarElementoPorKey('cartao_preferencia_idioma');
     await pilotoUi.tocarPorKey('seletor_config_idioma');
     await pilotoUi.tocarPorKey('chip_config_idioma_pt');
@@ -200,6 +205,10 @@ abstract final class EtapasContaECatalogoSmoke {
       'Retorno para idioma português nas Configurações falhou.',
     );
     executarEmContexto(AppNav.back);
+    await pilotoUi.aguardarElementoPorKey('item_menu_entrar_conta');
+    await pilotoUi.tocarPorKey('item_menu_entrar_conta');
+    await pilotoUi.aguardarElementoPorKey('btn_continuar_email');
+    await pilotoUi.tocarPorKey('btn_continuar_email');
     await pilotoUi.aguardarElementoPorKey('campo_login_email');
 
     // 4b. Conclusão do onboarding OTP (tela cheia sem clube/associação, em pt-BR -> data.idioma_preferido = 'pt-BR') e edição de perfil sem clube
@@ -445,6 +454,13 @@ abstract final class EtapasContaECatalogoSmoke {
 
     await pilotoUi.tocarPorKey('btn_editar_perfil_hub');
     await pilotoUi.tocarPorKey('btn_alterar_foto_dialogo');
+    await pilotoUi.aguardarElementoPorKey('opcao_foto_galeria');
+    await pilotoUi.bombarDurante(const Duration(milliseconds: 300));
+    await pilotoUi.tocarPorKey('opcao_foto_galeria');
+    await pilotoUi.aguardarElementoPorKey('visor_recorte_foto_perfil');
+    await pilotoUi.bombarDurante(const Duration(milliseconds: 350));
+    await pilotoUi.tocarPorKey('btn_confirmar_recorte_foto');
+    await pilotoUi.aguardarAusenciaPorKey('btn_confirmar_recorte_foto');
     await pilotoUi.aguardarElementoPorKey('btn_usar_avatar_padrao_dialogo');
     await pilotoUi.tocarPorKey('btn_salvar_editar_perfil');
     await pilotoUi.aguardarAusenciaPorKey('btn_salvar_editar_perfil');
@@ -478,6 +494,13 @@ abstract final class EtapasContaECatalogoSmoke {
 
     await pilotoUi.tocarPorKey('btn_editar_perfil_hub');
     await pilotoUi.tocarPorKey('btn_alterar_foto_dialogo');
+    await pilotoUi.aguardarElementoPorKey('opcao_foto_galeria');
+    await pilotoUi.bombarDurante(const Duration(milliseconds: 300));
+    await pilotoUi.tocarPorKey('opcao_foto_galeria');
+    await pilotoUi.aguardarElementoPorKey('visor_recorte_foto_perfil');
+    await pilotoUi.bombarDurante(const Duration(milliseconds: 350));
+    await pilotoUi.tocarPorKey('btn_confirmar_recorte_foto');
+    await pilotoUi.aguardarAusenciaPorKey('btn_confirmar_recorte_foto');
     await pilotoUi.aguardarElementoPorKey('btn_usar_avatar_padrao_dialogo');
     await pilotoUi.digitarPorKey(
       'campo_editar_perfil_nome',

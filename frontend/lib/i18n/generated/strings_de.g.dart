@@ -121,7 +121,8 @@ class _Translations$auth$de extends Translations$auth$pt_BR {
 	@override String get entrarSubtitulo => 'Melde dich passwortlos per Konto oder 6-stelligem E-Mail-Code an, um dein Tourenbuch zu synchronisieren.';
 	@override String get continuarGoogle => 'Weiter mit Google';
 	@override String get continuarApple => 'Weiter mit Apple';
-	@override String get ouCodigoEmail => 'oder Code per E-Mail erhalten';
+	@override String get continuarEmail => 'Weiter mit E-Mail';
+	@override String get voltarOpcoesLogin => 'Andere Anmeldeoptionen';
 	@override String get emailLabel => 'E-Mail';
 	@override String aguardeSegundos({required Object s}) => 'Warte ${s}s';
 	@override String get receberCodigoEmail => 'Code per E-Mail senden';
@@ -130,8 +131,6 @@ class _Translations$auth$de extends Translations$auth$pt_BR {
 	@override String reenviarComSegundos({required Object s}) => 'Erneut senden (${s}s)';
 	@override String get reenviarCodigo => 'Code erneut senden';
 	@override String get usarOutroEmail => 'Andere E-Mail verwenden';
-	@override String get abrirConfigApp => 'App-Einstellungen öffnen';
-	@override String get abrirCroquisOffline => 'Meine Offline-Topos';
 	@override String limiteTemporario({required Object s}) => 'Zeitlimit erreicht. Bitte warte ${s}s für einen neuen Code.';
 	@override String codigoEnviadoPara({required Object email}) => 'Wir haben einen Zugangscode an ${email} gesendet. Prüfe Posteingang und Spam.';
 	@override String get erroEnviarCodigo => 'Zugangscode konnte nicht gesendet werden. Bitte erneut versuchen.';
@@ -749,6 +748,11 @@ class _Translations$perfil$de extends Translations$perfil$pt_BR {
 	@override String get erroExcluirConta => 'Konto konnte momentan nicht gelöscht werden.';
 	@override String get dialogEditarTitulo => 'Profil bearbeiten';
 	@override String get alterarFoto => 'Profilbild ändern';
+	@override String get tirarFoto => 'Foto aufnehmen';
+	@override String get escolherGaleria => 'Aus Galerie wählen';
+	@override String get ajustarFotoTitulo => 'Foto anpassen';
+	@override String get ajustarFotoDica => 'Ziehen und zoomen, um im Kreis auszurichten';
+	@override String get confirmarFotoBtn => 'Foto verwenden';
 	@override String get nomeAtletaLabel => 'Name des Kletterers';
 	@override String get privacidadeTitulo => 'Daten & Datenschutz';
 	@override String get privacidadeCorpo => 'Dein Tourenbuch bleibt privat. Gradstimmen, Kommentare und Warnungen nutzen nur deine öffentliche ID, ohne persönliche Daten offenzulegen.';
@@ -998,7 +1002,6 @@ class _Translations$via$de extends Translations$via$pt_BR {
 	@override String get verNoCroquiInterativo => 'IM INTERAKTIVEN TOPO ZEIGEN';
 	@override String get compartilharTooltip => 'Route teilen';
 	@override String get reportarAlertaTooltip => 'Sicherheitswarnung melden';
-	@override String get entreParaReportarToast => 'Melde dich im Profil an, um Sicherheitswarnungen zu senden.';
 	@override String get alertaRegistradoToast => 'Sicherheitswarnung gespeichert!';
 	@override String get comentarioAtualizadoToast => 'Kommentar aktualisiert!';
 	@override String get comentarioExcluidoToast => 'Kommentar gelöscht.';
@@ -1111,7 +1114,8 @@ extension on TranslationsDe {
 			'auth.entrarSubtitulo' => 'Melde dich passwortlos per Konto oder 6-stelligem E-Mail-Code an, um dein Tourenbuch zu synchronisieren.',
 			'auth.continuarGoogle' => 'Weiter mit Google',
 			'auth.continuarApple' => 'Weiter mit Apple',
-			'auth.ouCodigoEmail' => 'oder Code per E-Mail erhalten',
+			'auth.continuarEmail' => 'Weiter mit E-Mail',
+			'auth.voltarOpcoesLogin' => 'Andere Anmeldeoptionen',
 			'auth.emailLabel' => 'E-Mail',
 			'auth.aguardeSegundos' => ({required Object s}) => 'Warte ${s}s',
 			'auth.receberCodigoEmail' => 'Code per E-Mail senden',
@@ -1120,8 +1124,6 @@ extension on TranslationsDe {
 			'auth.reenviarComSegundos' => ({required Object s}) => 'Erneut senden (${s}s)',
 			'auth.reenviarCodigo' => 'Code erneut senden',
 			'auth.usarOutroEmail' => 'Andere E-Mail verwenden',
-			'auth.abrirConfigApp' => 'App-Einstellungen öffnen',
-			'auth.abrirCroquisOffline' => 'Meine Offline-Topos',
 			'auth.limiteTemporario' => ({required Object s}) => 'Zeitlimit erreicht. Bitte warte ${s}s für einen neuen Code.',
 			'auth.codigoEnviadoPara' => ({required Object email}) => 'Wir haben einen Zugangscode an ${email} gesendet. Prüfe Posteingang und Spam.',
 			'auth.erroEnviarCodigo' => 'Zugangscode konnte nicht gesendet werden. Bitte erneut versuchen.',
@@ -1580,10 +1582,15 @@ extension on TranslationsDe {
 			'perfil.erroExcluirConta' => 'Konto konnte momentan nicht gelöscht werden.',
 			'perfil.dialogEditarTitulo' => 'Profil bearbeiten',
 			'perfil.alterarFoto' => 'Profilbild ändern',
-			'perfil.nomeAtletaLabel' => 'Name des Kletterers',
-			'perfil.privacidadeTitulo' => 'Daten & Datenschutz',
+			'perfil.tirarFoto' => 'Foto aufnehmen',
+			'perfil.escolherGaleria' => 'Aus Galerie wählen',
+			'perfil.ajustarFotoTitulo' => 'Foto anpassen',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.ajustarFotoDica' => 'Ziehen und zoomen, um im Kreis auszurichten',
+			'perfil.confirmarFotoBtn' => 'Foto verwenden',
+			'perfil.nomeAtletaLabel' => 'Name des Kletterers',
+			'perfil.privacidadeTitulo' => 'Daten & Datenschutz',
 			'perfil.privacidadeCorpo' => 'Dein Tourenbuch bleibt privat. Gradstimmen, Kommentare und Warnungen nutzen nur deine öffentliche ID, ohne persönliche Daten offenzulegen.',
 			'perfil.idPublicoLabel' => 'ÖFFENTLICHE AUTOR-ID (NANOID)',
 			'perfil.copiarIdTooltip' => 'Öffentliche ID kopieren',
@@ -1792,7 +1799,6 @@ extension on TranslationsDe {
 			'via.verNoCroquiInterativo' => 'IM INTERAKTIVEN TOPO ZEIGEN',
 			'via.compartilharTooltip' => 'Route teilen',
 			'via.reportarAlertaTooltip' => 'Sicherheitswarnung melden',
-			'via.entreParaReportarToast' => 'Melde dich im Profil an, um Sicherheitswarnungen zu senden.',
 			'via.alertaRegistradoToast' => 'Sicherheitswarnung gespeichert!',
 			'via.comentarioAtualizadoToast' => 'Kommentar aktualisiert!',
 			'via.comentarioExcluidoToast' => 'Kommentar gelöscht.',

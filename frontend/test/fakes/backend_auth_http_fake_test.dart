@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/aresta_api/openapi/generated/dart/identidade_perfil.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/midia_perfil.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/perfil.dart';
 import 'package:frontend/services/autenticacao/contrato_servico_autenticacao.dart';
@@ -21,7 +22,9 @@ void main() {
       final c = backend.clienteHttp;
 
       final otp = await c.post(
-        Uri.parse('$base$rotaSolicitarOtpAuth'),
+        Uri.parse(
+          '$base$rotaSolicitarOtpAuth',
+        ).replace(queryParameters: {'redirect_to': urlRedirectOtpApp}),
         body: jsonEncode({
           'email': 'escalador@aresta.cc',
           'data': {'idioma_preferido': 'ar'},
@@ -30,6 +33,7 @@ void main() {
       expect(otp.statusCode, 200);
       expect(backend.ultimoEmailOtpSolicitado, 'escalador@aresta.cc');
       expect(backend.ultimoIdiomaOtpSolicitado, 'ar');
+      expect(backend.ultimoRedirectToOtpSolicitado, urlRedirectOtpApp);
       expect(backend.idiomasOtpSolicitados, ['ar']);
       expect(backend.totalEnviosOtp, 1);
 

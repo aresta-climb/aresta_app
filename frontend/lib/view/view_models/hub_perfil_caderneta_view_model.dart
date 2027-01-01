@@ -4,6 +4,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import '../../data/modelos/cadena.dart';
+import '../../data/modelos/origem_foto_perfil.dart';
 import '../../data/modelos/perfil_escalador.dart';
 import '../../data/modelos/tipo_ascensao.dart';
 import '../../i18n/generated/strings.g.dart';
@@ -239,25 +240,13 @@ class HubPerfilCadernetaViewModel extends ChangeNotifier {
     await _servicoAutenticacao.atualizarPerfilRemoto(removerFoto: true);
   }
 
-  /// Seleciona uma foto na galeria como Data URI WebP para pré-visualização no diálogo antes de salvar.
-  Future<String?> selecionarFotoParaPrevia() =>
-      _seletorFotoPerfil.selecionarFotoComoDataUri();
+  /// Captura os bytes brutos de uma foto da câmera ou galeria nativa para recorte na interface.
+  Future<Uint8List?> capturarImagemFoto(OrigemFotoPerfil origem) =>
+      _seletorFotoPerfil.capturarImagemBruta(origem: origem);
 
-  /// Abre a galeria do dispositivo para selecionar uma nova foto e atualiza o perfil imediatamente.
-  Future<bool> selecionarEAtualizarFoto() async {
-    final dataUri = await _seletorFotoPerfil.selecionarFotoComoDataUri();
-    if (dataUri == null || dataUri.isEmpty) {
-      return false;
-    }
-    await atualizarFotoPerfil(dataUri);
-    return true;
-  }
-
-  /// Seleciona uma nova foto na galeria, persiste no perfil e retorna a [fotoUrl] resultante (ou `null` se cancelado).
-  Future<String?> selecionarEObterNovaFoto() async {
-    final alterou = await selecionarEAtualizarFoto();
-    return alterou ? fotoUrl : null;
-  }
+  /// Converte os bytes já recortados na interface em Data URI WebP (`512x512`, `q=80`).
+  Future<String> converterFotoRecortadaParaDataUri(Uint8List bytesRecortados) =>
+      _seletorFotoPerfil.converterBytesParaDataUriWebp(bytesRecortados);
 
   /// Copia o [autorIdPublico] do atleta para a área de transferência do dispositivo.
   Future<void> copiarIdPublico() async {

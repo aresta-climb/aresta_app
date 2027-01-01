@@ -15,10 +15,9 @@ void main() {
   }
 
   group('Componentes declarativos da tela de Login Sem Senha (Dumb UI)', () {
-    testWidgets('BarraTopoLogin, CabecalhoTelaLogin, DivisorSecaoLogin, BannerAvisoLogin e BotaoAbrirConfiguracoesLogin renderizam e acionam callbacks', (tester) async {
+    testWidgets('BarraTopoLogin, CabecalhoTelaLogin e BannerAvisoLogin renderizam e acionam callbacks', (tester) async {
       var voltou = false;
       var foiParaInicio = false;
-      var abriuConfiguracoes = false;
 
       await tester.pumpWidget(
         envolverComTema(
@@ -32,15 +31,11 @@ void main() {
                 titulo: 'Entrar na sua conta',
                 subtitulo: 'Subtítulo sem senha',
               ),
-              const DivisorSecaoLogin(texto: 'ou receba um código por e-mail'),
               const BannerAvisoLogin(
                 key: Key('banner_teste'),
                 mensagem: 'Mensagem de alerta',
                 icone: Icons.info_outline,
                 corDestaque: Colors.orange,
-              ),
-              BotaoAbrirConfiguracoesLogin(
-                aoPressionar: () => abriuConfiguracoes = true,
               ),
             ],
           ),
@@ -51,10 +46,7 @@ void main() {
       expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
       expect(find.text('Entrar na sua conta'), findsOneWidget);
       expect(find.text('Subtítulo sem senha'), findsOneWidget);
-      expect(find.text('ou receba um código por e-mail'), findsOneWidget);
       expect(find.text('Mensagem de alerta'), findsOneWidget);
-      expect(find.text('Abrir configurações do app'), findsOneWidget);
-      expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('btn_voltar_login')));
       expect(voltou, isTrue);
@@ -68,11 +60,6 @@ void main() {
       await gesto.up();
       await tester.pumpAndSettle();
       expect(foiParaInicio, isTrue);
-
-      await tester.tap(
-        find.byKey(const Key('btn_abrir_configuracoes_login')),
-      );
-      expect(abriuConfiguracoes, isTrue);
     });
 
     testWidgets('BotaoProvedorOAuthLogin renderiza distintivo, rótulo e dispara callback quando habilitado', (tester) async {
@@ -314,27 +301,6 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pump();
       expect(confirmacoes, equals(1));
-    });
-
-    testWidgets('BotaoAbrirCroquisOfflineLogin exibe rótulo traduzido e aciona callback', (tester) async {
-      var clicou = false;
-      await tester.pumpWidget(
-        envolverComTema(
-          BotaoAbrirCroquisOfflineLogin(
-            aoPressionar: () => clicou = true,
-          ),
-        ),
-      );
-
-      expect(
-        find.byKey(const Key('btn_abrir_croquis_offline_login')),
-        findsOneWidget,
-      );
-      expect(find.text('Meus croquis offline'), findsOneWidget);
-
-      await tester.tap(find.byKey(const Key('btn_abrir_croquis_offline_login')));
-      await tester.pump();
-      expect(clicou, isTrue);
     });
   });
 }

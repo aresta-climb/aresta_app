@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/data/modelos/origem_foto_perfil.dart';
 import 'package:frontend/services/autenticacao/autenticador_nativo.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
@@ -54,10 +55,19 @@ void main() {
       );
 
       expect(vm.aguardandoCodigoOtp, isFalse);
+      expect(vm.exibirFormularioEmail, isFalse);
       expect(vm.carregando, isFalse);
       expect(vm.mensagemErro, isNull);
       expect(vm.tituloCabecalho, equals('Entrar na sua conta'));
       expect(vm.subtituloCabecalho, contains('sem senha'));
+
+      // 0. Alternar entre lista de provedores iguais e etapa de e-mail
+      vm.abrirFluxoEmail();
+      expect(vm.exibirFormularioEmail, isTrue);
+      vm.fecharFluxoEmail();
+      expect(vm.exibirFormularioEmail, isFalse);
+      vm.abrirFluxoEmail();
+      expect(vm.exibirFormularioEmail, isTrue);
 
       // 1. E-mail inválido gera mensagem amigável sem enviar erro ao Sentry
       vm.definirEmail('email-invalido');
@@ -157,10 +167,8 @@ void main() {
     });
 
     test('trata ExcecaoAutenticacaoCancelada silenciosamente e diferencia offline (logAviso) de erro real (logError)', () async {
-      var abriuConfiguracoes = 0;
       final vm = LoginViewModel(
         servicoAutenticacao: servicoAuth,
-        aoAbrirConfiguracoes: () => abriuConfiguracoes++,
       );
       final geradorGooglePadrao = autenticadorNativo.geradorGoogle;
       final geradorApplePadrao = autenticadorNativo.geradorApple;
@@ -238,8 +246,7 @@ void main() {
       );
       expect(mockLogger.recordedErrors.length, equals(2));
 
-      vm.abrirConfiguracoes();
-      expect(abriuConfiguracoes, equals(1));
+      vm.fecharFluxoEmail();
       expect(vm.mensagemErro, isNull);
 
       vm.dispose();
@@ -341,7 +348,7 @@ void main() {
       });
     });
 
-    test('selecionarNovaFotoOnboarding delega ao SeletorFotoPerfil injetado', () async {
+    test('capturarImagemFotoOnboarding e converterFotoRecortadaParaDataUri delegam ao SeletorFotoPerfil injetado', () async {
       final seletorFake = SeletorFotoPerfilFake(
         dataUriRetorno: 'data:image/webp;base64,UklGRg==',
       );
@@ -349,27 +356,16 @@ void main() {
         servicoAutenticacao: servicoAuth,
         seletorFotoPerfil: seletorFake,
       );
+      final bytes = await vmFoto.capturarImagemFotoOnboarding(
+        OrigemFotoPerfil.camera,
+      );
+      expect(bytes, equals(SeletorFotoPerfilFake.webpMinimoValido));
+      expect(seletorFake.ultimaOrigem, OrigemFotoPerfil.camera);
       expect(
-        await vmFoto.selecionarNovaFotoOnboarding(),
+        await vmFoto.converterFotoRecortadaParaDataUri(bytes!),
         equals('data:image/webp;base64,UklGRg=='),
       );
       vmFoto.dispose();
-    });
-
-    test('abrirCroquisOffline limpa erro pendente e aciona callback aoAbrirCroquisOffline', () async {
-      var abriuCroquis = false;
-      final vmCroquis = LoginViewModel(
-        servicoAutenticacao: servicoAuth,
-        aoAbrirCroquisOffline: () => abriuCroquis = true,
-      );
-      vmCroquis.definirEmail('invalido');
-      await vmCroquis.solicitarCodigoEmail();
-      expect(vmCroquis.mensagemErro, isNotNull);
-
-      vmCroquis.abrirCroquisOffline();
-      expect(vmCroquis.mensagemErro, isNull);
-      expect(abriuCroquis, isTrue);
-      vmCroquis.dispose();
     });
 
     test(

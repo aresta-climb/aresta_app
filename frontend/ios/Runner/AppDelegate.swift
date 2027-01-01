@@ -11,8 +11,7 @@ import workmanager
 #endif
 
 @main
-@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate, UIImagePickerControllerDelegate, UINavigationControllerDelegate, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding, ASWebAuthenticationPresentationContextProviding {
-  private var resultadoPendenteFoto: FlutterResult?
+@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding, ASWebAuthenticationPresentationContextProviding {
   private var resultadoPendenteApple: FlutterResult?
   private var nonceBrutoAppleAtual: String?
   private var sessaoWebAuthGoogle: ASWebAuthenticationSession?
@@ -33,35 +32,6 @@ import workmanager
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
-    let canalMidia = FlutterMethodChannel(
-      name: "app.escalada.croquis/seletor_midia",
-      binaryMessenger: engineBridge.applicationRegistrar.messenger()
-    )
-    canalMidia.setMethodCallHandler { [weak self] (call, result) in
-      guard let self = self else {
-        result(nil)
-        return
-      }
-      if call.method == "selecionarFotoPerfil" {
-#if targetEnvironment(simulator)
-        if self.obterConfiguracaoSmokeSimulator() != nil {
-          let tamanho = CGSize(width: 512, height: 512)
-          UIGraphicsBeginImageContextWithOptions(tamanho, true, 1.0)
-          UIColor(red: 0.88, green: 0.35, blue: 0.28, alpha: 1.0).setFill()
-          UIRectFill(CGRect(origin: .zero, size: tamanho))
-          let sintetica = UIGraphicsGetImageFromCurrentImageContext()
-          UIGraphicsEndImageContext()
-          if let dados = sintetica?.jpegData(compressionQuality: 0.88) {
-            result(FlutterStandardTypedData(bytes: dados))
-            return
-          }
-        }
-#endif
-        self.apresentarSeletorFoto(result: result)
-      } else {
-        result(FlutterMethodNotImplemented)
-      }
-    }
 
     let canalAutenticacao = FlutterMethodChannel(
       name: "app.escalada.croquis/autenticacao_nativa",
@@ -480,78 +450,5 @@ import workmanager
     let dados = Data(texto.utf8)
     let resumo = SHA256.hash(data: dados)
     return resumo.compactMap { String(format: "%02x", $0) }.joined()
-  }
-
-  private func apresentarSeletorFoto(result: @escaping FlutterResult) {
-    DispatchQueue.main.async {
-      guard let rootVC = self.window?.rootViewController,
-            UIImagePickerController.isSourceTypeAvailable(.photoLibrary) else {
-        result(nil)
-        return
-      }
-      self.resultadoPendenteFoto?(nil)
-      self.resultadoPendenteFoto = result
-      let picker = UIImagePickerController()
-      picker.sourceType = .photoLibrary
-      picker.allowsEditing = true
-      picker.delegate = self
-      rootVC.present(picker, animated: true)
-    }
-  }
-
-  func imagePickerController(
-    _ picker: UIImagePickerController,
-    didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey : Any]
-  ) {
-    let callback = resultadoPendenteFoto
-    resultadoPendenteFoto = nil
-    picker.dismiss(animated: true)
-    let imagem = (info[.editedImage] as? UIImage) ?? (info[.originalImage] as? UIImage)
-    guard let img = imagem else {
-      callback?(nil)
-      return
-    }
-    let largura = img.size.width
-    let altura = img.size.height
-    let lado = min(largura, altura)
-    guard lado > 0 else {
-      callback?(nil)
-      return
-    }
-    let origemX = (largura - lado) / 2.0
-    let origemY = (altura - lado) / 2.0
-    let escala = 512.0 / lado
-    let tamanho = CGSize(width: 512, height: 512)
-    DispatchQueue.global(qos: .userInitiated).async {
-      let formato = UIGraphicsImageRendererFormat()
-      formato.scale = 1.0
-      formato.opaque = true
-      let renderer = UIGraphicsImageRenderer(size: tamanho, format: formato)
-      let redimensionada = renderer.image { _ in
-        img.draw(
-          in: CGRect(
-            x: -origemX * escala,
-            y: -origemY * escala,
-            width: largura * escala,
-            height: altura * escala
-          )
-        )
-      }
-      let dados = redimensionada.jpegData(compressionQuality: 0.90)
-      DispatchQueue.main.async {
-        if let dados = dados {
-          callback?(FlutterStandardTypedData(bytes: dados))
-        } else {
-          callback?(nil)
-        }
-      }
-    }
-  }
-
-  func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
-    let callback = resultadoPendenteFoto
-    resultadoPendenteFoto = nil
-    picker.dismiss(animated: true)
-    callback?(nil)
   }
 }

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/application_managers/feedback/orquestrador_feedback.dart';
+import 'package:frontend/aresta_api/openapi/generated/dart/identidade_perfil.dart';
 import 'package:frontend/data/modelos/tipo_feedback.dart';
 import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
@@ -15,6 +16,7 @@ import 'package:frontend/services/autenticacao/autenticador_nativo.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/http/sync_service.dart';
+import 'package:frontend/services/midia/seletor_foto_perfil.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/view/view_models/login_view_model.dart';
@@ -23,6 +25,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../fakes/autenticador_nativo_fake.dart';
 import '../fakes/backend_auth_http_fake.dart';
 import '../fakes/fabrica_servicos_reais_teste.dart';
+import '../fakes/seletor_foto_perfil_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -73,7 +76,7 @@ void main() {
   }
 
   group('LoginPage (Sem Senha e Por Plataforma)', () {
-    testWidgets('no Android exibe Google, código OTP por e-mail e modo offline, ocultando o botão da Apple e qualquer campo de senha', (tester) async {
+    testWidgets('no Android exibe Google e E-mail com peso igual sem campo de e-mail pré-aberto, ocultando Apple e botões desnecessários de atalho', (tester) async {
       await tester.pumpWidget(
         criarLoginWidget(
           plataforma: TargetPlatform.android,
@@ -84,10 +87,28 @@ void main() {
 
       expect(find.text('Entrar na sua conta'), findsOneWidget);
       expect(find.byKey(const Key('btn_login_google')), findsOneWidget);
+      expect(find.byKey(const Key('btn_continuar_email')), findsOneWidget);
       expect(find.byKey(const Key('btn_login_apple')), findsNothing);
-      expect(find.byKey(const Key('campo_login_email')), findsOneWidget);
+      expect(find.byKey(const Key('campo_login_email')), findsNothing);
       expect(find.textContaining('Senha'), findsNothing);
-      expect(find.text('Abrir configurações do app'), findsOneWidget);
+      expect(find.byKey(const Key('btn_abrir_configuracoes_login')), findsNothing);
+      expect(find.byKey(const Key('btn_abrir_croquis_offline_login')), findsNothing);
+
+      final tamGoogle = tester.getSize(find.byKey(const Key('btn_login_google')));
+      final tamEmail = tester.getSize(find.byKey(const Key('btn_continuar_email')));
+      expect((tamGoogle.height - tamEmail.height).abs(), lessThanOrEqualTo(1.0));
+      expect((tamGoogle.width - tamEmail.width).abs(), lessThanOrEqualTo(1.0));
+
+      // Ao tocar em Continuar com e-mail, revela o formulário de e-mail e permite voltar às opções
+      await tester.tap(find.byKey(const Key('btn_continuar_email')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('campo_login_email')), findsOneWidget);
+      expect(find.byKey(const Key('btn_voltar_opcoes_login')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('btn_voltar_opcoes_login')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('campo_login_email')), findsNothing);
+      expect(find.byKey(const Key('btn_login_google')), findsOneWidget);
     });
 
     testWidgets('no iOS exibe tanto Continuar com o Google quanto Continuar com a Apple e não exibe alerta quando cancelado', (tester) async {
@@ -122,6 +143,10 @@ void main() {
       addTearDown(vm.dispose);
 
       await tester.pumpWidget(criarLoginWidget(viewModel: vm));
+      await tester.pumpAndSettle();
+
+      // 0. Abre etapa de e-mail a partir do botão de peso igual
+      await tester.tap(find.byKey(const Key('btn_continuar_email')));
       await tester.pumpAndSettle();
 
       // 1. Submissão com e-mail vazio exibe banner_erro_login
@@ -173,7 +198,7 @@ void main() {
       expect(servicoFake.estaAutenticado, isTrue);
     });
 
-    testWidgets('navega direto para SettingsNode pulando PerfilNode ao abrir configurações sem conta (ida e volta) e para PerfilNode ao autenticar', (tester) async {
+    testWidgets('autentica via Google, Apple e Código OTP navegando para PerfilNode sem exibir atalhos extras na LoginPage', (tester) async {
       final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
       final syncService = SyncService(datasetRepository: datasetRepo);
       final treeController = TreeNavigationController(
@@ -202,47 +227,16 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // 1. Abrir configurações do app -> vai direto para SettingsNode pulando PerfilNode
-      await tester.ensureVisible(
-        find.byKey(const Key('btn_abrir_configuracoes_login')),
-      );
-      await tester.tap(find.byKey(const Key('btn_abrir_configuracoes_login')));
-      await tester.pumpAndSettle();
-      expect(treeController.currentNode, isA<SettingsNode>());
-      expect(treeController.currentNode.parent, isA<LoginNode>());
-      expect(servicoFake.estaAutenticado, isFalse);
+      expect(find.byKey(const Key('btn_abrir_configuracoes_login')), findsNothing);
+      expect(find.byKey(const Key('btn_abrir_croquis_offline_login')), findsNothing);
 
-      // Na volta deslogado, também pula PerfilNode (SettingsNode -> LoginNode -> HomeNode)
-      treeController.goBack();
-      expect(treeController.currentNode, isA<LoginNode>());
-
-      // 1b. Abrir Meus croquis offline sem conta -> empilha MeusCroquisNode sem autenticar
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(
-        find.byKey(const Key('btn_abrir_croquis_offline_login')),
-      );
-      await tester.tap(
-        find.byKey(const Key('btn_abrir_croquis_offline_login')),
-      );
-      await tester.pumpAndSettle();
-      expect(treeController.currentNode, isA<MeusCroquisNode>());
-      expect(treeController.currentNode.parent, isA<LoginNode>());
-      expect(servicoFake.estaAutenticado, isFalse);
-
-      treeController.goBack();
-      expect(treeController.currentNode, isA<LoginNode>());
-      treeController.goBack();
-      expect(treeController.currentNode, isA<HomeNode>());
-
-      // 2. Google -> PerfilNode
-      treeController.navigateTo(const LoginNode(HomeNode()));
-      await tester.pumpAndSettle();
+      // 1. Google -> PerfilNode
       await tester.tap(find.byKey(const Key('btn_login_google')));
       await tester.pumpAndSettle();
       expect(servicoFake.estaAutenticado, isTrue);
       expect(treeController.currentNode, isA<PerfilNode>());
 
-      // 3. Apple -> PerfilNode
+      // 2. Apple -> PerfilNode
       await servicoFake.encerrarSessao();
       treeController.navigateTo(const LoginNode(HomeNode()));
       await tester.pumpAndSettle();
@@ -251,9 +245,11 @@ void main() {
       expect(servicoFake.estaAutenticado, isTrue);
       expect(treeController.currentNode, isA<PerfilNode>());
 
-      // 4. Código OTP -> PerfilNode
+      // 3. Código OTP -> PerfilNode (após escolher Continuar com e-mail)
       await servicoFake.encerrarSessao();
       treeController.navigateTo(const LoginNode(HomeNode()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('btn_continuar_email')));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('campo_login_email')),
@@ -374,8 +370,17 @@ void main() {
       expect(servicoFake.estaAutenticado, isFalse);
       expect(callbackSucesso, 0);
 
-      // 2. Confirmar onboarding persiste nome e clube e conclui a autenticação
+      // 2. Confirmar onboarding permite abrir seleção de foto (câmera/galeria), persiste nome e conclui a autenticação
+      final seletorFotoFake = SeletorFotoPerfilFake(
+        cancelarProximaSelecao: true,
+      );
+      SeletorFotoPerfilNativo.instancia = seletorFotoFake;
+      addTearDown(SeletorFotoPerfilNativo.redefinirParaTestes);
       await tester.tap(find.byKey(const Key('btn_login_google')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('btn_alterar_foto_dialogo')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('opcao_foto_galeria')));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('campo_editar_perfil_nome')),
@@ -487,7 +492,9 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Desfoca campo de e-mail ao tocar fora sem perder rascunho
+        // Abre etapa de e-mail e desfoca campo ao tocar fora sem perder rascunho
+        await tester.tap(find.byKey(const Key('btn_continuar_email')));
+        await tester.pumpAndSettle();
         await tester.enterText(
           find.byKey(const Key('campo_login_email')),
           'escalador@aresta.com',
@@ -525,6 +532,8 @@ void main() {
         await tester.pumpWidget(criarLoginWidget(viewModel: vm));
         await tester.pumpAndSettle();
 
+        await tester.tap(find.byKey(const Key('btn_continuar_email')));
+        await tester.pumpAndSettle();
         await tester.enterText(
           find.byKey(const Key('campo_login_email')),
           'escalador.jp@aresta.com',
@@ -534,6 +543,7 @@ void main() {
 
         expect(backend.ultimoEmailOtpSolicitado, 'escalador.jp@aresta.com');
         expect(backend.ultimoIdiomaOtpSolicitado, 'ja');
+        expect(backend.ultimoRedirectToOtpSolicitado, urlRedirectOtpApp);
         expect(backend.idiomasOtpSolicitados, ['ja']);
       },
     );

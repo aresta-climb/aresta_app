@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
+import '../../data/modelos/origem_foto_perfil.dart';
 import '../../data/modelos/perfil_escalador.dart';
 import '../../i18n/generated/strings.g.dart';
 import '../../idioma/controlador_idioma_app.dart';
@@ -37,12 +38,6 @@ class LoginViewModel extends ChangeNotifier {
   /// Callback opcional invocado após autenticação bem-sucedida.
   final VoidCallback? aoAutenticarComSucesso;
 
-  /// Callback opcional invocado quando o escalador abre as configurações do aplicativo sem conta.
-  final VoidCallback? aoAbrirConfiguracoes;
-
-  /// Callback opcional invocado quando o escalador abre os croquis salvos offline sem conta.
-  final VoidCallback? aoAbrirCroquisOffline;
-
   final DateTime Function() _obterAgora;
   final Future<List<ConnectivityResult>> Function() _consultarConectividade;
   final List<DateTime> _historicoEnviosOtp = <DateTime>[];
@@ -53,6 +48,7 @@ class LoginViewModel extends ChangeNotifier {
   bool _descartado = false;
   String _email = '';
   String _codigoOtp = '';
+  bool _exibindoFormularioEmail = false;
   bool _aguardandoCodigoOtp = false;
   bool _carregando = false;
   String? _mensagemErro;
@@ -67,8 +63,6 @@ class LoginViewModel extends ChangeNotifier {
     ServicoAutenticacao? servicoAutenticacao,
     SeletorFotoPerfil? seletorFotoPerfil,
     this.aoAutenticarComSucesso,
-    this.aoAbrirConfiguracoes,
-    this.aoAbrirCroquisOffline,
     DateTime Function()? obterAgora,
     Future<List<ConnectivityResult>> Function()? consultarConectividade,
   }) : servicoAutenticacao =
@@ -88,6 +82,10 @@ class LoginViewModel extends ChangeNotifier {
 
   /// Código OTP numérico de 6 dígitos digitado pelo escalador.
   String get codigoOtp => _codigoOtp;
+
+  /// Indica se a etapa de entrada por e-mail/OTP está visível na interface.
+  bool get exibirFormularioEmail =>
+      _exibindoFormularioEmail || _aguardandoCodigoOtp;
 
   /// Indica se a interface está na Etapa 2 aguardando a digitação do código de 6 dígitos.
   bool get aguardandoCodigoOtp => _aguardandoCodigoOtp;
@@ -345,9 +343,13 @@ class LoginViewModel extends ChangeNotifier {
   /// Retorna o perfil sugerido pelo provedor após autenticação para pré-preenchimento do onboarding.
   PerfilEscalador obterPerfilSugerido() => servicoAutenticacao.obterPerfil();
 
-  /// Seleciona uma nova foto de perfil convertida para Data URI WebP durante o onboarding.
-  Future<String?> selecionarNovaFotoOnboarding() =>
-      seletorFotoPerfil.selecionarFotoComoDataUri();
+  /// Captura os bytes brutos de uma foto da câmera ou galeria nativa durante o onboarding.
+  Future<Uint8List?> capturarImagemFotoOnboarding(OrigemFotoPerfil origem) =>
+      seletorFotoPerfil.capturarImagemBruta(origem: origem);
+
+  /// Converte os bytes recortados na interface em Data URI WebP (`512x512`, `q=80`).
+  Future<String> converterFotoRecortadaParaDataUri(Uint8List bytesRecortados) =>
+      seletorFotoPerfil.converterBytesParaDataUriWebp(bytesRecortados);
 
   /// Conclui o onboarding obrigatório do 1º login persistindo nome público, avatar e clube opcional.
   Future<bool> concluirOnboardingPerfil(ResultadoEdicaoPerfil resultado) {
@@ -457,18 +459,23 @@ class LoginViewModel extends ChangeNotifier {
     }
   }
 
-  /// Limpa alertas transitórios e aciona o atalho para abrir diretamente as configurações do aplicativo.
-  void abrirConfiguracoes() {
+  /// Abre a etapa de digitação de e-mail após o escalador escolher **Continuar com e-mail**.
+  void abrirFluxoEmail() {
+    _exibindoFormularioEmail = true;
     _mensagemErro = null;
     _erroEhCooldownServidor = false;
-    aoAbrirConfiguracoes?.call();
+    _notificarOuvintes();
   }
 
-  /// Limpa alertas transitórios e aciona o atalho para abrir diretamente os croquis salvos offline.
-  void abrirCroquisOffline() {
+  /// Retorna para a lista inicial de opções de login de peso igual (Google, Apple, E-mail).
+  void fecharFluxoEmail() {
+    _exibindoFormularioEmail = false;
+    _aguardandoCodigoOtp = false;
+    _codigoOtp = '';
     _mensagemErro = null;
     _erroEhCooldownServidor = false;
-    aoAbrirCroquisOffline?.call();
+    _mensagemInfoOtp = null;
+    _notificarOuvintes();
   }
 
   @override

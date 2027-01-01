@@ -108,7 +108,8 @@ class ClienteSupabaseAutenticacao {
   }
 
   /// Solicita ao Supabase Auth (`/auth/v1/otp`) o envio de um código OTP numérico de 6 a 8 dígitos,
-  /// validando em modo Fail-Fast e enviando `data.idioma_preferido` no idioma BCP 47 ativo do app.
+  /// validando em modo Fail-Fast e enviando `data.idioma_preferido` no idioma BCP 47 ativo do app
+  /// junto ao parâmetro `redirect_to` canônico do aplicativo móvel (`urlRedirectOtpApp`).
   Future<void> solicitarCodigoOtpEmail({
     required String email,
     required String anonKey,
@@ -121,8 +122,11 @@ class ClienteSupabaseAutenticacao {
       createUser: true,
       data: DadosOtpEmailAuth(idiomaPreferido: idiomaNormalizado),
     );
+    final uri = Uri.parse(
+      '$baseUrl$rotaSolicitarOtpAuth',
+    ).replace(queryParameters: {'redirect_to': urlRedirectOtpApp});
     final resposta = await _clienteHttp.post(
-      Uri.parse('$baseUrl$rotaSolicitarOtpAuth'),
+      uri,
       headers: _cabecalhosPublicosAuth(anonKey),
       body: jsonEncode(payload.toJson()),
     );

@@ -39,13 +39,13 @@ O sistema MUST NOT exibir, trafegar ou armazenar senhas. Para login por e-mail, 
 ### Requirement: Login Social In-App Específico por Plataforma
 O sistema MUST exibir provedores sociais conforme a plataforma (Google no Android; Google e Apple no iOS) e concluir toda a autenticação dentro do aplicativo emitindo um `id_token` OIDC com `nonce` SHA-256 (`CredentialManager` no Android, `ASWebAuthenticationSession` nos endpoints OAuth 2.0 com PKCE da Google no iOS e `ASAuthorizationAppleIDProvider` no iOS) trocado exclusivamente via `grant_type=id_token`, sem navegador externo nem `/auth/v1/authorize`.
 
-#### Scenario: Tela de login no Android oculta botão da Apple
+#### Scenario: Tela de login no Android oculta botão da Apple e apresenta provedores com peso igual
 - **WHEN** a tela de login é renderizada na plataforma Android
-- **THEN** o sistema MUST exibir o botão **Continuar com o Google**, o cartão de código por e-mail e o botão **Abrir configurações do app**, ocultando o botão **Continuar com a Apple**
+- **THEN** o sistema MUST exibir os botões **Continuar com o Google** e **Continuar com e-mail** com o mesmo peso visual (revelando o campo de e-mail apenas após tocar em **Continuar com e-mail**), ocultando **Continuar com a Apple** e sem atalhos redundantes de croquis offline ou configurações
 
-#### Scenario: Tela de login no iOS exibe Google e Apple
+#### Scenario: Tela de login no iOS exibe Google, Apple e E-mail com peso igual
 - **WHEN** a tela de login é renderizada na plataforma iOS
-- **THEN** o sistema MUST exibir os botões **Continuar com o Google** e **Continuar com a Apple**, além do cartão de código por e-mail e do botão **Abrir configurações do app**
+- **THEN** o sistema MUST exibir os botões **Continuar com o Google**, **Continuar com a Apple** e **Continuar com e-mail** com peso visual equivalente, revelando o formulário de e-mail/OTP sob demanda
 
 #### Scenario: Login com Google em Android e iOS autentica via id_token com nonce SHA-256
 - **WHEN** o escalador aciona **Continuar com o Google** no Android ou no iOS e conclui a seleção de conta
@@ -63,7 +63,7 @@ Quando o escalador cancelar ou fechar voluntariamente o seletor nativo do Google
 - **THEN** o `LoginViewModel` MUST ignorar notificações subsequentes sem lançar `FlutterError` de uso após `dispose`
 
 ### Requirement: Proibição de Contas Sintéticas de Fallback em Produção
-O sistema MUST NOT gerar contas locais fictícias (`usr_*`) nem abrir navegador externo quando a chave do servidor estiver ausente ou o provedor nativo falhar. Na ausência de conta Google no Android, o sistema MUST exibir orientação localizada e registrar apenas aviso sem erro na observabilidade. Na tela de login sem sessão ativa, os atalhos **Meus croquis offline** e **Abrir configurações do app** MUST empilhar diretamente suas páginas e retornar à tela anterior ao acionar Voltar.
+O sistema MUST NOT gerar contas locais fictícias (`usr_*`) nem abrir navegador externo quando a chave do servidor estiver ausente ou o provedor nativo falhar. Na ausência de conta Google no Android, o sistema MUST exibir orientação localizada e registrar apenas aviso sem erro na observabilidade.
 
 #### Scenario: Ausência de configuração do servidor falha explicitamente
 - **WHEN** uma tentativa de login social ou por código OTP ocorre sem chave pública do servidor configurada, com retorno nulo do canal nativo ou com código de erro nativo de configuração/plataforma
@@ -72,10 +72,6 @@ O sistema MUST NOT gerar contas locais fictícias (`usr_*`) nem abrir navegador 
 #### Scenario: Dispositivo Android sem conta Google cadastrada orienta o escalador sem reportar erro
 - **WHEN** o escalador ou um robô de testes aciona **Continuar com o Google** em um dispositivo Android sem nenhuma conta Google adicionada ao sistema operacional
 - **THEN** o sistema MUST encerrar o estado de carregamento, registrar apenas um aviso contextual na observabilidade (sem gerar issue de erro no Sentry ou Crashlytics) e exibir mensagem amigável instruindo a adição de uma conta Google nas configurações do aparelho
-
-#### Scenario: Atalhos offline na tela de login abrem croquis e configurações sem exigir conta
-- **WHEN** o escalador desautenticado está na tela de login e aciona **Meus croquis offline** ou **Abrir configurações do app**
-- **THEN** o sistema empilha imediatamente a página solicitada sem exigir autenticação ou internet e retorna à tela de login ao acionar Voltar
 
 ### Requirement: Condução Obrigatória ao Onboarding de Perfil no Primeiro Login
 Ao concluir a autenticação por código OTP de e-mail, Google ou Apple, caso a conta esteja ativa (sem carência de exclusão) e ainda não possua linha persistida em `public.perfis`, o sistema MUST apresentar imediatamente a etapa de conclusão do perfil público antes de liberar interações comunitárias autenticadas ou finalizar o fluxo de entrada.

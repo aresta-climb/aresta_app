@@ -121,7 +121,8 @@ class _Translations$auth$en extends Translations$auth$pt_BR {
 	@override String get entrarSubtitulo => 'Sign in password-free using your social account or a 6-digit email code to sync your climbing logbook.';
 	@override String get continuarGoogle => 'Continue with Google';
 	@override String get continuarApple => 'Continue with Apple';
-	@override String get ouCodigoEmail => 'or get a code by email';
+	@override String get continuarEmail => 'Continue with Email';
+	@override String get voltarOpcoesLogin => 'Other sign-in options';
 	@override String get emailLabel => 'Email';
 	@override String aguardeSegundos({required Object s}) => 'Wait ${s}s';
 	@override String get receberCodigoEmail => 'Send email code';
@@ -130,8 +131,6 @@ class _Translations$auth$en extends Translations$auth$pt_BR {
 	@override String reenviarComSegundos({required Object s}) => 'Resend code (${s}s)';
 	@override String get reenviarCodigo => 'Resend code';
 	@override String get usarOutroEmail => 'Use a different email';
-	@override String get abrirConfigApp => 'Open app settings';
-	@override String get abrirCroquisOffline => 'My offline topos';
 	@override String limiteTemporario({required Object s}) => 'Temporary rate limit reached. Wait ${s}s before requesting another code.';
 	@override String codigoEnviadoPara({required Object email}) => 'We sent an access code to ${email}. Check your inbox and spam folder.';
 	@override String get erroEnviarCodigo => 'Could not send the login code. Please try again.';
@@ -749,6 +748,11 @@ class _Translations$perfil$en extends Translations$perfil$pt_BR {
 	@override String get erroExcluirConta => 'Could not delete account right now.';
 	@override String get dialogEditarTitulo => 'Edit Profile';
 	@override String get alterarFoto => 'Change profile photo';
+	@override String get tirarFoto => 'Take photo';
+	@override String get escolherGaleria => 'Choose from gallery';
+	@override String get ajustarFotoTitulo => 'Adjust photo';
+	@override String get ajustarFotoDica => 'Drag and pinch to frame inside the circle';
+	@override String get confirmarFotoBtn => 'Use photo';
 	@override String get nomeAtletaLabel => 'Climber name';
 	@override String get privacidadeTitulo => 'Data & Privacy';
 	@override String get privacidadeCorpo => 'Your logbook is private. Grade votes, comments, and safety alerts use only your public ID without exposing personal data.';
@@ -998,7 +1002,6 @@ class _Translations$via$en extends Translations$via$pt_BR {
 	@override String get verNoCroquiInterativo => 'VIEW ON INTERACTIVE TOPO';
 	@override String get compartilharTooltip => 'Share climb';
 	@override String get reportarAlertaTooltip => 'Report safety hazard';
-	@override String get entreParaReportarToast => 'Sign in on the Profile tab to report safety hazards.';
 	@override String get alertaRegistradoToast => 'Safety hazard reported!';
 	@override String get comentarioAtualizadoToast => 'Comment updated!';
 	@override String get comentarioExcluidoToast => 'Comment deleted.';
@@ -1111,7 +1114,8 @@ extension on TranslationsEn {
 			'auth.entrarSubtitulo' => 'Sign in password-free using your social account or a 6-digit email code to sync your climbing logbook.',
 			'auth.continuarGoogle' => 'Continue with Google',
 			'auth.continuarApple' => 'Continue with Apple',
-			'auth.ouCodigoEmail' => 'or get a code by email',
+			'auth.continuarEmail' => 'Continue with Email',
+			'auth.voltarOpcoesLogin' => 'Other sign-in options',
 			'auth.emailLabel' => 'Email',
 			'auth.aguardeSegundos' => ({required Object s}) => 'Wait ${s}s',
 			'auth.receberCodigoEmail' => 'Send email code',
@@ -1120,8 +1124,6 @@ extension on TranslationsEn {
 			'auth.reenviarComSegundos' => ({required Object s}) => 'Resend code (${s}s)',
 			'auth.reenviarCodigo' => 'Resend code',
 			'auth.usarOutroEmail' => 'Use a different email',
-			'auth.abrirConfigApp' => 'Open app settings',
-			'auth.abrirCroquisOffline' => 'My offline topos',
 			'auth.limiteTemporario' => ({required Object s}) => 'Temporary rate limit reached. Wait ${s}s before requesting another code.',
 			'auth.codigoEnviadoPara' => ({required Object email}) => 'We sent an access code to ${email}. Check your inbox and spam folder.',
 			'auth.erroEnviarCodigo' => 'Could not send the login code. Please try again.',
@@ -1580,10 +1582,15 @@ extension on TranslationsEn {
 			'perfil.erroExcluirConta' => 'Could not delete account right now.',
 			'perfil.dialogEditarTitulo' => 'Edit Profile',
 			'perfil.alterarFoto' => 'Change profile photo',
-			'perfil.nomeAtletaLabel' => 'Climber name',
-			'perfil.privacidadeTitulo' => 'Data & Privacy',
+			'perfil.tirarFoto' => 'Take photo',
+			'perfil.escolherGaleria' => 'Choose from gallery',
+			'perfil.ajustarFotoTitulo' => 'Adjust photo',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.ajustarFotoDica' => 'Drag and pinch to frame inside the circle',
+			'perfil.confirmarFotoBtn' => 'Use photo',
+			'perfil.nomeAtletaLabel' => 'Climber name',
+			'perfil.privacidadeTitulo' => 'Data & Privacy',
 			'perfil.privacidadeCorpo' => 'Your logbook is private. Grade votes, comments, and safety alerts use only your public ID without exposing personal data.',
 			'perfil.idPublicoLabel' => 'PUBLIC AUTHOR ID (NANOID)',
 			'perfil.copiarIdTooltip' => 'Copy public ID',
@@ -1792,7 +1799,6 @@ extension on TranslationsEn {
 			'via.verNoCroquiInterativo' => 'VIEW ON INTERACTIVE TOPO',
 			'via.compartilharTooltip' => 'Share climb',
 			'via.reportarAlertaTooltip' => 'Report safety hazard',
-			'via.entreParaReportarToast' => 'Sign in on the Profile tab to report safety hazards.',
 			'via.alertaRegistradoToast' => 'Safety hazard reported!',
 			'via.comentarioAtualizadoToast' => 'Comment updated!',
 			'via.comentarioExcluidoToast' => 'Comment deleted.',

@@ -121,7 +121,8 @@ class _Translations$auth$fr extends Translations$auth$pt_BR {
 	@override String get entrarSubtitulo => 'Connectez-vous sans mot de passe avec votre compte social ou un code à 6 chiffres envoyé par e-mail pour synchroniser votre carnet de croix.';
 	@override String get continuarGoogle => 'Continuer avec Google';
 	@override String get continuarApple => 'Continuer avec Apple';
-	@override String get ouCodigoEmail => 'ou recevez un code par e-mail';
+	@override String get continuarEmail => 'Continuer avec un e-mail';
+	@override String get voltarOpcoesLogin => 'Autres options de connexion';
 	@override String get emailLabel => 'E-mail';
 	@override String aguardeSegundos({required Object s}) => 'Patientez ${s} s';
 	@override String get receberCodigoEmail => 'Recevoir un code par e-mail';
@@ -130,8 +131,6 @@ class _Translations$auth$fr extends Translations$auth$pt_BR {
 	@override String reenviarComSegundos({required Object s}) => 'Renvoyer le code (${s} s)';
 	@override String get reenviarCodigo => 'Renvoyer le code';
 	@override String get usarOutroEmail => 'Utiliser un autre e-mail';
-	@override String get abrirConfigApp => 'Ouvrir les paramètres de l\'application';
-	@override String get abrirCroquisOffline => 'Mes topos hors ligne';
 	@override String limiteTemporario({required Object s}) => 'Limite temporaire atteinte. Patientez ${s} s avant de demander un autre code.';
 	@override String codigoEnviadoPara({required Object email}) => 'Nous avons envoyé un code d\'accès à ${email}. Vérifiez votre boîte de réception et vos spams.';
 	@override String get erroEnviarCodigo => 'Impossible d\'envoyer le code d\'accès. Veuillez réessayer.';
@@ -749,6 +748,11 @@ class _Translations$perfil$fr extends Translations$perfil$pt_BR {
 	@override String get erroExcluirConta => 'Impossible de supprimer le compte pour le moment.';
 	@override String get dialogEditarTitulo => 'Modifier le profil';
 	@override String get alterarFoto => 'Changer la photo de profil';
+	@override String get tirarFoto => 'Prendre une photo';
+	@override String get escolherGaleria => 'Choisir dans la galerie';
+	@override String get ajustarFotoTitulo => 'Ajuster la photo';
+	@override String get ajustarFotoDica => 'Faites glisser et zoomez pour cadrer dans le cercle';
+	@override String get confirmarFotoBtn => 'Utiliser la photo';
 	@override String get nomeAtletaLabel => 'Nom du grimpeur';
 	@override String get privacidadeTitulo => 'Données et confidentialité';
 	@override String get privacidadeCorpo => 'Votre carnet est privé. Votes de cotation, commentaires et alertes utilisent uniquement votre ID public, sans exposer vos données personnelles.';
@@ -998,7 +1002,6 @@ class _Translations$via$fr extends Translations$via$pt_BR {
 	@override String get verNoCroquiInterativo => 'VOIR SUR LE TOPO INTERACTIF';
 	@override String get compartilharTooltip => 'Partager la ligne';
 	@override String get reportarAlertaTooltip => 'Signaler une alerte de sécurité';
-	@override String get entreParaReportarToast => 'Connectez-vous depuis l\'onglet Profil pour signaler des alertes de sécurité.';
 	@override String get alertaRegistradoToast => 'Alerte de sécurité enregistrée !';
 	@override String get comentarioAtualizadoToast => 'Commentaire mis à jour !';
 	@override String get comentarioExcluidoToast => 'Commentaire supprimé.';
@@ -1111,7 +1114,8 @@ extension on TranslationsFr {
 			'auth.entrarSubtitulo' => 'Connectez-vous sans mot de passe avec votre compte social ou un code à 6 chiffres envoyé par e-mail pour synchroniser votre carnet de croix.',
 			'auth.continuarGoogle' => 'Continuer avec Google',
 			'auth.continuarApple' => 'Continuer avec Apple',
-			'auth.ouCodigoEmail' => 'ou recevez un code par e-mail',
+			'auth.continuarEmail' => 'Continuer avec un e-mail',
+			'auth.voltarOpcoesLogin' => 'Autres options de connexion',
 			'auth.emailLabel' => 'E-mail',
 			'auth.aguardeSegundos' => ({required Object s}) => 'Patientez ${s} s',
 			'auth.receberCodigoEmail' => 'Recevoir un code par e-mail',
@@ -1120,8 +1124,6 @@ extension on TranslationsFr {
 			'auth.reenviarComSegundos' => ({required Object s}) => 'Renvoyer le code (${s} s)',
 			'auth.reenviarCodigo' => 'Renvoyer le code',
 			'auth.usarOutroEmail' => 'Utiliser un autre e-mail',
-			'auth.abrirConfigApp' => 'Ouvrir les paramètres de l\'application',
-			'auth.abrirCroquisOffline' => 'Mes topos hors ligne',
 			'auth.limiteTemporario' => ({required Object s}) => 'Limite temporaire atteinte. Patientez ${s} s avant de demander un autre code.',
 			'auth.codigoEnviadoPara' => ({required Object email}) => 'Nous avons envoyé un code d\'accès à ${email}. Vérifiez votre boîte de réception et vos spams.',
 			'auth.erroEnviarCodigo' => 'Impossible d\'envoyer le code d\'accès. Veuillez réessayer.',
@@ -1580,10 +1582,15 @@ extension on TranslationsFr {
 			'perfil.erroExcluirConta' => 'Impossible de supprimer le compte pour le moment.',
 			'perfil.dialogEditarTitulo' => 'Modifier le profil',
 			'perfil.alterarFoto' => 'Changer la photo de profil',
-			'perfil.nomeAtletaLabel' => 'Nom du grimpeur',
-			'perfil.privacidadeTitulo' => 'Données et confidentialité',
+			'perfil.tirarFoto' => 'Prendre une photo',
+			'perfil.escolherGaleria' => 'Choisir dans la galerie',
+			'perfil.ajustarFotoTitulo' => 'Ajuster la photo',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.ajustarFotoDica' => 'Faites glisser et zoomez pour cadrer dans le cercle',
+			'perfil.confirmarFotoBtn' => 'Utiliser la photo',
+			'perfil.nomeAtletaLabel' => 'Nom du grimpeur',
+			'perfil.privacidadeTitulo' => 'Données et confidentialité',
 			'perfil.privacidadeCorpo' => 'Votre carnet est privé. Votes de cotation, commentaires et alertes utilisent uniquement votre ID public, sans exposer vos données personnelles.',
 			'perfil.idPublicoLabel' => 'ID D\'AUTEUR PUBLIC (NANOID)',
 			'perfil.copiarIdTooltip' => 'Copier l\'ID public',
@@ -1792,7 +1799,6 @@ extension on TranslationsFr {
 			'via.verNoCroquiInterativo' => 'VOIR SUR LE TOPO INTERACTIF',
 			'via.compartilharTooltip' => 'Partager la ligne',
 			'via.reportarAlertaTooltip' => 'Signaler une alerte de sécurité',
-			'via.entreParaReportarToast' => 'Connectez-vous depuis l\'onglet Profil pour signaler des alertes de sécurité.',
 			'via.alertaRegistradoToast' => 'Alerte de sécurité enregistrée !',
 			'via.comentarioAtualizadoToast' => 'Commentaire mis à jour !',
 			'via.comentarioExcluidoToast' => 'Commentaire supprimé.',

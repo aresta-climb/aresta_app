@@ -202,7 +202,8 @@ class ViaViewModel extends ChangeNotifier {
 
   /// Indica se o cartão comparativo de grau deve ser exibido na tela.
   bool get exibirCartaoGrau =>
-      !ehHighline && (grauOficialExibicao != null || possuiUid);
+      !ehHighline &&
+      (grauOficialExibicao != null || atributoProtecoes != null || possuiUid);
 
   /// Consenso democrático de grau da comunidade.
   ConsensoGrauVia? get consensoGrau {
@@ -263,6 +264,26 @@ class ViaViewModel extends ChangeNotifier {
   /// Lista enxuta e sem duplicações dos atributos técnicos específicos da modalidade.
   List<AtributoTecnicoVia> get atributosTecnicos =>
       ExtratorDetalhesTecnicosVia.extrairAtributosTecnicos(escalada);
+
+  /// Atributo de proteções fixas (`X+Y`) destacado no cartão superior de grau da via,
+  /// quando a modalidade possui proteções cadastradas.
+  AtributoTecnicoVia? get atributoProtecoes {
+    for (final atributo in atributosTecnicos) {
+      if (atributo.icone == TipoIconeAtributoVia.protecoes) {
+        return atributo;
+      }
+    }
+    return null;
+  }
+
+  /// Atributos técnicos complementares exibidos abaixo do cartão de grau, omitindo
+  /// proteções quando já promovidas em destaque no cartão superior.
+  List<AtributoTecnicoVia> get atributosTecnicosComplementares {
+    if (!exibirCartaoGrau) return atributosTecnicos;
+    return atributosTecnicos
+        .where((a) => a.icone != TipoIconeAtributoVia.protecoes)
+        .toList(growable: false);
+  }
 
   /// Seções textuais e de equipamento recomendadas para a escalada.
   List<SecaoTextoVia> get secoesTexto =>

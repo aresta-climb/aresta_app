@@ -121,7 +121,8 @@ class _Translations$auth$it extends Translations$auth$pt_BR {
 	@override String get entrarSubtitulo => 'Accedi senza password con il tuo account social o con un codice di 6 cifre inviato via e-mail per sincronizzare il tuo diario.';
 	@override String get continuarGoogle => 'Continua con Google';
 	@override String get continuarApple => 'Continua con Apple';
-	@override String get ouCodigoEmail => 'oppure ricevi un codice via e-mail';
+	@override String get continuarEmail => 'Continua con e-mail';
+	@override String get voltarOpcoesLogin => 'Altre opzioni di accesso';
 	@override String get emailLabel => 'E-mail';
 	@override String aguardeSegundos({required Object s}) => 'Attendi ${s}s';
 	@override String get receberCodigoEmail => 'Ricevi codice via e-mail';
@@ -130,8 +131,6 @@ class _Translations$auth$it extends Translations$auth$pt_BR {
 	@override String reenviarComSegundos({required Object s}) => 'Invia di nuovo (${s}s)';
 	@override String get reenviarCodigo => 'Invia di nuovo il codice';
 	@override String get usarOutroEmail => 'Usa un\'altra e-mail';
-	@override String get abrirConfigApp => 'Apri impostazioni dell\'app';
-	@override String get abrirCroquisOffline => 'Le mie guide offline';
 	@override String limiteTemporario({required Object s}) => 'Limite temporaneo raggiunto. Attendi ${s}s prima di richiedere un altro codice.';
 	@override String codigoEnviadoPara({required Object email}) => 'Abbiamo inviato un codice di accesso a ${email}. Controlla la posta in arrivo e lo spam.';
 	@override String get erroEnviarCodigo => 'Impossibile inviare il codice di accesso. Riprova.';
@@ -749,6 +748,11 @@ class _Translations$perfil$it extends Translations$perfil$pt_BR {
 	@override String get erroExcluirConta => 'Impossibile eliminare l\'account al momento.';
 	@override String get dialogEditarTitulo => 'Modifica profilo';
 	@override String get alterarFoto => 'Cambia foto profilo';
+	@override String get tirarFoto => 'Scatta foto';
+	@override String get escolherGaleria => 'Scegli dalla galleria';
+	@override String get ajustarFotoTitulo => 'Regola foto';
+	@override String get ajustarFotoDica => 'Trascina e fai zoom per inquadrare nel cerchio';
+	@override String get confirmarFotoBtn => 'Usa foto';
 	@override String get nomeAtletaLabel => 'Nome dell\'arrampicatore';
 	@override String get privacidadeTitulo => 'Dati e privacy';
 	@override String get privacidadeCorpo => 'Il tuo diario è privato. Voti sul grado, commenti e segnalazioni usano solo il tuo ID pubblico, senza esporre dati personali.';
@@ -998,7 +1002,6 @@ class _Translations$via$it extends Translations$via$pt_BR {
 	@override String get verNoCroquiInterativo => 'VEDI SULLA RELAZIONE INTERATTIVA';
 	@override String get compartilharTooltip => 'Condividi salita';
 	@override String get reportarAlertaTooltip => 'Segnala un pericolo';
-	@override String get entreParaReportarToast => 'Accedi al tuo account nella scheda Profilo per segnalare pericoli di sicurezza.';
 	@override String get alertaRegistradoToast => 'Avviso di sicurezza registrato!';
 	@override String get comentarioAtualizadoToast => 'Commento aggiornato!';
 	@override String get comentarioExcluidoToast => 'Commento eliminato.';
@@ -1111,7 +1114,8 @@ extension on TranslationsIt {
 			'auth.entrarSubtitulo' => 'Accedi senza password con il tuo account social o con un codice di 6 cifre inviato via e-mail per sincronizzare il tuo diario.',
 			'auth.continuarGoogle' => 'Continua con Google',
 			'auth.continuarApple' => 'Continua con Apple',
-			'auth.ouCodigoEmail' => 'oppure ricevi un codice via e-mail',
+			'auth.continuarEmail' => 'Continua con e-mail',
+			'auth.voltarOpcoesLogin' => 'Altre opzioni di accesso',
 			'auth.emailLabel' => 'E-mail',
 			'auth.aguardeSegundos' => ({required Object s}) => 'Attendi ${s}s',
 			'auth.receberCodigoEmail' => 'Ricevi codice via e-mail',
@@ -1120,8 +1124,6 @@ extension on TranslationsIt {
 			'auth.reenviarComSegundos' => ({required Object s}) => 'Invia di nuovo (${s}s)',
 			'auth.reenviarCodigo' => 'Invia di nuovo il codice',
 			'auth.usarOutroEmail' => 'Usa un\'altra e-mail',
-			'auth.abrirConfigApp' => 'Apri impostazioni dell\'app',
-			'auth.abrirCroquisOffline' => 'Le mie guide offline',
 			'auth.limiteTemporario' => ({required Object s}) => 'Limite temporaneo raggiunto. Attendi ${s}s prima di richiedere un altro codice.',
 			'auth.codigoEnviadoPara' => ({required Object email}) => 'Abbiamo inviato un codice di accesso a ${email}. Controlla la posta in arrivo e lo spam.',
 			'auth.erroEnviarCodigo' => 'Impossibile inviare il codice di accesso. Riprova.',
@@ -1580,10 +1582,15 @@ extension on TranslationsIt {
 			'perfil.erroExcluirConta' => 'Impossibile eliminare l\'account al momento.',
 			'perfil.dialogEditarTitulo' => 'Modifica profilo',
 			'perfil.alterarFoto' => 'Cambia foto profilo',
-			'perfil.nomeAtletaLabel' => 'Nome dell\'arrampicatore',
-			'perfil.privacidadeTitulo' => 'Dati e privacy',
+			'perfil.tirarFoto' => 'Scatta foto',
+			'perfil.escolherGaleria' => 'Scegli dalla galleria',
+			'perfil.ajustarFotoTitulo' => 'Regola foto',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.ajustarFotoDica' => 'Trascina e fai zoom per inquadrare nel cerchio',
+			'perfil.confirmarFotoBtn' => 'Usa foto',
+			'perfil.nomeAtletaLabel' => 'Nome dell\'arrampicatore',
+			'perfil.privacidadeTitulo' => 'Dati e privacy',
 			'perfil.privacidadeCorpo' => 'Il tuo diario è privato. Voti sul grado, commenti e segnalazioni usano solo il tuo ID pubblico, senza esporre dati personali.',
 			'perfil.idPublicoLabel' => 'ID AUTORE PUBBLICO (NANOID)',
 			'perfil.copiarIdTooltip' => 'Copia ID pubblico',
@@ -1792,7 +1799,6 @@ extension on TranslationsIt {
 			'via.verNoCroquiInterativo' => 'VEDI SULLA RELAZIONE INTERATTIVA',
 			'via.compartilharTooltip' => 'Condividi salita',
 			'via.reportarAlertaTooltip' => 'Segnala un pericolo',
-			'via.entreParaReportarToast' => 'Accedi al tuo account nella scheda Profilo per segnalare pericoli di sicurezza.',
 			'via.alertaRegistradoToast' => 'Avviso di sicurezza registrato!',
 			'via.comentarioAtualizadoToast' => 'Commento aggiornato!',
 			'via.comentarioExcluidoToast' => 'Commento eliminato.',

@@ -30,10 +30,10 @@ void main() {
   });
 
   group('RepositorioCadernetaLocal', () {
-    test('inicializa com perfil padrão gerado e caderneta vazia', () {
+    test('inicializa com perfil padrão deslogado sem UID e caderneta vazia', () {
       expect(repositorio.cadenasNotifier.value, isEmpty);
       final perfil = repositorio.obterPerfil();
-      expect(perfil.autorIdPublico.length, 14);
+      expect(perfil.autorIdPublico, isEmpty);
       expect(perfil.autorNomePublico, '');
       expect(repositorio.perfilNotifier.value, equals(perfil));
     });

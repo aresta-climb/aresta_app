@@ -206,8 +206,11 @@ class Translations$auth$pt_BR {
 	/// pt-BR: 'Continuar com a Apple'
 	String get continuarApple => 'Continuar com a Apple';
 
-	/// pt-BR: 'ou receba um código por e-mail'
-	String get ouCodigoEmail => 'ou receba um código por e-mail';
+	/// pt-BR: 'Continuar com e-mail'
+	String get continuarEmail => 'Continuar com e-mail';
+
+	/// pt-BR: 'Outras opções de entrada'
+	String get voltarOpcoesLogin => 'Outras opções de entrada';
 
 	/// pt-BR: 'E-mail'
 	String get emailLabel => 'E-mail';
@@ -232,12 +235,6 @@ class Translations$auth$pt_BR {
 
 	/// pt-BR: 'Usar outro e-mail'
 	String get usarOutroEmail => 'Usar outro e-mail';
-
-	/// pt-BR: 'Abrir configurações do app'
-	String get abrirConfigApp => 'Abrir configurações do app';
-
-	/// pt-BR: 'Meus croquis offline'
-	String get abrirCroquisOffline => 'Meus croquis offline';
 
 	/// pt-BR: 'Limite temporário atingido. Aguarde {s}s para solicitar outro código.'
 	String limiteTemporario({required Object s}) => 'Limite temporário atingido. Aguarde ${s}s para solicitar outro código.';
@@ -1765,6 +1762,21 @@ class Translations$perfil$pt_BR {
 	/// pt-BR: 'Alterar foto de perfil'
 	String get alterarFoto => 'Alterar foto de perfil';
 
+	/// pt-BR: 'Tirar foto'
+	String get tirarFoto => 'Tirar foto';
+
+	/// pt-BR: 'Escolher da galeria'
+	String get escolherGaleria => 'Escolher da galeria';
+
+	/// pt-BR: 'Ajustar foto'
+	String get ajustarFotoTitulo => 'Ajustar foto';
+
+	/// pt-BR: 'Arraste e dê zoom para enquadrar no círculo'
+	String get ajustarFotoDica => 'Arraste e dê zoom para enquadrar no círculo';
+
+	/// pt-BR: 'Usar foto'
+	String get confirmarFotoBtn => 'Usar foto';
+
 	/// pt-BR: 'Nome do atleta'
 	String get nomeAtletaLabel => 'Nome do atleta';
 
@@ -2434,9 +2446,6 @@ class Translations$via$pt_BR {
 	/// pt-BR: 'Reportar alerta de segurança'
 	String get reportarAlertaTooltip => 'Reportar alerta de segurança';
 
-	/// pt-BR: 'Entre na sua conta na aba Perfil para reportar alertas de segurança.'
-	String get entreParaReportarToast => 'Entre na sua conta na aba Perfil para reportar alertas de segurança.';
-
 	/// pt-BR: 'Alerta de segurança registrado!'
 	String get alertaRegistradoToast => 'Alerta de segurança registrado!';
 
@@ -2652,7 +2661,8 @@ extension on Translations {
 			'auth.entrarSubtitulo' => 'Entre sem senha usando sua conta social ou um código de 6 dígitos enviado por e-mail para sincronizar sua caderneta.',
 			'auth.continuarGoogle' => 'Continuar com o Google',
 			'auth.continuarApple' => 'Continuar com a Apple',
-			'auth.ouCodigoEmail' => 'ou receba um código por e-mail',
+			'auth.continuarEmail' => 'Continuar com e-mail',
+			'auth.voltarOpcoesLogin' => 'Outras opções de entrada',
 			'auth.emailLabel' => 'E-mail',
 			'auth.aguardeSegundos' => ({required Object s}) => 'Aguarde ${s}s',
 			'auth.receberCodigoEmail' => 'Receber código por e-mail',
@@ -2661,8 +2671,6 @@ extension on Translations {
 			'auth.reenviarComSegundos' => ({required Object s}) => 'Reenviar código (${s}s)',
 			'auth.reenviarCodigo' => 'Reenviar código',
 			'auth.usarOutroEmail' => 'Usar outro e-mail',
-			'auth.abrirConfigApp' => 'Abrir configurações do app',
-			'auth.abrirCroquisOffline' => 'Meus croquis offline',
 			'auth.limiteTemporario' => ({required Object s}) => 'Limite temporário atingido. Aguarde ${s}s para solicitar outro código.',
 			'auth.codigoEnviadoPara' => ({required Object email}) => 'Enviamos um código de acesso para ${email}. Verifique sua caixa de entrada e spam.',
 			'auth.erroEnviarCodigo' => 'Não foi possível enviar o código de acesso. Tente novamente.',
@@ -3121,10 +3129,15 @@ extension on Translations {
 			'perfil.erroExcluirConta' => 'Não foi possível excluir a conta neste momento.',
 			'perfil.dialogEditarTitulo' => 'Editar Perfil',
 			'perfil.alterarFoto' => 'Alterar foto de perfil',
-			'perfil.nomeAtletaLabel' => 'Nome do atleta',
-			'perfil.privacidadeTitulo' => 'Dados e Privacidade',
+			'perfil.tirarFoto' => 'Tirar foto',
+			'perfil.escolherGaleria' => 'Escolher da galeria',
+			'perfil.ajustarFotoTitulo' => 'Ajustar foto',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.ajustarFotoDica' => 'Arraste e dê zoom para enquadrar no círculo',
+			'perfil.confirmarFotoBtn' => 'Usar foto',
+			'perfil.nomeAtletaLabel' => 'Nome do atleta',
+			'perfil.privacidadeTitulo' => 'Dados e Privacidade',
 			'perfil.privacidadeCorpo' => 'Sua caderneta é privada. Votos de grau, comentários e alertas usam apenas seu ID público, sem expor dados pessoais.',
 			'perfil.idPublicoLabel' => 'ID DE AUTOR PÚBLICO (NANOID)',
 			'perfil.copiarIdTooltip' => 'Copiar ID público',
@@ -3333,7 +3346,6 @@ extension on Translations {
 			'via.verNoCroquiInterativo' => 'VER NO CROQUI INTERATIVO',
 			'via.compartilharTooltip' => 'Compartilhar escalada',
 			'via.reportarAlertaTooltip' => 'Reportar alerta de segurança',
-			'via.entreParaReportarToast' => 'Entre na sua conta na aba Perfil para reportar alertas de segurança.',
 			'via.alertaRegistradoToast' => 'Alerta de segurança registrado!',
 			'via.comentarioAtualizadoToast' => 'Comentário atualizado!',
 			'via.comentarioExcluidoToast' => 'Comentário excluído.',
