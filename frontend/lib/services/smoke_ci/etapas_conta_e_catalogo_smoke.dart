@@ -202,7 +202,7 @@ abstract final class EtapasContaECatalogoSmoke {
     executarEmContexto(AppNav.back);
     await pilotoUi.aguardarElementoPorKey('campo_login_email');
 
-    // 4b. Conclusão do onboarding OTP com seleção de clube (em pt-BR -> data.idioma_preferido = 'pt-BR')
+    // 4b. Conclusão do onboarding OTP (tela cheia sem clube/associação, em pt-BR -> data.idioma_preferido = 'pt-BR') e edição de perfil sem clube
     await pilotoUi.digitarPorKey(
       'campo_login_email',
       'smoke.otp@arestaclimb.com',
@@ -212,23 +212,29 @@ abstract final class EtapasContaECatalogoSmoke {
     await pilotoUi.digitarPorKey('campo_login_codigo_otp', codigoOtpSmoke);
     await pilotoUi.tocarPorKey('btn_confirmar_codigo_otp');
     await pilotoUi.aguardarElementoPorKey('campo_editar_perfil_nome');
+    _exigir(
+      !pilotoUi.existeElementoVisivelPorKey('btn_selecionar_clube_perfil'),
+      'Seletor de clube/associação não deve aparecer durante o onboarding do 1º login.',
+    );
     await pilotoUi.digitarPorKey(
       'campo_editar_perfil_nome',
       'Escalador Smoke OTP',
     );
-    await pilotoUi.tocarPorKey('btn_selecionar_clube_perfil');
-    await pilotoUi.aguardarElementoPorKey('campo_pesquisar_clube_perfil');
-    await pilotoUi.digitarPorKey('campo_pesquisar_clube_perfil', 'CBME');
-    await pilotoUi.tocarTextoContendo('Confederação Brasileira de Montanhismo');
-    await pilotoUi.aguardarAusenciaPorKey('campo_pesquisar_clube_perfil');
     await pilotoUi.tocarPorKey('btn_salvar_editar_perfil');
     await pilotoUi.aguardarElementoPorKey('item_menu_sair');
+    await pilotoUi.tocarPorKey('btn_editar_perfil_hub');
+    await pilotoUi.aguardarElementoPorKey('campo_editar_perfil_nome');
+    _exigir(
+      !pilotoUi.existeElementoVisivelPorKey('btn_selecionar_clube_perfil'),
+      'Seletor de clube/associação não deve aparecer na tela de Editar Perfil.',
+    );
+    await pilotoUi.tocarPorKey('btn_salvar_editar_perfil');
+    await pilotoUi.aguardarAusenciaPorKey('btn_salvar_editar_perfil');
     _exigir(
       servicoAutenticacao.estaAutenticado &&
-          (servicoAutenticacao.obterPerfil().clubeAssociacao ?? '').contains(
-            'CBME',
-          ),
-      'Onboarding OTP com clube não persistiu sessão e clubeAssociacao.',
+          servicoAutenticacao.obterPerfil().autorNomePublico ==
+              'Escalador Smoke OTP',
+      'Onboarding e edição de perfil OTP não persistiram sessão e nome público.',
     );
     final estadoAposOnboardingOtp =
         await VerificadorInvariantesServidorSmoke.consultarEstadoExclusaoServidor(
@@ -240,12 +246,10 @@ abstract final class EtapasContaECatalogoSmoke {
             .cast<String>();
     _exigir(
       estadoAposOnboardingOtp['possui_perfil_otp'] == true &&
-          (estadoAposOnboardingOtp['clube_associacao_otp'] as String? ?? '')
-              .contains('CBME') &&
           idiomasOtp4b.length == 2 &&
           idiomasOtp4b[0] == 'en' &&
           idiomasOtp4b[1] == 'pt-BR',
-      'ServidorSmokeCi não persistiu o clube escolhido ou os idiomas OTP esperados ["en", "pt-BR"] (recebido: $idiomasOtp4b).',
+      'ServidorSmokeCi não persistiu o perfil OTP ou os idiomas esperados ["en", "pt-BR"] (recebido: $idiomasOtp4b).',
     );
     etapas.add('login_magic_code_otp_ui_concluido');
 
