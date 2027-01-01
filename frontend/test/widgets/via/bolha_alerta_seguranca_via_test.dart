@@ -71,6 +71,20 @@ void main() {
     await tester.tap(find.byKey(const Key('bolha_alerta_FAUNA')));
     expect(selecionado?.uid, 'alertaAbelha01');
 
+    // Escala maior (usada no mapa interativo) amplia proporcionalmente a bolha sem quebrar a silhueta
+    await tester.pumpWidget(
+      envolverComTema(
+        BolhaEmojiAlertaVia(
+          alerta: alertaAbelhas,
+          escala: 1.5,
+          aoTocar: () {},
+        ),
+      ),
+    );
+    final tamanhoAmpliado = tester.getSize(find.byType(BolhaEmojiAlertaVia));
+    expect(tamanhoAmpliado.height, greaterThan(tamanhoComContador.height * 1.3));
+    expect(tamanhoAmpliado.width, greaterThan(tamanhoComContador.width * 1.3));
+
     // A silhueta compacta (~1/3 do tamanho anterior) mantém contorno único contínuo
     // com a ponta da cauda ancorada exatamente em (0.24 * largura, altura).
     const tamanhoBolha = Size(14, 14);
@@ -85,6 +99,43 @@ void main() {
       ),
       isTrue,
     );
+
+    // As 4 orientações de cauda preservam silhueta contínua com pontas nos cantos correspondentes
+    final pontasEsperadas = {
+      OrientacaoCaudaBolhaAlerta.inferiorEsquerda: Offset(
+        tamanhoBolha.width * 0.24,
+        tamanhoBolha.height - 0.6,
+      ),
+      OrientacaoCaudaBolhaAlerta.inferiorDireita: Offset(
+        tamanhoBolha.width * 0.76,
+        tamanhoBolha.height - 0.6,
+      ),
+      OrientacaoCaudaBolhaAlerta.superiorEsquerda: Offset(
+        tamanhoBolha.width * 0.24,
+        0.6,
+      ),
+      OrientacaoCaudaBolhaAlerta.superiorDireita: Offset(
+        tamanhoBolha.width * 0.76,
+        0.6,
+      ),
+    };
+    for (final entrada in pontasEsperadas.entries) {
+      final caminho = construirCaminhoBolhaAlerta(
+        tamanhoBolha,
+        orientacao: entrada.key,
+      );
+      expect(caminho.contains(entrada.value), isTrue, reason: '${entrada.key}');
+      await tester.pumpWidget(
+        envolverComTema(
+          BolhaEmojiAlertaVia(
+            alerta: alertaInicial,
+            orientacaoCauda: entrada.key,
+            aoTocar: () {},
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets(

@@ -1,27 +1,36 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../i18n/generated/strings.g.dart';
 import '../../navigation/funcoes_navegacao.dart';
+import '../../utils/resolvedor_posicao_bolhas_alerta_mapa.dart';
 import '../../view/view_models/alertas_mapa_interativo_view_model.dart';
 import 'bolha_alerta_seguranca_via.dart';
 import 'snackbar_flutuante_seguro.dart';
 
-/// Coordenada normalizada da ponta da cauda em `_PintorBolhaChatVermelha` (`x = 0.24`, `y = 1.0`).
-const Alignment _alinhamentoPontaCauda = Alignment(-0.52, 1.0);
-
-/// Deslocamento em pixels lógicos de tela para apoiar a ponta da cauda na borda superior-direita do nó.
+/// Deslocamento base em pixels lógicos de tela para apoiar a ponta da cauda ao lado do nó.
 const double _deslocamentoTelaCaudaX = 5.0;
-const double _deslocamentoTelaCaudaY = -10.0;
+const double _deslocamentoTelaCaudaY = 10.0;
 
-/// Caixa envolvente compacta centrada na proporção `0.24` (`8.64 / 36.0`) para ancorar a bolha em qualquer zoom.
-const double _larguraCaixaAncora = 36.0;
-const double _alturaCaixaAncora = 22.0;
-const double _ancoraHorizontalPonta = 8.64;
+/// Dimensões desejadas da caixa de toque direcional em pixels lógicos de tela.
+const double _larguraAlvoToqueTela = 44.0;
+const double _alturaAlvoToqueTela = 40.0;
+
+/// Dimensões visuais estimadas da bolha em zoom `1.0` para o solucionador de colisões.
+const double _larguraBaseBolhaSimplesTela = 21.0;
+const double _larguraBaseBolhaContadorTela = 29.0;
+const double _alturaBaseBolhaTela = 21.0;
+
+/// Escala visual base da bolha no mapa (`~20x20 dp` em zoom `1.0`), mais legível que na `ViaPage`.
+const double _escalaBaseBolhaMapa = 1.45;
+
+/// Limite máximo de crescimento aparente da bolha ao aproximar o zoom do croqui.
+const double _escalaMaximaFlexivelZoom = 1.75;
 
 /// Camada reativa (Dumb UI) que renderiza bolhas de alerta estilo Waze sobre o `MapaInterativoPage`,
-/// compensando inversamente o fator de zoom para manter tamanho constante de toque na tela.
+/// desviando dinamicamente de vias vizinhas, bordas do croqui e outras bolhas sem perder clicabilidade.
 class CamadaBolhasAlertaMapa extends StatelessWidget {
   /// ViewModel das bolhas de alerta do mapa atual.
   final AlertasMapaInterativoViewModel viewModel;
@@ -136,37 +145,131 @@ class CamadaBolhasAlertaMapa extends StatelessWidget {
             .getMaxScaleOnAxis()
             .clamp(1.0, 10.0);
         final escalaInversa = 1.0 / zoom;
+        final fatorZoomFlexivel = math
+            .pow(zoom, 0.35)
+            .toDouble()
+            .clamp(1.0, _escalaMaximaFlexivelZoom);
+
+        final obstaculosCanvas = viewModel.obstaculosNoMapa
+            .map(
+              (obs) => ObstaculoMapaCanvas(
+                id: obs.poiUid,
+                retangulo: Rect.fromLTRB(
+                  obs.retanguloNormalizado.left * larguraCanvas,
+                  obs.retanguloNormalizado.top * alturaCanvas,
+                  obs.retanguloNormalizado.right * larguraCanvas,
+                  obs.retanguloNormalizado.bottom * alturaCanvas,
+                ),
+              ),
+            )
+            .toList(growable: false);
+
+        final entradas = [
+          for (var i = 0; i < bolhas.length; i++)
+            EntradaBolhaAlertaMapa(
+              id: '$i',
+              ancoraX: bolhas[i].relX * larguraCanvas,
+              ancoraY: bolhas[i].relY * alturaCanvas,
+              larguraBolha:
+                  (bolhas[i].alerta.confirmacoesAtivas > 1
+                      ? _larguraBaseBolhaContadorTela
+                      : _larguraBaseBolhaSimplesTela) *
+                  fatorZoomFlexivel *
+                  escalaInversa,
+              alturaBolha:
+                  _alturaBaseBolhaTela * fatorZoomFlexivel * escalaInversa,
+              larguraToque: _larguraAlvoToqueTela * escalaInversa,
+              alturaToque: _alturaAlvoToqueTela * escalaInversa,
+              deslocamentoBaseX: _deslocamentoTelaCaudaX * escalaInversa,
+              deslocamentoBaseY: _deslocamentoTelaCaudaY * escalaInversa,
+              obstaculoProprioId: bolhas[i].poiUid,
+            ),
+        ];
+
+        final posicionamentos = ResolvedorPosicaoBolhasAlertaMapa.resolver(
+          entradas: entradas,
+          tamanhoCanvas: Size(larguraCanvas, alturaCanvas),
+          obstaculos: obstaculosCanvas,
+        );
 
         return Stack(
           clipBehavior: Clip.none,
-          children: bolhas.map((item) {
-            final ancX = item.relX * larguraCanvas;
-            final ancY = item.relY * alturaCanvas;
-            final pontaX = ancX + _deslocamentoTelaCaudaX * escalaInversa;
-            final pontaY = ancY + _deslocamentoTelaCaudaY * escalaInversa;
-            return Positioned(
-              left: pontaX - _ancoraHorizontalPonta,
-              top: pontaY - _alturaCaixaAncora,
-              width: _larguraCaixaAncora,
-              height: _alturaCaixaAncora,
-              child: Align(
-                alignment: _alinhamentoPontaCauda,
-                child: Transform.scale(
-                  scale: escalaInversa,
-                  alignment: _alinhamentoPontaCauda,
-                  child: BolhaEmojiAlertaVia(
-                    key: Key(
-                      'bolha_mapa_${item.escaladaUid}_${item.alerta.categoria.codigoBanco}',
-                    ),
-                    alerta: item.alerta,
-                    aoTocar: () => _abrirConfirmacao(context, item),
-                  ),
-                ),
+          children: [
+            for (var i = 0; i < bolhas.length; i++)
+              _construirBolhaPosicionada(
+                context: context,
+                item: bolhas[i],
+                pos: posicionamentos[i],
+                zoom: zoom,
+                fatorZoomFlexivel: fatorZoomFlexivel,
               ),
-            );
-          }).toList(growable: false),
+          ],
         );
       },
+    );
+  }
+
+  Widget _construirBolhaPosicionada({
+    required BuildContext context,
+    required BolhaAlertaMapaApresentacao item,
+    required PosicionamentoBolhaAlertaMapa pos,
+    required double zoom,
+    required double fatorZoomFlexivel,
+  }) {
+    final codigoCategoria = item.alerta.categoria.codigoBanco;
+    final retToque = pos.retanguloToque;
+    final retBolha = pos.retanguloBolha;
+    final larguraCaixaTela = retToque.width * zoom;
+    final alturaCaixaTela = retToque.height * zoom;
+    final esqLocalTela = (retBolha.left - retToque.left) * zoom;
+    final dirLocalTela = (retToque.right - retBolha.right) * zoom;
+    final topoLocalTela = (retBolha.top - retToque.top) * zoom;
+    final infLocalTela = (retToque.bottom - retBolha.bottom) * zoom;
+
+    return Positioned(
+      left: retToque.left,
+      top: retToque.top,
+      width: retToque.width,
+      height: retToque.height,
+      child: FittedBox(
+        fit: BoxFit.fill,
+        child: SizedBox(
+          width: larguraCaixaTela,
+          height: alturaCaixaTela,
+          child: GestureDetector(
+            key: Key(
+              'alvo_toque_bolha_mapa_${item.escaladaUid}_$codigoCategoria',
+            ),
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _abrirConfirmacao(context, item),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(
+                  left: pos.orientacaoCauda.caudaNaEsquerda
+                      ? esqLocalTela
+                      : null,
+                  right: pos.orientacaoCauda.caudaNaEsquerda
+                      ? null
+                      : dirLocalTela,
+                  bottom: pos.orientacaoCauda.caudaEmBaixo
+                      ? infLocalTela
+                      : null,
+                  top: pos.orientacaoCauda.caudaEmBaixo ? null : topoLocalTela,
+                  child: BolhaEmojiAlertaVia(
+                    key: Key(
+                      'bolha_mapa_${item.escaladaUid}_$codigoCategoria',
+                    ),
+                    alerta: item.alerta,
+                    escala: _escalaBaseBolhaMapa * fatorZoomFlexivel,
+                    orientacaoCauda: pos.orientacaoCauda,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

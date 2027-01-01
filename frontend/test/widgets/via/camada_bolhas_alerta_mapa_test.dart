@@ -138,14 +138,46 @@ void main() {
       expect(find.text('🐝'), findsOneWidget);
 
       // A ponta da cauda (0.24 * largura, base inferior) aponta para a borda superior-direita do nó (200, 200) sem cobri-lo,
-      // mantendo dimensão compacta (~1/3 do tamanho legado).
+      // com bolha mais legível e área de toque acessível (>= 48x44 dp) para facilitar o clique no mapa.
       final retanguloBolha = tester.getRect(find.byType(BolhaEmojiAlertaVia));
-      expect(retanguloBolha.width, lessThanOrEqualTo(16.0));
-      expect(retanguloBolha.height, lessThanOrEqualTo(16.0));
+      expect(retanguloBolha.width, greaterThanOrEqualTo(18.0));
+      expect(retanguloBolha.width, lessThanOrEqualTo(26.0));
+      expect(retanguloBolha.height, greaterThanOrEqualTo(18.0));
+      expect(retanguloBolha.height, lessThanOrEqualTo(26.0));
+      final alvoToque = find.byKey(
+        const Key('alvo_toque_bolha_mapa_${uidVia}_FAUNA'),
+      );
+      expect(alvoToque, findsOneWidget);
+      final retanguloAlvo = tester.getRect(alvoToque);
+      expect(retanguloAlvo.width, greaterThanOrEqualTo(42.0));
+      expect(retanguloAlvo.height, greaterThanOrEqualTo(38.0));
       final pontaCaudaX = retanguloBolha.left + retanguloBolha.width * 0.24;
       final pontaCaudaY = retanguloBolha.bottom;
       expect(pontaCaudaX, closeTo(205.0, 2.0));
       expect(pontaCaudaY, closeTo(190.0, 2.0));
+
+      // Com zoom 3x no InteractiveViewer, a bolha acompanha parcialmente o zoom
+      // (crescendo de forma flexível na tela em vez de ficar travada) e continua clicável.
+      final larguraSemZoom = retanguloBolha.width;
+      transformController.value = Matrix4.diagonal3Values(3.0, 3.0, 1.0);
+      await tester.pumpAndSettle();
+      final retanguloComZoomNoCanvas = tester.getRect(
+        find.byType(BolhaEmojiAlertaVia),
+      );
+      // Em coordenadas de tela (multiplicando pelo zoom 3x), o tamanho aparente cresce
+      expect(retanguloComZoomNoCanvas.width * 3.0, greaterThan(larguraSemZoom * 1.25));
+      expect(retanguloComZoomNoCanvas.width * 3.0, lessThanOrEqualTo(larguraSemZoom * 1.8));
+      transformController.value = Matrix4.identity();
+      await tester.pumpAndSettle();
+
+      // Toque na borda ampliada do alvo (fora do desenho visual da bolha) também abre o modal
+      await tester.tapAt(
+        Offset(retanguloAlvo.right - 4.0, retanguloAlvo.top + 6.0),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Ainda está lá?'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('btn_fechar_modal_inspecao_alerta')));
+      await tester.pumpAndSettle();
 
       // 1. Confirmar que ainda está lá (+1)
       await tester.tap(find.byType(BolhaEmojiAlertaVia));
@@ -293,6 +325,142 @@ void main() {
       await tester.tap(find.byKey(const Key('btn_entrar_alerta_via')));
       await tester.pumpAndSettle();
       expect(treeCtrl.currentNode, isA<LoginNode>());
+    },
+  );
+
+  testWidgets(
+    'CamadaBolhasAlertaMapa desvia bolha de via vizinha sem roubar clique do vizinho e mantém bolha clicável',
+    (tester) async {
+      const uidVia1 = 'viaAlertaCol01';
+      const uidVia2 = 'viaVizinhaCol2';
+      final comunidade = await criarInteracoesViaRealTeste();
+      final repo = comunidade.repositorio;
+      semearComunidadeEscaladaNoLeitor(
+        comunidade.leitorComunidade,
+        picoId: 'serra_do_cipo',
+        escaladaUid: uidVia1,
+        alertasAtivos: [
+          AlertaAtivoComunidade(
+            uid: 'alertaCol00001',
+            categoria: CategoriaAlertaComunidade_Enum.FAUNA,
+            autorIdPublico: 'outroAutor0001',
+            autorNomePublico: 'Outro Escalador',
+            criadoEm: '2026-11-20T12:00:00Z',
+            confirmadoresUids: const ['outroAutor0001'],
+          ),
+        ],
+      );
+      await repo.sincronizarEscalada(uidVia1, picoId: 'serra_do_cipo');
+
+      final ref1 = Mapa_Referencia(alvoUid: uidVia1, pontosUids: ['p1']);
+      final ref2 = Mapa_Referencia(alvoUid: uidVia2, pontosUids: ['p2']);
+      final mapa = Mapa(
+        caminhoImagemMapa: 'mapas/setor.webp',
+        larguraMapa: 400,
+        alturaMapa: 400,
+        pontosDeInteresse: [
+          Mapa_PontoDeInteresse(
+            uid: 'p1',
+            circulo: BoundingCirculo(x: 200, y: 200, raio: 12),
+          ),
+          // Vizinha exatamente onde o quadrante NE colocaria a bolha
+          Mapa_PontoDeInteresse(
+            uid: 'p2',
+            circulo: BoundingCirculo(x: 215, y: 178, raio: 12),
+          ),
+        ],
+        referencias: [ref1, ref2],
+      );
+
+      final vm = AlertasMapaInterativoViewModel(
+        picoId: 'serra_do_cipo',
+        mapa: mapa,
+        referenciasResolvidas: {
+          ref1: ResolvedDataset(
+            tipo: TipoEntidadeResolved.escalada,
+            escalada: Escalada(
+              uid: uidVia1,
+              viaEsportiva: ViaEsportiva(nome: 'Via 1'),
+            ),
+          ),
+          ref2: ResolvedDataset(
+            tipo: TipoEntidadeResolved.escalada,
+            escalada: Escalada(
+              uid: uidVia2,
+              viaEsportiva: ViaEsportiva(nome: 'Via 2 Vizinha'),
+            ),
+          ),
+        },
+        repositorioInteracoes: repo,
+      );
+      final transformController = TransformationController();
+      addTearDown(() {
+        transformController.dispose();
+        vm.dispose();
+      });
+
+      var clicouVizinhoNoMapa = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+          home: Scaffold(
+            body: SizedBox(
+              width: 400,
+              height: 400,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTapDown: (detalhes) {
+                        if ((detalhes.localPosition - const Offset(215, 178))
+                                .distance <
+                            14) {
+                          clicouVizinhoNoMapa = true;
+                        }
+                      },
+                    ),
+                  ),
+                  CamadaBolhasAlertaMapa(
+                    viewModel: vm,
+                    transformationController: transformController,
+                    larguraCanvas: 400,
+                    alturaCanvas: 400,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final bolhaWidget = tester.widget<BolhaEmojiAlertaVia>(
+        find.byType(BolhaEmojiAlertaVia),
+      );
+      expect(
+        bolhaWidget.orientacaoCauda,
+        isNot(OrientacaoCaudaBolhaAlerta.inferiorEsquerda),
+      );
+
+      final rectBolha = tester.getRect(find.byType(BolhaEmojiAlertaVia));
+      expect(
+        rectBolha.overlaps(
+          Rect.fromCenter(center: const Offset(215, 178), width: 20, height: 20),
+        ),
+        isFalse,
+      );
+
+      // Tocar na via vizinha (215, 178) chega ao mapa sem ser interceptado pela bolha
+      await tester.tapAt(const Offset(215, 178));
+      await tester.pumpAndSettle();
+      expect(clicouVizinhoNoMapa, isTrue);
+      expect(find.text('Ainda está lá?'), findsNothing);
+
+      // Tocar na bolha desviada abre o modal normalmente
+      await tester.tap(find.byType(BolhaEmojiAlertaVia));
+      await tester.pumpAndSettle();
+      expect(find.text('Ainda está lá?'), findsOneWidget);
     },
   );
 }

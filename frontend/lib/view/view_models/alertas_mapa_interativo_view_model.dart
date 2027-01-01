@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../data/modelos/interacao_via.dart';
@@ -9,6 +11,23 @@ import '../../services/comunidade/repositorio_interacoes_via.dart';
 import '../../services/firebase/app_logger.dart';
 import '../../utils/consulta_dataset.dart';
 import '../../utils/formatador_escalada.dart';
+
+/// Região normalizada (`0.0` a `1.0`) ocupada por um ponto de interesse ou marcador no mapa,
+/// utilizada para evitar sobreposição das bolhas de alerta sobre vias e nós vizinhos.
+@immutable
+class ObstaculoMapaNormalizado {
+  /// UID do ponto de interesse de origem.
+  final String poiUid;
+
+  /// Caixa delimitadora normalizada no espaço `[0, 1] x [0, 1]` da imagem do mapa.
+  final Rect retanguloNormalizado;
+
+  /// Cria uma instância constante de [ObstaculoMapaNormalizado].
+  const ObstaculoMapaNormalizado({
+    required this.poiUid,
+    required this.retanguloNormalizado,
+  });
+}
 
 /// Modelo imutável de apresentação de uma bolha de alerta estilo Waze projetada sobre um `Mapa`.
 @immutable
@@ -28,6 +47,9 @@ class BolhaAlertaMapaApresentacao {
   /// Coordenada vertical normalizada (`0.0` a `1.0`) no espaço da imagem do mapa.
   final double relY;
 
+  /// UID opcional do ponto de interesse âncora desta bolha no mapa.
+  final String? poiUid;
+
   /// Cria uma instância constante de [BolhaAlertaMapaApresentacao].
   const BolhaAlertaMapaApresentacao({
     required this.alerta,
@@ -35,6 +57,7 @@ class BolhaAlertaMapaApresentacao {
     required this.nomeEscalada,
     required this.relX,
     required this.relY,
+    this.poiUid,
   });
 }
 
@@ -178,8 +201,8 @@ class AlertasMapaInterativoViewModel extends ChangeNotifier {
       final ancora = _resolverAncoraReferencia(ref, poiPorUid);
       if (ancora == null) continue;
 
-      final relX = (ancora.$1 / _mapa.larguraMapa).clamp(0.04, 0.96);
-      final relY = (ancora.$2 / _mapa.alturaMapa).clamp(0.04, 0.96);
+      final relX = (ancora.x / _mapa.larguraMapa).clamp(0.04, 0.96);
+      final relY = (ancora.y / _mapa.alturaMapa).clamp(0.04, 0.96);
 
       for (final esc in _coletarEscaladasDoAlvo(resolvido)) {
         final alertas = obterAlertasDaEscalada(esc.uid);
@@ -195,12 +218,36 @@ class AlertasMapaInterativoViewModel extends ChangeNotifier {
             nomeEscalada: obterNomeEscalada(esc),
             relX: relX,
             relY: relY,
+            poiUid: ancora.poiUid,
           ),
         );
         break;
       }
     }
     return List.unmodifiable(bolhas);
+  }
+
+  /// Retorna os obstáculos normalizados (`[0, 1] x [0, 1]`) de todos os pontos de interesse
+  /// e marcadores do [_mapa] para desvio inteligente das bolhas de alerta.
+  List<ObstaculoMapaNormalizado> get obstaculosNoMapa {
+    if (_mapa.larguraMapa <= 0 || _mapa.alturaMapa <= 0) {
+      return const [];
+    }
+    final w = _mapa.larguraMapa.toDouble();
+    final h = _mapa.alturaMapa.toDouble();
+    final obstaculos = <ObstaculoMapaNormalizado>[];
+    for (final poi in _mapa.pontosDeInteresse) {
+      final rects = _extrairObstaculosPoi(poi, w, h);
+      for (final rect in rects) {
+        obstaculos.add(
+          ObstaculoMapaNormalizado(
+            poiUid: poi.uid,
+            retanguloNormalizado: rect,
+          ),
+        );
+      }
+    }
+    return List.unmodifiable(obstaculos);
   }
 
   /// Oculta imediatamente [alertaUid] no mapa e agenda sua resolução definitiva após [duracaoJanelaDesfazer].
@@ -311,7 +358,7 @@ class AlertasMapaInterativoViewModel extends ChangeNotifier {
     return const [];
   }
 
-  static (double, double)? _resolverAncoraReferencia(
+  static ({double x, double y, String poiUid})? _resolverAncoraReferencia(
     Mapa_Referencia ref,
     Map<String, Mapa_PontoDeInteresse> poiPorUid,
   ) {
@@ -319,9 +366,99 @@ class AlertasMapaInterativoViewModel extends ChangeNotifier {
       final poi = poiPorUid[uid];
       if (poi == null) continue;
       final ancora = _extrairCoordenadaAncora(poi);
-      if (ancora != null) return ancora;
+      if (ancora != null) {
+        return (x: ancora.$1, y: ancora.$2, poiUid: poi.uid);
+      }
     }
     return null;
+  }
+
+  static List<Rect> _extrairObstaculosPoi(
+    Mapa_PontoDeInteresse ponto,
+    double larguraMapa,
+    double alturaMapa,
+  ) {
+    Rect normalizarCentro(double cx, double cy, double lw, double lh) {
+      final meiaLarg = math.max(lw / 2.0, larguraMapa * 0.014) / larguraMapa;
+      final meiaAlt = math.max(lh / 2.0, alturaMapa * 0.014) / alturaMapa;
+      final nx = cx / larguraMapa;
+      final ny = cy / alturaMapa;
+      return Rect.fromLTRB(
+        nx - meiaLarg,
+        ny - meiaAlt,
+        nx + meiaLarg,
+        ny + meiaAlt,
+      );
+    }
+
+    switch (ponto.whichTipoArea()) {
+      case Mapa_PontoDeInteresse_TipoArea.circulo:
+        final d = ponto.circulo.raio * 2.0;
+        return [
+          normalizarCentro(
+            ponto.circulo.x.toDouble(),
+            ponto.circulo.y.toDouble(),
+            d,
+            d,
+          ),
+        ];
+      case Mapa_PontoDeInteresse_TipoArea.quadrado:
+        final lado = ponto.quadrado.lado.toDouble();
+        return [
+          normalizarCentro(
+            ponto.quadrado.x.toDouble(),
+            ponto.quadrado.y.toDouble(),
+            lado,
+            lado,
+          ),
+        ];
+      case Mapa_PontoDeInteresse_TipoArea.retangulo:
+        return [
+          normalizarCentro(
+            ponto.retangulo.x.toDouble(),
+            ponto.retangulo.y.toDouble(),
+            ponto.retangulo.comprimento.toDouble(),
+            ponto.retangulo.largura.toDouble(),
+          ),
+        ];
+      case Mapa_PontoDeInteresse_TipoArea.poligono:
+        final coords = ponto.poligono.coordenadas;
+        if (coords.length < 2) return const [];
+        var somaX = 0.0;
+        var somaY = 0.0;
+        final total = coords.length ~/ 2;
+        for (var i = 0; i < total * 2; i += 2) {
+          somaX += coords[i];
+          somaY += coords[i + 1];
+        }
+        return [normalizarCentro(somaX / total, somaY / total, 0, 0)];
+      case Mapa_PontoDeInteresse_TipoArea.linha:
+        final linha = ponto.linha;
+        final caixas = <Rect>[];
+        if (linha.hasCompilado()) {
+          for (final m in linha.compilado.marcadores) {
+            caixas.add(
+              normalizarCentro(m.x.toDouble(), m.y.toDouble(), 0, 0),
+            );
+          }
+        }
+        if (linha.hasConteudo()) {
+          for (final no in linha.conteudo.nos) {
+            caixas.add(
+              normalizarCentro(no.x.toDouble(), no.y.toDouble(), 0, 0),
+            );
+          }
+        }
+        if (caixas.isEmpty &&
+            linha.hasCompilado() &&
+            linha.compilado.hasCaixaDelimitadora()) {
+          final cx = linha.compilado.caixaDelimitadora;
+          caixas.add(normalizarCentro(cx.x.toDouble(), cx.y.toDouble(), 0, 0));
+        }
+        return caixas;
+      case Mapa_PontoDeInteresse_TipoArea.notSet:
+        return const [];
+    }
   }
 
   static (double, double)? _extrairCoordenadaAncora(
