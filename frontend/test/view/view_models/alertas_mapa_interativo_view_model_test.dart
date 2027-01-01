@@ -192,6 +192,11 @@ void main() {
 
       final bolhas = vm.bolhasNoMapa;
       expect(bolhas, hasLength(3));
+      expect(vm.obstaculosNoMapa, hasLength(3));
+      expect(
+        vm.obstaculosNoMapa.map((o) => o.poiUid),
+        containsAll(['poi_linha_28', 'poi_setor_2', 'poi_grupo_n']),
+      );
 
       final bolhaFarao = bolhas.firstWhere((b) => b.escaladaUid == uidFarao);
       expect(bolhaFarao.relX, closeTo(0.20, 0.001));
@@ -397,6 +402,7 @@ void main() {
       );
       await Future<void>.delayed(Duration.zero);
       expect(vm.bolhasNoMapa, hasLength(5));
+      expect(vm.obstaculosNoMapa, hasLength(5));
       expect(vm.obterAlertasDoSetor(setor2Andar), hasLength(1));
 
       // Resolução definitiva por expiração e por dispose
@@ -416,6 +422,7 @@ void main() {
         mapa: Mapa(),
         referenciasResolvidas: const {},
       );
+      expect(vmPadrao.obstaculosNoMapa, isEmpty);
       vmPadrao.dispose();
     },
   );

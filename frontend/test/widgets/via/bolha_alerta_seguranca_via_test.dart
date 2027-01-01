@@ -99,6 +99,43 @@ void main() {
       ),
       isTrue,
     );
+
+    // As 4 orientações de cauda preservam silhueta contínua com pontas nos cantos correspondentes
+    final pontasEsperadas = {
+      OrientacaoCaudaBolhaAlerta.inferiorEsquerda: Offset(
+        tamanhoBolha.width * 0.24,
+        tamanhoBolha.height - 0.6,
+      ),
+      OrientacaoCaudaBolhaAlerta.inferiorDireita: Offset(
+        tamanhoBolha.width * 0.76,
+        tamanhoBolha.height - 0.6,
+      ),
+      OrientacaoCaudaBolhaAlerta.superiorEsquerda: Offset(
+        tamanhoBolha.width * 0.24,
+        0.6,
+      ),
+      OrientacaoCaudaBolhaAlerta.superiorDireita: Offset(
+        tamanhoBolha.width * 0.76,
+        0.6,
+      ),
+    };
+    for (final entrada in pontasEsperadas.entries) {
+      final caminho = construirCaminhoBolhaAlerta(
+        tamanhoBolha,
+        orientacao: entrada.key,
+      );
+      expect(caminho.contains(entrada.value), isTrue, reason: '${entrada.key}');
+      await tester.pumpWidget(
+        envolverComTema(
+          BolhaEmojiAlertaVia(
+            alerta: alertaInicial,
+            orientacaoCauda: entrada.key,
+            aoTocar: () {},
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets(
