@@ -4,3 +4,4 @@
 "NSCameraUsageDescription" = "Questa app richiede l'accesso alla fotocamera per scansionare i codici QR.";
 "NSPhotoLibraryUsageDescription" = "Questa app richiede l'accesso alla libreria foto per selezionare file e immagini.";
 "NSLocationWhenInUseUsageDescription" = "Questa app richiede l'accesso alla posizione per le mappe e il calcolo delle distanze.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Questa app utilizza la tua posizione solo durante l'uso per mostrare falesie vicine, distanze e la tua posizione sulle mappe di avvicinamento. La tua posizione non viene tracciata in background.";

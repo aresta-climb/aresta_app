@@ -52,18 +52,25 @@ void main() {
       expect(smokePacote, isNot(contains('com.example.frontend')));
     });
 
-    test('Info.plist do iOS não declara permissões ociosas de microfone nem localização contínua em background', () {
-      final infoPlist = File('ios/Runner/Info.plist').readAsStringSync();
+    test(
+      'Info.plist do iOS proíbe microfone, chave legada NSLocationAlwaysUsageDescription e modo background location, mantendo purpose strings exigidas pelo App Store Connect (ITMS-90683)',
+      () {
+        final infoPlist = File('ios/Runner/Info.plist').readAsStringSync();
 
-      expect(infoPlist, isNot(contains('NSMicrophoneUsageDescription')));
-      expect(
-        infoPlist,
-        isNot(contains('NSLocationAlwaysAndWhenInUseUsageDescription')),
-      );
-      expect(infoPlist, isNot(contains('NSLocationAlwaysUsageDescription')));
-      expect(infoPlist, contains('NSCameraUsageDescription'));
-      expect(infoPlist, contains('NSPhotoLibraryUsageDescription'));
-      expect(infoPlist, contains('NSLocationWhenInUseUsageDescription'));
-    });
+        expect(infoPlist, isNot(contains('NSMicrophoneUsageDescription')));
+        expect(infoPlist, isNot(contains('NSLocationAlwaysUsageDescription')));
+        expect(infoPlist, isNot(contains('<string>location</string>')));
+        expect(infoPlist, contains('NSCameraUsageDescription'));
+        expect(infoPlist, contains('NSPhotoLibraryUsageDescription'));
+        expect(infoPlist, contains('NSLocationWhenInUseUsageDescription'));
+        // Exigido pela validação estática ITMS-90683 do App Store Connect porque
+        // o plugin geolocator_apple referencia CLLocationManager.requestAlwaysAuthorization,
+        // embora o aplicativo só utilize localização enquanto aberto.
+        expect(
+          infoPlist,
+          contains('NSLocationAlwaysAndWhenInUseUsageDescription'),
+        );
+      },
+    );
   });
 }

@@ -4,3 +4,4 @@
 "NSCameraUsageDescription" = "Esta aplicación necesita acceso a la cámara para escanear códigos QR.";
 "NSPhotoLibraryUsageDescription" = "Esta aplicación necesita acceso a tu fototeca para seleccionar archivos e imágenes.";
 "NSLocationWhenInUseUsageDescription" = "Esta aplicación necesita acceso a la ubicación para funciones de mapas y distancias.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Esta aplicación usa tu ubicación solo mientras está abierta para mostrar zonas cercanas, distancias y tu posición en los mapas de aproximación. No rastreamos tu ubicación en segundo plano.";

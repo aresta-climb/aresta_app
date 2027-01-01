@@ -4,3 +4,4 @@
 "NSCameraUsageDescription" = "QRコードをスキャンするためにカメラへのアクセスが必要です。";
 "NSPhotoLibraryUsageDescription" = "ファイルや画像を選択するために写真ライブラリへのアクセスが必要です。";
 "NSLocationWhenInUseUsageDescription" = "マップ表示や距離計算のために位置情報へのアクセスが必要です。";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "近くの岩場、距離、アプローチマップ上の現在地を表示するため、アプリ使用中のみ位置情報を利用します。バックグラウンドで位置情報を追跡することはありません。";
