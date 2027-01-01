@@ -10,7 +10,9 @@ import '../../utils/extrator_detalhes_tecnicos_via.dart';
 import '../linha_localizacao_setor.dart';
 import '../mapa_thumbnail.dart';
 import 'bolha_alerta_seguranca_via.dart';
-import 'grafico_consenso_grau_via.dart';
+import 'cartao_grau_via.dart';
+
+export 'cartao_grau_via.dart';
 
 /// Cor âmbar-dourada de destaque para o selo e a estrela de vias clássicas (`★ CLÁSSICA`).
 const Color _corEstrelaClassica = Color(0xFFFBBF24);
@@ -168,6 +170,9 @@ class AreaHeroiTopoGrauVia extends StatelessWidget {
   /// Subtítulo abaixo do grau oficial.
   final String complementoGrauOficial;
 
+  /// Atributo de proteções destacado ao lado do grau oficial, quando cadastrado.
+  final AtributoTecnicoVia? atributoProtecoes;
+
   /// Apresentação pré-calculada do consenso de grau da comunidade.
   final ApresentacaoConsensoGrauVia? apresentacaoConsenso;
 
@@ -190,6 +195,7 @@ class AreaHeroiTopoGrauVia extends StatelessWidget {
     required this.rotuloGrauOficial,
     required this.grauOficial,
     required this.complementoGrauOficial,
+    this.atributoProtecoes,
     required this.apresentacaoConsenso,
     required this.alertasAtivos,
     required this.aoTocarAlerta,
@@ -211,6 +217,7 @@ class AreaHeroiTopoGrauVia extends StatelessWidget {
           rotuloGrauOficial: rotuloGrauOficial,
           grauOficial: grauOficial,
           complementoGrauOficial: complementoGrauOficial,
+          atributoProtecoes: atributoProtecoes,
           apresentacaoConsenso: apresentacaoConsenso,
         ),
     ];
@@ -243,220 +250,6 @@ class AreaHeroiTopoGrauVia extends StatelessWidget {
             alertas: alertasAtivos,
             aoSelecionarAlerta: aoTocarAlerta,
           ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Cartão declarativo estático (Dumb UI) exibindo o Grau Oficial, o Consenso da Comunidade
-/// (a partir do quórum mínimo de 3 votos) e o gráfico somente leitura de distribuição.
-class CartaoGrauVia extends StatelessWidget {
-  /// Rótulo superior da coluna oficial (`'GRAU OFICIAL'` ou `'GRAU MÁXIMO'`).
-  final String rotuloGrauOficial;
-
-  /// Valor textual do grau oficial, ou `null` quando indefinido.
-  final String? grauOficial;
-
-  /// Subtítulo contextual do grau oficial.
-  final String complementoGrauOficial;
-
-  /// Apresentação pré-calculada do consenso comunitário (quando habilitado).
-  final ApresentacaoConsensoGrauVia? apresentacaoConsenso;
-
-  /// Cria uma instância de [CartaoGrauVia].
-  const CartaoGrauVia({
-    super.key,
-    required this.rotuloGrauOficial,
-    required this.grauOficial,
-    required this.complementoGrauOficial,
-    this.apresentacaoConsenso,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final cores = context.colors;
-    final consenso = apresentacaoConsenso;
-
-    final blocoOficial = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          height: 16,
-          alignment: AlignmentDirectional.centerStart,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: AlignmentDirectional.centerStart,
-            child: Text(
-              rotuloGrauOficial,
-              maxLines: 1,
-              style: TextStyle(
-                color: cores.ashGrey,
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 4),
-        Container(
-          height: 34,
-          alignment: AlignmentDirectional.centerStart,
-          child: Directionality(
-            textDirection: TextDirection.ltr,
-            child: Text(
-              grauOficial ?? '—',
-              style: TextStyle(
-                color: cores.chalkWhite,
-                fontSize: 26,
-                fontWeight: FontWeight.w900,
-                height: 1.1,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          complementoGrauOficial,
-          style: TextStyle(color: cores.ashGrey, fontSize: 11, height: 1.25),
-        ),
-      ],
-    );
-
-    if (consenso == null) {
-      return Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: cores.deepBasalt.withValues(alpha: 0.55),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: cores.graniteEdge),
-        ),
-        child: blocoOficial,
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: cores.deepBasalt.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: cores.graniteEdge),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          LayoutBuilder(
-            builder: (context, restricoes) {
-              final empilhar = restricoes.maxWidth < 260;
-              final blocoComunidade = _BlocoConsensoComunidade(
-                apresentacao: consenso,
-              );
-              if (empilhar) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    blocoOficial,
-                    Divider(color: cores.graniteEdge, height: 20),
-                    blocoComunidade,
-                  ],
-                );
-              }
-              return IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: blocoOficial),
-                    VerticalDivider(
-                      color: cores.graniteEdge,
-                      width: 24,
-                      thickness: 1,
-                    ),
-                    Expanded(child: blocoComunidade),
-                  ],
-                ),
-              );
-            },
-          ),
-          if (consenso.possuiVotos &&
-              consenso.faixasDistribuicao.isNotEmpty) ...[
-            Divider(color: cores.graniteEdge, height: 20),
-            BarrasDistribuicaoGrauVia(apresentacao: consenso),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _BlocoConsensoComunidade extends StatelessWidget {
-  final ApresentacaoConsensoGrauVia apresentacao;
-
-  const _BlocoConsensoComunidade({required this.apresentacao});
-
-  @override
-  Widget build(BuildContext context) {
-    final cores = context.colors;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          height: 16,
-          alignment: AlignmentDirectional.centerStart,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: AlignmentDirectional.centerStart,
-            child: Text(
-              context.textos.via.consensoComunidade,
-              maxLines: 1,
-              style: TextStyle(
-                color: cores.rustIron,
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 4),
-        Container(
-          height: 34,
-          alignment: AlignmentDirectional.centerStart,
-          child: apresentacao.possuiVotos
-              ? Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AnelConsensoGrauVia(
-                      apresentacao: apresentacao,
-                      tamanho: 26,
-                    ),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        apresentacao.grauSugerido!,
-                        style: TextStyle(
-                          color: cores.chalkWhite,
-                          fontSize: 26,
-                          fontWeight: FontWeight.w900,
-                          height: 1.1,
-                        ),
-                      ),
-                    ),
-                  ],
-                )
-              : Text(
-                  apresentacao.rotuloEstadoSemConsenso,
-                  style: TextStyle(
-                    color: cores.ashGrey,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                    height: 1.1,
-                  ),
-                ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          apresentacao.subtituloTendencia,
-          style: TextStyle(color: cores.ashGrey, fontSize: 11, height: 1.25),
         ),
       ],
     );
