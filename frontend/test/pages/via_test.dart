@@ -226,19 +226,65 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     expect(repo.obterDadosEscalada('viaUidAlerta01').alertasAtivos, isEmpty);
 
-    // 5. Sem conta autenticada: reporte de alerta orienta login na aba Perfil e não há pílulas de voto direto
-    await comunidade.repositorioCaderneta.salvarPerfil(
-      PerfilEscalador(
-        autorIdPublico: 'segundoEscal01',
-        autorNomePublico: '',
+    // 5. Sem conta autenticada: reportar alerta ou tocar em "Entrar na conta" no modal do alerta redireciona para LoginNode
+    final treeCtrl = TreeNavigationController(
+      estadoInicial: const ArvoreNavegacao(
+        noAtual: ViaNode(
+          escaladaNome: 'Via das Abelhas',
+          cragId: 'crag1',
+          parent: HomeNode(),
+        ),
       ),
     );
+    final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
+    semearComunidadeEscaladaNoLeitor(
+      comunidade.leitorComunidade,
+      picoId: 'crag1',
+      escaladaUid: 'viaUidAlerta01',
+      alertasAtivos: [
+        AlertaAtivoComunidade(
+          uid: 'alertaOutroVia1',
+          categoria: CategoriaAlertaComunidade_Enum.FAUNA,
+          detalhe: 'Agarra solta na 3a costura',
+          autorIdPublico: 'outroAutor0001',
+          autorNomePublico: 'Outro Escalador',
+          criadoEm: '2026-11-20T12:00:00Z',
+          confirmadoresUids: const ['outroAutor0001'],
+        ),
+      ],
+    );
+    await repo.sincronizarEscalada('viaUidAlerta01', picoId: 'crag1');
+    await comunidade.repositorioCaderneta.salvarPerfil(
+      PerfilEscalador.criarPadrao(),
+    );
+    await tester.pumpWidget(
+      envolver(
+        TreeNavigationWrapper(
+          key: TreeNavigationWrapper.navKey,
+          datasetRepo: datasetRepo,
+          syncService: SyncService(datasetRepository: datasetRepo),
+          treeController: treeCtrl,
+          child: ViaPage(
+            escalada: escalada,
+            cragId: 'crag1',
+            viewModel: vm,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
     await tester.tap(find.byKey(const Key('btn_reportar_alerta_via')));
     await tester.pumpAndSettle();
-    expect(
-      find.textContaining('Entre na sua conta na aba Perfil para reportar alertas'),
-      findsOneWidget,
-    );
+    expect(treeCtrl.currentNode, isA<LoginNode>());
+    treeCtrl.goBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('bolha_alerta_FAUNA')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('btn_entrar_alerta_via')));
+    await tester.pumpAndSettle();
+    expect(treeCtrl.currentNode, isA<LoginNode>());
     expect(find.byKey(const Key('pilula_voto_grau_0')), findsNothing);
   });
 

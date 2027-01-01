@@ -997,7 +997,6 @@ class _Translations$via$ja extends Translations$via$pt_BR {
 	@override String get verNoCroquiInterativo => 'インタラクティブトポで見る';
 	@override String get compartilharTooltip => 'ルート・課題をシェア';
 	@override String get reportarAlertaTooltip => '安全アラートを報告';
-	@override String get entreParaReportarToast => '安全アラートを報告するには、プロフィールタブからログインしてください。';
 	@override String get alertaRegistradoToast => '安全アラートを報告しました！';
 	@override String get comentarioAtualizadoToast => 'コメントを更新しました！';
 	@override String get comentarioExcluidoToast => 'コメントを削除しました。';
@@ -1790,7 +1789,6 @@ extension on TranslationsJa {
 			'via.verNoCroquiInterativo' => 'インタラクティブトポで見る',
 			'via.compartilharTooltip' => 'ルート・課題をシェア',
 			'via.reportarAlertaTooltip' => '安全アラートを報告',
-			'via.entreParaReportarToast' => '安全アラートを報告するには、プロフィールタブからログインしてください。',
 			'via.alertaRegistradoToast' => '安全アラートを報告しました！',
 			'via.comentarioAtualizadoToast' => 'コメントを更新しました！',
 			'via.comentarioExcluidoToast' => 'コメントを削除しました。',

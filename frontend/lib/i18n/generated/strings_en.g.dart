@@ -997,7 +997,6 @@ class _Translations$via$en extends Translations$via$pt_BR {
 	@override String get verNoCroquiInterativo => 'VIEW ON INTERACTIVE TOPO';
 	@override String get compartilharTooltip => 'Share climb';
 	@override String get reportarAlertaTooltip => 'Report safety hazard';
-	@override String get entreParaReportarToast => 'Sign in on the Profile tab to report safety hazards.';
 	@override String get alertaRegistradoToast => 'Safety hazard reported!';
 	@override String get comentarioAtualizadoToast => 'Comment updated!';
 	@override String get comentarioExcluidoToast => 'Comment deleted.';
@@ -1790,7 +1789,6 @@ extension on TranslationsEn {
 			'via.verNoCroquiInterativo' => 'VIEW ON INTERACTIVE TOPO',
 			'via.compartilharTooltip' => 'Share climb',
 			'via.reportarAlertaTooltip' => 'Report safety hazard',
-			'via.entreParaReportarToast' => 'Sign in on the Profile tab to report safety hazards.',
 			'via.alertaRegistradoToast' => 'Safety hazard reported!',
 			'via.comentarioAtualizadoToast' => 'Comment updated!',
 			'via.comentarioExcluidoToast' => 'Comment deleted.',

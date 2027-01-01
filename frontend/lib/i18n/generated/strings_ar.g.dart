@@ -1053,7 +1053,6 @@ class _Translations$via$ar extends Translations$via$pt_BR {
 	@override String get verNoCroquiInterativo => 'عرض على المخطط التفاعلي';
 	@override String get compartilharTooltip => 'مشاركة مسار التسلق';
 	@override String get reportarAlertaTooltip => 'الإبلاغ عن تنبيه سلامة';
-	@override String get entreParaReportarToast => 'سجّل الدخول إلى حسابك من تبويب الملف للإبلاغ عن تنبيهات السلامة.';
 	@override String get alertaRegistradoToast => 'تم تسجيل تنبيه السلامة!';
 	@override String get comentarioAtualizadoToast => 'تم تحديث التعليق!';
 	@override String get comentarioExcluidoToast => 'تم حذف التعليق.';
@@ -1846,7 +1845,6 @@ extension on TranslationsAr {
 			'via.verNoCroquiInterativo' => 'عرض على المخطط التفاعلي',
 			'via.compartilharTooltip' => 'مشاركة مسار التسلق',
 			'via.reportarAlertaTooltip' => 'الإبلاغ عن تنبيه سلامة',
-			'via.entreParaReportarToast' => 'سجّل الدخول إلى حسابك من تبويب الملف للإبلاغ عن تنبيهات السلامة.',
 			'via.alertaRegistradoToast' => 'تم تسجيل تنبيه السلامة!',
 			'via.comentarioAtualizadoToast' => 'تم تحديث التعليق!',
 			'via.comentarioExcluidoToast' => 'تم حذف التعليق.',

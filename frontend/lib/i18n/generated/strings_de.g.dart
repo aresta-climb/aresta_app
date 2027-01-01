@@ -997,7 +997,6 @@ class _Translations$via$de extends Translations$via$pt_BR {
 	@override String get verNoCroquiInterativo => 'IM INTERAKTIVEN TOPO ZEIGEN';
 	@override String get compartilharTooltip => 'Route teilen';
 	@override String get reportarAlertaTooltip => 'Sicherheitswarnung melden';
-	@override String get entreParaReportarToast => 'Melde dich im Profil an, um Sicherheitswarnungen zu senden.';
 	@override String get alertaRegistradoToast => 'Sicherheitswarnung gespeichert!';
 	@override String get comentarioAtualizadoToast => 'Kommentar aktualisiert!';
 	@override String get comentarioExcluidoToast => 'Kommentar gelöscht.';
@@ -1790,7 +1789,6 @@ extension on TranslationsDe {
 			'via.verNoCroquiInterativo' => 'IM INTERAKTIVEN TOPO ZEIGEN',
 			'via.compartilharTooltip' => 'Route teilen',
 			'via.reportarAlertaTooltip' => 'Sicherheitswarnung melden',
-			'via.entreParaReportarToast' => 'Melde dich im Profil an, um Sicherheitswarnungen zu senden.',
 			'via.alertaRegistradoToast' => 'Sicherheitswarnung gespeichert!',
 			'via.comentarioAtualizadoToast' => 'Kommentar aktualisiert!',
 			'via.comentarioExcluidoToast' => 'Kommentar gelöscht.',

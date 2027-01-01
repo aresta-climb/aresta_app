@@ -2431,9 +2431,6 @@ class Translations$via$pt_BR {
 	/// pt-BR: 'Reportar alerta de segurança'
 	String get reportarAlertaTooltip => 'Reportar alerta de segurança';
 
-	/// pt-BR: 'Entre na sua conta na aba Perfil para reportar alertas de segurança.'
-	String get entreParaReportarToast => 'Entre na sua conta na aba Perfil para reportar alertas de segurança.';
-
 	/// pt-BR: 'Alerta de segurança registrado!'
 	String get alertaRegistradoToast => 'Alerta de segurança registrado!';
 
@@ -3329,7 +3326,6 @@ extension on Translations {
 			'via.verNoCroquiInterativo' => 'VER NO CROQUI INTERATIVO',
 			'via.compartilharTooltip' => 'Compartilhar escalada',
 			'via.reportarAlertaTooltip' => 'Reportar alerta de segurança',
-			'via.entreParaReportarToast' => 'Entre na sua conta na aba Perfil para reportar alertas de segurança.',
 			'via.alertaRegistradoToast' => 'Alerta de segurança registrado!',
 			'via.comentarioAtualizadoToast' => 'Comentário atualizado!',
 			'via.comentarioExcluidoToast' => 'Comentário excluído.',
