@@ -4,6 +4,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/aresta_api/openapi/generated/dart/identidade_perfil.dart';
 import 'package:frontend/services/autenticacao/autenticador_nativo.dart';
 import 'package:frontend/services/autenticacao/cliente_supabase_autenticacao.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
@@ -112,7 +113,11 @@ void main() {
         idiomaPreferido: 'ja',
       );
       final reqOtp = requisicoes.first;
-      expect(reqOtp.url.toString(), equals('$urlBase/auth/v1/otp'));
+      expect(reqOtp.url.origin + reqOtp.url.path, equals('$urlBase/auth/v1/otp'));
+      expect(
+        reqOtp.url.queryParameters['redirect_to'],
+        equals(urlRedirectOtpApp),
+      );
       expect(reqOtp.headers['apikey'], equals(anonKey));
       expect(reqOtp.headers.containsKey('Authorization'), isFalse);
       expect(

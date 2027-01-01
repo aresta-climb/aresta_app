@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/application_managers/feedback/orquestrador_feedback.dart';
+import 'package:frontend/aresta_api/openapi/generated/dart/identidade_perfil.dart';
 import 'package:frontend/data/modelos/tipo_feedback.dart';
 import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
@@ -534,6 +535,7 @@ void main() {
 
         expect(backend.ultimoEmailOtpSolicitado, 'escalador.jp@aresta.com');
         expect(backend.ultimoIdiomaOtpSolicitado, 'ja');
+        expect(backend.ultimoRedirectToOtpSolicitado, urlRedirectOtpApp);
         expect(backend.idiomasOtpSolicitados, ['ja']);
       },
     );

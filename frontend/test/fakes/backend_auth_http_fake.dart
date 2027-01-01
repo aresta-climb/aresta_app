@@ -79,6 +79,7 @@ class BackendAuthHttpFake {
   /// Telemetria determinística das requisições recebidas pela fronteira HTTP.
   String? ultimoEmailOtpSolicitado;
   String? ultimoIdiomaOtpSolicitado;
+  String? ultimoRedirectToOtpSolicitado;
   final List<String> idiomasOtpSolicitados = <String>[];
   int totalEnviosOtp = 0;
   int totalRenovacoesToken = 0;
@@ -160,6 +161,11 @@ class BackendAuthHttpFake {
       }
       final body = jsonDecode(request.body) as Map<String, dynamic>;
       ultimoEmailOtpSolicitado = (body['email'] as String?)?.trim();
+      final redirectToOtp = request.url.queryParameters['redirect_to']?.trim();
+      ultimoRedirectToOtpSolicitado =
+          (redirectToOtp != null && redirectToOtp.isNotEmpty)
+          ? redirectToOtp
+          : null;
       final dadosOtp = body['data'];
       if (dadosOtp is Map<String, dynamic>) {
         final idiomaOtp = (dadosOtp['idioma_preferido'] as String?)?.trim();
