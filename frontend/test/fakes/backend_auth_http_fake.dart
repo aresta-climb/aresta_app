@@ -78,6 +78,8 @@ class BackendAuthHttpFake {
 
   /// Telemetria determinística das requisições recebidas pela fronteira HTTP.
   String? ultimoEmailOtpSolicitado;
+  String? ultimoIdiomaOtpSolicitado;
+  final List<String> idiomasOtpSolicitados = <String>[];
   int totalEnviosOtp = 0;
   int totalRenovacoesToken = 0;
   int totalConsultasPerfis = 0;
@@ -158,6 +160,14 @@ class BackendAuthHttpFake {
       }
       final body = jsonDecode(request.body) as Map<String, dynamic>;
       ultimoEmailOtpSolicitado = (body['email'] as String?)?.trim();
+      final dadosOtp = body['data'];
+      if (dadosOtp is Map<String, dynamic>) {
+        final idiomaOtp = (dadosOtp['idioma_preferido'] as String?)?.trim();
+        if (idiomaOtp != null && idiomaOtp.isNotEmpty) {
+          ultimoIdiomaOtpSolicitado = idiomaOtp;
+          idiomasOtpSolicitados.add(idiomaOtp);
+        }
+      }
       totalEnviosOtp++;
       return _jsonOk(<String, dynamic>{});
     }
@@ -195,6 +205,8 @@ class BackendAuthHttpFake {
           'user_metadata': <String, dynamic>{
             if (autorIdPublicoRemoto != null)
               'autor_id_publico': autorIdPublicoRemoto,
+            if (ultimoIdiomaOtpSolicitado != null)
+              'idioma_preferido': ultimoIdiomaOtpSolicitado,
           },
         },
       });

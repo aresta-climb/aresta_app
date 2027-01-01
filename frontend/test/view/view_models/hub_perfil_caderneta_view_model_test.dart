@@ -478,5 +478,30 @@ void main() {
         );
       },
     );
+
+    test(
+      'removerFotoPerfil restaura o avatar padrão quando existe foto personalizada e ignora quando já está sem foto',
+      () async {
+        final auth = await criarAutenticacaoRealTeste(repositorio: repositorio);
+        await auth.servico.entrarComGoogle();
+        final vm = HubPerfilCadernetaViewModel(
+          repositorio: repositorio,
+          servicoAutenticacao: auth.servico,
+        );
+        addTearDown(vm.dispose);
+
+        // Sem foto personalizada: no-op seguro
+        await vm.removerFotoPerfil();
+        expect(vm.fotoUrl, isNull);
+
+        await vm.atualizarFotoPerfil(
+          'data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=',
+        );
+        expect(vm.fotoUrl, isNotNull);
+
+        await vm.removerFotoPerfil();
+        expect(vm.fotoUrl, isNull);
+      },
+    );
   });
 }

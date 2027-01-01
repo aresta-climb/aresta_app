@@ -197,6 +197,32 @@ void main() {
     expect(find.text('Abrir Mapa Interativo'), findsNothing);
   });
 
+  testWidgets('MapaThumbnail aciona onTapOverride quando informado', (tester) async {
+    var acionouOverride = false;
+    final mapa = Mapa()
+      ..caminhoImagemMapa = 'teste_override.png'
+      ..larguraMapa = 100
+      ..alturaMapa = 100;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MapaThumbnail(
+            mapas: [mapa],
+            cragId: 'crag1',
+            imageProviderOverride: MemoryImage(kTransparentImage),
+            onTapOverride: () => acionouOverride = true,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(MapaThumbnail));
+    await tester.pump();
+    expect(acionouOverride, isTrue);
+  });
+
   testWidgets('MapaThumbnail re-resolve imagem no didUpdateWidget mesmo com mapas idênticos', (tester) async {
     final mapa = Mapa()
       ..caminhoImagemMapa = 'teste.png'

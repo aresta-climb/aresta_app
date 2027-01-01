@@ -40,6 +40,24 @@ jobs:
         with:
           ref: ${{ inputs.tag_name }}
           token: ${{ steps.app-token.outputs.token }}
+          submodules: 'recursive'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: '3.50.0'
+          channel: 'stable'
+          cache: true
+
+      - name: Preparar Mapa de Notas de Lançamento (9 Idiomas)
+        working-directory: ./frontend
+        env:
+          NOTAS_LANCAMENTO_JSON: ${{ inputs.release_notes }}
+        run: |
+          flutter pub get
+          dart run tool/release_tools/validador_lojas_e_release_notes.dart gerar-notas-ios \
+            --json-env NOTAS_LANCAMENTO_JSON \
+            --saida-json "$RUNNER_TEMP/notas_ios.json"
 
       - name: Setup Ruby
         uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
@@ -59,4 +77,4 @@ jobs:
           bundle exec fastlane submeter_revisao \
             versao:"${{ inputs.versao_release }}" \
             build_number:"${{ inputs.novo_build }}" \
-            notas:"${{ inputs.release_notes }}"
+            notas_json_path:"$RUNNER_TEMP/notas_ios.json"

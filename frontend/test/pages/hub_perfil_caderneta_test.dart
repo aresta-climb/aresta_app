@@ -129,15 +129,15 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('Entrar na conta'), findsOneWidget);
-        expect(find.text('Minha caderneta'), findsOneWidget);
+        expect(find.text('Minha caderneta'), findsNothing);
         expect(find.text('Meus croquis offline'), findsOneWidget);
-        expect(find.text('Dados e privacidade'), findsOneWidget);
+        expect(find.text('Dados e privacidade'), findsNothing);
         expect(find.text('Configurações'), findsOneWidget);
         expect(find.text('SOBRE O TIME'), findsOneWidget);
         expect(find.text('GRUPO DO WHATSAPP'), findsOneWidget);
         expect(find.text('INSTAGRAM OFICIAL'), findsOneWidget);
-        expect(find.text('LINKEDIN DO PROJETO'), findsOneWidget);
-        expect(find.text('DISCORD DOS DESENVOLVEDORES'), findsOneWidget);
+        expect(find.text('LINKEDIN DO PROJETO'), findsNothing);
+        expect(find.text('DISCORD DOS DESENVOLVEDORES'), findsNothing);
         expect(find.text('GITHUB DO ARESTA'), findsOneWidget);
         expect(find.text('Termos de Uso e Privacidade'), findsOneWidget);
         expect(find.textContaining('• Beta Aberto'), findsOneWidget);
@@ -145,6 +145,8 @@ void main() {
         // Elementos exclusivos de sessão autenticada não devem aparecer
         expect(find.byKey(const Key('btn_editar_perfil_hub')), findsNothing);
         expect(find.byKey(const Key('card_metrica_cadenas')), findsNothing);
+        expect(find.byKey(const Key('item_menu_minha_caderneta')), findsNothing);
+        expect(find.byKey(const Key('item_menu_dados_privacidade')), findsNothing);
         expect(find.byKey(const Key('item_menu_sair')), findsNothing);
       },
     );
@@ -181,7 +183,11 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Escalador'), findsNWidgets(2));
-        expect(find.text('Editar perfil'), findsOneWidget);
+        expect(find.byKey(const Key('btn_editar_perfil_hub')), findsOneWidget);
+        expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
+        expect(find.text('Editar perfil'), findsNothing);
+        expect(find.byKey(const Key('item_menu_minha_caderneta')), findsOneWidget);
+        expect(find.byKey(const Key('item_menu_dados_privacidade')), findsOneWidget);
         expect(
           find.byKey(const Key('item_menu_entrar_conta')),
           findsNothing,
@@ -238,15 +244,6 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.byKey(const Key('item_menu_minha_caderneta')));
-        await tester.pumpAndSettle();
-        expect(treeController.currentNode, isA<CadernetaNode>());
-        expect(find.byType(CadernetaPage), findsOneWidget);
-
-        treeController.goBack();
-        await tester.pumpAndSettle();
-        expect(treeController.currentNode, isA<PerfilNode>());
-
         await tester.tap(
           find.byKey(const Key('item_menu_meus_croquis_offline')),
         );
@@ -294,6 +291,19 @@ void main() {
         expect(treeController.currentNode, isA<SobreTimeNode>());
         expect(treeController.currentNode.parent, isA<PerfilNode>());
         expect(telemetriaFake.recordedEvents, contains('navegar_sobre_time'));
+
+        // Autenticado: exibe e navega para CadernetaNode
+        treeController.goBack();
+        await tester.pumpAndSettle();
+        await autenticarRepositorio();
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(
+          find.byKey(const Key('item_menu_minha_caderneta')),
+        );
+        await tester.tap(find.byKey(const Key('item_menu_minha_caderneta')));
+        await tester.pumpAndSettle();
+        expect(treeController.currentNode, isA<CadernetaNode>());
+        expect(find.byType(CadernetaPage), findsOneWidget);
       },
     );
 
@@ -324,16 +334,6 @@ void main() {
             Key('item_comunidade_instagram'),
             'https://www.instagram.com/arestaclimb/',
             'www.instagram.com',
-          ),
-          (
-            Key('item_comunidade_linkedin'),
-            'https://www.linkedin.com/company/arestaclimb/',
-            'www.linkedin.com',
-          ),
-          (
-            Key('item_comunidade_discord'),
-            'https://discord.gg/NT9uSKJWYs',
-            'discord.gg',
           ),
           (
             Key('item_comunidade_github'),
@@ -484,8 +484,30 @@ void main() {
       await tester.pumpWidget(criarHubWidget());
       await tester.pumpAndSettle();
 
+      // Sem foto personalizada, toca no avatar e abre seleção direta
       await tester.tap(find.byKey(const Key('btn_alterar_foto_perfil_hub')));
       await tester.pumpAndSettle();
+
+      // Com foto personalizada já definida, tocar no avatar abre opções de trocar ou voltar ao avatar padrão
+      await repositorio.salvarPerfil(
+        repositorio.obterPerfil().copyWith(
+          fotoUrl:
+              'https://serving.arestaclimb.com/perfil/aut00000000001/avatar.webp',
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('btn_alterar_foto_perfil_hub')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('opcao_alterar_foto_hub')), findsOneWidget);
+      expect(find.byKey(const Key('opcao_remover_foto_hub')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('opcao_alterar_foto_hub')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('btn_alterar_foto_perfil_hub')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('opcao_remover_foto_hub')));
+      await tester.pumpAndSettle();
+      expect(repositorio.obterPerfil().fotoUrl, isNull);
 
       await tester.tap(find.byKey(const Key('btn_editar_perfil_hub')));
       await tester.pumpAndSettle();
@@ -506,7 +528,7 @@ void main() {
       expect(repositorio.obterPerfil().autorNomePublico, 'Fernanda Rocha');
     });
 
-    testWidgets('ao tocar em Dados e privacidade (desautenticado), abre modal exibindo o NanoID 14c e permite copiar', (tester) async {
+    testWidgets('ao tocar em Dados e privacidade (autenticado), abre modal exibindo o NanoID 14c e permite copiar', (tester) async {
       tester.view.physicalSize = const Size(800, 1000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -519,6 +541,7 @@ void main() {
         (MethodCall methodCall) async => null,
       );
 
+      await autenticarRepositorio();
       await tester.pumpWidget(criarHubWidget());
       await tester.pumpAndSettle();
 

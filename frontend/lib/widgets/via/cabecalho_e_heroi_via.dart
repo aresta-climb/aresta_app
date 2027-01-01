@@ -227,7 +227,7 @@ class AreaHeroiTopoGrauVia extends StatelessWidget {
       children: [
         Padding(
           padding: EdgeInsets.only(
-            top: estadoCroqui.mapasMiniatura.isNotEmpty
+            top: estadoCroqui.exibirMiniaturaDestaque
                 ? 0
                 : (exibirCartaoGrau ? 5 : 16),
           ),
@@ -237,8 +237,8 @@ class AreaHeroiTopoGrauVia extends StatelessWidget {
           ),
         ),
         Positioned(
-          top: estadoCroqui.mapasMiniatura.isNotEmpty ? 8 : 0,
-          right: estadoCroqui.mapasMiniatura.isNotEmpty ? 8 : 4,
+          top: estadoCroqui.exibirMiniaturaDestaque ? 8 : 0,
+          right: estadoCroqui.exibirMiniaturaDestaque ? 8 : 4,
           child: BolhasFlutuantesAlertaVia(
             alertas: alertasAtivos,
             aoSelecionarAlerta: aoTocarAlerta,
@@ -497,7 +497,7 @@ class SecaoMapaCroquiVia extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (estadoCroqui.mapasMiniatura.isNotEmpty) {
+    if (estadoCroqui.exibirMiniaturaDestaque) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 14),
         child: ClipRRect(
@@ -586,6 +586,30 @@ class SecaoMapaCroquiVia extends StatelessWidget {
                   ),
                 ),
               ),
+              if (estadoCroqui.rotuloLinhaNoMapa != null) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: context.colors.caveShadow,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: context.colors.graniteEdge),
+                  ),
+                  child: Text(
+                    context.textos.via.linhaNumero(
+                      n: estadoCroqui.rotuloLinhaNoMapa!,
+                    ),
+                    style: TextStyle(
+                      color: context.colors.ashGrey,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

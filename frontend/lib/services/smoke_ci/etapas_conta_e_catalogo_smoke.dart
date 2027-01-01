@@ -145,22 +145,18 @@ abstract final class EtapasContaECatalogoSmoke {
     await pilotoUi.tocarPorKey('item_menu_entrar_conta');
     await pilotoUi.tocarPorKey('btn_abrir_configuracoes_login');
     await pilotoUi.aguardarElementoPorKey('cartao_preferencia_idioma');
+    await pilotoUi.tocarPorKey('seletor_config_idioma');
     await pilotoUi.tocarPorKey('chip_config_idioma_en');
     _exigir(
       ControladorIdiomaApp.instancia.idiomaAtual == IdiomaApp.ingles,
       'Alternância para idioma inglês nas Configurações não atualizou ControladorIdiomaApp.',
-    );
-    await pilotoUi.tocarPorKey('chip_config_idioma_pt');
-    _exigir(
-      ControladorIdiomaApp.instancia.idiomaAtual == IdiomaApp.portugues,
-      'Retorno para idioma português nas Configurações falhou.',
     );
     await pilotoUi.tocarPorKey('switch_exploracao_clima_beta');
     executarEmContexto(AppNav.back);
     await pilotoUi.aguardarElementoPorKey('campo_login_email');
     etapas.add('atalho_configuracoes_e_idioma_login_ui');
 
-    // 4a. Cancelamento de onboarding OTP sem criar perfil órfão
+    // 4a. Cancelamento de onboarding OTP sem criar perfil órfão (com idioma inglês ativo -> data.idioma_preferido = 'en')
     await pilotoUi.digitarPorKey(
       'campo_login_email',
       'smoke.otp@arestaclimb.com',
@@ -181,13 +177,36 @@ abstract final class EtapasContaECatalogoSmoke {
         await VerificadorInvariantesServidorSmoke.consultarEstadoExclusaoServidor(
           configuracao,
         );
+    final idiomasOtp4a =
+        (estadoAposCancelarOnboarding['idiomas_otp_solicitados']
+                as List<dynamic>? ??
+            const <dynamic>[])
+            .cast<String>();
     _exigir(
-      estadoAposCancelarOnboarding['possui_perfil_otp'] == false,
-      'Cancelar onboarding OTP não deve criar perfil órfão no servidor.',
+      estadoAposCancelarOnboarding['possui_perfil_otp'] == false &&
+          idiomasOtp4a.length == 1 &&
+          idiomasOtp4a.first == 'en',
+      'Cancelar onboarding OTP não preservou estado sem perfil órfão nem enviou data.idioma_preferido="en" (recebido: $idiomasOtp4a).',
     );
     etapas.add('onboarding_otp_cancelado_sem_perfil_ui');
 
-    // 4b. Conclusão do onboarding OTP com seleção de clube
+    // Alterna de volta para Português nas Configurações antes da conclusão do onboarding OTP 4b
+    await pilotoUi.tocarPorKey('btn_abrir_configuracoes_login');
+    await pilotoUi.aguardarElementoPorKey('cartao_preferencia_idioma');
+    await pilotoUi.tocarPorKey('seletor_config_idioma');
+    await pilotoUi.tocarPorKey('chip_config_idioma_pt');
+    _exigir(
+      ControladorIdiomaApp.instancia.idiomaAtual == IdiomaApp.portugues,
+      'Retorno para idioma português nas Configurações falhou.',
+    );
+    executarEmContexto(AppNav.back);
+    await pilotoUi.aguardarElementoPorKey('campo_login_email');
+
+    // 4b. Conclusão do onboarding OTP com seleção de clube (em pt-BR -> data.idioma_preferido = 'pt-BR')
+    await pilotoUi.digitarPorKey(
+      'campo_login_email',
+      'smoke.otp@arestaclimb.com',
+    );
     await pilotoUi.tocarPorKey('btn_enviar_codigo_otp');
     await pilotoUi.aguardarElementoPorKey('campo_login_codigo_otp');
     await pilotoUi.digitarPorKey('campo_login_codigo_otp', codigoOtpSmoke);
@@ -215,11 +234,18 @@ abstract final class EtapasContaECatalogoSmoke {
         await VerificadorInvariantesServidorSmoke.consultarEstadoExclusaoServidor(
           configuracao,
         );
+    final idiomasOtp4b =
+        (estadoAposOnboardingOtp['idiomas_otp_solicitados'] as List<dynamic>? ??
+                const <dynamic>[])
+            .cast<String>();
     _exigir(
       estadoAposOnboardingOtp['possui_perfil_otp'] == true &&
           (estadoAposOnboardingOtp['clube_associacao_otp'] as String? ?? '')
-              .contains('CBME'),
-      'ServidorSmokeCi não persistiu o clube escolhido no onboarding OTP.',
+              .contains('CBME') &&
+          idiomasOtp4b.length == 2 &&
+          idiomasOtp4b[0] == 'en' &&
+          idiomasOtp4b[1] == 'pt-BR',
+      'ServidorSmokeCi não persistiu o clube escolhido ou os idiomas OTP esperados ["en", "pt-BR"] (recebido: $idiomasOtp4b).',
     );
     etapas.add('login_magic_code_otp_ui_concluido');
 

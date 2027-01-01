@@ -83,6 +83,10 @@ class _SecaoCadernetaViaState extends State<SecaoCadernetaVia> {
   }
 
   void _abrirRegistro(BuildContext context) {
+    if (!_viewModel.usuarioEstaAutenticado) {
+      AppNav.toLogin(context);
+      return;
+    }
     exibirModalRegistroCadena(
       context,
       construtorViewModel: _viewModel.criarViewModelRegistro,

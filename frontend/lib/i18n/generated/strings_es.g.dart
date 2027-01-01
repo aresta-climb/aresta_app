@@ -547,6 +547,8 @@ class _Translations$feedback$es extends Translations$feedback$pt_BR {
 	@override String get hintDescricao => 'Describe el problema o sugerencia...';
 	@override String get avisoPublico => 'Comentario público. No se exponen datos personales.';
 	@override String get enviarBtn => 'Enviar';
+	@override String get navegar => 'Navegar';
+	@override String get desenhar => 'Dibujar';
 	@override String get recebidoObrigado => '¡Comentarios recibidos! Muchas gracias por ayudar a mejorar la app.';
 	@override String get indisponivelSemAtestacao => 'La verificación automática no está disponible en este sistema Android modificado. ¡Envía tu reporte por los canales de nuestra comunidad (WhatsApp o GitHub)!';
 }
@@ -755,7 +757,7 @@ class _Translations$perfil$es extends Translations$perfil$pt_BR {
 	@override String get idPublicoLabel => 'ID DE AUTOR PÚBLICO (NANOID)';
 	@override String get copiarIdTooltip => 'Copiar ID público';
 	@override String get sairPergunta => '¿Seguro que deseas salir?';
-	@override String get sairCorpo => 'Tu libreta personal e historial permanecen guardados de forma segura en este dispositivo.';
+	@override String get sairCorpo => 'Tu libreta e historial permanecen guardados de forma segura en tu cuenta y volverán cuando inicies sesión de nuevo. Los croquis guardados sin conexión siguen disponibles en este dispositivo.';
 	@override String get completarTitulo => 'Completar Perfil';
 	@override String get avisoNomePublico => 'Otros usuarios podrán ver este nombre en tus contribuciones, comentarios y votos.';
 	@override String get usarAvatarPadrao => 'Usar avatar predeterminado de Aresta';
@@ -1432,6 +1434,8 @@ extension on TranslationsEs {
 			'feedback.hintDescricao' => 'Describe el problema o sugerencia...',
 			'feedback.avisoPublico' => 'Comentario público. No se exponen datos personales.',
 			'feedback.enviarBtn' => 'Enviar',
+			'feedback.navegar' => 'Navegar',
+			'feedback.desenhar' => 'Dibujar',
 			'feedback.recebidoObrigado' => '¡Comentarios recibidos! Muchas gracias por ayudar a mejorar la app.',
 			'feedback.indisponivelSemAtestacao' => 'La verificación automática no está disponible en este sistema Android modificado. ¡Envía tu reporte por los canales de nuestra comunidad (WhatsApp o GitHub)!',
 			'home.configuracoesTooltip' => 'Ajustes',
@@ -1580,15 +1584,15 @@ extension on TranslationsEs {
 			'perfil.erroExcluirConta' => 'No se pudo eliminar la cuenta en este momento.',
 			'perfil.dialogEditarTitulo' => 'Editar Perfil',
 			'perfil.alterarFoto' => 'Cambiar foto de perfil',
-			'perfil.nomeAtletaLabel' => 'Nombre del escalador',
-			'perfil.privacidadeTitulo' => 'Datos y Privacidad',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.nomeAtletaLabel' => 'Nombre del escalador',
+			'perfil.privacidadeTitulo' => 'Datos y Privacidad',
 			'perfil.privacidadeCorpo' => 'Tu libreta es privada. Tus votos de grado, comentarios y alertas usan solo tu ID público, sin exponer datos personales.',
 			'perfil.idPublicoLabel' => 'ID DE AUTOR PÚBLICO (NANOID)',
 			'perfil.copiarIdTooltip' => 'Copiar ID público',
 			'perfil.sairPergunta' => '¿Seguro que deseas salir?',
-			'perfil.sairCorpo' => 'Tu libreta personal e historial permanecen guardados de forma segura en este dispositivo.',
+			'perfil.sairCorpo' => 'Tu libreta e historial permanecen guardados de forma segura en tu cuenta y volverán cuando inicies sesión de nuevo. Los croquis guardados sin conexión siguen disponibles en este dispositivo.',
 			'perfil.completarTitulo' => 'Completar Perfil',
 			'perfil.avisoNomePublico' => 'Otros usuarios podrán ver este nombre en tus contribuciones, comentarios y votos.',
 			'perfil.usarAvatarPadrao' => 'Usar avatar predeterminado de Aresta',

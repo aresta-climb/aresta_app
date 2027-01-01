@@ -189,6 +189,10 @@ class _CorpoDetalhesViaState extends State<CorpoDetalhesVia> {
   }
 
   void _abrirRegistroCadena(BuildContext context) {
+    if (!_cadernetaViewModel.usuarioEstaAutenticado) {
+      AppNav.toLogin(context);
+      return;
+    }
     final despachanteSnack = capturarDespachanteSnackBarSeguro(
       context,
       recuoExtraInferior: _recuoDockInferior,

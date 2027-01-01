@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/widgets/comunidade/modais_documentos_legais.dart';
@@ -20,6 +21,7 @@ void main() {
   });
 
   tearDown(() {
+    ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
     TelemetryService.resetForTesting();
   });
 
@@ -103,6 +105,57 @@ void main() {
       // Fecha o modal curto de Privacidade pelo botão FECHAR
       await tester.tap(find.text('FECHAR').last);
       await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'carrega Termos de Uso e Política de Privacidade no idioma ativo e reconhece âncora #privacy-policy',
+    (tester) async {
+      ControladorIdiomaApp.instancia.definirIdiomaEmMemoria(IdiomaApp.ingles);
+      final bundle = AssetBundleFake(
+        textoPadrao: '# Fallback',
+        textosIniciais: {
+          'legal/repo/public/docs/termos-de-uso.md': '# Termos em Português',
+          'legal/repo/public/docs/en/termos-de-uso.md':
+              '# Terms of Use (EN)\n\n[Privacy Policy](#privacy-policy)',
+          'legal/repo/public/docs/politica-de-privacidade.md':
+              '# Política em Português',
+          'legal/repo/public/docs/en/politica-de-privacidade.md':
+              '# Privacy Policy (EN)\n\nShort text.',
+        },
+      );
+
+      await tester.pumpWidget(
+        DefaultAssetBundle(
+          bundle: bundle,
+          child: MaterialApp(
+            theme: ThemeData.dark().copyWith(
+              extensions: const [AppColors.dark],
+            ),
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: ElevatedButton(
+                  onPressed: () => showTermsBottomSheet(context),
+                  child: const Text('Open Terms'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open Terms'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Terms of Use (EN)'), findsOneWidget);
+      expect(find.text('Termos em Português'), findsNothing);
+
+      final markdown = tester.widget<MarkdownBody>(find.byType(MarkdownBody));
+      markdown.onTapLink!('Privacy Policy', '#privacy-policy', '');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Privacy Policy (EN)'), findsOneWidget);
+      expect(find.text('Política em Português'), findsNothing);
     },
   );
 }

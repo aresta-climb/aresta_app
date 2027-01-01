@@ -547,6 +547,8 @@ class _Translations$feedback$de extends Translations$feedback$pt_BR {
 	@override String get hintDescricao => 'Problem oder Vorschlag beschreiben...';
 	@override String get avisoPublico => 'Öffentliches Feedback. Es werden keine persönlichen Daten veröffentlicht.';
 	@override String get enviarBtn => 'Senden';
+	@override String get navegar => 'Navigieren';
+	@override String get desenhar => 'Zeichnen';
 	@override String get recebidoObrigado => 'Feedback erhalten! Vielen Dank für deine Hilfe zur Verbesserung der App.';
 	@override String get indisponivelSemAtestacao => 'Automatische Überprüfung auf diesem angepassten Android-System nicht verfügbar. Bitte sende deinen Bericht über unsere Community-Kanäle (WhatsApp oder GitHub)!';
 }
@@ -755,7 +757,7 @@ class _Translations$perfil$de extends Translations$perfil$pt_BR {
 	@override String get idPublicoLabel => 'ÖFFENTLICHE AUTOR-ID (NANOID)';
 	@override String get copiarIdTooltip => 'Öffentliche ID kopieren';
 	@override String get sairPergunta => 'Wirklich abmelden?';
-	@override String get sairCorpo => 'Dein lokales Tourenbuch bleibt sicher auf diesem Gerät erhalten.';
+	@override String get sairCorpo => 'Dein Tourenbuch und Verlauf bleiben sicher in deinem Konto gespeichert und stehen beim nächsten Anmelden wieder bereit. Offline gespeicherte Topos bleiben auf diesem Gerät verfügbar.';
 	@override String get completarTitulo => 'Profil vervollständigen';
 	@override String get avisoNomePublico => 'Andere Nutzer können diesen Namen bei deinen Beiträgen, Kommentaren und Bewertungen sehen.';
 	@override String get usarAvatarPadrao => 'Standard-Aresta-Avatar verwenden';
@@ -1432,6 +1434,8 @@ extension on TranslationsDe {
 			'feedback.hintDescricao' => 'Problem oder Vorschlag beschreiben...',
 			'feedback.avisoPublico' => 'Öffentliches Feedback. Es werden keine persönlichen Daten veröffentlicht.',
 			'feedback.enviarBtn' => 'Senden',
+			'feedback.navegar' => 'Navigieren',
+			'feedback.desenhar' => 'Zeichnen',
 			'feedback.recebidoObrigado' => 'Feedback erhalten! Vielen Dank für deine Hilfe zur Verbesserung der App.',
 			'feedback.indisponivelSemAtestacao' => 'Automatische Überprüfung auf diesem angepassten Android-System nicht verfügbar. Bitte sende deinen Bericht über unsere Community-Kanäle (WhatsApp oder GitHub)!',
 			'home.configuracoesTooltip' => 'Einstellungen',
@@ -1580,15 +1584,15 @@ extension on TranslationsDe {
 			'perfil.erroExcluirConta' => 'Konto konnte momentan nicht gelöscht werden.',
 			'perfil.dialogEditarTitulo' => 'Profil bearbeiten',
 			'perfil.alterarFoto' => 'Profilbild ändern',
-			'perfil.nomeAtletaLabel' => 'Name des Kletterers',
-			'perfil.privacidadeTitulo' => 'Daten & Datenschutz',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.nomeAtletaLabel' => 'Name des Kletterers',
+			'perfil.privacidadeTitulo' => 'Daten & Datenschutz',
 			'perfil.privacidadeCorpo' => 'Dein Tourenbuch bleibt privat. Gradstimmen, Kommentare und Warnungen nutzen nur deine öffentliche ID, ohne persönliche Daten offenzulegen.',
 			'perfil.idPublicoLabel' => 'ÖFFENTLICHE AUTOR-ID (NANOID)',
 			'perfil.copiarIdTooltip' => 'Öffentliche ID kopieren',
 			'perfil.sairPergunta' => 'Wirklich abmelden?',
-			'perfil.sairCorpo' => 'Dein lokales Tourenbuch bleibt sicher auf diesem Gerät erhalten.',
+			'perfil.sairCorpo' => 'Dein Tourenbuch und Verlauf bleiben sicher in deinem Konto gespeichert und stehen beim nächsten Anmelden wieder bereit. Offline gespeicherte Topos bleiben auf diesem Gerät verfügbar.',
 			'perfil.completarTitulo' => 'Profil vervollständigen',
 			'perfil.avisoNomePublico' => 'Andere Nutzer können diesen Namen bei deinen Beiträgen, Kommentaren und Bewertungen sehen.',
 			'perfil.usarAvatarPadrao' => 'Standard-Aresta-Avatar verwenden',

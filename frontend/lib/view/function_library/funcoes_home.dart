@@ -295,6 +295,7 @@ Widget buildHomeBody(
                 builder: (context, _) {
                   return SecaoCroquisSalvosHome(
                     croquisSalvos: viewModel.croquisSalvos,
+                    downloadingCrags: viewModel.downloadingCrags,
                     aoAbrirCroqui: (id) => acionarAberturaPicoHome(
                       context,
                       viewModel,

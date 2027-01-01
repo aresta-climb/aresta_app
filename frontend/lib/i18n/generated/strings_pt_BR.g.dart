@@ -1267,6 +1267,12 @@ class Translations$feedback$pt_BR {
 	/// pt-BR: 'Enviar'
 	String get enviarBtn => 'Enviar';
 
+	/// pt-BR: 'Navegar'
+	String get navegar => 'Navegar';
+
+	/// pt-BR: 'Desenhar'
+	String get desenhar => 'Desenhar';
+
 	/// pt-BR: 'Feedback recebido! Muito obrigado por ajudar a melhorar o app.'
 	String get recebidoObrigado => 'Feedback recebido! Muito obrigado por ajudar a melhorar o app.';
 
@@ -1783,8 +1789,8 @@ class Translations$perfil$pt_BR {
 	/// pt-BR: 'Deseja realmente sair?'
 	String get sairPergunta => 'Deseja realmente sair?';
 
-	/// pt-BR: 'Sua caderneta pessoal e histórico permanecem preservados com segurança no dispositivo.'
-	String get sairCorpo => 'Sua caderneta pessoal e histórico permanecem preservados com segurança no dispositivo.';
+	/// pt-BR: 'Sua caderneta e histórico permanecem salvos com segurança na sua conta e voltam ao entrar novamente. Os croquis salvos offline continuam disponíveis neste dispositivo.'
+	String get sairCorpo => 'Sua caderneta e histórico permanecem salvos com segurança na sua conta e voltam ao entrar novamente. Os croquis salvos offline continuam disponíveis neste dispositivo.';
 
 	/// pt-BR: 'Completar Perfil'
 	String get completarTitulo => 'Completar Perfil';
@@ -2973,6 +2979,8 @@ extension on Translations {
 			'feedback.hintDescricao' => 'Descreva o problema ou sugestão...',
 			'feedback.avisoPublico' => 'Feedback público. Nenhum dado pessoal é exposto.',
 			'feedback.enviarBtn' => 'Enviar',
+			'feedback.navegar' => 'Navegar',
+			'feedback.desenhar' => 'Desenhar',
 			'feedback.recebidoObrigado' => 'Feedback recebido! Muito obrigado por ajudar a melhorar o app.',
 			'feedback.indisponivelSemAtestacao' => 'Verificação automática indisponível neste sistema Android modificado. Envie seu relato pelos canais da nossa comunidade (WhatsApp ou GitHub)!',
 			'home.configuracoesTooltip' => 'Configurações',
@@ -3121,15 +3129,15 @@ extension on Translations {
 			'perfil.erroExcluirConta' => 'Não foi possível excluir a conta neste momento.',
 			'perfil.dialogEditarTitulo' => 'Editar Perfil',
 			'perfil.alterarFoto' => 'Alterar foto de perfil',
-			'perfil.nomeAtletaLabel' => 'Nome do atleta',
-			'perfil.privacidadeTitulo' => 'Dados e Privacidade',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.nomeAtletaLabel' => 'Nome do atleta',
+			'perfil.privacidadeTitulo' => 'Dados e Privacidade',
 			'perfil.privacidadeCorpo' => 'Sua caderneta é privada. Votos de grau, comentários e alertas usam apenas seu ID público, sem expor dados pessoais.',
 			'perfil.idPublicoLabel' => 'ID DE AUTOR PÚBLICO (NANOID)',
 			'perfil.copiarIdTooltip' => 'Copiar ID público',
 			'perfil.sairPergunta' => 'Deseja realmente sair?',
-			'perfil.sairCorpo' => 'Sua caderneta pessoal e histórico permanecem preservados com segurança no dispositivo.',
+			'perfil.sairCorpo' => 'Sua caderneta e histórico permanecem salvos com segurança na sua conta e voltam ao entrar novamente. Os croquis salvos offline continuam disponíveis neste dispositivo.',
 			'perfil.completarTitulo' => 'Completar Perfil',
 			'perfil.avisoNomePublico' => 'Outros usuários poderão ver este nome nas suas contribuições, comentários e votos.',
 			'perfil.usarAvatarPadrao' => 'Usar avatar padrão do Aresta',

@@ -24,7 +24,7 @@ privacidadeCorpo: "Tu libreta es privada. Tus votos de grado, comentarios y aler
 idPublicoLabel: "ID DE AUTOR PÚBLICO (NANOID)"
 copiarIdTooltip: "Copiar ID público"
 sairPergunta: "¿Seguro que deseas salir?"
-sairCorpo: "Tu libreta personal e historial permanecen guardados de forma segura en este dispositivo."
+sairCorpo: "Tu libreta e historial permanecen guardados de forma segura en tu cuenta y volverán cuando inicies sesión de nuevo. Los croquis guardados sin conexión siguen disponibles en este dispositivo."
 completarTitulo: "Completar Perfil"
 avisoNomePublico: "Otros usuarios podrán ver este nombre en tus contribuciones, comentarios y votos."
 usarAvatarPadrao: "Usar avatar predeterminado de Aresta"

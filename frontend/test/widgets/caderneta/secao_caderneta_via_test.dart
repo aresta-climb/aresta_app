@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/data/modelos/cadena.dart';
+import 'package:frontend/data/modelos/perfil_escalador.dart';
 import 'package:frontend/data/modelos/tipo_ascensao.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
@@ -27,6 +28,14 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     repositorio = RepositorioCadernetaLocal(preferencias: prefs);
     await repositorio.inicializar();
+    await repositorio.salvarPerfil(
+      PerfilEscalador(
+        autorIdPublico: 'u1SecaoCad0001',
+        autorNomePublico: 'Escalador Teste',
+        userId: 'uuid-secao',
+        accessToken: 'jwt-secao',
+      ),
+    );
   });
 
   group('SecaoCadernetaVia', () {
@@ -319,6 +328,55 @@ void main() {
         void noop() {}
         expect(() => vmExternoC.addListener(noop), returnsNormally);
         vmExternoC.removeListener(noop);
+      },
+    );
+
+    testWidgets(
+      'redireciona para LoginNode ao tocar em registrar cadena sem usuário autenticado',
+      (tester) async {
+        final prefs = await SharedPreferences.getInstance();
+        final repoDeslogado = RepositorioCadernetaLocal(preferencias: prefs);
+        await repoDeslogado.salvarPerfil(PerfilEscalador.criarPadrao());
+
+        final escalada = Escalada()
+          ..uid = 'via_deslogada'
+          ..viaEsportiva = (ViaEsportiva()..nome = 'Via Deslogada');
+        final vm = SecaoCadernetaViaViewModel(
+          escalada: escalada,
+          cragId: 'serra_do_cipo',
+          repositorio: repoDeslogado,
+        );
+        final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
+        final syncService = SyncService(datasetRepository: datasetRepo);
+        final tree = TreeNavigationController(
+          estadoInicial: const ArvoreNavegacao(noAtual: HomeNode()),
+        );
+        addTearDown(vm.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: datasetRepo,
+              syncService: syncService,
+              treeController: tree,
+              child: Scaffold(
+                body: SecaoCadernetaVia(
+                  escalada: escalada,
+                  cragId: 'serra_do_cipo',
+                  viewModel: vm,
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.byKey(const Key('btn_registrar_cadena')));
+        await tester.pump();
+
+        expect(find.text('Registrar Ascensão'), findsNothing);
+        expect(tree.currentNode, isA<LoginNode>());
       },
     );
   });

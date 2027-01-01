@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+idioma: "es"
+google_play:
+  titulo: "Aresta Climb — Croquis Offline"
+  descricao_curta: "Guía colaborativa de escalada offline con croquis, mapas, clima y libreta."
+  descricao_completa: |
+    Aresta Climb es la guía abierta y colaborativa de escalada en roca diseñada para funcionar 100% sin conexión en la montaña.
+
+    Funciones principales:
+    • Croquis completos y mapas interactivos de sectores y vías deportivas, clásicas y búlder — descarga las escuelas antes de salir y navega sin señal.
+    • Senderos de aproximación con GPS, puntos de interés, alertas comunitarias de seguridad y líneas marcadas sobre fotos de la pared.
+    • Libreta personal para registrar encadenes, estilos, notas y seguir tu progreso.
+    • Pronóstico meteorológico especializado por zona de escalada con avisos de mal tiempo.
+    • Software libre, gratuito y mantenido por la comunidad escaladora en 9 idiomas.
+
+    Descubre nuevas escuelas, planifica tus aproximaciones con seguridad y aporta a la base abierta de Aresta Climb.
+app_store:
+  nome: "Aresta Climb"
+  subtitulo: "Croquis de escalada offline"
+  palavras_chave: "escalada,croquis,roca,bulder,montana,guia,offline,vias,sectores,encadenes"
+  texto_promocional: "Explora sectores y vías de escalada 100% sin conexión con croquis colaborativos, mapas de aproximación y libreta personal."
+  descricao: |
+    Aresta Climb es la guía abierta y colaborativa de escalada en roca diseñada para funcionar 100% sin conexión en la montaña.
+
+    Funciones principales:
+    • Croquis completos y mapas interactivos de sectores y vías deportivas, clásicas y búlder — descarga las escuelas antes de salir y navega sin señal.
+    • Senderos de aproximación con GPS, puntos de interés, alertas comunitarias de seguridad y líneas marcadas sobre fotos de la pared.
+    • Libreta personal para registrar encadenes, estilos, notas y seguir tu progreso.
+    • Pronóstico meteorológico especializado por zona de escalada con avisos de mal tiempo.
+    • Software libre, gratuito y mantenido por la comunidad escaladora en 9 idiomas.
+
+    Descubre nuevas escuelas, planifica tus aproximaciones con seguridad y aporta a la base abierta de Aresta Climb.
+urls:
+  privacidade: "https://arestaclimb.com/es/politica-de-privacidade"
+  suporte: "https://arestaclimb.com/es/contato"
+  marketing: "https://arestaclimb.com/es/app"

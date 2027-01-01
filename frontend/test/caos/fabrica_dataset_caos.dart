@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:feedback/feedback.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
@@ -22,6 +23,7 @@ import 'package:frontend/data/modelos/tipo_ascensao.dart';
 import 'package:frontend/data/modelos/tipo_escalada.dart';
 import 'package:frontend/i18n/generated/strings.g.dart';
 import 'package:frontend/idioma/controlador_idioma_app.dart';
+import 'package:frontend/idioma/delegado_localizacao_feedback.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/navigation/funcoes_navegacao.dart';
 import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
@@ -677,6 +679,11 @@ class AmbienteAppCaos {
     UrlLauncherPlatform.instance = PlataformaLancadorUrlFake();
     final mapaAnterior = GoogleMapsFlutterPlatform.instance;
     GoogleMapsFlutterPlatform.instance = GoogleMapsPlatformFake();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('dev.fluttercommunity.plus/connectivity'),
+          (chamada) async => chamada.method == 'check' ? ['wifi'] : null,
+        );
     return AmbienteAppCaos._(tempDir, urlLauncherAnterior, mapaAnterior);
   }
 
@@ -872,8 +879,10 @@ class AmbienteAppCaos {
               valueListenable: ControladorIdiomaApp.instancia.notificadorIdioma,
               builder: (context, idiomaAtual, _) {
                 return BetterFeedback(
-                  localizationsDelegates: [GlobalFeedbackLocalizationsDelegate()],
-                  localeOverride: idiomaAtual.localeFeedbackCompativel,
+                  localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+                    DelegadoLocalizacaoFeedback.instancia,
+                  ],
+                  localeOverride: idiomaAtual.locale,
                   child: MaterialApp(
                     navigatorKey: navKeyCaos,
                     locale: idiomaAtual.locale,
@@ -1192,6 +1201,11 @@ class AmbienteAppCaos {
 
   /// Remove o diretório temporário criado e restaura singletons globais após a sessão.
   Future<void> limpar() async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('dev.fluttercommunity.plus/connectivity'),
+          null,
+        );
     FeedbackOrchestrator.debugIsConfiguredOverride = null;
     ServicoCompartilhamento.restaurarPadrao();
     UrlLauncherPlatform.instance = _urlLauncherOriginal;

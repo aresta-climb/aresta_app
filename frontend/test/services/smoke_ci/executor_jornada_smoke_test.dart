@@ -20,6 +20,7 @@ import 'package:frontend/application_managers/feedback/orquestrador_feedback.dar
 import 'package:frontend/constants/legal_version.g.dart';
 import 'package:frontend/i18n/generated/strings.g.dart';
 import 'package:frontend/idioma/controlador_idioma_app.dart';
+import 'package:frontend/idioma/delegado_localizacao_feedback.dart';
 import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
 import 'package:frontend/pages/termos_de_uso.dart';
 import 'package:frontend/services/autenticacao/armazenamento_seguro_sessao.dart';
@@ -86,9 +87,19 @@ void main() {
     GeolocatorPlatform.instance = GeolocatorPlatformFake();
     plataformaMapaOriginal = GoogleMapsFlutterPlatform.instance;
     GoogleMapsFlutterPlatform.instance = GoogleMapsPlatformFake();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('dev.fluttercommunity.plus/connectivity'),
+          (chamada) async => chamada.method == 'check' ? ['wifi'] : null,
+        );
   });
 
   tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('dev.fluttercommunity.plus/connectivity'),
+          null,
+        );
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
           const MethodChannel(AutenticadorNativoCanal.nomeCanal),
@@ -277,7 +288,10 @@ void main() {
             child: ValueListenableBuilder<IdiomaApp>(
               valueListenable: ControladorIdiomaApp.instancia.notificadorIdioma,
               builder: (context, idiomaAtual, _) => BetterFeedback(
-                localeOverride: idiomaAtual.localeFeedbackCompativel,
+                localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+                  DelegadoLocalizacaoFeedback.instancia,
+                ],
+                localeOverride: idiomaAtual.locale,
                 child: MaterialApp(
                   navigatorKey: navKeySmoke,
                   locale: idiomaAtual.locale,

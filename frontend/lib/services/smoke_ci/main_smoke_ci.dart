@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../constants/legal_version.g.dart';
 import '../../i18n/generated/strings.g.dart';
 import '../../idioma/controlador_idioma_app.dart';
+import '../../idioma/delegado_localizacao_feedback.dart';
 import '../../navigation/wrapper_navegacao_arvore.dart';
 import '../../pages/termos_de_uso.dart';
 import '../../theme/temas.dart';
@@ -118,7 +119,10 @@ Future<void> iniciarSmokeCi() async {
         valueListenable: ControladorIdiomaApp.instancia.notificadorIdioma,
         builder: (context, idiomaAtual, _) {
           return BetterFeedback(
-            localeOverride: idiomaAtual.localeFeedbackCompativel,
+            localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+              DelegadoLocalizacaoFeedback.instancia,
+            ],
+            localeOverride: idiomaAtual.locale,
             child: MaterialApp(
               navigatorKey: navKeySmoke,
               title: 'Aresta Climb Smoke CI',

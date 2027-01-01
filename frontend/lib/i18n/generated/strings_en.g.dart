@@ -547,6 +547,8 @@ class _Translations$feedback$en extends Translations$feedback$pt_BR {
 	@override String get hintDescricao => 'Describe the issue or suggestion...';
 	@override String get avisoPublico => 'Public feedback. No personal data is exposed.';
 	@override String get enviarBtn => 'Send';
+	@override String get navegar => 'Navigate';
+	@override String get desenhar => 'Draw';
 	@override String get recebidoObrigado => 'Feedback received! Thank you so much for helping improve the app.';
 	@override String get indisponivelSemAtestacao => 'Automatic verification is unavailable on this custom Android system. Please share your report through our community channels (WhatsApp or GitHub)!';
 }
@@ -755,7 +757,7 @@ class _Translations$perfil$en extends Translations$perfil$pt_BR {
 	@override String get idPublicoLabel => 'PUBLIC AUTHOR ID (NANOID)';
 	@override String get copiarIdTooltip => 'Copy public ID';
 	@override String get sairPergunta => 'Sign out of your account?';
-	@override String get sairCorpo => 'Your personal logbook and ascent history remain safely stored on this device.';
+	@override String get sairCorpo => 'Your logbook and ascent history remain safely saved in your account and return when you sign in again. Your offline topos stay available on this device.';
 	@override String get completarTitulo => 'Complete Profile';
 	@override String get avisoNomePublico => 'Other users will see this display name on your contributions, comments, and votes.';
 	@override String get usarAvatarPadrao => 'Use default Aresta avatar';
@@ -1432,6 +1434,8 @@ extension on TranslationsEn {
 			'feedback.hintDescricao' => 'Describe the issue or suggestion...',
 			'feedback.avisoPublico' => 'Public feedback. No personal data is exposed.',
 			'feedback.enviarBtn' => 'Send',
+			'feedback.navegar' => 'Navigate',
+			'feedback.desenhar' => 'Draw',
 			'feedback.recebidoObrigado' => 'Feedback received! Thank you so much for helping improve the app.',
 			'feedback.indisponivelSemAtestacao' => 'Automatic verification is unavailable on this custom Android system. Please share your report through our community channels (WhatsApp or GitHub)!',
 			'home.configuracoesTooltip' => 'Settings',
@@ -1580,15 +1584,15 @@ extension on TranslationsEn {
 			'perfil.erroExcluirConta' => 'Could not delete account right now.',
 			'perfil.dialogEditarTitulo' => 'Edit Profile',
 			'perfil.alterarFoto' => 'Change profile photo',
-			'perfil.nomeAtletaLabel' => 'Climber name',
-			'perfil.privacidadeTitulo' => 'Data & Privacy',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.nomeAtletaLabel' => 'Climber name',
+			'perfil.privacidadeTitulo' => 'Data & Privacy',
 			'perfil.privacidadeCorpo' => 'Your logbook is private. Grade votes, comments, and safety alerts use only your public ID without exposing personal data.',
 			'perfil.idPublicoLabel' => 'PUBLIC AUTHOR ID (NANOID)',
 			'perfil.copiarIdTooltip' => 'Copy public ID',
 			'perfil.sairPergunta' => 'Sign out of your account?',
-			'perfil.sairCorpo' => 'Your personal logbook and ascent history remain safely stored on this device.',
+			'perfil.sairCorpo' => 'Your logbook and ascent history remain safely saved in your account and return when you sign in again. Your offline topos stay available on this device.',
 			'perfil.completarTitulo' => 'Complete Profile',
 			'perfil.avisoNomePublico' => 'Other users will see this display name on your contributions, comments, and votes.',
 			'perfil.usarAvatarPadrao' => 'Use default Aresta avatar',
