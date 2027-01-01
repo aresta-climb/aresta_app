@@ -44,7 +44,7 @@ void main() {
 
       expect(vm.nomeAtleta, 'Escalador');
       expect(vm.clubeAssociacao, isNull);
-      expect(vm.autorIdPublico.length, 14);
+      expect(vm.autorIdPublico, isEmpty);
       expect(vm.funcaoAtleta, 'Escalador');
       expect(vm.estaAutenticado, isFalse);
       expect(vm.totalCadenas, 0);
@@ -171,7 +171,13 @@ void main() {
       vm.dispose();
     });
 
-    test('copia o autorIdPublico para a área de transferência', () async {
+    test('copia o autorIdPublico para a área de transferência quando autenticado', () async {
+      await repositorio.salvarPerfil(
+        repositorio.obterPerfil().copyWith(
+          userId: 'usr-copia-1',
+          autorIdPublico: 'autCopiaId0001',
+        ),
+      );
       final vm = HubPerfilCadernetaViewModel(repositorio: repositorio);
 
       String? textoCopiado;
@@ -190,24 +196,27 @@ void main() {
 
       await vm.copiarIdPublico();
 
-      expect(textoCopiado, vm.autorIdPublico);
+      expect(textoCopiado, equals('autCopiaId0001'));
       expect(textoCopiado?.length, 14);
 
       vm.dispose();
     });
 
-    test('gerencia encerrarSessao limpando autenticação e preservando ID público', () async {
+    test('gerencia encerrarSessao limpando autenticação e autorIdPublico local', () async {
       final vm = HubPerfilCadernetaViewModel(repositorio: repositorio);
-      final idOriginal = vm.autorIdPublico;
 
       await repositorio.salvarPerfil(
-        repositorio.obterPerfil().copyWith(userId: 'usr-logado-1'),
+        repositorio.obterPerfil().copyWith(
+          userId: 'usr-logado-1',
+          autorIdPublico: 'autLogout00001',
+        ),
       );
       expect(vm.estaAutenticado, isTrue);
+      expect(vm.autorIdPublico, equals('autLogout00001'));
 
       await vm.encerrarSessao();
       expect(vm.estaAutenticado, isFalse);
-      expect(vm.autorIdPublico, equals(idOriginal));
+      expect(vm.autorIdPublico, isEmpty);
 
       vm.dispose();
     });
