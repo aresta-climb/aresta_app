@@ -68,6 +68,9 @@ void main() {
         nome: 'Sol e Chuva',
         destaque: true,
         dificuldade: GrauVia_GrauVia.BR_7A,
+        extensao: 24,
+        quantidadeProtecoesIntermediarias: 10,
+        quantidadeProtecoesParada: 2,
       ),
     );
 
@@ -94,6 +97,10 @@ void main() {
     expect(find.text('Ver no croqui'), findsOneWidget);
     expect(find.text('GRAU OFICIAL'), findsOneWidget);
     expect(find.text('7a'), findsOneWidget);
+    expect(find.byKey(const Key('bloco_protecoes_destaque_via')), findsOneWidget);
+    expect(find.text('10+2'), findsOneWidget);
+    expect(find.text('PROTEÇÕES'), findsOneWidget);
+    expect(find.text('24m'), findsOneWidget);
 
     final appBar = tester.widget<AppBar>(find.byType(AppBar));
     expect(appBar.scrolledUnderElevation, 0);

@@ -47,6 +47,11 @@ void main() {
                   rotuloGrauOficial: 'GRAU OFICIAL',
                   grauOficial: null,
                   complementoGrauOficial: 'Guia Oficial / Conquistador',
+                  atributoProtecoes: const AtributoTecnicoVia(
+                    icone: TipoIconeAtributoVia.protecoes,
+                    rotulo: 'PROTEÇÕES',
+                    valor: '9+2',
+                  ),
                   apresentacaoConsenso: ApresentacaoConsensoGrauVia.semVotos(),
                 ),
                 const CartaoGrauVia(
@@ -74,6 +79,10 @@ void main() {
       expect(find.text('ESPORTIVA'), findsOneWidget);
       expect(find.text('CLÁSSICA'), findsOneWidget);
       expect(find.text('—'), findsOneWidget);
+      expect(find.text('9+2'), findsOneWidget);
+      expect(find.byKey(const Key('bloco_protecoes_destaque_via')), findsOneWidget);
+      expect(find.byKey(const Key('faixa_consenso_compacta_via')), findsOneWidget);
+      expect(find.byKey(const Key('bloco_consenso_ativo_via')), findsOneWidget);
       expect(find.text('Sem votos'), findsOneWidget);
       expect(find.text('5 avaliações'), findsOneWidget);
     },
@@ -114,6 +123,11 @@ void main() {
             rotuloGrauOficial: 'GRAU OFICIAL',
             grauOficial: '7a',
             complementoGrauOficial: 'Guia Oficial / Conquistador',
+            atributoProtecoes: const AtributoTecnicoVia(
+              icone: TipoIconeAtributoVia.protecoes,
+              rotulo: 'PROTEÇÕES',
+              valor: '11+2',
+            ),
             apresentacaoConsenso: consenso,
             alertasAtivos: [alerta],
             aoTocarAlerta: (a) => alertaTocado = a,
@@ -122,6 +136,7 @@ void main() {
       );
 
       expect(find.text('VER NO CROQUI INTERATIVO'), findsOneWidget);
+      expect(find.text('11+2'), findsOneWidget);
       expect(find.text('7b (+1)'), findsOneWidget);
       expect(find.byType(BolhaEmojiAlertaVia), findsOneWidget);
       expect(
@@ -225,7 +240,8 @@ void main() {
       expect(find.text('VER NO CROQUI INTERATIVO'), findsOneWidget);
       expect(find.text('Linha #18'), findsOneWidget);
 
-      // Em largura móvel padrão (360px), valor oficial e Sem votos permanecem alinhados horizontalmente
+      // Em largura móvel padrão (360px), Grau Oficial e Proteções ficam lado a lado no topo
+      // enquanto o consenso sem votos ocupa faixa compacta inferior
       await tester.pumpWidget(
         envolver(
           SizedBox(
@@ -234,21 +250,25 @@ void main() {
               rotuloGrauOficial: 'GRAU OFICIAL',
               grauOficial: '8a',
               complementoGrauOficial: 'Guia Oficial / Conquistador',
+              atributoProtecoes: const AtributoTecnicoVia(
+                icone: TipoIconeAtributoVia.protecoes,
+                rotulo: 'PROTEÇÕES',
+                valor: '12+2',
+              ),
               apresentacaoConsenso: ApresentacaoConsensoGrauVia.semVotos(),
             ),
           ),
         ),
       );
       final centroGrauY = tester.getCenter(find.text('8a')).dy;
-      final centroSemVotosY = tester.getCenter(find.text('Sem votos')).dy;
-      expect((centroGrauY - centroSemVotosY).abs(), lessThanOrEqualTo(4.0));
-      final topoSubOficialY = tester
-          .getTopLeft(find.text('Guia Oficial / Conquistador'))
+      final centroProtecoesY = tester.getCenter(find.text('12+2')).dy;
+      expect((centroGrauY - centroProtecoesY).abs(), lessThanOrEqualTo(4.0));
+      final topoFaixaConsensoY = tester
+          .getTopLeft(find.byKey(const Key('faixa_consenso_compacta_via')))
           .dy;
-      final topoSubComunidadeY = tester
-          .getTopLeft(find.text('Registre sua ascensão para avaliar'))
-          .dy;
-      expect((topoSubOficialY - topoSubComunidadeY).abs(), lessThanOrEqualTo(2.0));
+      expect(topoFaixaConsensoY, greaterThan(centroGrauY));
+      expect(find.text('Sem votos'), findsOneWidget);
+      expect(find.text('Registre sua ascensão para avaliar'), findsOneWidget);
     },
   );
 

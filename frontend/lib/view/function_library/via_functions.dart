@@ -452,6 +452,7 @@ class _CorpoDetalhesViaState extends State<CorpoDetalhesVia> {
                               grauOficial: _viewModel.grauOficialExibicao,
                               complementoGrauOficial:
                                   _viewModel.complementoGrauOficial,
+                              atributoProtecoes: _viewModel.atributoProtecoes,
                               apresentacaoConsenso:
                                   _viewModel.apresentacaoConsenso,
                               alertasAtivos: _viewModel.alertasAtivos,
@@ -459,11 +460,14 @@ class _CorpoDetalhesViaState extends State<CorpoDetalhesVia> {
                                   _abrirConfirmacaoAlerta(context, alerta),
                             ),
                           ],
-                          if (_viewModel.atributosTecnicos.isNotEmpty ||
+                          if (_viewModel
+                                  .atributosTecnicosComplementares
+                                  .isNotEmpty ||
                               _viewModel.tipoAncoragem != null) ...[
                             const SizedBox(height: 12),
                             GradeAtributosTecnicosVia(
-                              atributos: _viewModel.atributosTecnicos,
+                              atributos:
+                                  _viewModel.atributosTecnicosComplementares,
                               tipoAncoragem: _viewModel.tipoAncoragem,
                             ),
                           ],
