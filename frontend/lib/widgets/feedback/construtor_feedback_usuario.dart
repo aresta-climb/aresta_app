@@ -272,9 +272,8 @@ class _CustomStringFeedbackState extends State<CustomStringFeedback>
     final cragIdAtivo = _obterCragIdAtivo();
     final temCroquiAtivo = cragIdAtivo != null && cragIdAtivo.isNotEmpty;
 
-    final isKeyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
-    final minLines = 1;
-    final maxLines = isKeyboardVisible ? 1 : 2;
+    const minLines = 1;
+    const maxLines = 2;
 
     return SafeArea(
       bottom: true,
@@ -357,10 +356,11 @@ class _CustomStringFeedbackState extends State<CustomStringFeedback>
                   key: const Key('text_input_field'),
                   maxLines: maxLines,
                   minLines: minLines,
+                  keyboardType: TextInputType.multiline,
                   controller: controller,
                   onTapOutside: (_) =>
                       FocusManager.instance.primaryFocus?.unfocus(),
-                  textInputAction: TextInputAction.done,
+                  textInputAction: TextInputAction.newline,
                   style: TextStyle(color: textColor),
                   cursorColor: buttonColor,
                   decoration: InputDecoration(
