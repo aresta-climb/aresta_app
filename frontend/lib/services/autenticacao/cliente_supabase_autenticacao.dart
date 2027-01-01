@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+import '../../aresta_api/openapi/generated/dart/identidade_perfil.dart';
 import '../../aresta_api/openapi/generated/dart/midia_perfil.dart';
 import '../../aresta_api/openapi/generated/dart/perfil.dart';
 import '../../i18n/generated/strings.g.dart';
@@ -106,15 +107,19 @@ class ClienteSupabaseAutenticacao {
     }
   }
 
-  /// Solicita ao Supabase Auth (`/auth/v1/otp`) o envio de um código OTP numérico de 6 a 8 dígitos.
+  /// Solicita ao Supabase Auth (`/auth/v1/otp`) o envio de um código OTP numérico de 6 a 8 dígitos,
+  /// validando em modo Fail-Fast e enviando `data.idioma_preferido` no idioma BCP 47 ativo do app.
   Future<void> solicitarCodigoOtpEmail({
     required String email,
     required String anonKey,
+    required String idiomaPreferido,
   }) async {
+    final idiomaNormalizado = normalizarIdiomaPreferido(idiomaPreferido)!;
     final baseUrl = _baseUrl;
     final payload = RequisicaoOtpEmailAuth(
       email: email.trim(),
       createUser: true,
+      data: DadosOtpEmailAuth(idiomaPreferido: idiomaNormalizado),
     );
     final resposta = await _clienteHttp.post(
       Uri.parse('$baseUrl$rotaSolicitarOtpAuth'),

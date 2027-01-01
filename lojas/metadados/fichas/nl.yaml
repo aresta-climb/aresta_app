@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+idioma: "nl"
+google_play:
+  titulo: "Aresta Climb — Offline Topo's"
+  descricao_curta: "Open klim- en bouldergids offline met topo's, aanloopkaarten, weer en logboek."
+  descricao_completa: |
+    Aresta Climb is de open en collaboratieve klim- en bouldergids die 100% offline werkt bij de rotsen.
+
+    Belangrijkste functies:
+    • Uitgebreide topo's en interactieve kaarten voor sportklimmen, trad en boulderen — download gebieden vooraf en navigeer zonder bereik.
+    • GPS-aanlooproutes, oriëntatiepunten, veiligheidsmeldingen van klimmers en ingetekende routelijnen op wandfoto's.
+    • Persoonlijk klimlogboek om beklimmingen, stijlen en notities bij te houden.
+    • Weersvoorspellingen voor klimgebieden met droge periodes en weeralarmen.
+    • Gratis, open-source en onderhouden door de klimcommunity in 9 talen.
+
+    Ontdek nieuwe sectoren, vind veilig de aanloop en bouw mee aan de open topo-database van Aresta Climb.
+app_store:
+  nome: "Aresta Climb"
+  subtitulo: "Offline klimtopo's voor rots"
+  palavras_chave: "klimmen,topo,rots,boulderen,klimgids,offline,routes,logboek,outdoor,bergen"
+  texto_promocional: "Ontdek klimgebieden, sectoren en routes 100% offline met community-topo's, GPS-aanloopkaarten en een persoonlijk logboek."
+  descricao: |
+    Aresta Climb is de open en collaboratieve klim- en bouldergids die 100% offline werkt bij de rotsen.
+
+    Belangrijkste functies:
+    • Uitgebreide topo's en interactieve kaarten voor sportklimmen, trad en boulderen — download gebieden vooraf en navigeer zonder bereik.
+    • GPS-aanlooproutes, oriëntatiepunten, veiligheidsmeldingen van klimmers en ingetekende routelijnen op wandfoto's.
+    • Persoonlijk klimlogboek om beklimmingen, stijlen en notities bij te houden.
+    • Weersvoorspellingen voor klimgebieden met droge periodes en weeralarmen.
+    • Gratis, open-source en onderhouden door de klimcommunity in 9 talen.
+
+    Ontdek nieuwe sectoren, vind veilig de aanloop en bouw mee aan de open topo-database van Aresta Climb.
+urls:
+  privacidade: "https://arestaclimb.com/nl/politica-de-privacidade"
+  suporte: "https://arestaclimb.com/nl/contato"
+  marketing: "https://arestaclimb.com/nl/app"

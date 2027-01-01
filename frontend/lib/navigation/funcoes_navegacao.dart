@@ -8,8 +8,10 @@ import 'arvore_navegacao.dart';
 import '../aresta_api/proto/generated/croqui.pb.dart';
 import '../utils/construtor_caminho_trajeto.dart';
 import '../utils/formatador_escalada.dart';
+import '../services/http/sync_service.dart';
 import '../services/preferencias/controlador_exploracao_clima_beta.dart';
 import '../services/repositorio_dataset.dart';
+import 'localizador_destino_uid.dart';
 
 /// API de navegação centralizada para o sistema de navegação baseado em árvore do aresta.
 ///
@@ -412,47 +414,50 @@ abstract final class AppNav {
   }
 
   /// Localiza e navega para a página de uma Via ([ViaNode]) a partir de seu [escaladaUid]
-  /// (NanoID 14c) nos croquis disponíveis localmente ou em sessão ativa, preservando o nó
-  /// atual da árvore (ex.: [CadernetaNode]) como ancestral direto.
+  /// (NanoID 14c) utilizando a infraestrutura unificada [LocalizadorDestinoUid]
+  /// (memória, `/downloads`, `/temp_cache`, `catalogo.db` e carregamento online sob demanda),
+  /// preservando o nó atual da árvore (ex.: [CadernetaNode]) como ancestral direto.
   ///
-  /// Retorna `true` se a via foi encontrada e a navegação ocorreu, ou `false` caso contrário.
-  static bool toViaPorUid(
+  /// Retorna o [ResultadoBuscaDestinoUid] com o diagnóstico completo da localização.
+  static Future<ResultadoBuscaDestinoUid> toViaPorUid(
     BuildContext context,
     String escaladaUid, {
     DatasetRepository? datasetRepo,
-  }) {
+    SyncService? syncService,
+    LocalizadorDestinoUid? localizadorUid,
+  }) async {
     final ctrl = _ctrl(context);
     final wrapperState =
         TreeNavigationWrapper.maybeOf(context) ??
         TreeNavigationWrapper.navKey.currentState;
     final repo = datasetRepo ?? wrapperState?.widget.datasetRepo;
-    if (ctrl == null || repo == null || escaladaUid.isEmpty) return false;
-
-    final croquis = <Croqui>[];
-    final active = repo.activeDataset.value;
-    if (active != null) {
-      for (final p in active.picosBaixados) {
-        if (p.croqui != null) {
-          croquis.add(p.croqui!);
-        }
-      }
-      croquis.addAll(active.croquisBaixados);
+    if (ctrl == null || repo == null || escaladaUid.isEmpty) {
+      return const ResultadoBuscaDestinoUid();
     }
-    croquis.addAll(repo.gerenciadorSessaoOnline.croquisEmMemoria.values);
 
-    final localizacao = localizarEscaladaPorUidEmCroquis(escaladaUid, croquis);
-    if (localizacao == null) return false;
-
-    ctrl.navigateTo(
-      ViaNode(
-        escaladaNome: localizacao.escaladaNome,
-        setorNome: localizacao.setorNome,
-        grupoNome: localizacao.grupoNome,
-        cragId: localizacao.idCroqui,
-        parent: ctrl.currentNode,
-      ),
-    );
-    return true;
+    final localizador =
+        localizadorUid ??
+        LocalizadorDestinoUid(
+          datasetRepo: repo,
+          syncService: syncService ?? wrapperState?.widget.syncService,
+        );
+    final diagnostico = await localizador.localizarComDiagnostico(escaladaUid);
+    final noResolvido = diagnostico.destino?.noNavegacao;
+    if (noResolvido is ViaNode) {
+      ctrl.navigateTo(
+        ViaNode(
+          escaladaNome: noResolvido.escaladaNome,
+          setorNome: noResolvido.setorNome,
+          grupoNome: noResolvido.grupoNome,
+          cragId: noResolvido.cragId,
+          parent: ctrl.currentNode,
+        ),
+      );
+      return diagnostico;
+    }
+    return diagnostico.destino != null
+        ? const ResultadoBuscaDestinoUid()
+        : diagnostico;
   }
 
   /// Navega para a aba de exploração e catálogo de croquis ([BrowseNode]).
