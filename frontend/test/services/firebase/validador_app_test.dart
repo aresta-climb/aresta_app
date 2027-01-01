@@ -335,7 +335,68 @@ void main() {
     );
 
     test(
-      'obterResultadoToken NÃO esconde no logAviso falhas reais de App Check (Too many attempts, App attestation failed, backend error, unavailable, 403)',
+      'obterResultadoToken classifica recusa explícita de atestação (App attestation failed, attestation_failed, app_not_installed) como naoAtestado com logAviso no GA4 sem chamar logError',
+      () async {
+        final recusasAtestacao = <Object>[
+          FirebaseException(
+            plugin: 'firebase_app_check',
+            code: 'unknown',
+            message:
+                'Error returned from API. code: 403 body: {"error":{"message":"App attestation failed."}}',
+          ),
+          PlatformException(
+            code: 'ATTESTATION_FAILED',
+            message: 'Falha de integridade attestation_failed no aparelho',
+          ),
+          PlatformException(
+            code: 'APP_NOT_INSTALLED',
+            message: 'Aplicativo instalado fora da Google Play (app_not_installed)',
+          ),
+        ];
+
+        for (final erro in recusasAtestacao) {
+          SharedPreferences.setMockInitialValues({});
+          service.limparCacheParaTestes();
+          mockLogger.recordedWarnings.clear();
+          mockLogger.recordedStructuredWarnings.clear();
+          mockLogger.recordedErrors.clear();
+          fakeFirebaseAppCheck.erroNoGetToken = erro;
+
+          final resultado = await service.obterResultadoToken();
+
+          expect(
+            resultado.status,
+            StatusTokenAppCheck.naoAtestado,
+            reason: 'Erro "$erro" deve ser classificado como naoAtestado',
+          );
+          expect(resultado.token, isNull);
+          expect(resultado.motivo, 'atestacao_recusada');
+          expect(service.ultimaExecucaoFalhou, isTrue);
+          final prefs = await SharedPreferences.getInstance();
+          expect(
+            prefs.getBool(AppCheckService.chaveUltimaFalhaAtestacao),
+            isTrue,
+          );
+          expect(mockLogger.recordedWarnings, hasLength(1));
+          expect(
+            mockLogger.recordedStructuredWarnings.single['origem'],
+            'app_check',
+          );
+          expect(
+            mockLogger.recordedStructuredWarnings.single['acao'],
+            'atestacao_recusada',
+          );
+          expect(
+            mockLogger.recordedStructuredWarnings.single['mensagem'],
+            startsWith('AppCheck atestação recusada: '),
+          );
+          expect(mockLogger.recordedErrors, isEmpty);
+        }
+      },
+    );
+
+    test(
+      'obterResultadoToken NÃO esconde no logAviso falhas reais de serviço/configuração do App Check (Permission denied, Too many attempts, backend error, 5xx, unavailable, 403)',
       () async {
         final falhasQueDevemIrProSentry = <Object>[
           FirebaseException(
@@ -347,12 +408,17 @@ void main() {
             plugin: 'firebase_app_check',
             code: 'unknown',
             message:
-                'Error returned from API. code: 403 body: {"error":{"message":"App attestation failed."}}',
+                'Error returned from API. code: 403 body: {"error":{"message":"Permission denied on the service."}}',
           ),
           FirebaseException(
             plugin: 'firebase_app_check',
             code: 'unavailable',
             message: 'The client had an error while calling the backend!',
+          ),
+          FirebaseException(
+            plugin: 'firebase_app_check',
+            code: 'internal',
+            message: 'Error returned from API. code: 500 body: Internal error',
           ),
           Exception('IntegrityServiceException: -12 GOOGLE_SERVER_UNAVAILABLE'),
           Exception('IntegrityServiceException: -9 CANNOT_BIND_TO_SERVICE'),
@@ -452,9 +518,11 @@ void main() {
           isFalse,
         );
 
-        // App attestation failed (ex.: celular desbloqueado) vai pro Sentry E marca true no SharedPreferences
+        // App attestation failed (ex.: celular desbloqueado/custom ROM) gera logAviso no GA4 E marca true no SharedPreferences
         service.limparCacheParaTestes();
         mockLogger.recordedErrors.clear();
+        mockLogger.recordedWarnings.clear();
+        mockLogger.recordedStructuredWarnings.clear();
         fakeFirebaseAppCheck.erroNoGetToken = FirebaseException(
           plugin: 'firebase_app_check',
           code: 'unknown',
@@ -462,8 +530,10 @@ void main() {
               'Error returned from API. code: 403 body: {"error":{"message":"App attestation failed."}}',
         );
         final resAtestacaoFalhou = await service.obterResultadoToken();
-        expect(resAtestacaoFalhou.status, StatusTokenAppCheck.erroInesperado);
-        expect(mockLogger.recordedErrors, hasLength(1));
+        expect(resAtestacaoFalhou.status, StatusTokenAppCheck.naoAtestado);
+        expect(resAtestacaoFalhou.motivo, 'atestacao_recusada');
+        expect(mockLogger.recordedErrors, isEmpty);
+        expect(mockLogger.recordedWarnings, hasLength(1));
         expect(service.ultimaExecucaoFalhou, isTrue);
         prefs = await SharedPreferences.getInstance();
         expect(

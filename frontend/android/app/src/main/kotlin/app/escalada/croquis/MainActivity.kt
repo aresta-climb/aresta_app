@@ -110,8 +110,16 @@ class MainActivity : FlutterActivity() {
                     result.success(movido)
                 }
                 "estaEmFirebaseTestLab" -> {
-                    val valor = Settings.System.getString(contentResolver, "firebase.test.lab")
-                    result.success("true".equals(valor, ignoreCase = true))
+                    val flagTestLab = Settings.System.getString(contentResolver, "firebase.test.lab")
+                    val versaoKernel = DetectorAmbienteAutomacaoLoja.lerVersaoKernelSegura()
+                    val abisSuportadas = Build.SUPPORTED_ABIS ?: emptyArray()
+                    result.success(
+                        DetectorAmbienteAutomacaoLoja.ehAmbienteAutomacaoLoja(
+                            flagFirebaseTestLab = flagTestLab,
+                            versaoKernel = versaoKernel,
+                            abisSuportadas = abisSuportadas
+                        )
+                    )
                 }
                 "obterMetadadosBuild" -> {
                     result.success(

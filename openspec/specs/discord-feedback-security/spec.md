@@ -21,11 +21,15 @@ O aplicativo móvel DEVE (MUST) obter o token de atestação do dispositivo via 
 - **THEN** o serviço retorna o estado `falhaRede` e registra aviso contextual curto (`logAviso`) preservando o erro no início da mensagem para visibilidade no GA4.
 
 #### Scenario: Classificação de ausência explícita de Google Play Services ou App Attest
-- **WHEN** a obtenção do token do App Check falha por incompatibilidade explícita de plataforma (`PLAY_SERVICES_NOT_FOUND`, `PLAY_STORE_NOT_FOUND`, `PLAY_SERVICES_VERSION_OUTDATED`, `PLAY_STORE_VERSION_OUTDATED`, `PLAY_STORE_ACCOUNT_NOT_FOUND`, `APP_ATTEST_NOT_SUPPORTED`, `DEVICE_NOT_SUPPORTED`)
-- **THEN** o serviço retorna o estado `naoAtestado` e registra aviso contextual curto (`logAviso`), sem reportar falso positivo no Sentry ou Crashlytics.
+- **WHEN** a obtenção do token do App Check falha por incompatibilidade explícita de plataforma (`PLAY_SERVICES_NOT_FOUND`, `PLAY_STORE_NOT_FOUND`, `PLAY_SERVICES_VERSION_OUTDATED`, `PLAY_STORE_VERSION_OUTDATED`, `PLAY_STORE_ACCOUNT_NOT_FOUND`, `API_NOT_AVAILABLE`, `Integrity API is not available`, `APP_ATTEST_NOT_SUPPORTED`, `DEVICE_NOT_SUPPORTED`)
+- **THEN** o serviço retorna o estado `naoAtestado`, grava `app_check_ultima_execucao_falhou = true` e registra aviso contextual curto (`logAviso` com `origem: 'app_check'`, `acao: 'dispositivo_sem_suporte'`), sem reportar falso positivo no Sentry ou Crashlytics.
+
+#### Scenario: Classificação de recusa explícita de atestação do dispositivo como naoAtestado com aviso no GA4
+- **WHEN** a obtenção do token do App Check retorna recusa explícita de atestação do dispositivo (`App attestation failed`, `attestation_failed` ou `app_not_installed`)
+- **THEN** o serviço DEVE classificar o resultado como `naoAtestado`, gravar `app_check_ultima_execucao_falhou = true` e registrar aviso estruturado (`logAviso` com `origem: 'app_check'`, `acao: 'atestacao_recusada'`) encaminhado ao GA4, sem enviar `logError` ao Sentry ou Crashlytics.
 
 #### Scenario: Erro real, timeout ou falha fora da allowlist cirúrgica do App Check
-- **WHEN** a obtenção do token do App Check excede o timeout (`15s`), retorna token nulo/vazio ou lança qualquer exceção fora das allowlists cirúrgicas de offline ou ausência de GMS (incluindo `Too many attempts`, `TOO_MANY_REQUESTS`, `App attestation failed`, `Error while calling the backend`, `GOOGLE_SERVER_UNAVAILABLE`, `CANNOT_BIND_TO_SERVICE` ou `HTTP 403`)
+- **WHEN** a obtenção do token do App Check excede o timeout (`15s`), retorna token nulo/vazio ou lança qualquer exceção de serviço/configuração fora das allowlists cirúrgicas de offline, ausência de GMS ou recusa explícita de atestação (incluindo `Permission denied on the service`, `Too many attempts`, `TOO_MANY_REQUESTS`, `Error while calling the backend`, `GOOGLE_SERVER_UNAVAILABLE`, `CANNOT_BIND_TO_SERVICE` ou erros HTTP `400`/`403`/`5xx` distintos de `App attestation failed`)
 - **THEN** o serviço DEVE classificar o resultado como `erroInesperado` e registrar erro estruturado com `StackTrace` completo (`logError`) no Sentry e no Crashlytics.
 
 ### Requirement: Resolução Dinâmica de Endpoint com Fallback Offline
@@ -190,3 +194,10 @@ O sistema DEVE (MUST) registrar telemetria de erros de feedback sob o parâmetro
 #### Scenario: Ausência de emissão de retenção quando a fila está vazia
 - **WHEN** uma execução do orquestrador de feedback encerra com zero feedbacks pendentes em disco
 - **THEN** o sistema NÃO DEVE emitir o evento `fila_pendente_retida`.
+
+### Requirement: Supressão de Pré-Aquecimento do App Check em Ambientes Automatizados de Loja
+O aplicativo SHALL pular a chamada remota de pré-aquecimento do App Check na abertura quando executar em ambiente automatizado de loja (`emRoboLoja == true`, incluindo Firebase Test Lab, Smoke CI e sandbox virtualizada da Google Play), preservando apenas a leitura local do indicador persistido.
+
+#### Scenario: Abertura em robô de loja ou sandbox virtualizada pula o pré-aquecimento do App Check
+- **WHEN** o aplicativo inicia em compilação de release oficial dentro de um ambiente automatizado de loja (`emRoboLoja == true`)
+- **THEN** o aplicativo carrega o indicador local persistido em `SharedPreferences` e NÃO dispara chamada remota de pré-aquecimento do App Check na abertura.
