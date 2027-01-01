@@ -18,11 +18,11 @@ A navegação para a aba `Perfil` MUST renderizar diretamente a central de perfi
 - **THEN** o sistema desempilha a tela de login e retorna diretamente à aba `Perfil`
 
 ### Requirement: Autenticação Exclusivamente Sem Senha com Código OTP de 6 a 8 Dígitos por E-mail
-O sistema MUST NOT exibir, trafegar ou armazenar senhas. Para autenticação por e-mail, o sistema MUST operar via código numérico de 6 a 8 dígitos (`/auth/v1/otp` com `create_user: true` e `/auth/v1/verify` com `type: "email"`), expondo dicas de autopreenchimento (`email` e `oneTimeCode`), submissão direta pelo teclado e bloqueio mínimo de 3 segundos entre envios, sincronizado com respostas `after X seconds` do servidor e limite de 6 solicitações a cada 60 segundos.
+O sistema MUST NOT exibir, trafegar ou armazenar senhas. Para login por e-mail, MUST operar via código de 6 a 8 dígitos (`/auth/v1/otp` com `create_user: true` e `data.idioma_preferido` em BCP 47 via `DadosOtpEmailAuth`, e `/auth/v1/verify` com `type: "email"`), com autofill (`email`/`oneTimeCode`), bloqueio mínimo de 3s sincronizado com cooldown do servidor e limite de 6 envios por 60s.
 
 #### Scenario: Solicitação de código OTP para e-mail válido
 - **WHEN** o escalador informa um endereço de e-mail válido e aciona o botão ou a tecla de envio do teclado
-- **THEN** o sistema MUST disparar `POST /auth/v1/otp` (`create_user: true`), iniciar bloqueio mínimo de 3 segundos contra duplo toque e avançar para a etapa de digitação do código numérico de 6 a 8 dígitos
+- **THEN** o sistema MUST disparar `POST /auth/v1/otp` (`create_user: true` e `data: {"idioma_preferido": "<codigoBcp47_ativo>"}` refletindo o idioma selecionado no app), iniciar bloqueio mínimo de 3 segundos contra duplo toque e avançar para a etapa de digitação do código numérico de 6 a 8 dígitos
 
 #### Scenario: Confirmação de código OTP válido vincula sessão preservando dados locais
 - **WHEN** o escalador informa um código numérico válido contendo entre 6 e 8 dígitos e confirma pelo botão ou teclado
@@ -34,7 +34,7 @@ O sistema MUST NOT exibir, trafegar ou armazenar senhas. Para autenticação por
 
 #### Scenario: Código OTP inválido ou expirado exibe erro amigável sem alertar Sentry
 - **WHEN** o escalador submete um código OTP incorreto, fora da faixa de 6 a 8 dígitos ou expirado
-- **THEN** o sistema MUST exibir mensagem amigável em português permitindo nova tentativa ou alteração de e-mail, sem registrar erro não-fatal no Sentry
+- **THEN** o sistema MUST exibir mensagem amigável no idioma ativo permitindo nova tentativa ou alteração de e-mail, sem registrar erro não-fatal no Sentry
 
 ### Requirement: Login Social In-App Específico por Plataforma
 O sistema MUST exibir provedores sociais conforme a plataforma (Google no Android; Google e Apple no iOS) e concluir toda a autenticação dentro do aplicativo emitindo um `id_token` OIDC com `nonce` SHA-256 (`CredentialManager` no Android, `ASWebAuthenticationSession` nos endpoints OAuth 2.0 com PKCE da Google no iOS e `ASAuthorizationAppleIDProvider` no iOS) trocado exclusivamente via `grant_type=id_token`, sem navegador externo nem `/auth/v1/authorize`.

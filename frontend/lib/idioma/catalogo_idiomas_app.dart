@@ -109,25 +109,6 @@ enum IdiomaApp {
   /// Indica se a escrita deste idioma opera da direita para a esquerda (`RTL`).
   bool get ehRtl => this == IdiomaApp.arabe;
 
-  /// [Locale] compatível com `feedback: ^3.2.0` (`GlobalFeedbackLocalizationsDelegate`),
-  /// que suporta nativamente `pt`, `en`, `es`, `fr`, `de`, `ja` e `ar` (sem `countryCode`),
-  /// recorrendo a `en` para `it` e `nl` sem emitir alertas em console.
-  Locale get localeFeedbackCompativel {
-    switch (this) {
-      case IdiomaApp.portugues:
-      case IdiomaApp.ingles:
-      case IdiomaApp.espanhol:
-      case IdiomaApp.frances:
-      case IdiomaApp.alemao:
-      case IdiomaApp.japones:
-      case IdiomaApp.arabe:
-        return Locale(codigoIso);
-      case IdiomaApp.italiano:
-      case IdiomaApp.holandes:
-        return const Locale('en');
-    }
-  }
-
   /// Normaliza uma tag BCP 47 para o formato canônico (`lang[-Script][-REGION]`).
   static String normalizarTagBcp47(String? tag) {
     if (tag == null || tag.trim().isEmpty) return '';

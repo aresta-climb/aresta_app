@@ -547,6 +547,8 @@ class _Translations$feedback$nl extends Translations$feedback$pt_BR {
 	@override String get hintDescricao => 'Beschrijf het probleem of je idee...';
 	@override String get avisoPublico => 'Openbare feedback. Er worden geen privégegevens gedeeld.';
 	@override String get enviarBtn => 'Versturen';
+	@override String get navegar => 'Navigeren';
+	@override String get desenhar => 'Tekenen';
 	@override String get recebidoObrigado => 'Feedback ontvangen! Heel erg bedankt voor het helpen verbeteren van de app.';
 	@override String get indisponivelSemAtestacao => 'Automatische verificatie is niet beschikbaar op dit aangepaste Android-systeem. Stuur je melding via onze communitykanalen (WhatsApp of GitHub)!';
 }
@@ -1431,6 +1433,8 @@ extension on TranslationsNl {
 			'feedback.hintDescricao' => 'Beschrijf het probleem of je idee...',
 			'feedback.avisoPublico' => 'Openbare feedback. Er worden geen privégegevens gedeeld.',
 			'feedback.enviarBtn' => 'Versturen',
+			'feedback.navegar' => 'Navigeren',
+			'feedback.desenhar' => 'Tekenen',
 			'feedback.recebidoObrigado' => 'Feedback ontvangen! Heel erg bedankt voor het helpen verbeteren van de app.',
 			'feedback.indisponivelSemAtestacao' => 'Automatische verificatie is niet beschikbaar op dit aangepaste Android-systeem. Stuur je melding via onze communitykanalen (WhatsApp of GitHub)!',
 			'home.configuracoesTooltip' => 'Instellingen',
@@ -1579,10 +1583,10 @@ extension on TranslationsNl {
 			'perfil.erroExcluirConta' => 'Account kan momenteel niet worden verwijderd.',
 			'perfil.dialogEditarTitulo' => 'Profiel bewerken',
 			'perfil.alterarFoto' => 'Profielfoto wijzigen',
-			'perfil.nomeAtletaLabel' => 'Naam van de klimmer',
-			'perfil.privacidadeTitulo' => 'Gegevens & Privacy',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.nomeAtletaLabel' => 'Naam van de klimmer',
+			'perfil.privacidadeTitulo' => 'Gegevens & Privacy',
 			'perfil.privacidadeCorpo' => 'Je logboek is privé. Graadstemmen, opmerkingen en waarschuwingen gebruiken alleen je openbare ID, zonder persoonlijke gegevens te tonen.',
 			'perfil.idPublicoLabel' => 'OPENBARE AUTEURS-ID (NANOID)',
 			'perfil.copiarIdTooltip' => 'Openbare ID kopiëren',

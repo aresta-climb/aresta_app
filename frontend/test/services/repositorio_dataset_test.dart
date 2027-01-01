@@ -2177,6 +2177,60 @@ void main() {
           await repoComFalhaDinamica.repositorioCatalogo.fechar();
         },
       );
+
+      test(
+        'updateDatasetAfterDownload projeta imediatamente croqui recém-baixado mesmo com picosDisponiveis vazio e serializa contra loadIndiceToMemory concorrente',
+        () async {
+          const picoId = 'br_mg_santa_luzia_santuario';
+          final croqui = Croqui(
+            id: picoId,
+            nome: 'Santuário da Serra',
+            picos: [Pico(nome: 'Santuário da Serra', estado: 'MG')],
+          );
+
+          // 1. Mesmo com activeDataset vazio (picosDisponiveis vazio), updateDatasetAfterDownload
+          // deve expor o croqui recém-baixado imediatamente em picosBaixados e croquisBaixados.
+          repo.loadEmpty();
+          final downloadsPath = editor.downloadsPath(tempDir.path);
+          final dirPico = Directory('$downloadsPath/$picoId');
+          await dirPico.create(recursive: true);
+          await File(
+            '${dirPico.path}/compilado.binarypb',
+          ).writeAsBytes(croqui.writeToBuffer());
+
+          await repo.updateDatasetAfterDownload(picoId);
+          expect(repo.isPicoDownloaded(picoId), isTrue);
+          expect(
+            repo.activeDataset.value!.picosBaixados.map((p) => p.id),
+            contains(picoId),
+          );
+          expect(
+            repo.activeDataset.value!.croquisBaixados.map((c) => c.id),
+            contains(picoId),
+          );
+
+          // 2. Execução concorrente de loadIndiceToMemory e updateDatasetAfterDownload
+          // não deve permitir sobrescrita tardia de picosBaixados com snapshot obsoleto.
+          final indice = Indice(
+            croquis: [
+              ResumoCroqui(
+                id: picoId,
+                nome: 'Santuário da Serra',
+                caminhoRelativo: '$picoId/compilado.binarypb',
+              ),
+            ],
+          );
+          await Future.wait([
+            repo.loadIndiceToMemory(indice),
+            repo.updateDatasetAfterDownload(picoId),
+          ]);
+          expect(repo.isPicoDownloaded(picoId), isTrue);
+          expect(
+            repo.activeDataset.value!.picosBaixados.map((p) => p.id),
+            contains(picoId),
+          );
+        },
+      );
     });
   });
 }

@@ -574,7 +574,14 @@ List<CardCroquiViewModel> projetarCroquisSalvosOffline(
       dataset.croquisBaixados.length >= dataset.picosBaixados.length) {
     return dataset.croquisBaixados.map(mapearCroquiParaCard).toList();
   }
+  final metadadosPorId = <String, MetadadosIndice>{
+    for (final meta in dataset.metadadosDisponiveis) meta.id: meta,
+  };
   return dataset.picosBaixados.map((pico) {
+    final meta = metadadosPorId[pico.id];
+    if (meta != null) {
+      return CardCroquiViewModel.deMetadados(meta, salvoOffline: true);
+    }
     final stats = pico.estatisticas;
     final textoStats = stats != null
         ? '${stats.totalSetores} ${t.modalidades.setoresMinusculo} • ${stats.totalVias} ${t.modalidades.escaladasMinusculo}'

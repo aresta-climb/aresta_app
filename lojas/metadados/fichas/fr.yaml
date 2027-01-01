@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+idioma: "fr"
+google_play:
+  titulo: "Aresta Climb — Topos Escalade"
+  descricao_curta: "Topo d'escalade ouvert et hors ligne avec cartes d'approche, météo et carnet."
+  descricao_completa: |
+    Aresta Climb est le topo d'escalade ouvert et collaboratif conçu pour fonctionner 100 % hors ligne au pied des falaises.
+
+    Fonctionnalités clés :
+    • Topos complets et cartes interactives pour les voies sportives, terrain d'aventure et blocs — téléchargez vos sites avant de partir et naviguez sans réseau.
+    • Sentiers d'approche GPS, points de repère, alertes sécurité communautaires et tracés de voies sur photos de parois.
+    • Carnet de croix personnel pour enregistrer vos ascensions, styles et notes.
+    • Prévisions météo dédiées aux falaises avec alertes et créneaux secs.
+    • Gratuit, open-source et maintenu par la communauté de grimpeurs en 9 langues.
+
+    Explorez de nouveaux secteurs, préparez vos approches sereinement et enrichissez le topo ouvert Aresta Climb.
+app_store:
+  nome: "Aresta Climb"
+  subtitulo: "Topos d'escalade hors ligne"
+  palavras_chave: "escalade,topo,falaise,bloc,montagne,guide,horsligne,voies,carnet,outdoor"
+  texto_promocional: "Explorez falaises, secteurs et voies 100 % hors ligne avec des topos collaboratifs, cartes d'approche GPS et carnet de croix."
+  descricao: |
+    Aresta Climb est le topo d'escalade ouvert et collaboratif conçu pour fonctionner 100 % hors ligne au pied des falaises.
+
+    Fonctionnalités clés :
+    • Topos complets et cartes interactives pour les voies sportives, terrain d'aventure et blocs — téléchargez vos sites avant de partir et naviguez sans réseau.
+    • Sentiers d'approche GPS, points de repère, alertes sécurité communautaires et tracés de voies sur photos de parois.
+    • Carnet de croix personnel pour enregistrer vos ascensions, styles et notes.
+    • Prévisions météo dédiées aux falaises avec alertes et créneaux secs.
+    • Gratuit, open-source et maintenu par la communauté de grimpeurs en 9 langues.
+
+    Explorez de nouveaux secteurs, préparez vos approches sereinement et enrichissez le topo ouvert Aresta Climb.
+urls:
+  privacidade: "https://arestaclimb.com/fr/politica-de-privacidade"
+  suporte: "https://arestaclimb.com/fr/contato"
+  marketing: "https://arestaclimb.com/fr/app"

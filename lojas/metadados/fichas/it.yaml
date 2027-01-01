@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+idioma: "it"
+google_play:
+  titulo: "Aresta Climb — Guide Offline"
+  descricao_curta: "Guida aperta di arrampicata offline con relazioni, mappe, meteo e diario."
+  descricao_completa: |
+    Aresta Climb è la guida aperta e collaborativa di arrampicata su roccia pensata per funzionare al 100% offline in falesia.
+
+    Funzionalità principali:
+    • Relazioni complete e mappe interattive di falesie, vie sportive, trad e boulder — scarica le aree prima di partire e naviga senza segnale.
+    • Sentieri di avvicinamento GPS, punti di interesse, segnalazioni di sicurezza della community e linee tracciate sulle foto delle pareti.
+    • Diario personale per registrare le salite, gli stili, le note e seguire i tuoi progressi.
+    • Previsioni meteo dedicate alle falesie con allerte e finestre di bel tempo.
+    • Gratuito, open-source e mantenuto dalla community di arrampicatori in 9 lingue.
+
+    Scopri nuovi settori, pianifica gli avvicinamenti in sicurezza e contribuisci al database aperto di Aresta Climb.
+app_store:
+  nome: "Aresta Climb"
+  subtitulo: "Relazioni arrampicata offline"
+  palavras_chave: "arrampicata,falesia,roccia,boulder,relazioni,guida,offline,vie,diario,montagna"
+  texto_promocional: "Esplora falesie, settori e vie 100% offline con relazioni collaborative, mappe di avvicinamento GPS e diario personale."
+  descricao: |
+    Aresta Climb è la guida aperta e collaborativa di arrampicata su roccia pensata per funzionare al 100% offline in falesia.
+
+    Funzionalità principali:
+    • Relazioni complete e mappe interattive di falesie, vie sportive, trad e boulder — scarica le aree prima di partire e naviga senza segnale.
+    • Sentieri di avvicinamento GPS, punti di interesse, segnalazioni di sicurezza della community e linee tracciate sulle foto delle pareti.
+    • Diario personale per registrare le salite, gli stili, le note e seguire i tuoi progressi.
+    • Previsioni meteo dedicate alle falesie con allerte e finestre di bel tempo.
+    • Gratuito, open-source e mantenuto dalla community di arrampicatori in 9 lingue.
+
+    Scopri nuovi settori, pianifica gli avvicinamenti in sicurezza e contribuisci al database aperto di Aresta Climb.
+urls:
+  privacidade: "https://arestaclimb.com/it/politica-de-privacidade"
+  suporte: "https://arestaclimb.com/it/contato"
+  marketing: "https://arestaclimb.com/it/app"

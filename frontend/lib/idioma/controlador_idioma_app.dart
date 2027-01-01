@@ -46,6 +46,8 @@ class ControladorIdiomaApp {
   /// Notificador reativo observado pelo `MaterialApp`, telas e ViewModels.
   final ValueNotifier<IdiomaApp> notificadorIdioma;
 
+  bool _possuiPreferenciaExplicita = false;
+
   /// Idioma atualmente ativo em todo o aplicativo.
   IdiomaApp get idiomaAtual => notificadorIdioma.value;
 
@@ -67,11 +69,25 @@ class ControladorIdiomaApp {
     await garantirFormatacaoDatasInicializada();
     final prefs = prefsInjetado ?? await SharedPreferences.getInstance();
     final codigoSalvo = prefs.getString(chavePreferenciaIdioma);
+    _possuiPreferenciaExplicita = IdiomaApp.tentarDeCodigoIso(codigoSalvo) != null;
     final localesSistema =
         localesSistemaInjetados ?? PlatformDispatcher.instance.locales;
     final resolvido = IdiomaApp.resolverParaColdStart(
       codigoPersistido: codigoSalvo,
       localesSistema: localesSistema,
+    );
+    _aplicarIdiomaEmMemoria(resolvido);
+  }
+
+  /// Reage em `O(1)` (sem I/O de disco) às notificações de mudança de locale do SO
+  /// (`WidgetsBindingObserver.didChangeLocales`, ex.: Preferência de Idioma por
+  /// Aplicativo no Android 13+ com `FlutterEngine` viva em RAM), preservando
+  /// eventual preferência manual explícita escolhida dentro do app.
+  void sincronizarComLocalesSistema(List<Locale>? localesSistema) {
+    if (_possuiPreferenciaExplicita) return;
+    final resolvido = IdiomaApp.resolverParaColdStart(
+      codigoPersistido: null,
+      localesSistema: localesSistema ?? const <Locale>[],
     );
     _aplicarIdiomaEmMemoria(resolvido);
   }
@@ -82,6 +98,7 @@ class ControladorIdiomaApp {
     IdiomaApp novoIdioma, {
     SharedPreferences? prefsInjetado,
   }) async {
+    _possuiPreferenciaExplicita = true;
     _aplicarIdiomaEmMemoria(novoIdioma);
     final prefs = prefsInjetado ?? await SharedPreferences.getInstance();
     await prefs.setString(chavePreferenciaIdioma, novoIdioma.codigoBcp47);
@@ -95,6 +112,7 @@ class ControladorIdiomaApp {
 
   /// Restaura sincronamente para Português em `tearDown` de testes sem exigir I/O assíncrono.
   void restaurarPadraoEmMemoria() {
+    _possuiPreferenciaExplicita = false;
     _aplicarIdiomaEmMemoria(IdiomaApp.portugues);
   }
 
