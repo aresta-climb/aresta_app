@@ -125,7 +125,8 @@ class _Translations$auth$ar extends Translations$auth$pt_BR {
 	@override String get entrarSubtitulo => 'سجّل الدخول دون كلمة مرور باستخدام حسابك الاجتماعي أو عبر رمز من 6 أرقام يُرسل بالبريد الإلكتروني لمزامنة سجل التسلق.';
 	@override String get continuarGoogle => 'المتابعة باستخدام Google';
 	@override String get continuarApple => 'المتابعة باستخدام Apple';
-	@override String get ouCodigoEmail => 'أو احصل على رمز عبر البريد الإلكتروني';
+	@override String get continuarEmail => 'المتابعة بالبريد الإلكتروني';
+	@override String get voltarOpcoesLogin => 'خيارات دخول أخرى';
 	@override String get emailLabel => 'البريد الإلكتروني';
 	@override String aguardeSegundos({required Object s}) => 'انتظر ${s} ث';
 	@override String get receberCodigoEmail => 'إرسال الرمز عبر البريد الإلكتروني';
@@ -134,8 +135,6 @@ class _Translations$auth$ar extends Translations$auth$pt_BR {
 	@override String reenviarComSegundos({required Object s}) => 'إعادة إرسال الرمز (${s} ث)';
 	@override String get reenviarCodigo => 'إعادة إرسال الرمز';
 	@override String get usarOutroEmail => 'استخدام بريد إلكتروني آخر';
-	@override String get abrirConfigApp => 'فتح إعدادات التطبيق';
-	@override String get abrirCroquisOffline => 'مخططاتي المحفوظة دون إنترنت';
 	@override String limiteTemporario({required Object s}) => 'تم الوصول إلى الحد المؤقت. انتظر ${s} ث لطلب رمز آخر.';
 	@override String codigoEnviadoPara({required Object email}) => 'أرسلنا رمز دخول إلى ${email}. تحقق من صندوق الوارد والرسائل غير المرغوب فيها.';
 	@override String get erroEnviarCodigo => 'تعذّر إرسال رمز الدخول. يُرجى المحاولة مرة أخرى.';
@@ -1171,7 +1170,8 @@ extension on TranslationsAr {
 			'auth.entrarSubtitulo' => 'سجّل الدخول دون كلمة مرور باستخدام حسابك الاجتماعي أو عبر رمز من 6 أرقام يُرسل بالبريد الإلكتروني لمزامنة سجل التسلق.',
 			'auth.continuarGoogle' => 'المتابعة باستخدام Google',
 			'auth.continuarApple' => 'المتابعة باستخدام Apple',
-			'auth.ouCodigoEmail' => 'أو احصل على رمز عبر البريد الإلكتروني',
+			'auth.continuarEmail' => 'المتابعة بالبريد الإلكتروني',
+			'auth.voltarOpcoesLogin' => 'خيارات دخول أخرى',
 			'auth.emailLabel' => 'البريد الإلكتروني',
 			'auth.aguardeSegundos' => ({required Object s}) => 'انتظر ${s} ث',
 			'auth.receberCodigoEmail' => 'إرسال الرمز عبر البريد الإلكتروني',
@@ -1180,8 +1180,6 @@ extension on TranslationsAr {
 			'auth.reenviarComSegundos' => ({required Object s}) => 'إعادة إرسال الرمز (${s} ث)',
 			'auth.reenviarCodigo' => 'إعادة إرسال الرمز',
 			'auth.usarOutroEmail' => 'استخدام بريد إلكتروني آخر',
-			'auth.abrirConfigApp' => 'فتح إعدادات التطبيق',
-			'auth.abrirCroquisOffline' => 'مخططاتي المحفوظة دون إنترنت',
 			'auth.limiteTemporario' => ({required Object s}) => 'تم الوصول إلى الحد المؤقت. انتظر ${s} ث لطلب رمز آخر.',
 			'auth.codigoEnviadoPara' => ({required Object email}) => 'أرسلنا رمز دخول إلى ${email}. تحقق من صندوق الوارد والرسائل غير المرغوب فيها.',
 			'auth.erroEnviarCodigo' => 'تعذّر إرسال رمز الدخول. يُرجى المحاولة مرة أخرى.',
@@ -1642,9 +1640,9 @@ extension on TranslationsAr {
 			'perfil.alterarFoto' => 'تغيير صورة الملف الشخصي',
 			'perfil.tirarFoto' => 'التقاط صورة',
 			'perfil.escolherGaleria' => 'الاختيار من المعرض',
+			'perfil.ajustarFotoTitulo' => 'ضبط الصورة',
 			_ => null,
 		} ?? switch (path) {
-			'perfil.ajustarFotoTitulo' => 'ضبط الصورة',
 			'perfil.ajustarFotoDica' => 'اسحب وكبّر الصورة لضبطها داخل الدائرة',
 			'perfil.confirmarFotoBtn' => 'استخدام الصورة',
 			'perfil.nomeAtletaLabel' => 'اسم المتسلق',

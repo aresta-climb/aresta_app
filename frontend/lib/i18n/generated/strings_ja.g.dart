@@ -121,7 +121,8 @@ class _Translations$auth$ja extends Translations$auth$pt_BR {
 	@override String get entrarSubtitulo => 'ソーシャルアカウント、またはメールで届く6桁の確認コードを使ってパスワード不要でログインし、ログブックを同期できます。';
 	@override String get continuarGoogle => 'Googleで続ける';
 	@override String get continuarApple => 'Appleで続ける';
-	@override String get ouCodigoEmail => 'またはメールでコードを受け取る';
+	@override String get continuarEmail => 'メールで続ける';
+	@override String get voltarOpcoesLogin => 'その他のログイン方法';
 	@override String get emailLabel => 'メールアドレス';
 	@override String aguardeSegundos({required Object s}) => '${s}秒お待ちください';
 	@override String get receberCodigoEmail => 'メールでコードを受け取る';
@@ -130,8 +131,6 @@ class _Translations$auth$ja extends Translations$auth$pt_BR {
 	@override String reenviarComSegundos({required Object s}) => 'コードを再送信（${s}秒）';
 	@override String get reenviarCodigo => 'コードを再送信';
 	@override String get usarOutroEmail => '別のメールアドレスを使う';
-	@override String get abrirConfigApp => 'アプリ設定を開く';
-	@override String get abrirCroquisOffline => 'オフラインのマイトポ';
 	@override String limiteTemporario({required Object s}) => '一時的な上限に達しました。次のコードをリクエストするには${s}秒お待ちください。';
 	@override String codigoEnviadoPara({required Object email}) => '${email}宛に認証コードを送信しました。受信トレイと迷惑メールフォルダをご確認ください。';
 	@override String get erroEnviarCodigo => '認証コードを送信できませんでした。もう一度お試しください。';
@@ -1115,7 +1114,8 @@ extension on TranslationsJa {
 			'auth.entrarSubtitulo' => 'ソーシャルアカウント、またはメールで届く6桁の確認コードを使ってパスワード不要でログインし、ログブックを同期できます。',
 			'auth.continuarGoogle' => 'Googleで続ける',
 			'auth.continuarApple' => 'Appleで続ける',
-			'auth.ouCodigoEmail' => 'またはメールでコードを受け取る',
+			'auth.continuarEmail' => 'メールで続ける',
+			'auth.voltarOpcoesLogin' => 'その他のログイン方法',
 			'auth.emailLabel' => 'メールアドレス',
 			'auth.aguardeSegundos' => ({required Object s}) => '${s}秒お待ちください',
 			'auth.receberCodigoEmail' => 'メールでコードを受け取る',
@@ -1124,8 +1124,6 @@ extension on TranslationsJa {
 			'auth.reenviarComSegundos' => ({required Object s}) => 'コードを再送信（${s}秒）',
 			'auth.reenviarCodigo' => 'コードを再送信',
 			'auth.usarOutroEmail' => '別のメールアドレスを使う',
-			'auth.abrirConfigApp' => 'アプリ設定を開く',
-			'auth.abrirCroquisOffline' => 'オフラインのマイトポ',
 			'auth.limiteTemporario' => ({required Object s}) => '一時的な上限に達しました。次のコードをリクエストするには${s}秒お待ちください。',
 			'auth.codigoEnviadoPara' => ({required Object email}) => '${email}宛に認証コードを送信しました。受信トレイと迷惑メールフォルダをご確認ください。',
 			'auth.erroEnviarCodigo' => '認証コードを送信できませんでした。もう一度お試しください。',
@@ -1586,9 +1584,9 @@ extension on TranslationsJa {
 			'perfil.alterarFoto' => 'プロフィール写真を変更',
 			'perfil.tirarFoto' => '写真を撮る',
 			'perfil.escolherGaleria' => 'ギャラリーから選ぶ',
+			'perfil.ajustarFotoTitulo' => '写真を調整',
 			_ => null,
 		} ?? switch (path) {
-			'perfil.ajustarFotoTitulo' => '写真を調整',
 			'perfil.ajustarFotoDica' => 'ドラッグやピンチで円内に合わせてください',
 			'perfil.confirmarFotoBtn' => 'この写真を使う',
 			'perfil.nomeAtletaLabel' => 'クライマー名',

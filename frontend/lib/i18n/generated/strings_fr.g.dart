@@ -121,7 +121,8 @@ class _Translations$auth$fr extends Translations$auth$pt_BR {
 	@override String get entrarSubtitulo => 'Connectez-vous sans mot de passe avec votre compte social ou un code à 6 chiffres envoyé par e-mail pour synchroniser votre carnet de croix.';
 	@override String get continuarGoogle => 'Continuer avec Google';
 	@override String get continuarApple => 'Continuer avec Apple';
-	@override String get ouCodigoEmail => 'ou recevez un code par e-mail';
+	@override String get continuarEmail => 'Continuer avec un e-mail';
+	@override String get voltarOpcoesLogin => 'Autres options de connexion';
 	@override String get emailLabel => 'E-mail';
 	@override String aguardeSegundos({required Object s}) => 'Patientez ${s} s';
 	@override String get receberCodigoEmail => 'Recevoir un code par e-mail';
@@ -130,8 +131,6 @@ class _Translations$auth$fr extends Translations$auth$pt_BR {
 	@override String reenviarComSegundos({required Object s}) => 'Renvoyer le code (${s} s)';
 	@override String get reenviarCodigo => 'Renvoyer le code';
 	@override String get usarOutroEmail => 'Utiliser un autre e-mail';
-	@override String get abrirConfigApp => 'Ouvrir les paramètres de l\'application';
-	@override String get abrirCroquisOffline => 'Mes topos hors ligne';
 	@override String limiteTemporario({required Object s}) => 'Limite temporaire atteinte. Patientez ${s} s avant de demander un autre code.';
 	@override String codigoEnviadoPara({required Object email}) => 'Nous avons envoyé un code d\'accès à ${email}. Vérifiez votre boîte de réception et vos spams.';
 	@override String get erroEnviarCodigo => 'Impossible d\'envoyer le code d\'accès. Veuillez réessayer.';
@@ -1115,7 +1114,8 @@ extension on TranslationsFr {
 			'auth.entrarSubtitulo' => 'Connectez-vous sans mot de passe avec votre compte social ou un code à 6 chiffres envoyé par e-mail pour synchroniser votre carnet de croix.',
 			'auth.continuarGoogle' => 'Continuer avec Google',
 			'auth.continuarApple' => 'Continuer avec Apple',
-			'auth.ouCodigoEmail' => 'ou recevez un code par e-mail',
+			'auth.continuarEmail' => 'Continuer avec un e-mail',
+			'auth.voltarOpcoesLogin' => 'Autres options de connexion',
 			'auth.emailLabel' => 'E-mail',
 			'auth.aguardeSegundos' => ({required Object s}) => 'Patientez ${s} s',
 			'auth.receberCodigoEmail' => 'Recevoir un code par e-mail',
@@ -1124,8 +1124,6 @@ extension on TranslationsFr {
 			'auth.reenviarComSegundos' => ({required Object s}) => 'Renvoyer le code (${s} s)',
 			'auth.reenviarCodigo' => 'Renvoyer le code',
 			'auth.usarOutroEmail' => 'Utiliser un autre e-mail',
-			'auth.abrirConfigApp' => 'Ouvrir les paramètres de l\'application',
-			'auth.abrirCroquisOffline' => 'Mes topos hors ligne',
 			'auth.limiteTemporario' => ({required Object s}) => 'Limite temporaire atteinte. Patientez ${s} s avant de demander un autre code.',
 			'auth.codigoEnviadoPara' => ({required Object email}) => 'Nous avons envoyé un code d\'accès à ${email}. Vérifiez votre boîte de réception et vos spams.',
 			'auth.erroEnviarCodigo' => 'Impossible d\'envoyer le code d\'accès. Veuillez réessayer.',
@@ -1586,9 +1584,9 @@ extension on TranslationsFr {
 			'perfil.alterarFoto' => 'Changer la photo de profil',
 			'perfil.tirarFoto' => 'Prendre une photo',
 			'perfil.escolherGaleria' => 'Choisir dans la galerie',
+			'perfil.ajustarFotoTitulo' => 'Ajuster la photo',
 			_ => null,
 		} ?? switch (path) {
-			'perfil.ajustarFotoTitulo' => 'Ajuster la photo',
 			'perfil.ajustarFotoDica' => 'Faites glisser et zoomez pour cadrer dans le cercle',
 			'perfil.confirmarFotoBtn' => 'Utiliser la photo',
 			'perfil.nomeAtletaLabel' => 'Nom du grimpeur',

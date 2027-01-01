@@ -754,7 +754,7 @@ void main() {
         );
         expect(bottomNavDeslogado.currentIndex, equals(2));
 
-        // 1b. Aciona "Entrar na conta" no Perfil deslogado -> empilha LoginNode(PerfilNode(HomeNode))
+        // 1b. Aciona "Entrar na conta" no Perfil deslogado -> empilha LoginNode(PerfilNode(HomeNode)) sem atalhos extras
         await tester.ensureVisible(
           find.byKey(const Key('item_menu_entrar_conta')),
         );
@@ -762,24 +762,25 @@ void main() {
         await tester.pumpAndSettle();
         expect(controller.currentNode, isA<LoginNode>());
         expect(controller.currentNode.parent, isA<PerfilNode>());
+        expect(find.byKey(const Key('btn_abrir_configuracoes_login')), findsNothing);
+        expect(find.byKey(const Key('btn_abrir_croquis_offline_login')), findsNothing);
 
-        // 2. Na LoginPage, toca em "Abrir configurações do app" -> empilha SettingsNode sobre LoginNode
+        // 2. Volta ao Perfil deslogado e abre Configurações direto do Hub do Perfil -> SettingsNode
+        controller.goBack();
+        await tester.pumpAndSettle();
+        expect(controller.currentNode, isA<PerfilNode>());
+
         await tester.ensureVisible(
-          find.byKey(const Key('btn_abrir_configuracoes_login')),
+          find.byKey(const Key('item_menu_configuracoes')),
         );
         await tester.tap(
-          find.byKey(const Key('btn_abrir_configuracoes_login')),
+          find.byKey(const Key('item_menu_configuracoes')),
         );
         await tester.pumpAndSettle();
         expect(controller.currentNode, isA<SettingsNode>());
-        expect(controller.currentNode.parent, isA<LoginNode>());
-        expect(controller.arvore.profundidade, equals(4));
+        expect(controller.currentNode.parent, isA<PerfilNode>());
 
-        // 3. Ao voltar da SettingsPage -> LoginNode -> PerfilNode -> HomeNode
-        controller.goBack();
-        await tester.pumpAndSettle();
-        expect(controller.currentNode, isA<LoginNode>());
-
+        // 3. Ao voltar da SettingsPage -> PerfilNode -> HomeNode
         controller.goBack();
         await tester.pumpAndSettle();
         expect(controller.currentNode, isA<PerfilNode>());

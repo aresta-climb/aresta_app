@@ -121,7 +121,8 @@ class _Translations$auth$en extends Translations$auth$pt_BR {
 	@override String get entrarSubtitulo => 'Sign in password-free using your social account or a 6-digit email code to sync your climbing logbook.';
 	@override String get continuarGoogle => 'Continue with Google';
 	@override String get continuarApple => 'Continue with Apple';
-	@override String get ouCodigoEmail => 'or get a code by email';
+	@override String get continuarEmail => 'Continue with Email';
+	@override String get voltarOpcoesLogin => 'Other sign-in options';
 	@override String get emailLabel => 'Email';
 	@override String aguardeSegundos({required Object s}) => 'Wait ${s}s';
 	@override String get receberCodigoEmail => 'Send email code';
@@ -130,8 +131,6 @@ class _Translations$auth$en extends Translations$auth$pt_BR {
 	@override String reenviarComSegundos({required Object s}) => 'Resend code (${s}s)';
 	@override String get reenviarCodigo => 'Resend code';
 	@override String get usarOutroEmail => 'Use a different email';
-	@override String get abrirConfigApp => 'Open app settings';
-	@override String get abrirCroquisOffline => 'My offline topos';
 	@override String limiteTemporario({required Object s}) => 'Temporary rate limit reached. Wait ${s}s before requesting another code.';
 	@override String codigoEnviadoPara({required Object email}) => 'We sent an access code to ${email}. Check your inbox and spam folder.';
 	@override String get erroEnviarCodigo => 'Could not send the login code. Please try again.';
@@ -1115,7 +1114,8 @@ extension on TranslationsEn {
 			'auth.entrarSubtitulo' => 'Sign in password-free using your social account or a 6-digit email code to sync your climbing logbook.',
 			'auth.continuarGoogle' => 'Continue with Google',
 			'auth.continuarApple' => 'Continue with Apple',
-			'auth.ouCodigoEmail' => 'or get a code by email',
+			'auth.continuarEmail' => 'Continue with Email',
+			'auth.voltarOpcoesLogin' => 'Other sign-in options',
 			'auth.emailLabel' => 'Email',
 			'auth.aguardeSegundos' => ({required Object s}) => 'Wait ${s}s',
 			'auth.receberCodigoEmail' => 'Send email code',
@@ -1124,8 +1124,6 @@ extension on TranslationsEn {
 			'auth.reenviarComSegundos' => ({required Object s}) => 'Resend code (${s}s)',
 			'auth.reenviarCodigo' => 'Resend code',
 			'auth.usarOutroEmail' => 'Use a different email',
-			'auth.abrirConfigApp' => 'Open app settings',
-			'auth.abrirCroquisOffline' => 'My offline topos',
 			'auth.limiteTemporario' => ({required Object s}) => 'Temporary rate limit reached. Wait ${s}s before requesting another code.',
 			'auth.codigoEnviadoPara' => ({required Object email}) => 'We sent an access code to ${email}. Check your inbox and spam folder.',
 			'auth.erroEnviarCodigo' => 'Could not send the login code. Please try again.',
@@ -1586,9 +1584,9 @@ extension on TranslationsEn {
 			'perfil.alterarFoto' => 'Change profile photo',
 			'perfil.tirarFoto' => 'Take photo',
 			'perfil.escolherGaleria' => 'Choose from gallery',
+			'perfil.ajustarFotoTitulo' => 'Adjust photo',
 			_ => null,
 		} ?? switch (path) {
-			'perfil.ajustarFotoTitulo' => 'Adjust photo',
 			'perfil.ajustarFotoDica' => 'Drag and pinch to frame inside the circle',
 			'perfil.confirmarFotoBtn' => 'Use photo',
 			'perfil.nomeAtletaLabel' => 'Climber name',
