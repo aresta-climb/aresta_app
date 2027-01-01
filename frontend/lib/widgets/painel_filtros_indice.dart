@@ -298,87 +298,99 @@ class _PainelFiltrosIndiceState extends State<PainelFiltrosIndice> {
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Row(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.tune_rounded,
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.tune_rounded,
+                        size: 20,
+                        color: colors.rustIron,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          t.explorar.filtrosOrdenacao,
+                          style: TextStyle(
+                            color: colors.chalkWhite,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      buildFeedbackButton(context, color: colors.ashGrey),
+                      const SizedBox(width: 4),
+                      IconButton(
+                        key: const Key('btn_fechar_painel_filtros_indice'),
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
+                        icon: Icon(
+                          Icons.close,
                           size: 20,
-                          color: colors.rustIron,
+                          color: colors.ashGrey,
                         ),
-                        const SizedBox(width: 8),
-                        Flexible(
+                        onPressed: () => Navigator.of(context).pop(),
+                        tooltip: t.comum.fechar,
+                      ),
+                    ],
+                  ),
+                  if (totalAtivos > 0) ...[
+                    const SizedBox(height: 6),
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colors.rustIron.withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: colors.rustIron.withValues(alpha: 0.4),
+                            ),
+                          ),
                           child: Text(
-                            t.explorar.filtrosOrdenacao,
+                            t.pico.filtrosAtivos(n: totalAtivos),
                             style: TextStyle(
-                              color: colors.chalkWhite,
+                              color: colors.rustIron,
+                              fontSize: 11,
                               fontWeight: FontWeight.bold,
-                              fontSize: 16,
                             ),
-                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        if (totalAtivos > 0) ...[
-                          const SizedBox(width: 8),
-                          Container(
+                        TextButton(
+                          onPressed: _limparFiltros,
+                          style: TextButton.styleFrom(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
+                              horizontal: 6,
+                              vertical: 4,
                             ),
-                            decoration: BoxDecoration(
-                              color: colors.rustIron.withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: colors.rustIron.withValues(alpha: 0.4),
-                              ),
-                            ),
-                            child: Text(
-                              t.pico.filtrosAtivos(n: totalAtivos),
-                              style: TextStyle(
-                                color: colors.rustIron,
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                              ),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: Text(
+                            t.comum.limpar,
+                            style: TextStyle(
+                              color: colors.ashGrey,
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
-                          const SizedBox(width: 6),
-                          TextButton(
-                            onPressed: _limparFiltros,
-                            style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 4,
-                              ),
-                              minimumSize: Size.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                            child: Text(
-                              t.comum.limpar,
-                              style: TextStyle(
-                                color: colors.ashGrey,
-                                fontSize: 13,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ],
+                        ),
                       ],
                     ),
-                  ),
-                  buildFeedbackButton(context, color: colors.ashGrey),
-                  const SizedBox(width: 4),
-                  IconButton(
-                    key: const Key('btn_fechar_painel_filtros_indice'),
-                    constraints: const BoxConstraints(
-                      minWidth: 48,
-                      minHeight: 48,
-                    ),
-                    icon: Icon(Icons.close, size: 20, color: colors.ashGrey),
-                    onPressed: () => Navigator.of(context).pop(),
-                    tooltip: t.comum.fechar,
-                  ),
+                  ],
                 ],
               ),
             ),
