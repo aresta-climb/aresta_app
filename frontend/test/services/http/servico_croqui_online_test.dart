@@ -6,11 +6,14 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/traducao_croqui.pb.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:frontend/services/http/servico_croqui_online.dart';
+import 'package:frontend/services/avaliacao_loja/armazenamento_avaliacao_loja.dart';
+import 'package:frontend/services/avaliacao_loja/orquestrador_avaliacao_loja.dart';
 import 'package:frontend/services/dataset/sessao_online/gerenciador_sessao_online.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/utils/construtor_caminho_trajeto.dart';
@@ -997,6 +1000,120 @@ void main() {
             await dirCache.delete(recursive: true);
           }
         }
+      },
+    );
+
+    test(
+      'carregarCroquiRemoto registra atrito apenas em falha definitiva não-offline sem resgate pelo cache volátil',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final dirCache = await Directory.systemTemp.createTemp('atrito_onl_');
+        addTearDown(() async {
+          if (await dirCache.exists()) await dirCache.delete(recursive: true);
+        });
+
+        final agoraUtc = DateTime.utc(2026, 12, 22, 10, 0);
+        final armazenamento = ArmazenamentoAvaliacaoLoja(
+          relogioLocal: () => agoraUtc.toLocal(),
+        );
+        final orq = OrquestradorAvaliacaoLoja(
+          armazenamento: armazenamento,
+          relogioLocal: () => agoraUtc.toLocal(),
+          relogioUtc: () => agoraUtc,
+        );
+
+        var modoResposta = 'socket';
+        final clienteFake = ClienteHttpFake(
+          manipulador: (_) async {
+            if (modoResposta == 'socket') {
+              throw const SocketException('Sem internet');
+            }
+            if (modoResposta == '503') {
+              return http.Response('Service Unavailable', 503);
+            }
+            if (modoResposta == '500') {
+              return http.Response('Erro interno', 500);
+            }
+            return http.Response.bytes(const [0, 0, 0, 0], 200);
+          },
+        );
+        final servico = ServicoCroquiOnline(
+          client: ClienteHttpAresta.paraTestes(clienteFake),
+          sessaoOnline: GerenciadorSessaoOnline(),
+          caminhoCacheVolatil: dirCache.path,
+          orquestradorAvaliacao: orq,
+          timeoutsTentativas: const [Duration(seconds: 1)],
+          intervaloEntreTentativas: Duration.zero,
+        );
+
+        // 1. SocketException (offline) NÃO grava atrito
+        expect(
+          await servico.carregarCroquiRemoto(
+            'https://catalogo.arestaclimb.com/pico_a/compilado.binarypb',
+            picoId: 'pico_a',
+          ),
+          isNull,
+        );
+        expect((await armazenamento.carregarEstado()).ultimoAtritoMs, isNull);
+
+        // 2. HTTP 503 (falha transitória de conectividade) NÃO grava atrito
+        modoResposta = '503';
+        expect(
+          await servico.carregarCroquiRemoto(
+            'https://catalogo.arestaclimb.com/pico_a/compilado.binarypb',
+            picoId: 'pico_a',
+          ),
+          isNull,
+        );
+        expect((await armazenamento.carregarEstado()).ultimoAtritoMs, isNull);
+
+        // 3. HTTP 500 COM versão anterior no cache volátil resgata o croqui e NÃO grava atrito
+        final croquiValido = Croqui(
+          id: 'pico_resgate',
+          nome: 'Pico Resgate',
+          picos: [Pico(nome: 'Pico Resgate')],
+        );
+        final dirResgate = Directory('${dirCache.path}/pico_resgate')
+          ..createSync(recursive: true);
+        await File(
+          '${dirResgate.path}/compilado.binarypb.hashantigo',
+        ).writeAsBytes(croquiValido.writeToBuffer());
+
+        modoResposta = '500';
+        final resgatado = await servico.carregarCroquiRemoto(
+          'https://catalogo.arestaclimb.com/pico_resgate/compilado.binarypb?v=hashnovo',
+          picoId: 'pico_resgate',
+        );
+        expect(resgatado, isNotNull);
+        expect((await armazenamento.carregarEstado()).ultimoAtritoMs, isNull);
+
+        // 4. HTTP 500 SEM resgate no cache volátil grava atrito
+        expect(
+          await servico.carregarCroquiRemoto(
+            'https://catalogo.arestaclimb.com/pico_sem_cache/compilado.binarypb',
+            picoId: 'pico_sem_cache',
+          ),
+          isNull,
+        );
+        expect(
+          (await armazenamento.carregarEstado()).ultimoAtritoMs,
+          agoraUtc.millisecondsSinceEpoch,
+        );
+
+        // 5. Protobuf inválido (HTTP 200 corrompido) sem cache grava atrito
+        SharedPreferences.setMockInitialValues({});
+        modoResposta = 'corrompido';
+        expect(
+          await servico.carregarCroquiRemoto(
+            'https://catalogo.arestaclimb.com/pico_corrompido/compilado.binarypb',
+            picoId: 'pico_corrompido',
+          ),
+          isNull,
+        );
+        expect(
+          (await armazenamento.carregarEstado()).ultimoAtritoMs,
+          agoraUtc.millisecondsSinceEpoch,
+        );
       },
     );
   });

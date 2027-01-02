@@ -410,6 +410,8 @@ class _Translations$comunidade$ja extends Translations$comunidade$pt_BR {
 	@override String get linkedinSub => 'プロジェクトの最新ニュースや歩み、公式発表をフォローできます。';
 	@override String get githubTitulo => 'Aresta GitHub';
 	@override String get githubSub => 'オープンソースのGitHubリポジトリ一覧を見る。';
+	@override String get avaliarLojaTitulo => 'Arestaを評価する';
+	@override String get avaliarLojaSub => 'ストアでレビューを投稿して、他のクライマーがこのガイドを見つけやすくなるよう応援してください。';
 	@override String get termosTitulo => '利用規約とプライバシー';
 	@override String get termosSub => 'クライミングにおける自己責任とオフライン重視のプライバシー方針。';
 	@override String rodapeVersao({required Object versao}) => 'Aresta Climb v${versao} • オープンベータ';
@@ -942,6 +944,7 @@ class _Translations$sistema$ja extends Translations$sistema$pt_BR {
 	@override String get instagramOficial => '公式Instagram';
 	@override String get comunidadeWhatsapp => 'WhatsAppコミュニティ';
 	@override String get enviarSugestao => '提案を送る';
+	@override String get avaliarNaLoja => 'ストアでArestaを評価';
 	@override String rodapeVersaoBeta({required Object versao}) => 'Aresta Climb v${versao}（オープンベータ）';
 	@override String get atualizeParaBaixar => 'トポのダウンロードと同期を再開するには、Arestaをアップデートしてください。';
 	@override String get atualizacaoRecomendada => 'アップデート推奨：新しいバージョンが利用可能です。';
@@ -1322,6 +1325,8 @@ extension on TranslationsJa {
 			'comunidade.linkedinSub' => 'プロジェクトの最新ニュースや歩み、公式発表をフォローできます。',
 			'comunidade.githubTitulo' => 'Aresta GitHub',
 			'comunidade.githubSub' => 'オープンソースのGitHubリポジトリ一覧を見る。',
+			'comunidade.avaliarLojaTitulo' => 'Arestaを評価する',
+			'comunidade.avaliarLojaSub' => 'ストアでレビューを投稿して、他のクライマーがこのガイドを見つけやすくなるよう応援してください。',
 			'comunidade.termosTitulo' => '利用規約とプライバシー',
 			'comunidade.termosSub' => 'クライミングにおける自己責任とオフライン重視のプライバシー方針。',
 			'comunidade.rodapeVersao' => ({required Object versao}) => 'Aresta Climb v${versao} • オープンベータ',
@@ -1583,10 +1588,10 @@ extension on TranslationsJa {
 			'perfil.dialogEditarTitulo' => 'プロフィールを編集',
 			'perfil.alterarFoto' => 'プロフィール写真を変更',
 			'perfil.tirarFoto' => '写真を撮る',
-			'perfil.escolherGaleria' => 'ギャラリーから選ぶ',
-			'perfil.ajustarFotoTitulo' => '写真を調整',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.escolherGaleria' => 'ギャラリーから選ぶ',
+			'perfil.ajustarFotoTitulo' => '写真を調整',
 			'perfil.ajustarFotoDica' => 'ドラッグやピンチで円内に合わせてください',
 			'perfil.confirmarFotoBtn' => 'この写真を使う',
 			'perfil.nomeAtletaLabel' => 'クライマー名',
@@ -1757,6 +1762,7 @@ extension on TranslationsJa {
 			'sistema.instagramOficial' => '公式Instagram',
 			'sistema.comunidadeWhatsapp' => 'WhatsAppコミュニティ',
 			'sistema.enviarSugestao' => '提案を送る',
+			'sistema.avaliarNaLoja' => 'ストアでArestaを評価',
 			'sistema.rodapeVersaoBeta' => ({required Object versao}) => 'Aresta Climb v${versao}（オープンベータ）',
 			'sistema.atualizeParaBaixar' => 'トポのダウンロードと同期を再開するには、Arestaをアップデートしてください。',
 			'sistema.atualizacaoRecomendada' => 'アップデート推奨：新しいバージョンが利用可能です。',

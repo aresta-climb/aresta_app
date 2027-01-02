@@ -18,6 +18,7 @@ import 'package:frontend/pages/tela_splash_inicial.dart';
 import 'package:frontend/pages/termos_de_uso.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/autenticacao/sincronizador_idioma_perfil.dart';
+import 'package:frontend/services/avaliacao_loja/orquestrador_avaliacao_loja.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/feedback/gatilho_feedback_rede.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
@@ -178,6 +179,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
     if (!_needsMigration && _hasAcceptedTerms) {
       widget.syncDinamicoService?.iniciarAgendamentoPeriodico();
+      unawaited(OrquestradorAvaliacaoLoja.instancia.registrarDiaUsoApp());
     }
 
     // Pré-aquece o App Check (em release real fora de robôs de loja/Test Lab) e carrega
@@ -244,6 +246,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       FeedbackOrchestrator.processarFilaSemPropagarErro(
         dispatcher: 'app_resumed',
       );
+      if (!_needsMigration && _hasAcceptedTerms) {
+        unawaited(OrquestradorAvaliacaoLoja.instancia.registrarDiaUsoApp());
+      }
     }
     final dinamico = widget.syncDinamicoService;
     if (dinamico == null) return;
@@ -344,6 +349,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       _acceptedLegalVersion = kLegalVersion;
     });
     if (!_needsMigration) {
+      unawaited(OrquestradorAvaliacaoLoja.instancia.registrarDiaUsoApp());
       widget.syncService.syncIndex();
       final dinamico = widget.syncDinamicoService;
       if (dinamico != null) {
@@ -506,6 +512,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                                   setState(() {
                                     _needsMigration = false;
                                   });
+                                  unawaited(
+                                    OrquestradorAvaliacaoLoja.instancia
+                                        .registrarDiaUsoApp(),
+                                  );
                                   final dinamico = widget.syncDinamicoService;
                                   if (dinamico != null) {
                                     AppLogger.instance.supervisionar(

@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../aresta_api/proto/generated/indice.pb.dart';
 import '../../utils/validador_caminho_confinado.dart';
+import '../avaliacao_loja/orquestrador_avaliacao_loja.dart';
 import '../dataset/normalizador_croqui.dart';
 import '../firebase/app_logger.dart';
 import '../firebase/telemetria.dart';
@@ -260,6 +261,8 @@ abstract final class ExecutorIsolateDownloadCroqui {
     baixarOuAtualizarSemLimparProgresso,
     required Future<void> Function(String id, Croqui croqui)
     atualizarMetadadosPico,
+    bool Function()? estaOffline,
+    OrquestradorAvaliacaoLoja? orquestradorAvaliacao,
   }) async {
     final id = resumo.id;
     final url = resumo.caminhoRelativo;
@@ -382,6 +385,18 @@ abstract final class ExecutorIsolateDownloadCroqui {
         );
       }
 
+      if (!success) {
+        final falhaDefinitivaNaoOffline =
+            updates.teveDivergenciaIntegridade ||
+            (!updates.teveFalhaConectividade &&
+                datasetRepository.indiceData.value != null &&
+                !(estaOffline?.call() ?? false));
+        if (falhaDefinitivaNaoOffline) {
+          await (orquestradorAvaliacao ?? OrquestradorAvaliacaoLoja.instancia)
+              .registrarAtrito();
+        }
+      }
+
       if (success) {
         if (updates.filesToDelete.isNotEmpty ||
             updates.filesToRename.isNotEmpty) {
@@ -414,6 +429,10 @@ abstract final class ExecutorIsolateDownloadCroqui {
         error: e,
         stackTrace: stack,
       );
+      if (!AppLogger.isFalhaConexaoOuTimeout(e)) {
+        await (orquestradorAvaliacao ?? OrquestradorAvaliacaoLoja.instancia)
+            .registrarAtrito();
+      }
     } finally {
       downloadingCrags.value = {...downloadingCrags.value}..remove(id);
     }

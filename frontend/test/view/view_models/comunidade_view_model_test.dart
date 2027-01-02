@@ -2,10 +2,14 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/services/avaliacao_loja/armazenamento_avaliacao_loja.dart';
+import 'package:frontend/services/avaliacao_loja/orquestrador_avaliacao_loja.dart';
+import 'package:frontend/services/avaliacao_loja/resolvedor_url_loja.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/remote_config.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/view/view_models/comunidade_view_model.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import '../../fakes/app_logger_fake.dart';
 import '../../fakes/fabrica_servicos_reais_teste.dart';
@@ -88,6 +92,44 @@ void main() {
 
       vm.dispose();
       expect(vm.descartado, isTrue);
+    });
+
+    test('avaliarAplicativoNaLoja delega ao OrquestradorAvaliacaoLoja com origem comunidade e fallback HTTPS', () async {
+      SharedPreferences.setMockInitialValues({});
+      final telemetria = TelemetriaServiceFake();
+      TelemetryService.instance = telemetria;
+      mockLauncher.aoAbrirUrl = (url, _) async =>
+          url == ResolvedorUrlLoja.urlPlayStoreHttpsAndroid;
+      final orquestrador = OrquestradorAvaliacaoLoja(
+        armazenamento: ArmazenamentoAvaliacaoLoja(),
+        remoteConfig: remoteConfig,
+        telemetria: telemetria,
+        ehIosOverride: false,
+      );
+      final vm = ComunidadeViewModel.doServico(
+        servico: remoteConfig,
+        orquestradorAvaliacao: orquestrador,
+      );
+      addTearDown(vm.dispose);
+
+      expect(await vm.avaliarAplicativoNaLoja(), isTrue);
+      expect(mockLauncher.urlsAbertas, [
+        ResolvedorUrlLoja.urlPlayStoreMarketAndroid,
+        ResolvedorUrlLoja.urlPlayStoreHttpsAndroid,
+      ]);
+      expect(
+        telemetria.recordedParams['acao_avaliacao_loja'],
+        {
+          'acao': 'abrir_loja_manual',
+          'origem': 'comunidade',
+          'plataforma': 'android',
+          'sucesso': 'true',
+        },
+      );
+
+      mockLauncher.aoAbrirUrl = null;
+      mockLauncher.resultadoSimulado = false;
+      expect(await vm.avaliarAplicativoNaLoja(), isFalse);
     });
   });
 }

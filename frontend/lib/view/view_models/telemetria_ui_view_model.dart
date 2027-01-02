@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:url_launcher/url_launcher.dart';
+import '../../services/avaliacao_loja/orquestrador_avaliacao_loja.dart';
 import '../../services/firebase/app_logger.dart';
 import '../../services/firebase/performance_telemetria.dart';
 import '../../services/firebase/remote_config.dart';
@@ -156,6 +157,13 @@ abstract final class TelemetriaUiViewModel {
       );
     }
   }
+
+  /// Abre a loja oficial de avaliação a partir do modal Beta Aberto (`origem: 'modal_beta'`),
+  /// silenciando convites automáticos pela janela configurada (`PMA-0056`).
+  static Future<bool> abrirAvaliacaoLojaModalBeta({
+    OrquestradorAvaliacaoLoja? orquestrador,
+  }) => (orquestrador ?? OrquestradorAvaliacaoLoja.instancia)
+      .abrirLojaManualmente(origem: OrigemAvaliacaoManual.modalBeta);
 
   /// Conclui a medição pós-frame de navegação interna para um setor ou grupo do croqui [cragId].
   static void registrarNavegacaoInternaCroqui({

@@ -911,6 +911,12 @@ class Translations$comunidade$pt_BR {
 	/// pt-BR: 'Acesse o perfil com os repositórios do github.'
 	String get githubSub => 'Acesse o perfil com os repositórios do github.';
 
+	/// pt-BR: 'AVALIAR O ARESTA'
+	String get avaliarLojaTitulo => 'AVALIAR O ARESTA';
+
+	/// pt-BR: 'Deixe sua avaliação na loja para ajudar outros escaladores a descobrirem o guia.'
+	String get avaliarLojaSub => 'Deixe sua avaliação na loja para ajudar outros escaladores a descobrirem o guia.';
+
 	/// pt-BR: 'Termos de Uso e Privacidade'
 	String get termosTitulo => 'Termos de Uso e Privacidade';
 
@@ -2302,6 +2308,9 @@ class Translations$sistema$pt_BR {
 	/// pt-BR: 'Enviar Sugestão'
 	String get enviarSugestao => 'Enviar Sugestão';
 
+	/// pt-BR: 'Avaliar o Aresta na Loja'
+	String get avaliarNaLoja => 'Avaliar o Aresta na Loja';
+
 	/// pt-BR: 'Aresta Climb v{versao} (Beta Aberto)'
 	String rodapeVersaoBeta({required Object versao}) => 'Aresta Climb v${versao} (Beta Aberto)';
 
@@ -2869,6 +2878,8 @@ extension on Translations {
 			'comunidade.linkedinSub' => 'Acompanhe novidades, nosso crescimento e o lado corporativo do Aresta.',
 			'comunidade.githubTitulo' => 'GITHUB DO ARESTA',
 			'comunidade.githubSub' => 'Acesse o perfil com os repositórios do github.',
+			'comunidade.avaliarLojaTitulo' => 'AVALIAR O ARESTA',
+			'comunidade.avaliarLojaSub' => 'Deixe sua avaliação na loja para ajudar outros escaladores a descobrirem o guia.',
 			'comunidade.termosTitulo' => 'Termos de Uso e Privacidade',
 			'comunidade.termosSub' => 'Controle voluntário de riscos e diretrizes de privacidade offline.',
 			'comunidade.rodapeVersao' => ({required Object versao}) => 'Aresta Climb v${versao} • Beta Aberto',
@@ -3130,10 +3141,10 @@ extension on Translations {
 			'perfil.dialogEditarTitulo' => 'Editar Perfil',
 			'perfil.alterarFoto' => 'Alterar foto de perfil',
 			'perfil.tirarFoto' => 'Tirar foto',
-			'perfil.escolherGaleria' => 'Escolher da galeria',
-			'perfil.ajustarFotoTitulo' => 'Ajustar foto',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.escolherGaleria' => 'Escolher da galeria',
+			'perfil.ajustarFotoTitulo' => 'Ajustar foto',
 			'perfil.ajustarFotoDica' => 'Arraste e dê zoom para enquadrar no círculo',
 			'perfil.confirmarFotoBtn' => 'Usar foto',
 			'perfil.nomeAtletaLabel' => 'Nome do atleta',
@@ -3304,6 +3315,7 @@ extension on Translations {
 			'sistema.instagramOficial' => 'Instagram Oficial',
 			'sistema.comunidadeWhatsapp' => 'Comunidade no WhatsApp',
 			'sistema.enviarSugestao' => 'Enviar Sugestão',
+			'sistema.avaliarNaLoja' => 'Avaliar o Aresta na Loja',
 			'sistema.rodapeVersaoBeta' => ({required Object versao}) => 'Aresta Climb v${versao} (Beta Aberto)',
 			'sistema.atualizeParaBaixar' => 'Atualize o Aresta para voltar a baixar e sincronizar croquis.',
 			'sistema.atualizacaoRecomendada' => 'Atualização Recomendada: uma nova versão está disponível.',

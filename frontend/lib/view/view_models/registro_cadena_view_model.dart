@@ -8,6 +8,7 @@ import '../../data/modelos/tipo_ascensao.dart';
 import '../../data/modelos/tipo_escalada.dart';
 import '../../i18n/generated/strings.g.dart';
 import '../../idioma/controlador_idioma_app.dart';
+import '../../services/avaliacao_loja/orquestrador_avaliacao_loja.dart';
 import '../../services/caderneta/repositorio_caderneta.dart';
 import '../../services/comunidade/repositorio_interacoes_via.dart';
 import '../../utils/calculadora_delta_grau.dart';
@@ -71,6 +72,8 @@ class RegistroCadenaViewModel extends ChangeNotifier {
   /// Instância original da ascensão quando o formulário opera em modo de edição.
   final Cadena? cadenaOriginal;
 
+  final OrquestradorAvaliacaoLoja? _orquestradorAvaliacao;
+
   TipoAscensao _tipoAscensao;
   TipoEscalada _tipoEscalada;
   int _tentativas;
@@ -98,7 +101,9 @@ class RegistroCadenaViewModel extends ChangeNotifier {
     this.cadenaOriginal,
     RepositorioCaderneta? repositorio,
     RepositorioInteracoesVia? repositorioInteracoes,
-  }) : _tipoEscalada = tipoEscaladaPadrao,
+    OrquestradorAvaliacaoLoja? orquestradorAvaliacao,
+  }) : _orquestradorAvaliacao = orquestradorAvaliacao,
+       _tipoEscalada = tipoEscaladaPadrao,
        _tipoAscensao = tipoAscensaoPadrao,
        _tentativas = tentativasIniciais < 1 ? 1 : tentativasIniciais,
        _dataAscensao = dataAscensaoInicial ?? DateTime.now(),
@@ -140,6 +145,7 @@ class RegistroCadenaViewModel extends ChangeNotifier {
     required String nomeEscalada,
     RepositorioCaderneta? repositorio,
     RepositorioInteracoesVia? repositorioInteracoes,
+    OrquestradorAvaliacaoLoja? orquestradorAvaliacao,
   }) {
     return RegistroCadenaViewModel(
       escaladaUid: cadena.escaladaUid,
@@ -153,6 +159,7 @@ class RegistroCadenaViewModel extends ChangeNotifier {
       cadenaOriginal: cadena,
       repositorio: repositorio,
       repositorioInteracoes: repositorioInteracoes,
+      orquestradorAvaliacao: orquestradorAvaliacao,
     );
   }
 
@@ -362,6 +369,11 @@ class RegistroCadenaViewModel extends ChangeNotifier {
 
     await repositorio.salvarCadena(cadena);
 
+    if (!editando && cadena.tipoAscensao.isCadena) {
+      await (_orquestradorAvaliacao ?? OrquestradorAvaliacaoLoja.instancia)
+          .registrarNovaCadenaConcluida();
+    }
+
     if (!editando &&
         exibirContribuicaoPublica &&
         estaAutenticadoParaComunidade &&
@@ -388,5 +400,16 @@ class RegistroCadenaViewModel extends ChangeNotifier {
     }
 
     return cadena;
+  }
+
+  /// Avalia elegibilidade e aciona o convite nativo de avaliação pelo gatilho `cadena`
+  /// utilizando o contexto especial centralizado do aplicativo.
+  Future<bool> avaliarConviteLojaPosNovaCadena() {
+    final orquestrador =
+        _orquestradorAvaliacao ?? OrquestradorAvaliacaoLoja.instancia;
+    return orquestrador.avaliarEDispararSeElegivel(
+      gatilho: GatilhoAvaliacaoLoja.cadena,
+      contexto: orquestrador.construirContextoAtual(),
+    );
   }
 }

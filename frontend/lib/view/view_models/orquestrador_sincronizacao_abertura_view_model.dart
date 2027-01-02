@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../i18n/generated/strings.g.dart';
+import '../../services/avaliacao_loja/orquestrador_avaliacao_loja.dart';
 import '../../services/dataset/modelos/metadados_indice.dart';
 import '../../services/firebase/app_logger.dart';
 import '../../services/firebase/performance_telemetria.dart';
@@ -337,6 +338,7 @@ Future<ResultadoAberturaCroqui> resolverAberturaCroquiDominio(
   required String origem,
   Croqui? croquiPrecarregado,
   RegistroPrimeiraVisita? registroPrimeiraVisita,
+  OrquestradorAvaliacaoLoja? orquestradorAvaliacao,
   bool agendarResetHome = false,
   String? detalheModoAcessoForcado,
 }) async {
@@ -361,6 +363,8 @@ Future<ResultadoAberturaCroqui> resolverAberturaCroquiDominio(
     );
     datasetRepo.gerenciadorSessaoOnline.registrarCroquiOnline(id, croqui);
     datasetRepo.indexarMidiasDoCroqui(id, croqui);
+    await (orquestradorAvaliacao ?? OrquestradorAvaliacaoLoja.instancia)
+        .registrarDiaUsoCroqui();
 
     return ResultadoAberturaCroqui(
       status: StatusAberturaCroqui.sucesso,
@@ -409,6 +413,8 @@ Future<ResultadoAberturaCroqui> resolverAberturaCroquiDominio(
         stackTrace: StackTrace.current,
       );
     }
+    await (orquestradorAvaliacao ?? OrquestradorAvaliacaoLoja.instancia)
+        .registrarAtrito();
     return ResultadoAberturaCroqui(
       status: StatusAberturaCroqui.erroIntegridadeOffline,
       cragId: id,

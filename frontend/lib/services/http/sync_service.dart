@@ -12,6 +12,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../aresta_api/proto/generated/indice.pb.dart';
+import '../avaliacao_loja/orquestrador_avaliacao_loja.dart';
 import '../repositorio_dataset.dart';
 import 'armazem_artefato_sha256.dart';
 import 'cliente_http_aresta.dart';
@@ -63,6 +64,7 @@ class SyncService {
 
   final RemoteConfigService? remoteConfigService;
   final SyncDinamicoService? syncDinamicoService;
+  final OrquestradorAvaliacaoLoja? _orquestradorAvaliacao;
 
   @visibleForTesting
   Future<void> Function(
@@ -82,10 +84,12 @@ class SyncService {
     ArmazemArtefatoSha256? armazemArtefato,
     this.remoteConfigService,
     this.syncDinamicoService,
+    OrquestradorAvaliacaoLoja? orquestradorAvaliacao,
     bool registrarComoInstanciaGlobal = true,
   }) : clienteHttp = client ?? ClienteHttpAresta.instancia,
        _storage = storage ?? SyncStorage(),
        _network = network ?? SyncNetwork(client ?? ClienteHttpAresta.instancia),
+       _orquestradorAvaliacao = orquestradorAvaliacao,
        _armazemArtefato =
            armazemArtefato ??
            ArmazemArtefatoSha256(
@@ -183,6 +187,8 @@ class SyncService {
     baixarOuAtualizarSemLimparProgresso: (alvo, dir) =>
         _downloadOrUpdatePico(alvo, dir, limparProgressoAoConcluir: false),
     atualizarMetadadosPico: _updatePicoMetadata,
+    estaOffline: () => syncStatus.value == SyncStatus.offline,
+    orquestradorAvaliacao: _orquestradorAvaliacao,
   );
 
   Future<List<String>>? _activeSyncFuture;
@@ -390,6 +396,11 @@ class SyncService {
           }
           await _loadLocalIndiceAndNotify(localIndicePath);
           syncStatus.value = SyncStatus.error;
+          if (!auto) {
+            await (_orquestradorAvaliacao ??
+                    OrquestradorAvaliacaoLoja.instancia)
+                .registrarAtrito();
+          }
           TelemetryService.instance.logResultadoSincronizacao('erro');
           await registrarFimFase1('erro');
           registrarFase2Vazia(failedPicos);
@@ -462,6 +473,10 @@ class SyncService {
         datasetRepository.editorDeCroqui.indicePath(directory.path),
       );
       syncStatus.value = SyncStatus.error;
+      if (!auto && !AppLogger.isFalhaConexaoOuTimeout(e)) {
+        await (_orquestradorAvaliacao ?? OrquestradorAvaliacaoLoja.instancia)
+            .registrarAtrito();
+      }
       TelemetryService.instance.logResultadoSincronizacao('erro');
       await registrarFimFase1('erro');
       registrarFase2Vazia(failedPicos);

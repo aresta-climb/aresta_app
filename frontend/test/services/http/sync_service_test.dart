@@ -29,6 +29,8 @@ import 'package:frontend/services/http/armazem_artefato_sha256.dart';
 import 'package:frontend/services/http/buscador_indice_etag.dart';
 import 'package:frontend/services/http/sync_dinamico_service.dart';
 import 'package:frontend/services/http/sync_isolate.dart';
+import 'package:frontend/services/avaliacao_loja/armazenamento_avaliacao_loja.dart';
+import 'package:frontend/services/avaliacao_loja/orquestrador_avaliacao_loja.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import '../../fakes/app_logger_fake.dart';
@@ -5841,6 +5843,149 @@ void _executarSuiteSincronizacaoDelta() {
 
         expect(chamouBypass, isTrue);
         expect(okManual, isTrue);
+      },
+    );
+
+    test(
+      'syncIndex registra atrito apenas em erro definitivo de servidor ou exceção não-offline durante sincronização manual (!auto) e nunca em boot automático, offline ou 404 experimental',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final tempDir = await Directory.systemTemp.createTemp(
+          'sync_atrito_test_',
+        );
+        final originalPathProvider = PathProviderPlatform.instance;
+        PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
+        final editor = EditorDeCroqui();
+        final repo = DatasetRepository(editorDeCroqui: editor);
+        addTearDown(() async {
+          SyncService.baseUrlOverride = null;
+          PathProviderPlatform.instance = originalPathProvider;
+          await repo.repositorioCatalogo.fechar();
+          if (await tempDir.exists()) await tempDir.delete(recursive: true);
+        });
+
+        final agoraUtc = DateTime.utc(2026, 12, 24, 9, 0);
+        final armazenamento = ArmazenamentoAvaliacaoLoja(
+          relogioLocal: () => agoraUtc.toLocal(),
+        );
+        final orq = OrquestradorAvaliacaoLoja(
+          armazenamento: armazenamento,
+          relogioLocal: () => agoraUtc.toLocal(),
+          relogioUtc: () => agoraUtc,
+        );
+
+        var modo = '500';
+        final clienteHttp = ClienteHttpAresta.paraTestes(
+          ClienteHttpFake(
+            manipulador: (_) async {
+              if (modo == 'offline') {
+                throw const SocketException('Sem rede');
+              }
+              if (modo == '404') {
+                return http.Response('Not found', 404);
+              }
+              return http.Response('Erro servidor', 500);
+            },
+          ),
+        );
+        final servico = SyncService(
+          datasetRepository: repo,
+          storage: const SyncStorage(),
+          client: clienteHttp,
+          network: SyncNetwork(clienteHttp, Duration.zero),
+          orquestradorAvaliacao: orq,
+          registrarComoInstanciaGlobal: false,
+        );
+        SyncService.baseUrlOverride = 'http://127.0.0.1:9999';
+
+        // 1. Boot automático (auto: true) com HTTP 500 NÃO grava atrito
+        await servico.syncIndex(auto: true);
+        expect(servico.syncStatus.value, SyncStatus.error);
+        expect((await armazenamento.carregarEstado()).ultimoAtritoMs, isNull);
+
+        // 2. Sincronização manual (auto: false) offline NÃO grava atrito
+        modo = 'offline';
+        await servico.syncIndex(auto: false);
+        expect(servico.syncStatus.value, SyncStatus.offline);
+        expect((await armazenamento.carregarEstado()).ultimoAtritoMs, isNull);
+
+        // 3. Sincronização manual em modo experimental com 404 (expiração) NÃO grava atrito
+        editor.isExperimentalMode.value = true;
+        modo = '404';
+        await servico.syncIndex(auto: false);
+        expect((await armazenamento.carregarEstado()).ultimoAtritoMs, isNull);
+        editor.isExperimentalMode.value = false;
+
+        // 4. Sincronização manual (auto: false) com HTTP 500 grava atrito
+        modo = '500';
+        await servico.syncIndex(auto: false);
+        expect(servico.syncStatus.value, SyncStatus.error);
+        expect(
+          (await armazenamento.carregarEstado()).ultimoAtritoMs,
+          agoraUtc.millisecondsSinceEpoch,
+        );
+
+        // 5. Exceção inesperada não-offline no catch durante sync manual grava atrito
+        SharedPreferences.setMockInitialValues({});
+        final dirConflitoEtag = Directory('${editor.indicePath(tempDir.path)}.etag')
+          ..createSync(recursive: true);
+        expect(dirConflitoEtag.existsSync(), isTrue);
+        await servico.syncIndex(auto: false);
+        expect(servico.syncStatus.value, SyncStatus.error);
+        expect(
+          (await armazenamento.carregarEstado()).ultimoAtritoMs,
+          agoraUtc.millisecondsSinceEpoch,
+        );
+
+        // 6. downloadCrag com falha não-conectividade grava atrito quando online e omite quando syncStatus == offline
+        await dirConflitoEtag.delete(recursive: true);
+        final resumoAtrito = ResumoCroqui(
+          id: 'pico_dl_atrito',
+          nome: 'Pico DL Atrito',
+          caminhoRelativo: 'picos/pico_dl_atrito/compilado.binarypb',
+        );
+        final indiceAtrito = Indice(croquis: [resumoAtrito]);
+        var responderOfflineIndice = true;
+        final clienteDl = ClienteHttpAresta.paraTestes(
+          ClienteHttpFake(
+            manipulador: (_) async {
+              if (responderOfflineIndice) {
+                throw const SocketException('Sem rede');
+              }
+              return http.Response.bytes(indiceAtrito.writeToBuffer(), 200);
+            },
+          ),
+        );
+        final servicoDl = SyncService(
+          datasetRepository: repo,
+          storage: const SyncStorage(),
+          client: clienteDl,
+          network: SyncNetwork(clienteDl, Duration.zero),
+          orquestradorAvaliacao: orq,
+          registrarComoInstanciaGlobal: false,
+        )..executorIsolateDownload = (_, args) async {
+          args.sendPort.send(
+            DownloadIsolateResult(
+              filesToDelete: const [],
+              filesToRename: const {},
+              error: 'HTTP 500 inesperado',
+            ),
+          );
+        };
+
+        await repo.loadIndiceToMemory(indiceAtrito);
+        SharedPreferences.setMockInitialValues({});
+        responderOfflineIndice = true;
+        expect(await servicoDl.downloadCrag(resumoAtrito), isFalse);
+        expect(servicoDl.syncStatus.value, SyncStatus.offline);
+        expect((await armazenamento.carregarEstado()).ultimoAtritoMs, isNull);
+
+        responderOfflineIndice = false;
+        expect(await servicoDl.downloadCrag(resumoAtrito), isFalse);
+        expect(
+          (await armazenamento.carregarEstado()).ultimoAtritoMs,
+          agoraUtc.millisecondsSinceEpoch,
+        );
       },
     );
   });

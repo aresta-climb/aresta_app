@@ -410,6 +410,8 @@ class _Translations$comunidade$es extends Translations$comunidade$pt_BR {
 	@override String get linkedinSub => 'Sigue novedades, crecimiento y el lado institucional de Aresta.';
 	@override String get githubTitulo => 'GITHUB DE ARESTA';
 	@override String get githubSub => 'Accede al perfil con los repositorios abiertos en GitHub.';
+	@override String get avaliarLojaTitulo => 'EVALUAR ARESTA';
+	@override String get avaliarLojaSub => 'Deja tu valoración en la tienda para ayudar a otros escaladores a descubrir la guía.';
 	@override String get termosTitulo => 'Términos de Uso y Privacidad';
 	@override String get termosSub => 'Asunción voluntaria de riesgos y directrices de privacidad offline.';
 	@override String rodapeVersao({required Object versao}) => 'Aresta Climb v${versao} • Beta Abierta';
@@ -942,6 +944,7 @@ class _Translations$sistema$es extends Translations$sistema$pt_BR {
 	@override String get instagramOficial => 'Instagram Oficial';
 	@override String get comunidadeWhatsapp => 'Comunidad en WhatsApp';
 	@override String get enviarSugestao => 'Enviar Sugerencia';
+	@override String get avaliarNaLoja => 'Evaluar Aresta en la Tienda';
 	@override String rodapeVersaoBeta({required Object versao}) => 'Aresta Climb v${versao} (Beta Abierta)';
 	@override String get atualizeParaBaixar => 'Actualiza Aresta para volver a descargar y sincronizar croquis.';
 	@override String get atualizacaoRecomendada => 'Actualización Recomendada: hay una nueva versión disponible.';
@@ -1322,6 +1325,8 @@ extension on TranslationsEs {
 			'comunidade.linkedinSub' => 'Sigue novedades, crecimiento y el lado institucional de Aresta.',
 			'comunidade.githubTitulo' => 'GITHUB DE ARESTA',
 			'comunidade.githubSub' => 'Accede al perfil con los repositorios abiertos en GitHub.',
+			'comunidade.avaliarLojaTitulo' => 'EVALUAR ARESTA',
+			'comunidade.avaliarLojaSub' => 'Deja tu valoración en la tienda para ayudar a otros escaladores a descubrir la guía.',
 			'comunidade.termosTitulo' => 'Términos de Uso y Privacidad',
 			'comunidade.termosSub' => 'Asunción voluntaria de riesgos y directrices de privacidad offline.',
 			'comunidade.rodapeVersao' => ({required Object versao}) => 'Aresta Climb v${versao} • Beta Abierta',
@@ -1583,10 +1588,10 @@ extension on TranslationsEs {
 			'perfil.dialogEditarTitulo' => 'Editar Perfil',
 			'perfil.alterarFoto' => 'Cambiar foto de perfil',
 			'perfil.tirarFoto' => 'Tomar foto',
-			'perfil.escolherGaleria' => 'Elegir de la galería',
-			'perfil.ajustarFotoTitulo' => 'Ajustar foto',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.escolherGaleria' => 'Elegir de la galería',
+			'perfil.ajustarFotoTitulo' => 'Ajustar foto',
 			'perfil.ajustarFotoDica' => 'Arrastra y haz zoom para encuadrar en el círculo',
 			'perfil.confirmarFotoBtn' => 'Usar foto',
 			'perfil.nomeAtletaLabel' => 'Nombre del escalador',
@@ -1757,6 +1762,7 @@ extension on TranslationsEs {
 			'sistema.instagramOficial' => 'Instagram Oficial',
 			'sistema.comunidadeWhatsapp' => 'Comunidad en WhatsApp',
 			'sistema.enviarSugestao' => 'Enviar Sugerencia',
+			'sistema.avaliarNaLoja' => 'Evaluar Aresta en la Tienda',
 			'sistema.rodapeVersaoBeta' => ({required Object versao}) => 'Aresta Climb v${versao} (Beta Abierta)',
 			'sistema.atualizeParaBaixar' => 'Actualiza Aresta para volver a descargar y sincronizar croquis.',
 			'sistema.atualizacaoRecomendada' => 'Actualización Recomendada: hay una nueva versión disponible.',

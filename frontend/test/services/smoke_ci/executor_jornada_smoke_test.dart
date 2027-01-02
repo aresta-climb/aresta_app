@@ -27,6 +27,7 @@ import 'package:frontend/services/autenticacao/armazenamento_seguro_sessao.dart'
 import 'package:frontend/services/autenticacao/autenticador_nativo.dart';
 import 'package:frontend/services/autenticacao/cliente_supabase_autenticacao.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
+import 'package:frontend/services/avaliacao_loja/canal_avaliacao_loja.dart';
 import 'package:frontend/services/caderneta/armazenamento_local_caderneta.dart';
 import 'package:frontend/services/caderneta/cliente_cadenas_supabase.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
@@ -103,6 +104,11 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
           const MethodChannel(AutenticadorNativoCanal.nomeCanal),
+          null,
+        );
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel(CanalAvaliacaoLojaMetodo.nomeCanal),
           null,
         );
     SyncService.baseUrlOverride = null;
@@ -197,6 +203,20 @@ void main() {
     late Map<String, dynamic> relatorioServidor;
     late ServicoAutenticacao servicoAuth;
     late RepositorioCadernetaLocal repoCaderneta;
+    var chamadasSolicitarAvaliacaoNativa = 0;
+
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel(CanalAvaliacaoLojaMetodo.nomeCanal),
+          (MethodCall call) async {
+            if (call.method == 'estaEmAmbienteTeste') return true;
+            if (call.method == 'solicitarAvaliacaoNativa') {
+              chamadasSolicitarAvaliacaoNativa++;
+              return <String, dynamic>{'status': 'solicitado'};
+            }
+            return null;
+          },
+        );
 
     await tester.runAsync(() async {
       await ControladorIdiomaApp.garantirFormatacaoDatasInicializada();
@@ -394,6 +414,7 @@ void main() {
         'croqui_protobuf_aberto',
         'indice_dinamico_e_previsao_validados',
         'modo_padrao_classico_sem_clima_beta_ui',
+        'atalho_avaliar_loja_visivel_perfil_ui',
         'atalho_configuracoes_e_idioma_login_ui',
         'onboarding_otp_cancelado_sem_perfil_ui',
         'login_magic_code_otp_ui_concluido',
@@ -427,6 +448,7 @@ void main() {
     expect(servicoAuth.estaAutenticado, isTrue);
     expect(servicoAuth.obterPerfil().estaEmCarenciaExclusao, isFalse);
     expect(repoCaderneta.calcularEstatisticas().totalCadenas, greaterThanOrEqualTo(1));
+    expect(chamadasSolicitarAvaliacaoNativa, 0);
   }
 
   testWidgets(

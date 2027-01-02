@@ -7,10 +7,14 @@ import 'package:frontend/data/modelos/cadena.dart';
 import 'package:frontend/data/modelos/perfil_escalador.dart';
 import 'package:frontend/data/modelos/tipo_ascensao.dart';
 import 'package:frontend/data/modelos/tipo_escalada.dart';
+import 'package:frontend/services/avaliacao_loja/armazenamento_avaliacao_loja.dart';
+import 'package:frontend/services/avaliacao_loja/orquestrador_avaliacao_loja.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/view/view_models/registro_cadena_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fakes/canal_avaliacao_loja_fake.dart';
 import '../../fakes/fabrica_servicos_reais_teste.dart';
+import '../../fakes/telemetria_service_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -438,6 +442,78 @@ void main() {
 
         vmBoulder.definirDeltaGrau(2);
         expect(vmBoulder.grauSugerido, GrauBoulder_GrauBoulder.V2.value);
+      },
+    );
+
+    test(
+      'incrementa contagem de avaliação apenas para nova cadena concluída (ignora tentativa e edição) e dispara gatilho cadena',
+      () async {
+        var dia = DateTime(2026, 12, 10, 9, 0);
+        final armazenamento = ArmazenamentoAvaliacaoLoja(
+          relogioLocal: () => dia,
+        );
+        final canalFake = CanalAvaliacaoLojaFake();
+        final rc = criarRemoteConfigRealTeste().servico;
+        final orq = OrquestradorAvaliacaoLoja(
+          armazenamento: armazenamento,
+          remoteConfig: rc,
+          telemetria: TelemetriaServiceFake(),
+          canal: canalFake,
+          verificarOnline: () async => true,
+          obterVersaoApp: () async => '0.8.0',
+          relogioLocal: () => dia,
+          relogioUtc: () => dia.toUtc(),
+          ehIosOverride: false,
+          emAmbienteTesteOverride: false,
+        );
+        await orq.registrarDiaUsoApp();
+        dia = DateTime(2026, 12, 11, 10, 0);
+        await orq.registrarDiaUsoApp();
+
+        // 1. Tentativa nova NÃO incrementa cadenas
+        final vmTentativa = RegistroCadenaViewModel(
+          escaladaUid: 'via-t1',
+          nomeEscalada: 'Via Tentativa',
+          tipoAscensaoPadrao: TipoAscensao.tentativa,
+          repositorio: repositorio,
+          orquestradorAvaliacao: orq,
+        );
+        await vmTentativa.salvar();
+        expect((await armazenamento.carregarEstado()).totalCadenas, 0);
+
+        // 2. 1ª nova cadena incrementa para 1
+        final vmCadena1 = RegistroCadenaViewModel(
+          escaladaUid: 'via-c1',
+          nomeEscalada: 'Via Cadena 1',
+          tipoAscensaoPadrao: TipoAscensao.trabalhado,
+          repositorio: repositorio,
+          orquestradorAvaliacao: orq,
+        );
+        final salva1 = await vmCadena1.salvar();
+        expect((await armazenamento.carregarEstado()).totalCadenas, 1);
+
+        // 3. Edição da cadena existente NÃO incrementa
+        final vmEdicao = RegistroCadenaViewModel.paraEdicao(
+          cadena: salva1,
+          nomeEscalada: 'Via Cadena 1',
+          repositorio: repositorio,
+          orquestradorAvaliacao: orq,
+        );
+        await vmEdicao.salvar();
+        expect((await armazenamento.carregarEstado()).totalCadenas, 1);
+
+        // 4. 2ª nova cadena incrementa para 2 e libera disparo pelo gatilho cadena
+        final vmCadena2 = RegistroCadenaViewModel(
+          escaladaUid: 'via-c2',
+          nomeEscalada: 'Via Cadena 2',
+          tipoAscensaoPadrao: TipoAscensao.flash,
+          repositorio: repositorio,
+          orquestradorAvaliacao: orq,
+        );
+        await vmCadena2.salvar();
+        expect((await armazenamento.carregarEstado()).totalCadenas, 2);
+        expect(await vmCadena2.avaliarConviteLojaPosNovaCadena(), isTrue);
+        expect(canalFake.chamadasSolicitar, 1);
       },
     );
   });

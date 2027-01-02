@@ -579,5 +579,14 @@ void main() {
         expect(errosSentry, isEmpty);
       },
     );
+
+    test('instanciaOuNula retorna null quando singleton não foi inicializado e expõe a instância quando configurada', () {
+      RepositorioCadernetaLocal.instancia = null;
+      expect(RepositorioCadernetaLocal.instanciaOuNula, isNull);
+      RepositorioCadernetaLocal.instancia = repositorio;
+      expect(RepositorioCadernetaLocal.instanciaOuNula, same(repositorio));
+      RepositorioCadernetaLocal.instancia = null;
+      expect(RepositorioCadernetaLocal.instanciaOuNula, isNull);
+    });
   });
 }

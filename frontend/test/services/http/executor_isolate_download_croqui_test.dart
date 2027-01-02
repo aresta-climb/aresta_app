@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
+import 'package:frontend/services/avaliacao_loja/armazenamento_avaliacao_loja.dart';
+import 'package:frontend/services/avaliacao_loja/orquestrador_avaliacao_loja.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/http/executor_isolate_download_croqui.dart';
@@ -12,6 +14,7 @@ import 'package:frontend/services/http/sync_armazenamento.dart';
 import 'package:frontend/services/http/sync_isolate.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../fakes/app_logger_fake.dart';
 import '../../fakes/path_provider_platform_fake.dart';
 
@@ -194,6 +197,194 @@ void main() {
             pontoEntradaDownloadIsolate: null,
           );
       expect(updatesTempErro.hasErrors, isFalse);
+    },
+  );
+
+  test(
+    'executarDownloadManualCrag registra atrito apenas em falha definitiva não-offline e nunca em offline ou índice nulo',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('exec_atrito_test_');
+      final originalPathProvider = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = PathProviderPlatformFake(dir.path);
+      final repo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
+      addTearDown(() async {
+        PathProviderPlatform.instance = originalPathProvider;
+        await repo.repositorioCatalogo.fechar();
+        if (await dir.exists()) await dir.delete(recursive: true);
+      });
+
+      final agoraUtc = DateTime.utc(2026, 12, 23, 10, 0);
+      final armazenamento = ArmazenamentoAvaliacaoLoja(
+        relogioLocal: () => agoraUtc.toLocal(),
+      );
+      final orq = OrquestradorAvaliacaoLoja(
+        armazenamento: armazenamento,
+        relogioLocal: () => agoraUtc.toLocal(),
+        relogioUtc: () => agoraUtc,
+      );
+      final progresso = ValueNotifier<Map<String, double>>({});
+      final diag =
+          <String, ({bool divergenciaIntegridade, bool falhaConectividade})>{};
+      final resumo = ResumoCroqui(
+        id: 'cipo',
+        caminhoRelativo: 'picos/cipo/compilado.binarypb',
+      );
+
+      // 1. Offline puro com indiceData == null NÃO grava atrito
+      SharedPreferences.setMockInitialValues({});
+      repo.indiceData.value = null;
+      await ExecutorIsolateDownloadCroqui.executarDownloadManualCrag(
+        resumo: resumo,
+        antesDeIniciar: null,
+        datasetRepository: repo,
+        storage: const SyncStorage(),
+        syncDinamicoService: null,
+        downloadingCrags: progresso,
+        atualizacoesFase2PorPico: {},
+        picosAguardandoFase2: {},
+        diagnosticoDownloadManualPorPico: diag,
+        isNetworkDisabled: () async => false,
+        sincronizarIndiceManual: ({required forceBypassCache}) async =>
+            const [],
+        estaFase2EmAndamento: () => false,
+        atualizarIndiceBypassEmMemoria: () async {},
+        baixarOuAtualizarSemLimparProgresso: (_, _) async =>
+            AgregadorAtualizacoesSync()..hasErrors = true,
+        atualizarMetadadosPico: (_, _) async {},
+        estaOffline: () => false,
+        orquestradorAvaliacao: orq,
+      );
+      expect((await armazenamento.carregarEstado()).ultimoAtritoMs, isNull);
+
+      // 2. Falha de conectividade ou SyncStatus.offline NÃO grava atrito
+      repo.indiceData.value = Indice(croquis: [resumo]);
+      await ExecutorIsolateDownloadCroqui.executarDownloadManualCrag(
+        resumo: resumo,
+        antesDeIniciar: null,
+        datasetRepository: repo,
+        storage: const SyncStorage(),
+        syncDinamicoService: null,
+        downloadingCrags: progresso,
+        atualizacoesFase2PorPico: {},
+        picosAguardandoFase2: {},
+        diagnosticoDownloadManualPorPico: diag,
+        isNetworkDisabled: () async => false,
+        sincronizarIndiceManual: ({required forceBypassCache}) async =>
+            const [],
+        estaFase2EmAndamento: () => false,
+        atualizarIndiceBypassEmMemoria: () async {},
+        baixarOuAtualizarSemLimparProgresso: (_, _) async =>
+            AgregadorAtualizacoesSync()
+              ..hasErrors = true
+              ..teveFalhaConectividade = true,
+        atualizarMetadadosPico: (_, _) async {},
+        estaOffline: () => false,
+        orquestradorAvaliacao: orq,
+      );
+      expect((await armazenamento.carregarEstado()).ultimoAtritoMs, isNull);
+
+      await ExecutorIsolateDownloadCroqui.executarDownloadManualCrag(
+        resumo: resumo,
+        antesDeIniciar: null,
+        datasetRepository: repo,
+        storage: const SyncStorage(),
+        syncDinamicoService: null,
+        downloadingCrags: progresso,
+        atualizacoesFase2PorPico: {},
+        picosAguardandoFase2: {},
+        diagnosticoDownloadManualPorPico: diag,
+        isNetworkDisabled: () async => false,
+        sincronizarIndiceManual: ({required forceBypassCache}) async =>
+            const [],
+        estaFase2EmAndamento: () => false,
+        atualizarIndiceBypassEmMemoria: () async {},
+        baixarOuAtualizarSemLimparProgresso: (_, _) async =>
+            AgregadorAtualizacoesSync()..hasErrors = true,
+        atualizarMetadadosPico: (_, _) async {},
+        estaOffline: () => true,
+        orquestradorAvaliacao: orq,
+      );
+      expect((await armazenamento.carregarEstado()).ultimoAtritoMs, isNull);
+
+      // 3. Divergência de integridade definitiva grava atrito
+      await ExecutorIsolateDownloadCroqui.executarDownloadManualCrag(
+        resumo: resumo,
+        antesDeIniciar: null,
+        datasetRepository: repo,
+        storage: const SyncStorage(),
+        syncDinamicoService: null,
+        downloadingCrags: progresso,
+        atualizacoesFase2PorPico: {},
+        picosAguardandoFase2: {},
+        diagnosticoDownloadManualPorPico: diag,
+        isNetworkDisabled: () async => false,
+        sincronizarIndiceManual: ({required forceBypassCache}) async =>
+            const [],
+        estaFase2EmAndamento: () => false,
+        atualizarIndiceBypassEmMemoria: () async {},
+        baixarOuAtualizarSemLimparProgresso: (_, _) async =>
+            AgregadorAtualizacoesSync()
+              ..hasErrors = true
+              ..teveDivergenciaIntegridade = true,
+        atualizarMetadadosPico: (_, _) async {},
+        estaOffline: () => false,
+        orquestradorAvaliacao: orq,
+      );
+      expect(
+        (await armazenamento.carregarEstado()).ultimoAtritoMs,
+        agoraUtc.millisecondsSinceEpoch,
+      );
+
+      // 4. Exceção inesperada não-offline no catch grava atrito; SocketException não grava
+      SharedPreferences.setMockInitialValues({});
+      await ExecutorIsolateDownloadCroqui.executarDownloadManualCrag(
+        resumo: resumo,
+        antesDeIniciar: () async => throw const SocketException('offline'),
+        datasetRepository: repo,
+        storage: const SyncStorage(),
+        syncDinamicoService: null,
+        downloadingCrags: progresso,
+        atualizacoesFase2PorPico: {},
+        picosAguardandoFase2: {},
+        diagnosticoDownloadManualPorPico: diag,
+        isNetworkDisabled: () async => false,
+        sincronizarIndiceManual: ({required forceBypassCache}) async =>
+            const [],
+        estaFase2EmAndamento: () => false,
+        atualizarIndiceBypassEmMemoria: () async {},
+        baixarOuAtualizarSemLimparProgresso: (_, _) async =>
+            AgregadorAtualizacoesSync(),
+        atualizarMetadadosPico: (_, _) async {},
+        estaOffline: () => false,
+        orquestradorAvaliacao: orq,
+      );
+      expect((await armazenamento.carregarEstado()).ultimoAtritoMs, isNull);
+
+      await ExecutorIsolateDownloadCroqui.executarDownloadManualCrag(
+        resumo: resumo,
+        antesDeIniciar: () async => throw StateError('erro_disco_interno'),
+        datasetRepository: repo,
+        storage: const SyncStorage(),
+        syncDinamicoService: null,
+        downloadingCrags: progresso,
+        atualizacoesFase2PorPico: {},
+        picosAguardandoFase2: {},
+        diagnosticoDownloadManualPorPico: diag,
+        isNetworkDisabled: () async => false,
+        sincronizarIndiceManual: ({required forceBypassCache}) async =>
+            const [],
+        estaFase2EmAndamento: () => false,
+        atualizarIndiceBypassEmMemoria: () async {},
+        baixarOuAtualizarSemLimparProgresso: (_, _) async =>
+            AgregadorAtualizacoesSync(),
+        atualizarMetadadosPico: (_, _) async {},
+        estaOffline: () => false,
+        orquestradorAvaliacao: orq,
+      );
+      expect(
+        (await armazenamento.carregarEstado()).ultimoAtritoMs,
+        agoraUtc.millisecondsSinceEpoch,
+      );
     },
   );
 }

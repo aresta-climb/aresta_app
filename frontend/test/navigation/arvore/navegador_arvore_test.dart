@@ -223,5 +223,111 @@ void main() {
         expect(controller.currentNode, isA<HomeNode>());
       },
     );
+
+    test(
+      'rastreia TransicaoNavegacaoArvore diferenciando retorno calmo de croqui (incluindo ViaNode), saída com Guardião e navegação interna',
+      () {
+        const home = HomeNode();
+        const browse = BrowseNode(home);
+        const perfil = PerfilNode(home);
+        const meusCroquis = MeusCroquisNode(home);
+        const picoA = PicoNode(cragId: 'pico_a', parent: browse);
+        const setorA = SetorNode(
+          cragId: 'pico_a',
+          setorNome: 'Setor 1',
+          parent: picoA,
+        );
+        const viaCaderneta = ViaNode(
+          cragId: 'pico_cad',
+          setorNome: 'Setor Cad',
+          escaladaNome: 'Via Cad',
+          parent: CadernetaNode(perfil),
+        );
+
+        final controller = TreeNavigationController(
+          estadoInicial: const ArvoreNavegacao(noAtual: home),
+        );
+        expect(controller.consumirUltimaTransicao(), isNull);
+
+        // 1. Navegação entre telas raiz não é retorno de croqui
+        controller.navigateTo(browse);
+        final tRaiz = controller.consumirUltimaTransicao();
+        expect(tRaiz, isNotNull);
+        expect(tRaiz!.ehRetornoDeCroquiParaRaiz, isFalse);
+        expect(tRaiz.interceptadaPorGuardiao, isFalse);
+        expect(controller.consumirUltimaTransicao(), isNull);
+
+        // 2. Navegação interna dentro do croqui não é retorno de croqui
+        controller.navigateTo(picoA);
+        expect(
+          controller.consumirUltimaTransicao()!.ehRetornoDeCroquiParaRaiz,
+          isFalse,
+        );
+        controller.navigateTo(setorA);
+        expect(
+          controller.consumirUltimaTransicao()!.ehRetornoDeCroquiParaRaiz,
+          isFalse,
+        );
+        expect(controller.goBack(), isTrue);
+        expect(
+          controller.consumirUltimaTransicao()!.ehRetornoDeCroquiParaRaiz,
+          isFalse,
+        );
+
+        // 3. Saída direta do croqui para BrowseNode (goBack) é retorno calmo
+        expect(controller.goBack(), isTrue);
+        final tCalmoBrowse = controller.consumirUltimaTransicao();
+        expect(tCalmoBrowse, isNotNull);
+        expect(tCalmoBrowse!.ehRetornoDeCroquiParaRaiz, isTrue);
+        expect(tCalmoBrowse.interceptadaPorGuardiao, isFalse);
+
+        // 4. Saída de ViaNode (com cragIdAssociado) para PerfilNode ou MeusCroquisNode também é retorno calmo
+        controller.navigateTo(viaCaderneta);
+        controller.consumirUltimaTransicao();
+        controller.navigateTo(perfil);
+        final tViaPerfil = controller.consumirUltimaTransicao();
+        expect(tViaPerfil!.ehRetornoDeCroquiParaRaiz, isTrue);
+        expect(tViaPerfil.interceptadaPorGuardiao, isFalse);
+
+        controller.navigateTo(picoA);
+        controller.consumirUltimaTransicao();
+        controller.navigateTo(meusCroquis);
+        final tMeusCroquis = controller.consumirUltimaTransicao();
+        expect(tMeusCroquis!.ehRetornoDeCroquiParaRaiz, isTrue);
+        expect(tMeusCroquis.interceptadaPorGuardiao, isFalse);
+
+        // 5. Saída do croqui para tela não-raiz (SettingsNode) não é retorno para raiz
+        controller.navigateTo(picoA);
+        controller.consumirUltimaTransicao();
+        controller.navigateTo(const SettingsNode(perfil));
+        expect(
+          controller.consumirUltimaTransicao()!.ehRetornoDeCroquiParaRaiz,
+          isFalse,
+        );
+
+        // 6. Saída interceptada pelo Guardião de Saída (goBack e goHome) marca interceptadaPorGuardiao: true
+        controller.navigateTo(picoA);
+        controller.consumirUltimaTransicao();
+        VoidCallback? prosseguirPendente;
+        controller.registrarInterceptadorSaida(picoA, (prosseguir) {
+          prosseguirPendente = prosseguir;
+          return true;
+        });
+        controller.goHome();
+        expect(controller.consumirUltimaTransicao(), isNull);
+        prosseguirPendente!();
+        final tGuardiaoHome = controller.consumirUltimaTransicao();
+        expect(tGuardiaoHome, isNotNull);
+        expect(tGuardiaoHome!.destino, isA<HomeNode>());
+        expect(tGuardiaoHome.ehRetornoDeCroquiParaRaiz, isTrue);
+        expect(tGuardiaoHome.interceptadaPorGuardiao, isTrue);
+
+        // 7. podarNoInvalido não gera transição de retorno calmo
+        controller.navigateTo(picoA);
+        controller.consumirUltimaTransicao();
+        controller.podarNoInvalido(cragId: 'pico_a');
+        expect(controller.consumirUltimaTransicao(), isNull);
+      },
+    );
   });
 }

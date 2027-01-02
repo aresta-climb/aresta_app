@@ -9,6 +9,8 @@ import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
+import 'package:frontend/services/avaliacao_loja/canal_avaliacao_loja.dart';
+import 'package:frontend/services/avaliacao_loja/orquestrador_avaliacao_loja.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/clima/servico_clima_altimetria.dart';
 import 'package:frontend/services/comunidade/repositorio_interacoes_via.dart';
@@ -76,6 +78,8 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
     RepositorioInteracoesViaMemoria.instancia = null;
     ServicoClimaAltimetria.instancia = null;
     GerenciadorNotificacaoDownload.instancia = null;
+    OrquestradorAvaliacaoLoja.redefinirParaTestes();
+    CanalAvaliacaoLojaMetodo.redefinirParaTestes();
     ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
     ControladorExploracaoClimaBeta.instancia.restaurarPadraoEmMemoria();
   });

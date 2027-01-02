@@ -494,6 +494,16 @@ Widget buildSecaoAplicativoComunidadeHub({
             ),
           ),
           const SizedBox(height: 12),
+          buildActionCard(
+            context,
+            key: const Key('item_comunidade_avaliar_loja'),
+            title: context.textos.comunidade.avaliarLojaTitulo,
+            subtitle: context.textos.comunidade.avaliarLojaSub,
+            iconData: Icons.star_outline_rounded,
+            iconBgColor: AppColors.brandColor,
+            onTap: () => acionarAvaliacaoLojaComunidade(context, vm),
+          ),
+          const SizedBox(height: 12),
           buildTermsCard(
             context,
             key: const Key('item_comunidade_termos'),
@@ -504,6 +514,22 @@ Widget buildSecaoAplicativoComunidadeHub({
       );
     },
   );
+}
+
+/// Aciona a abertura da loja oficial a partir da Seção 2 do Hub de Perfil (`PMA-0056`),
+/// exibindo aviso visual discreto caso o sistema operacional recuse todos os destinos.
+Future<void> acionarAvaliacaoLojaComunidade(
+  BuildContext context,
+  ComunidadeViewModel comunidadeViewModel,
+) async {
+  final abriu = await comunidadeViewModel.avaliarAplicativoNaLoja();
+  if (!abriu && context.mounted) {
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(content: Text(context.textos.comum.erroAbrirLink)),
+      );
+  }
 }
 
 /// Constrói um item de menu individual em estilo de cartão arredondado com chevron.

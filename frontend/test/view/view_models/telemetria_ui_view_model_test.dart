@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/services/avaliacao_loja/orquestrador_avaliacao_loja.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/remote_config.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
@@ -209,5 +210,27 @@ void main() {
       isFalse,
     );
     expect(logger.recordedErrors.length, greaterThanOrEqualTo(6));
+  });
+
+  test('abrirAvaliacaoLojaModalBeta delega ao OrquestradorAvaliacaoLoja com origem modal_beta', () async {
+    final orq = OrquestradorAvaliacaoLoja(
+      telemetria: telemetria,
+      ehIosOverride: false,
+    );
+    expect(
+      await TelemetriaUiViewModel.abrirAvaliacaoLojaModalBeta(
+        orquestrador: orq,
+      ),
+      isTrue,
+    );
+    expect(
+      telemetria.recordedParams['acao_avaliacao_loja'],
+      {
+        'acao': 'abrir_loja_manual',
+        'origem': 'modal_beta',
+        'plataforma': 'android',
+        'sucesso': 'true',
+      },
+    );
   });
 }

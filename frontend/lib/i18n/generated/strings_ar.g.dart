@@ -462,6 +462,8 @@ class _Translations$comunidade$ar extends Translations$comunidade$pt_BR {
 	@override String get linkedinSub => 'تابع الأخبار ونمونا والتحديثات المؤسسية لمشروع Aresta.';
 	@override String get githubTitulo => 'مستودعات GitHub لـ Aresta';
 	@override String get githubSub => 'تصفح مستودعاتنا مفتوحة المصدر على GitHub.';
+	@override String get avaliarLojaTitulo => 'قيّم Aresta';
+	@override String get avaliarLojaSub => 'شارك تقييمك في المتجر لمساعدة متسلقين آخرين على اكتشاف الدليل.';
 	@override String get termosTitulo => 'شروط الاستخدام والخصوصية';
 	@override String get termosSub => 'تحمّل مخاطر التسلق في الطبيعة وإرشادات الخصوصية دون اتصال.';
 	@override String rodapeVersao({required Object versao}) => 'Aresta Climb v${versao} • نسخة تجريبية مفتوحة';
@@ -998,6 +1000,7 @@ class _Translations$sistema$ar extends Translations$sistema$pt_BR {
 	@override String get instagramOficial => 'حساب Instagram الرسمي';
 	@override String get comunidadeWhatsapp => 'مجتمع WhatsApp';
 	@override String get enviarSugestao => 'إرسال اقتراح';
+	@override String get avaliarNaLoja => 'قيّم Aresta في المتجر';
 	@override String rodapeVersaoBeta({required Object versao}) => 'Aresta Climb v${versao} (نسخة تجريبية مفتوحة)';
 	@override String get atualizeParaBaixar => 'حدّث Aresta لمواصلة تنزيل ومزامنة مخططات التسلق.';
 	@override String get atualizacaoRecomendada => 'تحديث مُوصى به: يتوفر إصدار جديد.';
@@ -1378,6 +1381,8 @@ extension on TranslationsAr {
 			'comunidade.linkedinSub' => 'تابع الأخبار ونمونا والتحديثات المؤسسية لمشروع Aresta.',
 			'comunidade.githubTitulo' => 'مستودعات GitHub لـ Aresta',
 			'comunidade.githubSub' => 'تصفح مستودعاتنا مفتوحة المصدر على GitHub.',
+			'comunidade.avaliarLojaTitulo' => 'قيّم Aresta',
+			'comunidade.avaliarLojaSub' => 'شارك تقييمك في المتجر لمساعدة متسلقين آخرين على اكتشاف الدليل.',
 			'comunidade.termosTitulo' => 'شروط الاستخدام والخصوصية',
 			'comunidade.termosSub' => 'تحمّل مخاطر التسلق في الطبيعة وإرشادات الخصوصية دون اتصال.',
 			'comunidade.rodapeVersao' => ({required Object versao}) => 'Aresta Climb v${versao} • نسخة تجريبية مفتوحة',
@@ -1639,10 +1644,10 @@ extension on TranslationsAr {
 			'perfil.dialogEditarTitulo' => 'تعديل الملف الشخصي',
 			'perfil.alterarFoto' => 'تغيير صورة الملف الشخصي',
 			'perfil.tirarFoto' => 'التقاط صورة',
-			'perfil.escolherGaleria' => 'الاختيار من المعرض',
-			'perfil.ajustarFotoTitulo' => 'ضبط الصورة',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.escolherGaleria' => 'الاختيار من المعرض',
+			'perfil.ajustarFotoTitulo' => 'ضبط الصورة',
 			'perfil.ajustarFotoDica' => 'اسحب وكبّر الصورة لضبطها داخل الدائرة',
 			'perfil.confirmarFotoBtn' => 'استخدام الصورة',
 			'perfil.nomeAtletaLabel' => 'اسم المتسلق',
@@ -1813,6 +1818,7 @@ extension on TranslationsAr {
 			'sistema.instagramOficial' => 'حساب Instagram الرسمي',
 			'sistema.comunidadeWhatsapp' => 'مجتمع WhatsApp',
 			'sistema.enviarSugestao' => 'إرسال اقتراح',
+			'sistema.avaliarNaLoja' => 'قيّم Aresta في المتجر',
 			'sistema.rodapeVersaoBeta' => ({required Object versao}) => 'Aresta Climb v${versao} (نسخة تجريبية مفتوحة)',
 			'sistema.atualizeParaBaixar' => 'حدّث Aresta لمواصلة تنزيل ومزامنة مخططات التسلق.',
 			'sistema.atualizacaoRecomendada' => 'تحديث مُوصى به: يتوفر إصدار جديد.',

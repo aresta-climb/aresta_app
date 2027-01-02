@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../data/modelos/traducao_croqui.dart';
+import '../avaliacao_loja/orquestrador_avaliacao_loja.dart';
 import '../firebase/app_logger.dart';
 import '../dataset/sessao_online/gerenciador_sessao_online.dart';
 import '../dataset/normalizador_croqui.dart';
@@ -41,6 +42,7 @@ class ServicoCroquiOnline {
   final bool Function(String picoId)? _verificarPicoBaixado;
   final bool Function()? _verificarLiveReloadAtivo;
   final void Function(String picoId, Croqui croqui)? _aoAtualizarCroqui;
+  final OrquestradorAvaliacaoLoja? _orquestradorAvaliacao;
   final List<Duration> _timeoutsTentativas;
   final Duration _intervaloEntreTentativas;
 
@@ -54,6 +56,7 @@ class ServicoCroquiOnline {
     bool Function(String picoId)? verificarPicoBaixado,
     bool Function()? verificarLiveReloadAtivo,
     void Function(String picoId, Croqui croqui)? aoAtualizarCroqui,
+    OrquestradorAvaliacaoLoja? orquestradorAvaliacao,
     List<Duration> timeoutsTentativas = padraoTimeoutsTentativas,
     Duration intervaloEntreTentativas = padraoIntervaloEntreTentativas,
   })  : _client = client ?? ClienteHttpAresta.instancia,
@@ -63,6 +66,7 @@ class ServicoCroquiOnline {
         _verificarPicoBaixado = verificarPicoBaixado,
         _verificarLiveReloadAtivo = verificarLiveReloadAtivo,
         _aoAtualizarCroqui = aoAtualizarCroqui,
+        _orquestradorAvaliacao = orquestradorAvaliacao,
         _timeoutsTentativas = timeoutsTentativas,
         _intervaloEntreTentativas = intervaloEntreTentativas;
 
@@ -89,6 +93,7 @@ class ServicoCroquiOnline {
     required String picoId,
     String? checksumSha256,
   }) async {
+    var teveFalhaDefinitivaNaoOffline = false;
     try {
       final slugPico = ValidadorCaminhoConfinado.validarSlugPico(picoId);
       String? hashEfetivo = checksumSha256;
@@ -169,6 +174,9 @@ class ServicoCroquiOnline {
         );
         return croqui;
       } else {
+        if (!AppLogger.isFalhaConexaoOuTimeout(response.statusCode)) {
+          teveFalhaDefinitivaNaoOffline = true;
+        }
         AppLogger.instance.logFalhaSyncOuDownload(
           '[ServicoCroquiOnline] Falha ao carregar croqui online $picoId. Status: ${response.statusCode}',
           error: response.statusCode,
@@ -176,13 +184,21 @@ class ServicoCroquiOnline {
         );
       }
     } catch (e, stackTrace) {
+      if (!AppLogger.isFalhaConexaoOuTimeout(e)) {
+        teveFalhaDefinitivaNaoOffline = true;
+      }
       AppLogger.instance.logFalhaSyncOuDownload(
         '[ServicoCroquiOnline] Erro de rede ao carregar croqui $picoId',
         error: e,
         stackTrace: stackTrace,
       );
     }
-    return await _carregarVersaoAnteriorDoCacheVolatil(picoId);
+    final resgatado = await _carregarVersaoAnteriorDoCacheVolatil(picoId);
+    if (resgatado == null && teveFalhaDefinitivaNaoOffline) {
+      await (_orquestradorAvaliacao ?? OrquestradorAvaliacaoLoja.instancia)
+          .registrarAtrito();
+    }
+    return resgatado;
   }
 
   /// Executa o GET HTTP com até `[_timeoutsTentativas.length]` tentativas escalonadas,

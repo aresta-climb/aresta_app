@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
+import 'package:frontend/services/avaliacao_loja/armazenamento_avaliacao_loja.dart';
+import 'package:frontend/services/avaliacao_loja/orquestrador_avaliacao_loja.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/performance_telemetria.dart';
 import 'package:frontend/services/firebase/registro_primeira_visita.dart';
@@ -421,6 +423,64 @@ void main() {
         (await executarSincronizacaoManualPorFonte(repo, sync)).ehNeutro,
         isTrue,
       );
+    });
+
+    test('resolverAberturaCroquiDominio registra dia de uso de croqui no sucesso e atrito apenas em erroIntegridadeOffline', () async {
+      SharedPreferences.setMockInitialValues({});
+      final diaFixo = DateTime(2026, 12, 15, 11, 0);
+      final armazenamento = ArmazenamentoAvaliacaoLoja(
+        relogioLocal: () => diaFixo,
+      );
+      final orq = OrquestradorAvaliacaoLoja(
+        armazenamento: armazenamento,
+        relogioLocal: () => diaFixo,
+        relogioUtc: () => diaFixo.toUtc(),
+      );
+
+      final croquiValido = Croqui(
+        id: 'pico_ok',
+        nome: 'Pico OK',
+        picos: [Pico(nome: 'Pico OK')],
+      );
+      final resOk = await resolverAberturaCroquiDominio(
+        repo,
+        'pico_ok',
+        origem: 'home',
+        croquiPrecarregado: croquiValido,
+        orquestradorAvaliacao: orq,
+      );
+      expect(resOk.sucesso, isTrue);
+      await resOk.concluirTelemetriaPosNavegacao?.call();
+
+      var estado = await armazenamento.carregarEstado();
+      expect(estado.diasUsoCroqui, ['2026-12-15']);
+      expect(estado.ultimoAtritoMs, isNull);
+
+      // Indisponível online (sem conexão) não grava atrito
+      final resOnlineIndisponivel = await resolverAberturaCroquiDominio(
+        repo,
+        'pico_nao_baixado_offline',
+        origem: 'home',
+        orquestradorAvaliacao: orq,
+      );
+      expect(
+        resOnlineIndisponivel.status,
+        StatusAberturaCroqui.indisponivelOnline,
+      );
+      estado = await armazenamento.carregarEstado();
+      expect(estado.ultimoAtritoMs, isNull);
+
+      // Erro definitivo de integridade offline grava atrito
+      final resErroOffline = await resolverAberturaCroquiDominio(
+        repo,
+        'pico_corrompido',
+        origem: 'meus_croquis',
+        detalheModoAcessoForcado: 'offline',
+        orquestradorAvaliacao: orq,
+      );
+      expect(resErroOffline.status, StatusAberturaCroqui.erroIntegridadeOffline);
+      estado = await armazenamento.carregarEstado();
+      expect(estado.ultimoAtritoMs, isNotNull);
     });
   });
 }

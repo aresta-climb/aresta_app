@@ -15,6 +15,8 @@ import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
 import 'package:frontend/pages/caderneta.dart';
 import 'package:frontend/pages/hub_perfil_caderneta.dart';
+import 'package:frontend/services/avaliacao_loja/armazenamento_avaliacao_loja.dart';
+import 'package:frontend/services/avaliacao_loja/resolvedor_url_loja.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
@@ -924,6 +926,66 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Tonico Hub'), findsOneWidget);
         expect(authFake.obterPerfil().precisaCompletarPerfil, isFalse);
+      },
+    );
+
+    testWidgets(
+      'cartão Avaliar o Aresta na Seção 2 grava silêncio manual de 365 dias com fallback HTTPS e renderiza sem overflow em 320 dp RTL árabe',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 568);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        launcherFake.aoAbrirUrl = (url, _) async =>
+            url == ResolvedorUrlLoja.urlPlayStoreHttpsAndroid;
+
+        await tester.pumpWidget(criarHubWidget());
+        await tester.pumpAndSettle();
+
+        final cartaoAvaliar = find.byKey(
+          const Key('item_comunidade_avaliar_loja'),
+        );
+        await tester.ensureVisible(cartaoAvaliar);
+        await tester.tap(cartaoAvaliar);
+        await tester.pumpAndSettle();
+
+        expect(launcherFake.urlsAbertas, [
+          ResolvedorUrlLoja.urlPlayStoreMarketAndroid,
+          ResolvedorUrlLoja.urlPlayStoreHttpsAndroid,
+        ]);
+        expect(
+          telemetriaFake.recordedParams['acao_avaliacao_loja'],
+          {
+            'acao': 'abrir_loja_manual',
+            'origem': 'comunidade',
+            'plataforma': 'android',
+            'sucesso': 'true',
+          },
+        );
+        final estado = await ArmazenamentoAvaliacaoLoja().carregarEstado();
+        expect(estado.ultimoCliqueManualMs, isNotNull);
+
+        // Renderiza em 320 dp no idioma árabe (RTL) sem overflow
+        await ControladorIdiomaApp.instancia.definirIdioma(IdiomaApp.arabe);
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: IdiomaApp.arabe.locale,
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: Directionality(
+              textDirection: TextDirection.rtl,
+              child: HubPerfilCadernetaPage(
+                viewModel: HubPerfilCadernetaViewModel(repositorio: repositorio),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const Key('item_comunidade_avaliar_loja')), findsOneWidget);
       },
     );
   });

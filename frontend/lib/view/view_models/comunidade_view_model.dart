@@ -4,6 +4,7 @@
 import 'package:flutter/foundation.dart';
 import '../../i18n/generated/strings.g.dart';
 import '../../idioma/controlador_idioma_app.dart';
+import '../../services/avaliacao_loja/orquestrador_avaliacao_loja.dart';
 import '../../services/firebase/remote_config.dart';
 import '../function_library/comunidade_functions.dart';
 
@@ -43,6 +44,7 @@ class ComunidadeViewModel extends ChangeNotifier {
   final ItemCanalComunidade? _instagramCustomizado;
   final ItemCanalComunidade? _githubCustomizado;
   final RemoteConfigService? _servico;
+  final OrquestradorAvaliacaoLoja? _orquestradorAvaliacao;
   bool _descartado = false;
 
   /// Indica se este ViewModel já teve seus recursos liberados via [dispose].
@@ -54,17 +56,25 @@ class ComunidadeViewModel extends ChangeNotifier {
     ItemCanalComunidade? instagram,
     ItemCanalComunidade? github,
     RemoteConfigService? servico,
+    OrquestradorAvaliacaoLoja? orquestradorAvaliacao,
   })  : _whatsappCustomizado = whatsapp,
         _instagramCustomizado = instagram,
         _githubCustomizado = github,
-        _servico = servico {
+        _servico = servico,
+        _orquestradorAvaliacao = orquestradorAvaliacao {
     ControladorIdiomaApp.instancia.notificadorIdioma.addListener(_aoAtualizar);
     _servico?.addListener(_aoAtualizar);
   }
 
   /// Cria uma instância padrão reativa conectada ao [RemoteConfigService].
-  factory ComunidadeViewModel.doServico({RemoteConfigService? servico}) {
-    return ComunidadeViewModel(servico: servico ?? RemoteConfigService.instance);
+  factory ComunidadeViewModel.doServico({
+    RemoteConfigService? servico,
+    OrquestradorAvaliacaoLoja? orquestradorAvaliacao,
+  }) {
+    return ComunidadeViewModel(
+      servico: servico ?? RemoteConfigService.instance,
+      orquestradorAvaliacao: orquestradorAvaliacao,
+    );
   }
 
   void _aoAtualizar() {
@@ -114,4 +124,10 @@ class ComunidadeViewModel extends ChangeNotifier {
         url: 'https://github.com/aresta-climb',
         rotulo: 'GitHub',
       );
+
+  /// Aciona o atalho passivo da Camada 1 (`origem: 'comunidade'`) abrindo a loja oficial
+  /// e silenciando convites automáticos de avaliação pela janela configurada (`PMA-0056`).
+  Future<bool> avaliarAplicativoNaLoja() =>
+      (_orquestradorAvaliacao ?? OrquestradorAvaliacaoLoja.instancia)
+          .abrirLojaManualmente(origem: OrigemAvaliacaoManual.comunidade);
 }

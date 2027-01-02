@@ -10,6 +10,9 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import 'package:frontend/application_managers/feedback/caso_uso_enviar_feedback.dart';
 import 'package:frontend/application_managers/feedback/orquestrador_feedback.dart';
+import 'package:frontend/idioma/controlador_idioma_app.dart';
+import 'package:frontend/services/avaliacao_loja/armazenamento_avaliacao_loja.dart';
+import 'package:frontend/services/avaliacao_loja/resolvedor_url_loja.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:feedback/feedback.dart';
@@ -401,6 +404,109 @@ void main() {
       expect(feedbackParams['acao'], 'abrir_feedback');
       expect(feedbackParams['origem'], 'modal_beta');
       expect(feedbackParams['tem_croqui'], 'false');
+    });
+
+    testWidgets('botão Avaliar o Aresta na Loja executa callback customizado, abre loja com origem modal_beta mantendo modal aberto e renderiza em 320 dp RTL árabe', (tester) async {
+      var callbackExecutado = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Theme(
+            data: ThemeData(extensions: const [AppColors.dark]),
+            child: Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: ElevatedButton(
+                    onPressed: () {
+                      exibirModalBetaAberto(
+                        context,
+                        onAvaliarLoja: () => callbackExecutado = true,
+                      );
+                    },
+                    child: const Text('Abrir Modal Custom'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Abrir Modal Custom'));
+      await tester.pumpAndSettle();
+
+      final botaoAvaliar = find.byKey(const Key('btn_avaliar_loja_modal_beta'));
+      expect(botaoAvaliar, findsOneWidget);
+      await tester.ensureVisible(botaoAvaliar);
+      await tester.pumpAndSettle();
+      await tester.tap(botaoAvaliar);
+      await tester.pumpAndSettle();
+      expect(callbackExecutado, isTrue);
+      expect(find.byType(ModalBetaAberto), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('btn_fechar_modal_beta_aberto')));
+      await tester.pumpAndSettle();
+
+      // Fluxo padrão com fallback HTTPS no Android + SnackBar quando SO recusa
+      mockLauncher.aoAbrirUrl = (url, _) async =>
+          url == ResolvedorUrlLoja.urlPlayStoreHttpsAndroid;
+      await tester.pumpWidget(criarWidgetTeste());
+      await tester.tap(find.text('Abrir Modal'));
+      await tester.pumpAndSettle();
+
+      mockTelemetry.clear();
+      await tester.ensureVisible(botaoAvaliar);
+      await tester.pumpAndSettle();
+      await tester.tap(botaoAvaliar);
+      await tester.pumpAndSettle();
+      expect(find.byType(ModalBetaAberto), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(mockLauncher.urlsAbertas, [
+        ResolvedorUrlLoja.urlPlayStoreMarketAndroid,
+        ResolvedorUrlLoja.urlPlayStoreHttpsAndroid,
+      ]);
+      expect(
+        mockTelemetry.recordedParams['acao_avaliacao_loja'],
+        {
+          'acao': 'abrir_loja_manual',
+          'origem': 'modal_beta',
+          'plataforma': 'android',
+          'sucesso': 'true',
+        },
+      );
+      final estado = await ArmazenamentoAvaliacaoLoja().carregarEstado();
+      expect(estado.ultimoCliqueManualMs, isNotNull);
+
+      // Quando SO recusa ambos, exibe SnackBar informativo sem fechar o modal
+      mockLauncher.aoAbrirUrl = null;
+      mockLauncher.resultadoSimulado = false;
+      await tester.tap(botaoAvaliar);
+      await tester.pumpAndSettle();
+      expect(find.byType(ModalBetaAberto), findsOneWidget);
+      expect(find.byType(SnackBar), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('btn_fechar_modal_beta_aberto')));
+      await tester.pumpAndSettle();
+
+      // 320 dp em idioma árabe (RTL) sem overflow
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+      await ControladorIdiomaApp.instancia.definirIdioma(IdiomaApp.arabe);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: IdiomaApp.arabe.locale,
+          theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+          home: const Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(body: ModalBetaAberto()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('btn_avaliar_loja_modal_beta')), findsOneWidget);
     });
   });
 }

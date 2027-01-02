@@ -3,6 +3,7 @@
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/services/avaliacao_loja/orquestrador_avaliacao_loja.dart';
 import 'package:frontend/services/avaliacao_loja/resolvedor_url_loja.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/remote_config.dart';
@@ -196,5 +197,29 @@ void main() {
       telemetria.recordedParams['migracao_db']?['acao'],
       equals('tela_hard_block_mostrada'),
     );
+  });
+
+  test('sincroniza estado de aviso de versão ativo no OrquestradorAvaliacaoLoja ao exibir, fechar banner e descartar', () async {
+    OrquestradorAvaliacaoLoja.redefinirParaTestes();
+    expect(OrquestradorAvaliacaoLoja.existeAvisoVersaoAtivo, isFalse);
+
+    final rc = criarRemoteConfigRealTeste(recommendedVersion: 15);
+    final vm = VerificadorVersaoAppViewModel(remoteConfigService: rc.servico);
+    await pumpEventQueue();
+    expect(vm.exibirBannerRecomendado, isTrue);
+    expect(OrquestradorAvaliacaoLoja.existeAvisoVersaoAtivo, isTrue);
+
+    vm.fecharBannerRecomendado();
+    expect(vm.exibirBannerRecomendado, isFalse);
+    expect(OrquestradorAvaliacaoLoja.existeAvisoVersaoAtivo, isFalse);
+
+    rc.sdkFake.valoresRemotos['soft_min_version'] = 12;
+    rc.servico.clearInitFuture();
+    await rc.servico.initialize();
+    expect(vm.exibirBannerSuave, isTrue);
+    expect(OrquestradorAvaliacaoLoja.existeAvisoVersaoAtivo, isTrue);
+
+    vm.dispose();
+    expect(OrquestradorAvaliacaoLoja.existeAvisoVersaoAtivo, isFalse);
   });
 }
