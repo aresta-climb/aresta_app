@@ -314,6 +314,13 @@ void main() {
 
     test('atualizarPerfilRemoto persiste nome, clube e foto no Cloudflare R2, GoTrue e public.perfis e suporta removerFoto', () async {
       final requisicoes = <http.Request>[];
+      await repositorio.salvarPerfil(
+        repositorio.obterPerfil().copyWith(
+          userId: 'usr-1',
+          autorIdPublico: 'x8siJek3FiG3aB',
+          accessToken: 'jwt-ativo-1',
+        ),
+      );
       final idLocal = repositorio.obterPerfil().autorIdPublico;
       final urlR2 =
           'https://perfil.arestaclimb.com/$idLocal/avatar.webp?v=$hashValido';
@@ -345,13 +352,6 @@ void main() {
           }
           return http.Response('{}', 200);
         }),
-      );
-
-      await repositorio.salvarPerfil(
-        repositorio.obterPerfil().copyWith(
-          userId: 'usr-1',
-          accessToken: 'jwt-ativo-1',
-        ),
       );
 
       final servico = ServicoAutenticacaoLocal(
