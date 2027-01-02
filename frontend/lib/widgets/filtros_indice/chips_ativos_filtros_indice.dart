@@ -144,7 +144,7 @@ List<Widget> construirListaChipsFiltrosIndice({
           onDeleted: () {
             aoRegistrarTelemetria('filtrar_modalidade', detalhe: '$mod:inativo');
             final novas = Set<String>.from(u.modalidadesAtivas)..remove(mod);
-            if (novas.isEmpty || novas.length >= modalidadesDisponiveis.length) {
+            if (novas.isEmpty) {
               aoAtualizarFiltros(clearModalidadesAtivas: true);
             } else {
               aoAtualizarFiltros(modalidadesAtivas: novas);
@@ -372,39 +372,49 @@ class BarraResumoFiltrosIndice extends StatelessWidget {
                           : colors.chalkWhite,
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      context.textos.explorar.filtrosOrdenacao,
-                      style: TextStyle(
-                        color: colors.chalkWhite,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              context.textos.explorar.filtrosOrdenacao,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: colors.chalkWhite,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ),
+                          if (totalAtivos > 0) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: colors.rustIron.withValues(alpha: 0.2),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: colors.rustIron.withValues(alpha: 0.4),
+                                ),
+                              ),
+                              child: Text(
+                                '$totalAtivos',
+                                style: TextStyle(
+                                  color: colors.rustIron,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
-                    if (totalAtivos > 0) ...[
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: colors.rustIron.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: colors.rustIron.withValues(alpha: 0.4),
-                          ),
-                        ),
-                        child: Text(
-                          '$totalAtivos',
-                          style: TextStyle(
-                            color: colors.rustIron,
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ],
-                    const Spacer(),
+                    const SizedBox(width: 4),
                     Icon(
                       Icons.keyboard_arrow_down_rounded,
                       size: 20,

@@ -129,5 +129,50 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'exibe botão de feedback no cabeçalho e usa paleta neutra deepBasalt em vez de darkPine',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: const Scaffold(
+              body: FolhaEstimativaViagemPico(
+                tituloPico: 'MORRO DO CARRAPATO',
+                tempoMedio: '~50 min',
+                distanciaEstradaKm: '39.7 km',
+                latitudePico: -19.77,
+                longitudePico: -43.85,
+              ),
+            ),
+          ),
+        );
+
+        expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+
+        final botaoMaps = tester.widget<OutlinedButton>(
+          find.byKey(const Key('botao_ver_transito_google_maps')),
+        );
+        expect(
+          botaoMaps.style?.backgroundColor?.resolve({}),
+          AppColors.dark.deepBasalt,
+        );
+
+        final cartoesMetrica = tester
+            .widgetList<Container>(find.byType(Container))
+            .where((c) {
+              final deco = c.decoration;
+              return deco is BoxDecoration &&
+                  deco.borderRadius == BorderRadius.circular(14);
+            })
+            .toList();
+        expect(cartoesMetrica, hasLength(2));
+        for (final cartao in cartoesMetrica) {
+          final deco = cartao.decoration! as BoxDecoration;
+          expect(deco.color, AppColors.dark.deepBasalt);
+          expect(deco.color, isNot(AppColors.dark.darkPine));
+        }
+      },
+    );
   });
 }

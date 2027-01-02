@@ -213,10 +213,10 @@ class ArmazemArtefatoSha256 {
               hashCalculado != spec.checksumSha256) {
             AppLogger.instance.logAviso(
               '[ArmazemArtefatoSha256] Divergência de SHA-256 em ${spec.urlRemota} (esperado=${spec.checksumSha256}, obtido=$hashCalculado).',
+              origem: 'sync_artefatos', acao: 'divergencia_sha256',
             );
             return const ResultadoGarantiaOffline(
-              sucesso: false,
-              divergenciaIntegridade: true,
+              sucesso: false, divergenciaIntegridade: true,
             );
           }
           if (confirmarPosseAntesDoCommit != null &&
@@ -383,6 +383,7 @@ class ArmazemArtefatoSha256 {
         } catch (e) {
           AppLogger.instance.logAviso(
             '[ArmazemArtefatoSha256] Cache volátil inválido para ${spec.picoId}/${spec.nomeArquivo}, prosseguindo com rede: $e',
+            origem: 'sync_artefatos', acao: 'cache_volatil_invalido',
           );
         }
       }
@@ -501,6 +502,7 @@ class ArmazemArtefatoSha256 {
         } on PathNotFoundException {
           AppLogger.instance.logAviso(
             '[ArmazemArtefatoSha256] Versão antiga $fileName já removida concorrentemente.',
+            origem: 'sync_artefatos', acao: 'versao_antiga_ja_removida',
           );
         }
       }
@@ -533,6 +535,7 @@ class ArmazemArtefatoSha256 {
       } catch (e) {
         AppLogger.instance.logAviso(
           '[ArmazemArtefatoSha256] Cache anterior corrompido ignorado ($fileName): $e',
+          origem: 'sync_artefatos', acao: 'cache_anterior_corrompido',
         );
       }
     }
@@ -580,15 +583,16 @@ class ArmazemArtefatoSha256 {
         case DownloadArquivoFalhaConectividade():
           AppLogger.instance.logAviso(
             '[ArmazemArtefatoSha256] Falha de conectividade ao baixar $fileUrl',
+            origem: 'sync_artefatos', acao: 'falha_conectividade_download',
           );
           return (
-            sucesso: false,
-            divergenciaIntegridade: false,
+            sucesso: false, divergenciaIntegridade: false,
             falhaConectividade: true,
           );
         case DownloadArquivoFalhaServidor(:final statusCode):
           AppLogger.instance.logAviso(
             '[ArmazemArtefatoSha256] Falha ao baixar $fileUrl (HTTP $statusCode)',
+            origem: 'sync_artefatos', acao: 'falha_http_download',
           );
           return (
             sucesso: false,

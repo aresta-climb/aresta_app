@@ -87,6 +87,8 @@ class ArmazenamentoMalhaViariaLocal {
     if (lidoSeguranca != null) {
       AppLogger.instance.logAviso(
         '[ArmazenamentoMalhaViariaLocal] Arquivo atual ausente ou corrompido; restaurando cópia única de segurança.',
+        origem: 'malha_viaria',
+        acao: 'restauracao_copia_seguranca_local',
       );
       await arquivoSeguranca.copy(arquivoAtual.path);
       return lidoSeguranca;
@@ -204,6 +206,8 @@ class ClienteMalhaViariaSupabase implements FonteRemotaMalhaViaria {
     if (seguranca != null) {
       AppLogger.instance.logAviso(
         '[ClienteMalhaViariaSupabase] Slot atual vazio; utilizando slot copia_seguranca.',
+        origem: 'malha_viaria',
+        acao: 'fallback_slot_copia_seguranca',
       );
       return seguranca;
     }
@@ -346,6 +350,8 @@ class ServicoMalhaViariaOffline extends ChangeNotifier {
     } catch (e) {
       AppLogger.instance.logAviso(
         '[ServicoMalhaViariaOffline] Sem conexão ou área remota; mantendo cópia offline local ($e).',
+        origem: 'malha_viaria',
+        acao: 'sincronizacao_adiada_offline',
       );
       return false;
     }

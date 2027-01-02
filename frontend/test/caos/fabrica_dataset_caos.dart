@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:feedback/feedback.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
@@ -22,6 +23,7 @@ import 'package:frontend/data/modelos/tipo_ascensao.dart';
 import 'package:frontend/data/modelos/tipo_escalada.dart';
 import 'package:frontend/i18n/generated/strings.g.dart';
 import 'package:frontend/idioma/controlador_idioma_app.dart';
+import 'package:frontend/idioma/delegado_localizacao_feedback.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/navigation/funcoes_navegacao.dart';
 import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
@@ -29,8 +31,11 @@ import 'package:frontend/pages/termos_de_uso.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/clima/servico_clima_altimetria.dart';
+import 'package:frontend/services/compartilhamento/servico_compartilhamento.dart';
 import 'package:frontend/services/comunidade/repositorio_interacoes_via.dart';
 import 'package:frontend/services/editor_croqui.dart';
+import 'package:frontend/services/http/cliente_http_aresta.dart';
+import 'package:frontend/services/http/sync_rede.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/midia/seletor_foto_perfil.dart';
 import 'package:frontend/services/preferencias/controlador_exploracao_clima_beta.dart';
@@ -42,6 +47,7 @@ import 'package:url_launcher_platform_interface/url_launcher_platform_interface.
 import '../fakes/asset_bundle_fake.dart';
 import '../fakes/backend_auth_http_fake.dart';
 import '../fakes/cliente_clima_altimetria_fake.dart';
+import '../fakes/cliente_http_fake.dart';
 import '../fakes/google_maps_platform_fake.dart';
 import '../fakes/seletor_foto_perfil_fake.dart';
 import '../fakes/servico_compartilhamento_fake.dart';
@@ -658,10 +664,14 @@ class AmbienteAppCaos {
     this._mapaPlataformaOriginal,
   );
 
-  /// Inicializa os fakes de fronteira de plataforma (`PathProvider`, `Geolocator`, `UrlLauncher`, `GoogleMaps`, `SharedPreferences`).
+  /// Inicializa os fakes de fronteira de plataforma (`PathProvider`, `Geolocator`, `UrlLauncher`, `GoogleMaps`, `ServicoCompartilhamento`, `SharedPreferences`).
   static Future<AmbienteAppCaos> inicializar() async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     FeedbackOrchestrator.debugIsConfiguredOverride = false;
+    final servicoCompartilhamentoFake = ServicoCompartilhamentoFake();
+    ServicoCompartilhamento.instancia = servicoCompartilhamentoFake;
+    ServicoCompartilhamento.capturadorPadrao =
+        servicoCompartilhamentoFake.capturarCartaoFake;
     final tempDir = Directory.systemTemp.createTempSync('aresta_caos_app_');
     PathProviderPlatform.instance = PathProviderPlatformFake(tempDir.path);
     GeolocatorPlatform.instance = GeolocatorPlatformFake();
@@ -669,6 +679,11 @@ class AmbienteAppCaos {
     UrlLauncherPlatform.instance = PlataformaLancadorUrlFake();
     final mapaAnterior = GoogleMapsFlutterPlatform.instance;
     GoogleMapsFlutterPlatform.instance = GoogleMapsPlatformFake();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('dev.fluttercommunity.plus/connectivity'),
+          (chamada) async => chamada.method == 'check' ? ['wifi'] : null,
+        );
     return AmbienteAppCaos._(tempDir, urlLauncherAnterior, mapaAnterior);
   }
 
@@ -831,7 +846,14 @@ class AmbienteAppCaos {
         }
         repo.activeDataset.value = estado.conjuntoDados;
 
-        final syncService = SyncService(datasetRepository: repo);
+        final clienteHttpCaos = ClienteHttpAresta.paraTestes(
+          ClienteHttpFake(erroPadrao: const SocketException('Caos offline')),
+        );
+        final syncService = SyncService(
+          datasetRepository: repo,
+          client: clienteHttpCaos,
+          network: SyncNetwork(clienteHttpCaos, Duration.zero),
+        );
         syncService.syncStatus.value = SyncStatus.updated;
 
         _repoAtual = repo;
@@ -857,8 +879,10 @@ class AmbienteAppCaos {
               valueListenable: ControladorIdiomaApp.instancia.notificadorIdioma,
               builder: (context, idiomaAtual, _) {
                 return BetterFeedback(
-                  localizationsDelegates: [GlobalFeedbackLocalizationsDelegate()],
-                  localeOverride: idiomaAtual.localeFeedbackCompativel,
+                  localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+                    DelegadoLocalizacaoFeedback.instancia,
+                  ],
+                  localeOverride: idiomaAtual.locale,
                   child: MaterialApp(
                     navigatorKey: navKeyCaos,
                     locale: idiomaAtual.locale,
@@ -1177,7 +1201,13 @@ class AmbienteAppCaos {
 
   /// Remove o diretório temporário criado e restaura singletons globais após a sessão.
   Future<void> limpar() async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('dev.fluttercommunity.plus/connectivity'),
+          null,
+        );
     FeedbackOrchestrator.debugIsConfiguredOverride = null;
+    ServicoCompartilhamento.restaurarPadrao();
     UrlLauncherPlatform.instance = _urlLauncherOriginal;
     GoogleMapsFlutterPlatform.instance = _mapaPlataformaOriginal;
     ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();

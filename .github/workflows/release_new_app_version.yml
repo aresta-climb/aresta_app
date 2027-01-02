@@ -44,7 +44,7 @@ on:
         type: boolean
         default: true
       release_notes:
-        description: 'Notas de lançamento (máx. 500 caracteres)'
+        description: 'Notas de lançamento em JSON estrito nos 9 idiomas (máx. 500 caracteres por idioma)'
         required: true
         type: string
 
@@ -62,17 +62,35 @@ jobs:
         env:
           NOTAS_LANCAMENTO: ${{ inputs.release_notes }}
         run: |
-          TAMANHO=${#NOTAS_LANCAMENTO}
-          echo "Validando tamanho das notas de lançamento: $TAMANHO caracteres."
-          if [ $TAMANHO -eq 0 ]; then
-            echo "::error::As notas de lançamento são obrigatórias e não podem estar vazias."
-            exit 1
-          fi
-          if [ $TAMANHO -gt 500 ]; then
-            echo "::error::As notas de lançamento excedem o limite de 500 caracteres da Play Store (tamanho atual: $TAMANHO). Reduza o texto antes de lançar."
-            exit 1
-          fi
-          echo "Notas de lançamento validadas com sucesso."
+          python3 - << 'PY'
+          import json, os, sys
+
+          bruto = os.environ.get("NOTAS_LANCAMENTO", "").strip()
+          if not bruto:
+              print("::error::As notas de lançamento (release_notes) são obrigatórias e devem ser um objeto JSON nos 9 idiomas.")
+              sys.exit(1)
+          try:
+              dados = json.loads(bruto)
+          except json.JSONDecodeError as exc:
+              print(f"::error::release_notes não é um JSON válido (texto plano não é aceito): {exc}")
+              sys.exit(1)
+          if not isinstance(dados, dict) or len(dados) != 9:
+              qtd = len(dados) if isinstance(dados, dict) else type(dados).__name__
+              print(f"::error::release_notes deve ser um objeto JSON com exatamente 9 idiomas oficiais (recebido: {qtd}).")
+              sys.exit(1)
+          for chave, valor in dados.items():
+              if not isinstance(chave, str) or not isinstance(valor, str):
+                  print(f"::error::Entrada inválida em release_notes para chave {chave!r}: esperado texto.")
+                  sys.exit(1)
+              texto = valor.replace("\r\n", "\n").strip()
+              if not texto:
+                  print(f"::error::release_notes['{chave}'] está em branco.")
+                  sys.exit(1)
+              if len(texto) > 500:
+                  print(f"::error::release_notes['{chave}'] excede o limite de 500 caracteres (atual: {len(texto)}).")
+                  sys.exit(1)
+          print("Estrutura Fail-Early de release_notes (9 idiomas <= 500 chars) validada com sucesso.")
+          PY
 
       - name: Gerar GitHub App Token
         id: app-token
@@ -96,8 +114,11 @@ jobs:
 
       - name: Validar Flutter Analyze (Zero Warnings/Errors)
         working-directory: ./frontend
+        env:
+          NOTAS_LANCAMENTO: ${{ inputs.release_notes }}
         run: |
           flutter pub get
+          dart run tool/release_tools/validador_lojas_e_release_notes.dart validar-notas --json-env NOTAS_LANCAMENTO
           flutter analyze --fatal-infos --fatal-warnings
 
       - name: Executar Suíte de Testes (TDD & Regressão)
@@ -176,13 +197,43 @@ jobs:
       release_notes: ${{ inputs.release_notes }}
     secrets: inherit
 
-  build_e_smoke_ios:
-    name: Build e Smoke Test iOS (Simulator + IPA)
+  smoke_ios:
+    name: Smoke Test iOS (Simulator em macos-26)
     needs: prepare_release
     if: ${{ inputs.deploy_ios }}
     uses: ./.github/workflows/build_ios.yml
     with:
-      etapa: 'build_e_smoke'
+      etapa: 'smoke_simulador'
+      ref_git: ${{ github.sha }}
+      tag_name: ${{ needs.prepare_release.outputs.tag_name }}
+    secrets: inherit
+
+  build_ipa_ios:
+    name: Build IPA Oficial iOS (Xcode 27 Gratuito)
+    needs: prepare_release
+    if: ${{ inputs.deploy_ios }}
+    uses: ./.github/workflows/build_ios.yml
+    with:
+      etapa: 'compilar_ipa'
+      runner_ios: 'xcode-27'
+      ref_git: ${{ github.sha }}
+      tag_name: ${{ needs.prepare_release.outputs.tag_name }}
+    secrets: inherit
+
+  build_ipa_ios_fallback:
+    name: Build IPA Oficial iOS (Fallback Runner Pago)
+    needs: [prepare_release, build_ipa_ios]
+    if: >-
+      always() &&
+      !cancelled() &&
+      inputs.deploy_ios &&
+      needs.prepare_release.result == 'success' &&
+      needs.build_ipa_ios.result == 'cancelled' &&
+      vars.RUNNER_IOS_FALLBACK_PAGO != ''
+    uses: ./.github/workflows/build_ios.yml
+    with:
+      etapa: 'compilar_ipa'
+      runner_ios: ${{ vars.RUNNER_IOS_FALLBACK_PAGO }}
       ref_git: ${{ github.sha }}
       tag_name: ${{ needs.prepare_release.outputs.tag_name }}
     secrets: inherit
@@ -192,14 +243,15 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    needs: [prepare_release, build_e_smoke_android, build_e_smoke_ios]
+    needs: [prepare_release, build_e_smoke_android, smoke_ios, build_ipa_ios, build_ipa_ios_fallback]
     if: >-
       always() &&
+      !cancelled() &&
       inputs.publicar_nas_lojas &&
       (inputs.deploy_android || inputs.deploy_ios) &&
       needs.prepare_release.result == 'success' &&
       (!inputs.deploy_android || needs.build_e_smoke_android.result == 'success') &&
-      (!inputs.deploy_ios || needs.build_e_smoke_ios.result == 'success')
+      (!inputs.deploy_ios || (needs.smoke_ios.result == 'success' && (needs.build_ipa_ios.result == 'success' || needs.build_ipa_ios_fallback.result == 'success')))
     steps:
       - name: Gerar GitHub App Token
         id: app-token
@@ -274,7 +326,14 @@ jobs:
   publicar_android:
     name: Publicar Android (Sentry, Crashlytics e Google Play)
     needs: [prepare_release, build_e_smoke_android, cortar_versao]
-    if: ${{ inputs.publicar_nas_lojas && inputs.deploy_android }}
+    if: >-
+      always() &&
+      !cancelled() &&
+      inputs.publicar_nas_lojas &&
+      inputs.deploy_android &&
+      needs.prepare_release.result == 'success' &&
+      needs.build_e_smoke_android.result == 'success' &&
+      needs.cortar_versao.result == 'success'
     uses: ./.github/workflows/build_android.yml
     with:
       etapa: 'publicar'
@@ -286,8 +345,14 @@ jobs:
 
   publicar_ios:
     name: Publicar iOS (Sentry, Crashlytics e TestFlight)
-    needs: [prepare_release, build_e_smoke_ios, cortar_versao]
-    if: ${{ inputs.publicar_nas_lojas && inputs.deploy_ios }}
+    needs: [prepare_release, cortar_versao]
+    if: >-
+      always() &&
+      !cancelled() &&
+      inputs.publicar_nas_lojas &&
+      inputs.deploy_ios &&
+      needs.prepare_release.result == 'success' &&
+      needs.cortar_versao.result == 'success'
     uses: ./.github/workflows/build_ios.yml
     with:
       etapa: 'publicar'
@@ -298,7 +363,15 @@ jobs:
   submit_ios_review:
     name: Submeter iOS para Revisão
     needs: [prepare_release, cortar_versao, publicar_ios]
-    if: ${{ inputs.publicar_nas_lojas && inputs.deploy_ios && inputs.enviar_para_producao }}
+    if: >-
+      always() &&
+      !cancelled() &&
+      inputs.publicar_nas_lojas &&
+      inputs.deploy_ios &&
+      inputs.enviar_para_producao &&
+      needs.prepare_release.result == 'success' &&
+      needs.cortar_versao.result == 'success' &&
+      needs.publicar_ios.result == 'success'
     uses: ./.github/workflows/submit_ios_review.yml
     with:
       tag_name: ${{ needs.prepare_release.outputs.tag_name }}

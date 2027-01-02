@@ -284,21 +284,28 @@ void main() {
     );
 
     test(
-      'iOS Info.plist, 9 InfoPlist.strings (sem permissões fantasmas) e project.pbxproj estão registrados e sincronizados',
+      'iOS Info.plist, 9 InfoPlist.strings (sem permissões fantasmas e com ITMS-90683) e project.pbxproj estão registrados e sincronizados',
       () {
         const chavesPermitidas = <String>{
           'NSCameraUsageDescription',
           'NSPhotoLibraryUsageDescription',
           'NSLocationWhenInUseUsageDescription',
+          'NSLocationAlwaysAndWhenInUseUsageDescription',
         };
         const chavesProibidas = <String>[
           'NSMicrophoneUsageDescription',
           'NSLocationAlwaysUsageDescription',
-          'NSLocationAlwaysAndWhenInUseUsageDescription',
         ];
 
         final infoPlist = File('ios/Runner/Info.plist').readAsStringSync();
         expect(infoPlist, contains('<key>CFBundleLocalizations</key>'));
+        for (final chave in chavesPermitidas) {
+          expect(
+            infoPlist,
+            contains('<key>$chave</key>'),
+            reason: 'Info.plist deve declarar $chave',
+          );
+        }
         for (final idioma in idiomasOficiais) {
           expect(
             infoPlist,
@@ -315,15 +322,26 @@ void main() {
             reason: 'Ausente: ${arqStrings.path}',
           );
           final conteudo = arqStrings.readAsStringSync();
-          final chavesEncontradas = RegExp(r'^"([A-Za-z0-9_]+)"\s*=', multiLine: true)
-              .allMatches(conteudo)
-              .map((m) => m.group(1)!)
-              .toSet();
+          final correspondencias = RegExp(
+            r'^"([A-Za-z0-9_]+)"\s*=\s*"([^"]+)";',
+            multiLine: true,
+          ).allMatches(conteudo);
+          final chavesEncontradas = <String>{};
+          for (final m in correspondencias) {
+            final chave = m.group(1)!;
+            final valor = m.group(2)!.trim();
+            expect(
+              valor,
+              isNotEmpty,
+              reason: '${arqStrings.path}: valor vazio para $chave',
+            );
+            chavesEncontradas.add(chave);
+          }
           expect(
             chavesEncontradas,
             equals(chavesPermitidas),
             reason:
-                '${arqStrings.path} deve conter EXCLUSIVAMENTE as 3 permissões reais de produção',
+                '${arqStrings.path} deve conter EXCLUSIVAMENTE as 4 permissões exigidas em produção (incluindo NSLocationAlwaysAndWhenInUseUsageDescription para ITMS-90683)',
           );
           for (final proibida in chavesProibidas) {
             expect(conteudo, isNot(contains(proibida)));

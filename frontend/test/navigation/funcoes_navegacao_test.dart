@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'dart:io';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,15 +15,21 @@ import 'package:frontend/pages/home.dart';
 import 'package:frontend/pages/pico.dart';
 import 'package:frontend/navigation/funcoes_navegacao.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
+import 'package:frontend/aresta_api/openapi/generated/dart/catalogo.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
+import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
+import 'package:frontend/services/http/cliente_http_aresta.dart';
+import 'package:frontend/services/http/sync_rede.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/preferencias/controlador_exploracao_clima_beta.dart';
 import 'package:frontend/theme/cores_app.dart';
+import 'package:http/http.dart' as http;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import '../fakes/cliente_http_fake.dart';
 import '../fakes/path_provider_platform_fake.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -344,7 +352,7 @@ void main() {
     );
 
     testWidgets(
-      'AppNav.toLogin, abrirPerfilOuLogin, toPerfil, toCaderneta e canGoBack operam como no-op seguro quando não há TreeNavigationWrapper montado',
+      'AppNav.toLogin, toPerfil, toCaderneta e canGoBack operam como no-op seguro quando não há TreeNavigationWrapper montado',
       (tester) async {
         await tester.pumpWidget(
           MaterialApp(
@@ -359,7 +367,6 @@ void main() {
         AppNav.toMapas(context, cragId: 'test_crag', mapas: const []);
 
         AppNav.toLogin(context);
-        AppNav.abrirPerfilOuLogin(context);
         AppNav.toPerfil(context);
         AppNav.toCaderneta(context);
         await tester.pumpAndSettle();
@@ -369,7 +376,7 @@ void main() {
     );
 
     testWidgets(
-      'AppNav.toLogin, abrirPerfilOuLogin, toPerfil, toCaderneta e toSettings empilham nós quando TreeNavigationController está presente',
+      'AppNav.toPerfil, toLogin, toCaderneta, toSettings e toMeusCroquis preservam PerfilNode sem salto deslogado e propagam origemEntrada (PMA-0014)',
       (tester) async {
         final prefs = await SharedPreferences.getInstance();
         final repoCaderneta = RepositorioCadernetaLocal(preferencias: prefs);
@@ -395,75 +402,85 @@ void main() {
         final context = tester.element(find.text('Host'));
         final controller = TreeNavigationWrapper.currentTreeController!;
 
-        // Desautenticado: abrirPerfilOuLogin leva a LoginNode
-        AppNav.abrirPerfilOuLogin(context);
-        expect(controller.currentNode, isA<LoginNode>());
+        // 1. A partir da HomeNode: toMeusCroquis registra origem 'home_salvos_offline'
+        AppNav.toMeusCroquis(context);
+        expect(controller.currentNode, isA<MeusCroquisNode>());
+        expect(
+          (controller.currentNode as MeusCroquisNode).origemEntrada,
+          'home_salvos_offline',
+        );
+        AppNav.back(context);
+        expect(controller.currentNode, isA<HomeNode>());
 
-        // A partir de LoginNode, toPerfil substitui pelo PerfilNode reancorando no pai
+        // 2. Desautenticado em PerfilNode: toSettings, toMeusCroquis e toLogin preservam PerfilNode como pai
         AppNav.toPerfil(context);
         expect(controller.currentNode, isA<PerfilNode>());
         expect(controller.currentNode.parent, isA<HomeNode>());
 
-        // Desautenticado em PerfilNode: toSettings e toMeusCroquis saltam PerfilNode reancorando em HomeNode
         AppNav.toSettings(context);
         expect(controller.currentNode, isA<SettingsNode>());
-        expect(controller.currentNode.parent, isA<HomeNode>());
-        AppNav.back(context);
-        expect(controller.currentNode, isA<HomeNode>());
-
-        AppNav.toPerfil(context);
-        AppNav.toMeusCroquis(context);
-        expect(controller.currentNode, isA<MeusCroquisNode>());
-        expect(controller.currentNode.parent, isA<HomeNode>());
-        AppNav.back(context);
-        expect(controller.currentNode, isA<HomeNode>());
-
-        AppNav.toBrowse(context, naRaiz: true);
-        expect(controller.currentNode, isA<BrowseNode>());
-        expect(controller.currentNode.parent, isA<HomeNode>());
-        AppNav.back(context);
-        expect(controller.currentNode, isA<HomeNode>());
-
-        // A partir de HomeNode -> LoginNode, toSettings vai direto a SettingsNode pulando PerfilNode
-        AppNav.toLogin(context);
-        expect(controller.currentNode, isA<LoginNode>());
-        AppNav.toSettings(context);
-        expect(controller.currentNode, isA<SettingsNode>());
-        expect(controller.currentNode.parent, isA<LoginNode>());
-        AppNav.back(context);
-        expect(controller.currentNode, isA<LoginNode>());
-
-        // A partir de PerfilNode, toLogin substitui pelo LoginNode reancorando no pai
-        AppNav.toPerfil(context);
-        AppNav.toLogin(context);
-        expect(controller.currentNode, isA<LoginNode>());
-        expect(controller.currentNode.parent, isA<HomeNode>());
-
-        // Desautenticado no Login: toMeusCroquis empilha sobre LoginNode e o Voltar retorna ao Login
-        AppNav.toMeusCroquis(context);
-        expect(controller.currentNode, isA<MeusCroquisNode>());
-        expect(controller.currentNode.parent, isA<LoginNode>());
-        AppNav.back(context);
-        expect(controller.currentNode, isA<LoginNode>());
-
-        // Autenticado: abrirPerfilOuLogin leva direto a PerfilNode
-        controller.navigateTo(const HomeNode());
-        await servicoAuth.entrarComGoogle();
-        AppNav.abrirPerfilOuLogin(context);
-        expect(controller.currentNode, isA<PerfilNode>());
-
-        // Autenticado em PerfilNode: toMeusCroquis preserva o Perfil na pilha para o Voltar
-        AppNav.toMeusCroquis(context);
-        expect(controller.currentNode, isA<MeusCroquisNode>());
         expect(controller.currentNode.parent, isA<PerfilNode>());
         AppNav.back(context);
         expect(controller.currentNode, isA<PerfilNode>());
 
-        AppNav.toCaderneta(context);
-        expect(controller.currentNode, isA<CadernetaNode>());
+        AppNav.toMeusCroquis(context);
+        expect(controller.currentNode, isA<MeusCroquisNode>());
+        expect(controller.currentNode.parent, isA<PerfilNode>());
+        expect(
+          (controller.currentNode as MeusCroquisNode).origemEntrada,
+          'perfil_meus_croquis',
+        );
+        AppNav.back(context);
+        expect(controller.currentNode, isA<PerfilNode>());
+
+        // 3. A partir de PerfilNode, toLogin empilha LoginNode sobre PerfilNode (cancelar com Voltar retorna ao Perfil)
+        AppNav.toLogin(context);
+        expect(controller.currentNode, isA<LoginNode>());
+        expect(controller.currentNode.parent, isA<PerfilNode>());
+
+        // No Login desautenticado: toMeusCroquis registra 'login_offline' e toSettings empilha sobre LoginNode
+        AppNav.toMeusCroquis(context);
+        expect(controller.currentNode, isA<MeusCroquisNode>());
+        expect(controller.currentNode.parent, isA<LoginNode>());
+        expect(
+          (controller.currentNode as MeusCroquisNode).origemEntrada,
+          'login_offline',
+        );
+        AppNav.back(context);
+        expect(controller.currentNode, isA<LoginNode>());
 
         AppNav.toSettings(context);
         expect(controller.currentNode, isA<SettingsNode>());
+        expect(controller.currentNode.parent, isA<LoginNode>());
+        AppNav.back(context);
+        expect(controller.currentNode, isA<LoginNode>());
+
+        // Cancelar login retorna para PerfilNode
+        AppNav.back(context);
+        expect(controller.currentNode, isA<PerfilNode>());
+
+        // Concluir autenticação a partir de LoginNode(PerfilNode(HomeNode())) poda de volta para PerfilNode(HomeNode()) sem ciclo
+        AppNav.toLogin(context);
+        await servicoAuth.entrarComGoogle();
+        AppNav.concluirPosAutenticacao(context);
+        expect(controller.currentNode, isA<PerfilNode>());
+        expect(controller.currentNode.parent, isA<HomeNode>());
+
+        // A partir de outro nó (ex.: BrowseNode), toMeusCroquis usa 'meus_croquis'
+        AppNav.toBrowse(context, naRaiz: true);
+        expect(controller.currentNode, isA<BrowseNode>());
+        AppNav.toMeusCroquis(context);
+        expect(
+          (controller.currentNode as MeusCroquisNode).origemEntrada,
+          'meus_croquis',
+        );
+        AppNav.back(context);
+        expect(controller.currentNode, isA<BrowseNode>());
+
+        AppNav.toPerfil(context);
+        AppNav.toCaderneta(context);
+        expect(controller.currentNode, isA<CadernetaNode>());
+        expect(controller.currentNode.parent, isA<PerfilNode>());
       },
     );
 
@@ -650,7 +667,7 @@ void main() {
     );
 
     testWidgets(
-      'AppNav.toLogin, abrirPerfilOuLogin, toPerfil e toCaderneta estão sempre ativos por padrão na árvore',
+      'AppNav.toLogin, toPerfil e toCaderneta estão sempre ativos por padrão na árvore',
       (tester) async {
         await tester.pumpWidget(
           MaterialApp(
@@ -680,7 +697,7 @@ void main() {
     );
 
     testWidgets(
-      'AppNav.toViaPorUid resolve via existente reancorando no nó atual ou retorna false quando ausente/sem controlador',
+      'AppNav.toViaPorUid resolve via em memória ou sob demanda via LocalizadorDestinoUid (online/offline) reancorando no nó atual',
       (tester) async {
         final viaComUid = ViaEsportiva()..nome = 'Via Com UID';
         final escaladaComUid = Escalada()
@@ -696,10 +713,117 @@ void main() {
           );
         final croqui = Croqui()
           ..id = 'crag_uid'
+          ..uid = 'uidCroquiTeste'
           ..nome = 'Pico UID'
           ..picos.add(pico);
 
-        repo.activeDataset.value = ConjuntoDadosCroqui(
+        final croquiOnline = Croqui()
+          ..id = 'crag_online_uid'
+          ..uid = 'uidCroquiOnl01'
+          ..nome = 'Pico Online'
+          ..picos.add(
+            Pico()
+              ..nome = 'Pico Online'
+              ..setoresOuGrupos.add(
+                SetorOuGrupo()
+                  ..setor = (ArquivoSetor()
+                    ..conteudo = (Setor()
+                      ..uid = 'uidSetorOnl001'
+                      ..nome = 'Setor Online'
+                      ..escaladas.add(
+                        Escalada()
+                          ..uid = 'uidViaOnline01'
+                          ..viaEsportiva = (ViaEsportiva()
+                            ..nome = 'Via Online Sob Demanda'),
+                      ))),
+              ),
+          );
+
+        final shaCroquiOnline =
+            sha256.convert(croquiOnline.writeToBuffer()).toString();
+        final clienteFake = ClienteHttpFake(
+          manipulador: (req) async {
+            if (req.url.path.endsWith('/indice.binarypb')) {
+              final indice = Indice()
+                ..croquis.add(
+                  ResumoCroqui()
+                    ..id = 'crag_online_uid'
+                    ..croquiUid = 'uidCroquiOnl01'
+                    ..nome = 'Pico Online'
+                    ..caminhoRelativo = 'picos/crag_online_uid/compilado.binarypb'
+                    ..checksumSha256Croqui = shaCroquiOnline,
+                );
+              return http.Response.bytes(indice.writeToBuffer(), 200);
+            }
+            if (req.url.path.endsWith('/compilado.binarypb')) {
+              return http.Response.bytes(croquiOnline.writeToBuffer(), 200);
+            }
+            return http.Response('Not Found', 404);
+          },
+        );
+        final clienteAresta = ClienteHttpAresta.paraTestes(clienteFake);
+        final sessaoOnline = GerenciadorSessaoOnline();
+        final repoLocal = DatasetRepository(
+          editorDeCroqui: editor,
+          gerenciadorSessaoOnline: sessaoOnline,
+          servicoCroquiOnline: ServicoCroquiOnline(
+            client: clienteAresta,
+            sessaoOnline: sessaoOnline,
+            intervaloEntreTentativas: Duration.zero,
+          ),
+          repositorioCatalogo: RepositorioCatalogo(
+            provedorCaminhoBanco: () async => '${tempDir.path}/catalogo_uid.db',
+            fabricaBanco: databaseFactoryFfi,
+          ),
+        );
+        addTearDown(() async {
+          await repoLocal.repositorioCatalogo.fechar();
+        });
+        final syncLocal = SyncService(
+          datasetRepository: repoLocal,
+          client: clienteAresta,
+          network: SyncNetwork(clienteAresta, Duration.zero),
+        );
+        syncLocal.syncStatus.value = SyncStatus.updated;
+
+        await tester.runAsync(() async {
+          await repoLocal.repositorioCatalogo.aplicarDelta(
+            const RespostaSyncCatalogo(
+              acao: 'apply_delta',
+              versaoDestino: 'v_uid_nav',
+              upserts: UpsertsSyncCatalogo(
+                croquis: [
+                  CatalogoCroqui(
+                    croquiUid: 'uidCroquiOnl01',
+                    idSlug: 'crag_online_uid',
+                    nome: 'Pico Online',
+                  ),
+                  CatalogoCroqui(
+                    croquiUid: 'uidCroquiOff01',
+                    idSlug: 'crag_offline_uid',
+                    nome: 'Pico Offline',
+                  ),
+                ],
+                entidades: [
+                  CatalogoEntidade(
+                    uid: 'uidViaOnline01',
+                    tipo: 'escalada',
+                    croquiUid: 'uidCroquiOnl01',
+                    nome: 'Via Online Sob Demanda',
+                  ),
+                  CatalogoEntidade(
+                    uid: 'uidViaOffline1',
+                    tipo: 'escalada',
+                    croquiUid: 'uidCroquiOff01',
+                    nome: 'Via Sem Rede',
+                  ),
+                ],
+              ),
+            ),
+          );
+        });
+
+        repoLocal.activeDataset.value = ConjuntoDadosCroqui(
           picosBaixados: [
             ResumoPico(
               id: 'crag_uid',
@@ -711,21 +835,62 @@ void main() {
             ),
           ],
           croquisBaixados: [croqui],
+          metadadosDisponiveis: [
+            ResumoCroqui()
+              ..id = 'crag_online_uid'
+              ..croquiUid = 'uidCroquiOnl01'
+              ..nome = 'Pico Online'
+              ..caminhoRelativo = 'picos/crag_online_uid/compilado.binarypb'
+              ..checksumSha256Croqui = shaCroquiOnline,
+          ],
         );
 
-        // Sem TreeNavigationWrapper (sem controlador) -> retorna false
+        Future<T> aguardarComIo<T>(Future<T> futuro) async {
+          var concluido = false;
+          late T resultado;
+          Object? erro;
+          StackTrace? stack;
+          unawaited(
+            futuro.then(
+              (v) {
+                resultado = v;
+                concluido = true;
+              },
+              onError: (Object e, StackTrace st) {
+                erro = e;
+                stack = st;
+                concluido = true;
+              },
+            ),
+          );
+          for (var i = 0; i < 80 && !concluido; i++) {
+            await tester.runAsync(() {
+              final turno = Completer<void>();
+              Timer.run(turno.complete);
+              return turno.future;
+            });
+            await tester.pump(const Duration(milliseconds: 10));
+          }
+          if (erro != null) {
+            Error.throwWithStackTrace(erro!, stack!);
+          }
+          expect(concluido, isTrue);
+          return resultado;
+        }
+
+        // Sem TreeNavigationWrapper (sem controlador) -> retorna não encontrado
         await tester.pumpWidget(
           const MaterialApp(home: Scaffold(body: Text('Orfao'))),
         );
         final ctxOrfao = tester.element(find.text('Orfao'));
-        expect(
+        final resOrfao = await aguardarComIo(
           AppNav.toViaPorUid(
             ctxOrfao,
             'uidViaTeste001',
-            datasetRepo: repo,
+            datasetRepo: repoLocal,
           ),
-          isFalse,
         );
+        expect(resOrfao.encontrado, isFalse);
 
         final treeController = TreeNavigationController(
           estadoInicial: const ArvoreNavegacao(
@@ -736,8 +901,8 @@ void main() {
           MaterialApp(
             home: TreeNavigationWrapper(
               key: TreeNavigationWrapper.navKey,
-              datasetRepo: repo,
-              syncService: syncService,
+              datasetRepo: repoLocal,
+              syncService: syncLocal,
               treeController: treeController,
               child: const Scaffold(body: Text('HostUid')),
             ),
@@ -746,22 +911,55 @@ void main() {
         await tester.pump();
         final ctx = tester.element(find.text('HostUid'));
 
-        // UID inexistente (resolvendo datasetRepo via TreeNavigationWrapper) -> retorna false
-        expect(
-          AppNav.toViaPorUid(ctx, 'uidInexistente'),
-          isFalse,
+        // 1. UID válido já em memória -> navega diretamente com CadernetaNode como parent
+        final resMemoria = await aguardarComIo(
+          AppNav.toViaPorUid(ctx, 'uidViaTeste001', datasetRepo: repoLocal),
         );
-        expect(treeController.currentNode, isA<CadernetaNode>());
-
-        // UID válido de via -> navega para ViaNode com CadernetaNode como parent e retorna true
-        expect(
-          AppNav.toViaPorUid(ctx, 'uidViaTeste001', datasetRepo: repo),
-          isTrue,
-        );
+        expect(resMemoria.encontrado, isTrue);
         expect(treeController.currentNode, isA<ViaNode>());
         final viaNode = treeController.currentNode as ViaNode;
         expect(viaNode.escaladaNome, 'Via Com UID');
         expect(viaNode.parent, isA<CadernetaNode>());
+        treeController.goBack();
+
+        // 2. UID de entidade que não é uma Via (ex.: Croqui/Pico) -> ignora sem navegar
+        final resNaoVia = await aguardarComIo(
+          AppNav.toViaPorUid(ctx, 'uidCroquiTeste', datasetRepo: repoLocal),
+        );
+        expect(resNaoVia.encontrado, isFalse);
+        expect(treeController.currentNode, isA<CadernetaNode>());
+
+        // 3. UID inexistente -> dispara syncIndex e retorna não encontrado sem navegar
+        final resInexistente = await aguardarComIo(
+          AppNav.toViaPorUid(ctx, 'uidInexistente'),
+        );
+        await aguardarComIo(syncLocal.tarefaMidiasEmSegundoPlano);
+        expect(resInexistente.encontrado, isFalse);
+        expect(treeController.currentNode, isA<CadernetaNode>());
+
+        // 4. UID no catálogo mas croqui indisponível offline -> retorna bloqueadoSemConexao
+        final resOffline = await aguardarComIo(
+          AppNav.toViaPorUid(ctx, 'uidViaOffline1', datasetRepo: repoLocal),
+        );
+        expect(resOffline.bloqueadoSemConexao, isTrue);
+        expect(resOffline.itemSemConexao?.idSlug, 'crag_offline_uid');
+        expect(treeController.currentNode, isA<CadernetaNode>());
+
+        // 5. UID de via em croqui NÃO baixado -> carrega sob demanda via LocalizadorDestinoUid
+        final resOnline = await aguardarComIo(
+          AppNav.toViaPorUid(ctx, 'uidViaOnline01', datasetRepo: repoLocal),
+        );
+        expect(resOnline.encontrado, isTrue);
+        expect(treeController.currentNode, isA<ViaNode>());
+        final viaOnline = treeController.currentNode as ViaNode;
+        expect(viaOnline.escaladaNome, 'Via Online Sob Demanda');
+        expect(viaOnline.cragId, 'crag_online_uid');
+        expect(viaOnline.parent, isA<CadernetaNode>());
+
+        await aguardarComIo(syncLocal.syncIndex());
+        await aguardarComIo(syncLocal.tarefaMidiasEmSegundoPlano);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.runAsync(() => repoLocal.repositorioCatalogo.fechar());
       },
     );
 

@@ -16,7 +16,7 @@ void main() {
 
   setUp(() async {
     tempDir = await Directory.systemTemp.createTemp('arquivos_locais_test_');
-    gerenciador = const GerenciadorArquivosLocais();
+    gerenciador = GerenciadorArquivosLocais();
   });
 
   tearDown(() async {

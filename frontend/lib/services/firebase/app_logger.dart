@@ -79,6 +79,18 @@ class AppLogger {
   })?
   sentryCaptureOverride;
 
+  /// Callback opcional invocado sempre que [logAviso] registra um aviso operacional,
+  /// permitindo que o [TelemetryService] encaminhe avisos estruturados ao GA4 sem
+  /// acoplamento circular.
+  void Function({
+    required String origem,
+    required String acao,
+    required String mensagem,
+  })?
+  aoRegistrarAviso;
+
+  bool _notificandoAviso = false;
+
   /// Callback opcional invocado sempre que [logError] ou [logCrash] registra uma falha,
   /// permitindo que oráculos de teste (como o Robô Caótico) detectem erros tratados por `try/catch`.
   @visibleForTesting
@@ -103,37 +115,23 @@ class AppLogger {
     }
   }
 
-  /// Determina se o envio para o Crashlytics pode ser realizado com segurança.
-  /// Nunca tenta acessar canais nativos do Crashlytics durante testes automatizados
-  /// sem override explícito ou quando o Firebase não tiver sido inicializado.
-  bool _podeAcessarCrashlytics({bool ehLog = false}) {
-    if (ehLog && crashlyticsLogOverride != null) return true;
-    if (!ehLog && crashlyticsOverride != null) return true;
-    if (ignorarAmbienteDeTestesOverride == true) return true;
-
-    // Em testes automatizados, previne chamadas a plugins nativos não inicializados
-    if (ignorarAmbienteDeTestesOverride == null && estaEmAmbienteDeTestes) {
-      return false;
-    }
-
-    // Em execução real de dev ou release, só acessa se o Firebase estiver inicializado
-    return firebaseInicializado;
-  }
-
-  /// Determina se o envio para o Sentry pode ser realizado.
-  bool _podeAcessarSentry({bool ehBreadcrumb = false}) {
-    if (ehBreadcrumb && sentryBreadcrumbOverride != null) return true;
-    if (!ehBreadcrumb && sentryCaptureOverride != null) return true;
-    if (ignorarAmbienteDeTestesOverride == true) return true;
-    if (ignorarAmbienteDeTestesOverride == null && estaEmAmbienteDeTestes) {
-      return false;
-    }
-    return Sentry.isEnabled;
+  /// Determina se o envio para um SDK nativo (Crashlytics ou Sentry) pode ocorrer com segurança.
+  ///
+  /// Em testes automatizados (`estaEmAmbienteDeTestes == true`), bloqueia chamadas nativas
+  /// sem override explícito a menos que [ignorarAmbienteDeTestesOverride] seja `true`.
+  bool _podeAcessarSdkNativo(bool sdkAtivo) {
+    final ignorarTestes = ignorarAmbienteDeTestesOverride;
+    if (ignorarTestes != null) return ignorarTestes || sdkAtivo;
+    if (estaEmAmbienteDeTestes) return false;
+    return sdkAtivo;
   }
 
   /// Registra um breadcrumb no Sentry (ou no override de teste configurado).
   void _registrarBreadcrumbSentry(String mensagem, SentryLevel nivel) {
-    if (!_podeAcessarSentry(ehBreadcrumb: true)) return;
+    if (sentryBreadcrumbOverride == null &&
+        !_podeAcessarSdkNativo(Sentry.isEnabled)) {
+      return;
+    }
 
     try {
       final breadcrumb = Breadcrumb(
@@ -218,7 +216,10 @@ class AppLogger {
     Map<String, Map<String, dynamic>>? contextosExtras,
     List<String>? fingerprint,
   }) {
-    if (!_podeAcessarSentry(ehBreadcrumb: false)) return;
+    if (sentryCaptureOverride == null &&
+        !_podeAcessarSdkNativo(Sentry.isEnabled)) {
+      return;
+    }
 
     try {
       if (sentryCaptureOverride != null) {
@@ -261,7 +262,10 @@ class AppLogger {
 
     _registrarBreadcrumbSentry(mensagem, SentryLevel.info);
 
-    if (!_podeAcessarCrashlytics(ehLog: true)) return;
+    if (crashlyticsLogOverride == null &&
+        !_podeAcessarSdkNativo(firebaseInicializado)) {
+      return;
+    }
 
     try {
       if (crashlyticsLogOverride != null) {
@@ -274,20 +278,42 @@ class AppLogger {
     }
   }
 
-  /// Registra uma mensagem de aviso operacional.
+  /// Registra uma mensagem de aviso operacional estruturada.
+  ///
+  /// Exige [origem] e [acao] curtos em `snake_case` (baixa cardinalidade) para alimentar
+  /// de forma segura o evento `aviso_operacional` no GA4 via [aoRegistrarAviso].
   /// No modo debug, imprime no console local com prefixo de aviso.
-  /// Registra a mensagem exclusivamente como breadcrumb contextual no Firebase Crashlytics e no Sentry.
-  /// Não abre issues/tickets no painel do Crashlytics ou Sentry, preservando a lista de issues para erros reais.
-  void logAviso(String mensagem) {
+  /// Em produção, registra breadcrumb contextual no Firebase Crashlytics e no Sentry
+  /// sem abrir issues de erro.
+  void logAviso(
+    String mensagem, {
+    required String origem,
+    required String acao,
+  }) {
     final isDebug = debugModeOverride ?? kModoDesenvolvimento;
     if (isDebug) {
-      debugPrint('⚠️ [AppLogger AVISO] $mensagem');
+      debugPrint('⚠️ [AppLogger AVISO][$origem/$acao] $mensagem');
     }
 
-    final textoLog = '⚠️ AVISO: $mensagem';
+    final textoLog = '⚠️ AVISO [$origem/$acao]: $mensagem';
     _registrarBreadcrumbSentry(textoLog, SentryLevel.warning);
 
-    if (!_podeAcessarCrashlytics(ehLog: true)) return;
+    final observadorAviso = aoRegistrarAviso;
+    if (observadorAviso != null && !_notificandoAviso) {
+      _notificandoAviso = true;
+      try {
+        observadorAviso(origem: origem, acao: acao, mensagem: mensagem);
+      } catch (e) {
+        debugPrint('⚠️ [AppLogger] Erro ao notificar aviso para telemetria: $e');
+      } finally {
+        _notificandoAviso = false;
+      }
+    }
+
+    if (crashlyticsLogOverride == null &&
+        !_podeAcessarSdkNativo(firebaseInicializado)) {
+      return;
+    }
 
     try {
       if (crashlyticsLogOverride != null) {
@@ -440,7 +466,9 @@ class AppLogger {
         msg.contains('network_error') ||
         msg.contains('network-error') ||
         msg.contains('network error') ||
-        msg.contains('unavailable')) {
+        msg.contains('unavailable') ||
+        msg.contains('[28404]') ||
+        msg.contains('failed to retrieve an id token')) {
       return true;
     }
 
@@ -506,7 +534,10 @@ class AppLogger {
       fingerprint: fingerprint,
     );
 
-    if (!_podeAcessarCrashlytics(ehLog: false)) return;
+    if (crashlyticsOverride == null &&
+        !_podeAcessarSdkNativo(firebaseInicializado)) {
+      return;
+    }
 
     // Envia o erro pro Crashlytics tanto em desenvolvimento quanto em produção
     try {
@@ -563,13 +594,15 @@ class AppLogger {
     dynamic error,
     required StackTrace stackTrace,
     List<String>? fingerprint,
+    String origem = 'sync',
+    String acao = 'falha_conexao_ou_timeout',
   }) {
     final ehConexaoOuTimeout =
         isFalhaConexaoOuTimeout(error) || isFalhaConexaoOuTimeout(contextMessage);
 
     if (ehConexaoOuTimeout) {
       final detalhe = error != null ? ' ($error)' : '';
-      logAviso('$contextMessage$detalhe');
+      logAviso('$contextMessage$detalhe', origem: origem, acao: acao);
     } else {
       logCrash(
         contextMessage,

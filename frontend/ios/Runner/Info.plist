@@ -12,6 +12,8 @@
 		<string>Este aplicativo precisa de acesso à galeria de fotos para selecionar arquivos e imagens.</string>
 		<key>NSLocationWhenInUseUsageDescription</key>
 		<string>Este aplicativo precisa de acesso à localização para recursos de mapeamento e distâncias.</string>
+		<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+		<string>Este aplicativo usa sua localização apenas enquanto está aberto para mostrar picos próximos, distâncias e sua posição nos mapas de aproximação. A localização não é rastreada em segundo plano.</string>
 		<key>GIDClientID</key>
 		<string>737982062809-ctpcrb4vrv67es39kaqi83sfgp8mk11k.apps.googleusercontent.com</string>
 		<key>GIDServerClientID</key>

@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/data/modelos/cadena.dart';
+import 'package:frontend/data/modelos/origem_foto_perfil.dart';
 import 'package:frontend/data/modelos/tipo_ascensao.dart';
 import 'package:frontend/data/modelos/tipo_escalada.dart';
 import 'package:frontend/idioma/controlador_idioma_app.dart';
@@ -43,7 +44,7 @@ void main() {
 
       expect(vm.nomeAtleta, 'Escalador');
       expect(vm.clubeAssociacao, isNull);
-      expect(vm.autorIdPublico.length, 14);
+      expect(vm.autorIdPublico, isEmpty);
       expect(vm.funcaoAtleta, 'Escalador');
       expect(vm.estaAutenticado, isFalse);
       expect(vm.totalCadenas, 0);
@@ -131,17 +132,21 @@ void main() {
       expect(repositorio.obterPerfil().autorNomePublico, 'Fernanda Rocha');
       expect(vm.fotoUrl, isNull);
 
-      // Seleção cancelada pelo usuário retorna false e null
-      expect(await vm.selecionarEAtualizarFoto(), isFalse);
-      expect(await vm.selecionarEObterNovaFoto(), isNull);
-      expect(await vm.selecionarFotoParaPrevia(), isNull);
+      // Captura cancelada pelo usuário retorna null
+      expect(await vm.capturarImagemFoto(OrigemFotoPerfil.galeria), isNull);
+      expect(await vm.capturarImagemFoto(OrigemFotoPerfil.camera), isNull);
       expect(vm.fotoUrl, isNull);
 
-      // Seleção bem-sucedida atualiza fotoUrl e persiste no repositório
+      // Captura bem-sucedida devolve bytes brutos e conversão devolve Data URI WebP
       const dataUriTeste = 'data:image/webp;base64,UklGRg==';
       seletorFake.cancelarProximaSelecao = false;
       seletorFake.dataUriRetorno = dataUriTeste;
-      expect(await vm.selecionarEObterNovaFoto(), equals(dataUriTeste));
+      final bytesBrutos = await vm.capturarImagemFoto(OrigemFotoPerfil.camera);
+      expect(bytesBrutos, equals(SeletorFotoPerfilFake.webpMinimoValido));
+      expect(seletorFake.ultimaOrigem, OrigemFotoPerfil.camera);
+      final dataUri = await vm.converterFotoRecortadaParaDataUri(bytesBrutos!);
+      expect(dataUri, equals(dataUriTeste));
+      await vm.atualizarFotoPerfil(dataUri);
       expect(vm.fotoUrl, equals(dataUriTeste));
       expect(repositorio.obterPerfil().fotoUrl, equals(dataUriTeste));
 
@@ -166,7 +171,13 @@ void main() {
       vm.dispose();
     });
 
-    test('copia o autorIdPublico para a área de transferência', () async {
+    test('copia o autorIdPublico para a área de transferência quando autenticado', () async {
+      await repositorio.salvarPerfil(
+        repositorio.obterPerfil().copyWith(
+          userId: 'usr-copia-1',
+          autorIdPublico: 'autCopiaId0001',
+        ),
+      );
       final vm = HubPerfilCadernetaViewModel(repositorio: repositorio);
 
       String? textoCopiado;
@@ -185,24 +196,27 @@ void main() {
 
       await vm.copiarIdPublico();
 
-      expect(textoCopiado, vm.autorIdPublico);
+      expect(textoCopiado, equals('autCopiaId0001'));
       expect(textoCopiado?.length, 14);
 
       vm.dispose();
     });
 
-    test('gerencia encerrarSessao limpando autenticação e preservando ID público', () async {
+    test('gerencia encerrarSessao limpando autenticação e autorIdPublico local', () async {
       final vm = HubPerfilCadernetaViewModel(repositorio: repositorio);
-      final idOriginal = vm.autorIdPublico;
 
       await repositorio.salvarPerfil(
-        repositorio.obterPerfil().copyWith(userId: 'usr-logado-1'),
+        repositorio.obterPerfil().copyWith(
+          userId: 'usr-logado-1',
+          autorIdPublico: 'autLogout00001',
+        ),
       );
       expect(vm.estaAutenticado, isTrue);
+      expect(vm.autorIdPublico, equals('autLogout00001'));
 
       await vm.encerrarSessao();
       expect(vm.estaAutenticado, isFalse);
-      expect(vm.autorIdPublico, equals(idOriginal));
+      expect(vm.autorIdPublico, isEmpty);
 
       vm.dispose();
     });
@@ -433,6 +447,74 @@ void main() {
 
         completerExclusao.complete();
         expect(await futuroExclusao, isNull);
+      },
+    );
+
+    test(
+      'projeta contagem reativa em memória para fixture sintética fixa de 120 croquis salvos offline sem I/O de disco',
+      () {
+        final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
+        final croquisSinteticos = List<Croqui>.generate(
+          120,
+          (indice) => Croqui(
+            id: 'croqui_escala_$indice',
+            uid: 'uid_escala_$indice',
+            picos: [Pico(nome: 'Pico Escala $indice')],
+          ),
+        );
+        datasetRepo.activeDataset.value = ConjuntoDadosCroqui(
+          croquisBaixados: croquisSinteticos,
+        );
+
+        final vm = HubPerfilCadernetaViewModel.comCatalogo(
+          repositorio: repositorio,
+          datasetRepo: datasetRepo,
+        );
+        addTearDown(vm.dispose);
+
+        expect(vm.totalCroquisSalvos, equals(120));
+        expect(
+          vm.rotuloMenuCroquisOffline,
+          equals('Meus croquis offline (120)'),
+        );
+
+        var notificacoes = 0;
+        vm.addListener(() => notificacoes++);
+
+        datasetRepo.activeDataset.value = ConjuntoDadosCroqui(
+          croquisBaixados: croquisSinteticos.sublist(0, 119),
+        );
+        expect(notificacoes, greaterThanOrEqualTo(1));
+        expect(vm.totalCroquisSalvos, equals(119));
+        expect(
+          vm.rotuloMenuCroquisOffline,
+          equals('Meus croquis offline (119)'),
+        );
+      },
+    );
+
+    test(
+      'removerFotoPerfil restaura o avatar padrão quando existe foto personalizada e ignora quando já está sem foto',
+      () async {
+        final auth = await criarAutenticacaoRealTeste(repositorio: repositorio);
+        await auth.servico.entrarComGoogle();
+        final vm = HubPerfilCadernetaViewModel(
+          repositorio: repositorio,
+          servicoAutenticacao: auth.servico,
+        );
+        addTearDown(vm.dispose);
+
+        // Sem foto personalizada: no-op seguro
+        await vm.removerFotoPerfil();
+        expect(vm.fotoUrl, isNull);
+
+        await vm.atualizarFotoPerfil(
+          'data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=',
+        );
+        expect(vm.fotoUrl, isNotNull);
+
+        await vm.removerFotoPerfil();
+        expect(vm.fotoUrl, isNull);
       },
     );
   });

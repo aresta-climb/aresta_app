@@ -73,7 +73,11 @@ class SincronizadorPerfilSupabase {
     StackTrace stackTrace,
   ) {
     if (AppLogger.isFalhaConexaoOuTimeout(erro)) {
-      AppLogger.instance.logAviso('$contexto ($erro)');
+      AppLogger.instance.logAviso(
+        '$contexto ($erro)',
+        origem: 'perfil',
+        acao: 'falha_conexao_ou_timeout',
+      );
     } else {
       AppLogger.instance.logError(
         contexto,
@@ -118,7 +122,7 @@ class SincronizadorPerfilSupabase {
     var clubeEfetivo = metadados?['clube_associacao'] as String?;
     var autorIdEfetivo = validarUid(metadados?['autor_id_publico'] as String?)
         ? (metadados!['autor_id_publico'] as String)
-        : autorIdPublicoLocal;
+        : (validarUid(autorIdPublicoLocal) ? autorIdPublicoLocal : gerarUid());
     var existeNoServidor = false;
     DateTime? exclusaoAgendadaEm = exclusaoAgendadaEmSugerida;
     String? idiomaPreferido;
@@ -208,6 +212,8 @@ class SincronizadorPerfilSupabase {
       if (AppLogger.isFalhaConexaoOuTimeout(e)) {
         AppLogger.instance.logAviso(
           'Falha de conexão ao consultar public.perfis no Supabase ($e)',
+          origem: 'perfil',
+          acao: 'consulta_perfil_offline',
         );
         if (exigirRespostaRemota) {
           throw ExcecaoAutenticacao(

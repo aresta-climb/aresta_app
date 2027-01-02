@@ -4,3 +4,4 @@
 "NSCameraUsageDescription" = "Deze app heeft toegang tot de camera nodig om QR-codes te scannen.";
 "NSPhotoLibraryUsageDescription" = "Deze app heeft toegang tot de fotobibliotheek nodig om bestanden en afbeeldingen te kiezen.";
 "NSLocationWhenInUseUsageDescription" = "Deze app heeft locatietoegang nodig voor kaarten en afstanden.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Deze app gebruikt je locatie alleen tijdens gebruik om nabijgelegen klimgebieden, afstanden en je positie op aanloopkaarten te tonen. Je locatie wordt niet op de achtergrond gevolgd.";

@@ -378,3 +378,47 @@ npx wrangler deploy
    ```
 3. **Testar o Fallback Automático de E-mail via Resend (`contato@arestaclimb.com`):**
    - Caso os canais primários configurados (Discord ou WAHA) estejam inacessíveis ou falhem, o Worker responde `{"ok":true,"entregueVia":"resend_fallback",...}` e a caixa de entrada `contato@arestaclimb.com` recebe imediatamente o e-mail com prefixo `[CONTINGÊNCIA ALERTA]`.
+
+---
+
+## Etapa 7: Inspeção de Avisos Operacionais (`aviso_operacional`) no Google Analytics 4 (GA4)
+
+Nem todo evento anômalo do aplicativo indica um defeito de código que deva abrir issue no Sentry. Situações esperadas do ambiente do usuário — como aparelho offline, ausência de Google Play Services ou recusa de integridade de dispositivo (ROM customizada, bootloader desbloqueado ou sideload) — são registradas via `AppLogger.instance.logAviso(...)` e encaminhadas em compilações de release oficial (`TelemetryService.initialize`) como eventos **`aviso_operacional`** no **Google Analytics 4 (GA4)**, com controle de frequência (*throttle*) de 60 segundos por par `(origem, acao)` e higienização automática de PII.
+
+### 7.1 Parâmetros do Evento `aviso_operacional`
+
+| Parâmetro | Tipo / Restrição | Descrição |
+| :--- | :--- | :--- |
+| `origem` | Literal `snake_case` (2–40 chars) | Módulo emissor do aviso (ex.: `app_check`, `deep_link`, `telemetria`). |
+| `acao` | Literal `snake_case` (2–40 chars) | Categoria estável do aviso de baixa cardinalidade (ex.: `atestacao_recusada`). |
+| `detalhe` | Texto higienizado (máx. 100 chars) | Mensagem resumida sem PII/segredos, formatada por `FormatadorAvisoTelemetria.higienizarDetalhe`. |
+
+### 7.2 Cadastrar Dimensões Personalizadas no GA4
+
+Para segmentar e filtrar os avisos nos relatórios e explorações do GA4:
+
+1. No painel do **Google Analytics 4** do projeto Firebase, acesse **Administrador** (*ícone de engrenagem*) $\rightarrow$ **Exibição de dados** $\rightarrow$ **Definições personalizadas**.
+2. Na aba **Dimensões personalizadas**, confirme (ou clique em **Criar dimensão personalizada**) as três dimensões de escopo **Evento**:
+   - Nome: `Origem do Evento` | Escopo: `Evento` | Parâmetro do evento: `origem`
+   - Nome: `Ação do Evento` | Escopo: `Evento` | Parâmetro do evento: `acao`
+   - Nome: `Detalhe do Evento` | Escopo: `Evento` | Parâmetro do evento: `detalhe`
+3. As dimensões passam a popular novos eventos em até 24 horas (e já aparecem imediatamente no **DebugView** e nos relatórios em tempo real).
+
+### 7.3 Como Consultar os Avisos do App Check no GA4
+
+1. Acesse **Explorar** $\rightarrow$ **Criar nova exploração** (*Formato livre* / *Free form*).
+2. Em **Variáveis** $\rightarrow$ **Dimensões**, importe: `Nome do evento`, `origem`, `acao`, `detalhe` e `Versão do app`.
+3. Em **Variáveis** $\rightarrow$ **Métricas**, importe: `Contagem de eventos` e `Total de usuários`.
+4. Em **Configurações**:
+   - **Linhas:** `origem`, `acao` (opcionalmente `Versão do app` ou `detalhe` para investigação pontual).
+   - **Valores:** `Contagem de eventos`, `Total de usuários`.
+   - **Filtros:** `Nome do evento` **corresponde exatamente a** `aviso_operacional` (e, para focar no App Check, `origem` **corresponde exatamente a** `app_check`).
+
+### 7.4 Referência dos Pares de `origem: app_check` vs. Erros no Sentry
+
+| `origem` | `acao` | Destino | Significado e Ação Operacional |
+| :--- | :--- | :--- | :--- |
+| `app_check` | `atestacao_recusada` | **GA4 (`aviso_operacional`)** | Dispositivo recusou Play Integrity / App Attest (`App attestation failed`, `attestation_failed`, `app_not_installed`), típico de custom ROMs, root ou instalação fora da Play Store. O app exibe `SnackBar` orientativo no envio de feedback e persiste `app_check_ultima_execucao_falhou = true`. **Sinal de alerta:** se uma nova release apresentar pico súbito atingindo a maioria dos usuários ativos, verificar imediatamente o certificado SHA-256 no Firebase Console (*App Check* $\rightarrow$ *Métricas*). |
+| `app_check` | `dispositivo_sem_suporte` | **GA4 (`aviso_operacional`)** | Ausência/incompatibilidade de Google Play Services, Play Store ou App Attest (`PLAY_SERVICES_NOT_FOUND`, `API_NOT_AVAILABLE`, etc.). |
+| `app_check` | `dispositivo_offline` | **GA4 (`aviso_operacional`)** | Sem conectividade/DNS confirmada no aparelho (`SocketException`, `Unable to resolve host`, `NETWORK_ERROR`). Não marca o aparelho como incompatível. |
+| _(fora da allowlist)_ | _(ex.: `Permission denied on the service`, `TimeoutException`, `Too many attempts`, `400`/`5xx`, token vazio)_ | **Sentry + Crashlytics (`logError`)** | Falha real de serviço, rede prolongada ou configuração nossa do App Check; mantém alerta automático e abertura de issue no GitHub. |

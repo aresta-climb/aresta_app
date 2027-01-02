@@ -62,6 +62,8 @@ class RemoteConfigService extends ChangeNotifier {
     if (remoteConfig == null) {
       AppLogger.instance.logAviso(
         '🔧 [RemoteConfig] Firebase não inicializado. Usando valores locais padrão.',
+        origem: 'remote_config',
+        acao: 'firebase_nao_inicializado',
       );
       return;
     }
@@ -80,8 +82,6 @@ class RemoteConfigService extends ChangeNotifier {
         "serving_base_url": NetworkConstants.kDefaultServingBaseUrl,
         "whatsapp_community_url":
             NetworkConstants.kDefaultWhatsappCommunityUrl,
-        "discord_community_url":
-            NetworkConstants.kDefaultDiscordCommunityUrl,
       });
 
       // 2. Define o timeout e o intervalo padrão de cache (12 horas) para evitar requisições repetitivas a frio
@@ -106,6 +106,8 @@ class RemoteConfigService extends ChangeNotifier {
         _initFuture = null;
         AppLogger.instance.logAviso(
           '🔧 [RemoteConfig] Falha ao atualizar (offline/timeout). Usando cache e defaults: $e',
+          origem: 'remote_config',
+          acao: 'atualizacao_adiada_offline',
         );
       } else {
         AppLogger.instance.logError(
@@ -208,14 +210,6 @@ class RemoteConfigService extends ChangeNotifier {
     return value.isNotEmpty
         ? value
         : NetworkConstants.kDefaultWhatsappCommunityUrl;
-  }
-
-  /// URL de convite para o servidor oficial do Discord dos desenvolvedores.
-  String get discordCommunityUrl {
-    final value = getString('discord_community_url');
-    return value.isNotEmpty
-        ? value
-        : NetworkConstants.kDefaultDiscordCommunityUrl;
   }
 
   static String _dominioRaizCanonica(String urlPadrao) {

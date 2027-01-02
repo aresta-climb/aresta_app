@@ -15,22 +15,24 @@ import 'package:workmanager/workmanager.dart';
 
 import '../feedback/orquestrador_feedback.dart';
 import '../migracao/migracao_background_orchestrator.dart';
+import '../../services/feedback/feedback_network_service.dart';
+import '../../services/feedback/feedback_queue_service.dart';
 import '../../services/firebase/app_logger.dart';
 import '../../services/firebase/inicializar_firebase.dart';
 import '../../services/inicializacao_app.dart';
 
 /// Função de callback exigida pelo Workmanager como ponto de entrada em segundo plano.
 ///
-/// Inicializa o Sentry puro de Dart no isolate em segundo plano antes do Firebase e da tarefa
-/// (sem tocar no ciclo de vida do SDK nativo compartilhado com o processo principal de UI),
-/// aguarda envios pendentes e encerra/faz flush do Sentry no bloco `finally`.
+/// Inicializa o Sentry puro de Dart no isolate em segundo plano e o mínimo necessário
+/// do Firebase ([initFirebaseSegundoPlano], ativando App Check apenas para envio de
+/// feedback), aguarda envios pendentes e encerra/faz flush do Sentry no bloco `finally`.
 @pragma('vm:entry-point')
 void callbackDispatcher({
   Workmanager? workmanager,
   String dsnSentry = kSentryDsn,
   Future<void> Function()? initSentryOverride,
   Future<void> Function()? closeSentryOverride,
-  Future<void> Function()? initFirebaseOverride,
+  Future<void> Function({required bool ativarAppCheck})? initFirebaseOverride,
 }) {
   WidgetsFlutterBinding.ensureInitialized();
   final wm = workmanager ?? Workmanager();
@@ -53,16 +55,19 @@ void callbackDispatcher({
       } catch (e) {
         AppLogger.instance.logAviso(
           '[BackgroundDispatcher] Falha ao inicializar Sentry no background: $e',
+          origem: 'work_manager',
+          acao: 'falha_inicializar_sentry',
         );
       }
     }
 
     try {
       try {
+        final precisaAppCheck = task == FeedbackQueueService.sendTaskName;
         if (initFirebaseOverride != null) {
-          await initFirebaseOverride();
+          await initFirebaseOverride(ativarAppCheck: precisaAppCheck);
         } else {
-          await initFirebase();
+          await initFirebaseSegundoPlano(ativarAppCheck: precisaAppCheck);
         }
       } catch (e, stackTrace) {
         AppLogger.instance.logError(
@@ -92,8 +97,10 @@ void callbackDispatcher({
 abstract class BackgroundDispatcher {
   /// Executa a rotina de negócio correspondente à [task] solicitada.
   ///
-  /// Retorna [true] em caso de sucesso para que o WorkManager finalize a execução,
-  /// ou propaga uma exceção para acionar a política de Backoff/Retentativa do sistema.
+  /// Retorna [true] quando a execução deve ser encerrada sem nova tentativa imediata
+  /// (`Result.success()` no WorkManager) e retorna [false] para falhas transitórias
+  /// que devem acionar `Result.retry()` nativo com backoff exponencial (no
+  /// `workmanager_android 0.10.x`, lançar exceção encerra permanentemente com `Result.failure()`).
   static Future<bool> executarTarefa(
     String task, {
     Map<String, dynamic>? inputData,
@@ -104,7 +111,7 @@ abstract class BackgroundDispatcher {
       AppLogger.instance.logInfo('[BackgroundDispatcher] Executando tarefa em segundo plano: $task');
 
       switch (task) {
-        case 'send_feedback_task':
+        case FeedbackQueueService.sendTaskName:
           if (feedbackRunner != null) {
             await feedbackRunner();
           } else {
@@ -115,17 +122,16 @@ abstract class BackgroundDispatcher {
           break;
 
         case MigracaoBackgroundOrchestrator.kNomeTarefaMigracao:
-          if (migracaoRunner != null) {
-            final sucesso = await migracaoRunner();
-            if (!sucesso) {
-              throw Exception('Migração em segundo plano retornou falha.');
-            }
-          } else {
-            final sucesso =
-                await MigracaoBackgroundOrchestrator.executarMigracaoPosAtualizacao();
-            if (!sucesso) {
-              throw Exception('Migração em segundo plano retornou falha.');
-            }
+          final sucesso = migracaoRunner != null
+              ? await migracaoRunner()
+              : await MigracaoBackgroundOrchestrator.executarMigracaoPosAtualizacao();
+          if (!sucesso) {
+            AppLogger.instance.logAviso(
+              '[BackgroundDispatcher] Migração em segundo plano retornou falha; reagendando retry.',
+              origem: 'work_manager',
+              acao: 'migracao_reagendada',
+            );
+            return false;
           }
           break;
 
@@ -139,19 +145,26 @@ abstract class BackgroundDispatcher {
 
       return true;
     } catch (e, stackTrace) {
-      if (AppLogger.isFalhaConexaoOuTimeout(e)) {
+      final ehTimeout = e is TimeoutException;
+      final ehTransitorioRede = !ehTimeout && AppLogger.isFalhaConexaoOuTimeout(e);
+      final ehErroServidor5xx =
+          e is ExcecaoHttpFeedback && e.codigoStatusHttp >= 500;
+      if (ehTransitorioRede) {
         AppLogger.instance.logAviso(
-          '[BackgroundDispatcher] Falha transitória de rede ao executar tarefa ($task): $e',
+          'WorkManager offline ($task): $e',
+          origem: 'work_manager',
+          acao: 'falha_transitoria_rede',
         );
-      } else {
-        AppLogger.instance.logError(
-          '[BackgroundDispatcher] Falha ao executar tarefa ($task)',
-          error: e,
-          stackTrace: stackTrace,
-        );
+        return false;
       }
-      // Lançar exceção faz o WorkManager acionar a política de Backoff / reagendamento
-      throw Exception('Falha ao executar tarefa de background ($task): $e');
+      AppLogger.instance.logError(
+        '[BackgroundDispatcher] Falha ao executar tarefa ($task)',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      // Erros 5xx de servidor e timeouts reportam no Sentry mas são retentáveis com backoff (Result.retry);
+      // demais erros definitivos encerram o job sem loop frenético, preservando os arquivos no disco.
+      return !(ehErroServidor5xx || ehTimeout);
     }
   }
 }

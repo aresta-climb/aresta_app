@@ -1,0 +1,131 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+croqui_referencia: "br_mg_igarape_pedra_grande"
+resolucoes:
+  google_play:
+    largura: 1080
+    altura: 1920
+  app_store_iphone_69:
+    largura: 1320
+    altura: 2868
+telas:
+  - id: "home_offline"
+    rota_chave: "/"
+    dispositivo_alvo: "pixel_6"
+    tema: "dark"
+    legendas:
+      pt-BR:
+        titulo: "Acesso 100% offline"
+      en:
+        titulo: "100% offline access"
+      es:
+        titulo: "Acceso 100% sin conexión"
+      fr:
+        titulo: "Accès 100 % hors ligne"
+      de:
+        titulo: "100 % Offline-Zugang"
+      it:
+        titulo: "Accesso 100% offline"
+      nl:
+        titulo: "100% offline toegang"
+      ja:
+        titulo: "完全オフライン対応"
+      ar:
+        titulo: "وصول كامل دون إنترنت"
+
+  - id: "explorar_escaladas"
+    rota_chave: "/explorar"
+    dispositivo_alvo: "pixel_6"
+    tema: "dark"
+    legendas:
+      pt-BR:
+        titulo: "Mais de 2.500 escaladas"
+      en:
+        titulo: "Over 2,500 climbing routes"
+      es:
+        titulo: "Más de 2.500 escaladas"
+      fr:
+        titulo: "Plus de 2 500 voies"
+      de:
+        titulo: "Über 2.500 Kletterrouten"
+      it:
+        titulo: "Oltre 2.500 arrampicate"
+      nl:
+        titulo: "Meer dan 2.500 klimroutes"
+      ja:
+        titulo: "2,500本以上のルート"
+      ar:
+        titulo: "أكثر من 2,500 مسار تسلق"
+
+  - id: "setor_detalhes"
+    rota_chave: "/pico/br_mg_igarape_pedra_grande/setor"
+    dispositivo_alvo: "pixel_6"
+    tema: "dark"
+    legendas:
+      pt-BR:
+        titulo: "Informações detalhadas"
+      en:
+        titulo: "Detailed sector info"
+      es:
+        titulo: "Información detallada"
+      fr:
+        titulo: "Infos détaillées"
+      de:
+        titulo: "Detaillierte Infos"
+      it:
+        titulo: "Informazioni dettagliate"
+      nl:
+        titulo: "Uitgebreide informatie"
+      ja:
+        titulo: "充実した岩場情報"
+      ar:
+        titulo: "معلومات مفصّلة لكل قطاع"
+
+  - id: "croqui_interativo"
+    rota_chave: "/pico/br_mg_igarape_pedra_grande/croqui"
+    dispositivo_alvo: "pixel_6"
+    tema: "dark"
+    legendas:
+      pt-BR:
+        titulo: "Croquis interativos"
+      en:
+        titulo: "Interactive climbing topos"
+      es:
+        titulo: "Croquis interactivos"
+      fr:
+        titulo: "Topos interactifs"
+      de:
+        titulo: "Interaktive Topos"
+      it:
+        titulo: "Relazioni interattive"
+      nl:
+        titulo: "Interactieve klimtopo's"
+      ja:
+        titulo: "インタラクティブトポ"
+      ar:
+        titulo: "خرائط تسلق تفاعلية"
+
+  - id: "detalhes_via"
+    rota_chave: "/pico/br_mg_igarape_pedra_grande/via"
+    dispositivo_alvo: "pixel_6"
+    tema: "dark"
+    legendas:
+      pt-BR:
+        titulo: "Detalhes escalada a escalada"
+      en:
+        titulo: "Route-by-route details"
+      es:
+        titulo: "Detalle vía por vía"
+      fr:
+        titulo: "Détails voie par voie"
+      de:
+        titulo: "Details Route für Route"
+      it:
+        titulo: "Dettagli via per via"
+      nl:
+        titulo: "Details route per route"
+      ja:
+        titulo: "ルート別の詳細情報"
+      ar:
+        titulo: "تفاصيل كل مسار على حدة"

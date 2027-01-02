@@ -121,7 +121,8 @@ class _Translations$auth$it extends Translations$auth$pt_BR {
 	@override String get entrarSubtitulo => 'Accedi senza password con il tuo account social o con un codice di 6 cifre inviato via e-mail per sincronizzare il tuo diario.';
 	@override String get continuarGoogle => 'Continua con Google';
 	@override String get continuarApple => 'Continua con Apple';
-	@override String get ouCodigoEmail => 'oppure ricevi un codice via e-mail';
+	@override String get continuarEmail => 'Continua con e-mail';
+	@override String get voltarOpcoesLogin => 'Altre opzioni di accesso';
 	@override String get emailLabel => 'E-mail';
 	@override String aguardeSegundos({required Object s}) => 'Attendi ${s}s';
 	@override String get receberCodigoEmail => 'Ricevi codice via e-mail';
@@ -130,8 +131,6 @@ class _Translations$auth$it extends Translations$auth$pt_BR {
 	@override String reenviarComSegundos({required Object s}) => 'Invia di nuovo (${s}s)';
 	@override String get reenviarCodigo => 'Invia di nuovo il codice';
 	@override String get usarOutroEmail => 'Usa un\'altra e-mail';
-	@override String get abrirConfigApp => 'Apri impostazioni dell\'app';
-	@override String get abrirCroquisOffline => 'Le mie guide offline';
 	@override String limiteTemporario({required Object s}) => 'Limite temporaneo raggiunto. Attendi ${s}s prima di richiedere un altro codice.';
 	@override String codigoEnviadoPara({required Object email}) => 'Abbiamo inviato un codice di accesso a ${email}. Controlla la posta in arrivo e lo spam.';
 	@override String get erroEnviarCodigo => 'Impossibile inviare il codice di accesso. Riprova.';
@@ -401,7 +400,6 @@ class _Translations$comunidade$it extends Translations$comunidade$pt_BR {
 	final TranslationsIt _root; // ignore: unused_field
 
 	// Translations
-	@override String get header => 'MEDIA, SUPPORTO E COMUNITÀ';
 	@override String get sobreTimeTitulo => 'IL TEAM';
 	@override String get sobreTimeSub => 'Scopri gli sviluppatori e i collaboratori del progetto Aresta.';
 	@override String get whatsappTitulo => 'GRUPPO WHATSAPP';
@@ -410,8 +408,6 @@ class _Translations$comunidade$it extends Translations$comunidade$pt_BR {
 	@override String get instagramSub => 'Segui le ultime novità sulle falesie, gli aggiornamenti e il dietro le quinte dell\'app.';
 	@override String get linkedinTitulo => 'LINKEDIN DEL PROGETTO';
 	@override String get linkedinSub => 'Segui le notizie, i traguardi e gli aggiornamenti istituzionali di Aresta.';
-	@override String get discordTitulo => 'DISCORD DEGLI SVILUPPATORI';
-	@override String get discordSub => 'Parla con il team, segui lo sviluppo del codice e contribuisci al futuro di Aresta.';
 	@override String get githubTitulo => 'GITHUB DI ARESTA';
 	@override String get githubSub => 'Esplora i nostri repository open source su GitHub.';
 	@override String get termosTitulo => 'Termini di utilizzo e privacy';
@@ -420,8 +416,8 @@ class _Translations$comunidade$it extends Translations$comunidade$pt_BR {
 	@override String get iniciativaLivre => 'Un\'iniziativa indipendente per l\'arrampicata libera all\'aperto.';
 	@override String get termosModalHeader => 'TERMINI E PRIVACY';
 	@override String get politicaModalHeader => 'INFORMATIVA SULLA PRIVACY';
-	@override String get timeConhecaSubtitulo => 'TUTTE LE PERSONE CHE HANNO COSTRUITO ARESTA';
-	@override String get timeToqueFotoLinhaTempo => 'Tocca una foto per scoprire il contributo di ciascuno al progetto';
+	@override String get timeConhecaSubtitulo => 'CHI MANTIENE ARESTA';
+	@override String get timeToqueFotoLinhaTempo => 'Tocca una persona per scoprire il suo contributo al progetto';
 	@override String timePeriodoAtividade({required Object inicio, required Object fim}) => 'Nel progetto da ${inicio} a ${fim}';
 	@override String timePeriodoAtePresente({required Object inicio}) => 'Nel progetto da ${inicio} a oggi';
 	@override String get timePresente => 'oggi';
@@ -430,8 +426,8 @@ class _Translations$comunidade$it extends Translations$comunidade$pt_BR {
 	@override String get timeAreaDesign => 'Design';
 	@override String get timeAreaMarketing => 'Marketing';
 	@override String get timeAreaGrowth => 'Growth';
-	@override String get timeOpenSourceTitulo => 'ARESTA È OPEN SOURCE';
-	@override String get timeOpenSourceCorpo => 'Vuoi contribuire? Entra nel nostro Discord e scrivici un messaggio!';
+	@override String get timeOutrosContribuidoresTitulo => 'ALTRI COLLABORATORI';
+	@override String get timeOutrosContribuidoresSubtitulo => 'Persone che hanno contribuito alle fasi precedenti della realizzazione di Aresta.';
 	@override String get timeMantenedoresTitulo => 'CURATORI E AUTORI DELLE GUIDE';
 	@override String get timeMantenedoresSubtitulo => 'Apritori, chiodatori, autori e associazioni locali che mappano, attrezzano e curano le falesie catalogate su Aresta.';
 	@override String get timeMantenedoresReivindicar => 'Sei l\'autore di una guida? Scopri come assumere la revisione ufficiale';
@@ -548,6 +544,8 @@ class _Translations$feedback$it extends Translations$feedback$pt_BR {
 	@override String get hintDescricao => 'Descrivi il problema o il suggerimento...';
 	@override String get avisoPublico => 'Feedback pubblico. Nessun dato personale viene esposto.';
 	@override String get enviarBtn => 'Invia';
+	@override String get navegar => 'Naviga';
+	@override String get desenhar => 'Disegna';
 	@override String get recebidoObrigado => 'Feedback ricevuto! Grazie mille per aiutare a migliorare l\'app.';
 	@override String get indisponivelSemAtestacao => 'Verifica automatica non disponibile su questo sistema Android modificato. Invia la tua segnalazione tramite i nostri canali comunitari (WhatsApp o GitHub)!';
 }
@@ -714,7 +712,6 @@ class _Translations$navegacao$it extends Translations$navegacao$pt_BR {
 	@override String get inicio => 'HOME';
 	@override String get explorar => 'ESPLORA';
 	@override String get meusCroquis => 'GUIDE';
-	@override String get comunidade => 'COMUNITÀ';
 	@override String get perfil => 'PROFILO';
 	@override String get inicioCurto => 'Home';
 	@override String get gps => 'GPS';
@@ -751,13 +748,18 @@ class _Translations$perfil$it extends Translations$perfil$pt_BR {
 	@override String get erroExcluirConta => 'Impossibile eliminare l\'account al momento.';
 	@override String get dialogEditarTitulo => 'Modifica profilo';
 	@override String get alterarFoto => 'Cambia foto profilo';
+	@override String get tirarFoto => 'Scatta foto';
+	@override String get escolherGaleria => 'Scegli dalla galleria';
+	@override String get ajustarFotoTitulo => 'Regola foto';
+	@override String get ajustarFotoDica => 'Trascina e fai zoom per inquadrare nel cerchio';
+	@override String get confirmarFotoBtn => 'Usa foto';
 	@override String get nomeAtletaLabel => 'Nome dell\'arrampicatore';
 	@override String get privacidadeTitulo => 'Dati e privacy';
 	@override String get privacidadeCorpo => 'Il tuo diario è privato. Voti sul grado, commenti e segnalazioni usano solo il tuo ID pubblico, senza esporre dati personali.';
 	@override String get idPublicoLabel => 'ID AUTORE PUBBLICO (NANOID)';
 	@override String get copiarIdTooltip => 'Copia ID pubblico';
 	@override String get sairPergunta => 'Vuoi davvero uscire?';
-	@override String get sairCorpo => 'Il tuo diario personale e la cronologia delle salite rimangono conservati in sicurezza su questo dispositivo.';
+	@override String get sairCorpo => 'Il tuo diario e la cronologia restano salvati in sicurezza nel tuo account e torneranno al prossimo accesso. I croqui salvati offline rimangono disponibili su questo dispositivo.';
 	@override String get completarTitulo => 'Completa profilo';
 	@override String get avisoNomePublico => 'Gli altri utenti vedranno questo nome pubblico nei tuoi contributi, commenti e voti.';
 	@override String get usarAvatarPadrao => 'Usa l\'avatar predefinito di Aresta';
@@ -796,6 +798,9 @@ class _Translations$perfil$it extends Translations$perfil$pt_BR {
 	@override String get carenciaSessaoExpirada => 'La tua sessione è scaduta. Esci e accedi di nuovo per annullare l\'eliminazione.';
 	@override String get carenciaSemConexao => 'Nessuna connessione a internet. Connettiti per annullare l\'eliminazione o esci dall\'account.';
 	@override String get carenciaErroTecnico => 'Impossibile annullare l\'eliminazione in questo momento. Riprova tra poco.';
+	@override String get secaoContaEscaladas => 'ACCOUNT E ARRAMPICATE';
+	@override String get secaoAplicativoComunidade => 'APP E COMUNITÀ';
+	@override String get conviteLoginSubtitulo => 'Sincronizza il tuo diario nel cloud e partecipa con voti, segnalazioni e commenti.';
 }
 
 // Path: pico
@@ -997,7 +1002,6 @@ class _Translations$via$it extends Translations$via$pt_BR {
 	@override String get verNoCroquiInterativo => 'VEDI SULLA RELAZIONE INTERATTIVA';
 	@override String get compartilharTooltip => 'Condividi salita';
 	@override String get reportarAlertaTooltip => 'Segnala un pericolo';
-	@override String get entreParaReportarToast => 'Accedi al tuo account nella scheda Profilo per segnalare pericoli di sicurezza.';
 	@override String get alertaRegistradoToast => 'Avviso di sicurezza registrato!';
 	@override String get comentarioAtualizadoToast => 'Commento aggiornato!';
 	@override String get comentarioExcluidoToast => 'Commento eliminato.';
@@ -1110,7 +1114,8 @@ extension on TranslationsIt {
 			'auth.entrarSubtitulo' => 'Accedi senza password con il tuo account social o con un codice di 6 cifre inviato via e-mail per sincronizzare il tuo diario.',
 			'auth.continuarGoogle' => 'Continua con Google',
 			'auth.continuarApple' => 'Continua con Apple',
-			'auth.ouCodigoEmail' => 'oppure ricevi un codice via e-mail',
+			'auth.continuarEmail' => 'Continua con e-mail',
+			'auth.voltarOpcoesLogin' => 'Altre opzioni di accesso',
 			'auth.emailLabel' => 'E-mail',
 			'auth.aguardeSegundos' => ({required Object s}) => 'Attendi ${s}s',
 			'auth.receberCodigoEmail' => 'Ricevi codice via e-mail',
@@ -1119,8 +1124,6 @@ extension on TranslationsIt {
 			'auth.reenviarComSegundos' => ({required Object s}) => 'Invia di nuovo (${s}s)',
 			'auth.reenviarCodigo' => 'Invia di nuovo il codice',
 			'auth.usarOutroEmail' => 'Usa un\'altra e-mail',
-			'auth.abrirConfigApp' => 'Apri impostazioni dell\'app',
-			'auth.abrirCroquisOffline' => 'Le mie guide offline',
 			'auth.limiteTemporario' => ({required Object s}) => 'Limite temporaneo raggiunto. Attendi ${s}s prima di richiedere un altro codice.',
 			'auth.codigoEnviadoPara' => ({required Object email}) => 'Abbiamo inviato un codice di accesso a ${email}. Controlla la posta in arrivo e lo spam.',
 			'auth.erroEnviarCodigo' => 'Impossibile inviare il codice di accesso. Riprova.',
@@ -1309,7 +1312,6 @@ extension on TranslationsIt {
 			'comum.atualizadoHaDias' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('it'))(n, one: 'aggiornato 1 giorno fa', other: 'aggiornato ${n} giorni fa', ), 
 			'comum.atualizadoHaHoras' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('it'))(n, one: 'aggiornato 1 ora fa', other: 'aggiornato ${n} ore fa', ), 
 			'comum.atualizadoHaMinutos' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('it'))(n, one: 'aggiornato 1 minuto fa', other: 'aggiornato ${n} minuti fa', ), 
-			'comunidade.header' => 'MEDIA, SUPPORTO E COMUNITÀ',
 			'comunidade.sobreTimeTitulo' => 'IL TEAM',
 			'comunidade.sobreTimeSub' => 'Scopri gli sviluppatori e i collaboratori del progetto Aresta.',
 			'comunidade.whatsappTitulo' => 'GRUPPO WHATSAPP',
@@ -1318,8 +1320,6 @@ extension on TranslationsIt {
 			'comunidade.instagramSub' => 'Segui le ultime novità sulle falesie, gli aggiornamenti e il dietro le quinte dell\'app.',
 			'comunidade.linkedinTitulo' => 'LINKEDIN DEL PROGETTO',
 			'comunidade.linkedinSub' => 'Segui le notizie, i traguardi e gli aggiornamenti istituzionali di Aresta.',
-			'comunidade.discordTitulo' => 'DISCORD DEGLI SVILUPPATORI',
-			'comunidade.discordSub' => 'Parla con il team, segui lo sviluppo del codice e contribuisci al futuro di Aresta.',
 			'comunidade.githubTitulo' => 'GITHUB DI ARESTA',
 			'comunidade.githubSub' => 'Esplora i nostri repository open source su GitHub.',
 			'comunidade.termosTitulo' => 'Termini di utilizzo e privacy',
@@ -1328,8 +1328,8 @@ extension on TranslationsIt {
 			'comunidade.iniciativaLivre' => 'Un\'iniziativa indipendente per l\'arrampicata libera all\'aperto.',
 			'comunidade.termosModalHeader' => 'TERMINI E PRIVACY',
 			'comunidade.politicaModalHeader' => 'INFORMATIVA SULLA PRIVACY',
-			'comunidade.timeConhecaSubtitulo' => 'TUTTE LE PERSONE CHE HANNO COSTRUITO ARESTA',
-			'comunidade.timeToqueFotoLinhaTempo' => 'Tocca una foto per scoprire il contributo di ciascuno al progetto',
+			'comunidade.timeConhecaSubtitulo' => 'CHI MANTIENE ARESTA',
+			'comunidade.timeToqueFotoLinhaTempo' => 'Tocca una persona per scoprire il suo contributo al progetto',
 			'comunidade.timePeriodoAtividade' => ({required Object inicio, required Object fim}) => 'Nel progetto da ${inicio} a ${fim}',
 			'comunidade.timePeriodoAtePresente' => ({required Object inicio}) => 'Nel progetto da ${inicio} a oggi',
 			'comunidade.timePresente' => 'oggi',
@@ -1338,8 +1338,8 @@ extension on TranslationsIt {
 			'comunidade.timeAreaDesign' => 'Design',
 			'comunidade.timeAreaMarketing' => 'Marketing',
 			'comunidade.timeAreaGrowth' => 'Growth',
-			'comunidade.timeOpenSourceTitulo' => 'ARESTA È OPEN SOURCE',
-			'comunidade.timeOpenSourceCorpo' => 'Vuoi contribuire? Entra nel nostro Discord e scrivici un messaggio!',
+			'comunidade.timeOutrosContribuidoresTitulo' => 'ALTRI COLLABORATORI',
+			'comunidade.timeOutrosContribuidoresSubtitulo' => 'Persone che hanno contribuito alle fasi precedenti della realizzazione di Aresta.',
 			'comunidade.timeMantenedoresTitulo' => 'CURATORI E AUTORI DELLE GUIDE',
 			'comunidade.timeMantenedoresSubtitulo' => 'Apritori, chiodatori, autori e associazioni locali che mappano, attrezzano e curano le falesie catalogate su Aresta.',
 			'comunidade.timeMantenedoresReivindicar' => 'Sei l\'autore di una guida? Scopri come assumere la revisione ufficiale',
@@ -1432,6 +1432,8 @@ extension on TranslationsIt {
 			'feedback.hintDescricao' => 'Descrivi il problema o il suggerimento...',
 			'feedback.avisoPublico' => 'Feedback pubblico. Nessun dato personale viene esposto.',
 			'feedback.enviarBtn' => 'Invia',
+			'feedback.navegar' => 'Naviga',
+			'feedback.desenhar' => 'Disegna',
 			'feedback.recebidoObrigado' => 'Feedback ricevuto! Grazie mille per aiutare a migliorare l\'app.',
 			'feedback.indisponivelSemAtestacao' => 'Verifica automatica non disponibile su questo sistema Android modificato. Invia la tua segnalazione tramite i nostri canali comunitari (WhatsApp o GitHub)!',
 			'home.configuracoesTooltip' => 'Impostazioni',
@@ -1553,7 +1555,6 @@ extension on TranslationsIt {
 			'navegacao.inicio' => 'HOME',
 			'navegacao.explorar' => 'ESPLORA',
 			'navegacao.meusCroquis' => 'GUIDE',
-			'navegacao.comunidade' => 'COMUNITÀ',
 			'navegacao.perfil' => 'PROFILO',
 			'navegacao.inicioCurto' => 'Home',
 			'navegacao.gps' => 'GPS',
@@ -1581,15 +1582,20 @@ extension on TranslationsIt {
 			'perfil.erroExcluirConta' => 'Impossibile eliminare l\'account al momento.',
 			'perfil.dialogEditarTitulo' => 'Modifica profilo',
 			'perfil.alterarFoto' => 'Cambia foto profilo',
+			'perfil.tirarFoto' => 'Scatta foto',
+			'perfil.escolherGaleria' => 'Scegli dalla galleria',
+			'perfil.ajustarFotoTitulo' => 'Regola foto',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.ajustarFotoDica' => 'Trascina e fai zoom per inquadrare nel cerchio',
+			'perfil.confirmarFotoBtn' => 'Usa foto',
 			'perfil.nomeAtletaLabel' => 'Nome dell\'arrampicatore',
 			'perfil.privacidadeTitulo' => 'Dati e privacy',
 			'perfil.privacidadeCorpo' => 'Il tuo diario è privato. Voti sul grado, commenti e segnalazioni usano solo il tuo ID pubblico, senza esporre dati personali.',
 			'perfil.idPublicoLabel' => 'ID AUTORE PUBBLICO (NANOID)',
 			'perfil.copiarIdTooltip' => 'Copia ID pubblico',
 			'perfil.sairPergunta' => 'Vuoi davvero uscire?',
-			'perfil.sairCorpo' => 'Il tuo diario personale e la cronologia delle salite rimangono conservati in sicurezza su questo dispositivo.',
+			'perfil.sairCorpo' => 'Il tuo diario e la cronologia restano salvati in sicurezza nel tuo account e torneranno al prossimo accesso. I croqui salvati offline rimangono disponibili su questo dispositivo.',
 			'perfil.completarTitulo' => 'Completa profilo',
 			'perfil.avisoNomePublico' => 'Gli altri utenti vedranno questo nome pubblico nei tuoi contributi, commenti e voti.',
 			'perfil.usarAvatarPadrao' => 'Usa l\'avatar predefinito di Aresta',
@@ -1628,6 +1634,9 @@ extension on TranslationsIt {
 			'perfil.carenciaSessaoExpirada' => 'La tua sessione è scaduta. Esci e accedi di nuovo per annullare l\'eliminazione.',
 			'perfil.carenciaSemConexao' => 'Nessuna connessione a internet. Connettiti per annullare l\'eliminazione o esci dall\'account.',
 			'perfil.carenciaErroTecnico' => 'Impossibile annullare l\'eliminazione in questo momento. Riprova tra poco.',
+			'perfil.secaoContaEscaladas' => 'ACCOUNT E ARRAMPICATE',
+			'perfil.secaoAplicativoComunidade' => 'APP E COMUNITÀ',
+			'perfil.conviteLoginSubtitulo' => 'Sincronizza il tuo diario nel cloud e partecipa con voti, segnalazioni e commenti.',
 			'pico.compartilharTooltip' => 'Condividi falesia',
 			'pico.excluirGuiaTooltip' => 'Elimina guida offline',
 			'pico.buscarBoulderTooltip' => 'Cerca boulder',
@@ -1790,7 +1799,6 @@ extension on TranslationsIt {
 			'via.verNoCroquiInterativo' => 'VEDI SULLA RELAZIONE INTERATTIVA',
 			'via.compartilharTooltip' => 'Condividi salita',
 			'via.reportarAlertaTooltip' => 'Segnala un pericolo',
-			'via.entreParaReportarToast' => 'Accedi al tuo account nella scheda Profilo per segnalare pericoli di sicurezza.',
 			'via.alertaRegistradoToast' => 'Avviso di sicurezza registrato!',
 			'via.comentarioAtualizadoToast' => 'Commento aggiornato!',
 			'via.comentarioExcluidoToast' => 'Commento eliminato.',

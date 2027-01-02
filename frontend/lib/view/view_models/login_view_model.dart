@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:async';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
+import '../../data/modelos/origem_foto_perfil.dart';
 import '../../data/modelos/perfil_escalador.dart';
 import '../../i18n/generated/strings.g.dart';
 import '../../idioma/controlador_idioma_app.dart';
@@ -36,13 +38,8 @@ class LoginViewModel extends ChangeNotifier {
   /// Callback opcional invocado após autenticação bem-sucedida.
   final VoidCallback? aoAutenticarComSucesso;
 
-  /// Callback opcional invocado quando o escalador abre as configurações do aplicativo sem conta.
-  final VoidCallback? aoAbrirConfiguracoes;
-
-  /// Callback opcional invocado quando o escalador abre os croquis salvos offline sem conta.
-  final VoidCallback? aoAbrirCroquisOffline;
-
   final DateTime Function() _obterAgora;
+  final Future<List<ConnectivityResult>> Function() _consultarConectividade;
   final List<DateTime> _historicoEnviosOtp = <DateTime>[];
   DateTime? _cooldownMinimoAte;
   DateTime? _bloqueioServidorAte;
@@ -51,24 +48,30 @@ class LoginViewModel extends ChangeNotifier {
   bool _descartado = false;
   String _email = '';
   String _codigoOtp = '';
+  bool _exibindoFormularioEmail = false;
   bool _aguardandoCodigoOtp = false;
   bool _carregando = false;
   String? _mensagemErro;
+  bool _erroEhCooldownServidor = false;
   String? _mensagemInfoOtp;
+
+  static Future<List<ConnectivityResult>> _consultarConectividadePadrao() =>
+      Connectivity().checkConnectivity();
 
   /// Cria uma instância de [LoginViewModel].
   LoginViewModel({
     ServicoAutenticacao? servicoAutenticacao,
     SeletorFotoPerfil? seletorFotoPerfil,
     this.aoAutenticarComSucesso,
-    this.aoAbrirConfiguracoes,
-    this.aoAbrirCroquisOffline,
     DateTime Function()? obterAgora,
+    Future<List<ConnectivityResult>> Function()? consultarConectividade,
   }) : servicoAutenticacao =
            servicoAutenticacao ?? ServicoAutenticacaoLocal.instancia,
        seletorFotoPerfil =
            seletorFotoPerfil ?? SeletorFotoPerfilNativo.instancia,
-       _obterAgora = obterAgora ?? DateTime.now {
+       _obterAgora = obterAgora ?? DateTime.now,
+       _consultarConectividade =
+           consultarConectividade ?? _consultarConectividadePadrao {
     ControladorIdiomaApp.instancia.notificadorIdioma.addListener(
       _notificarOuvintes,
     );
@@ -80,14 +83,37 @@ class LoginViewModel extends ChangeNotifier {
   /// Código OTP numérico de 6 dígitos digitado pelo escalador.
   String get codigoOtp => _codigoOtp;
 
+  /// Indica se a etapa de entrada por e-mail/OTP está visível na interface.
+  bool get exibirFormularioEmail =>
+      _exibindoFormularioEmail || _aguardandoCodigoOtp;
+
   /// Indica se a interface está na Etapa 2 aguardando a digitação do código de 6 dígitos.
   bool get aguardandoCodigoOtp => _aguardandoCodigoOtp;
 
   /// Indica se uma operação de rede/autenticação está em andamento.
   bool get carregando => _carregando;
 
+  int get _segundosRestantesBloqueioServidor {
+    final limite = _bloqueioServidorAte;
+    if (limite == null) return 0;
+    final diffMs = limite.difference(_obterAgora()).inMilliseconds;
+    return diffMs <= 0 ? 0 : (diffMs / 1000).ceil();
+  }
+
   /// Mensagem de erro amigável a ser exibida na interface, quando presente.
-  String? get mensagemErro => _mensagemErro;
+  ///
+  /// Quando o erro atual decorre do rate-limit de reenvio retornado pelo servidor,
+  /// recalcula o contador de segundos ao vivo até zerar automaticamente.
+  String? get mensagemErro {
+    if (_erroEhCooldownServidor) {
+      final restante = _segundosRestantesBloqueioServidor;
+      if (restante > 0) {
+        return t.auth.srvCooldownApos(n: restante);
+      }
+      return null;
+    }
+    return _mensagemErro;
+  }
 
   /// Mensagem informativa indicando o envio do código de 6 dígitos para o e-mail.
   String? get mensagemInfoOtp => _mensagemInfoOtp;
@@ -158,6 +184,10 @@ class LoginViewModel extends ChangeNotifier {
         if (segundosRestantesReenvio <= 0) {
           _timerContagemRegressiva?.cancel();
           _timerContagemRegressiva = null;
+          if (_erroEhCooldownServidor) {
+            _erroEhCooldownServidor = false;
+            _mensagemErro = null;
+          }
         }
         _notificarOuvintes();
       },
@@ -171,8 +201,9 @@ class LoginViewModel extends ChangeNotifier {
   }
 
   void _limparErroAoEditar() {
-    if (_mensagemErro != null) {
+    if (_mensagemErro != null || _erroEhCooldownServidor) {
       _mensagemErro = null;
+      _erroEhCooldownServidor = false;
       _notificarOuvintes();
     }
   }
@@ -195,6 +226,7 @@ class LoginViewModel extends ChangeNotifier {
     _codigoOtp = '';
     _cooldownMinimoAte = null;
     _mensagemErro = null;
+    _erroEhCooldownServidor = false;
     _mensagemInfoOtp = null;
     _iniciarMonitoramentoContagemSeNecessario();
     _notificarOuvintes();
@@ -254,10 +286,37 @@ class LoginViewModel extends ChangeNotifier {
     );
   }
 
+  Future<bool> _estaSemConexaoRede() async {
+    try {
+      final resultados = await _consultarConectividade();
+      return resultados.isNotEmpty &&
+          resultados.every((r) => r == ConnectivityResult.none);
+    } catch (e) {
+      AppLogger.instance.logAviso(
+        'Não foi possível consultar a conectividade antes do login: $e',
+        origem: 'login',
+        acao: 'falha_consulta_conectividade',
+      );
+      return false;
+    }
+  }
+
+  Future<void> _exigirConexaoRedeParaLoginSocial(String provedor) async {
+    if (await _estaSemConexaoRede()) {
+      AppLogger.instance.logAviso(
+        'Login com $provedor bloqueado por ausência de conexão com a internet',
+        origem: 'login',
+        acao: 'sem_conexao_login_social',
+      );
+      throw ExcecaoAutenticacao(t.auth.semConexao, ehErroUsuario: true);
+    }
+  }
+
   /// Inicia o fluxo de autenticação in-app via conta Google (Gmail).
   Future<bool> entrarComGoogle() {
     return _executarOperacaoAssincrona(
       acao: () async {
+        await _exigirConexaoRedeParaLoginSocial('Google');
         await servicoAutenticacao.entrarComGoogle();
         return true;
       },
@@ -271,6 +330,7 @@ class LoginViewModel extends ChangeNotifier {
   Future<bool> entrarComApple() {
     return _executarOperacaoAssincrona(
       acao: () async {
+        await _exigirConexaoRedeParaLoginSocial('Apple');
         await servicoAutenticacao.entrarComApple();
         return true;
       },
@@ -283,9 +343,13 @@ class LoginViewModel extends ChangeNotifier {
   /// Retorna o perfil sugerido pelo provedor após autenticação para pré-preenchimento do onboarding.
   PerfilEscalador obterPerfilSugerido() => servicoAutenticacao.obterPerfil();
 
-  /// Seleciona uma nova foto de perfil convertida para Data URI WebP durante o onboarding.
-  Future<String?> selecionarNovaFotoOnboarding() =>
-      seletorFotoPerfil.selecionarFotoComoDataUri();
+  /// Captura os bytes brutos de uma foto da câmera ou galeria nativa durante o onboarding.
+  Future<Uint8List?> capturarImagemFotoOnboarding(OrigemFotoPerfil origem) =>
+      seletorFotoPerfil.capturarImagemBruta(origem: origem);
+
+  /// Converte os bytes recortados na interface em Data URI WebP (`512x512`, `q=80`).
+  Future<String> converterFotoRecortadaParaDataUri(Uint8List bytesRecortados) =>
+      seletorFotoPerfil.converterBytesParaDataUriWebp(bytesRecortados);
 
   /// Conclui o onboarding obrigatório do 1º login persistindo nome público, avatar e clube opcional.
   Future<bool> concluirOnboardingPerfil(ResultadoEdicaoPerfil resultado) {
@@ -320,6 +384,7 @@ class LoginViewModel extends ChangeNotifier {
   }) async {
     _carregando = true;
     _mensagemErro = null;
+    _erroEhCooldownServidor = false;
     _notificarOuvintes();
 
     try {
@@ -342,16 +407,26 @@ class LoginViewModel extends ChangeNotifier {
       _mensagemErro = e.mensagem;
       if (e.segundosCooldownServidor != null &&
           e.segundosCooldownServidor! > 0) {
+        _erroEhCooldownServidor = true;
         _bloqueioServidorAte = _obterAgora().add(
           Duration(seconds: e.segundosCooldownServidor!),
         );
         _iniciarMonitoramentoContagemSeNecessario();
       }
       if (e.semCredencialDispositivo) {
-        AppLogger.instance.logAviso('$contextoLogErro ($e)');
+        AppLogger.instance.logAviso(
+          '$contextoLogErro ($e)',
+          origem: 'login',
+          acao: 'sem_credencial_dispositivo',
+        );
       } else if (!e.ehErroUsuario) {
         if (AppLogger.isFalhaConexaoOuTimeout(e)) {
-          AppLogger.instance.logAviso('$contextoLogErro ($e)');
+          AppLogger.instance.logAviso(
+            '$contextoLogErro ($e)',
+            origem: 'login',
+            acao: 'falha_conexao_ou_timeout',
+          );
+          _mensagemErro = t.auth.semConexao;
         } else {
           AppLogger.instance.logError(
             contextoLogErro,
@@ -365,7 +440,11 @@ class LoginViewModel extends ChangeNotifier {
     } catch (e, stackTrace) {
       _carregando = false;
       if (AppLogger.isFalhaConexaoOuTimeout(e)) {
-        AppLogger.instance.logAviso('$contextoLogErro ($e)');
+        AppLogger.instance.logAviso(
+          '$contextoLogErro ($e)',
+          origem: 'login',
+          acao: 'falha_conexao_ou_timeout',
+        );
         _mensagemErro = t.auth.semConexao;
       } else {
         AppLogger.instance.logError(
@@ -380,16 +459,23 @@ class LoginViewModel extends ChangeNotifier {
     }
   }
 
-  /// Limpa alertas transitórios e aciona o atalho para abrir diretamente as configurações do aplicativo.
-  void abrirConfiguracoes() {
+  /// Abre a etapa de digitação de e-mail após o escalador escolher **Continuar com e-mail**.
+  void abrirFluxoEmail() {
+    _exibindoFormularioEmail = true;
     _mensagemErro = null;
-    aoAbrirConfiguracoes?.call();
+    _erroEhCooldownServidor = false;
+    _notificarOuvintes();
   }
 
-  /// Limpa alertas transitórios e aciona o atalho para abrir diretamente os croquis salvos offline.
-  void abrirCroquisOffline() {
+  /// Retorna para a lista inicial de opções de login de peso igual (Google, Apple, E-mail).
+  void fecharFluxoEmail() {
+    _exibindoFormularioEmail = false;
+    _aguardandoCodigoOtp = false;
+    _codigoOtp = '';
     _mensagemErro = null;
-    aoAbrirCroquisOffline?.call();
+    _erroEhCooldownServidor = false;
+    _mensagemInfoOtp = null;
+    _notificarOuvintes();
   }
 
   @override

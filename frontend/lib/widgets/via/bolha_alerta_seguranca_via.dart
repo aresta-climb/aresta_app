@@ -2,14 +2,18 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../../data/modelos/interacao_via.dart';
 import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
+import '../../utils/resolvedor_posicao_bolhas_alerta_mapa.dart';
 import '../../view/view_models/formulario_alerta_via_view_model.dart';
 import '../bottom_sheets/cabecalho_modal_aresta.dart';
 import 'modais_edicao_interacao_via.dart';
 
+export '../../utils/resolvedor_posicao_bolhas_alerta_mapa.dart'
+    show OrientacaoCaudaBolhaAlerta;
 export 'modais_edicao_interacao_via.dart';
 
 /// Cor vermelha fosca usada nas bolhas compactas de alerta sobre rocha e cartões escuros.
@@ -58,18 +62,30 @@ class BolhaEmojiAlertaVia extends StatelessWidget {
   /// Alerta de segurança associado a esta bolha.
   final AlertaSegurancaVia alerta;
 
-  /// Callback executado ao tocar na bolha.
-  final VoidCallback aoTocar;
+  /// Callback opcional executado ao tocar diretamente na bolha.
+  ///
+  /// Pode ser omitido quando um contêiner pai já fornece área de toque ampliada
+  /// (por exemplo, na camada de alertas sobre o mapa interativo).
+  final VoidCallback? aoTocar;
+
+  /// Fator proporcional de tamanho da bolha (`1.0` na `ViaPage`; ampliado no mapa interativo).
+  final double escala;
+
+  /// Orientação da cauda do balão de fala (`inferiorEsquerda` por padrão).
+  final OrientacaoCaudaBolhaAlerta orientacaoCauda;
 
   /// Cria uma instância de [BolhaEmojiAlertaVia].
   const BolhaEmojiAlertaVia({
     super.key,
     required this.alerta,
-    required this.aoTocar,
+    this.aoTocar,
+    this.escala = 1.0,
+    this.orientacaoCauda = OrientacaoCaudaBolhaAlerta.inferiorEsquerda,
   });
 
   @override
   Widget build(BuildContext context) {
+    final caudaEmBaixo = orientacaoCauda.caudaEmBaixo;
     return Semantics(
       button: true,
       label: context.textos.alerta.prefixoSemantics(rotulo: alerta.categoria.rotulo),
@@ -77,25 +93,32 @@ class BolhaEmojiAlertaVia extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: aoTocar,
         child: CustomPaint(
-          // ignore: prefer_const_constructors
-          painter: _PintorBolhaChatVermelha(),
+          painter: _PintorBolhaChatVermelha(
+            escalaBorda: escala,
+            orientacaoCauda: orientacaoCauda,
+          ),
           child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(3.7, 2.3, 3.7, 4.7),
+            padding: EdgeInsetsDirectional.fromSTEB(
+              3.7 * escala,
+              (caudaEmBaixo ? 2.3 : 4.7) * escala,
+              3.7 * escala,
+              (caudaEmBaixo ? 4.7 : 2.3) * escala,
+            ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   alerta.categoria.emoji,
-                  style: const TextStyle(fontSize: 6.0, height: 1.1),
+                  style: TextStyle(fontSize: 6.0 * escala, height: 1.1),
                 ),
                 if (alerta.confirmacoesAtivas > 1) ...[
-                  const SizedBox(width: 1.5),
+                  SizedBox(width: 1.5 * escala),
                   Text(
                     '${alerta.confirmacoesAtivas}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.w800,
-                      fontSize: 4.5,
+                      fontSize: 4.5 * escala,
                       height: 1.0,
                     ),
                   ),
@@ -110,8 +133,13 @@ class BolhaEmojiAlertaVia extends StatelessWidget {
 }
 
 /// Constrói a silhueta unificada de balão de fala (`PathOperation.union`) da bolha de alerta,
-/// escalando proporcionalmente o corpo arredondado e a cauda curva com ponta exata em `(0.24 * w, h)`.
-Path construirCaminhoBolhaAlerta(Size size) {
+/// suportando as 4 orientações de cauda (`inferiorEsquerda`, `inferiorDireita`,
+/// `superiorEsquerda` e `superiorDireita`).
+Path construirCaminhoBolhaAlerta(
+  Size size, {
+  OrientacaoCaudaBolhaAlerta orientacao =
+      OrientacaoCaudaBolhaAlerta.inferiorEsquerda,
+}) {
   final alturaCauda = (size.height * 0.185).clamp(2.2, 7.5).toDouble();
   final alturaCorpo = math.max(4.0, size.height - alturaCauda);
   final raioCanto = math.min(alturaCorpo * 0.40, size.width * 0.30);
@@ -157,20 +185,47 @@ Path construirCaminhoBolhaAlerta(Size size) {
     ..lineTo(dirBaseX, topoInsercaoY)
     ..close();
 
-  return Path.combine(PathOperation.union, caminhoCorpo, caminhoCauda);
+  final caminhoBase = Path.combine(
+    PathOperation.union,
+    caminhoCorpo,
+    caminhoCauda,
+  );
+  if (orientacao == OrientacaoCaudaBolhaAlerta.inferiorEsquerda) {
+    return caminhoBase;
+  }
+  final sx = orientacao.caudaNaEsquerda ? 1.0 : -1.0;
+  final sy = orientacao.caudaEmBaixo ? 1.0 : -1.0;
+  final tx = orientacao.caudaNaEsquerda ? 0.0 : size.width;
+  final ty = orientacao.caudaEmBaixo ? 0.0 : size.height;
+  final matriz = Float64List.fromList([
+    sx, 0, 0, 0,
+    0, sy, 0, 0,
+    0, 0, 1, 0,
+    tx, ty, 0, 1,
+  ]);
+  return caminhoBase.transform(matriz);
 }
 
 class _PintorBolhaChatVermelha extends CustomPainter {
-  const _PintorBolhaChatVermelha();
+  final double escalaBorda;
+  final OrientacaoCaudaBolhaAlerta orientacaoCauda;
+
+  const _PintorBolhaChatVermelha({
+    this.escalaBorda = 1.0,
+    this.orientacaoCauda = OrientacaoCaudaBolhaAlerta.inferiorEsquerda,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
-    final caminho = construirCaminhoBolhaAlerta(size);
+    final caminho = construirCaminhoBolhaAlerta(
+      size,
+      orientacao: orientacaoCauda,
+    );
 
     canvas.drawShadow(
       caminho,
       Colors.black.withValues(alpha: 0.28),
-      1.5,
+      1.5 * escalaBorda,
       false,
     );
 
@@ -182,14 +237,16 @@ class _PintorBolhaChatVermelha extends CustomPainter {
     final borda = Paint()
       ..color = Colors.white.withValues(alpha: 0.72)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.65
+      ..strokeWidth = 0.65 * escalaBorda
       ..strokeJoin = StrokeJoin.round
       ..strokeCap = StrokeCap.round;
     canvas.drawPath(caminho, borda);
   }
 
   @override
-  bool shouldRepaint(covariant _PintorBolhaChatVermelha oldDelegate) => false;
+  bool shouldRepaint(covariant _PintorBolhaChatVermelha oldDelegate) =>
+      oldDelegate.escalaBorda != escalaBorda ||
+      oldDelegate.orientacaoCauda != orientacaoCauda;
 }
 
 /// Abre o modal estilo Waze perguntando *"Ainda está lá?"* quando o escalador toca na bolha vermelha,
@@ -202,6 +259,7 @@ Future<void> exibirModalConfirmacaoAlertaVia(
   required Future<void> Function(bool aindaEstaLa) aoResponder,
   VoidCallback? aoSolicitarEdicao,
   VoidCallback? aoSolicitarExclusao,
+  VoidCallback? aoSolicitarLogin,
 }) {
   final cores = context.colors;
   final subtitulo = FormularioAlertaViaViewModel.formatarSubtituloConfirmacao(
@@ -271,7 +329,7 @@ Future<void> exibirModalConfirmacaoAlertaVia(
                     ] else
                       const SizedBox(height: 6),
               if (estadoUsuario ==
-                  EstadoInteracaoAlertaUsuario.requerAutenticacao)
+                  EstadoInteracaoAlertaUsuario.requerAutenticacao) ...[
                 Container(
                   key: const Key('aviso_login_alerta_via'),
                   padding: const EdgeInsets.all(12),
@@ -300,8 +358,31 @@ Future<void> exibirModalConfirmacaoAlertaVia(
                       ),
                     ],
                   ),
-                )
-              else ...[
+                ),
+                if (aoSolicitarLogin != null) ...[
+                  const SizedBox(height: 12),
+                  ElevatedButton.icon(
+                    key: const Key('btn_entrar_alerta_via'),
+                    onPressed: () {
+                      Navigator.of(modalCtx).pop();
+                      aoSolicitarLogin();
+                    },
+                    icon: const Icon(Icons.login_rounded, size: 18),
+                    label: Text(
+                      modalCtx.textos.perfil.entrarConta,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: cores.rustIron,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                ],
+              ] else ...[
                 Text(
                   modalCtx.textos.alerta.aindaEstaLa,
                   textAlign: TextAlign.center,

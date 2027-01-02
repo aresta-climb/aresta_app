@@ -3,6 +3,8 @@
 
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:frontend/services/firebase/classificador_dispositivo.dart';
+import 'package:frontend/services/firebase/construtor_parametros_telemetria.dart';
+import 'package:frontend/services/firebase/formatador_aviso_telemetria.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 
 /// Biblioteca Fake determinística de [TelemetryService] em memória para auditoria de eventos analíticos.
@@ -16,16 +18,21 @@ class TelemetriaServiceFake implements TelemetryService {
   /// Últimos parâmetros registrados indexados pelo nome do evento.
   final Map<String, Map<String, dynamic>> recordedParams = {};
 
+  /// Histórico completo de parâmetros registrados (incluindo múltiplas emissões do mesmo evento).
+  final List<Map<String, dynamic>> recordedEventEntries = [];
+
   /// Limpa os eventos e parâmetros acumulados entre etapas de um teste.
   void clear() {
     recordedEvents.clear();
     recordedParams.clear();
+    recordedEventEntries.clear();
   }
 
   @override
   Future<void> initialize({
     bool? isDebugMode,
     FirebaseAnalytics? analyticsInstance,
+    ControladorThrottleAvisos? controladorThrottleAvisos,
   }) async {}
 
   @override
@@ -399,19 +406,26 @@ class TelemetriaServiceFake implements TelemetryService {
     int? qtdCaracteres,
     String? dispatcher,
     String? status,
-    String? erro,
+    String? motivoErro,
+    String? detalhe,
+    int? qtdPendentes,
   }) async {
     recordedEvents.add('acao_feedback');
-    final params = <String, Object>{'acao': acao};
-    if (origem != null) params['origem'] = origem;
-    if (tipoFeedback != null) params['tipo_feedback'] = tipoFeedback;
-    if (idCroqui != null) params['id_croqui'] = idCroqui;
-    if (temCroqui != null) params['tem_croqui'] = temCroqui.toString();
-    if (qtdCaracteres != null) params['qtd_caracteres'] = qtdCaracteres;
-    if (dispatcher != null) params['dispatcher'] = dispatcher;
-    if (status != null) params['status'] = status;
-    if (erro != null) params['erro'] = erro;
+    final params = ConstrutorParametrosTelemetria.construirAcaoFeedback(
+      acao,
+      origem: origem,
+      tipoFeedback: tipoFeedback,
+      idCroqui: idCroqui,
+      temCroqui: temCroqui,
+      qtdCaracteres: qtdCaracteres,
+      dispatcher: dispatcher,
+      status: status,
+      motivoErro: motivoErro,
+      detalhe: detalhe,
+      qtdPendentes: qtdPendentes,
+    );
     recordedParams['acao_feedback'] = params;
+    recordedEventEntries.add({'evento': 'acao_feedback', 'parametros': params});
   }
 
   @override

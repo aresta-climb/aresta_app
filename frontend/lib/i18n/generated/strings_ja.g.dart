@@ -121,7 +121,8 @@ class _Translations$auth$ja extends Translations$auth$pt_BR {
 	@override String get entrarSubtitulo => 'ソーシャルアカウント、またはメールで届く6桁の確認コードを使ってパスワード不要でログインし、ログブックを同期できます。';
 	@override String get continuarGoogle => 'Googleで続ける';
 	@override String get continuarApple => 'Appleで続ける';
-	@override String get ouCodigoEmail => 'またはメールでコードを受け取る';
+	@override String get continuarEmail => 'メールで続ける';
+	@override String get voltarOpcoesLogin => 'その他のログイン方法';
 	@override String get emailLabel => 'メールアドレス';
 	@override String aguardeSegundos({required Object s}) => '${s}秒お待ちください';
 	@override String get receberCodigoEmail => 'メールでコードを受け取る';
@@ -130,8 +131,6 @@ class _Translations$auth$ja extends Translations$auth$pt_BR {
 	@override String reenviarComSegundos({required Object s}) => 'コードを再送信（${s}秒）';
 	@override String get reenviarCodigo => 'コードを再送信';
 	@override String get usarOutroEmail => '別のメールアドレスを使う';
-	@override String get abrirConfigApp => 'アプリ設定を開く';
-	@override String get abrirCroquisOffline => 'オフラインのマイトポ';
 	@override String limiteTemporario({required Object s}) => '一時的な上限に達しました。次のコードをリクエストするには${s}秒お待ちください。';
 	@override String codigoEnviadoPara({required Object email}) => '${email}宛に認証コードを送信しました。受信トレイと迷惑メールフォルダをご確認ください。';
 	@override String get erroEnviarCodigo => '認証コードを送信できませんでした。もう一度お試しください。';
@@ -401,7 +400,6 @@ class _Translations$comunidade$ja extends Translations$comunidade$pt_BR {
 	final TranslationsJa _root; // ignore: unused_field
 
 	// Translations
-	@override String get header => 'メディア・支援・コミュニティ';
 	@override String get sobreTimeTitulo => 'チームについて';
 	@override String get sobreTimeSub => 'Arestaプロジェクトの開発者と協力者をご紹介します。';
 	@override String get whatsappTitulo => 'WhatsAppグループ';
@@ -410,8 +408,6 @@ class _Translations$comunidade$ja extends Translations$comunidade$pt_BR {
 	@override String get instagramSub => '新しい岩場トポの公開、アップデート、開発の裏側をお届けします。';
 	@override String get linkedinTitulo => '公式LinkedIn';
 	@override String get linkedinSub => 'プロジェクトの最新ニュースや歩み、公式発表をフォローできます。';
-	@override String get discordTitulo => '開発者Discord';
-	@override String get discordSub => 'チームと交流し、コードを見ながらArestaの未来づくりに参加しましょう。';
 	@override String get githubTitulo => 'Aresta GitHub';
 	@override String get githubSub => 'オープンソースのGitHubリポジトリ一覧を見る。';
 	@override String get termosTitulo => '利用規約とプライバシー';
@@ -420,8 +416,8 @@ class _Translations$comunidade$ja extends Translations$comunidade$pt_BR {
 	@override String get iniciativaLivre => '自由な外岩クライミングを支える独立プロジェクト。';
 	@override String get termosModalHeader => '利用規約とプライバシー';
 	@override String get politicaModalHeader => 'プライバシーポリシー';
-	@override String get timeConhecaSubtitulo => 'Arestaを築いてきたすべてのメンバー';
-	@override String get timeToqueFotoLinhaTempo => '写真をタップするとプロジェクトでの担当と活動期間が見られます';
+	@override String get timeConhecaSubtitulo => 'Arestaの運営メンバー';
+	@override String get timeToqueFotoLinhaTempo => 'メンバーをタップするとプロジェクトでの担当と活動期間が見られます';
 	@override String timePeriodoAtividade({required Object inicio, required Object fim}) => '参加期間：${inicio} 〜 ${fim}';
 	@override String timePeriodoAtePresente({required Object inicio}) => '参加期間：${inicio} 〜 現在';
 	@override String get timePresente => '現在';
@@ -430,8 +426,8 @@ class _Translations$comunidade$ja extends Translations$comunidade$pt_BR {
 	@override String get timeAreaDesign => 'デザイン';
 	@override String get timeAreaMarketing => 'マーケティング';
 	@override String get timeAreaGrowth => 'グロース';
-	@override String get timeOpenSourceTitulo => 'Arestaはオープンソースです';
-	@override String get timeOpenSourceCorpo => '開発への参加に興味がありますか？Discordに参加して気軽にメッセージを送ってください！';
+	@override String get timeOutrosContribuidoresTitulo => 'その他の貢献者';
+	@override String get timeOutrosContribuidoresSubtitulo => 'Arestaの構築の初期段階に貢献したメンバーです。';
 	@override String get timeMantenedoresTitulo => 'トポ管理者・制作者';
 	@override String get timeMantenedoresSubtitulo => 'Arestaに掲載された岩場の調査・開拓・整備を担う開拓者、トポ制作者、地域クライミング協会の皆様です。';
 	@override String get timeMantenedoresReivindicar => 'トポ制作者の方ですか？公式レビュー権限の申請方法を見る';
@@ -548,6 +544,8 @@ class _Translations$feedback$ja extends Translations$feedback$pt_BR {
 	@override String get hintDescricao => '問題点や提案をご記入ください...';
 	@override String get avisoPublico => '公開フィードバックです。個人情報は公開されません。';
 	@override String get enviarBtn => '送信';
+	@override String get navegar => '操作';
+	@override String get desenhar => '描画';
 	@override String get recebidoObrigado => 'フィードバックを受け取りました！アプリ改善へのご協力ありがとうございます。';
 	@override String get indisponivelSemAtestacao => 'このカスタムAndroid環境では自動検証を利用できません。コミュニティチャンネル（WhatsAppまたはGitHub）よりご報告ください！';
 }
@@ -714,7 +712,6 @@ class _Translations$navegacao$ja extends Translations$navegacao$pt_BR {
 	@override String get inicio => 'ホーム';
 	@override String get explorar => '探す';
 	@override String get meusCroquis => 'トポ';
-	@override String get comunidade => 'コミュニティ';
 	@override String get perfil => 'プロフィール';
 	@override String get inicioCurto => 'ホーム';
 	@override String get gps => 'GPS';
@@ -751,13 +748,18 @@ class _Translations$perfil$ja extends Translations$perfil$pt_BR {
 	@override String get erroExcluirConta => '現在アカウントを削除できませんでした。';
 	@override String get dialogEditarTitulo => 'プロフィールを編集';
 	@override String get alterarFoto => 'プロフィール写真を変更';
+	@override String get tirarFoto => '写真を撮る';
+	@override String get escolherGaleria => 'ギャラリーから選ぶ';
+	@override String get ajustarFotoTitulo => '写真を調整';
+	@override String get ajustarFotoDica => 'ドラッグやピンチで円内に合わせてください';
+	@override String get confirmarFotoBtn => 'この写真を使う';
 	@override String get nomeAtletaLabel => 'クライマー名';
 	@override String get privacidadeTitulo => 'データとプライバシー';
 	@override String get privacidadeCorpo => 'ログブックは非公開です。グレード投票・コメント・安全アラートは公開IDのみを使い、個人情報は公開されません。';
 	@override String get idPublicoLabel => '公開投稿者ID（NanoID）';
 	@override String get copiarIdTooltip => '公開IDをコピー';
 	@override String get sairPergunta => '本当にログアウトしますか？';
-	@override String get sairCorpo => '個人のログブックと登攀履歴は端末内に安全に保持されます。';
+	@override String get sairCorpo => 'ログブックと登攀履歴はアカウントに安全に保存され、再ログイン時に復元されます。オフライン保存したトポはこの端末に残ります。';
 	@override String get completarTitulo => 'プロフィールを完成させる';
 	@override String get avisoNomePublico => 'この表示名は、あなたの投稿・コメント・投票で他のユーザーに表示されます。';
 	@override String get usarAvatarPadrao => 'Aresta標準アバターを使用';
@@ -796,6 +798,9 @@ class _Translations$perfil$ja extends Translations$perfil$pt_BR {
 	@override String get carenciaSessaoExpirada => 'セッションの有効期限が切れました。一度ログアウトして再ログインし、削除をキャンセルしてください。';
 	@override String get carenciaSemConexao => 'インターネットに接続されていません。削除をキャンセルするには接続するか、ログアウトしてください。';
 	@override String get carenciaErroTecnico => '現在削除をキャンセルできませんでした。しばらくしてから再試行してください。';
+	@override String get secaoContaEscaladas => 'アカウントと登攀';
+	@override String get secaoAplicativoComunidade => 'アプリとコミュニティ';
+	@override String get conviteLoginSubtitulo => 'クラウドでログブックを同期し、グレード投票・安全アラート・コメントに参加しましょう。';
 }
 
 // Path: pico
@@ -997,7 +1002,6 @@ class _Translations$via$ja extends Translations$via$pt_BR {
 	@override String get verNoCroquiInterativo => 'インタラクティブトポで見る';
 	@override String get compartilharTooltip => 'ルート・課題をシェア';
 	@override String get reportarAlertaTooltip => '安全アラートを報告';
-	@override String get entreParaReportarToast => '安全アラートを報告するには、プロフィールタブからログインしてください。';
 	@override String get alertaRegistradoToast => '安全アラートを報告しました！';
 	@override String get comentarioAtualizadoToast => 'コメントを更新しました！';
 	@override String get comentarioExcluidoToast => 'コメントを削除しました。';
@@ -1110,7 +1114,8 @@ extension on TranslationsJa {
 			'auth.entrarSubtitulo' => 'ソーシャルアカウント、またはメールで届く6桁の確認コードを使ってパスワード不要でログインし、ログブックを同期できます。',
 			'auth.continuarGoogle' => 'Googleで続ける',
 			'auth.continuarApple' => 'Appleで続ける',
-			'auth.ouCodigoEmail' => 'またはメールでコードを受け取る',
+			'auth.continuarEmail' => 'メールで続ける',
+			'auth.voltarOpcoesLogin' => 'その他のログイン方法',
 			'auth.emailLabel' => 'メールアドレス',
 			'auth.aguardeSegundos' => ({required Object s}) => '${s}秒お待ちください',
 			'auth.receberCodigoEmail' => 'メールでコードを受け取る',
@@ -1119,8 +1124,6 @@ extension on TranslationsJa {
 			'auth.reenviarComSegundos' => ({required Object s}) => 'コードを再送信（${s}秒）',
 			'auth.reenviarCodigo' => 'コードを再送信',
 			'auth.usarOutroEmail' => '別のメールアドレスを使う',
-			'auth.abrirConfigApp' => 'アプリ設定を開く',
-			'auth.abrirCroquisOffline' => 'オフラインのマイトポ',
 			'auth.limiteTemporario' => ({required Object s}) => '一時的な上限に達しました。次のコードをリクエストするには${s}秒お待ちください。',
 			'auth.codigoEnviadoPara' => ({required Object email}) => '${email}宛に認証コードを送信しました。受信トレイと迷惑メールフォルダをご確認ください。',
 			'auth.erroEnviarCodigo' => '認証コードを送信できませんでした。もう一度お試しください。',
@@ -1309,7 +1312,6 @@ extension on TranslationsJa {
 			'comum.atualizadoHaDias' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(n, one: '1日前に更新', other: '${n}日前に更新', ), 
 			'comum.atualizadoHaHoras' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(n, one: '1時間前に更新', other: '${n}時間前に更新', ), 
 			'comum.atualizadoHaMinutos' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(n, one: '1分前に更新', other: '${n}分前に更新', ), 
-			'comunidade.header' => 'メディア・支援・コミュニティ',
 			'comunidade.sobreTimeTitulo' => 'チームについて',
 			'comunidade.sobreTimeSub' => 'Arestaプロジェクトの開発者と協力者をご紹介します。',
 			'comunidade.whatsappTitulo' => 'WhatsAppグループ',
@@ -1318,8 +1320,6 @@ extension on TranslationsJa {
 			'comunidade.instagramSub' => '新しい岩場トポの公開、アップデート、開発の裏側をお届けします。',
 			'comunidade.linkedinTitulo' => '公式LinkedIn',
 			'comunidade.linkedinSub' => 'プロジェクトの最新ニュースや歩み、公式発表をフォローできます。',
-			'comunidade.discordTitulo' => '開発者Discord',
-			'comunidade.discordSub' => 'チームと交流し、コードを見ながらArestaの未来づくりに参加しましょう。',
 			'comunidade.githubTitulo' => 'Aresta GitHub',
 			'comunidade.githubSub' => 'オープンソースのGitHubリポジトリ一覧を見る。',
 			'comunidade.termosTitulo' => '利用規約とプライバシー',
@@ -1328,8 +1328,8 @@ extension on TranslationsJa {
 			'comunidade.iniciativaLivre' => '自由な外岩クライミングを支える独立プロジェクト。',
 			'comunidade.termosModalHeader' => '利用規約とプライバシー',
 			'comunidade.politicaModalHeader' => 'プライバシーポリシー',
-			'comunidade.timeConhecaSubtitulo' => 'Arestaを築いてきたすべてのメンバー',
-			'comunidade.timeToqueFotoLinhaTempo' => '写真をタップするとプロジェクトでの担当と活動期間が見られます',
+			'comunidade.timeConhecaSubtitulo' => 'Arestaの運営メンバー',
+			'comunidade.timeToqueFotoLinhaTempo' => 'メンバーをタップするとプロジェクトでの担当と活動期間が見られます',
 			'comunidade.timePeriodoAtividade' => ({required Object inicio, required Object fim}) => '参加期間：${inicio} 〜 ${fim}',
 			'comunidade.timePeriodoAtePresente' => ({required Object inicio}) => '参加期間：${inicio} 〜 現在',
 			'comunidade.timePresente' => '現在',
@@ -1338,8 +1338,8 @@ extension on TranslationsJa {
 			'comunidade.timeAreaDesign' => 'デザイン',
 			'comunidade.timeAreaMarketing' => 'マーケティング',
 			'comunidade.timeAreaGrowth' => 'グロース',
-			'comunidade.timeOpenSourceTitulo' => 'Arestaはオープンソースです',
-			'comunidade.timeOpenSourceCorpo' => '開発への参加に興味がありますか？Discordに参加して気軽にメッセージを送ってください！',
+			'comunidade.timeOutrosContribuidoresTitulo' => 'その他の貢献者',
+			'comunidade.timeOutrosContribuidoresSubtitulo' => 'Arestaの構築の初期段階に貢献したメンバーです。',
 			'comunidade.timeMantenedoresTitulo' => 'トポ管理者・制作者',
 			'comunidade.timeMantenedoresSubtitulo' => 'Arestaに掲載された岩場の調査・開拓・整備を担う開拓者、トポ制作者、地域クライミング協会の皆様です。',
 			'comunidade.timeMantenedoresReivindicar' => 'トポ制作者の方ですか？公式レビュー権限の申請方法を見る',
@@ -1432,6 +1432,8 @@ extension on TranslationsJa {
 			'feedback.hintDescricao' => '問題点や提案をご記入ください...',
 			'feedback.avisoPublico' => '公開フィードバックです。個人情報は公開されません。',
 			'feedback.enviarBtn' => '送信',
+			'feedback.navegar' => '操作',
+			'feedback.desenhar' => '描画',
 			'feedback.recebidoObrigado' => 'フィードバックを受け取りました！アプリ改善へのご協力ありがとうございます。',
 			'feedback.indisponivelSemAtestacao' => 'このカスタムAndroid環境では自動検証を利用できません。コミュニティチャンネル（WhatsAppまたはGitHub）よりご報告ください！',
 			'home.configuracoesTooltip' => '設定',
@@ -1553,7 +1555,6 @@ extension on TranslationsJa {
 			'navegacao.inicio' => 'ホーム',
 			'navegacao.explorar' => '探す',
 			'navegacao.meusCroquis' => 'トポ',
-			'navegacao.comunidade' => 'コミュニティ',
 			'navegacao.perfil' => 'プロフィール',
 			'navegacao.inicioCurto' => 'ホーム',
 			'navegacao.gps' => 'GPS',
@@ -1581,15 +1582,20 @@ extension on TranslationsJa {
 			'perfil.erroExcluirConta' => '現在アカウントを削除できませんでした。',
 			'perfil.dialogEditarTitulo' => 'プロフィールを編集',
 			'perfil.alterarFoto' => 'プロフィール写真を変更',
+			'perfil.tirarFoto' => '写真を撮る',
+			'perfil.escolherGaleria' => 'ギャラリーから選ぶ',
+			'perfil.ajustarFotoTitulo' => '写真を調整',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.ajustarFotoDica' => 'ドラッグやピンチで円内に合わせてください',
+			'perfil.confirmarFotoBtn' => 'この写真を使う',
 			'perfil.nomeAtletaLabel' => 'クライマー名',
 			'perfil.privacidadeTitulo' => 'データとプライバシー',
 			'perfil.privacidadeCorpo' => 'ログブックは非公開です。グレード投票・コメント・安全アラートは公開IDのみを使い、個人情報は公開されません。',
 			'perfil.idPublicoLabel' => '公開投稿者ID（NanoID）',
 			'perfil.copiarIdTooltip' => '公開IDをコピー',
 			'perfil.sairPergunta' => '本当にログアウトしますか？',
-			'perfil.sairCorpo' => '個人のログブックと登攀履歴は端末内に安全に保持されます。',
+			'perfil.sairCorpo' => 'ログブックと登攀履歴はアカウントに安全に保存され、再ログイン時に復元されます。オフライン保存したトポはこの端末に残ります。',
 			'perfil.completarTitulo' => 'プロフィールを完成させる',
 			'perfil.avisoNomePublico' => 'この表示名は、あなたの投稿・コメント・投票で他のユーザーに表示されます。',
 			'perfil.usarAvatarPadrao' => 'Aresta標準アバターを使用',
@@ -1628,6 +1634,9 @@ extension on TranslationsJa {
 			'perfil.carenciaSessaoExpirada' => 'セッションの有効期限が切れました。一度ログアウトして再ログインし、削除をキャンセルしてください。',
 			'perfil.carenciaSemConexao' => 'インターネットに接続されていません。削除をキャンセルするには接続するか、ログアウトしてください。',
 			'perfil.carenciaErroTecnico' => '現在削除をキャンセルできませんでした。しばらくしてから再試行してください。',
+			'perfil.secaoContaEscaladas' => 'アカウントと登攀',
+			'perfil.secaoAplicativoComunidade' => 'アプリとコミュニティ',
+			'perfil.conviteLoginSubtitulo' => 'クラウドでログブックを同期し、グレード投票・安全アラート・コメントに参加しましょう。',
 			'pico.compartilharTooltip' => '岩場をシェア',
 			'pico.excluirGuiaTooltip' => 'ガイドを削除',
 			'pico.buscarBoulderTooltip' => 'ボルダーを検索',
@@ -1790,7 +1799,6 @@ extension on TranslationsJa {
 			'via.verNoCroquiInterativo' => 'インタラクティブトポで見る',
 			'via.compartilharTooltip' => 'ルート・課題をシェア',
 			'via.reportarAlertaTooltip' => '安全アラートを報告',
-			'via.entreParaReportarToast' => '安全アラートを報告するには、プロフィールタブからログインしてください。',
 			'via.alertaRegistradoToast' => '安全アラートを報告しました！',
 			'via.comentarioAtualizadoToast' => 'コメントを更新しました！',
 			'via.comentarioExcluidoToast' => 'コメントを削除しました。',

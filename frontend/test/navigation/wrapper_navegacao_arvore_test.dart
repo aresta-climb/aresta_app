@@ -15,11 +15,10 @@ import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/navigation/funcoes_navegacao.dart';
 import 'package:frontend/navigation/wrapper_navegacao_arvore.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
-import 'package:frontend/pages/comunidade.dart';
 import 'package:frontend/pages/excluir_conta.dart';
 import 'package:frontend/pages/explorar.dart';
 import 'package:frontend/pages/home.dart';
-import 'package:frontend/pages/hub_perfil_caderneta.dart';
+import 'package:frontend/pages/perfil.dart';
 import 'package:frontend/pages/pico.dart';
 import 'package:frontend/pages/pico_subpages/explorar_local_page.dart';
 import 'package:frontend/widgets/modal_confirmacao_saida.dart';
@@ -123,7 +122,7 @@ void main() {
 
       TreeNavigationWrapper.switchTab(2);
       await tester.pump(const Duration(milliseconds: 200));
-      expect(controller.currentNode, isA<ComunidadeNode>());
+      expect(controller.currentNode, isA<PerfilNode>());
     });
 
     testWidgets('navegar para ControlesNode não gera Unknown Node nem quebra Navigator', (tester) async {
@@ -349,22 +348,28 @@ void main() {
 
         expect(find.byType(HomePage, skipOffstage: false), findsOneWidget);
         expect(find.byType(ExplorarPage, skipOffstage: false), findsNothing);
-        expect(find.byType(ComunidadePage, skipOffstage: false), findsNothing);
+        expect(find.byType(PerfilPage, skipOffstage: false), findsNothing);
 
         // Visita a aba Explorar (índice 1)
         TreeNavigationWrapper.switchTab(1);
         await tester.pump();
 
         expect(find.byType(ExplorarPage, skipOffstage: false), findsOneWidget);
-        expect(find.byType(ComunidadePage, skipOffstage: false), findsNothing);
+        expect(find.byType(PerfilPage, skipOffstage: false), findsNothing);
 
-        // Retorna para Home (índice 0): ExplorarPage permanece montada
+        // Visita a aba Perfil (índice 2) mesmo desautenticado: monta PerfilPage sob demanda
+        TreeNavigationWrapper.switchTab(2);
+        await tester.pump();
+
+        expect(find.byType(PerfilPage, skipOffstage: false), findsOneWidget);
+
+        // Retorna para Home (índice 0): ExplorarPage e PerfilPage permanecem montadas
         TreeNavigationWrapper.switchTab(0);
         await tester.pump();
 
         expect(find.byType(HomePage, skipOffstage: false), findsOneWidget);
         expect(find.byType(ExplorarPage, skipOffstage: false), findsOneWidget);
-        expect(find.byType(ComunidadePage, skipOffstage: false), findsNothing);
+        expect(find.byType(PerfilPage, skipOffstage: false), findsOneWidget);
       },
     );
 
@@ -709,7 +714,7 @@ void main() {
     );
 
     testWidgets(
-      'fluxo Home -> Login -> Abrir configurações do app -> Configurações (pulando Perfil na ida e na volta)',
+      'fluxo Home -> Perfil (deslogado) -> Entrar na conta -> Login -> Abrir configurações do app -> Configurações com retorno simétrico (PMA-0014)',
       (tester) async {
         SharedPreferences.setMockInitialValues({});
         final prefs = await SharedPreferences.getInstance();
@@ -740,27 +745,45 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // 1. Toca na 5ª aba (Perfil) na barra inferior enquanto deslogado -> LoginNode(HomeNode)
+        // 1. Toca na 3ª aba (Perfil) na barra inferior enquanto deslogado -> PerfilNode(HomeNode) direto no IndexedStack
         await tester.tap(find.byKey(const Key('btn_nav_perfil')));
         await tester.pumpAndSettle();
-        expect(controller.currentNode, isA<LoginNode>());
+        expect(controller.currentNode, isA<PerfilNode>());
+        final bottomNavDeslogado = tester.widget<BottomNavigationBar>(
+          find.byType(BottomNavigationBar),
+        );
+        expect(bottomNavDeslogado.currentIndex, equals(2));
 
-        // 2. Na LoginPage, toca em "Abrir configurações do app" -> vai direto para SettingsNode pulando PerfilNode
+        // 1b. Aciona "Entrar na conta" no Perfil deslogado -> empilha LoginNode(PerfilNode(HomeNode)) sem atalhos extras
         await tester.ensureVisible(
-          find.byKey(const Key('btn_abrir_configuracoes_login')),
+          find.byKey(const Key('item_menu_entrar_conta')),
+        );
+        await tester.tap(find.byKey(const Key('item_menu_entrar_conta')));
+        await tester.pumpAndSettle();
+        expect(controller.currentNode, isA<LoginNode>());
+        expect(controller.currentNode.parent, isA<PerfilNode>());
+        expect(find.byKey(const Key('btn_abrir_configuracoes_login')), findsNothing);
+        expect(find.byKey(const Key('btn_abrir_croquis_offline_login')), findsNothing);
+
+        // 2. Volta ao Perfil deslogado e abre Configurações direto do Hub do Perfil -> SettingsNode
+        controller.goBack();
+        await tester.pumpAndSettle();
+        expect(controller.currentNode, isA<PerfilNode>());
+
+        await tester.ensureVisible(
+          find.byKey(const Key('item_menu_configuracoes')),
         );
         await tester.tap(
-          find.byKey(const Key('btn_abrir_configuracoes_login')),
+          find.byKey(const Key('item_menu_configuracoes')),
         );
         await tester.pumpAndSettle();
         expect(controller.currentNode, isA<SettingsNode>());
-        expect(controller.currentNode.parent, isA<LoginNode>());
-        expect(controller.arvore.profundidade, equals(3));
+        expect(controller.currentNode.parent, isA<PerfilNode>());
 
-        // 3. Ao voltar deslogado da SettingsPage, retorna a LoginNode; voltar mais uma vez retorna à Home
+        // 3. Ao voltar da SettingsPage -> PerfilNode -> HomeNode
         controller.goBack();
         await tester.pumpAndSettle();
-        expect(controller.currentNode, isA<LoginNode>());
+        expect(controller.currentNode, isA<PerfilNode>());
 
         controller.goBack();
         await tester.pumpAndSettle();
@@ -775,7 +798,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(controller.currentNode, isA<HomeNode>());
 
-        // 5. Quando autenticado, tocar na 4ª aba exibe HubPerfilCadernetaPage integrada ao IndexedStack (selectedIndex = 3)
+        // 5. Quando autenticado, tocar na 3ª aba exibe HubPerfilCadernetaPage integrada ao IndexedStack (selectedIndex = 2)
         await servicoAuth.entrarComGoogle();
         await tester.pumpAndSettle();
 
@@ -785,12 +808,12 @@ void main() {
         final bottomNav = tester.widget<BottomNavigationBar>(
           find.byType(BottomNavigationBar),
         );
-        expect(bottomNav.currentIndex, equals(3));
+        expect(bottomNav.currentIndex, equals(2));
       },
     );
 
     testWidgets(
-      'autenticar a partir de aba secundária (Explorar -> Login -> Perfil) mantém barra inferior ativa na 5ª aba, atualiza avatar reativamente e desmonta Perfil ao sair',
+      'autenticar a partir de aba secundária (Explorar -> Login -> Perfil) mantém barra inferior ativa na 3ª aba, atualiza avatar reativamente e preserva Perfil no IndexedStack ao sair',
       (tester) async {
         SharedPreferences.setMockInitialValues({});
         final prefs = await SharedPreferences.getInstance();
@@ -826,16 +849,15 @@ void main() {
         await tester.pumpAndSettle();
         expect(controller.currentNode, isA<BrowseNode>());
 
-        // 2. Deslogado em Explorar, toca na 5ª aba (Perfil) -> abre LoginNode(BrowseNode)
-        await tester.tap(find.byKey(const Key('btn_nav_perfil')));
+        // 2. A partir de Explorar, abre LoginNode(BrowseNode) e conclui login:
+        // PerfilNode(BrowseNode) DEVE ser reconhecido como aba base na barra inferior (selectedIndex = 2)!
+        final contextoNav = TreeNavigationWrapper.navKey.currentContext!;
+        AppNav.toLogin(contextoNav);
         await tester.pumpAndSettle();
         expect(controller.currentNode, isA<LoginNode>());
         expect(controller.currentNode.parent, isA<BrowseNode>());
 
-        // 3. Conclui login e navega via AppNav.toPerfil (como LoginPage faz):
-        // PerfilNode(BrowseNode) DEVE ser reconhecido como aba base na barra inferior!
         await servicoAuth.entrarComGoogle();
-        final contextoNav = TreeNavigationWrapper.navKey.currentContext!;
         AppNav.toPerfil(contextoNav);
         await tester.pumpAndSettle();
 
@@ -845,10 +867,10 @@ void main() {
         final barra = tester.widget<BottomNavigationBar>(
           find.byType(BottomNavigationBar),
         );
-        expect(barra.currentIndex, equals(3));
+        expect(barra.currentIndex, equals(2));
         expect(find.byType(HubPerfilCadernetaPage), findsOneWidget);
 
-        // 4. Quando o perfil recebe fotoUrl válida, o ícone da 5ª aba troca reativamente para o CircleAvatar 24x24
+        // 3. Quando o perfil recebe fotoUrl válida, o ícone da 3ª aba troca reativamente para o CircleAvatar 24x24
         expect(
           find.descendant(
             of: find.byKey(const Key('btn_nav_perfil')),
@@ -870,17 +892,17 @@ void main() {
           findsOneWidget,
         );
 
-        // 5. Voltar a partir de PerfilNode(BrowseNode) retorna para BrowseNode (Explorar)
+        // 4. Voltar a partir de PerfilNode(BrowseNode) retorna para BrowseNode (Explorar)
         controller.goBack();
         await tester.pumpAndSettle();
         expect(controller.currentNode, isA<BrowseNode>());
 
-        // 6. Ao encerrar sessão fora da aba Perfil, HubPerfilCadernetaPage é desmontada da memória do IndexedStack
+        // 5. Ao encerrar sessão, HubPerfilCadernetaPage permanece preservada no IndexedStack (acessível sem login)
         await servicoAuth.encerrarSessao();
         await tester.pumpAndSettle();
         expect(
           find.byType(HubPerfilCadernetaPage, skipOffstage: false),
-          findsNothing,
+          findsOneWidget,
         );
       },
     );
@@ -1114,9 +1136,9 @@ void main() {
 
         TreeNavigationWrapper.switchTab(2);
         await tester.pump(const Duration(milliseconds: 200));
-        expect(controller.currentNode, isA<ComunidadeNode>());
+        expect(controller.currentNode, isA<PerfilNode>());
 
-        final ctxInterno = tester.element(find.byType(ComunidadePage));
+        final ctxInterno = tester.element(find.byType(PerfilPage));
 
         // 1. FolhaEstimativaViagemPico
         unawaited(
@@ -1135,7 +1157,7 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
         expect(find.byType(FolhaEstimativaViagemPico), findsNothing);
-        expect(controller.currentNode, isA<ComunidadeNode>());
+        expect(controller.currentNode, isA<PerfilNode>());
 
         // 2. exibirModalDadosPrivacidade
         unawaited(
@@ -1153,7 +1175,7 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
         expect(find.byType(ModalDadosPrivacidade), findsNothing);
-        expect(controller.currentNode, isA<ComunidadeNode>());
+        expect(controller.currentNode, isA<PerfilNode>());
 
         // 3. exibirModalCompartilhamentoEntidade
         final pico = Pico()..nome = 'Serra do Cipó';
@@ -1179,7 +1201,7 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
         expect(find.byType(ModalCompartilhamentoEntidade), findsNothing);
-        expect(controller.currentNode, isA<ComunidadeNode>());
+        expect(controller.currentNode, isA<PerfilNode>());
 
         // 3b. abrirPaginaExcluirConta no Navigator raiz fecha apenas o modal no botão voltar do SO
         final completadorExclusao = Completer<String?>();
@@ -1198,7 +1220,7 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(seconds: 1));
         expect(find.byKey(const Key('pagina_excluir_conta')), findsNothing);
-        expect(controller.currentNode, isA<ComunidadeNode>());
+        expect(controller.currentNode, isA<PerfilNode>());
 
         // Enquanto exclusão está em andamento, botão voltar do SO permanece bloqueado sem recuar a árvore
         unawaited(
@@ -1233,20 +1255,20 @@ void main() {
         await tester.binding.handlePopRoute();
         await tester.pump();
         expect(find.byKey(const Key('pagina_excluir_conta')), findsOneWidget);
-        expect(controller.currentNode, isA<ComunidadeNode>());
+        expect(controller.currentNode, isA<PerfilNode>());
 
         completadorExclusao.complete(null);
         await tester.pump();
         await tester.pump(const Duration(seconds: 1));
         expect(find.byKey(const Key('pagina_excluir_conta')), findsNothing);
-        expect(controller.currentNode, isA<ComunidadeNode>());
+        expect(controller.currentNode, isA<PerfilNode>());
 
         // 4. Alternar idioma notifica TreeNavigationWrapper._aoMudarIdioma sem perder o nó atual
         ControladorIdiomaApp.instancia.definirIdioma(IdiomaApp.ingles);
         await tester.pump();
         ControladorIdiomaApp.instancia.definirIdioma(IdiomaApp.portugues);
         await tester.pump();
-        expect(controller.currentNode, isA<ComunidadeNode>());
+        expect(controller.currentNode, isA<PerfilNode>());
 
         // 5. PageListenableBuilder recua automaticamente via AppNav.back quando o pico foi removido do dataset
         repo.activeDataset.value = TopoDataset(
@@ -1266,7 +1288,7 @@ void main() {
         );
         await tester.pump();
         await tester.pump();
-        expect(controller.currentNode, isA<ComunidadeNode>());
+        expect(controller.currentNode, isA<PerfilNode>());
       },
     );
 
@@ -1369,7 +1391,7 @@ void main() {
         expect(textoEditavelBusca().focusNode.hasFocus, isTrue);
 
         // Troca de aba via controlador (cobre inclusive mudanca sem toque externo, ex: botao voltar)
-        controller.navigateTo(const ComunidadeNode(HomeNode()));
+        controller.navigateTo(const PerfilNode(HomeNode()));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 50));
         expect(textoEditavelBusca().focusNode.hasFocus, isFalse);
@@ -1724,13 +1746,249 @@ void main() {
         expect(find.byType(ModalConfirmacaoSaida), findsNothing);
         expect(controller.currentNode, isA<HomeNode>());
 
-        // 2. Autentica e abre a aba Perfil (índice 3): deve exibir "(1)" vindo do datasetRepo injetado!
+        // 2. Autentica e abre a aba Perfil (índice 2): deve exibir "(1)" vindo do datasetRepo injetado!
         await servicoAuth.entrarComGoogle();
         await tester.pump();
-        TreeNavigationWrapper.switchTab(3);
+        TreeNavigationWrapper.switchTab(2);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
-        expect(find.textContaining('(1)'), findsOneWidget);
+        expect(controller.currentNode, isA<PerfilNode>());
+        expect(find.text('Meus croquis offline (1)'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'jornada ponta a ponta (PMA-0014): 3 abas, carrossel offline no Início, Perfil aberto em 2 seções (deslogado/logado), subpáginas com preservação de scroll, cancelamento/conclusão de login e logout',
+      (tester) async {
+        tester.view.physicalSize = const Size(430, 932);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final repoCaderneta = RepositorioCadernetaLocal(preferencias: prefs);
+        await repoCaderneta.inicializar();
+        RepositorioCadernetaLocal.instancia = repoCaderneta;
+        final servicoAuth = (await criarAutenticacaoRealTeste(
+          repositorio: repoCaderneta,
+          instalarComoInstanciaGlobal: true,
+        )).servico;
+        addTearDown(() {
+          ServicoAutenticacaoLocal.redefinirParaTestes();
+        });
+
+        final picoSalvo = Pico()
+          ..nome = 'Serra do Cipó'
+          ..cidade = 'Santana do Riacho'
+          ..estado = 'MG'
+          ..setoresOuGrupos.add(
+            SetorOuGrupo()
+              ..setor = (ArquivoSetor()
+                ..conteudo = (Setor()..nome = 'Setor Véu')),
+          );
+        final croquiSalvo = Croqui()
+          ..id = 'serra_cipo_e2e'
+          ..picos.add(picoSalvo);
+        final resumoSalvo = ResumoPico(
+          id: 'serra_cipo_e2e',
+          nome: 'Serra do Cipó',
+          local: 'Santana do Riacho, MG',
+          isDownloaded: true,
+          pico: picoSalvo,
+          croqui: croquiSalvo,
+        );
+        repo.activeDataset.value = ConjuntoDadosCroqui(
+          picosDisponiveis: [resumoSalvo],
+          picosBaixados: [resumoSalvo],
+          croquisBaixados: [croquiSalvo],
+        );
+
+        final controller = TreeNavigationController();
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: construirTemaEscuro(),
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: repo,
+              syncService: syncService,
+              treeController: controller,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 1. Barra inferior de 3 abas (INÍCIO, EXPLORAR, PERFIL) e carrossel offline no Início
+        final barraInicial = tester.widget<BottomNavigationBar>(
+          find.byType(BottomNavigationBar),
+        );
+        expect(barraInicial.items.length, equals(3));
+        expect(
+          barraInicial.items.map((item) => item.label).toList(),
+          equals(['INÍCIO', 'EXPLORAR', 'PERFIL']),
+        );
+        expect(find.text('COMUNIDADE'), findsNothing);
+        expect(find.text('CROQUIS'), findsNothing);
+        expect(
+          find.byKey(const Key('secao_croquis_salvos_home')),
+          findsOneWidget,
+        );
+        expect(find.text('SALVOS OFFLINE (1)'), findsOneWidget);
+
+        // 2. Toque na 3ª aba (Perfil) desautenticado abre HubPerfilCadernetaPage em 2 seções sem muro de login
+        await tester.tap(find.byKey(const Key('btn_nav_perfil')));
+        await tester.pumpAndSettle();
+        expect(controller.currentNode, isA<PerfilNode>());
+        expect(
+          tester
+              .widget<BottomNavigationBar>(find.byType(BottomNavigationBar))
+              .currentIndex,
+          equals(2),
+        );
+        expect(find.text('CONTA E ESCALADAS'), findsOneWidget);
+        expect(
+          find.byKey(const Key('item_menu_entrar_conta')),
+          findsOneWidget,
+        );
+        expect(find.text('Minha caderneta'), findsNothing);
+        expect(find.text('Meus croquis offline (1)'), findsOneWidget);
+        expect(find.text('Dados e privacidade'), findsNothing);
+        expect(find.byKey(const Key('btn_editar_perfil_hub')), findsNothing);
+        expect(find.byKey(const Key('item_menu_sair')), findsNothing);
+
+        // 3. Rola até a Seção 2 (Aplicativo e Comunidade), abre subpáginas e valida retorno com preservação de scroll
+        final scrollHubFinder = find.descendant(
+          of: find.byType(HubPerfilCadernetaPage),
+          matching: find.byType(Scrollable),
+        );
+        await tester.drag(scrollHubFinder, const Offset(0, -420));
+        await tester.pumpAndSettle();
+
+        final offsetAntesSubpagina = tester
+            .state<ScrollableState>(scrollHubFinder)
+            .position
+            .pixels;
+        expect(offsetAntesSubpagina, greaterThan(0));
+        expect(find.text('APLICATIVO E COMUNIDADE'), findsOneWidget);
+        expect(
+          find.byKey(const Key('item_menu_configuracoes')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('item_comunidade_sobre_time')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('item_comunidade_whatsapp')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('item_comunidade_termos')),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.byKey(const Key('item_comunidade_sobre_time')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(controller.currentNode, isA<SobreTimeNode>());
+        expect(controller.currentNode.parent, isA<PerfilNode>());
+
+        AppNav.back(TreeNavigationWrapper.navKey.currentContext!);
+        await tester.pumpAndSettle();
+        expect(controller.currentNode, isA<PerfilNode>());
+        expect(
+          tester
+              .state<ScrollableState>(scrollHubFinder)
+              .position
+              .pixels,
+          equals(offsetAntesSubpagina),
+        );
+
+        await tester.tap(find.byKey(const Key('item_menu_configuracoes')));
+        await tester.pumpAndSettle();
+        expect(controller.currentNode, isA<SettingsNode>());
+        expect(controller.currentNode.parent, isA<PerfilNode>());
+
+        AppNav.back(TreeNavigationWrapper.navKey.currentContext!);
+        await tester.pumpAndSettle();
+        expect(controller.currentNode, isA<PerfilNode>());
+        expect(
+          tester
+              .state<ScrollableState>(scrollHubFinder)
+              .position
+              .pixels,
+          equals(offsetAntesSubpagina),
+        );
+
+        // Volta ao topo da aba Perfil e valida abertura e retorno de Meus croquis offline
+        await tester.drag(scrollHubFinder, const Offset(0, 500));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('item_menu_meus_croquis_offline')),
+        );
+        await tester.pumpAndSettle();
+        expect(controller.currentNode, isA<MeusCroquisNode>());
+        expect(
+          (controller.currentNode as MeusCroquisNode).origemEntrada,
+          equals('perfil_meus_croquis'),
+        );
+        AppNav.back(TreeNavigationWrapper.navKey.currentContext!);
+        await tester.pumpAndSettle();
+        expect(controller.currentNode, isA<PerfilNode>());
+
+        // 4. Entrar na conta -> cancelar login devolve a PerfilNode; concluir login autentica PerfilNode
+        await tester.tap(find.byKey(const Key('item_menu_entrar_conta')));
+        await tester.pumpAndSettle();
+        expect(controller.currentNode, isA<LoginNode>());
+        expect(controller.currentNode.parent, isA<PerfilNode>());
+
+        AppNav.back(TreeNavigationWrapper.navKey.currentContext!);
+        await tester.pumpAndSettle();
+        expect(controller.currentNode, isA<PerfilNode>());
+
+        await tester.tap(find.byKey(const Key('item_menu_entrar_conta')));
+        await tester.pumpAndSettle();
+        expect(controller.currentNode, isA<LoginNode>());
+
+        await servicoAuth.entrarComGoogle();
+        AppNav.concluirPosAutenticacao(
+          TreeNavigationWrapper.navKey.currentContext!,
+        );
+        await tester.pumpAndSettle();
+        expect(controller.currentNode, isA<PerfilNode>());
+        expect(
+          tester
+              .widget<BottomNavigationBar>(find.byType(BottomNavigationBar))
+              .currentIndex,
+          equals(2),
+        );
+        expect(find.byKey(const Key('item_menu_entrar_conta')), findsNothing);
+        expect(find.byKey(const Key('btn_editar_perfil_hub')), findsOneWidget);
+        expect(find.byKey(const Key('card_metrica_cadenas')), findsOneWidget);
+        expect(find.text('Minha caderneta'), findsOneWidget);
+        expect(find.text('Dados e privacidade'), findsOneWidget);
+        expect(find.byKey(const Key('item_menu_sair')), findsOneWidget);
+
+        // 5. Logout encerra sessão e retorna limpo, deixando Perfil novamente em modo deslogado
+        await tester.ensureVisible(find.byKey(const Key('item_menu_sair')));
+        await tester.tap(find.byKey(const Key('item_menu_sair')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('btn_confirmar_saida')));
+        await tester.pumpAndSettle();
+
+        expect(servicoAuth.estaAutenticado, isFalse);
+        expect(controller.currentNode, isA<HomeNode>());
+
+        await tester.tap(find.byKey(const Key('btn_nav_perfil')));
+        await tester.pumpAndSettle();
+        expect(controller.currentNode, isA<PerfilNode>());
+        expect(
+          find.byKey(const Key('item_menu_entrar_conta')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('item_menu_sair')), findsNothing);
       },
     );
 

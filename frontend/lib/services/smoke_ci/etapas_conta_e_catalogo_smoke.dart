@@ -137,24 +137,29 @@ abstract final class EtapasContaECatalogoSmoke {
       '[SmokeCI] 4. Validando configurações/idioma, switch beta, onboarding OTP (cancelado + clube) e isolamento offline...',
     );
     await pilotoUi.tocarPorKey('btn_nav_perfil');
-    await pilotoUi.tocarPorKey('btn_abrir_configuracoes_login');
+    await pilotoUi.aguardarElementoPorKey('item_menu_entrar_conta');
+    _exigir(
+      !pilotoUi.existeElementoVisivelPorKey('item_menu_sair'),
+      'Botão Sair não deve ficar visível no Perfil desautenticado.',
+    );
+    await pilotoUi.tocarPorKey('item_menu_configuracoes');
     await pilotoUi.aguardarElementoPorKey('cartao_preferencia_idioma');
+    await pilotoUi.tocarPorKey('seletor_config_idioma');
     await pilotoUi.tocarPorKey('chip_config_idioma_en');
     _exigir(
       ControladorIdiomaApp.instancia.idiomaAtual == IdiomaApp.ingles,
       'Alternância para idioma inglês nas Configurações não atualizou ControladorIdiomaApp.',
     );
-    await pilotoUi.tocarPorKey('chip_config_idioma_pt');
-    _exigir(
-      ControladorIdiomaApp.instancia.idiomaAtual == IdiomaApp.portugues,
-      'Retorno para idioma português nas Configurações falhou.',
-    );
     await pilotoUi.tocarPorKey('switch_exploracao_clima_beta');
     executarEmContexto(AppNav.back);
+    await pilotoUi.aguardarElementoPorKey('item_menu_entrar_conta');
+    await pilotoUi.tocarPorKey('item_menu_entrar_conta');
+    await pilotoUi.aguardarElementoPorKey('btn_continuar_email');
+    await pilotoUi.tocarPorKey('btn_continuar_email');
     await pilotoUi.aguardarElementoPorKey('campo_login_email');
     etapas.add('atalho_configuracoes_e_idioma_login_ui');
 
-    // 4a. Cancelamento de onboarding OTP sem criar perfil órfão
+    // 4a. Cancelamento de onboarding OTP sem criar perfil órfão (com idioma inglês ativo -> data.idioma_preferido = 'en')
     await pilotoUi.digitarPorKey(
       'campo_login_email',
       'smoke.otp@arestaclimb.com',
@@ -175,45 +180,85 @@ abstract final class EtapasContaECatalogoSmoke {
         await VerificadorInvariantesServidorSmoke.consultarEstadoExclusaoServidor(
           configuracao,
         );
+    final idiomasOtp4a =
+        (estadoAposCancelarOnboarding['idiomas_otp_solicitados']
+                as List<dynamic>? ??
+            const <dynamic>[])
+            .cast<String>();
     _exigir(
-      estadoAposCancelarOnboarding['possui_perfil_otp'] == false,
-      'Cancelar onboarding OTP não deve criar perfil órfão no servidor.',
+      estadoAposCancelarOnboarding['possui_perfil_otp'] == false &&
+          idiomasOtp4a.length == 1 &&
+          idiomasOtp4a.first == 'en',
+      'Cancelar onboarding OTP não preservou estado sem perfil órfão nem enviou data.idioma_preferido="en" (recebido: $idiomasOtp4a).',
     );
     etapas.add('onboarding_otp_cancelado_sem_perfil_ui');
 
-    // 4b. Conclusão do onboarding OTP com seleção de clube
+    // Alterna de volta para Português nas Configurações pelo Hub do Perfil antes do onboarding OTP 4b
+    executarEmContexto(AppNav.back);
+    await pilotoUi.aguardarElementoPorKey('item_menu_configuracoes');
+    await pilotoUi.tocarPorKey('item_menu_configuracoes');
+    await pilotoUi.aguardarElementoPorKey('cartao_preferencia_idioma');
+    await pilotoUi.tocarPorKey('seletor_config_idioma');
+    await pilotoUi.tocarPorKey('chip_config_idioma_pt');
+    _exigir(
+      ControladorIdiomaApp.instancia.idiomaAtual == IdiomaApp.portugues,
+      'Retorno para idioma português nas Configurações falhou.',
+    );
+    executarEmContexto(AppNav.back);
+    await pilotoUi.aguardarElementoPorKey('item_menu_entrar_conta');
+    await pilotoUi.tocarPorKey('item_menu_entrar_conta');
+    await pilotoUi.aguardarElementoPorKey('btn_continuar_email');
+    await pilotoUi.tocarPorKey('btn_continuar_email');
+    await pilotoUi.aguardarElementoPorKey('campo_login_email');
+
+    // 4b. Conclusão do onboarding OTP (tela cheia sem clube/associação, em pt-BR -> data.idioma_preferido = 'pt-BR') e edição de perfil sem clube
+    await pilotoUi.digitarPorKey(
+      'campo_login_email',
+      'smoke.otp@arestaclimb.com',
+    );
     await pilotoUi.tocarPorKey('btn_enviar_codigo_otp');
     await pilotoUi.aguardarElementoPorKey('campo_login_codigo_otp');
     await pilotoUi.digitarPorKey('campo_login_codigo_otp', codigoOtpSmoke);
     await pilotoUi.tocarPorKey('btn_confirmar_codigo_otp');
     await pilotoUi.aguardarElementoPorKey('campo_editar_perfil_nome');
+    _exigir(
+      !pilotoUi.existeElementoVisivelPorKey('btn_selecionar_clube_perfil'),
+      'Seletor de clube/associação não deve aparecer durante o onboarding do 1º login.',
+    );
     await pilotoUi.digitarPorKey(
       'campo_editar_perfil_nome',
       'Escalador Smoke OTP',
     );
-    await pilotoUi.tocarPorKey('btn_selecionar_clube_perfil');
-    await pilotoUi.aguardarElementoPorKey('campo_pesquisar_clube_perfil');
-    await pilotoUi.digitarPorKey('campo_pesquisar_clube_perfil', 'CBME');
-    await pilotoUi.tocarTextoContendo('Confederação Brasileira de Montanhismo');
-    await pilotoUi.aguardarAusenciaPorKey('campo_pesquisar_clube_perfil');
     await pilotoUi.tocarPorKey('btn_salvar_editar_perfil');
     await pilotoUi.aguardarElementoPorKey('item_menu_sair');
+    await pilotoUi.tocarPorKey('btn_editar_perfil_hub');
+    await pilotoUi.aguardarElementoPorKey('campo_editar_perfil_nome');
+    _exigir(
+      !pilotoUi.existeElementoVisivelPorKey('btn_selecionar_clube_perfil'),
+      'Seletor de clube/associação não deve aparecer na tela de Editar Perfil.',
+    );
+    await pilotoUi.tocarPorKey('btn_salvar_editar_perfil');
+    await pilotoUi.aguardarAusenciaPorKey('btn_salvar_editar_perfil');
     _exigir(
       servicoAutenticacao.estaAutenticado &&
-          (servicoAutenticacao.obterPerfil().clubeAssociacao ?? '').contains(
-            'CBME',
-          ),
-      'Onboarding OTP com clube não persistiu sessão e clubeAssociacao.',
+          servicoAutenticacao.obterPerfil().autorNomePublico ==
+              'Escalador Smoke OTP',
+      'Onboarding e edição de perfil OTP não persistiram sessão e nome público.',
     );
     final estadoAposOnboardingOtp =
         await VerificadorInvariantesServidorSmoke.consultarEstadoExclusaoServidor(
           configuracao,
         );
+    final idiomasOtp4b =
+        (estadoAposOnboardingOtp['idiomas_otp_solicitados'] as List<dynamic>? ??
+                const <dynamic>[])
+            .cast<String>();
     _exigir(
       estadoAposOnboardingOtp['possui_perfil_otp'] == true &&
-          (estadoAposOnboardingOtp['clube_associacao_otp'] as String? ?? '')
-              .contains('CBME'),
-      'ServidorSmokeCi não persistiu o clube escolhido no onboarding OTP.',
+          idiomasOtp4b.length == 2 &&
+          idiomasOtp4b[0] == 'en' &&
+          idiomasOtp4b[1] == 'pt-BR',
+      'ServidorSmokeCi não persistiu o perfil OTP ou os idiomas esperados ["en", "pt-BR"] (recebido: $idiomasOtp4b).',
     );
     etapas.add('login_magic_code_otp_ui_concluido');
 
@@ -249,7 +294,9 @@ abstract final class EtapasContaECatalogoSmoke {
     await pilotoUi.aguardarElementoPorKey('item_menu_sair');
     await pilotoUi.tocarPorKey('item_menu_sair');
     await pilotoUi.tocarPorKey('btn_confirmar_saida');
+    await pilotoUi.aguardarAusenciaPorKey('btn_confirmar_saida');
     await pilotoUi.aguardarAusenciaPorKey('item_menu_sair');
+    await pilotoUi.aguardarAusenciaPorKey('btn_voltar_hub_perfil');
     await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');
     _exigir(
       !servicoAutenticacao.estaAutenticado &&
@@ -284,6 +331,8 @@ abstract final class EtapasContaECatalogoSmoke {
       '[SmokeCI] 5. Validando Apple por plataforma, retorno contextual pós-login Google na ViaPage e ciclo de avatar R2...',
     );
     await pilotoUi.tocarPorKey('btn_nav_perfil');
+    await pilotoUi.aguardarElementoPorKey('item_menu_entrar_conta');
+    await pilotoUi.tocarPorKey('item_menu_entrar_conta');
     await pilotoUi.aguardarElementoPorKey('btn_login_google');
     var ehIos = false;
     executarEmContexto((ctx) {
@@ -304,7 +353,9 @@ abstract final class EtapasContaECatalogoSmoke {
       );
       await pilotoUi.tocarPorKey('item_menu_sair');
       await pilotoUi.tocarPorKey('btn_confirmar_saida');
+      await pilotoUi.aguardarAusenciaPorKey('btn_confirmar_saida');
       await pilotoUi.aguardarAusenciaPorKey('item_menu_sair');
+      await pilotoUi.aguardarAusenciaPorKey('btn_voltar_hub_perfil');
       await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');
     } else {
       _exigir(
@@ -313,6 +364,10 @@ abstract final class EtapasContaECatalogoSmoke {
       );
       executarEmContexto(AppNav.back);
       await aguardarFrameUi();
+      await pilotoUi.aguardarElementoPorKey('item_menu_entrar_conta');
+      executarEmContexto(AppNav.back);
+      await aguardarFrameUi();
+      await pilotoUi.aguardarAusenciaPorKey('btn_voltar_hub_perfil');
       await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');
     }
     etapas.add('login_apple_ui_validado');
@@ -399,6 +454,13 @@ abstract final class EtapasContaECatalogoSmoke {
 
     await pilotoUi.tocarPorKey('btn_editar_perfil_hub');
     await pilotoUi.tocarPorKey('btn_alterar_foto_dialogo');
+    await pilotoUi.aguardarElementoPorKey('opcao_foto_galeria');
+    await pilotoUi.bombarDurante(const Duration(milliseconds: 300));
+    await pilotoUi.tocarPorKey('opcao_foto_galeria');
+    await pilotoUi.aguardarElementoPorKey('visor_recorte_foto_perfil');
+    await pilotoUi.bombarDurante(const Duration(milliseconds: 350));
+    await pilotoUi.tocarPorKey('btn_confirmar_recorte_foto');
+    await pilotoUi.aguardarAusenciaPorKey('btn_confirmar_recorte_foto');
     await pilotoUi.aguardarElementoPorKey('btn_usar_avatar_padrao_dialogo');
     await pilotoUi.tocarPorKey('btn_salvar_editar_perfil');
     await pilotoUi.aguardarAusenciaPorKey('btn_salvar_editar_perfil');
@@ -433,6 +495,13 @@ abstract final class EtapasContaECatalogoSmoke {
 
     await pilotoUi.tocarPorKey('btn_editar_perfil_hub');
     await pilotoUi.tocarPorKey('btn_alterar_foto_dialogo');
+    await pilotoUi.aguardarElementoPorKey('opcao_foto_galeria');
+    await pilotoUi.bombarDurante(const Duration(milliseconds: 300));
+    await pilotoUi.tocarPorKey('opcao_foto_galeria');
+    await pilotoUi.aguardarElementoPorKey('visor_recorte_foto_perfil');
+    await pilotoUi.bombarDurante(const Duration(milliseconds: 350));
+    await pilotoUi.tocarPorKey('btn_confirmar_recorte_foto');
+    await pilotoUi.aguardarAusenciaPorKey('btn_confirmar_recorte_foto');
     await pilotoUi.aguardarElementoPorKey('btn_usar_avatar_padrao_dialogo');
     await pilotoUi.digitarPorKey(
       'campo_editar_perfil_nome',

@@ -175,6 +175,8 @@ class ArmazenamentoFilaInteracoes {
         if (permitirDescarteLegadoSemPicoId && entrada['pico_id'] == null) {
           AppLogger.instance.logAviso(
             'Entrada legada pré-PEA-0037 sem pico_id descartada em $chave: ${erro.message}',
+            origem: 'comunidade',
+            acao: 'entrada_legada_descartada',
           );
         } else {
           AppLogger.instance.logError(

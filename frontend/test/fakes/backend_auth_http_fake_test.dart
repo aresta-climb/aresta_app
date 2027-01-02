@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/aresta_api/openapi/generated/dart/identidade_perfil.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/midia_perfil.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/perfil.dart';
 import 'package:frontend/services/autenticacao/contrato_servico_autenticacao.dart';
@@ -21,11 +22,19 @@ void main() {
       final c = backend.clienteHttp;
 
       final otp = await c.post(
-        Uri.parse('$base$rotaSolicitarOtpAuth'),
-        body: jsonEncode({'email': 'escalador@aresta.cc'}),
+        Uri.parse(
+          '$base$rotaSolicitarOtpAuth',
+        ).replace(queryParameters: {'redirect_to': urlRedirectOtpApp}),
+        body: jsonEncode({
+          'email': 'escalador@aresta.cc',
+          'data': {'idioma_preferido': 'ar'},
+        }),
       );
       expect(otp.statusCode, 200);
       expect(backend.ultimoEmailOtpSolicitado, 'escalador@aresta.cc');
+      expect(backend.ultimoIdiomaOtpSolicitado, 'ar');
+      expect(backend.ultimoRedirectToOtpSolicitado, urlRedirectOtpApp);
+      expect(backend.idiomasOtpSolicitados, ['ar']);
       expect(backend.totalEnviosOtp, 1);
 
       final verifyErrado = await c.post(
@@ -39,6 +48,10 @@ void main() {
         body: jsonEncode({'email': 'escalador@aresta.cc', 'token': '123456'}),
       );
       expect(verifyOk.statusCode, 200);
+      final metaVerify =
+          (jsonDecode(verifyOk.body)['user'] as Map<String, dynamic>)['user_metadata']
+              as Map<String, dynamic>;
+      expect(metaVerify['idioma_preferido'], 'ar');
 
       final social = await c.post(
         Uri.parse('$base$rotaTrocarTokenAuth?grant_type=id_token'),

@@ -137,17 +137,14 @@ class _ViaPageState extends State<ViaPage> {
   }
 
   void _abrirModalReportarAlerta(BuildContext context) {
+    if (!_viewModel.usuarioEstaAutenticado) {
+      AppNav.toLogin(context);
+      return;
+    }
     final despachanteSnack = capturarDespachanteSnackBarSeguro(
       context,
       recuoExtraInferior: !_viewModel.ehHighline ? 72 : 0,
     );
-    if (!_viewModel.usuarioEstaAutenticado) {
-      despachanteSnack.exibir(
-        texto: t.via.entreParaReportarToast,
-        duracao: const Duration(seconds: 3),
-      );
-      return;
-    }
     exibirModalReportarAlertaVia(
       context,
       aoReportar: (categoria, detalhe) async {
@@ -183,6 +180,8 @@ class _ViaPageState extends State<ViaPage> {
           appBar: AppBar(
             backgroundColor: cores.deepBasalt,
             elevation: 0,
+            scrolledUnderElevation: 0,
+            surfaceTintColor: Colors.transparent,
             centerTitle: false,
             titleSpacing: 4,
             leading: podeVoltar
@@ -209,7 +208,7 @@ class _ViaPageState extends State<ViaPage> {
                   key: const Key('btn_reportar_alerta_via'),
                   icon: Icon(
                     Icons.flag_outlined,
-                    color: cores.ashGrey,
+                    color: cores.chalkWhite,
                     size: 20,
                   ),
                   tooltip: context.textos.via.reportarAlertaTooltip,
@@ -249,7 +248,7 @@ class _ViaPageState extends State<ViaPage> {
                     );
                   },
                 ),
-              buildFeedbackButton(context, color: cores.ashGrey),
+              buildFeedbackButton(context, color: cores.chalkWhite),
             ],
           ),
           body: SafeArea(

@@ -302,6 +302,8 @@ class SyncService {
     if (await isNetworkDisabled()) {
       AppLogger.instance.logAviso(
         '[SyncService] Sincronização em background abortada: App descontinuado.',
+        origem: 'sync',
+        acao: 'sync_abortada_versao_descontinuada',
       );
       await _loadLocalIndiceAndNotify(
         datasetRepository.editorDeCroqui.indicePath(
@@ -375,6 +377,8 @@ class SyncService {
           if (statusCode == 404 && editorDeCroqui.isExperimentalMode.value) {
             AppLogger.instance.logAviso(
               '[SyncService] Sessão experimental expirada (HTTP 404). Encerrando modo experimental e restaurando catálogo oficial.',
+              origem: 'sync',
+              acao: 'sessao_experimental_expirada',
             );
             await editorDeCroqui.nukeExperimentalData();
             await datasetRepository.init();

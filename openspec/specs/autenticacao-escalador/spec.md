@@ -6,23 +6,23 @@ Provê autenticação opcional e estritamente sem senha para o escalador (proteg
 
 ## Requirements
 
-### Requirement: Proteção de Acesso por Feature Flag
-O acesso à tela de login e aos pontos de entrada do perfil e da caderneta MUST permanecer integralmente protegido pela flag de recursos `ConfiguracaoRecursos.perfilHabilitado`, mantendo-se oculto por padrão em compilações convencionais de produção sem chave ou flag explícita.
+### Requirement: Acesso Direto à Aba Perfil sem Bloqueio Obrigatório de Login
+A navegação para a aba `Perfil` MUST renderizar diretamente a central de perfil e aplicativo mesmo quando o escalador estiver desautenticado ou sem internet, empilhando a tela de login exclusivamente sob ação explícita de autenticação (como tocar no convite `Entrar na conta` ou tentar registrar uma interação comunitária autenticada em uma via).
 
-#### Scenario: Aplicativo em compilação padrão com flag desabilitada
-- **WHEN** `ConfiguracaoRecursos.perfilHabilitado` avalia como `false`
-- **THEN** a barra superior da tela inicial MUST exibir o atalho direto de Configurações em vez do botão de Perfil/Login, mantendo o fluxo de autenticação inacessível ao usuário final
+#### Scenario: Toque na aba Perfil sem sessão ativa abre a central sem exigir login
+- **WHEN** o escalador desautenticado seleciona a aba `Perfil` na barra inferior principal
+- **THEN** o sistema exibe imediatamente a central `Perfil` sem redirecionar para a tela de login
 
-#### Scenario: Aplicativo com flag habilitada e escalador desautenticado
-- **WHEN** `ConfiguracaoRecursos.perfilHabilitado` avalia como `true` e o escalador toca no botão de Perfil na tela inicial estando desautenticado
-- **THEN** o sistema MUST navegar para a tela de autenticação sem senha
+#### Scenario: Cancelamento voluntário na tela de login aberta pelo Perfil retorna ao Perfil
+- **WHEN** o escalador desautenticado toca em `Entrar na conta` dentro da aba `Perfil` e em seguida aciona o comando Voltar sem concluir o login
+- **THEN** o sistema desempilha a tela de login e retorna diretamente à aba `Perfil`
 
 ### Requirement: Autenticação Exclusivamente Sem Senha com Código OTP de 6 a 8 Dígitos por E-mail
-O sistema MUST NOT exibir, trafegar ou armazenar senhas. Para autenticação por e-mail, o sistema MUST operar via código numérico de 6 a 8 dígitos (`/auth/v1/otp` com `create_user: true` e `/auth/v1/verify` com `type: "email"`), expondo dicas de autopreenchimento (`email` e `oneTimeCode`), submissão direta pelo teclado e bloqueio mínimo de 3 segundos entre envios, sincronizado com respostas `after X seconds` do servidor e limite de 6 solicitações a cada 60 segundos.
+O sistema MUST NOT exibir, trafegar ou armazenar senhas. Para login por e-mail, MUST operar via código de 6 a 8 dígitos (`/auth/v1/otp` com `create_user: true` e `data.idioma_preferido` em BCP 47 via `DadosOtpEmailAuth`, e `/auth/v1/verify` com `type: "email"`), com autofill (`email`/`oneTimeCode`), bloqueio mínimo de 3s sincronizado com cooldown do servidor e limite de 6 envios por 60s.
 
 #### Scenario: Solicitação de código OTP para e-mail válido
 - **WHEN** o escalador informa um endereço de e-mail válido e aciona o botão ou a tecla de envio do teclado
-- **THEN** o sistema MUST disparar `POST /auth/v1/otp` (`create_user: true`), iniciar bloqueio mínimo de 3 segundos contra duplo toque e avançar para a etapa de digitação do código numérico de 6 a 8 dígitos
+- **THEN** o sistema MUST disparar `POST /auth/v1/otp` (`create_user: true` e `data: {"idioma_preferido": "<codigoBcp47_ativo>"}` refletindo o idioma selecionado no app), iniciar bloqueio mínimo de 3 segundos contra duplo toque e avançar para a etapa de digitação do código numérico de 6 a 8 dígitos
 
 #### Scenario: Confirmação de código OTP válido vincula sessão preservando dados locais
 - **WHEN** o escalador informa um código numérico válido contendo entre 6 e 8 dígitos e confirma pelo botão ou teclado
@@ -34,18 +34,18 @@ O sistema MUST NOT exibir, trafegar ou armazenar senhas. Para autenticação por
 
 #### Scenario: Código OTP inválido ou expirado exibe erro amigável sem alertar Sentry
 - **WHEN** o escalador submete um código OTP incorreto, fora da faixa de 6 a 8 dígitos ou expirado
-- **THEN** o sistema MUST exibir mensagem amigável em português permitindo nova tentativa ou alteração de e-mail, sem registrar erro não-fatal no Sentry
+- **THEN** o sistema MUST exibir mensagem amigável no idioma ativo permitindo nova tentativa ou alteração de e-mail, sem registrar erro não-fatal no Sentry
 
 ### Requirement: Login Social In-App Específico por Plataforma
 O sistema MUST exibir provedores sociais conforme a plataforma (Google no Android; Google e Apple no iOS) e concluir toda a autenticação dentro do aplicativo emitindo um `id_token` OIDC com `nonce` SHA-256 (`CredentialManager` no Android, `ASWebAuthenticationSession` nos endpoints OAuth 2.0 com PKCE da Google no iOS e `ASAuthorizationAppleIDProvider` no iOS) trocado exclusivamente via `grant_type=id_token`, sem navegador externo nem `/auth/v1/authorize`.
 
-#### Scenario: Tela de login no Android oculta botão da Apple
+#### Scenario: Tela de login no Android oculta botão da Apple e apresenta provedores com peso igual
 - **WHEN** a tela de login é renderizada na plataforma Android
-- **THEN** o sistema MUST exibir o botão **Continuar com o Google**, o cartão de código por e-mail e o botão **Abrir configurações do app**, ocultando o botão **Continuar com a Apple**
+- **THEN** o sistema MUST exibir os botões **Continuar com o Google** e **Continuar com e-mail** com o mesmo peso visual (revelando o campo de e-mail apenas após tocar em **Continuar com e-mail**), ocultando **Continuar com a Apple** e sem atalhos redundantes de croquis offline ou configurações
 
-#### Scenario: Tela de login no iOS exibe Google e Apple
+#### Scenario: Tela de login no iOS exibe Google, Apple e E-mail com peso igual
 - **WHEN** a tela de login é renderizada na plataforma iOS
-- **THEN** o sistema MUST exibir os botões **Continuar com o Google** e **Continuar com a Apple**, além do cartão de código por e-mail e do botão **Abrir configurações do app**
+- **THEN** o sistema MUST exibir os botões **Continuar com o Google**, **Continuar com a Apple** e **Continuar com e-mail** com peso visual equivalente, revelando o formulário de e-mail/OTP sob demanda
 
 #### Scenario: Login com Google em Android e iOS autentica via id_token com nonce SHA-256
 - **WHEN** o escalador aciona **Continuar com o Google** no Android ou no iOS e conclui a seleção de conta
@@ -63,7 +63,7 @@ Quando o escalador cancelar ou fechar voluntariamente o seletor nativo do Google
 - **THEN** o `LoginViewModel` MUST ignorar notificações subsequentes sem lançar `FlutterError` de uso após `dispose`
 
 ### Requirement: Proibição de Contas Sintéticas de Fallback em Produção
-O sistema MUST NOT gerar contas locais fictícias (`usr_*`) nem abrir navegador externo quando a chave do servidor estiver ausente ou o provedor nativo falhar. Na ausência de conta Google no Android, o sistema MUST exibir orientação localizada e registrar apenas aviso sem erro na observabilidade. Sem sessão ativa, **Abrir configurações do app** MUST abrir `SettingsPage` saltando `PerfilPage` na ida e na volta.
+O sistema MUST NOT gerar contas locais fictícias (`usr_*`) nem abrir navegador externo quando a chave do servidor estiver ausente ou o provedor nativo falhar. Na ausência de conta Google no Android, o sistema MUST exibir orientação localizada e registrar apenas aviso sem erro na observabilidade.
 
 #### Scenario: Ausência de configuração do servidor falha explicitamente
 - **WHEN** uma tentativa de login social ou por código OTP ocorre sem chave pública do servidor configurada, com retorno nulo do canal nativo ou com código de erro nativo de configuração/plataforma

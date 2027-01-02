@@ -75,7 +75,10 @@ class PerfilEscalador {
        refreshToken = _sanitizarOpcional(refreshToken),
        exclusaoAgendadaEm = exclusaoAgendadaEm?.toUtc();
 
-  /// Cria uma nova identidade local gerando um [autorIdPublico] NanoID 14c automaticamente.
+  /// Cria uma nova identidade local.
+  ///
+  /// Gera um [autorIdPublico] NanoID 14c automaticamente apenas quando [userId]
+  /// autenticado é informado; perfis deslogados permanecem com [autorIdPublico] vazio (`''`).
   factory PerfilEscalador.criarPadrao({
     String? autorNomePublico,
     String? clubeAssociacao,
@@ -86,8 +89,9 @@ class PerfilEscalador {
     bool perfilRemotoConfirmado = false,
     DateTime? exclusaoAgendadaEm,
   }) {
+    final autenticado = userId != null && userId.trim().isNotEmpty;
     return PerfilEscalador(
-      autorIdPublico: gerarUid(),
+      autorIdPublico: autenticado ? gerarUid() : '',
       autorNomePublico: autorNomePublico ?? '',
       clubeAssociacao: clubeAssociacao,
       userId: userId,
@@ -157,13 +161,17 @@ class PerfilEscalador {
 
   /// Reconstrói uma instância a partir de um [Map] de metadados públicos.
   factory PerfilEscalador.fromMap(Map<String, dynamic> map) {
+    final userId = map['user_id'] as String?;
+    final autenticado = userId != null && userId.trim().isNotEmpty;
     final idRecebido = map['autor_id_publico'] as String?;
-    final idValido = validarUid(idRecebido) ? idRecebido! : gerarUid();
+    final idValido = autenticado
+        ? (validarUid(idRecebido) ? idRecebido! : gerarUid())
+        : '';
     return PerfilEscalador(
       autorIdPublico: idValido,
       autorNomePublico: map['autor_nome_publico'] as String? ?? '',
       clubeAssociacao: map['clube_associacao'] as String?,
-      userId: map['user_id'] as String?,
+      userId: userId,
       fotoUrl: (map['foto_url'] ?? map['avatar_url']) as String?,
       perfilRemotoConfirmado:
           (map['perfil_remoto_confirmado'] as bool?) ?? false,
@@ -199,7 +207,9 @@ class PerfilEscalador {
     bool limparExclusaoAgendadaEm = false,
   }) {
     return PerfilEscalador(
-      autorIdPublico: autorIdPublico ?? this.autorIdPublico,
+      autorIdPublico: limparUserId
+          ? ''
+          : (autorIdPublico ?? this.autorIdPublico),
       autorNomePublico: autorNomePublico ?? this.autorNomePublico,
       clubeAssociacao: limparClubeAssociacao
           ? null

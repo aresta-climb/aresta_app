@@ -271,6 +271,31 @@ void main() {
       );
       expect(rOfflineFalho.status, StatusAberturaCroqui.erroIntegridadeOffline);
 
+      final loggerFake = AppLogger.instance as AppLoggerFake;
+      loggerFake.recordedErrors.clear();
+      final rForcadoOfflineSemPicos = await resolverAberturaCroquiDominio(
+        repo,
+        'pico_sem_picos',
+        origem: 'perfil_meus_croquis',
+        croquiPrecarregado: Croqui(id: 'pico_sem_picos'),
+        detalheModoAcessoForcado: 'offline',
+      );
+      expect(
+        rForcadoOfflineSemPicos.status,
+        StatusAberturaCroqui.erroIntegridadeOffline,
+      );
+      expect(loggerFake.recordedErrors, hasLength(1));
+      expect(loggerFake.recordedErrors.single['stackTrace'], isNotNull);
+
+      // Marcação prévia de falha local é limpa quando uma resolução bem-sucedida ocorre,
+      // não suprimindo erro futuro de integridade para o mesmo id
+      final pastaCorrompida = Directory('${dirTemp.path}/downloads/pico_ok')
+        ..createSync(recursive: true);
+      File('${pastaCorrompida.path}/compilado.binarypb')
+          .writeAsBytesSync(<int>[0xFF, 0x00]);
+      await repo.getCroqui('pico_ok');
+      loggerFake.recordedErrors.clear();
+
       final croquiValido = Croqui(
         id: 'pico_ok',
         nome: 'Pico OK',
@@ -286,6 +311,19 @@ void main() {
       expect(rSucesso.sucesso, isTrue);
       expect(rSucesso.pico?.nome, 'Pico OK');
       await rSucesso.concluirTelemetriaPosNavegacao?.call();
+
+      final rFalhaPosterior = await resolverAberturaCroquiDominio(
+        repo,
+        'pico_ok',
+        origem: 'perfil_meus_croquis',
+        croquiPrecarregado: Croqui(id: 'pico_ok'),
+        detalheModoAcessoForcado: 'offline',
+      );
+      expect(
+        rFalhaPosterior.status,
+        StatusAberturaCroqui.erroIntegridadeOffline,
+      );
+      expect(loggerFake.recordedErrors, hasLength(1));
 
       final rPorFonte = await resolverAberturaCroquiPorFonte(
         repo,

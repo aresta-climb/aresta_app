@@ -3,19 +3,18 @@
 
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:frontend/aresta_api/openapi/generated/dart/identidade_perfil.dart';
 import 'package:frontend/view/view_models/edicao_perfil_view_model.dart';
 
 void main() {
   group('EdicaoPerfilViewModel', () {
     test(
-      'gerencia nome, seleção de nova foto, retorno ao avatar padrão, catálogo/filtro de clubes e validação obrigatória',
+      'gerencia nome, seleção de nova foto, retorno ao avatar padrão, validação obrigatória e preserva clube existente',
       () async {
         var notificacoes = 0;
         final vm = EdicaoPerfilViewModel(
           nomeInicial: 'Fernanda Rocha',
           fotoUrlInicial: 'https://perfil.arestaclimb.com/x8siJek3FiG3aB/avatar.webp',
-          clubeInicial: catalogoClubesAssociacoesBrasil.first,
+          clubeInicial: 'ACEMG',
           aoSelecionarNovaFoto: () async => 'data:image/webp;base64,UklGRg==',
         )..addListener(() => notificacoes++);
         addTearDown(vm.dispose);
@@ -24,8 +23,6 @@ void main() {
         expect(vm.possuiFotoPersonalizada, isTrue);
         expect(vm.permiteAlterarFoto, isTrue);
         expect(vm.removerFoto, isFalse);
-        expect(vm.opcaoClubeSelecionada, catalogoClubesAssociacoesBrasil.first);
-        expect(vm.exibindoCampoOutroClube, isFalse);
 
         // 1. Reverter para avatar padrão Aresta
         vm.usarAvatarPadrao();
@@ -38,30 +35,13 @@ void main() {
         expect(vm.fotoUrlExibida, 'data:image/webp;base64,UklGRg==');
         expect(vm.removerFoto, isFalse);
 
-        // 3. Filtrar lista de clubes preserva "Não sou associado" e "Outro" e valida seleção de item do catálogo
-        expect(
-          vm.validarEConstruirResultado()?.clubeAssociacao,
-          catalogoClubesAssociacoesBrasil.first,
-        );
-        vm.definirFiltroClube('femerj');
-        expect(vm.opcoesClubeFiltradas.first, opcaoNaoAssociado);
-        expect(vm.opcoesClubeFiltradas.last, opcaoOutroClube);
-        expect(
-          vm.opcoesClubeFiltradas.any((c) => c.startsWith('FEMERJ')),
-          isTrue,
-        );
-
-        // 4. Selecionar "Outro" trunca texto acima de 160 caracteres e nome acima de 50 caracteres
-        vm.selecionarOpcaoClube(opcaoOutroClube);
-        expect(vm.exibindoCampoOutroClube, isTrue);
+        // 3. Trunca nome acima de 50 caracteres e preserva clube existente
         vm.definirNome('N' * 60);
-        vm.definirClubeOutro('C' * 190);
         final truncado = vm.validarEConstruirResultado()!;
         expect(truncado.nome.length, 50);
-        expect(truncado.clubeAssociacao?.length, 160);
-        vm.definirClubeOutro('  Clube Montanha Livre  ');
+        expect(truncado.clubeAssociacao, 'ACEMG');
 
-        // 5. Nome em branco falha validação e limpa erro ao editar
+        // 4. Nome em branco falha validação e limpa erro ao editar
         vm.definirNome('   ');
         expect(vm.validarEConstruirResultado(), isNull);
         expect(vm.erroValidacao, isNotEmpty);
@@ -73,35 +53,24 @@ void main() {
         expect(res!.nome, 'Roberta Rocha');
         expect(res.fotoUrl, 'data:image/webp;base64,UklGRg==');
         expect(res.removerFoto, isFalse);
-        expect(res.clubeAssociacao, 'Clube Montanha Livre');
-        expect(notificacoes, greaterThanOrEqualTo(4));
+        expect(res.clubeAssociacao, 'ACEMG');
+        expect(notificacoes, greaterThanOrEqualTo(3));
       },
     );
 
     test(
-      'inicializa clube customizado na opção Outro, suporta Não sou associado e ignora seleção de foto ausente/cancelada',
+      'suporta modoOnboardingPrimeiroLogin sem clube e ignora seleção de foto ausente/cancelada',
       () async {
-        final vmCustom = EdicaoPerfilViewModel(
+        final vmOnboarding = EdicaoPerfilViewModel(
           nomeInicial: 'Tonico',
-          clubeInicial: 'Associação Local da Serra',
           modoOnboardingPrimeiroLogin: true,
         );
-        addTearDown(vmCustom.dispose);
+        addTearDown(vmOnboarding.dispose);
 
-        expect(vmCustom.modoOnboardingPrimeiroLogin, isTrue);
-        expect(vmCustom.opcaoClubeSelecionada, opcaoOutroClube);
-        expect(vmCustom.clubeOutroDigitado, 'Associação Local da Serra');
-        expect(vmCustom.permiteAlterarFoto, isFalse);
-        await vmCustom.selecionarNovaFoto();
-
-        // Selecionar "Outro" com texto vazio resulta em clubeAssociacao == null
-        vmCustom.definirClubeOutro('   ');
-        expect(vmCustom.validarEConstruirResultado()?.clubeAssociacao, isNull);
-
-        // Selecionar "Não sou associado" resulta em clubeAssociacao == null
-        vmCustom.selecionarOpcaoClube(opcaoNaoAssociado);
-        expect(vmCustom.exibindoCampoOutroClube, isFalse);
-        expect(vmCustom.validarEConstruirResultado()?.clubeAssociacao, isNull);
+        expect(vmOnboarding.modoOnboardingPrimeiroLogin, isTrue);
+        expect(vmOnboarding.permiteAlterarFoto, isFalse);
+        await vmOnboarding.selecionarNovaFoto();
+        expect(vmOnboarding.validarEConstruirResultado()?.clubeAssociacao, isNull);
 
         var notificou = false;
         final vmCancelado = EdicaoPerfilViewModel(
@@ -134,7 +103,6 @@ void main() {
 
         completerFoto.complete('data:image/webp;base64,UklGRg==');
         await expectLater(futuroSelecao, completes);
-        expect(() => vm.definirFiltroClube('femerj'), returnsNormally);
         expect(() => vm.usarAvatarPadrao(), returnsNormally);
         expect(() => vm.validarEConstruirResultado(), returnsNormally);
       },

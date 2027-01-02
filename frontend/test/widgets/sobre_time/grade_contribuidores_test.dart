@@ -22,17 +22,10 @@ MembroContribuidor _membro(String id, String nome) => MembroContribuidor(
 
 void main() {
   testWidgets(
-    'anima entrada escalonada, flutuação sutil em fase alternada e onda de pulso ao tocar na foto',
+    'renderiza lista sóbria dos contribuidores ativos com foto compacta, nome completo e áreas, acionando callback ao tocar',
     (tester) async {
       final tocados = <String>[];
       String? selecionado;
-      final entrada = AnimationController(
-        vsync: tester,
-        duration: const Duration(milliseconds: 500),
-      );
-      final faseFlutuacao = ValueNotifier<double>(0.0);
-      addTearDown(entrada.dispose);
-      addTearDown(faseFlutuacao.dispose);
 
       await tester.pumpWidget(
         MaterialApp(
@@ -41,12 +34,10 @@ void main() {
             builder: (context, setState) => Scaffold(
               body: GradeContribuidores(
                 membros: [
-                  _membro('lorena', 'Lorena Carla'),
+                  _membro('eduardo', 'Eduardo Utsch'),
                   _membro('renato', 'Renato Utsch'),
                 ],
                 membroSelecionadoId: selecionado,
-                animacaoEntrada: entrada,
-                faseFlutuacao: faseFlutuacao,
                 aoTocarMembro: (id) {
                   tocados.add(id);
                   setState(() => selecionado = id);
@@ -57,43 +48,39 @@ void main() {
         ),
       );
 
-      // No início da entrada escalonada (t = 0), avatares partem recolhidos e se revelam progressivamente
-      entrada.forward();
-      await tester.pump(const Duration(milliseconds: 180));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Lorena'), findsOneWidget);
-      expect(find.text('Renato'), findsOneWidget);
-      expect(find.bySemanticsLabel('Lorena Carla'), findsOneWidget);
+      expect(find.text('Eduardo Utsch'), findsOneWidget);
+      expect(find.text('Renato Utsch'), findsOneWidget);
+      expect(find.bySemanticsLabel('Eduardo Utsch'), findsOneWidget);
       final raios = tester
           .widgetList<CircleAvatar>(find.byType(CircleAvatar))
           .map((a) => a.radius)
           .toSet();
-      expect(raios, {34.0});
-
-      // Avança a fase de flutuação sutil sem reconstruir a árvore inteira
-      final yAntes = tester
-          .getCenter(find.byKey(const Key('avatar_contribuidor_lorena')))
-          .dy;
-      faseFlutuacao.value = 1.6;
-      await tester.pump();
-      final yDepois = tester
-          .getCenter(find.byKey(const Key('avatar_contribuidor_lorena')))
-          .dy;
-      expect(yDepois, isNot(equals(yAntes)));
-
-      // Exercita press/cancel e toque completo com onda expansiva (sonar)
-      final gesto = await tester.startGesture(
-        tester.getCenter(find.byKey(const Key('avatar_contribuidor_lorena'))),
-      );
-      await tester.pump(const Duration(milliseconds: 60));
-      await gesto.cancel();
-      await tester.pump(const Duration(milliseconds: 250));
+      expect(raios, {22.0});
 
       await tester.tap(find.byKey(const Key('avatar_contribuidor_renato')));
-      await tester.pump(const Duration(milliseconds: 120));
       await tester.pumpAndSettle();
       expect(tocados, ['renato']);
+
+      final textoRenato = tester.widget<Text>(find.text('Renato Utsch'));
+      final textoEduardo = tester.widget<Text>(find.text('Eduardo Utsch'));
+      expect(textoRenato.style?.color, AppColors.dark.dryMoss);
+      expect(textoEduardo.style?.color, AppColors.dark.chalkWhite);
     },
   );
+
+  testWidgets('não renderiza conteúdo quando lista de membros está vazia', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(extensions: const [AppColors.dark]),
+        home: Scaffold(
+          body: GradeContribuidores(
+            membros: const [],
+            aoTocarMembro: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byType(CircleAvatar), findsNothing);
+  });
 }

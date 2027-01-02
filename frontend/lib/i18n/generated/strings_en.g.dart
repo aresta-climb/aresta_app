@@ -121,7 +121,8 @@ class _Translations$auth$en extends Translations$auth$pt_BR {
 	@override String get entrarSubtitulo => 'Sign in password-free using your social account or a 6-digit email code to sync your climbing logbook.';
 	@override String get continuarGoogle => 'Continue with Google';
 	@override String get continuarApple => 'Continue with Apple';
-	@override String get ouCodigoEmail => 'or get a code by email';
+	@override String get continuarEmail => 'Continue with Email';
+	@override String get voltarOpcoesLogin => 'Other sign-in options';
 	@override String get emailLabel => 'Email';
 	@override String aguardeSegundos({required Object s}) => 'Wait ${s}s';
 	@override String get receberCodigoEmail => 'Send email code';
@@ -130,8 +131,6 @@ class _Translations$auth$en extends Translations$auth$pt_BR {
 	@override String reenviarComSegundos({required Object s}) => 'Resend code (${s}s)';
 	@override String get reenviarCodigo => 'Resend code';
 	@override String get usarOutroEmail => 'Use a different email';
-	@override String get abrirConfigApp => 'Open app settings';
-	@override String get abrirCroquisOffline => 'My offline topos';
 	@override String limiteTemporario({required Object s}) => 'Temporary rate limit reached. Wait ${s}s before requesting another code.';
 	@override String codigoEnviadoPara({required Object email}) => 'We sent an access code to ${email}. Check your inbox and spam folder.';
 	@override String get erroEnviarCodigo => 'Could not send the login code. Please try again.';
@@ -401,7 +400,6 @@ class _Translations$comunidade$en extends Translations$comunidade$pt_BR {
 	final TranslationsEn _root; // ignore: unused_field
 
 	// Translations
-	@override String get header => 'MEDIA, SUPPORT & COMMUNITY';
 	@override String get sobreTimeTitulo => 'ABOUT THE TEAM';
 	@override String get sobreTimeSub => 'Meet the developers and contributors behind Aresta.';
 	@override String get whatsappTitulo => 'WHATSAPP GROUP';
@@ -410,8 +408,6 @@ class _Translations$comunidade$en extends Translations$comunidade$pt_BR {
 	@override String get instagramSub => 'Follow the latest crag releases, updates, and behind-the-scenes.';
 	@override String get linkedinTitulo => 'PROJECT LINKEDIN';
 	@override String get linkedinSub => 'Follow news, milestones, and institutional updates from Aresta.';
-	@override String get discordTitulo => 'DEVELOPER DISCORD';
-	@override String get discordSub => 'Chat with the team, follow the code, and help shape Aresta.';
 	@override String get githubTitulo => 'ARESTA GITHUB';
 	@override String get githubSub => 'Browse our open-source GitHub repositories.';
 	@override String get termosTitulo => 'Terms of Use & Privacy';
@@ -420,8 +416,8 @@ class _Translations$comunidade$en extends Translations$comunidade$pt_BR {
 	@override String get iniciativaLivre => 'An independent initiative for free outdoor climbing.';
 	@override String get termosModalHeader => 'TERMS & PRIVACY';
 	@override String get politicaModalHeader => 'PRIVACY POLICY';
-	@override String get timeConhecaSubtitulo => 'EVERYONE WHO HAS BUILT ARESTA';
-	@override String get timeToqueFotoLinhaTempo => 'Tap a photo to see their work and time in the project';
+	@override String get timeConhecaSubtitulo => 'WHO MAINTAINS ARESTA';
+	@override String get timeToqueFotoLinhaTempo => 'Tap a person to see their work and time in the project';
 	@override String timePeriodoAtividade({required Object inicio, required Object fim}) => 'In the project from ${inicio} to ${fim}';
 	@override String timePeriodoAtePresente({required Object inicio}) => 'In the project from ${inicio} to present';
 	@override String get timePresente => 'present';
@@ -430,8 +426,8 @@ class _Translations$comunidade$en extends Translations$comunidade$pt_BR {
 	@override String get timeAreaDesign => 'Design';
 	@override String get timeAreaMarketing => 'Marketing';
 	@override String get timeAreaGrowth => 'Growth';
-	@override String get timeOpenSourceTitulo => 'ARESTA IS OPEN SOURCE';
-	@override String get timeOpenSourceCorpo => 'Want to contribute? Hop into our Discord and send us a message!';
+	@override String get timeOutrosContribuidoresTitulo => 'OTHER CONTRIBUTORS';
+	@override String get timeOutrosContribuidoresSubtitulo => 'People who contributed in earlier stages of building Aresta.';
 	@override String get timeMantenedoresTitulo => 'TOPO MAINTAINERS & AUTHORS';
 	@override String get timeMantenedoresSubtitulo => 'Route-setters, authors, and local climbing associations who map, bolt, and care for the crags cataloged on Aresta.';
 	@override String get timeMantenedoresReivindicar => 'Are you a topo author? Learn how to claim official review';
@@ -548,6 +544,8 @@ class _Translations$feedback$en extends Translations$feedback$pt_BR {
 	@override String get hintDescricao => 'Describe the issue or suggestion...';
 	@override String get avisoPublico => 'Public feedback. No personal data is exposed.';
 	@override String get enviarBtn => 'Send';
+	@override String get navegar => 'Navigate';
+	@override String get desenhar => 'Draw';
 	@override String get recebidoObrigado => 'Feedback received! Thank you so much for helping improve the app.';
 	@override String get indisponivelSemAtestacao => 'Automatic verification is unavailable on this custom Android system. Please share your report through our community channels (WhatsApp or GitHub)!';
 }
@@ -714,7 +712,6 @@ class _Translations$navegacao$en extends Translations$navegacao$pt_BR {
 	@override String get inicio => 'HOME';
 	@override String get explorar => 'EXPLORE';
 	@override String get meusCroquis => 'TOPOS';
-	@override String get comunidade => 'COMMUNITY';
 	@override String get perfil => 'PROFILE';
 	@override String get inicioCurto => 'Home';
 	@override String get gps => 'GPS';
@@ -751,13 +748,18 @@ class _Translations$perfil$en extends Translations$perfil$pt_BR {
 	@override String get erroExcluirConta => 'Could not delete account right now.';
 	@override String get dialogEditarTitulo => 'Edit Profile';
 	@override String get alterarFoto => 'Change profile photo';
+	@override String get tirarFoto => 'Take photo';
+	@override String get escolherGaleria => 'Choose from gallery';
+	@override String get ajustarFotoTitulo => 'Adjust photo';
+	@override String get ajustarFotoDica => 'Drag and pinch to frame inside the circle';
+	@override String get confirmarFotoBtn => 'Use photo';
 	@override String get nomeAtletaLabel => 'Climber name';
 	@override String get privacidadeTitulo => 'Data & Privacy';
 	@override String get privacidadeCorpo => 'Your logbook is private. Grade votes, comments, and safety alerts use only your public ID without exposing personal data.';
 	@override String get idPublicoLabel => 'PUBLIC AUTHOR ID (NANOID)';
 	@override String get copiarIdTooltip => 'Copy public ID';
 	@override String get sairPergunta => 'Sign out of your account?';
-	@override String get sairCorpo => 'Your personal logbook and ascent history remain safely stored on this device.';
+	@override String get sairCorpo => 'Your logbook and ascent history remain safely saved in your account and return when you sign in again. Your offline topos stay available on this device.';
 	@override String get completarTitulo => 'Complete Profile';
 	@override String get avisoNomePublico => 'Other users will see this display name on your contributions, comments, and votes.';
 	@override String get usarAvatarPadrao => 'Use default Aresta avatar';
@@ -796,6 +798,9 @@ class _Translations$perfil$en extends Translations$perfil$pt_BR {
 	@override String get carenciaSessaoExpirada => 'Your session expired. Sign out and sign in again to cancel deletion.';
 	@override String get carenciaSemConexao => 'No internet connection. Go online to cancel deletion or sign out.';
 	@override String get carenciaErroTecnico => 'Could not cancel deletion right now. Please try again shortly.';
+	@override String get secaoContaEscaladas => 'ACCOUNT & CLIMBS';
+	@override String get secaoAplicativoComunidade => 'APP & COMMUNITY';
+	@override String get conviteLoginSubtitulo => 'Sync your logbook in the cloud and contribute grade votes, alerts, and beta.';
 }
 
 // Path: pico
@@ -997,7 +1002,6 @@ class _Translations$via$en extends Translations$via$pt_BR {
 	@override String get verNoCroquiInterativo => 'VIEW ON INTERACTIVE TOPO';
 	@override String get compartilharTooltip => 'Share climb';
 	@override String get reportarAlertaTooltip => 'Report safety hazard';
-	@override String get entreParaReportarToast => 'Sign in on the Profile tab to report safety hazards.';
 	@override String get alertaRegistradoToast => 'Safety hazard reported!';
 	@override String get comentarioAtualizadoToast => 'Comment updated!';
 	@override String get comentarioExcluidoToast => 'Comment deleted.';
@@ -1110,7 +1114,8 @@ extension on TranslationsEn {
 			'auth.entrarSubtitulo' => 'Sign in password-free using your social account or a 6-digit email code to sync your climbing logbook.',
 			'auth.continuarGoogle' => 'Continue with Google',
 			'auth.continuarApple' => 'Continue with Apple',
-			'auth.ouCodigoEmail' => 'or get a code by email',
+			'auth.continuarEmail' => 'Continue with Email',
+			'auth.voltarOpcoesLogin' => 'Other sign-in options',
 			'auth.emailLabel' => 'Email',
 			'auth.aguardeSegundos' => ({required Object s}) => 'Wait ${s}s',
 			'auth.receberCodigoEmail' => 'Send email code',
@@ -1119,8 +1124,6 @@ extension on TranslationsEn {
 			'auth.reenviarComSegundos' => ({required Object s}) => 'Resend code (${s}s)',
 			'auth.reenviarCodigo' => 'Resend code',
 			'auth.usarOutroEmail' => 'Use a different email',
-			'auth.abrirConfigApp' => 'Open app settings',
-			'auth.abrirCroquisOffline' => 'My offline topos',
 			'auth.limiteTemporario' => ({required Object s}) => 'Temporary rate limit reached. Wait ${s}s before requesting another code.',
 			'auth.codigoEnviadoPara' => ({required Object email}) => 'We sent an access code to ${email}. Check your inbox and spam folder.',
 			'auth.erroEnviarCodigo' => 'Could not send the login code. Please try again.',
@@ -1309,7 +1312,6 @@ extension on TranslationsEn {
 			'comum.atualizadoHaDias' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'updated 1 day ago', other: 'updated ${n} days ago', ), 
 			'comum.atualizadoHaHoras' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'updated 1 hour ago', other: 'updated ${n} hours ago', ), 
 			'comum.atualizadoHaMinutos' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'updated 1 minute ago', other: 'updated ${n} minutes ago', ), 
-			'comunidade.header' => 'MEDIA, SUPPORT & COMMUNITY',
 			'comunidade.sobreTimeTitulo' => 'ABOUT THE TEAM',
 			'comunidade.sobreTimeSub' => 'Meet the developers and contributors behind Aresta.',
 			'comunidade.whatsappTitulo' => 'WHATSAPP GROUP',
@@ -1318,8 +1320,6 @@ extension on TranslationsEn {
 			'comunidade.instagramSub' => 'Follow the latest crag releases, updates, and behind-the-scenes.',
 			'comunidade.linkedinTitulo' => 'PROJECT LINKEDIN',
 			'comunidade.linkedinSub' => 'Follow news, milestones, and institutional updates from Aresta.',
-			'comunidade.discordTitulo' => 'DEVELOPER DISCORD',
-			'comunidade.discordSub' => 'Chat with the team, follow the code, and help shape Aresta.',
 			'comunidade.githubTitulo' => 'ARESTA GITHUB',
 			'comunidade.githubSub' => 'Browse our open-source GitHub repositories.',
 			'comunidade.termosTitulo' => 'Terms of Use & Privacy',
@@ -1328,8 +1328,8 @@ extension on TranslationsEn {
 			'comunidade.iniciativaLivre' => 'An independent initiative for free outdoor climbing.',
 			'comunidade.termosModalHeader' => 'TERMS & PRIVACY',
 			'comunidade.politicaModalHeader' => 'PRIVACY POLICY',
-			'comunidade.timeConhecaSubtitulo' => 'EVERYONE WHO HAS BUILT ARESTA',
-			'comunidade.timeToqueFotoLinhaTempo' => 'Tap a photo to see their work and time in the project',
+			'comunidade.timeConhecaSubtitulo' => 'WHO MAINTAINS ARESTA',
+			'comunidade.timeToqueFotoLinhaTempo' => 'Tap a person to see their work and time in the project',
 			'comunidade.timePeriodoAtividade' => ({required Object inicio, required Object fim}) => 'In the project from ${inicio} to ${fim}',
 			'comunidade.timePeriodoAtePresente' => ({required Object inicio}) => 'In the project from ${inicio} to present',
 			'comunidade.timePresente' => 'present',
@@ -1338,8 +1338,8 @@ extension on TranslationsEn {
 			'comunidade.timeAreaDesign' => 'Design',
 			'comunidade.timeAreaMarketing' => 'Marketing',
 			'comunidade.timeAreaGrowth' => 'Growth',
-			'comunidade.timeOpenSourceTitulo' => 'ARESTA IS OPEN SOURCE',
-			'comunidade.timeOpenSourceCorpo' => 'Want to contribute? Hop into our Discord and send us a message!',
+			'comunidade.timeOutrosContribuidoresTitulo' => 'OTHER CONTRIBUTORS',
+			'comunidade.timeOutrosContribuidoresSubtitulo' => 'People who contributed in earlier stages of building Aresta.',
 			'comunidade.timeMantenedoresTitulo' => 'TOPO MAINTAINERS & AUTHORS',
 			'comunidade.timeMantenedoresSubtitulo' => 'Route-setters, authors, and local climbing associations who map, bolt, and care for the crags cataloged on Aresta.',
 			'comunidade.timeMantenedoresReivindicar' => 'Are you a topo author? Learn how to claim official review',
@@ -1432,6 +1432,8 @@ extension on TranslationsEn {
 			'feedback.hintDescricao' => 'Describe the issue or suggestion...',
 			'feedback.avisoPublico' => 'Public feedback. No personal data is exposed.',
 			'feedback.enviarBtn' => 'Send',
+			'feedback.navegar' => 'Navigate',
+			'feedback.desenhar' => 'Draw',
 			'feedback.recebidoObrigado' => 'Feedback received! Thank you so much for helping improve the app.',
 			'feedback.indisponivelSemAtestacao' => 'Automatic verification is unavailable on this custom Android system. Please share your report through our community channels (WhatsApp or GitHub)!',
 			'home.configuracoesTooltip' => 'Settings',
@@ -1553,7 +1555,6 @@ extension on TranslationsEn {
 			'navegacao.inicio' => 'HOME',
 			'navegacao.explorar' => 'EXPLORE',
 			'navegacao.meusCroquis' => 'TOPOS',
-			'navegacao.comunidade' => 'COMMUNITY',
 			'navegacao.perfil' => 'PROFILE',
 			'navegacao.inicioCurto' => 'Home',
 			'navegacao.gps' => 'GPS',
@@ -1581,15 +1582,20 @@ extension on TranslationsEn {
 			'perfil.erroExcluirConta' => 'Could not delete account right now.',
 			'perfil.dialogEditarTitulo' => 'Edit Profile',
 			'perfil.alterarFoto' => 'Change profile photo',
+			'perfil.tirarFoto' => 'Take photo',
+			'perfil.escolherGaleria' => 'Choose from gallery',
+			'perfil.ajustarFotoTitulo' => 'Adjust photo',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.ajustarFotoDica' => 'Drag and pinch to frame inside the circle',
+			'perfil.confirmarFotoBtn' => 'Use photo',
 			'perfil.nomeAtletaLabel' => 'Climber name',
 			'perfil.privacidadeTitulo' => 'Data & Privacy',
 			'perfil.privacidadeCorpo' => 'Your logbook is private. Grade votes, comments, and safety alerts use only your public ID without exposing personal data.',
 			'perfil.idPublicoLabel' => 'PUBLIC AUTHOR ID (NANOID)',
 			'perfil.copiarIdTooltip' => 'Copy public ID',
 			'perfil.sairPergunta' => 'Sign out of your account?',
-			'perfil.sairCorpo' => 'Your personal logbook and ascent history remain safely stored on this device.',
+			'perfil.sairCorpo' => 'Your logbook and ascent history remain safely saved in your account and return when you sign in again. Your offline topos stay available on this device.',
 			'perfil.completarTitulo' => 'Complete Profile',
 			'perfil.avisoNomePublico' => 'Other users will see this display name on your contributions, comments, and votes.',
 			'perfil.usarAvatarPadrao' => 'Use default Aresta avatar',
@@ -1628,6 +1634,9 @@ extension on TranslationsEn {
 			'perfil.carenciaSessaoExpirada' => 'Your session expired. Sign out and sign in again to cancel deletion.',
 			'perfil.carenciaSemConexao' => 'No internet connection. Go online to cancel deletion or sign out.',
 			'perfil.carenciaErroTecnico' => 'Could not cancel deletion right now. Please try again shortly.',
+			'perfil.secaoContaEscaladas' => 'ACCOUNT & CLIMBS',
+			'perfil.secaoAplicativoComunidade' => 'APP & COMMUNITY',
+			'perfil.conviteLoginSubtitulo' => 'Sync your logbook in the cloud and contribute grade votes, alerts, and beta.',
 			'pico.compartilharTooltip' => 'Share crag',
 			'pico.excluirGuiaTooltip' => 'Delete offline guide',
 			'pico.buscarBoulderTooltip' => 'Search boulder',
@@ -1790,7 +1799,6 @@ extension on TranslationsEn {
 			'via.verNoCroquiInterativo' => 'VIEW ON INTERACTIVE TOPO',
 			'via.compartilharTooltip' => 'Share climb',
 			'via.reportarAlertaTooltip' => 'Report safety hazard',
-			'via.entreParaReportarToast' => 'Sign in on the Profile tab to report safety hazards.',
 			'via.alertaRegistradoToast' => 'Safety hazard reported!',
 			'via.comentarioAtualizadoToast' => 'Comment updated!',
 			'via.comentarioExcluidoToast' => 'Comment deleted.',

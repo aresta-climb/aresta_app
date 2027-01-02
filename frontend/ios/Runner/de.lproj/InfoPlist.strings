@@ -4,3 +4,4 @@
 "NSCameraUsageDescription" = "Diese App benötigt Kamerazugriff zum Scannen von QR-Codes.";
 "NSPhotoLibraryUsageDescription" = "Diese App benötigt Zugriff auf die Fotomediathek, um Dateien und Bilder auszuwählen.";
 "NSLocationWhenInUseUsageDescription" = "Diese App benötigt Standortzugriff für Karten- und Entfernungsfunktionen.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Diese App verwendet deinen Standort nur während der Nutzung, um nahegelegene Klettergebiete, Entfernungen und deine Position auf Zustiegskarten anzuzeigen. Dein Standort wird nicht im Hintergrund verfolgt.";

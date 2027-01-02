@@ -103,6 +103,8 @@ class PortaoContaExclusaoAgendadaViewModel extends ChangeNotifier {
       if (AppLogger.isFalhaConexaoOuTimeout(e)) {
         AppLogger.instance.logAviso(
           'Reconciliação de sessão adiada sem conexão no portão de exclusão: $e',
+          origem: 'exclusao_conta',
+          acao: 'reconciliacao_adiada_offline',
         );
       } else {
         AppLogger.instance.logError(

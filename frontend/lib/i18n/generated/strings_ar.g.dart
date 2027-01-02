@@ -125,7 +125,8 @@ class _Translations$auth$ar extends Translations$auth$pt_BR {
 	@override String get entrarSubtitulo => 'سجّل الدخول دون كلمة مرور باستخدام حسابك الاجتماعي أو عبر رمز من 6 أرقام يُرسل بالبريد الإلكتروني لمزامنة سجل التسلق.';
 	@override String get continuarGoogle => 'المتابعة باستخدام Google';
 	@override String get continuarApple => 'المتابعة باستخدام Apple';
-	@override String get ouCodigoEmail => 'أو احصل على رمز عبر البريد الإلكتروني';
+	@override String get continuarEmail => 'المتابعة بالبريد الإلكتروني';
+	@override String get voltarOpcoesLogin => 'خيارات دخول أخرى';
 	@override String get emailLabel => 'البريد الإلكتروني';
 	@override String aguardeSegundos({required Object s}) => 'انتظر ${s} ث';
 	@override String get receberCodigoEmail => 'إرسال الرمز عبر البريد الإلكتروني';
@@ -134,8 +135,6 @@ class _Translations$auth$ar extends Translations$auth$pt_BR {
 	@override String reenviarComSegundos({required Object s}) => 'إعادة إرسال الرمز (${s} ث)';
 	@override String get reenviarCodigo => 'إعادة إرسال الرمز';
 	@override String get usarOutroEmail => 'استخدام بريد إلكتروني آخر';
-	@override String get abrirConfigApp => 'فتح إعدادات التطبيق';
-	@override String get abrirCroquisOffline => 'مخططاتي المحفوظة دون إنترنت';
 	@override String limiteTemporario({required Object s}) => 'تم الوصول إلى الحد المؤقت. انتظر ${s} ث لطلب رمز آخر.';
 	@override String codigoEnviadoPara({required Object email}) => 'أرسلنا رمز دخول إلى ${email}. تحقق من صندوق الوارد والرسائل غير المرغوب فيها.';
 	@override String get erroEnviarCodigo => 'تعذّر إرسال رمز الدخول. يُرجى المحاولة مرة أخرى.';
@@ -453,7 +452,6 @@ class _Translations$comunidade$ar extends Translations$comunidade$pt_BR {
 	final TranslationsAr _root; // ignore: unused_field
 
 	// Translations
-	@override String get header => 'الإعلام والدعم والتفاعل المجتمعي';
 	@override String get sobreTimeTitulo => 'عن الفريق';
 	@override String get sobreTimeSub => 'تعرّف على المطورين والمساهمين في مشروع Aresta.';
 	@override String get whatsappTitulo => 'مجموعة WhatsApp';
@@ -462,8 +460,6 @@ class _Translations$comunidade$ar extends Translations$comunidade$pt_BR {
 	@override String get instagramSub => 'تابع أحدث المواقع والتحديثات وكواليس التطبيق.';
 	@override String get linkedinTitulo => 'صفحة LinkedIn للمشروع';
 	@override String get linkedinSub => 'تابع الأخبار ونمونا والتحديثات المؤسسية لمشروع Aresta.';
-	@override String get discordTitulo => 'خادم Discord للمطورين';
-	@override String get discordSub => 'تواصل مع الفريق وتابع الشيفرة البرمجية وساهم في مستقبل Aresta.';
 	@override String get githubTitulo => 'مستودعات GitHub لـ Aresta';
 	@override String get githubSub => 'تصفح مستودعاتنا مفتوحة المصدر على GitHub.';
 	@override String get termosTitulo => 'شروط الاستخدام والخصوصية';
@@ -472,8 +468,8 @@ class _Translations$comunidade$ar extends Translations$comunidade$pt_BR {
 	@override String get iniciativaLivre => 'مبادرة مستقلة من أجل التسلق الحر في الطبيعة.';
 	@override String get termosModalHeader => 'الشروط والخصوصية';
 	@override String get politicaModalHeader => 'سياسة الخصوصية';
-	@override String get timeConhecaSubtitulo => 'كل من ساهم في بناء Aresta';
-	@override String get timeToqueFotoLinhaTempo => 'انقر على أي صورة للتعرف على مساهمته في المشروع';
+	@override String get timeConhecaSubtitulo => 'فريق صيانة Aresta';
+	@override String get timeToqueFotoLinhaTempo => 'انقر على أي شخص للتعرف على مساهمته في المشروع';
 	@override String timePeriodoAtividade({required Object inicio, required Object fim}) => 'في المشروع من ${inicio} إلى ${fim}';
 	@override String timePeriodoAtePresente({required Object inicio}) => 'في المشروع منذ ${inicio} حتى الآن';
 	@override String get timePresente => 'الوقت الحاضر';
@@ -482,8 +478,8 @@ class _Translations$comunidade$ar extends Translations$comunidade$pt_BR {
 	@override String get timeAreaDesign => 'التصميم';
 	@override String get timeAreaMarketing => 'التسويق';
 	@override String get timeAreaGrowth => 'النمو';
-	@override String get timeOpenSourceTitulo => 'تطبيق Aresta مفتوح المصدر';
-	@override String get timeOpenSourceCorpo => 'هل ترغب في المساهمة؟ انضم إلى خادم Discord الخاص بنا وأرسل لنا رسالة!';
+	@override String get timeOutrosContribuidoresTitulo => 'مساهمون آخرون';
+	@override String get timeOutrosContribuidoresSubtitulo => 'أشخاص ساهموا في مراحل سابقة من بناء Aresta.';
 	@override String get timeMantenedoresTitulo => 'مشرفو ومؤلفو مخططات التسلق';
 	@override String get timeMantenedoresSubtitulo => 'فاتحو المسارات والمؤلفون وجمعيات التسلق المحلية الذين يرسمون ويجهّزون ويرعون مواقع التسلق المدرجة في Aresta.';
 	@override String get timeMantenedoresReivindicar => 'هل أنت مؤلف مخطط تسلق؟ تعرّف على كيفية تولّي المراجعة الرسمية';
@@ -600,6 +596,8 @@ class _Translations$feedback$ar extends Translations$feedback$pt_BR {
 	@override String get hintDescricao => 'صِف المشكلة أو الاقتراح...';
 	@override String get avisoPublico => 'ملاحظة عامة. لا يتم كشف أي بيانات شخصية.';
 	@override String get enviarBtn => 'إرسال';
+	@override String get navegar => 'تصفّح';
+	@override String get desenhar => 'رسم';
 	@override String get recebidoObrigado => 'تم استلام ملاحظتك! شكرًا جزيلًا لمساعدتنا في تحسين التطبيق.';
 	@override String get indisponivelSemAtestacao => 'التحقق التلقائي غير متاح على نظام Android المعدّل هذا. أرسل بلاغك عبر قنوات مجتمعنا (WhatsApp أو GitHub)!';
 }
@@ -766,7 +764,6 @@ class _Translations$navegacao$ar extends Translations$navegacao$pt_BR {
 	@override String get inicio => 'الرئيسية';
 	@override String get explorar => 'استكشف';
 	@override String get meusCroquis => 'المخططات';
-	@override String get comunidade => 'المجتمع';
 	@override String get perfil => 'الملف';
 	@override String get inicioCurto => 'الرئيسية';
 	@override String get gps => 'GPS';
@@ -803,13 +800,18 @@ class _Translations$perfil$ar extends Translations$perfil$pt_BR {
 	@override String get erroExcluirConta => 'تعذّر حذف الحساب في الوقت الحالي.';
 	@override String get dialogEditarTitulo => 'تعديل الملف الشخصي';
 	@override String get alterarFoto => 'تغيير صورة الملف الشخصي';
+	@override String get tirarFoto => 'التقاط صورة';
+	@override String get escolherGaleria => 'الاختيار من المعرض';
+	@override String get ajustarFotoTitulo => 'ضبط الصورة';
+	@override String get ajustarFotoDica => 'اسحب وكبّر الصورة لضبطها داخل الدائرة';
+	@override String get confirmarFotoBtn => 'استخدام الصورة';
 	@override String get nomeAtletaLabel => 'اسم المتسلق';
 	@override String get privacidadeTitulo => 'البيانات والخصوصية';
 	@override String get privacidadeCorpo => 'سجل تسلقك خاص تمامًا. تستخدم الأصوات والتعليقات والتنبيهات معرّفك العام فقط دون كشف بيانات شخصية.';
 	@override String get idPublicoLabel => 'معرّف المؤلف العام (NANOID)';
 	@override String get copiarIdTooltip => 'نسخ المعرّف العام';
 	@override String get sairPergunta => 'هل تريد تسجيل الخروج من حسابك؟';
-	@override String get sairCorpo => 'سيبقى سجل التسلق الشخصي وتاريخ صعوداتك محفوظَين بأمان على هذا الجهاز.';
+	@override String get sairCorpo => 'يبقى سجل التسلق وتاريخ صعوداتك محفوظَين بأمان في حسابك ويعودان عند تسجيل الدخول مجددًا. وتبقى الكروكيات المحفوظة دون اتصال متاحة على هذا الجهاز.';
 	@override String get completarTitulo => 'إكمال الملف الشخصي';
 	@override String get avisoNomePublico => 'سيرى المستخدمون الآخرون هذا الاسم في مساهماتك وتعليقاتك وتصويتاتك.';
 	@override String get usarAvatarPadrao => 'استخدام الصورة الرمزية الافتراضية لـ Aresta';
@@ -848,6 +850,9 @@ class _Translations$perfil$ar extends Translations$perfil$pt_BR {
 	@override String get carenciaSessaoExpirada => 'انتهت صلاحية جلستك. سجّل الخروج ثم ادخل مجددًا لإلغاء الحذف.';
 	@override String get carenciaSemConexao => 'لا يوجد اتصال بالإنترنت. اتصل بالإنترنت لإلغاء الحذف أو سجّل الخروج.';
 	@override String get carenciaErroTecnico => 'تعذّر إلغاء الحذف حاليًا. حاول مرة أخرى بعد قليل.';
+	@override String get secaoContaEscaladas => 'الحساب والتسلقات';
+	@override String get secaoAplicativoComunidade => 'التطبيق والمجتمع';
+	@override String get conviteLoginSubtitulo => 'زامن سجل التسلق في السحابة وشارك بالتصويت على الدرجات والتنبيهات والتعليقات.';
 }
 
 // Path: pico
@@ -1053,7 +1058,6 @@ class _Translations$via$ar extends Translations$via$pt_BR {
 	@override String get verNoCroquiInterativo => 'عرض على المخطط التفاعلي';
 	@override String get compartilharTooltip => 'مشاركة مسار التسلق';
 	@override String get reportarAlertaTooltip => 'الإبلاغ عن تنبيه سلامة';
-	@override String get entreParaReportarToast => 'سجّل الدخول إلى حسابك من تبويب الملف للإبلاغ عن تنبيهات السلامة.';
 	@override String get alertaRegistradoToast => 'تم تسجيل تنبيه السلامة!';
 	@override String get comentarioAtualizadoToast => 'تم تحديث التعليق!';
 	@override String get comentarioExcluidoToast => 'تم حذف التعليق.';
@@ -1166,7 +1170,8 @@ extension on TranslationsAr {
 			'auth.entrarSubtitulo' => 'سجّل الدخول دون كلمة مرور باستخدام حسابك الاجتماعي أو عبر رمز من 6 أرقام يُرسل بالبريد الإلكتروني لمزامنة سجل التسلق.',
 			'auth.continuarGoogle' => 'المتابعة باستخدام Google',
 			'auth.continuarApple' => 'المتابعة باستخدام Apple',
-			'auth.ouCodigoEmail' => 'أو احصل على رمز عبر البريد الإلكتروني',
+			'auth.continuarEmail' => 'المتابعة بالبريد الإلكتروني',
+			'auth.voltarOpcoesLogin' => 'خيارات دخول أخرى',
 			'auth.emailLabel' => 'البريد الإلكتروني',
 			'auth.aguardeSegundos' => ({required Object s}) => 'انتظر ${s} ث',
 			'auth.receberCodigoEmail' => 'إرسال الرمز عبر البريد الإلكتروني',
@@ -1175,8 +1180,6 @@ extension on TranslationsAr {
 			'auth.reenviarComSegundos' => ({required Object s}) => 'إعادة إرسال الرمز (${s} ث)',
 			'auth.reenviarCodigo' => 'إعادة إرسال الرمز',
 			'auth.usarOutroEmail' => 'استخدام بريد إلكتروني آخر',
-			'auth.abrirConfigApp' => 'فتح إعدادات التطبيق',
-			'auth.abrirCroquisOffline' => 'مخططاتي المحفوظة دون إنترنت',
 			'auth.limiteTemporario' => ({required Object s}) => 'تم الوصول إلى الحد المؤقت. انتظر ${s} ث لطلب رمز آخر.',
 			'auth.codigoEnviadoPara' => ({required Object email}) => 'أرسلنا رمز دخول إلى ${email}. تحقق من صندوق الوارد والرسائل غير المرغوب فيها.',
 			'auth.erroEnviarCodigo' => 'تعذّر إرسال رمز الدخول. يُرجى المحاولة مرة أخرى.',
@@ -1365,7 +1368,6 @@ extension on TranslationsAr {
 			'comum.atualizadoHaDias' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ar'))(n, zero: 'مُحدَّث اليوم', one: 'مُحدَّث منذ يوم واحد', two: 'مُحدَّث منذ يومين', few: 'مُحدَّث منذ ${n} أيام', many: 'مُحدَّث منذ ${n} يومًا', other: 'مُحدَّث منذ ${n} يوم', ), 
 			'comum.atualizadoHaHoras' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ar'))(n, zero: 'مُحدَّث منذ أقل من ساعة', one: 'مُحدَّث منذ ساعة واحدة', two: 'مُحدَّث منذ ساعتين', few: 'مُحدَّث منذ ${n} ساعات', many: 'مُحدَّث منذ ${n} ساعة', other: 'مُحدَّث منذ ${n} ساعة', ), 
 			'comum.atualizadoHaMinutos' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ar'))(n, zero: 'مُحدَّث الآن', one: 'مُحدَّث منذ دقيقة واحدة', two: 'مُحدَّث منذ دقيقتين', few: 'مُحدَّث منذ ${n} دقائق', many: 'مُحدَّث منذ ${n} دقيقة', other: 'مُحدَّث منذ ${n} دقيقة', ), 
-			'comunidade.header' => 'الإعلام والدعم والتفاعل المجتمعي',
 			'comunidade.sobreTimeTitulo' => 'عن الفريق',
 			'comunidade.sobreTimeSub' => 'تعرّف على المطورين والمساهمين في مشروع Aresta.',
 			'comunidade.whatsappTitulo' => 'مجموعة WhatsApp',
@@ -1374,8 +1376,6 @@ extension on TranslationsAr {
 			'comunidade.instagramSub' => 'تابع أحدث المواقع والتحديثات وكواليس التطبيق.',
 			'comunidade.linkedinTitulo' => 'صفحة LinkedIn للمشروع',
 			'comunidade.linkedinSub' => 'تابع الأخبار ونمونا والتحديثات المؤسسية لمشروع Aresta.',
-			'comunidade.discordTitulo' => 'خادم Discord للمطورين',
-			'comunidade.discordSub' => 'تواصل مع الفريق وتابع الشيفرة البرمجية وساهم في مستقبل Aresta.',
 			'comunidade.githubTitulo' => 'مستودعات GitHub لـ Aresta',
 			'comunidade.githubSub' => 'تصفح مستودعاتنا مفتوحة المصدر على GitHub.',
 			'comunidade.termosTitulo' => 'شروط الاستخدام والخصوصية',
@@ -1384,8 +1384,8 @@ extension on TranslationsAr {
 			'comunidade.iniciativaLivre' => 'مبادرة مستقلة من أجل التسلق الحر في الطبيعة.',
 			'comunidade.termosModalHeader' => 'الشروط والخصوصية',
 			'comunidade.politicaModalHeader' => 'سياسة الخصوصية',
-			'comunidade.timeConhecaSubtitulo' => 'كل من ساهم في بناء Aresta',
-			'comunidade.timeToqueFotoLinhaTempo' => 'انقر على أي صورة للتعرف على مساهمته في المشروع',
+			'comunidade.timeConhecaSubtitulo' => 'فريق صيانة Aresta',
+			'comunidade.timeToqueFotoLinhaTempo' => 'انقر على أي شخص للتعرف على مساهمته في المشروع',
 			'comunidade.timePeriodoAtividade' => ({required Object inicio, required Object fim}) => 'في المشروع من ${inicio} إلى ${fim}',
 			'comunidade.timePeriodoAtePresente' => ({required Object inicio}) => 'في المشروع منذ ${inicio} حتى الآن',
 			'comunidade.timePresente' => 'الوقت الحاضر',
@@ -1394,8 +1394,8 @@ extension on TranslationsAr {
 			'comunidade.timeAreaDesign' => 'التصميم',
 			'comunidade.timeAreaMarketing' => 'التسويق',
 			'comunidade.timeAreaGrowth' => 'النمو',
-			'comunidade.timeOpenSourceTitulo' => 'تطبيق Aresta مفتوح المصدر',
-			'comunidade.timeOpenSourceCorpo' => 'هل ترغب في المساهمة؟ انضم إلى خادم Discord الخاص بنا وأرسل لنا رسالة!',
+			'comunidade.timeOutrosContribuidoresTitulo' => 'مساهمون آخرون',
+			'comunidade.timeOutrosContribuidoresSubtitulo' => 'أشخاص ساهموا في مراحل سابقة من بناء Aresta.',
 			'comunidade.timeMantenedoresTitulo' => 'مشرفو ومؤلفو مخططات التسلق',
 			'comunidade.timeMantenedoresSubtitulo' => 'فاتحو المسارات والمؤلفون وجمعيات التسلق المحلية الذين يرسمون ويجهّزون ويرعون مواقع التسلق المدرجة في Aresta.',
 			'comunidade.timeMantenedoresReivindicar' => 'هل أنت مؤلف مخطط تسلق؟ تعرّف على كيفية تولّي المراجعة الرسمية',
@@ -1488,6 +1488,8 @@ extension on TranslationsAr {
 			'feedback.hintDescricao' => 'صِف المشكلة أو الاقتراح...',
 			'feedback.avisoPublico' => 'ملاحظة عامة. لا يتم كشف أي بيانات شخصية.',
 			'feedback.enviarBtn' => 'إرسال',
+			'feedback.navegar' => 'تصفّح',
+			'feedback.desenhar' => 'رسم',
 			'feedback.recebidoObrigado' => 'تم استلام ملاحظتك! شكرًا جزيلًا لمساعدتنا في تحسين التطبيق.',
 			'feedback.indisponivelSemAtestacao' => 'التحقق التلقائي غير متاح على نظام Android المعدّل هذا. أرسل بلاغك عبر قنوات مجتمعنا (WhatsApp أو GitHub)!',
 			'home.configuracoesTooltip' => 'الإعدادات',
@@ -1609,7 +1611,6 @@ extension on TranslationsAr {
 			'navegacao.inicio' => 'الرئيسية',
 			'navegacao.explorar' => 'استكشف',
 			'navegacao.meusCroquis' => 'المخططات',
-			'navegacao.comunidade' => 'المجتمع',
 			'navegacao.perfil' => 'الملف',
 			'navegacao.inicioCurto' => 'الرئيسية',
 			'navegacao.gps' => 'GPS',
@@ -1637,15 +1638,20 @@ extension on TranslationsAr {
 			'perfil.erroExcluirConta' => 'تعذّر حذف الحساب في الوقت الحالي.',
 			'perfil.dialogEditarTitulo' => 'تعديل الملف الشخصي',
 			'perfil.alterarFoto' => 'تغيير صورة الملف الشخصي',
+			'perfil.tirarFoto' => 'التقاط صورة',
+			'perfil.escolherGaleria' => 'الاختيار من المعرض',
+			'perfil.ajustarFotoTitulo' => 'ضبط الصورة',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.ajustarFotoDica' => 'اسحب وكبّر الصورة لضبطها داخل الدائرة',
+			'perfil.confirmarFotoBtn' => 'استخدام الصورة',
 			'perfil.nomeAtletaLabel' => 'اسم المتسلق',
 			'perfil.privacidadeTitulo' => 'البيانات والخصوصية',
 			'perfil.privacidadeCorpo' => 'سجل تسلقك خاص تمامًا. تستخدم الأصوات والتعليقات والتنبيهات معرّفك العام فقط دون كشف بيانات شخصية.',
 			'perfil.idPublicoLabel' => 'معرّف المؤلف العام (NANOID)',
 			'perfil.copiarIdTooltip' => 'نسخ المعرّف العام',
 			'perfil.sairPergunta' => 'هل تريد تسجيل الخروج من حسابك؟',
-			'perfil.sairCorpo' => 'سيبقى سجل التسلق الشخصي وتاريخ صعوداتك محفوظَين بأمان على هذا الجهاز.',
+			'perfil.sairCorpo' => 'يبقى سجل التسلق وتاريخ صعوداتك محفوظَين بأمان في حسابك ويعودان عند تسجيل الدخول مجددًا. وتبقى الكروكيات المحفوظة دون اتصال متاحة على هذا الجهاز.',
 			'perfil.completarTitulo' => 'إكمال الملف الشخصي',
 			'perfil.avisoNomePublico' => 'سيرى المستخدمون الآخرون هذا الاسم في مساهماتك وتعليقاتك وتصويتاتك.',
 			'perfil.usarAvatarPadrao' => 'استخدام الصورة الرمزية الافتراضية لـ Aresta',
@@ -1684,6 +1690,9 @@ extension on TranslationsAr {
 			'perfil.carenciaSessaoExpirada' => 'انتهت صلاحية جلستك. سجّل الخروج ثم ادخل مجددًا لإلغاء الحذف.',
 			'perfil.carenciaSemConexao' => 'لا يوجد اتصال بالإنترنت. اتصل بالإنترنت لإلغاء الحذف أو سجّل الخروج.',
 			'perfil.carenciaErroTecnico' => 'تعذّر إلغاء الحذف حاليًا. حاول مرة أخرى بعد قليل.',
+			'perfil.secaoContaEscaladas' => 'الحساب والتسلقات',
+			'perfil.secaoAplicativoComunidade' => 'التطبيق والمجتمع',
+			'perfil.conviteLoginSubtitulo' => 'زامن سجل التسلق في السحابة وشارك بالتصويت على الدرجات والتنبيهات والتعليقات.',
 			'pico.compartilharTooltip' => 'مشاركة موقع التسلق',
 			'pico.excluirGuiaTooltip' => 'حذف الدليل المحفوظ',
 			'pico.buscarBoulderTooltip' => 'البحث عن بولدر',
@@ -1846,7 +1855,6 @@ extension on TranslationsAr {
 			'via.verNoCroquiInterativo' => 'عرض على المخطط التفاعلي',
 			'via.compartilharTooltip' => 'مشاركة مسار التسلق',
 			'via.reportarAlertaTooltip' => 'الإبلاغ عن تنبيه سلامة',
-			'via.entreParaReportarToast' => 'سجّل الدخول إلى حسابك من تبويب الملف للإبلاغ عن تنبيهات السلامة.',
 			'via.alertaRegistradoToast' => 'تم تسجيل تنبيه السلامة!',
 			'via.comentarioAtualizadoToast' => 'تم تحديث التعليق!',
 			'via.comentarioExcluidoToast' => 'تم حذف التعليق.',

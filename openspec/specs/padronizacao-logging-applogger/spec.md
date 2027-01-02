@@ -17,14 +17,14 @@ O `AppLogger` SHALL exigir obrigatoriamente um parâmetro de rastreamento de pil
 - **THEN** o sistema DEVE encaminhar o `stackTrace` intacto para a chamada subjacente do Crashlytics e do Sentry (marcando o nível como `SentryLevel.fatal` quando `fatal == true`).
 
 ### Requirement: Suporte a Mensagens Informativas e Breadcrumbs
-O `AppLogger` SHALL fornecer os métodos `logInfo` e `logAviso` com nomes e parâmetros em português brasileiro para rastreamento de ciclo de vida e eventos operacionais. Em modo de desenvolvimento (`kDebugMode`), os métodos DEVEM imprimir mensagens formatadas no console. Em modo de produção/release, os métodos DEVEM registrar breadcrumbs de diagnóstico simultaneamente no Firebase Crashlytics (`FirebaseCrashlytics.instance.log`) e no Sentry (`Sentry.addBreadcrumb`) sem poluir a lista de erros não-fatais.
+O `AppLogger` SHALL fornecer `logInfo` e `logAviso` em português brasileiro, exigindo em `logAviso` os parâmetros nomeados `origem` e `acao` em `snake_case`. Em debug imprimem no console; em release registram breadcrumbs no Crashlytics e no Sentry sem abrir issues de erro.
 
 #### Scenario: Registro de log informativo em modo debug
 - **WHEN** `AppLogger.instance.logInfo("Mensagem informativa")` for chamado em ambiente com debug ativado
 - **THEN** o sistema DEVE emitir a mensagem formatada para o console local utilizando o prefixo informativo.
 
 #### Scenario: Registro de breadcrumbs em modo release
-- **WHEN** `AppLogger.instance.logInfo("Sincronização iniciada")` ou `AppLogger.instance.logAviso("Cache expirado")` for chamado em ambiente de produção (release)
+- **WHEN** `AppLogger.instance.logInfo("Sincronização iniciada")` ou `AppLogger.instance.logAviso("Cache expirado", origem: "cache", acao: "cache_expirado")` for chamado em ambiente de produção (release)
 - **THEN** o sistema DEVE registrar a mensagem no Firebase Crashlytics através de `FirebaseCrashlytics.instance.log` e adicionar um `Breadcrumb` correspondente no Sentry (`SentryLevel.info` para `logInfo` e `SentryLevel.warning` para `logAviso`).
 
 ### Requirement: Isolamento Arquitetural contra Chamadas Diretas a Print e DebugPrint
@@ -68,8 +68,9 @@ O método `AppLogger.isFalhaConexaoOuTimeout` SHALL reconhecer exceções e mens
 - **THEN** o método DEVE retornar `true`.
 
 #### Scenario: Falha de rede ou recusa de integridade ao obter token do App Check
-- **WHEN** `AppCheckService.instance.obterResultadoToken()` capturar uma exceção de rede/indisponibilidade reconhecida como transitória ou uma recusa de atestação de integridade do dispositivo
-- **THEN** o serviço DEVE registrar a ocorrência via `AppLogger.instance.logAviso` (breadcrumb) em vez de `logError`, retornando o estado tipado correspondente (`falhaRede` ou `naoAtestado`) sem abrir issue não-fatal no Crashlytics ou no Sentry.
+- **WHEN** `AppCheckService.instance.obterResultadoToken()` capturar uma exceção presente na allowlist de indisponibilidade transitória de rede ou na allowlist de recusa comprovada de integridade/ausência de Play Services
+- **THEN** o serviço DEVE registrar a ocorrência via `AppLogger.instance.logAviso` estruturado (`origem: 'app_check'`) em vez de `logError`, retornando `falhaRede` ou `naoAtestado` sem abrir issue no Sentry ou Crashlytics
+- **AND** para qualquer exceção fora dessas allowlists (ou token nulo/vazio), DEVE registrar via `AppLogger.instance.logError` com `StackTrace` completo retornando `erroInesperado`.
 
 ### Requirement: Prevenção de Falsos Crashes Fatais por Omissão da Exceção de Rede Original
 Os serviços e orquestradores de UI (`handlePicoSelection`, `SyncService.downloadCrag`, `ServicoDownloadSegundoPlano.executarDownload` e `ServicoCroquiOnline.recarregarCroquiOnline`) SHALL preservar a classificação de falhas de conectividade realizada pela camada de transporte inferior, sendo proibido invocar `AppLogger.instance.logFalhaSyncOuDownload` ou `AppLogger.instance.logCrash` sem o objeto de erro original (`error: null`) ou com exceções sintéticas genéricas quando uma operação retornar `null` ou `false` em decorrência de falha de rede já registrada.
@@ -149,3 +150,40 @@ A inicialização do Sentry (`inicializacao_app.dart`) SHALL resolver `git_sha` 
 #### Scenario: Evento de erro contendo token Bearer, e-mail ou código de prévia é higienizado antes do envio
 - **WHEN** uma exceção contendo `Bearer eyJ...`, `refresh_token=...`, e-mail de usuário ou URL `previa.arestaclimb.com/K9X2-P83A` é capturada
 - **THEN** o callback `beforeSend` MUST mascarar os segredos e dados pessoais antes da transmissão do evento ao servidor do Sentry
+
+### Requirement: Encaminhamento Estruturado de Avisos Operacionais ao Google Analytics 4
+O `AppLogger` SHALL disponibilizar um gancho desacoplado (`aoRegistrarAviso`) com trava anti-reentrância para encaminhar avisos operacionais registrados via `logAviso` ao `TelemetryService`, higienizando segredos/PII, respeitando o teto de 100 caracteres do GA4 e aplicando limitação de frequência (*throttle*) por par `(origem, acao)`.
+
+#### Scenario: Encaminhamento de aviso operacional com higienização e truncamento em produção
+- **WHEN** `AppLogger.instance.logAviso` é invocado em modo de release oficial com coleta analítica ativa contendo um token Bearer ou e-mail na mensagem longa
+- **THEN** o sistema DEVE higienizar os dados sensíveis, truncar `detalhe` em no máximo 100 caracteres e enviar o evento `aviso_operacional` ao Firebase Analytics com `origem`, `acao` e `detalhe`.
+
+#### Scenario: Prevenção de flood por throttle e proteção contra reentrância
+- **WHEN** múltiplos avisos com a mesma combinação `(origem, acao)` são emitidos dentro da janela de *throttle* ou quando o próprio manipulador dispara outro aviso
+- **THEN** o sistema DEVE suprimir emissões duplicadas ao Analytics dentro da janela configurada e impedir chamadas recursivas infinitas, mantendo os breadcrumbs locais intactos.
+
+### Requirement: Fiscalização Arquitetural da Padronização de logAviso
+O repositório SHALL manter um teste arquitetural automatizado na pasta `test/architecture/` que verifica todas as chamadas a `logAviso(` em `frontend/lib/`, garantindo uso exclusivo de constantes literais em `snake_case` (sem interpolação dinâmica) para `origem` e `acao` e proibindo interpolação de `stackTrace` na mensagem de aviso.
+
+#### Scenario: Chamada em conformidade com o padrão estruturado de logAviso
+- **WHEN** o teste arquitetural analisa `frontend/lib/` e todas as chamadas `logAviso` passam `origem` e `acao` literais em `snake_case` (2 a 40 caracteres) sem interpolação `$` e sem `$stackTrace` na mensagem
+- **THEN** o teste arquitetural DEVE passar com sucesso.
+
+#### Scenario: Violação por interpolação dinâmica em origem/acao ou stackTrace em logAviso
+- **WHEN** um arquivo em `frontend/lib/` invoca `logAviso` usando interpolação dinâmica em `origem` ou `acao`, formato fora de `snake_case` ou interpolando `stackTrace` na mensagem
+- **THEN** o teste arquitetural DEVE falhar apontando arquivo, linha e correção necessária.
+
+### Requirement: Detecção de Ambientes Automatizados de Loja no Android para Classificação no Sentry
+O aplicativo Android SHALL identificar execuções automatizadas de loja tanto pela propriedade de sistema `firebase.test.lab == "true"` quanto pela assinatura da sandbox virtualizada de análise dinâmica da Google Play (kernel interno Google `android-build@*.mtv.corp.google.com` combinado com ABI `x86_64`), classificando eventos do Sentry em `environment: pre_launch_report` com tag `robo_loja: "true"` sem gerar falsos positivos em dispositivos físicos reais.
+
+#### Scenario: Execução em Firebase Test Lab ou Smoke CI marca ambiente como pre_launch_report
+- **WHEN** o sistema Android reporta `Settings.System("firebase.test.lab")` igual a `"true"`
+- **THEN** a detecção nativa retorna `true` (`emRoboLoja == true`) e o Sentry configura `environment: 'pre_launch_report'` com tag `robo_loja: 'true'`.
+
+#### Scenario: Execução na sandbox virtualizada de revisão da Google Play marca ambiente como pre_launch_report
+- **WHEN** `Settings.System("firebase.test.lab")` não é `"true"`, mas o ambiente Android apresenta kernel compilado na infraestrutura interna do Google (`android-build@` e `.mtv.corp.google.com`) aliado a ABI `x86_64`
+- **THEN** a detecção nativa retorna `true` (`emRoboLoja == true`), classificando o Sentry como `pre_launch_report` com tag `robo_loja: 'true'` e impedindo que falhas exclusivas dessa VM disparem alertas de produção.
+
+#### Scenario: Dispositivo físico real ou Chromebook comercial não é classificado como robô de loja
+- **WHEN** o aplicativo executa em um aparelho Android físico (ARM64 com kernel de fabricante) ou ambiente x86_64 comercial sem assinatura de kernel interno do Google (`android-build@*.mtv.corp.google.com`) e sem `firebase.test.lab == "true"`
+- **THEN** a detecção nativa retorna `false` (`emRoboLoja == false`), mantendo `environment: 'production'` em compilações de release oficial.

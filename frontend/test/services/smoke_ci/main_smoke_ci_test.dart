@@ -25,7 +25,6 @@ import 'package:frontend/services/smoke_ci/configuracao_smoke_ci.dart';
 import 'package:frontend/services/smoke_ci/main_smoke_ci.dart' as smoke_entry;
 import 'package:frontend/widgets/modal_confirmacao_saida.dart';
 import '../../fakes/google_maps_platform_fake.dart';
-import '../../fakes/seletor_foto_perfil_fake.dart';
 import '../../fakes/geolocator_platform_fake.dart';
 import '../../../tool/release_tools/servidor_smoke_ci.dart';
 import '../../fakes/path_provider_platform_fake.dart';
@@ -70,11 +69,6 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
           const MethodChannel(AutenticadorNativoCanal.nomeCanal),
-          null,
-        );
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
-          const MethodChannel('app.escalada.croquis/seletor_midia'),
           null,
         );
     SyncService.baseUrlOverride = null;
@@ -134,15 +128,6 @@ void main() {
             ) as Map<String, dynamic>;
             client.close(force: true);
             return mapa;
-          });
-
-          const canalMidia = MethodChannel('app.escalada.croquis/seletor_midia');
-          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-              .setMockMethodCallHandler(canalMidia, (MethodCall call) async {
-            if (call.method == 'selecionarFotoPerfil') {
-              return SeletorFotoPerfilFake.webpMinimoValido;
-            }
-            return null;
           });
 
           final futuroRelatorio = servidor.aguardarRelatorio();

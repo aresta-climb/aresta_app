@@ -444,6 +444,7 @@ class ExecutorJornadaSmoke {
       'btn_confirmar_alerta_resolvido',
       esperaPosToque: const Duration(milliseconds: 180),
     );
+    await pilotoUi.aguardarAusenciaPorKey('btn_confirmar_alerta_resolvido');
     await pilotoUi.tocarAcaoSnackBarVisivel();
     await pilotoUi.aguardarElementoPorKey('bolha_alerta_ROCHA_AGARRA_INSTAVEL');
     etapas.add('alerta_resolucao_desfeita_snackbar_ui');

@@ -356,6 +356,9 @@ Future<ResultadoAberturaCroqui> resolverAberturaCroquiDominio(
   final croqui = croquiPrecarregado ?? await datasetRepo.getCroqui(id);
 
   if (croqui != null && croqui.picos.isNotEmpty) {
+    datasetRepo.gerenciadorArquivosLocais.consumirFalhaCarregamentoReportada(
+      id,
+    );
     datasetRepo.gerenciadorSessaoOnline.registrarCroquiOnline(id, croqui);
     datasetRepo.indexarMidiasDoCroqui(id, croqui);
 
@@ -388,14 +391,16 @@ Future<ResultadoAberturaCroqui> resolverAberturaCroquiDominio(
             datasetRepo.triggerHomeReset();
           });
         } else {
-          datasetRepo.updatePriorityAfterNavigation(id);
+          await datasetRepo.updatePriorityAfterNavigation(id);
         }
       },
     );
   }
 
   if (isBaixado || detalheModoAcessoForcado == 'offline') {
-    if (detalheModoAcessoForcado == null) {
+    final erroDeserializacaoJaReportado = datasetRepo.gerenciadorArquivosLocais
+        .consumirFalhaCarregamentoReportada(id);
+    if (!erroDeserializacaoJaReportado) {
       AppLogger.instance.logError(
         'Falha de integridade ao abrir croqui salvo offline: $id (origem: $origem)',
         error: Exception(
@@ -412,6 +417,8 @@ Future<ResultadoAberturaCroqui> resolverAberturaCroquiDominio(
 
   AppLogger.instance.logAviso(
     'Não foi possível abrir o croqui online $id (origem: $origem): sem conexão ou indisponível.',
+    origem: 'abertura_croqui',
+    acao: 'croqui_online_indisponivel',
   );
   return ResultadoAberturaCroqui(
     status: StatusAberturaCroqui.indisponivelOnline,

@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
-import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:feedback/feedback.dart';
@@ -13,8 +12,10 @@ import 'package:frontend/application_managers/feedback/orquestrador_feedback.dar
 import 'package:frontend/aresta_api/proto/generated/beta.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/data/modelos/cadena.dart';
+import 'package:frontend/data/modelos/interacao_via.dart';
 import 'package:frontend/data/modelos/perfil_escalador.dart';
 import 'package:frontend/data/modelos/tipo_ascensao.dart';
+import 'package:frontend/data/modelos/tipo_escalada.dart';
 import 'package:frontend/data/modelos/tipo_feedback.dart';
 import 'package:frontend/i18n/generated/strings.g.dart';
 import 'package:frontend/idioma/controlador_idioma_app.dart';
@@ -34,6 +35,7 @@ import 'package:frontend/view/view_models/via_view_model.dart';
 import 'package:frontend/widgets/caderneta/modal_registro_cadena.dart';
 import 'package:frontend/widgets/compartilhamento/modal_compartilhamento_entidade.dart';
 import 'package:frontend/widgets/feedback/construtor_feedback_usuario.dart';
+import 'package:frontend/widgets/navegacao/botao_voltar_com_retorno_inicio.dart';
 import 'package:frontend/widgets/via/bolha_alerta_seguranca_via.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -69,6 +71,9 @@ void main() {
         nome: 'Sol e Chuva',
         destaque: true,
         dificuldade: GrauVia_GrauVia.BR_7A,
+        extensao: 24,
+        quantidadeProtecoesIntermediarias: 10,
+        quantidadeProtecoesParada: 2,
       ),
     );
 
@@ -95,6 +100,19 @@ void main() {
     expect(find.text('Ver no croqui'), findsOneWidget);
     expect(find.text('GRAU OFICIAL'), findsOneWidget);
     expect(find.text('7a'), findsOneWidget);
+    expect(find.byKey(const Key('bloco_protecoes_destaque_via')), findsOneWidget);
+    expect(find.text('10+2'), findsOneWidget);
+    expect(find.text('PROTEÇÕES'), findsOneWidget);
+    expect(find.text('24m'), findsOneWidget);
+
+    final appBar = tester.widget<AppBar>(find.byType(AppBar));
+    expect(appBar.scrolledUnderElevation, 0);
+    expect(appBar.surfaceTintColor, Colors.transparent);
+    final iconeFeedback = tester.widget<Icon>(
+      find.byIcon(Icons.warning_amber_rounded),
+    );
+    expect(iconeFeedback.color, AppColors.dark.chalkWhite);
+    expect(find.byType(BotaoVoltarComRetornoInicio), findsNothing);
   });
 
   testWidgets('ViaPage permite reportar alerta pelo AppBar, exibe bolha vermelha flutuante e confirma Ainda está lá?', (tester) async {
@@ -219,19 +237,65 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     expect(repo.obterDadosEscalada('viaUidAlerta01').alertasAtivos, isEmpty);
 
-    // 5. Sem conta autenticada: reporte de alerta orienta login na aba Perfil e não há pílulas de voto direto
-    await comunidade.repositorioCaderneta.salvarPerfil(
-      PerfilEscalador(
-        autorIdPublico: 'segundoEscal01',
-        autorNomePublico: '',
+    // 5. Sem conta autenticada: reportar alerta ou tocar em "Entrar na conta" no modal do alerta redireciona para LoginNode
+    final treeCtrl = TreeNavigationController(
+      estadoInicial: const ArvoreNavegacao(
+        noAtual: ViaNode(
+          escaladaNome: 'Via das Abelhas',
+          cragId: 'crag1',
+          parent: HomeNode(),
+        ),
       ),
     );
+    final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
+    semearComunidadeEscaladaNoLeitor(
+      comunidade.leitorComunidade,
+      picoId: 'crag1',
+      escaladaUid: 'viaUidAlerta01',
+      alertasAtivos: [
+        AlertaAtivoComunidade(
+          uid: 'alertaOutroVia1',
+          categoria: CategoriaAlertaComunidade_Enum.FAUNA,
+          detalhe: 'Agarra solta na 3a costura',
+          autorIdPublico: 'outroAutor0001',
+          autorNomePublico: 'Outro Escalador',
+          criadoEm: '2026-11-20T12:00:00Z',
+          confirmadoresUids: const ['outroAutor0001'],
+        ),
+      ],
+    );
+    await repo.sincronizarEscalada('viaUidAlerta01', picoId: 'crag1');
+    await comunidade.repositorioCaderneta.salvarPerfil(
+      PerfilEscalador.criarPadrao(),
+    );
+    await tester.pumpWidget(
+      envolver(
+        TreeNavigationWrapper(
+          key: TreeNavigationWrapper.navKey,
+          datasetRepo: datasetRepo,
+          syncService: SyncService(datasetRepository: datasetRepo),
+          treeController: treeCtrl,
+          child: ViaPage(
+            escalada: escalada,
+            cragId: 'crag1',
+            viewModel: vm,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
     await tester.tap(find.byKey(const Key('btn_reportar_alerta_via')));
     await tester.pumpAndSettle();
-    expect(
-      find.textContaining('Entre na sua conta na aba Perfil para reportar alertas'),
-      findsOneWidget,
-    );
+    expect(treeCtrl.currentNode, isA<LoginNode>());
+    treeCtrl.goBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('bolha_alerta_FAUNA')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('btn_entrar_alerta_via')));
+    await tester.pumpAndSettle();
+    expect(treeCtrl.currentNode, isA<LoginNode>());
     expect(find.byKey(const Key('pilula_voto_grau_0')), findsNothing);
   });
 
@@ -259,6 +323,14 @@ void main() {
     );
 
     final repoCaderneta = RepositorioCadernetaLocal();
+    await repoCaderneta.salvarPerfil(
+      PerfilEscalador(
+        autorIdPublico: 'u1ViaMaster001',
+        autorNomePublico: 'Escalador Master',
+        userId: 'uuid-master',
+        accessToken: 'jwt-master',
+      ),
+    );
     await repoCaderneta.salvarCadena(
       Cadena.criar(
         escaladaUid: 'uidViaCompleta1',
@@ -387,6 +459,14 @@ void main() {
       ),
     );
     final repoCaderneta = RepositorioCadernetaLocal();
+    await repoCaderneta.salvarPerfil(
+      PerfilEscalador(
+        autorIdPublico: 'u1ToastCad0001',
+        autorNomePublico: 'Escalador Toast',
+        userId: 'uuid-toast',
+        accessToken: 'jwt-toast',
+      ),
+    );
     final cadernetaVm = SecaoCadernetaViaViewModel(
       escalada: escalada,
       cragId: 'crag1',
@@ -436,6 +516,62 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets(
+    'ViaPage redireciona para LoginNode ao tocar em Registrar Cadena sem estar autenticado',
+    (tester) async {
+      final repoCaderneta = RepositorioCadernetaLocal();
+      final escalada = Escalada(
+        uid: 'uidSemLogin01',
+        viaEsportiva: ViaEsportiva(
+          nome: 'Via Sem Conta',
+          dificuldade: GrauVia_GrauVia.BR_6,
+        ),
+      );
+      final cadernetaVm = SecaoCadernetaViaViewModel(
+        escalada: escalada,
+        cragId: 'crag1',
+        repositorio: repoCaderneta,
+      );
+      final datasetRepo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
+      final syncService = SyncService(datasetRepository: datasetRepo);
+      final tree = TreeNavigationController(
+        estadoInicial: const ArvoreNavegacao(
+          noAtual: ViaNode(
+            escaladaNome: 'Via Sem Conta',
+            cragId: 'crag1',
+            parent: HomeNode(),
+          ),
+        ),
+      );
+      addTearDown(cadernetaVm.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+          home: TreeNavigationWrapper(
+            key: TreeNavigationWrapper.navKey,
+            datasetRepo: datasetRepo,
+            syncService: syncService,
+            treeController: tree,
+            child: ViaPage(
+              escalada: escalada,
+              cragId: 'crag1',
+              cadernetaViewModel: cadernetaVm,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('btn_registrar_cadena')));
+      await tester.pump();
+
+      expect(find.byType(ModalRegistroCadena), findsNothing);
+      expect(repoCaderneta.cadenasNotifier.value, isEmpty);
+      expect(tree.currentNode, isA<LoginNode>());
+    },
+  );
 
   testWidgets('ViaPage recria ViewModel interno ao receber nova escalada em didUpdateWidget e renderiza Highline mapeado sem overflow em 320x568 @ 1.5x', (tester) async {
     tester.view.physicalSize = const Size(320, 568);
@@ -512,7 +648,8 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Travessia Aérea do Abismo'), findsOneWidget);
     expect(find.text('HIGHLINE'), findsOneWidget);
-    expect(find.text('Abrir Mapa Interativo'), findsOneWidget);
+    expect(find.text('VER NO CROQUI INTERATIVO'), findsOneWidget);
+    expect(find.text('Abrir Mapa Interativo'), findsNothing);
     expect(find.byKey(const Key('btn_dock_croqui_via')), findsNothing);
     expect(find.text('90m'), findsOneWidget);
   });
@@ -652,12 +789,28 @@ void main() {
       ),
     );
     final repoCaderneta = RepositorioCadernetaLocal();
+    await repoCaderneta.salvarPerfil(
+      PerfilEscalador(
+        autorIdPublico: 'u1ViaMaster001',
+        autorNomePublico: 'Escalador Master',
+        userId: 'uuid-master',
+        accessToken: 'jwt-master',
+      ),
+    );
     await repoCaderneta.salvarCadena(
       Cadena.criar(
         escaladaUid: 'uidProjeto99',
         dataAscensao: DateTime(2026, 10, 1),
         tipoAscensao: TipoAscensao.tentativa,
         tentativas: 3,
+      ),
+    );
+    await repoCaderneta.salvarPerfil(
+      PerfilEscalador(
+        autorIdPublico: 'u1Tentativa001',
+        autorNomePublico: 'Escalador Tentativa',
+        userId: 'uuid-tentativa',
+        accessToken: 'jwt-tentativa',
       ),
     );
     final cadernetaVm = SecaoCadernetaViaViewModel(
@@ -881,24 +1034,244 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(SubmitFeedbackUseCase.ultimoEnvioConcluido, isTrue);
-      // Submissão concluída emite apenas enviar_feedback (sem cancelar_feedback espúrio no hide())
-      expect(telemetriaFake.recordedEvents, equals(['acao_feedback']));
-      expect(
-        telemetriaFake.recordedParams['acao_feedback']?['acao'],
-        equals('enviar_feedback'),
-      );
-      final filaDir = Directory('${dirTemp.path}/feedback_queue');
-      final arquivosJson = filaDir
-          .listSync()
-          .whereType<File>()
-          .where((f) => f.path.endsWith('.json'))
+      // Submissão concluída emite enviar_feedback (e despacho imediato em foreground),
+      // sem cancelar_feedback espúrio no hide()
+      final acoesFeedback = telemetriaFake.recordedEventEntries
+          .where((e) => e['evento'] == 'acao_feedback')
+          .map((e) => e['parametros'] as Map<String, dynamic>)
           .toList();
-      expect(arquivosJson, hasLength(1));
-      final payload = jsonDecode(arquivosJson.single.readAsStringSync())
-          as Map<String, dynamic>;
-      final meta = payload['metadata'] as Map<String, dynamic>;
-      expect(meta['croqui_id'], 'crag1');
-      expect(meta['tipo_feedback'], 'croqui');
+      expect(
+        acoesFeedback.any((p) => p['acao'] == 'cancelar_feedback'),
+        isFalse,
+      );
+      final envio = acoesFeedback.firstWhere(
+        (p) => p['acao'] == 'enviar_feedback',
+      );
+      expect(envio['id_croqui'], 'crag1');
+      expect(envio['tipo_feedback'], 'croqui');
+      expect(envio['tem_croqui'], 'true');
+
+      // O feedback foi enfileirado (criando feedback_queue) e despachado em primeiro plano
+      final filaDir = Directory('${dirTemp.path}/feedback_queue');
+      expect(filaDir.existsSync(), isTrue);
+      final prazoDespacho = DateTime.now().add(const Duration(seconds: 3));
+      await tester.runAsync(() async {
+        while (!telemetriaFake.recordedEventEntries.any(
+              (e) =>
+                  e['evento'] == 'acao_feedback' &&
+                  (e['parametros'] as Map<String, dynamic>)['acao'] ==
+                      'despacho_feedback',
+            ) &&
+            DateTime.now().isBefore(prazoDespacho)) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+      });
+      final despacho = telemetriaFake.recordedEventEntries
+          .where(
+            (e) =>
+                e['evento'] == 'acao_feedback' &&
+                (e['parametros'] as Map<String, dynamic>)['acao'] ==
+                    'despacho_feedback',
+          )
+          .map((e) => e['parametros'] as Map<String, dynamic>)
+          .toList();
+      expect(despacho, isNotEmpty);
+      expect(despacho.last['dispatcher'], 'foreground_imediato');
+      expect(despacho.last['id_croqui'], 'crag1');
+      expect(despacho.last['tipo_feedback'], 'croqui');
+    },
+  );
+
+  testWidgets(
+    'ViaPage.didUpdateWidget atualiza ViewModels apenas ao trocar instância injetada ou escalada gerenciada internamente',
+    (tester) async {
+      final viaA = Escalada(
+        uid: 'viaUpdA',
+        viaEsportiva: ViaEsportiva(
+          nome: 'Via Alfa',
+          dificuldade: GrauVia_GrauVia.BR_6SUP,
+        ),
+      );
+      final viaB = Escalada(
+        uid: 'viaUpdB',
+        viaEsportiva: ViaEsportiva(
+          nome: 'Via Beta',
+          dificuldade: GrauVia_GrauVia.BR_7A,
+        ),
+      );
+      final vmA = ViaViewModel(escalada: viaA, cragId: 'crag1');
+      final vmB = ViaViewModel(escalada: viaB, cragId: 'crag1');
+      final prefsCad = await SharedPreferences.getInstance();
+      final repoCadVazio = RepositorioCadernetaLocal(preferencias: prefsCad);
+      final repoCadComCadena = RepositorioCadernetaLocal(preferencias: prefsCad);
+      await repoCadVazio.inicializar();
+      await repoCadComCadena.inicializar();
+      await repoCadComCadena.salvarCadena(
+        Cadena.criar(
+          escaladaUid: viaA.uid,
+          dataAscensao: DateTime(2026, 12, 1),
+          tipoAscensao: TipoAscensao.aVista,
+          tipoEscalada: TipoEscalada.guiado,
+        ),
+      );
+      final cadA = SecaoCadernetaViaViewModel(
+        escalada: viaA,
+        cragId: 'crag1',
+        repositorio: repoCadVazio,
+        repositorioInteracoes: vmA.repositorioInteracoes,
+      );
+      final cadB = SecaoCadernetaViaViewModel(
+        escalada: viaA,
+        cragId: 'crag1',
+        repositorio: repoCadComCadena,
+        repositorioInteracoes: vmB.repositorioInteracoes,
+      );
+      addTearDown(() {
+        vmA.dispose();
+        vmB.dispose();
+        cadA.dispose();
+        cadB.dispose();
+      });
+
+      // 1. Com VMs injetados: trocar viewModel ou cadernetaViewModel atualiza a tela
+      await tester.pumpWidget(
+        envolver(
+          ViaPage(
+            escalada: viaA,
+            cragId: 'crag1',
+            viewModel: vmA,
+            cadernetaViewModel: cadA,
+          ),
+        ),
+      );
+      expect(find.text('Via Alfa'), findsOneWidget);
+      expect(find.textContaining('Encadenada em'), findsNothing);
+
+      await tester.pumpWidget(
+        envolver(
+          ViaPage(
+            escalada: viaA,
+            cragId: 'crag1',
+            viewModel: vmB,
+            cadernetaViewModel: cadA,
+          ),
+        ),
+      );
+      expect(find.text('Via Beta'), findsOneWidget);
+
+      await tester.pumpWidget(
+        envolver(
+          ViaPage(
+            escalada: viaA,
+            cragId: 'crag1',
+            viewModel: vmB,
+            cadernetaViewModel: cadB,
+          ),
+        ),
+      );
+      expect(find.textContaining('Encadenada em'), findsOneWidget);
+
+      // 2. Com VMs internos (null): reconstruir com mesma escalada preserva o VM interno
+      //    (não cancela janela de desfazer de alerta) e trocar a escalada recria para exibir a nova via.
+      final comunidadeInterna = await criarInteracoesViaRealTeste();
+      RepositorioInteracoesViaMemoria.instancia = comunidadeInterna.repositorio;
+      await comunidadeInterna.repositorio.reportarAlerta(
+        picoId: 'crag1',
+        escaladaUid: viaA.uid,
+        categoria: CategoriaAlertaSeguranca.fauna,
+      );
+      await tester.pumpWidget(
+        envolver(
+          ViaPage(
+            escalada: viaA,
+            cragId: 'crag1',
+            pico: Pico(nome: 'Pico 1'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('bolha_alerta_FAUNA')), findsOneWidget);
+
+      // Inicia resolução com desfazer (4s) -> bolha desaparece imediatamente
+      await tester.tap(find.byKey(const Key('bolha_alerta_FAUNA')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('btn_confirmar_alerta_resolvido')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('bolha_alerta_FAUNA')), findsNothing);
+
+      // Reconstruir ViaPage com mesma escalada (apenas mudando pico) NÃO deve descartar o VM interno:
+      // a resolução continua pendente na janela de desfazer e o botão Desfazer restaura a bolha.
+      await tester.pumpWidget(
+        envolver(
+          ViaPage(
+            escalada: viaA,
+            cragId: 'crag1',
+            pico: Pico(nome: 'Pico 1 Atualizado'),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const Key('bolha_alerta_FAUNA')), findsNothing);
+      expect(
+        comunidadeInterna.repositorio.obterDadosEscalada(viaA.uid).alertasAtivos,
+        hasLength(1),
+      );
+      await tester.tap(find.byType(SnackBarAction));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('bolha_alerta_FAUNA')), findsOneWidget);
+
+      await tester.pumpWidget(
+        envolver(
+          ViaPage(
+            escalada: viaB,
+            cragId: 'crag1',
+            pico: Pico(nome: 'Pico 1 Atualizado'),
+          ),
+        ),
+      );
+      expect(find.text('Via Beta'), findsOneWidget);
+
+      // 3. Propriedade mista (viewModel externo + cadernetaViewModel interno):
+      //    trocar escalada deve recriar apenas o cadernetaViewModel interno para refletir a cadena da nova via.
+      final instanciaAnteriorCaderneta = RepositorioCadernetaLocal.instancia;
+      addTearDown(
+        () => RepositorioCadernetaLocal.instancia = instanciaAnteriorCaderneta,
+      );
+      SharedPreferences.setMockInitialValues({});
+      final prefsMisto = await SharedPreferences.getInstance();
+      final repoMisto = RepositorioCadernetaLocal(preferencias: prefsMisto);
+      await repoMisto.inicializar();
+      await repoMisto.salvarCadena(
+        Cadena.criar(
+          escaladaUid: viaB.uid,
+          dataAscensao: DateTime(2026, 12, 2),
+          tipoAscensao: TipoAscensao.flash,
+          tipoEscalada: TipoEscalada.guiado,
+        ),
+      );
+      RepositorioCadernetaLocal.instancia = repoMisto;
+
+      await tester.pumpWidget(
+        envolver(
+          ViaPage(
+            escalada: viaA,
+            cragId: 'crag1',
+            viewModel: vmA,
+          ),
+        ),
+      );
+      expect(find.textContaining('Encadenada em'), findsNothing);
+
+      await tester.pumpWidget(
+        envolver(
+          ViaPage(
+            escalada: viaB,
+            cragId: 'crag1',
+            viewModel: vmA,
+          ),
+        ),
+      );
+      expect(find.textContaining('Encadenada em'), findsOneWidget);
     },
   );
 }

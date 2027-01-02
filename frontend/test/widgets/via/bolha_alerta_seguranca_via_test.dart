@@ -71,6 +71,70 @@ void main() {
     await tester.tap(find.byKey(const Key('bolha_alerta_FAUNA')));
     expect(selecionado?.uid, 'alertaAbelha01');
 
+    // Escala maior (usada no mapa interativo) amplia proporcionalmente a bolha sem quebrar a silhueta
+    await tester.pumpWidget(
+      envolverComTema(
+        BolhaEmojiAlertaVia(
+          alerta: alertaAbelhas,
+          escala: 1.5,
+          aoTocar: () {},
+        ),
+      ),
+    );
+    final tamanhoAmpliado = tester.getSize(find.byType(BolhaEmojiAlertaVia));
+    expect(tamanhoAmpliado.height, greaterThan(tamanhoComContador.height * 1.3));
+    expect(tamanhoAmpliado.width, greaterThan(tamanhoComContador.width * 1.3));
+
+    // Valida shouldRepaint do pintor de fundo ao variar escala ou orientação da cauda
+    final pintorAmpliado = tester
+        .widget<CustomPaint>(
+          find.descendant(
+            of: find.byType(BolhaEmojiAlertaVia),
+            matching: find.byType(CustomPaint),
+          ),
+        )
+        .painter!;
+    expect(pintorAmpliado.shouldRepaint(pintorAmpliado), isFalse);
+
+    await tester.pumpWidget(
+      envolverComTema(
+        BolhaEmojiAlertaVia(
+          alerta: alertaAbelhas,
+          escala: 1.0,
+          aoTocar: () {},
+        ),
+      ),
+    );
+    final pintorNormal = tester
+        .widget<CustomPaint>(
+          find.descendant(
+            of: find.byType(BolhaEmojiAlertaVia),
+            matching: find.byType(CustomPaint),
+          ),
+        )
+        .painter!;
+    expect(pintorNormal.shouldRepaint(pintorAmpliado), isTrue);
+
+    await tester.pumpWidget(
+      envolverComTema(
+        BolhaEmojiAlertaVia(
+          alerta: alertaAbelhas,
+          escala: 1.0,
+          orientacaoCauda: OrientacaoCaudaBolhaAlerta.superiorDireita,
+          aoTocar: () {},
+        ),
+      ),
+    );
+    final pintorSuperiorDir = tester
+        .widget<CustomPaint>(
+          find.descendant(
+            of: find.byType(BolhaEmojiAlertaVia),
+            matching: find.byType(CustomPaint),
+          ),
+        )
+        .painter!;
+    expect(pintorSuperiorDir.shouldRepaint(pintorNormal), isTrue);
+
     // A silhueta compacta (~1/3 do tamanho anterior) mantém contorno único contínuo
     // com a ponta da cauda ancorada exatamente em (0.24 * largura, altura).
     const tamanhoBolha = Size(14, 14);
@@ -85,6 +149,43 @@ void main() {
       ),
       isTrue,
     );
+
+    // As 4 orientações de cauda preservam silhueta contínua com pontas nos cantos correspondentes
+    final pontasEsperadas = {
+      OrientacaoCaudaBolhaAlerta.inferiorEsquerda: Offset(
+        tamanhoBolha.width * 0.24,
+        tamanhoBolha.height - 0.6,
+      ),
+      OrientacaoCaudaBolhaAlerta.inferiorDireita: Offset(
+        tamanhoBolha.width * 0.76,
+        tamanhoBolha.height - 0.6,
+      ),
+      OrientacaoCaudaBolhaAlerta.superiorEsquerda: Offset(
+        tamanhoBolha.width * 0.24,
+        0.6,
+      ),
+      OrientacaoCaudaBolhaAlerta.superiorDireita: Offset(
+        tamanhoBolha.width * 0.76,
+        0.6,
+      ),
+    };
+    for (final entrada in pontasEsperadas.entries) {
+      final caminho = construirCaminhoBolhaAlerta(
+        tamanhoBolha,
+        orientacao: entrada.key,
+      );
+      expect(caminho.contains(entrada.value), isTrue, reason: '${entrada.key}');
+      await tester.pumpWidget(
+        envolverComTema(
+          BolhaEmojiAlertaVia(
+            alerta: alertaInicial,
+            orientacaoCauda: entrada.key,
+            aoTocar: () {},
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets(
@@ -239,7 +340,8 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    // Quando não autenticado, exibe orientação de login sem botões mutáveis
+    // Quando não autenticado, exibe orientação de login com botão direto que fecha o modal e redireciona para o login
+    var solicitouLogin = false;
     await tester.pumpWidget(
       envolverComTema(
         Builder(
@@ -250,6 +352,7 @@ void main() {
                 alerta: alerta,
                 estadoUsuario: EstadoInteracaoAlertaUsuario.requerAutenticacao,
                 aoResponder: (_) async {},
+                aoSolicitarLogin: () => solicitouLogin = true,
               );
             },
             child: const Text('Abrir Sem Conta'),
@@ -261,10 +364,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('aviso_login_alerta_via')), findsOneWidget);
     expect(find.byKey(const Key('btn_confirmar_alerta_ativo')), findsNothing);
-    Navigator.of(
-      tester.element(find.byKey(const Key('aviso_login_alerta_via'))),
-    ).pop();
+    expect(find.byKey(const Key('btn_entrar_alerta_via')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('btn_entrar_alerta_via')));
     await tester.pumpAndSettle();
+    expect(solicitouLogin, isTrue);
+    expect(find.byKey(const Key('aviso_login_alerta_via')), findsNothing);
 
     // Quando criado pelo próprio autor com callbacks de edição/exclusão, exibe ações dedicadas e fecha o modal ao acioná-las
     var solicitouEdicao = false;
@@ -301,6 +405,84 @@ void main() {
     await tester.tap(find.byKey(const Key('btn_excluir_alerta_modal')));
     await tester.pumpAndSettle();
     expect(solicitouExclusao, isTrue);
+
+    // Quando não criado por mim, mesmo passando callbacks de edição/exclusão, NÃO exibe os botões
+    await tester.pumpWidget(
+      envolverComTema(
+        Builder(
+          builder: (context) => ElevatedButton(
+            onPressed: () {
+              exibirModalConfirmacaoAlertaVia(
+                context,
+                alerta: alerta,
+                estadoUsuario: EstadoInteracaoAlertaUsuario.podeConfirmar,
+                aoResponder: (_) async {},
+                aoSolicitarEdicao: () {},
+                aoSolicitarExclusao: () {},
+              );
+            },
+            child: const Text('Abrir Alerta De Outro'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Abrir Alerta De Outro'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('btn_editar_alerta_modal')), findsNothing);
+    expect(find.byKey(const Key('btn_excluir_alerta_modal')), findsNothing);
+    await tester.tap(find.byKey(const Key('btn_fechar_modal_inspecao_alerta')));
+    await tester.pumpAndSettle();
+
+    // Quando criado por mim mas sem callbacks, também omite a barra de edição/exclusão;
+    // quando apenas um callback é fornecido, exibe só o botão correspondente sem espaçador extra
+    for (final caso in const [
+      (edicao: false, exclusao: false),
+      (edicao: true, exclusao: false),
+      (edicao: false, exclusao: true),
+    ]) {
+      await tester.pumpWidget(
+        envolverComTema(
+          Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () {
+                exibirModalConfirmacaoAlertaVia(
+                  context,
+                  alerta: alerta,
+                  estadoUsuario: EstadoInteracaoAlertaUsuario.criadoPorMim,
+                  aoResponder: (_) async {},
+                  aoSolicitarEdicao: caso.edicao ? () {} : null,
+                  aoSolicitarExclusao: caso.exclusao ? () {} : null,
+                );
+              },
+              child: const Text('Abrir Parcial'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Abrir Parcial'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('btn_editar_alerta_modal')),
+        caso.edicao ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.byKey(const Key('btn_excluir_alerta_modal')),
+        caso.exclusao ? findsOneWidget : findsNothing,
+      );
+      if (caso.edicao != caso.exclusao) {
+        final botaoAtivo = find.byKey(
+          Key(
+            caso.edicao ? 'btn_editar_alerta_modal' : 'btn_excluir_alerta_modal',
+          ),
+        );
+        final linhaAcoes = tester.widget<Row>(
+          find.ancestor(of: botaoAtivo, matching: find.byType(Row)).first,
+        );
+        expect(linhaAcoes.children, hasLength(1));
+      }
+      await tester.tap(find.byKey(const Key('btn_fechar_modal_inspecao_alerta')));
+      await tester.pumpAndSettle();
+    }
   });
 
   testWidgets('exibirModalReportarAlertaVia permite escolher categoria emoji e enviar detalhe opcional', (tester) async {

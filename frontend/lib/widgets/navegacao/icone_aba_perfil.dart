@@ -3,9 +3,9 @@
 
 import 'package:flutter/material.dart';
 import '../../theme/cores_app.dart';
-import '../../view/function_library/funcoes_hub_perfil_caderneta.dart';
+import '../perfil/avatar_perfil_seguro.dart';
 
-/// Ícone modular declarativo (Dumb UI) da 5ª aba (`Perfil`) na barra inferior principal.
+/// Ícone modular declarativo (Dumb UI) da 3ª aba (`Perfil`) na barra inferior principal.
 ///
 /// Exibe a foto circular `24×24` do escalador quando autenticado com URL/Data URI válida
 /// (fazendo fallback limpo para o ícone `person` caso não haja foto ou o codec falhe)

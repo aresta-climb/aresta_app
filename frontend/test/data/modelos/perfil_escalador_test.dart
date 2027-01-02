@@ -64,20 +64,22 @@ void main() {
       expect(perfil.clubeAssociacao, 'C' * 160);
     });
 
-    test('PerfilEscalador.criarPadrao gera NanoID de 14 caracteres Base62 com nome vazio por padrão', () {
-      final padraoSemNome = PerfilEscalador.criarPadrao();
-      expect(padraoSemNome.autorIdPublico.length, 14);
-      expect(padraoSemNome.autorNomePublico, '');
+    test('PerfilEscalador.criarPadrao mantém autorIdPublico vazio quando deslogado e gera NanoID 14c quando autenticado', () {
+      final padraoDeslogado = PerfilEscalador.criarPadrao();
+      expect(padraoDeslogado.autorIdPublico, isEmpty);
+      expect(padraoDeslogado.autorNomePublico, '');
+      expect(padraoDeslogado.userId, isNull);
 
-      final perfil = PerfilEscalador.criarPadrao(
+      final perfilLogado = PerfilEscalador.criarPadrao(
         autorNomePublico: 'Lynn Hill',
         clubeAssociacao: 'FEMERJ',
+        userId: 'usr-lynn',
       );
 
-      expect(perfil.autorIdPublico.length, 14);
-      expect(perfil.autorNomePublico, 'Lynn Hill');
-      expect(perfil.clubeAssociacao, 'FEMERJ');
-      expect(perfil.userId, isNull);
+      expect(perfilLogado.autorIdPublico.length, 14);
+      expect(perfilLogado.autorNomePublico, 'Lynn Hill');
+      expect(perfilLogado.clubeAssociacao, 'FEMERJ');
+      expect(perfilLogado.userId, 'usr-lynn');
     });
 
     test('serialização toMap e fromMap omite segredos de sessão (access_token e refresh_token) preservando metadados públicos', () {
@@ -119,18 +121,21 @@ void main() {
 
       final viaAvatarUrl = PerfilEscalador.fromMap({
         'autor_id_publico': autorIdValido,
+        'user_id': 'usr-avatar-1',
         'avatar_url': 'https://perfil.arestaclimb.com/x8siJek3FiG3aB/avatar.webp',
       });
       expect(
         viaAvatarUrl.fotoUrl,
         'https://perfil.arestaclimb.com/x8siJek3FiG3aB/avatar.webp',
       );
+      expect(viaAvatarUrl.autorIdPublico, autorIdValido);
     });
 
     test('serialização toJson e fromJson com String JSON', () {
       final original = PerfilEscalador(
         autorIdPublico: autorIdValido,
         autorNomePublico: 'Chris Sharma',
+        userId: 'usr-chris',
       );
 
       final jsonStr = original.toJson();
@@ -139,14 +144,24 @@ void main() {
       expect(restaurado, equals(original));
     });
 
-    test('fromMap com mapa vazio adota valores vazios seguros sem fabricar nome fictício', () {
+    test('fromMap com mapa vazio ou sem user_id mantém autorIdPublico vazio e gera NanoID apenas quando autenticado sem ID válido', () {
       final perfil = PerfilEscalador.fromMap(const {});
 
-      expect(perfil.autorIdPublico.length, 14);
+      expect(perfil.autorIdPublico, isEmpty);
       expect(perfil.autorNomePublico, '');
       expect(perfil.clubeAssociacao, isNull);
       expect(perfil.userId, isNull);
       expect(perfil.perfilRemotoConfirmado, isFalse);
+
+      final deslogadoLegado = PerfilEscalador.fromMap({
+        'autor_id_publico': autorIdValido,
+      });
+      expect(deslogadoLegado.autorIdPublico, isEmpty);
+
+      final autenticadoSemId = PerfilEscalador.fromMap({
+        'user_id': 'usr-sem-id',
+      });
+      expect(autenticadoSemId.autorIdPublico.length, 14);
     });
 
     test('copyWith clona e atualiza campos específicos, incluindo clubeAssociacao, fotoUrl, accessToken e refreshToken', () {
@@ -220,10 +235,10 @@ void main() {
       final deslogado = logado.copyWith(limparUserId: true);
       expect(deslogado.estaAutenticado, isFalse);
       expect(deslogado.userId, isNull);
+      expect(deslogado.autorIdPublico, isEmpty);
       expect(deslogado.accessToken, isNull);
       expect(deslogado.refreshToken, isNull);
       expect(deslogado.perfilRemotoConfirmado, isFalse);
-      expect(deslogado.autorIdPublico, autorIdValido);
       expect(deslogado.autorNomePublico, 'Escalador Offline');
     });
 

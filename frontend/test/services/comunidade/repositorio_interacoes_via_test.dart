@@ -1,8 +1,10 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pbenum.dart';
 import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
@@ -17,6 +19,27 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../fakes/fabrica_servicos_reais_teste.dart';
 import '../../fakes/leitor_comunidade_dinamica_fake.dart';
 import '../../fakes/cliente_interacoes_comunidade_supabase_fake.dart';
+
+/// Aguarda deterministicamente [condicao] observando [listenable], sem esperas fixas de relógio.
+Future<void> _aguardarAlteracao(
+  ValueListenable<int> listenable,
+  bool Function() condicao,
+) async {
+  if (condicao()) return;
+  final concluido = Completer<void>();
+  void aoAlterar() {
+    if (!concluido.isCompleted && condicao()) {
+      concluido.complete();
+    }
+  }
+
+  listenable.addListener(aoAlterar);
+  try {
+    await concluido.future;
+  } finally {
+    listenable.removeListener(aoAlterar);
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -696,7 +719,20 @@ void main() {
       ).writeToBuffer();
       geradoEmIndice = '2026-12-24T10:10:00Z';
       await syncDinamico.sincronizar(forcar: true);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await _aguardarAlteracao(
+        repoReaberto.alteracoesListenable,
+        () =>
+            repoReaberto
+                    .obterDadosEscalada('x8siJek3FiG3aB')
+                    .consensoGrau
+                    .grauSugerido ==
+                '7a' &&
+            repoReaberto
+                    .obterDadosEscalada('x8siJek3FiG3aB')
+                    .consensoGrau
+                    .totalVotos ==
+                1,
+      );
       expect(
         repoReaberto
             .obterDadosEscalada('x8siJek3FiG3aB')
@@ -716,7 +752,16 @@ void main() {
       incluirComunidadeNoIndice = false;
       geradoEmIndice = '2026-12-24T10:20:00Z';
       await syncDinamico.sincronizar(forcar: true);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await _aguardarAlteracao(
+        repoReaberto.alteracoesListenable,
+        () =>
+            repoReaberto
+                    .obterDadosEscalada('x8siJek3FiG3aB')
+                    .consensoGrau
+                    .totalVotos ==
+                0 &&
+            repoReaberto.obterDadosEscalada('x8siJek3FiG3aB').alertasAtivos.isEmpty,
+      );
       expect(
         repoReaberto
             .obterDadosEscalada('x8siJek3FiG3aB')
@@ -1070,7 +1115,7 @@ void main() {
       leitorFake.definirIndice(
         IndiceDinamico(geradoEm: '2026-12-24T11:00:00Z'),
       );
-      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await pumpEventQueue();
       expect(leitorFake.consultas, isEmpty);
     },
   );

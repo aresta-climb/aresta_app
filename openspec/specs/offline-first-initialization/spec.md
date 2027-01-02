@@ -108,12 +108,12 @@ O sistema DEVE (MUST) inicializar o catálogo de picos disponíveis e baixados u
 - **AND** o `compilado.binarypb` de um pico só é lido e desserializado quando o usuário navega para o pico correspondente
 
 ### Requirement: Montagem Sob Demanda de Abas Secundárias na Navegação Principal
-O sistema DEVE (MUST) construir no primeiro frame da aplicação apenas a aba inicialmente ativa da navegação principal (`HomePage`), postergando a instanciação dos widgets das demais abas do `IndexedStack` (`BrowsePage`, `MeusCroquisPage` e `ComunidadePage`) até que o usuário selecione a respectiva aba pela primeira vez.
+O sistema DEVE (MUST) construir no primeiro frame da aplicação apenas a aba inicialmente ativa da navegação principal (`HomePage`), postergando a instanciação dos widgets das demais abas do `IndexedStack` (`ExplorarPage` e `HubPerfilCadernetaPage`) até que o usuário selecione a respectiva aba pela primeira vez.
 
 #### Scenario: Primeiro frame no Cold Start direcionado à Home
 - **WHEN** o aplicativo conclui o bootstrap e monta o `TreeNavigationWrapper` na aba inicial (`HomeNode`)
-- **THEN** apenas a `HomePage` é construída no primeiro frame, mantendo placeholders leves nas abas ainda não visitadas
-- **AND** quando o usuário toca em uma aba secundária pela primeira vez, seu widget é construído e passa a ser preservado no `IndexedStack`
+- **THEN** apenas a `HomePage` é construída no primeiro frame, mantendo placeholders leves nas abas secundárias (`Explorar` e `Perfil`) ainda não visitadas
+- **AND** quando o usuário toca em uma aba secundária pela primeira vez (autenticado ou desautenticado), seu widget é construído e passa a ser preservado no `IndexedStack`
 
 ### Requirement: Inicialização Determinística e Paralelizada de Serviços Locais no Pré-Boot
 O sistema DEVE (MUST) aguardar até a conclusão todas as inicializações de plugins nativos locais e cancelamento preventivo de tarefas em segundo plano antes de iniciar os serviços de aplicação e o `runApp`, sem aplicar limites de tempo artificiais em operações 100% locais. Adicionalmente, após a conclusão da inicialização do núcleo do Firebase, o sistema DEVE (MUST) executar em paralelo as ativações independentes de App Check, Crashlytics, Analytics e Performance.

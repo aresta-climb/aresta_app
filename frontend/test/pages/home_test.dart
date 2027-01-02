@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
@@ -80,6 +81,49 @@ void main() {
     );
   }
 
+  /// Executa pull-to-refresh e aguarda de forma determinística a conclusão real
+  /// das Fases 1 e 2 do [SyncService] e a exibição do [SnackBar] esperado na árvore.
+  Future<void> executarPullToRefreshEAguardarSnackBar(
+    WidgetTester tester,
+    String textoEsperado,
+  ) async {
+    final chamadasAntes = chamadasIndice;
+    await tester.runAsync(() async {
+      final statusConcluido = Completer<void>();
+
+      void aoMudarStatus() {
+        if (chamadasIndice > chamadasAntes &&
+            syncService.syncStatus.value != SyncStatus.updating &&
+            !statusConcluido.isCompleted) {
+          statusConcluido.complete();
+        }
+      }
+
+      syncService.syncStatus.addListener(aoMudarStatus);
+      try {
+        await tester.drag(
+          find.byType(SingleChildScrollView),
+          const Offset(0, 300),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        aoMudarStatus();
+        await statusConcluido.future.timeout(const Duration(seconds: 10));
+        await syncService.tarefaMidiasEmSegundoPlano;
+        for (var i = 0; i < 500; i++) {
+          await tester.pump();
+          if (find.text(textoEsperado).evaluate().isNotEmpty) {
+            break;
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+      } finally {
+        syncService.syncStatus.removeListener(aoMudarStatus);
+      }
+    });
+    await tester.pump();
+  }
+
   testWidgets(
     'HomePage pull-to-refresh quando não há croquis baixados sincroniza o catálogo',
     (tester) async {
@@ -92,20 +136,10 @@ void main() {
       await tester.pumpWidget(createTestWidget());
       await tester.pump();
 
-      await tester.runAsync(() async {
-        await tester.drag(
-          find.byType(SingleChildScrollView),
-          const Offset(0, 300),
-        );
-        await tester.pump();
-        await tester.pump(const Duration(seconds: 1));
-        for (var i = 0; i < 60 && chamadasIndice == 0; i++) {
-          await Future<void>.delayed(const Duration(milliseconds: 10));
-        }
-        await syncService.tarefaMidiasEmSegundoPlano;
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-      });
-      await tester.pump();
+      await executarPullToRefreshEAguardarSnackBar(
+        tester,
+        'Catálogo já está atualizado.',
+      );
 
       expect(
         find.text('Catálogo já está atualizado.'),
@@ -130,20 +164,10 @@ void main() {
       await tester.pumpWidget(createTestWidget());
       await tester.pump();
 
-      await tester.runAsync(() async {
-        await tester.drag(
-          find.byType(SingleChildScrollView),
-          const Offset(0, 300),
-        );
-        await tester.pump();
-        await tester.pump(const Duration(seconds: 1));
-        for (var i = 0; i < 60 && chamadasIndice == 0; i++) {
-          await Future<void>.delayed(const Duration(milliseconds: 10));
-        }
-        await syncService.tarefaMidiasEmSegundoPlano;
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-      });
-      await tester.pump();
+      await executarPullToRefreshEAguardarSnackBar(
+        tester,
+        'Croquis foram atualizados!',
+      );
 
       expect(find.text('Croquis foram atualizados!'), findsOneWidget);
       expect(chamadasIndice, equals(1));

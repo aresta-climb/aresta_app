@@ -23,6 +23,7 @@ import 'package:frontend/services/feedback/gatilho_feedback_rede.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/performance_telemetria.dart';
 import 'package:frontend/services/firebase/remote_config.dart';
+import 'package:frontend/services/firebase/validador_app.dart';
 import 'package:frontend/services/http/sync_dinamico_service.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/inicializacao_app.dart';
@@ -31,6 +32,7 @@ import 'package:frontend/theme/temas.dart';
 import 'package:frontend/theme/gerenciador_tema.dart';
 import 'i18n/generated/strings.g.dart';
 import 'idioma/controlador_idioma_app.dart';
+import 'idioma/delegado_localizacao_feedback.dart';
 import 'package:frontend/widgets/portao_conta_exclusao_agendada.dart';
 import 'package:frontend/widgets/verificador_versao_app.dart';
 import 'package:frontend/widgets/banner_modo_experimental.dart';
@@ -72,6 +74,7 @@ Future<void> main() => executarBootstrapAplicativo(
     syncDinamicoService: ctx.syncDinamicoService,
     needsMigration: ctx.needsMigration,
     acceptedLegalVersion: ctx.acceptedLegalVersion,
+    emRoboLoja: ctx.emRoboLoja,
     resolucaoInicialColdStart: ctx.resolucaoColdStart,
   ),
 );
@@ -91,6 +94,7 @@ class MyApp extends StatefulWidget {
   final int acceptedLegalVersion;
   final AssetBundle? assetBundle;
   final RemoteConfigService? remoteConfigService;
+  final bool emRoboLoja;
   final Future<ResultadoResolucaoColdStart>? resolucaoInicialColdStart;
 
   const MyApp({
@@ -102,6 +106,7 @@ class MyApp extends StatefulWidget {
     required this.acceptedLegalVersion,
     this.assetBundle,
     this.remoteConfigService,
+    this.emRoboLoja = false,
     this.resolucaoInicialColdStart,
   });
 
@@ -161,7 +166,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           });
     } else if (_hasAcceptedTerms && !_needsMigration) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _resultadoColdStart?.linkInicialProcessado == null) {
+        if (mounted) {
           ServicoPerformance.instancia.registrarColdStartHome();
         }
       });
@@ -174,6 +179,15 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     if (!_needsMigration && _hasAcceptedTerms) {
       widget.syncDinamicoService?.iniciarAgendamentoPeriodico();
     }
+
+    // Pré-aquece o App Check (em release real fora de robôs de loja/Test Lab) e carrega
+    // o último estado persistido em SharedPreferences para que o envio de feedback seja
+    // instantâneo e sem RPCs na UI.
+    unawaited(
+      AppCheckService.instance.preAquecerAtestacaoNaAbertura(
+        emRoboLoja: widget.emRoboLoja,
+      ),
+    );
 
     // Tenta esvaziar a fila assim que o app abre (caso já tenha internet) sem propagar erro assíncrono não tratado
     FeedbackOrchestrator.processarFilaSemPropagarErro(dispatcher: 'app_startup');
@@ -216,10 +230,21 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   }
 
   @override
+  void didChangeLocales(List<Locale>? locales) {
+    super.didChangeLocales(locales);
+    ControladorIdiomaApp.instancia.sincronizarComLocalesSistema(locales);
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
     _geracaoCicloVidaDinamico++;
     _appEmPrimeiroPlano = state == AppLifecycleState.resumed;
+    if (state == AppLifecycleState.resumed) {
+      FeedbackOrchestrator.processarFilaSemPropagarErro(
+        dispatcher: 'app_resumed',
+      );
+    }
     final dinamico = widget.syncDinamicoService;
     if (dinamico == null) return;
     switch (state) {
@@ -438,10 +463,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                         Colors.yellow,
                       ],
                     ),
-                    localizationsDelegates: [
-                      GlobalFeedbackLocalizationsDelegate(),
+                    localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+                      DelegadoLocalizacaoFeedback.instancia,
                     ],
-                    localeOverride: idiomaAtual.localeFeedbackCompativel,
+                    localeOverride: idiomaAtual.locale,
                     child: Builder(
                       builder: (feedbackContext) {
                         _feedbackControllerRaiz = BetterFeedback.of(

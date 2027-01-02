@@ -114,13 +114,30 @@ void main() {
           equals(NivelUmidadePico.semMedicao),
         );
 
-        // 2. Com medição real de 0.0 mm e sem radar -> seco
+        // 2. Registro medido exatamente na fronteira fora da janela (4 dias atrás) não conta como medição vigente
         expect(
           CalculadoraUmidadePico.avaliarUmidadeObservada(
             registros: [
               RegistroHistoricoChuvaPico(
                 picoId: 'p',
-                data: DateTime.utc(2026, 11, 24),
+                data: DateTime.utc(2026, 11, 21),
+                status: StatusMedicaoChuva.medido,
+                milimetros: 0.0,
+              ),
+            ],
+            sobRadar: false,
+            dataReferencia: ref,
+          ).nivel,
+          equals(NivelUmidadePico.semMedicao),
+        );
+
+        // 2b. Com medição real de 0.0 mm dentro da janela (3 dias atrás) e sem radar -> seco
+        expect(
+          CalculadoraUmidadePico.avaliarUmidadeObservada(
+            registros: [
+              RegistroHistoricoChuvaPico(
+                picoId: 'p',
+                data: DateTime.utc(2026, 11, 22),
                 status: StatusMedicaoChuva.medido,
                 milimetros: 0.0,
               ),

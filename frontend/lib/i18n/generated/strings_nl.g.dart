@@ -121,7 +121,8 @@ class _Translations$auth$nl extends Translations$auth$pt_BR {
 	@override String get entrarSubtitulo => 'Log wachtwoordloos in met je sociale account of een 6-cijferige e-mailcode om je klimlogboek te synchroniseren.';
 	@override String get continuarGoogle => 'Doorgaan met Google';
 	@override String get continuarApple => 'Doorgaan met Apple';
-	@override String get ouCodigoEmail => 'of ontvang een code per e-mail';
+	@override String get continuarEmail => 'Doorgaan met e-mail';
+	@override String get voltarOpcoesLogin => 'Andere inlogopties';
 	@override String get emailLabel => 'E-mailadres';
 	@override String aguardeSegundos({required Object s}) => 'Wacht ${s}s';
 	@override String get receberCodigoEmail => 'Code per e-mail sturen';
@@ -130,8 +131,6 @@ class _Translations$auth$nl extends Translations$auth$pt_BR {
 	@override String reenviarComSegundos({required Object s}) => 'Opnieuw sturen (${s}s)';
 	@override String get reenviarCodigo => 'Code opnieuw sturen';
 	@override String get usarOutroEmail => 'Ander e-mailadres gebruiken';
-	@override String get abrirConfigApp => 'App-instellingen openen';
-	@override String get abrirCroquisOffline => 'Mijn offline topo\'s';
 	@override String limiteTemporario({required Object s}) => 'Tijdelijke limiet bereikt. Wacht ${s}s voordat je een nieuwe code aanvraagt.';
 	@override String codigoEnviadoPara({required Object email}) => 'We hebben een toegangscode gestuurd naar ${email}. Controleer je inbox en spam.';
 	@override String get erroEnviarCodigo => 'Kan toegangscode niet verzenden. Probeer het opnieuw.';
@@ -401,7 +400,6 @@ class _Translations$comunidade$nl extends Translations$comunidade$pt_BR {
 	final TranslationsNl _root; // ignore: unused_field
 
 	// Translations
-	@override String get header => 'MEDIA, STEUN & COMMUNITY';
 	@override String get sobreTimeTitulo => 'OVER HET TEAM';
 	@override String get sobreTimeSub => 'Maak kennis met de ontwikkelaars en bijdragers achter Aresta.';
 	@override String get whatsappTitulo => 'WHATSAPP-GROEP';
@@ -410,8 +408,6 @@ class _Translations$comunidade$nl extends Translations$comunidade$pt_BR {
 	@override String get instagramSub => 'Volg het laatste nieuws, updates en een kijkje achter de schermen.';
 	@override String get linkedinTitulo => 'PROJECT LINKEDIN';
 	@override String get linkedinSub => 'Volg nieuws, groei en mijlpalen van Aresta.';
-	@override String get discordTitulo => 'DEVELOPER DISCORD';
-	@override String get discordSub => 'Praat met het team, volg de code en bouw mee aan Aresta.';
 	@override String get githubTitulo => 'ARESTA GITHUB';
 	@override String get githubSub => 'Bekijk onze open-source repositories op GitHub.';
 	@override String get termosTitulo => 'Gebruiksvoorwaarden & Privacy';
@@ -420,8 +416,8 @@ class _Translations$comunidade$nl extends Translations$comunidade$pt_BR {
 	@override String get iniciativaLivre => 'Een onafhankelijk initiatief voor vrij buitenklimmen.';
 	@override String get termosModalHeader => 'VOORWAARDEN & PRIVACY';
 	@override String get politicaModalHeader => 'PRIVACYBELEID';
-	@override String get timeConhecaSubtitulo => 'IEDEREEN DIE ARESTA HEEFT GEBOUWD';
-	@override String get timeToqueFotoLinhaTempo => 'Tik op een foto om hun bijdrage en tijd in het project te zien';
+	@override String get timeConhecaSubtitulo => 'WIE ARESTA ONDERHOUDT';
+	@override String get timeToqueFotoLinhaTempo => 'Tik op iemand om hun bijdrage en tijd in het project te zien';
 	@override String timePeriodoAtividade({required Object inicio, required Object fim}) => 'In het project van ${inicio} tot ${fim}';
 	@override String timePeriodoAtePresente({required Object inicio}) => 'In het project sinds ${inicio} tot heden';
 	@override String get timePresente => 'heden';
@@ -430,8 +426,8 @@ class _Translations$comunidade$nl extends Translations$comunidade$pt_BR {
 	@override String get timeAreaDesign => 'Ontwerp';
 	@override String get timeAreaMarketing => 'Marketing';
 	@override String get timeAreaGrowth => 'Growth';
-	@override String get timeOpenSourceTitulo => 'ARESTA IS OPEN SOURCE';
-	@override String get timeOpenSourceCorpo => 'Wil je bijdragen? Kom naar onze Discord en stuur ons een bericht!';
+	@override String get timeOutrosContribuidoresTitulo => 'ANDERE BIJDRAGERS';
+	@override String get timeOutrosContribuidoresSubtitulo => 'Mensen die in eerdere fasen hebben bijgedragen aan de bouw van Aresta.';
 	@override String get timeMantenedoresTitulo => 'TOPO-BEHEERDERS & AUTEURS';
 	@override String get timeMantenedoresSubtitulo => 'Routebouwers, auteurs en lokale klimverenigingen die de gebieden in Aresta in kaart brengen, behaken en onderhouden.';
 	@override String get timeMantenedoresReivindicar => 'Ben jij auteur van een topo? Lees hoe je het officiële beheer claimt';
@@ -548,6 +544,8 @@ class _Translations$feedback$nl extends Translations$feedback$pt_BR {
 	@override String get hintDescricao => 'Beschrijf het probleem of je idee...';
 	@override String get avisoPublico => 'Openbare feedback. Er worden geen privégegevens gedeeld.';
 	@override String get enviarBtn => 'Versturen';
+	@override String get navegar => 'Navigeren';
+	@override String get desenhar => 'Tekenen';
 	@override String get recebidoObrigado => 'Feedback ontvangen! Heel erg bedankt voor het helpen verbeteren van de app.';
 	@override String get indisponivelSemAtestacao => 'Automatische verificatie is niet beschikbaar op dit aangepaste Android-systeem. Stuur je melding via onze communitykanalen (WhatsApp of GitHub)!';
 }
@@ -714,7 +712,6 @@ class _Translations$navegacao$nl extends Translations$navegacao$pt_BR {
 	@override String get inicio => 'HOME';
 	@override String get explorar => 'ONTDEKKEN';
 	@override String get meusCroquis => 'TOPO\'S';
-	@override String get comunidade => 'COMMUNITY';
 	@override String get perfil => 'PROFIEL';
 	@override String get inicioCurto => 'Home';
 	@override String get gps => 'GPS';
@@ -751,13 +748,18 @@ class _Translations$perfil$nl extends Translations$perfil$pt_BR {
 	@override String get erroExcluirConta => 'Account kan momenteel niet worden verwijderd.';
 	@override String get dialogEditarTitulo => 'Profiel bewerken';
 	@override String get alterarFoto => 'Profielfoto wijzigen';
+	@override String get tirarFoto => 'Foto maken';
+	@override String get escolherGaleria => 'Kies uit galerij';
+	@override String get ajustarFotoTitulo => 'Foto aanpassen';
+	@override String get ajustarFotoDica => 'Sleep en zoom om in de cirkel te plaatsen';
+	@override String get confirmarFotoBtn => 'Foto gebruiken';
 	@override String get nomeAtletaLabel => 'Naam van de klimmer';
 	@override String get privacidadeTitulo => 'Gegevens & Privacy';
 	@override String get privacidadeCorpo => 'Je logboek is privé. Graadstemmen, opmerkingen en waarschuwingen gebruiken alleen je openbare ID, zonder persoonlijke gegevens te tonen.';
 	@override String get idPublicoLabel => 'OPENBARE AUTEURS-ID (NANOID)';
 	@override String get copiarIdTooltip => 'Openbare ID kopiëren';
 	@override String get sairPergunta => 'Weet je zeker dat je wilt uitloggen?';
-	@override String get sairCorpo => 'Je persoonlijke logboek blijft veilig bewaard op dit toestel.';
+	@override String get sairCorpo => 'Je logboek en klimhistorie blijven veilig opgeslagen in je account en keren terug wanneer je opnieuw inlogt. Je offline topo\'s blijven beschikbaar op dit apparaat.';
 	@override String get completarTitulo => 'Profiel voltooien';
 	@override String get avisoNomePublico => 'Andere gebruikers kunnen deze naam zien bij je bijdragen, opmerkingen en stemmen.';
 	@override String get usarAvatarPadrao => 'Standaard Aresta-avatar gebruiken';
@@ -796,6 +798,9 @@ class _Translations$perfil$nl extends Translations$perfil$pt_BR {
 	@override String get carenciaSessaoExpirada => 'Je sessie is verlopen. Log uit en log opnieuw in om de verwijdering te annuleren.';
 	@override String get carenciaSemConexao => 'Geen internetverbinding. Maak verbinding om te annuleren of log uit.';
 	@override String get carenciaErroTecnico => 'Kan verwijdering momenteel niet annuleren. Probeer het zo opnieuw.';
+	@override String get secaoContaEscaladas => 'ACCOUNT & BEKLIMMINGEN';
+	@override String get secaoAplicativoComunidade => 'APP & COMMUNITY';
+	@override String get conviteLoginSubtitulo => 'Synchroniseer je logboek in de cloud en doe mee met graadstemmen, meldingen en opmerkingen.';
 }
 
 // Path: pico
@@ -997,7 +1002,6 @@ class _Translations$via$nl extends Translations$via$pt_BR {
 	@override String get verNoCroquiInterativo => 'BEKIJK OP INTERACTIEVE TOPO';
 	@override String get compartilharTooltip => 'Route delen';
 	@override String get reportarAlertaTooltip => 'Veiligheidswaarschuwing melden';
-	@override String get entreParaReportarToast => 'Log in bij Profiel om veiligheidswaarschuwingen te melden.';
 	@override String get alertaRegistradoToast => 'Veiligheidswaarschuwing opgeslagen!';
 	@override String get comentarioAtualizadoToast => 'Opmerking bijgewerkt!';
 	@override String get comentarioExcluidoToast => 'Opmerking verwijderd.';
@@ -1110,7 +1114,8 @@ extension on TranslationsNl {
 			'auth.entrarSubtitulo' => 'Log wachtwoordloos in met je sociale account of een 6-cijferige e-mailcode om je klimlogboek te synchroniseren.',
 			'auth.continuarGoogle' => 'Doorgaan met Google',
 			'auth.continuarApple' => 'Doorgaan met Apple',
-			'auth.ouCodigoEmail' => 'of ontvang een code per e-mail',
+			'auth.continuarEmail' => 'Doorgaan met e-mail',
+			'auth.voltarOpcoesLogin' => 'Andere inlogopties',
 			'auth.emailLabel' => 'E-mailadres',
 			'auth.aguardeSegundos' => ({required Object s}) => 'Wacht ${s}s',
 			'auth.receberCodigoEmail' => 'Code per e-mail sturen',
@@ -1119,8 +1124,6 @@ extension on TranslationsNl {
 			'auth.reenviarComSegundos' => ({required Object s}) => 'Opnieuw sturen (${s}s)',
 			'auth.reenviarCodigo' => 'Code opnieuw sturen',
 			'auth.usarOutroEmail' => 'Ander e-mailadres gebruiken',
-			'auth.abrirConfigApp' => 'App-instellingen openen',
-			'auth.abrirCroquisOffline' => 'Mijn offline topo\'s',
 			'auth.limiteTemporario' => ({required Object s}) => 'Tijdelijke limiet bereikt. Wacht ${s}s voordat je een nieuwe code aanvraagt.',
 			'auth.codigoEnviadoPara' => ({required Object email}) => 'We hebben een toegangscode gestuurd naar ${email}. Controleer je inbox en spam.',
 			'auth.erroEnviarCodigo' => 'Kan toegangscode niet verzenden. Probeer het opnieuw.',
@@ -1309,7 +1312,6 @@ extension on TranslationsNl {
 			'comum.atualizadoHaDias' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('nl'))(n, one: '1 dag geleden bijgewerkt', other: '${n} dagen geleden bijgewerkt', ), 
 			'comum.atualizadoHaHoras' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('nl'))(n, one: '1 uur geleden bijgewerkt', other: '${n} uur geleden bijgewerkt', ), 
 			'comum.atualizadoHaMinutos' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('nl'))(n, one: '1 minuut geleden bijgewerkt', other: '${n} minuten geleden bijgewerkt', ), 
-			'comunidade.header' => 'MEDIA, STEUN & COMMUNITY',
 			'comunidade.sobreTimeTitulo' => 'OVER HET TEAM',
 			'comunidade.sobreTimeSub' => 'Maak kennis met de ontwikkelaars en bijdragers achter Aresta.',
 			'comunidade.whatsappTitulo' => 'WHATSAPP-GROEP',
@@ -1318,8 +1320,6 @@ extension on TranslationsNl {
 			'comunidade.instagramSub' => 'Volg het laatste nieuws, updates en een kijkje achter de schermen.',
 			'comunidade.linkedinTitulo' => 'PROJECT LINKEDIN',
 			'comunidade.linkedinSub' => 'Volg nieuws, groei en mijlpalen van Aresta.',
-			'comunidade.discordTitulo' => 'DEVELOPER DISCORD',
-			'comunidade.discordSub' => 'Praat met het team, volg de code en bouw mee aan Aresta.',
 			'comunidade.githubTitulo' => 'ARESTA GITHUB',
 			'comunidade.githubSub' => 'Bekijk onze open-source repositories op GitHub.',
 			'comunidade.termosTitulo' => 'Gebruiksvoorwaarden & Privacy',
@@ -1328,8 +1328,8 @@ extension on TranslationsNl {
 			'comunidade.iniciativaLivre' => 'Een onafhankelijk initiatief voor vrij buitenklimmen.',
 			'comunidade.termosModalHeader' => 'VOORWAARDEN & PRIVACY',
 			'comunidade.politicaModalHeader' => 'PRIVACYBELEID',
-			'comunidade.timeConhecaSubtitulo' => 'IEDEREEN DIE ARESTA HEEFT GEBOUWD',
-			'comunidade.timeToqueFotoLinhaTempo' => 'Tik op een foto om hun bijdrage en tijd in het project te zien',
+			'comunidade.timeConhecaSubtitulo' => 'WIE ARESTA ONDERHOUDT',
+			'comunidade.timeToqueFotoLinhaTempo' => 'Tik op iemand om hun bijdrage en tijd in het project te zien',
 			'comunidade.timePeriodoAtividade' => ({required Object inicio, required Object fim}) => 'In het project van ${inicio} tot ${fim}',
 			'comunidade.timePeriodoAtePresente' => ({required Object inicio}) => 'In het project sinds ${inicio} tot heden',
 			'comunidade.timePresente' => 'heden',
@@ -1338,8 +1338,8 @@ extension on TranslationsNl {
 			'comunidade.timeAreaDesign' => 'Ontwerp',
 			'comunidade.timeAreaMarketing' => 'Marketing',
 			'comunidade.timeAreaGrowth' => 'Growth',
-			'comunidade.timeOpenSourceTitulo' => 'ARESTA IS OPEN SOURCE',
-			'comunidade.timeOpenSourceCorpo' => 'Wil je bijdragen? Kom naar onze Discord en stuur ons een bericht!',
+			'comunidade.timeOutrosContribuidoresTitulo' => 'ANDERE BIJDRAGERS',
+			'comunidade.timeOutrosContribuidoresSubtitulo' => 'Mensen die in eerdere fasen hebben bijgedragen aan de bouw van Aresta.',
 			'comunidade.timeMantenedoresTitulo' => 'TOPO-BEHEERDERS & AUTEURS',
 			'comunidade.timeMantenedoresSubtitulo' => 'Routebouwers, auteurs en lokale klimverenigingen die de gebieden in Aresta in kaart brengen, behaken en onderhouden.',
 			'comunidade.timeMantenedoresReivindicar' => 'Ben jij auteur van een topo? Lees hoe je het officiële beheer claimt',
@@ -1432,6 +1432,8 @@ extension on TranslationsNl {
 			'feedback.hintDescricao' => 'Beschrijf het probleem of je idee...',
 			'feedback.avisoPublico' => 'Openbare feedback. Er worden geen privégegevens gedeeld.',
 			'feedback.enviarBtn' => 'Versturen',
+			'feedback.navegar' => 'Navigeren',
+			'feedback.desenhar' => 'Tekenen',
 			'feedback.recebidoObrigado' => 'Feedback ontvangen! Heel erg bedankt voor het helpen verbeteren van de app.',
 			'feedback.indisponivelSemAtestacao' => 'Automatische verificatie is niet beschikbaar op dit aangepaste Android-systeem. Stuur je melding via onze communitykanalen (WhatsApp of GitHub)!',
 			'home.configuracoesTooltip' => 'Instellingen',
@@ -1553,7 +1555,6 @@ extension on TranslationsNl {
 			'navegacao.inicio' => 'HOME',
 			'navegacao.explorar' => 'ONTDEKKEN',
 			'navegacao.meusCroquis' => 'TOPO\'S',
-			'navegacao.comunidade' => 'COMMUNITY',
 			'navegacao.perfil' => 'PROFIEL',
 			'navegacao.inicioCurto' => 'Home',
 			'navegacao.gps' => 'GPS',
@@ -1581,15 +1582,20 @@ extension on TranslationsNl {
 			'perfil.erroExcluirConta' => 'Account kan momenteel niet worden verwijderd.',
 			'perfil.dialogEditarTitulo' => 'Profiel bewerken',
 			'perfil.alterarFoto' => 'Profielfoto wijzigen',
+			'perfil.tirarFoto' => 'Foto maken',
+			'perfil.escolherGaleria' => 'Kies uit galerij',
+			'perfil.ajustarFotoTitulo' => 'Foto aanpassen',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.ajustarFotoDica' => 'Sleep en zoom om in de cirkel te plaatsen',
+			'perfil.confirmarFotoBtn' => 'Foto gebruiken',
 			'perfil.nomeAtletaLabel' => 'Naam van de klimmer',
 			'perfil.privacidadeTitulo' => 'Gegevens & Privacy',
 			'perfil.privacidadeCorpo' => 'Je logboek is privé. Graadstemmen, opmerkingen en waarschuwingen gebruiken alleen je openbare ID, zonder persoonlijke gegevens te tonen.',
 			'perfil.idPublicoLabel' => 'OPENBARE AUTEURS-ID (NANOID)',
 			'perfil.copiarIdTooltip' => 'Openbare ID kopiëren',
 			'perfil.sairPergunta' => 'Weet je zeker dat je wilt uitloggen?',
-			'perfil.sairCorpo' => 'Je persoonlijke logboek blijft veilig bewaard op dit toestel.',
+			'perfil.sairCorpo' => 'Je logboek en klimhistorie blijven veilig opgeslagen in je account en keren terug wanneer je opnieuw inlogt. Je offline topo\'s blijven beschikbaar op dit apparaat.',
 			'perfil.completarTitulo' => 'Profiel voltooien',
 			'perfil.avisoNomePublico' => 'Andere gebruikers kunnen deze naam zien bij je bijdragen, opmerkingen en stemmen.',
 			'perfil.usarAvatarPadrao' => 'Standaard Aresta-avatar gebruiken',
@@ -1628,6 +1634,9 @@ extension on TranslationsNl {
 			'perfil.carenciaSessaoExpirada' => 'Je sessie is verlopen. Log uit en log opnieuw in om de verwijdering te annuleren.',
 			'perfil.carenciaSemConexao' => 'Geen internetverbinding. Maak verbinding om te annuleren of log uit.',
 			'perfil.carenciaErroTecnico' => 'Kan verwijdering momenteel niet annuleren. Probeer het zo opnieuw.',
+			'perfil.secaoContaEscaladas' => 'ACCOUNT & BEKLIMMINGEN',
+			'perfil.secaoAplicativoComunidade' => 'APP & COMMUNITY',
+			'perfil.conviteLoginSubtitulo' => 'Synchroniseer je logboek in de cloud en doe mee met graadstemmen, meldingen en opmerkingen.',
 			'pico.compartilharTooltip' => 'Gebied delen',
 			'pico.excluirGuiaTooltip' => 'Gids verwijderen',
 			'pico.buscarBoulderTooltip' => 'Boulder zoeken',
@@ -1790,7 +1799,6 @@ extension on TranslationsNl {
 			'via.verNoCroquiInterativo' => 'BEKIJK OP INTERACTIEVE TOPO',
 			'via.compartilharTooltip' => 'Route delen',
 			'via.reportarAlertaTooltip' => 'Veiligheidswaarschuwing melden',
-			'via.entreParaReportarToast' => 'Log in bij Profiel om veiligheidswaarschuwingen te melden.',
 			'via.alertaRegistradoToast' => 'Veiligheidswaarschuwing opgeslagen!',
 			'via.comentarioAtualizadoToast' => 'Opmerking bijgewerkt!',
 			'via.comentarioExcluidoToast' => 'Opmerking verwijderd.',

@@ -12,10 +12,10 @@ Na exploração de guias (`Pico -> Setor -> Via -> Mapa -> Via`), empilhar rotas
 lib/navigation/
 ├── arvore/
 │   ├── no_navegacao.dart                - Classe base NavNode, rotuloAmigavel e obterCaminhoCurto()
-│   ├── nos_globais.dart                 - Nós globais (HomeNode, BrowseNode, MapaGlobalNode, MeusCroquisNode, ComunidadeNode, SettingsNode, LoginNode, PerfilNode, CadernetaNode, SobreTimeNode, EstatisticasClimaNode)
-│   ├── nos_pico.dart                    - Nós de escalada (PicoNode, SetoresNode, IndiceEscaladasNode, GrupoNode, SetorNode, ViaNode, RegrasPicoNode, ExplorarLocalNode, ComunidadePicoNode, ApoiePicoNode, GPSNode)
+│   ├── nos_globais.dart                 - Nós globais (HomeNode, BrowseNode, MapaGlobalNode, MeusCroquisNode, SettingsNode, LoginNode, PerfilNode, CadernetaNode, SobreTimeNode, EstatisticasClimaNode)
+│   ├── nos_pico.dart                    - Nós de escalada (PicoNode, SetoresNode, IndiceEscaladasNode, GrupoNode, SetorNode, ViaNode, RegrasPicoNode, ExplorarLocalNode, ComunidadePicoNode, ApoiePicoNode)
 │   ├── nos_modais.dart                  - Nós de modais e carrosséis (TextNode, MapasCarrosselNode, ControlesNode)
-│   ├── modelo_arvore_navegacao.dart     - Regras de transição, prevenção de ciclos, salto de Perfil deslogado e poda de nós
+│   ├── modelo_arvore_navegacao.dart     - Regras de transição, prevenção de ciclos e poda de nós
 │   └── navegador_arvore.dart            - Controlador ChangeNotifier (TreeNavigationController / NavegadorArvore)
 ├── arvore_navegacao.dart                - Reexportação dos módulos de arvore/
 ├── construtor_reativo_pagina.dart       - PageListenableBuilder (resolução de IDs para objetos Protobuf atuais)
@@ -48,9 +48,9 @@ lib/navigation/
 ## Componentes Principais
 
 - **`NavNode`**: Armazena somente identificadores em texto (`cragId`, `setorNome`, `escaladaNome`, `mapaCaminhoImagem`), sem reter instâncias Protobuf; `MapasCarrosselNode` inclui o caminho relativo completo da imagem em `toString()` e diferencia o contexto de via em `isSameNode` para preservar `ViaNode` intermediários na pilha.
-- **`ArvoreNavegacao` e `NavegadorArvore`**: Imutável no domínio e reativo na camada de apresentação. Calcula transições (`navegarPara`), retorno (`voltar`, saltando `PerfilNode` quando o usuário não está autenticado), retorno à raiz (`irParaRaiz`), poda de nós do Mapa Global clássico (`podarNosMapaGlobal`) e poda cirúrgica de entidades removidas (`podarNoInvalido`), além de avaliar interceptadores de saída vinculados ao nó proprietário (`registrarInterceptadorSaida`) em `goBack()`, `goHome()` e transições externas.
+- **`ArvoreNavegacao` e `NavegadorArvore`**: Imutável no domínio e reativo na camada de apresentação. Calcula transições (`navegarPara`), retorno natural um nível por vez (`voltar`), retorno à raiz (`irParaRaiz`), poda de nós do Mapa Global clássico (`podarNosMapaGlobal`) e poda cirúrgica de entidades removidas (`podarNoInvalido`), além de avaliar interceptadores de saída vinculados ao nó proprietário (`registrarInterceptadorSaida`) em `goBack()`, `goHome()` e transições externas.
 - **`PageListenableBuilder`**: Lê os IDs do `NavNode`, deduplica requisições concorrentes pós-frame de `getCroqui` por `cragId`, resolve `ViaNode` mesmo quando `setorNome` não é informado e injeta os objetos atuais de `DatasetRepository` na página, podando cirurgicamente apenas o nó inválido quando uma entidade deixa de existir.
-- **`TreeNavigationWrapper`**: Mantém as 4 abas base (`Início`, `Explorar`, `Comunidade` e `Perfil`) em um `IndexedStack` (pausando `TickerMode` e isolando foco via `ExcludeFocus` nas abas inativas ou cobertas para evitar restauração involuntária de campos de texto ao retornar), empilha `MeusCroquisNode` e subpáginas declarativamente em `Navigator(pages: ...)` preservando chaves únicas por `cragId` e trata o botão voltar do sistema via `PopScope`.
+- **`TreeNavigationWrapper`**: Mantém as 3 abas base (`Início`, `Explorar` e `Perfil` acessível com ou sem login) em um `IndexedStack` (pausando `TickerMode` e isolando foco via `ExcludeFocus` nas abas inativas ou cobertas para evitar restauração involuntária de campos de texto ao retornar), empilha `MeusCroquisNode` (com `origemEntrada` analítica) e subpáginas declarativamente em `Navigator(pages: ...)` preservando chaves únicas por `cragId` e trata o botão voltar do sistema via `PopScope`.
 
 ## Uso da API `AppNav`
 
@@ -68,7 +68,8 @@ AppNav.toVia(context, escalada: escalada, setor: setor);
 AppNav.toMapas(context, cragId: id, mapas: itens);
 AppNav.toMapaGlobal(context, picoIds: ids); // Ativo somente quando globoClimaBetaAtivo == false
 AppNav.toMeusCroquis(context);
-AppNav.abrirPerfilOuLogin(context);
+AppNav.toPerfil(context);
+AppNav.toLogin(context);
 AppNav.toSettings(context);
 
 // Voltar um nível (acionado por toque no BotaoVoltarComRetornoInicio)

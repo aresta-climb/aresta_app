@@ -25,7 +25,6 @@ void main() {
     AppLogger.instance = AppLoggerFake();
     remoteConfig = criarRemoteConfigRealTeste(
       whatsappCommunityUrl: 'https://chat.whatsapp.com/JmxWeLSmGTT66AREtrKyjA',
-      discordCommunityUrl: 'https://discord.gg/NT9uSKJWYs',
     ).servico;
   });
 
@@ -44,18 +43,6 @@ void main() {
           url: 'https://instagram.com/teste',
           rotulo: 'Instagram',
         ),
-        linkedin: const ItemCanalComunidade(
-          titulo: 'LINKEDIN TESTE',
-          subtitulo: 'Sub Linkedin',
-          url: 'https://linkedin.com/teste',
-          rotulo: 'LinkedIn',
-        ),
-        discord: const ItemCanalComunidade(
-          titulo: 'DISCORD TESTE',
-          subtitulo: 'Sub Discord',
-          url: 'https://discord.gg/teste',
-          rotulo: 'Discord',
-        ),
         github: const ItemCanalComunidade(
           titulo: 'GITHUB TESTE',
           subtitulo: 'Sub Github',
@@ -67,8 +54,6 @@ void main() {
       expect(vm.whatsapp.titulo, 'WHATSAPP TESTE');
       expect(vm.whatsapp.url, 'https://chat.whatsapp.com/teste');
       expect(vm.instagram.url, 'https://instagram.com/teste');
-      expect(vm.linkedin.url, 'https://linkedin.com/teste');
-      expect(vm.discord.url, 'https://discord.gg/teste');
       expect(vm.github.url, 'https://github.com/teste');
     });
 
@@ -76,9 +61,7 @@ void main() {
       final vm = ComunidadeViewModel.doServico(servico: remoteConfig);
 
       expect(vm.whatsapp.url, remoteConfig.whatsappCommunityUrl);
-      expect(vm.discord.url, remoteConfig.discordCommunityUrl);
       expect(vm.instagram.url, contains('instagram.com/arestaclimb'));
-      expect(vm.linkedin.url, contains('linkedin.com/company/arestaclimb'));
       expect(vm.github.url, contains('github.com/aresta-climb'));
     });
 
@@ -90,12 +73,6 @@ void main() {
 
       expect(await vm.instagram.executar(), isTrue);
       expect(mockLauncher.ultimaUrl, 'https://www.instagram.com/arestaclimb/');
-
-      expect(await vm.linkedin.executar(), isTrue);
-      expect(mockLauncher.ultimaUrl, 'https://www.linkedin.com/company/arestaclimb/');
-
-      expect(await vm.discord.executar(), isTrue);
-      expect(mockLauncher.ultimaUrl, remoteConfig.discordCommunityUrl);
 
       expect(await vm.github.executar(), isTrue);
       expect(mockLauncher.ultimaUrl, 'https://github.com/aresta-climb');

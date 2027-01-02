@@ -18,9 +18,11 @@ void main() {
       });
 
       expect(controller.currentNode, isA<HomeNode>());
+      expect(controller.arvore.noAtual, isA<HomeNode>());
 
       controller.navigateTo(BrowseNode(controller.currentNode));
       expect(controller.currentNode, isA<BrowseNode>());
+      expect(controller.arvore.noAtual, isA<BrowseNode>());
       expect(notificacoes, 1);
 
       controller.goBack();
@@ -71,24 +73,20 @@ void main() {
     });
 
     test(
-      'goBack pula PerfilNode intermediário quando o escalador não está autenticado e mantém quando autenticado',
+      'goBack preserva PerfilNode intermediário tanto desautenticado quanto autenticado (PMA-0014)',
       () {
-        var autenticado = false;
         final controller = TreeNavigationController(
           estadoInicial: const ArvoreNavegacao(
             noAtual: SettingsNode(PerfilNode(HomeNode())),
           ),
-          verificarUsuarioAutenticado: () => autenticado,
         );
 
         expect(controller.goBack(), isTrue);
-        expect(controller.currentNode, isA<HomeNode>());
-
-        autenticado = true;
-        controller.navigateTo(PerfilNode(controller.currentNode));
-        controller.navigateTo(SettingsNode(controller.currentNode));
-        expect(controller.goBack(), isTrue);
         expect(controller.currentNode, isA<PerfilNode>());
+
+        expect(controller.goBack(), isTrue);
+        expect(controller.currentNode, isA<HomeNode>());
+        expect(controller.goBack(), isFalse);
       },
     );
 
@@ -162,19 +160,67 @@ void main() {
         acaoProsseguirPendente!();
         expect(controller.currentNode, isA<HomeNode>());
 
-        // 4. Re-registrar e trocar de aba (navigateTo ComunidadeNode) também intercepta e conclui a ida para ComunidadeNode
+        // 4. Re-registrar e trocar de aba (navigateTo PerfilNode) também intercepta e conclui a ida para PerfilNode
         controller.navigateTo(picoA);
         controller.registrarInterceptadorSaida(picoA, (prosseguir) {
           acionamentos++;
           acaoProsseguirPendente = prosseguir;
           return true;
         });
-        controller.navigateTo(const ComunidadeNode(HomeNode()));
+        controller.navigateTo(const PerfilNode(HomeNode()));
         expect(acionamentos, equals(2));
         expect(controller.currentNode, isA<PicoNode>());
 
         acaoProsseguirPendente!();
-        expect(controller.currentNode, isA<ComunidadeNode>());
+        expect(controller.currentNode, isA<PerfilNode>());
+      },
+    );
+
+    test(
+      'removerInterceptadorSaida respeita identidade do interceptador e preserva interceptadores de outros nós',
+      () {
+        const picoA = PicoNode(cragId: 'pico_a', parent: HomeNode());
+        const picoB = PicoNode(cragId: 'pico_b', parent: picoA);
+        final controller = TreeNavigationController(
+          estadoInicial: const ArvoreNavegacao(noAtual: picoB),
+        );
+
+        var interceptouA = 0;
+        var interceptouB = 0;
+        bool callbackA(VoidCallback _) {
+          interceptouA++;
+          return true;
+        }
+
+        bool callbackB(VoidCallback _) {
+          interceptouB++;
+          return true;
+        }
+
+        bool callbackOutro(VoidCallback _) => true;
+
+        controller.registrarInterceptadorSaida(picoA, callbackA);
+        controller.registrarInterceptadorSaida(picoB, callbackB);
+
+        // Passar referência diferente não deve remover callbackA de picoA
+        controller.removerInterceptadorSaida(picoA, callbackOutro);
+        // Remover picoB sem informar callback deve remover apenas picoB e preservar picoA
+        controller.removerInterceptadorSaida(picoB);
+
+        // Voltar de picoB -> picoA não é mais interceptado (picoB foi removido)
+        expect(controller.goBack(), isTrue);
+        expect(controller.currentNode, equals(picoA));
+        expect(interceptouB, equals(0));
+
+        // Voltar de picoA -> HomeNode ainda é interceptado (callbackA preservado)
+        expect(controller.goBack(), isTrue);
+        expect(controller.currentNode, equals(picoA));
+        expect(interceptouA, equals(1));
+
+        // Remover passando a referência idêntica callbackA libera a saída
+        controller.removerInterceptadorSaida(picoA, callbackA);
+        expect(controller.goBack(), isTrue);
+        expect(controller.currentNode, isA<HomeNode>());
       },
     );
   });

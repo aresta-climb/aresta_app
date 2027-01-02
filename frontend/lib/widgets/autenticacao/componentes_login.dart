@@ -128,7 +128,8 @@ class BotaoProvedorOAuthLogin extends StatelessWidget {
         backgroundColor: cores.caveShadow,
         foregroundColor: cores.chalkWhite,
         side: BorderSide(color: cores.graniteEdge, width: 1.2),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+        minimumSize: const Size.fromHeight(52),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
         ),
@@ -161,45 +162,6 @@ class BotaoProvedorOAuthLogin extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// Divisor horizontal com rótulo centralizado entre login social e código por e-mail.
-class DivisorSecaoLogin extends StatelessWidget {
-  /// Texto exibido ao centro do divisor.
-  final String texto;
-
-  /// Cria uma instância de [DivisorSecaoLogin].
-  const DivisorSecaoLogin({
-    super.key,
-    required this.texto,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final cores = context.colors;
-    return Row(
-      children: [
-        Expanded(child: Divider(color: cores.graniteEdge, thickness: 1)),
-        Flexible(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Text(
-              texto,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: cores.ashGrey,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ),
-        Expanded(child: Divider(color: cores.graniteEdge, thickness: 1)),
-      ],
     );
   }
 }
@@ -497,108 +459,6 @@ class CartaoCodigoEmailLogin extends StatelessWidget {
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: cores.rustIron, width: 1.4),
-      ),
-    );
-  }
-}
-
-/// Botão declarativo da tela de login para abrir diretamente os croquis salvos offline sem conta.
-class BotaoAbrirCroquisOfflineLogin extends StatelessWidget {
-  /// Callback acionado ao escolher abrir os croquis salvos offline.
-  final VoidCallback aoPressionar;
-
-  /// Cria uma instância de [BotaoAbrirCroquisOfflineLogin].
-  const BotaoAbrirCroquisOfflineLogin({
-    super.key,
-    required this.aoPressionar,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final cores = context.colors;
-    return TextButton(
-      key: const Key('btn_abrir_croquis_offline_login'),
-      onPressed: aoPressionar,
-      style: TextButton.styleFrom(
-        foregroundColor: cores.ashGrey,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: cores.graniteEdge.withValues(alpha: 0.7)),
-        ),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.bookmark_outline,
-            size: 18,
-            color: cores.dryMoss,
-          ),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(
-              context.textos.auth.abrirCroquisOffline,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: cores.chalkWhite.withValues(alpha: 0.9),
-                fontSize: 13.5,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Botão declarativo da tela de login para abrir diretamente as configurações do aplicativo sem conta.
-class BotaoAbrirConfiguracoesLogin extends StatelessWidget {
-  /// Callback acionado ao escolher abrir as configurações do aplicativo.
-  final VoidCallback aoPressionar;
-
-  /// Cria uma instância de [BotaoAbrirConfiguracoesLogin].
-  const BotaoAbrirConfiguracoesLogin({
-    super.key,
-    required this.aoPressionar,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final cores = context.colors;
-    return TextButton(
-      key: const Key('btn_abrir_configuracoes_login'),
-      onPressed: aoPressionar,
-      style: TextButton.styleFrom(
-        foregroundColor: cores.ashGrey,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: cores.graniteEdge.withValues(alpha: 0.7)),
-        ),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.settings_outlined,
-            size: 18,
-            color: cores.dryMoss,
-          ),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(
-              context.textos.auth.abrirConfigApp,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: cores.chalkWhite.withValues(alpha: 0.9),
-                fontSize: 13.5,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

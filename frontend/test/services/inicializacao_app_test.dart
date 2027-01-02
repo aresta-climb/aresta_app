@@ -6,8 +6,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:app_links/app_links.dart';
 import 'package:app_links_platform_interface/app_links_platform_interface.dart';
-import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -1240,6 +1240,38 @@ void main() {
         final eventoBg = await opcoesBg.beforeSend?.call(SentryEvent(), Hint());
         expect(eventoBg?.tags?['git_sha'], equals('636793c9'));
         expect(eventoBg?.tags?['git_commit_data'], equals('2026-12-24'));
+      },
+    );
+
+    test(
+      'executarBootstrapAplicativo propaga emRoboLoja no ContextoBootstrapApp conforme canal nativo firebase.test.lab',
+      () async {
+        SharedPreferences.setMockInitialValues({
+          'accepted_legal_version': 0,
+          'cached_data_version': NetworkConstants.kDataVersion,
+        });
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(kCanalCicloVidaNativo, (call) async {
+          if (call.method == 'estaEmFirebaseTestLab') return true;
+          return null;
+        });
+
+        bool? emRoboLojaRecebido;
+        await executarBootstrapAplicativo(
+          configuracao: ConfiguracaoBootstrapApp(
+            workmanager: WorkmanagerFake(),
+            inicializarFirebase: () async {},
+            executarApp: (_) {},
+            dsnSentry: '',
+          ),
+          construirApp: (ctx) {
+            emRoboLojaRecebido = ctx.emRoboLoja;
+            ctx.syncDinamicoService.pararAgendamentoPeriodico();
+            return const SizedBox.shrink();
+          },
+        );
+
+        expect(emRoboLojaRecebido, isTrue);
       },
     );
   });

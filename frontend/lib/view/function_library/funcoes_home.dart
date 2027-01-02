@@ -42,7 +42,7 @@ int compararPicosPorProximidade(PicoProximo a, PicoProximo b) {
   if (aTemTempo != bTemTempo) {
     return aTemTempo ? -1 : 1;
   }
-  if (aTemTempo && bTemTempo) {
+  if (aTemTempo) {
     final cmpTempo = a.duracaoMinutos!.compareTo(b.duracaoMinutos!);
     if (cmpTempo != 0) return cmpTempo;
   }
@@ -295,6 +295,7 @@ Widget buildHomeBody(
                 builder: (context, _) {
                   return SecaoCroquisSalvosHome(
                     croquisSalvos: viewModel.croquisSalvos,
+                    downloadingCrags: viewModel.downloadingCrags,
                     aoAbrirCroqui: (id) => acionarAberturaPicoHome(
                       context,
                       viewModel,

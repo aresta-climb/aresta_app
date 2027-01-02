@@ -53,29 +53,23 @@ void main() {
       expect(IdiomaApp.japones.locale, const Locale('ja', 'JP'));
     });
 
-    test('localeFeedbackCompativel mapeia os 7 idiomas suportados nativamente e faz fallback para en em it/nl', () {
-      for (final suportado in const [
-        IdiomaApp.portugues,
-        IdiomaApp.ingles,
-        IdiomaApp.espanhol,
-        IdiomaApp.frances,
-        IdiomaApp.alemao,
-        IdiomaApp.japones,
-        IdiomaApp.arabe,
-      ]) {
-        expect(
-          suportado.localeFeedbackCompativel,
-          Locale(suportado.codigoIso),
-        );
+    test('mantém paridade integral de codigoBase, codigoBcp47, nomeAutonimo e ehRtl contra catalogoIdiomasOficiaisAresta', () {
+      expect(IdiomaApp.values.length, catalogoIdiomasOficiaisAresta.length);
+      for (var i = 0; i < catalogoIdiomasOficiaisAresta.length; i++) {
+        final app = IdiomaApp.values[i];
+        final canonico = catalogoIdiomasOficiaisAresta[i];
+        expect(app.codigoIso, equals(canonico.codigoBase));
+        expect(app.codigoBcp47, equals(canonico.codigoBcp47));
+        expect(app.nomeAutonimo, equals(canonico.nomeAutonimo));
+        expect(app.ehRtl, equals(canonico.ehRtl));
       }
-      expect(IdiomaApp.italiano.localeFeedbackCompativel, const Locale('en'));
-      expect(IdiomaApp.holandes.localeFeedbackCompativel, const Locale('en'));
     });
 
     test('normalizarTagBcp47 e tentarDeCodigoIso aplicam negociação hierárquica BCP 47', () {
       expect(IdiomaApp.normalizarTagBcp47('pt_br'), 'pt-BR');
       expect(IdiomaApp.normalizarTagBcp47('zh_HANS_cn_xprivate'), 'zh-Hans-CN-xprivate');
       expect(IdiomaApp.normalizarTagBcp47('es-419'), 'es-419');
+      expect(IdiomaApp.normalizarTagBcp47('zh-YUE-hk'), 'zh-yue-HK');
       expect(IdiomaApp.normalizarTagBcp47('---'), '');
       expect(IdiomaApp.normalizarTagBcp47(null), '');
 

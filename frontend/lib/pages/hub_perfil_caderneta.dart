@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:flutter/material.dart';
+import '../data/modelos/origem_foto_perfil.dart';
 import '../i18n/generated/strings.g.dart';
 import '../idioma/controlador_idioma_app.dart';
 import '../navigation/funcoes_navegacao.dart';
@@ -9,27 +10,40 @@ import '../theme/cores_app.dart';
 import '../utils/formatador_data_exclusao.dart';
 import '../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../view/function_library/funcoes_hub_perfil_caderneta.dart';
+import '../view/view_models/comunidade_view_model.dart';
 import '../view/view_models/hub_perfil_caderneta_view_model.dart';
 import '../widgets/navegacao/botao_voltar_com_retorno_inicio.dart';
 import '../widgets/perfil/dialogos_hub_perfil.dart';
+import '../widgets/perfil/seletor_origem_foto_perfil.dart';
 import 'excluir_conta.dart';
+import 'recorte_foto_perfil.dart';
 
-/// Página central do Hub de Perfil do Escalador e Caderneta Esportiva.
+/// Página central do Hub de Perfil do Escalador, Caderneta e Comunidade (`PMA-0014`).
 ///
-/// Implementada como interface gráfica declarativa (Dumb UI), conectando as
-/// interações visuais e de navegação ao estado e aos comandos do [HubPerfilCadernetaViewModel].
+/// Implementada como interface gráfica declarativa (Dumb UI) organizada em duas seções
+/// (`Conta e Escaladas` e `Aplicativo e Comunidade`), operando 100% offline com ou sem login
+/// e delegando estado e comandos a [HubPerfilCadernetaViewModel] e [ComunidadeViewModel].
 class HubPerfilCadernetaPage extends StatefulWidget {
-  /// ViewModel injetado externamente (cujo ciclo de vida pertence ao chamador).
+  /// ViewModel de perfil/caderneta injetado externamente (ciclo de vida do chamador).
   final HubPerfilCadernetaViewModel? viewModel;
 
-  /// Fábrica opcional para criação tardia do ViewModel em [State.initState],
+  /// Fábrica opcional para criação tardia de [HubPerfilCadernetaViewModel] em [State.initState],
   /// cujo ciclo de vida passa a ser gerenciado e descartado por esta página.
   final HubPerfilCadernetaViewModel Function()? construtorViewModel;
+
+  /// ViewModel de links da comunidade injetado externamente (ciclo de vida do chamador).
+  final ComunidadeViewModel? comunidadeViewModel;
+
+  /// Fábrica opcional para criação tardia de [ComunidadeViewModel] em [State.initState],
+  /// cujo ciclo de vida passa a ser gerenciado e descartado por esta página.
+  final ComunidadeViewModel Function()? construtorComunidadeViewModel;
 
   const HubPerfilCadernetaPage({
     super.key,
     this.viewModel,
     this.construtorViewModel,
+    this.comunidadeViewModel,
+    this.construtorComunidadeViewModel,
   });
 
   @override
@@ -37,21 +51,17 @@ class HubPerfilCadernetaPage extends StatefulWidget {
 }
 
 class _HubPerfilCadernetaPageState extends State<HubPerfilCadernetaPage> {
-  late final HubPerfilCadernetaViewModel _viewModel;
-  bool _gerenciaCicloVida = false;
+  late HubPerfilCadernetaViewModel _viewModel;
+  bool _gerenciaCicloVidaPerfil = false;
+  late ComunidadeViewModel _comunidadeViewModel;
+  bool _gerenciaCicloVidaComunidade = false;
   bool _onboardingEmAndamento = false;
 
   @override
   void initState() {
     super.initState();
-    if (widget.viewModel != null) {
-      _viewModel = widget.viewModel!;
-    } else {
-      _viewModel =
-          widget.construtorViewModel?.call() ??
-          HubPerfilCadernetaViewModel.comCatalogo();
-      _gerenciaCicloVida = true;
-    }
+    _vincularViewModelPerfil();
+    _vincularViewModelComunidade();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _viewModel.perfil.precisaCompletarPerfil) {
         _concluirOnboardingPendente();
@@ -59,10 +69,54 @@ class _HubPerfilCadernetaPageState extends State<HubPerfilCadernetaPage> {
     });
   }
 
+  void _vincularViewModelPerfil() {
+    if (widget.viewModel != null) {
+      _viewModel = widget.viewModel!;
+      _gerenciaCicloVidaPerfil = false;
+    } else {
+      _viewModel =
+          widget.construtorViewModel?.call() ??
+          HubPerfilCadernetaViewModel.comCatalogo();
+      _gerenciaCicloVidaPerfil = true;
+    }
+  }
+
+  void _vincularViewModelComunidade() {
+    if (widget.comunidadeViewModel != null) {
+      _comunidadeViewModel = widget.comunidadeViewModel!;
+      _gerenciaCicloVidaComunidade = false;
+    } else {
+      _comunidadeViewModel =
+          widget.construtorComunidadeViewModel?.call() ??
+          ComunidadeViewModel.doServico();
+      _gerenciaCicloVidaComunidade = true;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant HubPerfilCadernetaPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.viewModel != oldWidget.viewModel) {
+      if (_gerenciaCicloVidaPerfil) {
+        _viewModel.dispose();
+      }
+      _vincularViewModelPerfil();
+    }
+    if (widget.comunidadeViewModel != oldWidget.comunidadeViewModel) {
+      if (_gerenciaCicloVidaComunidade) {
+        _comunidadeViewModel.dispose();
+      }
+      _vincularViewModelComunidade();
+    }
+  }
+
   @override
   void dispose() {
-    if (_gerenciaCicloVida) {
+    if (_gerenciaCicloVidaPerfil) {
       _viewModel.dispose();
+    }
+    if (_gerenciaCicloVidaComunidade) {
+      _comunidadeViewModel.dispose();
     }
     super.dispose();
   }
@@ -78,7 +132,7 @@ class _HubPerfilCadernetaPageState extends State<HubPerfilCadernetaPage> {
         fotoUrlAtual: atual.fotoUrl,
         clubeAtual: atual.clubeAssociacao,
         modoOnboardingPrimeiroLogin: true,
-        aoSelecionarNovaFoto: _viewModel.selecionarFotoParaPrevia,
+        aoSelecionarNovaFoto: _selecionarERecortarFoto,
       );
       if (resultado != null) {
         await _viewModel.salvarEdicaoPerfil(resultado);
@@ -93,7 +147,7 @@ class _HubPerfilCadernetaPageState extends State<HubPerfilCadernetaPage> {
     }
   }
 
-  Future<void> _abrirDadosPrivacidade(BuildContext context) async {
+  Future<void> _abrirDadosPrivacidade() async {
     var copiou = false;
     var solicitouExclusao = false;
     await exibirModalDadosPrivacidade(
@@ -103,11 +157,9 @@ class _HubPerfilCadernetaPageState extends State<HubPerfilCadernetaPage> {
         await _viewModel.copiarIdPublico();
         copiou = true;
       },
-      aoSolicitarExclusaoConta: _viewModel.estaAutenticado
-          ? () => solicitouExclusao = true
-          : null,
+      aoSolicitarExclusaoConta: () => solicitouExclusao = true,
     );
-    if (!context.mounted) return;
+    if (!mounted) return;
     if (copiou) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -117,21 +169,21 @@ class _HubPerfilCadernetaPageState extends State<HubPerfilCadernetaPage> {
       );
     }
     if (solicitouExclusao) {
-      await _confirmarExclusaoConta(context);
+      await _confirmarExclusaoConta();
     }
   }
 
-  Future<void> _confirmarSaida(BuildContext context) async {
+  Future<void> _confirmarSaida() async {
     final confirmou = await exibirDialogoConfirmarSaida(context);
     if (confirmou == true) {
       await _viewModel.encerrarSessao();
-      if (context.mounted) {
+      if (mounted) {
         AppNav.back(context);
       }
     }
   }
 
-  Future<void> _confirmarExclusaoConta(BuildContext context) async {
+  Future<void> _confirmarExclusaoConta() async {
     DateTime? dataConfirmada;
     final agendou = await abrirPaginaExcluirConta(
       context,
@@ -145,7 +197,7 @@ class _HubPerfilCadernetaPageState extends State<HubPerfilCadernetaPage> {
         return _viewModel.mensagemErroExclusao ?? t.perfil.erroExcluirConta;
       },
     );
-    if (agendou == true && context.mounted) {
+    if (agendou == true && mounted) {
       final messenger = ScaffoldMessenger.maybeOf(context);
       final idioma = context.idiomaApp;
       if (dataConfirmada != null && messenger != null) {
@@ -166,14 +218,22 @@ class _HubPerfilCadernetaPageState extends State<HubPerfilCadernetaPage> {
     }
   }
 
-  Future<void> _editarPerfil(BuildContext context) async {
+  Future<String?> _selecionarERecortarFoto({OrigemFotoPerfil? origemDireta}) =>
+      selecionarERecortarFotoPerfil(
+        context,
+        capturarImagem: _viewModel.capturarImagemFoto,
+        converterParaDataUri: _viewModel.converterFotoRecortadaParaDataUri,
+        origemDireta: origemDireta,
+      );
+
+  Future<void> _editarPerfil() async {
     final atual = _viewModel.perfil;
     final resultado = await exibirDialogoEditarPerfil(
       context,
       nomeAtual: atual.autorNomePublico,
       fotoUrlAtual: atual.fotoUrl,
       clubeAtual: atual.clubeAssociacao,
-      aoSelecionarNovaFoto: _viewModel.selecionarFotoParaPrevia,
+      aoSelecionarNovaFoto: _selecionarERecortarFoto,
     );
 
     if (resultado != null) {
@@ -181,18 +241,48 @@ class _HubPerfilCadernetaPageState extends State<HubPerfilCadernetaPage> {
     }
   }
 
+  Future<void> _acionarFotoPerfil() async {
+    final possuiFotoPersonalizada =
+        _viewModel.fotoUrl != null && _viewModel.fotoUrl!.trim().isNotEmpty;
+    final acao = await exibirFolhaOrigemFotoPerfil(
+      context,
+      exibirRemoverFoto: possuiFotoPersonalizada,
+    );
+    if (acao == null || !mounted) {
+      return;
+    }
+    if (acao == AcaoFotoPerfil.remover) {
+      await _viewModel.removerFotoPerfil();
+      return;
+    }
+    final dataUri = await _selecionarERecortarFoto(
+      origemDireta: acao.origemCaptura,
+    );
+    if (dataUri != null && dataUri.isNotEmpty) {
+      await _viewModel.atualizarFotoPerfil(dataUri);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: _viewModel,
+      listenable: Listenable.merge([
+        _viewModel,
+        _comunidadeViewModel,
+        ControladorIdiomaApp.instancia.notificadorIdioma,
+      ]),
       builder: (context, _) {
         final cores = context.colors;
+        final autenticado = _viewModel.estaAutenticado;
 
         return Scaffold(
           backgroundColor: cores.deepBasalt,
           body: SafeArea(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: 20,
+                vertical: 16,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -208,35 +298,55 @@ class _HubPerfilCadernetaPageState extends State<HubPerfilCadernetaPage> {
                       buildFeedbackButton(context, color: cores.chalkWhite),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  buildCabecalhoHubPerfil(
-                    nome: _viewModel.nomeAtleta,
-                    funcao: _viewModel.funcaoAtleta,
-                    avatarUrl: _viewModel.fotoUrl,
-                    onEditarPerfil: () => _editarPerfil(context),
-                    onAlterarFoto: _viewModel.selecionarEAtualizarFoto,
+                  const SizedBox(height: 12),
+                  buildRotuloSecaoHubPerfil(
+                    context.textos.perfil.secaoContaEscaladas,
+                    key: const Key('cabecalho_secao_conta_escaladas'),
                   ),
-                  const SizedBox(height: 24),
-                  buildBarraMetricasHub(
-                    totalCadenas: _viewModel.totalCadenas,
-                    totalTentativas: _viewModel.totalTentativas,
-                    totalPicos: _viewModel.totalPicos,
-                    totalVias: _viewModel.totalVias,
-                  ),
-                  const SizedBox(height: 28),
-                  buildMenuOpcoesHub(
-                    onEntrarNaConta: _viewModel.estaAutenticado
-                        ? null
-                        : () => AppNav.toLogin(context),
-                    onAbrirCaderneta: () => AppNav.toCaderneta(context),
+                  if (autenticado) ...[
+                    const SizedBox(height: 4),
+                    buildCabecalhoHubPerfil(
+                      nome: _viewModel.nomeAtleta,
+                      funcao: _viewModel.funcaoAtleta,
+                      avatarUrl: _viewModel.fotoUrl,
+                      onEditarPerfil: _editarPerfil,
+                      onAlterarFoto: _acionarFotoPerfil,
+                    ),
+                    const SizedBox(height: 24),
+                    buildBarraMetricasHub(
+                      totalCadenas: _viewModel.totalCadenas,
+                      totalTentativas: _viewModel.totalTentativas,
+                      totalPicos: _viewModel.totalPicos,
+                      totalVias: _viewModel.totalVias,
+                    ),
+                    const SizedBox(height: 24),
+                  ] else ...[
+                    buildCartaoConviteLoginPerfil(
+                      onEntrarNaConta: () => AppNav.toLogin(context),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  buildSecaoContaEscaladasHub(
+                    onAbrirCaderneta: autenticado
+                        ? () => AppNav.toCaderneta(context)
+                        : null,
                     atalhoCroquisOffline: (
                       rotulo: _viewModel.rotuloMenuCroquisOffline,
                       aoAbrir: () => AppNav.toMeusCroquis(context),
                     ),
+                    onAbrirDadosPrivacidade: autenticado
+                        ? _abrirDadosPrivacidade
+                        : null,
+                    onConfirmarSaida: autenticado ? _confirmarSaida : null,
+                  ),
+                  const SizedBox(height: 28),
+                  buildRotuloSecaoHubPerfil(
+                    context.textos.perfil.secaoAplicativoComunidade,
+                    key: const Key('cabecalho_secao_aplicativo_comunidade'),
+                  ),
+                  buildSecaoAplicativoComunidadeHub(
+                    comunidadeViewModel: _comunidadeViewModel,
                     onAbrirConfiguracoes: () => AppNav.toSettings(context),
-                    onAbrirDadosPrivacidade: () =>
-                        _abrirDadosPrivacidade(context),
-                    onConfirmarSaida: () => _confirmarSaida(context),
                   ),
                   const SizedBox(height: 32),
                 ],

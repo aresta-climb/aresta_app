@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../idioma/controlador_idioma_app.dart';
 import '../theme/cores_app.dart';
+import '../view/function_library/biblioteca_funcoes_comuns.dart';
 import 'bottom_sheets/cabecalho_modal_aresta.dart';
 
 /// Assinatura injetável para abertura de URIs externas (compatível com [launchUrl]).
@@ -127,6 +128,13 @@ class FolhaEstimativaViagemPico extends StatelessWidget {
               ),
               chaveBotaoFechar:
                   const Key('btn_fechar_topo_folha_estimativa_viagem'),
+              acoes: [
+                buildFeedbackButton(
+                  context,
+                  color: cores.ashGrey,
+                  forcarModoNeutroApp: true,
+                ),
+              ],
               padding: EdgeInsets.zero,
               estiloTitulo: const TextStyle(
                 color: Colors.white,
@@ -182,9 +190,9 @@ class FolhaEstimativaViagemPico extends StatelessWidget {
                     ),
                   ),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
+                    foregroundColor: cores.chalkWhite,
                     side: BorderSide(color: cores.graniteEdge),
-                    backgroundColor: cores.darkPine,
+                    backgroundColor: cores.deepBasalt,
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -240,7 +248,7 @@ class _BlocoMetricaViagem extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: cores.darkPine,
+        color: cores.deepBasalt,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: cores.graniteEdge),
       ),

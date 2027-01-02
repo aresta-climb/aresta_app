@@ -4,6 +4,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/aresta_api/openapi/generated/dart/identidade_perfil.dart';
 import 'package:frontend/services/autenticacao/autenticador_nativo.dart';
 import 'package:frontend/services/autenticacao/cliente_supabase_autenticacao.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
@@ -109,24 +110,56 @@ void main() {
       await cliente.solicitarCodigoOtpEmail(
         email: '  atleta@aresta.com  ',
         anonKey: anonKey,
+        idiomaPreferido: 'ja',
       );
       final reqOtp = requisicoes.first;
-      expect(reqOtp.url.toString(), equals('$urlBase/auth/v1/otp'));
+      expect(reqOtp.url.origin + reqOtp.url.path, equals('$urlBase/auth/v1/otp'));
+      expect(
+        reqOtp.url.queryParameters['redirect_to'],
+        equals(urlRedirectOtpApp),
+      );
       expect(reqOtp.headers['apikey'], equals(anonKey));
       expect(reqOtp.headers.containsKey('Authorization'), isFalse);
       expect(
         jsonDecode(reqOtp.body),
-        equals({'email': 'atleta@aresta.com', 'create_user': true}),
+        equals({
+          'email': 'atleta@aresta.com',
+          'create_user': true,
+          'data': {'idioma_preferido': 'ja'},
+        }),
+      );
+
+      // Fail-Fast: rejeita idiomaPreferido vazio ou malformado antes de disparar rede
+      await expectLater(
+        () => cliente.solicitarCodigoOtpEmail(
+          email: 'atleta@aresta.com',
+          anonKey: anonKey,
+          idiomaPreferido: '   ',
+        ),
+        throwsArgumentError,
+      );
+      await expectLater(
+        () => cliente.solicitarCodigoOtpEmail(
+          email: 'atleta@aresta.com',
+          anonKey: anonKey,
+          idiomaPreferido: 'idioma-invalido-123',
+        ),
+        throwsArgumentError,
       );
 
       const anonJwtLegado = 'eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiYW5vbiJ9.assinatura';
       await cliente.solicitarCodigoOtpEmail(
         email: 'atleta@aresta.com',
         anonKey: anonJwtLegado,
+        idiomaPreferido: 'pt-BR',
       );
       expect(
         requisicoes.last.headers['Authorization'],
         equals('Bearer $anonJwtLegado'),
+      );
+      expect(
+        jsonDecode(requisicoes.last.body)['data'],
+        equals({'idioma_preferido': 'pt-BR'}),
       );
 
       // Cooldown OTP -> ehErroUsuario = true, codigoStatusHttp = 429 e segundosCooldownServidor = 25
@@ -134,6 +167,7 @@ void main() {
         () => cliente.solicitarCodigoOtpEmail(
           email: 'cooldown@aresta.com',
           anonKey: anonKey,
+          idiomaPreferido: 'en',
         ),
         throwsA(
           isA<ExcecaoAutenticacao>()
@@ -156,6 +190,7 @@ void main() {
         () => cliente.solicitarCodigoOtpEmail(
           email: 'desabilitado@aresta.com',
           anonKey: anonKey,
+          idiomaPreferido: 'en',
         ),
         throwsA(
           isA<ExcecaoAutenticacao>()
@@ -842,5 +877,85 @@ void main() {
       expect(uriRecebida?.path, equals('/auth/v1/logout'));
       expect(uriRecebida?.queryParameters['scope'], equals('local'));
     });
+
+    test(
+      'não envia Authorization Bearer para chaves não-JWT parciais e rejeita HTTP 300 nos endpoints de autenticação',
+      () async {
+        final cabecalhosRecebidos = <Map<String, String>>[];
+        var statusParaRetornar = 200;
+        final cliente = ClienteSupabaseAutenticacao(
+          obterUrlSupabase: () => urlBase,
+          clienteHttp: ClienteHttpAresta.paraTestes(
+            ClienteHttpFake.comRequisicao((req) async {
+              cabecalhosRecebidos.add(Map<String, String>.from(req.headers));
+              return http.Response('{"msg":"redirect"}', statusParaRetornar);
+            }),
+          ),
+        );
+
+        // Chave que começa com eyJ mas sem 3 partes, e chave com 3 partes sem prefixo eyJ -> sem Authorization
+        await cliente.solicitarCodigoOtpEmail(
+          email: 'a@b.com',
+          anonKey: 'eyJsemtrespartes',
+          idiomaPreferido: 'pt-BR',
+        );
+        await cliente.solicitarCodigoOtpEmail(
+          email: 'a@b.com',
+          anonKey: 'nao.eh.jwt',
+          idiomaPreferido: 'pt-BR',
+        );
+        expect(cabecalhosRecebidos[0].containsKey('Authorization'), isFalse);
+        expect(cabecalhosRecebidos[1].containsKey('Authorization'), isFalse);
+
+        // Fronteira exata HTTP 300 deve ser tratada como erro em todos os endpoints GoTrue
+        statusParaRetornar = 300;
+        await expectLater(
+          () => cliente.solicitarCodigoOtpEmail(
+            email: 'a@b.com',
+            anonKey: anonKey,
+            idiomaPreferido: 'pt-BR',
+          ),
+          throwsA(
+            isA<ExcecaoAutenticacao>()
+                .having((e) => e.codigoStatusHttp, 'status', 300),
+          ),
+        );
+        await expectLater(
+          () => cliente.verificarCodigoOtpEmail(
+            email: 'a@b.com',
+            codigo: '123456',
+            autorIdPublicoLocal: idPublicoLocal,
+            anonKey: anonKey,
+          ),
+          throwsA(
+            isA<ExcecaoAutenticacao>()
+                .having((e) => e.codigoStatusHttp, 'status', 300),
+          ),
+        );
+        await expectLater(
+          () => cliente.autenticarComIdToken(
+            provedor: 'google',
+            idToken: 'id-tok',
+            autorIdPublicoLocal: idPublicoLocal,
+            anonKey: anonKey,
+          ),
+          throwsA(
+            isA<ExcecaoAutenticacao>()
+                .having((e) => e.codigoStatusHttp, 'status', 300),
+          ),
+        );
+        await expectLater(
+          () => cliente.renovarSessaoComRefreshToken(
+            refreshToken: 'ref-tok',
+            autorIdPublicoLocal: idPublicoLocal,
+            anonKey: anonKey,
+          ),
+          throwsA(
+            isA<ExcecaoAutenticacao>()
+                .having((e) => e.codigoStatusHttp, 'status', 300),
+          ),
+        );
+      },
+    );
   });
 }

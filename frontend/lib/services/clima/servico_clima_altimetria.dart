@@ -428,6 +428,8 @@ class ServicoClimaAltimetria extends ChangeNotifier {
       AppLogger.instance.logAviso(
         '[ServicoClimaAltimetria] Observabilidade degradada no snapshot ${geradoEmUtc.toIso8601String()} '
         '(radarIndisponivel=${obs.radarIndisponivel}, idadeMin=${obs.idadeDados.inMinutes}).',
+        origem: 'clima',
+        acao: 'observabilidade_degradada',
       );
     }
   }

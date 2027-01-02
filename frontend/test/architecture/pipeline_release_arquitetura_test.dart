@@ -4,6 +4,8 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../tool/release_tools/validador_lojas_e_release_notes.dart';
+
 void main() {
   group('Arquitetura Transacional dos Workflows de Release', () {
     test(
@@ -15,7 +17,12 @@ void main() {
 
         expect(yaml, contains('publicar_nas_lojas:'));
         expect(yaml, contains('build_e_smoke_android:'));
-        expect(yaml, contains('build_e_smoke_ios:'));
+        expect(yaml, contains('smoke_ios:'));
+        expect(yaml, contains('build_ipa_ios:'));
+        expect(yaml, contains('build_ipa_ios_fallback:'));
+        expect(yaml, contains('vars.RUNNER_IOS_FALLBACK_PAGO'));
+        expect(yaml, contains("needs.build_ipa_ios.result == 'cancelled'"));
+        expect(yaml, contains('!cancelled()'));
         expect(yaml, contains('cortar_versao:'));
         expect(yaml, contains('publicar_android:'));
         expect(yaml, contains('publicar_ios:'));
@@ -28,6 +35,45 @@ void main() {
           lessThan(blocoCortar.indexOf('calcular_proximo_dev.dart')),
           reason:
               'cortar_versao DEVE executar flutter pub get após aplicar o pubspec candidato e antes de capturar stdout de dart run calcular_proximo_dev.dart.',
+        );
+
+        final blocoPublicarAndroid =
+            yaml.split('publicar_android:').last.split('publicar_ios:').first;
+        final blocoPublicarIos =
+            yaml.split('publicar_ios:').last.split('submit_ios_review:').first;
+        final blocoSubmitIosReview = yaml.split('submit_ios_review:').last;
+
+        for (final entrada in <MapEntry<String, String>>[
+          MapEntry('publicar_android', blocoPublicarAndroid),
+          MapEntry('publicar_ios', blocoPublicarIos),
+          MapEntry('submit_ios_review', blocoSubmitIosReview),
+        ]) {
+          expect(
+            entrada.value,
+            contains('always() &&'),
+            reason:
+                '${entrada.key} depende transitivamente de build_ipa_ios_fallback (skipped quando xcode-27 passa) e DEVE usar always() para o GitHub Actions não pular a publicação silenciosamente.',
+          );
+          expect(
+            entrada.value,
+            contains('!cancelled() &&'),
+            reason:
+                '${entrada.key} com always() DEVE guardar execução com !cancelled().',
+          );
+          expect(
+            entrada.value,
+            contains("needs.cortar_versao.result == 'success'"),
+            reason:
+                '${entrada.key} com always() DEVE exigir explicitamente needs.cortar_versao.result == \'success\'.',
+          );
+        }
+        expect(
+          blocoPublicarAndroid,
+          contains("needs.build_e_smoke_android.result == 'success'"),
+        );
+        expect(
+          blocoSubmitIosReview,
+          contains("needs.publicar_ios.result == 'success'"),
         );
 
         final antesDoBuild = yaml.split('build_e_smoke_android:').first;
@@ -69,21 +115,74 @@ void main() {
           reason: 'O job publicar do Android não deve recompilar o AAB.',
         );
 
+        final blocoCompilarIpaIos =
+            iosYaml.split('smoke_simulador:').first;
+        final blocoSmokeIos =
+            iosYaml.split('smoke_simulador:').last.split('publicar:').first;
+        final blocoPublicarIos = iosYaml.split('publicar:').last;
+
         expect(iosYaml, contains('ios-staging-archive.tar.gz'));
         expect(
           iosYaml,
-          contains('runs-on: xcode-27'),
+          contains('runner_ios:'),
+          reason:
+              'build_ios.yml deve aceitar runner_ios (padrão xcode-27) para permitir fallback automático para runner pago em caso de timeout de fila.',
+        );
+        expect(
+          blocoCompilarIpaIos,
+          contains("default: 'xcode-27'"),
           reason:
               'Apple ITMS-90725 exige compilação com iOS 27 SDK ou superior (disponível no runner GA xcode-27 do GitHub Actions).',
         );
+        expect(
+          blocoCompilarIpaIos,
+          contains('runs-on: \${{ inputs.runner_ios }}'),
+        );
+        expect(
+          blocoCompilarIpaIos,
+          contains('--plataforma ios-ipa'),
+          reason:
+              'O job compilar_ipa deve auditar pureza binária, codesign e otool do IPA antes de empacotar staging.',
+        );
+        expect(
+          blocoCompilarIpaIos.contains('--simulator'),
+          isFalse,
+          reason:
+              'O job compilar_ipa (xcode-27) não deve gastar tempo compilando/executando Simulator; isso pertence ao job paralelo smoke_simulador em macos-26.',
+        );
+        expect(
+          blocoSmokeIos,
+          contains('runs-on: macos-26'),
+          reason:
+              'O Smoke Test no iOS Simulator deve rodar em paralelo no pool amplo macos-26 sem disputar xcode-27.',
+        );
+        expect(blocoSmokeIos, contains('--simulator'));
+        expect(blocoSmokeIos, contains('--plataforma ios-simulador'));
+        expect(
+          blocoPublicarIos,
+          contains('runs-on: macos-26'),
+          reason:
+              'O job publicar do iOS apenas envia símbolos e o IPA já compilado; deve usar macos-26 para evitar dupla disputa pelo pool restrito xcode-27.',
+        );
+        expect(
+          blocoPublicarIos.contains('runs-on: xcode-27'),
+          isFalse,
+          reason:
+              'O job publicar do iOS não deve depender do pool xcode-27.',
+        );
+        expect(
+          blocoPublicarIos.contains("xcode-version: '^27.0.0'"),
+          isFalse,
+          reason:
+              'O job publicar do iOS não compila com Xcode 27 e não deve exigir setup-xcode ^27.0.0.',
+        );
         expect(iosYaml.contains('runs-on: macos-latest'), isFalse);
-        expect(iosYaml, contains("xcode-version: '^27.0.0'"));
-        expect(iosYaml, contains('DTSDKName'));
+        expect(blocoCompilarIpaIos, contains("xcode-version: '^27.0.0'"));
+        expect(blocoCompilarIpaIos, contains('DTSDKName'));
         expect(iosYaml.contains('HABILITAR_PERFIL'), isFalse);
         expect(iosYaml, contains('smoke_test_pacote.dart'));
-        expect(iosYaml, contains('--simulator'));
         expect(
-          iosYaml.split('publicar:').last.contains('flutter build'),
+          blocoPublicarIos.contains('flutter build'),
           isFalse,
           reason: 'O job publicar do iOS não deve recompilar o IPA.',
         );
@@ -188,10 +287,22 @@ void main() {
           '../.github/workflows/smoke-pos-build-recorrente.yml',
         ).readAsStringSync();
         expect(smokeYaml, contains('schedule:'));
+        expect(
+          smokeYaml.contains('cron: "0 '),
+          isFalse,
+          reason:
+              'O agendamento do smoke recorrente deve evitar o minuto :00 UTC (pico global de fila em runners macOS).',
+        );
         expect(smokeYaml, contains('LIMITE_7_DIAS=604800'));
         expect(smokeYaml, contains('salvar_artefatos_staging: false'));
         expect(smokeYaml, contains('./.github/workflows/build_android.yml'));
         expect(smokeYaml, contains('./.github/workflows/build_ios.yml'));
+        expect(
+          smokeYaml,
+          contains("etapa: 'smoke_simulador'"),
+          reason:
+              'O smoke recorrente iOS deve rodar em etapa smoke_simulador (macos-26) sem disputar o pool xcode-27.',
+        );
 
         final mutacaoYaml = File(
           '../.github/workflows/auditoria-mutacao-recorrente.yml',
@@ -202,6 +313,120 @@ void main() {
         expect(mutacaoYaml, contains('--base-sha'));
         expect(mutacaoYaml, contains('--limite-mutantes 15'));
         expect(mutacaoYaml, contains('timeout-minutes: 60'));
+      },
+    );
+
+    test(
+      'fichas de loja em lojas/metadados (9 idiomas), pr-code-validator, release_notes JSON estrito, Fastfile, Gemfile e sincronizar_fichas_lojas.yml cumprem PMA-0055',
+      () {
+        // 1. Fichas reais e roteiro de screenshots (zero PNGs em lojas/)
+        final validacaoFichas = validarFichasLojas(Directory('../lojas/metadados'));
+        expect(
+          validacaoFichas.valido,
+          isTrue,
+          reason: validacaoFichas.erros.join('\n'),
+        );
+
+        // 2. pr-code-validator.yml valida fichas e testa publicador Python
+        final prYaml =
+            File('../.github/workflows/pr-code-validator.yml').readAsStringSync();
+        expect(
+          prYaml,
+          contains('validador_lojas_e_release_notes.dart validar-fichas'),
+        );
+        expect(
+          prYaml,
+          contains('publicar_fichas_google_play_test.py'),
+        );
+
+        // 3. release_new_app_version.yml exige JSON estrito (Step 1 Python + Dart canônico)
+        final releaseYaml =
+            File('../.github/workflows/release_new_app_version.yml')
+                .readAsStringSync();
+        expect(releaseYaml, contains('json.loads'));
+        expect(
+          releaseYaml,
+          contains('validador_lojas_e_release_notes.dart validar-notas'),
+        );
+        expect(releaseYaml.contains('TAMANHO=\${#NOTAS_LANCAMENTO}'), isFalse);
+
+        // 4. build_android.yml gera os 9 whatsnew com working-directory: ./frontend
+        final androidYaml =
+            File('../.github/workflows/build_android.yml').readAsStringSync();
+        expect(
+          androidYaml,
+          contains('validador_lojas_e_release_notes.dart gerar-whatsnew'),
+        );
+        expect(
+          androidYaml.contains('echo "\$NOTAS_LANCAMENTO" > frontend/build/whatsnew/whatsnew-pt-BR'),
+          isFalse,
+        );
+
+        // 5. submit_ios_review.yml passa NOTAS_LANCAMENTO_JSON via env: (zero interpolação shell)
+        final submitIosYaml =
+            File('../.github/workflows/submit_ios_review.yml').readAsStringSync();
+        expect(submitIosYaml, contains('NOTAS_LANCAMENTO_JSON:'));
+        expect(
+          submitIosYaml,
+          contains('validador_lojas_e_release_notes.dart gerar-notas-ios'),
+        );
+        expect(submitIosYaml, contains('notas_json_path:'));
+        expect(
+          submitIosYaml.contains('notas:"\${{ inputs.release_notes }}"'),
+          isFalse,
+        );
+
+        // 6. Fastfile e Gemfile: corte limpo + sincronizar_fichas com PREPARE_FOR_SUBMISSION e overwrite_screenshots
+        final gemfile = File('ios/Gemfile').readAsStringSync();
+        expect(gemfile, contains("gem 'fastlane', '>= 2.230.0'"));
+
+        final fastfile = File('ios/fastlane/Fastfile').readAsStringSync();
+        expect(fastfile, contains('notas_json_path'));
+        expect(fastfile, contains('JSON.parse'));
+        expect(fastfile, contains('lane :sincronizar_fichas'));
+        expect(fastfile, contains('get_edit_app_store_version'));
+        expect(fastfile, contains('overwrite_screenshots: true'));
+        expect(fastfile, contains('submit_for_review: false'));
+
+        // 7. sincronizar_fichas_lojas.yml: workflow_dispatch, dry_run: true, SHA-40, SPDX e compositor via flutter test
+        final syncLojasFile =
+            File('../.github/workflows/sincronizar_fichas_lojas.yml');
+        expect(syncLojasFile.existsSync(), isTrue);
+        final syncLojasYaml = syncLojasFile.readAsStringSync();
+        expect(syncLojasYaml, contains('SPDX-License-Identifier: MPL-2.0'));
+        expect(syncLojasYaml, contains('workflow_dispatch:'));
+        expect(syncLojasYaml, contains('default: true'));
+        expect(syncLojasYaml, contains('preview-fichas-lojas'));
+        expect(syncLojasYaml, contains('orquestrador_captura_screenshots.dart'));
+        expect(
+          syncLojasYaml,
+          contains('flutter test tool/release_tools/executar_compositor_screenshots_runner.dart'),
+        );
+        expect(syncLojasYaml, contains('sysui_demo_allowed'));
+        expect(syncLojasYaml, contains('-e fully true'));
+        expect(syncLojasYaml, contains('emu geo fix'));
+        expect(syncLojasYaml, contains('publicar_fichas_google_play.py'));
+        expect(syncLojasYaml, contains('bundle exec fastlane sincronizar_fichas'));
+
+        // Todas as Actions usadas em sincronizar_fichas_lojas.yml devem estar pinadas por SHA-40.
+        final regexUses = RegExp(r'^\s*-?\s*uses:\s*(\S+)', multiLine: true);
+        final usesMatches = regexUses.allMatches(syncLojasYaml).toList();
+        expect(usesMatches.isNotEmpty, isTrue);
+        final regexSha40 = RegExp(r'@[0-9a-f]{40}$');
+        for (final m in usesMatches) {
+          final alvo = m.group(1)!;
+          expect(
+            regexSha40.hasMatch(alvo),
+            isTrue,
+            reason: 'Action sem pin SHA-40 em sincronizar_fichas_lojas.yml: $alvo',
+          );
+        }
+
+        // 8. Publicador Python com SPDX
+        final pubPy =
+            File('tool/release_tools/publicar_fichas_google_play.py')
+                .readAsStringSync();
+        expect(pubPy, contains('SPDX-License-Identifier: MPL-2.0'));
       },
     );
   });

@@ -73,12 +73,12 @@ void main() {
         await ctrlPadrao.carregarDoDisco();
         expect(ctrlPadrao.idiomaAtual, IdiomaApp.japones);
 
-        // 6. Plural cardinal em pt-BR cobre 0, 1 e 2+
+        // 6. Plural cardinal em pt-BR cobre 0, 1 (singular) e 2+ (plural)
         ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
         expect(LocaleSettings.currentLocale, AppLocale.ptBr);
-        expect(t.comum.aplicarResultados(n: 0), contains('0'));
-        expect(t.comum.aplicarResultados(n: 1), contains('1'));
-        expect(t.comum.aplicarResultados(n: 3), contains('3'));
+        expect(t.comum.aplicarResultados(n: 0), equals('Aplicar (0 resultados)'));
+        expect(t.comum.aplicarResultados(n: 1), equals('Aplicar (1 resultado)'));
+        expect(t.comum.aplicarResultados(n: 3), equals('Aplicar (3 resultados)'));
       },
     );
 
@@ -124,6 +124,62 @@ void main() {
 
         ControladorIdiomaApp.instancia.definirIdiomaEmMemoria(IdiomaApp.frances);
         expect(LocaleSettings.currentLocale, AppLocale.fr);
+      },
+    );
+
+    test(
+      'sincronizarComLocalesSistema atualiza o idioma em O(1) quando sem preferência manual e preserva escolha explícita salva',
+      () async {
+        // 1. Sem preferência salva no disco -> adota mudanças de locale do SO (Android 13+ per-app language)
+        SharedPreferences.setMockInitialValues({});
+        final prefsVazio = await SharedPreferences.getInstance();
+        final ctrlSemPreferencia = ControladorIdiomaApp.criarIsolado();
+        await ctrlSemPreferencia.carregarDoDisco(
+          prefsInjetado: prefsVazio,
+          localesSistemaInjetados: const [Locale('en', 'US')],
+        );
+        expect(ctrlSemPreferencia.idiomaAtual, IdiomaApp.ingles);
+
+        ctrlSemPreferencia.sincronizarComLocalesSistema(
+          const [Locale('it', 'IT')],
+        );
+        expect(ctrlSemPreferencia.idiomaAtual, IdiomaApp.italiano);
+
+        ctrlSemPreferencia.sincronizarComLocalesSistema(
+          const [Locale('ar', 'SA')],
+        );
+        expect(ctrlSemPreferencia.idiomaAtual, IdiomaApp.arabe);
+
+        // Lista nula ou sem idioma suportado cai no fallback global en
+        ctrlSemPreferencia.sincronizarComLocalesSistema(null);
+        expect(ctrlSemPreferencia.idiomaAtual, IdiomaApp.ingles);
+
+        // 2. Com preferência explícita carregada do disco -> ignora mudanças do SO
+        SharedPreferences.setMockInitialValues({
+          ControladorIdiomaApp.chavePreferenciaIdioma: 'fr',
+        });
+        final prefsComPreferencia = await SharedPreferences.getInstance();
+        final ctrlComPreferencia = ControladorIdiomaApp.criarIsolado();
+        await ctrlComPreferencia.carregarDoDisco(
+          prefsInjetado: prefsComPreferencia,
+          localesSistemaInjetados: const [Locale('en', 'US')],
+        );
+        expect(ctrlComPreferencia.idiomaAtual, IdiomaApp.frances);
+
+        ctrlComPreferencia.sincronizarComLocalesSistema(
+          const [Locale('ja', 'JP')],
+        );
+        expect(ctrlComPreferencia.idiomaAtual, IdiomaApp.frances);
+
+        // 3. Após definirIdioma explícito em runtime -> também preserva escolha manual
+        await ctrlSemPreferencia.definirIdioma(
+          IdiomaApp.holandes,
+          prefsInjetado: prefsVazio,
+        );
+        ctrlSemPreferencia.sincronizarComLocalesSistema(
+          const [Locale('de', 'DE')],
+        );
+        expect(ctrlSemPreferencia.idiomaAtual, IdiomaApp.holandes);
       },
     );
 
@@ -202,6 +258,15 @@ void main() {
       ControladorIdiomaApp.instancia.definirIdiomaEmMemoria(IdiomaApp.ingles);
       await tester.pump();
       expect(find.text('EN:HOME'), findsOneWidget);
+    });
+
+    test('expõe nos 9 idiomas os cabeçalhos das 2 seções do Perfil e o convite de login (PMA-0014)', () {
+      for (final idioma in IdiomaApp.values) {
+        ControladorIdiomaApp.instancia.definirIdiomaEmMemoria(idioma);
+        expect(t.perfil.secaoContaEscaladas.trim(), isNotEmpty);
+        expect(t.perfil.secaoAplicativoComunidade.trim(), isNotEmpty);
+        expect(t.perfil.conviteLoginSubtitulo.trim(), isNotEmpty);
+      }
     });
   });
 }

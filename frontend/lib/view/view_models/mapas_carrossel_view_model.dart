@@ -206,6 +206,8 @@ class MapasCarrosselViewModel extends ChangeNotifier {
       if (AppLogger.isFalhaConexaoOuTimeout(erro)) {
         AppLogger.instance.logAviso(
           '[MapasCarrosselViewModel] Pré-carregamento offline adiado para $_cragId/$caminho: $erro',
+          origem: 'mapas_carrossel',
+          acao: 'pre_carregamento_adiado_offline',
         );
       } else {
         AppLogger.instance.logError(

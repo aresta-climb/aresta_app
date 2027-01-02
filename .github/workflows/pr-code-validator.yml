@@ -36,8 +36,58 @@ jobs:
           flutter pub get
           flutter analyze --fatal-infos --fatal-warnings
 
+      - name: Validar Fichas de Loja (9 Idiomas)
+        working-directory: ./frontend
+        run: dart run tool/release_tools/validador_lojas_e_release_notes.dart validar-fichas --dir-metadados ../lojas/metadados
+
+      - name: Executar Testes do Publicador Google Play (Python)
+        run: python3 -m unittest frontend/tool/release_tools/publicar_fichas_google_play_test.py -v
+
       - name: Executar Suíte de Testes e Gate de Cobertura 100%
         working-directory: ./frontend
         run: |
           flutter test --coverage
           dart run tool/coverage_report.dart --minimo=100
+
+  auditoria-mutacao-pr:
+    name: Ratchet de Mutation Testing (Diff do PR)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout do Repositório
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Configurar Flutter
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: "3.50.0"
+          channel: "stable"
+          cache: true
+
+      - name: Obter Dependências
+        working-directory: ./frontend
+        run: flutter pub get
+
+      - name: Validar Trava Positiva do Baseline (Sem Regressão no Ratchet)
+        working-directory: ./frontend
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          dart run tool/auditor_mutacao.dart --validar-ratchet-git "$BASE_SHA" --baseline tool/baseline_mutacao.json
+
+      - name: Executar Mutation Testing nos Módulos Modificados do PR (Orçamento 10 min)
+        working-directory: ./frontend
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          dart run tool/auditor_mutacao.dart \
+            --somente-modificados \
+            --base-sha "$BASE_SHA" \
+            --baseline tool/baseline_mutacao.json \
+            --min-score 80 \
+            --limite-mutantes 15 \
+            --orcamento-segundos 600

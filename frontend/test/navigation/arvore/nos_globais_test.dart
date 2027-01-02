@@ -76,21 +76,6 @@ void main() {
       expect(copiado.parent, same(outroPai));
     });
 
-    test('ComunidadeNode possui metadados e comportamento de cópia de ancestral', () {
-      const home = HomeNode();
-      final comunidade = ComunidadeNode(home);
-
-      expect(comunidade.parent, same(home));
-      expect(comunidade.rotuloAmigavel, 'Comunidade');
-      expect(comunidade.obterCaminhoCurto(), 'Início -> Comunidade');
-      expect(comunidade.toString(), 'ComunidadeNode');
-
-      const outroPai = HomeNode();
-      final copiado = comunidade.copyWithMergedAncestor(const ComunidadeNode(outroPai));
-      expect(copiado, isA<ComunidadeNode>());
-      expect(copiado.parent, same(outroPai));
-    });
-
     test('SobreTimeNode possui metadados e comportamento de cópia de ancestral', () {
       const home = HomeNode();
       final sobreTime = SobreTimeNode(home);
@@ -122,19 +107,33 @@ void main() {
       expect(copiado.parent, same(outroPai));
     });
 
-    test('MeusCroquisNode possui metadados e comportamento de cópia de ancestral', () {
+    test('MeusCroquisNode preserva origemEntrada em toString e copyWithMergedAncestor', () {
       const home = HomeNode();
-      final meusCroquis = MeusCroquisNode(home);
+      const padrao = MeusCroquisNode(home);
 
-      expect(meusCroquis.parent, same(home));
-      expect(meusCroquis.rotuloAmigavel, 'Meus Croquis');
-      expect(meusCroquis.obterCaminhoCurto(), 'Início -> Meus Croquis');
-      expect(meusCroquis.toString(), 'MeusCroquisNode');
+      expect(padrao.parent, same(home));
+      expect(padrao.origemEntrada, 'meus_croquis');
+      expect(padrao.rotuloAmigavel, 'Meus Croquis');
+      expect(padrao.obterCaminhoCurto(), 'Início -> Meus Croquis');
+      expect(padrao.toString(), 'MeusCroquisNode(meus_croquis)');
+
+      const doPerfil = MeusCroquisNode(
+        PerfilNode(home),
+        origemEntrada: 'perfil_meus_croquis',
+      );
+      expect(doPerfil.origemEntrada, 'perfil_meus_croquis');
+      expect(doPerfil.toString(), 'MeusCroquisNode(perfil_meus_croquis)');
 
       const outroPai = HomeNode();
-      final copiado = meusCroquis.copyWithMergedAncestor(const MeusCroquisNode(outroPai));
+      final copiado = doPerfil.copyWithMergedAncestor(
+        const MeusCroquisNode(outroPai, origemEntrada: 'login_offline'),
+      );
       expect(copiado, isA<MeusCroquisNode>());
       expect(copiado.parent, same(outroPai));
+      expect(
+        (copiado as MeusCroquisNode).origemEntrada,
+        'perfil_meus_croquis',
+      );
     });
 
     test('LoginNode possui metadados, caminho e cópia de ancestral adequados', () {

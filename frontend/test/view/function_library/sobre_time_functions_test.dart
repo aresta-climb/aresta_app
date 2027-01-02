@@ -25,8 +25,8 @@ void main() {
     });
 
     test('abre link com sucesso e registra evento de telemetria sobre_time', () async {
-      const url = 'https://discord.gg/NT9uSKJWYs';
-      await abrirLinkSobreTime(url, 'Discord');
+      const url = 'https://github.com/aresta-climb';
+      await abrirLinkSobreTime(url, 'GitHub');
 
       expect(launcher.ultimaUrl, equals(url));
       expect(telemetria.recordedEvents, contains('link_externo'));

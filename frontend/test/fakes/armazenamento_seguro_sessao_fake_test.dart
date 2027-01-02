@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/services/autenticacao/armazenamento_seguro_sessao.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
@@ -75,6 +76,22 @@ void main() {
 
       await fake.limparTokens();
       expect(loggerFake.recordedErrors, hasLength(3));
+    });
+
+    test('aguarda gancho determinístico aoAntesDeSalvarTokens antes de persistir ou limpar tokens', () async {
+      final portao = Completer<void>();
+      final fake = ArmazenamentoSeguroSessaoFake(
+        accessTokenInicial: 'jwt_ini',
+        aoAntesDeSalvarTokens: ({accessToken, refreshToken}) => portao.future,
+      );
+
+      final salvando = fake.salvarTokens(accessToken: null, refreshToken: null);
+      expect(fake.operacoesEscrita, equals(1));
+      expect((await fake.lerTokens()).accessToken, equals('jwt_ini'));
+
+      portao.complete();
+      await salvando;
+      expect((await fake.lerTokens()).possuiTokens, isFalse);
     });
   });
 }

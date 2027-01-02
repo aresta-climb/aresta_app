@@ -14,6 +14,7 @@ import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
+import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/utils/filtro_grau_escalada.dart';
 import 'package:frontend/view/view_models/explorar_view_model.dart';
 import 'package:frontend/widgets/explorar/modal_filtros_ordenacao_explorar.dart';
@@ -115,6 +116,7 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
           home: Scaffold(
             body: Builder(
               builder: (ctx) => ElevatedButton(
@@ -136,6 +138,9 @@ void main() {
       await tester.tap(find.text(t.explorar.alfabeticoAZ));
       await tester.pump();
       expect(vm.ordem, equals(OrdemOrdenacaoPico.alfabetico));
+      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+      final textoAz = tester.widget<Text>(find.text(t.explorar.alfabeticoAZ));
+      expect(textoAz.style?.color, isNotNull);
 
       await tester.tap(find.widgetWithText(FilterChip, t.modalidades.boulder));
       await tester.pump();
@@ -145,17 +150,39 @@ void main() {
       expect(sliders, findsNWidgets(2));
       final sliderVia = tester.widget<RangeSlider>(sliders.at(0));
       sliderVia.onChanged!(const RangeValues(2, 6));
+      expect(vm.minGrauVia, equals(OpcoesGrau.grausVia[2].valor));
+      expect(vm.maxGrauVia, equals(OpcoesGrau.grausVia[6].valor));
       sliderVia.onChanged!(RangeValues(0, sliderVia.max));
+      expect(vm.minGrauVia, isNull);
+      expect(vm.maxGrauVia, isNull);
+
       final sliderBld = tester.widget<RangeSlider>(sliders.at(1));
       sliderBld.onChanged!(const RangeValues(1, 5));
+      expect(vm.minGrauBoulder, equals(OpcoesGrau.grausBoulder[1].valor));
+      expect(vm.maxGrauBoulder, equals(OpcoesGrau.grausBoulder[5].valor));
       sliderBld.onChanged!(RangeValues(0, sliderBld.max));
+      expect(vm.minGrauBoulder, isNull);
+      expect(vm.maxGrauBoulder, isNull);
       await tester.pump();
 
-      await tester.ensureVisible(find.byKey(const Key('filtro_raio_150km')));
-      await tester.tap(find.byKey(const Key('filtro_raio_150km')));
+      final finderRaio = find.byKey(const Key('filtro_raio_150km'));
+      await tester.ensureVisible(finderRaio);
+      final chipRaioDesmarcado = tester.widget<FilterChip>(finderRaio);
+      expect(chipRaioDesmarcado.side?.color, equals(Colors.white12));
+      expect(
+        chipRaioDesmarcado.labelStyle?.color,
+        equals(AppColors.dark.ashGrey),
+      );
+      await tester.tap(finderRaio);
       await tester.pump();
       expect(vm.raioMaximoKm, equals(150.0));
-      await tester.tap(find.byKey(const Key('filtro_raio_150km')));
+      final chipRaioMarcado = tester.widget<FilterChip>(finderRaio);
+      expect(chipRaioMarcado.side?.color, equals(AppColors.dark.rustIron));
+      expect(
+        chipRaioMarcado.labelStyle?.color,
+        equals(AppColors.dark.chalkWhite),
+      );
+      await tester.tap(finderRaio);
       await tester.pump();
       expect(vm.raioMaximoKm, isNull);
 

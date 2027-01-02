@@ -5,13 +5,13 @@ import 'package:flutter/material.dart';
 import '../../aresta_api/openapi/generated/dart/identidade_perfil.dart';
 import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
-import '../../view/function_library/funcoes_hub_perfil_caderneta.dart';
+import '../../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../../view/view_models/edicao_perfil_view_model.dart';
-import '../bottom_sheets/cabecalho_modal_aresta.dart';
+import 'avatar_perfil_seguro.dart';
 
 export 'modal_dados_privacidade.dart';
 
-/// Exibe o diálogo unificado de completar perfil (1º login) ou editar perfil do atleta.
+/// Exibe a tela cheia unificada de completar perfil (1º login) ou editar perfil do atleta.
 ///
 /// Retorna um [ResultadoEdicaoPerfil] validado ou `null` quando cancelado/encerrado.
 Future<ResultadoEdicaoPerfil?> exibirDialogoEditarPerfil(
@@ -22,20 +22,21 @@ Future<ResultadoEdicaoPerfil?> exibirDialogoEditarPerfil(
   bool modoOnboardingPrimeiroLogin = false,
   Future<String?> Function()? aoSelecionarNovaFoto,
 }) {
-  return showDialog<ResultadoEdicaoPerfil>(
-    context: context,
-    barrierDismissible: !modoOnboardingPrimeiroLogin,
-    builder: (_) => DialogoEditarPerfil(
-      nomeAtual: nomeAtual,
-      fotoUrlAtual: fotoUrlAtual,
-      clubeAtual: clubeAtual,
-      modoOnboardingPrimeiroLogin: modoOnboardingPrimeiroLogin,
-      aoSelecionarNovaFoto: aoSelecionarNovaFoto,
+  return Navigator.of(context, rootNavigator: true).push<ResultadoEdicaoPerfil>(
+    MaterialPageRoute<ResultadoEdicaoPerfil>(
+      fullscreenDialog: true,
+      builder: (_) => DialogoEditarPerfil(
+        nomeAtual: nomeAtual,
+        fotoUrlAtual: fotoUrlAtual,
+        clubeAtual: clubeAtual,
+        modoOnboardingPrimeiroLogin: modoOnboardingPrimeiroLogin,
+        aoSelecionarNovaFoto: aoSelecionarNovaFoto,
+      ),
     ),
   );
 }
 
-/// Diálogo declarativo (Dumb UI) para completar ou editar nome público, foto e clube/associação.
+/// Diálogo declarativo (Dumb UI) para completar ou editar nome público e foto de perfil.
 ///
 /// Delega o estado e a validação ao [EdicaoPerfilViewModel] e gerencia apenas o ciclo
 /// de vida dos controladores visuais em [State.dispose].
@@ -76,7 +77,6 @@ class DialogoEditarPerfil extends StatefulWidget {
 class _DialogoEditarPerfilState extends State<DialogoEditarPerfil> {
   late final EdicaoPerfilViewModel _viewModel;
   late final TextEditingController _controladorNome;
-  late final TextEditingController _controladorClubeOutro;
   bool _gerenciaViewModel = false;
 
   @override
@@ -96,137 +96,15 @@ class _DialogoEditarPerfilState extends State<DialogoEditarPerfil> {
     }
     _controladorNome = TextEditingController(text: _viewModel.nomeDigitado)
       ..addListener(() => _viewModel.definirNome(_controladorNome.text));
-    _controladorClubeOutro =
-        TextEditingController(text: _viewModel.clubeOutroDigitado)
-          ..addListener(
-            () => _viewModel.definirClubeOutro(_controladorClubeOutro.text),
-          );
   }
 
   @override
   void dispose() {
     _controladorNome.dispose();
-    _controladorClubeOutro.dispose();
     if (_gerenciaViewModel) {
       _viewModel.dispose();
     }
     super.dispose();
-  }
-
-  Future<void> _abrirSeletorPesquisavelClubes(BuildContext context) async {
-    _viewModel.definirFiltroClube('');
-    final selecionado = await showModalBottomSheet<String>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      backgroundColor: context.colors.deepBasalt,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (sheetContext) {
-        final coresSheet = sheetContext.colors;
-        return SafeArea(
-          child: Padding(
-            padding: EdgeInsetsDirectional.only(
-              start: 16,
-              end: 16,
-              top: 8,
-              bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 12,
-            ),
-            child: SizedBox(
-              height: MediaQuery.of(sheetContext).size.height * 0.62,
-              child: ListenableBuilder(
-                listenable: _viewModel,
-                builder: (ctx, _) {
-                  final opcoes = _viewModel.opcoesClubeFiltradas;
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      CabecalhoModalAresta(
-                        titulo: ctx.textos.perfil.clubeAssociacaoLabel,
-                        chaveBotaoFechar: const Key(
-                          'btn_fechar_seletor_clube_perfil',
-                        ),
-                        padding: const EdgeInsetsDirectional.fromSTEB(
-                          4,
-                          4,
-                          0,
-                          8,
-                        ),
-                      ),
-                      TextField(
-                        key: const Key('campo_pesquisar_clube_perfil'),
-                        onChanged: _viewModel.definirFiltroClube,
-                        onTapOutside: (_) =>
-                            FocusManager.instance.primaryFocus?.unfocus(),
-                        style: TextStyle(color: coresSheet.chalkWhite),
-                        decoration: InputDecoration(
-                          hintText: ctx.textos.perfil.clubePesquisarHint,
-                          hintStyle: TextStyle(color: coresSheet.ashGrey),
-                          prefixIcon: Icon(
-                            Icons.search_rounded,
-                            color: coresSheet.ashGrey,
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(
-                              color: coresSheet.graniteEdge,
-                            ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(
-                              color: Color(0xFFE05A47),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Expanded(
-                        child: ListView.builder(
-                          itemCount: opcoes.length,
-                          itemBuilder: (_, indice) {
-                            final item = opcoes[indice];
-                            final ativo =
-                                item == _viewModel.opcaoClubeSelecionada;
-                            return ListTile(
-                              dense: true,
-                              title: Text(
-                                item,
-                                style: TextStyle(
-                                  color: ativo
-                                      ? const Color(0xFFE05A47)
-                                      : coresSheet.chalkWhite,
-                                  fontWeight: ativo
-                                      ? FontWeight.bold
-                                      : FontWeight.normal,
-                                  fontSize: 13,
-                                ),
-                              ),
-                              trailing: ativo
-                                  ? const Icon(
-                                      Icons.check_rounded,
-                                      color: Color(0xFFE05A47),
-                                      size: 18,
-                                    )
-                                  : null,
-                              onTap: () => Navigator.of(sheetContext).pop(item),
-                            );
-                          },
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ),
-          ),
-        );
-      },
-    );
-    if (selecionado != null) {
-      _viewModel.selecionarOpcaoClube(selecionado);
-    }
   }
 
   @override
@@ -241,197 +119,201 @@ class _DialogoEditarPerfilState extends State<DialogoEditarPerfil> {
       builder: (context, _) {
         final emOnboarding = _viewModel.modoOnboardingPrimeiroLogin;
 
-        return AlertDialog(
+        return Scaffold(
           backgroundColor: cores.deepBasalt,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-            side: BorderSide(color: cores.graniteEdge),
-          ),
-          title: Text(
-            emOnboarding
-                ? context.textos.perfil.completarTitulo
-                : context.textos.perfil.dialogEditarTitulo,
-            style: TextStyle(
-              color: cores.chalkWhite,
-              fontWeight: FontWeight.bold,
+          appBar: AppBar(
+            backgroundColor: cores.deepBasalt,
+            elevation: 0,
+            scrolledUnderElevation: 0,
+            surfaceTintColor: Colors.transparent,
+            automaticallyImplyLeading: false,
+            title: Text(
+              emOnboarding
+                  ? context.textos.perfil.completarTitulo
+                  : context.textos.perfil.dialogEditarTitulo,
+              style: TextStyle(
+                color: cores.chalkWhite,
+                fontWeight: FontWeight.bold,
+              ),
             ),
+            actions: [
+              buildFeedbackButton(
+                context,
+                color: cores.chalkWhite,
+                forcarModoNeutroApp: true,
+              ),
+            ],
           ),
-          content: SingleChildScrollView(
+          body: SafeArea(
             child: Column(
-              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (_viewModel.permiteAlterarFoto ||
-                    _viewModel.possuiFotoPersonalizada) ...[
-                  Center(
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsetsDirectional.fromSTEB(
+                      24,
+                      16,
+                      24,
+                      24,
+                    ),
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (_viewModel.permiteAlterarFoto)
-                          TextButton.icon(
-                            key: const Key('btn_alterar_foto_dialogo'),
-                            onPressed: _viewModel.selecionarNovaFoto,
-                            icon: AvatarPerfilSeguro(
-                              avatarUrl: _viewModel.fotoUrlExibida,
-                              radius: 20,
-                              backgroundColor: cores.caveShadow,
-                              iconeFallback: Icons.camera_alt_rounded,
-                              tamanhoIconeFallback: 18,
-                              corIconeFallback: cores.chalkWhite,
-                            ),
-                            label: Text(
-                              context.textos.perfil.alterarFoto,
-                              style: const TextStyle(color: Color(0xFFE05A47)),
+                        if (_viewModel.permiteAlterarFoto ||
+                            _viewModel.possuiFotoPersonalizada) ...[
+                          Center(
+                            child: Column(
+                              children: [
+                                AvatarPerfilSeguro(
+                                  avatarUrl: _viewModel.fotoUrlExibida,
+                                  radius: 52,
+                                  backgroundColor: cores.caveShadow,
+                                  iconeFallback: Icons.person_rounded,
+                                  tamanhoIconeFallback: 44,
+                                  corIconeFallback: cores.chalkWhite,
+                                ),
+                                const SizedBox(height: 12),
+                                if (_viewModel.permiteAlterarFoto)
+                                  TextButton.icon(
+                                    key: const Key('btn_alterar_foto_dialogo'),
+                                    onPressed: _viewModel.selecionarNovaFoto,
+                                    icon: const Icon(
+                                      Icons.camera_alt_rounded,
+                                      size: 18,
+                                      color: Color(0xFFE05A47),
+                                    ),
+                                    label: Text(
+                                      context.textos.perfil.alterarFoto,
+                                      style: const TextStyle(
+                                        color: Color(0xFFE05A47),
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                if (_viewModel.possuiFotoPersonalizada)
+                                  TextButton(
+                                    key: const Key(
+                                      'btn_usar_avatar_padrao_dialogo',
+                                    ),
+                                    onPressed: _viewModel.usarAvatarPadrao,
+                                    child: Text(
+                                      context.textos.perfil.usarAvatarPadrao,
+                                      style: TextStyle(
+                                        color: cores.ashGrey,
+                                        fontSize: 12.5,
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
-                        if (_viewModel.possuiFotoPersonalizada)
-                          TextButton(
-                            key: const Key(
-                              'btn_usar_avatar_padrao_dialogo',
+                          const SizedBox(height: 20),
+                        ],
+                        TextField(
+                          key: const Key('campo_editar_perfil_nome'),
+                          controller: _controladorNome,
+                          maxLength: limiteCaracteresNomePublico,
+                          onTapOutside: (_) =>
+                              FocusManager.instance.primaryFocus?.unfocus(),
+                          style: TextStyle(color: cores.chalkWhite),
+                          decoration: InputDecoration(
+                            labelText: context.textos.perfil.nomeAtletaLabel,
+                            labelStyle: TextStyle(color: cores.ashGrey),
+                            counterText: '',
+                            errorText: _viewModel.erroValidacao,
+                            filled: true,
+                            fillColor: cores.caveShadow,
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(color: cores.graniteEdge),
                             ),
-                            onPressed: _viewModel.usarAvatarPadrao,
-                            child: Text(
-                              context.textos.perfil.usarAvatarPadrao,
-                              style: TextStyle(
-                                color: cores.ashGrey,
-                                fontSize: 12,
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(
+                                color: Color(0xFFE05A47),
                               ),
                             ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                ],
-                TextField(
-                  key: const Key('campo_editar_perfil_nome'),
-                  controller: _controladorNome,
-                  autofocus: true,
-                  maxLength: limiteCaracteresNomePublico,
-                  onTapOutside: (_) =>
-                      FocusManager.instance.primaryFocus?.unfocus(),
-                  style: TextStyle(color: cores.chalkWhite),
-                  decoration: InputDecoration(
-                    labelText: context.textos.perfil.nomeAtletaLabel,
-                    labelStyle: TextStyle(color: cores.ashGrey),
-                    counterText: '',
-                    errorText: _viewModel.erroValidacao,
-                    enabledBorder: UnderlineInputBorder(
-                      borderSide: BorderSide(color: cores.graniteEdge),
-                    ),
-                    focusedBorder: const UnderlineInputBorder(
-                      borderSide: BorderSide(color: Color(0xFFE05A47)),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  context.textos.perfil.avisoNomePublico,
-                  key: const Key('aviso_visibilidade_nome_publico'),
-                  style: TextStyle(
-                    color: cores.ashGrey,
-                    fontSize: 11.5,
-                    height: 1.35,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  context.textos.perfil.clubeAssociacaoLabel,
-                  style: TextStyle(
-                    color: cores.ashGrey,
-                    fontSize: 12,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                InkWell(
-                  key: const Key('btn_selecionar_clube_perfil'),
-                  borderRadius: BorderRadius.circular(10),
-                  onTap: () => _abrirSeletorPesquisavelClubes(context),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: cores.caveShadow,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: cores.graniteEdge),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            _viewModel.opcaoClubeSelecionada,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: cores.chalkWhite,
-                              fontSize: 13,
+                            errorBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(color: cores.rustIron),
+                            ),
+                            focusedErrorBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(color: cores.rustIron),
                             ),
                           ),
                         ),
-                        Icon(
-                          Icons.arrow_drop_down_rounded,
-                          color: cores.ashGrey,
+                        const SizedBox(height: 8),
+                        Text(
+                          context.textos.perfil.avisoNomePublico,
+                          key: const Key('aviso_visibilidade_nome_publico'),
+                          style: TextStyle(
+                            color: cores.ashGrey,
+                            fontSize: 12,
+                            height: 1.4,
+                          ),
                         ),
                       ],
                     ),
                   ),
                 ),
-                if (_viewModel.exibindoCampoOutroClube) ...[
-                  const SizedBox(height: 10),
-                  TextField(
-                    key: const Key('campo_clube_outro_perfil'),
-                    controller: _controladorClubeOutro,
-                    maxLength: limiteCaracteresClubeAssociacao,
-                    onTapOutside: (_) =>
-                        FocusManager.instance.primaryFocus?.unfocus(),
-                    style: TextStyle(color: cores.chalkWhite, fontSize: 13),
-                    decoration: InputDecoration(
-                      labelText: context.textos.perfil.clubeOutroLabel,
-                      labelStyle: TextStyle(color: cores.ashGrey),
-                      counterText: '',
-                      enabledBorder: UnderlineInputBorder(
-                        borderSide: BorderSide(color: cores.graniteEdge),
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(24, 8, 24, 16),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          key: const Key('btn_cancelar_editar_perfil'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: cores.ashGrey,
+                            side: BorderSide(color: cores.graniteEdge),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          onPressed: () => Navigator.of(context).pop(),
+                          child: Text(
+                            emOnboarding
+                                ? context.textos.perfil.sair
+                                : context.textos.comum.cancelar,
+                          ),
+                        ),
                       ),
-                      focusedBorder: const UnderlineInputBorder(
-                        borderSide: BorderSide(color: Color(0xFFE05A47)),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        flex: 2,
+                        child: ElevatedButton(
+                          key: const Key('btn_salvar_editar_perfil'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFFE05A47),
+                            foregroundColor: cores.chalkWhite,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          onPressed: () {
+                            final resultado = _viewModel
+                                .validarEConstruirResultado();
+                            if (resultado != null) {
+                              Navigator.of(context).pop(resultado);
+                            }
+                          },
+                          child: Text(
+                            emOnboarding
+                                ? context.textos.perfil.concluirCadastroBtn
+                                : context.textos.comum.salvar,
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
-                ],
+                ),
               ],
             ),
           ),
-          actions: [
-            TextButton(
-              key: const Key('btn_cancelar_editar_perfil'),
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(
-                emOnboarding
-                    ? context.textos.perfil.sair
-                    : context.textos.comum.cancelar,
-                style: const TextStyle(color: Color(0xFF94A3B8)),
-              ),
-            ),
-            ElevatedButton(
-              key: const Key('btn_salvar_editar_perfil'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFE05A47),
-                foregroundColor: cores.chalkWhite,
-              ),
-              onPressed: () {
-                final resultado = _viewModel.validarEConstruirResultado();
-                if (resultado != null) {
-                  Navigator.of(context).pop(resultado);
-                }
-              },
-              child: Text(
-                emOnboarding
-                    ? context.textos.perfil.concluirCadastroBtn
-                    : context.textos.comum.salvar,
-              ),
-            ),
-          ],
         );
       },
     );

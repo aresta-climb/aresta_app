@@ -290,7 +290,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('Mapas Interativos (2)'));
+    await tester.tap(find.text('VER NO CROQUI INTERATIVO'));
     await tester.pumpAndSettle();
 
     expect(navIda.currentNode, isA<MapasCarrosselNode>());
@@ -338,7 +338,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('Mapas Interativos (2)'));
+    await tester.tap(find.text('VER NO CROQUI INTERATIVO'));
     await tester.pumpAndSettle();
     expect(navVolta.currentNode, isA<PicoNode>());
   });
