@@ -52,7 +52,7 @@ jobs:
   auditoria-mutacao-pr:
     name: Ratchet de Mutation Testing (Diff do PR)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
 
     steps:
       - name: Checkout do Repositório
@@ -79,7 +79,7 @@ jobs:
         run: |
           dart run tool/auditor_mutacao.dart --validar-ratchet-git "$BASE_SHA" --baseline tool/baseline_mutacao.json
 
-      - name: Executar Mutation Testing nos Módulos Modificados do PR
+      - name: Executar Mutation Testing nos Módulos Modificados do PR (Orçamento 10 min)
         working-directory: ./frontend
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -90,4 +90,4 @@ jobs:
             --baseline tool/baseline_mutacao.json \
             --min-score 80 \
             --limite-mutantes 15 \
-            --max-alvos-diff 20
+            --orcamento-segundos 600
