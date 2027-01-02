@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'package:fixnum/fixnum.dart';
 import '../../../aresta_api/proto/generated/croqui.pb.dart';
 import '../../../aresta_api/proto/generated/indice.pb.dart';
 import 'metadados_indice.dart';
@@ -81,6 +82,8 @@ class ConjuntoDadosCroqui {
         if (item is MetadadosIndice) {
           resultado.add(item);
         } else if (item is ResumoPico) {
+          final bytes = item.tamanhoBytes ?? item.estatisticas?.tamanhoDownloadBytes;
+          final temBytes = bytes != null && bytes > 0;
           resultado.add(MetadadosIndice(
             id: item.id,
             nome: item.nome,
@@ -92,16 +95,17 @@ class ConjuntoDadosCroqui {
                     longitude: (item.longitude! * 10000000).round(),
                   )
                 : null,
-            precomputados: item.estatisticas != null
+            precomputados: (item.estatisticas != null || temBytes)
                 ? PrecomputadosResumoCroqui(
-                    totalSetores: item.estatisticas!.totalSetores,
-                    totalEscaladas: item.estatisticas!.totalVias,
-                    totalBoulders: item.estatisticas!.totalBoulders,
-                    totalEsportivas: item.estatisticas!.totalEsportivas,
-                    totalMoveis: item.estatisticas!.totalMoveis,
+                    totalSetores: item.estatisticas?.totalSetores ?? 0,
+                    totalEscaladas: item.estatisticas?.totalVias ?? 0,
+                    totalBoulders: item.estatisticas?.totalBoulders ?? 0,
+                    totalEsportivas: item.estatisticas?.totalEsportivas ?? 0,
+                    totalMoveis: item.estatisticas?.totalMoveis ?? 0,
                     totalMultiplasEnfiadas:
-                        item.estatisticas!.totalMultiplasEnfiadas,
-                    totalHighlines: item.estatisticas!.totalHighlines,
+                        item.estatisticas?.totalMultiplasEnfiadas ?? 0,
+                    totalHighlines: item.estatisticas?.totalHighlines ?? 0,
+                    tamanhoDownloadBytes: temBytes ? Int64(bytes) : null,
                   )
                 : null,
           ));
@@ -110,6 +114,9 @@ class ConjuntoDadosCroqui {
           final num? lat = mapa['latitude'] as num?;
           final num? lon = mapa['longitude'] as num?;
           final stats = mapa['estatisticas'] as Map?;
+          final bytesMapa = (mapa['tamanhoBytes'] as num?)?.toInt() ??
+              (stats?['tamanhoDownloadBytes'] as num?)?.toInt();
+          final temBytesMapa = bytesMapa != null && bytesMapa > 0;
           resultado.add(MetadadosIndice(
             id: mapa['id']?.toString() ?? '',
             nome: mapa['nome']?.toString() ?? '',
@@ -121,18 +128,20 @@ class ConjuntoDadosCroqui {
                     longitude: (lon.toDouble() * 10000000).round(),
                   )
                 : null,
-            precomputados: stats != null
+            precomputados: (stats != null || temBytesMapa)
                 ? PrecomputadosResumoCroqui(
-                    totalSetores: (stats['totalSetores'] as num?)?.toInt() ?? 0,
-                    totalEscaladas: (stats['totalVias'] as num?)?.toInt() ?? 0,
-                    totalBoulders: (stats['totalBoulders'] as num?)?.toInt() ?? 0,
+                    totalSetores: (stats?['totalSetores'] as num?)?.toInt() ?? 0,
+                    totalEscaladas: (stats?['totalVias'] as num?)?.toInt() ?? 0,
+                    totalBoulders: (stats?['totalBoulders'] as num?)?.toInt() ?? 0,
                     totalEsportivas:
-                        (stats['totalEsportivas'] as num?)?.toInt() ?? 0,
-                    totalMoveis: (stats['totalMoveis'] as num?)?.toInt() ?? 0,
+                        (stats?['totalEsportivas'] as num?)?.toInt() ?? 0,
+                    totalMoveis: (stats?['totalMoveis'] as num?)?.toInt() ?? 0,
                     totalMultiplasEnfiadas:
-                        (stats['totalMultiplasEnfiadas'] as num?)?.toInt() ?? 0,
+                        (stats?['totalMultiplasEnfiadas'] as num?)?.toInt() ?? 0,
                     totalHighlines:
-                        (stats['totalHighlines'] as num?)?.toInt() ?? 0,
+                        (stats?['totalHighlines'] as num?)?.toInt() ?? 0,
+                    tamanhoDownloadBytes:
+                        temBytesMapa ? Int64(bytesMapa) : null,
                   )
                 : null,
           ));

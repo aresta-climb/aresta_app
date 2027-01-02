@@ -29,7 +29,7 @@ class GerenciadorTraducaoCroqui {
   final ResolvedorUrlDiretorioOnline _resolverUrlDiretorioOnline;
   final ServicoCroquiOnline? _servicoCroquiOnline;
 
-  final Map<String, ValueNotifier<EstadoTraducaoCroqui>> _estadosPorPico = {};
+  final Map<String, _NotificadorEstadoTraducao> _estadosPorPico = {};
   final Map<String, Croqui> _croquisRegistrados = {};
   final Map<String, int> _geracaoPorPico = {};
   final Map<String, String> _chaveCarregadaPorPico = {};
@@ -62,7 +62,7 @@ class GerenciadorTraducaoCroqui {
     final existente = _estadosPorPico[picoId];
     if (existente != null) return existente;
     final idiomaOrig = croqui?.idiomaOriginal ?? 'pt-BR';
-    final novo = ValueNotifier<EstadoTraducaoCroqui>(
+    final novo = _NotificadorEstadoTraducao(
       EstadoTraducaoCroqui.inicial(
         idiomaOriginal: idiomaOrig,
         idiomaAtivo: idiomaAtivo,
@@ -208,6 +208,25 @@ class GerenciadorTraducaoCroqui {
     }
   }
 
+  /// Remove passivamente o cache em memória de [picoId] após exclusão do croqui offline,
+  /// sem disparar recarga em [Isolate.run] nem requisições HTTP online.
+  void removerCachePico(String picoId) {
+    _chaveCarregadaPorPico.remove(picoId);
+    _croquisRegistrados.remove(picoId);
+    _geracaoPorPico[picoId] = (_geracaoPorPico[picoId] ?? 0) + 1;
+    final notificador = _estadosPorPico[picoId];
+    if (notificador == null) return;
+    if (notificador.possuiOuvintes) {
+      notificador.value = EstadoTraducaoCroqui.inicial(
+        idiomaOriginal: notificador.value.resolvedor.idiomaOriginal,
+        idiomaAtivo: idiomaAtivo,
+      );
+    } else {
+      _estadosPorPico.remove(picoId);
+      notificador.dispose();
+    }
+  }
+
   /// Limpa todas as traduções em cache em memória (ex.: troca de modo experimental/produção).
   void limparTudo() {
     _chaveCarregadaPorPico.clear();
@@ -271,4 +290,10 @@ class GerenciadorTraducaoCroqui {
     }
     return resultado.bytes;
   }
+}
+
+class _NotificadorEstadoTraducao extends ValueNotifier<EstadoTraducaoCroqui> {
+  _NotificadorEstadoTraducao(super.value);
+
+  bool get possuiOuvintes => hasListeners;
 }

@@ -501,8 +501,10 @@ class SyncService {
     downloadsPorPicoAtivos: _downloadsPorPicoAtivos,
     diagnosticoDownloadManualPorPico: _diagnosticoDownloadManualPorPico,
     atualizacoesFase2PorPico: _atualizacoesFase2PorPico,
+    downloadingCrags: downloadingCrags,
     setUpdatedStatus: setUpdatedStatus,
-    baixarOuAtualizarPico: _downloadOrUpdatePico,
+    baixarOuAtualizarPico: (resumo, dir) =>
+        _downloadOrUpdatePico(resumo, dir, limparProgressoAoConcluir: false),
     atualizarMetadadosPico: _updatePicoMetadata,
     persistirNovoIndice: _persistNewIndice,
     executarRetentativaBypassInterna: () => _executarSyncIndex(

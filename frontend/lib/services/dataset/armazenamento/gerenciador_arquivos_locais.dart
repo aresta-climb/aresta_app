@@ -84,8 +84,15 @@ class GerenciadorArquivosLocais {
     }
   }
 
-  /// Exclui a pasta do pico do armazenamento local.
+  /// Exclui a pasta do pico do armazenamento local retornando `true` quando o diretório existia e foi removido.
   Future<bool> excluirPico(String downloadsPath, String picoId) async {
+    final res = await excluirPicoDetalhado(downloadsPath, picoId);
+    return res.removeuFisicamente;
+  }
+
+  /// Exclui a pasta do pico distinguindo remoção física, diretório já ausente e falha real de I/O.
+  Future<({bool removidoOuAusente, bool removeuFisicamente, bool teveErroIo})>
+  excluirPicoDetalhado(String downloadsPath, String picoId) async {
     try {
       final slug = ValidadorCaminhoConfinado.validarSlugPico(picoId);
       final pastaPico = ValidadorCaminhoConfinado.resolverCaminhoConfinado(
@@ -98,15 +105,28 @@ class GerenciadorArquivosLocais {
         AppLogger.instance.logInfo(
           '[GerenciadorArquivosLocais] Pasta do pico $slug excluída com sucesso.',
         );
-        return true;
+        return (
+          removidoOuAusente: true,
+          removeuFisicamente: true,
+          teveErroIo: false,
+        );
       }
+      return (
+        removidoOuAusente: true,
+        removeuFisicamente: false,
+        teveErroIo: false,
+      );
     } catch (e, stackTrace) {
       AppLogger.instance.logError(
         'Erro ao excluir pasta do pico $picoId',
         error: e,
         stackTrace: stackTrace,
       );
+      return (
+        removidoOuAusente: false,
+        removeuFisicamente: false,
+        teveErroIo: true,
+      );
     }
-    return false;
   }
 }

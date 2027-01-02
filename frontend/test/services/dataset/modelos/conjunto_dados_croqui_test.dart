@@ -144,6 +144,63 @@ void main() {
       expect(copia.picosBaixados.length, equals(1));
       expect(copia.picosDisponiveis.length, equals(1));
     });
+
+    test('propaga tamanhoDownloadBytes positivo ao sintetizar metadadosDisponiveis a partir de ResumoPico e Map sem inventar valor quando ausente', () {
+      final conjunto = ConjuntoDadosCroqui(
+        picosDisponiveis: [
+          const ResumoPico(
+            id: 'com_tamanho',
+            nome: 'Com Tamanho',
+            local: 'MG',
+            tamanhoBytes: 44669337,
+            latitude: -19.5,
+            longitude: -43.9,
+          ),
+          const ResumoPico(
+            id: 'so_lat',
+            nome: 'Só Lat',
+            local: 'MG',
+            latitude: -19.5,
+          ),
+          const ResumoPico(
+            id: 'so_lon',
+            nome: 'Só Lon',
+            local: 'MG',
+            longitude: -43.9,
+          ),
+          const ResumoPico(
+            id: 'sem_tamanho',
+            nome: 'Sem Tamanho',
+            local: 'SP',
+          ),
+          {
+            'id': 'mapa_com_tamanho',
+            'nome': 'Mapa Com Tamanho',
+            'local': 'RJ',
+            'tamanhoBytes': 1048576,
+          },
+          {
+            'id': 'mapa_zero',
+            'nome': 'Mapa Zero',
+            'local': 'ES',
+            'tamanhoBytes': 0,
+          },
+        ],
+      );
+
+      final porId = {
+        for (final m in conjunto.metadadosDisponiveis) m.id: m,
+      };
+      expect(porId['com_tamanho']?.tamanhoDownloadBytes, equals(44669337));
+      expect(porId['com_tamanho']!.hasLocalizacao(), isTrue);
+      expect(porId['so_lat']!.hasLocalizacao(), isFalse);
+      expect(porId['so_lon']!.hasLocalizacao(), isFalse);
+      expect(porId['sem_tamanho']?.tamanhoDownloadBytes, isNull);
+      expect(porId['sem_tamanho']!.hasPrecomputados(), isFalse);
+      expect(porId['mapa_com_tamanho']?.tamanhoDownloadBytes, equals(1048576));
+      expect(porId['mapa_zero']?.tamanhoDownloadBytes, isNull);
+      expect(porId['mapa_zero']!.hasPrecomputados(), isFalse);
+    });
   });
 }
 

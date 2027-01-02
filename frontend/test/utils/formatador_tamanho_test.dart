@@ -46,5 +46,63 @@ void main() {
         equals('2.5 GB'),
       );
     });
+
+    test(
+      'formatarBytesArmazenamento omite valores nulos ou não positivos e formata KB inteiros, MB (1 casa) e GB (2 casas) com separador localizado',
+      () {
+        expect(FormatadorTamanho.formatarBytesArmazenamento(null), isNull);
+        expect(FormatadorTamanho.formatarBytesArmazenamento(0), isNull);
+        expect(FormatadorTamanho.formatarBytesArmazenamento(-512), isNull);
+
+        expect(FormatadorTamanho.formatarBytesArmazenamento(1), equals('1 KB'));
+        expect(
+          FormatadorTamanho.formatarBytesArmazenamento(512),
+          equals('1 KB'),
+        );
+        expect(
+          FormatadorTamanho.formatarBytesArmazenamento(850 * 1024),
+          equals('850 KB'),
+        );
+        expect(
+          FormatadorTamanho.formatarBytesArmazenamento(1024 * 1024 - 1),
+          equals('1023 KB'),
+        );
+
+        expect(
+          FormatadorTamanho.formatarBytesArmazenamento(
+            1024 * 1024,
+            separadorDecimal: ',',
+          ),
+          equals('1,0 MB'),
+        );
+        expect(
+          FormatadorTamanho.formatarBytesArmazenamento(
+            (42.6 * 1024 * 1024).round(),
+            separadorDecimal: ',',
+          ),
+          equals('42,6 MB'),
+        );
+        expect(
+          FormatadorTamanho.formatarBytesArmazenamento(
+            (42.6 * 1024 * 1024).round(),
+          ),
+          equals('42.6 MB'),
+        );
+
+        expect(
+          FormatadorTamanho.formatarBytesArmazenamento(
+            1024 * 1024 * 1024,
+            separadorDecimal: ',',
+          ),
+          equals('1,00 GB'),
+        );
+        expect(
+          FormatadorTamanho.formatarBytesArmazenamento(
+            (1.25 * 1024 * 1024 * 1024).round(),
+          ),
+          equals('1.25 GB'),
+        );
+      },
+    );
   });
 }

@@ -2231,6 +2231,146 @@ void main() {
           );
         },
       );
+
+      test(
+        'obterTamanhoBytesCroquisSalvos, excluirCroquisEmLote (1 notificação coalescida), bloqueio de deleteCrag em download ativo e preservação de ordem em updatePicoMetadata',
+        () async {
+          final syncLocal = SyncService(datasetRepository: repo);
+          final downloadsPath = editor.downloadsPath(tempDir.path);
+          for (final id in const ['pico_a', 'pico_b', 'pico_c', 'pico_exp']) {
+            final dirPico = Directory('$downloadsPath/$id')
+              ..createSync(recursive: true);
+            File('${dirPico.path}/compilado.binarypb').writeAsBytesSync(
+              Croqui(
+                id: id,
+                nome: 'Nome $id',
+                picos: [Pico(nome: 'Nome $id', estado: 'MG')],
+              ).writeToBuffer(),
+            );
+          }
+          final tradA = Directory('$downloadsPath/pico_a/traducoes')
+            ..createSync(recursive: true);
+          File('${tradA.path}/en.binarypb')
+              .writeAsBytesSync(List<int>.filled(300, 7));
+
+          await repo.gerenciadorPrioridade.atualizarPrioridade(
+            tempDir.path,
+            'pico_b',
+          );
+          await repo.gerenciadorPrioridade.atualizarPrioridade(
+            tempDir.path,
+            'pico_a',
+          );
+
+          final indice = Indice(
+            croquis: [
+              ResumoCroqui(
+                id: 'pico_a',
+                nome: 'Pico A',
+                caminhoRelativo: 'pico_a/compilado.binarypb',
+                precomputados: PrecomputadosResumoCroqui(
+                  tamanhoDownloadBytes: Int64(5000),
+                ),
+              ),
+              ResumoCroqui(
+                id: 'pico_b',
+                nome: 'Pico B',
+                caminhoRelativo: 'pico_b/compilado.binarypb',
+                precomputados: PrecomputadosResumoCroqui(
+                  tamanhoDownloadBytes: Int64(8000),
+                ),
+              ),
+              ResumoCroqui(
+                id: 'pico_c',
+                nome: 'Pico C',
+                caminhoRelativo: 'pico_c/compilado.binarypb',
+                precomputados: PrecomputadosResumoCroqui(
+                  tamanhoDownloadBytes: Int64(12000),
+                ),
+              ),
+              ResumoCroqui(
+                id: 'pico_exp',
+                nome: 'Pico Experimental Sem Tamanho',
+                caminhoRelativo: 'pico_exp/compilado.binarypb',
+              ),
+            ],
+          );
+          await repo.loadIndiceToMemory(indice);
+
+          // 1. Tamanhos: base do índice + traducoes/*.binarypb para pico_a; null para pico_exp
+          final tamanhos = await repo.obterTamanhoBytesCroquisSalvos();
+          expect(tamanhos['pico_a'], equals(5300));
+          expect(tamanhos['pico_b'], equals(8000));
+          expect(tamanhos['pico_c'], equals(12000));
+          expect(tamanhos['pico_exp'], isNull);
+
+          // 2. updatePicoMetadata preserva a ordem de picosBaixados (pico_a, pico_b, ...) em croquisBaixados
+          await repo.updatePicoMetadata(
+            'pico_b',
+            repo.activeDataset.value!.picosBaixados
+                .firstWhere((p) => p.id == 'pico_b'),
+            tempDir.path,
+            parsedPico: Croqui(id: 'pico_b', nome: 'Pico B'),
+          );
+          await repo.updatePicoMetadata(
+            'pico_a',
+            repo.activeDataset.value!.picosBaixados
+                .firstWhere((p) => p.id == 'pico_a'),
+            tempDir.path,
+            parsedPico: Croqui(id: 'pico_a', nome: 'Pico A'),
+          );
+          expect(
+            repo.activeDataset.value!.croquisBaixados.map((c) => c.id).toList(),
+            equals(['pico_a', 'pico_b']),
+          );
+
+          // 3. deleteCrag individual bloqueia quando o pico está em downloadingCrags
+          syncLocal.downloadingCrags.value = const {'pico_c': 0.5};
+          expect(await repo.deleteCrag('pico_c'), isFalse);
+          expect(await Directory('$downloadsPath/pico_c').exists(), isTrue);
+
+          // 4. excluirCroquisEmLote remove pico_a e pico_b ignorando pico_c em download com 1 única notificação
+          var notificacoesDataset = 0;
+          void contar() => notificacoesDataset++;
+          repo.activeDataset.addListener(contar);
+          addTearDown(() => repo.activeDataset.removeListener(contar));
+
+          final resultadoLote = await repo.excluirCroquisEmLote(
+            const {'pico_a', 'pico_b', 'pico_c'},
+          );
+          expect(resultadoLote.idsExcluidos, equals({'pico_a', 'pico_b'}));
+          expect(resultadoLote.idsIgnoradosEmDownload, equals({'pico_c'}));
+          expect(notificacoesDataset, equals(1));
+          expect(
+            repo.activeDataset.value!.picosBaixados.map((p) => p.id).toList(),
+            equals(['pico_c', 'pico_exp']),
+          );
+
+          // 5. excluirCroquisEmLote com SyncDinamicoService real remove também dinamico/picos/<id>
+          final dinamicoReal = SyncDinamicoService(
+            obterDiretorioDocumentos: () async => tempDir,
+            obterDiretorioTemporario: () async => tempDir,
+          );
+          addTearDown(dinamicoReal.dispose);
+          final repoComDinamico = DatasetRepository(
+            editorDeCroqui: editor,
+            syncDinamicoService: dinamicoReal,
+          );
+          addTearDown(repoComDinamico.repositorioCatalogo.fechar);
+          await repoComDinamico.loadIndiceToMemory(indice);
+          final pastaDinamicaExp = Directory(
+            '${tempDir.path}/dinamico/picos/pico_exp',
+          )..createSync(recursive: true);
+          File('${pastaDinamicaExp.path}/previsao.binarypb')
+              .writeAsBytesSync(const [9]);
+          syncLocal.downloadingCrags.value = const {};
+          final resDin = await repoComDinamico.excluirCroquisEmLote(
+            const {'pico_exp'},
+          );
+          expect(resDin.idsExcluidos, equals({'pico_exp'}));
+          expect(await pastaDinamicaExp.exists(), isFalse);
+        },
+      );
     });
   });
 }

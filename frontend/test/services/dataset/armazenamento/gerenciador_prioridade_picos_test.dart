@@ -7,6 +7,7 @@ import 'package:frontend/services/dataset/armazenamento/gerenciador_prioridade_p
 import 'package:frontend/services/dataset/modelos/resumo_pico.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import '../../../fakes/app_logger_fake.dart';
+import '../../../fakes/sistema_arquivos_io_overrides_fake.dart';
 
 void main() {
   late Directory tempDir;
@@ -83,11 +84,24 @@ void main() {
       // 1. YAML com aspas simples + JSON residual simultâneo
       final yamlFile = File('${tempDir.path}/recent_picos.yaml');
       final jsonFile = File('${tempDir.path}/recent_picos.json');
-      await yamlFile.writeAsString("- 'pico_aspas_simples'\n");
+      await yamlFile.writeAsString(
+        "- 'pico_aspas_simples'\n"
+        '- "pico_aspas_duplas"\n'
+        '- "aspas_abertas\n'
+        "- 'aspas_simples_abertas\n",
+      );
       await jsonFile.writeAsString('["obsoleto"]');
 
       final lidosYaml = await gerenciador.obterListaPrioridade(tempDir.path);
-      expect(lidosYaml, equals(['pico_aspas_simples']));
+      expect(
+        lidosYaml,
+        equals([
+          'pico_aspas_simples',
+          'pico_aspas_duplas',
+          '"aspas_abertas',
+          "'aspas_simples_abertas",
+        ]),
+      );
       expect(await jsonFile.exists(), isFalse);
 
       // 2. JSON legado com conteúdo não-lista (mapa) -> lista vazia migrada
@@ -115,6 +129,84 @@ void main() {
         loggerFake.recordedErrors.last['contextMessage'],
         contains('Erro ao atualizar prioridade do pico pico_falha_io'),
       );
+      AppLogger.resetForTesting();
+    });
+
+    test('ordenarPorPrioridade desempata picos nunca abertos em ordem alfabética sem diacríticos e por id em homônimos', () {
+      const picos = [
+        ResumoPico(id: 'br_mg_zebra', nome: 'Zebra', local: 'MG'),
+        ResumoPico(id: 'br_sp_cipo', nome: 'Serra do Cipó', local: 'MG'),
+        ResumoPico(id: 'br_rj_aguas_2', nome: 'Águas Claras', local: 'RJ'),
+        ResumoPico(id: 'br_rj_aguas_1', nome: 'aguas claras', local: 'RJ'),
+        ResumoPico(id: 'br_mg_visitado', nome: 'Visitado Recente', local: 'MG'),
+      ];
+
+      final ordenados = gerenciador.ordenarPorPrioridade(
+        picos,
+        const ['br_mg_visitado'],
+      );
+
+      expect(
+        ordenados.map((p) => p.id).toList(),
+        equals([
+          'br_mg_visitado',
+          'br_rj_aguas_1',
+          'br_rj_aguas_2',
+          'br_sp_cipo',
+          'br_mg_zebra',
+        ]),
+      );
+    });
+
+    test('removerPicosDaPrioridade remove lote em única escrita, ignora conjunto vazio ou ausente e loga falha de I/O', () async {
+      // Sem arquivo existente ou conjunto vazio -> sem erro
+      await gerenciador.removerPicosDaPrioridade(tempDir.path, const <String>{});
+      await gerenciador.removerPicosDaPrioridade(
+        tempDir.path,
+        const {'inexistente'},
+      );
+      expect(
+        await File('${tempDir.path}/recent_picos.yaml').exists(),
+        isFalse,
+      );
+
+      await gerenciador.atualizarPrioridade(tempDir.path, 'pico_1');
+      await gerenciador.atualizarPrioridade(tempDir.path, 'pico_2');
+      await gerenciador.atualizarPrioridade(tempDir.path, 'pico_3');
+
+      await gerenciador.removerPicosDaPrioridade(
+        tempDir.path,
+        const {'pico_1', 'pico_3'},
+      );
+      expect(
+        await gerenciador.obterListaPrioridade(tempDir.path),
+        equals(['pico_2']),
+      );
+
+      // Remoção do último item limpa o YAML
+      await gerenciador.removerPicosDaPrioridade(
+        tempDir.path,
+        const {'pico_2'},
+      );
+      expect(await gerenciador.obterListaPrioridade(tempDir.path), isEmpty);
+
+      // Erro de I/O determinístico ao gravar recent_picos.yaml reporta ao AppLogger com StackTrace
+      await gerenciador.atualizarPrioridade(tempDir.path, 'pico_x');
+      final loggerFake = AppLoggerFake();
+      AppLogger.instance = loggerFake;
+      addTearDown(AppLogger.resetForTesting);
+
+      final ioFake = SistemaArquivosIoOverridesFake(
+        caminhosFalhaEscritaArquivo: const {'recent_picos.yaml'},
+      );
+      await ioFake.executar(
+        () => gerenciador.removerPicosDaPrioridade(
+          tempDir.path,
+          const {'pico_x'},
+        ),
+      );
+      expect(loggerFake.recordedErrors, isNotEmpty);
+      expect(loggerFake.recordedErrors.single['stackTrace'], isNotNull);
     });
   });
 }

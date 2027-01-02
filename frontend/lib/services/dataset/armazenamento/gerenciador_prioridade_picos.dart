@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
-import 'dart:io';
 import 'dart:convert';
+import 'dart:io';
+import 'package:frontend/data/modelos/ordenacao_meus_croquis.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import '../modelos/resumo_pico.dart';
 
@@ -83,13 +84,48 @@ class GerenciadorPrioridadePicos {
     }
   }
 
+  /// Remove um conjunto de [picoIds] da lista de prioridade persistida em uma única escrita.
+  Future<void> removerPicosDaPrioridade(
+    String docsPath,
+    Set<String> picoIds,
+  ) async {
+    if (picoIds.isEmpty) return;
+    try {
+      final yamlFile = File('$docsPath/recent_picos.yaml');
+      final jsonFile = File('$docsPath/recent_picos.json');
+      if (!await yamlFile.exists() && !await jsonFile.exists()) {
+        return;
+      }
+      final prioridades = await obterListaPrioridade(docsPath);
+      final tamanhoAnterior = prioridades.length;
+      prioridades.removeWhere(picoIds.contains);
+      if (prioridades.length == tamanhoAnterior) {
+        return;
+      }
+      final yamlContent = prioridades.map((id) => '- "$id"').join('\n');
+      await yamlFile.writeAsString(yamlContent);
+    } catch (e, stackTrace) {
+      AppLogger.instance.logError(
+        'Erro ao remover picos da lista de prioridade',
+        error: e,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
   /// Ordena a lista de [picos] com base na [listaPrioridade].
-  /// Picos não presentes na lista recebem prioridade mais baixa e são colocados no final.
+  ///
+  /// Picos não presentes na lista recebem prioridade mais baixa e são colocados no final
+  /// com desempate alfabético insensível a acentos pelo nome (fallback pelo identificador).
   List<ResumoPico> ordenarPorPrioridade(
     List<ResumoPico> picos,
     List<String> listaPrioridade,
   ) {
     final List<ResumoPico> ordenados = List.from(picos);
+    final chavesNome = <String, String>{
+      for (final p in ordenados)
+        p.id: normalizarChaveOrdenacaoTexto(p.nome),
+    };
     ordenados.sort((a, b) {
       int indexA = listaPrioridade.indexOf(a.id);
       int indexB = listaPrioridade.indexOf(b.id);
@@ -97,7 +133,12 @@ class GerenciadorPrioridadePicos {
       if (indexA == -1) indexA = 999999;
       if (indexB == -1) indexB = 999999;
 
-      return indexA.compareTo(indexB);
+      final cmpIndice = indexA.compareTo(indexB);
+      if (cmpIndice != 0) return cmpIndice;
+
+      final cmpNome = chavesNome[a.id]!.compareTo(chavesNome[b.id]!);
+      if (cmpNome != 0) return cmpNome;
+      return a.id.compareTo(b.id);
     });
     return ordenados;
   }

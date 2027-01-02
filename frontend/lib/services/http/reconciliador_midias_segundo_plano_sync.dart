@@ -162,6 +162,7 @@ abstract final class ReconciliadorMidiasSegundoPlanoSync {
     diagnosticoDownloadManualPorPico,
     required Map<String, Future<bool>> atualizacoesFase2PorPico,
     required Map<String, Completer<bool>>? picosReservadosNaFase2,
+    ValueNotifier<Map<String, double>>? downloadingCrags,
     required void Function() aoAusenciaDiretorioDownloads,
     required Future<AgregadorAtualizacoesSync> Function(
       ResumoCroqui resumo,
@@ -235,6 +236,13 @@ abstract final class ReconciliadorMidiasSegundoPlanoSync {
               final completerPico = Completer<bool>();
               picosReservadosNaFase2[newResumo.id] = completerPico;
               atualizacoesFase2PorPico[newResumo.id] = completerPico.future;
+            }
+            if (downloadingCrags != null &&
+                !downloadingCrags.value.containsKey(newResumo.id)) {
+              downloadingCrags.value = {
+                ...downloadingCrags.value,
+                newResumo.id: 0.0,
+              };
             }
             AppLogger.instance.logInfo(
               'Pico ${newResumo.id} requires update (outdated or fallback). Updating...',
@@ -348,6 +356,7 @@ abstract final class ReconciliadorMidiasSegundoPlanoSync {
     >
     diagnosticoDownloadManualPorPico,
     required Map<String, Future<bool>> atualizacoesFase2PorPico,
+    ValueNotifier<Map<String, double>>? downloadingCrags,
     required void Function({bool noNewUpdates}) setUpdatedStatus,
     required Future<AgregadorAtualizacoesSync> Function(
       ResumoCroqui resumo,
@@ -393,6 +402,7 @@ abstract final class ReconciliadorMidiasSegundoPlanoSync {
           diagnosticoDownloadManualPorPico: diagnosticoDownloadManualPorPico,
           atualizacoesFase2PorPico: atualizacoesFase2PorPico,
           picosReservadosNaFase2: picosReservadosNaFase2,
+          downloadingCrags: downloadingCrags,
           aoAusenciaDiretorioDownloads: setUpdatedStatus,
           baixarOuAtualizarPico: baixarOuAtualizarPico,
         );
@@ -538,6 +548,19 @@ abstract final class ReconciliadorMidiasSegundoPlanoSync {
         qtdThumbs: 0,
       );
     } finally {
+      if (downloadingCrags != null && picosReservadosNaFase2.isNotEmpty) {
+        final mapaRestante = Map<String, double>.from(downloadingCrags.value);
+        var removeuAlgum = false;
+        for (final id in picosReservadosNaFase2.keys) {
+          if (!downloadsPorPicoAtivos.containsKey(id) &&
+              mapaRestante.remove(id) != null) {
+            removeuAlgum = true;
+          }
+        }
+        if (removeuAlgum) {
+          downloadingCrags.value = mapaRestante;
+        }
+      }
       for (final entry in picosReservadosNaFase2.entries) {
         if (identical(atualizacoesFase2PorPico[entry.key], entry.value.future)) {
           atualizacoesFase2PorPico.remove(entry.key);
