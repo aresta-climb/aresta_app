@@ -5,15 +5,21 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../../data/modelos/cadena.dart';
 import '../../data/modelos/estatisticas_caderneta.dart';
+import '../../data/modelos/filtro_caderneta.dart';
 import '../../data/modelos/interacao_via.dart';
 import '../../data/modelos/perfil_escalador.dart';
+import '../../data/modelos/tipo_ascensao.dart';
+import '../../data/modelos/tipo_escalada.dart';
 import '../../i18n/generated/strings.g.dart';
 import '../../idioma/controlador_idioma_app.dart';
 import '../../services/caderneta/catalogo_vias_caderneta.dart';
+import '../../services/caderneta/exportador_csv_caderneta.dart';
 import '../../services/caderneta/repositorio_caderneta.dart';
+import '../../services/compartilhamento/servico_compartilhamento.dart';
 import '../../services/comunidade/repositorio_interacoes_via.dart';
 import '../../services/firebase/app_logger.dart';
 import '../../services/repositorio_dataset.dart';
+import 'controlador_filtro_exportacao_caderneta.dart';
 import 'registro_cadena_view_model.dart';
 
 /// ViewModel da tela de Caderneta Esportiva do Escalador ([CadernetaPage]).
@@ -43,11 +49,16 @@ class PerfilViewModel extends ChangeNotifier {
   /// Função opcional assíncrona para resolver sob demanda o `pico_id` (`id_slug`) via `catalogo.db`.
   final Future<String?> Function(String escaladaUid)? resolverPicoIdDaVia;
 
+  /// Função opcional que retorna todos os metadados locais hidratados de `escaladaUid`.
+  final MetadadosViaCaderneta? Function(String escaladaUid)?
+  obterMetadadosDaVia;
+
   final ValueChanged<Cadena>? _aoEditarCadena;
   final ValueChanged<Cadena>? _aoExcluirCadena;
   final ValueChanged<Cadena>? _aoTocarVia;
   final Listenable? _escutaMetadados;
   final CatalogoViasCaderneta? _catalogoViasProprio;
+  late final ControladorFiltroExportacaoCaderneta _controladorFiltro;
   final Map<String, ({String escaladaUid, String? picoId, Timer timer})>
   _resolucoesAlertasPendentes = {};
 
@@ -63,11 +74,15 @@ class PerfilViewModel extends ChangeNotifier {
     this.obterNomeDaVia,
     this.obterPicoIdDaVia,
     this.resolverPicoIdDaVia,
+    this.obterMetadadosDaVia,
     ValueChanged<Cadena>? aoEditarCadena,
     ValueChanged<Cadena>? aoExcluirCadena,
     ValueChanged<Cadena>? aoTocarVia,
     Listenable? escutaMetadados,
     CatalogoViasCaderneta? catalogoViasProprio,
+    ServicoCompartilhamento? servicoCompartilhamento,
+    DateTime Function()? relogio,
+    int limiarIsolateCsv = ExportadorCsvCaderneta.limiarLinhasIsolatePadrao,
   }) : repositorio = repositorio ?? RepositorioCadernetaLocal.instancia,
        repositorioInteracoes =
            repositorioInteracoes ?? RepositorioInteracoesViaMemoria.instancia,
@@ -76,6 +91,17 @@ class PerfilViewModel extends ChangeNotifier {
        _aoTocarVia = aoTocarVia,
        _escutaMetadados = escutaMetadados,
        _catalogoViasProprio = catalogoViasProprio {
+    _controladorFiltro = ControladorFiltroExportacaoCaderneta(
+      obterCadenasBrutas: () => this.repositorio.cadenasNotifier.value,
+      obterMetadadosVia: _resolverMetadadosVia,
+      obterGrauDaVia: obterGrauDaVia,
+      aoNotificar: _notificarSeAtivo,
+      obterServicoCompartilhamento: servicoCompartilhamento != null
+          ? () => servicoCompartilhamento
+          : null,
+      relogio: relogio,
+      limiarIsolateCsv: limiarIsolateCsv,
+    );
     this.repositorio.cadenasNotifier.addListener(_aoAtualizarRepositorio);
     this.repositorio.perfilNotifier.addListener(_aoAtualizarRepositorio);
     this.repositorioInteracoes.alteracoesListenable.addListener(
@@ -101,6 +127,9 @@ class PerfilViewModel extends ChangeNotifier {
     ValueChanged<Cadena>? aoEditarCadena,
     ValueChanged<Cadena>? aoExcluirCadena,
     ValueChanged<Cadena>? aoTocarVia,
+    ServicoCompartilhamento? servicoCompartilhamento,
+    DateTime Function()? relogio,
+    int limiarIsolateCsv = ExportadorCsvCaderneta.limiarLinhasIsolatePadrao,
   }) {
     final repo = repositorio ?? RepositorioCadernetaLocal.instancia;
     final repoInteracoes =
@@ -117,18 +146,37 @@ class PerfilViewModel extends ChangeNotifier {
       obterGrauDaVia: catalogoVias.obterGrauDaVia,
       obterPicoIdDaVia: catalogoVias.obterPicoIdDaVia,
       resolverPicoIdDaVia: catalogoVias.resolverPicoIdDaVia,
+      obterMetadadosDaVia: catalogoVias.obterMetadadosDaVia,
       aoEditarCadena: aoEditarCadena,
       aoExcluirCadena: aoExcluirCadena,
       aoTocarVia: aoTocarVia,
       escutaMetadados: catalogoVias,
       catalogoViasProprio: catalogoVias,
+      servicoCompartilhamento: servicoCompartilhamento,
+      relogio: relogio,
+      limiarIsolateCsv: limiarIsolateCsv,
     );
   }
 
-  void _aoAtualizarRepositorio() {
+  MetadadosViaCaderneta? _resolverMetadadosVia(String uid) {
+    if (obterMetadadosDaVia != null) {
+      return obterMetadadosDaVia!(uid);
+    }
+    final nome = obterNomeDaVia?.call(uid);
+    final grau = obterGrauDaVia?.call(uid);
+    if (nome == null && grau == null) return null;
+    return MetadadosViaCaderneta(nomeVia: nome, grauOficial: grau);
+  }
+
+  void _notificarSeAtivo() {
     if (!_descartado) {
       notifyListeners();
     }
+  }
+
+  void _aoAtualizarRepositorio() {
+    _controladorFiltro.invalidarCacheFonte();
+    _notificarSeAtivo();
   }
 
   @override
@@ -166,8 +214,61 @@ class PerfilViewModel extends ChangeNotifier {
   /// Retorna os metadados do perfil do escalador atual.
   PerfilEscalador get perfil => repositorio.obterPerfil();
 
-  /// Retorna a lista de todas as ascensões registradas na caderneta.
-  List<Cadena> get historicoCadenas => repositorio.cadenasNotifier.value;
+  /// Estado atual dos critérios de busca e filtragem da caderneta.
+  FiltroCaderneta get filtro => _controladorFiltro.filtro;
+
+  /// Indica se há busca textual ou ao menos um filtro ativo na caderneta.
+  bool get possuiFiltroAtivo => filtro.possuiFiltroAtivo;
+
+  /// Quantidade total de registros na caderneta antes de aplicar filtros.
+  int get totalCadenasBruto => repositorio.cadenasNotifier.value.length;
+
+  /// Retorna a lista de ascensões visíveis após aplicar busca e filtros ativos.
+  List<Cadena> get historicoCadenas => _controladorFiltro.cadenasFiltradas;
+
+  /// Opções dinâmicas de pico derivadas do histórico real do escalador.
+  List<OpcaoPicoFiltroCaderneta> get picosDisponiveisFiltro =>
+      _controladorFiltro.picosDisponiveis;
+
+  /// Opções dinâmicas de ano derivadas do histórico real do escalador.
+  List<int> get anosDisponiveisFiltro => _controladorFiltro.anosDisponiveis;
+
+  /// Texto informativo exibido no banner quando há filtro ativo (`Mostrando X de Y`).
+  String get textoBannerFiltroAtivo => t.caderneta.mostrandoFiltrados(
+    filtrados: '${historicoCadenas.length}',
+    total: '$totalCadenasBruto',
+  );
+
+  /// Indica se há uma exportação de planilha CSV em andamento.
+  bool get exportandoCsv => _controladorFiltro.exportandoCsv;
+
+  /// Atualiza o termo de busca textual livre (sem diacríticos).
+  void definirTermoBusca(String termo) =>
+      _controladorFiltro.definirTermoBusca(termo);
+
+  /// Seleciona ou desmarca o filtro por pico (`croquiUid`).
+  void alternarPicoFiltro(String? croquiUid) =>
+      _controladorFiltro.alternarPicoFiltro(croquiUid);
+
+  /// Alterna um estilo esportivo no filtro multisseleção.
+  void alternarEstiloFiltro(TipoAscensao estilo) =>
+      _controladorFiltro.alternarEstiloFiltro(estilo);
+
+  /// Alterna uma modalidade de escalada no filtro multisseleção.
+  void alternarModalidadeFiltro(TipoEscalada modalidade) =>
+      _controladorFiltro.alternarModalidadeFiltro(modalidade);
+
+  /// Seleciona ou desmarca o filtro por ano.
+  void alternarAnoFiltro(int? ano) => _controladorFiltro.alternarAnoFiltro(ano);
+
+  /// Limpa a busca textual e todos os filtros ativos.
+  void limparFiltros() => _controladorFiltro.limparFiltros();
+
+  /// Exporta a caderneta em CSV conforme [escopo] e aciona o compartilhamento nativo.
+  Future<StatusExportacaoCsvCaderneta> exportarCsvCaderneta({
+    EscopoExportacaoCsvCaderneta escopo =
+        EscopoExportacaoCsvCaderneta.todaCaderneta,
+  }) => _controladorFiltro.exportarCsv(escopo: escopo);
 
   /// Retorna o título formatado da seção de histórico com a contagem atual de registros.
   String get tituloSecaoHistorico => t.caderneta.historicoContagem(n: '${historicoCadenas.length}');
@@ -334,9 +435,8 @@ class PerfilViewModel extends ChangeNotifier {
     }
   }
 
-  /// Retorna as estatísticas agregadas atualizadas.
-  EstatisticasCaderneta get estatisticas =>
-      repositorio.calcularEstatisticas(obterGrauDaVia: obterGrauDaVia);
+  /// Retorna as estatísticas agregadas sincronizadas com o filtro ativo.
+  EstatisticasCaderneta get estatisticas => _controladorFiltro.estatisticas;
 
   /// Indica se a visualização da pirâmide está ativa para vias (true) ou boulders (false).
   bool get modoVias => _modoVias;

@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/data/modelos/cadena.dart';
+import 'package:frontend/data/modelos/filtro_caderneta.dart';
 import 'package:frontend/data/modelos/tipo_ascensao.dart';
 import 'package:frontend/data/modelos/tipo_escalada.dart';
 import 'package:frontend/data/modelos/estatisticas_caderneta.dart';
@@ -202,5 +203,86 @@ void main() {
 
       expect(resultado, isTrue);
     });
+
+    testWidgets(
+      'SecaoHistoricoCadenas exibe estado vazio filtrado reversível quando possuiFiltroAtivo é true',
+      (tester) async {
+        var limpou = false;
+        await tester.pumpWidget(
+          montarComTema(
+            SecaoHistoricoCadenas(
+              tituloSecao: 'Histórico de Ascensões (0)',
+              historico: const [],
+              obterNomeVia: (_) => '',
+              obterGrauVia: (_) => null,
+              formatarSubtitulo: (_) => '',
+              formatarCitacaoNotas: (_) => null,
+              onExcluirCadena: (_) {},
+              possuiFiltroAtivo: true,
+              onLimparFiltros: () => limpou = true,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Nenhum registro corresponde aos filtros'),
+          findsOneWidget,
+        );
+        expect(find.byIcon(Icons.filter_alt_off_outlined), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('btn_limpar_filtros_estado_vazio')));
+        await tester.pump();
+        expect(limpou, isTrue);
+      },
+    );
+
+    testWidgets(
+      'exibirDialogoEscopoExportacaoCsv retorna null ao cancelar, apenasFiltroAtual ou todaCaderneta',
+      (tester) async {
+        EscopoExportacaoCsvCaderneta? escolha =
+            EscopoExportacaoCsvCaderneta.todaCaderneta;
+
+        await tester.pumpWidget(
+          montarComTema(
+            Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () async {
+                  escolha = await exibirDialogoEscopoExportacaoCsv(
+                    context,
+                    totalFiltrado: 2,
+                    totalBruto: 8,
+                  );
+                },
+                child: const Text('Exportar'),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Exportar'));
+        await tester.pumpAndSettle();
+        expect(find.text('Exportar Caderneta (CSV)'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('btn_cancelar_exportacao_csv')));
+        await tester.pumpAndSettle();
+        expect(escolha, isNull);
+
+        await tester.tap(find.text('Exportar'));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('btn_exportar_apenas_filtro_csv')),
+        );
+        await tester.pumpAndSettle();
+        expect(escolha, equals(EscopoExportacaoCsvCaderneta.apenasFiltroAtual));
+
+        await tester.tap(find.text('Exportar'));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('btn_exportar_toda_caderneta_csv')),
+        );
+        await tester.pumpAndSettle();
+        expect(escolha, equals(EscopoExportacaoCsvCaderneta.todaCaderneta));
+      },
+    );
   });
 }

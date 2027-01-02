@@ -258,6 +258,29 @@ abstract final class VerificadorInvariantesServidorSmoke {
     );
   }
 
+  /// Baixa de forma idempotente o croqui determinístico [idCroquiSmoke] caso ainda
+  /// não esteja presente em `datasetRepo.activeDataset.value.croquisBaixados`.
+  static Future<void> garantirCroquiSmokeBaixado({
+    required String idCroquiSmoke,
+    required DatasetRepository datasetRepo,
+    required SyncService syncService,
+  }) async {
+    final jaBaixado =
+        datasetRepo.activeDataset.value?.croquisBaixados.any(
+          (c) => c.id == idCroquiSmoke,
+        ) ??
+        false;
+    if (jaBaixado) return;
+
+    final resumoSmoke = datasetRepo.indiceData.value?.croquis
+        .where((c) => c.id == idCroquiSmoke)
+        .firstOrNull;
+    if (resumoSmoke != null) {
+      await syncService.downloadCrag(resumoSmoke);
+      await syncService.tarefaMidiasEmSegundoPlano;
+    }
+  }
+
   /// Executa na UI real as etapas de agendamento de exclusão de conta (7 dias), ocultação em borda,
   /// portão bloqueante offline e cancelamento com restauração integral.
   static Future<void> executarCicloExclusaoContaECarenciaUi({
@@ -278,13 +301,11 @@ abstract final class VerificadorInvariantesServidorSmoke {
     final autorIdAntesExclusao = servicoAutenticacao
         .obterPerfil()
         .autorIdPublico;
-    final resumoSmokeAntesExclusao = datasetRepo.indiceData.value?.croquis
-        .where((c) => c.id == idCroquiSmoke)
-        .firstOrNull;
-    if (resumoSmokeAntesExclusao != null) {
-      await syncService.downloadCrag(resumoSmokeAntesExclusao);
-      await syncService.tarefaMidiasEmSegundoPlano;
-    }
+    await garantirCroquiSmokeBaixado(
+      idCroquiSmoke: idCroquiSmoke,
+      datasetRepo: datasetRepo,
+      syncService: syncService,
+    );
 
     executarEmContextoNavegacao((ctx) => AppNav.back(ctx));
     await pilotoUi.aguardarAusenciaPorKey('item_meu_alerta_altFaunaSmk001');

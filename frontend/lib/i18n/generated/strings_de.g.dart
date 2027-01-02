@@ -218,6 +218,23 @@ class _Translations$caderneta$de extends Translations$caderneta$pt_BR {
 	@override String get registrarCadenaBtn => 'Durchstieg / Versuch loggen';
 	@override String get verNaCaderneta => 'Im Routenbuch ansehen';
 	@override String get votoGrauSomenteCadena => 'Trage eine Begehung (Onsight, Flash oder Rotpunkt) ein, um den Schwierigkeitsgrad zu bewerten.';
+	@override String get buscaHint => 'Route, Gebiet, Sektor oder Notiz suchen...';
+	@override String get limparBuscaTooltip => 'Suche löschen';
+	@override String get filtroPicoLabel => 'Gebiet';
+	@override String get filtroEstiloLabel => 'Stil';
+	@override String get filtroModalidadeLabel => 'Disziplin';
+	@override String get filtroAnoLabel => 'Jahr';
+	@override String mostrandoFiltrados({required Object filtrados, required Object total}) => '${filtrados} von ${total} Einträgen angezeigt';
+	@override String get limparFiltrosBtn => 'Filter zurücksetzen';
+	@override String get nenhumResultadoFiltroTitulo => 'Keine Einträge entsprechen den Filtern';
+	@override String get nenhumResultadoFiltroSub => 'Setze Suche und Filter zurück, um dein gesamtes Tourenbuch zu sehen.';
+	@override String get exportarCsvTooltip => 'Als Tabelle exportieren (CSV)';
+	@override String get exportarCsvEscopoTitulo => 'Tourenbuch exportieren (CSV)';
+	@override String exportarCsvEscopoCorpo({required Object filtrados, required Object total}) => 'Filter sind aktiv (${filtrados} von ${total} Einträgen). Was möchtest du exportieren?';
+	@override String exportarCsvApenasFiltroBtn({required Object filtrados}) => 'Nur aktueller Filter (${filtrados})';
+	@override String exportarCsvTodaCadernetaBtn({required Object total}) => 'Gesamtes Tourenbuch (${total})';
+	@override String get exportarCsvVaziaToast => 'Trage mindestens eine Begehung ein, um dein Tourenbuch zu exportieren.';
+	@override String get exportarCsvFalhaToast => 'Die CSV-Datei konnte nicht exportiert werden.';
 }
 
 // Path: clima
@@ -1196,6 +1213,23 @@ extension on TranslationsDe {
 			'caderneta.registrarCadenaBtn' => 'Durchstieg / Versuch loggen',
 			'caderneta.verNaCaderneta' => 'Im Routenbuch ansehen',
 			'caderneta.votoGrauSomenteCadena' => 'Trage eine Begehung (Onsight, Flash oder Rotpunkt) ein, um den Schwierigkeitsgrad zu bewerten.',
+			'caderneta.buscaHint' => 'Route, Gebiet, Sektor oder Notiz suchen...',
+			'caderneta.limparBuscaTooltip' => 'Suche löschen',
+			'caderneta.filtroPicoLabel' => 'Gebiet',
+			'caderneta.filtroEstiloLabel' => 'Stil',
+			'caderneta.filtroModalidadeLabel' => 'Disziplin',
+			'caderneta.filtroAnoLabel' => 'Jahr',
+			'caderneta.mostrandoFiltrados' => ({required Object filtrados, required Object total}) => '${filtrados} von ${total} Einträgen angezeigt',
+			'caderneta.limparFiltrosBtn' => 'Filter zurücksetzen',
+			'caderneta.nenhumResultadoFiltroTitulo' => 'Keine Einträge entsprechen den Filtern',
+			'caderneta.nenhumResultadoFiltroSub' => 'Setze Suche und Filter zurück, um dein gesamtes Tourenbuch zu sehen.',
+			'caderneta.exportarCsvTooltip' => 'Als Tabelle exportieren (CSV)',
+			'caderneta.exportarCsvEscopoTitulo' => 'Tourenbuch exportieren (CSV)',
+			'caderneta.exportarCsvEscopoCorpo' => ({required Object filtrados, required Object total}) => 'Filter sind aktiv (${filtrados} von ${total} Einträgen). Was möchtest du exportieren?',
+			'caderneta.exportarCsvApenasFiltroBtn' => ({required Object filtrados}) => 'Nur aktueller Filter (${filtrados})',
+			'caderneta.exportarCsvTodaCadernetaBtn' => ({required Object total}) => 'Gesamtes Tourenbuch (${total})',
+			'caderneta.exportarCsvVaziaToast' => 'Trage mindestens eine Begehung ein, um dein Tourenbuch zu exportieren.',
+			'caderneta.exportarCsvFalhaToast' => 'Die CSV-Datei konnte nicht exportiert werden.',
 			'clima.seco' => 'Trocken',
 			'clima.possivelmenteUmido' => 'Eventuell feucht',
 			'clima.rochaSecaSemChuva' => 'Wahrscheinlich trocken · Kein Regen (4 Tage)',
@@ -1568,6 +1602,8 @@ extension on TranslationsDe {
 			'perfil.escaladorPadrao' => 'Kletterer',
 			'perfil.editarBtn' => 'Profil bearbeiten',
 			'perfil.metricaCadenas' => 'BEGEHUNGEN',
+			_ => null,
+		} ?? switch (path) {
 			'perfil.metricaTentativas' => 'VERSUCHE',
 			'perfil.metricaPicos' => 'GEBIETE',
 			'perfil.metricaVias' => 'ROUTEN',
@@ -1585,8 +1621,6 @@ extension on TranslationsDe {
 			'perfil.tirarFoto' => 'Foto aufnehmen',
 			'perfil.escolherGaleria' => 'Aus Galerie wählen',
 			'perfil.ajustarFotoTitulo' => 'Foto anpassen',
-			_ => null,
-		} ?? switch (path) {
 			'perfil.ajustarFotoDica' => 'Ziehen und zoomen, um im Kreis auszurichten',
 			'perfil.confirmarFotoBtn' => 'Foto verwenden',
 			'perfil.nomeAtletaLabel' => 'Name des Kletterers',

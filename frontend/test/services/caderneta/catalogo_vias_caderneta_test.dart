@@ -63,6 +63,10 @@ void main() {
       expect(catalogoVias.obterTotalPicosDistintos(), equals(0));
       expect(catalogoVias.obterNomeDaVia('uidInexistente'), isNull);
       expect(catalogoVias.obterGrauDaVia('uidInexistente'), isNull);
+      expect(catalogoVias.obterCroquiUidDaVia('uidInexistente'), isNull);
+      expect(catalogoVias.obterNomePicoDaVia('uidInexistente'), isNull);
+      expect(catalogoVias.obterNomeSetorDaVia('uidInexistente'), isNull);
+      expect(catalogoVias.obterMetadadosDaVia('uidInexistente'), isNull);
 
       catalogoVias.dispose();
     });
@@ -87,9 +91,16 @@ void main() {
             ],
             entidades: [
               CatalogoEntidade(
+                uid: 'setorPedra0001',
+                tipo: 'setor',
+                croquiUid: 'croquiPedraR14',
+                nome: 'Setor Clássico',
+              ),
+              CatalogoEntidade(
                 uid: 'viaPedra1NanoX',
                 tipo: 'escalada',
                 croquiUid: 'croquiPedraR14',
+                setorUid: 'setorPedra0001',
                 nome: 'Via Deslize',
                 escaladaGrau: '6sup',
                 escaladaTipo: 'esportiva',
@@ -159,7 +170,26 @@ void main() {
       );
       // Normaliza '6sup' do catálogo para '6ºsup' compatível com a pirâmide de graus
       expect(catalogoVias.obterGrauDaVia('viaPedra1NanoX'), equals('6ºsup'));
+      expect(
+        catalogoVias.obterCroquiUidDaVia('viaPedra1NanoX'),
+        equals('croquiPedraR14'),
+      );
+      expect(
+        catalogoVias.obterNomePicoDaVia('viaPedra1NanoX'),
+        equals('Pedra Rachada'),
+      );
+      expect(
+        catalogoVias.obterNomeSetorDaVia('viaPedra1NanoX'),
+        equals('Setor Clássico'),
+      );
+      final metaPedra = catalogoVias.obterMetadadosDaVia('viaPedra1NanoX');
+      expect(metaPedra?.nomeVia, equals('Via Deslize'));
+      expect(metaPedra?.grauOficial, equals('6ºsup'));
+      expect(metaPedra?.nomePico, equals('Pedra Rachada'));
+      expect(metaPedra?.nomeSetor, equals('Setor Clássico'));
+      expect(metaPedra?.croquiUid, equals('croquiPedraR14'));
       expect(catalogoVias.obterNomeDaVia('blocoPedra2Nan'), equals('Bloco da Gruta'));
+      expect(catalogoVias.obterNomeSetorDaVia('blocoPedra2Nan'), isNull);
       expect(catalogoVias.obterGrauDaVia('blocoPedra2Nan'), equals('V4'));
 
       // Ao salvar cadena em um segundo pico e em highline, reage automaticamente
@@ -264,7 +294,7 @@ void main() {
       expect(catalogoVias.obterNomeDaVia('viaMutavel0001'), equals('Via K2'));
       expect(catalogoVias.obterGrauDaVia('viaMutavel0001'), equals('5ºsup/6a'));
 
-      // Delta com dados equivalentes para a mesma escalada preserva o cache consistente
+      // Delta com dados equivalentes para a mesma escalada não dispara notificação redundante pós-hidratação
       var notificacoes = 0;
       catalogoVias.addListener(() => notificacoes++);
       await repoCatalogo.aplicarDelta(
@@ -272,8 +302,26 @@ void main() {
           acao: 'apply_delta',
           versaoDestino: 'v3',
           upserts: UpsertsSyncCatalogo(
-            croquis: [],
+            croquis: [
+              CatalogoCroqui(
+                croquiUid: 'croquiDelta002',
+                idSlug: 'br_rj_babilonia',
+                nome: 'Morro da Babilônia',
+              ),
+            ],
             entidades: [
+              CatalogoEntidade(
+                uid: 'setorDelta0001',
+                tipo: 'setor',
+                croquiUid: 'croquiDelta001',
+                nome: 'Setor Leste',
+              ),
+              CatalogoEntidade(
+                uid: 'setorDelta0002',
+                tipo: 'setor',
+                croquiUid: 'croquiDelta002',
+                nome: 'Setor Norte',
+              ),
               CatalogoEntidade(
                 uid: 'viaMutavel0001',
                 tipo: 'escalada',
@@ -287,9 +335,145 @@ void main() {
         ),
       );
       await catalogoVias.atualizar();
-      expect(notificacoes, greaterThanOrEqualTo(1));
+      expect(notificacoes, equals(1));
       expect(catalogoVias.obterNomeDaVia('viaMutavel0001'), equals('Via K2'));
       expect(catalogoVias.obterGrauDaVia('viaMutavel0001'), equals('5ºsup/6a'));
+
+      // Cada campo individual de _DadosEscaladaCatalogo (nome, grau, setor, nomePico, picoId, croquiUid)
+      // dispara notificação pós-hidratação quando alterado isoladamente
+      Future<void> validarMudancaIsolada({
+        required String versao,
+        List<CatalogoCroqui> croquis = const [],
+        required CatalogoEntidade entidade,
+      }) async {
+        notificacoes = 0;
+        await repoCatalogo.aplicarDelta(
+          RespostaSyncCatalogo(
+            acao: 'apply_delta',
+            versaoDestino: versao,
+            upserts: UpsertsSyncCatalogo(
+              croquis: croquis,
+              entidades: [entidade],
+            ),
+          ),
+        );
+        await catalogoVias.atualizar();
+        expect(notificacoes, equals(2), reason: 'Mudança em $versao deve notificar pós-hidratação');
+      }
+
+      // 1) Mudança apenas em nome
+      await validarMudancaIsolada(
+        versao: 'v4_nome',
+        entidade: const CatalogoEntidade(
+          uid: 'viaMutavel0001',
+          tipo: 'escalada',
+          croquiUid: 'croquiDelta001',
+          nome: 'Via K2 Renovada',
+          escaladaGrau: '5sup/6a',
+          escaladaTipo: 'tradicional',
+        ),
+      );
+      // 2) Mudança apenas em grau
+      await validarMudancaIsolada(
+        versao: 'v5_grau',
+        entidade: const CatalogoEntidade(
+          uid: 'viaMutavel0001',
+          tipo: 'escalada',
+          croquiUid: 'croquiDelta001',
+          nome: 'Via K2 Renovada',
+          escaladaGrau: '6b',
+          escaladaTipo: 'tradicional',
+        ),
+      );
+      // 3) Mudança apenas em setorUid -> nomeSetor
+      await validarMudancaIsolada(
+        versao: 'v6_setor',
+        entidade: const CatalogoEntidade(
+          uid: 'viaMutavel0001',
+          tipo: 'escalada',
+          croquiUid: 'croquiDelta001',
+          setorUid: 'setorDelta0001',
+          nome: 'Via K2 Renovada',
+          escaladaGrau: '6b',
+          escaladaTipo: 'tradicional',
+        ),
+      );
+      // 4) Mudança apenas em nomePico (mesmo croquiUid e idSlug)
+      await validarMudancaIsolada(
+        versao: 'v7_nome_pico',
+        croquis: const [
+          CatalogoCroqui(
+            croquiUid: 'croquiDelta001',
+            idSlug: 'br_rj_urca',
+            nome: 'Morro da Urca Oficial',
+          ),
+        ],
+        entidade: const CatalogoEntidade(
+          uid: 'viaMutavel0001',
+          tipo: 'escalada',
+          croquiUid: 'croquiDelta001',
+          setorUid: 'setorDelta0001',
+          nome: 'Via K2 Renovada',
+          escaladaGrau: '6b',
+          escaladaTipo: 'tradicional',
+        ),
+      );
+      // 5) Mudança apenas em picoId (idSlug) mantendo croquiUid e nomePico
+      await validarMudancaIsolada(
+        versao: 'v8_pico_id',
+        croquis: const [
+          CatalogoCroqui(
+            croquiUid: 'croquiDelta001',
+            idSlug: 'br_rj_morro_da_urca',
+            nome: 'Morro da Urca Oficial',
+          ),
+        ],
+        entidade: const CatalogoEntidade(
+          uid: 'viaMutavel0001',
+          tipo: 'escalada',
+          croquiUid: 'croquiDelta001',
+          setorUid: 'setorDelta0001',
+          nome: 'Via K2 Renovada',
+          escaladaGrau: '6b',
+          escaladaTipo: 'tradicional',
+        ),
+      );
+      // 6) Mudança apenas em croquiUid (mantendo idSlug e nomePico idênticos no destino)
+      await validarMudancaIsolada(
+        versao: 'v9_croqui_uid',
+        croquis: const [
+          CatalogoCroqui(
+            croquiUid: 'croquiDelta002',
+            idSlug: 'br_rj_morro_da_urca',
+            nome: 'Morro da Urca Oficial',
+          ),
+        ],
+        entidade: const CatalogoEntidade(
+          uid: 'viaMutavel0001',
+          tipo: 'escalada',
+          croquiUid: 'croquiDelta002',
+          setorUid: 'setorDelta0001',
+          nome: 'Via K2 Renovada',
+          escaladaGrau: '6b',
+          escaladaTipo: 'tradicional',
+        ),
+      );
+
+      // 7) Remoção da escalada do catálogo invalida entrada anterior e notifica pós-hidratação
+      notificacoes = 0;
+      await repoCatalogo.aplicarDelta(
+        const RespostaSyncCatalogo(
+          acao: 'apply_delta',
+          versaoDestino: 'v10_remocao',
+          deletes: DeletesSyncCatalogo(
+            croquis: [],
+            entidades: ['viaMutavel0001'],
+          ),
+        ),
+      );
+      await catalogoVias.atualizar();
+      expect(notificacoes, equals(2));
+      expect(catalogoVias.obterNomeDaVia('viaMutavel0001'), isNull);
 
       catalogoVias.dispose();
     });
@@ -318,10 +502,10 @@ void main() {
       final croquiBaixado = Croqui(
         id: 'br_sp_sao_bento',
         uid: 'croquiBaixado1',
-        nome: 'Pedra do Baú',
+        nome: '',
         picos: [
           Pico(
-            nome: 'Baú',
+            nome: 'Pedra do Baú',
             setoresOuGrupos: [
               SetorOuGrupo(
                 setor: ArquivoSetor(
@@ -427,6 +611,18 @@ void main() {
         catalogoVias.obterPicoIdDaVia('viaOffline0001'),
         equals('br_sp_sao_bento'),
       );
+      expect(
+        catalogoVias.obterCroquiUidDaVia('viaOffline0001'),
+        equals('croquiBaixado1'),
+      );
+      expect(
+        catalogoVias.obterNomePicoDaVia('viaOffline0001'),
+        equals('Pedra do Baú'),
+      );
+      expect(
+        catalogoVias.obterNomeSetorDaVia('viaOffline0001'),
+        equals('Face Sul'),
+      );
       expect(catalogoVias.obterGrauDaVia('viaOffline0001'), equals('7c'));
       expect(
         catalogoVias.obterNomeDaVia('blocoOnline001'),
@@ -435,6 +631,16 @@ void main() {
       expect(
         catalogoVias.obterPicoIdDaVia('blocoOnline001'),
         equals('br_mg_ouro_preto'),
+      );
+      // Croqui sem croqui.uid NanoID 14c jamais vaza id_slug em obterCroquiUidDaVia
+      expect(catalogoVias.obterCroquiUidDaVia('blocoOnline001'), isNull);
+      expect(
+        catalogoVias.obterNomePicoDaVia('blocoOnline001'),
+        equals('Ouro Preto'),
+      );
+      expect(
+        catalogoVias.obterNomeSetorDaVia('blocoOnline001'),
+        equals('Setor Blocos'),
       );
       expect(catalogoVias.obterGrauDaVia('blocoOnline001'), equals('VB/V0'));
       expect(catalogoVias.obterTotalPicosDistintos(), equals(2));
@@ -470,7 +676,7 @@ void main() {
             repositorioCatalogo: catalogoFalho,
           );
           addTearDown(catalogoVias.dispose);
-          await Future<void>.delayed(const Duration(milliseconds: 35));
+          await pumpEventQueue();
 
           await repoCaderneta.salvarCadena(
             Cadena.criar(
@@ -480,7 +686,7 @@ void main() {
               tipoEscalada: TipoEscalada.guiado,
             ),
           );
-          await Future<void>.delayed(const Duration(milliseconds: 35));
+          await pumpEventQueue();
         }, (erro, _) {
           errosZona.add(erro);
         });
@@ -579,11 +785,7 @@ void main() {
           repositorioCatalogo: catalogoContado,
         );
         addTearDown(catalogoVias.dispose);
-        for (var i = 0;
-            i < 60 && catalogoVias.obterNomeDaVia('via_b1') == null;
-            i++) {
-          await Future<void>.delayed(const Duration(milliseconds: 5));
-        }
+        await catalogoVias.atualizar();
 
         // Uma única consulta em lote (obterItensPorUids) acessa o banco em 1 lote para 4 UIDs (<= 2 leituras de caminho: existência + abertura; sem N+1 de >= 8 chamadas)
         expect(chamadasAcessoBanco, lessThanOrEqualTo(2));

@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../data/modelos/cadena.dart';
+import '../data/modelos/filtro_caderneta.dart';
 import '../data/modelos/interacao_via.dart';
 import '../i18n/generated/strings.g.dart';
 import '../idioma/controlador_idioma_app.dart';
@@ -13,6 +14,7 @@ import '../view/function_library/biblioteca_funcoes_comuns.dart';
 import '../view/function_library/funcoes_caderneta.dart';
 import '../view/view_models/perfil_view_model.dart';
 import '../widgets/bottom_sheets/modal_croqui_sem_conexao.dart';
+import '../widgets/caderneta/barra_filtros_busca_caderneta.dart';
 import '../widgets/caderneta/card_estatistica.dart';
 import '../widgets/caderneta/grafico_piramide_graus.dart';
 import '../widgets/caderneta/modal_registro_cadena.dart';
@@ -188,6 +190,32 @@ class _CadernetaPageState extends State<CadernetaPage> {
     }
   }
 
+  Future<void> _aoSolicitarExportacaoCsv() async {
+    final despachanteSnack = capturarDespachanteSnackBarSeguro(context);
+    if (_viewModel.totalCadenasBruto == 0) {
+      despachanteSnack.exibir(texto: t.caderneta.exportarCsvVaziaToast);
+      return;
+    }
+
+    var escopo = EscopoExportacaoCsvCaderneta.todaCaderneta;
+    if (_viewModel.possuiFiltroAtivo) {
+      final escolhido = await exibirDialogoEscopoExportacaoCsv(
+        context,
+        totalFiltrado: _viewModel.historicoCadenas.length,
+        totalBruto: _viewModel.totalCadenasBruto,
+      );
+      if (escolhido == null || !mounted) return;
+      escopo = escolhido;
+    }
+
+    final status = await _viewModel.exportarCsvCaderneta(escopo: escopo);
+    if (status == StatusExportacaoCsvCaderneta.cadernetaVazia) {
+      despachanteSnack.exibir(texto: t.caderneta.exportarCsvVaziaToast);
+    } else if (status == StatusExportacaoCsvCaderneta.falha) {
+      despachanteSnack.exibir(texto: t.caderneta.exportarCsvFalhaToast);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -199,6 +227,14 @@ class _CadernetaPageState extends State<CadernetaPage> {
             context,
             context.textos.caderneta.tituloPagina,
             onBack: () => AppNav.back(context),
+            actions: [
+              IconButton(
+                key: const Key('btn_exportar_csv_caderneta'),
+                tooltip: context.textos.caderneta.exportarCsvTooltip,
+                icon: const Icon(Icons.download_outlined),
+                onPressed: _aoSolicitarExportacaoCsv,
+              ),
+            ],
           ),
           body: SafeArea(
             bottom: true,
@@ -215,6 +251,19 @@ class _CadernetaPageState extends State<CadernetaPage> {
                     piramide: _viewModel.piramideAtiva,
                     modoVias: _viewModel.modoVias,
                     onAlternarModo: _viewModel.alternarModoModalidade,
+                  ),
+                  const SizedBox(height: 20),
+                  BarraFiltrosBuscaCaderneta(
+                    filtro: _viewModel.filtro,
+                    picosDisponiveis: _viewModel.picosDisponiveisFiltro,
+                    anosDisponiveis: _viewModel.anosDisponiveisFiltro,
+                    textoBannerFiltroAtivo: _viewModel.textoBannerFiltroAtivo,
+                    aoAlterarBusca: _viewModel.definirTermoBusca,
+                    aoAlternarPico: _viewModel.alternarPicoFiltro,
+                    aoAlternarEstilo: _viewModel.alternarEstiloFiltro,
+                    aoAlternarModalidade: _viewModel.alternarModalidadeFiltro,
+                    aoAlternarAno: _viewModel.alternarAnoFiltro,
+                    aoLimparFiltros: _viewModel.limparFiltros,
                   ),
                   const SizedBox(height: 24),
                   SecaoMeusAlertasCaderneta(
@@ -238,6 +287,8 @@ class _CadernetaPageState extends State<CadernetaPage> {
                     onExcluirCadena: _aoSolicitarExclusao,
                     onEditarCadena: _aoSolicitarEdicao,
                     onTocarVia: _aoTocarVia,
+                    possuiFiltroAtivo: _viewModel.possuiFiltroAtivo,
+                    onLimparFiltros: _viewModel.limparFiltros,
                   ),
                   const SizedBox(height: 32),
                 ],

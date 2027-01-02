@@ -23,6 +23,9 @@ Exibe a distribuição de ascensões e tentativas por grau (do maior no topo ao 
 ### `CardEstatistica` e `PainelResumoEstatisticasCaderneta` (`card_estatistica.dart`)
 Cartões numéricos organizados em grade 2×2 para resumo das métricas da caderneta.
 
+### `BarraFiltrosBuscaCaderneta` (`barra_filtros_busca_caderneta.dart`)
+Barra Dumb UI da `CadernetaPage` com busca textual sem diacríticos (`onTapOutside` para iOS), pílulas expansíveis inline para Pico (com truncamento `maxWidth: 220` + `TextOverflow.ellipsis`), Estilo, Modalidade e Ano, e banner de filtro ativo (*"Mostrando X de Y registros"* + *"Limpar filtros"*).
+
 ---
 
 ## 2. Testes
@@ -34,3 +37,4 @@ Espelhados 1:1 em `test/widgets/caderneta/`:
 - `secao_meus_alertas_caderneta_test.dart`
 - `grafico_piramide_graus_test.dart`
 - `card_estatistica_test.dart`
+- `barra_filtros_busca_caderneta_test.dart`

@@ -20,6 +20,21 @@ class RegistroImagemCompartilhada {
   });
 }
 
+/// Registro determinístico de um arquivo CSV compartilhado pelo [ServicoCompartilhamentoFake].
+class RegistroArquivoCsvCompartilhado {
+  /// Bytes UTF-8 (com BOM) exportados para o menu nativo.
+  final Uint8List bytesCsv;
+
+  /// Nome de arquivo atribuído à planilha exportada.
+  final String nomeArquivo;
+
+  /// Cria um registro de arquivo CSV compartilhado.
+  const RegistroArquivoCsvCompartilhado({
+    required this.bytesCsv,
+    required this.nomeArquivo,
+  });
+}
+
 /// Biblioteca Fake determinística em memória para [ServicoCompartilhamento] em testes.
 ///
 /// Registra chamadas de texto, imagens PNG e cópias para a área de transferência,
@@ -31,10 +46,13 @@ class ServicoCompartilhamentoFake extends ServicoCompartilhamento {
   /// Imagens PNG enviadas pelo fluxo de compartilhamento para Stories.
   final List<RegistroImagemCompartilhada> imagensCompartilhadas;
 
+  /// Arquivos CSV enviados pelo fluxo de exportação pessoal da Caderneta.
+  final List<RegistroArquivoCsvCompartilhado> arquivosCsvCompartilhados;
+
   /// Links copiados automaticamente para a área de transferência.
   final List<String> textosCopiadosClipboard;
 
-  /// Quando `true`, lança [StateError] determinístico ao tentar compartilhar texto ou imagem.
+  /// Quando `true`, lança [StateError] determinístico ao tentar compartilhar texto, imagem ou CSV.
   bool simularErroCompartilhamento;
 
   /// PNG 1x1 válido usado como retorno padrão pelo [capturarCartaoFake].
@@ -50,10 +68,12 @@ class ServicoCompartilhamentoFake extends ServicoCompartilhamento {
   ServicoCompartilhamentoFake._({
     required this.textosCompartilhados,
     required this.imagensCompartilhadas,
+    required this.arquivosCsvCompartilhados,
     required this.textosCopiadosClipboard,
     required this.simularErroCompartilhamento,
     required super.executorCompartilhamento,
     required super.executorImagem,
+    required super.executorArquivoCsv,
     required super.copiadorAreaTransferencia,
     required super.capturadorCartao,
   });
@@ -64,12 +84,14 @@ class ServicoCompartilhamentoFake extends ServicoCompartilhamento {
   }) {
     final textos = <String>[];
     final imagens = <RegistroImagemCompartilhada>[];
+    final arquivosCsv = <RegistroArquivoCsvCompartilhado>[];
     final clipboard = <String>[];
     late final ServicoCompartilhamentoFake fake;
 
     fake = ServicoCompartilhamentoFake._(
       textosCompartilhados: textos,
       imagensCompartilhadas: imagens,
+      arquivosCsvCompartilhados: arquivosCsv,
       textosCopiadosClipboard: clipboard,
       simularErroCompartilhamento: simularErroCompartilhamento,
       capturadorCartao: (_) async => pngMinimoValido,
@@ -86,6 +108,17 @@ class ServicoCompartilhamentoFake extends ServicoCompartilhamento {
         imagens.add(
           RegistroImagemCompartilhada(
             bytesPng: bytesPng,
+            nomeArquivo: nomeArquivo,
+          ),
+        );
+      },
+      executorArquivoCsv: (bytesCsv, nomeArquivo) async {
+        if (fake.simularErroCompartilhamento) {
+          throw StateError('Falha determinística ao compartilhar CSV.');
+        }
+        arquivosCsv.add(
+          RegistroArquivoCsvCompartilhado(
+            bytesCsv: bytesCsv,
             nomeArquivo: nomeArquivo,
           ),
         );

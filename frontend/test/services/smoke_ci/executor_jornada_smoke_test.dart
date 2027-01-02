@@ -416,6 +416,7 @@ void main() {
         'alerta_waze_outbox_e_confirmacao_ui',
         'bolha_alerta_mapa_interativo_confirmada_ui',
         'meu_alerta_excluido_caderneta_ui',
+        'filtros_e_busca_caderneta_ui',
         'crud_cadena_caderneta_ui',
         'agendamento_exclusao_e_ocultacao_ui',
         'sair_conta_offline_portao_carencia_ui',

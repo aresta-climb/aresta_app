@@ -218,6 +218,23 @@ class _Translations$caderneta$fr extends Translations$caderneta$pt_BR {
 	@override String get registrarCadenaBtn => 'Enregistrer un enchaînement / Essai';
 	@override String get verNaCaderneta => 'Voir dans le carnet';
 	@override String get votoGrauSomenteCadena => 'Enregistrez un enchaînement (À vue, Flash ou Après travail) pour voter sur la cotation de la voie.';
+	@override String get buscaHint => 'Rechercher voie, site, secteur ou note...';
+	@override String get limparBuscaTooltip => 'Effacer la recherche';
+	@override String get filtroPicoLabel => 'Site';
+	@override String get filtroEstiloLabel => 'Style';
+	@override String get filtroModalidadeLabel => 'Discipline';
+	@override String get filtroAnoLabel => 'Année';
+	@override String mostrandoFiltrados({required Object filtrados, required Object total}) => 'Affichage de ${filtrados} sur ${total} entrées';
+	@override String get limparFiltrosBtn => 'Effacer les filtres';
+	@override String get nenhumResultadoFiltroTitulo => 'Aucune entrée ne correspond aux filtres';
+	@override String get nenhumResultadoFiltroSub => 'Effacez ou ajustez la recherche et les filtres pour afficher tout votre historique.';
+	@override String get exportarCsvTooltip => 'Exporter en feuille de calcul (CSV)';
+	@override String get exportarCsvEscopoTitulo => 'Exporter le carnet (CSV)';
+	@override String exportarCsvEscopoCorpo({required Object filtrados, required Object total}) => 'Des filtres sont actifs (${filtrados} sur ${total} entrées). Que souhaitez-vous exporter ?';
+	@override String exportarCsvApenasFiltroBtn({required Object filtrados}) => 'Filtre actuel uniquement (${filtrados})';
+	@override String exportarCsvTodaCadernetaBtn({required Object total}) => 'Tout le carnet (${total})';
+	@override String get exportarCsvVaziaToast => 'Enregistrez au moins une ascension pour exporter votre carnet.';
+	@override String get exportarCsvFalhaToast => 'Impossible d\'exporter le fichier CSV.';
 }
 
 // Path: clima
@@ -1196,6 +1213,23 @@ extension on TranslationsFr {
 			'caderneta.registrarCadenaBtn' => 'Enregistrer un enchaînement / Essai',
 			'caderneta.verNaCaderneta' => 'Voir dans le carnet',
 			'caderneta.votoGrauSomenteCadena' => 'Enregistrez un enchaînement (À vue, Flash ou Après travail) pour voter sur la cotation de la voie.',
+			'caderneta.buscaHint' => 'Rechercher voie, site, secteur ou note...',
+			'caderneta.limparBuscaTooltip' => 'Effacer la recherche',
+			'caderneta.filtroPicoLabel' => 'Site',
+			'caderneta.filtroEstiloLabel' => 'Style',
+			'caderneta.filtroModalidadeLabel' => 'Discipline',
+			'caderneta.filtroAnoLabel' => 'Année',
+			'caderneta.mostrandoFiltrados' => ({required Object filtrados, required Object total}) => 'Affichage de ${filtrados} sur ${total} entrées',
+			'caderneta.limparFiltrosBtn' => 'Effacer les filtres',
+			'caderneta.nenhumResultadoFiltroTitulo' => 'Aucune entrée ne correspond aux filtres',
+			'caderneta.nenhumResultadoFiltroSub' => 'Effacez ou ajustez la recherche et les filtres pour afficher tout votre historique.',
+			'caderneta.exportarCsvTooltip' => 'Exporter en feuille de calcul (CSV)',
+			'caderneta.exportarCsvEscopoTitulo' => 'Exporter le carnet (CSV)',
+			'caderneta.exportarCsvEscopoCorpo' => ({required Object filtrados, required Object total}) => 'Des filtres sont actifs (${filtrados} sur ${total} entrées). Que souhaitez-vous exporter ?',
+			'caderneta.exportarCsvApenasFiltroBtn' => ({required Object filtrados}) => 'Filtre actuel uniquement (${filtrados})',
+			'caderneta.exportarCsvTodaCadernetaBtn' => ({required Object total}) => 'Tout le carnet (${total})',
+			'caderneta.exportarCsvVaziaToast' => 'Enregistrez au moins une ascension pour exporter votre carnet.',
+			'caderneta.exportarCsvFalhaToast' => 'Impossible d\'exporter le fichier CSV.',
 			'clima.seco' => 'Sec',
 			'clima.possivelmenteUmido' => 'Possiblement humide',
 			'clima.rochaSecaSemChuva' => 'Probablement sec · Pas de pluie à proximité (4 jours)',
@@ -1568,6 +1602,8 @@ extension on TranslationsFr {
 			'perfil.escaladorPadrao' => 'Grimpeur',
 			'perfil.editarBtn' => 'Modifier le profil',
 			'perfil.metricaCadenas' => 'CROIX',
+			_ => null,
+		} ?? switch (path) {
 			'perfil.metricaTentativas' => 'ESSAIS',
 			'perfil.metricaPicos' => 'SITES',
 			'perfil.metricaVias' => 'VOIES',
@@ -1585,8 +1621,6 @@ extension on TranslationsFr {
 			'perfil.tirarFoto' => 'Prendre une photo',
 			'perfil.escolherGaleria' => 'Choisir dans la galerie',
 			'perfil.ajustarFotoTitulo' => 'Ajuster la photo',
-			_ => null,
-		} ?? switch (path) {
 			'perfil.ajustarFotoDica' => 'Faites glisser et zoomez pour cadrer dans le cercle',
 			'perfil.confirmarFotoBtn' => 'Utiliser la photo',
 			'perfil.nomeAtletaLabel' => 'Nom du grimpeur',

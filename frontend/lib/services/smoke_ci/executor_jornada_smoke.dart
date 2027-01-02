@@ -470,9 +470,14 @@ class ExecutorJornadaSmoke {
     List<String> etapas,
   ) async {
     AppLogger.instance.logInfo(
-      '[SmokeCI] 9. Validando CadernetaPage (CRUD cadena + exclusão alerta próprio), refresh_token e exclusão de conta...',
+      '[SmokeCI] 9. Validando CadernetaPage (filtros, busca, CRUD cadena + exclusão alerta próprio), refresh_token e exclusão de conta...',
     );
     await _voltarParaHomeEncerrandoCroquiOnline();
+    await VerificadorInvariantesServidorSmoke.garantirCroquiSmokeBaixado(
+      idCroquiSmoke: idCroquiSmoke,
+      datasetRepo: datasetRepo,
+      syncService: syncService,
+    );
     await pilotoUi.bombarDurante(const Duration(milliseconds: 300));
     await pilotoUi.tocarPorKey('btn_nav_perfil');
     await pilotoUi.tocarPorKey('item_menu_minha_caderneta');
@@ -522,6 +527,26 @@ class ExecutorJornadaSmoke {
       ),
       'Edição da tentativa pela CadernetaPage não atualizou notasPrivadas.',
     );
+
+    // 9c. Exercita filtro de Pico hidratado + busca textual + estado vazio reversível
+    final cadenaRealId = repositorioCaderneta.cadenasNotifier.value
+        .firstWhere((c) => c.isCadena)
+        .id;
+    await pilotoUi.tocarPorKey('btn_secao_filtro_pico');
+    await pilotoUi.tocarPorKey('chip_filtro_pico_crqSmokeCi0001');
+    await pilotoUi.aguardarElementoPorKey('banner_filtro_ativo_caderneta');
+    await pilotoUi.digitarPorKey('campo_busca_caderneta', 'smoke revisada');
+    await pilotoUi.aguardarAusenciaPorKey('item_historico_cadena_$cadenaRealId');
+    await pilotoUi.aguardarElementoPorKey('item_historico_cadena_$tentativaId');
+
+    await pilotoUi.digitarPorKey(
+      'campo_busca_caderneta',
+      'termo_inexistente_smoke_ci',
+    );
+    await pilotoUi.tocarPorKey('btn_limpar_filtros_estado_vazio');
+    await pilotoUi.aguardarAusenciaPorKey('banner_filtro_ativo_caderneta');
+    await pilotoUi.aguardarElementoPorKey('item_historico_cadena_$cadenaRealId');
+    etapas.add('filtros_e_busca_caderneta_ui');
 
     await pilotoUi.tocarPorKey('btn_excluir_cadena_$tentativaId');
     await pilotoUi.tocarPorKey('btn_confirmar_exclusao');
