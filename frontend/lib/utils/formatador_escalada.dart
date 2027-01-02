@@ -163,6 +163,9 @@ class LocalizacaoEscaladaCroqui {
   /// Nome legível da via ou bloco resolvido pela modalidade.
   final String escaladaNome;
 
+  /// Nome legível do pico hospedeiro (`Pico.nome`, com fallback em `Croqui.nome`).
+  final String? picoNome;
+
   /// Nome do setor imediato ao qual a escalada pertence.
   final String? setorNome;
 
@@ -176,6 +179,7 @@ class LocalizacaoEscaladaCroqui {
     required this.idCroqui,
     required this.croquiUid,
     required this.escaladaNome,
+    this.picoNome,
     required this.setorNome,
     required this.grupoNome,
     required this.escalada,
@@ -193,8 +197,13 @@ LocalizacaoEscaladaCroqui? localizarEscaladaPorUidEmCroquis(
   for (final croqui in croquis) {
     final idCroqui = croqui.id.isNotEmpty ? croqui.id : croqui.uid;
     final croquiUid = croqui.uid.isNotEmpty ? croqui.uid : croqui.id;
+    final nomeCroquiLimpo = croqui.nome.trim();
 
     for (final pico in croqui.picos) {
+      final nomePicoLimpo = pico.nome.trim();
+      final picoNome = nomePicoLimpo.isNotEmpty
+          ? nomePicoLimpo
+          : (nomeCroquiLimpo.isNotEmpty ? nomeCroquiLimpo : null);
       for (final item in pico.setoresOuGrupos) {
         if (item.hasSetor()) {
           final setor = item.setor.conteudo;
@@ -204,6 +213,7 @@ LocalizacaoEscaladaCroqui? localizarEscaladaPorUidEmCroquis(
                 idCroqui: idCroqui,
                 croquiUid: croquiUid,
                 escaladaNome: obterNomeEscalada(escalada, padrao: ''),
+                picoNome: picoNome,
                 setorNome: setor.nome,
                 grupoNome: null,
                 escalada: escalada,
@@ -220,6 +230,7 @@ LocalizacaoEscaladaCroqui? localizarEscaladaPorUidEmCroquis(
                   idCroqui: idCroqui,
                   croquiUid: croquiUid,
                   escaladaNome: obterNomeEscalada(escalada, padrao: ''),
+                  picoNome: picoNome,
                   setorNome: setor.nome,
                   grupoNome: grupo.nome,
                   escalada: escalada,

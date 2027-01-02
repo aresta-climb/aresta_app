@@ -4,7 +4,9 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../../aresta_api/proto/generated/croqui.pb.dart';
+import '../../data/modelos/filtro_caderneta.dart';
 import '../../utils/formatador_escalada.dart' as formatador_escalada;
+import '../../utils/gerador_uid.dart';
 import '../comunidade/repositorio_interacoes_via.dart';
 import '../firebase/app_logger.dart';
 import '../repositorio_dataset.dart';
@@ -13,21 +15,27 @@ import 'repositorio_caderneta.dart';
 class _DadosEscaladaCatalogo {
   final String nome;
   final String? grau;
-  final String croquiUid;
+  final String? croquiUid;
   final String? picoId;
+  final String? nomePico;
+  final String? nomeSetor;
 
   const _DadosEscaladaCatalogo({
     required this.nome,
     required this.grau,
     required this.croquiUid,
     this.picoId,
+    this.nomePico,
+    this.nomeSetor,
   });
 
   bool equivalenteA(_DadosEscaladaCatalogo outro) =>
       nome == outro.nome &&
       grau == outro.grau &&
       croquiUid == outro.croquiUid &&
-      picoId == outro.picoId;
+      picoId == outro.picoId &&
+      nomePico == outro.nomePico &&
+      nomeSetor == outro.nomeSetor;
 }
 
 /// Ponte reativa entre a [RepositorioCaderneta] e o catálogo local de escaladas.
@@ -130,7 +138,7 @@ class CatalogoViasCaderneta extends ChangeNotifier {
         if (a.alerta.escaladaUid.isNotEmpty) a.alerta.escaladaUid,
     };
 
-    var alterou = invalidarCache && _cacheCatalogo.isNotEmpty;
+    var alterou = false;
 
     final uidsFaltantes = uidsDistintos
         .where((uid) => !proximoCache.containsKey(uid))
@@ -148,14 +156,17 @@ class CatalogoViasCaderneta extends ChangeNotifier {
                   ? (await catalogo.obterIdSlugPorUid(item.croquiUid))?.trim()
                   : null);
         if (_descartado) return;
+        final croquiUidLimpo = item.croquiUid.trim();
         final novo = _DadosEscaladaCatalogo(
           nome: item.nome,
           grau: normalizarGrauEscalada(
             item.escaladaGrau,
             tipoEscalada: item.escaladaTipo,
           ),
-          croquiUid: item.croquiUid,
-          picoId: (picoId != null && picoId.isNotEmpty) ? picoId : null,
+          croquiUid: validarUid(croquiUidLimpo) ? croquiUidLimpo : null,
+          picoId: _textoLimpoOuNulo(picoId),
+          nomePico: _textoLimpoOuNulo(item.picoNome),
+          nomeSetor: _textoLimpoOuNulo(item.setorNome),
         );
         final anterior = _cacheCatalogo[uid];
         if (anterior == null || !anterior.equivalenteA(novo)) {
@@ -163,6 +174,12 @@ class CatalogoViasCaderneta extends ChangeNotifier {
         }
         proximoCache[uid] = novo;
       }
+    }
+
+    if (!alterou &&
+        (_cacheCatalogo.length != proximoCache.length ||
+            !_cacheCatalogo.keys.every(proximoCache.containsKey))) {
+      alterou = true;
     }
 
     _cacheCatalogo
@@ -199,14 +216,22 @@ class CatalogoViasCaderneta extends ChangeNotifier {
     final possuiSlugExplicito = croquis.any(
       (c) => c.id.isNotEmpty && c.id == localizacao.idCroqui,
     );
+    final croquiUidLimpo = localizacao.croquiUid.trim();
     return _DadosEscaladaCatalogo(
       nome: formatador_escalada.obterNomeEscalada(localizacao.escalada),
       grau: normalizarGrauEscalada(
         formatador_escalada.obterTextoGrauEscalada(localizacao.escalada),
       ),
-      croquiUid: localizacao.croquiUid,
+      croquiUid: validarUid(croquiUidLimpo) ? croquiUidLimpo : null,
       picoId: possuiSlugExplicito ? localizacao.idCroqui : null,
+      nomePico: localizacao.picoNome,
+      nomeSetor: _textoLimpoOuNulo(localizacao.setorNome),
     );
+  }
+
+  static String? _textoLimpoOuNulo(String? valor) {
+    final limpo = valor?.trim();
+    return (limpo != null && limpo.isNotEmpty) ? limpo : null;
   }
 
   /// Retorna o `pico_id` canônico (`id_slug`) da via [escaladaUid] a partir do cache
@@ -235,6 +260,33 @@ class CatalogoViasCaderneta extends ChangeNotifier {
   String? obterGrauDaVia(String escaladaUid) =>
       _buscarDadosEscalada(escaladaUid)?.grau;
 
+  /// Retorna o identificador universal estável (`croqui_uid` NanoID 14c) do croqui
+  /// da via [escaladaUid], ou `null` caso indisponível ou não seja um NanoID válido.
+  String? obterCroquiUidDaVia(String escaladaUid) =>
+      _buscarDadosEscalada(escaladaUid)?.croquiUid;
+
+  /// Retorna o nome legível do pico hospedeiro de [escaladaUid], ou `null` se ausente.
+  String? obterNomePicoDaVia(String escaladaUid) =>
+      _buscarDadosEscalada(escaladaUid)?.nomePico;
+
+  /// Retorna o nome legível do setor imediato de [escaladaUid], ou `null` se ausente.
+  String? obterNomeSetorDaVia(String escaladaUid) =>
+      _buscarDadosEscalada(escaladaUid)?.nomeSetor;
+
+  /// Retorna o pacote completo de metadados locais de [escaladaUid] para busca,
+  /// filtragem e exportação CSV em uma única consulta de cache.
+  MetadadosViaCaderneta? obterMetadadosDaVia(String escaladaUid) {
+    final dados = _buscarDadosEscalada(escaladaUid);
+    if (dados == null) return null;
+    return MetadadosViaCaderneta(
+      nomeVia: dados.nome,
+      grauOficial: dados.grau,
+      nomeSetor: dados.nomeSetor,
+      nomePico: dados.nomePico,
+      croquiUid: dados.croquiUid,
+    );
+  }
+
   /// Calcula a quantidade real de picos/croquis distintos presentes nas cadenas.
   ///
   /// Retorna `0` quando a caderneta está vazia e garante o mínimo de `1` quando
@@ -245,9 +297,10 @@ class CatalogoViasCaderneta extends ChangeNotifier {
 
     final croquisDistintos = <String>{};
     for (final cadena in cadenas) {
-      final croquiUid = _buscarDadosEscalada(cadena.escaladaUid)?.croquiUid;
-      if (croquiUid != null && croquiUid.isNotEmpty) {
-        croquisDistintos.add(croquiUid);
+      final dados = _buscarDadosEscalada(cadena.escaladaUid);
+      final chavePico = dados?.croquiUid ?? dados?.picoId;
+      if (chavePico != null && chavePico.isNotEmpty) {
+        croquisDistintos.add(chavePico);
       }
     }
     return croquisDistintos.isNotEmpty ? croquisDistintos.length : 1;

@@ -301,6 +301,7 @@ void main() {
         expect(locDireta, isNotNull);
         expect(locDireta!.idCroqui, equals('cipo_id'));
         expect(locDireta.croquiUid, equals('cipo_uid_14c'));
+        expect(locDireta.picoNome, equals('Serra do Cipó'));
         expect(locDireta.escaladaNome, equals('Via Direta'));
         expect(locDireta.setorNome, equals('Setor Sol'));
         expect(locDireta.grupoNome, isNull);
@@ -310,9 +311,65 @@ void main() {
         ]);
         expect(locGrupo, isNotNull);
         expect(locGrupo!.idCroqui, equals('cipo_id'));
+        expect(locGrupo.picoNome, equals('Serra do Cipó'));
         expect(locGrupo.escaladaNome, equals('Bloco do Grupo'));
         expect(locGrupo.setorNome, equals('Setor Sombra'));
         expect(locGrupo.grupoNome, equals('Grupo Vale'));
+
+        final croquiFallbackNome = Croqui(
+          id: 'fallback_id',
+          nome: '  Nome no Croqui  ',
+          picos: [
+            Pico(
+              nome: '   ',
+              setoresOuGrupos: [
+                SetorOuGrupo(
+                  setor: ArquivoSetor(
+                    conteudo: Setor(
+                      nome: 'Setor Único',
+                      escaladas: [
+                        Escalada()
+                          ..uid = 'uid-fallback-croqui'
+                          ..viaEsportiva = (ViaEsportiva()..nome = 'Via A'),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        );
+        final locFallback = localizarEscaladaPorUidEmCroquis(
+          'uid-fallback-croqui',
+          [croquiFallbackNome],
+        );
+        expect(locFallback?.picoNome, equals('Nome no Croqui'));
+
+        final croquiSemNome = Croqui(
+          id: 'sem_nome_id',
+          picos: [
+            Pico(
+              setoresOuGrupos: [
+                SetorOuGrupo(
+                  setor: ArquivoSetor(
+                    conteudo: Setor(
+                      escaladas: [
+                        Escalada()
+                          ..uid = 'uid-sem-nome-pico'
+                          ..viaEsportiva = (ViaEsportiva()..nome = 'Via B'),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        );
+        expect(
+          localizarEscaladaPorUidEmCroquis('uid-sem-nome-pico', [croquiSemNome])
+              ?.picoNome,
+          isNull,
+        );
       },
     );
 
