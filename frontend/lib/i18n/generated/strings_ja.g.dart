@@ -218,6 +218,23 @@ class _Translations$caderneta$ja extends Translations$caderneta$pt_BR {
 	@override String get registrarCadenaBtn => '完登・トライを記録';
 	@override String get verNaCaderneta => 'ログブックで見る';
 	@override String get votoGrauSomenteCadena => '体感グレードに投票するには、完登（オンサイト・フラッシュ・レッドポイント）を記録してください。';
+	@override String get buscaHint => 'ルート・岩場・エリア・メモを検索...';
+	@override String get limparBuscaTooltip => '検索をクリア';
+	@override String get filtroPicoLabel => '岩場';
+	@override String get filtroEstiloLabel => 'スタイル';
+	@override String get filtroModalidadeLabel => '種目';
+	@override String get filtroAnoLabel => '年';
+	@override String mostrandoFiltrados({required Object total, required Object filtrados}) => '${total}件中${filtrados}件を表示';
+	@override String get limparFiltrosBtn => 'フィルターを解除';
+	@override String get nenhumResultadoFiltroTitulo => '条件に一致する記録がありません';
+	@override String get nenhumResultadoFiltroSub => '検索語や選択中のフィルターを解除して全履歴を表示できます。';
+	@override String get exportarCsvTooltip => 'スプレッドシート出力 (CSV)';
+	@override String get exportarCsvEscopoTitulo => 'ログブックを出力 (CSV)';
+	@override String exportarCsvEscopoCorpo({required Object total, required Object filtrados}) => 'フィルター適用中です（${total}件中${filtrados}件）。出力対象を選択してください。';
+	@override String exportarCsvApenasFiltroBtn({required Object filtrados}) => '現在の絞り込みのみ (${filtrados})';
+	@override String exportarCsvTodaCadernetaBtn({required Object total}) => 'ログブック全体 (${total})';
+	@override String get exportarCsvVaziaToast => 'CSV出力するには1件以上の登攀を記録してください。';
+	@override String get exportarCsvFalhaToast => 'CSVファイルを出力できませんでした。';
 }
 
 // Path: clima
@@ -1196,6 +1213,23 @@ extension on TranslationsJa {
 			'caderneta.registrarCadenaBtn' => '完登・トライを記録',
 			'caderneta.verNaCaderneta' => 'ログブックで見る',
 			'caderneta.votoGrauSomenteCadena' => '体感グレードに投票するには、完登（オンサイト・フラッシュ・レッドポイント）を記録してください。',
+			'caderneta.buscaHint' => 'ルート・岩場・エリア・メモを検索...',
+			'caderneta.limparBuscaTooltip' => '検索をクリア',
+			'caderneta.filtroPicoLabel' => '岩場',
+			'caderneta.filtroEstiloLabel' => 'スタイル',
+			'caderneta.filtroModalidadeLabel' => '種目',
+			'caderneta.filtroAnoLabel' => '年',
+			'caderneta.mostrandoFiltrados' => ({required Object total, required Object filtrados}) => '${total}件中${filtrados}件を表示',
+			'caderneta.limparFiltrosBtn' => 'フィルターを解除',
+			'caderneta.nenhumResultadoFiltroTitulo' => '条件に一致する記録がありません',
+			'caderneta.nenhumResultadoFiltroSub' => '検索語や選択中のフィルターを解除して全履歴を表示できます。',
+			'caderneta.exportarCsvTooltip' => 'スプレッドシート出力 (CSV)',
+			'caderneta.exportarCsvEscopoTitulo' => 'ログブックを出力 (CSV)',
+			'caderneta.exportarCsvEscopoCorpo' => ({required Object total, required Object filtrados}) => 'フィルター適用中です（${total}件中${filtrados}件）。出力対象を選択してください。',
+			'caderneta.exportarCsvApenasFiltroBtn' => ({required Object filtrados}) => '現在の絞り込みのみ (${filtrados})',
+			'caderneta.exportarCsvTodaCadernetaBtn' => ({required Object total}) => 'ログブック全体 (${total})',
+			'caderneta.exportarCsvVaziaToast' => 'CSV出力するには1件以上の登攀を記録してください。',
+			'caderneta.exportarCsvFalhaToast' => 'CSVファイルを出力できませんでした。',
 			'clima.seco' => '乾燥',
 			'clima.possivelmenteUmido' => '湿っている可能性あり',
 			'clima.rochaSecaSemChuva' => 'おおむね乾燥 · 直近4日間付近で降雨なし',
@@ -1568,6 +1602,8 @@ extension on TranslationsJa {
 			'perfil.escaladorPadrao' => 'クライマー',
 			'perfil.editarBtn' => 'プロフィールを編集',
 			'perfil.metricaCadenas' => '完登',
+			_ => null,
+		} ?? switch (path) {
 			'perfil.metricaTentativas' => 'トライ',
 			'perfil.metricaPicos' => '岩場',
 			'perfil.metricaVias' => 'ルート',
@@ -1585,8 +1621,6 @@ extension on TranslationsJa {
 			'perfil.tirarFoto' => '写真を撮る',
 			'perfil.escolherGaleria' => 'ギャラリーから選ぶ',
 			'perfil.ajustarFotoTitulo' => '写真を調整',
-			_ => null,
-		} ?? switch (path) {
 			'perfil.ajustarFotoDica' => 'ドラッグやピンチで円内に合わせてください',
 			'perfil.confirmarFotoBtn' => 'この写真を使う',
 			'perfil.nomeAtletaLabel' => 'クライマー名',

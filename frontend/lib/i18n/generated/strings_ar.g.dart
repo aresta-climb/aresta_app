@@ -230,6 +230,23 @@ class _Translations$caderneta$ar extends Translations$caderneta$pt_BR {
 	@override String get registrarCadenaBtn => 'تسجيل إنجاز / محاولة';
 	@override String get verNaCaderneta => 'عرض في سجل التسلق';
 	@override String get votoGrauSomenteCadena => 'سجّل إنجازًا كاملًا (من النظرة الأولى أو فلاش أو بعد التدريب) للتصويت على درجة صعوبة المسار.';
+	@override String get buscaHint => 'ابحث عن مسار أو جبل أو قطاع أو ملاحظة...';
+	@override String get limparBuscaTooltip => 'مسح البحث';
+	@override String get filtroPicoLabel => 'الجبل';
+	@override String get filtroEstiloLabel => 'الأسلوب';
+	@override String get filtroModalidadeLabel => 'النوع';
+	@override String get filtroAnoLabel => 'السنة';
+	@override String mostrandoFiltrados({required Object filtrados, required Object total}) => 'عرض ${filtrados} من أصل ${total} سجل';
+	@override String get limparFiltrosBtn => 'مسح عوامل التصفية';
+	@override String get nenhumResultadoFiltroTitulo => 'لا توجد سجلات تطابق عوامل التصفية';
+	@override String get nenhumResultadoFiltroSub => 'امسح أو عدّل البحث وعوامل التصفية المحددة لعرض سجلك الكامل.';
+	@override String get exportarCsvTooltip => 'تصدير جدول بيانات (CSV)';
+	@override String get exportarCsvEscopoTitulo => 'تصدير سجل التسلق (CSV)';
+	@override String exportarCsvEscopoCorpo({required Object filtrados, required Object total}) => 'لديك عوامل تصفية نشطة (${filtrados} من أصل ${total} سجل). ماذا تريد تصديره؟';
+	@override String exportarCsvApenasFiltroBtn({required Object filtrados}) => 'التصفية الحالية فقط (${filtrados})';
+	@override String exportarCsvTodaCadernetaBtn({required Object total}) => 'كل سجل التسلق (${total})';
+	@override String get exportarCsvVaziaToast => 'سجّل صعودًا واحدًا على الأقل لتصدير سجل التسلق.';
+	@override String get exportarCsvFalhaToast => 'تعذّر تصدير ملف CSV.';
 }
 
 // Path: clima
@@ -1252,6 +1269,23 @@ extension on TranslationsAr {
 			'caderneta.registrarCadenaBtn' => 'تسجيل إنجاز / محاولة',
 			'caderneta.verNaCaderneta' => 'عرض في سجل التسلق',
 			'caderneta.votoGrauSomenteCadena' => 'سجّل إنجازًا كاملًا (من النظرة الأولى أو فلاش أو بعد التدريب) للتصويت على درجة صعوبة المسار.',
+			'caderneta.buscaHint' => 'ابحث عن مسار أو جبل أو قطاع أو ملاحظة...',
+			'caderneta.limparBuscaTooltip' => 'مسح البحث',
+			'caderneta.filtroPicoLabel' => 'الجبل',
+			'caderneta.filtroEstiloLabel' => 'الأسلوب',
+			'caderneta.filtroModalidadeLabel' => 'النوع',
+			'caderneta.filtroAnoLabel' => 'السنة',
+			'caderneta.mostrandoFiltrados' => ({required Object filtrados, required Object total}) => 'عرض ${filtrados} من أصل ${total} سجل',
+			'caderneta.limparFiltrosBtn' => 'مسح عوامل التصفية',
+			'caderneta.nenhumResultadoFiltroTitulo' => 'لا توجد سجلات تطابق عوامل التصفية',
+			'caderneta.nenhumResultadoFiltroSub' => 'امسح أو عدّل البحث وعوامل التصفية المحددة لعرض سجلك الكامل.',
+			'caderneta.exportarCsvTooltip' => 'تصدير جدول بيانات (CSV)',
+			'caderneta.exportarCsvEscopoTitulo' => 'تصدير سجل التسلق (CSV)',
+			'caderneta.exportarCsvEscopoCorpo' => ({required Object filtrados, required Object total}) => 'لديك عوامل تصفية نشطة (${filtrados} من أصل ${total} سجل). ماذا تريد تصديره؟',
+			'caderneta.exportarCsvApenasFiltroBtn' => ({required Object filtrados}) => 'التصفية الحالية فقط (${filtrados})',
+			'caderneta.exportarCsvTodaCadernetaBtn' => ({required Object total}) => 'كل سجل التسلق (${total})',
+			'caderneta.exportarCsvVaziaToast' => 'سجّل صعودًا واحدًا على الأقل لتصدير سجل التسلق.',
+			'caderneta.exportarCsvFalhaToast' => 'تعذّر تصدير ملف CSV.',
 			'clima.seco' => 'جاف',
 			'clima.possivelmenteUmido' => 'رطب محتمل',
 			'clima.rochaSecaSemChuva' => 'جاف على الأرجح · لا أمطار قريبة (4 أيام)',
@@ -1624,6 +1658,8 @@ extension on TranslationsAr {
 			'perfil.escaladorPadrao' => 'متسلق',
 			'perfil.editarBtn' => 'تعديل الملف',
 			'perfil.metricaCadenas' => 'الإنجازات',
+			_ => null,
+		} ?? switch (path) {
 			'perfil.metricaTentativas' => 'المحاولات',
 			'perfil.metricaPicos' => 'مواقع التسلق',
 			'perfil.metricaVias' => 'المسارات',
@@ -1641,8 +1677,6 @@ extension on TranslationsAr {
 			'perfil.tirarFoto' => 'التقاط صورة',
 			'perfil.escolherGaleria' => 'الاختيار من المعرض',
 			'perfil.ajustarFotoTitulo' => 'ضبط الصورة',
-			_ => null,
-		} ?? switch (path) {
 			'perfil.ajustarFotoDica' => 'اسحب وكبّر الصورة لضبطها داخل الدائرة',
 			'perfil.confirmarFotoBtn' => 'استخدام الصورة',
 			'perfil.nomeAtletaLabel' => 'اسم المتسلق',

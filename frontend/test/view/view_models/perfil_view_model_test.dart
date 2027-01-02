@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
 import 'package:frontend/data/modelos/cadena.dart';
+import 'package:frontend/data/modelos/filtro_caderneta.dart';
 import 'package:frontend/data/modelos/interacao_via.dart';
 import 'package:frontend/data/modelos/tipo_ascensao.dart';
 import 'package:frontend/data/modelos/tipo_escalada.dart';
@@ -21,6 +22,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../../fakes/app_logger_fake.dart';
 import '../../fakes/fabrica_servicos_reais_teste.dart';
 import '../../fakes/path_provider_platform_fake.dart';
+import '../../fakes/servico_compartilhamento_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -601,6 +603,175 @@ void main() {
 
           expect(errosZona, isEmpty);
           expect(mockLogger.recordedErrors.length, greaterThanOrEqualTo(3));
+        },
+      );
+
+      test(
+        'comCatalogo filtra dinamicamente resumo, pirâmide e histórico preservando meusAlertas intactos e exporta CSV via ServicoCompartilhamento',
+        () async {
+          final tempDir = await Directory.systemTemp.createTemp(
+            'perfil_vm_filtro_csv_test_',
+          );
+          addTearDown(() => excluirDiretorioTemporarioSeguro(tempDir));
+
+          final croquiCipo = Croqui(
+            id: 'cipo',
+            uid: 'crqCipoUid0001',
+            picos: [
+              Pico(
+                nome: 'Serra do Cipó',
+                setoresOuGrupos: [
+                  SetorOuGrupo(
+                    setor: ArquivoSetor(
+                      conteudo: Setor(
+                        nome: 'Setor Grande',
+                        escaladas: [
+                          Escalada(
+                            uid: 'viaCipoUid0001',
+                            viaEsportiva: ViaEsportiva(
+                              nome: 'Fenda da Águia',
+                              dificuldade: GrauVia_GrauVia.BR_7B,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          );
+          final croquiIgarape = Croqui(
+            id: 'igarape',
+            uid: 'crqIgarape0002',
+            picos: [
+              Pico(
+                nome: 'Pedra Grande',
+                setoresOuGrupos: [
+                  SetorOuGrupo(
+                    setor: ArquivoSetor(
+                      conteudo: Setor(
+                        nome: 'Família I',
+                        escaladas: [
+                          Escalada(
+                            uid: 'boulderIga0002',
+                            boulder: Boulder(
+                              nome: 'Bloco Democracia',
+                              dificuldade: GrauBoulder_GrauBoulder.V5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          );
+
+          final datasetRepo = DatasetRepository(
+            editorDeCroqui: EditorDeCroqui(),
+            repositorioCatalogo: RepositorioCatalogo(
+              provedorCaminhoBanco: () async => '${tempDir.path}/catalogo.db',
+              fabricaBanco: databaseFactoryFfi,
+            ),
+          );
+          datasetRepo.activeDataset.value = ConjuntoDadosCroqui(
+            croquisBaixados: [croquiCipo, croquiIgarape],
+          );
+
+          await repositorio.salvarCadena(
+            Cadena.criar(
+              escaladaUid: 'viaCipoUid0001',
+              dataAscensao: DateTime(2026, 8, 12),
+              tipoAscensao: TipoAscensao.aVista,
+              tipoEscalada: TipoEscalada.guiado,
+              notasPrivadas: 'Calcanhar esquerdo',
+            ),
+          );
+          await repositorio.salvarCadena(
+            Cadena.criar(
+              escaladaUid: 'boulderIga0002',
+              dataAscensao: DateTime(2025, 6, 3),
+              tipoAscensao: TipoAscensao.flash,
+              tipoEscalada: TipoEscalada.boulder,
+            ),
+          );
+
+          final comunidade = await criarInteracoesViaRealTeste(
+            repositorioCaderneta: repositorio,
+          );
+          await comunidade.repositorio.reportarAlerta(
+            picoId: 'igarape',
+            escaladaUid: 'boulderIga0002',
+            categoria: CategoriaAlertaSeguranca.fauna,
+          );
+
+          final shareFake = ServicoCompartilhamentoFake();
+          final vm = PerfilViewModel.comCatalogo(
+            repositorio: repositorio,
+            repositorioInteracoes: comunidade.repositorio,
+            datasetRepo: datasetRepo,
+            servicoCompartilhamento: shareFake,
+            relogio: () => DateTime(2027, 1, 2),
+          );
+          addTearDown(vm.dispose);
+
+          expect(vm.possuiFiltroAtivo, isFalse);
+          expect(vm.totalCadenasBruto, equals(2));
+          expect(vm.historicoCadenas, hasLength(2));
+          expect(vm.anosDisponiveisFiltro, equals([2026, 2025]));
+          expect(
+            vm.picosDisponiveisFiltro.map((p) => p.nomePico),
+            equals(['Pedra Grande', 'Serra do Cipó']),
+          );
+
+          // Aplica filtros combinados: apenas 2026 + Serra do Cipó + Guiado + À Vista + busca
+          vm.alternarPicoFiltro('crqCipoUid0001');
+          vm.alternarAnoFiltro(2026);
+          vm.alternarEstiloFiltro(TipoAscensao.aVista);
+          vm.alternarModalidadeFiltro(TipoEscalada.guiado);
+          vm.definirTermoBusca('cipo calcanhar');
+
+          expect(vm.possuiFiltroAtivo, isTrue);
+          expect(vm.historicoCadenas, hasLength(1));
+          expect(vm.estatisticas.totalCadenas, equals(1));
+          expect(vm.estatisticas.maiorGrauVia, equals('7b'));
+          expect(vm.estatisticas.maiorGrauBoulder, isNull);
+          expect(
+            vm.textoBannerFiltroAtivo,
+            equals('Mostrando 1 de 2 registros'),
+          );
+          // Meus Alertas permanece intacto mesmo pertencendo ao croqui filtrado fora!
+          expect(vm.meusAlertas, hasLength(1));
+
+          final statusCsv = await vm.exportarCsvCaderneta(
+            escopo: EscopoExportacaoCsvCaderneta.apenasFiltroAtual,
+          );
+          expect(statusCsv, equals(StatusExportacaoCsvCaderneta.sucesso));
+          expect(vm.exportandoCsv, isFalse);
+          expect(shareFake.arquivosCsvCompartilhados, hasLength(1));
+
+          vm.limparFiltros();
+          expect(vm.possuiFiltroAtivo, isFalse);
+          expect(vm.historicoCadenas, hasLength(2));
+          expect(vm.estatisticas.maiorGrauBoulder, equals('V5'));
+
+          // Fallback leve quando PerfilViewModel é instanciado apenas com obterNomeDaVia/obterGrauDaVia
+          final vmLeve = PerfilViewModel(
+            repositorio: repositorio,
+            obterNomeDaVia: (uid) => uid == 'viaCipoUid0001' ? 'Via Leve' : null,
+            obterGrauDaVia: (uid) => uid == 'viaCipoUid0001' ? '7b' : null,
+          );
+          vmLeve.definirTermoBusca('leve');
+          expect(vmLeve.historicoCadenas, hasLength(1));
+          vmLeve.dispose();
+
+          // Exercita defaults singleton de PerfilViewModel.comCatalogo()
+          RepositorioCadernetaLocal.instancia = repositorio;
+          final vmPadrao = PerfilViewModel.comCatalogo();
+          expect(vmPadrao.repositorio, same(repositorio));
+          vmPadrao.dispose();
         },
       );
   });

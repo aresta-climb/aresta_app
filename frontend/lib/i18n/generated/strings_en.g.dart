@@ -218,6 +218,23 @@ class _Translations$caderneta$en extends Translations$caderneta$pt_BR {
 	@override String get registrarCadenaBtn => 'Log Send / Attempt';
 	@override String get verNaCaderneta => 'View in logbook';
 	@override String get votoGrauSomenteCadena => 'Log a proper send (Onsight, Flash, or Redpoint) to vote on route difficulty.';
+	@override String get buscaHint => 'Search route, crag, sector, or note...';
+	@override String get limparBuscaTooltip => 'Clear search';
+	@override String get filtroPicoLabel => 'Crag';
+	@override String get filtroEstiloLabel => 'Style';
+	@override String get filtroModalidadeLabel => 'Discipline';
+	@override String get filtroAnoLabel => 'Year';
+	@override String mostrandoFiltrados({required Object filtrados, required Object total}) => 'Showing ${filtrados} of ${total} entries';
+	@override String get limparFiltrosBtn => 'Clear filters';
+	@override String get nenhumResultadoFiltroTitulo => 'No entries match your filters';
+	@override String get nenhumResultadoFiltroSub => 'Clear or adjust your search and selected filters to view your full logbook.';
+	@override String get exportarCsvTooltip => 'Export spreadsheet (CSV)';
+	@override String get exportarCsvEscopoTitulo => 'Export Logbook (CSV)';
+	@override String exportarCsvEscopoCorpo({required Object filtrados, required Object total}) => 'You have active filters (${filtrados} of ${total} entries). What would you like to export?';
+	@override String exportarCsvApenasFiltroBtn({required Object filtrados}) => 'Current filter only (${filtrados})';
+	@override String exportarCsvTodaCadernetaBtn({required Object total}) => 'Entire logbook (${total})';
+	@override String get exportarCsvVaziaToast => 'Log at least one ascent to export your logbook.';
+	@override String get exportarCsvFalhaToast => 'Could not export the CSV spreadsheet.';
 }
 
 // Path: clima
@@ -1196,6 +1213,23 @@ extension on TranslationsEn {
 			'caderneta.registrarCadenaBtn' => 'Log Send / Attempt',
 			'caderneta.verNaCaderneta' => 'View in logbook',
 			'caderneta.votoGrauSomenteCadena' => 'Log a proper send (Onsight, Flash, or Redpoint) to vote on route difficulty.',
+			'caderneta.buscaHint' => 'Search route, crag, sector, or note...',
+			'caderneta.limparBuscaTooltip' => 'Clear search',
+			'caderneta.filtroPicoLabel' => 'Crag',
+			'caderneta.filtroEstiloLabel' => 'Style',
+			'caderneta.filtroModalidadeLabel' => 'Discipline',
+			'caderneta.filtroAnoLabel' => 'Year',
+			'caderneta.mostrandoFiltrados' => ({required Object filtrados, required Object total}) => 'Showing ${filtrados} of ${total} entries',
+			'caderneta.limparFiltrosBtn' => 'Clear filters',
+			'caderneta.nenhumResultadoFiltroTitulo' => 'No entries match your filters',
+			'caderneta.nenhumResultadoFiltroSub' => 'Clear or adjust your search and selected filters to view your full logbook.',
+			'caderneta.exportarCsvTooltip' => 'Export spreadsheet (CSV)',
+			'caderneta.exportarCsvEscopoTitulo' => 'Export Logbook (CSV)',
+			'caderneta.exportarCsvEscopoCorpo' => ({required Object filtrados, required Object total}) => 'You have active filters (${filtrados} of ${total} entries). What would you like to export?',
+			'caderneta.exportarCsvApenasFiltroBtn' => ({required Object filtrados}) => 'Current filter only (${filtrados})',
+			'caderneta.exportarCsvTodaCadernetaBtn' => ({required Object total}) => 'Entire logbook (${total})',
+			'caderneta.exportarCsvVaziaToast' => 'Log at least one ascent to export your logbook.',
+			'caderneta.exportarCsvFalhaToast' => 'Could not export the CSV spreadsheet.',
 			'clima.seco' => 'Dry',
 			'clima.possivelmenteUmido' => 'Possibly wet',
 			'clima.rochaSecaSemChuva' => 'Likely dry · No nearby rain (4 days)',
@@ -1568,6 +1602,8 @@ extension on TranslationsEn {
 			'perfil.escaladorPadrao' => 'Climber',
 			'perfil.editarBtn' => 'Edit profile',
 			'perfil.metricaCadenas' => 'SENDS',
+			_ => null,
+		} ?? switch (path) {
 			'perfil.metricaTentativas' => 'ATTEMPTS',
 			'perfil.metricaPicos' => 'CRAGS',
 			'perfil.metricaVias' => 'ROUTES',
@@ -1585,8 +1621,6 @@ extension on TranslationsEn {
 			'perfil.tirarFoto' => 'Take photo',
 			'perfil.escolherGaleria' => 'Choose from gallery',
 			'perfil.ajustarFotoTitulo' => 'Adjust photo',
-			_ => null,
-		} ?? switch (path) {
 			'perfil.ajustarFotoDica' => 'Drag and pinch to frame inside the circle',
 			'perfil.confirmarFotoBtn' => 'Use photo',
 			'perfil.nomeAtletaLabel' => 'Climber name',

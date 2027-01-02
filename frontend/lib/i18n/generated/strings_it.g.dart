@@ -218,6 +218,23 @@ class _Translations$caderneta$it extends Translations$caderneta$pt_BR {
 	@override String get registrarCadenaBtn => 'Registra salita / tentativo';
 	@override String get verNaCaderneta => 'Vedi nel diario';
 	@override String get votoGrauSomenteCadena => 'Registra una salita chiusa (A vista, Flash o Lavorato) per votare la difficoltà della via.';
+	@override String get buscaHint => 'Cerca via, falesia, settore o nota...';
+	@override String get limparBuscaTooltip => 'Cancella ricerca';
+	@override String get filtroPicoLabel => 'Falesia';
+	@override String get filtroEstiloLabel => 'Stile';
+	@override String get filtroModalidadeLabel => 'Disciplina';
+	@override String get filtroAnoLabel => 'Anno';
+	@override String mostrandoFiltrados({required Object filtrados, required Object total}) => 'Visualizzati ${filtrados} di ${total} registrazioni';
+	@override String get limparFiltrosBtn => 'Cancella filtri';
+	@override String get nenhumResultadoFiltroTitulo => 'Nessuna registrazione corrisponde ai filtri';
+	@override String get nenhumResultadoFiltroSub => 'Cancella o modifica la ricerca e i filtri selezionati per vedere tutto lo storico.';
+	@override String get exportarCsvTooltip => 'Esporta foglio di calcolo (CSV)';
+	@override String get exportarCsvEscopoTitulo => 'Esporta Diario (CSV)';
+	@override String exportarCsvEscopoCorpo({required Object filtrados, required Object total}) => 'Hai filtri attivi (${filtrados} di ${total} registrazioni). Cosa vuoi esportare?';
+	@override String exportarCsvApenasFiltroBtn({required Object filtrados}) => 'Solo filtro attuale (${filtrados})';
+	@override String exportarCsvTodaCadernetaBtn({required Object total}) => 'Tutto il diario (${total})';
+	@override String get exportarCsvVaziaToast => 'Registra almeno una salita per esportare il diario.';
+	@override String get exportarCsvFalhaToast => 'Impossibile esportare il file CSV.';
 }
 
 // Path: clima
@@ -1196,6 +1213,23 @@ extension on TranslationsIt {
 			'caderneta.registrarCadenaBtn' => 'Registra salita / tentativo',
 			'caderneta.verNaCaderneta' => 'Vedi nel diario',
 			'caderneta.votoGrauSomenteCadena' => 'Registra una salita chiusa (A vista, Flash o Lavorato) per votare la difficoltà della via.',
+			'caderneta.buscaHint' => 'Cerca via, falesia, settore o nota...',
+			'caderneta.limparBuscaTooltip' => 'Cancella ricerca',
+			'caderneta.filtroPicoLabel' => 'Falesia',
+			'caderneta.filtroEstiloLabel' => 'Stile',
+			'caderneta.filtroModalidadeLabel' => 'Disciplina',
+			'caderneta.filtroAnoLabel' => 'Anno',
+			'caderneta.mostrandoFiltrados' => ({required Object filtrados, required Object total}) => 'Visualizzati ${filtrados} di ${total} registrazioni',
+			'caderneta.limparFiltrosBtn' => 'Cancella filtri',
+			'caderneta.nenhumResultadoFiltroTitulo' => 'Nessuna registrazione corrisponde ai filtri',
+			'caderneta.nenhumResultadoFiltroSub' => 'Cancella o modifica la ricerca e i filtri selezionati per vedere tutto lo storico.',
+			'caderneta.exportarCsvTooltip' => 'Esporta foglio di calcolo (CSV)',
+			'caderneta.exportarCsvEscopoTitulo' => 'Esporta Diario (CSV)',
+			'caderneta.exportarCsvEscopoCorpo' => ({required Object filtrados, required Object total}) => 'Hai filtri attivi (${filtrados} di ${total} registrazioni). Cosa vuoi esportare?',
+			'caderneta.exportarCsvApenasFiltroBtn' => ({required Object filtrados}) => 'Solo filtro attuale (${filtrados})',
+			'caderneta.exportarCsvTodaCadernetaBtn' => ({required Object total}) => 'Tutto il diario (${total})',
+			'caderneta.exportarCsvVaziaToast' => 'Registra almeno una salita per esportare il diario.',
+			'caderneta.exportarCsvFalhaToast' => 'Impossibile esportare il file CSV.',
 			'clima.seco' => 'Asciutto',
 			'clima.possivelmenteUmido' => 'Possibilmente umido',
 			'clima.rochaSecaSemChuva' => 'Probabilmente asciutto · Nessuna pioggia recente (4 giorni)',
@@ -1568,6 +1602,8 @@ extension on TranslationsIt {
 			'perfil.escaladorPadrao' => 'Arrampicatore',
 			'perfil.editarBtn' => 'Modifica profilo',
 			'perfil.metricaCadenas' => 'CHIUSE',
+			_ => null,
+		} ?? switch (path) {
 			'perfil.metricaTentativas' => 'TENTATIVI',
 			'perfil.metricaPicos' => 'FALESIE',
 			'perfil.metricaVias' => 'VIE',
@@ -1585,8 +1621,6 @@ extension on TranslationsIt {
 			'perfil.tirarFoto' => 'Scatta foto',
 			'perfil.escolherGaleria' => 'Scegli dalla galleria',
 			'perfil.ajustarFotoTitulo' => 'Regola foto',
-			_ => null,
-		} ?? switch (path) {
 			'perfil.ajustarFotoDica' => 'Trascina e fai zoom per inquadrare nel cerchio',
 			'perfil.confirmarFotoBtn' => 'Usa foto',
 			'perfil.nomeAtletaLabel' => 'Nome dell\'arrampicatore',

@@ -466,6 +466,57 @@ class Translations$caderneta$pt_BR {
 
 	/// pt-BR: 'Registre uma cadena (À Vista, Flash ou Trabalhado) para votar na dificuldade da via.'
 	String get votoGrauSomenteCadena => 'Registre uma cadena (À Vista, Flash ou Trabalhado) para votar na dificuldade da via.';
+
+	/// pt-BR: 'Buscar por via, pico, setor ou nota...'
+	String get buscaHint => 'Buscar por via, pico, setor ou nota...';
+
+	/// pt-BR: 'Limpar busca'
+	String get limparBuscaTooltip => 'Limpar busca';
+
+	/// pt-BR: 'Pico'
+	String get filtroPicoLabel => 'Pico';
+
+	/// pt-BR: 'Estilo'
+	String get filtroEstiloLabel => 'Estilo';
+
+	/// pt-BR: 'Modalidade'
+	String get filtroModalidadeLabel => 'Modalidade';
+
+	/// pt-BR: 'Ano'
+	String get filtroAnoLabel => 'Ano';
+
+	/// pt-BR: 'Mostrando {filtrados} de {total} registros'
+	String mostrandoFiltrados({required Object filtrados, required Object total}) => 'Mostrando ${filtrados} de ${total} registros';
+
+	/// pt-BR: 'Limpar filtros'
+	String get limparFiltrosBtn => 'Limpar filtros';
+
+	/// pt-BR: 'Nenhum registro corresponde aos filtros'
+	String get nenhumResultadoFiltroTitulo => 'Nenhum registro corresponde aos filtros';
+
+	/// pt-BR: 'Limpe ou ajuste a busca e os filtros selecionados para ver todo o seu histórico.'
+	String get nenhumResultadoFiltroSub => 'Limpe ou ajuste a busca e os filtros selecionados para ver todo o seu histórico.';
+
+	/// pt-BR: 'Exportar planilha (CSV)'
+	String get exportarCsvTooltip => 'Exportar planilha (CSV)';
+
+	/// pt-BR: 'Exportar Caderneta (CSV)'
+	String get exportarCsvEscopoTitulo => 'Exportar Caderneta (CSV)';
+
+	/// pt-BR: 'Você está com filtros ativos ({filtrados} de {total} registros). O que deseja exportar?'
+	String exportarCsvEscopoCorpo({required Object filtrados, required Object total}) => 'Você está com filtros ativos (${filtrados} de ${total} registros). O que deseja exportar?';
+
+	/// pt-BR: 'Apenas filtro atual ({filtrados})'
+	String exportarCsvApenasFiltroBtn({required Object filtrados}) => 'Apenas filtro atual (${filtrados})';
+
+	/// pt-BR: 'Toda a caderneta ({total})'
+	String exportarCsvTodaCadernetaBtn({required Object total}) => 'Toda a caderneta (${total})';
+
+	/// pt-BR: 'Registre ao menos uma ascensão para exportar sua caderneta.'
+	String get exportarCsvVaziaToast => 'Registre ao menos uma ascensão para exportar sua caderneta.';
+
+	/// pt-BR: 'Não foi possível exportar a planilha CSV.'
+	String get exportarCsvFalhaToast => 'Não foi possível exportar a planilha CSV.';
 }
 
 // Path: clima
@@ -2743,6 +2794,23 @@ extension on Translations {
 			'caderneta.registrarCadenaBtn' => 'Registrar Cadena / Tentativa',
 			'caderneta.verNaCaderneta' => 'Ver na caderneta',
 			'caderneta.votoGrauSomenteCadena' => 'Registre uma cadena (À Vista, Flash ou Trabalhado) para votar na dificuldade da via.',
+			'caderneta.buscaHint' => 'Buscar por via, pico, setor ou nota...',
+			'caderneta.limparBuscaTooltip' => 'Limpar busca',
+			'caderneta.filtroPicoLabel' => 'Pico',
+			'caderneta.filtroEstiloLabel' => 'Estilo',
+			'caderneta.filtroModalidadeLabel' => 'Modalidade',
+			'caderneta.filtroAnoLabel' => 'Ano',
+			'caderneta.mostrandoFiltrados' => ({required Object filtrados, required Object total}) => 'Mostrando ${filtrados} de ${total} registros',
+			'caderneta.limparFiltrosBtn' => 'Limpar filtros',
+			'caderneta.nenhumResultadoFiltroTitulo' => 'Nenhum registro corresponde aos filtros',
+			'caderneta.nenhumResultadoFiltroSub' => 'Limpe ou ajuste a busca e os filtros selecionados para ver todo o seu histórico.',
+			'caderneta.exportarCsvTooltip' => 'Exportar planilha (CSV)',
+			'caderneta.exportarCsvEscopoTitulo' => 'Exportar Caderneta (CSV)',
+			'caderneta.exportarCsvEscopoCorpo' => ({required Object filtrados, required Object total}) => 'Você está com filtros ativos (${filtrados} de ${total} registros). O que deseja exportar?',
+			'caderneta.exportarCsvApenasFiltroBtn' => ({required Object filtrados}) => 'Apenas filtro atual (${filtrados})',
+			'caderneta.exportarCsvTodaCadernetaBtn' => ({required Object total}) => 'Toda a caderneta (${total})',
+			'caderneta.exportarCsvVaziaToast' => 'Registre ao menos uma ascensão para exportar sua caderneta.',
+			'caderneta.exportarCsvFalhaToast' => 'Não foi possível exportar a planilha CSV.',
 			'clima.seco' => 'Seco',
 			'clima.possivelmenteUmido' => 'Possivelmente úmido',
 			'clima.rochaSecaSemChuva' => 'Provavelmente seco · Sem chuva próxima (4 dias)',
@@ -3115,6 +3183,8 @@ extension on Translations {
 			'perfil.escaladorPadrao' => 'Escalador',
 			'perfil.editarBtn' => 'Editar perfil',
 			'perfil.metricaCadenas' => 'CADENAS',
+			_ => null,
+		} ?? switch (path) {
 			'perfil.metricaTentativas' => 'TENTATIVAS',
 			'perfil.metricaPicos' => 'PICOS',
 			'perfil.metricaVias' => 'VIAS',
@@ -3132,8 +3202,6 @@ extension on Translations {
 			'perfil.tirarFoto' => 'Tirar foto',
 			'perfil.escolherGaleria' => 'Escolher da galeria',
 			'perfil.ajustarFotoTitulo' => 'Ajustar foto',
-			_ => null,
-		} ?? switch (path) {
 			'perfil.ajustarFotoDica' => 'Arraste e dê zoom para enquadrar no círculo',
 			'perfil.confirmarFotoBtn' => 'Usar foto',
 			'perfil.nomeAtletaLabel' => 'Nome do atleta',

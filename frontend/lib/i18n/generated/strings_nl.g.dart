@@ -218,6 +218,23 @@ class _Translations$caderneta$nl extends Translations$caderneta$pt_BR {
 	@override String get registrarCadenaBtn => 'Beklimming / poging loggen';
 	@override String get verNaCaderneta => 'Bekijk in logboek';
 	@override String get votoGrauSomenteCadena => 'Registreer een beklimming (Onsight, Flash of Redpoint) om op de moeilijkheidsgraad te stemmen.';
+	@override String get buscaHint => 'Zoek route, gebied, sector of notitie...';
+	@override String get limparBuscaTooltip => 'Zoekopdracht wissen';
+	@override String get filtroPicoLabel => 'Gebied';
+	@override String get filtroEstiloLabel => 'Stijl';
+	@override String get filtroModalidadeLabel => 'Discipline';
+	@override String get filtroAnoLabel => 'Jaar';
+	@override String mostrandoFiltrados({required Object filtrados, required Object total}) => '${filtrados} van ${total} items weergegeven';
+	@override String get limparFiltrosBtn => 'Filters wissen';
+	@override String get nenhumResultadoFiltroTitulo => 'Geen items komen overeen met de filters';
+	@override String get nenhumResultadoFiltroSub => 'Wis of pas je zoekopdracht en filters aan om je volledige logboek te zien.';
+	@override String get exportarCsvTooltip => 'Exporteren als spreadsheet (CSV)';
+	@override String get exportarCsvEscopoTitulo => 'Logboek exporteren (CSV)';
+	@override String exportarCsvEscopoCorpo({required Object filtrados, required Object total}) => 'Er zijn actieve filters (${filtrados} van ${total} items). Wat wil je exporteren?';
+	@override String exportarCsvApenasFiltroBtn({required Object filtrados}) => 'Alleen huidige filter (${filtrados})';
+	@override String exportarCsvTodaCadernetaBtn({required Object total}) => 'Volledig logboek (${total})';
+	@override String get exportarCsvVaziaToast => 'Log minstens één beklimming om je logboek te exporteren.';
+	@override String get exportarCsvFalhaToast => 'Kon het CSV-bestand niet exporteren.';
 }
 
 // Path: clima
@@ -1196,6 +1213,23 @@ extension on TranslationsNl {
 			'caderneta.registrarCadenaBtn' => 'Beklimming / poging loggen',
 			'caderneta.verNaCaderneta' => 'Bekijk in logboek',
 			'caderneta.votoGrauSomenteCadena' => 'Registreer een beklimming (Onsight, Flash of Redpoint) om op de moeilijkheidsgraad te stemmen.',
+			'caderneta.buscaHint' => 'Zoek route, gebied, sector of notitie...',
+			'caderneta.limparBuscaTooltip' => 'Zoekopdracht wissen',
+			'caderneta.filtroPicoLabel' => 'Gebied',
+			'caderneta.filtroEstiloLabel' => 'Stijl',
+			'caderneta.filtroModalidadeLabel' => 'Discipline',
+			'caderneta.filtroAnoLabel' => 'Jaar',
+			'caderneta.mostrandoFiltrados' => ({required Object filtrados, required Object total}) => '${filtrados} van ${total} items weergegeven',
+			'caderneta.limparFiltrosBtn' => 'Filters wissen',
+			'caderneta.nenhumResultadoFiltroTitulo' => 'Geen items komen overeen met de filters',
+			'caderneta.nenhumResultadoFiltroSub' => 'Wis of pas je zoekopdracht en filters aan om je volledige logboek te zien.',
+			'caderneta.exportarCsvTooltip' => 'Exporteren als spreadsheet (CSV)',
+			'caderneta.exportarCsvEscopoTitulo' => 'Logboek exporteren (CSV)',
+			'caderneta.exportarCsvEscopoCorpo' => ({required Object filtrados, required Object total}) => 'Er zijn actieve filters (${filtrados} van ${total} items). Wat wil je exporteren?',
+			'caderneta.exportarCsvApenasFiltroBtn' => ({required Object filtrados}) => 'Alleen huidige filter (${filtrados})',
+			'caderneta.exportarCsvTodaCadernetaBtn' => ({required Object total}) => 'Volledig logboek (${total})',
+			'caderneta.exportarCsvVaziaToast' => 'Log minstens één beklimming om je logboek te exporteren.',
+			'caderneta.exportarCsvFalhaToast' => 'Kon het CSV-bestand niet exporteren.',
 			'clima.seco' => 'Droog',
 			'clima.possivelmenteUmido' => 'Mogelijk vochtig',
 			'clima.rochaSecaSemChuva' => 'Waarschijnlijk droog · Geen regen dichtbij (4 dagen)',
@@ -1568,6 +1602,8 @@ extension on TranslationsNl {
 			'perfil.escaladorPadrao' => 'Klimmer',
 			'perfil.editarBtn' => 'Profiel bewerken',
 			'perfil.metricaCadenas' => 'TOPS',
+			_ => null,
+		} ?? switch (path) {
 			'perfil.metricaTentativas' => 'POGINGEN',
 			'perfil.metricaPicos' => 'GEBIEDEN',
 			'perfil.metricaVias' => 'ROUTES',
@@ -1585,8 +1621,6 @@ extension on TranslationsNl {
 			'perfil.tirarFoto' => 'Foto maken',
 			'perfil.escolherGaleria' => 'Kies uit galerij',
 			'perfil.ajustarFotoTitulo' => 'Foto aanpassen',
-			_ => null,
-		} ?? switch (path) {
 			'perfil.ajustarFotoDica' => 'Sleep en zoom om in de cirkel te plaatsen',
 			'perfil.confirmarFotoBtn' => 'Foto gebruiken',
 			'perfil.nomeAtletaLabel' => 'Naam van de klimmer',
