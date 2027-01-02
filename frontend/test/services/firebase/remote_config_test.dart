@@ -4,6 +4,7 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/constants/constantes_rede.dart';
+import 'package:frontend/services/avaliacao_loja/resolvedor_url_loja.dart';
 import 'package:frontend/services/firebase/remote_config.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import '../../fakes/app_logger_fake.dart';
@@ -36,6 +37,18 @@ void main() {
         expect(
           remoteConfigFake.padroesConfigurados['whatsapp_community_url'],
           NetworkConstants.kDefaultWhatsappCommunityUrl,
+        );
+        expect(
+          remoteConfigFake.padroesConfigurados['store_url_ios'],
+          ResolvedorUrlLoja.urlAppStoreIosPadrao,
+        );
+        expect(
+          remoteConfigFake.padroesConfigurados['avaliacao_loja_ativa'],
+          isTrue,
+        );
+        expect(
+          remoteConfigFake.padroesConfigurados['avaliacao_loja_cooldown_dias'],
+          120,
         );
 
         // 2. setConfigSettings chamado com intervalo saudável de cache (12 horas)
@@ -140,9 +153,84 @@ void main() {
       expect(RemoteConfigService.instance.hardMinVersion, 20);
     });
 
-    test('Acessar storeUrlIos retorna valor configurado no Remote Config', () {
-      remoteConfigFake.valoresRemotos['store_url_ios'] = 'https://custom.app.store';
-      expect(RemoteConfigService.instance.storeUrlIos, 'https://custom.app.store');
+    test('Acessar storeUrlIos valida domínios Apple HTTPS autorizados, mantém padrão oficial sem erro em vazio e reporta URL inválida ao Sentry', () {
+      final mockLogger = AppLoggerFake();
+      AppLogger.instance = mockLogger;
+      addTearDown(AppLogger.resetForTesting);
+
+      // Ausente ou vazia -> padrão canônico sem erro no Sentry
+      expect(
+        RemoteConfigService.instance.storeUrlIos,
+        ResolvedorUrlLoja.urlAppStoreIosPadrao,
+      );
+      remoteConfigFake.valoresRemotos['store_url_ios'] = '   ';
+      expect(
+        RemoteConfigService.instance.storeUrlIos,
+        ResolvedorUrlLoja.urlAppStoreIosPadrao,
+      );
+      expect(mockLogger.recordedErrors, isEmpty);
+
+      // Domínio Apple autorizado -> aceito
+      remoteConfigFake.valoresRemotos['store_url_ios'] =
+          'https://testflight.apple.com/join/abc123';
+      expect(
+        RemoteConfigService.instance.storeUrlIos,
+        'https://testflight.apple.com/join/abc123',
+      );
+      expect(mockLogger.recordedErrors, isEmpty);
+
+      // Host externo não autorizado -> rejeitado com reporte ao Sentry
+      remoteConfigFake.valoresRemotos['store_url_ios'] =
+          'https://custom.app.store/aresta';
+      expect(
+        RemoteConfigService.instance.storeUrlIos,
+        ResolvedorUrlLoja.urlAppStoreIosPadrao,
+      );
+      expect(mockLogger.recordedErrors, hasLength(1));
+    });
+
+    test('Parâmetros de avaliação nas lojas usam padrões offline seguros, respeitam false remoto, rejeitam <= 0 com logAviso e limitam dias a 30', () {
+      final mockLogger = AppLoggerFake();
+      AppLogger.instance = mockLogger;
+      addTearDown(AppLogger.resetForTesting);
+
+      // Sem chaves configuradas (ValueSource.valueStatic) -> defaults canônicos
+      expect(RemoteConfigService.instance.avaliacaoLojaAtiva, isTrue);
+      expect(RemoteConfigService.instance.avaliacaoLojaMinDiasApp, 2);
+      expect(RemoteConfigService.instance.avaliacaoLojaMinDiasCroqui, 3);
+      expect(RemoteConfigService.instance.avaliacaoLojaMinCadenas, 2);
+      expect(RemoteConfigService.instance.avaliacaoLojaCooldownDias, 120);
+      expect(RemoteConfigService.instance.avaliacaoLojaCooldownAtritoDias, 14);
+      expect(RemoteConfigService.instance.avaliacaoLojaSilencioManualDias, 365);
+      expect(RemoteConfigService.instance.avaliacaoLojaBloquearMesmaVersao, isTrue);
+      expect(mockLogger.recordedWarnings, isEmpty);
+      expect(mockLogger.recordedErrors, isEmpty);
+
+      // Sobrescritas remotas válidas (incluindo kill-switch false)
+      remoteConfigFake.valoresRemotos['avaliacao_loja_ativa'] = false;
+      remoteConfigFake.valoresRemotos['avaliacao_loja_min_dias_app'] = 5;
+      remoteConfigFake.valoresRemotos['avaliacao_loja_min_dias_croqui'] = 45;
+      remoteConfigFake.valoresRemotos['avaliacao_loja_min_cadenas'] = 4;
+      remoteConfigFake.valoresRemotos['avaliacao_loja_cooldown_dias'] = 90;
+      remoteConfigFake.valoresRemotos['avaliacao_loja_cooldown_atrito_dias'] = 21;
+      remoteConfigFake.valoresRemotos['avaliacao_loja_silencio_manual_dias'] = 180;
+      remoteConfigFake.valoresRemotos['avaliacao_loja_bloquear_mesma_versao'] = false;
+
+      expect(RemoteConfigService.instance.avaliacaoLojaAtiva, isFalse);
+      expect(RemoteConfigService.instance.avaliacaoLojaMinDiasApp, 5);
+      expect(RemoteConfigService.instance.avaliacaoLojaMinDiasCroqui, 30);
+      expect(RemoteConfigService.instance.avaliacaoLojaMinCadenas, 4);
+      expect(RemoteConfigService.instance.avaliacaoLojaCooldownDias, 90);
+      expect(RemoteConfigService.instance.avaliacaoLojaCooldownAtritoDias, 21);
+      expect(RemoteConfigService.instance.avaliacaoLojaSilencioManualDias, 180);
+      expect(RemoteConfigService.instance.avaliacaoLojaBloquearMesmaVersao, isFalse);
+
+      // Valor <= 0 recai no padrão canônico com logAviso estruturado
+      remoteConfigFake.valoresRemotos['avaliacao_loja_cooldown_dias'] = 0;
+      remoteConfigFake.valoresRemotos['avaliacao_loja_min_dias_app'] = -3;
+      expect(RemoteConfigService.instance.avaliacaoLojaCooldownDias, 120);
+      expect(RemoteConfigService.instance.avaliacaoLojaMinDiasApp, 2);
+      expect(mockLogger.recordedWarnings, isNotEmpty);
     });
 
     test('Acessar feedbackEdgeFunctionUrl valida https em domínios oficiais e rejeita hosts externos reportando ao Sentry', () {
@@ -327,12 +415,22 @@ void main() {
       );
     });
 
-    test('Getters tratam exceções retornando valores padrão seguros', () {
+    test('Getters tratam exceções reportando ao Sentry e retornando valores padrão seguros', () {
+      final mockLogger = AppLoggerFake();
+      AppLogger.instance = mockLogger;
+      addTearDown(AppLogger.resetForTesting);
+
       remoteConfigFake.erroNasLeituras = Exception('Error');
 
       expect(RemoteConfigService.instance.getBool('qualquer_bool'), isFalse);
       expect(RemoteConfigService.instance.getInt('qualquer_int'), 0);
       expect(RemoteConfigService.instance.getString('qualquer_string'), '');
+      expect(RemoteConfigService.instance.avaliacaoLojaAtiva, isTrue);
+      expect(RemoteConfigService.instance.avaliacaoLojaCooldownDias, 120);
+      expect(
+        RemoteConfigService.instance.storeUrlIos,
+        ResolvedorUrlLoja.urlAppStoreIosPadrao,
+      );
       expect(
         RemoteConfigService.instance.servingBaseUrl,
         NetworkConstants.kDefaultServingBaseUrl,
@@ -349,6 +447,7 @@ void main() {
         RemoteConfigService.instance.whatsappCommunityUrl,
         NetworkConstants.kDefaultWhatsappCommunityUrl,
       );
+      expect(mockLogger.recordedErrors, isNotEmpty);
     });
   });
 
@@ -390,7 +489,18 @@ void main() {
         expect(RemoteConfigService.instance.recommendedVersion, 0);
         expect(RemoteConfigService.instance.softMinVersion, 0);
         expect(RemoteConfigService.instance.hardMinVersion, 0);
-        expect(RemoteConfigService.instance.storeUrlIos, '');
+        expect(
+          RemoteConfigService.instance.storeUrlIos,
+          ResolvedorUrlLoja.urlAppStoreIosPadrao,
+        );
+        expect(RemoteConfigService.instance.avaliacaoLojaAtiva, isTrue);
+        expect(RemoteConfigService.instance.avaliacaoLojaMinDiasApp, 2);
+        expect(RemoteConfigService.instance.avaliacaoLojaMinDiasCroqui, 3);
+        expect(RemoteConfigService.instance.avaliacaoLojaMinCadenas, 2);
+        expect(RemoteConfigService.instance.avaliacaoLojaCooldownDias, 120);
+        expect(RemoteConfigService.instance.avaliacaoLojaCooldownAtritoDias, 14);
+        expect(RemoteConfigService.instance.avaliacaoLojaSilencioManualDias, 365);
+        expect(RemoteConfigService.instance.avaliacaoLojaBloquearMesmaVersao, isTrue);
         expect(
           RemoteConfigService.instance.feedbackEdgeFunctionUrl,
           NetworkConstants.kDefaultFeedbackEdgeFunctionUrl,

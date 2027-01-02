@@ -158,6 +158,32 @@ void main() {
         )['total_frames'],
         equals(60),
       );
+      final avaliacao = ConstrutorParametrosTelemetria.construirAcaoAvaliacaoLoja(
+        acao: 'solicitar_nativo',
+        plataforma: 'android',
+        gatilho: 'cadena',
+        trilhaAcoes: 'abrir_croqui>salvar_cadena',
+        diasUsoApp: 3,
+        diasCroqui: 2,
+        totalCadenas: 2,
+        versaoApp: '0.7.5',
+        origem: 'comunidade',
+        sucesso: true,
+        codigoErro: 'play_store_indisponivel',
+        motivo: 'offline',
+      );
+      expect(avaliacao['acao'], equals('solicitar_nativo'));
+      expect(avaliacao['plataforma'], equals('android'));
+      expect(avaliacao['gatilho'], equals('cadena'));
+      expect(avaliacao['trilha_acoes'], equals('abrir_croqui>salvar_cadena'));
+      expect(avaliacao['dias_uso_app'], equals(3));
+      expect(avaliacao['dias_croqui'], equals(2));
+      expect(avaliacao['total_cadenas'], equals(2));
+      expect(avaliacao['versao_app'], equals('0.7.5'));
+      expect(avaliacao['origem'], equals('comunidade'));
+      expect(avaliacao['sucesso'], equals('true'));
+      expect(avaliacao['codigo_erro'], equals('play_store_indisponivel'));
+      expect(avaliacao['motivo'], equals('offline'));
     },
   );
 }

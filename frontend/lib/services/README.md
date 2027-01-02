@@ -21,6 +21,7 @@ Este diretório concentra os repositórios, clientes de rede, persistência loca
 | `time/` | Leitura validada do histórico embarcado de contribuições e créditos de croquis (`RepositorioContribuicoesTime`) |
 | `notificacoes/` | Notificações nativas de progresso e conclusão de download (`GerenciadorNotificacaoDownload`) |
 | `feedback/` | Coleta de diagnóstico, auditoria SHA-256 e fila local de envio para a Edge Function `app-feedback` |
+| `avaliacao_loja/` | Fundação da avaliação não invasiva nas lojas (`PMA-0056`): `ArmazenamentoAvaliacaoLoja` (datas locais resistentes a `moveTaskToBack`), `FormatadorTrilhaBreadcrumbs` (`<= 100` chars), `ResolvedorUrlLoja` (URLs canônicas Android/iOS e fallback HTTPS), `CanalAvaliacaoLoja` (`MethodChannel` Play Review KTX / StoreKit) e `OrquestradorAvaliacaoLoja` |
 | `firebase/` | Isolamento de Firebase e Sentry (`AppLogger` com `supervisionar` para `Future`s em segundo plano, `TelemetryService`, `ConstrutorParametrosTelemetria`, `ServicoPerformance`, `RemoteConfigService`, `ValidadorApp`) |
 | `smoke_ci/` | Utilitários de validação pós-build em emuladores de CI (`ExecutorJornadaSmoke` e `VerificadorInvariantesServidorSmoke`, não importados por `lib/main.dart`) |
 | `gerenciador_filtros_croqui.dart` | Estado compartilhado de filtros e ordenação durante a navegação em um croqui |

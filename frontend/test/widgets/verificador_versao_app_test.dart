@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/services/avaliacao_loja/resolvedor_url_loja.dart';
 import 'package:frontend/widgets/verificador_versao_app.dart';
 import 'package:frontend/services/firebase/remote_config.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -337,24 +338,24 @@ void main() {
       },
     );
     test(
-      'getStoreUrl retorna vazio no iOS sem storeUrlIos configurado (sem placeholder idXXXXXXXXX)',
+      'getStoreUrl retorna URL canônica oficial da App Store no iOS sem storeUrlIos configurado e respeita sobrescrita remota válida',
       () {
         final rc = criarRemoteConfigRealTeste(storeUrlIos: '');
 
         expect(
           AppVersionChecker.getStoreUrl(rc.servico, isIOS: false),
-          'market://details?id=app.escalada.croquis',
+          ResolvedorUrlLoja.urlPlayStoreMarketAndroid,
         );
         expect(
           AppVersionChecker.getStoreUrl(rc.servico, isIOS: true),
-          isEmpty,
+          ResolvedorUrlLoja.urlAppStoreIosPadrao,
         );
 
         rc.sdkFake.valoresRemotos['store_url_ios'] =
             'https://testflight.apple.com/test';
         expect(
           AppVersionChecker.getStoreUrl(rc.servico, isIOS: false),
-          'market://details?id=app.escalada.croquis',
+          ResolvedorUrlLoja.urlPlayStoreMarketAndroid,
         );
         expect(
           AppVersionChecker.getStoreUrl(rc.servico, isIOS: true),
@@ -364,7 +365,7 @@ void main() {
     );
 
     testWidgets(
-      'oculta botão de loja no banner suave e na AppVersionHardBlockScreen quando URL da loja está vazia no iOS',
+      'exibe botão de loja no banner suave e na AppVersionHardBlockScreen no iOS usando URL canônica da App Store mesmo offline',
       (WidgetTester tester) async {
         debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
         addTearDown(() => debugDefaultTargetPlatformOverride = null);
@@ -390,12 +391,12 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.byType(TextButton), findsNothing);
+        expect(find.byType(TextButton), findsOneWidget);
 
         await _atualizarVersoesRemotas(rc.servico, rc.sdkFake, hard: 200);
         await tester.pumpAndSettle();
         expect(find.byType(AppVersionHardBlockScreen), findsOneWidget);
-        expect(find.byType(FilledButton), findsNothing);
+        expect(find.byType(FilledButton), findsOneWidget);
       },
     );
   });

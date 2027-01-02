@@ -270,4 +270,35 @@ abstract final class ConstrutorParametrosTelemetria {
       'id_croqui': ?idCroqui,
     };
   }
+
+  /// Monta o mapa de parâmetros do evento `acao_avaliacao_loja` conforme `PMA-0056`.
+  static Map<String, Object> construirAcaoAvaliacaoLoja({
+    required String acao,
+    required String plataforma,
+    String? gatilho,
+    String? trilhaAcoes,
+    int? diasUsoApp,
+    int? diasCroqui,
+    int? totalCadenas,
+    String? versaoApp,
+    String? origem,
+    bool? sucesso,
+    String? codigoErro,
+    String? motivo,
+  }) {
+    return <String, Object>{
+      'acao': acao,
+      'plataforma': plataforma,
+      'gatilho': ?gatilho,
+      'trilha_acoes': ?trilhaAcoes,
+      'dias_uso_app': ?diasUsoApp,
+      'dias_croqui': ?diasCroqui,
+      'total_cadenas': ?totalCadenas,
+      'versao_app': ?versaoApp,
+      'origem': ?origem,
+      if (sucesso != null) 'sucesso': sucesso ? 'true' : 'false',
+      'codigo_erro': ?codigoErro,
+      'motivo': ?motivo,
+    };
+  }
 }

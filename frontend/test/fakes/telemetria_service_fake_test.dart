@@ -122,15 +122,27 @@ void main() {
         p95RasterMs: 4,
       );
       await fake.logEvento('custom_evt', parametros: {'k': 'v'});
+      await fake.logAcaoAvaliacaoLoja(
+        acao: 'solicitar_nativo',
+        plataforma: 'ios',
+        gatilho: 'retorno_croqui',
+        trilhaAcoes: 'acao_croqui:abrir',
+        diasUsoApp: 4,
+        diasCroqui: 3,
+        totalCadenas: 0,
+        versaoApp: '0.7.5',
+      );
 
       expect(fake.recordedEvents, isNotEmpty);
       expect(fake.recordedParams['acao_croqui']?['id_croqui'], 'cipo');
       expect(fake.recordedParams['deep_link_aberto']?['utm_source'], 'placa');
       expect(fake.recordedParams['custom_evt']?['k'], 'v');
+      expect(fake.recordedParams['acao_avaliacao_loja']?['gatilho'], 'retorno_croqui');
+      expect(fake.recordedParams['acao_avaliacao_loja']?['trilha_acoes'], 'acao_croqui:abrir');
 
       expect(fake.recordedParams['acao_feedback']?['motivo_erro'], 'detalhe_teste');
       expect(fake.recordedParams['acao_feedback']?['qtd_pendentes'], 1);
-      expect(fake.recordedEventEntries, hasLength(1));
+      expect(fake.recordedEventEntries, hasLength(2));
 
       fake.clear();
       expect(fake.recordedEvents, isEmpty);

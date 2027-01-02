@@ -4,8 +4,10 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
+import '../../services/avaliacao_loja/resolvedor_url_loja.dart';
+import '../../services/firebase/app_logger.dart';
 import '../../services/firebase/remote_config.dart';
 import '../../services/firebase/telemetria.dart';
 
@@ -15,25 +17,26 @@ import '../../services/firebase/telemetria.dart';
 /// classifica o estado entre bloqueio duro (*Hard Block*), aviso permanente (*Soft Block*)
 /// e sugestão descartável (*Recommended*), e emite os eventos analíticos correspondentes.
 class VerificadorVersaoAppViewModel extends ChangeNotifier {
-  static const String _urlPlayStoreAndroid =
-      'market://details?id=app.escalada.croquis';
-
   RemoteConfigService _remoteConfig;
+  final Future<PackageInfo> Function() _carregarPackageInfoFn;
   int _numeroBuildAtual = 0;
   bool _bannerRecomendadoFechado = false;
   bool _descartado = false;
 
   /// Cria uma instância de [VerificadorVersaoAppViewModel] e inicia a leitura assíncrona da versão.
-  VerificadorVersaoAppViewModel({Object? remoteConfigService})
-      : _remoteConfig =
-            (remoteConfigService as RemoteConfigService?) ??
-            RemoteConfigService.instance {
+  VerificadorVersaoAppViewModel({
+    Object? remoteConfigService,
+    Future<PackageInfo> Function()? carregarPackageInfo,
+  }) : _remoteConfig =
+           (remoteConfigService as RemoteConfigService?) ??
+           RemoteConfigService.instance,
+       _carregarPackageInfoFn = carregarPackageInfo ?? PackageInfo.fromPlatform {
     _remoteConfig.addListener(_aoMudarRemoteConfig);
     unawaited(_remoteConfig.initialize());
     unawaited(_carregarPackageInfo());
   }
 
-  /// Resolve a URL da loja oficial correspondente à plataforma (`iOS` via Remote Config ou `Android` via Play Store).
+  /// Resolve a URL da loja oficial correspondente à plataforma (`iOS` via Remote Config com padrão oficial ou `Android` via Play Store).
   static String obterUrlLojaDeFonte(
     Object? remoteConfigService, {
     required bool isIOS,
@@ -41,10 +44,10 @@ class VerificadorVersaoAppViewModel extends ChangeNotifier {
     final servico =
         (remoteConfigService as RemoteConfigService?) ??
         RemoteConfigService.instance;
-    if (isIOS) {
-      return servico.storeUrlIos.trim();
-    }
-    return _urlPlayStoreAndroid;
+    return ResolvedorUrlLoja.obterUrlLoja(
+      isIOS: isIOS,
+      urlStoreIos: servico.storeUrlIos,
+    );
   }
 
   bool get _ehPlataformaIos =>
@@ -53,9 +56,6 @@ class VerificadorVersaoAppViewModel extends ChangeNotifier {
   /// URL da loja oficial aplicável à plataforma em execução.
   String get urlLojaPlataformaAtual =>
       obterUrlLojaDeFonte(_remoteConfig, isIOS: _ehPlataformaIos);
-
-  /// Indica se há URL de loja configurada para exibir botões de atualização.
-  bool get temUrlLoja => urlLojaPlataformaAtual.isNotEmpty;
 
   /// Indica se a versão instalada é inferior à `hard_min_version` e exige bloqueio integral.
   bool get exigeBloqueioDuro =>
@@ -98,11 +98,12 @@ class VerificadorVersaoAppViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Abre a loja oficial de aplicativos correspondente ao sistema operacional.
+  /// Abre a loja oficial de aplicativos correspondente ao sistema operacional (com fallback HTTPS no Android).
   Future<void> abrirLoja() async {
-    final url = urlLojaPlataformaAtual;
-    if (url.isEmpty) return;
-    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    await ResolvedorUrlLoja.abrirLojaExterna(
+      isIOS: _ehPlataformaIos,
+      urlStoreIos: _remoteConfig.storeUrlIos,
+    );
   }
 
   void _aoMudarRemoteConfig() {
@@ -113,14 +114,24 @@ class VerificadorVersaoAppViewModel extends ChangeNotifier {
 
   Future<void> _carregarPackageInfo() async {
     try {
-      final info = await PackageInfo.fromPlatform();
+      final info = await _carregarPackageInfoFn();
       final buildNumber = int.tryParse(info.buildNumber) ?? 0;
       if (_descartado) return;
       _numeroBuildAtual = buildNumber;
       _verificarERegistrarTelemetria();
       notifyListeners();
-    } catch (_) {
-      // Ambientes sem plugin PackageInfo registrado mantêm buildNumber == 0 sem bloquear a UI.
+    } on MissingPluginException {
+      AppLogger.instance.logAviso(
+        'PackageInfo indisponível neste ambiente; verificação de versão mantida inativa.',
+        origem: 'verificador_versao',
+        acao: 'package_info_indisponivel',
+      );
+    } catch (e, stackTrace) {
+      AppLogger.instance.logError(
+        'Erro inesperado ao consultar PackageInfo no verificador de versão',
+        error: e,
+        stackTrace: stackTrace,
+      );
     }
   }
 
