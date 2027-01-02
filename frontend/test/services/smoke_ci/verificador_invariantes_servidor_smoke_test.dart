@@ -4,6 +4,10 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
+import 'package:frontend/services/editor_croqui.dart';
+import 'package:frontend/services/http/sync_service.dart';
+import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/smoke_ci/configuracao_smoke_ci.dart';
 import 'package:frontend/services/smoke_ci/verificador_invariantes_servidor_smoke.dart';
 
@@ -73,6 +77,24 @@ void main() {
 
       await VerificadorInvariantesServidorSmoke.validarGetAnonimoInteracoesBloqueado(
         cfg,
+      );
+
+      final repo = DatasetRepository(editorDeCroqui: EditorDeCroqui());
+      final sync = SyncService(datasetRepository: repo);
+      // Sem índice carregado e sem croqui baixado -> no-op idempotente
+      await VerificadorInvariantesServidorSmoke.garantirCroquiSmokeBaixado(
+        idCroquiSmoke: 'serra_smoke_ci',
+        datasetRepo: repo,
+        syncService: sync,
+      );
+      repo.activeDataset.value = ConjuntoDadosCroqui(
+        croquisBaixados: [Croqui(id: 'serra_smoke_ci')],
+      );
+      // Já baixado em activeDataset -> retorno imediato sem rede
+      await VerificadorInvariantesServidorSmoke.garantirCroquiSmokeBaixado(
+        idCroquiSmoke: 'serra_smoke_ci',
+        datasetRepo: repo,
+        syncService: sync,
       );
     },
   );

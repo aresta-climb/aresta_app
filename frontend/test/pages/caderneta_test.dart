@@ -31,8 +31,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
 import '../fakes/cliente_http_fake.dart';
+import '../fakes/app_logger_fake.dart';
 import '../fakes/fabrica_servicos_reais_teste.dart';
 import '../fakes/path_provider_platform_fake.dart';
+import '../fakes/servico_compartilhamento_fake.dart';
+import 'dart:convert';
+import 'package:frontend/services/compartilhamento/servico_compartilhamento.dart';
+import 'package:frontend/services/firebase/app_logger.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -255,7 +260,12 @@ void main() {
       await tester.pumpWidget(criarCadernetaWidget(viewModel: vm));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('item_historico_cadena_cadena-cb-1')));
+      final itemCb = find.byKey(
+        const Key('item_historico_cadena_cadena-cb-1'),
+      );
+      await tester.ensureVisible(itemCb);
+      await tester.pumpAndSettle();
+      await tester.tap(itemCb);
       await tester.pump();
       expect(tocada, equals(c1));
 
@@ -906,5 +916,146 @@ void main() {
       expect(find.text('Alerta excluído.'), findsOneWidget);
       expect(btnExcluirMeu, findsNothing);
     });
+
+    testWidgets(
+      'filtra resumo, pirâmide e histórico, limpa pelo estado vazio filtrado e exporta CSV com diálogo de escopo e tratamento de falhas',
+      (tester) async {
+        final loggerFake = AppLoggerFake();
+        AppLogger.instance = loggerFake;
+        addTearDown(AppLogger.resetForTesting);
+
+        final shareFake = ServicoCompartilhamentoFake();
+        ServicoCompartilhamento.instancia = shareFake;
+        addTearDown(ServicoCompartilhamento.restaurarPadrao);
+
+        final vm = PerfilViewModel(
+          repositorio: repositorio,
+          obterGrauDaVia: (uid) => uid == 'via-1' ? '7b' : 'V5',
+          obterNomeDaVia: (uid) =>
+              uid == 'via-1' ? 'Fenda da Águia' : 'Bloco Lunar',
+          relogio: () => DateTime(2027, 1, 2),
+        );
+        addTearDown(vm.dispose);
+
+        await tester.pumpWidget(criarCadernetaWidget(viewModel: vm));
+        await tester.pumpAndSettle();
+
+        // 1. Exportar caderneta vazia exibe toast informativo
+        await tester.tap(find.byKey(const Key('btn_exportar_csv_caderneta')));
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            'Registre ao menos uma ascensão para exportar sua caderneta.',
+          ),
+          findsOneWidget,
+        );
+        ScaffoldMessenger.of(tester.element(find.byType(CadernetaPage)))
+            .clearSnackBars();
+        await tester.pumpAndSettle();
+
+        // 2. Popula 2 ascensões em anos distintos
+        await repositorio.salvarCadena(
+          Cadena.criar(
+            escaladaUid: 'via-1',
+            dataAscensao: DateTime(2026, 7, 10),
+            tipoAscensao: TipoAscensao.aVista,
+            tipoEscalada: TipoEscalada.guiado,
+            notasPrivadas: 'Calcanhar técnico',
+          ),
+        );
+        await repositorio.salvarCadena(
+          Cadena.criar(
+            escaladaUid: 'via-2',
+            dataAscensao: DateTime(2025, 4, 2),
+            tipoAscensao: TipoAscensao.flash,
+            tipoEscalada: TipoEscalada.boulder,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Histórico de Ascensões (2)'), findsOneWidget);
+
+        // 3. Busca sem acento filtra lista e recalcula resumo/pirâmide
+        await tester.enterText(
+          find.byKey(const Key('campo_busca_caderneta')),
+          'aguia',
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Mostrando 1 de 2 registros'), findsOneWidget);
+        expect(find.text('Histórico de Ascensões (1)'), findsOneWidget);
+        expect(find.text('Bloco Lunar'), findsNothing);
+
+        // 4. Com filtro ativo, exportar abre diálogo -> cancelar não exporta; exportar apenas filtro exporta 1 linha
+        await tester.tap(find.byKey(const Key('btn_exportar_csv_caderneta')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('btn_cancelar_exportacao_csv')));
+        await tester.pumpAndSettle();
+        expect(shareFake.arquivosCsvCompartilhados, isEmpty);
+
+        await tester.tap(find.byKey(const Key('btn_exportar_csv_caderneta')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('btn_exportar_apenas_filtro_csv')),
+        );
+        await tester.pumpAndSettle();
+        expect(shareFake.arquivosCsvCompartilhados, hasLength(1));
+        final csvFiltrado = utf8.decode(
+          shareFake.arquivosCsvCompartilhados.single.bytesCsv.sublist(3),
+        );
+        expect(csvFiltrado, contains('Fenda da Águia'));
+        expect(csvFiltrado, isNot(contains('Bloco Lunar')));
+
+        // 5. Busca sem resultados mostra estado vazio filtrado; exportar apenas filtro vazio mostra toast; botão limpa filtros
+        await tester.enterText(
+          find.byKey(const Key('campo_busca_caderneta')),
+          'inexistente_xyz',
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Nenhum registro corresponde aos filtros'),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.byKey(const Key('btn_exportar_csv_caderneta')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('btn_exportar_apenas_filtro_csv')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            'Registre ao menos uma ascensão para exportar sua caderneta.',
+          ),
+          findsOneWidget,
+        );
+        ScaffoldMessenger.of(tester.element(find.byType(CadernetaPage)))
+            .clearSnackBars();
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(
+          find.byKey(const Key('btn_limpar_filtros_estado_vazio')),
+        );
+        await tester.tap(
+          find.byKey(const Key('btn_limpar_filtros_estado_vazio')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Histórico de Ascensões (2)'), findsOneWidget);
+
+        // 6. Sem filtro ativo, exporta diretamente sem exibir SnackBar de erro; falha simulada reporta ao Sentry e mostra toast de erro
+        await tester.tap(find.byKey(const Key('btn_exportar_csv_caderneta')));
+        await tester.pumpAndSettle();
+        expect(shareFake.arquivosCsvCompartilhados, hasLength(2));
+        expect(find.byType(SnackBar), findsNothing);
+
+        shareFake.simularErroCompartilhamento = true;
+        await tester.tap(find.byKey(const Key('btn_exportar_csv_caderneta')));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Não foi possível exportar a planilha CSV.'),
+          findsOneWidget,
+        );
+        expect(loggerFake.recordedErrors, isNotEmpty);
+      },
+    );
   });
 }

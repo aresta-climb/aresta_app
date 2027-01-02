@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import '../../data/modelos/cadena.dart';
 import '../../data/modelos/estatisticas_caderneta.dart';
+import '../../data/modelos/filtro_caderneta.dart';
 import '../../i18n/generated/strings.g.dart';
 import '../../idioma/controlador_idioma_app.dart';
 import '../../theme/cores_app.dart';
@@ -44,6 +45,12 @@ class SecaoHistoricoCadenas extends StatelessWidget {
   /// Callback opcional acionado ao tocar no card para abrir a página da via.
   final ValueChanged<Cadena>? onTocarVia;
 
+  /// Indica se a lista vazia resulta de busca/filtro ativo (estado reversível).
+  final bool possuiFiltroAtivo;
+
+  /// Callback opcional para limpar filtros diretamente a partir do estado vazio.
+  final VoidCallback? onLimparFiltros;
+
   const SecaoHistoricoCadenas({
     super.key,
     required this.tituloSecao,
@@ -55,6 +62,8 @@ class SecaoHistoricoCadenas extends StatelessWidget {
     required this.onExcluirCadena,
     this.onEditarCadena,
     this.onTocarVia,
+    this.possuiFiltroAtivo = false,
+    this.onLimparFiltros,
   });
 
   @override
@@ -73,7 +82,10 @@ class SecaoHistoricoCadenas extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         if (historico.isEmpty)
-          const EstadoVazioHistoricoCaderneta()
+          EstadoVazioHistoricoCaderneta(
+            possuiFiltroAtivo: possuiFiltroAtivo,
+            onLimparFiltros: onLimparFiltros,
+          )
         else
           ListView.separated(
             shrinkWrap: true,
@@ -138,13 +150,22 @@ Widget buildSecaoHistoricoCadenas(
   );
 }
 
-/// Card informativo (Dumb UI) exibido quando não há ascensões registradas na caderneta.
+/// Card informativo (Dumb UI) exibido quando não há ascensões registradas na
+/// caderneta ou quando o filtro ativo não possui correspondências.
 class EstadoVazioHistoricoCaderneta extends StatelessWidget {
-  const EstadoVazioHistoricoCaderneta({super.key});
+  const EstadoVazioHistoricoCaderneta({
+    super.key,
+    this.possuiFiltroAtivo = false,
+    this.onLimparFiltros,
+  });
+
+  final bool possuiFiltroAtivo;
+  final VoidCallback? onLimparFiltros;
 
   @override
   Widget build(BuildContext context) {
     final cores = context.colors;
+    final textos = context.textos.caderneta;
 
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
@@ -166,14 +187,18 @@ class EstadoVazioHistoricoCaderneta extends StatelessWidget {
               color: cores.deepBasalt,
             ),
             child: Icon(
-              Icons.menu_book_outlined,
+              possuiFiltroAtivo
+                  ? Icons.filter_alt_off_outlined
+                  : Icons.menu_book_outlined,
               color: cores.ashGrey,
               size: 22,
             ),
           ),
           const SizedBox(height: 12),
           Text(
-            context.textos.caderneta.nenhumaAscensaoAinda,
+            possuiFiltroAtivo
+                ? textos.nenhumResultadoFiltroTitulo
+                : textos.nenhumaAscensaoAinda,
             textAlign: TextAlign.center,
             style: TextStyle(
               color: cores.chalkWhite,
@@ -183,10 +208,26 @@ class EstadoVazioHistoricoCaderneta extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            context.textos.caderneta.nenhumaAscensaoSub,
+            possuiFiltroAtivo
+                ? textos.nenhumResultadoFiltroSub
+                : textos.nenhumaAscensaoSub,
             textAlign: TextAlign.center,
             style: TextStyle(color: cores.ashGrey, fontSize: 12, height: 1.4),
           ),
+          if (possuiFiltroAtivo && onLimparFiltros != null) ...[
+            const SizedBox(height: 12),
+            TextButton(
+              key: const Key('btn_limpar_filtros_estado_vazio'),
+              onPressed: onLimparFiltros,
+              child: Text(
+                textos.limparFiltrosBtn,
+                style: TextStyle(
+                  color: cores.rustIron,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -264,12 +305,17 @@ class ItemHistoricoCadena extends StatelessWidget {
                       : cores.rustIron.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: Text(
-                  cadena.tipoAscensao.rotulo,
-                  style: TextStyle(
-                    color: cadena.isCadena ? cores.fernGreen : cores.rustIron,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 104),
+                  child: Text(
+                    cadena.tipoAscensao.rotulo,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: cadena.isCadena ? cores.fernGreen : cores.rustIron,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ),
@@ -460,6 +506,109 @@ class DialogoConfirmarExclusaoCadena extends StatelessWidget {
 Future<bool?> exibirDialogoConfirmarExclusao(BuildContext context) {
   return showDialog<bool>(
     context: context,
+    useRootNavigator: true,
     builder: (_) => const DialogoConfirmarExclusaoCadena(),
+  );
+}
+
+/// Diálogo declarativo (Dumb UI) que permite escolher entre exportar toda a
+/// caderneta ou apenas o recorte filtrado atual em planilha CSV.
+class DialogoEscopoExportacaoCsvCaderneta extends StatelessWidget {
+  const DialogoEscopoExportacaoCsvCaderneta({
+    super.key,
+    required this.totalFiltrado,
+    required this.totalBruto,
+  });
+
+  final int totalFiltrado;
+  final int totalBruto;
+
+  @override
+  Widget build(BuildContext context) {
+    final cores = context.colors;
+    final textos = context.textos.caderneta;
+
+    return AlertDialog(
+      backgroundColor: cores.deepBasalt,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: cores.graniteEdge),
+      ),
+      title: Text(
+        textos.exportarCsvEscopoTitulo,
+        style: TextStyle(color: cores.chalkWhite, fontWeight: FontWeight.bold),
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            textos.exportarCsvEscopoCorpo(
+              filtrados: '$totalFiltrado',
+              total: '$totalBruto',
+            ),
+            style: TextStyle(color: cores.ashGrey, fontSize: 13),
+          ),
+          const SizedBox(height: 18),
+          ElevatedButton(
+            key: const Key('btn_exportar_apenas_filtro_csv'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: cores.rustIron,
+              foregroundColor: cores.chalkWhite,
+            ),
+            onPressed: () => Navigator.of(
+              context,
+            ).pop(EscopoExportacaoCsvCaderneta.apenasFiltroAtual),
+            child: Text(
+              textos.exportarCsvApenasFiltroBtn(filtrados: '$totalFiltrado'),
+              textAlign: TextAlign.center,
+            ),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            key: const Key('btn_exportar_toda_caderneta_csv'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: cores.chalkWhite,
+              side: BorderSide(color: cores.graniteEdge),
+            ),
+            onPressed: () => Navigator.of(
+              context,
+            ).pop(EscopoExportacaoCsvCaderneta.todaCaderneta),
+            child: Text(
+              textos.exportarCsvTodaCadernetaBtn(total: '$totalBruto'),
+              textAlign: TextAlign.center,
+            ),
+          ),
+          const SizedBox(height: 4),
+          TextButton(
+            key: const Key('btn_cancelar_exportacao_csv'),
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(
+              context.textos.comum.cancelar,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: cores.ashGrey),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Exibe o diálogo empilhado no `rootNavigator` para escolha do escopo do CSV
+/// quando há busca ou filtro ativo na Caderneta.
+Future<EscopoExportacaoCsvCaderneta?> exibirDialogoEscopoExportacaoCsv(
+  BuildContext context, {
+  required int totalFiltrado,
+  required int totalBruto,
+}) {
+  return showDialog<EscopoExportacaoCsvCaderneta>(
+    context: context,
+    useRootNavigator: true,
+    builder: (_) => DialogoEscopoExportacaoCsvCaderneta(
+      totalFiltrado: totalFiltrado,
+      totalBruto: totalBruto,
+    ),
   );
 }
