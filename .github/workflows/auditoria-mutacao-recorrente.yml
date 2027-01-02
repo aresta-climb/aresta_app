@@ -37,19 +37,20 @@ jobs:
           set -euo pipefail
           ULTIMO_SHA=""
           ULTIMO_TS=0
-          RUNS_JSON=$(gh api "repos/${REPO}/actions/workflows/auditoria-mutacao-recorrente.yml/runs?branch=main&status=completed&per_page=15")
-          while IFS=$'\t' read -r RUN_ID RUN_SHA RUN_CREATED; do
+          RUNS_JSON=$(gh api "repos/${REPO}/actions/workflows/auditoria-mutacao-recorrente.yml/runs?branch=main&status=completed&per_page=30")
+          while IFS=$'\t' read -r RUN_ID RUN_SHA RUN_CREATED RUN_CONCLUSION; do
             [ -z "$RUN_ID" ] && continue
             [ "$RUN_ID" = "$RUN_ATUAL_ID" ] && continue
+            [ "$RUN_CONCLUSION" != "success" ] && continue
             EXECUTOU=$(gh api "repos/${REPO}/actions/runs/${RUN_ID}/jobs" \
-              --jq '[.jobs[] | select(.name != "Verificar Necessidade de Execução" and .conclusion != "skipped" and .conclusion != null)] | length')
+              --jq '[.jobs[] | select(.name != "Verificar Necessidade de Execução" and .conclusion == "success")] | length')
             if [ "${EXECUTOU:-0}" -gt 0 ]; then
               ULTIMO_SHA="$RUN_SHA"
               ULTIMO_TS=$(date -d "$RUN_CREATED" +%s)
-              echo "Última execução real encontrada: run=${RUN_ID} sha=${ULTIMO_SHA} em=${RUN_CREATED}"
+              echo "Última execução bem-sucedida encontrada: run=${RUN_ID} sha=${ULTIMO_SHA} em=${RUN_CREATED}"
               break
             fi
-          done < <(echo "$RUNS_JSON" | jq -r '.workflow_runs[] | "\(.id)\t\(.head_sha)\t\(.created_at)"')
+          done < <(echo "$RUNS_JSON" | jq -r '.workflow_runs[] | "\(.id)\t\(.head_sha)\t\(.created_at)\t\(.conclusion // "")"')
 
           if [ "$EVENTO" = "workflow_dispatch" ]; then
             echo "deve_executar=true" >> "$GITHUB_OUTPUT"
@@ -86,9 +87,17 @@ jobs:
     timeout-minutes: 60
 
     steps:
+      - name: Gerar Token do Aresta Climb Bot (para ratchet positivo do baseline)
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ secrets.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+
       - name: Checkout do Código
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          token: ${{ steps.app-token.outputs.token }}
           fetch-depth: 0
           submodules: 'recursive'
 
@@ -103,14 +112,28 @@ jobs:
         working-directory: ./frontend
         run: flutter pub get
 
-      - name: Executar Auditoria de Mutação (Limiar >= 80%)
+      - name: Executar Auditoria de Mutação com Ratchet Positivo (Piso >= 80%)
         working-directory: ./frontend
         env:
           SHA_BASE_ANTERIOR: ${{ needs.verificar_execucao.outputs.sha_base_anterior }}
         run: |
-          ARGS=(--min-score 80 --limite-mutantes 15)
+          ARGS=(--min-score 80 --limite-mutantes 15 --max-alvos-diff 30 --baseline tool/baseline_mutacao.json --atualizar-baseline)
           if [ -n "$SHA_BASE_ANTERIOR" ]; then
-            echo "Incluindo módulos modificados desde ${SHA_BASE_ANTERIOR}..."
+            echo "Incluindo módulos modificados desde última execução verde ${SHA_BASE_ANTERIOR}..."
             ARGS+=(--base-sha "$SHA_BASE_ANTERIOR")
           fi
           dart run tool/auditor_mutacao.dart "${ARGS[@]}"
+
+      - name: Persistir Aumento Positivo do Baseline (Ratchet) na main
+        run: |
+          if git diff --quiet frontend/tool/baseline_mutacao.json; then
+            echo "Baseline inalterado; nenhum aumento novo para gravar."
+            exit 0
+          fi
+          (cd frontend && dart run tool/auditor_mutacao.dart --validar-ratchet-git HEAD --baseline tool/baseline_mutacao.json)
+          git config user.name "aresta-climb-bot[bot]"
+          git config user.email "281080576+aresta-climb-bot[bot]@users.noreply.github.com"
+          git add frontend/tool/baseline_mutacao.json
+          git commit -s -m "chore(mutacao): elevar ratchet positivo do baseline de mutação"
+          git pull --rebase origin main
+          git push origin HEAD:main

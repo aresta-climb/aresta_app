@@ -69,6 +69,7 @@ void main() {
       expect(IdiomaApp.normalizarTagBcp47('pt_br'), 'pt-BR');
       expect(IdiomaApp.normalizarTagBcp47('zh_HANS_cn_xprivate'), 'zh-Hans-CN-xprivate');
       expect(IdiomaApp.normalizarTagBcp47('es-419'), 'es-419');
+      expect(IdiomaApp.normalizarTagBcp47('zh-YUE-hk'), 'zh-yue-HK');
       expect(IdiomaApp.normalizarTagBcp47('---'), '');
       expect(IdiomaApp.normalizarTagBcp47(null), '');
 

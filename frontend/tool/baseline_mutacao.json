@@ -1,0 +1,26 @@
+{
+  "versao": 1,
+  "piso_minimo_global": 80.0,
+  "score_criticos_minimo": 100.0,
+  "modulos": {
+    "lib/idioma/catalogo_idiomas_app.dart": 100.0,
+    "lib/idioma/controlador_idioma_app.dart": 100.0,
+    "lib/main.dart": 93.3,
+    "lib/pages/via.dart": 100.0,
+    "lib/services/autenticacao/cliente_supabase_autenticacao.dart": 100.0,
+    "lib/services/autenticacao/coordenador_exclusao_conta.dart": 100.0,
+    "lib/services/caderneta/compilador_estatisticas.dart": 100.0,
+    "lib/services/clima/calculadora_umidade_pico.dart": 100.0,
+    "lib/services/clima/decodificador_comunidade_dinamica.dart": 100.0,
+    "lib/services/clima/decodificador_indice_dinamico.dart": 100.0,
+    "lib/services/comunidade/despachante_fila_interacoes.dart": 100.0,
+    "lib/services/firebase/app_logger.dart": 93.3,
+    "lib/view/function_library/funcoes_home.dart": 93.3,
+    "lib/view/function_library/via_functions.dart": 100.0,
+    "lib/view/view_models/card_croqui_view_model.dart": 100.0,
+    "lib/widgets/explorar/modal_filtros_ordenacao_explorar.dart": 100.0,
+    "lib/widgets/filtros_indice/chips_ativos_filtros_indice.dart": 100.0,
+    "lib/widgets/sobre_time/grade_contribuidores.dart": 100.0,
+    "lib/widgets/via/bolha_alerta_seguranca_via.dart": 100.0
+  }
+}

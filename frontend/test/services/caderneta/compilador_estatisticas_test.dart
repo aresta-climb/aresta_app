@@ -43,6 +43,12 @@ void main() {
             tipoAscensao: TipoAscensao.trabalhado,
             tipoEscalada: TipoEscalada.boulder,
           ),
+          Cadena.criar(
+            escaladaUid: 'via-3',
+            dataAscensao: DateTime(2026, 8, 4),
+            tipoAscensao: TipoAscensao.trabalhado,
+            tipoEscalada: TipoEscalada.guiado,
+          ),
         ];
 
         final stats = CompiladorEstatisticasCaderneta.compilar(
@@ -55,10 +61,21 @@ void main() {
           },
         );
 
-        expect(stats.totalAscensoes, 3);
-        expect(stats.totalCadenas, 3);
+        expect(stats.totalAscensoes, 4);
+        expect(stats.totalCadenas, 4);
         expect(stats.totalTentativas, 0);
-        expect(stats.taxaAVistaFlash, closeTo(66.66, 0.1));
+        expect(stats.taxaAVistaFlash, closeTo(50.0, 0.1));
+        expect(
+          CompiladorEstatisticasCaderneta.compilar([
+            Cadena.criar(
+              escaladaUid: 'so-trabalhado',
+              dataAscensao: DateTime(2026, 8, 5),
+              tipoAscensao: TipoAscensao.trabalhado,
+              tipoEscalada: TipoEscalada.guiado,
+            ),
+          ]).taxaAVistaFlash,
+          0.0,
+        );
         expect(stats.maiorGrauVia, '7a');
         expect(stats.maiorGrauBoulder, 'V4');
         expect(stats.piramideVias.containsKey('6sup'), isTrue);

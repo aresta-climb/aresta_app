@@ -3,8 +3,11 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/data/modelos/cadena.dart';
 import 'package:frontend/data/modelos/interacao_via.dart';
 import 'package:frontend/data/modelos/perfil_escalador.dart';
+import 'package:frontend/data/modelos/tipo_ascensao.dart';
+import 'package:frontend/data/modelos/tipo_escalada.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/comunidade/repositorio_interacoes_via.dart';
 import 'package:frontend/theme/cores_app.dart';
@@ -1414,6 +1417,177 @@ void main() {
           viaVm.dispose();
           exibirCorpo.dispose();
         }
+      },
+    );
+
+    testWidgets(
+      'CorpoDetalhesVia.didUpdateWidget preserva VMs internos quando escalada não muda e atualiza ao trocar VM injetado ou escalada',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final viaA = Escalada(
+          uid: 'viaCorpoA',
+          viaEsportiva: ViaEsportiva(
+            nome: 'Corpo Alfa',
+            dificuldade: GrauVia_GrauVia.BR_6SUP,
+          ),
+        );
+        final viaB = Escalada(
+          uid: 'viaCorpoB',
+          viaEsportiva: ViaEsportiva(
+            nome: 'Corpo Beta',
+            dificuldade: GrauVia_GrauVia.BR_7A,
+          ),
+        );
+        final vmA = ViaViewModel(escalada: viaA, cragId: 'pico_teste');
+        final vmB = ViaViewModel(escalada: viaB, cragId: 'pico_teste');
+        final prefsCad = await SharedPreferences.getInstance();
+        final repoCadVazio = RepositorioCadernetaLocal(preferencias: prefsCad);
+        final repoCadComCadena = RepositorioCadernetaLocal(preferencias: prefsCad);
+        await repoCadVazio.inicializar();
+        await repoCadComCadena.inicializar();
+        await repoCadComCadena.salvarCadena(
+          Cadena.criar(
+            escaladaUid: viaA.uid,
+            dataAscensao: DateTime(2026, 12, 1),
+            tipoAscensao: TipoAscensao.aVista,
+            tipoEscalada: TipoEscalada.guiado,
+          ),
+        );
+        final cadA = SecaoCadernetaViaViewModel(
+          escalada: viaA,
+          cragId: 'pico_teste',
+          repositorio: repoCadVazio,
+          repositorioInteracoes: vmA.repositorioInteracoes,
+        );
+        final cadB = SecaoCadernetaViaViewModel(
+          escalada: viaA,
+          cragId: 'pico_teste',
+          repositorio: repoCadComCadena,
+          repositorioInteracoes: vmB.repositorioInteracoes,
+        );
+        addTearDown(() {
+          vmA.dispose();
+          vmB.dispose();
+          cadA.dispose();
+          cadB.dispose();
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: Scaffold(
+              body: CorpoDetalhesVia(
+                escalada: viaA,
+                cragId: 'pico_teste',
+                viewModel: vmA,
+                cadernetaViewModel: cadA,
+              ),
+            ),
+          ),
+        );
+        expect(find.text('Corpo Alfa'), findsOneWidget);
+        expect(find.textContaining('Encadenada em'), findsNothing);
+
+        // Trocar viewModel injetado reflete imediatamente a nova via
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: Scaffold(
+              body: CorpoDetalhesVia(
+                escalada: viaA,
+                cragId: 'pico_teste',
+                viewModel: vmB,
+                cadernetaViewModel: cadA,
+              ),
+            ),
+          ),
+        );
+        expect(find.text('Corpo Beta'), findsOneWidget);
+
+        // Trocar cadernetaViewModel injetado exibe imediatamente a cadena do novo VM
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: Scaffold(
+              body: CorpoDetalhesVia(
+                escalada: viaA,
+                cragId: 'pico_teste',
+                viewModel: vmB,
+                cadernetaViewModel: cadB,
+              ),
+            ),
+          ),
+        );
+        expect(find.textContaining('Encadenada em'), findsOneWidget);
+
+        // Com VMs internos (null): reconstruir com mesma escalada preserva o VM interno
+        // (não cancela janela de desfazer de alerta) e trocar a escalada recria para a nova via
+        final comunidadeInterna = await criarInteracoesViaRealTeste();
+        RepositorioInteracoesViaMemoria.instancia = comunidadeInterna.repositorio;
+        addTearDown(RepositorioInteracoesViaMemoria.redefinirParaTestes);
+        await comunidadeInterna.repositorio.reportarAlerta(
+          picoId: 'pico_teste',
+          escaladaUid: viaA.uid,
+          categoria: CategoriaAlertaSeguranca.fauna,
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: Scaffold(
+              body: CorpoDetalhesVia(
+                escalada: viaA,
+                cragId: 'pico_teste',
+                pico: Pico(nome: 'Pico 1'),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('bolha_alerta_FAUNA')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('btn_confirmar_alerta_resolvido')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('bolha_alerta_FAUNA')), findsNothing);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: Scaffold(
+              body: CorpoDetalhesVia(
+                escalada: viaA,
+                cragId: 'pico_teste',
+                pico: Pico(nome: 'Pico 1 Atualizado'),
+              ),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.byKey(const Key('bolha_alerta_FAUNA')), findsNothing);
+        // Se didUpdateWidget tivesse descartado o VM interno indevidamente,
+        // dispose() teria efetivado a resolução imediatamente no repositório e quebrado o Desfazer.
+        expect(
+          comunidadeInterna.repositorio
+              .obterDadosEscalada(viaA.uid)
+              .alertasAtivos,
+          hasLength(1),
+        );
+        await tester.tap(find.byType(SnackBarAction));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('bolha_alerta_FAUNA')), findsOneWidget);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: Scaffold(
+              body: CorpoDetalhesVia(
+                escalada: viaB,
+                cragId: 'pico_teste',
+                pico: Pico(nome: 'Pico 1 Atualizado'),
+              ),
+            ),
+          ),
+        );
+        expect(find.text('Corpo Beta'), findsOneWidget);
       },
     );
   });

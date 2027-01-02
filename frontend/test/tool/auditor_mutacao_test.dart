@@ -78,6 +78,7 @@ bool validar(int x, bool ativo) {
             'lib/utils/matematica_layout_segura.dart',
             'frontend/lib/constants/legal_version.g.dart',
             'frontend/lib/aresta_api/proto/generated/croqui.pb.dart',
+            'frontend/lib/services/smoke_ci/etapas_conta_e_catalogo_smoke.dart',
             'frontend/test/services/editor_croqui_test.dart',
             'README.md',
           ],
@@ -130,6 +131,20 @@ bool validar(int x, bool ativo) {
         expect(resultado.eliminados, 1);
         expect(resultado.sobreviventes.length, 1);
         expect(resultado.scorePercentual, 50.0);
+
+        // Fail-Fast: se o teste base já falha sem mutações, não pode mascarar como 100%
+        await expectLater(
+          avaliarAlvoEmDisco(
+            alvo: const AlvoMutacaoDart(
+              arquivoFonte: 'lib/exemplo.dart',
+              arquivoTeste: 'test/exemplo_test.dart',
+            ),
+            raizFrontend: dirTemp.path,
+            executarTeste: (_) async => true,
+          ),
+          throwsStateError,
+        );
+        expect(arqFonte.readAsStringSync(), equals(original));
       },
     );
 
@@ -227,6 +242,322 @@ bool validar(int x, bool ativo) {
           timeout: const Duration(seconds: 10),
         );
         expect(sobreviveu, isFalse);
+      },
+    );
+
+    test(
+      'ratchet positivo aprova e eleva baseline apenas para cima, reprovando qualquer regressão por módulo, críticos ou piso global',
+      () {
+        const baselineAtual = BaselineMutacaoDart(
+          versao: 1,
+          pisoMinimoGlobal: 80.0,
+          scoreCriticosMinimo: 90.0,
+          modulos: <String, double>{
+            'lib/services/autenticacao/coordenador_exclusao_conta.dart': 93.3,
+            'lib/services/comunidade/despachante_fila_interacoes.dart': 93.3,
+          },
+        );
+
+        final serializado = serializarBaselineMutacaoDart(baselineAtual);
+        final recarregado = carregarBaselineMutacaoDart(serializado);
+        expect(recarregado.versao, 1);
+        expect(recarregado.pisoMinimoGlobal, 80.0);
+        expect(recarregado.scoreCriticosMinimo, 90.0);
+        expect(recarregado.modulos, equals(baselineAtual.modulos));
+
+        // 1. Subida em módulo existente + novo módulo qualificado -> aprova e sobe o ratchet
+        final avaliacaoSubida = avaliarRatchetMutacaoDart(
+          resultados: const <ResultadoMutacaoAlvoDart>[
+            ResultadoMutacaoAlvoDart(
+              arquivoFonte:
+                  'lib/services/autenticacao/coordenador_exclusao_conta.dart',
+              totalMutantes: 15,
+              eliminados: 15,
+              sobreviventes: <MutanteCodigoDart>[],
+              scorePercentual: 100.0,
+            ),
+            ResultadoMutacaoAlvoDart(
+              arquivoFonte:
+                  'lib/services/comunidade/despachante_fila_interacoes.dart',
+              totalMutantes: 15,
+              eliminados: 14,
+              sobreviventes: <MutanteCodigoDart>[],
+              scorePercentual: 93.3,
+            ),
+            ResultadoMutacaoAlvoDart(
+              arquivoFonte: 'lib/utils/novo_modulo.dart',
+              totalMutantes: 10,
+              eliminados: 9,
+              sobreviventes: <MutanteCodigoDart>[],
+              scorePercentual: 90.0,
+            ),
+          ],
+          baseline: baselineAtual,
+          minScore: 80.0,
+          alvosCriticos: const <AlvoMutacaoDart>[
+            AlvoMutacaoDart(
+              arquivoFonte:
+                  'lib/services/autenticacao/coordenador_exclusao_conta.dart',
+              arquivoTeste:
+                  'test/services/autenticacao/coordenador_exclusao_conta_test.dart',
+            ),
+            AlvoMutacaoDart(
+              arquivoFonte:
+                  'lib/services/comunidade/despachante_fila_interacoes.dart',
+              arquivoTeste:
+                  'test/services/comunidade/despachante_fila_interacoes_test.dart',
+            ),
+          ],
+          validarCriticos: true,
+        );
+        expect(avaliacaoSubida.aprovado, isTrue);
+        expect(avaliacaoSubida.houveAumento, isTrue);
+        expect(avaliacaoSubida.violacoes, isEmpty);
+        expect(avaliacaoSubida.novoBaseline.scoreCriticosMinimo, 96.7);
+        expect(
+          avaliacaoSubida.novoBaseline.modulos[
+              'lib/services/autenticacao/coordenador_exclusao_conta.dart'],
+          100.0,
+        );
+        expect(
+          avaliacaoSubida.novoBaseline.modulos['lib/utils/novo_modulo.dart'],
+          90.0,
+        );
+
+        // 2. Regressão em um módulo travado (mesmo com global >= 80%) -> reprova e NÃO rebaixa baseline
+        final avaliacaoRegressao = avaliarRatchetMutacaoDart(
+          resultados: const <ResultadoMutacaoAlvoDart>[
+            ResultadoMutacaoAlvoDart(
+              arquivoFonte:
+                  'lib/services/autenticacao/coordenador_exclusao_conta.dart',
+              totalMutantes: 15,
+              eliminados: 15,
+              sobreviventes: <MutanteCodigoDart>[],
+              scorePercentual: 100.0,
+            ),
+            ResultadoMutacaoAlvoDart(
+              arquivoFonte:
+                  'lib/services/comunidade/despachante_fila_interacoes.dart',
+              totalMutantes: 15,
+              eliminados: 13,
+              sobreviventes: <MutanteCodigoDart>[],
+              scorePercentual: 86.7,
+            ),
+          ],
+          baseline: baselineAtual,
+          minScore: 80.0,
+          alvosCriticos: const <AlvoMutacaoDart>[
+            AlvoMutacaoDart(
+              arquivoFonte:
+                  'lib/services/autenticacao/coordenador_exclusao_conta.dart',
+              arquivoTeste:
+                  'test/services/autenticacao/coordenador_exclusao_conta_test.dart',
+            ),
+            AlvoMutacaoDart(
+              arquivoFonte:
+                  'lib/services/comunidade/despachante_fila_interacoes.dart',
+              arquivoTeste:
+                  'test/services/comunidade/despachante_fila_interacoes_test.dart',
+            ),
+          ],
+          validarCriticos: true,
+        );
+        expect(avaliacaoRegressao.aprovado, isFalse);
+        expect(
+          avaliacaoRegressao.violacoes.join('\n'),
+          contains('despachante_fila_interacoes.dart'),
+        );
+        expect(
+          avaliacaoRegressao.novoBaseline.modulos[
+              'lib/services/comunidade/despachante_fila_interacoes.dart'],
+          93.3,
+        );
+      },
+    );
+
+    test(
+      'validarEvolucaoBaselineDart bloqueia reduções ou remoção de módulos ativos e aceita apenas aumentos ou exclusão de arquivo removido',
+      () {
+        const anterior = BaselineMutacaoDart(
+          versao: 1,
+          pisoMinimoGlobal: 80.0,
+          scoreCriticosMinimo: 92.0,
+          modulos: <String, double>{
+            'lib/a.dart': 90.0,
+            'lib/b.dart': 95.0,
+          },
+        );
+
+        const aumentoValido = BaselineMutacaoDart(
+          versao: 1,
+          pisoMinimoGlobal: 80.0,
+          scoreCriticosMinimo: 95.0,
+          modulos: <String, double>{
+            'lib/a.dart': 93.3,
+            'lib/c.dart': 90.0,
+          },
+        );
+        expect(
+          validarEvolucaoBaselineDart(
+            anterior: anterior,
+            atual: aumentoValido,
+            existeArquivoFonte: (caminho) => caminho != 'lib/b.dart',
+          ),
+          isEmpty,
+        );
+
+        const regressaoInvalida = BaselineMutacaoDart(
+          versao: 1,
+          pisoMinimoGlobal: 75.0,
+          scoreCriticosMinimo: 88.0,
+          modulos: <String, double>{
+            'lib/a.dart': 85.0,
+          },
+        );
+        final violacoes = validarEvolucaoBaselineDart(
+          anterior: anterior,
+          atual: regressaoInvalida,
+          existeArquivoFonte: (_) => true,
+        );
+        expect(violacoes, hasLength(4));
+      },
+    );
+
+    test(
+      'CLI suporta --somente-modificados, --baseline, --atualizar-baseline e --validar-ratchet-git sem rebaixar baseline em falha',
+      () async {
+        final dirTemp = Directory.systemTemp.createTempSync('aresta_ratchet_');
+        addTearDown(() => dirTemp.deleteSync(recursive: true));
+
+        final arqBaseline = File('${dirTemp.path}/tool/baseline_mutacao.json')
+          ..createSync(recursive: true);
+        arqBaseline.writeAsStringSync(
+          serializarBaselineMutacaoDart(
+            const BaselineMutacaoDart(
+              versao: 1,
+              pisoMinimoGlobal: 80.0,
+              scoreCriticosMinimo: 90.0,
+              modulos: <String, double>{
+                'lib/utils/mod_a.dart': 90.0,
+              },
+            ),
+          ),
+        );
+
+        final saidas = <String>[];
+        // 1. --somente-modificados sem arquivos elegíveis retorna 0 imediatamente
+        final codigoSemAlvos = await executarCliAuditorMutacaoDart(
+          <String>[
+            '--somente-modificados',
+            '--baseline',
+            'tool/baseline_mutacao.json',
+            '--arquivos-modificados',
+            'frontend/lib/services/smoke_ci/etapas_conta_e_catalogo_smoke.dart',
+          ],
+          raizFrontend: dirTemp.path,
+          existeArquivo: (_) => true,
+          imprimir: saidas.add,
+        );
+        expect(codigoSemAlvos, 0);
+
+        // 2. Regressão em mod_a.dart falha e NÃO sobrescreve baseline mesmo com --atualizar-baseline
+        final codigoRegressao = await executarCliAuditorMutacaoDart(
+          <String>[
+            '--somente-modificados',
+            '--baseline',
+            'tool/baseline_mutacao.json',
+            '--atualizar-baseline',
+            '--arquivos-modificados',
+            'frontend/lib/utils/mod_a.dart',
+          ],
+          raizFrontend: dirTemp.path,
+          existeArquivo: (_) => true,
+          avaliarAlvo: (alvo) async => ResultadoMutacaoAlvoDart(
+            arquivoFonte: alvo.arquivoFonte,
+            totalMutantes: 10,
+            eliminados: 8,
+            sobreviventes: const <MutanteCodigoDart>[],
+            scorePercentual: 80.0,
+          ),
+          imprimir: saidas.add,
+        );
+        expect(codigoRegressao, 1);
+        expect(
+          carregarBaselineMutacaoDart(arqBaseline.readAsStringSync())
+              .modulos['lib/utils/mod_a.dart'],
+          90.0,
+        );
+
+        // 3. Aumento em mod_a.dart (90% -> 100%) aprova e atualiza baseline para cima
+        final codigoAumento = await executarCliAuditorMutacaoDart(
+          <String>[
+            '--somente-modificados',
+            '--baseline',
+            'tool/baseline_mutacao.json',
+            '--atualizar-baseline',
+            '--arquivos-modificados',
+            'frontend/lib/utils/mod_a.dart',
+          ],
+          raizFrontend: dirTemp.path,
+          existeArquivo: (_) => true,
+          avaliarAlvo: (alvo) async => ResultadoMutacaoAlvoDart(
+            arquivoFonte: alvo.arquivoFonte,
+            totalMutantes: 10,
+            eliminados: 10,
+            sobreviventes: const <MutanteCodigoDart>[],
+            scorePercentual: 100.0,
+          ),
+          imprimir: saidas.add,
+        );
+        expect(codigoAumento, 0);
+        expect(
+          carregarBaselineMutacaoDart(arqBaseline.readAsStringSync())
+              .modulos['lib/utils/mod_a.dart'],
+          100.0,
+        );
+
+        // 4. --validar-ratchet-git aceita evolução positiva e bloqueia redução
+        final codigoRatchetOk = await executarCliAuditorMutacaoDart(
+          <String>[
+            '--validar-ratchet-git',
+            'origin/main',
+            '--baseline',
+            'tool/baseline_mutacao.json',
+          ],
+          raizFrontend: dirTemp.path,
+          existeArquivo: (_) => true,
+          lerBaselineGit: (_) async => serializarBaselineMutacaoDart(
+            const BaselineMutacaoDart(
+              versao: 1,
+              pisoMinimoGlobal: 80.0,
+              scoreCriticosMinimo: 90.0,
+              modulos: <String, double>{'lib/utils/mod_a.dart': 90.0},
+            ),
+          ),
+          imprimir: saidas.add,
+        );
+        expect(codigoRatchetOk, 0);
+
+        final codigoRatchetBloqueado = await executarCliAuditorMutacaoDart(
+          <String>[
+            '--validar-ratchet-git',
+            'origin/main',
+            '--baseline',
+            'tool/baseline_mutacao.json',
+          ],
+          raizFrontend: dirTemp.path,
+          existeArquivo: (_) => true,
+          lerBaselineGit: (_) async => serializarBaselineMutacaoDart(
+            const BaselineMutacaoDart(
+              versao: 1,
+              pisoMinimoGlobal: 80.0,
+              scoreCriticosMinimo: 95.0,
+              modulos: <String, double>{'lib/utils/mod_a.dart': 100.0},
+            ),
+          ),
+          imprimir: saidas.add,
+        );
+        expect(codigoRatchetBloqueado, 1);
       },
     );
   });

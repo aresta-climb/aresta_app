@@ -119,7 +119,7 @@ enum IdiomaApp {
       final p = partes[i];
       if (p.length == 4) {
         out.add('${p[0].toUpperCase()}${p.substring(1).toLowerCase()}');
-      } else if (p.length == 2 || (p.length == 3 && int.tryParse(p) != null)) {
+      } else if (p.length == 2) {
         out.add(p.toUpperCase());
       } else {
         out.add(p.toLowerCase());
