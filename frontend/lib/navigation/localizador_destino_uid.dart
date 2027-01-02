@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import '../aresta_api/proto/generated/croqui.pb.dart';
+import '../services/avaliacao_loja/orquestrador_avaliacao_loja.dart';
 import '../services/http/sync_service.dart';
 import '../services/repositorio_dataset.dart';
 import '../utils/consulta_dataset.dart';
@@ -80,11 +81,13 @@ class ResultadoBuscaDestinoUid {
 class LocalizadorDestinoUid {
   final DatasetRepository datasetRepo;
   final SyncService? syncService;
+  final OrquestradorAvaliacaoLoja? _orquestradorAvaliacao;
 
   LocalizadorDestinoUid({
     required this.datasetRepo,
     this.syncService,
-  });
+    OrquestradorAvaliacaoLoja? orquestradorAvaliacao,
+  }) : _orquestradorAvaliacao = orquestradorAvaliacao;
 
   Future<ItemCatalogoBusca?> _obterItemLocal(String uid) async {
     final itemCatalogo = await datasetRepo.repositorioCatalogo.obterItemPorUid(
@@ -128,6 +131,21 @@ class LocalizadorDestinoUid {
   /// ([ResultadoBuscaDestinoUid.itemSemConexao]) quando a entidade consta no catálogo/índice
   /// local mas o croqui não está disponível offline nem pôde ser baixado por falta de rede.
   Future<ResultadoBuscaDestinoUid> localizarComDiagnostico(
+    String uid, {
+    bool abrirMapa = false,
+  }) async {
+    final resultado = await _localizarComDiagnosticoInterno(
+      uid,
+      abrirMapa: abrirMapa,
+    );
+    if (resultado.encontrado) {
+      await (_orquestradorAvaliacao ?? OrquestradorAvaliacaoLoja.instancia)
+          .registrarDiaUsoCroqui();
+    }
+    return resultado;
+  }
+
+  Future<ResultadoBuscaDestinoUid> _localizarComDiagnosticoInterno(
     String uid, {
     bool abrirMapa = false,
   }) async {

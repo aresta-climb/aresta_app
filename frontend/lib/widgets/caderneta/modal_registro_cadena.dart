@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../data/modelos/cadena.dart';
 import '../../data/modelos/tipo_escalada.dart';
@@ -101,6 +102,7 @@ class _ModalRegistroCadenaState extends State<ModalRegistroCadena> {
   late final TextEditingController _notasController;
   late final TextEditingController _comentarioPublicoController;
   bool _criouViewModelInterno = false;
+  bool _salvando = false;
 
   @override
   void initState() {
@@ -179,11 +181,23 @@ class _ModalRegistroCadenaState extends State<ModalRegistroCadena> {
   }
 
   Future<void> _salvarAscensao() async {
-    final cadenaSalva = await _viewModel.salvar();
-    widget.onSalvo?.call(cadenaSalva);
+    if (_salvando) return;
+    _salvando = true;
+    try {
+      final ehNovaCadena = !_viewModel.editando;
+      final cadenaSalva = await _viewModel.salvar();
+      widget.onSalvo?.call(cadenaSalva);
 
-    if (mounted && Navigator.of(context).canPop()) {
-      Navigator.of(context).pop();
+      if (!mounted) return;
+      if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      }
+
+      if (ehNovaCadena && cadenaSalva.tipoAscensao.isCadena) {
+        unawaited(_viewModel.avaliarConviteLojaPosNovaCadena());
+      }
+    } finally {
+      _salvando = false;
     }
   }
 

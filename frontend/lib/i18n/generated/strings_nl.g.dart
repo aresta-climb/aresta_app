@@ -410,6 +410,8 @@ class _Translations$comunidade$nl extends Translations$comunidade$pt_BR {
 	@override String get linkedinSub => 'Volg nieuws, groei en mijlpalen van Aresta.';
 	@override String get githubTitulo => 'ARESTA GITHUB';
 	@override String get githubSub => 'Bekijk onze open-source repositories op GitHub.';
+	@override String get avaliarLojaTitulo => 'ARESTA BEOORDELEN';
+	@override String get avaliarLojaSub => 'Laat een beoordeling achter in de store om andere klimmers te helpen de gids te vinden.';
 	@override String get termosTitulo => 'Gebruiksvoorwaarden & Privacy';
 	@override String get termosSub => 'Eigen risico bij buitenklimmen en offline-first privacyrichtlijnen.';
 	@override String rodapeVersao({required Object versao}) => 'Aresta Climb v${versao} • Open Bèta';
@@ -942,6 +944,7 @@ class _Translations$sistema$nl extends Translations$sistema$pt_BR {
 	@override String get instagramOficial => 'Officieel Instagram';
 	@override String get comunidadeWhatsapp => 'WhatsApp-community';
 	@override String get enviarSugestao => 'Suggestie sturen';
+	@override String get avaliarNaLoja => 'Aresta beoordelen in de Store';
 	@override String rodapeVersaoBeta({required Object versao}) => 'Aresta Climb v${versao} (Open Bèta)';
 	@override String get atualizeParaBaixar => 'Werk Aresta bij om weer topo\'s te downloaden en synchroniseren.';
 	@override String get atualizacaoRecomendada => 'Aanbevolen update: er is een nieuwe versie beschikbaar.';
@@ -1322,6 +1325,8 @@ extension on TranslationsNl {
 			'comunidade.linkedinSub' => 'Volg nieuws, groei en mijlpalen van Aresta.',
 			'comunidade.githubTitulo' => 'ARESTA GITHUB',
 			'comunidade.githubSub' => 'Bekijk onze open-source repositories op GitHub.',
+			'comunidade.avaliarLojaTitulo' => 'ARESTA BEOORDELEN',
+			'comunidade.avaliarLojaSub' => 'Laat een beoordeling achter in de store om andere klimmers te helpen de gids te vinden.',
 			'comunidade.termosTitulo' => 'Gebruiksvoorwaarden & Privacy',
 			'comunidade.termosSub' => 'Eigen risico bij buitenklimmen en offline-first privacyrichtlijnen.',
 			'comunidade.rodapeVersao' => ({required Object versao}) => 'Aresta Climb v${versao} • Open Bèta',
@@ -1583,10 +1588,10 @@ extension on TranslationsNl {
 			'perfil.dialogEditarTitulo' => 'Profiel bewerken',
 			'perfil.alterarFoto' => 'Profielfoto wijzigen',
 			'perfil.tirarFoto' => 'Foto maken',
-			'perfil.escolherGaleria' => 'Kies uit galerij',
-			'perfil.ajustarFotoTitulo' => 'Foto aanpassen',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.escolherGaleria' => 'Kies uit galerij',
+			'perfil.ajustarFotoTitulo' => 'Foto aanpassen',
 			'perfil.ajustarFotoDica' => 'Sleep en zoom om in de cirkel te plaatsen',
 			'perfil.confirmarFotoBtn' => 'Foto gebruiken',
 			'perfil.nomeAtletaLabel' => 'Naam van de klimmer',
@@ -1757,6 +1762,7 @@ extension on TranslationsNl {
 			'sistema.instagramOficial' => 'Officieel Instagram',
 			'sistema.comunidadeWhatsapp' => 'WhatsApp-community',
 			'sistema.enviarSugestao' => 'Suggestie sturen',
+			'sistema.avaliarNaLoja' => 'Aresta beoordelen in de Store',
 			'sistema.rodapeVersaoBeta' => ({required Object versao}) => 'Aresta Climb v${versao} (Open Bèta)',
 			'sistema.atualizeParaBaixar' => 'Werk Aresta bij om weer topo\'s te downloaden en synchroniseren.',
 			'sistema.atualizacaoRecomendada' => 'Aanbevolen update: er is een nieuwe versie beschikbaar.',

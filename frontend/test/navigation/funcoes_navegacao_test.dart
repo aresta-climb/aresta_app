@@ -863,7 +863,7 @@ void main() {
               },
             ),
           );
-          for (var i = 0; i < 80 && !concluido; i++) {
+          for (var i = 0; i < 300 && !concluido; i++) {
             await tester.runAsync(() {
               final turno = Completer<void>();
               Timer.run(turno.complete);

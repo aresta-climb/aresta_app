@@ -22,6 +22,7 @@ Future<void> exibirModalBetaAberto(
   VoidCallback? onFeedbackSolicitado,
   VoidCallback? onAbrirWhatsapp,
   VoidCallback? onAbrirInstagram,
+  VoidCallback? onAvaliarLoja,
   String origem = 'home_header',
 }) {
   TelemetriaUiViewModel.registrarAcaoBetaAberto('abrir_modal_beta', origem: origem);
@@ -38,6 +39,7 @@ Future<void> exibirModalBetaAberto(
         onFeedbackSolicitado: onFeedbackSolicitado,
         onAbrirWhatsapp: onAbrirWhatsapp,
         onAbrirInstagram: onAbrirInstagram,
+        onAvaliarLoja: onAvaliarLoja,
       );
     },
   );
@@ -47,7 +49,7 @@ Future<void> exibirModalBetaAberto(
 ///
 /// Explica os objetivos do momento atual do aplicativo, estabelece expectativas claras quanto
 /// à adição gradual de setores e funcionalidades e oferece canais diretos para envio de feedback,
-/// participação na comunidade do WhatsApp e acompanhamento no Instagram.
+/// participação na comunidade do WhatsApp, acompanhamento no Instagram e avaliação na loja.
 class ModalBetaAberto extends StatelessWidget {
   /// Callback opcional executado após o fechamento do modal ao acionar o botão de feedback.
   final VoidCallback? onFeedbackSolicitado;
@@ -58,11 +60,15 @@ class ModalBetaAberto extends StatelessWidget {
   /// Callback opcional executado ao acionar o botão de acesso ao Instagram oficial.
   final VoidCallback? onAbrirInstagram;
 
+  /// Callback opcional executado ao acionar o botão de avaliação na loja oficial.
+  final VoidCallback? onAvaliarLoja;
+
   const ModalBetaAberto({
     super.key,
     this.onFeedbackSolicitado,
     this.onAbrirWhatsapp,
     this.onAbrirInstagram,
+    this.onAvaliarLoja,
   });
 
   Future<void> _acionarWhatsapp(BuildContext context) async {
@@ -87,6 +93,25 @@ class ModalBetaAberto extends StatelessWidget {
       return;
     }
     await TelemetriaUiViewModel.abrirInstagramBetaAberto();
+  }
+
+  Future<void> _acionarAvaliarLoja(BuildContext context) async {
+    TelemetriaUiViewModel.registrarAcaoBetaAberto(
+      'clique_avaliar_loja',
+      canal: 'loja',
+    );
+    if (onAvaliarLoja != null) {
+      onAvaliarLoja!();
+      return;
+    }
+    final abriu = await TelemetriaUiViewModel.abrirAvaliacaoLojaModalBeta();
+    if (!abriu && context.mounted) {
+      ScaffoldMessenger.maybeOf(context)
+        ?..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(content: Text(context.textos.comum.erroAbrirLink)),
+        );
+    }
   }
 
   @override
@@ -252,6 +277,35 @@ class ModalBetaAberto extends StatelessWidget {
                       });
                     }
                   },
+                ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  key: const Key('btn_avaliar_loja_modal_beta'),
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: context.colors.graniteEdge.withValues(alpha: 0.2),
+                    foregroundColor: context.colors.chalkWhite,
+                    side: BorderSide(color: context.colors.graniteEdge.withValues(alpha: 0.5)),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const Icon(
+                    Icons.star_outline_rounded,
+                    color: AppColors.brandColor,
+                    size: 20,
+                  ),
+                  label: Text(
+                    context.textos.sistema.avaliarNaLoja,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                    ),
+                  ),
+                  onPressed: () => _acionarAvaliarLoja(context),
                 ),
               ),
               const SizedBox(height: 16),

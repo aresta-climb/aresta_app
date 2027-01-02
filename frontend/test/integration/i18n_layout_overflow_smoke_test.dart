@@ -459,6 +459,10 @@ void main() {
             const Offset(0, -520),
           );
           await tester.pump(const Duration(milliseconds: 200));
+          expect(
+            find.byKey(const Key('item_comunidade_avaliar_loja')),
+            findsOneWidget,
+          );
 
           // Preparar perfil autenticado com cadenas e alertas para as telas de conta
           await caderneta.salvarPerfil(
@@ -732,6 +736,21 @@ void main() {
                 ),
               ),
             ),
+            MapEntry(
+              'HubPerfilCadernetaPage (320 dp com atalho Avaliar na Loja)',
+              HubPerfilCadernetaPage(
+                construtorViewModel: () =>
+                    HubPerfilCadernetaViewModel.comCatalogo(
+                      repositorio: caderneta,
+                      servicoAutenticacao: auth,
+                      datasetRepo: repo,
+                    ),
+                construtorComunidadeViewModel: () =>
+                    ComunidadeViewModel.doServico(
+                      servico: remoteConfigReal,
+                    ),
+              ),
+            ),
             const MapEntry(
               'FolhaEstimativaViagemPico',
               Scaffold(
@@ -827,7 +846,25 @@ void main() {
             componenteAtual = caso.key;
             await tester.pumpWidget(montarComIdioma(idioma, caso.value));
             await tester.pump(const Duration(milliseconds: 200));
-            if (caso.key.startsWith('PainelFiltrosIndice')) {
+            if (caso.key == 'ModalBetaAberto') {
+              expect(
+                find.byKey(const Key('btn_avaliar_loja_modal_beta')),
+                findsOneWidget,
+              );
+            } else if (caso.key.startsWith('HubPerfilCadernetaPage')) {
+              await tester.drag(
+                find.descendant(
+                  of: find.byType(HubPerfilCadernetaPage),
+                  matching: find.byType(Scrollable),
+                ),
+                const Offset(0, -520),
+              );
+              await tester.pump(const Duration(milliseconds: 200));
+              expect(
+                find.byKey(const Key('item_comunidade_avaliar_loja')),
+                findsOneWidget,
+              );
+            } else if (caso.key.startsWith('PainelFiltrosIndice')) {
               await tester.pump(const Duration(milliseconds: 300));
             }
           }

@@ -5,11 +5,16 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
+import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/view/function_library/funcoes_hub_perfil_caderneta.dart';
 import 'package:frontend/view/view_models/comunidade_view_model.dart';
 import 'package:frontend/widgets/perfil/avatar_perfil_seguro.dart';
 import '../../fakes/fabrica_servicos_reais_teste.dart';
+import '../../fakes/plataforma_lancador_url_fake.dart';
+import '../../fakes/telemetria_service_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -305,6 +310,7 @@ void main() {
       expect(find.byKey(const Key('item_comunidade_linkedin')), findsNothing);
       expect(find.byKey(const Key('item_comunidade_discord')), findsNothing);
       expect(find.byKey(const Key('item_comunidade_github')), findsOneWidget);
+      expect(find.byKey(const Key('item_comunidade_avaliar_loja')), findsOneWidget);
       expect(find.byKey(const Key('item_comunidade_termos')), findsOneWidget);
       expect(find.textContaining('Aresta Climb v2.5.0 • Beta Aberto'), findsOneWidget);
 
@@ -315,6 +321,52 @@ void main() {
       await tester.tap(find.byKey(const Key('item_comunidade_sobre_time')));
       await tester.pump();
       expect(abriuSobreTime, isTrue);
+    });
+
+    testWidgets('cartão Avaliar o Aresta na Seção 2 abre loja com origem comunidade e exibe SnackBar quando SO recusa', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final launcher = PlataformaLancadorUrlFake();
+      UrlLauncherPlatform.instance = launcher;
+      final telemetria = TelemetriaServiceFake();
+      TelemetryService.instance = telemetria;
+      final remoteConfig = criarRemoteConfigRealTeste(
+        instalarComoInstanciaGlobal: true,
+      ).servico;
+      final vmComunidade = ComunidadeViewModel.doServico(servico: remoteConfig);
+      addTearDown(vmComunidade.dispose);
+
+      await tester.pumpWidget(
+        wrapWithTheme(
+          SingleChildScrollView(
+            child: buildSecaoAplicativoComunidadeHub(
+              comunidadeViewModel: vmComunidade,
+              onAbrirConfiguracoes: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('item_comunidade_avaliar_loja')));
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
+      expect(
+        telemetria.recordedParams['acao_avaliacao_loja']?['origem'],
+        'comunidade',
+      );
+      expect(
+        telemetria.recordedParams['acao_avaliacao_loja']?['sucesso'],
+        'true',
+      );
+
+      launcher.resultadoSimulado = false;
+      await tester.tap(find.byKey(const Key('item_comunidade_avaliar_loja')));
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(
+        telemetria.recordedParams['acao_avaliacao_loja']?['sucesso'],
+        'false',
+      );
     });
 
     testWidgets('buildCardMetricaHub aplica borda padrão derivada de corIcone quando corBorda é omitida', (tester) async {

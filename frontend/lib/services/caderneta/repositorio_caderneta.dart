@@ -67,6 +67,10 @@ abstract interface class RepositorioCaderneta {
 class RepositorioCadernetaLocal implements RepositorioCaderneta {
   static RepositorioCadernetaLocal? _instanciaCompartilhada;
 
+  /// Retorna a instância singleton já inicializada sem disparar criação tardia.
+  static RepositorioCadernetaLocal? get instanciaOuNula =>
+      _instanciaCompartilhada;
+
   /// Retorna ou instancia a instância singleton do repositório conectada ao [ClienteCadenasSupabase].
   static RepositorioCadernetaLocal get instancia =>
       _instanciaCompartilhada ??= RepositorioCadernetaLocal(

@@ -14,6 +14,7 @@ import 'package:feedback/feedback.dart';
 import '../../data/modelos/tipo_feedback.dart';
 import '../../i18n/generated/strings.g.dart';
 import '../../main.dart';
+import '../../services/avaliacao_loja/orquestrador_avaliacao_loja.dart';
 import '../../services/firebase/app_logger.dart';
 import '../../services/firebase/telemetria.dart';
 import '../../services/firebase/validador_app.dart';
@@ -34,6 +35,7 @@ class SubmitFeedbackUseCase {
   final FeedbackQueueService _queueService;
   final TelemetryService _telemetryService;
   final AppCheckService _appCheckService;
+  final OrquestradorAvaliacaoLoja? _orquestradorAvaliacao;
   final bool _emModoRelease;
   final Future<bool> Function()? _processarFilaImediatamente;
 
@@ -42,12 +44,14 @@ class SubmitFeedbackUseCase {
     FeedbackQueueService? queueService,
     TelemetryService? telemetryService,
     AppCheckService? appCheckService,
+    OrquestradorAvaliacaoLoja? orquestradorAvaliacao,
     bool? emModoReleaseOverride,
     Future<bool> Function()? processarFilaImediatamente,
   }) : _metadataCollector = metadataCollector ?? FeedbackMetadataCollector(),
        _queueService = queueService ?? FeedbackQueueService(),
        _telemetryService = telemetryService ?? TelemetryService.instance,
        _appCheckService = appCheckService ?? AppCheckService.instance,
+       _orquestradorAvaliacao = orquestradorAvaliacao,
        _emModoRelease = emModoReleaseOverride ?? kModoReleaseOficial,
        _processarFilaImediatamente = processarFilaImediatamente;
 
@@ -84,6 +88,8 @@ class SubmitFeedbackUseCase {
       context: contextoAtivo,
       ignorarContextoCroqui: ignorarContextoCroqui,
     );
+    await (_orquestradorAvaliacao ?? OrquestradorAvaliacaoLoja.instancia)
+        .registrarAtrito();
     final tipoSelecionado = TipoFeedback.fromString(
       feedback.extra?['tipo_feedback'] as String?,
     );

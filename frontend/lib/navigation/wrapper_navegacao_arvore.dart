@@ -6,6 +6,7 @@ import 'package:feedback/feedback.dart';
 import 'package:flutter/material.dart';
 
 import 'package:frontend/application_managers/feedback/caso_uso_enviar_feedback.dart';
+import 'package:frontend/services/avaliacao_loja/orquestrador_avaliacao_loja.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/navigation/localizador_destino_uid.dart';
@@ -339,8 +340,20 @@ class TreeNavigationWrapperState extends State<TreeNavigationWrapper> {
   }
 
   void _onNodeChanged() {
+    final transicao = treeController.consumirUltimaTransicao();
     _sincronizarPicoAbertoId();
     setState(() {});
+    if (transicao != null && transicao.ehRetornoDeCroquiParaRaiz) {
+      final orquestrador = OrquestradorAvaliacaoLoja.instancia;
+      unawaited(
+        orquestrador.avaliarEDispararSeElegivel(
+          gatilho: GatilhoAvaliacaoLoja.retornoCroqui,
+          contexto: orquestrador.construirContextoAtual(
+            guardiaoSaidaExibido: transicao.interceptadaPorGuardiao,
+          ),
+        ),
+      );
+    }
   }
 
   void _onItemTapped(int index) {

@@ -12,6 +12,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:frontend/main.dart';
 import 'package:frontend/main.dart' as app_main;
+import 'package:frontend/services/avaliacao_loja/armazenamento_avaliacao_loja.dart';
+import 'package:frontend/services/avaliacao_loja/orquestrador_avaliacao_loja.dart';
 import 'package:frontend/services/inicializacao_app.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
@@ -2744,6 +2746,79 @@ void main() {
         );
 
         // Desmonta o widget raiz para cancelar timers de debounce de conectividade
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 4));
+      },
+    );
+
+    testWidgets(
+      'registra dia de uso do app na inicialização e em AppLifecycleState.resumed (mesmo sem syncDinamicoService) e aguarda aceite de Termos',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        var diaAtual = DateTime(2026, 12, 10, 9, 0);
+        final armazenamento = ArmazenamentoAvaliacaoLoja(
+          relogioLocal: () => diaAtual,
+        );
+        OrquestradorAvaliacaoLoja.instancia = OrquestradorAvaliacaoLoja(
+          armazenamento: armazenamento,
+          relogioLocal: () => diaAtual,
+          relogioUtc: () => diaAtual.toUtc(),
+          emAmbienteTesteOverride: true,
+        );
+
+        final rc = criarRemoteConfigRealTeste().servico;
+
+        // 1. Sem aceite dos Termos, nem initState nem resumed devem registrar dia de uso
+        await tester.pumpWidget(
+          MyApp(
+            datasetRepo: mockRepo,
+            syncService: mockSync,
+            syncDinamicoService: null,
+            needsMigration: false,
+            remoteConfigService: rc,
+            acceptedLegalVersion: 0,
+          ),
+        );
+        await tester.pump();
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await tester.runAsync(() async {
+          await pumpEventQueue();
+        });
+        var estado = await tester.runAsync(() => armazenamento.carregarEstado());
+        expect(estado!.diasUsoApp, isEmpty);
+
+        // Desmonta antes de montar instância com Termos aceitos
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 4));
+
+        // 2. Com Termos aceitos e sem migração pendente, initState registra Dia 1 e resumed registra Dia 2
+        await tester.pumpWidget(
+          MyApp(
+            datasetRepo: mockRepo,
+            syncService: mockSync,
+            syncDinamicoService: null,
+            needsMigration: false,
+            remoteConfigService: rc,
+            acceptedLegalVersion: kLegalVersion,
+          ),
+        );
+        await tester.pump();
+        await tester.runAsync(() async {
+          await pumpEventQueue();
+        });
+
+        estado = await tester.runAsync(() => armazenamento.carregarEstado());
+        expect(estado!.diasUsoApp, ['2026-12-10']);
+
+        diaAtual = DateTime(2026, 12, 11, 14, 0);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await tester.runAsync(() async {
+          await pumpEventQueue();
+        });
+
+        estado = await tester.runAsync(() => armazenamento.carregarEstado());
+        expect(estado!.diasUsoApp, ['2026-12-10', '2026-12-11']);
+
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump(const Duration(seconds: 4));
       },

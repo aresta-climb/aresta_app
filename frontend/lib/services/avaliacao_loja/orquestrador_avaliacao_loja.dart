@@ -8,6 +8,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../caderneta/repositorio_caderneta.dart';
+import '../editor_croqui.dart';
 import '../feedback/gravador_breadcrumbs.dart';
 import '../firebase/app_logger.dart';
 import '../firebase/remote_config.dart';
@@ -84,6 +86,7 @@ class OrquestradorAvaliacaoLoja {
   bool _avaliacaoEmAndamento = false;
 
   static OrquestradorAvaliacaoLoja? _instanciaCompartilhada;
+  static final Set<Object> _fontesAvisoVersaoAtivo = <Object>{};
 
   /// Instância compartilhada padrão do orquestrador de avaliação nas lojas.
   static OrquestradorAvaliacaoLoja get instancia =>
@@ -94,9 +97,48 @@ class OrquestradorAvaliacaoLoja {
     _instanciaCompartilhada = valor;
   }
 
-  /// Restaura a instância compartilhada padrão após testes.
+  /// Registra ou remove uma fonte de aviso/bloqueio de versão ativo na interface
+  /// (`exigeBloqueioDuro`, `exibirBannerSuave` ou `exibirBannerRecomendado`).
+  static void registrarAvisoVersaoAtivo(Object fonte, {required bool ativo}) {
+    if (ativo) {
+      _fontesAvisoVersaoAtivo.add(fonte);
+    } else {
+      _fontesAvisoVersaoAtivo.remove(fonte);
+    }
+  }
+
+  /// Indica se há algum aviso ou bloqueio de versão ativo na interface.
+  static bool get existeAvisoVersaoAtivo => _fontesAvisoVersaoAtivo.isNotEmpty;
+
+  /// Restaura a instância compartilhada e os registros estáticos de contexto após testes.
   static void redefinirParaTestes() {
     _instanciaCompartilhada = null;
+    _fontesAvisoVersaoAtivo.clear();
+  }
+
+  static bool get _modoExperimentalAtivo {
+    final editor = EditorDeCroqui.instanciaOuNula;
+    return editor != null &&
+        (editor.isExperimentalMode.value || editor.isLiveReloadConectado);
+  }
+
+  /// Compõe o [ContextoAvaliacaoLoja] observando modo experimental / Editor Desktop,
+  /// carência de exclusão agendada da conta e avisos de versão ativos na tela.
+  ContextoAvaliacaoLoja construirContextoAtual({
+    bool guardiaoSaidaExibido = false,
+  }) {
+    final emCarenciaExclusao =
+        RepositorioCadernetaLocal
+            .instanciaOuNula
+            ?.perfilNotifier
+            .value
+            .estaEmCarenciaExclusao ??
+        false;
+    return ContextoAvaliacaoLoja(
+      modoEspecialAtivo:
+          _modoExperimentalAtivo || emCarenciaExclusao || existeAvisoVersaoAtivo,
+      guardiaoSaidaExibido: guardiaoSaidaExibido,
+    );
   }
 
   /// Cria um [OrquestradorAvaliacaoLoja] com fronteiras injetáveis para testes determinísticos.
@@ -158,16 +200,28 @@ class OrquestradorAvaliacaoLoja {
   /// Registra o dia calendário local atual como dia ativo de uso do aplicativo.
   Future<void> registrarDiaUsoApp() => _armazenamento.registrarDiaUsoApp();
 
-  /// Registra o dia calendário local atual como dia de abertura de croqui.
-  Future<void> registrarDiaUsoCroqui() => _armazenamento.registrarDiaUsoCroqui();
+  /// Registra o dia calendário local atual como dia de abertura de croqui,
+  /// ignorando sessões efêmeras do Modo Experimental / Editor Desktop.
+  Future<void> registrarDiaUsoCroqui() async {
+    if (_modoExperimentalAtivo) return;
+    await _armazenamento.registrarDiaUsoCroqui();
+  }
 
-  /// Incrementa a contagem acumulada de novas cadenas concluídas (`isCadena`).
-  Future<int> registrarNovaCadenaConcluida() =>
-      _armazenamento.incrementarCadenasConcluidas();
+  /// Incrementa a contagem acumulada de novas cadenas concluídas (`isCadena`),
+  /// ignorando sessões efêmeras do Modo Experimental / Editor Desktop.
+  Future<int> registrarNovaCadenaConcluida() async {
+    if (_modoExperimentalAtivo) {
+      return (await _armazenamento.carregarEstado()).totalCadenas;
+    }
+    return _armazenamento.incrementarCadenasConcluidas();
+  }
 
-  /// Registra o instante UTC de um atrito elegível (feedback enviado ou falha definitiva de croqui).
-  Future<void> registrarAtrito() =>
-      _armazenamento.registrarAtrito(instanteUtc: _relogioUtc());
+  /// Registra o instante UTC de um atrito elegível (feedback enviado ou falha definitiva de croqui),
+  /// ignorando sessões efêmeras do Modo Experimental / Editor Desktop.
+  Future<void> registrarAtrito() async {
+    if (_modoExperimentalAtivo) return;
+    await _armazenamento.registrarAtrito(instanteUtc: _relogioUtc());
+  }
 
   /// Aciona o atalho passivo da Camada 1, silenciando convites automáticos por `silencioManualDias`
   /// e abrindo diretamente a loja oficial (com `action=write-review` no iOS e fallback HTTPS no Android).

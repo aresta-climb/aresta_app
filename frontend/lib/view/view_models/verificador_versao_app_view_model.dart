@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import '../../services/avaliacao_loja/orquestrador_avaliacao_loja.dart';
 import '../../services/avaliacao_loja/resolvedor_url_loja.dart';
 import '../../services/firebase/app_logger.dart';
 import '../../services/firebase/remote_config.dart';
@@ -95,6 +96,7 @@ class VerificadorVersaoAppViewModel extends ChangeNotifier {
   void fecharBannerRecomendado() {
     if (_descartado || _bannerRecomendadoFechado) return;
     _bannerRecomendadoFechado = true;
+    _sincronizarAvisoVersao();
     notifyListeners();
   }
 
@@ -106,8 +108,16 @@ class VerificadorVersaoAppViewModel extends ChangeNotifier {
     );
   }
 
+  void _sincronizarAvisoVersao() {
+    OrquestradorAvaliacaoLoja.registrarAvisoVersaoAtivo(
+      this,
+      ativo: exigeBloqueioDuro || exibirBannerSuave || exibirBannerRecomendado,
+    );
+  }
+
   void _aoMudarRemoteConfig() {
     if (_descartado) return;
+    _sincronizarAvisoVersao();
     _verificarERegistrarTelemetria();
     notifyListeners();
   }
@@ -118,6 +128,7 @@ class VerificadorVersaoAppViewModel extends ChangeNotifier {
       final buildNumber = int.tryParse(info.buildNumber) ?? 0;
       if (_descartado) return;
       _numeroBuildAtual = buildNumber;
+      _sincronizarAvisoVersao();
       _verificarERegistrarTelemetria();
       notifyListeners();
     } on MissingPluginException {
@@ -153,6 +164,7 @@ class VerificadorVersaoAppViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _descartado = true;
+    OrquestradorAvaliacaoLoja.registrarAvisoVersaoAtivo(this, ativo: false);
     _remoteConfig.removeListener(_aoMudarRemoteConfig);
     super.dispose();
   }

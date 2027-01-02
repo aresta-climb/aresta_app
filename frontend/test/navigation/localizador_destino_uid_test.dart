@@ -9,6 +9,8 @@ import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
 import 'package:frontend/navigation/arvore_navegacao.dart';
 import 'package:frontend/navigation/localizador_destino_uid.dart';
+import 'package:frontend/services/avaliacao_loja/armazenamento_avaliacao_loja.dart';
+import 'package:frontend/services/avaliacao_loja/orquestrador_avaliacao_loja.dart';
 import 'package:frontend/services/dataset/modelos/metadados_indice.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/http/cliente_http_aresta.dart';
@@ -17,6 +19,7 @@ import 'package:frontend/services/http/sync_service.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_common_ffi.dart';
 import '../fakes/path_provider_platform_fake.dart';
 void main() {
@@ -1045,6 +1048,69 @@ void main() {
           equals(1),
           reason:
               'Não deve consultar o catálogo local uma 2ª vez se syncIndex falhou com SyncStatus.offline',
+        );
+      },
+    );
+
+    test(
+      'registra dia de uso de croqui via LocalizadorDestinoUid ao localizar pico ou via com sucesso e ignora UID inexistente',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final dia = DateTime(2026, 12, 18, 8, 30);
+        final armazenamento = ArmazenamentoAvaliacaoLoja(
+          relogioLocal: () => dia,
+        );
+        final orq = OrquestradorAvaliacaoLoja(
+          armazenamento: armazenamento,
+          relogioLocal: () => dia,
+          relogioUtc: () => dia.toUtc(),
+        );
+        final localizadorComOrq = LocalizadorDestinoUid(
+          datasetRepo: datasetRepo,
+          orquestradorAvaliacao: orq,
+        );
+
+        // UID inexistente não grava dia de croqui
+        expect(await localizadorComOrq.localizar('uidInexistente9'), isNull);
+        expect((await armazenamento.carregarEstado()).diasUsoCroqui, isEmpty);
+
+        // Localizar uma via em memória/sessão online grava o dia de croqui
+        const uidVia = 'viaLocalizDia1';
+        datasetRepo.gerenciadorSessaoOnline.registrarCroquiOnline(
+          'pico_uid_dia',
+          Croqui(
+            id: 'pico_uid_dia',
+            uid: 'crqLocalizDia1',
+            picos: [
+              Pico(
+                nome: 'Pico Dia',
+                setoresOuGrupos: [
+                  SetorOuGrupo(
+                    setor: ArquivoSetor(
+                      conteudo: Setor(
+                        uid: 'setLocalizDia1',
+                        nome: 'Setor 1',
+                        escaladas: [
+                          Escalada(
+                            uid: uidVia,
+                            viaEsportiva: ViaEsportiva(nome: 'Via do Dia'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+
+        final destino = await localizadorComOrq.localizar(uidVia);
+        expect(destino, isNotNull);
+        expect(destino!.tipoDestino, 'via');
+        expect(
+          (await armazenamento.carregarEstado()).diasUsoCroqui,
+          ['2026-12-18'],
         );
       },
     );

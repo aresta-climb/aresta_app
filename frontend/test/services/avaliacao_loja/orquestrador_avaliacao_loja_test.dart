@@ -10,6 +10,8 @@ import 'package:frontend/services/avaliacao_loja/armazenamento_avaliacao_loja.da
 import 'package:frontend/services/avaliacao_loja/canal_avaliacao_loja.dart';
 import 'package:frontend/services/avaliacao_loja/orquestrador_avaliacao_loja.dart';
 import 'package:frontend/services/avaliacao_loja/resolvedor_url_loja.dart';
+import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
+import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/feedback/gravador_breadcrumbs.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/firebase/remote_config.dart';
@@ -649,6 +651,93 @@ void main() {
         isTrue,
       );
       expect(canalFake.chamadasSolicitar, 1);
+    });
+
+    test('construirContextoAtual agrega modo experimental, carência de exclusão, aviso de versão estático e guardião de saída', () async {
+      final orq = criarOrquestrador();
+      final editor = EditorDeCroqui();
+      editor.isExperimentalMode.value = false;
+      RepositorioCadernetaLocal.instancia = null;
+
+      final limpo = orq.construirContextoAtual();
+      expect(limpo.modoEspecialAtivo, isFalse);
+      expect(limpo.guardiaoSaidaExibido, isFalse);
+
+      // Aviso de versão estático visível em qualquer instância injetada
+      final fonteVersao = Object();
+      OrquestradorAvaliacaoLoja.registrarAvisoVersaoAtivo(
+        fonteVersao,
+        ativo: true,
+      );
+      expect(OrquestradorAvaliacaoLoja.existeAvisoVersaoAtivo, isTrue);
+      expect(orq.construirContextoAtual().modoEspecialAtivo, isTrue);
+      OrquestradorAvaliacaoLoja.registrarAvisoVersaoAtivo(
+        fonteVersao,
+        ativo: false,
+      );
+      expect(OrquestradorAvaliacaoLoja.existeAvisoVersaoAtivo, isFalse);
+      expect(orq.construirContextoAtual().modoEspecialAtivo, isFalse);
+
+      // Modo experimental ativo
+      editor.isExperimentalMode.value = true;
+      expect(orq.construirContextoAtual().modoEspecialAtivo, isTrue);
+      editor.isExperimentalMode.value = false;
+
+      // Conta em carência de exclusão agendada
+      final prefs = await SharedPreferences.getInstance();
+      final caderneta = RepositorioCadernetaLocal(preferencias: prefs);
+      await caderneta.inicializar();
+      await caderneta.salvarPerfil(
+        caderneta.obterPerfil().copyWith(
+          userId: 'usr-exclusao',
+          exclusaoAgendadaEm: DateTime.utc(2027, 1, 10),
+        ),
+      );
+      RepositorioCadernetaLocal.instancia = caderneta;
+      addTearDown(() => RepositorioCadernetaLocal.instancia = null);
+      expect(
+        orq.construirContextoAtual(guardiaoSaidaExibido: true).modoEspecialAtivo,
+        isTrue,
+      );
+      expect(
+        orq
+            .construirContextoAtual(guardiaoSaidaExibido: true)
+            .guardiaoSaidaExibido,
+        isTrue,
+      );
+    });
+
+    test('em Modo Experimental não contamina diasUsoCroqui, totalCadenas nem ultimoAtritoMs do armazenamento oficial', () async {
+      final orq = criarOrquestrador();
+      final editor = EditorDeCroqui();
+      editor.isExperimentalMode.value = true;
+      addTearDown(() => editor.isExperimentalMode.value = false);
+
+      await orq.registrarDiaUsoCroqui();
+      final totalDuranteExp = await orq.registrarNovaCadenaConcluida();
+      await orq.registrarAtrito();
+
+      expect(totalDuranteExp, 0);
+      final estadoDurante = await ArmazenamentoAvaliacaoLoja(
+        relogioLocal: () => agoraAtual,
+      ).carregarEstado();
+      expect(estadoDurante.diasUsoCroqui, isEmpty);
+      expect(estadoDurante.totalCadenas, 0);
+      expect(estadoDurante.ultimoAtritoMs, isNull);
+
+      // Ao sair do Modo Experimental, os registros oficiais voltam a persistir normalmente
+      editor.isExperimentalMode.value = false;
+      await orq.registrarDiaUsoCroqui();
+      final totalOficial = await orq.registrarNovaCadenaConcluida();
+      await orq.registrarAtrito();
+
+      expect(totalOficial, 1);
+      final estadoOficial = await ArmazenamentoAvaliacaoLoja(
+        relogioLocal: () => agoraAtual,
+      ).carregarEstado();
+      expect(estadoOficial.diasUsoCroqui, hasLength(1));
+      expect(estadoOficial.totalCadenas, 1);
+      expect(estadoOficial.ultimoAtritoMs, isNotNull);
     });
   });
 }

@@ -142,6 +142,8 @@ abstract final class EtapasContaECatalogoSmoke {
       !pilotoUi.existeElementoVisivelPorKey('item_menu_sair'),
       'Botão Sair não deve ficar visível no Perfil desautenticado.',
     );
+    await pilotoUi.aguardarElementoPorKey('item_comunidade_avaliar_loja');
+    etapas.add('atalho_avaliar_loja_visivel_perfil_ui');
     await pilotoUi.tocarPorKey('item_menu_configuracoes');
     await pilotoUi.aguardarElementoPorKey('cartao_preferencia_idioma');
     await pilotoUi.tocarPorKey('seletor_config_idioma');

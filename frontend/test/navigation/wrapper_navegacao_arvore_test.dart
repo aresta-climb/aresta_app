@@ -23,6 +23,8 @@ import 'package:frontend/pages/pico.dart';
 import 'package:frontend/pages/pico_subpages/explorar_local_page.dart';
 import 'package:frontend/widgets/modal_confirmacao_saida.dart';
 import 'package:frontend/services/autenticacao/servico_autenticacao.dart';
+import 'package:frontend/services/avaliacao_loja/armazenamento_avaliacao_loja.dart';
+import 'package:frontend/services/avaliacao_loja/orquestrador_avaliacao_loja.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
@@ -40,6 +42,7 @@ import 'package:frontend/pages/configuracoes.dart';
 import 'package:frontend/pages/mapas_carrossel.dart';
 import 'package:frontend/pages/pico_subpages/setores_page.dart';
 import 'package:frontend/services/preferencias/controlador_exploracao_clima_beta.dart';
+import '../fakes/canal_avaliacao_loja_fake.dart';
 import '../fakes/telemetria_service_fake.dart';
 import '../fakes/geolocator_platform_fake.dart';
 import '../fakes/fabrica_servicos_reais_teste.dart';
@@ -2038,6 +2041,107 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(controller.currentNode, isA<HomeNode>());
+      },
+    );
+
+    testWidgets(
+      'dispara gatilho retorno_croqui apenas no retorno calmo de croqui para tela raiz e suprime quando Guardião de Saída interceptou',
+      (tester) async {
+        var dia = DateTime(2026, 12, 10, 9, 0);
+        final armazenamento = ArmazenamentoAvaliacaoLoja(
+          relogioLocal: () => dia,
+        );
+        final canalFake = CanalAvaliacaoLojaFake();
+        final telemetriaFake = TelemetriaServiceFake();
+        final rc = criarRemoteConfigRealTeste().servico;
+        final orq = OrquestradorAvaliacaoLoja(
+          armazenamento: armazenamento,
+          remoteConfig: rc,
+          telemetria: telemetriaFake,
+          canal: canalFake,
+          verificarOnline: () async => true,
+          obterVersaoApp: () async => '0.8.0',
+          relogioLocal: () => dia,
+          relogioUtc: () => dia.toUtc(),
+          ehIosOverride: false,
+          emAmbienteTesteOverride: false,
+        );
+        OrquestradorAvaliacaoLoja.instancia = orq;
+
+        // Torna o usuário elegível por 2 dias de app + 3 dias de croqui (limiares padrão PMA-0056)
+        await orq.registrarDiaUsoApp();
+        await orq.registrarDiaUsoCroqui();
+        dia = DateTime(2026, 12, 11, 10, 0);
+        await orq.registrarDiaUsoApp();
+        await orq.registrarDiaUsoCroqui();
+        dia = DateTime(2026, 12, 12, 10, 0);
+        await orq.registrarDiaUsoCroqui();
+
+        final controller = TreeNavigationController();
+        repo.loadEmpty();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: TreeNavigationWrapper(
+              key: TreeNavigationWrapper.navKey,
+              datasetRepo: repo,
+              syncService: syncService,
+              treeController: controller,
+              child: const Scaffold(body: Text('Host Retorno Croqui')),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        const picoNode = PicoNode(cragId: 'pico_ret', parent: HomeNode());
+        const setorNode = SetorNode(
+          cragId: 'pico_ret',
+          setorNome: 'Setor 1',
+          parent: picoNode,
+        );
+
+        // 1. Navegar dentro do croqui NÃO dispara retorno_croqui
+        controller.navigateTo(picoNode);
+        controller.navigateTo(setorNode);
+        controller.goBack();
+        await tester.runAsync(() => pumpEventQueue());
+        expect(canalFake.chamadasSolicitar, 0);
+        expect(telemetriaFake.recordedEvents, isNot(contains('acao_avaliacao_loja')));
+
+        // 2. Saída interceptada pelo Guardião de Saída suprime com motivo guardiao_saida
+        VoidCallback? prosseguirGuardiao;
+        controller.registrarInterceptadorSaida(picoNode, (prosseguir) {
+          prosseguirGuardiao = prosseguir;
+          return true;
+        });
+        controller.goHome();
+        prosseguirGuardiao!();
+        await tester.runAsync(() => pumpEventQueue());
+        expect(canalFake.chamadasSolicitar, 0);
+        expect(
+          telemetriaFake.recordedParams['acao_avaliacao_loja'],
+          {
+            'acao': 'suprimido_elegivel',
+            'gatilho': 'retorno_croqui',
+            'motivo': 'guardiao_saida',
+            'plataforma': 'android',
+          },
+        );
+
+        // 3. Retorno calmo direto do croqui para HomeNode dispara avaliação nativa
+        telemetriaFake.clear();
+        controller.navigateTo(picoNode);
+        controller.goBack();
+        await tester.runAsync(() => pumpEventQueue());
+        expect(canalFake.chamadasSolicitar, 1);
+        expect(
+          telemetriaFake.recordedParams['acao_avaliacao_loja']?['acao'],
+          'solicitar_nativo',
+        );
+        expect(
+          telemetriaFake.recordedParams['acao_avaliacao_loja']?['gatilho'],
+          'retorno_croqui',
+        );
       },
     );
   });

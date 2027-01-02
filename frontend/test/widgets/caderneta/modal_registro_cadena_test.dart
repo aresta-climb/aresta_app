@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pbenum.dart';
@@ -8,12 +9,17 @@ import 'package:frontend/data/modelos/cadena.dart';
 import 'package:frontend/data/modelos/perfil_escalador.dart';
 import 'package:frontend/data/modelos/tipo_ascensao.dart';
 import 'package:frontend/data/modelos/tipo_escalada.dart';
+import 'package:frontend/services/avaliacao_loja/armazenamento_avaliacao_loja.dart';
+import 'package:frontend/services/avaliacao_loja/orquestrador_avaliacao_loja.dart';
 import 'package:frontend/services/caderneta/repositorio_caderneta.dart';
 import 'package:frontend/theme/cores_app.dart';
 import 'package:frontend/view/view_models/registro_cadena_view_model.dart';
 import 'package:frontend/widgets/caderneta/modal_registro_cadena.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fakes/canal_avaliacao_loja_fake.dart';
+import '../../fakes/cliente_cadenas_supabase_fake.dart';
 import '../../fakes/fabrica_servicos_reais_teste.dart';
+import '../../fakes/telemetria_service_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -684,6 +690,229 @@ void main() {
         expect(vm.dataAscensao.year, 2099);
         expect(vm.dataAscensao.month, 12);
         expect(vm.dataAscensao.day, 31);
+      },
+    );
+
+    testWidgets(
+      'dispara avaliação nativa após fechar o modal ao salvar nova cadena concluída e silencia em tentativa ou edição',
+      (tester) async {
+        var dia = DateTime(2026, 12, 10, 9, 0);
+        final armazenamento = ArmazenamentoAvaliacaoLoja(
+          relogioLocal: () => dia,
+        );
+        final canalFake = CanalAvaliacaoLojaFake();
+        final rc = criarRemoteConfigRealTeste().servico;
+        final orq = OrquestradorAvaliacaoLoja(
+          armazenamento: armazenamento,
+          remoteConfig: rc,
+          telemetria: TelemetriaServiceFake(),
+          canal: canalFake,
+          verificarOnline: () async => true,
+          obterVersaoApp: () async => '0.8.0',
+          relogioLocal: () => dia,
+          relogioUtc: () => dia.toUtc(),
+          ehIosOverride: false,
+          emAmbienteTesteOverride: false,
+        );
+        await orq.registrarDiaUsoApp();
+        dia = DateTime(2026, 12, 11, 10, 0);
+        await orq.registrarDiaUsoApp();
+        // Usuário já elegível (2 cadenas prévias): tentativa ou edição NÃO podem disparar convite
+        await orq.registrarNovaCadenaConcluida();
+        await orq.registrarNovaCadenaConcluida();
+
+        final cadenaExistente = Cadena.criar(
+          escaladaUid: 'via-modal-edit',
+          dataAscensao: DateTime(2026, 12, 1),
+          tipoAscensao: TipoAscensao.trabalhado,
+          tipoEscalada: TipoEscalada.guiado,
+          tentativas: 2,
+        );
+        await repositorio.salvarCadena(cadenaExistente);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: Scaffold(
+              body: Builder(
+                builder: (ctx) => Column(
+                  children: [
+                    ElevatedButton(
+                      onPressed: () => exibirModalRegistroCadena(
+                        ctx,
+                        construtorViewModel: () => RegistroCadenaViewModel(
+                          escaladaUid: 'via-modal-tent',
+                          nomeEscalada: 'Via Tentativa Modal',
+                          tipoAscensaoPadrao: TipoAscensao.tentativa,
+                          repositorio: repositorio,
+                          orquestradorAvaliacao: orq,
+                        ),
+                      ),
+                      child: const Text('Abrir Tentativa'),
+                    ),
+                    ElevatedButton(
+                      onPressed: () => exibirModalRegistroCadena(
+                        ctx,
+                        construtorViewModel: () =>
+                            RegistroCadenaViewModel.paraEdicao(
+                              cadena: cadenaExistente,
+                              nomeEscalada: 'Via Edição Modal',
+                              repositorio: repositorio,
+                              orquestradorAvaliacao: orq,
+                            ),
+                      ),
+                      child: const Text('Abrir Edição'),
+                    ),
+                    ElevatedButton(
+                      onPressed: () => exibirModalRegistroCadena(
+                        ctx,
+                        construtorViewModel: () => RegistroCadenaViewModel(
+                          escaladaUid: 'via-modal-cad',
+                          nomeEscalada: 'Via Cadena Modal',
+                          tipoAscensaoPadrao: TipoAscensao.trabalhado,
+                          repositorio: repositorio,
+                          orquestradorAvaliacao: orq,
+                        ),
+                      ),
+                      child: const Text('Abrir Cadena'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+
+        // Tentativa fecha o modal mas não dispara convite nativo
+        await tester.tap(find.text('Abrir Tentativa'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('btn_salvar_cadena')));
+        await tester.pumpAndSettle();
+        expect(find.byType(ModalRegistroCadena), findsNothing);
+        expect(canalFake.chamadasSolicitar, 0);
+
+        // Edição de cadena existente fecha o modal mas não dispara convite nativo
+        await tester.tap(find.text('Abrir Edição'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('btn_salvar_cadena')));
+        await tester.pumpAndSettle();
+        expect(find.byType(ModalRegistroCadena), findsNothing);
+        expect(canalFake.chamadasSolicitar, 0);
+
+        // Nova cadena fecha o modal e dispara avaliação nativa imediatamente após o pop
+        await tester.tap(find.text('Abrir Cadena'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('btn_salvar_cadena')));
+        await tester.pumpAndSettle();
+        expect(find.byType(ModalRegistroCadena), findsNothing);
+        expect(canalFake.chamadasSolicitar, 1);
+      },
+    );
+
+    testWidgets(
+      'impede reentrância por duplo toque durante salvamento assíncrono e não dispara avaliação se o modal for fechado antes da conclusão',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        var barreiraRede = Completer<void>();
+        final clienteCadenas = ClienteCadenasFake()
+          ..aoRetornarListagemEmTransito = () => barreiraRede.future;
+        final repoOnline = RepositorioCadernetaLocal(
+          preferencias: prefs,
+          clienteCadenas: clienteCadenas,
+        );
+        await repoOnline.inicializar();
+        await repoOnline.salvarPerfil(
+          PerfilEscalador(
+            autorIdPublico: 'autModalReent1',
+            autorNomePublico: 'Escalador Reentrância',
+            userId: 'usr-reent',
+            accessToken: 'jwt-reent',
+            refreshToken: 'ref-reent',
+            perfilRemotoConfirmado: true,
+          ),
+        );
+
+        var dia = DateTime(2026, 12, 10, 9, 0);
+        final armazenamento = ArmazenamentoAvaliacaoLoja(
+          relogioLocal: () => dia,
+        );
+        final canalFake = CanalAvaliacaoLojaFake();
+        final rc = criarRemoteConfigRealTeste().servico;
+        final orq = OrquestradorAvaliacaoLoja(
+          armazenamento: armazenamento,
+          remoteConfig: rc,
+          telemetria: TelemetriaServiceFake(),
+          canal: canalFake,
+          verificarOnline: () async => true,
+          obterVersaoApp: () async => '0.8.0',
+          relogioLocal: () => dia,
+          relogioUtc: () => dia.toUtc(),
+          ehIosOverride: false,
+          emAmbienteTesteOverride: false,
+        );
+        await orq.registrarDiaUsoApp();
+        dia = DateTime(2026, 12, 11, 10, 0);
+        await orq.registrarDiaUsoApp();
+
+        var totalOnSalvo = 0;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(extensions: const [AppColors.dark]),
+            home: Scaffold(
+              body: Builder(
+                builder: (ctx) => ElevatedButton(
+                  onPressed: () => exibirModalRegistroCadena(
+                    ctx,
+                    construtorViewModel: () => RegistroCadenaViewModel(
+                      escaladaUid: 'ViaModalReent1',
+                      nomeEscalada: 'Via Reentrância',
+                      tipoAscensaoPadrao: TipoAscensao.trabalhado,
+                      repositorio: repoOnline,
+                      orquestradorAvaliacao: orq,
+                    ),
+                    onSalvo: (_) => totalOnSalvo++,
+                  ),
+                  child: const Text('Abrir Modal Online'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        // 1. Duplo toque enquanto salvar() aguarda nuvem grava apenas 1 cadena (totalCadenas == 1, sem disparar loja na 1ª cadena)
+        await tester.tap(find.text('Abrir Modal Online'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('btn_salvar_cadena')));
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('btn_salvar_cadena')));
+        await tester.pump();
+
+        barreiraRede.complete();
+        await tester.pumpAndSettle();
+        expect(find.byType(ModalRegistroCadena), findsNothing);
+        expect(totalOnSalvo, 1);
+        expect(repoOnline.cadenasNotifier.value.length, 1);
+        expect((await armazenamento.carregarEstado()).totalCadenas, 1);
+        expect(canalFake.chamadasSolicitar, 0);
+
+        // 2. Fechar o modal manualmente enquanto a 2ª cadena salva na nuvem NÃO deve disparar avaliação após desmontagem
+        barreiraRede = Completer<void>();
+        await tester.tap(find.text('Abrir Modal Online'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('btn_salvar_cadena')));
+        await tester.pump();
+        await tester.tap(
+          find.byKey(const Key('btn_fechar_modal_registro_cadena')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(ModalRegistroCadena), findsNothing);
+
+        barreiraRede.complete();
+        await tester.runAsync(() => pumpEventQueue());
+        await tester.pumpAndSettle();
+        expect((await armazenamento.carregarEstado()).totalCadenas, 2);
+        expect(canalFake.chamadasSolicitar, 0);
       },
     );
   });

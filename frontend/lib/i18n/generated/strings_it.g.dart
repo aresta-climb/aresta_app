@@ -410,6 +410,8 @@ class _Translations$comunidade$it extends Translations$comunidade$pt_BR {
 	@override String get linkedinSub => 'Segui le notizie, i traguardi e gli aggiornamenti istituzionali di Aresta.';
 	@override String get githubTitulo => 'GITHUB DI ARESTA';
 	@override String get githubSub => 'Esplora i nostri repository open source su GitHub.';
+	@override String get avaliarLojaTitulo => 'VALUTA ARESTA';
+	@override String get avaliarLojaSub => 'Lascia una recensione sullo store per aiutare altri arrampicatori a scoprire la guida.';
 	@override String get termosTitulo => 'Termini di utilizzo e privacy';
 	@override String get termosSub => 'Assunzione volontaria dei rischi outdoor e linee guida sulla privacy offline.';
 	@override String rodapeVersao({required Object versao}) => 'Aresta Climb v${versao} • Beta aperta';
@@ -942,6 +944,7 @@ class _Translations$sistema$it extends Translations$sistema$pt_BR {
 	@override String get instagramOficial => 'Instagram ufficiale';
 	@override String get comunidadeWhatsapp => 'Comunità su WhatsApp';
 	@override String get enviarSugestao => 'Invia suggerimento';
+	@override String get avaliarNaLoja => 'Valuta Aresta nello Store';
 	@override String rodapeVersaoBeta({required Object versao}) => 'Aresta Climb v${versao} (Beta aperta)';
 	@override String get atualizeParaBaixar => 'Aggiorna Aresta per riprendere a scaricare e sincronizzare le guide.';
 	@override String get atualizacaoRecomendada => 'Aggiornamento consigliato: è disponibile una nuova versione.';
@@ -1322,6 +1325,8 @@ extension on TranslationsIt {
 			'comunidade.linkedinSub' => 'Segui le notizie, i traguardi e gli aggiornamenti istituzionali di Aresta.',
 			'comunidade.githubTitulo' => 'GITHUB DI ARESTA',
 			'comunidade.githubSub' => 'Esplora i nostri repository open source su GitHub.',
+			'comunidade.avaliarLojaTitulo' => 'VALUTA ARESTA',
+			'comunidade.avaliarLojaSub' => 'Lascia una recensione sullo store per aiutare altri arrampicatori a scoprire la guida.',
 			'comunidade.termosTitulo' => 'Termini di utilizzo e privacy',
 			'comunidade.termosSub' => 'Assunzione volontaria dei rischi outdoor e linee guida sulla privacy offline.',
 			'comunidade.rodapeVersao' => ({required Object versao}) => 'Aresta Climb v${versao} • Beta aperta',
@@ -1583,10 +1588,10 @@ extension on TranslationsIt {
 			'perfil.dialogEditarTitulo' => 'Modifica profilo',
 			'perfil.alterarFoto' => 'Cambia foto profilo',
 			'perfil.tirarFoto' => 'Scatta foto',
-			'perfil.escolherGaleria' => 'Scegli dalla galleria',
-			'perfil.ajustarFotoTitulo' => 'Regola foto',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.escolherGaleria' => 'Scegli dalla galleria',
+			'perfil.ajustarFotoTitulo' => 'Regola foto',
 			'perfil.ajustarFotoDica' => 'Trascina e fai zoom per inquadrare nel cerchio',
 			'perfil.confirmarFotoBtn' => 'Usa foto',
 			'perfil.nomeAtletaLabel' => 'Nome dell\'arrampicatore',
@@ -1757,6 +1762,7 @@ extension on TranslationsIt {
 			'sistema.instagramOficial' => 'Instagram ufficiale',
 			'sistema.comunidadeWhatsapp' => 'Comunità su WhatsApp',
 			'sistema.enviarSugestao' => 'Invia suggerimento',
+			'sistema.avaliarNaLoja' => 'Valuta Aresta nello Store',
 			'sistema.rodapeVersaoBeta' => ({required Object versao}) => 'Aresta Climb v${versao} (Beta aperta)',
 			'sistema.atualizeParaBaixar' => 'Aggiorna Aresta per riprendere a scaricare e sincronizzare le guide.',
 			'sistema.atualizacaoRecomendada' => 'Aggiornamento consigliato: è disponibile una nuova versione.',

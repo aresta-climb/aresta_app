@@ -15,6 +15,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:frontend/application_managers/feedback/caso_uso_enviar_feedback.dart';
 import 'package:frontend/main.dart';
+import 'package:frontend/services/avaliacao_loja/armazenamento_avaliacao_loja.dart';
+import 'package:frontend/services/avaliacao_loja/orquestrador_avaliacao_loja.dart';
 import 'package:frontend/services/feedback/feedback_metadata_collector.dart';
 import 'package:frontend/services/feedback/feedback_queue_service.dart';
 import 'package:frontend/services/firebase/validador_app.dart';
@@ -419,6 +421,97 @@ void main() {
           await Future<void>.delayed(Duration.zero);
         });
         expect(AppCheckService.instance.ultimaExecucaoFalhou, isFalse);
+      },
+    );
+
+    testWidgets(
+      'execute registra atrito no OrquestradorAvaliacaoLoja tanto no envio comum quanto no bloqueio por atestação',
+      (tester) async {
+        final agoraUtc = DateTime.utc(2026, 12, 20, 15, 0);
+        final armazenamento = ArmazenamentoAvaliacaoLoja(
+          relogioLocal: () => agoraUtc.toLocal(),
+        );
+        final orq = OrquestradorAvaliacaoLoja(
+          armazenamento: armazenamento,
+          relogioLocal: () => agoraUtc.toLocal(),
+          relogioUtc: () => agoraUtc,
+        );
+
+        final casoUsoComOrq = SubmitFeedbackUseCase(
+          metadataCollector: coletorMetadados,
+          queueService: servicoFila,
+          telemetryService: mockTelemetryService,
+          orquestradorAvaliacao: orq,
+          processarFilaImediatamente: () async => true,
+        );
+
+        late BuildContext contextoTeste;
+        await tester.pumpWidget(
+          BetterFeedback(
+            child: MaterialApp(
+              home: Builder(
+                builder: (context) {
+                  contextoTeste = context;
+                  return const Scaffold(body: Text('Tela Atrito Feedback'));
+                },
+              ),
+            ),
+          ),
+        );
+
+        await tester.runAsync(
+          () => casoUsoComOrq.execute(
+            contextoTeste,
+            UserFeedback(
+              text: 'Encontrei erro no mapa',
+              screenshot: Uint8List.fromList([1, 2]),
+              extra: {'tipo_feedback': 'app'},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final estado = await armazenamento.carregarEstado();
+        expect(estado.ultimoAtritoMs, agoraUtc.millisecondsSinceEpoch);
+
+        // Também registra atrito quando bloqueado por falha de atestação em release
+        SharedPreferences.setMockInitialValues({
+          AppCheckService.chaveUltimaFalhaAtestacao: true,
+        });
+        AppCheckService.instance.limparCacheParaTestes();
+        AppCheckService.instance.debugAppCheck = FirebaseAppCheckFake(
+          tokenParaRetornar: null,
+        );
+        final agora2Utc = DateTime.utc(2026, 12, 21, 12, 0);
+        final orq2 = OrquestradorAvaliacaoLoja(
+          armazenamento: ArmazenamentoAvaliacaoLoja(
+            relogioLocal: () => agora2Utc.toLocal(),
+          ),
+          relogioLocal: () => agora2Utc.toLocal(),
+          relogioUtc: () => agora2Utc,
+        );
+        final casoUsoRelease = SubmitFeedbackUseCase(
+          metadataCollector: coletorMetadados,
+          queueService: servicoFila,
+          telemetryService: mockTelemetryService,
+          orquestradorAvaliacao: orq2,
+          emModoReleaseOverride: true,
+        );
+
+        await tester.runAsync(
+          () => casoUsoRelease.execute(
+            contextoTeste,
+            UserFeedback(
+              text: 'Tentativa bloqueada',
+              screenshot: Uint8List.fromList([1, 2]),
+              extra: {'tipo_feedback': 'app'},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final estado2 = await ArmazenamentoAvaliacaoLoja().carregarEstado();
+        expect(estado2.ultimoAtritoMs, agora2Utc.millisecondsSinceEpoch);
       },
     );
   });

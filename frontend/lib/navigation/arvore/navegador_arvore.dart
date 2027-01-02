@@ -4,6 +4,41 @@
 import 'package:flutter/material.dart';
 import 'modelo_arvore_navegacao.dart';
 import 'no_navegacao.dart';
+import 'nos_globais.dart';
+
+/// Metadados imutáveis da transição de tela mais recente aplicada pelo [NavegadorArvore].
+@immutable
+class TransicaoNavegacaoArvore {
+  /// Nó ativo imediatamente antes da transição.
+  final NavNode origem;
+
+  /// Nó ativo imediatamente após a transição.
+  final NavNode destino;
+
+  /// Indica se a saída passou por um interceptador ativo (ex.: Guardião de Saída)
+  /// e foi concluída após confirmação via `prosseguir()`.
+  final bool interceptadaPorGuardiao;
+
+  /// Cria uma [TransicaoNavegacaoArvore] imutável.
+  const TransicaoNavegacaoArvore({
+    required this.origem,
+    required this.destino,
+    this.interceptadaPorGuardiao = false,
+  });
+
+  /// Indica se a transição representa o retorno de qualquer tela de croqui
+  /// (incluindo [ViaNode] aberto via Caderneta) para uma tela raiz ou lista principal.
+  bool get ehRetornoDeCroquiParaRaiz {
+    final origemEmCroqui = origem.path.any((n) => n.cragIdAssociado != null);
+    final destinoEmCroqui = destino.path.any((n) => n.cragIdAssociado != null);
+    final destinoEhRaiz =
+        destino is HomeNode ||
+        destino is BrowseNode ||
+        destino is PerfilNode ||
+        destino is MeusCroquisNode;
+    return origemEmCroqui && !destinoEmCroqui && destinoEhRaiz;
+  }
+}
 
 /// Callback de interceptação de saída vinculado a um [NavNode] proprietário.
 ///
@@ -20,6 +55,7 @@ class NavegadorArvore extends ChangeNotifier {
   final List<({NavNode noProprietario, InterceptadorSaidaNo interceptador})>
       _interceptadoresPorNo = [];
   bool _executandoTransicaoAutorizada = false;
+  TransicaoNavegacaoArvore? _ultimaTransicao;
 
   /// Permite que uma página intercepte o botão voltar do sistema ou da AppBar.
   ///
@@ -38,6 +74,27 @@ class NavegadorArvore extends ChangeNotifier {
 
   /// Apelido em português brasileiro para [currentNode].
   NavNode get noAtual => _arvore.noAtual;
+
+  /// Retorna e consome os metadados da transição mais recente aplicada pela árvore.
+  TransicaoNavegacaoArvore? consumirUltimaTransicao() {
+    final transicao = _ultimaTransicao;
+    _ultimaTransicao = null;
+    return transicao;
+  }
+
+  void _aplicarTransicao(
+    ArvoreNavegacao proximaArvore, {
+    required bool interceptadaPorGuardiao,
+  }) {
+    final origem = _arvore.noAtual;
+    _arvore = proximaArvore;
+    _ultimaTransicao = TransicaoNavegacaoArvore(
+      origem: origem,
+      destino: proximaArvore.noAtual,
+      interceptadaPorGuardiao: interceptadaPorGuardiao,
+    );
+    notifyListeners();
+  }
 
   /// Registra um [interceptador] vinculado especificamente à permanência de [noProprietario] na pilha ativa.
   void registrarInterceptadorSaida(
@@ -108,13 +165,11 @@ class NavegadorArvore extends ChangeNotifier {
   void navigateTo(NavNode node) {
     final proximaArvore = _arvore.navegarPara(node);
     if (_avaliarInterceptadoresSaida(proximaArvore, () {
-      _arvore = proximaArvore;
-      notifyListeners();
+      _aplicarTransicao(proximaArvore, interceptadaPorGuardiao: true);
     })) {
       return;
     }
-    _arvore = proximaArvore;
-    notifyListeners();
+    _aplicarTransicao(proximaArvore, interceptadaPorGuardiao: false);
   }
 
   /// Retorna para o nó pai anterior.
@@ -133,13 +188,11 @@ class NavegadorArvore extends ChangeNotifier {
       return false;
     }
     if (_avaliarInterceptadoresSaida(proximaArvore, () {
-      _arvore = proximaArvore;
-      notifyListeners();
+      _aplicarTransicao(proximaArvore, interceptadaPorGuardiao: true);
     })) {
       return true;
     }
-    _arvore = proximaArvore;
-    notifyListeners();
+    _aplicarTransicao(proximaArvore, interceptadaPorGuardiao: false);
     return true;
   }
 
@@ -151,13 +204,11 @@ class NavegadorArvore extends ChangeNotifier {
     final arvoreRaiz = _arvore.irParaRaiz();
     if (_arvore != arvoreRaiz) {
       if (_avaliarInterceptadoresSaida(arvoreRaiz, () {
-        _arvore = arvoreRaiz;
-        notifyListeners();
+        _aplicarTransicao(arvoreRaiz, interceptadaPorGuardiao: true);
       })) {
         return;
       }
-      _arvore = arvoreRaiz;
-      notifyListeners();
+      _aplicarTransicao(arvoreRaiz, interceptadaPorGuardiao: false);
     }
   }
 
@@ -168,6 +219,7 @@ class NavegadorArvore extends ChangeNotifier {
   void podarNosMapaGlobal() {
     final arvorePodada = _arvore.podarNosMapaGlobal();
     if (!identical(_arvore, arvorePodada)) {
+      _ultimaTransicao = null;
       _arvore = arvorePodada;
       notifyListeners();
     }
@@ -187,6 +239,7 @@ class NavegadorArvore extends ChangeNotifier {
       escaladaNome: escaladaNome,
     );
     if (!identical(_arvore, arvorePodada)) {
+      _ultimaTransicao = null;
       _arvore = arvorePodada;
       notifyListeners();
     }

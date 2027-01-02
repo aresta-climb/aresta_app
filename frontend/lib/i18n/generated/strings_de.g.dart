@@ -410,6 +410,8 @@ class _Translations$comunidade$de extends Translations$comunidade$pt_BR {
 	@override String get linkedinSub => 'Meilensteine und Projektneuigkeiten von Aresta.';
 	@override String get githubTitulo => 'ARESTA AUF GITHUB';
 	@override String get githubSub => 'Entdecke unsere Open-Source-Repositories auf GitHub.';
+	@override String get avaliarLojaTitulo => 'ARESTA BEWERTEN';
+	@override String get avaliarLojaSub => 'Bewerte die App im Store und hilf anderen Kletterern, den Führer zu entdecken.';
 	@override String get termosTitulo => 'Nutzungsbedingungen & Datenschutz';
 	@override String get termosSub => 'Eigenverantwortung beim Klettern und Offline-Datenschutz.';
 	@override String rodapeVersao({required Object versao}) => 'Aresta Climb v${versao} • Open Beta';
@@ -942,6 +944,7 @@ class _Translations$sistema$de extends Translations$sistema$pt_BR {
 	@override String get instagramOficial => 'Offizielles Instagram';
 	@override String get comunidadeWhatsapp => 'WhatsApp-Community';
 	@override String get enviarSugestao => 'Vorschlag senden';
+	@override String get avaliarNaLoja => 'Aresta im Store bewerten';
 	@override String rodapeVersaoBeta({required Object versao}) => 'Aresta Climb v${versao} (Open Beta)';
 	@override String get atualizeParaBaixar => 'Aktualisiere Aresta, um wieder Topos herunterzuladen und zu synchronisieren.';
 	@override String get atualizacaoRecomendada => 'Update empfohlen: Eine neue Version ist verfügbar.';
@@ -1322,6 +1325,8 @@ extension on TranslationsDe {
 			'comunidade.linkedinSub' => 'Meilensteine und Projektneuigkeiten von Aresta.',
 			'comunidade.githubTitulo' => 'ARESTA AUF GITHUB',
 			'comunidade.githubSub' => 'Entdecke unsere Open-Source-Repositories auf GitHub.',
+			'comunidade.avaliarLojaTitulo' => 'ARESTA BEWERTEN',
+			'comunidade.avaliarLojaSub' => 'Bewerte die App im Store und hilf anderen Kletterern, den Führer zu entdecken.',
 			'comunidade.termosTitulo' => 'Nutzungsbedingungen & Datenschutz',
 			'comunidade.termosSub' => 'Eigenverantwortung beim Klettern und Offline-Datenschutz.',
 			'comunidade.rodapeVersao' => ({required Object versao}) => 'Aresta Climb v${versao} • Open Beta',
@@ -1583,10 +1588,10 @@ extension on TranslationsDe {
 			'perfil.dialogEditarTitulo' => 'Profil bearbeiten',
 			'perfil.alterarFoto' => 'Profilbild ändern',
 			'perfil.tirarFoto' => 'Foto aufnehmen',
-			'perfil.escolherGaleria' => 'Aus Galerie wählen',
-			'perfil.ajustarFotoTitulo' => 'Foto anpassen',
 			_ => null,
 		} ?? switch (path) {
+			'perfil.escolherGaleria' => 'Aus Galerie wählen',
+			'perfil.ajustarFotoTitulo' => 'Foto anpassen',
 			'perfil.ajustarFotoDica' => 'Ziehen und zoomen, um im Kreis auszurichten',
 			'perfil.confirmarFotoBtn' => 'Foto verwenden',
 			'perfil.nomeAtletaLabel' => 'Name des Kletterers',
@@ -1757,6 +1762,7 @@ extension on TranslationsDe {
 			'sistema.instagramOficial' => 'Offizielles Instagram',
 			'sistema.comunidadeWhatsapp' => 'WhatsApp-Community',
 			'sistema.enviarSugestao' => 'Vorschlag senden',
+			'sistema.avaliarNaLoja' => 'Aresta im Store bewerten',
 			'sistema.rodapeVersaoBeta' => ({required Object versao}) => 'Aresta Climb v${versao} (Open Beta)',
 			'sistema.atualizeParaBaixar' => 'Aktualisiere Aresta, um wieder Topos herunterzuladen und zu synchronisieren.',
 			'sistema.atualizacaoRecomendada' => 'Update empfohlen: Eine neue Version ist verfügbar.',
