@@ -4,6 +4,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:firebase_remote_config/firebase_remote_config.dart';
 import '../../constants/constantes_rede.dart';
+import '../avaliacao_loja/armazenamento_avaliacao_loja.dart';
+import '../avaliacao_loja/resolvedor_url_loja.dart';
 import 'app_logger.dart';
 
 /// Serviço responsável por gerenciar o Firebase Remote Config de forma reativa e não-bloqueante.
@@ -74,7 +76,15 @@ class RemoteConfigService extends ChangeNotifier {
         "recommended_version": 0,
         "soft_min_version": 0,
         "hard_min_version": 0,
-        "store_url_ios": "",
+        "store_url_ios": ResolvedorUrlLoja.urlAppStoreIosPadrao,
+        "avaliacao_loja_ativa": true,
+        "avaliacao_loja_min_dias_app": 2,
+        "avaliacao_loja_min_dias_croqui": 3,
+        "avaliacao_loja_min_cadenas": 2,
+        "avaliacao_loja_cooldown_dias": 120,
+        "avaliacao_loja_cooldown_atrito_dias": 14,
+        "avaliacao_loja_silencio_manual_dias": 365,
+        "avaliacao_loja_bloquear_mesma_versao": true,
         "feedback_edge_function_url":
             NetworkConstants.kDefaultFeedbackEdgeFunctionUrl,
         "supabase_url": NetworkConstants.kDefaultSupabaseUrl,
@@ -119,30 +129,99 @@ class RemoteConfigService extends ChangeNotifier {
     }
   }
 
-  /// Retorna um valor booleano do Remote Config ou [false] em caso de erro.
+  /// Retorna um valor booleano do Remote Config ou [false] reportando falha inesperada ao Sentry.
   bool getBool(String key) {
     try {
       return _remoteConfig?.getBool(key) ?? false;
-    } catch (_) {
+    } catch (e, stackTrace) {
+      AppLogger.instance.logError(
+        '🔧 [RemoteConfig] Erro inesperado ao ler booleano "$key"',
+        error: e,
+        stackTrace: stackTrace,
+      );
       return false;
     }
   }
 
-  /// Retorna um valor inteiro do Remote Config ou `0` em caso de erro.
+  /// Retorna um valor inteiro do Remote Config ou `0` reportando falha inesperada ao Sentry.
   int getInt(String key) {
     try {
       return _remoteConfig?.getInt(key) ?? 0;
-    } catch (_) {
+    } catch (e, stackTrace) {
+      AppLogger.instance.logError(
+        '🔧 [RemoteConfig] Erro inesperado ao ler inteiro "$key"',
+        error: e,
+        stackTrace: stackTrace,
+      );
       return 0;
     }
   }
 
-  /// Retorna uma string do Remote Config ou `""` em caso de erro.
+  /// Retorna uma string do Remote Config ou `""` reportando falha inesperada ao Sentry.
   String getString(String key) {
     try {
       return _remoteConfig?.getString(key) ?? "";
-    } catch (_) {
+    } catch (e, stackTrace) {
+      AppLogger.instance.logError(
+        '🔧 [RemoteConfig] Erro inesperado ao ler texto "$key"',
+        error: e,
+        stackTrace: stackTrace,
+      );
       return "";
+    }
+  }
+
+  bool _obterBoolComPadrao(String chave, bool padrao) {
+    final rc = _remoteConfig;
+    if (rc == null) return padrao;
+    try {
+      final valor = rc.getValue(chave);
+      if (valor.source == ValueSource.valueStatic) {
+        return padrao;
+      }
+      return valor.asBool();
+    } catch (e, stackTrace) {
+      AppLogger.instance.logError(
+        '🔧 [RemoteConfig] Erro inesperado ao ler flag "$chave"',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      return padrao;
+    }
+  }
+
+  int _obterIntComPadrao(
+    String chave,
+    int padrao, {
+    int? tetoMaximo,
+  }) {
+    final rc = _remoteConfig;
+    if (rc == null) return padrao;
+    try {
+      final valor = rc.getValue(chave);
+      if (valor.source == ValueSource.valueStatic) {
+        return padrao;
+      }
+      final numero = valor.asInt();
+      if (numero <= 0) {
+        AppLogger.instance.logAviso(
+          '🔧 [RemoteConfig] Parâmetro inteiro "$chave" inválido ($numero); mantendo padrão $padrao.',
+          origem: 'remote_config',
+          acao: 'parametro_avaliacao_invalido',
+        );
+        return padrao;
+      }
+      if (tetoMaximo != null && numero > tetoMaximo) {
+        return tetoMaximo;
+      }
+      return numero;
+    } catch (e, stackTrace) {
+      AppLogger.instance.logError(
+        '🔧 [RemoteConfig] Erro inesperado ao ler parâmetro "$chave"',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      return padrao;
     }
   }
 
@@ -159,8 +238,61 @@ class RemoteConfigService extends ChangeNotifier {
   /// Versão mínima absoluta para o app funcionar (bloqueia o app com tela vermelha).
   int get hardMinVersion => getInt('hard_min_version');
 
-  /// URL personalizada para a loja de aplicativos no iOS (útil para beta fechado/TestFlight).
-  String get storeUrlIos => getString('store_url_ios');
+  /// URL oficial para a loja de aplicativos no iOS (padrão canônico da App Store,
+  /// sobrescritível remotamente apenas por domínios Apple HTTPS autorizados).
+  String get storeUrlIos {
+    final bruta = getString('store_url_ios').trim();
+    if (bruta.isEmpty) {
+      return ResolvedorUrlLoja.urlAppStoreIosPadrao;
+    }
+    final validada = ResolvedorUrlLoja.validarUrlAppStoreIos(bruta);
+    if (validada != null) {
+      return validada;
+    }
+    AppLogger.instance.logError(
+      '🔧 [RemoteConfig] store_url_ios remota rejeitada fora de domínio Apple HTTPS autorizado: $bruta',
+      stackTrace: StackTrace.current,
+    );
+    return ResolvedorUrlLoja.urlAppStoreIosPadrao;
+  }
+
+  /// Kill-switch remoto para ativar ou pausar o convite nativo de avaliação nas lojas.
+  bool get avaliacaoLojaAtiva =>
+      _obterBoolComPadrao('avaliacao_loja_ativa', true);
+
+  /// Mínimo de dias locais distintos de uso do app antes do primeiro convite nativo (teto 30).
+  int get avaliacaoLojaMinDiasApp => _obterIntComPadrao(
+    'avaliacao_loja_min_dias_app',
+    2,
+    tetoMaximo: ArmazenamentoAvaliacaoLoja.limiteDiasRetidos,
+  );
+
+  /// Mínimo de dias locais distintos abrindo croquis para elegibilidade pela trilha de croquis (teto 30).
+  int get avaliacaoLojaMinDiasCroqui => _obterIntComPadrao(
+    'avaliacao_loja_min_dias_croqui',
+    3,
+    tetoMaximo: ArmazenamentoAvaliacaoLoja.limiteDiasRetidos,
+  );
+
+  /// Mínimo de novas cadenas concluídas para elegibilidade pela trilha da caderneta.
+  int get avaliacaoLojaMinCadenas =>
+      _obterIntComPadrao('avaliacao_loja_min_cadenas', 2);
+
+  /// Intervalo mínimo em dias entre dois disparos do diálogo nativo de avaliação.
+  int get avaliacaoLojaCooldownDias =>
+      _obterIntComPadrao('avaliacao_loja_cooldown_dias', 120);
+
+  /// Pausa em dias após envio de feedback ou falha definitiva de croqui.
+  int get avaliacaoLojaCooldownAtritoDias =>
+      _obterIntComPadrao('avaliacao_loja_cooldown_atrito_dias', 14);
+
+  /// Período em dias de supressão automática após clique no atalho manual da loja.
+  int get avaliacaoLojaSilencioManualDias =>
+      _obterIntComPadrao('avaliacao_loja_silencio_manual_dias', 365);
+
+  /// Impede novo convite nativo enquanto a versão instalada for igual à última solicitada.
+  bool get avaliacaoLojaBloquearMesmaVersao =>
+      _obterBoolComPadrao('avaliacao_loja_bloquear_mesma_versao', true);
 
   /// URL do endpoint seguro de feedback do aplicativo (Edge Function Supabase).
   ///

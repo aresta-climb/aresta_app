@@ -62,11 +62,9 @@ class _AppVersionCheckerState extends State<AppVersionChecker> {
     return ListenableBuilder(
       listenable: _viewModel,
       builder: (context, _) {
-        final temUrlLoja = _viewModel.temUrlLoja;
-
         if (_viewModel.exigeBloqueioDuro) {
           return AppVersionHardBlockScreen(
-            onUpdatePressed: temUrlLoja ? _viewModel.abrirLoja : null,
+            onUpdatePressed: _viewModel.abrirLoja,
           );
         }
 
@@ -118,15 +116,14 @@ class _AppVersionCheckerState extends State<AppVersionChecker> {
                             ),
                           ),
                         ),
-                        if (temUrlLoja)
-                          TextButton(
-                            onPressed: _viewModel.abrirLoja,
-                            style: TextButton.styleFrom(
-                              foregroundColor: Colors.white,
-                              visualDensity: VisualDensity.compact,
-                            ),
-                            child: Text(context.textos.sistema.atualizar),
+                        TextButton(
+                          onPressed: _viewModel.abrirLoja,
+                          style: TextButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            visualDensity: VisualDensity.compact,
                           ),
+                          child: Text(context.textos.sistema.atualizar),
+                        ),
                       ],
                     ),
                   ),
@@ -193,31 +190,29 @@ class AppVersionHardBlockScreen extends StatelessWidget {
                   ),
                   textAlign: TextAlign.center,
                 ),
-                if (onUpdatePressed != null) ...[
-                  const SizedBox(height: 48),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 56,
-                    child: FilledButton(
-                      onPressed: onUpdatePressed,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: Colors.red.shade900,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        elevation: 0,
+                const SizedBox(height: 48),
+                SizedBox(
+                  width: double.infinity,
+                  height: 56,
+                  child: FilledButton(
+                    onPressed: onUpdatePressed,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: Colors.red.shade900,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
                       ),
-                      child: Text(
-                        context.textos.sistema.atualizarAgora,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
+                      elevation: 0,
+                    ),
+                    child: Text(
+                      context.textos.sistema.atualizarAgora,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
                   ),
-                ],
+                ),
               ],
             ),
           ),

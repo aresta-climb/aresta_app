@@ -516,6 +516,37 @@ class TelemetryService {
     ),
   );
 
+  Future<void> logAcaoAvaliacaoLoja({
+    required String acao,
+    required String plataforma,
+    String? gatilho,
+    String? trilhaAcoes,
+    int? diasUsoApp,
+    int? diasCroqui,
+    int? totalCadenas,
+    String? versaoApp,
+    String? origem,
+    bool? sucesso,
+    String? codigoErro,
+    String? motivo,
+  }) => _logEvent(
+    'acao_avaliacao_loja',
+    ConstrutorParametrosTelemetria.construirAcaoAvaliacaoLoja(
+      acao: acao,
+      plataforma: plataforma,
+      gatilho: gatilho,
+      trilhaAcoes: trilhaAcoes,
+      diasUsoApp: diasUsoApp,
+      diasCroqui: diasCroqui,
+      totalCadenas: totalCadenas,
+      versaoApp: versaoApp,
+      origem: origem,
+      sucesso: sucesso,
+      codigoErro: codigoErro,
+      motivo: motivo,
+    ),
+  );
+
   Future<void> logEvento(String nome, {Map<String, Object>? parametros}) =>
       _logEvent(nome, parametros);
 }

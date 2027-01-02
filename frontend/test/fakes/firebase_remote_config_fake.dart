@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:convert';
 import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -87,5 +88,26 @@ class FirebaseRemoteConfigFake extends Fake implements FirebaseRemoteConfig {
   String getString(String key) {
     final valor = _obterBruto(key);
     return valor is String ? valor : '';
+  }
+
+  @override
+  RemoteConfigValue getValue(String key) {
+    final erro = erroNasLeituras;
+    if (erro != null) {
+      throw erro;
+    }
+    if (valoresRemotos.containsKey(key)) {
+      return RemoteConfigValue(
+        utf8.encode('${valoresRemotos[key]}'),
+        ValueSource.valueRemote,
+      );
+    }
+    if (padroesConfigurados.containsKey(key)) {
+      return RemoteConfigValue(
+        utf8.encode('${padroesConfigurados[key]}'),
+        ValueSource.valueDefault,
+      );
+    }
+    return RemoteConfigValue(null, ValueSource.valueStatic);
   }
 }

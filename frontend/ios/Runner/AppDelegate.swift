@@ -3,6 +3,7 @@ import UIKit
 import AuthenticationServices
 import CryptoKit
 import Security
+import StoreKit
 import GoogleMaps
 #if canImport(workmanager_apple)
 import workmanager_apple
@@ -83,6 +84,62 @@ import workmanager
           iosClientId: iosClientId,
           result: result
         )
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+
+    let canalAvaliacaoLoja = FlutterMethodChannel(
+      name: "app.escalada.croquis/avaliacao_loja",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    )
+    canalAvaliacaoLoja.setMethodCallHandler { [weak self] (call, result) in
+      guard let self = self else {
+        if call.method == "estaEmAmbienteTeste" {
+          result(false)
+        } else {
+          result([
+            "status": "indisponivel",
+            "codigoErro": "delegate_indisponivel"
+          ])
+        }
+        return
+      }
+      switch call.method {
+      case "estaEmAmbienteTeste":
+#if targetEnvironment(simulator)
+        result(self.obterConfiguracaoSmokeSimulator() != nil)
+#else
+        result(false)
+#endif
+      case "solicitarAvaliacaoNativa":
+#if targetEnvironment(simulator)
+        if self.obterConfiguracaoSmokeSimulator() != nil {
+          result([
+            "status": "indisponivel",
+            "codigoErro": "ambiente_teste"
+          ])
+          return
+        }
+#endif
+        DispatchQueue.main.async {
+          guard let cenaAtiva = UIApplication.shared.connectedScenes
+            .compactMap({ $0 as? UIWindowScene })
+            .first(where: { $0.activationState == .foregroundActive }) else {
+            result([
+              "status": "indisponivel",
+              "codigoErro": "cena_indisponivel",
+              "mensagemErro": "Nenhuma UIWindowScene ativa em primeiro plano."
+            ])
+            return
+          }
+          if #available(iOS 16.0, *) {
+            AppStore.requestReview(in: cenaAtiva)
+          } else {
+            SKStoreReviewController.requestReview(in: cenaAtiva)
+          }
+          result(["status": "solicitado"])
+        }
       default:
         result(FlutterMethodNotImplemented)
       }

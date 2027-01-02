@@ -894,5 +894,33 @@ void main() {
         expect(mockLogger.recordedErrors, isEmpty);
       },
     );
+
+    test('logAcaoAvaliacaoLoja envia evento estruturado ao FirebaseAnalytics e ao GravadorBreadcrumbs', () async {
+      final analyticsFake = FirebaseAnalyticsFake();
+      TelemetryService.instance.debugAnalytics = analyticsFake;
+      GravadorBreadcrumbs.resetForTesting();
+
+      await TelemetryService.instance.logAcaoAvaliacaoLoja(
+        acao: 'solicitar_nativo',
+        plataforma: 'android',
+        gatilho: 'cadena',
+        trilhaAcoes: 'acao_croqui:abrir>salvar_cadena',
+        diasUsoApp: 3,
+        diasCroqui: 1,
+        totalCadenas: 2,
+        versaoApp: '0.7.5',
+      );
+
+      expect(analyticsFake.eventosRegistrados, contains('acao_avaliacao_loja'));
+      final params = analyticsFake.parametrosPorEvento['acao_avaliacao_loja']!;
+      expect(params['acao'], 'solicitar_nativo');
+      expect(params['plataforma'], 'android');
+      expect(params['gatilho'], 'cadena');
+      expect(params['trilha_acoes'], 'acao_croqui:abrir>salvar_cadena');
+      expect(params['dias_uso_app'], 3);
+      expect(params['dias_croqui'], 1);
+      expect(params['total_cadenas'], 2);
+      expect(params['versao_app'], '0.7.5');
+    });
   });
 }

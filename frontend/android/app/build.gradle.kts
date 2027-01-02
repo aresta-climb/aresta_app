@@ -154,6 +154,7 @@ dependencies {
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     implementation("com.google.android.gms:play-services-base:18.9.0")
     implementation("com.google.android.play:integrity:1.7.0")
+    implementation("com.google.android.play:review-ktx:2.0.2")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 

@@ -510,6 +510,43 @@ class TelemetriaServiceFake implements TelemetryService {
   }
 
   @override
+  Future<void> logAcaoAvaliacaoLoja({
+    required String acao,
+    required String plataforma,
+    String? gatilho,
+    String? trilhaAcoes,
+    int? diasUsoApp,
+    int? diasCroqui,
+    int? totalCadenas,
+    String? versaoApp,
+    String? origem,
+    bool? sucesso,
+    String? codigoErro,
+    String? motivo,
+  }) async {
+    recordedEvents.add('acao_avaliacao_loja');
+    final params = ConstrutorParametrosTelemetria.construirAcaoAvaliacaoLoja(
+      acao: acao,
+      plataforma: plataforma,
+      gatilho: gatilho,
+      trilhaAcoes: trilhaAcoes,
+      diasUsoApp: diasUsoApp,
+      diasCroqui: diasCroqui,
+      totalCadenas: totalCadenas,
+      versaoApp: versaoApp,
+      origem: origem,
+      sucesso: sucesso,
+      codigoErro: codigoErro,
+      motivo: motivo,
+    );
+    recordedParams['acao_avaliacao_loja'] = params;
+    recordedEventEntries.add({
+      'evento': 'acao_avaliacao_loja',
+      'parametros': params,
+    });
+  }
+
+  @override
   Future<void> logEvento(String nome, {Map<String, Object>? parametros}) async {
     recordedEvents.add(nome);
     if (parametros != null) {

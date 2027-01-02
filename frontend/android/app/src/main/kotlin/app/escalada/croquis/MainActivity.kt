@@ -16,13 +16,20 @@ import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
+import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.android.play.core.ktx.launchReview
+import com.google.android.play.core.ktx.requestReview
+import com.google.android.play.core.review.ReviewException
+import com.google.android.play.core.review.ReviewManagerFactory
+import com.google.android.play.core.review.model.ReviewErrorCode
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterEngineCache
 import io.flutter.plugin.common.MethodChannel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,11 +42,13 @@ import java.net.URI
 import java.net.URL
 import java.security.MessageDigest
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : FlutterActivity() {
     companion object {
         private const val CANAL_CICLO_VIDA = "app.escalada.croquis/ciclo_vida"
         private const val CANAL_AUTENTICACAO_NATIVA = "app.escalada.croquis/autenticacao_nativa"
+        private const val CANAL_AVALIACAO_LOJA = "app.escalada.croquis/avaliacao_loja"
     }
 
     private val escopoPrincipal = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -178,6 +187,21 @@ class MainActivity : FlutterActivity() {
                 }
                 "solicitarIdTokenApple" -> {
                     result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            CANAL_AVALIACAO_LOJA
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "estaEmAmbienteTeste" -> {
+                    result.success(ehAmbienteTesteAvaliacaoLoja())
+                }
+                "solicitarAvaliacaoNativa" -> {
+                    iniciarAvaliacaoNativaLoja(result)
                 }
                 else -> result.notImplemented()
             }
@@ -426,6 +450,110 @@ class MainActivity : FlutterActivity() {
                     mapOf(
                         "erroCodigo" to e.javaClass.simpleName,
                         "erroMensagem" to (e.message ?: e.javaClass.simpleName)
+                    )
+                )
+            }
+        }
+    }
+
+    private fun ehAmbienteTesteAvaliacaoLoja(): Boolean {
+        if (BuildConfig.ARESTA_SMOKE_CI) {
+            return true
+        }
+        val flagTestLab = Settings.System.getString(contentResolver, "firebase.test.lab")
+        val versaoKernel = DetectorAmbienteAutomacaoLoja.lerVersaoKernelSegura()
+        val abisSuportadas = Build.SUPPORTED_ABIS ?: emptyArray()
+        return DetectorAmbienteAutomacaoLoja.ehAmbienteAutomacaoLoja(
+            flagFirebaseTestLab = flagTestLab,
+            versaoKernel = versaoKernel,
+            abisSuportadas = abisSuportadas
+        )
+    }
+
+    private fun iniciarAvaliacaoNativaLoja(result: MethodChannel.Result) {
+        val respondeu = AtomicBoolean(false)
+        fun responder(payload: Map<String, Any?>) {
+            if (respondeu.compareAndSet(false, true)) {
+                result.success(payload)
+            }
+        }
+
+        if (ehAmbienteTesteAvaliacaoLoja()) {
+            responder(
+                mapOf(
+                    "status" to "indisponivel",
+                    "codigoErro" to "ambiente_teste"
+                )
+            )
+            return
+        }
+
+        val statusGms = try {
+            GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(this)
+        } catch (_: Exception) {
+            -1
+        }
+        if (statusGms != ConnectionResult.SUCCESS) {
+            responder(
+                mapOf(
+                    "status" to "indisponivel",
+                    "codigoErro" to "google_play_services_indisponivel",
+                    "mensagemErro" to "Google Play Services indisponivel (codigo=$statusGms)"
+                )
+            )
+            return
+        }
+
+        if (!estaPacoteHabilitado("com.android.vending")) {
+            responder(
+                mapOf(
+                    "status" to "indisponivel",
+                    "codigoErro" to "play_store_indisponivel",
+                    "mensagemErro" to "Google Play Store ausente ou desabilitada."
+                )
+            )
+            return
+        }
+
+        escopoPrincipal.launch {
+            try {
+                val gerenciador = ReviewManagerFactory.create(this@MainActivity)
+                val infoRevisao = gerenciador.requestReview()
+                gerenciador.launchReview(this@MainActivity, infoRevisao)
+                responder(mapOf("status" to "solicitado"))
+            } catch (_: CancellationException) {
+                responder(
+                    mapOf(
+                        "status" to "indisponivel",
+                        "codigoErro" to "atividade_encerrada"
+                    )
+                )
+            } catch (e: ReviewException) {
+                if (e.errorCode == ReviewErrorCode.PLAY_STORE_NOT_FOUND ||
+                    e.errorCode == ReviewErrorCode.INVALID_REQUEST
+                ) {
+                    responder(
+                        mapOf(
+                            "status" to "indisponivel",
+                            "codigoErro" to "play_store_indisponivel",
+                            "mensagemErro" to (e.message ?: "ReviewErrorCode=${e.errorCode}")
+                        )
+                    )
+                } else {
+                    responder(
+                        mapOf(
+                            "status" to "erro",
+                            "codigoErro" to "review_${e.errorCode}",
+                            "mensagemErro" to (e.message ?: "ReviewException=${e.errorCode}")
+                        )
+                    )
+                }
+            } catch (e: Exception) {
+                responder(
+                    mapOf(
+                        "status" to "erro",
+                        "codigoErro" to e.javaClass.simpleName,
+                        "mensagemErro" to (e.message ?: e.javaClass.simpleName)
                     )
                 )
             }
