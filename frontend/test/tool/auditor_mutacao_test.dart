@@ -560,5 +560,142 @@ bool validar(int x, bool ativo) {
         expect(codigoRatchetBloqueado, 1);
       },
     );
+
+    test(
+      'CLI com --orcamento-segundos avalia apenas diff, prioriza novos -> críticos -> travados, encerra sem falhar por timeout ao atingir orçamento e ainda reprova regressão detectada',
+      () async {
+        final dirTemp = Directory.systemTemp.createTempSync('aresta_orc_');
+        addTearDown(() => dirTemp.deleteSync(recursive: true));
+
+        final arqBaseline = File('${dirTemp.path}/tool/baseline_mutacao.json')
+          ..createSync(recursive: true);
+        arqBaseline.writeAsStringSync(
+          serializarBaselineMutacaoDart(
+            const BaselineMutacaoDart(
+              versao: 1,
+              pisoMinimoGlobal: 80.0,
+              scoreCriticosMinimo: 100.0,
+              modulos: <String, double>{
+                'lib/services/clima/calculadora_umidade_pico.dart': 100.0,
+                'lib/utils/travado_b.dart': 95.0,
+              },
+            ),
+          ),
+        );
+
+        // 1. Relógio determinístico avança 350s por alvo com orçamento de 600s:
+        //    avalia apenas o diff na ordem novo -> crítico -> adia travado (nunca inclui críticos não mexidos).
+        var instante = DateTime.utc(2027, 1, 2, 12, 0, 0);
+        final ordemAvaliada = <String>[];
+        final saidas = <String>[];
+        final codigoOk = await executarCliAuditorMutacaoDart(
+          <String>[
+            '--somente-modificados',
+            '--baseline',
+            'tool/baseline_mutacao.json',
+            '--min-score',
+            '80',
+            '--orcamento-segundos',
+            '600',
+            '--arquivos-modificados',
+            'frontend/lib/utils/travado_b.dart,'
+                'frontend/lib/services/clima/calculadora_umidade_pico.dart,'
+                'frontend/lib/utils/novo_z.dart',
+          ],
+          raizFrontend: dirTemp.path,
+          existeArquivo: (_) => true,
+          agora: () => instante,
+          avaliarAlvo: (alvo) async {
+            ordemAvaliada.add(alvo.arquivoFonte);
+            instante = instante.add(const Duration(seconds: 350));
+            return ResultadoMutacaoAlvoDart(
+              arquivoFonte: alvo.arquivoFonte,
+              totalMutantes: 10,
+              eliminados: 10,
+              sobreviventes: const <MutanteCodigoDart>[],
+              scorePercentual: 100.0,
+            );
+          },
+          imprimir: saidas.add,
+        );
+
+        expect(codigoOk, 0);
+        expect(
+          ordemAvaliada,
+          equals(<String>[
+            'lib/utils/novo_z.dart',
+            'lib/services/clima/calculadora_umidade_pico.dart',
+          ]),
+        );
+        expect(
+          ordemAvaliada,
+          isNot(
+            contains(
+              'lib/services/autenticacao/coordenador_exclusao_conta.dart',
+            ),
+          ),
+        );
+        final logOk = saidas.join('\n');
+        expect(logOk, contains('Orçamento de tempo'));
+        expect(logOk, contains('lib/utils/travado_b.dart'));
+
+        // 2. Regressão em módulo avaliado dentro do orçamento ainda reprova (código 1)
+        instante = DateTime.utc(2027, 1, 2, 13, 0, 0);
+        final saidasRegressao = <String>[];
+        final codigoRegressao = await executarCliAuditorMutacaoDart(
+          <String>[
+            '--somente-modificados',
+            '--baseline',
+            'tool/baseline_mutacao.json',
+            '--min-score',
+            '80',
+            '--orcamento-segundos',
+            '600',
+            '--arquivos-modificados',
+            'frontend/lib/utils/travado_b.dart,'
+                'frontend/lib/services/clima/calculadora_umidade_pico.dart,'
+                'frontend/lib/utils/novo_z.dart',
+          ],
+          raizFrontend: dirTemp.path,
+          existeArquivo: (_) => true,
+          agora: () => instante,
+          avaliarAlvo: (alvo) async {
+            instante = instante.add(const Duration(seconds: 350));
+            final score =
+                alvo.arquivoFonte ==
+                    'lib/services/clima/calculadora_umidade_pico.dart'
+                ? 80.0
+                : 100.0;
+            return ResultadoMutacaoAlvoDart(
+              arquivoFonte: alvo.arquivoFonte,
+              totalMutantes: 10,
+              eliminados: score == 100.0 ? 10 : 8,
+              sobreviventes: const <MutanteCodigoDart>[],
+              scorePercentual: score,
+            );
+          },
+          imprimir: saidasRegressao.add,
+        );
+
+        expect(codigoRegressao, 1);
+        expect(
+          saidasRegressao.join('\n'),
+          contains(
+            'Regressão de ratchet em '
+            'lib/services/clima/calculadora_umidade_pico.dart',
+          ),
+        );
+
+        // 3. Fail-Fast: orçamento <= 0 lança FormatException
+        await expectLater(
+          executarCliAuditorMutacaoDart(
+            <String>['--orcamento-segundos', '0'],
+            raizFrontend: dirTemp.path,
+            imprimir: (_) {},
+          ),
+          throwsFormatException,
+        );
+      },
+    );
   });
 }

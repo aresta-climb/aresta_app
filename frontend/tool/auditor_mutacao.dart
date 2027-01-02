@@ -625,7 +625,7 @@ Future<List<String>> _listarArquivosModificadosGitPadrao(
 ) async {
   final resultado = await Process.run(
     'git',
-    <String>['diff', '--name-only', '$baseSha...HEAD'],
+    <String>['diff', '--name-only', '--diff-filter=ACMR', '$baseSha...HEAD'],
     workingDirectory: raizFrontend,
   );
   if (resultado.exitCode != 0) {
@@ -732,6 +732,7 @@ Future<int> executarCliAuditorMutacaoDart(
   Future<String?> Function(String refGit)? lerBaselineGit,
   Future<ResultadoMutacaoAlvoDart> Function(AlvoMutacaoDart alvo)? avaliarAlvo,
   void Function(String mensagem)? imprimir,
+  DateTime Function()? agora,
   String? raizFrontend,
 }) async {
   var minScore = 80.0;
@@ -743,6 +744,7 @@ Future<int> executarCliAuditorMutacaoDart(
   var refRatchetGit = '';
   var limiteMutantesPorArquivo = 30;
   int? maxAlvosDiff;
+  int? orcamentoSegundos;
   final arquivosModificadosCli = <String>[];
 
   for (var i = 0; i < args.length; i++) {
@@ -764,6 +766,14 @@ Future<int> executarCliAuditorMutacaoDart(
       limiteMutantesPorArquivo = int.parse(args[++i]);
     } else if (args[i] == '--max-alvos-diff' && i + 1 < args.length) {
       maxAlvosDiff = int.parse(args[++i]);
+    } else if (args[i] == '--orcamento-segundos' && i + 1 < args.length) {
+      final valor = int.parse(args[++i]);
+      if (valor <= 0) {
+        throw const FormatException(
+          'Valor de --orcamento-segundos deve ser maior que zero.',
+        );
+      }
+      orcamentoSegundos = valor;
     } else if (args[i] == '--arquivos-modificados' && i + 1 < args.length) {
       for (final item in args[++i].split(',')) {
         if (item.trim().isNotEmpty) arquivosModificadosCli.add(item.trim());
@@ -847,11 +857,43 @@ Future<int> executarCliAuditorMutacaoDart(
     alvosEfetivos.addAll(alvosDiff);
   }
 
+  final arquivoBaseline = caminhoBaseline.isNotEmpty
+      ? File('$raiz/$caminhoBaseline')
+      : null;
+  final baselineCarregado = arquivoBaseline == null
+      ? null
+      : (arquivoBaseline.existsSync()
+            ? carregarBaselineMutacaoDart(arquivoBaseline.readAsStringSync())
+            : BaselineMutacaoDart(
+                versao: 1,
+                pisoMinimoGlobal: minScore,
+                scoreCriticosMinimo: 0.0,
+                modulos: const <String, double>{},
+              ));
+
   final alvosFiltrados = filtroAlvo.isEmpty
-      ? alvosEfetivos
+      ? List<AlvoMutacaoDart>.of(alvosEfetivos)
       : alvosEfetivos
             .where((a) => a.arquivoFonte.contains(filtroAlvo))
             .toList();
+
+  if (somenteModificados || orcamentoSegundos != null) {
+    final conjuntoCriticos = alvosCriticos.map((a) => a.arquivoFonte).toSet();
+    int prioridadeAlvo(AlvoMutacaoDart alvo) {
+      final travadoNoBaseline =
+          baselineCarregado != null &&
+          baselineCarregado.modulos.containsKey(alvo.arquivoFonte);
+      if (!travadoNoBaseline) return 0;
+      if (conjuntoCriticos.contains(alvo.arquivoFonte)) return 1;
+      return 2;
+    }
+
+    alvosFiltrados.sort((a, b) {
+      final cmpPrio = prioridadeAlvo(a).compareTo(prioridadeAlvo(b));
+      if (cmpPrio != 0) return cmpPrio;
+      return a.arquivoFonte.compareTo(b.arquivoFonte);
+    });
+  }
 
   if (alvosFiltrados.isEmpty) {
     escrever(
@@ -870,8 +912,18 @@ Future<int> executarCliAuditorMutacaoDart(
         executarTeste: (teste) => _executarFlutterTestPadrao(teste, raiz),
       );
 
+  final relogio = agora ?? DateTime.now;
+  final inicioAuditoria = relogio();
+  final alvosAdiados = <AlvoMutacaoDart>[];
   final resultados = <ResultadoMutacaoAlvoDart>[];
   for (var i = 0; i < alvosFiltrados.length; i++) {
+    if (i > 0 && orcamentoSegundos != null) {
+      final decorridoSegundos = relogio().difference(inicioAuditoria).inSeconds;
+      if (decorridoSegundos >= orcamentoSegundos) {
+        alvosAdiados.addAll(alvosFiltrados.sublist(i));
+        break;
+      }
+    }
     final alvo = alvosFiltrados[i];
     final res = await avaliador(alvo);
     resultados.add(res);
@@ -885,21 +937,21 @@ Future<int> executarCliAuditorMutacaoDart(
     }
   }
 
+  if (alvosAdiados.isNotEmpty) {
+    escrever(
+      '[Auditoria Mutação App] Orçamento de tempo (${orcamentoSegundos}s) '
+      'atingido após ${resultados.length}/${alvosFiltrados.length} módulos; '
+      '${alvosAdiados.length} módulo(s) adiado(s) para a auditoria diária na '
+      'main: ${alvosAdiados.map((a) => a.arquivoFonte).join(', ')}',
+    );
+  }
+
   escrever(formatarRelatorioMutacaoDart(resultados, minScore));
 
-  if (caminhoBaseline.isNotEmpty) {
-    final arquivoBaseline = File('$raiz/$caminhoBaseline');
-    final baseline = arquivoBaseline.existsSync()
-        ? carregarBaselineMutacaoDart(arquivoBaseline.readAsStringSync())
-        : BaselineMutacaoDart(
-            versao: 1,
-            pisoMinimoGlobal: minScore,
-            scoreCriticosMinimo: 0.0,
-            modulos: const <String, double>{},
-          );
+  if (arquivoBaseline != null && baselineCarregado != null) {
     final avaliacao = avaliarRatchetMutacaoDart(
       resultados: resultados,
-      baseline: baseline,
+      baseline: baselineCarregado,
       minScore: minScore,
       alvosCriticos: alvosCriticos,
       validarCriticos: !somenteModificados && filtroAlvo.isEmpty,
