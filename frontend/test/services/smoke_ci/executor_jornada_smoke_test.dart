@@ -417,6 +417,7 @@ void main() {
         'bolha_alerta_mapa_interativo_confirmada_ui',
         'meu_alerta_excluido_caderneta_ui',
         'crud_cadena_caderneta_ui',
+        'meus_croquis_espaco_ordenacao_selecao_ui',
         'agendamento_exclusao_e_ocultacao_ui',
         'sair_conta_offline_portao_carencia_ui',
         'portao_carencia_persistido_offline_ui',

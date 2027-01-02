@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
+import 'package:fixnum/fixnum.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/clima.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/clima_dinamico.dart';
 import 'package:frontend/aresta_api/openapi/generated/dart/identidade_perfil.dart';
@@ -501,7 +502,10 @@ class ServidorSmokeCi {
       ..precomputados = (PrecomputadosResumoCroqui()
         ..totalSetores = 1
         ..totalEscaladas = 1
-        ..totalEsportivas = 1);
+        ..totalEsportivas = 1
+        ..tamanhoDownloadBytes = Int64(
+          bytesCroqui.length + bytesPngMapaSmoke.length,
+        ));
 
     final indice = Indice()..croquis.add(resumo);
     final previsao = PrevisaoPicoDetalhada(

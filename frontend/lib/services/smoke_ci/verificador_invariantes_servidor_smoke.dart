@@ -290,6 +290,12 @@ abstract final class VerificadorInvariantesServidorSmoke {
     await pilotoUi.aguardarAusenciaPorKey('item_meu_alerta_altFaunaSmk001');
     await pilotoUi.bombarDurante(const Duration(milliseconds: 450));
     await pilotoUi.aguardarElementoPorKey('item_menu_dados_privacidade');
+    await validarGestaoMeusCroquisUi(
+      idCroquiSmoke: idCroquiSmoke,
+      datasetRepo: datasetRepo,
+      pilotoUi: pilotoUi,
+      etapas: etapas,
+    );
     exigirInvariante(
       !pilotoUi.existeElementoVisivelPorKey('item_menu_excluir_conta'),
       'Botão Excluir conta não deve aparecer diretamente no menu principal do Hub.',
@@ -428,5 +434,48 @@ abstract final class VerificadorInvariantesServidorSmoke {
     );
     etapas.add('cancelamento_exclusao_restaurado_ui');
     etapas.add('caderneta_alertas_refresh_e_exclusao_ui');
+  }
+
+  /// Valida na UI real da tela *Meus Croquis* o resumo de espaço ocupado, o selo de tamanho
+  /// real do croqui baixado, a alternância dos modos de ordenação e a entrada/cancelamento
+  /// do modo de seleção múltipla pelo 1º Voltar sem apagar o guia salvo (PMA-0063).
+  static Future<void> validarGestaoMeusCroquisUi({
+    required String idCroquiSmoke,
+    required DatasetRepository datasetRepo,
+    required PilotoArvoreUiSmoke pilotoUi,
+    required List<String> etapas,
+  }) async {
+    await pilotoUi.aguardarElementoPorKey('item_menu_meus_croquis_offline');
+    await pilotoUi.tocarPorKey('item_menu_meus_croquis_offline');
+    await pilotoUi.aguardarElementoPorKey('resumo_armazenamento_meus_croquis');
+    await pilotoUi.aguardarElementoPorKey('selo_tamanho_croqui_$idCroquiSmoke');
+
+    await pilotoUi.tocarPorKey('chip_ordenacao_meus_croquis_maiorTamanho');
+    await pilotoUi.bombarDurante(const Duration(milliseconds: 120));
+    await pilotoUi.tocarPorKey('chip_ordenacao_meus_croquis_alfabetica');
+    await pilotoUi.bombarDurante(const Duration(milliseconds: 120));
+    await pilotoUi.tocarPorKey('chip_ordenacao_meus_croquis_recentes');
+    await pilotoUi.bombarDurante(const Duration(milliseconds: 120));
+
+    await pilotoUi.tocarPorKey('btn_selecionar_meus_croquis');
+    await pilotoUi.aguardarElementoPorKey('barra_exclusao_lote_meus_croquis');
+
+    // 1º Voltar: cancela apenas o modo de seleção mantendo MeusCroquisPage visível.
+    await pilotoUi.tocarPorKey('btn_voltar_meus_croquis');
+    await pilotoUi.aguardarAusenciaPorKey('barra_exclusao_lote_meus_croquis');
+    exigirInvariante(
+      pilotoUi.existeElementoVisivelPorKey('resumo_armazenamento_meus_croquis'),
+      'Primeiro Voltar em MeusCroquisPage deve apenas cancelar o modo de seleção mantendo a página aberta.',
+    );
+
+    // 2º Voltar: desempilha MeusCroquisPage retornando ao Hub de Perfil com o croqui intacto em disco.
+    await pilotoUi.tocarPorKey('btn_voltar_meus_croquis');
+    await pilotoUi.aguardarAusenciaPorKey('resumo_armazenamento_meus_croquis');
+    await pilotoUi.aguardarElementoPorKey('item_menu_dados_privacidade');
+    exigirInvariante(
+      datasetRepo.isPicoDownloaded(idCroquiSmoke),
+      'Inspeção de MeusCroquisPage no smoke não deve remover o croqui salvo offline.',
+    );
+    etapas.add('meus_croquis_espaco_ordenacao_selecao_ui');
   }
 }
