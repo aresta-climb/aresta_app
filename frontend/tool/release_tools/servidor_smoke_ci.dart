@@ -39,11 +39,14 @@ class _EstadoContaSmoke {
 
 /// Micro-servidor HTTP local vinculado exclusivamente ao loopback (`127.0.0.1`)
 /// para orquestrar OTP, OIDC `id_token` com `nonce` SHA-256, Refresh Token, Supabase PostgREST (`perfis`,
-/// `cadenas`, `interacoes_comunidade`), catálogo Protobuf v5, índice dinâmico (`previsao.binarypb` e
-/// `comunidade.binarypb`) e coleta de evidências do Smoke Test no CI.
+/// `cadenas`, `interacoes_comunidade`), catálogo Protobuf v5, índice dinâmico (shard de consenso ONNX
+/// `v2/consenso/shards/s00.binarypb` e `comunidade.binarypb`) e coleta de evidências do Smoke Test no CI.
 class ServidorSmokeCi {
   /// Identificador determinístico do croqui Protobuf servido localmente durante o smoke test.
   static const String idCroquiSmoke = 'serra_smoke_ci';
+
+  /// UID determinístico de 14 caracteres Base62 do croqui de smoke.
+  static const String uidCroquiSmoke = 'crqSmokeCi0001';
 
   /// UID determinístico de 14 caracteres Base62 da via esportiva do croqui de smoke.
   static const String uidEscaladaSmoke = 'viaSmokeCi0001';
@@ -87,9 +90,9 @@ class ServidorSmokeCi {
       'croquis/serra_smoke_ci/compilado.binarypb';
   static const String _caminhoRelativoImagemMapa =
       'croquis/serra_smoke_ci/$caminhoImagemMapaSmoke';
-  static final String _caminhoRelativoPrevisao = rotaObterPrevisaoPico
+  static final String _caminhoRelativoShard = rotaObterShardConsensoBinarypb
       .replaceFirst(RegExp(r'^/+'), '')
-      .replaceAll('{pico_id}', idCroquiSmoke);
+      .replaceAll('{shard_id}', 's00');
   static final String _caminhoRelativoComunidade = rotaObterComunidadePico
       .replaceFirst(RegExp(r'^/+'), '')
       .replaceAll('{pico_id}', idCroquiSmoke);
@@ -105,8 +108,8 @@ class ServidorSmokeCi {
 
   final Uint8List _bytesCroqui;
   final Uint8List _bytesIndice;
-  final Uint8List _bytesPrevisaoSmoke;
-  final String _checksumPrevisaoSmoke;
+  final Uint8List _bytesShardSmoke;
+  final String _checksumShardSmoke;
 
   final Completer<Map<String, dynamic>> _completerRelatorio =
       Completer<Map<String, dynamic>>();
@@ -150,8 +153,8 @@ class ServidorSmokeCi {
     this.tokenEsperado,
     this._bytesCroqui,
     this._bytesIndice,
-    this._bytesPrevisaoSmoke,
-    this._checksumPrevisaoSmoke, {
+    this._bytesShardSmoke,
+    this._checksumShardSmoke, {
     this.atrasoUploadAvatar = Duration.zero,
   }) {
     _interacoesComunidade.addAll(<Map<String, dynamic>>[
@@ -390,11 +393,6 @@ class ServidorSmokeCi {
     }
 
     final arquivosDinamicos = <ArtefatoDinamicoPico>[
-      ArtefatoDinamicoPico(
-        tipo: TipoArtefatoDinamico_Enum.PREVISAO,
-        caminhoRelativo: _caminhoRelativoPrevisao,
-        checksumSha256: _checksumPrevisaoSmoke,
-      ),
       if (_checksumComunidadeSmokeCache != null)
         ArtefatoDinamicoPico(
           tipo: TipoArtefatoDinamico_Enum.COMUNIDADE,
@@ -405,6 +403,32 @@ class ServidorSmokeCi {
 
     final indiceDinamico = IndiceDinamico(
       geradoEm: _comunidadeGeradaEmUtc.toIso8601String(),
+      consensoGeradoEm: '2026-12-19T14:00:00Z',
+      consensoDataInicialLocal: '2026-12-19',
+      consensoDegradado: false,
+      shardsConsenso: [
+        MetadadoShardConsenso(
+          shardId: 0,
+          caminhoRelativoVersionado: '$_caminhoRelativoShard?v=$_checksumShardSmoke',
+        ),
+      ],
+      consensosPicos: [
+        ResumoConsensoPicoMapa(
+          croquiUid: uidCroquiSmoke,
+          shardId: 0,
+          chuvaPassada24hMm: 0.4,
+          chuvaPassada72hMm: 1.2,
+          dias: [
+            ResumoDiaConsensoMapa(
+              probChuva2mm: 0.08,
+              chuvaMm: 0.2,
+              probRaio25kmN2: 0.12,
+              tempMinC: 18.0,
+              tempMaxC: 26.5,
+            ),
+          ],
+        ),
+      ],
       resumosPicos: [
         ResumoDinamicoPico(
           picoId: idCroquiSmoke,
@@ -481,7 +505,7 @@ class ServidorSmokeCi {
     final checksumMapa = sha256.convert(bytesPngMapaSmoke).toString();
     final croqui = Croqui()
       ..id = idCroquiSmoke
-      ..uid = 'crqSmokeCi0001'
+      ..uid = uidCroquiSmoke
       ..nome = 'Serra do Smoke'
       ..arquivosExternos.add(
         ArquivoExterno()
@@ -495,6 +519,7 @@ class ServidorSmokeCi {
 
     final resumo = ResumoCroqui()
       ..id = idCroquiSmoke
+      ..croquiUid = uidCroquiSmoke
       ..nome = 'Serra do Smoke'
       ..caminhoRelativo = _caminhoRelativoCroqui
       ..checksumSha256Croqui = checksumCroqui
@@ -504,28 +529,43 @@ class ServidorSmokeCi {
         ..totalEsportivas = 1);
 
     final indice = Indice()..croquis.add(resumo);
-    final previsao = PrevisaoPicoDetalhada(
-      picoId: idCroquiSmoke,
+    final shardConsenso = ShardConsensoClima(
+      shardId: 0,
       geradoEm: '2026-12-19T14:00:00Z',
-      series: [
-        SeriePrevisaoFonte(
-          fonteId: 'open_meteo_ecmwf',
-          nomeFonte: 'ECMWF IFS',
-          coletadoEm: '2026-12-19T14:00:00Z',
-          rodadaModeloUtc: '2026-12-19T12:00:00Z',
-          inicioUtc: '2026-12-19T12:00:00Z',
-          passoHoras: 1,
-          horizonteHoras: 24,
-          resolucaoNativaHoras: 1,
-          tempC: [23.5, 22.0],
-          chuvaMm: [0.0, 0.2],
-          codigoWmo: [0, 1],
+      incluiWeathernext3: true,
+      versaoModelos: 'smoke_onnx_v2',
+      picos: [
+        ConsensoClimaPico(
+          croquiUid: uidCroquiSmoke,
+          geradoEm: '2026-12-19T14:00:00Z',
+          chuvaPassada24hMm: 0.4,
+          chuvaPassada48hMm: 1.2,
+          chuvaPassada72hMm: 1.2,
+          chuvaPassada120hMm: 3.5,
+          chuvaFutura24h: [
+            DiaChuvaConsenso24h(
+              dataLocal: '2026-12-19',
+              mmEsperado: 0.2,
+              mmP90: 0.8,
+              prob0p2mm: 0.25,
+              prob2mm: 0.08,
+              prob10mm: 0.01,
+            ),
+          ],
+          raiosDiurnos: [
+            ResumoRaiosDiurno(
+              dataLocal: '2026-12-19',
+              probRaio25kmN2: 0.12,
+              probRaio15kmN2: 0.05,
+              probTempestade25kmN10: 0.02,
+            ),
+          ],
         ),
       ],
     );
-    final bytesPrevisao = Uint8List.fromList(previsao.writeToBuffer());
-    final checksumPrevisao = sha256.convert(bytesPrevisao).toString();
-    return (bytesCroqui, indice.writeToBuffer(), bytesPrevisao, checksumPrevisao);
+    final bytesShard = Uint8List.fromList(shardConsenso.writeToBuffer());
+    final checksumShard = sha256.convert(bytesShard).toString();
+    return (bytesCroqui, indice.writeToBuffer(), bytesShard, checksumShard);
   }
 
   /// Inicia o servidor em `127.0.0.1` (porta `0` efêmera por padrão).
@@ -538,15 +578,15 @@ class ServidorSmokeCi {
       InternetAddress.loopbackIPv4,
       porta,
     );
-    final (bytesCroqui, bytesIndice, bytesPrevisao, checksumPrevisao) =
+    final (bytesCroqui, bytesIndice, bytesShard, checksumShard) =
         _gerarArtefatosProtobufSmoke();
     final instancia = ServidorSmokeCi._(
       httpServer,
       tokenEsperado.trim(),
       bytesCroqui,
       bytesIndice,
-      bytesPrevisao,
-      checksumPrevisao,
+      bytesShard,
+      checksumShard,
       atrasoUploadAvatar: atrasoUploadAvatar,
     );
     httpServer.listen(instancia._tratarRequisicao);
@@ -857,11 +897,16 @@ class ServidorSmokeCi {
         return;
       }
 
-      if (req.method == 'GET' && caminho == '/$_caminhoRelativoPrevisao') {
+      if (req.method == 'GET' && caminho == '/$_caminhoRelativoShard') {
         await req.drain<void>();
+        if (req.uri.queryParameters['v'] != _checksumShardSmoke) {
+          req.response.statusCode = HttpStatus.badRequest;
+          await req.response.close();
+          return;
+        }
         req.response.statusCode = HttpStatus.ok;
         req.response.headers.set('content-type', 'application/x-protobuf');
-        req.response.add(_bytesPrevisaoSmoke);
+        req.response.add(_bytesShardSmoke);
         await req.response.close();
         return;
       }

@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../aresta_api/openapi/generated/dart/clima_dinamico.dart';
 import '../../aresta_api/proto/generated/dinamico.pb.dart';
 import '../../constants/constantes_rede.dart';
+import '../clima/decodificador_comunidade_dinamica.dart';
 import '../clima/decodificador_indice_dinamico.dart';
 import '../firebase/app_logger.dart';
 import 'armazem_artefato_sha256.dart';
@@ -65,6 +66,8 @@ class SyncDinamicoService extends ChangeNotifier
   IndiceDinamico? _indiceAtual;
   String? _etagAtual;
   Map<String, ResumoDinamicoPico> _resumosPorPico = const {};
+  Map<int, MetadadoShardConsenso> _shardsConsensoPorId = const {};
+  Map<String, ResumoConsensoPicoMapa> _consensosPorUid = const {};
   DateTime? _ultimaSincronizacaoEm;
   DateTime? _proximaTentativaAposFalhaEm;
   bool _ultimaFalhaFoiConectividade = false;
@@ -86,6 +89,7 @@ class SyncDinamicoService extends ChangeNotifier
     DateTime Function()? relogio,
     Duration intervaloSincronizacao = intervaloPadrao,
     Future<bool> Function()? redeDesabilitada,
+    FutureOr<String?> Function(String picoId)? resolverCroquiUidPorPicoId,
   }) : _uriBase = uriBase ?? Uri.parse(NetworkConstants.urlPadraoClimaDinamico),
        _buscadorIndice = buscadorIndice ?? BuscadorIndiceEtag(),
        _storage = storage ?? const SyncStorage(),
@@ -101,6 +105,7 @@ class SyncDinamicoService extends ChangeNotifier
       obterDiretorioDocumentos: _obterDiretorioDocumentos,
       obterDiretorioTemporario:
           obterDiretorioTemporario ?? getTemporaryDirectory,
+      resolverCroquiUidPorPicoId: resolverCroquiUidPorPicoId,
     );
   }
 
@@ -108,6 +113,9 @@ class SyncDinamicoService extends ChangeNotifier
   IndiceDinamico? get indiceAtual => _indiceAtual;
   String? get etagAtual => _etagAtual;
   Map<String, ResumoDinamicoPico> get resumosPorPico => _resumosPorPico;
+  Map<int, MetadadoShardConsenso> get shardsConsensoPorId =>
+      _shardsConsensoPorId;
+  Map<String, ResumoConsensoPicoMapa> get consensosPorUid => _consensosPorUid;
   DateTime? get ultimaSincronizacaoEm => _ultimaSincronizacaoEm;
   bool get sincronizando => _sincronizacaoEmVoo != null;
   Uri get uriBase => _uriBase;
@@ -306,7 +314,10 @@ class SyncDinamicoService extends ChangeNotifier
             await _storage.deleteETag(caminhoEtag);
           }
           _definirIndiceAtual(indice, etag: novoEtag);
-          _gerenciadorArtefatos.invalidarCacheRamObsoleto(_resumosPorPico);
+          _gerenciadorArtefatos.invalidarCacheRamObsoleto(
+            _resumosPorPico,
+            shardsConsensoPorId: _shardsConsensoPorId,
+          );
           _notificarSeAtivo();
           indiceAtualizado = true;
         } catch (e, stackTrace) {
@@ -330,6 +341,8 @@ class SyncDinamicoService extends ChangeNotifier
     final lote = await _gerenciadorArtefatos.sincronizarArtefatosPicosOficiais(
       indiceAtual: _indiceAtual,
       resumosPorPico: _resumosPorPico,
+      shardsConsensoPorId: _shardsConsensoPorId,
+      consensosPorUid: _consensosPorUid,
     );
     return (
       resultado: ResultadoSyncDinamico(
@@ -343,7 +356,10 @@ class SyncDinamicoService extends ChangeNotifier
     );
   }
 
-  Future<bool> garantirArtefatosOfflinePico(String picoId) async {
+  Future<bool> garantirArtefatosOfflinePico(
+    String picoId, {
+    String? croquiUid,
+  }) async {
     DecodificadorIndiceDinamico.validarPicoId(picoId);
     await inicializar();
     if (_indiceAtual == null) {
@@ -352,13 +368,21 @@ class SyncDinamicoService extends ChangeNotifier
     if (_indiceAtual == null) return false;
     return _gerenciadorArtefatos.garantirArtefatosOfflinePico(
       picoId: picoId,
+      croquiUid: croquiUid,
       resumosPorPico: _resumosPorPico,
+      shardsConsensoPorId: _shardsConsensoPorId,
+      consensosPorUid: _consensosPorUid,
     );
   }
 
   Future<void> removerArtefatosOfflinePico(String picoId) async {
     DecodificadorIndiceDinamico.validarPicoId(picoId);
-    await _gerenciadorArtefatos.removerArtefatosOfflinePico(picoId);
+    await inicializar();
+    await _gerenciadorArtefatos.removerArtefatosOfflinePico(
+      picoId,
+      indiceAtual: _indiceAtual,
+      consensosPorUid: _consensosPorUid,
+    );
   }
 
   Future<ResultadoLeituraArtefato?> obterArtefatoPico(
@@ -384,13 +408,19 @@ class SyncDinamicoService extends ChangeNotifier
     );
   }
 
-  Future<PrevisaoPicoDetalhada?> obterPrevisaoPico(String picoId) async {
-    DecodificadorIndiceDinamico.validarPicoId(picoId);
+  /// Lê e decodifica o [ConsensoClimaPico] do pico identificado por [croquiUid] (NanoID 14c)
+  /// na hierarquia de 4 camadas (`RAM -> offline -> temp_cache -> CDN -> salva-vidas`).
+  Future<ConsensoClimaPico?> obterConsensoPico(String croquiUid) async {
+    DecodificadorComunidadeDinamica.validarUidNanoId(
+      croquiUid,
+      'obterConsensoPico.croquiUid',
+    );
     await inicializar();
-    return _gerenciadorArtefatos.obterPrevisaoPico(
-      picoId: picoId,
+    return _gerenciadorArtefatos.obterConsensoPico(
+      croquiUid: croquiUid,
       indiceAtual: _indiceAtual,
-      resumosPorPico: _resumosPorPico,
+      shardsConsensoPorId: _shardsConsensoPorId,
+      consensosPorUid: _consensosPorUid,
     );
   }
 
@@ -453,6 +483,13 @@ class SyncDinamicoService extends ChangeNotifier
     _etagAtual = etag;
     _resumosPorPico = Map<String, ResumoDinamicoPico>.unmodifiable({
       for (final resumo in indice.resumosPicos) resumo.picoId: resumo,
+    });
+    _shardsConsensoPorId = Map<int, MetadadoShardConsenso>.unmodifiable({
+      for (final shard in indice.shardsConsenso) shard.shardId: shard,
+    });
+    _consensosPorUid = Map<String, ResumoConsensoPicoMapa>.unmodifiable({
+      for (final consenso in indice.consensosPicos)
+        consenso.croquiUid: consenso,
     });
   }
 

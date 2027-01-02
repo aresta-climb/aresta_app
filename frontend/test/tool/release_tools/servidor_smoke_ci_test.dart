@@ -862,30 +862,47 @@ void main() {
         expect(indiceDinamico.resumosPicos, hasLength(1));
         final resumoDin = indiceDinamico.resumosPicos.single;
         expect(resumoDin.picoId, equals(ServidorSmokeCi.idCroquiSmoke));
-        expect(resumoDin.arquivos, hasLength(2));
-        final artefatoPrev = resumoDin.arquivos.firstWhere(
-          (a) => a.tipo == TipoArtefatoDinamico_Enum.PREVISAO,
-        );
+        expect(resumoDin.arquivos, hasLength(1));
         final artefatoCom = resumoDin.arquivos.firstWhere(
           (a) => a.tipo == TipoArtefatoDinamico_Enum.COMUNIDADE,
         );
-
-        final reqPrevisao = await client.getUrl(
-          servidor.uriLocalHost.replace(path: '/${artefatoPrev.caminhoRelativo}'),
+        expect(indiceDinamico.shardsConsenso, hasLength(1));
+        expect(indiceDinamico.consensosPicos, hasLength(1));
+        expect(
+          indiceDinamico.consensosPicos.single.croquiUid,
+          equals(ServidorSmokeCi.uidCroquiSmoke),
         );
-        final respPrevisao = await reqPrevisao.close();
-        expect(respPrevisao.statusCode, 200);
-        final bytesPrevisao = await respPrevisao.fold<List<int>>(
+        final shardMeta = indiceDinamico.shardsConsenso.single;
+        final uriShard = servidor.uriLocalHost.resolve(
+          shardMeta.caminhoRelativoVersionado,
+        );
+        final shaEsperadoShard = uriShard.queryParameters['v']!;
+
+        final reqShardSemV = await client.getUrl(
+          servidor.uriLocalHost.replace(path: uriShard.path),
+        );
+        final respShardSemV = await reqShardSemV.close();
+        await respShardSemV.drain<void>();
+        expect(respShardSemV.statusCode, 400);
+
+        final reqShard = await client.getUrl(uriShard);
+        final respShard = await reqShard.close();
+        expect(respShard.statusCode, 200);
+        final bytesShard = await respShard.fold<List<int>>(
           <int>[],
           (acc, c) => acc..addAll(c),
         );
         expect(
-          sha256.convert(bytesPrevisao).toString(),
-          equals(artefatoPrev.checksumSha256),
+          sha256.convert(bytesShard).toString(),
+          equals(shaEsperadoShard),
         );
-        final previsao = PrevisaoPicoDetalhada.fromBuffer(bytesPrevisao);
-        expect(previsao.picoId, equals(ServidorSmokeCi.idCroquiSmoke));
-        expect(previsao.series, isNotEmpty);
+        final shardConsenso = ShardConsensoClima.fromBuffer(bytesShard);
+        expect(shardConsenso.shardId, equals(0));
+        expect(
+          shardConsenso.picos.single.croquiUid,
+          equals(ServidorSmokeCi.uidCroquiSmoke),
+        );
+        expect(shardConsenso.picos.single.chuvaFutura24h, isNotEmpty);
 
         final reqCom = await client.getUrl(
           servidor.uriLocalHost.replace(path: '/${artefatoCom.caminhoRelativo}'),

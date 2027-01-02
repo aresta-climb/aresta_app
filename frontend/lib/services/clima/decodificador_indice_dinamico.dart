@@ -8,7 +8,7 @@ import '../../aresta_api/proto/generated/dinamico.pb.dart';
 import '../../data/modelos/modelos_clima_pico.dart';
 import '../../utils/gerador_uid.dart' as gerador_uid;
 import 'decodificador_comunidade_dinamica.dart';
-import 'decodificador_previsao_dinamica.dart';
+import 'decodificador_consenso_climatico.dart';
 
 /// Utilitários de acesso sobre [ResumoDinamicoPico] validado pelo [DecodificadorIndiceDinamico].
 extension ResumoDinamicoPicoExtensao on ResumoDinamicoPico {
@@ -22,7 +22,7 @@ extension ResumoDinamicoPicoExtensao on ResumoDinamicoPico {
 }
 
 /// Decodificador e validador canônico de `IndiceDinamico` (`v1/indice.binarypb`),
-/// `PrevisaoPicoDetalhada` (`v1/picos/{pico_id}/previsao.binarypb`) e
+/// `ShardConsensoClima` (`v2/consenso/shards/sXX.binarypb`) e
 /// `ComunidadePico` (`v1/picos/{pico_id}/comunidade.binarypb`) com validação Fail-Fast.
 ///
 /// Delega a desserialização Protobuf e as checagens de contrato, unicidade e segurança para
@@ -138,6 +138,7 @@ abstract final class DecodificadorIndiceDinamico {
       etagIndiceDinamico: etagIndiceDinamico,
     );
     _validarENormalizarResumosPicos(indice);
+    _validarConsensoRaizIndice(indice);
     return (indice: indice, snapshot: snapshot);
   }
 
@@ -200,14 +201,14 @@ abstract final class DecodificadorIndiceDinamico {
     );
   }
 
-  /// Decodifica e valida `PrevisaoPicoDetalhada` em segundo plano via [Isolate.run].
-  static Future<PrevisaoPicoDetalhada> decodificarPrevisaoEmSegundoPlano(
+  /// Decodifica e valida `ShardConsensoClima` em segundo plano via [Isolate.run].
+  static Future<ShardConsensoClima> decodificarShardConsensoEmSegundoPlano(
     Uint8List bytes,
-  ) => DecodificadorPrevisaoDinamica.decodificarEmSegundoPlano(bytes);
+  ) => DecodificadorConsensoClimatico.decodificarShardEmSegundoPlano(bytes);
 
-  /// Executa desserialização Protobuf e validação estrita Fail-Fast de `PrevisaoPicoDetalhada`.
-  static PrevisaoPicoDetalhada decodificarPrevisaoSincrono(Uint8List bytes) =>
-      DecodificadorPrevisaoDinamica.decodificarSincrono(bytes);
+  /// Executa desserialização Protobuf e validação estrita Fail-Fast de `ShardConsensoClima`.
+  static ShardConsensoClima decodificarShardConsensoSincrono(Uint8List bytes) =>
+      DecodificadorConsensoClimatico.decodificarShardSincrono(bytes);
 
   /// Decodifica e valida `ComunidadePico` em segundo plano via [Isolate.run].
   static Future<ComunidadePico> decodificarComunidadeEmSegundoPlano(
@@ -238,11 +239,8 @@ abstract final class DecodificadorIndiceDinamico {
           'alerta_inmet_maximo INDEFINIDO em ResumoDinamicoPico.',
         );
       }
-      for (final dia in resumo.diasPrevisao) {
-        DecodificadorPrevisaoDinamica.validarResumoDiaPrevisao(
-          dia,
-          picoId: resumo.picoId,
-        );
+      for (final alerta in resumo.alertasInmet) {
+        _validarAlertaInmet(alerta, picoId: resumo.picoId);
       }
 
       final arquivosValidos = <ArtefatoDinamicoPico>[];
@@ -286,6 +284,78 @@ abstract final class DecodificadorIndiceDinamico {
         resumo.arquivos
           ..clear()
           ..addAll(arquivosValidos);
+      }
+    }
+  }
+
+  static void _validarAlertaInmet(
+    AlertaOficialInmet alerta, {
+    required String picoId,
+  }) {
+    if (alerta.idAviso.isEmpty ||
+        alerta.evento.isEmpty ||
+        alerta.nivel == NivelAlertaInmet_Enum.INDEFINIDO) {
+      throw FormatException(
+        'Campos obrigatórios ou nível inválidos em AlertaOficialInmet '
+        '[pico=$picoId].',
+      );
+    }
+    for (final ts in [alerta.inicioUtc, alerta.fimUtc]) {
+      if (ts.isNotEmpty && DateTime.tryParse(ts) == null) {
+        throw FormatException(
+          'Timestamp inválido em AlertaOficialInmet '
+          '[pico=$picoId, id_aviso=${alerta.idAviso}].',
+        );
+      }
+    }
+  }
+
+  static void _validarConsensoRaizIndice(IndiceDinamico indice) {
+    final semConsenso = indice.consensoGeradoEm.isEmpty &&
+        indice.consensoDataInicialLocal.isEmpty &&
+        !indice.consensoDegradado &&
+        indice.shardsConsenso.isEmpty &&
+        indice.consensosPicos.isEmpty;
+    if (semConsenso) return;
+
+    if (indice.consensoGeradoEm.isEmpty ||
+        DateTime.tryParse(indice.consensoGeradoEm) == null) {
+      throw FormatException(
+        'Timestamp consenso_gerado_em inválido em IndiceDinamico '
+        '[campo=consenso_gerado_em, valor=${indice.consensoGeradoEm}].',
+      );
+    }
+    if (!DecodificadorConsensoClimatico.ehDataLocalIsoValida(
+      indice.consensoDataInicialLocal,
+    )) {
+      throw FormatException(
+        'consenso_data_inicial_local inválida em IndiceDinamico '
+        '[campo=consenso_data_inicial_local, valor=${indice.consensoDataInicialLocal}].',
+      );
+    }
+
+    final shardsVistos = <int>{};
+    for (final shard in indice.shardsConsenso) {
+      DecodificadorConsensoClimatico.extrairMetadadoShardSeguro(shard);
+      if (!shardsVistos.add(shard.shardId)) {
+        throw FormatException(
+          'shard_id duplicado em shards_consenso de IndiceDinamico '
+          '[shard=${shard.shardId}, campo=shard_id, valor=${shard.shardId}].',
+        );
+      }
+    }
+
+    final uidsVistos = <String>{};
+    for (final resumo in indice.consensosPicos) {
+      DecodificadorConsensoClimatico.validarResumoConsensoPicoMapa(
+        resumo,
+        shardsDeclarados: shardsVistos,
+      );
+      if (!uidsVistos.add(resumo.croquiUid)) {
+        throw FormatException(
+          'croqui_uid duplicado em consensos_picos de IndiceDinamico '
+          '[shard=${resumo.shardId}, pico=${resumo.croquiUid}, campo=croqui_uid, valor=${resumo.croquiUid}].',
+        );
       }
     }
   }

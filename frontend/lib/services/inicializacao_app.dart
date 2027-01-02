@@ -569,14 +569,16 @@ Future<void> executarBootstrapAplicativo({
     ]);
 
     late final SyncService syncService;
+    late final DatasetRepository datasetRepo;
     final clienteHttp = configuracao?.clienteHttp;
     final syncDinamicoService = SyncDinamicoService(
       buscadorIndice: clienteHttp != null
           ? BuscadorIndiceEtag(client: clienteHttp, retryDelay: Duration.zero)
           : null,
       redeDesabilitada: () => syncService.isNetworkDisabled(),
+      resolverCroquiUidPorPicoId: (id) => datasetRepo.obterCroquiUidPorPicoId(id),
     );
-    final datasetRepo = DatasetRepository(
+    datasetRepo = DatasetRepository(
       editorDeCroqui: editorDeCroqui,
       syncDinamicoService: syncDinamicoService,
       assetBundle: configuracao?.assetBundle,

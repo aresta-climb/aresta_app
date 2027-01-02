@@ -279,7 +279,10 @@ abstract final class ExecutorIsolateDownloadCroqui {
         return;
       }
       try {
-        await dinamico.garantirArtefatosOfflinePico(id);
+        final croquiUid = resumo.croquiUid.isNotEmpty
+            ? resumo.croquiUid
+            : datasetRepository.obterCroquiUidPorPicoId(id);
+        await dinamico.garantirArtefatosOfflinePico(id, croquiUid: croquiUid);
       } catch (e, stackTrace) {
         AppLogger.instance.logFalhaSyncOuDownload(
           '[SyncService] Falha best-effort ao garantir artefatos dinâmicos do pico $id',

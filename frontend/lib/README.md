@@ -26,7 +26,7 @@ Repositório central dos guias de escalada:
 ### Rede e Sincronização (`http/`)
 - **`ClienteHttpAresta`**: Único ponto de acesso ao pacote `http`, mantendo pool de conexões Keep-Alive.
 - **`SyncService`**: Executa sincronização em duas fases: Fase 1 valida `indice.binarypb` e atualiza `catalogo.db`; Fase 2 baixa miniaturas e atualiza croquis salvos em background.
-- **`SyncDinamicoService` e `LeitorComunidadeDinamica`**: Sincronizam `v1/indice.binarypb` e artefatos dinâmicos (`PREVISAO` e `COMUNIDADE`) em `<docs>/dinamico/` e `<temp>/temp_cache/dinamico/` com `ETag`/`304`, validação SHA-256 em `Isolate.run` e remoção atômica de `comunidade.binarypb` quando um pico deixa de anunciar contribuições públicas.
+- **`SyncDinamicoService` e `LeitorComunidadeDinamica`**: Sincronizam `v1/indice.binarypb`, shards compartilhados de consenso climático ONNX (`v2/consenso/shards/sXX.binarypb?v=<sha256>`) em `<docs>/dinamico/shards/` e contribuições comunitárias (`COMUNIDADE`) em `<docs>/dinamico/picos/` (e `<temp>/temp_cache/dinamico/`) com `ETag`/`304`, validação SHA-256 em `Isolate.run`, deduplicação de shards compartilhados e remoção atômica de `comunidade.binarypb` quando um pico deixa de anunciar contribuições públicas.
 - **`SyncIsolate`, `SyncNetwork` e `SyncStorage`**: Executam download HTTP com suporte a ETag (`304`), validação SHA-256 em `Isolate` e gravação via arquivo `.tmp` antes da substituição final (`compilado.binarypb`).
 - **`ServicoCroquiOnline` e `ServicoDownloadSegundoPlano`**: Carregam croquis sob demanda com `?v=<sha256>` e gerenciam downloads em segundo plano com notificação nativa.
 

@@ -26,6 +26,7 @@
     "lib/services/clima/armazenamento_clima_local.dart": 100.0,
     "lib/services/clima/calculadora_umidade_pico.dart": 100.0,
     "lib/services/clima/decodificador_comunidade_dinamica.dart": 100.0,
+    "lib/services/clima/decodificador_consenso_climatico.dart": 100.0,
     "lib/services/clima/decodificador_indice_dinamico.dart": 100.0,
     "lib/services/clima/servico_clima_altimetria.dart": 100.0,
     "lib/services/clima/servico_malha_viaria_offline.dart": 93.3,

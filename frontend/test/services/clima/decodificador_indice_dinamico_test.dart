@@ -33,8 +33,8 @@ Uint8List _codificarIndiceComArtefatoBruto(Uint8List bytesArtefatoBruto) {
     alertaInmetMaximo: NivelAlertaInmet_Enum.NENHUM,
     arquivos: [
       ArtefatoDinamicoPico(
-        tipo: TipoArtefatoDinamico_Enum.PREVISAO,
-        caminhoRelativo: 'v1/picos/cipo/previsao.binarypb',
+        tipo: TipoArtefatoDinamico_Enum.COMUNIDADE,
+        caminhoRelativo: 'v1/picos/cipo/comunidade.binarypb',
         checksumSha256: 'a' * 64,
       ),
     ],
@@ -226,32 +226,21 @@ void main() {
           picoId: 'cipo',
           atualizadoEm: '2026-12-19T14:00:00Z',
           alertaInmetMaximo: NivelAlertaInmet_Enum.PERIGO_POTENCIAL,
-          diasPrevisao: [
-            ResumoDiaPrevisao(
-              dataLocal: '2026-12-19',
-              modelosComChuva: 3,
-              totalModelos: 7,
-              chuvaMinMm: 0.0,
-              chuvaMedianaMm: 2.4,
-              chuvaMaxMm: 9.1,
-              tempMinC: 17.0,
-              tempMaxC: 27.5,
-            ),
-            ResumoDiaPrevisao(
-              dataLocal: '2026-12-20',
-              modelosComChuva: 0,
-              totalModelos: 0,
-              chuvaMinMm: double.nan,
-              chuvaMedianaMm: double.nan,
-              chuvaMaxMm: double.nan,
-              tempMinC: double.nan,
-              tempMaxC: double.nan,
+          alertasInmet: [
+            AlertaOficialInmet(
+              idAviso: 'inmet-2026-01',
+              nivel: NivelAlertaInmet_Enum.PERIGO_POTENCIAL,
+              evento: 'Chuvas Intensas',
+              inicioUtc: '2026-12-19T12:00:00Z',
+              fimUtc: '2026-12-20T12:00:00Z',
+              descricao: 'Chuva entre 20 e 30 mm/h.',
+              riscos: ['Corte de energia elétrica'],
             ),
           ],
           arquivos: [
             ArtefatoDinamicoPico(
-              tipo: TipoArtefatoDinamico_Enum.PREVISAO,
-              caminhoRelativo: 'v1/picos/cipo/previsao.binarypb',
+              tipo: TipoArtefatoDinamico_Enum.COMUNIDADE,
+              caminhoRelativo: 'v1/picos/cipo/comunidade.binarypb',
               checksumSha256: 'a' * 64,
             ),
           ],
@@ -260,41 +249,61 @@ void main() {
           picoId: 'urca',
           atualizadoEm: '',
           alertaInmetMaximo: NivelAlertaInmet_Enum.NENHUM,
-          diasPrevisao: const [],
           arquivos: const [],
+        ),
+      ],
+      consensoGeradoEm: '2026-12-19T14:20:00Z',
+      consensoDataInicialLocal: '2026-12-19',
+      consensoDegradado: false,
+      shardsConsenso: [
+        MetadadoShardConsenso(
+          shardId: 0,
+          caminhoRelativoVersionado:
+              'v2/consenso/shards/s00.binarypb?v=${'d' * 64}',
+        ),
+      ],
+      consensosPicos: [
+        ResumoConsensoPicoMapa(
+          croquiUid: 'cipoUidNano001',
+          shardId: 0,
+          chuvaPassada24hMm: 1.4,
+          chuvaPassada72hMm: 12.8,
+          dias: [
+            ResumoDiaConsensoMapa(
+              probChuva2mm: 0.12,
+              chuvaMm: 0.3,
+              probRaio25kmN2: 0.08,
+              tempMinC: 16.2,
+              tempMaxC: 27.5,
+            ),
+            ResumoDiaConsensoMapa(
+              probChuva2mm: double.nan,
+              chuvaMm: double.nan,
+              probRaio25kmN2: double.nan,
+              tempMinC: double.nan,
+              tempMaxC: double.nan,
+            ),
+          ],
         ),
       ],
     );
   }
 
-  PrevisaoPicoDetalhada criarPrevisaoValidaBase() {
-    return PrevisaoPicoDetalhada(
-      picoId: 'cipo',
+  ShardConsensoClima criarShardValidoBase() {
+    return ShardConsensoClima(
+      shardId: 0,
       geradoEm: '2026-12-19T14:30:00Z',
-      alertasInmet: [
-        AlertaOficialInmet(
-          idAviso: 'inmet-2026-01',
-          nivel: NivelAlertaInmet_Enum.PERIGO_POTENCIAL,
-          evento: 'Chuvas Intensas',
-          inicioUtc: '2026-12-19T12:00:00Z',
-          fimUtc: '2026-12-20T12:00:00Z',
-          descricao: 'Chuva entre 20 e 30 mm/h.',
-          riscos: ['Corte de energia elétrica'],
-        ),
-      ],
-      series: [
-        SeriePrevisaoFonte(
-          fonteId: 'open_meteo_ecmwf',
-          nomeFonte: 'ECMWF IFS',
-          coletadoEm: '2026-12-19T14:00:00Z',
-          rodadaModeloUtc: '2026-12-19T12:00:00Z',
-          inicioUtc: '2026-12-19T12:00:00Z',
-          passoHoras: 1,
-          horizonteHoras: 24,
-          resolucaoNativaHoras: 1,
-          tempC: [21.5, double.nan],
-          chuvaMm: [0.0, 2.4],
-          codigoWmo: [0, -1, 61],
+      incluiWeathernext3: true,
+      versaoModelos: 'v2_test',
+      picos: [
+        ConsensoClimaPico(
+          croquiUid: 'cipoUidNano001',
+          geradoEm: '2026-12-19T14:30:00Z',
+          degradado: false,
+          chuvaPassada24hMm: 1.4,
+          chuvaPassada48hMm: double.nan,
+          chuvaPassada72hMm: 12.8,
+          chuvaPassada120hMm: 20.0,
         ),
       ],
     );
@@ -404,28 +413,35 @@ void main() {
           resumoCipo.alertaInmetMaximo,
           equals(NivelAlertaInmet_Enum.PERIGO_POTENCIAL),
         );
-        expect(resumoCipo.diasPrevisao, hasLength(2));
-        final artefatoPrev = resumoCipo.obterArtefato(
-          TipoArtefatoDinamico_Enum.PREVISAO,
+        expect(resumoCipo.alertasInmet, hasLength(1));
+        final artefatoCom = resumoCipo.obterArtefato(
+          TipoArtefatoDinamico_Enum.COMUNIDADE,
         );
-        expect(artefatoPrev, isNotNull);
+        expect(artefatoCom, isNotNull);
         expect(
-          artefatoPrev!.caminhoRelativo,
-          equals('v1/picos/cipo/previsao.binarypb'),
+          artefatoCom!.caminhoRelativo,
+          equals('v1/picos/cipo/comunidade.binarypb'),
         );
         expect(
           DecodificadorIndiceDinamico.extrairNomeArquivoSeguro(
-            artefatoPrev.caminhoRelativo,
+            artefatoCom.caminhoRelativo,
           ),
-          equals('previsao.binarypb'),
+          equals('comunidade.binarypb'),
         );
-        expect(artefatoPrev.checksumSha256, equals('a' * 64));
+        expect(artefatoCom.checksumSha256, equals('a' * 64));
+
+        expect(indice.consensoGeradoEm, equals('2026-12-19T14:20:00Z'));
+        expect(indice.consensoDataInicialLocal, equals('2026-12-19'));
+        expect(indice.shardsConsenso, hasLength(1));
+        expect(indice.consensosPicos, hasLength(1));
+        expect(indice.consensosPicos.single.dias, hasLength(2));
+        expect(indice.consensosPicos.single.dias[1].chuvaMm.isNaN, isTrue);
 
         final resumoUrca = resumosPorPico['urca']!;
         expect(resumoUrca.atualizadoEm, isEmpty);
         expect(resumoUrca.arquivos, isEmpty);
         expect(
-          resumoUrca.obterArtefato(TipoArtefatoDinamico_Enum.PREVISAO),
+          resumoUrca.obterArtefato(TipoArtefatoDinamico_Enum.COMUNIDADE),
           isNull,
         );
 
@@ -463,7 +479,7 @@ void main() {
         expect(resumo.arquivos, hasLength(1));
         expect(
           resumo.arquivos.single.tipo,
-          equals(TipoArtefatoDinamico_Enum.PREVISAO),
+          equals(TipoArtefatoDinamico_Enum.COMUNIDADE),
         );
       },
     );
@@ -611,8 +627,8 @@ void main() {
         final tipoDuplicado = criarIndiceValidoBase();
         tipoDuplicado.resumosPicos.first.arquivos.add(
           ArtefatoDinamicoPico(
-            tipo: TipoArtefatoDinamico_Enum.PREVISAO,
-            caminhoRelativo: 'v1/picos/cipo/previsao_v2.binarypb',
+            tipo: TipoArtefatoDinamico_Enum.COMUNIDADE,
+            caminhoRelativo: 'v1/picos/cipo/comunidade_v2.binarypb',
             checksumSha256: 'b' * 64,
           ),
         );
@@ -627,8 +643,8 @@ void main() {
         final nomeDuplicado = criarIndiceValidoBase();
         nomeDuplicado.resumosPicos.first.arquivos.add(
           ArtefatoDinamicoPico(
-            tipo: TipoArtefatoDinamico_Enum.PREVISAO,
-            caminhoRelativo: 'v2/picos/cipo/previsao.binarypb',
+            tipo: TipoArtefatoDinamico_Enum.COMUNIDADE,
+            caminhoRelativo: 'v2/picos/cipo/comunidade.binarypb',
             checksumSha256: 'c' * 64,
           ),
         );
@@ -700,53 +716,51 @@ void main() {
           throwsFormatException,
         );
 
-        // dias_previsao: data_local inválida, modelos_com_chuva > total_modelos, chuva negativa ou infinita
-        final diaDataRuim = criarIndiceValidoBase();
-        diaDataRuim.resumosPicos.first.diasPrevisao.first.dataLocal =
-            '19/12/2026';
+        // alertas_inmet: campos obrigatórios vazios, nível INDEFINIDO e timestamps inválidos
+        final alertaSemId = criarIndiceValidoBase();
+        alertaSemId.resumosPicos.first.alertasInmet.first.idAviso = '';
         expect(
           () => DecodificadorIndiceDinamico.decodificarIndiceSincrono(
-            bytes(diaDataRuim),
+            bytes(alertaSemId),
           ),
           throwsFormatException,
         );
 
-        final diaContagemRuim = criarIndiceValidoBase();
-        diaContagemRuim.resumosPicos.first.diasPrevisao.first.modelosComChuva =
-            8;
+        final alertaSemEvento = criarIndiceValidoBase();
+        alertaSemEvento.resumosPicos.first.alertasInmet.first.evento = '';
         expect(
           () => DecodificadorIndiceDinamico.decodificarIndiceSincrono(
-            bytes(diaContagemRuim),
+            bytes(alertaSemEvento),
           ),
           throwsFormatException,
         );
 
-        final diaChuvaInfinita = criarIndiceValidoBase();
-        diaChuvaInfinita.resumosPicos.first.diasPrevisao.first.chuvaMaxMm =
-            double.infinity;
+        final alertaNivelIndef = criarIndiceValidoBase();
+        alertaNivelIndef.resumosPicos.first.alertasInmet.first.nivel =
+            NivelAlertaInmet_Enum.INDEFINIDO;
         expect(
           () => DecodificadorIndiceDinamico.decodificarIndiceSincrono(
-            bytes(diaChuvaInfinita),
+            bytes(alertaNivelIndef),
           ),
           throwsFormatException,
         );
 
-        final diaChuvaNegativa = criarIndiceValidoBase();
-        diaChuvaNegativa.resumosPicos.first.diasPrevisao.first.chuvaMinMm =
-            -0.5;
+        final alertaInicioRuim = criarIndiceValidoBase();
+        alertaInicioRuim.resumosPicos.first.alertasInmet.first.inicioUtc =
+            'nao-e-data';
         expect(
           () => DecodificadorIndiceDinamico.decodificarIndiceSincrono(
-            bytes(diaChuvaNegativa),
+            bytes(alertaInicioRuim),
           ),
           throwsFormatException,
         );
 
-        final diaTempInfinita = criarIndiceValidoBase();
-        diaTempInfinita.resumosPicos.first.diasPrevisao.first.tempMaxC =
-            double.negativeInfinity;
+        final alertaFimRuim = criarIndiceValidoBase();
+        alertaFimRuim.resumosPicos.first.alertasInmet.first.fimUtc =
+            'nao-e-data';
         expect(
           () => DecodificadorIndiceDinamico.decodificarIndiceSincrono(
-            bytes(diaTempInfinita),
+            bytes(alertaFimRuim),
           ),
           throwsFormatException,
         );
@@ -754,106 +768,80 @@ void main() {
     );
 
     test(
-      'decodifica e valida PrevisaoPicoDetalhada em Isolate.run preservando NaN e -1 e rejeitando corrupção Fail-Fast',
+      'valida consenso na raiz de IndiceDinamico (bootstrap vazio, rejeição de consensoDegradado isolado, shard_id duplicado/pendente e croqui_uid duplicado) e atalhos de ShardConsensoClima',
       () async {
-        final previsaoValida = criarPrevisaoValidaBase();
-        final bytesValidos = Uint8List.fromList(previsaoValida.writeToBuffer());
+        Uint8List bytes(IndiceDinamico indice) =>
+            Uint8List.fromList(indice.writeToBuffer());
 
-        final decodificada = await DecodificadorIndiceDinamico
-            .decodificarPrevisaoEmSegundoPlano(bytesValidos);
+        // Bootstrap limpo sem consenso populado é aceito
+        final bootstrap = IndiceDinamico(geradoEm: '2026-12-19T14:30:00Z');
+        final decBootstrap =
+            DecodificadorIndiceDinamico.decodificarIndiceSincrono(
+              bytes(bootstrap),
+            );
+        expect(decBootstrap.shardsConsenso, isEmpty);
+        expect(decBootstrap.consensosPicos, isEmpty);
 
-        expect(decodificada.picoId, equals('cipo'));
-        expect(decodificada.geradoEm, equals('2026-12-19T14:30:00Z'));
-        expect(decodificada.alertasInmet, hasLength(1));
-        expect(decodificada.series, hasLength(1));
-        expect(decodificada.series.single.tempC[1].isNaN, isTrue);
-        expect(decodificada.series.single.codigoWmo, equals([0, -1, 61]));
-
-        // Buffer vazio -> FormatException
-        expect(
-          () => DecodificadorIndiceDinamico.decodificarPrevisaoSincrono(
-            Uint8List(0),
-          ),
-          throwsFormatException,
+        // consenso_degradado == true isolado sem metadados de consenso é rejeitado
+        final degradadoIsolado = IndiceDinamico(
+          geradoEm: '2026-12-19T14:30:00Z',
+          consensoDegradado: true,
         );
-
-        // Buffer truncado/corrompido -> InvalidProtocolBufferException
-        await expectLater(
-          DecodificadorIndiceDinamico.decodificarPrevisaoEmSegundoPlano(
-            Uint8List.fromList([0xFF, 0xFF, 0xFF, 0xFF, 0xFF]),
-          ),
-          throwsA(isA<InvalidProtocolBufferException>()),
-        );
-
-        // pico_id inválido
-        final picoRuim = criarPrevisaoValidaBase()..picoId = '../invalido';
         expect(
-          () => DecodificadorIndiceDinamico.decodificarPrevisaoSincrono(
-            Uint8List.fromList(picoRuim.writeToBuffer()),
+          () => DecodificadorIndiceDinamico.decodificarIndiceSincrono(
+            bytes(degradadoIsolado),
           ),
           throwsFormatException,
         );
 
-        // gerado_em inválido
-        final geradoRuim = criarPrevisaoValidaBase()..geradoEm = 'invalido';
-        expect(
-          () => DecodificadorIndiceDinamico.decodificarPrevisaoSincrono(
-            Uint8List.fromList(geradoRuim.writeToBuffer()),
+        // consenso_gerado_em inválido ou ausente quando há shards/consensos
+        final geradoRuim = criarIndiceValidoBase()..consensoGeradoEm = 'nao-iso';
+        final semGerado = criarIndiceValidoBase()..consensoGeradoEm = '';
+        final dataImpossivel = criarIndiceValidoBase()
+          ..consensoDataInicialLocal = '2026-02-30';
+        final shardDuplicado = criarIndiceValidoBase();
+        shardDuplicado.shardsConsenso.add(
+          MetadadoShardConsenso(
+            shardId: 0,
+            caminhoRelativoVersionado:
+                'v2/consenso/shards/s00.binarypb?v=${'e' * 64}',
           ),
-          throwsFormatException,
         );
+        final uidDuplicado = criarIndiceValidoBase();
+        uidDuplicado.consensosPicos.add(
+          ResumoConsensoPicoMapa(croquiUid: 'cipoUidNano001', shardId: 0),
+        );
+        final shardPendente = criarIndiceValidoBase();
+        shardPendente.consensosPicos.first.shardId = 7;
 
-        // alerta INMET com nivel INDEFINIDO ou timestamp inválido
-        final alertaRuim = criarPrevisaoValidaBase();
-        alertaRuim.alertasInmet.first.nivel = NivelAlertaInmet_Enum.INDEFINIDO;
-        expect(
-          () => DecodificadorIndiceDinamico.decodificarPrevisaoSincrono(
-            Uint8List.fromList(alertaRuim.writeToBuffer()),
-          ),
-          throwsFormatException,
-        );
-        final alertaDataRuim = criarPrevisaoValidaBase();
-        alertaDataRuim.alertasInmet.first.inicioUtc = 'nao-e-data';
-        expect(
-          () => DecodificadorIndiceDinamico.decodificarPrevisaoSincrono(
-            Uint8List.fromList(alertaDataRuim.writeToBuffer()),
-          ),
-          throwsFormatException,
-        );
+        for (final invalido in [
+          geradoRuim,
+          semGerado,
+          dataImpossivel,
+          shardDuplicado,
+          uidDuplicado,
+          shardPendente,
+        ]) {
+          expect(
+            () => DecodificadorIndiceDinamico.decodificarIndiceSincrono(
+              bytes(invalido),
+            ),
+            throwsFormatException,
+          );
+        }
 
-        // série com fonte_id vazio, passo_horas <= 0, codigo_wmo fora de {-1, 0..99} ou float infinito
-        final serieSemFonte = criarPrevisaoValidaBase();
-        serieSemFonte.series.first.fonteId = '';
-        expect(
-          () => DecodificadorIndiceDinamico.decodificarPrevisaoSincrono(
-            Uint8List.fromList(serieSemFonte.writeToBuffer()),
-          ),
-          throwsFormatException,
+        // Atalhos de ShardConsensoClima em Isolate.run e síncrono
+        final shardBytes = Uint8List.fromList(
+          criarShardValidoBase().writeToBuffer(),
         );
-        final seriePassoZero = criarPrevisaoValidaBase();
-        seriePassoZero.series.first.passoHoras = 0;
-        expect(
-          () => DecodificadorIndiceDinamico.decodificarPrevisaoSincrono(
-            Uint8List.fromList(seriePassoZero.writeToBuffer()),
-          ),
-          throwsFormatException,
-        );
-        final serieWmoRuim = criarPrevisaoValidaBase();
-        serieWmoRuim.series.first.codigoWmo.add(100);
-        expect(
-          () => DecodificadorIndiceDinamico.decodificarPrevisaoSincrono(
-            Uint8List.fromList(serieWmoRuim.writeToBuffer()),
-          ),
-          throwsFormatException,
-        );
-        final serieInfinita = criarPrevisaoValidaBase();
-        serieInfinita.series.first.tempC.add(double.infinity);
-        expect(
-          () => DecodificadorIndiceDinamico.decodificarPrevisaoSincrono(
-            Uint8List.fromList(serieInfinita.writeToBuffer()),
-          ),
-          throwsFormatException,
-        );
+        final shardAsync = await DecodificadorIndiceDinamico
+            .decodificarShardConsensoEmSegundoPlano(shardBytes);
+        final shardSync =
+            DecodificadorIndiceDinamico.decodificarShardConsensoSincrono(
+              shardBytes,
+            );
+        expect(shardAsync.shardId, equals(0));
+        expect(shardSync.picos.single.chuvaPassada48hMm.isNaN, isTrue);
       },
     );
 
@@ -1390,15 +1378,13 @@ void main() {
     );
 
     test(
-      'rejeita ResumoDiaPrevisao com contexto diagnóstico (pico, data, campo, valor) sem alterar fingerprint do Sentry',
+      'rejeita ResumoConsensoPicoMapa com contexto diagnóstico (shard, pico, campo, valor) sem alterar fingerprint do Sentry',
       () {
         Uint8List bytes(IndiceDinamico indice) =>
             Uint8List.fromList(indice.writeToBuffer());
 
         final chuvaNeg = criarIndiceValidoBase();
-        chuvaNeg.resumosPicos.first.picoId = 'br_mg_araxa_bocaina_boulders';
-        chuvaNeg.resumosPicos.first.diasPrevisao.first.dataLocal = '2026-12-29';
-        chuvaNeg.resumosPicos.first.diasPrevisao.first.chuvaMinMm = -0.12;
+        chuvaNeg.consensosPicos.first.chuvaPassada24hMm = -0.12;
 
         FormatException? erroChuva;
         try {
@@ -1407,14 +1393,14 @@ void main() {
           erroChuva = e;
         }
         expect(erroChuva, isNotNull);
-        expect(erroChuva!.message, contains('pico=br_mg_araxa_bocaina_boulders'));
-        expect(erroChuva.message, contains('data=2026-12-29'));
-        expect(erroChuva.message, contains('campo=chuva_min_mm'));
+        expect(erroChuva!.message, contains('shard=0'));
+        expect(erroChuva.message, contains('pico=cipoUidNano001'));
+        expect(erroChuva.message, contains('campo=chuva_passada_24h_mm'));
         expect(erroChuva.message, matches(RegExp(r'valor=-0\.1[12]')));
 
         // Mesmo com número de 3 dígitos (ex.: -500.0), não dispara falso http-500 no fingerprint
         final chuva500 = criarIndiceValidoBase();
-        chuva500.resumosPicos.first.diasPrevisao.first.chuvaMedianaMm = -500.0;
+        chuva500.consensosPicos.first.dias.first.chuvaMm = -500.0;
         FormatException? erro500;
         try {
           DecodificadorIndiceDinamico.decodificarIndiceSincrono(bytes(chuva500));
@@ -1422,7 +1408,7 @@ void main() {
           erro500 = e;
         }
         expect(erro500, isNotNull);
-        expect(erro500!.message, contains('campo=chuva_mediana_mm'));
+        expect(erro500!.message, contains('campo=chuva_mm'));
         expect(
           AppLogger.gerarFingerprintFalhaSync(
             servico: 'sync-dinamico',
@@ -1438,7 +1424,7 @@ void main() {
         );
 
         final tempInf = criarIndiceValidoBase();
-        tempInf.resumosPicos.first.diasPrevisao.first.tempMaxC = double.infinity;
+        tempInf.consensosPicos.first.dias.first.tempMaxC = double.infinity;
         FormatException? erroTemp;
         try {
           DecodificadorIndiceDinamico.decodificarIndiceSincrono(bytes(tempInf));
@@ -1446,88 +1432,9 @@ void main() {
           erroTemp = e;
         }
         expect(erroTemp, isNotNull);
-        expect(erroTemp!.message, contains('pico=cipo'));
-        expect(erroTemp.message, contains('data=2026-12-19'));
+        expect(erroTemp!.message, contains('shard=0'));
+        expect(erroTemp.message, contains('pico=cipoUidNano001'));
         expect(erroTemp.message, contains('campo=temp_max_c'));
-      },
-    );
-
-    test(
-      'valida paridade física de SeriePrevisaoFonte preservando NaN e temperaturas negativas e rejeitando valores fora de faixa com contexto diagnóstico',
-      () {
-        Uint8List bytes(PrevisaoPicoDetalhada p) =>
-            Uint8List.fromList(p.writeToBuffer());
-
-        // Temperaturas negativas, bordas 0/100/360 e NaN são válidos
-        final valida = criarPrevisaoValidaBase();
-        final s = valida.series.first;
-        s.tempC
-          ..clear()
-          ..addAll([-8.5, double.nan, 32.0]);
-        s.pontoOrvalhoC
-          ..clear()
-          ..addAll([-12.0, double.nan]);
-        s.umidadePct.addAll([0.0, 100.0, double.nan]);
-        s.chuvaMm
-          ..clear()
-          ..addAll([0.0, 4.2, double.nan]);
-        s.probChuvaPct.addAll([0.0, 100.0, double.nan]);
-        s.ventoKmh.addAll([0.0, 45.0, double.nan]);
-        s.rajadaKmh.addAll([0.0, 70.0, double.nan]);
-        s.ventoDirGraus.addAll([0.0, 360.0, double.nan]);
-        s.radiacaoSolarWm2.addAll([0.0, 1100.0, double.nan]);
-        s.indiceUv.addAll([0.0, 12.0, double.nan]);
-        s.indiceUvCeuLimpo.addAll([0.0, 13.0, double.nan]);
-        s.neblinaPct.addAll([0.0, 100.0, double.nan]);
-
-        final dec = DecodificadorIndiceDinamico.decodificarPrevisaoSincrono(
-          bytes(valida),
-        );
-        expect(dec.series.single.tempC.first, closeTo(-8.5, 1e-4));
-        expect(dec.series.single.chuvaMm[2].isNaN, isTrue);
-
-        void esperarRejeicao(
-          void Function(SeriePrevisaoFonte serie) corromper,
-          String campoEsperado,
-        ) {
-          final p = criarPrevisaoValidaBase();
-          corromper(p.series.first);
-          FormatException? capturada;
-          try {
-            DecodificadorIndiceDinamico.decodificarPrevisaoSincrono(bytes(p));
-          } on FormatException catch (e) {
-            capturada = e;
-          }
-          expect(
-            capturada,
-            isNotNull,
-            reason: 'deveria rejeitar violação física em $campoEsperado',
-          );
-          expect(capturada!.message, contains('pico=cipo'));
-          expect(capturada.message, contains('fonte=open_meteo_ecmwf'));
-          expect(capturada.message, contains('campo=$campoEsperado'));
-        }
-
-        esperarRejeicao((sr) => sr.chuvaMm.add(-0.02), 'chuva_mm');
-        esperarRejeicao((sr) => sr.ventoKmh.add(-0.5), 'vento_kmh');
-        esperarRejeicao((sr) => sr.rajadaKmh.add(-1.0), 'rajada_kmh');
-        esperarRejeicao(
-          (sr) => sr.radiacaoSolarWm2.add(-2.0),
-          'radiacao_solar_wm2',
-        );
-        esperarRejeicao((sr) => sr.indiceUv.add(-0.1), 'indice_uv');
-        esperarRejeicao(
-          (sr) => sr.indiceUvCeuLimpo.add(-0.2),
-          'indice_uv_ceu_limpo',
-        );
-        esperarRejeicao((sr) => sr.umidadePct.add(-0.5), 'umidade_pct');
-        esperarRejeicao((sr) => sr.umidadePct.add(100.5), 'umidade_pct');
-        esperarRejeicao((sr) => sr.probChuvaPct.add(-1.0), 'prob_chuva_pct');
-        esperarRejeicao((sr) => sr.probChuvaPct.add(101.0), 'prob_chuva_pct');
-        esperarRejeicao((sr) => sr.neblinaPct.add(-0.1), 'neblina_pct');
-        esperarRejeicao((sr) => sr.neblinaPct.add(105.0), 'neblina_pct');
-        esperarRejeicao((sr) => sr.ventoDirGraus.add(-1.0), 'vento_dir_graus');
-        esperarRejeicao((sr) => sr.ventoDirGraus.add(360.5), 'vento_dir_graus');
       },
     );
   });

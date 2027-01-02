@@ -2109,24 +2109,84 @@ void main() {
 
           // Cria artefato dinâmico oficial + croqui oficial + croqui experimental
           final arqDinamico = File(
-            '${tempDir.path}/dinamico/picos/$picoId/previsao.binarypb',
+            '${tempDir.path}/dinamico/picos/$picoId/comunidade.binarypb',
           );
           await arqDinamico.parent.create(recursive: true);
           await arqDinamico.writeAsBytes([1, 2, 3]);
 
           final dirOficial = Directory('${tempDir.path}/downloads/$picoId');
           await dirOficial.create(recursive: true);
+          final croquiOficial = Croqui(
+            id: picoId,
+            uid: 'crqOficial0001',
+            nome: 'Oficial',
+          );
           await File('${dirOficial.path}/compilado.binarypb')
-              .writeAsBytes(Croqui(id: picoId, nome: 'Oficial').writeToBuffer());
+              .writeAsBytes(croquiOficial.writeToBuffer());
 
-          // 1. Exclusão em Modo Experimental NÃO pode apagar artefato dinâmico oficial!
+          // Atualiza índice oficial -> registra UID oficial via loadIndiceToMemory e updateDatasetAfterDownload
+          await repoComDinamico.loadIndiceToMemory(
+            Indice(
+              croquis: [
+                ResumoCroqui(
+                  id: 'pico_indice_ofic',
+                  croquiUid: 'crqIdxOfic0001',
+                  nome: 'Pico Indice',
+                ),
+              ],
+            ),
+          );
+          expect(
+            repoComDinamico.obterCroquiUidPorPicoId('pico_indice_ofic'),
+            equals('crqIdxOfic0001'),
+          );
+
+          await repoComDinamico.updateDatasetAfterDownload(picoId);
+          expect(
+            repoComDinamico.obterCroquiUidPorPicoId(picoId),
+            equals('crqOficial0001'),
+          );
+
+          // 1. Em Modo Experimental, loadIndiceToMemory, updateDatasetAfterDownload, updatePicoMetadata e deleteCrag
+          // NÃO sobrescrevem os UIDs oficiais nem apagam artefatos dinâmicos!
           editorIsolado.isExperimentalMode.value = true;
+          await repoComDinamico.loadIndiceToMemory(
+            Indice(
+              croquis: [
+                ResumoCroqui(
+                  id: 'pico_indice_ofic',
+                  croquiUid: 'crqIdxExpe0001',
+                  nome: 'Pico Indice Exp',
+                ),
+              ],
+            ),
+          );
+          expect(
+            repoComDinamico.obterCroquiUidPorPicoId('pico_indice_ofic'),
+            equals('crqIdxOfic0001'),
+          );
+          final croquiExp = Croqui(
+            id: picoId,
+            uid: 'crqExperim0001',
+            nome: 'Preview',
+          );
           final dirExp = Directory(
             '${editorIsolado.downloadsPath(tempDir.path)}/$picoId',
           );
           await dirExp.create(recursive: true);
           await File('${dirExp.path}/compilado.binarypb')
-              .writeAsBytes(Croqui(id: picoId, nome: 'Preview').writeToBuffer());
+              .writeAsBytes(croquiExp.writeToBuffer());
+          await repoComDinamico.updateDatasetAfterDownload(picoId);
+          await repoComDinamico.updatePicoMetadata(
+            picoId,
+            ResumoPico(id: picoId, nome: 'Preview', local: 'MG'),
+            tempDir.path,
+            parsedPico: croquiExp,
+          );
+          expect(
+            repoComDinamico.obterCroquiUidPorPicoId(picoId),
+            equals('crqOficial0001'),
+          );
 
           expect(await repoComDinamico.deleteCrag(picoId), isTrue);
           expect(await arqDinamico.exists(), isTrue);
