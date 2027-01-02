@@ -1091,7 +1091,7 @@ void main() {
                 autorIdPublico: 'AUTORA00000001',
                 autorNomePublico: 'Alice',
                 autorAvatarUrl:
-                    'https://serving.arestaclimb.com/perfil/AUTORA00000001/avatar.webp',
+                    'https://perfil.arestaclimb.com/AUTORA00000001/avatar.webp',
                 tipoAscensao: TipoAscensaoComunidade_Enum.A_VISTA,
                 texto: 'Crux bem técnico na segunda costura.',
                 criadoEm: '2026-12-24T03:10:00Z',

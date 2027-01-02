@@ -468,6 +468,7 @@ abstract final class EtapasContaECatalogoSmoke {
       () =>
           extrairEnderecoMidiaPerfilDeUrl(
             servicoAutenticacao.obterPerfil().fotoUrl ?? '',
+            baseUrl: configuracao.uriBase.toString(),
           ) !=
           null,
       'Upload de foto de perfil via DialogoEditarPerfil não gerou URL pública válida no Cloudflare R2.',
@@ -514,6 +515,7 @@ abstract final class EtapasContaECatalogoSmoke {
               'Escalador Smoke Validado' &&
           extrairEnderecoMidiaPerfilDeUrl(
                 servicoAutenticacao.obterPerfil().fotoUrl ?? '',
+                baseUrl: configuracao.uriBase.toString(),
               ) !=
               null,
       'Falha ao atualizar nome público remoto e reenviar avatar pelo DialogoEditarPerfil.',

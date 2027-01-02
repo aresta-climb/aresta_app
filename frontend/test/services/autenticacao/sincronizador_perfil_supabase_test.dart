@@ -22,7 +22,7 @@ void main() {
 
   group('SincronizadorPerfilSupabase', () {
     const baseUrl = 'https://yzkhiaoqtxvvcyyuwmqg.supabase.co';
-    const urlMidia = 'https://serving.arestaclimb.com';
+    const urlMidia = 'https://perfil.arestaclimb.com';
     const anonKey = 'anon-key-teste';
     const idLocal = 'x8siJek3FiG3aB';
     const hashValido =
@@ -42,7 +42,7 @@ void main() {
                       'autor_id_publico': 'r9siJek3FiG3aZ',
                       'autor_nome_publico': 'Nome Do Banco',
                       'avatar_url':
-                          'https://serving.arestaclimb.com/perfil/r9siJek3FiG3aZ/avatar.webp?v=$hashValido',
+                          'https://perfil.arestaclimb.com/r9siJek3FiG3aZ/avatar.webp?v=$hashValido',
                       'clube_associacao': 'ACEMG',
                     },
                   ]),
@@ -79,7 +79,7 @@ void main() {
       expect(
         resExistente.fotoUrl,
         equals(
-          'https://serving.arestaclimb.com/perfil/r9siJek3FiG3aZ/avatar.webp?v=$hashValido',
+          'https://perfil.arestaclimb.com/r9siJek3FiG3aZ/avatar.webp?v=$hashValido',
         ),
       );
       expect(resExistente.clubeAssociacao, equals('ACEMG'));
@@ -198,7 +198,7 @@ void main() {
       var r2DeleteFalhar = false;
       final requisicoes = <http.Request>[];
       final urlAvatarR2 =
-          '$urlMidia/perfil/$idLocal/avatar.webp?v=$hashValido';
+          '$urlMidia/$idLocal/avatar.webp?v=$hashValido';
 
       final clienteHttp = ClienteHttpAresta.paraTestes(
         ClienteHttpFake.comRequisicao((request) async {
@@ -299,7 +299,7 @@ void main() {
       );
       expect(resDeOAuth404, isNull);
 
-      // 3. URL que já está no R2 é preservada sem novo upload
+      // 3. URL que já está no R2 é preservada sem novo upload (tanto produção quanto origem loopback customizada)
       requisicoes.clear();
       final resMantida = await sincronizador.sincronizarPerfilAtualizado(
         baseUrl: baseUrl,
@@ -315,6 +315,78 @@ void main() {
       expect(
         requisicoes.any((r) => r.url.path.startsWith('/api/v1/perfil/midia')),
         isFalse,
+      );
+
+      // 3b. Origem loopback customizada é reconhecida como canônica via baseUrl: baseMidia (0 chamadas de mídia)
+      const urlMidiaLoopback = 'http://127.0.0.1:41234';
+      const urlAvatarLoopback =
+          '$urlMidiaLoopback/$idLocal/avatar.webp?v=$hashValido';
+      requisicoes.clear();
+      final resMantidaLoopback = await sincronizador.sincronizarPerfilAtualizado(
+        baseUrl: baseUrl,
+        urlMidiaPerfil: urlMidiaLoopback,
+        anonKey: anonKey,
+        accessToken: 'jwt-1',
+        userId: 'usr-1',
+        autorIdPublico: idLocal,
+        nomeFinal: 'Atleta Loopback',
+        fotoFinal: urlAvatarLoopback,
+      );
+      expect(resMantidaLoopback, equals(urlAvatarLoopback));
+      final upsertLoopback = requisicoes.firstWhere(
+        (r) => r.url.path.endsWith('/rest/v1/perfis') && r.method == 'POST',
+      );
+      expect(
+        (jsonDecode(upsertLoopback.body) as Map<String, dynamic>)['avatar_url'],
+        equals(urlAvatarLoopback),
+      );
+      expect(
+        requisicoes.any((r) => r.url.path.startsWith('/api/v1/perfil/midia')),
+        isFalse,
+      );
+
+      // 3c. URL legada serving.arestaclimb.com/perfil/... NÃO é reconhecida como canônica (1º upsert envia avatar_url: null e tenta importar)
+      requisicoes.clear();
+      await sincronizador.sincronizarPerfilAtualizado(
+        baseUrl: baseUrl,
+        urlMidiaPerfil: urlMidia,
+        anonKey: anonKey,
+        accessToken: 'jwt-1',
+        userId: 'usr-1',
+        autorIdPublico: idLocal,
+        nomeFinal: 'Atleta Legado',
+        fotoFinal:
+            'https://serving.arestaclimb.com/perfil/$idLocal/avatar.webp?v=$hashValido',
+      );
+      final primeiroUpsertLegado = requisicoes.firstWhere(
+        (r) => r.url.path.endsWith('/rest/v1/perfis') && r.method == 'POST',
+      );
+      expect(
+        (jsonDecode(primeiroUpsertLegado.body)
+            as Map<String, dynamic>)['avatar_url'],
+        isNull,
+      );
+
+      // 3d. URL na mesma origem porém de outro autor_id_publico NÃO é preservada como canônica
+      requisicoes.clear();
+      await sincronizador.sincronizarPerfilAtualizado(
+        baseUrl: baseUrl,
+        urlMidiaPerfil: urlMidia,
+        anonKey: anonKey,
+        accessToken: 'jwt-1',
+        userId: 'usr-1',
+        autorIdPublico: idLocal,
+        nomeFinal: 'Atleta Outro Id',
+        fotoFinal:
+            'https://perfil.arestaclimb.com/z9zzZzz9ZzZ9zZ/avatar.webp?v=$hashValido',
+      );
+      final primeiroUpsertOutroAutor = requisicoes.firstWhere(
+        (r) => r.url.path.endsWith('/rest/v1/perfis') && r.method == 'POST',
+      );
+      expect(
+        (jsonDecode(primeiroUpsertOutroAutor.body)
+            as Map<String, dynamic>)['avatar_url'],
+        isNull,
       );
 
       // 4. Remoção de foto chama DELETE /api/v1/perfil/midia e propaga falha Fail-Fast em erro HTTP

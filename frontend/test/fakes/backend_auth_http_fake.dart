@@ -420,7 +420,11 @@ class BackendAuthHttpFake {
       }
       final hashHex = sha256.convert(request.bodyBytes).toString();
       final autor = autorIdPublicoRemoto ?? 'p9Qx7Rt4Wm2Vz8';
-      final url = construirUrlPublicaMidiaPerfil(autor, hashHex);
+      final url = construirUrlPublicaMidiaPerfil(
+        autor,
+        hashHex,
+        baseUrl: request.url.origin,
+      );
       avatarUrlRemoto = url;
       return _jsonOk({
         'autor_id_publico': autor,

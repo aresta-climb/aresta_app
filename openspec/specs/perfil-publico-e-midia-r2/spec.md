@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Padroniza a identidade pública unificada do usuário em `public.perfis` (`autor_id_publico` NanoID 14c, `autor_nome_publico` livre sem valores fictícios, `clube_associacao` opcional e `avatar_url`), o onboarding obrigatório no primeiro login, a edição unificada de perfil e o armazenamento de avatares `512x512` WebP (`q=80`, `<= 512 KB`) no Cloudflare R2 (`serving.arestaclimb.com/perfil/{autor_id_publico}/avatar.webp?v={sha256}`).
+Padroniza a identidade pública unificada do usuário em `public.perfis` (`autor_id_publico` NanoID 14c, `autor_nome_publico` livre sem valores fictícios, `clube_associacao` opcional e `avatar_url`), o onboarding obrigatório no primeiro login, a edição unificada de perfil e o armazenamento de avatares `512x512` WebP (`q=80`, `<= 512 KB`) no Cloudflare R2 dedicado `aresta-perfil` (`perfil.arestaclimb.com/{autor_id_publico}/avatar.webp?v={sha256}`).
 
 ## Requirements
 
@@ -33,11 +33,11 @@ O sistema MUST apresentar no primeiro login (e reutilizar na edição posterior 
 - **THEN** o sistema MUST oferecer `"Não sou associado"` (`clube_associacao = null`) na primeira posição, a lista pesquisável de federações, associações e clubes brasileiros e `"Outro"` ao final com campo livre de até 160 caracteres
 
 ### Requirement: Upload, Leitura Direta e Limpeza de Avatares WebP no Cloudflare R2
-O sistema MUST converter fotos de perfil fora da thread de UI para `512x512` WebP (`q=80`, `<= 512 KB`) e enviá-las ao Worker autenticado (`serving.arestaclimb.com/perfil/{autor_id_publico}/avatar.webp?v={sha256}`). A remoção imediata no R2 pelo app ocorre ao voltar ao avatar padrão, enquanto a remoção no encerramento de conta ocorre no cron diário após a carência de 7 dias.
+O sistema MUST converter fotos de perfil fora da thread de UI para `512x512` WebP (`q=80`, `<= 512 KB`) e enviá-las ao Worker autenticado (`perfil.arestaclimb.com/{autor_id_publico}/avatar.webp?v={sha256}`), validando a origem configurada com `baseUrl` explícito. A remoção imediata no R2 pelo app ocorre ao voltar ao avatar padrão, enquanto a remoção no encerramento de conta ocorre no cron diário após a carência de 7 dias.
 
 #### Scenario: Upload autenticado de avatar 512x512 WebP válido
 - **WHEN** o usuário autenticado confirma uma foto de perfil convertida para WebP `512x512` (`<= 512 KB`)
-- **THEN** o endpoint de mídia MUST validar a propriedade de `autor_id_publico` via `public.perfis`, persistir o arquivo no R2 e retornar a URL pública com `?v=` contendo os 64 caracteres hexadecimais do SHA-256
+- **THEN** o endpoint de mídia MUST validar a propriedade de `autor_id_publico` via `public.perfis`, persistir o arquivo no R2 dedicado (`aresta-perfil`) e retornar a URL pública em `perfil.arestaclimb.com` com `?v=` contendo os 64 caracteres hexadecimais do SHA-256
 
 #### Scenario: Rejeição de payload inválido ou acima de 512 KB
 - **WHEN** uma requisição `PUT` envia arquivo sem assinatura `RIFF....WEBP` ou maior que `524288` bytes
@@ -45,14 +45,7 @@ O sistema MUST converter fotos de perfil fora da thread de UI para `512x512` Web
 
 #### Scenario: Limpeza Fail-Fast no R2 ao restaurar avatar padrão ou excluir conta
 - **WHEN** o usuário opta por voltar ao avatar padrão (`avatar_url = null`) versus quando agenda a exclusão da conta (`agendar_exclusao_minha_conta`)
-- **THEN** ao restaurar o avatar padrão o sistema MUST remover os objetos sob `perfil/{autor_id_publico}/` no R2 antes de limpar `avatar_url`, falhando explicitamente em erro; ao agendar exclusão de conta o aplicativo MUST preservar o avatar no R2 durante os 7 dias de carência para que um eventual cancelamento restaure a foto original
-
-### Requirement: Proteção No-Robots da Pasta Pública de Mídia de Perfil
-O serviço de borda de `serving.arestaclimb.com` MUST incluir `Disallow: /perfil/` em `/robots.txt` para impedir rastreamento e indexação automatizada de diretórios de avatares por motores de busca, mantendo leitura HTTP `GET` direta pelo Custom Domain do R2 sem invocação de Worker.
-
-#### Scenario: Consulta ao robots.txt do domínio de serving
-- **WHEN** um rastreador requisita `GET https://serving.arestaclimb.com/robots.txt`
-- **THEN** a resposta MUST conter a diretiva `Disallow: /perfil/` com `200 OK`
+- **THEN** ao restaurar o avatar padrão o sistema MUST remover os objetos sob `{autor_id_publico}/` no R2 antes de limpar `avatar_url`, falhando explicitamente em erro; ao agendar exclusão de conta o aplicativo MUST preservar o avatar no R2 durante os 7 dias de carência para que um eventual cancelamento restaure a foto original
 
 ### Requirement: Leitura Fail-Closed de `exclusao_agendada_em` e Sincronização Segura de `idioma_preferido`
 O `SincronizadorPerfilSupabase` MUST ler `exclusao_agendada_em` e `idioma_preferido` em modo fail-closed (abortando login em qualquer falha, inclusive timeout; preservando cache apenas offline na reconciliação do mesmo `userId`), falhar explicitamente em `upsertLinhaPerfis` não-2xx e sincronizar `idioma_preferido` via `SincronizadorIdiomaPerfil` sempre preservando a linha fresca do servidor.

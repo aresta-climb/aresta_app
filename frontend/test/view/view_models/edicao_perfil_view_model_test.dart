@@ -13,7 +13,7 @@ void main() {
         var notificacoes = 0;
         final vm = EdicaoPerfilViewModel(
           nomeInicial: 'Fernanda Rocha',
-          fotoUrlInicial: 'https://serving.arestaclimb.com/perfil/x8siJek3FiG3aB/avatar.webp',
+          fotoUrlInicial: 'https://perfil.arestaclimb.com/x8siJek3FiG3aB/avatar.webp',
           clubeInicial: 'ACEMG',
           aoSelecionarNovaFoto: () async => 'data:image/webp;base64,UklGRg==',
         )..addListener(() => notificacoes++);
@@ -75,7 +75,7 @@ void main() {
         var notificou = false;
         final vmCancelado = EdicaoPerfilViewModel(
           nomeInicial: 'Escalador',
-          fotoUrlInicial: 'https://serving.arestaclimb.com/perfil/x8siJek3FiG3aB/avatar.webp',
+          fotoUrlInicial: 'https://perfil.arestaclimb.com/x8siJek3FiG3aB/avatar.webp',
           aoSelecionarNovaFoto: () async => '   ',
         )..addListener(() => notificou = true);
         addTearDown(vmCancelado.dispose);
@@ -84,7 +84,7 @@ void main() {
         expect(notificou, isFalse);
         expect(
           vmCancelado.fotoUrlExibida,
-          'https://serving.arestaclimb.com/perfil/x8siJek3FiG3aB/avatar.webp',
+          'https://perfil.arestaclimb.com/x8siJek3FiG3aB/avatar.webp',
         );
       },
     );

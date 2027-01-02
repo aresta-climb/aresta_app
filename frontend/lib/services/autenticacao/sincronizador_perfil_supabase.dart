@@ -27,7 +27,7 @@ typedef DadosLinhaPerfilRemoto = ({
 });
 
 /// Serviço modular responsável por sincronizar metadados do perfil do escalador
-/// com a tabela `public.perfis` (PostgREST), o bucket Cloudflare R2 `aresta-serving`
+/// com a tabela `public.perfis` (PostgREST), o bucket Cloudflare R2 dedicado `aresta-perfil`
 /// (`midia_perfil`) e os metadados de conta no GoTrue (`PUT /auth/v1/user`).
 class SincronizadorPerfilSupabase {
   static final RegExp _regexIsoComFuso = RegExp(r'(?:Z|[+-]\d{2}:\d{2})$');
@@ -361,13 +361,15 @@ class SincronizadorPerfilSupabase {
     String? idiomaPreferido,
   }) async {
     final baseMidia = urlMidiaPerfil.trim().replaceAll(RegExp(r'/+$'), '');
+    final enderecoExistente = !removerFoto && fotoFinal != null
+        ? extrairEnderecoMidiaPerfilDeUrl(fotoFinal, baseUrl: baseMidia)
+        : null;
     final fotoJaNoR2 =
-        !removerFoto &&
-        fotoFinal != null &&
-        extrairEnderecoMidiaPerfilDeUrl(fotoFinal) != null;
+        enderecoExistente != null &&
+        enderecoExistente.autorIdPublico == autorIdPublico;
     var urlFotoResolvida = removerFoto
         ? null
-        : (fotoJaNoR2 ? fotoFinal.trim() : null);
+        : (fotoJaNoR2 ? fotoFinal!.trim() : null);
 
     // 1. Grava primeiro a linha em public.perfis garantindo posse sob RLS para o Worker R2
     await upsertLinhaPerfis(
@@ -503,7 +505,7 @@ class SincronizadorPerfilSupabase {
     return null;
   }
 
-  /// Remove de forma *Fail-Fast* toda a pasta `perfil/{autor_id_publico}/*` no Cloudflare R2.
+  /// Remove de forma *Fail-Fast* toda a pasta `{autor_id_publico}/*` no bucket Cloudflare R2 `aresta-perfil`.
   Future<void> removerMidiaPerfilR2({
     String urlMidiaPerfil = urlServidorPadraoMidiaPerfil,
     required String accessToken,

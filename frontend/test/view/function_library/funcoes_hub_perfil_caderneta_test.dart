@@ -101,7 +101,7 @@ void main() {
               funcao: 'Escaladora',
               onEditarPerfil: () {},
               avatarUrl:
-                  'https://serving.arestaclimb.com/perfil/aut00000000001/avatar.webp',
+                  'https://perfil.arestaclimb.com/aut00000000001/avatar.webp',
             ),
           ),
         );
