@@ -119,6 +119,10 @@ void main() {
           sha256.convert(bytesCroqui).toString(),
           equals(resumo.checksumSha256Croqui),
         );
+        expect(
+          resumo.precomputados.tamanhoDownloadBytes.toInt(),
+          equals(bytesCroqui.length + ServidorSmokeCi.bytesPngMapaSmoke.length),
+        );
         final croqui = Croqui.fromBuffer(bytesCroqui);
         expect(croqui.picos, isNotEmpty);
 

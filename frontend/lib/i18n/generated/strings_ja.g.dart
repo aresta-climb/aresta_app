@@ -647,6 +647,44 @@ class _Translations$meus_croquis$ja extends Translations$meus_croquis$pt_BR {
 	@override String get offlineAindaSemConexao => 'まだインターネットに接続されていません。通信環境を確認して再試行してください。';
 	@override String get offlineTentandoConectar => '再接続中...';
 	@override String get croquisExplorarBtn => 'トポを探す';
+	@override String resumoArmazenamentoComTamanho({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(qtd,
+		other: '${qtd}件のトポを保存済み • 端末内 ${tamanho}',
+	);
+	@override String resumoArmazenamentoSemTamanho({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(qtd,
+		other: '端末内に${qtd}件のトポを保存済み',
+	);
+	@override String get ordenarRecentes => '最近開いた順';
+	@override String get ordenarMaiorTamanho => 'サイズ順';
+	@override String get ordenarAlfabetica => '名前順';
+	@override String get selecionarBtn => '選択';
+	@override String get cancelarSelecaoBtn => 'キャンセル';
+	@override String get selecionarTodosBtn => 'すべて選択';
+	@override String get desmarcarTodosBtn => '選択解除';
+	@override String selecionadosContagem({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(qtd,
+		zero: 'トポ未選択',
+		other: '${qtd}件を選択中',
+	);
+	@override String excluirLoteComTamanhoBtn({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(qtd,
+		other: '${qtd}件のトポを削除（${tamanho}を解放）',
+	);
+	@override String excluirLoteSemTamanhoBtn({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(qtd,
+		other: '${qtd}件のトポを削除',
+	);
+	@override String get excluirLoteDialogoTitulo => '保存済みトポを削除しますか？';
+	@override String excluirLoteDialogoPerguntaComTamanho({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(qtd,
+		other: '保存済みのトポ${qtd}件を削除し、端末の空き容量を${tamanho}増やしますか？',
+	);
+	@override String excluirLoteDialogoPerguntaSemTamanho({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(qtd,
+		other: '保存済みのトポ${qtd}件を端末から削除しますか？',
+	);
+	@override String excluirLoteSucessoComTamanhoToast({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(qtd,
+		other: '${qtd}件のトポを削除しました（${tamanho}を解放）。',
+	);
+	@override String excluirLoteSucessoSemTamanhoToast({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(qtd,
+		other: '${qtd}件のトポを削除しました。',
+	);
+	@override String excluirLoteFalhaParcialToast({required Object falhas}) => '一部のガイドを削除できませんでした（${falhas}件失敗）。';
+	@override String get croquiEmDownloadBloqueado => '更新中';
 }
 
 // Path: modalidades
@@ -1508,6 +1546,25 @@ extension on TranslationsJa {
 			'meus_croquis.offlineAindaSemConexao' => 'まだインターネットに接続されていません。通信環境を確認して再試行してください。',
 			'meus_croquis.offlineTentandoConectar' => '再接続中...',
 			'meus_croquis.croquisExplorarBtn' => 'トポを探す',
+			'meus_croquis.resumoArmazenamentoComTamanho' => ({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(qtd, other: '${qtd}件のトポを保存済み • 端末内 ${tamanho}', ), 
+			'meus_croquis.resumoArmazenamentoSemTamanho' => ({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(qtd, other: '端末内に${qtd}件のトポを保存済み', ), 
+			'meus_croquis.ordenarRecentes' => '最近開いた順',
+			'meus_croquis.ordenarMaiorTamanho' => 'サイズ順',
+			'meus_croquis.ordenarAlfabetica' => '名前順',
+			'meus_croquis.selecionarBtn' => '選択',
+			'meus_croquis.cancelarSelecaoBtn' => 'キャンセル',
+			'meus_croquis.selecionarTodosBtn' => 'すべて選択',
+			'meus_croquis.desmarcarTodosBtn' => '選択解除',
+			'meus_croquis.selecionadosContagem' => ({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(qtd, zero: 'トポ未選択', other: '${qtd}件を選択中', ), 
+			'meus_croquis.excluirLoteComTamanhoBtn' => ({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(qtd, other: '${qtd}件のトポを削除（${tamanho}を解放）', ), 
+			'meus_croquis.excluirLoteSemTamanhoBtn' => ({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(qtd, other: '${qtd}件のトポを削除', ), 
+			'meus_croquis.excluirLoteDialogoTitulo' => '保存済みトポを削除しますか？',
+			'meus_croquis.excluirLoteDialogoPerguntaComTamanho' => ({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(qtd, other: '保存済みのトポ${qtd}件を削除し、端末の空き容量を${tamanho}増やしますか？', ), 
+			'meus_croquis.excluirLoteDialogoPerguntaSemTamanho' => ({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(qtd, other: '保存済みのトポ${qtd}件を端末から削除しますか？', ), 
+			'meus_croquis.excluirLoteSucessoComTamanhoToast' => ({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(qtd, other: '${qtd}件のトポを削除しました（${tamanho}を解放）。', ), 
+			'meus_croquis.excluirLoteSucessoSemTamanhoToast' => ({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(qtd, other: '${qtd}件のトポを削除しました。', ), 
+			'meus_croquis.excluirLoteFalhaParcialToast' => ({required Object falhas}) => '一部のガイドを削除できませんでした（${falhas}件失敗）。',
+			'meus_croquis.croquiEmDownloadBloqueado' => '更新中',
 			'modalidades.esportiva' => 'スポーツ',
 			'modalidades.esportivas' => 'スポーツ',
 			'modalidades.esportivasMinusculo' => 'スポーツ',
@@ -1566,6 +1623,8 @@ extension on TranslationsJa {
 			'navegacao.gpsPermissaoNegada' => '位置情報の権限が拒否されました。',
 			'navegacao.gpsSinalIndisponivel' => '現在GPS信号を取得できません。',
 			'perfil.escaladorPadrao' => 'クライマー',
+			_ => null,
+		} ?? switch (path) {
 			'perfil.editarBtn' => 'プロフィールを編集',
 			'perfil.metricaCadenas' => '完登',
 			'perfil.metricaTentativas' => 'トライ',
@@ -1585,8 +1644,6 @@ extension on TranslationsJa {
 			'perfil.tirarFoto' => '写真を撮る',
 			'perfil.escolherGaleria' => 'ギャラリーから選ぶ',
 			'perfil.ajustarFotoTitulo' => '写真を調整',
-			_ => null,
-		} ?? switch (path) {
 			'perfil.ajustarFotoDica' => 'ドラッグやピンチで円内に合わせてください',
 			'perfil.confirmarFotoBtn' => 'この写真を使う',
 			'perfil.nomeAtletaLabel' => 'クライマー名',

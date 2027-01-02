@@ -24,3 +24,41 @@ offlineSemConexaoCorpo: "Questo contenuto fa parte della guida {nome}, che non �
 offlineAindaSemConexao: "Ancora nessuna connessione a internet. Controlla la rete e riprova."
 offlineTentandoConectar: "Tentativo di connessione..."
 croquisExplorarBtn: "Esplora le guide"
+resumoArmazenamentoComTamanho(param=qtd):
+  one: "{qtd} guida salvata • {tamanho} sul dispositivo"
+  other: "{qtd} guide salvate • {tamanho} sul dispositivo"
+resumoArmazenamentoSemTamanho(param=qtd):
+  one: "{qtd} guida salvata sul dispositivo"
+  other: "{qtd} guide salvate sul dispositivo"
+ordenarRecentes: "Aperte di recente"
+ordenarMaiorTamanho: "Dimensione maggiore"
+ordenarAlfabetica: "Ordine alfabetico"
+selecionarBtn: "Seleziona"
+cancelarSelecaoBtn: "Annulla"
+selecionarTodosBtn: "Seleziona tutto"
+desmarcarTodosBtn: "Deseleziona tutto"
+selecionadosContagem(param=qtd):
+  zero: "Nessuna guida selezionata"
+  one: "{qtd} selezionata"
+  other: "{qtd} selezionate"
+excluirLoteComTamanhoBtn(param=qtd):
+  one: "Elimina {qtd} guida (libera {tamanho})"
+  other: "Elimina {qtd} guide (libera {tamanho})"
+excluirLoteSemTamanhoBtn(param=qtd):
+  one: "Elimina {qtd} guida"
+  other: "Elimina {qtd} guide"
+excluirLoteDialogoTitulo: "Eliminare le guide salvate?"
+excluirLoteDialogoPerguntaComTamanho(param=qtd):
+  one: "Vuoi eliminare {qtd} guida salvata e liberare {tamanho} sul dispositivo?"
+  other: "Vuoi eliminare {qtd} guide salvate e liberare {tamanho} sul dispositivo?"
+excluirLoteDialogoPerguntaSemTamanho(param=qtd):
+  one: "Vuoi eliminare {qtd} guida salvata dal dispositivo?"
+  other: "Vuoi eliminare {qtd} guide salvate dal dispositivo?"
+excluirLoteSucessoComTamanhoToast(param=qtd):
+  one: "{qtd} guida eliminata ({tamanho} liberati)."
+  other: "{qtd} guide eliminate ({tamanho} liberati)."
+excluirLoteSucessoSemTamanhoToast(param=qtd):
+  one: "{qtd} guida eliminata."
+  other: "{qtd} guide eliminate."
+excluirLoteFalhaParcialToast: "Alcune guide non sono state eliminate ({falhas} con errore)."
+croquiEmDownloadBloqueado: "Aggiornamento in corso"

@@ -699,6 +699,88 @@ class _Translations$meus_croquis$ar extends Translations$meus_croquis$pt_BR {
 	@override String get offlineAindaSemConexao => 'ما زلت غير متصل بالإنترنت. تحقق من شبكتك وحاول مرة أخرى.';
 	@override String get offlineTentandoConectar => 'جارٍ إعادة الاتصال...';
 	@override String get croquisExplorarBtn => 'استكشاف مخططات التسلق';
+	@override String resumoArmazenamentoComTamanho({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ar'))(qtd,
+		zero: 'لا توجد مخططات محفوظة • ${tamanho} على الجهاز',
+		one: 'مخطط واحد (${qtd}) محفوظ • ${tamanho} على الجهاز',
+		two: 'مخططان (${qtd}) محفوظان • ${tamanho} على الجهاز',
+		few: '${qtd} مخططات محفوظة • ${tamanho} على الجهاز',
+		many: '${qtd} مخططًا محفوظًا • ${tamanho} على الجهاز',
+		other: '${qtd} مخطط محفوظ • ${tamanho} على الجهاز',
+	);
+	@override String resumoArmazenamentoSemTamanho({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ar'))(qtd,
+		zero: 'لا توجد مخططات محفوظة على الجهاز',
+		one: 'مخطط واحد (${qtd}) محفوظ على الجهاز',
+		two: 'مخططان (${qtd}) محفوظان على الجهاز',
+		few: '${qtd} مخططات محفوظة على الجهاز',
+		many: '${qtd} مخططًا محفوظًا على الجهاز',
+		other: '${qtd} مخطط محفوظ على الجهاز',
+	);
+	@override String get ordenarRecentes => 'المفتوحة مؤخرًا';
+	@override String get ordenarMaiorTamanho => 'الأكبر حجمًا';
+	@override String get ordenarAlfabetica => 'أبجديًا';
+	@override String get selecionarBtn => 'تحديد';
+	@override String get cancelarSelecaoBtn => 'إلغاء';
+	@override String get selecionarTodosBtn => 'تحديد الكل';
+	@override String get desmarcarTodosBtn => 'إلغاء التحديد';
+	@override String selecionadosContagem({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ar'))(qtd,
+		zero: 'لم يتم تحديد أي مخطط',
+		one: 'تم تحديد مخطط واحد (${qtd})',
+		two: 'تم تحديد مخططين (${qtd})',
+		few: 'تم تحديد ${qtd} مخططات',
+		many: 'تم تحديد ${qtd} مخططًا',
+		other: 'تم تحديد ${qtd} مخطط',
+	);
+	@override String excluirLoteComTamanhoBtn({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ar'))(qtd,
+		zero: 'حذف ${qtd} مخطط (تحرير ${tamanho})',
+		one: 'حذف مخطط واحد (${qtd}) (تحرير ${tamanho})',
+		two: 'حذف مخططين (${qtd}) (تحرير ${tamanho})',
+		few: 'حذف ${qtd} مخططات (تحرير ${tamanho})',
+		many: 'حذف ${qtd} مخططًا (تحرير ${tamanho})',
+		other: 'حذف ${qtd} مخطط (تحرير ${tamanho})',
+	);
+	@override String excluirLoteSemTamanhoBtn({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ar'))(qtd,
+		zero: 'حذف ${qtd} مخطط',
+		one: 'حذف مخطط واحد (${qtd})',
+		two: 'حذف مخططين (${qtd})',
+		few: 'حذف ${qtd} مخططات',
+		many: 'حذف ${qtd} مخططًا',
+		other: 'حذف ${qtd} مخطط',
+	);
+	@override String get excluirLoteDialogoTitulo => 'حذف المخططات المحفوظة؟';
+	@override String excluirLoteDialogoPerguntaComTamanho({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ar'))(qtd,
+		zero: 'هل تريد حذف ${qtd} مخطط محفوظ وتحرير ${tamanho} على جهازك؟',
+		one: 'هل تريد حذف مخطط واحد (${qtd}) محفوظ وتحرير ${tamanho} على جهازك؟',
+		two: 'هل تريد حذف مخططين (${qtd}) محفوظين وتحرير ${tamanho} على جهازك؟',
+		few: 'هل تريد حذف ${qtd} مخططات محفوظة وتحرير ${tamanho} على جهازك؟',
+		many: 'هل تريد حذف ${qtd} مخططًا محفوظًا وتحرير ${tamanho} على جهازك؟',
+		other: 'هل تريد حذف ${qtd} مخطط محفوظ وتحرير ${tamanho} على جهازك؟',
+	);
+	@override String excluirLoteDialogoPerguntaSemTamanho({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ar'))(qtd,
+		zero: 'هل تريد حذف ${qtd} مخطط محفوظ من جهازك؟',
+		one: 'هل تريد حذف مخطط واحد (${qtd}) محفوظ من جهازك؟',
+		two: 'هل تريد حذف مخططين (${qtd}) محفوظين من جهازك؟',
+		few: 'هل تريد حذف ${qtd} مخططات محفوظة من جهازك؟',
+		many: 'هل تريد حذف ${qtd} مخططًا محفوظًا من جهازك؟',
+		other: 'هل تريد حذف ${qtd} مخطط محفوظ من جهازك؟',
+	);
+	@override String excluirLoteSucessoComTamanhoToast({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ar'))(qtd,
+		zero: 'تم حذف ${qtd} مخطط (تم تحرير ${tamanho}).',
+		one: 'تم حذف مخطط واحد (${qtd}) (تم تحرير ${tamanho}).',
+		two: 'تم حذف مخططين (${qtd}) (تم تحرير ${tamanho}).',
+		few: 'تم حذف ${qtd} مخططات (تم تحرير ${tamanho}).',
+		many: 'تم حذف ${qtd} مخططًا (تم تحرير ${tamanho}).',
+		other: 'تم حذف ${qtd} مخطط (تم تحرير ${tamanho}).',
+	);
+	@override String excluirLoteSucessoSemTamanhoToast({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ar'))(qtd,
+		zero: 'تم حذف ${qtd} مخطط.',
+		one: 'تم حذف مخطط واحد (${qtd}).',
+		two: 'تم حذف مخططين (${qtd}).',
+		few: 'تم حذف ${qtd} مخططات.',
+		many: 'تم حذف ${qtd} مخططًا.',
+		other: 'تم حذف ${qtd} مخطط.',
+	);
+	@override String excluirLoteFalhaParcialToast({required Object falhas}) => 'تعذّر حذف بعض الأدلة (فشل ${falhas}).';
+	@override String get croquiEmDownloadBloqueado => 'جارٍ التحديث الآن';
 }
 
 // Path: modalidades
@@ -1564,6 +1646,25 @@ extension on TranslationsAr {
 			'meus_croquis.offlineAindaSemConexao' => 'ما زلت غير متصل بالإنترنت. تحقق من شبكتك وحاول مرة أخرى.',
 			'meus_croquis.offlineTentandoConectar' => 'جارٍ إعادة الاتصال...',
 			'meus_croquis.croquisExplorarBtn' => 'استكشاف مخططات التسلق',
+			'meus_croquis.resumoArmazenamentoComTamanho' => ({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ar'))(qtd, zero: 'لا توجد مخططات محفوظة • ${tamanho} على الجهاز', one: 'مخطط واحد (${qtd}) محفوظ • ${tamanho} على الجهاز', two: 'مخططان (${qtd}) محفوظان • ${tamanho} على الجهاز', few: '${qtd} مخططات محفوظة • ${tamanho} على الجهاز', many: '${qtd} مخططًا محفوظًا • ${tamanho} على الجهاز', other: '${qtd} مخطط محفوظ • ${tamanho} على الجهاز', ), 
+			'meus_croquis.resumoArmazenamentoSemTamanho' => ({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ar'))(qtd, zero: 'لا توجد مخططات محفوظة على الجهاز', one: 'مخطط واحد (${qtd}) محفوظ على الجهاز', two: 'مخططان (${qtd}) محفوظان على الجهاز', few: '${qtd} مخططات محفوظة على الجهاز', many: '${qtd} مخططًا محفوظًا على الجهاز', other: '${qtd} مخطط محفوظ على الجهاز', ), 
+			'meus_croquis.ordenarRecentes' => 'المفتوحة مؤخرًا',
+			'meus_croquis.ordenarMaiorTamanho' => 'الأكبر حجمًا',
+			'meus_croquis.ordenarAlfabetica' => 'أبجديًا',
+			'meus_croquis.selecionarBtn' => 'تحديد',
+			'meus_croquis.cancelarSelecaoBtn' => 'إلغاء',
+			'meus_croquis.selecionarTodosBtn' => 'تحديد الكل',
+			'meus_croquis.desmarcarTodosBtn' => 'إلغاء التحديد',
+			'meus_croquis.selecionadosContagem' => ({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ar'))(qtd, zero: 'لم يتم تحديد أي مخطط', one: 'تم تحديد مخطط واحد (${qtd})', two: 'تم تحديد مخططين (${qtd})', few: 'تم تحديد ${qtd} مخططات', many: 'تم تحديد ${qtd} مخططًا', other: 'تم تحديد ${qtd} مخطط', ), 
+			'meus_croquis.excluirLoteComTamanhoBtn' => ({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ar'))(qtd, zero: 'حذف ${qtd} مخطط (تحرير ${tamanho})', one: 'حذف مخطط واحد (${qtd}) (تحرير ${tamanho})', two: 'حذف مخططين (${qtd}) (تحرير ${tamanho})', few: 'حذف ${qtd} مخططات (تحرير ${tamanho})', many: 'حذف ${qtd} مخططًا (تحرير ${tamanho})', other: 'حذف ${qtd} مخطط (تحرير ${tamanho})', ), 
+			'meus_croquis.excluirLoteSemTamanhoBtn' => ({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ar'))(qtd, zero: 'حذف ${qtd} مخطط', one: 'حذف مخطط واحد (${qtd})', two: 'حذف مخططين (${qtd})', few: 'حذف ${qtd} مخططات', many: 'حذف ${qtd} مخططًا', other: 'حذف ${qtd} مخطط', ), 
+			'meus_croquis.excluirLoteDialogoTitulo' => 'حذف المخططات المحفوظة؟',
+			'meus_croquis.excluirLoteDialogoPerguntaComTamanho' => ({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ar'))(qtd, zero: 'هل تريد حذف ${qtd} مخطط محفوظ وتحرير ${tamanho} على جهازك؟', one: 'هل تريد حذف مخطط واحد (${qtd}) محفوظ وتحرير ${tamanho} على جهازك؟', two: 'هل تريد حذف مخططين (${qtd}) محفوظين وتحرير ${tamanho} على جهازك؟', few: 'هل تريد حذف ${qtd} مخططات محفوظة وتحرير ${tamanho} على جهازك؟', many: 'هل تريد حذف ${qtd} مخططًا محفوظًا وتحرير ${tamanho} على جهازك؟', other: 'هل تريد حذف ${qtd} مخطط محفوظ وتحرير ${tamanho} على جهازك؟', ), 
+			'meus_croquis.excluirLoteDialogoPerguntaSemTamanho' => ({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ar'))(qtd, zero: 'هل تريد حذف ${qtd} مخطط محفوظ من جهازك؟', one: 'هل تريد حذف مخطط واحد (${qtd}) محفوظ من جهازك؟', two: 'هل تريد حذف مخططين (${qtd}) محفوظين من جهازك؟', few: 'هل تريد حذف ${qtd} مخططات محفوظة من جهازك؟', many: 'هل تريد حذف ${qtd} مخططًا محفوظًا من جهازك؟', other: 'هل تريد حذف ${qtd} مخطط محفوظ من جهازك؟', ), 
+			'meus_croquis.excluirLoteSucessoComTamanhoToast' => ({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ar'))(qtd, zero: 'تم حذف ${qtd} مخطط (تم تحرير ${tamanho}).', one: 'تم حذف مخطط واحد (${qtd}) (تم تحرير ${tamanho}).', two: 'تم حذف مخططين (${qtd}) (تم تحرير ${tamanho}).', few: 'تم حذف ${qtd} مخططات (تم تحرير ${tamanho}).', many: 'تم حذف ${qtd} مخططًا (تم تحرير ${tamanho}).', other: 'تم حذف ${qtd} مخطط (تم تحرير ${tamanho}).', ), 
+			'meus_croquis.excluirLoteSucessoSemTamanhoToast' => ({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ar'))(qtd, zero: 'تم حذف ${qtd} مخطط.', one: 'تم حذف مخطط واحد (${qtd}).', two: 'تم حذف مخططين (${qtd}).', few: 'تم حذف ${qtd} مخططات.', many: 'تم حذف ${qtd} مخططًا.', other: 'تم حذف ${qtd} مخطط.', ), 
+			'meus_croquis.excluirLoteFalhaParcialToast' => ({required Object falhas}) => 'تعذّر حذف بعض الأدلة (فشل ${falhas}).',
+			'meus_croquis.croquiEmDownloadBloqueado' => 'جارٍ التحديث الآن',
 			'modalidades.esportiva' => 'رياضي',
 			'modalidades.esportivas' => 'رياضي',
 			'modalidades.esportivasMinusculo' => 'مسارات رياضية',
@@ -1622,6 +1723,8 @@ extension on TranslationsAr {
 			'navegacao.gpsPermissaoNegada' => 'تم رفض إذن الوصول إلى الموقع.',
 			'navegacao.gpsSinalIndisponivel' => 'تعذّر التقاط إشارة GPS في الوقت الحالي.',
 			'perfil.escaladorPadrao' => 'متسلق',
+			_ => null,
+		} ?? switch (path) {
 			'perfil.editarBtn' => 'تعديل الملف',
 			'perfil.metricaCadenas' => 'الإنجازات',
 			'perfil.metricaTentativas' => 'المحاولات',
@@ -1641,8 +1744,6 @@ extension on TranslationsAr {
 			'perfil.tirarFoto' => 'التقاط صورة',
 			'perfil.escolherGaleria' => 'الاختيار من المعرض',
 			'perfil.ajustarFotoTitulo' => 'ضبط الصورة',
-			_ => null,
-		} ?? switch (path) {
 			'perfil.ajustarFotoDica' => 'اسحب وكبّر الصورة لضبطها داخل الدائرة',
 			'perfil.confirmarFotoBtn' => 'استخدام الصورة',
 			'perfil.nomeAtletaLabel' => 'اسم المتسلق',

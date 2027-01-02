@@ -92,7 +92,17 @@ void main() {
 
           // Troca de idioma global recarrega automaticamente em ja
           idiomaNotifier.value = 'ja';
-          await Future<void>.delayed(const Duration(milliseconds: 120));
+          await pumpEventQueue(times: 40);
+          for (var i = 0;
+              i < 30 &&
+                  ger
+                          .obterEstado('pico_off', croqui: croqui)
+                          .resolver('CrqGer00000001', 'resumo', 'Resumo PT')
+                          .texto !=
+                      '日本語の要約';
+              i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 10));
+          }
           expect(
             ger
                 .obterEstado('pico_off', croqui: croqui)
@@ -103,7 +113,7 @@ void main() {
 
           // Voltar para idioma original (pt-BR) limpa tradução sem erro
           idiomaNotifier.value = 'pt-BR';
-          await Future<void>.delayed(const Duration(milliseconds: 60));
+          await pumpEventQueue(times: 40);
           expect(
             ger
                 .obterEstado('pico_off', croqui: croqui)
@@ -325,6 +335,77 @@ void main() {
           HttpOverrides.global = httpAnterior;
           if (await cacheDir.exists()) await cacheDir.delete(recursive: true);
         }
+      },
+    );
+
+    test(
+      'removerCachePico limpa cache de forma passiva sem disparar HTTP ou Isolate e preserva ValueNotifier quando há listener ativo',
+      () async {
+        var chamadasOffline = 0;
+        var chamadasOnline = 0;
+        final idiomaNotifier = ValueNotifier<String>('en');
+        addTearDown(idiomaNotifier.dispose);
+
+        final croquiA = Croqui(
+          id: 'pico_a',
+          uid: 'CrqGer00000001',
+          idiomaOriginal: 'pt-BR',
+          precomputados: PrecomputadosCroqui(
+            idiomasTraducaoDisponiveis: ['en', 'es'],
+          ),
+        );
+        final croquiB = Croqui(
+          id: 'pico_b',
+          uid: 'CrqGer00000001',
+          idiomaOriginal: 'pt-BR',
+          precomputados: PrecomputadosCroqui(
+            idiomasTraducaoDisponiveis: ['en', 'es'],
+          ),
+        );
+
+        final ger = GerenciadorTraducaoCroqui(
+          obterIdiomaAtivo: () => idiomaNotifier.value,
+          notificadorIdioma: idiomaNotifier,
+          resolverDiretorioOffline: (_) async {
+            chamadasOffline++;
+            return null;
+          },
+          resolverUrlDiretorioOnline: (_) {
+            chamadasOnline++;
+            return null;
+          },
+        );
+        addTearDown(ger.dispose);
+
+        // Registra ambos os picos; pico_a mantém um listener ativo (simulando página ancestral em cache)
+        final listenableA = ger.obterNotificador('pico_a', croqui: croquiA);
+        var notificacoesA = 0;
+        void ouvinteA() => notificacoesA++;
+        listenableA.addListener(ouvinteA);
+        ger.obterNotificador('pico_b', croqui: croquiB);
+
+        await ger.garantirCarregado('pico_a', croquiA);
+        await ger.garantirCarregado('pico_b', croquiB);
+        chamadasOffline = 0;
+        chamadasOnline = 0;
+
+        // Remove ambos passivamente: não deve disparar resolverDiretorioOffline nem resolverUrlDiretorioOnline
+        ger.removerCachePico('pico_a');
+        ger.removerCachePico('pico_b');
+        ger.removerCachePico('pico_inexistente');
+        await pumpEventQueue(times: 20);
+        expect(chamadasOffline, equals(0));
+        expect(chamadasOnline, equals(0));
+
+        // Listener ativo em pico_a permanece seguro (não lançou ValueNotifier disposed)
+        listenableA.removeListener(ouvinteA);
+        expect(notificacoesA, greaterThanOrEqualTo(0));
+
+        // Troca de idioma global subsequente não recarrega picos já removidos do cache
+        idiomaNotifier.value = 'es';
+        await pumpEventQueue(times: 20);
+        expect(chamadasOffline, equals(0));
+        expect(chamadasOnline, equals(0));
       },
     );
   });

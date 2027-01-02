@@ -24,3 +24,41 @@ offlineSemConexaoCorpo: "Ce contenu fait partie du topo {nome}, qui n'est pas en
 offlineAindaSemConexao: "Toujours hors ligne. Vérifiez votre connexion réseau et réessayez."
 offlineTentandoConectar: "Tentative de reconnexion..."
 croquisExplorarBtn: "Explorer les topos"
+resumoArmazenamentoComTamanho(param=qtd):
+  one: "{qtd} topo enregistré • {tamanho} sur l'appareil"
+  other: "{qtd} topos enregistrés • {tamanho} sur l'appareil"
+resumoArmazenamentoSemTamanho(param=qtd):
+  one: "{qtd} topo enregistré sur l'appareil"
+  other: "{qtd} topos enregistrés sur l'appareil"
+ordenarRecentes: "Ouverts récemment"
+ordenarMaiorTamanho: "Plus volumineux"
+ordenarAlfabetica: "Ordre alphabétique"
+selecionarBtn: "Sélectionner"
+cancelarSelecaoBtn: "Annuler"
+selecionarTodosBtn: "Tout sélectionner"
+desmarcarTodosBtn: "Tout désélectionner"
+selecionadosContagem(param=qtd):
+  zero: "Aucun topo sélectionné"
+  one: "{qtd} sélectionné"
+  other: "{qtd} sélectionnés"
+excluirLoteComTamanhoBtn(param=qtd):
+  one: "Supprimer {qtd} topo (libérer {tamanho})"
+  other: "Supprimer {qtd} topos (libérer {tamanho})"
+excluirLoteSemTamanhoBtn(param=qtd):
+  one: "Supprimer {qtd} topo"
+  other: "Supprimer {qtd} topos"
+excluirLoteDialogoTitulo: "Supprimer les topos enregistrés ?"
+excluirLoteDialogoPerguntaComTamanho(param=qtd):
+  one: "Voulez-vous supprimer {qtd} topo enregistré et libérer {tamanho} sur l'appareil ?"
+  other: "Voulez-vous supprimer {qtd} topos enregistrés et libérer {tamanho} sur l'appareil ?"
+excluirLoteDialogoPerguntaSemTamanho(param=qtd):
+  one: "Voulez-vous supprimer {qtd} topo enregistré de l'appareil ?"
+  other: "Voulez-vous supprimer {qtd} topos enregistrés de l'appareil ?"
+excluirLoteSucessoComTamanhoToast(param=qtd):
+  one: "{qtd} topo supprimé ({tamanho} libérés)."
+  other: "{qtd} topos supprimés ({tamanho} libérés)."
+excluirLoteSucessoSemTamanhoToast(param=qtd):
+  one: "{qtd} topo supprimé."
+  other: "{qtd} topos supprimés."
+excluirLoteFalhaParcialToast: "Certains topos n'ont pas pu être supprimés ({falhas} en échec)."
+croquiEmDownloadBloqueado: "Mise à jour en cours"

@@ -1,16 +1,86 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/indice.pb.dart';
+import 'package:frontend/idioma/controlador_idioma_app.dart';
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
 import 'package:frontend/services/dataset/modelos/metadados_indice.dart';
 import 'package:frontend/view/view_models/card_croqui_view_model.dart';
 
 void main() {
+  tearDown(() {
+    ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
+  });
+
   group('CardCroquiViewModel', () {
+    test('expõe tamanhoBytes, tamanhoFormatado localizado e comTamanhoBytes imutável em todas as fábricas', () {
+      ControladorIdiomaApp.instancia.definirIdiomaEmMemoria(IdiomaApp.portugues);
+
+      const vmSemTamanho = CardCroquiViewModel(
+        id: 'p_sem',
+        titulo: 'SEM TAMANHO',
+        textoEstatisticas: '',
+        caminhoMiniatura: '',
+        tamanhoBytes: 0,
+      );
+      expect(vmSemTamanho.tamanhoBytes, isNull);
+      expect(vmSemTamanho.tamanhoFormatado, isNull);
+      expect(vmSemTamanho['tamanhoBytes'], isNull);
+      expect(vmSemTamanho['tamanhoFormatado'], isNull);
+      expect(identical(vmSemTamanho.comTamanhoBytes(null), vmSemTamanho), isTrue);
+      expect(identical(vmSemTamanho.comTamanhoBytes(-10), vmSemTamanho), isTrue);
+
+      final vmValores = vmSemTamanho.comTamanhoBytes(1572864);
+      expect(vmValores.tamanhoBytes, equals(1572864));
+      expect(vmValores.tamanhoFormatado, equals('1,5 MB'));
+      expect(vmValores['tamanhoBytes'], equals(1572864));
+      expect(vmValores['tamanhoFormatado'], equals('1,5 MB'));
+      expect(identical(vmValores.comTamanhoBytes(1572864), vmValores), isTrue);
+      expect(vmValores.comSalvoOffline(true).tamanhoBytes, equals(1572864));
+      expect(vmValores.comTamanhoBytes(null).tamanhoBytes, isNull);
+
+      ControladorIdiomaApp.instancia.definirIdiomaEmMemoria(IdiomaApp.ingles);
+      expect(vmValores.tamanhoFormatado, equals('1.5 MB'));
+
+      final vmMetadados = CardCroquiViewModel.deMetadados(
+        ResumoCroqui(
+          id: 'm_1',
+          nome: 'Meta',
+          precomputados: PrecomputadosResumoCroqui(
+            tamanhoDownloadBytes: Int64(2 * 1024 * 1024),
+          ),
+        ),
+      );
+      expect(vmMetadados.tamanhoBytes, equals(2 * 1024 * 1024));
+      expect(vmMetadados.tamanhoFormatado, equals('2.0 MB'));
+      expect(identical(vmMetadados.comTamanhoBytes(2 * 1024 * 1024), vmMetadados), isTrue);
+      expect(vmMetadados.comSalvoOffline(true).tamanhoBytes, equals(2 * 1024 * 1024));
+      expect(vmMetadados.comTamanhoBytes(3 * 1024 * 1024).tamanhoBytes, equals(3 * 1024 * 1024));
+      expect(vmMetadados.comTamanhoBytes(null).tamanhoBytes, isNull);
+
+      final vmCroqui = CardCroquiViewModel.deCroqui(
+        Croqui(id: 'c_1', nome: 'Croqui'),
+        tamanhoBytes: 600 * 1024,
+      );
+      expect(vmCroqui.tamanhoBytes, equals(600 * 1024));
+      expect(vmCroqui.tamanhoFormatado, equals('600 KB'));
+      expect(identical(vmCroqui.comTamanhoBytes(600 * 1024), vmCroqui), isTrue);
+      expect(vmCroqui.comTamanhoBytes(null).tamanhoBytes, isNull);
+
+      final vmMapa = CardCroquiViewModel.deMapa(const <String, dynamic>{
+        'id': 'map_1',
+        'tamanhoBytes': 1073741824,
+      });
+      expect(vmMapa.tamanhoBytes, equals(1073741824));
+      expect(vmMapa.tamanhoFormatado, equals('1.00 GB'));
+      expect(identical(vmMapa.comTamanhoBytes(1073741824), vmMapa), isTrue);
+      expect(vmMapa.comSalvoOffline(true).tamanhoBytes, equals(1073741824));
+      expect(vmMapa.comTamanhoBytes(null).tamanhoBytes, isNull);
+    });
     test('instanciação com valores obrigatórios e padrões', () {
       const vm = CardCroquiViewModel(
         id: 'pico_1',

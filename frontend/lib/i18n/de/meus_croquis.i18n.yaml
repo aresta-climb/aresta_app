@@ -24,3 +24,41 @@ offlineSemConexaoCorpo: "Dieser Inhalt gehört zu {nome} und ist noch nicht offl
 offlineAindaSemConexao: "Weiterhin keine Verbindung. Prüfe dein Netz und versuche es erneut."
 offlineTentandoConectar: "Verbinde..."
 croquisExplorarBtn: "Topos entdecken"
+resumoArmazenamentoComTamanho(param=qtd):
+  one: "{qtd} Topo gespeichert • {tamanho} auf dem Gerät"
+  other: "{qtd} Topos gespeichert • {tamanho} auf dem Gerät"
+resumoArmazenamentoSemTamanho(param=qtd):
+  one: "{qtd} Topo auf dem Gerät gespeichert"
+  other: "{qtd} Topos auf dem Gerät gespeichert"
+ordenarRecentes: "Zuletzt geöffnet"
+ordenarMaiorTamanho: "Größte zuerst"
+ordenarAlfabetica: "Alphabetisch"
+selecionarBtn: "Auswählen"
+cancelarSelecaoBtn: "Abbrechen"
+selecionarTodosBtn: "Alle auswählen"
+desmarcarTodosBtn: "Auswahl aufheben"
+selecionadosContagem(param=qtd):
+  zero: "Kein Topo ausgewählt"
+  one: "{qtd} ausgewählt"
+  other: "{qtd} ausgewählt"
+excluirLoteComTamanhoBtn(param=qtd):
+  one: "{qtd} Topo löschen ({tamanho} freigeben)"
+  other: "{qtd} Topos löschen ({tamanho} freigeben)"
+excluirLoteSemTamanhoBtn(param=qtd):
+  one: "{qtd} Topo löschen"
+  other: "{qtd} Topos löschen"
+excluirLoteDialogoTitulo: "Gespeicherte Topos löschen?"
+excluirLoteDialogoPerguntaComTamanho(param=qtd):
+  one: "{qtd} gespeichertes Topo löschen und {tamanho} auf dem Gerät freigeben?"
+  other: "{qtd} gespeicherte Topos löschen und {tamanho} auf dem Gerät freigeben?"
+excluirLoteDialogoPerguntaSemTamanho(param=qtd):
+  one: "{qtd} gespeichertes Topo vom Gerät löschen?"
+  other: "{qtd} gespeicherte Topos vom Gerät löschen?"
+excluirLoteSucessoComTamanhoToast(param=qtd):
+  one: "{qtd} Topo gelöscht ({tamanho} freigegeben)."
+  other: "{qtd} Topos gelöscht ({tamanho} freigegeben)."
+excluirLoteSucessoSemTamanhoToast(param=qtd):
+  one: "{qtd} Topo gelöscht."
+  other: "{qtd} Topos gelöscht."
+excluirLoteFalhaParcialToast: "Einige Führer konnten nicht gelöscht werden ({falhas} fehlgeschlagen)."
+croquiEmDownloadBloqueado: "Wird aktualisiert"

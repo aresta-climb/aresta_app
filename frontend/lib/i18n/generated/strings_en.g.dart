@@ -647,6 +647,53 @@ class _Translations$meus_croquis$en extends Translations$meus_croquis$pt_BR {
 	@override String get offlineAindaSemConexao => 'Still offline. Check your connection and try again.';
 	@override String get offlineTentandoConectar => 'Reconnecting...';
 	@override String get croquisExplorarBtn => 'Explore topos';
+	@override String resumoArmazenamentoComTamanho({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(qtd,
+		one: '${qtd} topo saved • ${tamanho} on device',
+		other: '${qtd} topos saved • ${tamanho} on device',
+	);
+	@override String resumoArmazenamentoSemTamanho({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(qtd,
+		one: '${qtd} topo saved on device',
+		other: '${qtd} topos saved on device',
+	);
+	@override String get ordenarRecentes => 'Recently opened';
+	@override String get ordenarMaiorTamanho => 'Largest size';
+	@override String get ordenarAlfabetica => 'Alphabetical';
+	@override String get selecionarBtn => 'Select';
+	@override String get cancelarSelecaoBtn => 'Cancel';
+	@override String get selecionarTodosBtn => 'Select all';
+	@override String get desmarcarTodosBtn => 'Clear selection';
+	@override String selecionadosContagem({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(qtd,
+		zero: 'No topos selected',
+		one: '${qtd} selected',
+		other: '${qtd} selected',
+	);
+	@override String excluirLoteComTamanhoBtn({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(qtd,
+		one: 'Delete ${qtd} topo (free ${tamanho})',
+		other: 'Delete ${qtd} topos (free ${tamanho})',
+	);
+	@override String excluirLoteSemTamanhoBtn({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(qtd,
+		one: 'Delete ${qtd} topo',
+		other: 'Delete ${qtd} topos',
+	);
+	@override String get excluirLoteDialogoTitulo => 'Delete saved topos?';
+	@override String excluirLoteDialogoPerguntaComTamanho({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(qtd,
+		one: 'Delete ${qtd} saved topo and free ${tamanho} on your device?',
+		other: 'Delete ${qtd} saved topos and free ${tamanho} on your device?',
+	);
+	@override String excluirLoteDialogoPerguntaSemTamanho({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(qtd,
+		one: 'Delete ${qtd} saved topo from your device?',
+		other: 'Delete ${qtd} saved topos from your device?',
+	);
+	@override String excluirLoteSucessoComTamanhoToast({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(qtd,
+		one: '${qtd} topo deleted (${tamanho} freed).',
+		other: '${qtd} topos deleted (${tamanho} freed).',
+	);
+	@override String excluirLoteSucessoSemTamanhoToast({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(qtd,
+		one: '${qtd} topo deleted.',
+		other: '${qtd} topos deleted.',
+	);
+	@override String excluirLoteFalhaParcialToast({required Object falhas}) => 'Some guides could not be deleted (${falhas} failed).';
+	@override String get croquiEmDownloadBloqueado => 'Updating now';
 }
 
 // Path: modalidades
@@ -1508,6 +1555,25 @@ extension on TranslationsEn {
 			'meus_croquis.offlineAindaSemConexao' => 'Still offline. Check your connection and try again.',
 			'meus_croquis.offlineTentandoConectar' => 'Reconnecting...',
 			'meus_croquis.croquisExplorarBtn' => 'Explore topos',
+			'meus_croquis.resumoArmazenamentoComTamanho' => ({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(qtd, one: '${qtd} topo saved • ${tamanho} on device', other: '${qtd} topos saved • ${tamanho} on device', ), 
+			'meus_croquis.resumoArmazenamentoSemTamanho' => ({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(qtd, one: '${qtd} topo saved on device', other: '${qtd} topos saved on device', ), 
+			'meus_croquis.ordenarRecentes' => 'Recently opened',
+			'meus_croquis.ordenarMaiorTamanho' => 'Largest size',
+			'meus_croquis.ordenarAlfabetica' => 'Alphabetical',
+			'meus_croquis.selecionarBtn' => 'Select',
+			'meus_croquis.cancelarSelecaoBtn' => 'Cancel',
+			'meus_croquis.selecionarTodosBtn' => 'Select all',
+			'meus_croquis.desmarcarTodosBtn' => 'Clear selection',
+			'meus_croquis.selecionadosContagem' => ({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(qtd, zero: 'No topos selected', one: '${qtd} selected', other: '${qtd} selected', ), 
+			'meus_croquis.excluirLoteComTamanhoBtn' => ({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(qtd, one: 'Delete ${qtd} topo (free ${tamanho})', other: 'Delete ${qtd} topos (free ${tamanho})', ), 
+			'meus_croquis.excluirLoteSemTamanhoBtn' => ({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(qtd, one: 'Delete ${qtd} topo', other: 'Delete ${qtd} topos', ), 
+			'meus_croquis.excluirLoteDialogoTitulo' => 'Delete saved topos?',
+			'meus_croquis.excluirLoteDialogoPerguntaComTamanho' => ({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(qtd, one: 'Delete ${qtd} saved topo and free ${tamanho} on your device?', other: 'Delete ${qtd} saved topos and free ${tamanho} on your device?', ), 
+			'meus_croquis.excluirLoteDialogoPerguntaSemTamanho' => ({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(qtd, one: 'Delete ${qtd} saved topo from your device?', other: 'Delete ${qtd} saved topos from your device?', ), 
+			'meus_croquis.excluirLoteSucessoComTamanhoToast' => ({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(qtd, one: '${qtd} topo deleted (${tamanho} freed).', other: '${qtd} topos deleted (${tamanho} freed).', ), 
+			'meus_croquis.excluirLoteSucessoSemTamanhoToast' => ({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(qtd, one: '${qtd} topo deleted.', other: '${qtd} topos deleted.', ), 
+			'meus_croquis.excluirLoteFalhaParcialToast' => ({required Object falhas}) => 'Some guides could not be deleted (${falhas} failed).',
+			'meus_croquis.croquiEmDownloadBloqueado' => 'Updating now',
 			'modalidades.esportiva' => 'Sport',
 			'modalidades.esportivas' => 'Sport',
 			'modalidades.esportivasMinusculo' => 'sport',
@@ -1566,6 +1632,8 @@ extension on TranslationsEn {
 			'navegacao.gpsPermissaoNegada' => 'Location permission denied.',
 			'navegacao.gpsSinalIndisponivel' => 'Could not get a GPS signal right now.',
 			'perfil.escaladorPadrao' => 'Climber',
+			_ => null,
+		} ?? switch (path) {
 			'perfil.editarBtn' => 'Edit profile',
 			'perfil.metricaCadenas' => 'SENDS',
 			'perfil.metricaTentativas' => 'ATTEMPTS',
@@ -1585,8 +1653,6 @@ extension on TranslationsEn {
 			'perfil.tirarFoto' => 'Take photo',
 			'perfil.escolherGaleria' => 'Choose from gallery',
 			'perfil.ajustarFotoTitulo' => 'Adjust photo',
-			_ => null,
-		} ?? switch (path) {
 			'perfil.ajustarFotoDica' => 'Drag and pinch to frame inside the circle',
 			'perfil.confirmarFotoBtn' => 'Use photo',
 			'perfil.nomeAtletaLabel' => 'Climber name',

@@ -647,6 +647,53 @@ class _Translations$meus_croquis$nl extends Translations$meus_croquis$pt_BR {
 	@override String get offlineAindaSemConexao => 'Nog steeds geen internetverbinding. Controleer je netwerk.';
 	@override String get offlineTentandoConectar => 'Verbinden...';
 	@override String get croquisExplorarBtn => 'Topo\'s verkennen';
+	@override String resumoArmazenamentoComTamanho({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('nl'))(qtd,
+		one: '${qtd} topo opgeslagen • ${tamanho} op toestel',
+		other: '${qtd} topo\'s opgeslagen • ${tamanho} op toestel',
+	);
+	@override String resumoArmazenamentoSemTamanho({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('nl'))(qtd,
+		one: '${qtd} topo opgeslagen op toestel',
+		other: '${qtd} topo\'s opgeslagen op toestel',
+	);
+	@override String get ordenarRecentes => 'Recent geopend';
+	@override String get ordenarMaiorTamanho => 'Grootste omvang';
+	@override String get ordenarAlfabetica => 'Alfabetisch';
+	@override String get selecionarBtn => 'Selecteren';
+	@override String get cancelarSelecaoBtn => 'Annuleren';
+	@override String get selecionarTodosBtn => 'Alles selecteren';
+	@override String get desmarcarTodosBtn => 'Selectie wissen';
+	@override String selecionadosContagem({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('nl'))(qtd,
+		zero: 'Geen topo\'s geselecteerd',
+		one: '${qtd} geselecteerd',
+		other: '${qtd} geselecteerd',
+	);
+	@override String excluirLoteComTamanhoBtn({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('nl'))(qtd,
+		one: '${qtd} topo verwijderen (${tamanho} vrijmaken)',
+		other: '${qtd} topo\'s verwijderen (${tamanho} vrijmaken)',
+	);
+	@override String excluirLoteSemTamanhoBtn({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('nl'))(qtd,
+		one: '${qtd} topo verwijderen',
+		other: '${qtd} topo\'s verwijderen',
+	);
+	@override String get excluirLoteDialogoTitulo => 'Opgeslagen topo\'s verwijderen?';
+	@override String excluirLoteDialogoPerguntaComTamanho({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('nl'))(qtd,
+		one: '${qtd} opgeslagen topo verwijderen en ${tamanho} vrijmaken op je toestel?',
+		other: '${qtd} opgeslagen topo\'s verwijderen en ${tamanho} vrijmaken op je toestel?',
+	);
+	@override String excluirLoteDialogoPerguntaSemTamanho({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('nl'))(qtd,
+		one: '${qtd} opgeslagen topo van je toestel verwijderen?',
+		other: '${qtd} opgeslagen topo\'s van je toestel verwijderen?',
+	);
+	@override String excluirLoteSucessoComTamanhoToast({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('nl'))(qtd,
+		one: '${qtd} topo verwijderd (${tamanho} vrijgemaakt).',
+		other: '${qtd} topo\'s verwijderd (${tamanho} vrijgemaakt).',
+	);
+	@override String excluirLoteSucessoSemTamanhoToast({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('nl'))(qtd,
+		one: '${qtd} topo verwijderd.',
+		other: '${qtd} topo\'s verwijderd.',
+	);
+	@override String excluirLoteFalhaParcialToast({required Object falhas}) => 'Sommige gidsen konden niet worden verwijderd (${falhas} mislukt).';
+	@override String get croquiEmDownloadBloqueado => 'Nu bijwerken';
 }
 
 // Path: modalidades
@@ -1508,6 +1555,25 @@ extension on TranslationsNl {
 			'meus_croquis.offlineAindaSemConexao' => 'Nog steeds geen internetverbinding. Controleer je netwerk.',
 			'meus_croquis.offlineTentandoConectar' => 'Verbinden...',
 			'meus_croquis.croquisExplorarBtn' => 'Topo\'s verkennen',
+			'meus_croquis.resumoArmazenamentoComTamanho' => ({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('nl'))(qtd, one: '${qtd} topo opgeslagen • ${tamanho} op toestel', other: '${qtd} topo\'s opgeslagen • ${tamanho} op toestel', ), 
+			'meus_croquis.resumoArmazenamentoSemTamanho' => ({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('nl'))(qtd, one: '${qtd} topo opgeslagen op toestel', other: '${qtd} topo\'s opgeslagen op toestel', ), 
+			'meus_croquis.ordenarRecentes' => 'Recent geopend',
+			'meus_croquis.ordenarMaiorTamanho' => 'Grootste omvang',
+			'meus_croquis.ordenarAlfabetica' => 'Alfabetisch',
+			'meus_croquis.selecionarBtn' => 'Selecteren',
+			'meus_croquis.cancelarSelecaoBtn' => 'Annuleren',
+			'meus_croquis.selecionarTodosBtn' => 'Alles selecteren',
+			'meus_croquis.desmarcarTodosBtn' => 'Selectie wissen',
+			'meus_croquis.selecionadosContagem' => ({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('nl'))(qtd, zero: 'Geen topo\'s geselecteerd', one: '${qtd} geselecteerd', other: '${qtd} geselecteerd', ), 
+			'meus_croquis.excluirLoteComTamanhoBtn' => ({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('nl'))(qtd, one: '${qtd} topo verwijderen (${tamanho} vrijmaken)', other: '${qtd} topo\'s verwijderen (${tamanho} vrijmaken)', ), 
+			'meus_croquis.excluirLoteSemTamanhoBtn' => ({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('nl'))(qtd, one: '${qtd} topo verwijderen', other: '${qtd} topo\'s verwijderen', ), 
+			'meus_croquis.excluirLoteDialogoTitulo' => 'Opgeslagen topo\'s verwijderen?',
+			'meus_croquis.excluirLoteDialogoPerguntaComTamanho' => ({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('nl'))(qtd, one: '${qtd} opgeslagen topo verwijderen en ${tamanho} vrijmaken op je toestel?', other: '${qtd} opgeslagen topo\'s verwijderen en ${tamanho} vrijmaken op je toestel?', ), 
+			'meus_croquis.excluirLoteDialogoPerguntaSemTamanho' => ({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('nl'))(qtd, one: '${qtd} opgeslagen topo van je toestel verwijderen?', other: '${qtd} opgeslagen topo\'s van je toestel verwijderen?', ), 
+			'meus_croquis.excluirLoteSucessoComTamanhoToast' => ({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('nl'))(qtd, one: '${qtd} topo verwijderd (${tamanho} vrijgemaakt).', other: '${qtd} topo\'s verwijderd (${tamanho} vrijgemaakt).', ), 
+			'meus_croquis.excluirLoteSucessoSemTamanhoToast' => ({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('nl'))(qtd, one: '${qtd} topo verwijderd.', other: '${qtd} topo\'s verwijderd.', ), 
+			'meus_croquis.excluirLoteFalhaParcialToast' => ({required Object falhas}) => 'Sommige gidsen konden niet worden verwijderd (${falhas} mislukt).',
+			'meus_croquis.croquiEmDownloadBloqueado' => 'Nu bijwerken',
 			'modalidades.esportiva' => 'Sportklimmen',
 			'modalidades.esportivas' => 'Sportroutes',
 			'modalidades.esportivasMinusculo' => 'sportroutes',
@@ -1566,6 +1632,8 @@ extension on TranslationsNl {
 			'navegacao.gpsPermissaoNegada' => 'Locatietoestemming geweigerd.',
 			'navegacao.gpsSinalIndisponivel' => 'Kon op dit moment geen GPS-signaal ontvangen.',
 			'perfil.escaladorPadrao' => 'Klimmer',
+			_ => null,
+		} ?? switch (path) {
 			'perfil.editarBtn' => 'Profiel bewerken',
 			'perfil.metricaCadenas' => 'TOPS',
 			'perfil.metricaTentativas' => 'POGINGEN',
@@ -1585,8 +1653,6 @@ extension on TranslationsNl {
 			'perfil.tirarFoto' => 'Foto maken',
 			'perfil.escolherGaleria' => 'Kies uit galerij',
 			'perfil.ajustarFotoTitulo' => 'Foto aanpassen',
-			_ => null,
-		} ?? switch (path) {
 			'perfil.ajustarFotoDica' => 'Sleep en zoom om in de cirkel te plaatsen',
 			'perfil.confirmarFotoBtn' => 'Foto gebruiken',
 			'perfil.nomeAtletaLabel' => 'Naam van de klimmer',

@@ -24,3 +24,41 @@ offlineSemConexaoCorpo: "Este conteúdo faz parte do croqui {nome}, que ainda n�
 offlineAindaSemConexao: "Ainda sem conexão com a internet. Verifique sua rede e tente novamente."
 offlineTentandoConectar: "Tentando conectar..."
 croquisExplorarBtn: "Explorar croquis"
+resumoArmazenamentoComTamanho(param=qtd):
+  one: "{qtd} croqui salvo • {tamanho} no aparelho"
+  other: "{qtd} croquis salvos • {tamanho} no aparelho"
+resumoArmazenamentoSemTamanho(param=qtd):
+  one: "{qtd} croqui salvo no aparelho"
+  other: "{qtd} croquis salvos no aparelho"
+ordenarRecentes: "Abertos recentemente"
+ordenarMaiorTamanho: "Maior tamanho"
+ordenarAlfabetica: "Ordem alfabética"
+selecionarBtn: "Selecionar"
+cancelarSelecaoBtn: "Cancelar"
+selecionarTodosBtn: "Selecionar todos"
+desmarcarTodosBtn: "Desmarcar todos"
+selecionadosContagem(param=qtd):
+  zero: "Nenhum croqui selecionado"
+  one: "{qtd} selecionado"
+  other: "{qtd} selecionados"
+excluirLoteComTamanhoBtn(param=qtd):
+  one: "Excluir {qtd} croqui (liberar {tamanho})"
+  other: "Excluir {qtd} croquis (liberar {tamanho})"
+excluirLoteSemTamanhoBtn(param=qtd):
+  one: "Excluir {qtd} croqui"
+  other: "Excluir {qtd} croquis"
+excluirLoteDialogoTitulo: "Excluir croquis salvos?"
+excluirLoteDialogoPerguntaComTamanho(param=qtd):
+  one: "Deseja excluir {qtd} croqui salvo e liberar {tamanho} no aparelho?"
+  other: "Deseja excluir {qtd} croquis salvos e liberar {tamanho} no aparelho?"
+excluirLoteDialogoPerguntaSemTamanho(param=qtd):
+  one: "Deseja excluir {qtd} croqui salvo do aparelho?"
+  other: "Deseja excluir {qtd} croquis salvos do aparelho?"
+excluirLoteSucessoComTamanhoToast(param=qtd):
+  one: "{qtd} croqui excluído ({tamanho} liberados)."
+  other: "{qtd} croquis excluídos ({tamanho} liberados)."
+excluirLoteSucessoSemTamanhoToast(param=qtd):
+  one: "{qtd} croqui excluído."
+  other: "{qtd} croquis excluídos."
+excluirLoteFalhaParcialToast: "Alguns guias não puderam ser excluídos ({falhas} com falha)."
+croquiEmDownloadBloqueado: "Atualizando agora"

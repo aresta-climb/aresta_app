@@ -647,6 +647,53 @@ class _Translations$meus_croquis$fr extends Translations$meus_croquis$pt_BR {
 	@override String get offlineAindaSemConexao => 'Toujours hors ligne. Vérifiez votre connexion réseau et réessayez.';
 	@override String get offlineTentandoConectar => 'Tentative de reconnexion...';
 	@override String get croquisExplorarBtn => 'Explorer les topos';
+	@override String resumoArmazenamentoComTamanho({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('fr'))(qtd,
+		one: '${qtd} topo enregistré • ${tamanho} sur l\'appareil',
+		other: '${qtd} topos enregistrés • ${tamanho} sur l\'appareil',
+	);
+	@override String resumoArmazenamentoSemTamanho({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('fr'))(qtd,
+		one: '${qtd} topo enregistré sur l\'appareil',
+		other: '${qtd} topos enregistrés sur l\'appareil',
+	);
+	@override String get ordenarRecentes => 'Ouverts récemment';
+	@override String get ordenarMaiorTamanho => 'Plus volumineux';
+	@override String get ordenarAlfabetica => 'Ordre alphabétique';
+	@override String get selecionarBtn => 'Sélectionner';
+	@override String get cancelarSelecaoBtn => 'Annuler';
+	@override String get selecionarTodosBtn => 'Tout sélectionner';
+	@override String get desmarcarTodosBtn => 'Tout désélectionner';
+	@override String selecionadosContagem({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('fr'))(qtd,
+		zero: 'Aucun topo sélectionné',
+		one: '${qtd} sélectionné',
+		other: '${qtd} sélectionnés',
+	);
+	@override String excluirLoteComTamanhoBtn({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('fr'))(qtd,
+		one: 'Supprimer ${qtd} topo (libérer ${tamanho})',
+		other: 'Supprimer ${qtd} topos (libérer ${tamanho})',
+	);
+	@override String excluirLoteSemTamanhoBtn({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('fr'))(qtd,
+		one: 'Supprimer ${qtd} topo',
+		other: 'Supprimer ${qtd} topos',
+	);
+	@override String get excluirLoteDialogoTitulo => 'Supprimer les topos enregistrés ?';
+	@override String excluirLoteDialogoPerguntaComTamanho({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('fr'))(qtd,
+		one: 'Voulez-vous supprimer ${qtd} topo enregistré et libérer ${tamanho} sur l\'appareil ?',
+		other: 'Voulez-vous supprimer ${qtd} topos enregistrés et libérer ${tamanho} sur l\'appareil ?',
+	);
+	@override String excluirLoteDialogoPerguntaSemTamanho({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('fr'))(qtd,
+		one: 'Voulez-vous supprimer ${qtd} topo enregistré de l\'appareil ?',
+		other: 'Voulez-vous supprimer ${qtd} topos enregistrés de l\'appareil ?',
+	);
+	@override String excluirLoteSucessoComTamanhoToast({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('fr'))(qtd,
+		one: '${qtd} topo supprimé (${tamanho} libérés).',
+		other: '${qtd} topos supprimés (${tamanho} libérés).',
+	);
+	@override String excluirLoteSucessoSemTamanhoToast({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('fr'))(qtd,
+		one: '${qtd} topo supprimé.',
+		other: '${qtd} topos supprimés.',
+	);
+	@override String excluirLoteFalhaParcialToast({required Object falhas}) => 'Certains topos n\'ont pas pu être supprimés (${falhas} en échec).';
+	@override String get croquiEmDownloadBloqueado => 'Mise à jour en cours';
 }
 
 // Path: modalidades
@@ -1508,6 +1555,25 @@ extension on TranslationsFr {
 			'meus_croquis.offlineAindaSemConexao' => 'Toujours hors ligne. Vérifiez votre connexion réseau et réessayez.',
 			'meus_croquis.offlineTentandoConectar' => 'Tentative de reconnexion...',
 			'meus_croquis.croquisExplorarBtn' => 'Explorer les topos',
+			'meus_croquis.resumoArmazenamentoComTamanho' => ({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('fr'))(qtd, one: '${qtd} topo enregistré • ${tamanho} sur l\'appareil', other: '${qtd} topos enregistrés • ${tamanho} sur l\'appareil', ), 
+			'meus_croquis.resumoArmazenamentoSemTamanho' => ({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('fr'))(qtd, one: '${qtd} topo enregistré sur l\'appareil', other: '${qtd} topos enregistrés sur l\'appareil', ), 
+			'meus_croquis.ordenarRecentes' => 'Ouverts récemment',
+			'meus_croquis.ordenarMaiorTamanho' => 'Plus volumineux',
+			'meus_croquis.ordenarAlfabetica' => 'Ordre alphabétique',
+			'meus_croquis.selecionarBtn' => 'Sélectionner',
+			'meus_croquis.cancelarSelecaoBtn' => 'Annuler',
+			'meus_croquis.selecionarTodosBtn' => 'Tout sélectionner',
+			'meus_croquis.desmarcarTodosBtn' => 'Tout désélectionner',
+			'meus_croquis.selecionadosContagem' => ({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('fr'))(qtd, zero: 'Aucun topo sélectionné', one: '${qtd} sélectionné', other: '${qtd} sélectionnés', ), 
+			'meus_croquis.excluirLoteComTamanhoBtn' => ({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('fr'))(qtd, one: 'Supprimer ${qtd} topo (libérer ${tamanho})', other: 'Supprimer ${qtd} topos (libérer ${tamanho})', ), 
+			'meus_croquis.excluirLoteSemTamanhoBtn' => ({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('fr'))(qtd, one: 'Supprimer ${qtd} topo', other: 'Supprimer ${qtd} topos', ), 
+			'meus_croquis.excluirLoteDialogoTitulo' => 'Supprimer les topos enregistrés ?',
+			'meus_croquis.excluirLoteDialogoPerguntaComTamanho' => ({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('fr'))(qtd, one: 'Voulez-vous supprimer ${qtd} topo enregistré et libérer ${tamanho} sur l\'appareil ?', other: 'Voulez-vous supprimer ${qtd} topos enregistrés et libérer ${tamanho} sur l\'appareil ?', ), 
+			'meus_croquis.excluirLoteDialogoPerguntaSemTamanho' => ({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('fr'))(qtd, one: 'Voulez-vous supprimer ${qtd} topo enregistré de l\'appareil ?', other: 'Voulez-vous supprimer ${qtd} topos enregistrés de l\'appareil ?', ), 
+			'meus_croquis.excluirLoteSucessoComTamanhoToast' => ({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('fr'))(qtd, one: '${qtd} topo supprimé (${tamanho} libérés).', other: '${qtd} topos supprimés (${tamanho} libérés).', ), 
+			'meus_croquis.excluirLoteSucessoSemTamanhoToast' => ({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('fr'))(qtd, one: '${qtd} topo supprimé.', other: '${qtd} topos supprimés.', ), 
+			'meus_croquis.excluirLoteFalhaParcialToast' => ({required Object falhas}) => 'Certains topos n\'ont pas pu être supprimés (${falhas} en échec).',
+			'meus_croquis.croquiEmDownloadBloqueado' => 'Mise à jour en cours',
 			'modalidades.esportiva' => 'Sportive',
 			'modalidades.esportivas' => 'Sportives',
 			'modalidades.esportivasMinusculo' => 'voies sportives',
@@ -1566,6 +1632,8 @@ extension on TranslationsFr {
 			'navegacao.gpsPermissaoNegada' => 'Autorisation de localisation refusée.',
 			'navegacao.gpsSinalIndisponivel' => 'Impossible d\'obtenir un signal GPS pour le moment.',
 			'perfil.escaladorPadrao' => 'Grimpeur',
+			_ => null,
+		} ?? switch (path) {
 			'perfil.editarBtn' => 'Modifier le profil',
 			'perfil.metricaCadenas' => 'CROIX',
 			'perfil.metricaTentativas' => 'ESSAIS',
@@ -1585,8 +1653,6 @@ extension on TranslationsFr {
 			'perfil.tirarFoto' => 'Prendre une photo',
 			'perfil.escolherGaleria' => 'Choisir dans la galerie',
 			'perfil.ajustarFotoTitulo' => 'Ajuster la photo',
-			_ => null,
-		} ?? switch (path) {
 			'perfil.ajustarFotoDica' => 'Faites glisser et zoomez pour cadrer dans le cercle',
 			'perfil.confirmarFotoBtn' => 'Utiliser la photo',
 			'perfil.nomeAtletaLabel' => 'Nom du grimpeur',

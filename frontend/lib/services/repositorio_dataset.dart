@@ -13,6 +13,7 @@ import '../utils/calculadora_distancia_estrada.dart';
 import '../utils/construtor_caminho_trajeto.dart';
 import 'catalogo/repositorio_catalogo.dart';
 import 'dataset/armazenamento/extrator_assets_preload.dart';
+import 'dataset/armazenamento/gerenciador_armazenamento_lote_croquis.dart';
 import 'dataset/armazenamento/gerenciador_arquivos_locais.dart';
 import 'dataset/armazenamento/gerenciador_prioridade_picos.dart';
 import 'dataset/metadados/extrator_metadados_croqui.dart';
@@ -31,6 +32,7 @@ import 'traducao/gerenciador_traducao_croqui.dart';
 export '../utils/calculadora_distancia_estrada.dart';
 export 'catalogo/repositorio_catalogo.dart';
 export 'dataset/armazenamento/extrator_assets_preload.dart';
+export 'dataset/armazenamento/gerenciador_armazenamento_lote_croquis.dart';
 export 'dataset/armazenamento/gerenciador_arquivos_locais.dart';
 export 'dataset/armazenamento/gerenciador_prioridade_picos.dart';
 export 'dataset/metadados/extrator_metadados_croqui.dart';
@@ -462,40 +464,34 @@ class DatasetRepository {
     );
   }
 
-  Future<bool> deleteCrag(String id) =>
-      _enfileirarAtualizacaoDataset(() => _excluirCroquiLocal(id));
+  Future<bool> deleteCrag(
+    String id, {
+    Set<String>? downloadsEmAndamento,
+  }) => _enfileirarAtualizacaoDataset(
+    () => GerenciadorArmazenamentoLoteCroquis.excluirNoRepositorio(
+      repositorio: this,
+      id: id,
+      downloadsEmAndamento: downloadsEmAndamento,
+      atualizarDatasetAtivo: _refreshActiveDataset,
+    ),
+  );
 
-  Future<bool> _excluirCroquiLocal(String id) async {
-    final directory = await getApplicationDocumentsDirectory();
-    final downloadsPath = editorDeCroqui.downloadsPath(directory.path);
-    final existenteEmMemoria = activeDataset.value?.picosBaixados
-        .where((p) => p.id == id && p.croqui != null)
-        .firstOrNull
-        ?.croqui;
-    final localCroqui =
-        existenteEmMemoria ??
-        await gerenciadorArquivosLocais.carregarCroqui(downloadsPath, id);
-    if (localCroqui != null) {
-      gerenciadorSessaoOnline.registrarCroquiOnline(id, localCroqui);
-    }
-    final sucesso = await gerenciadorArquivosLocais.excluirPico(downloadsPath, id);
-    if (sucesso) {
-      final dinamico = syncDinamicoService;
-      if (dinamico != null && !editorDeCroqui.isExperimentalMode.value) {
-        try {
-          await dinamico.removerArtefatosOfflinePico(id);
-        } catch (e, stackTrace) {
-          AppLogger.instance.logError(
-            '[DatasetRepo] Falha ao remover artefatos dinâmicos offline do pico $id',
-            error: e,
-            stackTrace: stackTrace,
-          );
-        }
-      }
-      await _refreshActiveDataset();
-    }
-    return sucesso;
-  }
+  /// Resolve o tamanho total em bytes (`O(1)` do índice + `traducoes/*.binarypb`) de cada croqui salvo.
+  Future<Map<String, int?>> obterTamanhoBytesCroquisSalvos() =>
+      GerenciadorArmazenamentoLoteCroquis.obterTamanhoNoRepositorio(this);
+
+  /// Exclui múltiplos croquis salvos em lote com proteção de downloads ativos e 1 única notificação coalescida.
+  Future<ResultadoExclusaoLoteCroquis> excluirCroquisEmLote(
+    Set<String> idsSelecionados, {
+    Set<String>? downloadsEmAndamento,
+  }) => _enfileirarAtualizacaoDataset(
+    () => GerenciadorArmazenamentoLoteCroquis.excluirLoteNoRepositorio(
+      repositorio: this,
+      idsSelecionados: idsSelecionados,
+      downloadsEmAndamento: downloadsEmAndamento,
+      atualizarDatasetAtivo: _refreshActiveDataset,
+    ),
+  );
 
   Future<void> _refreshActiveDataset({
     Map<String, Croqui>? croquisRecemCarregados,
@@ -619,12 +615,15 @@ class DatasetRepository {
         novosBaixados.add(atualizado);
       }
 
-      final novosCroquisBaixados = [...atual.croquisBaixados];
       final croquiFinal = atualizado.croqui ?? parsedPico;
-      if (croquiFinal != null &&
-          !novosCroquisBaixados.any((c) => c.id == id)) {
-        novosCroquisBaixados.add(croquiFinal);
-      }
+      final croquisExistentesPorId = <String, Croqui>{
+        for (final c in atual.croquisBaixados) c.id: c,
+        id: ?croquiFinal,
+      };
+      final novosCroquisBaixados = <Croqui>[
+        for (final p in novosBaixados)
+          if (p.croqui ?? croquisExistentesPorId[p.id] case final Croqui c) c,
+      ];
 
       activeDataset.value = atual.copyWith(
         croquisBaixados: novosCroquisBaixados,
