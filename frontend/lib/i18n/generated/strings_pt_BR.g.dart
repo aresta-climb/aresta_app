@@ -1512,6 +1512,91 @@ class Translations$meus_croquis$pt_BR {
 
 	/// pt-BR: 'Explorar croquis'
 	String get croquisExplorarBtn => 'Explorar croquis';
+
+	/// pt-BR: '(one) {{qtd} croqui salvo • {tamanho} no aparelho} (other) {{qtd} croquis salvos • {tamanho} no aparelho}'
+	String resumoArmazenamentoComTamanho({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('pt'))(qtd,
+		one: '${qtd} croqui salvo • ${tamanho} no aparelho',
+		other: '${qtd} croquis salvos • ${tamanho} no aparelho',
+	);
+
+	/// pt-BR: '(one) {{qtd} croqui salvo no aparelho} (other) {{qtd} croquis salvos no aparelho}'
+	String resumoArmazenamentoSemTamanho({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('pt'))(qtd,
+		one: '${qtd} croqui salvo no aparelho',
+		other: '${qtd} croquis salvos no aparelho',
+	);
+
+	/// pt-BR: 'Abertos recentemente'
+	String get ordenarRecentes => 'Abertos recentemente';
+
+	/// pt-BR: 'Maior tamanho'
+	String get ordenarMaiorTamanho => 'Maior tamanho';
+
+	/// pt-BR: 'Ordem alfabética'
+	String get ordenarAlfabetica => 'Ordem alfabética';
+
+	/// pt-BR: 'Selecionar'
+	String get selecionarBtn => 'Selecionar';
+
+	/// pt-BR: 'Cancelar'
+	String get cancelarSelecaoBtn => 'Cancelar';
+
+	/// pt-BR: 'Selecionar todos'
+	String get selecionarTodosBtn => 'Selecionar todos';
+
+	/// pt-BR: 'Desmarcar todos'
+	String get desmarcarTodosBtn => 'Desmarcar todos';
+
+	/// pt-BR: '(zero) {Nenhum croqui selecionado} (one) {{qtd} selecionado} (other) {{qtd} selecionados}'
+	String selecionadosContagem({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('pt'))(qtd,
+		zero: 'Nenhum croqui selecionado',
+		one: '${qtd} selecionado',
+		other: '${qtd} selecionados',
+	);
+
+	/// pt-BR: '(one) {Excluir {qtd} croqui (liberar {tamanho})} (other) {Excluir {qtd} croquis (liberar {tamanho})}'
+	String excluirLoteComTamanhoBtn({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('pt'))(qtd,
+		one: 'Excluir ${qtd} croqui (liberar ${tamanho})',
+		other: 'Excluir ${qtd} croquis (liberar ${tamanho})',
+	);
+
+	/// pt-BR: '(one) {Excluir {qtd} croqui} (other) {Excluir {qtd} croquis}'
+	String excluirLoteSemTamanhoBtn({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('pt'))(qtd,
+		one: 'Excluir ${qtd} croqui',
+		other: 'Excluir ${qtd} croquis',
+	);
+
+	/// pt-BR: 'Excluir croquis salvos?'
+	String get excluirLoteDialogoTitulo => 'Excluir croquis salvos?';
+
+	/// pt-BR: '(one) {Deseja excluir {qtd} croqui salvo e liberar {tamanho} no aparelho?} (other) {Deseja excluir {qtd} croquis salvos e liberar {tamanho} no aparelho?}'
+	String excluirLoteDialogoPerguntaComTamanho({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('pt'))(qtd,
+		one: 'Deseja excluir ${qtd} croqui salvo e liberar ${tamanho} no aparelho?',
+		other: 'Deseja excluir ${qtd} croquis salvos e liberar ${tamanho} no aparelho?',
+	);
+
+	/// pt-BR: '(one) {Deseja excluir {qtd} croqui salvo do aparelho?} (other) {Deseja excluir {qtd} croquis salvos do aparelho?}'
+	String excluirLoteDialogoPerguntaSemTamanho({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('pt'))(qtd,
+		one: 'Deseja excluir ${qtd} croqui salvo do aparelho?',
+		other: 'Deseja excluir ${qtd} croquis salvos do aparelho?',
+	);
+
+	/// pt-BR: '(one) {{qtd} croqui excluído ({tamanho} liberados).} (other) {{qtd} croquis excluídos ({tamanho} liberados).}'
+	String excluirLoteSucessoComTamanhoToast({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('pt'))(qtd,
+		one: '${qtd} croqui excluído (${tamanho} liberados).',
+		other: '${qtd} croquis excluídos (${tamanho} liberados).',
+	);
+
+	/// pt-BR: '(one) {{qtd} croqui excluído.} (other) {{qtd} croquis excluídos.}'
+	String excluirLoteSucessoSemTamanhoToast({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('pt'))(qtd,
+		one: '${qtd} croqui excluído.',
+		other: '${qtd} croquis excluídos.',
+	);
+
+	/// pt-BR: 'Alguns guias não puderam ser excluídos ({falhas} com falha).'
+	String excluirLoteFalhaParcialToast({required Object falhas}) => 'Alguns guias não puderam ser excluídos (${falhas} com falha).';
+
+	/// pt-BR: 'Atualizando agora'
+	String get croquiEmDownloadBloqueado => 'Atualizando agora';
 }
 
 // Path: modalidades
@@ -3055,6 +3140,25 @@ extension on Translations {
 			'meus_croquis.offlineAindaSemConexao' => 'Ainda sem conexão com a internet. Verifique sua rede e tente novamente.',
 			'meus_croquis.offlineTentandoConectar' => 'Tentando conectar...',
 			'meus_croquis.croquisExplorarBtn' => 'Explorar croquis',
+			'meus_croquis.resumoArmazenamentoComTamanho' => ({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('pt'))(qtd, one: '${qtd} croqui salvo • ${tamanho} no aparelho', other: '${qtd} croquis salvos • ${tamanho} no aparelho', ), 
+			'meus_croquis.resumoArmazenamentoSemTamanho' => ({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('pt'))(qtd, one: '${qtd} croqui salvo no aparelho', other: '${qtd} croquis salvos no aparelho', ), 
+			'meus_croquis.ordenarRecentes' => 'Abertos recentemente',
+			'meus_croquis.ordenarMaiorTamanho' => 'Maior tamanho',
+			'meus_croquis.ordenarAlfabetica' => 'Ordem alfabética',
+			'meus_croquis.selecionarBtn' => 'Selecionar',
+			'meus_croquis.cancelarSelecaoBtn' => 'Cancelar',
+			'meus_croquis.selecionarTodosBtn' => 'Selecionar todos',
+			'meus_croquis.desmarcarTodosBtn' => 'Desmarcar todos',
+			'meus_croquis.selecionadosContagem' => ({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('pt'))(qtd, zero: 'Nenhum croqui selecionado', one: '${qtd} selecionado', other: '${qtd} selecionados', ), 
+			'meus_croquis.excluirLoteComTamanhoBtn' => ({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('pt'))(qtd, one: 'Excluir ${qtd} croqui (liberar ${tamanho})', other: 'Excluir ${qtd} croquis (liberar ${tamanho})', ), 
+			'meus_croquis.excluirLoteSemTamanhoBtn' => ({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('pt'))(qtd, one: 'Excluir ${qtd} croqui', other: 'Excluir ${qtd} croquis', ), 
+			'meus_croquis.excluirLoteDialogoTitulo' => 'Excluir croquis salvos?',
+			'meus_croquis.excluirLoteDialogoPerguntaComTamanho' => ({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('pt'))(qtd, one: 'Deseja excluir ${qtd} croqui salvo e liberar ${tamanho} no aparelho?', other: 'Deseja excluir ${qtd} croquis salvos e liberar ${tamanho} no aparelho?', ), 
+			'meus_croquis.excluirLoteDialogoPerguntaSemTamanho' => ({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('pt'))(qtd, one: 'Deseja excluir ${qtd} croqui salvo do aparelho?', other: 'Deseja excluir ${qtd} croquis salvos do aparelho?', ), 
+			'meus_croquis.excluirLoteSucessoComTamanhoToast' => ({required num qtd, required Object tamanho}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('pt'))(qtd, one: '${qtd} croqui excluído (${tamanho} liberados).', other: '${qtd} croquis excluídos (${tamanho} liberados).', ), 
+			'meus_croquis.excluirLoteSucessoSemTamanhoToast' => ({required num qtd}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('pt'))(qtd, one: '${qtd} croqui excluído.', other: '${qtd} croquis excluídos.', ), 
+			'meus_croquis.excluirLoteFalhaParcialToast' => ({required Object falhas}) => 'Alguns guias não puderam ser excluídos (${falhas} com falha).',
+			'meus_croquis.croquiEmDownloadBloqueado' => 'Atualizando agora',
 			'modalidades.esportiva' => 'Esportiva',
 			'modalidades.esportivas' => 'Esportivas',
 			'modalidades.esportivasMinusculo' => 'esportivas',
@@ -3113,6 +3217,8 @@ extension on Translations {
 			'navegacao.gpsPermissaoNegada' => 'Permissão de localização negada.',
 			'navegacao.gpsSinalIndisponivel' => 'Não foi possível obter o sinal de GPS no momento.',
 			'perfil.escaladorPadrao' => 'Escalador',
+			_ => null,
+		} ?? switch (path) {
 			'perfil.editarBtn' => 'Editar perfil',
 			'perfil.metricaCadenas' => 'CADENAS',
 			'perfil.metricaTentativas' => 'TENTATIVAS',
@@ -3132,8 +3238,6 @@ extension on Translations {
 			'perfil.tirarFoto' => 'Tirar foto',
 			'perfil.escolherGaleria' => 'Escolher da galeria',
 			'perfil.ajustarFotoTitulo' => 'Ajustar foto',
-			_ => null,
-		} ?? switch (path) {
 			'perfil.ajustarFotoDica' => 'Arraste e dê zoom para enquadrar no círculo',
 			'perfil.confirmarFotoBtn' => 'Usar foto',
 			'perfil.nomeAtletaLabel' => 'Nome do atleta',

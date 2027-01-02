@@ -24,3 +24,41 @@ offlineSemConexaoCorpo: "Deze inhoud hoort bij {nome} en staat nog niet offline 
 offlineAindaSemConexao: "Nog steeds geen internetverbinding. Controleer je netwerk."
 offlineTentandoConectar: "Verbinden..."
 croquisExplorarBtn: "Topo's verkennen"
+resumoArmazenamentoComTamanho(param=qtd):
+  one: "{qtd} topo opgeslagen • {tamanho} op toestel"
+  other: "{qtd} topo's opgeslagen • {tamanho} op toestel"
+resumoArmazenamentoSemTamanho(param=qtd):
+  one: "{qtd} topo opgeslagen op toestel"
+  other: "{qtd} topo's opgeslagen op toestel"
+ordenarRecentes: "Recent geopend"
+ordenarMaiorTamanho: "Grootste omvang"
+ordenarAlfabetica: "Alfabetisch"
+selecionarBtn: "Selecteren"
+cancelarSelecaoBtn: "Annuleren"
+selecionarTodosBtn: "Alles selecteren"
+desmarcarTodosBtn: "Selectie wissen"
+selecionadosContagem(param=qtd):
+  zero: "Geen topo's geselecteerd"
+  one: "{qtd} geselecteerd"
+  other: "{qtd} geselecteerd"
+excluirLoteComTamanhoBtn(param=qtd):
+  one: "{qtd} topo verwijderen ({tamanho} vrijmaken)"
+  other: "{qtd} topo's verwijderen ({tamanho} vrijmaken)"
+excluirLoteSemTamanhoBtn(param=qtd):
+  one: "{qtd} topo verwijderen"
+  other: "{qtd} topo's verwijderen"
+excluirLoteDialogoTitulo: "Opgeslagen topo's verwijderen?"
+excluirLoteDialogoPerguntaComTamanho(param=qtd):
+  one: "{qtd} opgeslagen topo verwijderen en {tamanho} vrijmaken op je toestel?"
+  other: "{qtd} opgeslagen topo's verwijderen en {tamanho} vrijmaken op je toestel?"
+excluirLoteDialogoPerguntaSemTamanho(param=qtd):
+  one: "{qtd} opgeslagen topo van je toestel verwijderen?"
+  other: "{qtd} opgeslagen topo's van je toestel verwijderen?"
+excluirLoteSucessoComTamanhoToast(param=qtd):
+  one: "{qtd} topo verwijderd ({tamanho} vrijgemaakt)."
+  other: "{qtd} topo's verwijderd ({tamanho} vrijgemaakt)."
+excluirLoteSucessoSemTamanhoToast(param=qtd):
+  one: "{qtd} topo verwijderd."
+  other: "{qtd} topo's verwijderd."
+excluirLoteFalhaParcialToast: "Sommige gidsen konden niet worden verwijderd ({falhas} mislukt)."
+croquiEmDownloadBloqueado: "Nu bijwerken"

@@ -24,3 +24,41 @@ offlineSemConexaoCorpo: "This content belongs to {nome}, which is not saved offl
 offlineAindaSemConexao: "Still offline. Check your connection and try again."
 offlineTentandoConectar: "Reconnecting..."
 croquisExplorarBtn: "Explore topos"
+resumoArmazenamentoComTamanho(param=qtd):
+  one: "{qtd} topo saved • {tamanho} on device"
+  other: "{qtd} topos saved • {tamanho} on device"
+resumoArmazenamentoSemTamanho(param=qtd):
+  one: "{qtd} topo saved on device"
+  other: "{qtd} topos saved on device"
+ordenarRecentes: "Recently opened"
+ordenarMaiorTamanho: "Largest size"
+ordenarAlfabetica: "Alphabetical"
+selecionarBtn: "Select"
+cancelarSelecaoBtn: "Cancel"
+selecionarTodosBtn: "Select all"
+desmarcarTodosBtn: "Clear selection"
+selecionadosContagem(param=qtd):
+  zero: "No topos selected"
+  one: "{qtd} selected"
+  other: "{qtd} selected"
+excluirLoteComTamanhoBtn(param=qtd):
+  one: "Delete {qtd} topo (free {tamanho})"
+  other: "Delete {qtd} topos (free {tamanho})"
+excluirLoteSemTamanhoBtn(param=qtd):
+  one: "Delete {qtd} topo"
+  other: "Delete {qtd} topos"
+excluirLoteDialogoTitulo: "Delete saved topos?"
+excluirLoteDialogoPerguntaComTamanho(param=qtd):
+  one: "Delete {qtd} saved topo and free {tamanho} on your device?"
+  other: "Delete {qtd} saved topos and free {tamanho} on your device?"
+excluirLoteDialogoPerguntaSemTamanho(param=qtd):
+  one: "Delete {qtd} saved topo from your device?"
+  other: "Delete {qtd} saved topos from your device?"
+excluirLoteSucessoComTamanhoToast(param=qtd):
+  one: "{qtd} topo deleted ({tamanho} freed)."
+  other: "{qtd} topos deleted ({tamanho} freed)."
+excluirLoteSucessoSemTamanhoToast(param=qtd):
+  one: "{qtd} topo deleted."
+  other: "{qtd} topos deleted."
+excluirLoteFalhaParcialToast: "Some guides could not be deleted ({falhas} failed)."
+croquiEmDownloadBloqueado: "Updating now"

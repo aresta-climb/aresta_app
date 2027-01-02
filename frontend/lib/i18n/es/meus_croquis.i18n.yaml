@@ -24,3 +24,41 @@ offlineSemConexaoCorpo: "Este contenido pertenece al croquis {nome}, que aún no
 offlineAindaSemConexao: "Sigues sin conexión a internet. Verifica tu red e inténtalo de nuevo."
 offlineTentandoConectar: "Intentando conectar..."
 croquisExplorarBtn: "Explorar croquis"
+resumoArmazenamentoComTamanho(param=qtd):
+  one: "{qtd} croquis guardado • {tamanho} en el dispositivo"
+  other: "{qtd} croquis guardados • {tamanho} en el dispositivo"
+resumoArmazenamentoSemTamanho(param=qtd):
+  one: "{qtd} croquis guardado en el dispositivo"
+  other: "{qtd} croquis guardados en el dispositivo"
+ordenarRecentes: "Abiertos recientemente"
+ordenarMaiorTamanho: "Mayor tamaño"
+ordenarAlfabetica: "Orden alfabético"
+selecionarBtn: "Seleccionar"
+cancelarSelecaoBtn: "Cancelar"
+selecionarTodosBtn: "Seleccionar todos"
+desmarcarTodosBtn: "Desmarcar todos"
+selecionadosContagem(param=qtd):
+  zero: "Ningún croquis seleccionado"
+  one: "{qtd} seleccionado"
+  other: "{qtd} seleccionados"
+excluirLoteComTamanhoBtn(param=qtd):
+  one: "Eliminar {qtd} croquis (liberar {tamanho})"
+  other: "Eliminar {qtd} croquis (liberar {tamanho})"
+excluirLoteSemTamanhoBtn(param=qtd):
+  one: "Eliminar {qtd} croquis"
+  other: "Eliminar {qtd} croquis"
+excluirLoteDialogoTitulo: "¿Eliminar croquis guardados?"
+excluirLoteDialogoPerguntaComTamanho(param=qtd):
+  one: "¿Deseas eliminar {qtd} croquis guardado y liberar {tamanho} en el dispositivo?"
+  other: "¿Deseas eliminar {qtd} croquis guardados y liberar {tamanho} en el dispositivo?"
+excluirLoteDialogoPerguntaSemTamanho(param=qtd):
+  one: "¿Deseas eliminar {qtd} croquis guardado del dispositivo?"
+  other: "¿Deseas eliminar {qtd} croquis guardados del dispositivo?"
+excluirLoteSucessoComTamanhoToast(param=qtd):
+  one: "{qtd} croquis eliminado ({tamanho} liberados)."
+  other: "{qtd} croquis eliminados ({tamanho} liberados)."
+excluirLoteSucessoSemTamanhoToast(param=qtd):
+  one: "{qtd} croquis eliminado."
+  other: "{qtd} croquis eliminados."
+excluirLoteFalhaParcialToast: "Algunas guías no se pudieron eliminar ({falhas} con error)."
+croquiEmDownloadBloqueado: "Actualizando ahora"

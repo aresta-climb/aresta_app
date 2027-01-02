@@ -6,6 +6,13 @@ import '../../aresta_api/proto/generated/indice.pb.dart';
 import '../../i18n/generated/strings.g.dart';
 import '../../services/dataset/modelos/metadados_indice.dart';
 import '../../services/repositorio_dataset.dart';
+import '../../utils/formatador_tamanho.dart';
+import 'projecao_croquis_salvos_view_model.dart';
+
+export 'projecao_croquis_salvos_view_model.dart';
+
+int? _normalizarTamanhoPositivo(int? valor) =>
+    (valor != null && valor > 0) ? valor : null;
 
 /// ViewModel de item para exibição de cards de croquis na interface (Dumb UI).
 ///
@@ -51,11 +58,23 @@ abstract class CardCroquiViewModel {
   /// Longitude do pico em graus decimais, quando cadastrada.
   double? get longitudePico;
 
+  /// Tamanho total conhecido do pacote offline em bytes (pré-computado + traduções locais), ou `null` quando desconhecido.
+  int? get tamanhoBytes;
+
+  /// Tamanho formatado para apresentação visual (`KB`, `MB` ou `GB` localizado), ou `null` quando desconhecido.
+  String? get tamanhoFormatado => FormatadorTamanho.formatarBytesArmazenamento(
+    tamanhoBytes,
+    separadorDecimal: separadorDecimalArmazenamentoAtual(),
+  );
+
   /// Nome legível do pico (alias para [titulo]).
   String get nome => titulo;
 
   /// Retorna uma instância atualizada com o estado [salvoOffline].
   CardCroquiViewModel comSalvoOffline(bool salvoOffline);
+
+  /// Retorna uma instância atualizada com [novoTamanhoBytes] (mantendo `null` para valores `<= 0`).
+  CardCroquiViewModel comTamanhoBytes(int? novoTamanhoBytes);
 
   /// Suporte a indexação legada para retrocompatibilidade com testes e chamadores dinâmicos.
   dynamic operator [](String key) {
@@ -83,6 +102,10 @@ abstract class CardCroquiViewModel {
         return distanciaRotaKm;
       case 'checksum':
         return checksumSha256;
+      case 'tamanhoBytes':
+        return tamanhoBytes;
+      case 'tamanhoFormatado':
+        return tamanhoFormatado;
       default:
         return null;
     }
@@ -105,6 +128,7 @@ abstract class CardCroquiViewModel {
     String? checksumSha256,
     double? latitudePico,
     double? longitudePico,
+    int? tamanhoBytes,
   }) = _CardCroquiValores;
 
   /// Cria um [CardCroquiViewModel] diretamente sobre a mensagem Protobuf [ResumoCroqui].
@@ -114,6 +138,7 @@ abstract class CardCroquiViewModel {
     String? textoDistancia,
     String? distanciaRotaKm,
     bool estatisticasDetalhadas,
+    int? tamanhoBytes,
   }) = _CardCroquiMetadados;
 
   /// Cria um [CardCroquiViewModel] diretamente sobre a mensagem Protobuf [Croqui] completo.
@@ -121,6 +146,7 @@ abstract class CardCroquiViewModel {
     Croqui croqui, {
     String? textoDistancia,
     String? distanciaRotaKm,
+    int? tamanhoBytes,
   }) = _CardCroquiCroqui;
 
   /// Cria um [CardCroquiViewModel] com valores primitivos explícitos (útil para testes unitários).
@@ -138,12 +164,14 @@ abstract class CardCroquiViewModel {
     String? checksumSha256,
     double? latitudePico,
     double? longitudePico,
+    int? tamanhoBytes,
   }) = _CardCroquiValores;
 
   /// Cria um [CardCroquiViewModel] a partir de mapas legados ou mocks de teste.
   factory CardCroquiViewModel.deMapa(
     Map<String, dynamic> mapa, {
     bool salvoOffline,
+    int? tamanhoBytes,
   }) = _CardCroquiMapa;
 }
 
@@ -162,13 +190,23 @@ class _CardCroquiMetadados extends CardCroquiViewModel {
 
   final bool estatisticasDetalhadas;
 
+  @override
+  final int? tamanhoBytes;
+
   _CardCroquiMetadados(
     this._metadados, {
     this.salvoOffline = false,
     this.textoDistancia,
     this.distanciaRotaKm,
     this.estatisticasDetalhadas = false,
-  }) : super._();
+    int? tamanhoBytes,
+    bool tamanhoBytesExplicito = false,
+  }) : tamanhoBytes =
+           _normalizarTamanhoPositivo(tamanhoBytes) ??
+           (tamanhoBytesExplicito
+               ? null
+               : _normalizarTamanhoPositivo(_metadados.tamanhoDownloadBytes)),
+       super._();
 
   @override
   String get id => _metadados.id;
@@ -185,8 +223,7 @@ class _CardCroquiMetadados extends CardCroquiViewModel {
   String get descricao => '';
 
   @override
-  String get caminhoMiniatura =>
-      _metadados.checksumSha256Thumbnail.isNotEmpty
+  String get caminhoMiniatura => _metadados.checksumSha256Thumbnail.isNotEmpty
       ? 'thumbnails/${_metadados.id}.webp'
       : '';
 
@@ -215,9 +252,7 @@ class _CardCroquiMetadados extends CardCroquiViewModel {
 
     final List<String> modalidades = [];
     if (p.totalBoulders > 0) {
-      modalidades.add(
-        '${p.totalBoulders} ${t.modalidades.bouldersMinusculo}',
-      );
+      modalidades.add('${p.totalBoulders} ${t.modalidades.bouldersMinusculo}');
     }
     if (p.totalEsportivas > 0) {
       modalidades.add(
@@ -252,6 +287,23 @@ class _CardCroquiMetadados extends CardCroquiViewModel {
       textoDistancia: textoDistancia,
       distanciaRotaKm: distanciaRotaKm,
       estatisticasDetalhadas: estatisticasDetalhadas,
+      tamanhoBytes: tamanhoBytes,
+      tamanhoBytesExplicito: true,
+    );
+  }
+
+  @override
+  CardCroquiViewModel comTamanhoBytes(int? novoTamanhoBytes) {
+    final norm = _normalizarTamanhoPositivo(novoTamanhoBytes);
+    if (tamanhoBytes == norm) return this;
+    return _CardCroquiMetadados(
+      _metadados,
+      salvoOffline: salvoOffline,
+      textoDistancia: textoDistancia,
+      distanciaRotaKm: distanciaRotaKm,
+      estatisticasDetalhadas: estatisticasDetalhadas,
+      tamanhoBytes: norm,
+      tamanhoBytesExplicito: true,
     );
   }
 }
@@ -266,8 +318,16 @@ class _CardCroquiCroqui extends CardCroquiViewModel {
   @override
   final String? distanciaRotaKm;
 
-  _CardCroquiCroqui(this._croqui, {this.textoDistancia, this.distanciaRotaKm})
-    : super._();
+  @override
+  final int? tamanhoBytes;
+
+  _CardCroquiCroqui(
+    this._croqui, {
+    this.textoDistancia,
+    this.distanciaRotaKm,
+    int? tamanhoBytes,
+  }) : tamanhoBytes = _normalizarTamanhoPositivo(tamanhoBytes),
+       super._();
 
   @override
   String get id => _croqui.id;
@@ -296,11 +356,6 @@ class _CardCroquiCroqui extends CardCroquiViewModel {
   @override
   String get descricao => _croqui.descricao;
 
-  /// Caminho da miniatura utilizada para exibição nos cartões de catálogo.
-  ///
-  /// Prioriza a miniatura leve pré-gerada do catálogo (`thumbnails/<id>.webp`)
-  /// quando indexada no [DatasetRepository], utilizando [Croqui.caminhoThumbnail]
-  /// como alternativa de fallback.
   @override
   String get caminhoMiniatura {
     final repo = DatasetRepository.instance;
@@ -323,7 +378,6 @@ class _CardCroquiCroqui extends CardCroquiViewModel {
   @override
   String? get caminhoCapa => null;
 
-  /// Checksum SHA-256 da miniatura ou capa, resolvido a partir do [DatasetRepository].
   @override
   String? get checksumSha256 {
     final repo = DatasetRepository.instance;
@@ -368,6 +422,18 @@ class _CardCroquiCroqui extends CardCroquiViewModel {
 
   @override
   CardCroquiViewModel comSalvoOffline(bool novoSalvoOffline) => this;
+
+  @override
+  CardCroquiViewModel comTamanhoBytes(int? novoTamanhoBytes) {
+    final norm = _normalizarTamanhoPositivo(novoTamanhoBytes);
+    if (tamanhoBytes == norm) return this;
+    return _CardCroquiCroqui(
+      _croqui,
+      textoDistancia: textoDistancia,
+      distanciaRotaKm: distanciaRotaKm,
+      tamanhoBytes: norm,
+    );
+  }
 }
 
 /// Implementação para valores primitivos explícitos (testes e flexibilidade).
@@ -399,6 +465,8 @@ class _CardCroquiValores extends CardCroquiViewModel {
   @override
   final double? longitudePico;
 
+  final int? _tamanhoBytesBruto;
+
   const _CardCroquiValores({
     required this.id,
     required this.titulo,
@@ -413,7 +481,12 @@ class _CardCroquiValores extends CardCroquiViewModel {
     this.checksumSha256,
     this.latitudePico,
     this.longitudePico,
-  }) : super._();
+    int? tamanhoBytes,
+  }) : _tamanhoBytesBruto = tamanhoBytes,
+       super._();
+
+  @override
+  int? get tamanhoBytes => _normalizarTamanhoPositivo(_tamanhoBytesBruto);
 
   @override
   CardCroquiViewModel comSalvoOffline(bool novoSalvoOffline) {
@@ -432,6 +505,29 @@ class _CardCroquiValores extends CardCroquiViewModel {
       checksumSha256: checksumSha256,
       latitudePico: latitudePico,
       longitudePico: longitudePico,
+      tamanhoBytes: tamanhoBytes,
+    );
+  }
+
+  @override
+  CardCroquiViewModel comTamanhoBytes(int? novoTamanhoBytes) {
+    final norm = _normalizarTamanhoPositivo(novoTamanhoBytes);
+    if (tamanhoBytes == norm) return this;
+    return CardCroquiViewModel.deValores(
+      id: id,
+      titulo: titulo,
+      localizacao: localizacao,
+      descricao: descricao,
+      textoEstatisticas: textoEstatisticas,
+      caminhoMiniatura: caminhoMiniatura,
+      salvoOffline: salvoOffline,
+      textoDistancia: textoDistancia,
+      distanciaRotaKm: distanciaRotaKm,
+      caminhoCapa: caminhoCapa,
+      checksumSha256: checksumSha256,
+      latitudePico: latitudePico,
+      longitudePico: longitudePico,
+      tamanhoBytes: norm,
     );
   }
 }
@@ -443,17 +539,48 @@ class _CardCroquiMapa extends CardCroquiViewModel {
   @override
   final bool salvoOffline;
 
-  _CardCroquiMapa(this._mapa, {bool salvoOffline = false})
-    : salvoOffline =
-          salvoOffline ||
-          (_mapa['isDownloaded'] == true) ||
-          (_mapa['salvoOffline'] == true),
-      super._();
+  @override
+  final int? tamanhoBytes;
+
+  _CardCroquiMapa(
+    this._mapa, {
+    bool salvoOffline = false,
+    int? tamanhoBytes,
+    bool tamanhoBytesExplicito = false,
+  }) : salvoOffline =
+           salvoOffline ||
+           (_mapa['isDownloaded'] == true) ||
+           (_mapa['salvoOffline'] == true),
+       tamanhoBytes =
+           _normalizarTamanhoPositivo(tamanhoBytes) ??
+           (tamanhoBytesExplicito
+               ? null
+               : _normalizarTamanhoPositivo(
+                   (_mapa['tamanhoBytes'] as num?)?.toInt(),
+                 )),
+       super._();
 
   @override
   CardCroquiViewModel comSalvoOffline(bool novoSalvoOffline) {
     if (salvoOffline == novoSalvoOffline) return this;
-    return _CardCroquiMapa(_mapa, salvoOffline: novoSalvoOffline);
+    return _CardCroquiMapa(
+      _mapa,
+      salvoOffline: novoSalvoOffline,
+      tamanhoBytes: tamanhoBytes,
+      tamanhoBytesExplicito: true,
+    );
+  }
+
+  @override
+  CardCroquiViewModel comTamanhoBytes(int? novoTamanhoBytes) {
+    final norm = _normalizarTamanhoPositivo(novoTamanhoBytes);
+    if (tamanhoBytes == norm) return this;
+    return _CardCroquiMapa(
+      _mapa,
+      salvoOffline: salvoOffline,
+      tamanhoBytes: norm,
+      tamanhoBytesExplicito: true,
+    );
   }
 
   @override
@@ -495,112 +622,4 @@ class _CardCroquiMapa extends CardCroquiViewModel {
 
   @override
   double? get longitudePico => (_mapa['longitude'] as num?)?.toDouble();
-}
-
-/// Função de compatibilidade que instancia [CardCroquiViewModel] a partir de metadados flexíveis.
-CardCroquiViewModel mapearMetadadosParaCard(
-  dynamic metadados, {
-  bool salvoOffline = false,
-  String? textoDistancia,
-  String? distanciaRotaKm,
-  bool estatisticasDetalhadas = false,
-}) {
-  if (metadados is CardCroquiViewModel) return metadados;
-  if (metadados is ResumoCroqui) {
-    return CardCroquiViewModel.deMetadados(
-      metadados,
-      salvoOffline: salvoOffline,
-      textoDistancia: textoDistancia,
-      distanciaRotaKm: distanciaRotaKm,
-      estatisticasDetalhadas: estatisticasDetalhadas,
-    );
-  }
-  if (metadados is Croqui) {
-    return CardCroquiViewModel.deCroqui(
-      metadados,
-      textoDistancia: textoDistancia,
-      distanciaRotaKm: distanciaRotaKm,
-    );
-  }
-  if (metadados is Map) {
-    return CardCroquiViewModel.deMapa(
-      Map<String, dynamic>.from(metadados),
-      salvoOffline: salvoOffline,
-    );
-  }
-  try {
-    return (metadados as dynamic).paraCardCroquiViewModel()
-        as CardCroquiViewModel;
-  } catch (_) {}
-  return CardCroquiViewModel.deValores(
-    id: metadados.toString(),
-    titulo: metadados.toString(),
-    textoEstatisticas: '',
-    caminhoMiniatura: '',
-    salvoOffline: salvoOffline,
-    textoDistancia: textoDistancia,
-    distanciaRotaKm: distanciaRotaKm,
-  );
-}
-
-/// Função de compatibilidade que instancia [CardCroquiViewModel.deCroqui].
-CardCroquiViewModel mapearCroquiParaCard(
-  Croqui croqui, {
-  String? textoDistancia,
-  String? distanciaRotaKm,
-}) {
-  return CardCroquiViewModel.deCroqui(
-    croqui,
-    textoDistancia: textoDistancia,
-    distanciaRotaKm: distanciaRotaKm,
-  );
-}
-
-/// Projeta os croquis salvos offline de [dataset] como [CardCroquiViewModel].
-///
-/// Fonte única da regra de "o que conta como croqui salvo" compartilhada por
-/// `MeusCroquisViewModel`, `HomeViewModel` e `HubPerfilCadernetaViewModel`:
-/// prioriza os [Croqui] completos em disco e recorre aos resumos de
-/// `picosBaixados` quando o carregamento dos binários ainda não alcançou todos
-/// os picos baixados.
-List<CardCroquiViewModel> projetarCroquisSalvosOffline(
-  ConjuntoDadosCroqui? dataset,
-) {
-  if (dataset == null) return const [];
-  if (dataset.croquisBaixados.isNotEmpty &&
-      dataset.croquisBaixados.length >= dataset.picosBaixados.length) {
-    return dataset.croquisBaixados.map(mapearCroquiParaCard).toList();
-  }
-  final metadadosPorId = <String, MetadadosIndice>{
-    for (final meta in dataset.metadadosDisponiveis) meta.id: meta,
-  };
-  return dataset.picosBaixados.map((pico) {
-    final meta = metadadosPorId[pico.id];
-    if (meta != null) {
-      return CardCroquiViewModel.deMetadados(meta, salvoOffline: true);
-    }
-    final stats = pico.estatisticas;
-    final textoStats = stats != null
-        ? '${stats.totalSetores} ${t.modalidades.setoresMinusculo} • ${stats.totalVias} ${t.modalidades.escaladasMinusculo}'
-        : '';
-    return CardCroquiViewModel(
-      id: pico.id,
-      titulo: pico.nome,
-      localizacao: pico.local,
-      textoEstatisticas: textoStats,
-      caminhoMiniatura: pico.thumbnailUrl,
-      salvoOffline: true,
-      latitudePico: pico.latitude,
-      longitudePico: pico.longitude,
-    );
-  }).toList();
-}
-
-/// Conta os croquis salvos offline de [dataset] sem instanciar cartões,
-/// seguindo exatamente a mesma regra de [projetarCroquisSalvosOffline].
-int contarCroquisSalvosOffline(ConjuntoDadosCroqui? dataset) {
-  if (dataset == null) return 0;
-  final porCroquis = dataset.croquisBaixados.length;
-  final porPicos = dataset.picosBaixados.length;
-  return porCroquis >= porPicos ? porCroquis : porPicos;
 }

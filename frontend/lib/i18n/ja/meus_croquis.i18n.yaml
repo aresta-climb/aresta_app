@@ -24,3 +24,32 @@ offlineSemConexaoCorpo: "このコンテンツは{nome}のトポに含まれて�
 offlineAindaSemConexao: "まだインターネットに接続されていません。通信環境を確認して再試行してください。"
 offlineTentandoConectar: "再接続中..."
 croquisExplorarBtn: "トポを探す"
+resumoArmazenamentoComTamanho(param=qtd):
+  other: "{qtd}件のトポを保存済み • 端末内 {tamanho}"
+resumoArmazenamentoSemTamanho(param=qtd):
+  other: "端末内に{qtd}件のトポを保存済み"
+ordenarRecentes: "最近開いた順"
+ordenarMaiorTamanho: "サイズ順"
+ordenarAlfabetica: "名前順"
+selecionarBtn: "選択"
+cancelarSelecaoBtn: "キャンセル"
+selecionarTodosBtn: "すべて選択"
+desmarcarTodosBtn: "選択解除"
+selecionadosContagem(param=qtd):
+  zero: "トポ未選択"
+  other: "{qtd}件を選択中"
+excluirLoteComTamanhoBtn(param=qtd):
+  other: "{qtd}件のトポを削除（{tamanho}を解放）"
+excluirLoteSemTamanhoBtn(param=qtd):
+  other: "{qtd}件のトポを削除"
+excluirLoteDialogoTitulo: "保存済みトポを削除しますか？"
+excluirLoteDialogoPerguntaComTamanho(param=qtd):
+  other: "保存済みのトポ{qtd}件を削除し、端末の空き容量を{tamanho}増やしますか？"
+excluirLoteDialogoPerguntaSemTamanho(param=qtd):
+  other: "保存済みのトポ{qtd}件を端末から削除しますか？"
+excluirLoteSucessoComTamanhoToast(param=qtd):
+  other: "{qtd}件のトポを削除しました（{tamanho}を解放）。"
+excluirLoteSucessoSemTamanhoToast(param=qtd):
+  other: "{qtd}件のトポを削除しました。"
+excluirLoteFalhaParcialToast: "一部のガイドを削除できませんでした（{falhas}件失敗）。"
+croquiEmDownloadBloqueado: "更新中"
