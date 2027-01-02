@@ -73,12 +73,12 @@ void main() {
         await ctrlPadrao.carregarDoDisco();
         expect(ctrlPadrao.idiomaAtual, IdiomaApp.japones);
 
-        // 6. Plural cardinal em pt-BR cobre 0, 1 e 2+
+        // 6. Plural cardinal em pt-BR cobre 0, 1 (singular) e 2+ (plural)
         ControladorIdiomaApp.instancia.restaurarPadraoEmMemoria();
         expect(LocaleSettings.currentLocale, AppLocale.ptBr);
-        expect(t.comum.aplicarResultados(n: 0), contains('0'));
-        expect(t.comum.aplicarResultados(n: 1), contains('1'));
-        expect(t.comum.aplicarResultados(n: 3), contains('3'));
+        expect(t.comum.aplicarResultados(n: 0), equals('Aplicar (0 resultados)'));
+        expect(t.comum.aplicarResultados(n: 1), equals('Aplicar (1 resultado)'));
+        expect(t.comum.aplicarResultados(n: 3), equals('Aplicar (3 resultados)'));
       },
     );
 

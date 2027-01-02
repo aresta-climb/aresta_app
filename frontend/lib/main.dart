@@ -166,7 +166,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           });
     } else if (_hasAcceptedTerms && !_needsMigration) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _resultadoColdStart?.linkInicialProcessado == null) {
+        if (mounted) {
           ServicoPerformance.instancia.registrarColdStartHome();
         }
       });

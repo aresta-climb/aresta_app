@@ -877,5 +877,85 @@ void main() {
       expect(uriRecebida?.path, equals('/auth/v1/logout'));
       expect(uriRecebida?.queryParameters['scope'], equals('local'));
     });
+
+    test(
+      'não envia Authorization Bearer para chaves não-JWT parciais e rejeita HTTP 300 nos endpoints de autenticação',
+      () async {
+        final cabecalhosRecebidos = <Map<String, String>>[];
+        var statusParaRetornar = 200;
+        final cliente = ClienteSupabaseAutenticacao(
+          obterUrlSupabase: () => urlBase,
+          clienteHttp: ClienteHttpAresta.paraTestes(
+            ClienteHttpFake.comRequisicao((req) async {
+              cabecalhosRecebidos.add(Map<String, String>.from(req.headers));
+              return http.Response('{"msg":"redirect"}', statusParaRetornar);
+            }),
+          ),
+        );
+
+        // Chave que começa com eyJ mas sem 3 partes, e chave com 3 partes sem prefixo eyJ -> sem Authorization
+        await cliente.solicitarCodigoOtpEmail(
+          email: 'a@b.com',
+          anonKey: 'eyJsemtrespartes',
+          idiomaPreferido: 'pt-BR',
+        );
+        await cliente.solicitarCodigoOtpEmail(
+          email: 'a@b.com',
+          anonKey: 'nao.eh.jwt',
+          idiomaPreferido: 'pt-BR',
+        );
+        expect(cabecalhosRecebidos[0].containsKey('Authorization'), isFalse);
+        expect(cabecalhosRecebidos[1].containsKey('Authorization'), isFalse);
+
+        // Fronteira exata HTTP 300 deve ser tratada como erro em todos os endpoints GoTrue
+        statusParaRetornar = 300;
+        await expectLater(
+          () => cliente.solicitarCodigoOtpEmail(
+            email: 'a@b.com',
+            anonKey: anonKey,
+            idiomaPreferido: 'pt-BR',
+          ),
+          throwsA(
+            isA<ExcecaoAutenticacao>()
+                .having((e) => e.codigoStatusHttp, 'status', 300),
+          ),
+        );
+        await expectLater(
+          () => cliente.verificarCodigoOtpEmail(
+            email: 'a@b.com',
+            codigo: '123456',
+            autorIdPublicoLocal: idPublicoLocal,
+            anonKey: anonKey,
+          ),
+          throwsA(
+            isA<ExcecaoAutenticacao>()
+                .having((e) => e.codigoStatusHttp, 'status', 300),
+          ),
+        );
+        await expectLater(
+          () => cliente.autenticarComIdToken(
+            provedor: 'google',
+            idToken: 'id-tok',
+            autorIdPublicoLocal: idPublicoLocal,
+            anonKey: anonKey,
+          ),
+          throwsA(
+            isA<ExcecaoAutenticacao>()
+                .having((e) => e.codigoStatusHttp, 'status', 300),
+          ),
+        );
+        await expectLater(
+          () => cliente.renovarSessaoComRefreshToken(
+            refreshToken: 'ref-tok',
+            autorIdPublicoLocal: idPublicoLocal,
+            anonKey: anonKey,
+          ),
+          throwsA(
+            isA<ExcecaoAutenticacao>()
+                .having((e) => e.codigoStatusHttp, 'status', 300),
+          ),
+        );
+      },
+    );
   });
 }

@@ -144,7 +144,7 @@ List<Widget> construirListaChipsFiltrosIndice({
           onDeleted: () {
             aoRegistrarTelemetria('filtrar_modalidade', detalhe: '$mod:inativo');
             final novas = Set<String>.from(u.modalidadesAtivas)..remove(mod);
-            if (novas.isEmpty || novas.length >= modalidadesDisponiveis.length) {
+            if (novas.isEmpty) {
               aoAtualizarFiltros(clearModalidadesAtivas: true);
             } else {
               aoAtualizarFiltros(modalidadesAtivas: novas);

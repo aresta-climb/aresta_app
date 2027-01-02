@@ -12,8 +12,10 @@ import 'package:frontend/application_managers/feedback/orquestrador_feedback.dar
 import 'package:frontend/aresta_api/proto/generated/beta.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/data/modelos/cadena.dart';
+import 'package:frontend/data/modelos/interacao_via.dart';
 import 'package:frontend/data/modelos/perfil_escalador.dart';
 import 'package:frontend/data/modelos/tipo_ascensao.dart';
+import 'package:frontend/data/modelos/tipo_escalada.dart';
 import 'package:frontend/data/modelos/tipo_feedback.dart';
 import 'package:frontend/i18n/generated/strings.g.dart';
 import 'package:frontend/idioma/controlador_idioma_app.dart';
@@ -33,6 +35,7 @@ import 'package:frontend/view/view_models/via_view_model.dart';
 import 'package:frontend/widgets/caderneta/modal_registro_cadena.dart';
 import 'package:frontend/widgets/compartilhamento/modal_compartilhamento_entidade.dart';
 import 'package:frontend/widgets/feedback/construtor_feedback_usuario.dart';
+import 'package:frontend/widgets/navegacao/botao_voltar_com_retorno_inicio.dart';
 import 'package:frontend/widgets/via/bolha_alerta_seguranca_via.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -109,6 +112,7 @@ void main() {
       find.byIcon(Icons.warning_amber_rounded),
     );
     expect(iconeFeedback.color, AppColors.dark.chalkWhite);
+    expect(find.byType(BotaoVoltarComRetornoInicio), findsNothing);
   });
 
   testWidgets('ViaPage permite reportar alerta pelo AppBar, exibe bolha vermelha flutuante e confirma Ainda está lá?', (tester) async {
@@ -1075,6 +1079,199 @@ void main() {
       expect(despacho.last['dispatcher'], 'foreground_imediato');
       expect(despacho.last['id_croqui'], 'crag1');
       expect(despacho.last['tipo_feedback'], 'croqui');
+    },
+  );
+
+  testWidgets(
+    'ViaPage.didUpdateWidget atualiza ViewModels apenas ao trocar instância injetada ou escalada gerenciada internamente',
+    (tester) async {
+      final viaA = Escalada(
+        uid: 'viaUpdA',
+        viaEsportiva: ViaEsportiva(
+          nome: 'Via Alfa',
+          dificuldade: GrauVia_GrauVia.BR_6SUP,
+        ),
+      );
+      final viaB = Escalada(
+        uid: 'viaUpdB',
+        viaEsportiva: ViaEsportiva(
+          nome: 'Via Beta',
+          dificuldade: GrauVia_GrauVia.BR_7A,
+        ),
+      );
+      final vmA = ViaViewModel(escalada: viaA, cragId: 'crag1');
+      final vmB = ViaViewModel(escalada: viaB, cragId: 'crag1');
+      final prefsCad = await SharedPreferences.getInstance();
+      final repoCadVazio = RepositorioCadernetaLocal(preferencias: prefsCad);
+      final repoCadComCadena = RepositorioCadernetaLocal(preferencias: prefsCad);
+      await repoCadVazio.inicializar();
+      await repoCadComCadena.inicializar();
+      await repoCadComCadena.salvarCadena(
+        Cadena.criar(
+          escaladaUid: viaA.uid,
+          dataAscensao: DateTime(2026, 12, 1),
+          tipoAscensao: TipoAscensao.aVista,
+          tipoEscalada: TipoEscalada.guiado,
+        ),
+      );
+      final cadA = SecaoCadernetaViaViewModel(
+        escalada: viaA,
+        cragId: 'crag1',
+        repositorio: repoCadVazio,
+        repositorioInteracoes: vmA.repositorioInteracoes,
+      );
+      final cadB = SecaoCadernetaViaViewModel(
+        escalada: viaA,
+        cragId: 'crag1',
+        repositorio: repoCadComCadena,
+        repositorioInteracoes: vmB.repositorioInteracoes,
+      );
+      addTearDown(() {
+        vmA.dispose();
+        vmB.dispose();
+        cadA.dispose();
+        cadB.dispose();
+      });
+
+      // 1. Com VMs injetados: trocar viewModel ou cadernetaViewModel atualiza a tela
+      await tester.pumpWidget(
+        envolver(
+          ViaPage(
+            escalada: viaA,
+            cragId: 'crag1',
+            viewModel: vmA,
+            cadernetaViewModel: cadA,
+          ),
+        ),
+      );
+      expect(find.text('Via Alfa'), findsOneWidget);
+      expect(find.textContaining('Encadenada em'), findsNothing);
+
+      await tester.pumpWidget(
+        envolver(
+          ViaPage(
+            escalada: viaA,
+            cragId: 'crag1',
+            viewModel: vmB,
+            cadernetaViewModel: cadA,
+          ),
+        ),
+      );
+      expect(find.text('Via Beta'), findsOneWidget);
+
+      await tester.pumpWidget(
+        envolver(
+          ViaPage(
+            escalada: viaA,
+            cragId: 'crag1',
+            viewModel: vmB,
+            cadernetaViewModel: cadB,
+          ),
+        ),
+      );
+      expect(find.textContaining('Encadenada em'), findsOneWidget);
+
+      // 2. Com VMs internos (null): reconstruir com mesma escalada preserva o VM interno
+      //    (não cancela janela de desfazer de alerta) e trocar a escalada recria para exibir a nova via.
+      final comunidadeInterna = await criarInteracoesViaRealTeste();
+      RepositorioInteracoesViaMemoria.instancia = comunidadeInterna.repositorio;
+      await comunidadeInterna.repositorio.reportarAlerta(
+        picoId: 'crag1',
+        escaladaUid: viaA.uid,
+        categoria: CategoriaAlertaSeguranca.fauna,
+      );
+      await tester.pumpWidget(
+        envolver(
+          ViaPage(
+            escalada: viaA,
+            cragId: 'crag1',
+            pico: Pico(nome: 'Pico 1'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('bolha_alerta_FAUNA')), findsOneWidget);
+
+      // Inicia resolução com desfazer (4s) -> bolha desaparece imediatamente
+      await tester.tap(find.byKey(const Key('bolha_alerta_FAUNA')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('btn_confirmar_alerta_resolvido')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('bolha_alerta_FAUNA')), findsNothing);
+
+      // Reconstruir ViaPage com mesma escalada (apenas mudando pico) NÃO deve descartar o VM interno:
+      // a resolução continua pendente na janela de desfazer e o botão Desfazer restaura a bolha.
+      await tester.pumpWidget(
+        envolver(
+          ViaPage(
+            escalada: viaA,
+            cragId: 'crag1',
+            pico: Pico(nome: 'Pico 1 Atualizado'),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const Key('bolha_alerta_FAUNA')), findsNothing);
+      expect(
+        comunidadeInterna.repositorio.obterDadosEscalada(viaA.uid).alertasAtivos,
+        hasLength(1),
+      );
+      await tester.tap(find.byType(SnackBarAction));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('bolha_alerta_FAUNA')), findsOneWidget);
+
+      await tester.pumpWidget(
+        envolver(
+          ViaPage(
+            escalada: viaB,
+            cragId: 'crag1',
+            pico: Pico(nome: 'Pico 1 Atualizado'),
+          ),
+        ),
+      );
+      expect(find.text('Via Beta'), findsOneWidget);
+
+      // 3. Propriedade mista (viewModel externo + cadernetaViewModel interno):
+      //    trocar escalada deve recriar apenas o cadernetaViewModel interno para refletir a cadena da nova via.
+      final instanciaAnteriorCaderneta = RepositorioCadernetaLocal.instancia;
+      addTearDown(
+        () => RepositorioCadernetaLocal.instancia = instanciaAnteriorCaderneta,
+      );
+      SharedPreferences.setMockInitialValues({});
+      final prefsMisto = await SharedPreferences.getInstance();
+      final repoMisto = RepositorioCadernetaLocal(preferencias: prefsMisto);
+      await repoMisto.inicializar();
+      await repoMisto.salvarCadena(
+        Cadena.criar(
+          escaladaUid: viaB.uid,
+          dataAscensao: DateTime(2026, 12, 2),
+          tipoAscensao: TipoAscensao.flash,
+          tipoEscalada: TipoEscalada.guiado,
+        ),
+      );
+      RepositorioCadernetaLocal.instancia = repoMisto;
+
+      await tester.pumpWidget(
+        envolver(
+          ViaPage(
+            escalada: viaA,
+            cragId: 'crag1',
+            viewModel: vmA,
+          ),
+        ),
+      );
+      expect(find.textContaining('Encadenada em'), findsNothing);
+
+      await tester.pumpWidget(
+        envolver(
+          ViaPage(
+            escalada: viaB,
+            cragId: 'crag1',
+            viewModel: vmA,
+          ),
+        ),
+      );
+      expect(find.textContaining('Encadenada em'), findsOneWidget);
     },
   );
 }

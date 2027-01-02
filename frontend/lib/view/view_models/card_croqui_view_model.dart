@@ -186,8 +186,7 @@ class _CardCroquiMetadados extends CardCroquiViewModel {
 
   @override
   String get caminhoMiniatura =>
-      (_metadados.hasChecksumSha256Thumbnail() &&
-          _metadados.checksumSha256Thumbnail.isNotEmpty)
+      _metadados.checksumSha256Thumbnail.isNotEmpty
       ? 'thumbnails/${_metadados.id}.webp'
       : '';
 
@@ -312,8 +311,7 @@ class _CardCroquiCroqui extends CardCroquiViewModel {
     if (hashIndice != null && hashIndice.isNotEmpty) {
       return 'thumbnails/${_croqui.id}.webp';
     }
-    if (_croqui.hasCaminhoThumbnail() &&
-        _croqui.caminhoThumbnail.trim().isNotEmpty) {
+    if (_croqui.caminhoThumbnail.trim().isNotEmpty) {
       return _croqui.caminhoThumbnail.trim();
     }
     return '';
@@ -336,8 +334,7 @@ class _CardCroquiCroqui extends CardCroquiViewModel {
     if (hashIndice != null && hashIndice.isNotEmpty) {
       return hashIndice;
     }
-    if (_croqui.hasCaminhoThumbnail() &&
-        _croqui.caminhoThumbnail.trim().isNotEmpty) {
+    if (_croqui.caminhoThumbnail.trim().isNotEmpty) {
       return repo?.obterSha256DaMidia(
         _croqui.id,
         _croqui.caminhoThumbnail.trim(),

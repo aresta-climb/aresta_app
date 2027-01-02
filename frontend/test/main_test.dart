@@ -2239,19 +2239,30 @@ void main() {
   );
 
   testWidgets(
-    'MyApp.didUpdateWidget substitui agendamento periódico ao trocar syncDinamicoService',
+    'MyApp.didUpdateWidget substitui agendamento periódico, transfere listener do editor e respeita termos/migração/lifecycle',
     (WidgetTester tester) async {
+      var ticksA = 0;
+      var ticksB = 0;
       final dinamicoA = SyncDinamicoService(
-        redeDesabilitada: () async => true,
+        intervaloSincronizacao: const Duration(milliseconds: 50),
+        redeDesabilitada: () async {
+          ticksA++;
+          return true;
+        },
       );
       final dinamicoB = SyncDinamicoService(
-        redeDesabilitada: () async => true,
+        intervaloSincronizacao: const Duration(milliseconds: 50),
+        redeDesabilitada: () async {
+          ticksB++;
+          return true;
+        },
       );
       addTearDown(() {
         dinamicoA.pararAgendamentoPeriodico();
         dinamicoB.pararAgendamentoPeriodico();
       });
 
+      // 1. Com termos aceitos e sem migração -> agendamento periódico de dinamicoA dispara normalmente
       await tester.pumpWidget(
         MyApp(
           datasetRepo: mockRepo,
@@ -2262,11 +2273,28 @@ void main() {
           acceptedLegalVersion: kLegalVersion,
         ),
       );
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(ticksA, greaterThanOrEqualTo(1));
+      expect(ticksB, equals(0));
 
+      // Reconstruir com o MESMO dinamicoA e MESMO editorDeCroqui mantém agendamento e listener intactos
+      final ticksAAntesRebuildMesmo = ticksA;
+      await tester.pumpWidget(
+        MyApp(
+          datasetRepo: mockRepo,
+          syncService: mockSync,
+          syncDinamicoService: dinamicoA,
+          needsMigration: false,
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
+          acceptedLegalVersion: kLegalVersion,
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(ticksA, greaterThan(ticksAAntesRebuildMesmo));
+
+      // 2. Trocar para outroRepo + dinamicoB para dinamicoA e inicia dinamicoB
       final outroEditor = EditorDeCroqui();
       final outroRepo = DatasetRepository(editorDeCroqui: outroEditor);
-
       await tester.pumpWidget(
         MyApp(
           datasetRepo: outroRepo,
@@ -2277,8 +2305,227 @@ void main() {
           acceptedLegalVersion: kLegalVersion,
         ),
       );
+      final ticksAAposTroca = ticksA;
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(ticksA, equals(ticksAAposTroca));
+      expect(ticksB, greaterThanOrEqualTo(1));
+
+      // Sessão expirada no editor antigo não abre diálogo; no novo editor abre
+      mockRepo.editorDeCroqui.notificadorSessaoExpirada.value++;
       await tester.pump();
-      expect(find.byType(MyApp), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+      outroEditor.notificadorSessaoExpirada.value++;
+      await tester.pump();
+      expect(find.byType(AlertDialog), findsOneWidget);
+
+      // 3. Em paused, não dispara agendamento e ao trocar serviço em background não reativa timer
+      final ticksBAntesPausa = ticksB;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(ticksB, equals(ticksBAntesPausa));
+
+      var ticksC = 0;
+      final dinamicoC = SyncDinamicoService(
+        intervaloSincronizacao: const Duration(milliseconds: 50),
+        redeDesabilitada: () async {
+          ticksC++;
+          return true;
+        },
+      );
+      addTearDown(dinamicoC.pararAgendamentoPeriodico);
+      await tester.pumpWidget(
+        MyApp(
+          datasetRepo: outroRepo,
+          syncService: mockSync,
+          syncDinamicoService: dinamicoC,
+          needsMigration: false,
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
+          acceptedLegalVersion: kLegalVersion,
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(ticksC, equals(0));
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'MyApp não registra Cold Start Home nem inicia sync dinâmico quando há migração pendente, termos não aceitos ou deep link inicial',
+    (WidgetTester tester) async {
+      final telemetriaFake = TelemetriaServiceFake();
+      TelemetryService.instance = telemetriaFake;
+      ServicoPerformance.resetarParaTestes();
+      addTearDown(() {
+        ServicoPerformance.resetarParaTestes();
+        TelemetryService.resetForTesting();
+      });
+
+      // 1. Migração pendente com termos aceitos -> não agenda sync dinâmico nem marca Cold Start Home
+      var ticksMigracao = 0;
+      final dinMigracao = SyncDinamicoService(
+        intervaloSincronizacao: const Duration(milliseconds: 50),
+        redeDesabilitada: () async {
+          ticksMigracao++;
+          return true;
+        },
+      );
+      addTearDown(dinMigracao.pararAgendamentoPeriodico);
+
+      await tester.pumpWidget(
+        MyApp(
+          key: const ValueKey('app_migracao_pendente'),
+          datasetRepo: mockRepo,
+          syncService: mockSync,
+          syncDinamicoService: dinMigracao,
+          needsMigration: true,
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
+          acceptedLegalVersion: kLegalVersion,
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 70));
+      expect(ticksMigracao, equals(0));
+      // Mesmo após pausar/retomar ou trocar o syncDinamicoService durante migração pendente, não inicia agendamento
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(const Duration(milliseconds: 70));
+      expect(ticksMigracao, equals(0));
+
+      var ticksMigracaoTroca = 0;
+      final dinMigracaoTroca = SyncDinamicoService(
+        intervaloSincronizacao: const Duration(milliseconds: 50),
+        redeDesabilitada: () async {
+          ticksMigracaoTroca++;
+          return true;
+        },
+      );
+      addTearDown(dinMigracaoTroca.pararAgendamentoPeriodico);
+      await tester.pumpWidget(
+        MyApp(
+          key: const ValueKey('app_migracao_pendente'),
+          datasetRepo: mockRepo,
+          syncService: mockSync,
+          syncDinamicoService: dinMigracaoTroca,
+          needsMigration: true,
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
+          acceptedLegalVersion: kLegalVersion,
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 70));
+      expect(ticksMigracaoTroca, equals(0));
+      expect(
+        ServicoPerformance.instancia.tracesRegistradas.where(
+          (trace) => trace.nome == 'cold_start_home',
+        ),
+        isEmpty,
+      );
+
+      // 2. Termos não aceitos sem migração -> não agenda sync dinâmico nem marca Cold Start Home
+      var ticksSemTermos = 0;
+      final dinSemTermos = SyncDinamicoService(
+        intervaloSincronizacao: const Duration(milliseconds: 50),
+        redeDesabilitada: () async {
+          ticksSemTermos++;
+          return true;
+        },
+      );
+      addTearDown(dinSemTermos.pararAgendamentoPeriodico);
+
+      await tester.pumpWidget(
+        MyApp(
+          key: const ValueKey('app_sem_termos'),
+          datasetRepo: mockRepo,
+          syncService: mockSync,
+          syncDinamicoService: dinSemTermos,
+          needsMigration: false,
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
+          acceptedLegalVersion: 0,
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 70));
+      expect(ticksSemTermos, equals(0));
+      expect(
+        ServicoPerformance.instancia.tracesRegistradas.where(
+          (trace) => trace.nome == 'cold_start_home',
+        ),
+        isEmpty,
+      );
+
+      // 3. Cold Start resolvido com deep link inicial -> não registra Cold Start Home
+      ServicoPerformance.resetarParaTestes();
+      telemetriaFake.clear();
+      await tester.pumpWidget(
+        MyApp(
+          key: const ValueKey('app_cold_start_deeplink'),
+          datasetRepo: mockRepo,
+          syncService: mockSync,
+          needsMigration: false,
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
+          acceptedLegalVersion: kLegalVersion,
+          resolucaoInicialColdStart: Future.value(
+            ResultadoResolucaoColdStart(
+              treeController: TreeNavigationController(),
+              linkInicialProcessado: Uri.parse('https://arestaclimb.com/croquis/pico_1'),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(
+        ServicoPerformance.instancia.tracesRegistradas.where(
+          (trace) => trace.nome == 'cold_start_home',
+        ),
+        isEmpty,
+      );
+
+      // 4. Cold Start resolvido sem deep link e com termos aceitos -> registra Cold Start Home
+      ServicoPerformance.resetarParaTestes();
+      telemetriaFake.clear();
+      await tester.pumpWidget(
+        MyApp(
+          key: const ValueKey('app_cold_start_home_ok'),
+          datasetRepo: mockRepo,
+          syncService: mockSync,
+          needsMigration: false,
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
+          acceptedLegalVersion: kLegalVersion,
+          resolucaoInicialColdStart: Future.value(
+            ResultadoResolucaoColdStart(
+              treeController: TreeNavigationController(),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(
+        ServicoPerformance.instancia.tracesRegistradas.where(
+          (trace) => trace.nome == 'cold_start_home',
+        ),
+        hasLength(1),
+      );
+
+      // 5. Sem resolucaoInicialColdStart (null), mas com termos aceitos e sem migração -> registra Cold Start Home
+      ServicoPerformance.resetarParaTestes();
+      await tester.pumpWidget(
+        MyApp(
+          key: const ValueKey('app_cold_start_direto_ok'),
+          datasetRepo: mockRepo,
+          syncService: mockSync,
+          needsMigration: false,
+          remoteConfigService: criarRemoteConfigRealTeste().servico,
+          acceptedLegalVersion: kLegalVersion,
+        ),
+      );
+      await tester.pump();
+      expect(
+        ServicoPerformance.instancia.tracesRegistradas.where(
+          (trace) => trace.nome == 'cold_start_home',
+        ),
+        hasLength(1),
+      );
 
       await tester.pumpWidget(const SizedBox.shrink());
     },
@@ -2459,6 +2706,22 @@ void main() {
           tester.binding.handleAppLifecycleStateChanged(
             AppLifecycleState.paused,
           );
+          await Future<void>.delayed(const Duration(milliseconds: 30));
+          expect(
+            arquivoFeedback.existsSync(),
+            isTrue,
+            reason: 'AppLifecycleState.paused não deve drenar a fila de feedbacks',
+          );
+          expect(
+            mockTelemetry.recordedEventEntries.any(
+              (e) =>
+                  e['evento'] == 'acao_feedback' &&
+                  (e['parametros'] as Map<String, dynamic>)['dispatcher'] ==
+                      'app_resumed',
+            ),
+            isFalse,
+          );
+
           tester.binding.handleAppLifecycleStateChanged(
             AppLifecycleState.resumed,
           );

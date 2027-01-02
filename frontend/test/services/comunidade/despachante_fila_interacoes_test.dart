@@ -903,4 +903,133 @@ void main() {
       expect(despachante.mutacoesPendentes, isEmpty);
     },
   );
+
+  test(
+    'preserva isolamento na coalescência offline entre votos de vias distintas, comentários e mutações de alvos/autores diferentes',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final repoCad = RepositorioCadernetaLocal(preferencias: prefs);
+      await repoCad.inicializar();
+      await repoCad.salvarPerfil(
+        PerfilEscalador(
+          autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+          autorNomePublico: 'Mariana',
+          userId: 'uuid-mariana',
+          accessToken: 'jwt-mariana',
+          refreshToken: 'refresh-mariana',
+        ),
+      );
+
+      final auth = await criarAutenticacaoRealTeste(repositorio: repoCad);
+      final armazenamento = ArmazenamentoFilaInteracoes(preferencias: prefs);
+      final despachante = DespachanteFilaInteracoes(
+        repositorioCaderneta: repoCad,
+        servicoAutenticacao: auth.servico,
+        armazenamentoFila: armazenamento,
+      );
+      final clienteOffline = ClienteInteracoesComunidadeFake()
+        ..erroSimulado = const SocketException('Sem sinal');
+
+      const viaA = 'x8siJek3FiG3aB';
+      const viaB = 'y9tjKfl4GjH4bC';
+      const idComentViaA = '77777777-7777-4777-8777-777777777777';
+      const idComentOutroAutor = '88888888-8888-4888-8888-888888888888';
+      const idComentRemoto2 = '99999999-9999-4999-8999-999999999999';
+
+      // 1. Voto na via A + comentário na via A + voto na via B devem coexistir na fila
+      await despachante.enfileirarEDespachar(clienteOffline, [
+        ItemFilaInteracao.votoGrau(
+          picoId: picoPadrao,
+          autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+          autorNomePublico: 'Mariana',
+          escaladaUid: viaA,
+          deltaGrau: 1,
+        ),
+        ItemFilaInteracao.comentario(
+          id: idComentViaA,
+          picoId: picoPadrao,
+          autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+          autorNomePublico: 'Mariana',
+          escaladaUid: viaA,
+          textoComentario: 'Beta inicial',
+        ),
+        ItemFilaInteracao.comentario(
+          id: idComentOutroAutor,
+          picoId: picoPadrao,
+          autorIdPublico: 'outroAutor1234',
+          autorNomePublico: 'Pedro',
+          escaladaUid: viaA,
+          textoComentario: 'Beta de Pedro',
+        ),
+        ItemFilaInteracao.alertaSeguranca(
+          picoId: picoPadrao,
+          autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+          autorNomePublico: 'Mariana',
+          escaladaUid: viaA,
+          alertaAlvoUid: 'alertaViaA0001',
+          categoriaAlerta: CategoriaAlertaSeguranca.fauna,
+        ),
+      ]);
+      expect(despachante.itensPendentes, hasLength(4));
+
+      // Novo voto na via B e novo comentário na via A NÃO podem apagar voto pendente da via A
+      await despachante.enfileirarEDespachar(clienteOffline, [
+        ItemFilaInteracao.votoGrau(
+          picoId: picoPadrao,
+          autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+          autorNomePublico: 'Mariana',
+          escaladaUid: viaB,
+          deltaGrau: -1,
+        ),
+        ItemFilaInteracao.comentario(
+          id: '66666666-6666-4666-8666-666666666666',
+          picoId: picoPadrao,
+          autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+          autorNomePublico: 'Mariana',
+          escaladaUid: viaA,
+          textoComentario: 'Segundo beta sem apagar voto',
+        ),
+      ]);
+      expect(despachante.itensPendentes, hasLength(6));
+      expect(
+        despachante.itensPendentes.any(
+          (i) => i.tipo == TipoFilaInteracao.votoGrau && i.escaladaUid == viaA,
+        ),
+        isTrue,
+      );
+
+      // 2. Mutação de comentário para alvo inexistente ou de outro autor NÃO absorve item errado da fila
+      await despachante.registrarMutacao(
+        null,
+        MutacaoFilaInteracao.editarComentario(
+          alvoUid: idComentOutroAutor,
+          picoId: picoPadrao,
+          escaladaUid: viaA,
+          autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+          novoTexto: 'Tentativa outro autor',
+        ),
+      );
+      expect(
+        despachante.itensPendentes
+            .firstWhere((i) => i.id == idComentOutroAutor)
+            .textoComentario,
+        'Beta de Pedro',
+      );
+      expect(despachante.mutacoesPendentes, hasLength(1));
+
+      // 3. Mutações pendentes de alvos distintos no mesmo domínio coexistem sem sobrescrever umas às outras
+      await despachante.registrarMutacao(
+        null,
+        MutacaoFilaInteracao.editarComentario(
+          alvoUid: idComentRemoto2,
+          picoId: picoPadrao,
+          escaladaUid: viaB,
+          autorIdPublico: 'c3Lk9P1x4Vw8Mn',
+          novoTexto: 'Edição independente',
+        ),
+      );
+      expect(despachante.mutacoesPendentes, hasLength(2));
+    },
+  );
 }

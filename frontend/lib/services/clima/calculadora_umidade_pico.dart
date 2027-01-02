@@ -156,9 +156,6 @@ abstract final class CalculadoraUmidadePico {
   }
 
   static bool _devePrevalecer(EstadoUmidadePico candidato, EstadoUmidadePico atual) {
-    if (candidato.nivel.peso != atual.nivel.peso) {
-      return candidato.nivel.peso > atual.nivel.peso;
-    }
     if (candidato.diasParaSecar != atual.diasParaSecar) {
       return candidato.diasParaSecar > atual.diasParaSecar;
     }

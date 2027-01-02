@@ -175,13 +175,21 @@ void main() {
           (status: 403, body: '{"message":"Forbidden"}'),
         ]) {
           final errosSentry = <String>[];
+          var tentativasHttp = 0;
+          var renovacoesSessao = 0;
           AppLogger.instance.aoRegistrarErroOuCrash =
               (erro, st, msg, {required fatal}) => errosSentry.add(msg);
           final repo = await criarRepo();
           final coord = criarCoordenador(
             repo: repo,
-            manipuladorHttp: (_) async =>
-                http.Response(caso.body, caso.status),
+            garantirSessao: ({bool forcarRenovacaoToken = false}) async {
+              renovacoesSessao++;
+              return repo.obterPerfil();
+            },
+            manipuladorHttp: (_) async {
+              tentativasHttp++;
+              return http.Response(caso.body, caso.status);
+            },
           );
 
           await expectLater(
@@ -192,6 +200,8 @@ void main() {
                   .having((e) => e.ehErroUsuario, 'ehErroUsuario', isFalse),
             ),
           );
+          expect(tentativasHttp, 1);
+          expect(renovacoesSessao, 0);
           expect(errosSentry, hasLength(1));
           expect(repo.obterPerfil().estaAutenticado, isTrue);
         }

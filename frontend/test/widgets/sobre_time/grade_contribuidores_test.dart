@@ -60,6 +60,11 @@ void main() {
       await tester.tap(find.byKey(const Key('avatar_contribuidor_renato')));
       await tester.pumpAndSettle();
       expect(tocados, ['renato']);
+
+      final textoRenato = tester.widget<Text>(find.text('Renato Utsch'));
+      final textoEduardo = tester.widget<Text>(find.text('Eduardo Utsch'));
+      expect(textoRenato.style?.color, AppColors.dark.dryMoss);
+      expect(textoEduardo.style?.color, AppColors.dark.chalkWhite);
     },
   );
 

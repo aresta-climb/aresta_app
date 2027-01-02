@@ -267,6 +267,8 @@ void main() {
         final vm = mapearCroquiParaCard(croqui);
 
         expect(vm.caminhoMiniatura, isEmpty);
+        expect(vm.localizacao, equals('LOCAL DESCONHECIDO'));
+        expect(vm.textoEstatisticas, equals('0 setores • 0 escaladas'));
       },
     );
 

@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
@@ -1397,6 +1398,60 @@ void main() {
             acao: 'falha_hook',
           ),
           returnsNormally,
+        );
+      },
+    );
+
+    test(
+      'guardas de ambiente de testes impedem chamadas nativas ao Crashlytics/Sentry por padrão e liberam apenas com ignorarAmbienteDeTestesOverride = true',
+      () {
+        AppLogger.resetForTesting();
+        final debugPrintOriginal = debugPrint;
+        final impressoes = <String>[];
+        debugPrint = (String? msg, {int? wrapWidth}) {
+          if (msg != null) impressoes.add(msg);
+        };
+        addTearDown(() {
+          debugPrint = debugPrintOriginal;
+          AppLogger.resetForTesting();
+        });
+
+        expect(AppLogger.firebaseInicializado, isFalse);
+
+        // 1. Padrão em flutter test (ignorarAmbienteDeTestesOverride == null): não tenta invocar Crashlytics nativo
+        AppLogger.instance.debugModeOverride = false;
+        AppLogger.instance.logInfo('Silencioso em testes');
+        AppLogger.instance.logAviso(
+          'Aviso em testes',
+          origem: 'teste',
+          acao: 'isolamento_nativo',
+        );
+        AppLogger.instance.logError(
+          'Erro em testes',
+          error: StateError('isolado'),
+          stackTrace: StackTrace.empty,
+        );
+        expect(
+          impressoes.where((m) => m.contains('Erro ao enviar')),
+          isEmpty,
+        );
+
+        // 2. Com ignorarAmbienteDeTestesOverride == false (consulta firebaseInicializado == false): ainda não invoca nativo
+        impressoes.clear();
+        AppLogger.instance.ignorarAmbienteDeTestesOverride = false;
+        AppLogger.instance.logInfo('Sem Firebase inicializado');
+        expect(
+          impressoes.where((m) => m.contains('Erro ao enviar')),
+          isEmpty,
+        );
+
+        // 3. Com ignorarAmbienteDeTestesOverride == true: tenta invocar Crashlytics nativo (falhando com captura local)
+        impressoes.clear();
+        AppLogger.instance.ignorarAmbienteDeTestesOverride = true;
+        AppLogger.instance.logInfo('Forçando nativo em teste');
+        expect(
+          impressoes.any((m) => m.contains('Erro ao enviar log para Crashlytics')),
+          isTrue,
         );
       },
     );
