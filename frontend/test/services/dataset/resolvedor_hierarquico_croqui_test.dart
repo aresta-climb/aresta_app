@@ -70,6 +70,30 @@ void main() {
       );
 
       final resolvedor = ResolvedorHierarquicoCroqui();
+      final indiceComUid = Indice(
+        croquis: [
+          ResumoCroqui(
+            id: 'cipo',
+            croquiUid: 'crqCipoOfic001',
+            caminhoRelativo: 'croquis/cipo/compilado.binarypb',
+            checksumSha256Croqui: 'sha_croqui',
+          ),
+        ],
+      );
+      resolvedor.registrarUidsOficiaisDoIndice(indiceComUid);
+      expect(
+        resolvedor.obterCroquiUidOficialPorPicoId('cipo'),
+        equals('crqCipoOfic001'),
+      );
+      resolvedor.registrarUidOficialCroqui(
+        'urca',
+        Croqui(id: 'urca', uid: 'crqUrcaOfic001'),
+      );
+      expect(
+        resolvedor.obterCroquiUidOficialPorPicoId('urca'),
+        equals('crqUrcaOfic001'),
+      );
+
       sessao.registrarCroquiOnline('cipo', croqui);
       final editor = EditorDeCroqui();
       final emMemoria = await resolvedor.obterCroqui(

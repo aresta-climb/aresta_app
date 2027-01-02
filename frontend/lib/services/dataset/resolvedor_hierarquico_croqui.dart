@@ -147,9 +147,30 @@ class IndexadorSha256MidiaCroqui {
 /// Resolvedor de [Croqui] em 4 camadas (`memoria` -> `offline` -> `temp_cache` -> `cdn_online`).
 class ResolvedorHierarquicoCroqui {
   final Map<String, String> _ultimaOrigemResolucaoPorPico = {};
+  final Map<String, String> _croquiUidOficialPorPicoId = {};
 
   String? obterUltimaOrigemResolucao(String id) =>
       _ultimaOrigemResolucaoPorPico[id];
+
+  /// Registra o mapeamento `picoId -> croquiUid` do catálogo oficial (ignorado no Modo Experimental).
+  void registrarUidsOficiaisDoIndice(Indice indice) {
+    for (final resumo in indice.croquis) {
+      if (resumo.id.isNotEmpty && resumo.croquiUid.isNotEmpty) {
+        _croquiUidOficialPorPicoId[resumo.id] = resumo.croquiUid;
+      }
+    }
+  }
+
+  /// Registra o `croquiUid` oficial de um [Croqui] carregado ou recém-baixado.
+  void registrarUidOficialCroqui(String picoId, Croqui croqui) {
+    if (picoId.isNotEmpty && croqui.uid.isNotEmpty) {
+      _croquiUidOficialPorPicoId[picoId] = croqui.uid;
+    }
+  }
+
+  /// Consulta em O(1) o `croquiUid` do catálogo oficial associado a [picoId].
+  String? obterCroquiUidOficialPorPicoId(String picoId) =>
+      _croquiUidOficialPorPicoId[picoId];
 
   /// Localiza o caminho relativo e o checksum SHA-256 de [id] no índice ou metadados disponíveis.
   static (String?, String?) obterCaminhoEChecksumDoIndice({

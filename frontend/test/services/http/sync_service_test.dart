@@ -2405,38 +2405,57 @@ void _executarSuiteMigracaoECatalogo() {
       );
 
       test(
-        'downloadCrag oficial aciona SyncDinamicoService em best-effort (sem falhar quando dinamico está fora) e ignora gancho em Modo Experimental',
+        'downloadCrag oficial aciona SyncDinamicoService em best-effort (baixando shard s00 e comunidade sem falhar quando dinamico está fora) e ignora gancho em Modo Experimental',
         () async {
           const picoId = 'pico_hook_dinamico';
-          final croquiBytes = Croqui(id: picoId, nome: 'Pico Hook').writeToBuffer();
+          const croquiUid = 'crqHookDin0001';
+          final croquiBytes = Croqui(
+            id: picoId,
+            uid: croquiUid,
+            nome: 'Pico Hook',
+          ).writeToBuffer();
           final croquiHash = sha256.convert(croquiBytes).toString();
           final resumo = ResumoCroqui(
             id: picoId,
+            croquiUid: croquiUid,
             nome: 'Pico Hook',
             caminhoRelativo: 'croquis/$picoId/compilado.binarypb',
             checksumSha256Croqui: croquiHash,
           );
           final indiceServing = Indice(croquis: [resumo]).writeToBuffer();
 
-          final prevBytes = PrevisaoPicoDetalhada(
-            picoId: picoId,
+          final shardBytes = ShardConsensoClima(
+            shardId: 0,
             geradoEm: '2026-12-19T14:00:00Z',
+            incluiWeathernext3: true,
+            versaoModelos: 'teste_v2',
+            picos: [
+              ConsensoClimaPico(
+                croquiUid: croquiUid,
+                geradoEm: '2026-12-19T14:00:00Z',
+              ),
+            ],
           ).writeToBuffer();
-          final prevHash = sha256.convert(prevBytes).toString();
+          final shardHash = sha256.convert(shardBytes).toString();
           final indiceDinamicoBytes = IndiceDinamico(
             geradoEm: '2026-12-19T14:30:00Z',
+            consensoGeradoEm: '2026-12-19T14:00:00Z',
+            consensoDataInicialLocal: '2026-12-19',
+            shardsConsenso: [
+              MetadadoShardConsenso(
+                shardId: 0,
+                caminhoRelativoVersionado:
+                    'v2/consenso/shards/s00.binarypb?v=$shardHash',
+              ),
+            ],
+            consensosPicos: [
+              ResumoConsensoPicoMapa(croquiUid: croquiUid, shardId: 0),
+            ],
             resumosPicos: [
               ResumoDinamicoPico(
                 picoId: picoId,
                 atualizadoEm: '2026-12-19T14:00:00Z',
                 alertaInmetMaximo: NivelAlertaInmet_Enum.NENHUM,
-                arquivos: [
-                  ArtefatoDinamicoPico(
-                    tipo: TipoArtefatoDinamico_Enum.PREVISAO,
-                    caminhoRelativo: 'v1/picos/$picoId/previsao.binarypb',
-                    checksumSha256: prevHash,
-                  ),
-                ],
               ),
             ],
           ).writeToBuffer();
@@ -2459,7 +2478,7 @@ void _executarSuiteMigracaoECatalogo() {
           });
 
           var dinamicoOffline500 = false;
-          var requisicoesPrevisaoDinamico = 0;
+          var requisicoesShardDinamico = 0;
           final srvDinamico = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
           addTearDown(() => srvDinamico.close(force: true));
           srvDinamico.listen((req) async {
@@ -2473,11 +2492,11 @@ void _executarSuiteMigracaoECatalogo() {
                 ..statusCode = 200
                 ..headers.set('etag', '"etag-dl-1"')
                 ..add(indiceDinamicoBytes);
-            } else if (req.uri.path == '/v1/picos/$picoId/previsao.binarypb') {
-              requisicoesPrevisaoDinamico++;
+            } else if (req.uri.path == '/v2/consenso/shards/s00.binarypb') {
+              requisicoesShardDinamico++;
               req.response
                 ..statusCode = 200
-                ..add(prevBytes);
+                ..add(shardBytes);
             } else {
               req.response.statusCode = 404;
             }
@@ -2501,6 +2520,7 @@ void _executarSuiteMigracaoECatalogo() {
             storage: storage,
             obterDiretorioDocumentos: () async => tempDir,
             obterDiretorioTemporario: () async => dirTmpDin,
+            resolverCroquiUidPorPicoId: datasetRepository.obterCroquiUidPorPicoId,
           );
           addTearDown(syncDinamico.dispose);
 
@@ -2512,33 +2532,37 @@ void _executarSuiteMigracaoECatalogo() {
             syncDinamicoService: syncDinamico,
           );
 
-          // 1. Download oficial saudável baixa também previsao.binarypb
+          // 1. Download oficial saudável baixa também o shard s00.binarypb compartilhado
           expect(await syncService.downloadCrag(resumo), isTrue);
           await syncService.tarefaMidiasEmSegundoPlano;
-          expect(requisicoesPrevisaoDinamico, equals(1));
+          expect(requisicoesShardDinamico, equals(1));
           expect(
-            File('${tempDir.path}/dinamico/picos/$picoId/previsao.binarypb')
-                .existsSync(),
+            File('${tempDir.path}/dinamico/shards/s00.binarypb').existsSync(),
             isTrue,
           );
 
-          // 2. Com servidor dinâmico fora do ar (500), downloadCrag continua retornando true (best-effort)
-          await File('${tempDir.path}/dinamico/picos/$picoId/previsao.binarypb')
-              .delete();
+          // 2. Com servidor dinâmico fora do ar (500) e resumo sem croquiUid explícito (fallback via datasetRepository),
+          // downloadCrag continua retornando true (best-effort)
+          await File('${tempDir.path}/dinamico/shards/s00.binarypb').delete();
           dinamicoOffline500 = true;
-          expect(await syncService.downloadCrag(resumo), isTrue);
+          final resumoSemUid = ResumoCroqui(
+            id: picoId,
+            nome: 'Pico Hook',
+            caminhoRelativo: 'croquis/$picoId/compilado.binarypb',
+            checksumSha256Croqui: croquiHash,
+          );
+          expect(await syncService.downloadCrag(resumoSemUid), isTrue);
           await syncService.tarefaMidiasEmSegundoPlano;
 
           // 3. Em Modo Experimental, downloadCrag ignora gancho dinâmico completamente
           dinamicoOffline500 = false;
           datasetRepository.editorDeCroqui.isExperimentalMode.value = true;
-          final callsAntesExp = requisicoesPrevisaoDinamico;
+          final callsAntesExp = requisicoesShardDinamico;
           expect(await syncService.downloadCrag(resumo), isTrue);
           await syncService.tarefaMidiasEmSegundoPlano;
-          expect(requisicoesPrevisaoDinamico, equals(callsAntesExp));
+          expect(requisicoesShardDinamico, equals(callsAntesExp));
           expect(
-            File('${tempDir.path}/dinamico/picos/$picoId/previsao.binarypb')
-                .existsSync(),
+            File('${tempDir.path}/dinamico/shards/s00.binarypb').existsSync(),
             isFalse,
           );
 

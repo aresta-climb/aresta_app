@@ -183,14 +183,14 @@ class ExecutorJornadaSmoke {
     );
     etapas.add('croqui_protobuf_aberto');
 
-    await VerificadorInvariantesServidorSmoke.validarIndiceDinamicoEPrevisao(
+    await VerificadorInvariantesServidorSmoke.validarIndiceDinamicoEConsenso(
       configuracao: configuracao,
       idCroquiSmoke: idCroquiSmoke,
       datasetRepo: datasetRepo,
       syncService: syncService,
       syncDinamicoService: syncDinamicoService,
     );
-    etapas.add('indice_dinamico_e_previsao_validados');
+    etapas.add('indice_dinamico_e_consenso_validados');
   }
 
   Future<void> _executarJornadaComUiReal(List<String> etapas) async {

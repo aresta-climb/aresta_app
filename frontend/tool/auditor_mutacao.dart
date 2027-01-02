@@ -351,7 +351,7 @@ List<String> validarEvolucaoBaselineDart({
   return violacoes;
 }
 
-/// Os 6 módulos críticos de lógica, segurança e protocolo sempre auditados no `aresta_app`.
+/// Os 7 módulos críticos de lógica, segurança e protocolo sempre auditados no `aresta_app`.
 const List<AlvoMutacaoDart> kAlvosMutacaoCriticosApp = <AlvoMutacaoDart>[
   AlvoMutacaoDart(
     arquivoFonte: 'lib/services/autenticacao/coordenador_exclusao_conta.dart',
@@ -366,6 +366,11 @@ const List<AlvoMutacaoDart> kAlvosMutacaoCriticosApp = <AlvoMutacaoDart>[
   AlvoMutacaoDart(
     arquivoFonte: 'lib/services/clima/decodificador_indice_dinamico.dart',
     arquivoTeste: 'test/services/clima/decodificador_indice_dinamico_test.dart',
+  ),
+  AlvoMutacaoDart(
+    arquivoFonte: 'lib/services/clima/decodificador_consenso_climatico.dart',
+    arquivoTeste:
+        'test/services/clima/decodificador_consenso_climatico_test.dart',
   ),
   AlvoMutacaoDart(
     arquivoFonte: 'lib/services/clima/decodificador_comunidade_dinamica.dart',

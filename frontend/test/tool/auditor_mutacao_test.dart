@@ -151,7 +151,7 @@ bool validar(int x, bool ativo) {
     test(
       'CLI retorna 0 ao atingir limiar, 1 abaixo do limiar e combina críticos com --base-sha e --arquivos-modificados',
       () async {
-        expect(kAlvosMutacaoCriticosApp.length, 6);
+        expect(kAlvosMutacaoCriticosApp.length, 7);
         final saidas = <String>[];
         final avaliados = <String>[];
 

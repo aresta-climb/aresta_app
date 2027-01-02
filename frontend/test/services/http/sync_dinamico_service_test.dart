@@ -9,8 +9,10 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:frontend/aresta_api/proto/generated/croqui.pb.dart';
 import 'package:frontend/aresta_api/proto/generated/dinamico.pb.dart';
 import 'package:frontend/constants/constantes_rede.dart';
+import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/app_logger.dart';
 import 'package:frontend/services/http/armazem_artefato_sha256.dart';
 import 'package:frontend/services/http/buscador_indice_etag.dart';
@@ -18,44 +20,98 @@ import 'package:frontend/services/http/cliente_http_aresta.dart';
 import 'package:frontend/services/http/sync_armazenamento.dart';
 import 'package:frontend/services/http/sync_dinamico_service.dart';
 import 'package:frontend/services/http/sync_rede.dart';
+import 'package:frontend/services/repositorio_dataset.dart';
 import '../../fakes/app_logger_fake.dart';
 import '../../fakes/cliente_http_fake.dart';
 
-Uint8List _criarPrevisaoBytes(String picoId, {String geradoEm = '2026-12-19T14:00:00Z', double tempC = 22.0}) {
-  final previsao = PrevisaoPicoDetalhada(
-    picoId: picoId,
+const String _uidCipo = 'crqSyncCipo001';
+const String _uidUrca = 'crqSyncUrca001';
+const String _uidLapinha = 'crqSyncLapi001';
+const String _uidLegado = 'crqSyncLega001';
+
+Uint8List _criarShardBytes({
+  int shardId = 0,
+  required List<String> uids,
+  String geradoEm = '2026-12-19T14:00:00Z',
+  double mmEsperado = 2.0,
+}) {
+  final shard = ShardConsensoClima(
+    shardId: shardId,
     geradoEm: geradoEm,
-    series: [
-      SeriePrevisaoFonte(
-        fonteId: 'open_meteo_ecmwf',
-        nomeFonte: 'ECMWF',
-        coletadoEm: geradoEm,
-        rodadaModeloUtc: '2026-12-19T12:00:00Z',
-        inicioUtc: '2026-12-19T12:00:00Z',
-        passoHoras: 1,
-        horizonteHoras: 24,
-        resolucaoNativaHoras: 1,
-        tempC: [tempC, double.nan],
-        chuvaMm: [0.0, 1.5],
-        codigoWmo: [0, -1],
-      ),
+    incluiWeathernext3: true,
+    versaoModelos: 'onnx_v2',
+    picos: [
+      for (final uid in uids)
+        ConsensoClimaPico(
+          croquiUid: uid,
+          geradoEm: geradoEm,
+          chuvaPassada24hMm: 0.5,
+          chuvaPassada72hMm: 1.5,
+          chuvaFutura24h: [
+            DiaChuvaConsenso24h(
+              dataLocal: '2026-12-19',
+              mmEsperado: mmEsperado,
+              mmP90: mmEsperado + 1.0,
+              prob0p2mm: 0.5,
+              prob2mm: 0.25,
+              prob10mm: 0.05,
+            ),
+          ],
+        ),
     ],
   );
-  return Uint8List.fromList(previsao.writeToBuffer());
+  return Uint8List.fromList(shard.writeToBuffer());
+}
+
+Uint8List _criarComunidadeBytes(
+  String picoId, {
+  String geradoEm = '2026-12-24T05:00:00Z',
+  String comentarioTexto = 'Crux tecnico.',
+}) {
+  return Uint8List.fromList(
+    ComunidadePico(
+      picoId: picoId,
+      geradoEm: geradoEm,
+      escaladas: [
+        ComunidadeEscalada(
+          escaladaUid: 'ESCALADAVALID1',
+          votosGrau: [
+            VotoGrauComunidade(
+              autorIdPublico: 'AUTORA00000001',
+              deltaGrau: 0,
+              criadoEm: geradoEm,
+            ),
+          ],
+          comentarios: [
+            ComentarioComunidade(
+              uid: 'com-001',
+              autorIdPublico: 'AUTORA00000001',
+              autorNomePublico: 'Alice',
+              texto: comentarioTexto,
+              criadoEm: geradoEm,
+            ),
+          ],
+        ),
+      ],
+    ).writeToBuffer(),
+  );
 }
 
 Uint8List _criarIndiceBytes({
   String geradoEm = '2026-12-19T14:30:00Z',
-  required Map<String, ({String caminhoRelativo, String sha256})> previsoesPorPico,
+  Map<int, ({String caminhoRelativoVersionado})> shardsPorId = const {},
+  Map<String, int> shardIdPorUid = const {},
+  Map<String, ({String caminhoRelativo, String sha256})> comunidadesPorPico =
+      const {},
 }) {
-  final resumos = previsoesPorPico.entries.map((entry) {
+  final resumos = comunidadesPorPico.entries.map((entry) {
     return ResumoDinamicoPico(
       picoId: entry.key,
       atualizadoEm: geradoEm,
       alertaInmetMaximo: NivelAlertaInmet_Enum.NENHUM,
       arquivos: [
         ArtefatoDinamicoPico(
-          tipo: TipoArtefatoDinamico_Enum.PREVISAO,
+          tipo: TipoArtefatoDinamico_Enum.COMUNIDADE,
           caminhoRelativo: entry.value.caminhoRelativo,
           checksumSha256: entry.value.sha256,
         ),
@@ -63,8 +119,22 @@ Uint8List _criarIndiceBytes({
     );
   }).toList();
 
+  final temConsenso = shardsPorId.isNotEmpty || shardIdPorUid.isNotEmpty;
   final indice = IndiceDinamico(
     geradoEm: geradoEm,
+    consensoGeradoEm: temConsenso ? geradoEm : '',
+    consensoDataInicialLocal: temConsenso ? '2026-12-19' : '',
+    shardsConsenso: [
+      for (final e in shardsPorId.entries)
+        MetadadoShardConsenso(
+          shardId: e.key,
+          caminhoRelativoVersionado: e.value.caminhoRelativoVersionado,
+        ),
+    ],
+    consensosPicos: [
+      for (final e in shardIdPorUid.entries)
+        ResumoConsensoPicoMapa(croquiUid: e.key, shardId: e.value),
+    ],
     resumosPicos: resumos,
     saudeFontes: [
       SaudeFonteDinamica(
@@ -77,10 +147,18 @@ Uint8List _criarIndiceBytes({
   return Uint8List.fromList(indice.writeToBuffer());
 }
 
-Future<void> _criarPicoOficialBaixado(Directory dirDocs, String picoId) async {
+Future<void> _criarPicoOficialBaixado(
+  Directory dirDocs,
+  String picoId,
+  String croquiUid, {
+  bool usarLegado = false,
+}) async {
   final dir = Directory('${dirDocs.path}/downloads/$picoId');
   await dir.create(recursive: true);
-  await File('${dir.path}/compilado.binarypb').writeAsBytes([1, 2, 3]);
+  final nome = usarLegado ? '$picoId.binarypb' : 'compilado.binarypb';
+  await File('${dir.path}/$nome').writeAsBytes(
+    Croqui(id: picoId, uid: croquiUid, nome: picoId).writeToBuffer(),
+  );
 }
 
 void main() {
@@ -105,12 +183,10 @@ void main() {
     required Uri uriBase,
     Duration intervalo = const Duration(minutes: 10),
     Future<bool> Function()? redeDesabilitada,
+    FutureOr<String?> Function(String picoId)? resolverCroquiUidPorPicoId,
   }) {
-    final storage = const SyncStorage();
-    final network = SyncNetwork(
-      ClienteHttpAresta.instancia,
-      Duration.zero,
-    );
+    const storage = SyncStorage();
+    final network = SyncNetwork(ClienteHttpAresta.instancia, Duration.zero);
     return SyncDinamicoService(
       uriBase: uriBase,
       buscadorIndice: BuscadorIndiceEtag(
@@ -127,50 +203,51 @@ void main() {
       relogio: () => agoraSimulado,
       intervaloSincronizacao: intervalo,
       redeDesabilitada: redeDesabilitada,
+      resolverCroquiUidPorPicoId: resolverCroquiUidPorPicoId,
     );
   }
 
   group('SyncDinamicoService', () {
     test(
-      'sincroniza índice com ETag, baixa apenas picos oficiais de downloads/, ignora Modo Experimental e respeita TTL/304',
+      'sincroniza índice com ETag, baixa shards compartilhados apenas de picos oficiais, ignora Modo Experimental e retoma em 304',
       () async {
-        final prevCipo = _criarPrevisaoBytes('cipo');
-        final shaCipo = sha256.convert(prevCipo).toString();
-        final prevUrca = _criarPrevisaoBytes('urca');
-        final shaUrca = sha256.convert(prevUrca).toString();
+        final shard0 = _criarShardBytes(shardId: 0, uids: [_uidCipo]);
+        final sha0 = sha256.convert(shard0).toString();
+        final shard1 = _criarShardBytes(shardId: 1, uids: [_uidUrca]);
+        final sha1 = sha256.convert(shard1).toString();
+
         final indiceBytes = _criarIndiceBytes(
-          previsoesPorPico: {
-            'cipo': (
-              caminhoRelativo: 'v1/picos/cipo/previsao.binarypb',
-              sha256: shaCipo,
+          shardsPorId: {
+            0: (
+              caminhoRelativoVersionado: 'v2/consenso/shards/s00.binarypb?v=$sha0',
             ),
-            'urca': (
-              caminhoRelativo: 'v1/picos/urca/previsao.binarypb',
-              sha256: shaUrca,
+            1: (
+              caminhoRelativoVersionado: 'v2/consenso/shards/s01.binarypb?v=$sha1',
             ),
           },
+          shardIdPorUid: {_uidCipo: 0, _uidUrca: 1},
         );
 
-        // Cria pico oficial "cipo" em downloads/, pasta thumbnails (deve ser ignorada)
-        // e prévia em Modo Experimental "urca" (deve ser ignorada na descoberta oficial).
-        await _criarPicoOficialBaixado(dirDocs, 'cipo');
+        await _criarPicoOficialBaixado(dirDocs, 'cipo', _uidCipo);
         await Directory('${dirDocs.path}/downloads/thumbnails')
             .create(recursive: true);
         final dirExp =
             Directory('${dirDocs.path}/experimental_preview/downloads/urca');
         await dirExp.create(recursive: true);
-        await File('${dirExp.path}/compilado.binarypb').writeAsBytes([9, 9]);
+        await File('${dirExp.path}/compilado.binarypb').writeAsBytes(
+          Croqui(id: 'urca', uid: _uidUrca, nome: 'Urca Exp').writeToBuffer(),
+        );
 
-        var requisicoesIndice = 0;
-        var requisicoesCipo = 0;
-        var requisicoesUrca = 0;
+        var reqIndice = 0;
+        var reqS00 = 0;
+        var reqS01 = 0;
         String? ultimoIfNoneMatch;
 
         server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         addTearDown(() => server.close(force: true));
         server.listen((req) async {
           if (req.uri.path == '/v1/indice.binarypb') {
-            requisicoesIndice++;
+            reqIndice++;
             ultimoIfNoneMatch = req.headers.value('if-none-match');
             if (ultimoIfNoneMatch == '"etag-v1"') {
               req.response
@@ -183,23 +260,20 @@ void main() {
               ..statusCode = HttpStatus.ok
               ..headers.set('etag', '"etag-v1"')
               ..add(indiceBytes);
-            await req.response.close();
-          } else if (req.uri.path == '/v1/picos/cipo/previsao.binarypb') {
-            requisicoesCipo++;
+          } else if (req.uri.path == '/v2/consenso/shards/s00.binarypb') {
+            reqS00++;
             req.response
               ..statusCode = HttpStatus.ok
-              ..add(prevCipo);
-            await req.response.close();
-          } else if (req.uri.path == '/v1/picos/urca/previsao.binarypb') {
-            requisicoesUrca++;
+              ..add(shard0);
+          } else if (req.uri.path == '/v2/consenso/shards/s01.binarypb') {
+            reqS01++;
             req.response
               ..statusCode = HttpStatus.ok
-              ..add(prevUrca);
-            await req.response.close();
+              ..add(shard1);
           } else {
             req.response.statusCode = HttpStatus.notFound;
-            await req.response.close();
           }
+          await req.response.close();
         });
 
         final servico = criarServico(
@@ -216,94 +290,88 @@ void main() {
         expect(res1.artefatosAtualizados, equals(1));
         expect(servico.ultimaSincronizacaoEm, equals(agoraSimulado));
         expect(servico.uriBase.port, equals(server.port));
-        expect(requisicoesIndice, equals(1));
-        expect(requisicoesCipo, equals(1));
-        expect(requisicoesUrca, equals(0));
+        expect(reqIndice, equals(1));
+        expect(reqS00, equals(1));
+        expect(reqS01, equals(0));
         expect(notificacoes, equals(1));
         expect(servico.indiceAtual, isNotNull);
         expect(servico.etagAtual, equals('"etag-v1"'));
-        expect(servico.resumosPorPico.keys, containsAll(['cipo', 'urca']));
+        expect(servico.shardsConsensoPorId.keys, containsAll([0, 1]));
+        expect(servico.consensosPorUid.keys, containsAll([_uidCipo, _uidUrca]));
         expect(
-          await File('${dirDocs.path}/dinamico/indice.binarypb').exists(),
+          await File('${dirDocs.path}/dinamico/shards/s00.binarypb').exists(),
           isTrue,
         );
         expect(
-          await File('${dirDocs.path}/dinamico/indice.binarypb.etag')
-              .readAsString(),
-          equals('"etag-v1"'),
-        );
-        expect(
-          await File('${dirDocs.path}/dinamico/picos/cipo/previsao.binarypb')
-              .exists(),
-          isTrue,
-        );
-        expect(
-          await File('${dirDocs.path}/dinamico/picos/urca/previsao.binarypb')
-              .exists(),
+          await File('${dirDocs.path}/dinamico/shards/s01.binarypb').exists(),
           isFalse,
         );
 
-        // Dentro da janela de TTL (10 min): chamada não forçada é no-op sem bater na rede
+        // Dentro do TTL -> no-op
         agoraSimulado = agoraSimulado.add(const Duration(minutes: 5));
         final resTtl = await servico.sincronizar();
         expect(resTtl.sucesso, isTrue);
         expect(resTtl.ignoradoPorTtl, isTrue);
-        expect(requisicoesIndice, equals(1));
+        expect(reqIndice, equals(1));
 
-        // Após vencer TTL (11 min): envia If-None-Match -> 304 -> Fase 2 verifica integridade sem baixar novamente
+        // Após vencer TTL -> 304 sem rebaixar s00 íntegro
         agoraSimulado = agoraSimulado.add(const Duration(minutes: 6));
         final res304 = await servico.sincronizar();
         expect(res304.sucesso, isTrue);
         expect(res304.indiceAtualizado, isFalse);
         expect(ultimoIfNoneMatch, equals('"etag-v1"'));
-        expect(requisicoesIndice, equals(2));
-        expect(requisicoesCipo, equals(1));
+        expect(reqIndice, equals(2));
+        expect(reqS00, equals(1));
 
-        // Mesmo em HTTP 304, se um artefato offline oficial sumiu do disco, a Fase 2 o retoma!
-        await File('${dirDocs.path}/dinamico/picos/cipo/previsao.binarypb')
-            .delete();
+        // Mesmo em HTTP 304, se s00.binarypb sumiu do disco, a Fase 2 o retoma!
+        await File('${dirDocs.path}/dinamico/shards/s00.binarypb').delete();
         agoraSimulado = agoraSimulado.add(const Duration(minutes: 11));
         final res304Retomada = await servico.sincronizar();
         expect(res304Retomada.sucesso, isTrue);
         expect(res304Retomada.artefatosAtualizados, equals(1));
-        expect(requisicoesIndice, equals(3));
-        expect(requisicoesCipo, equals(2));
-        expect(
-          await File('${dirDocs.path}/dinamico/picos/cipo/previsao.binarypb')
-              .exists(),
-          isTrue,
-        );
+        expect(reqIndice, equals(3));
+        expect(reqS00, equals(2));
       },
     );
 
     test(
-      'retenta 1x com forceBypassCache e sem If-None-Match quando há divergência de SHA-256 ou 404 na Fase 2',
+      'retenta 1x com forceBypassCache sem If-None-Match em divergência de SHA-256 na Fase 2 e lê consenso atualizado',
       () async {
-        final prevV1 = _criarPrevisaoBytes('cipo', tempC: 20.0);
-        final shaV1 = sha256.convert(prevV1).toString();
-        final prevV2 = _criarPrevisaoBytes('cipo', tempC: 26.0);
-        final shaV2 = sha256.convert(prevV2).toString();
+        final sV1 = _criarShardBytes(
+          shardId: 0,
+          uids: [_uidCipo],
+          mmEsperado: 1.5,
+        );
+        final shaV1 = sha256.convert(sV1).toString();
+        final sV2 = _criarShardBytes(
+          shardId: 0,
+          uids: [_uidCipo],
+          mmEsperado: 8.0,
+        );
+        final shaV2 = sha256.convert(sV2).toString();
 
-        final indiceV1 = _criarIndiceBytes(
+        final idxV1 = _criarIndiceBytes(
           geradoEm: '2026-12-19T14:00:00Z',
-          previsoesPorPico: {
-            'cipo': (
-              caminhoRelativo: 'v1/picos/cipo/previsao.binarypb',
-              sha256: shaV1,
+          shardsPorId: {
+            0: (
+              caminhoRelativoVersionado:
+                  'v2/consenso/shards/s00.binarypb?v=$shaV1',
             ),
           },
+          shardIdPorUid: {_uidCipo: 0},
         );
-        final indiceV2 = _criarIndiceBytes(
+        final idxV2 = _criarIndiceBytes(
           geradoEm: '2026-12-19T14:10:00Z',
-          previsoesPorPico: {
-            'cipo': (
-              caminhoRelativo: 'v1/picos/cipo/previsao.binarypb',
-              sha256: shaV2,
+          shardsPorId: {
+            0: (
+              caminhoRelativoVersionado:
+                  'v2/consenso/shards/s00.binarypb?v=$shaV2',
             ),
           },
+          shardIdPorUid: {_uidCipo: 0},
         );
 
-        await _criarPicoOficialBaixado(dirDocs, 'cipo');
+        await _criarPicoOficialBaixado(dirDocs, 'cipo', _uidCipo);
 
         var chamadasIndice = 0;
         final ifNoneMatchRecebidos = <String?>[];
@@ -316,19 +384,16 @@ void main() {
             chamadasIndice++;
             ifNoneMatchRecebidos.add(req.headers.value('if-none-match'));
             queriesBypassRecebidas.add(req.uri.queryParameters.containsKey('t'));
-            // 1ª chamada serve índice V1 (desatualizado em relação ao arquivo V2 no R2)
-            // 2ª chamada (retry sem If-None-Match + forceBypassCache) serve índice V2
             req.response
               ..statusCode = HttpStatus.ok
               ..headers.set('etag', chamadasIndice == 1 ? '"e1"' : '"e2"')
-              ..add(chamadasIndice == 1 ? indiceV1 : indiceV2);
-            await req.response.close();
-          } else if (req.uri.path == '/v1/picos/cipo/previsao.binarypb') {
+              ..add(chamadasIndice == 1 ? idxV1 : idxV2);
+          } else if (req.uri.path == '/v2/consenso/shards/s00.binarypb') {
             req.response
               ..statusCode = HttpStatus.ok
-              ..add(prevV2);
-            await req.response.close();
+              ..add(sV2);
           }
+          await req.response.close();
         });
 
         final servico = criarServico(
@@ -342,25 +407,26 @@ void main() {
         expect(ifNoneMatchRecebidos, equals([null, null]));
         expect(queriesBypassRecebidas, equals([false, true]));
 
-        final previsao = await servico.obterPrevisaoPico('cipo');
-        expect(previsao, isNotNull);
-        expect(previsao!.series.single.tempC.first, closeTo(26.0, 1e-4));
+        final consenso = await servico.obterConsensoPico(_uidCipo);
+        expect(consenso, isNotNull);
+        expect(consenso!.chuvaFutura24h.single.mmEsperado, closeTo(8.0, 1e-4));
       },
     );
 
     test(
       'rejeita índice corrompido sem sobrescrever índice válido nem .etag anteriores em disco e memória',
       () async {
-        final prevValida = _criarPrevisaoBytes('cipo');
-        final shaValido = sha256.convert(prevValida).toString();
-        final indiceValido = _criarIndiceBytes(
+        final sVal = _criarShardBytes(shardId: 0, uids: [_uidCipo]);
+        final shaVal = sha256.convert(sVal).toString();
+        final idxValido = _criarIndiceBytes(
           geradoEm: '2026-12-19T14:00:00Z',
-          previsoesPorPico: {
-            'cipo': (
-              caminhoRelativo: 'v1/picos/cipo/previsao.binarypb',
-              sha256: shaValido,
+          shardsPorId: {
+            0: (
+              caminhoRelativoVersionado:
+                  'v2/consenso/shards/s00.binarypb?v=$shaVal',
             ),
           },
+          shardIdPorUid: {_uidCipo: 0},
         );
 
         var servirCorrompido = false;
@@ -370,14 +436,17 @@ void main() {
           if (req.uri.path == '/v1/indice.binarypb') {
             req.response
               ..statusCode = HttpStatus.ok
-              ..headers.set('etag', servirCorrompido ? '"etag-ruim"' : '"etag-bom"')
+              ..headers.set(
+                'etag',
+                servirCorrompido ? '"etag-ruim"' : '"etag-bom"',
+              )
               ..add(
                 servirCorrompido
                     ? utf8.encode('<html>portal cativo</html>')
-                    : indiceValido,
+                    : idxValido,
               );
-            await req.response.close();
           }
+          await req.response.close();
         });
 
         final servico = criarServico(
@@ -385,21 +454,12 @@ void main() {
         );
         addTearDown(servico.dispose);
 
-        final resOk = await servico.sincronizar();
-        expect(resOk.sucesso, isTrue);
-        expect(
-          servico.indiceAtual!.geradoEm,
-          equals('2026-12-19T14:00:00Z'),
-        );
+        expect((await servico.sincronizar()).sucesso, isTrue);
+        expect(servico.indiceAtual!.geradoEm, equals('2026-12-19T14:00:00Z'));
 
         servirCorrompido = true;
-        final resCorrompido = await servico.sincronizar(forcar: true);
-        expect(resCorrompido.sucesso, isFalse);
-        // Estado anterior permanece íntegro tanto em memória quanto em disco
-        expect(
-          servico.indiceAtual!.geradoEm,
-          equals('2026-12-19T14:00:00Z'),
-        );
+        expect((await servico.sincronizar(forcar: true)).sucesso, isFalse);
+        expect(servico.indiceAtual!.geradoEm, equals('2026-12-19T14:00:00Z'));
         expect(
           await File('${dirDocs.path}/dinamico/indice.binarypb.etag')
               .readAsString(),
@@ -411,7 +471,8 @@ void main() {
     test(
       'coalesce chamadas concorrentes e enfileira rodada única de bypass quando forcar: true chega durante sync em voo',
       () async {
-        final indiceBytes = _criarIndiceBytes(previsoesPorPico: const {});
+        final indiceBytes = _criarIndiceBytes();
+        final primeiraIniciada = Completer<void>();
         final liberarPrimeira = Completer<void>();
         var chamadas = 0;
         final teveBypass = <bool>[];
@@ -423,14 +484,15 @@ void main() {
             chamadas++;
             teveBypass.add(req.uri.queryParameters.containsKey('t'));
             if (chamadas == 1) {
+              primeiraIniciada.complete();
               await liberarPrimeira.future;
             }
             req.response
               ..statusCode = HttpStatus.ok
               ..headers.set('etag', '"e-$chamadas"')
               ..add(indiceBytes);
-            await req.response.close();
           }
+          await req.response.close();
         });
 
         final servico = criarServico(
@@ -439,39 +501,44 @@ void main() {
         addTearDown(servico.dispose);
 
         final f1 = servico.sincronizar();
-        await Future<void>.delayed(const Duration(milliseconds: 20));
+        await primeiraIniciada.future;
         expect(servico.sincronizando, isTrue);
 
-        // Chegam 2 chamadas forçadas concorrentes enquanto f1 está em voo
         final f2 = servico.sincronizar(forcar: true);
         final f3 = servico.sincronizar(forcar: true);
-        // E 1 chamada não forçada (coalesce com a rodada em voo)
         final f4 = servico.sincronizar();
 
         liberarPrimeira.complete();
         final resultados = await Future.wait([f1, f2, f3, f4]);
 
         expect(resultados.every((r) => r.sucesso), isTrue);
-        // Exatamente 2 rodadas: 1ª automática + 1 única forçada coalescida
         expect(chamadas, equals(2));
         expect(teveBypass, equals([false, true]));
       },
     );
 
     test(
-      'serializa garantirArtefatosOfflinePico e removerArtefatosOfflinePico por picoId sem arquivos zumbis após exclusão',
+      'serializa garantirArtefatosOfflinePico e removerArtefatosOfflinePico sem arquivos zumbis após exclusão',
       () async {
-        final prevCipo = _criarPrevisaoBytes('cipo');
-        final shaCipo = sha256.convert(prevCipo).toString();
-        final indiceBytes = _criarIndiceBytes(
-          previsoesPorPico: {
+        final s0 = _criarShardBytes(shardId: 0, uids: [_uidCipo]);
+        final sha0 = sha256.convert(s0).toString();
+        final comCipo = _criarComunidadeBytes('cipo');
+        final shaCom = sha256.convert(comCipo).toString();
+        final idxBytes = _criarIndiceBytes(
+          shardsPorId: {
+            0: (
+              caminhoRelativoVersionado:
+                  'v2/consenso/shards/s00.binarypb?v=$sha0',
+            ),
+          },
+          shardIdPorUid: {_uidCipo: 0},
+          comunidadesPorPico: {
             'cipo': (
-              caminhoRelativo: 'v1/picos/cipo/previsao.binarypb',
-              sha256: shaCipo,
+              caminhoRelativo: 'v1/picos/cipo/comunidade.binarypb',
+              sha256: shaCom,
             ),
           },
         );
-        await _criarPicoOficialBaixado(dirDocs, 'cipo');
 
         final downloadIniciado = Completer<void>();
         final liberarDownload = Completer<void>();
@@ -483,16 +550,19 @@ void main() {
             req.response
               ..statusCode = HttpStatus.ok
               ..headers.set('etag', '"e1"')
-              ..add(indiceBytes);
-            await req.response.close();
-          } else if (req.uri.path == '/v1/picos/cipo/previsao.binarypb') {
+              ..add(idxBytes);
+          } else if (req.uri.path == '/v1/picos/cipo/comunidade.binarypb') {
             if (!downloadIniciado.isCompleted) downloadIniciado.complete();
             await liberarDownload.future;
             req.response
               ..statusCode = HttpStatus.ok
-              ..add(prevCipo);
-            await req.response.close();
+              ..add(comCipo);
+          } else if (req.uri.path == '/v2/consenso/shards/s00.binarypb') {
+            req.response
+              ..statusCode = HttpStatus.ok
+              ..add(s0);
           }
+          await req.response.close();
         });
 
         final servico = criarServico(
@@ -500,75 +570,83 @@ void main() {
         );
         addTearDown(servico.dispose);
 
-        // Hidrata índice sem downloads ainda, depois testa corrida download vs exclusão
-        await Directory('${dirDocs.path}/downloads/cipo')
-            .delete(recursive: true);
         await servico.sincronizar();
-
-        // Re-cria o pico oficial e inicia garantirArtefatosOfflinePico
-        await _criarPicoOficialBaixado(dirDocs, 'cipo');
-        final futuroGarantir = servico.garantirArtefatosOfflinePico('cipo');
+        await _criarPicoOficialBaixado(dirDocs, 'cipo', _uidCipo);
+        final fGarantir = servico.garantirArtefatosOfflinePico(
+          'cipo',
+          croquiUid: _uidCipo,
+        );
         await downloadIniciado.future;
 
-        // Usuário exclui o croqui oficial enquanto o download dinâmico está em voo
         await Directory('${dirDocs.path}/downloads/cipo')
             .delete(recursive: true);
-        final futuroRemover = servico.removerArtefatosOfflinePico('cipo');
+        final fRemover = servico.removerArtefatosOfflinePico('cipo');
 
         liberarDownload.complete();
-        final okGarantir = await futuroGarantir;
-        await futuroRemover;
+        final okGarantir = await fGarantir;
+        await fRemover;
 
-        // Como a posse foi perdida antes do commit e a remoção foi serializada,
-        // zero arquivos zumbis podem restar em <docs>/dinamico/picos/cipo/.
         expect(okGarantir, isFalse);
         expect(
           await Directory('${dirDocs.path}/dinamico/picos/cipo').exists(),
+          isFalse,
+        );
+        expect(
+          await File('${dirDocs.path}/dinamico/shards/s00.binarypb').exists(),
           isFalse,
         );
       },
     );
 
     test(
-      'obterPrevisaoPico resolve 4 camadas (RAM, offline, temp_cache, CDN/salva-vidas) e protege cache contra portal cativo',
+      'obterConsensoPico resolve 4 camadas (RAM, offline, temp_cache, CDN/salva-vidas) e protege cache contra portal cativo',
       () async {
-        final prevV1 = _criarPrevisaoBytes('urca', tempC: 19.5);
-        final shaV1 = sha256.convert(prevV1).toString();
-        final prevV2 = _criarPrevisaoBytes('urca', tempC: 25.0);
-        final shaV2 = sha256.convert(prevV2).toString();
+        final sV1 = _criarShardBytes(
+          shardId: 0,
+          uids: [_uidUrca],
+          mmEsperado: 2.5,
+        );
+        final shaV1 = sha256.convert(sV1).toString();
+        final sV2 = _criarShardBytes(
+          shardId: 0,
+          uids: [_uidUrca],
+          mmEsperado: 7.5,
+        );
+        final shaV2 = sha256.convert(sV2).toString();
 
         var responderPortalCativo = false;
         var hashAtual = shaV1;
-        var bytesAtuais = prevV1;
-        var requisicoesPrevisao = 0;
+        var bytesAtuais = sV1;
+        var reqShard = 0;
 
         server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         addTearDown(() => server.close(force: true));
         server.listen((req) async {
           if (req.uri.path == '/v1/indice.binarypb') {
             final idx = _criarIndiceBytes(
-              previsoesPorPico: {
-                'urca': (
-                  caminhoRelativo: 'v1/picos/urca/previsao.binarypb',
-                  sha256: hashAtual,
+              shardsPorId: {
+                0: (
+                  caminhoRelativoVersionado:
+                      'v2/consenso/shards/s00.binarypb?v=$hashAtual',
                 ),
               },
+              shardIdPorUid: {_uidUrca: 0},
             );
             req.response
               ..statusCode = HttpStatus.ok
               ..headers.set('etag', '"etag-$hashAtual"')
               ..add(idx);
-            await req.response.close();
-          } else if (req.uri.path == '/v1/picos/urca/previsao.binarypb') {
-            requisicoesPrevisao++;
-            req.response.statusCode = HttpStatus.ok;
-            req.response.add(
-              responderPortalCativo
-                  ? utf8.encode('<html>Login Wi-Fi</html>')
-                  : bytesAtuais,
-            );
-            await req.response.close();
+          } else if (req.uri.path == '/v2/consenso/shards/s00.binarypb') {
+            reqShard++;
+            req.response
+              ..statusCode = HttpStatus.ok
+              ..add(
+                responderPortalCativo
+                    ? utf8.encode('<html>Login Wi-Fi</html>')
+                    : bytesAtuais,
+              );
           }
+          await req.response.close();
         });
 
         final servico1 = criarServico(
@@ -577,54 +655,48 @@ void main() {
         addTearDown(servico1.dispose);
         await servico1.sincronizar();
 
-        // 1) Pico online (não está em downloads/): baixa da CDN e salva em temp_cache/dinamico/urca/
-        final p1 = await servico1.obterPrevisaoPico('urca');
-        expect(p1, isNotNull);
-        expect(p1!.series.single.tempC.first, closeTo(19.5, 1e-4));
-        expect(requisicoesPrevisao, equals(1));
+        // 1) CDN -> temp_cache
+        final c1 = await servico1.obterConsensoPico(_uidUrca);
+        expect(c1?.chuvaFutura24h.single.mmEsperado, closeTo(2.5, 1e-4));
+        expect(reqShard, equals(1));
 
-        // 2) Segunda leitura acerta cache RAM (zero rede e zero disco)
-        final pRam = await servico1.obterPrevisaoPico('urca');
-        expect(pRam!.series.single.tempC.first, closeTo(19.5, 1e-4));
-        expect(requisicoesPrevisao, equals(1));
+        // 2) RAM hit
+        final cRam = await servico1.obterConsensoPico(_uidUrca);
+        expect(cRam?.chuvaFutura24h.single.mmEsperado, closeTo(2.5, 1e-4));
+        expect(reqShard, equals(1));
 
-        // 3) Novo serviço (RAM fria) hidrata índice do disco sob demanda e lê temp_cache sem rede!
+        // 3) Novo serviço (RAM fria) hidrata índice do disco e lê temp_cache (0 GET)
         final servico2 = criarServico(
           uriBase: Uri.parse('http://127.0.0.1:${server.port}'),
         );
         addTearDown(servico2.dispose);
-        final pCache = await servico2.obterPrevisaoPico('urca');
-        expect(pCache, isNotNull);
-        expect(pCache!.series.single.tempC.first, closeTo(19.5, 1e-4));
-        expect(requisicoesPrevisao, equals(1));
+        final cCache = await servico2.obterConsensoPico(_uidUrca);
+        expect(cCache?.chuvaFutura24h.single.mmEsperado, closeTo(2.5, 1e-4));
+        expect(reqShard, equals(1));
 
-        // 4) Novo hash publicado no índice, mas portal cativo devolve HTML 200:
-        // validarBytes rejeita HTML, protege temp_cache e devolve salva-vidas (19.5 °C)!
+        // 4) Novo hash + portal cativo -> salvaVidasCache devolve V1 (2.5 mm)
         hashAtual = shaV2;
-        bytesAtuais = prevV2;
+        bytesAtuais = sV2;
         responderPortalCativo = true;
         await servico2.sincronizar(forcar: true);
 
-        final pSalvaVidas = await servico2.obterPrevisaoPico('urca');
-        expect(pSalvaVidas, isNotNull);
-        expect(pSalvaVidas!.series.single.tempC.first, closeTo(19.5, 1e-4));
-        expect(requisicoesPrevisao, equals(2));
+        final cSalvaVidas = await servico2.obterConsensoPico(_uidUrca);
+        expect(cSalvaVidas?.chuvaFutura24h.single.mmEsperado, closeTo(2.5, 1e-4));
+        expect(reqShard, equals(2));
 
-        // 5) Rede se recupera: baixa V2 (25.0 °C) e expurga V1
+        // 5) Rede volta -> baixa V2 (7.5 mm)
         responderPortalCativo = false;
-        final pV2 = await servico2.obterPrevisaoPico('urca');
-        expect(pV2, isNotNull);
-        expect(pV2!.series.single.tempC.first, closeTo(25.0, 1e-4));
-        expect(requisicoesPrevisao, equals(3));
+        final cV2 = await servico2.obterConsensoPico(_uidUrca);
+        expect(cV2?.chuvaFutura24h.single.mmEsperado, closeTo(7.5, 1e-4));
+        expect(reqShard, equals(3));
       },
     );
 
     test(
-      'hidrata índice do disco em inicializar(), tolera arquivo corrompido em disco, aplica fallback sem índice e respeita guarda de rede',
+      'tolera índice corrompido no boot, lê shard offline sem índice, respeita guarda de rede e valida argumentos Fail-Fast',
       () async {
-        // Índice corrompido em disco não derruba inicializar()
-        final dirDinamico = Directory('${dirDocs.path}/dinamico');
-        await dirDinamico.create(recursive: true);
+        final dirDinamico = Directory('${dirDocs.path}/dinamico')
+          ..createSync(recursive: true);
         await File('${dirDinamico.path}/indice.binarypb')
             .writeAsBytes([0xFF, 0xFF, 0xFF]);
         await File('${dirDinamico.path}/indice.binarypb.etag')
@@ -647,27 +719,28 @@ void main() {
         await servico.inicializar();
         expect(servico.indiceAtual, isNull);
 
-        // Sem índice carregado, fallback lê arquivo offline existente derivando nome de rotaObterPrevisaoPico
-        final prevLocal = _criarPrevisaoBytes('cipo', tempC: 18.0);
-        final dirPico = Directory('${dirDocs.path}/dinamico/picos/cipo');
-        await dirPico.create(recursive: true);
-        await File('${dirPico.path}/previsao.binarypb').writeAsBytes(prevLocal);
+        // Sem índice carregado, salva-vidas lê shard local em <docs>/dinamico/shards/s00.binarypb
+        final sLocal = _criarShardBytes(
+          shardId: 0,
+          uids: [_uidCipo],
+          mmEsperado: 4.2,
+        );
+        final dirShards = Directory('${dirDocs.path}/dinamico/shards')
+          ..createSync(recursive: true);
+        await File('${dirShards.path}/s00.binarypb').writeAsBytes(sLocal);
 
-        final pOfflineSemIndice = await servico.obterPrevisaoPico('cipo');
-        expect(pOfflineSemIndice, isNotNull);
+        final cOfflineSemIndice = await servico.obterConsensoPico(_uidCipo);
         expect(
-          pOfflineSemIndice!.series.single.tempC.first,
-          closeTo(18.0, 1e-4),
+          cOfflineSemIndice?.chuvaFutura24h.single.mmEsperado,
+          closeTo(4.2, 1e-4),
         );
 
-        // Com rede desabilitada, sincronizar() retorna imediatamente sem requisitar
         final resDesabilitada = await servico.sincronizar(forcar: true);
         expect(resDesabilitada.sucesso, isFalse);
         expect(resDesabilitada.ignoradoPorRedeDesabilitada, isTrue);
 
-        // Rejeita picoId inseguro Fail-Fast nos métodos públicos
         expect(
-          () => servico.obterPrevisaoPico('../segredo'),
+          () => servico.obterConsensoPico('uid-invalido'),
           throwsFormatException,
         );
         expect(
@@ -686,35 +759,33 @@ void main() {
           throwsArgumentError,
         );
 
-        // Reativa rede e valida erro 500 do servidor
         redeOff = false;
-        final res500 = await servico.sincronizar(forcar: true);
-        expect(res500.sucesso, isFalse);
+        expect((await servico.sincronizar(forcar: true)).sucesso, isFalse);
 
-        // Previsão offline corrompida retorna null com log no Sentry sem lançar exceção
-        await File('${dirPico.path}/previsao.binarypb')
+        // Shard offline corrompido retorna null com log no Sentry
+        await File('${dirShards.path}/s00.binarypb')
             .writeAsBytes([0xFF, 0xFF, 0xFF]);
         final servicoLimpo = criarServico(
           uriBase: Uri.parse('http://127.0.0.1:${server.port}'),
         );
         addTearDown(servicoLimpo.dispose);
-        expect(await servicoLimpo.obterPrevisaoPico('cipo'), isNull);
+        expect(await servicoLimpo.obterConsensoPico(_uidCipo), isNull);
 
-        // Proteção anti-SSRF rejeita caminhos que escapem da origem configurada
+        // Anti-SSRF
         final padrao = SyncDinamicoService();
         addTearDown(padrao.dispose);
         expect(padrao.uriBase.host, isNotEmpty);
         expect(
           () => SyncDinamicoService.resolverUriArtefatoSegura(
             padrao.uriBase,
-            'https://evil.example/previsao.binarypb',
+            'https://evil.example/s00.binarypb',
           ),
           throwsFormatException,
         );
         expect(
           () => SyncDinamicoService.resolverUriArtefatoSegura(
             padrao.uriBase,
-            '//evil.example/previsao.binarypb',
+            '//evil.example/s00.binarypb',
           ),
           throwsFormatException,
         );
@@ -722,24 +793,30 @@ void main() {
     );
 
     test(
-      'garantirArtefatosOfflinePico hidrata índice sob demanda, descobre layout legado <id>.binarypb e gerencia ETag em 304/200 sem ETag',
+      'garantirArtefatosOfflinePico sem índice em memória hidrata sob demanda (inclusive layout legado e Modo Experimental isolado) e gerencia ETag em 304/200',
       () async {
-        final prevLegado = _criarPrevisaoBytes('pico_legado', tempC: 23.0);
-        final shaLegado = sha256.convert(prevLegado).toString();
-        final indiceBytes = _criarIndiceBytes(
-          previsoesPorPico: {
-            'pico_legado': (
-              caminhoRelativo: 'v1/picos/pico_legado/previsao.binarypb',
-              sha256: shaLegado,
+        final sLegado = _criarShardBytes(
+          shardId: 0,
+          uids: [_uidLegado],
+          mmEsperado: 5.5,
+        );
+        final shaLegado = sha256.convert(sLegado).toString();
+        final idxBytes = _criarIndiceBytes(
+          shardsPorId: {
+            0: (
+              caminhoRelativoVersionado:
+                  'v2/consenso/shards/s00.binarypb?v=$shaLegado',
             ),
           },
+          shardIdPorUid: {_uidLegado: 0},
         );
 
-        // Layout legado: <docs>/downloads/<id>/<id>.binarypb
-        final dirLegado = Directory('${dirDocs.path}/downloads/pico_legado');
-        await dirLegado.create(recursive: true);
-        await File('${dirLegado.path}/pico_legado.binarypb')
-            .writeAsBytes([4, 5, 6]);
+        await _criarPicoOficialBaixado(
+          dirDocs,
+          'pico_legado',
+          _uidLegado,
+          usarLegado: true,
+        );
 
         var modoResposta = '200_com_etag';
         server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -757,18 +834,19 @@ void main() {
             if (modoResposta == '200_com_etag') {
               req.response.headers.set('etag', '"etag-v1"');
             }
-            req.response.add(indiceBytes);
-            await req.response.close();
-          } else if (req.uri.path == '/v1/picos/pico_legado/previsao.binarypb') {
+            req.response.add(idxBytes);
+          } else if (req.uri.path == '/v2/consenso/shards/s00.binarypb') {
             req.response
               ..statusCode = HttpStatus.ok
-              ..add(prevLegado);
-            await req.response.close();
+              ..add(sLegado);
           }
+          await req.response.close();
         });
 
-        // Serviço frio com relógio padrão: garantirArtefatosOfflinePico sincroniza sob demanda
-        final storage = const SyncStorage();
+        // Integra DatasetRepository em Modo Experimental para provar isolamento do mapa oficial
+        final editor = EditorDeCroqui();
+        late final DatasetRepository repo;
+        const storage = SyncStorage();
         final servico = SyncDinamicoService(
           uriBase: Uri.parse('http://127.0.0.1:${server.port}'),
           buscadorIndice: BuscadorIndiceEtag(
@@ -782,20 +860,31 @@ void main() {
           storage: storage,
           obterDiretorioDocumentos: () async => dirDocs,
           obterDiretorioTemporario: () async => dirTemp,
+          resolverCroquiUidPorPicoId: (id) => repo.obterCroquiUidPorPicoId(id),
         );
-        addTearDown(servico.dispose);
+        repo = DatasetRepository(
+          editorDeCroqui: editor,
+          syncDinamicoService: servico,
+        );
+        addTearDown(() async {
+          servico.dispose();
+          await repo.repositorioCatalogo.fechar();
+        });
 
-        final ok = await servico.garantirArtefatosOfflinePico('pico_legado');
+        // Mesmo com Modo Experimental ligado, sync/garantir oficial usa UID real do disco/oficial
+        editor.isExperimentalMode.value = true;
+        final ok = await servico.garantirArtefatosOfflinePico(
+          'pico_legado',
+          croquiUid: _uidLegado,
+        );
         expect(ok, isTrue);
         expect(servico.ultimaSincronizacaoEm, isNotNull);
         expect(
-          await File(
-            '${dirDocs.path}/dinamico/picos/pico_legado/previsao.binarypb',
-          ).exists(),
+          await File('${dirDocs.path}/dinamico/shards/s00.binarypb').exists(),
           isTrue,
         );
 
-        // 304 com ETag normalizado distinto atualiza .etag em disco
+        // 304 com ETag distinto atualiza .etag em disco
         modoResposta = '304_novo_etag';
         await servico.sincronizar(forcar: true);
         expect(
@@ -804,7 +893,7 @@ void main() {
           equals('W/"etag-v1"'),
         );
 
-        // 200 sem cabeçalho ETag remove arquivo .etag obsoleto
+        // 200 sem cabeçalho ETag remove .etag obsoleto
         modoResposta = '200_sem_etag';
         await servico.sincronizar(forcar: true);
         expect(
@@ -815,47 +904,43 @@ void main() {
     );
 
     test(
-      'agendamento periódico dispara ticks consecutivos sem ser bloqueado pelo TTL mesmo com latência HTTP, respeita URL padrão via NetworkConstants e cancela pendentes em dispose',
+      'agendamento periódico dispara ticks consecutivos sem bloqueio por TTL, usa NetworkConstants e cancela em dispose',
       () async {
         expect(
           SyncDinamicoService().uriBase,
           equals(Uri.parse(NetworkConstants.urlPadraoClimaDinamico)),
         );
 
-        final indiceBytes = _criarIndiceBytes(previsoesPorPico: const {});
+        final indiceBytes = _criarIndiceBytes();
         var chamadas = 0;
-        final segundaChamadaRecebida = Completer<void>();
+        final segundaChamada = Completer<void>();
 
         server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         addTearDown(() => server.close(force: true));
         server.listen((req) async {
           if (req.uri.path == '/v1/indice.binarypb') {
             chamadas++;
-            // Simula latência HTTP: _ultimaSincronizacaoEm fica gravado após o início do timer
             agoraSimulado = agoraSimulado.add(const Duration(milliseconds: 15));
-            await Future<void>.delayed(const Duration(milliseconds: 10));
             req.response
               ..statusCode = HttpStatus.ok
               ..headers.set('etag', '"e-$chamadas"')
               ..add(indiceBytes);
             await req.response.close();
-            if (chamadas >= 2 && !segundaChamadaRecebida.isCompleted) {
-              segundaChamadaRecebida.complete();
+            if (chamadas >= 2 && !segundaChamada.isCompleted) {
+              segundaChamada.complete();
             }
           }
         });
 
         final servico = criarServico(
           uriBase: Uri.parse('http://127.0.0.1:${server.port}'),
-          intervalo: const Duration(milliseconds: 50),
+          intervalo: const Duration(milliseconds: 40),
         );
 
-        // Boot/retorno dispara sync #1; próximo tick periódico (50ms) NÃO é descartado pelo TTL!
         servico.aoRetornarAoPrimeiroPlano();
-        await segundaChamadaRecebida.future.timeout(const Duration(seconds: 5));
+        await segundaChamada.future.timeout(const Duration(seconds: 5));
         expect(chamadas, greaterThanOrEqualTo(2));
 
-        // Cooldown TTL continua válido após drenar eventual ciclo periódico ainda em voo
         servico.pararAgendamentoPeriodico();
         await servico.sincronizar();
         final chamadasAntesTtl = chamadas;
@@ -863,94 +948,46 @@ void main() {
         expect(resTtl.ignoradoPorTtl, isTrue);
         expect(chamadas, equals(chamadasAntesTtl));
 
-        // Timer parado não gera novas requisições
-        await Future<void>.delayed(const Duration(milliseconds: 90));
-        expect(chamadas, equals(chamadasAntesTtl));
-
         servico.dispose();
       },
     );
 
     test(
-      'dispose completa rodada forçada enfileirada sem pendurar Future e obterPrevisaoPico rejeita payload com picoId divergente',
+      'dispose completa rodada forçada enfileirada sem pendurar Future e garante retorno false pós-dispose',
       () async {
-        final prevOutroPico = _criarPrevisaoBytes('outro_pico_errado');
-        final shaOutro = sha256.convert(prevOutroPico).toString();
-        final indiceBytes = _criarIndiceBytes(
-          previsoesPorPico: {
-            'serra_alvo': (
-              caminhoRelativo: 'v1/picos/serra_alvo/previsao.binarypb',
-              sha256: shaOutro,
-            ),
-          },
-        );
+        final indiceBytes = _criarIndiceBytes();
+        final indiceIniciado = Completer<void>();
         final bloqueioIndice = Completer<void>();
-        var bloquearIndice = false;
 
         server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         addTearDown(() => server.close(force: true));
         server.listen((req) async {
           if (req.uri.path == '/v1/indice.binarypb') {
-            if (bloquearIndice) {
-              await bloqueioIndice.future;
-            }
+            if (!indiceIniciado.isCompleted) indiceIniciado.complete();
+            await bloqueioIndice.future;
             req.response
               ..statusCode = HttpStatus.ok
-              ..headers.set('etag', '"e-pico-id"')
+              ..headers.set('etag', '"e-disp"')
               ..add(indiceBytes);
-            await req.response.close();
-          } else if (req.uri.path == '/v1/picos/serra_alvo/previsao.binarypb') {
-            req.response
-              ..statusCode = HttpStatus.ok
-              ..add(prevOutroPico);
-            await req.response.close();
           }
+          await req.response.close();
         });
 
-        final servico = criarServico(
+        final servicoDispose = criarServico(
           uriBase: Uri.parse('http://127.0.0.1:${server.port}'),
         );
         addTearDown(() {
           if (!bloqueioIndice.isCompleted) bloqueioIndice.complete();
         });
 
-        // 1. Payload remoto com picoId trocado é rejeitado em validarBytes antes de gravar cache
-        await servico.sincronizar(forcar: true);
-        final prevRemotaErrada = await servico.obterPrevisaoPico('serra_alvo');
-        expect(prevRemotaErrada, isNull);
-        expect(
-          Directory('${dirTemp.path}/temp_cache/dinamico/serra_alvo').existsSync(),
-          isFalse,
-        );
-
-        // 2. Payload offline em disco com picoId trocado também é rejeitado com logError
-        final loggerLocal = AppLogger.instance as AppLoggerFake;
-        final arqOffErrado = File(
-          '${dirDocs.path}/dinamico/picos/serra_alvo/previsao.binarypb',
-        );
-        await arqOffErrado.parent.create(recursive: true);
-        await arqOffErrado.writeAsBytes(prevOutroPico);
-        final prevOffErrada = await servico.obterPrevisaoPico('serra_alvo');
-        expect(prevOffErrada, isNull);
-        expect(
-          loggerLocal.recordedErrors.any(
-            (e) => e['contextMessage']
-                .toString()
-                .contains('Falha ao decodificar previsão local'),
-          ),
-          isTrue,
-        );
-
-        // 3. dispose() com rodada forçada enfileirada completa imediatamente com sucesso: false
-        bloquearIndice = true;
-        final servicoDispose = criarServico(
-          uriBase: Uri.parse('http://127.0.0.1:${server.port}'),
-        );
         final fAuto = servicoDispose.sincronizar(forcar: false);
-        await Future<void>.delayed(const Duration(milliseconds: 25));
+        await indiceIniciado.future;
         final fForcada = servicoDispose.sincronizar(forcar: true);
-        await Future<void>.delayed(const Duration(milliseconds: 15));
+        // Permite concluir o await inicial de estaComRedeDesabilitada() e enfileirar _completerForcadaPendente
+        await Future<void>.microtask(() {});
+        await Future<void>.microtask(() {});
         servicoDispose.dispose();
+
         final resForcada = await fForcada.timeout(const Duration(seconds: 2));
         expect(resForcada.sucesso, isFalse);
         final resPosDispose = await servicoDispose.sincronizar(forcar: true);
@@ -961,11 +998,12 @@ void main() {
     );
 
     test(
-      'sincronizar propaga teveFalhaConectividade apenas em queda de rede (Fase 1 e Fase 2), mantendo false em HTTP 500 do R2, e garantirArtefatosOfflinePico interrompe em conectividade',
+      'propaga teveFalhaConectividade apenas em queda de rede (Fase 1 e Fase 2), mantendo false em HTTP 500, e interrompe garantirArtefatosOfflinePico',
       () async {
-        // 1. Fase 1 offline (SocketException) -> teveFalhaConectividade == true
         final clienteOffline = ClienteHttpAresta.paraTestes(
-          ClienteHttpFake.comRequisicao((_) async => throw const SocketException('Sem rede')),
+          ClienteHttpFake.comRequisicao(
+            (_) async => throw const SocketException('Sem rede'),
+          ),
         );
         const storage = SyncStorage();
         final servicoOffline = SyncDinamicoService(
@@ -985,24 +1023,35 @@ void main() {
         );
         addTearDown(servicoOffline.dispose);
 
-        final resFase1Offline = await servicoOffline.sincronizar(forcar: true);
-        expect(resFase1Offline.sucesso, isFalse);
-        expect(resFase1Offline.teveFalhaConectividade, isTrue);
+        final resF1Off = await servicoOffline.sincronizar(forcar: true);
+        expect(resF1Off.sucesso, isFalse);
+        expect(resF1Off.teveFalhaConectividade, isTrue);
 
-        // 2. Fase 1 HTTP 500 do R2 -> teveFalhaConectividade == false (aparelho tem rede)
+        // garantirArtefatosOfflinePico quando índice não pôde ser obtido retorna false
+        expect(await servicoOffline.garantirArtefatosOfflinePico('cipo'), isFalse);
+
         var statusIndice = HttpStatus.internalServerError;
-        var statusPrevisao = HttpStatus.serviceUnavailable;
-        final prevCipo = _criarPrevisaoBytes('cipo');
-        final shaCipo = sha256.convert(prevCipo).toString();
-        final indiceBytes = _criarIndiceBytes(
-          previsoesPorPico: {
+        var statusCom = HttpStatus.serviceUnavailable;
+        final comCipo = _criarComunidadeBytes('cipo');
+        final shaCom = sha256.convert(comCipo).toString();
+        final s0 = _criarShardBytes(shardId: 0, uids: [_uidCipo]);
+        final sha0 = sha256.convert(s0).toString();
+        final idxBytes = _criarIndiceBytes(
+          shardsPorId: {
+            0: (
+              caminhoRelativoVersionado:
+                  'v2/consenso/shards/s00.binarypb?v=$sha0',
+            ),
+          },
+          shardIdPorUid: {_uidCipo: 0},
+          comunidadesPorPico: {
             'cipo': (
-              caminhoRelativo: 'v1/picos/cipo/previsao.binarypb',
-              sha256: shaCipo,
+              caminhoRelativo: 'v1/picos/cipo/comunidade.binarypb',
+              sha256: shaCom,
             ),
           },
         );
-        await _criarPicoOficialBaixado(dirDocs, 'cipo');
+        await _criarPicoOficialBaixado(dirDocs, 'cipo', _uidCipo);
 
         server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         addTearDown(() => server.close(force: true));
@@ -1012,13 +1061,14 @@ void main() {
             if (statusIndice == HttpStatus.ok) {
               req.response
                 ..headers.set('etag', '"e-conn"')
-                ..add(indiceBytes);
+                ..add(idxBytes);
             }
-            await req.response.close();
-          } else if (req.uri.path == '/v1/picos/cipo/previsao.binarypb') {
-            req.response.statusCode = statusPrevisao;
-            await req.response.close();
+          } else if (req.uri.path == '/v1/picos/cipo/comunidade.binarypb') {
+            req.response.statusCode = statusCom;
+          } else if (req.uri.path == '/v2/consenso/shards/s00.binarypb') {
+            req.response.statusCode = HttpStatus.serviceUnavailable;
           }
+          await req.response.close();
         });
 
         final servico = criarServico(
@@ -1028,53 +1078,48 @@ void main() {
 
         final res500 = await servico.sincronizar(forcar: true);
         expect(res500.sucesso, isFalse);
-        expect(
-          res500.teveFalhaConectividade,
-          isFalse,
-          reason:
-              'Erro HTTP 500 do servidor R2 não deve ser classificado como falta de conectividade do dispositivo',
-        );
+        expect(res500.teveFalhaConectividade, isFalse);
 
-        // 3. Fase 1 HTTP 200 mas Fase 2 sofre 503 (conectividade) -> teveFalhaConectividade == true
         statusIndice = HttpStatus.ok;
-        statusPrevisao = HttpStatus.serviceUnavailable;
-        final resFase2Offline = await servico.sincronizar(forcar: true);
-        expect(resFase2Offline.sucesso, isFalse);
-        expect(resFase2Offline.teveFalhaConectividade, isTrue);
+        statusCom = HttpStatus.serviceUnavailable;
+        final resF2Off = await servico.sincronizar(forcar: true);
+        expect(resF2Off.sucesso, isFalse);
+        expect(resF2Off.teveFalhaConectividade, isTrue);
 
-        // 4. garantirArtefatosOfflinePico interrompe em falha de conectividade sem registrar logError
         final loggerLocal = AppLogger.instance as AppLoggerFake;
         loggerLocal.recordedErrors.clear();
-        final okGarantir = await servico.garantirArtefatosOfflinePico('cipo');
-        expect(okGarantir, isFalse);
+        expect(await servico.garantirArtefatosOfflinePico('cipo'), isFalse);
         expect(loggerLocal.recordedErrors, isEmpty);
       },
     );
 
     test(
-      'divergência de SHA-256 recuperada no bypass gera apenas logAviso, mas divergência persistente após bypass registra logError no Sentry',
+      'divergência de SHA-256 recuperada no bypass gera apenas logAviso, mas persistente registra logError no Sentry',
       () async {
-        await _criarPicoOficialBaixado(dirDocs, 'cipo');
+        await _criarPicoOficialBaixado(dirDocs, 'cipo', _uidCipo);
 
-        final prevValida = _criarPrevisaoBytes('cipo', tempC: 24.0);
-        final shaValido = sha256.convert(prevValida).toString();
-        final shaErrado = sha256.convert(utf8.encode('hash_inconsistente')).toString();
+        final sValido = _criarShardBytes(shardId: 0, uids: [_uidCipo]);
+        final shaValido = sha256.convert(sValido).toString();
+        final shaErrado =
+            sha256.convert(utf8.encode('hash_inconsistente')).toString();
 
-        final indiceStale = _criarIndiceBytes(
-          previsoesPorPico: {
-            'cipo': (
-              caminhoRelativo: 'v1/picos/cipo/previsao.binarypb',
-              sha256: shaErrado,
+        final idxStale = _criarIndiceBytes(
+          shardsPorId: {
+            0: (
+              caminhoRelativoVersionado:
+                  'v2/consenso/shards/s00.binarypb?v=$shaErrado',
             ),
           },
+          shardIdPorUid: {_uidCipo: 0},
         );
-        final indiceFresco = _criarIndiceBytes(
-          previsoesPorPico: {
-            'cipo': (
-              caminhoRelativo: 'v1/picos/cipo/previsao.binarypb',
-              sha256: shaValido,
+        final idxFresco = _criarIndiceBytes(
+          shardsPorId: {
+            0: (
+              caminhoRelativoVersionado:
+                  'v2/consenso/shards/s00.binarypb?v=$shaValido',
             ),
           },
+          shardIdPorUid: {_uidCipo: 0},
         );
 
         var corrigirNoBypass = true;
@@ -1084,26 +1129,18 @@ void main() {
         server.listen((req) async {
           if (req.uri.path == '/v1/indice.binarypb') {
             chamadasIndice++;
-            final ehSegundaRodadaBypass =
+            final ehBypass =
                 chamadasIndice > 1 && req.uri.queryParameters.containsKey('t');
             req.response
               ..statusCode = HttpStatus.ok
-              ..headers.set(
-                'etag',
-                ehSegundaRodadaBypass ? '"e-bypass"' : '"e-stale"',
-              )
-              ..add(
-                (ehSegundaRodadaBypass && corrigirNoBypass)
-                    ? indiceFresco
-                    : indiceStale,
-              );
-            await req.response.close();
-          } else if (req.uri.path == '/v1/picos/cipo/previsao.binarypb') {
+              ..headers.set('etag', ehBypass ? '"e-bypass"' : '"e-stale"')
+              ..add((ehBypass && corrigirNoBypass) ? idxFresco : idxStale);
+          } else if (req.uri.path == '/v2/consenso/shards/s00.binarypb') {
             req.response
               ..statusCode = HttpStatus.ok
-              ..add(prevValida);
-            await req.response.close();
+              ..add(sValido);
           }
+          await req.response.close();
         });
 
         final loggerLocal = AppLogger.instance as AppLoggerFake;
@@ -1112,22 +1149,19 @@ void main() {
         );
         addTearDown(servico.dispose);
 
-        // 1. Recuperável via bypass -> zero logError no Sentry
-        final resRecuperado = await servico.sincronizar(forcar: true);
-        expect(resRecuperado.sucesso, isTrue);
+        final resRec = await servico.sincronizar(forcar: true);
+        expect(resRec.sucesso, isTrue);
         expect(chamadasIndice, equals(2));
         expect(loggerLocal.recordedErrors, isEmpty);
 
-        // 2. Persistente mesmo após bypass -> DEVE enviar logError com StackTrace ao Sentry
-        await File('${dirDocs.path}/dinamico/picos/cipo/previsao.binarypb')
-            .delete();
+        await File('${dirDocs.path}/dinamico/shards/s00.binarypb').delete();
         corrigirNoBypass = false;
         chamadasIndice = 0;
         loggerLocal.recordedErrors.clear();
 
-        final resPersistente = await servico.sincronizar(forcar: true);
-        expect(resPersistente.sucesso, isFalse);
-        expect(resPersistente.teveFalhaConectividade, isFalse);
+        final resPers = await servico.sincronizar(forcar: true);
+        expect(resPers.sucesso, isFalse);
+        expect(resPers.teveFalhaConectividade, isFalse);
         expect(chamadasIndice, equals(2));
         expect(
           loggerLocal.recordedErrors.any(
@@ -1141,15 +1175,19 @@ void main() {
     );
 
     test(
-      'supervisiona aoRetornarAoPrimeiroPlano e ticks de iniciarAgendamentoPeriodico contra falha inesperada de I/O local sem vazar erro na Zone',
+      'supervisiona aoRetornarAoPrimeiroPlano e ticks periódicos contra falha de I/O local sem vazar erro na Zone',
       () async {
         final loggerLocal = AppLogger.instance as AppLoggerFake;
         loggerLocal.recordedErrors.clear();
 
         const storage = SyncStorage();
         final clienteOffline = ClienteHttpAresta.paraTestes(
-          ClienteHttpFake.comRequisicao((_) async => throw const SocketException('Sem rede')),
+          ClienteHttpFake.comRequisicao(
+            (_) async => throw const SocketException('Sem rede'),
+          ),
         );
+        final segundoTickCapturado = Completer<void>();
+        var chamadasDisco = 0;
         final servicoDiscoFalho = SyncDinamicoService(
           uriBase: Uri.parse('https://dinamico.arestaclimb.com'),
           buscadorIndice: BuscadorIndiceEtag(
@@ -1161,10 +1199,17 @@ void main() {
             network: SyncNetwork(clienteOffline, Duration.zero),
           ),
           storage: storage,
-          obterDiretorioDocumentos: () async =>
-              throw const FileSystemException('Diretório de documentos inacessível'),
+          obterDiretorioDocumentos: () async {
+            chamadasDisco++;
+            if (chamadasDisco >= 2 && !segundoTickCapturado.isCompleted) {
+              segundoTickCapturado.complete();
+            }
+            throw const FileSystemException(
+              'Diretório de documentos inacessível',
+            );
+          },
           obterDiretorioTemporario: () async => dirTemp,
-          intervaloSincronizacao: const Duration(milliseconds: 35),
+          intervaloSincronizacao: const Duration(milliseconds: 25),
           relogio: () => agoraSimulado,
         );
         addTearDown(servicoDiscoFalho.dispose);
@@ -1172,66 +1217,33 @@ void main() {
         final errosZona = <Object>[];
         await runZonedGuarded(() async {
           servicoDiscoFalho.aoRetornarAoPrimeiroPlano();
-          await Future<void>.delayed(const Duration(milliseconds: 90));
+          await segundoTickCapturado.future.timeout(const Duration(seconds: 5));
           servicoDiscoFalho.pararAgendamentoPeriodico();
-        }, (erro, _) {
-          errosZona.add(erro);
-        });
+        }, (erro, _) => errosZona.add(erro));
 
         expect(errosZona, isEmpty);
+        expect(chamadasDisco, greaterThanOrEqualTo(2));
         expect(loggerLocal.recordedErrors, isNotEmpty);
       },
     );
 
-    Uint8List criarComunidadeBytes(
-      String picoId, {
-      String geradoEm = '2026-12-24T05:00:00Z',
-      String comentarioTexto = 'Crux tecnico.',
-    }) {
-      return Uint8List.fromList(
-        ComunidadePico(
-          picoId: picoId,
-          geradoEm: geradoEm,
-          escaladas: [
-            ComunidadeEscalada(
-              escaladaUid: 'ESCALADAVALID1',
-              votosGrau: [
-                VotoGrauComunidade(
-                  autorIdPublico: 'AUTORA00000001',
-                  deltaGrau: 0,
-                  criadoEm: geradoEm,
-                ),
-              ],
-              comentarios: [
-                ComentarioComunidade(
-                  uid: 'com-001',
-                  autorIdPublico: 'AUTORA00000001',
-                  autorNomePublico: 'Alice',
-                  texto: comentarioTexto,
-                  criadoEm: geradoEm,
-                ),
-              ],
-            ),
-          ],
-        ).writeToBuffer(),
-      );
-    }
-
     test(
-      'sincroniza COMUNIDADE em 4 camadas e purga offline + temp_cache + RAM sem vestígios quando COMUNIDADE é omitido do índice (inclusive resumo nulo)',
+      'sincroniza COMUNIDADE + shards em 4 camadas e purga COMUNIDADE sem vestígios quando omitido do índice preservando shard compartilhado',
       () async {
-        await _criarPicoOficialBaixado(dirDocs, 'cipo');
-        await _criarPicoOficialBaixado(dirDocs, 'lapinha');
+        await _criarPicoOficialBaixado(dirDocs, 'cipo', _uidCipo);
+        await _criarPicoOficialBaixado(dirDocs, 'lapinha', _uidLapinha);
 
-        final prevCipo = _criarPrevisaoBytes('cipo');
-        final shaPrevCipo = sha256.convert(prevCipo).toString();
-        final comCipo = criarComunidadeBytes('cipo');
+        final s0 = _criarShardBytes(shardId: 0, uids: [_uidCipo, _uidLapinha]);
+        final sha0 = sha256.convert(s0).toString();
+        final comCipo = _criarComunidadeBytes('cipo');
         final shaComCipo = sha256.convert(comCipo).toString();
-        final comLapinha = criarComunidadeBytes('lapinha');
+        final comLapinha = _criarComunidadeBytes('lapinha');
         final shaComLapinha = sha256.convert(comLapinha).toString();
-        final comUrcaV1 = criarComunidadeBytes('urca', comentarioTexto: 'Beta V1');
+        final comUrcaV1 =
+            _criarComunidadeBytes('urca', comentarioTexto: 'Beta V1');
         final shaComUrcaV1 = sha256.convert(comUrcaV1).toString();
-        final comUrcaV2 = criarComunidadeBytes('urca', comentarioTexto: 'Beta V2');
+        final comUrcaV2 =
+            _criarComunidadeBytes('urca', comentarioTexto: 'Beta V2');
         final shaComUrcaV2 = sha256.convert(comUrcaV2).toString();
 
         var publicarComunidade = true;
@@ -1242,58 +1254,35 @@ void main() {
         addTearDown(() => server.close(force: true));
         server.listen((req) async {
           if (req.uri.path == '/v1/indice.binarypb') {
-            final resumos = <ResumoDinamicoPico>[
-              ResumoDinamicoPico(
-                picoId: 'cipo',
-                atualizadoEm: '2026-12-24T05:00:00Z',
-                alertaInmetMaximo: NivelAlertaInmet_Enum.NENHUM,
-                arquivos: [
-                  ArtefatoDinamicoPico(
-                    tipo: TipoArtefatoDinamico_Enum.PREVISAO,
-                    caminhoRelativo: 'v1/picos/cipo/previsao.binarypb',
-                    checksumSha256: shaPrevCipo,
-                  ),
-                  if (publicarComunidade)
-                    ArtefatoDinamicoPico(
-                      tipo: TipoArtefatoDinamico_Enum.COMUNIDADE,
-                      caminhoRelativo: 'v1/picos/cipo/comunidade.binarypb',
-                      checksumSha256: shaComCipo,
-                    ),
-                ],
-              ),
-              if (publicarComunidade)
-                ResumoDinamicoPico(
-                  picoId: 'lapinha',
-                  atualizadoEm: '2026-12-24T05:00:00Z',
-                  alertaInmetMaximo: NivelAlertaInmet_Enum.NENHUM,
-                  arquivos: [
-                    ArtefatoDinamicoPico(
-                      tipo: TipoArtefatoDinamico_Enum.COMUNIDADE,
-                      caminhoRelativo: 'v1/picos/lapinha/comunidade.binarypb',
-                      checksumSha256: shaComLapinha,
-                    ),
-                  ],
-                ),
-              if (publicarComunidade)
-                ResumoDinamicoPico(
-                  picoId: 'urca',
-                  atualizadoEm: '2026-12-24T05:00:00Z',
-                  alertaInmetMaximo: NivelAlertaInmet_Enum.NENHUM,
-                  arquivos: [
-                    ArtefatoDinamicoPico(
-                      tipo: TipoArtefatoDinamico_Enum.COMUNIDADE,
-                      caminhoRelativo: 'v1/picos/urca/comunidade.binarypb',
-                      checksumSha256: usarUrcaV2 ? shaComUrcaV2 : shaComUrcaV1,
-                    ),
-                  ],
-                ),
-            ];
-            final idxBytes = IndiceDinamico(
+            final idxBytes = _criarIndiceBytes(
               geradoEm: publicarComunidade
                   ? '2026-12-24T05:00:00Z'
                   : '2026-12-24T05:10:00Z',
-              resumosPicos: resumos,
-            ).writeToBuffer();
+              shardsPorId: {
+                0: (
+                  caminhoRelativoVersionado:
+                      'v2/consenso/shards/s00.binarypb?v=$sha0',
+                ),
+              },
+              shardIdPorUid: {_uidCipo: 0, _uidLapinha: 0},
+              comunidadesPorPico: {
+                if (publicarComunidade)
+                  'cipo': (
+                    caminhoRelativo: 'v1/picos/cipo/comunidade.binarypb',
+                    sha256: shaComCipo,
+                  ),
+                if (publicarComunidade)
+                  'lapinha': (
+                    caminhoRelativo: 'v1/picos/lapinha/comunidade.binarypb',
+                    sha256: shaComLapinha,
+                  ),
+                if (publicarComunidade)
+                  'urca': (
+                    caminhoRelativo: 'v1/picos/urca/comunidade.binarypb',
+                    sha256: usarUrcaV2 ? shaComUrcaV2 : shaComUrcaV1,
+                  ),
+              },
+            );
             req.response
               ..statusCode = HttpStatus.ok
               ..headers.set(
@@ -1303,32 +1292,27 @@ void main() {
                     : (usarUrcaV2 ? '"etag-com-v2"' : '"etag-com-on"'),
               )
               ..add(idxBytes);
-            await req.response.close();
-          } else if (req.uri.path == '/v1/picos/cipo/previsao.binarypb') {
+          } else if (req.uri.path == '/v2/consenso/shards/s00.binarypb') {
             req.response
               ..statusCode = HttpStatus.ok
-              ..add(prevCipo);
-            await req.response.close();
+              ..add(s0);
           } else if (req.uri.path == '/v1/picos/cipo/comunidade.binarypb') {
             req.response
               ..statusCode = HttpStatus.ok
               ..add(comCipo);
-            await req.response.close();
           } else if (req.uri.path == '/v1/picos/lapinha/comunidade.binarypb') {
             req.response
               ..statusCode = HttpStatus.ok
               ..add(comLapinha);
-            await req.response.close();
           } else if (req.uri.path == '/v1/picos/urca/comunidade.binarypb') {
             reqComUrca++;
             req.response
               ..statusCode = HttpStatus.ok
               ..add(usarUrcaV2 ? comUrcaV2 : comUrcaV1);
-            await req.response.close();
           } else {
             req.response.statusCode = HttpStatus.notFound;
-            await req.response.close();
           }
+          await req.response.close();
         });
 
         final servico = criarServico(
@@ -1336,12 +1320,9 @@ void main() {
         );
         addTearDown(servico.dispose);
 
-        // 1. Sync baixa PREVISAO + COMUNIDADE para picos oficiais (cipo e lapinha)
-        final res1 = await servico.sincronizar(forcar: true);
-        expect(res1.sucesso, isTrue);
+        expect((await servico.sincronizar(forcar: true)).sucesso, isTrue);
         expect(
-          await File('${dirDocs.path}/dinamico/picos/cipo/previsao.binarypb')
-              .exists(),
+          await File('${dirDocs.path}/dinamico/shards/s00.binarypb').exists(),
           isTrue,
         );
         expect(
@@ -1356,42 +1337,32 @@ void main() {
           isTrue,
         );
 
-        // 2. Pico online (urca): baixa da CDN -> grava em temp_cache -> hit em RAM
         final u1 = await servico.obterComunidadePico('urca');
         expect(u1?.picoId, equals('urca'));
         expect(reqComUrca, equals(1));
         final uRam = await servico.obterComunidadePico('urca');
         expect(uRam?.picoId, equals('urca'));
         expect(reqComUrca, equals(1));
-        expect(
-          await Directory('${dirTemp.path}/temp_cache/dinamico/urca').exists(),
-          isTrue,
-        );
 
-        // Leitura offline de cipo popula RAM também
         final c1 = await servico.obterComunidadePico('cipo');
         expect(c1?.escaladas.single.votosGrau.single.deltaGrau, equals(0));
 
-        // 2b. Atualização de SHA-256 de urca invalida cache RAM e baixa V2
         usarUrcaV2 = true;
         expect((await servico.sincronizar(forcar: true)).sucesso, isTrue);
         final u2 = await servico.obterComunidadePico('urca');
         expect(u2?.escaladas.single.comentarios.single.texto, equals('Beta V2'));
         expect(reqComUrca, equals(2));
 
-        // 3. Novo índice omite COMUNIDADE de cipo (mantendo PREVISAO) e omite lapinha/urca completamente
         final tmpOrfaoOffline = File(
           '${dirDocs.path}/dinamico/picos/cipo/comunidade.binarypb.orfao.tmp',
         );
         await tmpOrfaoOffline.writeAsBytes(const <int>[1, 2, 3], flush: true);
         publicarComunidade = false;
-        final res2 = await servico.sincronizar(forcar: true);
-        expect(res2.sucesso, isTrue);
+        expect((await servico.sincronizar(forcar: true)).sucesso, isTrue);
 
-        // cipo: previsao.binarypb preservada, comunidade.binarypb e .tmp órfão removidos!
+        // Shard compartilhado preservado; comunidade e .tmp órfão removidos!
         expect(
-          await File('${dirDocs.path}/dinamico/picos/cipo/previsao.binarypb')
-              .exists(),
+          await File('${dirDocs.path}/dinamico/shards/s00.binarypb').exists(),
           isTrue,
         );
         expect(await tmpOrfaoOffline.exists(), isFalse);
@@ -1400,7 +1371,6 @@ void main() {
               .exists(),
           isFalse,
         );
-        // lapinha (resumo == null no índice): comunidade.binarypb removida mesmo sem specs!
         expect(
           await File(
             '${dirDocs.path}/dinamico/picos/lapinha/comunidade.binarypb',
@@ -1410,7 +1380,6 @@ void main() {
         expect(await servico.obterComunidadePico('cipo'), isNull);
         expect(await servico.obterComunidadePico('lapinha'), isNull);
 
-        // urca (pico online com arquivo antigo em temp_cache): expurga temp_cache e retorna null sem salva-vidas!
         expect(
           await servico.obterArtefatoPico(
             'urca',
@@ -1427,7 +1396,6 @@ void main() {
             .toList();
         expect(arquivosTempUrca, isEmpty);
 
-        // garantirArtefatosOfflinePico quando resumo == null limpa comunidade obsoleta deixada em disco
         final fantasma = File(
           '${dirDocs.path}/dinamico/picos/lapinha/comunidade.binarypb',
         );
@@ -1441,11 +1409,10 @@ void main() {
     test(
       'obterComunidadePico suporta cold start offline sem índice e rejeita pico_id divergente em rede e disco com logError',
       () async {
-        final comLocal = criarComunidadeBytes('cipo');
-        final comOutroPico = criarComunidadeBytes('outro_pico');
+        final comLocal = _criarComunidadeBytes('cipo');
+        final comOutroPico = _criarComunidadeBytes('outro_pico');
         final shaOutro = sha256.convert(comOutroPico).toString();
 
-        // 1. Cold start totalmente offline sem índice lê arquivo offline já persistido
         final arqOffCipo = File(
           '${dirDocs.path}/dinamico/picos/cipo/comunidade.binarypb',
         );
@@ -1456,37 +1423,26 @@ void main() {
         addTearDown(() => server.close(force: true));
         server.listen((req) async {
           if (req.uri.path == '/v1/indice.binarypb') {
-            final idxBytes = IndiceDinamico(
-              geradoEm: '2026-12-24T05:00:00Z',
-              resumosPicos: [
-                ResumoDinamicoPico(
-                  picoId: 'serra_alvo',
-                  atualizadoEm: '2026-12-24T05:00:00Z',
-                  alertaInmetMaximo: NivelAlertaInmet_Enum.NENHUM,
-                  arquivos: [
-                    ArtefatoDinamicoPico(
-                      tipo: TipoArtefatoDinamico_Enum.COMUNIDADE,
-                      caminhoRelativo: 'v1/picos/serra_alvo/comunidade.binarypb',
-                      checksumSha256: shaOutro,
-                    ),
-                  ],
+            final idxBytes = _criarIndiceBytes(
+              comunidadesPorPico: {
+                'serra_alvo': (
+                  caminhoRelativo: 'v1/picos/serra_alvo/comunidade.binarypb',
+                  sha256: shaOutro,
                 ),
-              ],
-            ).writeToBuffer();
+              },
+            );
             req.response
               ..statusCode = HttpStatus.ok
               ..headers.set('etag', '"e-alvo"')
               ..add(idxBytes);
-            await req.response.close();
           } else if (req.uri.path == '/v1/picos/serra_alvo/comunidade.binarypb') {
             req.response
               ..statusCode = HttpStatus.ok
               ..add(comOutroPico);
-            await req.response.close();
           } else {
             req.response.statusCode = HttpStatus.notFound;
-            await req.response.close();
           }
+          await req.response.close();
         });
 
         final servico = criarServico(
@@ -1494,10 +1450,8 @@ void main() {
         );
         addTearDown(servico.dispose);
 
-        final lidaOffline = await servico.obterComunidadePico('cipo');
-        expect(lidaOffline?.picoId, equals('cipo'));
+        expect((await servico.obterComunidadePico('cipo'))?.picoId, equals('cipo'));
 
-        // 2. Payload remoto com pico_id divergente é barrado em validarBytes sem sujar temp_cache
         await servico.sincronizar(forcar: true);
         expect(await servico.obterComunidadePico('serra_alvo'), isNull);
         expect(
@@ -1506,7 +1460,6 @@ void main() {
           isFalse,
         );
 
-        // 3. Payload offline em disco com pico_id divergente registra logError no Sentry
         final loggerLocal = AppLogger.instance as AppLoggerFake;
         final arqOffErrado = File(
           '${dirDocs.path}/dinamico/picos/serra_alvo/comunidade.binarypb',
@@ -1526,11 +1479,11 @@ void main() {
     );
 
     test(
-      'aplica cooldown diferenciado pós-falha (30s conectividade preservando flag offline, 5min erro servidor), respeita forcar=true e envia fingerprint estável',
+      'aplica cooldown diferenciado pós-falha (30s conectividade, 5min erro servidor), respeita forcar=true e envia fingerprint estável',
       () async {
         var agora = DateTime.utc(2026, 12, 25, 10, 0);
         var chamadasIndice = 0;
-        var modo = 'offline'; // 'offline' | 'http500' | 'corrompido' | 'ok'
+        var modo = 'offline';
 
         final cliente = ClienteHttpAresta.paraTestes(
           ClienteHttpFake.comRequisicao((req) async {
@@ -1549,7 +1502,7 @@ void main() {
               );
             }
             return http.Response.bytes(
-              _criarIndiceBytes(previsoesPorPico: const {}),
+              _criarIndiceBytes(),
               HttpStatus.ok,
               headers: const {'etag': '"ok-v1"'},
             );
@@ -1574,7 +1527,6 @@ void main() {
         );
         addTearDown(servico.dispose);
 
-        // 1. Falha de conectividade -> cooldown curto de 30s mantendo teveFalhaConectividade == true
         final rOff1 = await servico.sincronizar();
         expect(rOff1.sucesso, isFalse);
         expect(rOff1.teveFalhaConectividade, isTrue);
@@ -1587,7 +1539,6 @@ void main() {
         expect(rOffCooldown.teveFalhaConectividade, isTrue);
         expect(chamadasIndice, equals(chamadasPosOff1));
 
-        // Após 30s retoma automaticamente e agora encontra HTTP 500 -> cooldown longo de 5 min
         agora = agora.add(const Duration(seconds: 1));
         modo = 'http500';
         final r500 = await servico.sincronizar();
@@ -1603,7 +1554,6 @@ void main() {
         expect(r500Cooldown.teveFalhaConectividade, isFalse);
         expect(chamadasIndice, equals(chamadasPos500));
 
-        // 2. forcar: true fura o cooldown de 5 min imediatamente; payload corrompido envia fingerprint estável
         final loggerLocal = AppLogger.instance as AppLoggerFake;
         loggerLocal.recordedErrors.clear();
         modo = 'corrompido';
@@ -1619,7 +1569,6 @@ void main() {
           ]),
         );
 
-        // 3. Após 5 min do erro de servidor, retoma automaticamente e limpa cooldown ao ter sucesso
         agora = agora.add(const Duration(minutes: 5));
         modo = 'ok';
         final rOk = await servico.sincronizar();

@@ -10,21 +10,19 @@ import '../../aresta_api/proto/generated/dinamico.pb.dart';
 import '../clima/decodificador_indice_dinamico.dart';
 import '../firebase/app_logger.dart';
 import 'armazem_artefato_sha256.dart';
+import 'gerenciador_shards_consenso.dart';
 import 'sync_armazenamento.dart';
 
 /// Gerenciador de armazenamento em 4 camadas (`RAM -> offline -> temp_cache -> CDN`),
-/// exclusão mútua por `picoId` e expurgo de artefatos obsoletos para `SyncDinamicoService`.
+/// exclusão mútua por `picoId`, delegação de shards de consenso compartilhados e
+/// expurgo seguro de artefatos órfãos para `SyncDinamicoService`.
 class GerenciadorArtefatosDinamicosPico {
-  /// Tipos de artefatos dinâmicos consumidos por esta versão do aplicativo.
+  /// Tipos de artefatos dinâmicos por pico consumidos por esta versão do aplicativo.
   static const Set<TipoArtefatoDinamico_Enum> tiposSuportados =
-      <TipoArtefatoDinamico_Enum>{
-        TipoArtefatoDinamico_Enum.PREVISAO,
-        TipoArtefatoDinamico_Enum.COMUNIDADE,
-      };
+      <TipoArtefatoDinamico_Enum>{TipoArtefatoDinamico_Enum.COMUNIDADE};
 
   static final Map<TipoArtefatoDinamico_Enum, String>
   _nomeArquivoFallbackPorTipo = <TipoArtefatoDinamico_Enum, String>{
-    TipoArtefatoDinamico_Enum.PREVISAO: rotaObterPrevisaoPico.split('/').last,
     TipoArtefatoDinamico_Enum.COMUNIDADE:
         rotaObterComunidadePico.split('/').last,
   };
@@ -34,10 +32,9 @@ class GerenciadorArtefatosDinamicosPico {
   final SyncStorage storage;
   final Future<Directory> Function() obterDiretorioDocumentos;
   final Future<Directory> Function() obterDiretorioTemporario;
+  late final GerenciadorShardsConsenso gerenciadorShards;
 
   final Map<String, Future<void>> _travasPorPico = {};
-  final Map<String, ({String checksum, PrevisaoPicoDetalhada previsao})>
-  _cachePrevisaoRam = {};
   final Map<String, ({String checksum, ComunidadePico comunidade})>
   _cacheComunidadeRam = {};
 
@@ -47,7 +44,17 @@ class GerenciadorArtefatosDinamicosPico {
     required this.storage,
     required this.obterDiretorioDocumentos,
     required this.obterDiretorioTemporario,
-  });
+    FutureOr<String?> Function(String picoId)? resolverCroquiUidPorPicoId,
+  }) {
+    gerenciadorShards = GerenciadorShardsConsenso(
+      uriBase: uriBase,
+      armazemArtefato: armazemArtefato,
+      storage: storage,
+      resolverUriSegura: resolverUriArtefatoSegura,
+      listarPicosBaixadosOficiais: _listarPicosBaixadosOficiais,
+      resolverCroquiUidPorPicoId: resolverCroquiUidPorPicoId,
+    );
+  }
 
   /// Resolve [caminhoRelativo] contra [uriBase] garantindo invariante anti-SSRF de mesma origem.
   static Uri resolverUriArtefatoSegura(Uri uriBase, String caminhoRelativo) {
@@ -63,10 +70,13 @@ class GerenciadorArtefatosDinamicosPico {
     return uriResolvida;
   }
 
-  /// Sincroniza em lote os artefatos dinâmicos suportados para todos os picos oficiais baixados.
+  /// Sincroniza em lote `COMUNIDADE` por pico e os shards de consenso deduplicados
+  /// para todos os picos oficiais baixados em `<docs>/downloads/`.
   Future<ResultadoLoteOffline> sincronizarArtefatosPicosOficiais({
     required IndiceDinamico? indiceAtual,
     required Map<String, ResumoDinamicoPico> resumosPorPico,
+    Map<int, MetadadoShardConsenso> shardsConsensoPorId = const {},
+    Map<String, ResumoConsensoPicoMapa> consensosPorUid = const {},
   }) async {
     const loteVazio = ResultadoLoteOffline(
       atualizados: <String>[],
@@ -94,7 +104,8 @@ class GerenciadorArtefatosDinamicosPico {
         }
       }
     }
-    final specs = <EspecificacaoArtefatoSha256>[
+
+    final specsComunidade = <EspecificacaoArtefatoSha256>[
       for (final picoId in picosOficiais)
         if (resumosPorPico[picoId] case final resumo?)
           for (final artefato in resumo.arquivos)
@@ -106,24 +117,60 @@ class GerenciadorArtefatosDinamicosPico {
                 dirTemp: dirTemp,
               ),
     ];
-    if (specs.isEmpty) return loteVazio;
 
-    return armazemArtefato.sincronizarLoteOffline(
-      specs,
-      confirmarPosseAntesDoCommit: (spec) =>
-          _picoOficialAindaExiste(spec.picoId),
-      envolverItem: (spec, executar) =>
-          executarSerializadoPorPico(spec.picoId, executar),
+    final loteCom = specsComunidade.isEmpty
+        ? loteVazio
+        : await armazemArtefato.sincronizarLoteOffline(
+            specsComunidade,
+            confirmarPosseAntesDoCommit: (spec) =>
+                _picoOficialAindaExiste(spec.picoId),
+            envolverItem: (spec, executar) =>
+                executarSerializadoPorPico(spec.picoId, executar),
+          );
+
+    final loteShards = await gerenciadorShards.sincronizarShardsPicosOficiais(
+      picosOficiais: picosOficiais,
+      dirDocs: dirDocs,
+      dirTemp: dirTemp,
+      indiceAtual: indiceAtual,
+      shardsConsensoPorId: shardsConsensoPorId,
+      consensosPorUid: consensosPorUid,
+      curtoCircuitoConectividade: loteCom.teveFalhaConectividade,
+    );
+
+    return ResultadoLoteOffline(
+      atualizados: List<String>.unmodifiable([
+        ...loteCom.atualizados,
+        ...loteShards.atualizados,
+      ]),
+      jaAtualizados: List<String>.unmodifiable([
+        ...loteCom.jaAtualizados,
+        ...loteShards.jaAtualizados,
+      ]),
+      falhas: List<String>.unmodifiable([
+        ...loteCom.falhas,
+        ...loteShards.falhas,
+      ]),
+      teveDivergenciaIntegridade:
+          loteCom.teveDivergenciaIntegridade ||
+          loteShards.teveDivergenciaIntegridade,
+      teveFalhaConectividade:
+          loteCom.teveFalhaConectividade || loteShards.teveFalhaConectividade,
     );
   }
 
-  /// Garante em modo *best-effort* os artefatos dinâmicos offline de [picoId].
+  /// Garante em modo *best-effort* `COMUNIDADE` e o shard de consenso offline de [picoId].
   Future<bool> garantirArtefatosOfflinePico({
     required String picoId,
+    String? croquiUid,
     required Map<String, ResumoDinamicoPico> resumosPorPico,
+    Map<int, MetadadoShardConsenso> shardsConsensoPorId = const {},
+    Map<String, ResumoConsensoPicoMapa> consensosPorUid = const {},
   }) async {
     final dirDocs = await obterDiretorioDocumentos();
     final dirTemp = await obterDiretorioTemporario();
+    gerenciadorShards.memorizarCroquiUid(picoId, croquiUid);
+
     final resumo = resumosPorPico[picoId];
     if (resumo?.obterArtefato(TipoArtefatoDinamico_Enum.COMUNIDADE) == null) {
       await purgarComunidadeObsoletaDoPico(
@@ -132,50 +179,73 @@ class GerenciadorArtefatosDinamicosPico {
         dirTemp: dirTemp,
       );
     }
-    if (resumo == null) return true;
 
-    final artefatosSuportados = resumo.arquivos
-        .where((a) => tiposSuportados.contains(a.tipo))
-        .toList(growable: false);
-    if (artefatosSuportados.isEmpty) return true;
-
-    return executarSerializadoPorPico(picoId, () async {
-      var todosOk = true;
-      for (final artefato in artefatosSuportados) {
-        final spec = criarSpecArtefato(
-          picoId: picoId,
-          artefato: artefato,
-          dirDocs: dirDocs,
-          dirTemp: dirTemp,
-        );
-        final res = await armazemArtefato.garantirOffline(
-          spec,
-          confirmarPosseAntesDoCommit: () => _picoOficialAindaExiste(picoId),
-        );
-        if (!res.sucesso) {
-          todosOk = false;
-          if (res.falhaConectividade) {
-            break;
+    var todosOk = true;
+    var teveConectividade = false;
+    final artefatosSuportados =
+        (resumo?.arquivos ?? const <ArtefatoDinamicoPico>[])
+            .where((a) => tiposSuportados.contains(a.tipo))
+            .toList(growable: false);
+    if (artefatosSuportados.isNotEmpty) {
+      await executarSerializadoPorPico(picoId, () async {
+        for (final artefato in artefatosSuportados) {
+          final spec = criarSpecArtefato(
+            picoId: picoId,
+            artefato: artefato,
+            dirDocs: dirDocs,
+            dirTemp: dirTemp,
+          );
+          final res = await armazemArtefato.garantirOffline(
+            spec,
+            confirmarPosseAntesDoCommit: () => _picoOficialAindaExiste(picoId),
+          );
+          if (!res.sucesso) {
+            todosOk = false;
+            if (res.falhaConectividade) {
+              teveConectividade = true;
+              break;
+            }
           }
         }
-      }
-      return todosOk;
-    });
+      });
+    }
+
+    if (teveConectividade) return false;
+
+    final shardOk = await gerenciadorShards.garantirShardOfflinePico(
+      picoId: picoId,
+      croquiUid: croquiUid,
+      dirDocs: dirDocs,
+      dirTemp: dirTemp,
+      shardsConsensoPorId: shardsConsensoPorId,
+      consensosPorUid: consensosPorUid,
+    );
+    return todosOk && shardOk;
   }
 
-  /// Remove atomicamente `<docs>/dinamico/picos/<picoId>/` e limpa o cache em RAM.
-  Future<void> removerArtefatosOfflinePico(String picoId) async {
+  /// Remove atomicamente `<docs>/dinamico/picos/<picoId>/`, limpa caches do pico e
+  /// expurga shards órfãos em `<docs>/dinamico/shards/` preservando picos irmãos.
+  Future<void> removerArtefatosOfflinePico(
+    String picoId, {
+    IndiceDinamico? indiceAtual,
+    Map<String, ResumoConsensoPicoMapa> consensosPorUid = const {},
+  }) async {
     final dirDocs = await obterDiretorioDocumentos();
     await executarSerializadoPorPico(picoId, () async {
       await armazemArtefato.removerOffline(
         '${dirDocs.path}/dinamico/picos/$picoId',
       );
-      _cachePrevisaoRam.remove(picoId);
       _cacheComunidadeRam.remove(picoId);
+      gerenciadorShards.esquecerCroquiUid(picoId);
     });
+    await gerenciadorShards.purgarShardsOrfaosOffline(
+      dirDocs: dirDocs,
+      indiceAtual: indiceAtual,
+      consensosPorUid: consensosPorUid,
+    );
   }
 
-  /// Obtém bytes brutos de um artefato tipado de [picoId].
+  /// Obtém bytes brutos de um artefato tipado por pico (`COMUNIDADE`).
   Future<ResultadoLeituraArtefato?> obterArtefatoPico({
     required String picoId,
     required TipoArtefatoDinamico_Enum tipo,
@@ -221,67 +291,23 @@ class GerenciadorArtefatosDinamicosPico {
     );
   }
 
-  /// Lê e decodifica `PrevisaoPicoDetalhada` de [picoId] em 4 camadas.
-  Future<PrevisaoPicoDetalhada?> obterPrevisaoPico({
-    required String picoId,
+  /// Lê e decodifica `ConsensoClimaPico` de [croquiUid] delegando ao [gerenciadorShards].
+  Future<ConsensoClimaPico?> obterConsensoPico({
+    required String croquiUid,
     required IndiceDinamico? indiceAtual,
-    required Map<String, ResumoDinamicoPico> resumosPorPico,
+    Map<int, MetadadoShardConsenso> shardsConsensoPorId = const {},
+    Map<String, ResumoConsensoPicoMapa> consensosPorUid = const {},
   }) async {
-    final artefatoDeclarado = resumosPorPico[picoId]?.obterArtefato(
-      TipoArtefatoDinamico_Enum.PREVISAO,
-    );
-    final emRam = _cachePrevisaoRam[picoId];
-    if (emRam != null &&
-        (artefatoDeclarado == null ||
-            emRam.checksum == artefatoDeclarado.checksumSha256)) {
-      return emRam.previsao;
-    }
-
-    PrevisaoPicoDetalhada? decodificadaDuranteValidacao;
-    final leitura = await obterArtefatoPico(
-      picoId: picoId,
-      tipo: TipoArtefatoDinamico_Enum.PREVISAO,
+    final dirDocs = await obterDiretorioDocumentos();
+    final dirTemp = await obterDiretorioTemporario();
+    return gerenciadorShards.obterConsensoPico(
+      croquiUid: croquiUid,
+      dirDocs: dirDocs,
+      dirTemp: dirTemp,
       indiceAtual: indiceAtual,
-      resumosPorPico: resumosPorPico,
-      validarBytes: (bytes) async {
-        final decodificada =
-            await DecodificadorIndiceDinamico.decodificarPrevisaoEmSegundoPlano(
-              bytes,
-            );
-        if (decodificada.picoId != picoId) {
-          throw FormatException(
-            'PrevisaoPicoDetalhada diverge do pico "$picoId": recebido "${decodificada.picoId}".',
-          );
-        }
-        decodificadaDuranteValidacao = decodificada;
-      },
+      shardsConsensoPorId: shardsConsensoPorId,
+      consensosPorUid: consensosPorUid,
     );
-    if (leitura == null) return null;
-
-    try {
-      final previsao =
-          decodificadaDuranteValidacao ??
-          await DecodificadorIndiceDinamico.decodificarPrevisaoEmSegundoPlano(
-            leitura.bytes,
-          );
-      if (previsao.picoId != picoId) {
-        throw FormatException(
-          'PrevisaoPicoDetalhada local diverge do pico "$picoId": recebido "${previsao.picoId}".',
-        );
-      }
-      _cachePrevisaoRam[picoId] = (
-        checksum: leitura.checksumEfetivo,
-        previsao: previsao,
-      );
-      return previsao;
-    } catch (e, stackTrace) {
-      AppLogger.instance.logError(
-        '[SyncDinamicoService] Falha ao decodificar previsão local de "$picoId"',
-        error: e,
-        stackTrace: stackTrace,
-      );
-      return null;
-    }
   }
 
   /// Lê e decodifica `ComunidadePico` de [picoId] em 4 camadas.
@@ -318,10 +344,8 @@ class GerenciadorArtefatosDinamicosPico {
       indiceAtual: indiceAtual,
       resumosPorPico: resumosPorPico,
       validarBytes: (bytes) async {
-        final decodificada =
-            await DecodificadorIndiceDinamico.decodificarComunidadeEmSegundoPlano(
-              bytes,
-            );
+        final decodificada = await DecodificadorIndiceDinamico
+            .decodificarComunidadeEmSegundoPlano(bytes);
         if (decodificada.picoId != picoId) {
           throw FormatException(
             'ComunidadePico diverge do pico "$picoId": recebido "${decodificada.picoId}".',
@@ -358,21 +382,18 @@ class GerenciadorArtefatosDinamicosPico {
     }
   }
 
+  /// Invalida entradas obsoletas em RAM de `COMUNIDADE` e `ShardConsensoClima`.
   void invalidarCacheRamObsoleto(
-    Map<String, ResumoDinamicoPico> resumosPorPico,
-  ) {
-    _cachePrevisaoRam.removeWhere((picoId, entrada) {
-      final artefato = resumosPorPico[picoId]?.obterArtefato(
-        TipoArtefatoDinamico_Enum.PREVISAO,
-      );
-      return artefato == null || artefato.checksumSha256 != entrada.checksum;
-    });
+    Map<String, ResumoDinamicoPico> resumosPorPico, {
+    Map<int, MetadadoShardConsenso> shardsConsensoPorId = const {},
+  }) {
     _cacheComunidadeRam.removeWhere((picoId, entrada) {
       final artefato = resumosPorPico[picoId]?.obterArtefato(
         TipoArtefatoDinamico_Enum.COMUNIDADE,
       );
       return artefato == null || artefato.checksumSha256 != entrada.checksum;
     });
+    gerenciadorShards.invalidarCacheRamObsoleto(shardsConsensoPorId);
   }
 
   EspecificacaoArtefatoSha256 criarSpecArtefato({

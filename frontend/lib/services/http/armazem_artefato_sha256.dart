@@ -3,6 +3,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 
@@ -23,7 +24,7 @@ class EspecificacaoArtefatoSha256 {
   /// Identificador do pico associado ao artefato.
   final String picoId;
 
-  /// Nome canônico do arquivo no disco (ex.: `previsao.binarypb` ou `compilado.binarypb`).
+  /// Nome canônico do arquivo no disco (ex.: `s00.binarypb`, `comunidade.binarypb` ou `compilado.binarypb`).
   final String nomeArquivo;
 
   /// URL remota canônica do artefato (sem precisar pré-anexar `?v=`).
@@ -107,45 +108,39 @@ class ResultadoLoteOffline {
 /// frame do UI Isolate — Princípio IX) e utilizam arquivos `.tmp` exclusivos por operação para
 /// eliminar corridas de escrita/renomeação entre chamadas concorrentes.
 class ArmazemArtefatoSha256 {
+  /// Limiar de bytes a partir do qual o SHA-256 executa em [Isolate.run] (Princípio IX).
+  static const int limiarIsolateSha256Bytes = 64 * 1024;
   static int _sequenciaOperacaoTmp = 0;
+
+  /// Calcula SHA-256 fora do UI Isolate quando [bytes] atinge [limiarIsolateSha256Bytes].
+  static Future<String> calcularSha256Seguro(Uint8List bytes) {
+    if (bytes.length >= limiarIsolateSha256Bytes) {
+      final copia = Uint8List.fromList(bytes);
+      return Isolate.run(() => sha256.convert(copia).toString());
+    }
+    return Future<String>.value(sha256.convert(bytes).toString());
+  }
 
   final SyncStorage _storage;
   final SyncNetwork _network;
   final Map<String, Future<ResultadoLeituraArtefato?>> _leiturasEmVoo = {};
 
-  ArmazemArtefatoSha256({
-    SyncStorage? storage,
-    SyncNetwork? network,
-  })  : _storage = storage ?? const SyncStorage(),
+  ArmazemArtefatoSha256({SyncStorage? storage, SyncNetwork? network})
+      : _storage = storage ?? const SyncStorage(),
         _network = network ?? SyncNetwork();
 
   /// Anexa `?v=<checksumSha256>` quando o hash não estiver vazio e ainda não existir em [urlBase].
   static Uri urlComVersao(Uri urlBase, String checksumSha256) {
-    if (checksumSha256.isEmpty || urlBase.queryParameters.containsKey('v')) {
-      return urlBase;
-    }
+    if (checksumSha256.isEmpty || urlBase.queryParameters.containsKey('v')) return urlBase;
     return urlBase.replace(
-      queryParameters: <String, String>{
-        ...urlBase.queryParameters,
-        'v': checksumSha256,
-      },
+      queryParameters: <String, String>{...urlBase.queryParameters, 'v': checksumSha256},
     );
   }
 
-  static String _novoCaminhoTmp(String caminhoAlvo) {
-    final id = ++_sequenciaOperacaoTmp;
-    return '$caminhoAlvo.$id.tmp';
-  }
+  static String _novoCaminhoTmp(String caminhoAlvo) =>
+      '$caminhoAlvo.${++_sequenciaOperacaoTmp}.tmp';
 
-  /// Garante a presença íntegra do artefato descrito por [spec] no diretório offline permanente.
-  ///
-  /// Ordem de resolução sem desperdiçar rede:
-  /// 1. Arquivo offline já íntegro (SHA-256 confere) → no-op.
-  /// 2. Cópia íntegra no cache volátil (`temp_cache`) → copia para `.tmp` exclusivo e promove.
-  /// 3. Download remoto (`?v=<sha>`) com validação SHA-256 em RAM → `.tmp` exclusivo → rename atômico.
-  ///
-  /// Quando [confirmarPosseAntesDoCommit] é fornecido e retorna `false`, aborta antes do commit
-  /// para evitar arquivos zumbis após exclusão concorrente do pico.
+  /// Garante presença íntegra do artefato em disco offline (offline → `temp_cache` → CDN com SHA-256).
   Future<ResultadoGarantiaOffline> garantirOffline(
     EspecificacaoArtefatoSha256 spec, {
     Future<bool> Function()? confirmarPosseAntesDoCommit,
@@ -208,7 +203,7 @@ class ArmazemArtefatoSha256 {
             divergenciaIntegridade: statusCode >= 400 && statusCode < 500,
           );
         case DownloadArquivoSucesso(:final bytes):
-          final hashCalculado = sha256.convert(bytes).toString();
+          final hashCalculado = await calcularSha256Seguro(bytes);
           if (spec.checksumSha256.isEmpty ||
               hashCalculado != spec.checksumSha256) {
             AppLogger.instance.logAviso(
@@ -247,22 +242,16 @@ class ArmazemArtefatoSha256 {
     }
   }
 
-  /// Sincroniza em lote todos os artefatos de [specs] respeitando o teto de concorrência
-  /// ([kLimiteConcorrenciaDownloads]) e abortando itens pendentes em queda de rede.
   Future<ResultadoLoteOffline> sincronizarLoteOffline(
     List<EspecificacaoArtefatoSha256> specs, {
-    Future<bool> Function(EspecificacaoArtefatoSha256 spec)?
-        confirmarPosseAntesDoCommit,
+    Future<bool> Function(EspecificacaoArtefatoSha256 spec)? confirmarPosseAntesDoCommit,
     Future<ResultadoGarantiaOffline> Function(
       EspecificacaoArtefatoSha256 spec,
       Future<ResultadoGarantiaOffline> Function() executar,
     )? envolverItem,
   }) async {
-    final atualizados = <String>[];
-    final jaAtualizados = <String>[];
-    final falhas = <String>[];
-    var teveDivergencia = false;
-    var teveConectividade = false;
+    final atualizados = <String>[], jaAtualizados = <String>[], falhas = <String>[];
+    var teveDivergencia = false, teveConectividade = false;
 
     final resultados = await executarLoteComConcorrenciaLimitada(
       itens: specs,
@@ -315,8 +304,7 @@ class ArmazemArtefatoSha256 {
   }
 
   /// Resolve um artefato seguindo a hierarquia **offline → `temp_cache.<sha>` → CDN → salva-vidas**,
-  /// coalescendo leituras concorrentes idênticas e executando [validarBytes] antes de gravar ou
-  /// expurgar o cache volátil (impedindo que portais cativos HTML destruam o salva-vidas).
+  /// coalescendo leituras concorrentes e validando SHA-256 + [validarBytes] antes de gravar/expurgar.
   Future<ResultadoLeituraArtefato?> obterComCacheOnline(
     EspecificacaoArtefatoSha256 spec, {
     FutureOr<void> Function(Uint8List bytes)? validarBytes,
@@ -356,7 +344,7 @@ class ArmazemArtefatoSha256 {
         final bytes = await arquivoOffline.readAsBytes();
         final hashReal = spec.checksumSha256.isNotEmpty
             ? spec.checksumSha256
-            : sha256.convert(bytes).toString();
+            : await calcularSha256Seguro(bytes);
         return ResultadoLeituraArtefato(
           bytes: bytes,
           origem: OrigemLeituraArtefato.offline,
@@ -372,9 +360,11 @@ class ArmazemArtefatoSha256 {
       if (await arquivoCache.exists()) {
         try {
           final bytes = await arquivoCache.readAsBytes();
-          if (validarBytes != null) {
-            await validarBytes(bytes);
+          final hashCache = await calcularSha256Seguro(bytes);
+          if (hashCache != spec.checksumSha256) {
+            throw FormatException('SHA-256 divergente no cache volátil ($hashCache).');
           }
+          if (validarBytes != null) await validarBytes(bytes);
           return ResultadoLeituraArtefato(
             bytes: bytes,
             origem: OrigemLeituraArtefato.cacheVolatil,
@@ -398,10 +388,23 @@ class ArmazemArtefatoSha256 {
         );
         if (resultado is DownloadArquivoSucesso) {
           final bytes = resultado.bytes;
+          final hashReal = await calcularSha256Seguro(bytes);
+          if (spec.checksumSha256.isNotEmpty &&
+              hashReal != spec.checksumSha256) {
+            AppLogger.instance.logAviso(
+              '[ArmazemArtefatoSha256] Divergência de SHA-256 online em ${spec.urlRemota} '
+              '(esperado=${spec.checksumSha256}, obtido=$hashReal).',
+              origem: 'sync_artefatos',
+              acao: 'divergencia_sha256',
+            );
+            throw FormatException(
+              'Divergência de SHA-256 online em ${spec.urlRemota} '
+              '(esperado=${spec.checksumSha256}, obtido=$hashReal).',
+            );
+          }
           if (validarBytes != null) {
             await validarBytes(bytes);
           }
-          final hashReal = sha256.convert(bytes).toString();
           await salvarEmCacheVolatil(
             diretorioCache: spec.diretorioCacheVolatil,
             nomeArquivo: spec.nomeArquivo,
@@ -441,14 +444,13 @@ class ArmazemArtefatoSha256 {
       return ResultadoLeituraArtefato(
         bytes: bytes,
         origem: OrigemLeituraArtefato.offline,
-        checksumEfetivo: sha256.convert(bytes).toString(),
+        checksumEfetivo: await calcularSha256Seguro(bytes),
       );
     }
     return null;
   }
 
-  /// Grava atomicamente (`.tmp` exclusivo + `flush` + `rename`) em [diretorioCache] sob
-  /// `<nomeArquivo>.<checksumSha256>` e expurga assincronamente versões anteriores divergentes.
+  /// Grava atomicamente (`.tmp` + `flush` + `rename`) em `<nomeArquivo>.<sha256>` e expurga obsoletos.
   Future<void> salvarEmCacheVolatil({
     required String diretorioCache,
     required String nomeArquivo,
@@ -509,8 +511,7 @@ class ArmazemArtefatoSha256 {
     }
   }
 
-  /// Procura assincronamente qualquer versão anterior válida `<nomeArquivo>.<hash>` em
-  /// [diretorioCache] para atuar como salva-vidas quando a rede falha.
+  /// Procura versão anterior íntegra `<nomeArquivo>.<hash>` em [diretorioCache] como salva-vidas.
   Future<({Uint8List bytes, String hash})?> carregarVersaoAnteriorDoCacheVolatil({
     required String diretorioCache,
     required String nomeArquivo,
@@ -542,8 +543,7 @@ class ArmazemArtefatoSha256 {
     return null;
   }
 
-  /// Baixa [fileUrl] para [tmpFilePath] retomando `.tmp` íntegro quando existente,
-  /// validando o SHA-256 em memória antes de persistir em disco.
+  /// Baixa [fileUrl] para [tmpFilePath] retomando `.tmp` íntegro após validar SHA-256 em memória.
   Future<({bool sucesso, bool divergenciaIntegridade, bool falhaConectividade})>
       baixarParaTmpValidado({
     required String fileUrl,
@@ -600,7 +600,7 @@ class ArmazemArtefatoSha256 {
             falhaConectividade: false,
           );
         case DownloadArquivoSucesso(:final bytes):
-          final hashCalculado = sha256.convert(bytes).toString();
+          final hashCalculado = await calcularSha256Seguro(bytes);
           if (expectedHash.isEmpty || hashCalculado != expectedHash) {
             AppLogger.instance.logError(
               '[ArmazemArtefatoSha256] Divergência de SHA-256 ao baixar $fileUrl.',
@@ -637,8 +637,6 @@ class ArmazemArtefatoSha256 {
   /// Remove assincronamente o diretório offline de um pico se existir.
   Future<void> removerOffline(String diretorioOffline) async {
     final dir = Directory(diretorioOffline);
-    if (await dir.exists()) {
-      await dir.delete(recursive: true);
-    }
+    if (await dir.exists()) await dir.delete(recursive: true);
   }
 }

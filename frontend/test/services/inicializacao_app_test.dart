@@ -1257,6 +1257,7 @@ void main() {
         });
 
         bool? emRoboLojaRecebido;
+        ContextoBootstrapApp? contextoCapturado;
         await executarBootstrapAplicativo(
           configuracao: ConfiguracaoBootstrapApp(
             workmanager: WorkmanagerFake(),
@@ -1266,12 +1267,26 @@ void main() {
           ),
           construirApp: (ctx) {
             emRoboLojaRecebido = ctx.emRoboLoja;
+            contextoCapturado = ctx;
             ctx.syncDinamicoService.pararAgendamentoPeriodico();
             return const SizedBox.shrink();
           },
         );
 
         expect(emRoboLojaRecebido, isTrue);
+        // Garante que o callback resolverCroquiUidPorPicoId conectado no bootstrap delega a datasetRepo
+        final dirDinBoot = Directory('${dirTemp.path}/dinamico')
+          ..createSync(recursive: true);
+        await File('${dirDinBoot.path}/indice.binarypb').writeAsBytes(
+          IndiceDinamico(geradoEm: '2026-12-19T14:00:00Z').writeToBuffer(),
+        );
+        expect(
+          await contextoCapturado!.syncDinamicoService
+              .garantirArtefatosOfflinePico('pico_boot_uid'),
+          isTrue,
+        );
+        contextoCapturado!.syncDinamicoService.dispose();
+        await contextoCapturado!.datasetRepo.repositorioCatalogo.fechar();
       },
     );
   });

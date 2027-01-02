@@ -29,9 +29,9 @@ abstract final class VerificadorInvariantesServidorSmoke {
     }
   }
 
-  /// Valida a sincronização do `IndiceDinamico`, `PrevisaoPicoDetalhada`, `ComunidadePico`
-  /// e o ciclo de persistência/remoção offline de artefatos dinâmicos junto com `downloadCrag`/`deleteCrag`.
-  static Future<void> validarIndiceDinamicoEPrevisao({
+  /// Valida a sincronização do `IndiceDinamico`, `ShardConsensoClima`, `ComunidadePico`
+  /// e o ciclo de persistência/remoção offline de shards e comunidade junto com `downloadCrag`/`deleteCrag`.
+  static Future<void> validarIndiceDinamicoEConsenso({
     required ConfiguracaoSmokeCi configuracao,
     required String idCroquiSmoke,
     required DatasetRepository datasetRepo,
@@ -41,14 +41,18 @@ abstract final class VerificadorInvariantesServidorSmoke {
     final dinamicoLocal = syncDinamicoService == null;
     final dinamico =
         syncDinamicoService ??
-        SyncDinamicoService(uriBase: configuracao.uriBase);
+        SyncDinamicoService(
+          uriBase: configuracao.uriBase,
+          resolverCroquiUidPorPicoId: datasetRepo.obterCroquiUidPorPicoId,
+        );
     try {
       final resDin = await dinamico.sincronizar(forcar: true);
       exigirInvariante(
         resDin.sucesso &&
             dinamico.indiceAtual != null &&
             dinamico.etagAtual != null &&
-            dinamico.resumosPorPico.containsKey(idCroquiSmoke),
+            dinamico.resumosPorPico.containsKey(idCroquiSmoke) &&
+            dinamico.shardsConsensoPorId.containsKey(0),
         'Falha ao sincronizar índice dinâmico R2 em loopback.',
       );
       final res304 = await dinamico.sincronizar(forcar: true);
@@ -56,12 +60,17 @@ abstract final class VerificadorInvariantesServidorSmoke {
         res304.sucesso && !res304.indiceAtualizado && !res304.ignoradoPorTtl,
         'Revalidação condicional ETag/304 do índice dinâmico falhou.',
       );
-      final previsao = await dinamico.obterPrevisaoPico(idCroquiSmoke);
+      final uidCroquiSmoke = datasetRepo.obterCroquiUidPorPicoId(idCroquiSmoke);
       exigirInvariante(
-        previsao != null &&
-            previsao.picoId == idCroquiSmoke &&
-            previsao.series.isNotEmpty,
-        'PrevisaoPicoDetalhada de $idCroquiSmoke não foi obtida/decodificada.',
+        uidCroquiSmoke != null && uidCroquiSmoke.isNotEmpty,
+        'croquiUid de $idCroquiSmoke ausente no catálogo oficial do smoke.',
+      );
+      final consenso = await dinamico.obterConsensoPico(uidCroquiSmoke!);
+      exigirInvariante(
+        consenso != null &&
+            consenso.croquiUid == uidCroquiSmoke &&
+            consenso.chuvaFutura24h.isNotEmpty,
+        'ConsensoClimaPico de $uidCroquiSmoke não foi obtido/decodificado do shard s00.',
       );
       final comunidade = await dinamico.obterComunidadePico(idCroquiSmoke);
       exigirInvariante(
@@ -94,21 +103,23 @@ abstract final class VerificadorInvariantesServidorSmoke {
         final dirDinamicoPico = Directory(
           '${dirDocs.path}/dinamico/picos/$idCroquiSmoke',
         );
-        final arquivoPrevisaoOffline = File(
-          '${dirDinamicoPico.path}/previsao.binarypb',
+        final arquivoShardOffline = File(
+          '${dirDocs.path}/dinamico/shards/s00.binarypb',
         );
         final arquivoComunidadeOffline = File(
           '${dirDinamicoPico.path}/comunidade.binarypb',
         );
         exigirInvariante(
-          await arquivoPrevisaoOffline.exists() &&
+          await arquivoShardOffline.exists() &&
               await arquivoComunidadeOffline.exists(),
-          'Artefatos dinâmicos offline previsao.binarypb e comunidade.binarypb não foram persistidos após downloadCrag.',
+          'Artefatos dinâmicos offline shards/s00.binarypb e comunidade.binarypb não foram persistidos após downloadCrag.',
         );
         final excluiu = await datasetRepo.deleteCrag(idCroquiSmoke);
         exigirInvariante(
-          excluiu && !await dirDinamicoPico.exists(),
-          'Exclusão oficial deleteCrag não removeu artefatos dinâmicos offline de $idCroquiSmoke.',
+          excluiu &&
+              !await dirDinamicoPico.exists() &&
+              !await arquivoShardOffline.exists(),
+          'Exclusão oficial deleteCrag não removeu artefatos dinâmicos offline e shard órfão de $idCroquiSmoke.',
         );
       }
     } finally {
@@ -309,8 +320,8 @@ abstract final class VerificadorInvariantesServidorSmoke {
     await pilotoUi.aguardarElementoPorKey('btn_nav_perfil');
     await pilotoUi.bombarDurante(const Duration(milliseconds: 400));
     final dirDocsPosAgendamento = await getApplicationDocumentsDirectory();
-    final previsaoOfflinePreservada = File(
-      '${dirDocsPosAgendamento.path}/dinamico/picos/$idCroquiSmoke/previsao.binarypb',
+    final shardOfflinePreservado = File(
+      '${dirDocsPosAgendamento.path}/dinamico/shards/s00.binarypb',
     );
     final comunidadeOfflinePreservada = File(
       '${dirDocsPosAgendamento.path}/dinamico/picos/$idCroquiSmoke/comunidade.binarypb',
@@ -319,7 +330,7 @@ abstract final class VerificadorInvariantesServidorSmoke {
       !servicoAutenticacao.estaAutenticado &&
           repositorioCaderneta.calcularEstatisticas().totalCadenas == 0 &&
           datasetRepo.isPicoDownloaded(idCroquiSmoke) &&
-          await previsaoOfflinePreservada.exists() &&
+          await shardOfflinePreservado.exists() &&
           await comunidadeOfflinePreservada.exists(),
       'Agendamento de exclusão deve limpar sessão/caderneta preservando o croqui offline baixado.',
     );
@@ -374,7 +385,7 @@ abstract final class VerificadorInvariantesServidorSmoke {
       exigirInvariante(
         !servicoAutenticacao.estaAutenticado &&
             datasetRepo.isPicoDownloaded(idCroquiSmoke) &&
-            await previsaoOfflinePreservada.exists() &&
+            await shardOfflinePreservado.exists() &&
             await comunidadeOfflinePreservada.exists(),
         'Sair da conta offline pelo portão de carência deve encerrar sessão preservando croquis baixados.',
       );

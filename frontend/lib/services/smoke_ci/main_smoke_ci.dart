@@ -62,10 +62,13 @@ Future<void> iniciarSmokeCi() async {
     ControladorIdiomaApp.instancia.carregarDoDisco(),
     ControladorExploracaoClimaBeta.instancia.carregarDoDisco(),
   ]);
+  late final DatasetRepository datasetRepo;
   final syncDinamicoService = SyncDinamicoService(
     uriBase: configuracao.uriBase,
+    resolverCroquiUidPorPicoId: (picoId) =>
+        datasetRepo.obterCroquiUidPorPicoId(picoId),
   );
-  final datasetRepo = DatasetRepository(
+  datasetRepo = DatasetRepository(
     editorDeCroqui: editor,
     syncDinamicoService: syncDinamicoService,
   );

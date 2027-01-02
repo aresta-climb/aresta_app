@@ -216,8 +216,13 @@ void main() {
         );
 
         final editor = EditorDeCroqui();
-        syncDinamicoService = SyncDinamicoService(uriBase: cfg.uriBase);
-        final datasetRepo = DatasetRepository(
+        late final DatasetRepository datasetRepo;
+        syncDinamicoService = SyncDinamicoService(
+          uriBase: cfg.uriBase,
+          resolverCroquiUidPorPicoId: (picoId) =>
+              datasetRepo.obterCroquiUidPorPicoId(picoId),
+        );
+        datasetRepo = DatasetRepository(
           editorDeCroqui: editor,
           syncDinamicoService: syncDinamicoService,
         );
@@ -392,7 +397,7 @@ void main() {
         'termos_legais_aceitos_ui',
         'termos_legais_aceitos',
         'croqui_protobuf_aberto',
-        'indice_dinamico_e_previsao_validados',
+        'indice_dinamico_e_consenso_validados',
         'modo_padrao_classico_sem_clima_beta_ui',
         'atalho_configuracoes_e_idioma_login_ui',
         'onboarding_otp_cancelado_sem_perfil_ui',

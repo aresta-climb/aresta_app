@@ -43,7 +43,10 @@ void main() {
     '/storage/v1/',
     '/api/v1/perfil/',
     '/v1/indice.binarypb',
+    '/v1/sem_wn3/',
     '/v1/picos/',
+    '/v2/consenso/',
+    '/v2/meta/',
     '/LICENCA.txt',
   ];
 

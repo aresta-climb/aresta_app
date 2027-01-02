@@ -242,10 +242,13 @@ Future<void> executarCapturaScreenshotsLojas() async {
     ControladorExploracaoClimaBeta.instancia.carregarDoDisco(),
   ]);
 
+  late final DatasetRepository datasetRepo;
   final syncDinamicoService = SyncDinamicoService(
     uriBase: configuracao.uriBase,
+    resolverCroquiUidPorPicoId: (picoId) =>
+        datasetRepo.obterCroquiUidPorPicoId(picoId),
   );
-  final datasetRepo = DatasetRepository(
+  datasetRepo = DatasetRepository(
     editorDeCroqui: editor,
     syncDinamicoService: syncDinamicoService,
   );

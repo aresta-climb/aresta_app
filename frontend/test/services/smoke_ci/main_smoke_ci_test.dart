@@ -142,7 +142,7 @@ void main() {
             relatorio['etapas'],
             containsAll(<String>[
               'termos_legais_aceitos_ui',
-              'indice_dinamico_e_previsao_validados',
+              'indice_dinamico_e_consenso_validados',
               'modo_padrao_classico_sem_clima_beta_ui',
               'atalho_configuracoes_e_idioma_login_ui',
               'onboarding_otp_cancelado_sem_perfil_ui',

@@ -105,8 +105,12 @@ void main() {
           } else if (modo == 'hash_errado') {
             req.response.statusCode = 200;
             req.response.add(utf8.encode('bytes-corrompidos'));
+          } else if (modo == '400') {
+            req.response.statusCode = 400;
           } else if (modo == '404') {
             req.response.statusCode = 404;
+          } else if (modo == '500') {
+            req.response.statusCode = 500;
           } else if (modo == '503') {
             req.response.statusCode = 503;
           }
@@ -133,11 +137,22 @@ void main() {
         expect(resDiv.divergenciaIntegridade, isTrue);
         expect(await Directory(dirOffline).exists(), isFalse);
 
-        // HTTP 404 sinaliza divergência de integridade
+        // HTTP 400 e 404 sinalizam divergência de integridade; HTTP 500 não
+        modo = '400';
+        final res400 = await armazem.garantirOffline(spec);
+        expect(res400.sucesso, isFalse);
+        expect(res400.divergenciaIntegridade, isTrue);
+
         modo = '404';
         final res404 = await armazem.garantirOffline(spec);
         expect(res404.sucesso, isFalse);
         expect(res404.divergenciaIntegridade, isTrue);
+
+        modo = '500';
+        final res500 = await armazem.garantirOffline(spec);
+        expect(res500.sucesso, isFalse);
+        expect(res500.divergenciaIntegridade, isFalse);
+        expect(res500.falhaConectividade, isFalse);
 
         // HTTP 503 sinaliza falha de conectividade
         modo = '503';
@@ -310,6 +325,77 @@ void main() {
         );
         expect(resOffline!.origem, equals(OrigemLeituraArtefato.salvaVidasCache));
         expect(resOffline.bytes, equals(bytesValidos));
+
+        // Payload online com SHA-256 divergente (mesmo sendo payload sintaticamente válido!)
+        // deve ser rejeitado antes de gravar/expurgar temp_cache, preservando salvaVidasCache e registrando aviso + erro.
+        logger.recordedWarnings.clear();
+        logger.recordedErrors.clear();
+        final bytesStaleValidos = Uint8List.fromList(utf8.encode('VALIDO_STALE'));
+        tratador = (req) async {
+          req.response
+            ..statusCode = 200
+            ..add(bytesStaleValidos);
+          await req.response.close();
+        };
+        final resShaDivergente = await armazem.obterComCacheOnline(
+          spec,
+          validarBytes: validarProto,
+        );
+        expect(resShaDivergente!.origem, equals(OrigemLeituraArtefato.salvaVidasCache));
+        expect(resShaDivergente.bytes, equals(bytesValidos));
+        expect(
+          await File('$dirCache/previsao.binarypb.$shaValido').exists(),
+          isTrue,
+        );
+        expect(
+          logger.recordedWarnings.any((w) => w.contains('Divergência de SHA-256 online')),
+          isTrue,
+        );
+        expect(logger.recordedErrors, isNotEmpty);
+
+        // Payload online com SHA-256 correspondente mas rejeitado por validarBytes também preserva salvaVidasCache
+        final bytesInvalidosComShaBate = Uint8List.fromList(utf8.encode('INVALIDO_PROTO'));
+        final shaInvalido = hashBytes(bytesInvalidosComShaBate);
+        tratador = (req) async {
+          req.response
+            ..statusCode = 200
+            ..add(bytesInvalidosComShaBate);
+          await req.response.close();
+        };
+        final resValidarFalha = await armazem.obterComCacheOnline(
+          EspecificacaoArtefatoSha256(
+            picoId: 'cipo',
+            nomeArquivo: 'previsao.binarypb',
+            urlRemota: Uri.parse('$urlBase/v1/picos/cipo/previsao.binarypb'),
+            checksumSha256: shaInvalido,
+            diretorioOffline: '${tempDir.path}/off_portal/cipo',
+            diretorioCacheVolatil: dirCache,
+          ),
+          validarBytes: validarProto,
+        );
+        expect(resValidarFalha!.origem, equals(OrigemLeituraArtefato.salvaVidasCache));
+        expect(resValidarFalha.bytes, equals(bytesValidos));
+
+        // Cache volátil com SHA-256 íntegro mas rejeitado por validarBytes (ex.: shardId errado) cai para rede/salva-vidas
+        await File('$dirCache/previsao.binarypb.$shaInvalido')
+            .writeAsBytes(bytesInvalidosComShaBate);
+        tratador = (req) async {
+          req.response.statusCode = 503;
+          await req.response.close();
+        };
+        final resCacheRejeitadoValidar = await armazem.obterComCacheOnline(
+          EspecificacaoArtefatoSha256(
+            picoId: 'cipo',
+            nomeArquivo: 'previsao.binarypb',
+            urlRemota: Uri.parse('$urlBase/v1/picos/cipo/previsao.binarypb'),
+            checksumSha256: shaInvalido,
+            diretorioOffline: '${tempDir.path}/off_portal/cipo',
+            diretorioCacheVolatil: dirCache,
+          ),
+          validarBytes: validarProto,
+        );
+        expect(resCacheRejeitadoValidar!.origem, equals(OrigemLeituraArtefato.salvaVidasCache));
+        expect(resCacheRejeitadoValidar.bytes, equals(bytesValidos));
       },
     );
   });
@@ -623,6 +709,23 @@ void main() {
             ),
           ),
           isTrue,
+        );
+
+        // 4. calcularSha256Seguro delega payloads >= 64 KiB para Isolate.run e mantém exatidão em ambos os limiares
+        final pequeno = Uint8List.fromList(List<int>.filled(64, 7));
+        final grande = Uint8List.fromList(
+          List<int>.generate(
+            ArmazemArtefatoSha256.limiarIsolateSha256Bytes,
+            (i) => i % 251,
+          ),
+        );
+        expect(
+          await ArmazemArtefatoSha256.calcularSha256Seguro(pequeno),
+          equals(hashBytes(pequeno)),
+        );
+        expect(
+          await ArmazemArtefatoSha256.calcularSha256Seguro(grande),
+          equals(hashBytes(grande)),
         );
       },
     );

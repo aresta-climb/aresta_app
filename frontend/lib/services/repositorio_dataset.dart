@@ -67,9 +67,7 @@ class DatasetRepository {
       if (anterior != null) await anterior;
       return await operacao();
     } finally {
-      if (identical(_filaAtualizacaoDataset, concluido.future)) {
-        _filaAtualizacaoDataset = null;
-      }
+      if (identical(_filaAtualizacaoDataset, concluido.future)) _filaAtualizacaoDataset = null;
       concluido.complete();
     }
   }
@@ -279,6 +277,9 @@ class DatasetRepository {
   Future<void> _carregarIndiceEmMemoria(Indice indice) async {
     indiceData.value = indice;
     _indexadorMidias.indexarThumbnailsDoIndice(indice);
+    if (!editorDeCroqui.isExperimentalMode.value) {
+      _resolvedorCroqui.registrarUidsOficiaisDoIndice(indice);
+    }
     try {
       final directory = await getApplicationDocumentsDirectory();
       final docsPath = directory.path;
@@ -384,6 +385,9 @@ class DatasetRepository {
     if (croquiBaixado != null) {
       gerenciadorSessaoOnline.registrarCroquiOnline(id, croquiBaixado);
       indexarMidiasDoCroqui(id, croquiBaixado);
+      if (!editorDeCroqui.isExperimentalMode.value) {
+        _resolvedorCroqui.registrarUidOficialCroqui(id, croquiBaixado);
+      }
     }
     gerenciadorTraducao.invalidarPico(id);
     await _refreshActiveDataset(croquisRecemCarregados: {id: ?croquiBaixado});
@@ -445,6 +449,10 @@ class DatasetRepository {
 
   String? obterUltimaOrigemResolucao(String id) =>
       _resolvedorCroqui.obterUltimaOrigemResolucao(id);
+
+  /// Consulta em O(1) o `croqui_uid` (NanoID 14c) oficial associado a [picoId], isolado do Modo Experimental.
+  String? obterCroquiUidPorPicoId(String picoId) =>
+      _resolvedorCroqui.obterCroquiUidOficialPorPicoId(picoId);
 
   Future<Croqui?> getCroqui(String id, {bool indiceJaSincronizado = false}) {
     return _resolvedorCroqui.obterCroqui(
@@ -561,27 +569,23 @@ class DatasetRepository {
   }
 
   void _vincularCroquiBaixadoEmMemoria(String id, Croqui croqui) {
+    if (!editorDeCroqui.isExperimentalMode.value) {
+      _resolvedorCroqui.registrarUidOficialCroqui(id, croqui);
+    }
     final atual = activeDataset.value;
     if (atual == null || !atual.picosBaixados.any((p) => p.id == id)) return;
 
     final picoExtraido = croqui.picos.isNotEmpty ? croqui.picos.first : null;
     final novosBaixados = atual.picosBaixados
-        .map(
-          (p) => p.id != id ? p : p.copyWith(croqui: croqui, pico: picoExtraido),
-        )
+        .map((p) => p.id != id ? p : p.copyWith(croqui: croqui, pico: picoExtraido))
         .toList();
     final novosDisponiveis = atual.picosDisponiveis
-        .map(
-          (p) => p.id != id ? p : p.copyWith(croqui: croqui, pico: picoExtraido),
-        )
+        .map((p) => p.id != id ? p : p.copyWith(croqui: croqui, pico: picoExtraido))
         .toList();
 
     activeDataset.value = ConjuntoDadosCroqui(
       metadadosDisponiveis: atual.metadadosDisponiveis,
-      croquisBaixados: novosBaixados
-          .where((p) => p.croqui != null)
-          .map((p) => p.croqui!)
-          .toList(),
+      croquisBaixados: novosBaixados.where((p) => p.croqui != null).map((p) => p.croqui!).toList(),
       picosDisponiveis: novosDisponiveis,
       picosBaixados: novosBaixados,
     );
@@ -604,6 +608,9 @@ class DatasetRepository {
     if (parsedPico != null) {
       gerenciadorSessaoOnline.registrarCroquiOnline(id, parsedPico);
       indexarMidiasDoCroqui(id, parsedPico);
+      if (!editorDeCroqui.isExperimentalMode.value) {
+        _resolvedorCroqui.registrarUidOficialCroqui(id, parsedPico);
+      }
     }
 
     final atual = activeDataset.value;
@@ -634,9 +641,7 @@ class DatasetRepository {
     }
   }
 
-  void triggerHomeReset() {
-    homeResetTrigger.value++;
-  }
+  void triggerHomeReset() => homeResetTrigger.value++;
 }
 
 typedef RepositorioDataset = DatasetRepository;
