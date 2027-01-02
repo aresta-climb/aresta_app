@@ -625,7 +625,7 @@ Future<List<String>> _listarArquivosModificadosGitPadrao(
 ) async {
   final resultado = await Process.run(
     'git',
-    <String>['diff', '--name-only', '$baseSha...HEAD'],
+    <String>['diff', '--name-only', '--diff-filter=ACMR', '$baseSha...HEAD'],
     workingDirectory: raizFrontend,
   );
   if (resultado.exitCode != 0) {
@@ -880,11 +880,11 @@ Future<int> executarCliAuditorMutacaoDart(
   if (somenteModificados || orcamentoSegundos != null) {
     final conjuntoCriticos = alvosCriticos.map((a) => a.arquivoFonte).toSet();
     int prioridadeAlvo(AlvoMutacaoDart alvo) {
-      if (conjuntoCriticos.contains(alvo.arquivoFonte)) return 0;
-      if (baselineCarregado != null &&
-          baselineCarregado.modulos.containsKey(alvo.arquivoFonte)) {
-        return 1;
-      }
+      final travadoNoBaseline =
+          baselineCarregado != null &&
+          baselineCarregado.modulos.containsKey(alvo.arquivoFonte);
+      if (!travadoNoBaseline) return 0;
+      if (conjuntoCriticos.contains(alvo.arquivoFonte)) return 1;
       return 2;
     }
 

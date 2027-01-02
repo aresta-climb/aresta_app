@@ -18,5 +18,5 @@ O repositório SHALL manter `frontend/tool/auditor_mutacao.dart` (com teste espe
 - **THEN** retorna `0` apenas se todos os pisos e módulos ativos mantiveram ou elevaram seus valores (permitindo remoção apenas de arquivos excluídos de `lib/`), e `1` em qualquer tentativa de redução ou remoção indevida
 
 #### Scenario: Gate bloqueante de PR aplica orçamento de tempo com priorização de risco sobre o diff
-- **WHEN** `auditor_mutacao.dart` executa com `--somente-modificados --orcamento-segundos <N>` sobre os módulos alterados pelo PR
-- **THEN** prioriza módulos críticos, seguidos dos módulos já travados no baseline e depois dos novos módulos; ao atingir o orçamento antes de iniciar o próximo arquivo, encerra sem falhar por timeout registrando os módulos adiados para a auditoria diária na `main`, mas ainda retorna `1` caso qualquer módulo avaliado tenha regredido abaixo do ratchet ou do piso mínimo de `80%`
+- **WHEN** `auditor_mutacao.dart` executa com `--somente-modificados --orcamento-segundos <N>` estritamente sobre os módulos adicionados ou modificados pelo PR (sem incluir arquivos intocados)
+- **THEN** prioriza módulos novos (ainda não travados no baseline), seguidos dos módulos críticos e depois dos demais módulos já travados no baseline; ao atingir o orçamento antes de iniciar o próximo arquivo, encerra sem falhar por timeout registrando os módulos adiados para a auditoria diária na `main`, mas ainda retorna `1` caso qualquer módulo avaliado tenha regredido abaixo do ratchet ou do piso mínimo de `80%`

@@ -562,7 +562,7 @@ bool validar(int x, bool ativo) {
     );
 
     test(
-      'CLI com --orcamento-segundos prioriza críticos e módulos travados, encerra sem falhar por timeout ao atingir orçamento e ainda reprova regressão detectada',
+      'CLI com --orcamento-segundos avalia apenas diff, prioriza novos -> críticos -> travados, encerra sem falhar por timeout ao atingir orçamento e ainda reprova regressão detectada',
       () async {
         final dirTemp = Directory.systemTemp.createTempSync('aresta_orc_');
         addTearDown(() => dirTemp.deleteSync(recursive: true));
@@ -584,7 +584,7 @@ bool validar(int x, bool ativo) {
         );
 
         // 1. Relógio determinístico avança 350s por alvo com orçamento de 600s:
-        //    avalia crítico -> travado -> adia módulo novo (sem falhar por timeout).
+        //    avalia apenas o diff na ordem novo -> crítico -> adia travado (nunca inclui críticos não mexidos).
         var instante = DateTime.utc(2027, 1, 2, 12, 0, 0);
         final ordemAvaliada = <String>[];
         final saidas = <String>[];
@@ -598,9 +598,9 @@ bool validar(int x, bool ativo) {
             '--orcamento-segundos',
             '600',
             '--arquivos-modificados',
-            'frontend/lib/utils/novo_z.dart,'
-                'frontend/lib/utils/travado_b.dart,'
-                'frontend/lib/services/clima/calculadora_umidade_pico.dart',
+            'frontend/lib/utils/travado_b.dart,'
+                'frontend/lib/services/clima/calculadora_umidade_pico.dart,'
+                'frontend/lib/utils/novo_z.dart',
           ],
           raizFrontend: dirTemp.path,
           existeArquivo: (_) => true,
@@ -623,13 +623,21 @@ bool validar(int x, bool ativo) {
         expect(
           ordemAvaliada,
           equals(<String>[
+            'lib/utils/novo_z.dart',
             'lib/services/clima/calculadora_umidade_pico.dart',
-            'lib/utils/travado_b.dart',
           ]),
+        );
+        expect(
+          ordemAvaliada,
+          isNot(
+            contains(
+              'lib/services/autenticacao/coordenador_exclusao_conta.dart',
+            ),
+          ),
         );
         final logOk = saidas.join('\n');
         expect(logOk, contains('Orçamento de tempo'));
-        expect(logOk, contains('lib/utils/novo_z.dart'));
+        expect(logOk, contains('lib/utils/travado_b.dart'));
 
         // 2. Regressão em módulo avaliado dentro do orçamento ainda reprova (código 1)
         instante = DateTime.utc(2027, 1, 2, 13, 0, 0);
@@ -644,16 +652,18 @@ bool validar(int x, bool ativo) {
             '--orcamento-segundos',
             '600',
             '--arquivos-modificados',
-            'frontend/lib/utils/novo_z.dart,'
-                'frontend/lib/utils/travado_b.dart,'
-                'frontend/lib/services/clima/calculadora_umidade_pico.dart',
+            'frontend/lib/utils/travado_b.dart,'
+                'frontend/lib/services/clima/calculadora_umidade_pico.dart,'
+                'frontend/lib/utils/novo_z.dart',
           ],
           raizFrontend: dirTemp.path,
           existeArquivo: (_) => true,
           agora: () => instante,
           avaliarAlvo: (alvo) async {
             instante = instante.add(const Duration(seconds: 350));
-            final score = alvo.arquivoFonte == 'lib/utils/travado_b.dart'
+            final score =
+                alvo.arquivoFonte ==
+                    'lib/services/clima/calculadora_umidade_pico.dart'
                 ? 80.0
                 : 100.0;
             return ResultadoMutacaoAlvoDart(
@@ -670,7 +680,10 @@ bool validar(int x, bool ativo) {
         expect(codigoRegressao, 1);
         expect(
           saidasRegressao.join('\n'),
-          contains('Regressão de ratchet em lib/utils/travado_b.dart'),
+          contains(
+            'Regressão de ratchet em '
+            'lib/services/clima/calculadora_umidade_pico.dart',
+          ),
         );
 
         // 3. Fail-Fast: orçamento <= 0 lança FormatException
