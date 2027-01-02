@@ -29,7 +29,10 @@ Este diretório gerencia o armazenamento local, a sincronização remota e o cá
 
 ### `CatalogoViasCaderneta` (`catalogo_vias_caderneta.dart`)
 - Escuta `cadenasNotifier`, `RepositorioCatalogo.versaoNotificador` (`catalogo.db`) e `DatasetRepository.activeDataset`.
-- Resolve nomes de vias (`obterNomeDaVia`), graus (`obterGrauDaVia`) e total de picos distintos (`obterTotalPicosDistintos`) hidratando em lote todos os UIDs inéditos via `RepositorioCatalogo.obterItensPorUids` (sem laços `N+1`) e usando os croquis em memória (`lib/utils/formatador_escalada.dart`) como fallback síncrono.
+- Resolve nomes de vias (`obterNomeDaVia`), graus (`obterGrauDaVia`), identificador NanoID 14c validado do croqui (`obterCroquiUidDaVia`), nome do pico (`obterNomePicoDaVia`), nome do setor (`obterNomeSetorDaVia`), pacote consolidado (`obterMetadadosDaVia`) e total de picos distintos (`obterTotalPicosDistintos`) hidratando em lote todos os UIDs inéditos via `RepositorioCatalogo.obterItensPorUids` (sem laços `N+1`) e usando os croquis em memória (`lib/utils/formatador_escalada.dart`, `Pico.nome` → `Croqui.nome`) como fallback síncrono.
+
+### `ExportadorCsvCaderneta` (`exportador_csv_caderneta.dart`)
+- Serializa a caderneta 100% offline em CSV RFC 4180 precedido por `UTF-8 BOM` (`0xEF 0xBB 0xBF`), com cabeçalho canônico fixo de 12 colunas `snake_case` (`data_ascensao` a `escalada_uid,croqui_uid`), blindagem OWASP contra *CSV Formula Injection* (`=`, `+`, `-`, `@`, `\t`, `\r`) e delegação via `Isolate.run` acima de `200` linhas, compartilhado por `ServicoCompartilhamento.compartilharArquivoCsvCaderneta` com limpeza prévia de `.csv` anteriores em `<tempDir>/exportacoes_caderneta/`.
 
 ---
 
@@ -40,4 +43,6 @@ Este diretório gerencia o armazenamento local, a sincronização remota e o cá
 - `test/services/caderneta/cliente_cadenas_supabase_test.dart`
 - `test/services/caderneta/compilador_estatisticas_test.dart`
 - `test/services/caderneta/catalogo_vias_caderneta_test.dart`
+- `test/services/caderneta/exportador_csv_caderneta_test.dart`
 - `test/data/modelos/estatisticas_caderneta_test.dart`
+- `test/data/modelos/filtro_caderneta_test.dart`

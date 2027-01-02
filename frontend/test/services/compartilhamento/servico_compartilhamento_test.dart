@@ -12,7 +12,9 @@ import 'package:frontend/services/compartilhamento/servico_compartilhamento.dart
 import 'package:frontend/services/editor_croqui.dart';
 import 'package:frontend/services/firebase/telemetria.dart';
 import 'package:frontend/services/repositorio_dataset.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fakes/path_provider_platform_fake.dart';
 import '../../fakes/servico_compartilhamento_fake.dart';
 import '../../fakes/telemetria_service_fake.dart';
 
@@ -535,5 +537,92 @@ void main() {
       );
       expect(chamadaCapturada!.method, 'share');
     });
+
+    test(
+      'compartilharArquivoCsvCaderneta grava text/csv em exportacoes_caderneta e remove arquivos .csv anteriores em exportações consecutivas',
+      () async {
+        const channel = MethodChannel('dev.fluttercommunity.plus/share');
+        final chamadasShare = <MethodCall>[];
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (MethodCall call) async {
+          chamadasShare.add(call);
+          return 'dev.fluttercommunity.plus/share/success';
+        });
+
+        final dirRaiz = await Directory.systemTemp.createTemp(
+          'aresta_csv_export_test_',
+        );
+        final pathProviderOriginal = PathProviderPlatform.instance;
+        PathProviderPlatform.instance = PathProviderPlatformFake(
+          dirRaiz.path,
+          caminhoTemporario: '${dirRaiz.path}/cache_padrao',
+        );
+        addTearDown(() async {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(channel, null);
+          PathProviderPlatform.instance = pathProviderOriginal;
+          if (await dirRaiz.exists()) {
+            await dirRaiz.delete(recursive: true);
+          }
+        });
+
+        // Usa o provedor padrão (getTemporaryDirectory) em duas exportações seguidas
+        final servicoPadrao = ServicoCompartilhamento();
+        final dirExportacoes = Directory(
+          '${dirRaiz.path}/cache_padrao/exportacoes_caderneta',
+        );
+        await dirExportacoes.create(recursive: true);
+        final arquivoNaoCsv = File('${dirExportacoes.path}/manter.txt');
+        await arquivoNaoCsv.writeAsString('preservado');
+
+        final bytes1 = Uint8List.fromList([0xEF, 0xBB, 0xBF, 0x61]);
+        final bytes2 = Uint8List.fromList([0xEF, 0xBB, 0xBF, 0x62]);
+
+        await servicoPadrao.compartilharArquivoCsvCaderneta(
+          bytesCsv: bytes1,
+          nomeArquivo: 'aresta_caderneta_2027-01-01.csv',
+        );
+        final arq1 = File(
+          '${dirExportacoes.path}/aresta_caderneta_2027-01-01.csv',
+        );
+        expect(await arq1.exists(), isTrue);
+
+        await servicoPadrao.compartilharArquivoCsvCaderneta(
+          bytesCsv: bytes2,
+          nomeArquivo: 'aresta_caderneta_2027-01-02.csv',
+        );
+        final arq2 = File(
+          '${dirExportacoes.path}/aresta_caderneta_2027-01-02.csv',
+        );
+        expect(await arq1.exists(), isFalse);
+        expect(await arq2.exists(), isTrue);
+        expect(await arq2.readAsBytes(), equals(bytes2));
+        expect(await arquivoNaoCsv.exists(), isTrue);
+
+        expect(chamadasShare, hasLength(2));
+        final argsUltima = Map<String, dynamic>.from(
+          chamadasShare.last.arguments as Map,
+        );
+        expect(argsUltima['mimeTypes'], equals(['text/csv']));
+        expect(
+          (argsUltima['paths'] as List).single.toString(),
+          endsWith('aresta_caderneta_2027-01-02.csv'),
+        );
+
+        // Exercita executorArquivoCsv customizado sem tocar no MethodChannel
+        String? nomeInterceptado;
+        final servicoCustom = ServicoCompartilhamento(
+          executorArquivoCsv: (bytes, nome) async {
+            nomeInterceptado = nome;
+          },
+        );
+        await servicoCustom.compartilharArquivoCsvCaderneta(
+          bytesCsv: bytes1,
+          nomeArquivo: 'custom.csv',
+        );
+        expect(nomeInterceptado, equals('custom.csv'));
+        expect(chamadasShare, hasLength(2));
+      },
+    );
   });
 }

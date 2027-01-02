@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Aresta Climb Contributors
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/data/modelos/dados_cartao_compartilhamento.dart';
@@ -55,6 +56,18 @@ void main() {
         'aresta_via_x8siJek3FiG3aB.png',
       );
       expect(fake.imagensCompartilhadas.single.bytesPng, equals(bytes));
+
+      final bytesCsv = Uint8List.fromList([0xEF, 0xBB, 0xBF, 0x31]);
+      await fake.compartilharArquivoCsvCaderneta(
+        bytesCsv: bytesCsv,
+        nomeArquivo: 'aresta_caderneta_2027-01-02.csv',
+      );
+      expect(fake.arquivosCsvCompartilhados, hasLength(1));
+      expect(
+        fake.arquivosCsvCompartilhados.single.nomeArquivo,
+        equals('aresta_caderneta_2027-01-02.csv'),
+      );
+      expect(fake.arquivosCsvCompartilhados.single.bytesCsv, equals(bytesCsv));
     });
 
     test('simula falha determinística quando simularErroCompartilhamento está ativo', () async {
@@ -79,6 +92,13 @@ void main() {
         () => fake.compartilharImagemStories(
           dados: dados,
           bytesPng: ServicoCompartilhamentoFake.pngMinimoValido,
+        ),
+        throwsA(isA<StateError>()),
+      );
+      await expectLater(
+        () => fake.compartilharArquivoCsvCaderneta(
+          bytesCsv: Uint8List.fromList([1, 2, 3]),
+          nomeArquivo: 'falha.csv',
         ),
         throwsA(isA<StateError>()),
       );

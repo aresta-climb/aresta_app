@@ -3,6 +3,7 @@
 
 import 'dart:io';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../data/modelos/dados_cartao_compartilhamento.dart';
 import '../../i18n/generated/strings.g.dart';
@@ -20,18 +21,27 @@ typedef ExecutorCompartilhamentoImagem = Future<void> Function(
   String nomeArquivo,
 );
 
+/// Assinatura de função responsável por disparar o menu nativo de compartilhamento de arquivo CSV.
+typedef ExecutorCompartilhamentoArquivoCsv = Future<void> Function(
+  Uint8List bytesCsv,
+  String nomeArquivo,
+);
+
 /// Assinatura de função responsável por copiar o link curto para a área de transferência.
 typedef CopiadorTextoCompartilhamento = Future<void> Function(String texto);
 
 /// Serviço modular responsável por formatar mensagens amigáveis de compartilhamento,
 /// gerar URLs compactas (`https://aresta.cc/s/<uid>` e `https://aresta.cc/sm/<uid>`),
-/// exportar cartões PNG para Stories com cópia automática do link, registrar telemetria
-/// por formato e invocar o menu nativo do sistema operacional (`share_plus`).
+/// exportar cartões PNG para Stories com cópia automática do link, exportar arquivos
+/// CSV offline da caderneta, registrar telemetria por formato e invocar o menu nativo
+/// do sistema operacional (`share_plus`).
 class ServicoCompartilhamento {
   final ExecutorCompartilhamento _executor;
   final ExecutorCompartilhamentoImagem? _executorImagemPersonalizado;
+  final ExecutorCompartilhamentoArquivoCsv? _executorArquivoCsvPersonalizado;
   final CopiadorTextoCompartilhamento _copiadorAreaTransferencia;
   final Future<Directory> Function() _provedorDiretorioTemporario;
+  final Future<Directory> Function() _provedorDiretorioBaseExportacao;
 
   /// Capturador opcional associado a esta instância (útil em Fakes determinísticos).
   final CapturadorBytesCartao? capturadorCartao;
@@ -39,16 +49,21 @@ class ServicoCompartilhamento {
   ServicoCompartilhamento({
     ExecutorCompartilhamento? executorCompartilhamento,
     ExecutorCompartilhamentoImagem? executorImagem,
+    ExecutorCompartilhamentoArquivoCsv? executorArquivoCsv,
     CopiadorTextoCompartilhamento? copiadorAreaTransferencia,
     Future<Directory> Function()? provedorDiretorioTemporario,
+    Future<Directory> Function()? provedorDiretorioBaseExportacao,
     this.capturadorCartao,
   }) : _executor = executorCompartilhamento ?? _executorPadrao,
        _executorImagemPersonalizado = executorImagem,
+       _executorArquivoCsvPersonalizado = executorArquivoCsv,
        _copiadorAreaTransferencia =
            copiadorAreaTransferencia ?? _copiadorPadrao,
        _provedorDiretorioTemporario =
            provedorDiretorioTemporario ??
-           (() => Directory.systemTemp.createTemp('aresta_share_'));
+           (() => Directory.systemTemp.createTemp('aresta_share_')),
+       _provedorDiretorioBaseExportacao =
+           provedorDiretorioBaseExportacao ?? getTemporaryDirectory;
 
   static Future<void> _executorPadrao(String texto) async {
     await SharePlus.instance.share(ShareParams(text: texto));
@@ -396,5 +411,42 @@ class ServicoCompartilhamento {
       formato: 'link',
     );
     await _executor(mensagem);
+  }
+
+  /// Grava [bytesCsv] em `<diretorioBase>/exportacoes_caderneta/<nomeArquivo>`,
+  /// removendo planilhas `.csv` temporárias anteriores para evitar acúmulo em
+  /// disco e entregando o arquivo ao menu nativo do SO com `mimeType: 'text/csv'`.
+  Future<void> compartilharArquivoCsvCaderneta({
+    required Uint8List bytesCsv,
+    required String nomeArquivo,
+  }) async {
+    if (_executorArquivoCsvPersonalizado != null) {
+      await _executorArquivoCsvPersonalizado(bytesCsv, nomeArquivo);
+      return;
+    }
+
+    final dirBase = await _provedorDiretorioBaseExportacao();
+    final dirExportacoes = Directory('${dirBase.path}/exportacoes_caderneta');
+    await dirExportacoes.create(recursive: true);
+
+    await for (final entidade in dirExportacoes.list(followLinks: false)) {
+      if (entidade is File && entidade.path.toLowerCase().endsWith('.csv')) {
+        await entidade.delete();
+      }
+    }
+
+    final arquivo = File('${dirExportacoes.path}/$nomeArquivo');
+    await arquivo.writeAsBytes(bytesCsv, flush: true);
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [
+          XFile(
+            arquivo.path,
+            mimeType: 'text/csv',
+            name: nomeArquivo,
+          ),
+        ],
+      ),
+    );
   }
 }
